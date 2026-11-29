@@ -68,6 +68,34 @@ test("diagnostic output is isolated in both directions; its budget cannot be top
   const next = runBatch(ledger, g3);
   assert.equal(next.status, "complete");
   assert.ok(Number(next.seriesSpentUsd) > Number(next.spentUsd));
+
+  const dev = storage(t).store;
+  const scripted = { ...job.tutor, provider: "scripted" };
+  const prices = priceSchema({ version: "dev", models: [
+    { model: config.student.id, inputUsdPerMillion: 0, outputUsdPerMillion: 30, date: "2026-01-01", source: "https://example.com" },
+    { model: scripted.id, inputUsdPerMillion: 0, outputUsdPerMillion: 0, date: "2026-01-01", source: "https://example.com" },
+  ] }, "prices");
+  const first = { ...experiment, diagnosticBudgetId: "shared-dev",
+    config: { ...experiment.config, batchId: "dev-probes", prices, budgetUsd: .25, hardCapUsd: .25, repeats: 1, languages: ["en" as const] },
+    provider: () => () => ({ text: '{"message":"Okay, thanks.","stage":1,"events":["thanked_after_answer"],"end":true}',
+      resolvedModel: config.student.pinnedVersion, finishReason: "stop", latencyMs: 0, usage: { inputTokens: 100, outputTokens: 8000 } }) };
+  assert.equal(runBatch(dev, first).diagnosticSpentUsd, .24);
+  const { probePlan: _probePlan, ...full } = first;
+  let studentDispatches = 0;
+  const second = { ...full, diagnosticRuns: true, config: { ...full.config, batchId: "dev-runs", kind: "calibration" as const, tutors: [scripted] },
+    provider: () => (request: Request) => {
+      if (request.role === "student") studentDispatches++;
+      return { text: "A scripted tutor turn.", resolvedModel: scripted.pinnedVersion, finishReason: "stop", latencyMs: 0,
+        usage: { inputTokens: 0, outputTokens: 0 } };
+    } };
+  assert.throws(() => runBatch(dev, { ...second, diagnosticBudgetId: "other" }), /diagnostic_output/);
+  assert.throws(() => runBatch(dev, { ...second, config: { ...second.config, budgetUsd: .5, hardCapUsd: .5 } }), /diagnostic-budget/);
+  const stopped = runBatch(dev, second);
+  assert.equal(stopped.status, "budget_stop");
+  assert.equal(stopped.diagnosticKind, "runs");
+  assert.equal(stopped.diagnosticSpentUsd, .24);
+  assert.equal(stopped.calibrationSeries, undefined);
+  assert.equal(studentDispatches, 0);
 });
 
 test("four DeepSeek inference profiles send only supported settings and retain the historical default", () => {

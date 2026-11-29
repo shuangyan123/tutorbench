@@ -6,7 +6,7 @@ import type { Lang } from "./schema.js";
 import { judgePrompt } from "./judge.js";
 import { dollars, inferenceUsage, panel, readStudentInference, Session, sumUsd, type Config, type Provider } from "./provider.js";
 import { indexRow, runJob, type Job, type RunRecord } from "./runner.js";
-import { invalid, unique } from "./schema.js";
+import { id, invalid, unique } from "./schema.js";
 import { scoring } from "./scoring.js";
 import { safeJson, Store } from "./store.js";
 import { tutorManifest } from "./tutor.js";
@@ -17,6 +17,7 @@ export interface Execution {
   topUp?: boolean; recoverTransportRunId?: string; mockTapeHash?: string;
   probePlan?: { gate: ProbeGate; probes: ReadonlyArray<Record<Lang, Probe>> };
   series?: { phase: Phase; id: string; priorBatchIds: string[] };
+  diagnosticRuns?: boolean; diagnosticBudgetId?: string;
   judgePrompts?: Record<"en" | "zh-CN", string>; mode?: "hybrid_calibration";
   provider: (job: Job) => Provider; now?: () => string;
 }
@@ -59,6 +60,7 @@ function bindVersions(store: Store, e: Execution, tutors: ReturnType<typeof tuto
 const unscored = (kind: unknown) => kind === "calibration" || kind === "calibration-probe";
 function manifest(e: Execution) {
   const { config: c, assets } = e;
+  const diagnosticKind = e.diagnosticRuns ? "runs" : e.diagnosticBudgetId ? "probes" : undefined;
   const cards = assets.map(a => ({ id: a.card.id, version: a.card.version, contentHash: a.contentHash, rulesVersion: a.rulesVersion,
     ...(a.protocol ? { protocolVersion: a.protocol.version, protocolHash: a.protocol.hash } : {}),
     studentPrompts: c.languages.map(l => hash(studentPrompt(a, l))) }));
@@ -66,6 +68,9 @@ function manifest(e: Execution) {
     configuredServingIdentity: c.servingIdentity ?? (e.mode === "hybrid_calibration" && c.student.provider === "deepseek" ? "alias" : "unknown"),
     ...(assets[0]?.protocol ? { responseFormat: assets[0].protocol.studentRequest.responseFormat } : {}),
     ...(e.probePlan ? { gate: e.probePlan.gate, probes: e.probePlan.probes.map(p => p.en.probeId), probeSetVersion: e.probePlan.probes[0]?.en.probeSetVersion } : {}),
+    ...(e.diagnosticRuns ? { gate: "diagnostic" } : {}),
+    ...(diagnosticKind ? { diagnosticKind } : {}),
+    ...(e.diagnosticBudgetId ? { diagnosticBudgetId: e.diagnosticBudgetId } : {}),
     ...(e.series ? { calibrationSeries: e.series.id, phase: e.series.phase, priorBatchIds: e.series.priorBatchIds } : {}),
     ...(e.mockTapeHash ? { mockTapeHash: e.mockTapeHash } : {}),
     gitCommit: e.gitCommit, tapeHash: e.tapeHash, planned: cards.length * c.languages.length * (e.probePlan?.probes.length ?? c.tutors.length) * c.repeats };
@@ -82,15 +87,17 @@ function budgetStop(c: Config, spent: number | null) {
   if (spent > c.budgetUsd) return "actual_over_budget";
   return spent >= c.budgetUsd ? "budget_stop" : null;
 }
-function seriesSpend(store: Store, series: unknown, batchId: string, current: number | null) {
-  return typeof series === "string" ? sumUsd([current, ...store.batches().filter(b => b.calibrationSeries === series && b.batchId !== batchId)
+function sharedSpend(store: Store, batch: Record<string, unknown>, current: number | null) {
+  const key = batch.diagnosticBudgetId ? "diagnosticBudgetId" : "calibrationSeries";
+  const group = batch[key];
+  return typeof group === "string" ? sumUsd([current, ...store.batches().filter(b => b[key] === group && b.batchId !== batch.batchId)
     .map(b => typeof b.spentUsd === "number" ? b.spentUsd : null)]) : current;
 }
 function refresh(store: Store, batchId: string, explicitStop: string | null = null) {
   const b = store.getBatch(batchId)!;
   const records = store.records(batchId);
   const { spentUsd, ...counts } = totals(records);
-  const totalSpentUsd = seriesSpend(store, b.calibrationSeries, batchId, spentUsd);
+  const totalSpentUsd = sharedSpend(store, b, spentUsd);
   const budgetStopReason = budgetStop(b as Config, totalSpentUsd) ?? (explicitStop === "budget_stop" ? explicitStop : null);
   // 已保存的版本漂移是永久停止条件，即使同一次扣费也耗尽了预算。
   const drift = b.mode === "hybrid_calibration" && records.some(r => r.attempts.some(a => a.reason === "model_version_drift"));
@@ -105,7 +112,8 @@ function refresh(store: Store, batchId: string, explicitStop: string | null = nu
       (servingIdentity === "revision" && measured.some(({ call, pin }) => call.returnedModel !== pin)))
     servingIdentity = "unknown";
   store.batch(batchId, { ...b, cache: batchCache(records), servingIdentity, spentUsd,
-    ...(b.studentInference ? { inferenceUsage: inferenceUsage(measured.map(a => a.call)) } : {}), ...(b.calibrationSeries ? { seriesSpentUsd: totalSpentUsd } : {}), budgetStopReason,
+    ...(b.studentInference ? { inferenceUsage: inferenceUsage(measured.map(a => a.call)) } : {}), ...(b.calibrationSeries ? { seriesSpentUsd: totalSpentUsd } : {}),
+    ...(b.diagnosticBudgetId ? { diagnosticSpentUsd: totalSpentUsd } : {}), budgetStopReason,
     hardCapReached: totalSpentUsd !== null && totalSpentUsd >= Number(b.hardCapUsd), status, runs: { planned: b.planned, ...counts } });
   return status;
 }
@@ -145,7 +153,15 @@ export function runBatch(store: Store, e: Execution) {
   const recoveryId = e.recoverTransportRunId;
   if (!!e.probePlan !== (c.kind === "calibration-probe") || (e.probePlan && (e.assets.length !== 1 || !e.assets[0]?.protocol ||
       c.tutors.length || !e.probePlan.probes.length))) invalid("calibration.probe_plan");
-  const diagnostic = e.probePlan?.gate === "diagnostic";
+  const diagnostic = e.diagnosticRuns || e.probePlan?.gate === "diagnostic";
+  if ((e.diagnosticRuns || e.diagnosticBudgetId !== undefined) && !c.studentInference)
+    invalid("calibration.diagnostic_inference_required");
+  if (e.diagnosticRuns && (c.kind !== "calibration" || e.assets.length !== 1 || !e.assets[0]?.protocol ||
+      c.tutors.some(t => t.provider !== "scripted"))) invalid("calibration.diagnostic_runs");
+  if (e.diagnosticBudgetId !== undefined) {
+    if (!diagnostic) invalid("calibration.diagnostic_budget_scope");
+    id(e.diagnosticBudgetId, "diagnosticBudgetId");
+  }
   if (c.studentInference) {
     if (!diagnostic && (!e.series || e.assets.some(a => !a.protocol))) invalid("calibration.studentInference_scope");
     readStudentInference(c.studentInference, "calibration.studentInference");
@@ -156,8 +172,17 @@ export function runBatch(store: Store, e: Execution) {
   const now = e.now ?? (() => new Date().toISOString());
   store.transaction(() => {
     const batches = store.batches();
-    if (batches.some(b => diagnostic ? b.batchId !== c.batchId || b.gate !== "diagnostic" : b.gate === "diagnostic"))
+    if (batches.some(b => diagnostic ? b.gate !== "diagnostic" || b.diagnosticBudgetId !== e.diagnosticBudgetId ||
+        (!e.diagnosticBudgetId && b.batchId !== c.batchId) : b.gate === "diagnostic"))
       invalid("calibration.diagnostic_output");
+    if (e.diagnosticBudgetId) {
+      const others = batches.filter(b => b.batchId !== c.batchId);
+      if (others.some(b => b.status !== "complete" || b.diagnosticKind === spec.diagnosticKind)) invalid("calibration.diagnostic_budget_order");
+      // 两批共用价格、材料、推理配置和一次授权上限。
+      store.bind("diagnostic-budget/" + e.diagnosticBudgetId, hash(safeJson([
+        c.budgetUsd, c.hardCapUsd, c.student, c.studentInference, c.prices, spec.cards, e.tapeHash, e.gitCommit, e.mode,
+      ])));
+    }
     if (batches.some(b => !!b.calibrationSeries !== !!e.series)) invalid("calibration.series_output");
     checkSeries(store, e);
     bindVersions(store, e, spec.tutors);
@@ -196,7 +221,7 @@ export function runBatch(store: Store, e: Execution) {
         }
         if (batch.status === "provider_error" && (!recoveryId || restartOf !== recoveryId)) return true;
         const job = { asset, lang, tutor, repeatIndex, runId: currentId, ...(probe ? { probe } : {}), ...(restartOf ? { restartOf } : {}) };
-        const spent = seriesSpend(store, batch.calibrationSeries, c.batchId, totals(store.records(c.batchId)).spentUsd);
+        const spent = sharedSpend(store, batch, totals(store.records(c.batchId)).spentUsd);
         const stop = budgetStop(c, spent);
         if (stop) { refresh(store, c.batchId, stop); return true; }
         const session = new Session(e.provider(job), c.prices, dollars(c.budgetUsd - spent!)!, c.reserveUsd, c.maxOfflineAttempts);

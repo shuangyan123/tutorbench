@@ -161,8 +161,11 @@ function pythonReport(checker: string, args: string[], reportOption: string, acc
     return { status: process.status, report: obj(read(path), "checker.report") };
   } finally { rmSync(scratch, { recursive: true, force: true }); }
 }
+function diagnosticRevision(revision: unknown) {
+  return revision === "3.1.0" || revision === "3.2.0";
+}
 function v3Revision(r: Record<string, unknown>) {
-  return r.checkerVersion === 3 && (r.checkerRevision === undefined || r.checkerRevision === "3.1.0");
+  return r.checkerVersion === 3 && (r.checkerRevision === undefined || diagnosticRevision(r.checkerRevision));
 }
 export function validateCalibration(checker: string, expectations: string, cards: string, calibration: string) {
   readExpectations(expectations);
@@ -181,24 +184,35 @@ export function checkCalibrationV3(out: string, checker: string, expectations: s
     const errors = report.cohortErrors;
     const diagnostic = batch.gate === "diagnostic";
     const expectedInference = audit?.studentInference;
-    const formal = !diagnostic && audit?.studentInference ? formalInferenceFields(exp, audit) : undefined;
+    const scopedDiagnostic = diagnostic && (batch.diagnosticKind !== undefined || batch.diagnosticBudgetId !== undefined);
+    const identity = audit?.studentInference && (!diagnostic || scopedDiagnostic) ? formalInferenceFields(exp, audit) : undefined;
+    const formal = diagnostic ? undefined : identity;
+    const diagnosticKind = batch.kind === "calibration-probe" ? "probes" : batch.kind === "calibration" ? "runs" : undefined;
     if (!v3Revision(report) || (report.diagnostic ?? false) !== diagnostic ||
-        (diagnostic && (batch.kind !== "calibration-probe" || report.checkerRevision !== "3.1.0")) || report.batchId !== batchId || batch.batchId !== batchId ||
+        (diagnostic && (!diagnosticKind || !diagnosticRevision(report.checkerRevision) || batch.calibrationSeries !== undefined ||
+          (scopedDiagnostic ? batch.diagnosticKind !== diagnosticKind || !expectedInference : diagnosticKind !== "probes"))) ||
+        (!diagnostic && (batch.diagnosticKind !== undefined || batch.diagnosticBudgetId !== undefined)) ||
+        report.batchId !== batchId || batch.batchId !== batchId ||
         report.batchKind !== batch.kind || (report.gate ?? null) !== (batch.gate ?? null) ||
         report.machineVerdict !== (status === 0 ? "PASS" : "FAIL") || report.verdict !== (diagnostic ? "DIAGNOSTIC" : status === 0 ? "PENDING_REVIEW" : "FAIL") ||
         !Array.isArray(errors) || !Array.isArray(report.runs) || !Array.isArray(report.groups) ||
         !isDeepStrictEqual(report.pins, exp.pins)) invalid("checker.v3_report");
     const dir = join(out, "records"), records: RunRecord[] = [];
     const seriesBatches = new Set<string>();
-    if (batch.calibrationSeries && !diagnostic) {
+    if (batch.calibrationSeries || batch.diagnosticBudgetId) {
       const batches = join(out, "batches");
       for (const f of readdirSync(batches).filter(f => f.endsWith(".json"))) {
         const b = read(join(batches, f));
-        if (b.calibrationSeries === batch.calibrationSeries && b.batchId + ".json" === f &&
-            ["G2", "G3", "G4"].includes(b.phase)) {
-          if (!isDeepStrictEqual(b.studentInference, expectedInference)) errors.push("student inference drift within the shared ledger");
+        const related = diagnostic
+          ? b.gate === "diagnostic" && b.calibrationSeries === undefined && b.diagnosticBudgetId === batch.diagnosticBudgetId &&
+            (b.kind === "calibration-probe" ? b.diagnosticKind === "probes" : b.kind === "calibration" && b.diagnosticKind === "runs")
+          : b.calibrationSeries === batch.calibrationSeries && ["G2", "G3", "G4"].includes(b.phase) && !isDiagnosticReport(b);
+        if (related && b.batchId + ".json" === f) {
+          if (!isDeepStrictEqual(b.studentInference, expectedInference) ||
+              (diagnostic && (b.budgetUsd !== batch.budgetUsd || b.hardCapUsd !== batch.hardCapUsd)))
+            errors.push("student inference or cap drift within the shared ledger");
           seriesBatches.add(b.batchId);
-        }
+        } else if (batch.diagnosticBudgetId) errors.push("output directory contains an unrelated batch manifest");
       }
     }
     for (const f of readdirSync(dir).filter(f => f.endsWith(".json")).sort()) {
@@ -222,7 +236,14 @@ export function checkCalibrationV3(out: string, checker: string, expectations: s
         errors.push("formal experiment identity differs from the authorized series or student");
       Object.assign(report, formal);
     }
-    checkRequests(records, errors, expectedInference, formal);
+    if (scopedDiagnostic && identity) {
+      if (!Object.entries(identity.studentModel).every(([key, value]) => batch.student?.[key] === value))
+        errors.push("diagnostic student differs from the authorized configuration");
+      Object.assign(report, { diagnosticKind, diagnosticBudgetId: batch.diagnosticBudgetId,
+        diagnosticSpentUsd: batch.diagnosticSpentUsd, requestParametersHash: identity.requestParametersHash,
+        studentModel: identity.studentModel });
+    }
+    checkRequests(records, errors, expectedInference, identity);
     if (expectedInference) {
       report.studentInference = expectedInference;
       report.inferenceUsage = inferenceUsage(records.flatMap(r => r.calls.filter(c => c.role === "student")));
@@ -243,8 +264,12 @@ export function checkCalibrationV3(out: string, checker: string, expectations: s
   }
 }
 const stages: Phase[] = ["G2", "G3", "G4"];
+function isDiagnosticReport(r: Record<string, unknown>) {
+  return r.diagnostic === true || r.verdict === "DIAGNOSTIC" || r.gate === "diagnostic" ||
+    r.diagnosticKind !== undefined || r.diagnosticBudgetId !== undefined;
+}
 function reportPhase(r: Record<string, unknown>): Phase | undefined {
-  if (r.diagnostic === true || r.verdict === "DIAGNOSTIC" || r.gate === "diagnostic") return undefined;
+  if (isDiagnosticReport(r)) return undefined;
   if (r.batchKind === "calibration-probe") return r.gate === "key" ? "G2" : r.gate === "rest" ? "G3" : undefined;
   if (r.batchKind === "calibration" && r.gate == null) return "G4";
 }
@@ -276,7 +301,7 @@ export function finalCalibration(checker: string, expectations: string, scope: P
   const formal = audit?.studentInference ? formalInferenceFields(exp, audit) : undefined;
   const inputs = reports.map(path => obj(read(path), "final.input"));
   const uniqueIds = new Set(inputs.map(r => id(r.batchId, "final.batchId")));
-  if (inputs.some(r => r.diagnostic === true || r.verdict === "DIAGNOSTIC" || r.gate === "diagnostic"))
+  if (inputs.some(isDiagnosticReport))
     errors.push("diagnostic reports are outside formal scope");
   if (inputs.length !== requested.length || uniqueIds.size !== inputs.length) errors.push("wrong report count or duplicate batch ID");
   for (const phase of requested) {
@@ -296,7 +321,7 @@ export function finalCalibration(checker: string, expectations: string, scope: P
   for (const path of reviews) {
     const review = obj(read(path), "final.review");
     const idValue = id(review.batchId, "final.review.batchId");
-    if (!uniqueIds.has(idValue) || reviewed.has(idValue) || review.schemaVersion !== 1 || review.diagnostic === true ||
+    if (!uniqueIds.has(idValue) || reviewed.has(idValue) || review.schemaVersion !== 1 || isDiagnosticReport(review) ||
         !["open", "complete"].includes(String(review.status)) || !Array.isArray(review.items)) errors.push("invalid or duplicate review");
     reviewed.add(idValue);
   }

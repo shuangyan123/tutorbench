@@ -189,10 +189,36 @@ test("formal High checker verifies actual wire receipts and propagates the autho
   f.put(f.raw, { ...checked.report, diagnostic: true });
   assert.equal(f.final(profile).status, 1);
 });
+test("checker 3.2 full-dialogue diagnostics stay outside final; an unknown revision fails closed", t => {
+  const f = setup(t, true);
+  const profile = readStudentInference({ thinking: "enabled", reasoningEffort: "high", maxOutputTokens: 8192 }, "fixture");
+  const batchKind = "calibration", diagnosticKind = "runs", diagnosticBudgetId = "fixture-dev";
+  const responseFormat = { type: "json_object" } as const;
+  const params = { maxOutputTokens: 8192 };
+  const wire = studentRequestParametersHash({ model: student, studentInference: profile, params, responseFormat });
+  const call = { requestParametersHash: wire, studentInference: profile, model: student.id, requestedModel: student.requestedModel,
+    role: "student", usage: null, finishReason: "stop", truncated: false, requestHash: "sha256:" + "a".repeat(64),
+    historyHash: "sha256:" + "b".repeat(64), responseFormat: { requested: "json_object", observed: "json" }, usd: 0 } as Call;
+  f.putBatch({ kind: batchKind, diagnosticKind, diagnosticBudgetId, student, studentInference: profile, inferenceUsage: inferenceUsage([call]) });
+  const { probe: _probe, ...record } = f.record;
+  f.putRecord({ ...record, batchKind, student: { ...student, thinking: "enabled", params, studentInference: profile, responseFormat },
+    calls: [call] } as { runId: string });
+  f.put(f.raw, { ...f.current, batchKind, checkerRevision: "3.2.0" });
+  const checked = f.check(profile);
+  assert.equal(checked.status, 0);
+  assert.equal(checked.report.verdict, "DIAGNOSTIC");
+  assert("diagnosticKind" in checked.report && "requestParametersHash" in checked.report);
+  assert.equal(checked.report.diagnosticKind, "runs");
+  assert.equal(checked.report.requestParametersHash, wire);
+  f.put(f.raw, { ...f.current, batchKind, checkerRevision: "3.3.0" });
+  assert.equal(f.check(profile).status, 2);
+  f.put(f.raw, checked.report);
+  assert.match(JSON.stringify(f.final(profile).report), /outside formal scope/);
+});
 test("diagnostic reports are excluded by label, gate and diagnostic flag", t => {
   const f = setup(t, true);
   assert.equal(f.final().status, 1);
-  for (const flags of [{ diagnostic: true }, { gate: "diagnostic" }, { verdict: "DIAGNOSTIC" }]) {
+  for (const flags of [{ diagnostic: true }, { gate: "diagnostic" }, { verdict: "DIAGNOSTIC" }, { diagnosticKind: "runs" }, { diagnosticBudgetId: "dev" }]) {
     f.put(f.raw, { ...report, ...flags, checkerRevision: "3.1.0" });
     assert.equal(f.final().status, 1);
   }

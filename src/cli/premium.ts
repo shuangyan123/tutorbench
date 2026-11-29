@@ -7,7 +7,7 @@ import { checkCalibration, checkCalibrationV3, finalCalibration, validateCalibra
 import { hash, loadCards, parseCard } from "../premium/cards.js";
 import { hybridProvider, liveStudent } from "../premium/calibration.js";
 import { reconcile, rejudge, runBatch, type Execution } from "../premium/batch.js";
-import { loadProbes, readExpectations, type Phase } from "../premium/plan.js";
+import { loadProbes, readExpectations } from "../premium/plan.js";
 import { configSchema } from "../premium/provider.js";
 import { replayProvider } from "../premium/replay.js";
 import { publish, safeJson, Store } from "../premium/store.js";
@@ -17,6 +17,7 @@ function main() {
   const [command, ...args] = process.argv.slice(2);
   const { values } = parseArgs({ args, options: {
     "student-tape": { type: "string" }, calibration: { type: "string" }, phase: { type: "string" }, "probe-id": { type: "string", multiple: true }, probes: { type: "string" }, recover: { type: "string" },
+    "diagnostic-budget-id": { type: "string" },
     report: { type: "string", multiple: true }, review: { type: "string", multiple: true }, output: { type: "string" },
     checker: { type: "string" }, expectations: { type: "string" }, "batch-id": { type: "string" },
     "dry-run": { type: "boolean" }, "live-student": { type: "boolean" }, "card-id": { type: "string" },
@@ -92,9 +93,11 @@ function main() {
   const studentBytes = values["student-tape"] ? readFileSync(values["student-tape"], "utf8").replace(/\r\n/g, "\n") : undefined;
   const studentTape: unknown = studentBytes ? JSON.parse(studentBytes) : undefined;
   const tapeHash = hash(bytes.replace(/\r\n/g, "\n"));
-  const phase: Phase | "DIAGNOSTIC" | undefined = values.phase ? choices("G2", "G3", "G4", "DIAGNOSTIC")(values.phase, "calibration.phase") : undefined;
-  if ((phase === "DIAGNOSTIC") !== !!values["probe-id"]?.length ||
-      (phase === "DIAGNOSTIC" && (values.report?.length || values.review?.length))) invalid("calibration.diagnostic_arguments");
+  const phase = values.phase ? choices("G2", "G3", "G4", "DIAGNOSTIC", "DIAGNOSTIC-RUNS")(values.phase, "calibration.phase") : undefined;
+  const diagnostic = phase === "DIAGNOSTIC" || phase === "DIAGNOSTIC-RUNS";
+  const diagnosticBudgetId = values["diagnostic-budget-id"];
+  if ((phase === "DIAGNOSTIC") !== !!values["probe-id"]?.length || (!diagnostic && diagnosticBudgetId !== undefined) ||
+      (diagnostic && (values.report?.length || values.review?.length))) invalid("calibration.diagnostic_arguments");
   const exp = values.expectations ? readExpectations(values.expectations) : undefined;
   if (phase && (command !== "calibrate" || !exp)) invalid("calibration.phase_arguments");
   const asset = assets[0]!;
@@ -113,17 +116,19 @@ function main() {
       config.tutors.some(m => ![...exp.required, ...exp.optional].includes(m.id)))) invalid("calibration.tape_or_tutors");
   if (exp && (config.judges.length || config.alternates.length)) invalid("calibration.no_judges");
   let series: Execution["series"];
-  if (exp && phase && (live || (config.studentInference && phase !== "DIAGNOSTIC"))) {
+  if (exp && phase && (live || (config.studentInference && !diagnostic))) {
     if (!values.checker) invalid("calibration.checker_required");
     const validated = validateCalibration(resolve(values.checker), resolve(values.expectations!), resolve(values.cards),
       resolve(values.calibration ?? dirname(values.expectations!)));
     if (validated.status !== 0) invalid("calibration.validate_assets");
-    const prior = phase === "G2" || phase === "DIAGNOSTIC" ? undefined : finalCalibration(resolve(values.checker), resolve(values.expectations!),
+    const prior = phase === "G2" || diagnostic ? undefined : finalCalibration(resolve(values.checker), resolve(values.expectations!),
       phase === "G3" ? "G2" : "G3", (values.report ?? []).map(p => resolve(p)), (values.review ?? []).map(p => resolve(p)), config);
     if (prior && prior.status !== 0) invalid("calibration.prior_gate_not_passed");
-    if (phase !== "DIAGNOSTIC") series = { phase, id: hash(JSON.stringify(exp.pins)), priorBatchIds: prior?.batchIds ?? [] };
+    if (phase !== "DIAGNOSTIC" && phase !== "DIAGNOSTIC-RUNS") series = { phase, id: hash(JSON.stringify(exp.pins)), priorBatchIds: prior?.batchIds ?? [] };
   }
   const execution: Execution = { ...(studentBytes ? { mockTapeHash: hash(studentBytes) } : {}), ...(series ? { series } : {}), ...(probePlan ? { probePlan } : {}),
+    ...(phase === "DIAGNOSTIC-RUNS" ? { diagnosticRuns: true } : {}),
+    ...(diagnosticBudgetId !== undefined ? { diagnosticBudgetId: id(diagnosticBudgetId, "diagnosticBudgetId") } : {}),
     ...(values.recover ? { recoverTransportRunId: id(values.recover, "recover") } : {}), config, assets, topUp: values["top-up"] ?? false,
     ...(live ? { mode: "hybrid_calibration" as const } : {}),
     provider: job => live ? hybridProvider(tape, job, liveStudent) : studentTape ? hybridProvider(tape, job, replayProvider(studentTape, job)) : replayProvider(tape, job),
