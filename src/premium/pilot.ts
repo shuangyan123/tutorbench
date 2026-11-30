@@ -1,0 +1,313 @@
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync, mkdirSync, realpathSync, existsSync, readdirSync } from "node:fs";
+import { dirname, join, resolve, basename } from "node:path";
+import { homedir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+import { hash, type Asset } from "./cards.js";
+import { judgePrompt } from "./judge.js";
+import { studentPrompt } from "./student.js";
+import { studentRequestParametersHash } from "./student-http.js";
+import { panel, Session, sumUsd, TransportError, type Config, type Provider } from "./provider.js";
+import { childEnvironment } from "./child-environment.js";
+import { invalid, language, id } from "./schema.js";
+import { scoring } from "./scoring.js";
+import { safeJson } from "./store.js";
+import { pilotProvider } from "./pilot-http.js";
+import lock from "./pq01.lock.json" with { type: "json" };
+
+const scorer = fileURLToPath(new URL("../../../tools/pq01/score_judges.py", import.meta.url));
+const digest = (bytes: Buffer | string) => "sha256:" + createHash("sha256").update(bytes).digest("hex");
+const fileHash = (path: string) => digest(readFileSync(path));
+const json = (path: string) => JSON.parse(readFileSync(path, "utf8"));
+const identity = ({ id, developer, provider, requestedModel, pinnedVersion }: Omit<Config["student"], "label">) => ({
+  id,
+  developer,
+  provider,
+  requestedModel,
+  pinnedVersion,
+});
+const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+export function privatePath(path: string) {
+  let dir = resolve(path);
+  while (!existsSync(dir)) dir = dirname(dir);
+  for (let p = realpathSync(dir); ; p = dirname(p)) {
+    if (existsSync(join(p, ".git"))) invalid("pilot.private_path");
+    if (dirname(p) === p) break;
+  }
+  return resolve(path);
+}
+export function pilotInputs(
+  config: Config,
+  asset: Asset,
+  gold: string,
+  rubricPath: string,
+  prereg: string,
+  freezePath: string,
+) {
+  for (const path of [gold, rubricPath, prereg, freezePath]) privatePath(path);
+  if (
+    fileHash(rubricPath) !== lock.judgePromptsSha256 ||
+    fileHash(prereg) !== lock.preregistrationSha256 ||
+    fileHash(freezePath) !== lock.freezeSha256 ||
+    fileHash(join(gold, "gold-manifest.json")) !== lock.goldManifestSha256
+  )
+    invalid("pilot.artifact_pin");
+  const f = json(freezePath);
+  if (
+    asset.contentHash !== f.card.contentHash ||
+    asset.card.id !== f.card.id ||
+    asset.card.version !== f.card.version ||
+    asset.protocol?.hash !== f.protocol.hash ||
+    asset.rulesVersion !== f.rulesVersion ||
+    !["zh-CN", "en"].every((l) => f.studentPrompts.includes(hash(studentPrompt(asset, l as "zh-CN" | "en"))))
+  )
+    invalid("pilot.student_materials");
+  if (
+    !config.studentInference ||
+    !equal(identity(config.student), f.student) ||
+    !equal(config.studentInference, f.studentInference) ||
+    studentRequestParametersHash({
+      model: config.student,
+      params: {},
+      studentInference: config.studentInference,
+      responseFormat: { type: "json_object" },
+    }) !== lock.requestParametersHash
+  )
+    invalid("pilot.student_freeze");
+  const prompts = [
+    ...readFileSync(rubricPath, "utf8")
+      .replace(/\r\n/gu, "\n")
+      .matchAll(/^\x60{3}text\n([\s\S]+?)\n\x60{3}$/gmu),
+  ];
+  if (prompts.length !== 2) invalid("pilot.rubric");
+  const rubric = { "zh-CN": prompts[0]![1]!, en: prompts[1]![1]! };
+  const models = [...config.tutors, config.student, ...config.judges];
+  if (
+    config.kind !== "evaluation" ||
+    config.alternates.length ||
+    config.syntheticJudgeRubric ||
+    config.tutors.length !== 4 ||
+    config.judges.length !== 3 ||
+    !equal(
+      config.judges.map((j) => j.id),
+      lock.models.filter((m) => m.role === "judge").map((m) => m.id),
+    ) ||
+    new Set(models.map((m) => m.developer.toLowerCase())).size !== 8 ||
+    config.repeats !== 3 ||
+    config.languages.length !== 2
+  )
+    invalid("pilot.panel_or_design");
+  for (const m of models) {
+    const target = lock.models.find((t) => t.id === m.id);
+    if (!target || !equal(identity(m), identity(target))) invalid("pilot.model_identity");
+    const prices = config.prices.models?.filter((p) => p.model === m.id);
+    const writeFloor = m.id === "openai" ? 10 : m.id === "alibaba" ? 1.875 : 0;
+    if (
+      prices?.length !== 1 ||
+      (prices[0]!.cacheWriteUsdPerMillion ?? 0) < writeFloor ||
+      prices[0]!.outputUsdPerMillion < target.output ||
+      prices[0]!.inputUsdPerMillion < target.input ||
+      (prices[0]!.cacheHitInputUsdPerMillion ?? target.input) < (target.read ?? target.input)
+    )
+      invalid("pilot.prices");
+  }
+  for (const t of config.tutors) {
+    panel(config, t);
+    if (t.prompt || t.params?.temperature != null || t.params?.maxOutputTokens !== 8192) invalid("pilot.tutor_setup");
+  }
+  const plan = {
+    mode: "runner",
+    judges: config.judges.map((j) => j.id),
+    identities: Object.fromEntries(config.judges.map((j) => [j.id, identity(j)])),
+    pinnedVersions: Object.fromEntries(config.judges.map((j) => [j.id, j.pinnedVersion])),
+    promptHashes: { "zh-CN": hash(judgePrompt("zh-CN", rubric["zh-CN"])), en: hash(judgePrompt("en", rubric.en)) },
+    judgePromptsSha256: lock.judgePromptsSha256,
+    goldManifestSha256: lock.goldManifestSha256,
+    preregistrationSha256: lock.preregistrationSha256,
+    scorerSha256: fileHash(scorer),
+    modelLockSha256: hash(JSON.stringify(lock)),
+  };
+  const manifest = json(join(gold, "gold-manifest.json"));
+  const samples = Object.entries(manifest.files).map(([name, sha]) => {
+    if (!/^(?:g4|hard)\/[a-zA-Z0-9-]+\.json$/u.test(name)) invalid("pilot.gold_path");
+    const path = join(gold, name),
+      bytes = readFileSync(path);
+    if (digest(bytes) !== sha) invalid("pilot.gold_digest");
+    const g = JSON.parse(bytes.toString("utf8"));
+    if (g.goldId !== basename(name, ".json")) invalid("pilot.gold_id");
+    return {
+      id: id(g.goldId, "goldId"),
+      sha: String(sha),
+      lang: language(g.lang, "gold.lang"),
+      conversation: { transcript: g.conversation.transcript, end: g.conversation.end, attempts: [] },
+    };
+  });
+  return { rubric, plan, samples, gold };
+}
+type Inputs = ReturnType<typeof pilotInputs>;
+export function budgetPreflight(phase: "P1" | "P2", config: Config) {
+  const max = lock.caps[phase];
+  if (!config.budgetUsd || config.hardCapUsd !== max || config.budgetUsd > max) invalid("pilot.hard_cap");
+  // 仅最大输出这一项已足以否定“保证跑完”。输入、额外传输和整段重做只会增加预留。
+  const calls =
+    phase === "P1" ? { judge: 46 * 2, tutor: 0, student: 0 } : { judge: 24 * 2, tutor: 6 * 15, student: 24 * 15 };
+  const outputAllowanceUsd = lock.models.reduce(
+    (n, m) => n + (calls[m.role as keyof typeof calls] * 8192 * m.output) / 1e6,
+    0,
+  );
+  const attempts =
+    phase === "P1"
+      ? { judge: 46 * 2 * 4, tutor: 0, student: 0 }
+      : { judge: 24 * 2 * 4, tutor: 6 * 15 * 3 * 4, student: 24 * 14 * 3 * 3 * 4 };
+  // 按每个请求 1M 输入的保守包络，按最高价的缓存写入和长上下文计费；不假定缓存命中。
+  const envelopeUsd = lock.models.reduce((n, m) => {
+    const input =
+      m.id === "openai"
+        ? 40
+        : m.id === "anthropic"
+          ? 16
+          : m.id === "alibaba"
+            ? 3
+            : m.id === "minimax"
+              ? 0.6
+              : m.input;
+    const output = m.id === "openai" ? 60 : m.id === "minimax" ? 2.4 : m.output;
+    return n + attempts[m.role as keyof typeof attempts] * (input + (8192 * output) / 1e6);
+  }, 0);
+  return {
+    phase,
+    hardCapUsd: max,
+    outputAllowanceUsd,
+    envelopeUsd,
+    withinCap: envelopeUsd <= max,
+    callsPerModel: calls,
+    envelopeAttemptsPerModel: attempts,
+    blockers: lock.blockers,
+  };
+}
+export function allowDispatch(phase: "P1" | "P2", config: Config) {
+  const preflight = budgetPreflight(phase, config);
+  if (preflight.blockers.length) invalid("pilot.model_or_budget_lock_blocked");
+}
+const planBytes = (inputs: Inputs) => JSON.stringify(inputs.plan, null, 2) + "\n";
+const custody = () => join(homedir(), ".tutorbench", "pq01-p1-receipts");
+function evidenceHash(dir: string) {
+  return hash(
+    JSON.stringify(
+      readdirSync(dir)
+        .sort()
+        .map((name) => [name, fileHash(join(dir, name))]),
+    ),
+  );
+}
+export function calibrateJudges(
+  inputs: Inputs,
+  config: Config,
+  asset: Asset,
+  out: string,
+  mock?: (sample: string) => Provider,
+) {
+  budgetPreflight("P1", config);
+  if (!mock) allowDispatch("P1", config);
+  privatePath(out);
+  mkdirSync(out, { mode: 0o700 }); // 独占目录，崩溃后保留已产生的原始证据。
+  const emitted: [string, string][] = [];
+  const raw = join(out, "raw");
+  mkdirSync(raw, { mode: 0o700 });
+  writeFileSync(join(out, "plan.json"), planBytes(inputs), { flag: "wx", mode: 0o600 });
+  let provider: Provider = pilotProvider();
+  const route: Provider = (req) => provider(req);
+  route.pilot = true;
+  route.requestBytes = (req) => provider.requestBytes?.(req) ?? 2 * Buffer.byteLength(JSON.stringify(req));
+  const session = new Session(route, config.prices, config.budgetUsd, config.reserveUsd);
+  function record(name: string, value: unknown) {
+    const bytes = safeJson(value);
+    writeFileSync(join(raw, name), bytes, { flag: "wx", mode: 0o600 });
+    emitted.push([name, digest(bytes)]);
+  }
+  for (const g of inputs.samples) {
+    if (mock) provider = mock(g.id);
+    const result = scoring(
+      config,
+      config.tutors[0]!,
+      asset,
+      g.lang,
+      g.conversation,
+      session,
+      g.id,
+      new Date().toISOString(),
+      inputs.rubric[g.lang],
+    );
+    record(g.id + ".json", { ...result, goldId: g.id, goldSha256: g.sha });
+    const stop = result.perJudge.find(j => ["model_version_drift","budget_stop","unknown_cost"].includes(j.error ?? ""));
+    if (stop) {
+      writeFileSync(join(out,"stop.json"), safeJson({reason:stop.error, goldId:g.id, spentUsd:sumUsd(session.calls.map(c=>c.usd))}),
+        {flag:"wx",mode:0o600});
+      invalid("pilot." + stop.error);
+    }
+  }
+  const batch = {
+    kind: "judge-calibration",
+    provenance: mock ? "synthetic" : "live",
+    ...inputs.plan,
+    planSha256: hash(planBytes(inputs)),
+    spentUsd: sumUsd(session.calls.map((c) => c.usd)),
+    hardCapUsd: config.hardCapUsd,
+  };
+  record("batch.json", batch);
+  if (!mock) {
+    const signature = hash(JSON.stringify(emitted.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))));
+    if (evidenceHash(raw) !== signature) invalid("pilot.evidence_modified");
+    mkdirSync(custody(), { recursive: true, mode: 0o700 });
+    writeFileSync(join(custody(), signature.slice(7)), hash(planBytes(inputs)), { flag: "wx", mode: 0o600 });
+  }
+  return batch;
+}
+export function verifyP1(inputs: Inputs, root: string) {
+  privatePath(root);
+  const raw = join(root, "raw"),
+    plan = join(root, "plan.json"),
+    batch = json(join(raw, "batch.json"));
+  if (
+    batch.provenance !== "live" ||
+    readFileSync(plan, "utf8") !== planBytes(inputs) ||
+    batch.planSha256 !== hash(planBytes(inputs))
+  )
+    invalid("pilot.p1_provenance");
+  const signature = evidenceHash(raw);
+  const receipt = join(custody(), signature.slice(7));
+  if (!existsSync(receipt) || readFileSync(receipt, "utf8") !== batch.planSha256) invalid("pilot.p1_custody");
+  const checked = spawnSync(
+    process.platform === "win32" ? "python" : "python3",
+    ["-X", "utf8", "-I", scorer, "score", inputs.gold, raw, "--plan", plan],
+    { env: childEnvironment("local"), encoding: "utf8", timeout: 60_000, maxBuffer: 4_000_000, windowsHide: true },
+  );
+  if (checked.status !== 0 || checked.error || evidenceHash(raw) !== signature) invalid("pilot.p1_rescore");
+  const r = JSON.parse(checked.stdout);
+  if (
+    r.verdict !== "PASS" ||
+    r.provenance !== "live" ||
+    r.scorerSha256 !== inputs.plan.scorerSha256 ||
+    r.preregistrationSha256 !== lock.preregistrationSha256 ||
+    r.planSha256 !== batch.planSha256
+  )
+    invalid("pilot.p1_result");
+  return signature;
+}
+export function mockBallots(dir: string, sample: string): Provider {
+  const doc = json(join(privatePath(dir), sample + ".json"));
+  return (req) => {
+    const entry = doc.perJudge.find((e: { judgeId: string }) => e.judgeId === req.model.id);
+    if (!entry) throw new TransportError("not_dispatched");
+    return {
+      text: JSON.stringify(entry.output),
+      returnedModel: req.model.pinnedVersion,
+      resolvedModel: req.model.pinnedVersion,
+      finishReason: "stop",
+      latencyMs: 0,
+      usage: { inputTokens: 1, outputTokens: 1 },
+    };
+  };
+}

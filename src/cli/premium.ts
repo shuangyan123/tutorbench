@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
+import { pilotInputs, calibrateJudges, verifyP1, privatePath, allowDispatch, budgetPreflight, mockBallots } from "../premium/pilot.js";
+import { pilotProvider } from "../premium/pilot-http.js";
 import { parseArgs } from "node:util";
 import { childEnvironment } from "../premium/child-environment.js";
 import { checkCalibration, checkCalibrationV3, finalCalibration, validateCalibration } from "../premium/check-calibration.js";
@@ -16,6 +18,8 @@ import { choices, id, invalid } from "../premium/schema.js";
 function main() {
   const [command, ...args] = process.argv.slice(2);
   const { values } = parseArgs({ args, options: {
+    live: { type: "boolean" }, gold: { type: "string" }, preregistration: { type: "string" }, freeze: { type: "string" },
+    "p1-evidence": { type: "string" }, "mock-ballots": { type: "string" },
     "student-tape": { type: "string" }, calibration: { type: "string" }, phase: { type: "string" }, "probe-id": { type: "string", multiple: true }, probes: { type: "string" }, recover: { type: "string" },
     "diagnostic-budget-id": { type: "string" },
     report: { type: "string", multiple: true }, review: { type: "string", multiple: true }, output: { type: "string" },
@@ -26,6 +30,11 @@ function main() {
     cards: { type: "string" }, card: { type: "string" }, config: { type: "string" }, tape: { type: "string" },
     out: { type: "string", default: "runs/premium" }, "run-id": { type: "string" },
   } });
+  const preflight = command === "pilot-preflight";
+  const pilot = preflight || command === "judge-calibrate" || values.live;
+  if (pilot && (!preflight && command !== "run" && command !== "judge-calibrate" || values["live-student"] || values.tape || values.phase && !preflight ||
+      values["student-tape"] || values["dry-run"] || values["mock-ballots"] && (command !== "judge-calibrate" || values.live))) invalid("pilot.arguments");
+  if (!pilot && (values.gold || values.preregistration || values.freeze || values["p1-evidence"] || values["mock-ballots"])) invalid("pilot.command");
   const loadConfig = (file: string) => configSchema(JSON.parse(readFileSync(file, "utf8")), "config");
   if (command === "validate-calibration" || command === "final-calibration") {
     if (!values.checker || !values.expectations) invalid("checker.arguments");
@@ -74,6 +83,31 @@ function main() {
   const assets = values["card-id"] ? all.filter(a => a.card.id === values["card-id"]) : all;
   if (!assets.length) invalid("card-id");
   if (command === "check-cards") return assets.map(a => ({ id: a.card.id, version: a.card.version, contentHash: a.contentHash }));
+  if (pilot) {
+    const rubric = values["judge-prompts"], evidence = values["p1-evidence"];
+    if (!values.config || !values.gold || !rubric || !values.preregistration || !values.freeze || !values.out || assets.length !== 1)
+      invalid("pilot.inputs");
+    const config = loadConfig(values.config), asset = assets[0]!;
+    const inputs = pilotInputs(config,asset,values.gold,rubric,values.preregistration,values.freeze);
+    if (preflight) return budgetPreflight(choices("P1","P2")(values.phase,"pilot.phase"),config);
+    privatePath(values.out);
+    if (command === "judge-calibrate") {
+      const mocks = values["mock-ballots"];
+      if (!mocks && !values.live || evidence || values["top-up"]) invalid("pilot.judge_arguments");
+      return calibrateJudges(inputs,config,asset,values.out,mocks ? gid=>mockBallots(mocks,gid) : undefined);
+    }
+    if (!evidence) invalid("pilot.p1_required");
+    const receipt = verifyP1(inputs,evidence);
+    allowDispatch("P2",config);
+    const store = new Store(values.out);
+    try {
+      const batch = runBatch(store,{config,assets,mode:"live_evaluation",provider:()=>pilotProvider(),judgePrompts:inputs.rubric,
+        gitCommit:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8",env:childEnvironment("local")}).trim(),
+        tapeHash:receipt,topUp:values["top-up"] ?? false});
+      if (batch.status !== "complete") process.exitCode = 1;
+      return {batchId:batch.batchId,status:batch.status,spentUsd:batch.spentUsd};
+    } finally { store.close(); }
+  }
   if (!values.config || !values.tape || !["run", "calibrate", "rejudge"].includes(command ?? "")) throw new Error("Expected run/rejudge with --config and --tape");
   const config = loadConfig(values.config);
   if (command === "calibrate") {

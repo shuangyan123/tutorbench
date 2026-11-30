@@ -99,6 +99,6 @@ export function scoring(config: Config, tutor: Model, asset: Asset, lang: Lang, 
   const result = complete.length === 3 ? aggregate(complete, asset, conversation) :
     { merged: null, disagreements: [], pending: ["incomplete_panel"], ...(conversation.end.reason === "left" ? { withheldRuleVerdict: "fail" } : {}) };
   return { scoringId, createdAt, judgeConfig: { version: config.judgeConfigVersion, promptHash: hash(system),
-    judges: judges.map(j => ({ ...j, resolvedModel: session.calls.slice().reverse().find(c => c.role === "judge" && c.model === j.id)?.resolvedModel ?? null })), temperature: 0 },
+    judges: judges.map(j => ({ ...j, resolvedModel: session.calls.slice(start).reverse().find(c => c.role === "judge" && c.model === j.id)?.resolvedModel ?? null })), temperature: 0 },
     perJudge, calls: session.calls.slice(start), usage: usage(session.calls.slice(start), config.prices), ...result };
 }

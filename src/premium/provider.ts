@@ -34,13 +34,13 @@ export interface Request {
 export interface Reply {
   returnedModel?: string | null; system_fingerprint?: string | null;
   text: string | null; resolvedModel: string; finishReason: string; latencyMs: number;
-  usage: { inputTokens: number; outputTokens: number; cacheHitTokens?: number | undefined; cacheMissTokens?: number | undefined;
+  usage: { inputTokens: number; outputTokens: number; cacheHitTokens?: number | undefined; cacheMissTokens?: number | undefined; cacheWriteTokens?: number | undefined;
     reasoningTokens?: number | undefined; visibleOutputTokens?: number | undefined } | null;
 }
-export type Provider = ((request: Request) => Reply) & { requestBytes?: (request: Request) => number };
-export interface ModelPrice { model: string; cacheHitInputUsdPerMillion?: number | undefined; inputUsdPerMillion: number;
+export type Provider = ((request: Request) => Reply) & { pilot?: boolean; requestBytes?: (request: Request) => number };
+export interface ModelPrice { model: string; cacheWriteUsdPerMillion?: number | undefined; cacheHitInputUsdPerMillion?: number | undefined; inputUsdPerMillion: number;
   outputUsdPerMillion: number; date: string; source: string }
-const rate: Reader<ModelPrice> = shape({ model: id, cacheHitInputUsdPerMillion: optional(amount), inputUsdPerMillion: amount, outputUsdPerMillion: amount,
+const rate: Reader<ModelPrice> = shape({ model: id, cacheWriteUsdPerMillion: optional(amount), cacheHitInputUsdPerMillion: optional(amount), inputUsdPerMillion: amount, outputUsdPerMillion: amount,
   date: (v, f) => /^\d{4}-\d{2}-\d{2}$/u.test(str(v, f)) ? String(v) : invalid(f),
   source: (v, f) => /^https:\/\//u.test(str(v, f)) ? String(v) : invalid(f) });
 export const priceSchema = shape({ version: id, models: optional(list(rate)), cacheHitInputUsdPerMillion: optional(amount),
@@ -51,6 +51,8 @@ export type Failure = `http_${number}` | "timeout" | "overloaded" | "not_dispatc
 export interface Call {
   historyHash?: string; responseFormat?: { requested: "json_object"; observed: ObservedFormat | null };
   studentInference?: StudentInference; requestParametersHash?: string; truncated?: boolean | null;
+  responseTextSha256?: string;
+  pilotParameters?: { maxOutputTokens: number; temperature: number | null; reasoningSetting: "high" | "enabled"; jsonObject: boolean };
   transportDiagnostic?: TransportDiagnostic;
   cache?: ReturnType<typeof cacheReceipt>;
   requestedModel: string; returnedModel: string | null; system_fingerprint: string | null; calledAt: string;
@@ -165,7 +167,8 @@ export class Session {
     const hitRate = rate?.cacheHitInputUsdPerMillion ?? null;
     if (hitRate !== null && hitRate > input) invalid("prices.cacheHitInputUsdPerMillion");
     const bytes = this.provider.requestBytes?.(req) ?? Buffer.byteLength(JSON.stringify(req));
-    const reserve = callReservation(req, bytes, input, output);
+    const writeRate = rate && "cacheWriteUsdPerMillion" in rate ? rate.cacheWriteUsdPerMillion : undefined;
+    const reserve = callReservation(req, bytes, Math.max(input,writeRate ?? input), output);
     if (reserve === null) throw new CallError("unknown_cost");
     if (this.budgetStopped || this.remaining < reserve || this.remaining <= 0) {
       this.budgetStopped = true;
@@ -180,6 +183,11 @@ export class Session {
     }
     if (req.studentInference) Object.assign(call, { studentInference: req.studentInference,
       requestParametersHash: studentRequestParametersHash(req), truncated: null });
+    if (this.provider.pilot && req.role !== "student") call.pilotParameters = {
+      maxOutputTokens: req.params.maxOutputTokens!, temperature: req.params.temperature ?? null,
+      reasoningSetting: req.model.provider === "minimax" ? "enabled" : "high",
+      jsonObject: req.role === "judge" && req.model.provider !== "minimax",
+    };
     this.calls.push(call);
     call.usd = reserve;
     this.remaining = dollars(this.remaining - reserve)!;
@@ -192,7 +200,7 @@ export class Session {
       call.returnedModel = typeof model === "string" && model.trim() ? model : null;
       call.system_fingerprint = typeof fingerprint === "string" ? fingerprint : null;
     };
-    const returnedDrift = () => req.role !== "tutor" && call.returnedModel !== null && call.returnedModel !== req.model.pinnedVersion;
+    const returnedDrift = () => (req.role !== "tutor" || this.provider.pilot === true) && call.returnedModel !== null && call.returnedModel !== req.model.pinnedVersion;
     const started = Date.now();
     let reply: Reply;
     try { reply = this.provider(structuredClone(req)); }
@@ -230,7 +238,13 @@ export class Session {
         (cache.hitTokens === null || (cache.hitTokens > 0 && hitRate === null));
       const inputCost = cache.hitTokens !== null && cache.missTokens !== null && hitRate !== null
         ? cache.hitTokens * hitRate + cache.missTokens * input : call.usage.inputTokens * input;
-      const cost = (inputCost +
+      const writes = reply.usage.cacheWriteTokens;
+      const misses = cache.missTokens ?? call.usage.inputTokens;
+      const knownWrites = writes !== undefined && tokens(writes) && writes <= misses;
+      if (knownWrites) call.usage.cacheWriteTokens = writes;
+      if (writeRate !== undefined && !knownWrites && misses > 0) call.costEstimated = true;
+      const writePremium = writeRate === undefined ? 0 : (knownWrites ? writes : misses) * Math.max(0,writeRate-input);
+      const cost = (inputCost + writePremium +
         call.usage.outputTokens * output) / 1_000_000;
       call.usd = dollars(cost);
       if (call.usd !== null) {
@@ -253,12 +267,16 @@ export class Session {
         typeof reply.finishReason !== "string" || !reply.finishReason.trim() || !tokens(reply.latencyMs)) return fail(returnedDrift() ? "model_version_drift" : "invalid_response");
     if ([reply.text ?? "", reply.resolvedModel, reply.finishReason].some(sensitive)) return fail("sensitive_output");
     if (call.responseFormat) call.responseFormat.observed = observedFormat(reply.text, reply.finishReason);
+    if (this.provider.pilot && req.role === "judge" && reply.text) call.responseTextSha256 = hash(reply.text);
+    if (this.provider.pilot && req.role === "tutor") call.truncated = reply.finishReason === "length";
     call.resolvedModel = reply.resolvedModel;
     call.finishReason = reply.finishReason;
     call.latencyMs = reply.latencyMs;
     const previous = this.calls.find(c => c.role === req.role && c.model === req.model.id && c.resolvedModel);
     if (returnedDrift() || (req.role !== "tutor" && reply.resolvedModel !== req.model.pinnedVersion) ||
-        previous?.resolvedModel !== reply.resolvedModel) return fail("model_version_drift");
+        previous?.resolvedModel !== reply.resolvedModel ||
+        (this.provider.pilot && req.role === "tutor" && previous?.system_fingerprint && call.system_fingerprint &&
+          previous.system_fingerprint !== call.system_fingerprint)) return fail("model_version_drift");
     return { text: reply.text, returnedModel: call.returnedModel, system_fingerprint: call.system_fingerprint, resolvedModel: reply.resolvedModel, finishReason: reply.finishReason, latencyMs: reply.latencyMs, usage: call.usage };
   }
 }
