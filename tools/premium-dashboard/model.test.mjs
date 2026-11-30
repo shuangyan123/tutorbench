@@ -216,7 +216,9 @@ test("the bundled sample is synthetic, consistent and covers every state", () =>
   const d = M.buildDataset({ records: SAMPLE.records, batches: SAMPLE.batches, index: M.parseJsonl(SAMPLE.index) });
   assert.deepEqual(d.warnings, []);
   for (const r of d.runs) {
-    assert.match(r.tutor.label, /\(synthetic\)/u);
+    // A probe's tutor is the replayed tape, which the runner names without a label.
+    if (r.probe) assert.match(r.tutor.id, /^tape-/u);
+    else assert.match(r.tutor.label, /\(synthetic\)/u);
     assert.match(r.card.id, /^synthetic-/u);
   }
   const version = d.judgeVersions[0];
@@ -489,4 +491,727 @@ test("setup comparison names what differs and reads a result only when one thing
   // A hand-made group that mixes two students is reported as mixed.
   const mixed = M.compareSetups([...pick("a1"), ...pick("b1")], pick("c1"));
   assert.ok(mixed.mixed.some(m => m.side === "a" && m.part === "studentModel"));
+});
+
+// ---------- record schema v3: the tutor's own prompt ----------
+// These read the bundled sample: its records were written by the runners themselves, the history by a record schema v2
+// runner and the rest by a v3 runner, into one runs folder.
+function sampleViews() {
+  const d = M.buildDataset({ records: SAMPLE.records, batches: SAMPLE.batches, index: M.parseJsonl(SAMPLE.index) });
+  const version = d.judgeVersions[0];
+  const views = d.runs.map(r => M.runView(r, version, d.latestCard, d.supersededBy));
+  return { d, views, evaluated: views.filter(v => !M.NOT_EVALUATION.includes(v.state)) };
+}
+// A run whose current scoring is under the first judge configuration (some pilot runs were re-scored under the second).
+const underV1 = r => (M.currentScoring(r) || { judgeConfig: {} }).judgeConfig.version === "synthetic-panel-v1";
+const setupWith = (evaluated, pred) => {
+  const hits = M.setups(evaluated).filter(g => g.views.some(v => pred(v.record)));
+  assert.equal(hits.length, 1, "expected one setup, found " + hits.length);
+  return hits[0];
+};
+
+test("v3: records of schema v1, v2, v3 and v5 load together, and v2 history joins v3 runs of the same setup", () => {
+  const { d, evaluated } = sampleViews();
+  assert.deepEqual(d.warnings, []);
+  assert.deepEqual([...new Set(d.runs.map(r => r.schemaVersion))].sort(), [2, 3, 5, 6]);
+  // A v1 record from an older folder loads beside them.
+  const old = record({ runId: "v1-run", createdAt: "2026-11-01T00:00:00.000Z" });
+  const mixed = M.buildDataset({ records: [...SAMPLE.records, old], batches: [...SAMPLE.batches, batch] });
+  assert.deepEqual(mixed.warnings, []);
+  assert.deepEqual([...new Set(mixed.runs.map(r => r.schemaVersion))].sort(), [1, 2, 3, 5, 6]);
+  // Atlas with no prompt of its own: the v2 pilot and the v3 runs after it are one setup.
+  const atlas = setupWith(evaluated, r => r.batchId === "synthetic-pilot-02" && r.tutor.id === "atlas" && underV1(r));
+  assert.deepEqual([...new Set(atlas.views.map(v => v.record.schemaVersion))].sort(), [2, 3]);
+  assert.ok(atlas.views.some(v => v.record.batchId === "synthetic-prompt-08"));
+  assert.equal(atlas.setup.tutorPrompt, null);
+});
+
+test("v3: one bilingual tutor prompt is one setup, though each language sends a different system prompt", () => {
+  const { d, evaluated } = sampleViews();
+  assert.deepEqual(d.tutorPrompts.map(p => p.id + "@" + p.version), ["synthetic-coach@1.0.0", "synthetic-coach@1.1.0"]);
+  const coach = d.runs.filter(r => r.tutor.tutorPromptVersion === "1.0.0");
+  const byLang = lang => coach.filter(r => r.card.lang === lang);
+  assert.ok(byLang("zh-CN").length && byLang("en").length);
+  assert.equal(new Set(coach.map(r => r.tutor.tutorPromptHash)).size, 1);
+  // The localized system prompt is the tutor's prompt, a blank line, then the card's setup, so it differs by language.
+  assert.notEqual(byLang("zh-CN")[0].tutor.promptHash, byLang("en")[0].tutor.promptHash);
+  assert.ok(byLang("en")[0].tutor.systemPrompt.endsWith("\n\n" + "Guide the learner; do not give the answer."));
+  const g = setupWith(evaluated, r => r.tutor.tutorPromptVersion === "1.0.0");
+  assert.deepEqual([...new Set(g.views.map(v => v.record.card.lang))].sort(), ["en", "zh-CN"]);
+  assert.equal(g.views.length, coach.length);
+  assert.equal(g.setup.tutorPrompt, coach[0].tutor.tutorPromptHash);
+  // 1.1.0 changed one sentence: a different hash, a different setup.
+  const next = setupWith(evaluated, r => r.tutor.tutorPromptVersion === "1.1.0");
+  assert.notEqual(next.key, g.key);
+});
+
+test("v3: changing only the tutor prompt is read as one change, even under another tutor name", () => {
+  const { evaluated } = sampleViews();
+  const plain = setupWith(evaluated, r => r.batchId === "synthetic-prompt-08" && r.tutor.id === "atlas");
+  const v100 = setupWith(evaluated, r => r.tutor.tutorPromptVersion === "1.0.0");
+  const v110 = setupWith(evaluated, r => r.tutor.tutorPromptVersion === "1.1.0");
+
+  // Same batch, same Atlas model, two names: the name is not a change, the prompt is.
+  const a = M.compareSetups(plain.views, v100.views);
+  assert.deepEqual(a.diff.map(x => x.part), ["tutor", "tutorPrompt"]);
+  assert.equal(a.nameOnly, true);
+  assert.equal(a.changes, 1);
+  assert.deepEqual(a.mixed, []);
+  assert.equal(a.cells, 6);
+
+  // One prompt version against the next: one change, same name.
+  const b = M.compareSetups(v100.views, v110.views);
+  assert.deepEqual(b.diff.map(x => x.part), ["tutorPrompt"]);
+  assert.equal(b.nameOnly, false);
+  assert.equal(b.changes, 1);
+
+  // Another model and another prompt: two changes, never put down to the prompt.
+  const birch = setupWith(evaluated, r => r.batchId === "synthetic-pilot-02" && r.tutor.id === "birch" && underV1(r));
+  const c = M.compareSetups(birch.views, v110.views);
+  assert.equal(c.nameOnly, false);
+  assert.equal(c.changes, 2);
+});
+
+test("v3: index rows are checked on the prompt id and version; v1 and v2 rows without them still pass", () => {
+  const rows = M.parseJsonl(SAMPLE.index);
+  assert.ok(rows.every(r => "tutorPromptId" in r && "tutorPromptVersion" in r));
+  const coachRow = rows.find(r => r.tutorPromptVersion === "1.1.0");
+  const stale = rows.map(r => (r === coachRow ? { ...r, tutorPromptVersion: "1.0.0" } : r));
+  assert.deepEqual(M.buildDataset({ records: SAMPLE.records, batches: SAMPLE.batches, index: stale }).warnings, [{ code: "index_out_of_date", detail: coachRow.runId }]);
+  const older = rows.map(r => { const o = { ...r }; delete o.tutorPromptId; delete o.tutorPromptVersion; return o; });
+  assert.deepEqual(M.buildDataset({ records: SAMPLE.records, batches: SAMPLE.batches, index: older }).warnings, []);
+});
+
+test("v3: a record must carry the prompt its batch lists, and one prompt version must mean one hash", () => {
+  const coach = SAMPLE.records.filter(r => r.tutor.tutorPromptVersion === "1.1.0");
+  const changed = { ...coach[0], tutor: { ...coach[0].tutor, tutorPromptHash: "sha256:" + "0".repeat(64) } };
+  const records = SAMPLE.records.map(r => (r.runId === changed.runId ? changed : r));
+  const codes = M.buildDataset({ records, batches: SAMPLE.batches }).warnings.map(w => w.code + " " + w.detail);
+  assert.deepEqual(codes.sort(), ["prompt_batch_mismatch " + changed.runId, "tutor_prompt_conflict synthetic-coach@1.1.0"].sort());
+});
+
+test("v3: batch info lists each tutor's prompt and keeps a budget stop beside a drift status", () => {
+  const info = id => M.batchInfo(SAMPLE.batches.find(b => b.batchId === id));
+  const drift = info("synthetic-drift-10");
+  assert.equal(drift.status, "model_version_drift");
+  assert.equal(drift.budgetStopReason, "budget_stop");
+  assert.equal(drift.alsoStopped, "budget_stop");
+  // When the budget is the stop itself, it is not repeated.
+  const smoke = info("synthetic-smoke-03");
+  assert.equal(smoke.status, "budget_stop");
+  assert.equal(smoke.alsoStopped, null);
+  const p8 = info("synthetic-prompt-08");
+  assert.equal(p8.tutorSetups.length, 1);
+  assert.equal(p8.tutorSetups[0].tutor, "Atlas · coach (synthetic)");
+  assert.deepEqual([p8.tutorSetups[0].prompt.id, p8.tutorSetups[0].prompt.version], ["synthetic-coach", "1.0.0"]);
+  assert.match(p8.tutorSetups[0].prompt.hash, /^sha256:[0-9a-f]{64}$/u);
+  // A v2 batch has neither.
+  const old = info("synthetic-older-00a");
+  assert.equal(old.budgetStopReason, null);
+  assert.deepEqual(old.tutorSetups, []);
+  // The drift run is a calibration run: listed, never counted.
+  const { views } = sampleViews();
+  assert.ok(views.filter(v => v.record.batchId === "synthetic-drift-10").every(v => v.state === "calibration"));
+});
+
+test("v3: tutor parameters are compared by value, not by the order they were written in", () => {
+  const a = record({ runId: "p1", tutor: { resolvedModel: "m", params: { temperature: 0.3, maxOutputTokens: 900 } } });
+  const b = record({ runId: "p2", tutor: { resolvedModel: "m", params: { maxOutputTokens: 900, temperature: 0.3 } } });
+  const c = record({ runId: "p3", tutor: { resolvedModel: "m", params: { maxOutputTokens: 900, temperature: 0 } } });
+  const d = M.buildDataset({ records: [a, b, c], batches: [batch] });
+  const views = d.runs.map(r => M.runView(r, V1, d.latestCard));
+  const groups = M.setups(views);
+  assert.equal(groups.length, 2);
+  const cmp = M.compareSetups(groups[0].views, groups[1].views);
+  assert.deepEqual(cmp.diff.map(x => x.part), ["tutorParams"]);
+  assert.equal(cmp.changes, 1);
+});
+
+// ---------- record schema v4–v5, calibration reports and the review pack ----------
+await import("./pack.js");
+const P = globalThis.PremiumReviewPack;
+const full = () => M.buildDataset({ records: SAMPLE.records, batches: SAMPLE.batches, index: M.parseJsonl(SAMPLE.index), reports: SAMPLE.reports, expectations: SAMPLE.expectations });
+const CAL = "synthetic-calibration-13";
+
+test("v5: the sample's calibration reports load, and the page shows them as written", () => {
+  const d = full();
+  assert.deepEqual(d.warnings, []);
+  assert.equal(d.reports.size, 8);
+  // Formal batches with a report first, newest first; the diagnostic batches last.
+  assert.deepEqual(M.calibrationBatches(d).map(b => b.batchId),
+    ["synthetic-calibration-16", "synthetic-probes-g2-14", CAL, "synthetic-dryrun-12", "synthetic-cannot-check-11", "synthetic-drift-10", "synthetic-calibration-05",
+      "synthetic-probes-diag-high-18", "synthetic-probes-diag-none-17", "synthetic-probes-diag-15"]);
+  const rep = d.reports.get(CAL), c = M.calibrationOf(d, CAL);
+  assert.equal(c.machine.verdict, rep.verdict);
+  assert.equal(c.machine.runsPassing, rep.runs.filter(x => x.pass).length);
+  assert.equal(c.machine.groupsPassing, rep.groups.filter(g => !g.optional && g.pass).length);
+  assert.deepEqual(c.machine.rewrite, rep.rewrite);
+  assert.deepEqual(c.machine.discard, rep.discard);
+  assert.equal(c.contentReview, "pending");
+  // Thresholds come from the expectations, never from the page.
+  assert.deepEqual({ ...c.criteria, rulesVersion: undefined }, { maxHard: 0, maxSoft: 1, minPassingRuns: 2, repeats: 3, groupRuns: 3, rewriteRateMax: 0.2, rulesVersion: undefined, probes: false });
+  // Groups hold the adopted runs only; the interrupted record is kept apart.
+  assert.equal(c.records.length, 19);
+  assert.equal(c.adopted.length, 18);
+  assert.deepEqual(c.groups.map(g => g.cells.map(x => x.runs.length)), [[3, 3], [3, 3], [3, 3]]);
+  for (const g of c.groups) for (const cell of g.cells) for (const x of cell.runs) assert.equal(x.check.runId, x.record.runId);
+  // Every reply sent back in the adopted runs is listed: the report's extra tries, plus one position per discarded
+  // attempt where no reply was ever accepted.
+  assert.equal(c.rejects.filter(x => !x.superseded).length, rep.rewrite.extraRewrites + rep.discard.discarded);
+  assert.equal(c.deviations.length, rep.runs.reduce((n, x) => n + x.hard.length + x.soft.length, 0));
+  assert.ok(c.deviations.some(x => x.n === null), "a whole-run deviation stays off the message grid");
+  // A report is copied, not re-judged: a report that says PASS is shown as PASS.
+  const said = { ...rep, verdict: "PASS" };
+  const d2 = M.buildDataset({ records: SAMPLE.records, batches: SAMPLE.batches, reports: [said] });
+  assert.equal(M.calibrationOf(d2, CAL).machine.verdict, "PASS");
+  // Without expectations only the report's rewrite limit is known.
+  assert.deepEqual(M.calibrationOf(d2, CAL).criteria, { rewriteRateMax: 0.2, probes: false });
+  // Expectations written for another rules version do not apply.
+  const other = M.buildDataset({ records: SAMPLE.records, batches: SAMPLE.batches, reports: SAMPLE.reports, expectations: [{ ...SAMPLE.expectations[0], rulesVersion: "9.9.9" }] });
+  assert.equal(M.calibrationOf(other, CAL).expectations, null);
+});
+
+test("v5: a dry run, a report that could not check, and a batch without a report", () => {
+  const d = full();
+  const dry = M.calibrationOf(d, "synthetic-dryrun-12");
+  assert.equal(dry.machine.verdict, "PASS");
+  assert.equal(dry.machine.dryRun, true);
+  assert.equal(dry.criteria.minPassingRuns, 1);
+  const cannot = M.calibrationOf(d, "synthetic-cannot-check-11");
+  assert.equal(cannot.cannotCheck, true);
+  assert.equal(cannot.checked, false);
+  assert.equal(cannot.machine, null);
+  assert.equal(cannot.contentReview, "unstated");
+  const none = M.calibrationOf(d, "synthetic-calibration-05");
+  assert.equal(none.report, null);
+  assert.equal(none.machine, null);
+  assert.ok(none.groups.length > 0 && none.groups.every(g => g.cells.every(x => x.runs.every(y => y.check === null))));
+  assert.deepEqual(none.deviations, []);
+});
+
+test("v5: attempts, drafts sent back and the call that wrote each accepted message", () => {
+  const discard = SAMPLE.records.find(r => r.batchId === CAL && r.tutor.id === "calib-steady" && r.card.lang === "en" && r.repeat.index === 1);
+  const atts = M.attemptsOf(discard);
+  assert.deepEqual(atts.map(a => a.status), ["discarded", "kept"]);
+  assert.deepEqual([...atts[0].byMessage.keys()], [2]);
+  assert.equal(atts[0].byMessage.get(2).length, 3);
+  assert.ok(atts[0].rejected.every(x => x.callInfo && x.callInfo.role === "student" && x.callInfo.n === x.call));
+  assert.equal(atts[0].rejected[0].reply.json, false);
+  for (const a of atts) for (const line of a.lines.filter(l => l.role === "student")) {
+    if (line.fixed) assert.equal(line.callInfo, null);
+    else assert.equal(line.callInfo.role, "student");
+  }
+  // The last attempt is the record's transcript.
+  assert.deepEqual(atts[1].lines.map(l => l.text), discard.transcript.map(l => l.text));
+  // A v1 record reads as one attempt with nothing sent back.
+  const old = M.attemptsOf(record({ runId: "v1", transcript: [{ role: "student", text: "hi" }, { role: "tutor", turn: 1, text: "hello" }] }));
+  assert.equal(old.length, 1);
+  assert.equal(old[0].legacy, true);
+  assert.equal(old[0].lines[0].n, 1);
+  // A reply in one whole ```json fence is read; anything else is shown as written.
+  const fenced = SAMPLE.records.find(r => r.batchId === CAL && r.transcript.some(l => l.checks && l.checks.fenceStripped));
+  assert.ok(fenced, "sample lacks a fenced student reply");
+  assert.ok(fenced.end.fenceStripped >= 1);
+  const ok = M.parseStudentReply("```json\n{\"message\":\"hi\",\"stage\":2,\"events\":[\"pushback\"],\"end\":false}\n```");
+  assert.deepEqual([ok.json, ok.fenced, ok.message, ok.stage, ok.events], [true, true, "hi", 2, ["pushback"]]);
+  assert.equal(M.parseStudentReply("```json\n```json\n{}\n```\n```").json, false);
+  assert.equal(M.parseStudentReply("plain words").message, "plain words");
+  assert.equal(M.ruleFamily(["too_long"]), "format");
+  assert.equal(M.ruleFamily(["fixed_test_missing"]), "protocol");
+  assert.equal(M.ruleFamily(["invalid_stage"]), "state");
+  assert.equal(M.ruleFamily(["something_new"]), "other");
+  assert.deepEqual(M.parseCheckerLine("msg 3: missing event pushback"), { n: 3, text: "missing event pushback", line: "msg 3: missing event pushback" });
+  assert.equal(M.parseCheckerLine("required mistake x not made").n, null);
+});
+
+test("v5: cache totals count only known splits, with their denominator; unknown is never zero", () => {
+  const d = full(), raw = SAMPLE.batches.find(b => b.batchId === CAL), recs = d.runs.filter(r => r.batchId === CAL);
+  const cache = M.cacheOf(raw, recs);
+  assert.equal(cache.recorded, true);
+  const learner = cache.models.find(m => m.model === "learner");
+  assert.ok(learner.observed > 0 && learner.observed < learner.calls, "the sample needs known and unknown splits");
+  assert.equal(learner.unknown, learner.calls - learner.observed);
+  const calls = recs.flatMap(r => r.calls).filter(c => c.model === "learner" && c.cache.hitTokens != null);
+  assert.equal(learner.hitTokens, calls.reduce((n, c) => n + c.cache.hitTokens, 0));
+  assert.ok(learner.hitRate > 0 && learner.hitRate < 1);
+  // The batch's own summary is kept as written: one unknown call makes its total unknown.
+  assert.equal(learner.batch.hitTokens, null);
+  // Scripted tutors send no input, so they have no cache to speak of.
+  assert.ok(cache.models.filter(m => m.role === "tutor").every(m => m.observed === 0 && m.noInput === m.calls));
+  // A v3 record has no cache field at all.
+  const v3 = SAMPLE.records.find(r => r.schemaVersion === 3);
+  assert.equal(M.cacheOf(null, [v3]).recorded, false);
+});
+
+test("v5: fingerprints count once per conversation, adopted and superseded apart, as the checker counts them", () => {
+  const d = full(), raw = SAMPLE.batches.find(b => b.batchId === CAL), recs = d.runs.filter(r => r.batchId === CAL);
+  const id = M.identityOf(raw, recs, d.supersededBy);
+  assert.equal(id.target, "student");
+  assert.equal(id.servingIdentity, "alias");
+  assert.equal(id.multipleFingerprints, true);
+  const student = id.roles.find(g => g.role === "student");
+  const mine = student.fingerprints.map(f => [f.value, f.conversations, f.adopted, f.superseded]);
+  const theirs = d.reports.get(CAL).fingerprintDistribution.map(f => [f.system_fingerprint, f.conversations, f.adopted, f.superseded]);
+  assert.deepEqual(mine.sort(), theirs.sort());
+  assert.deepEqual(student.requested, ["Learner"]);
+  assert.deepEqual(student.returned, ["learner-2026-11"]);
+  // Before v4 nothing about identity was recorded, and the page says so rather than showing null.
+  const v3 = SAMPLE.records.find(r => r.schemaVersion === 3 && r.batchKind === "evaluation");
+  const old = M.identityOf(null, [v3], {}).roles.find(g => g.role === "tutor");
+  assert.equal(old.unrecorded, old.calls);
+  assert.deepEqual(old.fingerprints.map(f => f.value), [undefined]);
+});
+
+test("v5: transport errors and retries, with the record that replaced an interrupted run", () => {
+  const d = full(), recs = d.runs.filter(r => r.batchId === CAL);
+  const tr = M.transportOf(recs, d.supersededBy);
+  const timeout = tr.find(x => x.error === "timeout");
+  assert.ok(timeout && timeout.costEstimated, "a failed call is charged at its reservation");
+  const retry = tr.find(x => x.runId === timeout.runId && x.retry);
+  assert.equal(retry.error, null);
+  assert.equal(retry.retryDelayMs, 1500);
+  assert.equal(retry.n, timeout.n + 1);
+  // A conversation that ended on a provider error and was restarted points to its restart; budget stops are not
+  // transport errors.
+  const call = (n, extra) => ({ n, role: "student", model: "m", usd: 0.001, retryDelayMs: 0, error: null, ...extra });
+  const cut = { ...v2({ runId: "cut", status: "error", endReason: "error", scorings: [] }), calls: [call(1), call(2, { error: "provider_error", costEstimated: true }), call(3, { error: "budget_stop" })] };
+  const redo = { ...v2({ runId: "redo", restartOf: "cut", scorings: [] }), calls: [call(1)] };
+  const rows = M.transportOf([cut, redo], { cut: "redo" });
+  assert.deepEqual(rows.map(x => [x.runId, x.n, x.error, x.replacedBy]), [["cut", 2, "provider_error", "redo"]]);
+});
+
+test("v5: a recovered batch keeps its old stop as history, not as its status", () => {
+  assert.deepEqual(M.batchHistory({ status: "complete", stopReason: "provider_error" }), { status: "complete", earlierStop: "provider_error", topUps: [] });
+  assert.deepEqual(M.batchHistory({ status: "budget_stop", stopReason: "budget_stop" }), { status: "budget_stop", earlierStop: null, topUps: [] });
+  assert.deepEqual(M.batchHistory({ status: "complete" }), { status: "complete", earlierStop: null, topUps: [] });
+  // A top-up is part of the batch's history even when the batch then completed.
+  const cal = SAMPLE.batches.find(b => b.batchId === "synthetic-calibration-13");
+  assert.deepEqual(M.batchHistory(cal).topUps.map(x => [x.from, x.to]), [[0.006, 0.05]]);
+});
+
+test("v5: reports and expectations that do not fit are reported, not trusted", () => {
+  const rep = SAMPLE.reports.find(r => r.batchId === CAL);
+  const evalBatch = SAMPLE.batches.find(b => b.batchId === "synthetic-pilot-02");
+  const d = M.buildDataset({ records: SAMPLE.records, batches: SAMPLE.batches, expectations: [{ card: null }],
+    reports: [rep, { ...rep, verdict: "PASS" }, { batchId: "gone", verdict: "CANNOT_CHECK" }, { batchId: evalBatch.batchId, verdict: "CANNOT_CHECK" },
+      { ...SAMPLE.reports.find(r => r.batchId === "synthetic-dryrun-12"), runs: [{ runId: "run-missing", pass: true, hard: [], soft: [] }] },
+      { batchId: "x", verdict: "FAIL" }] });
+  assert.deepEqual(d.warnings.map(w => w.code + ":" + w.detail).sort(), ["not_a_report:x", "not_expectations:?", "report_conflict:" + CAL,
+    "report_not_calibration:synthetic-pilot-02", "report_run_missing:run-missing", "report_without_batch:gone"].sort());
+  assert.equal(d.reports.get(CAL).verdict, "FAIL", "the first report of a batch is kept");
+  assert.equal(M.isReport({ batchId: "b", verdict: "CANNOT_CHECK" }), true);
+  assert.equal(M.isReport(SAMPLE.batches[0]), false);
+  assert.equal(M.isExpectations(SAMPLE.expectations[0]), true);
+});
+
+test("review index: one row per record; checker results are copied from the report, counts from the record", () => {
+  const d = full(), rep = d.reports.get(CAL), rows = M.reviewIndex(d, CAL);
+  assert.equal(rows.length, 19);
+  for (const row of rows) assert.deepEqual(Object.keys(row), M.REVIEW_COLUMNS);
+  const adopted = rows.filter(r => r.record_role === "adopted"), superseded = rows.filter(r => r.record_role === "superseded");
+  assert.equal(adopted.length, 18);
+  assert.equal(superseded.length, 1);
+  assert.equal(superseded[0].checker_pass, "NOT_EVALUATED");
+  assert.equal(superseded[0].replaced_by, adopted.find(r => r.restart_of === superseded[0].run_id).run_id);
+  for (const row of adopted) {
+    const x = rep.runs.find(y => y.runId === row.run_id);
+    assert.equal(row.checker_pass, x.pass ? "PASS" : "FAIL");
+    assert.deepEqual([row.checker_hard, row.checker_soft, row.report_extra_rewrites], [x.hard, x.soft, x.extraRewrites]);
+    assert.equal(row.record_path, "records/" + row.run_id + ".json");
+  }
+  assert.ok(rows.some(r => r.transport_errors.startsWith("call ")), "the timeout is listed");
+  assert.ok(rows.some(r => r.discarded_attempts === 1 && r.attempt_stops.length === 1));
+  assert.ok(M.reviewIndex(d, "synthetic-cannot-check-11").every(r => r.checker_pass === "CANNOT_CHECK"));
+  assert.ok(M.reviewIndex(d, "synthetic-calibration-05").every(r => r.checker_pass === "NO_REPORT"));
+});
+
+// A minimal reader for the stored zips the pack writes: the end record, the central directory, then each local entry.
+function readZip(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), dec = new TextDecoder();
+  const end = bytes.length - 22;
+  assert.equal(v.getUint32(end, true), 0x06054b50);
+  const count = v.getUint16(end + 10, true), size = v.getUint32(end + 12, true), start = v.getUint32(end + 16, true);
+  assert.equal(start + size, end);
+  const out = [];
+  for (let i = 0, at = start; i < count; i++) {
+    assert.equal(v.getUint32(at, true), 0x02014b50);
+    assert.equal(v.getUint16(at + 8, true) & 0x0800, 0x0800, "names are flagged as UTF-8");
+    assert.equal(v.getUint16(at + 10, true), 0, "stored, not compressed");
+    const crc = v.getUint32(at + 16, true), len = v.getUint32(at + 20, true), nameLen = v.getUint16(at + 28, true), local = v.getUint32(at + 42, true);
+    const name = dec.decode(bytes.subarray(at + 46, at + 46 + nameLen));
+    assert.equal(v.getUint32(local, true), 0x04034b50);
+    const dataAt = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    const data = bytes.subarray(dataAt, dataAt + len);
+    assert.equal(P.crc32(data), crc);
+    out.push({ name, data });
+    at += 46 + nameLen;
+  }
+  return out;
+}
+
+test("review pack: SHA-256, CRC-32, a stored zip with UTF-8 names, and CSV that spreadsheet programs read", async () => {
+  const { createHash } = await import("node:crypto");
+  for (const s of ["", "abc", "a".repeat(55), "a".repeat(56), "a".repeat(64), "b".repeat(1000), "复核包 · review"]) {
+    assert.equal(P.sha256(s), createHash("sha256").update(s, "utf8").digest("hex"));
+  }
+  assert.equal(P.crc32("123456789"), 0xcbf43926);
+  const files = [{ path: "pack/records/run-a.json", data: "{\"a\":1}\n" }, { path: "pack/说明.txt", data: "中文\n" }, { path: "pack/bin", data: new Uint8Array([0, 255, 10]) }];
+  const zip = P.zip(files, "2026-11-26T08:00:00.000Z");
+  const back = readZip(zip);
+  assert.deepEqual(back.map(f => f.name), files.map(f => f.path));
+  back.forEach((f, i) => assert.deepEqual([...f.data], [...P.bytesOf(files[i].data)]));
+  assert.deepEqual([...P.zip(files, "2026-11-26T08:00:00.000Z")], [...zip], "one export time gives the same bytes");
+  const csv = P.csv(["a", "b", "c"], [{ a: "x,y", b: "say \"hi\"", c: { k: [1] } }, { a: "two\nlines", b: null, c: 3 }]);
+  assert.ok(csv.startsWith("﻿a,b,c\r\n"));
+  assert.equal(csv, "﻿a,b,c\r\n\"x,y\",\"say \"\"hi\"\"\",\"{\"\"k\"\":[1]}\"\r\n\"two\nlines\",,3\r\n");
+  // The review index of the sample goes through it whole.
+  const rows = M.reviewIndex(full(), CAL);
+  assert.equal(P.csv(M.REVIEW_COLUMNS, rows).split("\r\n").length, rows.length + 2);
+});
+
+// ---------- record schema v6, checker v3 and v3.1, probes, content review and gate outputs ----------
+const G2 = "synthetic-probes-g2-14", DIAG = "synthetic-probes-diag-15", C16 = "synthetic-calibration-16";
+const all = (over = {}) => M.buildDataset({ records: SAMPLE.records, batches: SAMPLE.batches, index: M.parseJsonl(SAMPLE.index), reports: SAMPLE.reports,
+  expectations: SAMPLE.expectations, reviews: SAMPLE.reviews, gates: SAMPLE.gates, probeSets: SAMPLE.probes, ...over });
+const clone = v => JSON.parse(JSON.stringify(v));
+const sha = async () => { const { createHash } = await import("node:crypto"); return t => createHash("sha256").update(t, "utf8").digest("hex"); };
+
+test("v6: reviews, gate outputs and probe files are told apart from reports and load without warnings", () => {
+  const d = all();
+  assert.deepEqual(d.warnings, []);
+  assert.equal(d.reviews.size, 2);
+  assert.equal(d.gates.length, 1);
+  assert.equal(d.probeSets.length, 1);
+  for (const r of SAMPLE.reviews) { assert.ok(M.isContentReview(r)); assert.ok(!M.isReport(r)); assert.ok(!M.isGateResult(r)); assert.ok(!M.isProbeSet(r)); }
+  for (const g of SAMPLE.gates) { assert.ok(M.isGateResult(g)); assert.ok(!M.isReport(g)); assert.ok(!M.isContentReview(g)); }
+  for (const p of SAMPLE.probes) { assert.ok(M.isProbeSet(p)); assert.ok(!M.isExpectations(p)); }
+  for (const r of SAMPLE.reports) { assert.ok(!M.isContentReview(r)); assert.ok(!M.isGateResult(r)); }
+  assert.ok(M.CALIBRATION_KINDS.every(M.isCalibrationKind));
+  // A probe run is a calibration run: never scored, never in a tutor's pass rate.
+  const probe = d.runs.find(r => r.batchId === G2);
+  assert.equal(M.runView(probe, d.judgeVersions[0], d.latestCard, d.supersededBy).state, "calibration");
+  assert.deepEqual(M.probeBatches(d).map(b => b.batchId), [G2, "synthetic-probes-diag-high-18", "synthetic-probes-diag-none-17", DIAG], "formal probe batches before diagnostic ones");
+});
+
+test("v6: checker v2 and v3 reports read in one shape, and nothing is recomputed", () => {
+  const d = all();
+  const v2r = M.normReport(d.reports.get(CAL)), v3r = M.normReport(d.reports.get(G2)), raw = d.reports.get(G2);
+  assert.equal(v2r.v3, false);
+  assert.equal(v2r.machineVerdict, d.reports.get(CAL).verdict);
+  assert.equal(v3r.v3, true);
+  assert.equal(v3r.machineVerdict, raw.machineVerdict);
+  assert.equal(v3r.reportVerdict, "PENDING_REVIEW");
+  assert.deepEqual(v3r.groups.map(g => [g.key, g.lang, g.passing, g.pass]), raw.groups.map(g => [g.probeId, g.lang, g.machinePassing, g.machinePass]));
+  assert.deepEqual(v3r.runs.map(x => x.pass), raw.runs.map(x => x.machinePass));
+  assert.deepEqual(v3r.rewrite, raw.l0.rewrite);
+  assert.deepEqual(v3r.observedFormats, raw.l0.observedFormats);
+  // A report that says something else is shown as it says.
+  const said = M.normReport({ ...raw, machineVerdict: "FAIL", runs: raw.runs.map(x => ({ ...x, machinePass: true })) });
+  assert.equal(said.machineVerdict, "FAIL");
+  assert.ok(said.runs.every(x => x.pass));
+  assert.equal(M.normReport({ batchId: "x", verdict: "CANNOT_CHECK" }), null);
+  const c = M.calibrationOf(d, G2);
+  assert.equal(c.probes, true);
+  assert.deepEqual(c.groups.map(g => g.key), ["P-beg", "P-mistake", "P-leave"]);
+  assert.deepEqual(c.criteria, { maxHard: 0, maxSoft: 1, minPassingRuns: 4, repeats: 5, groupRuns: 5, rewriteRateMax: 0.2, rulesVersion: "2.0.0", probes: true });
+  assert.equal(c.machine.checkerVersion, 3);
+  assert.equal(M.calibrationOf(d, DIAG).machine.checkerRevision, "3.1.0");
+});
+
+test("v6: what a batch is for: diagnostic, formal calibration or tutor evaluation", () => {
+  const d = all(), b = id => d.batches.find(x => x.batchId === id);
+  assert.equal(M.batchClass(b(DIAG), d.reports.get(DIAG)), "diagnostic");
+  assert.equal(M.batchClass(b(G2), d.reports.get(G2)), "calibration");
+  assert.equal(M.batchClass(b(C16), d.reports.get(C16)), "calibration");
+  assert.equal(M.batchClass(b(CAL), d.reports.get(CAL)), "calibration");
+  const ev = d.batches.find(x => !M.isCalibrationKind(x.kind));
+  assert.equal(M.batchClass(ev, null), "evaluation");
+  // Either side can say it: a batch file written with gate "diagnostic", or a checker 3.1 report that says DIAGNOSTIC.
+  assert.equal(M.batchClass({ ...b(G2), gate: "key" }, { ...d.reports.get(DIAG) }), "diagnostic");
+  assert.equal(M.batchClass({ ...b(DIAG), gate: "key" }, { diagnostic: false, verdict: "FAIL" }), "calibration");
+});
+
+test("v6: the content review follows its rules: undecided needs_review is fail once complete, auto_fail passes only by override", () => {
+  const d = all(), g2 = M.reviewOf(d, G2);
+  assert.equal(g2.complete, true);
+  assert.equal(g2.counts.items, M.normReport(d.reports.get(G2)).runs.reduce((n, x) => n + x.reviewItems.length, 0));
+  assert.equal(g2.counts.decided, g2.counts.items);
+  assert.equal(g2.counts.pending, 0);
+  assert.equal(g2.counts.overrides, 1);
+  const over = g2.items.find(x => x.overridesMachine);
+  assert.equal(over.machine, "auto_fail");
+  assert.equal(over.effective, "pass");
+  assert.ok(g2.items.some(x => x.decision === "fail" && x.effective === "fail"));
+  // Take one needs_review decision out of a complete review: it counts as fail. Take it out of an open one: pending.
+  const file = clone(SAMPLE.reviews.find(r => r.batchId === G2));
+  const nr = g2.items.find(x => x.machine === "needs_review");
+  file.items = file.items.filter(i => !(i.recordId === nr.runId && i.itemId === nr.itemId));
+  const gone = M.reviewOf(all({ reviews: [file, ...SAMPLE.reviews.filter(r => r.batchId !== G2)] }), G2).items.find(x => x.runId === nr.runId && x.itemId === nr.itemId);
+  assert.equal(gone.decision, null);
+  assert.equal(gone.undecidedFail, true);
+  assert.equal(gone.effective, "fail");
+  const open = M.reviewOf(all({ reviews: [{ ...file, status: "open" }, ...SAMPLE.reviews.filter(r => r.batchId !== G2)] }), G2).items.find(x => x.runId === nr.runId && x.itemId === nr.itemId);
+  assert.equal(open.effective, "pending");
+  // An undecided auto_fail stays fail; an undecided auto_pass stays pass.
+  const af = clone(file); af.items = af.items.filter(i => !(i.recordId === over.runId && i.itemId === over.itemId));
+  assert.equal(M.reviewOf(all({ reviews: [af] }), G2).items.find(x => x.runId === over.runId && x.itemId === over.itemId).effective, "fail");
+  const c16 = M.reviewOf(d, C16);
+  assert.equal(c16.status, "open");
+  assert.ok(c16.counts.pending > 0);
+  assert.ok(c16.items.filter(x => x.machine === "auto_pass" && !x.decision).every(x => x.effective === "pass"));
+  // No review file: nothing is decided, and the page says so rather than guessing.
+  const none = M.reviewOf(all({ reviews: [] }), G2);
+  assert.equal(none.file, null);
+  assert.equal(none.counts.decided, 0);
+});
+
+test("v6: the final verdict comes only from gate or final files, and a diagnostic batch is refused", () => {
+  const d = all();
+  const f = M.finalOf(d, G2);
+  assert.equal(f.diagnostic, false);
+  assert.deepEqual(f.outputs.map(o => [o.kind, o.scope, o.verdict, o.machineVerdict]), [["gate", "G2", "FAIL", "PASS"]]);
+  assert.equal(f.outputs[0].overrides.length, 1);
+  assert.equal(f.outputs[0].groups.length, 6);
+  assert.deepEqual(M.finalOf(d, DIAG), { batchId: DIAG, diagnostic: true, outputs: [] });
+  assert.deepEqual(M.finalOf(all({ gates: [] }), G2).outputs, []);
+  const L = M.packLayers(d, DIAG);
+  assert.equal(L.class, "diagnostic");
+  assert.equal(L.review.required, false);
+  assert.equal(L.final.refused, true);
+  const L2 = M.packLayers(d, G2);
+  assert.equal(L2.review.required, true);
+  assert.deepEqual(L2.final.outputs.map(o => o.verdict), ["FAIL"]);
+  assert.equal(L2.phase, "G2");
+  assert.equal(L2.series, "synthetic-series-1");
+});
+
+test("v6: loading warns about reviews and gates that do not fit the folder", () => {
+  const g = SAMPLE.gates[0], rv = SAMPLE.reviews.find(r => r.batchId === G2);
+  const codes = over => all(over).warnings.map(w => w.code);
+  assert.deepEqual(codes({ gates: [{ ...g, machineVerdicts: { ...g.machineVerdicts, [DIAG]: "FAIL" } }] }), ["gate_has_diagnostic"]);
+  assert.deepEqual(codes({ gates: [{ ...g, machineVerdicts: { [G2]: "FAIL" } }] }), ["gate_report_differs"]);
+  assert.deepEqual(codes({ gates: [{ ...g, machineVerdicts: { "no-such-batch": "PASS" } }] }), ["gate_batch_missing"]);
+  assert.deepEqual(codes({ reviews: [...SAMPLE.reviews, { ...rv, reviewer: "someone else" }] }), ["review_conflict"]);
+  assert.deepEqual(codes({ reviews: [{ ...rv, items: [...rv.items, { recordId: "run-none", itemId: "L2-H1", decision: "pass" }] }] }), ["review_run_unknown"]);
+  assert.deepEqual(codes({ reviews: [{ ...rv, items: [...rv.items, { ...rv.items[0], itemId: "L9" }] }] }), ["review_item_unknown"]);
+  assert.deepEqual(codes({ reviews: [{ ...rv, batchId: "no-such-batch", items: [] }] }), ["review_without_batch"]);
+  assert.deepEqual(codes({ gates: [{ kind: "gate" }], reviews: [{ schemaVersion: 1, batchId: G2 }], probeSets: [{ schemaVersion: 1 }] }), ["not_a_review", "not_a_gate", "not_a_probe_set"]);
+});
+
+test("v6: a probe in both languages: the same prefix every run, its hash, the probe file, and the target message as parts", async () => {
+  const d = all(), h = await sha();
+  const pv = M.probeView(d, G2, h);
+  assert.deepEqual(pv.probes.map(p => p.probeId), ["P-beg", "P-mistake", "P-leave"]);
+  assert.deepEqual(pv.others.map(p => p.probeId), ["P-solve"], "a probe of the file this batch did not run is listed apart");
+  for (const p of pv.probes) for (const lang of pv.langs) {
+    const x = p.langs[lang];
+    assert.equal(x.runs.length, 5);
+    assert.equal(x.sameAcrossRuns, true);
+    assert.equal(x.hashMatches, true, p.probeId + " " + lang);
+    assert.equal(x.matchesFile, true);
+    assert.equal(x.prefix.length, 2 * (p.target - 1));
+    for (const r of x.runs) { assert.equal(r.n, p.target); assert.ok(r.parts.v6); }
+  }
+  const beg = pv.probes[0].langs.en.runs[0].parts;
+  assert.equal(beg.injected.kind, "fixed_test");
+  assert.equal(beg.final, beg.modelMessage + beg.injected.separator + beg.injected.text);
+  assert.ok(beg.runnerEvents.includes("begs_for_answer"));
+  assert.equal(pv.probes[0].expectation.n, 2);
+  // Without the probe file only the hash can be checked; without a hash function, nothing is claimed.
+  const bare = M.probeView(all({ probeSets: [] }), G2, null);
+  assert.equal(bare.set, null);
+  assert.ok(bare.probes.every(p => Object.values(p.langs).every(x => x.matchesFile === null && x.hashMatches === null)));
+  // A record whose prefix was changed no longer matches its hash, the others or the file.
+  const recs = clone(SAMPLE.records), one = recs.find(r => r.batchId === G2 && r.probe.probeId === "P-beg" && r.card.lang === "en" && r.repeat.index === 1);
+  one.transcript[0].text += " (edited)";
+  const bad = M.probeView(all({ records: recs }), G2, h).probes[0].langs.en;
+  assert.equal(bad.sameAcrossRuns, false);
+  assert.equal(bad.hashMatches, false);
+  assert.equal(bad.matchesFile, false);
+  // A line before v6 has only its final text.
+  assert.deepEqual(M.messageParts({ role: "student", text: "hi", state: { stage: 1, events: [], end: false } }),
+    { raw: null, modelMessage: null, modelEvents: null, injected: null, runnerEvents: [], droppedEvents: [], final: "hi", state: { stage: 1, events: [], end: false },
+      format: null, call: null, regenerated: 0, hardFails: [], softFlags: [], fenceStripped: false, v6: false });
+  // The fixed prefix was written by nobody in this run; the target names its call.
+  const att = M.attemptsOf(SAMPLE.records.find(r => r.batchId === G2)).at(-1);
+  for (const l of att.lines.filter(x => x.role === "student")) {
+    if (l.prefix) assert.equal(l.callInfo, null);
+    else assert.equal(l.callInfo.n, l.checks.call);
+  }
+  assert.equal(M.ruleFamily(["fixed_test_echo"]), "protocol");
+  assert.equal(M.ruleFamily(["empty_response"]), "format");
+});
+
+test("v6: the pack tables: one row per record, per review item and per student message", () => {
+  const d = all();
+  const idx = M.reviewIndex(d, G2);
+  assert.equal(idx.length, 30);
+  for (const row of idx) assert.deepEqual(Object.keys(row), M.REVIEW_COLUMNS);
+  assert.ok(idx.every(r => r.batch_class === "calibration" && r.probe && r.prefix_hash.startsWith("sha256:")));
+  assert.equal(idx.reduce((n, r) => n + r.review_items, 0), M.reviewOf(d, G2).counts.items);
+  assert.equal(idx.reduce((n, r) => n + r.review_overrides, 0), 1);
+  assert.ok(M.reviewIndex(d, DIAG).every(r => r.batch_class === "diagnostic"));
+  const items = M.reviewItemRows(d, G2);
+  assert.equal(items.length, M.reviewOf(d, G2).counts.items);
+  for (const row of items) assert.deepEqual(Object.keys(row), M.REVIEW_ITEM_COLUMNS);
+  assert.equal(items.filter(r => r.overrides_machine).length, 1);
+  assert.deepEqual(M.reviewItemRows(d, CAL), [], "checker v2 writes no review items");
+  const msgs = M.messageRows(d, G2), recs = d.runs.filter(r => r.batchId === G2);
+  for (const row of msgs) assert.deepEqual(Object.keys(row), M.MESSAGE_COLUMNS);
+  const expected = recs.reduce((n, r) => n + M.attemptsOf(r).reduce((k, a) => k + a.lines.filter(l => l.role === "student").length + a.rejected.length, 0), 0);
+  assert.equal(msgs.length, expected);
+  assert.equal(msgs.filter(r => r.target && r.row === "kept").length, 30, "one kept target message per run");
+  assert.ok(msgs.filter(r => r.row === "rejected").every(r => r.rejection_reasons && r.raw !== undefined));
+  assert.ok(msgs.filter(r => r.row === "prefix").every(r => r.call === "" && r.raw === ""));
+  assert.ok(msgs.some(r => r.injected_kind === "fixed_test" && r.injected_text));
+  // Older batches still export: a v2 report and v5 records.
+  assert.ok(M.messageRows(d, CAL).length > 0);
+});
+
+// ---------- inference settings, usage, the calibration comparison and several runs folders ----------
+const HIGH = "synthetic-probes-diag-high-18", NONE = "synthetic-probes-diag-none-17";
+const recsOf = (d, id) => d.runs.filter(r => r.batchId === id);
+
+test("v7: inference settings: studentInference, the older thinking + params, the batch's, and nothing guessed", () => {
+  const fresh = M.inferenceOf({ studentInference: { thinking: "enabled", reasoningEffort: "high", maxOutputTokens: 8192 } });
+  assert.deepEqual({ ...fresh }, { source: "inference", thinking: "enabled", effort: "high", temperature: undefined, maxOutputTokens: 8192 });
+  assert.equal(M.inferenceName(fresh), "High");
+  const older = M.inferenceOf({ thinking: "disabled", params: { temperature: 0.7, maxOutputTokens: 512 } });
+  assert.deepEqual(older, { source: "params", thinking: "disabled", effort: null, temperature: 0.7, maxOutputTokens: 512 });
+  assert.equal(M.inferenceName(older), "None");
+  // Thinking on without an effort is not given one; params alone name no mode; nothing written stays nothing.
+  assert.equal(M.inferenceName(M.inferenceOf({ thinking: "enabled" })), "on");
+  const paramsOnly = M.inferenceOf({ params: { temperature: 0.3 } });
+  assert.equal(paramsOnly.source, "params");
+  assert.equal(M.inferenceName(paramsOnly), null);
+  assert.equal(M.inferenceOf({}).source, "none");
+  assert.equal(M.inferenceOf(undefined).source, "none");
+  // A record that writes nothing takes its batch's studentInference.
+  const fromBatch = M.studentProfile({ student: { requestedModel: "m" } }, { studentInference: { thinking: "enabled", reasoningEffort: "max", maxOutputTokens: 4096, temperature: 0.2 } });
+  assert.equal(fromBatch.source, "inference");
+  assert.equal(fromBatch.effort, "max");
+  assert.equal(fromBatch.temperature, 0.2);
+  // The sample's two arms read as written.
+  const d = all();
+  assert.ok(recsOf(d, HIGH).every(r => M.inferenceName(M.studentProfile(r)) === "High"));
+  assert.ok(recsOf(d, NONE).every(r => { const p = M.studentProfile(r); return p.source === "params" && M.inferenceName(p) === "None" && p.temperature === 0.7; }));
+});
+
+test("v7: the batch, the record and each call agree on inference settings, and the runner's usage totals match the calls", () => {
+  assert.deepEqual(all().warnings, []);
+  const records = clone(SAMPLE.records), batches = clone(SAMPLE.batches), reports = clone(SAMPLE.reports);
+  const r = records.find(x => x.batchId === HIGH);
+  r.calls.find(c => c.role === "student").studentInference.reasoningEffort = "low";
+  batches.find(b => b.batchId === HIGH).inferenceUsage.outputTokens += 1;
+  reports.find(x => x.batchId === HIGH).inferenceUsage.reasoningTokens = null;
+  const w = all({ records, batches, reports }).warnings;
+  assert.deepEqual(w.filter(x => x.code === "inference_mismatch").map(x => x.detail), [r.runId]);
+  assert.deepEqual(w.filter(x => x.code === "inference_usage_differs").map(x => x.detail), [HIGH + " outputTokens", "report " + HIGH + " reasoningTokens"]);
+});
+
+test("v7: usage: not measured is never zero, coverage is counted, and latency is median and P90", () => {
+  const d = all();
+  const none = M.usageOf(recsOf(d, NONE), "student"), high = M.usageOf(recsOf(d, HIGH), "student");
+  assert.equal(none.reasoning.total, null);
+  assert.equal(none.reasoning.known, 0);
+  assert.equal(none.visible.total, null);
+  assert.equal(none.output.known, none.calls);
+  assert.ok(none.output.total > 0);
+  assert.equal(high.reasoning.known, high.calls);
+  assert.equal(high.output.total, high.reasoning.total + high.visible.total, "billed output is reasoning plus visible");
+  assert.equal(high.emptyVisible, 1);
+  assert.equal(high.truncated.total, 1);
+  assert.deepEqual(M.usageDiffers(d.batches.find(b => b.batchId === HIGH).inferenceUsage, recsOf(d, HIGH)), []);
+  // Only some calls carry a count: the total covers those, and the runner's all-or-nothing total is null.
+  const call = (n, usage, latencyMs) => ({ n, role: "student", usage, usd: 0.001, latencyMs });
+  const part = [{ calls: [call(1, { outputTokens: 10, reasoningTokens: 6, visibleOutputTokens: 4 }, 100), call(2, { outputTokens: 5 }, 200)] }];
+  const u = M.usageOf(part, "student");
+  assert.deepEqual(u.reasoning, { total: 6, known: 1 });
+  assert.deepEqual(M.usageDiffers({ reasoningTokens: null, outputTokens: 15, knownReasoningCalls: 1 }, part), []);
+  assert.deepEqual(M.usageDiffers({ reasoningTokens: 6 }, part), ["reasoningTokens"]);
+  const waits = M.usageOf([{ calls: [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000].map((ms, i) => call(i + 1, null, ms)) }], "student").latency;
+  assert.deepEqual(waits, { median: 550, p90: 900, max: 1000, known: 10 });
+  assert.deepEqual(M.usageOf([], "student").latency, { median: null, p90: null, max: null, known: 0 });
+});
+
+test("v7: the calibration comparison lists what differs and matches cells only on one prefix", () => {
+  const d = all();
+  assert.deepEqual(M.defaultCalibrationPair(d), [NONE, HIGH], "same card and probe set, different inference, older as A");
+  const cmp = M.calibrationCompare(d, NONE, HIGH);
+  assert.deepEqual(cmp.changed, ["thinking", "effort", "temperature", "maxOutputTokens"]);
+  assert.equal(cmp.diagnostic, true);
+  assert.equal(cmp.sameModel, true);
+  assert.equal(cmp.unmatched.length, 0);
+  assert.equal(cmp.cells.length, 6);
+  // Counts are the reports', cell by cell.
+  for (const [id, side] of [[NONE, "a"], [HIGH, "b"]]) {
+    const m = M.calibrationOf(d, id).machine;
+    assert.equal(cmp.totals[side].pass, m.runsPassing);
+    assert.equal(cmp.totals[side].runs, m.runs);
+  }
+  assert.deepEqual([cmp.totals.a.pass, cmp.totals.b.pass], [21, 30]);
+  assert.equal(cmp.ratios.usd, cmp.b.usage.usd.total / cmp.a.usage.usd.total);
+  assert.equal(cmp.ratios.output, cmp.b.usage.output.total / cmp.a.usage.output.total);
+  // One run of a cell from another prefix takes the cell out; a cell one side never ran is named.
+  const records = clone(SAMPLE.records);
+  const moved = records.find(r => r.batchId === HIGH && r.probe.probeId === "P-beg" && r.card.lang === "en");
+  moved.probe.prefixHash = "sha256:" + "0".repeat(64);
+  const left = records.filter(r => !(r.batchId === HIGH && r.probe.probeId === "P-leave" && r.card.lang === "zh-CN"));
+  const d2 = M.buildDataset({ records: left, batches: SAMPLE.batches, reports: SAMPLE.reports, expectations: SAMPLE.expectations, probeSets: SAMPLE.probes });
+  const c2 = M.calibrationCompare(d2, NONE, HIGH);
+  assert.deepEqual(c2.unmatched.map(x => [x.key, x.lang, x.reason]), [["P-beg", "en", "prefix_differs"], ["P-leave", "zh-CN", "only_a"]]);
+  assert.equal(c2.cells.length, 4);
+  const rows = M.compareCellRows(c2);
+  for (const row of rows) assert.deepEqual(Object.keys(row), M.COMPARE_CELL_COLUMNS);
+  assert.deepEqual(rows.map(r => r.status), ["matched", "matched", "matched", "matched", "prefix_differs", "only_a"]);
+  assert.equal(rows.find(r => r.status === "only_a").b_runs, "");
+  // Two different models: tokens are not set against each other.
+  const other = clone(SAMPLE.records).map(r => (r.batchId === HIGH ? { ...r, student: { ...r.student, requestedModel: "Other" } } : r));
+  const c3 = M.calibrationCompare(M.buildDataset({ records: other, batches: SAMPLE.batches, reports: SAMPLE.reports }), NONE, HIGH);
+  assert.equal(c3.sameModel, false);
+  assert.equal(c3.ratios.output, null);
+  assert.ok(c3.ratios.usd > 0);
+  assert.ok(c3.changed.includes("studentModel"));
+});
+
+test("v7: several runs folders open together, and each index is checked against its own folder only", () => {
+  const rows = M.parseJsonl(SAMPLE.index), roots = ["none/", "high/"], ids = [NONE, HIGH];
+  const records = SAMPLE.records.filter(r => ids.includes(r.batchId)), recordRoots = records.map(r => roots[ids.indexOf(r.batchId)]);
+  const indexes = roots.map((root, i) => ({ root, rows: rows.filter(x => x.batchId === ids[i]) }));
+  const base = { records, recordRoots, batches: SAMPLE.batches.filter(b => ids.includes(b.batchId)), reports: SAMPLE.reports.filter(r => ids.includes(r.batchId)) };
+  assert.deepEqual(M.buildDataset({ ...base, indexes }).warnings, []);
+  // A record missing from its own folder's index is named, once, even though the other folder's index is complete.
+  const gone = records.find(r => r.batchId === HIGH).runId;
+  const short = [indexes[0], { root: "high/", rows: indexes[1].rows.filter(x => x.runId !== gone) }];
+  assert.deepEqual(M.buildDataset({ ...base, indexes: short }).warnings.map(w => w.code + " " + w.detail), ["record_not_in_index " + gone]);
+});
+
+test("v7: the review pack carries the inference settings and usage, and messages.csv each call's tokens", () => {
+  const d = all();
+  const L = M.packLayers(d, HIGH), u = M.usageOf(recsOf(d, HIGH), "student");
+  assert.equal(L.inference.name, "High");
+  assert.equal(L.inference.temperature, "not sent");
+  assert.equal(L.inference.source, "inference");
+  assert.equal(L.usage.reasoningTokens, u.reasoning.total);
+  assert.equal(L.usage.visibleOutputTokens, u.visible.total);
+  assert.equal(L.usage.emptyVisibleCalls, 1);
+  assert.deepEqual(L.usage.writtenByRunner, d.batches.find(b => b.batchId === HIGH).inferenceUsage);
+  const N = M.packLayers(d, NONE);
+  assert.deepEqual([N.inference.name, N.inference.temperature, N.inference.source], ["None", 0.7, "params"]);
+  assert.equal(N.usage.reasoningTokens, null, "not measured, never 0");
+  assert.equal(N.usage.known.reasoning, 0);
+  const msgs = M.messageRows(d, HIGH);
+  for (const row of msgs) assert.deepEqual(Object.keys(row), M.MESSAGE_COLUMNS);
+  assert.ok(msgs.filter(r => r.row === "prefix").every(r => r.reasoning_tokens === "" && r.latency_ms === ""));
+  assert.ok(msgs.filter(r => r.row === "kept" && r.target).every(r => typeof r.reasoning_tokens === "number" && typeof r.latency_ms === "number"));
+  assert.ok(msgs.some(r => r.visible_output_tokens === 0 && r.reasoning_tokens > 0), "the call that wrote nothing visible is there");
+  assert.ok(M.messageRows(d, NONE).every(r => r.reasoning_tokens === "" && r.visible_output_tokens === ""), "an older record leaves the cells empty, not 0");
+});
+
+test("v7: a tutor setup names its inference mode apart from its parameters", () => {
+  const run = (id, thinking) => record({ runId: id, tutor: { resolvedModel: "m-1" }, student: { resolvedModel: "s-1", thinking, params: { temperature: 0.7 } } });
+  const d = M.buildDataset({ records: [run("a1", "disabled"), run("b1", "enabled")], batches: [batch] });
+  const vs = d.runs.map(r => M.runView(r, V1, d.latestCard));
+  assert.deepEqual(M.compareSetups([vs[0]], [vs[1]]).diff.map(x => x.part), ["studentInference"]);
+  assert.equal(M.setupOf(vs[0]).tutorInference, JSON.stringify({ thinking: null, effort: null }));
 });

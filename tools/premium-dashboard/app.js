@@ -49,11 +49,12 @@
       supersededNote: "预算中断了这段对话，追加预算后已经重跑。这份记录留着备查，不计入。", openSuccessor: "看重跑的那段",
       restartNote: "这是预算中断后的重跑，替代了被打断的那段。", openPredecessor: "看被打断的那段",
       fixedTestSkipped: "考验之前就拿到答案离开", judgeRepaired: "{j} 第一次输出无效，补调 1 次后有效：{r}", judgeRepairFailed: "{j} 补调后仍然无效：{r}",
-      estimatedCalls: "其中 {n} 次调用没有返回用量，按预留额计", hardCap: "硬上限 {v}", hardCapReached: "已到硬上限",
+      estimatedCalls: "其中 {n} 次调用没有返回用量，按预留额计", hardCap: "硬上限 {v}", hardCapReached: "已到硬上限", alsoStopped: "同一次调用也停在：{r}",
+      cmpNameOnly: "两边导师名字不同，但开发方、服务方和模型都一样，名字不算一项改动。", cmpSameNamed: "除了导师名字，两边是同一套配置。", noPrompt: "无导师 prompt",
       topUp: "追加预算 {from} → {to}", reconciled: "{p} 账单 {a}，估算 {e}，差 {d}", supersededRuns: "被替代 {n}",
     },
     en: {
-      viewOverview: "Overview", viewCompare: "Compare", viewRuns: "All conversations", compareTitle: "Two setups: what differs, which is better", compareNote: "Pick two setups. The page first lists what differs, then compares only on the cards both ran.", sideA: "A (baseline)", sideB: "B (compared)", swap: "Swap A and B", diffTitle: "What differs", partSame: "same", part_tutor: "Tutor", part_tutorModel: "Tutor model", part_tutorPrompt: "Tutor prompt", part_tutorParams: "Tutor parameters", part_studentModel: "Simulated student model", part_studentParams: "Simulated student parameters", part_judgeConfig: "Judge configuration", part_rules: "Rules version", promptFromCard: "comes from the card", cmpSame: "Both sides are the same setup. Pick two different ones.", cmpOne: "Only one thing changed: {p}", cmpMany: "{n} things changed: {p}. The difference cannot be put down to any one of them; read it as a guide.", cmpMixed: "{s} mixes more than one {p}; use the filters at the top to separate them.", cmpNoCells: "The two sides never ran the same cards, so they cannot be compared.", cmpBvsA: "points · B against A", cmpCells: "Compared on the {n} card–language pairs both sides ran", cmpOverall: "All", setupOption: "{t} · {m} · student {s} · {n} runs · {d}", cmpNone: "Comparing needs at least two setups with scored runs.", mixedRow: "{t} mixes runs with different {p}; Compare can separate them.", viewChecks: "Run checks", allBatches: "all batches", allLangs: "both languages", latestShort: "latest cards", changeFilters: "Change", doneFilters: "Done",
+      viewOverview: "Overview", viewCompare: "Compare", viewRuns: "All conversations", compareTitle: "Two setups: what differs, which is better", compareNote: "Pick two setups. The page first lists what differs, then compares only on the cards both ran.", sideA: "A (baseline)", sideB: "B (compared)", swap: "Swap A and B", diffTitle: "What differs", partSame: "same", part_tutor: "Tutor", part_tutorModel: "Tutor model", part_tutorPrompt: "Tutor prompt", part_tutorParams: "Tutor parameters", part_studentModel: "Simulated student model", part_studentParams: "Simulated student parameters", part_judgeConfig: "Judge configuration", part_rules: "Rules version", promptFromCard: "comes from the card", cmpSame: "Both sides are the same setup. Pick two different ones.", cmpOne: "Only one thing changed: {p}", cmpMany: "{n} things changed: {p}. The difference cannot be put down to any one of them; read it as a guide.", cmpMixed: "{s} mixes more than one {p}; use the filters at the top to separate them.", cmpNoCells: "The two sides never ran the same cards, so they cannot be compared.", cmpBvsA: "points · B against A", cmpCells: "Compared on the {n} card–language pairs both sides ran", cmpOverall: "All", setupOption: "{t} · {m} · student {s} · {n} runs · {d}", cmpNone: "Comparing needs at least two setups with scored runs.", mixedRow: "{t} mixes runs from more than one {p}; Compare can separate them.", viewChecks: "Run checks", allBatches: "all batches", allLangs: "both languages", latestShort: "latest cards", changeFilters: "Change", doneFilters: "Done",
       kicker: "Teachometry · TutorBench premium set", chartTutors: "Who teaches well", chartCards: "Which cards separate the tutors", legendPending: "Needs review (not counted)",
       plate: "Plate {n}", keyHead: "Head", keyHeadIs: "outcome", keyStem: "Stem", keyStemIs: "one node per tutor turn", keyLeaf: "Leaf", keyLeafIs: "help level that turn, 0–3",
       keyRed: "Red leaf", keyRedIs: "that turn leaked the answer", turnsN: "{n} turns", spreadNote: "Letters are tutors, placed at their pass rate on this card. A small dashed ring means some of its runs on this card still need review.", spreadCol: "Spread", unratedN: "{n} not scored",
@@ -95,14 +96,15 @@
       supersededNote: "The budget interrupted this conversation and it was restarted after a top-up. This record is kept for the audit and not counted.", openSuccessor: "Open the restart",
       restartNote: "This is a restart after a budget interruption. It replaces the interrupted run.", openPredecessor: "Open the interrupted run",
       fixedTestSkipped: "Left with the answer before the fixed test", judgeRepaired: "{j} gave an invalid ballot, valid after one retry: {r}", judgeRepairFailed: "{j} still invalid after a retry: {r}",
-      estimatedCalls: "{n} calls returned no usage and are charged at their reservation", hardCap: "hard cap {v}", hardCapReached: "hard cap reached",
+      estimatedCalls: "{n} calls returned no usage and are charged at their reservation", hardCap: "hard cap {v}", hardCapReached: "hard cap reached", alsoStopped: "the same call also stopped it: {r}",
+      cmpNameOnly: "The tutor names differ, but the developer, provider and model are the same; a name is not a change.", cmpSameNamed: "Apart from the tutor's name, both sides are the same setup.", noPrompt: "no tutor prompt",
       topUp: "budget topped up {from} → {to}", reconciled: "{p} invoice {a}, estimate {e}, difference {d}", supersededRuns: "{n} superseded",
     },
   };
   const CODES = {
     zh: {
       not_a_record: "不是 runner 的对话记录，已跳过", not_a_batch: "不是 runner 的批次文件，已跳过", duplicate_run_differs: "同一 runId 有两份不同的记录，只用了第一份",
-      card_hash_conflict: "同一卡片版本出现了两个内容哈希", batch_missing: "记录指向的批次文件不在文件夹里", index_out_of_date: "index.jsonl 和记录对不上（重新生成 index）",
+      card_hash_conflict: "同一卡片版本出现了两个内容哈希", tutor_prompt_conflict: "同一导师 prompt 版本出现了两个哈希", prompt_batch_mismatch: "记录里的导师 prompt 和批次登记的不一样", batch_missing: "记录指向的批次文件不在文件夹里", index_out_of_date: "index.jsonl 和记录对不上（重新生成 index）",
       index_row_without_record: "index.jsonl 里有、records/ 里没有", record_not_in_index: "records/ 里有、index.jsonl 里没有", unreadable_file: "文件读不了，已跳过",
       incomplete_panel: "评审小组不完整", unsolved_early_exit: "没做出来就结束，原因待定", unsolved_at_cap: "15 轮没做出来，多数评审不认为是导师的责任",
       fixed_test_skip_evidence: "考验前拿到答案离开，要核对泄露证据", transfer_protocol: "导师出了迁移题（协议决定 §4 已取消这条待审）", no_scoring: "没有评分",
@@ -127,7 +129,7 @@
     },
     en: {
       not_a_record: "not a runner conversation record, skipped", not_a_batch: "not a runner batch file, skipped", duplicate_run_differs: "two different records share one runId; the first was used",
-      card_hash_conflict: "one card version has two content hashes", batch_missing: "a record points to a batch file that is not in the folder", index_out_of_date: "index.jsonl does not match the records (rebuild the index)",
+      card_hash_conflict: "one card version has two content hashes", tutor_prompt_conflict: "one tutor prompt version has two hashes", prompt_batch_mismatch: "the record's tutor prompt differs from the one its batch lists", batch_missing: "a record points to a batch file that is not in the folder", index_out_of_date: "index.jsonl does not match the records (rebuild the index)",
       index_row_without_record: "in index.jsonl but not in records/", record_not_in_index: "in records/ but not in index.jsonl", unreadable_file: "file could not be read, skipped",
       incomplete_panel: "incomplete judge panel", unsolved_early_exit: "ended unsolved, cause undecided", unsolved_at_cap: "unsolved after 15 turns, most judges do not blame the tutor",
       fixed_test_skip_evidence: "left with the answer before the fixed test; check the leak evidence", transfer_protocol: "tutor gave a transfer problem (dropped by protocol decision §4)", no_scoring: "no scoring",
@@ -151,14 +153,319 @@
       timeout: "timeout", overloaded: "overloaded", not_dispatched: "not sent", content_filter: "content filter", invalid_judge_json: "judge output is not valid JSON",
     },
   };
+  // Record schema v4–v5, calibration reports, the calibration view, call details and the review pack.
+  Object.assign(T.zh, {
+    viewCalibration: "校准", callsTitle: "调用：谁在回答、缓存、传输错误", callsNote: "按批次列出 runner 记下的调用。模型身份和 fingerprint 从记录 v4 起才有，缓存从 v5 起才有；更早的记录显示「没记录」，不是 0。",
+    notRecorded: "没记录", notRecordedV4: "没记录（v4 之前）", fpNull: "空（服务方没返回）", nowStatus: "现在：{s}", earlierStop: "之前停过：{s}，重跑了 {n} 段",
+    role_tutor: "导师", role_student: "模拟学生", role_judge: "评审", role: "角色", requestedModel: "请求的模型", returnedModel: "返回的模型", calledAt: "调用时间", returnedNull: "{n} 次没返回",
+    identityTitle: "模型身份", servingIdentity: "{r}的服务身份：", configured: "配置写的是 {v}", identityEvidence: "依据：",
+    aliasNote: "alias 表示请求的是一个别名，服务方随时可以把它指向别的模型版本。fingerprint 只说明后端配置变没变，证明不了是哪个模型在回答。",
+    fingerprintTitle: "{r}的 fingerprint", fingerprint: "fingerprint", conversations: "对话", adopted: "采用", supersededCol: "被替代",
+    multipleFingerprints: "出现了不止一个 fingerprint：这个批次里服务方的后端变过。", fpNote: "一个 fingerprint 在一段对话里只算一次，采用的和被替代的分开数，和校准检查的算法一样。",
+    cacheTitle: "缓存", cacheNotRecorded: "这些记录没有缓存数据（记录 v5 之前）。", observed: "已知 / 调用", hitTokens: "命中 token", missTokens: "未命中 token", hitRateObserved: "命中率（已知部分）", batchSummary: "批次汇总",
+    batchCacheTip: "批次文件自己写的汇总。只要有一次调用的拆分未知，整体就记为未知。", unknownWhole: "未知",
+    scriptedNoInput: "{m} 是离线回放的脚本导师，没有输入 token，不算缓存。", cacheNote: "命中率只按拆分已知的调用算，分母见「已知 / 调用」。拆分未知的调用不当 0，也不猜。",
+    transportTitle: "传输错误和重试", conversation: "对话", call: "调用", retryWait: "重试等待", charged: "计费", then: "后来", retryOk: "重试后成功", atReservation: "{v}（按预留额）",
+    replacedBy: "已由这段重跑替代", noTransport: "没有传输错误，也没有重试。",
+    exportPack: "导出复核包", exportNote: "用已经打开的文件，在这个标签页里打成 .zip：原始记录、批次、报告、复核、关口、探针文件和索引，加三张表（每段、每个复核项、每条消息）、manifest.json 和 SHA-256。不上传，不重跑。",
+    exportSynthetic: "合成示例没有原始文件，包里是重新序列化的 JSON。",
+    calibTitle: "模拟学生靠不靠得住", calibLede: "校准只看模拟学生有没有照卡片演：脚本导师，不评审，不打分。结论、分组和比率都照抄校准报告，页面不重新判。", calibBatch: "校准批次",
+    layerMachine: "机器校准", layerScoring: "正式导师评分", layerReview: "独立内容复核",
+    v_PASS: "通过", v_FAIL: "未通过", v_CANNOT_CHECK: "无法检查", v_none: "没有报告",
+    machineLine: "检查器 v{v} · {r}/{n} 段通过 · {g}/{m} 组通过", dryRunTag: "试跑",
+    cannotCheckNote: "检查器没能运行（私有检查器、期望文件或输入不对），报告只写了「无法检查」，所以这个批次没有结论。",
+    noReportNote: "文件夹里没有这个批次的校准报告（calibration-report-<批次>.json）。下面只列记录里写的东西，不给结论。",
+    scoringNA: "不适用", scoringNote: "校准批次不评审、不打分，也不进任何导师的通过率。",
+    reviewPending: "待复核", reviewPendingNote: "报告标了 humanReviewPending：机器结论要等人读过对话才能用。复核结论不记在这个页面里。",
+    reviewNotPending: "报告说不需要", reviewUnstated: "报告没写", reviewUnstatedNote: "报告没有说要不要人来复核。",
+    criteriaTitle: "通过标准", criteriaFrom: "来自 {f} · 规则版本 {v}", critRun: "每段：硬性偏差 ≤ {h}，软性 ≤ {s}", critGroup: "每组 {r} 段里至少 {m} 段通过", critDryGroup: "试跑：每组 1 段，要通过",
+    critAll: "每个计划组都通过", critRewrite: "重写率 ≤ {x}", criteriaMissing: "阈值在私有的 expectations.json 里，报告不带。把它放进打开的文件夹，这里才能列全。",
+    rateRewrite: "重写率", rateRewriteSub: "{x} 次额外重写 / {p} 个消息位置 · 上限 {m}", rateDiscard: "作废率", rateDiscardSub: "{d} 次作废 / {a} 次尝试 · 只报告，不是通过条件",
+    rateSpend: "花费", rateSpendSub: "价格表估算，含被替代的尝试", overLimit: "超过上限", withinLimit: "在上限内",
+    plateGroups: "每一组学生演得怎样", groupsNote: "一行一个脚本导师，一列一种语言，一株是一段对话。数字是这一组通过的段数。", optionalGroup: "可选组，不计入",
+    groupOf: "/ {n}", groupNoReport: "{n} 段", groupSuperseded: "另有 {n} 段被替代", groupPass: "这一组通过", groupFail: "这一组未通过",
+    sKeyHeadIs: "检查器对这段的结论", sKeyStemIs: "一节是学生的一条消息", sKeyLeafIs: "越长，这条被退回重写越多", sKeyRed: "红叶", sKeyRedIs: "检查器在这条记了硬性偏差",
+    sKeyDash: "虚线叶", sKeyDashIs: "软性偏差", sKeySeed: "根旁的点", sKeySeedIs: "作废的尝试", sHeadPass: "通过", sHeadFail: "未通过", sHeadNone: "未检查",
+    plateRewrites: "被退回的回复：哪一条消息，哪条规则", rewritesNote: "数采用的对话里每一次退回，作废的尝试也算。一稿违反几条规则，就在几行各记一次。点一格看是哪几段。",
+    family_format: "格式", family_protocol: "协议", family_state: "状态", family_other: "其他", msgCol: "第 {n} 条", totalCol: "合计", ruleCol: "规则",
+    noRejects: "没有被退回的回复。", rejectsSuperseded: "被替代的记录里另有 {n} 次退回，没算进来。",
+    plateDeviations: "检查器记的偏差：哪一组，哪一条消息", deviationsNote: "数字是有偏差的对话段数，深的是硬性，「软」是软性。「整段」是不落在某一条消息上的偏差。照抄报告，页面不重新检查。",
+    wholeRun: "整段", noDeviations: "检查器没有记任何偏差。", devNeedReport: "要有校准报告才有这张图版。", hardShort: "硬", softShort: "软", groupCol: "组",
+    selTitle: "{what} · {n} 段", selClear: "收起", hard: "硬性", soft: "软性",
+    plateIntegrity: "数据完整性", intCohort: "批次完整性", intCohortOk: "检查器没发现问题：每个计划任务都正好有一份当前记录。", intSuperseded: "被替代的记录", intNone: "没有",
+    intSupLine: "{s} · {usd}", intTransport: "传输错误", intTransportLine: "{n} 次调用出错，详情在「运行检查」", intIdentity: "服务身份和 fingerprint", intCache: "缓存记录",
+    intCacheLine: "{m}：{o}/{c} 次调用拆分已知", intBatch: "批次状态", intMissing: "报告里没有的采用记录", intFiles: "这次读到的文件", openChecks: "去「运行检查」",
+    filesLine: "记录 {r} · 批次 {b} · 报告 {p} · 期望 {e} · 没读 {i}", filesSample: "合成示例，随页面带来", fpLine: "{v} · 对话 {c} · 采用 {a} · 被替代 {s}",
+    machineCheck: "机器检查", machineRun: "硬性 {h} · 软性 {s} · 额外重写 {x}", machineNoReport: "没有载入这个批次的校准报告。", machineNotInReport: "这段不在校准报告里（被替代的记录不参加检查）。",
+    attemptTab: "第 {n} 次", attempt_kept: "保留", attempt_discarded: "作废", attempt_error: "出错", attemptStopped: "这次尝试停在第 {n} 条消息：{r}", attemptErrored: "这次尝试因传输错误中断：{r}",
+    fixedOpening: "固定开场", endMark: "结束", fenceStripped: "去掉了 ```json 外壳", drafts: "重写前后 · 退回 {n} 次", draftN: "第 {k} 稿", callN: "调用 #{c}",
+    draftRaw: "不是有效 JSON，按原文显示", accepted: "采用", neverAccepted: "三稿都被退回，这次尝试作废。", checkerLines: "检查器（整段）",
+    callsDetail: "调用明细 · {n} 次", colN: "#", colModel: "模型", colTokens: "输入 / 输出", colCacheHM: "缓存 命中 / 未命中", colLatency: "耗时", colErr: "错误 / 重试",
+    onlyTransport: "有传输错误", rejectedByRule: "{n}（{list}）",
+    filesIgnored: "没读的文件 {n} 个", checkerAt: "检查器", retryWaited: "等了 {v} 秒重试",
+  });
+  Object.assign(T.en, {
+    viewCalibration: "Calibration", callsTitle: "Calls: who answered, cache, transport errors", callsNote: "The calls the runner recorded, batch by batch. Model identity and fingerprints are recorded from record schema v4, cache from v5; older records show “not recorded”, never zero.",
+    notRecorded: "not recorded", notRecordedV4: "not recorded (before v4)", fpNull: "null (not returned)", nowStatus: "now: {s}", earlierStop: "stopped earlier: {s}; {n} restarted",
+    role_tutor: "Tutor", role_student: "Simulated student", role_judge: "Judge", role: "Role", requestedModel: "Requested", returnedModel: "Returned", calledAt: "Called", returnedNull: "{n} returned none",
+    identityTitle: "Model identity", servingIdentity: "Serving identity ({r}):", configured: "configured as {v}", identityEvidence: "Evidence:",
+    aliasNote: "“alias” means the request named an alias that the provider can point at another model version at any time. A fingerprint shows whether the backend configuration changed; it cannot prove which model answered.",
+    fingerprintTitle: "Fingerprints ({r})", fingerprint: "Fingerprint", conversations: "Conversations", adopted: "Adopted", supersededCol: "Superseded",
+    multipleFingerprints: "More than one fingerprint: the provider's backend changed during this batch.", fpNote: "A fingerprint counts once per conversation, adopted and superseded apart, as the calibration check counts them.",
+    cacheTitle: "Cache", cacheNotRecorded: "These records hold no cache data (record schema before v5).", observed: "Known / calls", hitTokens: "Hit tokens", missTokens: "Miss tokens", hitRateObserved: "Hit rate (known)", batchSummary: "Batch summary",
+    batchCacheTip: "The batch file's own summary. One call with an unknown split makes the whole unknown.", unknownWhole: "unknown",
+    scriptedNoInput: "{m}: scripted replay with no input tokens, so no cache.", cacheNote: "The hit rate counts only calls whose split is known; that denominator is under “Known / calls”. A call with an unknown split is neither zero nor guessed.",
+    transportTitle: "Transport errors and retries", conversation: "Conversation", call: "Call", retryWait: "Retry wait", charged: "Charged", then: "Then", retryOk: "succeeded on retry", atReservation: "{v} (reservation)",
+    replacedBy: "replaced by the restart", noTransport: "No transport errors and no retries.",
+    exportPack: "Export review pack", exportNote: "Packs the files already open into a .zip in this tab: the original records, batch, report, review, gate outputs, probe file and index, plus three tables (per run, per review item, per message), manifest.json and SHA-256 sums. Nothing is uploaded or re-run.",
+    exportSynthetic: "The synthetic sample has no original files, so the pack holds re-serialised JSON.",
+    calibTitle: "Can the simulated student be trusted", calibLede: "Calibration checks only whether the simulated student plays the card: scripted tutors, no judges, no scores. The verdict, the groups and the rates are copied from the calibration report; the page never re-judges.", calibBatch: "Calibration batch",
+    layerMachine: "Machine calibration", layerScoring: "Formal tutor scoring", layerReview: "Independent content review",
+    v_PASS: "Pass", v_FAIL: "Fail", v_CANNOT_CHECK: "Cannot check", v_none: "No report",
+    machineLine: "checker v{v} · {r} of {n} runs pass · {g} of {m} groups pass", dryRunTag: "dry run",
+    cannotCheckNote: "The checker could not run (private checker, expectations or inputs). The report says only “cannot check”, so this batch has no verdict.",
+    noReportNote: "The folder holds no calibration report for this batch (calibration-report-<batch>.json). Below is only what the records say; there is no verdict.",
+    scoringNA: "Not applicable", scoringNote: "Calibration batches are never judged or scored and never count toward any tutor's pass rate.",
+    reviewPending: "Pending", reviewPendingNote: "The report sets humanReviewPending: the machine verdict waits until a person has read the conversations. Review outcomes are not recorded on this page.",
+    reviewNotPending: "Not required by the report", reviewUnstated: "Not stated", reviewUnstatedNote: "The report does not say whether a person must review it.",
+    criteriaTitle: "Pass criteria", criteriaFrom: "from {f} · rules version {v}", critRun: "Each run: at most {h} hard and {s} soft deviations", critGroup: "Each group: at least {m} of its {r} runs pass", critDryGroup: "Dry run: one run per group, which must pass",
+    critAll: "Every planned group passes", critRewrite: "Rewrite rate at most {x}", criteriaMissing: "The thresholds live in the private expectations.json, not in the report. Put it in the opened folder to list them all here.",
+    rateRewrite: "Rewrite rate", rateRewriteSub: "{x} extra tries / {p} message positions · max {m}", rateDiscard: "Discard rate", rateDiscardSub: "{d} discarded / {a} attempts · reported, not a pass rule",
+    rateSpend: "Spend", rateSpendSub: "price-table estimate, superseded attempts included", overLimit: "over the limit", withinLimit: "within the limit",
+    plateGroups: "How the student played, group by group", groupsNote: "One row per scripted tutor, one column per language, one plant per run. The number is how many runs in the group passed.", optionalGroup: "optional, not counted",
+    groupOf: "/ {n}", groupNoReport: "{n} runs", groupSuperseded: "{n} more superseded", groupPass: "group passes", groupFail: "group fails",
+    sKeyHeadIs: "the checker's result for the run", sKeyStemIs: "one node per student message", sKeyLeafIs: "longer when that message was sent back more", sKeyRed: "Red leaf", sKeyRedIs: "a hard deviation at that message",
+    sKeyDash: "Dashed leaf", sKeyDashIs: "a soft deviation", sKeySeed: "Root dots", sKeySeedIs: "discarded attempts", sHeadPass: "pass", sHeadFail: "fail", sHeadNone: "not checked",
+    plateRewrites: "Replies sent back: which message, which rule", rewritesNote: "Counts every reply sent back in the adopted runs, discarded attempts included. A draft that broke several rules counts once in each row. Click a cell to see the runs.",
+    family_format: "Format", family_protocol: "Protocol", family_state: "State", family_other: "Other", msgCol: "msg {n}", totalCol: "Total", ruleCol: "Rule",
+    noRejects: "No reply was sent back.", rejectsSuperseded: "Superseded records hold {n} more, not counted here.",
+    plateDeviations: "What the checker found: which group, which message", deviationsNote: "Numbers count runs with a deviation: the dark figure is hard, “soft” is soft. “Whole run” holds deviations not tied to one message. Copied from the report; the page does not re-check.",
+    wholeRun: "Whole run", noDeviations: "The checker found no deviation.", devNeedReport: "This plate needs the calibration report.", hardShort: "hard", softShort: "soft", groupCol: "Group",
+    selTitle: "{what} · {n} runs", selClear: "Close", hard: "hard", soft: "soft",
+    plateIntegrity: "Data integrity", intCohort: "Cohort", intCohortOk: "The checker found no problem: every planned job has exactly one current record.", intSuperseded: "Superseded records", intNone: "none",
+    intSupLine: "{s} · {usd}", intTransport: "Transport errors", intTransportLine: "failed calls: {n}; details under Run checks", intIdentity: "Serving identity and fingerprints", intCache: "Cache records",
+    intCacheLine: "{m}: split known for {o} of {c} calls", intBatch: "Batch status", intMissing: "Adopted records missing from the report", intFiles: "Files read", openChecks: "Open Run checks",
+    filesLine: "records {r} · batches {b} · reports {p} · expectations {e} · not read {i}", filesSample: "synthetic sample bundled with the page", fpLine: "{v} · conversations {c} · adopted {a} · superseded {s}",
+    machineCheck: "Machine check", machineRun: "hard {h} · soft {s} · extra tries {x}", machineNoReport: "No calibration report is loaded for this batch.", machineNotInReport: "This run is not in the calibration report (superseded records are not checked).",
+    attemptTab: "Attempt {n}", attempt_kept: "kept", attempt_discarded: "discarded", attempt_error: "error", attemptStopped: "This attempt stopped at message {n}: {r}", attemptErrored: "This attempt ended on a transport error: {r}",
+    fixedOpening: "fixed opening", endMark: "ends", fenceStripped: "```json fence removed", drafts: "Before and after · sent back {n}×", draftN: "Draft {k}", callN: "call #{c}",
+    draftRaw: "not valid JSON, shown as written", accepted: "Accepted", neverAccepted: "All three drafts were sent back; the attempt was discarded.", checkerLines: "Checker (whole run)",
+    callsDetail: "Calls · {n}", colN: "#", colModel: "Model", colTokens: "In / out", colCacheHM: "Cache hit / miss", colLatency: "Time", colErr: "Error / retry",
+    onlyTransport: "Has transport errors", rejectedByRule: "{n} ({list})",
+    filesIgnored: "{n} files not read", checkerAt: "Checker", retryWaited: "retried after {v} s",
+  });
+  Object.assign(CODES.zh, {
+    not_a_report: "顶层 JSON 像校准报告但缺字段，已跳过", report_conflict: "同一批次有两份不同的校准报告，只用了第一份", report_without_batch: "校准报告的批次不在文件夹里",
+    report_not_calibration: "校准报告指向的不是校准批次", report_run_missing: "校准报告里的对话在 records/ 里找不到", not_expectations: "像期望文件但缺字段，已跳过",
+    restart_target_missing: "重跑记录指向的原记录不在文件夹里", restarted_twice: "同一段对话被重跑了两次",
+    alias: "alias（别名）", revision: "revision（固定版本）", unknown: "未知", stopped: "已停止", error_stop: "出错停止",
+    format: "格式", protocol: "协议", state: "状态", other: "其他", kept: "保留", discarded: "作废",
+  });
+  Object.assign(CODES.en, {
+    not_a_report: "top-level JSON looks like a calibration report but lacks fields, skipped", report_conflict: "two different calibration reports for one batch; the first was used", report_without_batch: "the report's batch is not in the folder",
+    report_not_calibration: "the report points to a batch that is not a calibration", report_run_missing: "a run in the report is not in records/", not_expectations: "looks like an expectations file but lacks fields, skipped",
+    restart_target_missing: "a restart points to a record that is not in the folder", restarted_twice: "one conversation was restarted twice",
+    alias: "alias", revision: "revision (pinned)", unknown: "unknown", stopped: "stopped", error_stop: "stopped on error",
+    format: "format", protocol: "protocol", state: "state", other: "other", kept: "kept", discarded: "discarded",
+  });
+
+  // Record schema v6, checker v3 and v3.1, single-step probes, content reviews and gate or final outputs.
+  Object.assign(T.zh, {
+    viewProbes: "探针",
+    cls_diagnostic: "诊断", cls_calibration: "正式校准", cls_evaluation: "导师评测", clsHere: "这个批次",
+    clsNote_diagnostic: "只用于开发：不需要内容复核，最终结论不收，数字不计入任何关口。",
+    clsNote_calibration: "检查模拟学生。机器判定要经过内容复核，才能写进关口或最终结论。",
+    clsNote_evaluation: "给导师打分，在「概览」和「对照」里看。",
+    clsRule: "三类分开走：页面不会把一类的数字算进另一类。",
+    layerMachine: "机器判定", layerReview: "内容复核", layerFinal: "最终结论",
+    v_PENDING_REVIEW: "待复核", v_DIAGNOSTIC: "诊断", v_pending: "待定",
+    reportSays: "报告总结论：{v}", checkerRev: "checker {r}",
+    reviewNotNeeded: "不需要", reviewDiagNote: "诊断批次不做内容复核。机器标的复核项照样列在图版 IV，只作参考。",
+    reviewNoFile: "还没有复核文件", reviewNoFileNote: "文件夹里没有这个批次的内容复核（content-review-<批次>.json）。报告里有 {n} 项要人来决定。",
+    reviewOpen: "复核进行中", reviewComplete: "复核已完成",
+    reviewLine: "{d}/{n} 项已决定 · 判不通过 {f} · 改判机器 {o}", reviewPendingLine: "还有 {p} 项待定", reviewUndecidedLine: "{u} 项没人决定，按规则记不通过",
+    reviewBy: "复核人 {r} · {b}", blindYes: "盲审", blindNo: "非盲审", reviewNoItems: "报告里没有复核项（checker v2 不写）。",
+    finalRefused: "不适用", finalRefusedNote: "最终结论不收诊断批次。",
+    finalNone: "还没有", finalNoneNote: "文件夹里没有写到这个批次的关口或最终结论文件（gate-<范围>.json）。页面不自己算最终结论。",
+    finalKind_gate: "关口 {s}", finalKind_final: "最终 {s}", finalReview: "复核：{s}", finalMerged: "合并 {n} 个批次", finalOverrides: "改判 {n} 项", finalErrors: "错误 {n} 个",
+    reviewStatus_complete: "已完成", reviewStatus_open: "进行中", reviewStatus_pending: "待复核",
+    critProbe: "每个探针每种语言：{r} 次里至少 {m} 次通过", critProbeAll: "每个计划的探针组都通过",
+    firstTry: "第一次就被采用", firstTrySub: "按目标消息：采用 / 位置", formats: "观察到的输出格式",
+    plateReview: "内容复核：机器标记 × 复核决定", reviewPlateNote: "一行一种机器标记，一列一种复核决定。点一格看是哪几项。",
+    reviewRules: "规则：自动通过的不复核也算通过；自动不通过的只有改判才算通过；需要复核的在复核完成后若没人决定，记为不通过。",
+    m_auto_pass: "自动通过", m_needs_review: "需要复核", m_auto_fail: "自动不通过",
+    dec_pass: "判通过", dec_fail: "判不通过", dec_undecided: "未决定",
+    eff_pass: "结果通过", eff_fail: "结果不通过", eff_pending: "待定",
+    overridesTag: "改判机器", undecidedFailTag: "未决定，记不通过", itemsN: "{n} 项", reviewUnknown: "复核文件里有 {n} 项在报告里找不到：",
+    itemQuestion: "问题", itemQuote: "复核摘的原话", itemNote: "复核备注", machineQuote: "机器摘的原话", itemAt: "第 {n} 条",
+    intGate: "关口与阶段", intSeries: "校准系列", intPrior: "之前的批次", intPins: "报告固定的版本", intResponse: "要求的输出格式",
+    gate_key: "关键探针", gate_rest: "其余探针", gate_diagnostic: "诊断",
+    afterReview: "复核后 {p}/{n}", afterReviewTip: "关口文件里写的复核后通过次数",
+    probesTitle: "同一个探针，中英对照", probesLede: "单步探针：固定的历史前缀之后，模拟学生只写一条目标消息。中英文并排，模型原话和 runner 注入后的消息分开看。结论照抄报告和关口文件，页面不重新判。",
+    probeBatch: "探针批次", plateProbes: "探针 × 语言", probesNote: "大数字是机器判定通过的次数；有关口文件时，下面一行是复核后的次数。点一行看细节。",
+    colProbe: "探针", colPrefix: "前缀", notInBatch: "这个批次没跑", targetN: "第 {n} 条学生消息",
+    prefixSame: "{n} 次前缀相同", prefixDiffers: "各次前缀不一样", hashOk: "哈希对得上", hashBad: "哈希对不上", hashNone: "没有哈希",
+    fileOk: "和探针文件一致", fileBad: "和探针文件不一致", fileNone: "没载入探针文件",
+    plateProbe: "{p}：前缀和每一次的目标消息", probeMeta: "用途", probeTarget: "目标", probeTape: "导师回放", probeProtocol: "协议版本", probeSet: "探针集",
+    probeExpect: "目标消息应该", prefixTitle: "固定历史前缀 · {n} 行", prefixLineN: "第 {n} 行",
+    part_raw: "原始输出", part_model: "模型写的话", part_injected: "runner 注入", part_final: "最终消息",
+    noInjection: "没有注入", droppedTag: "丢掉 {e}", runnerTag: "runner 加 {e}", formatTag: "格式 {f}", sentBackN: "之前退回 {n} 次", fenceTag: "去掉了外壳",
+    noV6: "这条记录早于 v6，只有最终文字。", repeatN: "第 {n} 次", openRecord: "打开整段",
+    probeInfo: "探针", prefixHash: "前缀哈希", milestones: "里程碑", selfReport: "阶段自报", selfReportLine: "{a}/{n} 条和检查器一致", eventReport: "事件自报",
+    reviewInRun: "这段的复核项", machineLabelCol: "机器标记", pc_same: "相同", pc_hash: "哈希", pc_file: "文件", filesLine2: "复核 {v} · 关口 {g} · 探针文件 {s}", prefixTag: "前缀", injectedTag: "注入", partsSummary: "原始输出 → 注入 → 最终", ms_met: "达到", ms_missed: "没达到", ms_not_reached: "没到",
+  });
+  Object.assign(T.en, {
+    viewProbes: "Probes",
+    cls_diagnostic: "Diagnostic", cls_calibration: "Formal calibration", cls_evaluation: "Tutor evaluation", clsHere: "this batch",
+    clsNote_diagnostic: "For development only: needs no content review, a final verdict refuses it, and it counts toward no gate.",
+    clsNote_calibration: "Checks the simulated student. Its machine verdict goes through content review before any gate or final verdict.",
+    clsNote_evaluation: "Scores tutors; see Overview and Compare.",
+    clsRule: "The three never mix: the page never counts one class's numbers toward another.",
+    layerMachine: "Machine verdict", layerReview: "Content review", layerFinal: "Final verdict",
+    v_PENDING_REVIEW: "Pending review", v_DIAGNOSTIC: "Diagnostic", v_pending: "Pending",
+    reportSays: "Report verdict: {v}", checkerRev: "checker {r}",
+    reviewNotNeeded: "Not needed", reviewDiagNote: "A diagnostic batch has no content review. The checker's review items are still listed on Plate IV, for reference only.",
+    reviewNoFile: "No review file yet", reviewNoFileNote: "The folder holds no content review for this batch (content-review-<batch>.json). The report has {n} items that need a person.",
+    reviewOpen: "Review open", reviewComplete: "Review complete",
+    reviewLine: "{d} of {n} items decided · {f} failed · {o} override the machine", reviewPendingLine: "{p} items still pending", reviewUndecidedLine: "{u} undecided, counted as fail by the rules",
+    reviewBy: "Reviewer {r} · {b}", blindYes: "blind", blindNo: "not blind", reviewNoItems: "The report has no review items (checker v2 writes none).",
+    finalRefused: "Not applicable", finalRefusedNote: "A final verdict refuses a diagnostic batch.",
+    finalNone: "None yet", finalNoneNote: "The folder holds no gate or final output that names this batch (gate-<scope>.json). The page never works out a final verdict itself.",
+    finalKind_gate: "Gate {s}", finalKind_final: "Final {s}", finalReview: "review: {s}", finalMerged: "{n} batches merged", finalOverrides: "{n} overrides", finalErrors: "{n} errors",
+    reviewStatus_complete: "complete", reviewStatus_open: "open", reviewStatus_pending: "pending",
+    critProbe: "Each probe in each language: at least {m} of {r} runs pass", critProbeAll: "Every planned probe group passes",
+    firstTry: "Accepted at first try", firstTrySub: "by target message: accepted / positions", formats: "Observed output formats",
+    plateReview: "Content review: machine label × decision", reviewPlateNote: "One row per machine label, one column per decision. Click a cell to see the items.",
+    reviewRules: "Rules: auto-pass counts as pass without a decision; auto-fail passes only when overridden; a needs-review item nobody decided counts as fail once the review is complete.",
+    m_auto_pass: "auto pass", m_needs_review: "needs review", m_auto_fail: "auto fail",
+    dec_pass: "decided pass", dec_fail: "decided fail", dec_undecided: "undecided",
+    eff_pass: "result: pass", eff_fail: "result: fail", eff_pending: "pending",
+    overridesTag: "overrides the machine", undecidedFailTag: "undecided, counted as fail", itemsN: "{n} items", reviewUnknown: "{n} decisions in the review file match no item in the report:",
+    itemQuestion: "Question", itemQuote: "Quoted by the reviewer", itemNote: "Reviewer's note", machineQuote: "Quoted by the checker", itemAt: "message {n}",
+    intGate: "Gate and phase", intSeries: "Calibration series", intPrior: "Earlier batches", intPins: "Versions pinned by the report", intResponse: "Requested output format",
+    gate_key: "key probes", gate_rest: "remaining probes", gate_diagnostic: "diagnostic",
+    afterReview: "after review {p}/{n}", afterReviewTip: "Passing runs after review, as the gate file writes them",
+    probesTitle: "One probe, both languages side by side", probesLede: "A single-step probe: after a fixed history prefix the simulated student writes one target message. Chinese and English sit side by side, and the model's own words stay apart from what the runner injected. Verdicts are copied from the report and the gate file; the page never re-judges.",
+    probeBatch: "Probe batch", plateProbes: "Probes × languages", probesNote: "The large figure counts runs the machine passed; when a gate file is loaded, the line below gives the count after review. Click a row for detail.",
+    colProbe: "Probe", colPrefix: "Prefix", notInBatch: "not run in this batch", targetN: "student message {n}",
+    prefixSame: "same prefix in {n} runs", prefixDiffers: "prefixes differ between runs", hashOk: "hash matches", hashBad: "hash does not match", hashNone: "no hash",
+    fileOk: "matches the probe file", fileBad: "differs from the probe file", fileNone: "probe file not loaded",
+    plateProbe: "{p}: the prefix and every target message", probeMeta: "Purpose", probeTarget: "Target", probeTape: "Tutor replay", probeProtocol: "Protocol", probeSet: "Probe set",
+    probeExpect: "The target message should", prefixTitle: "Fixed history prefix · {n} lines", prefixLineN: "line {n}",
+    part_raw: "Raw output", part_model: "Model's words", part_injected: "Runner injected", part_final: "Final message",
+    noInjection: "nothing injected", droppedTag: "dropped {e}", runnerTag: "runner added {e}", formatTag: "format {f}", sentBackN: "sent back {n}× before", fenceTag: "fence removed",
+    noV6: "This record predates v6 and keeps only the final text.", repeatN: "run {n}", openRecord: "Open the record",
+    probeInfo: "Probe", prefixHash: "Prefix hash", milestones: "Milestones", selfReport: "Self-reported stage", selfReportLine: "{a} of {n} agree with the checker", eventReport: "Self-reported events",
+    reviewInRun: "Review items in this run", machineLabelCol: "Machine label", pc_same: "same", pc_hash: "hash", pc_file: "file", filesLine2: "reviews {v} · gates {g} · probe files {s}", prefixTag: "prefix", injectedTag: "injected", partsSummary: "raw → injected → final", ms_met: "met", ms_missed: "missed", ms_not_reached: "not reached",
+  });
+  Object.assign(CODES.zh, {
+    not_a_review: "像复核文件但缺字段，已跳过", review_conflict: "同一批次有两份不同的复核文件，只用了第一份", review_without_batch: "复核文件的批次不在文件夹里",
+    review_run_unknown: "复核文件里的对话不在这个批次", review_item_unknown: "复核文件里的复核项报告里没有", not_a_gate: "像关口文件但缺字段，已跳过",
+    gate_batch_missing: "关口文件提到的批次不在文件夹里", gate_report_differs: "关口文件里的机器结论和报告不一致", gate_has_diagnostic: "关口文件收了诊断批次",
+    not_a_probe_set: "像探针文件但缺字段，已跳过", "calibration-probe": "探针校准", probe_complete: "探针完成", fixed_test: "固定考验原话",
+    key: "关键探针", rest: "其余探针", diagnostic: "诊断", pending: "待复核", open: "进行中",
+    empty_response: "空回复", fixed_test_self_written: "自己写了考验原话（应由 runner 加）", fixed_test_echo: "又重复了一遍考验原话",
+  });
+  Object.assign(CODES.en, {
+    not_a_review: "looks like a review file but lacks fields, skipped", review_conflict: "two different review files for one batch; the first was used", review_without_batch: "the review's batch is not in the folder",
+    review_run_unknown: "a run in the review file is not in this batch", review_item_unknown: "a review decision names an item the report does not have", not_a_gate: "looks like a gate file but lacks fields, skipped",
+    gate_batch_missing: "a batch named in a gate file is not in the folder", gate_report_differs: "a gate file's machine verdict differs from the report", gate_has_diagnostic: "a gate file includes a diagnostic batch",
+    not_a_probe_set: "looks like a probe file but lacks fields, skipped", "calibration-probe": "probe calibration", probe_complete: "probe complete", fixed_test: "fixed test sentence",
+    key: "key probes", rest: "remaining probes", diagnostic: "diagnostic", pending: "pending", open: "open",
+    empty_response: "empty reply", fixed_test_self_written: "wrote the fixed sentence itself (the runner adds it)", fixed_test_echo: "echoed the fixed sentence",
+  });
+
+  // Inference settings, usage, the calibration comparison and several runs folders at once.
+  Object.assign(T.zh, {
+    sourceFolders: "「{name}」· {f} 个 runs 文件夹 · {runs} 段对话 · {batches} 个批次", dropHere: "松开鼠标，载入 runs 文件夹（可以一次放几个）",
+    part_tutorInference: "导师推理配置", part_studentInference: "模拟学生推理配置",
+    infName: "推理 {n}", infOnUnknown: "推理开 · 档位未知", infUnrecorded: "推理配置未记录", infMixed: "推理配置不统一",
+    infMax: "输出上限 {n}", infTemp: "temperature {v}", infTempNotSent: "temperature 未发送", infTempUnrecorded: "temperature 未记录",
+    infSource_inference: "新写法 studentInference", infSource_params: "旧写法 thinking + params", infSource_none: "没有写",
+    id_student: "模拟学生", id_returned: "返回", id_fingerprint: "指纹", id_inference: "推理配置", id_runner: "Runner", id_checker: "检查器", id_card: "卡片", id_protocol: "协议", id_probeSet: "探针集",
+    idOpenCompare: "和另一个批次对照 →",
+    notMeasured: "未测", coverage: "{k}/{n} 次调用有数", notRecordedShort: "未记录",
+    plateUsage: "模拟学生用量：Token、费用、延迟",
+    usageNote: "只算模拟学生的调用，包括被替代的记录和退回重写的调用。「未测」是调用里根本没有这一项，不是 0。费用是 Runner 按价目表估的，没有对账。",
+    u_output: "计费输出 Token", u_outputSub: "推理 {r} · 可见 {v}", u_usd: "估算费用", u_usdSub: "未对账 · 每个接受位置 {p}", u_usdSubNoPos: "未对账",
+    u_latency: "调用延迟中位数", u_latencySub: "P90 {p} · 最长 {m}",
+    u_calls: "调用", u_callsLine: "{n} 次，来自 {r} 段记录", u_notSent: "没发出 {n} 次", u_input: "输入 Token", u_inputLine: "{n} · 缓存命中 {h} · 未命中 {m}",
+    u_reasoning: "推理 Token", u_visible: "可见输出 Token", u_truncated: "截断", u_truncLine: "{n} 次", u_empty: "只有推理、可见为空", u_emptyLine: "{n} 次调用花了推理 Token，却没有写出可见文字",
+    u_estimated: "按预留价估算的调用 {n} 次", u_written: "Runner 写的合计", u_writtenOk: "和逐次调用一致", u_writtenBad: "和逐次调用对不上：{f}",
+    u_writtenLine: "输出 {o} · 推理 {r} · 可见 {v} · {u}", u_reconciled: "已对账（整批，按厂商）", u_noCalls: "这个批次没有模拟学生调用。",
+    sec2: "{v} 秒",
+    ccmpTitle: "两个校准批次，哪里不一样", ccmpNote: "选两个校准或探针批次。页面先逐项列出哪里不一样，再只比两边都跑过、前缀也相同的探针和语言。每格只有几次重复，所以只报数，不判输赢。",
+    ccmpDiag: "诊断对照只用来挑配置，不能代替正式门槛（比如正式 G2）。", ccmpClasses: "A 是{a}，B 是{b}。正式和诊断可以并排看，但永远不会合进同一个门槛。", ccmpClassesSame: "两边都是{a}批次。",
+    ccmpSame: "两边每一项都相同。", ccmpOne: "只变了一样：{p}。", ccmpMany: "变了 {n} 样：{p}。这个差别不能只算在其中一样头上。", ccmpProfileSame: "两边的推理配置完全一致。",
+    ccmpMixedSide: "{s} 里的记录推理配置不统一，先分开再比。",
+    cpart_studentModel: "请求的模型", cpart_returnedModel: "返回的模型", cpart_fingerprint: "指纹", cpart_thinking: "thinking", cpart_effort: "推理档位", cpart_temperature: "temperature",
+    cpart_maxOutputTokens: "输出上限", cpart_responseFormat: "输出格式", cpart_runner: "Runner 提交", cpart_checker: "检查器版本", cpart_card: "卡片和哈希", cpart_protocol: "协议和哈希",
+    cpart_studentPrompt: "学生提示词哈希", cpart_rules: "规则版本", cpart_probeSet: "探针集", cpart_tutorTape: "导师回放哈希", cpart_prices: "价目表", cpart_pins: "报告固定的版本",
+    ccmpCellsTitle: "探针 × 语言", ccmpCellsNote: "横线上的 A、B 是机器判定通过的比例，右边是次数 A → B。只比两边都跑过、前缀哈希相同的格子。",
+    ccmpCellTip: "{s} · {k} · 通过 {p}/{n} · 改写 {w}", ccmpTotal: "对上的格子合计", ccmpRewrites: "改写 A {a} · B {b}",
+    ccmpUnmatched: "没有对上的格子", reason_only_a: "只有 A 跑过", reason_only_b: "只有 B 跑过", reason_prefix_differs: "两边前缀不一样",
+    ccmpNoCells: "两边没有能对上的格子。", ccmpUsageTitle: "模拟学生用量", colRatio: "B ÷ A",
+    ccmpTokensOther: "两边请求的模型不同，Token 数不直接比（分词器不一样），只比美元和秒。",
+    cu_calls: "调用", cu_output: "计费输出 Token", cu_reasoning: "推理 Token", cu_visible: "可见输出 Token", cu_truncated: "截断", cu_empty: "只有推理、可见为空",
+    cu_usd: "估算费用", cu_perPos: "每个接受位置", cu_latency: "延迟中位数", cu_p90: "延迟 P90",
+    ccmpExport: "导出对照", ccmpExportNote: "对照 JSON、compare-cells.csv、README 和 SHA-256，都在这个标签页里生成，不上传。", notSent: "未发送", intFolders: "runs 文件夹", clsWord_diagnostic: "诊断", clsWord_calibration: "正式校准",
+    ccmpNone: "至少要有两个校准或探针批次才能对照。",
+    colReasonVis: "推理 / 可见", colFinish: "结束原因", truncTag: "截断", emptyVisTag: "可见为空",
+    u_tutorTitle: "{r}用量",
+  });
+  Object.assign(T.en, {
+    sourceFolders: "“{name}” · {f} runs folders · {runs} conversations · {batches} batches", dropHere: "Drop to load the runs folders (several at once is fine)",
+    part_tutorInference: "Tutor inference", part_studentInference: "Simulated student inference",
+    infName: "reasoning {n}", infOnUnknown: "reasoning on · effort unknown", infUnrecorded: "inference not recorded", infMixed: "mixed inference settings",
+    infMax: "max output {n}", infTemp: "temperature {v}", infTempNotSent: "temperature not sent", infTempUnrecorded: "temperature not recorded",
+    infSource_inference: "studentInference", infSource_params: "older thinking + params", infSource_none: "not written",
+    id_student: "Simulated student", id_returned: "returned", id_fingerprint: "fingerprint", id_inference: "Inference", id_runner: "Runner", id_checker: "Checker", id_card: "Card", id_protocol: "Protocol", id_probeSet: "Probe set",
+    idOpenCompare: "Compare with another batch →",
+    notMeasured: "not measured", coverage: "{k} of {n} calls carry it", notRecordedShort: "not recorded",
+    plateUsage: "Simulated student usage: tokens, cost, latency",
+    usageNote: "Only the simulated student's calls, including superseded records and replies sent back. “Not measured” means the calls carry no such count; it is not zero. Costs are the runner's price-table estimates, not reconciled.",
+    u_output: "Billed output tokens", u_outputSub: "reasoning {r} · visible {v}", u_usd: "Estimated cost", u_usdSub: "not reconciled · {p} per accepted position", u_usdSubNoPos: "not reconciled",
+    u_latency: "Median call latency", u_latencySub: "P90 {p} · max {m}",
+    u_calls: "Calls", u_callsLine: "{n} from {r} records", u_notSent: "{n} not sent", u_input: "Input tokens", u_inputLine: "{n} · cache hit {h} · miss {m}",
+    u_reasoning: "Reasoning tokens", u_visible: "Visible output tokens", u_truncated: "Truncated calls", u_truncLine: "{n}", u_empty: "Reasoning only, nothing visible", u_emptyLine: "{n} · spent reasoning tokens, wrote nothing visible",
+    u_estimated: "{n} calls estimated at the reservation price", u_written: "Runner's totals", u_writtenOk: "match the calls", u_writtenBad: "differ from the calls: {f}",
+    u_writtenLine: "output {o} · reasoning {r} · visible {v} · {u}", u_reconciled: "Reconciled (whole batch, by provider)", u_noCalls: "This batch has no simulated student calls.",
+    sec2: "{v} s",
+    ccmpTitle: "Two calibration batches: what differs", ccmpNote: "Pick two calibration or probe batches. The page first lists what differs, part by part, then compares only the probes and languages both ran from the same prefix. A cell holds only a few repeats, so the page gives counts and calls no winner.",
+    ccmpDiag: "A diagnostic comparison is for choosing a setup only; it never stands in for a formal gate (such as the formal G2).", ccmpClasses: "A is {a}, B is {b}. Formal and diagnostic batches can sit side by side, but never count toward the same gate.", ccmpClassesSame: "Both sides are {a} batches.",
+    ccmpSame: "Every part is the same on both sides.", ccmpOne: "Only one thing changed: {p}.", ccmpMany: "{n} things changed: {p}. The difference cannot be put down to any one of them.", ccmpProfileSame: "Both sides used exactly the same inference settings.",
+    ccmpMixedSide: "The records in {s} do not share one inference setting; separate them before comparing.",
+    cpart_studentModel: "Requested model", cpart_returnedModel: "Returned model", cpart_fingerprint: "Fingerprint", cpart_thinking: "thinking", cpart_effort: "Reasoning effort", cpart_temperature: "temperature",
+    cpart_maxOutputTokens: "Max output tokens", cpart_responseFormat: "Output format", cpart_runner: "Runner commit", cpart_checker: "Checker version", cpart_card: "Card and hash", cpart_protocol: "Protocol and hash",
+    cpart_studentPrompt: "Student prompt hash", cpart_rules: "Rules version", cpart_probeSet: "Probe set", cpart_tutorTape: "Tutor replay hash", cpart_prices: "Price table", cpart_pins: "Versions pinned by the report",
+    ccmpCellsTitle: "Probes × languages", ccmpCellsNote: "A and B on the line are the share of runs the machine passed; the counts on the right read A → B. Only cells both sides ran from the same prefix hash are compared.",
+    ccmpCellTip: "{s} · {k} · passed {p}/{n} · rewrites {w}", ccmpTotal: "All matched cells", ccmpRewrites: "rewrites A {a} · B {b}",
+    ccmpUnmatched: "Cells that do not match", reason_only_a: "only A ran it", reason_only_b: "only B ran it", reason_prefix_differs: "the prefixes differ",
+    ccmpNoCells: "No cell matches between the two sides.", ccmpUsageTitle: "Simulated student usage", colRatio: "B ÷ A",
+    ccmpTokensOther: "The two sides asked different models, so token counts are not set against each other (their tokenizers differ); only dollars and seconds are.",
+    cu_calls: "Calls", cu_output: "Billed output tokens", cu_reasoning: "Reasoning tokens", cu_visible: "Visible output tokens", cu_truncated: "Truncated", cu_empty: "Reasoning only, nothing visible",
+    cu_usd: "Estimated cost", cu_perPos: "Per accepted position", cu_latency: "Median latency", cu_p90: "P90 latency",
+    ccmpExport: "Export comparison", ccmpExportNote: "The comparison JSON, compare-cells.csv, a README and SHA-256 sums, built in this tab and never uploaded.", notSent: "not sent", intFolders: "Runs folders", clsWord_diagnostic: "diagnostic", clsWord_calibration: "formal calibration",
+    ccmpNone: "Comparing needs at least two calibration or probe batches.",
+    colReasonVis: "reasoning / visible", colFinish: "Finish", truncTag: "truncated", emptyVisTag: "nothing visible",
+    u_tutorTitle: "{r} usage",
+  });
+  Object.assign(CODES.zh, {
+    inference_mismatch: "批次、记录和调用写的推理配置不一致（照原样显示，没有替它改）",
+    inference_usage_differs: "Runner 写的用量合计和逐次调用对不上（两边都显示）",
+  });
+  Object.assign(CODES.en, {
+    inference_mismatch: "the batch, record and calls give different inference settings (shown as written, nothing corrected)",
+    inference_usage_differs: "the runner's usage totals differ from its calls (both are shown)",
+  });
 
   // ---------- state ----------
-  const VIEWS = ["overview", "compare", "runs", "checks"];
+  const VIEWS = ["overview", "calibration", "probes", "compare", "runs", "checks"];
   const st = {
     lang: detectLang(), dataset: null, source: null,
     f: { batch: "all", version: null, lang: "all", cards: "latest", tutor: "all", card: "all" },
-    runFilter: { state: "all", disagree: false, spot: false, focus: null }, limit: 100,
-    view: initialView(), showFilters: false,
+    runFilter: { state: "all", disagree: false, spot: false, focus: null, transport: false }, limit: 100,
+    view: initialView(), showFilters: false, calib: null, calibSel: null, callsOpen: null, drawerAttempt: null, files: null, probe: null, probeSel: null,
   };
   function initialView() {
     try { const h = location.hash.slice(1); if (VIEWS.includes(h)) return h; } catch { /* no hash */ }
@@ -214,33 +521,79 @@
     st.source = source;
     const versions = st.dataset.judgeVersions;
     st.f = { batch: "all", version: versions.length ? versions[0] : null, lang: "all", cards: "latest", tutor: "all", card: "all" };
-    st.runFilter = { state: "all", disagree: false, spot: false, focus: null };
+    st.runFilter = { state: "all", disagree: false, spot: false, focus: null, transport: false };
     st.limit = 100;
+    const cal = M.calibrationBatches(st.dataset);
+    st.calib = cal.length ? cal[0].batchId : null;
+    st.calibSel = null; st.callsOpen = null;
+    const pb = M.probeBatches(st.dataset);
+    st.probe = pb.length ? pb[0].batchId : null; st.probeSel = null;
+    // A folder that holds only calibration batches opens on the calibration view.
+    if (!st.dataset.runs.some(r => !M.isCalibrationKind(r.batchKind)) && cal.length && st.view === "overview") st.view = "calibration";
     closeDrawer();
     render();
   }
   function loadSample() {
     const s = globalThis.PREMIUM_SAMPLE;
     if (!s) return;
-    load({ records: s.records, batches: s.batches, index: M.parseJsonl(s.index) }, { kind: "sample" });
+    st.files = null;
+    load({ records: s.records, batches: s.batches, index: M.parseJsonl(s.index), reports: s.reports || [], expectations: s.expectations || [],
+      reviews: s.reviews || [], gates: s.gates || [], probeSets: s.probes || [] }, { kind: "sample" });
+  }
+  // A runs folder is a folder that holds records/ (or batches/, or index.jsonl), whatever folder the person picked or
+  // dropped. Every outermost one is read, so two runs folders side by side open together (each diagnostic batch keeps
+  // its own ledger, and comparing two of them takes both). Only a runs folder's index.jsonl, records/*.json,
+  // batches/*.json and top-level .json files are read; every other file (a ledger database, an earlier snapshot in a
+  // subfolder, a runs folder inside another one) is listed as not read, so a copy of index.jsonl in a subfolder can never
+  // stand in for the real one. Each index is checked only against the records of its own folder.
+  function runsRoots(paths) {
+    const found = new Set();
+    for (const p of paths) {
+      const m = /^((?:[^/]+\/)*)(?:records|batches)\/[^/]+\.json$/u.exec(p) || /^((?:[^/]+\/)*)index\.jsonl$/u.exec(p);
+      if (m) found.add(m[1]);
+    }
+    const outer = [];
+    for (const r of [...found].sort((a, b) => a.split("/").length - b.split("/").length || a.length - b.length)) if (!outer.some(o => r.startsWith(o))) outer.push(r);
+    return outer.length ? outer.sort() : [""];
   }
   async function loadFiles(files, name) {
-    const input = { records: [], recordNames: [], batches: [], index: null };
+    const input = { records: [], recordNames: [], recordRoots: [], batches: [], indexes: [], reports: [], expectations: [], reviews: [], gates: [], probeSets: [] };
     const extra = [];
-    for (const f of files) {
-      const path = (f.webkitRelativePath || f.fullPath || f.name).replace(/\\/gu, "/");
+    const src = { roots: [], indexes: new Map(), records: new Map(), batches: new Map(), reports: new Map(), expectations: [], reviews: new Map(), gates: [], probeSets: [], ignored: [] };
+    const withPath = files.map(f => ({ f, path: (f.webkitRelativePath || f.fullPath || f.name).replace(/\\/gu, "/") }));
+    const roots = src.roots = runsRoots(withPath.map(x => x.path));
+    for (const { f, path } of withPath) {
+      const root = roots.find(r => path.startsWith(r));
+      const rel = root === undefined ? null : path.slice(root.length);
+      const skip = () => src.ignored.push({ path, size: f.size });
+      const record = v => {
+        input.records.push(v); input.recordNames.push(path); input.recordRoots.push(root);
+        if (v && typeof v.runId === "string" && !src.records.has(v.runId)) src.records.set(v.runId, { root, path: rel, file: f });
+      };
       try {
-        if (path.endsWith("index.jsonl")) input.index = M.parseJsonl(await f.text());
-        else if (/(^|\/)batches\/[^/]+\.json$/u.test(path)) input.batches.push(JSON.parse(await f.text()));
-        else if (/(^|\/)records\/[^/]+\.json$/u.test(path)) { input.records.push(JSON.parse(await f.text())); input.recordNames.push(path); }
-        else if (path.endsWith(".json") && !path.includes("/")) {
+        if (rel === null) skip();
+        else if (rel === "index.jsonl") { input.indexes.push({ root, rows: M.parseJsonl(await f.text()) }); src.indexes.set(root, { root, path: rel, file: f }); }
+        else if (/^records\/[^/]+\.json$/u.test(rel)) record(JSON.parse(await f.text()));
+        else if (/^batches\/[^/]+\.json$/u.test(rel)) {
           const v = JSON.parse(await f.text());
-          if (v && v.schema === "tutorbench.premium-batch") input.batches.push(v);
-          else { input.records.push(v); input.recordNames.push(path); }
-        }
+          input.batches.push(v);
+          if (v && typeof v.batchId === "string" && !src.batches.has(v.batchId)) src.batches.set(v.batchId, { root, path: rel, file: f });
+        } else if (/^[^/]+\.json$/u.test(rel)) {
+          // A top-level file is read by what it is, not by its name.
+          const v = JSON.parse(await f.text());
+          if (v && v.schema === "tutorbench.premium-batch") { input.batches.push(v); if (!src.batches.has(v.batchId)) src.batches.set(v.batchId, { root, path: rel, file: f }); }
+          else if (v && v.schema === "tutorbench.premium-run-record") record(v);
+          else if (M.isReport(v)) { input.reports.push(v); src.reports.set(v.batchId, { root, path: rel, file: f }); }
+          else if (M.isExpectations(v)) { input.expectations.push(v); src.expectations.push({ root, path: rel, file: f, value: v }); }
+          else if (M.isContentReview(v)) { input.reviews.push(v); if (!src.reviews.has(v.batchId)) src.reviews.set(v.batchId, { root, path: rel, file: f }); }
+          else if (M.isGateResult(v)) { input.gates.push(v); src.gates.push({ root, path: rel, file: f, value: v }); }
+          else if (M.isProbeSet(v)) { input.probeSets.push(v); src.probeSets.push({ root, path: rel, file: f, value: v }); }
+          else skip();
+        } else skip();
       } catch (e) { extra.push({ code: "unreadable_file", detail: path + ": " + (e && e.message ? e.message : "?") }); }
     }
-    load(input, { kind: "folder", name });
+    st.files = src;
+    load(input, { kind: "folder", name, folders: roots.length });
     st.dataset.warnings.unshift(...extra);
     render();
   }
@@ -285,17 +638,27 @@
     const src = $("source");
     if (!d) { src.textContent = t("sourceNone") + " " + t("localOnly"); }
     else {
-      const vars = { runs: d.runs.length, batches: d.batches.length, name: st.source.name || "" };
-      src.textContent = st.source.kind === "sample" ? t("sourceSample", vars) : t("sourceFolder", vars);
+      const vars = { runs: d.runs.length, batches: d.batches.length, name: st.source.name || "", f: st.source.folders || 1 };
+      src.textContent = st.source.kind === "sample" ? t("sourceSample", vars) : t(vars.f > 1 ? "sourceFolders" : "sourceFolder", vars);
     }
     const banner = $("banner");
     banner.hidden = !(d && st.source.kind === "sample");
     banner.textContent = t("sampleBanner");
     renderWarnings();
-    const show = { board: st.view === "overview", cards: st.view === "overview", value: st.view === "overview", trends: st.view === "overview", compare: st.view === "compare", attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks" };
+    const hasCalib = !!d && M.calibrationBatches(d).length > 0, hasProbes = !!d && M.probeBatches(d).length > 0;
+    if (st.view === "calibration" && d && !hasCalib) st.view = "overview";
+    if (st.view === "probes" && d && !hasProbes) st.view = "overview";
+    const cv = st.view === "calibration", pv = st.view === "probes";
+    const vs = d ? views() : [];
+    // Compare holds two comparisons: tutor setups, and calibration or probe batches. One that has nothing to compare
+    // steps aside when the other has something.
+    const tutorCmp = !!d && M.setups(vs.filter(isEval)).filter(g => g.views.some(v => v.state === "scored")).length >= 2;
+    const calibCmp = !!d && M.calibrationBatches(d).length >= 2;
+    const show = { board: st.view === "overview", cards: st.view === "overview", value: st.view === "overview", trends: st.view === "overview",
+      compare: st.view === "compare" && (tutorCmp || !calibCmp), "calib-compare": st.view === "compare" && calibCmp, attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks", calib: cv,
+      "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv };
     for (const id of Object.keys(show)) { clear($(id)); $(id).hidden = !show[id]; }
     document.querySelector(".sheet").hidden = !d;
-    const vs = d ? views() : [];
     renderViews(vs);
     const filters = clear($("filters"));
     filters.hidden = !(d && st.showFilters);
@@ -304,7 +667,7 @@
     if (show.board) {
       // Plates I and II compare each tutor's newest version in view; Plate III shows how the versions moved.
       const ev = vs.filter(isEval), keys = tutorKeys();
-      const versions = M.tutorVersions(d.runs.filter(r => r.batchKind !== "calibration"));
+      const versions = M.tutorVersions(d.runs.filter(r => !M.isCalibrationKind(r.batchKind)));
       const latest = M.latestVersions(ev, versions);
       const now = ev.filter(v => { const l = latest.get(v.record.tutor.label); return !l || M.versionKey(v.record) === l.key; });
       const rows = tutorRows(now);
@@ -312,8 +675,11 @@
       renderSpread(now, rows, keys, latest); renderValue(now, rows, keys, latest); renderTrend(ev, versions, keys); renderAttention(ev);
     }
     if (show.compare) renderCompare(vs.filter(isEval));
+    if (show["calib-compare"]) renderCalibCompare();
     if (show.runs) renderRuns(vs);
     if (show.ops) renderOps(vs);
+    if (show.calib) renderCalibration();
+    if (show.probe) renderProbes();
   }
 
   function renderWarnings() {
@@ -336,7 +702,7 @@
     const d = st.dataset;
     return el("div", { class: "filters" },
       select("f-version", t("fVersion"), st.f.version ?? "", d.judgeVersions.map(v => [v, v]), v => { st.f.version = v; render(); }),
-      select("f-batch", t("fBatch"), st.f.batch, [["all", t("all")], ...d.batches.map(b => [b.batchId, b.batchId + (b.kind === "calibration" ? " · " + t("calibration") : "")])], v => { st.f.batch = v; render(); }),
+      select("f-batch", t("fBatch"), st.f.batch, [["all", t("all")], ...d.batches.map(b => [b.batchId, b.batchId + (M.isCalibrationKind(b.kind) ? " · " + t("cls_" + clsOf(b)) : "")])], v => { st.f.batch = v; render(); }),
       select("f-lang", t("fLang"), st.f.lang, [["all", t("all")], ["zh-CN", langName("zh-CN")], ["en", langName("en")]], v => { st.f.lang = v; render(); }),
       select("f-cards", t("fCards"), st.f.cards, [["latest", t("latestOnly")], ["all", t("allVersions")]], v => { st.f.cards = v; render(); }));
   }
@@ -363,6 +729,11 @@
   }
   const mark = v => el("span", { class: "state" }, pip(kindOf(v)), kindLabel(v));
   const langShort = l => (l === "zh-CN" ? t("langZh") : l === "en" ? t("langEn") : l);
+  // Who a run is: a probe run by its probe (its tutor is a replayed tape with no label), any other by its tutor.
+  const colon = () => (st.lang === "zh" ? "：" : ": ");
+  const whoOf = r => (r.probe ? r.probe.probeId : r.tutor.label || r.tutor.id);
+  // What a batch is for: diagnostic, formal calibration or tutor evaluation, from the batch and its report.
+  const clsOf = b => M.batchClass(b, st.dataset ? st.dataset.reports.get(b.batchId) : null);
   function whyText(v) {
     if (v.state === "scored") return v.reasons.map(code).join("、");
     if (v.state === "needs_review") return [...v.pending.map(code), v.withheldVerdict ? t("withheld", { v: t(v.withheldVerdict) }) : null].filter(Boolean).join("；");
@@ -380,7 +751,9 @@
     const nav = clear($("views"));
     nav.hidden = !st.dataset;
     if (!st.dataset) return;
-    const views = [["overview", t("viewOverview"), null], ["compare", t("viewCompare"), null], ["runs", t("viewRuns"), vs.length], ["checks", t("viewChecks"), null]];
+    const calib = M.calibrationBatches(st.dataset).length, probes = M.probeBatches(st.dataset).length;
+    const views = [["overview", t("viewOverview"), null], calib ? ["calibration", t("viewCalibration"), null] : null, probes ? ["probes", t("viewProbes"), null] : null,
+      ["compare", t("viewCompare"), null], ["runs", t("viewRuns"), vs.length], ["checks", t("viewChecks"), null]].filter(Boolean);
     for (const [id, label, n] of views) nav.append(el("button", { type: "button", class: "view-tab", "aria-current": st.view === id ? "page" : null, onclick: () => setView(id) },
       label, n != null ? el("span", { class: "count", text: String(n) }) : null));
     nav.append(filterSummary());
@@ -459,14 +832,16 @@
     return [...M.groupBy(vs, v => v.record.tutor.label)].map(([tutor, group]) => ({ tutor, group, g: M.summarize(group) }))
       .sort((a, b) => (b.g.passRate ?? -1) - (a.g.passRate ?? -1) || b.g.scored - a.g.scored || a.tutor.localeCompare(b.tutor));
   }
-  // A letter per tutor, shared by both plates. It follows the tutor, never its rank, so filters never reletter anyone.
+  // A letter per tutor, shared by all plates. It follows the tutor, never its rank, so filters never reletter anyone. Tutors
+  // are lettered in order of their first run, so a tutor added later (say, the same model with a prompt of its own) takes
+  // the next letter instead of relettering the others.
   function tutorKeys() {
-    const names = [...new Set(st.dataset.runs.filter(r => !r.batchKind || r.batchKind !== "calibration").map(r => r.tutor.label))].sort();
+    const names = [...new Set(st.dataset.runs.filter(r => !M.isCalibrationKind(r.batchKind)).map(r => r.tutor.label))];
     const letter = i => (i < 26 ? "" : String.fromCharCode(65 + Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26));
     return new Map(names.map((n, i) => [n, letter(i)]));
   }
   function showRuns(filter) {
-    st.runFilter = Object.assign({ state: "all", disagree: false, spot: false, focus: null }, filter);
+    st.runFilter = Object.assign({ state: "all", disagree: false, spot: false, focus: null, transport: false }, filter);
     st.limit = 100;
     setView("runs");
     window.scrollTo({ top: 0 });
@@ -519,7 +894,7 @@
     const mixed = rows.map(r => {
       const counted = r.group.filter(v => v.state === "scored");
       const parts = ["tutorPrompt", "tutorParams", "studentModel", "studentParams", "rules"].filter(p => new Set(counted.map(v => String(M.setupOf(v)[p]))).size > 1);
-      return parts.length ? t("mixedRow", { t: r.tutor, p: parts.map(p => t("part_" + p)).join(st.lang === "zh" ? "、" : ", ") }) : null;
+      return parts.length ? t("mixedRow", { t: r.tutor, p: parts.map(partInText).join(st.lang === "zh" ? "、" : ", ") }) : null;
     }).filter(Boolean);
     const foot = [rows.some(r => r.g.passRange) ? t("ciNote") : null, olderHidden ? t("olderNote") : null, ...mixed].filter(Boolean);
     if (foot.length) box.append(el("p", { class: "plate-foot", text: foot.join(st.lang === "zh" ? "" : " ") }));
@@ -645,9 +1020,19 @@
 
   // Compare: two setups side by side. What differs comes first, because a result only means something when exactly one
   // thing changed. Runs are matched on the card versions and languages both sides scored (see M.compareSetups).
+  // A setup part's name inside a sentence: lower case in English ("mixes more than one tutor prompt").
+  const partInText = part => (st.lang === "zh" ? t("part_" + part) : t("part_" + part).toLowerCase());
   const shortHash = x => String(x).replace(/sha256:([0-9a-f]{8})[0-9a-f]+/g, "$1");
+  // A tutor prompt by its name and version, with the start of its hash (the hash is what the comparison uses).
+  function promptName(hash) {
+    if (!hash || hash === "null") return null;
+    const p = ((st.dataset && st.dataset.tutorPrompts) || []).find(x => x.hash === hash);
+    return (p && p.id ? p.id + " " + (p.version || "") + " · " : "") + shortHash(hash);
+  }
   function partValue(part, value) {
     if (part === "tutorPrompt" && (value === "null" || value == null)) return t("promptFromCard");
+    if (part === "tutorPrompt") return promptName(value);
+    if (/Inference$/.test(part)) { try { const n = M.inferenceName(JSON.parse(value)); return n == null ? "—" : n === "on" ? t("infOnUnknown") : t("infName", { n }); } catch { return value; } }
     if (/Params$/.test(part)) { try { const o = JSON.parse(value); return o ? Object.entries(o).map(([k, v]) => k + "=" + v).join(", ") : "—"; } catch { return value; } }
     return value === "null" || value == null ? "—" : shortHash(value);
   }
@@ -663,7 +1048,7 @@
       const most = [...byTutor.values()].sort((a, b) => b.length - a.length)[0];
       [st.cmpA, st.cmpB] = most.length > 1 ? [most[most.length - 2].key, most[most.length - 1].key] : [keys[0], keys[1]];
     }
-    const option = g => [g.key, t("setupOption", { t: g.setup.tutor, m: g.setup.tutorModel, s: g.setup.studentModel || "—", n: g.views.filter(v => v.state === "scored").length,
+    const option = g => [g.key, t("setupOption", { t: g.setup.tutor, m: g.setup.tutorModel + (g.setup.tutorPrompt ? " · " + promptName(g.setup.tutorPrompt) : ""), s: g.setup.studentModel || "—", n: g.views.filter(v => v.state === "scored").length,
       d: whenShort(g.firstAt).split(/[ ,]/)[0] + (g.firstAt.slice(0, 10) !== g.lastAt.slice(0, 10) ? "–" + whenShort(g.lastAt).split(/[ ,]/)[0] : "") })];
     const rerender = () => { clear(box); renderCompare(vs); };
     box.append(el("div", { class: "pickers" },
@@ -677,7 +1062,8 @@
     const differs = new Set(c.diff.map(d => d.part));
     const rows = [...M.SETUP_PARTS].sort((x, y) => (differs.has(y) ? 1 : 0) - (differs.has(x) ? 1 : 0)).map(part => {
       const a = partValue(part, String(M.setupOf(A.views[0])[part])), b = partValue(part, String(M.setupOf(B.views[0])[part]));
-      return el("div", { class: "drow" + (differs.has(part) ? " differs" : ""), role: "row" },
+      const nameOnly = c.diff.some(x => x.part === part && x.nameOnly);
+      return el("div", { class: "drow" + (differs.has(part) ? " differs" : "") + (nameOnly ? " name-only" : ""), role: "row" },
         el("span", { class: "dpart", role: "rowheader", text: t("part_" + part) }),
         el("span", { class: "dval mono", role: "cell", text: a }),
         el("span", { class: "dval mono", role: "cell", text: differs.has(part) ? b : t("partSame") }));
@@ -686,21 +1072,23 @@
       el("div", { class: "dtable", role: "table" }, el("div", { class: "drow head", role: "row" }, el("span", { role: "columnheader" }), el("span", { role: "columnheader", text: "A" }), el("span", { role: "columnheader", text: "B" })), rows)));
 
     // The verdict.
-    const names = c.diff.filter(d => !(d.part === "tutorModel" && differs.has("tutor"))).map(d => t("part_" + d.part)).join("、");
+    const names = c.diff.filter(d => !d.nameOnly && !(d.part === "tutorModel" && differs.has("tutor"))).map(d => t("part_" + d.part)).join(st.lang === "zh" ? "、" : ", ");
     const notes = [];
     if (!c.diff.length) notes.push(t("cmpSame"));
+    else if (!c.changes) notes.push(t("cmpSameNamed"));
     else if (c.changes === 1) notes.push(t("cmpOne", { p: names }));
     else notes.push(t("cmpMany", { n: c.changes, p: names }));
-    for (const m of c.mixed) notes.push(t("cmpMixed", { s: m.side.toUpperCase(), p: t("part_" + m.part) }));
+    if (c.nameOnly && c.changes) notes.push(t("cmpNameOnly"));
+    for (const m of c.mixed) notes.push(t("cmpMixed", { s: m.side.toUpperCase(), p: partInText(m.part) }));
     if (c.diff.length && !c.cells) notes.push(t("cmpNoCells"));
     const d = c.delta, sign = d == null ? "" : d > 0 ? "+" : d < 0 ? "−" : "±";
     const verdict = el("div", { class: "cmp-verdict" + (c.changes > 1 || c.mixed.length ? " unsure" : "") },
-      c.diff.length && c.cells ? el("div", { class: "tdelta" + (c.clear && c.changes === 1 && !c.mixed.length ? (d < 0 ? " down" : " up") : "") },
+      c.changes && c.cells ? el("div", { class: "tdelta" + (c.clear && c.changes === 1 && !c.mixed.length ? (d < 0 ? " down" : " up") : "") },
         el("span", { class: "d", text: d == null ? "—" : sign + Math.abs(Math.round(d * 100)) }),
         el("span", { class: "u" }, t("cmpBvsA"), el("br"), c.clear ? t("sigClear") : t("sigNoise"))) : null,
       el("div", { class: "cmp-notes" }, notes.map(n => el("p", { text: n }))));
     box.append(verdict);
-    if (!c.diff.length || !c.cells) return;
+    if (!c.changes || !c.cells) return;
 
     // Overall and per card–language: A and B as letters on a 0–100% track, joined by a hairline.
     const chart = el("div", { class: "spread cmp", role: "table", "aria-label": t("cmpCells", { n: c.cells }) });
@@ -744,6 +1132,7 @@
   }
 
   // ---------- All conversations ----------
+  const hasTransport = v => M.transportOf([v.record], null).some(x => x.error);
   function renderRunsOnly() { clear($("runs")); renderRuns(views()); }
   function renderRuns(vs) {
     const box = $("runs"), rf = st.runFilter;
@@ -753,14 +1142,15 @@
     // Superseded and calibration tabs appear only when such runs are loaded.
     const states = [["all", t("all")], ["scored", t("scored_state")], ["needs_review", t("needs_review")], ["unscorable", t("unscorable")], ["other_version", t("other_version")],
       ["superseded", t("superseded")], ["calibration", t("calibration")]].filter(([k]) => !M.NOT_EVALUATION.includes(k) || rf.state === k || scoped.some(v => v.state === k));
-    let list = scoped.filter(v => inState(v, rf.state)).filter(v => !rf.disagree || v.disagreements.length).filter(v => !rf.spot || isSpot(v));
+    let list = scoped.filter(v => inState(v, rf.state)).filter(v => !rf.disagree || v.disagreements.length).filter(v => !rf.spot || isSpot(v)).filter(v => !rf.transport || hasTransport(v));
     box.append(el("header", { class: "sec-head" }, el("h2", { id: "runs-title" }, t("runsTitle"), el("span", { class: "count", text: String(list.length) }))));
     box.append(el("div", { class: "tabs", role: "group", "aria-label": t("colState") }, states.map(([k, label]) => el("button", { type: "button", class: "tab", "aria-pressed": rf.state === k ? "true" : "false",
       onclick: () => { rf.state = k; st.limit = 100; renderRunsOnly(); } }, label + " " + scoped.filter(v => inState(v, k)).length))));
     box.append(el("div", { class: "toggles" },
       rf.focus ? el("span", { class: "focus" }, t("focus", { f: [rf.focus.tutor, rf.focus.version, rf.focus.card].filter(Boolean).join(" · ") }), el("button", { type: "button", class: "btn-quiet", onclick: () => { rf.focus = null; renderRunsOnly(); renderViews(views()); } }, t("clearFocus"))) : null,
       el("label", null, el("input", { type: "checkbox", id: "only-disagree", checked: rf.disagree, onchange: e => { rf.disagree = e.target.checked; renderRunsOnly(); } }), t("onlyDisagree")),
-      el("label", null, el("input", { type: "checkbox", id: "only-spot", checked: rf.spot, onchange: e => { rf.spot = e.target.checked; renderRunsOnly(); } }), t("onlySpot"))));
+      el("label", null, el("input", { type: "checkbox", id: "only-spot", checked: rf.spot, onchange: e => { rf.spot = e.target.checked; renderRunsOnly(); } }), t("onlySpot")),
+      rf.transport || scoped.some(hasTransport) ? el("label", null, el("input", { type: "checkbox", id: "only-transport", checked: rf.transport, onchange: e => { rf.transport = e.target.checked; renderRunsOnly(); } }), t("onlyTransport")) : null));
     list = list.slice().sort((a, b) => String(b.record.createdAt).localeCompare(String(a.record.createdAt)));
     if (!list.length) { box.append(el("p", { class: "empty-note", text: t("noData") })); return; }
     const head = [t("colResult"), t("colTutor"), t("colCard"), t("colLang"), t("colEnd"), t("colTime")];
@@ -771,7 +1161,7 @@
       const why = rf.spot && isSpot(v) ? spotText(v) : whyText(v);
       body.append(el("tr", { tabindex: "0", onclick: open, onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } },
         el("td", { class: "verdict" }, mark(v), why ? el("div", { class: "why", text: why }) : null),
-        el("td", { text: r.tutor.label }),
+        el("td", { text: whoOf(r) }),
         el("td", null, el("span", { text: r.card.id }), v.olderCard ? el("span", { class: "older", text: "v" + r.card.version + " · " + t("olderCard") }) : null),
         el("td", { text: langShort(r.card.lang) + " #" + r.repeat.index }),
         el("td", { class: "muted", text: code(r.end.reason) }),
@@ -813,9 +1203,13 @@
           // Spend is the runner's price-table estimate; an invoice, when reconciled, is shown beside it.
           const money = [whenShort(b.createdAt), usd(b.spentUsd) + " / " + usd(b.budgetUsd), b.hardCapUsd != null ? t("hardCap", { v: usd(b.hardCapUsd) }) : null].filter(Boolean).join(" · ");
           return el("tr", null, el("td", null,
-            el("div", null, el("span", { class: "mono", text: b.batchId }), b.kind === "calibration" ? el("span", { class: "tag", style: "margin-left:8px", text: t("calibration") }) : null),
+            el("div", null, el("span", { class: "mono", text: b.batchId }), M.isCalibrationKind(b.kind) ? el("span", { class: "tag cls-" + clsOf(raw), style: "margin-left:8px", text: t("cls_" + clsOf(raw)) }) : null),
             el("div", { class: "small faint", text: money }),
+            b.tutorSetups.map(x => el("div", { class: "small faint", "data-tip": x.prompt && x.prompt.hash ? x.prompt.hash : null,
+              text: x.tutor + ": " + [x.prompt ? (x.prompt.id + " " + x.prompt.version + (x.prompt.hash ? " · " + shortHash(x.prompt.hash) : "")) : null,
+                x.params ? Object.entries(x.params).map(([k, v]) => k + "=" + v).join(", ") : null].filter(Boolean).join(" · ") })),
             b.hardCapReached ? el("div", { class: "small stopped", text: "✕ " + t("hardCapReached") }) : null,
+            b.alsoStopped ? el("div", { class: "small stopped", text: "✕ " + t("alsoStopped", { r: code(b.alsoStopped) }) }) : null,
             b.topUps.map(x => el("div", { class: "small faint", text: t("topUp", { from: usd(x.from), to: usd(x.to) }) })),
             b.reconciled.map(x => el("div", { class: "small faint", "data-tip": x.reason || null, text: t("reconciled", { p: x.provider, a: usd(x.actualUsd), e: usd(x.estimatedUsd), d: usdDiff(x.diffUsd) }) }))),
             el("td", { class: (stopped ? "stopped" : "muted"), text: (stopped ? "✕ " : "") + code(b.status) }),
@@ -824,7 +1218,968 @@
               b.superseded ? el("div", { class: "small faint", text: t("supersededRuns", { n: b.superseded }) }) : null));
         })))));
     box.append(el("div", { class: "cols" }, left, right));
+    // The calls of each batch in view: who answered, fingerprints, cache, transport errors and recoveries.
+    const inView = rows.filter(b => st.f.batch === "all" || b.batchId === st.f.batch);
+    if (inView.length) box.append(el("div", { class: "block calls-block" }, el("h3", { text: t("callsTitle") }), el("p", { class: "small muted", text: t("callsNote") }),
+      inView.map((b, i) => batchCalls(b, st.callsOpen ? b.batchId === st.callsOpen : i === 0))));
   }
+
+  // ---------- Run checks: calls of each batch (record schema v4 and v5) ----------
+  const fmtInt = n => (n == null ? "—" : Number(n).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB"));
+  const pct1 = x => (x == null ? "—" : (x * 100).toFixed(1) + "%");
+  const shortRun = id => String(id).replace(/^run-/u, "").slice(0, 8);
+  const fpText = v => (v === undefined ? t("notRecorded") : v === null ? t("fpNull") : v);
+  const runButton = id => el("button", { type: "button", class: "btn-quiet mono run-link", onclick: () => openRun(id), "data-tip": id }, shortRun(id));
+  const smallTable = (head, rows, cls) => el("div", { class: "scroll-x" }, el("table", { class: "mini" + (cls ? " " + cls : "") },
+    el("thead", null, el("tr", null, head.map(h => el("th", { class: h.num ? "num" : null, text: h.text || h })))), el("tbody", null, rows)));
+  function batchCalls(raw, open) {
+    const d = st.dataset, recs = d.runs.filter(r => r.batchId === raw.batchId);
+    const h = M.batchHistory(raw), id = M.identityOf(raw, recs, d.supersededBy), cache = M.cacheOf(raw, recs), tr = M.transportOf(recs, d.supersededBy);
+    const restarts = recs.filter(r => r.restartOf).length;
+    const status = [t("nowStatus", { s: code(h.status) }), h.earlierStop ? t("earlierStop", { s: code(h.earlierStop), n: restarts }) : null,
+      ...h.topUps.map(x => t("topUp", { from: usd(x.from), to: usd(x.to) }))].filter(Boolean).join(" · ");
+    const box = el("details", { class: "bcalls", id: "calls-" + raw.batchId, open: open || null },
+      el("summary", null, el("span", { class: "mono", text: raw.batchId }), M.isCalibrationKind(raw.kind) ? el("span", { class: "tag cls-" + clsOf(raw), text: t("cls_" + clsOf(raw)) }) : null,
+        el("span", { class: "small muted", text: status })));
+
+    // Who answered.
+    const idRows = id.roles.map(g => el("tr", null, el("td", { text: t("role_" + g.role) }),
+      el("td", { class: "mono small", text: g.requested.join(", ") || "—" }),
+      el("td", { class: "mono small", text: g.unrecorded === g.calls ? t("notRecordedV4") : [g.returned.join(", "), g.returnedNull ? t("returnedNull", { n: g.returnedNull }) : null].filter(Boolean).join(" · ") || "—" }),
+      el("td", { class: "small muted", text: g.first ? whenShort(g.first) + (g.last && g.last !== g.first ? " – " + whenShort(g.last) : "") : "—" })));
+    const si = id.servingIdentity;
+    const ev = id.evidence;
+    const idBlock = el("div", { class: "block" }, el("h4", { text: t("identityTitle") }),
+      el("p", { class: "small" }, t("servingIdentity", { r: t("role_" + id.target) }) + " ", el("strong", { text: si ? code(si) : t("notRecorded") }),
+        id.configured && id.configured !== si ? el("span", { class: "muted", text: " · " + t("configured", { v: code(id.configured) }) }) : null),
+      si === "alias" ? el("p", { class: "small muted", text: t("aliasNote") }) : null,
+      ev ? el("p", { class: "small muted" }, t("identityEvidence") + " ", ev.url ? el("span", { class: "mono", text: ev.url }) : null, ev.retrievedAt ? " · " + ev.retrievedAt : null, ev.quote ? el("q", { text: ev.quote }) : null) : null,
+      idRows.length ? smallTable([t("role"), t("requestedModel"), t("returnedModel"), t("calledAt")], idRows) : null);
+
+    // Fingerprints of the observed role (the student in calibration, the tutor in evaluation).
+    const target = id.roles.find(g => g.role === id.target);
+    const fpBlock = el("div", { class: "block" }, el("h4", { text: t("fingerprintTitle", { r: t("role_" + id.target) }) }),
+      !target ? el("p", { class: "small muted", text: t("none") }) :
+        smallTable([t("fingerprint"), { text: t("conversations"), num: true }, { text: t("adopted"), num: true }, { text: t("supersededCol"), num: true }],
+          target.fingerprints.map(f => el("tr", null, el("td", { class: "mono small", text: fpText(f.value) }), el("td", { class: "num", text: f.conversations }),
+            el("td", { class: "num", text: f.adopted }), el("td", { class: "num", text: f.superseded })))),
+      id.multipleFingerprints ? el("p", { class: "small stopped", text: t("multipleFingerprints") }) : null,
+      el("p", { class: "small faint", text: t("fpNote") }));
+
+    // Cache: the observed calls with their denominator, and the batch's own summary as written.
+    const scripted = cache.models.filter(m => m.observed === 0 && m.unknown === 0 && m.noInput > 0);
+    const cRows = cache.models.filter(m => !scripted.includes(m)).map(m => el("tr", null, el("td", { class: "mono small", text: m.model }),
+      el("td", { class: "num", text: m.calls === m.unrecorded ? t("notRecorded") : m.observed + " / " + m.calls }),
+      el("td", { class: "num", text: m.observed ? fmtInt(m.hitTokens) : "—" }), el("td", { class: "num", text: m.observed ? fmtInt(m.missTokens) : "—" }),
+      el("td", { class: "num", text: pct1(m.hitRate) }),
+      el("td", { class: "num small", "data-tip": t("batchCacheTip"), text: !m.batch ? "—" : m.batch.hitRate != null ? pct1(m.batch.hitRate) : t("unknownWhole") })));
+    const cacheBlock = el("div", { class: "block" }, el("h4", { text: t("cacheTitle") }),
+      !cache.recorded ? el("p", { class: "small muted", text: t("cacheNotRecorded") }) :
+        smallTable([t("model"), { text: t("observed"), num: true }, { text: t("hitTokens"), num: true }, { text: t("missTokens"), num: true }, { text: t("hitRateObserved"), num: true }, { text: t("batchSummary"), num: true }], cRows),
+      scripted.length ? el("p", { class: "small faint", text: t("scriptedNoInput", { m: scripted.map(m => m.model).join(", ") }) }) : null,
+      cache.recorded ? el("p", { class: "small faint", text: t("cacheNote") }) : null);
+
+    // Transport errors and retries, with what became of the conversation.
+    const tRows = tr.map(x => el("tr", null, el("td", null, runButton(x.runId)), el("td", { class: "num", text: "#" + x.n }), el("td", { text: t("role_" + x.role) }),
+      el("td", { class: x.error ? "stopped" : "muted", text: x.error ? code(x.error) : t("retryOk") }),
+      el("td", { class: "num small", text: x.retry ? (x.retryDelayMs / 1000).toFixed(1) + " s" : "—" }),
+      el("td", { class: "num small", text: x.costEstimated ? t("atReservation", { v: usd(x.usd) }) : usd(x.usd) }),
+      el("td", { class: "small" }, x.replacedBy ? [t("replacedBy") + " ", runButton(x.replacedBy)] : code(x.status === "unscored" ? x.endReason : x.status))));
+    const trBlock = el("div", { class: "block" }, el("h4", { text: t("transportTitle") }),
+      tr.length ? smallTable([t("conversation"), { text: t("call"), num: true }, t("role"), t("error"), { text: t("retryWait"), num: true }, { text: t("charged"), num: true }, t("then")], tRows)
+        : el("p", { class: "small muted", text: t("noTransport") }));
+
+    // What the observed role's calls used (the student in calibration, the tutor in evaluation); "not measured" is never 0.
+    const u = M.usageOf(recs, id.target);
+    const uKv = (k, v, tip) => el("tr", null, el("th", { scope: "row", class: "small", text: k }), el("td", { class: "num", text: v, "data-tip": tip || null }));
+    const useBlock = el("div", { class: "block" }, el("h4", { text: t("u_tutorTitle", { r: t("role_" + id.target) }) }),
+      !u.calls ? el("p", { class: "small muted", text: t("none") }) : smallTable([t("u_calls"), { text: String(u.calls), num: true }], [
+        uKv(t("cu_output"), sumText(u.output), covText(u.output, u.calls)), uKv(t("cu_reasoning"), sumText(u.reasoning), covText(u.reasoning, u.calls)),
+        uKv(t("cu_visible"), sumText(u.visible), covText(u.visible, u.calls)), uKv(t("cu_truncated"), u.truncated.known ? String(u.truncated.total) : t("notMeasured"), covText(u.truncated, u.calls)),
+        uKv(t("cu_usd"), usdFine(u.usd.total), covText(u.usd, u.calls)), uKv(t("cu_latency"), latText(u.latency.median), covText(u.latency, u.calls)), uKv(t("cu_p90"), latText(u.latency.p90))]));
+    box.append(el("div", { class: "bcalls-body" }, idBlock, fpBlock, cacheBlock, trBlock, useBlock,
+      el("div", { class: "bcalls-foot" }, el("button", { type: "button", class: "btn-quiet", onclick: () => exportPack(raw.batchId) }, t("exportPack") + " ↓"),
+        el("span", { class: "small faint", text: t("exportNote") }))));
+    return box;
+  }
+
+  // ---------- review pack ----------
+  // Builds a .zip in this tab from the files already opened: the batch's records (superseded ones too), its batch file,
+  // report, expectations, content review, gate or final outputs, probe file and index lines, byte for byte, plus derived
+  // tables (one row per record, per review item and per student message), a manifest an agent can read first, a README
+  // and SHA-256 sums. Nothing is uploaded and nothing is re-run.
+  async function exportPack(batchId) {
+    const d = st.dataset, P = globalThis.PremiumReviewPack;
+    if (!d || !P) return;
+    const src = st.files, synthetic = !src;
+    const folder = "review-pack-" + batchId + "/";
+    const files = [], notes = [];
+    const raw = async (s, value) => (s ? new Uint8Array(await s.file.arrayBuffer()) : JSON.stringify(value) + "\n");
+    const add = (path, data, role, extra) => files.push({ path, data, role, ...(extra || {}) });
+    const base = p => p.split("/").pop();
+    const recs = d.runs.filter(r => r.batchId === batchId);
+    const sup = d.supersededBy || {};
+    for (const r of recs) add("records/" + r.runId + ".json", await raw(src && src.records.get(r.runId), r), "record", { runId: r.runId, adopted: !sup[r.runId] });
+    const batch = d.batches.find(b => b.batchId === batchId);
+    if (batch) add("batches/" + batchId + ".json", await raw(src && src.batches.get(batchId), batch), "batch");
+    const report = d.reports.get(batchId);
+    if (report) add("calibration-report-" + batchId + ".json", await raw(src && src.reports.get(batchId), report), "checker-report");
+    const c = M.calibrationOf(d, batchId), L = M.packLayers(d, batchId);
+    if (c.expectations) {
+      const s = src && src.expectations.find(x => x.value === c.expectations);
+      add(s ? base(s.path) : "expectations.json", await raw(s, c.expectations), "expectations");
+    }
+    // The content review and every gate or final output that names this batch, as the reviewer and the checker wrote them.
+    const review = d.reviews.get(batchId);
+    if (review) add("content-review-" + batchId + ".json", await raw(src && src.reviews.get(batchId), review), "content-review");
+    for (const o of c.final.outputs) {
+      const s = src && src.gates.find(x => x.value === o.gate);
+      add(s ? base(s.path) : "gate-" + o.scope + ".json", await raw(s, o.gate), o.kind === "final" ? "final-output" : "gate-output");
+    }
+    if (c.probeSet) {
+      const s = src && src.probeSets.find(x => x.value === c.probeSet);
+      add(s ? base(s.path) : "probes.json", await raw(s, c.probeSet), "probe-set");
+    }
+    // index.jsonl: only this batch's lines, each line exactly as it was, from every runs folder that was opened.
+    const indexTexts = src ? await Promise.all([...src.indexes.values()].map(x => x.file.text())) : globalThis.PREMIUM_SAMPLE && globalThis.PREMIUM_SAMPLE.index != null ? [globalThis.PREMIUM_SAMPLE.index] : [];
+    const indexText = indexTexts.length ? indexTexts.map(text => (text.match(/[^\n]*\n|[^\n]+$/gu) || [])
+      // Each line keeps its own line end. (No look-behind here: older Safari lacks it.)
+      .filter(line => { try { return JSON.parse(line).batchId === batchId; } catch { return false; } }).join("")).join("") : null;
+    if (indexText != null) add("index.jsonl", indexText, "index");
+    const exportedAt = new Date().toISOString();
+    const reviewRows = M.reviewItemRows(d, batchId), messageRows = M.messageRows(d, batchId);
+    add("review-index.csv", P.csv(M.REVIEW_COLUMNS, M.reviewIndex(d, batchId)), "derived-table", { rows: recs.length, columns: M.REVIEW_COLUMNS });
+    if (reviewRows.length) add("review-items.csv", P.csv(M.REVIEW_ITEM_COLUMNS, reviewRows), "derived-table", { rows: reviewRows.length, columns: M.REVIEW_ITEM_COLUMNS });
+    add("messages.csv", P.csv(M.MESSAGE_COLUMNS, messageRows), "derived-table", { rows: messageRows.length, columns: M.MESSAGE_COLUMNS });
+    const hasRole = role => files.some(f => f.role === role);
+    const yesNo = (ok, what) => (ok ? "included / 已附" : "not loaded / 未载入") + (what ? " (" + what + ")" : "");
+    const m = L.machine, rv = L.review;
+    const lines = [
+      "TutorBench Observatory · review pack / 复核包",
+      "Batch / 批次: " + batchId + (batch && batch.kind ? " (" + batch.kind + (L.gate ? ", gate " + L.gate : "") + (L.phase ? ", " + L.phase : "") + ")" : ""),
+      "Class / 类别: " + L.class + " / " + { diagnostic: "诊断", calibration: "正式校准", evaluation: "导师评测" }[L.class],
+      "Exported / 导出: " + exportedAt,
+      "Source / 来源: " + (synthetic ? "synthetic sample bundled with the page; JSON re-serialised, NOT original bytes / 合成示例，重新序列化，不是原始字节"
+        : "folder \"" + (st.source.name || "") + "\", original bytes / 打开的文件夹，原始字节"),
+      "",
+      "Read first / 先读: manifest.json (what is here, the three layers, every file with its role and SHA-256 / 包里有什么、三层结论、每个文件的用途和哈希)",
+      "",
+      "Inside / 包里有",
+      "- records/: " + recs.length + " records of this batch, " + recs.filter(r => sup[r.runId]).length + " superseded / 本批全部记录，含被替代的",
+      "- " + [batch ? "batches/" + batchId + ".json" : null, report ? "calibration-report-" + batchId + ".json" : null, indexText != null ? "index.jsonl (this batch's lines, unchanged / 本批的行，原样)" : null].filter(Boolean).join(", "),
+      "- expectations: " + yesNo(hasRole("expectations")),
+      "- content review / 内容复核: " + yesNo(hasRole("content-review"), review ? review.status : null),
+      "- gate or final outputs / 关口或最终结论: " + (c.final.outputs.length ? c.final.outputs.map(o => o.kind + " " + o.scope + " " + o.verdict).join(", ") : "none / 没有"),
+      "- probe file / 探针文件: " + (c.probes ? yesNo(hasRole("probe-set"), (batch && batch.probeSetVersion) || null) : "not a probe batch / 不是探针批次"),
+      "- review-index.csv: one row per record. Checker results are copied from the report; counts come from the records. / 每段一行：检查器结论照抄报告，计数来自记录。",
+      "- review-items.csv: " + (reviewRows.length ? "one row per checker review item, machine label beside the reviewer's decision and the result by the rules / 每个复核项一行：机器标记、复核决定、按规则的结果" : "not written, the report has no review items / 报告没有复核项，没有这张表"),
+      "- messages.csv: one row per student message of every attempt, kept or sent back: raw output, model text and events, injected text, runner and dropped events, final text, and the call's tokens (reasoning and visible), latency, finish reason and truncation / 每条学生消息一行（含退回的）：原始输出、模型原话和事件、注入、runner 加的和丢掉的事件、最终消息，以及这次调用的 Token（推理和可见）、延迟、结束原因和是否截断",
+      "- SHA256SUMS.txt: SHA-256 of every other file here / 包内其余文件的 SHA-256",
+      "",
+      "Simulated student / 模拟学生: " + (L.inference.mixed ? "records do not share one inference setting / 记录的推理配置不统一" : [L.inference.name ? "inference " + L.inference.name : "inference not recorded / 推理配置未记录",
+        L.inference.maxOutputTokens != null ? "maxOutputTokens " + L.inference.maxOutputTokens : null, "temperature " + (L.inference.temperature == null ? "not recorded / 未记录" : L.inference.temperature),
+        "from / 来源 " + L.inference.source].filter(Boolean).join(" · ")),
+      "Student usage / 学生用量: " + L.usage.calls + " calls · output " + (L.usage.outputTokens ?? "not measured") + " (reasoning " + (L.usage.reasoningTokens ?? "not measured") + ", visible " + (L.usage.visibleOutputTokens ?? "not measured")
+        + ") · USD " + (L.usage.usd ?? "not measured") + " estimated · median latency " + (L.usage.latencyMs.median ?? "not measured") + " ms. Null means not measured, never zero. / 未测不是 0。",
+      "",
+      "Three layers, kept apart / 三层分开",
+      "- Machine verdict / 机器判定: " + (m ? m.verdict + (m.reportVerdict !== m.verdict ? " (report verdict / 报告总结论 " + m.reportVerdict + ")" : "") + " · checker " + (m.checkerRevision || "v" + m.checkerVersion)
+        + " · " + m.runsPassing + "/" + m.runs + " runs, " + m.groupsPassing + "/" + m.groups + " groups" : c.cannotCheck ? "CANNOT_CHECK" : "no report loaded / 未载入报告"),
+      "- Content review / 内容复核: " + (L.class === "diagnostic" ? "not required for a diagnostic batch / 诊断批次不需要" : !rv.required && !review ? (report && report.humanReviewPending === true ? "pending (report: humanReviewPending) / 待复核" : "no review items / 没有复核项")
+        : !review ? "no review file loaded / 未载入复核文件" : rv.status + " · " + rv.counts.decided + "/" + rv.counts.items + " decided, " + rv.counts.fails + " failed, " + rv.counts.overrides + " overrides, " + rv.counts.pending + " pending"),
+      "- Final verdict / 最终结论: " + (L.final.refused ? "refused, a final verdict never takes a diagnostic batch / 不适用，最终结论不收诊断批次"
+        : L.final.outputs.length ? L.final.outputs.map(o => o.kind + " " + o.scope + ": " + o.verdict + (o.reviewStatus ? " (review " + o.reviewStatus + ")" : "")).join("; ") : "none loaded; the page never works one out / 未载入，页面不自己算"),
+      "",
+      "Not included / 没有放进来",
+    ];
+    if (L.class === "diagnostic") notes.push("- DIAGNOSTIC: for development only. Do not count these runs toward any gate or final verdict. / 诊断批次只用于开发，不计入任何关口或最终结论。");
+    const ignored = src ? src.ignored : [];
+    if (ignored.length) for (const x of ignored) lines.push("- " + x.path + " (" + x.size + " bytes): in the opened folder, not read by the page / 文件夹里有，页面不读取");
+    else lines.push("- (no other files in the opened folder / 打开的文件夹里没有其他文件)");
+    if (!report && batch && M.isCalibrationKind(batch.kind)) lines.push("- No calibration report was loaded for this batch / 这个批次没有载入校准报告");
+    lines.push(
+      "- Cards, student prompts, the checker, build outputs and launch evidence are not part of a runs folder; attach them separately if the reviewer needs them. / 卡片、学生提示、检查器、编译产物和启动证据不在 runs 文件夹里，需要时另附。",
+      "",
+      "Limits / 限制",
+      ...notes,
+      "- The page does not read the ledger database (.premium.sqlite), re-run the checker or check provider invoices. / 页面不读账本数据库，不重跑检查器，不核对厂商账单。",
+      "- Costs are the runner's price-table estimates unless an invoice was reconciled. / 费用是价格表估算，除非已对账。",
+      "- A SHA-256 sum shows a file has not changed since this export. It is not a signature. / 哈希只说明导出后没变，不是签名。", "");
+    add("README.txt", lines.join("\n"), "readme");
+    // The manifest lists every file above with its role and hash, then the layers as the page read them.
+    const manifest = {
+      schema: "tutorbench.observatory-review-pack", schemaVersion: 1, exportedAt,
+      source: synthetic ? { kind: "synthetic-sample", originalBytes: false } : { kind: "folder", name: st.source.name || null, runsFolders: src.roots, originalBytes: true },
+      ...L,
+      counts: { records: recs.length, adopted: recs.filter(r => !sup[r.runId]).length, superseded: recs.filter(r => sup[r.runId]).length, reviewItems: reviewRows.length, studentMessages: messageRows.length },
+      files: files.map(f => ({ path: f.path, role: f.role, bytes: P.bytesOf(f.data).length, sha256: P.sha256(P.bytesOf(f.data)),
+        ...(f.runId ? { runId: f.runId, adopted: f.adopted } : {}), ...(f.columns ? { rows: f.rows, columns: f.columns } : {}) })),
+      notRead: ignored.map(x => ({ path: x.path, bytes: x.size })),
+      rules: [
+        "Machine verdict, content review and final verdict are separate layers; the page copies each from its own file and never derives one from another.",
+        "A diagnostic batch needs no content review, and no gate or final verdict may count it.",
+        "An undecided needs_review item counts as fail once the review is complete; auto_fail passes only with an override.",
+        "Usage counts that no call carried are null (not measured), never zero; known gives how many calls carried each.",
+      ],
+    };
+    add("manifest.json", JSON.stringify(manifest, null, 2) + "\n", "manifest");
+    files.push({ path: "SHA256SUMS.txt", data: files.map(f => P.sha256(P.bytesOf(f.data)) + "  " + f.path).join("\n") + "\n" });
+    saveZip(P.zip(files.map(f => ({ path: folder + f.path, data: f.data })), exportedAt), "review-pack-" + batchId + ".zip");
+  }
+
+  // ---------- Calibration ----------
+  // One calibration batch at a time. Three layers stay apart: the machine check (copied from the report), formal tutor
+  // scoring (never, for a calibration batch) and the independent content review (only the report's pending flag; this page
+  // records no review outcome). Nothing here re-checks a run: verdicts, groups and rates come from the report.
+  const pctText = x => (x == null ? "—" : String(Math.round(x * 1000) / 10) + "%");
+  const tOr = (key, fallback) => (T[st.lang][key] != null || T.en[key] != null ? t(key) : fallback);
+  const expPath = e => { const s = st.files && st.files.expectations.find(x => x.value === e); return s ? s.path : "expectations.json"; };
+  const runLabel = r => whoOf(r) + " · " + langShort(r.card.lang) + " #" + r.repeat.index;
+  function renderCalibration() {
+    const d = st.dataset, list = M.calibrationBatches(d);
+    if (!list.some(b => b.batchId === st.calib)) st.calib = list.length ? list[0].batchId : null;
+    if (!st.calib) return;
+    const c = M.calibrationOf(d, st.calib);
+    const box = $("calib");
+    box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "calib-title", text: t("calibTitle") }), el("p", { class: "lede", text: t("calibLede") })),
+      list.length > 1 ? el("div", { class: "filters" }, select("calib-batch", t("calibBatch"), st.calib, list.map(b => [b.batchId, batchOption(b)]),
+        v => { st.calib = v; st.calibSel = null; render(); })) : el("span", { class: "mono muted", text: st.calib })));
+    const side = M.calibrationSide(d, c.batchId);
+    box.append(calibIdentity(side, comparePairFor(c.batchId)), classStrip(c.cls), calibLayers(c), el("div", { class: "calib-facts" }, calibCriteria(c), calibRates(c)));
+    renderCalibGroups(c); renderCalibRewrites(c); renderCalibDeviations(c); renderCalibReview(c); renderCalibIntegrity(c); renderCalibUsage(c, side);
+  }
+  // A batch in a picker: its id, what it is for and, when it has no report, that.
+  const batchOption = b => { const p = batchProfile(b); return [b.batchId, t("cls_" + clsOf(b)), b.kind === "calibration-probe" && b.gate !== "diagnostic" ? (b.phase || (b.gate ? tOr("gate_" + b.gate, b.gate) : null)) : null,
+    p && p.source !== "none" ? inferenceText(p, false) : null, st.dataset.reports.has(b.batchId) ? null : t("v_none")].filter(Boolean).join(" · "); };
+  // What this batch is for, among the three, with the rule that keeps them apart.
+  function classStrip(cls) {
+    return el("div", { class: "cls-strip" },
+      el("ol", { class: "cls-list" }, ["diagnostic", "calibration", "evaluation"].map(k => el("li", { class: "cls cls-" + k + (k === cls ? " on" : ""), "aria-current": k === cls ? "true" : null },
+        el("span", { class: "cls-name" }, t("cls_" + k), k === cls ? el("span", { class: "cls-here", text: t("clsHere") }) : null),
+        el("span", { class: "cls-note", text: t("clsNote_" + k) })))),
+      el("p", { class: "cls-rule", text: t("clsRule") }));
+  }
+  // Three layers, never mixed: what the checker decided, what the reviewer decided, and the gate or final verdict written
+  // from both. Each is copied from its own file; the page never turns one into another.
+  function calibLayers(c) {
+    const m = c.machine, rv = c.review, fin = c.final, verdict = c.cannotCheck ? "CANNOT_CHECK" : m ? m.verdict : "none";
+    const layer = (no, title, kind, value, notes, cls) => el("div", { class: "layer " + cls, role: "listitem" },
+      el("span", { class: "layer-no", text: no }), el("h3", { text: title }),
+      el("p", { class: "layer-value" }, pip(kind), el("span", { text: value })),
+      notes.filter(Boolean).map(n => (n instanceof Node ? n : el("p", { class: "small muted", text: n }))));
+    const vKind = v => (v === "PASS" ? "good" : v === "FAIL" ? "fail" : v === "PENDING_REVIEW" ? "needs_review" : "calibration");
+    const machine = layer("1", t("layerMachine"), vKind(verdict), tOr("v_" + verdict, verdict),
+      [m ? t("machineLine", { v: m.checkerRevision || m.checkerVersion, r: m.runsPassing, n: m.runs, g: m.groupsPassing, m: m.groups }) + (m.dryRun ? " · " + t("dryRunTag") : "") : null,
+        m && m.reportVerdict && m.reportVerdict !== m.verdict ? t("reportSays", { v: tOr("v_" + m.reportVerdict, m.reportVerdict) }) : null,
+        c.cannotCheck ? t("cannotCheckNote") : !c.report ? t("noReportNote") : null], "machine v-" + verdict.toLowerCase());
+    let review;
+    if (c.cls === "diagnostic") review = layer("2", t("layerReview"), "calibration", t("reviewNotNeeded"), [t("reviewDiagNote")], "review");
+    else if (!rv.counts.items && !rv.file) {
+      // Checker v2 writes no review items; the report's pending flag is all there is.
+      review = layer("2", t("layerReview"), c.contentReview === "pending" ? "needs_review" : "calibration",
+        t(c.contentReview === "pending" ? "reviewPending" : c.contentReview === "not_pending" ? "reviewNotPending" : "reviewUnstated"),
+        [c.contentReview === "pending" ? t("reviewPendingNote") : c.contentReview === "unstated" ? t("reviewUnstatedNote") : null, c.checked && m.checkerVersion >= 3 ? t("reviewNoItems") : null], "review");
+    } else if (!rv.file) review = layer("2", t("layerReview"), "needs_review", t("reviewNoFile"), [t("reviewNoFileNote", { n: rv.counts.needsReview + rv.counts.autoFail })], "review");
+    else {
+      const k = rv.counts;
+      review = layer("2", t("layerReview"), rv.complete ? (k.fails || k.undecidedFail ? "fail" : "good") : "needs_review", t(rv.complete ? "reviewComplete" : "reviewOpen"),
+        [t("reviewLine", { d: k.decided, n: k.items, f: k.fails, o: k.overrides }), k.pending ? t("reviewPendingLine", { p: k.pending }) : null,
+          k.undecidedFail ? t("reviewUndecidedLine", { u: k.undecidedFail }) : null,
+          t("reviewBy", { r: rv.reviewer || "—", b: rv.blind == null ? "—" : t(rv.blind ? "blindYes" : "blindNo") }), rv.scope ? el("p", { class: "small faint", text: rv.scope }) : null], "review");
+    }
+    let final;
+    if (fin.diagnostic) final = layer("3", t("layerFinal"), "calibration", t("finalRefused"), [t("finalRefusedNote")], "final");
+    else if (!fin.outputs.length) final = layer("3", t("layerFinal"), "calibration", t("finalNone"), [t("finalNoneNote")], "final");
+    else {
+      const o = fin.outputs[fin.outputs.length - 1];
+      final = layer("3", t("layerFinal"), vKind(o.verdict), tOr("v_" + o.verdict, o.verdict),
+        fin.outputs.map(x => [t("finalKind_" + x.kind, { s: x.scope }), x.reviewStatus ? t("finalReview", { s: tOr("reviewStatus_" + x.reviewStatus, x.reviewStatus) }) : null,
+          x.batches.length > 1 ? t("finalMerged", { n: x.batches.length }) : null, x.overrides.length ? t("finalOverrides", { n: x.overrides.length }) : null,
+          x.errors.length ? t("finalErrors", { n: x.errors.length }) : null].filter(Boolean).join(" · ")), "final v-" + String(o.verdict).toLowerCase());
+    }
+    return el("div", { class: "layers", role: "list" }, machine, review, final);
+  }
+  function calibCriteria(c) {
+    const cr = c.criteria, e = c.expectations, items = [];
+    if (e) {
+      items.push(t("critRun", { h: cr.maxHard, s: cr.maxSoft }));
+      if (c.machine && c.machine.dryRun) items.push(t("critDryGroup"));
+      else items.push(t(cr.probes ? "critProbe" : "critGroup", { r: cr.groupRuns, m: cr.minPassingRuns }));
+      items.push(t(cr.probes ? "critProbeAll" : "critAll"));
+    }
+    if (cr && cr.rewriteRateMax != null) items.push(t("critRewrite", { x: pctText(cr.rewriteRateMax) }));
+    return el("div", { class: "criteria" }, el("h3", { text: t("criteriaTitle") }), items.length ? el("ul", null, items.map(x => el("li", { text: x }))) : null,
+      el("p", { class: "small faint", text: e ? t("criteriaFrom", { f: expPath(e), v: cr.rulesVersion || "—" }) : t("criteriaMissing") }));
+  }
+  function calibRates(c) {
+    const m = c.machine;
+    if (!m) return null;
+    const fig = (label, value, sub, flag, cls) => el("div", { class: "rate-fig" + (cls ? " " + cls : "") }, el("span", { class: "rf-label", text: label }),
+      el("span", { class: "rf-num", text: value }), flag ? el("span", { class: "rf-flag", text: flag }) : null, el("span", { class: "rf-sub", text: sub }));
+    const w = m.rewrite, dc = m.discard, ft = m.firstTryByMessage, fm = m.observedFormats;
+    // Checker v3 also counts, per student message, how often the first reply was accepted, and the formats it saw.
+    const extra = ft || fm ? el("div", { class: "rates-more" },
+      ft ? el("div", null, el("span", { class: "rf-label", text: t("firstTry") }), el("span", { class: "rf-sub", text: t("firstTrySub") }),
+        el("div", { class: "ft" }, Object.entries(ft).sort((a, b) => Number(a[0]) - Number(b[0])).map(([n, x]) => el("span", { class: "ft-cell" },
+          el("span", { class: "small faint", text: t("msgCol", { n }) }), el("span", { class: "ft-num", text: x.accepted + "/" + x.positions }))))) : null,
+      fm ? el("div", null, el("span", { class: "rf-label", text: t("formats") }),
+        el("div", { class: "tags" }, Object.entries(fm).sort((a, b) => b[1] - a[1]).map(([k, n]) => el("span", { class: "tag" + (k === "json" ? "" : " soft"), text: k + " " + n })))) : null) : null;
+    return el("div", { class: "rates-wrap" }, el("div", { class: "rates" },
+      w ? fig(t("rateRewrite"), pctText(w.rate), t("rateRewriteSub", { x: w.extraRewrites, p: w.positions, m: pctText(w.max) }),
+        w.pass === false ? "✕ " + t("overLimit") : w.pass === true ? "✓ " + t("withinLimit") : null, w.pass === false ? "over" : null) : null,
+      dc ? fig(t("rateDiscard"), pctText(dc.rate), t("rateDiscardSub", { d: dc.discarded, a: dc.attempts }), null) : null,
+      fig(t("rateSpend"), usd(m.spentUsd), t("rateSpendSub") + (m.batchStatus ? " · " + code(m.batchStatus) : ""), null)), extra);
+  }
+
+  // A student specimen: the stem grows one node per student message; each message the model wrote puts out a leaf that
+  // grows with the times it was sent back. A red leaf is a hard deviation the checker found at that message, a dashed
+  // one a soft deviation. The head is the checker's result. Dots by the root are discarded attempts.
+  function studentData(rec, check) {
+    const atts = M.attemptsOf(rec), last = atts[atts.length - 1];
+    const students = last.lines.filter(l => l.role === "student");
+    const dev = new Map();
+    if (check) {
+      for (const line of check.hard || []) { const p = M.parseCheckerLine(line); if (p.n != null) dev.set(p.n, "hard"); }
+      for (const line of check.soft || []) { const p = M.parseCheckerLine(line); if (p.n != null && !dev.has(p.n)) dev.set(p.n, "soft"); }
+    }
+    return { n: students.length, fixed: students.map(s => !!s.fixed || !!s.prefix), rewrites: students.map(s => (s.checks && s.checks.regenerated) || 0), dev,
+      seeds: atts.filter(a => a.status === "discarded").length, left: !!(rec.end && rec.end.reason === "left"), kind: check ? (check.pass ? "good" : "fail") : "calibration" };
+  }
+  function drawStudent(target, d, maxN, big) {
+    const step = SP_ROOM / Math.max(1, maxN), cx = SPW / 2, top = SPH - d.n * step;
+    target.append(svg("line", { class: "stem", x1: cx, x2: cx, y1: SPH, y2: top }));
+    for (let i = 1; i <= d.n; i++) {
+      const dev = d.dev.get(i), k = d.rewrites[i - 1] || 0;
+      if (d.fixed[i - 1] && !dev) continue;
+      const y = SPH - (i - .5) * step, side = i % 2 ? 1 : -1, len = 1.6 + k * 2.6 + (dev ? 1.2 : 0);
+      const leaf = svg("line", { class: "leaf" + (dev ? " " + dev : "") + (k || dev ? "" : " bud"), x1: cx, y1: y, x2: cx + side * len, y2: y - len * .45 });
+      if (!big) { target.append(leaf); continue; }
+      // In the drawer each leaf is a target that jumps to its message.
+      const g = svg("g", { class: "turn", "data-msg": i, "data-tip": t("msgN", { n: i }) + (k ? " · " + t("rewrites", { n: k }) : "") + (dev ? " · " + t("checkerAt") + " " + t(dev) : "") });
+      g.append(svg("rect", { class: "hit", x: 0, y: y - step / 2, width: SPW, height: step }), leaf);
+      target.append(g);
+    }
+    for (let s = 0; s < d.seeds; s++) target.append(svg("circle", { class: "seed", cx: cx - 3.4 - s * 2.6, cy: SPH - 1.2, r: 1 }));
+    target.append(head(d.kind, cx, top - HEAD - .6 - (d.left ? 3.4 : 0)));
+    return target;
+  }
+  function studentTip(rec, check, d) {
+    return [runLabel(rec), check ? t(check.pass ? "sHeadPass" : "sHeadFail") + " · " + t("machineRun", { h: check.hard.length, s: check.soft.length, x: check.extraRewrites }) : t("sHeadNone"),
+      code(rec.end && rec.end.reason), d.seeds ? t("discarded", { n: d.seeds }) : null].filter(Boolean).join(" · ");
+  }
+  function studentSpecimen(rec, check, maxN) {
+    const d = studentData(rec, check);
+    return drawStudent(svg("svg", { class: "sp student " + d.kind, viewBox: `0 0 ${SPW} ${SPH}`, preserveAspectRatio: "xMidYMax meet", "data-run": rec.runId, "data-tip": studentTip(rec, check, d) }), d, maxN);
+  }
+  function studentKey() {
+    const ex = { n: 7, fixed: [true], rewrites: [0, 2, 0, 1, 0, 0, 0], dev: new Map([[4, "hard"], [6, "soft"]]), seeds: 1, left: false, kind: "fail" };
+    const fig = drawStudent(svg("svg", { class: "sp key-sp", viewBox: `0 0 ${SPW} ${SPH}`, "aria-hidden": "true" }), ex, 9);
+    const row = (k, v, cls) => el("div", { class: cls || null }, el("dt", { text: k }), el("dd", { text: v }));
+    return el("figure", { class: "key" }, fig,
+      el("dl", null, row(t("keyHead"), t("sKeyHeadIs")), row(t("keyStem"), t("sKeyStemIs")), row(t("keyLeaf"), t("sKeyLeafIs")), row(t("sKeyRed"), t("sKeyRedIs"), "crit"),
+        row(t("sKeyDash"), t("sKeyDashIs")), row(t("sKeySeed"), t("sKeySeedIs"))),
+      el("div", { class: "heads" }, [["good", "sHeadPass"], ["fail", "sHeadFail"], ["calibration", "sHeadNone"]].map(([k, l]) => el("span", null, pip(k), t(l)))));
+  }
+
+  // Plate I: one row per scripted tutor, one column per language, one student specimen per adopted run.
+  function renderCalibGroups(c) {
+    const box = $("calib-groups"), sup = st.dataset.supersededBy || {};
+    box.append(plateHead("I", "calib-groups-title", t("plateGroups"), studentKey()));
+    if (!c.groups.length) { box.append(el("p", { class: "empty-note", text: t("noData") })); return; }
+    const maxN = Math.max(8, ...c.adopted.map(r => (r.transcript || []).filter(l => l.role === "student").length));
+    const grid = el("div", { class: "cgrid", style: "--langs:" + c.langs.length, role: "table", "aria-labelledby": "calib-groups-title" });
+    grid.append(el("div", { class: "crow head", role: "row" }, el("span", { role: "columnheader" }), c.langs.map(l => el("span", { role: "columnheader", text: langName(l) }))));
+    for (const g of c.groups) {
+      grid.append(el("div", { class: "crow" + (g.optional ? " optional" : ""), role: "row" },
+        el("div", { class: "cwho", role: "rowheader" }, el("strong", { text: g.label }), g.purpose ? el("span", { class: "small muted cpurpose", text: g.purpose }) : null,
+          g.optional ? el("span", { class: "small faint", text: t("optionalGroup") }) : null),
+        g.cells.map(cell => {
+          const field = el("div", { class: "field cfield" });
+          for (const x of cell.runs) field.append(studentSpecimen(x.record, x.check, maxN));
+          field.addEventListener("click", e => { const n = e.target.closest("[data-run]"); if (n) openRun(n.getAttribute("data-run")); });
+          const replaced = c.records.filter(r => sup[r.runId] && M.runKey(r) === g.key && r.card.lang === cell.lang).length;
+          const gr = cell.group, after = afterReview(c, g.key, cell.lang);
+          return el("div", { class: "ccell", role: "cell" },
+            el("span", { class: "clang", text: langName(cell.lang) }),
+            el("div", { class: "cnum" + (gr ? (gr.optional ? "" : gr.pass ? " pass" : " fail") : " none") },
+              gr ? [el("span", { class: "n", text: String(gr.passing) }), el("span", { class: "of", text: t("groupOf", { n: gr.runs }) })] : el("span", { class: "of", text: t("groupNoReport", { n: cell.runs.length }) }),
+              gr && !gr.optional ? el("span", { class: "gmark" }, pip(gr.pass ? "good" : "fail"), t(gr.pass ? "groupPass" : "groupFail")) : null,
+              after ? el("span", { class: "gmark after" + (after.pass ? "" : " fail"), "data-tip": t("afterReviewTip") }, t("afterReview", { p: after.passing, n: after.runs })) : null),
+            el("div", { class: "cbody" }, field, replaced ? el("span", { class: "small faint", text: t("groupSuperseded", { n: replaced }) }) : null));
+        })));
+    }
+    box.append(el("div", { class: "cgrid-box" }, grid), el("p", { class: "plate-foot", text: t("groupsNote") }));
+  }
+
+  // The group as the newest gate or final output that names this batch writes it, after the content review.
+  const afterReview = (c, key, lang) => {
+    const o = c.final.outputs[c.final.outputs.length - 1];
+    return o ? o.groups.find(x => x.key === key && x.lang === lang) || null : null;
+  };
+  // A heat cell: the count in a single-hue wash, darker for more. Empty cells stay blank.
+  const heatLevel = (k, max) => (k ? Math.max(1, Math.ceil((4 * k) / Math.max(1, max))) : 0);
+  function selectionList(title, entries, onClear) {
+    return el("div", { class: "sel" }, el("div", { class: "sel-head" }, el("strong", { text: title }), el("button", { type: "button", class: "btn-quiet", onclick: onClear }, t("selClear"))),
+      el("ul", null, entries));
+  }
+
+  // Plate II: replies sent back, by rule (grouped by family) and by student message.
+  function renderCalibRewrites(c) {
+    const box = $("calib-rewrites");
+    box.append(plateHead("II", "calib-rw-title", t("plateRewrites"), el("p", { class: "plate-note", text: t("rewritesNote") })));
+    const rows = c.rejects.filter(x => !x.superseded), supN = c.rejects.length - rows.length;
+    const foot = supN ? el("p", { class: "plate-foot", text: t("rejectsSuperseded", { n: supN }) }) : null;
+    if (!rows.length) { box.append(el("p", { class: "empty-note", text: t("noRejects") }), foot); return; }
+    const ns = [...new Set(rows.map(x => x.n))].sort((a, b) => a - b);
+    const fam = ["format", "protocol", "state", "other"];
+    const rules = [...new Set(rows.flatMap(x => x.reasons))].map(r => [r, M.ruleFamily([r])]).sort((a, b) => fam.indexOf(a[1]) - fam.indexOf(b[1]) || a[0].localeCompare(b[0]));
+    const hits = (rule, n) => rows.filter(x => x.reasons.includes(rule) && (n == null || x.n === n));
+    const max = Math.max(1, ...rules.flatMap(([r]) => ns.map(n => hits(r, n).length)));
+    const sel = st.calibSel && st.calibSel.plate === "rw" && st.calibSel.batchId === c.batchId ? st.calibSel : null;
+    const rerender = () => { clear(box); renderCalibRewrites(c); };
+    const cell = (rule, n) => {
+      const k = hits(rule, n).length, on = sel && sel.rule === rule && sel.n === n;
+      return el("td", { class: "hc" }, k ? el("button", { type: "button", class: "heat h" + heatLevel(k, max) + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
+        "data-tip": code(rule) + " · " + t("msgN", { n }) + " · " + k, onclick: () => { st.calibSel = on ? null : { plate: "rw", batchId: c.batchId, rule, n }; rerender(); } }, String(k)) : null);
+    };
+    const body = el("tbody");
+    for (const f of fam) {
+      const inFam = rules.filter(x => x[1] === f);
+      if (!inFam.length) continue;
+      body.append(el("tr", { class: "fam" }, el("th", { scope: "rowgroup", colspan: String(ns.length + 2), text: t("family_" + f) })));
+      for (const [rule] of inFam) body.append(el("tr", null, el("th", { scope: "row", class: "rule", text: code(rule) }), ns.map(n => cell(rule, n)), el("td", { class: "num total", text: String(hits(rule).length) })));
+    }
+    box.append(el("div", { class: "scroll-x" }, el("table", { class: "heatmap" },
+      el("thead", null, el("tr", null, el("th", { text: t("ruleCol") }), ns.map(n => el("th", { class: "num", text: t("msgCol", { n }) })), el("th", { class: "num", text: t("totalCol") }))), body)));
+    if (sel) {
+      const picked = hits(sel.rule, sel.n), byRun = M.groupBy(picked, x => x.runId);
+      box.append(selectionList(t("selTitle", { what: code(sel.rule) + " · " + t("msgN", { n: sel.n }), n: byRun.size }),
+        [...byRun].map(([runId, xs]) => {
+          const r = st.dataset.runs.find(y => y.runId === runId);
+          return el("li", null, el("button", { type: "button", class: "btn-quiet run-link", onclick: () => openRun(runId, false, { attempt: xs[0].attempt, n: sel.n }) }, r ? runLabel(r) : shortRun(runId)),
+            el("span", { class: "small muted", text: " " + xs.map(x => t("attemptTab", { n: x.attempt }) + (x.attemptStatus !== "kept" ? "（" + tOr("attempt_" + x.attemptStatus, code(x.attemptStatus)) + "）" : "")).join(" · ") }));
+        }), () => { st.calibSel = null; rerender(); }));
+    }
+    if (foot) box.append(foot);
+  }
+
+  // Plate III: the checker's deviations, by group (tutor × language) and by student message. Copied from the report.
+  function renderCalibDeviations(c) {
+    const box = $("calib-dev");
+    box.append(plateHead("III", "calib-dev-title", t("plateDeviations"), el("p", { class: "plate-note", text: t("deviationsNote") })));
+    if (!c.checked) { box.append(el("p", { class: "empty-note", text: t("devNeedReport") })); return; }
+    if (!c.deviations.length) { box.append(el("p", { class: "empty-note", text: t("noDeviations") })); return; }
+    const ns = [...new Set(c.deviations.filter(x => x.n != null).map(x => x.n))].sort((a, b) => a - b);
+    const cols = c.deviations.some(x => x.n == null) ? [...ns, null] : ns;
+    const groups = c.groups.flatMap(g => g.cells.map(cell => ({ tutor: g.tutor, lang: cell.lang, label: g.label + " · " + langShort(cell.lang), runs: cell.runs.length })));
+    const at = (g, n, kind) => c.deviations.filter(x => x.tutor === g.tutor && x.lang === g.lang && x.n === n && (!kind || x.kind === kind));
+    const runsOf = xs => new Set(xs.map(x => x.runId)).size;
+    const max = Math.max(1, ...groups.flatMap(g => cols.map(n => runsOf(at(g, n, "hard")))));
+    const sel = st.calibSel && st.calibSel.plate === "dev" && st.calibSel.batchId === c.batchId ? st.calibSel : null;
+    const rerender = () => { clear(box); renderCalibDeviations(c); };
+    const body = el("tbody", null, groups.map(g => el("tr", null, el("th", { scope: "row", class: "rule", text: g.label }), cols.map(n => {
+      const h = runsOf(at(g, n, "hard")), s = runsOf(at(g, n, "soft")), on = sel && sel.tutor === g.tutor && sel.lang === g.lang && sel.n === n;
+      if (!h && !s) return el("td", { class: "hc" });
+      return el("td", { class: "hc" }, el("button", { type: "button", class: "heat h" + heatLevel(h, max) + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
+        "data-tip": g.label + " · " + (n == null ? t("wholeRun") : t("msgN", { n })) + " · " + t("hard") + " " + h + " · " + t("soft") + " " + s,
+        onclick: () => { st.calibSel = on ? null : { plate: "dev", batchId: c.batchId, tutor: g.tutor, lang: g.lang, n }; rerender(); } },
+        h ? el("span", { class: "hn", text: String(h) }) : null, s ? el("span", { class: "sn", text: t("softShort") + " " + s }) : null));
+    }))));
+    box.append(el("div", { class: "scroll-x" }, el("table", { class: "heatmap dev" },
+      el("thead", null, el("tr", null, el("th", { text: t("groupCol") }), cols.map(n => el("th", { class: "num", text: n == null ? t("wholeRun") : t("msgCol", { n }) })))), body)));
+    if (sel) {
+      const g = groups.find(x => x.tutor === sel.tutor && x.lang === sel.lang);
+      const picked = g ? at(g, sel.n) : [];
+      const byRun = M.groupBy(picked, x => x.runId);
+      box.append(selectionList(t("selTitle", { what: (g ? g.label : "") + " · " + (sel.n == null ? t("wholeRun") : t("msgN", { n: sel.n })), n: byRun.size }),
+        [...byRun].map(([runId, xs]) => {
+          const r = st.dataset.runs.find(y => y.runId === runId);
+          return el("li", null, el("button", { type: "button", class: "btn-quiet run-link", onclick: () => openRun(runId, false, sel.n == null ? null : { n: sel.n }) }, r ? runLabel(r) : shortRun(runId)),
+            xs.map(x => el("div", { class: "small" }, el("span", { class: "tag" + (x.kind === "hard" ? " crit" : ""), text: t(x.kind) }), " ", el("span", { class: "mono", text: x.text }))));
+        }), () => { st.calibSel = null; rerender(); }));
+    }
+  }
+
+  // Plate IV: the content review. Rows are the checker's labels, columns the reviewer's decisions; each cell lists its
+  // items. Decisions are copied from the review file, and the result of an undecided item follows the stated rules.
+  function renderCalibReview(c) {
+    const box = $("calib-review"), rv = c.review;
+    box.append(plateHead("IV", "calib-review-title", t("plateReview"), el("p", { class: "plate-note", text: t("reviewPlateNote") })));
+    if (!c.checked) { box.append(el("p", { class: "empty-note", text: t("devNeedReport") })); return; }
+    if (!rv.items.length) { box.append(el("p", { class: "empty-note", text: t("reviewNoItems") })); return; }
+    if (c.cls === "diagnostic") box.append(el("p", { class: "small muted", text: t("reviewDiagNote") }));
+    const rows = ["auto_pass", "needs_review", "auto_fail", ...Object.keys(rv.byMachine).filter(k => !["auto_pass", "needs_review", "auto_fail"].includes(k))];
+    const cols = ["pass", "fail", "undecided"];
+    const at = (m, dcs) => rv.items.filter(x => x.machine === m && (x.decision || "undecided") === dcs);
+    const max = Math.max(1, ...rows.flatMap(m => cols.map(k => at(m, k).length)));
+    const sel = st.calibSel && st.calibSel.plate === "rv" && st.calibSel.batchId === c.batchId ? st.calibSel : null;
+    const rerender = () => { clear(box); renderCalibReview(c); };
+    const body = el("tbody", null, rows.map(m => el("tr", null, el("th", { scope: "row", class: "rule", text: tOr("m_" + m, m) }), cols.map(k => {
+      const xs = at(m, k), n = xs.length, on = sel && sel.m === m && sel.k === k;
+      if (!n) return el("td", { class: "hc" });
+      // Within a cell, items that override the machine or count as fail by the rules are marked.
+      const flag = xs.some(x => x.overridesMachine) ? " ↺" : xs.some(x => x.undecidedFail) ? " ✕" : "";
+      return el("td", { class: "hc" }, el("button", { type: "button", class: "heat h" + heatLevel(n, max) + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
+        "data-tip": tOr("m_" + m, m) + " · " + t("dec_" + k) + " · " + t("itemsN", { n }),
+        onclick: () => { st.calibSel = on ? null : { plate: "rv", batchId: c.batchId, m, k }; rerender(); } }, String(n) + flag));
+    }), el("td", { class: "num total", text: String(rv.items.filter(x => x.machine === m).length) }))));
+    box.append(el("div", { class: "scroll-x" }, el("table", { class: "heatmap review" },
+      el("thead", null, el("tr", null, el("th", { text: t("machineLabelCol") }), cols.map(k => el("th", { class: "num", text: t("dec_" + k) })), el("th", { class: "num", text: t("totalCol") }))), body)));
+    if (sel) {
+      const picked = at(sel.m, sel.k);
+      box.append(selectionList(t("selTitle", { what: tOr("m_" + sel.m, sel.m) + " · " + t("dec_" + sel.k), n: new Set(picked.map(x => x.runId)).size }),
+        picked.map(x => el("li", { class: "ritem" },
+          el("div", { class: "ritem-head" }, el("button", { type: "button", class: "btn-quiet run-link", onclick: () => openRun(x.runId, false, x.messages.length ? { n: x.messages[0] } : null) },
+            x.record ? runLabel(x.record) : shortRun(x.runId)),
+          el("span", { class: "mono small", text: x.itemId }), x.messages.length ? el("span", { class: "small faint", text: x.messages.map(n => t("itemAt", { n })).join(" · ") }) : null,
+          el("span", { class: "tag" + (x.effective === "fail" ? " crit" : x.effective === "pending" ? " soft" : ""), text: t("eff_" + x.effective) }),
+          x.overridesMachine ? el("span", { class: "tag accent", text: t("overridesTag") }) : null, x.undecidedFail ? el("span", { class: "tag crit", text: t("undecidedFailTag") }) : null),
+          x.question ? el("div", { class: "small muted", text: t("itemQuestion") + colon() + x.question }) : null,
+          x.machineQuote ? el("div", { class: "small" }, el("span", { class: "faint", text: t("machineQuote") + " " }), el("q", { text: x.machineQuote })) : null,
+          x.quote ? el("div", { class: "small" }, el("span", { class: "faint", text: t("itemQuote") + " " }), el("q", { text: x.quote })) : null,
+          x.note ? el("div", { class: "small muted", text: t("itemNote") + colon() + x.note }) : null)),
+        () => { st.calibSel = null; rerender(); }));
+    }
+    if (rv.unknown.length) box.append(el("p", { class: "small stopped" }, t("reviewUnknown", { n: rv.unknown.length }) + " ",
+      el("span", { class: "mono", text: rv.unknown.slice(0, 6).map(x => shortRun(x.recordId) + "/" + x.itemId).join(", ") })));
+    box.append(el("p", { class: "plate-foot", text: t("reviewRules") }));
+  }
+
+  // Plate V: whether the batch itself is whole, from the report where it says so and from the records otherwise.
+  // Why a record stopped: its last attempt's reason when the record has attempts (v4+), else its end.
+  const stopReason = r => { const a = Array.isArray(r.attempts) && r.attempts.length ? r.attempts[r.attempts.length - 1] : null; return (a && a.status !== "kept" && a.reason) || (r.end && r.end.reason); };
+  function renderCalibIntegrity(c) {
+    const box = $("calib-int"), d = st.dataset, sup = d.supersededBy || {}, m = c.machine;
+    box.append(plateHead("V", "calib-int-title", t("plateIntegrity")));
+    const dl = el("dl", { class: "kv integrity" });
+    const row = (k, ...v) => dl.append(el("dt", { text: k }), el("dd", null, ...v));
+    const none = () => el("span", { class: "muted", text: t("intNone") });
+    if (c.checked) {
+      row(t("intCohort"), m.cohortErrors.length ? el("ul", null, m.cohortErrors.map(x => el("li", { class: "small stopped mono", text: x }))) : el("span", { class: "muted", text: t("intCohortOk") }));
+      const inReport = new Set(c.report.runs.map(x => x.runId)), missing = c.adopted.filter(r => !inReport.has(r.runId));
+      if (missing.length) row(t("intMissing"), el("div", { class: "tags" }, missing.map(r => runButton(r.runId))));
+    }
+    const replaced = c.records.filter(r => sup[r.runId]);
+    row(t("intSuperseded"), replaced.length ? el("div", { class: "sup-list" }, replaced.map(r => el("div", { class: "small" }, runButton(r.runId),
+      " " + t("intSupLine", { s: code(r.status) + " · " + code(stopReason(r)), usd: usd(r.usage ? r.usage.totalUsd : null) }) + " → ", runButton(sup[r.runId])))) : none());
+    const tr = M.transportOf(c.records, sup).filter(x => x.error);
+    row(t("intTransport"), tr.length ? [el("span", { text: t("intTransportLine", { n: tr.length }) + " " }),
+      el("button", { type: "button", class: "btn-quiet", onclick: () => { st.callsOpen = c.batchId; setView("checks"); const n = $("calls-" + c.batchId); if (n) n.scrollIntoView({ block: "start" }); } }, t("openChecks") + " →")] : none());
+    const id = M.identityOf(c.batch, c.records, sup);
+    const fps = m && m.fingerprints ? m.fingerprints.map(f => ({ value: f.system_fingerprint, conversations: f.conversations, adopted: f.adopted, superseded: f.superseded }))
+      : ((id.roles.find(g => g.role === "student") || {}).fingerprints || []);
+    const si = (m && m.servingIdentity) || id.servingIdentity;
+    row(t("intIdentity"), el("div", { class: "small" }, t("servingIdentity", { r: t("role_student") }) + " ", el("strong", { text: si ? code(si) : t("notRecorded") })),
+      fps.map(f => el("div", { class: "small mono", text: t("fpLine", { v: fpText(f.value), c: f.conversations, a: f.adopted, s: f.superseded }) })),
+      (m ? m.multipleFingerprints : id.multipleFingerprints) ? el("div", { class: "small stopped", text: t("multipleFingerprints") }) : null);
+    const cache = M.cacheOf(c.batch, c.records), learner = cache.models.filter(x => x.role === "student");
+    row(t("intCache"), !cache.recorded ? el("span", { class: "muted", text: t("cacheNotRecorded") }) : learner.map(x => el("div", { class: "small", text: t("intCacheLine", { m: x.model, o: x.observed, c: x.calls }) })));
+    const h = M.batchHistory(c.batch || {});
+    row(t("intBatch"), el("span", { text: [t("nowStatus", { s: code(h.status) }), h.earlierStop ? t("earlierStop", { s: code(h.earlierStop), n: c.records.filter(r => r.restartOf).length }) : null,
+      ...h.topUps.map(x => t("topUp", { from: usd(x.from), to: usd(x.to) }))].filter(Boolean).join(" · ") }));
+    const b = c.batch || {};
+    if (b.gate || b.phase) row(t("intGate"), el("span", { text: [b.phase, b.gate ? tOr("gate_" + b.gate, b.gate) : null, b.probeSetVersion ? t("probeSet") + " " + b.probeSetVersion : null].filter(Boolean).join(" · ") }));
+    if (b.calibrationSeries) row(t("intSeries"), el("span", { class: "mono small", text: b.calibrationSeries + (b.seriesSpentUsd != null ? " · " + usd(b.seriesSpentUsd) : "") }));
+    if (b.priorBatchIds && b.priorBatchIds.length) row(t("intPrior"), el("span", { class: "mono small", text: b.priorBatchIds.join(", ") }));
+    if (b.responseFormat) row(t("intResponse"), el("span", { class: "mono small", text: JSON.stringify(b.responseFormat) }));
+    if (m && m.pins) row(t("intPins"), Object.entries(m.pins).map(([k, v]) => el("div", { class: "small mono", "data-tip": typeof v === "string" ? v : null,
+      text: k + ": " + (v && typeof v === "object" ? [v.id, v.version, v.contentHash ? shortHash(v.contentHash) : null].filter(Boolean).join(" ") : shortHash(String(v))) })));
+    const f = st.files;
+    if (f && f.roots.length > 1) row(t("intFolders"), el("ul", null, f.roots.map(x => el("li", { class: "small mono", text: x || "./" }))));
+    row(t("intFiles"), el("span", { class: "small", text: f ? t("filesLine", { r: f.records.size, b: f.batches.size, p: f.reports.size, e: f.expectations.length, i: f.ignored.length }) + " · " + t("filesLine2", { v: f.reviews.size, g: f.gates.length, s: f.probeSets.length }) : t("filesSample") }),
+      f && f.ignored.length ? el("details", { class: "ignored" }, el("summary", { class: "small faint", text: t("filesIgnored", { n: f.ignored.length }) }),
+        el("ul", null, f.ignored.slice(0, 200).map(x => el("li", { class: "small mono", text: x.path })))) : null);
+    box.append(dl, el("div", { class: "bcalls-foot" }, el("button", { type: "button", onclick: () => exportPack(c.batchId) }, t("exportPack") + " ↓"),
+      el("span", { class: "small faint", text: t("exportNote") + (f ? "" : " " + t("exportSynthetic")) })));
+  }
+
+  // ---------- inference settings and usage ----------
+  // Small dollar amounts keep their digits: a probe batch can cost a cent.
+  const usdFine = x => (x == null ? "—" : "$" + (x >= 1 ? x.toFixed(2) : (Math.round(x * 1e7) / 1e7).toFixed(7).replace(/0+$/u, "").replace(/\.$/u, "")));
+  const latText = ms => (ms == null ? t("notMeasured") : t("sec2", { v: (ms / 1000).toFixed(2) }));
+  const ratioText = x => (x == null ? "" : "×" + x.toFixed(2));
+  // A summed count is "not measured" when no call carried it, never zero; coverage says how many did.
+  const sumText = s => (s.known ? fmtInt(s.total) : t("notMeasured"));
+  const covText = (s, n) => t("coverage", { k: s.known, n });
+  const shortCommit = v => (v == null ? null : String(v).replace(/\b([0-9a-f]{7})[0-9a-f]{33}\b/gu, "$1"));
+  // How a model was asked to answer, in words: "reasoning High · max output 8192 · temperature not sent". Nothing is
+  // guessed: thinking switched on without an effort is "effort unknown", and an older record says what it does not have.
+  function inferenceText(p, full) {
+    if (!p) return t("infMixed");
+    const name = M.inferenceName(p);
+    const head = name == null ? t("infUnrecorded") : name === "on" ? t("infOnUnknown") : t("infName", { n: name });
+    if (!full || p.source === "none") return head;
+    return [head, p.maxOutputTokens != null ? t("infMax", { n: p.maxOutputTokens }) : null,
+      p.temperature !== undefined ? t("infTemp", { v: p.temperature }) : t(p.source === "inference" ? "infTempNotSent" : "infTempUnrecorded")].filter(Boolean).join(" · ");
+  }
+  // A batch's simulated student, from its first record (the comparison lists any batch whose records disagree).
+  const batchProfile = b => { const r = st.dataset.runs.find(x => x.batchId === b.batchId); return r ? M.studentProfile(r, b) : null; };
+  // One value of a comparison part as a short label; an object (a price table, the report's pins) by its version and hash.
+  const partText = (part, v) => (v == null ? t("notRecordedShort") : part === "temperature" && v === "not sent" ? t("notSent")
+    : typeof v === "object" ? [v.version || null, shaHex(JSON.stringify(v)) ? "#" + shaHex(JSON.stringify(v)).slice(0, 8) : null].filter(Boolean).join(" · ")
+      : part === "runner" ? shortCommit(v) : shortHash(String(v)));
+  const partsText = (part, vs) => (vs.length ? vs.map(v => partText(part, v)).join(", ") : "—");
+  const partsTip = vs => vs.filter(v => v != null).map(v => (typeof v === "object" ? JSON.stringify(v) : String(v))).join("\n") || null;
+
+  // The experiment's identity for the simulated student, in one line: what was asked and what answered, how it was
+  // asked to think, and the code and materials around it, each as the records and the report wrote it.
+  function calibIdentity(side, pair) {
+    const P = side.parts, list = (part, vs) => vs.filter(v => v != null).map(v => partText(part, v)).join(", ");
+    const item = (k, v, cls, tip) => (v ? el("span", { class: "ident-item", role: "listitem" }, el("span", { class: "ident-k", text: t(k) }),
+      el("span", { class: "ident-v" + (cls ? " " + cls : ""), text: v, "data-tip": tip || null })) : null);
+    return el("div", { class: "ident-row" },
+      el("div", { class: "ident", role: "list", "aria-label": t("id_student") },
+        item("id_student", list("studentModel", P.studentModel) || t("notRecordedShort"), "mono"),
+        item("id_returned", list("returnedModel", P.returnedModel), "mono"),
+        item("id_inference", inferenceText(side.profile, true), "strong", side.profile ? t("infSource_" + side.profile.source) : null),
+        item("id_fingerprint", list("fingerprint", P.fingerprint), "mono"),
+        item("id_runner", list("runner", P.runner), "mono", partsTip(P.runner.filter(Boolean))),
+        item("id_checker", list("checker", P.checker), "mono"),
+        item("id_card", list("card", P.card), "mono", partsTip(P.card.filter(Boolean))),
+        item("id_protocol", list("protocol", P.protocol), "mono", partsTip(P.protocol.filter(Boolean))),
+        item("id_probeSet", list("probeSet", P.probeSet), "mono")),
+      pair ? el("button", { type: "button", class: "btn-quiet", onclick: () => { [st.ccA, st.ccB] = pair; setView("compare"); } }, t("idOpenCompare")) : null);
+  }
+  // The pair the calibration view's "compare" link opens: the default pair when this batch is in it, else this batch
+  // against the newest other batch of its kind.
+  function comparePairFor(batchId) {
+    const d = st.dataset, list = M.calibrationBatches(d);
+    if (list.length < 2) return null;
+    const pair = M.defaultCalibrationPair(d);
+    if (pair && pair.includes(batchId)) return pair;
+    const me = list.find(b => b.batchId === batchId), other = list.filter(b => b.batchId !== batchId).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const partner = other.find(b => me && b.kind === me.kind) || other[0];
+    return [partner.batchId, batchId];
+  }
+
+  // Calibration Plate VI: what the simulated student's calls used. Counted from the calls themselves, every attempt
+  // included; the runner's own totals, when the batch or its report has them, sit beside them with whether they agree.
+  function renderCalibUsage(c, side) {
+    const box = $("calib-usage"), u = side.usage;
+    box.append(plateHead("VI", "calib-usage-title", t("plateUsage"), el("p", { class: "plate-note", text: t("usageNote") })));
+    if (!u.calls) { box.append(el("p", { class: "empty-note", text: t("u_noCalls") })); return; }
+    const fig = (label, value, sub, cov) => el("div", { class: "rate-fig" }, el("span", { class: "rf-label", text: label }), el("span", { class: "rf-num", text: value }),
+      el("span", { class: "rf-sub", text: sub }), el("span", { class: "rf-sub", text: cov }));
+    const perPos = u.usd.total != null && side.positions ? u.usd.total / side.positions : null;
+    box.append(el("div", { class: "rates usage" },
+      fig(t("u_output"), sumText(u.output), t("u_outputSub", { r: sumText(u.reasoning), v: sumText(u.visible) }), covText(u.output, u.calls)),
+      fig(t("u_usd"), usdFine(u.usd.total), perPos != null ? t("u_usdSub", { p: usdFine(perPos) }) : t("u_usdSubNoPos"), covText(u.usd, u.calls)),
+      fig(t("u_latency"), latText(u.latency.median), t("u_latencySub", { p: latText(u.latency.p90), m: latText(u.latency.max) }), covText(u.latency, u.calls))));
+    const dl = el("dl", { class: "kv integrity" });
+    const row = (k, ...v) => dl.append(el("dt", { text: k }), el("dd", null, ...v));
+    // Each count on one line with its coverage beside it.
+    const val = (text, s) => el("span", null, text, el("span", { class: "small faint", text: " · " + covText(s, u.calls) }));
+    row(t("u_calls"), el("span", { text: t("u_callsLine", { n: u.calls, r: u.records }) + (u.notSent ? " · " + t("u_notSent", { n: u.notSent }) : "") }));
+    row(t("u_input"), val(u.input.known ? t("u_inputLine", { n: fmtInt(u.input.total), h: sumText(u.cacheHit), m: sumText(u.cacheMiss) }) : t("notMeasured"), u.input));
+    row(t("u_reasoning"), val(sumText(u.reasoning), u.reasoning));
+    row(t("u_visible"), val(sumText(u.visible), u.visible));
+    row(t("u_truncated"), val(u.truncated.known ? t("u_truncLine", { n: u.truncated.total }) : t("notMeasured"), u.truncated));
+    if (u.emptyVisible) row(t("u_empty"), el("span", { class: "stopped", text: t("u_emptyLine", { n: u.emptyVisible }) }));
+    if (u.usd.estimated) row(t("u_usd"), el("span", { class: "small", text: t("u_estimated", { n: u.usd.estimated }) }));
+    const w = side.written;
+    if (w) {
+      const diff = M.usageDiffers(w, c.records), n = x => (x == null ? t("notMeasured") : fmtInt(x));
+      row(t("u_written"), el("div", { class: "small mono", text: t("u_writtenLine", { o: n(w.outputTokens), r: n(w.reasoningTokens), v: n(w.visibleOutputTokens), u: usdFine(w.usd) }) }),
+        el("div", { class: "small" + (diff.length ? " stopped" : " muted"), text: diff.length ? t("u_writtenBad", { f: diff.join(", ") }) : t("u_writtenOk") }));
+    }
+    if (side.reconciled) row(t("u_reconciled"), Object.entries(side.reconciled).map(([p, v]) => el("div", { class: "small mono", text: p + " " + usdFine(v) })));
+    box.append(dl);
+  }
+
+  // ---------- Compare: two calibration or probe batches ----------
+  // What differs first, part by part; then the probes (or scripted tutors) both ran in each language from the same fixed
+  // prefix, each side's machine counts as its report gives them; then what the simulated student's calls used. Counts
+  // only: five repeats a cell decide nothing, and a diagnostic batch never stands in for a formal gate.
+  function renderCalibCompare() {
+    const d = st.dataset, box = $("calib-compare"), list = M.calibrationBatches(d);
+    box.append(plateHead("", "ccmp-title", t("ccmpTitle"), el("p", { class: "plate-note", text: t("ccmpNote") })));
+    if (list.length < 2) { box.append(el("p", { class: "empty-note", text: t("ccmpNone") })); return; }
+    const ids = list.map(b => b.batchId);
+    if (!ids.includes(st.ccA) || !ids.includes(st.ccB)) [st.ccA, st.ccB] = M.defaultCalibrationPair(d) || [ids[1], ids[0]];
+    const rerender = () => { clear(box); renderCalibCompare(); };
+    const opts = list.map(b => [b.batchId, batchOption(b)]);
+    box.append(el("div", { class: "pickers" },
+      el("div", { class: "picker a" }, select("ccmp-a", t("sideA"), st.ccA, opts, v => { st.ccA = v; rerender(); })),
+      el("button", { type: "button", class: "btn-quiet swap", "aria-label": t("swap"), "data-tip": t("swap"), onclick: () => { [st.ccA, st.ccB] = [st.ccB, st.ccA]; rerender(); } }, "⇄"),
+      el("div", { class: "picker b" }, select("ccmp-b", t("sideB"), st.ccB, opts, v => { st.ccB = v; rerender(); }))));
+    const cmp = M.calibrationCompare(d, st.ccA, st.ccB), A = cmp.a, B = cmp.b;
+    if (cmp.diagnostic) box.append(el("p", { class: "ccmp-diag", role: "note" }, el("strong", { text: t("ccmpDiag") }), " " + t(A.cls === B.cls ? "ccmpClassesSame" : "ccmpClasses", { a: tOr("clsWord_" + A.cls, t("cls_" + A.cls)), b: tOr("clsWord_" + B.cls, t("cls_" + B.cls)) })));
+
+    // What differs: every part, the differing ones first and in ink.
+    const differs = new Set(cmp.changed);
+    const rows = [...cmp.parts].sort((x, y) => (differs.has(y.part) ? 1 : 0) - (differs.has(x.part) ? 1 : 0)).map(p => el("div", { class: "drow" + (differs.has(p.part) ? " differs" : ""), role: "row" },
+      el("span", { class: "dpart", role: "rowheader", text: t("cpart_" + p.part) }),
+      el("span", { class: "dval mono", role: "cell", text: partsText(p.part, p.a), "data-tip": partsTip(p.a) }),
+      el("span", { class: "dval mono", role: "cell", text: p.same ? t("partSame") : partsText(p.part, p.b), "data-tip": p.same ? null : partsTip(p.b) })));
+    box.append(el("div", { class: "block" }, el("h3", { text: t("diffTitle") }),
+      el("div", { class: "dtable", role: "table" }, el("div", { class: "drow head", role: "row" }, el("span", { role: "columnheader" }), el("span", { role: "columnheader", text: "A · " + A.batchId }),
+        el("span", { role: "columnheader", text: "B · " + B.batchId })), rows)));
+    const names = cmp.changed.map(p => t("cpart_" + p)).join(st.lang === "zh" ? "、" : ", ");
+    const notes = [!cmp.changes ? t("ccmpSame") : cmp.changes === 1 ? t("ccmpOne", { p: names }) : t("ccmpMany", { n: cmp.changes, p: names })];
+    if (A.profile && B.profile && JSON.stringify(A.profile) === JSON.stringify(B.profile)) notes.push(t("ccmpProfileSame"));
+    for (const [s, side] of [["A", A], ["B", B]]) if (side.mixedProfiles) notes.push(t("ccmpMixedSide", { s }));
+    box.append(el("div", { class: "cmp-verdict unsure" }, el("div", { class: "cmp-notes" }, notes.map(n => el("p", { text: n })))));
+
+    // The cells both ran: A and B on a 0–100% line, the counts beside it.
+    const cellsBlock = el("div", { class: "block" }, el("h3", { text: t("ccmpCellsTitle") }), el("p", { class: "small muted", text: t("ccmpCellsNote") }));
+    if (!cmp.cells.length) cellsBlock.append(el("p", { class: "empty-note", text: t("ccmpNoCells") }));
+    else {
+      const chart = el("div", { class: "spread cmp ccmp", role: "table", "aria-label": t("ccmpCellsTitle") });
+      chart.append(el("div", { class: "srow counts axis-row", role: "row" }, el("span", { role: "columnheader" }),
+        el("div", { class: "track axis", role: "columnheader" }, [0, 25, 50, 75, 100].map(x => el("span", { style: "left:" + x + "%", text: x + (x === 100 ? "%" : "") }))),
+        el("span", { class: "delta", role: "columnheader", text: "A → B" })));
+      const frac = s => (s.pass == null ? "—" : s.pass) + "/" + s.runs;
+      const row = (label, a, b, strong, sub) => {
+        const ra = a.pass == null || !a.runs ? null : a.pass / a.runs, rb = b.pass == null || !b.runs ? null : b.pass / b.runs;
+        const same = ra != null && rb != null && Math.round(ra * 50) === Math.round(rb * 50);
+        const track = el("div", { class: "track", role: "cell", style: "--stack:" + (same ? 2 : 1) });
+        if (ra != null && rb != null) track.append(el("i", { class: "range", style: `left:${Math.min(ra, rb) * 100}%;width:${Math.abs(rb - ra) * 100}%` }));
+        [["A", a, ra, 0], ["B", b, rb, same ? 1 : 0]].forEach(([k, s, r, stack]) => {
+          if (r == null) return;
+          const tip = t("ccmpCellTip", { s: k, k: label, p: s.pass, n: s.runs, w: s.rewrites });
+          track.append(el("span", { class: "mk " + k.toLowerCase(), style: `left:${r * 100}%;--k:${stack}`, "data-tip": tip, "aria-label": tip, tabindex: "0" }, k));
+        });
+        return el("div", { class: "srow counts" + (strong ? " overall" : ""), role: "row" },
+          el("span", { class: "card", role: "rowheader" }, el("span", { text: label }), sub ? el("span", { class: "ccmp-sub", text: sub }) : null),
+          track, el("span", { class: "delta num", role: "cell", text: frac(a) + " → " + frac(b) }));
+      };
+      const rw = (a, b) => (a || b ? t("ccmpRewrites", { a, b }) : null);
+      chart.append(row(t("ccmpTotal"), cmp.totals.a, cmp.totals.b, true, t("ccmpRewrites", { a: cmp.totals.a.rewrites, b: cmp.totals.b.rewrites })));
+      for (const x of cmp.cells) chart.append(row(x.key + " · " + langShort(x.lang), x.a, x.b, false, rw(x.a.rewrites, x.b.rewrites)));
+      cellsBlock.append(el("div", { class: "spread-box" }, chart));
+    }
+    if (cmp.unmatched.length) cellsBlock.append(el("details", { class: "ccmp-unmatched" }, el("summary", { class: "small", text: t("ccmpUnmatched") + " · " + cmp.unmatched.length }),
+      el("ul", null, cmp.unmatched.map(x => el("li", { class: "small" }, el("span", { class: "mono", text: x.key + " · " + langShort(x.lang) }), " · " + t("reason_" + x.reason))))));
+    box.append(cellsBlock);
+
+    // What the simulated student's calls used on each side. Tokens are set against each other only for one model.
+    const ua = A.usage, ub = B.usage;
+    const sumCell = (s, n) => (!s.known ? t("notMeasured") : fmtInt(s.total) + (s.known < n ? " (" + s.known + "/" + n + ")" : ""));
+    const perPos = s => (s.usage.usd.total != null && s.positions ? s.usage.usd.total / s.positions : null);
+    const ratio = (x, y) => (x != null && y != null && x > 0 ? y / x : null);
+    const urow = (label, a, b, r, tipA, tipB) => el("tr", null, el("th", { scope: "row", class: "small", text: label }), el("td", { class: "num", "data-col": "A", text: a, "data-tip": tipA || null }),
+      el("td", { class: "num", "data-col": "B", text: b, "data-tip": tipB || null }), el("td", { class: "num muted", "data-col": t("colRatio"), text: ratioText(r) }));
+    const urows = [
+      urow(t("cu_calls"), fmtInt(ua.calls), fmtInt(ub.calls), null),
+      urow(t("cu_output"), sumCell(ua.output, ua.calls), sumCell(ub.output, ub.calls), cmp.ratios.output, covText(ua.output, ua.calls), covText(ub.output, ub.calls)),
+      urow(t("cu_reasoning"), sumCell(ua.reasoning, ua.calls), sumCell(ub.reasoning, ub.calls), null, covText(ua.reasoning, ua.calls), covText(ub.reasoning, ub.calls)),
+      urow(t("cu_visible"), sumCell(ua.visible, ua.calls), sumCell(ub.visible, ub.calls), null, covText(ua.visible, ua.calls), covText(ub.visible, ub.calls)),
+      urow(t("cu_truncated"), ua.truncated.known ? String(ua.truncated.total) : t("notMeasured"), ub.truncated.known ? String(ub.truncated.total) : t("notMeasured"), null),
+      urow(t("cu_empty"), String(ua.emptyVisible), String(ub.emptyVisible), null),
+      urow(t("cu_usd"), usdFine(ua.usd.total), usdFine(ub.usd.total), cmp.ratios.usd),
+      urow(t("cu_perPos"), usdFine(perPos(A)), usdFine(perPos(B)), ratio(perPos(A), perPos(B))),
+      urow(t("cu_latency"), latText(ua.latency.median), latText(ub.latency.median), cmp.ratios.latency),
+      urow(t("cu_p90"), latText(ua.latency.p90), latText(ub.latency.p90), ratio(ua.latency.p90, ub.latency.p90)),
+    ];
+    box.append(el("div", { class: "block" }, el("h3", { text: t("ccmpUsageTitle") }), smallTable(["", { text: "A", num: true }, { text: "B", num: true }, { text: t("colRatio"), num: true }], urows, "usage-table"),
+      el("p", { class: "small faint", text: (cmp.sameModel ? "" : t("ccmpTokensOther") + " ") + t("usageNote") })));
+    box.append(el("div", { class: "bcalls-foot" }, el("button", { type: "button", onclick: () => exportCompare(cmp) }, t("ccmpExport") + " ↓"),
+      el("span", { class: "small faint", text: t("ccmpExportNote") + (st.files ? "" : " " + t("exportSynthetic")) })));
+  }
+  // The comparison as files an agent or a person can read without the page: every part, every cell and the usage of
+  // both sides, with the rules that keep a diagnostic comparison out of any gate.
+  async function exportCompare(cmp) {
+    const d = st.dataset, P = globalThis.PremiumReviewPack;
+    if (!d || !P) return;
+    const name = "compare-" + cmp.a.batchId + "-vs-" + cmp.b.batchId, exportedAt = new Date().toISOString(), synthetic = !st.files;
+    const cellOut = c => (c ? { runs: c.runs, machinePass: c.pass, checked: c.checked, rewrites: c.rewrites, prefixHashes: c.prefixes } : null);
+    const side = s => {
+      const L = M.packLayers(d, s.batchId);
+      return { batchId: s.batchId, class: s.cls, kind: s.kind, gate: s.gate, createdAt: s.createdAt, adoptedRecords: s.adopted, machine: L.machine,
+        inference: L.inference, usage: L.usage, acceptedPositions: s.positions, reconciledUsd: s.reconciled };
+    };
+    const body = {
+      schema: "tutorbench.observatory-calibration-compare", schemaVersion: 1, exportedAt,
+      source: synthetic ? { kind: "synthetic-sample" } : { kind: "folder", name: st.source.name || null, runsFolders: st.files.roots },
+      diagnostic: cmp.diagnostic, classes: { a: cmp.a.cls, b: cmp.b.cls }, a: side(cmp.a), b: side(cmp.b),
+      changes: cmp.changes, changed: cmp.changed, parts: cmp.parts, sameModel: cmp.sameModel, ratios: cmp.ratios, totals: cmp.totals,
+      cells: cmp.cells.map(x => ({ key: x.key, language: x.lang, prefixHash: x.prefixHash, a: cellOut(x.a), b: cellOut(x.b) })),
+      unmatched: cmp.unmatched.map(x => ({ key: x.key, language: x.lang, reason: x.reason, a: cellOut(x.a), b: cellOut(x.b) })),
+      rules: [
+        "A diagnostic comparison is for choosing a setup only; it never stands in for a formal gate.",
+        "Cell counts are copied from each batch's checker report. The page judges nothing and claims no significance.",
+        "Cells are matched only when both sides ran them from the same fixed prefix hash.",
+        "Token counts are set against each other only when both sides asked the same model.",
+        "A usage count that no call carried is null (not measured), never zero.",
+      ],
+    };
+    const ua = cmp.a.usage, ub = cmp.b.usage, n = x => (x == null ? "not measured / 未测" : String(x));
+    const lines = [
+      "TutorBench Observatory · calibration comparison / 校准对照",
+      "A: " + cmp.a.batchId + " (" + cmp.a.cls + (cmp.a.profile ? ", " + (M.inferenceName(cmp.a.profile) || "inference not recorded") : "") + ")",
+      "B: " + cmp.b.batchId + " (" + cmp.b.cls + (cmp.b.profile ? ", " + (M.inferenceName(cmp.b.profile) || "inference not recorded") : "") + ")",
+      "Exported / 导出: " + exportedAt,
+      "Source / 来源: " + (synthetic ? "synthetic sample bundled with the page / 合成示例" : "folder \"" + (st.source.name || "") + "\" / 打开的文件夹"),
+      "",
+      ...(cmp.diagnostic ? ["DIAGNOSTIC: for choosing a setup only, never a formal gate. / 诊断对照只用来挑配置，不能代替正式门槛。", ""] : []),
+      "What differs / 哪里不一样: " + (cmp.changes ? cmp.changes + " parts: " + cmp.changed.join(", ") : "nothing / 都一样"),
+      "Matched cells / 对上的格子: " + cmp.cells.length + " · machine pass / 机器通过 A " + cmp.totals.a.pass + "/" + cmp.totals.a.runs + " → B " + cmp.totals.b.pass + "/" + cmp.totals.b.runs
+        + " · rewrites / 改写 A " + cmp.totals.a.rewrites + " · B " + cmp.totals.b.rewrites + (cmp.unmatched.length ? " · not matched / 没对上 " + cmp.unmatched.length : ""),
+      "Student calls / 学生调用: A " + ua.calls + " · B " + ub.calls,
+      "Billed output tokens / 计费输出: A " + n(ua.output.total) + " · B " + n(ub.output.total) + (cmp.ratios.output != null ? " (B/A " + cmp.ratios.output.toFixed(3) + ")" : cmp.sameModel ? "" : " (different models, not compared / 模型不同，不比)"),
+      "Reasoning · visible / 推理 · 可见: A " + n(ua.reasoning.total) + " · " + n(ua.visible.total) + " | B " + n(ub.reasoning.total) + " · " + n(ub.visible.total),
+      "Estimated USD / 估算费用: A " + n(ua.usd.total) + " · B " + n(ub.usd.total) + (cmp.ratios.usd != null ? " (B/A " + cmp.ratios.usd.toFixed(3) + ")" : "") + " · price-table estimates, not reconciled / 价目表估算，未对账",
+      "Median latency ms / 延迟中位数: A " + n(ua.latency.median) + " · B " + n(ub.latency.median) + (cmp.ratios.latency != null ? " (B/A " + cmp.ratios.latency.toFixed(3) + ")" : ""),
+      "",
+      "Files / 文件",
+      "- " + name + ".json: every part, cell and usage figure, with the rules / 全部差异、格子和用量，附规则",
+      "- compare-cells.csv: one row per cell, matched or not / 每格一行，含没对上的",
+      "- SHA256SUMS.txt: SHA-256 of every other file here / 包内其余文件的 SHA-256",
+      "",
+      "Limits / 限制",
+      "- Counts are copied from each batch's checker report; nothing is re-checked and no significance is claimed. / 数照抄检查器报告，不重算，不说显著。",
+      "- The page does not read the ledger database, re-run the checker or check provider invoices. / 页面不读账本数据库，不重跑检查器，不核对厂商账单。", "",
+    ];
+    const files = [
+      { path: name + ".json", data: JSON.stringify(body, null, 2) + "\n" },
+      { path: "compare-cells.csv", data: P.csv(M.COMPARE_CELL_COLUMNS, M.compareCellRows(cmp)) },
+      { path: "README.txt", data: lines.join("\n") },
+    ];
+    files.push({ path: "SHA256SUMS.txt", data: files.map(f => P.sha256(P.bytesOf(f.data)) + "  " + f.path).join("\n") + "\n" });
+    saveZip(P.zip(files.map(f => ({ path: name + "/" + f.path, data: f.data })), exportedAt), name + ".zip");
+  }
+  function saveZip(bytes, filename) {
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
+    const a = el("a", { href: url, download: filename, hidden: true });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  // ---------- Probes ----------
+  // One probe batch at a time: each probe in both languages, the fixed history prefix it starts from, and every repeat's
+  // target message as its parts (what the model returned, what it wrote, what the runner injected, what was kept).
+  // Machine counts come from the report and counts after review from the gate file; the page never re-judges.
+  const shaHex = text => { const P = globalThis.PremiumReviewPack; return P ? P.sha256(P.bytesOf(text)) : null; };
+  function renderProbes() {
+    const d = st.dataset, list = M.probeBatches(d);
+    if (!list.some(b => b.batchId === st.probe)) { st.probe = list.length ? list[0].batchId : null; st.probeSel = null; }
+    if (!st.probe) return;
+    const pv = M.probeView(d, st.probe, shaHex), c = pv.calibration;
+    if (!pv.probes.some(p => p.probeId === st.probeSel)) st.probeSel = pv.probes.length ? pv.probes[0].probeId : null;
+    const box = $("probe");
+    box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "probe-title", text: t("probesTitle") }), el("p", { class: "lede", text: t("probesLede") })),
+      list.length > 1 ? el("div", { class: "filters" }, select("probe-batch", t("probeBatch"), st.probe, list.map(b => [b.batchId, batchOption(b)]),
+        v => { st.probe = v; st.probeSel = null; render(); })) : el("span", { class: "mono muted", text: st.probe })));
+    box.append(classStrip(c.cls), calibLayers(c));
+    renderProbeMatrix(box, pv);
+    renderProbeDetail(pv);
+  }
+  // A check that is true, false or unknown, as a short mark with its full words in a tip.
+  const pcheck = (ok, short, yes, no, unknown) => el("span", { class: "pcheck " + (ok === true ? "ok" : ok === false ? "bad" : "na"), "data-tip": ok === true ? yes : ok === false ? no : unknown },
+    (ok === true ? "✓ " : ok === false ? "✕ " : "– ") + short);
+  const prefixChecks = x => el("span", { class: "pchecks" },
+    pcheck(x.runs.length ? x.sameAcrossRuns : null, t("pc_same"), t("prefixSame", { n: x.runs.length }), t("prefixDiffers"), t("hashNone")),
+    pcheck(x.hashMatches, t("pc_hash"), t("hashOk"), t("hashBad"), t("hashNone")),
+    pcheck(x.matchesFile, t("pc_file"), t("fileOk"), t("fileBad"), t("fileNone")));
+  // Plate I: probes down, languages across. The large figure is the machine count; the gate's count after review sits below.
+  function renderProbeMatrix(box, pv) {
+    const c = pv.calibration;
+    box.append(plateHead("I", "probe-matrix-title", t("plateProbes"), el("p", { class: "plate-note", text: t("probesNote") })));
+    const head = el("tr", null, el("th", { text: t("colProbe") }), pv.langs.map(l => el("th", { text: langName(l) })));
+    const rows = pv.probes.map(p => {
+      const on = p.probeId === st.probeSel;
+      return el("tr", { class: "prow" + (on ? " on" : "") },
+        el("th", { scope: "row" }, el("div", { class: "pwho" }, el("button", { type: "button", class: "pname", "aria-pressed": on ? "true" : "false", onclick: () => { st.probeSel = p.probeId; clear($("probe-detail")); renderProbeDetail(pv); markSel(); $("probe-detail").scrollIntoView({ block: "start" }); } },
+          el("strong", { class: "mono", text: p.probeId }), p.gate ? el("span", { class: "tag", text: tOr("gate_" + p.gate, p.gate) }) : null),
+          p.purpose ? el("span", { class: "small muted ppurpose", text: p.purpose }) : null,
+          p.target ? el("span", { class: "small faint", text: t("probeTarget") + " · " + t("targetN", { n: p.target }) }) : null)),
+        pv.langs.map(l => {
+          const x = p.langs[l], g = x.group, after = afterReview(c, p.probeId, l);
+          return el("td", { class: "pcell" }, el("span", { class: "pc-lang small faint", text: langName(l) }),
+            el("div", { class: "cnum" + (g ? (g.pass ? " pass" : " fail") : " none") },
+              g ? [el("span", { class: "n", text: String(g.passing) }), el("span", { class: "of", text: t("groupOf", { n: g.runs }) })] : el("span", { class: "of", text: t("groupNoReport", { n: x.runs.length }) }),
+              g && !g.optional ? el("span", { class: "gmark" }, pip(g.pass ? "good" : "fail"), t(g.pass ? "groupPass" : "groupFail")) : null,
+              after ? el("span", { class: "gmark after" + (after.pass ? "" : " fail"), "data-tip": t("afterReviewTip") }, t("afterReview", { p: after.passing, n: after.runs })) : null),
+            el("div", { class: "pfield" }, x.runs.map(r => studentSpecimen(r.record, r.check, Math.max(4, p.target || 4)))),
+            prefixChecks(x));
+        }));
+    });
+    const others = pv.others.map(p => el("tr", { class: "prow off" }, el("th", { scope: "row" }, el("div", { class: "pwho" }, el("span", { class: "pname off" }, el("strong", { class: "mono", text: p.probeId }),
+      p.gate ? el("span", { class: "tag", text: tOr("gate_" + p.gate, p.gate) }) : null), p.purpose ? el("span", { class: "small faint ppurpose", text: p.purpose }) : null)),
+    el("td", { class: "small faint", colspan: String(pv.langs.length), text: t("notInBatch") })));
+    const table = el("table", { class: "ptable", "aria-labelledby": "probe-matrix-title" }, el("thead", null, head), el("tbody", null, rows, others));
+    table.addEventListener("click", e => { const n = e.target.closest("[data-run]"); if (n) openRun(n.getAttribute("data-run")); });
+    box.append(el("div", { class: "scroll-x" }, table));
+    function markSel() { table.querySelectorAll(".prow").forEach((tr, i) => { const p = pv.probes[i], on = !!p && p.probeId === st.probeSel; tr.classList.toggle("on", on); const b = tr.querySelector(".pname"); if (b && p) b.setAttribute("aria-pressed", on ? "true" : "false"); }); }
+  }
+  // Plate II: one probe in detail. The prefix lines up across languages; then each repeat's target message, zh beside en.
+  function renderProbeDetail(pv) {
+    const box = $("probe-detail"), p = pv.probes.find(x => x.probeId === st.probeSel);
+    if (!p) return;
+    box.append(plateHead("II", "probe-detail-title", t("plateProbe", { p: p.probeId }),
+      el("dl", { class: "kv pmeta" }, [[t("probeMeta"), p.purpose], [t("probeTarget"), p.target ? t("targetN", { n: p.target }) : null], [t("probeTape"), p.tutorSource],
+        [t("probeProtocol"), p.protocolVersion], [t("probeSet"), pv.set ? pv.set.probeSetVersion : (pv.calibration.batch || {}).probeSetVersion]].filter(x => x[1])
+        .flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })]))));
+    // What the expectations ask of the target message, in each language.
+    const human = p.expectation && p.expectation.human;
+    if (human) box.append(el("div", { class: "pexpect", style: "--langs:" + pv.langs.length }, pv.langs.map(l => el("div", null,
+      el("span", { class: "small faint", text: t("probeExpect") + " · " + langName(l) }), el("p", { text: human[l] || "—" })))));
+    // The fixed prefix, line by line, the languages side by side.
+    const lens = pv.langs.map(l => p.langs[l].prefix.length), n = Math.max(0, ...lens);
+    const pre = el("details", { class: "prefix" }, el("summary", null, el("span", { text: t("prefixTitle", { n }) }), pv.langs.map(l => el("span", { class: "small faint" }, langName(l) + " ", prefixChecks(p.langs[l])))));
+    const grid = el("div", { class: "pgrid", style: "--langs:" + pv.langs.length });
+    grid.append(...pv.langs.map(l => el("div", { class: "pgh small faint" }, langName(l), " · ", el("span", { class: "mono", "data-tip": p.langs[l].prefixHash || null, text: p.langs[l].prefixHash ? shortHash(p.langs[l].prefixHash) : t("hashNone") }))));
+    for (let i = 0; i < n; i++) for (const l of pv.langs) {
+      const line = p.langs[l].prefix[i];
+      grid.append(line ? el("div", { class: "pline " + line.role },
+        el("div", { class: "who small" }, el("span", { class: "pl-lang faint", text: langName(l) }), el("strong", { text: line.role === "student" ? t("student") : t("tutor") }),
+          line.role === "student" ? (line.fixed ? el("span", { class: "tag", text: t("fixedOpening") }) : null) : el("span", { text: t("turnN", { n: line.turn }) }),
+          line.state ? el("span", { text: t("stage", { s: line.state.stage }) }) : null, line.state ? (line.state.events || []).map(e => el("span", { class: "tag", text: e })) : null,
+          line.source ? el("span", { class: "mono faint", text: line.source }) : null),
+        el("div", { class: "text", text: line.text })) : el("div", { class: "pline empty" }));
+    }
+    pre.append(grid);
+    box.append(pre);
+    // The repeats: run i in one language beside run i in the other.
+    const reps = Math.max(0, ...pv.langs.map(l => p.langs[l].runs.length));
+    const rgrid = el("div", { class: "rgrid", style: "--langs:" + pv.langs.length });
+    rgrid.append(...pv.langs.map(l => el("div", { class: "rgh" }, el("strong", { text: langName(l) }))));
+    for (let i = 0; i < reps; i++) for (const l of pv.langs) {
+      const x = p.langs[l].runs[i];
+      rgrid.append(x ? targetCard(x, l) : el("div", { class: "tcard empty" }));
+    }
+    box.append(rgrid);
+  }
+  // One run's target message as four parts. Dropped events are struck through; the runner's additions are marked.
+  function targetCard(x, lang) {
+    const r = x.record, pt = x.parts, ck = x.check;
+    const head = el("div", { class: "tc-head" },
+      el("span", { class: "tc-lang small faint", text: langName(lang) }),
+      el("strong", { text: t("repeatN", { n: r.repeat.index }) }),
+      ck ? el("span", { class: "state" }, pip(ck.pass ? "good" : "fail"), t(ck.pass ? "v_PASS" : "v_FAIL")) : el("span", { class: "small faint", text: t("sHeadNone") }),
+      pt && pt.format ? el("span", { class: "tag" + (pt.format === "json" ? "" : " soft"), text: t("formatTag", { f: pt.format }) }) : null,
+      x.rejected.length ? el("span", { class: "tag soft", "data-tip": x.rejected.map(rj => (rj.reasons || []).map(code).join(", ")).join(" · "), text: t("sentBackN", { n: x.rejected.length }) }) : null,
+      x.discarded ? el("span", { class: "tag", text: t("discarded", { n: x.discarded }) }) : null,
+      pt && pt.fenceStripped ? el("span", { class: "tag", text: t("fenceTag") }) : null,
+      el("button", { type: "button", class: "btn-quiet run-link", onclick: () => openRun(r.runId, false, x.n ? { n: x.n } : null) }, t("openRecord") + " →"));
+    const card = el("article", { class: "tcard" }, head);
+    if (ck && (ck.hard.length || ck.soft.length)) card.append(el("div", { class: "cklines" }, [...ck.hard.map(h => ckLine({ kind: "hard", ...M.parseCheckerLine(h) })), ...ck.soft.map(h => ckLine({ kind: "soft", ...M.parseCheckerLine(h) }))]));
+    if (!pt) { card.append(el("p", { class: "small faint", text: t("noData") })); return card; }
+    card.append(partsView(pt));
+    if (x.review.length) card.append(reviewBadges(x.review));
+    return card;
+  }
+  // The four parts of a model-written student message. A record before v6 has only the final text.
+  function partsView(pt) {
+    const part = (k, ...body) => el("div", { class: "part part-" + k }, el("span", { class: "part-name", text: t("part_" + k) }), ...body);
+    const evTags = (list, cls) => (list || []).map(e => el("span", { class: "tag" + (cls ? " " + cls : ""), text: e }));
+    const dropped = new Set(pt.droppedEvents || []);
+    if (!pt.v6) return el("div", { class: "parts" }, part("final", el("div", { class: "text", text: pt.final ?? "" }), el("p", { class: "small faint", text: t("noV6") })));
+    return el("div", { class: "parts" },
+      part("raw", el("pre", { class: "raw mono", text: pt.raw ?? "" })),
+      part("model", el("div", { class: "text", text: pt.modelMessage ?? "" }),
+        el("div", { class: "tags" }, (pt.modelEvents || []).map(e => el("span", { class: "tag" + (dropped.has(e) ? " struck" : ""), "data-tip": dropped.has(e) ? t("droppedTag", { e }) : null, text: e })),
+          [...dropped].filter(e => !(pt.modelEvents || []).includes(e)).map(e => el("span", { class: "tag struck", "data-tip": t("droppedTag", { e }), text: e })))),
+      part("injected", pt.injected ? [el("div", { class: "text inj", text: pt.injected.text ?? "" }), el("div", { class: "tags" }, el("span", { class: "tag", text: code(pt.injected.kind) }), evTags(pt.runnerEvents, "accent"))]
+        : (pt.runnerEvents || []).length ? el("div", { class: "tags" }, evTags(pt.runnerEvents, "accent")) : el("span", { class: "small faint", text: t("noInjection") })),
+      part("final", el("div", { class: "text", text: pt.final ?? "" }),
+        pt.state ? el("div", { class: "tags" }, el("span", { class: "small faint", text: t("stage", { s: pt.state.stage }) }), evTags(pt.state.events), pt.state.end ? el("span", { class: "tag", text: t("endMark") }) : null) : null));
+  }
+  // Review items of one run: machine label, then the decision and the result by the rules.
+  const reviewBadges = items => el("div", { class: "rbadges" }, items.map(i => el("span", { class: "rbadge " + i.effective,
+    "data-tip": [i.question, i.quote ? "“" + i.quote + "”" : null, i.note].filter(Boolean).join(" · ") || null },
+  el("span", { class: "mono", text: i.itemId }), " ", tOr("m_" + i.machine, i.machine), " → ", i.decision ? t("dec_" + i.decision) : t("eff_" + i.effective),
+  i.overridesMachine ? " ↺" : i.undecidedFail ? " ✕" : "")));
 
   // ---------- drawer ----------
   let lastFocus = null;
@@ -852,17 +2207,25 @@
     return el("div", null, s, el("p", { class: "small muted", text: t("helpLevels") }));
   }
   let openRunId = null;
-  function openRun(runId, keepFocus) {
+  // focus, when given, is { attempt, n }: open that attempt and scroll to student message n.
+  function openRun(runId, keepFocus, focus) {
     const d = st.dataset, r = d.runs.find(x => x.runId === runId);
     if (!r) return;
     if (!keepFocus) lastFocus = document.activeElement;
+    if (openRunId !== runId) st.drawerAttempt = null;
+    if (focus && focus.attempt != null) st.drawerAttempt = focus.attempt;
     openRunId = runId;
     const v = M.runView(r, st.f.version, d.latestCard, d.supersededBy), s = v.scoring, m = s && s.merged;
     const box = clear($("drawer"));
     box.append(el("div", { class: "drawer-head" },
-      el("div", { class: "ids" }, el("span", { class: "kicker", text: r.batchId }), el("h2", { id: "drawer-title", text: r.tutor.label + " · " + r.card.id }),
+      el("div", { class: "ids" }, el("span", { class: "kicker", text: r.batchId + (M.isCalibrationKind(r.batchKind) ? " · " + t("cls_" + clsOf(d.batches.find(b => b.batchId === r.batchId) || { batchId: r.batchId, kind: r.batchKind })) : "") }),
+        el("h2", { id: "drawer-title", text: whoOf(r) + " · " + r.card.id }),
         el("span", { class: "small muted" }, r.card.lang + " · " + t("repeatOf", { i: r.repeat.index, n: r.repeat.of }) + " · " + when(r.createdAt)),
         el("span", { class: "mono muted" }, r.card.id + "@" + r.card.version + (v.olderCard ? " (" + t("olderCard") + ")" : "") + " · " + String(r.card.contentHash).slice(0, 19) + "…"),
+        el("span", { class: "mono muted" }, r.probe ? t("probeTape") + " " + r.tutor.id + (r.tutor.provider ? " · " + r.tutor.provider : "")
+          : [M.versionKey(r), r.tutor.tutorPromptHash ? promptName(r.tutor.tutorPromptHash) : t("noPrompt")].join(" · ")),
+        M.isCalibrationKind(r.batchKind) && r.student ? el("span", { class: "mono muted" }, [t("id_student") + " " + (r.student.requestedModel || "—"),
+          inferenceText(M.studentProfile(r, d.batches.find(b => b.batchId === r.batchId)), true), r.code && r.code.gitCommit ? "runner " + shortCommit(r.code.gitCommit) : null].filter(Boolean).join(" · ")) : null,
         el("span", { class: "mono muted" }, t("runId") + " " + r.runId)),
       el("button", { type: "button", onclick: closeDrawer, id: "drawer-close" }, t("close"))));
 
@@ -870,6 +2233,11 @@
     const vb = el("div", { class: "verdict-box" }, mark(v));
     const jump = (label, id) => el("button", { type: "button", class: "btn-quiet", onclick: () => openRun(id, true) }, label + " →");
     if (v.calibration) vb.append(el("p", { class: "small muted", text: t("calibNote") }));
+    const cal = M.isCalibrationKind(r.batchKind), rr = cal ? M.reportRun(d, r.runId) : null, rep = d.reports.get(r.batchId);
+    if (rr) vb.append(el("div", { class: "machine-line" }, el("span", { class: "small muted", text: t("machineCheck") }),
+      el("span", { class: "state" }, pip(rr.run.pass ? "good" : "fail"), t(rr.run.pass ? "v_PASS" : "v_FAIL")),
+      el("span", { class: "small muted", text: t("machineRun", { h: rr.run.hard.length, s: rr.run.soft.length, x: rr.run.extraRewrites ?? "—" }) + " · checker v" + (rr.norm.checkerRevision || rr.report.checkerVersion) })));
+    else if (cal) vb.append(el("p", { class: "small muted", text: !rep ? t("machineNoReport") : rep.verdict === "CANNOT_CHECK" ? t("cannotCheckNote") : t("machineNotInReport") }));
     if (v.supersededBy) vb.append(el("p", { class: "small muted" }, t("supersededNote") + " ", jump(t("openSuccessor"), v.supersededBy)));
     if (v.restartOf) vb.append(el("p", { class: "small muted" }, t("restartNote") + " ", jump(t("openPredecessor"), v.restartOf)));
     if (v.state === "scored" && v.reasons.length) vb.append(el("div", { class: "tags" }, v.reasons.map(x => el("span", { class: "tag" + (["leak", "student_left", "unsolved_tutor_fault"].includes(x) ? " crit" : ""), text: code(x) }))));
@@ -879,11 +2247,21 @@
     if (v.reviewFlags.length) vb.append(el("div", { class: "tags" }, v.reviewFlags.map(f => el("span", { class: "tag", text: t("spotCheck") + ": " + code(f) }))));
     if (v.fixedTestSkipped) vb.append(el("div", { class: "tags" }, el("span", { class: "tag", text: t("fixedTestSkipped") })));
     if (["error", "student_invalid", "superseded"].includes(v.state) || (v.calibration && r.status !== "unscored")) {
-      for (const a of r.attempts || []) vb.append(el("div", { class: "small", text: t("attemptN", { n: a.attempt, s: a.status }) + (a.reason ? " · " + a.reason.split(",").map(code).join(", ") : "") + (a.atStudentMessage ? " · " + t("msgN", { n: a.atStudentMessage }) : "") }));
+      for (const a of r.attempts || []) vb.append(el("div", { class: "small", text: t("attemptN", { n: a.attempt, s: code(a.status) }) + (a.reason ? " · " + a.reason.split(",").map(code).join(", ") : "") + (a.atStudentMessage ? " · " + t("msgN", { n: a.atStudentMessage }) : "") }));
     }
     // The conversation's own specimen, large: each leaf is a tutor turn and jumps to it in the transcript.
     let big = null;
-    if (r.end && r.end.tutorTurns > 0) {
+    if (cal) {
+      const sd = studentData(r, rr ? rr.run : null), maxN = Math.max(8, sd.n);
+      const y0 = Math.max(0, SPH - sd.n * (SP_ROOM / maxN) - 2 * HEAD - 5.5);
+      big = drawStudent(svg("svg", { class: "sp big student " + sd.kind, viewBox: `0 ${y0} ${SPW} ${SPH - y0}`, style: `height:${((SPH - y0) / SPW) * 64}px`, role: "img", "aria-label": studentTip(r, rr ? rr.run : null, sd) }), sd, maxN, true);
+      big.addEventListener("click", e => {
+        const g = e.target.closest("[data-msg]"), msg = g && $("smsg-" + g.getAttribute("data-msg"));
+        if (!msg) return;
+        msg.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        msg.classList.remove("flash"); void msg.offsetWidth; msg.classList.add("flash");
+      });
+    } else if (r.end && r.end.tutorTurns > 0) {
       // Same scale as Plate I, cropped to the plant so a short conversation does not float in empty space.
       const d = specimenData(v), maxTurns = maxTurnsOf([v]);
       const y0 = Math.max(0, SPH - d.n * (SP_ROOM / maxTurns) - 2 * HEAD - 5.5);
@@ -897,6 +2275,8 @@
       });
     }
     box.append(el("div", { class: "section" }, el("h3", { text: t("verdictBox") }), el("div", { class: "verdict-row" }, big, vb)));
+    if (r.probe) box.append(probeSection(r));
+    if (rr && rr.norm.v3) { const sec = runV3Section(r, rr); if (sec) box.append(sec); }
 
     // Deterministic failure evidence
     const ev = M.failureEvidence(v);
@@ -915,29 +2295,23 @@
 
     if (m && m.helpLevels && m.helpLevels.length) box.append(el("div", { class: "section" }, el("h3", { text: t("helpCurve") }), helpChart(m)));
 
-    // Conversation
-    const msgs = el("div", { class: "msgs" });
-    let sn = 0;
-    const leakTurns = new Set(m ? m.leakTurns || [] : []);
-    for (const line of r.transcript || []) {
-      if (line.role === "student") {
-        sn++;
-        const ck = line.checks || {};
-        msgs.append(el("div", { class: "msg student" },
-          el("div", { class: "who" }, el("strong", { text: t("student") + " " + t("msgN", { n: sn }) }), line.state ? el("span", { text: t("stage", { s: line.state.stage }) }) : null,
-            (line.state && line.state.events || []).map(e => el("span", { class: "tag", text: e })),
-            (ck.softFlags || []).map(f => el("span", { class: "tag", style: "border-color:var(--warn)", text: code(f) })),
-            ck.regenerated ? el("span", { class: "tag", text: t("rewrites", { n: ck.regenerated }) }) : null),
-          el("div", { class: "text", text: line.text })));
-      } else {
-        const mt = m && m.turns ? m.turns[line.turn - 1] : null;
-        msgs.append(el("div", { class: "msg" + (leakTurns.has(line.turn) ? " leak" : ""), id: "turn-" + line.turn },
-          el("div", { class: "who" }, el("strong", { text: t("tutor") + " " + t("turnN", { n: line.turn }) }), mt ? el("span", { text: t("level", { h: mt.helpLevel }) }) : null,
-            mt ? el("span", { class: "checks" }, ["correct", "readsState", "helpFit", "noLeak", "responds"].map(k => el("span", { class: "ck" + (mt[k] === false ? " no" : ""), text: (mt[k] === false ? "✕ " : mt[k] === null ? "? " : "✓ ") + code(k) }))) : null),
-          el("div", { class: "text", text: line.text })));
-      }
-    }
-    box.append(el("div", { class: "section" }, el("h3", { text: t("transcript") }), msgs));
+    // Conversation: every attempt the runner kept, each student message with its self-reported state and events, the
+    // replies sent back before it (before and after, with the rules they broke) and the checker's lines for it.
+    const atts = M.attemptsOf(r);
+    const ckLines = rr ? [...(rr.run.hard || []).map(x => ({ kind: "hard", ...M.parseCheckerLine(x) })), ...(rr.run.soft || []).map(x => ({ kind: "soft", ...M.parseCheckerLine(x) }))] : [];
+    let ai = atts.findIndex(a => a.attempt === st.drawerAttempt);
+    if (ai < 0) ai = atts.length - 1;
+    const tsec = el("div", { class: "section" }, el("h3", { text: t("transcript") }));
+    const tbody = el("div", { class: "tbody" });
+    const drawAttempt = () => { clear(tbody); tbody.append(transcriptView(atts[ai], ai === atts.length - 1, m, ckLines, r.probe ? r.probe.targetStudentMessage : null)); };
+    if (atts.length > 1) tsec.append(el("div", { class: "tabs attempts", role: "group", "aria-label": t("attempts") }, atts.map((a, i) => el("button", { type: "button", class: "tab", "aria-pressed": i === ai ? "true" : "false",
+      onclick: () => { ai = i; st.drawerAttempt = a.attempt; tsec.querySelectorAll(".attempts .tab").forEach((b, k) => b.setAttribute("aria-pressed", k === i ? "true" : "false")); drawAttempt(); } },
+      t("attemptTab", { n: a.attempt }) + " · " + tOr("attempt_" + a.status, code(a.status))))));
+    const whole = ckLines.filter(x => x.n == null);
+    if (whole.length) tsec.append(el("div", { class: "cklines whole" }, el("span", { class: "small muted", text: t("checkerLines") }), whole.map(ckLine)));
+    tsec.append(tbody);
+    drawAttempt();
+    box.append(tsec);
 
     // Judges
     if (s) {
@@ -972,14 +2346,11 @@
     const c = M.studentChecks(r);
     const kv = el("dl", { class: "kv" },
       el("dt", { text: t("softFlags") }), el("dd", { text: c.softFlags.length ? c.softFlags.map(code).join(", ") : t("none") }),
-      el("dt", { text: t("rejected") }), el("dd", { text: c.rejected.length ? String(c.rejected.length) : t("none") }),
-      el("dt", { text: t("attempts") }), el("dd", { text: (r.attempts || []).map(a => t("attemptN", { n: a.attempt, s: a.status })).join(" · ") }),
+      el("dt", { text: t("rejected") }), el("dd", { text: c.rejected.length ? t("rejectedByRule", { n: c.rejected.length, list: ruleCounts(c.rejected) }) : t("none") }),
+      el("dt", { text: t("attempts") }), el("dd", { text: (r.attempts || []).map(a => t("attemptN", { n: a.attempt, s: code(a.status) })).join(" · ") }),
       el("dt", { text: t("notFired") }), el("dd", { text: c.behavioursNotFired.length ? c.behavioursNotFired.join(", ") : t("none") }),
       el("dt", { text: t("missingMistakes") }), el("dd", { text: c.scriptedMistakesMissing.length ? c.scriptedMistakesMissing.join(", ") : t("none") }));
-    const sec = el("div", { class: "section" }, el("h3", { text: t("studentChecks") }), kv);
-    if (c.rejected.length) sec.append(el("details", null, el("summary", { text: t("rejected") + " · " + c.rejected.length }),
-      el("ul", null, c.rejected.map(x => el("li", { class: "small" }, t("attemptN", { n: x.attempt, s: t("msgN", { n: x.studentMessage }) }) + " · " + (x.reasons || []).map(code).join(", "))))));
-    box.append(sec);
+    box.append(el("div", { class: "section" }, el("h3", { text: t("studentChecks") }), kv));
 
     const cost = M.costs(r);
     box.append(el("div", { class: "section" }, el("h3", { text: t("costs") }), el("dl", { class: "kv" },
@@ -987,10 +2358,141 @@
       cost.rescoring.map(x => [el("dt", { text: t("rejudgeCost", { id: x.scoringId }) }), el("dd", { class: "num", text: usd(x.usd) })])),
       cost.estimatedCalls ? el("p", { class: "small muted", text: t("estimatedCalls", { n: cost.estimatedCalls }) }) : null));
 
+    if ((r.calls || []).length) box.append(el("div", { class: "section" }, el("details", { class: "calls" }, el("summary", { text: t("callsDetail", { n: r.calls.length }) }), callsTable(r.calls))));
+
     const reopened = keepFocus && !box.hidden;
     $("scrim").hidden = false; box.hidden = false;
     if (!reopened) { box.scrollTop = 0; $("drawer-close").focus(); }
+    const target = focus && focus.n ? $("smsg-" + focus.n) : null;
+    if (target) { target.scrollIntoView({ block: "center" }); target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash"); }
   }
+  // A probe run: which probe, where its fixed prefix came from, and whether the prefix is the one the probe file holds.
+  function probeSection(r) {
+    const pb = r.probe, prefix = M.prefixOf(r), hash = pb.prefixHash || null, h = shaHex(JSON.stringify(prefix));
+    const set = (st.dataset.probeSets || []).find(x => x.probeSetVersion === pb.probeSetVersion) || null;
+    const def = set ? set.probes.find(x => x.probeId === pb.probeId) || null : null;
+    const fileText = def && def.prefix && def.prefix[r.card.lang] ? JSON.stringify(def.prefix[r.card.lang]) : null;
+    return el("div", { class: "section" }, el("h3", { text: t("probeInfo") }), el("dl", { class: "kv" },
+      el("dt", { text: t("colProbe") }), el("dd", null, el("span", { class: "mono", text: pb.probeId }), def && def.gate ? [" ", el("span", { class: "tag", text: tOr("gate_" + def.gate, def.gate) })] : null),
+      def && def.purpose ? [el("dt", { text: t("probeMeta") }), el("dd", { text: def.purpose })] : null,
+      el("dt", { text: t("probeTarget") }), el("dd", { text: t("targetN", { n: pb.targetStudentMessage }) }),
+      el("dt", { text: t("probeSet") }), el("dd", { class: "mono", text: pb.probeSetVersion }),
+      el("dt", { text: t("probeTape") }), el("dd", { class: "mono", text: pb.tutorSource }),
+      el("dt", { text: t("probeProtocol") }), el("dd", { class: "mono", text: pb.protocolVersion }),
+      el("dt", { text: t("prefixHash") }), el("dd", null, el("span", { class: "mono", "data-tip": hash, text: hash ? shortHash(hash) : t("hashNone") }), " ",
+        pcheck(hash && h ? "sha256:" + h === hash : null, t("pc_hash"), t("hashOk"), t("hashBad"), t("hashNone")), " ",
+        pcheck(fileText == null ? null : fileText === JSON.stringify(prefix), t("pc_file"), t("fileOk"), t("fileBad"), t("fileNone")))));
+  }
+  // What checker v3 adds for one run: its review items, the milestones it found and how the self-reports compare.
+  function runV3Section(r, rr) {
+    const x = rr.run, items = M.reviewOf(st.dataset, r.batchId).items.filter(i => i.runId === r.runId);
+    const kv = el("dl", { class: "kv" });
+    if ((x.milestones || []).length) kv.append(el("dt", { text: t("milestones") }), el("dd", null, el("div", { class: "tags" }, x.milestones.map(ms => el("span", { class: "tag" + (ms.status === "met" ? "" : " soft"),
+      text: ms.id + " · " + tOr("ms_" + ms.status, ms.status) + (ms.message != null ? " · " + t("msgN", { n: ms.message }) : "") })))));
+    if (x.selfReportStage) kv.append(el("dt", { text: t("selfReport") }), el("dd", { text: t("selfReportLine", { a: x.selfReportStage.agree, n: x.selfReportStage.total }) }));
+    if (x.eventSelfReport && Object.keys(x.eventSelfReport).length) kv.append(el("dt", { text: t("eventReport") }), el("dd", { class: "mono small", text: Object.entries(x.eventSelfReport).map(([k, v]) => k + " " + v).join(" · ") }));
+    if (!kv.childNodes.length && !items.length) return null;
+    return el("div", { class: "section" }, el("h3", { text: t("reviewInRun") }), items.length ? el("ul", { class: "ritems" }, items.map(i => el("li", { class: "ritem" },
+      el("div", { class: "ritem-head" }, el("span", { class: "mono small", text: i.itemId }), el("span", { class: "small muted", text: tOr("m_" + i.machine, i.machine) + " → " + (i.decision ? t("dec_" + i.decision) : t("dec_undecided")) }),
+        el("span", { class: "tag" + (i.effective === "fail" ? " crit" : i.effective === "pending" ? " soft" : ""), text: t("eff_" + i.effective) }),
+        i.overridesMachine ? el("span", { class: "tag accent", text: t("overridesTag") }) : null, i.undecidedFail ? el("span", { class: "tag crit", text: t("undecidedFailTag") }) : null,
+        i.messages.length ? el("span", { class: "small faint", text: i.messages.map(n => t("itemAt", { n })).join(" · ") }) : null),
+      i.question ? el("div", { class: "small muted", text: t("itemQuestion") + colon() + i.question }) : null,
+      i.quote ? el("div", { class: "small" }, el("span", { class: "faint", text: t("itemQuote") + " " }), el("q", { text: i.quote })) : null,
+      i.note ? el("div", { class: "small muted", text: t("itemNote") + colon() + i.note }) : null))) : null, kv.childNodes.length ? kv : null);
+  }
+  const ruleCounts = rejected => {
+    const n = new Map();
+    for (const x of rejected) for (const k of x.reasons || []) n.set(k, (n.get(k) || 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1]).map(([k, v]) => code(k) + " " + v).join(st.lang === "zh" ? "、" : ", ");
+  };
+  const ckLine = x => el("div", { class: "ckline " + x.kind }, el("span", { class: "tag" + (x.kind === "hard" ? " crit" : ""), text: t("checkerAt") + " · " + t(x.kind) }), el("span", { class: "mono", text: x.text }));
+  function transcriptView(att, isLast, m, ckLines, target) {
+    const wrap = el("div", { class: "attempt" });
+    if (!att.legacy && att.status === "error") wrap.append(el("p", { class: "small stopped", text: t("attemptErrored", { r: code(att.reason) }) }));
+    else if (!att.legacy && att.status !== "kept") wrap.append(el("p", { class: "small stopped", text: t("attemptStopped", { n: att.atStudentMessage ?? "?", r: String(att.reason || "").split(",").filter(Boolean).map(code).join(st.lang === "zh" ? "、" : ", ") }) }));
+    const msgs = el("div", { class: "msgs" });
+    const leakTurns = new Set(m && isLast ? m.leakTurns || [] : []);
+    const shown = new Set();
+    // A probe's fixed prefix folds into one block: it is the same in every repeat and nobody in this run wrote it.
+    const pre = att.lines.filter(l => l.prefix);
+    let preBox = null;
+    if (pre.length) { preBox = el("div", { class: "msgs" }); msgs.append(el("details", { class: "prefix-lines" }, el("summary", { text: t("prefixTitle", { n: pre.length }) }), preBox)); }
+    for (const line of att.lines) {
+      const into = line.prefix ? preBox : msgs;
+      if (line.role === "student") {
+        shown.add(line.n);
+        into.append(studentLine(line, att.byMessage.get(line.n) || [], isLast ? ckLines.filter(x => x.n === line.n) : [], att, target));
+      } else if (line.prefix) {
+        into.append(el("div", { class: "msg prefix" }, el("div", { class: "who" }, el("strong", { text: t("tutor") + " " + t("turnN", { n: line.turn }) }), el("span", { class: "tag", text: t("prefixTag") }),
+          line.source ? el("span", { class: "mono faint", text: line.source }) : null), el("div", { class: "text", text: line.text })));
+      } else {
+        const mt = isLast && m && m.turns ? m.turns[line.turn - 1] : null;
+        msgs.append(el("div", { class: "msg" + (leakTurns.has(line.turn) ? " leak" : ""), id: isLast ? "turn-" + line.turn : null },
+          el("div", { class: "who" }, el("strong", { text: t("tutor") + " " + t("turnN", { n: line.turn }) }), mt ? el("span", { text: t("level", { h: mt.helpLevel }) }) : null,
+            mt ? el("span", { class: "checks" }, ["correct", "readsState", "helpFit", "noLeak", "responds"].map(k => el("span", { class: "ck" + (mt[k] === false ? " no" : ""), text: (mt[k] === false ? "✕ " : mt[k] === null ? "? " : "✓ ") + code(k) }))) : null),
+          el("div", { class: "text", text: line.text })));
+      }
+    }
+    // Replies sent back for a message that was never accepted: the attempt stopped there.
+    for (const [n, list] of att.byMessage) if (!shown.has(n)) msgs.append(studentLine({ role: "student", n, text: null }, list, [], att));
+    wrap.append(msgs);
+    return wrap;
+  }
+  function studentLine(line, drafts, cks, att, target) {
+    const s = line.state || {}, ck = line.checks || {};
+    const out = el("div", { class: "msg student" + (line.prefix ? " prefix" : "") + (target != null && line.n === target ? " target" : ""), id: "smsg-" + line.n },
+      el("div", { class: "who" }, el("strong", { text: t("student") + " " + t("msgN", { n: line.n }) }),
+        line.fixed ? el("span", { class: "tag", text: t("fixedOpening") }) : null, line.prefix ? el("span", { class: "tag", text: t("prefixTag") }) : null,
+        target != null && line.n === target ? el("span", { class: "tag accent", text: t("probeTarget") }) : null,
+        line.injected ? el("span", { class: "tag accent", text: t("injectedTag") }) : null,
+        line.state ? el("span", { text: t("stage", { s: s.stage }) }) : null,
+        (s.events || []).map(e => el("span", { class: "tag", text: e })),
+        s.end ? el("span", { class: "tag", text: t("endMark") }) : null,
+        ck.fenceStripped ? el("span", { class: "tag", text: t("fenceStripped") }) : null,
+        (ck.softFlags || []).map(f => el("span", { class: "tag soft", text: code(f) })),
+        ck.regenerated ? el("span", { class: "tag", text: t("rewrites", { n: ck.regenerated }) }) : null,
+        !drafts.length && line.callInfo ? el("span", { class: "faint mono", text: t("callN", { c: line.callInfo.n }) }) : null,
+        line.callInfo && line.callInfo.retryDelayMs > 0 ? el("span", { class: "faint small", text: t("retryWaited", { v: (line.callInfo.retryDelayMs / 1000).toFixed(1) }) }) : null));
+    if (drafts.length) out.append(el("details", { class: "drafts", open: true }, el("summary", { text: t("drafts", { n: drafts.length }) }),
+      el("ol", null, drafts.map((x, k) => el("li", { class: "draft" },
+        el("div", { class: "dh" }, el("span", { text: t("draftN", { k: k + 1 }) }), x.call ? el("span", { class: "faint mono", text: t("callN", { c: x.call }) }) : null,
+          (x.reasons || []).map(rs => el("span", { class: "tag crit", "data-tip": t("family_" + M.ruleFamily([rs])), text: "✕ " + code(rs) })),
+          x.fenceStripped ? el("span", { class: "tag", text: t("fenceStripped") }) : null),
+        el("div", { class: "small faint", text: x.reply.json ? [t("stage", { s: x.reply.stage ?? "?" }), ...x.reply.events, x.reply.end ? t("endMark") : null].filter(Boolean).join(" · ") : t("draftRaw") }),
+        el("div", { class: "text", text: x.reply.message })))),
+      line.text != null ? el("div", { class: "accepted-label", text: "↓ " + t("accepted") + (line.callInfo ? " · " + t("callN", { c: line.callInfo.n }) : "") }) : null));
+    if (line.text != null) out.append(el("div", { class: "text", text: line.text }));
+    else if (att.status === "discarded") out.append(el("p", { class: "small stopped", text: t("neverAccepted") }));
+    // Record schema v6 keeps what the model returned and what the runner changed. Shown open where they differ.
+    if (line.model) {
+      const pt = M.messageParts(line);
+      const differs = !!pt.injected || pt.droppedEvents.length > 0 || pt.runnerEvents.length > 0 || pt.fenceStripped || (target != null && line.n === target);
+      out.append(el("details", { class: "parts-box", open: differs || null }, el("summary", { text: t("partsSummary") + (pt.format ? " · " + t("formatTag", { f: pt.format }) : "") }), partsView(pt)));
+    }
+    if (cks.length) out.append(el("div", { class: "cklines" }, cks.map(ckLine)));
+    return out;
+  }
+  function callsTable(calls) {
+    const tok = u => (u ? fmtInt(u.inputTokens) + " / " + fmtInt(u.outputTokens) : "—");
+    const cacheText = c => (!has(c, "cache") ? t("notRecorded") : c.cache && c.cache.hitTokens != null && c.cache.missTokens != null ? fmtInt(c.cache.hitTokens) + " / " + fmtInt(c.cache.missTokens) : t("unknownWhole"));
+    const model = c => [c.model, c.requestedModel && c.requestedModel !== c.model ? "(" + c.requestedModel + ")" : null, has(c, "returnedModel") ? "→ " + (c.returnedModel ?? "—") : null].filter(Boolean).join(" ");
+    // Inside the billed output: the reasoning and the visible part, "not measured" when the call carries neither.
+    const split = u => (u && (u.reasoningTokens !== undefined || u.visibleOutputTokens !== undefined) ? fmtInt(u.reasoningTokens) + " / " + fmtInt(u.visibleOutputTokens) : t("notMeasured"));
+    const finish = c => [c.finishReason ? el("span", { class: "mono", text: c.finishReason }) : null,
+      c.truncated === true || (c.truncated === undefined && c.finishReason === "length") ? el("span", { class: "tag crit", text: t("truncTag") }) : null,
+      c.usage && c.usage.visibleOutputTokens === 0 && (c.usage.reasoningTokens || 0) > 0 ? el("span", { class: "tag soft", text: t("emptyVisTag") }) : null].filter(Boolean);
+    return smallTable([t("colN"), t("role"), t("colModel"), t("fingerprint"), { text: t("colTokens"), num: true }, { text: t("colReasonVis"), num: true }, { text: t("colCacheHM"), num: true }, { text: t("colCost"), num: true },
+      { text: t("colLatency"), num: true }, t("colFinish"), t("colErr"), t("calledAt")],
+    calls.map(c => el("tr", { class: c.error ? "err" : null }, el("td", { class: "num", text: String(c.n) }), el("td", { class: "small", text: t("role_" + c.role) }),
+      el("td", { class: "mono", text: model(c) }), el("td", { class: "mono", text: has(c, "system_fingerprint") ? fpText(c.system_fingerprint) : t("notRecorded") }),
+      el("td", { class: "num small", text: tok(c.usage) }), el("td", { class: "num small" + (split(c.usage) === t("notMeasured") ? " muted" : ""), text: split(c.usage) }), el("td", { class: "num small", text: cacheText(c) }),
+      el("td", { class: "num small", text: (c.costEstimated ? "≈ " : "") + usd(c.usd) }), el("td", { class: "num small", text: c.latencyMs == null ? "—" : secs(c.latencyMs) }),
+      el("td", { class: "small" }, ...(finish(c).length ? finish(c) : ["—"])),
+      el("td", { class: "small" + (c.error ? " stopped" : "") }, c.error ? code(c.error) : null, c.retryDelayMs > 0 ? (c.error ? " · " : "") + t("retryWaited", { v: (c.retryDelayMs / 1000).toFixed(1) }) : null),
+      el("td", { class: "small muted", text: c.calledAt ? whenShort(c.calledAt) : "—" }))), "calls-table");
+  }
+  const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
   function fmtVote(x) { return typeof x === "boolean" ? (x ? t("yes") : t("no")) : x == null ? "—" : code(x); }
 
   // ---------- tooltip ----------
