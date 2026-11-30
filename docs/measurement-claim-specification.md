@@ -6,6 +6,8 @@ This document defines what current TutorBench results may and may not be claimed
 
 The boundary is informed by the September 2026 external research audit of the framework and is intentionally narrower than a general claim of teaching effectiveness.
 
+It applies to TutorBench the [Teachometry Charter](../CHARTER.md)'s principle that no public conclusion may go beyond what its evidence can support (IV, Scientific Integrity). The Charter adds no claim, metric or weight to this specification.
+
 ## Target construct
 
 The current canonical TutorEval is best treated as a benchmark of **observable tutoring behavior in specified, authored scenarios**.

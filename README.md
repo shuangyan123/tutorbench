@@ -32,6 +32,11 @@ documentation may use **TutorBench** after that context is established.
 The T1 trajectory mark above belongs to TutorBench only; its usage rules are in
 [`assets/brand/tutorbench/README.md`](assets/brand/tutorbench/README.md).
 
+The principles Teachometry proposes for its research, evaluation, products and
+partnerships, TutorBench included, are set out in the
+[Teachometry Charter](CHARTER.md) ([中文](CHARTER.zh-CN.md)), currently a
+founding draft (v0.3.0) that has not yet been formally approved.
+
 ## Why it exists
 
 Access to an AI system is not the same as access to a good tutor. A model can
@@ -175,4 +180,6 @@ The [licensing scope](docs/licensing.md) explains mixed files, generated
 artifacts, and attribution. Contribution and safety entry points are the
 [contribution guide](CONTRIBUTING.md), [Code of Conduct](CODE_OF_CONDUCT.md),
 and [Security Policy](SECURITY.md). The short machine-readable scope map is
-[`LICENSES.md`](LICENSES.md).
+[`LICENSES.md`](LICENSES.md). The organization-level principles above these
+rules are in the [Teachometry Charter](CHARTER.md); the Charter does not set
+scoring weights, evaluation algorithms or teaching strategies.

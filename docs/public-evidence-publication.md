@@ -19,6 +19,12 @@ pipeline never writes `website/dist`, checked-in public JSON, or website data.
 The default website build therefore continues to report no calibrated public
 model runs and no public model trials.
 
+The [Teachometry Charter](../CHARTER.md) asks that published conclusions come
+with shareable evidence and known limitations, and that material which cannot be
+made public is explained rather than used to distort a conclusion (V, Openness
+and Reproducibility). It does not oblige this pipeline to publish private,
+protected or confidential material, and it changes none of the rules below.
+
 ## Current v1 boundary
 
 The source pair must be a complete current canonical corpus and its matching

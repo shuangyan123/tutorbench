@@ -98,6 +98,19 @@ follow the [TutorBench Brand Policy](LICENSES/BRAND-POLICY.md). A third-party
 project may accurately say “Derived from TutorBench” or “Compatible with
 TutorBench,” but must not imply official status or endorsement.
 
+## The Teachometry Charter
+
+The [Teachometry Charter](CHARTER.md) ([中文](CHARTER.zh-CN.md)) states the
+principles Teachometry proposes for its work as a whole; contributions are
+expected to be consistent with it. It is a founding draft (v0.3.0), not yet
+formally approved, and it does not define scoring weights, evaluation
+algorithms, Judge behavior, datasets or teaching strategies: a principle in the
+Charter is never by itself a reason to change a case, rubric, threshold or
+result. The two editions are kept paragraph for paragraph. A change to the
+Charter's text updates both editions together, with a new version number and
+a new row in each revision history, and needs the founder's explicit approval;
+a translation error may be reported in an issue.
+
 ## Code review and release boundaries
 
 Reviewers distinguish implementation changes from benchmark semantic changes.

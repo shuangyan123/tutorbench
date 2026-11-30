@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Teachometry Charter</title>
+<meta name="description" content="The principles Teachometry proposes for its research, evaluation, products and partnerships: from human flourishing and access to education to scientific integrity, openness and accountability.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/logo/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../assets/logo/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="../assets/logo/apple-touch-icon.png">
+<link rel="stylesheet" href="../fonts.css" media="print" data-fonts>
+<noscript><link rel="stylesheet" href="../fonts.css"></noscript>
+<link rel="stylesheet" href="../spectrum.css">
+<link rel="stylesheet" href="../journal.css">
+<link rel="stylesheet" href="../charter.css">
+<script>
+  // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
+  // the site's fonts are fetched right after that first paint, so a slow connection never waits for
+  // text. Once the fonts are cached the next pages ask for them up front, as an ordinary stylesheet.
+  (function () {
+    var link = document.querySelector("link[data-fonts]");
+    if (!link) return;
+    var KEY = "teachometry-fonts";
+    var done = false;
+    function use() {
+      if (done) return;
+      done = true;
+      link.media = "all";
+      if (!document.fonts || !document.fonts.ready) return;
+      var slow = false;
+      document.fonts.ready.then(function () {
+        if (slow) return;
+        try { window.localStorage.setItem(KEY, "1"); } catch (e) { /* storage is optional */ }
+      });
+      // A font that arrives late would change the text under a reader who is already reading. On a
+      // slow connection (a face still on its way two seconds after it was asked for) the faces that
+      // have not arrived are dropped for this page: the text keeps the reader's own font from
+      // first paint to last, and nothing is swapped late. The next page tries again.
+      var asked = [], since = [];
+      function faces() { var list = []; document.fonts.forEach(function (f) { list.push(f); }); return list; }
+      function plain(name) { return String(name).replace(/["']/g, "").trim(); }
+      // asked for and not here yet: Safari reports such a face as "error" until it arrives
+      function waiting(f) { return f.status === "loading" || f.status === "error"; }
+      var watch = window.setInterval(function () {
+        faces().forEach(function (f) { if (waiting(f) && asked.indexOf(f) < 0) { asked.push(f); since.push(Date.now()); } });
+      }, 250);
+      window.setTimeout(function () {
+        window.clearInterval(watch);
+        var now = Date.now(), sheet = null;
+        try { sheet = link.sheet && link.sheet.cssRules ? link.sheet : null; } catch (e) { /* not readable */ }
+        var late = asked.some(function (f, i) { return waiting(f) && now - since[i] >= 2000; });
+        if (sheet && !late) return;
+        slow = true;
+        try { window.localStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
+        if (!sheet) { link.media = "print"; return; }   // not even the list of fonts has arrived
+        // the page's faces are listed in the order of the @font-face rules in fonts.css
+        var all = faces(), rules = sheet.cssRules, i;
+        if (all.length !== rules.length) return;
+        for (i = 0; i < rules.length; i++) if (!rules[i].style || plain(rules[i].style.getPropertyValue("font-family")) !== plain(all[i].family)) return;
+        for (i = rules.length - 1; i >= 0; i--) if (all[i].status !== "loaded") sheet.deleteRule(i);
+      }, 3400);
+    }
+    var cached = null;
+    try { cached = window.localStorage.getItem(KEY); } catch (e) { /* storage is optional */ }
+    var paint = window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
+      PerformanceObserver.supportedEntryTypes.indexOf("paint") >= 0;
+    if (cached || !paint) { use(); return; }
+    var observer = new PerformanceObserver(function (list) {
+      if (list.getEntriesByName("first-contentful-paint").length) { observer.disconnect(); use(); }
+    });
+    observer.observe({ type: "paint", buffered: true });
+    // a page opened in a background tab does not paint until it is shown
+    window.setTimeout(function () { if (document.visibilityState === "visible") use(); }, 3000);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") window.setTimeout(use, 3000); });
+  })();
+</script>
+<script>
+  // 在首帧前决定语言，避免闪烁。?lang=zh / ?lang=en 优先，其次浏览器语言。
+  (function () {
+    function otherLanguagePath(root) {
+      // published site: /…/page/ in English, /…/zh-cn/page/ in Chinese; data-route-depth is how many
+      // folders the page sits below the site root, so the other address is built from this URL alone
+      var depth = parseInt(root.getAttribute("data-route-depth") || "", 10);
+      var lang = root.getAttribute("data-route-lang");
+      if (isNaN(depth) || depth < 0 || (lang !== "en" && lang !== "zh")) return null;
+      var parts = location.pathname.replace(/[^/]*$/, "").split("/").filter(Boolean);
+      var cut = parts.length - depth - (lang === "zh" ? 1 : 0);
+      if (cut < 0 || (lang === "zh" && parts[cut] !== "zh-cn")) return null;
+      var rest = depth ? parts.slice(parts.length - depth) : [];
+      var path = parts.slice(0, cut).concat(lang === "en" ? ["zh-cn"] : [], rest);
+      return "/" + path.join("/") + (path.length ? "/" : "");
+    }
+
+    var root = document.documentElement;
+    // which language the reader wants: ?lang= first, then the choice they made on the toggle, then the browser
+    var q = new URLSearchParams(location.search).get("lang");
+    var saved = null;
+    try { saved = window.localStorage.getItem("teachometry-lang"); } catch (e) { /* storage is optional */ }
+    var browser = ((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase();
+    // the 404 page answers at any address: under /zh-cn/ it answers in Chinese
+    var lost = !root.getAttribute("data-route-lang") && /\/zh-cn(\/|$)/.test(location.pathname);
+    var wantZh = q ? q.indexOf("zh") === 0 : lost ? true : saved ? saved === "zh" : browser.indexOf("zh") === 0;
+    // the published site has one URL per language (/zh-cn/...): the build marks each page with
+    // data-route-lang and data-route-depth; a Chinese reader landing on an English URL is sent across
+    var fixed = root.getAttribute("data-route-lang");
+    var other = fixed === "en" && wantZh ? otherLanguagePath(root) : null;
+    // the reader keeps the place they were sent to: the #anchor and any ?query go across as well
+    if (other) location.replace(location.origin + other + location.search + location.hash);
+    var zh = fixed ? fixed === "zh" : wantZh;
+    root.setAttribute("data-lang", zh ? "zh" : "en");
+    root.lang = zh ? "zh-CN" : "en";
+    if (new URLSearchParams(location.search).get("motion") === "reduce") root.setAttribute("data-motion", "reduce");
+    // display face: high-contrast didone (stand-in for Kessler) by default; ?display=grotesk for the Swiss version
+    var qs = new URLSearchParams(location.search);
+    root.setAttribute("data-display", qs.get("display") === "grotesk" ? "grotesk" : "didone");
+    // serif for the display headings: cormorant (default, chosen 2026-10-23) / bodoni / instrument
+    // (?serif=… or #bodoni / #instrument, since the hosted preview passes only a plain hash)
+    function serif() {
+      var v = qs.get("serif") || location.hash.slice(1);
+      root.setAttribute("data-serif", /^(bodoni|instrument)$/.test(v) ? v : "cormorant");
+    }
+    serif();
+    window.addEventListener("hashchange", serif);
+    if (location.hash === "#beads") root.classList.add("beads");
+  })();
+</script>
+</head>
+<body>
+<a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
+
+<header class="bar" data-bar>
+  <a class="wordmark" href="../index.html"><img src="../assets/logo/teachometry-wordmark.svg" alt="Teachometry" width="460" height="106" fetchpriority="high"></a>
+  <nav class="nav" aria-label="Primary">
+    <a href="../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+    <a href="../index.html#methods" class="nav-tb" translate="no"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16">TutorBench</a>
+    <a href="../methodology/index.html"><span class="en">Method</span><span class="zh" lang="zh-CN">方法</span></a>
+    <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+    <a href="../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+    <a href="../work-with-us/index.html" class="nav-work"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+  </nav>
+  <div class="bar-end">
+    <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
+    <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN · Switch language / 切换语言">
+      <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+    </button>
+    <a class="run-btn" href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+  </div>
+  <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
+    <div class="wrap menu-grid">
+      <div class="menu-col">
+        <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+        <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+        <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+      </div>
+      <div class="menu-col">
+        <p class="kicker"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+        <a href="../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+      </div>
+      <div class="menu-col">
+        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<main id="main" class="ch">
+  <header class="ch-head">
+    <div class="wrap">
+      <p class="essay-meta kicker"><span class="issue"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></span><span class="rule" aria-hidden="true"></span><span><span class="en">Founding Draft</span><span class="zh" lang="zh-CN">创始草案</span> · <span class="ch-v">v0.3.0</span></span></p>
+      <h1 class="ch-title" id="charter-title"><span class="en">The Teachometry <em>Charter</em></span><span class="zh" lang="zh-CN">Teachometry <em>宪章</em></span></h1>
+      <p class="zh ch-alt" lang="en">The Teachometry Charter</p>
+      <dl class="ch-ledger">
+        <div><dt><span class="en">Version</span><span class="zh" lang="zh-CN">版本</span></dt><dd>v0.3.0 <a href="#history"><span class="en">Revision history</span><span class="zh" lang="zh-CN">修订历史</span></a></dd></div>
+        <div><dt><span class="en">Status</span><span class="zh" lang="zh-CN">状态</span></dt><dd><span class="en">Founding Draft. Not yet formally approved.</span><span class="zh" lang="zh-CN">创始草案，尚未正式批准。</span></dd></div>
+        <div><dt><span class="en">Dated</span><span class="zh" lang="zh-CN">日期</span></dt><dd><span class="en">November 30, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 30 日</span></dd></div>
+        <div><dt><span class="en">Text</span><span class="zh" lang="zh-CN">文本</span></dt><dd><span class="en">Drafted in Chinese. This English text is a translation, kept paragraph for paragraph.</span><span class="zh" lang="zh-CN">以中文起草，为本宪章原文；另有逐段对应的英文译本。</span></dd></div>
+      </dl>
+    </div>
+  </header>
+
+  <nav class="wrap ch-contents" aria-labelledby="charter-contents-title">
+    <h2 class="kicker" id="charter-contents-title"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></h2>
+    <ol>
+        <li><a href="#mission"><span class="n"></span><span class="t"><span class="en">Our Mission</span><span class="zh" lang="zh-CN">我们的使命</span></span></a></li>
+        <li><a href="#flourishing"><span class="n">I</span><span class="t"><span class="en">Human Flourishing</span><span class="zh" lang="zh-CN">人的发展与幸福</span></span></a></li>
+        <li><a href="#accessibility"><span class="n">II</span><span class="t"><span class="en">Educational Accessibility</span><span class="zh" lang="zh-CN">教育可及性</span></span></a></li>
+        <li><a href="#global"><span class="n">III</span><span class="t"><span class="en">Global Applicability</span><span class="zh" lang="zh-CN">全球适用性</span></span></a></li>
+        <li><a href="#integrity"><span class="n">IV</span><span class="t"><span class="en">Scientific Integrity</span><span class="zh" lang="zh-CN">科学诚信</span></span></a></li>
+        <li><a href="#openness"><span class="n">V</span><span class="t"><span class="en">Openness and Reproducibility</span><span class="zh" lang="zh-CN">开放与可复现</span></span></a></li>
+        <li><a href="#independence"><span class="n">VI</span><span class="t"><span class="en">Independence and Sustainable Development</span><span class="zh" lang="zh-CN">独立性与可持续发展</span></span></a></li>
+        <li><a href="#competition"><span class="n">VII</span><span class="t"><span class="en">Competition, Cooperation and Progress</span><span class="zh" lang="zh-CN">竞争、合作与进步</span></span></a></li>
+        <li><a href="#accountability"><span class="n">VIII</span><span class="t"><span class="en">Accountability and Self-Correction</span><span class="zh" lang="zh-CN">问责与自我纠错</span></span></a></li>
+        <li><a href="#conflicts"><span class="n"></span><span class="t"><span class="en">Resolving Conflicts</span><span class="zh" lang="zh-CN">原则冲突</span></span></a></li>
+        <li><a href="#governance"><span class="n"></span><span class="t"><span class="en">Governance and Amendment</span><span class="zh" lang="zh-CN">治理与修订</span></span></a></li>
+    </ol>
+  </nav>
+
+  <article class="wrap ch-body" aria-labelledby="charter-title">
+    <section class="ch-sec ch-sec-plain" id="mission" aria-labelledby="mission-title">
+      <div class="ch-rail">
+        <h2 class="ch-h" id="mission-title"><span class="ch-t"><span class="en">Our Mission</span><span class="zh" lang="zh-CN">我们的使命</span></span></h2>
+        <p class="zh ch-sub" lang="en">Our Mission</p>
+        <a class="ch-anchor" href="#mission" data-aria-label-en="Link to this section: Our Mission" data-aria-label-zh="本节链接：我们的使命" aria-label="Link to this section: Our Mission">§</a>
+      </div>
+      <div class="ch-text prose">
+        <p class="en ch-first">Teachometry is committed to ensuring that everyone who wishes to learn has the opportunity to obtain an education that is high-quality, reliable, and suited to their own needs.</p><p class="zh ch-first" lang="zh-CN">Teachometry 致力于让每一个希望学习的人，都有机会获得优质、可靠且适合自身需求的教育。</p>
+        <p class="en">We believe that artificial intelligence has the potential to fundamentally improve the accessibility, quality, and personalization of education, enabling people to more freely understand the world, explore the unknown, develop their abilities, and enjoy learning itself.</p><p class="zh" lang="zh-CN">我们相信，人工智能有潜力从根本上改善教育的可及性、质量与个性化程度，使人能够更自由地理解世界、探索未知、发展能力，并享受学习本身。</p>
+        <p class="en">Yet technological progress does not necessarily bring educational progress. Being able to answer questions is not the same as being able to teach; being able to provide teaching services is not the same as genuinely advancing learning.</p><p class="zh" lang="zh-CN">然而，技术的进步并不必然带来教育的进步。能够回答问题，不等于能够教学；能够提供教学服务，也不等于真正促进了学习。</p>
+        <p class="en">Through independent scientific research, technological innovation, educational evaluation, and practical product work, Teachometry will promote the continued progress of the education sector as a whole.</p><p class="zh" lang="zh-CN">Teachometry 将通过独立的科学研究、技术创新、教育评测与产品实践，推动整个教育行业的持续进步。</p>
+        <p class="en">To fulfill this mission, we follow the principles below.</p><p class="zh" lang="zh-CN">为实现这一使命，我们遵循以下原则。</p>
+      </div>
+    </section>
+    <section class="ch-sec" id="flourishing" aria-labelledby="flourishing-title">
+      <div class="ch-rail">
+        <h2 class="ch-h" id="flourishing-title"><span class="ch-num">I<span class="visually-hidden">. </span></span><span class="ch-t"><span class="en">Human Flourishing</span><span class="zh" lang="zh-CN">人的发展与幸福</span></span></h2>
+        <p class="zh ch-sub" lang="en">Human Flourishing</p>
+        <a class="ch-anchor" href="#flourishing" data-aria-label-en="Link to this section: Human Flourishing" data-aria-label-zh="本节链接：人的发展与幸福" aria-label="Link to this section: Human Flourishing">§</a>
+      </div>
+      <div class="ch-text prose">
+        <p class="en ch-first">The ultimate value of education lies in the development of people, not in exams, rankings, credentials, or economic output in themselves.</p><p class="zh ch-first" lang="zh-CN">教育的最终价值在于人的发展，而不是考试、排名、证书或经济产出本身。</p>
+        <p class="en">We hope that everyone will be able to explore the knowledge that interests them, whether to understand the world, to solve major scientific problems, to develop professional abilities, or simply because learning can bring joy.</p><p class="zh" lang="zh-CN">我们希望每个人都能够探索自己感兴趣的知识，无论是为了理解世界、解决重大科学问题、发展职业能力，还是仅仅因为学习能够带来快乐。</p>
+        <p class="en">We respect the right of learners to choose their own learning goals.</p><p class="zh" lang="zh-CN">我们尊重学习者自主选择学习目标的权利。</p>
+        <p class="en">We acknowledge the real learning needs that come with exams, employment, and career development, but our long-term goal is for learning to no longer depend excessively on external pressure, so that more people are able to pursue knowledge of their own accord.</p><p class="zh" lang="zh-CN">我们承认考试、就业与职业发展所带来的现实学习需求，但我们的长期目标，是让学习不再过度依赖外部压力，使更多人能够主动追求知识。</p>
+      </div>
+    </section>
+    <section class="ch-sec" id="accessibility" aria-labelledby="accessibility-title">
+      <div class="ch-rail">
+        <h2 class="ch-h" id="accessibility-title"><span class="ch-num">II<span class="visually-hidden">. </span></span><span class="ch-t"><span class="en">Educational Accessibility</span><span class="zh" lang="zh-CN">教育可及性</span></span></h2>
+        <p class="zh ch-sub" lang="en">Educational Accessibility</p>
+        <a class="ch-anchor" href="#accessibility" data-aria-label-en="Link to this section: Educational Accessibility" data-aria-label-zh="本节链接：教育可及性" aria-label="Link to this section: Educational Accessibility">§</a>
+      </div>
+      <div class="ch-text prose">
+        <p class="en ch-first">Access to high-quality education should not depend excessively on a person's economic circumstances, geographic location, family background, or institutional affiliation.</p><p class="zh ch-first" lang="zh-CN">优质教育的获取不应过度依赖个人的经济条件、地理位置、家庭背景或所属机构。</p>
+        <p class="en">Teachometry is committed to lowering the cost of access to high-quality education, reducing unnecessary barriers to knowledge, and promoting the wider dissemination of educational resources, scientific research, and knowledge outputs.</p><p class="zh" lang="zh-CN">Teachometry 致力于降低优质教育的获取成本，减少不必要的知识壁垒，推动教育资源、科学研究与知识成果得到更广泛的传播。</p>
+        <p class="en">We pay particular attention to learners whose foundational knowledge is weak, those who have long faced difficulties in learning, and those who lack high-quality educational resources.</p><p class="zh" lang="zh-CN">我们尤其关注知识基础薄弱、长期面临学习困难及缺少优质教育资源的学习者。</p>
+        <p class="en">The value of educational technology should be judged not only by how much it can help high-achieving learners accomplish, but also by how much progress it can help people make who would otherwise find effective education difficult to obtain.</p><p class="zh" lang="zh-CN">判断教育技术的价值，不应只看它能够帮助优秀的学习者取得多大的成就，还应看它能够帮助原本难以获得有效教育的人取得多大的进步。</p>
+        <p class="en">A learner's current level of knowledge, difficulties in understanding, and pace of learning should not be a reason to look down on them or to limit in advance their possibilities for development.</p><p class="zh" lang="zh-CN">学习者当前的知识水平、理解困难和学习速度，不应成为轻视他们或预先限制其发展可能性的理由。</p>
+        <p class="en">Education should strive to understand learners, rather than requiring all learners to adapt to a single mode of education.</p><p class="zh" lang="zh-CN">教育应努力理解学习者，而不是要求所有学习者适应同一种教育方式。</p>
+      </div>
+    </section>
+    <section class="ch-sec" id="global" aria-labelledby="global-title">
+      <div class="ch-rail">
+        <h2 class="ch-h" id="global-title"><span class="ch-num">III<span class="visually-hidden">. </span></span><span class="ch-t"><span class="en">Global Applicability</span><span class="zh" lang="zh-CN">全球适用性</span></span></h2>
+        <p class="zh ch-sub" lang="en">Global Applicability</p>
+        <a class="ch-anchor" href="#global" data-aria-label-en="Link to this section: Global Applicability" data-aria-label-zh="本节链接：全球适用性" aria-label="Link to this section: Global Applicability">§</a>
+      </div>
+      <div class="ch-text prose">
+        <p class="en ch-first">Teachometry is for learners and education researchers around the world.</p><p class="zh ch-first" lang="zh-CN">Teachometry 面向全球学习者与教育研究者。</p>
+        <p class="en">We do not treat any country, region, culture, language, curriculum system, or pedagogical tradition as the default standard for measuring the quality of education worldwide.</p><p class="zh" lang="zh-CN">我们不将任何国家、地区、文化、语言、课程体系或教学流派视为全球教育质量的默认衡量标准。</p>
+        <p class="en">We respect the differences among educational contexts, learning goals, and learners, and we study the education systems of different regions on the basis of an explicitly defined scope of applicability.</p><p class="zh" lang="zh-CN">我们尊重不同教育情境、学习目标与学习者之间的差异，并在明确适用范围的前提下研究不同地区的教育体系。</p>
+        <p class="en">We do not presume that any one teaching method is inherently superior to others. The value of a teaching method should be judged according to the specific learning goal, the learner's state, the actual context, and the relevant evidence.</p><p class="zh" lang="zh-CN">我们不预设某一种教学方法天然优于其他方法。教学方法的价值应根据具体学习目标、学习者状态、实际情境及相关证据判断。</p>
+        <p class="en">Neutrality with respect to region and teaching method does not mean neutrality about factual correctness, scientific integrity, or the dignity and safety of learners.</p><p class="zh" lang="zh-CN">地域与教学方法中立，不意味着对事实正确性、科学诚信、学习者尊严及安全保持中立。</p>
+        <p class="en">Our research may proceed region by region and stage by stage, but this should not subject the underlying framework to unnecessary geographic limitations.</p><p class="zh" lang="zh-CN">我们的研究可以分地区、分阶段推进，但不应使底层体系受到不必要的地域限制。</p>
+      </div>
+    </section>
+    <section class="ch-sec" id="integrity" aria-labelledby="integrity-title">
+      <div class="ch-rail">
+        <h2 class="ch-h" id="integrity-title"><span class="ch-num">IV<span class="visually-hidden">. </span></span><span class="ch-t"><span class="en">Scientific Integrity</span><span class="zh" lang="zh-CN">科学诚信</span></span></h2>
+        <p class="zh ch-sub" lang="en">Scientific Integrity</p>
+        <a class="ch-anchor" href="#integrity" data-aria-label-en="Link to this section: Scientific Integrity" data-aria-label-zh="本节链接：科学诚信" aria-label="Link to this section: Scientific Integrity">§</a>
+      </div>
+      <div class="ch-text prose">
+        <p class="en ch-first">Evidence should take precedence over authority, and actual results over theoretical prestige.</p><p class="zh ch-first" lang="zh-CN">证据应当优先于权威，实际成果应当优先于理论声望。</p>
+        <p class="en">Teachometry does not unconditionally accept the conclusions of research because it comes from a particular country, government, renowned institution, commercial organization, or academic authority.</p><p class="zh" lang="zh-CN">Teachometry 不因研究成果来自某个国家、政府、知名机构、商业组织或学术权威，而无条件接受其结论。</p>
+        <p class="en">Likewise, Teachometry's own research should not gain special standing because of the organization's reputation or the identity of its founder.</p><p class="zh" lang="zh-CN">同样，Teachometry 自身的研究成果也不应因组织声誉或创始人的身份而获得特殊地位。</p>
+        <p class="en">We welcome different theories, research methods, and educational viewpoints, but we do not take victory or defeat in debate as the basis for judging their value.</p><p class="zh" lang="zh-CN">我们欢迎不同理论、研究方法和教育观点，但不以争论的胜负作为判断其价值的依据。</p>
+        <p class="en">We care more about what these theories can explain, what problems they can solve, and what practical help they can bring to learners.</p><p class="zh" lang="zh-CN">我们更关心这些理论能够解释什么、解决什么问题，以及能够为学习者带来怎样的实际帮助。</p>
+        <p class="en">We should actively seek out counterexamples and test our judgments through experiment, observation, and independent verification.</p><p class="zh" lang="zh-CN">我们应主动寻找反例，通过实验、观察和独立验证检验我们的判断。</p>
+        <p class="en">When evidence is insufficient, uncertainty should be acknowledged, the coverage of the evaluation should be made explicit, and suspending judgment should be allowed.</p><p class="zh" lang="zh-CN">当证据不足时，应承认不确定性，明确评测覆盖范围，并允许暂缓判断。</p>
+        <p class="en">Teaching behavior, knowledge mastery, transfer of abilities, and long-term learning outcomes are distinct objects of study. No public conclusion may go beyond what its evidence can support.</p><p class="zh" lang="zh-CN">教学行为、知识掌握、能力迁移与长期学习效果属于不同的研究对象。任何公开结论都不得超越其证据所能支持的范围。</p>
+      </div>
+    </section>
+    <section class="ch-sec" id="openness" aria-labelledby="openness-title">
+      <div class="ch-rail">
+        <h2 class="ch-h" id="openness-title"><span class="ch-num">V<span class="visually-hidden">. </span></span><span class="ch-t"><span class="en">Openness and Reproducibility</span><span class="zh" lang="zh-CN">开放与可复现</span></span></h2>
+        <p class="zh ch-sub" lang="en">Openness and Reproducibility</p>
+        <a class="ch-anchor" href="#openness" data-aria-label-en="Link to this section: Openness and Reproducibility" data-aria-label-zh="本节链接：开放与可复现" aria-label="Link to this section: Openness and Reproducibility">§</a>
+      </div>
+      <div class="ch-text prose">
+        <p class="en ch-first">Teachometry believes that the credibility of an evaluation should rest on verifiable evidence, not merely on the authority of the body that conducts it.</p><p class="zh ch-first" lang="zh-CN">Teachometry 相信，评测的可信度应建立在可验证的证据之上，而不仅是评测机构的权威之上。</p>
+        <p class="en">Our public evaluation case sets, evaluation methods, scoring criteria, and test engine should, in principle, be open, so that third parties can independently inspect, run, reproduce, and improve our evaluation system.</p><p class="zh" lang="zh-CN">我们的公共评测案例集、评测方法、评分标准及测试引擎，原则上应当开放，使第三方能够独立检查、运行、复现和改进我们的评测体系。</p>
+        <p class="en">What we evaluate includes not only AI models but also complete AI education products and their actual teaching behavior.</p><p class="zh" lang="zh-CN">我们的评测对象不仅包括人工智能模型，也包括完整的人工智能教育产品及其实际教学行为。</p>
+        <p class="en">For the evaluation conclusions we publish, we should provide the shareable evidence, experimental conditions, version information, and known limitations sufficient to support them.</p><p class="zh" lang="zh-CN">对于公开发布的评测结论，我们应提供足以支持这些结论的可共享证据、实验条件、版本信息及已知限制。</p>
+        <p class="en">We respect learner privacy, legal rights, commercial confidentiality, security requirements, and the integrity of held-out test sets. Where material cannot be made public, the reasonable grounds for this should be stated, and an appropriate alternative means of verification should be provided wherever possible.</p><p class="zh" lang="zh-CN">我们尊重学习者的隐私、合法权利、商业保密、安全要求及保留测试集的完整性。对于无法公开的材料，应说明合理依据，并尽可能提供适当的替代验证机制。</p>
+        <p class="en">Confidentiality must not become a reason to distort public conclusions, conceal unfavorable findings in public evaluations, or manufacture false endorsements.</p><p class="zh" lang="zh-CN">保密不得成为歪曲公开结论、掩盖公共评测中的不利发现或制造虚假背书的理由。</p>
+        <p class="en">We do not require anyone to trust Teachometry unconditionally.</p><p class="zh" lang="zh-CN">我们不要求他人无条件相信 Teachometry。</p>
+        <p class="en">We hope to build a system whose conclusions can be independently checked even by those who do not trust Teachometry.</p><p class="zh" lang="zh-CN">我们希望建立一个即使不相信 Teachometry，也能够独立检验其结论的体系。</p>
+      </div>
+    </section>
+    <section class="ch-sec" id="independence" aria-labelledby="independence-title">
+      <div class="ch-rail">
+        <h2 class="ch-h" id="independence-title"><span class="ch-num">VI<span class="visually-hidden">. </span></span><span class="ch-t"><span class="en">Independence and Sustainable Development</span><span class="zh" lang="zh-CN">独立性与可持续发展</span></span></h2>
+        <p class="zh ch-sub" lang="en">Independence and Sustainable Development</p>
+        <a class="ch-anchor" href="#independence" data-aria-label-en="Link to this section: Independence and Sustainable Development" data-aria-label-zh="本节链接：独立性与可持续发展" aria-label="Link to this section: Independence and Sustainable Development">§</a>
+      </div>
+      <div class="ch-text prose">
+        <p class="en ch-first">Teachometry is committed to becoming an organization that remains independent over the long term and has a lasting capacity for innovation.</p><p class="zh ch-first" lang="zh-CN">Teachometry 致力于成为一个长期独立存在、具有持续创新能力的组织。</p>
+        <p class="en">We earn income by providing products, technical services, evaluation services, and research collaborations of real value, and we use commercial sustainability to support our long-term educational mission.</p><p class="zh" lang="zh-CN">我们通过提供具有实际价值的产品、技术服务、评测服务与研究合作获得收入，并以商业可持续性支持长期教育使命。</p>
+        <p class="en">In the early stages of our development, we may give priority to serving the people under the greatest learning pressure and with the most urgent needs, in order to solve real problems and obtain the resources the organization needs to keep developing.</p><p class="zh" lang="zh-CN">在发展的早期阶段，我们可以优先服务学习压力最大、需求最迫切的人群，以解决真实问题并获得组织持续发展所需的资源。</p>
+        <p class="en">But we should not actively create or intensify unnecessary educational anxiety for commercial gain.</p><p class="zh" lang="zh-CN">但我们不应主动制造或加剧不必要的教育焦虑来获取商业利益。</p>
+        <p class="en">As the organization gradually builds stable operating capacity, we should continue to invest resources in long-term goals such as broader educational research, educational accessibility, and self-directed learning.</p><p class="zh" lang="zh-CN">随着组织逐步建立稳定的运营能力，我们应持续将资源投入更广泛的教育研究、教育可及性及自主学习等长期目标。</p>
+        <p class="en">Neither the interests of customers, investors, sponsors, model providers, and partner institutions nor the founder's own interests may become a reason to distort evaluation conclusions.</p><p class="zh" lang="zh-CN">客户、投资者、赞助者、模型供应商、合作机构以及创始人自身的利益，都不得成为扭曲评测结论的理由。</p>
+        <p class="en">Customers buy professional services, not predetermined conclusions.</p><p class="zh" lang="zh-CN">客户购买的是专业服务，而不是预定的结论。</p>
+        <p class="en">Commercial success is a necessary support for achieving the mission, not a substitute for it.</p><p class="zh" lang="zh-CN">商业成功是实现使命的必要支持，而不是使命的替代品。</p>
+      </div>
+    </section>
+    <section class="ch-sec" id="competition" aria-labelledby="competition-title">
+      <div class="ch-rail">
+        <h2 class="ch-h" id="competition-title"><span class="ch-num">VII<span class="visually-hidden">. </span></span><span class="ch-t"><span class="en">Competition, Cooperation and Progress</span><span class="zh" lang="zh-CN">竞争、合作与进步</span></span></h2>
+        <p class="zh ch-sub" lang="en">Competition, Cooperation and Progress</p>
+        <a class="ch-anchor" href="#competition" data-aria-label-en="Link to this section: Competition, Cooperation and Progress" data-aria-label-zh="本节链接：竞争、合作与进步" aria-label="Link to this section: Competition, Cooperation and Progress">§</a>
+      </div>
+      <div class="ch-text prose">
+        <p class="en ch-first">Teachometry will continue to develop independently and will take an active part in legitimate and fair competition.</p><p class="zh ch-first" lang="zh-CN">Teachometry 将保持独立发展，并积极参与合理、公平的竞争。</p>
+        <p class="en">We respect what other organizations have achieved, and we are willing to study, absorb, and improve upon any method of real value, whether it comes from a partner or a competitor.</p><p class="zh" lang="zh-CN">我们尊重其他组织取得的成果，也愿意研究、吸收和改进任何具有实际价值的方法，无论这些方法来自合作伙伴还是竞争对手。</p>
+        <p class="en">We should not duplicate work that already exists and has been validated merely to prove our own distinctiveness, nor should we stop our own exploration because another organization has taken the lead.</p><p class="zh" lang="zh-CN">我们不应为了证明自身的独特性而重复建设已经存在且得到验证的成果，也不应因为其他组织取得领先而停止自身的探索。</p>
+        <p class="en">We will keep pursuing technological progress, research innovation, and higher standards of educational quality.</p><p class="zh" lang="zh-CN">我们将持续追求技术进步、研究创新与更高的教育质量标准。</p>
+        <p class="en">The point of competition is not to defeat any particular organization, but to push ourselves and the whole sector toward ever greater progress.</p><p class="zh" lang="zh-CN">竞争的意义不在于击败某一个特定组织，而在于推动我们和整个行业不断取得更大的进步。</p>
+        <p class="en">Teachometry's success should ultimately be measured by the real contribution it makes to the field of education, not merely by market share, organizational size, or competitive ranking.</p><p class="zh" lang="zh-CN">Teachometry 的成功，最终应通过它为教育领域带来的实际贡献来衡量，而不仅是市场份额、组织规模或竞争排名。</p>
+      </div>
+    </section>
+    <section class="ch-sec" id="accountability" aria-labelledby="accountability-title">
+      <div class="ch-rail">
+        <h2 class="ch-h" id="accountability-title"><span class="ch-num">VIII<span class="visually-hidden">. </span></span><span class="ch-t"><span class="en">Accountability and Self-Correction</span><span class="zh" lang="zh-CN">问责与自我纠错</span></span></h2>
+        <p class="zh ch-sub" lang="en">Accountability and Self-Correction</p>
+        <a class="ch-anchor" href="#accountability" data-aria-label-en="Link to this section: Accountability and Self-Correction" data-aria-label-zh="本节链接：问责与自我纠错" aria-label="Link to this section: Accountability and Self-Correction">§</a>
+      </div>
+      <div class="ch-text prose">
+        <p class="en ch-first">Teachometry's evaluators must themselves be evaluated.</p><p class="zh ch-first" lang="zh-CN">Teachometry 的评测者也必须接受评测。</p>
+        <p class="en">Our datasets, scoring criteria, reference answers, automated verifiers, AI judges, and human review mechanisms may all contain errors or biases.</p><p class="zh" lang="zh-CN">我们的数据集、评分标准、参考答案、自动化验证器、AI 评审器及人类评审机制，都可能存在错误或偏差。</p>
+        <p class="en">We welcome evidence-based criticism, counterexamples, independent replication, and differing research views.</p><p class="zh" lang="zh-CN">我们欢迎基于证据的批评、反例、独立复现与不同研究观点。</p>
+        <p class="en">We do not judge the value of criticism by the critic's identity or standpoint, and we do not let endless debate take the place of actual verification.</p><p class="zh" lang="zh-CN">我们不以批评者的身份或立场判断其意见的价值，也不以无休止的争论替代实际验证。</p>
+        <p class="en">When an error is found, it should be acknowledged, examined, and corrected, with the necessary historical record preserved.</p><p class="zh" lang="zh-CN">当错误被发现时，应承认、审查并修正错误，保留必要的历史记录。</p>
+        <p class="en">The founder, maintainers, and other decision-makers are equally bound by this principle.</p><p class="zh" lang="zh-CN">创始人、维护者和其他决策者同样受到这一原则的约束。</p>
+        <p class="en">We evaluate AI education products not to disparage their developers, but to find problems, encourage improvement, and push the whole sector to raise the quality of education.</p><p class="zh" lang="zh-CN">我们对人工智能教育产品开展评测，不是为了贬低其开发者，而是为了发现问题、促进改进，并推动整个行业提高教育质量。</p>
+        <p class="en">Teachometry should not become an unquestionable authority on educational evaluation.</p><p class="zh" lang="zh-CN">Teachometry 不应成为一个不可质疑的教育评价权威。</p>
+        <p class="en">What we strive for is not to be always right, but to have the capacity to keep finding and correcting errors.</p><p class="zh" lang="zh-CN">我们追求的不是永远正确，而是具有持续发现错误和修正错误的能力。</p>
+      </div>
+    </section>
+    <section class="ch-sec ch-sec-plain" id="conflicts" aria-labelledby="conflicts-title">
+      <div class="ch-rail">
+        <h2 class="ch-h" id="conflicts-title"><span class="ch-t"><span class="en">Resolving Conflicts</span><span class="zh" lang="zh-CN">原则冲突</span></span></h2>
+        <p class="zh ch-sub" lang="en">Resolving Conflicts</p>
+        <a class="ch-anchor" href="#conflicts" data-aria-label-en="Link to this section: Resolving Conflicts" data-aria-label-zh="本节链接：原则冲突" aria-label="Link to this section: Resolving Conflicts">§</a>
+      </div>
+      <div class="ch-text prose">
+        <p class="en ch-first">When different goals or interests come into conflict:</p><p class="zh ch-first" lang="zh-CN">当不同目标或利益发生冲突时：</p>
+        <ul class="ch-list"><li><span class="en">The safety, dignity, and fundamental rights and interests of learners take precedence over commercial and research convenience.</span><span class="zh" lang="zh-CN">学习者的安全、尊严与基本权益优先于商业和研究便利。</span></li><li><span class="en">Scientific integrity and the independence of evaluation take precedence over organizational reputation, market competition, and short-term economic gain.</span><span class="zh" lang="zh-CN">科学诚信与评测独立性优先于组织声誉、市场竞争及短期经济利益。</span></li><li><span class="en">The reliability of evaluation takes precedence over speed of release and the appearance of completeness.</span><span class="zh" lang="zh-CN">评测可靠性优先于发布速度和表面上的完整性。</span></li><li><span class="en">Open research should be reconciled with privacy protection, legal rights, and the integrity of evaluation.</span><span class="zh" lang="zh-CN">开放研究应与隐私保护、合法权利及评测完整性相协调。</span></li><li><span class="en">Commercial sustainability should serve the long-term educational mission.</span><span class="zh" lang="zh-CN">商业可持续性应服务于长期教育使命。</span></li><li><span class="en">Research disagreements should, wherever possible, be resolved through evidence, experiments, and actual results.</span><span class="zh" lang="zh-CN">研究分歧应尽可能通过证据、实验和实际结果解决。</span></li></ul>
+        <p class="en">For a major conflict of principles that cannot be resolved directly, the relevant facts, the reasons for the decision, and the known risks should be recorded.</p><p class="zh" lang="zh-CN">无法直接解决的重大原则冲突，应记录相关事实、决策理由与已知风险。</p>
+      </div>
+    </section>
+    <section class="ch-sec ch-sec-plain" id="governance" aria-labelledby="governance-title">
+      <div class="ch-rail">
+        <h2 class="ch-h" id="governance-title"><span class="ch-t"><span class="en">Governance and Amendment</span><span class="zh" lang="zh-CN">治理与修订</span></span></h2>
+        <p class="zh ch-sub" lang="en">Governance and Amendment</p>
+        <a class="ch-anchor" href="#governance" data-aria-label-en="Link to this section: Governance and Amendment" data-aria-label-zh="本节链接：治理与修订" aria-label="Link to this section: Governance and Amendment">§</a>
+      </div>
+      <div class="ch-text prose">
+        <p class="en ch-first">This Charter sets out the organization-level fundamental principles that Teachometry proposes to establish, to guide its research, evaluation, product development, public communication, and commercial partnerships.</p><p class="zh ch-first" lang="zh-CN">本宪章是 Teachometry 拟确立的组织级根本原则，指导其研究、评测、产品开发、公共传播及商业合作。</p>
+        <p class="en">Specific methodologies, engineering standards, and governance rules should remain consistent with this Charter and continue to be refined as research and practice develop.</p><p class="zh" lang="zh-CN">具体方法论、工程规范与治理制度应与本宪章保持一致，并随研究与实践的发展持续完善。</p>
+        <p class="en">This Charter does not directly define specific scoring weights, evaluation algorithms, or teaching strategies, nor does it turn unverified research hypotheses into scientific conclusions.</p><p class="zh" lang="zh-CN">本宪章不直接定义具体评分权重、评测算法或教学策略，也不将尚未验证的研究假设转化为科学结论。</p>
+        <p class="en">The Charter may be revised in light of new knowledge, evidence, and the organization's development, but any major amendment must have a clear rationale, a version record, and a traceable approval process.</p><p class="zh" lang="zh-CN">宪章可以根据新的知识、证据与组织发展进行修订，但重大修改必须具有明确理由、版本记录及可追溯的批准过程。</p>
+        <p class="en">The fundamental principles of this Charter must not be implicitly changed through ordinary engineering changes or business decisions.</p><p class="zh" lang="zh-CN">不得通过普通工程变更或商业决策，隐性改变本宪章的根本原则。</p>
+      </div>
+    </section>
+    <footer class="ch-close">
+      <p class="en ch-motto">Education without unnecessary barriers.<br>Evidence without unquestionable authority.<br>Progress without abandoning integrity.</p>
+      <p class="zh ch-motto" lang="zh-CN">让教育减少不必要的壁垒。<br>让证据摆脱不可质疑的权威。<br>让进步不以放弃诚信为代价。</p>
+      <p class="zh ch-motto ch-motto-alt" lang="en">Education without unnecessary barriers.<br>Evidence without unquestionable authority.<br>Progress without abandoning integrity.</p>
+    </footer>
+  </article>
+
+  <section class="wrap" id="history" aria-labelledby="charter-history-title">
+   <div class="ch-doc">
+    <div class="ch-rail">
+      <p class="kicker"><span class="en">About this document</span><span class="zh" lang="zh-CN">关于本文件</span></p>
+      <h2 class="ch-h" id="charter-history-title"><span class="ch-t"><span class="en">Version and revision history</span><span class="zh" lang="zh-CN">版本与修订历史</span></span></h2>
+    </div>
+    <div class="ch-doc-text">
+      <div class="ch-table" role="region" tabindex="0" data-aria-label-en="Revision history" data-aria-label-zh="修订历史" aria-label="Revision history">
+        <table class="ch-revs">
+          <thead><tr><th scope="col"><span class="en">Version</span><span class="zh" lang="zh-CN">版本</span></th><th scope="col"><span class="en">Date</span><span class="zh" lang="zh-CN">日期</span></th><th scope="col"><span class="en">Status</span><span class="zh" lang="zh-CN">状态</span></th><th scope="col"><span class="en">Change</span><span class="zh" lang="zh-CN">说明</span></th></tr></thead>
+          <tbody>
+            <tr><th scope="row">v0.3.0</th><td><span class="en">November 30, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 30 日</span></td><td><span class="en">Founding Draft</span><span class="zh" lang="zh-CN">创始草案</span></td><td><span class="en">First version recorded in this repository: the founder's Chinese text and its English translation. Earlier discussion drafts are not kept here.</span><span class="zh" lang="zh-CN">首次在本仓库记录：创始人的中文文本及其英文译本。此前的讨论稿未收录于此。</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="en">The Charter applies to Teachometry as a whole, TutorBench included. It does not set scoring weights, evaluation algorithms or teaching strategies, and publishing it changed no case, rubric, Judge or result.</p><p class="zh" lang="zh-CN">宪章适用于 Teachometry 整体，TutorBench 也在其中。它不设定评分权重、评测算法或教学策略；发布宪章没有改变任何案例、评分标准、Judge 或结果。</p>
+      <p class="en">Both editions are kept in the repository and change together: each change gets a new version and a line in this history, so earlier wording is never lost. A difference in meaning between the two editions is an error; please tell us.</p><p class="zh" lang="zh-CN">两个版本都保存在代码仓库中，并同时修改：每次修改都有新的版本号，并在这份历史中记一行，此前的措辞不会丢失。两版之间如有意义差异，属于错误，欢迎告诉我们。</p>
+      <ul class="ch-src">
+        <li><a href="https://github.com/shuangyan123/tutorbench/blob/main/CHARTER.md" rel="noreferrer"><span><span class="en">English edition</span><span class="zh" lang="zh-CN">英文版</span></span> <code>CHARTER.md</code> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5"/></svg></a></li>
+        <li><a href="https://github.com/shuangyan123/tutorbench/blob/main/CHARTER.zh-CN.md" rel="noreferrer"><span><span class="en">Chinese edition</span><span class="zh" lang="zh-CN">中文版</span></span> <code>CHARTER.zh-CN.md</code> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5"/></svg></a></li>
+        <li class="en"><a href="https://github.com/shuangyan123/tutorbench/commits/main/CHARTER.md" rel="noreferrer"><span>Every change, with its date</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5"/></svg></a></li>
+        <li class="zh" lang="zh-CN"><a href="https://github.com/shuangyan123/tutorbench/commits/main/CHARTER.zh-CN.md" rel="noreferrer"><span>每一次修改及其日期</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5"/></svg></a></li>
+        <li><a href="../contact/index.html"><span><span class="en">Report a discrepancy or an error</span><span class="zh" lang="zh-CN">报告不一致或错误</span></span></a></li>
+      </ul>
+    </div>
+   </div>
+  </section>
+</main>
+
+<footer class="foot" id="colophon">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <p class="foot-word"><img src="../assets/logo/teachometry-signature.svg" alt="Teachometry" width="300" height="84" loading="lazy" decoding="async"></p>
+        <p><span class="en">Open instruments for teaching quality.</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器。</span></p>
+        <p class="tb-line"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      </div>
+      <nav aria-label="Footer">
+        <p class="kicker"><span class="en">Product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <a href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+      </nav>
+      <nav aria-label="Resources">
+        <p class="kicker"><span class="en">Resources</span><span class="zh" lang="zh-CN">资源</span></p>
+        <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <a href="https://github.com/shuangyan123/tutorbench">GitHub</a>
+      </nav>
+      <nav aria-label="Project">
+        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+        <a href="../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
+      </nav>
+      <div class="colophon">
+        <p class="kicker"><span class="en">Colophon</span><span class="zh" lang="zh-CN">版权页</span></p>
+        <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC. Covers rendered in Blender.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体排印。封面由 Blender 渲染。</span></p>
+      </div>
+    </div>
+    <img class="foot-seal" src="../assets/logo/teachometry-seal.svg" alt="" width="204" height="204" loading="lazy" decoding="async">
+    <p class="foot-legal"><span class="en">Developer Preview · Software Apache-2.0 · Content CC BY 4.0</span><span class="zh" lang="zh-CN">开发者预览 · 软件 Apache-2.0 · 内容 CC BY 4.0</span></p>
+  </div>
+</footer>
+
+<script src="../spectrum.js"></script>
+<script>
+  // bilingual alt text and tab title follow the language toggle
+  (function () {
+    var T = { en: "The Teachometry Charter", zh: "Teachometry 宪章" };
+    function apply() {
+      var zh = document.documentElement.getAttribute("data-lang") === "zh";
+      if (!document.documentElement.hasAttribute("data-route-lang")) document.title = zh ? T.zh : T.en;
+      Array.prototype.forEach.call(document.querySelectorAll("img[data-alt-en]"), function (im) { im.alt = im.getAttribute(zh ? "data-alt-zh" : "data-alt-en"); });
+    }
+    apply(); document.addEventListener("langchange", apply);
+  })();
+</script>
+</body>
+</html>

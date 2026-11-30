@@ -70,6 +70,8 @@ import { renderCommunityPage } from "../site/pages/community.js";
 import { renderMicroReviewPage } from "../site/pages/micro-review.js";
 import { renderContactPage } from "../site/pages/contact.js";
 import { renderWorkWithUsPage } from "../site/pages/work-with-us.js";
+import { renderCharterPage, type CharterEditions } from "../site/pages/charter.js";
+import { assertCharterEditionsAligned, CHARTER_FILES, parseCharter } from "../site/charter.js";
 import { renderTeachometryFooter } from "../site/pages/home.js";
 import { renderNotFoundPage } from "../site/pages/not-found.js";
 import {
@@ -277,6 +279,7 @@ function routePages(
   audit: LocalAuditBuildData | undefined,
   locale: SiteLocale,
   packageVersion: string,
+  charter: CharterEditions,
 ): readonly RoutePage[] {
   const reviewTranslationLookup: ReviewTranslationLookup | undefined = audit === undefined
     ? undefined
@@ -299,6 +302,7 @@ function routePages(
     { outputRoute: "/micro-review/", page: renderMicroReviewPage(artifacts) },
     { outputRoute: "/contact/", page: renderContactPage(artifacts) },
     { outputRoute: "/work-with-us/", page: renderWorkWithUsPage(artifacts) },
+    { outputRoute: "/charter/", page: renderCharterPage(artifacts, charter, locale) },
   ];
   const routePages = [
     ...pages,
@@ -338,6 +342,14 @@ function routePages(
   return routePages;
 }
 
+/** The Charter's two editions (CHARTER.md, CHARTER.zh-CN.md), checked against each other before any page uses them. */
+async function loadCharter(): Promise<CharterEditions> {
+  const en = parseCharter(await readFile(resolve(process.cwd(), CHARTER_FILES.en), "utf8"));
+  const zh = parseCharter(await readFile(resolve(process.cwd(), CHARTER_FILES["zh-CN"]), "utf8"));
+  assertCharterEditionsAligned(en, zh);
+  return { en, zh };
+}
+
 export async function buildWebsite(options: BuildOptions = {}): Promise<number> {
   const outputDirectory = options.outputDirectory ?? defaultOutputDirectory;
   if (options.evaluationPath !== undefined && !isWithinDirectory(outputDirectory, privateOutputDirectory)) {
@@ -356,6 +368,7 @@ export async function buildWebsite(options: BuildOptions = {}): Promise<number> 
     throw new Error("package.json must expose a string version for the public website ledger.");
   }
   const packageVersion = (packageMetadata as { readonly version: string }).version;
+  const charter = await loadCharter();
   const locale = options.locale ?? "en";
   let audit: LocalAuditBuildData | undefined;
   if (options.evaluationPath !== undefined) {
@@ -440,7 +453,7 @@ export async function buildWebsite(options: BuildOptions = {}): Promise<number> 
   let discoveryPages: readonly SitePage[] = [];
 
   for (const buildLocale of buildLocales) {
-    const pages = routePages(artifacts, audit, buildLocale, packageVersion);
+    const pages = routePages(artifacts, audit, buildLocale, packageVersion, charter);
     routeCount ||= pages.length;
     for (const routePage of pages) {
       await writePage(

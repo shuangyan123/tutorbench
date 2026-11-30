@@ -30,6 +30,14 @@ Benchmark failures are evidence to investigate, not reasons to weaken the benchm
 
 Change a scenario or rubric only with independent evidence that the benchmark itself is wrong. Explain why the new criterion is more correct, not why a score becomes higher. Deterministic string/keyword evaluators are proxies and must not be presented as complete measures of teaching quality.
 
+## Teachometry Charter
+
+`CHARTER.zh-CN.md` (the founder's Chinese text) and `CHARTER.md` (its English translation) set out the organization-level principles Teachometry proposes for its research, evaluation, products and partnerships. Rules, methods and documents in this repository should be consistent with them. The Charter does not define scoring weights, evaluation algorithms, Judge behavior, datasets or teaching strategies, and a Charter principle is never by itself a reason to change benchmark content: the evidence rules above still apply.
+
+- Changing the Charter's text, version or status needs the founder's explicit approval; both editions change together, with a new version and a new row in each revision history. Do not edit it as part of ordinary engineering work.
+- `tests/charter.test.ts` keeps the editions aligned and fingerprints each version's text. Never update a fingerprint to make an edit of the current version pass.
+- The website's `/charter/` pages are generated from these two files (`src/site/charter.ts`, `website/prototypes/spectrum/tools/build-charter.mjs`).
+
 ## Engineering workflow
 
 This repository uses `.agents/skills/tutor-benchmark-engineering/SKILL.md` as the required repo-local engineering Skill for implementation, refactor, maintenance, rules, documentation, tests, release tasks, and repository/GitHub mutations. Read it before any mutation and select the workflow mode before acting.

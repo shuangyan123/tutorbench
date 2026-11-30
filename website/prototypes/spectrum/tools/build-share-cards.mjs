@@ -19,7 +19,7 @@ let chromium;
 try { ({ chromium } = require("playwright")); } catch { ({ chromium } = require(require.resolve("playwright", { paths: [process.cwd(), "/usr/lib/node_modules", "/usr/local/lib/node_modules"] }))); }
 
 const url = (path) => pathToFileURL(join(PROTO, path)).href;
-const LEAD = { ink: "#0e0f14", ink3: "#4a5062", c0: "#9a3218", c1: "#6e4a00", c2: "#0a6040", c3: "#1d47b8", c4: "#5a2fc0" };
+const LEAD = { ink: "#0e0f14", ink3: "#4a5062", violet: "#2b2350", c0: "#9a3218", c1: "#6e4a00", c2: "#0a6040", c3: "#1d47b8", c4: "#5a2fc0" };
 
 /** the page's headline markup (both languages; CSS shows one) */
 function headline(source) {
@@ -31,8 +31,17 @@ function headline(source) {
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
+/** a document's table of contents, read from its page (the Charter's card is set in type alone) */
+function contents(source) {
+  const html = readFileSync(join(PROTO, source), "utf8");
+  const match = /<nav class="[^"]*\bch-contents\b[^"]*"[^>]*>[\s\S]*?(<ol>[\s\S]*?<\/ol>)/u.exec(html);
+  if (!match) throw new Error(`${source} has no table of contents`);
+  return match[1].replace(/<a href="[^"]*">/g, "<span class=\"row\">").replace(/<\/a>/g, "</span>").replace(/\s+/g, " ");
+}
+
 function art(card) {
   const a = card.art;
+  if (a.kind === "contents") return `<div class="toc">${contents(card.source)}</div>`;
   if (a.kind === "disc") return `<div class="disc"><img src="${url(a.file)}" alt=""></div>`;
   if (a.kind === "grid") return `<div class="grid">${a.files.map((f) => `<img src="${url(f)}" alt="">`).join("")}</div>`;
   return `<figure class="plate${a.wide ? " wide" : ""}"><img src="${url(a.file)}" alt="" style="object-position:${a.position ?? "50% 50%"}"></figure>`;
@@ -54,6 +63,7 @@ body { position: relative; background: url(${url("assets/atmos.webp")}) 30% 40% 
 [data-lang="zh"] .kicker { letter-spacing: .1em; font-size: 16px; }
 .kicker .lead { color: var(--lead); }
 .kicker .rule { width: 44px; height: 1px; background: var(--lead); opacity: .8; }
+.kicker .v { text-transform: none; letter-spacing: .06em; }
 .gems { display: flex; gap: 7px; margin: -4px 0; }
 .gems img { width: 26px; height: 26px; }
 .title-box { flex: 1; display: flex; align-items: center; min-height: 0; }
@@ -78,9 +88,17 @@ body:has(.plate.wide) .copy { width: 520px; }
 .disc { position: absolute; right: -40px; top: 50%; width: 600px; height: 600px; transform: translateY(-50%); border-radius: 50%; box-shadow: 0 50px 90px -40px rgba(40,30,90,.55), inset 0 0 0 1px rgba(255,255,255,.5); }
 .disc::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 7px rgba(255,255,255,.28), inset 0 0 26px rgba(255,255,255,.35); }
 .disc img { width: 100%; height: 100%; border-radius: 50%; display: block; }
+body:has(.toc) .copy { width: 520px; }
+.toc { position: absolute; right: 72px; top: 64px; bottom: 56px; width: 452px; display: flex; flex-direction: column; justify-content: center; }
+.toc ol { list-style: none; padding: 0; border-top: 2px solid var(--ink); }
+.toc .row { display: grid; grid-template-columns: 50px 1fr; align-items: baseline; padding: 9px 0 8px; border-bottom: 1px solid var(--hair); }
+.toc li:last-child .row { border-bottom-color: var(--ink); }
+.toc .n { font-family: "Cormorant Garamond", serif; font-size: 21px; line-height: 1; color: var(--lead); }
+.toc .t { font-family: "Cormorant Garamond", "Noto Serif SC", serif; font-weight: 500; font-size: 20.5px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-lang="zh"] .toc .t { font-family: "Noto Serif SC", serif; font-weight: 600; font-size: 17.5px; line-height: 1.3; letter-spacing: .02em; }
 </style></head><body class="${card.id === "home" ? "home" : ""}">
 <div class="copy">
-  <p class="kicker">${gems ? `<span class="gems">${gems}</span>` : ""}<span class="lead">${esc(card.kicker[0][k])}</span><span class="rule"></span><span>${esc(card.kicker[1][k])}</span></p>
+  <p class="kicker">${gems ? `<span class="gems">${gems}</span>` : ""}<span class="lead">${esc(card.kicker[0][k])}</span><span class="rule"></span><span>${esc(card.kicker[1][k]).replace(/(^|\s)(v\d+\.\d+\.\d+)\b/gu, '$1<span class="v">$2</span>')}</span></p>
   <div class="title-box"><h1>${headline(card.source)}</h1></div>
   <div class="foot"><span class="mark">${card.id === "home" ? `<img src="${url("assets/logo/teachometry-masthead-bead.svg")}" alt="Teachometry">` : "Teachometry"}</span><span class="url">teachometry.com</span></div>
 </div>

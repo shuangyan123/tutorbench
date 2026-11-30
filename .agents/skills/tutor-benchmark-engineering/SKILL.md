@@ -375,7 +375,10 @@ the action, do not ask again:
 - secrets, credentials, permissions, authentication, or security-policy changes with
   production/external consequences;
 - product-direction choices or benchmark methodology/scoring-policy changes that were
-  not already clearly included in the authorized task scope.
+  not already clearly included in the authorized task scope;
+- any change to the text of the Teachometry Charter (`CHARTER.zh-CN.md`, `CHARTER.md`),
+  its version or its status, which also needs the founder's explicit approval (fixing a
+  link or the "About this document" apparatus is ordinary documentation work).
 
 If an explicit-approval action is required but not authorized, stop at
 **EXPLICIT APPROVAL REQUIRED** with the safe completed evidence; do not perform the
