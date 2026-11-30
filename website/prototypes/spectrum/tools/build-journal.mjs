@@ -15,6 +15,9 @@ const { BEYOND_WINNING_ESSAY: BW } = await import(join(REPO, "dist/src/cli/beyon
 const { WHY_LEARN_ESSAY: WL } = await import(join(REPO, "dist/src/cli/why-learn-essay.js"));
 const { TECH_FEAR_ESSAY: TF } = await import(join(REPO, "dist/src/cli/tech-fear-essay.js"));
 const { SEEKING_TRUTH_ESSAY: ST } = await import(join(REPO, "dist/src/cli/seeking-truth-essay.js"));
+const { MINIMAL_STEPS_ESSAY: MS } = await import(join(REPO, "dist/src/cli/minimal-steps-essay.js"));
+const { COGNITIVE_LIMITS_ESSAY: CL } = await import(join(REPO, "dist/src/cli/cognitive-limits-essay.js"));
+const { DIRECT_KNOWLEDGE_ESSAY: DK } = await import(join(REPO, "dist/src/cli/direct-knowledge-essay.js"));
 const { SITE_ZH_CN_COPY } = await import(join(REPO, "dist/src/site/locale-copy.js"));
 
 // "Why Good Learning Resources Fail to Reach the People Who Need Them" (2026-11-03) is written as two
@@ -114,9 +117,15 @@ function parallelEssay(E, date, iso, label) {
 const whyLearn = parallelEssay(WL, "November 28, 2026", "2026年11月28日", "why learn");
 const techFear = parallelEssay(TF, "November 28, 2026", "2026年11月28日", "technological progress");
 const seekingTruth = parallelEssay(ST, "November 28, 2026", "2026年11月28日", "seeking truth");
+// Three more published together on 2026-11-30 (src/cli/minimal-steps-essay.ts, cognitive-limits-essay.ts,
+// direct-knowledge-essay.ts), also a sequence: the smallest step a learner can take, whether the limits of
+// learning can be measured, and a thought experiment about skipping the steps altogether.
+const minimalSteps = parallelEssay(MS, "November 30, 2026", "2026年11月30日", "minimal cognitive steps");
+const cognitiveLimits = parallelEssay(CL, "November 30, 2026", "2026年11月30日", "cognitive limits");
+const directKnowledge = parallelEssay(DK, "November 30, 2026", "2026年11月30日", "direct knowledge");
 
 // newest first, as the Journal has always been ordered
-const BLOG_POSTS = [whyLearn, techFear, seekingTruth, beyondWinning, arrogance, learningAccess, ...SITE_POSTS];
+const BLOG_POSTS = [minimalSteps, cognitiveLimits, directKnowledge, whyLearn, techFear, seekingTruth, beyondWinning, arrogance, learningAccess, ...SITE_POSTS];
 
 const slug = (p) => p.route.split("/").filter(Boolean).pop();
 const zhWords = (s) => s.replace(/\s/g, "").length;
@@ -126,10 +135,25 @@ function readingTime(p) {
   const zh = all.map((x) => zhWords(Z(x))).reduce((a, b) => a + b, 0);
   return { en: Math.max(1, Math.round(en / 230)), zh: Math.max(1, Math.round(zh / 420)) };
 }
-const DATE_ISO = { "November 28, 2026": "2026-11-28", "November 11, 2026": "2026-11-11", "November 6, 2026": "2026-11-06", "November 3, 2026": "2026-11-03", "September 17, 2026": "2026-09-17", "September 28, 2026": "2026-09-28", "September 30, 2026": "2026-09-30" };
+const DATE_ISO = { "November 30, 2026": "2026-11-30", "November 28, 2026": "2026-11-28", "November 11, 2026": "2026-11-11", "November 6, 2026": "2026-11-06", "November 3, 2026": "2026-11-03", "September 17, 2026": "2026-09-17", "September 28, 2026": "2026-09-28", "September 30, 2026": "2026-09-30" };
 
 // ---------------------------------------------------------------- covers and figures (design content)
 const COVERS = {
+  [MS.slug]: {
+    img: "stones.webp",
+    alt: ["Stepping stones crossing a clear, shallow woodland stream in late-afternoon sun. Before the old mossy stones, nearest the bank, someone has set a smaller slab of new granite, so the first stride is short enough too.", "午后斜阳里，一串踏石横过林间清浅的溪水。在长满青苔的旧石头前、离岸最近的地方，有人新放了一块较小的花岗岩石板，让第一步也迈得过去。"],
+    cap: ["The stream is the same for everyone. The first stone is set for whoever stands on the bank.", "溪水对谁都一样；第一块石头，是为站在岸边的那个人放的。"],
+  },
+  [CL.slug]: {
+    img: "vine.webp",
+    alt: ["A runner bean twining up a bamboo cane in soft morning backlight, the garden behind it blurred to light; its growing tip has already climbed past the cut end of the cane and reaches into open air.", "清晨柔和的逆光里，一株红花菜豆缠绕着竹竿向上爬，身后的园子虚成一片光斑；它的嫩梢已经越过竹竿的切口，伸进了空中。"],
+    cap: ["The cane ends here. That is not the same as knowing where the plant stops.", "竹竿到这里就结束了；这不等于知道植物会停在哪里。"],
+  },
+  [DK.slug]: {
+    img: "musicbox.webp",
+    alt: ["Close up, the open movement of a hand-cranked music box in winter window light: a brass cylinder studded with steel pins for one tune, and the steel comb whose teeth they pluck.", "近看一只打开的手摇八音盒机芯，冬日的窗光里：黄铜滚筒上排满为一首曲子钉好的钢针，旁边是被它们拨响的一排钢簧片。"],
+    cap: ["Every note is already written into the cylinder. It will play this tune perfectly, and never another.", "每一个音符都已经写进了滚筒。它能把这首曲子奏得分毫不差，却永远奏不出另一首。"],
+  },
   [WL.slug]: {
     img: "lens.webp",
     alt: ["A magnifying glass propped on a pebble over a fallen leaf on a garden stone, in dappled summer sun; through the lens the leaf’s fine network of veins opens up.", "夏日树荫下，一把放大镜斜搁在一块卵石上，悬在石板上的一片落叶之上；透过镜片，叶脉细密的网络一下子清楚起来。"],
@@ -414,6 +438,76 @@ FIGS[ST.slug] = [
             <p class="ps-q">${biP("span", "ps-k", "The question to ask first", "应该先回答的问题")}${biP("span", "ps-t", "What evidence would make me change my view?", "什么样的证据，能让我改变观点？")}</p>
           </div>`,
     cap: ["The pattern this section calls moving the goalposts. Written from the essay’s description, not quoted from real comments.", "本节所说的“移动球门”。根据文中的描述写成，不是真实评论的引文。"] },
+];
+FIGS[MS.slug] = [
+  { at: "after:0.0", body: `<ol class="descent">
+            ${[["Where the student is stuck", "学生卡住的地方", "Derivatives", "导数"],
+               ["One step back", "退一步", "Instantaneous rate of change", "瞬时变化率"],
+               ["Further back", "再退一步", "Average rate of change; the idea of a function", "平均变化率、函数关系"],
+               ["Where to start", "从这里开始", "Something they already understand", "他已经能够理解的部分"]].map(([ken, kzh, ven, vzh], i) => `<li${i === 3 ? ' class="now"' : ""}><span class="dc-k">${bi(esc(ken), esc(kzh))}</span><span class="dc-v">${bi(esc(ven), esc(vzh))}</span></li>`).join("")}
+          </ol>`,
+    cap: ["The breaking-down this section describes, for one student. Each step back is an idea the one above rests on, until it reaches ground they already stand on.", "本节描述的拆解，以一个学生为例。每退一步，都是上一层所依赖的概念，直到退到他已经站稳的地方。"] },
+  { at: "after:1.3", body: `<div class="reframe">
+            ${biP("p", "rf-h", "When dividing more finely does not help, change the representation", "继续细分不起作用时，换一种表征")}
+            <ul class="rf-list">${[["Symbols", "符号", "Pictures", "图像"],
+               ["An abstract relationship", "抽象关系", "Something that can be handled directly", "可以直接操作的对象"],
+               ["One line of explanation", "一条解释路径", "Another line of explanation", "另一条解释路径"]].map(([aen, azh, ben, bzh]) => `<li><span class="rf-from">${bi(esc(aen), esc(azh))}</span><span class="rf-to"><span class="rf-arrow" aria-hidden="true">→</span>${bi(esc(ben), esc(bzh))}</span></li>`).join("")}</ul>
+          </div>`,
+    cap: ["The three changes of representation this section names. The knowledge stays the same; the way in changes.", "本节提到的三种表征转换。知识没有变，变的是进入它的方式。"] },
+  { at: "after:3.1", body: `<div class="budget">
+            <p class="bg-eq" aria-hidden="true"><span>T</span><span class="bg-op">≤</span><span>L</span></p>
+            <dl class="bg-defs">
+              <div><dt>T</dt><dd>${bi("The shortest feasible time to master a goal", "掌握一个目标所需的最短可行时间")}</dd></div>
+              <div><dt>L</dt><dd>${bi("The time a person can devote to learning", "这个人能够投入的学习时间")}</dd></div>
+            </dl>
+            <p class="bg-foot">${bi("One necessary condition", "必要条件之一")}<span aria-hidden="true">·</span>${bi("Not a sufficient one", "不是充分条件")}</p>
+          </div>`,
+    cap: ["The condition in this section, written out. If T is greater than L, the goal may be reachable in principle and still not within the life a person actually has.", "本节的条件，写成式子。如果 T 大于 L，目标即便原则上可以达到，也不在这个人实际拥有的一生之内。"] },
+];
+FIGS[CL.slug] = [
+  { at: "after:3.0", body: `<table class="instruments">
+            <thead><tr><th scope="col">${bi("Technique", "技术")}</th><th scope="col">${bi("What it mainly shows", "能够提供的主要信息")}</th><th scope="col">${bi("What it cannot answer directly", "不能直接回答的问题")}</th></tr></thead>
+            <tbody>
+              ${[["EEG", "脑电图", "Electroencephalography", "EEG", "How the brain’s electrical activity changes over time", "神经电活动的时间变化", "Precise molecular changes across the whole brain", "精确的全脑分子变化"],
+                 ["fMRI", "功能磁共振", "Functional MRI", "fMRI", "Blood-oxygen signals linked to neural activity", "与神经活动相关的血氧信号", "How particular synapses or molecules encode knowledge", "具体突触或分子如何编码知识"],
+                 ["dMRI", "扩散磁共振", "Diffusion MRI", "dMRI", "Indirect information about tissue microstructure", "脑组织微结构的间接信息", "The full state of individual neural connections", "单个神经连接的完整状态"],
+                 ["MRS", "磁共振波谱", "Magnetic resonance spectroscopy", "MRS", "Concentrations of some metabolites", "部分代谢物的浓度信息", "The molecular state of the whole brain and how it changes", "全脑分子状态及其动态变化"],
+                 ["PET", "正电子发射断层成像", "Positron emission tomography", "PET", "The molecular target of a particular tracer, such as SV2A, a proxy for synaptic density (sources 5, 6)", "特定示踪剂对应的分子靶点，例如作为突触密度代理指标的 SV2A（资料 5、6）", "Every synapse, and every representation of knowledge", "全部突触和全部知识表征"]].map(([aen, azh, nen, nzh, sen, szh, cen, czh], i) => `<tr${i === 4 ? ' class="now"' : ""}><th scope="row"><span class="in-a">${bi(esc(aen), esc(azh))}</span><span class="in-n">${bi(esc(nen), esc(nzh))}</span></th><td>${bi(esc(sen), esc(szh))}</td><td class="in-no">${bi(esc(cen), esc(czh))}</td></tr>`).join("")}
+            </tbody>
+          </table>`,
+    cap: ["The tools this section compares. Each sees certain scales and certain targets; none of them reads off how much a person knows, or how much more they could learn.", "本节比较的几种工具。每一种只看得到特定的尺度和对象；没有一种能读出一个人懂多少，或者还能学会多少。"] },
+  { at: "after:4.2", body: `<div class="quad">
+            <span class="qd-c qd-c1" aria-hidden="true">${bi("Neural change detected", "检测到神经变化")}</span>
+            <span class="qd-c qd-c2" aria-hidden="true">${bi("No neural change detected", "未检测到神经变化")}</span>
+            <span class="qd-r qd-r1" aria-hidden="true">${bi("Learning improved", "学习表现改善")}</span>
+            <span class="qd-r qd-r2" aria-hidden="true">${bi("No clear improvement", "未明显改善")}</span>
+            <ol class="qd-list">
+              ${[["Improved · change detected", "改善 · 检测到变化", "Did the change cause the learning?", "变化是否对目标学习具有因果作用？"],
+                 ["Improved · no change detected", "改善 · 未检测到变化", "Did the measuring tools miss the scale that matters?", "测量工具是否遗漏了相关尺度？"],
+                 ["No clear improvement · change detected", "未明显改善 · 检测到变化", "Is it learning that has not yet shown, compensation, or a non-specific response?", "变化是否属于尚未体现的学习、补偿或非特异反应？"],
+                 ["No clear improvement · no change detected", "未明显改善 · 未检测到变化", "Is the method ineffective, the measurement too coarse, or is there a physiological constraint?", "是方法无效、测量不足，还是存在生理约束？"]].map(([ken, kzh, qen, qzh], i) => `<li${i === 3 ? ' class="now"' : ""}><span class="qd-k">${bi(esc(ken), esc(kzh))}</span><span class="qd-q">${bi(esc(qen), esc(qzh))}</span></li>`).join("")}
+            </ol>
+          </div>`,
+    cap: ["The four observations this section imagines, and the question each one leaves open. Only the last points towards a physiological limit, and even it does not prove one.", "本节设想的四种观察结果，以及每一种留下的问题。只有最后一种指向生理极限，而它也不足以证明极限存在。"] },
+];
+FIGS[DK.slug] = [
+  { at: "after:1.5", body: `<ol class="routes">
+            ${[["Sea slug (Aplysia) · 2018", "海兔 · 2018", "RNA from trained animals, injected into untrained ones", "受训个体的 RNA，注射进未受训个体", "A simple effect resembling long-term sensitisation", "一种类似长期敏化的简单效应", "Between individuals", "跨个体", "shown"],
+               ["Mouse · 2019", "小鼠 · 2019", "Optogenetic stimulation of one olfactory glomerulus, paired with a reward or aversion pathway", "光遗传学刺激一个嗅小球，与奖励或厌恶通路配对", "Approaching or avoiding one odour never met in training", "趋近或回避训练中从未出现的某种气味", "Within one animal", "同一个体内", "shown"],
+               ["Human · 2011", "人类 · 2011", "Decoded fMRI neurofeedback in early visual cortex", "早期视觉皮层的解码功能磁共振神经反馈", "Better discrimination of one orientation", "对某一朝向的辨别能力提高", "Within one person", "同一个体内", "shown"],
+               ["This essay", "本文", "Adjusting the brain’s physical state directly", "直接调整大脑的物理状态", "Abstract understanding that can explain, reason and transfer", "能够解释、推理和迁移的抽象理解", "Not shown by any study", "尚无任何研究实现", "asked"]].map(([wen, wzh, ren, rzh, fen, fzh, ten, tzh, cls]) => `<li class="ro-${cls}"><span class="ro-who">${bi(esc(wen), esc(wzh))}</span><span class="ro-k">${bi("Route", "路径")}</span><span class="ro-v">${bi(esc(ren), esc(rzh))}</span><span class="ro-k">${bi("What formed", "形成了什么")}</span><span class="ro-v ro-what">${bi(esc(fen), esc(fzh))}</span><span class="ro-tag">${bi(esc(ten), esc(tzh))}</span></li>`).join("")}
+          </ol>`,
+    cap: ["The three experiments in this section (sources 1, 3 and 4) beside the question the essay asks. The dashed row is a thought experiment; no study has done it.", "本节的三项实验（资料 1、3、4），与本文提出的问题并列。虚线那一行是思想实验，还没有任何研究做到。"] },
+  { at: "after:2.2", body: `<div class="strata">
+            <div class="sa-top">
+              ${biP("p", "sa-block", "Mathematics", "数学")}
+              ${biP("p", "sa-block", "Literature", "文学")}
+            </div>
+            <p class="sa-note sa-note-top">${biP("span", "sa-k", "Content: what was learned", "内容：学到了什么")}${biP("span", "sa-v", "Writing this in would be knowledge writing", "直接写入这一层，才是知识写入")}</p>
+            ${biP("p", "sa-base", "The same training method", "相同的训练方法")}
+            <p class="sa-note sa-note-base">${biP("span", "sa-k", "Mechanism: how learning happens", "机制：学习如何发生")}${biP("span", "sa-v", "Raising this would be learning-ability enhancement", "增强这一层，是学习能力增强")}</p>
+          </div>`,
+    cap: ["The two kinds of change this section separates, drawn on its own analogy: two models, one method. Copying the shared layer does not copy what sits on it. An illustration, not a model of the brain.", "本节区分的两类变化，画的是文中自己的比喻：两个模型，同一种训练方法。复制共同的那一层，并不能复制上面那一层。这是示意，不是大脑的模型。"] },
 ];
 // the pull quote goes after this section (skipped when it repeats the dek or a callout)
 const PULL_AFTER = { "when-learning-starts-to-feel-like-failure": "after:5.0", "the-classroom-does-not-need-30-robots": "end:0" };
