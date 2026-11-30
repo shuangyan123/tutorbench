@@ -16,7 +16,7 @@ export const MINIMAL_STEPS_ESSAY = {
     "description": "If we could find where a learner’s understanding starts and build up from there step by step, could knowledge that once seemed out of reach become reachable? Drawing on core systems of number, cognitive load theory, learning spaces and mastery learning, the essay sets out minimal cognitive steps as a working concept, tests teaching against the learners who find it hardest, and separates what is reachable in principle from what is reachable in a finite life.",
     "boundary": "This is an opinion essay, not a TutorBench result. “Minimal cognitive unit” and “minimal cognitive step” are the author’s working concepts, not established scientific theory. The research cited points to related lines of work; it does not show that anyone can learn anything, and it is not evidence for the effectiveness of any teaching method or product.",
     "intro": [
-      "There is a question I keep coming back to. If we could find the smallest point from which a person can begin to understand something, and build their understanding up from there step by step, could they come to learn knowledge they once could not understand at all, so long as it does not lie beyond what their brain can do?",
+      "If we could find the smallest point from which a person can begin to understand something, and build their understanding up from there step by step, could they come to learn knowledge they once could not understand at all, so long as it does not lie beyond what their brain can do?",
       "I don’t believe everyone can become Einstein, or that every learning goal can be reached within a single lifetime. What I want to ask is what education can still do for a person once we accept that human cognition and human lifetimes are both limited."
     ],
     "sections": [
@@ -84,7 +84,7 @@ export const MINIMAL_STEPS_ESSAY = {
     "description": "如果能找到一个人理解知识的起点，再一步步向上搭建，原本学不会的知识能否变得可以理解？从数量的核心系统、认知负荷理论、学习空间理论和掌握学习出发，讨论“最小认知阶梯”这一工作概念、以最困难的学习者检验教学的可达性，以及有限生命中的现实可达性。",
     "boundary": "本文是观点文章，不是 TutorBench 的评测结果。“最小认知单位”和“最小认知阶梯”是作者提出的工作概念，不是已被证实的科学理论；文中引用的研究说明相关的研究方向，不证明每个人都能学会任何知识，也不构成对任何教学方法或产品效果的实证结论。",
     "intro": [
-      "我一直在思考一个问题：如果我们能够找到一个人理解知识的最小起点，再从这个起点逐步向上构建认识，那么在没有超出其大脑能力边界的情况下，他是否有可能学会原本完全无法理解的知识？",
+      "如果我们能够找到一个人理解知识的最小起点，再从这个起点逐步向上构建认识，那么在没有超出其大脑能力边界的情况下，他是否有可能学会原本完全无法理解的知识？",
       "我并不认为每个人都能够成为爱因斯坦，也不认为任何学习目标都能够在人的一生中实现。我想讨论的是，在承认人类认知能力和生命时间有限的前提下，教育究竟还能够为一个人做些什么。"
     ],
     "sections": [
