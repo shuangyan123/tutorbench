@@ -242,8 +242,8 @@ test("public data and discovery files are unchanged by the redesign", async () =
   const limits = "measuring-cognitive-limits";
   const writing = "direct-knowledge-acquisition";
   const trio30 = [
-    { slug: steps, card: "essay-steps", cover: "stones", n: 1, sections: 5, sources: 5, title: "Where Did the Last Student Go?", zh: "最后一名哪里去了？",
-      dois: ["10.1016/j.tics.2004.05.002", "10.1007/s10648-019-09465-5"], links: [`../${arrogance}/#${arroganceSectionId(3)}`, `../${learn}/#${journalEssaySectionId(learn, 5)}`], figures: ["descent", "reframe", "budget"] },
+    { slug: steps, card: "essay-steps", cover: "stones", n: 1, sections: 5, sources: 7, title: "Where Did the Last Student Go?", zh: "最后一名哪里去了？",
+      dois: ["10.1016/j.tics.2004.05.002", "10.1080/00461526809528968", "10.1007/s10648-019-09465-5", "10.2307/j.ctvjf9vz4.11"], links: [`../${arrogance}/#${arroganceSectionId(3)}`, `../${learn}/#${journalEssaySectionId(learn, 5)}`], figures: ["descent", "reframe", "budget"] },
     { slug: limits, card: "essay-limits", cover: "vine", n: 2, sections: 6, sources: 7, title: "Can We Measure the Limits of Human Cognition?", zh: "人类的认知极限能否被测量？",
       dois: ["10.1073/pnas.1222154110", "10.1038/ncomms9453", "10.1523/JNEUROSCI.1750-23.2024"], links: [`../${steps}/`], figures: ["instruments", "quad"] },
     { slug: writing, card: "essay-writing", cover: "musicbox", n: 3, sections: 7, sources: 7, title: "What If Knowledge Could Be Written Directly into the Brain?", zh: "如果知识可以直接写入大脑",

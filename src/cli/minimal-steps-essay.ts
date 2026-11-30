@@ -29,7 +29,8 @@ export const MINIMAL_STEPS_ESSAY = {
           "Even understanding that one plus one makes two may involve telling separate objects apart, recognising a change in quantity, and linking quantities to symbols. If a necessary cognitive function is severely impaired and there is no other route that can stand in for it, dividing the mathematics ever more finely may not solve the problem.",
           "Developmental psychology is already studying these basic questions. Feigenson, Dehaene and Spelke (2004) describe two core systems for representing number: one that represents large quantities approximately, and one that tracks small numbers of individual objects precisely. In their account these systems underlie our basic intuitions about number and are the foundation for the more sophisticated numerical concepts only humans develop; on their own, they are not an understanding of exact whole numbers and arithmetic [1].",
           "In The Origin of Concepts (2009), Susan Carey discusses core cognition and conceptual bootstrapping (“Quinian bootstrapping”): how people use the representational resources they already have to build new conceptual systems with greater expressive power [2].",
-          "I call this hypothetical starting point a “minimal cognitive unit”, and the smallest effective increment that takes a learner from what they already understand to the next thing they can understand I call, provisionally, a “minimal cognitive step”. Both are working concepts for this essay. They do not mean that some indivisible particle of thought has been discovered, or that science has shown all knowledge can be acquired this way."
+          "I call this hypothetical starting point a “minimal cognitive unit”, and the smallest effective increment that takes a learner from what they already understand to the next thing they can understand I call, provisionally, a “minimal cognitive step”. Both are working concepts for this essay. They do not mean that some indivisible particle of thought has been discovered, or that science has shown all knowledge can be acquired this way.",
+          "Educational psychology has a long-standing version of this idea. Gagné (1968) proposed that a complex intellectual skill can be analysed into a “learning hierarchy” of simpler subordinate skills, and that learning a skill generally depends on having already mastered the skills beneath it [3]. The question behind the minimal cognitive step is how far down such a hierarchy has to go before it reaches something a particular learner can already do."
         ]
       },
       {
@@ -37,9 +38,9 @@ export const MINIMAL_STEPS_ESSAY = {
         "paragraphs": [
           "Someone who has mastered functions, trigonometric functions and the rules of differentiation does not need to re-understand every underlying detail of those ideas each time they differentiate a composite function.",
           "Learning may be not only accumulating knowledge but reorganising it. Several concepts already mastered can form a new cognitive chunk, and those chunks in turn become the basis for further learning.",
-          "Cognitive load theory holds that how many interacting elements of information a learner must handle at once depends both on the material and on the knowledge the learner already has, and that the right amount of instructional guidance changes as the learner becomes more expert [3].",
+          "Cognitive load theory holds that how many interacting elements of information a learner must handle at once depends both on the material and on the knowledge the learner already has, and that the right amount of instructional guidance changes as the learner becomes more expert [4].",
           "So the same idea may be a single step for one student and a dozen steps for another. More importantly, understanding complex relationships cannot always be achieved by dividing the separate elements ever more finely. Sometimes the representation has to change: symbols turned into pictures, an abstract relationship turned into something that can be handled directly, or a different line of explanation found.",
-          "Falmagne and Doignon’s theory of learning spaces offers a mathematical framework for describing states of knowledge and how they change step by step [4]. But reachability in a mathematical model follows from its definitions and axioms; it cannot be taken as proof that a real human brain can master any given piece of knowledge.",
+          "Falmagne and Doignon’s theory of learning spaces offers a mathematical framework for describing states of knowledge and how they change step by step. In it, the items a learner is ready to learn next, given what they already know, form the “outer fringe” of their current state of knowledge [5]. But reachability in a mathematical model follows from its definitions and axioms; it cannot be taken as proof that a real human brain can master any given piece of knowledge.",
           "The teaching I hope for is not a one-way staircase that everyone must climb in the same order, but a network of knowledge in which a path can be chosen from wherever the learner is now."
         ]
       },
@@ -48,8 +49,9 @@ export const MINIMAL_STEPS_ESSAY = {
         "paragraphs": [
           "If a system of teaching only works for the students in a class who already have a good foundation, those who fall behind have to bear the cost of filling in the prerequisites on their own. New material keeps being built on old material, so a gap in understanding that started small can keep growing.",
           "I would rather start from the students who most need help, and test whether a teaching system can find steps they are able to climb.",
+          "Vygotsky (1978) described something close to this as the “zone of proximal development”: the distance between what a learner can do on their own and what they can do with an adult’s guidance or together with more capable peers [6]. The steps worth building lie inside that zone, beyond what the student can yet do alone but within reach with the right help.",
           "Once those steps have been built, students who already have the prerequisites can skip the corresponding parts and go straight on to more advanced learning, instead of the whole class being held to the same pace.",
-          "This connects with Bloom’s mastery learning. Bloom (1968) built into instructional design the time a student needs to reach mastery, the quality of instruction and the time allowed for learning, and argued that most students, perhaps more than 90 per cent, can master what they are taught, rather than accepting that under fixed conditions of teaching a share of them will inevitably fail [5].",
+          "This connects with Bloom’s mastery learning. Bloom (1968) built into instructional design the time a student needs to reach mastery, the quality of instruction and the time allowed for learning, and argued that most students, perhaps more than 90 per cent, can master what they are taught, rather than accepting that under fixed conditions of teaching a share of them will inevitably fail [7].",
           "Still, the student ranked last is not necessarily the weakest in every area. One struggles with language, another with quantitative relationships, another with spatial representation. What we really need to cover is the different kinds of difficulty and the different starting points, not one person’s grades standing in for everyone.",
           "**Test whether education can reach the learners who find it hardest, without holding everyone else to their pace.**",
           "Minimal steps should be the level of detail a teaching system can offer when it is needed, not the grain at which everyone must learn."
@@ -97,7 +99,8 @@ export const MINIMAL_STEPS_ESSAY = {
           "即使是理解一加一等于二，也可能涉及区分不同物体、认识数量变化以及将数量与符号建立联系等活动。如果某个必要的认知功能受到严重损害，又没有可以替代它的路径，那么将数学知识继续拆分，未必能解决问题。",
           "发展心理学已经在研究这些基础问题。Feigenson、Dehaene 和 Spelke（2004）讨论了两种基础的数量表征系统：对较大数量的近似表征，以及对少量独立物体的精确追踪。在他们看来，这两个系统构成了人的基本数量直觉，也是人类独有的、更复杂的数量概念赖以形成的基础；但它们本身并不等于对精确整数和算术的完整理解〔资料1〕。",
           "Susan Carey 在《The Origin of Concepts》（2009）中讨论了核心认知与概念自举（Quinian bootstrapping），研究人类如何利用既有表征资源构建表达能力更强的新概念体系〔资料2〕。",
-          "我将这个设想中的基础认知起点称为“最小认知单位”，将学习者从既有认识过渡到下一项能够理解的认识所需的最小有效增量，暂称为“最小认知阶梯”。这两个名称是本文的工作概念，并不意味着已经发现了某种不可再分的思想粒子，也不意味着科学已经证明所有知识都能够按这种方式获得。"
+          "我将这个设想中的基础认知起点称为“最小认知单位”，将学习者从既有认识过渡到下一项能够理解的认识所需的最小有效增量，暂称为“最小认知阶梯”。这两个名称是本文的工作概念，并不意味着已经发现了某种不可再分的思想粒子，也不意味着科学已经证明所有知识都能够按这种方式获得。",
+          "教育心理学中早有相近的思路。Gagné（1968）提出，复杂的智力技能可以分解为由较简单的从属技能构成的“学习层级”，学会一项技能通常以掌握其下层技能为前提〔资料3〕。最小认知阶梯关心的是：这样的层级要往下分到哪里，才能接上某个学习者已经会的东西。"
         ]
       },
       {
@@ -105,9 +108,9 @@ export const MINIMAL_STEPS_ESSAY = {
         "paragraphs": [
           "一个已经掌握函数、三角函数和求导法则的人，在计算复合函数的导数时，不必每次都重新理解这些概念的全部底层细节。",
           "学习的过程可能不仅是积累知识，也是重新组织知识。已经掌握的多个概念可以形成新的认知组块，而这些组块又能成为进一步学习的基础。",
-          "认知负荷理论指出，学习者需要同时处理多少相互作用的信息元素，既取决于内容本身，也取决于学习者已有的知识结构；恰当的教学指导也应随着学习者熟练程度发生变化〔资料3〕。",
+          "认知负荷理论指出，学习者需要同时处理多少相互作用的信息元素，既取决于内容本身，也取决于学习者已有的知识结构；恰当的教学指导也应随着学习者熟练程度发生变化〔资料4〕。",
           "这意味着，同一个知识点对某个学生只需要跨越一步，对另一个学生却可能需要十几个步骤。更重要的是，理解复杂关系并不总能通过继续细分单独的知识元素实现。有时需要改变表征：将符号转化成图像、将抽象关系转化成可以直接操作的对象，或者寻找另一条解释路径。",
-          "Falmagne 与 Doignon 的学习空间理论（Learning Spaces）提供了一种可以描述知识状态及其逐步变化的数学框架〔资料4〕。但数学模型中的可达性来自其定义与公理，不能直接被视为现实人脑能够掌握任意知识的证明。",
+          "Falmagne 与 Doignon 的学习空间理论（Learning Spaces）提供了一种可以描述知识状态及其逐步变化的数学框架。在这一框架中，学习者在已有知识基础上下一步可以学习的内容，构成其当前知识状态的“外缘”〔资料5〕。但数学模型中的可达性来自其定义与公理，不能直接被视为现实人脑能够掌握任意知识的证明。",
           "我希望的教学，不是一条所有人必须按顺序走完的单向阶梯，而是一张能够根据学习者当前状态选择路径的知识网络。"
         ]
       },
@@ -116,8 +119,9 @@ export const MINIMAL_STEPS_ESSAY = {
         "paragraphs": [
           "如果某种教学体系只适用于班级中基础较好的学生，那么没有跟上的学生就需要独自承担补足前置知识的成本。新的教学内容不断建立在旧内容之上，最初很小的理解缺口就可能不断累积。",
           "我更希望从最需要帮助的学生出发，验证教学体系能否找到他可以跨越的阶梯。",
+          "Vygotsky（1978）提出的“最近发展区”与此相近：它指学习者独立解决问题所达到的水平，与在成人指导下或同更有能力的同伴合作时所能达到的水平之间的距离〔资料6〕。值得搭建的阶梯就落在这个区间里：学生暂时还不能独自跨过，但在恰当的帮助下能够跨过。",
           "如果这些阶梯已经构建起来，那么对于掌握了前置知识的学生，我们可以让他们跳过相应部分，直接进入更高层次的学习，而不是要求全班维持相同进度。",
-          "这与布鲁姆的掌握学习理论存在联系。Bloom（1968）把学生达到掌握所需的时间、教学质量和允许的学习时间等因素纳入教学设计，认为大多数学生（他估计可能超过九成）都能够掌握所教的内容，而不是简单接受固定教学条件下必然有一部分学生学不会〔资料5〕。",
+          "这与布鲁姆的掌握学习理论存在联系。Bloom（1968）把学生达到掌握所需的时间、教学质量和允许的学习时间等因素纳入教学设计，认为大多数学生（他估计可能超过九成）都能够掌握所教的内容，而不是简单接受固定教学条件下必然有一部分学生学不会〔资料7〕。",
           "不过，成绩排名最后的学生不一定在每个领域都是最弱的。有人困难在语言，有人困难在数量关系，有人困难在空间表征。因此，我们真正需要覆盖的是不同类型的认知困难与起点，而不是以一个人的成绩代表所有人。",
           "**以最困难的学习者检验教育的可达性，却不以他们的学习速度限制其他人。**",
           "最小阶梯应当是教学系统必要时能够提供的精细程度，而不是每个人都必须经历的学习粒度。"
@@ -158,6 +162,11 @@ export const MINIMAL_STEPS_ESSAY = {
       "url": "https://doi.org/10.1093/acprof:oso/9780195367638.001.0001"
     },
     {
+      "en": "Gagné (1968), Educational Psychologist 6(1), 1–9: Learning hierarchies",
+      "zh": "Gagné（1968），《教育心理学家》6(1)，1–9：Learning Hierarchies（学习层级）",
+      "url": "https://doi.org/10.1080/00461526809528968"
+    },
+    {
       "en": "Sweller, van Merriënboer & Paas (2019), Educational Psychology Review 31(2), 261–292: Cognitive architecture and instructional design: 20 years later",
       "zh": "Sweller、van Merriënboer & Paas（2019），《教育心理学评论》31(2)，261–292：Cognitive Architecture and Instructional Design: 20 Years Later（认知架构与教学设计：二十年后）",
       "url": "https://doi.org/10.1007/s10648-019-09465-5"
@@ -166,6 +175,11 @@ export const MINIMAL_STEPS_ESSAY = {
       "en": "Falmagne & Doignon (2011), Learning Spaces: Interdisciplinary Applied Mathematics, Springer",
       "zh": "Falmagne & Doignon（2011），Learning Spaces: Interdisciplinary Applied Mathematics（《学习空间》），Springer",
       "url": "https://doi.org/10.1007/978-3-642-01039-2"
+    },
+    {
+      "en": "Vygotsky (1978), Mind in Society: The Development of Higher Psychological Processes, Harvard University Press, 79–91: Interaction between learning and development",
+      "zh": "Vygotsky（1978），Mind in Society（《社会中的心智》），哈佛大学出版社，79–91：Interaction between Learning and Development（学习与发展的相互作用）",
+      "url": "https://doi.org/10.2307/j.ctvjf9vz4.11"
     },
     {
       "en": "Bloom (1968), Evaluation Comment 1(2): Learning for mastery (ERIC ED053419)",
