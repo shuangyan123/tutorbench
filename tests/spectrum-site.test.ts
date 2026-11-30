@@ -242,7 +242,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
   const limits = "measuring-cognitive-limits";
   const writing = "direct-knowledge-acquisition";
   const trio30 = [
-    { slug: steps, card: "essay-steps", cover: "stones", n: 1, sections: 5, sources: 5, title: "Minimal Cognitive Steps: Education Should Not Give Up on the Last Student", zh: "最小认知阶梯：教育不应该放弃最后一名学生",
+    { slug: steps, card: "essay-steps", cover: "stones", n: 1, sections: 5, sources: 5, title: "Where Did the Last Student Go?", zh: "最后一名哪里去了？",
       dois: ["10.1016/j.tics.2004.05.002", "10.1007/s10648-019-09465-5"], links: [`../${arrogance}/#${arroganceSectionId(3)}`, `../${learn}/#${journalEssaySectionId(learn, 5)}`], figures: ["descent", "reframe", "budget"] },
     { slug: limits, card: "essay-limits", cover: "vine", n: 2, sections: 6, sources: 7, title: "Can We Measure the Limits of Human Cognition?", zh: "人类的认知极限能否被测量？",
       dois: ["10.1073/pnas.1222154110", "10.1038/ncomms9453", "10.1523/JNEUROSCI.1750-23.2024"], links: [`../${steps}/`], figures: ["instruments", "quad"] },

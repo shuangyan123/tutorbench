@@ -1,6 +1,6 @@
 /**
- * Journal essay "Minimal Cognitive Steps: Education Should Not Give Up on the Last Student"
- * (最小认知阶梯：教育不应该放弃最后一名学生), 2026-11-30.
+ * Journal essay "Where Did the Last Student Go?"
+ * (最后一名哪里去了？), 2026-11-30.
  * Editorial argument, not TutorBench benchmark evidence. The Chinese is the original; the English is a
  * parallel translation with the same paragraphs, so the two languages line up one to one.
  * **…** marks emphasis; [n] (English) and 〔资料n〕 (Chinese) cite source n; [text](slug) links another
@@ -11,7 +11,7 @@ export const MINIMAL_STEPS_ESSAY = {
   "slug": "minimal-cognitive-steps",
   "published": "2026-11-30",
   "en": {
-    "title": "Minimal Cognitive Steps: Education Should Not Give Up on the Last Student",
+    "title": "Where Did the Last Student Go?",
     "dek": "If we accept that human cognition and a human lifetime are both limited, what can education still do for a person?",
     "description": "If we could find where a learner’s understanding starts and build up from there step by step, could knowledge that once seemed out of reach become reachable? Drawing on core systems of number, cognitive load theory, learning spaces and mastery learning, the essay sets out minimal cognitive steps as a working concept, tests teaching against the learners who find it hardest, and separates what is reachable in principle from what is reachable in a finite life.",
     "boundary": "This is an opinion essay, not a TutorBench result. “Minimal cognitive unit” and “minimal cognitive step” are the author’s working concepts, not established scientific theory. The research cited points to related lines of work; it does not show that anyone can learn anything, and it is not evidence for the effectiveness of any teaching method or product.",
@@ -79,7 +79,7 @@ export const MINIMAL_STEPS_ESSAY = {
     ]
   },
   "zh": {
-    "title": "最小认知阶梯：教育不应该放弃最后一名学生",
+    "title": "最后一名哪里去了？",
     "dek": "在承认人的认知能力和生命时间都有限的前提下，教育还能为一个人做些什么？",
     "description": "如果能找到一个人理解知识的起点，再一步步向上搭建，原本学不会的知识能否变得可以理解？从数量的核心系统、认知负荷理论、学习空间理论和掌握学习出发，讨论“最小认知阶梯”这一工作概念、以最困难的学习者检验教学的可达性，以及有限生命中的现实可达性。",
     "boundary": "本文是观点文章，不是 TutorBench 的评测结果。“最小认知单位”和“最小认知阶梯”是作者提出的工作概念，不是已被证实的科学理论；文中引用的研究说明相关的研究方向，不证明每个人都能学会任何知识，也不构成对任何教学方法或产品效果的实证结论。",
