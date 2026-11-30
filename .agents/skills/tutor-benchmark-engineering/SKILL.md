@@ -376,9 +376,11 @@ the action, do not ask again:
   production/external consequences;
 - product-direction choices or benchmark methodology/scoring-policy changes that were
   not already clearly included in the authorized task scope;
-- any change to the text of the Teachometry Charter (`CHARTER.zh-CN.md`, `CHARTER.md`),
-  its version or its status, which also needs the founder's explicit approval (fixing a
-  link or the "About this document" apparatus is ordinary documentation work).
+- any change to the text of the Teachometry Charter (`CHARTER.md`, `CHARTER.zh-CN.md`),
+  including its normative notes, its draft number, revision date or status, which also
+  needs the founder's explicit approval and never carries a pre-filled approval date
+  (fixing a link, the repository-specific paragraphs of "About this document", or the
+  page's layout and styling is ordinary documentation work).
 
 If an explicit-approval action is required but not authorized, stop at
 **EXPLICIT APPROVAL REQUIRED** with the safe completed evidence; do not perform the

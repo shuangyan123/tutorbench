@@ -7,7 +7,12 @@
 // The page is a document, not an essay or a cover: no picture, no cards, no icons, no motion. A title
 // page with the document's facts, a table of contents, then one row per section: the numeral and title
 // in a margin that stays beside the text while it is read, the text in one comfortable column. The
-// closing lines, then the version and revision history.
+// closing lines, the Charter's notes, then the revision history.
+//
+// While the Charter is a draft the page says so, with its draft number, in the kicker and the facts.
+// Once the founder approves it (status "Approved" in the files) the page drops the draft number and
+// status and gives only the dates of approval and of the latest revision: the record stays in the
+// revision history at the foot of the page.
 // usage (from the repo root, after `npm run build`):
 //   node website/prototypes/spectrum/tools/build-charter.mjs
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -15,7 +20,7 @@ import process from "node:process";
 import { join } from "node:path";
 import { PROTO, REPO, esc, bi, biP, frame } from "./site-kit.mjs";
 
-const { parseCharter, assertCharterEditionsAligned, CHARTER_FILES } = await import(join(REPO, "dist/src/site/charter.js"));
+const { parseCharter, assertCharterEditionsAligned, isCharterApproved, CHARTER_FILES } = await import(join(REPO, "dist/src/site/charter.js"));
 const { CHARTER_PAGE } = await import(join(REPO, "dist/src/site/pages/charter.js"));
 const { SITE_GITHUB_URL } = await import(join(REPO, "dist/src/site/html.js"));
 
@@ -29,6 +34,8 @@ const dateEn = (iso) => { const [y, m, d] = iso.split("-").map(Number); return `
 const dateZh = (iso) => { const [y, m, d] = iso.split("-").map(Number); return `${y} 年 ${m} 月 ${d} 日`; };
 const OUT_ARROW = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5"/></svg>`;
 const status = [en.revisions[0].status, zh.revisions[0].status];
+const approved = isCharterApproved(en);
+const time = (iso) => `<time datetime="${esc(iso)}">${bi(esc(dateEn(iso)), esc(dateZh(iso)))}</time>`;
 
 /** one section: the margin (numeral, title, anchor) and the text */
 function section(e, z) {
@@ -67,20 +74,43 @@ const lines = (stanza) => stanza.map(esc).join("<br>");
 
 const revisions = en.revisions.map((r, i) => {
   const rz = zh.revisions[i];
-  return `<tr><th scope="row">v${esc(r.version)}</th><td>${bi(esc(dateEn(r.date)), esc(dateZh(r.date)))}</td><td>${bi(esc(r.status), esc(rz.status))}</td><td>${bi(esc(r.change), esc(rz.change))}</td></tr>`;
+  return `<tr><th scope="row">${r.version === undefined ? "—" : `v${esc(r.version)}`}</th><td>${time(r.date)}</td><td>${bi(esc(r.status), esc(rz.status))}</td><td>${bi(esc(r.change), esc(rz.change))}</td></tr>`;
 }).join("\n            ");
+
+// the notes are part of the Charter's text: titles and words from the files, links as the files give them
+const inline = (note) => note.parts.map((part) => (part.href === undefined
+  ? esc(part.text)
+  : `<a${note.id === "license" ? ' rel="license"' : ""} href="${esc(part.href)}">${esc(part.text)}</a>`)).join("");
+const notes = en.notes.map((note, i) => {
+  const nz = zh.notes[i];
+  return `<div class="ch-note" id="note-${esc(note.id)}"><dt>${bi(esc(note.title), esc(nz.title))}</dt><dd>${biP("p", "", inline(note), inline(nz))}</dd></div>`;
+}).join("\n          ");
+
+// the facts under the title: a draft's number and status; once approved, its dates
+const LANGUAGES = bi("Drafted in Chinese. The English and Chinese texts are equally authoritative.", "最初以中文起草。中英文正式文本具有同等规范地位。");
+const approvals = en.revisions.filter((r) => r.version === undefined);
+const facts = approved
+  ? [
+    [bi("Approved", "批准"), `${time(approvals.at(-1).date)} <a href="#history">${bi("Revision history", "修订历史")}</a>`],
+    ...(approvals.length > 1 ? [[bi("Last revised", "最近修订"), time(en.date)]] : []),
+    [bi("Languages", "语言"), `${LANGUAGES} <a href="#note-languages">${bi("About the editions", "关于两版")}</a>`],
+  ]
+  : [
+    [bi("Draft", "草案"), `<span class="ch-v">v${esc(en.version)}</span> <a href="#history">${bi("Revision history", "修订历史")}</a>`],
+    [bi("Status", "状态"), bi(`${esc(status[0])}. Not yet formally approved.`, `${esc(status[1])}，尚未正式批准。`)],
+    [bi("Dated", "日期"), time(en.date)],
+    [bi("Languages", "语言"), `${LANGUAGES} <a href="#note-languages">${bi("About the editions", "关于两版")}</a>`],
+  ];
+const kicker = approved ? "" : `<span>${bi(esc(status[0]), esc(status[1]))} · <span class="ch-v">v${esc(en.version)}</span></span>`;
 
 const body = `<main id="main" class="ch">
   <header class="ch-head">
     <div class="wrap">
-      <p class="essay-meta kicker"><span class="issue">${bi("Charter", "宪章")}</span><span class="rule" aria-hidden="true"></span><span>${bi(esc(status[0]), esc(status[1]))} · <span class="ch-v">v${esc(en.version)}</span></span></p>
+      <p class="essay-meta kicker"><span class="issue">${bi("Charter", "宪章")}</span><span class="rule" aria-hidden="true"></span>${kicker}</p>
       <h1 class="ch-title" id="charter-title">${bi(esc(en.title).replace(/ Charter$/u, " <em>Charter</em>"), esc(zh.title).replace(/ 宪章$/u, " <em>宪章</em>"))}</h1>
       <p class="zh ch-alt" lang="en">${esc(zh.alternateTitle)}</p>
-      <dl class="ch-ledger">
-        <div><dt>${bi("Version", "版本")}</dt><dd>v${esc(en.version)} <a href="#history">${bi("Revision history", "修订历史")}</a></dd></div>
-        <div><dt>${bi("Status", "状态")}</dt><dd>${bi(`${esc(status[0])}. Not yet formally approved.`, `${esc(status[1])}，尚未正式批准。`)}</dd></div>
-        <div><dt>${bi("Dated", "日期")}</dt><dd>${bi(esc(dateEn(en.date)), esc(dateZh(zh.date)))}</dd></div>
-        <div><dt>${bi("Text", "文本")}</dt><dd>${bi("Drafted in Chinese. This English text is a translation, kept paragraph for paragraph.", "以中文起草，为本宪章原文；另有逐段对应的英文译本。")}</dd></div>
+      <dl class="ch-ledger${facts.length === 4 ? "" : ` ch-ledger-${facts.length}`}">
+        ${facts.map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`).join("\n        ")}
       </dl>
     </div>
   </header>
@@ -101,14 +131,28 @@ const body = `<main id="main" class="ch">
     </footer>
   </article>
 
-  <section class="wrap" id="history" aria-labelledby="charter-history-title">
+  <section class="wrap" id="notes" aria-labelledby="charter-notes-title">
    <div class="ch-doc">
     <div class="ch-rail">
       <p class="kicker">${bi("About this document", "关于本文件")}</p>
-      <h2 class="ch-h" id="charter-history-title"><span class="ch-t">${bi("Version and revision history", "版本与修订历史")}</span></h2>
+      <h2 class="ch-h" id="charter-notes-title"><span class="ch-t">${bi("Notes", "说明")}</span></h2>
     </div>
     <div class="ch-doc-text">
-      <div class="ch-table" role="region" tabindex="0" data-aria-label-en="Revision history" data-aria-label-zh="修订历史" aria-label="Revision history">
+      <dl class="ch-notes">
+          ${notes}
+      </dl>
+    </div>
+   </div>
+  </section>
+
+  <section class="wrap" id="history" aria-labelledby="charter-history-title">
+   <div class="ch-doc ch-doc-next">
+    <div class="ch-rail">
+      <p class="kicker">${bi("About this document", "关于本文件")}</p>
+      <h2 class="ch-h" id="charter-history-title"><span class="ch-t">${bi("Revision history", "修订历史")}</span></h2>
+    </div>
+    <div class="ch-doc-text">
+      <div class="ch-table" role="region" tabindex="0" data-aria-label-en="Table of revisions" data-aria-label-zh="修订记录表" aria-label="Table of revisions">
         <table class="ch-revs">
           <thead><tr><th scope="col">${bi("Version", "版本")}</th><th scope="col">${bi("Date", "日期")}</th><th scope="col">${bi("Status", "状态")}</th><th scope="col">${bi("Change", "说明")}</th></tr></thead>
           <tbody>
@@ -117,7 +161,7 @@ const body = `<main id="main" class="ch">
         </table>
       </div>
       ${biP("p", "", "The Charter applies to Teachometry as a whole, TutorBench included. It does not set scoring weights, evaluation algorithms or teaching strategies, and publishing it changed no case, rubric, Judge or result.", "宪章适用于 Teachometry 整体，TutorBench 也在其中。它不设定评分权重、评测算法或教学策略；发布宪章没有改变任何案例、评分标准、Judge 或结果。")}
-      ${biP("p", "", "Both editions are kept in the repository and change together: each change gets a new version and a line in this history, so earlier wording is never lost. A difference in meaning between the two editions is an error; please tell us.", "两个版本都保存在代码仓库中，并同时修改：每次修改都有新的版本号，并在这份历史中记一行，此前的措辞不会丢失。两版之间如有意义差异，属于错误，欢迎告诉我们。")}
+      ${biP("p", "", "Both editions are kept in the repository and change together, each change with a row in this history, so earlier wording is never lost. Drafts are numbered v0.x; once approved, the Charter is identified by the dates of its approval and revisions. If you find a difference in meaning between the two editions, please tell us.", "两个版本都保存在代码仓库中，并同时修改；每次修改都在这份历史中记一行，此前的措辞不会丢失。草案以 v0.x 编号；正式批准后，宪章以批准及各次修订的日期标识。发现两版之间的意义差异，欢迎告诉我们。")}
       <ul class="ch-src">
         <li><a href="${blob(CHARTER_FILES.en)}" rel="noreferrer"><span>${bi("English edition", "英文版")}</span> <code>${CHARTER_FILES.en}</code> ${OUT_ARROW}</a></li>
         <li><a href="${blob(CHARTER_FILES["zh-CN"])}" rel="noreferrer"><span>${bi("Chinese edition", "中文版")}</span> <code>${CHARTER_FILES["zh-CN"]}</code> ${OUT_ARROW}</a></li>
@@ -133,4 +177,4 @@ const body = `<main id="main" class="ch">
 const out = join(PROTO, "charter/index.html");
 mkdirSync(join(out, ".."), { recursive: true });
 writeFileSync(out, frame({ prefix: "../", title: CHARTER_PAGE.title, titleZh: zh.title, description: CHARTER_PAGE.description, body, current: "charter", css: ["journal.css", "charter.css"] }));
-process.stdout.write(`charter: v${en.version}, ${en.sections.length} sections\n`);
+process.stdout.write(`charter: ${approved ? `approved, ${en.date}` : `draft v${en.version}`}, ${en.sections.length} sections, ${en.notes.length} notes\n`);

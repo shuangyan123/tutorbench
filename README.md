@@ -35,7 +35,8 @@ The T1 trajectory mark above belongs to TutorBench only; its usage rules are in
 The principles Teachometry proposes for its research, evaluation, products and
 partnerships, TutorBench included, are set out in the
 [Teachometry Charter](CHARTER.md) ([中文](CHARTER.zh-CN.md)), currently a
-founding draft (v0.3.0) that has not yet been formally approved.
+founding draft that has not yet been formally approved. Its English and Chinese
+texts are equally authoritative.
 
 ## Why it exists
 

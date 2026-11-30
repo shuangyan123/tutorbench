@@ -5,12 +5,23 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildWebsite } from "../src/cli/website-build.js";
-import { assertCharterEditionsAligned, CHARTER_FILES, charterTexts, parseCharter, type CharterDocument } from "../src/site/charter.js";
+import {
+  assertCharterEditionsAligned,
+  CHARTER_FILES,
+  charterNoteText,
+  charterRevisionId,
+  charterTexts,
+  isCharterApproved,
+  parseCharter,
+  type CharterDocument,
+} from "../src/site/charter.js";
 
 // The Teachometry Charter is kept as two editions at the repository root: the founder's Chinese text
 // (CHARTER.zh-CN.md) and its English translation (CHARTER.md). Both are read by the website, so the
 // /charter/ pages cannot say anything the files do not. These checks keep the editions aligned, keep
-// the founding text from changing without a new version, and keep the pages in step with the files.
+// the text from changing without a new draft number or revision date, and keep the pages in step with
+// the files. They check structure and integrity only: whether the two editions say the same thing is a
+// matter for human review (the Charter's note on automated checks says so).
 
 const repository = process.cwd();
 const read = (path: string): Promise<string> => readFile(join(repository, path), "utf8");
@@ -21,21 +32,30 @@ const editions = async (): Promise<{ en: CharterDocument; zh: CharterDocument }>
 
 const SECTION_IDS = ["mission", "flourishing", "accessibility", "global", "integrity", "openness", "independence", "competition", "accountability", "conflicts", "governance"];
 
-// One fingerprint per edition of each version. Changing a word of the Charter (a title, a paragraph, an
-// item, the closing) changes its fingerprint: that change belongs in a new version with its own row in
-// both revision histories, approved as the Charter's Governance and Amendment section requires, and
-// only then a new line here. Never update a fingerprint to make an edit of the current version pass.
+// One fingerprint per edition of each text in the revision history, keyed by its identity: "v0.x.y" for
+// a draft, the ISO date of approval or revision once the Charter is approved. Changing a word of the
+// Charter (a title, a paragraph, an item, the closing, a normative note) changes its fingerprint: that
+// change belongs in a new draft number or revision date with its own row in both revision histories,
+// approved as the Charter requires, and only then a new entry here. Entries are only ever added: an
+// earlier entry is the record of an earlier text. Never update a fingerprint to make an edit pass.
 const FINGERPRINTS: Record<string, { en: string; "zh-CN": string }> = {
-  "0.3.0": {
+  "v0.3.0": {
     en: "16da1124d23d7fc72575ef6db28acf3a98c35df9342c79e3969e77348cb39edf",
     "zh-CN": "b103c1fb50fd1e9247b9813a8451c311cafc67b642205777ae1adf8543d4c2c7",
   },
+  "v0.4.0": {
+    en: "4d108612cdf94036e087bc3ca6c2ff5fc4c9592f127487f6def6f19472ad88c2",
+    "zh-CN": "5013448cd6cf591d307d8e47e66c9686a435d9a7497b63447dc8f30928b686bd",
+  },
 };
 
+// the notes join the fingerprint only when a text has them, so the v0.3.0 entries (from before the
+// notes existed) still verify against that text in the repository's history
 function fingerprint(document: CharterDocument): string {
   const text = JSON.stringify([
     document.sections.map((section) => [section.id, section.numeral ?? null, section.title, section.blocks]),
     document.closing,
+    ...(document.notes.length === 0 ? [] : [document.notes.map((note) => [note.id, note.title, note.parts])]),
   ]);
   return createHash("sha256").update(text).digest("hex");
 }
@@ -47,7 +67,7 @@ test("the two editions parse, align, and name the same version, status and date"
   assert.equal(zh.language, "zh-CN");
   assert.equal(en.title, "The Teachometry Charter");
   assert.equal(zh.title, "Teachometry 宪章");
-  assert.equal(en.version, "0.3.0");
+  assert.equal(charterRevisionId(en), "v0.4.0");
   assert.equal(en.status, "Founding Draft");
   assert.equal(en.date, "2026-11-30");
   assert.deepEqual(en.sections.map((section) => section.id), SECTION_IDS);
@@ -58,26 +78,48 @@ test("the two editions parse, align, and name the same version, status and date"
   assert.deepEqual(en.revisions.map((revision) => revision.version), zh.revisions.map((revision) => revision.version));
 });
 
-test("the founding text does not change without a new version", async () => {
+test("the Charter's text does not change without a new draft number or revision date", async () => {
   const { en, zh } = await editions();
-  const expected = FINGERPRINTS[en.version];
-  assert.ok(expected, `v${en.version} has no fingerprint: a new version needs one (see the comment above FINGERPRINTS)`);
-  assert.equal(fingerprint(en), expected.en, `CHARTER.md changed inside v${en.version}`);
-  assert.equal(fingerprint(zh), expected["zh-CN"], `CHARTER.zh-CN.md changed inside v${en.version}`);
+  const id = charterRevisionId(en);
+  const expected = FINGERPRINTS[id];
+  assert.ok(expected, `${id} has no fingerprint: a new text needs one (see the comment above FINGERPRINTS)`);
+  assert.equal(fingerprint(en), expected.en, `CHARTER.md changed inside ${id}`);
+  assert.equal(fingerprint(zh), expected["zh-CN"], `CHARTER.zh-CN.md changed inside ${id}`);
+  // every text the history records has its fingerprint here, and nothing else does
+  assert.deepEqual(Object.keys(FINGERPRINTS).sort(), en.revisions.map(charterRevisionId).sort(), "FINGERPRINTS and the revision history list different texts");
 });
 
-test("the Charter says it is a draft and adds no claim the founder did not make", async () => {
-  for (const file of [CHARTER_FILES.en, CHARTER_FILES["zh-CN"]]) {
+test("a draft says it is a draft; the Charter adds no claim the founder did not make", async () => {
+  const { en, zh } = await editions();
+  for (const [file, edition] of [[CHARTER_FILES.en, en], [CHARTER_FILES["zh-CN"], zh]] as const) {
     const text = await read(file);
-    assert.match(text, /not yet formally approved|尚未正式批准/u, `${file} must say it is not yet approved`);
+    if (isCharterApproved(edition)) {
+      assert.doesNotMatch(text, /not yet formally approved|尚未正式批准/u, `${file} is approved and must not call itself a draft`);
+    } else {
+      assert.match(text, /not yet formally approved|尚未正式批准/u, `${file} must say it is not yet approved`);
+    }
     assert.match(text, /founder's explicit authorization|创始人明确授权/u, `${file} must say approval needs the founder`);
   }
-  const { en } = await editions();
-  const english = charterTexts(en).join("\n");
+  const english = [...charterTexts(en), ...en.notes.map(charterNoteText)].join("\n");
   // the founder's text sets no scoring weight, claims no proven learning gain and no legal force
   assert.doesNotMatch(english, /\bweight(?:ed|s)?\b.*\blearners?\b/iu);
   assert.doesNotMatch(english, /\b(?:proven|demonstrated) (?:to )?(?:improve|raise|increase)/iu);
   assert.doesNotMatch(english, /legally binding|binding on/iu);
+});
+
+test("the notes carry the founder's decisions on languages, independence, amendment, license and legal status", async () => {
+  const { en, zh } = await editions();
+  assert.deepEqual(en.notes.map((note) => note.id), ["languages", "research-independence", "amendment", "major-amendments", "dates", "automated-checks", "license", "legal-status"]);
+  const note = (edition: CharterDocument, id: string): string => charterNoteText(edition.notes.find((item) => item.id === id) ?? assert.fail(`no note ${id}`));
+  // English-first, not English-only: the two texts are equally authoritative
+  assert.match(note(en, "languages"), /equally authoritative/u);
+  assert.match(note(zh, "languages"), /同等规范地位/u);
+  assert.match(note(zh, "legal-status"), /不构成法律合同/u);
+  assert.match(note(en, "legal-status"), /not in itself a legal contract/u);
+  for (const edition of [en, zh]) {
+    const license = edition.notes.find((item) => item.id === "license");
+    assert.deepEqual(license?.parts.filter((part) => part.href !== undefined), [{ text: "CC BY 4.0", href: "https://creativecommons.org/licenses/by/4.0/" }]);
+  }
 });
 
 test("the parser refuses a Charter it cannot read exactly", async () => {
@@ -87,10 +129,32 @@ test("the parser refuses a Charter it cannot read exactly", async () => {
     ["markup inside the text", source.replace("Evidence should take precedence over authority", "Evidence should take **precedence** over authority"), /markup in .*integrity/u],
     ["a paragraph broken over two lines", source.replace("Evidence should take precedence over authority, and", "Evidence should take precedence over authority,\nand"), /spans two lines/u],
     ["a repeated anchor", source.replace('<!-- section id="openness" -->', '<!-- section id="integrity" -->'), /section id integrity repeats/u],
-    ["a version with no revision row", source.replace('version="0.3.0"', 'version="0.3.1"'), /does not name v0\.3\.1|is not this version/u],
+    ["a draft number with no revision row", source.replace(/version="(\d+)\.(\d+)\.(\d+)"/u, 'version="$1.$2.99"'), /does not name v0\.\d+\.99|is not this text/u],
     ["no closing lines", source.replace(/<!-- closing -->[\s\S]*?<!-- charter:end -->/u, "<!-- charter:end -->"), /no closing lines/u],
+    ["a draft numbered like a software release", source.replace(/version="[^"]+"/u, 'version="1.0.0"'), /needs a v0\.x number/u],
+    ["an approved Charter with a version number", source.replace('status="Founding Draft"', 'status="Approved"'), /has no version number/u],
+    ["markup in a note", source.replace("is not in itself a legal contract", "is not in itself a **legal** contract"), /markup in note legal-status/u],
+    ["a link that is not https", source.replace("(https://creativecommons.org/licenses/by/4.0/)", "(http://creativecommons.org/licenses/by/4.0/)"), /markup in note license/u],
+    ["a repeated note", source.replace('<!-- note id="dates" -->', '<!-- note id="amendment" -->'), /note id amendment repeats/u],
   ];
   for (const [name, markdown, error] of broken) assert.throws(() => parseCharter(markdown), error, name);
+});
+
+test("once approved, the Charter is identified by its dates, not by a version number", async () => {
+  const source = await read(CHARTER_FILES.en);
+  // a made-up approval, for the parser only: the real approval date is the founder's to record
+  const approved = source
+    .replace(/<!-- charter version="[^"]+" status="[^"]+" date="[^"]+"/u, '<!-- charter status="Approved" date="2099-01-02"')
+    .replace(/^\*\*Founding Draft · v[^*]+\*\*$/mu, "**Approved · January 2, 2099**")
+    .replace("| --- | --- | --- | --- |\n", "| --- | --- | --- | --- |\n| — | 2099-01-02 | Approved | Approved by the founder. |\n");
+  const document = parseCharter(approved);
+  assert.equal(document.version, undefined);
+  assert.equal(isCharterApproved(document), true);
+  assert.equal(charterRevisionId(document), "2099-01-02");
+  assert.deepEqual(document.revisions.map(charterRevisionId).slice(0, 2), ["2099-01-02", "v0.4.0"]);
+  // a later revision is a new dated row, newest first
+  assert.throws(() => parseCharter(approved.replace("| — | 2099-01-02 |", "| — | 2001-01-02 |").replace('date="2099-01-02"', 'date="2001-01-02"')), /newest revision first/u);
+  assert.throws(() => parseCharter(approved.replace("**Approved · January 2, 2099**", "**Approved · v1.0.0 · January 2, 2099**")), /names a version/u);
 });
 
 test("editions that drift apart are refused", async () => {
@@ -99,8 +163,12 @@ test("editions that drift apart are refused", async () => {
   assert.throws(() => assertCharterEditionsAligned(en, fewer), /sections differ/u);
   const shorter = { ...zh, sections: zh.sections.map((section, i) => (i === 4 ? { ...section, blocks: section.blocks.slice(1) } : section)) };
   assert.throws(() => assertCharterEditionsAligned(en, shorter), /sections differ/u);
-  const reversioned = { ...zh, version: "0.3.1" };
+  const reversioned = { ...zh, version: "0.9.9" };
   assert.throws(() => assertCharterEditionsAligned(en, reversioned), /disagree on version/u);
+  const fewerNotes = { ...zh, notes: zh.notes.slice(1) };
+  assert.throws(() => assertCharterEditionsAligned(en, fewerNotes), /notes differ/u);
+  const untranslatedNote = { ...en, notes: en.notes.map((note, i) => (i === 0 ? { ...note, parts: [{ text: "本宪章最初以中文起草。" }] } : note)) };
+  assert.throws(() => assertCharterEditionsAligned(untranslatedNote, zh), /Chinese text in the English note/u);
   const untranslated = { ...en, sections: en.sections.map((section, i) => (i === 1 ? { ...section, blocks: [{ kind: "paragraph" as const, text: "教育的最终价值" }, ...section.blocks.slice(1)] } : section)) };
   assert.throws(() => assertCharterEditionsAligned(untranslated, zh), /Chinese text in the English edition/u);
 });
@@ -139,8 +207,17 @@ test("the published Charter pages show every paragraph of their edition, under s
     }
     for (const line of edition.closing[0] ?? []) assert.ok(html.includes(shown(line)), `${file}: closing line missing: ${line}`);
     assert.ok(html.includes('id="history"') && html.includes('href="#history"'), `${file}: no revision history`);
-    for (const revision of edition.revisions) assert.ok(html.includes(`v${revision.version}`), `${file}: revision v${revision.version} missing`);
-    assert.match(html, locale === "en" ? /Not yet formally approved\./u : /尚未正式批准。/u, file);
+    for (const revision of edition.revisions) assert.ok(html.includes(charterRevisionId(revision)), `${file}: revision ${charterRevisionId(revision)} missing`);
+    for (const note of edition.notes) {
+      assert.ok(html.includes(`id="note-${note.id}"`), `${file}: no note #note-${note.id}`);
+      assert.ok(html.includes(shown(note.title)), `${file}: note title missing: ${note.title}`);
+      for (const part of note.parts) assert.ok(html.includes(shown(part.text)), `${file}: note text missing: ${part.text.slice(0, 50)}`);
+    }
+    assert.ok(html.includes('rel="license" href="https://creativecommons.org/licenses/by/4.0/"'), `${file}: the license note does not link CC BY 4.0`);
+    // a draft is marked as one on the page; an approved Charter is not
+    const draftMark = locale === "en" ? /Not yet formally approved\./u : /尚未正式批准。/u;
+    if (isCharterApproved(edition)) assert.doesNotMatch(html, draftMark, file);
+    else assert.match(html, draftMark, file);
     assert.ok(html.includes(`/blob/main/${CHARTER_FILES.en}`) && html.includes(`/blob/main/${CHARTER_FILES["zh-CN"]}`), `${file}: no link to the source files`);
     // a document, not a landing page: no pictures, no scripts of its own
     const main = html.slice(html.indexOf('<main id="main"'), html.indexOf("</main>"));
@@ -177,5 +254,6 @@ test("the generated (legacy) site carries the same text, kept out of the interfa
     const html = await page(legacy, file);
     assert.match(html, /data-source-content lang="(?:en|zh-CN)"/u, file);
     for (const text of charterTexts(edition)) assert.ok(html.includes(shown(text)), `${file} does not show: ${text.slice(0, 50)}`);
+    for (const note of edition.notes) for (const part of note.parts) assert.ok(html.includes(shown(part.text)), `${file}: note text missing: ${part.text.slice(0, 50)}`);
   }
 });

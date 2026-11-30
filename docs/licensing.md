@@ -9,6 +9,9 @@ boundaries:
 3. TutorBench name and visual brand assets — the separate [TutorBench Brand
    Policy](../LICENSES/BRAND-POLICY.md).
 
+The text of the [Teachometry Charter](../CHARTER.md) carries its own CC BY 4.0
+notice; see [below](#teachometry-charter-text-cc-by-40).
+
 These are scope boundaries, not a blanket `Apache-2.0 AND CC-BY-4.0` claim for
 every file in the repository. Start with the file's subject and any
 file-specific notice. When a file is ambiguous, preserve the narrower
@@ -50,6 +53,22 @@ CC BY 4.0 permits research, reproduction, modification, redistribution, and
 commercial evaluation, subject to the license's attribution and other terms.
 Attribution should identify the source and disclose material modifications.
 Do not add a non-commercial or no-derivatives restriction.
+
+## Teachometry Charter text: CC BY 4.0
+
+The text of the Teachometry Charter, in both of its editions
+([`CHARTER.md`](../CHARTER.md) and [`CHARTER.zh-CN.md`](../CHARTER.zh-CN.md)),
+is licensed under CC BY 4.0 by the license note in each edition, with
+attribution to Teachometry. The note itself sets the terms that matter beyond
+the license: a translation or adaptation that Teachometry has not explicitly
+approved is not Teachometry's official Charter, and the license grants neither
+the right to use Teachometry's trademarks nor any official endorsement.
+
+This scope covers the Charter's text only. It does not change the scopes
+above: the code that parses the Charter and builds its web pages
+(`src/site/charter.ts`, `website/prototypes/spectrum/tools/build-charter.mjs`)
+is Apache-2.0 software, and the TutorBench name and brand assets stay under the
+Brand Policy. The Charter's web pages show the same text under the same license.
 
 ## Mixed files, embedded strings, and generated artifacts
 

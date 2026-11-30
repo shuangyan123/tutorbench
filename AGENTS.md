@@ -32,10 +32,10 @@ Change a scenario or rubric only with independent evidence that the benchmark it
 
 ## Teachometry Charter
 
-`CHARTER.zh-CN.md` (the founder's Chinese text) and `CHARTER.md` (its English translation) set out the organization-level principles Teachometry proposes for its research, evaluation, products and partnerships. Rules, methods and documents in this repository should be consistent with them. The Charter does not define scoring weights, evaluation algorithms, Judge behavior, datasets or teaching strategies, and a Charter principle is never by itself a reason to change benchmark content: the evidence rules above still apply.
+`CHARTER.md` (English) and `CHARTER.zh-CN.md` (Chinese, the language it was first drafted in) are the two equally authoritative editions of the Charter. They set out the organization-level principles Teachometry proposes for its research, evaluation, products and partnerships. Rules, methods and documents in this repository should be consistent with them. The Charter does not define scoring weights, evaluation algorithms, Judge behavior, datasets or teaching strategies, and a Charter principle is never by itself a reason to change benchmark content: the evidence rules above still apply.
 
-- Changing the Charter's text, version or status needs the founder's explicit approval; both editions change together, with a new version and a new row in each revision history. Do not edit it as part of ordinary engineering work.
-- `tests/charter.test.ts` keeps the editions aligned and fingerprints each version's text. Never update a fingerprint to make an edit of the current version pass.
+- Changing the Charter's text (its body or the normative notes under "About this document"), its draft number, revision date or status needs the founder's explicit approval; both editions change together, with a new row in each revision history. Drafts are numbered v0.x; once approved, the Charter is identified by its actual approval and revision dates, never a pre-filled or invented date. Do not edit it as part of ordinary engineering work. Website layout, navigation or styling that leaves the text unchanged is not a Charter revision.
+- `tests/charter.test.ts` keeps the editions aligned and fingerprints each draft's or revision's text. Never update a fingerprint to make an edit pass, and never remove an earlier entry. The tests check structure and integrity; whether the editions say the same thing needs human review.
 - The website's `/charter/` pages are generated from these two files (`src/site/charter.ts`, `website/prototypes/spectrum/tools/build-charter.mjs`).
 
 ## Engineering workflow

@@ -9,6 +9,7 @@ under every listed license.
 | Software implementation | `Apache-2.0` | [`LICENSE`](LICENSE) |
 | Authored benchmark, dataset, and evaluation content | `CC-BY-4.0` | [`LICENSES/CC-BY-4.0.txt`](LICENSES/CC-BY-4.0.txt) and [`docs/licensing.md`](docs/licensing.md) |
 | TutorBench name and brand assets | `TutorBench Brand Policy` | [`LICENSES/BRAND-POLICY.md`](LICENSES/BRAND-POLICY.md) |
+| Text of the Teachometry Charter (`CHARTER.md`, `CHARTER.zh-CN.md`) | `CC-BY-4.0` | the Charter's own license note, [`LICENSES/CC-BY-4.0.txt`](LICENSES/CC-BY-4.0.txt) and [`docs/licensing.md`](docs/licensing.md#teachometry-charter-text-cc-by-40) |
 
 `package.json` uses `SEE LICENSE IN LICENSES.md` because the npm package
 contains software, authored benchmark content, and TutorBench brand assets

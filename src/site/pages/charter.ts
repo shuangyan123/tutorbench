@@ -1,5 +1,5 @@
 import type { PublicBenchmarkArtifacts } from "../../datasets/public.js";
-import type { CharterDocument } from "../charter.js";
+import { isCharterApproved, type CharterDocument } from "../charter.js";
 import { escapeHtml, type SitePage } from "../html.js";
 import type { SiteLocale } from "../i18n.js";
 import { renderTeachometryFooter } from "./home.js";
@@ -30,6 +30,13 @@ export function renderCharterPage(artifacts: PublicBenchmarkArtifacts, editions:
             ? `<ul>${block.items.map((item) => `<li>${e(item)}</li>`).join("")}</ul>`
             : `<p>${e(block.text)}</p>`)).join("\n          ")}
         </section>`).join("\n        ");
+  const notes = charter.notes.map((note) => `<p id="note-${e(note.id)}"><strong>${e(note.title)}${locale === "zh-CN" ? "。" : "."}</strong> ${note.parts.map((part) => (part.href === undefined
+    ? e(part.text)
+    : `<a${note.id === "license" ? ' rel="license"' : ""} href="${e(part.href)}">${e(part.text)}</a>`)).join("")}</p>`).join("\n        ");
+  // a draft shows its number and status; an approved Charter is identified by its date alone
+  const identity = isCharterApproved(charter)
+    ? e(charter.date)
+    : `v${e(charter.version ?? "")} · ${e(charter.revisions[0]?.status ?? charter.status)} · ${e(charter.date)}`;
   return {
     title: CHARTER_PAGE.title,
     description: CHARTER_PAGE.description,
@@ -42,12 +49,13 @@ export function renderCharterPage(artifacts: PublicBenchmarkArtifacts, editions:
         <div class="shell">
           <h1 id="charter-title">${e(charter.title)}</h1>
           <p>${e(charter.alternateTitle)}</p>
-          <p>v${e(charter.version)} · ${e(charter.revisions[0]?.status ?? charter.status)} · ${e(charter.date)}</p>
+          <p>${identity}</p>
         </div>
       </section>
       <div class="shell">
         ${sections}
         <p>${charter.closing.map((stanza) => stanza.map(e).join("<br>")).join("</p><p>")}</p>
+        ${notes}
       </div>
       </div>
       ${renderTeachometryFooter(artifacts)}

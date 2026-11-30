@@ -6,15 +6,25 @@
  * site and the files cannot drift apart.
  *
  * The parser is deliberately strict. It accepts only the few constructs the Charter uses (section
- * headings with a stable id comment, one-line paragraphs, one list, the closing lines and the revision
- * table) and rejects Markdown markup inside the Charter's text, so nothing in the text is ever read as
- * markup on the page. `assertCharterEditionsAligned` checks that the two editions have the same shape:
- * the same version, sections, anchors, paragraph and list counts, closing and revision history.
+ * headings with a stable id comment, one-line paragraphs, one list, the closing lines, the normative
+ * notes and the revision table) and rejects Markdown markup inside the Charter's text, so nothing in
+ * the text is ever read as markup on the page (the notes may carry plain https links, nothing else).
+ * `assertCharterEditionsAligned` checks that the two editions have the same shape: the same identity,
+ * sections, anchors, paragraph and list counts, closing, notes and revision history.
+ *
+ * Identity. While the Charter is a draft, each text is numbered v0.x (`version` in the metadata
+ * comment, a status such as "Founding Draft"). Once the founder approves it, the status is "Approved",
+ * there is no version number, and each text is identified by its date: the date of approval, then the
+ * date of each later revision (the revision table shows "—" in the version column for those rows).
+ * `charterRevisionId` gives the identity either way ("v0.4.0" or "2027-01-15").
  */
 
 export const CHARTER_FILES = { en: "CHARTER.md", "zh-CN": "CHARTER.zh-CN.md" } as const;
 
 export type CharterLanguage = keyof typeof CHARTER_FILES;
+
+/** The status of an approved Charter; every other status is a draft. */
+export const CHARTER_APPROVED_STATUS = "Approved";
 
 export type CharterBlock =
   | { readonly kind: "paragraph"; readonly text: string }
@@ -33,10 +43,28 @@ export interface CharterSection {
 }
 
 export interface CharterRevision {
-  readonly version: string;
+  /** "0.4.0" for a draft; absent for an approved text, which is identified by its date. */
+  readonly version?: string;
   readonly date: string;
   readonly status: string;
   readonly change: string;
+}
+
+/** A run of a note's text; `href` (https only) when the run is a link. */
+export interface CharterInline {
+  readonly text: string;
+  readonly href?: string;
+}
+
+/**
+ * One of the normative notes under "About this document" (between `<!-- notes:begin -->` and
+ * `<!-- notes:end -->`): part of the Charter's approved text, fingerprinted like the body.
+ */
+export interface CharterNote {
+  readonly id: string;
+  /** The note's title, without its closing full stop. */
+  readonly title: string;
+  readonly parts: readonly CharterInline[];
 }
 
 export interface CharterDocument {
@@ -45,14 +73,17 @@ export interface CharterDocument {
   readonly title: string;
   /** The other edition's title, shown under this one. */
   readonly alternateTitle: string;
-  readonly version: string;
-  /** The status as recorded in the metadata comment, in English ("Founding Draft"). */
+  /** The draft number ("0.4.0"); absent once the Charter is approved. */
+  readonly version?: string;
+  /** The status as recorded in the metadata comment, in English ("Founding Draft", "Approved"). */
   readonly status: string;
-  /** ISO date of this version. */
+  /** ISO date of this text: of the draft, or of the approval or latest revision. */
   readonly date: string;
   readonly sections: readonly CharterSection[];
   /** The closing lines, in stanzas (English, then Chinese), identical in both editions. */
   readonly closing: readonly (readonly string[])[];
+  /** The normative notes, in order (none in drafts before v0.4.0). */
+  readonly notes: readonly CharterNote[];
   /** Newest first, as the table lists them. */
   readonly revisions: readonly CharterRevision[];
 }
@@ -73,6 +104,34 @@ function plainText(text: string, where: string): string {
   return trimmed;
 }
 
+/** A note's text: plain text and `[label](https://…)` links, nothing else. */
+const LINK = /\[([^\]\n]+)\]\((https:\/\/[^\s()<>]+)\)/gu;
+
+function inlineText(text: string, where: string): CharterInline[] {
+  // apart from its links, a note is plain text like the rest of the Charter
+  plainText(text.replace(LINK, "link"), where);
+  const parts: CharterInline[] = [];
+  let from = 0;
+  for (const match of text.trim().matchAll(LINK)) {
+    if (match.index > from) parts.push({ text: text.trim().slice(from, match.index) });
+    parts.push({ text: plainText(match[1] ?? "", `a link in ${where}`), href: match[2] ?? "" });
+    from = match.index + match[0].length;
+  }
+  if (from < text.trim().length) parts.push({ text: text.trim().slice(from) });
+  return parts;
+}
+
+const DRAFT_NUMBER = /^0\.\d+\.\d+$/u;
+
+/** The identity of a text or of a revision row: "v0.4.0" for a draft, the ISO date once approved. */
+export function charterRevisionId(revision: { readonly version?: string; readonly date: string }): string {
+  return revision.version === undefined ? revision.date : `v${revision.version}`;
+}
+
+export function isCharterApproved(document: CharterDocument): boolean {
+  return document.status === CHARTER_APPROVED_STATUS;
+}
+
 function tableCells(line: string): string[] {
   if (!line.startsWith("|") || !line.endsWith("|")) fail(`malformed table row: ${line}`);
   return line.slice(1, -1).split("|").map((cell) => cell.trim());
@@ -82,14 +141,26 @@ function tableCells(line: string): string[] {
 export function parseCharter(markdown: string): CharterDocument {
   const text = markdown.replace(/\r\n?/gu, "\n");
   const title = /^# (.+)$/mu.exec(text)?.[1]?.trim() ?? fail("no title heading");
-  const meta = /<!-- charter version="(\d+\.\d+\.\d+)" status="([^"]+)" date="(\d{4}-\d{2}-\d{2})" lang="(en|zh-CN)" -->/u.exec(text);
+  const meta = /<!-- charter((?: [a-z]+="[^"]*")+) -->/u.exec(text);
   if (meta === null) fail("no metadata comment");
-  const [, version = "", status = "", date = "", lang = ""] = meta;
-  const language = lang as CharterLanguage;
+  const attributes = new Map([...(meta[1] ?? "").matchAll(/ ([a-z]+)="([^"]*)"/gu)].map((pair) => [pair[1] ?? "", pair[2] ?? ""]));
+  for (const key of attributes.keys()) if (!["version", "status", "date", "lang"].includes(key)) fail(`unknown metadata attribute ${key}`);
+  const status = attributes.get("status") ?? fail("the metadata has no status");
+  const date = attributes.get("date") ?? fail("the metadata has no date");
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(date)) fail(`metadata date ${date}`);
+  const lang = attributes.get("lang");
+  if (lang !== "en" && lang !== "zh-CN") fail(`metadata lang ${lang ?? "(none)"}`);
+  const language: CharterLanguage = lang;
+  const version = attributes.get("version");
+  const approved = status === CHARTER_APPROVED_STATUS;
+  // drafts are numbered v0.x; an approved Charter is identified by its date and has no version number
+  if (approved && version !== undefined) fail(`an approved Charter has no version number (found ${version})`);
+  if (!approved && (version === undefined || !DRAFT_NUMBER.test(version))) fail(`a draft needs a v0.x number (found ${version ?? "none"})`);
   const afterMeta = text.slice(meta.index + meta[0].length);
   const alternateTitle = /^\*\*([^*\n]+)\*\*$/mu.exec(afterMeta)?.[1]?.trim() ?? fail("no alternate title line");
   const versionLine = [...afterMeta.matchAll(/^\*\*([^*\n]+)\*\*$/gmu)][1]?.[1] ?? fail("no version line");
-  if (!versionLine.includes(`v${version}`)) fail(`version line "${versionLine}" does not name v${version}`);
+  if (version !== undefined && !versionLine.includes(`v${version}`)) fail(`version line "${versionLine}" does not name v${version}`);
+  if (version === undefined && /\bv\d/u.test(versionLine)) fail(`the version line of an approved Charter names a version: ${versionLine}`);
 
   const begin = text.indexOf("<!-- charter:begin -->");
   const end = text.indexOf("<!-- charter:end -->");
@@ -172,6 +243,8 @@ export function parseCharter(markdown: string): CharterDocument {
   for (const section of sections) if (section.blocks.length === 0) fail(`section ${section.id} is empty`);
   if (closing.length === 0) fail("no closing lines");
 
+  const notes = parseNotes(text.slice(end));
+
   const historyHeading = /^## (?:Revision history|修订历史)$/mu.exec(text.slice(end));
   if (historyHeading === null) fail("no revision history");
   const historyLines = text.slice(end + historyHeading.index + historyHeading[0].length).split("\n").map((row) => row.trim());
@@ -187,13 +260,56 @@ export function parseCharter(markdown: string): CharterDocument {
     const cells = tableCells(row);
     if (cells.length !== 4) fail(`revision row needs four cells: ${row}`);
     const [revision = "", revisionDate = "", revisionStatus = "", change = ""] = cells;
-    if (!/^\d+\.\d+\.\d+$/u.test(revision)) fail(`revision version ${revision}`);
+    // "—" marks an approved text, identified by its date alone
+    if (revision !== "—" && !DRAFT_NUMBER.test(revision)) fail(`revision version ${revision}`);
     if (!/^\d{4}-\d{2}-\d{2}$/u.test(revisionDate)) fail(`revision date ${revisionDate}`);
-    return { version: revision, date: revisionDate, status: plainText(revisionStatus, "a revision status"), change: plainText(change, "a revision note") };
+    return {
+      ...(revision === "—" ? {} : { version: revision }),
+      date: revisionDate,
+      status: plainText(revisionStatus, "a revision status"),
+      change: plainText(change, "a revision note"),
+    };
   });
-  if (revisions[0]?.version !== version || revisions[0]?.date !== date) fail(`the newest revision (${revisions[0]?.version} ${revisions[0]?.date}) is not this version (${version} ${date})`);
+  const newest = revisions[0];
+  if (newest === undefined || newest.version !== version || newest.date !== date) {
+    fail(`the newest revision (${newest === undefined ? "none" : charterRevisionId(newest)}) is not this text (${charterRevisionId({ ...(version === undefined ? {} : { version }), date })})`);
+  }
+  const ids = revisions.map(charterRevisionId);
+  if (new Set(ids).size !== ids.length) fail(`a revision is listed twice: ${ids.join(", ")}`);
+  for (let i = 1; i < revisions.length; i += 1) {
+    if ((revisions[i]?.date ?? "") > (revisions[i - 1]?.date ?? "")) fail("the revision history must list the newest revision first");
+  }
 
-  return { language, title, alternateTitle, version, status, date, sections, closing, revisions };
+  return { language, title, alternateTitle, ...(version === undefined ? {} : { version }), status, date, sections, closing, notes, revisions };
+}
+
+/** The normative notes after the body, if any: `<!-- note id="…" -->` then one `**Title.** text` line. */
+function parseNotes(apparatus: string): CharterNote[] {
+  const begin = apparatus.indexOf("<!-- notes:begin -->");
+  const end = apparatus.indexOf("<!-- notes:end -->");
+  if (begin < 0 && end < 0) return [];
+  if (begin < 0 || end < begin) fail("no <!-- notes:begin --> … <!-- notes:end --> block");
+  if (apparatus.indexOf("<!-- notes:begin -->", begin + 1) >= 0 || apparatus.indexOf("<!-- notes:end -->", end + 1) >= 0) fail("notes markers repeat");
+  const notes: CharterNote[] = [];
+  let pending: string | undefined;
+  for (const raw of apparatus.slice(begin + "<!-- notes:begin -->".length, end).split("\n")) {
+    const line = raw.trim();
+    if (line === "") continue;
+    const marker = /^<!-- note id="([a-z][a-z0-9-]*)" -->$/u.exec(line);
+    if (marker !== null) {
+      if (pending !== undefined) fail(`note ${pending} has no text`);
+      pending = marker[1] ?? "";
+      if (notes.some((note) => note.id === pending)) fail(`note id ${pending} repeats`);
+      continue;
+    }
+    if (pending === undefined) fail(`text in the notes without a note id: ${line.slice(0, 60)}`);
+    const match = /^\*\*([^*\n]+?)[.。]\*\* (.+)$/u.exec(line) ?? fail(`note ${pending} must be one "**Title.** text" line`);
+    notes.push({ id: pending, title: plainText(match[1] ?? "", `the title of note ${pending}`), parts: inlineText(match[2] ?? "", `note ${pending}`) });
+    pending = undefined;
+  }
+  if (pending !== undefined) fail(`note ${pending} has no text`);
+  if (notes.length === 0) fail("the notes block is empty");
+  return notes;
 }
 
 function shape(document: CharterDocument): string {
@@ -205,11 +321,16 @@ function shape(document: CharterDocument): string {
   ]));
 }
 
+/** A note's text with its links read as plain words. */
+export function charterNoteText(note: CharterNote): string {
+  return note.parts.map((part) => part.text).join("");
+}
+
 /**
  * Checks that the English and Chinese editions are the same document in two languages: one version,
  * status and date; the same sections with the same anchors, numerals and English titles; the same
- * number of paragraphs and list items in each section; the same closing; the same revision history.
- * Each edition's own text must be in its own language.
+ * number of paragraphs and list items in each section; the same closing; the same notes, with the same
+ * links; the same revision history. Each edition's own text must be in its own language.
  */
 export function assertCharterEditionsAligned(english: CharterDocument, chinese: CharterDocument): void {
   if (english.language !== "en") fail("the English edition is not marked lang=\"en\"");
@@ -223,8 +344,12 @@ export function assertCharterEditionsAligned(english: CharterDocument, chinese: 
     if (section.title !== section.englishTitle) fail(`English section ${section.id} carries a second title`);
   }
   if (JSON.stringify(english.closing) !== JSON.stringify(chinese.closing)) fail("the editions' closing lines differ");
-  const history = (document: CharterDocument): string => JSON.stringify(document.revisions.map((revision) => [revision.version, revision.date]));
+  const history = (document: CharterDocument): string => JSON.stringify(document.revisions.map(charterRevisionId));
   if (history(english) !== history(chinese)) fail("the editions' revision histories differ");
+  const noteShape = (document: CharterDocument): string => JSON.stringify(document.notes.map((note) => [note.id, note.parts.flatMap((part) => (part.href === undefined ? [] : [part.href]))]));
+  if (noteShape(english) !== noteShape(chinese)) fail(`the editions' notes differ:\n  en ${noteShape(english)}\n  zh ${noteShape(chinese)}`);
+  for (const note of english.notes) if (CJK.test(note.title + charterNoteText(note))) fail(`Chinese text in the English note ${note.id}`);
+  for (const note of chinese.notes) if (!CJK.test(note.title) || !CJK.test(charterNoteText(note))) fail(`untranslated text in the Chinese note ${note.id}`);
   const texts = (document: CharterDocument): string[] => document.sections.flatMap((section) => [
     section.title,
     ...section.blocks.flatMap((block) => (block.kind === "list" ? block.items : [block.text])),

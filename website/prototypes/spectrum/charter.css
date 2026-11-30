@@ -36,6 +36,9 @@
 .ch-ledger { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: clamp(40px, 6vw, 88px) 0 0; border-top: 1px solid var(--ink); }
 .ch-ledger > div { min-width: 0; padding: 14px clamp(14px, 2vw, 28px) 4px; border-left: 1px solid var(--hair-2); }
 .ch-ledger > div:first-child { padding-left: 0; border-left: 0; }
+/* an approved Charter gives fewer facts: its dates and its languages */
+.ch-ledger-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ch-ledger-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ch-ledger dt { font: 500 11px/1.4 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
 :root[data-lang="zh"] .ch-ledger dt { font-family: var(--f-mono), var(--f-ui); letter-spacing: .06em; font-size: 12px; }
 .ch-ledger dd { margin: 8px 0 0; font: 400 15.5px/1.5 var(--f-ui); color: var(--ink); overflow-wrap: anywhere; text-wrap: pretty; }
@@ -91,6 +94,17 @@
 :root[data-lang="zh"] .ch-doc .ch-h { font-size: clamp(20px, 1.7vw, 24px); }
 .ch-doc-text { min-width: 0; max-width: 46em; font: 400 15.5px/1.6 var(--f-ui); color: var(--ink-2); }
 .ch-doc-text > p { margin: 22px 0 0; max-width: 40em; text-wrap: pretty; }
+.ch-doc-next { border-top-width: 1px; }
+/* the notes: part of the Charter's text, set as a list of short articles */
+.ch-notes { margin: 0; border-top: 1px solid var(--ink); }
+.ch-note { padding: 16px 0 18px; border-bottom: 1px solid var(--hair-2); scroll-margin-top: calc(var(--bar-h) + 24px); }
+.ch-note dt { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(20px, 1.6vw, 23px); line-height: 1.2; letter-spacing: var(--serif-ls, -.01em); color: var(--ink); }
+:root[data-lang="zh"] .ch-note dt { font-weight: 600; font-size: 17px; line-height: 1.5; letter-spacing: .01em; }
+.ch-note dd { margin: 6px 0 0; max-width: 40em; font-size: 16px; line-height: 1.62; color: var(--ink-2); }
+:root[data-lang="zh"] .ch-note dd { line-height: 1.85; }
+.ch-note dd p { margin: 0; text-wrap: pretty; }
+.ch-note dd a, .ch-doc-text > p a { color: var(--ink); border-bottom: 1px solid var(--hair-2); transition: color .2s, border-color .2s; }
+.ch-note dd a:hover { color: var(--lead); border-bottom-color: currentColor; }
 .ch-table { overflow-x: auto; }
 .ch-table:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 .ch-revs { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums lining-nums; }
@@ -141,5 +155,5 @@
   .ch-revs tbody td:last-child { flex: 1 1 100%; margin-top: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ch-contents a, .ch-anchor, .ch-src a, .ch-ledger dd a { transition: none; }
+  .ch-contents a, .ch-anchor, .ch-src a, .ch-ledger dd a, .ch-note dd a { transition: none; }
 }
