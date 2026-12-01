@@ -101,16 +101,15 @@ TutorBench,” but must not imply official status or endorsement.
 ## The Teachometry Charter
 
 The [Teachometry Charter](CHARTER.md) ([中文](CHARTER.zh-CN.md)) states the
-principles Teachometry proposes for its work as a whole; contributions are
-expected to be consistent with it. It is a founding draft, not yet formally
-approved, and it does not define scoring weights, evaluation algorithms, Judge
+principles that guide Teachometry's work as a whole; contributions are
+expected to be consistent with it. It was approved on December 1, 2026, and it
+does not define scoring weights, evaluation algorithms, Judge
 behavior, datasets or teaching strategies: a principle in the Charter is never
 by itself a reason to change a case, rubric, threshold or result. The English
 and Chinese texts are equally authoritative and kept paragraph for paragraph.
 A change to the Charter's text or to its normative notes updates both editions
-together, with a new row in each revision history (a new v0.x number while it
-is a draft, the actual date once approved), and needs the founder's explicit
-approval. A difference in meaning between the two editions may be reported in
+together, with a new dated row in each revision history, and needs the
+founder's explicit approval. A difference in meaning between the two editions may be reported in
 an issue.
 
 ## Code review and release boundaries

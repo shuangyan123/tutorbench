@@ -32,11 +32,10 @@ documentation may use **TutorBench** after that context is established.
 The T1 trajectory mark above belongs to TutorBench only; its usage rules are in
 [`assets/brand/tutorbench/README.md`](assets/brand/tutorbench/README.md).
 
-The principles Teachometry proposes for its research, evaluation, products and
+The principles that guide Teachometry's research, evaluation, products and
 partnerships, TutorBench included, are set out in the
-[Teachometry Charter](CHARTER.md) ([中文](CHARTER.zh-CN.md)), currently a
-founding draft that has not yet been formally approved. Its English and Chinese
-texts are equally authoritative.
+[Teachometry Charter](CHARTER.md) ([中文](CHARTER.zh-CN.md)), approved on
+December 1, 2026. Its English and Chinese texts are equally authoritative.
 
 ## Why it exists
 

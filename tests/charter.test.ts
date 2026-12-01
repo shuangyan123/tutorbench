@@ -51,6 +51,11 @@ const FINGERPRINTS: Record<string, { en: string; "zh-CN": string }> = {
     en: "48eaeb646bb7f017ad139c0573a189e8782a3158a4d4a5fa2dc4c7160e147313",
     "zh-CN": "8430c540b8573cba55c2702a9a17fb6bb10061bb7c7dfa7b5ee61c10be55f17d",
   },
+  // approved by the founder on 2026-12-01
+  "2026-12-01": {
+    en: "d0150c8b24c87d8d40207d9c651d01ea0fe25d0612eabecd7258c2f116124244",
+    "zh-CN": "7654a49ab7f70536aee3e0ff8710518c00ec0c7620f27fa77bf162b161bfc2f5",
+  },
 };
 
 // the notes join the fingerprint only when a text has them, so the v0.3.0 entries (from before the
@@ -71,8 +76,10 @@ test("the two editions parse, align, and name the same version, status and date"
   assert.equal(zh.language, "zh-CN");
   assert.equal(en.title, "The Teachometry Charter");
   assert.equal(zh.title, "Teachometry 宪章");
-  assert.equal(charterRevisionId(en), "v0.4.1");
-  assert.equal(en.status, "Founding Draft");
+  // approved by the founder on 2026-12-01: identified by its date from here on
+  assert.equal(charterRevisionId(en), "2026-12-01");
+  assert.equal(en.status, "Approved");
+  assert.equal(en.version, undefined);
   assert.equal(en.date, "2026-12-01");
   assert.deepEqual(en.sections.map((section) => section.id), SECTION_IDS);
   assert.deepEqual(zh.sections.map((section) => section.id), SECTION_IDS);
@@ -128,15 +135,17 @@ test("the notes carry the founder's decisions on languages, independence, amendm
 
 test("the parser refuses a Charter it cannot read exactly", async () => {
   const source = await read(CHARTER_FILES.en);
+  const meta = (attributes: string): string => source.replace(/<!-- charter [^>]*-->/u, `<!-- charter ${attributes} lang="en" -->`);
   const broken: [string, string, RegExp][] = [
     ["a section without its anchor", source.replace('<!-- section id="integrity" -->\n', ""), /has no id comment/u],
     ["markup inside the text", source.replace("Evidence should take precedence over authority", "Evidence should take **precedence** over authority"), /markup in .*integrity/u],
     ["a paragraph broken over two lines", source.replace("Evidence should take precedence over authority, and", "Evidence should take precedence over authority,\nand"), /spans two lines/u],
     ["a repeated anchor", source.replace('<!-- section id="openness" -->', '<!-- section id="integrity" -->'), /section id integrity repeats/u],
-    ["a draft number with no revision row", source.replace(/version="(\d+)\.(\d+)\.(\d+)"/u, 'version="$1.$2.99"'), /does not name v0\.\d+\.99|is not this text/u],
+    ["a date with no revision row", meta('status="Approved" date="2099-12-31"'), /is not this text/u],
+    ["a draft number the version line does not name", meta('version="0.4.2" status="Founding Draft" date="2026-12-01"'), /does not name v0\.4\.2/u],
     ["no closing lines", source.replace(/<!-- closing -->[\s\S]*?<!-- charter:end -->/u, "<!-- charter:end -->"), /no closing lines/u],
-    ["a draft numbered like a software release", source.replace(/version="[^"]+"/u, 'version="1.0.0"'), /needs a v0\.x number/u],
-    ["an approved Charter with a version number", source.replace('status="Founding Draft"', 'status="Approved"'), /has no version number/u],
+    ["a draft numbered like a software release", meta('version="1.0.0" status="Founding Draft" date="2026-12-01"'), /needs a v0\.x number/u],
+    ["an approved Charter with a version number", meta('version="0.9.0" status="Approved" date="2026-12-01"'), /has no version number/u],
     ["markup in a note", source.replace("is not in itself a legal contract", "is not in itself a **legal** contract"), /markup in note legal-status/u],
     ["a link that is not https", source.replace("(https://creativecommons.org/licenses/by/4.0/)", "(http://creativecommons.org/licenses/by/4.0/)"), /markup in note license/u],
     ["a repeated note", source.replace('<!-- note id="dates" -->', '<!-- note id="amendment" -->'), /note id amendment repeats/u],
@@ -144,21 +153,23 @@ test("the parser refuses a Charter it cannot read exactly", async () => {
   for (const [name, markdown, error] of broken) assert.throws(() => parseCharter(markdown), error, name);
 });
 
-test("once approved, the Charter is identified by its dates, not by a version number", async () => {
+test("an approved Charter is identified by its dates, not by a version number", async () => {
   const source = await read(CHARTER_FILES.en);
-  // a made-up approval, for the parser only: the real approval date is the founder's to record
-  const approved = source
-    .replace(/<!-- charter version="[^"]+" status="[^"]+" date="[^"]+"/u, '<!-- charter status="Approved" date="2099-01-02"')
-    .replace(/^\*\*Founding Draft · v[^*]+\*\*$/mu, "**Approved · January 2, 2099**")
-    .replace("| --- | --- | --- | --- |\n", "| --- | --- | --- | --- |\n| — | 2099-01-02 | Approved | Approved by the founder. |\n");
-  const document = parseCharter(approved);
+  const current = parseCharter(source);
+  assert.equal(current.version, undefined);
+  assert.equal(isCharterApproved(current), true);
+  // a made-up later revision, for the parser only: real dates are the founder's to record
+  const revised = source
+    .replace(/<!-- charter [^>]*-->/u, '<!-- charter status="Approved" date="2099-01-02" lang="en" -->')
+    .replace("| --- | --- | --- | --- |\n", "| --- | --- | --- | --- |\n| — | 2099-01-02 | Approved | Revised. |\n");
+  const document = parseCharter(revised);
   assert.equal(document.version, undefined);
   assert.equal(isCharterApproved(document), true);
   assert.equal(charterRevisionId(document), "2099-01-02");
-  assert.deepEqual(document.revisions.map(charterRevisionId).slice(0, 2), ["2099-01-02", charterRevisionId(parseCharter(source))]);
+  assert.deepEqual(document.revisions.map(charterRevisionId).slice(0, 2), ["2099-01-02", charterRevisionId(current)]);
   // a later revision is a new dated row, newest first
-  assert.throws(() => parseCharter(approved.replace("| — | 2099-01-02 |", "| — | 2001-01-02 |").replace('date="2099-01-02"', 'date="2001-01-02"')), /newest revision first/u);
-  assert.throws(() => parseCharter(approved.replace("**Approved · January 2, 2099**", "**Approved · v1.0.0 · January 2, 2099**")), /names a version/u);
+  assert.throws(() => parseCharter(revised.replace("| — | 2099-01-02 |", "| — | 2001-01-02 |").replace('date="2099-01-02"', 'date="2001-01-02"')), /newest revision first/u);
+  assert.throws(() => parseCharter(revised.replace(/^(\*\*Approved [^*\n]*)\*\*$/mu, "$1 · v1.0.0**")), /names a version/u);
 });
 
 test("editions that drift apart are refused", async () => {

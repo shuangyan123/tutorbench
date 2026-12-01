@@ -101,7 +101,9 @@ const facts = approved
     [bi("Dated", "日期"), `${time(en.date)} <a href="#history">${bi("Revision history", "修订历史")}</a>`],
     [bi("Languages", "语言"), `${LANGUAGES} <a href="#note-languages">${bi("About the editions", "关于两版")}</a>`],
   ];
-const kicker = approved ? "" : `<span>${bi(esc(status[0]), esc(status[1]))}</span>`;
+const kicker = approved
+  ? `<span>${bi(`Approved ${esc(dateEn(approvals.at(-1).date))}`, `${esc(dateZh(approvals.at(-1).date))}批准`)}</span>`
+  : `<span>${bi(esc(status[0]), esc(status[1]))}</span>`;
 
 const body = `<main id="main" class="ch">
   <header class="ch-head">

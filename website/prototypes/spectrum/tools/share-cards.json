@@ -77,7 +77,7 @@
       "kicker": [["About", "关于"], ["Teachometry", "Teachometry"]],
       "art": { "kind": "plate", "wide": true, "file": "assets/about/press.webp", "position": "40% 50%" } },
     { "id": "charter", "routes": ["charter/"], "source": "charter/index.html", "lead": "violet", "gems": [],
-      "kicker": [["Charter", "宪章"], ["Founding Draft", "创始草案"]],
+      "kicker": [["Charter", "宪章"], ["Approved December 1, 2026", "2026 年 12 月 1 日批准"]],
       "art": { "kind": "contents" } },
     { "id": "community", "routes": ["community/"], "source": "community/index.html", "lead": "ink", "gems": [0, 1, 2, 3, 4],
       "kicker": [["Community", "社区"], ["Structured human review", "结构化人工评审"]],
