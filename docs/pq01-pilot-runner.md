@@ -30,7 +30,7 @@ node dist/src/cli/premium.js pilot-preflight @pilotInputs --phase P1 --config $p
 node dist/src/cli/premium.js pilot-preflight @pilotInputs --phase P2 --config $p2Config
 ```
 
-The following launch commands document the future entry points. P0 acceptance uses the mock calibration route. Both paid entry points check the provider lock before accessing credentials.
+The following commands document the runner entry points. P0 acceptance uses the mock calibration route. Use the prepared Windows PowerShell 5.1 task with the existing local SecretStore and explicit one-shot consent for an authorized P1. Its verify-only mode checks the exact checkout, materials and budget in a credential-free environment. The task saves the score report and review archive after a completed or handled stop.
 
 ```powershell
 node dist/src/cli/premium.js judge-calibrate --live @pilotInputs --config $p1Config --out $p1Dir
@@ -40,7 +40,7 @@ node dist/src/cli/premium.js run --live @pilotInputs --config $p2Config --p1-evi
 
 P1 exclusively creates its output directory. The private SQLite journal saves each reservation before dispatch and each settled call with its usable response or failure. Completed sample files remain immutable. Stops save a separate numbered partial result and a current stop summary. Only full collection creates `raw/batch.json`.
 
-Resume a stopped P1 with the same command, same directory and an explicit `--resume`. Resumption replays the saved request hashes, responses and charges locally, including evidence rejected during ballot validation. A transport stop permits one explicit recovery of the interrupted call. An ambiguous charge keeps the full reservation, and a second transport failure on that call ends recovery. A budget stop can use an explicitly authorized increase with `--resume --top-up`, up to the existing USD 5 cap. A stale in-flight marker or unsettled reservation blocks dispatch pending reconciliation. Keep the journal and partial files for review.
+Resume a stopped P1 with the same command, same directory and an explicit `--resume`. Resumption replays the saved request hashes, responses and charges locally, including evidence rejected during ballot validation. A transport stop permits one explicit recovery of the interrupted call. An ambiguous charge keeps the full reservation, and a second transport failure on that call ends recovery. The formal P1 configuration fixes the cumulative budget and hard cap at USD 5. Generic mock tests exercise `--resume --top-up`, below that cap. A stale in-flight marker or unsettled reservation blocks dispatch pending reconciliation. Keep the journal and partial files for review.
 
 A completed live collection writes a digest of the emitted raw files into the operator's separate local receipt directory. P2 verifies that receipt on the same account, binds the current plan, and runs the scorer again on the original raw files. A report on its own cannot start P2. This trust boundary assumes the operating-system account, checkout and local custody directory are controlled by the operator. The local receipt attests collection by this runner, without implying a provider-signed revision.
 
@@ -52,7 +52,7 @@ The proposed caps are USD 5 for P1 and USD 25 for P2. P1 preflight serializes al
 
 The batch stops after a Tutor, Student or Judge identity drift or an observed Tutor/Judge output-cap violation. Each reported truncation keeps the provider stop reason, token evidence and charge. A truncated Tutor reply ends the dialogue. A truncated Judge reply is ineligible as a ballot, including when its visible text parses as JSON. Reasoning and visible counts are reported when the provider exposes a usable token breakdown.
 
-The MiniMax M3 Judge remains a paid-launch blocker. Both compatible endpoints use effective temperature 1, while the frozen Judge contract requires 0. The OpenAI-compatible adapter sends `thinking.type: adaptive`, uses `max_completion_tokens`, and omits the ignored temperature field. A change to the Judge protocol or panel requires the user's decision and a new version.
+Judge contract v2 pins the parameters per provider. Qwen4-Max and Mistral Large 4 request temperature 0 and High. Following explicit operator approval on 2026-12-01 after independent review of PR #441 at b8bc537, MiniMax M3 uses the vendor's documented native temperature 1. The OpenAI-compatible adapter sends `thinking.type: adaptive`, uses `max_completion_tokens`, and omits the ignored temperature field. Receipts identify this as a provider declaration. P2 requires the v2 plan and scoring receipt. Paid P1 remains a separate user-authorized launch.
 
 Alibaba Cloud points to its console for the region-specific Qwen4-Max implicit-cache tariff. The adapter records observed hit and miss counts. The proposed Singapore accounting uses standard input pricing for cached input while the rate is unknown. Affected calls carry `costEstimated: true` and `costReconciliation: "pending"`. Bill reconciliation requires the actual tariff.
 

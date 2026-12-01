@@ -3,6 +3,7 @@ import { hash, type Asset } from "./cards.js";
 import { batchCache } from "./cache-summary.js";
 import type { Phase, Probe, ProbeGate } from "./plan.js";
 import type { Lang } from "./schema.js";
+import { judgeContract, judgeContractSha256 } from "./pq01-judge-contract.js";
 import { judgePrompt } from "./judge.js";
 import { dollars, inferenceUsage, panel, pilotFatal, readStudentInference, Session, sumUsd, type Config, type Provider } from "./provider.js";
 import { indexRow, runJob, type Job, type RunRecord } from "./runner.js";
@@ -55,7 +56,10 @@ function bindVersions(store: Store, e: Execution, tutors: ReturnType<typeof tuto
     store.bind("rules/" + a.rulesVersion, hash(JSON.stringify([a.rules["zh-CN"], a.rules.en])));
   }
   store.bind("prices/" + c.prices.version, hash(safeJson(c.prices)));
-  if (!unscored(c.kind)) store.bind("judges/" + c.judgeConfigVersion, hash(safeJson([c.judges, c.alternates, judgePrompt("en", e.judgePrompts?.en), judgePrompt("zh-CN", e.judgePrompts?.["zh-CN"])])));
+  if (!unscored(c.kind)) store.bind("judges/" + c.judgeConfigVersion, hash(safeJson([
+    c.judges, c.alternates, judgePrompt("en", e.judgePrompts?.en), judgePrompt("zh-CN", e.judgePrompts?.["zh-CN"]),
+    ...(c.judgeConfigVersion === judgeContract.version ? [judgeContractSha256] : []),
+  ])));
 }
 const unscored = (kind: unknown) => kind === "calibration" || kind === "calibration-probe";
 function manifest(e: Execution) {

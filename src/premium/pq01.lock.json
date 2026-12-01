@@ -3,7 +3,6 @@
   "currency": "USD / million text tokens",
   "base": "f10509cf969e8ec40be6f790c6c2c52ad40ea8af",
   "maxOutputTokens": 8192,
-  "judgeTemperature": 0,
   "caps": {
     "P1": 5,
     "P2": 25
@@ -13,9 +12,7 @@
   "preregistrationSha256": "sha256:1fd80df0c81f92ff3891ad68792ef5d7a87c607f92bc04086daa53563157bae5",
   "freezeSha256": "sha256:3bd5bca5410f919b25573e2fe8c005333d052d1815a519cec77084c05ae47223",
   "requestParametersHash": "sha256:e61dda0b30df8a49541897decb527e51acd15024952b86e8008178c8c4e0221f",
-  "blockers": [
-    "MiniMax-M3 uses effective temperature 1 on both official compatible endpoints; the frozen Judge contract requires 0. User decision required before P1/P2."
-  ],
+  "blockers": [],
   "supplementalSources": [
     "https://platform.minimax.io/subscribe/token-plan",
     "https://docs.mistral.ai/resources/changelogs",
@@ -165,9 +162,51 @@
       "parameters": "OpenAI-compatible; thinking.type adaptive, reasoning_split true, max_completion_tokens 8192. M3 provides no High depth selector. Temperature is fixed at 1 and omitted on the wire. JSON mode unconfirmed.",
       "cache": "Standard <=512K; higher context doubles rates. No explicit cache write discount assumed.",
       "source": "https://platform.minimax.io/docs/api-reference/text-openai-api",
-      "requestedJudgeTemperature": 0,
-      "effectiveTemperature": 1,
       "outputLimitParameter": "max_completion_tokens"
     }
-  ]
+  ],
+  "judgeContract": {
+    "version": "pq01-draft2-provider-params-v2",
+    "supersedes": "pq01-draft2",
+    "approval": {
+      "date": "2026-12-01",
+      "basis": "User explicitly approved MiniMax M3 native temperature 1 and adaptive thinking in the PQ-01 P0 continuation after independent PR #441 review.",
+      "reviewedHead": "b8bc5371dc29b52db31df5341dbc8f4e1c2135b5"
+    },
+    "byJudge": {
+      "alibaba": {
+        "request": {
+          "temperature": 0,
+          "reasoningSetting": "high",
+          "maxOutputTokens": 8192,
+          "outputLimitField": "max_completion_tokens",
+          "jsonObject": true
+        },
+        "providerDeclaredEffective": null
+      },
+      "mistral": {
+        "request": {
+          "temperature": 0,
+          "reasoningSetting": "high",
+          "maxOutputTokens": 8192,
+          "outputLimitField": "max_tokens",
+          "jsonObject": true
+        },
+        "providerDeclaredEffective": null
+      },
+      "minimax": {
+        "request": {
+          "temperature": null,
+          "reasoningSetting": "adaptive",
+          "maxOutputTokens": 8192,
+          "outputLimitField": "max_completion_tokens",
+          "jsonObject": false
+        },
+        "providerDeclaredEffective": {
+          "temperature": 1,
+          "source": "https://platform.minimax.io/docs/api-reference/text-openai-api"
+        }
+      }
+    }
+  }
 }

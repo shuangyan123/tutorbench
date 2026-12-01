@@ -253,6 +253,29 @@ def json_file(path):
         return result
     return json.loads(Path(path).read_bytes(), object_pairs_hook=unique)
 
+CONTRACT_KEYS = ("judgeContractVersion", "judgeContractSha256", "judgeParameters")
+
+def same_json(a, b):
+    # JSON booleans must never satisfy an integer parameter.
+    return json.dumps(a, sort_keys=True, separators=(",", ":")) == json.dumps(b, sort_keys=True, separators=(",", ":"))
+
+def contract_errors(plan, batch):
+    if not any(k in plan or k in batch for k in CONTRACT_KEYS):
+        return []  # Historical scorer fixtures remain readable. P2 requires the active contract.
+    lock = json_file(Path(__file__).resolve().parents[2] / "src/premium/pq01.lock.json")
+    contract = lock["judgeContract"]
+    contract_sha = "sha256:" + hashlib.sha256(json.dumps(contract, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    lock_sha = "sha256:" + hashlib.sha256(json.dumps(lock, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    fields = ("id", "developer", "provider", "requestedModel", "pinnedVersion")
+    models = [m for m in lock["models"] if m["role"] == "judge"]
+    expected = dict(zip(CONTRACT_KEYS, (contract["version"], contract_sha, contract["byJudge"])))
+    expected["modelLockSha256"] = lock_sha
+    if any(not same_json(doc.get(k), value) for doc in (plan, batch) for k, value in expected.items()):
+        return ["plan or batch: judge parameter contract drift"]
+    if plan["judges"] != [m["id"] for m in models] or plan["identities"] != {m["id"]: {k: m[k] for k in fields} for m in models}:
+        return ["plan: judge roster differs from the parameter lock"]
+    return []
+
 def plan_errors(plan, man, batch):
     judges = plan["judges"]
     hashes = plan["promptHashes"]
@@ -277,13 +300,19 @@ def plan_errors(plan, man, batch):
         return ["batch: invalid artifact binding"]
     if batch.get("promptHashes") != hashes or batch.get("provenance") not in ("synthetic", "live"):
         return ["batch: provenance or prompt hash mismatch"]
-    return []
+    return contract_errors(plan, batch)
 
 def judge_evidence(doc, plan, lang, conv):
     config = doc["judgeConfig"]
     judges = plan["judges"]
-    if config["promptHash"] != plan["promptHashes"][lang] or type(config["temperature"]) not in (int, float) or config["temperature"] != 0:
-        return ["judgeConfig: prompt or temperature drift"]
+    locked = "judgeContractVersion" in plan
+    if config["promptHash"] != plan["promptHashes"][lang]:
+        return ["judgeConfig: prompt drift"]
+    if locked:
+        if config.get("version") != plan["judgeContractVersion"] or config.get("parametersSha256") != plan["judgeContractSha256"] or "temperature" in config:
+            return ["judgeConfig: parameter contract drift"]
+    elif type(config["temperature"]) not in (int, float) or config["temperature"] != 0 or "parametersSha256" in config:
+        return ["judgeConfig: legacy temperature drift"]
     panel = config["judges"]
     if not isinstance(panel, list) or len(panel) != 3 or sorted(j["id"] for j in panel) != sorted(judges):
         return ["judgeConfig: expected three unique identities"]
@@ -300,6 +329,10 @@ def judge_evidence(doc, plan, lang, conv):
         entries = [c for c in calls if c["model"] == jid]
         accepted = next(e for e in doc["perJudge"] if e["judgeId"] == jid)
         for call in entries:
+            if locked:
+                expected_params = {"contractVersion": plan["judgeContractVersion"], **plan["judgeParameters"][jid]}
+                if not same_json(call.get("pilotParameters"), expected_params):
+                    return ["calls: judge parameter receipt drift"]
             if call["requestedModel"] != expected["requestedModel"] or any(
                     call[k] != expected["pinnedVersion"] for k in ("returnedModel", "resolvedModel")
                     if call[k] is not None or call["error"] is None):

@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
+import { judgeContract, judgeContractSha256 } from "../src/premium/pq01-judge-contract.js";
 import { calibrateJudges, verifyP1 } from "../src/premium/pilot.js";
 import { TransportError, type Provider } from "../src/premium/provider.js";
 import { drive, fixture, reply } from "./premium-fixture.js";
@@ -22,7 +23,8 @@ function synthetic(t: TestContext) {
   const samples = ["sample-1", "sample-2"].map(id => ({ id, sha: "synthetic", lang: "en" as const, conversation: { transcript: replayed.transcript, end: replayed.end, attempts: [] } }));
   const inputs: Parameters<typeof calibrateJudges>[0] = {
     samples, rubric: { en: "Fixture rubric", "zh-CN": "Fixture rubric" }, gold: out,
-    plan: { mode: "runner", judges: ballots.map(b => b.judgeId),
+    plan: { mode: "runner", judgeContractVersion: judgeContract.version, judgeContractSha256,
+      judgeParameters: judgeContract.byJudge, judges: ballots.map(b => b.judgeId),
       identities: {}, pinnedVersions: {}, promptHashes: { en: "", "zh-CN": "" },
       judgePromptsSha256: "", goldManifestSha256: "", preregistrationSha256: "", scorerSha256: "", modelLockSha256: "" },
   };
@@ -107,6 +109,13 @@ test("P1 rejects changed configuration and unresolved or repeatedly failing disp
   s.config.purpose = "changed";
   assert.throws(() => s.run({ resume: true }), /resume_identity/u);
   s.config.purpose = purpose;
+  const lockDigest = s.inputs.plan.judgeContractSha256;
+  s.inputs.plan.judgeContractSha256 = "changed";
+  assert.throws(() => s.run({ resume: true }), /resume_evidence/u);
+  s.inputs.plan.judgeContractSha256 = lockDigest;
+  s.config.budgetUsd -= 0.01;
+  assert.throws(() => s.run({ resume: true }), /p1_top_up/u);
+  s.config.budgetUsd += 0.01;
   assert.throws(() => s.run({ resume: true }), /timeout/u);
   assert.throws(() => s.run({ resume: true }), /timeout/u);
   assert.equal(s.calls.length, 2);

@@ -1,6 +1,7 @@
 import { hash, type Asset } from "./cards.js";
 import type { Conversation } from "./dialogue.js";
 import { items, judgeInput, judgePrompt, validateBallot, type Ballot } from "./judge.js";
+import { approvedJudgeRequest, judgeContract, judgeContractSha256 } from "./pq01-judge-contract.js";
 import { CallError, panel, usage, type Config, type Model, type Session } from "./provider.js";
 import { unwrapJson, type Lang } from "./schema.js";
 
@@ -75,6 +76,7 @@ export function scoring(config: Config, tutor: Model, asset: Asset, lang: Lang, 
   session: Session, scoringId: string, createdAt: string, privateRubric?: string) {
   const judges = panel(config, tutor);
   const start = session.calls.length;
+  const locked = config.judgeConfigVersion === judgeContract.version;
   const system = judgePrompt(lang, privateRubric), content = judgeInput(asset, lang, conversation);
   const perJudge = judges.map(model => {
     let raw: string | null = null;
@@ -82,7 +84,7 @@ export function scoring(config: Config, tutor: Model, asset: Asset, lang: Lang, 
     let feedback = "", unwrapped = false;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        raw = session.call({ role: "judge", model, system, messages: [{ role: "user", content: content + feedback }], params: { temperature: 0, maxOutputTokens: 8192 } }).text!;
+        raw = session.call({ role: "judge", model, system, messages: [{ role: "user", content: content + feedback }], ...(locked ? approvedJudgeRequest(model) : { params: { temperature: 0, maxOutputTokens: 8192 } }) }).text!;
       } catch (error) {
         if (!(error instanceof CallError)) throw error;
         return { judgeId: model.id, raw: null, rejected, unwrapped: false, output: null, error: error.code };
@@ -103,6 +105,7 @@ export function scoring(config: Config, tutor: Model, asset: Asset, lang: Lang, 
   const result = complete.length === 3 ? aggregate(complete, asset, conversation) :
     { merged: null, disagreements: [], pending: ["incomplete_panel"], ...(conversation.end.reason === "left" ? { withheldRuleVerdict: "fail" } : {}) };
   return { scoringId, createdAt, judgeConfig: { version: config.judgeConfigVersion, promptHash: hash(system),
-    judges: judges.map(j => ({ ...j, resolvedModel: session.calls.slice(start).reverse().find(c => c.role === "judge" && c.model === j.id)?.resolvedModel ?? null })), temperature: 0 },
+    judges: judges.map(j => ({ ...j, resolvedModel: session.calls.slice(start).reverse().find(c => c.role === "judge" && c.model === j.id)?.resolvedModel ?? null })),
+    ...(locked ? { parametersSha256: judgeContractSha256 } : { temperature: 0 }) },
     perJudge, calls: session.calls.slice(start), usage: usage(session.calls.slice(start), config.prices), ...result };
 }

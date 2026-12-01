@@ -15,6 +15,7 @@ import { invalid, language, id } from "./schema.js";
 import { scoring } from "./scoring.js";
 import { publish, safeJson } from "./store.js";
 import { pilotInputBound, pilotProvider, pilotWireBytes } from "./pilot-http.js";
+import { approvedJudgeRequest, judgeContract, judgeContractSha256 } from "./pq01-judge-contract.js";
 import { P1Ledger } from "./p1-ledger.js";
 import lock from "./pq01.lock.json" with { type: "json" };
 
@@ -86,6 +87,7 @@ export function pilotInputs(
   if (prompts.length !== 2) invalid("pilot.rubric");
   const rubric = { "zh-CN": prompts[0]![1]!, en: prompts[1]![1]! };
   const models = [...config.tutors, config.student, ...config.judges];
+  if (config.judgeConfigVersion !== judgeContract.version) invalid("pilot.judge_contract_version");
   if (
     config.kind !== "evaluation" ||
     config.alternates.length ||
@@ -123,6 +125,9 @@ export function pilotInputs(
   }
   const plan = {
     mode: "runner",
+    judgeContractVersion: judgeContract.version,
+    judgeContractSha256,
+    judgeParameters: judgeContract.byJudge,
     judges: config.judges.map((j) => j.id),
     identities: Object.fromEntries(config.judges.map((j) => [j.id, identity(j)])),
     pinnedVersions: Object.fromEntries(config.judges.map((j) => [j.id, j.pinnedVersion])),
@@ -161,7 +166,7 @@ function p1InputEstimate(inputs: Inputs, config: Config, asset: Asset) {
       const req: Request = {
         role: "judge", model, system: judgePrompt(g.lang, inputs.rubric[g.lang]),
         messages: [{ role: "user", content: judgeInput(asset, g.lang, g.conversation) }],
-        params: { temperature: 0, maxOutputTokens: lock.maxOutputTokens },
+        ...approvedJudgeRequest(model),
       };
       return {
         goldId: g.id,
@@ -238,6 +243,8 @@ export function budgetPreflight(phase: "P1" | "P2", config: Config, p1?: { input
 export function allowDispatch(phase: "P1" | "P2", config: Config) {
   const preflight = budgetPreflight(phase, config);
   if (preflight.blockers.length) invalid("pilot.model_or_budget_lock_blocked");
+  if (config.judgeConfigVersion !== judgeContract.version) invalid("pilot.judge_contract_version");
+  if (phase === "P1" && config.budgetUsd !== lock.caps.P1) invalid("pilot.p1_fixed_budget");
 }
 const planBytes = (inputs: Inputs) => JSON.stringify(inputs.plan, null, 2) + "\n";
 const custody = () => join(homedir(), ".tutorbench", "pq01-p1-receipts");
@@ -259,7 +266,10 @@ export function calibrateJudges(
   options: { resume?: boolean; topUp?: boolean } = {},
 ) {
   budgetPreflight("P1", config);
-  if (!mock) allowDispatch("P1", config);
+  if (!mock) {
+    allowDispatch("P1", config);
+    if (options.topUp) invalid("pilot.p1_fixed_budget");
+  }
   privatePath(out);
   const raw = join(out, "raw"), planPath = join(out, "plan.json"), batchPath = join(raw, "batch.json");
   if (options.resume) {
@@ -337,11 +347,10 @@ export function verifyP1(inputs: Inputs, root: string) {
   const raw = join(root, "raw"),
     plan = join(root, "plan.json"),
     batch = json(join(raw, "batch.json"));
-  if (
-    batch.provenance !== "live" ||
-    readFileSync(plan, "utf8") !== planBytes(inputs) ||
-    batch.planSha256 !== hash(planBytes(inputs))
-  )
+  if (batch.provenance !== "live") invalid("pilot.p1_provenance");
+  if (batch.judgeContractVersion !== judgeContract.version || batch.judgeContractSha256 !== judgeContractSha256 ||
+      !equal(batch.judgeParameters, judgeContract.byJudge)) invalid("pilot.p1_contract");
+  if (readFileSync(plan, "utf8") !== planBytes(inputs) || batch.planSha256 !== hash(planBytes(inputs)))
     invalid("pilot.p1_provenance");
   const signature = evidenceHash(raw);
   const receipt = join(custody(), signature.slice(7));
@@ -357,6 +366,7 @@ export function verifyP1(inputs: Inputs, root: string) {
     r.verdict !== "PASS" ||
     r.provenance !== "live" ||
     r.scorerSha256 !== inputs.plan.scorerSha256 ||
+    r.plan?.judgeContractVersion !== judgeContract.version || r.plan?.judgeContractSha256 !== judgeContractSha256 ||
     r.preregistrationSha256 !== lock.preregistrationSha256 ||
     r.planSha256 !== batch.planSha256
   )

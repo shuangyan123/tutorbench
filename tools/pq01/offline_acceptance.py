@@ -105,6 +105,13 @@ def main():
         d["calls"].insert(0,dict(first,n=first["n"]-1,returnedModel="other"))
         d["perJudge"][0]["rejected"].append({"raw":d["perJudge"][0]["raw"],"reason":"invalid_json","unwrapped":False})
     reject("repair-drift",example,repair_drift)
+    reject("judge-profile-version",example,lambda d:d["judgeConfig"].update(version="pq01-draft2"))
+    reject("qwen-temperature-drift",example,lambda d:d["calls"][0]["pilotParameters"]["request"].update(temperature=0.1))
+    reject("mistral-effort-drift",example,lambda d:d["calls"][1]["pilotParameters"]["request"].update(reasoningSetting="low"))
+    reject("minimax-temperature-on-wire",example,lambda d:d["calls"][2]["pilotParameters"]["request"].update(temperature=1))
+    reject("minimax-effective-drift",example,lambda d:d["calls"][2]["pilotParameters"]["providerDeclaredEffective"].update(temperature=0))
+    reject("model-lock-mismatch",raw/"batch.json",lambda d:d.update(modelLockSha256="sha256:"+"0"*64))
+    reject("plan-parameter-fingerprint",plan,lambda d:d.update(judgeContractSha256="sha256:"+"0"*64))
     original = plan.read_bytes()
     plan.write_bytes(b"[]")
     run(scorer+["score",gold,raw,"--plan",plan,"--out",scratch/"score.json"],2)
@@ -126,11 +133,20 @@ def main():
     forged.update(provenance="live",verdict="PASS")
     write(raw/"batch.json",forged)
     denied("forged-live-PASS",cfg,scratch,"p1_custody")
+    old_plan = read(plan)
+    for key in ("judgeContractVersion","judgeContractSha256","judgeParameters"):
+        old_plan.pop(key)
+        forged.pop(key)
+    write(plan,old_plan)
+    forged["planSha256"] = "sha256:" + hashlib.sha256(plan.read_bytes()).hexdigest()
+    write(raw/"batch.json",forged)
+    denied("old-contract-PASS",cfg,scratch,"p1_contract")
     for name,change,error in [
         ("drifted-student",lambda c:c["studentInference"].update(maxOutputTokens=8191),"student_freeze"),
         ("conflicting-developers",lambda c:c["tutors"][1].update(developer=c["student"]["developer"]),"panel_or_design"),
         ("missing-price",lambda c:c["prices"]["models"].pop(),"pilot.prices"),
-        ("changed-judge-pin",lambda c:c["judges"][0].update(pinnedVersion="other"),"model_identity")]:
+        ("changed-judge-pin",lambda c:c["judges"][0].update(pinnedVersion="other"),"model_identity"),
+        ("changed-judge-contract",lambda c:c.update(judgeConfigVersion="pq01-draft2"),"judge_contract_version")]:
         changed=copy.deepcopy(cfg)
         change(changed)
         denied(name,changed,perfect,error)

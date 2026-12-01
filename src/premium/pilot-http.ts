@@ -5,6 +5,7 @@ import { readBoundedJson, cancelResponseBody } from "../transport/response-body.
 import { liveStudent } from "./calibration.js";
 import { childEnvironment } from "./child-environment.js";
 import { CallError, TransportError, type Request, type Reply, type Provider } from "./provider.js";
+import { judgeRequestReceipt } from "./pq01-judge-contract.js";
 import { invalid } from "./schema.js";
 import { studentPayload } from "./student-http.js";
 
@@ -37,7 +38,19 @@ export function pilotPayload(req: Request) {
   const provider = req.model.provider,
     model = req.model.requestedModel,
     limit = req.params.maxOutputTokens;
-  if (limit !== 8192 || (req.role === "judge" && req.params.temperature !== 0)) invalid("pilot.params");
+  if (limit !== 8192) invalid("pilot.params");
+  if (req.role === "judge") {
+    const { request } = judgeRequestReceipt(req);
+    return {
+      model, messages: [{ role: "system", content: req.system }, ...req.messages],
+      [request.outputLimitField]: request.maxOutputTokens,
+      ...(request.temperature === null ? {} : { temperature: request.temperature }),
+      ...(request.reasoningSetting === "adaptive" ?
+        { thinking: { type: "adaptive" }, reasoning_split: true } : { reasoning_effort: request.reasoningSetting }),
+      ...(provider === "alibaba" ? { enable_thinking: true } : {}),
+      ...(request.jsonObject ? { response_format: { type: "json_object" } } : {}),
+    };
+  }
   if (provider === "google")
     return {
       systemInstruction: { parts: [{ text: req.system }] },
@@ -59,14 +72,9 @@ export function pilotPayload(req: Request) {
   return {
     model,
     messages: [{ role: "system", content: req.system }, ...req.messages],
-    ...(["openai", "alibaba", "minimax"].includes(provider) ? { max_completion_tokens: limit } : { max_tokens: limit }),
-    ...(provider === "minimax" ? { thinking: { type: "adaptive" } } : { reasoning_effort: "high" }),
+    ...(provider === "openai" ? { max_completion_tokens: limit } : { max_tokens: limit }),
+    reasoning_effort: "high",
     ...(provider === "zhipu" ? { thinking: { type: "enabled" } } : {}),
-    ...(provider === "alibaba" ? { enable_thinking: true } : {}),
-    ...(provider === "minimax" ? { reasoning_split: true } : {}),
-    ...(req.role === "judge" && provider !== "minimax"
-      ? { temperature: 0, response_format: { type: "json_object" } }
-      : {}),
   };
 }
 const record = (v: unknown) =>

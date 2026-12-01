@@ -10,6 +10,7 @@ import { configSchema, Session } from "../../dist/src/premium/provider.js";
 import { runJob } from "../../dist/src/premium/runner.js";
 import { replayProvider } from "../../dist/src/premium/replay.js";
 import { studentHttp, studentPayload } from "../../dist/src/premium/student-http.js";
+import { judgeContract } from "../../dist/src/premium/pq01-judge-contract.js";
 import { pilotProvider } from "../../dist/src/premium/pilot-http.js";
 
 const [cards, tapePath, cfg, ledger] = process.argv.slice(2);
@@ -108,7 +109,7 @@ for (const record of records) {
               },
         )
       : hybridProvider(tape, job, student);
-    const runConfig = evaluation ? { ...config, kind: "evaluation", judges, tutors: [evalTutor] } : config;
+    const runConfig = evaluation ? { ...config, kind: "evaluation", judges, tutors: [evalTutor], judgeConfigVersion: judgeContract.version } : config;
     const session = new Session(route, { inputUsdPerMillion: 1, outputUsdPerMillion: 1 }, 100, 0);
     const result = runJob(
       runConfig,

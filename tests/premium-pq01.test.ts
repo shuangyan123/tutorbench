@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pilotHttp, pilotPayload, pilotProvider } from "../src/premium/pilot-http.js";
+import { approvedJudgeRequest, judgeContract, judgeRequestReceipt } from "../src/premium/pq01-judge-contract.js";
 import { budgetPreflight, allowDispatch } from "../src/premium/pilot.js";
 import { Session, TransportError, type Request, type Provider } from "../src/premium/provider.js";
 import lock from "../src/premium/pq01.lock.json" with { type: "json" };
@@ -15,7 +16,8 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
       model: { ...m, label: undefined },
       system: "setup only",
       messages: [{ role: "user", content: "question" }],
-      params: { temperature: m.role === "judge" ? 0 : null, maxOutputTokens: 8192 },
+      ...(m.role === "judge" ? approvedJudgeRequest({ ...m, label: undefined }) :
+        { params: { temperature: null, maxOutputTokens: 8192 } }),
     };
     const body = pilotPayload(req);
     const res =
@@ -120,6 +122,7 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
       0,
     );
     session.call(req);
+    if (req.role === "judge") assert.deepEqual(session.calls[0]?.pilotParameters, judgeRequestReceipt(req));
     assert.doesNotThrow(() => safeJson(session.calls));
     assert.equal(session.calls[0]?.truncated, false);
     assert.throws(() => session.call(req), /model_version_drift/u);
@@ -138,14 +141,21 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
       (e: unknown) => e instanceof TransportError && !e.retryable,
     );
   });
-test("PQ-01 conservative phase reservations and incompatible judge prevent dispatch", () => {
+test("PQ-01 phase reservations retain the exact caps under the approved Judge contract", () => {
   const { config } = fixture().e;
   for (const phase of ["P1", "P2"] as const) {
     config.budgetUsd = config.hardCapUsd = lock.caps[phase];
     const report = budgetPreflight(phase, config);
     assert.ok(report.outputAllowanceUsd > report.hardCapUsd);
     assert.ok(report.envelopeUsd > report.outputAllowanceUsd);
-    assert.throws(() => allowDispatch(phase, config), /blocked/u);
+    config.judgeConfigVersion = "pq01-draft2";
+    assert.throws(() => allowDispatch(phase, config), /judge_contract_version/u);
+    config.judgeConfigVersion = judgeContract.version;
+    assert.doesNotThrow(() => allowDispatch(phase, config));
+    if (phase === "P1") {
+      config.budgetUsd--;
+      assert.throws(() => allowDispatch(phase, config), /p1_fixed_budget/u);
+    }
     config.hardCapUsd++;
     assert.throws(() => budgetPreflight(phase, config), /hard_cap/u);
   }
@@ -243,7 +253,7 @@ test("PQ-01 tutor identity drift stops across dialogues and after reopening the 
 
 test("PQ-01 Qwen cache hits retain counts and standard-input estimate pending reconciliation", async () => {
   const model = lock.models.find(m => m.id === "alibaba")!;
-  const req: Request = { role: "judge", model: { ...model, label: undefined }, system: "s", messages: [], params: { temperature: 0, maxOutputTokens: 8192 } };
+  const req: Request = { role: "judge", model: { ...model, label: undefined }, system: "s", messages: [], ...approvedJudgeRequest({ ...model, label: undefined }) };
   const parsed = await pilotHttp(req, "fixture", async () => Response.json({
     model: model.requestedModel, choices: [{ message: { content: "{}", reasoning_content: "hidden" }, finish_reason: "stop" }],
     usage: { prompt_tokens: 10, completion_tokens: 4, cached_tokens: 3,
@@ -292,7 +302,7 @@ test("PQ-01 preserves empty cap stops and refuses more dispatch after a billed c
 
 test("PQ-01 Mistral context cutoff cannot be accepted as a Judge ballot", async () => {
   const model = lock.models.find(m => m.id === "mistral")!;
-  const req: Request = { role: "judge", model: { ...model, label: undefined }, system: "s", messages: [], params: { temperature: 0, maxOutputTokens: 8192 } };
+  const req: Request = { role: "judge", model: { ...model, label: undefined }, system: "s", messages: [], ...approvedJudgeRequest({ ...model, label: undefined }) };
   const parsed = await pilotHttp(req, "fixture", async () => Response.json({
     model: model.requestedModel, choices: [{ message: { content: "{}" }, finish_reason: "model_length" }],
     usage: { prompt_tokens: 10, completion_tokens: 6 },
@@ -301,4 +311,16 @@ test("PQ-01 Mistral context cutoff cannot be accepted as a Judge ballot", async 
   assert.throws(() => session.call(req), /output_truncated/u);
   assert.equal(session.calls[0]?.providerFinishReason, "model_length");
   assert.deepEqual(session.calls[0]?.usage, { inputTokens: 10, outputTokens: 6 });
+});
+
+test("PQ-01 Judge contract rejects incorrect temperature, version, model identity, and output budget before transport", () => {
+  for (const m of lock.models.filter(m => m.role === "judge")) {
+    const model = { ...m, label: undefined };
+    const req: Request = { role: "judge", model, system: "fixture", messages: [], ...approvedJudgeRequest(model) };
+    assert.doesNotThrow(() => pilotPayload(req));
+    assert.throws(() => pilotPayload({ ...req, params: { ...req.params, temperature: 1 } }), /judge_parameters/u);
+    assert.throws(() => pilotPayload({ ...req, params: { ...req.params, maxOutputTokens: 4096 } }), /pilot.params/u);
+    assert.throws(() => pilotPayload({ ...req, judgeContractVersion: "pq01-draft2" }), /judge_parameters/u);
+    assert.throws(() => pilotPayload({ ...req, model: { ...model, pinnedVersion: "other" } }), /judge_identity/u);
+  }
 });

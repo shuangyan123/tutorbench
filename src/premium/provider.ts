@@ -1,5 +1,6 @@
 import { observedFormat, type ObservedFormat } from "./student.js";
 import { hash } from "./cards.js";
+import { judgeRequestReceipt } from "./pq01-judge-contract.js";
 import { studentRequestParametersHash } from "./student-http.js";
 import { amount, choices, id, invalid, list, localized, nullable, optional, positive, shape, str, type Reader } from "./schema.js";
 
@@ -29,6 +30,7 @@ export interface Request {
   messages: Message[];
   responseFormat?: { type: "json_object" }; historyHash?: string;
   studentInference?: StudentInference;
+  judgeContractVersion?: string;
   params: { temperature?: number | null; maxOutputTokens?: number };
 }
 export interface Reply {
@@ -53,7 +55,7 @@ export interface Call {
   historyHash?: string; responseFormat?: { requested: "json_object"; observed: ObservedFormat | null };
   studentInference?: StudentInference; requestParametersHash?: string; truncated?: boolean | null;
   responseTextSha256?: string;
-  pilotParameters?: { maxOutputTokens: number; temperature: number | null; reasoningSetting: "high" | "adaptive"; jsonObject: boolean };
+  pilotParameters?: { maxOutputTokens: number; temperature: number | null; reasoningSetting: "high" | "adaptive"; jsonObject: boolean } | ReturnType<typeof judgeRequestReceipt>;
   transportDiagnostic?: TransportDiagnostic;
   cache?: ReturnType<typeof cacheReceipt>;
   providerFinishReason?: string; costReconciliation?: "pending";
@@ -244,11 +246,11 @@ export class Session {
       requestParametersHash: studentRequestParametersHash(req), truncated: null });
     if (this.provider.pilot && req.role !== "student") {
       call.costReconciliation = "pending";
-      call.pilotParameters = {
+      call.pilotParameters = req.judgeContractVersion === undefined ? {
         maxOutputTokens: req.params.maxOutputTokens!, temperature: req.params.temperature ?? null,
         reasoningSetting: req.model.provider === "minimax" ? "adaptive" : "high",
         jsonObject: req.role === "judge" && req.model.provider !== "minimax",
-      };
+      } : judgeRequestReceipt(req);
     }
     call.usd = reserve;
     this.journal?.reserve(call, recoveryOf);
