@@ -274,8 +274,9 @@ complete Chinese one; the two texts are equally authoritative.
 
 - Set as a founding document, not an essay or a landing page: no picture, no cards, no icons, no
   motion and no script of its own (`charter.css`, loaded after `journal.css`). A title page with the
-  document's facts (while a draft: its v0.x number, status, date and languages; once approved, only
-  its approval and revision dates and languages), a table of contents, then
+  document's facts (no version number: while a draft, its status, date and languages; once approved,
+  its approval and revision dates and languages; draft numbers appear only in the revision table),
+  a table of contents, then
   one row per section: the numeral and title in a margin that stays beside the text while it is
   read (sticky from 861px wide and 560px tall), the text in one column of about 35em.
 - Anchors are the same in both languages (`#mission`, `#flourishing` … `#governance`, `#notes`,

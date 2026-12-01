@@ -1,12 +1,12 @@
 # The Teachometry Charter
 
-<!-- charter version="0.4.0" status="Founding Draft" date="2026-11-30" lang="en" -->
+<!-- charter version="0.4.1" status="Founding Draft" date="2026-12-01" lang="en" -->
 
 **Teachometry 宪章**
 
-**Founding Draft · v0.4.0 · November 30, 2026**
+**Founding Draft · v0.4.1 · December 1, 2026**
 
-> **Status: founding draft, not yet formally approved.** This is internal draft v0.4.0 of the Charter. Approval and public release of the formal Charter require the founder's explicit authorization.
+> **Status: founding draft, not yet formally approved.** This is internal draft v0.4.1 of the Charter. Approval and public release of the formal Charter require the founder's explicit authorization.
 >
 > 中文：[Teachometry 宪章](CHARTER.zh-CN.md). The Charter was originally drafted in Chinese. The English and Chinese texts are equally authoritative, the English text is the primary edition for the global public, and the two correspond paragraph by paragraph.
 
@@ -195,7 +195,7 @@ Specific methodologies, engineering standards, and governance rules should remai
 
 This Charter does not directly define specific scoring weights, evaluation algorithms, or teaching strategies, nor does it turn unverified research hypotheses into scientific conclusions.
 
-The Charter may be revised in light of new knowledge, evidence, and the organization's development, but any major amendment must have a clear rationale, a version record, and a traceable approval process.
+The Charter may be revised in light of new knowledge, evidence, and the organization's development, but any major amendment must have a clear rationale, a revision record, and a traceable approval process.
 
 The fundamental principles of this Charter must not be implicitly changed through ordinary engineering changes or business decisions.
 
@@ -274,5 +274,6 @@ The fundamental principles of this Charter must not be implicitly changed throug
 
 | Version | Date | Status | Change |
 | --- | --- | --- | --- |
+| 0.4.1 | 2026-12-01 | Founding Draft | Under the founder's decision of December 1, 2026: “a version record” in Governance and Amendment becomes “a revision record”, in line with the formal Charter being identified by dates rather than version numbers. |
 | 0.4.0 | 2026-11-30 | Founding Draft | Revised under the founder's decisions of November 30, 2026: the legal rights of all parties made explicit (V, Resolving Conflicts); income stated as future policy, the gradual shift of strategic focus and resources stated, and the disclosure and management of interests added (VI); eight notes added on the language editions, research independence, amendment and approval, major amendments, numbering and dates, automated checks, the license (CC BY 4.0), and legal status; English text edited paragraph by paragraph, with three English headings adjusted. |
 | 0.3.0 | 2026-11-30 | Founding Draft | First version recorded in this repository: the founder's Chinese text and its English translation. Earlier discussion drafts are not kept here. |

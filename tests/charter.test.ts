@@ -47,6 +47,10 @@ const FINGERPRINTS: Record<string, { en: string; "zh-CN": string }> = {
     en: "4d108612cdf94036e087bc3ca6c2ff5fc4c9592f127487f6def6f19472ad88c2",
     "zh-CN": "5013448cd6cf591d307d8e47e66c9686a435d9a7497b63447dc8f30928b686bd",
   },
+  "v0.4.1": {
+    en: "48eaeb646bb7f017ad139c0573a189e8782a3158a4d4a5fa2dc4c7160e147313",
+    "zh-CN": "8430c540b8573cba55c2702a9a17fb6bb10061bb7c7dfa7b5ee61c10be55f17d",
+  },
 };
 
 // the notes join the fingerprint only when a text has them, so the v0.3.0 entries (from before the
@@ -67,9 +71,9 @@ test("the two editions parse, align, and name the same version, status and date"
   assert.equal(zh.language, "zh-CN");
   assert.equal(en.title, "The Teachometry Charter");
   assert.equal(zh.title, "Teachometry 宪章");
-  assert.equal(charterRevisionId(en), "v0.4.0");
+  assert.equal(charterRevisionId(en), "v0.4.1");
   assert.equal(en.status, "Founding Draft");
-  assert.equal(en.date, "2026-11-30");
+  assert.equal(en.date, "2026-12-01");
   assert.deepEqual(en.sections.map((section) => section.id), SECTION_IDS);
   assert.deepEqual(zh.sections.map((section) => section.id), SECTION_IDS);
   assert.deepEqual(en.sections.map((section) => section.numeral ?? ""), ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "", ""]);
@@ -151,7 +155,7 @@ test("once approved, the Charter is identified by its dates, not by a version nu
   assert.equal(document.version, undefined);
   assert.equal(isCharterApproved(document), true);
   assert.equal(charterRevisionId(document), "2099-01-02");
-  assert.deepEqual(document.revisions.map(charterRevisionId).slice(0, 2), ["2099-01-02", "v0.4.0"]);
+  assert.deepEqual(document.revisions.map(charterRevisionId).slice(0, 2), ["2099-01-02", charterRevisionId(parseCharter(source))]);
   // a later revision is a new dated row, newest first
   assert.throws(() => parseCharter(approved.replace("| — | 2099-01-02 |", "| — | 2001-01-02 |").replace('date="2099-01-02"', 'date="2001-01-02"')), /newest revision first/u);
   assert.throws(() => parseCharter(approved.replace("**Approved · January 2, 2099**", "**Approved · v1.0.0 · January 2, 2099**")), /names a version/u);
@@ -214,6 +218,11 @@ test("the published Charter pages show every paragraph of their edition, under s
       for (const part of note.parts) assert.ok(html.includes(shown(part.text)), `${file}: note text missing: ${part.text.slice(0, 50)}`);
     }
     assert.ok(html.includes('rel="license" href="https://creativecommons.org/licenses/by/4.0/"'), `${file}: the license note does not link CC BY 4.0`);
+    // like a published charter, the page carries no version number at the top: draft numbers live in
+    // the revision table at the foot of the page and in the files
+    const head = html.slice(html.indexOf('<header class="ch-head">'), html.indexOf("</header>", html.indexOf('<header class="ch-head">')));
+    assert.ok(head.length > 0, `${file}: no title page`);
+    assert.doesNotMatch(head, /\bv\d+\.\d+/u, `${file}: a version number at the top of the page`);
     // a draft is marked as one on the page; an approved Charter is not
     const draftMark = locale === "en" ? /Not yet formally approved\./u : /尚未正式批准。/u;
     if (isCharterApproved(edition)) assert.doesNotMatch(html, draftMark, file);

@@ -33,10 +33,10 @@ export function renderCharterPage(artifacts: PublicBenchmarkArtifacts, editions:
   const notes = charter.notes.map((note) => `<p id="note-${e(note.id)}"><strong>${e(note.title)}${locale === "zh-CN" ? "。" : "."}</strong> ${note.parts.map((part) => (part.href === undefined
     ? e(part.text)
     : `<a${note.id === "license" ? ' rel="license"' : ""} href="${e(part.href)}">${e(part.text)}</a>`)).join("")}</p>`).join("\n        ");
-  // a draft shows its number and status; an approved Charter is identified by its date alone
+  // no version number at the top: a draft gives its status and date, an approved Charter its date alone
   const identity = isCharterApproved(charter)
     ? e(charter.date)
-    : `v${e(charter.version ?? "")} · ${e(charter.revisions[0]?.status ?? charter.status)} · ${e(charter.date)}`;
+    : `${e(charter.revisions[0]?.status ?? charter.status)} · ${e(charter.date)}`;
   return {
     title: CHARTER_PAGE.title,
     description: CHARTER_PAGE.description,

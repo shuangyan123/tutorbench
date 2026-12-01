@@ -9,10 +9,11 @@
 // in a margin that stays beside the text while it is read, the text in one comfortable column. The
 // closing lines, the Charter's notes, then the revision history.
 //
-// While the Charter is a draft the page says so, with its draft number, in the kicker and the facts.
-// Once the founder approves it (status "Approved" in the files) the page drops the draft number and
-// status and gives only the dates of approval and of the latest revision: the record stays in the
-// revision history at the foot of the page.
+// The page carries no version number at the top, like a published charter: while the Charter is a
+// draft the kicker and the facts say so ("Founding Draft", not yet approved) with the draft's date;
+// once the founder approves it (status "Approved" in the files) they give only the dates of approval
+// and of the latest revision. Internal draft numbers (v0.x) stay in the revision history at the foot
+// of the page and in the files.
 // usage (from the repo root, after `npm run build`):
 //   node website/prototypes/spectrum/tools/build-charter.mjs
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -96,12 +97,11 @@ const facts = approved
     [bi("Languages", "语言"), `${LANGUAGES} <a href="#note-languages">${bi("About the editions", "关于两版")}</a>`],
   ]
   : [
-    [bi("Draft", "草案"), `<span class="ch-v">v${esc(en.version)}</span> <a href="#history">${bi("Revision history", "修订历史")}</a>`],
     [bi("Status", "状态"), bi(`${esc(status[0])}. Not yet formally approved.`, `${esc(status[1])}，尚未正式批准。`)],
-    [bi("Dated", "日期"), time(en.date)],
+    [bi("Dated", "日期"), `${time(en.date)} <a href="#history">${bi("Revision history", "修订历史")}</a>`],
     [bi("Languages", "语言"), `${LANGUAGES} <a href="#note-languages">${bi("About the editions", "关于两版")}</a>`],
   ];
-const kicker = approved ? "" : `<span>${bi(esc(status[0]), esc(status[1]))} · <span class="ch-v">v${esc(en.version)}</span></span>`;
+const kicker = approved ? "" : `<span>${bi(esc(status[0]), esc(status[1]))}</span>`;
 
 const body = `<main id="main" class="ch">
   <header class="ch-head">

@@ -20,8 +20,6 @@
 .ch a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 2px; }
 
 /* ------------------------------------------------------------------ title page */
-/* the version keeps its lower-case v inside the upper-case kicker */
-.ch-v { text-transform: none; letter-spacing: .04em; }
 .ch-head { padding-block: calc(var(--bar-h) + clamp(48px, 9vw, 132px)) clamp(32px, 4vw, 56px); }
 .ch-title {
   font-family: var(--f-display); font-weight: var(--serif-w, 500); letter-spacing: var(--serif-ls, -.015em);
@@ -36,7 +34,7 @@
 .ch-ledger { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: clamp(40px, 6vw, 88px) 0 0; border-top: 1px solid var(--ink); }
 .ch-ledger > div { min-width: 0; padding: 14px clamp(14px, 2vw, 28px) 4px; border-left: 1px solid var(--hair-2); }
 .ch-ledger > div:first-child { padding-left: 0; border-left: 0; }
-/* an approved Charter gives fewer facts: its dates and its languages */
+/* three facts (status, date, languages; or once approved, dates and languages) */
 .ch-ledger-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ch-ledger-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ch-ledger dt { font: 500 11px/1.4 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
