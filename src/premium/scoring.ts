@@ -83,11 +83,15 @@ export function scoring(config: Config, tutor: Model, asset: Asset, lang: Lang, 
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         raw = session.call({ role: "judge", model, system, messages: [{ role: "user", content: content + feedback }], params: { temperature: 0, maxOutputTokens: 8192 } }).text!;
+      } catch (error) {
+        if (!(error instanceof CallError)) throw error;
+        return { judgeId: model.id, raw: null, rejected, unwrapped: false, output: null, error: error.code };
+      }
+      try {
         const parsed = unwrapJson(raw);
         unwrapped = parsed.unwrapped;
         return { judgeId: model.id, raw, rejected, unwrapped, output: validateBallot(parsed.text, conversation, asset.card.fixedTest.studentMessage), error: null };
       } catch (error) {
-        if (error instanceof CallError) return { judgeId: model.id, raw: null, rejected, unwrapped: false, output: null, error: error.code };
         const reason = error instanceof Error && error.message.startsWith("Invalid premium field: judge") ? error.message : "invalid_judge_json";
         rejected.push({ raw: raw!, reason, unwrapped });
         feedback = "\nPrevious ballot failed validation: " + reason;

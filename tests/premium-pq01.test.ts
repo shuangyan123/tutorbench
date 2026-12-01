@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pilotHttp, pilotPayload } from "../src/premium/pilot-http.js";
+import { pilotHttp, pilotPayload, pilotProvider } from "../src/premium/pilot-http.js";
 import { budgetPreflight, allowDispatch } from "../src/premium/pilot.js";
 import { Session, TransportError, type Request, type Provider } from "../src/premium/provider.js";
 import lock from "../src/premium/pq01.lock.json" with { type: "json" };
@@ -42,6 +42,7 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
                 promptTokenCount: 10,
                 totalTokenCount: 17,
                 thoughtsTokenCount: 3,
+                candidatesTokenCount: 4,
                 cachedContentTokenCount: 3,
               },
             }
@@ -53,7 +54,7 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
                 prompt_tokens: 10,
                 completion_tokens: 7,
                 prompt_tokens_details: { cached_tokens: 3, cache_write_tokens: 1 },
-                completion_tokens_details: { reasoning_tokens: 3 },
+                completion_tokens_details: { reasoning_tokens: 3, text_tokens: 7 },
               },
             };
     const api = await pilotHttp(req, "fixture", async (url, init) => {
@@ -69,12 +70,22 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
         assert.deepEqual(b.messages, req.messages);
         assert.equal(b.output_config.effort, "high");
         assert.equal(b.max_tokens, 8192);
+        assert.deepEqual(b.thinking, { type: "adaptive" });
       } else {
         assert.equal(b.model, m.requestedModel);
         assert.deepEqual(b.messages, [{ role: "system", content: req.system }, ...req.messages]);
         assert.equal(b.max_tokens ?? b.max_completion_tokens, 8192);
-        if (m.id !== "minimax") assert.equal(b.reasoning_effort, "high");
-        if (req.role === "judge") assert.equal(b.temperature, 0);
+        if (m.id === "minimax") {
+          assert.deepEqual(b.thinking, { type: "adaptive" });
+          assert.equal(b.reasoning_split, true);
+          assert.equal(b.max_completion_tokens, 8192);
+          assert.equal(b.max_tokens, undefined);
+          assert.equal(b.temperature, undefined);
+          assert.equal(b.reasoning_effort, undefined);
+        } else {
+          assert.equal(b.reasoning_effort, "high");
+          if (req.role === "judge") assert.equal(b.temperature, 0);
+        }
         if (["mistral", "alibaba"].includes(m.id)) assert.deepEqual(b.response_format, { type: "json_object" });
       }
       assert.deepEqual(b, body);
@@ -87,18 +98,30 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
       [api.usage?.inputTokens, api.usage?.outputTokens, api.usage?.cacheHitTokens, api.usage?.cacheMissTokens],
       [10, 7, 3, 7],
     );
-    if (m.id !== "anthropic") assert.equal(api.usage?.reasoningTokens, 3);
+    if (m.id !== "anthropic") {
+      assert.equal(api.usage?.reasoningTokens, 3);
+      assert.equal(api.usage?.visibleOutputTokens, 4);
+    } else {
+      assert.equal(api.usage?.reasoningTokens, undefined);
+      assert.equal(api.usage?.visibleOutputTokens, undefined);
+    }
+    const truncated = new Session(Object.assign(() => api, { pilot: true }), fixture().e.config.prices, 100, 0);
+    assert.throws(() => truncated.call(req), /output_truncated/u);
+    assert.equal(truncated.calls[0]?.truncated, true);
+    assert.equal(truncated.calls[0]?.providerFinishReason,
+      m.id === "google" ? "MAX_TOKENS" : m.id === "anthropic" ? "max_tokens" : "length");
+    assert.ok(truncated.calls[0]?.usd);
     const cfg = fixture().e.config;
     let calls = 0;
     const session = new Session(
-      Object.assign(() => ({ ...api, resolvedModel: calls++ ? "different" : m.requestedModel }), { pilot: true }),
+      Object.assign(() => ({ ...api, finishReason: "stop", resolvedModel: calls++ ? "different" : m.requestedModel }), { pilot: true }),
       cfg.prices,
       100,
       0,
     );
     session.call(req);
     assert.doesNotThrow(() => safeJson(session.calls));
-    if (req.role === "tutor") assert.equal(session.calls[0]?.truncated, true);
+    assert.equal(session.calls[0]?.truncated, false);
     assert.throws(() => session.call(req), /model_version_drift/u);
     assert.equal(calls, 2);
     for (const [status, canRetry] of [
@@ -178,4 +201,104 @@ test("a pilot budget stop survives restart and resumes only with an explicit top
   assert.equal(runBatch(store, { ...execution, topUp: true }).status, "complete");
   const roles = new Set(store.records(e.config.batchId).flatMap((r) => r.calls.map((c) => c.role)));
   assert.deepEqual(roles, new Set(["student", "tutor", "judge"]));
+});
+
+test("PQ-01 tutor identity drift stops across dialogues and after reopening the batch", (t) => {
+  const { e } = fixture(), { store } = storage(t);
+  let jobs = 0, dispatches = 0;
+  const execution = { ...e, mode: "live_evaluation" as const, provider(job: Parameters<typeof e.provider>[0]) {
+    const base = e.provider(job), current = ++jobs;
+    const route = pilotProvider(base, req => {
+      dispatches++;
+      if (current === 2 && req.role === "tutor")
+        return { ...reply("wrong deployment", "other-version"), returnedModel: "other-version", providerFinishReason: "stop" };
+      const stable = base(req);
+      return { ...stable, returnedModel: stable.resolvedModel };
+    });
+    route.requestBytes = () => 200;
+    return route;
+  } };
+  assert.equal(runBatch(store, execution).status, "model_version_drift");
+  assert.equal(jobs, 2);
+  const rows = store.records(e.config.batchId);
+  assert.equal(rows.length, 2);
+  const failed = rows.find(r => r.calls.some(c => c.error === "model_version_drift"))!;
+  assert.equal(failed.calls.length, 1);
+  assert.equal(failed.attempts[0]?.reason, "model_version_drift");
+  const call = failed.calls[0]!;
+  assert.equal(call.returnedModel, "other-version");
+  assert.equal(call.resolvedModel, "other-version");
+  assert.equal(call.providerFinishReason, "stop");
+  assert.deepEqual(call.usage, { inputTokens: 10, outputTokens: 5 });
+  assert.equal(call.usd, 0.00002);
+  assert.ok(call.reservedUsd > call.usd!);
+  assert.equal(call.costEstimated, true);
+  assert.equal(call.costReconciliation, "pending");
+  assert.ok(call.responseTextSha256);
+  const spent = dispatches;
+  assert.equal(runBatch(store, execution).status, "model_version_drift");
+  assert.equal(dispatches, spent);
+  assert.equal(jobs, 2);
+});
+
+test("PQ-01 Qwen cache hits retain counts and standard-input estimate pending reconciliation", async () => {
+  const model = lock.models.find(m => m.id === "alibaba")!;
+  const req: Request = { role: "judge", model: { ...model, label: undefined }, system: "s", messages: [], params: { temperature: 0, maxOutputTokens: 8192 } };
+  const parsed = await pilotHttp(req, "fixture", async () => Response.json({
+    model: model.requestedModel, choices: [{ message: { content: "{}", reasoning_content: "hidden" }, finish_reason: "stop" }],
+    usage: { prompt_tokens: 10, completion_tokens: 4, cached_tokens: 3,
+      completion_tokens_details: { reasoning_tokens: 1, text_tokens: 4 } },
+  }));
+  const prices = { ...fixture().e.config.prices, models: [{
+    model: model.id, inputUsdPerMillion: 1.5, outputUsdPerMillion: 4.5, cacheWriteUsdPerMillion: 1.875,
+    date: lock.asOf, source: model.source,
+  }] };
+  for (const cacheHitInputUsdPerMillion of [undefined, 1.5]) {
+    const configured = { ...prices, models: [{ ...prices.models[0]!, cacheHitInputUsdPerMillion }] };
+    const session = new Session(Object.assign(() => parsed, { pilot: true }), configured, 1, 0);
+    session.call(req);
+    const call = session.calls[0]!;
+    assert.equal(call.cache?.hitTokens, 3);
+    assert.equal(call.cache?.hitUsd, null);
+    assert.equal(call.cache?.hitUsdPerMillion, null);
+    assert.equal(call.usage?.visibleOutputTokens, 3);
+    assert.equal(call.usd, 0.000033);
+    assert.equal(call.costEstimated, true);
+    assert.equal(call.costReconciliation, "pending");
+  }
+});
+
+test("PQ-01 preserves empty cap stops and refuses more dispatch after a billed cap violation", async () => {
+  const model = lock.models.find(m => m.id === "google")!;
+  const req: Request = { role: "tutor", model: { ...model, label: undefined }, system: "s", messages: [], params: { maxOutputTokens: 8192 } };
+  const callWith = (output: number) => pilotHttp(req, "fixture", async () => Response.json({
+    modelVersion: model.requestedModel, candidates: [{ finishReason: "MAX_TOKENS" }],
+    usageMetadata: { promptTokenCount: 10, totalTokenCount: 10 + output, thoughtsTokenCount: output, candidatesTokenCount: 0 },
+  }));
+  const empty = await callWith(8192), exceeded = await callWith(8193);
+  assert.equal(empty.text, null);
+  const prices = fixture().e.config.prices;
+  const truncated = new Session(Object.assign(() => empty, { pilot: true }), prices, 1, 0);
+  assert.throws(() => truncated.call(req), /output_truncated/u);
+  assert.equal(truncated.calls[0]?.usage?.visibleOutputTokens, 0);
+  let dispatched = 0;
+  const cap = new Session(Object.assign(() => { dispatched++; return exceeded; }, { pilot: true }), prices, 1, 0);
+  assert.throws(() => cap.call(req), /output_limit_exceeded/u);
+  assert.equal(cap.calls[0]?.usage?.outputTokens, 8193);
+  assert.ok(cap.calls[0]!.usd! > 8192 * 2 / 1e6);
+  assert.throws(() => cap.call(req), /output_limit_exceeded/u);
+  assert.equal(dispatched, 1);
+});
+
+test("PQ-01 Mistral context cutoff cannot be accepted as a Judge ballot", async () => {
+  const model = lock.models.find(m => m.id === "mistral")!;
+  const req: Request = { role: "judge", model: { ...model, label: undefined }, system: "s", messages: [], params: { temperature: 0, maxOutputTokens: 8192 } };
+  const parsed = await pilotHttp(req, "fixture", async () => Response.json({
+    model: model.requestedModel, choices: [{ message: { content: "{}" }, finish_reason: "model_length" }],
+    usage: { prompt_tokens: 10, completion_tokens: 6 },
+  }));
+  const session = new Session(Object.assign(() => parsed, { pilot: true }), fixture().e.config.prices, 1, 0);
+  assert.throws(() => session.call(req), /output_truncated/u);
+  assert.equal(session.calls[0]?.providerFinishReason, "model_length");
+  assert.deepEqual(session.calls[0]?.usage, { inputTokens: 10, outputTokens: 6 });
 });

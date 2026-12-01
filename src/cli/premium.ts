@@ -18,7 +18,7 @@ import { choices, id, invalid } from "../premium/schema.js";
 function main() {
   const [command, ...args] = process.argv.slice(2);
   const { values } = parseArgs({ args, options: {
-    live: { type: "boolean" }, gold: { type: "string" }, preregistration: { type: "string" }, freeze: { type: "string" },
+    live: { type: "boolean" }, resume: { type: "boolean" }, gold: { type: "string" }, preregistration: { type: "string" }, freeze: { type: "string" },
     "p1-evidence": { type: "string" }, "mock-ballots": { type: "string" },
     "student-tape": { type: "string" }, calibration: { type: "string" }, phase: { type: "string" }, "probe-id": { type: "string", multiple: true }, probes: { type: "string" }, recover: { type: "string" },
     "diagnostic-budget-id": { type: "string" },
@@ -34,6 +34,7 @@ function main() {
   const pilot = preflight || command === "judge-calibrate" || values.live;
   if (pilot && (!preflight && command !== "run" && command !== "judge-calibrate" || values["live-student"] || values.tape || values.phase && !preflight ||
       values["student-tape"] || values["dry-run"] || values["mock-ballots"] && (command !== "judge-calibrate" || values.live))) invalid("pilot.arguments");
+  if (values.resume && command !== "judge-calibrate") invalid("pilot.resume_command");
   if (!pilot && (values.gold || values.preregistration || values.freeze || values["p1-evidence"] || values["mock-ballots"])) invalid("pilot.command");
   const loadConfig = (file: string) => configSchema(JSON.parse(readFileSync(file, "utf8")), "config");
   if (command === "validate-calibration" || command === "final-calibration") {
@@ -89,12 +90,13 @@ function main() {
       invalid("pilot.inputs");
     const config = loadConfig(values.config), asset = assets[0]!;
     const inputs = pilotInputs(config,asset,values.gold,rubric,values.preregistration,values.freeze);
-    if (preflight) return budgetPreflight(choices("P1","P2")(values.phase,"pilot.phase"),config);
+    if (preflight) return budgetPreflight(choices("P1","P2")(values.phase,"pilot.phase"),config,{inputs,asset});
     privatePath(values.out);
     if (command === "judge-calibrate") {
       const mocks = values["mock-ballots"];
-      if (!mocks && !values.live || evidence || values["top-up"]) invalid("pilot.judge_arguments");
-      return calibrateJudges(inputs,config,asset,values.out,mocks ? gid=>mockBallots(mocks,gid) : undefined);
+      if (!mocks && !values.live || evidence || values.recover) invalid("pilot.judge_arguments");
+      return calibrateJudges(inputs,config,asset,values.out,mocks ? gid=>mockBallots(mocks,gid) : undefined,
+        { resume: values.resume ?? false, topUp: values["top-up"] ?? false });
     }
     if (!evidence) invalid("pilot.p1_required");
     const receipt = verifyP1(inputs,evidence);

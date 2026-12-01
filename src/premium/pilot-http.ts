@@ -5,7 +5,7 @@ import { readBoundedJson, cancelResponseBody } from "../transport/response-body.
 import { liveStudent } from "./calibration.js";
 import { childEnvironment } from "./child-environment.js";
 import { CallError, TransportError, type Request, type Reply, type Provider } from "./provider.js";
-import { obj, str, integer, invalid } from "./schema.js";
+import { invalid } from "./schema.js";
 import { studentPayload } from "./student-http.js";
 
 const endpoints = {
@@ -51,6 +51,7 @@ export function pilotPayload(req: Request) {
     return {
       model,
       max_tokens: limit,
+      thinking: { type: "adaptive" },
       output_config: { effort: "high" },
       system: req.system,
       messages: req.messages,
@@ -58,109 +59,95 @@ export function pilotPayload(req: Request) {
   return {
     model,
     messages: [{ role: "system", content: req.system }, ...req.messages],
-    ...(["openai", "alibaba"].includes(provider) ? { max_completion_tokens: limit } : { max_tokens: limit }),
-    ...(provider === "minimax" ? { thinking: { type: "enabled" } } : { reasoning_effort: "high" }),
+    ...(["openai", "alibaba", "minimax"].includes(provider) ? { max_completion_tokens: limit } : { max_tokens: limit }),
+    ...(provider === "minimax" ? { thinking: { type: "adaptive" } } : { reasoning_effort: "high" }),
     ...(provider === "zhipu" ? { thinking: { type: "enabled" } } : {}),
     ...(provider === "alibaba" ? { enable_thinking: true } : {}),
     ...(provider === "minimax" ? { reasoning_split: true } : {}),
-    ...(req.role === "judge"
-      ? { temperature: 0, ...(provider === "minimax" ? {} : { response_format: { type: "json_object" } }) }
+    ...(req.role === "judge" && provider !== "minimax"
+      ? { temperature: 0, response_format: { type: "json_object" } }
       : {}),
   };
 }
-const record = (v: unknown) => obj(v, "pilot.response");
-const count = (v: unknown) => integer(v, "pilot.usage");
-const maybeCount = (v: unknown) => (v == null ? undefined : count(v));
-function parts(v: unknown) {
-  if (!Array.isArray(v)) invalid("pilot.parts");
-  return v.map(record);
-}
-function bill(input: number, output: number, hit?: number, reasoning?: number): Reply["usage"] {
-  if ((hit ?? 0) > input || (reasoning ?? 0) > output) invalid("pilot.usage");
+const record = (v: unknown) =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+const count = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : undefined;
+const word = (v: unknown) => typeof v === "string" && v.trim() ? v : undefined;
+const parts = (v: unknown) => Array.isArray(v) ? v.map(record) : [];
+const textParts = (v: unknown, visible: (b: Record<string, unknown>) => boolean) =>
+  parts(v).filter(visible).map(b => typeof b.text === "string" ? b.text : "").join("") || null;
+
+function bill(input?: number, output?: number, hit?: number, reasoning?: number, visible?: number, writes?: number): Reply["usage"] {
+  if (input === undefined || output === undefined) return null;
+  const splitReasoning = reasoning !== undefined && reasoning <= output ? reasoning : undefined;
   return {
     inputTokens: input,
     outputTokens: output,
-    ...(hit === undefined ? {} : { cacheHitTokens: hit, cacheMissTokens: input - hit }),
-    ...(reasoning === undefined ? {} : { reasoningTokens: reasoning }),
+    ...(hit !== undefined && hit <= input ? { cacheHitTokens: hit, cacheMissTokens: input - hit } : {}),
+    ...(splitReasoning === undefined ? {} : { reasoningTokens: splitReasoning }),
+    ...(visible !== undefined && visible + (splitReasoning ?? 0) <= output ? { visibleOutputTokens: visible } : {}),
+    ...(writes === undefined ? {} : { cacheWriteTokens: writes }),
   };
 }
 function parse(req: Request, value: unknown, latencyMs: number): Reply {
-  const data = record(value),
-    provider = req.model.provider;
-  const model = str(provider === "google" ? data.modelVersion : data.model, "pilot.returnedModel");
-  let text: unknown,
-    finish: unknown,
-    usage: Reply["usage"] = null;
+  const data = record(value), provider = req.model.provider;
+  const model = word(provider === "google" ? data.modelVersion : data.model);
+  let text: string | null,
+    finish: string | undefined,
+    usage: Reply["usage"];
   if (provider === "google") {
-    const choice = parts(data.candidates)[0] ?? invalid("pilot.candidate");
-    text = parts(record(choice.content).parts)
-      .filter((p) => p.thought !== true && typeof p.text === "string")
-      .map((p) => p.text)
-      .join("");
-    finish = choice.finishReason;
-    if (data.usageMetadata) {
-      const u = record(data.usageMetadata),
-        input = count(u.promptTokenCount);
-      usage = bill(
-        input,
-        count(count(u.totalTokenCount) - input),
-        maybeCount(u.cachedContentTokenCount),
-        maybeCount(u.thoughtsTokenCount),
-      );
-    }
+    const choice = parts(data.candidates)[0] ?? {};
+    text = textParts(record(choice.content).parts, p => p.thought !== true);
+    finish = word(choice.finishReason ?? record(data.promptFeedback).blockReason);
+    const u = record(data.usageMetadata),
+      input = count(u.promptTokenCount),
+      total = count(u.totalTokenCount),
+      reasoning = count(u.thoughtsTokenCount),
+      visible = count(u.candidatesTokenCount),
+      outputs = visible !== undefined && reasoning !== undefined ? visible + reasoning : undefined;
+    const fromTotal = total === undefined || input === undefined ? undefined : count(total - input);
+    // 无工具的请求以上游总量与明细中较大的值计费，保留可核验的分项。
+    usage = bill(input, count(Math.max(fromTotal ?? -1, outputs ?? -1)), count(u.cachedContentTokenCount), reasoning, visible);
   } else if (provider === "anthropic") {
-    text = parts(data.content)
-      .filter((b) => b.type === "text")
-      .map((b) => str(b.text, "pilot.text"))
-      .join("");
-    finish = data.stop_reason;
-    if (data.usage) {
-      const u = record(data.usage),
-        hit = maybeCount(u.cache_read_input_tokens) ?? 0;
-      usage = bill(
-        count(u.input_tokens) + hit + (maybeCount(u.cache_creation_input_tokens) ?? 0),
-        count(u.output_tokens),
-        hit,
-      );
-    }
-  } else {
-    const choice = parts(data.choices)[0] ?? invalid("pilot.choice");
-    const content = record(choice.message).content;
-    text = Array.isArray(content)
-      ? parts(content)
-          .filter((b) => b.type === "text")
-          .map((b) => str(b.text, "pilot.text"))
-          .join("")
-      : content;
-    finish = choice.finish_reason;
-    if (data.usage) {
-      const u = record(data.usage),
-        inputDetails = record(u.prompt_tokens_details ?? {}),
-        outputDetails = record(u.completion_tokens_details ?? {});
-      usage = bill(
-        count(u.prompt_tokens),
-        count(u.completion_tokens),
-        maybeCount(inputDetails.cached_tokens ?? u.cached_tokens ?? u.prompt_cache_hit_tokens),
-        maybeCount(outputDetails.reasoning_tokens),
-      );
-    }
-  }
-  if (usage && data.usage) {
+    text = textParts(data.content, b => b.type === "text");
+    finish = word(data.stop_reason);
     const u = record(data.usage),
-      details = record(u.prompt_tokens_details ?? {});
-    const writes = maybeCount(
-      u.cache_creation_input_tokens ?? details.cache_write_tokens ?? details.cache_creation_tokens,
+      hit = count(u.cache_read_input_tokens) ?? 0,
+      input = count(u.input_tokens),
+      writes = count(u.cache_creation_input_tokens);
+    // 思考摘要的文本长度不能反推实际计费的推理或可见 tokens。
+    usage = bill(input === undefined ? undefined : count(input + hit + (writes ?? 0)), count(u.output_tokens), hit, undefined, undefined, writes);
+  } else {
+    const choice = parts(data.choices)[0] ?? {};
+    const content = record(choice.message).content;
+    text = Array.isArray(content) ? textParts(content, b => b.type === "text") : typeof content === "string" ? content : null;
+    finish = word(choice.finish_reason);
+    const u = record(data.usage),
+      inputDetails = record(u.prompt_tokens_details),
+      outputDetails = record(u.completion_tokens_details),
+      output = count(u.completion_tokens),
+      reasoning = count(outputDetails.reasoning_tokens),
+      textTokens = count(outputDetails.text_tokens),
+      visible = textTokens !== undefined && reasoning !== undefined
+        ? count(textTokens - reasoning)
+        : provider === "openai" && output !== undefined && reasoning !== undefined
+          ? count(output - reasoning - (count(outputDetails.audio_tokens) ?? 0) - (count(outputDetails.rejected_prediction_tokens) ?? 0))
+          : undefined;
+    usage = bill(
+      count(u.prompt_tokens), output,
+      count(inputDetails.cached_tokens ?? u.cached_tokens ?? u.prompt_cache_hit_tokens), reasoning, visible,
+      count(inputDetails.cache_write_tokens ?? inputDetails.cache_creation_input_tokens ?? inputDetails.cache_creation_tokens)
+        ?? (provider === "alibaba" ? 0 : undefined),
     );
-    if (writes !== undefined) usage.cacheWriteTokens = writes;
   }
+  const normalized = ["MAX_TOKENS", "max_tokens", "length", "model_length", "model_context_window_exceeded"].includes(finish ?? "") ? "length"
+    : ["STOP", "end_turn", "stop_sequence", "stop"].includes(finish ?? "") ? "stop"
+    : ["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY", "refusal", "content_filter", "sensitive"].includes(finish ?? "")
+      ? "content_filter" : "unknown";
   return {
-    text: str(text, "pilot.text"),
-    finishReason: ["MAX_TOKENS", "max_tokens"].includes(String(finish)) ? "length" : str(finish, "pilot.finish"),
-    returnedModel: model,
-    resolvedModel: model,
-    system_fingerprint: data.system_fingerprint == null ? null : str(data.system_fingerprint, "pilot.fingerprint"),
-    usage,
-    latencyMs,
+    text, finishReason: normalized, ...(finish === undefined ? {} : { providerFinishReason: finish }),
+    returnedModel: model ?? null, resolvedModel: model ?? "",
+    system_fingerprint: word(data.system_fingerprint) ?? null, usage, latencyMs,
   };
 }
 export async function pilotHttp(req: Request, key: string, send: typeof fetch) {
@@ -199,9 +186,11 @@ export async function pilotHttp(req: Request, key: string, send: typeof fetch) {
   // 已收到 HTTP 回复后，解析失败和内容截断都不触发传输重试。
   try {
     const value = await readBoundedJson(response, signal);
+    if (!value || typeof value !== "object" || Array.isArray(value) || !Object.keys(value).length)
+      throw new TransportError("invalid_response");
     return parse(req, value, Date.now() - start);
   } catch {
-    throw new TransportError("invalid_response");
+    throw new TransportError(signal.aborted ? "timeout" : "invalid_response");
   }
 }
 function worker(req: Request): Reply {
@@ -221,14 +210,16 @@ function worker(req: Request): Reply {
   if (out.error) throw new TransportError(out.error, out.retryable, out.retryAfterMs);
   return out.reply;
 }
+export const pilotWireBytes = (req: Request) => Buffer.byteLength(JSON.stringify(pilotPayload(req)));
+export const pilotInputBound = (req: Request) => pilotWireBytes(req) + 32 * (req.messages.length + 1);
+
 export function pilotProvider(student: Provider = liveStudent, other: Provider = worker): Provider {
   let drift = false;
   const route: Provider = (req) => {
     if (drift) throw new TransportError("model_version_drift");
     const reply = req.role === "student" ? student(req) : other(req);
     if (
-      req.role !== "tutor" &&
-      (reply.resolvedModel !== req.model.pinnedVersion ||
+      ((reply.resolvedModel && reply.resolvedModel !== req.model.pinnedVersion) ||
         (reply.returnedModel != null && reply.returnedModel !== req.model.pinnedVersion))
     )
       drift = true;
@@ -237,7 +228,7 @@ export function pilotProvider(student: Provider = liveStudent, other: Provider =
   route.pilot = true;
   route.requestBytes = (req) => {
     if (req.role === "student") return Buffer.byteLength(studentPayload(req));
-    const bound = Buffer.byteLength(JSON.stringify(pilotPayload(req))) + 32 * (req.messages.length + 1);
+    const bound = pilotInputBound(req);
     // 锁定短上下文价档，进入更贵的价格区间前先停止。
     if ((req.model.provider === "openai" && bound > 272000) || (req.model.provider === "minimax" && bound > 512000))
       throw new CallError("budget_stop");

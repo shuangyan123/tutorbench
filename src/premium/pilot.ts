@@ -5,15 +5,17 @@ import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { hash, type Asset } from "./cards.js";
-import { judgePrompt } from "./judge.js";
+import type { Conversation } from "./dialogue.js";
+import { judgeInput, judgePrompt } from "./judge.js";
 import { studentPrompt } from "./student.js";
 import { studentRequestParametersHash } from "./student-http.js";
-import { panel, Session, sumUsd, TransportError, type Config, type Provider } from "./provider.js";
+import { callReservation, dollars, panel, Session, sumUsd, TransportError, type Config, type Provider, type Request } from "./provider.js";
 import { childEnvironment } from "./child-environment.js";
 import { invalid, language, id } from "./schema.js";
 import { scoring } from "./scoring.js";
-import { safeJson } from "./store.js";
-import { pilotProvider } from "./pilot-http.js";
+import { publish, safeJson } from "./store.js";
+import { pilotInputBound, pilotProvider, pilotWireBytes } from "./pilot-http.js";
+import { P1Ledger } from "./p1-ledger.js";
 import lock from "./pq01.lock.json" with { type: "json" };
 
 const scorer = fileURLToPath(new URL("../../../tools/pq01/score_judges.py", import.meta.url));
@@ -108,6 +110,8 @@ export function pilotInputs(
       prices?.length !== 1 ||
       (prices[0]!.cacheWriteUsdPerMillion ?? 0) < writeFloor ||
       prices[0]!.outputUsdPerMillion < target.output ||
+      (m.id === "alibaba" && prices[0]!.cacheHitInputUsdPerMillion !== undefined &&
+        prices[0]!.cacheHitInputUsdPerMillion !== prices[0]!.inputUsdPerMillion) ||
       prices[0]!.inputUsdPerMillion < target.input ||
       (prices[0]!.cacheHitInputUsdPerMillion ?? target.input) < (target.read ?? target.input)
     )
@@ -137,19 +141,59 @@ export function pilotInputs(
     if (digest(bytes) !== sha) invalid("pilot.gold_digest");
     const g = JSON.parse(bytes.toString("utf8"));
     if (g.goldId !== basename(name, ".json")) invalid("pilot.gold_id");
+    const conversation: Conversation = { transcript: g.conversation.transcript, end: g.conversation.end, attempts: [] };
     return {
       id: id(g.goldId, "goldId"),
       sha: String(sha),
       lang: language(g.lang, "gold.lang"),
-      conversation: { transcript: g.conversation.transcript, end: g.conversation.end, attempts: [] },
+      conversation,
     };
   });
+  if (samples.length !== 46 || new Set(samples.map(g => g.id)).size !== 46) invalid("pilot.gold_count");
   return { rubric, plan, samples, gold };
 }
 type Inputs = ReturnType<typeof pilotInputs>;
-export function budgetPreflight(phase: "P1" | "P2", config: Config) {
+function p1InputEstimate(inputs: Inputs, config: Config, asset: Asset) {
+  const byJudge = config.judges.map(model => {
+    const rate = config.prices.models?.find(p => p.model === model.id) ?? invalid("pilot.prices");
+    const inputRate = Math.max(rate.inputUsdPerMillion, rate.cacheWriteUsdPerMillion ?? 0);
+    const rows = inputs.samples.map(g => {
+      const req: Request = {
+        role: "judge", model, system: judgePrompt(g.lang, inputs.rubric[g.lang]),
+        messages: [{ role: "user", content: judgeInput(asset, g.lang, g.conversation) }],
+        params: { temperature: 0, maxOutputTokens: lock.maxOutputTokens },
+      };
+      return {
+        goldId: g.id,
+        serializedBytes: pilotWireBytes(req),
+        inputBoundTokens: pilotInputBound(req),
+        usd: callReservation(req, 2 * pilotInputBound(req), inputRate, rate.outputUsdPerMillion),
+      };
+    });
+    const initialBallotsReservedUsd = sumUsd(rows.map(r => r.usd));
+    return {
+      judge: model.id, requests: rows.length,
+      serializedBytes: rows.reduce((sum, r) => sum + r.serializedBytes, 0),
+      minRequestBytes: Math.min(...rows.map(r => r.serializedBytes)),
+      maxRequestBytes: Math.max(...rows.map(r => r.serializedBytes)),
+      inputBoundTokens: rows.reduce((sum, r) => sum + r.inputBoundTokens, 0),
+      maxSingleReservationUsd: initialBallotsReservedUsd === null ? null : Math.max(...rows.map(r => r.usd!)),
+      initialBallotsReservedUsd,
+      serializedRequestBytes: Object.fromEntries(rows.map(r => [r.goldId, r.serializedBytes])),
+    };
+  });
+  const initialBallotsReservedUsd = sumUsd(byJudge.map(r => r.initialBallotsReservedUsd));
+  return {
+    samples: inputs.samples.length, byJudge, initialBallotsReservedUsd,
+    availableBudgetUsd: config.budgetUsd,
+    headroomUsd: initialBallotsReservedUsd === null ? null : dollars(config.budgetUsd - initialBallotsReservedUsd),
+    coversInitialBallotsAtMaxOutput: initialBallotsReservedUsd !== null && initialBallotsReservedUsd <= config.budgetUsd,
+  };
+}
+export function budgetPreflight(phase: "P1" | "P2", config: Config, p1?: { inputs: Inputs; asset: Asset }) {
   const max = lock.caps[phase];
-  if (!config.budgetUsd || config.hardCapUsd !== max || config.budgetUsd > max) invalid("pilot.hard_cap");
+  if (config.budgetUsd <= 0 || dollars(config.budgetUsd) !== config.budgetUsd ||
+      config.hardCapUsd !== max || config.budgetUsd > max) invalid("pilot.hard_cap");
   // 仅最大输出这一项已足以否定“保证跑完”。输入、额外传输和整段重做只会增加预留。
   const calls =
     phase === "P1" ? { judge: 46 * 2, tutor: 0, student: 0 } : { judge: 24 * 2, tutor: 6 * 15, student: 24 * 15 };
@@ -159,10 +203,11 @@ export function budgetPreflight(phase: "P1" | "P2", config: Config) {
   );
   const attempts =
     phase === "P1"
-      ? { judge: 46 * 2 * 4, tutor: 0, student: 0 }
+      ? { judge: 46 * 2 * (4 + 1), tutor: 0, student: 0 }
       : { judge: 24 * 2 * 4, tutor: 6 * 15 * 3 * 4, student: 24 * 14 * 3 * 3 * 4 };
   // 按每个请求 1M 输入的保守包络，按最高价的缓存写入和长上下文计费；不假定缓存命中。
   const envelopeUsd = lock.models.reduce((n, m) => {
+    const configured = config.prices.models?.find(p => p.model === m.id);
     const input =
       m.id === "openai"
         ? 40
@@ -174,11 +219,14 @@ export function budgetPreflight(phase: "P1" | "P2", config: Config) {
               ? 0.6
               : m.input;
     const output = m.id === "openai" ? 60 : m.id === "minimax" ? 2.4 : m.output;
-    return n + attempts[m.role as keyof typeof attempts] * (input + (8192 * output) / 1e6);
+    return n + attempts[m.role as keyof typeof attempts] *
+      (Math.max(input, configured?.inputUsdPerMillion ?? 0, configured?.cacheWriteUsdPerMillion ?? 0) +
+        (8192 * Math.max(output, configured?.outputUsdPerMillion ?? 0)) / 1e6);
   }, 0);
   return {
     phase,
     hardCapUsd: max,
+    ...(phase === "P1" && p1 ? { serializedInitialBallots: p1InputEstimate(p1.inputs, config, p1.asset) } : {}),
     outputAllowanceUsd,
     envelopeUsd,
     withinCap: envelopeUsd <= max,
@@ -208,62 +256,81 @@ export function calibrateJudges(
   asset: Asset,
   out: string,
   mock?: (sample: string) => Provider,
+  options: { resume?: boolean; topUp?: boolean } = {},
 ) {
   budgetPreflight("P1", config);
   if (!mock) allowDispatch("P1", config);
   privatePath(out);
-  mkdirSync(out, { mode: 0o700 }); // 独占目录，崩溃后保留已产生的原始证据。
-  const emitted: [string, string][] = [];
-  const raw = join(out, "raw");
-  mkdirSync(raw, { mode: 0o700 });
-  writeFileSync(join(out, "plan.json"), planBytes(inputs), { flag: "wx", mode: 0o600 });
-  let provider: Provider = pilotProvider();
-  const route: Provider = (req) => provider(req);
-  route.pilot = true;
-  route.requestBytes = (req) => provider.requestBytes?.(req) ?? 2 * Buffer.byteLength(JSON.stringify(req));
-  const session = new Session(route, config.prices, config.budgetUsd, config.reserveUsd);
-  function record(name: string, value: unknown) {
-    const bytes = safeJson(value);
-    writeFileSync(join(raw, name), bytes, { flag: "wx", mode: 0o600 });
-    emitted.push([name, digest(bytes)]);
+  const raw = join(out, "raw"), planPath = join(out, "plan.json"), batchPath = join(raw, "batch.json");
+  if (options.resume) {
+    if (!existsSync(planPath) || readFileSync(planPath, "utf8") !== planBytes(inputs) || existsSync(batchPath))
+      invalid("pilot.p1_resume_evidence");
+  } else {
+    if (options.topUp) invalid("pilot.p1_resume");
+    mkdirSync(out, { mode: 0o700 });
+    mkdirSync(raw, { mode: 0o700 });
+    publish(planPath, planBytes(inputs));
   }
-  for (const g of inputs.samples) {
-    if (mock) provider = mock(g.id);
-    const result = scoring(
-      config,
-      config.tutors[0]!,
-      asset,
-      g.lang,
-      g.conversation,
-      session,
-      g.id,
-      new Date().toISOString(),
-      inputs.rubric[g.lang],
-    );
-    record(g.id + ".json", { ...result, goldId: g.id, goldSha256: g.sha });
-    const stop = result.perJudge.find(j => ["model_version_drift","budget_stop","unknown_cost"].includes(j.error ?? ""));
-    if (stop) {
-      writeFileSync(join(out,"stop.json"), safeJson({reason:stop.error, goldId:g.id, spentUsd:sumUsd(session.calls.map(c=>c.usd))}),
-        {flag:"wx",mode:0o600});
-      invalid("pilot." + stop.error);
+  const provenance = mock ? "synthetic" : "live";
+  const { budgetUsd, ...fixedConfig } = config;
+  const batchIdentity = hash(safeJson([inputs.plan, fixedConfig, provenance]));
+  const ledger = new P1Ledger(out, batchIdentity, budgetUsd, !!options.resume, !!options.topUp);
+  try {
+    let provider: Provider = pilotProvider();
+    const route: Provider = (req) => provider(req);
+    route.pilot = true;
+    route.requestBytes = (req) => provider.requestBytes?.(req) ?? 2 * Buffer.byteLength(JSON.stringify(req));
+    const available = Math.max(0, dollars(budgetUsd - ledger.spentUsd)!);
+    const session = new Session(route, config.prices, available, config.reserveUsd, 1, undefined, ledger);
+    const emitted: [string, string][] = [];
+    for (const g of inputs.samples) {
+      ledger.select(g.id);
+      if (mock) provider = mock(g.id);
+      const result = scoring(config, config.tutors[0]!, asset, g.lang, g.conversation, session, g.id, ledger.startedAt,
+        inputs.rubric[g.lang]);
+      const evidence = { ...result, goldId: g.id, goldSha256: g.sha };
+      const spentUsd = sumUsd(session.calls.map(c => c.usd));
+      const stop = spentUsd === null ? "unknown_cost" :
+        spentUsd > budgetUsd && (!session.stopReason || session.stopReason === "budget_stop") ? "actual_over_budget" :
+        session.stopReason;
+      if (stop) {
+        const summary = { reason: stop, goldId: g.id, spentUsd };
+        const n = ledger.stop(summary);
+        publish(join(out, "partial-" + n + ".json"), safeJson(evidence));
+        publish(join(out, "stop.json"), safeJson(summary));
+        invalid("pilot." + stop);
+      }
+      const file = join(raw, g.id + ".json");
+      const bytes = safeJson(evidence);
+      if (existsSync(file) && readFileSync(file, "utf8") !== bytes) invalid("pilot.p1_ledger_evidence");
+      publish(file, bytes);
+      emitted.push([g.id + ".json", digest(bytes)]);
     }
-  }
-  const batch = {
-    kind: "judge-calibration",
-    provenance: mock ? "synthetic" : "live",
-    ...inputs.plan,
-    planSha256: hash(planBytes(inputs)),
-    spentUsd: sumUsd(session.calls.map((c) => c.usd)),
-    hardCapUsd: config.hardCapUsd,
-  };
-  record("batch.json", batch);
-  if (!mock) {
+    if (session.calls.length < ledger.priorCallCount) invalid("pilot.p1_ledger_incomplete");
+    const batch = {
+      kind: "judge-calibration",
+      provenance,
+      ...inputs.plan,
+      planSha256: hash(planBytes(inputs)),
+      spentUsd: sumUsd(session.calls.map(c => c.usd)),
+      costEstimated: session.calls.some(c => c.costEstimated),
+      costReconciliation: session.calls.some(c => c.costEstimated) ? "pending" : "none",
+      hardCapUsd: config.hardCapUsd,
+    };
+    const batchBytes = safeJson(batch);
+    emitted.push(["batch.json", digest(batchBytes)]);
     const signature = hash(JSON.stringify(emitted.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))));
+    if (readdirSync(raw).length !== inputs.samples.length) invalid("pilot.p1_ledger_evidence");
+    publish(batchPath, batchBytes);
     if (evidenceHash(raw) !== signature) invalid("pilot.evidence_modified");
-    mkdirSync(custody(), { recursive: true, mode: 0o700 });
-    writeFileSync(join(custody(), signature.slice(7)), hash(planBytes(inputs)), { flag: "wx", mode: 0o600 });
+    if (!mock) {
+      mkdirSync(custody(), { recursive: true, mode: 0o700 });
+      writeFileSync(join(custody(), signature.slice(7)), hash(planBytes(inputs)), { flag: "wx", mode: 0o600, flush: true });
+    }
+    return batch;
+  } finally {
+    ledger.close();
   }
-  return batch;
 }
 export function verifyP1(inputs: Inputs, root: string) {
   privatePath(root);

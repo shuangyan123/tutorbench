@@ -4,7 +4,7 @@ import { batchCache } from "./cache-summary.js";
 import type { Phase, Probe, ProbeGate } from "./plan.js";
 import type { Lang } from "./schema.js";
 import { judgePrompt } from "./judge.js";
-import { dollars, inferenceUsage, panel, readStudentInference, Session, sumUsd, type Config, type Provider } from "./provider.js";
+import { dollars, inferenceUsage, panel, pilotFatal, readStudentInference, Session, sumUsd, type Config, type Provider } from "./provider.js";
 import { indexRow, runJob, type Job, type RunRecord } from "./runner.js";
 import { id, invalid, unique } from "./schema.js";
 import { scoring } from "./scoring.js";
@@ -103,8 +103,9 @@ function refresh(store: Store, batchId: string, explicitStop: string | null = nu
   const drift = b.mode === "hybrid_calibration" && records.some(r => r.attempts.some(a => a.reason === "model_version_drift"));
   const transportFailure = b.mode === "hybrid_calibration" && records.some(r => r.status === "error" &&
     !records.some(s => s.restartOf === r.runId));
-  const pilotDrift = b.mode === "live_evaluation" && records.some(r => r.calls.some(c => c.role !== "tutor" && c.error === "model_version_drift"));
-  const stop = drift || pilotDrift ? "model_version_drift" : budgetStopReason ?? explicitStop ?? (transportFailure ? "provider_error" : null);
+  const pilotFailures = b.mode === "live_evaluation" ? records.flatMap(r => r.calls.flatMap(c => c.error && pilotFatal(c.error) ? [c.error] : [])) : [];
+  const pilotStop = pilotFailures.includes("model_version_drift") ? "model_version_drift" : pilotFailures[0];
+  const stop = (drift ? "model_version_drift" : pilotStop) ?? budgetStopReason ?? explicitStop ?? (transportFailure ? "provider_error" : null);
   const status = stop ?? (new Set(records.map(r => JSON.stringify([r.card.id, r.card.lang, r.probe?.probeId ?? r.tutor.id, r.repeat.index]))).size === b.planned ? "complete" : "running");
   const role = unscored(b.kind) ? "student" : "tutor";
   const measured = records.flatMap(r => r.calls.filter(c => c.role === role).map(c => ({ call: c, pin: r[role].pinnedVersion })));
@@ -219,6 +220,8 @@ export function runBatch(store: Store, e: Execution) {
       // v2 账本可能只在原记录中保留漂移，恢复前先重建被费用遮蔽的状态。
       if (previous.mode === "hybrid_calibration" && ["actual_over_budget", "budget_stop", "unknown_cost"].includes(String(previous.status)))
         refresh(store, c.batchId, String(previous.status));
+      if (previous.mode === "live_evaluation" && store.records(c.batchId).some(r => r.calls.some(call => call.error && pilotFatal(call.error))))
+        refresh(store, c.batchId);
       updateBudget(store, store.getBatch(c.batchId)!, e);
     }
   });
@@ -229,7 +232,7 @@ export function runBatch(store: Store, e: Execution) {
       const runId = "run-" + hash(JSON.stringify(identity)).slice(7);
       const stop = store.transaction(() => {
         const batch = store.getBatch(c.batchId)!;
-        if (["budget_stop", "actual_over_budget", "unknown_cost", "model_version_drift"].includes(String(batch.status))) return true;
+        if (["budget_stop", "actual_over_budget", "unknown_cost", "model_version_drift", "output_limit_exceeded"].includes(String(batch.status))) return true;
         if (batch.status === "provider_error" && !recoveryId) return true;
         let currentId = runId, restartOf: string | undefined;
         let previous = store.get(currentId);
@@ -252,7 +255,7 @@ export function runBatch(store: Store, e: Execution) {
         store.insert(r);
         const stopped = r.attempts.at(-1)?.reason === "budget_stop" || r.scorings.some(s => s.perJudge.some(j => j.error === "budget_stop"));
         const status = refresh(store, c.batchId, stopped ? "budget_stop" : null);
-        return stopped || ["model_version_drift", "provider_error", "actual_over_budget", "unknown_cost"].includes(status);
+        return stopped || ["model_version_drift", "output_limit_exceeded", "provider_error", "actual_over_budget", "unknown_cost"].includes(status);
       });
       if (stop) break;
     }

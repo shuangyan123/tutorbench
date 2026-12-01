@@ -7,7 +7,8 @@ function summarize(calls: Call[]) {
   const inputCalls = dispatched.filter(c => c.usage?.inputTokens !== 0 || c.cache?.hitTokens != null);
   const hitTokens = sumKnown(inputCalls.map(c => c.cache?.hitTokens ?? null));
   const missTokens = sumKnown(inputCalls.map(c => c.cache?.missTokens ?? null));
-  return { calls: dispatched.length, observedCalls: dispatched.filter(c => c.cache?.hitTokens != null).length,
+  const pending = calls.filter(c => c.costReconciliation === "pending").length;
+  return { calls: dispatched.length, ...(pending ? { reconciliationPendingCalls: pending } : {}), observedCalls: dispatched.filter(c => c.cache?.hitTokens != null).length,
     hitTokens, missTokens, hitRate: hitTokens !== null && missTokens !== null && hitTokens + missTokens > 0
       ? hitTokens / (hitTokens + missTokens) : null,
     hitUsd: sumUsd(inputCalls.map(c => c.cache?.hitUsd ?? null)), missUsd: sumUsd(inputCalls.map(c => c.cache?.missUsd ?? null)),

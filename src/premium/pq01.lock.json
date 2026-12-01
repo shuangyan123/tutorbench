@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-11-30",
+  "asOf": "2026-12-01",
   "currency": "USD / million text tokens",
   "base": "f10509cf969e8ec40be6f790c6c2c52ad40ea8af",
   "maxOutputTokens": 8192,
@@ -14,8 +14,7 @@
   "freezeSha256": "sha256:3bd5bca5410f919b25573e2fe8c005333d052d1815a519cec77084c05ae47223",
   "requestParametersHash": "sha256:e61dda0b30df8a49541897decb527e51acd15024952b86e8008178c8c4e0221f",
   "blockers": [
-    "MiniMax-M3 ignores temperature zero. A protocol decision is required before P1.",
-    "Qwen4-Max cache tariff needs a region-specific receipt."
+    "MiniMax-M3 uses effective temperature 1 on both official compatible endpoints; the frozen Judge contract requires 0. User decision required before P1/P2."
   ],
   "supplementalSources": [
     "https://platform.minimax.io/subscribe/token-plan",
@@ -24,7 +23,15 @@
     "https://www.alibabacloud.com/help/en/model-studio/explicit-cache-qwen4",
     "https://platform.claude.com/docs/en/about-claude/pricing",
     "https://ai.google.dev/gemini-api/docs/thinking",
-    "https://www.alibabacloud.com/help/en/model-studio/context-cache"
+    "https://www.alibabacloud.com/help/en/model-studio/context-cache",
+    "https://platform.minimax.io/docs/api-reference/text-anthropic-api",
+    "https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-chat-completions",
+    "https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create",
+    "https://aistudio.google.com/api-reference/generate-content",
+    "https://platform.claude.com/docs/en/build-with-claude/extended-thinking",
+    "https://docs.z.ai/api-reference/llm/chat-completion",
+    "https://docs.mistral.ai/api/endpoint/chat",
+    "https://docs.mistral.ai/inference/conversations/reasoning"
   ],
   "models": [
     {
@@ -40,7 +47,8 @@
       "output": 3.96,
       "parameters": "thinking enabled; reasoning_effort high; json_object",
       "cache": "DeepSeek-V4-Pro-0813 is the documented service revision; the wire pin is the frozen alias. Peak rates, off-peak half.",
-      "source": "https://api-docs.deepseek.com/quick_start/pricing/"
+      "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+      "outputLimitParameter": "max_tokens"
     },
     {
       "role": "tutor",
@@ -55,7 +63,8 @@
       "output": 40,
       "parameters": "reasoning_effort high; structured outputs supported",
       "cache": "30m write $10; 12h $20. >272K input doubles input and cache rates; output 1.5x. Standard only.",
-      "source": "https://developers.openai.com/api/docs/models/gpt-6.2-astra"
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+      "outputLimitParameter": "max_completion_tokens"
     },
     {
       "role": "tutor",
@@ -70,7 +79,8 @@
       "output": 20,
       "parameters": "generateContent, thinkingLevel HIGH, structured JSON supported; tutor uses text",
       "cache": "Implicit cache only. Through Nov 30 input/read/output $2/$0.10/$10; use Dec 1 rates for preflight.",
-      "source": "https://ai.google.dev/gemini-api/docs/pricing"
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "outputLimitParameter": "generationConfig.maxOutputTokens"
     },
     {
       "role": "tutor",
@@ -85,7 +95,8 @@
       "output": 40,
       "parameters": "adaptive, output_config.effort high; structured outputs subject to organization settings",
       "cache": "Explicit 5m write $10; 1h $16; no cache-control requested.",
-      "source": "https://platform.claude.com/docs/en/models/fable-5-2/overview"
+      "source": "https://platform.claude.com/docs/en/models/fable-5-2/overview",
+      "outputLimitParameter": "max_tokens"
     },
     {
       "role": "tutor",
@@ -100,7 +111,8 @@
       "output": 4.4,
       "parameters": "thinking enabled; reasoning_effort high; tutor uses text. Model-specific JSON mode unconfirmed and unused.",
       "cache": "Cache storage temporarily free; no persistent caching requested.",
-      "source": "https://docs.z.ai/guides/overview/pricing"
+      "source": "https://docs.z.ai/guides/overview/pricing",
+      "outputLimitParameter": "max_tokens"
     },
     {
       "role": "judge",
@@ -114,8 +126,14 @@
       "read": null,
       "output": 4.5,
       "parameters": "enable_thinking true, reasoning_effort high, JSON object",
-      "cache": "Singapore international. Implicit reads use a model-specific rate visible in the console. Explicit writes approx. 1.25x (5m) or 2x (1h). No cache options requested.",
-      "source": "https://www.alibabacloud.com/help/en/model-studio/qwen4-max"
+      "cache": "Singapore international implicit cache. Public docs defer the exact read tariff to Model Studio. Use full standard input price for hits pending invoice reconciliation; record observed counts. No explicit writes requested.",
+      "source": "https://www.alibabacloud.com/help/en/model-studio/qwen4-max",
+      "cacheReadEstimate": {
+        "method": "standard-input-price",
+        "usdPerMillion": 1.5,
+        "reconciliation": "pending"
+      },
+      "outputLimitParameter": "max_completion_tokens"
     },
     {
       "role": "judge",
@@ -130,7 +148,8 @@
       "output": 2.1,
       "parameters": "reasoning_effort high; JSON object",
       "cache": "v26.10 explicit model ID. Verify actual returned identity without accepting a different alias.",
-      "source": "https://docs.mistral.ai/models/mistral-large-4-0"
+      "source": "https://docs.mistral.ai/models/mistral-large-4-0",
+      "outputLimitParameter": "max_tokens"
     },
     {
       "role": "judge",
@@ -143,9 +162,12 @@
       "input": 0.3,
       "read": 0.06,
       "output": 1.2,
-      "parameters": "thinking on; no effective high selector; temperature fixed at 1; JSON mode unconfirmed",
+      "parameters": "OpenAI-compatible; thinking.type adaptive, reasoning_split true, max_completion_tokens 8192. M3 provides no High depth selector. Temperature is fixed at 1 and omitted on the wire. JSON mode unconfirmed.",
       "cache": "Standard <=512K; higher context doubles rates. No explicit cache write discount assumed.",
-      "source": "https://platform.minimax.io/docs/api-reference/text-openai-api"
+      "source": "https://platform.minimax.io/docs/api-reference/text-openai-api",
+      "requestedJudgeTemperature": 0,
+      "effectiveTemperature": 1,
+      "outputLimitParameter": "max_completion_tokens"
     }
   ]
 }
