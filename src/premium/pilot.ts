@@ -14,7 +14,7 @@ import { childEnvironment } from "./child-environment.js";
 import { invalid, language, id } from "./schema.js";
 import { scoring } from "./scoring.js";
 import { publish, safeJson } from "./store.js";
-import { pilotInputBound, pilotProvider, pilotWireBytes } from "./pilot-http.js";
+import { p1JudgeProvider, pilotInputBound, pilotWireBytes } from "./pilot-http.js";
 import { approvedJudgeRequest, judgeContract, judgeContractSha256 } from "./pq01-judge-contract.js";
 import { executionConfigVersion, lockedModel, pilotPriceTable, validatePilotPrices } from "./pq01-execution.js";
 import { P1Ledger, type P1RecoveryPermit } from "./p1-ledger.js";
@@ -282,7 +282,7 @@ export function calibrateJudges(
   const batchIdentity = hash(safeJson([inputs.plan, fixedConfig, provenance]));
   const ledger = new P1Ledger(out, batchIdentity, budgetUsd, !!options.resume, !!options.topUp, options.recovery);
   try {
-    let provider: Provider = pilotProvider();
+    let provider: Provider = p1JudgeProvider();
     const route: Provider = (req) => provider(req);
     route.pilot = true;
     route.requestBytes = (req) => provider.requestBytes?.(req) ?? 2 * Buffer.byteLength(JSON.stringify(req));

@@ -7,9 +7,11 @@ import { childEnvironment } from "./child-environment.js";
 import { CallError, TransportError, type Request, type Reply, type Provider } from "./provider.js";
 import { lockedModel } from "./pq01-execution.js";
 import { judgeRequestReceipt } from "./pq01-judge-contract.js";
-import { bodyFailure, mistralSend, pilotTimeouts, preResponseFailure, safeTransportCause, type PilotSend } from "./pilot-transport.js";
+import { bodyFailure, pilotHttpsSend, pilotTransportPolicy, preResponseFailure, safeTransportCause, type PilotSend } from "./pilot-transport.js";
 import { invalid } from "./schema.js";
 import { studentPayload } from "./student-http.js";
+
+const P1_JUDGE_WORKER = "--p1-judge";
 
 function endpoint(req: Request) {
   const model = lockedModel(req.model);
@@ -145,7 +147,7 @@ function parse(req: Request, value: unknown, latencyMs: number): Reply {
   };
 }
 export async function pilotHttp(req: Request, key: string, send: PilotSend,
-  signal = AbortSignal.timeout(pilotTimeouts(req.model.provider).httpMs)) {
+  signal = AbortSignal.timeout(pilotTransportPolicy(req.model.provider).httpMs)) {
   const route = endpoint(req),
     body = JSON.stringify(pilotPayload(req));
   const start = Date.now();
@@ -181,15 +183,16 @@ export async function pilotHttp(req: Request, key: string, send: PilotSend,
     throw bodyFailure(error, signal.aborted);
   }
 }
-function worker(req: Request): Reply {
+function worker(req: Request, p1Judge = false): Reply {
+  if (p1Judge && req.role !== "judge") invalid("pilot.p1_judge_transport");
   const name = endpoint(req).credentialEnv;
   const key = process.env[name];
   if (!key) throw new TransportError("not_dispatched");
-  const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
+  const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...(p1Judge ? [P1_JUDGE_WORKER] : [])], {
     env: { ...childEnvironment("local"), [name]: key },
     input: JSON.stringify(req),
     encoding: "utf8",
-    timeout: pilotTimeouts(req.model.provider).workerMs,
+    timeout: pilotTransportPolicy(req.model.provider, p1Judge).workerMs,
     maxBuffer: 1_000_000,
     windowsHide: true,
   });
@@ -232,12 +235,21 @@ export function pilotProvider(student: Provider = liveStudent, other: Provider =
   };
   return route;
 }
+export function p1JudgeProvider(): Provider {
+  return pilotProvider(liveStudent, req => worker(req, true));
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const req: Request = JSON.parse(readFileSync(0, "utf8"));
+    const p1Judge = process.argv[2] === P1_JUDGE_WORKER;
+    if (p1Judge && req.role !== "judge") invalid("pilot.p1_judge_transport");
+    const policy = pilotTransportPolicy(req.model.provider, p1Judge);
     const key = process.env[endpoint(req).credentialEnv];
     if (!key) throw new TransportError("not_dispatched");
-    process.stdout.write(JSON.stringify({ reply: await pilotHttp(req, key, req.model.provider === "mistral" ? mistralSend : fetch) }));
+    const send = policy.nativeHttps ? pilotHttpsSend : fetch;
+    const reply = await pilotHttp(req, key, send, AbortSignal.timeout(policy.httpMs));
+    process.stdout.write(JSON.stringify({ reply }));
   } catch (e) {
     process.stdout.write(
       JSON.stringify(

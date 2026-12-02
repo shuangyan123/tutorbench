@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pilotTimeouts, preResponseFailure, safeTransportCause } from "../src/premium/pilot-transport.js";
+import { pilotTransportPolicy, preResponseFailure, safeTransportCause } from "../src/premium/pilot-transport.js";
 import { pilotHttp, pilotPayload, pilotProvider } from "../src/premium/pilot-http.js";
 import { approvedJudgeRequest, judgeContract, judgeRequestReceipt } from "../src/premium/pq01-judge-contract.js";
 import { executionConfigVersion, pilotPriceTable, validatePilotPrices } from "../src/premium/pq01-execution.js";
@@ -384,9 +384,14 @@ test("PQ-01 Judge contract rejects incorrect temperature, version, model identit
   }
 });
 
-test("PQ-01 keeps Mistral's overall request and worker deadlines above Undici defaults", () => {
-  assert.deepEqual(pilotTimeouts("mistral"), { httpMs: 600_000, workerMs: 630_000 });
-  assert.deepEqual(pilotTimeouts("alibaba"), { httpMs: 120_000, workerMs: 130_000 });
+test("PQ-01 gives every P1 Judge the same HTTPS transport budget", () => {
+  const long = { nativeHttps: true, httpMs: 600_000, workerMs: 630_000 };
+  const standard = { nativeHttps: false, httpMs: 120_000, workerMs: 130_000 };
+  for (const m of lock.models.filter(m => m.role === "judge"))
+    assert.deepEqual(pilotTransportPolicy(m.provider, true), long);
+  assert.deepEqual(pilotTransportPolicy("mistral"), long);
+  for (const provider of ["alibaba", "minimax", "openai", "google", "anthropic", "zhipu"])
+    assert.deepEqual(pilotTransportPolicy(provider), standard);
 });
 
 test("PQ-01 transport diagnostics keep only allowlisted causes and preserve conservative retry behavior", async () => {

@@ -3,8 +3,11 @@ import { Readable } from "node:stream";
 import { ResponseBodyLimitError, type HttpResponseBody } from "../transport/response-body.js";
 import { TransportError, type TransportDiagnostic } from "./provider.js";
 
-export const pilotTimeouts = (provider: string) =>
-  provider === "mistral" ? { httpMs: 600_000, workerMs: 630_000 } : { httpMs: 120_000, workerMs: 130_000 };
+export function pilotTransportPolicy(provider: string, p1Judge = false) {
+  const nativeHttps = p1Judge || provider === "mistral";
+  return nativeHttps ? { nativeHttps, httpMs: 600_000, workerMs: 630_000 } :
+    { nativeHttps, httpMs: 120_000, workerMs: 130_000 };
+}
 const CONNECT_MS = 10_000;
 const SAFE_CAUSES = new Set([
   "ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH", "ECONNRESET", "EPIPE",
@@ -44,7 +47,7 @@ export function bodyFailure(error: unknown, aborted: boolean) {
 }
 
 // 独立 HTTPS 请求由总截止时间约束，避免内置 Fetch 的 300 秒响应头及响应体空闲计时器。
-export const mistralSend: PilotSend = (url, init) => new Promise((resolve, reject) => {
+export const pilotHttpsSend: PilotSend = (url, init) => new Promise((resolve, reject) => {
   const body = String(init.body);
   const headers = { ...Object.fromEntries(new Headers(init.headers)), "accept-encoding": "identity",
     "content-length": Buffer.byteLength(body) };
@@ -53,6 +56,11 @@ export const mistralSend: PilotSend = (url, init) => new Promise((resolve, rejec
   const req = request(url, { method: "POST", headers, signal, agent: false }, res => {
     clearTimeout(connection);
     const status = res.statusCode!;
+    if (init.redirect === "error" && [301, 302, 303, 307, 308].includes(status)) {
+      res.destroy();
+      reject(new TransportError("provider_error", false, undefined, undefined, "headers_wait"));
+      return;
+    }
     const responseHeaders = new Headers();
     for (const [name, value] of Object.entries(res.headers))
       if (value !== undefined) responseHeaders.set(name, Array.isArray(value) ? value.join(", ") : value);
