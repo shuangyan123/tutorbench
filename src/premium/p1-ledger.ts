@@ -1,9 +1,10 @@
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { hash } from "./cards.js";
 import { dollars, pilotTransportFailure, sumUsd, type Call, type CallJournal, type JournaledCall, type Request } from "./provider.js";
-import { invalid } from "./schema.js";
+import { id, invalid, positive, shape, str, type Reader } from "./schema.js";
 import { safeJson } from "./store.js";
 
 interface SavedCall {
@@ -15,6 +16,14 @@ interface SavedCall {
 }
 interface BatchState { identity: string; startedAt: string; budgetUsd: number }
 
+export type P1RecoveryPermit = NonNullable<Call["operatorRecovery"]>;
+const digest: Reader<string> = (value, field) =>
+  /^sha256:[0-9a-f]{64}$/u.test(str(value, field)) ? String(value) : invalid(field);
+export const readP1RecoveryPermit: Reader<P1RecoveryPermit> = shape({
+  taskId: (v, f) => /^pq01-p1-recover-[0-9a-f]{32}$/u.test(id(v, f)) ? String(v) : invalid(f),
+  terminalCall: positive, requestHash: digest, ledgerSha256: digest,
+});
+
 // 持久化预留先于派发。未知在途调用保留全额预留并阻塞续跑。
 export class P1Ledger implements CallJournal {
   private readonly db: DatabaseSync;
@@ -24,7 +33,8 @@ export class P1Ledger implements CallJournal {
   readonly spentUsd: number;
   private sample = "";
 
-  constructor(root: string, identity: string, budgetUsd: number, resume: boolean, topUp: boolean) {
+  constructor(root: string, identity: string, budgetUsd: number, resume: boolean, topUp: boolean,
+    private readonly permit?: P1RecoveryPermit) {
     this.guard = join(root, ".inflight-p1");
     const file = join(root, ".p1.sqlite");
     if (existsSync(file) !== resume || (topUp && !resume)) invalid("pilot.p1_resume");
@@ -32,6 +42,9 @@ export class P1Ledger implements CallJournal {
     writeFileSync(this.guard, "p1", { flag: "wx", mode: 0o600, flush: true });
     let db: DatabaseSync | undefined;
     try {
+      if (permit && (!resume || topUp || budgetUsd !== 5 ||
+          "sha256:" + createHash("sha256").update(readFileSync(file)).digest("hex") !== permit.ledgerSha256))
+        invalid("pilot.p1_recovery_snapshot");
       this.db = db = new DatabaseSync(file);
       db.exec(`PRAGMA synchronous=FULL;
         CREATE TABLE IF NOT EXISTS metadata (n INTEGER PRIMARY KEY, body TEXT NOT NULL);
@@ -53,6 +66,17 @@ export class P1Ledger implements CallJournal {
       const spent = sumUsd(this.saved.map(row => this.result(row).call.usd));
       if (spent === null) invalid("pilot.p1_unknown_cost");
       this.spentUsd = spent;
+      if (permit) {
+        const last = this.saved.at(-1);
+        const parent = last?.recoveryOf && this.saved[last.recoveryOf - 1];
+        if (!last || !parent || parent.recoveryOf !== null || last.n !== permit.terminalCall ||
+            parent.sample !== last.sample || this.result(last).call.model !== "mistral" ||
+            this.result(last).call.requestHash !== permit.requestHash ||
+            this.result(parent).call.requestHash !== permit.requestHash ||
+            !this.transportFailed(last) || !this.transportFailed(parent) ||
+            this.saved.some(row => this.result(row).call.operatorRecovery?.taskId === permit.taskId))
+          invalid("pilot.p1_recovery_target");
+      }
       if (!resume || topUp)
         db.prepare("INSERT INTO metadata(body) VALUES (?)").run(safeJson({ ...state, budgetUsd }));
     } catch (error) {
@@ -70,7 +94,8 @@ export class P1Ledger implements CallJournal {
     const reserve: Call = JSON.parse(row.reserved);
     const { call, reply } = value;
     if (call.n !== row.n || reserve.n !== row.n || call.requestHash !== reserve.requestHash ||
-        call.role !== "judge" || call.model !== reserve.model || (call.error === null) !== !!reply ||
+        call.role !== "judge" || call.model !== reserve.model ||
+        JSON.stringify(call.operatorRecovery) !== JSON.stringify(reserve.operatorRecovery) || (call.error === null) !== !!reply ||
         call.usd === null || call.usd < 0 || dollars(call.usd) !== call.usd ||
         (reply && (typeof reply.text !== "string" || hash(reply.text) !== call.responseTextSha256)))
       invalid("pilot.p1_ledger_entry");
@@ -85,6 +110,13 @@ export class P1Ledger implements CallJournal {
     return entry;
   }
   reserve(call: Call, recoveryOf?: number) {
+    if (recoveryOf !== undefined && this.saved[recoveryOf - 1]?.recoveryOf != null) {
+      const permit = this.permit;
+      if (!permit || permit.terminalCall !== recoveryOf || permit.requestHash !== call.requestHash ||
+          call.n !== this.saved.length + 1) invalid("pilot.p1_recovery_authorization");
+      // 授权和派发预留由同一条追加记录持久化，恢复槽位不能重置。
+      call.operatorRecovery = permit;
+    }
     this.db.prepare("INSERT INTO calls(n,sample,reserved,recoveryOf) VALUES (?,?,?,?)")
       .run(call.n, this.sample, safeJson(call), recoveryOf ?? null);
   }
@@ -93,12 +125,23 @@ export class P1Ledger implements CallJournal {
       .run(safeJson(entry), entry.call.n);
     if (updated.changes !== 1) invalid("pilot.p1_ledger_settle");
   }
-  canRecover(n: number) {
-    const last = this.saved[n - 1];
-    if (!last || last.recoveryOf !== null ||
-        (n !== this.saved.length && this.saved[n]?.recoveryOf !== n)) return false;
-    const { call } = this.result(last);
+  private transportFailed(row: SavedCall) {
+    const { call } = this.result(row);
     return call.error !== null && pilotTransportFailure(call.error);
+  }
+  canRecover(n: number) {
+    const current = this.saved[n - 1];
+    if (!current || !this.transportFailed(current)) return false;
+    const next = this.saved[n];
+    if (next) {
+      if (next.recoveryOf !== n) return false;
+      const { call } = this.result(next);
+      return current.recoveryOf === null || (
+        call.operatorRecovery?.terminalCall === n &&
+        call.operatorRecovery.requestHash === this.result(current).call.requestHash &&
+        call.requestHash === call.operatorRecovery.requestHash);
+    }
+    return current.recoveryOf === null || this.permit?.terminalCall === n;
   }
   stop(evidence: object) {
     return this.db.prepare("INSERT INTO stops(body) VALUES (?)").run(safeJson(evidence)).lastInsertRowid;

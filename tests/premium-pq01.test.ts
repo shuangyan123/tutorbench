@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { pilotTimeouts, preResponseFailure, safeTransportCause } from "../src/premium/pilot-transport.js";
 import { pilotHttp, pilotPayload, pilotProvider } from "../src/premium/pilot-http.js";
 import { approvedJudgeRequest, judgeContract, judgeRequestReceipt } from "../src/premium/pq01-judge-contract.js";
 import { executionConfigVersion, pilotPriceTable, validatePilotPrices } from "../src/premium/pq01-execution.js";
@@ -381,4 +382,34 @@ test("PQ-01 Judge contract rejects incorrect temperature, version, model identit
     assert.throws(() => pilotPayload({ ...req, judgeContractVersion: "pq01-draft2-provider-params-v2" }), /judge_parameters/u);
     assert.throws(() => pilotPayload({ ...req, model: { ...model, pinnedVersion: "other" } }), /model_or_route/u);
   }
+});
+
+test("PQ-01 keeps Mistral's overall request and worker deadlines above Undici defaults", () => {
+  assert.deepEqual(pilotTimeouts("mistral"), { httpMs: 600_000, workerMs: 630_000 });
+  assert.deepEqual(pilotTimeouts("alibaba"), { httpMs: 120_000, workerMs: 130_000 });
+});
+
+test("PQ-01 transport diagnostics keep only allowlisted causes and preserve conservative retry behavior", async () => {
+  const m = lock.models.find(m => m.id === "mistral")!;
+  const model = { ...m, label: undefined };
+  const req: Request = { role: "judge", model, system: "fixture", messages: [], ...approvedJudgeRequest(model) };
+  for (const [causeCode, code, diagnostic, retryable] of [
+    ["UND_ERR_CONNECT_TIMEOUT", "timeout", "connect_timeout", false],
+    ["ECONNREFUSED", "not_dispatched", "connect_failure", true],
+    ["ERR_TLS_CERT_ALTNAME_INVALID", "provider_error", "tls_handshake", false],
+    ["UND_ERR_HEADERS_TIMEOUT", "timeout", "headers_wait", false],
+    ["untrusted error text", "provider_error", "pre_response", false],
+  ] as const) {
+    const cause = Object.assign(new Error("private context"), { code: causeCode });
+    await assert.rejects(pilotHttp(req, "fixture", async () => { throw new TypeError("private URL", { cause }); }),
+      (e: unknown) => e instanceof TransportError && e.code === code && e.diagnostic === diagnostic &&
+        e.causeCode === safeTransportCause(cause) && e.retryable === retryable && !e.message.includes("private"));
+  }
+  const aborted = new AbortController();
+  aborted.abort();
+  assert.equal(preResponseFailure(aborted.signal.reason, true, "headers_wait").diagnostic, "headers_wait");
+  await assert.rejects(pilotHttp(req, "fixture", async () => new Response(new ReadableStream({
+    start(controller) { controller.error(Object.assign(new Error("body content"), { code: "UND_ERR_BODY_TIMEOUT" })); },
+  }))), (e: unknown) => e instanceof TransportError && e.code === "timeout" && e.diagnostic === "body_read" &&
+    e.causeCode === "UND_ERR_BODY_TIMEOUT" && !e.retryable);
 });

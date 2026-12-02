@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { homedir, tmpdir } from "node:os";
@@ -10,7 +11,7 @@ import { calibrateJudges, verifyP1 } from "../src/premium/pilot.js";
 import { TransportError, type Provider } from "../src/premium/provider.js";
 import { drive, fixture, reply } from "./premium-fixture.js";
 
-function synthetic(t: TestContext) {
+function synthetic(t: TestContext, mistralSeat = false) {
   // 某些 Windows 主机把用户主目录设为 Git 根，测试输出须避开该目录。
   const parent = process.platform === "win32" && existsSync(join(homedir(), ".git"))
     ? join(dirname(homedir()), "Public", "Documents") : tmpdir();
@@ -20,6 +21,10 @@ function synthetic(t: TestContext) {
   const { config } = e, { asset } = job;
   const replayed = drive(), ballots = replayed.scorings[0]!.perJudge;
   assert.equal(ballots.filter(b => b.output).length, 3);
+  if (mistralSeat) {
+    config.judges[1]!.id = "mistral";
+    ballots[1]!.judgeId = "mistral";
+  }
   config.hardCapUsd = 5;
   const samples = ["sample-1", "sample-2"].map(id => ({ id, sha: "synthetic", lang: "en" as const, conversation: { transcript: replayed.transcript, end: replayed.end, attempts: [] } }));
   const inputs: Parameters<typeof calibrateJudges>[0] = {
@@ -155,4 +160,76 @@ test("P1 retains a charged cutoff and rejects even a schema-valid truncated ball
   assert.equal(first.calls[0].usage.outputTokens, 4000);
   assert.equal(first.calls[0].usd, 0.00801);
   assert.equal(s.calls.length, 6);
+});
+
+test("P1 only appends one expressly authorized Mistral recovery, preserving v3 history", t => {
+  const s = synthetic(t, true);
+  s.config.budgetUsd = 5;
+  const first = "sample-1/" + s.ballots[0]!.judgeId;
+  const mistral = "sample-1/mistral";
+  s.failOn(first);
+  assert.throws(() => s.run(), /timeout/u);
+  s.failOn(mistral);
+  s.malformedOnce(first);
+  assert.throws(() => s.run({ resume: true }), /timeout/u);
+  assert.throws(() => s.run({ resume: true }), /timeout/u);
+  assert.deepEqual(s.calls, [first, first, first, mistral, mistral]);
+  const failed = json(join(s.out, "partial-3.json")).calls.at(-1);
+  const dbPath = join(s.out, ".p1.sqlite");
+  const rows = () => {
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    try { return db.prepare("SELECT * FROM calls ORDER BY n").all(); }
+    finally { db.close(); }
+  };
+  const before = rows();
+  const plan = readFileSync(join(s.out, "plan.json"));
+  const permit = {
+    terminalCall: 5, requestHash: failed.requestHash,
+    ledgerSha256: "sha256:" + createHash("sha256").update(readFileSync(dbPath)).digest("hex"),
+    taskId: "pq01-p1-recover-" + "a".repeat(32),
+  };
+  assert.throws(() => s.run({ resume: true, recovery: { ...permit, ledgerSha256: "different" } }), /recovery_snapshot/u);
+  assert.throws(() => s.run({ resume: true, recovery: { ...permit, terminalCall: 4 } }), /recovery_target/u);
+  assert.throws(() => s.run({ resume: true, recovery: { ...permit, requestHash: "different" } }), /recovery_target/u);
+  assert.deepEqual(rows(), before);
+  assert.equal(s.calls.length, 5);
+
+  // 第六条是新授权的追加派发。模拟下一席中断，验证未来能回放这条恢复记录。
+  const lastSeat = "sample-1/" + s.ballots[2]!.judgeId;
+  s.failOn(lastSeat);
+  assert.throws(() => s.run({ resume: true, recovery: permit }), /timeout/u);
+  assert.deepEqual(s.calls.slice(5), [mistral, lastSeat]);
+  const after = rows();
+  assert.deepEqual(after.slice(0, before.length), before);
+  assert.equal(after[5]!.recoveryOf, 5);
+  assert.deepEqual(JSON.parse(String(after[5]!.reserved)).operatorRecovery, permit);
+  assert.deepEqual(JSON.parse(String(after[5]!.result)).call.operatorRecovery, permit);
+  assert.deepEqual(readFileSync(join(s.out, "plan.json")), plan);
+  assert.throws(() => s.run({ resume: true, recovery: permit }), /recovery_snapshot/u);
+  s.failOn();
+  assert.equal(s.run({ resume: true }).provenance, "synthetic");
+  assert.equal(s.calls.filter(c => c === mistral).length, 3);
+  assert.equal(s.calls.filter(c => c === first).length, 3);
+});
+
+test("P1 a failed authorized Mistral recovery cannot open a fourth attempt", t => {
+  const s = synthetic(t, true);
+  s.config.budgetUsd = 5;
+  const mistral = "sample-1/mistral";
+  s.failOn(mistral);
+  assert.throws(() => s.run(), /timeout/u);
+  assert.throws(() => s.run({ resume: true }), /timeout/u);
+  const failed = json(join(s.out, "partial-2.json")).calls.at(-1);
+  const permit = {
+    terminalCall: failed.n, requestHash: failed.requestHash,
+    ledgerSha256: "sha256:" + createHash("sha256").update(readFileSync(join(s.out, ".p1.sqlite"))).digest("hex"),
+    taskId: "pq01-p1-recover-" + "b".repeat(32),
+  };
+  assert.throws(() => s.run({ resume: true, recovery: permit }), /timeout/u);
+  s.failOn();
+  assert.throws(() => s.run({ resume: true }), /timeout/u);
+  const next = { ...permit, terminalCall: permit.terminalCall + 1, taskId: "pq01-p1-recover-" + "c".repeat(32),
+    ledgerSha256: "sha256:" + createHash("sha256").update(readFileSync(join(s.out, ".p1.sqlite"))).digest("hex") };
+  assert.throws(() => s.run({ resume: true, recovery: next }), /recovery_target/u);
+  assert.equal(s.calls.filter(c => c === mistral).length, 3);
 });

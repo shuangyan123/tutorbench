@@ -17,7 +17,7 @@ import { publish, safeJson } from "./store.js";
 import { pilotInputBound, pilotProvider, pilotWireBytes } from "./pilot-http.js";
 import { approvedJudgeRequest, judgeContract, judgeContractSha256 } from "./pq01-judge-contract.js";
 import { executionConfigVersion, lockedModel, pilotPriceTable, validatePilotPrices } from "./pq01-execution.js";
-import { P1Ledger } from "./p1-ledger.js";
+import { P1Ledger, type P1RecoveryPermit } from "./p1-ledger.js";
 import lock from "./pq01.lock.json" with { type: "json" };
 
 const scorer = fileURLToPath(new URL("../../../tools/pq01/score_judges.py", import.meta.url));
@@ -259,7 +259,7 @@ export function calibrateJudges(
   asset: Asset,
   out: string,
   mock?: (sample: string) => Provider,
-  options: { resume?: boolean; topUp?: boolean } = {},
+  options: { resume?: boolean; topUp?: boolean; recovery?: P1RecoveryPermit } = {},
 ) {
   budgetPreflight("P1", config);
   if (!mock) {
@@ -272,7 +272,7 @@ export function calibrateJudges(
     if (!existsSync(planPath) || readFileSync(planPath, "utf8") !== planBytes(inputs) || existsSync(batchPath))
       invalid("pilot.p1_resume_evidence");
   } else {
-    if (options.topUp) invalid("pilot.p1_resume");
+    if (options.topUp || options.recovery) invalid("pilot.p1_resume");
     mkdirSync(out, { mode: 0o700 });
     mkdirSync(raw, { mode: 0o700 });
     publish(planPath, planBytes(inputs));
@@ -280,7 +280,7 @@ export function calibrateJudges(
   const provenance = mock ? "synthetic" : "live";
   const { budgetUsd, ...fixedConfig } = config;
   const batchIdentity = hash(safeJson([inputs.plan, fixedConfig, provenance]));
-  const ledger = new P1Ledger(out, batchIdentity, budgetUsd, !!options.resume, !!options.topUp);
+  const ledger = new P1Ledger(out, batchIdentity, budgetUsd, !!options.resume, !!options.topUp, options.recovery);
   try {
     let provider: Provider = pilotProvider();
     const route: Provider = (req) => provider(req);

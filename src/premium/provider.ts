@@ -69,6 +69,8 @@ export interface Call {
   pilotRoute?: { executionConfigVersion: string; endpoint: string; region: string; auth: string; tier: string; returnedIdentityField: string };
   nativeCost?: { tariff: ReturnType<typeof nativeTariff>; amount: number; reserved: number; conversion: "fixed-reference-estimate" };
   transportDiagnostic?: TransportDiagnostic;
+  transportCause?: string;
+  operatorRecovery?: { taskId: string; terminalCall: number; requestHash: string; ledgerSha256: string };
   cache?: ReturnType<typeof cacheReceipt>;
   providerFinishReason?: string; costReconciliation?: "pending";
   requestedModel: string; returnedModel: string | null; system_fingerprint: string | null; calledAt: string;
@@ -76,10 +78,12 @@ export interface Call {
   usage: Reply["usage"]; usd: number | null; finishReason: string | null; latencyMs: number | null;
   error: Failure | null; retryDelayMs: number; reservedUsd: number; costEstimated: boolean;
 }
-export type TransportDiagnostic = "connect_timeout" | "deadline" | "worker_deadline" | "worker_failure" | "connection_reset" | "transport_failure";
+export type TransportDiagnostic = "connect_timeout" | "deadline" | "worker_deadline" | "worker_failure" | "connection_reset" | "transport_failure" |
+  "connect_failure" | "tls_handshake" | "headers_wait" | "pre_response" | "body_read" | "body_limit" |
+  "worker_spawn" | "worker_protocol";
 export class TransportError extends Error {
   constructor(readonly code: Failure, readonly retryable = false, readonly retryAfterMs?: number,
-    readonly identity?: { returnedModel: unknown; system_fingerprint: unknown }, readonly diagnostic?: TransportDiagnostic) { super(code); }
+    readonly identity?: { returnedModel: unknown; system_fingerprint: unknown }, readonly diagnostic?: TransportDiagnostic, readonly causeCode?: string) { super(code); }
 }
 export class MockNotDispatched extends TransportError {
   constructor() { super("mock_not_dispatched", true); }
@@ -295,7 +299,7 @@ export class Session {
     let reply: Reply;
     try { reply = this.provider(structuredClone(req)); }
     catch (error) {
-      if (req.studentInference) call.latencyMs = Date.now() - started;
+      if (req.studentInference || this.provider.pilot && req.role !== "student") call.latencyMs = Date.now() - started;
       call.error = error instanceof TransportError ? error.code : "provider_error";
       if (call.error === "not_dispatched" || call.error === "mock_not_dispatched") {
         this.remaining = dollars(this.remaining + reserve)!;
@@ -305,6 +309,7 @@ export class Session {
       }
       if (error instanceof TransportError) {
         if (error.diagnostic) call.transportDiagnostic = error.diagnostic;
+        if (error.causeCode) call.transportCause = error.causeCode;
         if (error.identity) recordIdentity(error.identity.returnedModel, error.identity.system_fingerprint);
         if (returnedDrift()) fail("model_version_drift");
         throw error;

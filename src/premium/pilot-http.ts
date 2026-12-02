@@ -7,6 +7,7 @@ import { childEnvironment } from "./child-environment.js";
 import { CallError, TransportError, type Request, type Reply, type Provider } from "./provider.js";
 import { lockedModel } from "./pq01-execution.js";
 import { judgeRequestReceipt } from "./pq01-judge-contract.js";
+import { bodyFailure, mistralSend, pilotTimeouts, preResponseFailure, safeTransportCause, type PilotSend } from "./pilot-transport.js";
 import { invalid } from "./schema.js";
 import { studentPayload } from "./student-http.js";
 
@@ -143,27 +144,21 @@ function parse(req: Request, value: unknown, latencyMs: number): Reply {
     system_fingerprint: word(data.system_fingerprint) ?? null, usage, latencyMs,
   };
 }
-export async function pilotHttp(req: Request, key: string, send: typeof fetch) {
+export async function pilotHttp(req: Request, key: string, send: PilotSend,
+  signal = AbortSignal.timeout(pilotTimeouts(req.model.provider).httpMs)) {
   const route = endpoint(req),
     body = JSON.stringify(pilotPayload(req));
-  const signal = AbortSignal.timeout(120_000),
-    start = Date.now();
+  const start = Date.now();
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (route.auth === "x-goog-api-key") headers["x-goog-api-key"] = key;
   else if (route.auth === "x-api-key")
     Object.assign(headers, { "x-api-key": key, "anthropic-version": "2023-06-01" });
   else headers.Authorization = "Bearer " + key;
-  let response: Response;
+  let response: Awaited<ReturnType<PilotSend>>;
   try {
     response = await send(route.endpoint, { method: "POST", redirect: "error", signal, headers, body });
   } catch (error) {
-    const cause =
-      error instanceof Error && error.cause && typeof error.cause === "object" && "code" in error.cause
-        ? error.cause.code
-        : null;
-    if (["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED"].includes(String(cause)))
-      throw new TransportError("not_dispatched", true);
-    throw new TransportError(signal.aborted ? "timeout" : "provider_error");
+    throw preResponseFailure(error, signal.aborted);
   }
   if (!response.ok) {
     const after = response.headers.get("retry-after");
@@ -182,8 +177,8 @@ export async function pilotHttp(req: Request, key: string, send: typeof fetch) {
     if (!value || typeof value !== "object" || Array.isArray(value) || !Object.keys(value).length)
       throw new TransportError("invalid_response");
     return parse(req, value, Date.now() - start);
-  } catch {
-    throw new TransportError(signal.aborted ? "timeout" : "invalid_response");
+  } catch (error) {
+    throw bodyFailure(error, signal.aborted);
   }
 }
 function worker(req: Request): Reply {
@@ -194,13 +189,21 @@ function worker(req: Request): Reply {
     env: { ...childEnvironment("local"), [name]: key },
     input: JSON.stringify(req),
     encoding: "utf8",
-    timeout: 130_000,
+    timeout: pilotTimeouts(req.model.provider).workerMs,
     maxBuffer: 1_000_000,
     windowsHide: true,
   });
-  if (result.error || result.status !== 0) throw new TransportError("provider_error");
-  const out = JSON.parse(result.stdout);
-  if (out.error) throw new TransportError(out.error, out.retryable, out.retryAfterMs);
+  if (result.error) {
+    const cause = safeTransportCause(result.error);
+    if (cause === "ETIMEDOUT") throw new TransportError("timeout", false, undefined, undefined, "worker_deadline", cause);
+    throw new TransportError("provider_error", false, undefined, undefined, "worker_spawn", cause);
+  }
+  if (result.status !== 0) throw new TransportError("provider_error", false, undefined, undefined, "worker_failure");
+  let out;
+  try { out = JSON.parse(result.stdout); }
+  catch { throw new TransportError("provider_error", false, undefined, undefined, "worker_protocol"); }
+  if (out?.error) throw new TransportError(out.error, out.retryable, out.retryAfterMs, undefined, out.diagnostic, out.causeCode);
+  if (!out?.reply) throw new TransportError("provider_error", false, undefined, undefined, "worker_protocol");
   return out.reply;
 }
 export const pilotWireBytes = (req: Request) => Buffer.byteLength(JSON.stringify(pilotPayload(req)));
@@ -234,12 +237,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const req: Request = JSON.parse(readFileSync(0, "utf8"));
     const key = process.env[endpoint(req).credentialEnv];
     if (!key) throw new TransportError("not_dispatched");
-    process.stdout.write(JSON.stringify({ reply: await pilotHttp(req, key, fetch) }));
+    process.stdout.write(JSON.stringify({ reply: await pilotHttp(req, key, req.model.provider === "mistral" ? mistralSend : fetch) }));
   } catch (e) {
     process.stdout.write(
       JSON.stringify(
         e instanceof TransportError
-          ? { error: e.code, retryable: e.retryable, retryAfterMs: e.retryAfterMs }
+          ? { error: e.code, retryable: e.retryable, retryAfterMs: e.retryAfterMs, diagnostic: e.diagnostic, causeCode: e.causeCode }
           : { error: "invalid_response" },
       ),
     );

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { pilotInputs, calibrateJudges, verifyP1, privatePath, allowDispatch, budgetPreflight, mockBallots } from "../premium/pilot.js";
+import { readP1RecoveryPermit } from "../premium/p1-ledger.js";
 import { pilotProvider } from "../premium/pilot-http.js";
 import { parseArgs } from "node:util";
 import { childEnvironment } from "../premium/child-environment.js";
@@ -19,7 +20,7 @@ function main() {
   const [command, ...args] = process.argv.slice(2);
   const { values } = parseArgs({ args, options: {
     live: { type: "boolean" }, resume: { type: "boolean" }, gold: { type: "string" }, preregistration: { type: "string" }, freeze: { type: "string" },
-    "p1-evidence": { type: "string" }, "mock-ballots": { type: "string" },
+    "p1-evidence": { type: "string" }, "p1-recovery": { type: "string" }, "mock-ballots": { type: "string" },
     "student-tape": { type: "string" }, calibration: { type: "string" }, phase: { type: "string" }, "probe-id": { type: "string", multiple: true }, probes: { type: "string" }, recover: { type: "string" },
     "diagnostic-budget-id": { type: "string" },
     report: { type: "string", multiple: true }, review: { type: "string", multiple: true }, output: { type: "string" },
@@ -34,6 +35,8 @@ function main() {
   const pilot = preflight || command === "judge-calibrate" || values.live;
   if (pilot && (!preflight && command !== "run" && command !== "judge-calibrate" || values["live-student"] || values.tape || values.phase && !preflight ||
       values["student-tape"] || values["dry-run"] || values["mock-ballots"] && (command !== "judge-calibrate" || values.live))) invalid("pilot.arguments");
+  if (values["p1-recovery"] !== undefined &&
+      (command !== "judge-calibrate" || !values.live || !values.resume || values["top-up"])) invalid("pilot.p1_recovery_arguments");
   if (values.resume && command !== "judge-calibrate") invalid("pilot.resume_command");
   if (!pilot && (values.gold || values.preregistration || values.freeze || values["p1-evidence"] || values["mock-ballots"])) invalid("pilot.command");
   const loadConfig = (file: string) => configSchema(JSON.parse(readFileSync(file, "utf8")), "config");
@@ -95,8 +98,12 @@ function main() {
     if (command === "judge-calibrate") {
       const mocks = values["mock-ballots"];
       if (!mocks && !values.live || evidence || values.recover) invalid("pilot.judge_arguments");
+      const permit = values["p1-recovery"];
+      const recovery = permit === undefined ? undefined : readP1RecoveryPermit(
+        JSON.parse(readFileSync(privatePath(permit), "utf8")), "pilot.p1_recovery");
+      if (recovery && process.env.PROVIDER_TASK_ID !== recovery.taskId) invalid("pilot.p1_recovery_authorization");
       return calibrateJudges(inputs,config,asset,values.out,mocks ? gid=>mockBallots(mocks,gid) : undefined,
-        { resume: values.resume ?? false, topUp: values["top-up"] ?? false });
+        { resume: values.resume ?? false, topUp: values["top-up"] ?? false, ...(recovery ? { recovery } : {}) });
     }
     if (!evidence) invalid("pilot.p1_required");
     const receipt = verifyP1(inputs,evidence);
