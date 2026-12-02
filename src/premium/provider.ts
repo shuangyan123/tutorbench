@@ -1,5 +1,6 @@
 import { observedFormat, type ObservedFormat } from "./student.js";
 import { hash } from "./cards.js";
+import { executionConfigVersion, lockedModel } from "./pq01-execution.js";
 import { judgeRequestReceipt } from "./pq01-judge-contract.js";
 import { studentRequestParametersHash } from "./student-http.js";
 import { amount, choices, id, invalid, list, localized, nullable, optional, positive, shape, str, type Reader } from "./schema.js";
@@ -41,11 +42,20 @@ export interface Reply {
     reasoningTokens?: number | undefined; visibleOutputTokens?: number | undefined } | null;
 }
 export type Provider = ((request: Request) => Reply) & { pilot?: boolean; requestBytes?: (request: Request) => number };
-export interface ModelPrice { model: string; cacheWriteUsdPerMillion?: number | undefined; cacheHitInputUsdPerMillion?: number | undefined; inputUsdPerMillion: number;
-  outputUsdPerMillion: number; date: string; source: string }
-const rate: Reader<ModelPrice> = shape({ model: id, cacheWriteUsdPerMillion: optional(amount), cacheHitInputUsdPerMillion: optional(amount), inputUsdPerMillion: amount, outputUsdPerMillion: amount,
-  date: (v, f) => /^\d{4}-\d{2}-\d{2}$/u.test(str(v, f)) ? String(v) : invalid(f),
-  source: (v, f) => /^https:\/\//u.test(str(v, f)) ? String(v) : invalid(f) });
+const httpsUrl: Reader<string> = (v, f) => /^https:\/\//u.test(str(v, f)) ? String(v) : invalid(f);
+const priceDate: Reader<string> = (v, f) => /^\d{4}-\d{2}-\d{2}$/u.test(str(v, f)) ? String(v) : invalid(f);
+const nativeTariff = shape({
+  input: amount, read: nullable(amount), output: amount, write: nullable(amount), currency: choices("CNY"),
+  fx: shape({ date: priceDate, cnyPerEur: amount, usdPerEur: amount, source: httpsUrl }),
+});
+const rateShape = shape({ model: id, cacheWriteUsdPerMillion: optional(amount), cacheHitInputUsdPerMillion: optional(amount),
+  inputUsdPerMillion: amount, outputUsdPerMillion: amount, date: priceDate, source: httpsUrl, native: optional(nativeTariff) });
+export type ModelPrice = Omit<ReturnType<typeof rateShape>, "cacheWriteUsdPerMillion" | "cacheHitInputUsdPerMillion" | "native"> & {
+  cacheWriteUsdPerMillion?: number | undefined;
+  cacheHitInputUsdPerMillion?: number | undefined;
+  native?: ReturnType<typeof nativeTariff> | undefined;
+};
+const rate: Reader<ModelPrice> = rateShape;
 export const priceSchema = shape({ version: id, models: optional(list(rate)), cacheHitInputUsdPerMillion: optional(amount),
   inputUsdPerMillion: optional(nullable(amount)), outputUsdPerMillion: optional(nullable(amount)) });
 export type Prices = ReturnType<typeof priceSchema>;
@@ -56,6 +66,8 @@ export interface Call {
   studentInference?: StudentInference; requestParametersHash?: string; truncated?: boolean | null;
   responseTextSha256?: string;
   pilotParameters?: { maxOutputTokens: number; temperature: number | null; reasoningSetting: "high" | "adaptive"; jsonObject: boolean } | ReturnType<typeof judgeRequestReceipt>;
+  pilotRoute?: { executionConfigVersion: string; endpoint: string; region: string; auth: string; tier: string; returnedIdentityField: string };
+  nativeCost?: { tariff: ReturnType<typeof nativeTariff>; amount: number; reserved: number; conversion: "fixed-reference-estimate" };
   transportDiagnostic?: TransportDiagnostic;
   cache?: ReturnType<typeof cacheReceipt>;
   providerFinishReason?: string; costReconciliation?: "pending";
@@ -223,9 +235,9 @@ export class Session {
     const rate = this.prices.models ? this.prices.models.find(m => m.model === req.model.id) : this.prices;
     const input = rate?.inputUsdPerMillion, output = rate?.outputUsdPerMillion;
     if (input == null || output == null || this.calls.some(c => c.usd === null)) throw new CallError("unknown_cost");
-    // 旧 PQ-01 配置把 Qwen 普通输入价也写入了命中价，账单仍按未知实际费率处理。
-    const unknownPilotCacheRate = this.provider.pilot && req.model.provider === "alibaba";
-    const hitRate = unknownPilotCacheRate ? null : rate?.cacheHitInputUsdPerMillion ?? null;
+    const hitRate = rate?.cacheHitInputUsdPerMillion ?? null;
+    const native = rate && "native" in rate ? rate.native : undefined;
+    const nativeAmount = (usd: number) => dollars(usd * native!.fx.cnyPerEur / native!.fx.usdPerEur)!;
     if (hitRate !== null && hitRate > input) invalid("prices.cacheHitInputUsdPerMillion");
     const bytes = this.provider.requestBytes?.(req) ?? Buffer.byteLength(JSON.stringify(req));
     const writeRate = rate && "cacheWriteUsdPerMillion" in rate ? rate.cacheWriteUsdPerMillion : undefined;
@@ -244,7 +256,12 @@ export class Session {
     }
     if (req.studentInference) Object.assign(call, { studentInference: req.studentInference,
       requestParametersHash: studentRequestParametersHash(req), truncated: null });
+    if (native) call.nativeCost = {
+      tariff: native, amount: nativeAmount(reserve), reserved: nativeAmount(reserve), conversion: "fixed-reference-estimate",
+    };
     if (this.provider.pilot && req.role !== "student") {
+      const route = lockedModel(req.model)?.route;
+      if (route) call.pilotRoute = { executionConfigVersion, ...route };
       call.costReconciliation = "pending";
       call.pilotParameters = req.judgeContractVersion === undefined ? {
         maxOutputTokens: req.params.maxOutputTokens!, temperature: req.params.temperature ?? null,
@@ -284,6 +301,7 @@ export class Session {
         this.remaining = dollars(this.remaining + reserve)!;
         call.usd = 0; call.costEstimated = false; call.usage = { inputTokens: 0, outputTokens: 0 };
         delete call.costReconciliation;
+        if (call.nativeCost) call.nativeCost.amount = 0;
       }
       if (error instanceof TransportError) {
         if (error.diagnostic) call.transportDiagnostic = error.diagnostic;
@@ -306,7 +324,7 @@ export class Session {
       if (cache.hitTokens !== null && cache.missTokens !== null) {
         Object.assign(call.usage, { cacheHitTokens: cache.hitTokens, cacheMissTokens: cache.missTokens });
       }
-      const expectsCache = unknownPilotCacheRate || req.model.provider === "deepseek" || hitRate !== null ||
+      const expectsCache = native?.read === null || req.model.provider === "deepseek" || hitRate !== null ||
         reply.usage.cacheHitTokens !== undefined || reply.usage.cacheMissTokens !== undefined;
       call.costEstimated = expectsCache && call.usage.inputTokens > 0 &&
         (cache.hitTokens === null || (cache.hitTokens > 0 && hitRate === null));
@@ -323,6 +341,7 @@ export class Session {
       call.usd = dollars(cost);
       if (call.usd !== null) {
         this.remaining = dollars(this.remaining + reserve - call.usd)!;
+        if (call.nativeCost) call.nativeCost.amount = nativeAmount(call.usd);
         if (!call.costEstimated) delete call.costReconciliation;
       }
     }

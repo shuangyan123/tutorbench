@@ -2,12 +2,23 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pilotHttp, pilotPayload, pilotProvider } from "../src/premium/pilot-http.js";
 import { approvedJudgeRequest, judgeContract, judgeRequestReceipt } from "../src/premium/pq01-judge-contract.js";
+import { executionConfigVersion, pilotPriceTable, validatePilotPrices } from "../src/premium/pq01-execution.js";
 import { budgetPreflight, allowDispatch } from "../src/premium/pilot.js";
 import { Session, TransportError, type Request, type Provider } from "../src/premium/provider.js";
 import lock from "../src/premium/pq01.lock.json" with { type: "json" };
 import { fixture, reply, storage } from "./premium-fixture.js";
 import { safeJson } from "../src/premium/store.js";
 import { runBatch } from "../src/premium/batch.js";
+
+const expectedRoutes = {
+  openai: ["https://api.openai.com/v1/chat/completions", "gpt-6.2-sol", "Authorization"],
+  google: ["https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:generateContent", "gemini-4-neon", "x-goog-api-key"],
+  anthropic: ["https://api.anthropic.com/v1/messages", "claude-opus-5-5", "x-api-key"],
+  zhipu: ["https://open.bigmodel.cn/api/paas/v4/chat/completions", "glm-5.4", "Authorization"],
+  alibaba: ["https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions", "qwen4-max", "Authorization"],
+  mistral: ["https://api.mistral.ai/v1/chat/completions", "mistral-large-4-0", "Authorization"],
+  minimax: ["https://api.minimax.cn/v1/chat/completions", "MiniMax-M3", "Authorization"],
+} as const;
 
 for (const m of lock.models.filter((m) => m.role !== "student"))
   test("PQ-01 offline wire and receipt: " + m.id, async () => {
@@ -19,6 +30,9 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
       ...(m.role === "judge" ? approvedJudgeRequest({ ...m, label: undefined }) :
         { params: { temperature: null, maxOutputTokens: 8192 } }),
     };
+    const [endpoint, model, auth] = expectedRoutes[m.id as keyof typeof expectedRoutes];
+    assert.equal(req.model.requestedModel, model);
+    assert.equal(req.model.pinnedVersion, model);
     const body = pilotPayload(req);
     const res =
       m.provider === "anthropic"
@@ -60,7 +74,12 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
               },
             };
     const api = await pilotHttp(req, "fixture", async (url, init) => {
+      assert.equal(String(url), endpoint);
       assert.equal(init?.redirect, "error");
+      const headers = new Headers(init?.headers);
+      assert.equal(headers.get(auth), auth === "Authorization" ? "Bearer fixture" : "fixture");
+      for (const other of ["Authorization", "x-api-key", "x-goog-api-key"].filter(h => h !== auth))
+        assert.equal(headers.get(other), null);
       const b = JSON.parse(String(init?.body));
       if (m.provider === "google") {
         assert.match(String(url), /:generateContent$/u);
@@ -72,6 +91,8 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
         assert.deepEqual(b.messages, req.messages);
         assert.equal(b.output_config.effort, "high");
         assert.equal(b.max_tokens, 8192);
+        assert.equal(b.service_tier, "standard_only");
+        assert.equal(headers.get("anthropic-version"), "2023-06-01");
         assert.deepEqual(b.thinking, { type: "adaptive" });
       } else {
         assert.equal(b.model, m.requestedModel);
@@ -84,9 +105,23 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
           assert.equal(b.max_tokens, undefined);
           assert.equal(b.temperature, undefined);
           assert.equal(b.reasoning_effort, undefined);
+          assert.equal(b.service_tier, "standard");
         } else {
           assert.equal(b.reasoning_effort, "high");
           if (req.role === "judge") assert.equal(b.temperature, 0);
+        }
+        if (m.id === "openai") {
+          assert.equal(b.service_tier, "default");
+          assert.equal(b.store, false);
+          assert.equal(b.max_completion_tokens, 8192);
+        }
+        if (m.id === "zhipu") {
+          assert.deepEqual(b.thinking, { type: "enabled" });
+          assert.equal(b.max_tokens, 8192);
+        }
+        if (m.id === "alibaba") {
+          assert.equal(b.enable_thinking, true);
+          assert.equal(b.max_completion_tokens, 8192);
         }
         if (["mistral", "alibaba"].includes(m.id)) assert.deepEqual(b.response_format, { type: "json_object" });
       }
@@ -124,6 +159,8 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
     session.call(req);
     if (req.role === "judge") assert.deepEqual(session.calls[0]?.pilotParameters, judgeRequestReceipt(req));
     assert.doesNotThrow(() => safeJson(session.calls));
+    assert.equal(session.calls[0]?.pilotRoute?.endpoint, endpoint);
+    assert.equal(session.calls[0]?.pilotRoute?.executionConfigVersion, executionConfigVersion);
     assert.equal(session.calls[0]?.truncated, false);
     assert.throws(() => session.call(req), /model_version_drift/u);
     assert.equal(calls, 2);
@@ -143,11 +180,15 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
   });
 test("PQ-01 phase reservations retain the exact caps under the approved Judge contract", () => {
   const { config } = fixture().e;
+  config.prices = pilotPriceTable();
   for (const phase of ["P1", "P2"] as const) {
     config.budgetUsd = config.hardCapUsd = lock.caps[phase];
     const report = budgetPreflight(phase, config);
-    assert.ok(report.outputAllowanceUsd > report.hardCapUsd);
-    assert.ok(report.envelopeUsd > report.outputAllowanceUsd);
+    assert.equal(report.withinCap, false);
+    assert.ok(report.outputAllowanceUsd! > 0);
+    assert.ok(report.allJudgeRepairsOutputAllowanceUsd! > report.outputAllowanceUsd!);
+    assert.ok(report.envelopeUsd > report.outputAllowanceUsd!);
+    assert.equal(report.callsPerModel.judge, phase === "P1" ? 46 : 24);
     config.judgeConfigVersion = "pq01-draft2";
     assert.throws(() => allowDispatch(phase, config), /judge_contract_version/u);
     config.judgeConfigVersion = judgeContract.version;
@@ -251,31 +292,48 @@ test("PQ-01 tutor identity drift stops across dialogues and after reopening the 
   assert.equal(jobs, 2);
 });
 
-test("PQ-01 Qwen cache hits retain counts and standard-input estimate pending reconciliation", async () => {
+test("PQ-01 Qianwen CNY tariff reconciles known hits and keeps unknown cache usage conservative", async () => {
   const model = lock.models.find(m => m.id === "alibaba")!;
   const req: Request = { role: "judge", model: { ...model, label: undefined }, system: "s", messages: [], ...approvedJudgeRequest({ ...model, label: undefined }) };
-  const parsed = await pilotHttp(req, "fixture", async () => Response.json({
+  const parse = (promptDetails: object) => pilotHttp(req, "fixture", async () => Response.json({
     model: model.requestedModel, choices: [{ message: { content: "{}", reasoning_content: "hidden" }, finish_reason: "stop" }],
-    usage: { prompt_tokens: 10, completion_tokens: 4, cached_tokens: 3,
+    usage: { prompt_tokens: 10, completion_tokens: 4, prompt_tokens_details: promptDetails,
       completion_tokens_details: { reasoning_tokens: 1, text_tokens: 4 } },
   }));
-  const prices = { ...fixture().e.config.prices, models: [{
-    model: model.id, inputUsdPerMillion: 1.5, outputUsdPerMillion: 4.5, cacheWriteUsdPerMillion: 1.875,
-    date: lock.asOf, source: model.source,
-  }] };
-  for (const cacheHitInputUsdPerMillion of [undefined, 1.5]) {
-    const configured = { ...prices, models: [{ ...prices.models[0]!, cacheHitInputUsdPerMillion }] };
-    const session = new Session(Object.assign(() => parsed, { pilot: true }), configured, 1, 0);
+  const prices = pilotPriceTable();
+  const rate = prices.models!.find(m => m.model === "alibaba")!;
+  const measured = await parse({ cached_tokens: 3, cache_write_tokens: 0 });
+  const unknown = await parse({});
+  for (const [response, estimated] of [[measured, false], [unknown, true]] as const) {
+    const session = new Session(Object.assign(() => response, { pilot: true }), prices, 1, 0);
     session.call(req);
     const call = session.calls[0]!;
-    assert.equal(call.cache?.hitTokens, 3);
-    assert.equal(call.cache?.hitUsd, null);
-    assert.equal(call.cache?.hitUsdPerMillion, null);
+    const expectedCny = (estimated ? 10 * 12.5 : 3 * 0.5 + 7 * 10) / 1e6 + 4 * 30 / 1e6;
+    assert.equal(call.cache?.hitTokens, estimated ? null : 3);
+    assert.equal(call.cache?.hitUsdPerMillion, rate.cacheHitInputUsdPerMillion);
     assert.equal(call.usage?.visibleOutputTokens, 3);
-    assert.equal(call.usd, 0.000033);
-    assert.equal(call.costEstimated, true);
-    assert.equal(call.costReconciliation, "pending");
+    assert.ok(Math.abs(call.nativeCost!.amount - expectedCny) < 0.00000001);
+    assert.equal(call.nativeCost?.tariff.currency, "CNY");
+    assert.equal(call.costEstimated, estimated);
+    assert.equal(call.costReconciliation, estimated ? "pending" : undefined);
+    assert.doesNotThrow(() => safeJson(call));
   }
+});
+
+test("PQ-01 rejects accepted price table details drifting in either direction", () => {
+  const change = (fn: (rate: NonNullable<ReturnType<typeof pilotPriceTable>["models"]>[number]) => void) => {
+    const prices = pilotPriceTable();
+    fn(prices.models!.find(m => m.model === "alibaba")!);
+    assert.throws(() => validatePilotPrices(prices), /pilot.prices/u);
+  };
+  assert.doesNotThrow(() => validatePilotPrices(pilotPriceTable()));
+  change(r => { r.outputUsdPerMillion++; });
+  change(r => { r.inputUsdPerMillion--; });
+  change(r => { r.cacheHitInputUsdPerMillion = undefined; });
+  change(r => { r.native!.read = 1; });
+  change(r => { r.native!.fx.usdPerEur = 1; });
+  change(r => { r.native = undefined; });
+  change(r => { r.source = "https://example.org"; });
 });
 
 test("PQ-01 preserves empty cap stops and refuses more dispatch after a billed cap violation", async () => {
@@ -320,7 +378,7 @@ test("PQ-01 Judge contract rejects incorrect temperature, version, model identit
     assert.doesNotThrow(() => pilotPayload(req));
     assert.throws(() => pilotPayload({ ...req, params: { ...req.params, temperature: 1 } }), /judge_parameters/u);
     assert.throws(() => pilotPayload({ ...req, params: { ...req.params, maxOutputTokens: 4096 } }), /pilot.params/u);
-    assert.throws(() => pilotPayload({ ...req, judgeContractVersion: "pq01-draft2" }), /judge_parameters/u);
-    assert.throws(() => pilotPayload({ ...req, model: { ...model, pinnedVersion: "other" } }), /judge_identity/u);
+    assert.throws(() => pilotPayload({ ...req, judgeContractVersion: "pq01-draft2-provider-params-v2" }), /judge_parameters/u);
+    assert.throws(() => pilotPayload({ ...req, model: { ...model, pinnedVersion: "other" } }), /model_or_route/u);
   }
 });

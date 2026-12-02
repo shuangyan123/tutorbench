@@ -260,7 +260,7 @@ def same_json(a, b):
     return json.dumps(a, sort_keys=True, separators=(",", ":")) == json.dumps(b, sort_keys=True, separators=(",", ":"))
 
 def contract_errors(plan, batch):
-    if not any(k in plan or k in batch for k in CONTRACT_KEYS):
+    if batch.get("provenance") != "live" and not any(k in plan or k in batch for k in CONTRACT_KEYS):
         return []  # Historical scorer fixtures remain readable. P2 requires the active contract.
     lock = json_file(Path(__file__).resolve().parents[2] / "src/premium/pq01.lock.json")
     contract = lock["judgeContract"]
@@ -270,6 +270,8 @@ def contract_errors(plan, batch):
     models = [m for m in lock["models"] if m["role"] == "judge"]
     expected = dict(zip(CONTRACT_KEYS, (contract["version"], contract_sha, contract["byJudge"])))
     expected["modelLockSha256"] = lock_sha
+    expected["executionConfigVersion"] = lock["executionConfigVersion"]
+    expected["judgeRoutes"] = {m["id"]: m["route"] for m in models}
     if any(not same_json(doc.get(k), value) for doc in (plan, batch) for k, value in expected.items()):
         return ["plan or batch: judge parameter contract drift"]
     if plan["judges"] != [m["id"] for m in models] or plan["identities"] != {m["id"]: {k: m[k] for k in fields} for m in models}:
@@ -333,6 +335,9 @@ def judge_evidence(doc, plan, lang, conv):
                 expected_params = {"contractVersion": plan["judgeContractVersion"], **plan["judgeParameters"][jid]}
                 if not same_json(call.get("pilotParameters"), expected_params):
                     return ["calls: judge parameter receipt drift"]
+                route = {"executionConfigVersion": plan["executionConfigVersion"], **plan["judgeRoutes"][jid]}
+                if not same_json(call.get("pilotRoute"), route):
+                    return ["calls: judge route receipt drift"]
             if call["requestedModel"] != expected["requestedModel"] or any(
                     call[k] != expected["pinnedVersion"] for k in ("returnedModel", "resolvedModel")
                     if call[k] is not None or call["error"] is None):

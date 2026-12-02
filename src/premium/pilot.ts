@@ -16,6 +16,7 @@ import { scoring } from "./scoring.js";
 import { publish, safeJson } from "./store.js";
 import { pilotInputBound, pilotProvider, pilotWireBytes } from "./pilot-http.js";
 import { approvedJudgeRequest, judgeContract, judgeContractSha256 } from "./pq01-judge-contract.js";
+import { executionConfigVersion, lockedModel, pilotPriceTable, validatePilotPrices } from "./pq01-execution.js";
 import { P1Ledger } from "./p1-ledger.js";
 import lock from "./pq01.lock.json" with { type: "json" };
 
@@ -92,7 +93,10 @@ export function pilotInputs(
     config.kind !== "evaluation" ||
     config.alternates.length ||
     config.syntheticJudgeRubric ||
-    config.tutors.length !== 4 ||
+    !equal(
+      config.tutors.map((t) => t.id),
+      lock.models.filter((m) => m.role === "tutor").map((m) => m.id),
+    ) ||
     config.judges.length !== 3 ||
     !equal(
       config.judges.map((j) => j.id),
@@ -104,27 +108,17 @@ export function pilotInputs(
   )
     invalid("pilot.panel_or_design");
   for (const m of models) {
-    const target = lock.models.find((t) => t.id === m.id);
-    if (!target || !equal(identity(m), identity(target))) invalid("pilot.model_identity");
-    const prices = config.prices.models?.filter((p) => p.model === m.id);
-    const writeFloor = m.id === "openai" ? 10 : m.id === "alibaba" ? 1.875 : 0;
-    if (
-      prices?.length !== 1 ||
-      (prices[0]!.cacheWriteUsdPerMillion ?? 0) < writeFloor ||
-      prices[0]!.outputUsdPerMillion < target.output ||
-      (m.id === "alibaba" && prices[0]!.cacheHitInputUsdPerMillion !== undefined &&
-        prices[0]!.cacheHitInputUsdPerMillion !== prices[0]!.inputUsdPerMillion) ||
-      prices[0]!.inputUsdPerMillion < target.input ||
-      (prices[0]!.cacheHitInputUsdPerMillion ?? target.input) < (target.read ?? target.input)
-    )
-      invalid("pilot.prices");
+    if (!lockedModel(m)) invalid("pilot.model_identity");
   }
+  validatePilotPrices(config.prices);
   for (const t of config.tutors) {
     panel(config, t);
     if (t.prompt || t.params?.temperature != null || t.params?.maxOutputTokens !== 8192) invalid("pilot.tutor_setup");
   }
   const plan = {
     mode: "runner",
+    executionConfigVersion,
+    judgeRoutes: Object.fromEntries(config.judges.map(j => [j.id, lockedModel(j)!.route!])),
     judgeContractVersion: judgeContract.version,
     judgeContractSha256,
     judgeParameters: judgeContract.byJudge,
@@ -177,7 +171,7 @@ function p1InputEstimate(inputs: Inputs, config: Config, asset: Asset) {
     });
     const initialBallotsReservedUsd = sumUsd(rows.map(r => r.usd));
     return {
-      judge: model.id, requests: rows.length,
+      judge: model.id, requests: rows.length, tariff: rate,
       serializedBytes: rows.reduce((sum, r) => sum + r.serializedBytes, 0),
       minRequestBytes: Math.min(...rows.map(r => r.serializedBytes)),
       maxRequestBytes: Math.max(...rows.map(r => r.serializedBytes)),
@@ -199,43 +193,44 @@ export function budgetPreflight(phase: "P1" | "P2", config: Config, p1?: { input
   const max = lock.caps[phase];
   if (config.budgetUsd <= 0 || dollars(config.budgetUsd) !== config.budgetUsd ||
       config.hardCapUsd !== max || config.budgetUsd > max) invalid("pilot.hard_cap");
-  // 仅最大输出这一项已足以否定“保证跑完”。输入、额外传输和整段重做只会增加预留。
-  const calls =
-    phase === "P1" ? { judge: 46 * 2, tutor: 0, student: 0 } : { judge: 24 * 2, tutor: 6 * 15, student: 24 * 15 };
-  const outputAllowanceUsd = lock.models.reduce(
-    (n, m) => n + (calls[m.role as keyof typeof calls] * 8192 * m.output) / 1e6,
-    0,
-  );
-  const attempts =
-    phase === "P1"
-      ? { judge: 46 * 2 * (4 + 1), tutor: 0, student: 0 }
-      : { judge: 24 * 2 * 4, tutor: 6 * 15 * 3 * 4, student: 24 * 14 * 3 * 3 * 4 };
-  // 按每个请求 1M 输入的保守包络，按最高价的缓存写入和长上下文计费；不假定缓存命中。
-  const envelopeUsd = lock.models.reduce((n, m) => {
-    const configured = config.prices.models?.find(p => p.model === m.id);
-    const input =
-      m.id === "openai"
-        ? 40
-        : m.id === "anthropic"
-          ? 16
-          : m.id === "alibaba"
-            ? 3
-            : m.id === "minimax"
-              ? 0.6
-              : m.input;
-    const output = m.id === "openai" ? 60 : m.id === "minimax" ? 2.4 : m.output;
-    return n + attempts[m.role as keyof typeof attempts] *
-      (Math.max(input, configured?.inputUsdPerMillion ?? 0, configured?.cacheWriteUsdPerMillion ?? 0) +
-        (8192 * Math.max(output, configured?.outputUsdPerMillion ?? 0)) / 1e6);
-  }, 0);
+  const perModelCalls = phase === "P1"
+    ? { judge: 46, tutor: 0, student: 0 }
+    : { judge: 24, tutor: 6 * 15, student: 24 * 14 };
+  const repairCalls = { ...perModelCalls, judge: 2 * perModelCalls.judge };
+  // 每张选票至多修复一次。压力情景包含可安全重试的传输与整段重做。
+  const attempts = phase === "P1"
+    ? { judge: 46 * 2 * (4 + 1), tutor: 0, student: 0 }
+    : { judge: 24 * 2 * 4, tutor: 6 * 15 * 3 * 4, student: 24 * 14 * 3 * 3 * 4 };
+  const allowance = (calls: typeof perModelCalls, cap: number) => lock.models.reduce(
+    (cost, m) => cost + calls[m.role as keyof typeof calls] * cap * m.output / 1e6, 0);
+  // P2 对话还未生成。以两个明示的 token 情景展示用量敏感性，执行仍按逐笔预留。
+  const scenario = (inputTokens: number, outputTokens: number) => dollars(lock.models.reduce(
+    (cost, m) => cost + perModelCalls[m.role as keyof typeof perModelCalls] *
+      (inputTokens * Math.max(m.input, m.cacheWriteUsdPerMillion ?? 0) + outputTokens * m.output) / 1e6, 0));
+  const envelopeUsd = dollars(lock.models.reduce((cost, m) => {
+    const input = Math.max(m.input, m.cacheWriteUsdPerMillion ?? 0, m.stressTariffUsd?.input ?? 0);
+    const output = Math.max(m.output, m.stressTariffUsd?.output ?? 0);
+    return cost + attempts[m.role as keyof typeof attempts] * (input + lock.maxOutputTokens * output / 1e6);
+  }, 0))!;
   return {
     phase,
+    executionConfigVersion,
     hardCapUsd: max,
-    ...(phase === "P1" && p1 ? { serializedInitialBallots: p1InputEstimate(p1.inputs, config, p1.asset) } : {}),
-    outputAllowanceUsd,
+    tariffs: pilotPriceTable().models,
+    ...(phase === "P1" && p1 ? {
+      planSha256: hash(planBytes(p1.inputs)),
+      serializedInitialBallots: p1InputEstimate(p1.inputs, config, p1.asset),
+    } : {}),
+    outputAllowanceUsd: dollars(allowance(perModelCalls, lock.maxOutputTokens)),
+    allJudgeRepairsOutputAllowanceUsd: dollars(allowance(repairCalls, lock.maxOutputTokens)),
+    ...(phase === "P2" ? { singlePassScenarios: [
+      { inputTokensPerCall: 3000, outputTokensPerCall: 1000, usd: scenario(3000, 1000) },
+      { inputTokensPerCall: 8000, outputTokensPerCall: 4096, usd: scenario(8000, 4096) },
+    ] } : {}),
+    envelopeInputTokensPerAttempt: 1_000_000,
     envelopeUsd,
     withinCap: envelopeUsd <= max,
-    callsPerModel: calls,
+    callsPerModel: perModelCalls,
     envelopeAttemptsPerModel: attempts,
     blockers: lock.blockers,
   };
@@ -244,6 +239,7 @@ export function allowDispatch(phase: "P1" | "P2", config: Config) {
   const preflight = budgetPreflight(phase, config);
   if (preflight.blockers.length) invalid("pilot.model_or_budget_lock_blocked");
   if (config.judgeConfigVersion !== judgeContract.version) invalid("pilot.judge_contract_version");
+  validatePilotPrices(config.prices);
   if (phase === "P1" && config.budgetUsd !== lock.caps.P1) invalid("pilot.p1_fixed_budget");
 }
 const planBytes = (inputs: Inputs) => JSON.stringify(inputs.plan, null, 2) + "\n";
@@ -348,7 +344,8 @@ export function verifyP1(inputs: Inputs, root: string) {
     plan = join(root, "plan.json"),
     batch = json(join(raw, "batch.json"));
   if (batch.provenance !== "live") invalid("pilot.p1_provenance");
-  if (batch.judgeContractVersion !== judgeContract.version || batch.judgeContractSha256 !== judgeContractSha256 ||
+  if (batch.executionConfigVersion !== executionConfigVersion || !equal(batch.judgeRoutes, inputs.plan.judgeRoutes) ||
+      batch.modelLockSha256 !== inputs.plan.modelLockSha256 || batch.judgeContractVersion !== judgeContract.version || batch.judgeContractSha256 !== judgeContractSha256 ||
       !equal(batch.judgeParameters, judgeContract.byJudge)) invalid("pilot.p1_contract");
   if (readFileSync(plan, "utf8") !== planBytes(inputs) || batch.planSha256 !== hash(planBytes(inputs)))
     invalid("pilot.p1_provenance");
@@ -366,7 +363,7 @@ export function verifyP1(inputs: Inputs, root: string) {
     r.verdict !== "PASS" ||
     r.provenance !== "live" ||
     r.scorerSha256 !== inputs.plan.scorerSha256 ||
-    r.plan?.judgeContractVersion !== judgeContract.version || r.plan?.judgeContractSha256 !== judgeContractSha256 ||
+    r.plan?.executionConfigVersion !== executionConfigVersion || r.plan?.judgeContractVersion !== judgeContract.version || r.plan?.judgeContractSha256 !== judgeContractSha256 ||
     r.preregistrationSha256 !== lock.preregistrationSha256 ||
     r.planSha256 !== batch.planSha256
   )

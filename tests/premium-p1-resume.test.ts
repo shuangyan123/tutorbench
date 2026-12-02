@@ -5,6 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { judgeContract, judgeContractSha256 } from "../src/premium/pq01-judge-contract.js";
+import { executionConfigVersion } from "../src/premium/pq01-execution.js";
 import { calibrateJudges, verifyP1 } from "../src/premium/pilot.js";
 import { TransportError, type Provider } from "../src/premium/provider.js";
 import { drive, fixture, reply } from "./premium-fixture.js";
@@ -23,7 +24,7 @@ function synthetic(t: TestContext) {
   const samples = ["sample-1", "sample-2"].map(id => ({ id, sha: "synthetic", lang: "en" as const, conversation: { transcript: replayed.transcript, end: replayed.end, attempts: [] } }));
   const inputs: Parameters<typeof calibrateJudges>[0] = {
     samples, rubric: { en: "Fixture rubric", "zh-CN": "Fixture rubric" }, gold: out,
-    plan: { mode: "runner", judgeContractVersion: judgeContract.version, judgeContractSha256,
+    plan: { mode: "runner", executionConfigVersion, judgeRoutes: {}, judgeContractVersion: judgeContract.version, judgeContractSha256,
       judgeParameters: judgeContract.byJudge, judges: ballots.map(b => b.judgeId),
       identities: {}, pinnedVersions: {}, promptHashes: { en: "", "zh-CN": "" },
       judgePromptsSha256: "", goldManifestSha256: "", preregistrationSha256: "", scorerSha256: "", modelLockSha256: "" },

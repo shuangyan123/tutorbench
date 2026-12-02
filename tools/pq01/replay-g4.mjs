@@ -94,8 +94,8 @@ for (const record of records) {
       id: "openai",
       provider: "openai",
       developer: "openai",
-      requestedModel: "gpt-6.2-astra",
-      pinnedVersion: "gpt-6.2-astra",
+      requestedModel: "gpt-6.2-sol",
+      pinnedVersion: "gpt-6.2-sol",
       params: { maxOutputTokens: 8192 },
     };
     const route = evaluation

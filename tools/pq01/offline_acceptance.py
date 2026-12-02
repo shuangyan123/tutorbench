@@ -110,6 +110,8 @@ def main():
     reject("mistral-effort-drift",example,lambda d:d["calls"][1]["pilotParameters"]["request"].update(reasoningSetting="low"))
     reject("minimax-temperature-on-wire",example,lambda d:d["calls"][2]["pilotParameters"]["request"].update(temperature=1))
     reject("minimax-effective-drift",example,lambda d:d["calls"][2]["pilotParameters"]["providerDeclaredEffective"].update(temperature=0))
+    reject("judge-route-drift",example,lambda d:d["calls"][0]["pilotRoute"].update(endpoint="https://example.org"))
+    reject("plan-execution-version-drift",plan,lambda d:d.update(executionConfigVersion="legacy"))
     reject("model-lock-mismatch",raw/"batch.json",lambda d:d.update(modelLockSha256="sha256:"+"0"*64))
     reject("plan-parameter-fingerprint",plan,lambda d:d.update(judgeContractSha256="sha256:"+"0"*64))
     original = plan.read_bytes()
@@ -133,6 +135,10 @@ def main():
     forged.update(provenance="live",verdict="PASS")
     write(raw/"batch.json",forged)
     denied("forged-live-PASS",cfg,scratch,"p1_custody")
+    legacy = copy.deepcopy(forged)
+    legacy["judgeContractVersion"] = "pq01-draft2-provider-params-v2"
+    write(raw/"batch.json", legacy)
+    denied("v2-live-PASS",cfg,scratch,"p1_contract")
     old_plan = read(plan)
     for key in ("judgeContractVersion","judgeContractSha256","judgeParameters"):
         old_plan.pop(key)
@@ -145,6 +151,10 @@ def main():
         ("drifted-student",lambda c:c["studentInference"].update(maxOutputTokens=8191),"student_freeze"),
         ("conflicting-developers",lambda c:c["tutors"][1].update(developer=c["student"]["developer"]),"panel_or_design"),
         ("missing-price",lambda c:c["prices"]["models"].pop(),"pilot.prices"),
+        ("higher-price-drift",lambda c:c["prices"]["models"][5].update(outputUsdPerMillion=5),"pilot.prices"),
+        ("native-price-drift",lambda c:c["prices"]["models"][5]["native"].update(input=1),"pilot.prices"),
+        ("currency-drift",lambda c:c["prices"]["models"][5]["native"].update(currency="USD"),"native.currency"),
+        ("endpoint-override",lambda c:c["judges"][0].update(endpoint="https://example.org"),"unexpected_field"),
         ("changed-judge-pin",lambda c:c["judges"][0].update(pinnedVersion="other"),"model_identity"),
         ("changed-judge-contract",lambda c:c.update(judgeConfigVersion="pq01-draft2"),"judge_contract_version")]:
         changed=copy.deepcopy(cfg)

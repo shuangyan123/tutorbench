@@ -5,33 +5,15 @@ import { readBoundedJson, cancelResponseBody } from "../transport/response-body.
 import { liveStudent } from "./calibration.js";
 import { childEnvironment } from "./child-environment.js";
 import { CallError, TransportError, type Request, type Reply, type Provider } from "./provider.js";
+import { lockedModel } from "./pq01-execution.js";
 import { judgeRequestReceipt } from "./pq01-judge-contract.js";
 import { invalid } from "./schema.js";
 import { studentPayload } from "./student-http.js";
 
-const endpoints = {
-  openai: ["https://api.openai.com/v1/chat/completions", "OPENAI_API_KEY", "gpt-6.2-astra"],
-  google: [
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-argon:generateContent",
-    "GEMINI_API_KEY",
-    "gemini-4-argon",
-  ],
-  anthropic: ["https://api.anthropic.com/v1/messages", "ANTHROPIC_API_KEY", "claude-fable-5-2"],
-  zhipu: ["https://api.z.ai/api/paas/v4/chat/completions", "ZAI_API_KEY", "glm-5.3"],
-  alibaba: [
-    "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
-    "DASHSCOPE_API_KEY",
-    "qwen4-max",
-  ],
-  mistral: ["https://api.mistral.ai/v1/chat/completions", "MISTRAL_API_KEY", "mistral-large-4-0"],
-  minimax: ["https://api.minimax.io/v1/chat/completions", "MINIMAX_API_KEY", "MiniMax-M3"],
-} as const;
 function endpoint(req: Request) {
-  const name = req.model.provider;
-  if (!Object.hasOwn(endpoints, name)) invalid("pilot.provider");
-  const row = endpoints[name as keyof typeof endpoints];
-  if (row[2] !== req.model.requestedModel) invalid("pilot.requestedModel");
-  return row;
+  const model = lockedModel(req.model);
+  if (!model?.route || !model.credentialEnv || model.role !== req.role) invalid("pilot.model_or_route");
+  return { ...model.route, credentialEnv: model.credentialEnv };
 }
 export function pilotPayload(req: Request) {
   endpoint(req);
@@ -48,9 +30,12 @@ export function pilotPayload(req: Request) {
       ...(request.reasoningSetting === "adaptive" ?
         { thinking: { type: "adaptive" }, reasoning_split: true } : { reasoning_effort: request.reasoningSetting }),
       ...(provider === "alibaba" ? { enable_thinking: true } : {}),
+      ...(provider === "minimax" ? { service_tier: "standard" } : {}),
       ...(request.jsonObject ? { response_format: { type: "json_object" } } : {}),
     };
   }
+  if (req.responseFormat !== undefined || req.params.temperature != null ||
+      Object.keys(req.params).some(k => k !== "maxOutputTokens" && k !== "temperature")) invalid("pilot.tutor_setup");
   if (provider === "google")
     return {
       systemInstruction: { parts: [{ text: req.system }] },
@@ -64,6 +49,7 @@ export function pilotPayload(req: Request) {
     return {
       model,
       max_tokens: limit,
+      service_tier: "standard_only",
       thinking: { type: "adaptive" },
       output_config: { effort: "high" },
       system: req.system,
@@ -72,7 +58,7 @@ export function pilotPayload(req: Request) {
   return {
     model,
     messages: [{ role: "system", content: req.system }, ...req.messages],
-    ...(provider === "openai" ? { max_completion_tokens: limit } : { max_tokens: limit }),
+    ...(provider === "openai" ? { max_completion_tokens: limit, service_tier: "default", store: false } : { max_tokens: limit }),
     reasoning_effort: "high",
     ...(provider === "zhipu" ? { thinking: { type: "enabled" } } : {}),
   };
@@ -99,7 +85,7 @@ function bill(input?: number, output?: number, hit?: number, reasoning?: number,
 }
 function parse(req: Request, value: unknown, latencyMs: number): Reply {
   const data = record(value), provider = req.model.provider;
-  const model = word(provider === "google" ? data.modelVersion : data.model);
+  const model = word(data[endpoint(req).returnedIdentityField]);
   let text: string | null,
     finish: string | undefined,
     usage: Reply["usage"];
@@ -122,7 +108,7 @@ function parse(req: Request, value: unknown, latencyMs: number): Reply {
     const u = record(data.usage),
       hit = count(u.cache_read_input_tokens) ?? 0,
       input = count(u.input_tokens),
-      writes = count(u.cache_creation_input_tokens);
+      writes = count(u.cache_creation_input_tokens) ?? 0;
     // 思考摘要的文本长度不能反推实际计费的推理或可见 tokens。
     usage = bill(input === undefined ? undefined : count(input + hit + (writes ?? 0)), count(u.output_tokens), hit, undefined, undefined, writes);
   } else {
@@ -144,11 +130,10 @@ function parse(req: Request, value: unknown, latencyMs: number): Reply {
     usage = bill(
       count(u.prompt_tokens), output,
       count(inputDetails.cached_tokens ?? u.cached_tokens ?? u.prompt_cache_hit_tokens), reasoning, visible,
-      count(inputDetails.cache_write_tokens ?? inputDetails.cache_creation_input_tokens ?? inputDetails.cache_creation_tokens)
-        ?? (provider === "alibaba" ? 0 : undefined),
+      count(inputDetails.cache_write_tokens ?? inputDetails.cache_creation_input_tokens ?? inputDetails.cache_creation_tokens),
     );
   }
-  const normalized = ["MAX_TOKENS", "max_tokens", "length", "model_length", "model_context_window_exceeded"].includes(finish ?? "") ? "length"
+  const normalized = ["MAX_TOKENS", "CONTINUATION", "max_tokens", "length", "model_length", "model_context_window_exceeded"].includes(finish ?? "") ? "length"
     : ["STOP", "end_turn", "stop_sequence", "stop"].includes(finish ?? "") ? "stop"
     : ["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY", "refusal", "content_filter", "sensitive"].includes(finish ?? "")
       ? "content_filter" : "unknown";
@@ -159,18 +144,18 @@ function parse(req: Request, value: unknown, latencyMs: number): Reply {
   };
 }
 export async function pilotHttp(req: Request, key: string, send: typeof fetch) {
-  const [url] = endpoint(req),
+  const route = endpoint(req),
     body = JSON.stringify(pilotPayload(req));
   const signal = AbortSignal.timeout(120_000),
     start = Date.now();
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (req.model.provider === "google") headers["x-goog-api-key"] = key;
-  else if (req.model.provider === "anthropic")
+  if (route.auth === "x-goog-api-key") headers["x-goog-api-key"] = key;
+  else if (route.auth === "x-api-key")
     Object.assign(headers, { "x-api-key": key, "anthropic-version": "2023-06-01" });
   else headers.Authorization = "Bearer " + key;
   let response: Response;
   try {
-    response = await send(url, { method: "POST", redirect: "error", signal, headers, body });
+    response = await send(route.endpoint, { method: "POST", redirect: "error", signal, headers, body });
   } catch (error) {
     const cause =
       error instanceof Error && error.cause && typeof error.cause === "object" && "code" in error.cause
@@ -202,7 +187,7 @@ export async function pilotHttp(req: Request, key: string, send: typeof fetch) {
   }
 }
 function worker(req: Request): Reply {
-  const [, name] = endpoint(req);
+  const name = endpoint(req).credentialEnv;
   const key = process.env[name];
   if (!key) throw new TransportError("not_dispatched");
   const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
@@ -238,7 +223,7 @@ export function pilotProvider(student: Provider = liveStudent, other: Provider =
     if (req.role === "student") return Buffer.byteLength(studentPayload(req));
     const bound = pilotInputBound(req);
     // 锁定短上下文价档，进入更贵的价格区间前先停止。
-    if ((req.model.provider === "openai" && bound > 272000) || (req.model.provider === "minimax" && bound > 512000))
+    if (bound > (lockedModel(req.model)?.shortInputTokenLimit ?? Infinity))
       throw new CallError("budget_stop");
     return 2 * bound;
   };
@@ -247,7 +232,7 @@ export function pilotProvider(student: Provider = liveStudent, other: Provider =
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const req: Request = JSON.parse(readFileSync(0, "utf8"));
-    const key = process.env[endpoint(req)[1]];
+    const key = process.env[endpoint(req).credentialEnv];
     if (!key) throw new TransportError("not_dispatched");
     process.stdout.write(JSON.stringify({ reply: await pilotHttp(req, key, fetch) }));
   } catch (e) {
