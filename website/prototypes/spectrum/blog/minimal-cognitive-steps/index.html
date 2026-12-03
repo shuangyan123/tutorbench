@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Where Did the Last Student Go? · Teachometry Journal</title>
+<meta name="description" content="If we could find where a learner’s understanding starts and build up from there step by step, could knowledge that once seemed out of reach become reachable? Drawing on core systems of number, cognitive load theory, learning spaces and mastery learning, the essay sets out minimal cognitive steps as a working concept, tests teaching against the learners who find it hardest, and separates what is reachable in principle from what is reachable in a finite life.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../assets/logo/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../assets/logo/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../../assets/logo/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="../../assets/logo/apple-touch-icon.png">
+<link rel="stylesheet" href="../../fonts.css" media="print" data-fonts>
+<noscript><link rel="stylesheet" href="../../fonts.css"></noscript>
+<link rel="stylesheet" href="../../spectrum.css">
+<link rel="stylesheet" href="../../journal.css">
+<script>
+  // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
+  // the site's fonts are fetched right after that first paint, so a slow connection never waits for
+  // text. Once the fonts are cached the next pages ask for them up front, as an ordinary stylesheet.
+  (function () {
+    var link = document.querySelector("link[data-fonts]");
+    if (!link) return;
+    var KEY = "teachometry-fonts";
+    var done = false;
+    function use() {
+      if (done) return;
+      done = true;
+      link.media = "all";
+      if (!document.fonts || !document.fonts.ready) return;
+      var slow = false;
+      document.fonts.ready.then(function () {
+        if (slow) return;
+        try { window.localStorage.setItem(KEY, "1"); } catch (e) { /* storage is optional */ }
+      });
+      // A font that arrives late would change the text under a reader who is already reading. On a
+      // slow connection (a face still on its way two seconds after it was asked for) the faces that
+      // have not arrived are dropped for this page: the text keeps the reader's own font from
+      // first paint to last, and nothing is swapped late. The next page tries again.
+      var asked = [], since = [];
+      function faces() { var list = []; document.fonts.forEach(function (f) { list.push(f); }); return list; }
+      function plain(name) { return String(name).replace(/["']/g, "").trim(); }
+      // asked for and not here yet: Safari reports such a face as "error" until it arrives
+      function waiting(f) { return f.status === "loading" || f.status === "error"; }
+      var watch = window.setInterval(function () {
+        faces().forEach(function (f) { if (waiting(f) && asked.indexOf(f) < 0) { asked.push(f); since.push(Date.now()); } });
+      }, 250);
+      window.setTimeout(function () {
+        window.clearInterval(watch);
+        var now = Date.now(), sheet = null;
+        try { sheet = link.sheet && link.sheet.cssRules ? link.sheet : null; } catch (e) { /* not readable */ }
+        var late = asked.some(function (f, i) { return waiting(f) && now - since[i] >= 2000; });
+        if (sheet && !late) return;
+        slow = true;
+        try { window.localStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
+        if (!sheet) { link.media = "print"; return; }   // not even the list of fonts has arrived
+        // the page's faces are listed in the order of the @font-face rules in fonts.css
+        var all = faces(), rules = sheet.cssRules, i;
+        if (all.length !== rules.length) return;
+        for (i = 0; i < rules.length; i++) if (!rules[i].style || plain(rules[i].style.getPropertyValue("font-family")) !== plain(all[i].family)) return;
+        for (i = rules.length - 1; i >= 0; i--) if (all[i].status !== "loaded") sheet.deleteRule(i);
+      }, 3400);
+    }
+    var cached = null;
+    try { cached = window.localStorage.getItem(KEY); } catch (e) { /* storage is optional */ }
+    var paint = window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
+      PerformanceObserver.supportedEntryTypes.indexOf("paint") >= 0;
+    if (cached || !paint) { use(); return; }
+    var observer = new PerformanceObserver(function (list) {
+      if (list.getEntriesByName("first-contentful-paint").length) { observer.disconnect(); use(); }
+    });
+    observer.observe({ type: "paint", buffered: true });
+    // a page opened in a background tab does not paint until it is shown
+    window.setTimeout(function () { if (document.visibilityState === "visible") use(); }, 3000);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") window.setTimeout(use, 3000); });
+  })();
+</script>
+<script>
+  // 在首帧前决定语言，避免闪烁。?lang=zh / ?lang=en 优先，其次浏览器语言。
+  (function () {
+    function otherLanguagePath(root) {
+      // published site: /…/page/ in English, /…/zh-cn/page/ in Chinese; data-route-depth is how many
+      // folders the page sits below the site root, so the other address is built from this URL alone
+      var depth = parseInt(root.getAttribute("data-route-depth") || "", 10);
+      var lang = root.getAttribute("data-route-lang");
+      if (isNaN(depth) || depth < 0 || (lang !== "en" && lang !== "zh")) return null;
+      var parts = location.pathname.replace(/[^/]*$/, "").split("/").filter(Boolean);
+      var cut = parts.length - depth - (lang === "zh" ? 1 : 0);
+      if (cut < 0 || (lang === "zh" && parts[cut] !== "zh-cn")) return null;
+      var rest = depth ? parts.slice(parts.length - depth) : [];
+      var path = parts.slice(0, cut).concat(lang === "en" ? ["zh-cn"] : [], rest);
+      return "/" + path.join("/") + (path.length ? "/" : "");
+    }
+
+    var root = document.documentElement;
+    // which language the reader wants: ?lang= first, then the choice they made on the toggle, then the browser
+    var q = new URLSearchParams(location.search).get("lang");
+    var saved = null;
+    try { saved = window.localStorage.getItem("teachometry-lang"); } catch (e) { /* storage is optional */ }
+    var browser = ((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase();
+    // the 404 page answers at any address: under /zh-cn/ it answers in Chinese
+    var lost = !root.getAttribute("data-route-lang") && /\/zh-cn(\/|$)/.test(location.pathname);
+    var wantZh = q ? q.indexOf("zh") === 0 : lost ? true : saved ? saved === "zh" : browser.indexOf("zh") === 0;
+    // the published site has one URL per language (/zh-cn/...): the build marks each page with
+    // data-route-lang and data-route-depth; a Chinese reader landing on an English URL is sent across
+    var fixed = root.getAttribute("data-route-lang");
+    var other = fixed === "en" && wantZh ? otherLanguagePath(root) : null;
+    // the reader keeps the place they were sent to: the #anchor and any ?query go across as well
+    if (other) location.replace(location.origin + other + location.search + location.hash);
+    var zh = fixed ? fixed === "zh" : wantZh;
+    root.setAttribute("data-lang", zh ? "zh" : "en");
+    root.lang = zh ? "zh-CN" : "en";
+    if (new URLSearchParams(location.search).get("motion") === "reduce") root.setAttribute("data-motion", "reduce");
+    // display face: high-contrast didone (stand-in for Kessler) by default; ?display=grotesk for the Swiss version
+    var qs = new URLSearchParams(location.search);
+    root.setAttribute("data-display", qs.get("display") === "grotesk" ? "grotesk" : "didone");
+    // serif for the display headings: cormorant (default, chosen 2026-10-23) / bodoni / instrument
+    // (?serif=… or #bodoni / #instrument, since the hosted preview passes only a plain hash)
+    function serif() {
+      var v = qs.get("serif") || location.hash.slice(1);
+      root.setAttribute("data-serif", /^(bodoni|instrument)$/.test(v) ? v : "cormorant");
+    }
+    serif();
+    window.addEventListener("hashchange", serif);
+    if (location.hash === "#beads") root.classList.add("beads");
+  })();
+</script>
+</head>
+<body>
+<a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
+
+<header class="bar" data-bar>
+  <a class="wordmark" href="../../index.html"><img src="../../assets/logo/teachometry-wordmark.svg" alt="Teachometry" width="460" height="106" fetchpriority="high"></a>
+  <nav class="nav" aria-label="Primary">
+    <a href="../../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+    <a href="../../index.html#methods" class="nav-tb" translate="no"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16">TutorBench</a>
+    <a href="../../methodology/index.html"><span class="en">Method</span><span class="zh" lang="zh-CN">方法</span></a>
+    <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+    <a href="../../blog/index.html" aria-current="page"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+    <a href="../../work-with-us/index.html" class="nav-work"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+  </nav>
+  <div class="bar-end">
+    <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
+    <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN · Switch language / 切换语言">
+      <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+    </button>
+    <a class="run-btn" href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+  </div>
+  <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
+    <div class="wrap menu-grid">
+      <div class="menu-col">
+        <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+        <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+        <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+      </div>
+      <div class="menu-col">
+        <p class="kicker"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+        <a href="../../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+      </div>
+      <div class="menu-col">
+        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<main id="main">
+  <header class="essay-head">
+    <div class="wrap essay-grid">
+      <div>
+        <p class="essay-meta kicker"><a class="issue" href="../index.html"><span class="en">Journal · Essay 1 of 13</span><span class="zh" lang="zh-CN">期刊 · 第 1 篇，共 13 篇</span></a><span class="rule" aria-hidden="true"></span><span><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span></span><time datetime="2026-11-30"><span class="en">November 30, 2026</span><span class="zh" lang="zh-CN">2026年11月30日</span></time></p>
+        <h1 class="essay-title"><span class="en">Where Did the Last Student Go?</span><span class="zh" lang="zh-CN">最后<wbr>一名<wbr>哪里<wbr>去了<wbr>？</span></h1>
+        <p class="en essay-dek">If we accept that human cognition and a human lifetime are both limited, what can education still do for a person?</p><p class="zh essay-dek" lang="zh-CN">在承认人的认知能力和生命时间都有限的前提下，教育还能为一个人做些什么？</p>
+        <div class="essay-by">
+          <p class="essay-byline kicker"><span>Teachometry</span><span><span class="en">5 sections · about 7 min</span><span class="zh" lang="zh-CN">5 节 · 约 7 分钟</span></span></p>
+          <div class="essay-share" data-share hidden>
+            <button type="button" class="share-btn kicker" data-share-toggle aria-expanded="false" aria-controls="share-list"><svg class="share-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.9 2.9 0 0 0 4.1 0l2.2-2.2a2.9 2.9 0 0 0-4.1-4.1l-.9.9"/><path d="M9.4 6.6a2.9 2.9 0 0 0-4.1 0L3.1 8.8a2.9 2.9 0 0 0 4.1 4.1l.9-.9"/></svg><span class="share-idle"><span class="en">Share</span><span class="zh" lang="zh-CN">分享</span></span><span class="share-done"><span class="en">Link copied</span><span class="zh" lang="zh-CN">链接已复制</span></span></button>
+            <div class="share-list" id="share-list" data-share-list role="group" aria-label="Share this essay" data-aria-label-en="Share this essay" data-aria-label-zh="分享这篇文章" hidden>
+              <button type="button" class="share-item" data-share-copy data-state="idle"><span class="share-idle"><span class="en">Copy link</span><span class="zh" lang="zh-CN">复制链接</span></span><span class="share-fail"><span class="en">Copy it from here</span><span class="zh" lang="zh-CN">请在下面复制</span></span></button>
+              <input class="share-field" data-share-field type="text" readonly hidden aria-label="Link to this essay" data-aria-label-en="Link to this essay" data-aria-label-zh="这篇文章的链接">
+              <a class="share-item" data-share-x href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer" aria-label="Post on X (opens in a new tab)" data-aria-label-en="Post on X (opens in a new tab)" data-aria-label-zh="发到 X（在新标签页打开）"><span><span class="en">Post on X</span><span class="zh" lang="zh-CN">发到 X</span></span><svg class="share-out" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 8.5l5-5M4.5 3.5h4v4"/></svg></a>
+              <button type="button" class="share-item" data-share-native hidden><span><span class="en">More…</span><span class="zh" lang="zh-CN">更多…</span></span></button>
+            </div>
+            <span class="share-said" data-share-said role="status"></span>
+          </div>
+        </div>
+      </div>
+      <figure class="cover-plate">
+        <img src="../../assets/journal/stones.webp" alt="Stepping stones crossing a clear, shallow woodland stream in late-afternoon sun. Before the old mossy stones, nearest the bank, someone has set a smaller slab of new granite, so the first stride is short enough too." width="900" height="1100" data-alt-en="Stepping stones crossing a clear, shallow woodland stream in late-afternoon sun. Before the old mossy stones, nearest the bank, someone has set a smaller slab of new granite, so the first stride is short enough too." data-alt-zh="午后斜阳里，一串踏石横过林间清浅的溪水。在长满青苔的旧石头前、离岸最近的地方，有人新放了一块较小的花岗岩石板，让第一步也迈得过去。">
+        <figcaption class="kicker"><b><span class="en">Cover</span><span class="zh" lang="zh-CN">封面</span></b> · <span class="en">The stream is the same for everyone. The first stone is set for whoever stands on the bank.</span><span class="zh" lang="zh-CN">溪水对谁都一样；第一块石头，是为站在岸边的那个人放的。</span></figcaption>
+      </figure>
+    </div>
+  </header>
+
+  <div class="wrap essay-body">
+    <nav class="essay-toc" aria-label="On this page">
+      <p class="kicker"><span class="en">On this page</span><span class="zh" lang="zh-CN">本页内容</span></p>
+      <ol>
+        <li><a href="#the-ladder-of-knowledge-and-where-understanding-starts"><span class="en">The ladder of knowledge and where understanding starts</span><span class="zh" lang="zh-CN">知识的阶梯与认知的起点</span></a></li>
+        <li><a href="#how-does-complex-knowledge-grow-from-simple-understanding"><span class="en">How does complex knowledge grow from simple understanding?</span><span class="zh" lang="zh-CN">复杂知识如何从简单认识中生长？</span></a></li>
+        <li><a href="#start-with-the-last-student-in-the-class"><span class="en">Start with the last student in the class</span><span class="zh" lang="zh-CN">从班级的最后一名学生开始</span></a></li>
+        <li><a href="#no-one-has-unlimited-time-to-learn"><span class="en">No one has unlimited time to learn</span><span class="zh" lang="zh-CN">人没有无限的学习时间</span></a></li>
+        <li><a href="#not-giving-up-on-a-student-is-not-the-same-as-forcing-them-to-learn-something"><span class="en">Not giving up on a student is not the same as forcing them to learn something</span><span class="zh" lang="zh-CN">不放弃学生，不等于强制他学习某项知识</span></a></li>
+      </ol>
+    </nav>
+    <article class="essay-text">
+      <div class="prose">
+        <p class="en first">If we could find the smallest point from which a person can begin to understand something, and build their understanding up from there step by step, could they come to learn knowledge they once could not understand at all, so long as it does not lie beyond what their brain can do?</p><p class="zh first" lang="zh-CN">如果我们能够找到一个人理解知识的最小起点，再从这个起点逐步向上构建认识，那么在没有超出其大脑能力边界的情况下，他是否有可能学会原本完全无法理解的知识？</p>
+        <p class="en">I don’t believe everyone can become Einstein, or that every learning goal can be reached within a single lifetime. What I want to ask is what education can still do for a person once we accept that human cognition and human lifetimes are both limited.</p><p class="zh" lang="zh-CN">我并不认为每个人都能够成为爱因斯坦，也不认为任何学习目标都能够在人的一生中实现。我想讨论的是，在承认人类认知能力和生命时间有限的前提下，教育究竟还能够为一个人做些什么。</p>
+        <h2 id="the-ladder-of-knowledge-and-where-understanding-starts"><span class="no">§1</span><span><span class="en">The ladder of knowledge and where understanding starts</span><span class="zh" lang="zh-CN">知识<wbr>的<wbr>阶梯<wbr>与<wbr>认知<wbr>的<wbr>起点</span></span></h2>
+        <p class="en">Suppose a student does not understand derivatives. We can step back to the instantaneous rate of change, then to the average rate of change and to the idea of a function, until we reach something they already understand.</p><p class="zh" lang="zh-CN">假设一个学生不理解导数。我们可以退回到瞬时变化率，再退回到平均变化率、函数关系，直到找到他已经能够理解的部分。</p>
+        <figure class="fig" id="fig1">
+          <ol class="descent">
+            <li><span class="dc-k"><span class="en">Where the student is stuck</span><span class="zh" lang="zh-CN">学生卡住的地方</span></span><span class="dc-v"><span class="en">Derivatives</span><span class="zh" lang="zh-CN">导数</span></span></li><li><span class="dc-k"><span class="en">One step back</span><span class="zh" lang="zh-CN">退一步</span></span><span class="dc-v"><span class="en">Instantaneous rate of change</span><span class="zh" lang="zh-CN">瞬时变化率</span></span></li><li><span class="dc-k"><span class="en">Further back</span><span class="zh" lang="zh-CN">再退一步</span></span><span class="dc-v"><span class="en">Average rate of change; the idea of a function</span><span class="zh" lang="zh-CN">平均变化率、函数关系</span></span></li><li class="now"><span class="dc-k"><span class="en">Where to start</span><span class="zh" lang="zh-CN">从这里开始</span></span><span class="dc-v"><span class="en">Something they already understand</span><span class="zh" lang="zh-CN">他已经能够理解的部分</span></span></li>
+          </ol>
+          <figcaption><b><span class="en">Fig. 1</span><span class="zh" lang="zh-CN">图 1</span></b><span class="en">The breaking-down this section describes, for one student. Each step back is an idea the one above rests on, until it reaches ground they already stand on.</span><span class="zh" lang="zh-CN">本节描述的拆解，以一个学生为例。每退一步，都是上一层所依赖的概念，直到退到他已经站稳的地方。</span></figcaption>
+        </figure>
+        <p class="en">But can this breaking down go on forever?</p><p class="zh" lang="zh-CN">但是，这个过程是否能够无限向下拆分？</p>
+        <p class="en">I don’t think it can. However finely knowledge is divided, the learner must in the end carry out some basic cognitive activity. A person needs to be able to perceive, distinguish, remember or relate things before they can build more complex understanding on top.</p><p class="zh" lang="zh-CN">我认为不能。因为无论知识被拆分得多么细致，学习者最终都需要完成某种基本的认知活动。一个人需要能够感知、区分、记忆或者建立关系，才可能在此基础上构建更加复杂的认识。</p>
+        <p class="en">Even understanding that one plus one makes two may involve telling separate objects apart, recognising a change in quantity, and linking quantities to symbols. If a necessary cognitive function is severely impaired and there is no other route that can stand in for it, dividing the mathematics ever more finely may not solve the problem.</p><p class="zh" lang="zh-CN">即使是理解一加一等于二，也可能涉及区分不同物体、认识数量变化以及将数量与符号建立联系等活动。如果某个必要的认知功能受到严重损害，又没有可以替代它的路径，那么将数学知识继续拆分，未必能解决问题。</p>
+        <p class="en">Developmental psychology is already studying these basic questions. Feigenson, Dehaene and Spelke (2004) describe two core systems for representing number: one that represents large quantities approximately, and one that tracks small numbers of individual objects precisely. In their account these systems underlie our basic intuitions about number and are the foundation for the more sophisticated numerical concepts only humans develop; on their own, they are not an understanding of exact whole numbers and arithmetic<a class="fn" href="#source-1" aria-label="Source 1">1</a>.</p><p class="zh" lang="zh-CN">发展心理学已经在研究这些基础问题。Feigenson、Dehaene 和 Spelke（2004）讨论了两种基础的数量表征系统：对较大数量的近似表征，以及对少量独立物体的精确追踪。在他们看来，这两个系统构成了人的基本数量直觉，也是人类独有的、更复杂的数量概念赖以形成的基础；但它们本身并不等于对精确整数和算术的完整理解<a class="fn" href="#source-1" aria-label="资料 1">1</a>。</p>
+        <p class="en">In The Origin of Concepts (2009), Susan Carey discusses core cognition and conceptual bootstrapping (“Quinian bootstrapping”): how people use the representational resources they already have to build new conceptual systems with greater expressive power<a class="fn" href="#source-2" aria-label="Source 2">2</a>.</p><p class="zh" lang="zh-CN">Susan Carey 在《The Origin of Concepts》（2009）中讨论了核心认知与概念自举（Quinian bootstrapping），研究人类如何利用既有表征资源构建表达能力更强的新概念体系<a class="fn" href="#source-2" aria-label="资料 2">2</a>。</p>
+        <p class="en">I call this hypothetical starting point a “minimal cognitive unit”, and the smallest effective increment that takes a learner from what they already understand to the next thing they can understand I call, provisionally, a “minimal cognitive step”. Both are working concepts for this essay. They do not mean that some indivisible particle of thought has been discovered, or that science has shown all knowledge can be acquired this way.</p><p class="zh" lang="zh-CN">我将这个设想中的基础认知起点称为“最小认知单位”，将学习者从既有认识过渡到下一项能够理解的认识所需的最小有效增量，暂称为“最小认知阶梯”。这两个名称是本文的工作概念，并不意味着已经发现了某种不可再分的思想粒子，也不意味着科学已经证明所有知识都能够按这种方式获得。</p>
+        <p class="en">Educational psychology has a long-standing version of this idea. Gagné (1968) proposed that a complex intellectual skill can be analysed into a “learning hierarchy” of simpler subordinate skills, and that learning a skill generally depends on having already mastered the skills beneath it<a class="fn" href="#source-3" aria-label="Source 3">3</a>. The question behind the minimal cognitive step is how far down such a hierarchy has to go before it reaches something a particular learner can already do.</p><p class="zh" lang="zh-CN">教育心理学中早有相近的思路。Gagné（1968）提出，复杂的智力技能可以分解为由较简单的从属技能构成的“学习层级”，学会一项技能通常以掌握其下层技能为前提<a class="fn" href="#source-3" aria-label="资料 3">3</a>。最小认知阶梯关心的是：这样的层级要往下分到哪里，才能接上某个学习者已经会的东西。</p>
+        <h2 id="how-does-complex-knowledge-grow-from-simple-understanding"><span class="no">§2</span><span><span class="en">How does complex knowledge grow from simple understanding?</span><span class="zh" lang="zh-CN">复杂<wbr>知识<wbr>如何<wbr>从<wbr>简单<wbr>认识<wbr>中<wbr>生长<wbr>？</span></span></h2>
+        <p class="en">Someone who has mastered functions, trigonometric functions and the rules of differentiation does not need to re-understand every underlying detail of those ideas each time they differentiate a composite function.</p><p class="zh" lang="zh-CN">一个已经掌握函数、三角函数和求导法则的人，在计算复合函数的导数时，不必每次都重新理解这些概念的全部底层细节。</p>
+        <p class="en">Learning may be not only accumulating knowledge but reorganising it. Several concepts already mastered can form a new cognitive chunk, and those chunks in turn become the basis for further learning.</p><p class="zh" lang="zh-CN">学习的过程可能不仅是积累知识，也是重新组织知识。已经掌握的多个概念可以形成新的认知组块，而这些组块又能成为进一步学习的基础。</p>
+        <p class="en">Cognitive load theory holds that how many interacting elements of information a learner must handle at once depends both on the material and on the knowledge the learner already has, and that the right amount of instructional guidance changes as the learner becomes more expert<a class="fn" href="#source-4" aria-label="Source 4">4</a>.</p><p class="zh" lang="zh-CN">认知负荷理论指出，学习者需要同时处理多少相互作用的信息元素，既取决于内容本身，也取决于学习者已有的知识结构；恰当的教学指导也应随着学习者熟练程度发生变化<a class="fn" href="#source-4" aria-label="资料 4">4</a>。</p>
+        <p class="en">So the same idea may be a single step for one student and a dozen steps for another. More importantly, understanding complex relationships cannot always be achieved by dividing the separate elements ever more finely. Sometimes the representation has to change: symbols turned into pictures, an abstract relationship turned into something that can be handled directly, or a different line of explanation found.</p><p class="zh" lang="zh-CN">这意味着，同一个知识点对某个学生只需要跨越一步，对另一个学生却可能需要十几个步骤。更重要的是，理解复杂关系并不总能通过继续细分单独的知识元素实现。有时需要改变表征：将符号转化成图像、将抽象关系转化成可以直接操作的对象，或者寻找另一条解释路径。</p>
+        <figure class="fig" id="fig2">
+          <div class="reframe">
+            <p class="en rf-h">When dividing more finely does not help, change the representation</p><p class="zh rf-h" lang="zh-CN">继续细分不起作用时，换一种表征</p>
+            <ul class="rf-list"><li><span class="rf-from"><span class="en">Symbols</span><span class="zh" lang="zh-CN">符号</span></span><span class="rf-to"><span class="rf-arrow" aria-hidden="true">→</span><span class="en">Pictures</span><span class="zh" lang="zh-CN">图像</span></span></li><li><span class="rf-from"><span class="en">An abstract relationship</span><span class="zh" lang="zh-CN">抽象关系</span></span><span class="rf-to"><span class="rf-arrow" aria-hidden="true">→</span><span class="en">Something that can be handled directly</span><span class="zh" lang="zh-CN">可以直接操作的对象</span></span></li><li><span class="rf-from"><span class="en">One line of explanation</span><span class="zh" lang="zh-CN">一条解释路径</span></span><span class="rf-to"><span class="rf-arrow" aria-hidden="true">→</span><span class="en">Another line of explanation</span><span class="zh" lang="zh-CN">另一条解释路径</span></span></li></ul>
+          </div>
+          <figcaption><b><span class="en">Fig. 2</span><span class="zh" lang="zh-CN">图 2</span></b><span class="en">The three changes of representation this section names. The knowledge stays the same; the way in changes.</span><span class="zh" lang="zh-CN">本节提到的三种表征转换。知识没有变，变的是进入它的方式。</span></figcaption>
+        </figure>
+        <p class="en">Falmagne and Doignon’s theory of learning spaces offers a mathematical framework for describing states of knowledge and how they change step by step. In it, the items a learner is ready to learn next, given what they already know, form the “outer fringe” of their current state of knowledge<a class="fn" href="#source-5" aria-label="Source 5">5</a>. But reachability in a mathematical model follows from its definitions and axioms; it cannot be taken as proof that a real human brain can master any given piece of knowledge.</p><p class="zh" lang="zh-CN">Falmagne 与 Doignon 的学习空间理论（Learning Spaces）提供了一种可以描述知识状态及其逐步变化的数学框架。在这一框架中，学习者在已有知识基础上下一步可以学习的内容，构成其当前知识状态的“外缘”<a class="fn" href="#source-5" aria-label="资料 5">5</a>。但数学模型中的可达性来自其定义与公理，不能直接被视为现实人脑能够掌握任意知识的证明。</p>
+        <p class="en">The teaching I hope for is not a one-way staircase that everyone must climb in the same order, but a network of knowledge in which a path can be chosen from wherever the learner is now.</p><p class="zh" lang="zh-CN">我希望的教学，不是一条所有人必须按顺序走完的单向阶梯，而是一张能够根据学习者当前状态选择路径的知识网络。</p>
+        <h2 id="start-with-the-last-student-in-the-class"><span class="no">§3</span><span><span class="en">Start with the last student in the class</span><span class="zh" lang="zh-CN">从<wbr>班级<wbr>的<wbr>最后<wbr>一名<wbr>学生<wbr>开始</span></span></h2>
+        <p class="en">If a system of teaching only works for the students in a class who already have a good foundation, those who fall behind have to bear the cost of filling in the prerequisites on their own. New material keeps being built on old material, so a gap in understanding that started small can keep growing.</p><p class="zh" lang="zh-CN">如果某种教学体系只适用于班级中基础较好的学生，那么没有跟上的学生就需要独自承担补足前置知识的成本。新的教学内容不断建立在旧内容之上，最初很小的理解缺口就可能不断累积。</p>
+        <p class="en">I would rather start from the students who most need help, and test whether a teaching system can find steps they are able to climb.</p><p class="zh" lang="zh-CN">我更希望从最需要帮助的学生出发，验证教学体系能否找到他可以跨越的阶梯。</p>
+        <p class="en">Vygotsky (1978) described something close to this as the “zone of proximal development”: the distance between what a learner can do on their own and what they can do with an adult’s guidance or together with more capable peers<a class="fn" href="#source-6" aria-label="Source 6">6</a>. The steps worth building lie inside that zone, beyond what the student can yet do alone but within reach with the right help.</p><p class="zh" lang="zh-CN">Vygotsky（1978）提出的“最近发展区”与此相近：它指学习者独立解决问题所达到的水平，与在成人指导下或同更有能力的同伴合作时所能达到的水平之间的距离<a class="fn" href="#source-6" aria-label="资料 6">6</a>。值得搭建的阶梯就落在这个区间里：学生暂时还不能独自跨过，但在恰当的帮助下能够跨过。</p>
+        <p class="en">Once those steps have been built, students who already have the prerequisites can skip the corresponding parts and go straight on to more advanced learning, instead of the whole class being held to the same pace.</p><p class="zh" lang="zh-CN">如果这些阶梯已经构建起来，那么对于掌握了前置知识的学生，我们可以让他们跳过相应部分，直接进入更高层次的学习，而不是要求全班维持相同进度。</p>
+        <p class="en">This connects with Bloom’s mastery learning. Bloom (1968) built into instructional design the time a student needs to reach mastery, the quality of instruction and the time allowed for learning, and argued that most students, perhaps more than 90 per cent, can master what they are taught, rather than accepting that under fixed conditions of teaching a share of them will inevitably fail<a class="fn" href="#source-7" aria-label="Source 7">7</a>.</p><p class="zh" lang="zh-CN">这与布鲁姆的掌握学习理论存在联系。Bloom（1968）把学生达到掌握所需的时间、教学质量和允许的学习时间等因素纳入教学设计，认为大多数学生（他估计可能超过九成）都能够掌握所教的内容，而不是简单接受固定教学条件下必然有一部分学生学不会<a class="fn" href="#source-7" aria-label="资料 7">7</a>。</p>
+        <p class="en">Still, the student ranked last is not necessarily the weakest in every area. One struggles with language, another with quantitative relationships, another with spatial representation. What we really need to cover is the different kinds of difficulty and the different starting points, not one person’s grades standing in for everyone.</p><p class="zh" lang="zh-CN">不过，成绩排名最后的学生不一定在每个领域都是最弱的。有人困难在语言，有人困难在数量关系，有人困难在空间表征。因此，我们真正需要覆盖的是不同类型的认知困难与起点，而不是以一个人的成绩代表所有人。</p>
+        <p class="en"><strong>Test whether education can reach the learners who find it hardest, without holding everyone else to their pace.</strong></p><p class="zh" lang="zh-CN"><strong>以最困难的学习者检验教育的可达性，却不以他们的学习速度限制其他人。</strong></p>
+        <p class="en">Minimal steps should be the level of detail a teaching system can offer when it is needed, not the grain at which everyone must learn.</p><p class="zh" lang="zh-CN">最小阶梯应当是教学系统必要时能够提供的精细程度，而不是每个人都必须经历的学习粒度。</p>
+        <h2 id="no-one-has-unlimited-time-to-learn"><span class="no">§4</span><span><span class="en">No one has unlimited time to learn</span><span class="zh" lang="zh-CN">人<wbr>没有<wbr>无限<wbr>的<wbr>学习<wbr>时间</span></span></h2>
+        <p class="en">Even if a piece of knowledge could in principle be understood by someone, it does not follow that it is within their reach in practice.</p><p class="zh" lang="zh-CN">即使一项知识在理论上可以被某个人理解，也不能据此认为它在现实中对这个人可达。</p>
+        <p class="en">People live for a limited time. If T is the shortest feasible time needed to master a goal and L is the time a person can devote to learning, then T being no greater than L is one of the necessary conditions for reaching that goal.</p><p class="zh" lang="zh-CN">人只存在于有限的生命时间内。假设掌握一个目标所需的最短可行时间为 T，而这个人能够投入的学习时间为 L，那么 T 不超过 L 是实现这个学习目标的必要条件之一。</p>
+        <figure class="fig" id="fig3">
+          <div class="budget">
+            <p class="bg-eq" aria-hidden="true"><span>T</span><span class="bg-op">≤</span><span>L</span></p>
+            <dl class="bg-defs">
+              <div><dt>T</dt><dd><span class="en">The shortest feasible time to master a goal</span><span class="zh" lang="zh-CN">掌握一个目标所需的最短可行时间</span></dd></div>
+              <div><dt>L</dt><dd><span class="en">The time a person can devote to learning</span><span class="zh" lang="zh-CN">这个人能够投入的学习时间</span></dd></div>
+            </dl>
+            <p class="bg-foot"><span class="en">One necessary condition</span><span class="zh" lang="zh-CN">必要条件之一</span><span aria-hidden="true">·</span><span class="en">Not a sufficient one</span><span class="zh" lang="zh-CN">不是充分条件</span></p>
+          </div>
+          <figcaption><b><span class="en">Fig. 3</span><span class="zh" lang="zh-CN">图 3</span></b><span class="en">The condition in this section, written out. If T is greater than L, the goal may be reachable in principle and still not within the life a person actually has.</span><span class="zh" lang="zh-CN">本节的条件，写成式子。如果 T 大于 L，目标即便原则上可以达到，也不在这个人实际拥有的一生之内。</span></figcaption>
+        </figure>
+        <p class="en">That someone never learned something in their whole life is a fact about how their life went. It is not proof that no other way of teaching could have helped them learn it. The difference between the two decides whether we should keep looking for a better way.</p><p class="zh" lang="zh-CN">一个人最终一生没有学会某项知识，这是其生命中的实际结果；但它不等于已经证明任何其他教学路径都无法帮助他学会。两者的区别，决定了我们是否还应该寻找更好的路径。</p>
+        <p class="en">If a learning goal would take longer than the rest of a person’s life, then even if it could be reached given unlimited time, it is not reachable within the life that person actually has.</p><p class="zh" lang="zh-CN">如果一个学习目标需要花费超过剩余寿命的时间，那么即使它在无限时间的设想中可以实现，对这个人的现实生命也没有可达性。</p>
+        <p class="en">That is why the minimal step is not the optimal step. Breaking everything down to the finest grain can lengthen learning; steps that are too big can make understanding fail. Education has to find, for each person, a path that balances being understandable with being efficient.</p><p class="zh" lang="zh-CN">因此，最小阶梯不是最优阶梯。将所有知识拆到最细可能增加学习时间；跨得太大又可能导致理解失败。教育需要在可理解性与效率之间寻找适合个人的路径。</p>
+        <p class="en">If something that used to take ten years to master could be mastered in two, the eight years saved would not just be a measure of educational efficiency. They would be years of a person’s life to spend as they choose.</p><p class="zh" lang="zh-CN">如果原本需要十年才能掌握的知识能够在两年内掌握，节省的八年就不只是教育效率指标，而是一个人可以自由支配的生命时间。</p>
+        <h2 id="not-giving-up-on-a-student-is-not-the-same-as-forcing-them-to-learn-something"><span class="no">§5</span><span><span class="en">Not giving up on a student is not the same as forcing them to learn something</span><span class="zh" lang="zh-CN">不<wbr>放弃<wbr>学生<wbr>，<wbr>不<wbr>等于<wbr>强制<wbr>他<wbr>学习<wbr>某<wbr>项<wbr>知识</span></span></h2>
+        <p class="en">I accept that there may be real physiological limits to human cognition. When a brain cannot carry out a necessary cognitive process, teaching may have its limits too.</p><p class="zh" lang="zh-CN">我承认，人类可能存在真正的生理认知边界。某个大脑无法完成必要的认知过程时，教学也可能有其极限。</p>
+        <p class="en">If long, appropriate teaching brings no clear improvement, that can be a reason to reconsider the goal, but on its own it does not prove a physiological limit has been reached. We also have to rule out the quality of teaching, missing prerequisites, health, the sensitivity of the measures and other possible routes. Judging a physiological limit, in particular, calls for independent professional research; it cannot be <a class="xref" href="../arrogance-is-not-what-you-need/index.html#from-cant-solve-this-to-cant-be-taught">inferred by a teacher or an AI from grades alone</a>.</p><p class="zh" lang="zh-CN">长期、适当的学习干预没有带来明显改善，可以成为重新评估目标的理由，但它不能单独证明生理极限已经达到。我们还需要排查教学质量、前置知识、身体状况、测量敏感性以及其他可行路径。生理边界的判断尤其需要独立的专业研究，而不能仅由教师或 AI <a class="xref" href="../arrogance-is-not-what-you-need/index.html#from-cant-solve-this-to-cant-be-taught">根据成绩推断</a>。</p>
+        <p class="en">Even if a particular learning goal is not worth pursuing for now, that does not mean giving up on the person. They can still <a class="xref" href="../why-learn-when-ai-is-smarter/index.html#learning-need-not-be-a-noble-duty">grow and find joy in other areas</a>, and choose again, when circumstances change, a goal they could not reach before.</p><p class="zh" lang="zh-CN">即使某项学习目标暂时不值得继续投入，也不意味着应该放弃这个人。他依然可以<a class="xref" href="../why-learn-when-ai-is-smarter/index.html#learning-need-not-be-a-noble-duty">在其他领域发展、获得快乐</a>，并在条件变化后重新选择此前未能达到的目标。</p>
+        <p class="en">The education system I want is not one that uses up people’s lives to prove that everyone can learn everything. It is one that widens, as far as it can, what each person can understand and explore for themselves within a limited life.</p><p class="zh" lang="zh-CN">我想要的教育体系，不是为了证明每个人都可以学会一切而消耗他们的生命，而是尽可能扩大每个人在有限生命中能够自主理解和探索的范围。</p>
+        <p class="en"><strong>Until we have established where a person’s cognitive limits lie, we should not take where they stand now for the furthest they can go in their life.</strong></p><p class="zh" lang="zh-CN"><strong>在确认一个人的认知边界之前，不应该把他现在的位置，当作他一生能够抵达的位置。</strong></p>
+        <aside class="callout boundary">
+          <p class="kicker"><span class="en">Evidence boundary</span><span class="zh" lang="zh-CN">证据边界</span></p>
+          
+          <p class="en">This is an opinion essay, not a TutorBench result. “Minimal cognitive unit” and “minimal cognitive step” are the author’s working concepts, not established scientific theory. The research cited points to related lines of work; it does not show that anyone can learn anything, and it is not evidence for the effectiveness of any teaching method or product.</p><p class="zh" lang="zh-CN">本文是观点文章，不是 TutorBench 的评测结果。“最小认知单位”和“最小认知阶梯”是作者提出的工作概念，不是已被证实的科学理论；文中引用的研究说明相关的研究方向，不证明每个人都能学会任何知识，也不构成对任何教学方法或产品效果的实证结论。</p>
+        </aside>
+        <section class="sources" aria-labelledby="sources">
+          <h2 id="sources" class="src-h"><span class="en">Sources and further reading</span><span class="zh" lang="zh-CN">资料来源与延伸阅读</span></h2>
+          <ol class="notes-list"><li id="source-1"><span><a href="https://doi.org/10.1016/j.tics.2004.05.002" rel="noopener"><span class="en">Feigenson, Dehaene &amp; Spelke (2004), Trends in Cognitive Sciences 8(7), 307–314: Core systems of number</span><span class="zh" lang="zh-CN">Feigenson、Dehaene &amp; Spelke（2004），《认知科学趋势》8(7)，307–314：Core Systems of Number（数量的核心系统）</span></a></span></li><li id="source-2"><span><a href="https://doi.org/10.1093/acprof:oso/9780195367638.001.0001" rel="noopener"><span class="en">Carey (2009), The Origin of Concepts, Oxford University Press</span><span class="zh" lang="zh-CN">Carey（2009），The Origin of Concepts（《概念的起源》），牛津大学出版社</span></a></span></li><li id="source-3"><span><a href="https://doi.org/10.1080/00461526809528968" rel="noopener"><span class="en">Gagné (1968), Educational Psychologist 6(1), 1–9: Learning hierarchies</span><span class="zh" lang="zh-CN">Gagné（1968），《教育心理学家》6(1)，1–9：Learning Hierarchies（学习层级）</span></a></span></li><li id="source-4"><span><a href="https://doi.org/10.1007/s10648-019-09465-5" rel="noopener"><span class="en">Sweller, van Merriënboer &amp; Paas (2019), Educational Psychology Review 31(2), 261–292: Cognitive architecture and instructional design: 20 years later</span><span class="zh" lang="zh-CN">Sweller、van Merriënboer &amp; Paas（2019），《教育心理学评论》31(2)，261–292：Cognitive Architecture and Instructional Design: 20 Years Later（认知架构与教学设计：二十年后）</span></a></span></li><li id="source-5"><span><a href="https://doi.org/10.1007/978-3-642-01039-2" rel="noopener"><span class="en">Falmagne &amp; Doignon (2011), Learning Spaces: Interdisciplinary Applied Mathematics, Springer</span><span class="zh" lang="zh-CN">Falmagne &amp; Doignon（2011），Learning Spaces: Interdisciplinary Applied Mathematics（《学习空间》），Springer</span></a></span></li><li id="source-6"><span><a href="https://doi.org/10.2307/j.ctvjf9vz4.11" rel="noopener"><span class="en">Vygotsky (1978), Mind in Society: The Development of Higher Psychological Processes, Harvard University Press, 79–91: Interaction between learning and development</span><span class="zh" lang="zh-CN">Vygotsky（1978），Mind in Society（《社会中的心智》），哈佛大学出版社，79–91：Interaction between Learning and Development（学习与发展的相互作用）</span></a></span></li><li id="source-7"><span><a href="https://eric.ed.gov/?id=ED053419" rel="noopener"><span class="en">Bloom (1968), Evaluation Comment 1(2): Learning for mastery (ERIC ED053419)</span><span class="zh" lang="zh-CN">Bloom（1968），Evaluation Comment 1(2)：Learning for Mastery（掌握学习），ERIC ED053419</span></a></span></li></ol>
+        </section>
+      </div>
+    </article>
+  </div>
+
+  <nav class="wrap essay-nav" aria-label="Article navigation">
+    <span></span>
+    <a class="all kicker" href="../index.html"><span class="en">Back to all posts</span><span class="zh" lang="zh-CN">返回全部文章</span></a>
+    <a class="next" href="../measuring-cognitive-limits/index.html"><span class="kicker"><span class="en">Next article</span><span class="zh" lang="zh-CN">下一篇文章</span></span><span class="t"><span class="en">Can We Measure the Limits of Human Cognition?</span><span class="zh" lang="zh-CN">人类的认知极限能否被测量？</span></span></a>
+  </nav>
+
+  <section class="wrap issue-row" aria-labelledby="issue-h">
+    <p class="kicker" id="issue-h"><span class="en">The Journal · 13 essays</span><span class="zh" lang="zh-CN">期刊 · 13 篇文章</span></p>
+    <ol class="issue-cards">
+      <li aria-current="page"><a href="../minimal-cognitive-steps/index.html"><img src="../../assets/journal/stones.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 1 · reading</span><span class="zh" lang="zh-CN">第 1 篇 · 正在读</span></span><span class="t"><span class="en">Where Did the Last Student Go?</span><span class="zh" lang="zh-CN">最后一名哪里去了？</span></span></a></li>
+      <li><a href="../measuring-cognitive-limits/index.html"><img src="../../assets/journal/vine.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 2</span><span class="zh" lang="zh-CN">第 2 篇</span></span><span class="t"><span class="en">Can We Measure the Limits of Human Cognition?</span><span class="zh" lang="zh-CN">人类的认知极限能否被测量？</span></span></a></li>
+      <li><a href="../direct-knowledge-acquisition/index.html"><img src="../../assets/journal/musicbox.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 3</span><span class="zh" lang="zh-CN">第 3 篇</span></span><span class="t"><span class="en">What If Knowledge Could Be Written Directly into the Brain?</span><span class="zh" lang="zh-CN">如果知识可以直接写入大脑</span></span></a></li>
+      <li><a href="../why-learn-when-ai-is-smarter/index.html"><img src="../../assets/journal/lens.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 4</span><span class="zh" lang="zh-CN">第 4 篇</span></span><span class="t"><span class="en">Why Learn When AI Is Smarter Than Us?</span><span class="zh" lang="zh-CN">当 AI 比人类更聪明，学习还有什么意义？</span></span></a></li>
+      <li><a href="../why-technological-progress-makes-us-fear/index.html"><img src="../../assets/journal/timeclock.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 5</span><span class="zh" lang="zh-CN">第 5 篇</span></span><span class="t"><span class="en">Why Does Technological Progress Make Us Fear the Future?</span><span class="zh" lang="zh-CN">为什么技术越进步，人们反而越害怕未来？</span></span></a></li>
+      <li><a href="../seeking-truth-or-proving-ourselves-right/index.html"><img src="../../assets/journal/compass.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 6</span><span class="zh" lang="zh-CN">第 6 篇</span></span><span class="t"><span class="en">Are We Seeking Truth, or Trying to Prove Ourselves Right?</span><span class="zh" lang="zh-CN">我们是在追求真理，还是在证明自己正确？</span></span></a></li>
+      <li><a href="../after-you-have-beaten-everyone/index.html"><img src="../../assets/journal/podium.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 7</span><span class="zh" lang="zh-CN">第 7 篇</span></span><span class="t"><span class="en">After You’ve Beaten Everyone, Then What?</span><span class="zh" lang="zh-CN">当你赢过所有人之后呢？</span></span></a></li>
+      <li><a href="../arrogance-is-not-what-you-need/index.html"><img src="../../assets/journal/piano.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 8</span><span class="zh" lang="zh-CN">第 8 篇</span></span><span class="t"><span class="en">Arrogance Is Not What You Need</span><span class="zh" lang="zh-CN">傲慢是你所不需要的</span></span></a></li>
+      <li><a href="../why-learning-resources-fail-to-reach-learners/index.html"><img src="../../assets/journal/ladder.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 9</span><span class="zh" lang="zh-CN">第 9 篇</span></span><span class="t"><span class="en">Why Good Learning Resources Fail to Reach the People Who Need Them</span><span class="zh" lang="zh-CN">为什么优质教育资源没有抵达需要它的人？</span></span></a></li>
+      <li><a href="../when-learning-starts-to-feel-like-failure/index.html"><img src="../../assets/journal/eraser.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 10</span><span class="zh" lang="zh-CN">第 10 篇</span></span><span class="t"><span class="en">When Learning Starts to Feel Like Failure</span><span class="zh" lang="zh-CN">当学习开始让人感到失败</span></span></a></li>
+      <li><a href="../the-classroom-does-not-need-30-robots/index.html"><img src="../../assets/journal/hooks.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 11</span><span class="zh" lang="zh-CN">第 11 篇</span></span><span class="t"><span class="en">The Classroom Does Not Need 30 Robots</span><span class="zh" lang="zh-CN">课堂不需要 30 个机器人</span></span></a></li>
+      <li><a href="../why-teaching-does-not-scale/index.html"><img src="../../assets/journal/hourglass.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 12</span><span class="zh" lang="zh-CN">第 12 篇</span></span><span class="t"><span class="en">Why Teaching Does Not Scale</span><span class="zh" lang="zh-CN">为什么教学难以扩展</span></span></a></li>
+      <li><a href="../teaching-and-supervision-are-different-jobs/index.html"><img src="../../assets/journal/chalk.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 13</span><span class="zh" lang="zh-CN">第 13 篇</span></span><span class="t"><span class="en">Teaching and Supervision Are Different Jobs</span><span class="zh" lang="zh-CN">教学与监督是两份不同的工作</span></span></a></li>
+    </ol>
+  </section>
+</main>
+
+<footer class="foot" id="colophon">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <p class="foot-word"><img src="../../assets/logo/teachometry-signature.svg" alt="Teachometry" width="300" height="84" loading="lazy" decoding="async"></p>
+        <p><span class="en">Open instruments for teaching quality.</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器。</span></p>
+        <p class="tb-line"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      </div>
+      <nav aria-label="Footer">
+        <p class="kicker"><span class="en">Product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <a href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+      </nav>
+      <nav aria-label="Resources">
+        <p class="kicker"><span class="en">Resources</span><span class="zh" lang="zh-CN">资源</span></p>
+        <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <a href="https://github.com/shuangyan123/tutorbench">GitHub</a>
+      </nav>
+      <nav aria-label="Project">
+        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+        <a href="../../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="../../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
+      </nav>
+      <div class="colophon">
+        <p class="kicker"><span class="en">Colophon</span><span class="zh" lang="zh-CN">版权页</span></p>
+        <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC. Covers rendered in Blender.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体排印。封面由 Blender 渲染。</span></p>
+      </div>
+    </div>
+    <img class="foot-seal" src="../../assets/logo/teachometry-seal.svg" alt="" width="204" height="204" loading="lazy" decoding="async">
+    <p class="foot-legal"><span class="en">Developer Preview · Software Apache-2.0 · Content CC BY 4.0</span><span class="zh" lang="zh-CN">开发者预览 · 软件 Apache-2.0 · 内容 CC BY 4.0</span></p>
+  </div>
+</footer>
+
+<script src="../../spectrum.js"></script>
+<script src="../../share.js"></script>
+<script>
+  // bilingual alt text and tab title follow the language toggle
+  (function () {
+    var T = { en: "Where Did the Last Student Go? · Teachometry Journal", zh: "最后一名哪里去了？ · Teachometry 期刊" };
+    function apply() {
+      var zh = document.documentElement.getAttribute("data-lang") === "zh";
+      if (!document.documentElement.hasAttribute("data-route-lang")) document.title = zh ? T.zh : T.en;
+      Array.prototype.forEach.call(document.querySelectorAll("img[data-alt-en]"), function (im) { im.alt = im.getAttribute(zh ? "data-alt-zh" : "data-alt-en"); });
+    }
+    apply(); document.addEventListener("langchange", apply);
+  })();
+</script>
+</body>
+</html>

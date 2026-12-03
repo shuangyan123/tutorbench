@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Can We Measure the Limits of Human Cognition? · Teachometry Journal</title>
+<meta name="description" content="When a student makes no progress, how can we tell a problem with the teaching from a physiological limit? Drawing on engram research, brain-imaging studies of maths tutoring, synaptic-density PET and metaplasticity, the essay asks what today’s tools can and cannot measure, and how “the limits of cognition” could become a testable question.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../assets/logo/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../assets/logo/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../../assets/logo/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="../../assets/logo/apple-touch-icon.png">
+<link rel="stylesheet" href="../../fonts.css" media="print" data-fonts>
+<noscript><link rel="stylesheet" href="../../fonts.css"></noscript>
+<link rel="stylesheet" href="../../spectrum.css">
+<link rel="stylesheet" href="../../journal.css">
+<script>
+  // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
+  // the site's fonts are fetched right after that first paint, so a slow connection never waits for
+  // text. Once the fonts are cached the next pages ask for them up front, as an ordinary stylesheet.
+  (function () {
+    var link = document.querySelector("link[data-fonts]");
+    if (!link) return;
+    var KEY = "teachometry-fonts";
+    var done = false;
+    function use() {
+      if (done) return;
+      done = true;
+      link.media = "all";
+      if (!document.fonts || !document.fonts.ready) return;
+      var slow = false;
+      document.fonts.ready.then(function () {
+        if (slow) return;
+        try { window.localStorage.setItem(KEY, "1"); } catch (e) { /* storage is optional */ }
+      });
+      // A font that arrives late would change the text under a reader who is already reading. On a
+      // slow connection (a face still on its way two seconds after it was asked for) the faces that
+      // have not arrived are dropped for this page: the text keeps the reader's own font from
+      // first paint to last, and nothing is swapped late. The next page tries again.
+      var asked = [], since = [];
+      function faces() { var list = []; document.fonts.forEach(function (f) { list.push(f); }); return list; }
+      function plain(name) { return String(name).replace(/["']/g, "").trim(); }
+      // asked for and not here yet: Safari reports such a face as "error" until it arrives
+      function waiting(f) { return f.status === "loading" || f.status === "error"; }
+      var watch = window.setInterval(function () {
+        faces().forEach(function (f) { if (waiting(f) && asked.indexOf(f) < 0) { asked.push(f); since.push(Date.now()); } });
+      }, 250);
+      window.setTimeout(function () {
+        window.clearInterval(watch);
+        var now = Date.now(), sheet = null;
+        try { sheet = link.sheet && link.sheet.cssRules ? link.sheet : null; } catch (e) { /* not readable */ }
+        var late = asked.some(function (f, i) { return waiting(f) && now - since[i] >= 2000; });
+        if (sheet && !late) return;
+        slow = true;
+        try { window.localStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
+        if (!sheet) { link.media = "print"; return; }   // not even the list of fonts has arrived
+        // the page's faces are listed in the order of the @font-face rules in fonts.css
+        var all = faces(), rules = sheet.cssRules, i;
+        if (all.length !== rules.length) return;
+        for (i = 0; i < rules.length; i++) if (!rules[i].style || plain(rules[i].style.getPropertyValue("font-family")) !== plain(all[i].family)) return;
+        for (i = rules.length - 1; i >= 0; i--) if (all[i].status !== "loaded") sheet.deleteRule(i);
+      }, 3400);
+    }
+    var cached = null;
+    try { cached = window.localStorage.getItem(KEY); } catch (e) { /* storage is optional */ }
+    var paint = window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
+      PerformanceObserver.supportedEntryTypes.indexOf("paint") >= 0;
+    if (cached || !paint) { use(); return; }
+    var observer = new PerformanceObserver(function (list) {
+      if (list.getEntriesByName("first-contentful-paint").length) { observer.disconnect(); use(); }
+    });
+    observer.observe({ type: "paint", buffered: true });
+    // a page opened in a background tab does not paint until it is shown
+    window.setTimeout(function () { if (document.visibilityState === "visible") use(); }, 3000);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") window.setTimeout(use, 3000); });
+  })();
+</script>
+<script>
+  // 在首帧前决定语言，避免闪烁。?lang=zh / ?lang=en 优先，其次浏览器语言。
+  (function () {
+    function otherLanguagePath(root) {
+      // published site: /…/page/ in English, /…/zh-cn/page/ in Chinese; data-route-depth is how many
+      // folders the page sits below the site root, so the other address is built from this URL alone
+      var depth = parseInt(root.getAttribute("data-route-depth") || "", 10);
+      var lang = root.getAttribute("data-route-lang");
+      if (isNaN(depth) || depth < 0 || (lang !== "en" && lang !== "zh")) return null;
+      var parts = location.pathname.replace(/[^/]*$/, "").split("/").filter(Boolean);
+      var cut = parts.length - depth - (lang === "zh" ? 1 : 0);
+      if (cut < 0 || (lang === "zh" && parts[cut] !== "zh-cn")) return null;
+      var rest = depth ? parts.slice(parts.length - depth) : [];
+      var path = parts.slice(0, cut).concat(lang === "en" ? ["zh-cn"] : [], rest);
+      return "/" + path.join("/") + (path.length ? "/" : "");
+    }
+
+    var root = document.documentElement;
+    // which language the reader wants: ?lang= first, then the choice they made on the toggle, then the browser
+    var q = new URLSearchParams(location.search).get("lang");
+    var saved = null;
+    try { saved = window.localStorage.getItem("teachometry-lang"); } catch (e) { /* storage is optional */ }
+    var browser = ((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase();
+    // the 404 page answers at any address: under /zh-cn/ it answers in Chinese
+    var lost = !root.getAttribute("data-route-lang") && /\/zh-cn(\/|$)/.test(location.pathname);
+    var wantZh = q ? q.indexOf("zh") === 0 : lost ? true : saved ? saved === "zh" : browser.indexOf("zh") === 0;
+    // the published site has one URL per language (/zh-cn/...): the build marks each page with
+    // data-route-lang and data-route-depth; a Chinese reader landing on an English URL is sent across
+    var fixed = root.getAttribute("data-route-lang");
+    var other = fixed === "en" && wantZh ? otherLanguagePath(root) : null;
+    // the reader keeps the place they were sent to: the #anchor and any ?query go across as well
+    if (other) location.replace(location.origin + other + location.search + location.hash);
+    var zh = fixed ? fixed === "zh" : wantZh;
+    root.setAttribute("data-lang", zh ? "zh" : "en");
+    root.lang = zh ? "zh-CN" : "en";
+    if (new URLSearchParams(location.search).get("motion") === "reduce") root.setAttribute("data-motion", "reduce");
+    // display face: high-contrast didone (stand-in for Kessler) by default; ?display=grotesk for the Swiss version
+    var qs = new URLSearchParams(location.search);
+    root.setAttribute("data-display", qs.get("display") === "grotesk" ? "grotesk" : "didone");
+    // serif for the display headings: cormorant (default, chosen 2026-10-23) / bodoni / instrument
+    // (?serif=… or #bodoni / #instrument, since the hosted preview passes only a plain hash)
+    function serif() {
+      var v = qs.get("serif") || location.hash.slice(1);
+      root.setAttribute("data-serif", /^(bodoni|instrument)$/.test(v) ? v : "cormorant");
+    }
+    serif();
+    window.addEventListener("hashchange", serif);
+    if (location.hash === "#beads") root.classList.add("beads");
+  })();
+</script>
+</head>
+<body>
+<a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
+
+<header class="bar" data-bar>
+  <a class="wordmark" href="../../index.html"><img src="../../assets/logo/teachometry-wordmark.svg" alt="Teachometry" width="460" height="106" fetchpriority="high"></a>
+  <nav class="nav" aria-label="Primary">
+    <a href="../../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+    <a href="../../index.html#methods" class="nav-tb" translate="no"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16">TutorBench</a>
+    <a href="../../methodology/index.html"><span class="en">Method</span><span class="zh" lang="zh-CN">方法</span></a>
+    <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+    <a href="../../blog/index.html" aria-current="page"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+    <a href="../../work-with-us/index.html" class="nav-work"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+  </nav>
+  <div class="bar-end">
+    <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
+    <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN · Switch language / 切换语言">
+      <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+    </button>
+    <a class="run-btn" href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+  </div>
+  <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
+    <div class="wrap menu-grid">
+      <div class="menu-col">
+        <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+        <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+        <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+      </div>
+      <div class="menu-col">
+        <p class="kicker"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+        <a href="../../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+      </div>
+      <div class="menu-col">
+        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<main id="main">
+  <header class="essay-head">
+    <div class="wrap essay-grid">
+      <div>
+        <p class="essay-meta kicker"><a class="issue" href="../index.html"><span class="en">Journal · Essay 2 of 13</span><span class="zh" lang="zh-CN">期刊 · 第 2 篇，共 13 篇</span></a><span class="rule" aria-hidden="true"></span><span><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span></span><time datetime="2026-11-30"><span class="en">November 30, 2026</span><span class="zh" lang="zh-CN">2026年11月30日</span></time></p>
+        <h1 class="essay-title"><span class="en">Can We Measure the Limits of Human Cognition?</span><span class="zh" lang="zh-CN">人类<wbr>的<wbr>认知<wbr>极限<wbr>能否<wbr>被<wbr>测量<wbr>？</span></h1>
+        <p class="en essay-dek">When a student makes no progress for a long time, has teaching not yet found the right step, or has the brain reached its limit?</p><p class="zh essay-dek" lang="zh-CN">一个学生长期没有进步，是教学还没有找到适合他的阶梯，还是大脑已经到了边界？</p>
+        <div class="essay-by">
+          <p class="essay-byline kicker"><span>Teachometry</span><span><span class="en">6 sections · about 5 min</span><span class="zh" lang="zh-CN">6 节 · 约 6 分钟</span></span></p>
+          <div class="essay-share" data-share hidden>
+            <button type="button" class="share-btn kicker" data-share-toggle aria-expanded="false" aria-controls="share-list"><svg class="share-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.9 2.9 0 0 0 4.1 0l2.2-2.2a2.9 2.9 0 0 0-4.1-4.1l-.9.9"/><path d="M9.4 6.6a2.9 2.9 0 0 0-4.1 0L3.1 8.8a2.9 2.9 0 0 0 4.1 4.1l.9-.9"/></svg><span class="share-idle"><span class="en">Share</span><span class="zh" lang="zh-CN">分享</span></span><span class="share-done"><span class="en">Link copied</span><span class="zh" lang="zh-CN">链接已复制</span></span></button>
+            <div class="share-list" id="share-list" data-share-list role="group" aria-label="Share this essay" data-aria-label-en="Share this essay" data-aria-label-zh="分享这篇文章" hidden>
+              <button type="button" class="share-item" data-share-copy data-state="idle"><span class="share-idle"><span class="en">Copy link</span><span class="zh" lang="zh-CN">复制链接</span></span><span class="share-fail"><span class="en">Copy it from here</span><span class="zh" lang="zh-CN">请在下面复制</span></span></button>
+              <input class="share-field" data-share-field type="text" readonly hidden aria-label="Link to this essay" data-aria-label-en="Link to this essay" data-aria-label-zh="这篇文章的链接">
+              <a class="share-item" data-share-x href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer" aria-label="Post on X (opens in a new tab)" data-aria-label-en="Post on X (opens in a new tab)" data-aria-label-zh="发到 X（在新标签页打开）"><span><span class="en">Post on X</span><span class="zh" lang="zh-CN">发到 X</span></span><svg class="share-out" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 8.5l5-5M4.5 3.5h4v4"/></svg></a>
+              <button type="button" class="share-item" data-share-native hidden><span><span class="en">More…</span><span class="zh" lang="zh-CN">更多…</span></span></button>
+            </div>
+            <span class="share-said" data-share-said role="status"></span>
+          </div>
+        </div>
+      </div>
+      <figure class="cover-plate">
+        <img src="../../assets/journal/vine.webp" alt="A runner bean twining up a bamboo cane in soft morning backlight, the garden behind it blurred to light; its growing tip has already climbed past the cut end of the cane and reaches into open air." width="900" height="1100" data-alt-en="A runner bean twining up a bamboo cane in soft morning backlight, the garden behind it blurred to light; its growing tip has already climbed past the cut end of the cane and reaches into open air." data-alt-zh="清晨柔和的逆光里，一株红花菜豆缠绕着竹竿向上爬，身后的园子虚成一片光斑；它的嫩梢已经越过竹竿的切口，伸进了空中。">
+        <figcaption class="kicker"><b><span class="en">Cover</span><span class="zh" lang="zh-CN">封面</span></b> · <span class="en">The cane ends here. That is not the same as knowing where the plant stops.</span><span class="zh" lang="zh-CN">竹竿到这里就结束了；这不等于知道植物会停在哪里。</span></figcaption>
+      </figure>
+    </div>
+  </header>
+
+  <div class="wrap essay-body">
+    <nav class="essay-toc" aria-label="On this page">
+      <p class="kicker"><span class="en">On this page</span><span class="zh" lang="zh-CN">本页内容</span></p>
+      <ol>
+        <li><a href="#why-does-learning-change-the-brain"><span class="en">Why does learning change the brain?</span><span class="zh" lang="zh-CN">学习为什么会改变大脑？</span></a></li>
+        <li><a href="#why-does-the-same-teaching-lead-to-different-results"><span class="en">Why does the same teaching lead to different results?</span><span class="zh" lang="zh-CN">同样的教学，为什么会产生不同的结果？</span></a></li>
+        <li><a href="#research-has-already-tried-to-connect-teaching-with-changes-in-the-brain"><span class="en">Research has already tried to connect teaching with changes in the brain</span><span class="zh" lang="zh-CN">已经有研究尝试连接教学和大脑变化</span></a></li>
+        <li><a href="#what-can-we-measure-today"><span class="en">What can we measure today?</span><span class="zh" lang="zh-CN">我们目前能够测量什么？</span></a></li>
+        <li><a href="#from-neuroplasticity-to-the-study-of-remaining-learning-potential"><span class="en">From neuroplasticity to the study of remaining learning potential</span><span class="zh" lang="zh-CN">从神经可塑性走向对剩余学习潜力的研究</span></a></li>
+        <li><a href="#how-could-this-idea-become-a-testable-question"><span class="en">How could this idea become a testable question?</span><span class="zh" lang="zh-CN">如何让这种设想成为可检验的问题？</span></a></li>
+      </ol>
+    </nav>
+    <article class="essay-text">
+      <div class="prose">
+        <p class="en first">A student has been taught for a long time and still shows no clear progress. How do we tell whether the teaching has not yet found the right <a class="xref" href="../minimal-cognitive-steps/index.html">cognitive step</a> for them, or whether their physiology now limits how much further they can learn?</p><p class="zh first" lang="zh-CN">一个学生接受了很长时间的教学，却始终没有表现出明显的进步。我们如何判断，是教学方法没有找到适合他的<a class="xref" href="../minimal-cognitive-steps/index.html">认知阶梯</a>，还是他的生理条件已经限制了进一步学习的可能性？</p>
+        <p class="en">I don’t think exam results alone can answer that.</p><p class="zh" lang="zh-CN">单凭考试成绩，我认为很难回答这个问题。</p>
+        <p class="en">I would like to approach learning from another angle: to observe, continuously, what changes in the brain itself before, during and after a clearly defined learning task, and in particular to try to explain differences between learners at the molecular level.</p><p class="zh" lang="zh-CN">我想从另一个角度研究学习：在一段明确的学习任务开始之前、进行之中以及结束之后，持续观测大脑本身发生了什么变化，尤其尝试从分子层面解释不同学习者的差异。</p>
+        <h2 id="why-does-learning-change-the-brain"><span class="no">§1</span><span><span class="en">Why does learning change the brain?</span><span class="zh" lang="zh-CN">学习<wbr>为什么<wbr>会<wbr>改变<wbr>大脑<wbr>？</span></span></h2>
+        <p class="en">From the standpoint of neuroscience, learning is not a matter of placing information that exists independently of matter into the brain. It has to be carried out by the nervous system, and may come with lasting physical changes.</p><p class="zh" lang="zh-CN">在神经科学看来，学习并不是将一种独立于物质的信息放进大脑。它需要通过神经系统实现，并可能伴随持久的物理变化。</p>
+        <p class="en">Research on memory already spans many levels: neuronal excitability, the efficiency of synaptic transmission, intracellular signalling and synaptic connections. Some forms of long-term memory also involve gene expression and protein synthesis.</p><p class="zh" lang="zh-CN">神经科学对记忆的研究已经涉及神经元兴奋性、突触传递效率、细胞内信号及突触连接等多个层面。某些形式的长期记忆还涉及基因表达与蛋白质合成。</p>
+        <p class="en">Josselyn and Tonegawa’s 2020 review of memory engrams discusses the roles of neuronal excitability and synaptic plasticity in forming and retrieving memories<a class="fn" href="#source-1" aria-label="Source 1">1</a>.</p><p class="zh" lang="zh-CN">Josselyn 与 Tonegawa（2020）关于记忆痕迹（Engram）的综述，讨论了神经元兴奋性与突触可塑性在记忆形成和提取中的作用<a class="fn" href="#source-1" aria-label="资料 1">1</a>。</p>
+        <p class="en">But there are at least three different questions here: whether the brain has changed; whether those changes support learning the target knowledge; and whether they can tell us how much learning potential the brain still has.</p><p class="zh" lang="zh-CN">但是，这里至少存在三个不同的问题：大脑是否发生变化，这些变化是否支持目标知识的习得，以及这些变化能否说明大脑还有多少学习潜力。</p>
+        <p class="en">Detecting a molecular change does not mean someone has understood a concept. Detecting none does not mean their brain can no longer learn.</p><p class="zh" lang="zh-CN">检测到分子变化，并不意味着一个人已经理解了某个概念。没有检测到变化，也不意味着其大脑已经失去了继续学习的可能性。</p>
+        <h2 id="why-does-the-same-teaching-lead-to-different-results"><span class="no">§2</span><span><span class="en">Why does the same teaching lead to different results?</span><span class="zh" lang="zh-CN">同样<wbr>的<wbr>教学<wbr>，<wbr>为什么<wbr>会<wbr>产生<wbr>不同<wbr>的<wbr>结果<wbr>？</span></span></h2>
+        <p class="en">Being born in the same year as Einstein does not, I think, give someone the same cognitive abilities. A person’s brain is shaped by many factors: innate conditions, development, environment and years of learning.</p><p class="zh" lang="zh-CN">我认为，一个人与爱因斯坦出生在同一年，并不意味着他们拥有相同的认知能力。人的大脑会受到先天条件、发育经历、环境及长期学习活动等多种因素影响。</p>
+        <p class="en">Falk and colleagues (2013) used 14 previously unpublished photographs of Einstein’s brain, taken after his death, to describe and make a preliminary analysis of some unusual features of his cerebral cortex<a class="fn" href="#source-2" aria-label="Source 2">2</a>. But a study like this cannot establish whether those features were innate, the result of a lifetime of thinking, or both, and Einstein’s cognitive abilities cannot be read off them directly.</p><p class="zh" lang="zh-CN">Falk 等人（2013）根据爱因斯坦去世后拍摄、此前未发表的 14 张大脑照片，描述并初步分析了其大脑皮层形态中的一些非典型特征<a class="fn" href="#source-2" aria-label="资料 2">2</a>。但这类研究无法确定这些特征究竟是先天产生的、长期思考所造成的，还是二者共同作用的结果，也不能从这些形态直接推断出爱因斯坦的认知能力。</p>
+        <p class="en">So what interests me more is not comparing two people’s brains at the end, but observing the whole course of their learning.</p><p class="zh" lang="zh-CN">因此，我更感兴趣的不是比较两个人最终的大脑形态，而是观测他们学习的全过程。</p>
+        <p class="en">If two people receive teaching towards the same goal and one comes to understand while the other does not, could we find neurobiological changes associated with that difference? And if we did, could we tell which changes caused the success, rather than followed from it?</p><p class="zh" lang="zh-CN">如果两个人接受同一目标的学习干预，其中一人最终形成了理解，而另一人没有，我们是否能够发现与这种差异相关的神经生物学变化？如果找到了，又能否确定哪些变化是学习成功的原因，而非成功之后产生的结果？</p>
+        <p class="en">This is not a hunt for some so-called intelligence molecule. It is an attempt to understand how cognitive activity is realised in the brain.</p><p class="zh" lang="zh-CN">这不是简单地寻找一种所谓的智力分子，而是理解认知活动在大脑中如何被实现。</p>
+        <h2 id="research-has-already-tried-to-connect-teaching-with-changes-in-the-brain"><span class="no">§3</span><span><span class="en">Research has already tried to connect teaching with changes in the brain</span><span class="zh" lang="zh-CN">已经有<wbr>研究<wbr>尝试<wbr>连接<wbr>教学<wbr>和<wbr>大脑<wbr>变化</span></span></h2>
+        <p class="en">In 2013 Supekar and colleagues, writing in PNAS, studied how differently 24 third-graders improved at arithmetic over eight weeks of one-to-one maths tutoring. None of the behavioural measures taken beforehand, including IQ, working memory and maths ability, predicted who would improve most; the volume of the hippocampus before tutoring, and its functional connectivity with prefrontal regions and the basal ganglia, did have some predictive value<a class="fn" href="#source-3" aria-label="Source 3">3</a>.</p><p class="zh" lang="zh-CN">2013 年，Supekar 等人在《美国国家科学院院刊》（PNAS）发表研究，考察 24 名三年级儿童在八周一对一数学辅导中的算术学习差异。辅导前测得的智商、工作记忆和数学能力等行为指标，都没能预测谁进步更多；辅导开始前海马体的体积，以及它与前额叶皮层、基底神经节的功能连接，却对随后的进步幅度具有一定预测价值<a class="fn" href="#source-3" aria-label="资料 3">3</a>。</p>
+        <p class="en">In 2015 Iuculano and colleagues, in Nature Communications, compared 15 children aged 7 to 9 with mathematical learning disabilities and 15 typically developing children before and after eight weeks of tutoring, using behavioural tests and functional MRI. As the first group’s arithmetic improved, the atypical patterns of activity in the brain regions involved moved towards those of their typically developing peers<a class="fn" href="#source-4" aria-label="Source 4">4</a>.</p><p class="zh" lang="zh-CN">2015 年，Iuculano 等人在《自然·通讯》（Nature Communications）发表另一项研究，比较了 15 名有数学学习障碍的儿童和 15 名典型发展儿童（7 至 9 岁）在八周辅导前后的表现和功能磁共振成像结果。研究观察到，前一组儿童的算术表现改善的同时，相关脑区原本异常的活动模式也趋近于典型发展儿童<a class="fn" href="#source-4" aria-label="资料 4">4</a>。</p>
+        <p class="en">These results show that teaching interventions and changes in neural activity can be studied within one framework. But both samples were small, and neither study shows that brain images can determine a person’s ultimate intellectual ceiling, or provides a reliable method of molecular diagnosis for individuals.</p><p class="zh" lang="zh-CN">这些结果说明，学习干预与神经活动变化可以被放在同一研究框架中考察。但两项研究的样本都很小，它们并没有证明大脑图像可以确定一个人的最终智力上限，也没有建立一套可靠的个体分子诊断方法。</p>
+        <p class="en">What I hope for is to build on longitudinal studies like these and understand the cellular and molecular processes behind changes in neural networks.</p><p class="zh" lang="zh-CN">我所期待的是在这类纵向研究的基础上，进一步理解神经网络变化背后的细胞与分子过程。</p>
+        <h2 id="what-can-we-measure-today"><span class="no">§4</span><span><span class="en">What can we measure today?</span><span class="zh" lang="zh-CN">我们<wbr>目前<wbr>能够<wbr>测量<wbr>什么<wbr>？</span></span></h2>
+        <p class="en">Roughly, this is what some common ways of measuring the living human brain can tell us, and what they cannot answer directly:</p><p class="zh" lang="zh-CN">几种常用的活体人脑测量技术，各自能提供什么、不能直接回答什么，大致如下：</p>
+        <figure class="fig" id="fig1">
+          <table class="instruments">
+            <thead><tr><th scope="col"><span class="en">Technique</span><span class="zh" lang="zh-CN">技术</span></th><th scope="col"><span class="en">What it mainly shows</span><span class="zh" lang="zh-CN">能够提供的主要信息</span></th><th scope="col"><span class="en">What it cannot answer directly</span><span class="zh" lang="zh-CN">不能直接回答的问题</span></th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><span class="in-a"><span class="en">EEG</span><span class="zh" lang="zh-CN">脑电图</span></span><span class="in-n"><span class="en">Electroencephalography</span><span class="zh" lang="zh-CN">EEG</span></span></th><td><span class="en">How the brain’s electrical activity changes over time</span><span class="zh" lang="zh-CN">神经电活动的时间变化</span></td><td class="in-no"><span class="en">Precise molecular changes across the whole brain</span><span class="zh" lang="zh-CN">精确的全脑分子变化</span></td></tr><tr><th scope="row"><span class="in-a"><span class="en">fMRI</span><span class="zh" lang="zh-CN">功能磁共振</span></span><span class="in-n"><span class="en">Functional MRI</span><span class="zh" lang="zh-CN">fMRI</span></span></th><td><span class="en">Blood-oxygen signals linked to neural activity</span><span class="zh" lang="zh-CN">与神经活动相关的血氧信号</span></td><td class="in-no"><span class="en">How particular synapses or molecules encode knowledge</span><span class="zh" lang="zh-CN">具体突触或分子如何编码知识</span></td></tr><tr><th scope="row"><span class="in-a"><span class="en">dMRI</span><span class="zh" lang="zh-CN">扩散磁共振</span></span><span class="in-n"><span class="en">Diffusion MRI</span><span class="zh" lang="zh-CN">dMRI</span></span></th><td><span class="en">Indirect information about tissue microstructure</span><span class="zh" lang="zh-CN">脑组织微结构的间接信息</span></td><td class="in-no"><span class="en">The full state of individual neural connections</span><span class="zh" lang="zh-CN">单个神经连接的完整状态</span></td></tr><tr><th scope="row"><span class="in-a"><span class="en">MRS</span><span class="zh" lang="zh-CN">磁共振波谱</span></span><span class="in-n"><span class="en">Magnetic resonance spectroscopy</span><span class="zh" lang="zh-CN">MRS</span></span></th><td><span class="en">Concentrations of some metabolites</span><span class="zh" lang="zh-CN">部分代谢物的浓度信息</span></td><td class="in-no"><span class="en">The molecular state of the whole brain and how it changes</span><span class="zh" lang="zh-CN">全脑分子状态及其动态变化</span></td></tr><tr class="now"><th scope="row"><span class="in-a"><span class="en">PET</span><span class="zh" lang="zh-CN">正电子发射断层成像</span></span><span class="in-n"><span class="en">Positron emission tomography</span><span class="zh" lang="zh-CN">PET</span></span></th><td><span class="en">The molecular target of a particular tracer, such as SV2A, a proxy for synaptic density (sources 5, 6)</span><span class="zh" lang="zh-CN">特定示踪剂对应的分子靶点，例如作为突触密度代理指标的 SV2A（资料 5、6）</span></td><td class="in-no"><span class="en">Every synapse, and every representation of knowledge</span><span class="zh" lang="zh-CN">全部突触和全部知识表征</span></td></tr>
+            </tbody>
+          </table>
+          <figcaption><b><span class="en">Fig. 1</span><span class="zh" lang="zh-CN">图 1</span></b><span class="en">The tools this section compares. Each sees certain scales and certain targets; none of them reads off how much a person knows, or how much more they could learn.</span><span class="zh" lang="zh-CN">本节比较的几种工具。每一种只看得到特定的尺度和对象；没有一种能读出一个人懂多少，或者还能学会多少。</span></figcaption>
+        </figure>
+        <p class="en">In 2016 Finnema and colleagues showed that a PET tracer binding to SV2A (synaptic vesicle glycoprotein 2A) could be used to study synaptic density in the living human brain<a class="fn" href="#source-5" aria-label="Source 5">5</a>. In 2024 Johansen and colleagues used high-resolution PET in 33 healthy volunteers to build a three-dimensional atlas of this synaptic marker across the human brain<a class="fn" href="#source-6" aria-label="Source 6">6</a>.</p><p class="zh" lang="zh-CN">2016 年，Finnema 等人展示了使用靶向 SV2A（突触囊泡糖蛋白 2A）的 PET 示踪剂研究活体人脑突触密度的可能性<a class="fn" href="#source-5" aria-label="资料 5">5</a>。2024 年，Johansen 等人利用高分辨率 PET，以 33 名健康受试者的数据构建了这一突触标志物在人脑中的三维图谱<a class="fn" href="#source-6" aria-label="资料 6">6</a>。</p>
+        <p class="en">But each of these techniques observes only certain scales and certain targets. The SV2A signal is only a proxy for synaptic density, not a reading of how much someone knows or how much more they could learn. Methods such as single-cell sequencing and microscopy give finer mechanistic detail in animal models, but they can hardly serve as repeated, non-destructive measurements of the whole living human brain.</p><p class="zh" lang="zh-CN">但这些技术只能观测特定尺度与特定对象。SV2A 信号也只是突触密度的代理指标，不是知识数量或者剩余学习潜力的读数。单细胞测序、显微成像等研究手段在动物模型中可以提供更细的机制信息，却难以作为活体人类全脑的重复、无损测量工具。</p>
+        <p class="en">The comprehensive, continuous molecular observation I imagine is not something these tools can do today.</p><p class="zh" lang="zh-CN">我设想中的全面动态分子观测，并不是目前这些工具已经能够实现的能力。</p>
+        <h2 id="from-neuroplasticity-to-the-study-of-remaining-learning-potential"><span class="no">§5</span><span><span class="en">From neuroplasticity to the study of remaining learning potential</span><span class="zh" lang="zh-CN">从<wbr>神经<wbr>可塑性<wbr>走向<wbr>对<wbr>剩余<wbr>学习<wbr>潜力<wbr>的<wbr>研究</span></span></h2>
+        <p class="en">What I really want to know is not only what has already changed in a person’s brain, but how much more change that supports learning it can still undergo under given conditions.</p><p class="zh" lang="zh-CN">我真正希望了解的，不只是一个人的大脑已经发生了哪些改变，而是它在特定条件下还能够发生多少支持学习的改变。</p>
+        <p class="en">Abraham and Bear (1996) described metaplasticity: earlier activity at a synapse can change how readily it undergoes plastic change later<a class="fn" href="#source-7" aria-label="Source 7">7</a>. In other words, plasticity itself can change. But metaplasticity at the level of synapses cannot be read directly as a person’s overall intellectual ceiling.</p><p class="zh" lang="zh-CN">Abraham 与 Bear（1996）讨论过元可塑性（Metaplasticity）：突触此前的活动与状态可以影响未来发生可塑性改变的倾向<a class="fn" href="#source-7" aria-label="资料 7">7</a>。这意味着，可塑性本身也可能发生变化。不过，突触层面的元可塑性并不能直接被解释为一个人的整体智力上限。</p>
+        <p class="en">We can imagine four kinds of observation:</p><p class="zh" lang="zh-CN">我们可以设想以下四种观察结果：</p>
+        <figure class="fig" id="fig2">
+          <div class="quad">
+            <span class="qd-c qd-c1" aria-hidden="true"><span class="en">Neural change detected</span><span class="zh" lang="zh-CN">检测到神经变化</span></span>
+            <span class="qd-c qd-c2" aria-hidden="true"><span class="en">No neural change detected</span><span class="zh" lang="zh-CN">未检测到神经变化</span></span>
+            <span class="qd-r qd-r1" aria-hidden="true"><span class="en">Learning improved</span><span class="zh" lang="zh-CN">学习表现改善</span></span>
+            <span class="qd-r qd-r2" aria-hidden="true"><span class="en">No clear improvement</span><span class="zh" lang="zh-CN">未明显改善</span></span>
+            <ol class="qd-list">
+              <li><span class="qd-k"><span class="en">Improved · change detected</span><span class="zh" lang="zh-CN">改善 · 检测到变化</span></span><span class="qd-q"><span class="en">Did the change cause the learning?</span><span class="zh" lang="zh-CN">变化是否对目标学习具有因果作用？</span></span></li><li><span class="qd-k"><span class="en">Improved · no change detected</span><span class="zh" lang="zh-CN">改善 · 未检测到变化</span></span><span class="qd-q"><span class="en">Did the measuring tools miss the scale that matters?</span><span class="zh" lang="zh-CN">测量工具是否遗漏了相关尺度？</span></span></li><li><span class="qd-k"><span class="en">No clear improvement · change detected</span><span class="zh" lang="zh-CN">未明显改善 · 检测到变化</span></span><span class="qd-q"><span class="en">Is it learning that has not yet shown, compensation, or a non-specific response?</span><span class="zh" lang="zh-CN">变化是否属于尚未体现的学习、补偿或非特异反应？</span></span></li><li class="now"><span class="qd-k"><span class="en">No clear improvement · no change detected</span><span class="zh" lang="zh-CN">未明显改善 · 未检测到变化</span></span><span class="qd-q"><span class="en">Is the method ineffective, the measurement too coarse, or is there a physiological constraint?</span><span class="zh" lang="zh-CN">是方法无效、测量不足，还是存在生理约束？</span></span></li>
+            </ol>
+          </div>
+          <figcaption><b><span class="en">Fig. 2</span><span class="zh" lang="zh-CN">图 2</span></b><span class="en">The four observations this section imagines, and the question each one leaves open. Only the last points towards a physiological limit, and even it does not prove one.</span><span class="zh" lang="zh-CN">本节设想的四种观察结果，以及每一种留下的问题。只有最后一种指向生理极限，而它也不足以证明极限存在。</span></figcaption>
+        </figure>
+        <p class="en">The last case deserves particular attention, but it still does not by itself prove a physiological limit.</p><p class="zh" lang="zh-CN">最后一种情况尤其值得关注，但仍不足以直接证明生理极限。</p>
+        <h2 id="how-could-this-idea-become-a-testable-question"><span class="no">§6</span><span><span class="en">How could this idea become a testable question?</span><span class="zh" lang="zh-CN">如何<wbr>让<wbr>这种<wbr>设想<wbr>成为<wbr>可<wbr>检验<wbr>的<wbr>问题<wbr>？</span></span></h2>
+        <p class="en">I would start from a learning task with a clear standard of mastery, rather than trying to measure a person’s overall intelligence directly.</p><p class="zh" lang="zh-CN">我会从一个有明确掌握标准的学习任务开始，而不是直接试图测量一个人的整体智力。</p>
+        <p class="en">A study could compare different ways of teaching, measure performance, delayed retention and transfer to new situations repeatedly, and, where ethics allow, collect matching non-invasive neural measurements. It would need to control for starting knowledge, learning time, fatigue, health and measurement error, separate prediction from causation, and check in an independent sample whether the conclusions hold.</p><p class="zh" lang="zh-CN">在研究设计中，可以比较不同的教学方式，重复测量行为表现、延迟保持和新情境迁移，并在伦理允许的条件下获取相应的非侵入性神经测量数据。需要控制起始知识、学习时间、疲劳、健康状况和测量误差等因素，区分预测关系与因果关系，并在独立样本中检验结论是否成立。</p>
+        <p class="en">Causal tests of molecular mechanisms should rely on ethical basic research, not on invasive procedures performed on children, without clinical or scientific necessity, to judge their potential.</p><p class="zh" lang="zh-CN">对于分子机制的因果验证，应依赖符合伦理的基础研究，而不是为了判断学生潜力，对儿童进行没有临床或科学必要性的侵入性操作。</p>
+        <p class="en">Even if no substantial improvement is seen after high-quality intervention, the most we can do is judge the current boundary of what is reachable, for that task, that period, that precision of measurement and the interventions actually tested. Inferring a physiological mechanism behind it needs independent biological evidence. Showing that no future route could ever work is a far harder problem.</p><p class="zh" lang="zh-CN">即使经过高质量干预仍没有观察到实质性改善，我们至多可以在特定任务、期限、测量精度和已验证干预范围内，提出当前可达边界的判断。要进一步推断其生理机制，需要独立的生物学证据。要证明一切未来路径都不可能有效，则是远为困难的问题。</p>
+        <p class="en">So what I hope for is better estimates of learning potential that help people find paths of learning that suit them, or seek recovery of function and assistive technology where they need it, not brain measures used to decide in advance who deserves to keep learning. Neural data like this is highly sensitive personal information: it should be strictly protected, and never become grounds for a permanent label on a student.</p><p class="zh" lang="zh-CN">因此，我希望未来能够获得更精确的学习潜力估计，以帮助人们找到适合自己的学习路径，或者在必要时寻求功能恢复和辅助技术，而不是利用脑部指标提前决定谁有资格继续学习。这类神经数据属于高度敏感的个人信息，应当受到严格保护，也不应成为给学生贴上永久标签的依据。</p>
+        <p class="en"><strong>If the limits of education turn out to be tied to the physical limits of the brain, then understanding those limits should serve to widen what people can do, not to narrow it.</strong></p><p class="zh" lang="zh-CN"><strong>如果教育的边界最终与大脑的物理边界有关，那么理解这些边界，应当是为了扩大人的可能性，而不是缩小它。</strong></p>
+        <aside class="callout boundary">
+          <p class="kicker"><span class="en">Evidence boundary</span><span class="zh" lang="zh-CN">证据边界</span></p>
+          
+          <p class="en">This is an opinion essay, not a TutorBench result and not medical advice. The comprehensive, continuous molecular-level observation it imagines does not exist today. The brain-imaging studies it cites are small, group-level studies; they cannot be used to diagnose any individual’s learning potential or intellectual ceiling.</p><p class="zh" lang="zh-CN">本文是观点文章，不是 TutorBench 的评测结果，也不是医学建议。文中设想的全面、动态的分子层面观测目前并不存在；引用的脑成像研究都是小样本的群体层面研究，不能用来诊断个人的学习潜力或智力上限。</p>
+        </aside>
+        <section class="sources" aria-labelledby="sources">
+          <h2 id="sources" class="src-h"><span class="en">Sources and further reading</span><span class="zh" lang="zh-CN">资料来源与延伸阅读</span></h2>
+          <ol class="notes-list"><li id="source-1"><span><a href="https://doi.org/10.1126/science.aaw4325" rel="noopener"><span class="en">Josselyn &amp; Tonegawa (2020), Science 367(6473), eaaw4325: Memory engrams: recalling the past and imagining the future</span><span class="zh" lang="zh-CN">Josselyn &amp; Tonegawa（2020），《科学》367(6473)，eaaw4325：Memory Engrams: Recalling the Past and Imagining the Future（记忆痕迹：回忆过去与想象未来）</span></a></span></li><li id="source-2"><span><a href="https://doi.org/10.1093/brain/aws295" rel="noopener"><span class="en">Falk, Lepore &amp; Noe (2013), Brain 136(4), 1304–1327: The cerebral cortex of Albert Einstein: a description and preliminary analysis of unpublished photographs</span><span class="zh" lang="zh-CN">Falk、Lepore &amp; Noe（2013），Brain 136(4)，1304–1327：The Cerebral Cortex of Albert Einstein（爱因斯坦的大脑皮层：对未发表照片的描述与初步分析）</span></a></span></li><li id="source-3"><span><a href="https://doi.org/10.1073/pnas.1222154110" rel="noopener"><span class="en">Supekar et al. (2013), PNAS 110(20), 8230–8235: Neural predictors of individual differences in response to math tutoring in primary-grade school children</span><span class="zh" lang="zh-CN">Supekar 等（2013），《美国国家科学院院刊》110(20)，8230–8235：Neural Predictors of Individual Differences in Response to Math Tutoring in Primary-Grade School Children（小学低年级儿童对数学辅导反应个体差异的神经预测因素）</span></a></span></li><li id="source-4"><span><a href="https://doi.org/10.1038/ncomms9453" rel="noopener"><span class="en">Iuculano et al. (2015), Nature Communications 6, 8453: Cognitive tutoring induces widespread neuroplasticity and remediates brain function in children with mathematical learning disabilities</span><span class="zh" lang="zh-CN">Iuculano 等（2015），《自然·通讯》6，8453：Cognitive Tutoring Induces Widespread Neuroplasticity and Remediates Brain Function in Children with Mathematical Learning Disabilities（认知辅导在数学学习障碍儿童中引起广泛的神经可塑性并改善脑功能）</span></a></span></li><li id="source-5"><span><a href="https://doi.org/10.1126/scitranslmed.aaf6667" rel="noopener"><span class="en">Finnema et al. (2016), Science Translational Medicine 8(348), 348ra96: Imaging synaptic density in the living human brain</span><span class="zh" lang="zh-CN">Finnema 等（2016），《科学·转化医学》8(348)，348ra96：Imaging Synaptic Density in the Living Human Brain（活体人脑突触密度成像）</span></a></span></li><li id="source-6"><span><a href="https://doi.org/10.1523/JNEUROSCI.1750-23.2024" rel="noopener"><span class="en">Johansen et al. (2024), Journal of Neuroscience 44(33), e1750232024: An in vivo high-resolution human brain atlas of synaptic density (open access)</span><span class="zh" lang="zh-CN">Johansen 等（2024），《神经科学杂志》44(33)，e1750232024：An In Vivo High-Resolution Human Brain Atlas of Synaptic Density（活体高分辨率人脑突触密度图谱，开放获取）</span></a></span></li><li id="source-7"><span><a href="https://doi.org/10.1016/S0166-2236(96)80018-X" rel="noopener"><span class="en">Abraham &amp; Bear (1996), Trends in Neurosciences 19(4), 126–130: Metaplasticity: the plasticity of synaptic plasticity</span><span class="zh" lang="zh-CN">Abraham &amp; Bear（1996），《神经科学趋势》19(4)，126–130：Metaplasticity: The Plasticity of Synaptic Plasticity（元可塑性：突触可塑性的可塑性）</span></a></span></li></ol>
+        </section>
+      </div>
+    </article>
+  </div>
+
+  <nav class="wrap essay-nav" aria-label="Article navigation">
+    <a class="prev" href="../minimal-cognitive-steps/index.html"><span class="kicker"><span class="en">Previous article</span><span class="zh" lang="zh-CN">上一篇文章</span></span><span class="t"><span class="en">Where Did the Last Student Go?</span><span class="zh" lang="zh-CN">最后一名哪里去了？</span></span></a>
+    <a class="all kicker" href="../index.html"><span class="en">Back to all posts</span><span class="zh" lang="zh-CN">返回全部文章</span></a>
+    <a class="next" href="../direct-knowledge-acquisition/index.html"><span class="kicker"><span class="en">Next article</span><span class="zh" lang="zh-CN">下一篇文章</span></span><span class="t"><span class="en">What If Knowledge Could Be Written Directly into the Brain?</span><span class="zh" lang="zh-CN">如果知识可以直接写入大脑</span></span></a>
+  </nav>
+
+  <section class="wrap issue-row" aria-labelledby="issue-h">
+    <p class="kicker" id="issue-h"><span class="en">The Journal · 13 essays</span><span class="zh" lang="zh-CN">期刊 · 13 篇文章</span></p>
+    <ol class="issue-cards">
+      <li><a href="../minimal-cognitive-steps/index.html"><img src="../../assets/journal/stones.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 1</span><span class="zh" lang="zh-CN">第 1 篇</span></span><span class="t"><span class="en">Where Did the Last Student Go?</span><span class="zh" lang="zh-CN">最后一名哪里去了？</span></span></a></li>
+      <li aria-current="page"><a href="../measuring-cognitive-limits/index.html"><img src="../../assets/journal/vine.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 2 · reading</span><span class="zh" lang="zh-CN">第 2 篇 · 正在读</span></span><span class="t"><span class="en">Can We Measure the Limits of Human Cognition?</span><span class="zh" lang="zh-CN">人类的认知极限能否被测量？</span></span></a></li>
+      <li><a href="../direct-knowledge-acquisition/index.html"><img src="../../assets/journal/musicbox.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 3</span><span class="zh" lang="zh-CN">第 3 篇</span></span><span class="t"><span class="en">What If Knowledge Could Be Written Directly into the Brain?</span><span class="zh" lang="zh-CN">如果知识可以直接写入大脑</span></span></a></li>
+      <li><a href="../why-learn-when-ai-is-smarter/index.html"><img src="../../assets/journal/lens.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 4</span><span class="zh" lang="zh-CN">第 4 篇</span></span><span class="t"><span class="en">Why Learn When AI Is Smarter Than Us?</span><span class="zh" lang="zh-CN">当 AI 比人类更聪明，学习还有什么意义？</span></span></a></li>
+      <li><a href="../why-technological-progress-makes-us-fear/index.html"><img src="../../assets/journal/timeclock.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 5</span><span class="zh" lang="zh-CN">第 5 篇</span></span><span class="t"><span class="en">Why Does Technological Progress Make Us Fear the Future?</span><span class="zh" lang="zh-CN">为什么技术越进步，人们反而越害怕未来？</span></span></a></li>
+      <li><a href="../seeking-truth-or-proving-ourselves-right/index.html"><img src="../../assets/journal/compass.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 6</span><span class="zh" lang="zh-CN">第 6 篇</span></span><span class="t"><span class="en">Are We Seeking Truth, or Trying to Prove Ourselves Right?</span><span class="zh" lang="zh-CN">我们是在追求真理，还是在证明自己正确？</span></span></a></li>
+      <li><a href="../after-you-have-beaten-everyone/index.html"><img src="../../assets/journal/podium.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 7</span><span class="zh" lang="zh-CN">第 7 篇</span></span><span class="t"><span class="en">After You’ve Beaten Everyone, Then What?</span><span class="zh" lang="zh-CN">当你赢过所有人之后呢？</span></span></a></li>
+      <li><a href="../arrogance-is-not-what-you-need/index.html"><img src="../../assets/journal/piano.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 8</span><span class="zh" lang="zh-CN">第 8 篇</span></span><span class="t"><span class="en">Arrogance Is Not What You Need</span><span class="zh" lang="zh-CN">傲慢是你所不需要的</span></span></a></li>
+      <li><a href="../why-learning-resources-fail-to-reach-learners/index.html"><img src="../../assets/journal/ladder.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 9</span><span class="zh" lang="zh-CN">第 9 篇</span></span><span class="t"><span class="en">Why Good Learning Resources Fail to Reach the People Who Need Them</span><span class="zh" lang="zh-CN">为什么优质教育资源没有抵达需要它的人？</span></span></a></li>
+      <li><a href="../when-learning-starts-to-feel-like-failure/index.html"><img src="../../assets/journal/eraser.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 10</span><span class="zh" lang="zh-CN">第 10 篇</span></span><span class="t"><span class="en">When Learning Starts to Feel Like Failure</span><span class="zh" lang="zh-CN">当学习开始让人感到失败</span></span></a></li>
+      <li><a href="../the-classroom-does-not-need-30-robots/index.html"><img src="../../assets/journal/hooks.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 11</span><span class="zh" lang="zh-CN">第 11 篇</span></span><span class="t"><span class="en">The Classroom Does Not Need 30 Robots</span><span class="zh" lang="zh-CN">课堂不需要 30 个机器人</span></span></a></li>
+      <li><a href="../why-teaching-does-not-scale/index.html"><img src="../../assets/journal/hourglass.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 12</span><span class="zh" lang="zh-CN">第 12 篇</span></span><span class="t"><span class="en">Why Teaching Does Not Scale</span><span class="zh" lang="zh-CN">为什么教学难以扩展</span></span></a></li>
+      <li><a href="../teaching-and-supervision-are-different-jobs/index.html"><img src="../../assets/journal/chalk.webp" alt="" width="900" height="1100" loading="lazy"><span class="kicker"><span class="en">Essay 13</span><span class="zh" lang="zh-CN">第 13 篇</span></span><span class="t"><span class="en">Teaching and Supervision Are Different Jobs</span><span class="zh" lang="zh-CN">教学与监督是两份不同的工作</span></span></a></li>
+    </ol>
+  </section>
+</main>
+
+<footer class="foot" id="colophon">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <p class="foot-word"><img src="../../assets/logo/teachometry-signature.svg" alt="Teachometry" width="300" height="84" loading="lazy" decoding="async"></p>
+        <p><span class="en">Open instruments for teaching quality.</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器。</span></p>
+        <p class="tb-line"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      </div>
+      <nav aria-label="Footer">
+        <p class="kicker"><span class="en">Product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <a href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+      </nav>
+      <nav aria-label="Resources">
+        <p class="kicker"><span class="en">Resources</span><span class="zh" lang="zh-CN">资源</span></p>
+        <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <a href="https://github.com/shuangyan123/tutorbench">GitHub</a>
+      </nav>
+      <nav aria-label="Project">
+        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+        <a href="../../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="../../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
+      </nav>
+      <div class="colophon">
+        <p class="kicker"><span class="en">Colophon</span><span class="zh" lang="zh-CN">版权页</span></p>
+        <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC. Covers rendered in Blender.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体排印。封面由 Blender 渲染。</span></p>
+      </div>
+    </div>
+    <img class="foot-seal" src="../../assets/logo/teachometry-seal.svg" alt="" width="204" height="204" loading="lazy" decoding="async">
+    <p class="foot-legal"><span class="en">Developer Preview · Software Apache-2.0 · Content CC BY 4.0</span><span class="zh" lang="zh-CN">开发者预览 · 软件 Apache-2.0 · 内容 CC BY 4.0</span></p>
+  </div>
+</footer>
+
+<script src="../../spectrum.js"></script>
+<script src="../../share.js"></script>
+<script>
+  // bilingual alt text and tab title follow the language toggle
+  (function () {
+    var T = { en: "Can We Measure the Limits of Human Cognition? · Teachometry Journal", zh: "人类的认知极限能否被测量？ · Teachometry 期刊" };
+    function apply() {
+      var zh = document.documentElement.getAttribute("data-lang") === "zh";
+      if (!document.documentElement.hasAttribute("data-route-lang")) document.title = zh ? T.zh : T.en;
+      Array.prototype.forEach.call(document.querySelectorAll("img[data-alt-en]"), function (im) { im.alt = im.getAttribute(zh ? "data-alt-zh" : "data-alt-en"); });
+    }
+    apply(); document.addEventListener("langchange", apply);
+  })();
+</script>
+</body>
+</html>

@@ -7,7 +7,9 @@ the evidence status of each claim, and eligibility for canonical adoption.
 
 This policy applies across research tracks. Its evidence labels describe claims
 and carry no roadmap phase or artifact version. The [roadmap](roadmap.md)
-tracks phase scope and authorization.
+tracks phase scope and authorization. It puts into practice the
+[Teachometry Charter](../CHARTER.md)'s principles on evidence and self-correction
+(IV and VIII); the Charter does not change these rules or any evidence status.
 
 ## A. Engineering merge eligibility
 

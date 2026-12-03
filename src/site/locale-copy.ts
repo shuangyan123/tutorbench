@@ -1492,4 +1492,8 @@ export const SITE_ZH_CN_COPY: Readonly<Record<string, string>> = {
   "Other ways to reach us": "其他联系方式",
   "Planning a project with us?": "想和我们合作项目？",
   "See how we work together": "看看合作方式",
+  // The Teachometry Charter (src/site/pages/charter.ts; the Charter's own text is in CHARTER.md / CHARTER.zh-CN.md)
+  "The Teachometry Charter": "Teachometry 宪章",
+  "The principles that guide Teachometry's research, evaluation, products and partnerships: from human flourishing and access to education to scientific integrity, openness and accountability.": "指导 Teachometry 研究、评测、产品与合作的根本原则：从人的发展与教育可及性，到科学诚信、开放与问责。",
+  "Charter": "宪章",
 };

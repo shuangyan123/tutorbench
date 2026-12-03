@@ -11,6 +11,12 @@ Findings, and retest after the partner changes its Tutor.
 This is an operational boundary, not a claim that TutorBench has completed a
 real design-partner validation loop.
 
+Under the [Teachometry Charter](../CHARTER.md), customers buy professional
+services, not predetermined conclusions, and no partner's interest may become a
+reason to distort an evaluation conclusion (VI, Independence and Sustainable
+Development). The Charter does not change this boundary: confidential partner
+material and reports stay private as described below.
+
 ## What belongs in the public repository
 
 The public repository may contain:

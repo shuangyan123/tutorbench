@@ -7,6 +7,12 @@ This area studies candidate teaching behaviors for evaluating a `TutorUnderTest`
 It is not a tutor implementation, an accepted pedagogy standard, or a scoring
 extension. No content here is loaded by a suite, runner, Judge, or public website.
 
+The [Teachometry Charter](../../../CHARTER.md) does not presume that any one
+teaching method is inherently superior (III) and asks that conclusions stay
+within their evidence (IV). It adds no principle ID, candidate, weight or
+priority to this registry; its attention to learners with weak foundations, for
+example, is a statement of values, not a scoring rule.
+
 ## Candidate index
 
 | Stable ID | Candidate / current record | Status and research question |

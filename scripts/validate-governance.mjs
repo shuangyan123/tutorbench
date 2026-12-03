@@ -15,6 +15,8 @@ const requiredRepositoryFiles = [
   "CODE_OF_CONDUCT.md",
   "SECURITY.md",
   "CITATION.cff",
+  "CHARTER.md",
+  "CHARTER.zh-CN.md",
 ];
 
 const requiredPackageFiles = [

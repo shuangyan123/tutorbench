@@ -241,6 +241,7 @@ function aboutPage() {
     <div>
       <p class="kicker" id="about-principles-title">${biE("What we believe")}</p>
       <p class="ab-side-note">${bi("Open science<br><em>for better learning.</em>", "开放科学，<br><em>为了更好的学习。</em>")}</p>
+      <p class="cx-actions"><a class="text-link" href="../charter/index.html">${bi("Read the Teachometry Charter", "阅读 Teachometry 宪章")} ${ARROW}</a></p>
     </div>
     <div class="ab-principles">
       ${PRINCIPLES.map(([h, p], i) => `<article><span class="n">0${i + 1}</span><h3>${run(h)}</h3>${biPE("p", "", p)}</article>`).join("\n      ")}

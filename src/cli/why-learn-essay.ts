@@ -15,7 +15,6 @@ export const WHY_LEARN_ESSAY = {
     "description": "If AI surpasses humans at every kind of intellectual work, what is learning for? Instrumental and final value, self-determination theory and the four-phase model of interest, on the joy of understanding and how education can help people find it.",
     "boundary": "This is an opinion essay, not a TutorBench result. The theories it cites explain concepts and possible mechanisms; its views on the value of learning and on intuitive teaching are the author’s judgements, not empirical findings about any teaching method or educational product.",
     "intro": [
-      "Lately I have been thinking a lot about what learning is for.",
       "As artificial intelligence keeps pushing past the limits of human intellectual work, more and more people have begun to doubt that learning is necessary. If someone spends ten years learning mathematics and still cannot solve the problems an AI can solve, what were those ten years for?",
       "I don’t want to answer by looking for abilities in which humans are, for now, still ahead of AI. I would rather start from an extreme assumption: even if one day AI surpasses humans at every kind of intellectual work, does learning still have value?",
       "My answer is actually simple.",
@@ -102,7 +101,6 @@ export const WHY_LEARN_ESSAY = {
     "description": "如果 AI 在所有智力活动中都超过人类，学习还有什么意义？从工具价值与最终价值、自我决定理论和兴趣发展的四阶段模型，谈理解本身带来的快乐，以及教育可以怎样帮人发现它。",
     "boundary": "本文是观点文章，不是 TutorBench 的评测结果。文中引用的理论用来说明概念和可能的机制；关于学习价值和直观教学的看法是作者的判断，不构成对任何教学方法或教育产品效果的实证结论。",
     "intro": [
-      "最近，我一直在思考学习的意义。",
       "随着人工智能不断突破人类智力活动的边界，越来越多的人开始怀疑学习的必要性。如果一个人投入十年时间学习数学，最终仍然无法解决 AI 能够解决的问题，那么这十年的学习究竟还有什么意义？",
       "我不想通过寻找人类暂时优于 AI 的能力来回答这个问题。我更想提出一个极端的假设：即使未来 AI 在所有智力活动中都超过人类，学习是否仍然具有价值？",
       "我的答案其实很简单。",

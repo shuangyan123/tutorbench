@@ -3,7 +3,7 @@ import { siteFaq } from "./faq.js";
 import { SITE_CONTACT_EMAIL, SITE_GITHUB_URL, type SitePage } from "./html.js";
 
 /** The pages llms.txt points to, in reading order. Their titles and descriptions come from the pages. */
-const KEY_ROUTES = ["/about/", "/methodology/", "/data/cases/", "/data/", "/run/", "/micro-review/", "/work-with-us/", "/blog/"] as const;
+const KEY_ROUTES = ["/about/", "/charter/", "/methodology/", "/data/cases/", "/data/", "/run/", "/micro-review/", "/work-with-us/", "/blog/"] as const;
 
 const shortTitle = (title: string): string => title.replace(/\s+[—-]\s+Teachometry(?: Blog| 博客)?$/u, "");
 
