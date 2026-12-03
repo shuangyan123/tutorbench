@@ -1,7 +1,8 @@
 import { hash, type Asset } from "./cards.js";
 import type { Conversation } from "./dialogue.js";
-import { items, judgeInput, judgePrompt, validateBallot, type Ballot } from "./judge.js";
-import { CallError, panel, usage, type Config, type Model, type Session } from "./provider.js";
+import { items, judgeInput, judgePrompt, p1JudgePrompt, parseBallot, type Ballot } from "./judge.js";
+import { approvedJudgeRequest, judgeContract, judgeContractSha256 } from "./pq01-judge-contract.js";
+import { CallError, panel, usage, type Config, type Model, type Request, type Session } from "./provider.js";
 import { unwrapJson, type Lang } from "./schema.js";
 
 type Vote = string | number | boolean;
@@ -71,34 +72,60 @@ export function aggregate(ballots: { judgeId: string; output: Ballot }[], asset:
     turnItemsPassed: turns.reduce((n, t) => n + items.filter(k => t[k]).length, 0),
     turnItemsTotal: turns.length * items.length, helpLevels: turns.map(t => t.helpLevel) }, disagreements, pending };
 }
+export function p1JudgeRequest(model: Model, lang: Lang, system: string, content: string, repair = false): Request {
+  const instruction = lang === "en"
+    ? "The previous ballot failed validation. Return a complete new JSON ballot for the original input using the exact field types, enum strings, and verbatim evidence required above."
+    : "上一份选票未通过校验。请根据原始输入重新输出完整 JSON 选票，严格使用上述字段类型、枚举字符串和原文引文。";
+  return {
+    role: "judge", model, system: repair ? system + "\n" + instruction : system,
+    messages: [{ role: "user", content }], ...approvedJudgeRequest(model),
+  };
+}
+type Rejection = { raw?: string; reason: string; unwrapped: boolean; evidence?: { file: string; sha256: string } };
+type RejectionWriter = (raw: string, reason: string, call: number) => NonNullable<Rejection["evidence"]>;
+export const ballotRejectionReason = (error: unknown) =>
+  error instanceof Error && /^Invalid premium field: judge[A-Za-z0-9_.[\]/]*$/u.test(error.message)
+    ? error.message : "invalid_judge_json";
+
 export function scoring(config: Config, tutor: Model, asset: Asset, lang: Lang, conversation: Conversation,
-  session: Session, scoringId: string, createdAt: string, privateRubric?: string) {
+  session: Session, scoringId: string, createdAt: string, privateRubric?: string, isolateRejected?: RejectionWriter) {
   const judges = panel(config, tutor);
   const start = session.calls.length;
-  const system = judgePrompt(lang, privateRubric), content = judgeInput(asset, lang, conversation);
+  const locked = config.judgeConfigVersion === judgeContract.version;
+  const system = locked && privateRubric ? p1JudgePrompt(lang, privateRubric) : judgePrompt(lang, privateRubric), content = judgeInput(asset, lang, conversation);
   const perJudge = judges.map(model => {
     let raw: string | null = null;
-    const rejected: { raw: string; reason: string; unwrapped: boolean }[] = [];
+    const rejected: Rejection[] = [];
     let feedback = "", unwrapped = false;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        raw = session.call({ role: "judge", model, system, messages: [{ role: "user", content: content + feedback }], params: { temperature: 0, maxOutputTokens: 8192 } }).text!;
+        const request = locked ? p1JudgeRequest(model, lang, system, content, attempt > 0) :
+          { role: "judge" as const, model, system, messages: [{ role: "user" as const, content: content + feedback }],
+            params: { temperature: 0, maxOutputTokens: 8192 } };
+        raw = session.call(request).text!;
+      } catch (error) {
+        if (!(error instanceof CallError)) throw error;
+        return { judgeId: model.id, raw: null, rejected, unwrapped: false, output: null, error: error.code };
+      }
+      try {
         const parsed = unwrapJson(raw);
         unwrapped = parsed.unwrapped;
-        return { judgeId: model.id, raw, rejected, unwrapped, output: validateBallot(parsed.text, conversation, asset.card.fixedTest.studentMessage), error: null };
+        return { judgeId: model.id, raw, rejected, unwrapped, output: parseBallot(raw, conversation, asset.card.fixedTest.studentMessage), error: null };
       } catch (error) {
-        if (error instanceof CallError) return { judgeId: model.id, raw: null, rejected, unwrapped: false, output: null, error: error.code };
-        const reason = error instanceof Error && error.message.startsWith("Invalid premium field: judge") ? error.message : "invalid_judge_json";
-        rejected.push({ raw: raw!, reason, unwrapped });
+        const reason = ballotRejectionReason(error);
+        rejected.push(isolateRejected
+          ? { reason, unwrapped, evidence: isolateRejected(raw!, reason, session.calls.at(-1)!.n) }
+          : { raw: raw!, reason, unwrapped });
         feedback = "\nPrevious ballot failed validation: " + reason;
       }
     }
-    return { judgeId: model.id, raw, rejected, unwrapped, output: null, error: "invalid_judge_output" };
+    return { judgeId: model.id, raw: isolateRejected ? null : raw, rejected, unwrapped, output: null, error: "invalid_judge_output" };
   });
   const complete = perJudge.flatMap(j => j.output ? [{ judgeId: j.judgeId, output: j.output }] : []);
   const result = complete.length === 3 ? aggregate(complete, asset, conversation) :
     { merged: null, disagreements: [], pending: ["incomplete_panel"], ...(conversation.end.reason === "left" ? { withheldRuleVerdict: "fail" } : {}) };
   return { scoringId, createdAt, judgeConfig: { version: config.judgeConfigVersion, promptHash: hash(system),
-    judges: judges.map(j => ({ ...j, resolvedModel: session.calls.slice().reverse().find(c => c.role === "judge" && c.model === j.id)?.resolvedModel ?? null })), temperature: 0 },
+    judges: judges.map(j => ({ ...j, resolvedModel: session.calls.slice(start).reverse().find(c => c.role === "judge" && c.model === j.id)?.resolvedModel ?? null })),
+    ...(locked ? { parametersSha256: judgeContractSha256 } : { temperature: 0 }) },
     perJudge, calls: session.calls.slice(start), usage: usage(session.calls.slice(start), config.prices), ...result };
 }

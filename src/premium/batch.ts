@@ -3,8 +3,9 @@ import { hash, type Asset } from "./cards.js";
 import { batchCache } from "./cache-summary.js";
 import type { Phase, Probe, ProbeGate } from "./plan.js";
 import type { Lang } from "./schema.js";
+import { judgeContract, judgeContractSha256 } from "./pq01-judge-contract.js";
 import { judgePrompt } from "./judge.js";
-import { dollars, inferenceUsage, panel, readStudentInference, Session, sumUsd, type Config, type Provider } from "./provider.js";
+import { dollars, inferenceUsage, panel, pilotFatal, readStudentInference, Session, sumUsd, type Config, type Provider } from "./provider.js";
 import { indexRow, runJob, type Job, type RunRecord } from "./runner.js";
 import { id, invalid, unique } from "./schema.js";
 import { scoring } from "./scoring.js";
@@ -18,7 +19,7 @@ export interface Execution {
   probePlan?: { gate: ProbeGate; probes: ReadonlyArray<Record<Lang, Probe>> };
   series?: { phase: Phase; id: string; priorBatchIds: string[] };
   diagnosticRuns?: boolean; diagnosticBudgetId?: string;
-  judgePrompts?: Record<"en" | "zh-CN", string>; mode?: "hybrid_calibration";
+  judgePrompts?: Record<"en" | "zh-CN", string>; mode?: "hybrid_calibration" | "live_evaluation";
   provider: (job: Job) => Provider; now?: () => string;
 }
 function bindVersions(store: Store, e: Execution, tutors: ReturnType<typeof tutorManifest>[]) {
@@ -55,7 +56,10 @@ function bindVersions(store: Store, e: Execution, tutors: ReturnType<typeof tuto
     store.bind("rules/" + a.rulesVersion, hash(JSON.stringify([a.rules["zh-CN"], a.rules.en])));
   }
   store.bind("prices/" + c.prices.version, hash(safeJson(c.prices)));
-  if (!unscored(c.kind)) store.bind("judges/" + c.judgeConfigVersion, hash(safeJson([c.judges, c.alternates, judgePrompt("en", e.judgePrompts?.en), judgePrompt("zh-CN", e.judgePrompts?.["zh-CN"])])));
+  if (!unscored(c.kind)) store.bind("judges/" + c.judgeConfigVersion, hash(safeJson([
+    c.judges, c.alternates, judgePrompt("en", e.judgePrompts?.en), judgePrompt("zh-CN", e.judgePrompts?.["zh-CN"]),
+    ...(c.judgeConfigVersion === judgeContract.version ? [judgeContractSha256] : []),
+  ])));
 }
 const unscored = (kind: unknown) => kind === "calibration" || kind === "calibration-probe";
 function manifest(e: Execution) {
@@ -103,7 +107,9 @@ function refresh(store: Store, batchId: string, explicitStop: string | null = nu
   const drift = b.mode === "hybrid_calibration" && records.some(r => r.attempts.some(a => a.reason === "model_version_drift"));
   const transportFailure = b.mode === "hybrid_calibration" && records.some(r => r.status === "error" &&
     !records.some(s => s.restartOf === r.runId));
-  const stop = drift ? "model_version_drift" : budgetStopReason ?? explicitStop ?? (transportFailure ? "provider_error" : null);
+  const pilotFailures = b.mode === "live_evaluation" ? records.flatMap(r => r.calls.flatMap(c => c.error && pilotFatal(c.error) ? [c.error] : [])) : [];
+  const pilotStop = pilotFailures.includes("model_version_drift") ? "model_version_drift" : pilotFailures[0];
+  const stop = (drift ? "model_version_drift" : pilotStop) ?? budgetStopReason ?? explicitStop ?? (transportFailure ? "provider_error" : null);
   const status = stop ?? (new Set(records.map(r => JSON.stringify([r.card.id, r.card.lang, r.probe?.probeId ?? r.tutor.id, r.repeat.index]))).size === b.planned ? "complete" : "running");
   const role = unscored(b.kind) ? "student" : "tutor";
   const measured = records.flatMap(r => r.calls.filter(c => c.role === role).map(c => ({ call: c, pin: r[role].pinnedVersion })));
@@ -113,6 +119,10 @@ function refresh(store: Store, batchId: string, explicitStop: string | null = nu
     servingIdentity = "unknown";
   store.batch(batchId, { ...b, cache: batchCache(records), servingIdentity, spentUsd,
     ...(b.studentInference ? { inferenceUsage: inferenceUsage(measured.map(a => a.call)) } : {}), ...(b.calibrationSeries ? { seriesSpentUsd: totalSpentUsd } : {}),
+    ...(b.mode === "live_evaluation" ? { studentFingerprints: [...new Set(records.flatMap(r =>
+      r.calls.filter(c => c.role === "student").map(c => c.system_fingerprint)))],
+      studentFingerprintChanged: records.some(r => r.calls.some(c => c.role === "student" &&
+        c.system_fingerprint !== null && c.system_fingerprint !== "d400d062347a13495558bb956f2a0a0c")) } : {}),
     ...(b.diagnosticBudgetId ? { diagnosticSpentUsd: totalSpentUsd } : {}), budgetStopReason,
     hardCapReached: totalSpentUsd !== null && totalSpentUsd >= Number(b.hardCapUsd), status, runs: { planned: b.planned, ...counts } });
   return status;
@@ -148,6 +158,23 @@ function recoverable(store: Store, batchId: string, r: RunRecord | null) {
     ["timeout", "provider_error"].includes(r.attempts.at(-1)?.reason ?? "") &&
     !store.records(batchId).some(s => s.restartOf === r.runId);
 }
+function* jobs(e: Execution) {
+  const c = e.config;
+  if (e.mode === "live_evaluation") {
+    for (const asset of e.assets) for (let repeatIndex = 1; repeatIndex <= c.repeats; repeatIndex++) {
+      for (let offset = 0; offset < c.languages.length; offset++) for (const [i,tutor] of c.tutors.entries()) {
+        const lang = c.languages[(i + offset + repeatIndex - 1) % c.languages.length]!;
+        yield {asset, lang, entry:{tutor}, repeatIndex};
+      }
+    }
+    return;
+  }
+  for (const asset of e.assets) for (const lang of c.languages) {
+    const entries = e.probePlan?.probes.map(p => ({ probe: p[lang] })) ?? c.tutors.map(tutor => ({ tutor }));
+    for (const entry of entries) for (let repeatIndex = 1; repeatIndex <= c.repeats; repeatIndex++)
+      yield {asset, lang, entry, repeatIndex};
+  }
+}
 export function runBatch(store: Store, e: Execution) {
   const c = e.config, spec = manifest(e);
   const recoveryId = e.recoverTransportRunId;
@@ -163,12 +190,12 @@ export function runBatch(store: Store, e: Execution) {
     id(e.diagnosticBudgetId, "diagnosticBudgetId");
   }
   if (c.studentInference) {
-    if (!diagnostic && (!e.series || e.assets.some(a => !a.protocol))) invalid("calibration.studentInference_scope");
+    if (e.mode !== "live_evaluation" && !diagnostic && (!e.series || e.assets.some(a => !a.protocol))) invalid("calibration.studentInference_scope");
     readStudentInference(c.studentInference, "calibration.studentInference");
   }
   if (diagnostic && (e.series || e.topUp || c.budgetUsd <= 0 || c.hardCapUsd !== c.budgetUsd))
     invalid("calibration.diagnostic_budget_or_series");
-  if (e.mode && e.assets.some(a => a.protocol) && !e.series && !diagnostic) invalid("calibration.series_required");
+  if (e.mode === "hybrid_calibration" && e.assets.some(a => a.protocol) && !e.series && !diagnostic) invalid("calibration.series_required");
   const now = e.now ?? (() => new Date().toISOString());
   store.transaction(() => {
     const batches = store.batches();
@@ -197,24 +224,26 @@ export function runBatch(store: Store, e: Execution) {
       // v2 账本可能只在原记录中保留漂移，恢复前先重建被费用遮蔽的状态。
       if (previous.mode === "hybrid_calibration" && ["actual_over_budget", "budget_stop", "unknown_cost"].includes(String(previous.status)))
         refresh(store, c.batchId, String(previous.status));
+      if (previous.mode === "live_evaluation" && store.records(c.batchId).some(r => r.calls.some(call => call.error && pilotFatal(call.error))))
+        refresh(store, c.batchId);
       updateBudget(store, store.getBatch(c.batchId)!, e);
     }
   });
-  outer: for (const asset of e.assets) for (const lang of c.languages) for (const entry of (e.probePlan?.probes.map(p => ({ probe: p[lang] })) ?? c.tutors.map(tutor => ({ tutor }))))
-    for (let repeatIndex = 1; repeatIndex <= c.repeats; repeatIndex++) {
+  for (const {asset, lang, entry, repeatIndex} of jobs(e)) {
       const probe = "probe" in entry ? entry.probe : undefined;
       const tutor = "tutor" in entry ? entry.tutor : { ...c.student, id: probe!.tutorSource, provider: "replay" } as Job["tutor"];
       const identity = [c.batchId, asset.card.id, lang, probe?.probeId ?? tutor.id, repeatIndex];
       const runId = "run-" + hash(JSON.stringify(identity)).slice(7);
       const stop = store.transaction(() => {
         const batch = store.getBatch(c.batchId)!;
-        if (["budget_stop", "actual_over_budget", "unknown_cost", "model_version_drift"].includes(String(batch.status))) return true;
+        if (["budget_stop", "actual_over_budget", "unknown_cost", "model_version_drift", "output_limit_exceeded"].includes(String(batch.status))) return true;
         if (batch.status === "provider_error" && !recoveryId) return true;
         let currentId = runId, restartOf: string | undefined;
         let previous = store.get(currentId);
         while (previous) {
           const recover = currentId === recoveryId && recoverable(store, c.batchId, previous);
-          if (!recover && previous.attempts.at(-1)?.reason !== "budget_stop") return false;
+          const judgeBudgetStop = e.mode === "live_evaluation" && previous.scorings.some(s => s.perJudge.some(j => j.error === "budget_stop"));
+          if (!recover && !judgeBudgetStop && previous.attempts.at(-1)?.reason !== "budget_stop") return false;
           restartOf = currentId;
           currentId = "run-" + hash(currentId + (recover ? "/transport-restart" : "/budget-restart")).slice(7);
           previous = store.get(currentId);
@@ -230,9 +259,9 @@ export function runBatch(store: Store, e: Execution) {
         store.insert(r);
         const stopped = r.attempts.at(-1)?.reason === "budget_stop" || r.scorings.some(s => s.perJudge.some(j => j.error === "budget_stop"));
         const status = refresh(store, c.batchId, stopped ? "budget_stop" : null);
-        return stopped || ["model_version_drift", "provider_error", "actual_over_budget", "unknown_cost"].includes(status);
+        return stopped || ["model_version_drift", "output_limit_exceeded", "provider_error", "actual_over_budget", "unknown_cost"].includes(status);
       });
-      if (stop) break outer;
+      if (stop) break;
     }
   if (e.mode) store.transaction(() => store.liveGuard(c.batchId));
   store.export();
