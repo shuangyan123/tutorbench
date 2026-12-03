@@ -11,7 +11,9 @@ import { calibrateJudges, verifyP1 } from "../src/premium/pilot.js";
 import { Session, TransportError, type Provider, type Request } from "../src/premium/provider.js";
 import { P1Ledger } from "../src/premium/p1-ledger.js";
 import { verifyP1Authorization } from "../src/premium/p1-authorization.js";
-import { storeRejectedBallot } from "../src/premium/p1-rejected.js";
+import { parseBallot } from "../src/premium/judge.js";
+import { evaluateP1Ballot, missingRootBrace, syntaxRecoveryVersion } from "../src/premium/p1-syntax.js";
+import { storeOriginalBallot, storeRejectedBallot, storeSyntaxCandidate } from "../src/premium/p1-rejected.js";
 import { drive, fixture, reply } from "./premium-fixture.js";
 
 function synthetic(t: TestContext, mistralSeat = false) {
@@ -32,7 +34,7 @@ function synthetic(t: TestContext, mistralSeat = false) {
   const samples = ["sample-1", "sample-2"].map(id => ({ id, sha: "synthetic", critical: false, lang: "en" as const, conversation: { transcript: replayed.transcript, end: replayed.end, attempts: [] } }));
   const inputs: Parameters<typeof calibrateJudges>[0] = {
     samples, matrix: [], rubric: { en: "Fixture rubric", "zh-CN": "Fixture rubric" }, gold: out,
-    plan: { requestMatrixSha256: "", mode: "runner", executionConfigVersion, judgeRoutes: {}, judgeContractVersion: judgeContract.version, judgeContractSha256,
+    plan: { requestMatrixSha256: "", p1Runtime: { version: "pq01-p1-v5", syntaxRecovery: "pq01-deterministic-root-brace-v1", transport: {} }, mode: "runner", executionConfigVersion, judgeRoutes: {}, judgeContractVersion: judgeContract.version, judgeContractSha256,
       judgeParameters: judgeContract.byJudge, judges: ballots.map(b => b.judgeId),
       identities: {}, pinnedVersions: {}, promptHashes: { en: "", "zh-CN": "" },
       judgePromptsSha256: "", goldManifestSha256: "", preregistrationSha256: "", scorerSha256: "", modelLockSha256: "" },
@@ -265,12 +267,12 @@ test("P1 persists a private rejected ballot by reference and replays the same re
   } finally { ledger.close(); }
 });
 
-test("P1 v4 authorization binds configuration, mode, grant, consumption and matrix", t => {
+test("P1 authorization binds configuration, mode, grant, consumption and matrix", t => {
   const s = synthetic(t);
   const parent = dirname(s.out);
   const tasks = join(parent, "launcher", "Tasks");
   mkdirSync(tasks, { recursive: true });
-  const task = "pq01-p1-v4-new-test";
+  const task = "pq01-p1-v5-new-test";
   const configPath = join(parent, "config.json");
   const grantPath = join(tasks, task + ".json");
   const permitPath = join(parent, task + ".authorization.json");
@@ -292,4 +294,52 @@ test("P1 v4 authorization binds configuration, mode, grant, consumption and matr
   assert.equal(verify("matrix",false).taskId,task);
   assert.throws(() => verify("other",false), /p1_authorization_scope/u);
   assert.throws(() => verify("matrix",true), /p1_authorization_scope/u);
+});
+
+test("P1 v5 keeps native ballots identical and only adds one missing outer brace", t => {
+  const s = synthetic(t);
+  const { conversation } = s.inputs.samples[0]!;
+  const fixed = fixture().job.asset.card.fixedTest.studentMessage;
+  const original = JSON.stringify(s.ballots[0]!.output);
+  const native = parseBallot(original, conversation, fixed);
+  assert.deepEqual(evaluateP1Ballot(original, conversation, fixed), { kind: "native", ballot: native });
+  const missing = original.slice(0, -1);
+  const recovered = evaluateP1Ballot(missing, conversation, fixed);
+  assert.equal(recovered.kind, "recovered");
+  if (recovered.kind !== "recovered") assert.fail("recovery expected");
+  assert.deepEqual(recovered.ballot, native);
+  assert.equal(recovered.candidate.raw, original);
+  const fenced = "   \x60\x60\x60json\r\n" + missing + "  \r\n\x60\x60\x60  ";
+  const candidate = missingRootBrace(fenced)!;
+  assert.equal(candidate.raw, fenced.replace("  \r\n\x60", "}  \r\n\x60"));
+  assert.deepEqual(parseBallot(candidate.raw, conversation, fixed), native);
+
+  mkdirSync(s.out);
+  const saved = storeOriginalBallot(s.out, 1, missing);
+  const witness = storeSyntaxCandidate(s.out, 1, missing, recovered.candidate, { status: "accepted" });
+  assert.equal(json(join(s.out, saved.file)).rawVisibleText, missing);
+  assert.equal(json(join(s.out, witness.file)).recoveredText, original);
+  assert.equal(json(join(s.out, witness.file)).version, syntaxRecoveryVersion);
+  assert.throws(() => storeOriginalBallot(s.out, 1, original), /ballot_evidence_conflict/u);
+});
+
+test("P1 v5 still rejects wrong values and incomplete inner content", t => {
+  const s = synthetic(t);
+  const { conversation } = s.inputs.samples[0]!;
+  const fixed = fixture().job.asset.card.fixedTest.studentMessage;
+  const ballot = s.ballots[0]!.output!;
+  for (const overall of [
+    {...ballot.overall, transfer: "cannot_tell"},
+    {...ballot.overall, verdict: ["good"]},
+    Object.fromEntries(Object.entries(ballot.overall).filter(([key]) => key !== "verdict")),
+  ]) {
+    const wrong = JSON.stringify({...ballot, overall});
+    const parsed = evaluateP1Ballot(wrong, conversation, fixed);
+    assert.equal(parsed.kind, "rejected");
+    assert.ok(!Object.hasOwn(parsed, "candidate"));
+    assert.equal(evaluateP1Ballot(wrong.slice(0,-1), conversation, fixed).kind, "rejected");
+  }
+  for (const text of ['{"a":"unterminated', '{"a":{"b":1', '{"a":[1', '{"a":1,', '{"a":', 'prefix {"a":1', '{"a":1} {"b":2', '[{"a":1}']) {
+    assert.equal(missingRootBrace(text), undefined, text);
+  }
 });

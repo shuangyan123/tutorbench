@@ -13,7 +13,7 @@ export function verifyP1Authorization(
   const digest = (path: string) => "sha256:" + createHash("sha256").update(readFileSync(path)).digest("hex");
   const permit = load(requestPath);
   const task = permit.taskId;
-  if (typeof task !== "string" || !/^pq01-p1-v4-[a-z0-9-]{1,42}$/u.test(task) ||
+  if (typeof task !== "string" || !/^pq01-p1-v5-[a-z0-9-]{1,42}$/u.test(task) ||
       task !== process.env.PROVIDER_TASK_ID || permit.configSha256 !== digest(configPath) ||
       permit.output !== resolve(out) || permit.planSha256 !== planHash ||
       permit.matrixSha256 !== matrixHash || permit.maxUsd !== cap ||

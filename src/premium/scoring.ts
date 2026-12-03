@@ -3,6 +3,7 @@ import type { Conversation } from "./dialogue.js";
 import { items, judgeInput, judgePrompt, p1JudgePrompt, parseBallot, type Ballot } from "./judge.js";
 import { approvedJudgeRequest, judgeContract, judgeContractSha256 } from "./pq01-judge-contract.js";
 import { CallError, panel, usage, type Config, type Model, type Request, type Session } from "./provider.js";
+import type { P1BallotEvaluation } from "./p1-syntax.js";
 import { unwrapJson, type Lang } from "./schema.js";
 
 type Vote = string | number | boolean;
@@ -83,12 +84,14 @@ export function p1JudgeRequest(model: Model, lang: Lang, system: string, content
 }
 type Rejection = { raw?: string; reason: string; unwrapped: boolean; evidence?: { file: string; sha256: string } };
 type RejectionWriter = (raw: string, reason: string, call: number) => NonNullable<Rejection["evidence"]>;
+export type P1BallotReader = (raw: string, call: number) =>
+  { outcome: P1BallotEvaluation; syntaxRecovery?: { file: string; sha256: string } };
 export const ballotRejectionReason = (error: unknown) =>
   error instanceof Error && /^Invalid premium field: judge[A-Za-z0-9_.[\]/]*$/u.test(error.message)
     ? error.message : "invalid_judge_json";
 
 export function scoring(config: Config, tutor: Model, asset: Asset, lang: Lang, conversation: Conversation,
-  session: Session, scoringId: string, createdAt: string, privateRubric?: string, isolateRejected?: RejectionWriter) {
+  session: Session, scoringId: string, createdAt: string, privateRubric?: string, isolateRejected?: RejectionWriter, readP1Ballot?: P1BallotReader) {
   const judges = panel(config, tutor);
   const start = session.calls.length;
   const locked = config.judgeConfigVersion === judgeContract.version;
@@ -107,10 +110,14 @@ export function scoring(config: Config, tutor: Model, asset: Asset, lang: Lang, 
         if (!(error instanceof CallError)) throw error;
         return { judgeId: model.id, raw: null, rejected, unwrapped: false, output: null, error: error.code };
       }
+      const checked = readP1Ballot?.(raw, session.calls.at(-1)!.n);
       try {
         const parsed = unwrapJson(raw);
         unwrapped = parsed.unwrapped;
-        return { judgeId: model.id, raw, rejected, unwrapped, output: parseBallot(raw, conversation, asset.card.fixedTest.studentMessage), error: null };
+        if (checked?.outcome.kind === "rejected") throw checked.outcome.error;
+        const output = checked?.outcome.ballot ?? parseBallot(raw, conversation, asset.card.fixedTest.studentMessage);
+        return { judgeId: model.id, raw, rejected, unwrapped, output, error: null,
+          ...(checked?.syntaxRecovery ? { syntaxRecovery: checked.syntaxRecovery } : {}) };
       } catch (error) {
         const reason = ballotRejectionReason(error);
         rejected.push(isolateRejected

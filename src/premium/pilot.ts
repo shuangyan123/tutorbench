@@ -6,20 +6,22 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { hash, type Asset } from "./cards.js";
 import type { Conversation } from "./dialogue.js";
-import { p1JudgePrompt, parseBallot } from "./judge.js";
+import { p1JudgePrompt } from "./judge.js";
 import { studentPrompt } from "./student.js";
 import { studentRequestParametersHash } from "./student-http.js";
 import { dollars, panel, Session, sumUsd, TransportError, type Config, type Provider } from "./provider.js";
 import { childEnvironment } from "./child-environment.js";
 import { invalid, language, id } from "./schema.js";
-import { ballotRejectionReason, scoring } from "./scoring.js";
+import { ballotRejectionReason, scoring, type P1BallotReader } from "./scoring.js";
 import { publish, safeJson } from "./store.js";
 import { p1JudgeProvider } from "./pilot-http.js";
 import { judgeContract, judgeContractSha256 } from "./pq01-judge-contract.js";
 import { executionConfigVersion, lockedModel, pilotPriceTable, validatePilotPrices } from "./pq01-execution.js";
 import { P1Ledger, type P1RecoveryPermit } from "./p1-ledger.js";
 import { verifyP1Authorization } from "./p1-authorization.js";
-import { storeRejectedBallot } from "./p1-rejected.js";
+import { pilotTransportPolicy } from "./pilot-transport.js";
+import { evaluateP1Ballot, syntaxRecoveryVersion } from "./p1-syntax.js";
+import { storeOriginalBallot, storeRejectedBallot, storeSyntaxCandidate } from "./p1-rejected.js";
 import { j6Reachability, p1Matrix, p1Reservation, summarizeP1Matrix, type P1Matrix } from "./p1-matrix.js";
 import lock from "./pq01-p1-v4.lock.json" with { type: "json" };
 
@@ -121,6 +123,11 @@ export function pilotInputs(
   const basePlan = {
     mode: "runner",
     executionConfigVersion,
+    p1Runtime: {
+      version: "pq01-p1-v5",
+      syntaxRecovery: syntaxRecoveryVersion,
+      transport: Object.fromEntries(config.judges.map(j => [j.id, pilotTransportPolicy(j.provider, true)])),
+    },
     judgeRoutes: Object.fromEntries(config.judges.map(j => [j.id, lockedModel(j)!.route!])),
     judgeContractVersion: judgeContract.version,
     judgeContractSha256,
@@ -219,10 +226,11 @@ export function allowDispatch(phase: "P1" | "P2", config: Config) {
 const planBytes = (inputs: Inputs) => JSON.stringify(inputs.plan, null, 2) + "\n";
 const custody = () => join(homedir(), ".tutorbench", "pq01-p1-receipts");
 function evidenceHash(dir: string) {
-  const rejected = join(dirname(dir), "rejected-ballots");
   const files = readdirSync(dir).sort().map(name => [name, fileHash(join(dir, name))]);
-  if (existsSync(rejected))
-    files.push(...readdirSync(rejected).sort().map(name => ["rejected-ballots/" + name, fileHash(join(rejected, name))]));
+  for (const directory of ["rejected-ballots", "ballot-originals", "syntax-recovery"]) {
+    const evidence = join(dirname(dir), directory);
+    if (existsSync(evidence)) files.push(...readdirSync(evidence).sort().map(name => [directory + "/" + name, fileHash(join(evidence, name))]));
+  }
   return hash(JSON.stringify(files));
 }
 export function calibrateJudges(
@@ -231,9 +239,12 @@ export function calibrateJudges(
   asset: Asset,
   out: string,
   mock?: (sample: string) => Provider,
-  options: { resume?: boolean; topUp?: boolean; recovery?: P1RecoveryPermit; authorization?: string; configPath?: string } = {},
+  options: { resume?: boolean; topUp?: boolean; recovery?: P1RecoveryPermit; authorization?: string; configPath?: string;
+    mockFormalEvidence?: boolean } = {},
 ) {
   budgetPreflight("P1", config);
+  // 离线回归可使用正式证据链，但仍保留 synthetic 来源且不会生成托管回执。
+  const formalEvidence = !mock || options.mockFormalEvidence === true;
   let authorization: ReturnType<typeof verifyP1Authorization> | undefined;
   if (!mock) {
     allowDispatch("P1", config);
@@ -253,9 +264,9 @@ export function calibrateJudges(
     mkdirSync(out, { mode: 0o700 });
     mkdirSync(raw, { mode: 0o700 });
     publish(planPath, planBytes(inputs));
-    if (!mock) publish(join(out, "request-matrix.json"), safeJson(inputs.matrix));
+    if (formalEvidence) publish(join(out, "request-matrix.json"), safeJson(inputs.matrix));
   }
-  if (!mock && (!existsSync(join(out, "request-matrix.json")) ||
+  if (formalEvidence && (!existsSync(join(out, "request-matrix.json")) ||
       fileHash(join(out, "request-matrix.json")) !== inputs.plan.requestMatrixSha256))
     invalid("pilot.p1_wire_drift");
   const provenance = mock ? "synthetic" : "live";
@@ -268,7 +279,7 @@ export function calibrateJudges(
     const route: Provider = (req) => provider(req);
     route.pilot = true;
     let current: P1Matrix = [];
-    if (!mock) route.p1Reservation = req => {
+    if (formalEvidence) route.p1Reservation = req => {
       const actual = p1Reservation(req);
       const slot = current.find(row => row.judge === req.model.id);
       if (!slot || (actual.wireSha256 !== slot.initial.wireSha256 && actual.wireSha256 !== slot.repair.wireSha256))
@@ -281,16 +292,29 @@ export function calibrateJudges(
     const emitted: [string, string][] = [];
     const closed: { critical: boolean; validJudges: ReadonlySet<string> }[] = [];
     for (const g of inputs.samples) {
-      const isolate = mock ? undefined : (text: string, reason: string, n: number) => storeRejectedBallot(out, n, text, reason);
+      const isolate = formalEvidence ? (text: string, reason: string, n: number) => storeRejectedBallot(out, n, text, reason) : undefined;
       if (isolate) route.p1Rejected = isolate;
-      ledger.select(g.id, isolate ? (text, n) => {
-        try { parseBallot(text, g.conversation, asset.card.fixedTest.studentMessage); }
-        catch (error) { return isolate(text, ballotRejectionReason(error), n); }
+      const checked = new Map<number, ReturnType<P1BallotReader>>();
+      const inspectBallot: P1BallotReader | undefined = formalEvidence ? (text, n) => {
+        const saved = checked.get(n);
+        if (saved) return saved;
+        storeOriginalBallot(out, n, text);
+        const outcome = evaluateP1Ballot(text, g.conversation, asset.card.fixedTest.studentMessage);
+        const candidate = outcome.kind === "native" ? undefined : outcome.candidate;
+        const syntaxRecovery = candidate ? storeSyntaxCandidate(out, n, text, candidate, outcome.kind === "rejected"
+          ? { status: "rejected", reason: ballotRejectionReason(outcome.error) } : { status: "accepted" }) : undefined;
+        const result = { outcome, ...(syntaxRecovery ? { syntaxRecovery } : {}) };
+        checked.set(n, result);
+        return result;
+      } : undefined;
+      ledger.select(g.id, isolate && inspectBallot ? (text, n) => {
+        const { outcome } = inspectBallot(text, n);
+        return outcome.kind === "rejected" ? isolate(text, ballotRejectionReason(outcome.error), n) : undefined;
       } : undefined);
       current = inputs.matrix.filter(row => row.goldId === g.id);
       if (mock) provider = mock(g.id);
       const result = scoring(config, config.tutors[0]!, asset, g.lang, g.conversation, session, g.id, ledger.startedAt,
-        inputs.rubric[g.lang], isolate);
+        inputs.rubric[g.lang], isolate, inspectBallot);
       const evidence = { ...result, goldId: g.id, goldSha256: g.sha };
       const spentUsd = sumUsd(session.calls.map(c => c.usd));
       const stop = spentUsd === null ? "unknown_cost" :
@@ -310,7 +334,7 @@ export function calibrateJudges(
       emitted.push([g.id + ".json", digest(bytes)]);
       closed.push({ critical: g.critical, validJudges: new Set(result.perJudge.filter(j => j.output).map(j => j.judgeId)) });
       const reachability = j6Reachability(inputs.samples, inputs.plan.judges, closed);
-      if (!mock && !reachability.reachable) {
+      if (formalEvidence && !reachability.reachable) {
         const summary = { reason: "j6_unreachable", verdict: "CANNOT_CHECK", goldId: g.id, spentUsd, reachability };
         ledger.stop(summary);
         publish(join(out, "stop.json"), safeJson(summary));
@@ -349,7 +373,7 @@ export function verifyP1(inputs: Inputs, root: string) {
     plan = join(root, "plan.json"),
     batch = json(join(raw, "batch.json"));
   if (batch.provenance !== "live") invalid("pilot.p1_provenance");
-  if (batch.executionConfigVersion !== executionConfigVersion || !equal(batch.judgeRoutes, inputs.plan.judgeRoutes) ||
+  if (!equal(batch.p1Runtime, inputs.plan.p1Runtime) || batch.executionConfigVersion !== executionConfigVersion || !equal(batch.judgeRoutes, inputs.plan.judgeRoutes) ||
       batch.modelLockSha256 !== inputs.plan.modelLockSha256 || batch.judgeContractVersion !== judgeContract.version || batch.judgeContractSha256 !== judgeContractSha256 ||
       !equal(batch.judgeParameters, judgeContract.byJudge)) invalid("pilot.p1_contract");
   if (readFileSync(plan, "utf8") !== planBytes(inputs) || batch.planSha256 !== hash(planBytes(inputs)))

@@ -307,6 +307,84 @@ def plan_errors(plan, man, batch):
 def batch_is_v4(plan):
     return plan.get("judgeContractVersion") == "pq01-p1-judge-params-v4"
 
+SYNTAX_RECOVERY = "pq01-deterministic-root-brace-v1"
+P1_V5_RUNTIME = {
+    "version": "pq01-p1-v5",
+    "syntaxRecovery": SYNTAX_RECOVERY,
+    "transport": {
+        "alibaba": {"nativeHttps": True, "httpMs": 600000, "workerMs": 630000},
+        "mistral": {"nativeHttps": True, "httpMs": 1200000, "workerMs": 1230000},
+        "minimax": {"nativeHttps": True, "httpMs": 600000, "workerMs": 630000},
+    },
+}
+JS_TRIM = "\u0009\u000a\u000b\u000c\u000d\u0020\u00a0\u1680" + "".join(map(chr, range(0x2000, 0x200b))) + "\u2028\u2029\u202f\u205f\u3000\ufeff"
+
+def syntactic_payload(raw):
+    trimmed = raw.strip(JS_TRIM)
+    match = re.fullmatch(r"```(?:json)?\r?\n([\s\S]*?)\r?\n```", trimmed, re.I)
+    if not match or re.search(r"^\s*```", match[1], re.M):
+        return trimmed, raw.find(trimmed)
+    return match[1], raw.find(trimmed) + match.start(1)
+
+def no_json_constant(token):
+    raise ValueError(token)
+
+def one_root_brace_candidate(raw):
+    payload, start = syntactic_payload(raw)
+    try:
+        json.loads(payload, parse_constant=no_json_constant)
+        return None
+    except ValueError:
+        pass
+    body = payload.rstrip(JS_TRIM)
+    if not body.lstrip(JS_TRIM).startswith("{"):
+        return None
+    stack, in_string, escape = [], False, False
+    for char in body:
+        if in_string:
+            if escape:
+                escape = False
+            elif char == "\\":
+                escape = True
+            elif char == '"':
+                in_string = False
+        elif char == '"':
+            in_string = True
+        elif char in "{[":
+            stack.append(char)
+        elif char in "}]":
+            if not stack or stack.pop() != ("{" if char == "}" else "[") or not stack:
+                return None
+    if in_string or escape or stack != ["{"]:
+        return None
+    at = start + len(body)
+    fixed = raw[:at] + "}" + raw[at:]
+    json.loads(syntactic_payload(fixed)[0], parse_constant=no_json_constant)
+    return fixed, len(raw[:at].encode())
+
+def raw_hash(text):
+    return "sha256:" + hashlib.sha256(text.encode()).hexdigest()
+
+def checked_recovery(accepted, entries, plan, ballots_dir):
+    n = entries[-1]["n"]
+    base = Path(ballots_dir).parent
+    raw = accepted["raw"]
+    ref = accepted["syntaxRecovery"]
+    expected = "syntax-recovery/" + str(n) + ".json"
+    if ref["file"] != expected or sha_file(base / expected) != ref["sha256"]:
+        raise ValueError("recovered ballot identity drift")
+    data = json_file(base / expected)
+    original = json_file(base / "ballot-originals" / (str(n) + ".json"))
+    if original != {"call": n, "originalSha256": raw_hash(raw), "rawVisibleText": raw}:
+        raise ValueError("original ballot evidence drift")
+    exact = one_root_brace_candidate(raw)
+    if (plan.get("p1Runtime") != P1_V5_RUNTIME or data["version"] != SYNTAX_RECOVERY or data["call"] != n
+            or data["validator"] != {"status": "accepted"} or data["originalSha256"] != raw_hash(raw)
+            or data["recoveredSha256"] != raw_hash(data["recoveredText"])
+            or exact != (data["recoveredText"], data["insertionByte"])):
+        raise ValueError("deterministic recovery rule drift")
+    return data["recoveredText"]
+
 def judge_evidence(doc, plan, lang, conv, ballots_dir=None, live_matrix=None):
     config = doc["judgeConfig"]
     judges = plan["judges"]
@@ -380,13 +458,20 @@ def judge_evidence(doc, plan, lang, conv, ballots_dir=None, live_matrix=None):
         if len(raws) > 2 or len(raws) != len(success): return ["calls: invalid repair count"]
         if any(not isinstance(raw, str) or c["responseTextSha256"] != "sha256:" + hashlib.sha256(raw.encode()).hexdigest()
                for c, raw in zip(success, raws)): return ["calls: raw output digest mismatch"]
+        if "syntaxRecovery" in accepted and (accepted["output"] is None or ballots_dir is None or not entries):
+            return ["perJudge: recovered ballot lacks evidence"]
         if accepted["output"] is None:
             if not isinstance(accepted["error"], str) or not accepted["error"]: return ["perJudge: missing failure"]
             if accepted["error"] == "invalid_judge_output" and len(raws) != 2: return ["perJudge: incomplete validation history"]
             continue
         if accepted["error"] is not None or not entries or entries[-1]["error"] is not None:
             return ["perJudge: accepted ballot has no successful call"]
-        raw = accepted["raw"].strip()
+        if live_matrix is not None and plan.get("p1Runtime") == P1_V5_RUNTIME:
+            n = entries[-1]["n"]
+            original = json_file(Path(ballots_dir).parent / "ballot-originals" / (str(n) + ".json"))
+            if original != {"call": n, "originalSha256": raw_hash(accepted["raw"]), "rawVisibleText": accepted["raw"]}:
+                return ["calls: original ballot evidence drift"]
+        raw = (checked_recovery(accepted, entries, plan, ballots_dir) if "syntaxRecovery" in accepted else accepted["raw"]).strip(JS_TRIM)
         if accepted["unwrapped"]:
             match = re.fullmatch(r"```(?:json)?\r?\n([\s\S]*?)\r?\n```", raw, re.I)
             if not match or re.search(r"^\s*```", match[1], re.M): return ["perJudge: invalid fence"]
@@ -416,6 +501,8 @@ def load_run(gold, man, ballots_dir, plan):
         if sorted(batch.get("judges", [])) != sorted(judges): errs.append("batch.json: judges differ from plan")
     live_matrix = None
     if batch.get("provenance") == "live" and batch_is_v4(plan):
+        if plan.get("p1Runtime") != P1_V5_RUNTIME or batch.get("p1Runtime") != P1_V5_RUNTIME:
+            return None, ["batch: P1 v5 runtime contract drift"]
         matrix_path = Path(ballots_dir).parent / "request-matrix.json"
         if not matrix_path.is_file() or sha_file(matrix_path) != plan.get("requestMatrixSha256") or (
                 batch.get("requestMatrixSha256") != plan["requestMatrixSha256"]):

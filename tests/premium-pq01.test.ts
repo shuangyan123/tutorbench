@@ -400,11 +400,12 @@ test("PQ-01 Judge contract rejects incorrect temperature, version, model identit
   }
 });
 
-test("PQ-01 gives every P1 Judge the same HTTPS transport budget", () => {
+test("PQ-01 pins each Judge's HTTPS transport budget", () => {
   const long = { nativeHttps: true, httpMs: 600_000, workerMs: 630_000 };
   const standard = { nativeHttps: false, httpMs: 120_000, workerMs: 130_000 };
   for (const m of lock.models.filter(m => m.role === "judge"))
-    assert.deepEqual(pilotTransportPolicy(m.provider, true), long);
+    assert.deepEqual(pilotTransportPolicy(m.provider, true), m.provider === "mistral"
+      ? { nativeHttps: true, httpMs: 1_200_000, workerMs: 1_230_000 } : long);
   assert.deepEqual(pilotTransportPolicy("mistral"), long);
   for (const provider of ["alibaba", "minimax", "openai", "google", "anthropic", "zhipu"])
     assert.deepEqual(pilotTransportPolicy(provider), standard);
@@ -481,4 +482,20 @@ test("P1 J6 keeps frozen denominators and stops only when the optimistic bound f
   assert.equal(j6Reachability(samples, judges, [incomplete]).reachable, true);
   assert.equal(j6Reachability(samples, judges, [incomplete, incomplete]).reachable, false);
   assert.equal(j6Reachability(samples, judges, [{ ...incomplete, critical: true }]).reachable, false);
+});
+
+test("P1 v5 Mistral headers timeout is exercised without waiting or sending network traffic", async () => {
+  assert.deepEqual(pilotTransportPolicy("mistral", true), { nativeHttps: true, httpMs: 1_200_000, workerMs: 1_230_000 });
+  assert.deepEqual(pilotTransportPolicy("alibaba", true), { nativeHttps: true, httpMs: 600_000, workerMs: 630_000 });
+  assert.deepEqual(pilotTransportPolicy("minimax", true), { nativeHttps: true, httpMs: 600_000, workerMs: 630_000 });
+  const model = { ...lock.models.find(m => m.id === "mistral")!, label: undefined };
+  const request = p1JudgeRequest(model, "en", "fixture", "{}");
+  const clock = new AbortController();
+  const offline = async (_url: string, init: RequestInit): Promise<never> => {
+    assert.equal(init.signal, clock.signal);
+    clock.abort();
+    throw preResponseFailure(clock.signal.reason, clock.signal.aborted, "headers_wait");
+  };
+  await assert.rejects(pilotHttp(request, "offline-only", offline, clock.signal), (error: unknown) =>
+    error instanceof TransportError && error.code === "timeout" && error.diagnostic === "headers_wait" && !error.retryable);
 });
