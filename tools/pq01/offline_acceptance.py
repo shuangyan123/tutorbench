@@ -129,6 +129,10 @@ def main():
         result = run(launch+([] if evidence is None else ["--p1-evidence",evidence]),1)
         assert error in result.stderr and not (work/"unused").exists(), (name,result.stderr)
         reports[name] = {"rejectedBeforeDispatch":True}
+    formal = cli+["judge-calibrate","--live",*base,"--config",args.config,"--out",work/"formal-unused"]
+    result = run(formal,1)
+    assert "p1_authorization_required" in result.stderr and not (work/"formal-unused").exists()
+    reports["formal-no-grant"] = {"rejectedBeforeDispatch":True}
     denied("missing-P1",cfg,None,"p1_required")
     denied("synthetic-PASS",cfg,perfect,"p1_provenance")
     forged = read(raw/"batch.json")

@@ -262,7 +262,7 @@ def same_json(a, b):
 def contract_errors(plan, batch):
     if batch.get("provenance") != "live" and not any(k in plan or k in batch for k in CONTRACT_KEYS):
         return []  # Historical scorer fixtures remain readable. P2 requires the active contract.
-    lock = json_file(Path(__file__).resolve().parents[2] / "src/premium/pq01.lock.json")
+    lock = json_file(Path(__file__).resolve().parents[2] / "src/premium/pq01-p1-v4.lock.json")
     contract = lock["judgeContract"]
     contract_sha = "sha256:" + hashlib.sha256(json.dumps(contract, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
     lock_sha = "sha256:" + hashlib.sha256(json.dumps(lock, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
@@ -304,7 +304,10 @@ def plan_errors(plan, man, batch):
         return ["batch: provenance or prompt hash mismatch"]
     return contract_errors(plan, batch)
 
-def judge_evidence(doc, plan, lang, conv):
+def batch_is_v4(plan):
+    return plan.get("judgeContractVersion") == "pq01-p1-judge-params-v4"
+
+def judge_evidence(doc, plan, lang, conv, ballots_dir=None, live_matrix=None):
     config = doc["judgeConfig"]
     judges = plan["judges"]
     locked = "judgeContractVersion" in plan
@@ -330,7 +333,16 @@ def judge_evidence(doc, plan, lang, conv):
         if any(j[k] != v for k, v in expected.items()): return ["judgeConfig: identity drift"]
         entries = [c for c in calls if c["model"] == jid]
         accepted = next(e for e in doc["perJudge"] if e["judgeId"] == jid)
+        allowed_wires = live_matrix.get((doc["goldId"], jid)) if live_matrix is not None else None
+        if live_matrix is not None and not allowed_wires:
+            return ["calls: matrix slot missing"]
+        previous_wire = None
         for call in entries:
+            if allowed_wires:
+                wire = call.get("wireSha256")
+                if wire not in allowed_wires or (previous_wire == allowed_wires[1] and wire != previous_wire):
+                    return ["calls: request wire drift"]
+                previous_wire = wire
             if locked:
                 expected_params = {"contractVersion": plan["judgeContractVersion"], **plan["judgeParameters"][jid]}
                 if not same_json(call.get("pilotParameters"), expected_params):
@@ -347,7 +359,23 @@ def judge_evidence(doc, plan, lang, conv):
         if not isinstance(accepted["rejected"], list) or type(accepted["unwrapped"]) is not bool:
             return ["perJudge: malformed repair evidence"]
         success = [c for c in entries if c["error"] is None]
-        raws = [e["raw"] for e in accepted["rejected"]]
+        raws = []
+        for e in accepted["rejected"]:
+            if "raw" in e:
+                if "evidence" in e or (batch_is_v4(plan) and plan.get("mode") == "runner" and entries and "wireSha256" in entries[0]):
+                    return ["perJudge: raw rejection must be isolated"]
+                raws.append(e["raw"])
+                continue
+            pointer = e["evidence"]
+            match = re.fullmatch(r"rejected-ballots/([1-9][0-9]*)\.json", pointer["file"])
+            if not match or ballots_dir is None:
+                return ["perJudge: invalid rejected evidence reference"]
+            stored = json_file(Path(ballots_dir).parent / pointer["file"])
+            raw = stored["rawVisibleText"]
+            if stored["call"] != int(match[1]) or not isinstance(raw, str) or stored["sha256"] != pointer["sha256"] or (
+                    "sha256:" + hashlib.sha256(raw.encode()).hexdigest()) != pointer["sha256"]:
+                return ["perJudge: rejected evidence digest mismatch"]
+            raws.append(raw)
         if accepted["output"] is not None: raws.append(accepted["raw"])
         if len(raws) > 2 or len(raws) != len(success): return ["calls: invalid repair count"]
         if any(not isinstance(raw, str) or c["responseTextSha256"] != "sha256:" + hashlib.sha256(raw.encode()).hexdigest()
@@ -386,6 +414,19 @@ def load_run(gold, man, ballots_dir, plan):
         errs.extend(plan_errors(plan, man, batch))
         if errs: return None, errs
         if sorted(batch.get("judges", [])) != sorted(judges): errs.append("batch.json: judges differ from plan")
+    live_matrix = None
+    if batch.get("provenance") == "live" and batch_is_v4(plan):
+        matrix_path = Path(ballots_dir).parent / "request-matrix.json"
+        if not matrix_path.is_file() or sha_file(matrix_path) != plan.get("requestMatrixSha256") or (
+                batch.get("requestMatrixSha256") != plan["requestMatrixSha256"]):
+            return None, ["batch: request matrix digest mismatch"]
+        matrix = json_file(matrix_path)
+        if len(matrix) != len(gold) * len(judges):
+            return None, ["batch: request matrix row count"]
+        live_matrix = {(row["goldId"], row["judge"]): (row["initial"]["wireSha256"], row["repair"]["wireSha256"]) for row in matrix}
+        if set(live_matrix) != set(itertools.product(gold, judges)) or not all(
+                all(map(digest, hashes)) and hashes[0] != hashes[1] for hashes in live_matrix.values()):
+            return None, ["batch: invalid request matrix"]
     names = sorted(os.path.basename(f)[:-5] for f in glob.glob(os.path.join(ballots_dir, "*.json")) if os.path.basename(f) != "batch.json")
     missing, extra = sorted(set(gold) - set(names)), sorted(set(names) - set(gold))
     if missing: errs.append(f"missing ballot files: {missing}")
@@ -405,7 +446,7 @@ def load_run(gold, man, ballots_dir, plan):
         if len(ids) != len(set(ids)): errs.append(f"{gid}: duplicate judge entries {ids}"); continue
         if sorted(ids) != sorted(judges): errs.append(f"{gid}: judges {sorted(ids)} differ from plan {sorted(judges)}"); continue
         if mode == "runner":
-            errs.extend(judge_evidence(d, plan, gold[gid]["lang"], gold[gid]["conversation"]))
+            errs.extend(judge_evidence(d, plan, gold[gid]["lang"], gold[gid]["conversation"], ballots_dir, live_matrix))
             if "merged" not in d: errs.append(f"{gid}: runner result has no merged field")
         sets[gid] = {"entries": {e["judgeId"]: e.get("output") for e in pj}, "merged": d.get("merged", "absent"), "pending": d.get("pending")}
     return sets, errs

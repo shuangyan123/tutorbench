@@ -11,6 +11,8 @@ import { bodyFailure, pilotHttpsSend, pilotTransportPolicy, preResponseFailure, 
 import { invalid } from "./schema.js";
 import { studentPayload } from "./student-http.js";
 
+import { judgeWireSchema } from "./judge.js";
+
 const P1_JUDGE_WORKER = "--p1-judge";
 
 function endpoint(req: Request) {
@@ -23,20 +25,23 @@ export function pilotPayload(req: Request) {
   const provider = req.model.provider,
     model = req.model.requestedModel,
     limit = req.params.maxOutputTokens;
-  if (limit !== 8192) invalid("pilot.params");
   if (req.role === "judge") {
     const { request } = judgeRequestReceipt(req);
     return {
       model, messages: [{ role: "system", content: req.system }, ...req.messages],
+      ...("thinkingBudget" in request
+        ? { enable_thinking: true, thinking_budget: request.thinkingBudget }
+        : { reasoning_effort: request.reasoningSetting }),
       [request.outputLimitField]: request.maxOutputTokens,
       ...(request.temperature === null ? {} : { temperature: request.temperature }),
-      ...(request.reasoningSetting === "adaptive" ?
-        { thinking: { type: "adaptive" }, reasoning_split: true } : { reasoning_effort: request.reasoningSetting }),
-      ...(provider === "alibaba" ? { enable_thinking: true } : {}),
-      ...(provider === "minimax" ? { service_tier: "standard" } : {}),
-      ...(request.jsonObject ? { response_format: { type: "json_object" } } : {}),
+      ...("serviceTier" in request ? { service_tier: request.serviceTier } : {}),
+      ...("reasoningSplit" in request ? { reasoning_split: request.reasoningSplit } : {}),
+      ...(request.responseFormat === "json_schema" ? {
+        response_format: { type: "json_schema", json_schema: { name: "judge_ballot", strict: true, schema: judgeWireSchema } },
+      } : {}),
     };
   }
+  if (limit !== 8192) invalid("pilot.params");
   if (req.responseFormat !== undefined || req.params.temperature != null ||
       Object.keys(req.params).some(k => k !== "maxOutputTokens" && k !== "temperature")) invalid("pilot.tutor_setup");
   if (provider === "google")
@@ -88,6 +93,10 @@ function bill(input?: number, output?: number, hit?: number, reasoning?: number,
 }
 function parse(req: Request, value: unknown, latencyMs: number): Reply {
   const data = record(value), provider = req.model.provider;
+  const judge = req.role === "judge";
+  if (judge && provider === "mistral" && data.service_tier != null &&
+      data.service_tier !== "standard" && data.service_tier !== "standard_only")
+    throw new TransportError("model_version_drift");
   const model = word(data[endpoint(req).returnedIdentityField]);
   let text: string | null,
     finish: string | undefined,
@@ -116,7 +125,11 @@ function parse(req: Request, value: unknown, latencyMs: number): Reply {
     usage = bill(input === undefined ? undefined : count(input + hit + (writes ?? 0)), count(u.output_tokens), hit, undefined, undefined, writes);
   } else {
     const choice = parts(data.choices)[0] ?? {};
-    const content = record(choice.message).content;
+    const message = record(choice.message);
+    if (judge && (parts(data.choices).length !== 1 || (Array.isArray(message.tool_calls) && message.tool_calls.length) ||
+        message.function_call != null || (typeof message.refusal === "string" && message.refusal)))
+      throw new TransportError("invalid_response");
+    const content = message.content;
     text = Array.isArray(content) ? textParts(content, b => b.type === "text") : typeof content === "string" ? content : null;
     finish = word(choice.finish_reason);
     const u = record(data.usage),
@@ -130,8 +143,11 @@ function parse(req: Request, value: unknown, latencyMs: number): Reply {
         : provider === "openai" && output !== undefined && reasoning !== undefined
           ? count(output - reasoning - (count(outputDetails.audio_tokens) ?? 0) - (count(outputDetails.rejected_prediction_tokens) ?? 0))
           : undefined;
+    const input = count(u.prompt_tokens);
+    if (judge && u.total_tokens !== undefined && input !== undefined && output !== undefined &&
+        u.total_tokens !== input + output) throw new TransportError("unknown_cost");
     usage = bill(
-      count(u.prompt_tokens), output,
+      input, output,
       count(inputDetails.cached_tokens ?? u.cached_tokens ?? u.prompt_cache_hit_tokens), reasoning, visible,
       count(inputDetails.cache_write_tokens ?? inputDetails.cache_creation_input_tokens ?? inputDetails.cache_creation_tokens),
     );
@@ -180,6 +196,7 @@ export async function pilotHttp(req: Request, key: string, send: PilotSend,
       throw new TransportError("invalid_response");
     return parse(req, value, Date.now() - start);
   } catch (error) {
+    if (error instanceof TransportError) throw error;
     throw bodyFailure(error, signal.aborted);
   }
 }
@@ -209,7 +226,8 @@ function worker(req: Request, p1Judge = false): Reply {
   if (!out?.reply) throw new TransportError("provider_error", false, undefined, undefined, "worker_protocol");
   return out.reply;
 }
-export const pilotWireBytes = (req: Request) => Buffer.byteLength(JSON.stringify(pilotPayload(req)));
+export const pilotWire = (req: Request) => JSON.stringify(pilotPayload(req));
+export const pilotWireBytes = (req: Request) => Buffer.byteLength(pilotWire(req));
 export const pilotInputBound = (req: Request) => pilotWireBytes(req) + 32 * (req.messages.length + 1);
 
 export function pilotProvider(student: Provider = liveStudent, other: Provider = worker): Provider {

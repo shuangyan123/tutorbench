@@ -32,9 +32,12 @@ export class P1Ledger implements CallJournal {
   readonly startedAt: string;
   readonly spentUsd: number;
   private sample = "";
+  private reject: ((text: string, call: number) => { file: string; sha256: string } | undefined) | undefined;
+  private readonly root: string;
 
   constructor(root: string, identity: string, budgetUsd: number, resume: boolean, topUp: boolean,
     private readonly permit?: P1RecoveryPermit) {
+    this.root = root;
     this.guard = join(root, ".inflight-p1");
     const file = join(root, ".p1.sqlite");
     if (existsSync(file) !== resume || (topUp && !resume)) invalid("pilot.p1_resume");
@@ -47,12 +50,14 @@ export class P1Ledger implements CallJournal {
         invalid("pilot.p1_recovery_snapshot");
       this.db = db = new DatabaseSync(file);
       db.exec(`PRAGMA synchronous=FULL;
+        PRAGMA foreign_keys=ON;
         CREATE TABLE IF NOT EXISTS metadata (n INTEGER PRIMARY KEY, body TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS calls (
           n INTEGER PRIMARY KEY, sample TEXT NOT NULL, reserved TEXT NOT NULL, result TEXT,
           recoveryOf INTEGER REFERENCES calls(n)
         );
-        CREATE TABLE IF NOT EXISTS stops (n INTEGER PRIMARY KEY, body TEXT NOT NULL);`);
+        CREATE TABLE IF NOT EXISTS stops (n INTEGER PRIMARY KEY, body TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS authorizations (task TEXT PRIMARY KEY, body TEXT NOT NULL);`);
       const states = db.prepare("SELECT body FROM metadata ORDER BY n").all();
       const state: BatchState = states.length ? JSON.parse(String(states.at(-1)!.body)) : {
         identity, startedAt: new Date().toISOString(), budgetUsd,
@@ -84,13 +89,28 @@ export class P1Ledger implements CallJournal {
       throw error;
     }
   }
+  authorize(record: { taskId: string; grantSha256: string; claimSha256: string }) {
+    this.db.prepare("INSERT INTO authorizations(task,body) VALUES (?,?)").run(record.taskId, safeJson(record));
+  }
   close() {
     try { this.db.close(); } finally { rmSync(this.guard); }
   }
-  select(sample: string) { this.sample = sample; }
+  select(sample: string, reject?: typeof this.reject) {
+    this.sample = sample;
+    this.reject = reject;
+  }
   get priorCallCount() { return this.saved.length; }
   private result(row: SavedCall): JournaledCall {
-    const value: JournaledCall = JSON.parse(row.result!);
+    const value: JournaledCall & { isolatedResponse?: { file: string; sha256: string } } = JSON.parse(row.result!);
+    if (value.isolatedResponse) {
+      const { file, sha256 } = value.isolatedResponse;
+      if (file !== "rejected-ballots/" + row.n + ".json" || !value.reply || value.reply.text !== null)
+        invalid("pilot.p1_rejected_reference");
+      const evidence = JSON.parse(readFileSync(join(this.root, file), "utf8"));
+      if (evidence.call !== row.n || typeof evidence.rawVisibleText !== "string" || evidence.sha256 !== sha256 ||
+          hash(evidence.rawVisibleText) !== sha256) invalid("pilot.p1_rejected_reference");
+      value.reply.text = evidence.rawVisibleText;
+    }
     const reserve: Call = JSON.parse(row.reserved);
     const { call, reply } = value;
     if (call.n !== row.n || reserve.n !== row.n || call.requestHash !== reserve.requestHash ||
@@ -121,8 +141,11 @@ export class P1Ledger implements CallJournal {
       .run(call.n, this.sample, safeJson(call), recoveryOf ?? null);
   }
   settle(entry: JournaledCall) {
+    const raw = entry.reply?.text;
+    const isolatedResponse = typeof raw === "string" ? this.reject?.(raw, entry.call.n) : undefined;
+    const stored = isolatedResponse ? { ...entry, reply: { ...entry.reply!, text: null }, isolatedResponse } : entry;
     const updated = this.db.prepare("UPDATE calls SET result=? WHERE n=? AND result IS NULL")
-      .run(safeJson(entry), entry.call.n);
+      .run(safeJson(stored), entry.call.n);
     if (updated.changes !== 1) invalid("pilot.p1_ledger_settle");
   }
   private transportFailed(row: SavedCall) {

@@ -1,6 +1,6 @@
 import type { Model, Prices } from "./provider.js";
 import { invalid } from "./schema.js";
-import lock from "./pq01.lock.json" with { type: "json" };
+import lock from "./pq01-p1-v4.lock.json" with { type: "json" };
 
 export const executionConfigVersion = lock.executionConfigVersion;
 
@@ -18,7 +18,7 @@ export function pilotPriceTable(): Prices {
       cacheHitInputUsdPerMillion: m.read,
       inputUsdPerMillion: m.input,
       outputUsdPerMillion: m.output,
-      date: m.id === "learner" || m.id === "mistral" ? "2026-11-30" : lock.asOf,
+      date: m.priceDate ?? lock.asOf,
       source: m.source,
       native: m.nativeTariff ? { ...m.nativeTariff, currency: "CNY" as const, fx: { ...lock.cnyConversion } } : undefined,
     })),

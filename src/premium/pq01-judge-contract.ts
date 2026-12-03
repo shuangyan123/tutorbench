@@ -1,7 +1,7 @@
 import { hash } from "./cards.js";
 import type { Model, Request } from "./provider.js";
 import { invalid } from "./schema.js";
-import lock from "./pq01.lock.json" with { type: "json" };
+import lock from "./pq01-p1-v4.lock.json" with { type: "json" };
 
 export const judgeContract = lock.judgeContract;
 export const judgeContractSha256 = hash(JSON.stringify(judgeContract));
@@ -28,3 +28,8 @@ export function judgeRequestReceipt(req: Request) {
     invalid("pilot.judge_parameters");
   return { contractVersion: judgeContract.version, ...seat };
 }
+
+
+// Qwen's accepted billing tolerance is separate from the 8192-token wire limit.
+export const judgeBilledOutputBound = (model: Model) =>
+  model.id === "alibaba" ? lock.p1Policy.qwenBilledOutputBound : judgeParameters(model).request.maxOutputTokens;

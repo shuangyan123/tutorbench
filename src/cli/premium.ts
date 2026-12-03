@@ -20,7 +20,7 @@ function main() {
   const [command, ...args] = process.argv.slice(2);
   const { values } = parseArgs({ args, options: {
     live: { type: "boolean" }, resume: { type: "boolean" }, gold: { type: "string" }, preregistration: { type: "string" }, freeze: { type: "string" },
-    "p1-evidence": { type: "string" }, "p1-recovery": { type: "string" }, "mock-ballots": { type: "string" },
+    "p1-evidence": { type: "string" }, "p1-authorization": { type: "string" }, "p1-recovery": { type: "string" }, "mock-ballots": { type: "string" },
     "student-tape": { type: "string" }, calibration: { type: "string" }, phase: { type: "string" }, "probe-id": { type: "string", multiple: true }, probes: { type: "string" }, recover: { type: "string" },
     "diagnostic-budget-id": { type: "string" },
     report: { type: "string", multiple: true }, review: { type: "string", multiple: true }, output: { type: "string" },
@@ -35,6 +35,8 @@ function main() {
   const pilot = preflight || command === "judge-calibrate" || values.live;
   if (pilot && (!preflight && command !== "run" && command !== "judge-calibrate" || values["live-student"] || values.tape || values.phase && !preflight ||
       values["student-tape"] || values["dry-run"] || values["mock-ballots"] && (command !== "judge-calibrate" || values.live))) invalid("pilot.arguments");
+  if (values["p1-authorization"] !== undefined && (command !== "judge-calibrate" || !values.live))
+    invalid("pilot.p1_authorization_arguments");
   if (values["p1-recovery"] !== undefined &&
       (command !== "judge-calibrate" || !values.live || !values.resume || values["top-up"])) invalid("pilot.p1_recovery_arguments");
   if (values.resume && command !== "judge-calibrate") invalid("pilot.resume_command");
@@ -103,7 +105,8 @@ function main() {
         JSON.parse(readFileSync(privatePath(permit), "utf8")), "pilot.p1_recovery");
       if (recovery && process.env.PROVIDER_TASK_ID !== recovery.taskId) invalid("pilot.p1_recovery_authorization");
       return calibrateJudges(inputs,config,asset,values.out,mocks ? gid=>mockBallots(mocks,gid) : undefined,
-        { resume: values.resume ?? false, topUp: values["top-up"] ?? false, ...(recovery ? { recovery } : {}) });
+        { resume: values.resume ?? false, topUp: values["top-up"] ?? false, ...(recovery ? { recovery } : {}),
+          configPath: values.config, ...(values["p1-authorization"] ? { authorization: values["p1-authorization"] } : {}) });
     }
     if (!evidence) invalid("pilot.p1_required");
     const receipt = verifyP1(inputs,evidence);

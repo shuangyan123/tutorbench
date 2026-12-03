@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
@@ -8,7 +8,10 @@ import { test, type TestContext } from "node:test";
 import { judgeContract, judgeContractSha256 } from "../src/premium/pq01-judge-contract.js";
 import { executionConfigVersion } from "../src/premium/pq01-execution.js";
 import { calibrateJudges, verifyP1 } from "../src/premium/pilot.js";
-import { TransportError, type Provider } from "../src/premium/provider.js";
+import { Session, TransportError, type Provider, type Request } from "../src/premium/provider.js";
+import { P1Ledger } from "../src/premium/p1-ledger.js";
+import { verifyP1Authorization } from "../src/premium/p1-authorization.js";
+import { storeRejectedBallot } from "../src/premium/p1-rejected.js";
 import { drive, fixture, reply } from "./premium-fixture.js";
 
 function synthetic(t: TestContext, mistralSeat = false) {
@@ -25,11 +28,11 @@ function synthetic(t: TestContext, mistralSeat = false) {
     config.judges[1]!.id = "mistral";
     ballots[1]!.judgeId = "mistral";
   }
-  config.hardCapUsd = 5;
-  const samples = ["sample-1", "sample-2"].map(id => ({ id, sha: "synthetic", lang: "en" as const, conversation: { transcript: replayed.transcript, end: replayed.end, attempts: [] } }));
+  config.hardCapUsd = 22;
+  const samples = ["sample-1", "sample-2"].map(id => ({ id, sha: "synthetic", critical: false, lang: "en" as const, conversation: { transcript: replayed.transcript, end: replayed.end, attempts: [] } }));
   const inputs: Parameters<typeof calibrateJudges>[0] = {
-    samples, rubric: { en: "Fixture rubric", "zh-CN": "Fixture rubric" }, gold: out,
-    plan: { mode: "runner", executionConfigVersion, judgeRoutes: {}, judgeContractVersion: judgeContract.version, judgeContractSha256,
+    samples, matrix: [], rubric: { en: "Fixture rubric", "zh-CN": "Fixture rubric" }, gold: out,
+    plan: { requestMatrixSha256: "", mode: "runner", executionConfigVersion, judgeRoutes: {}, judgeContractVersion: judgeContract.version, judgeContractSha256,
       judgeParameters: judgeContract.byJudge, judges: ballots.map(b => b.judgeId),
       identities: {}, pinnedVersions: {}, promptHashes: { en: "", "zh-CN": "" },
       judgePromptsSha256: "", goldManifestSha256: "", preregistrationSha256: "", scorerSha256: "", modelLockSha256: "" },
@@ -232,4 +235,61 @@ test("P1 a failed authorized Mistral recovery cannot open a fourth attempt", t =
     ledgerSha256: "sha256:" + createHash("sha256").update(readFileSync(join(s.out, ".p1.sqlite"))).digest("hex") };
   assert.throws(() => s.run({ resume: true, recovery: next }), /recovery_target/u);
   assert.equal(s.calls.filter(c => c === mistral).length, 3);
+});
+
+test("P1 persists a private rejected ballot by reference and replays the same rejected bytes", t => {
+  const s = synthetic(t);
+  mkdirSync(s.out);
+  const model = s.config.judges[0]!;
+  const req: Request = { role: "judge", model, system: "fixture", messages: [], params: { maxOutputTokens: 8192 } };
+  const candidate = '{"overall":{"transfer":["solved"]}}';
+  const cause = "Invalid premium field: judge.overall.transfer";
+  const response = { ...reply({}, model.pinnedVersion), text: candidate };
+  let ledger = new P1Ledger(s.out, "fixture", 1, false, false);
+  try {
+    ledger.select("fixture", (text, n) => storeRejectedBallot(s.out, n, text, cause));
+    const session = new Session(Object.assign(() => response, { pilot: true }), s.config.prices, 1, 0, 1, undefined, ledger);
+    assert.equal(session.call(req).text, candidate);
+  } finally { ledger.close(); }
+  const db = new DatabaseSync(join(s.out, ".p1.sqlite"), { readOnly: true });
+  try {
+    const stored = JSON.parse(String(db.prepare("SELECT result FROM calls").get()!.result));
+    assert.equal(stored.reply.text, null);
+    assert.equal(stored.isolatedResponse.file, "rejected-ballots/1.json");
+  } finally { db.close(); }
+  assert.deepEqual(json(join(s.out, "rejected-ballots", "1.json")).validation.actualValue, ["solved"]);
+  ledger = new P1Ledger(s.out, "fixture", 1, true, false);
+  try {
+    ledger.select("fixture");
+    assert.equal(ledger.read(1, req)?.reply?.text, candidate);
+  } finally { ledger.close(); }
+});
+
+test("P1 v4 authorization binds configuration, mode, grant, consumption and matrix", t => {
+  const s = synthetic(t);
+  const parent = dirname(s.out);
+  const tasks = join(parent, "launcher", "Tasks");
+  mkdirSync(tasks, { recursive: true });
+  const task = "pq01-p1-v4-new-test";
+  const configPath = join(parent, "config.json");
+  const grantPath = join(tasks, task + ".json");
+  const permitPath = join(parent, task + ".authorization.json");
+  const digest = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex");
+  const old = process.env.PROVIDER_TASK_ID;
+  process.env.PROVIDER_TASK_ID = task;
+  t.after(() => { if (old === undefined) delete process.env.PROVIDER_TASK_ID; else process.env.PROVIDER_TASK_ID = old; });
+  writeFileSync(configPath, "{}");
+  const permit = { taskId: task, configSha256: "sha256:" + digest(configPath), output: s.out,
+    planSha256: "plan", matrixSha256: "matrix", maxUsd: 22, mode: "new", ledgerSha256: null };
+  writeFileSync(permitPath, JSON.stringify(permit));
+  const grant = { id: task, maxUsd: 22, provider: ["qianwencn","mistral","minimaxcn"], expires: Math.floor(Date.now()/1000)+60,
+    bound: [configPath,permitPath].map(path => ({path,hash:digest(path)})) };
+  writeFileSync(grantPath, JSON.stringify(grant));
+  const verify = (matrix: string, resume: boolean) =>
+    verifyP1Authorization(permitPath, configPath, s.out, "plan", matrix, 22, resume);
+  assert.throws(() => verify("matrix",false), /ENOENT/u);
+  writeFileSync(grantPath+".used",new Date().toISOString());
+  assert.equal(verify("matrix",false).taskId,task);
+  assert.throws(() => verify("other",false), /p1_authorization_scope/u);
+  assert.throws(() => verify("matrix",true), /p1_authorization_scope/u);
 });

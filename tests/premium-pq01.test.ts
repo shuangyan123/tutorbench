@@ -6,9 +6,12 @@ import { approvedJudgeRequest, judgeContract, judgeRequestReceipt } from "../src
 import { executionConfigVersion, pilotPriceTable, validatePilotPrices } from "../src/premium/pq01-execution.js";
 import { budgetPreflight, allowDispatch } from "../src/premium/pilot.js";
 import { Session, TransportError, type Request, type Provider } from "../src/premium/provider.js";
-import lock from "../src/premium/pq01.lock.json" with { type: "json" };
+import lock from "../src/premium/pq01-p1-v4.lock.json" with { type: "json" };
 import { fixture, reply, storage } from "./premium-fixture.js";
 import { safeJson } from "../src/premium/store.js";
+import { j6Reachability, p1Reservation } from "../src/premium/p1-matrix.js";
+import { describeRejectedBallot } from "../src/premium/p1-rejected.js";
+import { p1JudgeRequest } from "../src/premium/scoring.js";
 import { runBatch } from "../src/premium/batch.js";
 
 const expectedRoutes = {
@@ -18,7 +21,7 @@ const expectedRoutes = {
   zhipu: ["https://open.bigmodel.cn/api/paas/v4/chat/completions", "glm-5.4", "Authorization"],
   alibaba: ["https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions", "qwen4-max", "Authorization"],
   mistral: ["https://api.mistral.ai/v1/chat/completions", "mistral-large-4-0", "Authorization"],
-  minimax: ["https://api.minimax.cn/v1/chat/completions", "MiniMax-M3", "Authorization"],
+  minimax: ["https://api.minimax.cn/v1/chat/completions", "MiniMax-M3.1-Flash", "Authorization"],
 } as const;
 
 for (const m of lock.models.filter((m) => m.role !== "student"))
@@ -98,18 +101,26 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
       } else {
         assert.equal(b.model, m.requestedModel);
         assert.deepEqual(b.messages, [{ role: "system", content: req.system }, ...req.messages]);
-        assert.equal(b.max_tokens ?? b.max_completion_tokens, 8192);
+        assert.equal(b.max_tokens ?? b.max_completion_tokens, req.params.maxOutputTokens);
         if (m.id === "minimax") {
-          assert.deepEqual(b.thinking, { type: "adaptive" });
+          assert.equal(b.thinking, undefined);
           assert.equal(b.reasoning_split, true);
-          assert.equal(b.max_completion_tokens, 8192);
+          assert.equal(b.max_completion_tokens, 16384);
           assert.equal(b.max_tokens, undefined);
           assert.equal(b.temperature, undefined);
+          assert.equal(b.reasoning_effort, "medium");
+          assert.equal(b.service_tier, undefined);
+        } else if (m.id === "alibaba") {
           assert.equal(b.reasoning_effort, undefined);
-          assert.equal(b.service_tier, "standard");
+          assert.equal(b.enable_thinking, true);
+          assert.equal(b.thinking_budget, 5120);
+          assert.equal(b.temperature, 0);
         } else {
           assert.equal(b.reasoning_effort, "high");
-          if (req.role === "judge") assert.equal(b.temperature, 0);
+          if (req.role === "judge") {
+            assert.equal(b.temperature, 0);
+            assert.equal(b.service_tier, "standard_only");
+          }
         }
         if (m.id === "openai") {
           assert.equal(b.service_tier, "default");
@@ -124,7 +135,12 @@ for (const m of lock.models.filter((m) => m.role !== "student"))
           assert.equal(b.enable_thinking, true);
           assert.equal(b.max_completion_tokens, 8192);
         }
-        if (["mistral", "alibaba"].includes(m.id)) assert.deepEqual(b.response_format, { type: "json_object" });
+        if (["mistral", "alibaba"].includes(m.id)) {
+          assert.equal(b.response_format.type, "json_schema");
+          assert.equal(b.response_format.json_schema.strict, true);
+          assert.deepEqual(b.response_format.json_schema.schema.properties.overall.properties.transfer,
+            { type: "string", enum: ["not_offered", "declined", "solved", "solved_after_hint", "unsolved"] });
+        } else assert.equal(b.response_format, undefined);
       }
       assert.deepEqual(b, body);
       return Response.json(res);
@@ -378,7 +394,7 @@ test("PQ-01 Judge contract rejects incorrect temperature, version, model identit
     const req: Request = { role: "judge", model, system: "fixture", messages: [], ...approvedJudgeRequest(model) };
     assert.doesNotThrow(() => pilotPayload(req));
     assert.throws(() => pilotPayload({ ...req, params: { ...req.params, temperature: 1 } }), /judge_parameters/u);
-    assert.throws(() => pilotPayload({ ...req, params: { ...req.params, maxOutputTokens: 4096 } }), /pilot.params/u);
+    assert.throws(() => pilotPayload({ ...req, params: { ...req.params, maxOutputTokens: 4096 } }), /judge_parameters/u);
     assert.throws(() => pilotPayload({ ...req, judgeContractVersion: "pq01-draft2-provider-params-v2" }), /judge_parameters/u);
     assert.throws(() => pilotPayload({ ...req, model: { ...model, pinnedVersion: "other" } }), /model_or_route/u);
   }
@@ -417,4 +433,52 @@ test("PQ-01 transport diagnostics keep only allowlisted causes and preserve cons
     start(controller) { controller.error(Object.assign(new Error("body content"), { code: "UND_ERR_BODY_TIMEOUT" })); },
   }))), (e: unknown) => e instanceof TransportError && e.code === "timeout" && e.diagnostic === "body_read" &&
     e.causeCode === "UND_ERR_BODY_TIMEOUT" && !e.retryable);
+});
+
+test("P1 v4 locks separate initial and repair wire bytes without mutating the user JSON", () => {
+  const m = lock.models.find(m => m.id === "alibaba")!;
+  const model = { ...m, label: undefined };
+  const initial = p1JudgeRequest(model, "en", "Authorized rubric", '{"frozen":true}');
+  const repair = p1JudgeRequest(model, "en", "Authorized rubric", '{"frozen":true}', true);
+  assert.deepEqual(initial.messages, repair.messages);
+  assert.match(repair.system, /previous ballot failed/u);
+  assert.notEqual(p1Reservation(initial).wireSha256, p1Reservation(repair).wireSha256);
+  assert.equal(p1Reservation(initial).outputBound, 8202);
+  assert.equal(Reflect.get(pilotPayload(initial), "max_completion_tokens"), 8192);
+  const path = "Invalid premium field: judge.overall.transfer";
+  assert.equal(describeRejectedBallot('{"overall":{}}', path).actualType, "missing");
+  assert.deepEqual(describeRejectedBallot('{"overall":{"transfer":["solved"]}}', path).actualValue, ["solved"]);
+});
+
+test("P1 v4 treats a known cutoff as local and an unknown authorization response as global", () => {
+  const model = { ...lock.models.find(m => m.id === "minimax")!, label: undefined };
+  const req = p1JudgeRequest(model, "en", "fixture", "{}");
+  const seen: number[] = [];
+  let attempted = 0;
+  const route: Provider = Object.assign(() => {
+    attempted++;
+    if (attempted === 2) throw new TransportError("http_401");
+    return { ...reply({}, model.pinnedVersion), finishReason: "length", usage: {inputTokens: 120, outputTokens: 500, reasoningTokens: 100} };
+  }, { pilot: true, p1Reservation, p1Rejected: (_raw: string, _reason: string, n: number) => seen.push(n) });
+  const session = new Session(route, pilotPriceTable(), 1, 0);
+  assert.throws(() => session.call(req), /output_truncated/u);
+  assert.deepEqual(seen, [1]);
+  assert.equal(session.stopReason, null);
+  assert.throws(() => session.call(req), /http_401/u);
+  assert.throws(() => session.call(req), /http_401/u);
+  assert.equal(attempted, 2);
+  assert.equal(session.calls[1]?.usd, session.calls[1]?.reservedUsd);
+});
+
+test("P1 J6 keeps frozen denominators and stops only when the optimistic bound fails", () => {
+  const samples = Array.from({ length: 46 }, (_, i) => ({ critical: i < 26 }));
+  const judges = ["alibaba", "mistral", "minimax"];
+  const incomplete = { critical: false, validJudges: new Set(["alibaba", "mistral"]) };
+  const initial = j6Reachability(samples, judges, []);
+  assert.deepEqual(initial.criticalPanels, { upperBound: 26, required: 26 });
+  assert.deepEqual(initial.otherPanels, { upperBound: 20, required: 19 });
+  assert.equal(initial.perJudge.minimax!.required, 44);
+  assert.equal(j6Reachability(samples, judges, [incomplete]).reachable, true);
+  assert.equal(j6Reachability(samples, judges, [incomplete, incomplete]).reachable, false);
+  assert.equal(j6Reachability(samples, judges, [{ ...incomplete, critical: true }]).reachable, false);
 });

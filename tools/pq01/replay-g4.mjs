@@ -11,6 +11,7 @@ import { runJob } from "../../dist/src/premium/runner.js";
 import { replayProvider } from "../../dist/src/premium/replay.js";
 import { studentHttp, studentPayload } from "../../dist/src/premium/student-http.js";
 import { judgeContract } from "../../dist/src/premium/pq01-judge-contract.js";
+import lock from "../../src/premium/pq01-p1-v4.lock.json" with { type: "json" };
 import { pilotProvider } from "../../dist/src/premium/pilot-http.js";
 
 const [cards, tapePath, cfg, ledger] = process.argv.slice(2);
@@ -32,13 +33,8 @@ assert.equal(new Set(records.map((r) => r.runId)).size, 30);
 const material = [];
 let rejected = 0,
   requests = 0;
-const judges = ["alibaba", "mistral", "minimax"].map((p, i) => ({
-  id: p,
-  provider: p,
-  developer: p,
-  requestedModel: ["qwen4-max", "mistral-large-4-0", "MiniMax-M3"][i],
-  pinnedVersion: ["qwen4-max", "mistral-large-4-0", "MiniMax-M3"][i],
-}));
+const judges = lock.models.filter(model => model.role === "judge")
+  .map(({ id, provider, developer, requestedModel, pinnedVersion }) => ({ id, provider, developer, requestedModel, pinnedVersion }));
 for (const record of records) {
   const evidence = new Map();
   for (const attempt of record.attempts) {

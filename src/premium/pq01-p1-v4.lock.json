@@ -1,0 +1,332 @@
+{
+  "asOf": "2026-12-03",
+  "currency": "USD budget / million text tokens; native tariffs in USD or CNY",
+  "base": "f10509cf969e8ec40be6f790c6c2c52ad40ea8af",
+  "maxOutputTokens": 8192,
+  "caps": {
+    "P1": 22,
+    "P2": 25
+  },
+  "goldManifestSha256": "sha256:17ffddfc75fb53870a7cf47013010f53ccc8efa2188a814b1ddc97097f901359",
+  "judgePromptsSha256": "sha256:13fc649012a0bf17f379e6a381a41c69074e1c68e65dd042c627873e0ae801f6",
+  "preregistrationSha256": "sha256:1fd80df0c81f92ff3891ad68792ef5d7a87c607f92bc04086daa53563157bae5",
+  "freezeSha256": "sha256:3bd5bca5410f919b25573e2fe8c005333d052d1815a519cec77084c05ae47223",
+  "requestParametersHash": "sha256:e61dda0b30df8a49541897decb527e51acd15024952b86e8008178c8c4e0221f",
+  "blockers": [],
+  "supplementalSources": [
+    "https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create",
+    "https://ai.google.dev/gemini-api/docs/thinking",
+    "https://aistudio.google.com/api-reference/generate-content",
+    "https://platform.claude.com/docs/en/build-with-claude/extended-thinking",
+    "https://docs.bigmodel.cn/cn/guide/models/glm-5.4",
+    "https://docs.bigmodel.cn/cn/guide/start/concept-param",
+    "https://platform.qianwenai.com/docs/api-reference/chat/openai-chat",
+    "https://platform.qianwenai.com/docs/developer-guides/text-generation/structured-output",
+    "https://platform.qianwenai.com/docs/developer-guides/run-and-scale/explicit-cache-qwen4",
+    "https://platform.minimax.cn/docs/api-reference/text-openai-api",
+    "https://docs.mistral.ai/api/endpoint/chat"
+  ],
+  "models": [
+    {
+      "role": "student",
+      "id": "learner",
+      "developer": "deepseek",
+      "provider": "deepseek",
+      "requestedModel": "deepseek-v4-pro",
+      "pinnedVersion": "deepseek-v4-pro",
+      "identityLevel": "alias",
+      "input": 1.32,
+      "read": 0.044,
+      "output": 3.96,
+      "parameters": "thinking enabled; reasoning_effort high; json_object",
+      "cache": "DeepSeek-V4-Pro-0813 is the documented service revision; the wire pin is the frozen alias. Peak rates, off-peak half.",
+      "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+      "outputLimitParameter": "max_tokens",
+      "priceDate": "2026-11-30"
+    },
+    {
+      "role": "tutor",
+      "id": "openai",
+      "developer": "openai",
+      "provider": "openai",
+      "requestedModel": "gpt-6.2-sol",
+      "pinnedVersion": "gpt-6.2-sol",
+      "identityLevel": "alias",
+      "input": 2,
+      "read": 0.1,
+      "output": 10,
+      "parameters": "reasoning_effort high; service_tier default; store false",
+      "cache": "30m write $2.50; 12h $5. Input above 272K doubles input and cache prices; output 1.5x.",
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+      "outputLimitParameter": "max_completion_tokens",
+      "route": {
+        "endpoint": "https://api.openai.com/v1/chat/completions",
+        "region": "global OpenAI API",
+        "auth": "bearer",
+        "tier": "standard-paygo",
+        "returnedIdentityField": "model"
+      },
+      "credentialEnv": "OPENAI_API_KEY",
+      "cacheWriteUsdPerMillion": 2.5,
+      "shortInputTokenLimit": 272000,
+      "stressTariffUsd": {
+        "input": 10,
+        "output": 15
+      },
+      "priceDate": "2026-12-02"
+    },
+    {
+      "role": "tutor",
+      "id": "google",
+      "developer": "google",
+      "provider": "google",
+      "requestedModel": "gemini-4-neon",
+      "pinnedVersion": "gemini-4-neon",
+      "identityLevel": "alias",
+      "input": 3,
+      "read": 0.15,
+      "output": 15,
+      "parameters": "generateContent; thinkingLevel HIGH; standard tier; synchronous text",
+      "cache": "Implicit cache only. No explicit write or storage charge for this route.",
+      "source": "https://aistudio.google.com/docs/pricing#gemini-4-neon",
+      "outputLimitParameter": "generationConfig.maxOutputTokens",
+      "route": {
+        "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:generateContent",
+        "region": "global Gemini Developer API",
+        "auth": "x-goog-api-key",
+        "tier": "standard-paygo",
+        "returnedIdentityField": "modelVersion"
+      },
+      "credentialEnv": "GEMINI_API_KEY",
+      "priceDate": "2026-12-02"
+    },
+    {
+      "role": "tutor",
+      "id": "anthropic",
+      "developer": "anthropic",
+      "provider": "anthropic",
+      "requestedModel": "claude-opus-5-5",
+      "pinnedVersion": "claude-opus-5-5",
+      "identityLevel": "version-id",
+      "input": 4,
+      "read": 0.2,
+      "output": 20,
+      "parameters": "adaptive thinking; output_config.effort high; standard_only",
+      "cache": "5m write $5; 1h write $8. No cache-control requested.",
+      "source": "https://platform.claude.com/docs/en/models/opus-5-5/overview",
+      "outputLimitParameter": "max_tokens",
+      "route": {
+        "endpoint": "https://api.anthropic.com/v1/messages",
+        "region": "global Anthropic API",
+        "auth": "x-api-key",
+        "tier": "standard-paygo",
+        "returnedIdentityField": "model"
+      },
+      "credentialEnv": "ANTHROPIC_API_KEY",
+      "cacheWriteUsdPerMillion": 5,
+      "stressTariffUsd": {
+        "input": 8,
+        "output": 20
+      },
+      "priceDate": "2026-12-02"
+    },
+    {
+      "role": "tutor",
+      "id": "zhipu",
+      "developer": "zhipu",
+      "provider": "zhipu",
+      "requestedModel": "glm-5.4",
+      "pinnedVersion": "glm-5.4",
+      "identityLevel": "alias",
+      "input": 1.200368684,
+      "read": 0.300092171,
+      "output": 4.201290394,
+      "parameters": "thinking enabled; reasoning_effort high; text",
+      "cache": "CNY pricing from operator-provided 2026-12-02 official page. No explicit writes or persistent storage requested. Storage waiver is time-limited.",
+      "source": "https://open.bigmodel.cn/pricing",
+      "outputLimitParameter": "max_tokens",
+      "route": {
+        "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+        "region": "China mainland BigModel",
+        "auth": "bearer",
+        "tier": "standard-paygo",
+        "returnedIdentityField": "model"
+      },
+      "credentialEnv": "BIGMODEL_CN_API_KEY",
+      "nativeTariff": {
+        "input": 8,
+        "read": 2,
+        "output": 28,
+        "write": null,
+        "currency": "CNY"
+      },
+      "priceDate": "2026-12-02"
+    },
+    {
+      "role": "judge",
+      "id": "alibaba",
+      "developer": "alibaba",
+      "provider": "alibaba",
+      "requestedModel": "qwen4-max",
+      "pinnedVersion": "qwen4-max",
+      "identityLevel": "alias",
+      "input": 1.500460855,
+      "read": 0.075023043,
+      "output": 4.501382565,
+      "parameters": "enable_thinking true; thinking_budget 5120 (High); temperature 0; strict JSON Schema; max_completion_tokens 8192",
+      "cache": "CNY 0.5 implicit/explicit read, CNY 12.5 / 20 explicit writes (5m / 1h). Request leaves caching implicit. Preflight uses 5m write rate conservatively.",
+      "source": "https://platform.qianwenai.com/docs/developer-guides/getting-started/model-prices",
+      "outputLimitParameter": "max_completion_tokens",
+      "route": {
+        "endpoint": "https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions",
+        "region": "China mainland Qianwen AI Platform",
+        "auth": "bearer",
+        "tier": "standard-paygo",
+        "returnedIdentityField": "model"
+      },
+      "credentialEnv": "QIANWEN_CN_API_KEY",
+      "nativeTariff": {
+        "input": 10,
+        "read": 0.5,
+        "output": 30,
+        "write": 12.5,
+        "currency": "CNY"
+      },
+      "cacheWriteUsdPerMillion": 1.875576069,
+      "stressTariffUsd": {
+        "input": 3.00092171,
+        "output": 4.501382565
+      },
+      "nativeStressTariff": {
+        "input": 20,
+        "output": 30
+      }
+    },
+    {
+      "role": "judge",
+      "id": "mistral",
+      "developer": "mistral",
+      "provider": "mistral",
+      "requestedModel": "mistral-large-4-0",
+      "pinnedVersion": "mistral-large-4-0",
+      "identityLevel": "version-id",
+      "input": 0.7,
+      "read": 0.07,
+      "output": 2.1,
+      "parameters": "reasoning_effort high; strict JSON Schema; temperature 0; standard_only; max_tokens 32768",
+      "cache": "v26.10 explicit model ID. Verify actual returned identity without accepting a different alias.",
+      "source": "https://docs.mistral.ai/models/mistral-large-4-0",
+      "outputLimitParameter": "max_tokens",
+      "route": {
+        "endpoint": "https://api.mistral.ai/v1/chat/completions",
+        "region": "official Mistral API",
+        "auth": "bearer",
+        "tier": "standard-paygo",
+        "returnedIdentityField": "model"
+      },
+      "credentialEnv": "MISTRAL_API_KEY",
+      "priceDate": "2026-12-03"
+    },
+    {
+      "role": "judge",
+      "id": "minimax",
+      "developer": "minimax",
+      "provider": "minimax",
+      "requestedModel": "MiniMax-M3.1-Flash",
+      "pinnedVersion": "MiniMax-M3.1-Flash",
+      "identityLevel": "alias",
+      "input": 0.150046086,
+      "read": 0.015004609,
+      "output": 0.600184342,
+      "parameters": "reasoning_effort medium; reasoning_split true; max_completion_tokens 16384; JSON prompt; native temperature 1 omitted",
+      "cache": "Flash mainland tariff; 2x input/output sensitivity, no cache-write charge assumed.",
+      "source": "https://platform.minimax.cn/docs/pricing/overview",
+      "outputLimitParameter": "max_completion_tokens",
+      "route": {
+        "endpoint": "https://api.minimax.cn/v1/chat/completions",
+        "region": "China mainland MiniMax Open Platform",
+        "auth": "bearer",
+        "tier": "standard-paygo",
+        "returnedIdentityField": "model"
+      },
+      "credentialEnv": "MINIMAX_CN_API_KEY",
+      "nativeTariff": {
+        "input": 1,
+        "read": 0.1,
+        "output": 4,
+        "write": null,
+        "currency": "CNY"
+      },
+      "stressTariffUsd": {
+        "input": 0.300092171,
+        "output": 1.200368684
+      },
+      "nativeStressTariff": {
+        "input": 2,
+        "output": 8
+      }
+    }
+  ],
+  "judgeContract": {
+    "version": "pq01-p1-judge-params-v4",
+    "supersedes": "pq01-draft2-provider-params-v3",
+    "approval": {
+      "date": "2026-12-03",
+      "basis": "A r3 engineering A_PASS plus B b1/d1 supplemental two-fixture observations accepted for prospective review. b1 remains B_ENGINEERING_STOPPED. Paid formal P1 requires a separate authorization."
+    },
+    "byJudge": {
+      "alibaba": {
+        "request": {
+          "temperature": 0,
+          "reasoningSetting": "high",
+          "maxOutputTokens": 8192,
+          "outputLimitField": "max_completion_tokens",
+          "thinkingBudget": 5120,
+          "responseFormat": "json_schema"
+        },
+        "providerDeclaredEffective": null
+      },
+      "mistral": {
+        "request": {
+          "temperature": 0,
+          "reasoningSetting": "high",
+          "maxOutputTokens": 32768,
+          "outputLimitField": "max_tokens",
+          "responseFormat": "json_schema",
+          "serviceTier": "standard_only"
+        },
+        "providerDeclaredEffective": null
+      },
+      "minimax": {
+        "request": {
+          "temperature": null,
+          "reasoningSetting": "medium",
+          "maxOutputTokens": 16384,
+          "outputLimitField": "max_completion_tokens",
+          "responseFormat": "prompt_json",
+          "reasoningSplit": true
+        },
+        "providerDeclaredEffective": {
+          "temperature": 1,
+          "source": "https://platform.minimax.cn/docs/api-reference/text-openai-api"
+        }
+      }
+    }
+  },
+  "executionConfigVersion": "pq01-official-paygo-20261203-v4",
+  "cnyConversion": {
+    "date": "2026-12-01",
+    "cnyPerEur": 7.2691,
+    "usdPerEur": 1.0907,
+    "source": "https://data.ecb.europa.eu/data/datasets/EXR/EXR.D.CNY.EUR.SP00.A"
+  },
+  "supersedesExecutionConfigVersion": "pq01-official-paygo-20261202-v3",
+  "p1Policy": {
+    "readiness": "offline-awaiting-independent-review-and-paid-authorization",
+    "sampleProvenance": "pinned-model-generated-or-authored-gold",
+    "qwenBilledOutputBound": 8202,
+    "contentRepairPerSlot": 1,
+    "http429AttemptsPerRequest": 4,
+    "resumeTransportRecoveriesPerRequest": 1
+  }
+}

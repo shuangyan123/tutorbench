@@ -1,7 +1,7 @@
 import { observedFormat, type ObservedFormat } from "./student.js";
 import { hash } from "./cards.js";
 import { executionConfigVersion, lockedModel } from "./pq01-execution.js";
-import { judgeRequestReceipt } from "./pq01-judge-contract.js";
+import { judgeBilledOutputBound, judgeParameters, judgeRequestReceipt } from "./pq01-judge-contract.js";
 import { studentRequestParametersHash } from "./student-http.js";
 import { amount, choices, id, invalid, list, localized, nullable, optional, positive, shape, str, type Reader } from "./schema.js";
 
@@ -41,7 +41,9 @@ export interface Reply {
   usage: { inputTokens: number; outputTokens: number; cacheHitTokens?: number | undefined; cacheMissTokens?: number | undefined; cacheWriteTokens?: number | undefined;
     reasoningTokens?: number | undefined; visibleOutputTokens?: number | undefined } | null;
 }
-export type Provider = ((request: Request) => Reply) & { pilot?: boolean; requestBytes?: (request: Request) => number };
+export type Provider = ((request: Request) => Reply) & { pilot?: boolean; requestBytes?: (request: Request) => number;
+  p1Rejected?: (text: string, reason: string, call: number) => void;
+  p1Reservation?: (request: Request) => { usd: number; wireSha256: string; inputBound: number; outputBound: number } };
 const httpsUrl: Reader<string> = (v, f) => /^https:\/\//u.test(str(v, f)) ? String(v) : invalid(f);
 const priceDate: Reader<string> = (v, f) => /^\d{4}-\d{2}-\d{2}$/u.test(str(v, f)) ? String(v) : invalid(f);
 const nativeTariff = shape({
@@ -60,11 +62,12 @@ export const priceSchema = shape({ version: id, models: optional(list(rate)), ca
   inputUsdPerMillion: optional(nullable(amount)), outputUsdPerMillion: optional(nullable(amount)) });
 export type Prices = ReturnType<typeof priceSchema>;
 export type Role = Request["role"];
-export type Failure = `http_${number}` | "timeout" | "overloaded" | "not_dispatched" | "content_filter" | "provider_error" | "mock_not_dispatched" | "sensitive_output" | "invalid_response" | "model_version_drift" | "budget_stop" | "unknown_cost" | "output_truncated" | "output_limit_exceeded";
+export type Failure = `http_${number}` | "timeout" | "overloaded" | "not_dispatched" | "content_filter" | "provider_error" | "mock_not_dispatched" | "sensitive_output" | "invalid_response" | "model_version_drift" | "budget_stop" | "unknown_cost" | "output_truncated" | "output_limit_exceeded" | "invalid_ballot_text";
 export interface Call {
   historyHash?: string; responseFormat?: { requested: "json_object"; observed: ObservedFormat | null };
   studentInference?: StudentInference; requestParametersHash?: string; truncated?: boolean | null;
   responseTextSha256?: string;
+  wireSha256?: string;
   pilotParameters?: { maxOutputTokens: number; temperature: number | null; reasoningSetting: "high" | "adaptive"; jsonObject: boolean } | ReturnType<typeof judgeRequestReceipt>;
   pilotRoute?: { executionConfigVersion: string; endpoint: string; region: string; auth: string; tier: string; returnedIdentityField: string };
   nativeCost?: { tariff: ReturnType<typeof nativeTariff>; amount: number; reserved: number; conversion: "fixed-reference-estimate" };
@@ -214,7 +217,8 @@ export class Session {
           continue;
         }
         if ((this.provider.pilot && pilotFatal(error.code)) ||
-            (this.journal && (pilotTransportFailure(error.code) || ["budget_stop", "unknown_cost"].includes(error.code))))
+            (this.journal && (pilotTransportFailure(error.code) || ["budget_stop", "unknown_cost"].includes(error.code))) ||
+            (this.provider.p1Reservation && !["output_truncated", "invalid_ballot_text"].includes(error.code)))
           this.stopReason = error.code;
         throw new CallError(error.code);
       }
@@ -245,7 +249,8 @@ export class Session {
     if (hitRate !== null && hitRate > input) invalid("prices.cacheHitInputUsdPerMillion");
     const bytes = this.provider.requestBytes?.(req) ?? Buffer.byteLength(JSON.stringify(req));
     const writeRate = rate && "cacheWriteUsdPerMillion" in rate ? rate.cacheWriteUsdPerMillion : undefined;
-    const reserve = callReservation(req, bytes, Math.max(input,writeRate ?? input), output);
+    const p1 = this.provider.p1Reservation?.(req);
+    const reserve = p1?.usd ?? callReservation(req, bytes, Math.max(input,writeRate ?? input), output);
     if (reserve === null) throw new CallError("unknown_cost");
     if (this.budgetStopped || this.remaining < reserve || this.remaining <= 0) {
       this.budgetStopped = true;
@@ -254,6 +259,7 @@ export class Session {
     const call: Call = { cache: cacheReceipt(hitRate, input), n: this.calls.length + 1, role: req.role, model: req.model.id, requestHash: hash(JSON.stringify(req)),
       calledAt: new Date().toISOString(), requestedModel: req.model.requestedModel, returnedModel: null, system_fingerprint: null,
       resolvedModel: null, usage: null, usd: null, finishReason: null, latencyMs: null, error: null, reservedUsd: reserve, costEstimated: true, retryDelayMs };
+    if (p1) call.wireSha256 = p1.wireSha256;
     if (req.role === "student" && req.responseFormat) {
       call.responseFormat = { requested: req.responseFormat.type, observed: null };
       if (req.historyHash) call.historyHash = req.historyHash;
@@ -317,6 +323,17 @@ export class Session {
       throw new CallError(call.error);
     }
     if (!reply || typeof reply !== "object") return fail("invalid_response");
+    if (p1) {
+      const text = reply.text;
+      const normalized = typeof text === "string" ? text.normalize("NFKC").replace(/\\u([0-9a-f]{4})/giu,
+        (_, hex: string) => String.fromCharCode(parseInt(hex, 16))) : "";
+      const privateMarker = /<\/?(?:think|thinking|analysis|reasoning|scratchpad|chain[_ -]of[_ -]thought)\b/iu;
+      if (typeof text === "string" && (sensitive(normalized) || privateMarker.test(normalized) ||
+          ["QIANWEN_CN_API_KEY", "MISTRAL_API_KEY", "MINIMAX_CN_API_KEY"].some(name => {
+            const value = process.env[name];
+            return !!value && normalized.includes(value);
+          }))) return fail("sensitive_output");
+    }
     if (reply.usage && tokens(reply.usage.inputTokens) && tokens(reply.usage.outputTokens)) {
       call.costEstimated = false;
       call.usage = { inputTokens: reply.usage.inputTokens, outputTokens: reply.usage.outputTokens };
@@ -343,6 +360,7 @@ export class Session {
       const writePremium = writeRate === undefined ? 0 : (knownWrites ? writes : misses) * Math.max(0,writeRate-input);
       const cost = (inputCost + writePremium +
         call.usage.outputTokens * output) / 1_000_000;
+      if (p1 && dollars(cost)! > reserve) return fail("output_limit_exceeded");
       call.usd = dollars(cost);
       if (call.usd !== null) {
         this.remaining = dollars(this.remaining + reserve - call.usd)!;
@@ -365,17 +383,27 @@ export class Session {
       if (typeof reply.resolvedModel === "string" && !sensitive(reply.resolvedModel)) call.resolvedModel = reply.resolvedModel;
       if (typeof reply.text === "string" && !sensitive(reply.text)) call.responseTextSha256 = hash(reply.text);
       const previous = this.calls.find(c => c !== call && c.role === req.role && c.model === req.model.id && c.system_fingerprint);
-      if (returnedDrift() || (reply.finishReason === "stop" && !call.returnedModel) ||
+      if (returnedDrift() || ((p1 || reply.finishReason === "stop") && !call.returnedModel) ||
           (call.resolvedModel && call.resolvedModel !== req.model.pinnedVersion) ||
           (req.role === "tutor" && previous?.system_fingerprint && call.system_fingerprint &&
             previous.system_fingerprint !== call.system_fingerprint)) return fail("model_version_drift");
-      if ((call.usage?.outputTokens ?? 0) > req.params.maxOutputTokens!) return fail("output_limit_exceeded");
-      if (reply.finishReason === "length") return fail("output_truncated");
+      const outputBound = p1?.outputBound ?? (req.judgeContractVersion ? judgeBilledOutputBound(req.model) : req.params.maxOutputTokens!);
+      if (p1 && (!call.usage?.inputTokens || !call.usage.outputTokens || call.usage.reasoningTokens === undefined))
+        return fail("unknown_cost");
+      const params = p1 ? judgeParameters(req.model).request : undefined;
+      if ((call.usage?.outputTokens ?? 0) > outputBound || (p1 && (call.usage!.inputTokens > p1.inputBound ||
+          (params && "thinkingBudget" in params && call.usage!.reasoningTokens! > params.thinkingBudget))))
+        return fail("output_limit_exceeded");
+        if (reply.finishReason === "length") {
+        if (p1 && reply.text) this.provider.p1Rejected?.(reply.text, "output_truncated", call.n);
+        return fail("output_truncated");
+      }
       if (reply.finishReason !== "stop" && reply.finishReason !== "content_filter") return fail("invalid_response");
     }
     if (reply.finishReason === "content_filter") return fail(returnedDrift() ? "model_version_drift" : "content_filter");
     const v6Student = req.role === "student" && !!req.responseFormat;
     const validText = typeof reply.text === "string" ? v6Student || !!reply.text.trim() : v6Student && reply.text === null;
+    if (p1 && !validText) return fail("invalid_ballot_text");
     if (!validText || typeof reply.resolvedModel !== "string" || !reply.resolvedModel.trim() ||
         typeof reply.finishReason !== "string" || !reply.finishReason.trim() || !tokens(reply.latencyMs)) return fail(returnedDrift() ? "model_version_drift" : "invalid_response");
     if ([reply.text ?? "", reply.resolvedModel, reply.finishReason].some(sensitive)) return fail("sensitive_output");

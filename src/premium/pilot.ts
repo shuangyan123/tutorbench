@@ -6,19 +6,22 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { hash, type Asset } from "./cards.js";
 import type { Conversation } from "./dialogue.js";
-import { judgeInput, judgePrompt } from "./judge.js";
+import { p1JudgePrompt, parseBallot } from "./judge.js";
 import { studentPrompt } from "./student.js";
 import { studentRequestParametersHash } from "./student-http.js";
-import { callReservation, dollars, panel, Session, sumUsd, TransportError, type Config, type Provider, type Request } from "./provider.js";
+import { dollars, panel, Session, sumUsd, TransportError, type Config, type Provider } from "./provider.js";
 import { childEnvironment } from "./child-environment.js";
 import { invalid, language, id } from "./schema.js";
-import { scoring } from "./scoring.js";
+import { ballotRejectionReason, scoring } from "./scoring.js";
 import { publish, safeJson } from "./store.js";
-import { p1JudgeProvider, pilotInputBound, pilotWireBytes } from "./pilot-http.js";
-import { approvedJudgeRequest, judgeContract, judgeContractSha256 } from "./pq01-judge-contract.js";
+import { p1JudgeProvider } from "./pilot-http.js";
+import { judgeContract, judgeContractSha256 } from "./pq01-judge-contract.js";
 import { executionConfigVersion, lockedModel, pilotPriceTable, validatePilotPrices } from "./pq01-execution.js";
 import { P1Ledger, type P1RecoveryPermit } from "./p1-ledger.js";
-import lock from "./pq01.lock.json" with { type: "json" };
+import { verifyP1Authorization } from "./p1-authorization.js";
+import { storeRejectedBallot } from "./p1-rejected.js";
+import { j6Reachability, p1Matrix, p1Reservation, summarizeP1Matrix, type P1Matrix } from "./p1-matrix.js";
+import lock from "./pq01-p1-v4.lock.json" with { type: "json" };
 
 const scorer = fileURLToPath(new URL("../../../tools/pq01/score_judges.py", import.meta.url));
 const digest = (bytes: Buffer | string) => "sha256:" + createHash("sha256").update(bytes).digest("hex");
@@ -115,7 +118,7 @@ export function pilotInputs(
     panel(config, t);
     if (t.prompt || t.params?.temperature != null || t.params?.maxOutputTokens !== 8192) invalid("pilot.tutor_setup");
   }
-  const plan = {
+  const basePlan = {
     mode: "runner",
     executionConfigVersion,
     judgeRoutes: Object.fromEntries(config.judges.map(j => [j.id, lockedModel(j)!.route!])),
@@ -125,7 +128,7 @@ export function pilotInputs(
     judges: config.judges.map((j) => j.id),
     identities: Object.fromEntries(config.judges.map((j) => [j.id, identity(j)])),
     pinnedVersions: Object.fromEntries(config.judges.map((j) => [j.id, j.pinnedVersion])),
-    promptHashes: { "zh-CN": hash(judgePrompt("zh-CN", rubric["zh-CN"])), en: hash(judgePrompt("en", rubric.en)) },
+    promptHashes: { "zh-CN": hash(p1JudgePrompt("zh-CN", rubric["zh-CN"])), en: hash(p1JudgePrompt("en", rubric.en)) },
     judgePromptsSha256: lock.judgePromptsSha256,
     goldManifestSha256: lock.goldManifestSha256,
     preregistrationSha256: lock.preregistrationSha256,
@@ -145,50 +148,17 @@ export function pilotInputs(
       id: id(g.goldId, "goldId"),
       sha: String(sha),
       lang: language(g.lang, "gold.lang"),
+      critical: (manifest.critical as string[]).includes(g.goldId),
       conversation,
     };
   });
   if (samples.length !== 46 || new Set(samples.map(g => g.id)).size !== 46) invalid("pilot.gold_count");
-  return { rubric, plan, samples, gold };
+  if (samples.filter(g => g.critical).length !== 26) invalid("pilot.gold_critical_count");
+  const matrix = p1Matrix(samples, config, asset, rubric);
+  const plan = { ...basePlan, requestMatrixSha256: hash(JSON.stringify(matrix)) };
+  return { rubric, plan, samples, gold, matrix };
 }
 type Inputs = ReturnType<typeof pilotInputs>;
-function p1InputEstimate(inputs: Inputs, config: Config, asset: Asset) {
-  const byJudge = config.judges.map(model => {
-    const rate = config.prices.models?.find(p => p.model === model.id) ?? invalid("pilot.prices");
-    const inputRate = Math.max(rate.inputUsdPerMillion, rate.cacheWriteUsdPerMillion ?? 0);
-    const rows = inputs.samples.map(g => {
-      const req: Request = {
-        role: "judge", model, system: judgePrompt(g.lang, inputs.rubric[g.lang]),
-        messages: [{ role: "user", content: judgeInput(asset, g.lang, g.conversation) }],
-        ...approvedJudgeRequest(model),
-      };
-      return {
-        goldId: g.id,
-        serializedBytes: pilotWireBytes(req),
-        inputBoundTokens: pilotInputBound(req),
-        usd: callReservation(req, 2 * pilotInputBound(req), inputRate, rate.outputUsdPerMillion),
-      };
-    });
-    const initialBallotsReservedUsd = sumUsd(rows.map(r => r.usd));
-    return {
-      judge: model.id, requests: rows.length, tariff: rate,
-      serializedBytes: rows.reduce((sum, r) => sum + r.serializedBytes, 0),
-      minRequestBytes: Math.min(...rows.map(r => r.serializedBytes)),
-      maxRequestBytes: Math.max(...rows.map(r => r.serializedBytes)),
-      inputBoundTokens: rows.reduce((sum, r) => sum + r.inputBoundTokens, 0),
-      maxSingleReservationUsd: initialBallotsReservedUsd === null ? null : Math.max(...rows.map(r => r.usd!)),
-      initialBallotsReservedUsd,
-      serializedRequestBytes: Object.fromEntries(rows.map(r => [r.goldId, r.serializedBytes])),
-    };
-  });
-  const initialBallotsReservedUsd = sumUsd(byJudge.map(r => r.initialBallotsReservedUsd));
-  return {
-    samples: inputs.samples.length, byJudge, initialBallotsReservedUsd,
-    availableBudgetUsd: config.budgetUsd,
-    headroomUsd: initialBallotsReservedUsd === null ? null : dollars(config.budgetUsd - initialBallotsReservedUsd),
-    coversInitialBallotsAtMaxOutput: initialBallotsReservedUsd !== null && initialBallotsReservedUsd <= config.budgetUsd,
-  };
-}
 export function budgetPreflight(phase: "P1" | "P2", config: Config, p1?: { inputs: Inputs; asset: Asset }) {
   const max = lock.caps[phase];
   if (config.budgetUsd <= 0 || dollars(config.budgetUsd) !== config.budgetUsd ||
@@ -196,13 +166,15 @@ export function budgetPreflight(phase: "P1" | "P2", config: Config, p1?: { input
   const perModelCalls = phase === "P1"
     ? { judge: 46, tutor: 0, student: 0 }
     : { judge: 24, tutor: 6 * 15, student: 24 * 14 };
+  const configuredOutput = (m: typeof lock.models[number]) =>
+    m.role === "judge" ? judgeContract.byJudge[m.id as keyof typeof judgeContract.byJudge].request.maxOutputTokens : lock.maxOutputTokens;
   const repairCalls = { ...perModelCalls, judge: 2 * perModelCalls.judge };
   // 每张选票至多修复一次。压力情景包含可安全重试的传输与整段重做。
   const attempts = phase === "P1"
     ? { judge: 46 * 2 * (4 + 1), tutor: 0, student: 0 }
     : { judge: 24 * 2 * 4, tutor: 6 * 15 * 3 * 4, student: 24 * 14 * 3 * 3 * 4 };
-  const allowance = (calls: typeof perModelCalls, cap: number) => lock.models.reduce(
-    (cost, m) => cost + calls[m.role as keyof typeof calls] * cap * m.output / 1e6, 0);
+  const allowance = (calls: typeof perModelCalls) => lock.models.reduce(
+    (cost, m) => cost + calls[m.role as keyof typeof calls] * configuredOutput(m) * m.output / 1e6, 0);
   // P2 对话还未生成。以两个明示的 token 情景展示用量敏感性，执行仍按逐笔预留。
   const scenario = (inputTokens: number, outputTokens: number) => dollars(lock.models.reduce(
     (cost, m) => cost + perModelCalls[m.role as keyof typeof perModelCalls] *
@@ -210,7 +182,7 @@ export function budgetPreflight(phase: "P1" | "P2", config: Config, p1?: { input
   const envelopeUsd = dollars(lock.models.reduce((cost, m) => {
     const input = Math.max(m.input, m.cacheWriteUsdPerMillion ?? 0, m.stressTariffUsd?.input ?? 0);
     const output = Math.max(m.output, m.stressTariffUsd?.output ?? 0);
-    return cost + attempts[m.role as keyof typeof attempts] * (input + lock.maxOutputTokens * output / 1e6);
+    return cost + attempts[m.role as keyof typeof attempts] * (input + configuredOutput(m) * output / 1e6);
   }, 0))!;
   return {
     phase,
@@ -219,10 +191,12 @@ export function budgetPreflight(phase: "P1" | "P2", config: Config, p1?: { input
     tariffs: pilotPriceTable().models,
     ...(phase === "P1" && p1 ? {
       planSha256: hash(planBytes(p1.inputs)),
-      serializedInitialBallots: p1InputEstimate(p1.inputs, config, p1.asset),
+      scorePlan: p1.inputs.plan,
+      requestMatrix: p1.inputs.matrix,
+      serializedInitialBallots: summarizeP1Matrix(p1.inputs.matrix, config.budgetUsd),
     } : {}),
-    outputAllowanceUsd: dollars(allowance(perModelCalls, lock.maxOutputTokens)),
-    allJudgeRepairsOutputAllowanceUsd: dollars(allowance(repairCalls, lock.maxOutputTokens)),
+    outputAllowanceUsd: dollars(allowance(perModelCalls)),
+    allJudgeRepairsOutputAllowanceUsd: dollars(allowance(repairCalls)),
     ...(phase === "P2" ? { singlePassScenarios: [
       { inputTokensPerCall: 3000, outputTokensPerCall: 1000, usd: scenario(3000, 1000) },
       { inputTokensPerCall: 8000, outputTokensPerCall: 4096, usd: scenario(8000, 4096) },
@@ -245,13 +219,11 @@ export function allowDispatch(phase: "P1" | "P2", config: Config) {
 const planBytes = (inputs: Inputs) => JSON.stringify(inputs.plan, null, 2) + "\n";
 const custody = () => join(homedir(), ".tutorbench", "pq01-p1-receipts");
 function evidenceHash(dir: string) {
-  return hash(
-    JSON.stringify(
-      readdirSync(dir)
-        .sort()
-        .map((name) => [name, fileHash(join(dir, name))]),
-    ),
-  );
+  const rejected = join(dirname(dir), "rejected-ballots");
+  const files = readdirSync(dir).sort().map(name => [name, fileHash(join(dir, name))]);
+  if (existsSync(rejected))
+    files.push(...readdirSync(rejected).sort().map(name => ["rejected-ballots/" + name, fileHash(join(rejected, name))]));
+  return hash(JSON.stringify(files));
 }
 export function calibrateJudges(
   inputs: Inputs,
@@ -259,12 +231,17 @@ export function calibrateJudges(
   asset: Asset,
   out: string,
   mock?: (sample: string) => Provider,
-  options: { resume?: boolean; topUp?: boolean; recovery?: P1RecoveryPermit } = {},
+  options: { resume?: boolean; topUp?: boolean; recovery?: P1RecoveryPermit; authorization?: string; configPath?: string } = {},
 ) {
   budgetPreflight("P1", config);
+  let authorization: ReturnType<typeof verifyP1Authorization> | undefined;
   if (!mock) {
     allowDispatch("P1", config);
-    if (options.topUp) invalid("pilot.p1_fixed_budget");
+    if (options.topUp || options.recovery) invalid("pilot.p1_fixed_budget_or_legacy_recovery");
+    if (!options.configPath) invalid("pilot.p1_authorization_scope");
+    authorization = verifyP1Authorization(options.authorization && privatePath(options.authorization),
+      privatePath(options.configPath), privatePath(out), hash(planBytes(inputs)), inputs.plan.requestMatrixSha256,
+      config.budgetUsd, !!options.resume);
   }
   privatePath(out);
   const raw = join(out, "raw"), planPath = join(out, "plan.json"), batchPath = join(raw, "batch.json");
@@ -276,24 +253,44 @@ export function calibrateJudges(
     mkdirSync(out, { mode: 0o700 });
     mkdirSync(raw, { mode: 0o700 });
     publish(planPath, planBytes(inputs));
+    if (!mock) publish(join(out, "request-matrix.json"), safeJson(inputs.matrix));
   }
+  if (!mock && (!existsSync(join(out, "request-matrix.json")) ||
+      fileHash(join(out, "request-matrix.json")) !== inputs.plan.requestMatrixSha256))
+    invalid("pilot.p1_wire_drift");
   const provenance = mock ? "synthetic" : "live";
   const { budgetUsd, ...fixedConfig } = config;
   const batchIdentity = hash(safeJson([inputs.plan, fixedConfig, provenance]));
   const ledger = new P1Ledger(out, batchIdentity, budgetUsd, !!options.resume, !!options.topUp, options.recovery);
   try {
+    if (authorization) ledger.authorize(authorization);
     let provider: Provider = p1JudgeProvider();
     const route: Provider = (req) => provider(req);
     route.pilot = true;
+    let current: P1Matrix = [];
+    if (!mock) route.p1Reservation = req => {
+      const actual = p1Reservation(req);
+      const slot = current.find(row => row.judge === req.model.id);
+      if (!slot || (actual.wireSha256 !== slot.initial.wireSha256 && actual.wireSha256 !== slot.repair.wireSha256))
+        invalid("pilot.p1_wire_drift");
+      return actual;
+    };
     route.requestBytes = (req) => provider.requestBytes?.(req) ?? 2 * Buffer.byteLength(JSON.stringify(req));
     const available = Math.max(0, dollars(budgetUsd - ledger.spentUsd)!);
     const session = new Session(route, config.prices, available, config.reserveUsd, 1, undefined, ledger);
     const emitted: [string, string][] = [];
+    const closed: { critical: boolean; validJudges: ReadonlySet<string> }[] = [];
     for (const g of inputs.samples) {
-      ledger.select(g.id);
+      const isolate = mock ? undefined : (text: string, reason: string, n: number) => storeRejectedBallot(out, n, text, reason);
+      if (isolate) route.p1Rejected = isolate;
+      ledger.select(g.id, isolate ? (text, n) => {
+        try { parseBallot(text, g.conversation, asset.card.fixedTest.studentMessage); }
+        catch (error) { return isolate(text, ballotRejectionReason(error), n); }
+      } : undefined);
+      current = inputs.matrix.filter(row => row.goldId === g.id);
       if (mock) provider = mock(g.id);
       const result = scoring(config, config.tutors[0]!, asset, g.lang, g.conversation, session, g.id, ledger.startedAt,
-        inputs.rubric[g.lang]);
+        inputs.rubric[g.lang], isolate);
       const evidence = { ...result, goldId: g.id, goldSha256: g.sha };
       const spentUsd = sumUsd(session.calls.map(c => c.usd));
       const stop = spentUsd === null ? "unknown_cost" :
@@ -311,6 +308,14 @@ export function calibrateJudges(
       if (existsSync(file) && readFileSync(file, "utf8") !== bytes) invalid("pilot.p1_ledger_evidence");
       publish(file, bytes);
       emitted.push([g.id + ".json", digest(bytes)]);
+      closed.push({ critical: g.critical, validJudges: new Set(result.perJudge.filter(j => j.output).map(j => j.judgeId)) });
+      const reachability = j6Reachability(inputs.samples, inputs.plan.judges, closed);
+      if (!mock && !reachability.reachable) {
+        const summary = { reason: "j6_unreachable", verdict: "CANNOT_CHECK", goldId: g.id, spentUsd, reachability };
+        ledger.stop(summary);
+        publish(join(out, "stop.json"), safeJson(summary));
+        invalid("pilot.j6_unreachable");
+      }
     }
     if (session.calls.length < ledger.priorCallCount) invalid("pilot.p1_ledger_incomplete");
     const batch = {
@@ -325,10 +330,10 @@ export function calibrateJudges(
     };
     const batchBytes = safeJson(batch);
     emitted.push(["batch.json", digest(batchBytes)]);
-    const signature = hash(JSON.stringify(emitted.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))));
     if (readdirSync(raw).length !== inputs.samples.length) invalid("pilot.p1_ledger_evidence");
     publish(batchPath, batchBytes);
-    if (evidenceHash(raw) !== signature) invalid("pilot.evidence_modified");
+    if (!emitted.every(([name, checksum]) => fileHash(join(raw, name)) === checksum)) invalid("pilot.evidence_modified");
+    const signature = evidenceHash(raw);
     if (!mock) {
       mkdirSync(custody(), { recursive: true, mode: 0o700 });
       writeFileSync(join(custody(), signature.slice(7)), hash(planBytes(inputs)), { flag: "wx", mode: 0o600, flush: true });
