@@ -21,13 +21,14 @@ try {
     & $Entry -VerifyOnly:$VerifyOnly -AuthorizeLive:$AuthorizeLive -Resume:$Resume
     $code=$LASTEXITCODE
 } catch {
-    # 记录调用位置和异常分类。错误正文可能包含路径、运行环境或敏感数据。
-    $name=[IO.Path]::GetFileName($_.InvocationInfo.ScriptName)
-    if ($name -cnotin 'Run-PQ01-P1.ps1','New-ProviderTask.ps1','Invoke-ProviderTask.ps1','Common.ps1','Start-ProviderTask.ps1') {
-        $name='unclassified'
+    # Keep the error body out of the receipt.
+    $record = $_
+    $scriptFile = [IO.Path]::GetFileName([string]$record.InvocationInfo.ScriptName)
+    if ($scriptFile -cnotin 'Run-PQ01-P1.ps1','New-ProviderTask.ps1','Invoke-ProviderTask.ps1','Common.ps1','Start-ProviderTask.ps1') {
+        $scriptFile='unclassified'
     }
-    $failure=[ordered]@{script=$name;line=$_.InvocationInfo.ScriptLineNumber;
-        category=$_.CategoryInfo.Category.ToString();exceptionClass=$_.Exception.GetType().Name}
+    $failure=[ordered]@{script=$scriptFile;line=$record.InvocationInfo.ScriptLineNumber;
+        category=$record.CategoryInfo.Category.ToString();exceptionClass=$record.Exception.GetType().Name}
     Write-Host 'P1 console stopped. Use the local structured diagnostic receipt.'
 } finally {
     $status=[ordered]@{stage='P1_CONSOLE_EXIT';startedUtc=$started;finishedUtc=[DateTimeOffset]::UtcNow.ToString('o');
