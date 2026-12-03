@@ -4,6 +4,7 @@ import { ResponseBodyLimitError, type HttpResponseBody } from "../transport/resp
 import { TransportError, type TransportDiagnostic } from "./provider.js";
 
 export function pilotTransportPolicy(provider: string, p1Judge = false) {
+  if (p1Judge && provider === "mistral") return { nativeHttps: true, httpMs: 1_200_000, workerMs: 1_230_000 };
   const nativeHttps = p1Judge || provider === "mistral";
   return nativeHttps ? { nativeHttps, httpMs: 600_000, workerMs: 630_000 } :
     { nativeHttps, httpMs: 120_000, workerMs: 130_000 };
