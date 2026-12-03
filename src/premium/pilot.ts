@@ -18,6 +18,7 @@ import { p1JudgeProvider } from "./pilot-http.js";
 import { judgeContract, judgeContractSha256 } from "./pq01-judge-contract.js";
 import { executionConfigVersion, lockedModel, pilotPriceTable, validatePilotPrices } from "./pq01-execution.js";
 import { P1Ledger, type P1RecoveryPermit } from "./p1-ledger.js";
+import { claimP1R1, p1R1Config, p1R1Contract, p1R1Scorer, p1R1Version, readP1R1, verifyP1R1Claim } from "./p1-r1.js";
 import { verifyP1Authorization } from "./p1-authorization.js";
 import { pilotTransportPolicy } from "./pilot-transport.js";
 import { evaluateP1Ballot, syntaxRecoveryVersion } from "./p1-syntax.js";
@@ -224,7 +225,12 @@ export function allowDispatch(phase: "P1" | "P2", config: Config) {
   if (phase === "P1" && config.budgetUsd !== lock.caps.P1) invalid("pilot.p1_fixed_budget");
 }
 const planBytes = (inputs: Inputs) => JSON.stringify(inputs.plan, null, 2) + "\n";
-const custody = () => join(homedir(), ".tutorbench", "pq01-p1-receipts");
+export function p1R1Binding(inputs: Inputs, configPath: string) {
+  const { requestMatrixSha256, modelLockSha256, judgeContractSha256, scorerSha256 } = inputs.plan;
+  return { planSha256: hash(planBytes(inputs)), matrixSha256: requestMatrixSha256, configSha256: fileHash(configPath),
+    modelLockSha256, judgeContractSha256, baseScorerSha256: scorerSha256 };
+}
+const custody = (r1 = false) => join(homedir(), ".tutorbench", r1 ? "pq01-p1-r1-receipts" : "pq01-p1-receipts");
 function evidenceHash(dir: string) {
   const files = readdirSync(dir).sort().map(name => [name, fileHash(join(dir, name))]);
   for (const directory of ["rejected-ballots", "ballot-originals", "syntax-recovery"]) {
@@ -240,9 +246,23 @@ export function calibrateJudges(
   out: string,
   mock?: (sample: string) => Provider,
   options: { resume?: boolean; topUp?: boolean; recovery?: P1RecoveryPermit; authorization?: string; configPath?: string;
-    mockFormalEvidence?: boolean } = {},
+    mockFormalEvidence?: boolean; r1?: boolean } = {},
 ) {
   budgetPreflight("P1", config);
+  privatePath(out);
+  const configSnapshot = join(out, p1R1Config);
+  if (options.r1 !== true && existsSync(join(out, p1R1Contract))) invalid("pilot.p1_r1_required");
+  if (options.r1 && (!options.resume || options.topUp || options.recovery || !options.configPath ||
+      (mock && !options.mockFormalEvidence) ||
+      fileHash(privatePath(options.configPath)) !== fileHash(configSnapshot))) invalid("pilot.p1_r1_arguments");
+  const r1 = options.r1 ? readP1R1(out, p1R1Binding(inputs, configSnapshot), true) : undefined;
+  if (!r1 && options.resume && existsSync(join(out, "stop.json")) && json(join(out, "stop.json")).reason === "http_520")
+    invalid("pilot.p1_r1_required");
+  if (r1) {
+    const target = inputs.matrix.find(row => row.goldId === r1.sample && row.judge === "mistral");
+    if (!target || target.repair.wireSha256 !== r1.wireSha256 || target.repair.usd !== r1.reservedUsd)
+      invalid("pilot.p1_r1_request");
+  }
   // 离线回归可使用正式证据链，但仍保留 synthetic 来源且不会生成托管回执。
   const formalEvidence = !mock || options.mockFormalEvidence === true;
   let authorization: ReturnType<typeof verifyP1Authorization> | undefined;
@@ -252,9 +272,8 @@ export function calibrateJudges(
     if (!options.configPath) invalid("pilot.p1_authorization_scope");
     authorization = verifyP1Authorization(options.authorization && privatePath(options.authorization),
       privatePath(options.configPath), privatePath(out), hash(planBytes(inputs)), inputs.plan.requestMatrixSha256,
-      config.budgetUsd, !!options.resume);
+      config.budgetUsd, !!options.resume, r1?.sha256);
   }
-  privatePath(out);
   const raw = join(out, "raw"), planPath = join(out, "plan.json"), batchPath = join(raw, "batch.json");
   if (options.resume) {
     if (!existsSync(planPath) || readFileSync(planPath, "utf8") !== planBytes(inputs) || existsSync(batchPath))
@@ -271,9 +290,17 @@ export function calibrateJudges(
     invalid("pilot.p1_wire_drift");
   const provenance = mock ? "synthetic" : "live";
   const { budgetUsd, ...fixedConfig } = config;
-  const batchIdentity = hash(safeJson([inputs.plan, fixedConfig, provenance]));
-  const ledger = new P1Ledger(out, batchIdentity, budgetUsd, !!options.resume, !!options.topUp, options.recovery);
+  // R1 的模拟测试读取真实历史快照，但其新增证据保持 synthetic，且无法写入托管回执。
+  const batchIdentity = hash(safeJson([inputs.plan, fixedConfig, r1 ? "live" : provenance]));
+  const ledger = new P1Ledger(out, batchIdentity, budgetUsd, !!options.resume, !!options.topUp, options.recovery, r1);
+  const stopPath = join(out, r1 ? "r1/stop.json" : "stop.json");
   try {
+    if (r1 && authorization) {
+      const { r1Sha256, effectiveAt } = authorization;
+      if (r1Sha256 !== r1.sha256 || !effectiveAt) invalid("pilot.p1_r1_authorization_scope");
+      if (dollars(budgetUsd - ledger.spentUsd)! < r1.reservedUsd) invalid("pilot.budget_stop");
+      claimP1R1(r1, { ...authorization, r1Sha256, effectiveAt });
+    }
     if (authorization) ledger.authorize(authorization);
     let provider: Provider = p1JudgeProvider();
     const route: Provider = (req) => provider(req);
@@ -324,7 +351,7 @@ export function calibrateJudges(
         const summary = { reason: stop, goldId: g.id, spentUsd };
         const n = ledger.stop(summary);
         publish(join(out, "partial-" + n + ".json"), safeJson(evidence));
-        publish(join(out, "stop.json"), safeJson(summary));
+        publish(stopPath, safeJson(summary));
         invalid("pilot." + stop);
       }
       const file = join(raw, g.id + ".json");
@@ -337,7 +364,7 @@ export function calibrateJudges(
       if (formalEvidence && !reachability.reachable) {
         const summary = { reason: "j6_unreachable", verdict: "CANNOT_CHECK", goldId: g.id, spentUsd, reachability };
         ledger.stop(summary);
-        publish(join(out, "stop.json"), safeJson(summary));
+        publish(stopPath, safeJson(summary));
         invalid("pilot.j6_unreachable");
       }
     }
@@ -351,6 +378,10 @@ export function calibrateJudges(
       costEstimated: session.calls.some(c => c.costEstimated),
       costReconciliation: session.calls.some(c => c.costEstimated) ? "pending" : "none",
       hardCapUsd: config.hardCapUsd,
+      ...(r1 && {
+        r1: { version: r1.version, contractSha256: r1.sha256, ledgerSha256: fileHash(join(out, ".p1.sqlite")),
+          grantReceipt: authorization ?? null },
+      }),
     };
     const batchBytes = safeJson(batch);
     emitted.push(["batch.json", digest(batchBytes)]);
@@ -359,8 +390,9 @@ export function calibrateJudges(
     if (!emitted.every(([name, checksum]) => fileHash(join(raw, name)) === checksum)) invalid("pilot.evidence_modified");
     const signature = evidenceHash(raw);
     if (!mock) {
-      mkdirSync(custody(), { recursive: true, mode: 0o700 });
-      writeFileSync(join(custody(), signature.slice(7)), hash(planBytes(inputs)), { flag: "wx", mode: 0o600, flush: true });
+      const receipts = custody(Boolean(r1));
+      mkdirSync(receipts, { recursive: true, mode: 0o700 });
+      writeFileSync(join(receipts, signature.slice(7)), hash(planBytes(inputs)), { flag: "wx", mode: 0o600, flush: true });
     }
     return batch;
   } finally {
@@ -378,12 +410,17 @@ export function verifyP1(inputs: Inputs, root: string) {
       !equal(batch.judgeParameters, judgeContract.byJudge)) invalid("pilot.p1_contract");
   if (readFileSync(plan, "utf8") !== planBytes(inputs) || batch.planSha256 !== hash(planBytes(inputs)))
     invalid("pilot.p1_provenance");
+  if (Boolean(batch.r1) !== existsSync(join(root, p1R1Contract))) invalid("pilot.p1_r1_evidence");
+  const r1 = batch.r1 ? readP1R1(root, p1R1Binding(inputs, join(root, p1R1Config)), false) : undefined;
+  if (r1 && (batch.r1.version !== p1R1Version || batch.r1.contractSha256 !== r1.sha256 ||
+      batch.r1.ledgerSha256 !== fileHash(join(root, ".p1.sqlite")))) invalid("pilot.p1_r1_evidence");
   const signature = evidenceHash(raw);
-  const receipt = join(custody(), signature.slice(7));
+  const receipt = join(custody(Boolean(r1)), signature.slice(7));
   if (!existsSync(receipt) || readFileSync(receipt, "utf8") !== batch.planSha256) invalid("pilot.p1_custody");
+  if (r1) verifyP1R1Claim(r1, batch.r1.grantReceipt);
   const checked = spawnSync(
     process.platform === "win32" ? "python" : "python3",
-    ["-X", "utf8", "-I", scorer, "score", inputs.gold, raw, "--plan", plan],
+    ["-X", "utf8", "-I", r1 ? fileURLToPath(p1R1Scorer) : scorer, "score", inputs.gold, raw, "--plan", plan],
     { env: childEnvironment("local"), encoding: "utf8", timeout: 60_000, maxBuffer: 4_000_000, windowsHide: true },
   );
   if (checked.status !== 0 || checked.error || evidenceHash(raw) !== signature) invalid("pilot.p1_rescore");
@@ -394,7 +431,9 @@ export function verifyP1(inputs: Inputs, root: string) {
     r.scorerSha256 !== inputs.plan.scorerSha256 ||
     r.plan?.executionConfigVersion !== executionConfigVersion || r.plan?.judgeContractVersion !== judgeContract.version || r.plan?.judgeContractSha256 !== judgeContractSha256 ||
     r.preregistrationSha256 !== lock.preregistrationSha256 ||
-    r.planSha256 !== batch.planSha256
+    r.planSha256 !== batch.planSha256 ||
+    (r1 && (r.originalVerdict !== "CANNOT_CHECK" || r.r1ScorerSha256 !== r1.scorerSha256 ||
+      !equal(r.r1, batch.r1)))
   )
     invalid("pilot.p1_result");
   return signature;

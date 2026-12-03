@@ -74,6 +74,7 @@ export interface Call {
   transportDiagnostic?: TransportDiagnostic;
   transportCause?: string;
   operatorRecovery?: { taskId: string; terminalCall: number; requestHash: string; ledgerSha256: string };
+  transportRecovery?: { originalCall: number; contractSha256: string };
   cache?: ReturnType<typeof cacheReceipt>;
   providerFinishReason?: string; costReconciliation?: "pending";
   requestedModel: string; returnedModel: string | null; system_fingerprint: string | null; calledAt: string;
