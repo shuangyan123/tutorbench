@@ -239,9 +239,12 @@ export function calibrateJudges(
   asset: Asset,
   out: string,
   mock?: (sample: string) => Provider,
-  options: { resume?: boolean; topUp?: boolean; recovery?: P1RecoveryPermit; authorization?: string; configPath?: string } = {},
+  options: { resume?: boolean; topUp?: boolean; recovery?: P1RecoveryPermit; authorization?: string; configPath?: string;
+    mockFormalEvidence?: boolean } = {},
 ) {
   budgetPreflight("P1", config);
+  // 离线回归可使用正式证据链，但仍保留 synthetic 来源且不会生成托管回执。
+  const formalEvidence = !mock || options.mockFormalEvidence === true;
   let authorization: ReturnType<typeof verifyP1Authorization> | undefined;
   if (!mock) {
     allowDispatch("P1", config);
@@ -261,9 +264,9 @@ export function calibrateJudges(
     mkdirSync(out, { mode: 0o700 });
     mkdirSync(raw, { mode: 0o700 });
     publish(planPath, planBytes(inputs));
-    if (!mock) publish(join(out, "request-matrix.json"), safeJson(inputs.matrix));
+    if (formalEvidence) publish(join(out, "request-matrix.json"), safeJson(inputs.matrix));
   }
-  if (!mock && (!existsSync(join(out, "request-matrix.json")) ||
+  if (formalEvidence && (!existsSync(join(out, "request-matrix.json")) ||
       fileHash(join(out, "request-matrix.json")) !== inputs.plan.requestMatrixSha256))
     invalid("pilot.p1_wire_drift");
   const provenance = mock ? "synthetic" : "live";
@@ -276,7 +279,7 @@ export function calibrateJudges(
     const route: Provider = (req) => provider(req);
     route.pilot = true;
     let current: P1Matrix = [];
-    if (!mock) route.p1Reservation = req => {
+    if (formalEvidence) route.p1Reservation = req => {
       const actual = p1Reservation(req);
       const slot = current.find(row => row.judge === req.model.id);
       if (!slot || (actual.wireSha256 !== slot.initial.wireSha256 && actual.wireSha256 !== slot.repair.wireSha256))
@@ -289,10 +292,10 @@ export function calibrateJudges(
     const emitted: [string, string][] = [];
     const closed: { critical: boolean; validJudges: ReadonlySet<string> }[] = [];
     for (const g of inputs.samples) {
-      const isolate = mock ? undefined : (text: string, reason: string, n: number) => storeRejectedBallot(out, n, text, reason);
+      const isolate = formalEvidence ? (text: string, reason: string, n: number) => storeRejectedBallot(out, n, text, reason) : undefined;
       if (isolate) route.p1Rejected = isolate;
       const checked = new Map<number, ReturnType<P1BallotReader>>();
-      const inspectBallot: P1BallotReader | undefined = mock ? undefined : (text, n) => {
+      const inspectBallot: P1BallotReader | undefined = formalEvidence ? (text, n) => {
         const saved = checked.get(n);
         if (saved) return saved;
         storeOriginalBallot(out, n, text);
@@ -303,7 +306,7 @@ export function calibrateJudges(
         const result = { outcome, ...(syntaxRecovery ? { syntaxRecovery } : {}) };
         checked.set(n, result);
         return result;
-      };
+      } : undefined;
       ledger.select(g.id, isolate && inspectBallot ? (text, n) => {
         const { outcome } = inspectBallot(text, n);
         return outcome.kind === "rejected" ? isolate(text, ballotRejectionReason(outcome.error), n) : undefined;
@@ -331,7 +334,7 @@ export function calibrateJudges(
       emitted.push([g.id + ".json", digest(bytes)]);
       closed.push({ critical: g.critical, validJudges: new Set(result.perJudge.filter(j => j.output).map(j => j.judgeId)) });
       const reachability = j6Reachability(inputs.samples, inputs.plan.judges, closed);
-      if (!mock && !reachability.reachable) {
+      if (formalEvidence && !reachability.reachable) {
         const summary = { reason: "j6_unreachable", verdict: "CANNOT_CHECK", goldId: g.id, spentUsd, reachability };
         ledger.stop(summary);
         publish(join(out, "stop.json"), safeJson(summary));
