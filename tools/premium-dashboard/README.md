@@ -12,7 +12,7 @@ The folder keeps its old name, `tools/premium-dashboard/`, so links and scripts 
 Open `index.html` in a browser. No server and no build step are needed; it also works from `file://`.
 
 - **Open runs folder** picks a runs folder (for example `runs/premium/`). You can also drag the folder onto the page. A folder that holds several runs folders side by side opens them all: each diagnostic batch keeps a ledger of its own, so comparing two of them takes two runs folders. A runs folder is any folder with `records/`, `batches/` or `index.jsonl`; one inside another (an earlier snapshot) is not read, and each `index.jsonl` is checked only against the records of its own folder.
-- **Load synthetic sample** shows the bundled sample in `sample/sample-data.js`.
+- **Load synthetic sample** shows the bundled sample in `sample/sample-data.js`, and for the Quota view `sample/quota-sample.js`.
 
 The files are read inside the browser tab. Nothing is uploaded, and the page makes no network requests (its Content-Security-Policy allows none).
 
@@ -22,7 +22,7 @@ The address keeps what is on screen: the view, then the filters, the A and B pic
 
 ## What the page shows
 
-The page has up to six views. The filters (judge configuration, batch, language, card versions) sit at the right end of the view bar.
+The page has up to seven views. The filters (judge configuration, batch, language, card versions) sit at the right end of the view bar.
 
 - **Overview** has five plates:
   - *Plate I, Rule-based outcomes by tutor*, has one row per tutor: a letter, the name, the formal pass rate, then one specimen per conversation. Counted specimens come first (good, flawed, fail). After a small gap come the ones that still need review; they stand on a dashed ground and are not counted. The hairline under each rate is its 95% range (Wilson score interval): when two tutors' lines overlap a lot, the gap between them may be luck.
@@ -35,6 +35,7 @@ The page has up to six views. The filters (judge configuration, batch, language,
 - **Calibration** appears when a calibration batch (full or probe) is loaded. It is described below. With two or more calibration or probe batches loaded, Compare also holds the **calibration comparison**, described below.
 - **Probes** appears when a single-step probe batch (`kind: "calibration-probe"`) is loaded. It is described below.
 - **All conversations** is the full list, with state tabs and the run drawer. The drawer shows the conversation's own specimen, large; clicking a leaf scrolls to that tutor turn. Tabs for superseded and calibration runs appear when such runs are loaded. A toggle keeps only the runs with a transport error.
+- **Quota** shows how much each API provider probably has left, where the money went and how readings matched the estimate. It is described below.
 - **Run checks** shows judge disagreement, how far each pair of judges agree (below), and the batches. A batch's spend is the runner's price-table estimate. The row also shows the hard cap, any budget top-up, and each reconciled provider invoice with its difference from the estimate. It lists each tutor's own prompt (name, version, start of its hash) and any parameters other than the defaults. When a model-version drift stops a batch and the same call also used up the budget, the drift is the status and the financial stop (`budgetStopReason`) is shown under it. Each batch also has a **calls** block (record schema v4 and later), described below.
 
 ### How to read a specimen
@@ -145,6 +146,59 @@ A probe batch replays a fixed history prefix, the same in every repeat, and has 
 - *Plate II* is the selected probe: what the target message should do in each language (from the probe expectations), the fixed prefix line by line with Chinese beside English, and each repeat's target message, Chinese beside English. Each target message is shown as four parts: the **raw output** the model returned, the **model's words** and the events it reported (events the runner dropped are struck through), what the **runner injected** (the fixed sentence and the events it added), and the **final message** the conversation kept, with its stage and events. Above them: the checker's result, the observed format, replies sent back before it, discarded attempts, and the review items with their decisions. Each opens the full record in the drawer.
 
 The prefix hash is checked the way the runner makes it: SHA-256 of the prefix lines as JSON, without the line numbers the runner adds.
+
+## Quota
+
+The **Quota** view shows how much each provider the evaluation pays probably has left (DeepSeek, OpenAI, Gemini, Anthropic, GLM, Qwen, Mistral, MiniMax), so that a batch does not stop half-way for lack of credit. It reads `runs/quota/` when the runs folder is opened, or a `quota/` folder opened on its own. `runs/` is git-ignored, so no amount ever reaches the repository. The page holds amounts only: it never reads a key, and the runner is not stopped by anything here; the reminders live on the page.
+
+Only some providers report a balance through an API, so the balance is worked out: **the last reading, plus top-ups since, minus spend since**. Spend is the runner's own cost of every call (the price table, in dollars), taken from the records; a call's provider is its tutor's, student's or judge's. Where the fetch script reads a provider's official daily cost (OpenAI and Anthropic, with an admin key), a day's official figure above that day's receipts is booked as spend outside the evaluation, and a day that had not ended when the snapshot was taken does not count. When a new reading comes in, the estimate gives way to it and the gap is listed under Reconciliation.
+
+- *Plate I, What is left*: a total row, then one row per provider, least left first. The large figure is the share left: 100% is the balance right after the last top-up, or the first reading when no top-up is recorded. A reading that comes in more than 20% of the 100% amount (and at least $1) above the estimate is taken as a top-up that was not written down, and 100% restarts there. Beside it: dollars left of the 100% amount, how old the last reading or top-up is, and a water line for the last 21 days (dots are readings, the dashed line is the estimate as spend comes off, a vertical rise is a top-up, the dotted line is 20%). A provider under 20% is underlined in amber, under 10% red; a reading older than 7 days and prepaid credit that expires within 30 days are named. The same reminders sit in a banner over every view.
+- *Plate II, Where it went*: spend by role (tutors, simulated student, judges, outside the evaluation), then a table of batches by provider, each provider counted from its own 100% point. Two rows follow the batches: outside the evaluation, and reading gaps (where readings came in below the estimate, the spend the receipts missed). The total row is 100% minus the estimate now, so each column adds up exactly. A provider with no reading counts from its first call. Hovering a cell splits it by role.
+- *Plate III, Reconciliation*: each reading against the estimate at that moment, newest first. A gap over 5% of the provider's 100% amount is marked: below the estimate usually means use outside the evaluation (trying models by hand, voice-over) or prices set too low; above it, prices set too high (DeepSeek's off-peak discount is not modelled); far above, an unrecorded top-up.
+
+Every amount is shown in dollars. CNY and EUR are converted at the ECB reference rate the runner uses (`cnyConversion` in the pq01 lock, 2026-12-01); hovering shows the console's own currency.
+
+### ledger.csv
+
+Readings and top-ups by hand, one per line, in `runs/quota/ledger.csv`. Excel and Notepad both work. Lines starting with `#` are comments.
+
+```csv
+at,provider,kind,amount,currency,expires,note
+2026-12-04 16:30,zhipu,balance,100.00,CNY,,copied from the console
+2026-12-04 16:32,gemini,balance,20.00,USD,,
+2026-12-05 09:10,gemini,topup,10.00,USD,2027-12-05,prepaid credit lapses after 12 months
+```
+
+- `at`: when the balance was read or the top-up made. A time with no zone is Beijing time (+08:00); `2026/12/4 9:05` also reads.
+- `provider`: `deepseek`, `openai`, `gemini`, `anthropic`, `zhipu`, `qwen`, `mistral` or `minimax`. The runner's names (`google`, `alibaba`), `glm`, and 智谱 and 千问 also read. The page shows every provider by its English name, Zhipu's as GLM.
+- `kind`: `balance` (a reading) or `topup`. Copying the balance again after a top-up is enough; then do not write the top-up as well.
+- `amount`, `currency`: as the console shows them, `USD`, `CNY` or `EUR`.
+- `expires` (optional, top-ups): when prepaid credit lapses. The page names it 30 days ahead.
+
+A line that cannot be read is skipped and named in the list of problems found while loading; nothing is guessed.
+
+### Snapshots (`quota-snapshot/1`)
+
+The fetch script writes one file per run into `runs/quota/snapshots/`, named by its time (for example `2026-12-04T08-30-00Z.json`). The page reads these fields and ignores any other:
+
+```json
+{
+  "schema": "quota-snapshot/1",
+  "fetchedAt": "2026-12-04T08:30:00Z",
+  "providers": [
+    { "provider": "deepseek", "kind": "balance", "ok": true, "currency": "CNY", "total": "110.00", "granted": "10.00", "toppedUp": "100.00" },
+    { "provider": "openai", "kind": "cost", "ok": true, "currency": "USD", "days": [{ "date": "2026-12-03", "amount": "1.23" }] },
+    { "provider": "anthropic", "kind": "cost", "ok": false, "error": "no_admin_key" }
+  ]
+}
+```
+
+- `fetchedAt` is ISO 8601 with a zone. A balance counts as a reading taken at that moment.
+- Amounts are decimal strings, so no rounding creeps in. `granted` and `toppedUp` are optional (DeepSeek reports both).
+- `days` are UTC days. List every day of the range, zero days included. A later snapshot's figure for a day replaces an earlier one's.
+- A provider that could not be read has `"ok": false` and a short `error` code: `no_admin_key`, `not_logged_in`, `unauthorized`, `timeout`, or another short word. One provider failing never stops the others.
+- Aggregates only: never a key, request header, account, organisation or project id, or a raw response.
 
 ## The run drawer
 
@@ -267,10 +321,13 @@ The page reports instead of trusting:
 | `index.html` | Page and styles |
 | `model.js` | Pure data model (no DOM). The page loads it as a script and the tests import it. |
 | `pack.js` | SHA-256, CRC-32, a stored zip writer and CSV for the review pack. Pure, no DOM; also imported by the tests. |
+| `quota.js` | The quota arithmetic: reading `ledger.csv` and snapshots, receipts from the records, the balance now and reconciliation. Pure, no DOM. |
 | `app.js` | Rendering, filters, the run drawer, folder loading. Text goes in through `textContent` only. |
 | `model.test.mjs` | Node tests for the model, run by `npm test` |
+| `quota.test.mjs` | Node tests for the quota arithmetic, run by `npm test` |
 | `sample/generate-sample.mjs` | Builds the synthetic sample with the premium runner in offline replay |
 | `sample/sample-data.js` | The generated sample. Do not edit by hand. |
+| `sample/quota-sample.js` | Synthetic quota data (ledger, two snapshots, batch spend) for the Quota view, with its clock fixed so every reminder shows. Hand-written. |
 
 ## The synthetic sample
 
