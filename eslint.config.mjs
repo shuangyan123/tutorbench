@@ -45,6 +45,7 @@ export default tseslint.config(
       sourceType: "script",
       globals: {
         Blob: "readonly",
+        clearTimeout: "readonly",
         document: "readonly",
         history: "readonly",
         localStorage: "readonly",

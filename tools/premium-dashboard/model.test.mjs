@@ -1384,3 +1384,114 @@ test("links: the view and its state in the address, read back with only known ke
   assert.equal(M.runLink(probe), "#probes?probe=" + probe.batchId + "&run=" + probe.runId);
   assert.equal(M.runLink(ev), "#runs?batch=" + ev.batchId + "&run=" + ev.runId);
 });
+
+// ---------- time line, search and notes ----------
+test("time line: calls by their recorded start with the wait before a retry; end to end when a start is missing", () => {
+  const call = (n, role, at, latencyMs, extra = {}) => ({ n, role, model: role, calledAt: at, latencyMs, retryDelayMs: 0, error: null, usd: 0.001, usage: { outputTokens: 10 }, ...extra });
+  const timed = record({ runId: "t", scorings: [scoring()] });
+  timed.calls = [call(2, "student", "2026-11-24T10:00:02.000Z", 500), call(1, "tutor", "2026-11-24T10:00:00.000Z", 1500),
+    call(3, "student", "2026-11-24T10:00:05.000Z", null, { error: "timeout" }), call(4, "student", "2026-11-24T10:00:08.000Z", 700, { retryDelayMs: 1500 }),
+    // Twenty minutes later: a new group, so the gap does not squash the rest.
+    call(5, "judge", "2026-11-24T10:20:00.000Z", 400)];
+  const tl = M.timeline(timed);
+  assert.equal(tl.estimated, false);
+  assert.equal(tl.groups.length, 2);
+  const [g, later] = tl.groups;
+  assert.deepEqual(g.calls.map(c => [c.n, c.start, c.wait, c.latency]), [[1, 0, 0, 1500], [2, 2000, 0, 500], [3, 5000, 0, null], [4, 8000, 1500, 700]]);
+  assert.equal(g.span, 8700);
+  assert.equal(g.startedAt, "2026-11-24T10:00:00.000Z");
+  assert.equal(later.afterMs, 20 * 60 * 1000 - 8700);
+  assert.deepEqual(later.calls.map(c => [c.n, c.start]), [[5, 0]]);
+  assert.deepEqual(tl.byRole.student, { calls: 3, latency: 1200, unknown: 1, wait: 1500, errors: 1 });
+  assert.deepEqual([tl.calls, tl.wait, tl.latency], [5, 1500, 3100]);
+  // Without calledAt: end to end in call order, each wait first. A rescoring is a group of its own.
+  const plain = record({ runId: "p", scorings: [scoring(), scoring({ id: "s2" })] });
+  plain.calls = [call(1, "tutor", undefined, 1000), call(2, "student", undefined, 400, { retryDelayMs: 600 }), call(3, "judge", undefined, null)];
+  plain.scorings[1].calls = [call(1, "judge", undefined, 300), call(2, "judge", undefined, 200)];
+  const tp = M.timeline(plain);
+  assert.equal(tp.estimated, true);
+  assert.deepEqual(tp.groups.map(x => [x.scoringId, x.timed, x.span]), [[null, false, 2000], ["s2", false, 500]]);
+  assert.deepEqual(tp.groups[0].calls.map(c => [c.start, c.wait, c.latency]), [[0, 0, 1000], [1600, 600, 400], [2000, 0, null]]);
+  assert.deepEqual(M.timeline(record({ runId: "none" })).groups, []);
+  // The sample: every call of every record is placed once.
+  for (const r of SAMPLE.records) {
+    const x = M.timeline(r);
+    assert.equal(x.calls, (r.calls || []).length + (r.scorings || []).slice(1).reduce((n, s) => n + (s.calls || []).length, 0));
+    for (const grp of x.groups) for (const c of grp.calls) assert.ok(c.start >= 0 && c.start - c.wait >= 0 && (c.latency == null || c.start + c.latency <= grp.span));
+  }
+});
+
+test("search: words, quoted phrases, key:value filters and exclusions, case ignored", () => {
+  const q = M.parseQuery('card:Fractions lang:EN "Bigger 4" -leak foo:bar state:fail role:student -tutor:atlas');
+  assert.deepEqual(q.text, [{ value: "bigger 4", neg: false }, { value: "leak", neg: true }, { value: "foo:bar", neg: false }]);
+  assert.deepEqual(q.filters, [{ key: "card", value: "fractions", neg: false }, { key: "lang", value: "en", neg: false }, { key: "state", value: "fail", neg: false },
+    { key: "role", value: "student", neg: false }, { key: "tutor", value: "atlas", neg: true }]);
+  assert.equal(M.parseQuery("  ").empty, true);
+  assert.equal(M.parseQuery('""').empty, true);
+  const r = record({ runId: "run-abc123", card: { id: "fractions-1", lang: "zh-CN" }, tutor: { label: "Birch" },
+    transcript: [{ i: 1, role: "student", text: "Which is BIGGER?", fixed: true }, { i: 2, role: "tutor", text: "Why might a bigger number mean a smaller piece?", turn: 1 },
+      { i: 3, role: "student", text: "oh, the pieces get smaller", state: { stage: 2, events: [], end: false } }] });
+  const run = (text, info) => M.matchRun(M.parseQuery(text), r, info || { state: ["good", "scored"], reasons: [] });
+  assert.equal(run("").ok, true);
+  assert.equal(run("card:fractions lang:zh tutor:birch run:abc").ok, true);
+  assert.equal(run("lang:en").ok, false);
+  assert.equal(run("-tutor:birch").ok, false);
+  assert.equal(run("state:good").ok, true);
+  assert.equal(run("state:scored").ok, true);
+  assert.equal(run("state:fail").ok, false);
+  assert.equal(run("reason:leak", { reasons: ["leak"] }).ok, true);
+  assert.equal(run("has:note").ok, false);
+  assert.equal(run("has:note", { hasNote: true }).ok, true);
+  // Every word must be found somewhere; a minus word must be found nowhere.
+  assert.equal(run("bigger pieces").ok, true);
+  assert.equal(run("bigger -pieces").ok, false);
+  assert.equal(run('"smaller piece"').ok, true);
+  assert.equal(run('"piece smaller"').ok, false);
+  // Hits: what a model wrote first, then the card's fixed lines.
+  assert.deepEqual(run("bigger").hits.map(h => [h.role, h.turn ?? h.n, h.fixed]), [["tutor", 1, false], ["student", 1, true]]);
+  assert.deepEqual(run("bigger role:student").hits.map(h => h.n), [1]);
+  assert.equal(run("why role:student").ok, false);
+  assert.equal(run("pieces -role:tutor").ok, true);
+  // Replies sent back are searched too, and marked as such.
+  const withDraft = { ...r, attempts: [{ attempt: 1, status: "kept", transcript: r.transcript, rejected: [{ studentMessage: 2, text: "{\"message\":\"I give up on this\"}", reasons: ["too_long"], call: 7 }] }] };
+  const hit = M.matchRun(M.parseQuery("give up"), withDraft, {}).hits[0];
+  assert.deepEqual([hit.draft, hit.n], [true, 2]);
+  assert.deepEqual(M.hitRanges("Bigger is bigger, BIGGER", M.parseQuery("bigger")), [[0, 6], [10, 16], [18, 24]]);
+  assert.deepEqual(M.hitRanges("abcabc", M.parseQuery("abc bca")), [[0, 6]], "overlapping hits merge");
+  assert.deepEqual(M.hitRanges("abc", M.parseQuery("-abc")), []);
+  // The search lives in the address too.
+  assert.ok(M.VIEW_KEYS.includes("q"));
+  assert.equal(M.decodeViewState("#" + M.encodeViewState("runs", { q: 'card:x "two words"' })).params.q, 'card:x "two words"');
+});
+
+test("notes: well-formed notes only, merged by id with the newer kept, and written into notes.csv", () => {
+  const note = (over = {}) => ({ id: "n1", runId: "run-1", batchId: "b1", attempt: 1, role: "student", n: 2, turn: null, quote: "", text: "misread the fraction", at: "2026-12-04T10:00:00.000Z", ...over });
+  assert.deepEqual(M.cleanNote(note()), note());
+  assert.equal(M.cleanNote(note({ text: "", quote: "" })), null, "an empty note is no note");
+  assert.equal(M.cleanNote(note({ role: "judge" })), null);
+  assert.equal(M.cleanNote(note({ n: null })), null, "a student note names its message");
+  assert.equal(M.cleanNote(note({ role: "tutor", n: null, turn: 3 })).turn, 3);
+  assert.equal(M.cleanNote(note({ at: "yesterday" })), null);
+  assert.equal(M.cleanNote(note({ text: "", quote: "the words" })).quote, "the words");
+  const file = { schema: M.NOTES_SCHEMA, schemaVersion: 1, notes: [note(), note({ id: "bad", runId: 5 }), "x"] };
+  assert.deepEqual(M.readNotes(file), { notes: [note()], dropped: 2 });
+  assert.deepEqual(M.readNotes([note()]).notes.length, 1);
+  assert.deepEqual(M.readNotes(null), { notes: [], dropped: 0 });
+  const merged = M.mergeNotes([note(), note({ id: "n2", at: "2026-12-04T09:00:00.000Z" })], [note({ text: "newer", at: "2026-12-04T11:00:00.000Z" }), note({ id: "n2", text: "older", at: "2026-12-04T08:00:00.000Z" })]);
+  assert.deepEqual(merged.map(x => [x.id, x.text]), [["n2", "misread the fraction"], ["n1", "newer"]]);
+  const out = M.notesFile(merged, "2026-12-04T12:00:00.000Z");
+  assert.equal(out.schema, "tutorbench.observatory-notes");
+  assert.deepEqual(Object.keys(out.notes[0]), M.NOTE_FIELDS);
+  assert.deepEqual(M.readNotes(JSON.parse(JSON.stringify(out))).notes, merged, "a file written here reads back the same");
+  // notes.csv: only the batch's records, each note with its message and the link that opens it.
+  const d = full(), rec = d.runs.find(r => r.batchId === CAL), other = d.runs.find(r => r.batchId !== CAL);
+  const notes = [note({ runId: rec.runId, batchId: CAL }), note({ id: "t", runId: rec.runId, role: "tutor", n: null, turn: 1, text: "good probe" }), note({ id: "o", runId: other.runId })];
+  const rows = M.noteRows(d, CAL, notes);
+  assert.equal(rows.length, 2);
+  for (const row of rows) assert.deepEqual(Object.keys(row), M.NOTE_COLUMNS);
+  const s = rows.find(x => x.role === "student"), tr = rows.find(x => x.role === "tutor");
+  assert.equal(s.observatory_link, "#calibration?calib=" + CAL + "&run=" + rec.runId + "&attempt=1&msg=2");
+  assert.equal(tr.observatory_link, "#calibration?calib=" + CAL + "&run=" + rec.runId + "&attempt=1");
+  assert.deepEqual([s.student_message, s.tutor_turn, tr.student_message, tr.tutor_turn], [2, "", "", 1]);
+  assert.equal(M.noteRows(d, CAL, []).length, 0);
+});
