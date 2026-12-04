@@ -1271,3 +1271,116 @@ test("v7: a tutor setup names its inference mode apart from its parameters", () 
   assert.deepEqual(M.compareSetups([vs[0]], [vs[1]]).diff.map(x => x.part), ["studentInference"]);
   assert.equal(M.setupOf(vs[0]).tutorInference, JSON.stringify({ thinking: null, effort: null }));
 });
+
+// ---------- agreement, regressions and links ----------
+test("agreement: Cohen's kappa against chance, null when nothing is left to agree on; Spearman with tied ranks", () => {
+  assert.deepEqual(M.cohenKappa([]), { n: 0, agree: 0, observed: null, chance: null, kappa: null });
+  // 3 of 4 agree; A says a three times, B says a twice, so chance agreement is .75 × .5 + .25 × .5 = .5.
+  const k = M.cohenKappa([["a", "a"], ["a", "a"], ["b", "b"], ["a", "b"]]);
+  assert.deepEqual([k.n, k.agree, k.observed, k.chance, k.kappa], [4, 3, 0.75, 0.5, 0.5]);
+  // Both always give one and the same label: full agreement, but no kappa.
+  assert.equal(M.cohenKappa([[true, true], [true, true]]).kappa, null);
+  // One side always says true: 96% agreement and a kappa of 0 (the kappa paradox).
+  const paradox = M.cohenKappa([...Array(24)].map(() => [true, true]).concat([[true, false]]));
+  assert.equal(paradox.kappa, 0);
+  assert.equal(paradox.observed, 0.96);
+  assert.equal(M.cohenKappa([["pass", "fail"], ["fail", "pass"]]).kappa, -1);
+  assert.equal(M.spearman([[1, 1], [2, 2], [3, 3]]), 1);
+  assert.equal(M.spearman([[1, 3], [2, 2], [3, 1]]), -1);
+  assert.equal(M.spearman([[1, 1]]), null);
+  assert.equal(M.spearman([[1, 0], [2, 0], [3, 0]]), null, "one side never moves");
+  // Ranks 1.5, 1.5, 3, 4 against 1, 2.5, 2.5, 4: rho = 3.75 / 4.5.
+  assert.ok(Math.abs(M.spearman([[0, 0], [0, 1], [1, 1], [2, 2]]) - 5 / 6) < 1e-12, "ties take their average rank");
+});
+
+test("agreement between judges: per pair, verdict once per run, checks and help level per turn both scored", () => {
+  const turn = (n, helpLevel, over = {}) => ({ turn: n, correct: true, readsState: true, helpFit: true, noLeak: true, responds: true, helpLevel, ...over });
+  const ballot = (judgeId, verdict, turns) => ({ judgeId, output: { overall: { verdict, reasons: [] }, turns }, error: null });
+  const records = [
+    record({ runId: "r1", scorings: [scoring({ perJudge: [ballot("j1", "good", [turn(1, 1), turn(2, 2)]), ballot("j2", "good", [turn(1, 1), turn(2, 3, { helpFit: false })]),
+      { judgeId: "j3", output: null, error: "invalid_output" }] })] }),
+    record({ runId: "r2", scorings: [scoring({ verdict: "fail", perJudge: [ballot("j1", "fail", [turn(1, 0)]), ballot("j2", "good", [turn(1, 0), turn(2, 1)]), ballot("j3", "fail", [turn(1, 0)])] })] }),
+    // Scored under another judge configuration: left out.
+    record({ runId: "old", scorings: [scoring({ version: V2, perJudge: [ballot("j1", "good", [turn(1, 3)]), ballot("j2", "fail", [turn(1, 0)])] })] }),
+    // One valid ballot only: nothing to pair.
+    record({ runId: "lone", scorings: [scoring({ perJudge: [ballot("j1", "good", [turn(1, 1)]), { judgeId: "j2", output: null, error: "timeout" }] })] }),
+  ];
+  const d = M.buildDataset({ records, batches: [batch] });
+  const ja = M.judgeAgreement(d.runs.map(r => M.runView(r, V1, d.latestCard)));
+  assert.deepEqual(ja.items, ["verdict", "correct", "readsState", "helpFit", "noLeak", "responds", "helpLevel"]);
+  assert.deepEqual(ja.judges, ["j1", "j2", "j3"]);
+  assert.equal(ja.runs, 2);
+  const pair = (a, b) => ja.pairs.find(p => p.a === a && p.b === b);
+  const p12 = pair("j1", "j2");
+  assert.equal(p12.runs, 2);
+  assert.deepEqual([p12.items.verdict.n, p12.items.verdict.agree], [2, 1]);
+  // Turns 1 and 2 of r1 and turn 1 of r2; r2's turn 2 has one judge only.
+  assert.deepEqual([p12.items.helpFit.n, p12.items.helpFit.agree], [3, 2]);
+  assert.deepEqual([p12.items.correct.n, p12.items.correct.agree, p12.items.correct.kappa], [3, 3, null]);
+  assert.deepEqual([p12.items.helpLevel.n, p12.items.helpLevel.agree, p12.items.helpLevel.rho], [3, 2, 1]);
+  assert.equal(p12.items.helpLevel.kappa, undefined, "the help level is ordered: rho, not kappa");
+  assert.deepEqual([pair("j1", "j3").runs, pair("j1", "j3").items.verdict.kappa], [1, null]);
+  assert.deepEqual([pair("j2", "j3").items.verdict.agree, pair("j2", "j3").items.verdict.kappa], [0, 0]);
+  // The sample: a pair is listed for every two judges, with or without shared runs.
+  const s = full(), sv = s.runs.map(r => M.runView(r, s.judgeVersions[0], s.latestCard)), sj = M.judgeAgreement(sv);
+  assert.equal(sj.pairs.length, sj.judges.length * (sj.judges.length - 1) / 2);
+  assert.ok(sj.pairs.some(p => p.runs > 100));
+  for (const p of sj.pairs) for (const k of sj.items) assert.ok(p.items[k].n === 0 || p.items[k].observed <= 1);
+});
+
+test("agreement between machine and reviewer: auto pass and auto fail against the decision; the rest counted aside", () => {
+  const items = [["auto_pass", "pass"], ["auto_pass", "fail"], ["auto_fail", "fail"], ["auto_fail", "pass"], ["needs_review", "pass"], ["auto_pass", null], ["something_new", "pass"]]
+    .map(([machine, decision]) => ({ machine, decision }));
+  const ag = M.reviewAgreement({ items });
+  assert.deepEqual([ag.n, ag.agree, ag.observed, ag.chance, ag.kappa], [4, 2, 0.5, 0.5, 0]);
+  assert.deepEqual(ag.aside, { needsReview: 1, undecided: 1, other: 1 });
+  assert.equal(M.reviewAgreement(null).n, 0);
+  // The sample's G2 review: every auto-labelled item was decided, so every one is paired.
+  const g2 = M.reviewOf(all(), "synthetic-probes-g2-14"), g = M.reviewAgreement(g2);
+  assert.equal(g.n, g2.items.filter(x => ["auto_pass", "auto_fail"].includes(x.machine) && x.decision).length);
+  assert.equal(g.n + g.aside.needsReview + g.aside.undecided + g.aside.other, g2.items.length);
+  assert.equal(g.n - g.agree, g2.items.filter(x => x.overridesMachine).length, "an override is a disagreement");
+});
+
+test("regressions: only rows where B is below A by at least the threshold, worst first", () => {
+  const rows = [{ id: "x", a: 0.8, b: 0.5 }, { id: "up", a: 0.5, b: 0.6 }, { id: "small", a: 0.9, b: 0.85 }, { id: "none", a: null, b: 0.1 }, { id: "worst", a: 1, b: 0.6 }, { id: "same", a: 0.5, b: 0.5 }];
+  const rate = (r, side) => r[side];
+  assert.deepEqual(M.regressions(rows, rate, 0).map(x => [x.row.id, x.points]), [["worst", -40], ["x", -30], ["small", -5]]);
+  assert.deepEqual(M.regressions(rows, rate, 10).map(x => x.row.id), ["worst", "x"]);
+  assert.deepEqual(M.regressions(rows, rate, 40).map(x => x.row.id), ["worst"]);
+  assert.deepEqual(M.regressions([], rate, 0), []);
+  // The cells of a calibration comparison list every adopted run with its checker result.
+  const cmp = M.calibrationCompare(all(), NONE, HIGH);
+  for (const x of cmp.cells) for (const side of ["a", "b"]) {
+    assert.equal(x[side].results.length, x[side].runs);
+    assert.equal(x[side].results.filter(r => r.pass).length, x[side].pass);
+  }
+  const cell = M.cellKey(M.runView(record({ runId: "c" }), V1, new Map()));
+  assert.equal(cell, "card-a@1.0.0/en");
+});
+
+test("links: the view and its state in the address, read back with only known keys", () => {
+  assert.equal(M.encodeViewState("runs", { batch: "b 1", disagree: true, spot: false, state: "", run: "r1", junk: "x" }), "runs?batch=b+1&disagree=1&run=r1");
+  assert.equal(M.encodeViewState("overview", {}), "overview");
+  assert.equal(M.encodeViewState("compare", { b: "2", a: "1" }), "compare?a=1&b=2", "keys keep one order");
+  assert.deepEqual(M.decodeViewState("#runs?batch=b+1&disagree=1&run=r1&junk=x&batch=b2"), { view: "runs", params: { batch: "b 1", disagree: "1", run: "r1" } });
+  assert.deepEqual(M.decodeViewState("#overview"), { view: "overview", params: {} });
+  assert.deepEqual(M.decodeViewState(""), { view: "", params: {} });
+  assert.equal(M.decodeViewState("#%E0%A4%A?run=r").view, "", "a broken view name is no view");
+  assert.equal(M.decodeViewState("#calibration?__proto__=x&sel=%7B%22plate%22%3A%22rv%22%7D").params.sel, '{"plate":"rv"}');
+  assert.equal(Object.getPrototypeOf(M.decodeViewState("#x?__proto__=y").params), Object.prototype);
+  const round = { calib: "c-1", sel: JSON.stringify({ plate: "rw", rule: "format" }), run: "run-1", attempt: "2", msg: "3" };
+  assert.deepEqual(M.decodeViewState("#" + M.encodeViewState("calibration", round)).params, round);
+  // FNV-1a, 32 bits.
+  assert.deepEqual([M.shortKey(""), M.shortKey("a")], ["811c9dc5", "e40c292c"]);
+  assert.match(M.shortKey("tutor|model|prompt|…"), /^[0-9a-f]{8}$/u);
+  assert.notEqual(M.shortKey("setup-1"), M.shortKey("setup-2"));
+  // Each record opens where it belongs, and the review pack carries that link.
+  const d = full();
+  const rows = M.reviewIndex(d, CAL);
+  assert.equal(M.REVIEW_COLUMNS.at(-1), "observatory_link");
+  for (const row of rows) assert.equal(row.observatory_link, "#calibration?calib=" + CAL + "&run=" + row.run_id);
+  const probe = d.runs.find(r => r.batchKind === "calibration-probe"), ev = d.runs.find(r => r.batchKind === "evaluation");
+  assert.equal(M.runLink(probe), "#probes?probe=" + probe.batchId + "&run=" + probe.runId);
+  assert.equal(M.runLink(ev), "#runs?batch=" + ev.batchId + "&run=" + ev.runId);
+});
