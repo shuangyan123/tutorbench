@@ -91,12 +91,13 @@ export const ballotRejectionReason = (error: unknown) =>
     ? error.message : "invalid_judge_json";
 
 export function scoring(config: Config, tutor: Model, asset: Asset, lang: Lang, conversation: Conversation,
-  session: Session, scoringId: string, createdAt: string, privateRubric?: string, isolateRejected?: RejectionWriter, readP1Ballot?: P1BallotReader) {
+  session: Session, scoringId: string, createdAt: string, privateRubric?: string, isolateRejected?: RejectionWriter,
+  readP1Ballot?: P1BallotReader, onClosedJudge?: (judgeId: string, valid: boolean) => void) {
   const judges = panel(config, tutor);
   const start = session.calls.length;
   const locked = config.judgeConfigVersion === judgeContract.version;
   const system = locked && privateRubric ? p1JudgePrompt(lang, privateRubric) : judgePrompt(lang, privateRubric), content = judgeInput(asset, lang, conversation);
-  const perJudge = judges.map(model => {
+  const scoreJudge = (model: Model) => {
     let raw: string | null = null;
     const rejected: Rejection[] = [];
     let feedback = "", unwrapped = false;
@@ -127,6 +128,11 @@ export function scoring(config: Config, tutor: Model, asset: Asset, lang: Lang, 
       }
     }
     return { judgeId: model.id, raw: isolateRejected ? null : raw, rejected, unwrapped, output: null, error: "invalid_judge_output" };
+  };
+  const perJudge = judges.map(model => {
+    const result = scoreJudge(model);
+    onClosedJudge?.(result.judgeId, result.output !== null);
+    return result;
   });
   const complete = perJudge.flatMap(j => j.output ? [{ judgeId: j.judgeId, output: j.output }] : []);
   const result = complete.length === 3 ? aggregate(complete, asset, conversation) :

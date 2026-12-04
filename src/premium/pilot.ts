@@ -19,6 +19,8 @@ import { judgeContract, judgeContractSha256 } from "./pq01-judge-contract.js";
 import { executionConfigVersion, lockedModel, pilotPriceTable, validatePilotPrices } from "./pq01-execution.js";
 import { P1Ledger, type P1RecoveryPermit } from "./p1-ledger.js";
 import { claimP1R1, p1R1Config, p1R1Contract, p1R1Scorer, p1R1Version, readP1R1, verifyP1R1Claim } from "./p1-r1.js";
+import { p1FTContract, p1FTScorer, p1FTVersion, readP1FT, recordFTClaim, verifyFTClaim } from "./p1-ft.js";
+import { EvaluationTransport, evaluationTransportV1 } from "./evaluation-transport.js";
 import { verifyP1Authorization } from "./p1-authorization.js";
 import { pilotTransportPolicy } from "./pilot-transport.js";
 import { evaluateP1Ballot, syntaxRecoveryVersion } from "./p1-syntax.js";
@@ -230,7 +232,8 @@ export function p1R1Binding(inputs: Inputs, configPath: string) {
   return { planSha256: hash(planBytes(inputs)), matrixSha256: requestMatrixSha256, configSha256: fileHash(configPath),
     modelLockSha256, judgeContractSha256, baseScorerSha256: scorerSha256 };
 }
-const custody = (r1 = false) => join(homedir(), ".tutorbench", r1 ? "pq01-p1-r1-receipts" : "pq01-p1-receipts");
+const custody = (r1 = false, ft = false) =>
+  join(homedir(), ".tutorbench", ft ? "pq01-p1-ft-receipts" : r1 ? "pq01-p1-r1-receipts" : "pq01-p1-receipts");
 function evidenceHash(dir: string) {
   const files = readdirSync(dir).sort().map(name => [name, fileHash(join(dir, name))]);
   for (const directory of ["rejected-ballots", "ballot-originals", "syntax-recovery"]) {
@@ -246,17 +249,23 @@ export function calibrateJudges(
   out: string,
   mock?: (sample: string) => Provider,
   options: { resume?: boolean; topUp?: boolean; recovery?: P1RecoveryPermit; authorization?: string; configPath?: string;
-    mockFormalEvidence?: boolean; r1?: boolean } = {},
+    mockFormalEvidence?: boolean; mockWait?: (ms: number) => void; r1?: boolean; ft?: boolean } = {},
 ) {
   budgetPreflight("P1", config);
+  if (!mock && options.mockWait) invalid("pilot.p1_mock_wait");
   privatePath(out);
   const configSnapshot = join(out, p1R1Config);
-  if (options.r1 !== true && existsSync(join(out, p1R1Contract))) invalid("pilot.p1_r1_required");
+  if (!options.ft && existsSync(join(out, p1FTContract))) invalid("pilot.p1_ft_required");
+  if (options.ft && (options.r1 || !options.resume || options.topUp || options.recovery || !options.configPath ||
+      (mock && !options.mockFormalEvidence) ||
+      fileHash(privatePath(options.configPath)) !== fileHash(configSnapshot))) invalid("pilot.p1_ft_arguments");
+  const ft = options.ft ? readP1FT(out, p1R1Binding(inputs, configSnapshot), true) : undefined;
+  if (!ft && options.r1 !== true && existsSync(join(out, p1R1Contract))) invalid("pilot.p1_r1_required");
   if (options.r1 && (!options.resume || options.topUp || options.recovery || !options.configPath ||
       (mock && !options.mockFormalEvidence) ||
       fileHash(privatePath(options.configPath)) !== fileHash(configSnapshot))) invalid("pilot.p1_r1_arguments");
   const r1 = options.r1 ? readP1R1(out, p1R1Binding(inputs, configSnapshot), true) : undefined;
-  if (!r1 && options.resume && existsSync(join(out, "stop.json")) && json(join(out, "stop.json")).reason === "http_520")
+  if (!r1 && !ft && options.resume && existsSync(join(out, "stop.json")) && json(join(out, "stop.json")).reason === "http_520")
     invalid("pilot.p1_r1_required");
   if (r1) {
     const target = inputs.matrix.find(row => row.goldId === r1.sample && row.judge === "mistral");
@@ -272,7 +281,7 @@ export function calibrateJudges(
     if (!options.configPath) invalid("pilot.p1_authorization_scope");
     authorization = verifyP1Authorization(options.authorization && privatePath(options.authorization),
       privatePath(options.configPath), privatePath(out), hash(planBytes(inputs)), inputs.plan.requestMatrixSha256,
-      config.budgetUsd, !!options.resume, r1?.sha256);
+      config.budgetUsd, !!options.resume, r1?.sha256, ft?.sha256);
   }
   const raw = join(out, "raw"), planPath = join(out, "plan.json"), batchPath = join(raw, "batch.json");
   if (options.resume) {
@@ -291,9 +300,9 @@ export function calibrateJudges(
   const provenance = mock ? "synthetic" : "live";
   const { budgetUsd, ...fixedConfig } = config;
   // R1 的模拟测试读取真实历史快照，但其新增证据保持 synthetic，且无法写入托管回执。
-  const batchIdentity = hash(safeJson([inputs.plan, fixedConfig, r1 ? "live" : provenance]));
-  const ledger = new P1Ledger(out, batchIdentity, budgetUsd, !!options.resume, !!options.topUp, options.recovery, r1);
-  const stopPath = join(out, r1 ? "r1/stop.json" : "stop.json");
+  const batchIdentity = hash(safeJson([inputs.plan, fixedConfig, r1 || ft ? "live" : provenance]));
+  const ledger = new P1Ledger(out, batchIdentity, budgetUsd, !!options.resume, !!options.topUp, options.recovery, r1, ft);
+  const stopPath = join(out, ft ? "ft/stop.json" : r1 ? "r1/stop.json" : "stop.json");
   try {
     if (r1 && authorization) {
       const { r1Sha256, effectiveAt } = authorization;
@@ -301,6 +310,7 @@ export function calibrateJudges(
       if (dollars(budgetUsd - ledger.spentUsd)! < r1.reservedUsd) invalid("pilot.budget_stop");
       claimP1R1(r1, { ...authorization, r1Sha256, effectiveAt });
     }
+    if (ft && authorization) recordFTClaim(ft, authorization);
     if (authorization) ledger.authorize(authorization);
     let provider: Provider = p1JudgeProvider();
     const route: Provider = (req) => provider(req);
@@ -315,7 +325,8 @@ export function calibrateJudges(
     };
     route.requestBytes = (req) => provider.requestBytes?.(req) ?? 2 * Buffer.byteLength(JSON.stringify(req));
     const available = Math.max(0, dollars(budgetUsd - ledger.spentUsd)!);
-    const session = new Session(route, config.prices, available, config.reserveUsd, 1, undefined, ledger);
+    const session = new Session(route, config.prices, available, config.reserveUsd, 1, options.mockWait, ledger,
+      ft ? new EvaluationTransport(34) : undefined);
     const emitted: [string, string][] = [];
     const closed: { critical: boolean; validJudges: ReadonlySet<string> }[] = [];
     for (const g of inputs.samples) {
@@ -340,15 +351,24 @@ export function calibrateJudges(
       } : undefined);
       current = inputs.matrix.filter(row => row.goldId === g.id);
       if (mock) provider = mock(g.id);
+      const possible = new Set(inputs.plan.judges);
+      let early: ReturnType<typeof j6Reachability> | undefined;
+      const inspectClosed = ft ? (judgeId: string, valid: boolean) => {
+        if (valid || session.stopReason) return;
+        possible.delete(judgeId);
+        const remaining = j6Reachability(inputs.samples, inputs.plan.judges,
+          [...closed, { critical: g.critical, validJudges: possible }]);
+        if (!remaining.reachable) { early = remaining; session.stopReason = "j6_unreachable"; }
+      } : undefined;
       const result = scoring(config, config.tutors[0]!, asset, g.lang, g.conversation, session, g.id, ledger.startedAt,
-        inputs.rubric[g.lang], isolate, inspectBallot);
+        inputs.rubric[g.lang], isolate, inspectBallot, inspectClosed);
       const evidence = { ...result, goldId: g.id, goldSha256: g.sha };
       const spentUsd = sumUsd(session.calls.map(c => c.usd));
       const stop = spentUsd === null ? "unknown_cost" :
         spentUsd > budgetUsd && (!session.stopReason || session.stopReason === "budget_stop") ? "actual_over_budget" :
         session.stopReason;
       if (stop) {
-        const summary = { reason: stop, goldId: g.id, spentUsd };
+        const summary = { reason: stop, goldId: g.id, spentUsd, ...(early && { verdict: "CANNOT_CHECK", reachability: early }) };
         const n = ledger.stop(summary);
         publish(join(out, "partial-" + n + ".json"), safeJson(evidence));
         publish(stopPath, safeJson(summary));
@@ -382,6 +402,8 @@ export function calibrateJudges(
         r1: { version: r1.version, contractSha256: r1.sha256, ledgerSha256: fileHash(join(out, ".p1.sqlite")),
           grantReceipt: authorization ?? null },
       }),
+      ...(ft && { ft: { version: p1FTVersion, policy: evaluationTransportV1.version, contractSha256: ft.sha256,
+        ledgerSha256: fileHash(join(out, ".p1.sqlite")), grantReceipt: authorization ?? null } }),
     };
     const batchBytes = safeJson(batch);
     emitted.push(["batch.json", digest(batchBytes)]);
@@ -390,7 +412,7 @@ export function calibrateJudges(
     if (!emitted.every(([name, checksum]) => fileHash(join(raw, name)) === checksum)) invalid("pilot.evidence_modified");
     const signature = evidenceHash(raw);
     if (!mock) {
-      const receipts = custody(Boolean(r1));
+      const receipts = custody(Boolean(r1), Boolean(ft));
       mkdirSync(receipts, { recursive: true, mode: 0o700 });
       writeFileSync(join(receipts, signature.slice(7)), hash(planBytes(inputs)), { flag: "wx", mode: 0o600, flush: true });
     }
@@ -410,17 +432,23 @@ export function verifyP1(inputs: Inputs, root: string) {
       !equal(batch.judgeParameters, judgeContract.byJudge)) invalid("pilot.p1_contract");
   if (readFileSync(plan, "utf8") !== planBytes(inputs) || batch.planSha256 !== hash(planBytes(inputs)))
     invalid("pilot.p1_provenance");
-  if (Boolean(batch.r1) !== existsSync(join(root, p1R1Contract))) invalid("pilot.p1_r1_evidence");
+  if (Boolean(batch.ft) !== existsSync(join(root, p1FTContract)) || batch.ft && batch.r1) invalid("pilot.p1_ft_evidence");
+  if (!batch.ft && Boolean(batch.r1) !== existsSync(join(root, p1R1Contract))) invalid("pilot.p1_r1_evidence");
+  const ft = batch.ft ? readP1FT(root, p1R1Binding(inputs, join(root, p1R1Config)), false) : undefined;
+  if (ft && (batch.ft.version !== p1FTVersion || batch.ft.contractSha256 !== ft.sha256 ||
+      batch.ft.ledgerSha256 !== fileHash(join(root, ".p1.sqlite")))) invalid("pilot.p1_ft_evidence");
   const r1 = batch.r1 ? readP1R1(root, p1R1Binding(inputs, join(root, p1R1Config)), false) : undefined;
   if (r1 && (batch.r1.version !== p1R1Version || batch.r1.contractSha256 !== r1.sha256 ||
       batch.r1.ledgerSha256 !== fileHash(join(root, ".p1.sqlite")))) invalid("pilot.p1_r1_evidence");
   const signature = evidenceHash(raw);
-  const receipt = join(custody(Boolean(r1)), signature.slice(7));
+  const receipt = join(custody(Boolean(r1), Boolean(ft)), signature.slice(7));
   if (!existsSync(receipt) || readFileSync(receipt, "utf8") !== batch.planSha256) invalid("pilot.p1_custody");
   if (r1) verifyP1R1Claim(r1, batch.r1.grantReceipt);
+  if (ft) verifyFTClaim(ft, batch.ft.grantReceipt);
   const checked = spawnSync(
     process.platform === "win32" ? "python" : "python3",
-    ["-X", "utf8", "-I", r1 ? fileURLToPath(p1R1Scorer) : scorer, "score", inputs.gold, raw, "--plan", plan],
+    ["-X", "utf8", "-I", ft ? fileURLToPath(p1FTScorer) : r1 ? fileURLToPath(p1R1Scorer) : scorer,
+      "score", inputs.gold, raw, "--plan", plan],
     { env: childEnvironment("local"), encoding: "utf8", timeout: 60_000, maxBuffer: 4_000_000, windowsHide: true },
   );
   if (checked.status !== 0 || checked.error || evidenceHash(raw) !== signature) invalid("pilot.p1_rescore");
@@ -432,6 +460,8 @@ export function verifyP1(inputs: Inputs, root: string) {
     r.plan?.executionConfigVersion !== executionConfigVersion || r.plan?.judgeContractVersion !== judgeContract.version || r.plan?.judgeContractSha256 !== judgeContractSha256 ||
     r.preregistrationSha256 !== lock.preregistrationSha256 ||
     r.planSha256 !== batch.planSha256 ||
+    (ft && (r.originalVerdict !== "CANNOT_CHECK" || r.r1Verdict !== "CANNOT_CHECK" || r.ftScorerSha256 !== ft.scorerSha256 ||
+      !equal(r.ft, batch.ft))) ||
     (r1 && (r.originalVerdict !== "CANNOT_CHECK" || r.r1ScorerSha256 !== r1.scorerSha256 ||
       !equal(r.r1, batch.r1)))
   )
