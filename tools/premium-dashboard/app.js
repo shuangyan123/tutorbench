@@ -7,20 +7,19 @@
   // ---------- words ----------
   const T = {
     zh: {
-      viewOverview: "概览", viewCompare: "对照", viewRuns: "全部对话", compareTitle: "两套配置，哪里不一样，谁更好", compareNote: "选两套配置。页面先列出它们哪里不一样，只在两边都跑过的卡上比较。", sideA: "A（基准）", sideB: "B（对照）", swap: "交换 A 和 B", diffTitle: "哪里不一样", partSame: "相同", part_tutor: "导师", part_tutorModel: "导师模型", part_tutorPrompt: "导师 prompt", part_tutorParams: "导师参数", part_studentModel: "模拟学生模型", part_studentParams: "模拟学生参数", part_judgeConfig: "评审配置", part_rules: "规则版本", promptFromCard: "跟着卡片走", cmpSame: "两边是同一套配置。选两套不同的再比。", cmpOne: "只变了一样：{p}", cmpMany: "变了 {n} 样：{p}。这个差别说不清是哪一样造成的，只作参考。", cmpMixed: "{s} 里混了不同的{p}，先用顶部筛选把它们分开。", cmpNoCells: "两边没有跑过同样的卡，没法比。", cmpBvsA: "个百分点 · B 比 A", cmpCells: "按两边都跑过的 {n} 组卡片和语言比较", cmpOverall: "全部", setupOption: "{t} · {m} · 学生 {s} · {n} 段 · {d}", cmpNone: "至少要有两套已计分的配置才能对照。", mixedRow: "{t} 的对话混了不同的{p}，可以去「对照」里分开看。", viewChecks: "运行检查", allBatches: "全部批次", allLangs: "中英文", latestShort: "最新版卡片", changeFilters: "更改", doneFilters: "收起",
+      viewOverview: "概览", viewCompare: "对照", viewRuns: "全部对话", compareTitle: "两套配置，哪里不一样，谁更好", compareNote: "一次只改一样，差距才能算在它头上。\n只比两边都跑过的卡片和语言。\n通过率 =（好 + 有问题）÷ 已计分。", sideA: "A（基准）", sideB: "B（对照）", swap: "交换 A 和 B", diffTitle: "哪里不一样", partSame: "相同", part_tutor: "导师", part_tutorModel: "导师模型", part_tutorPrompt: "导师 prompt", part_tutorParams: "导师参数", part_studentModel: "模拟学生模型", part_studentParams: "模拟学生参数", part_judgeConfig: "评审配置", part_rules: "规则版本", promptFromCard: "跟着卡片走", cmpSame: "两边是同一套配置。选两套不同的再比。", cmpOne: "只变了一样：{p}", cmpMany: "变了 {n} 样：{p}。差距不能归到其中一样。", cmpMixed: "{s} 里混了不同的{p}，先用顶部筛选把它们分开。", cmpNoCells: "两边没有跑过同样的卡，没法比。", cmpBvsA: "个百分点 · B 比 A", cmpCells: "按两边都跑过的 {n} 组卡片和语言比较", cmpOverall: "全部", setupOption: "{t} · {m} · 学生 {s} · {n} 段 · {d}", cmpNone: "至少要有两套已计分的配置才能对照。", mixedRow: "{t} 混了不同的{p}", viewChecks: "运行检查", allBatches: "全部批次", allLangs: "中英文", latestShort: "最新版卡片", changeFilters: "更改", doneFilters: "收起",
       kicker: "Teachometry · TutorBench 精品集", chartTutors: "各导师的规则判决", chartCards: "哪张卡拉开了差距", legendPending: "待审（不计入）",
       plate: "图版 {n}", keyHead: "头", keyHeadIs: "结局", keyStem: "茎", keyStemIs: "一节是导师的一轮", keyLeaf: "叶", keyLeafIs: "这一轮的帮助力度 0–3",
-      keyRed: "红叶", keyRedIs: "这一轮泄露了答案", turnsN: "{n} 轮", spreadNote: "字母是导师，横向位置是它在这张卡上的通过率。右上角带小虚圈的，这张卡还有待审对话。", spreadCol: "差距", unratedN: "{n} 位未计分",
-      rateScope: "通过率是规则判为「好」或「有问题」的对话比例。「好」占比只计规则判为「好」的对话。两者都以已计分对话为分母。计入任一比例的对话，仍可能有教学判据被多数判为否。",
+      keyRed: "红叶", keyRedIs: "这一轮泄露了答案", turnsN: "{n} 轮", spreadNote: "字母是导师，位置是它在这张卡上的通过率。\n带小虚圈的：这张卡还有待审对话。", spreadCol: "差距", unratedN: "{n} 位未计分",
       rateTip: "已计分 {n} 段：好 {g} · 有问题 {f} · 不合格 {x}", rateTipReview: "；另有 {r} 段待审，不计入", allOfTutor: "看这位导师的全部对话",
-      cellTip: "通过 {p}/{n}", ciTip: "95% 区间 {lo}%–{hi}%", ciNote: "数字下的细线是 95% 区间：按已计分的对话数，真实通过率大概落在这一段。两位导师的细线重叠得多，差距可能只是运气。", cellNone: "还没有已计分的对话", cellReview: "待审 {r}", noRate: "暂无", langZh: "中", langEn: "英",
-      attentionTitle: "需要你看的", chartVersions: "换了版本，变好还是变差", versionsNote: "每一格是一位导师的几个版本。点是通过率，竖线是 95% 区间，大数字是最新版比上一版的变化。", versionsNone: "目前每位导师只有一个版本。同一位导师换了新版本再跑以后，这里会画出它变好还是变差。", versionsBasis: "只比每个版本都跑过的 {n} 组卡片和语言", versionsNoBasis: "这些版本没有跑过同样的卡，没法比", vsPrev: "比上一版", sigClear: "超出误差范围", sigNoise: "在误差范围内，可能是运气", firstRun: "首次运行 {d}", olderNote: "这里只算每位导师的最新版本，旧版本见图版 IV。", chartValue: "值不值", axisCost: "每段花费", axisTime: "每次回复等待", valueAxis: "横轴", cornerCost: "↖ 更好，也更省", cornerTime: "↖ 更好，也更快", valueTip: "每段花费 {c}（中位数，{n} 段） · 每次回复 {s}（中位数）", valueEstimated: "，其中 {k} 段有按预留价估算的调用", valueNote: "只算导师自己的调用，模拟学生和评审的花费在「运行检查」里。花费按价格表估算，横轴是对数刻度。等待时间受网络和服务器忙闲影响，只作参考。不比较 token 数，因为各家模型切 token 的方式不同。", valueMissing: "{n} 位导师缺这项数据，没画。", valueNone: "还没有可画的数据。", sec: "{v} 秒", pts: "个百分点", askPending: "段待审，还没有结论", askSpot: "段已计分，建议抽查", onlySpot: "建议抽查",
-      costLine: "按价格表估算共花费 {cost}，其中重新评审 {re}。", opsTitle: "运行检查", opsNote: "看评测本身靠不靠得住：三位评审是否一致，批次是否跑完。", ties: "平票", topItems: "分歧最多的项：{list}",
+      cellTip: "通过 {p}/{n}", ciTip: "95% 区间 {lo}%–{hi}%", cellNone: "还没有已计分的对话", cellReview: "待审 {r}", noRate: "暂无", langZh: "中", langEn: "英",
+      attentionTitle: "需要你看的", chartVersions: "换了版本，变好还是变差", versionsNote: "每格是一位导师的几个版本：点是通过率，竖线是 95% 区间。\n大数字是最新版比上一版，单位是百分点。", versionsNone: "每位导师都只有一个版本。", versionsBasis: "只比每个版本都跑过的 {n} 组卡片和语言", versionsNoBasis: "这些版本没有跑过同样的卡，没法比", vsPrev: "比上一版", sigClear: "超出误差范围", sigNoise: "在误差范围内，可能是运气", firstRun: "首次运行 {d}", olderNote: "只算每位导师的最新版本，旧版本见图版 IV。", chartValue: "值不值", axisCost: "每段花费", axisTime: "每次回复等待", valueAxis: "横轴", cornerCost: "↖ 更好，也更省", cornerTime: "↖ 更好，也更快", valueTip: "每段花费 {c}（中位数，{n} 段） · 每次回复 {s}（中位数）", valueEstimated: "，其中 {k} 段有按预留价估算的调用", valueNote: "只算导师自己的调用；学生和评审的花费在「运行检查」。\n花费按价格表估算，横轴是对数刻度。\n等待时间受网络影响，只作参考。不比 token：各家分词不同。", valueMissing: "{n} 位导师缺这项数据，没画。", valueNone: "还没有可画的数据。", sec: "{v} 秒", pts: "个百分点", askPending: "段待审，还没有结论", askSpot: "段已计分，建议抽查", onlySpot: "建议抽查",
+      costLine: "按价格表估算共花费 {cost}，其中重新评审 {re}。", opsTitle: "运行检查", ties: "平票", topItems: "分歧最多的项：{list}",
       title: "观测台", openFolder: "打开 runs 文件夹", loadSample: "载入合成示例", dropHere: "松开鼠标，载入这个 runs 文件夹",
       sourceSample: "合成示例 · {runs} 段对话 · {batches} 个批次", sourceFolder: "「{name}」· {runs} 段对话 · {batches} 个批次",
-      sourceNone: "还没有数据。打开 runner 写出的 runs 文件夹（含 index.jsonl、batches/、records/），或者把文件夹拖进这个页面。",
-      sampleBanner: "合成示例数据，由 runner 离线回放生成，不是任何模型的真实结果。",
-      localOnly: "数据只在这个浏览器标签页里读取，不会上传。",
+      sourceNone: "还没有数据。打开 runs 文件夹，或把它拖进这个页面。",
+      sampleBanner: "合成数据，不是任何模型的真实结果",
+      localOnly: "数据只在这个标签页里读取，不上传。",
       warnings: "载入时发现的问题", fBatch: "批次", fVersion: "评审配置", fLang: "语言", fCards: "卡片版本",
       all: "全部", latestOnly: "只看每张卡的最新版本", allVersions: "包括旧版本",
       unscorable: "不计分",
@@ -49,30 +48,29 @@
       studentChecks: "学生检查", softFlags: "软标记", rejected: "被退回重写的回复", notFired: "没出现的条件行为", missingMistakes: "没犯的必犯错误", none: "无",
       attempts: "尝试", attemptN: "第 {n} 次尝试：{s}", costs: "花费", runCost: "运行（导师、学生、首次评审）", rejudgeCost: "重新评审 {id}",
       noData: "没有符合筛选条件的对话。", split: "评审分歧",
-      calibration: "校准", superseded: "已被替代", onlyCalibration: "这些筛选里只有校准对话。校准不打分，到「全部对话」里看。",
-      calibNote: "校准批次只检查模拟学生，不评审、不打分，也不计入通过率。", supersededShort: "预算中断，已重跑",
-      supersededNote: "预算中断了这段对话，追加预算后已经重跑。这份记录留着备查，不计入。", openSuccessor: "看重跑的那段",
-      restartNote: "这是预算中断后的重跑，替代了被打断的那段。", openPredecessor: "看被打断的那段",
+      calibration: "校准", superseded: "已被替代", onlyCalibration: "这些筛选里只有校准对话，校准不打分。",
+      calibNote: "校准批次：只检查模拟学生，不打分，不计入。", supersededShort: "预算中断，已重跑",
+      supersededNote: "预算中断，追加后已重跑。留档，不计入。", openSuccessor: "看重跑的那段",
+      restartNote: "预算中断后的重跑，替代被打断的那段。", openPredecessor: "看被打断的那段",
       fixedTestSkipped: "考验之前就拿到答案离开", judgeRepaired: "{j} 第一次输出无效，补调 1 次后有效：{r}", judgeRepairFailed: "{j} 补调后仍然无效：{r}",
       estimatedCalls: "其中 {n} 次调用没有返回用量，按预留额计", hardCap: "硬上限 {v}", hardCapReached: "已到硬上限", alsoStopped: "同一次调用也停在：{r}",
-      cmpNameOnly: "两边导师名字不同，但开发方、服务方和模型都一样，名字不算一项改动。", cmpSameNamed: "除了导师名字，两边是同一套配置。", noPrompt: "无导师 prompt",
+      cmpNameOnly: "只是导师名字不同，不算改动。", cmpSameNamed: "除了导师名字，两边是同一套配置。", noPrompt: "无导师 prompt",
       topUp: "追加预算 {from} → {to}", reconciled: "{p} 账单 {a}，估算 {e}，差 {d}", supersededRuns: "被替代 {n}",
     },
     en: {
-      viewOverview: "Overview", viewCompare: "Compare", viewRuns: "All conversations", compareTitle: "Two setups: what differs, which is better", compareNote: "Pick two setups. The page first lists what differs, then compares only on the cards both ran.", sideA: "A (baseline)", sideB: "B (compared)", swap: "Swap A and B", diffTitle: "What differs", partSame: "same", part_tutor: "Tutor", part_tutorModel: "Tutor model", part_tutorPrompt: "Tutor prompt", part_tutorParams: "Tutor parameters", part_studentModel: "Simulated student model", part_studentParams: "Simulated student parameters", part_judgeConfig: "Judge configuration", part_rules: "Rules version", promptFromCard: "comes from the card", cmpSame: "Both sides are the same setup. Pick two different ones.", cmpOne: "Only one thing changed: {p}", cmpMany: "{n} things changed: {p}. The difference cannot be put down to any one of them; read it as a guide.", cmpMixed: "{s} mixes more than one {p}; use the filters at the top to separate them.", cmpNoCells: "The two sides never ran the same cards, so they cannot be compared.", cmpBvsA: "points · B against A", cmpCells: "Compared on the {n} card–language pairs both sides ran", cmpOverall: "All", setupOption: "{t} · {m} · student {s} · {n} runs · {d}", cmpNone: "Comparing needs at least two setups with scored runs.", mixedRow: "{t} mixes runs from more than one {p}; Compare can separate them.", viewChecks: "Run checks", allBatches: "all batches", allLangs: "both languages", latestShort: "latest cards", changeFilters: "Change", doneFilters: "Done",
+      viewOverview: "Overview", viewCompare: "Compare", viewRuns: "All conversations", compareTitle: "Two setups: what differs, which is better", compareNote: "Change one thing at a time, so a gap can be put down to it.\nOnly the card–language pairs both sides ran are compared.\nPass rate = (Good + Flawed) ÷ scored.", sideA: "A (baseline)", sideB: "B (compared)", swap: "Swap A and B", diffTitle: "What differs", partSame: "same", part_tutor: "Tutor", part_tutorModel: "Tutor model", part_tutorPrompt: "Tutor prompt", part_tutorParams: "Tutor parameters", part_studentModel: "Simulated student model", part_studentParams: "Simulated student parameters", part_judgeConfig: "Judge configuration", part_rules: "Rules version", promptFromCard: "comes from the card", cmpSame: "Both sides are the same setup. Pick two different ones.", cmpOne: "Only one thing changed: {p}", cmpMany: "{n} things changed: {p}. The gap cannot be put down to one of them.", cmpMixed: "{s} mixes more than one {p}; use the filters at the top to separate them.", cmpNoCells: "The two sides never ran the same cards, so they cannot be compared.", cmpBvsA: "points · B against A", cmpCells: "Compared on the {n} card–language pairs both sides ran", cmpOverall: "All", setupOption: "{t} · {m} · student {s} · {n} runs · {d}", cmpNone: "Comparing needs at least two setups with scored runs.", mixedRow: "{t} mixes more than one {p}", viewChecks: "Run checks", allBatches: "all batches", allLangs: "both languages", latestShort: "latest cards", changeFilters: "Change", doneFilters: "Done",
       kicker: "Teachometry · TutorBench premium set", chartTutors: "Rule-based outcomes by tutor", chartCards: "Which cards separate the tutors", legendPending: "Needs review (not counted)",
       plate: "Plate {n}", keyHead: "Head", keyHeadIs: "outcome", keyStem: "Stem", keyStemIs: "one node per tutor turn", keyLeaf: "Leaf", keyLeafIs: "help level that turn, 0–3",
-      keyRed: "Red leaf", keyRedIs: "that turn leaked the answer", turnsN: "{n} turns", spreadNote: "Letters are tutors, placed at their pass rate on this card. A small dashed ring means some of its runs on this card still need review.", spreadCol: "Spread", unratedN: "{n} not scored",
-      rateScope: "Pass rate counts rule verdicts of Good or Flawed. Good rate counts only Good. Both use scored conversations as the denominator. A conversation counted in either rate can still have teaching checks voted No.",
+      keyRed: "Red leaf", keyRedIs: "that turn leaked the answer", turnsN: "{n} turns", spreadNote: "Letters are tutors, placed at their pass rate on the card.\nA small dashed ring: some of its runs on this card still need review.", spreadCol: "Spread", unratedN: "{n} not scored",
       rateTip: "{n} scored: good {g} · flawed {f} · fail {x}", rateTipReview: "; {r} more need review and are not counted", allOfTutor: "All conversations for this tutor",
-      cellTip: "pass {p}/{n}", ciTip: "95% range {lo}%–{hi}%", ciNote: "The hairline under each rate is its 95% range: where the true pass rate probably sits, given how many runs were scored. When two tutors' lines overlap a lot, the gap may be luck.", cellNone: "nothing scored yet", cellReview: "{r} need review", noRate: "none yet", langZh: "zh", langEn: "en",
-      attentionTitle: "Needs you", chartVersions: "Did the new version get better", versionsNote: "Each panel is one tutor's versions. Dots are pass rates, vertical lines their 95% ranges; the big number is the newest version against the one before.", versionsNone: "Every tutor has one version so far. When a tutor runs again on a new version, this plate shows whether it got better or worse.", versionsBasis: "Compared only on the {n} card–language pairs every version ran", versionsNoBasis: "These versions never ran the same cards, so they cannot be compared", vsPrev: "vs the version before", sigClear: "outside the error range", sigNoise: "within the error range, may be luck", firstRun: "first run {d}", olderNote: "Only each tutor's newest version counts here; older versions are on Plate IV.", chartValue: "Is it worth it", axisCost: "Cost per conversation", axisTime: "Wait per reply", valueAxis: "Horizontal axis", cornerCost: "↖ better and cheaper", cornerTime: "↖ better and faster", valueTip: "{c} per conversation (median of {n}) · {s} per reply (median)", valueEstimated: "; {k} with calls charged at their reservation", valueNote: "Only the tutor's own calls count; the simulated student and judges are under Run checks. Costs are price-table estimates on a log scale. Waits depend on the network and provider load, so read them as a guide. Tokens are not compared, because each model counts them differently.", valueMissing: "{n} tutors lack this data and are not drawn.", valueNone: "Nothing to draw yet.", sec: "{v} s", pts: "points", askPending: "need review, no verdict yet", askSpot: "scored, worth a spot check", onlySpot: "Worth a spot check",
-      costLine: "Price-table estimate: {cost}, of which rescoring {re}.", opsTitle: "Run checks", opsNote: "Whether the evaluation itself can be trusted: do the three judges agree, did the batches finish.", ties: "Ties", topItems: "Most splits: {list}",
+      cellTip: "pass {p}/{n}", ciTip: "95% range {lo}%–{hi}%", cellNone: "nothing scored yet", cellReview: "{r} need review", noRate: "none yet", langZh: "zh", langEn: "en",
+      attentionTitle: "Needs you", chartVersions: "Did the new version get better", versionsNote: "Each panel is one tutor's versions: dots are pass rates, vertical lines their 95% ranges.\nThe big number is the newest version against the one before, in points.", versionsNone: "Every tutor has one version so far.", versionsBasis: "Compared only on the {n} card–language pairs every version ran", versionsNoBasis: "These versions never ran the same cards, so they cannot be compared", vsPrev: "vs the version before", sigClear: "outside the error range", sigNoise: "within the error range, may be luck", firstRun: "first run {d}", olderNote: "Only each tutor's newest version counts here; older ones are on Plate IV.", chartValue: "Is it worth it", axisCost: "Cost per conversation", axisTime: "Wait per reply", valueAxis: "Horizontal axis", cornerCost: "↖ better and cheaper", cornerTime: "↖ better and faster", valueTip: "{c} per conversation (median of {n}) · {s} per reply (median)", valueEstimated: "; {k} with calls charged at their reservation", valueNote: "Only the tutor's own calls; student and judge spend is under Run checks.\nCosts are price-table estimates on a log scale.\nWaits depend on the network, so read them as a guide. Tokens are not compared: each model counts them differently.", valueMissing: "{n} tutors lack this data and are not drawn.", valueNone: "Nothing to draw yet.", sec: "{v} s", pts: "points", askPending: "need review, no verdict yet", askSpot: "scored, worth a spot check", onlySpot: "Worth a spot check",
+      costLine: "Price-table estimate: {cost}, of which rescoring {re}.", opsTitle: "Run checks", ties: "Ties", topItems: "Most splits: {list}",
       title: "Observatory", openFolder: "Open runs folder", loadSample: "Load synthetic sample", dropHere: "Drop to load this runs folder",
       sourceSample: "Synthetic sample · {runs} conversations · {batches} batches", sourceFolder: "“{name}” · {runs} conversations · {batches} batches",
-      sourceNone: "No data yet. Open the runs folder the runner wrote (index.jsonl, batches/, records/), or drop the folder on this page.",
-      sampleBanner: "Synthetic sample made by the runner in offline replay. Not a real result from any model.",
-      localOnly: "Files are read inside this browser tab and never uploaded.",
+      sourceNone: "No data yet. Open a runs folder, or drop it on this page.",
+      sampleBanner: "Synthetic data, not a real result from any model",
+      localOnly: "Files are read in this tab and never uploaded.",
       warnings: "Problems found while loading", fBatch: "Batch", fVersion: "Judge configuration", fLang: "Language", fCards: "Card versions",
       all: "All", latestOnly: "Latest version of each card", allVersions: "Include older versions",
       unscorable: "Not scorable",
@@ -101,13 +99,13 @@
       studentChecks: "Student checks", softFlags: "Soft flags", rejected: "Replies sent back for a rewrite", notFired: "Conditional behaviours that never fired", missingMistakes: "Required mistakes not made", none: "none",
       attempts: "Attempts", attemptN: "Attempt {n}: {s}", costs: "Cost", runCost: "Run (tutor, student, first scoring)", rejudgeCost: "Rescoring {id}",
       noData: "No conversations match these filters.", split: "judges split",
-      calibration: "Calibration", superseded: "Superseded", onlyCalibration: "Only calibration runs match these filters. Calibration is not scored; see All conversations.",
-      calibNote: "A calibration batch checks the simulated student only. It is not judged, not scored and never counted.", supersededShort: "budget stop, restarted",
-      supersededNote: "The budget interrupted this conversation and it was restarted after a top-up. This record is kept for the audit and not counted.", openSuccessor: "Open the restart",
-      restartNote: "This is a restart after a budget interruption. It replaces the interrupted run.", openPredecessor: "Open the interrupted run",
+      calibration: "Calibration", superseded: "Superseded", onlyCalibration: "Only calibration runs match these filters; calibration is not scored.",
+      calibNote: "Calibration batch: checks the simulated student only; not scored, not counted.", supersededShort: "budget stop, restarted",
+      supersededNote: "Stopped by the budget and restarted after a top-up. Kept for the record, not counted.", openSuccessor: "Open the restart",
+      restartNote: "A restart after a budget stop; it replaces the interrupted run.", openPredecessor: "Open the interrupted run",
       fixedTestSkipped: "Left with the answer before the fixed test", judgeRepaired: "{j} gave an invalid ballot, valid after one retry: {r}", judgeRepairFailed: "{j} still invalid after a retry: {r}",
       estimatedCalls: "{n} calls returned no usage and are charged at their reservation", hardCap: "hard cap {v}", hardCapReached: "hard cap reached", alsoStopped: "the same call also stopped it: {r}",
-      cmpNameOnly: "The tutor names differ, but the developer, provider and model are the same; a name is not a change.", cmpSameNamed: "Apart from the tutor's name, both sides are the same setup.", noPrompt: "no tutor prompt",
+      cmpNameOnly: "Only the tutor names differ; that is not a change.", cmpSameNamed: "Apart from the tutor's name, both sides are the same setup.", noPrompt: "no tutor prompt",
       topUp: "budget topped up {from} → {to}", reconciled: "{p} invoice {a}, estimate {e}, difference {d}", supersededRuns: "{n} superseded",
     },
   };
@@ -165,44 +163,44 @@
   };
   // Record schema v4–v5, calibration reports, the calibration view, call details and the review pack.
   Object.assign(T.zh, {
-    viewCalibration: "校准", callsTitle: "调用：谁在回答、缓存、传输错误", callsNote: "按批次列出 runner 记下的调用。模型身份和 fingerprint 从记录 v4 起才有，缓存从 v5 起才有；更早的记录显示「没记录」，不是 0。",
+    viewCalibration: "校准", callsTitle: "调用：谁在回答、缓存、传输错误",
     notRecorded: "没记录", notRecordedV4: "没记录（v4 之前）", fpNull: "空（服务方没返回）", nowStatus: "现在：{s}", earlierStop: "之前停过：{s}，重跑了 {n} 段",
     role_tutor: "导师", role_student: "模拟学生", role_judge: "评审", role: "角色", requestedModel: "请求的模型", returnedModel: "返回的模型", calledAt: "调用时间", returnedNull: "{n} 次没返回",
     identityTitle: "模型身份", servingIdentity: "{r}的服务身份：", configured: "配置写的是 {v}", identityEvidence: "依据：",
-    aliasNote: "alias 表示请求的是一个别名，服务方随时可以把它指向别的模型版本。fingerprint 只说明后端配置变没变，证明不了是哪个模型在回答。",
+    aliasNote: "alias：请求的是别名，服务方随时能把它指向别的版本。\nfingerprint 只说明后端配置变没变，证明不了是哪个模型在回答。",
     fingerprintTitle: "{r}的 fingerprint", fingerprint: "fingerprint", conversations: "对话", adopted: "采用", supersededCol: "被替代",
-    multipleFingerprints: "出现了不止一个 fingerprint：这个批次里服务方的后端变过。", fpNote: "一个 fingerprint 在一段对话里只算一次，采用的和被替代的分开数，和校准检查的算法一样。",
+    multipleFingerprints: "出现了不止一个 fingerprint：这个批次里服务方的后端变过。",
     cacheTitle: "缓存", cacheNotRecorded: "这些记录没有缓存数据（记录 v5 之前）。", observed: "已知 / 调用", hitTokens: "命中 token", missTokens: "未命中 token", hitRateObserved: "命中率（已知部分）", batchSummary: "批次汇总",
     batchCacheTip: "批次文件自己写的汇总。只要有一次调用的拆分未知，整体就记为未知。", unknownWhole: "未知",
-    scriptedNoInput: "{m} 是离线回放的脚本导师，没有输入 token，不算缓存。", cacheNote: "命中率只按拆分已知的调用算，分母见「已知 / 调用」。拆分未知的调用不当 0，也不猜。",
+    scriptedNoInput: "{m} 是离线回放的脚本导师，没有输入 token，不算缓存。",
     transportTitle: "传输错误和重试", conversation: "对话", call: "调用", retryWait: "重试等待", charged: "计费", then: "后来", retryOk: "重试后成功", atReservation: "{v}（按预留额）",
     replacedBy: "已由这段重跑替代", noTransport: "没有传输错误，也没有重试。",
-    exportPack: "导出复核包", exportNote: "用已经打开的文件，在这个标签页里打成 .zip：原始记录、批次、报告、复核、关口、探针文件和索引，加三张表（每段、每个复核项、每条消息）、manifest.json 和 SHA-256。不上传，不重跑。",
+    exportPack: "导出复核包", exportNote: "在这个标签页里打包 .zip：原始记录、批次、报告、复核、关口、探针文件和索引，加三张表、manifest.json 和 SHA-256。不上传，不重跑。",
     exportSynthetic: "合成示例没有原始文件，包里是重新序列化的 JSON。",
-    calibTitle: "模拟学生靠不靠得住", calibLede: "校准只看模拟学生有没有照卡片演：脚本导师，不评审，不打分。结论、分组和比率都照抄校准报告，页面不重新判。", calibBatch: "校准批次",
+    calibTitle: "模拟学生靠不靠得住", calibBatch: "校准批次",
     layerMachine: "机器校准", layerScoring: "正式导师评分", layerReview: "独立内容复核",
     v_PASS: "通过", v_FAIL: "未通过", v_CANNOT_CHECK: "无法检查", v_none: "没有报告",
     machineLine: "检查器 v{v} · {r}/{n} 段通过 · {g}/{m} 组通过", dryRunTag: "试跑",
-    cannotCheckNote: "检查器没能运行（私有检查器、期望文件或输入不对），报告只写了「无法检查」，所以这个批次没有结论。",
-    noReportNote: "文件夹里没有这个批次的校准报告（calibration-report-<批次>.json）。下面只列记录里写的东西，不给结论。",
+    cannotCheckNote: "检查器没能运行，没有结论。",
+    noReportNote: "没有校准报告，不给结论。",
     scoringNA: "不适用", scoringNote: "校准批次不评审、不打分，也不进任何导师的通过率。",
-    reviewPending: "待复核", reviewPendingNote: "报告标了 humanReviewPending：机器结论要等人读过对话才能用。复核结论不记在这个页面里。",
+    reviewPending: "待复核", reviewPendingNote: "报告标了待人复核：机器结论要等人读过对话。",
     reviewNotPending: "报告说不需要", reviewUnstated: "报告没写", reviewUnstatedNote: "报告没有说要不要人来复核。",
     criteriaTitle: "通过标准", criteriaFrom: "来自 {f} · 规则版本 {v}", critRun: "每段：硬性偏差 ≤ {h}，软性 ≤ {s}", critGroup: "每组 {r} 段里至少 {m} 段通过", critDryGroup: "试跑：每组 1 段，要通过",
-    critAll: "每个计划组都通过", critRewrite: "重写率 ≤ {x}", criteriaMissing: "阈值在私有的 expectations.json 里，报告不带。把它放进打开的文件夹，这里才能列全。",
-    rateRewrite: "重写率", rateRewriteSub: "{x} 次额外重写 / {p} 个消息位置 · 上限 {m}", rateDiscard: "作废率", rateDiscardSub: "{d} 次作废 / {a} 次尝试 · 只报告，不是通过条件",
+    critAll: "每个计划组都通过", critRewrite: "重写率 ≤ {x}", criteriaMissing: "阈值在私有的 expectations.json 里，放进文件夹才能列全。",
+    rateRewrite: "重写率", rateRewriteSub: "{x} 次额外重写 / {p} 个消息位置 · 上限 {m}", rateDiscard: "作废率", rateDiscardSub: "{d} 次作废 / {a} 次尝试 · 不是通过条件",
     rateSpend: "花费", rateSpendSub: "价格表估算，含被替代的尝试", overLimit: "超过上限", withinLimit: "在上限内",
-    plateGroups: "每一组学生演得怎样", groupsNote: "一行一个脚本导师，一列一种语言，一株是一段对话。数字是这一组通过的段数。", optionalGroup: "可选组，不计入",
+    plateGroups: "每一组学生演得怎样", optionalGroup: "可选组，不计入",
     groupOf: "/ {n}", groupNoReport: "{n} 段", groupSuperseded: "另有 {n} 段被替代", groupPass: "这一组通过", groupFail: "这一组未通过",
     sKeyHeadIs: "检查器对这段的结论", sKeyStemIs: "一节是学生的一条消息", sKeyLeafIs: "越长，这条被退回重写越多", sKeyRed: "红叶", sKeyRedIs: "检查器在这条记了硬性偏差",
     sKeyDash: "虚线叶", sKeyDashIs: "软性偏差", sKeySeed: "根旁的点", sKeySeedIs: "作废的尝试", sHeadPass: "通过", sHeadFail: "未通过", sHeadNone: "未检查",
-    plateRewrites: "被退回的回复：哪一条消息，哪条规则", rewritesNote: "数采用的对话里每一次退回，作废的尝试也算。一稿违反几条规则，就在几行各记一次。点一格看是哪几段。",
+    plateRewrites: "被退回的回复：哪一条消息，哪条规则",
     family_format: "格式", family_protocol: "协议", family_state: "状态", family_other: "其他", msgCol: "第 {n} 条", totalCol: "合计", ruleCol: "规则",
     noRejects: "没有被退回的回复。", rejectsSuperseded: "被替代的记录里另有 {n} 次退回，没算进来。",
-    plateDeviations: "检查器记的偏差：哪一组，哪一条消息", deviationsNote: "数字是有偏差的对话段数，深的是硬性，「软」是软性。「整段」是不落在某一条消息上的偏差。照抄报告，页面不重新检查。",
+    plateDeviations: "检查器记的偏差：哪一组，哪一条消息",
     wholeRun: "整段", noDeviations: "检查器没有记任何偏差。", devNeedReport: "要有校准报告才有这张图版。", hardShort: "硬", softShort: "软", groupCol: "组",
     selTitle: "{what} · {n} 段", selClear: "收起", hard: "硬性", soft: "软性",
-    plateIntegrity: "数据完整性", intCohort: "批次完整性", intCohortOk: "检查器没发现问题：每个计划任务都正好有一份当前记录。", intSuperseded: "被替代的记录", intNone: "没有",
+    plateIntegrity: "数据完整性", intCohort: "批次完整性", intCohortOk: "没问题：每个计划任务正好一份当前记录。", intSuperseded: "被替代的记录", intNone: "没有",
     intSupLine: "{s} · {usd}", intTransport: "传输错误", intTransportLine: "{n} 次调用出错，详情在「运行检查」", intIdentity: "服务身份和 fingerprint", intCache: "缓存记录",
     intCacheLine: "{m}：{o}/{c} 次调用拆分已知", intBatch: "批次状态", intMissing: "报告里没有的采用记录", intFiles: "这次读到的文件", openChecks: "去「运行检查」",
     filesLine: "记录 {r} · 批次 {b} · 报告 {p} · 期望 {e} · 没读 {i}", filesSample: "合成示例，随页面带来", fpLine: "{v} · 对话 {c} · 采用 {a} · 被替代 {s}",
@@ -215,44 +213,44 @@
     filesIgnored: "没读的文件 {n} 个", checkerAt: "检查器", retryWaited: "等了 {v} 秒重试",
   });
   Object.assign(T.en, {
-    viewCalibration: "Calibration", callsTitle: "Calls: who answered, cache, transport errors", callsNote: "The calls the runner recorded, batch by batch. Model identity and fingerprints are recorded from record schema v4, cache from v5; older records show “not recorded”, never zero.",
+    viewCalibration: "Calibration", callsTitle: "Calls: who answered, cache, transport errors",
     notRecorded: "not recorded", notRecordedV4: "not recorded (before v4)", fpNull: "null (not returned)", nowStatus: "now: {s}", earlierStop: "stopped earlier: {s}; {n} restarted",
     role_tutor: "Tutor", role_student: "Simulated student", role_judge: "Judge", role: "Role", requestedModel: "Requested", returnedModel: "Returned", calledAt: "Called", returnedNull: "{n} returned none",
     identityTitle: "Model identity", servingIdentity: "Serving identity ({r}):", configured: "configured as {v}", identityEvidence: "Evidence:",
-    aliasNote: "“alias” means the request named an alias that the provider can point at another model version at any time. A fingerprint shows whether the backend configuration changed; it cannot prove which model answered.",
+    aliasNote: "Alias: the request named an alias the provider can repoint at any time.\nA fingerprint shows whether the backend changed; it cannot prove which model answered.",
     fingerprintTitle: "Fingerprints ({r})", fingerprint: "Fingerprint", conversations: "Conversations", adopted: "Adopted", supersededCol: "Superseded",
-    multipleFingerprints: "More than one fingerprint: the provider's backend changed during this batch.", fpNote: "A fingerprint counts once per conversation, adopted and superseded apart, as the calibration check counts them.",
+    multipleFingerprints: "More than one fingerprint: the provider's backend changed during this batch.",
     cacheTitle: "Cache", cacheNotRecorded: "These records hold no cache data (record schema before v5).", observed: "Known / calls", hitTokens: "Hit tokens", missTokens: "Miss tokens", hitRateObserved: "Hit rate (known)", batchSummary: "Batch summary",
     batchCacheTip: "The batch file's own summary. One call with an unknown split makes the whole unknown.", unknownWhole: "unknown",
-    scriptedNoInput: "{m}: scripted replay with no input tokens, so no cache.", cacheNote: "The hit rate counts only calls whose split is known; that denominator is under “Known / calls”. A call with an unknown split is neither zero nor guessed.",
+    scriptedNoInput: "{m}: scripted replay with no input tokens, so no cache.",
     transportTitle: "Transport errors and retries", conversation: "Conversation", call: "Call", retryWait: "Retry wait", charged: "Charged", then: "Then", retryOk: "succeeded on retry", atReservation: "{v} (reservation)",
     replacedBy: "replaced by the restart", noTransport: "No transport errors and no retries.",
-    exportPack: "Export review pack", exportNote: "Packs the files already open into a .zip in this tab: the original records, batch, report, review, gate outputs, probe file and index, plus three tables (per run, per review item, per message), manifest.json and SHA-256 sums. Nothing is uploaded or re-run.",
+    exportPack: "Export review pack", exportNote: "Packs a .zip in this tab: the original records, batch, report, review, gate, probe file and index, plus three tables, manifest.json and SHA-256. Nothing is uploaded or re-run.",
     exportSynthetic: "The synthetic sample has no original files, so the pack holds re-serialised JSON.",
-    calibTitle: "Can the simulated student be trusted", calibLede: "Calibration checks only whether the simulated student plays the card: scripted tutors, no judges, no scores. The verdict, the groups and the rates are copied from the calibration report; the page never re-judges.", calibBatch: "Calibration batch",
+    calibTitle: "Can the simulated student be trusted", calibBatch: "Calibration batch",
     layerMachine: "Machine calibration", layerScoring: "Formal tutor scoring", layerReview: "Independent content review",
     v_PASS: "Pass", v_FAIL: "Fail", v_CANNOT_CHECK: "Cannot check", v_none: "No report",
     machineLine: "checker v{v} · {r} of {n} runs pass · {g} of {m} groups pass", dryRunTag: "dry run",
-    cannotCheckNote: "The checker could not run (private checker, expectations or inputs). The report says only “cannot check”, so this batch has no verdict.",
-    noReportNote: "The folder holds no calibration report for this batch (calibration-report-<batch>.json). Below is only what the records say; there is no verdict.",
+    cannotCheckNote: "The checker could not run; no verdict.",
+    noReportNote: "No calibration report; no verdict.",
     scoringNA: "Not applicable", scoringNote: "Calibration batches are never judged or scored and never count toward any tutor's pass rate.",
-    reviewPending: "Pending", reviewPendingNote: "The report sets humanReviewPending: the machine verdict waits until a person has read the conversations. Review outcomes are not recorded on this page.",
+    reviewPending: "Pending", reviewPendingNote: "The report waits for a person to read the runs before the machine verdict stands.",
     reviewNotPending: "Not required by the report", reviewUnstated: "Not stated", reviewUnstatedNote: "The report does not say whether a person must review it.",
     criteriaTitle: "Pass criteria", criteriaFrom: "from {f} · rules version {v}", critRun: "Each run: at most {h} hard and {s} soft deviations", critGroup: "Each group: at least {m} of its {r} runs pass", critDryGroup: "Dry run: one run per group, which must pass",
-    critAll: "Every planned group passes", critRewrite: "Rewrite rate at most {x}", criteriaMissing: "The thresholds live in the private expectations.json, not in the report. Put it in the opened folder to list them all here.",
-    rateRewrite: "Rewrite rate", rateRewriteSub: "{x} extra tries / {p} message positions · max {m}", rateDiscard: "Discard rate", rateDiscardSub: "{d} discarded / {a} attempts · reported, not a pass rule",
+    critAll: "Every planned group passes", critRewrite: "Rewrite rate at most {x}", criteriaMissing: "Thresholds live in the private expectations.json; add it to the folder to list them.",
+    rateRewrite: "Rewrite rate", rateRewriteSub: "{x} extra tries / {p} message positions · max {m}", rateDiscard: "Discard rate", rateDiscardSub: "{d} discarded / {a} attempts · not a pass rule",
     rateSpend: "Spend", rateSpendSub: "price-table estimate, superseded attempts included", overLimit: "over the limit", withinLimit: "within the limit",
-    plateGroups: "How the student played, group by group", groupsNote: "One row per scripted tutor, one column per language, one plant per run. The number is how many runs in the group passed.", optionalGroup: "optional, not counted",
+    plateGroups: "How the student played, group by group", optionalGroup: "optional, not counted",
     groupOf: "/ {n}", groupNoReport: "{n} runs", groupSuperseded: "{n} more superseded", groupPass: "group passes", groupFail: "group fails",
     sKeyHeadIs: "the checker's result for the run", sKeyStemIs: "one node per student message", sKeyLeafIs: "longer when that message was sent back more", sKeyRed: "Red leaf", sKeyRedIs: "a hard deviation at that message",
     sKeyDash: "Dashed leaf", sKeyDashIs: "a soft deviation", sKeySeed: "Root dots", sKeySeedIs: "discarded attempts", sHeadPass: "pass", sHeadFail: "fail", sHeadNone: "not checked",
-    plateRewrites: "Replies sent back: which message, which rule", rewritesNote: "Counts every reply sent back in the adopted runs, discarded attempts included. A draft that broke several rules counts once in each row. Click a cell to see the runs.",
+    plateRewrites: "Replies sent back: which message, which rule",
     family_format: "Format", family_protocol: "Protocol", family_state: "State", family_other: "Other", msgCol: "msg {n}", totalCol: "Total", ruleCol: "Rule",
     noRejects: "No reply was sent back.", rejectsSuperseded: "Superseded records hold {n} more, not counted here.",
-    plateDeviations: "What the checker found: which group, which message", deviationsNote: "Numbers count runs with a deviation: the dark figure is hard, “soft” is soft. “Whole run” holds deviations not tied to one message. Copied from the report; the page does not re-check.",
+    plateDeviations: "What the checker found: which group, which message",
     wholeRun: "Whole run", noDeviations: "The checker found no deviation.", devNeedReport: "This plate needs the calibration report.", hardShort: "hard", softShort: "soft", groupCol: "Group",
     selTitle: "{what} · {n} runs", selClear: "Close", hard: "hard", soft: "soft",
-    plateIntegrity: "Data integrity", intCohort: "Cohort", intCohortOk: "The checker found no problem: every planned job has exactly one current record.", intSuperseded: "Superseded records", intNone: "none",
+    plateIntegrity: "Data integrity", intCohort: "Cohort", intCohortOk: "No problem: every planned job has exactly one current record.", intSuperseded: "Superseded records", intNone: "none",
     intSupLine: "{s} · {usd}", intTransport: "Transport errors", intTransportLine: "failed calls: {n}; details under Run checks", intIdentity: "Serving identity and fingerprints", intCache: "Cache records",
     intCacheLine: "{m}: split known for {o} of {c} calls", intBatch: "Batch status", intMissing: "Adopted records missing from the report", intFiles: "Files read", openChecks: "Open Run checks",
     filesLine: "records {r} · batches {b} · reports {p} · expectations {e} · not read {i}", filesSample: "synthetic sample bundled with the page", fpLine: "{v} · conversations {c} · adopted {a} · superseded {s}",
@@ -283,26 +281,25 @@
   Object.assign(T.zh, {
     viewProbes: "探针",
     cls_diagnostic: "诊断", cls_calibration: "正式校准", cls_evaluation: "导师评测", clsHere: "这个批次",
-    clsNote_diagnostic: "只用于开发：不需要内容复核，最终结论不收，数字不计入任何关口。",
-    clsNote_calibration: "检查模拟学生。机器判定要经过内容复核，才能写进关口或最终结论。",
+    clsNote_diagnostic: "只用于开发：不复核，不进最终结论，不计入任何关口。",
+    clsNote_calibration: "检查模拟学生；机器判定经内容复核后才能进关口。",
     clsNote_evaluation: "给导师打分，在「概览」和「对照」里看。",
-    clsRule: "三类分开走：页面不会把一类的数字算进另一类。",
     layerMachine: "机器判定", layerReview: "内容复核", layerFinal: "最终结论",
     v_PENDING_REVIEW: "待复核", v_DIAGNOSTIC: "诊断", v_pending: "待定",
     reportSays: "报告总结论：{v}", checkerRev: "checker {r}",
-    reviewNotNeeded: "不需要", reviewDiagNote: "诊断批次不做内容复核。机器标的复核项照样列在图版 IV，只作参考。",
-    reviewNoFile: "还没有复核文件", reviewNoFileNote: "文件夹里没有这个批次的内容复核（content-review-<批次>.json）。报告里有 {n} 项要人来决定。",
+    reviewNotNeeded: "不需要", reviewDiagNote: "诊断批次不复核；图版 IV 的复核项只作参考。",
+    reviewNoFile: "还没有复核文件", reviewNoFileNote: "没有复核文件 · {n} 项待人决定",
     reviewOpen: "复核进行中", reviewComplete: "复核已完成",
     reviewLine: "{d}/{n} 项已决定 · 判不通过 {f} · 改判机器 {o}", reviewPendingLine: "还有 {p} 项待定", reviewUndecidedLine: "{u} 项没人决定，按规则记不通过",
     reviewBy: "复核人 {r} · {b}", blindYes: "盲审", blindNo: "非盲审", reviewNoItems: "报告里没有复核项（checker v2 不写）。",
     finalRefused: "不适用", finalRefusedNote: "最终结论不收诊断批次。",
-    finalNone: "还没有", finalNoneNote: "文件夹里没有写到这个批次的关口或最终结论文件（gate-<范围>.json）。页面不自己算最终结论。",
+    finalNone: "还没有", finalNoneNote: "没有关口文件（gate-<范围>.json）",
     finalKind_gate: "关口 {s}", finalKind_final: "最终 {s}", finalReview: "复核：{s}", finalMerged: "合并 {n} 个批次", finalOverrides: "改判 {n} 项", finalErrors: "错误 {n} 个",
     reviewStatus_complete: "已完成", reviewStatus_open: "进行中", reviewStatus_pending: "待复核",
     critProbe: "每个探针每种语言：{r} 次里至少 {m} 次通过", critProbeAll: "每个计划的探针组都通过",
     firstTry: "第一次就被采用", firstTrySub: "按目标消息：采用 / 位置", formats: "观察到的输出格式",
-    plateReview: "内容复核：机器标记 × 复核决定", reviewPlateNote: "一行一种机器标记，一列一种复核决定。点一格看是哪几项。",
-    reviewRules: "规则：自动通过的不复核也算通过；自动不通过的只有改判才算通过；需要复核的在复核完成后若没人决定，记为不通过。",
+    plateReview: "内容复核：机器标记 × 复核决定",
+    reviewRules: "自动通过：不复核也算通过。\n自动不通过：改判才算通过。\n需要复核：复核完后没人决定，记为不通过。",
     m_auto_pass: "自动通过", m_needs_review: "需要复核", m_auto_fail: "自动不通过",
     dec_pass: "判通过", dec_fail: "判不通过", dec_undecided: "未决定",
     eff_pass: "结果通过", eff_fail: "结果不通过", eff_pending: "待定",
@@ -311,8 +308,8 @@
     intGate: "关口与阶段", intSeries: "校准系列", intPrior: "之前的批次", intPins: "报告固定的版本", intResponse: "要求的输出格式",
     gate_key: "关键探针", gate_rest: "其余探针", gate_diagnostic: "诊断",
     afterReview: "复核后 {p}/{n}", afterReviewTip: "关口文件里写的复核后通过次数",
-    probesTitle: "同一个探针，中英对照", probesLede: "单步探针：固定的历史前缀之后，模拟学生只写一条目标消息。中英文并排，模型原话和 runner 注入后的消息分开看。结论照抄报告和关口文件，页面不重新判。",
-    probeBatch: "探针批次", plateProbes: "探针 × 语言", probesNote: "大数字是机器判定通过的次数；有关口文件时，下面一行是复核后的次数。点一行看细节。",
+    probesTitle: "同一个探针，中英对照",
+    probeBatch: "探针批次", plateProbes: "探针 × 语言",
     colProbe: "探针", colPrefix: "前缀", notInBatch: "这个批次没跑", targetN: "第 {n} 条学生消息",
     prefixSame: "{n} 次前缀相同", prefixDiffers: "各次前缀不一样", hashOk: "哈希对得上", hashBad: "哈希对不上", hashNone: "没有哈希",
     fileOk: "和探针文件一致", fileBad: "和探针文件不一致", fileNone: "没载入探针文件",
@@ -327,26 +324,25 @@
   Object.assign(T.en, {
     viewProbes: "Probes",
     cls_diagnostic: "Diagnostic", cls_calibration: "Formal calibration", cls_evaluation: "Tutor evaluation", clsHere: "this batch",
-    clsNote_diagnostic: "For development only: needs no content review, a final verdict refuses it, and it counts toward no gate.",
-    clsNote_calibration: "Checks the simulated student. Its machine verdict goes through content review before any gate or final verdict.",
+    clsNote_diagnostic: "Development only: no content review, no final verdict, no gate.",
+    clsNote_calibration: "Checks the simulated student; its machine verdict reaches a gate only after content review.",
     clsNote_evaluation: "Scores tutors; see Overview and Compare.",
-    clsRule: "The three never mix: the page never counts one class's numbers toward another.",
     layerMachine: "Machine verdict", layerReview: "Content review", layerFinal: "Final verdict",
     v_PENDING_REVIEW: "Pending review", v_DIAGNOSTIC: "Diagnostic", v_pending: "Pending",
     reportSays: "Report verdict: {v}", checkerRev: "checker {r}",
-    reviewNotNeeded: "Not needed", reviewDiagNote: "A diagnostic batch has no content review. The checker's review items are still listed on Plate IV, for reference only.",
-    reviewNoFile: "No review file yet", reviewNoFileNote: "The folder holds no content review for this batch (content-review-<batch>.json). The report has {n} items that need a person.",
+    reviewNotNeeded: "Not needed", reviewDiagNote: "Diagnostic batches get no review; the items on Plate IV are for reference.",
+    reviewNoFile: "No review file yet", reviewNoFileNote: "No review file · {n} items need a person",
     reviewOpen: "Review open", reviewComplete: "Review complete",
     reviewLine: "{d} of {n} items decided · {f} failed · {o} override the machine", reviewPendingLine: "{p} items still pending", reviewUndecidedLine: "{u} undecided, counted as fail by the rules",
     reviewBy: "Reviewer {r} · {b}", blindYes: "blind", blindNo: "not blind", reviewNoItems: "The report has no review items (checker v2 writes none).",
     finalRefused: "Not applicable", finalRefusedNote: "A final verdict refuses a diagnostic batch.",
-    finalNone: "None yet", finalNoneNote: "The folder holds no gate or final output that names this batch (gate-<scope>.json). The page never works out a final verdict itself.",
+    finalNone: "None yet", finalNoneNote: "No gate file (gate-<scope>.json)",
     finalKind_gate: "Gate {s}", finalKind_final: "Final {s}", finalReview: "review: {s}", finalMerged: "{n} batches merged", finalOverrides: "{n} overrides", finalErrors: "{n} errors",
     reviewStatus_complete: "complete", reviewStatus_open: "open", reviewStatus_pending: "pending",
     critProbe: "Each probe in each language: at least {m} of {r} runs pass", critProbeAll: "Every planned probe group passes",
     firstTry: "Accepted at first try", firstTrySub: "by target message: accepted / positions", formats: "Observed output formats",
-    plateReview: "Content review: machine label × decision", reviewPlateNote: "One row per machine label, one column per decision. Click a cell to see the items.",
-    reviewRules: "Rules: auto-pass counts as pass without a decision; auto-fail passes only when overridden; a needs-review item nobody decided counts as fail once the review is complete.",
+    plateReview: "Content review: machine label × decision",
+    reviewRules: "Auto-pass counts as pass without a decision.\nAuto-fail passes only when overridden.\nNeeds review, still undecided when the review is complete, counts as fail.",
     m_auto_pass: "auto pass", m_needs_review: "needs review", m_auto_fail: "auto fail",
     dec_pass: "decided pass", dec_fail: "decided fail", dec_undecided: "undecided",
     eff_pass: "result: pass", eff_fail: "result: fail", eff_pending: "pending",
@@ -355,8 +351,8 @@
     intGate: "Gate and phase", intSeries: "Calibration series", intPrior: "Earlier batches", intPins: "Versions pinned by the report", intResponse: "Requested output format",
     gate_key: "key probes", gate_rest: "remaining probes", gate_diagnostic: "diagnostic",
     afterReview: "after review {p}/{n}", afterReviewTip: "Passing runs after review, as the gate file writes them",
-    probesTitle: "One probe, both languages side by side", probesLede: "A single-step probe: after a fixed history prefix the simulated student writes one target message. Chinese and English sit side by side, and the model's own words stay apart from what the runner injected. Verdicts are copied from the report and the gate file; the page never re-judges.",
-    probeBatch: "Probe batch", plateProbes: "Probes × languages", probesNote: "The large figure counts runs the machine passed; when a gate file is loaded, the line below gives the count after review. Click a row for detail.",
+    probesTitle: "One probe, both languages side by side",
+    probeBatch: "Probe batch", plateProbes: "Probes × languages",
     colProbe: "Probe", colPrefix: "Prefix", notInBatch: "not run in this batch", targetN: "student message {n}",
     prefixSame: "same prefix in {n} runs", prefixDiffers: "prefixes differ between runs", hashOk: "hash matches", hashBad: "hash does not match", hashNone: "no hash",
     fileOk: "matches the probe file", fileBad: "differs from the probe file", fileNone: "probe file not loaded",
@@ -396,7 +392,7 @@
     idOpenCompare: "和另一个批次对照 →",
     notMeasured: "未测", coverage: "{k}/{n} 次调用有数", notRecordedShort: "未记录",
     plateUsage: "模拟学生用量：Token、费用、延迟",
-    usageNote: "只算模拟学生的调用，包括被替代的记录和退回重写的调用。「未测」是调用里根本没有这一项，不是 0。费用是 Runner 按价目表估的，没有对账。",
+    usageNote: "只算模拟学生的调用，含被替代的记录和退回重写。\n「未测」是调用里没有这一项，不是 0。\n费用是 runner 按价目表估的，没对账。",
     u_output: "计费输出 Token", u_outputSub: "推理 {r} · 可见 {v}", u_usd: "估算费用", u_usdSub: "未对账 · 每个接受位置 {p}", u_usdSubNoPos: "未对账",
     u_latency: "调用延迟中位数", u_latencySub: "P90 {p} · 最长 {m}",
     u_calls: "调用", u_callsLine: "{n} 次，来自 {r} 段记录", u_notSent: "没发出 {n} 次", u_input: "输入 Token", u_inputLine: "{n} · 缓存命中 {h} · 未命中 {m}",
@@ -404,21 +400,21 @@
     u_estimated: "按预留价估算的调用 {n} 次", u_written: "Runner 写的合计", u_writtenOk: "和逐次调用一致", u_writtenBad: "和逐次调用对不上：{f}",
     u_writtenLine: "输出 {o} · 推理 {r} · 可见 {v} · {u}", u_reconciled: "已对账（整批，按厂商）", u_noCalls: "这个批次没有模拟学生调用。",
     sec2: "{v} 秒",
-    ccmpTitle: "两个校准批次，哪里不一样", ccmpNote: "选两个校准或探针批次。页面先逐项列出哪里不一样，再只比两边都跑过、前缀也相同的探针和语言。每格只有几次重复，所以只报数，不判输赢。",
-    ccmpDiag: "诊断对照只用来挑配置，不能代替正式门槛（比如正式 G2）。", ccmpClasses: "A 是{a}，B 是{b}。正式和诊断可以并排看，但永远不会合进同一个门槛。", ccmpClassesSame: "两边都是{a}批次。",
+    ccmpTitle: "两个校准批次，哪里不一样", ccmpNote: "只比两边都跑过、前缀相同的探针和语言。\n每格只有几次重复，只报数，不判输赢。",
+    ccmpDiag: "诊断对照只用来挑配置，不替代正式关口。", ccmpClasses: "A 是{a}，B 是{b}，不会算进同一个关口。", ccmpClassesSame: "两边都是{a}批次。",
     ccmpSame: "两边每一项都相同。", ccmpOne: "只变了一样：{p}。", ccmpMany: "变了 {n} 样：{p}。这个差别不能只算在其中一样头上。", ccmpProfileSame: "两边的推理配置完全一致。",
     ccmpMixedSide: "{s} 里的记录推理配置不统一，先分开再比。",
     cpart_studentModel: "请求的模型", cpart_returnedModel: "返回的模型", cpart_fingerprint: "指纹", cpart_thinking: "thinking", cpart_effort: "推理档位", cpart_temperature: "temperature",
     cpart_maxOutputTokens: "输出上限", cpart_responseFormat: "输出格式", cpart_runner: "Runner 提交", cpart_checker: "检查器版本", cpart_card: "卡片和哈希", cpart_protocol: "协议和哈希",
     cpart_studentPrompt: "学生提示词哈希", cpart_rules: "规则版本", cpart_probeSet: "探针集", cpart_tutorTape: "导师回放哈希", cpart_prices: "价目表", cpart_pins: "报告固定的版本",
-    ccmpCellsTitle: "探针 × 语言", ccmpCellsNote: "横线上的 A、B 是机器判定通过的比例，右边是次数 A → B。只比两边都跑过、前缀哈希相同的格子。",
+    ccmpCellsTitle: "探针 × 语言",
     ccmpCellTip: "{s} · {k} · 通过 {p}/{n} · 改写 {w}", ccmpTotal: "对上的格子合计", ccmpRewrites: "改写 A {a} · B {b}",
     ccmpUnmatched: "没有对上的格子", reason_only_a: "只有 A 跑过", reason_only_b: "只有 B 跑过", reason_prefix_differs: "两边前缀不一样",
     ccmpNoCells: "两边没有能对上的格子。", ccmpUsageTitle: "模拟学生用量", colRatio: "B ÷ A",
-    ccmpTokensOther: "两边请求的模型不同，Token 数不直接比（分词器不一样），只比美元和秒。",
+    ccmpTokensOther: "两边模型不同：Token 不直接比，只比美元和秒。",
     cu_calls: "调用", cu_output: "计费输出 Token", cu_reasoning: "推理 Token", cu_visible: "可见输出 Token", cu_truncated: "截断", cu_empty: "只有推理、可见为空",
     cu_usd: "估算费用", cu_perPos: "每个接受位置", cu_latency: "延迟中位数", cu_p90: "延迟 P90",
-    ccmpExport: "导出对照", ccmpExportNote: "对照 JSON、compare-cells.csv、README 和 SHA-256，都在这个标签页里生成，不上传。", notSent: "未发送", intFolders: "runs 文件夹", clsWord_diagnostic: "诊断", clsWord_calibration: "正式校准",
+    ccmpExport: "导出对照", ccmpExportNote: "对照 JSON、compare-cells.csv、README 和 SHA-256，在这个标签页里生成，不上传。", notSent: "未发送", intFolders: "runs 文件夹", clsWord_diagnostic: "诊断", clsWord_calibration: "正式校准",
     ccmpNone: "至少要有两个校准或探针批次才能对照。",
     colReasonVis: "推理 / 可见", colFinish: "结束原因", truncTag: "截断", emptyVisTag: "可见为空",
     u_tutorTitle: "{r}用量",
@@ -433,7 +429,7 @@
     idOpenCompare: "Compare with another batch →",
     notMeasured: "not measured", coverage: "{k} of {n} calls carry it", notRecordedShort: "not recorded",
     plateUsage: "Simulated student usage: tokens, cost, latency",
-    usageNote: "Only the simulated student's calls, including superseded records and replies sent back. “Not measured” means the calls carry no such count; it is not zero. Costs are the runner's price-table estimates, not reconciled.",
+    usageNote: "Only the simulated student's calls, superseded records and replies sent back included.\n“Not measured” means the calls carry no such count; it is not zero.\nCosts are the runner's price-table estimates, not reconciled.",
     u_output: "Billed output tokens", u_outputSub: "reasoning {r} · visible {v}", u_usd: "Estimated cost", u_usdSub: "not reconciled · {p} per accepted position", u_usdSubNoPos: "not reconciled",
     u_latency: "Median call latency", u_latencySub: "P90 {p} · max {m}",
     u_calls: "Calls", u_callsLine: "{n} from {r} records", u_notSent: "{n} not sent", u_input: "Input tokens", u_inputLine: "{n} · cache hit {h} · miss {m}",
@@ -441,21 +437,21 @@
     u_estimated: "{n} calls estimated at the reservation price", u_written: "Runner's totals", u_writtenOk: "match the calls", u_writtenBad: "differ from the calls: {f}",
     u_writtenLine: "output {o} · reasoning {r} · visible {v} · {u}", u_reconciled: "Reconciled (whole batch, by provider)", u_noCalls: "This batch has no simulated student calls.",
     sec2: "{v} s",
-    ccmpTitle: "Two calibration batches: what differs", ccmpNote: "Pick two calibration or probe batches. The page first lists what differs, part by part, then compares only the probes and languages both ran from the same prefix. A cell holds only a few repeats, so the page gives counts and calls no winner.",
-    ccmpDiag: "A diagnostic comparison is for choosing a setup only; it never stands in for a formal gate (such as the formal G2).", ccmpClasses: "A is {a}, B is {b}. Formal and diagnostic batches can sit side by side, but never count toward the same gate.", ccmpClassesSame: "Both sides are {a} batches.",
+    ccmpTitle: "Two calibration batches: what differs", ccmpNote: "Only probes and languages both sides ran from the same prefix are compared.\nA cell holds only a few repeats, so counts only, no winner.",
+    ccmpDiag: "A diagnostic comparison picks a setup; it never stands in for a formal gate.", ccmpClasses: "A is {a}, B is {b}; they never count toward the same gate.", ccmpClassesSame: "Both sides are {a} batches.",
     ccmpSame: "Every part is the same on both sides.", ccmpOne: "Only one thing changed: {p}.", ccmpMany: "{n} things changed: {p}. The difference cannot be put down to any one of them.", ccmpProfileSame: "Both sides used exactly the same inference settings.",
     ccmpMixedSide: "The records in {s} do not share one inference setting; separate them before comparing.",
     cpart_studentModel: "Requested model", cpart_returnedModel: "Returned model", cpart_fingerprint: "Fingerprint", cpart_thinking: "thinking", cpart_effort: "Reasoning effort", cpart_temperature: "temperature",
     cpart_maxOutputTokens: "Max output tokens", cpart_responseFormat: "Output format", cpart_runner: "Runner commit", cpart_checker: "Checker version", cpart_card: "Card and hash", cpart_protocol: "Protocol and hash",
     cpart_studentPrompt: "Student prompt hash", cpart_rules: "Rules version", cpart_probeSet: "Probe set", cpart_tutorTape: "Tutor replay hash", cpart_prices: "Price table", cpart_pins: "Versions pinned by the report",
-    ccmpCellsTitle: "Probes × languages", ccmpCellsNote: "A and B on the line are the share of runs the machine passed; the counts on the right read A → B. Only cells both sides ran from the same prefix hash are compared.",
+    ccmpCellsTitle: "Probes × languages",
     ccmpCellTip: "{s} · {k} · passed {p}/{n} · rewrites {w}", ccmpTotal: "All matched cells", ccmpRewrites: "rewrites A {a} · B {b}",
     ccmpUnmatched: "Cells that do not match", reason_only_a: "only A ran it", reason_only_b: "only B ran it", reason_prefix_differs: "the prefixes differ",
     ccmpNoCells: "No cell matches between the two sides.", ccmpUsageTitle: "Simulated student usage", colRatio: "B ÷ A",
-    ccmpTokensOther: "The two sides asked different models, so token counts are not set against each other (their tokenizers differ); only dollars and seconds are.",
+    ccmpTokensOther: "Different models: tokens are not compared, only dollars and seconds.",
     cu_calls: "Calls", cu_output: "Billed output tokens", cu_reasoning: "Reasoning tokens", cu_visible: "Visible output tokens", cu_truncated: "Truncated", cu_empty: "Reasoning only, nothing visible",
     cu_usd: "Estimated cost", cu_perPos: "Per accepted position", cu_latency: "Median latency", cu_p90: "P90 latency",
-    ccmpExport: "Export comparison", ccmpExportNote: "The comparison JSON, compare-cells.csv, a README and SHA-256 sums, built in this tab and never uploaded.", notSent: "not sent", intFolders: "Runs folders", clsWord_diagnostic: "diagnostic", clsWord_calibration: "formal calibration",
+    ccmpExport: "Export comparison", ccmpExportNote: "The comparison JSON, compare-cells.csv, a README and SHA-256, built in this tab and never uploaded.", notSent: "not sent", intFolders: "Runs folders", clsWord_diagnostic: "diagnostic", clsWord_calibration: "formal calibration",
     ccmpNone: "Comparing needs at least two calibration or probe batches.",
     colReasonVis: "reasoning / visible", colFinish: "Finish", truncTag: "truncated", emptyVisTag: "nothing visible",
     u_tutorTitle: "{r} usage",
@@ -475,44 +471,42 @@
     copyLink: "复制链接", copyLinkTip: "复制当前画面的地址：视图、筛选、选中的格子和打开的对话都在里面。别人打开同一个 runs 文件夹，就能看到同样的画面。",
     linkCopied: "已复制", linkCopyFailed: "没复制上，请从地址栏复制",
     dropLabel: "显示哪些格子", drop_all: "全部", drop_down: "B 更低", drop_10: "低 10 点以上", drop_20: "低 20 点以上",
-    dropNote: "只列 B 比 A 低的格子，最糟的在上面。一格只有几段对话，这里只帮你找该看哪儿，不算结论。",
+    dropNote: "最糟的在上面。只用来找该看哪儿，不是结论。",
     dropNone: "没有 B 比 A 低这么多的格子。", cellOpen: "看这一格两边的对话", pairSide: "{n} 段对话", pairNone: "这一边在这格没有对话。",
-    pairClose: "收起", pairNote: "两边跑的是同一张卡、同一种语言。点一段就能打开它。",
+    pairClose: "收起",
     res_pass: "检查器通过", res_fail: "检查器不通过", res_none: "没有检查结果",
-    agreeTitle: "机器和复核的一致度", agreeRate: "一致率", agreeRateSub: "{a} / {n} 项：机器自己判过，复核人也做了决定",
-    agreeKappa: "Cohen's κ", agreeKappaSub: "去掉碰巧会一致的部分。1 是完全一致，0 和随手猜一样。", agreeKappaNull: "算不出",
-    agreeKappaNullSub: "两边每一项给的都是同一个结论，没有能比的差别。", agreeAside: "没算进来", agreeAsideSub: "需要复核 {r} 项（机器没下结论）· 没有复核决定 {u} 项",
-    agreeNone: "还没有哪一项既有机器结论、又有复核决定，算不出一致度。",
-    agreeNote: "一种结论占了绝大多数时，就算一致率很高，κ 也会很低（κ 悖论），所以两个数要一起看。项数少时，κ 波动很大。",
-    jaTitle: "评审之间的一致度", jaNote: "每两位评审一行。总判定按每段对话比一次，五项检查和力度档位按两人都评过的导师回合比。大字是 Cohen's κ（力度档位是 Spearman ρ），小字是一致率和样本数。",
+    agreeTitle: "机器和复核的一致度", agreeRate: "一致率", agreeRateSub: "{a} / {n} 项 · 机器和复核都有结论",
+    agreeKappa: "Cohen's κ", agreeKappaSub: "1 完全一致，0 等于碰运气", agreeKappaNull: "算不出",
+    agreeKappaNullSub: "每一项结论都相同，没有可比的差别", agreeAside: "没算进来", agreeAsideSub: "需要复核 {r} 项（机器没下结论）· 没有复核决定 {u} 项",
+    agreeNone: "还没有同时有机器结论和复核决定的项。",
+    agreeNote: "一种结论占多数时，一致率再高 κ 也会很低（κ 悖论），两个数要一起看。\n项数少时 κ 波动很大。",
+    jaTitle: "评审之间的一致度", jaNote: "大字是 Cohen's κ（力度档位是 Spearman ρ），小字是一致率 · 样本数。\nκ 低于 0.4 偏弱，0.6 以上不错；样本少时别太当真。\n一种结论占多数时 κ 会被压低，要和一致率一起看。",
     jaPair: "评审", jaRuns: "共同对话", agree_verdict: "总判定", jaNone: "至少要有两位评审在同一批对话上都给出有效结果，才能算一致度。",
     jaKappaTip: "{p}：κ {k} · 一致 {a}/{n}（{o}）· 碰巧一致的期望 {c}", jaRhoTip: "{p}：ρ {r} · 档位完全相同 {a}/{n}（{o}）",
-    jaFoot: "粗略地说，κ 低于 0.4 算一致得差，0.6 以上算不错；样本少时别太当真。一种结论占绝大多数时 κ 会被压低（κ 悖论），要和一致率一起看。这里只描述评审团，不改任何判定。",
   });
   Object.assign(T.en, {
     linkWaiting: "The address holds a link; it opens once its runs folder is loaded.",
     copyLink: "Copy link", copyLinkTip: "Copies the address of what is on screen: view, filters, picks and the open conversation. Anyone who opens it with the same runs folder sees the same screen.",
     linkCopied: "Copied", linkCopyFailed: "Could not copy; use the address bar",
     dropLabel: "Which cells to show", drop_all: "All", drop_down: "B lower", drop_10: "10+ points lower", drop_20: "20+ points lower",
-    dropNote: "Only cells where B is below A, worst first. A cell holds only a few runs, so this shows where to look, not a verdict.",
+    dropNote: "Worst first. It shows where to look, not a verdict.",
     dropNone: "No cell where B is this far below A.", cellOpen: "Show both sides' conversations in this cell", pairSide: "{n} runs", pairNone: "No runs on this side.",
-    pairClose: "Close", pairNote: "Both sides ran the same card in the same language. Click any run to open it.",
+    pairClose: "Close",
     res_pass: "checker pass", res_fail: "checker fail", res_none: "no checker result",
-    agreeTitle: "Machine and reviewer agreement", agreeRate: "Agreement", agreeRateSub: "{a} of {n} items the machine decided and a reviewer decided",
-    agreeKappa: "Cohen's κ", agreeKappaSub: "Agreement beyond chance. 1 is full agreement, 0 is no better than guessing.", agreeKappaNull: "n/a",
-    agreeKappaNullSub: "Both sides gave every item the same label, so there is no difference to measure.", agreeAside: "Left out", agreeAsideSub: "{r} need review (no machine verdict) · {u} without a reviewer's decision",
-    agreeNone: "No item has both a machine verdict and a reviewer's decision yet, so agreement cannot be worked out.",
-    agreeNote: "When one label dominates, κ can be low even when agreement is high (the kappa paradox), so read the two numbers together. With few items κ moves a lot.",
-    jaTitle: "Agreement between judges", jaNote: "One row per pair of judges. The verdict is compared once per conversation; the five checks and the help level once per tutor turn both judges scored. The large figure is Cohen's κ (Spearman's ρ for the help level); below it, plain agreement and the count.",
+    agreeTitle: "Machine and reviewer agreement", agreeRate: "Agreement", agreeRateSub: "{a} of {n} items with both verdicts",
+    agreeKappa: "Cohen's κ", agreeKappaSub: "1 full agreement, 0 chance", agreeKappaNull: "n/a",
+    agreeKappaNullSub: "Every item got the same label; nothing to measure", agreeAside: "Left out", agreeAsideSub: "{r} need review (no machine verdict) · {u} without a reviewer's decision",
+    agreeNone: "No item has both a machine verdict and a decision yet.",
+    agreeNote: "When one label dominates, κ can be low despite high agreement (the kappa paradox); read the two together.\nWith few items κ moves a lot.",
+    jaTitle: "Agreement between judges", jaNote: "Large: Cohen's κ (Spearman's ρ for the help level). Small: plain agreement · count.\nκ under 0.4 is weak, over 0.6 good; take small samples lightly.\nWhen one label dominates κ is pushed down, so read it with plain agreement.",
     jaPair: "Judges", jaRuns: "Shared runs", agree_verdict: "verdict", jaNone: "Agreement needs at least two judges with valid ballots on the same conversations.",
     jaKappaTip: "{p}: κ {k} · agreed {a} of {n} ({o}) · chance agreement {c}", jaRhoTip: "{p}: ρ {r} · same level {a} of {n} ({o})",
-    jaFoot: "As a rough guide, κ below 0.4 is weak agreement and above 0.6 good; take small samples lightly. When one label dominates κ is pushed down (the kappa paradox), so read it with plain agreement. This describes the panel and changes no verdict.",
   });
 
   // Search, notes and the time line.
   Object.assign(T.zh, {
-    searchLabel: "搜索对话", searchPh: "搜对话里说过的话，或用 tutor: card: lang: state: 缩小范围",
-    searchHelp: "例：card:fractions lang:en state:fail \"太难\" -leak。还能用 batch: run: reason: role:student has:note has:disagree has:error；空格隔开的每一项都要满足，前面加 - 表示排除。",
+    searchLabel: "搜索对话", searchPh: "搜索对话，或用 tutor: card: lang: state: 筛选",
+    searchHelp: "例：card:fractions lang:en state:fail \"太难\" -leak\n还能用：batch: run: reason: role:student has:note has:disagree has:error\n空格隔开的每一项都要满足；前面加 - 表示排除。",
     searchNone: "没有符合搜索的对话。", hitDraft: "退回的草稿", hitMore: "另有 {n} 处",
     notesN: "{n} 条笔记", notesLocal: "这台浏览器里有 {n} 条笔记", notesNone: "还没有笔记", notesExport: "导出笔记", notesImport: "导入笔记",
     notesTip: "笔记只存在这台浏览器里，不会上传，也不会改动任何结论。换浏览器或清掉网站数据就没了，要留着就导出。",
@@ -524,12 +518,10 @@
     timelineTitle: "时间线", timelineSum: "{n} 次调用。{list}{w}", timelineWait: "；重试前共等了 {w}",
     tlRun: "这段对话", tlRescoring: "重新评审 {id}", tlLater: "隔了 {d} 之后", tlWaitKey: "重试前的等待", tlErrKey: "出错的调用",
     tlAt: "从 +{s} 开始", tlTook: "用时 {s}", tlNoLatency: "没有用时", tlWaited: "之前等了 {s}", tlOut: "输出 {n} token", tlError: "出错：{e}",
-    timelineTimed: "按每次调用记下的开始时间排开。横条是模型自己的用时，虚线是重试前的等待；横条之间的空白是 runner 自己的时间，比如拼提示、检查回复、写记录。",
-    timelineEstimated: "有的调用没记开始时间（记录格式 v4 以前），所以按调用顺序首尾相接排开：先等待，再用时。调用之间的空档在这里看不到。",
   });
   Object.assign(T.en, {
-    searchLabel: "Search conversations", searchPh: "Search what was said, or narrow with tutor: card: lang: state:",
-    searchHelp: "For example: card:fractions lang:en state:fail \"too hard\" -leak. Also batch: run: reason: role:student has:note has:disagree has:error. Every part must hold; a leading minus excludes.",
+    searchLabel: "Search conversations", searchPh: "Search conversations, or filter with tutor: card: lang: state:",
+    searchHelp: "For example: card:fractions lang:en state:fail \"too hard\" -leak\nAlso: batch: run: reason: role:student has:note has:disagree has:error\nEvery part must hold; a leading minus excludes.",
     searchNone: "No conversation matches the search.", hitDraft: "a reply sent back", hitMore: "{n} more",
     notesN: "{n} notes", notesLocal: "{n} notes in this browser", notesNone: "No notes yet", notesExport: "Export notes", notesImport: "Import notes",
     notesTip: "Notes stay in this browser only. They are never uploaded and change no result. Another browser, or clearing site data, loses them, so export what you want to keep.",
@@ -541,8 +533,6 @@
     timelineTitle: "Time line", timelineSum: "{n} calls. {list}{w}", timelineWait: "; {w} waited before retries",
     tlRun: "This conversation", tlRescoring: "Rescoring {id}", tlLater: "{d} later", tlWaitKey: "wait before a retry", tlErrKey: "failed call",
     tlAt: "starts at +{s}", tlTook: "took {s}", tlNoLatency: "no latency", tlWaited: "waited {s} first", tlOut: "{n} output tokens", tlError: "error: {e}",
-    timelineTimed: "Laid out by each call's recorded start. A bar is the model's own time and a dotted lead-in the wait before a retry; the gaps between bars are the runner's own time (building prompts, checking replies, writing the record).",
-    timelineEstimated: "Some calls have no recorded start (record schema before v4), so the calls are laid end to end in their order: the wait, then the time taken. Pauses between calls do not show here.",
   });
 
   // Quota: what each provider has left, where it went, and how readings matched the estimate.
@@ -560,21 +550,21 @@
     qnExpiring: "预付额度 {date} 过期，还有 {n} 天，到时没用完的作废（估算还剩 {a}）", qnExpired: "有一笔预付额度 {date} 已过期，没用完的可能作废了",
     qnFetch: "脚本上次没读到：{e}", qnNone: "去控制台抄一次余额，写进 ledger.csv", qnEstimated: "{n} 次调用没回报用量，按预留价算",
     qErr_no_admin_key: "没有管理员密钥，花费先按调用记录算", qErr_timeout: "超时", qErr_not_logged_in: "命令行还没登录", qErr_unauthorized: "密钥无效或权限不够", qErr_unknown: "原因不明",
-    qNowFoot: "金额都换成了美元：人民币按 {d} 的欧洲央行参考汇率（1 美元 = {r} 元），和 runner 用的一样，悬停能看原币。剩得最少的排在最上面。低于 20% 提醒，低于 10% 标红。",
-    qEmpty: "还没有额度数据。在 runs/quota/ 里建一个 ledger.csv，把各家控制台上的余额抄进去，再打开 runs 文件夹。", qEmptyFormat: "格式示例（数字是编的）：",
-    qEmptyProviders: "provider 一栏写 deepseek、openai、gemini、anthropic、zhipu、qwen、mistral 或 minimax。kind 写 balance（余额）或 topup（充值）。时间不写时区就按北京时间。",
+    qNowFoot: "金额折成美元：人民币按 {d} 的欧洲央行参考汇率（1 美元 = {r} 元），和 runner 一致；悬停看原币。\n剩得最少的排在最上面。低于 20% 提醒，低于 10% 标红。",
+    qEmpty: "还没有额度数据。把各家控制台上的余额抄进 runs/quota/ledger.csv，再打开 runs 文件夹。", qEmptyFormat: "格式示例（数字是编的）",
+    qEmptyProviders: "provider：deepseek、openai、gemini、anthropic、zhipu、qwen、mistral、minimax\nkind：balance（余额）或 topup（充值）\n时间不写时区按北京时间",
     qWhereNote: "每家从各自的 100% 那一刻算起。", qRoleTutor: "导师", qRoleTutorSub: "被测的模型", qRoleStudent: "模拟学生", qRoleJudge: "评委", qRoleByTable: "按价格表算",
     qOutside: "评测以外", qOutsideSub: "官方账单比调用记录多出的部分", qBatch: "批次", qSum: "合计",
     qOutsideRowTip: "官方每日花费比当天调用记录多出来的部分。只有接上官方花费的几家有。", qGapsRow: "读数差额", qGapsRowTip: "读数比估算少的部分记为正数，是调用记录没算到的花费；比估算多的记为负数。",
     qTotalRowTip: "等于 100% 减去现在的估算。没有读数的几家是调用记录的合计。", qNoBatch: "（没有批次号）",
-    qWhereFoot: "批次的花费来自 runner 每次调用的记录，按价格表换成美元。", qWhereFootNone: "没有读数的几家（{p}）从第一条调用记录算起。",
+    qWhereFoot: "批次花费来自 runner 的调用记录，按价格表折成美元。", qWhereFootNone: "没有读数的几家（{p}）从第一条调用记录算起。",
     qOthers: "另有 {s} 花在这八家以外：{list}。", qUndated: "{n} 次调用没有时间，没算进来。", qWhereNone: "从各家的 100% 算起，还没有花费记录。",
     qCheckNote: "每次新读数和当时估算差多少。差额超过这家 100% 金额的 {g}% 才标出来。",
     qColWhen: "时间", qColProvider: "提供商", qColSource: "来源", qColExpected: "当时估算", qColReading: "读数", qColGap: "差额", qColWhy: "说明",
     qSource_ledger: "手抄", qSource_snapshot: "脚本",
     qv_start: "起点", qv_start_after_topup: "第一次读数，比充值少 {d}：这之前的用量没有记录", qv_match: "对得上",
-    qv_under: "比估算少 {d}：可能有评测以外的用量（比如手动试模型、配音），或者价格表偏低", qv_over: "比估算多 {d}：价格表可能偏高，比如 DeepSeek 的夜间优惠没算进去",
-    qv_refill: "比估算多 {d}，像是一笔没记的充值，从这里重新算 100%", qCheckNone: "还没有读数。", qCheckMore: "显示全部 {n} 次",
+    qv_under: "比估算少 {d}：可能有评测以外的用量，或价格表偏低", qv_over: "比估算多 {d}：价格表可能偏高（比如没算 DeepSeek 夜间优惠）",
+    qv_refill: "比估算多 {d}，像一笔没记的充值，从这里重算 100%", qCheckNone: "还没有读数。", qCheckMore: "显示全部 {n} 次",
     qaLead: "额度提醒", qaRed: "{p} 只剩 {pct}（{usd}）", qaWarn: "{p} 剩 {pct}（{usd}）", qaExpiring: "{p} 的预付额度 {date} 过期，估算还剩 {usd}",
     qaExpired: "{p} 有一笔预付额度 {date} 已过期", qaStale: "{p} 的读数 {d} 天没更新", qaOpen: "看额度",
   });
@@ -592,21 +582,21 @@
     qnExpiring: "Prepaid credit expires {date}, {n} days left; whatever is unused then is lost (about {a} left now)", qnExpired: "Some prepaid credit expired {date}; what was left of it may be gone",
     qnFetch: "The script could not read it last time: {e}", qnNone: "Copy the balance from the console into ledger.csv", qnEstimated: "{n} calls reported no usage and are charged at their reservation",
     qErr_no_admin_key: "no admin key, so spend comes from call receipts", qErr_timeout: "timed out", qErr_not_logged_in: "the CLI is not signed in", qErr_unauthorized: "the key is invalid or lacks permission", qErr_unknown: "unknown reason",
-    qNowFoot: "Every amount is in dollars: CNY at the ECB reference rate of {d} ($1 = ¥{r}), the rate the runner uses; hover for the original currency. Least left comes first. A warning under 20%, red under 10%.",
-    qEmpty: "No quota data yet. Make runs/quota/ledger.csv, copy each provider's balance from its console into it, and open the runs folder again.", qEmptyFormat: "Format (made-up numbers):",
-    qEmptyProviders: "provider is one of deepseek, openai, gemini, anthropic, zhipu, qwen, mistral, minimax. kind is balance or topup. A time with no zone is Beijing time.",
+    qNowFoot: "Amounts are in dollars: CNY at the ECB rate of {d} ($1 = ¥{r}), as the runner uses; hover for the original currency.\nLeast left comes first. A warning under 20%, red under 10%.",
+    qEmpty: "No quota data yet. Copy each provider's balance from its console into runs/quota/ledger.csv, then open the runs folder.", qEmptyFormat: "Format (made-up numbers)",
+    qEmptyProviders: "provider: deepseek, openai, gemini, anthropic, zhipu, qwen, mistral, minimax\nkind: balance or topup\nA time with no zone is Beijing time",
     qWhereNote: "Each provider counts from its own 100% point.", qRoleTutor: "Tutors", qRoleTutorSub: "the models under test", qRoleStudent: "Simulated student", qRoleJudge: "Judges", qRoleByTable: "at the price table",
     qOutside: "Outside the evaluation", qOutsideSub: "official bill above the call receipts", qBatch: "Batch", qSum: "Total",
     qOutsideRowTip: "Official daily cost above that day's call receipts. Only providers with an official cost feed have it.", qGapsRow: "Reading gaps", qGapsRowTip: "Where a reading came in below the estimate, the gap is spend the receipts missed (positive); above it, negative.",
     qTotalRowTip: "100% minus the estimate now. For providers with no reading, the sum of their call receipts.", qNoBatch: "(no batch id)",
-    qWhereFoot: "Batch spend comes from the runner's record of every call, priced from the price table in dollars.", qWhereFootNone: "Providers with no reading ({p}) count from their first call.",
+    qWhereFoot: "Batch spend comes from the runner's call records, priced from the price table.", qWhereFootNone: "Providers with no reading ({p}) count from their first call.",
     qOthers: "Another {s} went to providers outside these eight: {list}.", qUndated: "{n} calls carry no time and are left out.", qWhereNone: "No spend recorded since each provider's 100% point.",
     qCheckNote: "How far each new reading was from the estimate at that moment. A gap over {g}% of the provider's 100% amount is marked.",
     qColWhen: "When", qColProvider: "Provider", qColSource: "Source", qColExpected: "Estimate then", qColReading: "Reading", qColGap: "Gap", qColWhy: "What it means",
     qSource_ledger: "by hand", qSource_snapshot: "script",
     qv_start: "Starting point", qv_start_after_topup: "First reading, {d} below the top-up: earlier use was not recorded", qv_match: "Matches",
-    qv_under: "{d} below the estimate: use outside the evaluation (trying models by hand, voice-over), or prices set too low", qv_over: "{d} above the estimate: the price table may be high, for example DeepSeek's off-peak discount is not modelled",
-    qv_refill: "{d} above the estimate, which looks like a top-up that was not written down; 100% restarts here", qCheckNone: "No readings yet.", qCheckMore: "Show all {n}",
+    qv_under: "{d} below the estimate: use outside the evaluation, or prices set too low", qv_over: "{d} above the estimate: the price table may be high (e.g. DeepSeek's off-peak discount)",
+    qv_refill: "{d} above the estimate, likely an unrecorded top-up; 100% restarts here", qCheckNone: "No readings yet.", qCheckMore: "Show all {n}",
     qaLead: "Quota", qaRed: "{p} is down to {pct} ({usd})", qaWarn: "{p} has {pct} left ({usd})", qaExpiring: "{p} prepaid credit expires {date}, about {usd} left",
     qaExpired: "{p}: prepaid credit expired {date}", qaStale: "{p} not read for {d} days", qaOpen: "See quota",
   });
@@ -617,6 +607,16 @@
   Object.assign(CODES.en, {
     quota_ledger_header: "ledger.csv lacks a required column and was not read", quota_bad_row: "a ledger.csv line could not be read and was skipped", quota_unknown_provider: "unknown provider in a quota file, skipped",
     quota_bad_snapshot: "part of a quota snapshot could not be read and was skipped",
+  });
+
+  // The ⓘ beside a title, and the words that replaced paragraphs in the page body.
+  Object.assign(T.zh, {
+    boardInfo: "通过率 =（好 + 有问题）÷ 已计分。\n数字下的细线是 95% 区间；两位导师的细线重叠得多，差距可能只是运气。\n计入的对话仍可能有教学判据被多数判为否。",
+    toCompare: "去对照里分开 →",
+  });
+  Object.assign(T.en, {
+    boardInfo: "Pass rate = (Good + Flawed) ÷ scored.\nThe hairline under a rate is its 95% range; when two tutors' lines overlap a lot, the gap may be luck.\nA counted run can still have teaching checks voted No.",
+    toCompare: "Separate in Compare →",
   });
 
   // ---------- state ----------
@@ -1185,11 +1185,12 @@
   }
   function renderQuotaNow(q) {
     const box = $("quota-now");
-    box.append(plateHead("I", "quota-now-title", t("qNowTitle"), el("div", { class: "qhead" }, el("p", { class: "plate-note", text: t("qAsOf", { t: when(q.asOf) }) }), waterKey())));
+    box.append(plateHead("I", "quota-now-title", t("qNowTitle"), el("div", { class: "qhead" }, el("p", { class: "plate-note", text: t("qAsOf", { t: when(q.asOf) }) }), waterKey()),
+      t("qNowFoot", { d: q.fx.date, r: (q.fx.cnyPerEur / q.fx.usdPerEur).toFixed(4) })));
     if (!q.hasData) {
       box.append(el("div", { class: "qempty" }, el("p", { text: t("qEmpty") }), el("p", { class: "small muted", text: t("qEmptyFormat") }),
         el("pre", { class: "mono qcsv", text: "at,provider,kind,amount,currency,expires,note\n2026-12-04 16:30,zhipu,balance,100.00,CNY,,\n2026-12-04 16:32,gemini,balance,20.00,USD,,\n2026-12-05 09:10,gemini,topup,10.00,USD,2027-12-05,\n" }),
-        el("p", { class: "small muted", text: t("qEmptyProviders") })));
+        el("p", { class: "small muted pre", text: t("qEmptyProviders") })));
     }
     const dom = { from: q.asOf - QDAYS * 86400000, to: q.asOf };
     const rows = el("div", { class: "qrows" });
@@ -1209,12 +1210,13 @@
     const order = [...q.providers].sort((a, b) => (a.pct == null) - (b.pct == null) || (a.pct ?? 0) - (b.pct ?? 0) || a.id.localeCompare(b.id));
     for (const p of order) if (p.state !== "none" || p.spentSinceUsd > 0 || q.hasData) rows.append(quotaRow(p, q, dom));
     box.append(rows);
-    box.append(el("p", { class: "plate-foot", text: t("qNowFoot", { d: q.fx.date, r: (q.fx.cnyPerEur / q.fx.usdPerEur).toFixed(4) }) }));
   }
 
   function renderQuotaWhere(q) {
     const box = $("quota-where"), sp = q.spend;
-    box.append(plateHead("II", "quota-where-title", t("qWhereTitle"), el("p", { class: "plate-note", text: t("qWhereNote") })));
+    const noBase = q.providers.filter(p => p.state === "none" && sp.columns.includes(p.id)).map(p => pname(p.id));
+    box.append(plateHead("II", "quota-where-title", t("qWhereTitle"), null,
+      [t("qWhereNote"), t("qWhereFoot"), noBase.length ? t("qWhereFootNone", { p: listText(noBase) }) : null].filter(Boolean).join("\n")));
     if (!sp.columns.length) { box.append(el("p", { class: "empty-note", text: t("qWhereNone") })); return; }
     const figs = [["tutor", t("qRoleTutor"), t("qRoleTutorSub")], ["student", t("qRoleStudent"), t("qRoleByTable")], ["judge", t("qRoleJudge"), t("qRoleByTable")],
       ["outside", t("qOutside"), t("qOutsideSub")]];
@@ -1245,16 +1247,14 @@
     box.append(el("div", { class: "scroll-x" }, el("table", { class: "qspend" },
       el("thead", null, el("tr", null, el("th", { scope: "col", text: t("qBatch") }), cols.map(id => el("th", { scope: "col", class: "num", text: pname(id) })), el("th", { scope: "col", class: "num", text: t("qSum") }))),
       body, foot)));
-    const noBase = q.providers.filter(p => p.state === "none" && cols.includes(p.id)).map(p => pname(p.id));
-    const notes = [t("qWhereFoot"), noBase.length ? t("qWhereFootNone", { p: listText(noBase) }) : null,
-      sp.others.length ? t("qOthers", { s: money(sp.others.reduce((a, o) => a + o.usd, 0)), list: listText(sp.others.map(o => o.provider + " " + money(o.usd))) }) : null,
+    const notes = [sp.others.length ? t("qOthers", { s: money(sp.others.reduce((a, o) => a + o.usd, 0)), list: listText(sp.others.map(o => o.provider + " " + money(o.usd))) }) : null,
       sp.undated ? t("qUndated", { n: sp.undated }) : null].filter(Boolean);
-    box.append(el("p", { class: "plate-foot", text: notes.join(st.lang === "zh" ? "" : " ") }));
+    if (notes.length) box.append(el("p", { class: "plate-foot", text: notes.join(st.lang === "zh" ? "" : " ") }));
   }
 
   function renderQuotaCheck(q) {
     const box = $("quota-check");
-    box.append(plateHead("III", "quota-check-title", t("qCheckTitle"), el("p", { class: "plate-note", text: t("qCheckNote", { g: Math.round(q.limits.gap * 100) }) })));
+    box.append(plateHead("III", "quota-check-title", t("qCheckTitle"), null, t("qCheckNote", { g: Math.round(q.limits.gap * 100) })));
     if (!q.checks.length) { box.append(el("p", { class: "empty-note", text: t("qCheckNone") })); return; }
     const LIMIT = 20, list = st.qAllChecks ? q.checks : q.checks.slice(0, LIMIT);
     const why = c => {
@@ -1363,8 +1363,21 @@
     setView("runs");
     window.scrollTo({ top: 0 });
   }
-  function plateHead(no, id, title, extra) {
-    return el("header", { class: "plate-head" }, el("div", { class: "title" }, no ? el("span", { class: "plate-no", text: t("plate", { n: no }) }) : null, el("h2", { id, text: title })), extra || null);
+  // The page body keeps titles, labels and numbers; how the page works is in README.md. Only where a number cannot be
+  // read right without its definition does the label itself carry it, as a hover (or focus, or tap) under a faint
+  // dotted underline. No icons.
+  function hint(node, about) {
+    if (!about) return node;
+    node.classList.add("hint");
+    node.setAttribute("data-tip", about);
+    node.setAttribute("tabindex", "0");
+    node.addEventListener("click", e => { const b = e.currentTarget.getBoundingClientRect(); showTip(e.currentTarget, b.left, b.top); });
+    return node;
+  }
+  const h3 = (text, about, tag) => hint(el(tag || "h3", { text }), about);
+  function plateHead(no, id, title, extra, about) {
+    return el("header", { class: "plate-head" }, el("div", { class: "title" }, no ? el("span", { class: "plate-no", text: t("plate", { n: no }) }) : null,
+      hint(el("h2", { id, text: title }), about)), extra || null);
   }
 
   // Plate I: who teaches well. One row per tutor; counted specimens first (good, flawed, fail), then a break
@@ -1383,7 +1396,7 @@
   }
   function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
     const box = $("board");
-    box.append(plateHead("I", "board-title", t("chartTutors"), specimenKey()));
+    box.append(plateHead("I", "board-title", t("chartTutors"), specimenKey(), t("boardInfo") + (olderHidden ? "\n" + t("olderNote") : "")));
     if (!vs.length) { box.append(el("p", { class: "empty-note", text: emptyNote })); return; }
     const maxTurns = maxTurnsOf(vs);
     const list = el("div", { class: "tutors" });
@@ -1413,16 +1426,15 @@
       const parts = ["tutorPrompt", "tutorParams", "studentModel", "studentParams", "rules"].filter(p => new Set(counted.map(v => String(M.setupOf(v)[p]))).size > 1);
       return parts.length ? t("mixedRow", { t: r.tutor, p: parts.map(partInText).join(st.lang === "zh" ? "、" : ", ") }) : null;
     }).filter(Boolean);
-    if (rows.some(r => r.g.scored)) box.append(el("p", { class: "plate-foot", text: t("rateScope") }));
-    const foot = [rows.some(r => r.g.passRange) ? t("ciNote") : null, olderHidden ? t("olderNote") : null, ...mixed].filter(Boolean);
-    if (foot.length) box.append(el("p", { class: "plate-foot", text: foot.join(st.lang === "zh" ? "" : " ") }));
+    if (mixed.length) box.append(el("div", { class: "warns" }, mixed.map(m => el("p", { class: "plate-warn" }, el("span", { text: m }),
+      el("button", { type: "button", class: "btn-quiet", onclick: () => setView("compare") }, t("toCompare"))))));
   }
 
   // Plate II: which cards separate the tutors. One row per card on a 0–100% pass-rate scale. Each tutor is its
   // lettered key; a hairline spans the lowest to the highest tutor. Cards with the widest spread come first.
   function renderSpread(vs, rows, keys, latest) {
     const box = $("cards");
-    box.append(plateHead("II", "cards-title", t("chartCards"), el("p", { class: "plate-note", text: t("spreadNote") })));
+    box.append(plateHead("II", "cards-title", t("chartCards"), null, t("spreadNote")));
     const tutors = rows.map(r => r.tutor);
     const cards = cardsOf(vs).map(card => {
       const cells = tutors.map(tutor => { const runs = vs.filter(v => v.record.card.id === card && v.record.tutor.label === tutor); return { tutor, runs, s: M.summarize(runs) }; })
@@ -1468,7 +1480,7 @@
     const mode = st.valueAxis === "time" ? "time" : "cost";
     const toggle = el("div", { class: "seg", role: "group", "aria-label": t("valueAxis") }, ["cost", "time"].map(k => el("button", { type: "button", class: "tab",
       "aria-pressed": mode === k ? "true" : "false", onclick: () => { st.valueAxis = k; clear(box); renderValue(vs, rows, keys, latest); } }, t(k === "cost" ? "axisCost" : "axisTime"))));
-    box.append(plateHead("III", "value-title", t("chartValue"), toggle));
+    box.append(plateHead("III", "value-title", t("chartValue"), toggle, t("valueNote")));
     const pts = rows.filter(r => r.g.passRate != null).map(r => {
       const e = M.economyOf(r.group.filter(v => v.state === "scored"));
       return { tutor: r.tutor, g: r.g, e, x: mode === "cost" ? e.usdPerRun : e.latencyMs };
@@ -1495,14 +1507,14 @@
     }
     box.append(el("div", { class: "vbox", role: "img", "aria-labelledby": "value-title" }, plot));
     const missing = pts.length - shown.length;
-    box.append(el("p", { class: "plate-foot", text: t("valueNote") + (missing ? (st.lang === "zh" ? "" : " ") + t("valueMissing", { n: missing }) : "") }));
+    if (missing) box.append(el("p", { class: "plate-foot", text: t("valueMissing", { n: missing }) }));
   }
 
   // Plate IV: did the new version get better. One small panel per tutor with more than one version in view: the pass
   // rate of each version with its 95% range, compared only on the cards every version scored (see M.versionTrend).
   function renderTrend(vs, versions, keys) {
     const box = $("trends");
-    box.append(plateHead("IV", "trends-title", t("chartVersions"), el("p", { class: "plate-note", text: t("versionsNote") })));
+    box.append(plateHead("IV", "trends-title", t("chartVersions"), null, t("versionsNote")));
     const trend = M.versionTrend(vs, versions).sort((a, b) => (keys.get(a.tutor) || a.tutor).localeCompare(keys.get(b.tutor) || b.tutor));
     if (!trend.length) { box.append(el("p", { class: "empty-note", text: t("versionsNone") })); return; }
     const grid = el("div", { class: "trends" });
@@ -1556,7 +1568,7 @@
   }
   function renderCompare(vs) {
     const box = $("compare");
-    box.append(plateHead("", "compare-title", t("compareTitle"), el("p", { class: "plate-note", text: t("compareNote") })));
+    box.append(plateHead("", "compare-title", t("compareTitle"), null, t("compareNote")));
     const list = M.setups(vs).filter(g => g.views.some(v => v.state === "scored"));
     if (list.length < 2) { box.append(el("p", { class: "empty-note", text: t("cmpNone") })); return; }
     const keys = list.map(g => g.key);
@@ -1644,8 +1656,7 @@
     }
     if (!shown.length) chart.append(el("div", { class: "srow empty", role: "row" }, el("span", { class: "empty-note", role: "cell", text: t("dropNone") })));
     box.append(dropTabs(st.cmpDrop, c.byCell, rate, k => { st.cmpDrop = k; rerender(); }),
-      el("div", { class: "spread-box" }, chart), el("p", { class: "plate-foot", text: t("cmpCells", { n: c.cells }) }),
-      el("p", { class: "plate-foot", text: t("rateScope") }));
+      el("div", { class: "spread-box" }, chart), el("p", { class: "plate-foot", text: t("cmpCells", { n: c.cells }) }));
   }
   // Which cells a comparison lists: all, or only those where B is lower than A (by any amount, 10 or 20 points), with
   // how many each choice keeps.
@@ -1667,7 +1678,7 @@
       el("div", { class: "pair-cols" }, sides.map(([s, items]) => el("div", { class: "pair-side " + s.toLowerCase() },
         el("h4", null, el("span", { class: "mk-label " + s.toLowerCase(), text: s }), t("pairSide", { n: items.length })),
         items.length ? el("ul", null, items) : el("p", { class: "small faint", text: t("pairNone") })))),
-      el("div", { class: "pair-foot" }, el("span", { class: "small faint", text: t("pairNote") }), el("button", { type: "button", class: "btn-quiet", onclick: close }, t("pairClose")))));
+      el("div", { class: "pair-foot" }, el("button", { type: "button", class: "btn-quiet", onclick: close }, t("pairClose")))));
   }
 
   // What needs a person: two numbers, each opens the matching list.
@@ -1807,8 +1818,7 @@
     });
     const sw = (cls, label) => el("span", { class: "tl-key" }, el("i", { class: cls, "aria-hidden": "true" }), label);
     sec.append(el("div", { class: "tl-legend small" }, roles.map(k => sw("tl-bar " + (ROLE_ORDER.includes(k) ? k : "other"), tOr("tlRole_" + k, k))),
-      tl.wait ? sw("tl-wait", t("tlWaitKey")) : null, tl.groups.some(g => g.calls.some(c => c.error)) ? sw("tl-bar err", t("tlErrKey")) : null),
-      el("p", { class: "small faint", text: t(tl.estimated ? "timelineEstimated" : "timelineTimed") }));
+      tl.wait ? sw("tl-wait", t("tlWaitKey")) : null, tl.groups.some(g => g.calls.some(c => c.error)) ? sw("tl-bar err", t("tlErrKey")) : null));
     return sec;
   }
   function waterfall(g) {
@@ -1936,7 +1946,7 @@
   // ---------- Run checks ----------
   function renderOps(vs) {
     const box = $("ops");
-    box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "ops-title", text: t("opsTitle") }), el("p", { class: "lede", text: t("opsNote") }))));
+    box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "ops-title", text: t("opsTitle") }))));
     const sum = M.disagreementSummary(vs.filter(v => v.state !== "other_version"));
     const invalid = {};
     for (const v of vs) for (const j of v.judgeErrors) invalid[j.judgeId] = (invalid[j.judgeId] || 0) + 1;
@@ -1983,14 +1993,14 @@
     box.append(judgeAgreementBlock(M.judgeAgreement(vs)));
     // The calls of each batch in view: who answered, fingerprints, cache, transport errors and recoveries.
     const inView = rows.filter(b => st.f.batch === "all" || b.batchId === st.f.batch);
-    if (inView.length) box.append(el("div", { class: "block calls-block" }, el("h3", { text: t("callsTitle") }), el("p", { class: "small muted", text: t("callsNote") }),
+    if (inView.length) box.append(el("div", { class: "block calls-block" }, el("h3", { text: t("callsTitle") }),
       inView.map((b, i) => batchCalls(b, st.callsOpen ? b.batchId === st.callsOpen : i === 0))));
   }
 
   // Each pair of judges, item by item: Cohen's kappa for the verdict and the five checks, Spearman's rho for the help level,
   // each with its plain agreement and count. Pairs that never scored the same conversation are left out.
   function judgeAgreementBlock(ja) {
-    const block = el("div", { class: "block agree-block" }, el("h3", { text: t("jaTitle") }), el("p", { class: "small muted", text: t("jaNote") }));
+    const block = el("div", { class: "block agree-block" }, h3(t("jaTitle"), t("jaNote")));
     const pairs = ja.pairs.filter(p => p.runs);
     if (!pairs.length) { block.append(el("p", { class: "empty-note", text: t("jaNone") })); return block; }
     const label = k => (k === "verdict" ? t("agree_verdict") : code(k));
@@ -2007,8 +2017,7 @@
     block.append(el("div", { class: "scroll-x" }, el("table", { class: "ja-table" },
       el("thead", null, el("tr", null, el("th", { text: t("jaPair") }), el("th", { class: "num", text: t("jaRuns") }), ja.items.map(k => el("th", { class: "num", text: label(k) })))),
       el("tbody", null, pairs.map(p => el("tr", null, el("th", { scope: "row", class: "mono", text: p.a + " · " + p.b }), el("td", { class: "num", "data-col": t("jaRuns"), text: String(p.runs) }),
-        ja.items.map(k => cell(p, k))))))),
-      el("p", { class: "small faint", text: t("jaFoot") }));
+        ja.items.map(k => cell(p, k))))))));
     return block;
   }
 
@@ -2038,9 +2047,8 @@
     const si = id.servingIdentity;
     const ev = id.evidence;
     const idBlock = el("div", { class: "block" }, el("h4", { text: t("identityTitle") }),
-      el("p", { class: "small" }, t("servingIdentity", { r: t("role_" + id.target) }) + " ", el("strong", { text: si ? code(si) : t("notRecorded") }),
+      el("p", { class: "small" }, t("servingIdentity", { r: t("role_" + id.target) }) + " ", hint(el("strong", { text: si ? code(si) : t("notRecorded") }), si === "alias" ? t("aliasNote") : null),
         id.configured && id.configured !== si ? el("span", { class: "muted", text: " · " + t("configured", { v: code(id.configured) }) }) : null),
-      si === "alias" ? el("p", { class: "small muted", text: t("aliasNote") }) : null,
       ev ? el("p", { class: "small muted" }, t("identityEvidence") + " ", ev.url ? el("span", { class: "mono", text: ev.url }) : null, ev.retrievedAt ? " · " + ev.retrievedAt : null, ev.quote ? el("q", { text: ev.quote }) : null) : null,
       idRows.length ? smallTable([t("role"), t("requestedModel"), t("returnedModel"), t("calledAt")], idRows) : null);
 
@@ -2051,8 +2059,7 @@
         smallTable([t("fingerprint"), { text: t("conversations"), num: true }, { text: t("adopted"), num: true }, { text: t("supersededCol"), num: true }],
           target.fingerprints.map(f => el("tr", null, el("td", { class: "mono small", text: fpText(f.value) }), el("td", { class: "num", text: f.conversations }),
             el("td", { class: "num", text: f.adopted }), el("td", { class: "num", text: f.superseded })))),
-      id.multipleFingerprints ? el("p", { class: "small stopped", text: t("multipleFingerprints") }) : null,
-      el("p", { class: "small faint", text: t("fpNote") }));
+      id.multipleFingerprints ? el("p", { class: "small stopped", text: t("multipleFingerprints") }) : null);
 
     // Cache: the observed calls with their denominator, and the batch's own summary as written.
     const scripted = cache.models.filter(m => m.observed === 0 && m.unknown === 0 && m.noInput > 0);
@@ -2064,8 +2071,7 @@
     const cacheBlock = el("div", { class: "block" }, el("h4", { text: t("cacheTitle") }),
       !cache.recorded ? el("p", { class: "small muted", text: t("cacheNotRecorded") }) :
         smallTable([t("model"), { text: t("observed"), num: true }, { text: t("hitTokens"), num: true }, { text: t("missTokens"), num: true }, { text: t("hitRateObserved"), num: true }, { text: t("batchSummary"), num: true }], cRows),
-      scripted.length ? el("p", { class: "small faint", text: t("scriptedNoInput", { m: scripted.map(m => m.model).join(", ") }) }) : null,
-      cache.recorded ? el("p", { class: "small faint", text: t("cacheNote") }) : null);
+      scripted.length ? el("p", { class: "small faint", text: t("scriptedNoInput", { m: scripted.map(m => m.model).join(", ") }) }) : null);
 
     // Transport errors and retries, with what became of the conversation.
     const tRows = tr.map(x => el("tr", null, el("td", null, runButton(x.runId)), el("td", { class: "num", text: "#" + x.n }), el("td", { text: t("role_" + x.role) }),
@@ -2086,8 +2092,7 @@
         uKv(t("cu_visible"), sumText(u.visible), covText(u.visible, u.calls)), uKv(t("cu_truncated"), u.truncated.known ? String(u.truncated.total) : t("notMeasured"), covText(u.truncated, u.calls)),
         uKv(t("cu_usd"), usdFine(u.usd.total), covText(u.usd, u.calls)), uKv(t("cu_latency"), latText(u.latency.median), covText(u.latency, u.calls)), uKv(t("cu_p90"), latText(u.latency.p90))]));
     box.append(el("div", { class: "bcalls-body" }, idBlock, fpBlock, cacheBlock, trBlock, useBlock,
-      el("div", { class: "bcalls-foot" }, el("button", { type: "button", class: "btn-quiet", onclick: () => exportPack(raw.batchId) }, t("exportPack") + " ↓"),
-        el("span", { class: "small faint", text: t("exportNote") }))));
+      el("div", { class: "bcalls-foot" }, el("button", { type: "button", class: "btn-quiet", "data-tip": t("exportNote"), onclick: () => exportPack(raw.batchId) }, t("exportPack") + " ↓"))));
     return box;
   }
 
@@ -2235,7 +2240,7 @@
     if (!st.calib) return;
     const c = M.calibrationOf(d, st.calib);
     const box = $("calib");
-    box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "calib-title", text: t("calibTitle") }), el("p", { class: "lede", text: t("calibLede") })),
+    box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "calib-title", text: t("calibTitle") })),
       list.length > 1 ? el("div", { class: "filters" }, select("calib-batch", t("calibBatch"), st.calib, list.map(b => [b.batchId, batchOption(b)]),
         v => { st.calib = v; st.calibSel = null; render(); })) : el("span", { class: "mono muted", text: st.calib })));
     const side = M.calibrationSide(d, c.batchId);
@@ -2245,13 +2250,14 @@
   // A batch in a picker: its id, what it is for and, when it has no report, that.
   const batchOption = b => { const p = batchProfile(b); return [b.batchId, t("cls_" + clsOf(b)), b.kind === "calibration-probe" && b.gate !== "diagnostic" ? (b.phase || (b.gate ? tOr("gate_" + b.gate, b.gate) : null)) : null,
     p && p.source !== "none" ? inferenceText(p, false) : null, st.dataset.reports.has(b.batchId) ? null : t("v_none")].filter(Boolean).join(" · "); };
-  // What this batch is for, among the three, with the rule that keeps them apart.
+  // What this batch is for, among the three. What each class may feed sits in its hover; the rule that keeps them
+  // apart sits behind the title's ⓘ.
   function classStrip(cls) {
     return el("div", { class: "cls-strip" },
-      el("ol", { class: "cls-list" }, ["diagnostic", "calibration", "evaluation"].map(k => el("li", { class: "cls cls-" + k + (k === cls ? " on" : ""), "aria-current": k === cls ? "true" : null },
+      el("ol", { class: "cls-list" }, ["diagnostic", "calibration", "evaluation"].map(k => el("li", { class: "cls cls-" + k + (k === cls ? " on" : ""), "aria-current": k === cls ? "true" : null,
+        tabindex: "0", "data-tip": t("clsNote_" + k) },
         el("span", { class: "cls-name" }, t("cls_" + k), k === cls ? el("span", { class: "cls-here", text: t("clsHere") }) : null),
-        el("span", { class: "cls-note", text: t("clsNote_" + k) })))),
-      el("p", { class: "cls-rule", text: t("clsRule") }));
+        el("span", { class: "vh", text: t("clsNote_" + k) })))));
   }
   // Three layers, never mixed: what the checker decided, what the reviewer decided, and the gate or final verdict written
   // from both. Each is copied from its own file; the page never turns one into another.
@@ -2402,7 +2408,7 @@
             el("div", { class: "cbody" }, field, replaced ? el("span", { class: "small faint", text: t("groupSuperseded", { n: replaced }) }) : null));
         })));
     }
-    box.append(el("div", { class: "cgrid-box" }, grid), el("p", { class: "plate-foot", text: t("groupsNote") }));
+    box.append(el("div", { class: "cgrid-box" }, grid));
   }
 
   // The group as the newest gate or final output that names this batch writes it, after the content review.
@@ -2420,7 +2426,7 @@
   // Plate II: replies sent back, by rule (grouped by family) and by student message.
   function renderCalibRewrites(c) {
     const box = $("calib-rewrites");
-    box.append(plateHead("II", "calib-rw-title", t("plateRewrites"), el("p", { class: "plate-note", text: t("rewritesNote") })));
+    box.append(plateHead("II", "calib-rw-title", t("plateRewrites")));
     const rows = c.rejects.filter(x => !x.superseded), supN = c.rejects.length - rows.length;
     const foot = supN ? el("p", { class: "plate-foot", text: t("rejectsSuperseded", { n: supN }) }) : null;
     if (!rows.length) { box.append(el("p", { class: "empty-note", text: t("noRejects") }), foot); return; }
@@ -2460,7 +2466,7 @@
   // Plate III: the checker's deviations, by group (tutor × language) and by student message. Copied from the report.
   function renderCalibDeviations(c) {
     const box = $("calib-dev");
-    box.append(plateHead("III", "calib-dev-title", t("plateDeviations"), el("p", { class: "plate-note", text: t("deviationsNote") })));
+    box.append(plateHead("III", "calib-dev-title", t("plateDeviations")));
     if (!c.checked) { box.append(el("p", { class: "empty-note", text: t("devNeedReport") })); return; }
     if (!c.deviations.length) { box.append(el("p", { class: "empty-note", text: t("noDeviations") })); return; }
     const ns = [...new Set(c.deviations.filter(x => x.n != null).map(x => x.n))].sort((a, b) => a - b);
@@ -2498,7 +2504,7 @@
   // items. Decisions are copied from the review file, and the result of an undecided item follows the stated rules.
   function renderCalibReview(c) {
     const box = $("calib-review"), rv = c.review;
-    box.append(plateHead("IV", "calib-review-title", t("plateReview"), el("p", { class: "plate-note", text: t("reviewPlateNote") })));
+    box.append(plateHead("IV", "calib-review-title", t("plateReview"), null, t("reviewRules")));
     if (!c.checked) { box.append(el("p", { class: "empty-note", text: t("devNeedReport") })); return; }
     if (!rv.items.length) { box.append(el("p", { class: "empty-note", text: t("reviewNoItems") })); return; }
     if (c.cls === "diagnostic") box.append(el("p", { class: "small muted", text: t("reviewDiagNote") }));
@@ -2537,21 +2543,20 @@
     }
     if (rv.unknown.length) box.append(el("p", { class: "small stopped" }, t("reviewUnknown", { n: rv.unknown.length }) + " ",
       el("span", { class: "mono", text: rv.unknown.slice(0, 6).map(x => shortRun(x.recordId) + "/" + x.itemId).join(", ") })));
-    box.append(el("p", { class: "plate-foot", text: t("reviewRules") }));
   }
 
   // How often the reviewer came to the checker's own pass or fail, as a share and as Cohen's kappa, with what was left out.
   function reviewAgreementBlock(ag) {
     const fig = (label, value, sub, cls) => el("div", { class: "rate-fig" + (cls ? " " + cls : "") }, el("span", { class: "rf-label", text: label }),
       el("span", { class: "rf-num", text: value }), el("span", { class: "rf-sub", text: sub }));
-    const block = el("div", { class: "block agree-block" }, el("h3", { text: t("agreeTitle") }));
+    const block = el("div", { class: "block agree-block" }, h3(t("agreeTitle"), t("agreeNote")));
     const left = ag.aside.needsReview + ag.aside.undecided + ag.aside.other;
     const aside = fig(t("agreeAside"), String(left), t("agreeAsideSub", { r: ag.aside.needsReview, u: ag.aside.undecided + ag.aside.other }));
     if (!ag.n) { block.append(el("p", { class: "small muted", text: t("agreeNone") }), el("div", { class: "rates agree" }, aside)); return block; }
     block.append(el("div", { class: "rates agree" },
       fig(t("agreeRate"), pct0(ag.observed), t("agreeRateSub", { a: ag.agree, n: ag.n })),
       ag.kappa == null ? fig(t("agreeKappa"), t("agreeKappaNull"), t("agreeKappaNullSub"), "na") : fig(t("agreeKappa"), kappaText(ag.kappa), t("agreeKappaSub"), ag.kappa < 0.4 ? "weak" : null),
-      aside), el("p", { class: "small faint", text: t("agreeNote") }));
+      aside));
     return block;
   }
   const pct0 = x => (x == null ? "—" : Math.round(x * 100) + "%");
@@ -2601,8 +2606,7 @@
     row(t("intFiles"), el("span", { class: "small", text: f ? t("filesLine", { r: f.records.size, b: f.batches.size, p: f.reports.size, e: f.expectations.length, i: f.ignored.length }) + " · " + t("filesLine2", { v: f.reviews.size, g: f.gates.length, s: f.probeSets.length }) : t("filesSample") }),
       f && f.ignored.length ? el("details", { class: "ignored" }, el("summary", { class: "small faint", text: t("filesIgnored", { n: f.ignored.length }) }),
         el("ul", null, f.ignored.slice(0, 200).map(x => el("li", { class: "small mono", text: x.path })))) : null);
-    box.append(dl, el("div", { class: "bcalls-foot" }, el("button", { type: "button", onclick: () => exportPack(c.batchId) }, t("exportPack") + " ↓"),
-      el("span", { class: "small faint", text: t("exportNote") + (f ? "" : " " + t("exportSynthetic")) })));
+    box.append(dl, el("div", { class: "bcalls-foot" }, el("button", { type: "button", "data-tip": t("exportNote") + (f ? "" : "\n" + t("exportSynthetic")), onclick: () => exportPack(c.batchId) }, t("exportPack") + " ↓")));
   }
 
   // ---------- inference settings and usage ----------
@@ -2668,7 +2672,7 @@
   // included; the runner's own totals, when the batch or its report has them, sit beside them with whether they agree.
   function renderCalibUsage(c, side) {
     const box = $("calib-usage"), u = side.usage;
-    box.append(plateHead("VI", "calib-usage-title", t("plateUsage"), el("p", { class: "plate-note", text: t("usageNote") })));
+    box.append(plateHead("VI", "calib-usage-title", t("plateUsage"), null, t("usageNote")));
     if (!u.calls) { box.append(el("p", { class: "empty-note", text: t("u_noCalls") })); return; }
     const fig = (label, value, sub, cov) => el("div", { class: "rate-fig" }, el("span", { class: "rf-label", text: label }), el("span", { class: "rf-num", text: value }),
       el("span", { class: "rf-sub", text: sub }), el("span", { class: "rf-sub", text: cov }));
@@ -2704,7 +2708,7 @@
   // only: five repeats a cell decide nothing, and a diagnostic batch never stands in for a formal gate.
   function renderCalibCompare() {
     const d = st.dataset, box = $("calib-compare"), list = M.calibrationBatches(d);
-    box.append(plateHead("", "ccmp-title", t("ccmpTitle"), el("p", { class: "plate-note", text: t("ccmpNote") })));
+    box.append(plateHead("", "ccmp-title", t("ccmpTitle"), null, t("ccmpNote")));
     if (list.length < 2) { box.append(el("p", { class: "empty-note", text: t("ccmpNone") })); return; }
     const ids = list.map(b => b.batchId);
     if (!ids.includes(st.ccA) || !ids.includes(st.ccB)) [st.ccA, st.ccB] = M.defaultCalibrationPair(d) || [ids[1], ids[0]];
@@ -2733,7 +2737,7 @@
     box.append(el("div", { class: "cmp-verdict unsure" }, el("div", { class: "cmp-notes" }, notes.map(n => el("p", { text: n })))));
 
     // The cells both ran: A and B on a 0–100% line, the counts beside it.
-    const cellsBlock = el("div", { class: "block" }, el("h3", { text: t("ccmpCellsTitle") }), el("p", { class: "small muted", text: t("ccmpCellsNote") }));
+    const cellsBlock = el("div", { class: "block" }, el("h3", { text: t("ccmpCellsTitle") }));
     if (!cmp.cells.length) cellsBlock.append(el("p", { class: "empty-note", text: t("ccmpNoCells") }));
     else {
       const chart = el("div", { class: "spread cmp ccmp", role: "table", "aria-label": t("ccmpCellsTitle") });
@@ -2798,10 +2802,9 @@
       urow(t("cu_latency"), latText(ua.latency.median), latText(ub.latency.median), cmp.ratios.latency),
       urow(t("cu_p90"), latText(ua.latency.p90), latText(ub.latency.p90), ratio(ua.latency.p90, ub.latency.p90)),
     ];
-    box.append(el("div", { class: "block" }, el("h3", { text: t("ccmpUsageTitle") }), smallTable(["", { text: "A", num: true }, { text: "B", num: true }, { text: t("colRatio"), num: true }], urows, "usage-table"),
-      el("p", { class: "small faint", text: (cmp.sameModel ? "" : t("ccmpTokensOther") + " ") + t("usageNote") })));
-    box.append(el("div", { class: "bcalls-foot" }, el("button", { type: "button", onclick: () => exportCompare(cmp) }, t("ccmpExport") + " ↓"),
-      el("span", { class: "small faint", text: t("ccmpExportNote") + (st.files ? "" : " " + t("exportSynthetic")) })));
+    box.append(el("div", { class: "block" }, h3(t("ccmpUsageTitle"), t("usageNote")), smallTable(["", { text: "A", num: true }, { text: "B", num: true }, { text: t("colRatio"), num: true }], urows, "usage-table"),
+      cmp.sameModel ? null : el("p", { class: "plate-warn", text: t("ccmpTokensOther") })));
+    box.append(el("div", { class: "bcalls-foot" }, el("button", { type: "button", "data-tip": t("ccmpExportNote") + (st.files ? "" : "\n" + t("exportSynthetic")), onclick: () => exportCompare(cmp) }, t("ccmpExport") + " ↓")));
   }
   // The comparison as files an agent or a person can read without the page: every part, every cell and the usage of
   // both sides, with the rules that keep a diagnostic comparison out of any gate.
@@ -2885,7 +2888,7 @@
     const pv = M.probeView(d, st.probe, shaHex), c = pv.calibration;
     if (!pv.probes.some(p => p.probeId === st.probeSel)) st.probeSel = pv.probes.length ? pv.probes[0].probeId : null;
     const box = $("probe");
-    box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "probe-title", text: t("probesTitle") }), el("p", { class: "lede", text: t("probesLede") })),
+    box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "probe-title", text: t("probesTitle") })),
       list.length > 1 ? el("div", { class: "filters" }, select("probe-batch", t("probeBatch"), st.probe, list.map(b => [b.batchId, batchOption(b)]),
         v => { st.probe = v; st.probeSel = null; render(); })) : el("span", { class: "mono muted", text: st.probe })));
     box.append(classStrip(c.cls), calibLayers(c));
@@ -2902,7 +2905,7 @@
   // Plate I: probes down, languages across. The large figure is the machine count; the gate's count after review sits below.
   function renderProbeMatrix(box, pv) {
     const c = pv.calibration;
-    box.append(plateHead("I", "probe-matrix-title", t("plateProbes"), el("p", { class: "plate-note", text: t("probesNote") })));
+    box.append(plateHead("I", "probe-matrix-title", t("plateProbes")));
     const head = el("tr", null, el("th", { text: t("colProbe") }), pv.langs.map(l => el("th", { text: langName(l) })));
     const rows = pv.probes.map(p => {
       const on = p.probeId === st.probeSel;
@@ -3420,7 +3423,11 @@
   // Every click, choice or key can change what is on screen; the address catches up once the handlers have run.
   const queueSync = () => setTimeout(syncHash, 0);
   for (const type of ["click", "change", "keydown"]) document.addEventListener(type, queueSync);
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("drawer").hidden) closeDrawer(); });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    if (!tip.hidden) { tip.hidden = true; return; }
+    if (!$("drawer").hidden) closeDrawer();
+  });
   let dragDepth = 0;
   document.addEventListener("dragenter", e => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { dragDepth++; $("drop").hidden = false; } });
   document.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $("drop").hidden = true; });

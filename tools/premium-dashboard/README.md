@@ -2,7 +2,8 @@
 
 A local page for reading the premium runner's output: `index.jsonl`, `batches/<batchId>.json`, `records/<runId>.json` and, for a calibration batch, `calibration-report-<batchId>.json` (checker v2, v3 or v3.1), with the content review, the gate or final output and the probe file when they sit at the top of the folder.
 It reads run records of schema v1 to v6 together, so a runs folder that grew across runner versions opens as one.
-It is laid out like a printed atlas: numbered plates, one drawn specimen per conversation, and the words kept to titles, hovers and the run drawer.
+It is laid out like a printed atlas: numbered plates, one drawn specimen per conversation, and the words kept to titles, labels and numbers.
+How each view and plate is read lives in this README, not on the page. Where a number cannot be read right without its definition (the pass rate and its range, κ, the review rules, "not measured"), the title itself carries that definition as a hover, marked only by a faint dotted underline; focus and a tap show it too. Hovers on marks, cells and buttons give the detail behind them.
 It shows the formal pass rate, what still needs a person, the evidence behind each deterministic failure, the simulated student's checks, and where the three judges disagreed.
 
 The folder keeps its old name, `tools/premium-dashboard/`, so links and scripts do not break.
@@ -40,7 +41,7 @@ The page has up to seven views. The filters (judge configuration, batch, languag
 
 ### Search
 
-The search box over **All conversations** takes words and `key:value` parts, separated by spaces; every part must hold, case is ignored, and the state tabs count only what matches. It is kept in the address as `q`.
+The search box over **All conversations** takes words and `key:value` parts, separated by spaces; every part must hold, case is ignored, and the state tabs count only what matches. A one-line reminder of the syntax shows under the box while it has focus. It is kept in the address as `q`.
 
 - Words search what was said: every tutor and student line of every attempt, and the replies the runner sent back. `"quoted words"` stay together. A word with a leading minus must appear nowhere in the run.
 - `tutor:` (label, id or probe), `card:`, `batch:` and `run:` match part of the name; `lang:` matches the start (`zh`, `en`); `state:` is the run's state (`good`, `flawed`, `fail`, `needs_review`, `unscorable`, `other_version`, `superseded`, `calibration`, or `scored`); `reason:` matches a rule reason or pending item (`leak`); `role:tutor` or `role:student` keeps the words to one side; `has:note`, `has:disagree` and `has:error` keep runs with a local note, a split panel or a transport error. A minus before a key excludes it (`-tutor:atlas`).
@@ -87,7 +88,7 @@ A calibration batch checks the simulated student, not a tutor. A full calibratio
 
 Checker v2 writes `pass` per run and group and one `verdict`. Checker v3 writes `machinePass`, probe or tutor groups, an `l0` block (rewrite and discard rates, first-try acceptance by message, observed output formats), review items per run, a `machineVerdict`, and a `verdict` that stays `PENDING_REVIEW` until the review (a machine `FAIL` stays `FAIL`). Checker 3.1 adds `checkerRevision` and, for a diagnostic batch, `diagnostic: true` and `verdict: "DIAGNOSTIC"`. The page reads both shapes into one and shows the version.
 
-**What the batch is for** is drawn first, as a strip of three, with the current one in ink:
+**What the batch is for** is drawn first, as a strip of three names, with the current one in ink. Hovering a name shows what follows from it. The three never mix: no class's numbers count toward another.
 
 | Class | How the page knows | What follows from it |
 | --- | --- | --- |
