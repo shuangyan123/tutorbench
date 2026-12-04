@@ -130,6 +130,41 @@ const receipt = { taskId: "fixture", grantSha256: ft.sha256, claimSha256: ft.sha
 recordFTClaim(ft, receipt, claimPath);
 assert.throws(() => recordFTClaim(ft, { ...receipt, taskId: "second-fixture" }, claimPath), /p1_ft_claimed/u);
 
+const oneMissing = join(work, "one-missing");
+prepareFT(root, status, approvedLedger, oneMissing);
+assert.equal(input.samples[9].id, first.sample);
+assert.equal(input.samples[9].critical, false);
+const startOneMissing = dispatched.length;
+run(oneMissing, (sample, req) => {
+  if (sample === first.sample) throw new TransportError("provider_error", false, undefined, undefined, "tls_handshake", "ECONNRESET");
+  return visible(sample, req);
+});
+const continuedDispatches = dispatched.slice(startOneMissing);
+assert.deepEqual(continuedDispatches.filter(call => call.sample === first.sample), [first]);
+assert.ok(!continuedDispatches.some(call => input.samples.slice(0, 9).some(g => g.id === call.sample)));
+assert.equal(continuedDispatches.length, 109);
+assert.equal(new Set(continuedDispatches.map(call => call.sample + "/" + call.judge)).size, continuedDispatches.length);
+const continuedRows = calls(oneMissing);
+assert.deepEqual(continuedRows.slice(0, 34), original);
+assert.equal(continuedRows[34].recoveryOf, 34);
+assert.equal(JSON.parse(continuedRows[34].result).call.error, "provider_error");
+assert.equal(JSON.parse(continuedRows[34].result).reply, undefined);
+const unfinishedPanel = read(join(oneMissing, "raw", first.sample + ".json"));
+assert.equal(unfinishedPanel.merged, null);
+assert.equal(unfinishedPanel.perJudge.filter(vote => vote.output !== null).length, 2);
+const missingBallot = unfinishedPanel.perJudge.find(vote => vote.judgeId === "minimax");
+assert.equal(missingBallot.output, null);
+assert.equal(missingBallot.error, "provider_error");
+const continued = phase("score", oneMissing);
+assert.ok([0, 1].includes(continued.status), JSON.stringify(continued.body));
+assert.equal(continued.body.denominators.completePanels, "45/46");
+assert.equal(continued.body.denominators.criticalComplete, "26/26");
+assert.equal(continued.body.denominators.otherComplete, "19/20");
+assert.equal(continued.body.gates.J6.pass, true);
+assert.equal(continued.body.perJudge.minimax.validRate, 45 / 46);
+assert.throws(() => verifyP1(input, oneMissing), /p1_provenance/u);
+assert.throws(() => run(oneMissing, () => assert.fail("completed or closed position redispatched")), /p1_ft_binding/u);
+
 const exhausted = join(work, "exhausted");
 prepareFT(root, status, approvedLedger, exhausted);
 const begin = dispatched.length;
@@ -186,4 +221,10 @@ process.stdout.write(JSON.stringify({
   incompleteAndCorruptDistinguished: true, unsettledReservationPreserved: true,
   historicalAudit: historical.body, syntheticFormalVerdict: scored.body.verdict, syntheticAndForgedLiveDenied: true,
   driftBeforeDispatchDenied: true, completeMetricsFailureDistinguished: true,
+  failedRecoveryContinued: {
+    ordinal: 35, totalSyntheticSuffixAttempts: continuedDispatches.length, closedPositionsRedispatched: 0, validMissingSeatBallots: 0,
+    fullPanels: continued.body.denominators.completePanels, criticalPanels: continued.body.denominators.criticalComplete,
+    otherPanels: continued.body.denominators.otherComplete, j6Pass: continued.body.gates.J6.pass,
+    syntheticP2Eligible: false, syntheticFormalVerdict: continued.body.verdict,
+  },
 }) + "\n");
