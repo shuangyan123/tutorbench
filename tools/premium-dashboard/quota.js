@@ -6,17 +6,17 @@
 (function (root) {
   "use strict";
 
-  // The eight providers the evaluation pays. currency is what each console shows; aliases are the runner's provider
-  // names and other spellings a person might type into ledger.csv.
+  // The eight providers the evaluation pays, named in English in both languages. currency is what each console shows;
+  // aliases are the runner's provider names and other spellings a person might type into ledger.csv, Chinese included.
   const PROVIDERS = [
-    { id: "deepseek", name: "DeepSeek", zh: "DeepSeek", currency: "CNY", aliases: [] },
-    { id: "openai", name: "OpenAI", zh: "OpenAI", currency: "USD", aliases: [] },
-    { id: "gemini", name: "Gemini", zh: "Gemini", currency: "USD", aliases: ["google", "google-ai", "googleai", "aistudio"] },
-    { id: "anthropic", name: "Anthropic", zh: "Anthropic", currency: "USD", aliases: ["claude"] },
-    { id: "zhipu", name: "Zhipu", zh: "智谱", currency: "CNY", aliases: ["glm", "bigmodel", "zhipu-ai", "zhipuai", "智谱"] },
-    { id: "qwen", name: "Qwen", zh: "千问", currency: "CNY", aliases: ["alibaba", "dashscope", "aliyun", "qianwen", "bailian", "千问", "通义"] },
-    { id: "mistral", name: "Mistral", zh: "Mistral", currency: "USD", aliases: ["mistral-ai", "mistralai"] },
-    { id: "minimax", name: "MiniMax", zh: "MiniMax", currency: "CNY", aliases: ["minimaxi"] },
+    { id: "deepseek", name: "DeepSeek", currency: "CNY", aliases: [] },
+    { id: "openai", name: "OpenAI", currency: "USD", aliases: [] },
+    { id: "gemini", name: "Gemini", currency: "USD", aliases: ["google", "google-ai", "googleai", "aistudio"] },
+    { id: "anthropic", name: "Anthropic", currency: "USD", aliases: ["claude"] },
+    { id: "zhipu", name: "Zhipu", currency: "CNY", aliases: ["glm", "bigmodel", "zhipu-ai", "zhipuai", "智谱"] },
+    { id: "qwen", name: "Qwen", currency: "CNY", aliases: ["alibaba", "dashscope", "aliyun", "qianwen", "bailian", "千问", "通义"] },
+    { id: "mistral", name: "Mistral", currency: "USD", aliases: ["mistral-ai", "mistralai"] },
+    { id: "minimax", name: "MiniMax", currency: "CNY", aliases: ["minimaxi"] },
   ];
   const BY_NAME = new Map();
   for (const p of PROVIDERS) for (const n of [p.id, p.name, ...p.aliases]) BY_NAME.set(n.toLowerCase(), p.id);
@@ -268,7 +268,7 @@
       const flags = [state === "red" ? "red" : state === "warn" ? "warn" : null, ageDays != null && ageDays > L.staleDays ? "stale" : null,
         expiring.length ? "expiring" : null, feed && !feed.ok ? "fetch_error" : null, state === "none" ? "no_reading" : null].filter(Boolean);
       return {
-        id: p.id, name: p.name, zh: p.zh, currency: nativeCurrency,
+        id: p.id, name: p.name, currency: nativeCurrency,
         estUsd: est == null ? null : round(est), baseUsd: base == null ? null : round(base), pct, state, baseAt, baseKind,
         estNative: est == null ? null : round(fromUsd(est, nativeCurrency, fx)), baseNative: base == null ? null : round(fromUsd(base, nativeCurrency, fx)),
         lastReading, lastAnchor, ageDays, readingSource: lastReading ? lastReading.source : null,

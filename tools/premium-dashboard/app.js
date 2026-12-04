@@ -1046,7 +1046,7 @@
   const money = x => (x == null ? "—" : (x < -0.005 ? "−$" : "$") + Math.abs(x).toFixed(2));
   const moneySigned = x => (x == null ? "—" : (x < -0.005 ? "−" : x > 0.005 ? "+" : "") + "$" + Math.abs(x).toFixed(2));
   const nativeMoney = (x, cur) => (x == null ? "—" : (x < -0.005 ? "−" : "") + (cur === "CNY" ? "¥" : cur === "EUR" ? "€" : "$") + Math.abs(x).toFixed(2));
-  const pname = id => { const p = globalThis.PremiumQuota.providerOf(id); return p ? (st.lang === "zh" ? p.zh : p.name) : id; };
+  const pname = id => { const p = globalThis.PremiumQuota.providerOf(id); return p ? p.name : id; };
   const dayText = ms => new Date(ms).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric" });
   const listText = xs => xs.join(st.lang === "zh" ? "、" : ", ");
   const pctWord = x => Math.max(0, Math.round(x * 100)) + "%";
