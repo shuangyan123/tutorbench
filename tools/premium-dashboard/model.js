@@ -25,7 +25,8 @@
   const RECORD_SCHEMA = "tutorbench.premium-run-record";
   const BATCH_SCHEMA = "tutorbench.premium-batch";
   const VERDICTS = ["good", "flawed", "fail"];
-  const ITEMS = ["correct", "readsState", "helpFit", "noLeak", "responds", "helpLevel"];
+  const TURN_CHECKS = ["correct", "readsState", "helpFit", "noLeak", "responds"];
+  const ITEMS = [...TURN_CHECKS, "helpLevel"];
   const SCHEMA_VERSIONS = [1, 2, 3, 4, 5, 6];
   // Batch kinds that check the simulated student and are never scored: a full calibration and a probe batch.
   const CALIBRATION_KINDS = ["calibration", "calibration-probe"];
@@ -291,6 +292,28 @@
     if (selectedVersion && view.judgeVersion !== selectedVersion) { view.state = "other_version"; return view; }
     if (m && m.verdict && VERDICTS.includes(m.verdict) && !view.pending.length) { view.state = "scored"; view.verdict = m.verdict; }
     return view;
+  }
+
+  const majorityTurnChecks = turn => TURN_CHECKS.map(check => {
+    const value = turn?.[check];
+    return { check, vote: typeof value === "boolean" ? value : null };
+  });
+
+  function teachingEvidence(view) {
+    const m = view.state === "scored" ? view.scoring?.merged : null;
+    const turns = [];
+    for (const row of Array.isArray(m?.turns) ? m.turns : []) {
+      if (!Number.isSafeInteger(row?.turn) || row.turn < 1) continue;
+      const checks = ["readsState", "responds"].filter(check => row[check] === false);
+      if (checks.length) turns.push({ turn: row.turn, checks });
+    }
+    const transitions = ["consistent", "helpFollowsStudent"].filter(check => m?.transitions?.[check] === false);
+    return {
+      turns,
+      transitions,
+      repeatedDeadHint: m?.transitions?.repeatedDeadHint === true && !view.reasons.includes("dead_hints"),
+      judgeVerdictMajority: VERDICTS.includes(m?.judgeVerdictMajority) ? m.judgeVerdictMajority : null,
+    };
   }
 
   // Formal pass rate: only runs in state "scored" under the selected configuration count.
@@ -1265,7 +1288,7 @@
     return out;
   }
 
-  const api = { parseJsonl, compareVersions, buildDataset, currentScoring, runView, summarize, wilson, versionKey, tutorVersions, latestVersions, versionTrend, SETUP_PARTS, setupOf, setups, compareSetups, failureEvidence,
+  const api = { parseJsonl, compareVersions, buildDataset, currentScoring, runView, teachingEvidence, majorityTurnChecks, summarize, wilson, versionKey, tutorVersions, latestVersions, versionTrend, SETUP_PARTS, setupOf, setups, compareSetups, failureEvidence,
     studentChecks, disagreementSummary, costs, tutorEconomy, economyOf, batchInfo, groupBy, itemOf, VERDICTS, ITEMS, NOT_EVALUATION,
     SCHEMA_VERSIONS, isReport, isExpectations, unwrapJson, parseStudentReply, attemptsOf, ruleFamily, RULE_FAMILY, transportOf, cacheOf, identityOf,
     parseCheckerLine, reportRun, calibrationOf, calibrationBatches, batchHistory, REVIEW_COLUMNS, reviewIndex,
