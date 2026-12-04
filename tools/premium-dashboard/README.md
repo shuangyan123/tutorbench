@@ -21,7 +21,7 @@ The files are read inside the browser tab. Nothing is uploaded, and the page mak
 The page has up to six views. The filters (judge configuration, batch, language, card versions) sit at the right end of the view bar.
 
 - **Overview** has five plates:
-  - *Plate I, Who teaches well*, has one row per tutor: a letter, the name, the formal pass rate, then one specimen per conversation. Counted specimens come first (good, flawed, fail). After a small gap come the ones that still need review; they stand on a dashed ground and are not counted. The hairline under each rate is its 95% range (Wilson score interval): when two tutors' lines overlap a lot, the gap between them may be luck.
+  - *Plate I, Rule-based outcomes by tutor*, has one row per tutor: a letter, the name, the formal pass rate, then one specimen per conversation. Counted specimens come first (good, flawed, fail). After a small gap come the ones that still need review; they stand on a dashed ground and are not counted. The hairline under each rate is its 95% range (Wilson score interval): when two tutors' lines overlap a lot, the gap between them may be luck.
   - *Plate II, Which cards separate the tutors*, is a dot plot. Each card is a row, each tutor is its letter, placed at its pass rate on that card, and a hairline joins the lowest to the highest. Tutors at the same rate stack upward. The cards with the widest spread come first, and the spread is printed at the right. A small dashed ring on a letter means some of that tutor's runs on that card still need review.
   - *Plate III, Is it worth it*, plots each tutor's pass rate (with its range) against what the tutor itself costs per conversation, or, with the toggle, how long each of its replies takes. Both are medians over the counted runs, on a log scale, so up and to the left is better. Only the tutor's own calls count; the simulated student and the judges are the benchmark's cost and stay under Run checks. Costs are price-table estimates. Waits depend on the network and provider load, so they are a guide only. Token counts are not compared, because each model's tokenizer counts the same text differently.
   - *Plate IV, Did the new version get better*, has one small panel for each tutor with more than one version in view. Each version is a dot at its pass rate with its 95% range as a vertical line. The big number is the newest version against the one before, in percentage points. It is called outside the error range only when the two ranges do not overlap. Versions are compared only on the card versions and languages that every one of them has scored runs on, so no version is judged on easier cards.
@@ -42,7 +42,7 @@ Each conversation is drawn as one small plant, standing on the plate's ground li
 | Stem | One node per tutor turn. Every specimen in a view uses the same scale (at least 15 turns), so heights compare. |
 | Leaf | The judges' merged help level for that turn, 0 to 3: a longer leaf gives more help. A stub means the level is unknown. |
 | Red leaf | The judges marked that turn as leaking the answer. |
-| Head | The outcome: a filled dot is good, a half dot is flawed, a cross is fail, a dashed ring still needs review. A head lifted off the stem means the student left. |
+| Head | The rule-based verdict or run state. A filled dot is good, a half dot is flawed, a cross is fail, and a dashed ring still needs review. A head lifted off the stem means the student left. |
 
 Letters follow the tutor, never its rank: they are given in order of each tutor's first run over all loaded evaluation runs, so a filter never reletters anyone, and a tutor added later takes the next letter.
 
@@ -212,7 +212,7 @@ A run counts in the formal pass rate only when both of these hold:
 1. Its current scoring uses the judge configuration selected at the top of the page.
 2. That scoring has a merged verdict (`good`, `flawed` or `fail`) and no pending items.
 
-Pass rate = (good + flawed) / counted runs. These runs are listed but never counted:
+Pass rate is (good + flawed) / counted runs. Good rate is good / counted runs. Both summarize rule verdicts. A counted conversation can still have teaching checks voted No. These runs are listed but never counted:
 
 | State | Meaning |
 | --- | --- |
@@ -223,6 +223,14 @@ Pass rate = (good + flawed) / counted runs. These runs are listed but never coun
 | Superseded | The budget interrupted the run and the runner restarted it after a top-up. The restarted record names it in `restartOf`. The interrupted record is kept for the audit. |
 
 Review flags (`merged.reviewFlags`) and `fixedTestSkipped` do not block a verdict. A scored run with a review flag is counted and is also offered for a spot check.
+
+### Reading teaching evidence in a rule verdict
+
+The run drawer labels the rule-based verdict and shows the judges’ overall majority when recorded. The existing `verdict_crosscheck` flag indicates that these two results differ.
+
+The evidence next to the verdict comes from the current scoring’s recorded majority votes. A turn button for `readsState` or `responds` voted No opens that tutor turn in the final attempt, even if an earlier attempt is selected. The same area shows across-turn votes for consistency and whether help followed the learner. A majority reporting repeated dead hints appears there when it is absent from the existing verdict reasons.
+
+A No vote records the panel’s judgment. The transcript marks absent and null votes as unknown. Older scored records keep their recorded verdict and show evidence only for fields they have.
 
 Runs on an older card version are hidden by default and labelled when shown.
 

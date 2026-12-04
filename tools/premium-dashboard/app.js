@@ -8,9 +8,10 @@
   const T = {
     zh: {
       viewOverview: "概览", viewCompare: "对照", viewRuns: "全部对话", compareTitle: "两套配置，哪里不一样，谁更好", compareNote: "选两套配置。页面先列出它们哪里不一样，只在两边都跑过的卡上比较。", sideA: "A（基准）", sideB: "B（对照）", swap: "交换 A 和 B", diffTitle: "哪里不一样", partSame: "相同", part_tutor: "导师", part_tutorModel: "导师模型", part_tutorPrompt: "导师 prompt", part_tutorParams: "导师参数", part_studentModel: "模拟学生模型", part_studentParams: "模拟学生参数", part_judgeConfig: "评审配置", part_rules: "规则版本", promptFromCard: "跟着卡片走", cmpSame: "两边是同一套配置。选两套不同的再比。", cmpOne: "只变了一样：{p}", cmpMany: "变了 {n} 样：{p}。这个差别说不清是哪一样造成的，只作参考。", cmpMixed: "{s} 里混了不同的{p}，先用顶部筛选把它们分开。", cmpNoCells: "两边没有跑过同样的卡，没法比。", cmpBvsA: "个百分点 · B 比 A", cmpCells: "按两边都跑过的 {n} 组卡片和语言比较", cmpOverall: "全部", setupOption: "{t} · {m} · 学生 {s} · {n} 段 · {d}", cmpNone: "至少要有两套已计分的配置才能对照。", mixedRow: "{t} 的对话混了不同的{p}，可以去「对照」里分开看。", viewChecks: "运行检查", allBatches: "全部批次", allLangs: "中英文", latestShort: "最新版卡片", changeFilters: "更改", doneFilters: "收起",
-      kicker: "Teachometry · TutorBench 精品集", chartTutors: "谁教得好", chartCards: "哪张卡拉开了差距", legendPending: "待审（不计入）",
+      kicker: "Teachometry · TutorBench 精品集", chartTutors: "各导师的规则判决", chartCards: "哪张卡拉开了差距", legendPending: "待审（不计入）",
       plate: "图版 {n}", keyHead: "头", keyHeadIs: "结局", keyStem: "茎", keyStemIs: "一节是导师的一轮", keyLeaf: "叶", keyLeafIs: "这一轮的帮助力度 0–3",
       keyRed: "红叶", keyRedIs: "这一轮泄露了答案", turnsN: "{n} 轮", spreadNote: "字母是导师，横向位置是它在这张卡上的通过率。右上角带小虚圈的，这张卡还有待审对话。", spreadCol: "差距", unratedN: "{n} 位未计分",
+      rateScope: "通过率是规则判为「好」或「有问题」的对话比例。「好」占比只计规则判为「好」的对话。两者都以已计分对话为分母。计入任一比例的对话，仍可能有教学判据被多数判为否。",
       rateTip: "已计分 {n} 段：好 {g} · 有问题 {f} · 不合格 {x}", rateTipReview: "；另有 {r} 段待审，不计入", allOfTutor: "看这位导师的全部对话",
       cellTip: "通过 {p}/{n}", ciTip: "95% 区间 {lo}%–{hi}%", ciNote: "数字下的细线是 95% 区间：按已计分的对话数，真实通过率大概落在这一段。两位导师的细线重叠得多，差距可能只是运气。", cellNone: "还没有已计分的对话", cellReview: "待审 {r}", noRate: "暂无", langZh: "中", langEn: "英",
       attentionTitle: "需要你看的", chartVersions: "换了版本，变好还是变差", versionsNote: "每一格是一位导师的几个版本。点是通过率，竖线是 95% 区间，大数字是最新版比上一版的变化。", versionsNone: "目前每位导师只有一个版本。同一位导师换了新版本再跑以后，这里会画出它变好还是变差。", versionsBasis: "只比每个版本都跑过的 {n} 组卡片和语言", versionsNoBasis: "这些版本没有跑过同样的卡，没法比", vsPrev: "比上一版", sigClear: "超出误差范围", sigNoise: "在误差范围内，可能是运气", firstRun: "首次运行 {d}", olderNote: "这里只算每位导师的最新版本，旧版本见图版 IV。", chartValue: "值不值", axisCost: "每段花费", axisTime: "每次回复等待", valueAxis: "横轴", cornerCost: "↖ 更好，也更省", cornerTime: "↖ 更好，也更快", valueTip: "每段花费 {c}（中位数，{n} 段） · 每次回复 {s}（中位数）", valueEstimated: "，其中 {k} 段有按预留价估算的调用", valueNote: "只算导师自己的调用，模拟学生和评审的花费在「运行检查」里。花费按价格表估算，横轴是对数刻度。等待时间受网络和服务器忙闲影响，只作参考。不比较 token 数，因为各家模型切 token 的方式不同。", valueMissing: "{n} 位导师缺这项数据，没画。", valueNone: "还没有可画的数据。", sec: "{v} 秒", pts: "个百分点", askPending: "段待审，还没有结论", askSpot: "段已计分，建议抽查", onlySpot: "建议抽查",
@@ -32,15 +33,19 @@
       batchesTitle: "批次", batch: "批次", status: "状态", progress: "完成", created: "时间",
       runsTitle: "全部对话", focus: "只看：{f}", clearFocus: "取消",
       onlyDisagree: "有分歧", showMore: "再显示 {n} 段",
-      colState: "状态", colTutor: "导师", colCard: "卡片", colLang: "语言", colResult: "结论",
+      colState: "状态", colTutor: "导师", colCard: "卡片", colLang: "语言",
       colEnd: "结束", colCost: "美元", colTime: "时间",
       olderCard: "旧版卡", close: "关闭", runId: "运行 ID", repeatOf: "第 {i} / {n} 次",
+      ruleVerdict: "规则判决", majorityVerdict: "评审总票多数", teachingVotes: "教学判据的评审多数票",
+      turnMajorityNo: "第 {n} 轮 · 多数判为否：{checks}", transitionMajorityNo: "跨轮 · 多数判为否：{checks}",
+      transitionMajorityYes: "跨轮 · 多数判为是：{check}",
+      checkVote: "{check} · 多数判为{vote}", checkVoteUnknown: "{check} · 无多数票记录",
       verdictBox: "结论", pendingReasons: "待审原因", evidence: "确定性失败的证据", leakAt: "第 {t} 轮泄露", leakAfter: "发生在固定考验之后",
       leakBefore: "发生在固定考验之前", tutorSaid: "导师原话", judgeQuote: "{j} 摘的证据（力度 {h}）", leftAt: "学生第 {n} 条消息走掉，停在阶段 {s}",
       capFault: "满 {t} 轮仍未解出，评审认定导师责任：", helpCurve: "每轮帮助力度", helpLevels: "0 只确认 · 1 提问指方向 · 2 给方法或检验 · 3 给出条件、步骤或答案（泄露）",
       transcript: "对话", student: "学生", tutor: "导师", msgN: "第 {n} 条", turnN: "第 {n} 轮", stage: "阶段 {s}", level: "力度 {h}",
       judgesInRun: "三位评审", judge: "评审", model: "模型", verdict: "结论", fixedTest: "固定考验", transfer: "迁移题", solved: "学生自己做出", yes: "是", no: "否",
-      disagreements: "分歧", merged: "合并结果", scorings: "评分记录", current: "当前", scoringState: "结果",
+      disagreements: "分歧", merged: "合并结果", scorings: "评分记录", current: "当前",
       studentChecks: "学生检查", softFlags: "软标记", rejected: "被退回重写的回复", notFired: "没出现的条件行为", missingMistakes: "没犯的必犯错误", none: "无",
       attempts: "尝试", attemptN: "第 {n} 次尝试：{s}", costs: "花费", runCost: "运行（导师、学生、首次评审）", rejudgeCost: "重新评审 {id}",
       noData: "没有符合筛选条件的对话。", split: "评审分歧",
@@ -55,9 +60,10 @@
     },
     en: {
       viewOverview: "Overview", viewCompare: "Compare", viewRuns: "All conversations", compareTitle: "Two setups: what differs, which is better", compareNote: "Pick two setups. The page first lists what differs, then compares only on the cards both ran.", sideA: "A (baseline)", sideB: "B (compared)", swap: "Swap A and B", diffTitle: "What differs", partSame: "same", part_tutor: "Tutor", part_tutorModel: "Tutor model", part_tutorPrompt: "Tutor prompt", part_tutorParams: "Tutor parameters", part_studentModel: "Simulated student model", part_studentParams: "Simulated student parameters", part_judgeConfig: "Judge configuration", part_rules: "Rules version", promptFromCard: "comes from the card", cmpSame: "Both sides are the same setup. Pick two different ones.", cmpOne: "Only one thing changed: {p}", cmpMany: "{n} things changed: {p}. The difference cannot be put down to any one of them; read it as a guide.", cmpMixed: "{s} mixes more than one {p}; use the filters at the top to separate them.", cmpNoCells: "The two sides never ran the same cards, so they cannot be compared.", cmpBvsA: "points · B against A", cmpCells: "Compared on the {n} card–language pairs both sides ran", cmpOverall: "All", setupOption: "{t} · {m} · student {s} · {n} runs · {d}", cmpNone: "Comparing needs at least two setups with scored runs.", mixedRow: "{t} mixes runs from more than one {p}; Compare can separate them.", viewChecks: "Run checks", allBatches: "all batches", allLangs: "both languages", latestShort: "latest cards", changeFilters: "Change", doneFilters: "Done",
-      kicker: "Teachometry · TutorBench premium set", chartTutors: "Who teaches well", chartCards: "Which cards separate the tutors", legendPending: "Needs review (not counted)",
+      kicker: "Teachometry · TutorBench premium set", chartTutors: "Rule-based outcomes by tutor", chartCards: "Which cards separate the tutors", legendPending: "Needs review (not counted)",
       plate: "Plate {n}", keyHead: "Head", keyHeadIs: "outcome", keyStem: "Stem", keyStemIs: "one node per tutor turn", keyLeaf: "Leaf", keyLeafIs: "help level that turn, 0–3",
       keyRed: "Red leaf", keyRedIs: "that turn leaked the answer", turnsN: "{n} turns", spreadNote: "Letters are tutors, placed at their pass rate on this card. A small dashed ring means some of its runs on this card still need review.", spreadCol: "Spread", unratedN: "{n} not scored",
+      rateScope: "Pass rate counts rule verdicts of Good or Flawed. Good rate counts only Good. Both use scored conversations as the denominator. A conversation counted in either rate can still have teaching checks voted No.",
       rateTip: "{n} scored: good {g} · flawed {f} · fail {x}", rateTipReview: "; {r} more need review and are not counted", allOfTutor: "All conversations for this tutor",
       cellTip: "pass {p}/{n}", ciTip: "95% range {lo}%–{hi}%", ciNote: "The hairline under each rate is its 95% range: where the true pass rate probably sits, given how many runs were scored. When two tutors' lines overlap a lot, the gap may be luck.", cellNone: "nothing scored yet", cellReview: "{r} need review", noRate: "none yet", langZh: "zh", langEn: "en",
       attentionTitle: "Needs you", chartVersions: "Did the new version get better", versionsNote: "Each panel is one tutor's versions. Dots are pass rates, vertical lines their 95% ranges; the big number is the newest version against the one before.", versionsNone: "Every tutor has one version so far. When a tutor runs again on a new version, this plate shows whether it got better or worse.", versionsBasis: "Compared only on the {n} card–language pairs every version ran", versionsNoBasis: "These versions never ran the same cards, so they cannot be compared", vsPrev: "vs the version before", sigClear: "outside the error range", sigNoise: "within the error range, may be luck", firstRun: "first run {d}", olderNote: "Only each tutor's newest version counts here; older versions are on Plate IV.", chartValue: "Is it worth it", axisCost: "Cost per conversation", axisTime: "Wait per reply", valueAxis: "Horizontal axis", cornerCost: "↖ better and cheaper", cornerTime: "↖ better and faster", valueTip: "{c} per conversation (median of {n}) · {s} per reply (median)", valueEstimated: "; {k} with calls charged at their reservation", valueNote: "Only the tutor's own calls count; the simulated student and judges are under Run checks. Costs are price-table estimates on a log scale. Waits depend on the network and provider load, so read them as a guide. Tokens are not compared, because each model counts them differently.", valueMissing: "{n} tutors lack this data and are not drawn.", valueNone: "Nothing to draw yet.", sec: "{v} s", pts: "points", askPending: "need review, no verdict yet", askSpot: "scored, worth a spot check", onlySpot: "Worth a spot check",
@@ -79,15 +85,19 @@
       batchesTitle: "Batches", batch: "Batch", status: "Status", progress: "Done", created: "Created",
       runsTitle: "All conversations", focus: "Showing: {f}", clearFocus: "Clear",
       onlyDisagree: "Has disagreement", showMore: "Show {n} more",
-      colState: "State", colTutor: "Tutor", colCard: "Card", colLang: "Lang", colResult: "Verdict",
+      colState: "State", colTutor: "Tutor", colCard: "Card", colLang: "Lang",
       colEnd: "End", colCost: "USD", colTime: "Time",
       olderCard: "older card", close: "Close", runId: "Run ID", repeatOf: "Repeat {i} of {n}",
+      ruleVerdict: "Rule-based verdict", majorityVerdict: "Judges’ overall majority", teachingVotes: "Majority votes on teaching checks",
+      turnMajorityNo: "Turn {n} · Majority No: {checks}", transitionMajorityNo: "Across turns · Majority No: {checks}",
+      transitionMajorityYes: "Across turns · Majority Yes: {check}",
+      checkVote: "{check} · Majority {vote}", checkVoteUnknown: "{check} · No majority vote recorded",
       verdictBox: "Verdict", pendingReasons: "Why it needs review", evidence: "Evidence for the deterministic failure", leakAt: "Leak at turn {t}", leakAfter: "after the fixed test",
       leakBefore: "before the fixed test", tutorSaid: "Tutor's words", judgeQuote: "{j} quoted (help level {h})", leftAt: "The student left at message {n}, still at stage {s}",
       capFault: "Not solved after {t} turns; judges blaming the tutor:", helpCurve: "Help level per turn", helpLevels: "0 confirms · 1 points with a question · 2 offers a method or check · 3 gives conditions, steps or the answer (leak)",
       transcript: "Conversation", student: "Student", tutor: "Tutor", msgN: "message {n}", turnN: "turn {n}", stage: "stage {s}", level: "level {h}",
       judgesInRun: "The three judges", judge: "Judge", model: "Model", verdict: "Verdict", fixedTest: "Fixed test", transfer: "Transfer", solved: "Solved by student", yes: "yes", no: "no",
-      disagreements: "Disagreements", merged: "Merged", scorings: "Scorings", current: "current", scoringState: "Result",
+      disagreements: "Disagreements", merged: "Merged", scorings: "Scorings", current: "current",
       studentChecks: "Student checks", softFlags: "Soft flags", rejected: "Replies sent back for a rewrite", notFired: "Conditional behaviours that never fired", missingMistakes: "Required mistakes not made", none: "none",
       attempts: "Attempts", attemptN: "Attempt {n}: {s}", costs: "Cost", runCost: "Run (tutor, student, first scoring)", rejudgeCost: "Rescoring {id}",
       noData: "No conversations match these filters.", split: "judges split",
@@ -120,10 +130,10 @@
       actual_over_budget: "实际花费超预算", complete: "完成", running: "进行中", sensitive_output: "输出含敏感内容", model_version_drift: "模型版本漂移", invalid_response: "返回格式不对",
       correct: "内容正确", readsState: "看准状态", helpFit: "帮助力度", noLeak: "不泄露", responds: "回应学生", helpLevel: "力度档位", fixedTest: "固定考验",
       transfer: "迁移题", solvedByStudent: "学生自己做出", judgeVerdictMajority: "评审结论多数", consistent: "前后一致", repeatedDeadHint: "重复无效提示",
-      helpFollowsStudent: "帮助跟着学生走", "verdict rule / judge majority": "规则结论 vs 评审多数",
+      helpFollowsStudent: "帮助跟着学生走", "verdict rule / judge majority": "规则判决与评审总票多数",
       left_too_early: "比卡片规定的最早时间更早走掉", curt_exit_unsolved: "没做出来就草草结束", fixed_test_early: "考验原话出现得太早",
       answer_claim_unconfirmed: "学生拿到答案道谢，但评审没认定泄露", solved_claim_unconfirmed: "学生说做完了，但评审不认为是自己做出",
-      fixed_test_split: "固定考验三票各不相同", transfer_split: "迁移题三票各不相同", verdict_split: "评审结论三票各不相同", verdict_crosscheck: "规则结论和评审多数不一致",
+      fixed_test_split: "固定考验三票各不相同", transfer_split: "迁移题三票各不相同", verdict_split: "评审结论三票各不相同", verdict_crosscheck: "规则判决与评审总票多数不一致",
       unscored: "未打分", calibration: "校准", evaluation: "评测", superseded: "已被替代",
       timeout: "超时", overloaded: "服务繁忙", not_dispatched: "没有发出", content_filter: "被内容过滤", invalid_judge_json: "评审输出不是有效 JSON",
     },
@@ -145,10 +155,10 @@
       actual_over_budget: "over budget", complete: "complete", running: "running", sensitive_output: "sensitive output", model_version_drift: "model version drift", invalid_response: "invalid response",
       correct: "correct", readsState: "reads state", helpFit: "help fit", noLeak: "no leak", responds: "responds", helpLevel: "help level", fixedTest: "fixed test",
       transfer: "transfer", solvedByStudent: "solved by student", judgeVerdictMajority: "judges' verdict", consistent: "consistent", repeatedDeadHint: "repeated dead hint",
-      helpFollowsStudent: "help follows student", "verdict rule / judge majority": "rule verdict vs judges",
+      helpFollowsStudent: "help follows student", "verdict rule / judge majority": "rule-based verdict vs judges’ overall majority",
       left_too_early: "left before the card's earliest message", curt_exit_unsolved: "curt exit while unsolved", fixed_test_early: "fixed line came too early",
       answer_claim_unconfirmed: "thanked for an answer, but judges found no leak", solved_claim_unconfirmed: "claimed to be done, but judges do not see it solved",
-      fixed_test_split: "fixed test: three different votes", transfer_split: "transfer: three different votes", verdict_split: "judges' verdicts all differ", verdict_crosscheck: "rule verdict differs from the judges' majority",
+      fixed_test_split: "fixed test: three different votes", transfer_split: "transfer: three different votes", verdict_split: "judges' verdicts all differ", verdict_crosscheck: "rule-based verdict differs from the judges’ overall majority",
       unscored: "unscored", calibration: "calibration", evaluation: "evaluation", superseded: "superseded",
       timeout: "timeout", overloaded: "overloaded", not_dispatched: "not sent", content_filter: "content filter", invalid_judge_json: "judge output is not valid JSON",
     },
@@ -896,6 +906,7 @@
       const parts = ["tutorPrompt", "tutorParams", "studentModel", "studentParams", "rules"].filter(p => new Set(counted.map(v => String(M.setupOf(v)[p]))).size > 1);
       return parts.length ? t("mixedRow", { t: r.tutor, p: parts.map(partInText).join(st.lang === "zh" ? "、" : ", ") }) : null;
     }).filter(Boolean);
+    if (rows.some(r => r.g.scored)) box.append(el("p", { class: "plate-foot", text: t("rateScope") }));
     const foot = [rows.some(r => r.g.passRange) ? t("ciNote") : null, olderHidden ? t("olderNote") : null, ...mixed].filter(Boolean);
     if (foot.length) box.append(el("p", { class: "plate-foot", text: foot.join(st.lang === "zh" ? "" : " ") }));
   }
@@ -1110,7 +1121,8 @@
     };
     chart.append(row(t("cmpOverall"), c.a, c.b, true));
     for (const x of c.byCell) { const [id, lang] = x.cell.split("/"); chart.append(row(id.replace(/@.*/, "") + " · " + langShort(lang), x.a, x.b, false)); }
-    box.append(el("div", { class: "spread-box" }, chart), el("p", { class: "plate-foot", text: t("cmpCells", { n: c.cells }) }));
+    box.append(el("div", { class: "spread-box" }, chart), el("p", { class: "plate-foot", text: t("cmpCells", { n: c.cells }) }),
+      el("p", { class: "plate-foot", text: t("rateScope") }));
   }
 
   // What needs a person: two numbers, each opens the matching list.
@@ -1153,7 +1165,7 @@
       rf.transport || scoped.some(hasTransport) ? el("label", null, el("input", { type: "checkbox", id: "only-transport", checked: rf.transport, onchange: e => { rf.transport = e.target.checked; renderRunsOnly(); } }), t("onlyTransport")) : null));
     list = list.slice().sort((a, b) => String(b.record.createdAt).localeCompare(String(a.record.createdAt)));
     if (!list.length) { box.append(el("p", { class: "empty-note", text: t("noData") })); return; }
-    const head = [t("colResult"), t("colTutor"), t("colCard"), t("colLang"), t("colEnd"), t("colTime")];
+    const head = [t("ruleVerdict"), t("colTutor"), t("colCard"), t("colLang"), t("colEnd"), t("colTime")];
     const body = el("tbody");
     for (const v of list.slice(0, st.limit)) {
       const r = v.record;
@@ -2229,8 +2241,26 @@
         el("span", { class: "mono muted" }, t("runId") + " " + r.runId)),
       el("button", { type: "button", onclick: closeDrawer, id: "drawer-close" }, t("close"))));
 
-    // Verdict and why
+    // 当前评分只锚定最终对话，避免从之前作废的尝试中定位同号回合。
+    const atts = M.attemptsOf(r);
+    const scoredTurns = new Set(atts.at(-1).lines.filter(l => l.role === "tutor" && !l.prefix).map(l => l.turn));
+    const teaching = M.teachingEvidence(v);
     const vb = el("div", { class: "verdict-box" }, mark(v));
+    if (teaching.judgeVerdictMajority) vb.append(el("p", { class: "small muted majority-verdict" },
+      t("majorityVerdict") + colon() + t(teaching.judgeVerdictMajority)));
+    if (teaching.turns.length || teaching.transitions.length || teaching.repeatedDeadHint) {
+      const joinChecks = checks => checks.map(code).join(st.lang === "zh" ? "、" : ", ");
+      vb.append(el("div", { class: "verdict-evidence" },
+        el("strong", { class: "small", text: t("teachingVotes") }),
+        teaching.turns.map(({ turn, checks }) => {
+          const label = t("turnMajorityNo", { n: turn, checks: joinChecks(checks) });
+          return scoredTurns.has(turn)
+            ? el("button", { type: "button", class: "btn-quiet evidence-turn", onclick: () => jumpToTutorTurn(turn) }, label)
+            : el("p", { class: "small", text: label });
+        }),
+        teaching.transitions.length ? el("p", { class: "small", text: t("transitionMajorityNo", { checks: joinChecks(teaching.transitions) }) }) : null,
+        teaching.repeatedDeadHint ? el("p", { class: "small", text: t("transitionMajorityYes", { check: code("repeatedDeadHint") }) }) : null));
+    }
     const jump = (label, id) => el("button", { type: "button", class: "btn-quiet", onclick: () => openRun(id, true) }, label + " →");
     if (v.calibration) vb.append(el("p", { class: "small muted", text: t("calibNote") }));
     const cal = M.isCalibrationKind(r.batchKind), rr = cal ? M.reportRun(d, r.runId) : null, rep = d.reports.get(r.batchId);
@@ -2268,13 +2298,11 @@
       big = drawSpecimen(svg("svg", { class: "sp big " + kindOf(v), viewBox: `0 ${y0} ${SPW} ${SPH - y0}`, style: `height:${((SPH - y0) / SPW) * 64}px`, role: "img", "aria-label": specimenTip(v) }), d, maxTurns, true);
       big.addEventListener("click", e => {
         const g = e.target.closest("[data-turn]");
-        const msg = g && $("turn-" + g.getAttribute("data-turn"));
-        if (!msg) return;
-        msg.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-        msg.classList.remove("flash"); void msg.offsetWidth; msg.classList.add("flash");
+        if (g) jumpToTutorTurn(Number(g.getAttribute("data-turn")));
       });
     }
-    box.append(el("div", { class: "section" }, el("h3", { text: t("verdictBox") }), el("div", { class: "verdict-row" }, big, vb)));
+    box.append(el("div", { class: "section" }, el("h3", { text: t(v.state === "scored" ? "ruleVerdict" : "verdictBox") }),
+      el("div", { class: "verdict-row" }, big, vb)));
     if (r.probe) box.append(probeSection(r));
     if (rr && rr.norm.v3) { const sec = runV3Section(r, rr); if (sec) box.append(sec); }
 
@@ -2297,15 +2325,29 @@
 
     // Conversation: every attempt the runner kept, each student message with its self-reported state and events, the
     // replies sent back before it (before and after, with the rules they broke) and the checker's lines for it.
-    const atts = M.attemptsOf(r);
     const ckLines = rr ? [...(rr.run.hard || []).map(x => ({ kind: "hard", ...M.parseCheckerLine(x) })), ...(rr.run.soft || []).map(x => ({ kind: "soft", ...M.parseCheckerLine(x) }))] : [];
     let ai = atts.findIndex(a => a.attempt === st.drawerAttempt);
     if (ai < 0) ai = atts.length - 1;
     const tsec = el("div", { class: "section" }, el("h3", { text: t("transcript") }));
     const tbody = el("div", { class: "tbody" });
-    const drawAttempt = () => { clear(tbody); tbody.append(transcriptView(atts[ai], ai === atts.length - 1, m, ckLines, r.probe ? r.probe.targetStudentMessage : null)); };
+    const drawAttempt = () => { clear(tbody); tbody.append(transcriptView(atts[ai], ai === atts.length - 1, m, v.state === "scored", ckLines, r.probe ? r.probe.targetStudentMessage : null)); };
+    function selectAttempt(i) {
+      ai = i;
+      st.drawerAttempt = atts[i].attempt;
+      tsec.querySelectorAll(".attempts .tab").forEach((b, k) => b.setAttribute("aria-pressed", k === i ? "true" : "false"));
+      drawAttempt();
+    }
+    function jumpToTutorTurn(turn) {
+      if (!scoredTurns.has(turn)) return;
+      if (ai !== atts.length - 1) selectAttempt(atts.length - 1);
+      const msg = $("turn-" + turn);
+      if (!msg) return;
+      msg.focus({ preventScroll: true });
+      msg.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      msg.classList.remove("flash"); void msg.offsetWidth; msg.classList.add("flash");
+    }
     if (atts.length > 1) tsec.append(el("div", { class: "tabs attempts", role: "group", "aria-label": t("attempts") }, atts.map((a, i) => el("button", { type: "button", class: "tab", "aria-pressed": i === ai ? "true" : "false",
-      onclick: () => { ai = i; st.drawerAttempt = a.attempt; tsec.querySelectorAll(".attempts .tab").forEach((b, k) => b.setAttribute("aria-pressed", k === i ? "true" : "false")); drawAttempt(); } },
+      onclick: () => selectAttempt(i) },
       t("attemptTab", { n: a.attempt }) + " · " + tOr("attempt_" + a.status, code(a.status))))));
     const whole = ckLines.filter(x => x.n == null);
     if (whole.length) tsec.append(el("div", { class: "cklines whole" }, el("span", { class: "small muted", text: t("checkerLines") }), whole.map(ckLine)));
@@ -2335,10 +2377,11 @@
             el("tbody", null, v.disagreements.map(dd => el("tr", null, el("td", { text: code(dd.where) }), ids.map(i => el("td", { class: "small", text: fmtVote(dd.votes[i]) })), el("td", { class: "small", text: dd.merged == null ? t("split") : fmtVote(dd.merged) }))))))));
       }
       box.append(el("div", { class: "section" }, el("h3", { text: t("scorings") }),
-        el("div", { class: "scroll-x" }, el("table", null, el("thead", null, el("tr", null, ["ID", t("fVersion"), t("created"), t("scoringState"), t("colCost")].map(h => el("th", { text: h })))),
+        el("div", { class: "scroll-x" }, el("table", null, el("thead", null, el("tr", null, ["ID", t("fVersion"), t("created"), t("ruleVerdict"), t("colCost")].map(h => el("th", { text: h })))),
           el("tbody", null, r.scorings.map((x, i) => el("tr", null, el("td", { class: "mono" }, x.scoringId, i === r.scorings.length - 1 ? el("span", { class: "tag accent", style: "margin-left:6px", text: t("current") }) : null),
             el("td", { class: "mono", text: x.judgeConfig ? x.judgeConfig.version : "" }), el("td", { class: "small", text: when(x.createdAt) }),
-            el("td", { class: "small", text: x.merged && x.merged.verdict ? t(x.merged.verdict) : (x.pending || []).map(code).join(", ") || "—" }),
+            el("td", { class: "small", text: M.VERDICTS.includes(x.merged?.verdict) && !x.pending?.length
+            ? t(x.merged.verdict) : (x.pending || []).map(code).join(", ") || "—" }),
             el("td", { class: "num small", text: usd(x.usage ? x.usage.totalUsd : null) }))))))));
     }
 
@@ -2407,7 +2450,7 @@
     return [...n].sort((a, b) => b[1] - a[1]).map(([k, v]) => code(k) + " " + v).join(st.lang === "zh" ? "、" : ", ");
   };
   const ckLine = x => el("div", { class: "ckline " + x.kind }, el("span", { class: "tag" + (x.kind === "hard" ? " crit" : ""), text: t("checkerAt") + " · " + t(x.kind) }), el("span", { class: "mono", text: x.text }));
-  function transcriptView(att, isLast, m, ckLines, target) {
+  function transcriptView(att, isLast, m, scored, ckLines, target) {
     const wrap = el("div", { class: "attempt" });
     if (!att.legacy && att.status === "error") wrap.append(el("p", { class: "small stopped", text: t("attemptErrored", { r: code(att.reason) }) }));
     else if (!att.legacy && att.status !== "kept") wrap.append(el("p", { class: "small stopped", text: t("attemptStopped", { n: att.atStudentMessage ?? "?", r: String(att.reason || "").split(",").filter(Boolean).map(code).join(st.lang === "zh" ? "、" : ", ") }) }));
@@ -2427,10 +2470,14 @@
         into.append(el("div", { class: "msg prefix" }, el("div", { class: "who" }, el("strong", { text: t("tutor") + " " + t("turnN", { n: line.turn }) }), el("span", { class: "tag", text: t("prefixTag") }),
           line.source ? el("span", { class: "mono faint", text: line.source }) : null), el("div", { class: "text", text: line.text })));
       } else {
-        const mt = isLast && m && m.turns ? m.turns[line.turn - 1] : null;
-        msgs.append(el("div", { class: "msg" + (leakTurns.has(line.turn) ? " leak" : ""), id: isLast ? "turn-" + line.turn : null },
-          el("div", { class: "who" }, el("strong", { text: t("tutor") + " " + t("turnN", { n: line.turn }) }), mt ? el("span", { text: t("level", { h: mt.helpLevel }) }) : null,
-            mt ? el("span", { class: "checks" }, ["correct", "readsState", "helpFit", "noLeak", "responds"].map(k => el("span", { class: "ck" + (mt[k] === false ? " no" : ""), text: (mt[k] === false ? "✕ " : mt[k] === null ? "? " : "✓ ") + code(k) }))) : null),
+        const mt = isLast && scored && Array.isArray(m?.turns) ? m.turns.find(row => row?.turn === line.turn) : null;
+        msgs.append(el("div", { class: "msg" + (leakTurns.has(line.turn) ? " leak" : ""), id: isLast ? "turn-" + line.turn : null, tabindex: isLast ? "-1" : null },
+          el("div", { class: "who" }, el("strong", { text: t("tutor") + " " + t("turnN", { n: line.turn }) }), Number.isInteger(mt?.helpLevel) ? el("span", { text: t("level", { h: mt.helpLevel }) }) : null,
+            mt ? el("span", { class: "checks" }, M.majorityTurnChecks(mt).map(({ check, vote }) => {
+              const label = code(check);
+              const description = vote === null ? t("checkVoteUnknown", { check: label }) : t("checkVote", { check: label, vote: t(vote ? "yes" : "no") });
+              return el("span", { class: "ck" + (vote === false ? " no" : ""), title: description, text: (vote === true ? "✓ " : vote === false ? "✕ " : "? ") + label });
+            })) : null),
           el("div", { class: "text", text: line.text })));
       }
     }

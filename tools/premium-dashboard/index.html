@@ -344,6 +344,7 @@ td.num, th.num { text-align: right; }
 .drawer { position: fixed; inset: 0 0 0 auto; width: min(760px, 100vw); background: var(--sheet); border-left: 1px solid var(--rule); box-shadow: var(--shadow); overflow-y: auto; z-index: 20; padding: calc(28px + env(safe-area-inset-top, 0px)) max(28px, env(safe-area-inset-right, 0px)) calc(56px + env(safe-area-inset-bottom, 0px)) 28px; display: grid; gap: 32px; align-content: start; }
 .drawer-head { display: flex; gap: 12px; justify-content: space-between; align-items: start; }
 .drawer-head .ids { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.drawer-head button { flex: none; white-space: nowrap; }
 .scrim { position: fixed; inset: 0; background: rgba(15, 17, 23, .3); z-index: 19; }
 .section { display: grid; gap: 14px; }
 .section > h3 { font-size: 13px; font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--rule-strong); padding-bottom: 8px; }
@@ -354,6 +355,10 @@ td.num, th.num { text-align: right; }
 .msg.flash { animation: flash 1.4s ease-out; }
 @keyframes flash { from { background: var(--accent-wash); } to { background: transparent; } }
 .verdict-box .state { font-size: 17px; font-weight: 600; }
+.majority-verdict, .verdict-evidence p { margin: 0; }
+.verdict-evidence { display: grid; gap: 5px; justify-items: start; }
+.verdict-evidence .evidence-turn { padding: 4px 8px; text-align: start; white-space: normal; border-color: var(--rule); }
+.verdict-evidence .evidence-turn:hover { border-color: var(--rule-strong); }
 .evidence { border-left: 2px solid var(--crit); padding: 4px 0 4px 16px; display: grid; gap: 8px; }
 .evidence blockquote { margin: 0; padding: 10px 14px; background: var(--surface-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .msgs { display: grid; gap: 0; border-top: 1px solid var(--rule); }
