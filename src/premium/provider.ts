@@ -1,4 +1,5 @@
 import { observedFormat, type ObservedFormat } from "./student.js";
+import { EvaluationTransport, evaluationTransportV1, transportDisposition, transportRecoveryDelay } from "./evaluation-transport.js";
 import { hash } from "./cards.js";
 import { executionConfigVersion, lockedModel } from "./pq01-execution.js";
 import { judgeBilledOutputBound, judgeParameters, judgeRequestReceipt } from "./pq01-judge-contract.js";
@@ -62,7 +63,7 @@ export const priceSchema = shape({ version: id, models: optional(list(rate)), ca
   inputUsdPerMillion: optional(nullable(amount)), outputUsdPerMillion: optional(nullable(amount)) });
 export type Prices = ReturnType<typeof priceSchema>;
 export type Role = Request["role"];
-export type Failure = `http_${number}` | "timeout" | "overloaded" | "not_dispatched" | "content_filter" | "provider_error" | "mock_not_dispatched" | "sensitive_output" | "invalid_response" | "model_version_drift" | "budget_stop" | "unknown_cost" | "output_truncated" | "output_limit_exceeded" | "invalid_ballot_text";
+export type Failure = `http_${number}` | "timeout" | "overloaded" | "not_dispatched" | "content_filter" | "provider_error" | "mock_not_dispatched" | "sensitive_output" | "invalid_response" | "model_version_drift" | "budget_stop" | "unknown_cost" | "output_truncated" | "output_limit_exceeded" | "invalid_ballot_text" | "provider_circuit_open" | "j6_unreachable";
 export interface Call {
   historyHash?: string; responseFormat?: { requested: "json_object"; observed: ObservedFormat | null };
   studentInference?: StudentInference; requestParametersHash?: string; truncated?: boolean | null;
@@ -164,7 +165,7 @@ export interface JournaledCall {
   transport?: { retryable: boolean; retryAfterMs?: number };
 }
 export interface CallJournal {
-  read(n: number, req: Request): JournaledCall | undefined;
+  read(n: number, req: Request, expectedParent?: number | null): JournaledCall | undefined;
   reserve(call: Call, recoveryOf?: number): void;
   settle(entry: JournaledCall): void;
   canRecover(n: number): boolean;
@@ -180,14 +181,18 @@ export class Session {
   private budgetStopped = false;
   stopReason: Failure | null = null;
   constructor(readonly provider: Provider, readonly prices: Prices, private remaining: number, readonly reserveUsd: number, readonly maxOfflineAttempts = 1,
-    private readonly wait = (ms: number) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }, private readonly journal?: CallJournal) {
+    private readonly wait = (ms: number) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); },
+    private readonly journal?: CallJournal, private readonly evaluationTransport?: EvaluationTransport) {
     amount(remaining, "available budget");
     if (dollars(remaining) !== remaining || dollars(reserveUsd) !== reserveUsd) invalid("budget.precision");
     amount(reserveUsd, "reserveUsd");
     if (!Number.isInteger(maxOfflineAttempts) || maxOfflineAttempts < 1 || maxOfflineAttempts > 4) invalid("maxOfflineAttempts");
+    if (evaluationTransport && !journal) invalid("evaluation.transport_journal_required");
   }
   call(req: Request): Reply {
     if (this.stopReason) throw new CallError(this.stopReason);
+    if (this.evaluationTransport && this.calls.length + 1 >= this.evaluationTransport.firstOrdinal)
+      return this.callWithBoundedTransport(req, this.evaluationTransport);
     let delay = 0, recoveryOf: number | undefined;
     for (let attempt = 1; ; attempt++) {
       const before = this.calls.length;
@@ -223,6 +228,47 @@ export class Session {
           this.stopReason = error.code;
         throw new CallError(error.code);
       }
+    }
+  }
+  private callWithBoundedTransport(req: Request, policy: EvaluationTransport): Reply {
+    const provider = req.model.provider;
+    if (policy.isOpen(provider)) throw new CallError("provider_circuit_open");
+    let parent: number | undefined;
+    let delay = 0;
+    for (let attempt = 1; ; attempt++) {
+      const index = this.calls.length;
+      const saved = this.journal!.read(index + 1, req, parent ?? null);
+      let failure: Failure;
+      let retryAfterMs: number | undefined;
+      if (saved) {
+        this.calls.push(saved.call);
+        if (saved.reply) { policy.received(provider); return saved.reply; }
+        failure = saved.call.error!;
+        retryAfterMs = saved.transport?.retryAfterMs;
+      } else {
+        if (delay) this.wait(delay);
+        try {
+          const reply = this.dispatch(req, delay, parent);
+          policy.received(provider);
+          return reply;
+        } catch (error) {
+          if (!(error instanceof TransportError || error instanceof CallError)) throw error;
+          failure = error.code;
+          retryAfterMs = error instanceof TransportError ? error.retryAfterMs : undefined;
+        }
+      }
+      const call = this.calls[index];
+      const action = call ? transportDisposition(failure, call) : "stop";
+      const wait = action === "recover" ? transportRecoveryDelay(retryAfterMs) : undefined;
+      if (action === "recover" && wait !== undefined && attempt < evaluationTransportV1.maxAttemptsPerWire) {
+        parent = call!.n;
+        delay = wait;
+        continue;
+      }
+      if (action === "recover" || action === "close") policy.fail(provider);
+      else if (action === "content") policy.received(provider);
+      else this.stopReason = failure;
+      throw new CallError(failure);
     }
   }
   private dispatch(req: Request, delay: number, recoveryOf?: number) {
@@ -308,7 +354,11 @@ export class Session {
     catch (error) {
       if (req.studentInference || this.provider.pilot && req.role !== "student") call.latencyMs = Date.now() - started;
       call.error = error instanceof TransportError ? error.code : "provider_error";
-      if (call.error === "not_dispatched" || call.error === "mock_not_dispatched") {
+      const bounded = this.evaluationTransport && call.n >= this.evaluationTransport.firstOrdinal;
+      const provenLocal = error instanceof TransportError && error.diagnostic === "connect_failure" &&
+        ["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED"].includes(error.causeCode ?? "");
+      if ((!bounded && (call.error === "not_dispatched" || call.error === "mock_not_dispatched")) ||
+          (bounded && call.error === "not_dispatched" && provenLocal)) {
         this.remaining = dollars(this.remaining + reserve)!;
         call.usd = 0; call.costEstimated = false; call.usage = { inputTokens: 0, outputTokens: 0 };
         delete call.costReconciliation;
@@ -324,7 +374,7 @@ export class Session {
       throw new CallError(call.error);
     }
     if (!reply || typeof reply !== "object") return fail("invalid_response");
-    if (p1) {
+    if (p1 || this.evaluationTransport) {
       const text = reply.text;
       const normalized = typeof text === "string" ? text.normalize("NFKC").replace(/\\u([0-9a-f]{4})/giu,
         (_, hex: string) => String.fromCharCode(parseInt(hex, 16))) : "";
@@ -380,9 +430,10 @@ export class Session {
       if (typeof reply.providerFinishReason === "string" && !sensitive(reply.providerFinishReason))
         call.providerFinishReason = reply.providerFinishReason;
     }
+    if ((this.evaluationTransport || this.provider.pilot && req.role !== "student") &&
+        typeof reply.text === "string" && !sensitive(reply.text)) call.responseTextSha256 = hash(reply.text);
     if (this.provider.pilot && req.role !== "student") {
       if (typeof reply.resolvedModel === "string" && !sensitive(reply.resolvedModel)) call.resolvedModel = reply.resolvedModel;
-      if (typeof reply.text === "string" && !sensitive(reply.text)) call.responseTextSha256 = hash(reply.text);
       const previous = this.calls.find(c => c !== call && c.role === req.role && c.model === req.model.id && c.system_fingerprint);
       if (returnedDrift() || ((p1 || reply.finishReason === "stop") && !call.returnedModel) ||
           (call.resolvedModel && call.resolvedModel !== req.model.pinnedVersion) ||

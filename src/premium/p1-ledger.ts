@@ -7,6 +7,7 @@ import { dollars, pilotTransportFailure, sumUsd, type Call, type CallJournal, ty
 import { id, invalid, positive, shape, str, type Reader } from "./schema.js";
 import { safeJson } from "./store.js";
 import { p1FileDigest, p1R1Call, type P1R1 } from "./p1-r1.js";
+import { transportDisposition, transportRecoveryDelay } from "./evaluation-transport.js";
 
 interface SavedCall {
   n: number;
@@ -37,7 +38,8 @@ export class P1Ledger implements CallJournal {
   private readonly root: string;
 
   constructor(root: string, identity: string, budgetUsd: number, resume: boolean, topUp: boolean,
-    private readonly permit?: P1RecoveryPermit, private readonly r1?: P1R1) {
+    private readonly permit?: P1RecoveryPermit, private readonly r1?: P1R1,
+    private readonly fault?: { ledgerSha256: string; inheritedR1Sha256: string }) {
     this.root = root;
     this.guard = join(root, ".inflight-p1");
     const file = join(root, ".p1.sqlite");
@@ -46,6 +48,8 @@ export class P1Ledger implements CallJournal {
     writeFileSync(this.guard, "p1", { flag: "wx", mode: 0o600, flush: true });
     let db: DatabaseSync | undefined;
     try {
+      if (fault && (!resume || topUp || permit || r1 || budgetUsd !== 22 || p1FileDigest(file) !== fault.ledgerSha256))
+        invalid("pilot.p1_ft_snapshot");
       if (r1 && (!resume || topUp || permit || budgetUsd !== 22 || p1FileDigest(file) !== r1.ledgerSha256))
         invalid("pilot.p1_r1_snapshot");
       if (permit && (!resume || topUp || budgetUsd !== 5 ||
@@ -74,6 +78,17 @@ export class P1Ledger implements CallJournal {
       const spent = sumUsd(this.saved.map(row => this.result(row).call.usd));
       if (spent === null) invalid("pilot.p1_unknown_cost");
       this.spentUsd = spent;
+      if (fault) {
+        const last = this.saved.at(-1);
+        if (this.saved.length !== 34 || !last || last.recoveryOf !== null) invalid("pilot.p1_ft_snapshot");
+        const call = this.result(last).call;
+        const previous = this.result(this.saved[32]!).call;
+        if (call.model !== "minimax" || call.error !== "provider_error" || call.transportDiagnostic !== "tls_handshake" ||
+            call.transportCause !== "ECONNRESET" || call.usage !== null || !call.costEstimated || call.usd !== call.reservedUsd ||
+            previous.model !== "mistral" || previous.error !== null || this.saved[32]!.sample !== last.sample ||
+            previous.transportRecovery?.originalCall !== 32 || previous.transportRecovery.contractSha256 !== fault.inheritedR1Sha256)
+          invalid("pilot.p1_ft_target");
+      }
       if (r1) {
         const row = this.saved.at(-1);
         const initial = this.saved[p1R1Call - 2];
@@ -107,7 +122,7 @@ export class P1Ledger implements CallJournal {
       throw error;
     }
   }
-  authorize(record: { taskId: string; grantSha256: string; claimSha256: string; r1Sha256?: string; effectiveAt?: string }) {
+  authorize(record: { taskId: string; grantSha256: string; claimSha256: string; r1Sha256?: string; ftSha256?: string; effectiveAt?: string }) {
     this.db.prepare("INSERT INTO authorizations(task,body) VALUES (?,?)").run(record.taskId, safeJson(record));
   }
   close() {
@@ -140,15 +155,28 @@ export class P1Ledger implements CallJournal {
       invalid("pilot.p1_ledger_entry");
     return value;
   }
-  read(n: number, req: Request) {
+  read(n: number, req: Request, expectedParent?: number | null) {
     const row = this.saved[n - 1];
     if (!row) return undefined;
     const entry = this.result(row);
-    if (row.sample !== this.sample || entry.call.requestHash !== hash(JSON.stringify(req)))
+    if (row.sample !== this.sample || entry.call.requestHash !== hash(JSON.stringify(req)) ||
+        expectedParent !== undefined && row.recoveryOf !== expectedParent)
       invalid("pilot.p1_ledger_request");
     return entry;
   }
   reserve(call: Call, recoveryOf?: number) {
+    if (this.fault && call.n === 35 && recoveryOf !== 34) invalid("pilot.p1_ft_recovery_link");
+    if (this.fault && call.n >= 35 && recoveryOf !== undefined) {
+      const previous = this.db.prepare("SELECT * FROM calls WHERE n=?").get(recoveryOf) as unknown as SavedCall | undefined;
+      if (!previous || !previous.result || previous.recoveryOf !== null || previous.sample !== this.sample ||
+          previous.n + 1 !== call.n) invalid("pilot.p1_ft_recovery_link");
+      const parent = this.result(previous);
+      if (parent.reply || !parent.call.error || parent.call.requestHash !== call.requestHash ||
+          parent.call.wireSha256 !== call.wireSha256 || parent.call.reservedUsd !== call.reservedUsd ||
+          transportDisposition(parent.call.error, parent.call) !== "recover" ||
+          transportRecoveryDelay(parent.transport?.retryAfterMs) !== call.retryDelayMs)
+        invalid("pilot.p1_ft_recovery_link");
+    }
     if (this.r1 && call.n === p1R1Call + 1) {
       const r1 = this.r1;
       if (recoveryOf !== p1R1Call || this.sample !== r1.sample || call.model !== "mistral" ||
@@ -180,6 +208,11 @@ export class P1Ledger implements CallJournal {
   }
   canRecover(n: number) {
     const current = this.saved[n - 1];
+    if (this.fault && n === p1R1Call && current) {
+      const next = this.saved[n];
+      return this.result(current).call.error === "http_520" && next?.recoveryOf === n &&
+        this.result(next).call.requestHash === this.result(current).call.requestHash;
+    }
     if (this.r1 && n === p1R1Call && current && n === this.saved.length &&
         this.result(current).call.error === "http_520") return true;
     if (!current || !this.transportFailed(current)) return false;

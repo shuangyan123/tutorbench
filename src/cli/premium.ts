@@ -21,7 +21,7 @@ function main() {
   const { values } = parseArgs({ args, options: {
     live: { type: "boolean" }, resume: { type: "boolean" }, gold: { type: "string" }, preregistration: { type: "string" }, freeze: { type: "string" },
     "p1-evidence": { type: "string" }, "p1-authorization": { type: "string" }, "p1-recovery": { type: "string" },
-    "p1-r1": { type: "boolean" }, "mock-ballots": { type: "string" },
+    "p1-r1": { type: "boolean" }, "p1-ft": { type: "boolean" }, "mock-ballots": { type: "string" },
     "student-tape": { type: "string" }, calibration: { type: "string" }, phase: { type: "string" }, "probe-id": { type: "string", multiple: true }, probes: { type: "string" }, recover: { type: "string" },
     "diagnostic-budget-id": { type: "string" },
     report: { type: "string", multiple: true }, review: { type: "string", multiple: true }, output: { type: "string" },
@@ -42,6 +42,8 @@ function main() {
       (command !== "judge-calibrate" || !values.live || !values.resume || values["top-up"])) invalid("pilot.p1_recovery_arguments");
   if (values["p1-r1"] && (command !== "judge-calibrate" || !values.live || !values.resume ||
       values["top-up"] || values["p1-recovery"] || !values["p1-authorization"])) invalid("pilot.p1_r1_arguments");
+  if (values["p1-ft"] && (command !== "judge-calibrate" || !values.live || !values.resume ||
+      values["top-up"] || values["p1-r1"] || values["p1-recovery"] || !values["p1-authorization"])) invalid("pilot.p1_ft_arguments");
   if (values.resume && command !== "judge-calibrate") invalid("pilot.resume_command");
   if (!pilot && (values.gold || values.preregistration || values.freeze || values["p1-evidence"] || values["mock-ballots"])) invalid("pilot.command");
   const loadConfig = (file: string) => configSchema(JSON.parse(readFileSync(file, "utf8")), "config");
@@ -110,6 +112,7 @@ function main() {
       return calibrateJudges(inputs,config,asset,values.out,mocks ? gid=>mockBallots(mocks,gid) : undefined,
         { resume: values.resume ?? false, topUp: values["top-up"] ?? false, ...(recovery ? { recovery } : {}),
           configPath: values.config, ...(values["p1-r1"] ? { r1: true } : {}),
+          ...(values["p1-ft"] ? { ft: true } : {}),
           ...(values["p1-authorization"] ? { authorization: values["p1-authorization"] } : {}) });
     }
     if (!evidence) invalid("pilot.p1_required");
