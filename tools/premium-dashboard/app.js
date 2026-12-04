@@ -469,6 +469,46 @@
     inference_usage_differs: "the runner's usage totals differ from its calls (both are shown)",
   });
 
+  // Links, agreement and the regression filter.
+  Object.assign(T.zh, {
+    linkWaiting: "地址里带着一个链接，载入它所在的 runs 文件夹后就会打开那个画面。",
+    copyLink: "复制链接", copyLinkTip: "复制当前画面的地址：视图、筛选、选中的格子和打开的对话都在里面。别人打开同一个 runs 文件夹，就能看到同样的画面。",
+    linkCopied: "已复制", linkCopyFailed: "没复制上，请从地址栏复制",
+    dropLabel: "显示哪些格子", drop_all: "全部", drop_down: "B 更低", drop_10: "低 10 点以上", drop_20: "低 20 点以上",
+    dropNote: "只列 B 比 A 低的格子，最糟的在上面。一格只有几段对话，这里只帮你找该看哪儿，不算结论。",
+    dropNone: "没有 B 比 A 低这么多的格子。", cellOpen: "看这一格两边的对话", pairSide: "{n} 段对话", pairNone: "这一边在这格没有对话。",
+    pairClose: "收起", pairNote: "两边跑的是同一张卡、同一种语言。点一段就能打开它。",
+    res_pass: "检查器通过", res_fail: "检查器不通过", res_none: "没有检查结果",
+    agreeTitle: "机器和复核的一致度", agreeRate: "一致率", agreeRateSub: "{a} / {n} 项：机器自己判过，复核人也做了决定",
+    agreeKappa: "Cohen's κ", agreeKappaSub: "去掉碰巧会一致的部分。1 是完全一致，0 和随手猜一样。", agreeKappaNull: "算不出",
+    agreeKappaNullSub: "两边每一项给的都是同一个结论，没有能比的差别。", agreeAside: "没算进来", agreeAsideSub: "需要复核 {r} 项（机器没下结论）· 没有复核决定 {u} 项",
+    agreeNone: "还没有哪一项既有机器结论、又有复核决定，算不出一致度。",
+    agreeNote: "一种结论占了绝大多数时，就算一致率很高，κ 也会很低（κ 悖论），所以两个数要一起看。项数少时，κ 波动很大。",
+    jaTitle: "评审之间的一致度", jaNote: "每两位评审一行。总判定按每段对话比一次，五项检查和力度档位按两人都评过的导师回合比。大字是 Cohen's κ（力度档位是 Spearman ρ），小字是一致率和样本数。",
+    jaPair: "评审", jaRuns: "共同对话", agree_verdict: "总判定", jaNone: "至少要有两位评审在同一批对话上都给出有效结果，才能算一致度。",
+    jaKappaTip: "{p}：κ {k} · 一致 {a}/{n}（{o}）· 碰巧一致的期望 {c}", jaRhoTip: "{p}：ρ {r} · 档位完全相同 {a}/{n}（{o}）",
+    jaFoot: "粗略地说，κ 低于 0.4 算一致得差，0.6 以上算不错；样本少时别太当真。一种结论占绝大多数时 κ 会被压低（κ 悖论），要和一致率一起看。这里只描述评审团，不改任何判定。",
+  });
+  Object.assign(T.en, {
+    linkWaiting: "The address holds a link; it opens once its runs folder is loaded.",
+    copyLink: "Copy link", copyLinkTip: "Copies the address of what is on screen: view, filters, picks and the open conversation. Anyone who opens it with the same runs folder sees the same screen.",
+    linkCopied: "Copied", linkCopyFailed: "Could not copy; use the address bar",
+    dropLabel: "Which cells to show", drop_all: "All", drop_down: "B lower", drop_10: "10+ points lower", drop_20: "20+ points lower",
+    dropNote: "Only cells where B is below A, worst first. A cell holds only a few runs, so this shows where to look, not a verdict.",
+    dropNone: "No cell where B is this far below A.", cellOpen: "Show both sides' conversations in this cell", pairSide: "{n} runs", pairNone: "No runs on this side.",
+    pairClose: "Close", pairNote: "Both sides ran the same card in the same language. Click any run to open it.",
+    res_pass: "checker pass", res_fail: "checker fail", res_none: "no checker result",
+    agreeTitle: "Machine and reviewer agreement", agreeRate: "Agreement", agreeRateSub: "{a} of {n} items the machine decided and a reviewer decided",
+    agreeKappa: "Cohen's κ", agreeKappaSub: "Agreement beyond chance. 1 is full agreement, 0 is no better than guessing.", agreeKappaNull: "n/a",
+    agreeKappaNullSub: "Both sides gave every item the same label, so there is no difference to measure.", agreeAside: "Left out", agreeAsideSub: "{r} need review (no machine verdict) · {u} without a reviewer's decision",
+    agreeNone: "No item has both a machine verdict and a reviewer's decision yet, so agreement cannot be worked out.",
+    agreeNote: "When one label dominates, κ can be low even when agreement is high (the kappa paradox), so read the two numbers together. With few items κ moves a lot.",
+    jaTitle: "Agreement between judges", jaNote: "One row per pair of judges. The verdict is compared once per conversation; the five checks and the help level once per tutor turn both judges scored. The large figure is Cohen's κ (Spearman's ρ for the help level); below it, plain agreement and the count.",
+    jaPair: "Judges", jaRuns: "Shared runs", agree_verdict: "verdict", jaNone: "Agreement needs at least two judges with valid ballots on the same conversations.",
+    jaKappaTip: "{p}: κ {k} · agreed {a} of {n} ({o}) · chance agreement {c}", jaRhoTip: "{p}: ρ {r} · same level {a} of {n} ({o})",
+    jaFoot: "As a rough guide, κ below 0.4 is weak agreement and above 0.6 good; take small samples lightly. When one label dominates κ is pushed down (the kappa paradox), so read it with plain agreement. This describes the panel and changes no verdict.",
+  });
+
   // ---------- state ----------
   const VIEWS = ["overview", "calibration", "probes", "compare", "runs", "checks"];
   const st = {
@@ -476,10 +516,17 @@
     f: { batch: "all", version: null, lang: "all", cards: "latest", tutor: "all", card: "all" },
     runFilter: { state: "all", disagree: false, spot: false, focus: null, transport: false }, limit: 100,
     view: initialView(), showFilters: false, calib: null, calibSel: null, callsOpen: null, drawerAttempt: null, files: null, probe: null, probeSel: null,
+    // Compare: the cell opened under each comparison and which cells are shown (all, or only where B is lower).
+    cmpCell: null, cmpDrop: "all", ccCell: null, ccDrop: "all",
+    // A link that names more than a view waits here until a dataset that has what it names is loaded.
+    pendingHash: initialHash(),
   };
   function initialView() {
-    try { const h = location.hash.slice(1); if (VIEWS.includes(h)) return h; } catch { /* no hash */ }
+    try { const h = M.decodeViewState(location.hash).view; if (VIEWS.includes(h)) return h; } catch { /* no hash */ }
     return "overview";
+  }
+  function initialHash() {
+    try { return location.hash.includes("?") ? location.hash : null; } catch { return null; }
   }
   function detectLang() {
     try { const saved = localStorage.getItem("premium-dashboard-lang"); if (saved === "zh" || saved === "en") return saved; } catch { /* storage unavailable */ }
@@ -529,19 +576,31 @@
   function load(input, source) {
     st.dataset = M.buildDataset(input);
     st.source = source;
+    resetNav();
+    const cal = M.calibrationBatches(st.dataset);
+    st.calib = cal.length ? cal[0].batchId : null;
+    const pb = M.probeBatches(st.dataset);
+    st.probe = pb.length ? pb[0].batchId : null;
+    // A folder that holds only calibration batches opens on the calibration view.
+    if (!st.dataset.runs.some(r => !M.isCalibrationKind(r.batchKind)) && cal.length && st.view === "overview") st.view = "calibration";
+    let open = null;
+    if (st.pendingHash) {
+      const res = applyHash(st.pendingHash);
+      open = res.open;
+      // A link into a runs folder keeps waiting while only the sample is open, so opening that folder still lands on it.
+      if (res.complete || source.kind !== "sample") st.pendingHash = null;
+    }
+    closeDrawer();
+    render();
+    if (open) { openRun(open.runId, false, open.focus); syncHash(); }
+  }
+  // Filters, list tabs and picks as a freshly loaded dataset has them.
+  function resetNav() {
     const versions = st.dataset.judgeVersions;
     st.f = { batch: "all", version: versions.length ? versions[0] : null, lang: "all", cards: "latest", tutor: "all", card: "all" };
     st.runFilter = { state: "all", disagree: false, spot: false, focus: null, transport: false };
-    st.limit = 100;
-    const cal = M.calibrationBatches(st.dataset);
-    st.calib = cal.length ? cal[0].batchId : null;
-    st.calibSel = null; st.callsOpen = null;
-    const pb = M.probeBatches(st.dataset);
-    st.probe = pb.length ? pb[0].batchId : null; st.probeSel = null;
-    // A folder that holds only calibration batches opens on the calibration view.
-    if (!st.dataset.runs.some(r => !M.isCalibrationKind(r.batchKind)) && cal.length && st.view === "overview") st.view = "calibration";
-    closeDrawer();
-    render();
+    st.limit = 100; st.calibSel = null; st.callsOpen = null; st.probeSel = null; st.valueAxis = null;
+    st.cmpCell = null; st.cmpDrop = "all"; st.ccCell = null; st.ccDrop = "all";
   }
   function loadSample() {
     const s = globalThis.PREMIUM_SAMPLE;
@@ -653,7 +712,7 @@
     }
     const banner = $("banner");
     banner.hidden = !(d && st.source.kind === "sample");
-    banner.textContent = t("sampleBanner");
+    banner.textContent = t("sampleBanner") + (d && st.pendingHash && st.source.kind === "sample" ? " " + t("linkWaiting") : "");
     renderWarnings();
     const hasCalib = !!d && M.calibrationBatches(d).length > 0, hasProbes = !!d && M.probeBatches(d).length > 0;
     if (st.view === "calibration" && d && !hasCalib) st.view = "overview";
@@ -690,6 +749,7 @@
     if (show.ops) renderOps(vs);
     if (show.calib) renderCalibration();
     if (show.probe) renderProbes();
+    syncHash();
   }
 
   function renderWarnings() {
@@ -721,7 +781,8 @@
       st.f.cards === "latest" ? t("latestShort") : t("allVersions")];
     return el("div", { class: "fsum" }, el("span", { text: parts.join(" · ") }),
       el("button", { type: "button", class: "btn-quiet", "aria-expanded": st.showFilters ? "true" : "false", onclick: () => { st.showFilters = !st.showFilters; render(); } },
-        st.showFilters ? t("doneFilters") : t("changeFilters")));
+        st.showFilters ? t("doneFilters") : t("changeFilters")),
+      el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink")));
   }
 
   // One mark per conversation. Shape and colour both carry the state.
@@ -755,7 +816,106 @@
   function setView(view) {
     st.view = view;
     render();
-    try { history.replaceState(null, "", "#" + view); } catch { /* the hash is a convenience only */ }
+  }
+
+  // ---------- the address ----------
+  // The address follows what is on screen: the view, its filters and picks, and the open conversation. Copied, it opens
+  // the same view once the same runs folder is loaded. Only what differs from a fresh load is written.
+  const DROPS = { down: 0, "10": 10, "20": 20 };
+  function hashState() {
+    const d = st.dataset, f = st.f, rf = st.runFilter, p = {};
+    if (f.batch !== "all") p.batch = f.batch;
+    if (f.version && f.version !== d.judgeVersions[0]) p.judges = f.version;
+    if (f.lang !== "all") p.lang = f.lang;
+    if (f.cards !== "latest") p.cards = f.cards;
+    if (f.tutor !== "all") p.tutor = f.tutor;
+    if (f.card !== "all") p.card = f.card;
+    if (st.view === "runs") {
+      if (rf.state !== "all") p.state = rf.state;
+      Object.assign(p, { disagree: rf.disagree, spot: rf.spot, transport: rf.transport });
+      if (rf.focus) Object.assign(p, { ftutor: rf.focus.tutor, fcard: rf.focus.card, fversion: rf.focus.version });
+    }
+    if (st.view === "overview" && st.valueAxis === "time") p.axis = "time";
+    if (st.view === "compare") {
+      if (st.cmpA && st.cmpB) Object.assign(p, { a: M.shortKey(st.cmpA), b: M.shortKey(st.cmpB), cell: st.cmpCell });
+      if (st.cmpDrop !== "all") p.drop = st.cmpDrop;
+      if (st.ccA && st.ccB) Object.assign(p, { ca: st.ccA, cb: st.ccB, ccell: st.ccCell });
+      if (st.ccDrop !== "all") p.cdrop = st.ccDrop;
+    }
+    if (st.view === "calibration" && st.calib) {
+      p.calib = st.calib;
+      if (st.calibSel && st.calibSel.batchId === st.calib) { const sel = { ...st.calibSel }; delete sel.batchId; p.sel = JSON.stringify(sel); }
+    }
+    if (st.view === "probes" && st.probe) Object.assign(p, { probe: st.probe, psel: st.probeSel });
+    if (st.view === "checks" && st.callsOpen) p.calls = st.callsOpen;
+    if (openRunId) Object.assign(p, { run: openRunId, attempt: st.drawerAttempt, msg: drawerMsg });
+    return p;
+  }
+  function syncHash() {
+    // A link still waiting for its runs folder stays in the address until that folder is loaded.
+    if (!st.dataset || st.pendingHash) return;
+    const h = "#" + M.encodeViewState(st.view, hashState());
+    if (h !== location.hash) try { history.replaceState(null, "", h); } catch { /* the address is a convenience only */ }
+  }
+  // Puts a link's view on screen, as far as the loaded dataset has what it names. complete is false when it names a
+  // batch, run, setup or filter value this dataset does not have; open is the conversation to open, if any.
+  function applyHash(hash) {
+    const d = st.dataset, { view, params: p } = M.decodeViewState(hash);
+    let complete = true;
+    const pick = (value, ok, set) => { if (value == null) return; if (ok) set(); else complete = false; };
+    if (VIEWS.includes(view)) st.view = view;
+    const f = st.f, rf = st.runFilter;
+    pick(p.batch, d.batches.some(b => b.batchId === p.batch), () => { f.batch = p.batch; });
+    pick(p.judges, d.judgeVersions.includes(p.judges), () => { f.version = p.judges; });
+    pick(p.lang, p.lang === "zh-CN" || p.lang === "en", () => { f.lang = p.lang; });
+    pick(p.cards, p.cards === "all", () => { f.cards = "all"; });
+    pick(p.tutor, d.runs.some(r => r.tutor.label === p.tutor), () => { f.tutor = p.tutor; });
+    pick(p.card, d.runs.some(r => r.card.id === p.card), () => { f.card = p.card; });
+    pick(p.state, ["scored", "needs_review", "unscorable", "other_version", "superseded", "calibration"].includes(p.state), () => { rf.state = p.state; });
+    rf.disagree = p.disagree === "1"; rf.spot = p.spot === "1"; rf.transport = p.transport === "1";
+    if (p.ftutor || p.fcard || p.fversion) rf.focus = { tutor: p.ftutor || null, card: p.fcard || null, version: p.fversion || null };
+    if (p.axis === "time") st.valueAxis = "time";
+    if (p.a || p.b) {
+      const list = M.setups(views().filter(isEval)).filter(g => g.views.some(v => v.state === "scored"));
+      const find = h => { const g = list.find(x => M.shortKey(x.key) === h); return g ? g.key : null; };
+      const ka = find(p.a), kb = find(p.b);
+      pick(p.a, !!ka, () => { st.cmpA = ka; });
+      pick(p.b, !!kb, () => { st.cmpB = kb; });
+    }
+    if (p.cell) st.cmpCell = p.cell;
+    if (has(DROPS, p.drop)) st.cmpDrop = p.drop;
+    const calIds = M.calibrationBatches(d).map(b => b.batchId);
+    pick(p.ca, calIds.includes(p.ca), () => { st.ccA = p.ca; });
+    pick(p.cb, calIds.includes(p.cb), () => { st.ccB = p.cb; });
+    if (p.ccell) st.ccCell = p.ccell;
+    if (has(DROPS, p.cdrop)) st.ccDrop = p.cdrop;
+    pick(p.calib, calIds.includes(p.calib), () => { st.calib = p.calib; });
+    if (p.sel) {
+      try { const sel = JSON.parse(p.sel); if (sel && typeof sel === "object" && !Array.isArray(sel) && typeof sel.plate === "string") st.calibSel = { ...sel, batchId: st.calib }; } catch { /* not a selection */ }
+    }
+    pick(p.probe, M.probeBatches(d).some(b => b.batchId === p.probe), () => { st.probe = p.probe; });
+    if (p.psel) st.probeSel = p.psel;
+    pick(p.calls, d.batches.some(b => b.batchId === p.calls), () => { st.callsOpen = p.calls; });
+    let open = null;
+    const int = x => (x != null && /^\d+$/u.test(x) ? Number(x) : null);
+    pick(p.run, d.runs.some(r => r.runId === p.run), () => { open = { runId: p.run, focus: { attempt: int(p.attempt), n: int(p.msg) } }; });
+    return { complete, open };
+  }
+  // Copies the address of what is on screen. The clipboard API can be refused (a file page, an old browser), so a
+  // hidden text field is the fallback.
+  async function copyLink(btn) {
+    syncHash();
+    const text = location.href;
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch { /* use the fallback */ }
+    if (!ok) {
+      const ta = el("textarea", { class: "copy-buffer", readonly: true, "aria-hidden": "true" });
+      ta.value = text; document.body.append(ta); ta.select();
+      try { ok = document.execCommand("copy"); } catch { ok = false; }
+      ta.remove();
+    }
+    btn.textContent = ok ? t("linkCopied") : t("linkCopyFailed");
+    setTimeout(() => { btn.textContent = t("copyLink"); }, 1600);
   }
   function renderViews(vs) {
     const nav = clear($("views"));
@@ -1106,7 +1266,7 @@
     chart.append(el("div", { class: "srow axis-row", role: "row" }, el("span", { role: "columnheader" }),
       el("div", { class: "track axis", role: "columnheader" }, [0, 25, 50, 75, 100].map(x => el("span", { style: "left:" + x + "%", text: x + (x === 100 ? "%" : "") }))),
       el("span", { class: "delta", role: "columnheader", text: "B − A" })));
-    const row = (label, sa, sb, strong) => {
+    const row = (label, sa, sb, strong, cell) => {
       const track = el("div", { class: "track", role: "cell", style: "--stack:" + (sa.passRate != null && sb.passRate != null && Math.round(sa.passRate * 50) === Math.round(sb.passRate * 50) ? 2 : 1) });
       if (sa.passRate != null && sb.passRate != null) track.append(el("i", { class: "range", style: `left:${Math.min(sa.passRate, sb.passRate) * 100}%;width:${Math.abs(sb.passRate - sa.passRate) * 100}%` }));
       const same = sa.passRate != null && sb.passRate != null && Math.round(sa.passRate * 50) === Math.round(sb.passRate * 50);
@@ -1116,13 +1276,51 @@
         track.append(el("span", { class: "mk " + k.toLowerCase(), style: `left:${s.passRate * 100}%;--k:${stack}`, "data-tip": tip, "aria-label": tip, tabindex: "0" }, k));
       });
       const dd = sa.passRate != null && sb.passRate != null ? Math.round((sb.passRate - sa.passRate) * 100) : null;
-      return el("div", { class: "srow" + (strong ? " overall" : ""), role: "row" }, el("span", { class: "card", role: "rowheader", text: label }), track,
+      return el("div", { class: "srow" + (strong ? " overall" : "") + (cell && st.cmpCell === cell ? " open" : ""), role: "row" },
+        cell ? el("span", { class: "card", role: "rowheader" }, cellPick(label, cell, st.cmpCell === cell, () => { st.cmpCell = st.cmpCell === cell ? null : cell; rerender(); focusCell(box, cell); }))
+          : el("span", { class: "card", role: "rowheader", text: label }), track,
         el("span", { class: "delta num", role: "cell", text: dd == null ? "—" : (dd > 0 ? "+" : dd < 0 ? "−" : "±") + Math.abs(dd) }));
     };
+    // Every cell, or only those where B is below A, worst first. A cell opens both sides' conversations beneath it.
+    const rate = (x, side) => x[side].passRate;
+    const shown = st.cmpDrop === "all" ? c.byCell : M.regressions(c.byCell, rate, DROPS[st.cmpDrop]).map(x => x.row);
+    if (st.cmpCell && !shown.some(x => x.cell === st.cmpCell)) st.cmpCell = null;
     chart.append(row(t("cmpOverall"), c.a, c.b, true));
-    for (const x of c.byCell) { const [id, lang] = x.cell.split("/"); chart.append(row(id.replace(/@.*/, "") + " · " + langShort(lang), x.a, x.b, false)); }
-    box.append(el("div", { class: "spread-box" }, chart), el("p", { class: "plate-foot", text: t("cmpCells", { n: c.cells }) }),
+    for (const x of shown) {
+      const [id, lang] = x.cell.split("/");
+      chart.append(row(id.replace(/@.*/, "") + " · " + langShort(lang), x.a, x.b, false, x.cell));
+      if (st.cmpCell !== x.cell) continue;
+      const side = g => g.views.filter(v => M.cellKey(v) === x.cell).sort(byCard).map(v => el("li", null,
+        el("button", { type: "button", class: "btn-quiet run-link pair-run", onclick: () => openRun(v.record.runId) }, mark(v), el("span", { class: "faint", text: "#" + v.record.repeat.index })),
+        whyText(v) ? el("span", { class: "small muted", text: whyText(v) }) : null));
+      chart.append(pairRow([["A", side(A)], ["B", side(B)]], () => { st.cmpCell = null; rerender(); focusCell(box, x.cell); }));
+    }
+    if (!shown.length) chart.append(el("div", { class: "srow empty", role: "row" }, el("span", { class: "empty-note", role: "cell", text: t("dropNone") })));
+    box.append(dropTabs(st.cmpDrop, c.byCell, rate, k => { st.cmpDrop = k; rerender(); }),
+      el("div", { class: "spread-box" }, chart), el("p", { class: "plate-foot", text: t("cmpCells", { n: c.cells }) }),
       el("p", { class: "plate-foot", text: t("rateScope") }));
+  }
+  // Which cells a comparison lists: all, or only those where B is lower than A (by any amount, 10 or 20 points), with
+  // how many each choice keeps.
+  function dropTabs(current, rows, rate, set) {
+    const n = k => (k === "all" ? rows.length : M.regressions(rows, rate, DROPS[k]).length);
+    return el("div", { class: "drop-bar" },
+      el("div", { class: "tabs", role: "group", "aria-label": t("dropLabel") }, ["all", "down", "10", "20"].map(k => el("button", { type: "button", class: "tab",
+        "aria-pressed": current === k ? "true" : "false", onclick: () => set(k) }, t("drop_" + k) + " ", el("span", { class: "count", text: String(n(k)) })))),
+      current !== "all" ? el("p", { class: "small muted", text: t("dropNote") }) : null);
+  }
+  // A cell's name as a button that opens or closes its two lists of conversations.
+  const cellPick = (label, cell, open, toggle) => el("button", { type: "button", class: "cell-pick", "data-cell": cell, "aria-expanded": open ? "true" : "false",
+    "data-tip": t("cellOpen"), onclick: toggle }, label, el("span", { class: "chev", "aria-hidden": "true", text: open ? "−" : "+" }));
+  // After a re-render, keeps the keyboard on the cell that was just opened or closed.
+  const focusCell = (box, cell) => { const b = [...box.querySelectorAll(".cell-pick")].find(x => x.getAttribute("data-cell") === cell); if (b) b.focus({ preventScroll: true }); };
+  // The conversations of one cell, A beside B (one above the other on a phone).
+  function pairRow(sides, close) {
+    return el("div", { class: "pair-row", role: "row" }, el("div", { class: "pair", role: "cell" },
+      el("div", { class: "pair-cols" }, sides.map(([s, items]) => el("div", { class: "pair-side " + s.toLowerCase() },
+        el("h4", null, el("span", { class: "mk-label " + s.toLowerCase(), text: s }), t("pairSide", { n: items.length })),
+        items.length ? el("ul", null, items) : el("p", { class: "small faint", text: t("pairNone") })))),
+      el("div", { class: "pair-foot" }, el("span", { class: "small faint", text: t("pairNote") }), el("button", { type: "button", class: "btn-quiet", onclick: close }, t("pairClose")))));
   }
 
   // What needs a person: two numbers, each opens the matching list.
@@ -1230,10 +1428,36 @@
               b.superseded ? el("div", { class: "small faint", text: t("supersededRuns", { n: b.superseded }) }) : null));
         })))));
     box.append(el("div", { class: "cols" }, left, right));
+    box.append(judgeAgreementBlock(M.judgeAgreement(vs)));
     // The calls of each batch in view: who answered, fingerprints, cache, transport errors and recoveries.
     const inView = rows.filter(b => st.f.batch === "all" || b.batchId === st.f.batch);
     if (inView.length) box.append(el("div", { class: "block calls-block" }, el("h3", { text: t("callsTitle") }), el("p", { class: "small muted", text: t("callsNote") }),
       inView.map((b, i) => batchCalls(b, st.callsOpen ? b.batchId === st.callsOpen : i === 0))));
+  }
+
+  // Each pair of judges, item by item: Cohen's kappa for the verdict and the five checks, Spearman's rho for the help level,
+  // each with its plain agreement and count. Pairs that never scored the same conversation are left out.
+  function judgeAgreementBlock(ja) {
+    const block = el("div", { class: "block agree-block" }, el("h3", { text: t("jaTitle") }), el("p", { class: "small muted", text: t("jaNote") }));
+    const pairs = ja.pairs.filter(p => p.runs);
+    if (!pairs.length) { block.append(el("p", { class: "empty-note", text: t("jaNone") })); return block; }
+    const label = k => (k === "verdict" ? t("agree_verdict") : code(k));
+    const cell = (p, k) => {
+      const x = p.items[k], name = p.a + " · " + p.b + " · " + label(k);
+      if (!x.n) return el("td", { class: "ja", "data-col": label(k) }, el("span", { class: "ja-v faint", text: "—" }));
+      const rho = k === "helpLevel", v = rho ? x.rho : x.kappa;
+      const tip = rho ? t("jaRhoTip", { p: name, r: kappaText(x.rho), a: x.agree, n: x.n, o: pct0(x.observed) })
+        : t("jaKappaTip", { p: name, k: x.kappa == null ? t("agreeKappaNull") : kappaText(x.kappa), a: x.agree, n: x.n, o: pct0(x.observed), c: pct0(x.chance) });
+      return el("td", { class: "ja" + (v != null && v < 0.4 ? " weak" : ""), "data-col": label(k), "data-tip": tip, tabindex: "0", "aria-label": tip },
+        el("span", { class: "ja-v" + (v == null ? " na" : ""), text: v == null ? t("agreeKappaNull") : (rho ? "ρ " : "") + kappaText(v) }),
+        el("span", { class: "ja-s", text: pct0(x.observed) + " · " + x.n }));
+    };
+    block.append(el("div", { class: "scroll-x" }, el("table", { class: "ja-table" },
+      el("thead", null, el("tr", null, el("th", { text: t("jaPair") }), el("th", { class: "num", text: t("jaRuns") }), ja.items.map(k => el("th", { class: "num", text: label(k) })))),
+      el("tbody", null, pairs.map(p => el("tr", null, el("th", { scope: "row", class: "mono", text: p.a + " · " + p.b }), el("td", { class: "num", "data-col": t("jaRuns"), text: String(p.runs) }),
+        ja.items.map(k => cell(p, k))))))),
+      el("p", { class: "small faint", text: t("jaFoot") }));
+    return block;
   }
 
   // ---------- Run checks: calls of each batch (record schema v4 and v5) ----------
@@ -1384,6 +1608,7 @@
       "- gate or final outputs / 关口或最终结论: " + (c.final.outputs.length ? c.final.outputs.map(o => o.kind + " " + o.scope + " " + o.verdict).join(", ") : "none / 没有"),
       "- probe file / 探针文件: " + (c.probes ? yesNo(hasRole("probe-set"), (batch && batch.probeSetVersion) || null) : "not a probe batch / 不是探针批次"),
       "- review-index.csv: one row per record. Checker results are copied from the report; counts come from the records. / 每段一行：检查器结论照抄报告，计数来自记录。",
+      "  observatory_link is where the record opens in the Observatory: add it to the end of the page's address (index.html), then open the same runs folder. / observatory_link 是这段在 Observatory 里的位置：接在页面地址（index.html）后面，再打开同一个 runs 文件夹。",
       "- review-items.csv: " + (reviewRows.length ? "one row per checker review item, machine label beside the reviewer's decision and the result by the rules / 每个复核项一行：机器标记、复核决定、按规则的结果" : "not written, the report has no review items / 报告没有复核项，没有这张表"),
       "- messages.csv: one row per student message of every attempt, kept or sent back: raw output, model text and events, injected text, runner and dropped events, final text, and the call's tokens (reasoning and visible), latency, finish reason and truncation / 每条学生消息一行（含退回的）：原始输出、模型原话和事件、注入、runner 加的和丢掉的事件、最终消息，以及这次调用的 Token（推理和可见）、延迟、结束原因和是否截断",
       "- SHA256SUMS.txt: SHA-256 of every other file here / 包内其余文件的 SHA-256",
@@ -1737,6 +1962,7 @@
     }), el("td", { class: "num total", text: String(rv.items.filter(x => x.machine === m).length) }))));
     box.append(el("div", { class: "scroll-x" }, el("table", { class: "heatmap review" },
       el("thead", null, el("tr", null, el("th", { text: t("machineLabelCol") }), cols.map(k => el("th", { class: "num", text: t("dec_" + k) })), el("th", { class: "num", text: t("totalCol") }))), body)));
+    box.append(reviewAgreementBlock(M.reviewAgreement(rv)));
     if (sel) {
       const picked = at(sel.m, sel.k);
       box.append(selectionList(t("selTitle", { what: tOr("m_" + sel.m, sel.m) + " · " + t("dec_" + sel.k), n: new Set(picked.map(x => x.runId)).size }),
@@ -1756,6 +1982,23 @@
       el("span", { class: "mono", text: rv.unknown.slice(0, 6).map(x => shortRun(x.recordId) + "/" + x.itemId).join(", ") })));
     box.append(el("p", { class: "plate-foot", text: t("reviewRules") }));
   }
+
+  // How often the reviewer came to the checker's own pass or fail, as a share and as Cohen's kappa, with what was left out.
+  function reviewAgreementBlock(ag) {
+    const fig = (label, value, sub, cls) => el("div", { class: "rate-fig" + (cls ? " " + cls : "") }, el("span", { class: "rf-label", text: label }),
+      el("span", { class: "rf-num", text: value }), el("span", { class: "rf-sub", text: sub }));
+    const block = el("div", { class: "block agree-block" }, el("h3", { text: t("agreeTitle") }));
+    const left = ag.aside.needsReview + ag.aside.undecided + ag.aside.other;
+    const aside = fig(t("agreeAside"), String(left), t("agreeAsideSub", { r: ag.aside.needsReview, u: ag.aside.undecided + ag.aside.other }));
+    if (!ag.n) { block.append(el("p", { class: "small muted", text: t("agreeNone") }), el("div", { class: "rates agree" }, aside)); return block; }
+    block.append(el("div", { class: "rates agree" },
+      fig(t("agreeRate"), pct0(ag.observed), t("agreeRateSub", { a: ag.agree, n: ag.n })),
+      ag.kappa == null ? fig(t("agreeKappa"), t("agreeKappaNull"), t("agreeKappaNullSub"), "na") : fig(t("agreeKappa"), kappaText(ag.kappa), t("agreeKappaSub"), ag.kappa < 0.4 ? "weak" : null),
+      aside), el("p", { class: "small faint", text: t("agreeNote") }));
+    return block;
+  }
+  const pct0 = x => (x == null ? "—" : Math.round(x * 100) + "%");
+  const kappaText = k => (k == null ? "—" : (k < 0 ? "−" : "") + Math.abs(k).toFixed(2));
 
   // Plate V: whether the batch itself is whole, from the report where it says so and from the records otherwise.
   // Why a record stopped: its last attempt's reason when the record has attempts (v4+), else its end.
@@ -1941,7 +2184,7 @@
         el("div", { class: "track axis", role: "columnheader" }, [0, 25, 50, 75, 100].map(x => el("span", { style: "left:" + x + "%", text: x + (x === 100 ? "%" : "") }))),
         el("span", { class: "delta", role: "columnheader", text: "A → B" })));
       const frac = s => (s.pass == null ? "—" : s.pass) + "/" + s.runs;
-      const row = (label, a, b, strong, sub) => {
+      const row = (label, a, b, strong, sub, cell) => {
         const ra = a.pass == null || !a.runs ? null : a.pass / a.runs, rb = b.pass == null || !b.runs ? null : b.pass / b.runs;
         const same = ra != null && rb != null && Math.round(ra * 50) === Math.round(rb * 50);
         const track = el("div", { class: "track", role: "cell", style: "--stack:" + (same ? 2 : 1) });
@@ -1951,14 +2194,29 @@
           const tip = t("ccmpCellTip", { s: k, k: label, p: s.pass, n: s.runs, w: s.rewrites });
           track.append(el("span", { class: "mk " + k.toLowerCase(), style: `left:${r * 100}%;--k:${stack}`, "data-tip": tip, "aria-label": tip, tabindex: "0" }, k));
         });
-        return el("div", { class: "srow counts" + (strong ? " overall" : ""), role: "row" },
-          el("span", { class: "card", role: "rowheader" }, el("span", { text: label }), sub ? el("span", { class: "ccmp-sub", text: sub }) : null),
+        const open = cell && st.ccCell === cell;
+        return el("div", { class: "srow counts" + (strong ? " overall" : "") + (open ? " open" : ""), role: "row" },
+          el("span", { class: "card", role: "rowheader" }, cell ? cellPick(label, cell, open, () => { st.ccCell = open ? null : cell; rerender(); focusCell(box, cell); }) : el("span", { text: label }),
+            sub ? el("span", { class: "ccmp-sub", text: sub }) : null),
           track, el("span", { class: "delta num", role: "cell", text: frac(a) + " → " + frac(b) }));
       };
       const rw = (a, b) => (a || b ? t("ccmpRewrites", { a, b }) : null);
+      // Every cell, or only those where B passed a smaller share than A, worst first; a cell opens both sides' runs.
+      const rate = (x, side) => (x[side].pass == null || !x[side].runs ? null : x[side].pass / x[side].runs);
+      const keyOf = x => x.key + "/" + x.lang;
+      const shown = st.ccDrop === "all" ? cmp.cells : M.regressions(cmp.cells, rate, DROPS[st.ccDrop]).map(x => x.row);
+      if (st.ccCell && !shown.some(x => keyOf(x) === st.ccCell)) st.ccCell = null;
+      const byId = new Map(d.runs.map(r => [r.runId, r]));
+      const res = x => el("li", null, el("button", { type: "button", class: "btn-quiet run-link pair-run", onclick: () => openRun(x.runId) },
+        el("span", { text: byId.has(x.runId) ? "#" + byId.get(x.runId).repeat.index : shortRun(x.runId) }),
+        el("span", { class: "tag" + (x.pass === false ? " crit" : ""), text: t(x.pass == null ? "res_none" : x.pass ? "res_pass" : "res_fail") })));
       chart.append(row(t("ccmpTotal"), cmp.totals.a, cmp.totals.b, true, t("ccmpRewrites", { a: cmp.totals.a.rewrites, b: cmp.totals.b.rewrites })));
-      for (const x of cmp.cells) chart.append(row(x.key + " · " + langShort(x.lang), x.a, x.b, false, rw(x.a.rewrites, x.b.rewrites)));
-      cellsBlock.append(el("div", { class: "spread-box" }, chart));
+      for (const x of shown) {
+        chart.append(row(x.key + " · " + langShort(x.lang), x.a, x.b, false, rw(x.a.rewrites, x.b.rewrites), keyOf(x)));
+        if (st.ccCell === keyOf(x)) chart.append(pairRow([["A", x.a.results.map(res)], ["B", x.b.results.map(res)]], () => { st.ccCell = null; rerender(); focusCell(box, keyOf(x)); }));
+      }
+      if (!shown.length) chart.append(el("div", { class: "srow empty", role: "row" }, el("span", { class: "empty-note", role: "cell", text: t("dropNone") })));
+      cellsBlock.append(dropTabs(st.ccDrop, cmp.cells, rate, k => { st.ccDrop = k; rerender(); }), el("div", { class: "spread-box" }, chart));
     }
     if (cmp.unmatched.length) cellsBlock.append(el("details", { class: "ccmp-unmatched" }, el("summary", { class: "small", text: t("ccmpUnmatched") + " · " + cmp.unmatched.length }),
       el("ul", null, cmp.unmatched.map(x => el("li", { class: "small" }, el("span", { class: "mono", text: x.key + " · " + langShort(x.lang) }), " · " + t("reason_" + x.reason))))));
@@ -2194,9 +2452,9 @@
   i.overridesMachine ? " ↺" : i.undecidedFail ? " ✕" : "")));
 
   // ---------- drawer ----------
-  let lastFocus = null;
+  let lastFocus = null, drawerMsg = null;
   function closeDrawer() {
-    $("drawer").hidden = true; $("scrim").hidden = true; openRunId = null;
+    $("drawer").hidden = true; $("scrim").hidden = true; openRunId = null; drawerMsg = null;
     if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
   }
   function helpChart(m) {
@@ -2226,6 +2484,8 @@
     if (!keepFocus) lastFocus = document.activeElement;
     if (openRunId !== runId) st.drawerAttempt = null;
     if (focus && focus.attempt != null) st.drawerAttempt = focus.attempt;
+    // The student message the drawer was opened at, kept for the address while the same run stays open.
+    drawerMsg = focus && focus.n != null ? focus.n : openRunId === runId && keepFocus ? drawerMsg : null;
     openRunId = runId;
     const v = M.runView(r, st.f.version, d.latestCard, d.supersededBy), s = v.scoring, m = s && s.merged;
     const box = clear($("drawer"));
@@ -2239,7 +2499,8 @@
         M.isCalibrationKind(r.batchKind) && r.student ? el("span", { class: "mono muted" }, [t("id_student") + " " + (r.student.requestedModel || "—"),
           inferenceText(M.studentProfile(r, d.batches.find(b => b.batchId === r.batchId)), true), r.code && r.code.gitCommit ? "runner " + shortCommit(r.code.gitCommit) : null].filter(Boolean).join(" · ")) : null,
         el("span", { class: "mono muted" }, t("runId") + " " + r.runId)),
-      el("button", { type: "button", onclick: closeDrawer, id: "drawer-close" }, t("close"))));
+      el("div", { class: "drawer-actions" }, el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink")),
+        el("button", { type: "button", onclick: closeDrawer, id: "drawer-close" }, t("close")))));
 
     // 当前评分只锚定最终对话，避免从之前作废的尝试中定位同号回合。
     const atts = M.attemptsOf(r);
@@ -2574,7 +2835,27 @@
     if (reopen) openRun(reopen, true);
   });
   $("scrim").addEventListener("click", closeDrawer);
-  window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== st.view) { st.view = h; render(); } });
+  // A link pasted into the address bar, or the back button: show what it names.
+  window.addEventListener("hashchange", () => {
+    if (!st.dataset) {
+      st.pendingHash = initialHash();
+      const v = M.decodeViewState(location.hash).view;
+      if (VIEWS.includes(v)) st.view = v;
+      render();
+      return;
+    }
+    st.pendingHash = null;
+    resetNav();
+    const res = applyHash(location.hash);
+    if (!res.complete && st.source.kind === "sample") st.pendingHash = location.hash;
+    render();
+    if (res.open) openRun(res.open.runId, false, res.open.focus);
+    else if (!$("drawer").hidden) closeDrawer();
+    syncHash();
+  });
+  // Every click, choice or key can change what is on screen; the address catches up once the handlers have run.
+  const queueSync = () => setTimeout(syncHash, 0);
+  for (const type of ["click", "change", "keydown"]) document.addEventListener(type, queueSync);
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("drawer").hidden) closeDrawer(); });
   let dragDepth = 0;
   document.addEventListener("dragenter", e => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { dragDepth++; $("drop").hidden = false; } });

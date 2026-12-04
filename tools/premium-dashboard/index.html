@@ -617,6 +617,45 @@ table.usage-table th[scope="row"] { font-weight: 400; color: var(--ink-2); white
 .ccmp-unmatched > summary { cursor: pointer; padding: 8px 0; color: var(--ink-2); }
 .ccmp-unmatched ul { margin: 0; padding-left: 18px; }
 
+/* Links: the copy button sits beside the drawer's close button; the fallback text field stays off screen. */
+.drawer-actions { display: flex; gap: 6px; flex: none; align-items: center; }
+.copy-buffer { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; }
+
+/* Compare: which cells to show, and one cell's conversations on both sides. */
+.drop-bar { display: grid; gap: 6px; }
+.drop-bar .tab .count { margin-left: 2px; }
+.cell-pick { display: inline-flex; gap: 8px; align-items: baseline; max-width: 100%; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.cell-pick:hover, .cell-pick[aria-expanded="true"] { color: var(--accent); }
+.cell-pick .chev { flex: none; width: 1em; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.srow.open { border-bottom-color: transparent; }
+.srow.empty { display: block; }
+.pair-row { padding: 0 0 16px; border-bottom: 1px solid var(--rule); }
+.pair { border-left: 2px solid var(--ink); padding: 4px 0 4px 16px; display: grid; gap: 12px; }
+.pair-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 32px; }
+.pair-side { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.pair-side h4 { margin: 0; display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.mk-label { width: 20px; height: 20px; flex: none; border: 1px solid var(--ink-2); border-radius: 50%; background: var(--sheet); display: grid; place-items: center; font-family: var(--display); font-size: 11.5px; line-height: 1; color: var(--ink); }
+.mk-label.b { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
+.pair-side ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.pair-side li { display: grid; gap: 2px; justify-items: start; min-width: 0; }
+.pair-side li > .small { overflow-wrap: anywhere; }
+.pair-run { display: inline-flex; gap: 10px; align-items: center; padding-left: 0; font-size: 13px; }
+.pair-foot { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; justify-content: space-between; }
+.pair-foot .btn-quiet { padding: 2px 8px; font-size: 13px; }
+
+/* Agreement: machine against reviewer on Plate IV, judge against judge under Run checks. */
+.agree-block { display: grid; gap: 12px; }
+.rates.agree .rf-num { font-size: 34px; }
+.rate-fig.weak .rf-num { color: var(--crit-ink); }
+.rate-fig.na .rf-num { font-family: var(--font); font-size: 18px; line-height: 1.9; color: var(--ink-3); }
+table.ja-table th, table.ja-table td { padding: 8px 10px; font-size: 13px; }
+table.ja-table th[scope="row"] { white-space: nowrap; font-weight: 400; }
+td.ja { text-align: right; }
+.ja-v { display: block; font-family: var(--display); font-size: 17px; line-height: 1.2; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.ja-s { display: block; font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.ja.weak .ja-v { color: var(--crit-ink); }
+.ja-v.na { font-family: var(--font); font-size: 13px; line-height: 1.6; color: var(--ink-3); }
+
 @media (max-width: 860px) {
   .calib-facts { grid-template-columns: minmax(0, 1fr); }
 }
@@ -701,6 +740,16 @@ table.usage-table th[scope="row"] { font-weight: 400; color: var(--ink-2); white
   .ident { display: grid; gap: 4px; }
   .ident-item { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 0 10px; }
   .rates.usage { grid-template-columns: minmax(0, 1fr); }
+  .pair { padding-left: 12px; }
+  .pair-cols { grid-template-columns: minmax(0, 1fr); }
+  .rates.agree { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rates.agree .rf-num { font-size: 30px; }
+  table.ja-table, table.ja-table tbody { display: block; }
+  table.ja-table thead { display: none; }
+  table.ja-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; border-bottom: 1px solid var(--rule); padding: 10px 0 12px; }
+  table.ja-table th[scope="row"] { grid-column: 1 / -1; border: 0; padding: 0; }
+  table.ja-table td { border: 0; padding: 0; text-align: left; }
+  table.ja-table td::before { content: attr(data-col); display: block; font-size: 11px; color: var(--ink-3); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .drawer { animation: slide .18s ease-out; }

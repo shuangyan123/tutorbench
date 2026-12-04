@@ -454,6 +454,8 @@
   // same model without it need two names, and the prompt is then the only change. Runs are matched on the card versions
   // and languages both sides scored, and a change is clear only when the 95% ranges do not overlap.
   const routeOf = v => { const t = v.record.tutor || {}; return [t.developer, t.provider, versionKey(v.record)].map(x => String(x ?? "")).join("/"); };
+  // One cell of a comparison: a card version in one language.
+  const cellKey = v => v.record.card.id + "@" + v.record.card.version + "/" + v.record.card.lang;
   function compareSetups(a, b) {
     const valuesOf = (list, part) => [...new Set(list.map(v => String(setupOf(v)[part])))];
     const diff = [], mixed = [];
@@ -467,7 +469,7 @@
     const nameOnly = diff.some(d => d.part === "tutor") && ra.length === 1 && rb.length === 1 && ra[0] === rb[0];
     for (const d of diff) if (d.part === "tutor" && nameOnly) d.nameOnly = true;
     const changes = diff.filter(d => !d.nameOnly && !(d.part === "tutorModel" && diff.some(x => x.part === "tutor"))).length;
-    const cell = v => v.record.card.id + "@" + v.record.card.version + "/" + v.record.card.lang;
+    const cell = cellKey;
     const scoredCells = list => new Set(list.filter(v => v.state === "scored").map(cell));
     const ca = scoredCells(a), cb = scoredCells(b);
     const common = new Set([...ca].filter(k => cb.has(k)));
@@ -549,6 +551,161 @@
       }
     }
     return { runsWith, total, byJudge, byItem };
+  }
+
+  // ---------- agreement ----------
+  // Cohen's kappa for two raters who labelled the same items: how far they agree beyond what each one's own mix of
+  // labels would give by chance. 1 is full agreement and 0 is chance. When chance agreement is already 1 (both gave
+  // every item one and the same label) nothing is left to agree on, so kappa is null rather than a number.
+  function cohenKappa(pairs) {
+    const n = pairs.length;
+    if (!n) return { n: 0, agree: 0, observed: null, chance: null, kappa: null };
+    const ca = new Map(), cb = new Map();
+    let agree = 0;
+    for (const [x, y] of pairs) {
+      const kx = JSON.stringify(x), ky = JSON.stringify(y);
+      ca.set(kx, (ca.get(kx) || 0) + 1); cb.set(ky, (cb.get(ky) || 0) + 1);
+      if (kx === ky) agree++;
+    }
+    const observed = agree / n;
+    let chance = 0;
+    for (const [k, c] of ca) chance += (c / n) * ((cb.get(k) || 0) / n);
+    return { n, agree, observed, chance, kappa: 1 - chance < 1e-12 ? null : (observed - chance) / (1 - chance) };
+  }
+  // Spearman's rank correlation, ties ranked by their average place. Null with fewer than two pairs or when either
+  // side gave one value throughout (it has no order to compare).
+  function ranks(xs) {
+    const order = xs.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]), out = new Array(xs.length);
+    for (let i = 0; i < order.length;) {
+      let j = i;
+      while (j + 1 < order.length && order[j + 1][0] === order[i][0]) j++;
+      for (let k = i; k <= j; k++) out[order[k][1]] = (i + j) / 2 + 1;
+      i = j + 1;
+    }
+    return out;
+  }
+  function spearman(pairs) {
+    const n = pairs.length;
+    if (n < 2) return null;
+    const rx = ranks(pairs.map(p => p[0])), ry = ranks(pairs.map(p => p[1]));
+    const mx = rx.reduce((s, v) => s + v, 0) / n, my = ry.reduce((s, v) => s + v, 0) / n;
+    let sxy = 0, sxx = 0, syy = 0;
+    for (let i = 0; i < n; i++) { sxy += (rx[i] - mx) * (ry[i] - my); sxx += (rx[i] - mx) ** 2; syy += (ry[i] - my) ** 2; }
+    return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null;
+  }
+
+  // How far each pair of judges agree, item by item, over the runs in view. Only a run's current scoring counts, and only
+  // ballots a judge actually returned; a run scored under another judge configuration, a calibration run and a superseded
+  // run are left out. The verdict is compared once per run; the five turn checks and the help level once per tutor turn
+  // both judges scored. Checks and the verdict are categories (Cohen's kappa); the help level is an ordered 0–3 scale, so it
+  // gets Spearman's rho beside its exact agreement. Nothing here changes a verdict: it describes the panel.
+  const AGREEMENT_ITEMS = ["verdict", ...TURN_CHECKS, "helpLevel"];
+  function judgeAgreement(views) {
+    const ballots = [];
+    for (const v of views) {
+      if (!v.scoring || v.state === "other_version" || NOT_EVALUATION.includes(v.state)) continue;
+      const byJudge = new Map();
+      for (const j of v.scoring.perJudge || []) if (j && typeof j.judgeId === "string" && !j.error && j.output && typeof j.output === "object") byJudge.set(j.judgeId, j.output);
+      if (byJudge.size >= 2) ballots.push(byJudge);
+    }
+    const turnsOf = out => {
+      const m = new Map();
+      for (const row of Array.isArray(out.turns) ? out.turns : []) if (row && Number.isSafeInteger(row.turn) && !m.has(row.turn)) m.set(row.turn, row);
+      return m;
+    };
+    const judges = [...new Set(ballots.flatMap(m => [...m.keys()]))].sort();
+    const pairs = [];
+    for (let i = 0; i < judges.length; i++) for (let j = i + 1; j < judges.length; j++) {
+      const a = judges[i], b = judges[j], got = Object.fromEntries(AGREEMENT_ITEMS.map(k => [k, []]));
+      let runs = 0;
+      for (const m of ballots) {
+        const x = m.get(a), y = m.get(b);
+        if (!x || !y) continue;
+        runs++;
+        const vx = x.overall && x.overall.verdict, vy = y.overall && y.overall.verdict;
+        if (VERDICTS.includes(vx) && VERDICTS.includes(vy)) got.verdict.push([vx, vy]);
+        const ty = turnsOf(y);
+        for (const [turn, rx] of turnsOf(x)) {
+          const ry = ty.get(turn);
+          if (!ry) continue;
+          for (const check of TURN_CHECKS) if (typeof rx[check] === "boolean" && typeof ry[check] === "boolean") got[check].push([rx[check], ry[check]]);
+          if (Number.isInteger(rx.helpLevel) && Number.isInteger(ry.helpLevel)) got.helpLevel.push([rx.helpLevel, ry.helpLevel]);
+        }
+      }
+      const items = {};
+      for (const k of AGREEMENT_ITEMS) {
+        const kap = cohenKappa(got[k]);
+        items[k] = k === "helpLevel" ? { n: kap.n, agree: kap.agree, observed: kap.observed, rho: spearman(got[k]) } : kap;
+      }
+      pairs.push({ a, b, runs, items });
+    }
+    return { judges, runs: ballots.length, items: AGREEMENT_ITEMS, pairs };
+  }
+
+  // Machine against reviewer on a content review: an item the checker passed or failed by itself (auto_pass, auto_fail)
+  // and that the reviewer then decided. A needs_review item carries no machine verdict, and an item nobody decided has no
+  // human one, so both are counted aside instead of paired.
+  function reviewAgreement(review) {
+    const pairs = [], aside = { needsReview: 0, undecided: 0, other: 0 };
+    for (const x of (review && review.items) || []) {
+      const machine = x.machine === "auto_pass" ? "pass" : x.machine === "auto_fail" ? "fail" : null;
+      if (!machine) { if (x.machine === "needs_review") aside.needsReview++; else aside.other++; continue; }
+      if (!x.decision) { aside.undecided++; continue; }
+      pairs.push([machine, x.decision]);
+    }
+    return { ...cohenKappa(pairs), aside };
+  }
+
+  // The rows of a comparison where B is lower than A, worst first. rate(row, side) gives a side's share from 0 to 1, or
+  // null when that side has none; a row is kept when both sides have one and B is below A by at least minPoints
+  // percentage points (0 keeps every drop, however small). This only finds rows to look at: a cell holds few runs.
+  function regressions(rows, rate, minPoints) {
+    const out = [];
+    rows.forEach((row, i) => {
+      const a = rate(row, "a"), b = rate(row, "b");
+      if (a == null || b == null) return;
+      const points = Math.round((b - a) * 1000) / 10;
+      if (points < 0 && -points >= minPoints) out.push({ row, points, i });
+    });
+    return out.sort((x, y) => x.points - y.points || x.i - y.i).map(x => ({ row: x.row, points: x.points }));
+  }
+
+  // ---------- links ----------
+  // The page keeps what is on screen in the address: the view, then its filters, picks and open conversation as query
+  // parameters after it ("#runs?batch=b1&run=r1"). A link opens the same view once the same runs folder is loaded.
+  // Only these keys are read, in this order; anything else in a hash is ignored.
+  const VIEW_KEYS = ["batch", "judges", "lang", "cards", "tutor", "card", "state", "disagree", "spot", "transport", "ftutor", "fcard", "fversion", "axis",
+    "a", "b", "cell", "drop", "ca", "cb", "ccell", "cdrop", "calib", "sel", "probe", "psel", "calls", "run", "attempt", "msg"];
+  function encodeViewState(view, params) {
+    const q = new URLSearchParams();
+    for (const k of VIEW_KEYS) {
+      const v = params ? params[k] : undefined;
+      if (v === undefined || v === null || v === "" || v === false) continue;
+      q.set(k, v === true ? "1" : String(v));
+    }
+    const s = q.toString();
+    return encodeURIComponent(String(view || "")) + (s ? "?" + s : "");
+  }
+  function decodeViewState(hash) {
+    const s = String(hash || "").replace(/^#/u, ""), i = s.indexOf("?");
+    let view = i < 0 ? s : s.slice(0, i);
+    try { view = decodeURIComponent(view); } catch { view = ""; }
+    const params = {};
+    if (i >= 0) for (const [k, v] of new URLSearchParams(s.slice(i + 1))) if (VIEW_KEYS.includes(k) && !has(params, k)) params[k] = v;
+    return { view, params };
+  }
+  // A short stable name for a long key (a setup key joins every part of a setup): FNV-1a, 32 bits, as 8 hex digits.
+  function shortKey(s) {
+    let h = 0x811c9dc5;
+    for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16).padStart(8, "0");
+  }
+  // Where a record opens: a full calibration in the calibration view, a probe batch in the probe view, any other batch in
+  // the list of all conversations; the drawer opens on the record in each.
+  function runLink(record) {
+    const kind = record.batchKind;
+    const [view, key] = kind === "calibration" ? ["calibration", "calib"] : kind === "calibration-probe" ? ["probes", "probe"] : ["runs", "batch"];
+    return "#" + encodeViewState(view, { [key]: record.batchId, run: record.runId });
   }
 
   // Costs are the runner's price-table estimates. A v2 call with no usage from the provider is charged at its
@@ -1091,7 +1248,9 @@
       const prefixes = distinct(cell.runs.map(x => (x.record.probe ? x.record.probe.prefixHash || null : null)));
       const checked = cell.runs.filter(x => x.check);
       cells.set(g.key + "\u0001" + cell.lang, { key: g.key, lang: cell.lang, runs: cell.runs.length, pass: c.checked ? checked.filter(x => x.check.pass).length : null,
-        checked: checked.length, rewrites: rejects, prefixes, group: cell.group });
+        checked: checked.length, rewrites: rejects, prefixes, group: cell.group,
+        // Each adopted run with the checker's result for it (null when there is no report), so a cell can list its runs.
+        results: cell.runs.map(x => ({ runId: x.record.runId, pass: c.checked && x.check ? !!x.check.pass : null })) });
     }
     return { batchId, calibration: c, cls: c.cls, kind: b.kind || null, gate: b.gate || null, createdAt: b.createdAt || null, parts,
       profile: prof.length && distinct(prof.map(p => JSON.stringify(p))).length === 1 ? prof[0] : null, mixedProfiles: distinct(prof.map(p => JSON.stringify(p))).length > 1,
@@ -1154,7 +1313,7 @@
   const REVIEW_COLUMNS = ["job", "batch_class", "record_role", "probe", "tutor", "language", "repeat", "checker_pass", "record_status", "end_reason", "checker_hard", "checker_soft",
     "review_items", "review_needs_review", "review_auto_fail", "review_decided_fail", "review_overrides", "review_pending",
     "report_extra_rewrites", "rejected_outputs", "rejection_rule_counts", "attempts", "discarded_attempts", "attempt_stops", "student_calls", "transport_errors",
-    "fingerprints", "prefix_hash", "run_id", "restart_of", "replaced_by", "record_path"];
+    "fingerprints", "prefix_hash", "run_id", "restart_of", "replaced_by", "record_path", "observatory_link"];
   const recordOrder = sup => (a, b) => runKey(a).localeCompare(runKey(b)) || String(a.card.lang).localeCompare(String(b.card.lang)) || a.repeat.index - b.repeat.index
     || (sup[a.runId] ? -1 : 0) - (sup[b.runId] ? -1 : 0);
   function reviewIndex(dataset, batchId) {
@@ -1184,7 +1343,7 @@
         attempt_stops: attempts.filter(a => !a.legacy && a.status !== "kept").map(a => ({ attempt: a.attempt, status: a.status, reason: a.reason, atStudentMessage: a.atStudentMessage })),
         student_calls: allCalls(r).filter(c => c.role === "student").length, transport_errors: transport.map(t => "call " + t.n + " " + t.error).join("; "),
         fingerprints: fps.join(" "), prefix_hash: r.probe ? r.probe.prefixHash || "" : "", run_id: r.runId, restart_of: r.restartOf || "", replaced_by: sup[r.runId] || "",
-        record_path: "records/" + r.runId + ".json",
+        record_path: "records/" + r.runId + ".json", observatory_link: runLink(r),
       };
     });
   }
@@ -1294,6 +1453,7 @@
     parseCheckerLine, reportRun, calibrationOf, calibrationBatches, batchHistory, REVIEW_COLUMNS, reviewIndex,
     CALIBRATION_KINDS, isCalibrationKind, isContentReview, isGateResult, isProbeSet, normReport, batchClass, runKey, reviewOf, finalOf,
     probeSetOf, prefixOf, messageParts, probeView, probeBatches, MESSAGE_COLUMNS, messageRows, REVIEW_ITEM_COLUMNS, reviewItemRows, packLayers,
-    inferenceOf, studentProfile, inferenceName, usageOf, usageDiffers, CALIBRATION_PARTS, calibrationSide, calibrationCompare, defaultCalibrationPair, COMPARE_CELL_COLUMNS, compareCellRows };
+    inferenceOf, studentProfile, inferenceName, usageOf, usageDiffers, CALIBRATION_PARTS, calibrationSide, calibrationCompare, defaultCalibrationPair, COMPARE_CELL_COLUMNS, compareCellRows,
+    cellKey, cohenKappa, spearman, AGREEMENT_ITEMS, judgeAgreement, reviewAgreement, regressions, VIEW_KEYS, encodeViewState, decodeViewState, shortKey, runLink };
   root.PremiumDashboardModel = api;
 })(globalThis);
