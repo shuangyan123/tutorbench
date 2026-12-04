@@ -149,7 +149,7 @@ The prefix hash is checked the way the runner makes it: SHA-256 of the prefix li
 
 ## Quota
 
-The **Quota** view shows how much each provider the evaluation pays probably has left (DeepSeek, OpenAI, Gemini, Anthropic, Zhipu, Qwen, Mistral, MiniMax), so that a batch does not stop half-way for lack of credit. It reads `runs/quota/` when the runs folder is opened, or a `quota/` folder opened on its own. `runs/` is git-ignored, so no amount ever reaches the repository. The page holds amounts only: it never reads a key, and the runner is not stopped by anything here; the reminders live on the page.
+The **Quota** view shows how much each provider the evaluation pays probably has left (DeepSeek, OpenAI, Gemini, Anthropic, GLM, Qwen, Mistral, MiniMax), so that a batch does not stop half-way for lack of credit. It reads `runs/quota/` when the runs folder is opened, or a `quota/` folder opened on its own. `runs/` is git-ignored, so no amount ever reaches the repository. The page holds amounts only: it never reads a key, and the runner is not stopped by anything here; the reminders live on the page.
 
 Only some providers report a balance through an API, so the balance is worked out: **the last reading, plus top-ups since, minus spend since**. Spend is the runner's own cost of every call (the price table, in dollars), taken from the records; a call's provider is its tutor's, student's or judge's. Where the fetch script reads a provider's official daily cost (OpenAI and Anthropic, with an admin key), a day's official figure above that day's receipts is booked as spend outside the evaluation, and a day that had not ended when the snapshot was taken does not count. When a new reading comes in, the estimate gives way to it and the gap is listed under Reconciliation.
 
@@ -171,7 +171,7 @@ at,provider,kind,amount,currency,expires,note
 ```
 
 - `at`: when the balance was read or the top-up made. A time with no zone is Beijing time (+08:00); `2026/12/4 9:05` also reads.
-- `provider`: `deepseek`, `openai`, `gemini`, `anthropic`, `zhipu`, `qwen`, `mistral` or `minimax`. The runner's names (`google`, `alibaba`) and 智谱 and 千问 also read.
+- `provider`: `deepseek`, `openai`, `gemini`, `anthropic`, `zhipu`, `qwen`, `mistral` or `minimax`. The runner's names (`google`, `alibaba`), `glm`, and 智谱 and 千问 also read. The page shows every provider by its English name, Zhipu's as GLM.
 - `kind`: `balance` (a reading) or `topup`. Copying the balance again after a top-up is enough; then do not write the top-up as well.
 - `amount`, `currency`: as the console shows them, `USD`, `CNY` or `EUR`.
 - `expires` (optional, top-ups): when prepaid credit lapses. The page names it 30 days ahead.

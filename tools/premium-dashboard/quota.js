@@ -6,14 +6,15 @@
 (function (root) {
   "use strict";
 
-  // The eight providers the evaluation pays, named in English in both languages. currency is what each console shows;
-  // aliases are the runner's provider names and other spellings a person might type into ledger.csv, Chinese included.
+  // The eight providers the evaluation pays, named in English in both languages, by the name people use (Zhipu's models
+  // are GLM, as Google's are Gemini and Alibaba's Qwen). currency is what each console shows; aliases are the runner's
+  // provider names and other spellings a person might type into ledger.csv, Chinese included.
   const PROVIDERS = [
     { id: "deepseek", name: "DeepSeek", currency: "CNY", aliases: [] },
     { id: "openai", name: "OpenAI", currency: "USD", aliases: [] },
     { id: "gemini", name: "Gemini", currency: "USD", aliases: ["google", "google-ai", "googleai", "aistudio"] },
     { id: "anthropic", name: "Anthropic", currency: "USD", aliases: ["claude"] },
-    { id: "zhipu", name: "Zhipu", currency: "CNY", aliases: ["glm", "bigmodel", "zhipu-ai", "zhipuai", "智谱"] },
+    { id: "zhipu", name: "GLM", currency: "CNY", aliases: ["zhipu", "glm", "bigmodel", "zhipu-ai", "zhipuai", "z.ai", "zai", "智谱"] },
     { id: "qwen", name: "Qwen", currency: "CNY", aliases: ["alibaba", "dashscope", "aliyun", "qianwen", "bailian", "千问", "通义"] },
     { id: "mistral", name: "Mistral", currency: "USD", aliases: ["mistral-ai", "mistralai"] },
     { id: "minimax", name: "MiniMax", currency: "CNY", aliases: ["minimaxi"] },
