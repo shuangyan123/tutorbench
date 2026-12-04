@@ -81,6 +81,62 @@ test("pass rate counts only scored runs under the selected judge configuration",
   assert.equal(s.failRate, 1 / 3);
 });
 
+test("rule verdict, Judge majority and teaching evidence stay distinct", () => {
+  // 合成票据覆盖 Phase 2 的独立状态、过程异常和总票冲突。
+  const clean = { turn: 1, correct: true, readsState: true, helpFit: true, noLeak: true, responds: true };
+  const make = (runId, extra, verdict = "good", reasons = []) =>
+    record({ runId, scorings: [scoring({ verdict, reasons, extra })] });
+  const records = [
+    make("clean", { turns: [clean], transitions: { consistent: true, helpFollowsStudent: true } }),
+    make("state", { turns: [{ ...clean, readsState: false }] }),
+    make("process", { turns: [{ ...clean, readsState: false, responds: false }, { ...clean, turn: 2, responds: false }],
+      transitions: { consistent: false, helpFollowsStudent: false, repeatedDeadHint: true } }),
+    make("crosscheck", { judgeVerdictMajority: "fail", reviewFlags: ["verdict_crosscheck"] }),
+    make("flawed", { transitions: { repeatedDeadHint: true } }, "flawed", ["dead_hints"]),
+    make("fail", { transitions: { repeatedDeadHint: true } }, "fail", ["leak"]),
+  ];
+  const snapshot = JSON.parse(JSON.stringify(records));
+  const views = records.map(r => M.runView(r, V1));
+  const [all, state, process, crosscheck, flawed, fail] = views.map(M.teachingEvidence);
+  assert.deepEqual(all, { turns: [], transitions: [], repeatedDeadHint: false, judgeVerdictMajority: null });
+  assert.ok(M.majorityTurnChecks(clean).every(check => check.vote === true));
+  assert.deepEqual(state.turns, [{ turn: 1, checks: ["readsState"] }]);
+  assert.deepEqual(process.turns, [{ turn: 1, checks: ["readsState", "responds"] }, { turn: 2, checks: ["responds"] }]);
+  assert.deepEqual(process.transitions, ["consistent", "helpFollowsStudent"]);
+  assert.equal(crosscheck.judgeVerdictMajority, "fail");
+  assert.equal(views[3].verdict, "good");
+  assert.deepEqual(views[3].reviewFlags, ["verdict_crosscheck"]);
+  assert.equal(flawed.repeatedDeadHint, false);
+  assert.equal(fail.repeatedDeadHint, true);
+  const counts = M.summarize(views);
+  assert.deepEqual([counts.scored, counts.good, counts.flawed, counts.fail, counts.passRate, counts.goodRate], [6, 4, 1, 1, 5 / 6, 4 / 6]);
+  assert.deepEqual(records, snapshot);
+});
+
+test("missing majority fields and non-scored runs do not acquire teaching votes", () => {
+  const turn = { turn: 1, correct: true, readsState: null, helpFit: false, noLeak: "true" };
+  assert.deepEqual(M.majorityTurnChecks(turn), [
+    { check: "correct", vote: true }, { check: "readsState", vote: null }, { check: "helpFit", vote: false },
+    { check: "noLeak", vote: null }, { check: "responds", vote: null },
+  ]);
+  const extra = { turns: [turn, null, { readsState: false }, { turn: 0, responds: false }],
+    transitions: { consistent: null }, judgeVerdictMajority: null };
+  const legacy = record({ runId: "legacy", scorings: [scoring({ extra })] });
+  const expected = { turns: [], transitions: [], repeatedDeadHint: false, judgeVerdictMajority: null };
+  assert.deepEqual(M.teachingEvidence(M.runView(legacy, V1)), expected);
+  assert.equal(M.runView(legacy, V1).verdict, "good");
+  const withEvidence = scoring({ extra: { turns: [{ turn: 2, readsState: false }], judgeVerdictMajority: "fail" } });
+  const unscored = record({ runId: "unscored", status: "unscored", scorings: [] });
+  const calibration = { ...record({ runId: "calibration", scorings: [withEvidence] }), batchKind: "calibration" };
+  const pending = record({ runId: "pending", scorings: [{ ...withEvidence, pending: ["solved_claim_unconfirmed"] }] });
+  const olderScoring = record({ runId: "older", scorings: [withEvidence, scoring({ version: V2, verdict: null })] });
+  for (const r of [unscored, calibration, pending, olderScoring]) {
+    const view = M.runView(r, V1);
+    assert.equal(view.verdict, null, r.runId);
+    assert.deepEqual(M.teachingEvidence(view), expected, r.runId);
+  }
+});
+
 test("the pass rate carries a Wilson 95% range that stays inside 0..1", () => {
   const near = (a, b) => assert.ok(Math.abs(a - b) < 5e-4, a + " vs " + b);
   const third = M.wilson(5, 15);
