@@ -812,6 +812,121 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
   table.ja-table td { border: 0; padding: 0; text-align: left; }
   table.ja-table td::before { content: attr(data-col); display: block; font-size: 11px; color: var(--ink-3); }
 }
+/* Quota. Plate I: one row per provider, least left first: name, the share left as a large figure, dollars, and a water
+   line (dots are readings, the dashed line is the estimate as spend comes off, a vertical rise is a top-up). Plate II:
+   where the money went, batch by provider. Plate III: each reading against the estimate it met. */
+.qalert { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; background: var(--sheet); border-left: 2px solid var(--warn-edge); padding: 12px 18px; font-size: 14px; color: var(--ink-2); }
+.qalert.red { border-left-color: var(--crit); }
+.qalert strong { color: var(--ink); font-weight: 600; }
+.qalert-text { flex: 1 1 24em; min-width: 0; text-wrap: pretty; }
+.qalert .red { color: var(--crit-ink); }
+.qalert button { padding: 2px 10px; font-size: 13px; }
+.qhead { display: grid; gap: 10px; justify-items: end; }
+.qhead .plate-note { max-width: none; }
+.qkey { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--ink-2); justify-content: flex-end; }
+.qkey span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.qkey-mark { width: 22px; height: 14px; overflow: visible; }
+.qline .est, .qkey-mark .est { fill: none; stroke: var(--ink-2); stroke-width: 1.3; stroke-dasharray: 3 2.4; vector-effect: non-scaling-stroke; }
+.qline .jump, .qkey-mark .jump { stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.qline .dot, .qkey-mark .dot { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; fill: none; vector-effect: non-scaling-stroke; }
+.qline .lvl, .qkey-mark .lvl { stroke: var(--warn-edge); stroke-width: 1; stroke-dasharray: 1 3; vector-effect: non-scaling-stroke; }
+.qline .zero { stroke: var(--rule-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.qrows { display: grid; }
+.qrow { display: grid; grid-template-columns: minmax(0, 12em) 4.2em minmax(0, 11em) minmax(0, 1fr); grid-template-areas: "name pct amt chart" ". . notes notes"; gap: 6px 28px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--rule); }
+.qrow > .qname { grid-area: name; } .qrow > .qpct { grid-area: pct; } .qrow > .qamt { grid-area: amt; } .qrow > .qchart, .qrow > .qticks { grid-area: chart; } .qrow > .qnotes { grid-area: notes; }
+.qrow.total { border-top: 1px solid var(--ink); border-bottom: 0; padding: 22px 0 8px; }
+.qrow.qaxis { padding: 0 0 10px; border-bottom: 1px solid var(--rule-strong); }
+.qname { display: grid; gap: 2px; min-width: 0; }
+.qname strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.qname .faint { font-size: 12.5px; line-height: 1.45; }
+.qpct { justify-self: end; display: flex; align-items: baseline; font-family: var(--display); font-size: 42px; line-height: .9; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.qpct small { font-size: 16px; margin-left: 2px; color: var(--ink-2); }
+.qpct .none { font-family: var(--font); font-size: 18px; color: var(--ink-3); }
+.qrow.total .qpct { font-size: 54px; }
+.qrow.total .qpct small { font-size: 19px; }
+.qrow.red .qpct, .qrow.red .qpct small { color: var(--crit-ink); }
+.qrow.warn .qpct .n { text-decoration: underline 3px var(--warn); text-underline-offset: 6px; text-decoration-skip-ink: none; }
+.qamt { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 2px; min-width: 0; }
+.qamt .usd { font-family: var(--display); font-size: 20px; line-height: 1.2; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.qrow.total .qamt .usd { font-size: 24px; }
+.qamt .of { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qamt .age { grid-column: 1 / -1; font-size: 12px; color: var(--ink-3); }
+.qchart { min-width: 0; height: 46px; }
+.qline { display: block; width: 100%; height: 46px; overflow: visible; }
+.qrow.red .qline .est { stroke: var(--crit); }
+.qticks { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.qnotes { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 12.5px; color: var(--ink-2); min-width: 0; }
+.qn { display: inline-flex; align-items: baseline; gap: 7px; text-wrap: pretty; }
+.qn.red, .qn.warn, .qn.stale, .qn.expiring, .qn.fetch { color: var(--ink); }
+.qn.red::before, .qn.warn::before, .qn.stale::before, .qn.expiring::before { content: ""; flex: none; width: 6px; height: 6px; transform: rotate(45deg) translateY(-1px); background: var(--warn); }
+.qn.red { color: var(--crit-ink); }
+.qn.red::before { background: var(--crit); }
+.qempty { display: grid; gap: 10px; max-width: 64ch; }
+.qcsv { margin: 0; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--rule); overflow-x: auto; font-size: 12px; line-height: 1.6; }
+.rates.qroles { grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--ink); padding-top: 18px; }
+.rates.qroles .rf-num { font-size: 34px; }
+table.qspend th, table.qspend td { padding: 9px 10px; font-size: 13.5px; vertical-align: top; }
+table.qspend thead th { font-size: 12.5px; }
+table.qspend td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.qspend tbody th { font-weight: 400; white-space: nowrap; }
+table.qspend tbody th .mono { display: block; font-size: 12px; }
+.qwhen { display: block; font-size: 11.5px; color: var(--ink-3); }
+.qbar { display: block; height: 2px; margin: 5px 0 0 auto; background: var(--h3); }
+table.qspend td.sum { color: var(--ink); font-weight: 600; }
+table.qspend tr.qspecial th, table.qspend tr.qspecial td { color: var(--ink-2); font-style: italic; }
+table.qspend tr.qspecial th { cursor: help; }
+table.qspend tfoot th, table.qspend tfoot td { border-top: 1px solid var(--ink); border-bottom: 0; font-weight: 600; cursor: default; }
+table.qchecks th, table.qchecks td { padding: 9px 10px; font-size: 13.5px; vertical-align: top; }
+table.qchecks tbody th { font-weight: 500; white-space: nowrap; }
+table.qchecks td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.qchecks td.qwhen-cell { white-space: nowrap; color: var(--ink-2); }
+table.qchecks td.gap .share { display: block; font-size: 11.5px; color: var(--ink-3); }
+table.qchecks td.why { min-width: 16em; color: var(--ink-2); text-wrap: pretty; }
+table.qchecks tr.flagged td.why { color: var(--ink); }
+table.qchecks tr.flagged.under td.gap { color: var(--crit-ink); }
+.qflag { display: inline-block; width: 6px; height: 6px; margin-right: 8px; transform: rotate(45deg) translateY(-2px); background: var(--warn); }
+tr.under .qflag { background: var(--crit); }
+tr.refill .qflag { background: var(--accent); }
+@media (max-width: 860px) {
+  .qrow { grid-template-columns: 4.2em minmax(0, 10em) minmax(0, 1fr); grid-template-areas: "name name name" "pct amt chart" ". notes notes"; gap: 8px 20px; }
+  .qrow.qaxis { grid-template-areas: ". . chart"; }
+  .qrow.qaxis > span { display: none; }
+  .qhead { justify-items: start; }
+  .qkey { justify-content: flex-start; }
+  .rates.qroles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .qrow { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "name name" "pct amt" "chart chart" "notes notes"; gap: 8px 16px; padding: 16px 0; }
+  .qrow.qaxis { grid-template-columns: minmax(0, 1fr); grid-template-areas: "chart"; padding-top: 4px; }
+  .qpct { justify-self: start; font-size: 36px; }
+  .qrow.total .qpct { font-size: 44px; }
+  .rates.qroles .rf-num { font-size: 26px; }
+  table.qspend, table.qspend tbody, table.qspend tfoot { display: block; }
+  table.qspend thead { display: none; }
+  table.qspend tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; border-bottom: 1px solid var(--rule); padding: 10px 0 12px; }
+  table.qspend tr th[scope="row"] { grid-column: 1 / -1; border: 0; padding: 0; white-space: normal; }
+  table.qspend tr th[scope="row"] .mono { display: inline; margin-right: 8px; }
+  table.qspend tr th[scope="row"] .qwhen { display: inline; }
+  table.qspend td { border: 0; padding: 0; text-align: left; }
+  table.qspend td.num { text-align: left; }
+  table.qspend td::before { content: attr(data-col); display: block; font-size: 11px; color: var(--ink-3); font-style: normal; font-weight: 400; }
+  table.qspend .qbar { margin-left: 0; }
+  table.qspend td.nil { display: none; }
+  table.qspend tfoot tr { border-top: 1px solid var(--ink); border-bottom: 0; }
+  table.qspend tfoot th, table.qspend tfoot td { border-top: 0; }
+  table.qchecks, table.qchecks tbody { display: block; }
+  table.qchecks thead { display: none; }
+  table.qchecks tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "prov when when" "exp read gap" "why why why"; gap: 6px 12px; border-bottom: 1px solid var(--rule); padding: 12px 0; }
+  table.qchecks td, table.qchecks th { border: 0; padding: 0; text-align: left; }
+  table.qchecks td.num { text-align: left; }
+  table.qchecks tbody th { grid-area: prov; }
+  table.qchecks td.qsrc { display: none; }
+  table.qchecks td.qwhen-cell { grid-area: when; text-align: right; }
+  table.qchecks td.qexp { grid-area: exp; } table.qchecks td.qread { grid-area: read; } table.qchecks td.gap { grid-area: gap; }
+  table.qchecks td.why { grid-area: why; min-width: 0; }
+  table.qchecks td::before { content: attr(data-col); display: block; font-size: 11px; color: var(--ink-3); }
+  table.qchecks td.qwhen-cell::before, table.qchecks td.why::before, table.qchecks td.qsrc::before { display: none; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .drawer { animation: slide .18s ease-out; }
   @keyframes slide { from { transform: translateX(24px); opacity: .6; } }
@@ -834,6 +949,7 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
     </div>
   </header>
   <nav class="views" id="views" aria-label="Views"></nav>
+  <div id="quota-alert" class="qalert" role="status" hidden></div>
   <div id="filters" hidden></div>
   <div id="warnings" class="warnings" hidden></div>
   <main class="sheet">
@@ -855,6 +971,9 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
     <section class="sec" id="calib-usage" aria-labelledby="calib-usage-title"></section>
     <section class="sec" id="probe" aria-labelledby="probe-title"></section>
     <section class="sec" id="probe-detail" aria-labelledby="probe-detail-title"></section>
+    <section class="sec" id="quota-now" aria-labelledby="quota-now-title"></section>
+    <section class="sec" id="quota-where" aria-labelledby="quota-where-title"></section>
+    <section class="sec" id="quota-check" aria-labelledby="quota-check-title"></section>
   </main>
 </div>
 <div id="scrim" class="scrim" hidden></div>
@@ -862,8 +981,10 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
 <div id="tip" class="tip" hidden role="status"></div>
 <div id="drop" class="drop" hidden data-i18n="dropHere">松开鼠标，载入 runs 文件夹（可以一次放几个）</div>
 <script src="model.js"></script>
+<script src="quota.js"></script>
 <script src="pack.js"></script>
 <script src="sample/sample-data.js"></script>
+<script src="sample/quota-sample.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
