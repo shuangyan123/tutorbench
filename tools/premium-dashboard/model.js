@@ -674,7 +674,7 @@
   // The page keeps what is on screen in the address: the view, then its filters, picks and open conversation as query
   // parameters after it ("#runs?batch=b1&run=r1"). A link opens the same view once the same runs folder is loaded.
   // Only these keys are read, in this order; anything else in a hash is ignored.
-  const VIEW_KEYS = ["batch", "judges", "lang", "cards", "tutor", "card", "state", "disagree", "spot", "transport", "ftutor", "fcard", "fversion", "axis",
+  const VIEW_KEYS = ["batch", "judges", "lang", "cards", "tutor", "card", "state", "q", "disagree", "spot", "transport", "ftutor", "fcard", "fversion", "axis",
     "a", "b", "cell", "drop", "ca", "cb", "ccell", "cdrop", "calib", "sel", "probe", "psel", "calls", "run", "attempt", "msg"];
   function encodeViewState(view, params) {
     const q = new URLSearchParams();
@@ -702,10 +702,161 @@
   }
   // Where a record opens: a full calibration in the calibration view, a probe batch in the probe view, any other batch in
   // the list of all conversations; the drawer opens on the record in each.
-  function runLink(record) {
+  function runLink(record, at) {
     const kind = record.batchKind;
     const [view, key] = kind === "calibration" ? ["calibration", "calib"] : kind === "calibration-probe" ? ["probes", "probe"] : ["runs", "batch"];
-    return "#" + encodeViewState(view, { [key]: record.batchId, run: record.runId });
+    return "#" + encodeViewState(view, { [key]: record.batchId, run: record.runId, attempt: at ? at.attempt : null, msg: at ? at.msg : null });
+  }
+
+  // ---------- time line ----------
+  // The calls of one conversation in time. A call starts at its calledAt (record schema v4 and later), and a retry's wait
+  // (retryDelayMs) comes just before it. When any call of a set lacks calledAt, the set is laid end to end in call order
+  // instead (each wait, then its latency): that is the runner's own order, but pauses between calls are lost, so the set
+  // is marked estimated. A pause of more than 10 minutes starts a new group, so a late call does not squash the rest, and
+  // each rescoring (every scoring after the first) is a group of its own. Times are milliseconds from the group's start.
+  const TIMELINE_GAP_MS = 10 * 60 * 1000;
+  const msOf = x => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : null);
+  function timeline(record) {
+    const sets = [{ scoringId: null, calls: record.calls || [] }, ...(record.scorings || []).slice(1).map(s => ({ scoringId: s.scoringId || null, calls: s.calls || [] }))];
+    const groups = [];
+    for (const set of sets) {
+      const calls = (Array.isArray(set.calls) ? set.calls : []).filter(c => c && typeof c === "object").slice().sort((a, b) => (a.n ?? 0) - (b.n ?? 0));
+      if (!calls.length) continue;
+      const at = c => (typeof c.calledAt === "string" ? Date.parse(c.calledAt) : NaN);
+      const timed = calls.every(c => Number.isFinite(at(c)));
+      let cursor = 0, prevEnd = null, g = null;
+      for (const c of calls) {
+        const wait = msOf(c.retryDelayMs) || 0, latency = msOf(c.latencyMs);
+        const start = timed ? at(c) : cursor + wait;
+        if (!g || (timed && start - wait - prevEnd > TIMELINE_GAP_MS)) {
+          g = { scoringId: set.scoringId, timed, origin: start - wait, startedAt: timed ? new Date(start - wait).toISOString() : null, afterMs: timed && prevEnd != null ? start - wait - prevEnd : null, span: 0, calls: [] };
+          groups.push(g);
+        }
+        const item = { n: c.n ?? null, role: typeof c.role === "string" ? c.role : "other", model: c.model || null, start: start - g.origin, wait, latency, error: c.error || null,
+          usd: typeof c.usd === "number" ? c.usd : null, costEstimated: c.costEstimated === true, outputTokens: c.usage && typeof c.usage.outputTokens === "number" ? c.usage.outputTokens : null,
+          finishReason: c.finishReason ?? null, calledAt: typeof c.calledAt === "string" ? c.calledAt : null };
+        g.calls.push(item);
+        g.span = Math.max(g.span, item.start + (latency || 0));
+        prevEnd = start + (latency || 0);
+        cursor = prevEnd;
+      }
+    }
+    const byRole = {};
+    for (const g of groups) for (const c of g.calls) {
+      const x = byRole[c.role] || (byRole[c.role] = { calls: 0, latency: 0, unknown: 0, wait: 0, errors: 0 });
+      x.calls++; x.wait += c.wait;
+      if (c.latency == null) x.unknown++; else x.latency += c.latency;
+      if (c.error) x.errors++;
+    }
+    const all = groups.flatMap(g => g.calls);
+    return { groups, byRole, calls: all.length, wait: all.reduce((n, c) => n + c.wait, 0), latency: all.reduce((n, c) => n + (c.latency || 0), 0),
+      estimated: groups.some(g => !g.timed) };
+  }
+
+  // ---------- search ----------
+  // One search box for the list of conversations. Words search what was said (every attempt, and the replies sent back);
+  // "quoted words" stay together; key:value narrows by tutor, card, language, batch, state, run, rule reason, role or has
+  // (note, disagree, error); a leading minus excludes. Every part must hold. Matching ignores case.
+  const SEARCH_KEYS = ["tutor", "card", "lang", "batch", "state", "run", "reason", "role", "has"];
+  function parseQuery(text) {
+    const out = { text: [], filters: [], empty: true };
+    const re = /(-?)(?:([a-z]+):)?(?:"([^"]*)"?|(\S+))/giu;
+    for (const m of String(text || "").matchAll(re)) {
+      const neg = m[1] === "-", key = m[2] ? m[2].toLowerCase() : null, value = (m[3] ?? m[4] ?? "").trim();
+      if (!value && !(key && m[3] != null)) continue;
+      if (key && SEARCH_KEYS.includes(key)) { if (value) out.filters.push({ key, value: value.toLowerCase(), neg }); }
+      else out.text.push({ value: ((key ? m[2] + ":" : "") + value).toLowerCase(), neg });
+    }
+    out.empty = !out.text.length && !out.filters.length;
+    return out;
+  }
+  // Every line a run's conversation holds, kept or sent back, with where it sits.
+  function searchLines(record) {
+    const out = [];
+    for (const a of attemptsOf(record)) {
+      for (const l of a.lines) if (typeof l.text === "string" && l.text) out.push({ attempt: a.attempt, role: l.role, n: l.n ?? null, turn: l.turn ?? null, text: l.text, draft: false, fixed: !!(l.fixed || l.prefix) });
+      for (const x of a.rejected) if (x.reply && x.reply.message) out.push({ attempt: a.attempt, role: "student", n: x.studentMessage, turn: null, text: x.reply.message, draft: true, fixed: false });
+    }
+    return out;
+  }
+  // info: what the page knows of the run beyond its record: its state ("good", "fail", "needs_review", …), its rule
+  // reasons, whether it has a local note, a split panel or a transport error. Returns whether it matches and, for the
+  // words, the lines that hold one (for a snippet): lines a model wrote first, each group in conversation order.
+  function matchRun(query, record, info) {
+    const q = query || parseQuery(""), i = info || {};
+    const inc = (x, v) => String(x ?? "").toLowerCase().includes(v);
+    const test = f => {
+      switch (f.key) {
+        case "tutor": return inc(record.tutor && record.tutor.label, f.value) || inc(record.tutor && record.tutor.id, f.value) || inc(record.probe && record.probe.probeId, f.value);
+        case "card": return inc(record.card && record.card.id, f.value);
+        case "lang": return String(record.card && record.card.lang || "").toLowerCase().startsWith(f.value);
+        case "batch": return inc(record.batchId, f.value);
+        case "state": return [].concat(i.state ?? []).some(x => String(x).toLowerCase() === f.value);
+        case "run": return inc(String(record.runId).replace(/^run-/u, ""), f.value.replace(/^run-/u, ""));
+        case "reason": return (i.reasons || []).some(r => inc(r, f.value));
+        case "has": return f.value === "note" ? !!i.hasNote : f.value === "disagree" ? !!i.disagree : f.value === "error" ? !!i.transportError : false;
+        default: return true;
+      }
+    };
+    for (const f of q.filters) if (f.key !== "role" && test(f) === f.neg) return { ok: false, hits: [] };
+    if (!q.text.length) return { ok: true, hits: [] };
+    const roles = q.filters.filter(f => f.key === "role");
+    const lines = searchLines(record).filter(l => roles.every(f => (l.role === f.value) !== f.neg));
+    const pos = q.text.filter(x => !x.neg), neg = q.text.filter(x => x.neg);
+    const lower = lines.map(l => l.text.toLowerCase());
+    if (neg.some(x => lower.some(s => s.includes(x.value)))) return { ok: false, hits: [] };
+    if (!pos.every(x => lower.some(s => s.includes(x.value)))) return { ok: false, hits: [] };
+    // Words a model wrote come before the card's fixed lines, which repeat in every run of the card.
+    const found = lines.filter((l, k) => pos.some(x => lower[k].includes(x.value)));
+    return { ok: true, hits: [...found.filter(l => !l.fixed), ...found.filter(l => l.fixed)] };
+  }
+  // Where the words fall in one text, as [start, end) ranges, merged where they overlap; for marking them on screen.
+  function hitRanges(text, query) {
+    const s = String(text || "").toLowerCase(), ranges = [];
+    for (const x of (query ? query.text : []).filter(y => !y.neg && y.value)) {
+      for (let k = s.indexOf(x.value); k >= 0; k = s.indexOf(x.value, k + x.value.length)) ranges.push([k, k + x.value.length]);
+    }
+    ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const out = [];
+    for (const r of ranges) { const last = out.at(-1); if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]); else out.push([...r]); }
+    return out;
+  }
+
+  // ---------- notes ----------
+  // Notes a person writes on a message while reading. They live in that person's browser only and are exported on request
+  // (as JSON, or as notes.csv in a review pack). A note sits on one message of one attempt: a student message by its
+  // number, a tutor reply by its turn, with the words it was about when some were selected. Nothing here changes a result.
+  const NOTES_SCHEMA = "tutorbench.observatory-notes";
+  const NOTE_FIELDS = ["id", "runId", "batchId", "attempt", "role", "n", "turn", "quote", "text", "at"];
+  function cleanNote(x) {
+    if (!x || typeof x !== "object") return null;
+    const str = v => (typeof v === "string" ? v : null), int = v => (Number.isSafeInteger(v) ? v : null);
+    const note = { id: str(x.id), runId: str(x.runId), batchId: str(x.batchId), attempt: int(x.attempt), role: x.role === "tutor" || x.role === "student" ? x.role : null,
+      n: int(x.n), turn: int(x.turn), quote: str(x.quote) || "", text: str(x.text) || "", at: str(x.at) };
+    if (!note.id || !note.runId || !note.role || note.attempt == null || !note.at || !Number.isFinite(Date.parse(note.at))) return null;
+    if (note.role === "student" ? note.n == null : note.turn == null) return null;
+    return note.text || note.quote ? note : null;
+  }
+  // A stored or imported notes file: the notes that are well formed, and how many were not.
+  function readNotes(value) {
+    const list = Array.isArray(value) ? value : value && Array.isArray(value.notes) ? value.notes : [];
+    const notes = list.map(cleanNote).filter(Boolean);
+    return { notes, dropped: list.length - notes.length };
+  }
+  // Two sets of notes together: one note per id, the more recently written one kept.
+  function mergeNotes(a, b) {
+    const by = new Map();
+    for (const x of [...(a || []), ...(b || [])]) { const old = by.get(x.id); if (!old || String(x.at) > String(old.at)) by.set(x.id, x); }
+    return [...by.values()].sort((x, y) => String(x.at).localeCompare(String(y.at)) || x.id.localeCompare(y.id));
+  }
+  const notesFile = (notes, exportedAt) => ({ schema: NOTES_SCHEMA, schemaVersion: 1, exportedAt, notes: notes.map(x => Object.fromEntries(NOTE_FIELDS.map(k => [k, x[k] ?? null]))) });
+  const NOTE_COLUMNS = ["run_id", "attempt", "role", "student_message", "tutor_turn", "quote", "note", "noted_at", "observatory_link", "record_path"];
+  function noteRows(dataset, batchId, notes) {
+    const recs = new Map(dataset.runs.filter(r => r.batchId === batchId).map(r => [r.runId, r]));
+    return (notes || []).filter(x => recs.has(x.runId)).sort((x, y) => x.runId.localeCompare(y.runId) || x.attempt - y.attempt || String(x.at).localeCompare(String(y.at)))
+      .map(x => ({ run_id: x.runId, attempt: x.attempt, role: x.role, student_message: x.role === "student" ? x.n : "", tutor_turn: x.role === "tutor" ? x.turn : "",
+        quote: x.quote, note: x.text, noted_at: x.at, observatory_link: runLink(recs.get(x.runId), { attempt: x.attempt, msg: x.role === "student" ? x.n : null }),
+        record_path: "records/" + x.runId + ".json" }));
   }
 
   // Costs are the runner's price-table estimates. A v2 call with no usage from the provider is charged at its
@@ -1454,6 +1605,7 @@
     CALIBRATION_KINDS, isCalibrationKind, isContentReview, isGateResult, isProbeSet, normReport, batchClass, runKey, reviewOf, finalOf,
     probeSetOf, prefixOf, messageParts, probeView, probeBatches, MESSAGE_COLUMNS, messageRows, REVIEW_ITEM_COLUMNS, reviewItemRows, packLayers,
     inferenceOf, studentProfile, inferenceName, usageOf, usageDiffers, CALIBRATION_PARTS, calibrationSide, calibrationCompare, defaultCalibrationPair, COMPARE_CELL_COLUMNS, compareCellRows,
-    cellKey, cohenKappa, spearman, AGREEMENT_ITEMS, judgeAgreement, reviewAgreement, regressions, VIEW_KEYS, encodeViewState, decodeViewState, shortKey, runLink };
+    cellKey, cohenKappa, spearman, AGREEMENT_ITEMS, judgeAgreement, reviewAgreement, regressions, VIEW_KEYS, encodeViewState, decodeViewState, shortKey, runLink,
+    timeline, SEARCH_KEYS, parseQuery, searchLines, matchRun, hitRanges, NOTES_SCHEMA, NOTE_FIELDS, cleanNote, readNotes, mergeNotes, notesFile, NOTE_COLUMNS, noteRows };
   root.PremiumDashboardModel = api;
 })(globalThis);

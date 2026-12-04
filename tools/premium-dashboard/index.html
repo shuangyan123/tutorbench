@@ -643,6 +643,65 @@ table.usage-table th[scope="row"] { font-weight: 400; color: var(--ink-2); white
 .pair-foot { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; justify-content: space-between; }
 .pair-foot .btn-quiet { padding: 2px 8px; font-size: 13px; }
 
+/* Search and notes in the list of conversations. */
+.search { display: grid; gap: 6px; max-width: 760px; }
+.search-input { width: 100%; font: inherit; font-size: 15px; padding: 9px 12px; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--sheet); color: var(--ink); }
+.search-input:hover, .search-input:focus { border-color: var(--ink-3); }
+.search-help { margin: 0; max-width: 76ch; }
+.notes-bar { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.notes-bar .btn-quiet { padding: 2px 8px; font-size: 13px; }
+mark { background: var(--accent-wash); color: inherit; border-radius: 2px; padding: 0 1px; box-shadow: inset 0 -1px 0 var(--accent); }
+.runs tr.has-hit td { border-bottom: 0; padding-bottom: 4px; }
+.runs tr.hit-row td { padding-top: 0; padding-bottom: 14px; cursor: pointer; }
+.runs tbody tr.hit-row:hover td, .runs tbody tr.has-hit:hover + tr.hit-row td, .runs tbody tr.has-hit:has(+ tr.hit-row:hover) td { background: var(--hover); }
+.hit { max-width: 90ch; font-size: 13px; color: var(--ink-2); white-space: normal; overflow-wrap: anywhere; }
+/* On a narrow screen the table scrolls sideways; the snippet stays in view. */
+.runs tr.hit-row .hit { position: sticky; left: 4px; max-width: min(90ch, calc(100vw - 72px)); }
+.hit-where { color: var(--ink-3); }
+.note-count { margin-top: 4px; font-size: 12px; color: var(--accent); }
+
+/* Notes on a message, in the drawer. */
+.note-add { margin-left: auto; padding: 0 6px; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.msg:hover .note-add, .note-add:focus-visible { color: var(--ink-2); }
+.notes { display: grid; gap: 8px; }
+.notes:empty { display: none; }
+.note { border-left: 2px solid var(--accent); padding: 2px 0 2px 12px; display: grid; gap: 4px; justify-items: start; max-width: 62ch; }
+.note-quote { font-size: 13px; color: var(--ink-3); quotes: "“" "”"; overflow-wrap: anywhere; }
+.note-text { margin: 0; font-size: 14px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-meta { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
+.note-meta .btn-quiet { padding: 0 6px; font-size: 12px; }
+.note.editing { justify-items: stretch; }
+.note-input { width: 100%; min-height: 4.5em; font: inherit; font-size: 14px; border: 1px solid var(--rule-strong); border-radius: 5px; padding: 6px 8px; background: var(--sheet); color: var(--ink); resize: vertical; }
+.note-actions { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.note-actions button { padding: 4px 12px; font-size: 13px; }
+
+/* The drawer's time line: one row per call on a shared axis. Roles differ in fill as well as colour. */
+.timeline { gap: 10px; }
+.tl-box { overflow-x: auto; }
+.tl { display: grid; min-width: 360px; }
+.tl-row { display: grid; grid-template-columns: 7em minmax(0, 1fr) 5.5em; gap: 10px; align-items: center; min-height: 20px; font-size: 12px; border-radius: 2px; }
+.tl-row:not(.tl-axis):hover, .tl-row:focus-visible { background: var(--hover); }
+.tl-axis { min-height: 16px; border-bottom: 1px solid var(--rule-strong); margin-bottom: 4px; }
+.tl-label { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-val { text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-track { position: relative; height: 14px; margin-right: 8px; }
+.tl-axis .tl-track span { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; line-height: 14px; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tl-axis .tl-track span:first-child { transform: none; }
+.tl-bar { position: absolute; top: 4px; height: 6px; min-width: 2px; border-radius: 1px; background: var(--ink-3); }
+.tl-bar.tutor { background: var(--accent); }
+.tl-bar.student { background: var(--ink-2); }
+.tl-bar.judge { background: var(--sheet); box-shadow: inset 0 0 0 1px var(--ink-2); }
+.tl-bar.err { background: var(--crit); box-shadow: none; }
+.tl-bar.unknown { top: 1px; height: 12px; width: 2px; background: var(--ink-3); }
+.tl-bar.unknown.err { background: var(--crit); }
+.tl-wait { position: absolute; top: 6px; height: 0; border-top: 2px dotted var(--ink-3); }
+.tl-group { margin: 6px 0 0; font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
+.tl-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--ink-2); }
+.tl-key { display: inline-flex; align-items: center; gap: 6px; }
+.tl-key i { position: relative; display: inline-block; top: auto; width: 18px; }
+.tl-key .tl-bar { height: 6px; }
+.tl-key .tl-wait { height: 0; }
+
 /* Agreement: machine against reviewer on Plate IV, judge against judge under Run checks. */
 .agree-block { display: grid; gap: 12px; }
 .rates.agree .rf-num { font-size: 34px; }
@@ -741,6 +800,8 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
   .ident-item { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 0 10px; }
   .rates.usage { grid-template-columns: minmax(0, 1fr); }
   .pair { padding-left: 12px; }
+  .tl-row { grid-template-columns: 4.6em minmax(0, 1fr) 4.4em; gap: 6px; }
+  .tl { min-width: 0; }
   .pair-cols { grid-template-columns: minmax(0, 1fr); }
   .rates.agree { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rates.agree .rf-num { font-size: 30px; }

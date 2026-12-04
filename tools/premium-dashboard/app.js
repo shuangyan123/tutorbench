@@ -509,12 +509,48 @@
     jaFoot: "As a rough guide, κ below 0.4 is weak agreement and above 0.6 good; take small samples lightly. When one label dominates κ is pushed down (the kappa paradox), so read it with plain agreement. This describes the panel and changes no verdict.",
   });
 
+  // Search, notes and the time line.
+  Object.assign(T.zh, {
+    searchLabel: "搜索对话", searchPh: "搜对话里说过的话，或用 tutor: card: lang: state: 缩小范围",
+    searchHelp: "例：card:fractions lang:en state:fail \"太难\" -leak。还能用 batch: run: reason: role:student has:note has:disagree has:error；空格隔开的每一项都要满足，前面加 - 表示排除。",
+    searchNone: "没有符合搜索的对话。", hitDraft: "退回的草稿", hitMore: "另有 {n} 处",
+    notesN: "{n} 条笔记", notesLocal: "这台浏览器里有 {n} 条笔记", notesNone: "还没有笔记", notesExport: "导出笔记", notesImport: "导入笔记",
+    notesTip: "笔记只存在这台浏览器里，不会上传，也不会改动任何结论。换浏览器或清掉网站数据就没了，要留着就导出。",
+    notesNotSaved: "这个浏览器存不了笔记，关掉页面就没了，请先导出。", notesImported: "读到 {n} 条，新增 {k} 条。", notesDropped: "{n} 条格式不对，没读。",
+    notesBadFile: "这个文件读不了，不是 Observatory 导出的笔记。",
+    noteAdd: "笔记", noteAddTip: "给这条消息记一笔。先选中其中一句再点，笔记会带上那句原话。", notePh: "你注意到了什么？", noteLabel: "笔记",
+    noteSave: "保存", noteCancel: "取消", noteKeys: "Ctrl/⌘ + Enter 保存 · Esc 取消", noteEdit: "改", noteDelete: "删",
+    minutes: "{m} 分钟", hours: "{h} 小时 {m} 分", tlRole_tutor: "导师", tlRole_student: "学生", tlRole_judge: "评审",
+    timelineTitle: "时间线", timelineSum: "{n} 次调用。{list}{w}", timelineWait: "；重试前共等了 {w}",
+    tlRun: "这段对话", tlRescoring: "重新评审 {id}", tlLater: "隔了 {d} 之后", tlWaitKey: "重试前的等待", tlErrKey: "出错的调用",
+    tlAt: "从 +{s} 开始", tlTook: "用时 {s}", tlNoLatency: "没有用时", tlWaited: "之前等了 {s}", tlOut: "输出 {n} token", tlError: "出错：{e}",
+    timelineTimed: "按每次调用记下的开始时间排开。横条是模型自己的用时，虚线是重试前的等待；横条之间的空白是 runner 自己的时间，比如拼提示、检查回复、写记录。",
+    timelineEstimated: "有的调用没记开始时间（记录格式 v4 以前），所以按调用顺序首尾相接排开：先等待，再用时。调用之间的空档在这里看不到。",
+  });
+  Object.assign(T.en, {
+    searchLabel: "Search conversations", searchPh: "Search what was said, or narrow with tutor: card: lang: state:",
+    searchHelp: "For example: card:fractions lang:en state:fail \"too hard\" -leak. Also batch: run: reason: role:student has:note has:disagree has:error. Every part must hold; a leading minus excludes.",
+    searchNone: "No conversation matches the search.", hitDraft: "a reply sent back", hitMore: "{n} more",
+    notesN: "{n} notes", notesLocal: "{n} notes in this browser", notesNone: "No notes yet", notesExport: "Export notes", notesImport: "Import notes",
+    notesTip: "Notes stay in this browser only. They are never uploaded and change no result. Another browser, or clearing site data, loses them, so export what you want to keep.",
+    notesNotSaved: "This browser cannot store notes; they last only while the tab is open, so export them.", notesImported: "Read {n}, {k} new.", notesDropped: "{n} were malformed and skipped.",
+    notesBadFile: "This file cannot be read as Observatory notes.",
+    noteAdd: "Note", noteAddTip: "Add a note to this message. Select a sentence in it first and the note quotes it.", notePh: "What did you notice?", noteLabel: "Note",
+    noteSave: "Save", noteCancel: "Cancel", noteKeys: "Ctrl/⌘ + Enter saves · Esc cancels", noteEdit: "Edit", noteDelete: "Delete",
+    minutes: "{m} min", hours: "{h} h {m} min", tlRole_tutor: "Tutor", tlRole_student: "Student", tlRole_judge: "Judge",
+    timelineTitle: "Time line", timelineSum: "{n} calls. {list}{w}", timelineWait: "; {w} waited before retries",
+    tlRun: "This conversation", tlRescoring: "Rescoring {id}", tlLater: "{d} later", tlWaitKey: "wait before a retry", tlErrKey: "failed call",
+    tlAt: "starts at +{s}", tlTook: "took {s}", tlNoLatency: "no latency", tlWaited: "waited {s} first", tlOut: "{n} output tokens", tlError: "error: {e}",
+    timelineTimed: "Laid out by each call's recorded start. A bar is the model's own time and a dotted lead-in the wait before a retry; the gaps between bars are the runner's own time (building prompts, checking replies, writing the record).",
+    timelineEstimated: "Some calls have no recorded start (record schema before v4), so the calls are laid end to end in their order: the wait, then the time taken. Pauses between calls do not show here.",
+  });
+
   // ---------- state ----------
   const VIEWS = ["overview", "calibration", "probes", "compare", "runs", "checks"];
   const st = {
     lang: detectLang(), dataset: null, source: null,
     f: { batch: "all", version: null, lang: "all", cards: "latest", tutor: "all", card: "all" },
-    runFilter: { state: "all", disagree: false, spot: false, focus: null, transport: false }, limit: 100,
+    runFilter: { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }, limit: 100,
     view: initialView(), showFilters: false, calib: null, calibSel: null, callsOpen: null, drawerAttempt: null, files: null, probe: null, probeSel: null,
     // Compare: the cell opened under each comparison and which cells are shown (all, or only where B is lower).
     cmpCell: null, cmpDrop: "all", ccCell: null, ccDrop: "all",
@@ -598,7 +634,7 @@
   function resetNav() {
     const versions = st.dataset.judgeVersions;
     st.f = { batch: "all", version: versions.length ? versions[0] : null, lang: "all", cards: "latest", tutor: "all", card: "all" };
-    st.runFilter = { state: "all", disagree: false, spot: false, focus: null, transport: false };
+    st.runFilter = { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false };
     st.limit = 100; st.calibSel = null; st.callsOpen = null; st.probeSel = null; st.valueAxis = null;
     st.cmpCell = null; st.cmpDrop = "all"; st.ccCell = null; st.ccDrop = "all";
   }
@@ -832,6 +868,7 @@
     if (f.card !== "all") p.card = f.card;
     if (st.view === "runs") {
       if (rf.state !== "all") p.state = rf.state;
+      if (rf.q) p.q = rf.q;
       Object.assign(p, { disagree: rf.disagree, spot: rf.spot, transport: rf.transport });
       if (rf.focus) Object.assign(p, { ftutor: rf.focus.tutor, fcard: rf.focus.card, fversion: rf.focus.version });
     }
@@ -872,7 +909,7 @@
     pick(p.tutor, d.runs.some(r => r.tutor.label === p.tutor), () => { f.tutor = p.tutor; });
     pick(p.card, d.runs.some(r => r.card.id === p.card), () => { f.card = p.card; });
     pick(p.state, ["scored", "needs_review", "unscorable", "other_version", "superseded", "calibration"].includes(p.state), () => { rf.state = p.state; });
-    rf.disagree = p.disagree === "1"; rf.spot = p.spot === "1"; rf.transport = p.transport === "1";
+    rf.disagree = p.disagree === "1"; rf.spot = p.spot === "1"; rf.transport = p.transport === "1"; rf.q = p.q || "";
     if (p.ftutor || p.fcard || p.fversion) rf.focus = { tutor: p.ftutor || null, card: p.fcard || null, version: p.fversion || null };
     if (p.axis === "time") st.valueAxis = "time";
     if (p.a || p.b) {
@@ -1011,7 +1048,7 @@
     return new Map(names.map((n, i) => [n, letter(i)]));
   }
   function showRuns(filter) {
-    st.runFilter = Object.assign({ state: "all", disagree: false, spot: false, focus: null, transport: false }, filter);
+    st.runFilter = Object.assign({ state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }, filter);
     st.limit = 100;
     setView("runs");
     window.scrollTo({ top: 0 });
@@ -1341,19 +1378,217 @@
       ...v.reviewFlags.map(code), v.fixedTestSkipped ? t("fixedTestSkipped") : null].filter(Boolean).join("、");
   }
 
+  // ---------- notes ----------
+  // Notes live in this browser only (localStorage), as one notes file. When the browser refuses storage, they last as long
+  // as the tab and the page says so; Export writes them to a file, Import merges a file back (the newer copy of a note wins).
+  const NOTES_KEY = "premium-dashboard-notes";
+  let notesList = null, notesSaved = true, notesMsg = "";
+  function allNotes() {
+    if (notesList) return notesList;
+    try { const raw = localStorage.getItem(NOTES_KEY); notesList = raw ? M.readNotes(JSON.parse(raw)).notes : []; } catch { notesList = []; }
+    return notesList;
+  }
+  function storeNotes(list) {
+    notesList = list;
+    try { localStorage.setItem(NOTES_KEY, JSON.stringify(M.notesFile(list, new Date().toISOString()))); notesSaved = true; } catch { notesSaved = false; }
+  }
+  const notesOf = runId => allNotes().filter(x => x.runId === runId);
+  const noteId = () => "note-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  // The list behind the drawer shows how many notes each run has; it catches up after every change.
+  const afterNotesChange = () => { if (st.view === "runs" && st.dataset) renderRunsOnly(); };
+  function exportNotes() {
+    const at = new Date().toISOString();
+    saveFile(JSON.stringify(M.notesFile(allNotes(), at), null, 2) + "\n", "observatory-notes-" + at.slice(0, 10) + ".json", "application/json");
+  }
+  async function importNotes(file) {
+    try {
+      const got = M.readNotes(JSON.parse(await file.text()));
+      const before = allNotes().length;
+      storeNotes(M.mergeNotes(allNotes(), got.notes));
+      notesMsg = t("notesImported", { n: got.notes.length, k: allNotes().length - before }) + (got.dropped ? " " + t("notesDropped", { n: got.dropped }) : "");
+    } catch { notesMsg = t("notesBadFile"); }
+    afterNotesChange();
+  }
+  function notesBar() {
+    const n = allNotes().length;
+    const file = el("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: async e => { const f = e.target.files[0]; e.target.value = ""; if (f) await importNotes(f); } });
+    return el("div", { class: "notes-bar" },
+      el("span", { class: "small muted", "data-tip": t("notesTip"), text: n ? t("notesLocal", { n }) : t("notesNone") }),
+      n ? el("button", { type: "button", class: "btn-quiet", onclick: exportNotes }, t("notesExport")) : null,
+      el("button", { type: "button", class: "btn-quiet", onclick: () => file.click() }, t("notesImport")), file,
+      !notesSaved ? el("span", { class: "small stopped", text: t("notesNotSaved") }) : null,
+      notesMsg ? el("span", { class: "small muted", role: "status", text: notesMsg }) : null);
+  }
+  // The words selected inside one message's text, if the selection lies there.
+  function selectedIn(msg) {
+    try {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return "";
+      const text = msg.querySelector(":scope > .text");
+      return text && text.contains(sel.getRangeAt(0).commonAncestorContainer) ? sel.toString().trim() : "";
+    } catch { return ""; }
+  }
+  // The notes of one message: a button for its header and the notes under it, with an editor in place.
+  function noteUi(att, role, num, msg) {
+    const runId = openRunId, rec = st.dataset.runs.find(x => x.runId === runId);
+    const here = x => x.attempt === att.attempt && x.role === role && (role === "student" ? x.n === num : x.turn === num);
+    const box = el("div", { class: "notes" });
+    let picked = "";
+    const draw = editing => {
+      clear(box);
+      for (const x of notesOf(runId).filter(here)) box.append(editing && editing.id === x.id ? editor(x) : card(x));
+      if (editing && !editing.id) box.append(editor(editing));
+      const ta = box.querySelector("textarea");
+      if (ta) ta.focus({ preventScroll: true });
+    };
+    const write = list => { storeNotes(list); draw(null); afterNotesChange(); };
+    function editor(x) {
+      const ta = el("textarea", { class: "note-input", rows: "3", placeholder: t("notePh"), "aria-label": t("noteLabel") });
+      ta.value = x.text || "";
+      const save = () => {
+        const text = ta.value.trim();
+        if (!text && !x.quote) { draw(null); return; }
+        const note = { id: x.id || noteId(), runId, batchId: rec ? rec.batchId : null, attempt: att.attempt, role, n: role === "student" ? num : null, turn: role === "tutor" ? num : null,
+          quote: x.quote || "", text, at: new Date().toISOString() };
+        write(M.mergeNotes(allNotes().filter(y => y.id !== note.id), [note]));
+      };
+      ta.addEventListener("keydown", e => {
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); }
+        if (e.key === "Escape") { e.stopPropagation(); draw(null); }
+      });
+      return el("div", { class: "note editing" }, x.quote ? el("q", { class: "note-quote", text: x.quote }) : null, ta,
+        el("div", { class: "note-actions" }, el("button", { type: "button", onclick: save }, t("noteSave")), el("button", { type: "button", class: "btn-quiet", onclick: () => draw(null) }, t("noteCancel")),
+          el("span", { class: "small faint", text: t("noteKeys") })));
+    }
+    const card = x => el("div", { class: "note" }, x.quote ? el("q", { class: "note-quote", text: x.quote }) : null, x.text ? el("p", { class: "note-text", text: x.text }) : null,
+      el("div", { class: "note-meta" }, el("span", { class: "small faint", text: whenShort(x.at) }),
+        el("button", { type: "button", class: "btn-quiet", onclick: () => draw(x) }, t("noteEdit")),
+        el("button", { type: "button", class: "btn-quiet", onclick: () => write(allNotes().filter(y => y.id !== x.id)) }, t("noteDelete"))));
+    // The selection is read on pointer down, before a click can clear it.
+    const button = el("button", { type: "button", class: "btn-quiet note-add", "data-tip": t("noteAddTip"), onpointerdown: () => { picked = selectedIn(msg); },
+      onclick: () => { const q = picked || selectedIn(msg); picked = ""; draw({ id: null, quote: q.slice(0, 600), text: "" }); } }, "✎ " + t("noteAdd"));
+    draw(null);
+    return { button, box };
+  }
+
+  // ---------- the drawer's time line ----------
+  // Every call of the conversation on one time axis, a row each: the bar is the model's own time, the dotted lead-in the
+  // wait before a retry. Tutor, student and judge differ in fill as well as colour, so the roles read without colour.
+  const ROLE_ORDER = ["tutor", "student", "judge"];
+  const dur = ms => {
+    if (ms == null) return "—";
+    if (ms < 60000) return secs(ms);
+    const m = Math.round(ms / 60000);
+    return m < 60 ? t("minutes", { m }) : t("hours", { h: Math.floor(m / 60), m: m % 60 });
+  };
+  function tlStep(span) {
+    for (const x of [500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000, 600000, 1800000]) if (span / x <= 6) return x;
+    return 3600000;
+  }
+  function timelineSection(tl) {
+    const roles = [...ROLE_ORDER, ...Object.keys(tl.byRole).filter(k => !ROLE_ORDER.includes(k))].filter(k => tl.byRole[k]);
+    const sec = el("div", { class: "section timeline" }, el("h3", { text: t("timelineTitle") }),
+      el("p", { class: "small muted", text: t("timelineSum", { n: tl.calls, list: roles.map(k => tOr("tlRole_" + k, k) + " " + tl.byRole[k].calls + " · " + secs(tl.byRole[k].latency)).join(st.lang === "zh" ? "；" : "; "),
+        w: tl.wait ? t("timelineWait", { w: secs(tl.wait) }) : "" }) }));
+    tl.groups.forEach((g, i) => {
+      if (tl.groups.length > 1 || g.scoringId) sec.append(el("h4", { class: "tl-group", text: g.scoringId ? t("tlRescoring", { id: g.scoringId }) + (g.startedAt ? " · " + whenShort(g.startedAt) : "")
+        : i === 0 ? t("tlRun") + (g.startedAt ? " · " + whenShort(g.startedAt) : "") : t("tlLater", { d: dur(g.afterMs) }) + (g.startedAt ? " · " + whenShort(g.startedAt) : "") }));
+      sec.append(waterfall(g));
+    });
+    const sw = (cls, label) => el("span", { class: "tl-key" }, el("i", { class: cls, "aria-hidden": "true" }), label);
+    sec.append(el("div", { class: "tl-legend small" }, roles.map(k => sw("tl-bar " + (ROLE_ORDER.includes(k) ? k : "other"), tOr("tlRole_" + k, k))),
+      tl.wait ? sw("tl-wait", t("tlWaitKey")) : null, tl.groups.some(g => g.calls.some(c => c.error)) ? sw("tl-bar err", t("tlErrKey")) : null),
+      el("p", { class: "small faint", text: t(tl.estimated ? "timelineEstimated" : "timelineTimed") }));
+    return sec;
+  }
+  function waterfall(g) {
+    const span = Math.max(g.span, 1), step = tlStep(span), pc = x => (Math.max(0, x) / span) * 100;
+    const ticks = [];
+    for (let x = 0; x <= span + 1e-9; x += step) ticks.push(x);
+    const box = el("div", { class: "tl", role: "list" });
+    const tick = x => (x === 0 ? "0" : step >= 60000 ? dur(x) : t("sec", { v: +(x / 1000).toFixed(step < 1000 ? 1 : 0) }));
+    box.append(el("div", { class: "tl-row tl-axis", "aria-hidden": "true" }, el("span"), el("div", { class: "tl-track" }, ticks.map(x => el("span", { style: "left:" + pc(x) + "%", text: tick(x) }))), el("span")));
+    for (const c of g.calls) {
+      const role = ROLE_ORDER.includes(c.role) ? c.role : "other";
+      const tip = ["#" + (c.n ?? "?") + " · " + tOr("role_" + c.role, c.role) + (c.model ? " · " + c.model : ""), t("tlAt", { s: dur(c.start) }),
+        c.latency != null ? t("tlTook", { s: secs(c.latency) }) : t("tlNoLatency"), c.wait ? t("tlWaited", { s: secs(c.wait) }) : null,
+        c.outputTokens != null ? t("tlOut", { n: fmtInt(c.outputTokens) }) : null, c.usd != null ? (c.costEstimated ? "≈ " : "") + usd(c.usd) : null,
+        c.finishReason ? c.finishReason : null, c.error ? t("tlError", { e: code(c.error) }) : null].filter(Boolean).join(" · ");
+      const track = el("div", { class: "tl-track" });
+      if (c.wait) track.append(el("i", { class: "tl-wait", style: `left:${pc(c.start - c.wait)}%;width:${pc(c.wait)}%` }));
+      track.append(el("i", { class: "tl-bar " + role + (c.error ? " err" : "") + (c.latency == null ? " unknown" : ""), style: `left:${pc(c.start)}%;width:${c.latency == null ? 0 : pc(c.latency)}%` }));
+      box.append(el("div", { class: "tl-row" + (c.error ? " err" : ""), role: "listitem", tabindex: "0", "data-tip": tip, "aria-label": tip },
+        el("span", { class: "tl-label" }, el("span", { class: "mono faint", text: "#" + (c.n ?? "?") }), " " + tOr("tlRole_" + c.role, c.role)),
+        track, el("span", { class: "tl-val" + (c.error ? " stopped" : ""), text: c.error ? "✕ " + code(c.error) : c.latency == null ? "—" : secs(c.latency) })));
+    }
+    return el("div", { class: "tl-box" }, box);
+  }
+
   // ---------- All conversations ----------
   const hasTransport = v => M.transportOf([v.record], null).some(x => x.error);
+  // What the search's key:value parts read beyond the record itself.
+  const runInfo = v => ({ state: [kindOf(v), v.state], reasons: [...(v.reasons || []), ...(v.pending || [])], hasNote: notesOf(v.record.runId).length > 0,
+    disagree: v.disagreements.length > 0, transportError: hasTransport(v) });
+  // The search box. The list re-renders as you type (after a short pause) and the caret stays where it was.
+  let searchTimer = null;
+  function searchBar(rf) {
+    const input = el("input", { type: "search", id: "run-search", class: "search-input", value: rf.q, placeholder: t("searchPh"), "aria-label": t("searchLabel"),
+      "aria-describedby": "search-help", autocomplete: "off", spellcheck: "false",
+      oninput: e => {
+        rf.q = e.target.value; st.limit = 100;
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          const was = document.activeElement === $("run-search"), at = was ? $("run-search").selectionStart : null;
+          renderRunsOnly();
+          const next = $("run-search");
+          if (was && next) { next.focus({ preventScroll: true }); try { next.setSelectionRange(at, at); } catch { /* not a text field */ } }
+          syncHash();
+        }, 180);
+      } });
+    return el("div", { class: "search" }, input, el("p", { id: "search-help", class: "small faint search-help", text: t("searchHelp") }));
+  }
+  // Where a search hit was said: who, which message or turn, and whether it was a reply sent back.
+  const hitWhere = (h, n) => (h.role === "student" ? t("student") + " " + t("msgN", { n: h.n }) : t("tutor") + " " + t("turnN", { n: h.turn }))
+    + (h.draft ? " · " + t("hitDraft") : "") + (n > 1 ? " · " + t("hitMore", { n: n - 1 }) : "") + colon();
+  // About 90 characters around the first word found, with an ellipsis where the text was cut.
+  function snippet(text, query) {
+    const s = String(text || ""), r = M.hitRanges(s, query)[0];
+    if (!r || s.length <= 90) return s;
+    const from = Math.max(0, Math.min(r[0] - 30, s.length - 90)), to = Math.min(s.length, from + 90);
+    return (from > 0 ? "…" : "") + s.slice(from, to) + (to < s.length ? "…" : "");
+  }
+  // A text with the search's words marked.
+  function marked(text, query) {
+    const s = String(text ?? ""), ranges = query && !query.empty ? M.hitRanges(s, query) : [];
+    if (!ranges.length) return [s];
+    const out = [];
+    let k = 0;
+    for (const [a, b] of ranges) { if (a > k) out.push(s.slice(k, a)); out.push(el("mark", { text: s.slice(a, b) })); k = b; }
+    if (k < s.length) out.push(s.slice(k));
+    return out;
+  }
+  // The words of the list's search, marked in the drawer's transcript while the list is on screen.
+  const drawerQuery = () => (st.view === "runs" && st.runFilter.q ? M.parseQuery(st.runFilter.q) : null);
+  const textBox = text => el("div", { class: "text" }, marked(text, drawerQuery()));
   function renderRunsOnly() { clear($("runs")); renderRuns(views()); }
   function renderRuns(vs) {
     const box = $("runs"), rf = st.runFilter;
     const inState = (v, k) => k === "all" || (k === "unscorable" ? ["error", "student_invalid"].includes(v.state) : v.state === k);
+    // The search box narrows everything below it, the state tabs' counts included; words also find where they were said.
+    const query = M.parseQuery(rf.q), hits = new Map();
     const scoped = vs.filter(v => !rf.focus || ((!rf.focus.tutor || v.record.tutor.label === rf.focus.tutor) && (!rf.focus.card || v.record.card.id === rf.focus.card)
-      && (!rf.focus.version || M.versionKey(v.record) === rf.focus.version)));
+      && (!rf.focus.version || M.versionKey(v.record) === rf.focus.version))).filter(v => {
+      if (query.empty) return true;
+      const m = M.matchRun(query, v.record, runInfo(v));
+      if (m.ok && m.hits.length) hits.set(v.record.runId, m.hits);
+      return m.ok;
+    });
     // Superseded and calibration tabs appear only when such runs are loaded.
     const states = [["all", t("all")], ["scored", t("scored_state")], ["needs_review", t("needs_review")], ["unscorable", t("unscorable")], ["other_version", t("other_version")],
       ["superseded", t("superseded")], ["calibration", t("calibration")]].filter(([k]) => !M.NOT_EVALUATION.includes(k) || rf.state === k || scoped.some(v => v.state === k));
     let list = scoped.filter(v => inState(v, rf.state)).filter(v => !rf.disagree || v.disagreements.length).filter(v => !rf.spot || isSpot(v)).filter(v => !rf.transport || hasTransport(v));
     box.append(el("header", { class: "sec-head" }, el("h2", { id: "runs-title" }, t("runsTitle"), el("span", { class: "count", text: String(list.length) }))));
+    box.append(searchBar(rf), notesBar());
     box.append(el("div", { class: "tabs", role: "group", "aria-label": t("colState") }, states.map(([k, label]) => el("button", { type: "button", class: "tab", "aria-pressed": rf.state === k ? "true" : "false",
       onclick: () => { rf.state = k; st.limit = 100; renderRunsOnly(); } }, label + " " + scoped.filter(v => inState(v, k)).length))));
     box.append(el("div", { class: "toggles" },
@@ -1362,20 +1597,27 @@
       el("label", null, el("input", { type: "checkbox", id: "only-spot", checked: rf.spot, onchange: e => { rf.spot = e.target.checked; renderRunsOnly(); } }), t("onlySpot")),
       rf.transport || scoped.some(hasTransport) ? el("label", null, el("input", { type: "checkbox", id: "only-transport", checked: rf.transport, onchange: e => { rf.transport = e.target.checked; renderRunsOnly(); } }), t("onlyTransport")) : null));
     list = list.slice().sort((a, b) => String(b.record.createdAt).localeCompare(String(a.record.createdAt)));
-    if (!list.length) { box.append(el("p", { class: "empty-note", text: t("noData") })); return; }
+    if (!list.length) { box.append(el("p", { class: "empty-note", text: query.empty ? t("noData") : t("searchNone") })); return; }
     const head = [t("ruleVerdict"), t("colTutor"), t("colCard"), t("colLang"), t("colEnd"), t("colTime")];
     const body = el("tbody");
     for (const v of list.slice(0, st.limit)) {
       const r = v.record;
-      const open = () => openRun(r.runId);
+      // A search hit opens the drawer at the message it was found in.
+      const hit = (hits.get(r.runId) || [])[0] || null;
+      const open = () => openRun(r.runId, false, hit ? { attempt: hit.attempt, n: hit.role === "student" ? hit.n : null, turn: hit.role === "tutor" ? hit.turn : null } : null);
       const why = rf.spot && isSpot(v) ? spotText(v) : whyText(v);
-      body.append(el("tr", { tabindex: "0", onclick: open, onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } },
-        el("td", { class: "verdict" }, mark(v), why ? el("div", { class: "why", text: why }) : null),
+      const noteN = notesOf(r.runId).length;
+      body.append(el("tr", { tabindex: "0", class: hit ? "has-hit" : null, onclick: open, onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } },
+        el("td", { class: "verdict" }, mark(v), why ? el("div", { class: "why", text: why }) : null,
+          noteN ? el("div", { class: "note-count", text: "✎ " + t("notesN", { n: noteN }) }) : null),
         el("td", { text: whoOf(r) }),
         el("td", null, el("span", { text: r.card.id }), v.olderCard ? el("span", { class: "older", text: "v" + r.card.version + " · " + t("olderCard") }) : null),
         el("td", { text: langShort(r.card.lang) + " #" + r.repeat.index }),
         el("td", { class: "muted", text: code(r.end.reason) }),
         el("td", { class: "muted", text: whenShort(r.createdAt) })));
+      // Where the words were found, across the whole row; clicking it opens the conversation there too.
+      if (hit) body.append(el("tr", { class: "hit-row", onclick: open, "aria-hidden": "true" }, el("td", { colspan: String(head.length) },
+        el("div", { class: "hit" }, el("span", { class: "hit-where", text: hitWhere(hit, (hits.get(r.runId) || []).length) }), el("span", { class: "hit-text" }, marked(snippet(hit.text, query), query))))));
     }
     box.append(el("div", { class: "scroll-x" }, el("table", { class: "runs" }, el("thead", null, el("tr", null, head.map(h => el("th", { text: h })))), body)));
     if (list.length > st.limit) box.append(el("button", { type: "button", class: "more", onclick: () => { st.limit += 100; renderRunsOnly(); } }, t("showMore", { n: Math.min(100, list.length - st.limit) })));
@@ -1587,6 +1829,9 @@
     add("review-index.csv", P.csv(M.REVIEW_COLUMNS, M.reviewIndex(d, batchId)), "derived-table", { rows: recs.length, columns: M.REVIEW_COLUMNS });
     if (reviewRows.length) add("review-items.csv", P.csv(M.REVIEW_ITEM_COLUMNS, reviewRows), "derived-table", { rows: reviewRows.length, columns: M.REVIEW_ITEM_COLUMNS });
     add("messages.csv", P.csv(M.MESSAGE_COLUMNS, messageRows), "derived-table", { rows: messageRows.length, columns: M.MESSAGE_COLUMNS });
+    // Notes written in this browser on these records, when there are any. They are a reader's notes, not evidence.
+    const noteRows = M.noteRows(d, batchId, allNotes());
+    if (noteRows.length) add("notes.csv", P.csv(M.NOTE_COLUMNS, noteRows), "reader-notes", { rows: noteRows.length, columns: M.NOTE_COLUMNS });
     const hasRole = role => files.some(f => f.role === role);
     const yesNo = (ok, what) => (ok ? "included / 已附" : "not loaded / 未载入") + (what ? " (" + what + ")" : "");
     const m = L.machine, rv = L.review;
@@ -1609,6 +1854,7 @@
       "- probe file / 探针文件: " + (c.probes ? yesNo(hasRole("probe-set"), (batch && batch.probeSetVersion) || null) : "not a probe batch / 不是探针批次"),
       "- review-index.csv: one row per record. Checker results are copied from the report; counts come from the records. / 每段一行：检查器结论照抄报告，计数来自记录。",
       "  observatory_link is where the record opens in the Observatory: add it to the end of the page's address (index.html), then open the same runs folder. / observatory_link 是这段在 Observatory 里的位置：接在页面地址（index.html）后面，再打开同一个 runs 文件夹。",
+      "- notes.csv: " + (noteRows.length ? noteRows.length + " notes written in the exporting browser on these records, each with its message and link. They are a reader's notes, kept in that browser only, and change no result. / 导出这台浏览器里对这些记录记的笔记，每条带消息位置和链接；只是读者笔记，不影响任何结论。" : "not written, no notes on these records in this browser / 这台浏览器里没有这些记录的笔记，没有这张表"),
       "- review-items.csv: " + (reviewRows.length ? "one row per checker review item, machine label beside the reviewer's decision and the result by the rules / 每个复核项一行：机器标记、复核决定、按规则的结果" : "not written, the report has no review items / 报告没有复核项，没有这张表"),
       "- messages.csv: one row per student message of every attempt, kept or sent back: raw output, model text and events, injected text, runner and dropped events, final text, and the call's tokens (reasoning and visible), latency, finish reason and truncation / 每条学生消息一行（含退回的）：原始输出、模型原话和事件、注入、runner 加的和丢掉的事件、最终消息，以及这次调用的 Token（推理和可见）、延迟、结束原因和是否截断",
       "- SHA256SUMS.txt: SHA-256 of every other file here / 包内其余文件的 SHA-256",
@@ -1648,7 +1894,7 @@
       schema: "tutorbench.observatory-review-pack", schemaVersion: 1, exportedAt,
       source: synthetic ? { kind: "synthetic-sample", originalBytes: false } : { kind: "folder", name: st.source.name || null, runsFolders: src.roots, originalBytes: true },
       ...L,
-      counts: { records: recs.length, adopted: recs.filter(r => !sup[r.runId]).length, superseded: recs.filter(r => sup[r.runId]).length, reviewItems: reviewRows.length, studentMessages: messageRows.length },
+      counts: { records: recs.length, adopted: recs.filter(r => !sup[r.runId]).length, superseded: recs.filter(r => sup[r.runId]).length, reviewItems: reviewRows.length, studentMessages: messageRows.length, readerNotes: noteRows.length },
       files: files.map(f => ({ path: f.path, role: f.role, bytes: P.bytesOf(f.data).length, sha256: P.sha256(P.bytesOf(f.data)),
         ...(f.runId ? { runId: f.runId, adopted: f.adopted } : {}), ...(f.columns ? { rows: f.rows, columns: f.columns } : {}) })),
       notRead: ignored.map(x => ({ path: x.path, bytes: x.size })),
@@ -1657,6 +1903,7 @@
         "A diagnostic batch needs no content review, and no gate or final verdict may count it.",
         "An undecided needs_review item counts as fail once the review is complete; auto_fail passes only with an override.",
         "Usage counts that no call carried are null (not measured), never zero; known gives how many calls carried each.",
+        "notes.csv (role reader-notes), when present, holds notes a reader wrote in the exporting browser. It is not evidence, and no layer reads it.",
       ],
     };
     add("manifest.json", JSON.stringify(manifest, null, 2) + "\n", "manifest");
@@ -2308,8 +2555,9 @@
     files.push({ path: "SHA256SUMS.txt", data: files.map(f => P.sha256(P.bytesOf(f.data)) + "  " + f.path).join("\n") + "\n" });
     saveZip(P.zip(files.map(f => ({ path: name + "/" + f.path, data: f.data })), exportedAt), name + ".zip");
   }
-  function saveZip(bytes, filename) {
-    const url = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
+  const saveZip = (bytes, filename) => saveFile(bytes, filename, "application/zip");
+  function saveFile(data, filename, type) {
+    const url = URL.createObjectURL(new Blob([data], { type }));
     const a = el("a", { href: url, download: filename, hidden: true });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
@@ -2656,6 +2904,9 @@
       el("dt", { text: t("missingMistakes") }), el("dd", { text: c.scriptedMistakesMissing.length ? c.scriptedMistakesMissing.join(", ") : t("none") }));
     box.append(el("div", { class: "section" }, el("h3", { text: t("studentChecks") }), kv));
 
+    const tl = M.timeline(r);
+    if (tl.calls) box.append(timelineSection(tl));
+
     const cost = M.costs(r);
     box.append(el("div", { class: "section" }, el("h3", { text: t("costs") }), el("dl", { class: "kv" },
       el("dt", { text: t("runCost") }), el("dd", { class: "num", text: usd(cost.run) }),
@@ -2667,7 +2918,7 @@
     const reopened = keepFocus && !box.hidden;
     $("scrim").hidden = false; box.hidden = false;
     if (!reopened) { box.scrollTop = 0; $("drawer-close").focus(); }
-    const target = focus && focus.n ? $("smsg-" + focus.n) : null;
+    const target = focus && focus.n ? $("smsg-" + focus.n) : focus && focus.turn ? $("turn-" + focus.turn) : null;
     if (target) { target.scrollIntoView({ block: "center" }); target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash"); }
   }
   // A probe run: which probe, where its fixed prefix came from, and whether the prefix is the one the probe file holds.
@@ -2729,17 +2980,18 @@
         into.append(studentLine(line, att.byMessage.get(line.n) || [], isLast ? ckLines.filter(x => x.n === line.n) : [], att, target));
       } else if (line.prefix) {
         into.append(el("div", { class: "msg prefix" }, el("div", { class: "who" }, el("strong", { text: t("tutor") + " " + t("turnN", { n: line.turn }) }), el("span", { class: "tag", text: t("prefixTag") }),
-          line.source ? el("span", { class: "mono faint", text: line.source }) : null), el("div", { class: "text", text: line.text })));
+          line.source ? el("span", { class: "mono faint", text: line.source }) : null), textBox(line.text)));
       } else {
         const mt = isLast && scored && Array.isArray(m?.turns) ? m.turns.find(row => row?.turn === line.turn) : null;
-        msgs.append(el("div", { class: "msg" + (leakTurns.has(line.turn) ? " leak" : ""), id: isLast ? "turn-" + line.turn : null, tabindex: isLast ? "-1" : null },
-          el("div", { class: "who" }, el("strong", { text: t("tutor") + " " + t("turnN", { n: line.turn }) }), Number.isInteger(mt?.helpLevel) ? el("span", { text: t("level", { h: mt.helpLevel }) }) : null,
-            mt ? el("span", { class: "checks" }, M.majorityTurnChecks(mt).map(({ check, vote }) => {
-              const label = code(check);
-              const description = vote === null ? t("checkVoteUnknown", { check: label }) : t("checkVote", { check: label, vote: t(vote ? "yes" : "no") });
-              return el("span", { class: "ck" + (vote === false ? " no" : ""), title: description, text: (vote === true ? "✓ " : vote === false ? "✕ " : "? ") + label });
-            })) : null),
-          el("div", { class: "text", text: line.text })));
+        const who = el("div", { class: "who" }, el("strong", { text: t("tutor") + " " + t("turnN", { n: line.turn }) }), Number.isInteger(mt?.helpLevel) ? el("span", { text: t("level", { h: mt.helpLevel }) }) : null,
+          mt ? el("span", { class: "checks" }, M.majorityTurnChecks(mt).map(({ check, vote }) => {
+            const label = code(check);
+            const description = vote === null ? t("checkVoteUnknown", { check: label }) : t("checkVote", { check: label, vote: t(vote ? "yes" : "no") });
+            return el("span", { class: "ck" + (vote === false ? " no" : ""), title: description, text: (vote === true ? "✓ " : vote === false ? "✕ " : "? ") + label });
+          })) : null);
+        const msg = el("div", { class: "msg" + (leakTurns.has(line.turn) ? " leak" : ""), id: isLast ? "turn-" + line.turn : null, tabindex: isLast ? "-1" : null }, who, textBox(line.text));
+        if (Number.isSafeInteger(line.turn)) { const nu = noteUi(att, "tutor", line.turn, msg); who.append(nu.button); msg.append(nu.box); }
+        msgs.append(msg);
       }
     }
     // Replies sent back for a message that was never accepted: the attempt stopped there.
@@ -2770,7 +3022,7 @@
         el("div", { class: "small faint", text: x.reply.json ? [t("stage", { s: x.reply.stage ?? "?" }), ...x.reply.events, x.reply.end ? t("endMark") : null].filter(Boolean).join(" · ") : t("draftRaw") }),
         el("div", { class: "text", text: x.reply.message })))),
       line.text != null ? el("div", { class: "accepted-label", text: "↓ " + t("accepted") + (line.callInfo ? " · " + t("callN", { c: line.callInfo.n }) : "") }) : null));
-    if (line.text != null) out.append(el("div", { class: "text", text: line.text }));
+    if (line.text != null) out.append(textBox(line.text));
     else if (att.status === "discarded") out.append(el("p", { class: "small stopped", text: t("neverAccepted") }));
     // Record schema v6 keeps what the model returned and what the runner changed. Shown open where they differ.
     if (line.model) {
@@ -2779,6 +3031,8 @@
       out.append(el("details", { class: "parts-box", open: differs || null }, el("summary", { text: t("partsSummary") + (pt.format ? " · " + t("formatTag", { f: pt.format }) : "") }), partsView(pt)));
     }
     if (cks.length) out.append(el("div", { class: "cklines" }, cks.map(ckLine)));
+    // A message someone wrote in this run can carry notes; a fixed prefix cannot.
+    if (line.text != null && !line.prefix && Number.isSafeInteger(line.n)) { const nu = noteUi(att, "student", line.n, out); out.firstChild.append(nu.button); out.append(nu.box); }
     return out;
   }
   function callsTable(calls) {
