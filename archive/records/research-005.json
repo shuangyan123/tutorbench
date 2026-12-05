@@ -1,0 +1,236 @@
+{
+  "id": "RESEARCH-005",
+  "type": "research",
+  "title": {
+    "en": "Reuse Math-Verify before rebuilding a parser",
+    "zh": "先复用 Math-Verify，再考虑自建解析器"
+  },
+  "shelves": [
+    "eval"
+  ],
+  "issued": "2026-12-05",
+  "since": "2026-11-04",
+  "line": {
+    "en": "Concluded · two Windows results invalidated and kept (#341–#343)",
+    "zh": "已结题 · 两次 Windows 结果作废并保留（#341–#343）"
+  },
+  "status": {
+    "research": {
+      "value": "concluded",
+      "note": {
+        "en": "for the reuse decision; no accuracy claim",
+        "zh": "限于“是否复用”的决定；不涉及准确率主张"
+      }
+    },
+    "evidence": {
+      "value": "exploratory",
+      "basis": [
+        "real-model"
+      ],
+      "note": {
+        "en": "two saved replies to one problem",
+        "zh": "同一道题的两份已保存回复"
+      }
+    },
+    "engineering": {
+      "value": "experimental",
+      "note": {
+        "en": "a research-only baseline; the core verifier and its dependencies are unchanged",
+        "zh": "仅供研究的基线；核心验证器及其依赖未改"
+      }
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "On November 4, 2026 two real model replies to the same probability problem, one with thinking disabled and one with high thinking, gave the exact correct result, 671/216, but our scalar extractor abstained on both: the final line was a boxed equation with an approximation. Instead of writing a second LaTeX parser, the open-source Math-Verify 0.9.0 was pinned as an offline research baseline. Its first two Windows runs returned nothing because of a multiprocessing problem already reported upstream; both results were invalidated, kept and explained, and the parser was moved into a worker of its own. The corrected run then read `E[X]` as `e*x`, so a narrow adapter now passes Math-Verify only the right-hand side of one boxed answer bound to `E[X]`. Our own typed verifier still makes the decision.",
+    "zh": "2026 年 11 月 4 日，两份针对同一道概率题的真实模型回复（一份关闭思考、一份高强度思考）都给出了完全正确的结果 671/216，但我们的标量提取器对两者都放弃了判断：最后一行是一个带近似值的方框等式。我们没有另写一个 LaTeX 解析器，而是把开源的 Math-Verify 0.9.0 固定为离线研究基线。它在 Windows 上的头两次运行什么也没返回，原因是上游早已报告过的多进程问题；两次结果均作废、留档并写明原因，解析器被移入独立的工作进程。修正后的运行又把 `E[X]` 读成了 `e*x`，于是一个范围很窄的适配器只把绑定 `E[X]` 的唯一方框答案的右侧交给 Math-Verify。最终判断仍由我们自己的类型化验证器作出。"
+  },
+  "sections": [
+    {
+      "id": "route",
+      "title": {
+        "en": "From finding to change",
+        "zh": "从发现到改动"
+      },
+      "blocks": [
+        {
+          "kind": "route",
+          "steps": [
+            {
+              "step": "discovery",
+              "text": {
+                "en": "A real paired smoke run: both replies correct, both abstained by our extractor.",
+                "zh": "一次真实的成对冒烟运行：两份回复都正确，却都被我们的提取器放弃判断。"
+              }
+            },
+            {
+              "step": "verification",
+              "text": {
+                "en": "The two saved replies were replayed offline, with their request hashes, response IDs and raw outputs preserved; no new model calls.",
+                "zh": "两份已保存回复离线重放，请求哈希、响应 ID 与原始输出均保留；没有新的模型调用。"
+              }
+            },
+            {
+              "step": "audit",
+              "text": {
+                "en": "An existing tool, Math-Verify, already parses LaTeX, equations and sets; its Windows problem was already reported upstream ([issue #79](https://github.com/huggingface/Math-Verify/issues/79)).",
+                "zh": "已有工具 Math-Verify 早已支持 LaTeX、等式与集合解析；它的 Windows 问题上游早有报告（[issue #79](https://github.com/huggingface/Math-Verify/issues/79)）。"
+              }
+            },
+            {
+              "step": "gaps",
+              "text": {
+                "en": "The failure was the meaning of the equation’s target, not the lack of a parser.",
+                "zh": "失败的原因是等式目标的语义，而不是缺少解析器。"
+              }
+            },
+            {
+              "step": "experiment",
+              "text": {
+                "en": "Replays before and after isolating the parser; the first two Windows results were invalidated and kept.",
+                "zh": "隔离解析器前后的重放对照；头两次 Windows 结果作废并留档。"
+              }
+            },
+            {
+              "step": "change",
+              "text": {
+                "en": "A research-only adapter for one boxed `E[X]` answer; anything else abstains.",
+                "zh": "只针对唯一方框 `E[X]` 答案的研究用适配器；其他情况一律放弃判断。"
+              }
+            },
+            {
+              "step": "review",
+              "gap": {
+                "en": "Any false-positive or false-negative claim needs independent mathematical review; none has been done.",
+                "zh": "任何误判或漏判的主张都需要独立的数学复核；尚未进行。"
+              }
+            },
+            {
+              "step": "archive",
+              "text": {
+                "en": "This record.",
+                "zh": "即本条档案。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bounds",
+      "title": {
+        "en": "Evidence boundary",
+        "zh": "证据边界"
+      },
+      "blocks": [
+        {
+          "kind": "bounds",
+          "supports": [
+            {
+              "en": "Math-Verify 0.9.0, isolated in its own worker, can be reused offline as a research baseline for one boxed `E[X]` answer.",
+              "zh": "隔离在独立进程中的 Math-Verify 0.9.0，可以作为针对唯一方框 `E[X]` 答案的离线研究基线复用。"
+            },
+            {
+              "en": "The first two Windows results were tool failures, not extraction failures.",
+              "zh": "头两次 Windows 结果是工具故障，不是提取失败。"
+            }
+          ],
+          "doesNot": [
+            {
+              "en": "Any accuracy figure for Math-Verify or for our extractor.",
+              "zh": "Math-Verify 或我们提取器的任何准确率数字。"
+            },
+            {
+              "en": "Any effect of thinking mode on accuracy: one correct pair cannot show it.",
+              "zh": "思考模式对准确率的任何影响：一对正确答案无法说明。"
+            },
+            {
+              "en": "The correctness of intermediate steps, or other kinds of answer: probability expressions, other statistics, complex LaTeX, proofs.",
+              "zh": "中间步骤的正确性，或其他类型的答案：概率表达式、其他统计量、复杂 LaTeX、证明。"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Stage II: offline comparison with Math-Verify",
+        "zh": "第二阶段：与 Math-Verify 的离线比较"
+      },
+      "ref": "repo:docs/research/math-verify-baseline-stage-ii.md"
+    },
+    {
+      "kind": "pr",
+      "label": {
+        "en": "#341 Reuse Math-Verify as an offline baseline for Stage II answer extraction",
+        "zh": "#341 复用 Math-Verify 作为第二阶段答案提取的离线基线"
+      },
+      "ref": "pr:341",
+      "date": "2026-11-04"
+    },
+    {
+      "kind": "pr",
+      "label": {
+        "en": "#342 Fix: Math-Verify Windows timeout silently empties real answer extraction",
+        "zh": "#342 修复：Math-Verify 的 Windows 超时会悄悄清空真实答案提取"
+      },
+      "ref": "pr:342",
+      "date": "2026-11-04"
+    },
+    {
+      "kind": "pr",
+      "label": {
+        "en": "#343 Preserve `E[X]` semantics when reusing Math-Verify for natural boxed answers",
+        "zh": "#343 复用 Math-Verify 处理自然方框答案时保留 `E[X]` 语义"
+      },
+      "ref": "pr:343",
+      "date": "2026-11-05"
+    },
+    {
+      "kind": "external",
+      "label": {
+        "en": "Math-Verify issue #79 (upstream)",
+        "zh": "Math-Verify issue #79（上游）"
+      },
+      "ref": "https://github.com/huggingface/Math-Verify/issues/79"
+    }
+  ],
+  "related": [
+    "QUESTION-004"
+  ],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-11-04",
+      "event": "corrected",
+      "note": {
+        "en": "Two Windows results invalidated and kept, with the reason ([#342](pr:342)).",
+        "zh": "两次 Windows 结果作废并留档，写明原因（[#342](pr:342)）。"
+      }
+    },
+    {
+      "date": "2026-11-05",
+      "event": "engineering-completed",
+      "note": {
+        "en": "`E[X]` adapter merged ([#343](pr:343)).",
+        "zh": "`E[X]` 适配器合并（[#343](pr:343)）。"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Brought into the Archive from the sources below; nothing new asserted. Not public.",
+        "zh": "依据下列来源补录进档案馆；未提出任何新主张。尚未公开。"
+      }
+    }
+  ],
+  "publication": {
+    "public": false
+  }
+}

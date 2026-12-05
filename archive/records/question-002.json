@@ -1,0 +1,73 @@
+{
+  "id": "QUESTION-002",
+  "type": "question",
+  "title": {
+    "en": "Do judges from different model families share the same errors?",
+    "zh": "不同模型家族的评审会犯同样的错吗？"
+  },
+  "shelves": [
+    "eval"
+  ],
+  "issued": "2026-12-05",
+  "line": {
+    "en": "Active as RESEARCH-002 · record to be added",
+    "zh": "已立为 RESEARCH-002 · 待补记录"
+  },
+  "status": {
+    "research": {
+      "value": "active"
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": []
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "Repeated calls on identical input already disagreed with themselves ([RESEARCH-004](record:RESEARCH-004)); the Observatory now reports κ for every judge pair ([#448](pr:448)). Deviation from a developer reference is not yet a proven error.",
+    "zh": "同一输入的重复调用曾得出不同结果（[RESEARCH-004](record:RESEARCH-004)）；观测台现已给出每对评审的 κ（[#448](pr:448)）。偏离开发者参考，尚不等于已证实的错误。"
+  },
+  "sources": [
+    {
+      "kind": "pr",
+      "label": {
+        "en": "#448 Observatory links, agreement stats and a Compare regression filter",
+        "zh": "#448 观测台链接、一致性统计与比较回归筛选"
+      },
+      "ref": "pr:448",
+      "date": "2026-12-04"
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Judge candidate comparison",
+        "zh": "评审候选比较"
+      },
+      "ref": "repo:docs/judge-candidate-comparison.md"
+    }
+  ],
+  "related": [
+    "RESEARCH-002",
+    "RESEARCH-004",
+    "QUESTION-001"
+  ],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Question drafted against the repository; listing it promises nothing. Not public.",
+        "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
+      }
+    }
+  ],
+  "publication": {
+    "public": false
+  }
+}

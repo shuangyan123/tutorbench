@@ -103,8 +103,9 @@ test("website build publishes the Teachometry blog index and essays", async () =
       siteUrl: "https://teachometry.com",
     });
 
-    // Blog pages are editorial surfaces layered onto the current benchmark route count.
-    assert.equal(routeCount, 66);
+    // Blog pages are editorial surfaces layered onto the current benchmark route count (the four Archive
+    // pages included; each research or thought record the founder makes public adds one more).
+    assert.equal(routeCount, 70);
 
     const indexHtml = await readFile(join(outputDirectory, "blog", "index.html"), "utf8");
     const learningFailureHtml = await readFile(

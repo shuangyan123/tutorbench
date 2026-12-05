@@ -1,0 +1,61 @@
+{
+  "id": "QUESTION-011",
+  "type": "question",
+  "title": {
+    "en": "Can good one-to-one teaching cost less without teaching less?",
+    "zh": "优质一对一教学能否更便宜而不打折？"
+  },
+  "shelves": [
+    "society"
+  ],
+  "issued": "2026-12-05",
+  "line": {
+    "en": "Charter value · not started as research",
+    "zh": "宪章价值 · 尚未立项研究"
+  },
+  "status": {
+    "research": {
+      "value": "not-started"
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": []
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "[Charter II](site:charter/#accessibility) commits Teachometry to lowering the cost of access to high-quality education; [G02](repo:docs/research/pedagogical-principles/goal-aligned-education-and-ai-assistance-v0.1.md) says cost must be compared at a fixed, measured learning target. Nothing has been measured.",
+    "zh": "[宪章第二节](site:charter/#accessibility)承诺降低优质教育的获取成本；[G02](repo:docs/research/pedagogical-principles/goal-aligned-education-and-ai-assistance-v0.1.md) 规定成本须在固定且经测量的学习目标下比较。尚无任何测量。"
+  },
+  "sources": [
+    {
+      "kind": "charter",
+      "label": {
+        "en": "Charter II, Access to Education",
+        "zh": "宪章第二节 · 教育可及性"
+      },
+      "ref": "site:charter/#accessibility",
+      "date": "2026-12-01"
+    }
+  ],
+  "related": [],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Question drafted against the repository; listing it promises nothing. Not public.",
+        "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
+      }
+    }
+  ],
+  "publication": {
+    "public": false
+  }
+}

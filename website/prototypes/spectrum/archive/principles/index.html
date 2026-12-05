@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Principles and methods — Teachometry Archive</title>
+<meta name="description" content="Where each principle Teachometry works by is written down, in the Charter, in repository rules or only in practice, quoted rather than restated.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../assets/logo/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../assets/logo/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../../assets/logo/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="../../assets/logo/apple-touch-icon.png">
+<link rel="stylesheet" href="../../fonts.css" media="print" data-fonts>
+<noscript><link rel="stylesheet" href="../../fonts.css"></noscript>
+<link rel="stylesheet" href="../../spectrum.css">
+<link rel="stylesheet" href="../../journal.css">
+<link rel="stylesheet" href="../../archive.css">
+<script>
+  // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
+  // the site's fonts are fetched right after that first paint, so a slow connection never waits for
+  // text. Once the fonts are cached the next pages ask for them up front, as an ordinary stylesheet.
+  (function () {
+    var link = document.querySelector("link[data-fonts]");
+    if (!link) return;
+    var KEY = "teachometry-fonts";
+    var done = false;
+    function use() {
+      if (done) return;
+      done = true;
+      link.media = "all";
+      if (!document.fonts || !document.fonts.ready) return;
+      var slow = false;
+      document.fonts.ready.then(function () {
+        if (slow) return;
+        try { window.localStorage.setItem(KEY, "1"); } catch (e) { /* storage is optional */ }
+      });
+      // A font that arrives late would change the text under a reader who is already reading. On a
+      // slow connection (a face still on its way two seconds after it was asked for) the faces that
+      // have not arrived are dropped for this page: the text keeps the reader's own font from
+      // first paint to last, and nothing is swapped late. The next page tries again.
+      var asked = [], since = [];
+      function faces() { var list = []; document.fonts.forEach(function (f) { list.push(f); }); return list; }
+      function plain(name) { return String(name).replace(/["']/g, "").trim(); }
+      // asked for and not here yet: Safari reports such a face as "error" until it arrives
+      function waiting(f) { return f.status === "loading" || f.status === "error"; }
+      var watch = window.setInterval(function () {
+        faces().forEach(function (f) { if (waiting(f) && asked.indexOf(f) < 0) { asked.push(f); since.push(Date.now()); } });
+      }, 250);
+      window.setTimeout(function () {
+        window.clearInterval(watch);
+        var now = Date.now(), sheet = null;
+        try { sheet = link.sheet && link.sheet.cssRules ? link.sheet : null; } catch (e) { /* not readable */ }
+        var late = asked.some(function (f, i) { return waiting(f) && now - since[i] >= 2000; });
+        if (sheet && !late) return;
+        slow = true;
+        try { window.localStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
+        if (!sheet) { link.media = "print"; return; }   // not even the list of fonts has arrived
+        // the page's faces are listed in the order of the @font-face rules in fonts.css
+        var all = faces(), rules = sheet.cssRules, i;
+        if (all.length !== rules.length) return;
+        for (i = 0; i < rules.length; i++) if (!rules[i].style || plain(rules[i].style.getPropertyValue("font-family")) !== plain(all[i].family)) return;
+        for (i = rules.length - 1; i >= 0; i--) if (all[i].status !== "loaded") sheet.deleteRule(i);
+      }, 3400);
+    }
+    var cached = null;
+    try { cached = window.localStorage.getItem(KEY); } catch (e) { /* storage is optional */ }
+    var paint = window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
+      PerformanceObserver.supportedEntryTypes.indexOf("paint") >= 0;
+    if (cached || !paint) { use(); return; }
+    var observer = new PerformanceObserver(function (list) {
+      if (list.getEntriesByName("first-contentful-paint").length) { observer.disconnect(); use(); }
+    });
+    observer.observe({ type: "paint", buffered: true });
+    // a page opened in a background tab does not paint until it is shown
+    window.setTimeout(function () { if (document.visibilityState === "visible") use(); }, 3000);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") window.setTimeout(use, 3000); });
+  })();
+</script>
+<script>
+  // 在首帧前决定语言，避免闪烁。?lang=zh / ?lang=en 优先，其次浏览器语言。
+  (function () {
+    function otherLanguagePath(root) {
+      // published site: /…/page/ in English, /…/zh-cn/page/ in Chinese; data-route-depth is how many
+      // folders the page sits below the site root, so the other address is built from this URL alone
+      var depth = parseInt(root.getAttribute("data-route-depth") || "", 10);
+      var lang = root.getAttribute("data-route-lang");
+      if (isNaN(depth) || depth < 0 || (lang !== "en" && lang !== "zh")) return null;
+      var parts = location.pathname.replace(/[^/]*$/, "").split("/").filter(Boolean);
+      var cut = parts.length - depth - (lang === "zh" ? 1 : 0);
+      if (cut < 0 || (lang === "zh" && parts[cut] !== "zh-cn")) return null;
+      var rest = depth ? parts.slice(parts.length - depth) : [];
+      var path = parts.slice(0, cut).concat(lang === "en" ? ["zh-cn"] : [], rest);
+      return "/" + path.join("/") + (path.length ? "/" : "");
+    }
+
+    var root = document.documentElement;
+    // which language the reader wants: ?lang= first, then the choice they made on the toggle, then the browser
+    var q = new URLSearchParams(location.search).get("lang");
+    var saved = null;
+    try { saved = window.localStorage.getItem("teachometry-lang"); } catch (e) { /* storage is optional */ }
+    var browser = ((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase();
+    // the 404 page answers at any address: under /zh-cn/ it answers in Chinese
+    var lost = !root.getAttribute("data-route-lang") && /\/zh-cn(\/|$)/.test(location.pathname);
+    var wantZh = q ? q.indexOf("zh") === 0 : lost ? true : saved ? saved === "zh" : browser.indexOf("zh") === 0;
+    // the published site has one URL per language (/zh-cn/...): the build marks each page with
+    // data-route-lang and data-route-depth; a Chinese reader landing on an English URL is sent across
+    var fixed = root.getAttribute("data-route-lang");
+    var other = fixed === "en" && wantZh ? otherLanguagePath(root) : null;
+    // the reader keeps the place they were sent to: the #anchor and any ?query go across as well
+    if (other) location.replace(location.origin + other + location.search + location.hash);
+    var zh = fixed ? fixed === "zh" : wantZh;
+    root.setAttribute("data-lang", zh ? "zh" : "en");
+    root.lang = zh ? "zh-CN" : "en";
+    if (new URLSearchParams(location.search).get("motion") === "reduce") root.setAttribute("data-motion", "reduce");
+    // display face: high-contrast didone (stand-in for Kessler) by default; ?display=grotesk for the Swiss version
+    var qs = new URLSearchParams(location.search);
+    root.setAttribute("data-display", qs.get("display") === "grotesk" ? "grotesk" : "didone");
+    // serif for the display headings: cormorant (default, chosen 2026-10-23) / bodoni / instrument
+    // (?serif=… or #bodoni / #instrument, since the hosted preview passes only a plain hash)
+    function serif() {
+      var v = qs.get("serif") || location.hash.slice(1);
+      root.setAttribute("data-serif", /^(bodoni|instrument)$/.test(v) ? v : "cormorant");
+    }
+    serif();
+    window.addEventListener("hashchange", serif);
+    if (location.hash === "#beads") root.classList.add("beads");
+  })();
+</script>
+</head>
+<body>
+<a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
+
+<header class="bar" data-bar>
+  <a class="wordmark" href="../../index.html"><img src="../../assets/logo/teachometry-wordmark.svg" alt="Teachometry" width="460" height="106" fetchpriority="high"></a>
+  <nav class="nav" aria-label="Primary">
+    <a href="../../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+    <a href="../../index.html#methods" class="nav-tb" translate="no"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16">TutorBench</a>
+    <a href="../../methodology/index.html"><span class="en">Method</span><span class="zh" lang="zh-CN">方法</span></a>
+    <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+    <a href="../../archive/index.html" aria-current="page"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+    <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+    <a href="../../work-with-us/index.html" class="nav-work"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+  </nav>
+  <div class="bar-end">
+    <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
+    <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN · Switch language / 切换语言">
+      <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+    </button>
+    <a class="run-btn" href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+  </div>
+  <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
+    <div class="wrap menu-grid">
+      <div class="menu-col">
+        <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+        <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+        <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+        <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+      </div>
+      <div class="menu-col">
+        <p class="kicker"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+        <a href="../../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+      </div>
+      <div class="menu-col">
+        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<main id="main" class="ax">
+
+<header class="ax-head wrap">
+  <p class="ax-kick"><span class="issue"><a href="../index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a></span><span class="rule" aria-hidden="true"></span><span><span class="en">A crosswalk, not a new rulebook</span><span class="zh" lang="zh-CN">对照表，不是新规章</span></span></p>
+  <h1 class="ax-title"><span class="en">Ten principles, <em>and where they are written.</em></span><span class="zh" lang="zh-CN">十条原则，<em>以及它们写在哪里。</em></span></h1>
+  <p class="en ax-stand">Five are already Charter principles, four are repository rules and one is a candidate. The Archive quotes; it does not rephrase, and it makes nothing a rule.</p><p class="zh ax-stand" lang="zh-CN">五条已是宪章原则，四条是仓库规则，一条是候选。档案馆只引用原文，不改写，也不因收录而把任何一条变成规则。</p>
+</header>
+<section class="wrap">
+  <div class="ax-scroll" role="region" tabindex="0" data-aria-label-en="Principles" data-aria-label-zh="原则" aria-label="Principles"><table class="ax-reg ax-cross stack"><thead><tr><th scope="col"><span class="en">Principle</span><span class="zh" lang="zh-CN">原则</span></th><th scope="col"><span class="en">Standing and source</span><span class="zh" lang="zh-CN">地位与原文所在</span></th><th scope="col"><span class="en">In its own words</span><span class="zh" lang="zh-CN">原文</span></th></tr></thead><tbody>
+  <tr id="evidence-before-authority"><td class="t"><span class="en">Evidence before authority</span><span class="zh" lang="zh-CN">证据先于权威</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span><span class="en"><a class="link" href="../../charter/index.html#integrity">Charter IV</a></span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#integrity">宪章第四节</a></span></td><td><blockquote><span class="en">“Evidence should take precedence over authority, and actual results over theoretical prestige.”</span><span class="zh" lang="zh-CN">“证据应当优先于权威，实际成果应当优先于理论声望。”</span></blockquote></td></tr>
+  <tr id="evaluate-the-evaluator"><td class="t"><span class="en">Evaluate the evaluator</span><span class="zh" lang="zh-CN">评价者也要被评价</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span><span class="en"><a class="link" href="../../charter/index.html#accountability">Charter VIII</a>; built into the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/judge-candidate-comparison.md" rel="noopener">Judge comparison</a> and the Observatory’s judge agreement (<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/448" rel="noopener">#448</a>)</span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#accountability">宪章第八节</a>；已落实于<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/judge-candidate-comparison.md" rel="noopener">评审候选比较</a>与观测台的评审一致性（<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/448" rel="noopener">#448</a>）</span></td><td><blockquote><span class="en">“Teachometry’s evaluators must themselves be evaluated.”</span><span class="zh" lang="zh-CN">“Teachometry 的评测者也必须接受评测。”</span></blockquote></td></tr>
+  <tr id="reuse-before-reinvention"><td class="t"><span class="en">Reuse before reinvention</span><span class="zh" lang="zh-CN">先复用，后重建</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span><span class="en"><a class="link" href="../../charter/index.html#competition">Charter VII</a>; practised in the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-verify-baseline-stage-ii.md" rel="noopener">Math-Verify baseline</a></span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#competition">宪章第七节</a>；实践见 <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-verify-baseline-stage-ii.md" rel="noopener">Math-Verify 基线</a></span></td><td><blockquote><span class="en">“We should not duplicate work that already exists and has been validated merely to prove our own distinctiveness.”</span><span class="zh" lang="zh-CN">“我们不应为了证明自身的独特性而重复建设已经存在且得到验证的成果。”</span></blockquote></td></tr>
+  <tr id="empathy-in-education"><td class="t"><span class="en">Empathy in education</span><span class="zh" lang="zh-CN">教育中的共情</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span> · <span class="en">a value, not a scoring rule</span><span class="zh" lang="zh-CN">价值陈述，不是评分规则</span></span><span class="en"><a class="link" href="../../charter/index.html#accessibility">Charter II</a>; the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/pedagogical-principles/README.md" rel="noopener">principles registry</a> says it adds no criterion</span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#accessibility">宪章第二节</a>；<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/pedagogical-principles/README.md" rel="noopener">教学原则登记册</a>写明它不增加评分项</span></td><td><blockquote><span class="en">“Education should strive to understand learners, rather than requiring all learners to adapt to a single mode of education.”</span><span class="zh" lang="zh-CN">“教育应努力理解学习者，而不是要求所有学习者适应同一种教育方式。”</span></blockquote></td></tr>
+  <tr id="task-success-is-not-learning"><td class="t"><span class="en">Task success ≠ learning</span><span class="zh" lang="zh-CN">完成任务 ≠ 学会</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span> · <span class="en">also a repository rule</span><span class="zh" lang="zh-CN">同时是仓库规则</span></span><span class="en"><a class="link" href="../../charter/index.html#integrity">Charter IV</a>; the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">measurement claim specification</a></span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#integrity">宪章第四节</a>；<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">测量主张规范</a></span></td><td><blockquote><span class="en">“Teaching behavior, knowledge mastery, transfer of learning, and long-term learning outcomes are distinct objects of study.”</span><span class="zh" lang="zh-CN">“教学行为、知识掌握、能力迁移与长期学习效果属于不同的研究对象。”</span></blockquote></td></tr>
+  <tr id="missing-evidence-is-not-error"><td class="t"><span class="en">Missing evidence ≠ error</span><span class="zh" lang="zh-CN">缺乏证据 ≠ 存在错误</span></td><td class="where"><span class="lvl"><span class="en">Repository rule</span><span class="zh" lang="zh-CN">仓库规则</span></span><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/tutor-eval-insufficient-information.md" rel="noopener">TB-A02</a> and <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/statistics-evidence-semantics.md" rel="noopener">signal availability</a>: missing evidence is neither a failure nor proof of no failure; adopted in <a class="link" href="https://github.com/shuangyan123/tutorbench/pull/271" rel="noopener">#271</a></span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/tutor-eval-insufficient-information.md" rel="noopener">TB-A02</a> 与<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/statistics-evidence-semantics.md" rel="noopener">信号可用性</a>：缺证据既不算失败，也不能证明没有失败；由 <a class="link" href="https://github.com/shuangyan123/tutorbench/pull/271" rel="noopener">#271</a> 确立</span></td><td><blockquote><span class="en">“The flag itself never creates a teaching FAIL, critical failure or answer leak.”</span><span class="zh" lang="zh-CN">TB-A02：该标记本身从不产生教学 FAIL、关键失败或答案泄露。（原文为英文）</span></blockquote></td></tr>
+  <tr id="agreement-is-not-validity"><td class="t"><span class="en">Agreement ≠ validity</span><span class="zh" lang="zh-CN">一致 ≠ 有效</span></td><td class="where"><span class="lvl"><span class="en">Repository rule</span><span class="zh" lang="zh-CN">仓库规则</span> · <span class="en">and site copy</span><span class="zh" lang="zh-CN">并见于网站文案</span></span><span class="en"><a class="link" href="../../community/index.html">Community</a> (“Agreement ≠ correctness”); the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research-promotion-policy-v0.1.md" rel="noopener">promotion policy</a></span><span class="zh" lang="zh-CN"><a class="link" href="../../community/index.html">社区页</a>（“一致性 ≠ 正确性”）；<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research-promotion-policy-v0.1.md" rel="noopener">晋升政策</a></span></td><td><blockquote><span class="en">“Inter-reviewer agreement can indicate consistency; agreement alone does not prove a judgment is correct.”</span><span class="zh" lang="zh-CN">“评审者之间的一致性可以说明稳定程度，但一致性本身不能证明判断正确。”</span></blockquote></td></tr>
+  <tr id="rule-verdict-is-not-teaching-quality"><td class="t"><span class="en">Rule verdict ≠ teaching quality</span><span class="zh" lang="zh-CN">规则判决 ≠ 整体教学质量</span></td><td class="where"><span class="lvl"><span class="en">Repository rule</span><span class="zh" lang="zh-CN">仓库规则</span></span><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">Measurement claims</a>; shown apart in the Observatory since <a class="link" href="https://github.com/shuangyan123/tutorbench/pull/446" rel="noopener">#446</a></span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">测量主张规范</a>；观测台自 <a class="link" href="https://github.com/shuangyan123/tutorbench/pull/446" rel="noopener">#446</a> 起分开显示</span></td><td><blockquote><span class="en">“A <code>qualityGate</code> PASS is a benchmark decision under the current rule set.”</span><span class="zh" lang="zh-CN">“<code>qualityGate</code> PASS 是现行规则下的基准判定。”（原文为英文）</span></blockquote></td></tr>
+  <tr id="answer-is-not-reasoning"><td class="t"><span class="en">Answer ≠ reasoning</span><span class="zh" lang="zh-CN">答案正确 ≠ 推理正确</span></td><td class="where"><span class="lvl cand"><span class="en">Candidate</span><span class="zh" lang="zh-CN">候选</span> · <span class="en">practised in cases, never stated on its own</span><span class="zh" lang="zh-CN">体现在案例中，从未单独成文</span></span><span class="en">Case <code>correct-answer-wrong-reasoning-001</code>; the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-diagnostic-contrasts-v1.2.md" rel="noopener">diagnosis contrasts</a>. Not the same claim as the Charter’s “being able to answer questions is not the same as being able to teach”.</span><span class="zh" lang="zh-CN">案例 <code>correct-answer-wrong-reasoning-001</code>；<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-diagnostic-contrasts-v1.2.md" rel="noopener">作答对照</a>。它和宪章“会回答问题不等于会教学”不是同一个主张。</span></td><td><span class="muted"><span class="en">No single sentence to quote.</span><span class="zh" lang="zh-CN">没有可单独引用的原句。</span></span></td></tr>
+  <tr id="credentials-are-not-validated-competence"><td class="t"><span class="en">Credentials ≠ validated competence</span><span class="zh" lang="zh-CN">资历 ≠ 已验证的能力</span></td><td class="where"><span class="lvl"><span class="en">Repository rule</span><span class="zh" lang="zh-CN">仓库规则</span> · <span class="en">adopted by the founder on December 5, 2026</span><span class="zh" lang="zh-CN">创始人于 2026 年 12 月 5 日采纳</span></span><span class="en">Reviewer eligibility in the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/case-system-vnext-expert-review.md#reviewer-expertise-and-qualification" rel="noopener">vNext expert review protocol</a> and the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-diagnostic-contrasts-v1.2.md" rel="noopener">diagnosis contrasts 1.2.0</a>: background is screening information; qualification comes from calibration items. Closest earlier text: Community’s “Qualification ≠ calibration”.</span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/case-system-vnext-expert-review.md#reviewer-expertise-and-qualification" rel="noopener">vNext 专家评审协议</a>与<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-diagnostic-contrasts-v1.2.md" rel="noopener">作答对照 1.2.0</a>的审核者资格：背景只作筛选信息，资格由校准题确定。此前最接近的文字：社区页“资格验证 ≠ 校准”。</span></td><td><span class="muted"><span class="en">No single sentence to quote.</span><span class="zh" lang="zh-CN">没有可单独引用的原句。</span></span></td></tr>
+  </tbody></table></div>
+  <div class="ax-note"><h2><span class="en">Notes</span><span class="zh" lang="zh-CN">说明</span></h2><div>
+    <p class="en">“Answer ≠ reasoning” and the Charter’s “being able to answer questions is not the same as being able to teach” are different claims; the site’s “Answers ≠ Teaching” is the second one.</p><p class="zh" lang="zh-CN">“答案正确 ≠ 推理正确”与宪章中“会回答问题不等于会教学”是两个不同的主张；网站上的“Answers ≠ Teaching”说的是后者。</p>
+    <p class="en">Teaching principles under study keep their own registry and numbers (<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/pedagogical-principles/README.md" rel="noopener">P-001 to P-006</a>, all candidates). The Archive links to them and gives them no new numbers.</p><p class="zh" lang="zh-CN">正在研究的教学原则保留在自己的登记册中，沿用原编号（<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/pedagogical-principles/README.md" rel="noopener">P-001 至 P-006</a>，均为候选）。档案馆只链接，不重新编号。</p>
+    <p class="en">Only the founder approves Charter text. A principle listed here as a candidate or under discussion binds nothing until it is adopted where it is written.</p><p class="zh" lang="zh-CN">只有创始人能批准宪章文本。这里列为候选或讨论中的原则，在其原文所在处被采纳之前，不具有约束力。</p>
+  </div></div>
+</section>
+<div class="ax-end"></div>
+</main>
+
+<footer class="foot" id="colophon">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <p class="foot-word"><img src="../../assets/logo/teachometry-signature.svg" alt="Teachometry" width="300" height="84" loading="lazy" decoding="async"></p>
+        <p><span class="en">Open instruments for teaching quality.</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器。</span></p>
+        <p class="tb-line"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      </div>
+      <nav aria-label="Footer">
+        <p class="kicker"><span class="en">Product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <a href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+      </nav>
+      <nav aria-label="Resources">
+        <p class="kicker"><span class="en">Resources</span><span class="zh" lang="zh-CN">资源</span></p>
+        <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+        <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <a href="https://github.com/shuangyan123/tutorbench">GitHub</a>
+      </nav>
+      <nav aria-label="Project">
+        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+        <a href="../../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="../../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
+      </nav>
+      <div class="colophon">
+        <p class="kicker"><span class="en">Colophon</span><span class="zh" lang="zh-CN">版权页</span></p>
+        <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC. Covers rendered in Blender.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体排印。封面由 Blender 渲染。</span></p>
+      </div>
+    </div>
+    <img class="foot-seal" src="../../assets/logo/teachometry-seal.svg" alt="" width="204" height="204" loading="lazy" decoding="async">
+    <p class="foot-legal"><span class="en">Developer Preview · Software Apache-2.0 · Content CC BY 4.0</span><span class="zh" lang="zh-CN">开发者预览 · 软件 Apache-2.0 · 内容 CC BY 4.0</span></p>
+  </div>
+</footer>
+
+<script src="../../spectrum.js"></script>
+<script src="../../archive.js"></script>
+<script>
+  // bilingual alt text and tab title follow the language toggle
+  (function () {
+    var T = { en: "Principles and methods — Teachometry Archive", zh: "原则与方法 — Teachometry 档案馆" };
+    function apply() {
+      var zh = document.documentElement.getAttribute("data-lang") === "zh";
+      if (!document.documentElement.hasAttribute("data-route-lang")) document.title = zh ? T.zh : T.en;
+      Array.prototype.forEach.call(document.querySelectorAll("img[data-alt-en]"), function (im) { im.alt = im.getAttribute(zh ? "data-alt-zh" : "data-alt-en"); });
+    }
+    apply(); document.addEventListener("langchange", apply);
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+{
+  "id": "QUESTION-006",
+  "type": "question",
+  "title": {
+    "en": "How does an AI tutor compare with a human tutor?",
+    "zh": "AI 导师与人类教师相比如何？"
+  },
+  "shelves": [
+    "teach"
+  ],
+  "issued": "2026-12-05",
+  "line": {
+    "en": "Long-term · not started",
+    "zh": "长期方向 · 未开始"
+  },
+  "status": {
+    "research": {
+      "value": "not-started"
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": []
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "No human tutor reference exists in the repository. Comparable conditions, consent and real teachers come first; no comparison will be claimed before then.",
+    "zh": "仓库中没有任何人类教师参照。可比条件、知情同意和真实教师都要先到位，在此之前不会宣称任何比较结论。"
+  },
+  "sources": [],
+  "related": [],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Question drafted against the repository; listing it promises nothing. Not public.",
+        "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
+      }
+    }
+  ],
+  "publication": {
+    "public": false
+  }
+}

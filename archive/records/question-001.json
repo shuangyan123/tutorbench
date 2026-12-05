@@ -1,0 +1,123 @@
+{
+  "id": "QUESTION-001",
+  "type": "question",
+  "title": {
+    "en": "Who checks the reference?",
+    "zh": "参考答案由谁来核对？"
+  },
+  "shelves": [
+    "eval"
+  ],
+  "issued": "2026-12-05",
+  "line": {
+    "en": "Infrastructure ready · no independent reviewer data",
+    "zh": "设施已就绪 · 尚无独立评审数据"
+  },
+  "status": {
+    "research": {
+      "value": "scoping"
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": []
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "Every judge, human or model, is compared against a reference. Ours are still written by the developers.",
+    "zh": "无论人类还是模型评审，都在和一份参考答案比较。而我们的参考答案目前仍由开发者编写。"
+  },
+  "question": {
+    "why": {
+      "en": "A judge that agrees with our reference is only as good as the reference. Adding judges cannot fix a reference that is wrong.",
+      "zh": "评审与参考答案一致，只说明它像参考答案。参考答案本身错了，加多少评审也无济于事。"
+    },
+    "aim": {
+      "en": "Where human, developer-written, AI-written and deterministic references each hold, and how far our developer-written expectations differ from independent experts.",
+      "zh": "人工参考、开发者参考、AI 生成参考与确定性数学证据各自适用到哪里；我们开发者编写的预期与独立专家相差多少。"
+    },
+    "exists": [
+      {
+        "en": "[Human-reference calibration](repo:docs/human-reference-calibration.md) contracts and strict import (Aug 2026).",
+        "zh": "[人类参考校准](repo:docs/human-reference-calibration.md)契约与严格导入（2026 年 8 月）。"
+      },
+      {
+        "en": "[Canonical calibration pilot](repo:docs/canonical-human-calibration-pilot.md): 9 cases, 27 fixed responses, 84 judgments per reviewer; “reviewer-ready infrastructure only”.",
+        "zh": "[正式校准试点](repo:docs/canonical-human-calibration-pilot.md)：9 个案例、27 段固定回复、每位评审 84 项判断；“仅有就绪的评审设施”。"
+      },
+      {
+        "en": "The [vNext expert review protocol](repo:docs/case-system-vnext-expert-review.md), [blind packets 1.2.0](repo:docs/research/math-diagnostic-contrasts-v1.2.md) and [Community Review](repo:docs/community-review-protocol.md) (closed).",
+        "zh": "[vNext 专家评审协议](repo:docs/case-system-vnext-expert-review.md)、[盲审包 1.2.0](repo:docs/research/math-diagnostic-contrasts-v1.2.md)、[社区评审](repo:docs/community-review-protocol.md)（未开放）。"
+      },
+      {
+        "en": "Open issues [#109](issue:109), [#121](issue:121), [#365](issue:365) and [#368](issue:368): each waits for independent reviewers.",
+        "zh": "开放 Issue [#109](issue:109)、[#121](issue:121)、[#365](issue:365)、[#368](issue:368)：都在等待独立审核者。"
+      }
+    ],
+    "hypotheses": {
+      "en": "H1: on some items our developer expectations will differ from two independent experts. H2: where two experts disagree, the item, not the judge, is often the problem. Both untested.",
+      "zh": "H1：在部分条目上，开发者预期会与两位独立专家不同。H2：两位专家意见不一致时，问题常出在题目本身而不是评审。两者均未检验。"
+    },
+    "test": {
+      "en": "Run the existing blind packets with two qualified, independent reviewers; report agreement before any adjudication; keep every disagreement. H1 fails if the experts match our expectations as closely as they match each other.",
+      "zh": "用现成盲审包，请两位合格且彼此独立的审核者作答；先报告裁决前的一致性；保留全部分歧。若专家与我们预期的吻合程度不低于专家之间的吻合程度，H1 即被否定。"
+    },
+    "missing": {
+      "en": "Qualified independent reviewers. We will not simulate them, and no expert collaboration exists today.",
+      "zh": "合格的独立审核者。我们不会用模拟代替，目前也没有任何专家合作。"
+    },
+    "stage": {
+      "en": "Not yet a formal study: the infrastructure is ready, the people are not.",
+      "zh": "尚未正式立项：设施已就绪，人还没有。"
+    }
+  },
+  "sources": [
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Human-reference calibration",
+        "zh": "人类参考校准"
+      },
+      "ref": "repo:docs/human-reference-calibration.md"
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Canonical calibration pilot",
+        "zh": "正式校准试点"
+      },
+      "ref": "repo:docs/canonical-human-calibration-pilot.md"
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Case System vNext expert review protocol",
+        "zh": "Case System vNext 专家评审协议"
+      },
+      "ref": "repo:docs/case-system-vnext-expert-review.md"
+    }
+  ],
+  "related": [
+    "RESEARCH-001",
+    "QUESTION-002"
+  ],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Question drafted against the repository; listing it promises nothing. Not public.",
+        "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
+      }
+    }
+  ],
+  "publication": {
+    "public": false
+  }
+}

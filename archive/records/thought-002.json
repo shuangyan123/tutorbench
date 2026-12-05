@@ -1,0 +1,231 @@
+{
+  "id": "THOUGHT-002",
+  "type": "thought",
+  "title": {
+    "en": "Mimic, match, surpass, *transcend*",
+    "zh": "模仿、追平、超越、*突破*"
+  },
+  "shelves": [
+    "teach",
+    "society"
+  ],
+  "issued": "2026-12-05",
+  "since": "2026-12-05",
+  "line": {
+    "en": "Thought record · a candidate framework, not a roadmap",
+    "zh": "思想档案 · 候选框架，不是路线图"
+  },
+  "status": {
+    "research": {
+      "value": "not-a-study",
+      "note": {
+        "en": "the comparison it needs is [QUESTION-006](record:QUESTION-006)",
+        "zh": "它所需要的比较见 [QUESTION-006](record:QUESTION-006)"
+      }
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": [],
+      "note": {
+        "en": "no stage has been reached or tested",
+        "zh": "没有任何阶段已达到或经过检验"
+      }
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "discussion",
+      "note": {
+        "en": "not a roadmap; no order of stages is claimed",
+        "zh": "不是路线图；不主张阶段顺序必然如此"
+      }
+    }
+  },
+  "sections": [
+    {
+      "id": "idea",
+      "title": {
+        "en": "The idea",
+        "zh": "想法"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "In an internal discussion on December 5, 2026 the founder put it simply: AI tutoring should first imitate teachers, then surpass them, so that people who cannot read evaluation statistics can still see the difference. The discussion gave it four stages and one qualifier that matters more than the stages: what is imitated is the mechanism of effective teaching, not everything a human teacher does.",
+            "zh": "在 2026 年 12 月 5 日的一次内部讨论中，创始人的说法很直接：AI 辅导应当先模仿老师，再超越老师，这样看不懂评测统计的人也能看出差别。讨论把它分成四个阶段，并加了一条比阶段本身更重要的限定：模仿的是有效教学的机制，而不是人类教师的全部行为。"
+          },
+          "style": "drop"
+        },
+        {
+          "kind": "table",
+          "head": [
+            {
+              "en": "Stage",
+              "zh": "阶段"
+            },
+            {
+              "en": "What AI teaching would aim for",
+              "zh": "AI 教育的目标"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "Mimic",
+                "zh": "模仿"
+              },
+              {
+                "en": "Learn how excellent teachers diagnose, explain, guide and encourage learners.",
+                "zh": "学习优秀教师如何诊断、解释、引导和鼓励学生"
+              }
+            ],
+            [
+              {
+                "en": "Match",
+                "zh": "追平"
+              },
+              {
+                "en": "Reach the level of excellent teachers under comparable teaching conditions.",
+                "zh": "在可比教学条件下达到优秀教师的教学水平"
+              }
+            ],
+            [
+              {
+                "en": "Surpass",
+                "zh": "超越"
+              },
+              {
+                "en": "Gain an advantage in learning outcomes, personalisation, patience, breadth of knowledge and cost.",
+                "zh": "在学习效果、个性化、耐心、知识广度、成本等方面取得优势"
+              }
+            ],
+            [
+              {
+                "en": "Transcend",
+                "zh": "突破"
+              },
+              {
+                "en": "Explore ways of teaching that human teachers find hard to achieve.",
+                "zh": "探索人类教师难以实现的新型教育方式"
+              }
+            ]
+          ],
+          "numeric": [],
+          "caption": {
+            "en": "Stage names as written in the discussion; the aims are translated from its Chinese. Described there as “a conceptual path, not a capability curve or a timeline.”",
+            "zh": "阶段名与目标均为讨论原文。讨论中注明：“概念性发展路线，并非实际能力曲线或时间预测。”"
+          }
+        }
+      ]
+    },
+    {
+      "id": "words",
+      "title": {
+        "en": "In the discussion’s words",
+        "zh": "讨论原话"
+      },
+      "blocks": [
+        {
+          "kind": "quote",
+          "text": {
+            "en": "“If AI only ever takes imitating humans as its highest aim, the ceiling of human teachers will also become the ceiling of AI education.”",
+            "zh": "“如果 AI 永远以模仿人类为最高目标，那么人类教师的能力上限也会成为 AI 教育的上限。”"
+          },
+          "cite": {
+            "en": "On the last stage; translated from the Chinese original",
+            "zh": "关于最后一个阶段"
+          }
+        },
+        {
+          "kind": "list",
+          "items": [
+            {
+              "en": "“AI surpassing a teacher whose teaching is weak and AI surpassing a truly excellent teacher are entirely different research results.” (translated)",
+              "zh": "“AI 超越一名教学能力较弱的老师，与 AI 超越一名真正优秀的老师，是完全不同的研究成果。”"
+            },
+            {
+              "en": "“Let the public understand the evidence, rather than lowering the standard of evidence so that the public can understand it.” (translated)",
+              "zh": "“让公众看得懂证据，而不是为了让公众看懂而降低证据标准。”"
+            },
+            {
+              "en": "“Show how it teaches. Show what students learn. Show where it surpasses us.”",
+              "zh": "“Show how it teaches. 展示它是怎么教的。Show what students learn. 证明学生真正学到了什么。Show where it surpasses us. 证明它在哪些方面超越了人类教师。”"
+            },
+            {
+              "en": "“And where human teachers are still better, we publish that evidence too, because the purpose of evaluation is not to prove that AI must win, but to help AI truly become better in the end.” (translated)",
+              "zh": "“而在人类教师仍然更优秀的地方，我们也同样公开证据。因为测评的目的不是证明 AI 一定赢，而是帮助 AI 最终真正变得更好。”"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": {
+        "en": "What it does not claim",
+        "zh": "它不主张什么"
+      },
+      "blocks": [
+        {
+          "kind": "list",
+          "items": [
+            {
+              "en": "That the stages come in this order, or that any has been reached. Matching needs comparable conditions and real teachers, which do not exist yet: [QUESTION-006](record:QUESTION-006).",
+              "zh": "阶段必然按此顺序出现，或已达到任何阶段。追平需要可比条件与真实教师，目前都不具备：[QUESTION-006](record:QUESTION-006)。"
+            },
+            {
+              "en": "That surpassing on cost or patience is surpassing on learning: [QUESTION-005](record:QUESTION-005), [QUESTION-011](record:QUESTION-011).",
+              "zh": "在成本或耐心上超越，等于在学习效果上超越：[QUESTION-005](record:QUESTION-005)、[QUESTION-011](record:QUESTION-011)。"
+            },
+            {
+              "en": "That a comparison people find easy to follow is evidence on its own. A public comparison would still have to meet the evidence standard of [Charter IV](site:charter/#integrity).",
+              "zh": "大众容易看懂的比较本身就是证据。公开的比较仍须达到[宪章第四节](site:charter/#integrity)的证据标准。"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "kind": "internal",
+      "label": {
+        "en": "Internal discussion, December 5, 2026",
+        "zh": "内部讨论，2026 年 12 月 5 日"
+      },
+      "note": {
+        "en": "excerpts kept with their original wording; the full text is not published",
+        "zh": "摘录保留原始措辞；全文不公开"
+      }
+    }
+  ],
+  "related": [
+    "QUESTION-006",
+    "QUESTION-001",
+    "THOUGHT-001"
+  ],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Record drafted from excerpts of the discussion; nothing added to them. Not public.",
+        "zh": "依据讨论摘录起草；未添加任何内容。尚未公开。"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "corrected",
+      "note": {
+        "en": "Chinese title changed to the discussion’s own word for “Transcend”; an earlier draft of this record used another word.",
+        "zh": "中文标题由“超脱”改为“突破”，即讨论原文对 Transcend 的用词。"
+      }
+    }
+  ],
+  "publication": {
+    "public": false
+  }
+}

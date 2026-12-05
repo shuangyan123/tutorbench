@@ -1,0 +1,63 @@
+{
+  "id": "QUESTION-007",
+  "type": "question",
+  "title": {
+    "en": "What may a score be read to mean?",
+    "zh": "一个分数可以被解读成什么？"
+  },
+  "shelves": [
+    "eval"
+  ],
+  "issued": "2026-12-05",
+  "line": {
+    "en": "Partly answered by repository rules",
+    "zh": "已由仓库规则部分回答"
+  },
+  "status": {
+    "research": {
+      "value": "scoping"
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": []
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "The [measurement claim specification](repo:docs/measurement-claim-specification.md) (2026-09-11) and [RESEARCH-001](record:RESEARCH-001) set the limits; how readers actually read our pages has not been studied.",
+    "zh": "[测量主张规范](repo:docs/measurement-claim-specification.md)（2026-09-11）和 [RESEARCH-001](record:RESEARCH-001) 划了边界；读者实际如何理解我们的页面，尚未研究。"
+  },
+  "sources": [
+    {
+      "kind": "rule",
+      "label": {
+        "en": "Measurement claim specification",
+        "zh": "测量主张规范"
+      },
+      "ref": "repo:docs/measurement-claim-specification.md"
+    }
+  ],
+  "related": [
+    "RESEARCH-001",
+    "RESEARCH-003"
+  ],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Question drafted against the repository; listing it promises nothing. Not public.",
+        "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
+      }
+    }
+  ],
+  "publication": {
+    "public": false
+  }
+}

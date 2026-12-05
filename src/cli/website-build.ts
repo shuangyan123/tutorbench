@@ -72,6 +72,8 @@ import { renderContactPage } from "../site/pages/contact.js";
 import { renderWorkWithUsPage } from "../site/pages/work-with-us.js";
 import { renderCharterPage, type CharterEditions } from "../site/pages/charter.js";
 import { assertCharterEditionsAligned, CHARTER_FILES, parseCharter } from "../site/charter.js";
+import { renderArchivePages } from "../site/pages/archive.js";
+import { loadArchive, type Archive } from "../site/archive.js";
 import { renderTeachometryFooter } from "../site/pages/home.js";
 import { renderNotFoundPage } from "../site/pages/not-found.js";
 import {
@@ -280,6 +282,7 @@ function routePages(
   locale: SiteLocale,
   packageVersion: string,
   charter: CharterEditions,
+  archive: Archive,
 ): readonly RoutePage[] {
   const reviewTranslationLookup: ReviewTranslationLookup | undefined = audit === undefined
     ? undefined
@@ -303,6 +306,8 @@ function routePages(
     { outputRoute: "/contact/", page: renderContactPage(artifacts) },
     { outputRoute: "/work-with-us/", page: renderWorkWithUsPage(artifacts) },
     { outputRoute: "/charter/", page: renderCharterPage(artifacts, charter, locale) },
+    // the Archive: its framing pages and one page per research or thought record the founder approved
+    ...renderArchivePages(artifacts, archive, locale).map((page) => ({ outputRoute: page.route, page })),
   ];
   const routePages = [
     ...pages,
@@ -369,6 +374,7 @@ export async function buildWebsite(options: BuildOptions = {}): Promise<number> 
   }
   const packageVersion = (packageMetadata as { readonly version: string }).version;
   const charter = await loadCharter();
+  const archive = await loadArchive(process.cwd());
   const locale = options.locale ?? "en";
   let audit: LocalAuditBuildData | undefined;
   if (options.evaluationPath !== undefined) {
@@ -453,7 +459,7 @@ export async function buildWebsite(options: BuildOptions = {}): Promise<number> 
   let discoveryPages: readonly SitePage[] = [];
 
   for (const buildLocale of buildLocales) {
-    const pages = routePages(artifacts, audit, buildLocale, packageVersion, charter);
+    const pages = routePages(artifacts, audit, buildLocale, packageVersion, charter, archive);
     routeCount ||= pages.length;
     for (const routePage of pages) {
       await writePage(

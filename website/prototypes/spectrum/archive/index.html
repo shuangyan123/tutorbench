@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Archive — Teachometry</title>
+<meta name="description" content="Teachometry’s research records, open questions, principles and ideas: where each came from, what evidence it rests on, what it changed, and how it was revised.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/logo/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../assets/logo/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="../assets/logo/apple-touch-icon.png">
+<link rel="stylesheet" href="../fonts.css" media="print" data-fonts>
+<noscript><link rel="stylesheet" href="../fonts.css"></noscript>
+<link rel="stylesheet" href="../spectrum.css">
+<link rel="stylesheet" href="../journal.css">
+<link rel="stylesheet" href="../archive.css">
+<script>
+  // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
+  // the site's fonts are fetched right after that first paint, so a slow connection never waits for
+  // text. Once the fonts are cached the next pages ask for them up front, as an ordinary stylesheet.
+  (function () {
+    var link = document.querySelector("link[data-fonts]");
+    if (!link) return;
+    var KEY = "teachometry-fonts";
+    var done = false;
+    function use() {
+      if (done) return;
+      done = true;
+      link.media = "all";
+      if (!document.fonts || !document.fonts.ready) return;
+      var slow = false;
+      document.fonts.ready.then(function () {
+        if (slow) return;
+        try { window.localStorage.setItem(KEY, "1"); } catch (e) { /* storage is optional */ }
+      });
+      // A font that arrives late would change the text under a reader who is already reading. On a
+      // slow connection (a face still on its way two seconds after it was asked for) the faces that
+      // have not arrived are dropped for this page: the text keeps the reader's own font from
+      // first paint to last, and nothing is swapped late. The next page tries again.
+      var asked = [], since = [];
+      function faces() { var list = []; document.fonts.forEach(function (f) { list.push(f); }); return list; }
+      function plain(name) { return String(name).replace(/["']/g, "").trim(); }
+      // asked for and not here yet: Safari reports such a face as "error" until it arrives
+      function waiting(f) { return f.status === "loading" || f.status === "error"; }
+      var watch = window.setInterval(function () {
+        faces().forEach(function (f) { if (waiting(f) && asked.indexOf(f) < 0) { asked.push(f); since.push(Date.now()); } });
+      }, 250);
+      window.setTimeout(function () {
+        window.clearInterval(watch);
+        var now = Date.now(), sheet = null;
+        try { sheet = link.sheet && link.sheet.cssRules ? link.sheet : null; } catch (e) { /* not readable */ }
+        var late = asked.some(function (f, i) { return waiting(f) && now - since[i] >= 2000; });
+        if (sheet && !late) return;
+        slow = true;
+        try { window.localStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
+        if (!sheet) { link.media = "print"; return; }   // not even the list of fonts has arrived
+        // the page's faces are listed in the order of the @font-face rules in fonts.css
+        var all = faces(), rules = sheet.cssRules, i;
+        if (all.length !== rules.length) return;
+        for (i = 0; i < rules.length; i++) if (!rules[i].style || plain(rules[i].style.getPropertyValue("font-family")) !== plain(all[i].family)) return;
+        for (i = rules.length - 1; i >= 0; i--) if (all[i].status !== "loaded") sheet.deleteRule(i);
+      }, 3400);
+    }
+    var cached = null;
+    try { cached = window.localStorage.getItem(KEY); } catch (e) { /* storage is optional */ }
+    var paint = window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
+      PerformanceObserver.supportedEntryTypes.indexOf("paint") >= 0;
+    if (cached || !paint) { use(); return; }
+    var observer = new PerformanceObserver(function (list) {
+      if (list.getEntriesByName("first-contentful-paint").length) { observer.disconnect(); use(); }
+    });
+    observer.observe({ type: "paint", buffered: true });
+    // a page opened in a background tab does not paint until it is shown
+    window.setTimeout(function () { if (document.visibilityState === "visible") use(); }, 3000);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") window.setTimeout(use, 3000); });
+  })();
+</script>
+<script>
+  // 在首帧前决定语言，避免闪烁。?lang=zh / ?lang=en 优先，其次浏览器语言。
+  (function () {
+    function otherLanguagePath(root) {
+      // published site: /…/page/ in English, /…/zh-cn/page/ in Chinese; data-route-depth is how many
+      // folders the page sits below the site root, so the other address is built from this URL alone
+      var depth = parseInt(root.getAttribute("data-route-depth") || "", 10);
+      var lang = root.getAttribute("data-route-lang");
+      if (isNaN(depth) || depth < 0 || (lang !== "en" && lang !== "zh")) return null;
+      var parts = location.pathname.replace(/[^/]*$/, "").split("/").filter(Boolean);
+      var cut = parts.length - depth - (lang === "zh" ? 1 : 0);
+      if (cut < 0 || (lang === "zh" && parts[cut] !== "zh-cn")) return null;
+      var rest = depth ? parts.slice(parts.length - depth) : [];
+      var path = parts.slice(0, cut).concat(lang === "en" ? ["zh-cn"] : [], rest);
+      return "/" + path.join("/") + (path.length ? "/" : "");
+    }
+
+    var root = document.documentElement;
+    // which language the reader wants: ?lang= first, then the choice they made on the toggle, then the browser
+    var q = new URLSearchParams(location.search).get("lang");
+    var saved = null;
+    try { saved = window.localStorage.getItem("teachometry-lang"); } catch (e) { /* storage is optional */ }
+    var browser = ((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase();
+    // the 404 page answers at any address: under /zh-cn/ it answers in Chinese
+    var lost = !root.getAttribute("data-route-lang") && /\/zh-cn(\/|$)/.test(location.pathname);
+    var wantZh = q ? q.indexOf("zh") === 0 : lost ? true : saved ? saved === "zh" : browser.indexOf("zh") === 0;
+    // the published site has one URL per language (/zh-cn/...): the build marks each page with
+    // data-route-lang and data-route-depth; a Chinese reader landing on an English URL is sent across
+    var fixed = root.getAttribute("data-route-lang");
+    var other = fixed === "en" && wantZh ? otherLanguagePath(root) : null;
+    // the reader keeps the place they were sent to: the #anchor and any ?query go across as well
+    if (other) location.replace(location.origin + other + location.search + location.hash);
+    var zh = fixed ? fixed === "zh" : wantZh;
+    root.setAttribute("data-lang", zh ? "zh" : "en");
+    root.lang = zh ? "zh-CN" : "en";
+    if (new URLSearchParams(location.search).get("motion") === "reduce") root.setAttribute("data-motion", "reduce");
+    // display face: high-contrast didone (stand-in for Kessler) by default; ?display=grotesk for the Swiss version
+    var qs = new URLSearchParams(location.search);
+    root.setAttribute("data-display", qs.get("display") === "grotesk" ? "grotesk" : "didone");
+    // serif for the display headings: cormorant (default, chosen 2026-10-23) / bodoni / instrument
+    // (?serif=… or #bodoni / #instrument, since the hosted preview passes only a plain hash)
+    function serif() {
+      var v = qs.get("serif") || location.hash.slice(1);
+      root.setAttribute("data-serif", /^(bodoni|instrument)$/.test(v) ? v : "cormorant");
+    }
+    serif();
+    window.addEventListener("hashchange", serif);
+    if (location.hash === "#beads") root.classList.add("beads");
+  })();
+</script>
+</head>
+<body>
+<a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
+
+<header class="bar" data-bar>
+  <a class="wordmark" href="../index.html"><img src="../assets/logo/teachometry-wordmark.svg" alt="Teachometry" width="460" height="106" fetchpriority="high"></a>
+  <nav class="nav" aria-label="Primary">
+    <a href="../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+    <a href="../index.html#methods" class="nav-tb" translate="no"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16">TutorBench</a>
+    <a href="../methodology/index.html"><span class="en">Method</span><span class="zh" lang="zh-CN">方法</span></a>
+    <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+    <a href="../archive/index.html" aria-current="page"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+    <a href="../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+    <a href="../work-with-us/index.html" class="nav-work"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+  </nav>
+  <div class="bar-end">
+    <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
+    <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN · Switch language / 切换语言">
+      <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+    </button>
+    <a class="run-btn" href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+  </div>
+  <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
+    <div class="wrap menu-grid">
+      <div class="menu-col">
+        <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+        <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+        <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+        <a href="../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+      </div>
+      <div class="menu-col">
+        <p class="kicker"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+        <a href="../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+      </div>
+      <div class="menu-col">
+        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<main id="main" class="ax">
+
+<header class="ax-head wrap">
+  <p class="ax-kick"><span class="issue"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></span><span class="rule" aria-hidden="true"></span><span><span class="en">Updated December 4, 2026</span><span class="zh" lang="zh-CN">更新于 2026 年 12 月 4 日</span></span></p>
+  <h1 class="ax-title"><span class="en">What we know, what we don’t, <em>and how we check.</em></span><span class="zh" lang="zh-CN">已知、未知，<br><em>以及我们如何检验。</em></span></h1>
+  <p class="en ax-stand">Our research, open questions, methods and ideas in one place: where each came from, what evidence it rests on, what it changed, and what we revised along the way.</p><p class="zh ax-stand" lang="zh-CN">Teachometry 的研究、开放问题、方法与思想集中在这里：每一条从哪里来，依据什么证据，改变了什么，以及后来我们修正了什么。</p>
+  <figure class="ax-cover">
+    <div class="plate"><img src="../assets/archive/cores.webp" width="2000" height="1000" alt="Wooden core boxes of drilled rock, labelled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-en="Wooden core boxes of drilled rock, labelled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-zh="木制岩芯箱里排着钻取的岩芯，铅笔标签写着 0.00–4.18 m 和 2026 · 08 · 12"></div>
+    <figcaption class="ax-cap"><b><span class="en">Cover</span><span class="zh" lang="zh-CN">封面</span></b> · <span class="en">Cores are drilled once and kept. Later readings add labels; nobody repaints the rock. Rendered in Blender; the first box is dated to the project’s first commit.</span><span class="zh" lang="zh-CN">岩芯只钻一次，永久保存。后来的判读只添标签，没有人重新粉刷岩石。Blender 渲染；第一箱的日期是项目的第一个提交。</span></figcaption>
+  </figure>
+</header>
+
+<section class="ax-sec wrap" aria-labelledby="axes">
+  <div class="ax-sh"><span class="n"><span class="en">How to read a record</span><span class="zh" lang="zh-CN">如何读一条档案</span></span><div><h2 id="axes"><span class="en">Four questions, asked separately.</span><span class="zh" lang="zh-CN">四个问题，分开回答。</span></h2></div><p class="en">A finished piece of engineering can sit on an unfinished question. So every record answers four questions on its own, and none of them stands in for the others.</p><p class="zh" lang="zh-CN">一项完成了的工程，背后可能是一个尚未回答的问题。所以每条档案都分别回答四个问题，任何一个都不能代替其他三个。</p></div>
+  <div class="ax-axes"><div><h3><span class="en">Research</span><span class="zh" lang="zh-CN">研究进度</span></h3><p class="q"><span class="en">Is the question being worked on?</span><span class="zh" lang="zh-CN">这个问题有人在研究吗？</span></p><ol><li><span><span class="en">Not started</span><span class="zh" lang="zh-CN">未开始</span></span></li><li><span><span class="en">Scoping</span><span class="zh" lang="zh-CN">界定中</span></span></li><li><span><span class="en">Active</span><span class="zh" lang="zh-CN">进行中</span></span></li><li><span><span class="en">Open</span><span class="zh" lang="zh-CN">仍开放</span></span></li><li><span><span class="en">Paused</span><span class="zh" lang="zh-CN">暂停</span></span></li><li><span><span class="en">Concluded</span><span class="zh" lang="zh-CN">已结题</span></span></li><li><span><span class="en">Superseded or withdrawn</span><span class="zh" lang="zh-CN">被取代或撤回</span></span></li></ol><p class="src"><span class="en">The Archive’s own words. A finished piece of engineering does not close the research.</span><span class="zh" lang="zh-CN">档案馆自己的词表。工程结项不等于研究结题。</span></p></div><div><h3><span class="en">Evidence</span><span class="zh" lang="zh-CN">证据状态</span></h3><p class="q"><span class="en">What can the evidence establish?</span><span class="zh" lang="zh-CN">证据能支持到哪一步？</span></p><ol><li><span><span class="en">Hypothesis or design</span><span class="zh" lang="zh-CN">假设或设计</span></span></li><li><span><span class="en">Exploratory observation</span><span class="zh" lang="zh-CN">探索性观察</span></span></li><li><span><span class="en">Independently reviewed finding</span><span class="zh" lang="zh-CN">经独立审查的发现</span></span></li><li><span><span class="en">Supported for a specified use</span><span class="zh" lang="zh-CN">在限定用途内获得支持</span></span></li></ol><p class="src"><span class="en">The four levels of the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research-promotion-policy-v0.1.md" rel="noopener">Research Promotion Policy v0.1</a>, with what the evidence rests on: synthetic material, real model replies, maintainer review, independent reviewers, learners.</span><span class="zh" lang="zh-CN">沿用<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research-promotion-policy-v0.1.md" rel="noopener">研究晋升政策 v0.1</a>的四级，并注明证据依据：合成材料、真实模型回复、维护者复核、独立审核者、学习者。</span></p></div><div><h3><span class="en">Engineering</span><span class="zh" lang="zh-CN">工程状态</span></h3><p class="q"><span class="en">Did it change the software?</span><span class="zh" lang="zh-CN">它改动了软件吗？</span></p><ol><li><span><span class="en">No change</span><span class="zh" lang="zh-CN">无改动</span></span></li><li><span><span class="en">Merged as experimental</span><span class="zh" lang="zh-CN">以实验身份合并</span></span></li><li><span><span class="en">Completed</span><span class="zh" lang="zh-CN">已结项</span></span></li><li><span><span class="en">Adopted as canonical</span><span class="zh" lang="zh-CN">已采纳为正式规范</span></span></li></ol><p class="src"><span class="en">Sections A and C of the same policy: merging a change and adopting it as canonical are separate decisions.</span><span class="zh" lang="zh-CN">同一政策的 A、C 两节：合并与采纳为正式规范是两个独立决定。</span></p></div><div><h3><span class="en">Standing</span><span class="zh" lang="zh-CN">规范地位</span></h3><p class="q"><span class="en">Does it bind us?</span><span class="zh" lang="zh-CN">它对我们有约束力吗？</span></p><ol><li><span><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span></li><li><span><span class="en">Repository rule</span><span class="zh" lang="zh-CN">仓库规则</span></span></li><li><span><span class="en">Candidate</span><span class="zh" lang="zh-CN">候选</span></span></li><li><span><span class="en">Discussion only</span><span class="zh" lang="zh-CN">仅为讨论</span></span></li></ol><p class="src"><span class="en">Only the founder approves Charter text. Nothing becomes a rule by being archived.</span><span class="zh" lang="zh-CN">只有创始人能批准宪章文本。任何内容都不会因为进了档案馆而成为规则。</span></p></div></div>
+</section>
+
+
+<section class="ax-sec wrap" aria-labelledby="shelves">
+  <div class="ax-sh"><span class="n"><span class="en">Shelves</span><span class="zh" lang="zh-CN">书架</span></span><div><h2 id="shelves"><span class="en">Four shelves</span><span class="zh" lang="zh-CN">四个书架</span></h2></div><p class="en">Research records, open questions and thought records, each on the shelf of its main subject. A record is listed once the founder approves it.</p><p class="zh" lang="zh-CN">研究档案、开放问题与思想档案，各按主要主题放在一个书架上。档案经创始人批准后才会列出。</p></div>
+  <div class="ax-shelves"><div class="ax-shelf"><h3><span class="en">Teaching ability</span><span class="zh" lang="zh-CN">AI 的教学能力</span></h3><p class="sub"><span class="en">What an AI tutor does at the moment it matters.</span><span class="zh" lang="zh-CN">关键时刻，AI 导师做了什么。</span></p><p class="ax-empty"><span class="en">Nothing public on this shelf yet.</span><span class="zh" lang="zh-CN">这个书架上还没有公开的档案。</span></p></div><div class="ax-shelf"><h3><span class="en">Evaluation science</span><span class="zh" lang="zh-CN">评价科学</span></h3><p class="sub"><span class="en">Whether our judges, references and scores deserve trust.</span><span class="zh" lang="zh-CN">我们的评审、参考答案与分数是否值得信任。</span></p><p class="ax-empty"><span class="en">Nothing public on this shelf yet.</span><span class="zh" lang="zh-CN">这个书架上还没有公开的档案。</span></p></div><div class="ax-shelf"><h3><span class="en">Learning outcomes</span><span class="zh" lang="zh-CN">学习结果</span></h3><p class="sub"><span class="en">What happens in the learner, which no transcript shows.</span><span class="zh" lang="zh-CN">发生在学习者身上、对话记录看不到的事。</span></p><p class="ax-empty"><span class="en">Nothing public on this shelf yet.</span><span class="zh" lang="zh-CN">这个书架上还没有公开的档案。</span></p></div><div class="ax-shelf"><h3><span class="en">Education and society</span><span class="zh" lang="zh-CN">教育与社会</span></h3><p class="sub"><span class="en">Cost, access, responsibility, motivation.</span><span class="zh" lang="zh-CN">成本、可及、责任与动力。</span></p><p class="ax-empty"><span class="en">Nothing public on this shelf yet.</span><span class="zh" lang="zh-CN">这个书架上还没有公开的档案。</span></p></div></div>
+  <p style="margin-top:22px"><a class="ax-more" href="all/index.html"><span class="en">Every record on one page</span><span class="zh" lang="zh-CN">一页看全部档案</span> →</a></p>
+</section>
+
+
+<section class="ax-sec wrap" aria-labelledby="where">
+  <div class="ax-sh"><span class="n"><span class="en">Principles and methods</span><span class="zh" lang="zh-CN">原则与方法</span></span><div><h2 id="where"><span class="en">Where each principle already lives</span><span class="zh" lang="zh-CN">每条原则原本在哪里</span></h2></div><p class="en">Most of the principles we keep repeating are already written down, in the Charter or in repository rules. The Archive points to them; it does not restate them as a second set.</p><p class="zh" lang="zh-CN">我们反复强调的原则，大多已经写在宪章或仓库规则里。档案馆只指向原文，不另立第二套。</p></div>
+  <div class="ax-scroll" role="region" tabindex="0" data-aria-label-en="Principles" data-aria-label-zh="原则" aria-label="Principles"><table class="ax-reg ax-cross stack"><thead><tr><th scope="col"><span class="en">Principle</span><span class="zh" lang="zh-CN">原则</span></th><th scope="col"><span class="en">Standing</span><span class="zh" lang="zh-CN">地位</span></th><th scope="col"><span class="en">Source</span><span class="zh" lang="zh-CN">原文所在</span></th></tr></thead><tbody>
+  <tr><td class="t"><span class="en">Evidence before authority</span><span class="zh" lang="zh-CN">证据先于权威</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span></td><td class="where"><span class="en"><a class="link" href="../charter/index.html#integrity">Charter IV</a></span><span class="zh" lang="zh-CN"><a class="link" href="../charter/index.html#integrity">宪章第四节</a></span></td></tr>
+  <tr><td class="t"><span class="en">Evaluate the evaluator</span><span class="zh" lang="zh-CN">评价者也要被评价</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span></td><td class="where"><span class="en"><a class="link" href="../charter/index.html#accountability">Charter VIII</a>; built into the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/judge-candidate-comparison.md" rel="noopener">Judge comparison</a> and the Observatory’s judge agreement (<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/448" rel="noopener">#448</a>)</span><span class="zh" lang="zh-CN"><a class="link" href="../charter/index.html#accountability">宪章第八节</a>；已落实于<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/judge-candidate-comparison.md" rel="noopener">评审候选比较</a>与观测台的评审一致性（<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/448" rel="noopener">#448</a>）</span></td></tr>
+  <tr><td class="t"><span class="en">Reuse before reinvention</span><span class="zh" lang="zh-CN">先复用，后重建</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span></td><td class="where"><span class="en"><a class="link" href="../charter/index.html#competition">Charter VII</a>; practised in the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-verify-baseline-stage-ii.md" rel="noopener">Math-Verify baseline</a></span><span class="zh" lang="zh-CN"><a class="link" href="../charter/index.html#competition">宪章第七节</a>；实践见 <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-verify-baseline-stage-ii.md" rel="noopener">Math-Verify 基线</a></span></td></tr>
+  <tr><td class="t"><span class="en">Empathy in education</span><span class="zh" lang="zh-CN">教育中的共情</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span></td><td class="where"><span class="en"><a class="link" href="../charter/index.html#accessibility">Charter II</a>; the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/pedagogical-principles/README.md" rel="noopener">principles registry</a> says it adds no criterion</span><span class="zh" lang="zh-CN"><a class="link" href="../charter/index.html#accessibility">宪章第二节</a>；<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/pedagogical-principles/README.md" rel="noopener">教学原则登记册</a>写明它不增加评分项</span></td></tr>
+  <tr><td class="t"><span class="en">Task success ≠ learning</span><span class="zh" lang="zh-CN">完成任务 ≠ 学会</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span></td><td class="where"><span class="en"><a class="link" href="../charter/index.html#integrity">Charter IV</a>; the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">measurement claim specification</a></span><span class="zh" lang="zh-CN"><a class="link" href="../charter/index.html#integrity">宪章第四节</a>；<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">测量主张规范</a></span></td></tr>
+  </tbody></table></div>
+  <p style="margin-top:18px"><a class="ax-more" href="principles/index.html"><span class="en">All ten, with where they are written</span><span class="zh" lang="zh-CN">全部十条及其出处</span> →</a></p>
+</section>
+
+<section class="ax-sec wrap" aria-labelledby="strata">
+  <div class="ax-sh"><span class="n"><span class="en">Strata</span><span class="zh" lang="zh-CN">地层</span></span><div><h2 id="strata"><span class="en">Five months, newest at the top</span><span class="zh" lang="zh-CN">五个月，最新的在上</span></h2></div><p class="en">Dated from the merged pull requests. Every line links to what it cites; nothing here is a summary we cannot point to.</p><p class="zh" lang="zh-CN">日期取自已合并的 PR。每一行都能指向出处；这里没有无法核对的概括。</p></div>
+  <div class="ax-strata"><div class="ax-stratum"><div class="depth">2026 · 12<span><span class="en">A charter and the first numbered record</span><span class="zh" lang="zh-CN">宪章与第一条编号档案</span></span></div><ol><li><time datetime="2026-12-01">12-01</time><span><span class="en">Charter approved by the founder</span><span class="zh" lang="zh-CN">宪章经创始人批准</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/440" rel="noopener">#440</a></span></li><li><time datetime="2026-12-04">12-04</time><span><span class="en">The Observatory labels rule verdicts as rule verdicts</span><span class="zh" lang="zh-CN">观测台把规则判决标明为规则判决</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/446" rel="noopener">#446</a></span></li></ol></div><div class="ax-stratum"><div class="depth">2026 · 11<span><span class="en">Learners, exams, promotion rules</span><span class="zh" lang="zh-CN">学习者、考试与晋升规则</span></span></div><ol><li><time datetime="2026-11-02">11-02</time><span><span class="en">Starting points and avoidable learning cost (hypothesis)</span><span class="zh" lang="zh-CN">学习起点与可避免的学习成本（假设）</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/307" rel="noopener">#307</a></span></li><li><time datetime="2026-11-04">11-04</time><span><span class="en">Math-Verify reused; two Windows results invalidated, kept on record</span><span class="zh" lang="zh-CN">复用 Math-Verify；两次 Windows 结果作废并留档</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/342" rel="noopener">#342</a></span></li><li><time datetime="2026-11-12">11-12</time><span><span class="en">Research Promotion Policy v0.1</span><span class="zh" lang="zh-CN">研究晋升政策 v0.1</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/374" rel="noopener">#374</a></span></li><li><time datetime="2026-11-23">11-23</time><span><span class="en">Synthetic diagnosis contrasts and blind review packets</span><span class="zh" lang="zh-CN">合成作答对照与盲审材料</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/418" rel="noopener">#418</a></span></li><li><time datetime="2026-11-30">11-30</time><span><span class="en">Multi-turn premium runner merged</span><span class="zh" lang="zh-CN">多轮精品集运行器合并</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/431" rel="noopener">#431</a></span></li></ol></div><div class="ax-stratum"><div class="depth">2026 · 10<span><span class="en">Evidence that changed the rules</span><span class="zh" lang="zh-CN">证据改写了规则</span></span></div><ol><li><time datetime="2026-10-14">10-14</time><span><span class="en">Insufficient information can no longer score as a pass</span><span class="zh" lang="zh-CN">信息不足不再能算作通过</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/271" rel="noopener">#271</a></span></li><li><time datetime="2026-10-21">10-21</time><span><span class="en">Pedagogical principles registry; P-001 a candidate</span><span class="zh" lang="zh-CN">教学原则登记册；P-001 为候选</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/284" rel="noopener">#284</a></span></li><li><time datetime="2026-10-24">10-24</time><span><span class="en">teachometry.com relaunched</span><span class="zh" lang="zh-CN">teachometry.com 改版上线</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/289" rel="noopener">#289</a></span></li></ol></div><div class="ax-stratum"><div class="depth">2026 · 09<span><span class="en">Boundaries</span><span class="zh" lang="zh-CN">划定边界</span></span></div><ol><li><time datetime="2026-09-05">09-05</time><span><span class="en">Community Review protocol; service built, intake still closed</span><span class="zh" lang="zh-CN">社区评审协议；服务建成，至今未开放</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/77" rel="noopener">#77</a></span></li><li><time datetime="2026-09-11">09-11</time><span><span class="en">External research audit leads to the measurement claim specification</span><span class="zh" lang="zh-CN">外部研究审计促成测量主张规范</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/110" rel="noopener">#110</a></span></li><li><time datetime="2026-09-22">09-22</time><span><span class="en">Fail-closed public evidence pipeline</span><span class="zh" lang="zh-CN">默认拒绝的公开证据发布流程</span></span></li><li><time datetime="2026-09-24">09-24</time><span><span class="en">Finding-first Tutor Health</span><span class="zh" lang="zh-CN">以发现为先的 Tutor Health</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/161" rel="noopener">#161</a></span></li></ol></div><div class="ax-stratum"><div class="depth">2026 · 08<span><span class="en">Foundation and the first judges</span><span class="zh" lang="zh-CN">地基与第一批评审</span></span></div><ol><li><time datetime="2026-08-12">08-12</time><span><span class="en">First commit: TutorEval v0.1 and the AI Tutor Judge v0.1 contract</span><span class="zh" lang="zh-CN">首个提交：TutorEval v0.1 与 AI Tutor Judge v0.1 契约</span></span></li><li><time datetime="2026-08-19">08-19</time><span><span class="en">Identical input, three runs: the expected verdicts in 1 of 3. Prompt tuning stops</span><span class="zh" lang="zh-CN">同一输入跑三次，只有一次符合预期。停止调提示词</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/49" rel="noopener">#49</a></span></li><li><time datetime="2026-08-20">08-20</time><span><span class="en">Human-reference calibration contracts; no real reviewer data</span><span class="zh" lang="zh-CN">人类参考校准契约；没有真实评审数据</span></span></li></ol></div></div>
+</section>
+
+<section class="wrap">
+  <div class="ax-note"><h2><span class="en">What this is not</span><span class="zh" lang="zh-CN">它不是什么</span></h2><div>
+    <p class="en">Not a roadmap, not a list of results, not a ranking of models. A record can be wrong; when it is, we add a dated revision and keep the old reading beside it.</p><p class="zh" lang="zh-CN">不是路线图，不是成果清单，也不是模型排行。档案可能出错；出错时我们追加一条带日期的修订，旧的判读留在原处。</p>
+    <p class="en">The records are kept in the repository, one file per record, in <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/archive/README.md" rel="noopener">archive/</a>. The documents and pull requests they cite stay where they are; the Archive is an index, not a second copy.</p><p class="zh" lang="zh-CN">档案保存在代码仓库的 <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/archive/README.md" rel="noopener">archive/</a> 中，每条一个文件。它们引用的文档与 PR 原地不动；档案馆是索引，不是第二份副本。</p>
+  </div></div>
+</section>
+<div class="ax-end"></div>
+</main>
+
+<footer class="foot" id="colophon">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <p class="foot-word"><img src="../assets/logo/teachometry-signature.svg" alt="Teachometry" width="300" height="84" loading="lazy" decoding="async"></p>
+        <p><span class="en">Open instruments for teaching quality.</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器。</span></p>
+        <p class="tb-line"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      </div>
+      <nav aria-label="Footer">
+        <p class="kicker"><span class="en">Product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <a href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+      </nav>
+      <nav aria-label="Resources">
+        <p class="kicker"><span class="en">Resources</span><span class="zh" lang="zh-CN">资源</span></p>
+        <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+        <a href="../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <a href="https://github.com/shuangyan123/tutorbench">GitHub</a>
+      </nav>
+      <nav aria-label="Project">
+        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+        <a href="../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
+      </nav>
+      <div class="colophon">
+        <p class="kicker"><span class="en">Colophon</span><span class="zh" lang="zh-CN">版权页</span></p>
+        <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC. Covers rendered in Blender.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体排印。封面由 Blender 渲染。</span></p>
+      </div>
+    </div>
+    <img class="foot-seal" src="../assets/logo/teachometry-seal.svg" alt="" width="204" height="204" loading="lazy" decoding="async">
+    <p class="foot-legal"><span class="en">Developer Preview · Software Apache-2.0 · Content CC BY 4.0</span><span class="zh" lang="zh-CN">开发者预览 · 软件 Apache-2.0 · 内容 CC BY 4.0</span></p>
+  </div>
+</footer>
+
+<script src="../spectrum.js"></script>
+<script src="../archive.js"></script>
+<script>
+  // bilingual alt text and tab title follow the language toggle
+  (function () {
+    var T = { en: "Archive — Teachometry", zh: "档案馆 — Teachometry" };
+    function apply() {
+      var zh = document.documentElement.getAttribute("data-lang") === "zh";
+      if (!document.documentElement.hasAttribute("data-route-lang")) document.title = zh ? T.zh : T.en;
+      Array.prototype.forEach.call(document.querySelectorAll("img[data-alt-en]"), function (im) { im.alt = im.getAttribute(zh ? "data-alt-zh" : "data-alt-en"); });
+    }
+    apply(); document.addEventListener("langchange", apply);
+  })();
+</script>
+</body>
+</html>

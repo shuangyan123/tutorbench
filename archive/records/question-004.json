@@ -1,0 +1,72 @@
+{
+  "id": "QUESTION-004",
+  "type": "question",
+  "title": {
+    "en": "Right answer, wrong reasoning, or no evidence at all?",
+    "zh": "答对、推理错，还是根本没有证据？"
+  },
+  "shelves": [
+    "teach"
+  ],
+  "issued": "2026-12-05",
+  "line": {
+    "en": "24 synthetic responses · blind review not run",
+    "zh": "24 段合成作答 · 盲审未进行"
+  },
+  "status": {
+    "research": {
+      "value": "scoping"
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": []
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "The [diagnosis contrasts 1.2.0](repo:docs/research/math-diagnostic-contrasts-v1.2.md) hold 8 tasks, 24 synthetic responses and 48 competing explanations, all awaiting independent review; both reviewer seats are unassigned.",
+    "zh": "[数学作答对照 1.2.0](repo:docs/research/math-diagnostic-contrasts-v1.2.md) 含 8 道题、24 段合成作答、48 个竞争解释，全部待独立复核；两个审核席位均未分配。"
+  },
+  "sources": [
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Mathematical diagnosis contrasts 1.2.0",
+        "zh": "数学作答对照 1.2.0"
+      },
+      "ref": "repo:docs/research/math-diagnostic-contrasts-v1.2.md"
+    },
+    {
+      "kind": "pr",
+      "label": {
+        "en": "#418 Add synthetic mathematics diagnosis contrasts and blind review packets",
+        "zh": "#418 新增合成数学作答对照与盲审材料"
+      },
+      "ref": "pr:418",
+      "date": "2026-11-23"
+    }
+  ],
+  "related": [
+    "RESEARCH-001",
+    "QUESTION-001"
+  ],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Question drafted against the repository; listing it promises nothing. Not public.",
+        "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
+      }
+    }
+  ],
+  "publication": {
+    "public": false
+  }
+}

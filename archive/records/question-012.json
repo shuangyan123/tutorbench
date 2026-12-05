@@ -1,0 +1,61 @@
+{
+  "id": "QUESTION-012",
+  "type": "question",
+  "title": {
+    "en": "What does an AI owe a learner over years?",
+    "zh": "长期教育关系中，AI 负有什么责任？"
+  },
+  "shelves": [
+    "society"
+  ],
+  "issued": "2026-12-05",
+  "line": {
+    "en": "Not started",
+    "zh": "未开始"
+  },
+  "status": {
+    "research": {
+      "value": "not-started"
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": []
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "No repository record. [Charter I](site:charter/#flourishing) and [Charter VIII](site:charter/#accountability) state the values; turning them into questions that can be studied has not begun.",
+    "zh": "仓库中无记录。[宪章第一节](site:charter/#flourishing)与[第八节](site:charter/#accountability)表达了价值；把它们变成可研究的问题，尚未开始。"
+  },
+  "sources": [
+    {
+      "kind": "charter",
+      "label": {
+        "en": "Charter I and VIII",
+        "zh": "宪章第一、八节"
+      },
+      "ref": "site:charter/",
+      "date": "2026-12-01"
+    }
+  ],
+  "related": [],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Question drafted against the repository; listing it promises nothing. Not public.",
+        "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
+      }
+    }
+  ],
+  "publication": {
+    "public": false
+  }
+}

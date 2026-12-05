@@ -1,0 +1,217 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { buildWebsite } from "../src/cli/website-build.js";
+import {
+  ARCHIVE_PAGES,
+  archivePlainText,
+  archiveRecordPath,
+  archiveReferences,
+  archiveRoutes,
+  checkArchive,
+  isArchivePublic,
+  loadArchive,
+  parseArchiveRecord,
+  publicArchive,
+  renderArchiveInline,
+  type Archive,
+} from "../src/site/archive.js";
+
+// The Teachometry Archive indexes the project's research, open questions and ideas (archive/). A record
+// reaches the website only after the founder approves it; until then it stays in the repository and in
+// the founder's review preview, never on a page. These checks keep the IDs permanent, the four statuses
+// apart, the evidence links pointing at what they cite, and unapproved records off the site.
+
+const run = promisify(execFile);
+const repository = process.cwd();
+const spectrumSource = join(repository, "website/prototypes/spectrum");
+
+// Every ID ever issued, with the date it was issued. IDs are never removed, renumbered or reused: a
+// record that is superseded or withdrawn keeps its ID and says so. Add an entry when a record is
+// opened; never change or remove one.
+const ISSUED: Readonly<Record<string, string>> = {
+  "RESEARCH-001": "2026-12-04",
+  "RESEARCH-002": "2026-12-05",
+  "RESEARCH-003": "2026-12-05",
+  "RESEARCH-004": "2026-12-05",
+  "RESEARCH-005": "2026-12-05",
+  "QUESTION-001": "2026-12-05",
+  "QUESTION-002": "2026-12-05",
+  "QUESTION-003": "2026-12-05",
+  "QUESTION-004": "2026-12-05",
+  "QUESTION-005": "2026-12-05",
+  "QUESTION-006": "2026-12-05",
+  "QUESTION-007": "2026-12-05",
+  "QUESTION-008": "2026-12-05",
+  "QUESTION-009": "2026-12-05",
+  "QUESTION-010": "2026-12-05",
+  "QUESTION-011": "2026-12-05",
+  "QUESTION-012": "2026-12-05",
+  "THOUGHT-001": "2026-12-05",
+  "THOUGHT-002": "2026-12-05",
+};
+
+let archive: Archive;
+let root = "";
+let spectrum = "";
+let legacy = "";
+const SITE_URL = "https://example.org/tb";
+
+test.before(async () => {
+  archive = await loadArchive(repository);
+  root = await mkdtemp(join(tmpdir(), "tutorbench-archive-"));
+  spectrum = join(root, "spectrum");
+  legacy = join(root, "legacy");
+  await buildWebsite({ outputDirectory: spectrum, siteUrl: SITE_URL, basePath: "/tb", site: "spectrum" });
+  await buildWebsite({ outputDirectory: legacy, siteUrl: SITE_URL, basePath: "/tb" });
+});
+
+test.after(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+const recordJson = async (id: string): Promise<Record<string, unknown>> =>
+  JSON.parse(await readFile(join(repository, "archive/records", `${id.toLowerCase()}.json`), "utf8")) as Record<string, unknown>;
+
+async function files(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, { recursive: true, withFileTypes: true });
+  return entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name).slice(directory.length + 1).replaceAll("\\", "/")).sort();
+}
+
+test("every issued ID keeps its record and its date, and numbers run without a gap", () => {
+  const issued = Object.fromEntries(archive.records.map((record) => [record.id, record.issued]));
+  assert.deepEqual(issued, ISSUED, "add a new record to ISSUED; never remove or change an entry");
+  // the parser's own check: a gap means an ID was removed
+  const withoutTwo = { ...archive, records: archive.records.filter((record) => record.id !== "QUESTION-002") };
+  assert.throws(() => checkArchive(withoutTwo, withoutTwo.records.map((record) => `${record.id.toLowerCase()}.json`)), /never removed or reused/u);
+});
+
+test("each record keeps its four statuses apart and its revisions in order", () => {
+  for (const record of archive.records) {
+    const { research, evidence } = record.status;
+    if (record.type === "thought") assert.equal(research.value, "not-a-study", `${record.id}: a thought record is not a study`);
+    else assert.notEqual(research.value, "not-a-study", record.id);
+    // an evidence level above exploratory needs people outside the project, or learners
+    if (evidence.value === "reviewed" || evidence.value === "supported") {
+      assert.ok(evidence.basis.includes("independent") || evidence.basis.includes("learners"), `${record.id}: ${evidence.value} without independent evidence`);
+    }
+    const dates = record.revisions.map((revision) => revision.date);
+    assert.deepEqual(dates, [...dates].sort(), `${record.id}: revisions are added in date order`);
+  }
+  // the research progress of a record never follows from its engineering: RESEARCH-001's engineering is complete, the research is not
+  const first = archive.records.find((record) => record.id === "RESEARCH-001");
+  assert.equal(first?.status.engineering.value, "completed");
+  assert.equal(first?.status.research.value, "open");
+});
+
+test("a record is public only with the founder's approval date and a published revision", async () => {
+  const base = await recordJson("RESEARCH-003");
+  const file = "archive/records/research-003.json";
+  assert.throws(() => parseArchiveRecord({ ...base, publication: { public: true } }, file), /date the founder approved/u);
+  assert.throws(() => parseArchiveRecord({ ...base, publication: { public: true, approved: "2026-12-06" } }, file), /"published" revision/u);
+  const revisions = [...(base.revisions as unknown[]), { date: "2026-12-06", event: "published", note: { en: "Approved by the founder.", zh: "经创始人批准。" } }];
+  assert.equal(isArchivePublic(parseArchiveRecord({ ...base, revisions, publication: { public: true, approved: "2026-12-06" } }, file)), true);
+  const pending = { en: "The original report is not in the repository.", zh: "原始报告不在仓库中。" };
+  assert.throws(() => parseArchiveRecord({ ...base, pending, revisions, publication: { public: true, approved: "2026-12-06" } }, file), /pending cannot be public/u);
+  // nothing is public by default
+  for (const record of archive.records) if (isArchivePublic(record)) assert.ok(record.publication.approved !== undefined, record.id);
+});
+
+test("records keep private material out: no local paths, addresses or unlinked internal sources", async () => {
+  const base = await recordJson("THOUGHT-002");
+  const file = "archive/records/thought-002.json";
+  const withText = (en: string): unknown => ({ ...base, line: { en, zh: "内部" } });
+  assert.throws(() => parseArchiveRecord(withText("see D:\\downloads\\package.zip"), file), /local file path/u);
+  assert.throws(() => parseArchiveRecord(withText("see /mnt/project-files/x"), file), /local file path/u);
+  assert.throws(() => parseArchiveRecord(withText("write to someone@example.com"), file), /email address/u);
+  assert.throws(() => parseArchiveRecord(withText("a 中文 word"), file), /Chinese characters/u);
+  const sources = [{ kind: "internal", label: { en: "Package", zh: "包" }, ref: "https://example.com/package.zip" }];
+  assert.throws(() => parseArchiveRecord({ ...base, sources }, file), /no public link/u);
+  for (const record of archive.records) {
+    for (const source of record.sources) if (source.kind === "internal" || source.kind === "pending") assert.equal(source.ref, undefined, `${record.id}: ${source.kind} source with a link`);
+  }
+});
+
+test("a link pinned to a commit names a file that existed there, with the lines it cites", async (t) => {
+  const pinned = archiveReferences(archive).filter((ref) => ref.kind === "repo" && ref.commit !== undefined);
+  assert.ok(pinned.length > 0);
+  const shallow = (await run("git", ["rev-parse", "--is-shallow-repository"], { cwd: repository })).stdout.trim() === "true";
+  for (const ref of pinned) {
+    if (ref.kind !== "repo" || ref.commit === undefined) continue;
+    let text: string;
+    try {
+      text = (await run("git", ["show", `${ref.commit}:${ref.path}`], { cwd: repository, maxBuffer: 64 * 1024 * 1024 })).stdout;
+    } catch (error) {
+      // a shallow checkout (as in CI) does not hold the commit; a full clone must
+      if (shallow) {
+        t.diagnostic(`not checked in a shallow clone: ${ref.commit.slice(0, 7)}:${ref.path}`);
+        continue;
+      }
+      throw error;
+    }
+    const lines = /^#L(\d+)(?:-L(\d+))?$/u.exec(ref.anchor);
+    if (lines !== null) {
+      const last = Number(lines[2] ?? lines[1]);
+      assert.ok(text.split("\n").length >= last, `${ref.path} at ${ref.commit.slice(0, 7)} has fewer than ${last} lines`);
+    }
+  }
+});
+
+test("inline links draw only what may be shown", () => {
+  const html = renderArchiveInline("see [`case-001`](repo:docs/roadmap.md) and [QUESTION-001](record:QUESTION-001)", (ref) => (ref.kind === "record" ? undefined : "https://example.org/x"));
+  assert.match(html, /<a class="link" href="https:\/\/example\.org\/x" rel="noopener"><code>case-001<\/code><\/a>/u);
+  assert.ok(html.endsWith(" and QUESTION-001"), "a record that is not shown is named, not linked");
+  assert.equal(archivePlainText("[`a`](pr:1), *b*"), "a, b");
+});
+
+test("the principles and strata point to public sources, never to a record", () => {
+  const withRecord = {
+    ...archive,
+    principles: [{ ...archive.principles[0]!, where: { en: "[RESEARCH-001](record:RESEARCH-001)", zh: "[RESEARCH-001](record:RESEARCH-001)" } }],
+  };
+  assert.throws(() => checkArchive(withRecord, withRecord.records.map((record) => `${record.id.toLowerCase()}.json`)), /not to records/u);
+});
+
+test("the site's Archive pages hold only approved records, and every page they need exists", async () => {
+  const published = publicArchive(archive);
+  const hidden = archive.records.filter((record) => !isArchivePublic(record));
+  const pages = (await files(join(spectrumSource, "archive"))).map((path) => `archive/${path}`);
+  const expected = archiveRoutes(published).map((route) => `${route.slice(1)}index.html`).sort();
+  assert.deepEqual(pages, expected, "run website/prototypes/spectrum/tools/build-archive.mjs");
+  for (const path of pages) {
+    const html = await readFile(join(spectrumSource, path), "utf8");
+    assert.doesNotMatch(html, /ax-preview|ax-stamp|Awaiting approval|待批准/u, `${path}: a preview was committed`);
+    assert.doesNotMatch(html, /fonts\.googleapis\.com/u, `${path}: the site serves its own fonts`);
+    for (const record of hidden) {
+      const slug = record.id.toLowerCase();
+      assert.doesNotMatch(html, new RegExp(`href="[^"]*(?:archive/|\\.\\./)${slug}/|#${slug}"`, "u"), `${path} links ${record.id}, which is not public`);
+      for (const title of [archivePlainText(record.title.en), archivePlainText(record.title.zh)]) assert.ok(!html.includes(title), `${path} shows the title of ${record.id}, which is not public`);
+    }
+  }
+  for (const record of published.records) {
+    const [file, anchor] = archiveRecordPath(record.id).split("#");
+    const html = await readFile(join(spectrumSource, `${file}index.html`), "utf8");
+    assert.ok(html.includes(record.id) && (anchor === undefined || html.includes(`id="${anchor}"`)), `${record.id} is public but not on the site`);
+  }
+});
+
+test("the published Archive has its routes in both languages, with metadata and a share card", async () => {
+  for (const path of Object.values(ARCHIVE_PAGES)) {
+    for (const [file, lang] of [[`${path}index.html`, "en"], [`zh-cn/${path}index.html`, "zh"]] as const) {
+      const html = await readFile(join(spectrum, file), "utf8");
+      assert.ok(html.includes(`<link rel="canonical" href="${SITE_URL}/${file.replace(/index\.html$/u, "")}">`), `${file}: canonical`);
+      assert.ok(html.includes(`/assets/share/archive-${lang}.jpg`), `${file}: share card`);
+      assert.match(html, lang === "zh" ? /<html lang="zh-CN"/u : /<html lang="en"/u, file);
+      const legacyHtml = await readFile(join(legacy, file), "utf8");
+      assert.match(legacyHtml, /data-source-content/u, `${file}: generated page`);
+    }
+  }
+  const sitemap = await readFile(join(spectrum, "sitemap.xml"), "utf8");
+  for (const path of Object.values(ARCHIVE_PAGES)) assert.ok(sitemap.includes(`${SITE_URL}/${path}</loc>`), `sitemap: ${path}`);
+  const home = await readFile(join(spectrum, "index.html"), "utf8");
+  assert.ok((home.match(/href="[^"]*archive\/"/gu) ?? []).length >= 2, "the Archive is reached from the menu and the footer");
+});

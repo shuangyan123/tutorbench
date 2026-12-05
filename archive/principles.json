@@ -1,0 +1,176 @@
+{
+  "principles": [
+    {
+      "id": "evidence-before-authority",
+      "name": {
+        "en": "Evidence before authority",
+        "zh": "证据先于权威"
+      },
+      "standing": "charter",
+      "where": {
+        "en": "[Charter IV](site:charter/#integrity)",
+        "zh": "[宪章第四节](site:charter/#integrity)"
+      },
+      "quote": {
+        "en": "“Evidence should take precedence over authority, and actual results over theoretical prestige.”",
+        "zh": "“证据应当优先于权威，实际成果应当优先于理论声望。”"
+      }
+    },
+    {
+      "id": "evaluate-the-evaluator",
+      "name": {
+        "en": "Evaluate the evaluator",
+        "zh": "评价者也要被评价"
+      },
+      "standing": "charter",
+      "where": {
+        "en": "[Charter VIII](site:charter/#accountability); built into the [Judge comparison](repo:docs/judge-candidate-comparison.md) and the Observatory’s judge agreement ([#448](pr:448))",
+        "zh": "[宪章第八节](site:charter/#accountability)；已落实于[评审候选比较](repo:docs/judge-candidate-comparison.md)与观测台的评审一致性（[#448](pr:448)）"
+      },
+      "quote": {
+        "en": "“Teachometry’s evaluators must themselves be evaluated.”",
+        "zh": "“Teachometry 的评测者也必须接受评测。”"
+      }
+    },
+    {
+      "id": "reuse-before-reinvention",
+      "name": {
+        "en": "Reuse before reinvention",
+        "zh": "先复用，后重建"
+      },
+      "standing": "charter",
+      "where": {
+        "en": "[Charter VII](site:charter/#competition); practised in the [Math-Verify baseline](repo:docs/research/math-verify-baseline-stage-ii.md)",
+        "zh": "[宪章第七节](site:charter/#competition)；实践见 [Math-Verify 基线](repo:docs/research/math-verify-baseline-stage-ii.md)"
+      },
+      "quote": {
+        "en": "“We should not duplicate work that already exists and has been validated merely to prove our own distinctiveness.”",
+        "zh": "“我们不应为了证明自身的独特性而重复建设已经存在且得到验证的成果。”"
+      }
+    },
+    {
+      "id": "empathy-in-education",
+      "name": {
+        "en": "Empathy in education",
+        "zh": "教育中的共情"
+      },
+      "standing": "charter",
+      "standingNote": {
+        "en": "a value, not a scoring rule",
+        "zh": "价值陈述，不是评分规则"
+      },
+      "where": {
+        "en": "[Charter II](site:charter/#accessibility); the [principles registry](repo:docs/research/pedagogical-principles/README.md) says it adds no criterion",
+        "zh": "[宪章第二节](site:charter/#accessibility)；[教学原则登记册](repo:docs/research/pedagogical-principles/README.md)写明它不增加评分项"
+      },
+      "quote": {
+        "en": "“Education should strive to understand learners, rather than requiring all learners to adapt to a single mode of education.”",
+        "zh": "“教育应努力理解学习者，而不是要求所有学习者适应同一种教育方式。”"
+      }
+    },
+    {
+      "id": "task-success-is-not-learning",
+      "name": {
+        "en": "Task success ≠ learning",
+        "zh": "完成任务 ≠ 学会"
+      },
+      "standing": "charter",
+      "standingNote": {
+        "en": "also a repository rule",
+        "zh": "同时是仓库规则"
+      },
+      "where": {
+        "en": "[Charter IV](site:charter/#integrity); the [measurement claim specification](repo:docs/measurement-claim-specification.md)",
+        "zh": "[宪章第四节](site:charter/#integrity)；[测量主张规范](repo:docs/measurement-claim-specification.md)"
+      },
+      "quote": {
+        "en": "“Teaching behavior, knowledge mastery, transfer of learning, and long-term learning outcomes are distinct objects of study.”",
+        "zh": "“教学行为、知识掌握、能力迁移与长期学习效果属于不同的研究对象。”"
+      }
+    },
+    {
+      "id": "missing-evidence-is-not-error",
+      "name": {
+        "en": "Missing evidence ≠ error",
+        "zh": "缺乏证据 ≠ 存在错误"
+      },
+      "standing": "repository-rule",
+      "where": {
+        "en": "[TB-A02](repo:docs/tutor-eval-insufficient-information.md) and [signal availability](repo:docs/statistics-evidence-semantics.md): missing evidence is neither a failure nor proof of no failure; adopted in [#271](pr:271)",
+        "zh": "[TB-A02](repo:docs/tutor-eval-insufficient-information.md) 与[信号可用性](repo:docs/statistics-evidence-semantics.md)：缺证据既不算失败，也不能证明没有失败；由 [#271](pr:271) 确立"
+      },
+      "quote": {
+        "en": "“The flag itself never creates a teaching FAIL, critical failure or answer leak.”",
+        "zh": "TB-A02：该标记本身从不产生教学 FAIL、关键失败或答案泄露。（原文为英文）"
+      }
+    },
+    {
+      "id": "agreement-is-not-validity",
+      "name": {
+        "en": "Agreement ≠ validity",
+        "zh": "一致 ≠ 有效"
+      },
+      "standing": "repository-rule",
+      "standingNote": {
+        "en": "and site copy",
+        "zh": "并见于网站文案"
+      },
+      "where": {
+        "en": "[Community](site:community/) (“Agreement ≠ correctness”); the [promotion policy](repo:docs/research-promotion-policy-v0.1.md)",
+        "zh": "[社区页](site:community/)（“一致性 ≠ 正确性”）；[晋升政策](repo:docs/research-promotion-policy-v0.1.md)"
+      },
+      "quote": {
+        "en": "“Inter-reviewer agreement can indicate consistency; agreement alone does not prove a judgment is correct.”",
+        "zh": "“评审者之间的一致性可以说明稳定程度，但一致性本身不能证明判断正确。”"
+      }
+    },
+    {
+      "id": "rule-verdict-is-not-teaching-quality",
+      "name": {
+        "en": "Rule verdict ≠ teaching quality",
+        "zh": "规则判决 ≠ 整体教学质量"
+      },
+      "standing": "repository-rule",
+      "where": {
+        "en": "[Measurement claims](repo:docs/measurement-claim-specification.md); shown apart in the Observatory since [#446](pr:446)",
+        "zh": "[测量主张规范](repo:docs/measurement-claim-specification.md)；观测台自 [#446](pr:446) 起分开显示"
+      },
+      "quote": {
+        "en": "“A `qualityGate` PASS is a benchmark decision under the current rule set.”",
+        "zh": "“`qualityGate` PASS 是现行规则下的基准判定。”（原文为英文）"
+      }
+    },
+    {
+      "id": "answer-is-not-reasoning",
+      "name": {
+        "en": "Answer ≠ reasoning",
+        "zh": "答案正确 ≠ 推理正确"
+      },
+      "standing": "candidate",
+      "standingNote": {
+        "en": "practised in cases, never stated on its own",
+        "zh": "体现在案例中，从未单独成文"
+      },
+      "where": {
+        "en": "Case `correct-answer-wrong-reasoning-001`; the [diagnosis contrasts](repo:docs/research/math-diagnostic-contrasts-v1.2.md). Not the same claim as the Charter’s “being able to answer questions is not the same as being able to teach”.",
+        "zh": "案例 `correct-answer-wrong-reasoning-001`；[作答对照](repo:docs/research/math-diagnostic-contrasts-v1.2.md)。它和宪章“会回答问题不等于会教学”不是同一个主张。"
+      }
+    },
+    {
+      "id": "credentials-are-not-validated-competence",
+      "name": {
+        "en": "Credentials ≠ validated competence",
+        "zh": "资历 ≠ 已验证的能力"
+      },
+      "standing": "repository-rule",
+      "standingNote": {
+        "en": "adopted by the founder on December 5, 2026",
+        "zh": "创始人于 2026 年 12 月 5 日采纳"
+      },
+      "where": {
+        "en": "Reviewer eligibility in the [vNext expert review protocol](repo:docs/case-system-vnext-expert-review.md#reviewer-expertise-and-qualification) and the [diagnosis contrasts 1.2.0](repo:docs/research/math-diagnostic-contrasts-v1.2.md): background is screening information; qualification comes from calibration items. Closest earlier text: Community’s “Qualification ≠ calibration”.",
+        "zh": "[vNext 专家评审协议](repo:docs/case-system-vnext-expert-review.md#reviewer-expertise-and-qualification)与[作答对照 1.2.0](repo:docs/research/math-diagnostic-contrasts-v1.2.md)的审核者资格：背景只作筛选信息，资格由校准题确定。此前最接近的文字：社区页“资格验证 ≠ 校准”。"
+      }
+    }
+  ]
+}
