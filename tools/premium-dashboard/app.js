@@ -1952,14 +1952,16 @@
     for (const v of vs) for (const j of v.judgeErrors) invalid[j.judgeId] = (invalid[j.judgeId] || 0) + 1;
     const judges = [...new Set([...Object.keys(sum.byJudge), ...Object.keys(invalid)])].sort();
     const items = Object.entries(sum.byItem).sort((a, b) => b[1] - a[1]);
-    const maxMin = Math.max(1, ...judges.map(j => (sum.byJudge[j] || {}).minority || 0));
-    const bar = (n, max) => el("div", { class: "barcell" }, el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + Math.round(100 * n / max) + "%" })), el("span", { class: "num", text: String(n) }));
+    const maxMin = Math.max(0, ...judges.map(j => (sum.byJudge[j] || {}).minority || 0));
+    // A count column like its neighbours: the number stands right under its heading; the bar beside it is drawn only
+    // when some judge has a minority vote at all.
+    const bar = (n, max) => el("div", { class: "barcell end" }, max > 0 ? el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + Math.round(100 * n / max) + "%" })) : null, el("span", { class: "num", text: String(n) }));
     const left = el("div", { class: "block" }, el("h3", { text: t("judgesTitle") }),
       el("p", { class: "small muted", text: t("judgesSummary", { n: sum.total, runs: sum.runsWith }) }),
       judges.length ? el("div", { class: "scroll-x" }, el("table", null,
-        el("thead", null, el("tr", null, el("th", { text: t("judge") }), el("th", { text: t("minority") }), el("th", { class: "num", text: t("ties") }), el("th", { class: "num", text: t("invalidOutputs") }))),
+        el("thead", null, el("tr", null, el("th", { text: t("judge") }), el("th", { class: "num", text: t("minority") }), el("th", { class: "num", text: t("ties") }), el("th", { class: "num", text: t("invalidOutputs") }))),
         el("tbody", null, judges.map(j => el("tr", null, el("td", { class: "mono", text: j }),
-          el("td", null, bar((sum.byJudge[j] || {}).minority || 0, maxMin)), el("td", { class: "num", text: (sum.byJudge[j] || {}).tie || 0 }),
+          el("td", { class: "num" }, bar((sum.byJudge[j] || {}).minority || 0, maxMin)), el("td", { class: "num", text: (sum.byJudge[j] || {}).tie || 0 }),
           el("td", { class: "num" + (invalid[j] ? " stopped" : ""), text: invalid[j] || 0 })))))) : null,
       items.length ? el("p", { class: "small muted", text: t("topItems", { list: items.slice(0, 4).map(([k, n]) => code(k) + " " + n).join(" · ") }) }) : null);
     const rows = st.dataset.batches.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
