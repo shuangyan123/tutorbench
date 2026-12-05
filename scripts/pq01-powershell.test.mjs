@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,6 +46,8 @@ test("Windows PowerShell 5.1 report defaults to summary and preserves UTF-8 JSON
   const dir = temp(t);
   const archived = join(dir, "archived study 中文");
   mkdirSync(archived);
+  const nonce = randomUUID();
+  writeFileSync(join(archived, "read-only-fixture"), nonce);
   const full = {
     taskId: "synthetic",
     state: "MATRIX_CLOSED",
@@ -60,10 +63,14 @@ test("Windows PowerShell 5.1 report defaults to summary and preserves UTF-8 JSON
   const fixtureChecks = join(dir, "fixture-checks.json");
   writeFileSync(join(dir, "report.mjs"), [
     "import assert from 'node:assert/strict';",
-    "import { realpathSync, writeFileSync } from 'node:fs';",
+    "import { readFileSync, writeFileSync } from 'node:fs';",
+    "import { join } from 'node:path';",
     "const checks = { credentialOmitted: process.env.QIANWEN_CN_API_KEY === undefined,",
     "  nodeOptionsOmitted: process.env.NODE_OPTIONS === undefined, directoryPassed: Boolean(process.argv[2]) };",
-    "try { checks.directoryMatches = realpathSync(process.argv[2]) === realpathSync(" + JSON.stringify(archived) + "); }",
+    // A temporary path can have multiple spellings on hosted Windows. Check the
+    // unique file delivered by the selected directory rather than its spelling.
+    "try { checks.directoryMatches = readFileSync(join(process.argv[2], 'read-only-fixture'), 'utf8') === " +
+      JSON.stringify(nonce) + "; }",
     "catch (error) { checks.directoryMatches = false; checks.directoryError = error.code ?? 'unknown'; }",
     "writeFileSync(" + JSON.stringify(fixtureChecks) + ", JSON.stringify(checks));",
     "assert(checks.credentialOmitted && checks.nodeOptionsOmitted && checks.directoryMatches);",
