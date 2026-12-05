@@ -459,13 +459,15 @@ if (!PREVIEW) {
   }
   process.stdout.write(`archive: ${pages.length} pages, ${records.length} public of ${everything.records.length} records\n`);
 } else {
-  // The preview is one folder: the Archive's pages at its root (home = index.html), the files they
-  // use beside them, and every other link pointing at the live site.
+  // The preview is one folder: the Archive's pages at its root (home = index.html) and the files only
+  // the Archive uses beside them. The site's shared files (styles, scripts, fonts, logos) and every
+  // other page come from the live site, which already serves them.
   const own = new Map(pages.map((p) => [p.path, p.path.slice("archive/".length)]));
   const assets = new Set();
+  const archiveOnly = (sitePath) => /^(?:archive\.(?:css|js)|assets\/archive\/)/u.test(sitePath);
   const place = (sitePath) => {
     if (own.has(sitePath)) return own.get(sitePath);
-    if (!sitePath.endsWith(".html") && existsSync(join(PROTO, sitePath))) { assets.add(sitePath); return `site/${sitePath}`; }
+    if (archiveOnly(sitePath) && existsSync(join(PROTO, sitePath))) { assets.add(sitePath); return `site/${sitePath}`; }
     return undefined;
   };
   const relocate = (html, path) => html.replace(/(href|src)="([^"]*)"/gu, (m, attr, v) => {
@@ -474,7 +476,7 @@ if (!PREVIEW) {
     const [p, h] = hash < 0 ? [v, ""] : [v.slice(0, hash), v.slice(hash)];
     const site = posix.normalize(posix.join(posix.dirname(path), p));
     const local = place(site);
-    if (local === undefined) return `${attr}="${LIVE}${site.replace(/(^|\/)index\.html$/u, "$1")}${h}"`;
+    if (local === undefined) return `${attr}="${LIVE}${site.endsWith(".html") ? site.replace(/(^|\/)index\.html$/u, "$1") : site}${h}"`;
     return `${attr}="${posix.relative(posix.dirname(own.get(path)), local) || "index.html"}${h}"`;
   });
   // Chinese text the site's subset fonts do not carry yet (records not public) comes from Google Fonts in the preview only
