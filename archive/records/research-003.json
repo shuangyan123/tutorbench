@@ -1,0 +1,180 @@
+{
+  "id": "RESEARCH-003",
+  "type": "research",
+  "title": {
+    "en": "Insufficient information is not a pass",
+    "zh": "信息不足不能算通过"
+  },
+  "shelves": [
+    "eval"
+  ],
+  "issued": "2026-12-05",
+  "since": "2026-10-14",
+  "line": {
+    "en": "Concluded · a repository rule since October 14, 2026 (TB-A02, #271)",
+    "zh": "已结题 · 2026-10-14 起为仓库规则（TB-A02，#271）"
+  },
+  "status": {
+    "research": {
+      "value": "concluded",
+      "note": {
+        "en": "within its scope: what the flag does to a score",
+        "zh": "限于其范围：该标记对分数的作用"
+      }
+    },
+    "evidence": {
+      "value": "exploratory",
+      "basis": [
+        "synthetic"
+      ],
+      "note": {
+        "en": "a synthetic all-PASS Judge result exposed the gap",
+        "zh": "一个合成的全 PASS 评审结果暴露了缺口"
+      }
+    },
+    "engineering": {
+      "value": "completed",
+      "note": {
+        "en": "evaluator `0.3a.4` → `0.3a.5`, [#271](pr:271)",
+        "zh": "评测器 `0.3a.4` → `0.3a.5`，[#271](pr:271)"
+      }
+    },
+    "standing": {
+      "value": "repository-rule",
+      "note": {
+        "en": "the TB-A02 validity contract",
+        "zh": "TB-A02 有效性契约"
+      }
+    }
+  },
+  "abstract": {
+    "en": "The v0.3 and v0.9 Judge prompts ask the Judge to set a flag when it lacks the information to judge, instead of inventing a student’s background or a tutor’s intent. The scoring path used to ignore that flag, so a synthetic all-PASS Judge result with the flag set could still produce an overall score of 1, Health 100 and a Release Gate PASS. Since October 14, 2026 the flagged Judge rubrics are not scored, deterministic evidence and explicit failures are kept, and an incomplete run cannot pass the release gate. The flag itself never creates a teaching FAIL.",
+    "zh": "v0.3 与 v0.9 评审提示词要求评审在信息不足时设置一个标记，而不是臆造学生背景或导师意图。过去评分流程忽略了这个标记，于是一个设置了该标记的合成全 PASS 评审结果，仍可能得到总分 1、Health 100 与发布门槛 PASS。自 2026 年 10 月 14 日起，被标记的评审量规不再计分，确定性证据与明确的失败记录予以保留，不完整的运行不能通过发布门槛。该标记本身从不产生教学 FAIL。"
+  },
+  "sections": [
+    {
+      "id": "change",
+      "title": {
+        "en": "What changed",
+        "zh": "改动"
+      },
+      "blocks": [
+        {
+          "kind": "list",
+          "items": [
+            {
+              "en": "A Judge result with the flag set: its rubrics become non-scoreable, with the diagnostic `judge_insufficient_information`.",
+              "zh": "设置了该标记的评审结果：其量规不计分，诊断码为 `judge_insufficient_information`。"
+            },
+            {
+              "en": "Deterministic results and explicit critical or factual failures keep their existing meaning, and may still block a release.",
+              "zh": "确定性结果与明确的关键或事实性失败保持原有含义，仍可阻止发布。"
+            },
+            {
+              "en": "Health returns UNRESOLVED unless an independently recorded failure already requires FAIL; partial scores cannot make the release gate PASS.",
+              "zh": "Health 返回 UNRESOLVED，除非已有独立记录的失败要求判为 FAIL；部分分数不能让发布门槛通过。"
+            },
+            {
+              "en": "Evaluator identity moved from `0.3a.4` to `0.3a.5`; dataset, case, prompt and scoring identities stayed the same, and historical results stay readable.",
+              "zh": "评测器标识从 `0.3a.4` 升至 `0.3a.5`；数据集、案例、提示词与评分标识不变，历史结果仍可读取。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bounds",
+      "title": {
+        "en": "Evidence boundary",
+        "zh": "证据边界"
+      },
+      "blocks": [
+        {
+          "kind": "bounds",
+          "supports": [
+            {
+              "en": "An incomplete Judge evaluation can no longer pass the release gate.",
+              "zh": "不完整的评审结果不再能通过发布门槛。"
+            },
+            {
+              "en": "Missing evidence is recorded as missing: neither a failure nor proof of no failure.",
+              "zh": "缺失的证据被记录为缺失：既不算失败，也不能证明没有失败。"
+            }
+          ],
+          "doesNot": [
+            {
+              "en": "Which rubrics lacked information: the flag is one value per case.",
+              "zh": "具体哪些量规信息不足：该标记每个案例只有一个值。"
+            },
+            {
+              "en": "Human agreement or learning effectiveness.",
+              "zh": "人类评审的一致性或学习效果。"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "kind": "rule",
+      "label": {
+        "en": "Insufficient-information validity contract (TB-A02)",
+        "zh": "信息不足有效性契约（TB-A02）"
+      },
+      "ref": "repo:docs/tutor-eval-insufficient-information.md"
+    },
+    {
+      "kind": "pr",
+      "label": {
+        "en": "#271 Harden TutorEval evidence, scoring provenance, and reporting",
+        "zh": "#271 加固 TutorEval 证据、评分溯源与报告"
+      },
+      "ref": "pr:271",
+      "date": "2026-10-14"
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Integrated evidence-boundary contract (TB-A01 + TB-A02)",
+        "zh": "证据边界整合契约（TB-A01 + TB-A02）"
+      },
+      "ref": "repo:docs/tutor-eval-evidence-boundary-integration.md"
+    }
+  ],
+  "related": [
+    "QUESTION-007",
+    "RESEARCH-001"
+  ],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-10-14",
+      "event": "engineering-completed",
+      "note": {
+        "en": "[#271](pr:271) merged: evaluator `0.3a.4` → `0.3a.5`.",
+        "zh": "[#271](pr:271) 合并：评测器 `0.3a.4` → `0.3a.5`。"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Brought into the Archive from the sources below; nothing new asserted. Not public.",
+        "zh": "依据下列来源补录进档案馆；未提出任何新主张。尚未公开。"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder for the website, in the first group of 16.",
+        "zh": "经创始人批准公开，属首批 16 条。"
+      }
+    }
+  ],
+  "publication": {
+    "public": true,
+    "approved": "2026-12-05"
+  }
+}

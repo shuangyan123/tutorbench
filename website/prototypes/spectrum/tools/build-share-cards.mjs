@@ -19,7 +19,7 @@ let chromium;
 try { ({ chromium } = require("playwright")); } catch { ({ chromium } = require(require.resolve("playwright", { paths: [process.cwd(), "/usr/lib/node_modules", "/usr/local/lib/node_modules"] }))); }
 
 const url = (path) => pathToFileURL(join(PROTO, path)).href;
-const LEAD = { ink: "#0e0f14", ink3: "#4a5062", violet: "#2b2350", c0: "#9a3218", c1: "#6e4a00", c2: "#0a6040", c3: "#1d47b8", c4: "#5a2fc0" };
+const LEAD = { ink: "#0e0f14", ink3: "#4a5062", violet: "#2b2350", quartz: "#5b4535", c0: "#9a3218", c1: "#6e4a00", c2: "#0a6040", c3: "#1d47b8", c4: "#5a2fc0" };
 
 /** the page's headline markup (both languages; CSS shows one) */
 function headline(source) {

@@ -1,0 +1,77 @@
+{
+  "id": "QUESTION-005",
+  "type": "question",
+  "title": {
+    "en": "Finishing a task, understanding it, keeping it, using it elsewhere",
+    "zh": "完成、理解、保持与迁移"
+  },
+  "shelves": [
+    "learn"
+  ],
+  "issued": "2026-12-05",
+  "line": {
+    "en": "Design positions only · no learner outcomes",
+    "zh": "仅有设计立场 · 无学习结果"
+  },
+  "status": {
+    "research": {
+      "value": "scoping"
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": []
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "Mastery and transfer are reported apart from teaching quality ([decision](repo:docs/case-system-vnext-mastery-transfer.md)); the [measurement claim specification](repo:docs/measurement-claim-specification.md) lists retention and transfer as claims current results cannot support.",
+    "zh": "掌握与迁移与教学质量分开报告（[设计决定](repo:docs/case-system-vnext-mastery-transfer.md)）；[测量主张规范](repo:docs/measurement-claim-specification.md)把保持与迁移列为当前结果不能支持的主张。"
+  },
+  "sources": [
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Case System vNext: mastery and transfer",
+        "zh": "Case System vNext：掌握与迁移"
+      },
+      "ref": "repo:docs/case-system-vnext-mastery-transfer.md"
+    },
+    {
+      "kind": "rule",
+      "label": {
+        "en": "Measurement claim specification",
+        "zh": "测量主张规范"
+      },
+      "ref": "repo:docs/measurement-claim-specification.md"
+    }
+  ],
+  "related": [],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Question drafted against the repository; listing it promises nothing. Not public.",
+        "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder for the website, in the first group of 16.",
+        "zh": "经创始人批准公开，属首批 16 条。"
+      }
+    }
+  ],
+  "publication": {
+    "public": true,
+    "approved": "2026-12-05"
+  }
+}

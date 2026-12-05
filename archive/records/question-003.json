@@ -1,0 +1,82 @@
+{
+  "id": "QUESTION-003",
+  "type": "question",
+  "title": {
+    "en": "Can a tutor reach the learner who is furthest behind?",
+    "zh": "AI 导师能否帮到基础最薄弱的学生？"
+  },
+  "shelves": [
+    "teach"
+  ],
+  "issued": "2026-12-05",
+  "line": {
+    "en": "Candidate hypotheses · synthetic contrasts only",
+    "zh": "候选假设 · 仅有合成对照"
+  },
+  "status": {
+    "research": {
+      "value": "scoping"
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": []
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "Four related records: [learner starting points](repo:docs/research/learner-starting-point-and-learning-cost-v0.1.md) (2026-11-02), the [prerequisite floor](repo:docs/research/prerequisite-accessibility-contrasts-v0.1.md) (2026-11-09) and two essays. No learner has been observed. See [THOUGHT-001](record:THOUGHT-001).",
+    "zh": "已有四条相关记录：[学习起点](repo:docs/research/learner-starting-point-and-learning-cost-v0.1.md)（2026-11-02）、[先修可及性底线](repo:docs/research/prerequisite-accessibility-contrasts-v0.1.md)（2026-11-09）和两篇札记。尚未观察过任何学习者。见 [THOUGHT-001](record:THOUGHT-001)。"
+  },
+  "sources": [
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Learner starting points and avoidable learning cost v0.1",
+        "zh": "学习起点与可避免的学习成本 v0.1"
+      },
+      "ref": "repo:docs/research/learner-starting-point-and-learning-cost-v0.1.md",
+      "date": "2026-11-02"
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Prerequisite accessibility contrasts v0.1",
+        "zh": "先修可及性对照 v0.1"
+      },
+      "ref": "repo:docs/research/prerequisite-accessibility-contrasts-v0.1.md",
+      "date": "2026-11-09"
+    }
+  ],
+  "related": [
+    "THOUGHT-001",
+    "QUESTION-004"
+  ],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Question drafted against the repository; listing it promises nothing. Not public.",
+        "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder for the website, in the first group of 16.",
+        "zh": "经创始人批准公开，属首批 16 条。"
+      }
+    }
+  ],
+  "publication": {
+    "public": true,
+    "approved": "2026-12-05"
+  }
+}

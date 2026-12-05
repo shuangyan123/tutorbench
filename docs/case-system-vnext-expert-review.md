@@ -25,11 +25,24 @@ Allowed reviewer outcomes are:
 The review is about the fixture expectation and construct clarity, not about
 ranking model providers.
 
-## Reviewer expertise
+## Reviewer expertise and qualification
 
-Reviewers should have relevant subject or assessment expertise for the fixture
-being reviewed. One reviewer need not cover every domain. Assignment should be
-made by domain/task expertise rather than by generic LLM-evaluation experience.
+Credentials are not validated competence (a repository rule the founder adopted
+on 2026-12-05). A reviewer's background, such as subject or assessment
+training, teaching experience or a title, is screening information: it decides
+whom to invite for a domain, not who is qualified to review it.
+
+Qualification is shown on calibration items. Before a seat is assigned, a
+candidate completes a set of calibration items for that domain on their own,
+and only a candidate who meets a threshold registered in advance reviews real
+fixtures. The calibration items, the basis of their answer keys and the
+threshold are not written yet; they must be registered before recruitment
+begins, and an answer key must not rest on developer expectations alone. The
+calibration result is kept in the authorized private record with the
+reviewer's identity, never in this repository.
+
+One reviewer need not cover every domain. Invitations go by domain/task
+expertise rather than by generic LLM-evaluation experience.
 
 At minimum, the initial review set should include expertise covering:
 
@@ -231,8 +244,8 @@ The current v0.5.0 suite yields these domain workloads:
 - physics: 1 task;
 - writing_rhetoric: 1 task.
 
-A multi-domain cohort is allowed only when both reviewers are genuinely
-qualified for every selected domain. The unfiltered 17-task export remains
+A multi-domain cohort is allowed only when both reviewers have met the
+calibration threshold for every selected domain. The unfiltered 17-task export remains
 useful for local smoke testing, not as the default real-review assignment.
 
 Real reviewer recruitment and completed review data remain outside the current

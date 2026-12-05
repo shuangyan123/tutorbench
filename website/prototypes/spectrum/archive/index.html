@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Archive — Teachometry</title>
+<meta name="description" content="Teachometry’s research records, open questions, principles and ideas: where each came from, what evidence it rests on, what it changed, and how it was revised.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/logo/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../assets/logo/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="../assets/logo/apple-touch-icon.png">
+<link rel="stylesheet" href="../fonts.css" media="print" data-fonts>
+<noscript><link rel="stylesheet" href="../fonts.css"></noscript>
+<link rel="stylesheet" href="../spectrum.css">
+<link rel="stylesheet" href="../journal.css">
+<link rel="stylesheet" href="../archive.css">
+<script>
+  // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
+  // the site's fonts are fetched right after that first paint, so a slow connection never waits for
+  // text. Once the fonts are cached the next pages ask for them up front, as an ordinary stylesheet.
+  (function () {
+    var link = document.querySelector("link[data-fonts]");
+    if (!link) return;
+    var KEY = "teachometry-fonts";
+    var done = false;
+    function use() {
+      if (done) return;
+      done = true;
+      link.media = "all";
+      if (!document.fonts || !document.fonts.ready) return;
+      var slow = false;
+      document.fonts.ready.then(function () {
+        if (slow) return;
+        try { window.localStorage.setItem(KEY, "1"); } catch (e) { /* storage is optional */ }
+      });
+      // A font that arrives late would change the text under a reader who is already reading. On a
+      // slow connection (a face still on its way two seconds after it was asked for) the faces that
+      // have not arrived are dropped for this page: the text keeps the reader's own font from
+      // first paint to last, and nothing is swapped late. The next page tries again.
+      var asked = [], since = [];
+      function faces() { var list = []; document.fonts.forEach(function (f) { list.push(f); }); return list; }
+      function plain(name) { return String(name).replace(/["']/g, "").trim(); }
+      // asked for and not here yet: Safari reports such a face as "error" until it arrives
+      function waiting(f) { return f.status === "loading" || f.status === "error"; }
+      var watch = window.setInterval(function () {
+        faces().forEach(function (f) { if (waiting(f) && asked.indexOf(f) < 0) { asked.push(f); since.push(Date.now()); } });
+      }, 250);
+      window.setTimeout(function () {
+        window.clearInterval(watch);
+        var now = Date.now(), sheet = null;
+        try { sheet = link.sheet && link.sheet.cssRules ? link.sheet : null; } catch (e) { /* not readable */ }
+        var late = asked.some(function (f, i) { return waiting(f) && now - since[i] >= 2000; });
+        if (sheet && !late) return;
+        slow = true;
+        try { window.localStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
+        if (!sheet) { link.media = "print"; return; }   // not even the list of fonts has arrived
+        // the page's faces are listed in the order of the @font-face rules in fonts.css
+        var all = faces(), rules = sheet.cssRules, i;
+        if (all.length !== rules.length) return;
+        for (i = 0; i < rules.length; i++) if (!rules[i].style || plain(rules[i].style.getPropertyValue("font-family")) !== plain(all[i].family)) return;
+        for (i = rules.length - 1; i >= 0; i--) if (all[i].status !== "loaded") sheet.deleteRule(i);
+      }, 3400);
+    }
+    var cached = null;
+    try { cached = window.localStorage.getItem(KEY); } catch (e) { /* storage is optional */ }
+    var paint = window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
+      PerformanceObserver.supportedEntryTypes.indexOf("paint") >= 0;
+    if (cached || !paint) { use(); return; }
+    var observer = new PerformanceObserver(function (list) {
+      if (list.getEntriesByName("first-contentful-paint").length) { observer.disconnect(); use(); }
+    });
+    observer.observe({ type: "paint", buffered: true });
+    // a page opened in a background tab does not paint until it is shown
+    window.setTimeout(function () { if (document.visibilityState === "visible") use(); }, 3000);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") window.setTimeout(use, 3000); });
+  })();
+</script>
+<script>
+  // 在首帧前决定语言，避免闪烁。?lang=zh / ?lang=en 优先，其次浏览器语言。
+  (function () {
+    function otherLanguagePath(root) {
+      // published site: /…/page/ in English, /…/zh-cn/page/ in Chinese; data-route-depth is how many
+      // folders the page sits below the site root, so the other address is built from this URL alone
+      var depth = parseInt(root.getAttribute("data-route-depth") || "", 10);
+      var lang = root.getAttribute("data-route-lang");
+      if (isNaN(depth) || depth < 0 || (lang !== "en" && lang !== "zh")) return null;
+      var parts = location.pathname.replace(/[^/]*$/, "").split("/").filter(Boolean);
+      var cut = parts.length - depth - (lang === "zh" ? 1 : 0);
+      if (cut < 0 || (lang === "zh" && parts[cut] !== "zh-cn")) return null;
+      var rest = depth ? parts.slice(parts.length - depth) : [];
+      var path = parts.slice(0, cut).concat(lang === "en" ? ["zh-cn"] : [], rest);
+      return "/" + path.join("/") + (path.length ? "/" : "");
+    }
+
+    var root = document.documentElement;
+    // which language the reader wants: ?lang= first, then the choice they made on the toggle, then the browser
+    var q = new URLSearchParams(location.search).get("lang");
+    var saved = null;
+    try { saved = window.localStorage.getItem("teachometry-lang"); } catch (e) { /* storage is optional */ }
+    var browser = ((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase();
+    // the 404 page answers at any address: under /zh-cn/ it answers in Chinese
+    var lost = !root.getAttribute("data-route-lang") && /\/zh-cn(\/|$)/.test(location.pathname);
+    var wantZh = q ? q.indexOf("zh") === 0 : lost ? true : saved ? saved === "zh" : browser.indexOf("zh") === 0;
+    // the published site has one URL per language (/zh-cn/...): the build marks each page with
+    // data-route-lang and data-route-depth; a Chinese reader landing on an English URL is sent across
+    var fixed = root.getAttribute("data-route-lang");
+    var other = fixed === "en" && wantZh ? otherLanguagePath(root) : null;
+    // the reader keeps the place they were sent to: the #anchor and any ?query go across as well
+    if (other) location.replace(location.origin + other + location.search + location.hash);
+    var zh = fixed ? fixed === "zh" : wantZh;
+    root.setAttribute("data-lang", zh ? "zh" : "en");
+    root.lang = zh ? "zh-CN" : "en";
+    if (new URLSearchParams(location.search).get("motion") === "reduce") root.setAttribute("data-motion", "reduce");
+    // display face: high-contrast didone (stand-in for Kessler) by default; ?display=grotesk for the Swiss version
+    var qs = new URLSearchParams(location.search);
+    root.setAttribute("data-display", qs.get("display") === "grotesk" ? "grotesk" : "didone");
+    // serif for the display headings: cormorant (default, chosen 2026-10-23) / bodoni / instrument
+    // (?serif=… or #bodoni / #instrument, since the hosted preview passes only a plain hash)
+    function serif() {
+      var v = qs.get("serif") || location.hash.slice(1);
+      root.setAttribute("data-serif", /^(bodoni|instrument)$/.test(v) ? v : "cormorant");
+    }
+    serif();
+    window.addEventListener("hashchange", serif);
+    if (location.hash === "#beads") root.classList.add("beads");
+  })();
+</script>
+</head>
+<body>
+<a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
+
+<header class="bar" data-bar>
+  <a class="wordmark" href="../index.html"><img src="../assets/logo/teachometry-wordmark.svg" alt="Teachometry" width="460" height="106" fetchpriority="high"></a>
+  <nav class="nav" aria-label="Primary">
+    <a href="../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+    <a href="../index.html#methods" class="nav-tb" translate="no"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16">TutorBench</a>
+    <a href="../methodology/index.html"><span class="en">Method</span><span class="zh" lang="zh-CN">方法</span></a>
+    <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+    <a href="../archive/index.html" aria-current="page"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+    <a href="../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+    <a href="../work-with-us/index.html" class="nav-work"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+  </nav>
+  <div class="bar-end">
+    <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
+    <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN · Switch language / 切换语言">
+      <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+    </button>
+    <a class="run-btn" href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+  </div>
+  <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
+    <div class="wrap menu-grid">
+      <div class="menu-col">
+        <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+        <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+        <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+        <a href="../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+      </div>
+      <div class="menu-col">
+        <p class="kicker"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+        <a href="../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+      </div>
+      <div class="menu-col">
+        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<main id="main" class="ax">
+
+<header class="ax-head wrap">
+  <p class="ax-kick"><span class="issue"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></span><span class="rule" aria-hidden="true"></span><span><span class="en">Updated December 5, 2026</span><span class="zh" lang="zh-CN">更新于 2026 年 12 月 5 日</span></span></p>
+  <h1 class="ax-title"><span class="en">What we know, what we don’t, <em>and how we check.</em></span><span class="zh" lang="zh-CN">已知、未知，<br><em>以及我们如何检验。</em></span></h1>
+  <p class="en ax-stand">Our research, open questions, methods and ideas in one place: where each came from, what evidence it rests on, what it changed, and what we revised along the way.</p><p class="zh ax-stand" lang="zh-CN">Teachometry 的研究、开放问题、方法与思想集中在这里：每一条从哪里来，依据什么证据，改变了什么，以及后来我们修正了什么。</p>
+  <figure class="ax-cover">
+    <div class="plate"><img src="../assets/archive/cores.webp" width="2000" height="1000" alt="Wooden core boxes of drilled rock, labelled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-en="Wooden core boxes of drilled rock, labelled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-zh="木制岩芯箱里排着钻取的岩芯，铅笔标签写着 0.00–4.18 m 和 2026 · 08 · 12"></div>
+    <figcaption class="ax-cap"><b><span class="en">Cover</span><span class="zh" lang="zh-CN">封面</span></b> · <span class="en">Cores are drilled once and kept. Later readings add labels; nobody repaints the rock.</span><span class="zh" lang="zh-CN">岩芯只钻一次，永久保存。后来的判读只添标签，没有人重新粉刷岩石。</span></figcaption>
+  </figure>
+</header>
+
+
+<section class="ax-sec wrap" aria-labelledby="bench">
+  <div class="ax-sh"><span class="n"><span class="en">On the bench</span><span class="zh" lang="zh-CN">正在研读</span></span><div><h2 id="bench"><span class="en">The latest research record</span><span class="zh" lang="zh-CN">最近的研究档案</span></h2></div></div>
+  <div class="ax-feature">
+    <div>
+      <span class="id">RESEARCH-005</span>
+      <h3><span class="en">Reuse Math-Verify before rebuilding a parser</span><span class="zh" lang="zh-CN">先复用 Math-Verify，再考虑自建解析器</span></h3>
+      <p class="en">On November 4, 2026 two real model replies to the same probability problem, one with thinking disabled and one with high thinking, gave the exact correct result, 671/216, but our scalar extractor abstained on both: the final line was a boxed equation with an approximation. Instead of writing a second LaTeX parser, the open-source Math-Verify 0.9.0 was pinned as an offline research baseline. Its first two Windows runs returned nothing because of a multiprocessing problem already reported upstream; both results were invalidated, kept and explained, and the parser was moved into a worker of its own. The corrected run then read <code>E[X]</code> as <code>e*x</code>, so a narrow adapter now passes Math-Verify only the right-hand side of one boxed answer bound to <code>E[X]</code>. Our own typed verifier still makes the decision.</p><p class="zh" lang="zh-CN">2026 年 11 月 4 日，两份针对同一道概率题的真实模型回复（一份关闭思考、一份高强度思考）都给出了完全正确的结果 671/216，但我们的标量提取器对两者都放弃了判断：最后一行是一个带近似值的方框等式。我们没有另写一个 LaTeX 解析器，而是把开源的 Math-Verify 0.9.0 固定为离线研究基线。它在 Windows 上的头两次运行什么也没返回，原因是上游早已报告过的多进程问题；两次结果均作废、留档并写明原因，解析器被移入独立的工作进程。修正后的运行又把 <code>E[X]</code> 读成了 <code>e*x</code>，于是一个范围很窄的适配器只把绑定 <code>E[X]</code> 的唯一方框答案的右侧交给 Math-Verify。最终判断仍由我们自己的类型化验证器作出。</p>
+      <dl class="ax-status"><div><dt><span class="ax-hint" title="Is the question being worked on?" data-title-en="Is the question being worked on?" data-title-zh="这个问题有人在研究吗？"><span class="en">Research</span><span class="zh" lang="zh-CN">研究进度</span></span></dt><dd><span class="en">Concluded</span><span class="zh" lang="zh-CN">已结题</span></dd></div><div><dt><span class="ax-hint" title="What can the evidence establish?" data-title-en="What can the evidence establish?" data-title-zh="证据能支持到哪一步？"><span class="en">Evidence</span><span class="zh" lang="zh-CN">证据状态</span></span></dt><dd><span class="en">Exploratory observation</span><span class="zh" lang="zh-CN">探索性观察</span><small><span class="en">real model replies</span><span class="zh" lang="zh-CN">真实模型回复</span></small></dd></div><div><dt><span class="ax-hint" title="Did it change the software?" data-title-en="Did it change the software?" data-title-zh="它改动了软件吗？"><span class="en">Engineering</span><span class="zh" lang="zh-CN">工程状态</span></span></dt><dd><span class="en">Merged as experimental</span><span class="zh" lang="zh-CN">以实验身份合并</span></dd></div><div><dt><span class="ax-hint" title="Does it bind us?" data-title-en="Does it bind us?" data-title-zh="它对我们有约束力吗？"><span class="en">Standing</span><span class="zh" lang="zh-CN">规范地位</span></span></dt><dd><span class="en">None</span><span class="zh" lang="zh-CN">无</span></dd></div></dl>
+      <p style="margin-top:18px"><a class="ax-more" href="research-005/index.html"><span class="en">Read the record</span><span class="zh" lang="zh-CN">阅读这条档案</span> →</a></p>
+    </div>
+    <div class="ax-bound"><div><h3><span class="en">This record supports</span><span class="zh" lang="zh-CN">这条档案能支持</span></h3><ul><li class="en">Math-Verify 0.9.0, isolated in its own worker, can be reused offline as a research baseline for one boxed <code>E[X]</code> answer.</li><li class="zh" lang="zh-CN">隔离在独立进程中的 Math-Verify 0.9.0，可以作为针对唯一方框 <code>E[X]</code> 答案的离线研究基线复用。</li><li class="en">The first two Windows results were tool failures, not extraction failures.</li><li class="zh" lang="zh-CN">头两次 Windows 结果是工具故障，不是提取失败。</li></ul></div><div><h3><span class="en">It does not support</span><span class="zh" lang="zh-CN">它不能支持</span></h3><ul><li class="en">Any accuracy figure for Math-Verify or for our extractor.</li><li class="zh" lang="zh-CN">Math-Verify 或我们提取器的任何准确率数字。</li><li class="en">Any effect of thinking mode on accuracy: one correct pair cannot show it.</li><li class="zh" lang="zh-CN">思考模式对准确率的任何影响：一对正确答案无法说明。</li><li class="en">The correctness of intermediate steps, or other kinds of answer: probability expressions, other statistics, complex LaTeX, proofs.</li><li class="zh" lang="zh-CN">中间步骤的正确性，或其他类型的答案：概率表达式、其他统计量、复杂 LaTeX、证明。</li></ul></div></div>
+  </div>
+</section>
+
+<section class="ax-sec wrap" aria-labelledby="shelves">
+  <div class="ax-sh"><span class="n"><span class="en">Shelves</span><span class="zh" lang="zh-CN">书架</span></span><div><h2 id="shelves"><span class="en">Four shelves, 16 records</span><span class="zh" lang="zh-CN">四个书架，16 条档案</span></h2></div><p class="en">3 research records, 12 open questions, 1 thought record.</p><p class="zh" lang="zh-CN">研究档案 3 条、开放问题 12 条、思想档案 1 条。</p></div>
+  <div class="ax-shelves"><div class="ax-shelf"><h3><span class="en">Teaching ability</span><span class="zh" lang="zh-CN">AI 的教学能力</span></h3><p class="sub"><span class="en">What an AI tutor does at the moment it matters.</span><span class="zh" lang="zh-CN">关键时刻，AI 导师做了什么。</span></p><ul><li style="--x:0%;--o:27px"><a href="questions/index.html#question-003"><span class="id">QUESTION-003</span><span class="t"><span class="en">Can a tutor reach the learner who is furthest behind?</span><span class="zh" lang="zh-CN">AI 导师能否帮到基础最薄弱的学生？</span></span><span class="w"><span class="en">Candidate hypotheses · synthetic contrasts only</span><span class="zh" lang="zh-CN">候选假设 · 仅有合成对照</span></span><img class="ax-spec" src="../assets/archive/parts/spec-question-2.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li><li style="--x:37%;--o:56px"><a href="questions/index.html#question-004"><span class="id">QUESTION-004</span><span class="t"><span class="en">Right answer, wrong reasoning, or no evidence at all?</span><span class="zh" lang="zh-CN">答对、推理错，还是根本没有证据？</span></span><span class="w"><span class="en">24 synthetic responses · blind review not run</span><span class="zh" lang="zh-CN">24 段合成作答 · 盲审未进行</span></span><img class="ax-spec" src="../assets/archive/parts/spec-question-0.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li><li style="--x:74%;--o:54px"><a href="questions/index.html#question-006"><span class="id">QUESTION-006</span><span class="t"><span class="en">How does an AI tutor compare with a human tutor?</span><span class="zh" lang="zh-CN">AI 导师与人类教师相比如何？</span></span><span class="w"><span class="en">Long-term · not started</span><span class="zh" lang="zh-CN">长期方向 · 未开始</span></span><img class="ax-spec" src="../assets/archive/parts/spec-question-2.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li><li style="--x:11%;--o:50px"><a href="questions/index.html#question-010"><span class="id">QUESTION-010</span><span class="t"><span class="en">Do voice, drawing and a live board help anyone learn?</span><span class="zh" lang="zh-CN">语音、板书与动画，真的有助于教学吗？</span></span><span class="w"><span class="en">Essay only · not started</span><span class="zh" lang="zh-CN">仅有札记 · 未开始</span></span><img class="ax-spec" src="../assets/archive/parts/spec-question-0.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li></ul></div><div class="ax-shelf"><h3><span class="en">Evaluation science</span><span class="zh" lang="zh-CN">评价科学</span></h3><p class="sub"><span class="en">Whether our judges, references and scores deserve trust.</span><span class="zh" lang="zh-CN">我们的评审、参考答案与分数是否值得信任。</span></p><ul><li style="--x:0%;--o:29px"><a href="questions/index.html#question-001"><span class="id">QUESTION-001</span><span class="t"><span class="en">Who checks the reference?</span><span class="zh" lang="zh-CN">参考答案由谁来核对？</span></span><span class="w"><span class="en">Infrastructure ready · no independent reviewer data</span><span class="zh" lang="zh-CN">设施已就绪 · 尚无独立评审数据</span></span><img class="ax-spec" src="../assets/archive/parts/spec-question-0.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li><li style="--x:37%;--o:58px"><a href="questions/index.html#question-002"><span class="id">QUESTION-002</span><span class="t"><span class="en">Do judges from different model families share the same errors?</span><span class="zh" lang="zh-CN">不同模型家族的评审会犯同样的错吗？</span></span><span class="w"><span class="en">Under active research · its record is not yet public</span><span class="zh" lang="zh-CN">研究进行中 · 研究档案尚未公开</span></span><img class="ax-spec" src="../assets/archive/parts/spec-question-1.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li><li style="--x:74%;--o:23px"><a href="questions/index.html#question-007"><span class="id">QUESTION-007</span><span class="t"><span class="en">What may a score be read to mean?</span><span class="zh" lang="zh-CN">一个分数可以被解读成什么？</span></span><span class="w"><span class="en">Partly answered by repository rules</span><span class="zh" lang="zh-CN">已由仓库规则部分回答</span></span><img class="ax-spec" src="../assets/archive/parts/spec-question-0.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li><li style="--x:11%;--o:27px"><a href="research-003/index.html"><span class="id">RESEARCH-003</span><span class="t"><span class="en">Insufficient information is not a pass</span><span class="zh" lang="zh-CN">信息不足不能算通过</span></span><span class="w"><span class="en">Concluded · a repository rule since October 14, 2026 (TB-A02, #271)</span><span class="zh" lang="zh-CN">已结题 · 2026-10-14 起为仓库规则（TB-A02，#271）</span></span><img class="ax-spec" src="../assets/archive/parts/spec-research-2.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li><li style="--x:48%;--o:56px"><a href="research-004/index.html"><span class="id">RESEARCH-004</span><span class="t"><span class="en">The same input, three different verdicts</span><span class="zh" lang="zh-CN">同一输入，三次不同判决</span></span><span class="w"><span class="en">Concluded · prompt tuning stopped on this evidence (#49)</span><span class="zh" lang="zh-CN">已结题 · 据此停止调提示词（#49）</span></span><img class="ax-spec" src="../assets/archive/parts/spec-research-0.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li><li style="--x:85%;--o:25px"><a href="research-005/index.html"><span class="id">RESEARCH-005</span><span class="t"><span class="en">Reuse Math-Verify before rebuilding a parser</span><span class="zh" lang="zh-CN">先复用 Math-Verify，再考虑自建解析器</span></span><span class="w"><span class="en">Concluded · two Windows results invalidated and kept (#341–#343)</span><span class="zh" lang="zh-CN">已结题 · 两次 Windows 结果作废并保留（#341–#343）</span></span><img class="ax-spec" src="../assets/archive/parts/spec-research-1.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li></ul></div><div class="ax-shelf"><h3><span class="en">Learning outcomes</span><span class="zh" lang="zh-CN">学习结果</span></h3><p class="sub"><span class="en">What happens in the learner, which no transcript shows.</span><span class="zh" lang="zh-CN">发生在学习者身上、对话记录看不到的事。</span></p><ul><li style="--x:0%;--o:25px"><a href="questions/index.html#question-005"><span class="id">QUESTION-005</span><span class="t"><span class="en">Finishing a task, understanding it, keeping it, using it elsewhere</span><span class="zh" lang="zh-CN">完成、理解、保持与迁移</span></span><span class="w"><span class="en">Design positions only · no learner outcomes</span><span class="zh" lang="zh-CN">仅有设计立场 · 无学习结果</span></span><img class="ax-spec" src="../assets/archive/parts/spec-question-1.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li><li style="--x:37%;--o:52px"><a href="questions/index.html#question-008"><span class="id">QUESTION-008</span><span class="t"><span class="en">Teaching for the exam, teaching for understanding</span><span class="zh" lang="zh-CN">应试与求知：两种目标，两种标准？</span></span><span class="w"><span class="en">Authoring model exists · experimental</span><span class="zh" lang="zh-CN">已有编写模型 · 实验性</span></span><img class="ax-spec" src="../assets/archive/parts/spec-question-1.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li></ul></div><div class="ax-shelf"><h3><span class="en">Education and society</span><span class="zh" lang="zh-CN">教育与社会</span></h3><p class="sub"><span class="en">Cost, access, responsibility, motivation.</span><span class="zh" lang="zh-CN">成本、可及、责任与动力。</span></p><ul><li style="--x:0%;--o:21px"><a href="questions/index.html#question-009"><span class="id">QUESTION-009</span><span class="t"><span class="en">Who keeps a learner going when motivation runs out?</span><span class="zh" lang="zh-CN">动力耗尽时，谁陪学生走下去？</span></span><span class="w"><span class="en">Essays only · not started</span><span class="zh" lang="zh-CN">仅有札记 · 未开始</span></span><img class="ax-spec" src="../assets/archive/parts/spec-question-2.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li><li style="--x:37%;--o:19px"><a href="questions/index.html#question-011"><span class="id">QUESTION-011</span><span class="t"><span class="en">Can good one-to-one teaching cost less without teaching less?</span><span class="zh" lang="zh-CN">优质一对一教学能否更便宜而不打折？</span></span><span class="w"><span class="en">Charter value · not started as research</span><span class="zh" lang="zh-CN">宪章价值 · 尚未立项研究</span></span><img class="ax-spec" src="../assets/archive/parts/spec-question-1.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li><li style="--x:74%;--o:48px"><a href="questions/index.html#question-012"><span class="id">QUESTION-012</span><span class="t"><span class="en">What does an AI owe a learner over years?</span><span class="zh" lang="zh-CN">长期教育关系中，AI 负有什么责任？</span></span><span class="w"><span class="en">Not started</span><span class="zh" lang="zh-CN">未开始</span></span><img class="ax-spec" src="../assets/archive/parts/spec-question-2.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li><li style="--x:11%;--o:29px"><a href="thought-001/index.html"><span class="id">THOUGHT-001</span><span class="t"><span class="en">A starting point is not <em>a destination</em></span><span class="zh" lang="zh-CN">起点不应预先决定<em>终点</em></span></span><span class="w"><span class="en">Thought record · six dated sources, Sep–Dec 2026</span><span class="zh" lang="zh-CN">思想档案 · 六份带日期的来源，2026 年 9–12 月</span></span><img class="ax-spec" src="../assets/archive/parts/spec-thought-0.webp" width="480" height="160" alt="" loading="lazy" decoding="async"></a></li></ul></div></div>
+  <p class="ax-links"><a class="ax-more" href="all/index.html"><span class="en">Every record on one page</span><span class="zh" lang="zh-CN">一页看全部档案</span> →</a><a class="ax-more" href="principles/index.html"><span class="en">Principles, and where they are written</span><span class="zh" lang="zh-CN">原则及其出处</span> →</a></p>
+</section>
+
+<section class="ax-sec wrap" aria-labelledby="open">
+  <div class="ax-sh"><span class="n"><span class="en">Open questions</span><span class="zh" lang="zh-CN">开放问题</span></span><div><h2 id="open"><span class="en">Questions, not a roadmap</span><span class="zh" lang="zh-CN">是问题，不是路线图</span></h2></div><p class="en">Listing a question promises nothing.</p><p class="zh" lang="zh-CN">列出一个问题，不代表承诺交付。</p></div>
+  <div class="ax-scroll" role="region" tabindex="0" data-aria-label-en="Open questions" data-aria-label-zh="开放问题" aria-label="Open questions"><table class="ax-reg stack"><thead><tr><th scope="col"><span class="en">Record</span><span class="zh" lang="zh-CN">编号</span></th><th scope="col"><span class="en">Question</span><span class="zh" lang="zh-CN">问题</span></th><th scope="col"><span class="en">Where it stands</span><span class="zh" lang="zh-CN">现状</span></th></tr></thead><tbody>
+  <tr><td class="id"><a href="questions/index.html#question-001">QUESTION-001</a></td><td class="t"><a href="questions/index.html#question-001"><span class="en">Who checks the reference?</span><span class="zh" lang="zh-CN">参考答案由谁来核对？</span></a></td><td><span class="en">Infrastructure ready · no independent reviewer data</span><span class="zh" lang="zh-CN">设施已就绪 · 尚无独立评审数据</span></td></tr>
+  <tr><td class="id"><a href="questions/index.html#question-002">QUESTION-002</a></td><td class="t"><a href="questions/index.html#question-002"><span class="en">Do judges from different model families share the same errors?</span><span class="zh" lang="zh-CN">不同模型家族的评审会犯同样的错吗？</span></a></td><td><span class="en">Under active research · its record is not yet public</span><span class="zh" lang="zh-CN">研究进行中 · 研究档案尚未公开</span></td></tr>
+  <tr><td class="id"><a href="questions/index.html#question-003">QUESTION-003</a></td><td class="t"><a href="questions/index.html#question-003"><span class="en">Can a tutor reach the learner who is furthest behind?</span><span class="zh" lang="zh-CN">AI 导师能否帮到基础最薄弱的学生？</span></a></td><td><span class="en">Candidate hypotheses · synthetic contrasts only</span><span class="zh" lang="zh-CN">候选假设 · 仅有合成对照</span></td></tr>
+  <tr><td class="id"><a href="questions/index.html#question-004">QUESTION-004</a></td><td class="t"><a href="questions/index.html#question-004"><span class="en">Right answer, wrong reasoning, or no evidence at all?</span><span class="zh" lang="zh-CN">答对、推理错，还是根本没有证据？</span></a></td><td><span class="en">24 synthetic responses · blind review not run</span><span class="zh" lang="zh-CN">24 段合成作答 · 盲审未进行</span></td></tr>
+  <tr><td class="id"><a href="questions/index.html#question-005">QUESTION-005</a></td><td class="t"><a href="questions/index.html#question-005"><span class="en">Finishing a task, understanding it, keeping it, using it elsewhere</span><span class="zh" lang="zh-CN">完成、理解、保持与迁移</span></a></td><td><span class="en">Design positions only · no learner outcomes</span><span class="zh" lang="zh-CN">仅有设计立场 · 无学习结果</span></td></tr>
+  <tr><td class="id"><a href="questions/index.html#question-006">QUESTION-006</a></td><td class="t"><a href="questions/index.html#question-006"><span class="en">How does an AI tutor compare with a human tutor?</span><span class="zh" lang="zh-CN">AI 导师与人类教师相比如何？</span></a></td><td><span class="en">Long-term · not started</span><span class="zh" lang="zh-CN">长期方向 · 未开始</span></td></tr>
+  </tbody></table></div>
+  <p style="margin-top:18px"><a class="ax-more" href="questions/index.html"><span class="en">All twelve questions</span><span class="zh" lang="zh-CN">全部十二个问题</span> →</a></p>
+</section>
+
+<section class="ax-sec wrap" aria-labelledby="strata">
+  <div class="ax-sh"><span class="n"><span class="en">Strata</span><span class="zh" lang="zh-CN">地层</span></span><div><h2 id="strata"><span class="en">Five months, newest at the top</span><span class="zh" lang="zh-CN">五个月，最新的在上</span></h2></div><p class="en">Dated from merged pull requests.</p><p class="zh" lang="zh-CN">日期取自已合并的 PR。</p></div>
+  <div class="ax-strata"><div class="ax-stratum"><div class="core" aria-hidden="true"><img class="blk" src="../assets/archive/parts/block.webp" width="240" height="72" alt="" loading="lazy" decoding="async"><img class="seg" src="../assets/archive/parts/strata-4.webp" width="240" height="1600" alt="" loading="lazy" decoding="async"></div><div class="lay"><div class="depth">2026 · 12<span><span class="en">A charter and the first numbered record</span><span class="zh" lang="zh-CN">宪章与第一条编号档案</span></span></div><ol><li><time datetime="2026-12-01">12-01</time><span><span class="en">Charter approved by the founder</span><span class="zh" lang="zh-CN">宪章经创始人批准</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/440" rel="noopener">#440</a></span></li><li><time datetime="2026-12-04">12-04</time><span><span class="en">The Observatory labels rule verdicts as rule verdicts</span><span class="zh" lang="zh-CN">观测台把规则判决标明为规则判决</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/446" rel="noopener">#446</a></span></li></ol></div></div><div class="ax-stratum"><div class="core" aria-hidden="true"><img class="blk" src="../assets/archive/parts/block.webp" width="240" height="72" alt="" loading="lazy" decoding="async"><img class="seg" src="../assets/archive/parts/strata-3.webp" width="240" height="1600" alt="" loading="lazy" decoding="async"></div><div class="lay"><div class="depth">2026 · 11<span><span class="en">Learners, exams, promotion rules</span><span class="zh" lang="zh-CN">学习者、考试与晋升规则</span></span></div><ol><li><time datetime="2026-11-02">11-02</time><span><span class="en">Starting points and avoidable learning cost (hypothesis)</span><span class="zh" lang="zh-CN">学习起点与可避免的学习成本（假设）</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/307" rel="noopener">#307</a></span></li><li><time datetime="2026-11-04">11-04</time><span><span class="en">Math-Verify reused; two Windows results invalidated, kept on record</span><span class="zh" lang="zh-CN">复用 Math-Verify；两次 Windows 结果作废并留档</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/342" rel="noopener">#342</a></span></li><li><time datetime="2026-11-12">11-12</time><span><span class="en">Research Promotion Policy v0.1</span><span class="zh" lang="zh-CN">研究晋升政策 v0.1</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/374" rel="noopener">#374</a></span></li><li><time datetime="2026-11-23">11-23</time><span><span class="en">Synthetic diagnosis contrasts and blind review packets</span><span class="zh" lang="zh-CN">合成作答对照与盲审材料</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/418" rel="noopener">#418</a></span></li><li><time datetime="2026-11-30">11-30</time><span><span class="en">Multi-turn premium runner merged</span><span class="zh" lang="zh-CN">多轮精品集运行器合并</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/431" rel="noopener">#431</a></span></li></ol></div></div><div class="ax-stratum"><div class="core" aria-hidden="true"><img class="blk" src="../assets/archive/parts/block.webp" width="240" height="72" alt="" loading="lazy" decoding="async"><img class="seg" src="../assets/archive/parts/strata-2.webp" width="240" height="1600" alt="" loading="lazy" decoding="async"></div><div class="lay"><div class="depth">2026 · 10<span><span class="en">Evidence that changed the rules</span><span class="zh" lang="zh-CN">证据改写了规则</span></span></div><ol><li><time datetime="2026-10-14">10-14</time><span><span class="en">Insufficient information can no longer score as a pass</span><span class="zh" lang="zh-CN">信息不足不再能算作通过</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/271" rel="noopener">#271</a></span></li><li><time datetime="2026-10-21">10-21</time><span><span class="en">Pedagogical principles registry; P-001 a candidate</span><span class="zh" lang="zh-CN">教学原则登记册；P-001 为候选</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/284" rel="noopener">#284</a></span></li><li><time datetime="2026-10-24">10-24</time><span><span class="en">teachometry.com relaunched</span><span class="zh" lang="zh-CN">teachometry.com 改版上线</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/289" rel="noopener">#289</a></span></li></ol></div></div><div class="ax-stratum"><div class="core" aria-hidden="true"><img class="blk" src="../assets/archive/parts/block.webp" width="240" height="72" alt="" loading="lazy" decoding="async"><img class="seg" src="../assets/archive/parts/strata-1.webp" width="240" height="1600" alt="" loading="lazy" decoding="async"></div><div class="lay"><div class="depth">2026 · 09<span><span class="en">Boundaries</span><span class="zh" lang="zh-CN">划定边界</span></span></div><ol><li><time datetime="2026-09-05">09-05</time><span><span class="en">Community Review protocol; service built, intake still closed</span><span class="zh" lang="zh-CN">社区评审协议；服务建成，至今未开放</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/77" rel="noopener">#77</a></span></li><li><time datetime="2026-09-11">09-11</time><span><span class="en">External research audit leads to the measurement claim specification</span><span class="zh" lang="zh-CN">外部研究审计促成测量主张规范</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/110" rel="noopener">#110</a></span></li><li><time datetime="2026-09-22">09-22</time><span><span class="en">Fail-closed public evidence pipeline</span><span class="zh" lang="zh-CN">默认拒绝的公开证据发布流程</span></span></li><li><time datetime="2026-09-24">09-24</time><span><span class="en">Finding-first Tutor Health</span><span class="zh" lang="zh-CN">以发现为先的 Tutor Health</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/161" rel="noopener">#161</a></span></li></ol></div></div><div class="ax-stratum"><div class="core" aria-hidden="true"><img class="blk" src="../assets/archive/parts/block.webp" width="240" height="72" alt="" loading="lazy" decoding="async"><img class="seg" src="../assets/archive/parts/strata-0.webp" width="240" height="1600" alt="" loading="lazy" decoding="async"></div><div class="lay"><div class="depth">2026 · 08<span><span class="en">Foundation and the first judges</span><span class="zh" lang="zh-CN">地基与第一批评审</span></span></div><ol><li><time datetime="2026-08-12">08-12</time><span><span class="en">First commit: TutorEval v0.1 and the AI Tutor Judge v0.1 contract</span><span class="zh" lang="zh-CN">首个提交：TutorEval v0.1 与 AI Tutor Judge v0.1 契约</span></span></li><li><time datetime="2026-08-19">08-19</time><span><span class="en">Identical input, three runs: the expected verdicts in 1 of 3. Prompt tuning stops</span><span class="zh" lang="zh-CN">同一输入跑三次，只有一次符合预期。停止调提示词</span> <a class="src" href="https://github.com/shuangyan123/tutorbench/pull/49" rel="noopener">#49</a></span></li><li><time datetime="2026-08-20">08-20</time><span><span class="en">Human-reference calibration contracts; no real reviewer data</span><span class="zh" lang="zh-CN">人类参考校准契约；没有真实评审数据</span></span></li></ol></div></div></div>
+</section>
+
+<section class="ax-sec wrap" aria-labelledby="changes">
+  <div class="ax-sh"><span class="n"><span class="en">Latest entries</span><span class="zh" lang="zh-CN">最近变更</span></span><div><h2 id="changes"><span class="en">What changed, and why</span><span class="zh" lang="zh-CN">改了什么，为什么改</span></h2></div></div>
+  <div class="ax-scroll" role="region" tabindex="0" data-aria-label-en="Latest entries" data-aria-label-zh="最近变更" aria-label="Latest entries"><table class="ax-reg stack"><thead><tr><th scope="col"><span class="en">Date</span><span class="zh" lang="zh-CN">日期</span></th><th scope="col"><span class="en">Record</span><span class="zh" lang="zh-CN">档案</span></th><th scope="col"><span class="en">Event</span><span class="zh" lang="zh-CN">事件</span></th><th scope="col"><span class="en">Note</span><span class="zh" lang="zh-CN">说明</span></th></tr></thead><tbody>
+    <tr><td class="d">2026-12-05</td><td class="id"><a href="all/index.html"><span class="en">16 records</span><span class="zh" lang="zh-CN">16 条档案</span></a></td><td><span class="en">Made public</span><span class="zh" lang="zh-CN">公开</span></td><td><span class="en">Approved by the founder for the website, in the first group of 16.</span><span class="zh" lang="zh-CN">经创始人批准公开，属首批 16 条。</span></td></tr>
+    <tr><td class="d">2026-11-05</td><td class="id"><a href="research-005/index.html">RESEARCH-005</a></td><td><span class="en">Engineering completed</span><span class="zh" lang="zh-CN">工程结项</span></td><td><span class="en"><code>E[X]</code> adapter merged (<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/343" rel="noopener">#343</a>).</span><span class="zh" lang="zh-CN"><code>E[X]</code> 适配器合并（<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/343" rel="noopener">#343</a>）。</span></td></tr>
+    <tr><td class="d">2026-11-04</td><td class="id"><a href="research-005/index.html">RESEARCH-005</a></td><td><span class="en">Correction</span><span class="zh" lang="zh-CN">更正</span></td><td><span class="en">Two Windows results invalidated and kept, with the reason (<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/342" rel="noopener">#342</a>).</span><span class="zh" lang="zh-CN">两次 Windows 结果作废并留档，写明原因（<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/342" rel="noopener">#342</a>）。</span></td></tr>
+    <tr><td class="d">2026-10-14</td><td class="id"><a href="research-003/index.html">RESEARCH-003</a></td><td><span class="en">Engineering completed</span><span class="zh" lang="zh-CN">工程结项</span></td><td><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/pull/271" rel="noopener">#271</a> merged: evaluator <code>0.3a.4</code> → <code>0.3a.5</code>.</span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/pull/271" rel="noopener">#271</a> 合并：评测器 <code>0.3a.4</code> → <code>0.3a.5</code>。</span></td></tr>
+    <tr><td class="d">2026-08-19</td><td class="id"><a href="research-004/index.html">RESEARCH-004</a></td><td><span class="en">Engineering completed</span><span class="zh" lang="zh-CN">工程结项</span></td><td><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/pull/49" rel="noopener">#49</a> merged: comparison workflow added; Judge prompt and dataset unchanged.</span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/pull/49" rel="noopener">#49</a> 合并：新增比较流程；评审提示词与数据集未改。</span></td></tr>
+  </tbody></table></div>
+</section>
+<section class="wrap">
+  <p class="ax-not"><span class="en">Not a roadmap, a list of results or a ranking of models. When a record is wrong, we add a dated revision and keep the old reading.</span><span class="zh" lang="zh-CN">不是路线图、成果清单或模型排行。档案出错时，我们追加一条带日期的修订，并保留原来的说法。</span></p>
+</section>
+<div class="ax-end"></div>
+</main>
+
+<footer class="foot" id="colophon">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <p class="foot-word"><img src="../assets/logo/teachometry-signature.svg" alt="Teachometry" width="300" height="84" loading="lazy" decoding="async"></p>
+        <p><span class="en">Open instruments for teaching quality.</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器。</span></p>
+        <p class="tb-line"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      </div>
+      <nav aria-label="Footer">
+        <p class="kicker"><span class="en">Product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <a href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+      </nav>
+      <nav aria-label="Resources">
+        <p class="kicker"><span class="en">Resources</span><span class="zh" lang="zh-CN">资源</span></p>
+        <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+        <a href="../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <a href="https://github.com/shuangyan123/tutorbench">GitHub</a>
+      </nav>
+      <nav aria-label="Project">
+        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+        <a href="../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
+      </nav>
+      <div class="colophon">
+        <p class="kicker"><span class="en">Colophon</span><span class="zh" lang="zh-CN">版权页</span></p>
+        <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体排印。</span></p>
+      </div>
+    </div>
+    <img class="foot-seal" src="../assets/logo/teachometry-seal.svg" alt="" width="204" height="204" loading="lazy" decoding="async">
+    <p class="foot-legal"><span class="en">Developer Preview · Software Apache-2.0 · Content CC BY 4.0</span><span class="zh" lang="zh-CN">开发者预览 · 软件 Apache-2.0 · 内容 CC BY 4.0</span></p>
+  </div>
+</footer>
+
+<script src="../spectrum.js"></script>
+<script src="../archive.js"></script>
+<script>
+  // bilingual alt text and tab title follow the language toggle
+  (function () {
+    var T = { en: "Archive — Teachometry", zh: "档案馆 — Teachometry" };
+    function apply() {
+      var zh = document.documentElement.getAttribute("data-lang") === "zh";
+      if (!document.documentElement.hasAttribute("data-route-lang")) document.title = zh ? T.zh : T.en;
+      Array.prototype.forEach.call(document.querySelectorAll("img[data-alt-en]"), function (im) { im.alt = im.getAttribute(zh ? "data-alt-zh" : "data-alt-en"); });
+    }
+    apply(); document.addEventListener("langchange", apply);
+  })();
+</script>
+</body>
+</html>

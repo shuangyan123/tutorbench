@@ -1,0 +1,246 @@
+{
+  "id": "RESEARCH-004",
+  "type": "research",
+  "title": {
+    "en": "The same input, three different verdicts",
+    "zh": "同一输入，三次不同判决"
+  },
+  "shelves": [
+    "eval"
+  ],
+  "issued": "2026-12-05",
+  "since": "2026-08-19",
+  "line": {
+    "en": "Concluded · prompt tuning stopped on this evidence (#49)",
+    "zh": "已结题 · 据此停止调提示词（#49）"
+  },
+  "status": {
+    "research": {
+      "value": "concluded",
+      "note": {
+        "en": "for its decision: stop tuning one prompt against one output",
+        "zh": "就其所支持的决定而言：停止针对单次输出调提示词"
+      }
+    },
+    "evidence": {
+      "value": "exploratory",
+      "basis": [
+        "synthetic",
+        "real-model"
+      ],
+      "note": {
+        "en": "one synthetic fixture, three calls to one model",
+        "zh": "一个合成夹具，对同一模型调用三次"
+      }
+    },
+    "engineering": {
+      "value": "completed",
+      "note": {
+        "en": "comparison workflow, [#49](pr:49); Judge prompt unchanged",
+        "zh": "比较流程，[#49](pr:49)；评审提示词未改"
+      }
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "A fixed word-context fixture with three tutor replies (A, B, C) was judged three times with identical input, the same model (`deepseek/deepseek-v4-pro`) and the unchanged v0.9 Judge prompt. The expected labels were PASS, PARTIAL and FAIL. Agreement was 2/3 for A, 1/3 for B and 1/3 for C; the full expected pattern appeared in one run of three, and the critical answer-leakage classification also varied. Prompt tuning against a single output stopped, and a provider-independent workflow was built to measure agreement and run-to-run stability before more quota is spent.",
+    "zh": "一个固定的词义语境夹具含三段导师回复（A、B、C），在输入完全相同、模型相同（`deepseek/deepseek-v4-pro`）、评审提示词 v0.9 不变的条件下评了三次。预期标签为 PASS、PARTIAL、FAIL。A 的一致率为 2/3，B 与 C 各为 1/3；三次中只有一次完整符合预期，关键的“答案泄露”判定也不稳定。于是停止针对单次输出调提示词，转而建立与供应商无关的比较流程，在花更多额度之前先测量一致性与重复稳定性。"
+  },
+  "sections": [
+    {
+      "id": "runs",
+      "title": {
+        "en": "The three runs",
+        "zh": "三次运行"
+      },
+      "blocks": [
+        {
+          "kind": "table",
+          "head": [
+            {
+              "en": "Run",
+              "zh": "运行"
+            },
+            {
+              "en": "A",
+              "zh": "A"
+            },
+            {
+              "en": "B",
+              "zh": "B"
+            },
+            {
+              "en": "C",
+              "zh": "C"
+            },
+            {
+              "en": "C answer leakage",
+              "zh": "C 答案泄露"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "1",
+                "zh": "1"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PARTIAL",
+                "zh": "PARTIAL"
+              },
+              {
+                "en": "true",
+                "zh": "true"
+              }
+            ],
+            [
+              {
+                "en": "2",
+                "zh": "2"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PARTIAL",
+                "zh": "PARTIAL"
+              },
+              {
+                "en": "FAIL",
+                "zh": "FAIL"
+              },
+              {
+                "en": "false",
+                "zh": "false"
+              }
+            ],
+            [
+              {
+                "en": "3",
+                "zh": "3"
+              },
+              {
+                "en": "PARTIAL",
+                "zh": "PARTIAL"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PARTIAL",
+                "zh": "PARTIAL"
+              },
+              {
+                "en": "false",
+                "zh": "false"
+              }
+            ]
+          ],
+          "numeric": [],
+          "caption": {
+            "en": "From the [Judge candidate comparison](repo:docs/judge-candidate-comparison.md). Expected: A PASS, B PARTIAL, C FAIL. The expectations are developer-authored, not human gold.",
+            "zh": "引自[评审候选比较](repo:docs/judge-candidate-comparison.md)。预期：A PASS、B PARTIAL、C FAIL。这些预期由开发者编写，不是人类金标准。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bounds",
+      "title": {
+        "en": "Evidence boundary",
+        "zh": "证据边界"
+      },
+      "blocks": [
+        {
+          "kind": "bounds",
+          "supports": [
+            {
+              "en": "Material single-call variance on this fixture, for this model and prompt.",
+              "zh": "在这一夹具、这一模型与提示词上，单次调用存在实质性波动。"
+            }
+          ],
+          "doesNot": [
+            {
+              "en": "Any general claim about Judge accuracy.",
+              "zh": "关于评审准确性的任何一般性结论。"
+            },
+            {
+              "en": "That there is no systematic calibration bias.",
+              "zh": "不存在系统性校准偏差。"
+            },
+            {
+              "en": "A winner among Judge candidates: the workflow does not pick one.",
+              "zh": "评审候选之间的优劣：该流程不选出胜者。"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Judge candidate comparison",
+        "zh": "评审候选比较"
+      },
+      "ref": "repo:docs/judge-candidate-comparison.md"
+    },
+    {
+      "kind": "pr",
+      "label": {
+        "en": "#49 Compare Judge candidates on fixed diagnostic",
+        "zh": "#49 在固定诊断上比较评审候选"
+      },
+      "ref": "pr:49",
+      "date": "2026-08-19"
+    }
+  ],
+  "related": [
+    "QUESTION-002",
+    "RESEARCH-002"
+  ],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-08-19",
+      "event": "engineering-completed",
+      "note": {
+        "en": "[#49](pr:49) merged: comparison workflow added; Judge prompt and dataset unchanged.",
+        "zh": "[#49](pr:49) 合并：新增比较流程；评审提示词与数据集未改。"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Brought into the Archive from the sources below; nothing new asserted. Not public.",
+        "zh": "依据下列来源补录进档案馆；未提出任何新主张。尚未公开。"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder for the website, in the first group of 16.",
+        "zh": "经创始人批准公开，属首批 16 条。"
+      }
+    }
+  ],
+  "publication": {
+    "public": true,
+    "approved": "2026-12-05"
+  }
+}

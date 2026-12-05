@@ -207,15 +207,16 @@ const LOCALIZED_ATTRIBUTES: readonly (readonly [string, string])[] = [
   ["aria-label", "aria-label"],
   ["placeholder", "placeholder"],
   ["ph", "placeholder"],
+  ["title", "title"],
 ];
 
 /**
- * Gives a published page its own language's alt text, labels and placeholders in the markup
+ * Gives a published page its own language's alt text, labels, placeholders and hover titles in the markup
  * itself (the page scripts set the same values, but only once they run), and marks code so that
  * a browser's translation leaves commands and identifiers alone.
  */
 export function localizeMarkup(html: string, language: "en" | "zh"): string {
-  const localized = html.replace(/<[a-zA-Z][^<>]*\sdata-(?:alt|aria-label|placeholder|ph)-(?:en|zh)="[^<>]*>/gu, (tag) => {
+  const localized = html.replace(/<[a-zA-Z][^<>]*\sdata-(?:alt|aria-label|placeholder|ph|title)-(?:en|zh)="[^<>]*>/gu, (tag) => {
     let out = tag;
     for (const [key, attribute] of LOCALIZED_ATTRIBUTES) {
       const value = new RegExp(`\\sdata-${key}-${language}="([^"]*)"`, "u").exec(tag)?.[1];

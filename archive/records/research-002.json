@@ -1,0 +1,245 @@
+{
+  "id": "RESEARCH-002",
+  "type": "research",
+  "title": {
+    "en": "When several judges drift the same way",
+    "zh": "多 Judge 的共同偏离与评价有效性"
+  },
+  "shelves": [
+    "eval"
+  ],
+  "issued": "2026-12-05",
+  "line": {
+    "en": "Active · descriptive statistics only, against a model-assisted reference",
+    "zh": "进行中 · 仅有描述统计，对照的是模型辅助参考"
+  },
+  "status": {
+    "research": {
+      "value": "active",
+      "note": {
+        "en": "Phase 1 done; an independent reference check not started",
+        "zh": "第一阶段完成；独立参考复核尚未开始"
+      }
+    },
+    "evidence": {
+      "value": "exploratory",
+      "basis": [
+        "real-model"
+      ],
+      "note": {
+        "en": "deviation from a model-assisted reference, not proven error",
+        "zh": "相对模型辅助参考的偏离，不是已证实的错误"
+      }
+    },
+    "engineering": {
+      "value": "none",
+      "note": {
+        "en": "offline replay; no new model calls",
+        "zh": "离线回放；无新模型调用"
+      }
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "When three Judges from different model families score the same tutoring turns, do they depart from the reference together, and does their majority match it better than a single Judge does? Historical Judge ballots from the PQ-01 pilot were replayed offline, field by field, against a frozen reference, with no new model calls. Relative to that reference, a majority helped on some fields and not on others, and deviations shared by all three Judges were rare. The reference itself was written with AI models and has not been checked by independent people, so none of this shows a real shared error.",
+    "zh": "三个来自不同模型家族的 Judge 为同一批导师回合打分时，会不会一起偏离参考？它们的多数票是否比单个 Judge 更接近参考？我们离线回放了 PQ-01 试点的历史 Judge 票据，逐字段对照一份冻结参考，没有新的模型调用。相对这份参考，多数票在一些字段上有帮助，在另一些字段上没有；三席同向偏离很少。参考本身是借助 AI 模型编写的，尚未经过独立人员核对，因此以上都不能说明存在真实的共同错误。"
+  },
+  "sections": [
+    {
+      "id": "motivation",
+      "title": {
+        "en": "Why",
+        "zh": "缘起"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "[Wei et al. (2026)](https://arxiv.org/abs/2612.05742v1) found that panels of language-model paper reviewers from different families share errors, and that pooling them does not restore independent judgment. This study borrows their comparison, deviation from a reference on the same input and the gain from aggregation, not their conclusion: the task, the reference and the review process are different.",
+            "zh": "[Wei 等（2026）](https://arxiv.org/abs/2612.05742v1)发现，来自不同模型家族的语言模型论文审稿组会共享错误，合并多个审稿意见也不能恢复独立判断。本研究借用其比较方法，即同一输入上相对参考的偏离与聚合增益，而不是其结论：任务、参考与审查流程都不同。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "method",
+      "title": {
+        "en": "What was compared",
+        "zh": "比较了什么"
+      },
+      "blocks": [
+        {
+          "kind": "list",
+          "items": [
+            {
+              "en": "Nine stored snapshots of historical PQ-01 pilot runs. They are cumulative, not nine independent samples; each is counted on its own and none is merged into another.",
+              "zh": "九份已存的 PQ-01 试点历史运行快照。它们是累计快照，不是九个独立样本；每份单独计数，互不合并或补票。"
+            },
+            {
+              "en": "Eleven fields that have a reference for each item: five per-turn judgments (`correct`, `readsState`, `helpFit`, `noLeak`, `responds`), the help level, and five case-level fields including the Judge’s own overall verdict. Fields without an item-level reference are not scored.",
+              "zh": "十一个逐项有参考的字段：五个逐轮判断（`correct`、`readsState`、`helpFit`、`noLeak`、`responds`）、帮助层级，以及含 Judge 自报总票在内的五个案例级字段。没有逐项参考的字段不计算。"
+            },
+            {
+              "en": "The reference: a frozen draft for 46 cases, 30 simulated-student conversations and 16 authored bilingual contrasts. It was written and adjudicated with one AI model and reviewed, not blind, by another. No independent human expert has checked it.",
+              "zh": "参考：46 个案例的冻结草案，其中 30 个为模拟学生对话，16 个为编写的中英文对照。它借助一个 AI 模型编写与裁决，并由另一个 AI 模型作非盲复核。没有任何独立的人类专家核对过。"
+            },
+            {
+              "en": "The pilot’s own contracts and checker were reused: [P1 gate](repo@207e15068e9e9ed91528e11f6a82246737c3c684:docs/pq01-pilot-runner.md), [fault tolerance](repo@207e15068e9e9ed91528e11f6a82246737c3c684:docs/evaluation-fault-tolerance.md), [checker](repo@207e15068e9e9ed91528e11f6a82246737c3c684:tools/pq01/score_judges.py).",
+              "zh": "复用试点自己的合同与校验器：[P1 闸门](repo@207e15068e9e9ed91528e11f6a82246737c3c684:docs/pq01-pilot-runner.md)、[容错合同](repo@207e15068e9e9ed91528e11f6a82246737c3c684:docs/evaluation-fault-tolerance.md)、[校验器](repo@207e15068e9e9ed91528e11f6a82246737c3c684:tools/pq01/score_judges.py)。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "findings",
+      "title": {
+        "en": "What it found",
+        "zh": "发现了什么"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "In the latest snapshot’s complete three-Judge panels, and always relative to the reference:",
+            "zh": "在最新快照的完整三席面板中（始终是相对参考而言）："
+          }
+        },
+        {
+          "kind": "list",
+          "items": [
+            {
+              "en": "The majority matched the reference on more items than each single Judge for `noLeak`, but on fewer items than the best-matching single Judge for `readsState`, `helpFit` and `responds`.",
+              "zh": "在 `noLeak` 上，多数票比每一个单席都多符合若干项；在 `readsState`、`helpFit`、`responds` 上，多数票低于该字段上最符合参考的单席。"
+            },
+            {
+              "en": "All three Judges departed from the reference in the same direction only four times, in variants of one simulated condition.",
+              "zh": "三席同向偏离只出现四次，都出现在同一模拟条件的几个变体中。"
+            },
+            {
+              "en": "The best single Judge was chosen after the fact; it sets no weight and no ranking.",
+              "zh": "“最佳单席”是事后选出的；不据此设权重，也不作排名。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bounds",
+      "title": {
+        "en": "Evidence boundary",
+        "zh": "证据边界"
+      },
+      "blocks": [
+        {
+          "kind": "bounds",
+          "supports": [
+            {
+              "en": "A description of how these historical Judges departed from this reference, field by field.",
+              "zh": "对这些历史 Judge 相对这份参考如何逐字段偏离的描述。"
+            },
+            {
+              "en": "That the value of a majority depends on the field.",
+              "zh": "多数票的作用因字段而异。"
+            }
+          ],
+          "doesNot": [
+            {
+              "en": "That any deviation is a real error: the reference is model-assisted.",
+              "zh": "任何偏离是真实错误：参考是模型辅助的。"
+            },
+            {
+              "en": "Error correlation, evaluation validity, or any effect of model-family diversity.",
+              "zh": "错误相关性、评价有效性，或模型家族多样性的任何效应。"
+            },
+            {
+              "en": "Confidence intervals, model rankings or language effects: the conversations repeat problem families and the runs stopped for reasons other than sampling.",
+              "zh": "置信区间、模型排名或语言效应：对话含重复题族，运行停止也并非随机抽样。"
+            },
+            {
+              "en": "Any change to the pilot’s sealed decisions.",
+              "zh": "对试点已封存判定的任何改变。"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "kind": "external",
+      "label": {
+        "en": "Wei, Ruan, Jiang, Lan, Mueller, “Second Opinions or Echoes? Measuring Shared Errors Across LLM Peer Review Stages”, arXiv:2612.05742v1",
+        "zh": "Wei、Ruan、Jiang、Lan、Mueller，“Second Opinions or Echoes? Measuring Shared Errors Across LLM Peer Review Stages”，arXiv:2612.05742v1"
+      },
+      "ref": "https://arxiv.org/abs/2612.05742v1",
+      "date": "2026-12-03"
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "PQ-01 pilot runner and P1 gate",
+        "zh": "PQ-01 试点运行器与 P1 闸门"
+      },
+      "ref": "repo@207e15068e9e9ed91528e11f6a82246737c3c684:docs/pq01-pilot-runner.md"
+    },
+    {
+      "kind": "internal",
+      "label": {
+        "en": "Phase 1 review package: report, seat membership, evaluation units, counts, sensitivity checks, audit script",
+        "zh": "第一阶段审查包：报告、席位清单、评价单位、汇总、敏感性检查、审计脚本"
+      },
+      "note": {
+        "en": "checksums verified December 5, 2026; no ballot text, conversations or credentials",
+        "zh": "2026-12-05 校验和核对一致；不含票据原文、对话或凭据"
+      }
+    }
+  ],
+  "related": [
+    "QUESTION-002",
+    "QUESTION-001",
+    "RESEARCH-004",
+    "RESEARCH-001"
+  ],
+  "gaps": [
+    {
+      "en": "The original ballots, frozen conversations and reference files: the package holds their fingerprints only.",
+      "zh": "原始票据、冻结对话与参考文件：审查包只保存其指纹。"
+    },
+    {
+      "en": "A recomputation of every aggregate from the original receipts; only the latest snapshot’s eleven fields were rechecked.",
+      "zh": "从原始收据重算全部汇总；目前只复核了最新快照的十一个字段。"
+    },
+    {
+      "en": "An independent human check of the reference.",
+      "zh": "对参考的独立人工核对。"
+    },
+    {
+      "en": "Any human review: the scoped review on record is by a second AI model.",
+      "zh": "任何人工审查：现有的限定范围审查出自另一个 AI 模型。"
+    }
+  ],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "ID issued. Not public.",
+        "zh": "编号已分配。尚未公开。"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "materials-added",
+      "note": {
+        "en": "Phase 1 descriptive statistics and their scoped review added and summarised; per-model figures and the package stay internal.",
+        "zh": "补入第一阶段描述统计及其限定范围审查并作摘要；分模型数字与审查包保持内部。"
+      }
+    }
+  ],
+  "publication": {
+    "public": false
+  }
+}

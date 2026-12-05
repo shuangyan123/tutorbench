@@ -1,0 +1,70 @@
+{
+  "id": "QUESTION-008",
+  "type": "question",
+  "title": {
+    "en": "Teaching for the exam, teaching for understanding",
+    "zh": "应试与求知：两种目标，两种标准？"
+  },
+  "shelves": [
+    "learn"
+  ],
+  "issued": "2026-12-05",
+  "line": {
+    "en": "Authoring model exists · experimental",
+    "zh": "已有编写模型 · 实验性"
+  },
+  "status": {
+    "research": {
+      "value": "scoping"
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": []
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "Case System vNext already separates exam-oriented and learning-oriented objectives; the [goal-aligned record](repo:docs/research/pedagogical-principles/goal-aligned-education-and-ai-assistance-v0.1.md) (2026-11-11) refines them. No outcome evidence.",
+    "zh": "Case System vNext 已区分应试与学习两类目标；[目标对齐记录](repo:docs/research/pedagogical-principles/goal-aligned-education-and-ai-assistance-v0.1.md)（2026-11-11）作了细化。没有结果证据。"
+  },
+  "sources": [
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Goal-aligned education and AI assistance v0.1",
+        "zh": "目标对齐的教育与 AI 协助 v0.1"
+      },
+      "ref": "repo:docs/research/pedagogical-principles/goal-aligned-education-and-ai-assistance-v0.1.md",
+      "date": "2026-11-11"
+    }
+  ],
+  "related": [],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Question drafted against the repository; listing it promises nothing. Not public.",
+        "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder for the website, in the first group of 16.",
+        "zh": "经创始人批准公开，属首批 16 条。"
+      }
+    }
+  ],
+  "publication": {
+    "public": true,
+    "approved": "2026-12-05"
+  }
+}

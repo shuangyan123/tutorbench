@@ -1,0 +1,69 @@
+{
+  "id": "QUESTION-010",
+  "type": "question",
+  "title": {
+    "en": "Do voice, drawing and a live board help anyone learn?",
+    "zh": "语音、板书与动画，真的有助于教学吗？"
+  },
+  "shelves": [
+    "teach"
+  ],
+  "issued": "2026-12-05",
+  "line": {
+    "en": "Essay only · not started",
+    "zh": "仅有札记 · 未开始"
+  },
+  "status": {
+    "research": {
+      "value": "not-started"
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": []
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "Sketched in [The Classroom Does Not Need 30 Robots](site:blog/the-classroom-does-not-need-30-robots/). The question is whether an interaction teaches, not whether it looks human.",
+    "zh": "札记[《课堂不需要 30 个机器人》](site:blog/the-classroom-does-not-need-30-robots/)有过设想。要问的是某种交互能否帮助教学，而不是它像不像真人。"
+  },
+  "sources": [
+    {
+      "kind": "essay",
+      "label": {
+        "en": "The Classroom Does Not Need 30 Robots",
+        "zh": "课堂不需要 30 个机器人"
+      },
+      "ref": "site:blog/the-classroom-does-not-need-30-robots/"
+    }
+  ],
+  "related": [],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Question drafted against the repository; listing it promises nothing. Not public.",
+        "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder for the website, in the first group of 16.",
+        "zh": "经创始人批准公开，属首批 16 条。"
+      }
+    }
+  ],
+  "publication": {
+    "public": true,
+    "approved": "2026-12-05"
+  }
+}
