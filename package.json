@@ -54,7 +54,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "npm run build && node --test dist/tests/*.test.js scripts/local-real-model-baseline.test.mjs scripts/dependency-updates.test.mjs scripts/research/deepseek-tutor-efforts-recovery.test.mjs tools/premium-dashboard/model.test.mjs tools/premium-dashboard/quota.test.mjs",
+    "test": "npm run build && node --test dist/tests/*.test.js scripts/local-real-model-baseline.test.mjs scripts/dependency-updates.test.mjs scripts/research/deepseek-tutor-efforts-recovery.test.mjs tools/premium-dashboard/model.test.mjs tools/premium-dashboard/quota.test.mjs scripts/pq01-powershell.test.mjs",
     "build": "tsc -p tsconfig.json",
     "quickstart": "npm run build && node dist/src/cli/tutorbench.js quickstart",
     "benchmark": "npm run build && node dist/src/cli/benchmark.js",
@@ -116,17 +116,17 @@
     "test:local-baseline": "node --test scripts/local-real-model-baseline.test.mjs"
   },
   "devDependencies": {
-    "@auth0/auth0-spa-js": "2.30.0",
+    "@auth0/auth0-spa-js": "2.31.0",
     "@eslint/js": "^10.0.1",
-    "@google/genai": "3.3.0",
-    "@types/node": "^24.19.2",
-    "eslint": "^10.14.0",
-    "openai": "7.56.0",
+    "@google/genai": "3.7.0",
+    "@types/node": "^24.19.4",
+    "eslint": "^10.16.0",
+    "openai": "7.71.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.72.2"
+    "typescript-eslint": "^8.74.0"
   },
   "peerDependencies": {
-    "openai": "7.56.0"
+    "openai": "7.71.0"
   },
   "peerDependenciesMeta": {
     "openai": {
