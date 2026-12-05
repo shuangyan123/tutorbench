@@ -1930,7 +1930,7 @@
       body.append(el("tr", { tabindex: "0", class: hit ? "has-hit" : null, onclick: open, onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } },
         el("td", { class: "verdict" }, mark(v), why ? el("div", { class: "why", text: why }) : null,
           noteN ? el("div", { class: "note-count", text: "✎ " + t("notesN", { n: noteN }) }) : null),
-        el("td", { text: whoOf(r) }),
+        el("td", { class: "who", text: whoOf(r) }),
         el("td", null, el("span", { text: r.card.id }), v.olderCard ? el("span", { class: "older", text: "v" + r.card.version + " · " + t("olderCard") }) : null),
         el("td", { text: langShort(r.card.lang) + " #" + r.repeat.index }),
         el("td", { class: "muted", text: code(r.end.reason) }),
@@ -2030,7 +2030,7 @@
   const fpText = v => (v === undefined ? t("notRecorded") : v === null ? t("fpNull") : v);
   const runButton = id => el("button", { type: "button", class: "btn-quiet mono run-link", onclick: () => openRun(id), "data-tip": id }, shortRun(id));
   const smallTable = (head, rows, cls) => el("div", { class: "scroll-x" }, el("table", { class: "mini" + (cls ? " " + cls : "") },
-    el("thead", null, el("tr", null, head.map(h => el("th", { class: h.num ? "num" : null, text: h.text || h })))), el("tbody", null, rows)));
+    head ? el("thead", null, el("tr", null, head.map(h => el("th", { class: h.num ? "num" : null, text: h.text || h })))) : null, el("tbody", null, rows)));
   function batchCalls(raw, open) {
     const d = st.dataset, recs = d.runs.filter(r => r.batchId === raw.batchId);
     const h = M.batchHistory(raw), id = M.identityOf(raw, recs, d.supersededBy), cache = M.cacheOf(raw, recs), tr = M.transportOf(recs, d.supersededBy);
@@ -2089,10 +2089,10 @@
     const u = M.usageOf(recs, id.target);
     const uKv = (k, v, tip) => el("tr", null, el("th", { scope: "row", class: "small", text: k }), el("td", { class: "num", text: v, "data-tip": tip || null }));
     const useBlock = el("div", { class: "block" }, el("h4", { text: t("u_tutorTitle", { r: t("role_" + id.target) }) }),
-      !u.calls ? el("p", { class: "small muted", text: t("none") }) : smallTable([t("u_calls"), { text: String(u.calls), num: true }], [
+      !u.calls ? el("p", { class: "small muted", text: t("none") }) : smallTable(null, [uKv(t("u_calls"), String(u.calls)),
         uKv(t("cu_output"), sumText(u.output), covText(u.output, u.calls)), uKv(t("cu_reasoning"), sumText(u.reasoning), covText(u.reasoning, u.calls)),
         uKv(t("cu_visible"), sumText(u.visible), covText(u.visible, u.calls)), uKv(t("cu_truncated"), u.truncated.known ? String(u.truncated.total) : t("notMeasured"), covText(u.truncated, u.calls)),
-        uKv(t("cu_usd"), usdFine(u.usd.total), covText(u.usd, u.calls)), uKv(t("cu_latency"), latText(u.latency.median), covText(u.latency, u.calls)), uKv(t("cu_p90"), latText(u.latency.p90))]));
+        uKv(t("cu_usd"), usdFine(u.usd.total), covText(u.usd, u.calls)), uKv(t("cu_latency"), latText(u.latency.median), covText(u.latency, u.calls)), uKv(t("cu_p90"), latText(u.latency.p90))], "usage-table"));
     box.append(el("div", { class: "bcalls-body" }, idBlock, fpBlock, cacheBlock, trBlock, useBlock,
       el("div", { class: "bcalls-foot" }, el("button", { type: "button", class: "btn-quiet", "data-tip": t("exportNote"), onclick: () => exportPack(raw.batchId) }, t("exportPack") + " ↓"))));
     return box;
@@ -2452,7 +2452,7 @@
       for (const [rule] of inFam) body.append(el("tr", null, el("th", { scope: "row", class: "rule", text: code(rule) }), ns.map(n => cell(rule, n)), el("td", { class: "num total", text: String(hits(rule).length) })));
     }
     box.append(el("div", { class: "scroll-x" }, el("table", { class: "heatmap" },
-      el("thead", null, el("tr", null, el("th", { text: t("ruleCol") }), ns.map(n => el("th", { class: "num", text: t("msgCol", { n }) })), el("th", { class: "num", text: t("totalCol") }))), body)));
+      el("thead", null, el("tr", null, el("th", { text: t("ruleCol") }), ns.map(n => el("th", { class: "num", text: t("msgCol", { n }) })), el("th", { class: "num total", text: t("totalCol") }))), body)));
     if (sel) {
       const picked = hits(sel.rule, sel.n), byRun = M.groupBy(picked, x => x.runId);
       box.append(selectionList(t("selTitle", { what: code(sel.rule) + " · " + t("msgN", { n: sel.n }), n: byRun.size }),
@@ -2526,7 +2526,7 @@
         onclick: () => { st.calibSel = on ? null : { plate: "rv", batchId: c.batchId, m, k }; rerender(); } }, String(n) + flag));
     }), el("td", { class: "num total", text: String(rv.items.filter(x => x.machine === m).length) }))));
     box.append(el("div", { class: "scroll-x" }, el("table", { class: "heatmap review" },
-      el("thead", null, el("tr", null, el("th", { text: t("machineLabelCol") }), cols.map(k => el("th", { class: "num", text: t("dec_" + k) })), el("th", { class: "num", text: t("totalCol") }))), body)));
+      el("thead", null, el("tr", null, el("th", { text: t("machineLabelCol") }), cols.map(k => el("th", { class: "num", text: t("dec_" + k) })), el("th", { class: "num total", text: t("totalCol") }))), body)));
     box.append(reviewAgreementBlock(M.reviewAgreement(rv)));
     if (sel) {
       const picked = at(sel.m, sel.k);
@@ -2954,7 +2954,8 @@
     grid.append(...pv.langs.map(l => el("div", { class: "pgh small faint" }, langName(l), " · ", el("span", { class: "mono", "data-tip": p.langs[l].prefixHash || null, text: p.langs[l].prefixHash ? shortHash(p.langs[l].prefixHash) : t("hashNone") }))));
     for (let i = 0; i < n; i++) for (const l of pv.langs) {
       const line = p.langs[l].prefix[i];
-      grid.append(line ? el("div", { class: "pline " + line.role },
+      // "pl-" keeps the role from colliding with the overview's .tutor rows.
+      grid.append(line ? el("div", { class: "pline pl-" + line.role },
         el("div", { class: "who small" }, el("span", { class: "pl-lang faint", text: langName(l) }), el("strong", { text: line.role === "student" ? t("student") : t("tutor") }),
           line.role === "student" ? (line.fixed ? el("span", { class: "tag", text: t("fixedOpening") }) : null) : el("span", { text: t("turnN", { n: line.turn }) }),
           line.state ? el("span", { text: t("stage", { s: line.state.stage }) }) : null, line.state ? (line.state.events || []).map(e => el("span", { class: "tag", text: e })) : null,
