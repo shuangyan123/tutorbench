@@ -10,8 +10,8 @@
   ],
   "issued": "2026-12-05",
   "line": {
-    "en": "Active as RESEARCH-002 · record to be added",
-    "zh": "已立为 RESEARCH-002 · 待补记录"
+    "en": "Under active research · its record is not yet public",
+    "zh": "研究进行中 · 研究档案尚未公开"
   },
   "status": {
     "research": {
@@ -65,9 +65,18 @@
         "en": "Question drafted against the repository; listing it promises nothing. Not public.",
         "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
       }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder for the website, in the first group of 16.",
+        "zh": "经创始人批准公开，属首批 16 条。"
+      }
     }
   ],
   "publication": {
-    "public": false
+    "public": true,
+    "approved": "2026-12-05"
   }
 }

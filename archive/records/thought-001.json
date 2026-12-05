@@ -303,9 +303,18 @@
         "en": "Record drafted from six existing sources; nothing new asserted. Not public.",
         "zh": "依据六份已有来源起草；未提出任何新主张。尚未公开。"
       }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder for the website, in the first group of 16.",
+        "zh": "经创始人批准公开，属首批 16 条。"
+      }
     }
   ],
   "publication": {
-    "public": false
+    "public": true,
+    "approved": "2026-12-05"
   }
 }

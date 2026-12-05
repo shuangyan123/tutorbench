@@ -43,9 +43,18 @@
         "en": "Question drafted against the repository; listing it promises nothing. Not public.",
         "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
       }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder for the website, in the first group of 16.",
+        "zh": "经创始人批准公开，属首批 16 条。"
+      }
     }
   ],
   "publication": {
-    "public": false
+    "public": true,
+    "approved": "2026-12-05"
   }
 }
