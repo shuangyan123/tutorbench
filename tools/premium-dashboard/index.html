@@ -254,7 +254,7 @@ select { border: 1px solid var(--rule-strong); background: var(--sheet); border-
 
 /* Plate III: pass rate against the tutor's own cost or wait, log scale. */
 .seg { display: flex; gap: 18px; }
-.vbox { padding: 6px 0 34px 44px; }
+.vbox { padding: 30px 0 34px 44px; }
 .vplot { position: relative; height: 280px; }
 .vgy { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--rule); }
 .vgy:first-child { border-top-color: var(--rule-strong); }
@@ -263,8 +263,9 @@ select { border: 1px solid var(--rule-strong); background: var(--sheet); border-
 .vgx { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dotted var(--rule-strong); }
 .vgx b { top: calc(100% + 10px); transform: translateX(-50%); }
 .vgx.edge b { transform: translateX(-100%); }
-.vcorner { position: absolute; left: 10px; top: 6px; font-size: 12px; color: var(--ink-3); }
-.vmk { position: absolute; transform: translate(-50%, 50%); width: 27px; height: 27px; padding: 0; border: 1px solid var(--ink); border-radius: 50%; background: var(--sheet);
+/* The direction note sits above the plot, where no mark can land on it. */
+.vcorner { position: absolute; left: 0; bottom: calc(100% + 10px); font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.vmk { position: absolute; transform: translate(calc(-50% + var(--dx, 0px)), 50%); width: 27px; height: 27px; padding: 0; border: 1px solid var(--ink); border-radius: 50%; background: var(--sheet);
   display: grid; place-items: center; font-family: var(--display); font-size: 14px; line-height: 1; color: var(--ink); z-index: 1; }
 .vmk:hover { background: var(--ink); color: var(--sheet); }
 .vname { position: absolute; transform: translate(20px, 50%); font-size: 12px; color: var(--ink-2); white-space: nowrap; pointer-events: none; }
@@ -287,14 +288,14 @@ select { border: 1px solid var(--rule-strong); background: var(--sheet); border-
 .tline { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .tline .seg { stroke: var(--ink-3); stroke-width: 1; }
 .tline .seg.last { stroke: var(--ink); stroke-width: 1.5; }
-.whisker { position: absolute; width: 0; border-left: 1px solid var(--ink-2); transform: translateX(-.5px); }
+.whisker { position: absolute; width: 0; border-left: 1px solid var(--ink-2); transform: translateX(calc(-.5px + var(--dx, 0px))); }
 .whisker::before, .whisker::after { content: ""; position: absolute; left: -4px; width: 7px; border-top: 1px solid var(--ink-2); }
 .whisker::before { top: 0; } .whisker::after { bottom: 0; }
 .pt { position: absolute; width: 11px; height: 11px; padding: 0; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--sheet); transform: translate(-50%, 50%); }
 .pt.last { background: var(--ink); }
 .pt:hover { box-shadow: 0 0 0 4px var(--accent-wash); }
 .tx { grid-area: tx; position: relative; height: 18px; margin: 9px 0 0 34px; font-family: var(--mono); font-size: 11px; color: var(--ink-2); }
-.tx span { position: absolute; top: 0; transform: translateX(-50%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .tx span.first { transform: translateX(-14px); }
 .tx span.last { transform: translateX(calc(-100% + 14px)); }
 .tbasis { grid-area: basis; margin: 10px 0 0 34px; font-size: 11.5px; color: var(--ink-3); }
@@ -774,7 +775,6 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
   .vbox { padding: 26px 0 34px 36px; }
   .vplot { height: 240px; }
   .vname { display: none; }
-  .vcorner { left: 0; top: auto; bottom: calc(100% + 8px); }
   .trend { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cap" "delta" "plot" "tx" "basis"; }
   .tdelta { justify-items: start; text-align: left; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px; margin-top: 10px; }
   .tdelta .d { font-size: 32px; }

@@ -895,6 +895,7 @@
     if (show.calib) renderCalibration();
     if (show.probe) renderProbes();
     if (show["quota-now"]) renderQuota();
+    relayout();
     syncHash();
   }
 
@@ -1449,7 +1450,7 @@
       el("div", { class: "track axis", role: "columnheader" }, [0, 25, 50, 75, 100].map(x => el("span", { style: "left:" + x + "%", text: x + (x === 100 ? "%" : "") }))),
       el("span", { class: "delta", role: "columnheader", text: t("spreadCol") })));
     for (const c of cards) {
-      // Tutors at the same pass rate stack upward instead of hiding each other.
+      // Tutors at the same pass rate stack upward; after layout, so do marks that are merely close (stackTracks).
       const buckets = new Map();
       for (const cell of c.rated) { const k = Math.round(cell.s.passRate * 50); buckets.set(k, [...(buckets.get(k) || []), cell]); }
       const tallest = Math.max(1, ...[...buckets.values()].map(b => b.length));
@@ -1459,7 +1460,7 @@
         const { tutor, runs, s } = cell;
         const langs = ["zh-CN", "en"].map(l => { const ls = M.summarize(runs.filter(v => v.record.card.lang === l)); return ls.scored ? langShort(l) + " " + (ls.good + ls.flawed) + "/" + ls.scored : null; }).filter(Boolean);
         const tip = tutor + " · " + c.card + " · " + t("cellTip", { p: s.good + s.flawed, n: s.scored }) + " · " + ciText(s) + (langs.length > 1 ? "（" + langs.join("，") + "）" : "") + (s.needsReview ? " · " + t("cellReview", { r: s.needsReview }) : "");
-        track.append(el("button", { type: "button", class: "mk" + (s.needsReview ? " pending" : ""), style: `left:${s.passRate * 100}%;--k:${k}`, "data-tip": tip, "aria-label": tip,
+        track.append(el("button", { type: "button", class: "mk" + (s.needsReview ? " pending" : ""), style: `left:${s.passRate * 100}%;--k:${k}`, "data-v": s.passRate, "data-tip": tip, "aria-label": tip,
           onclick: () => showRuns({ focus: { tutor, card: c.card, version: latest.has(tutor) ? latest.get(tutor).key : null } }) }, keys.get(tutor) || "?"));
       });
       const unrated = c.cells.filter(x => x.s.passRate == null);
@@ -1471,6 +1472,97 @@
     box.append(el("div", { class: "spread-box" }, chart));
   }
 
+  // ---------- After layout ----------
+  // Marks placed by value collide or not depending on the drawn width, so these passes run after each render and on
+  // resize: marks on a 0–100% track stack upward when they would touch, value-plot marks step sideways (with their
+  // range) and their names take a side that covers nothing, and axis labels drop a row or thin out.
+  function relayout() {
+    stackTracks(document);
+    document.querySelectorAll(".vplot").forEach(placeValue);
+    document.querySelectorAll(".tx").forEach(rowLabels);
+  }
+  function stackTracks(root) {
+    for (const track of root.querySelectorAll(".track:not(.axis)")) {
+      const w = track.clientWidth;
+      if (!w) continue;
+      const marks = [...track.querySelectorAll(".mk[data-v]")].map(m => ({ m, x: Number(m.dataset.v) * w, d: m.offsetWidth || 23 })).sort((a, b) => a.x - b.x);
+      const ends = []; // right edge of the last mark on each level
+      for (const it of marks) {
+        let k = ends.findIndex(e => it.x - it.d / 2 >= e + 4);
+        if (k < 0) { k = ends.length; ends.push(0); }
+        ends[k] = it.x + it.d / 2;
+        it.m.style.setProperty("--k", k);
+      }
+      track.style.setProperty("--stack", Math.max(1, ends.length));
+    }
+  }
+  function placeValue(plot) {
+    const W = plot.clientWidth, H = plot.clientHeight, marks = plot.marks || [];
+    if (!W || !marks.length) return;
+    const pts = marks.map(m => ({ ...m, cx: m.x / 100 * W, cy: H - m.y / 100 * H, r: (m.mk.offsetWidth || 27) / 2, dx: 0 }));
+    // Marks that overlap step apart sideways, half each, until every pair clears; the range moves with its mark.
+    for (let pass = 0; pass < 40; pass++) {
+      let moved = false;
+      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+        const a = pts[i], b = pts[j], min = a.r + b.r + 3, dy = b.cy - a.cy;
+        let dx = (b.cx + b.dx) - (a.cx + a.dx);
+        if (dx * dx + dy * dy >= min * min) continue;
+        const need = Math.sqrt(Math.max(0, min * min - dy * dy)) - Math.abs(dx), s = dx > 0 || (dx === 0 && b.cx >= a.cx) ? 1 : -1;
+        a.dx -= s * need / 2; b.dx += s * need / 2; moved = true;
+      }
+      if (!moved) break;
+    }
+    const box = (l, t, w, h) => ({ l, t, r: l + w, b: t + h });
+    const hit = (p, q) => Math.max(0, Math.min(p.r, q.r) - Math.max(p.l, q.l)) * Math.max(0, Math.min(p.b, q.b) - Math.max(p.t, q.t));
+    const obstacles = [];
+    for (const p of pts) {
+      p.mk.style.setProperty("--dx", p.dx + "px");
+      if (p.wh) p.wh.style.setProperty("--dx", p.dx + "px");
+      const x = p.cx + p.dx;
+      obstacles.push(box(x - p.r, p.cy - p.r, 2 * p.r, 2 * p.r));
+      if (p.wh) { const top = H - (parseFloat(p.wh.style.bottom) + parseFloat(p.wh.style.height)) / 100 * H; obstacles.push(box(x - 4, top, 8, p.wh.offsetHeight)); }
+    }
+    // Each name takes the first side that covers no mark, range or other name and stays inside the plot.
+    for (const p of pts.slice().sort((a, b) => a.cx + a.dx - (b.cx + b.dx))) {
+      const n = p.nm, w = n.offsetWidth, h = n.offsetHeight;
+      if (!w) continue;
+      const x = p.cx + p.dx, gap = 6, right = x + p.r + gap, left = x - p.r - gap - w;
+      const sides = [[right, p.cy - h / 2], [left, p.cy - h / 2], [x + p.r - 2, p.cy - p.r - h], [x - p.r + 2 - w, p.cy - p.r - h], [x + p.r - 2, p.cy + p.r], [x - p.r + 2 - w, p.cy + p.r]];
+      if (p.x > 72) [sides[0], sides[1]] = [sides[1], sides[0]];
+      let best = null;
+      for (const [l, t] of sides) {
+        const b = box(l, t, w, h);
+        const out = Math.max(0, -b.l) + Math.max(0, b.r - W) + Math.max(0, -b.t - 12) + Math.max(0, b.b - H);
+        const cost = obstacles.reduce((c, o) => c + hit(b, o), 0) + out * h * 4;
+        if (!best || cost < best.cost) best = { b, cost };
+        if (!cost) break;
+      }
+      Object.assign(n.style, { left: best.b.l + "px", top: best.b.t + "px", bottom: "auto", transform: "none" });
+      obstacles.push(best.b);
+    }
+    // Axis labels that would touch: keep the first, hide the next.
+    let last = -Infinity;
+    for (const b of plot.querySelectorAll(".vgx b")) {
+      b.style.visibility = "";
+      const r = b.getBoundingClientRect();
+      if (r.left < last + 8) b.style.visibility = "hidden"; else last = r.right;
+    }
+  }
+  function rowLabels(tx) {
+    const ends = [];
+    for (const s of tx.children) s.style.top = "0px";
+    for (const s of tx.children) {
+      const r = s.getBoundingClientRect();
+      let k = ends.findIndex(e => r.left >= e + 10);
+      if (k < 0) { k = ends.length; ends.push(0); }
+      ends[k] = r.right;
+      s.style.top = k * 15 + "px";
+    }
+    tx.style.height = Math.max(1, ends.length) * 15 + 3 + "px";
+  }
+  let relayoutFrame = 0;
+  window.addEventListener("resize", () => { window.cancelAnimationFrame(relayoutFrame); relayoutFrame = window.requestAnimationFrame(relayout); });
+
   // Plate III: is it worth it. Pass rate (with its 95% range) against what the tutor itself costs per conversation, or
   // how long each reply takes, on a log scale, so up and to the left is better. Only the tutor's own calls count.
   const secs = ms => t("sec", { v: (ms / 1000).toFixed(ms < 10000 ? 1 : 0) });
@@ -1479,7 +1571,7 @@
     const box = $("value");
     const mode = st.valueAxis === "time" ? "time" : "cost";
     const toggle = el("div", { class: "seg", role: "group", "aria-label": t("valueAxis") }, ["cost", "time"].map(k => el("button", { type: "button", class: "tab",
-      "aria-pressed": mode === k ? "true" : "false", onclick: () => { st.valueAxis = k; clear(box); renderValue(vs, rows, keys, latest); } }, t(k === "cost" ? "axisCost" : "axisTime"))));
+      "aria-pressed": mode === k ? "true" : "false", onclick: () => { st.valueAxis = k; clear(box); renderValue(vs, rows, keys, latest); relayout(); } }, t(k === "cost" ? "axisCost" : "axisTime"))));
     box.append(plateHead("III", "value-title", t("chartValue"), toggle, t("valueNote")));
     const pts = rows.filter(r => r.g.passRate != null).map(r => {
       const e = M.economyOf(r.group.filter(v => v.state === "scored"));
@@ -1496,14 +1588,17 @@
     for (const y of [0, 25, 50, 75, 100]) plot.append(el("span", { class: "vgy", style: `bottom:${y}%`, "aria-hidden": "true" }, el("b", { text: y + (y === 100 ? "%" : "") })));
     for (const v of ticks) plot.append(el("span", { class: "vgx" + (xpos(v) > 92 ? " edge" : ""), style: `left:${xpos(v)}%`, "aria-hidden": "true" }, el("b", { text: tickText(mode, v) })));
     plot.append(el("span", { class: "vcorner", text: t(mode === "cost" ? "cornerCost" : "cornerTime"), "aria-hidden": "true" }));
+    plot.marks = [];
     for (const p of shown) {
       const tip = [p.tutor, t("cellTip", { p: p.g.good + p.g.flawed, n: p.g.scored }), ciText(p.g),
         t("valueTip", { c: usd(p.e.usdPerRun), n: p.e.priced, s: p.e.latencyMs == null ? "—" : secs(p.e.latencyMs) }) + (p.e.estimated ? t("valueEstimated", { k: p.e.estimated }) : "")].join(" · ");
-      if (p.g.passRange) plot.append(el("i", { class: "whisker", style: `left:${xpos(p.x)}%;bottom:${p.g.passRange.lo * 100}%;height:${(p.g.passRange.hi - p.g.passRange.lo) * 100}%`, "aria-hidden": "true" }));
-      plot.append(el("button", { type: "button", class: "vmk", style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, "data-tip": tip, "aria-label": tip,
-        onclick: () => showRuns({ focus: { tutor: p.tutor, version: latest.has(p.tutor) ? latest.get(p.tutor).key : null } }) }, keys.get(p.tutor) || "?"));
-      // Direct label beside the mark, on the left near the right edge.
-      plot.append(el("span", { class: "vname" + (xpos(p.x) > 72 ? " left" : ""), style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, "aria-hidden": "true", text: p.tutor }));
+      const wh = p.g.passRange ? el("i", { class: "whisker", style: `left:${xpos(p.x)}%;bottom:${p.g.passRange.lo * 100}%;height:${(p.g.passRange.hi - p.g.passRange.lo) * 100}%`, "aria-hidden": "true" }) : null;
+      const mk = el("button", { type: "button", class: "vmk", style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, "data-tip": tip, "aria-label": tip,
+        onclick: () => showRuns({ focus: { tutor: p.tutor, version: latest.has(p.tutor) ? latest.get(p.tutor).key : null } }) }, keys.get(p.tutor) || "?");
+      // Direct label beside the mark; placeValue moves it to a side where it covers nothing.
+      const nm = el("span", { class: "vname" + (xpos(p.x) > 72 ? " left" : ""), style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, "aria-hidden": "true", text: p.tutor });
+      plot.append(...[wh, mk, nm].filter(Boolean));
+      plot.marks.push({ mk, wh, nm, x: xpos(p.x), y: p.g.passRate * 100 });
     }
     box.append(el("div", { class: "vbox", role: "img", "aria-labelledby": "value-title" }, plot));
     const missing = pts.length - shown.length;
@@ -1535,7 +1630,7 @@
         plot.append(el("button", { type: "button", class: "pt" + (i === n - 1 ? " last" : ""), style: `left:${x(i)}%;bottom:${p.s.passRate * 100}%`,
           "data-tip": tip, "aria-label": tr.tutor + " · " + tip, onclick: () => showRuns({ focus: { tutor: tr.tutor, version: p.key } }) }));
       });
-      const ticks = el("div", { class: "tx", "aria-hidden": "true" }, tr.points.map((p, i) => el("span", { class: i === 0 ? "first" : i === n - 1 ? "last" : "", style: `left:${x(i)}%;max-width:calc(${84 / (n - 1)}% - 10px)`, title: p.label, text: p.label })));
+      const ticks = el("div", { class: "tx", "aria-hidden": "true" }, tr.points.map((p, i) => el("span", { class: i === 0 ? "first" : i === n - 1 ? "last" : "", style: `left:${x(i)}%`, title: p.label, text: p.label })));
       const d = tr.delta, sign = d == null ? "" : d > 0 ? "+" : d < 0 ? "−" : "±";
       const deltaBox = el("div", { class: "tdelta" + (tr.clear ? (d < 0 ? " down" : " up") : "") },
         el("span", { class: "d", text: d == null ? "—" : sign + Math.abs(Math.round(d * 100)) }),
@@ -1580,7 +1675,7 @@
     }
     const option = g => [g.key, t("setupOption", { t: g.setup.tutor, m: g.setup.tutorModel + (g.setup.tutorPrompt ? " · " + promptName(g.setup.tutorPrompt) : ""), s: g.setup.studentModel || "—", n: g.views.filter(v => v.state === "scored").length,
       d: whenShort(g.firstAt).split(/[ ,]/)[0] + (g.firstAt.slice(0, 10) !== g.lastAt.slice(0, 10) ? "–" + whenShort(g.lastAt).split(/[ ,]/)[0] : "") })];
-    const rerender = () => { clear(box); renderCompare(vs); };
+    const rerender = () => { clear(box); renderCompare(vs); relayout(); };
     box.append(el("div", { class: "pickers" },
       el("div", { class: "picker a" }, select("cmp-a", t("sideA"), st.cmpA, list.map(option), v => { st.cmpA = v; rerender(); })),
       el("button", { type: "button", class: "btn-quiet swap", "aria-label": t("swap"), "data-tip": t("swap"), onclick: () => { [st.cmpA, st.cmpB] = [st.cmpB, st.cmpA]; rerender(); } }, "⇄"),
@@ -1632,7 +1727,7 @@
       [["A", sa, 0], ["B", sb, same ? 1 : 0]].forEach(([k, s, stack]) => {
         if (s.passRate == null) return;
         const tip = k + " · " + label + " · " + t("cellTip", { p: s.good + s.flawed, n: s.scored }) + " · " + ciText(s);
-        track.append(el("span", { class: "mk " + k.toLowerCase(), style: `left:${s.passRate * 100}%;--k:${stack}`, "data-tip": tip, "aria-label": tip, tabindex: "0" }, k));
+        track.append(el("span", { class: "mk " + k.toLowerCase(), style: `left:${s.passRate * 100}%;--k:${stack}`, "data-v": s.passRate, "data-tip": tip, "aria-label": tip, tabindex: "0" }, k));
       });
       const dd = sa.passRate != null && sb.passRate != null ? Math.round((sb.passRate - sa.passRate) * 100) : null;
       return el("div", { class: "srow" + (strong ? " overall" : "") + (cell && st.cmpCell === cell ? " open" : ""), role: "row" },
@@ -2714,7 +2809,7 @@
     if (list.length < 2) { box.append(el("p", { class: "empty-note", text: t("ccmpNone") })); return; }
     const ids = list.map(b => b.batchId);
     if (!ids.includes(st.ccA) || !ids.includes(st.ccB)) [st.ccA, st.ccB] = M.defaultCalibrationPair(d) || [ids[1], ids[0]];
-    const rerender = () => { clear(box); renderCalibCompare(); };
+    const rerender = () => { clear(box); renderCalibCompare(); relayout(); };
     const opts = list.map(b => [b.batchId, batchOption(b)]);
     box.append(el("div", { class: "pickers" },
       el("div", { class: "picker a" }, select("ccmp-a", t("sideA"), st.ccA, opts, v => { st.ccA = v; rerender(); })),
@@ -2755,7 +2850,7 @@
         [["A", a, ra, 0], ["B", b, rb, same ? 1 : 0]].forEach(([k, s, r, stack]) => {
           if (r == null) return;
           const tip = t("ccmpCellTip", { s: k, k: label, p: s.pass, n: s.runs, w: s.rewrites });
-          track.append(el("span", { class: "mk " + k.toLowerCase(), style: `left:${r * 100}%;--k:${stack}`, "data-tip": tip, "aria-label": tip, tabindex: "0" }, k));
+          track.append(el("span", { class: "mk " + k.toLowerCase(), style: `left:${r * 100}%;--k:${stack}`, "data-v": r, "data-tip": tip, "aria-label": tip, tabindex: "0" }, k));
         });
         const open = cell && st.ccCell === cell;
         return el("div", { class: "srow counts" + (strong ? " overall" : "") + (open ? " open" : ""), role: "row" },
