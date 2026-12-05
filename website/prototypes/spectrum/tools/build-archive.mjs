@@ -46,6 +46,8 @@ const numEn = (n) => NUM_EN[n] ?? String(n);
 const numZh = (n) => NUM_ZH[n] ?? String(n);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const lastRevised = (r) => r.revisions.at(-1).date;
+// revisions that changed what a record says, not the archive's bookkeeping (drafting, publication)
+const worked = (r) => r.revisions.filter((v) => v.event !== "drafted" && v.event !== "published");
 const pad = (n) => String(n).padStart(2, "0");
 const label = (vocab, key) => vocab[key].label;
 const plain = (t) => A.archivePlainText(t);
@@ -152,6 +154,8 @@ function addPage(path, { copy, body, current = "archive" }) {
   const nav = `<a href="${prefix}archive/index.html">`;
   if (!html.includes(nav)) throw new Error("the navigation has no Archive link");
   html = html.replace(nav, `<a href="${prefix}archive/index.html" aria-current="page">`);
+  // an empty optional part leaves its indented line behind: drop such lines and any trailing spaces
+  html = html.replace(/^[ \t]+\n/gmu, "").replace(/[ \t]+$/gmu, "");
   pages.push({ path, html });
 }
 
@@ -170,8 +174,11 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
     { t: bi("Standing", "规范地位"), q: bi("Does it bind us?", "它对我们有约束力吗？"), v: ["charter", "repository-rule", "candidate", "discussion"].map((x) => k.V(label(A.STANDING, x))), src: bi("Only the founder approves Charter text. Nothing becomes a rule by being archived.", "只有创始人能批准宪章文本。任何内容都不会因为进了档案馆而成为规则。") },
   ];
   // the featured record: the research record revised most recently
-  const feature = byType("research").slice().sort((a, b) => lastRevised(b).localeCompare(lastRevised(a)) || a.id.localeCompare(b.id))[0];
-  const featureFig = feature?.sections.flatMap((s) => s.blocks).find((b) => b.kind === "figure");
+  // the newest research by what happened in it: drafting and publication are archive bookkeeping
+  const lastWorked = (r) => worked(r).map((v) => v.date).sort().at(-1) ?? r.since ?? r.issued;
+  const feature = byType("research").slice().sort((a, b) => lastWorked(b).localeCompare(lastWorked(a)) || a.id.localeCompare(b.id))[0];
+  const featureBlocks = feature?.sections.flatMap((s) => s.blocks) ?? [];
+  const featureFig = featureBlocks.find((b) => b.kind === "figure") ?? featureBlocks.find((b) => b.kind === "bounds");
   const shelfLi = (r) => `<li><a href="${recordHref(from, r.id)}"><span class="id">${r.id}</span><span class="t">${k.I(r.title)}</span><span class="w">${k.I(r.line)}</span></a></li>`;
   const shelves = Object.entries(A.ARCHIVE_SHELVES).map(([key, s]) => {
     const on = records.filter((r) => r.shelves[0] === key);
@@ -182,7 +189,14 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
   const countEn = counts.map(([t, n]) => `${n} ${n === 1 ? A.ARCHIVE_RECORD_TYPES[t].label.en.toLowerCase() : A.ARCHIVE_RECORD_TYPES[t].plural.en.toLowerCase()}`).join(", ");
   const countZh = counts.map(([t, n]) => `${A.ARCHIVE_RECORD_TYPES[t].plural.zh} ${n} 条`).join("、");
   const principles = archive.principles;
-  const events = records.flatMap((r) => r.revisions.filter((v) => v.event !== "drafted").map((v) => ({ r, v }))).sort((a, b) => b.v.date.localeCompare(a.v.date) || a.r.id.localeCompare(b.r.id)).slice(0, 6);
+  // one row per change: records that changed together (same day, event and note) share a row
+  const events = [];
+  for (const { r, v } of records.flatMap((r) => r.revisions.filter((v) => v.event !== "drafted").map((v) => ({ r, v }))).sort((a, b) => b.v.date.localeCompare(a.v.date) || a.r.id.localeCompare(b.r.id))) {
+    const key = `${v.date}|${v.event}|${v.note.en}`;
+    const same = events.find((e) => e.key === key);
+    if (same) same.rs.push(r); else events.push({ key, v, rs: [r] });
+  }
+  events.splice(6);
   const body = `<main id="main" class="ax">
 ${PREVIEW_BANNER}
 <header class="ax-head wrap">
@@ -249,7 +263,7 @@ ${events.length === 0 ? "" : `
 <section class="ax-sec wrap" aria-labelledby="changes">
   ${sh("changes", bi("Latest entries", "最近变更"), bi("What changed, and why", "改了什么，为什么改"))}
   ${region("Latest entries", "最近变更", `<table class="ax-reg stack"><thead><tr><th scope="col">${bi("Date", "日期")}</th><th scope="col">${bi("Record", "档案")}</th><th scope="col">${bi("Event", "事件")}</th><th scope="col">${bi("Note", "说明")}</th></tr></thead><tbody>
-    ${events.map(({ r, v }) => `<tr><td class="d">${v.date}</td><td class="id"><a href="${recordHref(from, r.id)}">${r.id}</a></td><td>${k.V(label(A.REVISION_EVENTS, v.event))}</td><td>${k.I(v.note)}</td></tr>`).join("\n    ")}
+    ${events.map(({ rs, v }) => `<tr><td class="d">${v.date}</td><td class="id">${rs.length <= 3 ? rs.map((r) => `<a href="${recordHref(from, r.id)}">${r.id}</a>`).join("<br>") : `<a href="${link(from, A.ARCHIVE_PAGES.all)}">${bi(`${rs.length} records`, `${rs.length} 条档案`)}</a>`}</td><td>${k.V(label(A.REVISION_EVENTS, v.event))}</td><td>${k.I(v.note)}</td></tr>`).join("\n    ")}
   </tbody></table>`)}
 </section>`}
 <section class="wrap">
@@ -322,10 +336,11 @@ ${PREVIEW_BANNER}
     const fields = Object.entries(A.QUESTION_FIELDS).filter(([key]) => q.question?.[key] !== undefined);
     const rel = q.related.filter((id) => shown.has(id));
     const full = fields.length === Object.keys(A.QUESTION_FIELDS).length;
-    return `<details class="ax-q" id="${q.id.toLowerCase()}" data-shelves="${q.shelves.join(" ")}"${full ? " open" : ""}><summary><span class="id">${q.id}</span><span class="t">${k.I(q.title)}${stamp(q)}</span><span class="stage">${k.I(q.line)}</span><span class="pm" aria-hidden="true">+</span></summary><div class="body"><div>
-    ${q.abstract ? k.P("p", "short", q.abstract) : ""}
-    ${fields.length === 0 ? "" : `<dl>${fields.map(([key, t]) => `<dt>${k.V(t)}</dt><dd>${field(q.question[key])}</dd>`).join("")}</dl>`}
-    <p class="rel">${bi(`Research: ${esc(label(A.RESEARCH_PROGRESS, q.status.research.value).en)} · evidence: ${esc(label(A.EVIDENCE_STATUS, q.status.evidence.value).en.toLowerCase())} · opened ${esc(dateEn(q.issued))}${q.revisions.length > 1 ? ` · revised ${esc(dateEn(lastRevised(q)))}` : ""}`, `研究进度：${esc(label(A.RESEARCH_PROGRESS, q.status.research.value).zh)} · 证据：${esc(label(A.EVIDENCE_STATUS, q.status.evidence.value).zh)} · ${esc(dateZh(q.issued))}开设${q.revisions.length > 1 ? ` · ${esc(dateZh(lastRevised(q)))}修订` : ""}`)}${rel.length === 0 ? "" : `<br>${bi("Related", "相关")}: ${rel.map((id) => `<a class="link" href="${recordHref(from, id)}">${id}</a>`).join(", ")}`}</p>
+    return `<details class="ax-q" id="${q.id.toLowerCase()}" data-shelves="${q.shelves.join(" ")}"${full ? " open" : ""}><summary><span class="id">${q.id}</span><span class="t">${k.I(q.title)}${stamp(q)}</span><span class="stage">${k.I(q.line)}</span><span class="pm" aria-hidden="true">+</span></summary><div class="body"><div>${[
+      q.abstract ? k.P("p", "short", q.abstract) : "",
+      fields.length === 0 ? "" : `<dl>${fields.map(([key, t]) => `<dt>${k.V(t)}</dt><dd>${field(q.question[key])}</dd>`).join("")}</dl>`,
+    ].filter(Boolean).map((part) => `\n    ${part}`).join("")}
+    <p class="rel">${bi(`Research: ${esc(label(A.RESEARCH_PROGRESS, q.status.research.value).en)} · evidence: ${esc(label(A.EVIDENCE_STATUS, q.status.evidence.value).en.toLowerCase())} · opened ${esc(dateEn(q.issued))}${worked(q).length > 0 ? ` · revised ${esc(dateEn(worked(q).at(-1).date))}` : ""}`, `研究进度：${esc(label(A.RESEARCH_PROGRESS, q.status.research.value).zh)} · 证据：${esc(label(A.EVIDENCE_STATUS, q.status.evidence.value).zh)} · ${esc(dateZh(q.issued))}开设${worked(q).length > 0 ? ` · ${esc(dateZh(worked(q).at(-1).date))}修订` : ""}`)}${rel.length === 0 ? "" : `<br>${bi("Related", "相关")}: ${rel.map((id) => `<a class="link" href="${recordHref(from, id)}">${id}</a>`).join(", ")}`}</p>
     </div></div></details>`;
   };
   const body = `<main id="main" class="ax">

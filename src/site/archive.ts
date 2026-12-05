@@ -866,6 +866,12 @@ export function checkArchive(archive: Archive, fileNames: readonly string[]): vo
   for (const text of framing) {
     for (const id of ids) if (text.en.includes(id) || text.zh.includes(id)) throw new ArchiveError(`The principles and strata name ${id}: point to its public source instead.`);
   }
+  // a public page never names a record the founder has not approved (related lists drop such records by themselves)
+  const unpublished = archive.records.filter((record) => !isArchivePublic(record)).map((record) => record.id);
+  for (const record of archive.records.filter(isArchivePublic)) {
+    const texts = archiveRecordTexts(record);
+    for (const id of unpublished) if (texts.some((text) => text.includes(id))) throw new ArchiveError(`${record.id} is public but names ${id}, which is not: point to its public source instead.`);
+  }
 }
 
 async function exists(path: string): Promise<boolean> {

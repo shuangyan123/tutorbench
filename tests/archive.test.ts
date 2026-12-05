@@ -176,6 +176,16 @@ test("the principles and strata point to public sources, never to a record", () 
   assert.throws(() => checkArchive(withRecord, withRecord.records.map((record) => `${record.id.toLowerCase()}.json`)), /not to records/u);
 });
 
+test("a public record never names a record that is not public", () => {
+  const names = (id: string) => ({ en: `See [${id}](record:${id}).`, zh: `见 [${id}](record:${id})。` });
+  const records = archive.records.map((record) => {
+    if (record.id === "RESEARCH-002") return { ...record, publication: { public: false } };
+    if (record.id === "QUESTION-001") return { ...record, abstract: names("RESEARCH-002"), publication: { public: true, approved: "2026-12-05" } };
+    return record;
+  });
+  assert.throws(() => checkArchive({ ...archive, records }, records.map((record) => `${record.id.toLowerCase()}.json`)), /QUESTION-001 is public but names RESEARCH-002/u);
+});
+
 test("the site's Archive pages hold only approved records, and every page they need exists", async () => {
   const published = publicArchive(archive);
   const hidden = archive.records.filter((record) => !isArchivePublic(record));
