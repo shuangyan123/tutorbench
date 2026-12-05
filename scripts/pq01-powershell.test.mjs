@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
@@ -57,11 +57,16 @@ test("Windows PowerShell 5.1 report defaults to summary and preserves UTF-8 JSON
     ],
     notes: "老师说明“正根”。 🧪 ".repeat(400),
   };
+  const fixtureChecks = join(dir, "fixture-checks.json");
   writeFileSync(join(dir, "report.mjs"), [
     "import assert from 'node:assert/strict';",
-    "assert.equal(process.env.QIANWEN_CN_API_KEY, undefined);",
-    "assert.equal(process.env.NODE_OPTIONS, undefined);",
-    "assert.equal(process.argv[2], " + JSON.stringify(archived) + ");",
+    "import { realpathSync, writeFileSync } from 'node:fs';",
+    "const checks = { credentialOmitted: process.env.QIANWEN_CN_API_KEY === undefined,",
+    "  nodeOptionsOmitted: process.env.NODE_OPTIONS === undefined, directoryPassed: Boolean(process.argv[2]) };",
+    "try { checks.directoryMatches = realpathSync(process.argv[2]) === realpathSync(" + JSON.stringify(archived) + "); }",
+    "catch (error) { checks.directoryMatches = false; checks.directoryError = error.code ?? 'unknown'; }",
+    "writeFileSync(" + JSON.stringify(fixtureChecks) + ", JSON.stringify(checks));",
+    "assert(checks.credentialOmitted && checks.nodeOptionsOmitted && checks.directoryMatches);",
     "process.stderr.write('diagnostic'.repeat(12000));",
     "process.stdout.write(" + JSON.stringify(JSON.stringify(full) + "\n") + ");",
   ].join("\n"));
@@ -69,7 +74,8 @@ test("Windows PowerShell 5.1 report defaults to summary and preserves UTF-8 JSON
   const args = ["-BindingDirectory", dir, "-RunDirectory", archived, "-NodeExecutable", process.execPath];
   const summary = powershell("Get-PairedReport.ps1", [...args, "-OutputPath", output],
     { ...process.env, QIANWEN_CN_API_KEY: "synthetic", NODE_OPTIONS: "--trace-warnings" });
-  assert.equal(summary.status, 0, summary.stderr);
+  const checks = existsSync(fixtureChecks) ? readFileSync(fixtureChecks, "utf8") : "fixture not reached";
+  assert.equal(summary.status, 0, summary.stderr + "\n" + checks);
   assert.match(summary.stdout, /Task synthetic \| MATRIX_CLOSED/u);
   assert.match(summary.stdout, /Calls 3\/5 \| Valid ballots 1/u);
   assert.match(summary.stdout, /USD occupied 0\.235000000 \| Unknown hold 0\.100000000/u);
