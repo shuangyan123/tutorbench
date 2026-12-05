@@ -17,6 +17,16 @@
   openTarget();
   window.addEventListener("hashchange", openTarget);
 
+  // ------------------------------------------------------------ status hovers follow the page language
+  function hints() {
+    var lang = zh() ? "zh" : "en";
+    Array.prototype.forEach.call(document.querySelectorAll(".ax-hint[data-title-en]"), function (el) {
+      el.title = el.getAttribute("data-title-" + lang);
+    });
+  }
+  hints();
+  document.addEventListener("langchange", hints);
+
   // ------------------------------------------------------------ open questions: filter by shelf
   var shelfButtons = document.querySelectorAll(".ax-filter button[data-shelf]");
   Array.prototype.forEach.call(shelfButtons, function (button) {

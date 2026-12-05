@@ -46,17 +46,6 @@
 :root[data-lang="zh"] .ax-sh p { font-size: 16px; line-height: 1.85; }
 
 /* the four axes of a record: a ruled register head */
-.ax-axes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--hair-2); }
-.ax-axes > div { padding: 16px clamp(14px, 1.8vw, 26px) 18px; border-left: 1px solid var(--hair-2); min-width: 0; }
-.ax-axes > div:first-child { padding-left: 0; border-left: 0; }
-.ax-axes h3 { margin: 0; font: 500 11.5px/1.4 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--lead); }
-:root[data-lang="zh"] .ax-axes h3 { letter-spacing: .05em; font-size: 12.5px; font-family: var(--f-mono), var(--f-ui); }
-.ax-axes .q { margin: 8px 0 12px; font-family: var(--f-display); font-style: italic; font-size: 21px; line-height: 1.25; color: var(--ink); }
-:root[data-lang="zh"] .ax-axes .q { font-style: normal; font-family: var(--f-text); font-weight: 600; font-size: 17px; line-height: 1.6; }
-.ax-axes ol { margin: 0; padding: 0; list-style: none; counter-reset: s; }
-.ax-axes li { counter-increment: s; display: grid; grid-template-columns: 1.6em minmax(0, 1fr); padding: 6px 0; border-top: 1px solid var(--hair); font: 400 14.5px/1.45 var(--f-ui); color: var(--ink-2); }
-.ax-axes li::before { content: counter(s); font: 500 10.5px/2 var(--f-mono); color: var(--ink-3); }
-.ax-axes .src { margin: 12px 0 0; font: 400 12.5px/1.5 var(--f-ui); color: var(--ink-3); }
 
 /* a record's own status line (four words, ruled; never pills) */
 .ax-status { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--hair-2); margin: 0; }
@@ -96,6 +85,9 @@
 .ax-fig figcaption b { font: 500 11px/1 var(--f-mono); letter-spacing: .12em; color: var(--lead); margin-right: 8px; text-transform: uppercase; }
 .ax-more { display: inline-flex; gap: 8px; align-items: center; font: 500 14.5px/1 var(--f-ui); color: var(--ink); border-bottom: 1px solid var(--ink); padding-bottom: 5px; margin-top: 4px; }
 .ax-more:hover { color: var(--lead); border-color: var(--lead); }
+.ax-links { margin: 22px 0 0; display: flex; flex-wrap: wrap; gap: 14px 36px; }
+/* an axis says what it asks only on hover: a faint dotted underline, no icon */
+.ax-hint { text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; }
 
 /* registers: open questions, changes, crosswalk */
 .ax-reg { width: 100%; border-collapse: collapse; font: 400 15px/1.5 var(--f-ui); }
@@ -123,6 +115,7 @@
 .ax-stratum li time { font: 500 11.5px/2 var(--f-mono); color: var(--ink-3); white-space: nowrap; }
 .ax-stratum li .src { font: 400 12.5px/1 var(--f-mono); color: var(--ink-3); }
 
+.ax-not { margin: clamp(40px, 5vw, 72px) 0 0; padding: 18px 0 0; border-top: 1px solid var(--hair-2); font: 400 15.5px/1.6 var(--f-ui); color: var(--ink-3); }
 .ax-note { margin: clamp(40px, 5vw, 72px) 0 0; padding: 18px 0 0; border-top: 1px solid var(--hair-2); display: grid; grid-template-columns: var(--ax-col) minmax(0, 1fr); gap: clamp(20px, 4vw, 64px); }
 .ax-note h2 { margin: 0; font: 500 11.5px/1.4 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
 .ax-note p { margin: 0 0 10px; font: 400 15.5px/1.6 var(--f-ui); color: var(--ink-2); max-width: 48em; }
@@ -279,8 +272,7 @@
 
 /* ---------------------------------------------------------------- narrow screens */
 @media (max-width: 960px) {
-  .ax-axes, .ax-shelves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ax-axes > div:nth-child(3) { padding-left: 0; border-left: 0; }
+  .ax-shelves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ax-feature { grid-template-columns: minmax(0, 1fr); }
   .ax-layout { grid-template-columns: minmax(0, 1fr); }
   .ax-toc { position: static; }
@@ -294,8 +286,7 @@
 @media (max-width: 680px) {
   .ax-sh, .ax-stratum, .ax-note { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .ax-sh p { grid-column: 1; }
-  .ax-axes, .ax-shelves, .ax-bound { grid-template-columns: minmax(0, 1fr); }
-  .ax-axes > div { padding-left: 0; border-left: 0; border-top: 1px solid var(--hair-2); }
+  .ax-shelves, .ax-bound { grid-template-columns: minmax(0, 1fr); }
   .ax-status { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ax-status > div:nth-child(3) { border-left: 0; padding-left: 0; }
   .ax-status > div:nth-child(n+3) { border-top: 1px solid var(--hair-2); }

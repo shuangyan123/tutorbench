@@ -94,19 +94,29 @@ const region = (en, zh, inner) => `<div class="ax-scroll" role="region" tabindex
 const sh = (id, n, title, stand) => `<div class="ax-sh"><span class="n">${n}</span><div><h2 id="${id}">${title}</h2></div>${stand ?? ""}</div>`;
 
 // ---------------------------------------------------------------------------------------------
-// statuses: four words, kept apart
+// statuses: four words, kept apart; each axis says what it asks only on hover
+const AXIS_HINTS = {
+  research: ["Is the question being worked on?", "这个问题有人在研究吗？"],
+  evidence: ["What can the evidence establish?", "证据能支持到哪一步？"],
+  engineering: ["Did it change the software?", "它改动了软件吗？"],
+  standing: ["Does it bind us?", "它对我们有约束力吗？"],
+};
+const hint = (axis) => {
+  const [en, zh] = AXIS_HINTS[axis];
+  return ` class="ax-hint" title="${esc(en)}" data-title-en="${esc(en)}" data-title-zh="${esc(zh)}"`;
+};
 function statusDl(r, k, { compact = false } = {}) {
   const s = r.status;
   const small = (parts) => (parts.length === 0 ? "" : `<small>${parts.join(" · ")}</small>`);
   const note = (v) => (v.note === undefined ? [] : [k.I(v.note)]);
   const basis = s.evidence.basis.length === 0 ? [] : [bi(esc(s.evidence.basis.map((b) => A.EVIDENCE_BASIS[b].label.en).join(", ")), esc(s.evidence.basis.map((b) => A.EVIDENCE_BASIS[b].label.zh).join("、")))];
   const cells = [
-    [bi("Research", "研究进度"), `${s.research.value === "open" || s.research.value === "active" ? `<span class="open">${k.V(label(A.RESEARCH_PROGRESS, s.research.value))}</span>` : k.V(label(A.RESEARCH_PROGRESS, s.research.value))}${compact ? "" : small(note(s.research))}`],
-    [bi("Evidence", "证据状态"), `${k.V(label(A.EVIDENCE_STATUS, s.evidence.value))}${small([...basis, ...(compact ? [] : note(s.evidence))])}`],
-    [bi("Engineering", "工程状态"), `${k.V(label(A.ENGINEERING_STATUS, s.engineering.value))}${compact ? "" : small(note(s.engineering))}`],
-    [bi("Standing", "规范地位"), `${k.V(label(A.STANDING, s.standing.value))}${compact ? "" : small(note(s.standing))}`],
+    ["research", bi("Research", "研究进度"), `${s.research.value === "open" || s.research.value === "active" ? `<span class="open">${k.V(label(A.RESEARCH_PROGRESS, s.research.value))}</span>` : k.V(label(A.RESEARCH_PROGRESS, s.research.value))}${compact ? "" : small(note(s.research))}`],
+    ["evidence", bi("Evidence", "证据状态"), `${k.V(label(A.EVIDENCE_STATUS, s.evidence.value))}${small([...basis, ...(compact ? [] : note(s.evidence))])}`],
+    ["engineering", bi("Engineering", "工程状态"), `${k.V(label(A.ENGINEERING_STATUS, s.engineering.value))}${compact ? "" : small(note(s.engineering))}`],
+    ["standing", bi("Standing", "规范地位"), `${k.V(label(A.STANDING, s.standing.value))}${compact ? "" : small(note(s.standing))}`],
   ];
-  return `<dl class="ax-status">${cells.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join("")}</dl>`;
+  return `<dl class="ax-status">${cells.map(([axis, t, d]) => `<div><dt><span${hint(axis)}>${t}</span></dt><dd>${d}</dd></div>`).join("")}</dl>`;
 }
 const evidenceShort = (r) => {
   const s = r.status.evidence;
@@ -167,12 +177,6 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
 {
   const from = "archive/index.html";
   const k = kit(from);
-  const AXES = [
-    { t: bi("Research", "研究进度"), q: bi("Is the question being worked on?", "这个问题有人在研究吗？"), v: ["not-started", "scoping", "active", "open", "paused", "concluded", "superseded"].map((x) => k.V(label(A.RESEARCH_PROGRESS, x))), src: bi("The Archive’s own words. A finished piece of engineering does not close the research.", "档案馆自己的词表。工程结项不等于研究结题。") },
-    { t: bi("Evidence", "证据状态"), q: bi("What can the evidence establish?", "证据能支持到哪一步？"), v: ["hypothesis", "exploratory", "reviewed", "supported"].map((x) => k.V(label(A.EVIDENCE_STATUS, x))), src: k.I({ en: "The four levels of the [Research Promotion Policy v0.1](repo:docs/research-promotion-policy-v0.1.md), with what the evidence rests on: synthetic material, real model replies, maintainer review, independent reviewers, learners.", zh: "沿用[研究晋升政策 v0.1](repo:docs/research-promotion-policy-v0.1.md)的四级，并注明证据依据：合成材料、真实模型回复、维护者复核、独立审核者、学习者。" }) },
-    { t: bi("Engineering", "工程状态"), q: bi("Did it change the software?", "它改动了软件吗？"), v: ["none", "experimental", "completed", "canonical"].map((x) => k.V(label(A.ENGINEERING_STATUS, x))), src: bi("Sections A and C of the same policy: merging a change and adopting it as canonical are separate decisions.", "同一政策的 A、C 两节：合并与采纳为正式规范是两个独立决定。") },
-    { t: bi("Standing", "规范地位"), q: bi("Does it bind us?", "它对我们有约束力吗？"), v: ["charter", "repository-rule", "candidate", "discussion"].map((x) => k.V(label(A.STANDING, x))), src: bi("Only the founder approves Charter text. Nothing becomes a rule by being archived.", "只有创始人能批准宪章文本。任何内容都不会因为进了档案馆而成为规则。") },
-  ];
   // the featured record: the research record revised most recently
   // the newest research by what happened in it: drafting and publication are archive bookkeeping
   const lastWorked = (r) => worked(r).map((v) => v.date).sort().at(-1) ?? r.since ?? r.issued;
@@ -188,7 +192,6 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
   const counts = Object.keys(A.ARCHIVE_RECORD_TYPES).map((t) => [t, byType(t).length]).filter(([, n]) => n > 0);
   const countEn = counts.map(([t, n]) => `${n} ${n === 1 ? A.ARCHIVE_RECORD_TYPES[t].label.en.toLowerCase() : A.ARCHIVE_RECORD_TYPES[t].plural.en.toLowerCase()}`).join(", ");
   const countZh = counts.map(([t, n]) => `${A.ARCHIVE_RECORD_TYPES[t].plural.zh} ${n} 条`).join("、");
-  const principles = archive.principles;
   // one row per change: records that changed together (same day, event and note) share a row
   const events = [];
   for (const { r, v } of records.flatMap((r) => r.revisions.filter((v) => v.event !== "drafted").map((v) => ({ r, v }))).sort((a, b) => b.v.date.localeCompare(a.v.date) || a.r.id.localeCompare(b.r.id))) {
@@ -209,10 +212,6 @@ ${PREVIEW_BANNER}
   </figure>
 </header>
 
-<section class="ax-sec wrap" aria-labelledby="axes">
-  ${sh("axes", bi("How to read a record", "如何读一条档案"), bi("Four questions, asked separately.", "四个问题，分开回答。"), biP("p", "", "A finished piece of engineering can sit on an unfinished question. So every record answers four questions on its own, and none of them stands in for the others.", "一项完成了的工程，背后可能是一个尚未回答的问题。所以每条档案都分别回答四个问题，任何一个都不能代替其他三个。"))}
-  <div class="ax-axes">${AXES.map((x) => `<div><h3>${x.t}</h3><p class="q">${x.q}</p><ol>${x.v.map((v) => `<li><span>${v}</span></li>`).join("")}</ol><p class="src">${x.src}</p></div>`).join("")}</div>
-</section>
 ${feature === undefined ? "" : `
 <section class="ax-sec wrap" aria-labelledby="bench">
   ${sh("bench", bi("On the bench", "正在研读"), bi("The latest research record", "最近的研究档案"))}
@@ -229,29 +228,21 @@ ${feature === undefined ? "" : `
 </section>`}
 
 <section class="ax-sec wrap" aria-labelledby="shelves">
-  ${sh("shelves", bi("Shelves", "书架"), records.length === 0 ? bi("Four shelves", "四个书架") : bi(`Four shelves, ${records.length} ${records.length === 1 ? "record" : "records"}`, `四个书架，${records.length} 条档案`), records.length === 0 ? biP("p", "", "Research records, open questions and thought records, each on the shelf of its main subject. A record is listed once the founder approves it.", "研究档案、开放问题与思想档案，各按主要主题放在一个书架上。档案经创始人批准后才会列出。") : biP("p", "", `${cap(esc(countEn))}, each on the shelf of its main subject. Further directions stay in an internal inventory until the founder decides what is public.`, `${esc(countZh)}，各按主要主题放在一个书架上。另有一些方向暂列内部清单，公开与否由创始人决定。`))}
+  ${sh("shelves", bi("Shelves", "书架"), records.length === 0 ? bi("Four shelves", "四个书架") : bi(`Four shelves, ${records.length} ${records.length === 1 ? "record" : "records"}`, `四个书架，${records.length} 条档案`), records.length === 0 ? biP("p", "", "Research records, open questions and thought records, each on the shelf of its main subject. A record is listed once the founder approves it.", "研究档案、开放问题与思想档案，各按主要主题放在一个书架上。档案经创始人批准后才会列出。") : biP("p", "", `${cap(esc(countEn))}.`, `${esc(countZh)}。`))}
   <div class="ax-shelves">${shelves}</div>
-  <p style="margin-top:22px"><a class="ax-more" href="${link(from, A.ARCHIVE_PAGES.all)}">${bi("Every record on one page", "一页看全部档案")} →</a></p>
+  <p class="ax-links"><a class="ax-more" href="${link(from, A.ARCHIVE_PAGES.all)}">${bi("Every record on one page", "一页看全部档案")} →</a><a class="ax-more" href="${link(from, A.ARCHIVE_PAGES.principles)}">${bi("Principles, and where they are written", "原则及其出处")} →</a></p>
 </section>
 ${questions.length === 0 ? "" : `
 <section class="ax-sec wrap" aria-labelledby="open">
-  ${sh("open", bi("Open questions", "开放问题"), bi("Questions, not a roadmap", "是问题，不是路线图"), biP("p", "", "Listing a question promises nothing. The last column says what exists today, measured against the repository.", "列出一个问题，不代表承诺交付。最后一栏只写仓库里今天真实存在的东西。"))}
+  ${sh("open", bi("Open questions", "开放问题"), bi("Questions, not a roadmap", "是问题，不是路线图"), biP("p", "", "Listing a question promises nothing.", "列出一个问题，不代表承诺交付。"))}
   ${region("Open questions", "开放问题", `<table class="ax-reg stack"><thead><tr><th scope="col">${bi("Record", "编号")}</th><th scope="col">${bi("Question", "问题")}</th><th scope="col">${bi("Where it stands", "现状")}</th></tr></thead><tbody>
   ${questions.slice(0, 6).map((q) => `<tr><td class="id"><a href="${recordHref(from, q.id)}">${q.id}</a></td><td class="t"><a href="${recordHref(from, q.id)}">${k.I(q.title)}</a>${stamp(q)}</td><td>${k.I(q.line)}</td></tr>`).join("\n  ")}
   </tbody></table>`)}
   <p style="margin-top:18px"><a class="ax-more" href="${link(from, A.ARCHIVE_PAGES.questions)}">${bi(`All ${questions.length === 1 ? "open questions" : `${numEn(questions.length)} questions`}`, `全部${numZh(questions.length)}个问题`)} →</a></p>
 </section>`}
 
-<section class="ax-sec wrap" aria-labelledby="where">
-  ${sh("where", bi("Principles and methods", "原则与方法"), bi("Where each principle already lives", "每条原则原本在哪里"), biP("p", "", "Most of the principles we keep repeating are already written down, in the Charter or in repository rules. The Archive points to them; it does not restate them as a second set.", "我们反复强调的原则，大多已经写在宪章或仓库规则里。档案馆只指向原文，不另立第二套。"))}
-  ${region("Principles", "原则", `<table class="ax-reg ax-cross stack"><thead><tr><th scope="col">${bi("Principle", "原则")}</th><th scope="col">${bi("Standing", "地位")}</th><th scope="col">${bi("Source", "原文所在")}</th></tr></thead><tbody>
-  ${principles.slice(0, 5).map((p) => `<tr><td class="t">${k.I(p.name)}</td><td class="where"><span class="lvl${p.standing === "candidate" ? " cand" : ""}">${k.V(label(A.STANDING, p.standing))}</span></td><td class="where">${k.I(p.where)}</td></tr>`).join("\n  ")}
-  </tbody></table>`)}
-  <p style="margin-top:18px"><a class="ax-more" href="${link(from, A.ARCHIVE_PAGES.principles)}">${bi(`All ${numEn(principles.length)}, with where they are written`, `全部${numZh(principles.length)}条及其出处`)} →</a></p>
-</section>
-
 <section class="ax-sec wrap" aria-labelledby="strata">
-  ${sh("strata", bi("Strata", "地层"), bi(`${cap(numEn(archive.strata.length))} months, newest at the top`, `${numZh(archive.strata.length)}个月，最新的在上`), biP("p", "", "Dated from the merged pull requests. Every line links to what it cites; nothing here is a summary we cannot point to.", "日期取自已合并的 PR。每一行都能指向出处；这里没有无法核对的概括。"))}
+  ${sh("strata", bi("Strata", "地层"), bi(`${cap(numEn(archive.strata.length))} months, newest at the top`, `${numZh(archive.strata.length)}个月，最新的在上`), biP("p", "", "Dated from merged pull requests.", "日期取自已合并的 PR。"))}
   <div class="ax-strata">${archive.strata.slice().reverse().map((s) => `<div class="ax-stratum"><div class="depth">${s.month.replace("-", " · ")}<span>${k.I(s.title)}</span></div><ol>${s.events.map((e) => {
     const ref = e.ref ? A.parseArchiveRef(e.ref) : undefined;
     const target = ref ? k.href(ref) : undefined;
@@ -267,10 +258,7 @@ ${events.length === 0 ? "" : `
   </tbody></table>`)}
 </section>`}
 <section class="wrap">
-  <div class="ax-note"><h2>${bi("What this is not", "它不是什么")}</h2><div>
-    ${biP("p", "", "Not a roadmap, not a list of results, not a ranking of models. A record can be wrong; when it is, we add a dated revision and keep the old reading beside it.", "不是路线图，不是成果清单，也不是模型排行。档案可能出错；出错时我们追加一条带日期的修订，旧的判读留在原处。")}
-    ${k.P("p", "", { en: "The records are kept in the repository, one file per record, in [archive/](repo:archive/README.md). The documents and pull requests they cite stay where they are; the Archive is an index, not a second copy.", zh: "档案保存在代码仓库的 [archive/](repo:archive/README.md) 中，每条一个文件。它们引用的文档与 PR 原地不动；档案馆是索引，不是第二份副本。" })}
-  </div></div>
+  <p class="ax-not">${bi("Not a roadmap, a list of results or a ranking of models. When a record is wrong, we add a dated revision and keep the old reading.", "不是路线图、成果清单或模型排行。档案出错时，我们追加一条带日期的修订，并保留原来的说法。")}</p>
 </section>
 <div class="ax-end"></div>
 </main>`;
@@ -313,7 +301,7 @@ ${PREVIEW_BANNER}
     <div><label for="ax-shelf">${bi("Shelf", "书架")}</label><select id="ax-shelf">${option("", "All shelves", "全部书架")}${Object.entries(A.ARCHIVE_SHELVES).map(([s, v]) => option(s, v.label.en, v.label.zh)).join("")}</select></div>
     <div><label for="ax-order">${bi("Order", "排序")}</label><select id="ax-order">${option("type", "By type", "按类型")}${option("date", "Latest revision first", "最近修订在前")}</select></div>
   </div><p class="count" aria-live="polite">${bi(`<span data-n>${n}</span> of ${n} ${n === 1 ? "record" : "records"}`, `共 ${n} 条，显示 <span data-n>${n}</span> 条`)}</p></div>
-  ${region("All records", "全部档案", `<table class="b-reg"><thead><tr><th scope="col">${bi("ID", "编号")}</th><th scope="col">${bi("Record", "档案")}</th><th scope="col">${bi("Research", "研究")}</th><th scope="col">${bi("Evidence", "证据")}</th><th scope="col">${bi("Engineering", "工程")}</th><th scope="col">${bi("Updated", "更新")}</th></tr></thead><tbody>
+  ${region("All records", "全部档案", `<table class="b-reg"><thead><tr><th scope="col">${bi("ID", "编号")}</th><th scope="col">${bi("Record", "档案")}</th><th scope="col"><span${hint("research")}>${bi("Research", "研究")}</span></th><th scope="col"><span${hint("evidence")}>${bi("Evidence", "证据")}</span></th><th scope="col"><span${hint("engineering")}>${bi("Engineering", "工程")}</span></th><th scope="col">${bi("Updated", "更新")}</th></tr></thead><tbody>
   ${rows}
   </tbody></table>`)}
   <p class="ax-empty b-none" hidden>${bi("No record matches.", "没有符合条件的档案。")}</p>`}
