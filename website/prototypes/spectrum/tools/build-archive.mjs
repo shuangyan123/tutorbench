@@ -459,15 +459,15 @@ if (!PREVIEW) {
   }
   process.stdout.write(`archive: ${pages.length} pages, ${records.length} public of ${everything.records.length} records\n`);
 } else {
-  // The preview is one folder: the Archive's pages at its root (home = index.html) and the files only
-  // the Archive uses beside them. The site's shared files (styles, scripts, fonts, logos) and every
-  // other page come from the live site, which already serves them.
+  // The preview is one folder: the Archive's pages at its root (home = index.html), the styles, scripts
+  // and pictures they use beside them, and every other page linked on the live site. The viewer it is
+  // published in admits only its own files and Google Fonts, so the fonts come from Google Fonts.
   const own = new Map(pages.map((p) => [p.path, p.path.slice("archive/".length)]));
   const assets = new Set();
-  const archiveOnly = (sitePath) => /^(?:archive\.(?:css|js)|assets\/archive\/)/u.test(sitePath);
   const place = (sitePath) => {
     if (own.has(sitePath)) return own.get(sitePath);
-    if (archiveOnly(sitePath) && existsSync(join(PROTO, sitePath))) { assets.add(sitePath); return `site/${sitePath}`; }
+    if (sitePath === "fonts.css" || sitePath.startsWith("assets/fonts/") || sitePath.endsWith(".html")) return undefined;
+    if (existsSync(join(PROTO, sitePath))) { assets.add(sitePath); return `site/${sitePath}`; }
     return undefined;
   };
   const relocate = (html, path) => html.replace(/(href|src)="([^"]*)"/gu, (m, attr, v) => {
@@ -479,15 +479,16 @@ if (!PREVIEW) {
     if (local === undefined) return `${attr}="${LIVE}${site.endsWith(".html") ? site.replace(/(^|\/)index\.html$/u, "$1") : site}${h}"`;
     return `${attr}="${posix.relative(posix.dirname(own.get(path)), local) || "index.html"}${h}"`;
   });
-  // Chinese text the site's subset fonts do not carry yet (records not public) comes from Google Fonts in the preview only
-  const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap">';
+  // the site's own families, from Google Fonts (the site serves subsets that carry only public text)
+  const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,400..700;1,400..600&family=Cormorant+Garamond:ital,wght@0,400..600;1,400..600&family=Geist:wght@300..600&family=Geist+Mono:wght@400..500&family=Instrument+Serif:ital@0;1&family=Newsreader:ital,wght@0,300..600;1,300..500&family=Noto+Sans+SC:wght@400..500&family=Noto+Serif+SC:wght@400..700&display=swap">';
   // #zh or #en in the address opens the preview in that language
   const BOOT = `<script>(function(){var h=location.hash.slice(1),r=document.documentElement;if(h==="zh"||h==="en"){var t=document.querySelector("[data-lang-toggle]");if(t&&r.getAttribute("data-lang")!==h)t.click();}})();</script>`;
   rmSync(PREVIEW, { recursive: true, force: true });
   for (const { path, html } of pages) {
     const target = join(PREVIEW, own.get(path));
     mkdirSync(join(target, ".."), { recursive: true });
-    writeFileSync(target, relocate(html, path).replace("</head>", `${FONTS}\n</head>`).replace("</body>", `${BOOT}\n</body>`));
+    const page = html.replace(/<link rel="stylesheet" href="[^"]*fonts\.css"[^>]*>\n?/gu, "").replace(/<noscript><\/noscript>\n?/gu, "");
+    writeFileSync(target, relocate(page, path).replace("</head>", `${FONTS}\n</head>`).replace("</body>", `${BOOT}\n</body>`));
   }
   // the stylesheets name their own files (fonts, textures)
   for (const css of [...assets].filter((a) => a.endsWith(".css"))) {
