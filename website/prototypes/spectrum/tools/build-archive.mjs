@@ -205,7 +205,7 @@ ${PREVIEW_BANNER}
   ${biP("p", "ax-stand", "Our research, open questions, methods and ideas in one place: where each came from, what evidence it rests on, what it changed, and what we revised along the way.", "Teachometry 的研究、开放问题、方法与思想集中在这里：每一条从哪里来，依据什么证据，改变了什么，以及后来我们修正了什么。")}
   <figure class="ax-cover">
     <div class="plate"><img src="${link(from, "assets/archive/cores.webp")}" width="2000" height="1000" alt="Wooden core boxes of drilled rock, labelled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-en="Wooden core boxes of drilled rock, labelled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-zh="木制岩芯箱里排着钻取的岩芯，铅笔标签写着 0.00–4.18 m 和 2026 · 08 · 12"></div>
-    <figcaption class="ax-cap"><b>${bi("Cover", "封面")}</b> · ${bi("Cores are drilled once and kept. Later readings add labels; nobody repaints the rock. Rendered in Blender; the first box is dated to the project’s first commit.", "岩芯只钻一次，永久保存。后来的判读只添标签，没有人重新粉刷岩石。Blender 渲染；第一箱的日期是项目的第一个提交。")}</figcaption>
+    <figcaption class="ax-cap"><b>${bi("Cover", "封面")}</b> · ${bi("Cores are drilled once and kept. Later readings add labels; nobody repaints the rock.", "岩芯只钻一次，永久保存。后来的判读只添标签，没有人重新粉刷岩石。")}</figcaption>
   </figure>
 </header>
 
