@@ -64,8 +64,14 @@
 :root[data-lang="zh"] .ax-shelf h3 { font-weight: 600; font-size: 20px; line-height: 1.4; }
 .ax-shelf .sub { margin: 6px 0 14px; font: 400 14px/1.5 var(--f-ui); color: var(--ink-3); }
 .ax-shelf ul { list-style: none; margin: 0; padding: 0; }
-.ax-shelf li { border-top: 1px solid var(--hair); padding: 9px 0 10px; }
+.ax-shelf ul { margin-top: 4px; }
+/* a shelf for each record: its label, then its core specimen lying on a board (both rendered in
+   render/archive_parts.py); the board above casts a soft shadow onto the next label */
+.ax-shelf li { padding: 16px 0 0; background: url(assets/archive/parts/plank.webp) var(--x, 0%) 100% / 320% 22px no-repeat; }
+.ax-shelf li + li { background: url(assets/archive/parts/plank.webp) var(--x, 0%) 100% / 320% 22px no-repeat, linear-gradient(rgba(52, 40, 30, .08), rgba(52, 40, 30, 0)) 0 0 / 100% 9px no-repeat; }
 .ax-shelf li a { display: block; }
+.ax-shelf .ax-spec { display: block; width: 140px; height: auto; margin: 6px 0 11px calc(var(--o, 0px) - 10px); transition: transform .35s ease; }
+.ax-shelf li a:hover .ax-spec { transform: translateX(4px); }
 .ax-shelf .id { font-size: 10.5px; display: block; margin-bottom: 2px; }
 .ax-shelf .t { font: 400 15.5px/1.38 var(--f-text); color: var(--ink); }
 :root[data-lang="zh"] .ax-shelf .t { font-size: 15px; line-height: 1.6; }
@@ -105,8 +111,16 @@
 .ax-scroll { overflow-x: auto; }
 
 /* strata: the timeline read like a core log, month by month */
+/* strata: a core log. Each month is a length of sawn core in a wooden channel, its own rock, with a
+   depth block above it; newest at the top, as in the ground (render/archive_parts.py) */
 .ax-strata { border-top: 1px solid var(--ink); }
-.ax-stratum { display: grid; grid-template-columns: var(--ax-col) minmax(0, 1fr); gap: clamp(20px, 4vw, 64px); border-bottom: 1px solid var(--hair-2); padding: 16px 0 18px; }
+.ax-stratum { display: grid; grid-template-columns: 92px minmax(0, 1fr); column-gap: clamp(18px, 3vw, 44px); }
+.ax-stratum .core { display: flex; flex-direction: column; min-height: 150px; }
+.ax-stratum .core img { display: block; width: 100%; }
+.ax-stratum .blk { height: auto; }
+.ax-stratum .seg { flex: 1 1 0; min-height: 0; height: 0; object-fit: cover; }
+.ax-stratum .lay { display: grid; grid-template-columns: minmax(110px, 150px) minmax(0, 1fr); gap: clamp(20px, 4vw, 64px); border-bottom: 1px solid var(--hair-2); padding: 16px 0 18px; }
+.ax-stratum:last-child .lay { border-bottom: 0; }
 .ax-stratum .depth { font: 500 12px/1.5 var(--f-mono); letter-spacing: .1em; color: var(--lead); }
 .ax-stratum .depth span { display: block; color: var(--ink-3); letter-spacing: .04em; font-weight: 400; margin-top: 4px; font-family: var(--f-ui); font-size: 13px; }
 .ax-stratum ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(20px, 3vw, 48px); }
@@ -284,7 +298,9 @@
   .b-tools .row > div:first-child { grid-column: 1 / -1; }
 }
 @media (max-width: 680px) {
-  .ax-sh, .ax-stratum, .ax-note { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .ax-sh, .ax-note { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .ax-stratum { grid-template-columns: 46px minmax(0, 1fr); column-gap: 16px; }
+  .ax-stratum .lay { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .ax-sh p { grid-column: 1; }
   .ax-shelves, .ax-bound { grid-template-columns: minmax(0, 1fr); }
   .ax-status { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -183,7 +183,10 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
   const feature = byType("research").slice().sort((a, b) => lastWorked(b).localeCompare(lastWorked(a)) || a.id.localeCompare(b.id))[0];
   const featureBlocks = feature?.sections.flatMap((s) => s.blocks) ?? [];
   const featureFig = featureBlocks.find((b) => b.kind === "figure") ?? featureBlocks.find((b) => b.kind === "bounds");
-  const shelfLi = (r) => `<li><a href="${recordHref(from, r.id)}"><span class="id">${r.id}</span><span class="t">${k.I(r.title)}</span><span class="w">${k.I(r.line)}</span></a></li>`;
+  // each record lies on a shelf of its own as a core specimen (render/archive_parts.py): the rock
+  // says the record's type, the length varies with its number, so no two neighbours look cloned
+  const specimen = (r) => `<img class="ax-spec" src="${link(from, `assets/archive/parts/spec-${r.type}-${(Number(r.id.slice(-3)) - 1) % 3}.webp`)}" width="480" height="160" alt="" loading="lazy" decoding="async">`;
+  const shelfLi = (r, i) => `<li style="--x:${(i * 37) % 100}%;--o:${(Number(r.id.slice(-3)) * 29) % 60}px"><a href="${recordHref(from, r.id)}"><span class="id">${r.id}</span><span class="t">${k.I(r.title)}</span><span class="w">${k.I(r.line)}</span>${specimen(r)}</a></li>`;
   const shelves = Object.entries(A.ARCHIVE_SHELVES).map(([key, s]) => {
     const on = records.filter((r) => r.shelves[0] === key);
     return `<div class="ax-shelf"><h3>${k.V(s.label)}</h3><p class="sub">${k.V(s.gloss)}</p>${on.length === 0 ? `<p class="ax-empty">${bi("Nothing public on this shelf yet.", "这个书架上还没有公开的档案。")}</p>` : `<ul>${on.map(shelfLi).join("")}</ul>`}</div>`;
@@ -243,12 +246,12 @@ ${questions.length === 0 ? "" : `
 
 <section class="ax-sec wrap" aria-labelledby="strata">
   ${sh("strata", bi("Strata", "地层"), bi(`${cap(numEn(archive.strata.length))} months, newest at the top`, `${numZh(archive.strata.length)}个月，最新的在上`), biP("p", "", "Dated from merged pull requests.", "日期取自已合并的 PR。"))}
-  <div class="ax-strata">${archive.strata.slice().reverse().map((s) => `<div class="ax-stratum"><div class="depth">${s.month.replace("-", " · ")}<span>${k.I(s.title)}</span></div><ol>${s.events.map((e) => {
+  <div class="ax-strata">${archive.strata.map((s, i) => ({ s, rock: i % 8 })).reverse().map(({ s, rock }) => `<div class="ax-stratum"><div class="core" aria-hidden="true"><img class="blk" src="${link(from, "assets/archive/parts/block.webp")}" width="240" height="72" alt="" loading="lazy" decoding="async"><img class="seg" src="${link(from, `assets/archive/parts/strata-${rock}.webp`)}" width="240" height="1600" alt="" loading="lazy" decoding="async"></div><div class="lay"><div class="depth">${s.month.replace("-", " · ")}<span>${k.I(s.title)}</span></div><ol>${s.events.map((e) => {
     const ref = e.ref ? A.parseArchiveRef(e.ref) : undefined;
     const target = ref ? k.href(ref) : undefined;
     const tag = ref && "number" in ref ? `#${ref.number}` : "";
     return `<li><time datetime="${e.date}">${e.date.slice(5)}</time><span>${k.I(e.text)}${target ? ` <a class="src" href="${esc(target)}"${/^https?:/u.test(target) ? ' rel="noopener"' : ""}>${tag || "↗"}</a>` : ""}</span></li>`;
-  }).join("")}</ol></div>`).join("")}</div>
+  }).join("")}</ol></div></div>`).join("")}</div>
 </section>
 ${events.length === 0 ? "" : `
 <section class="ax-sec wrap" aria-labelledby="changes">
