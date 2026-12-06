@@ -16,7 +16,7 @@
 // usage (from the repo root, after `npm run build`):
 //   node website/prototypes/spectrum/tools/build-archive.mjs                  the site's archive/ folder
 //   node website/prototypes/spectrum/tools/build-archive.mjs --preview <dir>  every record, for review
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { join, posix } from "node:path";
 import { PROTO, REPO, esc, bi, biP, frame } from "./site-kit.mjs";
@@ -27,6 +27,7 @@ const { ARCHIVE_PAGE_COPY, archiveRecordCopy } = await import(join(REPO, "dist/s
 const args = process.argv.slice(2);
 const PREVIEW = args[0] === "--preview" ? args[1] : undefined;
 if (args[0] === "--preview" && !PREVIEW) throw new Error("--preview needs a folder");
+const CHECK = args[0] === "--check";   // compare the committed pages with what this script writes; change nothing
 const LIVE = "https://teachometry.com/";
 
 const everything = await A.loadArchive(REPO);
@@ -507,7 +508,24 @@ ${PREVIEW_BANNER}
 
 // ---------------------------------------------------------------------------------------------
 // write
-if (!PREVIEW) {
+if (CHECK) {
+  const out = join(PROTO, "archive");
+  const want = new Map(pages.map(({ path, html }) => [path, html]));
+  const have = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? have(join(dir, e.name)) : [join(dir, e.name)]));
+  const stale = [];
+  for (const file of existsSync(out) ? have(out) : []) {
+    const path = posix.join("archive", file.slice(out.length + 1).split(/[\\/]/u).join("/"));
+    if (!want.has(path)) stale.push(`${path} (not built any more)`);
+    else if (readFileSync(file, "utf8") !== want.get(path)) stale.push(`${path} (out of date)`);
+    want.delete(path);
+  }
+  for (const path of want.keys()) stale.push(`${path} (missing)`);
+  if (stale.length) {
+    process.stderr.write(`archive pages differ from the records and the generator; run website/prototypes/spectrum/tools/build-archive.mjs:\n  ${stale.join("\n  ")}\n`);
+    process.exit(1);
+  }
+  process.stdout.write(`archive: ${pages.length} pages up to date\n`);
+} else if (!PREVIEW) {
   const out = join(PROTO, "archive");
   rmSync(out, { recursive: true, force: true });
   for (const { path, html } of pages) {
