@@ -72,9 +72,6 @@
 .ax-board.live .ax-pcs { padding-inline: calc(50vw - 133.2px); }
 .ax-pcs .ax-bay { position: relative; flex: none; padding: 0 28px; }
 .ax-pcs .ax-bay > ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 21.6px; }
-.ax-pcs .ax-tag { position: absolute; left: 28px; top: calc(91.44px + 150px); margin: 0; display: flex; gap: 10px; font: 500 10.5px/1.4 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
-:root[data-lang="zh"] .ax-pcs .ax-tag { font-family: var(--f-mono), var(--f-ui); font-size: 11.5px; letter-spacing: .06em; }
-.ax-pcs .ax-tag span { color: var(--lead); }
 /* a card: its box is the card's face; the picture around it carries the shadow */
 .ax-pc { position: relative; z-index: 1; flex: none; width: 266.4px; height: 189px; scroll-snap-align: center; }
 .ax-pc a { position: relative; display: block; width: 100%; height: 100%; color: #2a2d3b; transform: rotate(var(--t, 0deg)); transition: transform .5s cubic-bezier(.3, .7, .2, 1); -webkit-user-drag: none; user-select: none; }
@@ -103,7 +100,19 @@
 @media (max-width: 599.98px) { .ax-pcs { zoom: .8; } }
 
 .ax-pick { display: grid; grid-template-columns: var(--ax-col) minmax(0, 1fr); gap: 0 clamp(20px, 4vw, 64px); margin-top: 22px; border-top: 1px solid var(--hair-2); padding-top: 16px; }
-.ax-pick .ax-steps { display: flex; align-items: center; gap: 14px; align-self: start; }
+.ax-pick .ax-side { display: flex; flex-direction: column; gap: 22px; align-self: start; min-width: 0; }
+/* the index of shelves: large type, the shelf of the card that is out marked by an arrow, the rest receding */
+.ax-idx { list-style: none; margin: 0; padding: 0; }
+.ax-idx button { display: flex; align-items: baseline; width: 100%; padding: 1px 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(21px, 1.72vw, 25px); line-height: 1.22; letter-spacing: -.01em; opacity: .24; transition: opacity .45s; }
+:root[data-lang="zh"] .ax-idx button { font-weight: 600; font-size: clamp(19px, 1.5vw, 22px); line-height: 1.6; letter-spacing: 0; }
+.ax-idx button:hover { opacity: .55; }
+.ax-idx button[aria-pressed="true"] { opacity: 1; cursor: default; }
+.ax-idx .ar { flex: none; display: inline-block; width: 0; overflow: hidden; opacity: 0; transition: width .5s cubic-bezier(.3, .7, .2, 1), opacity .35s; }
+.ax-idx [aria-pressed="true"] .ar { width: 1.2em; opacity: 1; }
+.ax-idx .nm { min-width: 0; }
+.ax-idx .n { flex: none; align-self: flex-start; margin: .42em 0 0 .5em; font: 500 10.5px/1 var(--f-mono); letter-spacing: .08em; color: var(--ink-3); }
+.ax-idx button:focus-visible { outline: 1.5px solid var(--lead); outline-offset: 3px; }
+.ax-pick .ax-steps { display: flex; align-items: center; gap: 14px; }
 .ax-pick .ax-steps button { width: 38px; height: 38px; border: 1px solid var(--hair-2); border-radius: 50%; background: none; color: var(--ink); font: 400 16px/1 var(--f-ui); cursor: pointer; transition: border-color .2s, color .2s; }
 .ax-pick .ax-steps button:hover { border-color: var(--lead); color: var(--lead); }
 .ax-pick .ax-steps button:disabled { opacity: .35; cursor: default; }
@@ -213,7 +222,7 @@
   .ax-shaft .ax-gauge { margin-top: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ax-shaft .ax-col, .ax-pc a, .ax-shaft .ax-ly img { transition: none; }
+  .ax-shaft .ax-col, .ax-pc a, .ax-shaft .ax-ly img, .ax-idx button, .ax-idx .ar { transition: none; }
 }
 
 .ax-not { margin: clamp(40px, 5vw, 72px) 0 0; padding: 18px 0 0; border-top: 1px solid var(--hair-2); font: 400 15.5px/1.6 var(--f-ui); color: var(--ink-3); }

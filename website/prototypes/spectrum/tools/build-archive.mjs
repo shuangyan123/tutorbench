@@ -198,9 +198,17 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
     return `<li class="ax-pc k-${r.type}" style="--t:${tilt}deg"><a href="${recordHref(from, r.id)}" data-id="${r.id}"><span class="ax-pc-msg"><span class="ax-pc-id">${r.id}</span><span class="ax-pc-t">${k.I(r.title)}</span></span><span class="ax-pc-to"><span>${k.V(A.ARCHIVE_RECORD_TYPES[r.type].label)}</span><span>${k.V(s.label)}</span></span><span class="ax-pc-pm" aria-hidden="true">${y}<br>${m}·${d}</span></a></li>`;
   };
   const card = ({ r, s }) => `<article class="ax-card" data-for="${r.id}" hidden><p class="k"><span class="id">${r.id}</span><span>${k.V(A.ARCHIVE_RECORD_TYPES[r.type].label)}</span><span>${k.V(s.label)}</span>${stamp(r)}</p><h3><a href="${recordHref(from, r.id)}">${k.I(r.title)}</a></h3><p class="w">${k.I(r.line)}</p><a class="ax-more" href="${recordHref(from, r.id)}">${bi("Read the record", "阅读这条档案")} →</a></article>`;
+  // the shelves as an index in large type beside the card that is out: the shelf it stands on is
+  // marked with an arrow, the others recede; choosing one slides the ledge to that shelf's first card
+  let first = 0;
+  const index = bays.map(({ s, on }) => {
+    const li = `<li><button type="button" data-first="${first}" aria-pressed="false"><span class="ar" aria-hidden="true">→</span><span class="nm">${k.V(s.label)}</span><span class="n">${on.length}</span></button></li>`;
+    first += on.length;
+    return li;
+  }).join("");
   const step = (dir, en, zh, glyph) => `<button type="button" data-step="${dir}" aria-label="${en}" data-aria-label-en="${en}" data-aria-label-zh="${zh}">${glyph}</button>`;
-  const shelf = onShelf.length === 0 ? `<p class="ax-empty">${bi("Nothing public on the shelves yet.", "书架上还没有公开的档案。")}</p>` : `<div class="ax-board"><ul class="ax-pcs">${bays.map(({ key, s, on }) => `<li class="ax-bay" data-shelf="${key}"><ul>${on.map((r) => postcard(r, s)).join("")}</ul><p class="ax-tag">${k.V(s.label)}<span>${on.length}</span></p></li>`).join("")}</ul></div>
-  <div class="ax-pick" hidden><div class="ax-steps">${step(-1, "Previous card", "上一张", "←")}<span class="ax-pos" aria-hidden="true"></span>${step(1, "Next card", "下一张", "→")}</div><div class="ax-cards" aria-live="polite">${onShelf.map(card).join("")}</div></div>`;
+  const shelf = onShelf.length === 0 ? `<p class="ax-empty">${bi("Nothing public on the shelves yet.", "书架上还没有公开的档案。")}</p>` : `<div class="ax-board"><ul class="ax-pcs">${bays.map(({ key, s, on }) => `<li class="ax-bay" data-shelf="${key}"><ul>${on.map((r) => postcard(r, s)).join("")}</ul></li>`).join("")}</ul></div>
+  <div class="ax-pick" hidden><div class="ax-side"><ol class="ax-idx" aria-label="Shelves" data-aria-label-en="Shelves" data-aria-label-zh="书架">${index}</ol><div class="ax-steps">${step(-1, "Previous card", "上一张", "←")}<span class="ax-pos" aria-hidden="true"></span>${step(1, "Next card", "下一张", "→")}</div></div><div class="ax-cards" aria-live="polite">${onShelf.map(card).join("")}</div></div>`;
   // the strata: one layer of rock a month, newest on top. Scrolling the months steps a cross-section
   // down layer by layer; without the script (or on a phone) each month opens with its own band.
   // A month keeps its rock: the oldest month is rock 0, and twelve rocks make a year without a repeat

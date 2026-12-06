@@ -44,6 +44,8 @@
     var pos = pick.querySelector(".ax-pos");
     var prev = pick.querySelector('[data-step="-1"]');
     var next = pick.querySelector('[data-step="1"]');
+    var shelves = Array.prototype.slice.call(pick.querySelectorAll(".ax-idx button"));   // the index of shelves
+    var firsts = shelves.map(function (b) { return Number(b.getAttribute("data-first")); });
     var current = -1;
     var settling = 0;   // while the row glides to a chosen card, the cards it passes are not lifted
     if (!pcs.length) return;
@@ -67,6 +69,9 @@
       pos.textContent = (i + 1) + " / " + pcs.length;
       prev.disabled = i === 0;
       next.disabled = i === pcs.length - 1;
+      var on = 0;
+      firsts.forEach(function (f, k) { if (f <= i) on = k; });
+      shelves.forEach(function (b, k) { b.setAttribute("aria-pressed", k === on ? "true" : "false"); });
       return i;
     }
     function offsetOf(i) {
@@ -110,6 +115,7 @@
       a.addEventListener("focus", function () { if (!pressed && i !== current) glide(i); });
     });
     window.addEventListener("pointerup", function () { window.setTimeout(function () { pressed = false; }, 0); });
+    shelves.forEach(function (b, k) { b.addEventListener("click", function () { glide(firsts[k]); }); });
     prev.addEventListener("click", function () { glide(current - 1); });
     next.addEventListener("click", function () { glide(current + 1); });
     board.addEventListener("keydown", function (event) {

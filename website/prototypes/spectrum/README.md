@@ -310,7 +310,9 @@ fonts (`tools/build-fonts.py`) and the route counts in `tests/blog-pages.test.ts
   `/archive/all/`: the whole catalogue first, searchable and filterable (`archive.js`), statuses in
   columns. Smoky quartz (`#5b4535`) leads; ink hairlines, no pills, no cards.
 - The shelf: each record is a postcard leaning on an oak ledge, one bay per shelf, slid sideways
-  (scroll-snap, drag, arrows); a click lifts a card, a second click opens it. The text is real HTML
+  (scroll-snap, drag, arrows); a click lifts a card, a second click opens it. Beside the card that is
+  out, the shelves are listed in large type (`.ax-idx`): its shelf carries an arrow, the others recede,
+  and choosing one slides the ledge to that shelf's first card. The text on the cards is real HTML
   laid on the rendered card (`.ax-pc-*`, multiply). Parts in `assets/archive/parts/`: `ledge.webp`
   (repeats), `lip.webp` (the ledge's front lip, drawn over the cards' feet), `card-<type>.webp`
   (one stamp per record type). Every size in `archive.css` comes from `frames.json` at 1800 px/m.
