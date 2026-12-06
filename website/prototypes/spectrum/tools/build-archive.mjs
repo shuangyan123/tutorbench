@@ -184,11 +184,12 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
   const feature = byType("research").slice().sort((a, b) => lastWorked(b).localeCompare(lastWorked(a)) || a.id.localeCompare(b.id))[0];
   const featureBlocks = feature?.sections.flatMap((s) => s.blocks) ?? [];
   const featureFig = featureBlocks.find((b) => b.kind === "figure") ?? featureBlocks.find((b) => b.kind === "bounds");
-  // the shelf: postcards standing on an oak picture ledge, grouped by subject. Each record is a picture
-  // postcard, its number and title printed under the picture; its written side (kind and shelf on the
-  // address lines, the date it was issued inside the postmark) shows only as the cards turn in the ring. The card, its stamp (one stone per kind of record) and
-  // the ledge are renders (render/archive_parts.py); the page prints the words. Slide along it; the card
-  // at the middle is lifted out and its details shown. Without the script the cards are plain links.
+  // the shelves as a carousel: every record is a picture postcard, and the cards stand in a ring that
+  // turns, the picture sides facing out and the written sides (kind and shelf on the address lines, the
+  // date it was issued inside the postmark) facing in, so the far side of the ring shows the backs. The
+  // card in front is the one chosen; its details are printed below. Beside it the shelves are listed in
+  // large type. Cards and stamps are renders (render/archive_parts.py); the page prints the words.
+  // Without the script the ring stands still and every card is a plain link.
   const TYPES = Object.keys(A.ARCHIVE_RECORD_TYPES);
   const bays = Object.entries(A.ARCHIVE_SHELVES).map(([key, s]) => ({ key, s, on: records.filter((r) => r.shelves[0] === key).sort((a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type) || a.id.localeCompare(b.id)) })).filter((b) => b.on.length > 0);
   const onShelf = bays.flatMap((b) => b.on.map((r) => ({ r, s: b.s })));
@@ -197,16 +198,15 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
   // of each kind all differ
   const PICTURES = 24;
   const PIC_FROM = { research: 0, question: 8, thought: 18 };
-  const postcard = (r, s) => {
+  const postcard = (r, s, i) => {
     const n = Number(r.id.slice(-3));
-    const tilt = ((((n * 37) % 9) - 4) * 0.16).toFixed(2);   // no two neighbours stand quite alike
     const [y, m, d] = r.issued.split("-");
     const pic = String((n * 7 + PIC_FROM[r.type]) % PICTURES).padStart(2, "0");
-    return `<li class="ax-pc k-${r.type} p-${pic}" style="--t:${tilt}deg"><a href="${recordHref(from, r.id)}" data-id="${r.id}"><span class="ax-pc-name">${r.id} ${k.I(r.title)}</span><span class="ax-pc-back" aria-hidden="true"><span class="ax-pc-msg"><span class="ax-pc-id">${r.id}</span><span class="ax-pc-t">${k.I(r.title)}</span></span><span class="ax-pc-to"><span>${k.V(A.ARCHIVE_RECORD_TYPES[r.type].label)}</span><span>${k.V(s.label)}</span></span><span class="ax-pc-pm">${y}<br>${m}·${d}</span></span></a></li>`;
+    return `<li class="ax-pc k-${r.type} p-${pic}" style="--i:${i}"><a href="${recordHref(from, r.id)}" data-id="${r.id}"><span class="ax-pc-name">${r.id} ${k.I(r.title)}</span><span class="ax-pc-back" aria-hidden="true"><span class="ax-pc-msg"><span class="ax-pc-id">${r.id}</span><span class="ax-pc-t">${k.I(r.title)}</span></span><span class="ax-pc-to"><span>${k.V(A.ARCHIVE_RECORD_TYPES[r.type].label)}</span><span>${k.V(s.label)}</span></span><span class="ax-pc-pm">${y}<br>${m}·${d}</span></span></a></li>`;
   };
   const card = ({ r, s }) => `<article class="ax-card" data-for="${r.id}" hidden><p class="k"><span class="id">${r.id}</span><span>${k.V(A.ARCHIVE_RECORD_TYPES[r.type].label)}</span><span>${k.V(s.label)}</span>${stamp(r)}</p><h3><a href="${recordHref(from, r.id)}">${k.I(r.title)}</a></h3><p class="w">${k.I(r.line)}</p><a class="ax-more" href="${recordHref(from, r.id)}">${bi("Read the record", "阅读这条档案")} →</a></article>`;
-  // the shelves as an index in large type beside the card that is out: the shelf it stands on is
-  // marked with an arrow, the others recede; choosing one slides the ledge to that shelf's first card
+  // the shelves as an index in large type beside the ring: the shelf of the card in front is marked
+  // with an arrow, the others recede; choosing one turns the ring to that shelf's first card
   let first = 0;
   const index = bays.map(({ s, on }) => {
     const li = `<li><button type="button" data-first="${first}" aria-pressed="false"><span class="ar" aria-hidden="true">→</span><span class="nm">${k.V(s.label)}</span><span class="n">${on.length}</span></button></li>`;
@@ -214,37 +214,33 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
     return li;
   }).join("");
   const step = (dir, en, zh, glyph) => `<button type="button" data-step="${dir}" aria-label="${en}" data-aria-label-en="${en}" data-aria-label-zh="${zh}">${glyph}</button>`;
-  const shelf = onShelf.length === 0 ? `<p class="ax-empty">${bi("Nothing public on the shelves yet.", "书架上还没有公开的档案。")}</p>` : `<div class="ax-board"><ul class="ax-pcs">${bays.map(({ key, s, on }) => `<li class="ax-bay" data-shelf="${key}"><ul>${on.map((r) => postcard(r, s)).join("")}</ul></li>`).join("")}</ul></div>`;
-  const pick = onShelf.length === 0 ? "" : `<div class="ax-pick" hidden><div class="ax-side"><ol class="ax-idx" aria-label="Shelves" data-aria-label-en="Shelves" data-aria-label-zh="书架">${index}</ol><div class="ax-steps">${step(-1, "Previous card", "上一张", "←")}<span class="ax-pos" aria-hidden="true"></span>${step(1, "Next card", "下一张", "→")}</div></div><div class="ax-cards" aria-live="polite">${onShelf.map(card).join("")}</div></div>`;
-  // the strata: one layer of rock a month, newest on top. Scrolling the months steps a cross-section
-  // down layer by layer; without the script (or on a phone) each month opens with its own band.
-  // A month keeps its rock: the oldest month is rock 0, and twelve rocks make a year without a repeat
-  // (render/archive_parts.py). A thin pale bed marks each turn of a year, and older years lie a shade
-  // darker, pressed under the ones above.
+  const ring = `<div class="ax-ring" style="--n:${onShelf.length}"><div class="ax-cam"><div class="ax-spin"><ul class="ax-pcs">${onShelf.map(({ r, s }, i) => postcard(r, s, i)).join("")}</ul></div></div></div>`;
+  const steps = `<div class="ax-steps">${step(-1, "Previous card", "上一张", "←")}<span class="ax-pos" aria-hidden="true"></span>${step(1, "Next card", "下一张", "→")}<button type="button" class="ax-play" aria-label="Stop turning" data-aria-label-en="Stop turning" data-aria-label-zh="停止转动"><span aria-hidden="true"></span></button></div>`;
+  const shelf = onShelf.length === 0 ? `<p class="ax-empty">${bi("Nothing public on the shelves yet.", "书架上还没有公开的档案。")}</p>` : `<div class="ax-pin"><div class="ax-carousel"><div class="ax-side" hidden><ol class="ax-idx" aria-label="Shelves" data-aria-label-en="Shelves" data-aria-label-zh="书架">${index}</ol></div>${ring}<div class="ax-pick" hidden>${steps}<div class="ax-cards" aria-live="off">${onShelf.map(card).join("")}</div></div></div></div>`;
+  // the strata: one layer of rock a month, newest on top, as in the ground. Each month is a row: its
+  // layer of rock on the left, beside what happened that month on the right, so a layer always spans
+  // exactly its own month. A month keeps its rock: the oldest month is rock 0, and twelve rocks make a
+  // year without a repeat (render/archive_parts.py). A thin pale bed marks each turn of a year, and
+  // older years lie a shade darker, pressed under the ones above. On a phone each month opens on a
+  // band of its rock.
   const ROCKS = 12;
   const STRATA = archive.strata.map((s, i) => ({ s, rock: i % ROCKS })).reverse();
   const newest = Number(STRATA[0]?.s.month.slice(0, 4) ?? 0);
   const yr = (s) => newest - Number(s.month.slice(0, 4));
-  // the shaft's layers load with the page: lazy images inside a moving window would arrive late
-  const rockImg = (rock, cls) => `<img${cls ? ` class="${cls}"` : ""} src="${link(from, `assets/archive/parts/layer-${rock}.webp`)}" width="1000" height="920" alt=""${cls ? ' loading="lazy"' : ""} decoding="async">`;
-  // the depth scale gives each month as year over month; a marker bed carries the year it opens onto,
-  // so the month just under it leaves its own year blank
   const year = (k) => STRATA[k]?.s.month.slice(0, 4);
-  const shaft = STRATA.map(({ s, rock }, i) => {
+  const strata = `<ol class="ax-dig">${STRATA.map(({ s, rock }, i) => {
+    // a month that begins an older year has the ash bed on top of it, carrying that year, and leaves
+    // the year off its own label
     const opens = i > 0 && year(i - 1) !== year(i);
-    const ly = `<div class="ax-ly" style="--f:${Math.min(0.8, 0.55 + 0.05 * s.events.length).toFixed(2)};--yr:${yr(s)}">${rockImg(rock, "")}<span class="ax-lbl"><small${opens ? ' class="ax-blank"' : ""}>${year(i)}</small>${s.month.slice(5)}</span></div>`;
-    const turn = i + 1 < STRATA.length && year(i + 1) !== year(i);
-    return turn ? `${ly}<div class="ax-mk" style="--yr:${yr(STRATA[i + 1].s)}"><img src="${link(from, "assets/archive/parts/marker.webp")}" width="1000" height="170" alt="" decoding="async"><span class="ax-lbl">${year(i + 1)}</span></div>` : ly;
-  }).join("");
-  const strata = `<div class="ax-dig">
-    <div class="ax-shaft" aria-hidden="true"><div class="ax-win"><div class="ax-col"><p class="ax-surface">${bi("Surface · today", "地表 · 今天")}</p>${shaft}</div></div><p class="ax-gauge">${bi(`Layer <b data-d>1</b> of ${STRATA.length}`, `第 <b data-d>1</b> 层，共 ${STRATA.length} 层`)}</p></div>
-    <ol class="ax-months">${STRATA.map(({ s, rock }) => `<li class="ax-month" style="--yr:${yr(s)}">${rockImg(rock, "band")}<div class="lay"><div class="depth">${s.month.replace("-", " · ")}<span>${k.I(s.title)}</span></div><ol>${s.events.map((e) => {
+    const bed = opens ? `<span class="ax-mk"><img src="${link(from, "assets/archive/parts/marker.webp")}" width="1000" height="170" alt="" loading="lazy" decoding="async"><span class="ax-lbl">${year(i)}</span></span>` : "";
+    const core = `<div class="ax-core" aria-hidden="true">${i === 0 ? `<p class="ax-surface">${bi("Surface · today", "地表 · 今天")}</p>` : ""}${bed}<img class="rock" src="${link(from, `assets/archive/parts/layer-${rock}.webp`)}" width="1000" height="920" alt="" loading="lazy" decoding="async"><span class="ax-lbl"><small${opens ? ' class="ax-blank"' : ""}>${year(i)}</small>${s.month.slice(5)}</span></div>`;
+    return `<li class="ax-month${opens ? " turn" : ""}" style="--yr:${yr(s)}">${core}<div class="lay"><div class="depth">${s.month.replace("-", " · ")}<span>${k.I(s.title)}</span></div><ol>${s.events.map((e) => {
     const ref = e.ref ? A.parseArchiveRef(e.ref) : undefined;
     const target = ref ? k.href(ref) : undefined;
     const tag = ref && "number" in ref ? `#${ref.number}` : "";
     return `<li><time datetime="${e.date}">${e.date.slice(5)}</time><span>${k.I(e.text)}${target ? ` <a class="src" href="${esc(target)}"${/^https?:/u.test(target) ? ' rel="noopener"' : ""}>${tag || "↗"}</a>` : ""}</span></li>`;
-  }).join("")}</ol></div></li>`).join("")}</ol>
-  </div>`;
+  }).join("")}</ol></div></li>`;
+  }).join("")}</ol>`;
   const questions = byType("question");
   const counts = Object.keys(A.ARCHIVE_RECORD_TYPES).map((t) => [t, byType(t).length]).filter(([, n]) => n > 0);
   const countEn = counts.map(([t, n]) => `${n} ${n === 1 ? A.ARCHIVE_RECORD_TYPES[t].label.en.toLowerCase() : A.ARCHIVE_RECORD_TYPES[t].plural.en.toLowerCase()}`).join(", ");
@@ -285,11 +281,8 @@ ${feature === undefined ? "" : `
 </section>`}
 
 <section class="ax-sec wrap" aria-labelledby="shelves">
-  <div class="ax-unfold"><div class="ax-stage">
   ${sh("shelves", bi("Shelves", "书架"), records.length === 0 ? bi("Four shelves", "四个书架") : bi(`Four shelves, ${records.length} ${records.length === 1 ? "record" : "records"}`, `四个书架，${records.length} 条档案`), records.length === 0 ? biP("p", "", "Research records, open questions and thought records, each on the shelf of its main subject. A record is listed once the founder approves it.", "研究档案、开放问题与思想档案，各按主要主题放在一个书架上。档案经创始人批准后才会列出。") : biP("p", "", `${cap(esc(countEn))}.`, `${esc(countZh)}。`))}
   ${shelf}
-  ${pick}
-  </div></div>
   <p class="ax-links"><a class="ax-more" href="${link(from, A.ARCHIVE_PAGES.all)}">${bi("Every record on one page", "一页看全部档案")} →</a><a class="ax-more" href="${link(from, A.ARCHIVE_PAGES.principles)}">${bi("Principles, and where they are written", "原则及其出处")} →</a></p>
 </section>
 ${questions.length === 0 ? "" : `

@@ -309,32 +309,37 @@ fonts (`tools/build-fonts.py`) and the route counts in `tests/blog-pages.test.ts
   questions, principles, strata newest first, latest entries. Direction B, "the register", for
   `/archive/all/`: the whole catalogue first, searchable and filterable (`archive.js`), statuses in
   columns. Smoky quartz (`#5b4535`) leads; ink hairlines, no pills, no cards.
-- The shelf: each record is a picture postcard leaning on an oak ledge, one bay per shelf, slid
-  sideways (scroll-snap, drag, arrows); a click lifts a card, a second click opens it. Every card
-  has its own picture, one of 24 drill cores (`card-pic-NN.webp`: twelve rocks, each laid out two of
-  four ways, on four pale sheets), picked from the record's kind and number (`PIC_FROM` in
+- The shelf, a carousel: the postcards stand in a ring that turns about an upright axis, seen from a
+  little above, like a rotary card file (`.ax-ring`, sized, turned and opened by `archive.js`).
+  Picture sides face out and written sides face in (`card-<type>-bare.webp`: stamp, postmark with
+  the date, address lines), so the far side of the ring shows the backs. Every card has its own
+  picture, one of 24 drill cores (`card-pic-NN-bare.webp`: twelve rocks, each laid out two of four
+  ways, on four pale sheets), picked from the record's kind and number (`PIC_FROM` in
   `build-archive.mjs`) so it never changes as records are added. Nothing is printed on the picture
   side: the number and title are the link's name for screen readers (`.ax-pc-name`), and the card
-  that is out has them under the shelf. Beside the card that is out, the
-  shelves are listed in large type (`.ax-idx`): its shelf carries an arrow, the others recede, and
-  choosing one slides the ledge to that shelf's first card. On wide screens, unless reduced motion
-  is asked for, the shelf opens folded (`.ax-unfold`, `archive.js`): copies of the cards stand in a
-  ring like a rotary card file, picture sides and written sides (`card-<type>.webp`: stamp, postmark
-  with the date, address lines) alternating as it turns with the scroll; while the stage holds
-  (sticky for 120vh) they fly out one by one, the far ones first and the middle one last, and each
-  real card takes over as its copy lands. In the air a card has no shadow (`-bare.webp`); its shadow
-  comes in as it lands, and a copy of the lip keeps the landing behind it. Scrolling back folds them
-  up again. Phones and reduced motion get the cards standing. The ledge: `ledge.webp` (repeats) and
-  `lip.webp` (its front lip, drawn over the cards' feet). Every size in `archive.css` comes from
-  `frames.json` at 1800 px/m.
+  in front has them under the ring. The ring turns by drag, sideways swipe, arrow keys, the step
+  buttons or a click on a card (a click on the card in front opens it). Beside it the shelves are
+  listed in large type (`.ax-idx`): the shelf of the card in front carries an arrow, the others
+  recede, and choosing one turns the ring to that shelf's first card. On a wide screen, with motion,
+  the carousel is held on screen for a run of scrolling (`.ax-pin`, 1.5 screens): the first 40%
+  opens the stack into the ring while it turns once round, the rest turns it a quarter of the way
+  on, and when the scroll stops between two cards the nearer one comes to the front. Phones open
+  it as it scrolls into view, without the hold. Then it turns by itself one card at a time while
+  it is in view and nobody is using it; hover, focus or any use stops it, and the pause button stops it for
+  good. Reduced motion: opened and still. Without the script the ring stands opened, all cards
+  links. Every size in `archive.css` comes from `frames.json` at 1800 px/m.
 - The strata: one rock per month, twelve rocks (`layer-0..11.webp`), so a year never repeats one;
-  where the year changes, a thin pale ash bed (`marker.webp`) carries the year, and each older year
-  is a little darker (`--yr`). The column grows with the months; nothing has to be re-rendered.
+  each month's row holds its own layer on the left, so a layer is always level with its month's
+  entries on the right and as tall as they are; the rock reaches up a little under the row above so
+  the layers' edges meet. Where the year changes, a thin pale ash bed (`marker.webp`) carries the
+  year, and each older year is a little darker (`--yr`). The month at the middle of the screen is
+  lit, the others are greyed. The column grows with the months; nothing has to be re-rendered.
 - Rendering (repo docs only, never on a page): `render/archive_prep.py TEX_DIR` makes the stamps,
   print, postmark and rock detail maps from CC0 textures (Poly Haven rocks and white oak veneer,
   ambientCG Paper001; the list is in the script); `render/archive_parts.py OUT SPP TEX_DIR` renders
-  ledge, lip, the written sides, a blank card, the layers, the marker and the 24 core pictures (from
-  the layers, so after them); `render/archive_webp.py OUT assets/archive/parts` crops, softens the
+  the written sides, a blank card, the layers, the marker and the 24 core pictures (from the layers,
+  so after them), framed against the oak ledge of the first shelf design (rendered too, no longer
+  used on the page); `render/archive_webp.py OUT assets/archive/parts` takes the cards out of their
   shadows, prints each picture on the blank card and writes the WebP files. The textures are not committed.
 - The four statuses (research, evidence with its basis, engineering, standing) always appear
   separately; one never stands in for another.
