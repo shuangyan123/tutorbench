@@ -207,8 +207,8 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
     return li;
   }).join("");
   const step = (dir, en, zh, glyph) => `<button type="button" data-step="${dir}" aria-label="${en}" data-aria-label-en="${en}" data-aria-label-zh="${zh}">${glyph}</button>`;
-  const shelf = onShelf.length === 0 ? `<p class="ax-empty">${bi("Nothing public on the shelves yet.", "书架上还没有公开的档案。")}</p>` : `<div class="ax-board"><ul class="ax-pcs">${bays.map(({ key, s, on }) => `<li class="ax-bay" data-shelf="${key}"><ul>${on.map((r) => postcard(r, s)).join("")}</ul></li>`).join("")}</ul></div>
-  <div class="ax-pick" hidden><div class="ax-side"><ol class="ax-idx" aria-label="Shelves" data-aria-label-en="Shelves" data-aria-label-zh="书架">${index}</ol><div class="ax-steps">${step(-1, "Previous card", "上一张", "←")}<span class="ax-pos" aria-hidden="true"></span>${step(1, "Next card", "下一张", "→")}</div></div><div class="ax-cards" aria-live="polite">${onShelf.map(card).join("")}</div></div>`;
+  const shelf = onShelf.length === 0 ? `<p class="ax-empty">${bi("Nothing public on the shelves yet.", "书架上还没有公开的档案。")}</p>` : `<div class="ax-board"><ul class="ax-pcs">${bays.map(({ key, s, on }) => `<li class="ax-bay" data-shelf="${key}"><ul>${on.map((r) => postcard(r, s)).join("")}</ul></li>`).join("")}</ul></div>`;
+  const pick = onShelf.length === 0 ? "" : `<div class="ax-pick" hidden><div class="ax-side"><ol class="ax-idx" aria-label="Shelves" data-aria-label-en="Shelves" data-aria-label-zh="书架">${index}</ol><div class="ax-steps">${step(-1, "Previous card", "上一张", "←")}<span class="ax-pos" aria-hidden="true"></span>${step(1, "Next card", "下一张", "→")}</div></div><div class="ax-cards" aria-live="polite">${onShelf.map(card).join("")}</div></div>`;
   // the strata: one layer of rock a month, newest on top. Scrolling the months steps a cross-section
   // down layer by layer; without the script (or on a phone) each month opens with its own band.
   // A month keeps its rock: the oldest month is rock 0, and twelve rocks make a year without a repeat
@@ -278,8 +278,11 @@ ${feature === undefined ? "" : `
 </section>`}
 
 <section class="ax-sec wrap" aria-labelledby="shelves">
+  <div class="ax-unfold"><div class="ax-stage">
   ${sh("shelves", bi("Shelves", "书架"), records.length === 0 ? bi("Four shelves", "四个书架") : bi(`Four shelves, ${records.length} ${records.length === 1 ? "record" : "records"}`, `四个书架，${records.length} 条档案`), records.length === 0 ? biP("p", "", "Research records, open questions and thought records, each on the shelf of its main subject. A record is listed once the founder approves it.", "研究档案、开放问题与思想档案，各按主要主题放在一个书架上。档案经创始人批准后才会列出。") : biP("p", "", `${cap(esc(countEn))}.`, `${esc(countZh)}。`))}
   ${shelf}
+  ${pick}
+  </div></div>
   <p class="ax-links"><a class="ax-more" href="${link(from, A.ARCHIVE_PAGES.all)}">${bi("Every record on one page", "一页看全部档案")} →</a><a class="ax-more" href="${link(from, A.ARCHIVE_PAGES.principles)}">${bi("Principles, and where they are written", "原则及其出处")} →</a></p>
 </section>
 ${questions.length === 0 ? "" : `

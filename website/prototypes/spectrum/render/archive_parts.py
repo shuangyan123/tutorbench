@@ -3,6 +3,8 @@
 #           alone (lip.png), which the page lays over the cards
 #   card    a postcard standing on that ledge, one per kind of record (research, question, thought);
 #           the page prints each record's text on its back
+#   face    the picture side of each card (face-<type>.png), lit and bowed the same, for the ring of cards
+#           that opens the shelf (archive_webp.py also strips the shadows for that ring)
 #   layer   twelve faces of sedimentary rock, one per month, oldest first; the page descends through them
 #   marker  the thin pale bed that marks the turn of a year
 #
@@ -15,7 +17,7 @@ import bpy, json, math, os, sys
 from mathutils import Vector
 
 OUT, SPP, TEX = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-PARTS = sys.argv[4:] or ["ledge", "card", "layer", "marker"]
+PARTS = sys.argv[4:] or ["ledge", "card", "face", "layer", "marker"]
 os.makedirs(OUT, exist_ok=True)
 
 PX = 1800               # CSS pixels per metre; pictures are rendered at twice that
@@ -185,7 +187,7 @@ def bow_at(x):
     return 0.003 * (1 - (2 * x / CW) ** 2)
 
 
-def paper():
+def paper(printed="print.png", glossy=False):
     m, nt, b = principled("paper")
     v = mapping(nt, "Object", (9.0, 9.0 * 2048 / 1201, 9.0))
     col = img(nt, "Paper001_2K-JPG_Color.jpg"); nor = img(nt, "Paper001_2K-JPG_NormalGL.jpg", "Non-Color")
@@ -197,15 +199,18 @@ def paper():
     tint = nt.nodes.new("ShaderNodeMix"); tint.data_type = "RGBA"; tint.blend_type = "MULTIPLY"
     tint.inputs["Factor"].default_value = 1.0
     nt.links.new(hsv.outputs["Color"], tint.inputs["A"]); tint.inputs["B"].default_value = (*srgb("#efefee"), 1)
-    # the printed rules of a postcard back
-    pr = img(nt, "print.png", ext="CLIP"); uv = nt.nodes.new("ShaderNodeTexCoord")
+    # what is printed on it: the rules of a postcard back, or the picture side's photograph
+    pr = img(nt, printed, ext="CLIP"); uv = nt.nodes.new("ShaderNodeTexCoord")
     nt.links.new(uv.outputs["UV"], pr.inputs["Vector"])
     ink = nt.nodes.new("ShaderNodeMix"); ink.data_type = "RGBA"
     nt.links.new(pr.outputs["Alpha"], ink.inputs["Factor"])
     nt.links.new(tint.outputs["Result"], ink.inputs["A"]); nt.links.new(pr.outputs["Color"], ink.inputs["B"])
     nt.links.new(ink.outputs["Result"], b.inputs["Base Color"])
     b.inputs["Roughness"].default_value = 0.78
-    nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = 1.0
+    if glossy:      # the photograph has a little sheen; the border stays card
+        r = nt.nodes.new("ShaderNodeMapRange"); r.inputs["To Min"].default_value = 0.78; r.inputs["To Max"].default_value = 0.42
+        nt.links.new(pr.outputs["Alpha"], r.inputs["Value"]); nt.links.new(r.outputs["Result"], b.inputs["Roughness"])
+    nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = 0.6 if glossy else 1.0
     nt.links.new(nor.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
     return m
 
@@ -228,7 +233,7 @@ def ink_mat():
     return m
 
 
-def card(kind):
+def card(kind, face=False):
     fresh(1, 1)
     wood = oak()
     shelf, lip, wall = ledge_scene(wood)
@@ -243,7 +248,14 @@ def card(kind):
     for v in c.data.vertices:
         v.co.z = bow_at(v.co.x)
     so = c.modifiers.new("t", "SOLIDIFY"); so.thickness = 0.00045; so.offset = -1
-    c.data.materials.append(paper())
+    c.data.materials.append(paper(f"photo-{kind}.png", True) if face else paper())
+    if face:
+        c.rotation_euler = (math.radians(90) - LEAN, 0, 0)
+        c.location = Vector((0, FOOT, 0.0004)) + UP * (CH / 2)
+        sun()
+        camera(CARD_FRAME)
+        render(os.path.join(OUT, f"face-{kind}.png"))
+        return
     # a stamp at the top right; its picture is the kind of record's stone
     sw, sh = 0.022, 0.026
     s = sheet("stamp", sw, sh, False, 12, 12)
@@ -524,6 +536,9 @@ for part in PARTS:
     elif part == "card":
         for kind in ("research", "question", "thought"):
             card(kind)
+    elif part == "face":
+        for kind in ("research", "question", "thought"):
+            card(kind, face=True)
     elif part == "layer":
         for k in [int(x) for x in os.environ.get("ARCHIVE_ONLY", "").split(",") if x] or range(len(LAYERS)):
             layer(k)

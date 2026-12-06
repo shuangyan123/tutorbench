@@ -1,7 +1,8 @@
 # Teachometry Archive: turn archive_parts.py's PNGs into the WebPs the page uses.
 #   ledge.png      crop the bleed off both ends (so the strip repeats without a seam), lighten its shadow,
 #                  and drop the faint shading the renderer leaves on the wall above it
-#   card-*.png     lighten the card's shadow on the wall to match
+#   card-*.png     lighten the card's shadow on the wall to match; and card-*-bare.webp without any shadow
+#   face-*.png     the picture sides, without shadow: the ring of cards that opens the shelf is in the air
 #   layer-*.png    straight conversion
 #   marker.png     lifted towards white: the ash bed must read paler than every rock, chalk included
 #
@@ -59,6 +60,12 @@ for p in sorted(glob.glob(os.path.join(OUT, "card-*.png"))):
     edge = np.minimum(np.minimum(xs, w - 1 - xs), ys) / 24      # fade out towards the left, right and top
     al = a[..., 3].astype(np.float32); al[shadow] *= np.clip(edge, 0, 1)[shadow]; a[..., 3] = al.astype(np.uint8)
     save(a, os.path.basename(p)[:-4] + ".webp", 86)
+
+for p in sorted(glob.glob(os.path.join(OUT, "card-*.png")) + glob.glob(os.path.join(OUT, "face-*.png"))):
+    a = np.array(Image.open(p).convert("RGBA"))
+    a[..., 3][(a[..., :3].max(axis=2) < 20) & (a[..., 3] < 250)] = 0      # the card alone, in the air
+    name = os.path.basename(p)[:-4]
+    save(a, (name + "-bare" if name.startswith("card-") else name) + ".webp", 86)
 
 for p in sorted(glob.glob(os.path.join(OUT, "layer-*.png"))):
     save(np.array(Image.open(p).convert("RGBA")), os.path.basename(p)[:-4] + ".webp", 80)

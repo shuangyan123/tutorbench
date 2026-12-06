@@ -152,6 +152,109 @@
     // begin in the middle of the row, with cards on both sides
     glide(Math.floor((pcs.length - 1) / 2), true);
     window.addEventListener("resize", function () { glide(current, true); });
+
+    // the shelf opens folded: the cards stand in a ring, like a rotary card file, and turn as the page
+    // scrolls; then, while the stage holds still, they leave the ring one by one, the middle ones first,
+    // and fly to their places on the ledge. Scrolling back folds them up again. Wide screens only, and
+    // never when reduced motion is asked for; elsewhere the cards simply stand on the ledge.
+    var unfold = board.parentNode.closest(".ax-unfold");
+    var stage = unfold && unfold.querySelector(".ax-stage");
+    var wide = window.matchMedia("(min-width: 900px)");
+    if (!stage) return;
+    var N = pcs.length, fly = null, flyers = [], lip = null, order = [], folded = false, tick = 0, last = -1;
+    var RING_S = 0.7, RING_IN = 26, RING_TILT = -14, W = 266.4, H = 189;
+    var air = null;   // the 3D space inside the fly layer
+    function ease(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+    function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+    function on() {
+      if (folded) return;
+      folded = true;
+      unfold.classList.add("fold");
+      fly = document.createElement("div");
+      fly.className = "ax-fly";
+      fly.setAttribute("aria-hidden", "true");
+      air = document.createElement("div");
+      fly.appendChild(air);
+      flyers = pcs.map(function (pc, i) {
+        var kind = (pc.className.match(/k-(\w+)/) || [])[1];
+        var c = document.createElement("div");
+        c.className = "ax-fc k-" + kind;
+        c.innerHTML = '<span class="sh"></span><span class="fr">' + links[i].innerHTML + '</span><span class="bk"></span>';
+        air.appendChild(c);
+        return c;
+      });
+      lip = document.createElement("div");
+      lip.className = "ax-fly-lip";
+      air.appendChild(lip);
+      stage.appendChild(fly);
+      board.classList.add("folding");
+      render();
+    }
+    function off() {
+      if (!folded) return;
+      folded = false;
+      unfold.classList.remove("fold");
+      unfold.style.removeProperty("--stage-h");
+      board.classList.remove("folding");
+      if (fly) fly.remove();
+      fly = null; air = null; flyers = [];
+      pcs.forEach(function (pc) { pc.style.visibility = ""; });
+      pick.style.opacity = "";
+    }
+    function render() {
+      tick = 0;
+      if (!folded) return;
+      var r = unfold.getBoundingClientRect();
+      var run = Math.max(1, unfold.offsetHeight - stage.offsetHeight);
+      var top = parseFloat(window.getComputedStyle(stage).top) || 0;
+      var raw = (top - r.top) / run, p = clamp(raw);
+      if ((r.bottom < 0 || r.top > window.innerHeight) && p === last) return;   // out of sight and settled
+      last = p;
+      var st = fly.getBoundingClientRect(), bd = board.getBoundingClientRect(), sg = stage.getBoundingClientRect();
+      var ul = board.firstElementChild.getBoundingClientRect();
+      var cx = sg.left + sg.width / 2 - st.left, cy = bd.top - st.top + 70;
+      // where each card stands on the ledge, and the order they leave in: nearest the middle first
+      var at = pcs.map(function (pc) {
+        var q = pc.getBoundingClientRect();
+        return { x: q.left - st.left, y: q.top - st.top - (pc.classList.contains("on") ? 16 : 0), t: parseFloat(pc.style.getPropertyValue("--t")) || 0, d: Math.abs(q.left + q.width / 2 - (bd.left + bd.width / 2)) };
+      });
+      // the far ones leave first, out of sight along the ledge, then the shelf fills in from the edges,
+      // and the card at the middle lands last, where the ring was
+      var half = bd.width / 2;
+      order = at.map(function (a, i) { return i; }).sort(function (a, b) { return at[b].d - at[a].d; });
+      var far = order.filter(function (i) { return at[i].d > half; }).length, near = N - far;
+      var spin = raw * 150;
+      air.style.perspectiveOrigin = cx + "px " + cy + "px";
+      var done = true;
+      order.forEach(function (i, k) {
+        var s0 = k < far ? 0.03 + 0.17 * k / Math.max(1, far - 1) : 0.22 + 0.5 * (k - far) / Math.max(1, near - 1);
+        var u = clamp((p - s0) / 0.26), e = ease(u);
+        var c = flyers[i], a = at[i];
+        if (u >= 1) { c.style.display = "none"; pcs[i].style.visibility = ""; return; }
+        done = false;
+        c.style.display = "";
+        pcs[i].style.visibility = "hidden";
+        var th = i * 360 / N + spin;
+        var end = Math.round(th / 360) * 360;
+        var X = (cx - W / 2) + (a.x - (cx - W / 2)) * e;
+        var Y = (cy - H / 2) + (a.y - (cy - H / 2)) * e - 110 * Math.sin(Math.PI * e);
+        var Z = 240 * Math.sin(Math.PI * e);
+        var A = RING_TILT * (1 - e), B = th + (end - th) * e, D = (RING_IN + W * RING_S / 2) * (1 - e);
+        var S = RING_S + (1 - RING_S) * e, T = a.t * e;
+        c.style.transform = "translate3d(" + X.toFixed(1) + "px," + Y.toFixed(1) + "px," + Z.toFixed(1) + "px) rotateX(" + A.toFixed(2) + "deg) rotateY(" + B.toFixed(2) + "deg) translateX(" + D.toFixed(1) + "px) rotateZ(" + T.toFixed(2) + "deg) scale(" + S.toFixed(3) + ")";
+        c.firstElementChild.style.opacity = clamp((u - 0.8) / 0.2).toFixed(2);   // its shadow on the wall comes as it lands
+      });
+      // the ledge's lip, drawn again in front of the cards in the air, so a card lands behind it
+      lip.style.cssText = "left:" + (bd.left - st.left) + "px;width:" + bd.width + "px;top:" + (ul.top - st.top) + "px;background-position-x:" + (ul.left - bd.left) + "px";
+      fly.style.display = done ? "none" : "";
+      board.classList.toggle("folding", !done);
+      pick.style.opacity = (0.15 + 0.85 * clamp((p - 0.8) / 0.2)).toFixed(2);
+    }
+    function want() { last = -1; if (wide.matches && !reduce.matches) { on(); unfold.style.setProperty("--stage-h", stage.offsetHeight + "px"); } else off(); }
+    want();
+    window.addEventListener("scroll", function () { if (folded && !tick) tick = window.requestAnimationFrame(render); }, { passive: true });
+    window.addEventListener("resize", function () { want(); if (folded && !tick) tick = window.requestAnimationFrame(render); });
+    if (reduce.addEventListener) reduce.addEventListener("change", want);
   })();
 
   // ------------------------------------------------------------ the strata: the shaft steps down one layer a month

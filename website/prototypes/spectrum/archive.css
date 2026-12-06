@@ -79,6 +79,31 @@
 .ax-pc.k-research a::before { background-image: url(assets/archive/parts/card-research.webp); }
 .ax-pc.k-question a::before { background-image: url(assets/archive/parts/card-question.webp); }
 .ax-pc.k-thought a::before { background-image: url(assets/archive/parts/card-thought.webp); }
+/* the ring the shelf opens with (archive.js): copies of the cards fly from it to their places, then the
+   real cards take over. In the air a card has no shadow (-bare), and its picture side (face-) shows */
+.ax-unfold.fold { height: calc(var(--stage-h, 0px) + 120vh); }   /* sticky keeps to the content box: a height, not padding */
+.ax-unfold.fold > .ax-stage { position: sticky; top: min(calc(var(--bar-h, 64px) + 2vh), calc(100vh - var(--stage-h, 0px))); }
+.ax-board.folding { pointer-events: none; }
+.ax-fly { position: absolute; top: 0; bottom: 0; left: calc(50% - 50vw); width: 100vw; z-index: 5; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
+.ax-fly > div { position: absolute; inset: 0; perspective: 1500px; transform-style: preserve-3d; }   /* the mask flattens .ax-fly, so the 3D space is inside it */
+.ax-fc { position: absolute; left: 0; top: 0; width: 266.4px; height: 189px; transform-style: preserve-3d; will-change: transform; color: #2a2d3b; }
+.ax-fc > span { position: absolute; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.ax-fc .sh, .ax-fc .bk, .ax-fc .fr::before { left: -19.8px; top: -16.56px; width: 324px; height: 216px; background: 0 0 / 100% 100% no-repeat; }
+.ax-fc .sh { opacity: 0; }
+.ax-fc .fr { inset: 0; }
+.ax-fc .fr::before { content: ""; position: absolute; }
+.ax-fc .bk { transform-origin: 153px 111.06px; transform: rotateY(180deg); }
+.ax-fc .ax-pc-msg, .ax-fc .ax-pc-to, .ax-fc .ax-pc-pm { mix-blend-mode: normal; }
+.ax-fc.k-research .sh { background-image: url(assets/archive/parts/card-research.webp); }
+.ax-fc.k-question .sh { background-image: url(assets/archive/parts/card-question.webp); }
+.ax-fc.k-thought .sh { background-image: url(assets/archive/parts/card-thought.webp); }
+.ax-fc.k-research .fr::before { background-image: url(assets/archive/parts/card-research-bare.webp); }
+.ax-fc.k-question .fr::before { background-image: url(assets/archive/parts/card-question-bare.webp); }
+.ax-fc.k-thought .fr::before { background-image: url(assets/archive/parts/card-thought-bare.webp); }
+.ax-fc.k-research .bk { background-image: url(assets/archive/parts/face-research.webp); }
+.ax-fc.k-question .bk { background-image: url(assets/archive/parts/face-question.webp); }
+.ax-fc.k-thought .bk { background-image: url(assets/archive/parts/face-thought.webp); }
+.ax-fly-lip { position: absolute; margin-top: 125.44px; height: 129.5px; transform: translateZ(1px); background: url(assets/archive/parts/lip.webp) 0 0 / 1080px 129.5px repeat-x; }
 .ax-pc a:hover { transform: translateY(-4px) rotate(var(--t, 0deg)); }
 .ax-pc.on { z-index: 2; }
 .ax-pc.on a { transform: translateY(-16px) rotate(var(--t, 0deg)); }

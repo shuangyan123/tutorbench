@@ -4,6 +4,7 @@
 #                      blurred brightness, so the layer shader keeps its colours and takes only the grain
 #   stamp-<type>.png  a perforated stamp, its picture cropped from the Archive cover (assets/archive/cores.webp)
 #   print.png         the postcard back's printed rules: the divider and three address lines
+#   photo-<type>.png  the picture side: a larger crop of the same cover, printed inside a white border
 #   postmark.png      a cancellation: a ring with the Archive's name and wavy bars across the stamp;
 #                     the page writes each record's date inside the ring
 #
@@ -68,6 +69,16 @@ for kind, box in CROPS.items():
 
 # the postcard back, 148 x 105 mm at 10 px/mm
 W, H = 1480, 1050
+
+# the picture side, seen as the cards turn in the ring that opens the shelf: a 5 mm white border
+PHOTOS = {"research": (560, 260, 1500, 907), "question": (140, 60, 1020, 666), "thought": (1060, 0, 2000, 647)}
+BORDER = 50
+for kind, box in PHOTOS.items():
+    ph = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    pic = cover.crop(box).resize((W - 2 * BORDER, H - 2 * BORDER), Image.LANCZOS)
+    pic = ImageEnhance.Color(ImageEnhance.Contrast(pic).enhance(1.08)).enhance(1.06)
+    ph.paste(pic, (BORDER, BORDER))
+    ph.save(os.path.join(TEX, f"photo-{kind}.png"))
 INK = (52, 56, 72)
 LAYOUT = {"divider": 0.575, "rule_x": (0.615, 0.965), "rules": (0.585, 0.715, 0.845), "top": 0.1, "bottom": 0.9}
 pr = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(pr)
