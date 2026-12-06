@@ -187,6 +187,13 @@ test("a public record never names a record that is not public", () => {
   assert.throws(() => checkArchive({ ...archive, records }, records.map((record) => `${record.id.toLowerCase()}.json`)), /QUESTION-001 is public but names RESEARCH-002/u);
 });
 
+test("the committed Archive pages are what the generator writes from the records", async () => {
+  // A change to the generator, its styles' markup or a record must be followed by a rebuild, or the
+  // site ships pages that no longer match their stylesheet.
+  const { stdout } = await run(process.execPath, [join(spectrumSource, "tools/build-archive.mjs"), "--check"], { cwd: repository });
+  assert.match(stdout, /up to date/u);
+});
+
 test("the site's Archive pages hold only approved records, and every page they need exists", async () => {
   const published = publicArchive(archive);
   const hidden = archive.records.filter((record) => !isArchivePublic(record));
