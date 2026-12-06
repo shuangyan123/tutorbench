@@ -13,7 +13,7 @@ import { renderTeachometryFooter } from "./home.js";
  */
 export const CHARTER_PAGE = {
   title: "The Teachometry Charter",
-  description: "The principles that guide Teachometry's research, evaluation, products and partnerships: from human flourishing and access to education to scientific integrity, openness and accountability.",
+  description: "Teachometry's principles for research, evaluation, products and partnerships: human flourishing, access to education, integrity, openness and accountability.",
 } as const;
 
 export interface CharterEditions {

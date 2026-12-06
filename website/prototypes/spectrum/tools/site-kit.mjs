@@ -45,7 +45,8 @@ const PAGES = { essays: ["blog/index.html", "journal"], dispersion: ["methodolog
 
 export function frame({ prefix, title, titleZh, description, body, current, css = [], scripts = [] }) {
   let head = INDEX.slice(0, INDEX.indexOf("</head>"));
-  head = head.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
+  // home.css holds the homepage's own sections; inner pages never load it
+  head = head.replace('\n<link rel="stylesheet" href="home.css">', "").replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(description)}">`)
     .replace('<link rel="stylesheet" href="spectrum.css">', ['<link rel="stylesheet" href="spectrum.css">', ...css.map((c) => `<link rel="stylesheet" href="${c}">`)].join("\n"));
   head = rel(head, prefix);

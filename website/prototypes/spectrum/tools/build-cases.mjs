@@ -112,7 +112,7 @@ function libraryPage(cover) {
     <div class="cx-layout">
       <aside class="cx-rail" id="case-filter-panel" data-case-filter-panel aria-label="Filter public cases">
         <form id="case-filters">
-          <div class="cx-search"><label for="case-search">${biE("Search cases...")}</label><input id="case-search" type="search" placeholder="Search cases..." data-ph-en="Search cases..." data-ph-zh="${esc(Z("Search cases..."))}" autocomplete="off" data-case-search><p>${biE("Search by keyword, topic, or case ID")}</p></div>
+          <div class="cx-search"><label for="case-search">${biE("Search cases…", "搜索案例…")}</label><input id="case-search" type="search" placeholder="Search cases…" data-ph-en="Search cases…" data-ph-zh="搜索案例…" autocomplete="off" data-case-search><p>${biE("Search by keyword, topic, or case ID")}</p></div>
           <p class="cx-rail-head kicker"><span>${biE("Filters")}</span><span data-case-filter-summary>${biE("All cases")}</span></p>
           ${GROUPS.map(group).join("\n          ")}
           <button class="cx-reset" type="reset" id="case-filter-reset">${bi(esc(siteText("en", "resetFilters")), esc(siteText("zh-CN", "resetFilters")))}</button>
@@ -174,7 +174,7 @@ function detailPage(c, i) {
   const profile = `<dl class="cd-profile">${[
     ["Learner level", lvl === undefined ? bi(...NS.map(esc)) : tax(lvl), false],
     ["Goal", p.goal ? esc(p.goal) : bi(...NS.map(esc)), Boolean(p.goal)],
-    ["Known concepts", p.knownConcepts?.length ? esc(p.knownConcepts.join(", ")) : bi(...NS.map(esc)), Boolean(p.knownConcepts?.length)],
+    ["Known concepts", p.knownConcepts?.length ? esc(p.knownConcepts.join(/^zh/u.test(loc(c)) ? "、" : ", ")) : bi(...NS.map(esc)), Boolean(p.knownConcepts?.length)],
   ].map(([k, v, src]) => `<div><dt>${biE(k)}</dt><dd${src ? ` lang="${esc(l)}"` : ""}>${v}</dd></div>`).join("")}</dl>`;
   const hist = ti.conversationHistory ?? [];
   const turn = (role, text, now) => `<li class="cd-turn${now ? " cd-now" : ""}${role === "tutor" ? " cd-tutor" : ""}"><p class="cd-who kicker"><b>${role === "tutor" ? "Tutor" : biE("Student")}</b><span>${now ? biE("Current message") : biE("Prior context")}</span></p><p class="cd-says" lang="${esc(l)}">${esc(text)}</p></li>`;
@@ -385,7 +385,7 @@ function benchmarkPage() {
         ${distribution("Evaluation dimensions", c.casesByCategory, c.caseCount, true)}
         </div>
         <p class="bx-den">${bi(esc(F.formatCoverageVersion(benchmark.benchmarkVersion, benchmark.schemaVersion, "en")), esc(F.formatCoverageVersion(benchmark.benchmarkVersion, benchmark.schemaVersion, "zh-CN")))}</p>
-        <p class="bx-den">${bi("Disclosure policies", esc(Zor("Disclosure policies", ZH_GAP["Disclosure policies"])))}： ${Object.entries(c.casesByDisclosurePolicy).map(([k, n]) => `${tax(k)}: ${n}`).join(" · ")}</p>
+        <p class="bx-den">${bi("Disclosure policies: ", esc(Zor("Disclosure policies", ZH_GAP["Disclosure policies"])) + "：")}${Object.entries(c.casesByDisclosurePolicy).map(([k, n]) => `${tax(k)}${bi(": ", "：")}${n}`).join(" · ")}</p>
       </details>
     </div>
   </section>

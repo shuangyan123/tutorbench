@@ -158,7 +158,7 @@ function knowledgeSection() {
               <p class="kc-step"><span>03</span>${bi("Evaluation decision", "评测决策")}</p>
               <p class="kc-domain"><code>${esc(exDecision.expectedDecision)}</code></p>
               <p class="kc-verdict">${bi("Offer a conceptual hint.", "给出概念性提示。")}</p>
-              <ul class="kc-crit">${crit.map((c) => `<li><img src="../assets/gems/gem-${gemOf(c.category)}.webp" alt="" width="96" height="96"><span class="kc-cat">${bi(esc(dims[gemOf(c.category)].label), esc(CAT_ZH[c.category]))}</span><span>${bi(esc(c.criterion), esc(CRIT_ZH[c.category]))}</span></li>`).join("")}</ul>
+              <ul class="kc-crit">${crit.map((c) => `<li><img src="../assets/gems/gem-${gemOf(c.category)}.webp" alt="" width="96" height="96" loading="lazy" decoding="async"><span class="kc-cat">${bi(esc(dims[gemOf(c.category)].label), esc(CAT_ZH[c.category]))}</span><span>${bi(esc(c.criterion), esc(CRIT_ZH[c.category]))}</span></li>`).join("")}</ul>
               ${P("A full worked solution would be correct mathematics and would still miss this case. The learner can already do the arithmetic, asked what is wrong with the reasoning, and is allowed hints only.",
                   "直接给出完整解答，数学上没有错，却仍然不符合这个案例的要求：学习者已经会计算，问的是推理错在哪里，而且这个案例只允许提示。", "kc-why")}
             </li>
@@ -175,7 +175,7 @@ function knowledgeSection() {
   ];
   const famOf = (d) => (d.classificationSource === "pisa-content" ? d.pisaContent : "internal");
   for (const d of kmap.domains) if (!FAMILIES.some((f) => f.key === famOf(d))) throw new Error(`domain ${d.id} has no gem family`);
-  const gemD = (d, size) => `<img class="km-g" src="../assets/gems/domain-${d.id}.webp" alt="" width="${size}" height="${size}">`;
+  const gemD = (d, size) => `<img class="km-g" src="../assets/gems/domain-${d.id}.webp" alt="" width="${size}" height="${size}" loading="lazy" decoding="async">`;
   const row = (d) => {
     const nodes = kmap.nodes.filter((n) => n.domainId === d.id);
     const on = nodes.filter((n) => linked.has(n.id)).length;
@@ -234,7 +234,7 @@ const body = `
         ${deck3("Five complementary", "lenses on tutoring", "behavior.")}
         ${biPE("p", "", "We evaluate AI tutors across the five score dimensions in the public benchmark artifact, capturing complementary aspects of observable tutoring behavior in structured cases.")}
         ${fig("fig-wide", `<ol class="dims">${dims.map((d, i) => `<li id="dim-${d.key}">
-            <img class="d-gem" src="../assets/gems/gem-${i}.webp" srcset="../assets/gems/gem-${i}-2x.webp 2x" alt="" width="96" height="96">
+            <img class="d-gem" src="../assets/gems/gem-${i}.webp" srcset="../assets/gems/gem-${i}-2x.webp 2x" alt="" width="96" height="96" loading="lazy" decoding="async">
             <span class="d-no">${bi(`Dimension ${String(i + 1).padStart(2, "0")}`, `维度 ${String(i + 1).padStart(2, "0")}`)} · ${biE("Score lens")}</span>
             <span class="d-name">${biE(d.label)}</span>
             <span class="d-desc">${biE(d.description)}</span>
@@ -302,7 +302,7 @@ const main = `<main id="main">
         <p class="essay-byline kicker"><span>${biE("Transparent")}</span><span>${biE("Research-grounded")}</span><span>${biE("Openly documented")}</span></p>
       </div>
       <figure class="cover-plate">
-        <img src="../assets/method/gauge-blocks.webp" alt="Steel gauge blocks on a black granite surface plate; four of them are wrung together into one column." width="900" height="1100" data-alt-en="Steel gauge blocks on a black granite surface plate; four of them are wrung together into one column." data-alt-zh="黑色花岗岩平板上的钢制量块，其中四块研合成一根立柱。">
+        <img src="../assets/method/gauge-blocks.webp" fetchpriority="high" alt="Steel gauge blocks on a black granite surface plate; four of them are wrung together into one column." width="900" height="1100" data-alt-en="Steel gauge blocks on a black granite surface plate; four of them are wrung together into one column." data-alt-zh="黑色花岗岩平板上的钢制量块，其中四块研合成一根立柱。">
         <figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(esc("Four steel blocks wrung into one length: 50 + 20 + 1.4 + 1.005 = 72.405 mm."), esc("四块钢制量块研合成一段长度：50 + 20 + 1.4 + 1.005 = 72.405 毫米。"))}</figcaption>
       </figure>
     </div>

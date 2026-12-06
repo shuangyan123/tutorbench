@@ -83,7 +83,7 @@ function guide() {
   const dims = benchmark.dimensions.score;
   const traceLabel = (l) => TRACE.map((f) => (l === "zh-CN" ? Zor(FIELD[f], FIELD[f]) : FIELD[f]));
   const items = [
-    ["Same benchmark, same version", both((l) => L.formatModelComparison(benchmark.dataset.version, traceLabel(l), l))],
+    ["Same benchmark, same version", both((l) => L.formatModelComparison(`${benchmark.dataset.id}@${benchmark.dataset.version}`, traceLabel(l), l))],
     ["Context matters", biE("Results belong to specific authored cases and benchmark scope. Model family, snapshot, access method, and generation identity must stay visible.")],
     ["Not a universal ranking", evidence("classroomBoundary")],
     ["Multiple dimensions", both((l) => L.formatDimensionReadingGuide(dims.map((d) => L.displayTaxonomyLabel(d, l)), l))],

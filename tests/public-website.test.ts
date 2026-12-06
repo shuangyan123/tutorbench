@@ -252,7 +252,7 @@ test("zh-CN copy catalog covers every major public surface and all published ess
     "TutorBench Documentation — Teachometry",
     "About Teachometry: measuring how AI teaches",
     "Models — Teachometry",
-    "Blog — Teachometry",
+    "Essays — Teachometry",
     "Contact — Teachometry",
     "Page not found — Teachometry",
     "When Learning Starts to Feel Like Failure — Teachometry Blog",

@@ -617,13 +617,13 @@ function essayPage(p, idx) {
     body.push(figAt(`end:${i}`)); body.push(pull(`end:${i}`));
   });
   const prev = BLOG_POSTS[idx - 1], next = BLOG_POSTS[idx + 1];
-  const navLink = (q, dir) => q ? `<a class="${dir}" href="../${slug(q)}/index.html"><span class="kicker">${dir === "prev" ? bi("Previous article", Z("Previous article")) : bi("Next article", Z("Next article"))}</span><span class="t">${biE(q.title)}</span></a>` : "<span></span>";
+  const navLink = (q, dir) => q ? `<a class="${dir}" href="../${slug(q)}/index.html"><span class="kicker">${dir === "prev" ? bi("Previous essay", "上一篇") : bi("Next essay", "下一篇")}</span><span class="t">${biE(q.title)}</span></a>` : "<span></span>";
 
   const main = `<main id="main">
   <header class="essay-head">
     <div class="wrap essay-grid">
       <div>
-        <p class="essay-meta kicker"><a class="issue" href="../index.html">${bi(`Journal · Essay ${idx + 1} of ${n}`, `期刊 · 第 ${idx + 1} 篇，共 ${n} 篇`)}</a><span class="rule" aria-hidden="true"></span><span>${biE(p.category)}</span><time datetime="${DATE_ISO[p.publishedDate]}">${biE(p.publishedDate)}</time></p>
+        <p class="essay-meta kicker"><a class="issue" href="../index.html">${bi(`Essay ${idx + 1} of ${n}`, `第 ${idx + 1} 篇札记，共 ${n} 篇`)}</a><span class="rule" aria-hidden="true"></span><span>${biE(p.category)}</span><time datetime="${DATE_ISO[p.publishedDate]}">${biE(p.publishedDate)}</time></p>
         <h1 class="essay-title">${biH(p.title)}</h1>
         ${biP("p", "essay-dek", esc(p.excerpt), esc(Z(p.excerpt)))}
         <div class="essay-by">
@@ -632,7 +632,7 @@ function essayPage(p, idx) {
         </div>
       </div>
       <figure class="cover-plate">
-        <img src="../../assets/journal/${cover.img}" alt="${esc(cover.alt[0])}" width="900" height="1100" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}">
+        <img src="../../assets/journal/${cover.img}" alt="${esc(cover.alt[0])}" width="900" height="1100" fetchpriority="high" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}">
         <figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(esc(cover.cap[0]), esc(cover.cap[1]))}</figcaption>
       </figure>
     </div>
@@ -657,22 +657,25 @@ ${p.sources ? "        " + sources(p.sources) : ""}
     </article>
   </div>
 
-  <nav class="wrap essay-nav" aria-label="Article navigation">
+  <nav class="wrap essay-nav" data-aria-label-en="Essays" data-aria-label-zh="札记" aria-label="Essays">
     ${navLink(prev, "prev")}
-    <a class="all kicker" href="../index.html">${biE("Back to all posts")}</a>
+    <a class="all kicker" href="../index.html">${biE("All essays", "全部札记")}</a>
     ${navLink(next, "next")}
   </nav>
 
 ${issueRow(idx, "../")}
 </main>`;
-  return frame({ prefix: "../../", title: `${p.title} · Teachometry Journal`, titleZh: `${Z(p.title)} · Teachometry 期刊`, description: p.description, body: main, current: "journal", css: ["journal.css"], scripts: ["share.js"] });
+  return frame({ prefix: "../../", title: `${p.title} — Teachometry`, titleZh: `${Z(p.title)} — Teachometry`, description: p.description, body: main, current: "journal", css: ["journal.css"], scripts: ["share.js"] });
 }
+
+// a cover's 440px-wide copy, for the small plates (the row of all essays, the contents list)
+const thumb = (img) => img.replace(/\.webp$/u, "-440.webp");
 
 function issueRow(current, base) {
   return `  <section class="wrap issue-row" aria-labelledby="issue-h">
-    <p class="kicker" id="issue-h">${bi(`The Journal · ${BLOG_POSTS.length} essays`, `期刊 · ${BLOG_POSTS.length} 篇文章`)}</p>
+    <p class="kicker" id="issue-h">${bi(`Essays · ${BLOG_POSTS.length} in all`, `札记 · 共 ${BLOG_POSTS.length} 篇`)}</p>
     <ol class="issue-cards">
-${BLOG_POSTS.map((q, i) => `      <li${i === current ? ' aria-current="page"' : ""}><a href="${base}${slug(q)}/index.html"><img src="${base}../assets/journal/${COVERS[slug(q)].img}" alt="" width="900" height="1100" loading="lazy"><span class="kicker">${bi(`Essay ${i + 1}${i === current ? " · reading" : ""}`, `第 ${i + 1} 篇${i === current ? " · 正在读" : ""}`)}</span><span class="t">${biE(q.title)}</span></a></li>`).join("\n")}
+${BLOG_POSTS.map((q, i) => `      <li${i === current ? ' aria-current="page"' : ""}><a href="${base}${slug(q)}/index.html"><img src="${base}../assets/journal/${thumb(COVERS[slug(q)].img)}" srcset="${base}../assets/journal/${thumb(COVERS[slug(q)].img)} 440w, ${base}../assets/journal/${COVERS[slug(q)].img} 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker">${bi(`Essay ${i + 1}${i === current ? " · reading" : ""}`, `第 ${i + 1} 篇${i === current ? " · 正在读" : ""}`)}</span><span class="t">${biE(q.title)}</span></a></li>`).join("\n")}
     </ol>
   </section>`;
 }
@@ -684,7 +687,7 @@ function contentsPage() {
     return `      <li class="jx-entry${feature ? " jx-feature" : ""}">
         <a href="${slug(q)}/index.html">
           <span class="jx-no" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
-          <img src="../assets/journal/${c.img}" alt="" width="900" height="1100"${feature ? "" : ' loading="lazy"'}>
+          <img src="../assets/journal/${c.img}" srcset="../assets/journal/${thumb(c.img)} 440w, ../assets/journal/${c.img} 900w" sizes="${feature ? "(max-width: 620px) min(420px, 100vw), 380px" : "(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw"}" alt="" width="900" height="1100"${feature ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}>
           <span class="jx-copy">
             <span class="kicker">${biE(q.category)} · <time datetime="${DATE_ISO[q.publishedDate]}">${biE(q.publishedDate)}</time> · ${bi(`about ${rt.en} min`, `约 ${rt.zh} 分钟`)}</span>
             <span class="jx-title">${biE(q.title)}</span>
@@ -729,7 +732,7 @@ ${BLOG_POSTS.map((q, i) => entry(q, i, i === 0)).join("\n")}
     <p class="jx-links"><a href="../index.html#dispersion">${biE("How we measure")}</a><a href="../index.html#plates">${biE("Explore the benchmark")}</a></p>
   </section>
 </main>`;
-  return frame({ prefix: "../", title: "The Journal · Teachometry", titleZh: "期刊 · Teachometry", description: "Long-form notes on AI teaching, measurement, instructional autonomy, and the future structure of education.", body: main, current: "journal", css: ["journal.css"] });
+  return frame({ prefix: "../", title: "Essays — Teachometry", titleZh: "札记 — Teachometry", description: "Long-form notes on AI teaching, measurement, instructional autonomy, and the future structure of education.", body: main, current: "journal", css: ["journal.css"] });
 }
 
 // ---------------------------------------------------------------- write

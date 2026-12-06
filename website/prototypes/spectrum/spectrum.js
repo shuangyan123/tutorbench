@@ -438,7 +438,9 @@
      aids that need script: the section being read is marked, an essay shows how far it has been read,
      notes can be read where they are cited, a section's link can be copied, and "/" goes to search. */
   var zhPage = function () { return lang() === "zh"; };
-  var readers = [];   // functions run on scroll, after the reads they need
+  // functions run on scroll: each one only reads the layout and returns what it will change, and the
+  // changes are made after every reader has read, so one scroll frame lays the page out once
+  var readers = [];
 
   // the links of an "on this page" list, and the section each one names
   function sectionLinks(links) {
@@ -457,11 +459,13 @@
     readers.push(function () {
       var line = window.innerHeight * 0.3, at = null;
       pairs.forEach(function (p) { if (p[1].getBoundingClientRect().top <= line) at = p[0]; });
-      if (at === current) return;
-      if (current) current.removeAttribute("aria-current");
-      if (at) at.setAttribute("aria-current", "location");
-      current = at;
-      if (after) after(at);
+      if (at === current) return null;
+      return function () {
+        if (current) current.removeAttribute("aria-current");
+        if (at) at.setAttribute("aria-current", "location");
+        current = at;
+        if (after) after(at);
+      };
     });
   }
   spy(sectionLinks(document.querySelectorAll(".essay-toc a[href*='#']")));
@@ -494,7 +498,7 @@
     readers.push(function () {
       var r = body.getBoundingClientRect(), vh = window.innerHeight;
       var on = r.top < vh * 0.4 && r.bottom > vh * 0.6;
-      if (nav.hidden === on) nav.hidden = !on;
+      return nav.hidden === on ? function () { nav.hidden = !on; } : null;
     });
   })();
 
@@ -510,7 +514,7 @@
     readers.push(function () {
       var r = text.getBoundingClientRect(), vh = window.innerHeight;
       var p = Math.min(1, Math.max(0, (vh * 0.3 - r.top) / Math.max(1, r.height - vh * 0.4)));
-      line.style.transform = "scaleX(" + p.toFixed(4) + ")";
+      return function () { line.style.transform = "scaleX(" + p.toFixed(4) + ")"; };
     });
   })();
 
@@ -628,7 +632,10 @@
 
   if (readers.length) {
     var readTick = false;
-    var runReaders = function () { readTick = false; readers.forEach(function (fn) { fn(); }); };
+    var runReaders = function () {
+      readTick = false;
+      readers.map(function (fn) { return fn(); }).forEach(function (write) { if (write) write(); });
+    };
     window.addEventListener("scroll", function () { if (!readTick) { readTick = true; requestAnimationFrame(runReaders); } }, { passive: true });
     window.addEventListener("resize", runReaders);
     window.addEventListener("load", runReaders);

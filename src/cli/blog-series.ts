@@ -48,8 +48,19 @@ interface JournalEssay {
   published: string;
   /** the cover, which is also the structured-data image */
   image: string;
-  en: { title: string; description: string };
-  zh: { title: string; description: string };
+  en: { title: string; description: string; dek?: string };
+  zh: { title: string; description: string; dek?: string };
+  /** a search summary of its own, where neither the description nor the dek fits */
+  searchEn?: string;
+}
+
+/** Search results show about 160 characters: past that, the essay's dek (its one-line question) stands in. */
+export const SEARCH_SUMMARY_MAX = 160;
+function searchSummary(copy: { description: string; dek?: string }, own?: string): string {
+  if (own !== undefined) return own;
+  if (copy.description.length <= SEARCH_SUMMARY_MAX) return copy.description;
+  if (copy.dek !== undefined && copy.dek.length <= SEARCH_SUMMARY_MAX) return copy.dek;
+  return copy.description;
 }
 
 /** Newest first. */
@@ -62,7 +73,8 @@ const ESSAYS: readonly JournalEssay[] = [
   { slug: SEEKING_TRUTH_SLUG, published: SEEKING_TRUTH_ESSAY.published, image: "assets/journal/compass.webp", en: SEEKING_TRUTH_ESSAY.en, zh: SEEKING_TRUTH_ESSAY.zh },
   { slug: BEYOND_WINNING_SLUG, published: BEYOND_WINNING_ESSAY.published, image: "assets/journal/podium.webp", en: BEYOND_WINNING_ESSAY.en, zh: BEYOND_WINNING_ESSAY.zh },
   { slug: ARROGANCE_SLUG, published: ARROGANCE_ESSAY.published, image: "assets/journal/piano.webp", en: ARROGANCE_ESSAY.en, zh: ARROGANCE_ESSAY.zh },
-  { slug: LEARNING_ACCESS_SLUG, published: "2026-11-03", image: "assets/journal/ladder.webp", en: LEARNING_ACCESS_ESSAY.en, zh: LEARNING_ACCESS_ESSAY.zh },
+  { slug: LEARNING_ACCESS_SLUG, published: "2026-11-03", image: "assets/journal/ladder.webp", en: LEARNING_ACCESS_ESSAY.en, zh: LEARNING_ACCESS_ESSAY.zh,
+    searchEn: "Free courses, paywalls, exam archives and AI tutoring are not separate questions. They are breaks in the path from knowledge to independent learning." },
 ];
 
 /** The short essays first published on 2026-11-03, each now a section of the full essay (by its heading). */
@@ -123,8 +135,10 @@ export function journalEssayMetadataPages(siteUrl: string | undefined): Map<stri
   const absolute = (path: string): string => (site === undefined ? `/${path}` : `${site}/${path}`);
   const pages = new Map<string, string>();
   for (const essay of ESSAYS) for (const zh of [false, true]) {
-    const copy = zh ? essay.zh : essay.en;
-    const title = `${copy.title} — ${zh ? "Teachometry 博客" : "Teachometry Blog"}`;
+    const copy = { ...(zh ? essay.zh : essay.en) };
+    copy.description = searchSummary(copy, zh ? undefined : essay.searchEn);
+    // the site name alone keeps every essay title near 60 characters, where search results cut them
+    const title = `${copy.title} — Teachometry`;
     const url = absolute(page(zh, essay.slug));
     const english = absolute(page(false, essay.slug));
     const chinese = absolute(page(true, essay.slug));
@@ -145,7 +159,7 @@ export function journalEssayMetadataPages(siteUrl: string | undefined): Map<stri
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: zh ? "博客" : "Blog", item: absolute(zh ? "zh-cn/blog/" : "blog/") },
+        { "@type": "ListItem", position: 1, name: zh ? "札记" : "Essays", item: absolute(zh ? "zh-cn/blog/" : "blog/") },
         { "@type": "ListItem", position: 2, name: copy.title, item: url },
       ],
     };
@@ -196,13 +210,22 @@ function legacyRedirect(section: number, zh: boolean, canonical: string): string
 `;
 }
 
-function withSitemapEntries(sitemap: string, siteUrl: string, slug: string): string {
+/**
+ * The essay's two pages in the sitemap, each with its publication date as lastmod (the date its text
+ * last changed; a search engine trusts lastmod only while it matches the page, so pages without such
+ * a date carry none).
+ */
+function withSitemapEntries(sitemap: string, siteUrl: string, slug: string, published: string): string {
   const base = siteUrl.replace(/\/$/u, "");
   const en = `${base}/${page(false, slug)}`;
   const zh = `${base}/${page(true, slug)}`;
-  const entries = [en, zh].filter((loc) => !sitemap.includes(`<loc>${loc}</loc>`)).map((loc) =>
-    `<url><loc>${esc(loc)}</loc><xhtml:link rel="alternate" hreflang="en" href="${esc(en)}"/><xhtml:link rel="alternate" hreflang="zh-Hans" href="${esc(zh)}"/><xhtml:link rel="alternate" hreflang="x-default" href="${esc(en)}"/></url>`);
-  return entries.length === 0 ? sitemap : sitemap.replace("</urlset>", `${entries.join("\n")}\n</urlset>`);
+  let xml = sitemap;
+  for (const loc of [en, zh]) {
+    const tag = `<loc>${esc(loc)}</loc>`;
+    if (xml.includes(tag)) xml = xml.replace(tag, `${tag}<lastmod>${published}</lastmod>`);
+    else xml = xml.replace("</urlset>", `<url>${tag}<lastmod>${published}</lastmod><xhtml:link rel="alternate" hreflang="en" href="${esc(en)}"/><xhtml:link rel="alternate" hreflang="zh-Hans" href="${esc(zh)}"/><xhtml:link rel="alternate" hreflang="x-default" href="${esc(en)}"/></url>\n</urlset>`);
+  }
+  return xml;
 }
 
 /** After the Spectrum install: the old short essays' URLs point at their sections, and the sitemap lists the essays. */
@@ -219,7 +242,10 @@ export async function publishJournalEssayRoutes(options: LearningAccessOptions):
   if (site !== undefined) {
     const sitemap = join(options.outputDirectory, "sitemap.xml");
     let xml = await readFile(sitemap, "utf8");
-    for (const essay of ESSAYS) xml = withSitemapEntries(xml, site, essay.slug);
+    for (const essay of ESSAYS) xml = withSitemapEntries(xml, site, essay.slug, essay.published);
+    // the essay list changes when an essay is published
+    const newest = ESSAYS.map((essay) => essay.published).sort().at(-1);
+    for (const index of [`${site}/blog/`, `${site}/zh-cn/blog/`]) xml = xml.replace(`<loc>${esc(index)}</loc>`, `<loc>${esc(index)}</loc>\n    <lastmod>${newest}</lastmod>`);
     await writeFile(sitemap, xml, "utf8");
   }
 }
