@@ -1,6 +1,6 @@
 /* global document, IntersectionObserver, location, window */
-// The Archive's few controls (archive pages only): the postcard ledge and the strata shaft on the
-// home page, the shelf filter on the open questions, the search and filters of the register, and
+// The Archive's few controls (archive pages only): the postcard carousel and the strata on the home
+// page, the shelf filter on the open questions, the search and filters of the register, and
 // opening a question when a link points at it. Every page reads in full without this script: the
 // postcards are links, the months are a list, and the lists are already on the page.
 (function () {
@@ -33,269 +33,255 @@
 
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  // ------------------------------------------------------------ the ledge: slide along it; the card at the middle is lifted out
-  var board = document.querySelector(".ax-board");
+  // ------------------------------------------------------------ the carousel: the ring of postcards turns; the card in front is chosen
+  var ring = document.querySelector(".ax-ring");
   var pick = document.querySelector(".ax-pick");
-  if (board && pick) (function () {
-    var pcs = Array.prototype.slice.call(board.querySelectorAll(".ax-pc"));   // the postcards
+  if (ring && pick) (function () {
+    var spin = ring.querySelector(".ax-spin");
+    var list = ring.querySelector(".ax-pcs");
+    var pcs = Array.prototype.slice.call(list.querySelectorAll(".ax-pc"));   // the postcards
     var links = pcs.map(function (b) { return b.firstElementChild; });
+    var side = document.querySelector(".ax-carousel .ax-side");
     var cards = {};
     Array.prototype.forEach.call(pick.querySelectorAll(".ax-card"), function (c) { cards[c.getAttribute("data-for")] = c; });
+    var live = pick.querySelector(".ax-cards");
     var pos = pick.querySelector(".ax-pos");
     var prev = pick.querySelector('[data-step="-1"]');
     var next = pick.querySelector('[data-step="1"]');
-    var shelves = Array.prototype.slice.call(pick.querySelectorAll(".ax-idx button"));   // the index of shelves
+    var play = pick.querySelector(".ax-play");
+    var shelves = side ? Array.prototype.slice.call(side.querySelectorAll(".ax-idx button")) : [];   // the index of shelves
     var firsts = shelves.map(function (b) { return Number(b.getAttribute("data-first")); });
+    var narrow = window.matchMedia("(max-width: 680px)");
+    var N = pcs.length;
+    var STEP = 360 / N;
     var current = -1;
-    var settling = 0;   // while the row glides to a chosen card, the cards it passes are not lifted
-    if (!pcs.length) return;
-    board.classList.add("live");
+    var angle = 0;     // the ring's turn, in degrees; card i is in front at -i * STEP
+    var K = 0.1;       // degrees of turn for a pixel of drag
+    var anim = 0;
+    var opened = 0;
+    if (!N || !spin) return;
+    ring.classList.add("live");
     pick.hidden = false;
+    if (side) side.hidden = false;
     links.forEach(function (a) { a.setAttribute("tabindex", "-1"); a.setAttribute("draggable", "false"); });
 
+    function wrap(i) { return ((i % N) + N) % N; }
     function id(i) { return links[i].getAttribute("data-id"); }
     function take(i) {
-      i = Math.max(0, Math.min(pcs.length - 1, i));
-      if (i === current) return i;
+      i = wrap(i);
+      if (i === current) return;
       if (current >= 0) {
         pcs[current].classList.remove("on");
         links[current].setAttribute("tabindex", "-1");
         cards[id(current)].hidden = true;
       }
       current = i;
+      list.style.setProperty("--c", String(i));
       pcs[i].classList.add("on");
       links[i].setAttribute("tabindex", "0");
       cards[id(i)].hidden = false;
-      pos.textContent = (i + 1) + " / " + pcs.length;
-      prev.disabled = i === 0;
-      next.disabled = i === pcs.length - 1;
+      pos.textContent = (i + 1) + " / " + N;
       var on = 0;
       firsts.forEach(function (f, k) { if (f <= i) on = k; });
       shelves.forEach(function (b, k) { b.setAttribute("aria-pressed", k === on ? "true" : "false"); });
-      return i;
     }
-    function offsetOf(i) {
-      var b = pcs[i].getBoundingClientRect();
-      var r = board.getBoundingClientRect();
-      return board.scrollLeft + (b.left + b.width / 2) - (r.left + board.clientWidth / 2);
+    function setAngle(a) { angle = a; spin.style.setProperty("--a", a.toFixed(2) + "deg"); }
+    function frontOf(a) { return wrap(Math.round(-a / STEP)); }
+    function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+    function animateTo(a, ms) {
+      if (anim) window.cancelAnimationFrame(anim);
+      anim = 0;
+      if (!ms || reduce.matches) { setAngle(a); return; }
+      var from = angle, t0 = 0;
+      function frame(now) {
+        if (!t0) t0 = now;
+        var t = Math.min(1, (now - t0) / ms);
+        setAngle(from + (a - from) * ease(t));
+        anim = t < 1 ? window.requestAnimationFrame(frame) : 0;
+      }
+      anim = window.requestAnimationFrame(frame);
     }
-    function glide(i, instant) {
+    // turn the shortest way round to card i
+    function turnTo(i, ms) {
+      i = wrap(i);
       take(i);
-      settling = Date.now() + (instant || reduce.matches ? 0 : 700);
-      board.scrollTo({ left: offsetOf(current), behavior: instant || reduce.matches ? "auto" : "smooth" });
+      var d = (-i * STEP - angle) % 360;
+      d = ((d % 360) + 540) % 360 - 180;
+      animateTo(angle + d, ms === undefined ? 900 : ms);
     }
-    function nearest() {
-      var r = board.getBoundingClientRect();
-      var mid = r.left + board.clientWidth / 2;
-      var best = 0, gap = Infinity;
-      pcs.forEach(function (b, i) {
-        var q = b.getBoundingClientRect();
-        var d = Math.abs(q.left + q.width / 2 - mid);
-        if (d < gap) { gap = d; best = i; }
+
+    // the ring's size follows its column: the cards shrink a little on a narrow screen, never below half
+    function size() {
+      var w = ring.clientWidth;
+      var s = narrow.matches ? 0.74 : Math.max(0.5, Math.min(0.8, w * 1.22 / (2 * N * 288.4 / (2 * Math.PI) * 0.84)));
+      var R = N * 288.4 * s / (2 * Math.PI);
+      K = 180 / (Math.PI * R * 0.9);
+      ring.style.setProperty("--s", s.toFixed(3));
+      ring.style.setProperty("--r", R.toFixed(1) + "px");
+      // measure the opened ring, held still, and fit the box round it: the cards in front come out
+      // larger than those behind, so the ring is not centred on its axis
+      ring.classList.add("measure");
+      var e = spin.style.getPropertyValue("--e");
+      spin.style.setProperty("--e", "1");
+      var box = ring.getBoundingClientRect(), mid = box.top + box.height / 2, top = Infinity, bottom = -Infinity;
+      var dy = parseFloat(ring.style.getPropertyValue("--dy")) || 0;
+      pcs.forEach(function (pc) {
+        var b = pc.getBoundingClientRect();
+        if (b.top < top) top = b.top;
+        if (b.bottom > bottom) bottom = b.bottom;
       });
-      return best;
+      var pad = 16.56 * s + 16;   // the paper round the face, and room for a lifted card
+      ring.style.setProperty("--ring-h", Math.round(bottom - top + 2 * pad) + "px");
+      ring.style.setProperty("--dy", (dy - ((top + bottom) / 2 - mid)).toFixed(1) + "px");
+      if (e) spin.style.setProperty("--e", e); else spin.style.removeProperty("--e");
+      void ring.offsetHeight;
+      ring.classList.remove("measure");
     }
-    var frame = 0;
-    board.addEventListener("scroll", function () {
-      if (frame || Date.now() < settling) return;
-      frame = window.requestAnimationFrame(function () { frame = 0; take(nearest()); });
-    }, { passive: true });
 
-    // a click lifts a card out; a click on the card that is out opens it. Focus from the keyboard
-    // lifts a card too, but focus that comes with a press waits for the click.
-    var dragged = false;
-    var pressed = false;
-    board.addEventListener("pointerdown", function () { pressed = true; }, true);
-    links.forEach(function (a, i) {
-      a.addEventListener("click", function (event) {
-        pressed = false;
-        if (dragged) { event.preventDefault(); return; }
-        if (i !== current) { event.preventDefault(); glide(i); }
-      });
-      a.addEventListener("focus", function () { if (!pressed && i !== current) glide(i); });
-    });
-    window.addEventListener("pointerup", function () { window.setTimeout(function () { pressed = false; }, 0); });
-    shelves.forEach(function (b, k) { b.addEventListener("click", function () { glide(firsts[k]); }); });
-    prev.addEventListener("click", function () { glide(current - 1); });
-    next.addEventListener("click", function () { glide(current + 1); });
-    board.addEventListener("keydown", function (event) {
-      var to = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: pcs.length - 1 }[event.key];
-      if (to === undefined) return;
-      event.preventDefault();
-      glide(to);
-      links[current].focus({ preventScroll: true });
-    });
+    // as the ring comes into view it opens from a stack into its circle
+    var openFrame = 0;
+    function open() {
+      openFrame = 0;
+      var e = 1;
+      if (!reduce.matches && !inside) {   // focus inside opens it at once
+        var r = ring.getBoundingClientRect();
+        var vh = window.innerHeight;
+        var t = Math.max(0, Math.min(1, (vh - r.top) / (vh * 0.42 + r.height / 2)));
+        e = 1 - Math.pow(1 - t, 3);
+      }
+      opened = e;
+      spin.style.setProperty("--e", e.toFixed(3));
+    }
 
-    // with a mouse the shelf can be dragged as well as scrolled
-    var start = null;
-    board.addEventListener("pointerdown", function (event) {
-      if (event.pointerType !== "mouse" || event.button !== 0) return;
-      start = { x: event.clientX, left: board.scrollLeft };
-      dragged = false;
+    // it turns by itself, one card at a time, while it is in view and nobody is using it; any use stops it
+    var auto = !reduce.matches;
+    var seen = false, over = false, inside = false;
+    function label(en, zh) {
+      play.setAttribute("data-aria-label-en", en);
+      play.setAttribute("data-aria-label-zh", zh);
+      play.setAttribute("aria-label", window.document.documentElement.getAttribute("data-lang") === "zh" ? zh : en);
+    }
+    function stopAuto() {
+      if (!auto) return;
+      auto = false;
+      play.classList.add("stopped");
+      label("Turn the cards", "转动卡片");
+      live.setAttribute("aria-live", "polite");
+    }
+    function startAuto() {
+      auto = true;
+      play.classList.remove("stopped");
+      label("Stop turning", "停止转动");
+      live.setAttribute("aria-live", "off");
+    }
+    function tick() {
+      window.setTimeout(tick, 3400);
+      if (auto && seen && !over && !inside && opened > 0.99 && !document.hidden && !dragging) turnTo(current + 1, 1100);
+    }
+    play.addEventListener("click", function () { if (auto) stopAuto(); else { startAuto(); turnTo(current + 1, 1100); } });
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) { seen = entries[0].isIntersecting; }, { threshold: 0.6 }).observe(ring);
+    } else seen = true;
+    ring.addEventListener("pointerenter", function (event) { if (event.pointerType === "mouse") over = true; });
+    ring.addEventListener("pointerleave", function () { over = false; });
+    var carousel = ring.closest(".ax-carousel") || ring.parentNode;
+    carousel.addEventListener("focusin", function () { inside = true; open(); });
+    carousel.addEventListener("focusout", function (event) { if (!carousel.contains(event.relatedTarget)) { inside = false; open(); } });
+
+    // dragging turns the ring under the pointer; let go and it coasts to the nearest card
+    var start = null, dragging = false, dragged = false, vx = 0, lastX = 0, lastT = 0;
+    ring.addEventListener("pointerdown", function (event) {
+      if (event.button !== 0) return;
+      if (anim) { window.cancelAnimationFrame(anim); anim = 0; }
+      start = { x: event.clientX, y: event.clientY, a: angle, id: event.pointerId };
+      dragging = false; dragged = false; vx = 0; lastX = event.clientX; lastT = event.timeStamp;
     });
-    window.addEventListener("pointermove", function (event) {
-      if (!start) return;
+    ring.addEventListener("pointermove", function (event) {
+      if (!start || event.pointerId !== start.id) return;
       var dx = event.clientX - start.x;
-      if (!dragged && Math.abs(dx) > 5) { dragged = true; board.classList.add("drag"); }
-      if (dragged) board.scrollLeft = start.left - dx;
+      if (!dragging) {
+        if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(event.clientY - start.y)) return;
+        dragging = dragged = true;
+        stopAuto();
+        ring.classList.add("drag");
+        try { ring.setPointerCapture(event.pointerId); } catch { /* the pointer is gone */ }
+      }
+      var dt = Math.max(1, event.timeStamp - lastT);
+      vx = 0.8 * ((event.clientX - lastX) / dt) + 0.2 * vx;
+      lastX = event.clientX; lastT = event.timeStamp;
+      setAngle(start.a + dx * K);
+      take(frontOf(angle));
     });
-    window.addEventListener("pointerup", function () {
+    function release() {
       if (!start) return;
       start = null;
-      if (dragged) {
-        board.classList.remove("drag");
-        glide(nearest());
-        window.setTimeout(function () { dragged = false; }, 0);
-      }
-    });
+      if (!dragging) return;
+      dragging = false;
+      ring.classList.remove("drag");
+      turnTo(frontOf(angle + vx * 260 * K), 700);
+    }
+    ring.addEventListener("pointerup", release);
+    ring.addEventListener("pointercancel", release);
 
-    // begin in the middle of the row, with cards on both sides
-    glide(Math.floor((pcs.length - 1) / 2), true);
-    window.addEventListener("resize", function () { glide(current, true); });
-
-    // the shelf opens folded: the cards stand in a ring, like a rotary card file, and turn as the page
-    // scrolls; then, while the stage holds still, they leave the ring one by one, the middle ones first,
-    // and fly to their places on the ledge. Scrolling back folds them up again. Wide screens only, and
-    // never when reduced motion is asked for; elsewhere the cards simply stand on the ledge.
-    var unfold = board.parentNode.closest(".ax-unfold");
-    var stage = unfold && unfold.querySelector(".ax-stage");
-    var wide = window.matchMedia("(min-width: 900px)");
-    if (!stage) return;
-    var N = pcs.length, fly = null, flyers = [], lip = null, order = [], folded = false, tick = 0, last = -1;
-    var RING_S = 0.7, RING_IN = 26, RING_TILT = -14, W = 266.4, H = 189;
-    var air = null;   // the 3D space inside the fly layer
-    function ease(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
-    function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
-    function on() {
-      if (folded) return;
-      folded = true;
-      unfold.classList.add("fold");
-      fly = document.createElement("div");
-      fly.className = "ax-fly";
-      fly.setAttribute("aria-hidden", "true");
-      air = document.createElement("div");
-      fly.appendChild(air);
-      flyers = pcs.map(function (pc) {
-        var c = document.createElement("div");      // a copy: the picture side in front, the written side behind
-        c.className = pc.className.replace("ax-pc", "ax-fc");
-        var back = pc.querySelector(".ax-pc-back");
-        c.innerHTML = '<span class="sh"></span><span class="fr"></span><span class="bk">' + (back ? back.innerHTML : "") + "</span>";
-        air.appendChild(c);
-        return c;
+    // a click turns a card to the front; a click on the card in front opens it
+    var pressed = false;
+    ring.addEventListener("pointerdown", function () { pressed = true; }, true);
+    window.addEventListener("pointerup", function () { window.setTimeout(function () { pressed = false; }, 0); });
+    links.forEach(function (a, i) {
+      a.addEventListener("click", function (event) {
+        if (dragged) { event.preventDefault(); dragged = false; return; }
+        if (i !== current) { event.preventDefault(); stopAuto(); turnTo(i); }
       });
-      lip = document.createElement("div");
-      lip.className = "ax-fly-lip";
-      air.appendChild(lip);
-      stage.appendChild(fly);
-      board.classList.add("folding");
-      render();
-    }
-    function off() {
-      if (!folded) return;
-      folded = false;
-      unfold.classList.remove("fold");
-      unfold.style.removeProperty("--stage-h");
-      board.classList.remove("folding");
-      if (fly) fly.remove();
-      fly = null; air = null; flyers = [];
-      pcs.forEach(function (pc) { pc.style.opacity = ""; });
-      pick.style.opacity = "";
-    }
-    function render() {
-      tick = 0;
-      if (!folded) return;
-      var r = unfold.getBoundingClientRect();
-      var run = Math.max(1, unfold.offsetHeight - stage.offsetHeight);
-      var top = parseFloat(window.getComputedStyle(stage).top) || 0;
-      var raw = (top - r.top) / run, p = clamp(raw);
-      if ((r.bottom < 0 || r.top > window.innerHeight) && p === last) return;   // out of sight and settled
-      last = p;
-      var st = fly.getBoundingClientRect(), bd = board.getBoundingClientRect(), sg = stage.getBoundingClientRect();
-      var ul = board.firstElementChild.getBoundingClientRect();
-      var cx = sg.left + sg.width / 2 - st.left, cy = bd.top - st.top + 70;
-      // where each card stands on the ledge, and the order they leave in: nearest the middle first
-      var at = pcs.map(function (pc) {
-        var q = pc.getBoundingClientRect();
-        return { x: q.left - st.left, y: q.top - st.top - (pc.classList.contains("on") ? 16 : 0), t: parseFloat(pc.style.getPropertyValue("--t")) || 0, d: Math.abs(q.left + q.width / 2 - (bd.left + bd.width / 2)) };
-      });
-      // the far ones leave first, out of sight along the ledge, then the shelf fills in from the edges,
-      // and the card at the middle lands last, where the ring was
-      var half = bd.width / 2;
-      order = at.map(function (a, i) { return i; }).sort(function (a, b) { return at[b].d - at[a].d; });
-      var far = order.filter(function (i) { return at[i].d > half; }).length, near = N - far;
-      var spin = raw * 150;
-      air.style.perspectiveOrigin = cx + "px " + cy + "px";
-      var done = true;
-      order.forEach(function (i, k) {
-        var s0 = k < far ? 0.03 + 0.17 * k / Math.max(1, far - 1) : 0.22 + 0.5 * (k - far) / Math.max(1, near - 1);
-        var u = clamp((p - s0) / 0.26), e = ease(u);
-        var c = flyers[i], a = at[i];
-        if (u >= 1) { c.style.display = "none"; pcs[i].style.opacity = ""; return; }
-        done = false;
-        c.style.display = "";
-        pcs[i].style.opacity = "0";   // not visibility: the real card stays a link for screen readers
-        var th = i * 360 / N + spin;
-        var end = Math.round(th / 360) * 360;
-        var X = (cx - W / 2) + (a.x - (cx - W / 2)) * e;
-        var Y = (cy - H / 2) + (a.y - (cy - H / 2)) * e - 110 * Math.sin(Math.PI * e);
-        var Z = 240 * Math.sin(Math.PI * e);
-        var A = RING_TILT * (1 - e), B = th + (end - th) * e, D = (RING_IN + W * RING_S / 2) * (1 - e);
-        var S = RING_S + (1 - RING_S) * e, T = a.t * e;
-        c.style.transform = "translate3d(" + X.toFixed(1) + "px," + Y.toFixed(1) + "px," + Z.toFixed(1) + "px) rotateX(" + A.toFixed(2) + "deg) rotateY(" + B.toFixed(2) + "deg) translateX(" + D.toFixed(1) + "px) rotateZ(" + T.toFixed(2) + "deg) scale(" + S.toFixed(3) + ")";
-        c.firstElementChild.style.opacity = clamp((u - 0.8) / 0.2).toFixed(2);   // its shadow on the wall comes as it lands
-      });
-      // the ledge's lip, drawn again in front of the cards in the air, so a card lands behind it
-      lip.style.cssText = "left:" + (bd.left - st.left) + "px;width:" + bd.width + "px;top:" + (ul.top - st.top) + "px;background-position-x:" + (ul.left - bd.left) + "px";
-      fly.style.display = done ? "none" : "";
-      board.classList.toggle("folding", !done);
-      pick.style.opacity = (0.15 + 0.85 * clamp((p - 0.8) / 0.2)).toFixed(2);
-    }
-    // tabbing into the shelf while it is still folded: finish the unfold, so the focused card shows
-    board.addEventListener("focusin", function () {
-      if (!folded || last >= 1) return;
-      var top = parseFloat(window.getComputedStyle(stage).top) || 0;
-      var run = Math.max(1, unfold.offsetHeight - stage.offsetHeight);
-      window.scrollTo({ top: unfold.getBoundingClientRect().top + window.scrollY - top + run, behavior: "instant" });
+      a.addEventListener("focus", function () { if (!pressed && i !== current) turnTo(i); });
     });
-    function want() { last = -1; if (wide.matches && !reduce.matches) { on(); unfold.style.setProperty("--stage-h", stage.offsetHeight + "px"); } else off(); }
-    want();
-    window.addEventListener("scroll", function () { if (folded && !tick) tick = window.requestAnimationFrame(render); }, { passive: true });
-    window.addEventListener("resize", function () { want(); if (folded && !tick) tick = window.requestAnimationFrame(render); });
-    if (reduce.addEventListener) reduce.addEventListener("change", want);
+    list.addEventListener("keydown", function (event) {
+      var to = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: N - 1 }[event.key];
+      if (to === undefined) return;
+      event.preventDefault();
+      stopAuto();
+      turnTo(to);
+      links[current].focus({ preventScroll: true });
+    });
+    // a sideways swipe on a trackpad turns it too
+    var wheelEnd = 0;
+    ring.addEventListener("wheel", function (event) {
+      if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      stopAuto();
+      if (anim) { window.cancelAnimationFrame(anim); anim = 0; }
+      setAngle(angle - event.deltaX * K);
+      take(frontOf(angle));
+      window.clearTimeout(wheelEnd);
+      wheelEnd = window.setTimeout(function () { turnTo(frontOf(angle), 500); }, 140);
+    }, { passive: false });
+    shelves.forEach(function (b, k) { b.addEventListener("click", function () { stopAuto(); turnTo(firsts[k]); }); });
+    prev.addEventListener("click", function () { stopAuto(); turnTo(current - 1); });
+    next.addEventListener("click", function () { stopAuto(); turnTo(current + 1); });
+
+    function motion() {
+      play.hidden = reduce.matches;
+      if (reduce.matches) stopAuto();
+      open();
+    }
+    size();
+    turnTo(0, 0);
+    motion();
+    window.setTimeout(tick, 2600);
+    window.addEventListener("scroll", function () { if (!openFrame) openFrame = window.requestAnimationFrame(open); }, { passive: true });
+    window.addEventListener("resize", function () { size(); open(); });
+    if (reduce.addEventListener) reduce.addEventListener("change", motion);
   })();
 
-  // ------------------------------------------------------------ the strata: the shaft steps down one layer a month
+  // ------------------------------------------------------------ the strata: each month has its own layer, level with it; the month at the middle of the screen is lit
   var dig = document.querySelector(".ax-dig");
   if (dig && "IntersectionObserver" in window) (function () {
     var months = Array.prototype.slice.call(dig.querySelectorAll(".ax-month"));
-    var layers = Array.prototype.slice.call(dig.querySelectorAll(".ax-shaft .ax-ly"));
-    var col = dig.querySelector(".ax-shaft .ax-col");
-    var win = dig.querySelector(".ax-shaft .ax-win");
-    var depth = dig.querySelectorAll("[data-d]");
-    var current = 0;
-    if (!months.length || months.length !== layers.length) return;
-
-    function place() {
-      var ly = layers[current];
-      var y = ly.offsetTop + ly.offsetHeight / 2 - win.clientHeight / 2;
-      y = Math.max(0, Math.min(y, col.offsetHeight - win.clientHeight));
-      col.style.transform = "translateY(" + (-y).toFixed(1) + "px)";
-    }
-    function at(i) {
-      current = i;
-      months.forEach(function (m, n) { m.classList.toggle("on", n === i); });
-      layers.forEach(function (l, n) { l.classList.toggle("on", n === i); });
-      Array.prototype.forEach.call(depth, function (d) { d.textContent = String(i + 1); });
-      place();
-    }
-    // the month crossing the middle of the screen is the one the shaft shows
+    if (!months.length) return;
+    function at(i) { months.forEach(function (m, n) { m.classList.toggle("on", n === i); }); }
     var seen = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) at(months.indexOf(entry.target));
-      });
+      entries.forEach(function (entry) { if (entry.isIntersecting) at(months.indexOf(entry.target)); });
     }, { rootMargin: "-50% 0px -50% 0px" });
     months.forEach(function (m) { seen.observe(m); });
-    window.addEventListener("resize", place);
     dig.classList.add("live");
     at(0);
   })();
