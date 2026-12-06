@@ -64,6 +64,10 @@
    scrolls into view (--e) and keeps the chosen card (--c) in front. Without the script the ring stands
    still, opened, card 1 in front. Cards and stamps: render/archive_parts.py, sizes from its frames.json
    at 1800 px a metre. */
+/* on a wide screen, with motion, the carousel is held on screen while the page scrolls past it
+   (--run): the first part of the run opens the ring, the rest turns it. archive.js sets the sizes */
+.ax-pin.live { height: calc(var(--stage-h, 600px) + var(--run, 0px)); }
+.ax-pin.live > .ax-carousel { position: sticky; top: var(--pin-top, 80px); }
 .ax-carousel { display: grid; grid-template-columns: var(--ax-col) minmax(0, 1fr); gap: 0 clamp(20px, 4vw, 64px); align-items: start; }
 .ax-side { grid-column: 1; grid-row: 1; align-self: center; min-width: 0; }
 .ax-side[hidden], .ax-pick[hidden] { display: none; }   /* the index and the steps need the script */
@@ -72,10 +76,11 @@
 .ax-ring.live { cursor: grab; }
 .ax-ring.drag { cursor: grabbing; }
 .ax-cam { position: absolute; inset: 0; perspective: 1300px; perspective-origin: 50% calc(50% + var(--dy) - var(--r) * .16); }   /* the mask flattens .ax-ring, so the 3D space is inside it */
-.ax-spin { --e: 1; --a: 0deg; position: absolute; left: 50%; top: calc(50% + var(--dy)); width: 0; height: 0; transform-style: preserve-3d; transform: translateZ(calc(var(--r) * -.82)) rotateX(var(--tilt, -9deg)) rotateY(calc(var(--a) + (1 - var(--e)) * 110deg)); }
+.ax-spin { --e: 1; --a: 0deg; position: absolute; left: 50%; top: calc(50% + var(--dy)); width: 0; height: 0; transform-style: preserve-3d; transform: translateZ(calc(var(--r) * -.82)) rotateX(var(--tilt, -9deg)) rotateY(calc(var(--a) + (1 - var(--e)) * 360deg)); }
 .ax-pcs { --c: 0; --step: calc(360deg / var(--n)); position: absolute; left: 0; top: 0; margin: 0; padding: 0; list-style: none; transform-style: preserve-3d; }
 /* a card: its box is the card's face; the picture around it carries the paper's edge. At --e 0 the
-   cards are stacked at the chosen one, close in; at 1 each stands at its own place in the ring */
+   cards are stacked at the chosen one, close in, facing out; as --e goes to 1 the ring turns once
+   round while each card moves out to its own place */
 .ax-pc { --lift: 0px; position: absolute; left: -133.2px; top: -94.5px; width: 266.4px; height: 189px; transform-style: preserve-3d; transform: rotateY(calc((var(--c) + (var(--i) - var(--c)) * var(--e)) * var(--step))) translateZ(calc(var(--r) * (.32 + .68 * var(--e)) + var(--lift) + var(--i) * .01px)) scale(var(--s)); transition: transform .45s cubic-bezier(.3, .7, .2, 1); }
 .ax-ring.measure .ax-pc { transition: none; }
 .ax-pc:hover { --lift: 14px; }

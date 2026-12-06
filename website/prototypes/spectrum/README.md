@@ -320,9 +320,12 @@ fonts (`tools/build-fonts.py`) and the route counts in `tests/blog-pages.test.ts
   in front has them under the ring. The ring turns by drag, sideways swipe, arrow keys, the step
   buttons or a click on a card (a click on the card in front opens it). Beside it the shelves are
   listed in large type (`.ax-idx`): the shelf of the card in front carries an arrow, the others
-  recede, and choosing one turns the ring to that shelf's first card. As the ring scrolls into view
-  it opens from a stack into its circle, then turns by itself one card at a time while it is in
-  view and nobody is using it; hover, focus or any use stops it, and the pause button stops it for
+  recede, and choosing one turns the ring to that shelf's first card. On a wide screen, with motion,
+  the carousel is held on screen for a run of scrolling (`.ax-pin`, 1.5 screens): the first 40%
+  opens the stack into the ring while it turns once round, the rest turns it a quarter of the way
+  on, and when the scroll stops between two cards the nearer one comes to the front. Phones open
+  it as it scrolls into view, without the hold. Then it turns by itself one card at a time while
+  it is in view and nobody is using it; hover, focus or any use stops it, and the pause button stops it for
   good. Reduced motion: opened and still. Without the script the ring stands opened, all cards
   links. Every size in `archive.css` comes from `frames.json` at 1800 px/m.
 - The strata: one rock per month, twelve rocks (`layer-0..11.webp`), so a year never repeats one;

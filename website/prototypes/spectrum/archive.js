@@ -55,7 +55,9 @@
     var N = pcs.length;
     var STEP = 360 / N;
     var current = -1;
-    var angle = 0;     // the ring's turn, in degrees; card i is in front at -i * STEP
+    var angle = 0;     // the ring's own turn, in degrees (drag, keys, buttons, the turning by itself)
+    var scrollA = 0;   // and the turn the page's scroll adds while the ring is held: card i is in front when
+                       // angle + scrollA is -i * STEP
     var K = 0.1;       // degrees of turn for a pixel of drag
     var anim = 0;
     var opened = 0;
@@ -85,8 +87,8 @@
       firsts.forEach(function (f, k) { if (f <= i) on = k; });
       shelves.forEach(function (b, k) { b.setAttribute("aria-pressed", k === on ? "true" : "false"); });
     }
-    function setAngle(a) { angle = a; spin.style.setProperty("--a", a.toFixed(2) + "deg"); }
-    function frontOf(a) { return wrap(Math.round(-a / STEP)); }
+    function setAngle(a) { angle = a; spin.style.setProperty("--a", (a + scrollA).toFixed(2) + "deg"); }
+    function frontOf(a) { return wrap(Math.round(-(a + scrollA) / STEP)); }
     function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
     function animateTo(a, ms) {
       if (anim) window.cancelAnimationFrame(anim);
@@ -105,7 +107,7 @@
     function turnTo(i, ms) {
       i = wrap(i);
       take(i);
-      var d = (-i * STEP - angle) % 360;
+      var d = (-i * STEP - angle - scrollA) % 360;
       d = ((d % 360) + 540) % 360 - 180;
       animateTo(angle + d, ms === undefined ? 900 : ms);
     }
@@ -138,12 +140,40 @@
       ring.classList.remove("measure");
     }
 
-    // as the ring comes into view it opens from a stack into its circle
+    // as the ring comes into view it opens from a stack into its circle. On a wide screen, with motion, the
+    // carousel is held on screen for a run of scrolling (.ax-pin): the first part opens the ring, the rest
+    // turns it a quarter of the way round; then the page moves on
+    var pin = ring.closest(".ax-pin");
+    var carousel = ring.closest(".ax-carousel") || ring.parentNode;
+    var tall = window.matchMedia("(min-width: 681px) and (min-height: 560px)");
+    var held = false, run = 0, pinTop = 0;
+    var TURN = Math.max(3, Math.round(N / 4)) * STEP;
+    function hold() {
+      held = !!pin && tall.matches && !reduce.matches;
+      if (!pin) return;
+      pin.classList.toggle("live", held);
+      if (!held) { scrollA = 0; setAngle(angle); return; }
+      var vh = window.innerHeight;
+      var h = carousel.offsetHeight;
+      var bar = parseFloat(window.getComputedStyle(root).getPropertyValue("--bar-h")) || 60;
+      pinTop = Math.round(Math.max(bar + 16, (vh - h) / 2));
+      run = Math.round(vh * 1.5);
+      pin.style.setProperty("--stage-h", (h + 40) + "px");
+      pin.style.setProperty("--pin-top", pinTop + "px");
+      pin.style.setProperty("--run", run + "px");
+    }
+    function smooth(t) { return t * t * (3 - 2 * t); }
     var openFrame = 0;
     function open() {
       openFrame = 0;
       var e = 1;
-      if (!reduce.matches && !inside) {   // focus inside opens it at once
+      if (held) {
+        var p = Math.max(0, Math.min(1, (pinTop - pin.getBoundingClientRect().top) / run));
+        e = inside ? 1 : 1 - Math.pow(1 - Math.min(1, p / 0.4), 3);   // focus inside opens it at once
+        scrollA = -smooth(Math.max(0, (p - 0.4) / 0.6)) * TURN;
+        setAngle(angle);
+        if (!anim && !dragging) take(frontOf(angle));
+      } else if (!reduce.matches && !inside) {
         var r = ring.getBoundingClientRect();
         var vh = window.innerHeight;
         var t = Math.max(0, Math.min(1, (vh - r.top) / (vh * 0.42 + r.height / 2)));
@@ -151,6 +181,18 @@
       }
       opened = e;
       spin.style.setProperty("--e", e.toFixed(3));
+    }
+    // when the scroll stops between two cards, the nearer one comes to the front
+    var lastScroll = 0, settle = 0;
+    function scrolled() {
+      lastScroll = Date.now();
+      if (!openFrame) openFrame = window.requestAnimationFrame(open);
+      if (!held) return;
+      window.clearTimeout(settle);
+      settle = window.setTimeout(function () {
+        var f = (angle + scrollA) / STEP;
+        if (!anim && !dragging && Math.abs(f - Math.round(f)) > 0.01) turnTo(frontOf(angle), 450);
+      }, 180);
     }
 
     // it turns by itself, one card at a time, while it is in view and nobody is using it; any use stops it
@@ -176,7 +218,7 @@
     }
     function tick() {
       window.setTimeout(tick, 3400);
-      if (auto && seen && !over && !inside && opened > 0.99 && !document.hidden && !dragging) turnTo(current + 1, 1100);
+      if (auto && seen && !over && !inside && opened > 0.99 && !document.hidden && !dragging && Date.now() - lastScroll > 1500) turnTo(current + 1, 1100);
     }
     play.addEventListener("click", function () { if (auto) stopAuto(); else { startAuto(); turnTo(current + 1, 1100); } });
     if ("IntersectionObserver" in window) {
@@ -184,7 +226,6 @@
     } else seen = true;
     ring.addEventListener("pointerenter", function (event) { if (event.pointerType === "mouse") over = true; });
     ring.addEventListener("pointerleave", function () { over = false; });
-    var carousel = ring.closest(".ax-carousel") || ring.parentNode;
     carousel.addEventListener("focusin", function () { inside = true; open(); });
     carousel.addEventListener("focusout", function (event) { if (!carousel.contains(event.relatedTarget)) { inside = false; open(); } });
 
@@ -261,14 +302,16 @@
     function motion() {
       play.hidden = reduce.matches;
       if (reduce.matches) stopAuto();
+      hold();
       open();
     }
     size();
     turnTo(0, 0);
     motion();
     window.setTimeout(tick, 2600);
-    window.addEventListener("scroll", function () { if (!openFrame) openFrame = window.requestAnimationFrame(open); }, { passive: true });
-    window.addEventListener("resize", function () { size(); open(); });
+    window.addEventListener("scroll", scrolled, { passive: true });
+    window.addEventListener("resize", function () { size(); hold(); open(); });
+    if (tall.addEventListener) tall.addEventListener("change", function () { hold(); open(); });
     if (reduce.addEventListener) reduce.addEventListener("change", motion);
   })();
 
