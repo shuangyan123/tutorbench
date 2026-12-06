@@ -3,8 +3,9 @@
 #           alone (lip.png), which the page lays over the cards
 #   card    a postcard standing on that ledge, one per kind of record (research, question, thought);
 #           the page prints each record's text on its back
-#   face    the picture side of each card (face-<type>.png), lit and bowed the same, for the ring of cards
-#           that opens the shelf (archive_webp.py also strips the shadows for that ring)
+#   blank   the card with nothing printed on it (card-blank.png): archive_webp.py prints each picture on it
+#   specimen  the pictures for the cards' picture sides: a drill core of one of the twelve rocks lying on
+#           a pale sheet, whole or broken (specimen-00..23.png); needs layer-*.png in OUT_DIR first
 #   layer   twelve faces of sedimentary rock, one per month, oldest first; the page descends through them
 #   marker  the thin pale bed that marks the turn of a year
 #
@@ -17,7 +18,7 @@ import bpy, json, math, os, sys
 from mathutils import Vector
 
 OUT, SPP, TEX = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-PARTS = sys.argv[4:] or ["ledge", "card", "face", "layer", "marker"]
+PARTS = sys.argv[4:] or ["ledge", "card", "blank", "layer", "marker", "specimen"]
 os.makedirs(OUT, exist_ok=True)
 
 PX = 1800               # CSS pixels per metre; pictures are rendered at twice that
@@ -187,7 +188,7 @@ def bow_at(x):
     return 0.003 * (1 - (2 * x / CW) ** 2)
 
 
-def paper(printed="print.png", glossy=False):
+def paper(printed="print.png"):
     m, nt, b = principled("paper")
     v = mapping(nt, "Object", (9.0, 9.0 * 2048 / 1201, 9.0))
     col = img(nt, "Paper001_2K-JPG_Color.jpg"); nor = img(nt, "Paper001_2K-JPG_NormalGL.jpg", "Non-Color")
@@ -199,18 +200,18 @@ def paper(printed="print.png", glossy=False):
     tint = nt.nodes.new("ShaderNodeMix"); tint.data_type = "RGBA"; tint.blend_type = "MULTIPLY"
     tint.inputs["Factor"].default_value = 1.0
     nt.links.new(hsv.outputs["Color"], tint.inputs["A"]); tint.inputs["B"].default_value = (*srgb("#efefee"), 1)
-    # what is printed on it: the rules of a postcard back, or the picture side's photograph
-    pr = img(nt, printed, ext="CLIP"); uv = nt.nodes.new("ShaderNodeTexCoord")
-    nt.links.new(uv.outputs["UV"], pr.inputs["Vector"])
-    ink = nt.nodes.new("ShaderNodeMix"); ink.data_type = "RGBA"
-    nt.links.new(pr.outputs["Alpha"], ink.inputs["Factor"])
-    nt.links.new(tint.outputs["Result"], ink.inputs["A"]); nt.links.new(pr.outputs["Color"], ink.inputs["B"])
-    nt.links.new(ink.outputs["Result"], b.inputs["Base Color"])
+    # the printed rules of a postcard back; or nothing, for the picture side
+    if printed:
+        pr = img(nt, printed, ext="CLIP"); uv = nt.nodes.new("ShaderNodeTexCoord")
+        nt.links.new(uv.outputs["UV"], pr.inputs["Vector"])
+        ink = nt.nodes.new("ShaderNodeMix"); ink.data_type = "RGBA"
+        nt.links.new(pr.outputs["Alpha"], ink.inputs["Factor"])
+        nt.links.new(tint.outputs["Result"], ink.inputs["A"]); nt.links.new(pr.outputs["Color"], ink.inputs["B"])
+        nt.links.new(ink.outputs["Result"], b.inputs["Base Color"])
+    else:
+        nt.links.new(tint.outputs["Result"], b.inputs["Base Color"])
     b.inputs["Roughness"].default_value = 0.78
-    if glossy:      # the photograph has a little sheen; the border stays card
-        r = nt.nodes.new("ShaderNodeMapRange"); r.inputs["To Min"].default_value = 0.78; r.inputs["To Max"].default_value = 0.42
-        nt.links.new(pr.outputs["Alpha"], r.inputs["Value"]); nt.links.new(r.outputs["Result"], b.inputs["Roughness"])
-    nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = 0.6 if glossy else 1.0
+    nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = 1.0
     nt.links.new(nor.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
     return m
 
@@ -233,7 +234,7 @@ def ink_mat():
     return m
 
 
-def card(kind, face=False):
+def card(kind, blank=False):
     fresh(1, 1)
     wood = oak()
     shelf, lip, wall = ledge_scene(wood)
@@ -248,13 +249,13 @@ def card(kind, face=False):
     for v in c.data.vertices:
         v.co.z = bow_at(v.co.x)
     so = c.modifiers.new("t", "SOLIDIFY"); so.thickness = 0.00045; so.offset = -1
-    c.data.materials.append(paper(f"photo-{kind}.png", True) if face else paper())
-    if face:
+    c.data.materials.append(paper(None) if blank else paper())
+    if blank:
         c.rotation_euler = (math.radians(90) - LEAN, 0, 0)
         c.location = Vector((0, FOOT, 0.0004)) + UP * (CH / 2)
         sun()
         camera(CARD_FRAME)
-        render(os.path.join(OUT, f"face-{kind}.png"))
+        render(os.path.join(OUT, "card-blank.png"))
         return
     # a stamp at the top right; its picture is the kind of record's stone
     sw, sh = 0.022, 0.026
@@ -529,6 +530,119 @@ def marker():
     layer_render(MARKER, 97.0, os.path.join(OUT, "marker.png"), LW, round(LW * 0.17))
 
 
+# ---------------------------------------------------------------- the pictures on the cards
+# A postcard of the core store: a drill core of one of the twelve rocks, lying on a pale sheet, photographed
+# from above at a slant. Picture k shows rock k % 12, laid out one of four ways (whole; broken; close and
+# aslant; two runs side by side), each rock two different ways. The rock is the rendered layer itself,
+# wrapped round the core, so its beds run across it.
+SPECIMENS = 24
+PIC_W, PIC_H = 994, 400            # twice the picture's CSS size on the card (archive_webp.py PIC)
+SHEETS = ["#bcc6da", "#c6c1d3", "#bccac7", "#c9c9d1"]    # misty blue, lilac, sage, grey
+
+
+def core_mat(k, along=3.6):
+    m, nt, b = principled(f"rock{k}")
+    t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(os.path.join(OUT, f"layer-{k}.png"))
+    t.extension = "EXTEND"; t.interpolation = "Cubic"
+    tc = nt.nodes.new("ShaderNodeTexCoord"); sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    def op(kind, a, bb=None):
+        n = nt.nodes.new("ShaderNodeMath"); n.operation = kind
+        for i, v in enumerate((a, bb)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                nt.links.new(v, n.inputs[i])
+        return n.outputs[0]
+    # across the image: round the core (and straight across on its ends); down the image: along the core
+    ang = op("DIVIDE", op("ARCTAN2", sep.outputs["Y"], sep.outputs["Z"]), 2 * math.pi)
+    u = op("ADD", op("MULTIPLY", ang, 0.42), 0.5)
+    v = op("ADD", op("MULTIPLY", sep.outputs["X"], along), 0.45)   # keep within the rock's opaque rows
+    cx = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(u, cx.inputs["X"]); nt.links.new(v, cx.inputs["Y"])
+    nt.links.new(cx.outputs["Vector"], t.inputs["Vector"])
+    nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.74
+    bw = nt.nodes.new("ShaderNodeRGBToBW"); nt.links.new(t.outputs["Color"], bw.inputs["Color"])
+    bu = nt.nodes.new("ShaderNodeBump"); bu.inputs["Strength"].default_value = 0.35; bu.inputs["Distance"].default_value = 0.0006
+    nt.links.new(bw.outputs["Val"], bu.inputs["Height"]); nt.links.new(bu.outputs["Normal"], b.inputs["Normal"])
+    return m
+
+
+def specimen(k):
+    import random
+    rnd = random.Random(1009 + k * 31)
+    rock, way = k % 12, (k + k // 12) % 4
+    broken = way in (1, 3)
+    fresh(PIC_W, PIC_H, transparent=False)
+    sc = bpy.context.scene
+    sc.view_settings.exposure = -1.35
+    # the sheet it lies on
+    bpy.ops.mesh.primitive_plane_add(size=3)
+    sheet_ob = bpy.context.active_object
+    pm, pnt, pb = principled("sheet")
+    pv = mapping(pnt, "Object", (6.0, 6.0 * 2048 / 1201, 6.0))
+    pc = img(pnt, "Paper001_2K-JPG_Color.jpg"); pn = img(pnt, "Paper001_2K-JPG_NormalGL.jpg", "Non-Color")
+    for t in (pc, pn):
+        pnt.links.new(pv, t.inputs["Vector"])
+    hs = pnt.nodes.new("ShaderNodeHueSaturation"); hs.inputs["Saturation"].default_value = 0.1
+    pnt.links.new(pc.outputs["Color"], hs.inputs["Color"])
+    tn = pnt.nodes.new("ShaderNodeMix"); tn.data_type = "RGBA"; tn.blend_type = "MULTIPLY"; tn.inputs["Factor"].default_value = 1.0
+    pnt.links.new(hs.outputs["Color"], tn.inputs["A"]); tn.inputs["B"].default_value = (*srgb(SHEETS[(k * 5 + 1) % 4]), 1)
+    pnt.links.new(tn.outputs["Result"], pb.inputs["Base Color"]); pb.inputs["Roughness"].default_value = 0.9
+    nm = pnt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = 0.5
+    pnt.links.new(pn.outputs["Color"], nm.inputs["Color"]); pnt.links.new(nm.outputs["Normal"], pb.inputs["Normal"])
+    sheet_ob.data.materials.append(pm)
+    # the core: one length, or two or three pieces with their broken ends a little apart
+    R = 0.026
+    mat = core_mat(rock, 2.4 if way == 2 else 3.6)
+    if way == 0:
+        runs = [([0.21], 0.0)]
+    elif way == 1:
+        runs = [([rnd.uniform(0.06, 0.1) for _ in range(rnd.choice((2, 3)))], 0.0)]
+    elif way == 2:
+        runs = [([0.34], 0.0)]
+    else:
+        runs = [([rnd.uniform(0.07, 0.12), rnd.uniform(0.05, 0.09)], -1.3 * R), ([0.2], 1.3 * R)]
+    yaw0 = math.radians(rnd.choice((-1, 1)) * rnd.uniform(16, 24) if way == 2 else rnd.uniform(-8, 8))
+    for lengths, off in runs:
+      total = sum(lengths) + 0.012 * (len(lengths) - 1)
+      x = -total / 2
+      for i, L in enumerate(lengths):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=R, depth=L)
+        ob = bpy.context.active_object
+        ob.rotation_euler = (0, math.radians(90), 0)
+        bpy.ops.object.transform_apply(rotation=True)
+        bv = ob.modifiers.new("bevel", "BEVEL"); bv.width = 0.0012; bv.segments = 3
+        for p in ob.data.polygons:
+            p.use_smooth = True
+        ob.data.materials.append(mat)
+        cx = x + L / 2
+        yaw = yaw0 + (math.radians(rnd.uniform(-5, 5)) if broken else 0)
+        jog = rnd.uniform(-0.004, 0.004) if broken else 0
+        ob.location = (cx * math.cos(yaw0) - (off + jog) * math.sin(yaw0), cx * math.sin(yaw0) + (off + jog) * math.cos(yaw0), R)
+        ob.rotation_euler = (math.radians(rnd.uniform(0, 360)), 0, yaw)   # rolled to a different face
+        x += L + 0.012
+    # soft daylight from the upper left, a weaker sun for a definite shadow
+    a = bpy.data.lights.new("soft", "AREA"); a.shape = "DISK"; a.size = 1.2; a.energy = 170; a.color = (1.0, 0.98, 0.95)
+    ao = link(bpy.data.objects.new("soft", a)); ao.location = (-0.9, 0.7, 1.4)
+    ao.rotation_euler = (Vector((0, 0, 0)) - ao.location).to_track_quat("-Z", "Y").to_euler()
+    s = bpy.data.lights.new("sun", "SUN"); s.energy = 1.2; s.angle = math.radians(3); s.color = (1.0, 0.96, 0.9)
+    so = link(bpy.data.objects.new("sun", s))
+    so.rotation_euler = Vector((0.55 + rnd.uniform(-0.15, 0.15), -0.5, -0.7)).normalized().to_track_quat("-Z", "Y").to_euler()
+    sc.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.3
+    # a camera above and in front, looking down at about fifty degrees
+    cd = bpy.data.cameras.new("cam"); cd.lens = 85; cd.sensor_fit = "HORIZONTAL"; cd.sensor_width = 36
+    cam = link(bpy.data.objects.new("cam", cd)); sc.camera = cam
+    tilt = math.radians(rnd.uniform(44, 54))
+    dist = {0: 0.7, 1: 0.7, 2: 0.86, 3: 0.98}[way]
+    cam.location = (0, -dist * math.cos(tilt), dist * math.sin(tilt) + R)
+    cam.rotation_euler = (Vector((0, 0, R)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    render(os.path.join(OUT, f"specimen-{k:02d}.png"))
+
+
 frames()
 for part in PARTS:
     if part == "ledge":
@@ -536,9 +650,11 @@ for part in PARTS:
     elif part == "card":
         for kind in ("research", "question", "thought"):
             card(kind)
-    elif part == "face":
-        for kind in ("research", "question", "thought"):
-            card(kind, face=True)
+    elif part == "blank":
+        card(None, blank=True)
+    elif part == "specimen":
+        for k in [int(x) for x in os.environ.get("ARCHIVE_ONLY", "").split(",") if x] or range(SPECIMENS):
+            specimen(k)
     elif part == "layer":
         for k in [int(x) for x in os.environ.get("ARCHIVE_ONLY", "").split(",") if x] or range(len(LAYERS)):
             layer(k)

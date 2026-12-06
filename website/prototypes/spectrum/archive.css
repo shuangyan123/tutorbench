@@ -76,9 +76,32 @@
 .ax-pc { position: relative; z-index: 1; flex: none; width: 266.4px; height: 189px; scroll-snap-align: center; }
 .ax-pc a { position: relative; display: block; width: 100%; height: 100%; color: #2a2d3b; transform: rotate(var(--t, 0deg)); transition: transform .5s cubic-bezier(.3, .7, .2, 1); -webkit-user-drag: none; user-select: none; }
 .ax-pc a::before { content: ""; position: absolute; z-index: -1; left: -19.8px; top: -16.56px; width: 324px; height: 216px; background: 0 0 / 100% 100% no-repeat; }
-.ax-pc.k-research a::before { background-image: url(assets/archive/parts/card-research.webp); }
-.ax-pc.k-question a::before { background-image: url(assets/archive/parts/card-question.webp); }
-.ax-pc.k-thought a::before { background-image: url(assets/archive/parts/card-thought.webp); }
+.ax-pc a::before { background-image: var(--pic); }
+/* the 24 picture sides (render/archive_parts.py specimen, printed by archive_webp.py) */
+.p-00 { --pic: url(assets/archive/parts/card-pic-00.webp); --pic-bare: url(assets/archive/parts/card-pic-00-bare.webp); }
+.p-01 { --pic: url(assets/archive/parts/card-pic-01.webp); --pic-bare: url(assets/archive/parts/card-pic-01-bare.webp); }
+.p-02 { --pic: url(assets/archive/parts/card-pic-02.webp); --pic-bare: url(assets/archive/parts/card-pic-02-bare.webp); }
+.p-03 { --pic: url(assets/archive/parts/card-pic-03.webp); --pic-bare: url(assets/archive/parts/card-pic-03-bare.webp); }
+.p-04 { --pic: url(assets/archive/parts/card-pic-04.webp); --pic-bare: url(assets/archive/parts/card-pic-04-bare.webp); }
+.p-05 { --pic: url(assets/archive/parts/card-pic-05.webp); --pic-bare: url(assets/archive/parts/card-pic-05-bare.webp); }
+.p-06 { --pic: url(assets/archive/parts/card-pic-06.webp); --pic-bare: url(assets/archive/parts/card-pic-06-bare.webp); }
+.p-07 { --pic: url(assets/archive/parts/card-pic-07.webp); --pic-bare: url(assets/archive/parts/card-pic-07-bare.webp); }
+.p-08 { --pic: url(assets/archive/parts/card-pic-08.webp); --pic-bare: url(assets/archive/parts/card-pic-08-bare.webp); }
+.p-09 { --pic: url(assets/archive/parts/card-pic-09.webp); --pic-bare: url(assets/archive/parts/card-pic-09-bare.webp); }
+.p-10 { --pic: url(assets/archive/parts/card-pic-10.webp); --pic-bare: url(assets/archive/parts/card-pic-10-bare.webp); }
+.p-11 { --pic: url(assets/archive/parts/card-pic-11.webp); --pic-bare: url(assets/archive/parts/card-pic-11-bare.webp); }
+.p-12 { --pic: url(assets/archive/parts/card-pic-12.webp); --pic-bare: url(assets/archive/parts/card-pic-12-bare.webp); }
+.p-13 { --pic: url(assets/archive/parts/card-pic-13.webp); --pic-bare: url(assets/archive/parts/card-pic-13-bare.webp); }
+.p-14 { --pic: url(assets/archive/parts/card-pic-14.webp); --pic-bare: url(assets/archive/parts/card-pic-14-bare.webp); }
+.p-15 { --pic: url(assets/archive/parts/card-pic-15.webp); --pic-bare: url(assets/archive/parts/card-pic-15-bare.webp); }
+.p-16 { --pic: url(assets/archive/parts/card-pic-16.webp); --pic-bare: url(assets/archive/parts/card-pic-16-bare.webp); }
+.p-17 { --pic: url(assets/archive/parts/card-pic-17.webp); --pic-bare: url(assets/archive/parts/card-pic-17-bare.webp); }
+.p-18 { --pic: url(assets/archive/parts/card-pic-18.webp); --pic-bare: url(assets/archive/parts/card-pic-18-bare.webp); }
+.p-19 { --pic: url(assets/archive/parts/card-pic-19.webp); --pic-bare: url(assets/archive/parts/card-pic-19-bare.webp); }
+.p-20 { --pic: url(assets/archive/parts/card-pic-20.webp); --pic-bare: url(assets/archive/parts/card-pic-20-bare.webp); }
+.p-21 { --pic: url(assets/archive/parts/card-pic-21.webp); --pic-bare: url(assets/archive/parts/card-pic-21-bare.webp); }
+.p-22 { --pic: url(assets/archive/parts/card-pic-22.webp); --pic-bare: url(assets/archive/parts/card-pic-22-bare.webp); }
+.p-23 { --pic: url(assets/archive/parts/card-pic-23.webp); --pic-bare: url(assets/archive/parts/card-pic-23-bare.webp); }
 /* the ring the shelf opens with (archive.js): copies of the cards fly from it to their places, then the
    real cards take over. In the air a card has no shadow (-bare), and its picture side (face-) shows */
 .ax-unfold.fold { height: calc(var(--stage-h, 0px) + 120vh); }   /* sticky keeps to the content box: a height, not padding */
@@ -88,21 +111,16 @@
 .ax-fly > div { position: absolute; inset: 0; perspective: 1500px; transform-style: preserve-3d; }   /* the mask flattens .ax-fly, so the 3D space is inside it */
 .ax-fc { position: absolute; left: 0; top: 0; width: 266.4px; height: 189px; transform-style: preserve-3d; will-change: transform; color: #2a2d3b; }
 .ax-fc > span { position: absolute; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
-.ax-fc .sh, .ax-fc .bk, .ax-fc .fr::before { left: -19.8px; top: -16.56px; width: 324px; height: 216px; background: 0 0 / 100% 100% no-repeat; }
-.ax-fc .sh { opacity: 0; }
-.ax-fc .fr { inset: 0; }
-.ax-fc .fr::before { content: ""; position: absolute; }
-.ax-fc .bk { transform-origin: 153px 111.06px; transform: rotateY(180deg); }
-.ax-fc .ax-pc-msg, .ax-fc .ax-pc-to, .ax-fc .ax-pc-pm { mix-blend-mode: normal; }
-.ax-fc.k-research .sh { background-image: url(assets/archive/parts/card-research.webp); }
-.ax-fc.k-question .sh { background-image: url(assets/archive/parts/card-question.webp); }
-.ax-fc.k-thought .sh { background-image: url(assets/archive/parts/card-thought.webp); }
-.ax-fc.k-research .fr::before { background-image: url(assets/archive/parts/card-research-bare.webp); }
-.ax-fc.k-question .fr::before { background-image: url(assets/archive/parts/card-question-bare.webp); }
-.ax-fc.k-thought .fr::before { background-image: url(assets/archive/parts/card-thought-bare.webp); }
-.ax-fc.k-research .bk { background-image: url(assets/archive/parts/face-research.webp); }
-.ax-fc.k-question .bk { background-image: url(assets/archive/parts/face-question.webp); }
-.ax-fc.k-thought .bk { background-image: url(assets/archive/parts/face-thought.webp); }
+.ax-fc .sh, .ax-fc .fr::before, .ax-fc .bk::before { left: -19.8px; top: -16.56px; width: 324px; height: 216px; background: 0 0 / 100% 100% no-repeat; }
+.ax-fc .sh { opacity: 0; background-image: var(--pic); }
+.ax-fc .fr, .ax-fc .bk { inset: 0; }
+.ax-fc .fr::before, .ax-fc .bk::before { content: ""; position: absolute; }
+.ax-fc .fr::before { background-image: var(--pic-bare); }
+.ax-fc .bk { transform: rotateY(180deg); }
+.ax-fc .ax-pc-cap, .ax-fc .ax-pc-msg, .ax-fc .ax-pc-to, .ax-fc .ax-pc-pm { mix-blend-mode: normal; }
+.ax-fc.k-research .bk::before { background-image: url(assets/archive/parts/card-research-bare.webp); }
+.ax-fc.k-question .bk::before { background-image: url(assets/archive/parts/card-question-bare.webp); }
+.ax-fc.k-thought .bk::before { background-image: url(assets/archive/parts/card-thought-bare.webp); }
 .ax-fly-lip { position: absolute; margin-top: 125.44px; height: 129.5px; transform: translateZ(1px); background: url(assets/archive/parts/lip.webp) 0 0 / 1080px 129.5px repeat-x; }
 .ax-pc a:hover { transform: translateY(-4px) rotate(var(--t, 0deg)); }
 .ax-pc.on { z-index: 2; }
@@ -110,6 +128,11 @@
 .ax-pc a:focus-visible { outline: none; }
 .ax-pc a:focus-visible::after { content: ""; position: absolute; inset: -4px; border: 1.5px solid var(--lead); border-radius: 3px; }
 /* the printing: set on the card's own grid, as fractions of 148 x 105 mm, and laid on the paper */
+/* the picture side's caption, printed in the band under the picture */
+.ax-pc-cap { position: absolute; left: 10.5px; right: 10.5px; top: 117px; display: flex; flex-direction: column; gap: 4px; mix-blend-mode: multiply; }
+.ax-pc-cap .ax-pc-t { -webkit-line-clamp: 2; font-size: 12.5px; line-height: 1.3; }
+:root[data-lang="zh"] .ax-pc-cap .ax-pc-t { -webkit-line-clamp: 2; font-size: 12px; line-height: 1.55; }
+.ax-pc .ax-pc-back { display: none; }
 .ax-pc-msg, .ax-pc-to, .ax-pc-pm { position: absolute; mix-blend-mode: multiply; }
 .ax-pc-msg { left: 14.6px; top: 17px; width: 124px; display: flex; flex-direction: column; gap: 7px; }
 .ax-pc-id { font: 500 8.5px/1.2 var(--f-mono); letter-spacing: .14em; color: #6a6c7a; }

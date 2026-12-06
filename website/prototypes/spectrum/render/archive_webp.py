@@ -2,7 +2,8 @@
 #   ledge.png      crop the bleed off both ends (so the strip repeats without a seam), lighten its shadow,
 #                  and drop the faint shading the renderer leaves on the wall above it
 #   card-*.png     lighten the card's shadow on the wall to match; and card-*-bare.webp without any shadow
-#   face-*.png     the picture sides, without shadow: the ring of cards that opens the shelf is in the air
+#   specimen-NN.png  printed on card-blank.png's face (multiplied, so the paper's grain and light stay) as each
+#                  card's picture side: card-pic-NN.webp, and card-pic-NN-bare.webp without shadow for the air
 #   layer-*.png    straight conversion
 #   marker.png     lifted towards white: the ash bed must read paler than every rock, chalk included
 #
@@ -53,19 +54,49 @@ if os.path.exists(os.path.join(OUT, "ledge.png")):
     lp = np.array(Image.open(os.path.join(OUT, "lip.png")).convert("RGBA"))[:, b:b + round(fr["ledge"]["w"] * 2)].copy()
     save(lp[: solid[-1] + 2], "lip.webp", 84)      # nothing below the wood
 
-for p in sorted(glob.glob(os.path.join(OUT, "card-*.png"))):
-    a, shadow = soften(np.array(Image.open(p).convert("RGBA")))
+
+def bare(a):
+    a = a.copy()
+    a[..., 3][(a[..., :3].max(axis=2) < 20) & (a[..., 3] < 250)] = 0      # the card alone, in the air
+    return a
+
+
+def feather(a, shadow):
     h, w = a.shape[:2]
     xs, ys = np.arange(w)[None, :] + np.zeros((h, 1)), np.arange(h)[:, None] + np.zeros((1, w))
     edge = np.minimum(np.minimum(xs, w - 1 - xs), ys) / 24      # fade out towards the left, right and top
     al = a[..., 3].astype(np.float32); al[shadow] *= np.clip(edge, 0, 1)[shadow]; a[..., 3] = al.astype(np.uint8)
-    save(a, os.path.basename(p)[:-4] + ".webp", 86)
+    return a
 
-for p in sorted(glob.glob(os.path.join(OUT, "card-*.png")) + glob.glob(os.path.join(OUT, "face-*.png"))):
-    a = np.array(Image.open(p).convert("RGBA"))
-    a[..., 3][(a[..., :3].max(axis=2) < 20) & (a[..., 3] < 250)] = 0      # the card alone, in the air
-    name = os.path.basename(p)[:-4]
-    save(a, (name + "-bare" if name.startswith("card-") else name) + ".webp", 86)
+
+for kind in ("research", "question", "thought"):       # the written sides
+    p = os.path.join(OUT, f"card-{kind}.png")
+    if os.path.exists(p):
+        raw = np.array(Image.open(p).convert("RGBA"))
+        save(bare(raw), f"card-{kind}-bare.webp", 86)
+        a, shadow = soften(raw)
+        save(feather(a, shadow), f"card-{kind}.webp", 86)
+
+# the picture sides: a 5 mm border, the picture, and below it the band the page prints the caption in
+PIC = (9.0, 9.0, 248.4, 100.0)        # CSS px within the card's face (archive.css .ax-pc-cap sits below)
+blank_p = os.path.join(OUT, "card-blank.png")
+if os.path.exists(blank_p):
+    blank = np.array(Image.open(blank_p).convert("RGBA"))
+    fx, fy = fr["card_face"]["left"] * 2, fr["card_face"]["top"] * 2
+    x0, y0 = round(fx + PIC[0] * 2), round(fy + PIC[1] * 2)
+    pw, ph = round(PIC[2] * 2), round(PIC[3] * 2)
+    paper = blank[y0:y0 + ph, x0:x0 + pw, :3].astype(np.float32)
+    grain = paper / paper.reshape(-1, 3).mean(axis=0)               # the card's own light and grain
+    for p in sorted(glob.glob(os.path.join(OUT, "specimen-*.png"))):
+        k = os.path.basename(p)[9:11]
+        pic = Image.open(p).convert("RGB")
+        W0, H0 = pic.size; ch = round(W0 * ph / pw)                   # crop to the window's proportions
+        pic = pic.crop((0, (H0 - ch) // 2, W0, (H0 - ch) // 2 + ch)).resize((pw, ph), Image.LANCZOS)
+        a = blank.copy()
+        a[y0:y0 + ph, x0:x0 + pw, :3] = np.clip(np.asarray(pic, np.float32) * grain * 0.97, 0, 255).astype(np.uint8)
+        save(bare(a), f"card-pic-{k}-bare.webp", 86)
+        a, shadow = soften(a)
+        save(feather(a, shadow), f"card-pic-{k}.webp", 86)
 
 for p in sorted(glob.glob(os.path.join(OUT, "layer-*.png"))):
     save(np.array(Image.open(p).convert("RGBA")), os.path.basename(p)[:-4] + ".webp", 80)

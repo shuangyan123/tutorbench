@@ -175,11 +175,11 @@
       fly.setAttribute("aria-hidden", "true");
       air = document.createElement("div");
       fly.appendChild(air);
-      flyers = pcs.map(function (pc, i) {
-        var kind = (pc.className.match(/k-(\w+)/) || [])[1];
-        var c = document.createElement("div");
-        c.className = "ax-fc k-" + kind;
-        c.innerHTML = '<span class="sh"></span><span class="fr">' + links[i].innerHTML + '</span><span class="bk"></span>';
+      flyers = pcs.map(function (pc) {
+        var c = document.createElement("div");      // a copy: the picture side in front, the written side behind
+        c.className = pc.className.replace("ax-pc", "ax-fc");
+        var cap = pc.querySelector(".ax-pc-cap"), back = pc.querySelector(".ax-pc-back");
+        c.innerHTML = '<span class="sh"></span><span class="fr">' + (cap ? cap.outerHTML : "") + '</span><span class="bk">' + (back ? back.innerHTML : "") + "</span>";
         air.appendChild(c);
         return c;
       });

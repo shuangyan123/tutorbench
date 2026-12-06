@@ -183,19 +183,25 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
   const feature = byType("research").slice().sort((a, b) => lastWorked(b).localeCompare(lastWorked(a)) || a.id.localeCompare(b.id))[0];
   const featureBlocks = feature?.sections.flatMap((s) => s.blocks) ?? [];
   const featureFig = featureBlocks.find((b) => b.kind === "figure") ?? featureBlocks.find((b) => b.kind === "bounds");
-  // the shelf: postcards standing on an oak picture ledge, grouped by subject. Each record is a postcard
-  // seen from its written side: number and title as the message, kind and shelf on the address lines,
-  // the date it was issued inside the postmark. The card, its stamp (one stone per kind of record) and
+  // the shelf: postcards standing on an oak picture ledge, grouped by subject. Each record is a picture
+  // postcard, its number and title printed under the picture; its written side (kind and shelf on the
+  // address lines, the date it was issued inside the postmark) shows only as the cards turn in the ring. The card, its stamp (one stone per kind of record) and
   // the ledge are renders (render/archive_parts.py); the page prints the words. Slide along it; the card
   // at the middle is lifted out and its details shown. Without the script the cards are plain links.
   const TYPES = Object.keys(A.ARCHIVE_RECORD_TYPES);
   const bays = Object.entries(A.ARCHIVE_SHELVES).map(([key, s]) => ({ key, s, on: records.filter((r) => r.shelves[0] === key).sort((a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type) || a.id.localeCompare(b.id)) })).filter((b) => b.on.length > 0);
   const onShelf = bays.flatMap((b) => b.on.map((r) => ({ r, s: b.s })));
+  // every card shows its own picture: one of 24 drill cores (render/archive_parts.py `specimen`), chosen
+  // from the record's own number so it never changes as records are added, and so that the first records
+  // of each kind all differ
+  const PICTURES = 24;
+  const PIC_FROM = { research: 0, question: 8, thought: 18 };
   const postcard = (r, s) => {
     const n = Number(r.id.slice(-3));
     const tilt = ((((n * 37) % 9) - 4) * 0.16).toFixed(2);   // no two neighbours stand quite alike
     const [y, m, d] = r.issued.split("-");
-    return `<li class="ax-pc k-${r.type}" style="--t:${tilt}deg"><a href="${recordHref(from, r.id)}" data-id="${r.id}"><span class="ax-pc-msg"><span class="ax-pc-id">${r.id}</span><span class="ax-pc-t">${k.I(r.title)}</span></span><span class="ax-pc-to"><span>${k.V(A.ARCHIVE_RECORD_TYPES[r.type].label)}</span><span>${k.V(s.label)}</span></span><span class="ax-pc-pm" aria-hidden="true">${y}<br>${m}·${d}</span></a></li>`;
+    const pic = String((n * 7 + PIC_FROM[r.type]) % PICTURES).padStart(2, "0");
+    return `<li class="ax-pc k-${r.type} p-${pic}" style="--t:${tilt}deg"><a href="${recordHref(from, r.id)}" data-id="${r.id}"><span class="ax-pc-cap"><span class="ax-pc-id">${r.id}</span><span class="ax-pc-t">${k.I(r.title)}</span></span><span class="ax-pc-back" aria-hidden="true"><span class="ax-pc-msg"><span class="ax-pc-id">${r.id}</span><span class="ax-pc-t">${k.I(r.title)}</span></span><span class="ax-pc-to"><span>${k.V(A.ARCHIVE_RECORD_TYPES[r.type].label)}</span><span>${k.V(s.label)}</span></span><span class="ax-pc-pm">${y}<br>${m}·${d}</span></span></a></li>`;
   };
   const card = ({ r, s }) => `<article class="ax-card" data-for="${r.id}" hidden><p class="k"><span class="id">${r.id}</span><span>${k.V(A.ARCHIVE_RECORD_TYPES[r.type].label)}</span><span>${k.V(s.label)}</span>${stamp(r)}</p><h3><a href="${recordHref(from, r.id)}">${k.I(r.title)}</a></h3><p class="w">${k.I(r.line)}</p><a class="ax-more" href="${recordHref(from, r.id)}">${bi("Read the record", "阅读这条档案")} →</a></article>`;
   // the shelves as an index in large type beside the card that is out: the shelf it stands on is

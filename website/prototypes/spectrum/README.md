@@ -309,29 +309,32 @@ fonts (`tools/build-fonts.py`) and the route counts in `tests/blog-pages.test.ts
   questions, principles, strata newest first, latest entries. Direction B, "the register", for
   `/archive/all/`: the whole catalogue first, searchable and filterable (`archive.js`), statuses in
   columns. Smoky quartz (`#5b4535`) leads; ink hairlines, no pills, no cards.
-- The shelf: each record is a postcard leaning on an oak ledge, one bay per shelf, slid sideways
-  (scroll-snap, drag, arrows); a click lifts a card, a second click opens it. Beside the card that
-  is out, the shelves are listed in large type (`.ax-idx`): its shelf carries an arrow, the others
-  recede, and choosing one slides the ledge to that shelf's first card. The text on the cards is
-  real HTML laid on the rendered card (`.ax-pc-*`, multiply). On wide screens, unless reduced motion
+- The shelf: each record is a picture postcard leaning on an oak ledge, one bay per shelf, slid
+  sideways (scroll-snap, drag, arrows); a click lifts a card, a second click opens it. Every card
+  has its own picture, one of 24 drill cores (`card-pic-NN.webp`: twelve rocks, each laid out two of
+  four ways, on four pale sheets), picked from the record's kind and number (`PIC_FROM` in
+  `build-archive.mjs`) so it never changes as records are added; the number and title are real HTML
+  printed in the band under the picture (`.ax-pc-cap`, multiply). Beside the card that is out, the
+  shelves are listed in large type (`.ax-idx`): its shelf carries an arrow, the others recede, and
+  choosing one slides the ledge to that shelf's first card. On wide screens, unless reduced motion
   is asked for, the shelf opens folded (`.ax-unfold`, `archive.js`): copies of the cards stand in a
-  ring like a rotary card file, picture sides (`face-<type>.webp`) and written sides alternating as
-  it turns with the scroll; while the stage holds (sticky for 120vh) they fly out one by one, the
-  far ones first and the middle one last, and each real card takes over as its copy lands. In the
-  air a card has no shadow (`card-<type>-bare.webp`); its shadow comes in as it lands, and a copy of
-  the lip keeps the landing behind it. Scrolling back folds them up again. Phones and reduced motion
-  get the cards standing. Parts in `assets/archive/parts/`: `ledge.webp` (repeats), `lip.webp` (the
-  ledge's front lip, drawn over the cards' feet), `card-<type>.webp` (one stamp per record type),
-  with `face-<type>.webp` and `card-<type>-bare.webp` for the ring. Every size in `archive.css`
-  comes from `frames.json` at 1800 px/m.
+  ring like a rotary card file, picture sides and written sides (`card-<type>.webp`: stamp, postmark
+  with the date, address lines) alternating as it turns with the scroll; while the stage holds
+  (sticky for 120vh) they fly out one by one, the far ones first and the middle one last, and each
+  real card takes over as its copy lands. In the air a card has no shadow (`-bare.webp`); its shadow
+  comes in as it lands, and a copy of the lip keeps the landing behind it. Scrolling back folds them
+  up again. Phones and reduced motion get the cards standing. The ledge: `ledge.webp` (repeats) and
+  `lip.webp` (its front lip, drawn over the cards' feet). Every size in `archive.css` comes from
+  `frames.json` at 1800 px/m.
 - The strata: one rock per month, twelve rocks (`layer-0..11.webp`), so a year never repeats one;
   where the year changes, a thin pale ash bed (`marker.webp`) carries the year, and each older year
   is a little darker (`--yr`). The column grows with the months; nothing has to be re-rendered.
 - Rendering (repo docs only, never on a page): `render/archive_prep.py TEX_DIR` makes the stamps,
   print, postmark and rock detail maps from CC0 textures (Poly Haven rocks and white oak veneer,
   ambientCG Paper001; the list is in the script); `render/archive_parts.py OUT SPP TEX_DIR` renders
-  ledge, lip, cards, layers and the marker; `render/archive_webp.py OUT assets/archive/parts`
-  crops, softens the shadows and writes the WebP files. The textures are not committed.
+  ledge, lip, the written sides, a blank card, the layers, the marker and the 24 core pictures (from
+  the layers, so after them); `render/archive_webp.py OUT assets/archive/parts` crops, softens the
+  shadows, prints each picture on the blank card and writes the WebP files. The textures are not committed.
 - The four statuses (research, evidence with its basis, engineering, standing) always appear
   separately; one never stands in for another.
 - Open questions are entries on `/archive/questions/` (`#question-001`, opened by a link to them);
