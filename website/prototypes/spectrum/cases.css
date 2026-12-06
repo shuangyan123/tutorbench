@@ -202,7 +202,7 @@
 .hm-stats dd:not(.sub) { order: -1; margin: 0; font-family: var(--f-display); font-size: clamp(48px, 5vw, 72px); line-height: .9; color: var(--ink); }
 .hm-stats dt { font-family: var(--f-ui); font-size: 14px; color: var(--ink); }
 .hm-stats dd.sub { margin: 0; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); line-height: 1.5; }
-.hm-body { display: grid; gap: clamp(48px, 6vw, 88px); padding-block: clamp(36px, 5vw, 64px) clamp(48px, 6vw, 88px); position: relative; }
+.hm-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(48px, 6vw, 88px); padding-block: clamp(36px, 5vw, 64px) clamp(48px, 6vw, 88px); position: relative; }
 .hm-body::before { content: ""; position: absolute; top: 0; height: 1px; background: var(--ink); left: max(var(--gutter), env(safe-area-inset-left, 0px)); right: max(var(--gutter), env(safe-area-inset-right, 0px)); }
 .hm-empty { max-width: 46em; }
 .hm-wrap { width: 100%; }
@@ -287,7 +287,7 @@
 .bx-ver { color: var(--ink-3); line-height: 1.7; }
 .bx-dists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(22px, 3vw, 44px); }
 .bx-dist { min-width: 0; padding: 18px 0 20px; border-top: 1px solid var(--ink); }
-.bx-dist h3 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: 24px; color: var(--ink); }
+.bx-dist h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 12px; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: 24px; color: var(--ink); }
 .bx-dist h3 > span { flex: 1; }
 .bx-dist h3 b { font-weight: inherit; font-size: 30px; color: var(--lead-deep); }
 .bx-dist h3 small { font-family: var(--f-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
@@ -327,3 +327,18 @@
 :root[data-lang="zh"] .bx-entries b { font-size: clamp(20px, 1.8vw, 24px); line-height: 1.35; }
 :root[data-lang="zh"] .bx-dist h3 { font-size: 19px; }
 :root[data-lang="zh"] .bx-copy { line-height: 1.8; }
+
+/* hit areas (spectrum.css): at least 24px, nothing moves */
+.cd-crumbs a { padding-block: 5px; margin-block: -5px; }
+.cd-twin a { padding-top: 6px; margin-top: -6px; }
+.hm-matrix tbody th a { padding-block: 4px; }
+.bx-dist summary, .bx-more > summary { padding-block: 4px; margin-block: -4px; }
+.bx-more[open] > summary { margin-bottom: 4px; }
+.cx-clear { padding-block: 7px; margin-block: -7px; }
+.cx-opt { min-height: 26px; }
+
+/* phones: no small label under 11px (the desktop sizes stay as they are) */
+@media (max-width: 640px) {
+  .cx-subj, .cx-meta, .cd-facts dt, .cd-profile dt, .hm-stats dd.sub, .hm-matrix thead th, .hm-matrix td small,
+  .bx-facts dd.sub, .bx-matrix thead th, .bx-reserved, .bx-dist h3 small, .bx-den { font-size: 11px; }
+}

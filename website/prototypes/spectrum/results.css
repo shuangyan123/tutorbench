@@ -104,8 +104,8 @@
 .rs-panels section { min-width: 0; }
 .rs-panels .kicker { margin: 0 0 6px; }
 .rs-panels ul { list-style: none; margin: 0; padding: 0; }
-.rs-panels li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--hair); font-family: var(--f-ui); font-size: 13.5px; color: var(--ink-2); }
-.rs-panels li b { font-weight: 400; color: var(--ink-3); white-space: nowrap; }
+.rs-panels li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; overflow-wrap: break-word; padding: 7px 0; border-bottom: 1px solid var(--hair); font-family: var(--f-ui); font-size: 13.5px; color: var(--ink-2); }
+.rs-panels li b { min-width: 0; font-weight: 400; color: var(--ink-3); }
 .rs-panels code { font-family: var(--f-mono); font-size: 12px; color: var(--ink); }
 
 .rs-interp { display: grid; gap: 12px; justify-items: start; padding-top: 4px; }
@@ -250,3 +250,11 @@
 :root[data-lang="zh"] .rs-quote, :root[data-lang="zh"] .md-motto { font-size: clamp(24px, 2.4vw, 34px); }
 :root[data-lang="zh"] .md-card p:not(.kicker) { font-size: 19px; line-height: 1.5; }
 :root[data-lang="zh"] .rs-empty p, :root[data-lang="zh"] .rs-guide li > span, :root[data-lang="zh"] .md-empty p:not(.kicker), :root[data-lang="zh"] .md-checks li, :root[data-lang="zh"] .rs-interp > p:not(.kicker):not(.rs-quote) { line-height: 1.8; }
+
+/* hit areas (spectrum.css): at least 24px, nothing moves */
+.tr-tabs a { padding-block: 5px; margin-block: -5px; }
+
+/* phones: no small label under 11px (the desktop sizes stay as they are) */
+@media (max-width: 640px) {
+  .rs-chip, .rs-table thead th, .rs-swipe, .rs-overall dt, .md-tools-note, .tr-stats dd.sub, .tr-chain small { font-size: 11px; }
+}

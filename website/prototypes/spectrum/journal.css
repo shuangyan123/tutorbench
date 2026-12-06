@@ -677,3 +677,12 @@ a.issue:hover { color: var(--lead-deep); }
   .sa-top, .sa-base, .sa-note-top, .sa-note-base { grid-column: 1; grid-row: auto; }
   .sa-note-top { margin-bottom: 6px; }
 }
+
+/* hit areas (spectrum.css): at least 24px, nothing moves */
+.jx-links a { padding-top: 4px; margin-top: -4px; }
+.essay-nav .all { padding-block: 5px; margin-block: -5px; }
+
+/* phones: no small label under 11px (the desktop sizes stay as they are) */
+@media (max-width: 640px) {
+  .studies .s-k, .am-k, .ps-tag, .ro-k, .sa-k, .qd-k { font-size: 11px; }
+}

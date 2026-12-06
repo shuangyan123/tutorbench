@@ -40,11 +40,25 @@
     if (!at) return place.id ? 0 : Math.round(place.f * root.scrollHeight);
     return Math.max(0, Math.round(at.top + Math.min(1, Math.max(0, place.f)) * (nextTop(list, at.top) - at.top)));
   }
+  // The home page lays out the sections below its cover only as they come near the screen
+  // (spectrum.css), and until then each stands in at a guessed height, so a #anchor or a remembered
+  // place lower down would land a screen or more away. Before going to one, lay them all out.
+  var lazySecs = document.querySelector(".hero ~ .sec");
+  function layOutAll() { if (lazySecs) root.classList.add("sec-all"); }
+  function samePage(a) { return a.pathname.replace(/index\.html$/, "") === location.pathname.replace(/index\.html$/, ""); }
+  if (lazySecs) {
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("a[href*='#']");
+      if (a && a.origin === location.origin && samePage(a) && a.hash.length > 1) layOutAll();
+    }, true);
+    window.addEventListener("hashchange", layOutAll);
+  }
   (function () {
     var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
     var place = null;
     try { place = JSON.parse(window.sessionStorage.getItem(PLACE) || "null"); window.sessionStorage.removeItem(PLACE); } catch { /* storage is optional */ }
     if (place && place.path !== location.pathname) place = null;
+    if (place || (location.hash && location.hash.length > 1)) layOutAll();
     if (nav && nav.type === "back_forward") return;
     var touched = false;   // once the reader scrolls, leave the page where they put it
     ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (t) { window.addEventListener(t, function () { touched = true; }, { once: true, passive: true }); });
@@ -106,6 +120,60 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !menu.hidden) set(false, true); });
     document.addEventListener("click", function (e) { if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) set(false); });
     menu.addEventListener("click", function (e) { if (e.target.closest("a")) set(false); });
+    // Tab past the last link (or back before the first) closes the menu, so focus never moves on
+    // to the page hidden under it
+    menu.addEventListener("focusout", function (e) {
+      var to = e.relatedTarget;
+      if (!menu.hidden && to && !menu.contains(to) && !btn.contains(to)) set(false);
+    });
+  })();
+
+  /* ------------------------------------------------------------ 0b' the bar folds when it is full
+     Under 1100px the bar's links live only in the menu (spectrum.css). Wider than that they can still
+     run out of room, when the reader sets a larger text size; then they fold into the menu too,
+     instead of pushing Run off the screen. */
+  (function () {
+    var bar = document.querySelector("[data-bar]");
+    var nav = bar && bar.querySelector(".nav");
+    var mark = bar && bar.querySelector(".wordmark");
+    var end = bar && bar.querySelector(".bar-end");
+    if (!nav || !mark || !end || !window.ResizeObserver) return;
+    function fit() {
+      bar.removeAttribute("data-fold");
+      if (window.getComputedStyle(nav).display === "none") return;
+      var cs = window.getComputedStyle(bar);
+      var room = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      var side = Math.max(mark.getBoundingClientRect().width, end.getBoundingClientRect().width) + 24;
+      if (nav.scrollWidth + 2 * side > room) bar.setAttribute("data-fold", "");
+    }
+    var ro = new window.ResizeObserver(fit);
+    ro.observe(bar);
+    ro.observe(end);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  })();
+
+  /* ------------------------------------------------------------ 0b'' boxes that scroll sideways
+     A table or code block wider than its box scrolls inside it. Mark the ones that really do
+     (data-scrolls, and data-more while there is more to the right) and show a "swipe" hint only
+     for those. */
+  (function () {
+    var boxes = document.querySelectorAll(".tbl-wrap, pre");
+    if (!boxes.length || !window.ResizeObserver) return;
+    function mark(box) {
+      var more = box.scrollWidth - box.clientWidth > 2;
+      box.toggleAttribute("data-scrolls", more);
+      box.toggleAttribute("data-more", more && Math.ceil(box.scrollLeft + box.clientWidth) < box.scrollWidth - 2);
+      var next = box.nextElementSibling;
+      var hint = next && next.querySelector("[data-swipe-hint]");
+      if (hint) hint.hidden = !more;
+    }
+    function all() { Array.prototype.forEach.call(boxes, mark); }
+    var ro = new window.ResizeObserver(function (list) { list.forEach(function (e) { mark(e.target); }); });
+    Array.prototype.forEach.call(boxes, function (box) {
+      ro.observe(box);
+      box.addEventListener("scroll", function () { mark(box); }, { passive: true });
+    });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(all);
   })();
 
   /* ------------------------------------------------------------ 0c a missing page under /zh-cn/
@@ -145,6 +213,7 @@
     // published site: each language has its own URL, so the toggle goes to the other page
     var other = otherLanguagePath(root);
     if (other) {
+      if (window.scrollY > 24) layOutAll();
       var at = window.scrollY > 24 ? readerPlace() : null;
       if (at) { at.path = other; try { window.sessionStorage.setItem(PLACE, JSON.stringify(at)); } catch { /* storage is optional */ } }
       location.href = location.origin + other;
@@ -162,6 +231,13 @@
   }
   var toggle = document.querySelector("[data-lang-toggle]");
   if (toggle) toggle.addEventListener("click", function () { setLang(lang() === "zh" ? "en" : "zh"); });
+  // the toggle names the language it leads to, in the page's own language
+  function toggleLabel() {
+    var label = toggle && toggle.getAttribute(lang() === "zh" ? "data-aria-label-zh" : "data-aria-label-en");
+    if (label) toggle.setAttribute("aria-label", label);
+  }
+  toggleLabel();
+  langListeners.push(toggleLabel);
 
   /* ------------------------------------------------------------ 2 bar */
   var bar = document.querySelector("[data-bar]");
@@ -297,7 +373,7 @@
       return (order.indexOf(a.s.subject) - order.indexOf(b.s.subject)) || (a.i - b.i);
     });
     var head = '<div class="atlas-head" aria-hidden="true"><span class="a-lab"></span><span class="a-bands">' +
-      SIG.BANDS.map(function (b, bi) { return '<span style="--n:' + b.caps.length + ";--c:var(--c" + bi + ");--bead:var(--bead" + bi + ')"><i></i><b>' + LAMBDA[bi] + "</b> " + (zh ? b.zh : b.en) + "</span>"; }).join("") + "</span></div>";
+      SIG.BANDS.map(function (b, bi) { return '<span style="--n:' + b.caps.length + ";--c:var(--c" + bi + ");--bead:var(--bead" + bi + ')"><i></i><b>' + LAMBDA[bi] + "</b><em>" + (zh ? b.zh : b.en) + "</em></span>"; }).join("") + "</span></div>";
     var last = "";
     var body = rows.map(function (r) {
       var s = r.s, v = s[lk] || s.en, sub = "";

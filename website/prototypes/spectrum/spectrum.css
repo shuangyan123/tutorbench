@@ -277,6 +277,7 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 /* Below the cover, the home page's sections are laid out only as they come near the screen, so a
    phone paints the cover without first setting the whole issue. */
 .hero ~ .sec { content-visibility: auto; contain-intrinsic-size: auto 1200px; }
+.sec-all .hero ~ .sec { content-visibility: visible; }   /* before a jump to an anchor (spectrum.js) */
 
 /* ---------------------------------------------------------------- photo plates (full bleed) */
 .photo-plate { margin: 0; background: var(--frame); padding: clamp(12px, 2.6vw, 36px) max(clamp(12px, 2.6vw, 36px), env(safe-area-inset-right, 0px)) 0 max(clamp(12px, 2.6vw, 36px), env(safe-area-inset-left, 0px)); }
@@ -635,7 +636,9 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 .foot .wrap { position: relative; }
 /* the engraved seal, stamped at the foot of the colophon like a press mark */
 .foot-seal { position: absolute; right: max(var(--gutter), env(safe-area-inset-right, 0px)); bottom: -6px; width: 112px; height: auto; transform: rotate(-9deg); opacity: .78; mix-blend-mode: multiply; pointer-events: none; }
-@media (max-width: 760px) { .foot-seal { position: static; display: block; width: 92px; margin: 28px 0 6px auto; } }
+/* the legal line's rule stops short of the seal, instead of running through it */
+.foot-legal::before { content: ""; position: absolute; top: 0; left: 0; right: 136px; border-top: 1px solid var(--hair-2); }
+@media (max-width: 760px) { .foot-seal { position: static; display: block; width: 92px; margin: 28px 0 6px auto; } .foot-legal::before { right: 0; } }
 .foot-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 32px; font-size: 14px; }
 .foot-word { font-family: "Instrument Serif", serif; font-size: 44px; line-height: 1; letter-spacing: -.02em; color: var(--ink); }
 .foot-grid nav, .colophon { display: grid; gap: 10px; align-content: start; }
@@ -647,7 +650,7 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 .colophon p:last-child { font-family: var(--f-text); font-size: 14px; line-height: 1.6; color: var(--ink-2); }
 .tb-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; }
 .tb-line b { font-weight: 500; color: var(--ink); }
-.foot-legal { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--hair-2); font: 400 11.5px/1.6 var(--f-mono); color: var(--ink-3); letter-spacing: .03em; }
+.foot-legal { position: relative; margin-top: 40px; padding-top: 16px; font: 400 11.5px/1.6 var(--f-mono); color: var(--ink-3); letter-spacing: .03em; }
 
 /* ---------------------------------------------------------------- reveal */
 [data-reveal] { transform: translateY(18px); transition: transform 1s cubic-bezier(.2, .7, .2, 1); }
@@ -656,6 +659,8 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 /* ---------------------------------------------------------------- responsive */
 /* just above the width where the nav folds into the menu, its six links sit a little closer */
 @media (max-width: 1220px) { .nav { gap: 16px; } }
+.bar[data-fold] { grid-template-columns: 1fr auto; }   /* the links don't fit: they are in the menu (spectrum.js) */
+.bar[data-fold] .nav { display: none; }
 @media (max-width: 1100px) {
   .nav { display: none; }
   .bar { grid-template-columns: 1fr auto; }
@@ -686,7 +691,6 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
   .hero-copy { gap: 12px; }
   .hero-corner-r { display: none; }
   .hero-hint { bottom: 18px; font-size: 10px; letter-spacing: .1em; }
-  .hint-en { display: none; }
   .cta { height: 44px; padding: 0 16px; font-size: 14px; }
   .strip { grid-template-columns: 1fr 1fr; }
   .strip-mid { display: none; }
@@ -736,11 +740,12 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 .atlas-body { position: relative; --lab: clamp(150px, 18vw, 230px); }
 .atlas-head, .a-row { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); column-gap: 14px; align-items: center; }
 .atlas-head { padding-bottom: 8px; border-bottom: 1px solid var(--ink); }
-.a-bands { display: grid; grid-template-columns: 5fr 6fr 7fr 5fr 4fr; }
-.a-bands > span { font: 500 10px/1.2 var(--f-mono); letter-spacing: .03em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 5px; padding-left: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.a-bands b { color: var(--c); font-weight: 500; text-transform: none; }
+.a-bands { display: grid; grid-template-columns: 5fr 6fr 7fr 5fr 4fr; align-items: end; }
+/* each band: bead and λ, its name underneath (one line was too narrow for the last bands) */
+.a-bands > span { font: 500 10px/1.2 var(--f-mono); letter-spacing: .03em; color: var(--ink-3); display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; padding-right: 6px; min-width: 0; }
+.a-bands b { color: var(--c); font-weight: 500; white-space: nowrap; }
+.a-bands em { flex: 1 0 100%; font: 400 11px/1.25 var(--f-ui); font-style: normal; letter-spacing: 0; color: var(--ink-2); overflow-wrap: anywhere; }
 .a-bands i { flex: none; width: 13px; height: 13px; background: var(--bead) center / contain no-repeat; }
-:root[data-lang="zh"] .a-bands > span { font-family: var(--f-mono), var(--f-ui); letter-spacing: .04em; font-size: 11px; }
 .atlas-rows { list-style: none; margin: 0; padding: 0; }
 .a-row { padding: 3px 0; }
 .a-row .sig { height: 16px; }
@@ -760,8 +765,7 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 @media (max-width: 640px) {
   .atlas-head, .a-row { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
   .atlas-head .a-lab { display: none; }
-  .a-bands > span { font-size: 0; }
-  .a-bands > span b { font-size: 10px; }
+  .a-bands em { display: none; }
   .a-row { padding: 6px 0; }
 }
 
@@ -796,3 +800,19 @@ pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) tr
 
 @media (max-width: 400px) { .wordmark img { height: 18px; } .bar { column-gap: 10px; } }
 @media (max-width: 360px) { .menu-btn { width: 34px; padding: 0; justify-content: center; } .menu-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+
+/* ---------------------------------------------------------------- hit areas
+   Small links and controls reach at least 24px (WCAG 2.5.8). The padding that makes them taller is
+   taken back with a negative margin, or sits on an inline link where it moves nothing, so the page
+   looks the same; only the clickable area grows. Underlined links grow upward only. */
+.nav a { padding-block: 5px; margin-block: -5px; }   /* 32px */
+.wordmark { display: inline-flex; align-items: center; min-height: 44px; }
+.text-link { padding-top: 7px; margin-top: -7px; }
+.notes-list a, .essay-meta a.issue { padding-block: 4px; }
+
+/* phones: no small label under 11px (the desktop sizes stay as they are) */
+@media (max-width: 640px) {
+  .seq-read, .scope-cap b, .hero-corner, .hero-hint, .pp-cap b, .strip, .rh, .turn .who, .proof-scale li,
+  .proof-who, .gap em, .tag, .tbl thead th, .tbl thead th.num, .sig-foot, .spec-meta, .a-bands > span, .a-sub,
+  .a-no { font-size: 11px; }
+}

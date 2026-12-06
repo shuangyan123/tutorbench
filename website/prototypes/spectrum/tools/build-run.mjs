@@ -323,7 +323,7 @@ function docsPage() {
         ${biPE("p", "essay-dek", "Reference, setup, CLI, artifacts, and evaluation workflows.")}
         ${biPE("p", "dc-head-note", "Navigate TutorBench’s versioned repository guides and public reference surfaces.")}
       </div>
-      <p class="dc-trace" aria-hidden="true">${bi("Evidence<br>you can<br><em>trace.</em>", esc(Zor("Evidence", "证据")) + esc(Z("you can")) + "<em>" + esc(Z("trace.")) + "</em>")}</p>
+      <p class="dc-trace" aria-hidden="true">${bi("Evidence <br>you can <br><em>trace.</em>", esc(Zor("Evidence", "证据")) + esc(Z("you can")) + "<em>" + esc(Z("trace.")) + "</em>")}</p>
     </div>
     <div class="wrap">
       <div class="dc-controls">

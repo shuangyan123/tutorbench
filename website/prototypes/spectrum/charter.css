@@ -67,7 +67,7 @@
 .ch-num { display: block; margin: 0 0 14px; font-family: var(--ch-latin); font-weight: 400; font-size: clamp(56px, 5.6vw, 88px); line-height: .82; letter-spacing: -.01em; color: var(--lead); }
 :root[data-lang="zh"] .ch-h { font-weight: 600; font-size: clamp(22px, 1.95vw, 28px); line-height: 1.38; letter-spacing: .01em; }
 .ch-sub { margin: 8px 0 0; font-family: var(--ch-latin); font-style: italic; font-size: 19px; line-height: 1.25; color: var(--ink-3); }
-.ch-anchor { display: inline-block; margin: 14px 0 0; padding: 6px 10px 6px 0; font: 500 13px/1 var(--f-mono); color: var(--ink-3); opacity: .6; transition: opacity .2s, color .2s; }
+.ch-anchor { display: inline-block; min-width: 24px; margin: 14px 0 0; padding: 6px 10px 6px 0; font: 500 13px/1 var(--f-mono); color: var(--ink-3); opacity: .6; transition: opacity .2s, color .2s; }
 .ch-anchor:hover, .ch-anchor:focus-visible { opacity: 1; color: var(--lead); }
 
 .ch-text { min-width: 0; max-width: 35em; }
@@ -154,4 +154,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ch-contents a, .ch-anchor, .ch-src a, .ch-ledger dd a, .ch-note dd a { transition: none; }
+}
+
+/* phones: no small label under 11px (the desktop sizes stay as they are) */
+@media (max-width: 640px) {
+  .ch-revs thead th { font-size: 11px; }
 }
