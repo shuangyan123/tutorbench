@@ -152,8 +152,7 @@
   "related": [
     "QUESTION-004",
     "QUESTION-006",
-    "RESEARCH-001",
-    "THOUGHT-002"
+    "RESEARCH-001"
   ],
   "gaps": [
     {
@@ -173,9 +172,18 @@
         "en": "Drafted from the Cambridge report and a search of the repository (Judge items, candidate principles, pilot cases); common ground folded in rather than opened as a second question. Not public.",
         "zh": "依据剑桥报告与对仓库的检索（Judge 条目、候选原则、试点案例）起草；共同理解并入本问题，未另开一条。尚未公开。"
       }
+    },
+    {
+      "date": "2026-12-06",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder for the website.",
+        "zh": "经创始人批准公开。"
+      }
     }
   ],
   "publication": {
-    "public": false
+    "public": true,
+    "approved": "2026-12-06"
   }
 }

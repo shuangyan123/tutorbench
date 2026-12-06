@@ -788,10 +788,8 @@
     "QUESTION-004",
     "QUESTION-005",
     "QUESTION-007",
-    "RESEARCH-002",
     "QUESTION-006",
-    "QUESTION-013",
-    "THOUGHT-002"
+    "QUESTION-013"
   ],
   "gaps": [
     {
@@ -847,9 +845,18 @@
         "en": "The full Cambridge report (Li & Johnson, 2026) added as the primary outside source, with its counts and limits; the press release kept as the record of how the study was announced, not as a second study. Phases 1–3, the #446 close-out and the conclusions are unchanged.",
         "zh": "补入剑桥完整报告（Li 与 Johnson，2026）作为主要外部来源，附其计数与局限；新闻稿保留，作为该研究如何发布的记录，不计为第二项研究。第一至三阶段、#446 结项与结论均未改变。"
       }
+    },
+    {
+      "date": "2026-12-06",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder for the website.",
+        "zh": "经创始人批准公开。"
+      }
     }
   ],
   "publication": {
-    "public": false
+    "public": true,
+    "approved": "2026-12-06"
   }
 }
