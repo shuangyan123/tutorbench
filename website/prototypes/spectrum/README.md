@@ -313,8 +313,9 @@ fonts (`tools/build-fonts.py`) and the route counts in `tests/blog-pages.test.ts
   sideways (scroll-snap, drag, arrows); a click lifts a card, a second click opens it. Every card
   has its own picture, one of 24 drill cores (`card-pic-NN.webp`: twelve rocks, each laid out two of
   four ways, on four pale sheets), picked from the record's kind and number (`PIC_FROM` in
-  `build-archive.mjs`) so it never changes as records are added; the number and title are real HTML
-  printed in the band under the picture (`.ax-pc-cap`, multiply). Beside the card that is out, the
+  `build-archive.mjs`) so it never changes as records are added. Nothing is printed on the picture
+  side: the number and title are the link's name for screen readers (`.ax-pc-name`), and the card
+  that is out has them under the shelf. Beside the card that is out, the
   shelves are listed in large type (`.ax-idx`): its shelf carries an arrow, the others recede, and
   choosing one slides the ledge to that shelf's first card. On wide screens, unless reduced motion
   is asked for, the shelf opens folded (`.ax-unfold`, `archive.js`): copies of the cards stand in a

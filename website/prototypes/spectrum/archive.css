@@ -117,7 +117,7 @@
 .ax-fc .fr::before, .ax-fc .bk::before { content: ""; position: absolute; }
 .ax-fc .fr::before { background-image: var(--pic-bare); }
 .ax-fc .bk { transform: rotateY(180deg); }
-.ax-fc .ax-pc-cap, .ax-fc .ax-pc-msg, .ax-fc .ax-pc-to, .ax-fc .ax-pc-pm { mix-blend-mode: normal; }
+.ax-fc .ax-pc-msg, .ax-fc .ax-pc-to, .ax-fc .ax-pc-pm { mix-blend-mode: normal; }
 .ax-fc.k-research .bk::before { background-image: url(assets/archive/parts/card-research-bare.webp); }
 .ax-fc.k-question .bk::before { background-image: url(assets/archive/parts/card-question-bare.webp); }
 .ax-fc.k-thought .bk::before { background-image: url(assets/archive/parts/card-thought-bare.webp); }
@@ -128,10 +128,9 @@
 .ax-pc a:focus-visible { outline: none; }
 .ax-pc a:focus-visible::after { content: ""; position: absolute; inset: -4px; border: 1.5px solid var(--lead); border-radius: 3px; }
 /* the printing: set on the card's own grid, as fractions of 148 x 105 mm, and laid on the paper */
-/* the picture side's caption, printed in the band under the picture */
-.ax-pc-cap { position: absolute; left: 10.5px; right: 10.5px; top: 117px; display: flex; flex-direction: column; gap: 4px; mix-blend-mode: multiply; }
-.ax-pc-cap .ax-pc-t { -webkit-line-clamp: 2; font-size: 12.5px; line-height: 1.3; }
-:root[data-lang="zh"] .ax-pc-cap .ax-pc-t { -webkit-line-clamp: 2; font-size: 12px; line-height: 1.55; }
+/* the picture side carries only the picture: the card's number and title are the link's name, for
+   screen readers, and are shown under the shelf for the card that is out */
+.ax-pc-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ax-pc .ax-pc-back { display: none; }
 .ax-pc-msg, .ax-pc-to, .ax-pc-pm { position: absolute; mix-blend-mode: multiply; }
 .ax-pc-msg { left: 14.6px; top: 17px; width: 124px; display: flex; flex-direction: column; gap: 7px; }

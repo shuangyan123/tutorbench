@@ -178,8 +178,8 @@
       flyers = pcs.map(function (pc) {
         var c = document.createElement("div");      // a copy: the picture side in front, the written side behind
         c.className = pc.className.replace("ax-pc", "ax-fc");
-        var cap = pc.querySelector(".ax-pc-cap"), back = pc.querySelector(".ax-pc-back");
-        c.innerHTML = '<span class="sh"></span><span class="fr">' + (cap ? cap.outerHTML : "") + '</span><span class="bk">' + (back ? back.innerHTML : "") + "</span>";
+        var back = pc.querySelector(".ax-pc-back");
+        c.innerHTML = '<span class="sh"></span><span class="fr"></span><span class="bk">' + (back ? back.innerHTML : "") + "</span>";
         air.appendChild(c);
         return c;
       });
@@ -198,7 +198,7 @@
       board.classList.remove("folding");
       if (fly) fly.remove();
       fly = null; air = null; flyers = [];
-      pcs.forEach(function (pc) { pc.style.visibility = ""; });
+      pcs.forEach(function (pc) { pc.style.opacity = ""; });
       pick.style.opacity = "";
     }
     function render() {
@@ -230,10 +230,10 @@
         var s0 = k < far ? 0.03 + 0.17 * k / Math.max(1, far - 1) : 0.22 + 0.5 * (k - far) / Math.max(1, near - 1);
         var u = clamp((p - s0) / 0.26), e = ease(u);
         var c = flyers[i], a = at[i];
-        if (u >= 1) { c.style.display = "none"; pcs[i].style.visibility = ""; return; }
+        if (u >= 1) { c.style.display = "none"; pcs[i].style.opacity = ""; return; }
         done = false;
         c.style.display = "";
-        pcs[i].style.visibility = "hidden";
+        pcs[i].style.opacity = "0";   // not visibility: the real card stays a link for screen readers
         var th = i * 360 / N + spin;
         var end = Math.round(th / 360) * 360;
         var X = (cx - W / 2) + (a.x - (cx - W / 2)) * e;
@@ -250,6 +250,13 @@
       board.classList.toggle("folding", !done);
       pick.style.opacity = (0.15 + 0.85 * clamp((p - 0.8) / 0.2)).toFixed(2);
     }
+    // tabbing into the shelf while it is still folded: finish the unfold, so the focused card shows
+    board.addEventListener("focusin", function () {
+      if (!folded || last >= 1) return;
+      var top = parseFloat(window.getComputedStyle(stage).top) || 0;
+      var run = Math.max(1, unfold.offsetHeight - stage.offsetHeight);
+      window.scrollTo({ top: unfold.getBoundingClientRect().top + window.scrollY - top + run, behavior: "instant" });
+    });
     function want() { last = -1; if (wide.matches && !reduce.matches) { on(); unfold.style.setProperty("--stage-h", stage.offsetHeight + "px"); } else off(); }
     want();
     window.addEventListener("scroll", function () { if (folded && !tick) tick = window.requestAnimationFrame(render); }, { passive: true });

@@ -77,8 +77,8 @@ for kind in ("research", "question", "thought"):       # the written sides
         a, shadow = soften(raw)
         save(feather(a, shadow), f"card-{kind}.webp", 86)
 
-# the picture sides: a 5 mm border, the picture, and below it the band the page prints the caption in
-PIC = (9.0, 9.0, 248.4, 100.0)        # CSS px within the card's face (archive.css .ax-pc-cap sits below)
+# the picture sides: the picture with a 5 mm border all round, and nothing printed on it
+PIC = (9.0, 9.0, 248.4, 171.0)        # CSS px within the card's face
 blank_p = os.path.join(OUT, "card-blank.png")
 if os.path.exists(blank_p):
     blank = np.array(Image.open(blank_p).convert("RGBA"))

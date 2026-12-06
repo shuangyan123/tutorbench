@@ -536,7 +536,7 @@ def marker():
 # aslant; two runs side by side), each rock two different ways. The rock is the rendered layer itself,
 # wrapped round the core, so its beds run across it.
 SPECIMENS = 24
-PIC_W, PIC_H = 994, 400            # twice the picture's CSS size on the card (archive_webp.py PIC)
+PIC_W, PIC_H = 994, 684            # twice the picture's CSS size on the card (archive_webp.py PIC)
 SHEETS = ["#bcc6da", "#c6c1d3", "#bccac7", "#c9c9d1"]    # misty blue, lilac, sage, grey
 
 
@@ -557,8 +557,9 @@ def core_mat(k, along=3.6):
                 nt.links.new(v, n.inputs[i])
         return n.outputs[0]
     # across the image: round the core (and straight across on its ends); down the image: along the core
-    ang = op("DIVIDE", op("ARCTAN2", sep.outputs["Y"], sep.outputs["Z"]), 2 * math.pi)
-    u = op("ADD", op("MULTIPLY", ang, 0.42), 0.5)
+    # mirrored round the core (|angle|), so no seam runs down its length
+    ang = op("ABSOLUTE", op("DIVIDE", op("ARCTAN2", sep.outputs["Y"], sep.outputs["Z"]), 2 * math.pi))
+    u = op("ADD", op("MULTIPLY", ang, 0.84), 0.29)
     v = op("ADD", op("MULTIPLY", sep.outputs["X"], along), 0.45)   # keep within the rock's opaque rows
     cx = nt.nodes.new("ShaderNodeCombineXYZ")
     nt.links.new(u, cx.inputs["X"]); nt.links.new(v, cx.inputs["Y"])
@@ -597,16 +598,18 @@ def specimen(k):
     sheet_ob.data.materials.append(pm)
     # the core: one length, or two or three pieces with their broken ends a little apart
     R = 0.026
-    mat = core_mat(rock, 2.4 if way == 2 else 3.6)
+    # every arrangement fits within about 0.25 m, so one camera distance keeps every core the same size
+    mat = core_mat(rock, 3.0 if way == 2 else 3.6)
     if way == 0:
         runs = [([0.21], 0.0)]
     elif way == 1:
-        runs = [([rnd.uniform(0.06, 0.1) for _ in range(rnd.choice((2, 3)))], 0.0)]
+        n = rnd.choice((2, 3))
+        runs = [([rnd.uniform(0.08, 0.11) if n == 2 else rnd.uniform(0.055, 0.075) for _ in range(n)], 0.0)]
     elif way == 2:
-        runs = [([0.34], 0.0)]
+        runs = [([0.235], 0.0)]
     else:
-        runs = [([rnd.uniform(0.07, 0.12), rnd.uniform(0.05, 0.09)], -1.3 * R), ([0.2], 1.3 * R)]
-    yaw0 = math.radians(rnd.choice((-1, 1)) * rnd.uniform(16, 24) if way == 2 else rnd.uniform(-8, 8))
+        runs = [([rnd.uniform(0.07, 0.12), rnd.uniform(0.05, 0.09)], -1.4 * R), ([0.2], 1.4 * R)]
+    yaw0 = math.radians(rnd.choice((-1, 1)) * rnd.uniform(20, 26) if way == 2 else rnd.uniform(-8, 8))
     for lengths, off in runs:
       total = sum(lengths) + 0.012 * (len(lengths) - 1)
       x = -total / 2
@@ -637,7 +640,7 @@ def specimen(k):
     cd = bpy.data.cameras.new("cam"); cd.lens = 85; cd.sensor_fit = "HORIZONTAL"; cd.sensor_width = 36
     cam = link(bpy.data.objects.new("cam", cd)); sc.camera = cam
     tilt = math.radians(rnd.uniform(44, 54))
-    dist = {0: 0.7, 1: 0.7, 2: 0.86, 3: 0.98}[way]
+    dist = 0.72
     cam.location = (0, -dist * math.cos(tilt), dist * math.sin(tilt) + R)
     cam.rotation_euler = (Vector((0, 0, R)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     render(os.path.join(OUT, f"specimen-{k:02d}.png"))
