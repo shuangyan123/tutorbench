@@ -10,8 +10,8 @@
   ],
   "issued": "2026-12-05",
   "line": {
-    "en": "Long-term · not started",
-    "zh": "长期方向 · 未开始"
+    "en": "One outside study · no comparison of our own",
+    "zh": "一项外部研究 · 尚无我们自己的比较"
   },
   "status": {
     "research": {
@@ -19,7 +19,11 @@
     },
     "evidence": {
       "value": "hypothesis",
-      "basis": []
+      "basis": [],
+      "note": {
+        "en": "one outside study; no evidence of our own",
+        "zh": "一项外部研究；我们自己尚无证据"
+      }
     },
     "engineering": {
       "value": "not-applicable"
@@ -29,10 +33,75 @@
     }
   },
   "abstract": {
-    "en": "No human tutor reference exists in the repository. Comparable conditions, consent and real teachers come first; no comparison will be claimed before then.",
-    "zh": "仓库中没有任何人类教师参照。可比条件、知情同意和真实教师都要先到位，在此之前不会宣称任何比较结论。"
+    "en": "No human tutor reference exists in the repository, and we claim no comparison of our own. Comparable conditions, consent and real teachers come first. One outside study now compares the two directly; anything taken from it carries its limits.",
+    "zh": "仓库中没有任何人类教师参照，我们也不宣称任何自己的比较结论。可比条件、知情同意和真实教师都要先到位。现在有一项外部研究直接比较了两者；从中引用的任何内容都带着它的局限。"
   },
-  "sources": [],
+  "question": {
+    "exists": [
+      {
+        "en": "[Li and Johnson (2026)](https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf), Cambridge University Press & Assessment: 24 secondary school students from one school, one mathematics session with an AI tutor and one with a human tutor, 48 sessions; different tasks of broadly similar difficulty; students knew which tutor they had (pp. 4, 7–8).",
+        "zh": "[Li 与 Johnson（2026）](https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf)，剑桥大学出版社与评估部：一所学校的 24 名中学生，每人与 AI 导师、人类导师各进行一次数学辅导，共 48 次；两种条件题目不同，难度大致对应；学生知道导师身份（第 4、7–8 页）。"
+      },
+      {
+        "en": "Dialogue: with the human tutor, students produced more words per session (294 against 108) and the tutor took more turns (47 against 19), both p < .001; the tutors’ total words did not differ significantly (pp. 10–11).",
+        "zh": "对话：与人类导师辅导时，学生每次辅导的词数更多（294 对 108），导师发言轮次更多（47 对 19），均为 p < .001；导师总词数差异不显著（第 10–11 页）。"
+      },
+      {
+        "en": "What the 24 students said. Clearer explanations: human 14, AI 6, both 4. More comfortable asking questions: AI 12, human 4, both 7, unsure 1. To use again: both together 11, human 7, AI 4, unsure 2. Nobody chose neither (pp. 29–30).",
+        "zh": "24 名学生的回答。谁解释得更清楚：人类 14，AI 6，两者 4。向谁提问更自在：AI 12，人类 4，两者 7，不确定 1。以后想用哪种：两者一起 11，人类 7，AI 4，不确定 2。没有人选择两者都不（第 29–30 页）。"
+      }
+    ],
+    "hypotheses": {
+      "en": "The two may be complementary: students reported more comfort asking the AI tutor, and clearer explanations and more interaction from the human tutor (p. 4). Both are worth keeping in view. Untested by us.",
+      "zh": "两者可能互补：学生报告向 AI 提问更自在，而人类导师解释更清楚、交互更多（第 4 页）。两方面都值得研究。我们尚未检验。"
+    },
+    "missing": [
+      {
+        "en": "Learning: the study did not measure what students understood or attained afterwards (p. 37). The survey is students’ own report of two sessions, not trust measured over time, and not parents’ trust.",
+        "zh": "学习效果：该研究没有测量辅导后学生的理解或成绩（第 37 页）。问卷是学生对两次辅导的自我报告，不是长期测得的信任，也不是家长的信任。"
+      },
+      {
+        "en": "More than one human tutor, the same tasks in both conditions, and a sample beyond one school.",
+        "zh": "不止一位人类导师、两种条件使用相同题目、样本不限于一所学校。"
+      },
+      {
+        "en": "Comparable conditions, consent and real teachers of our own.",
+        "zh": "我们自己的可比条件、知情同意与真实教师。"
+      }
+    ],
+    "stage": {
+      "en": "Not started: one outside study read, nothing of ours run.",
+      "zh": "未开始：读了一项外部研究，我们自己尚未开展任何工作。"
+    }
+  },
+  "sources": [
+    {
+      "kind": "external",
+      "label": {
+        "en": "Li, X., & Johnson, M. (2026). AI vs Human Tutor: Beyond Correct Answers to Pedagogical Interaction and Learner Understanding. Cambridge University Press & Assessment",
+        "zh": "Li, X., & Johnson, M.（2026）. AI vs Human Tutor: Beyond Correct Answers to Pedagogical Interaction and Learner Understanding. 剑桥大学出版社与评估部"
+      },
+      "ref": "https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf",
+      "date": "2026-11-18",
+      "note": {
+        "en": "research report, 54 pages; the primary source; peer review not confirmed",
+        "zh": "研究报告，54 页；主要来源；是否经同行评审未确认"
+      }
+    },
+    {
+      "kind": "external",
+      "label": {
+        "en": "Cambridge University Press & Assessment, “AI mathematics tutors weaker than human counterparts”",
+        "zh": "剑桥大学出版社与评估部：“AI mathematics tutors weaker than human counterparts”"
+      },
+      "ref": "https://www.cambridge.org/news-and-insights/AI-mathematics-tutors-weaker-than-human-counterparts",
+      "date": "2026-12-01",
+      "note": {
+        "en": "the same study’s press release, not a second piece of evidence; its headline says AI tutors are weaker, which the report does not establish for learning (p. 37)",
+        "zh": "同一研究的新闻稿，不计为第二项证据；标题称 AI 导师更弱，而报告并未就学习效果得出这一结论（第 37 页）"
+      }
+    }
+  ],
   "related": [],
   "gaps": [],
   "revisions": [
@@ -50,6 +119,14 @@
       "note": {
         "en": "Approved by the founder for the website, in the first group of 16.",
         "zh": "经创始人批准公开，属首批 16 条。"
+      }
+    },
+    {
+      "date": "2026-12-06",
+      "event": "new-source",
+      "note": {
+        "en": "One outside study added (Li & Johnson, 2026; its press release counted as the same study). Still no comparison of our own; the question’s status is unchanged.",
+        "zh": "补入一项外部研究（Li 与 Johnson，2026；其新闻稿计为同一研究）。我们仍没有自己的比较；问题状态不变。"
       }
     }
   ],

@@ -493,6 +493,151 @@
       ]
     },
     {
+      "id": "outside",
+      "title": {
+        "en": "Outside evidence",
+        "zh": "外部证据"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "Added on December 6, 2026. The research scan behind this record cited the press release of December 1, 2026. The full report is now the primary source: [Li and Johnson (2026)](https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf), an institutional report dated November 18, 2026, peer review not confirmed. Twenty-four secondary school students from one school in Cambridge, England, each had one mathematics session with an AI tutor and one with a human tutor, 48 sessions in all. The two conditions used different tasks designed to be of broadly similar difficulty, the order varied, and every student knew which tutor they had. The human tutor was one experienced mathematics teacher and head of department, not a sample of teachers (pp. 4, 7–8).",
+            "zh": "2026 年 12 月 6 日补入。本档案背后的研究扫描，原先引用的是 2026 年 12 月 1 日的新闻稿。现在以完整报告为主要来源：[Li 与 Johnson（2026）](https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf)，机构研究报告，署期 2026 年 11 月 18 日，是否经同行评审未确认。英国剑桥一所学校的 24 名中学生，每人与 AI 导师、人类导师各进行一次数学辅导，共 48 次。两种条件使用不同的题目，设计上难度大致对应；先后顺序有变化；每名学生都知道自己面对的是哪位导师。人类导师是一位经验丰富的数学教师兼数学学科负责人，不代表教师总体（第 4、7–8 页）。"
+          }
+        },
+        {
+          "kind": "table",
+          "head": [
+            {
+              "en": "AI tutor’s outputs",
+              "zh": "AI 导师的输出"
+            },
+            {
+              "en": "Mathematical content",
+              "zh": "数学内容正确性"
+            },
+            {
+              "en": "Evaluation of the student’s work",
+              "zh": "对学生作答的评价"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "Coded",
+                "zh": "纳入编码"
+              },
+              {
+                "en": "434",
+                "zh": "434"
+              },
+              {
+                "en": "307",
+                "zh": "307"
+              }
+            ],
+            [
+              {
+                "en": "Correct",
+                "zh": "正确"
+              },
+              {
+                "en": "405",
+                "zh": "405"
+              },
+              {
+                "en": "272",
+                "zh": "272"
+              }
+            ],
+            [
+              {
+                "en": "Incorrect",
+                "zh": "错误"
+              },
+              {
+                "en": "2",
+                "zh": "2"
+              },
+              {
+                "en": "13",
+                "zh": "13"
+              }
+            ],
+            [
+              {
+                "en": "Inconclusive",
+                "zh": "无法判定"
+              },
+              {
+                "en": "27",
+                "zh": "27"
+              },
+              {
+                "en": "22",
+                "zh": "22"
+              }
+            ],
+            [
+              {
+                "en": "Correct share",
+                "zh": "正确比例"
+              },
+              {
+                "en": "93.32%",
+                "zh": "93.32%"
+              },
+              {
+                "en": "88.60%",
+                "zh": "88.60%"
+              }
+            ]
+          ],
+          "numeric": [
+            1,
+            2
+          ],
+          "caption": {
+            "en": "Li and Johnson (2026), pp. 8–9. Only the AI tutor’s outputs were coded, and the two columns count different sets of outputs.",
+            "zh": "Li 与 Johnson（2026），第 8–9 页。只对 AI 导师的输出编码；两列的计数对象是不同的输出集合。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "The report separates producing correct mathematics from judging what a student’s work shows. That is the separation this record rests on: [Answer ≠ reasoning](site:archive/principles/#answer-is-not-reasoning), [Missing evidence ≠ error](site:archive/principles/#missing-evidence-is-not-error) and [Task success ≠ learning](site:archive/principles/#task-success-is-not-learning). Read it within the report’s own limits:",
+            "zh": "报告把“给出正确的数学内容”与“判断学生作答说明了什么”分开，这正是本档案所依据的区分：[答案 ≠ 推理](site:archive/principles/#answer-is-not-reasoning)、[缺少证据 ≠ 错误](site:archive/principles/#missing-evidence-is-not-error)、[完成任务 ≠ 学会](site:archive/principles/#task-success-is-not-learning)。阅读时须守住报告自己的边界："
+          }
+        },
+        {
+          "kind": "list",
+          "items": [
+            {
+              "en": "The two rates count different sets of outputs. The report calls their difference descriptive and does not establish that it is statistically significant (pp. 9, 37).",
+              "zh": "两个比例的计数对象不同。报告称其差异是描述性的，并未证明具有统计显著性（第 9、37 页）。"
+            },
+            {
+              "en": "Inconclusive is not incorrect: it may reflect incomplete student input, an ambiguous task context or a technical disruption (p. 37).",
+              "zh": "无法判定不等于错误：它可能源于学生输入不完整、任务情境含糊或技术中断（第 37 页）。"
+            },
+            {
+              "en": "The rates describe coded outputs. They are not the AI tutor’s full mathematical or teaching ability, and not a rate of learning: learning was not measured (p. 37).",
+              "zh": "这些比例描述的是被编码的输出，不代表 AI 导师完整的数学或教学能力，也不是学习成功率：研究没有测量学习（第 37 页）。"
+            },
+            {
+              "en": "The AI tutor was an unnamed third-party platform (p. 37), so the rates say nothing about any model we test.",
+              "zh": "AI 导师是一个未具名的第三方平台（第 37 页），这些比例与我们测试的任何模型无关。"
+            },
+            {
+              "en": "The report is not independent validation of TutorBench’s Judges, and it does not reopen this record’s engineering, closed with [PR #446](pr:446).",
+              "zh": "该报告不是对 TutorBench Judge 有效性的独立验证，也不重启本档案已由 [PR #446](pr:446) 结项的工程。"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "bounds",
       "title": {
         "en": "Evidence boundary",
@@ -592,11 +737,28 @@
     {
       "kind": "external",
       "label": {
+        "en": "Li, X., & Johnson, M. (2026). AI vs Human Tutor: Beyond Correct Answers to Pedagogical Interaction and Learner Understanding. Cambridge University Press & Assessment",
+        "zh": "Li, X., & Johnson, M.（2026）. AI vs Human Tutor: Beyond Correct Answers to Pedagogical Interaction and Learner Understanding. 剑桥大学出版社与评估部"
+      },
+      "ref": "https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf",
+      "date": "2026-11-18",
+      "note": {
+        "en": "research report, 54 pages; the primary source; peer review not confirmed",
+        "zh": "研究报告，54 页；主要来源；是否经同行评审未确认"
+      }
+    },
+    {
+      "kind": "external",
+      "label": {
         "en": "Cambridge University Press & Assessment, “AI mathematics tutors weaker than human counterparts”",
         "zh": "剑桥大学出版社与评估部：“AI mathematics tutors weaker than human counterparts”"
       },
       "ref": "https://www.cambridge.org/news-and-insights/AI-mathematics-tutors-weaker-than-human-counterparts",
-      "date": "2026-12-01"
+      "date": "2026-12-01",
+      "note": {
+        "en": "the same study’s press release, not a second piece of evidence; its headline says AI tutors are weaker, which the report does not establish for learning (p. 37)",
+        "zh": "同一研究的新闻稿，不计为第二项证据；标题称 AI 导师更弱，而报告并未就学习效果得出这一结论（第 37 页）"
+      }
     },
     {
       "kind": "internal",
@@ -626,7 +788,10 @@
     "QUESTION-004",
     "QUESTION-005",
     "QUESTION-007",
-    "RESEARCH-002"
+    "RESEARCH-002",
+    "QUESTION-006",
+    "QUESTION-013",
+    "THOUGHT-002"
   ],
   "gaps": [
     {
@@ -673,6 +838,14 @@
       "note": {
         "en": "Case audit, five-state contrast, replay and close-out materials added and summarised; the evidence packages stay internal.",
         "zh": "补入案例审计、五态对照、回放与结项材料并作摘要；证据包保持内部。"
+      }
+    },
+    {
+      "date": "2026-12-06",
+      "event": "new-source",
+      "note": {
+        "en": "The full Cambridge report (Li & Johnson, 2026) added as the primary outside source, with its counts and limits; the press release kept as the record of how the study was announced, not as a second study. Phases 1–3, the #446 close-out and the conclusions are unchanged.",
+        "zh": "补入剑桥完整报告（Li 与 Johnson，2026）作为主要外部来源，附其计数与局限；新闻稿保留，作为该研究如何发布的记录，不计为第二项研究。第一至三阶段、#446 结项与结论均未改变。"
       }
     }
   ],

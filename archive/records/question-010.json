@@ -10,8 +10,8 @@
   ],
   "issued": "2026-12-05",
   "line": {
-    "en": "Essay only · not started",
-    "zh": "仅有札记 · 未开始"
+    "en": "Essay and one outside study · not started",
+    "zh": "札记与一项外部研究 · 未开始"
   },
   "status": {
     "research": {
@@ -29,8 +29,8 @@
     }
   },
   "abstract": {
-    "en": "Sketched in [The Classroom Does Not Need 30 Robots](site:blog/the-classroom-does-not-need-30-robots/). The question is whether an interaction teaches, not whether it looks human.",
-    "zh": "札记[《课堂不需要 30 个机器人》](site:blog/the-classroom-does-not-need-30-robots/)有过设想。要问的是某种交互能否帮助教学，而不是它像不像真人。"
+    "en": "Sketched in [The Classroom Does Not Need 30 Robots](site:blog/the-classroom-does-not-need-30-robots/). The question is whether an interaction teaches, not whether it looks human. One outside study touches it. In [Li and Johnson (2026)](https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf) the human tutor, mostly in spoken sessions with an online whiteboard, pointed at the shared work (“this”, “these”, “those”) about twice as often as the AI tutor, which the authors read as keeping shared attention (pp. 15–16). Whether a session was spoken or typed did not predict the differences in words and turns (pp. 11–12). Neither tests a medium.",
+    "zh": "札记[《课堂不需要 30 个机器人》](site:blog/the-classroom-does-not-need-30-robots/)有过设想。要问的是某种交互能否帮助教学，而不是它像不像真人。一项外部研究与此相关。在[Li 与 Johnson（2026）](https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf)中，人类导师多在配有在线白板的口头辅导中，指向共同材料（“this”“these”“those”）的次数约为 AI 导师的两倍，作者认为这有助于维持共同注意（第 15–16 页）。辅导是口头还是文字，并不能预测词数与轮次的差异（第 11–12 页）。两者都没有检验媒介本身。"
   },
   "sources": [
     {
@@ -40,6 +40,19 @@
         "zh": "课堂不需要 30 个机器人"
       },
       "ref": "site:blog/the-classroom-does-not-need-30-robots/"
+    },
+    {
+      "kind": "external",
+      "label": {
+        "en": "Li, X., & Johnson, M. (2026). AI vs Human Tutor: Beyond Correct Answers to Pedagogical Interaction and Learner Understanding. Cambridge University Press & Assessment",
+        "zh": "Li, X., & Johnson, M.（2026）. AI vs Human Tutor: Beyond Correct Answers to Pedagogical Interaction and Learner Understanding. 剑桥大学出版社与评估部"
+      },
+      "ref": "https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf",
+      "date": "2026-11-18",
+      "note": {
+        "en": "research report, 54 pages; the primary source; peer review not confirmed",
+        "zh": "研究报告，54 页；主要来源；是否经同行评审未确认"
+      }
     }
   ],
   "related": [],
@@ -59,6 +72,14 @@
       "note": {
         "en": "Approved by the founder for the website, in the first group of 16.",
         "zh": "经创始人批准公开，属首批 16 条。"
+      }
+    },
+    {
+      "date": "2026-12-06",
+      "event": "new-source",
+      "note": {
+        "en": "One outside study added (Li & Johnson, 2026): observations on pointing, the whiteboard and spoken against typed sessions. Not a test of any medium; status unchanged.",
+        "zh": "补入一项外部研究（Li 与 Johnson，2026）：关于指示用语、白板以及口头与文字辅导的观察。不是对任何媒介的检验；状态不变。"
       }
     }
   ],

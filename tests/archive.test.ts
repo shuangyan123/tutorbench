@@ -51,6 +51,7 @@ const ISSUED: Readonly<Record<string, string>> = {
   "QUESTION-010": "2026-12-05",
   "QUESTION-011": "2026-12-05",
   "QUESTION-012": "2026-12-05",
+  "QUESTION-013": "2026-12-06",
   "THOUGHT-001": "2026-12-05",
   "THOUGHT-002": "2026-12-05",
 };

@@ -162,6 +162,139 @@
       ]
     },
     {
+      "id": "observed",
+      "title": {
+        "en": "What one study observed",
+        "zh": "一项研究的观察"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "Added on December 6, 2026. The first stage asks what excellent teachers actually do. One outside study gives a first, narrow look at how one experienced teacher’s sessions differed from an AI tutor’s: [Li and Johnson (2026)](https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf), 24 secondary school students, one mathematics session with each tutor (pp. 4, 7–8).",
+            "zh": "2026 年 12 月 6 日补入。第一阶段要问的是：优秀教师实际上做了什么。一项外部研究提供了初步而有限的观察，比较一位经验丰富的教师与一个 AI 导师的辅导有何不同：[Li 与 Johnson（2026）](https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf)，24 名中学生，每人与两位导师各进行一次数学辅导（第 4、7–8 页）。"
+          }
+        },
+        {
+          "kind": "table",
+          "head": [
+            {
+              "en": "Per session, on average",
+              "zh": "每次辅导平均"
+            },
+            {
+              "en": "AI tutor",
+              "zh": "AI 导师"
+            },
+            {
+              "en": "Human tutor",
+              "zh": "人类导师"
+            },
+            {
+              "en": "Difference",
+              "zh": "差异"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "Student’s words",
+                "zh": "学生词数"
+              },
+              {
+                "en": "108",
+                "zh": "108"
+              },
+              {
+                "en": "294",
+                "zh": "294"
+              },
+              {
+                "en": "p < .001",
+                "zh": "p < .001"
+              }
+            ],
+            [
+              {
+                "en": "Tutor’s words",
+                "zh": "导师词数"
+              },
+              {
+                "en": "759",
+                "zh": "759"
+              },
+              {
+                "en": "943",
+                "zh": "943"
+              },
+              {
+                "en": "not significant (p = .097)",
+                "zh": "不显著（p = .097）"
+              }
+            ],
+            [
+              {
+                "en": "Tutor’s turns",
+                "zh": "导师发言轮次"
+              },
+              {
+                "en": "19",
+                "zh": "19"
+              },
+              {
+                "en": "47",
+                "zh": "47"
+              },
+              {
+                "en": "p < .001",
+                "zh": "p < .001"
+              }
+            ],
+            [
+              {
+                "en": "Tutor’s words per turn",
+                "zh": "导师每轮词数"
+              },
+              {
+                "en": "40",
+                "zh": "40"
+              },
+              {
+                "en": "about 20",
+                "zh": "约 20"
+              },
+              {
+                "en": "p < .001",
+                "zh": "p < .001"
+              }
+            ]
+          ],
+          "numeric": [
+            1,
+            2
+          ],
+          "caption": {
+            "en": "Li and Johnson (2026), pp. 10–12, Figures 3–5. Turns are the tutor’s turns only, not both speakers’. Which tutor a student met first significantly predicted the differences in tutor turns and words per turn (pp. 11–12).",
+            "zh": "Li 与 Johnson（2026），第 10–12 页，图 3–5。轮次只计导师的发言，不是师生双方之和。学生先遇到哪位导师，对导师轮次与每轮词数的差异有显著预测作用（第 11–12 页）。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "Our reading, not the report’s finding: imitating a teacher should mean more than imitating explanations. It means studying how a teacher draws out the learner’s thinking, finds and tests what the learner already knows, builds a shared understanding over several turns, improves an answer together with the learner, and checks whether the learner understood.",
+            "zh": "以下是 Teachometry 的推论，不是报告的结论：模仿教师不应只模仿讲解，还要研究教师如何引出学生的思考、获取并检验学生已有的知识、在多轮交流中建立共同理解、与学生一起完善答案，以及检验学生是否真正理解。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "None of this shows that longer dialogue or more questions make better teaching. The report itself says more turns were not shown to cause better evaluation (p. 12).",
+            "zh": "这些都不能说明对话越长、提问越多，教学就越好。报告本身也指出，未能证明更多轮次导致更好的评价（第 12 页）。"
+          }
+        }
+      ]
+    },
+    {
       "id": "limits",
       "title": {
         "en": "What it does not claim",
@@ -182,6 +315,10 @@
             {
               "en": "That a comparison people find easy to follow is evidence on its own. A public comparison would still have to meet the evidence standard of [Charter IV](site:charter/#integrity).",
               "zh": "大众容易看懂的比较本身就是证据。公开的比较仍须达到[宪章第四节](site:charter/#integrity)的证据标准。"
+            },
+            {
+              "en": "That one study confirms the framework. It had one school, 24 students and one human tutor; each condition used different tasks; students knew which tutor they had; and learning was not measured (p. 37).",
+              "zh": "一项研究就证实了这个框架。该研究只有一所学校、24 名学生、一位人类导师；两种条件使用不同的题目；学生知道导师身份；也没有测量学习（第 37 页）。"
             }
           ]
         }
@@ -199,12 +336,27 @@
         "en": "excerpts kept with their original wording; the full text is not published",
         "zh": "摘录保留原始措辞；全文不公开"
       }
+    },
+    {
+      "kind": "external",
+      "label": {
+        "en": "Li, X., & Johnson, M. (2026). AI vs Human Tutor: Beyond Correct Answers to Pedagogical Interaction and Learner Understanding. Cambridge University Press & Assessment",
+        "zh": "Li, X., & Johnson, M.（2026）. AI vs Human Tutor: Beyond Correct Answers to Pedagogical Interaction and Learner Understanding. 剑桥大学出版社与评估部"
+      },
+      "ref": "https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf",
+      "date": "2026-11-18",
+      "note": {
+        "en": "research report, 54 pages; the primary source; peer review not confirmed",
+        "zh": "研究报告，54 页；主要来源；是否经同行评审未确认"
+      }
     }
   ],
   "related": [
     "QUESTION-006",
     "QUESTION-001",
-    "THOUGHT-001"
+    "THOUGHT-001",
+    "RESEARCH-001",
+    "QUESTION-013"
   ],
   "gaps": [],
   "revisions": [
@@ -222,6 +374,14 @@
       "note": {
         "en": "Chinese title changed to the discussion’s own word for “Transcend”; an earlier draft of this record used another word.",
         "zh": "中文标题由“超脱”改为“突破”，即讨论原文对 Transcend 的用词。"
+      }
+    },
+    {
+      "date": "2026-12-06",
+      "event": "new-source",
+      "note": {
+        "en": "Observations from the Cambridge report (Li & Johnson, 2026) added beside the discussion, marked as one study’s data and our reading of it. The framework stays a discussion, not a validated pattern.",
+        "zh": "在讨论旁补入剑桥报告（Li 与 Johnson，2026）的观察，并标明哪些是该研究的数据、哪些是我们的推论。这个框架仍是讨论，不是已验证的规律。"
       }
     }
   ],
