@@ -305,10 +305,23 @@ fonts (`tools/build-fonts.py`) and the route counts in `tests/blog-pages.test.ts
 
 - Direction A, "the core store", for the home page and the record pages: a cover (`assets/archive/
   cores.webp`, Blender, `render/cores.py`: core boxes, pencil labels, the first box dated to the
-  first commit), the four statuses explained, the latest research record, four shelves, open
+  first commit), the four statuses explained, the latest research record, the postcard shelf, open
   questions, principles, strata newest first, latest entries. Direction B, "the register", for
   `/archive/all/`: the whole catalogue first, searchable and filterable (`archive.js`), statuses in
   columns. Smoky quartz (`#5b4535`) leads; ink hairlines, no pills, no cards.
+- The shelf: each record is a postcard leaning on an oak ledge, one bay per shelf, slid sideways
+  (scroll-snap, drag, arrows); a click lifts a card, a second click opens it. The text is real HTML
+  laid on the rendered card (`.ax-pc-*`, multiply). Parts in `assets/archive/parts/`: `ledge.webp`
+  (repeats), `lip.webp` (the ledge's front lip, drawn over the cards' feet), `card-<type>.webp`
+  (one stamp per record type). Every size in `archive.css` comes from `frames.json` at 1800 px/m.
+- The strata: one rock per month, twelve rocks (`layer-0..11.webp`), so a year never repeats one;
+  where the year changes, a thin pale ash bed (`marker.webp`) carries the year, and each older year
+  is a little darker (`--yr`). The column grows with the months; nothing has to be re-rendered.
+- Rendering (repo docs only, never on a page): `render/archive_prep.py TEX_DIR` makes the stamps,
+  print, postmark and rock detail maps from CC0 textures (Poly Haven rocks and white oak veneer,
+  ambientCG Paper001; the list is in the script); `render/archive_parts.py OUT SPP TEX_DIR` renders
+  ledge, lip, cards, layers and the marker; `render/archive_webp.py OUT assets/archive/parts`
+  crops, softens the shadows and writes the WebP files. The textures are not committed.
 - The four statuses (research, evidence with its basis, engineering, standing) always appear
   separately; one never stands in for another.
 - Open questions are entries on `/archive/questions/` (`#question-001`, opened by a link to them);

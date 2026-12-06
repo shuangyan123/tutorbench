@@ -1,8 +1,8 @@
 /* global document, IntersectionObserver, location, window */
-// The Archive's few controls (archive pages only): the sliding bookshelf and the strata shaft on the
+// The Archive's few controls (archive pages only): the postcard ledge and the strata shaft on the
 // home page, the shelf filter on the open questions, the search and filters of the register, and
 // opening a question when a link points at it. Every page reads in full without this script: the
-// books are links, the months are a list, and the lists are already on the page.
+// postcards are links, the months are a list, and the lists are already on the page.
 (function () {
   "use strict";
   var root = document.documentElement;
@@ -33,44 +33,44 @@
 
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  // ------------------------------------------------------------ the shelf: slide along it; the book at the middle comes out
+  // ------------------------------------------------------------ the ledge: slide along it; the card at the middle is lifted out
   var board = document.querySelector(".ax-board");
   var pick = document.querySelector(".ax-pick");
   if (board && pick) (function () {
-    var books = Array.prototype.slice.call(board.querySelectorAll(".ax-bk"));
-    var links = books.map(function (b) { return b.firstElementChild; });
+    var pcs = Array.prototype.slice.call(board.querySelectorAll(".ax-pc"));   // the postcards
+    var links = pcs.map(function (b) { return b.firstElementChild; });
     var cards = {};
     Array.prototype.forEach.call(pick.querySelectorAll(".ax-card"), function (c) { cards[c.getAttribute("data-for")] = c; });
     var pos = pick.querySelector(".ax-pos");
     var prev = pick.querySelector('[data-step="-1"]');
     var next = pick.querySelector('[data-step="1"]');
     var current = -1;
-    var settling = 0;   // while the shelf glides to a chosen book, the books it passes are not taken out
-    if (!books.length) return;
+    var settling = 0;   // while the row glides to a chosen card, the cards it passes are not lifted
+    if (!pcs.length) return;
     board.classList.add("live");
     pick.hidden = false;
     links.forEach(function (a) { a.setAttribute("tabindex", "-1"); a.setAttribute("draggable", "false"); });
 
     function id(i) { return links[i].getAttribute("data-id"); }
     function take(i) {
-      i = Math.max(0, Math.min(books.length - 1, i));
+      i = Math.max(0, Math.min(pcs.length - 1, i));
       if (i === current) return i;
       if (current >= 0) {
-        books[current].classList.remove("on");
+        pcs[current].classList.remove("on");
         links[current].setAttribute("tabindex", "-1");
         cards[id(current)].hidden = true;
       }
       current = i;
-      books[i].classList.add("on");
+      pcs[i].classList.add("on");
       links[i].setAttribute("tabindex", "0");
       cards[id(i)].hidden = false;
-      pos.textContent = (i + 1) + " / " + books.length;
+      pos.textContent = (i + 1) + " / " + pcs.length;
       prev.disabled = i === 0;
-      next.disabled = i === books.length - 1;
+      next.disabled = i === pcs.length - 1;
       return i;
     }
     function offsetOf(i) {
-      var b = books[i].getBoundingClientRect();
+      var b = pcs[i].getBoundingClientRect();
       var r = board.getBoundingClientRect();
       return board.scrollLeft + (b.left + b.width / 2) - (r.left + board.clientWidth / 2);
     }
@@ -83,7 +83,7 @@
       var r = board.getBoundingClientRect();
       var mid = r.left + board.clientWidth / 2;
       var best = 0, gap = Infinity;
-      books.forEach(function (b, i) {
+      pcs.forEach(function (b, i) {
         var q = b.getBoundingClientRect();
         var d = Math.abs(q.left + q.width / 2 - mid);
         if (d < gap) { gap = d; best = i; }
@@ -96,8 +96,8 @@
       frame = window.requestAnimationFrame(function () { frame = 0; take(nearest()); });
     }, { passive: true });
 
-    // a click takes a book out; a click on the book that is out opens it. Focus from the keyboard
-    // takes a book out too, but focus that comes with a press waits for the click.
+    // a click lifts a card out; a click on the card that is out opens it. Focus from the keyboard
+    // lifts a card too, but focus that comes with a press waits for the click.
     var dragged = false;
     var pressed = false;
     board.addEventListener("pointerdown", function () { pressed = true; }, true);
@@ -113,7 +113,7 @@
     prev.addEventListener("click", function () { glide(current - 1); });
     next.addEventListener("click", function () { glide(current + 1); });
     board.addEventListener("keydown", function (event) {
-      var to = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: books.length - 1 }[event.key];
+      var to = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: pcs.length - 1 }[event.key];
       if (to === undefined) return;
       event.preventDefault();
       glide(to);
@@ -143,8 +143,8 @@
       }
     });
 
-    // begin in the middle of the shelf, with books on both sides
-    glide(Math.floor((books.length - 1) / 2), true);
+    // begin in the middle of the row, with cards on both sides
+    glide(Math.floor((pcs.length - 1) / 2), true);
     window.addEventListener("resize", function () { glide(current, true); });
   })();
 

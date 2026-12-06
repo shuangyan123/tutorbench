@@ -1,21 +1,41 @@
-# Teachometry Archive: the physical parts of the home page, in the same light as the cover
-# (render/cores.py). The shelf is one long board with a book for each record; the strata are a
-# cross-section of rock, one layer for each month, that the page descends through.
+# Teachometry Archive: the physical parts of the home page.
+#   ledge   an oak picture ledge on the wall, rendered as a strip that repeats sideways, and its lip
+#           alone (lip.png), which the page lays over the cards
+#   card    a postcard standing on that ledge, one per kind of record (research, question, thought);
+#           the page prints each record's text on its back
+#   layer   twelve faces of sedimentary rock, one per month, oldest first; the page descends through them
+#   marker  the thin pale bed that marks the turn of a year
 #
-# usage: bvenv/bin/python archive_parts.py OUT_DIR SPP [part ...]
-#   parts: plank (the shelf board), spine (six bookcloth spines),
-#          layer (eight rock faces, one per month, oldest first)
-# Writes PNGs (64 samples were used); each is saved as WebP under the same name in
-# assets/archive/parts/. A new month takes the next rock: an existing month never changes its rock.
-import bpy, bmesh, math, os, random, sys
-from mathutils import Matrix, Vector, noise
+# usage: bvenv/bin/python archive_parts.py OUT_DIR SPP TEX_DIR [part ...]
+# TEX_DIR is prepared by archive_prep.py (which lists the CC0 downloads it needs: Poly Haven oak veneer and
+# rock photographs, ambientCG paper). Then archive_webp.py makes the page's WebPs.
+# Each PNG is saved as WebP under the same name in assets/archive/parts/. Writes OUT_DIR/frames.json:
+# where the ledge and the card sit in each other's pictures, in CSS pixels (archive.css .ax-pc uses it).
+import bpy, json, math, os, sys
+from mathutils import Vector
 
-OUT, SPP = sys.argv[1], int(sys.argv[2])
-PARTS = sys.argv[3:] or ["plank", "spine", "layer"]
+OUT, SPP, TEX = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+PARTS = sys.argv[4:] or ["ledge", "card", "layer", "marker"]
 os.makedirs(OUT, exist_ok=True)
 
+PX = 1800               # CSS pixels per metre; pictures are rendered at twice that
+CW, CH = 0.148, 0.105   # an A6 postcard
+FOOT = -0.0215          # the card's foot, just behind the ledge's lip
+LEAN = math.asin((-FOOT - 0.001) / CH)   # it leans back until its top all but touches the wall
+UP = Vector((0, math.sin(LEAN), math.cos(LEAN)))      # the camera looks down as steeply as the card leans,
+FWD = Vector((0, math.cos(LEAN), -math.sin(LEAN)))    # so the card is seen square on
+LEDGE_FRAME = (-0.30, 0.30, -0.065, 0.050)            # u0 u1 v0 v1, metres in the camera's plane
+CARD_FRAME = (-0.085, 0.095, -0.010, 0.110)
+BLEED = 0.02           # metres rendered past each end of the ledge strip
+FILL = float(os.environ.get("ARCHIVE_FILL", "550"))
 
-def fresh(w, h, transparent):
+
+def srgb(h):
+    h = h.lstrip("#"); c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
+
+
+def fresh(w, h, transparent=True):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
@@ -23,18 +43,16 @@ def fresh(w, h, transparent):
     sc.cycles.samples = SPP
     sc.cycles.use_denoising = True
     sc.cycles.max_bounces = 6
-    sc.render.resolution_x, sc.render.resolution_y = w, h
+    sc.render.resolution_x, sc.render.resolution_y = round(w), round(h)
     sc.render.film_transparent = transparent
     sc.render.image_settings.file_format = "PNG"
     sc.render.image_settings.color_mode = "RGBA" if transparent else "RGB"
-    sc.view_settings.view_transform = "AgX"
-    try:
-        sc.view_settings.look = "AgX - Medium High Contrast"
-    except Exception:
-        pass
+    sc.view_settings.view_transform = os.environ.get("ARCHIVE_VIEW", "Standard")
+    sc.view_settings.exposure = float(os.environ.get("ARCHIVE_EV", "-1.12"))
     world = bpy.data.worlds.new("w"); world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.62, 0.66, 0.78, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.18
+    bg = world.node_tree.nodes["Background"]
+    bg.inputs["Color"].default_value = (*srgb("#c9d3ea"), 1)    # the site's misty blue-violet
+    bg.inputs["Strength"].default_value = float(os.environ.get("ARCHIVE_WORLD", "0.6"))
     sc.world = world
     return sc
 
@@ -44,382 +62,470 @@ def link(ob):
     return ob
 
 
-def node_mat(name):
-    m = bpy.data.materials.new(name); m.use_nodes = True
-    nt = m.node_tree; b = nt.nodes["Principled BSDF"]
-    return m, nt, b
-
-
-def coords(nt, scale=1.0, offset=(0, 0, 0), rot=(0, 0, 0)):
-    tc = nt.nodes.new("ShaderNodeTexCoord"); mp = nt.nodes.new("ShaderNodeMapping")
-    mp.inputs["Scale"].default_value = (scale, scale, scale)
-    mp.inputs["Location"].default_value = offset
-    mp.inputs["Rotation"].default_value = rot
-    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
-    return mp.outputs["Vector"]
-
-
-def ramp(nt, stops, constant=False):
-    r = nt.nodes.new("ShaderNodeValToRGB"); el = r.color_ramp.elements
-    el[0].position, el[0].color = stops[0][0], (*stops[0][1], 1)
-    el[1].position, el[1].color = stops[-1][0], (*stops[-1][1], 1)
-    for p, c in stops[1:-1]:
-        e = el.new(p); e.color = (*c, 1)
-    if constant:
-        r.color_ramp.interpolation = "CONSTANT"
-    return r
-
-
-def bump(nt, b, height_socket, strength):
-    bu = nt.nodes.new("ShaderNodeBump"); bu.inputs["Strength"].default_value = strength
-    bu.inputs["Distance"].default_value = 0.002
-    nt.links.new(height_socket, bu.inputs["Height"]); nt.links.new(bu.outputs["Normal"], b.inputs["Normal"])
-
-
-def wood_mat(name, tint=(1, 1, 1), grain_axis="X", offset=(0, 0, 0)):
-    m, nt, b = node_mat(name)
-    v = coords(nt, 1.0, offset)
-    wv = nt.nodes.new("ShaderNodeTexWave"); wv.wave_type = "BANDS"; wv.bands_direction = "X"
-    wv.inputs["Scale"].default_value = 9.0; wv.inputs["Distortion"].default_value = 6.0
-    wv.inputs["Detail"].default_value = 3.0; wv.inputs["Detail Scale"].default_value = 1.2
-    mp2 = nt.nodes.new("ShaderNodeMapping")
-    # the grain runs along the board: stretch the bands along that axis
-    mp2.inputs["Scale"].default_value = (0.25, 6.0, 6.0) if grain_axis == "X" else (6.0, 0.25, 6.0)
-    if grain_axis == "Y":
-        mp2.inputs["Rotation"].default_value = (0, 0, math.pi / 2)
-        mp2.inputs["Scale"].default_value = (0.25, 6.0, 6.0)
-    nt.links.new(v, mp2.inputs["Vector"]); nt.links.new(mp2.outputs["Vector"], wv.inputs["Vector"])
-    nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 40; nz.inputs["Detail"].default_value = 6
-    nt.links.new(v, nz.inputs["Vector"])
-    mix = nt.nodes.new("ShaderNodeMath"); mix.operation = "MULTIPLY_ADD"
-    nt.links.new(wv.outputs["Fac"], mix.inputs[0]); mix.inputs[1].default_value = 0.75
-    nt.links.new(nz.outputs["Fac"], mix.inputs[2])
-    c = [(0.0, (0.42 * tint[0], 0.31 * tint[1], 0.20 * tint[2])), (0.55, (0.56 * tint[0], 0.44 * tint[1], 0.31 * tint[2])), (1.0, (0.64 * tint[0], 0.53 * tint[1], 0.39 * tint[2]))]
-    r = ramp(nt, c); nt.links.new(mix.outputs[0], r.inputs["Fac"]); nt.links.new(r.outputs["Color"], b.inputs["Base Color"])
-    b.inputs["Roughness"].default_value = 0.72
-    bump(nt, b, mix.outputs[0], 0.08)
-    return m
-
-
-def box_obj(name, size, loc, mat, bevel=0.0015):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
-    ob = bpy.context.active_object; ob.name = name; ob.scale = size
-    bpy.ops.object.transform_apply(scale=True)
-    if bevel:
-        bv = ob.modifiers.new("bv", "BEVEL"); bv.width = bevel; bv.segments = 2
-    ob.data.materials.append(mat)
-    return ob
-
-
-def area(name, size, energy, color, loc, rot, size_y=None):
-    l = bpy.data.lights.new(name, "AREA"); l.size = size; l.energy = energy; l.color = color
-    if size_y:
-        l.shape = "RECTANGLE"; l.size_y = size_y
-    o = link(bpy.data.objects.new(name, l)); o.location = loc; o.rotation_euler = rot
-    return o
-
-
-def window_light(scale=1.0):
-    # the cover's light: a high north window on the left, a pale warm bounce on the right
-    area("window", 3.2, 190 * scale, (0.90, 0.94, 1.0), (-1.4, 0.9, 1.9), (math.radians(38), math.radians(-30), math.radians(-35)), 0.9)
-    area("bounce", 2.0, 18 * scale, (1.0, 0.93, 0.90), (1.6, -1.2, 0.8), (math.radians(70), 0, math.radians(55)))
-
-
-def ortho_cam(loc, target, scale, up_y=True):
-    cd = bpy.data.cameras.new("cam"); cd.type = "ORTHO"; cd.ortho_scale = scale
-    cam = link(bpy.data.objects.new("cam", cd)); bpy.context.scene.camera = cam
-    cam.location = loc
-    cam.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y" if up_y else "Z").to_euler()
-    return cam
-
-
 def render(path):
     bpy.context.scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
     print("wrote", path)
 
 
-# ---------------------------------------------------------------- plank: a shelf board
-def plank():
-    W, H = 2400, 96
-    fresh(W, H, True)
-    wood = wood_mat("pine", (0.98, 0.97, 0.96))
-    L, D, T = 2.2, 0.26, 0.026
-    box_obj("board", (L, D, T), (0, D / 2, -T / 2), wood, 0.002)
-    window_light(1.0)
-    # straight on, a little above: the front edge and a sliver of the top
-    el = math.radians(9)
-    t = Vector((0, 0.048, 0))   # the middle of what shows: the front edge and the top's sliver
-    ortho_cam(t + Vector((0, -2.0 * math.cos(el), 2.0 * math.sin(el))), t, 2.0, up_y=False)
-    render(os.path.join(OUT, "plank.png"))
+def sun(strength=float(os.environ.get("ARCHIVE_SUN", "3.0")), angle=8.0):
+    # morning light from the upper left and in front, the same for every part, so the pieces match
+    s = bpy.data.lights.new("sun", "SUN"); s.energy = strength; s.angle = math.radians(angle)
+    s.color = (1.0, 0.965, 0.92)
+    ob = link(bpy.data.objects.new("sun", s))
+    d = Vector((0.35, 1.0, -0.6)).normalized()          # the direction the light travels
+    ob.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+    # a long soft strip of window light above and in front, even along the ledge so the strip repeats
+    a = bpy.data.lights.new("fill", "AREA"); a.shape = "RECTANGLE"; a.size = 40.0; a.size_y = 1.2
+    a.energy = FILL; a.color = (0.97, 0.98, 1.0)
+    fo = link(bpy.data.objects.new("fill", a)); fo.location = (0, -1.4, 1.1)
+    fo.rotation_euler = (Vector((0, 0.02, 0.03)) - fo.location).to_track_quat("-Z", "Y").to_euler()
+    return ob
 
 
-# ---------------------------------------------------------------- books: cloth spines, seen straight on
-# muted bookcloths; the page sets each record's title on its spine as text
-CLOTHS = {
-    "quartz": (0.150, 0.095, 0.065),    # the Archive's smoky quartz, as cloth
-    "charcoal": (0.045, 0.046, 0.052),
-    "moss": (0.060, 0.085, 0.066),
-    "slate": (0.150, 0.175, 0.225),
-    "oat": (0.520, 0.470, 0.390),
-    "oxblood": (0.175, 0.050, 0.045),
-}
+def camera(frame):
+    """An orthographic camera looking down at the ledge's angle, framing (u0, u1, v0, v1)."""
+    u0, u1, v0, v1 = frame
+    cd = bpy.data.cameras.new("cam"); cd.type = "ORTHO"; cd.sensor_fit = "HORIZONTAL"; cd.ortho_scale = u1 - u0
+    cd.clip_start, cd.clip_end = 0.01, 10
+    cam = link(bpy.data.objects.new("cam", cd)); bpy.context.scene.camera = cam
+    c = Vector(((u0 + u1) / 2, 0, 0)) + UP * ((v0 + v1) / 2) - FWD * 2.0
+    cam.location = c
+    cam.rotation_euler = FWD.to_track_quat("-Z", "Y").to_euler()
+    sc = bpy.context.scene
+    sc.render.resolution_x = round((u1 - u0) * PX * 2); sc.render.resolution_y = round((v1 - v0) * PX * 2)
 
 
-def cloth_mat(col):
-    m, nt, b = node_mat("cloth")
-    v = coords(nt, 1.0)
-    # a fine linen weave: two crossing band textures, plus slow blotches of wear
-    weave = []
-    for axis in ("X", "Z"):
-        wv = nt.nodes.new("ShaderNodeTexWave"); wv.wave_type = "BANDS"; wv.bands_direction = axis
-        wv.inputs["Scale"].default_value = 900; wv.inputs["Distortion"].default_value = 1.2; wv.inputs["Detail"].default_value = 1
-        nt.links.new(v, wv.inputs["Vector"]); weave.append(wv.outputs["Fac"])
-    mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"
-    nt.links.new(weave[0], mul.inputs[0]); nt.links.new(weave[1], mul.inputs[1])
-    wear = nt.nodes.new("ShaderNodeTexNoise"); wear.inputs["Scale"].default_value = 18; wear.inputs["Detail"].default_value = 6
-    nt.links.new(v, wear.inputs["Vector"])
-    r = ramp(nt, [(0.0, tuple(c * 0.78 for c in col)), (0.5, col), (1.0, tuple(min(1, c * 1.22 + 0.01) for c in col))])
-    nt.links.new(wear.outputs["Fac"], r.inputs["Fac"])
-    nt.links.new(r.outputs["Color"], b.inputs["Base Color"])
-    b.inputs["Roughness"].default_value = 0.88
-    try:
-        b.inputs["Sheen Weight"].default_value = 0.4
-    except KeyError:
-        pass
-    bump(nt, b, mul.outputs[0], 0.25)
+def img(nt, name, cs="sRGB", proj="FLAT", ext="REPEAT"):
+    t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(os.path.join(TEX, name))
+    t.image.colorspace_settings.name = cs; t.projection = proj; t.extension = ext
+    if proj == "BOX":
+        t.projection_blend = 0.25
+    return t
+
+
+def mapping(nt, src, scale, loc=(0, 0, 0)):
+    tc = nt.nodes.new("ShaderNodeTexCoord"); mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = scale; mp.inputs["Location"].default_value = loc
+    nt.links.new(tc.outputs[src], mp.inputs["Vector"])
+    return mp.outputs["Vector"]
+
+
+def principled(name):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    return m, m.node_tree, m.node_tree.nodes["Principled BSDF"]
+
+
+# ---------------------------------------------------------------- the ledge
+def oak():
+    """Oiled white oak, grain along the ledge. One repeat of the veneer every 0.6 m, the strip's width."""
+    m, nt, b = principled("oak")
+    v = mapping(nt, "Object", (1 / 0.6, 1 / 0.6, 1 / 0.6))
+    d = img(nt, "oak_diff_r.png", proj="BOX"); r = img(nt, "oak_rough_r.png", "Non-Color", proj="BOX")
+    for t in (d, r):
+        nt.links.new(v, t.inputs["Vector"])
+    hsv = nt.nodes.new("ShaderNodeHueSaturation"); hsv.inputs["Saturation"].default_value = 1.0; hsv.inputs["Value"].default_value = float(os.environ.get("ARCHIVE_OAK", "1.8"))
+    nt.links.new(d.outputs["Color"], hsv.inputs["Color"]); nt.links.new(hsv.outputs["Color"], b.inputs["Base Color"])
+    mr = nt.nodes.new("ShaderNodeMapRange"); mr.inputs["To Min"].default_value = 0.34; mr.inputs["To Max"].default_value = 0.62
+    nt.links.new(r.outputs["Color"], mr.inputs["Value"]); nt.links.new(mr.outputs["Result"], b.inputs["Roughness"])
+    b.inputs["Coat Weight"].default_value = 0.18; b.inputs["Coat Roughness"].default_value = 0.32
+    bu = nt.nodes.new("ShaderNodeBump"); bu.inputs["Strength"].default_value = 0.12; bu.inputs["Distance"].default_value = 0.0004
+    bw = nt.nodes.new("ShaderNodeRGBToBW"); nt.links.new(d.outputs["Color"], bw.inputs["Color"])
+    nt.links.new(bw.outputs["Val"], bu.inputs["Height"]); nt.links.new(bu.outputs["Normal"], b.inputs["Normal"])
     return m
 
 
-def spine(name):
-    W, H = 200, 1000
-    fresh(W, H, False)
-    cloth = cloth_mat(CLOTHS[name])
-    T, Hb = 0.036, 0.18     # spine width and book height, metres
-    # a rounded spine: a flattened cylinder across the book's thickness
-    bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=T / 2, depth=Hb, location=(0, 0, 0))
-    ob = bpy.context.active_object; ob.scale = (1, 0.34, 1)
+def block(name, x, y, z, mat, bevel=0.0011):
+    bpy.ops.mesh.primitive_cube_add(size=1)
+    ob = bpy.context.active_object; ob.name = name
+    ob.scale = ((x[1] - x[0]), (y[1] - y[0]), (z[1] - z[0]))
+    ob.location = ((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2)
     bpy.ops.object.transform_apply(scale=True)
-    for p in ob.data.polygons: p.use_smooth = True
-    ob.data.materials.append(cloth)
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0.03, 0))
-    body = bpy.context.active_object; body.scale = (T, 0.06, Hb); body.data.materials.append(cloth)
-    # two raised bands near the head and the tail
-    for z in (Hb / 2 - 0.016, -Hb / 2 + 0.016):
-        bpy.ops.mesh.primitive_torus_add(major_radius=T / 2, minor_radius=0.0011, location=(0, 0, z))
-        band = bpy.context.active_object; band.scale = (1, 0.36, 1)
-        for p in band.data.polygons: p.use_smooth = True
-        band.data.materials.append(cloth)
-    area("key", 0.6, 5.5, (1.0, 0.97, 0.93), (-0.35, -0.5, 0.25), (math.radians(70), 0, math.radians(-35)))
-    area("fill", 0.8, 1.4, (0.88, 0.92, 1.0), (0.4, -0.5, 0.0), (math.radians(90), 0, math.radians(40)))
-    w = bpy.data.worlds["w"]; w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.06
-    ortho_cam((0, -1.0, 0), (0, 0, 0), Hb, up_y=False)
-    bpy.context.scene.camera.data.ortho_scale = Hb   # the frame is exactly the book's height
-    bpy.context.scene.render.resolution_x = W
-    render(os.path.join(OUT, f"spine-{name}.png"))
-
-# ---------------------------------------------------------------- strata: a month's layer, cut through
-# eight sedimentary rocks, oldest first, the order they would be laid down in; a month keeps its rock
-ROCKS = ["sand", "shale", "lime", "red", "pebble", "coal", "ochre", "marl"]
+    bv = ob.modifiers.new("bevel", "BEVEL"); bv.width = bevel; bv.segments = 4; bv.limit_method = "ANGLE"
+    for p in ob.data.polygons:
+        p.use_smooth = True
+    ob.data.materials.append(mat)
+    return ob
 
 
-def layer_mat(kind, seed):
-    m, nt, b = node_mat("rock_" + kind)
-    v = coords(nt, 1.0, (seed * 3.7, seed * 1.9, seed * 2.3))
+def ledge_scene(wood):
+    shelf = block("shelf", (-2, 2), (-0.034, 0), (-0.016, 0), wood)
+    lip = block("lip", (-2, 2), (-0.034, -0.0235), (0, 0.011), wood)
+    bpy.ops.mesh.primitive_plane_add(size=1)
+    wall = bpy.context.active_object; wall.name = "wall"
+    wall.scale = (4, 1.2, 1); wall.rotation_euler = (math.radians(90), 0, 0); wall.location = (0, 0.0002, 0)
+    wall.is_shadow_catcher = True
+    return shelf, lip, wall
 
-    def vec(sx, sz):
-        # sediment lies flat: stretch a texture along the face (X) so its features run as beds
-        mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (sx, sz, sz)
-        nt.links.new(v, mp.inputs["Vector"])
-        return mp.outputs["Vector"]
 
-    def tex(node, scale, sx=1.0, sz=1.0, **kw):
-        t = nt.nodes.new(node)
-        for key, val in kw.items():
-            setattr(t, key, val)
-        if "Scale" in t.inputs:
-            t.inputs["Scale"].default_value = scale
-        nt.links.new(vec(sx, sz) if (sx, sz) != (1.0, 1.0) else v, t.inputs["Vector"])
-        return t
+def ledge():
+    fresh(1, 1)
+    wood = oak()
+    shelf, lip, wall = ledge_scene(wood)
+    sun()
+    u0, u1, v0, v1 = LEDGE_FRAME
+    camera((u0 - BLEED, u1 + BLEED, v0, v1))     # archive_webp.py crops BLEED off each side
+    render(os.path.join(OUT, "ledge.png"))
+    # the lip alone, in the same light, laid over the cards so that it hides their feet
+    shelf.visible_camera = False; wall.visible_camera = False; wall.is_shadow_catcher = False
+    render(os.path.join(OUT, "lip.png"))
 
-    def beds(scale, stretch=6.0, detail=6, rough=0.55, dist=0.0):
-        t = tex("ShaderNodeTexNoise", scale, 1.0 / stretch, 1.0); t.inputs["Detail"].default_value = detail
-        t.inputs["Roughness"].default_value = rough; t.inputs["Distortion"].default_value = dist
+
+# ---------------------------------------------------------------- the postcards
+def sheet(name, w, h, bow, nx=48, ny=34):
+    """A flat sheet in its own XY plane, centred, bowed gently toward the viewer (+Z) along its length."""
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=nx, y_subdivisions=ny, size=1)
+    ob = bpy.context.active_object; ob.name = name
+    for v in ob.data.vertices:
+        v.co.x *= w; v.co.y *= h
+    return ob
+
+
+def bow_at(x):
+    return 0.003 * (1 - (2 * x / CW) ** 2)
+
+
+def paper():
+    m, nt, b = principled("paper")
+    v = mapping(nt, "Object", (9.0, 9.0 * 2048 / 1201, 9.0))
+    col = img(nt, "Paper001_2K-JPG_Color.jpg"); nor = img(nt, "Paper001_2K-JPG_NormalGL.jpg", "Non-Color")
+    for t in (col, nor):
+        nt.links.new(v, t.inputs["Vector"])
+    # cool white card stock: the scan's warmth taken out
+    hsv = nt.nodes.new("ShaderNodeHueSaturation"); hsv.inputs["Saturation"].default_value = 0.15
+    nt.links.new(col.outputs["Color"], hsv.inputs["Color"])
+    tint = nt.nodes.new("ShaderNodeMix"); tint.data_type = "RGBA"; tint.blend_type = "MULTIPLY"
+    tint.inputs["Factor"].default_value = 1.0
+    nt.links.new(hsv.outputs["Color"], tint.inputs["A"]); tint.inputs["B"].default_value = (*srgb("#efefee"), 1)
+    # the printed rules of a postcard back
+    pr = img(nt, "print.png", ext="CLIP"); uv = nt.nodes.new("ShaderNodeTexCoord")
+    nt.links.new(uv.outputs["UV"], pr.inputs["Vector"])
+    ink = nt.nodes.new("ShaderNodeMix"); ink.data_type = "RGBA"
+    nt.links.new(pr.outputs["Alpha"], ink.inputs["Factor"])
+    nt.links.new(tint.outputs["Result"], ink.inputs["A"]); nt.links.new(pr.outputs["Color"], ink.inputs["B"])
+    nt.links.new(ink.outputs["Result"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.78
+    nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = 1.0
+    nt.links.new(nor.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
+    return m
+
+
+def stamp_mat(kind):
+    m, nt, b = principled("stamp")
+    t = img(nt, f"stamp-{kind}.png", ext="CLIP"); uv = nt.nodes.new("ShaderNodeTexCoord")
+    nt.links.new(uv.outputs["UV"], t.inputs["Vector"])
+    nt.links.new(t.outputs["Color"], b.inputs["Base Color"]); nt.links.new(t.outputs["Alpha"], b.inputs["Alpha"])
+    b.inputs["Roughness"].default_value = 0.5
+    return m
+
+
+def ink_mat():
+    m, nt, b = principled("ink")
+    t = img(nt, "postmark.png", ext="CLIP"); uv = nt.nodes.new("ShaderNodeTexCoord")
+    nt.links.new(uv.outputs["UV"], t.inputs["Vector"])
+    nt.links.new(t.outputs["Color"], b.inputs["Base Color"]); nt.links.new(t.outputs["Alpha"], b.inputs["Alpha"])
+    b.inputs["Roughness"].default_value = 0.7
+    return m
+
+
+def card(kind):
+    fresh(1, 1)
+    wood = oak()
+    shelf, lip, wall = ledge_scene(wood)
+    # only the card casts shadows here: the ledge's own shadow is in ledge.png, and lip.png covers the
+    # card's foot, so the whole card is drawn and can be lifted out
+    shelf.is_shadow_catcher = True
+    for ob in (shelf, lip):     # nor does the wood light the card: lifted out, its foot must match the rest
+        ob.visible_shadow = False; ob.visible_diffuse = False; ob.visible_glossy = False
+    lip.visible_camera = False
+
+    c = sheet("card", CW, CH, True)
+    for v in c.data.vertices:
+        v.co.z = bow_at(v.co.x)
+    so = c.modifiers.new("t", "SOLIDIFY"); so.thickness = 0.00045; so.offset = -1
+    c.data.materials.append(paper())
+    # a stamp at the top right; its picture is the kind of record's stone
+    sw, sh = 0.022, 0.026
+    s = sheet("stamp", sw, sh, False, 12, 12)
+    cx, cy = (0.8905 - 0.5) * CW, (0.5 - 0.185) * CH
+    for v in s.data.vertices:
+        x = v.co.x + cx; v.co.x = x; v.co.y += cy; v.co.z = bow_at(x) + 0.00018
+    s.rotation_euler = (0, 0, 0)
+    s.data.materials.append(stamp_mat(kind))
+    s.parent = c
+    # the cancellation, inked over paper and stamp; its ring sits at (0.79, 0.26) of the card
+    pw, ph = 0.044, 0.028
+    p = sheet("postmark", pw, ph, False, 24, 16)
+    px, py = 0.1029 + pw / 2 - CW / 2, CH / 2 - 0.0133 - ph / 2
+    for v in p.data.vertices:
+        x = v.co.x + px; v.co.x = x; v.co.y += py; v.co.z = bow_at(x) + 0.00032
+    p.data.materials.append(ink_mat())
+    p.parent = c
+    rot = (math.radians(90) - LEAN, 0, 0)
+    c.rotation_euler = rot
+    c.location = Vector((0, FOOT, 0.0004)) + UP * (CH / 2)
+    sun()
+    camera(CARD_FRAME)
+    render(os.path.join(OUT, f"card-{kind}.png"))
+
+
+def frames():
+    """Where things sit, in CSS pixels: the card picture's offsets from the ledge picture's top, the card's
+    face inside its picture, and the line along the lip's top that hides the card's foot."""
+    def v(p):
+        return p.dot(UP)
+    lu0, lu1, lv0, lv1 = LEDGE_FRAME; cu0, cu1, cv0, cv1 = CARD_FRAME
+    top_card = v(Vector((0, FOOT, 0)) + UP * CH)
+    lip_top = v(Vector((0, -0.034, 0.011)))
+    data = {
+        "px_per_m": PX, "ledge_bleed": BLEED * PX,
+        "ledge": {"w": (lu1 - lu0) * PX, "h": (lv1 - lv0) * PX},
+        "card_img": {"w": (cu1 - cu0) * PX, "h": (cv1 - cv0) * PX,
+                     "top_above_ledge_top": (cv1 - lv1) * PX, "left_of_card_centre": -cu0 * PX},
+        "card_face": {"left": (-CW / 2 - cu0) * PX, "top": (cv1 - top_card) * PX, "w": CW * PX, "h": CH * PX},
+        "lip_top_below_ledge_top": (lv1 - lip_top) * PX,
+    }
+    with open(os.path.join(OUT, "frames.json"), "w") as f:
+        json.dump(data, f, indent=1)
+    print(json.dumps(data))
+
+
+# ---------------------------------------------------------------- strata
+# Twelve rocks, oldest month first; month i takes rock i % 12, so a year never repeats one, and the page
+# lays the marker bed between years. Each is a flat cut face: fine beds, grain and clasts in the shader,
+# a little relief where harder beds stand proud, lit low from the upper left so the relief shows.
+LAYERS = [
+    # name, base, alternate bed, accent, beds per unit height, extras; "photo" = (detail map, tiles across, strength)
+    ("sandstone", "#cfc8bd", "#bcb2a5", "#6f6a66", 38, {"cross": 0.5, "photo": ("worn_rock_natural_01", 1.6, 0.5)}),
+    ("shale", "#7f8593", "#6b717f", "#979eac", 95, {"relief": 0.5, "rough": 0.62, "photo": ("rock_surface", 1.2, 0.45)}),
+    ("limestone", "#d6d5cf", "#c6c4bd", "#efede7", 11, {"spots": (34, 0.16, 0.5), "photo": ("rock_boulder_dry", 1.3, 0.55)}),
+    ("siltstone", "#b28f88", "#a07c75", "#c4a49d", 62, {"photo": ("rock_01", 1.5, 0.5)}),
+    ("conglomerate", "#bab1a6", "#a99f93", "#6f6a66", 20, {"photo": ("dry_river_pebbles", 1.4, 0.9), "colour": 0.55}),
+    ("coal", "#302f35", "#403f46", "#57565e", 70, {"rough": 0.34, "relief": 0.6, "photo": ("dark_rock", 1.2, 0.6)}),
+    ("ochre", "#c4a984", "#b09475", "#d6be9a", 44, {"cross": 0.5, "photo": ("rock_08", 1.4, 0.55)}),
+    ("marl", "#a6ac9f", "#989e91", "#bac0b3", 7, {"mottle": 0.58, "photo": ("rock_surface", 1.0, 0.5)}),
+    ("mudstone", "#877884", "#786a77", "#aab2a7", 24, {"spots": (16, 0.15, 0.82), "photo": ("rock_05", 1.3, 0.5)}),
+    ("chalk", "#e3e2dd", "#d7d6d0", "#3f4049", 9, {"flints": 6.0, "photo": ("rock_boulder_dry", 1.1, 0.4)}),
+    ("tuff", "#c0bac8", "#b1abba", "#5b5661", 18, {"photo": ("seaside_rock", 1.6, 0.8)}),
+    ("dolomite", "#cab3a9", "#bca499", "#6f5e58", 10, {"stylo": 7, "photo": ("marble_cliff_05", 1.2, 0.6)}),
+]
+MARKER = ("ash", "#ebe9ec", "#dddbe0", "#c9c7cd", 130, {"relief": 0.3, "photo": ("rock_01", 2.0, 0.35)})
+LW, LH = 1000, 920      # a layer picture; the top 11% holds its uneven upper surface
+
+
+class Nodes:
+    def __init__(self, nt):
+        self.nt = nt
+
+    def n(self, kind, **inputs):
+        node = self.nt.nodes.new(kind)
+        for k, v in inputs.items():
+            if hasattr(v, "is_linked") or hasattr(v, "links"):
+                self.nt.links.new(v, node.inputs[k])
+            else:
+                node.inputs[k].default_value = v
+        return node
+
+    def math(self, op, a, b=0.0, clamp=False):
+        m = self.nt.nodes.new("ShaderNodeMath"); m.operation = op; m.use_clamp = clamp
+        for i, x in enumerate((a, b)):
+            if isinstance(x, (int, float)):
+                m.inputs[i].default_value = x
+            else:
+                self.nt.links.new(x, m.inputs[i])
+        return m.outputs[0]
+
+    def vec(self, x, y, z):
+        c = self.nt.nodes.new("ShaderNodeCombineXYZ")
+        for i, v in enumerate((x, y, z)):
+            if isinstance(v, (int, float)):
+                c.inputs[i].default_value = v
+            else:
+                self.nt.links.new(v, c.inputs[i])
+        return c.outputs[0]
+
+    def noise(self, v, scale, detail=4.0, rough=0.5):
+        t = self.n("ShaderNodeTexNoise", Vector=v, Scale=scale, Detail=detail, Roughness=rough)
         return t.outputs["Fac"]
 
-    def math_op(op, a, b_):
-        n = nt.nodes.new("ShaderNodeMath"); n.operation = op
-        for i, x in enumerate((a, b_)):
-            if isinstance(x, (int, float)):
-                n.inputs[i].default_value = x
+    def smooth(self, x, e0, e1):
+        r = self.nt.nodes.new("ShaderNodeMapRange"); r.interpolation_type = "SMOOTHSTEP"
+        r.inputs["From Min"].default_value = e0; r.inputs["From Max"].default_value = e1
+        self.nt.links.new(x, r.inputs["Value"])
+        return r.outputs["Result"]
+
+    def mix(self, fac, a, b):
+        m = self.nt.nodes.new("ShaderNodeMix"); m.data_type = "RGBA"
+        for sock, v in (("Factor", fac), ("A", a), ("B", b)):
+            if isinstance(v, (int, float)):
+                m.inputs[sock].default_value = v
+            elif isinstance(v, tuple):
+                m.inputs[sock].default_value = (*v, 1)
             else:
-                nt.links.new(x, n.inputs[i])
-        return n.outputs[0]
+                self.nt.links.new(v, m.inputs[sock])
+        return m.outputs[2]
 
-    def blend(a, k, c):
-        return math_op("ADD", math_op("MULTIPLY", a, k), math_op("MULTIPLY", c, 1 - k))
-
-    def mix_rgb(mode, a, b_, fac=1.0):
-        n = nt.nodes.new("ShaderNodeMix"); n.data_type = "RGBA"; n.blend_type = mode
-        if isinstance(fac, (int, float)):
-            n.inputs["Factor"].default_value = fac
-        else:
-            nt.links.new(fac, n.inputs["Factor"])
-        nt.links.new(a, n.inputs[6]); nt.links.new(b_, n.inputs[7])
-        return n.outputs[2]
-
-    def colour(fac, stops, constant=False):
-        r = ramp(nt, stops, constant); nt.links.new(fac, r.inputs["Fac"])
+    def ramp(self, fac, stops, constant=False):
+        r = self.nt.nodes.new("ShaderNodeValToRGB"); el = r.color_ramp.elements
+        el[0].position, el[0].color = stops[0][0], (*stops[0][1], 1)
+        el[1].position, el[1].color = stops[-1][0], (*stops[-1][1], 1)
+        for pos, c in stops[1:-1]:
+            e = el.new(pos); e.color = (*c, 1)
+        if constant:
+            r.color_ramp.interpolation = "CONSTANT"
+        self.nt.links.new(fac, r.inputs["Fac"])
         return r.outputs["Color"]
 
-    def step(fac, at, soft=0.02):   # 1 below `at`, 0 above, as a factor
-        r = ramp(nt, [(0.0, (1, 1, 1)), (max(0.0, at - soft), (1, 1, 1)), (at, (0, 0, 0)), (1.0, (0, 0, 0))])
-        nt.links.new(fac, r.inputs["Fac"])
-        return r.outputs["Color"]
 
-    grain = beds(380, 1.0, 2)                    # sand-sized grain
-    chips = beds(32, 1.4, 8, 0.6)                # the broken surface of the cut
-    if kind == "sand":       # buff sandstone: flat beds, faint cross-bedded sets
-        cross = tex("ShaderNodeTexWave", 16, wave_type="BANDS", bands_direction="DIAGONAL")
-        cross.inputs["Distortion"].default_value = 2.0; cross.inputs["Detail"].default_value = 2
-        h = blend(beds(4, 7, 6, 0.6), 0.75, cross.outputs["Fac"])
-        c = colour(h, [(0.0, (0.48, 0.38, 0.26)), (0.5, (0.62, 0.51, 0.36)), (1.0, (0.71, 0.61, 0.46))])
-        rough, hb = 0.92, blend(chips, 0.7, grain)
-    elif kind == "shale":    # dark grey shale, thin laminae that split
-        lam = beds(26, 14, 4, 0.5)
-        c = colour(blend(lam, 0.75, beds(5, 4)), [(0.0, (0.075, 0.08, 0.09)), (0.45, (0.14, 0.145, 0.16)), (0.75, (0.21, 0.215, 0.23)), (1.0, (0.12, 0.125, 0.14))])
-        rough, hb = 0.64, blend(lam, 0.6, chips)
-    elif kind == "lime":     # pale limestone in thick beds with dark partings and shell fragments
-        part = tex("ShaderNodeTexWave", 1.3, wave_type="BANDS", bands_direction="Z")
-        part.inputs["Distortion"].default_value = 4.0; part.inputs["Detail"].default_value = 3; part.inputs["Detail Scale"].default_value = 1.5
-        planes = colour(part.outputs["Fac"], [(0.0, (0.66, 0.64, 0.60)), (0.018, (0.80, 0.78, 0.74)), (0.04, (1, 1, 1)), (1.0, (1, 1, 1))])
-        shells = tex("ShaderNodeTexVoronoi", 55, 0.45, 1.0)
-        base = colour(beds(5, 3), [(0.0, (0.54, 0.53, 0.48)), (0.5, (0.65, 0.64, 0.58)), (1.0, (0.71, 0.70, 0.64))])
-        c = mix_rgb("MIX", mix_rgb("MULTIPLY", base, planes), colour(grain, [(0.0, (0.80, 0.79, 0.74)), (1.0, (0.86, 0.85, 0.80))]), step(shells.outputs["Distance"], 0.11))
-        rough, hb = 0.86, blend(chips, 0.8, part.outputs["Fac"])
-    elif kind == "red":      # red mudstone with pale green reduction spots
-        spots = tex("ShaderNodeTexVoronoi", 6)
-        base = colour(blend(beds(6, 6), 0.7, beds(30, 3)), [(0.0, (0.28, 0.10, 0.07)), (0.5, (0.41, 0.16, 0.11)), (1.0, (0.49, 0.22, 0.15))])
-        spot = colour(spots.outputs["Distance"], [(0.0, (0.28, 0.28, 0.28)), (0.06, (0.28, 0.28, 0.28)), (0.16, (0, 0, 0)), (1.0, (0, 0, 0))])
-        c = mix_rgb("MIX", base, colour(grain, [(0.0, (0.40, 0.38, 0.31)), (1.0, (0.47, 0.44, 0.36))]), spot)
-        rough, hb = 0.9, chips
-    elif kind == "pebble":   # conglomerate: the sandy matrix with fine gravel; layer() adds the pebbles
-        pv = tex("ShaderNodeTexVoronoi", 40, 0.7, 1.0, feature="F1")
-        pv.inputs["Randomness"].default_value = 0.9
-        sep = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(pv.outputs["Color"], sep.inputs["Color"])
-        peb = colour(sep.outputs[0], [(0.0, (0.20, 0.20, 0.21)), (0.2, (0.55, 0.53, 0.50)), (0.38, (0.36, 0.29, 0.24)), (0.55, (0.70, 0.68, 0.63)), (0.72, (0.29, 0.32, 0.30)), (0.86, (0.50, 0.40, 0.31)), (1.0, (0.62, 0.60, 0.57))], True)
-        peb = mix_rgb("MULTIPLY", peb, colour(beds(40, 1.0), [(0.0, (0.82, 0.82, 0.82)), (1.0, (1.12, 1.12, 1.12))]))
-        matrix = colour(grain, [(0.0, (0.34, 0.29, 0.23)), (1.0, (0.49, 0.43, 0.35))])
-        c = mix_rgb("MIX", matrix, peb, step(pv.outputs["Distance"], 0.30, 0.04))
-        rough, hb = 0.85, blend(chips, 0.6, grain)
-    elif kind == "coal":     # black coal, bright and dull bands
-        bands = beds(18, 12, 4)
-        c = colour(bands, [(0.0, (0.020, 0.020, 0.022)), (0.5, (0.036, 0.036, 0.038)), (1.0, (0.028, 0.028, 0.030))])
-        nt.links.new(colour(bands, [(0.0, (0.22, 0.22, 0.22)), (0.55, (0.62, 0.62, 0.62)), (1.0, (0.32, 0.32, 0.32))]), b.inputs["Roughness"])
-        nt.links.new(c, b.inputs["Base Color"]); bump(nt, b, blend(chips, 0.6, bands), 0.3)
-        return m
-    elif kind == "ochre":    # iron-stained sandstone, rings of rust from groundwater
-        rings = tex("ShaderNodeTexWave", 3.0, wave_type="RINGS")
-        rings.inputs["Distortion"].default_value = 7; rings.inputs["Detail"].default_value = 4
-        c = colour(blend(rings.outputs["Fac"], 0.65, grain), [(0.0, (0.40, 0.22, 0.08)), (0.4, (0.62, 0.42, 0.18)), (0.7, (0.72, 0.56, 0.30)), (1.0, (0.55, 0.33, 0.12))])
-        rough, hb = 0.9, blend(chips, 0.7, grain)
-    else:                    # marl: soft green-grey, mottled, a few partings
-        part = tex("ShaderNodeTexWave", 2.2, wave_type="BANDS", bands_direction="Z")
-        part.inputs["Distortion"].default_value = 5.0; part.inputs["Detail"].default_value = 3
-        mott = colour(blend(beds(5, 3, 6, 0.6, 1.2), 0.8, beds(24, 2)), [(0.0, (0.29, 0.32, 0.28)), (0.5, (0.41, 0.44, 0.39)), (1.0, (0.49, 0.52, 0.47))])
-        c = mix_rgb("MULTIPLY", mott, colour(part.outputs["Fac"], [(0.0, (0.7, 0.7, 0.7)), (0.04, (1, 1, 1)), (1.0, (1, 1, 1))]))
-        rough, hb = 0.88, blend(chips, 0.85, part.outputs["Fac"])
-    nt.links.new(c, b.inputs["Base Color"])
-    b.inputs["Roughness"].default_value = rough
-    bump(nt, b, hb, 0.22)
+def rock_mat(spec, seed, Hm):
+    name, base, alt, acc, freq, ex = spec
+    m, nt, b = principled(name); N = Nodes(nt)
+    tc = nt.nodes.new("ShaderNodeTexCoord"); sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs[0])
+    X, Z = sep.outputs[0], sep.outputs[2]
+    P = N.vec(X, seed * 3.1, Z)
+    # the upper surface: a slow swell with smaller ripples on it
+    swell = N.math("MULTIPLY", N.math("SUBTRACT", N.noise(N.vec(X, seed + 0.5, 0), 1.6, 2), 0.5), 0.05)
+    ripple = N.math("MULTIPLY", N.math("SUBTRACT", N.noise(N.vec(X, seed + 9.5, 0), 9.0, 2), 0.5), 0.012)
+    top = N.math("ADD", Hm / 2 - 0.06, N.math("ADD", swell, ripple))
+    # beds: gently warped, of two thicknesses, so the rhythm is irregular like real sediment
+    warp = N.math("MULTIPLY", N.math("SUBTRACT", N.noise(N.vec(X, seed, Z), 1.4, 2), 0.5), 0.05)
+    zz = N.math("ADD", Z, warp)
+    if ex.get("cross"):   # cross-bedding: inside each set the laminae lean a little, each set its own way
+        sets = N.math("FLOOR", N.math("MULTIPLY", N.math("ADD", zz, 1.0), 2.6))
+        lean = N.math("MULTIPLY", N.math("SUBTRACT", N.noise(N.vec(sets, seed, 0.5), 3.0, 0), 0.5), ex["cross"])
+        zz2 = N.math("ADD", zz, N.math("MULTIPLY", X, lean))
+    else:
+        zz2 = zz
+    # the distortion noise varies along the beds as well as across them, so no lamina runs ruler-straight
+    w1 = N.n("ShaderNodeTexWave", Vector=N.vec(N.math("MULTIPLY", X, 0.35), seed, zz2), Scale=freq * 0.16, Distortion=4.5, Detail=3.0, **{"Detail Scale": 1.5})
+    w1.wave_type = "BANDS"; w1.bands_direction = "Z"
+    w2 = N.n("ShaderNodeTexWave", Vector=N.vec(N.math("MULTIPLY", X, 0.25), seed + 4, N.math("ADD", zz, 0.37)), Scale=freq * 0.06, Distortion=5.0, Detail=2.0)
+    w2.wave_type = "BANDS"; w2.bands_direction = "Z"
+    lam = N.math("ADD", N.math("MULTIPLY", w1.outputs["Fac"], 0.6), N.math("MULTIPLY", w2.outputs["Fac"], 0.4))
+    # beds fade in and out: some stretches are almost massive
+    amp = N.smooth(N.noise(N.vec(X, seed + 6, N.math("MULTIPLY", Z, 2.0)), 2.4, 2), 0.3, 0.7)
+    lam = N.math("ADD", 0.5, N.math("MULTIPLY", N.math("SUBTRACT", lam, 0.5), N.math("ADD", 0.35, N.math("MULTIPLY", amp, 0.65))))
+    col = N.ramp(N.smooth(lam, 0.22, 0.78), [(0.0, srgb(alt)), (0.6, srgb(base)), (1.0, srgb(base))])
+    height = N.math("MULTIPLY", lam, ex.get("relief", 1.0))
+    # grain
+    grain = N.noise(P, 520, 2)
+    gl = N.ramp(grain, [(0.3, (0.93, 0.93, 0.93)), (0.7, (1.06, 1.06, 1.06))])
+    mul = nt.nodes.new("ShaderNodeMix"); mul.data_type = "RGBA"; mul.blend_type = "MULTIPLY"; mul.inputs["Factor"].default_value = 1
+    nt.links.new(col, mul.inputs["A"]); nt.links.new(gl, mul.inputs["B"]); col = mul.outputs[2]
+    if ex.get("speck"):
+        sp = N.noise(N.vec(X, 7.0 + seed, Z), 260, 1)
+        col = N.mix(N.smooth(sp, ex["speck"], ex["speck"] + 0.02), col, srgb(acc))
+        if ex.get("white"):
+            sw = N.noise(N.vec(X, 19.0 + seed, Z), 230, 1)
+            col = N.mix(N.smooth(sw, 0.64, 0.66), col, srgb("#f0eef2"))
+    if ex.get("spots"):   # round spots: shells, or green reduction spots in red mud
+        sc, rad, keep = ex["spots"]
+        v = N.n("ShaderNodeTexVoronoi", Vector=N.vec(X, seed * 1.7, N.math("MULTIPLY", Z, 1.25)), Scale=sc)
+        v.feature = "F1"
+        rnd = N.n("ShaderNodeSeparateColor", Color=v.outputs["Color"]).outputs[0]
+        r = N.math("MULTIPLY", rad, N.math("ADD", 0.55, N.math("MULTIPLY", rnd, 0.6)))
+        spot = N.math("MULTIPLY", N.smooth(N.math("SUBTRACT", r, v.outputs["Distance"]), 0.0, 0.03), N.math("GREATER_THAN", rnd, keep))
+        col = N.mix(spot, col, srgb(acc)); height = N.math("ADD", height, N.math("MULTIPLY", spot, 0.4))
+    if ex.get("pebbles"):   # a sawn conglomerate: rounded pebbles cut through, lying flat in sand
+        pal = ["#6a6c73", "#9a948c", "#b7a99a", "#857266", "#cfc8bd", "#77837d", "#a38676", "#8b8f99"]
+        pg = N.ramp(N.noise(P, 90, 3), [(0.3, (0.9, 0.9, 0.9)), (0.7, (1.07, 1.07, 1.07))])
+        for scale, fill, salt in ((ex["pebbles"], 0.36, 0.0), (ex["pebbles"] * 1.9, 0.34, 5.0), (ex["pebbles"] * 4.2, 0.3, 9.0)):
+            # warp the cells so no pebble is a perfect ellipse
+            wx = N.math("ADD", X, N.math("MULTIPLY", N.math("SUBTRACT", N.noise(N.vec(X, salt, Z), scale * 1.1, 2), 0.5), 0.6 / scale))
+            pv = N.n("ShaderNodeTexVoronoi", Vector=N.vec(N.math("MULTIPLY", wx, 0.75), seed + salt, N.math("MULTIPLY", Z, 1.35)), Scale=scale, Randomness=1.0)
+            pv.feature = "F1"
+            rnd = N.n("ShaderNodeSeparateColor", Color=pv.outputs["Color"]).outputs[0]
+            r = N.math("MULTIPLY", fill, N.math("ADD", 0.7, N.math("MULTIPLY", rnd, 0.6)))
+            peb = N.smooth(N.math("SUBTRACT", r, pv.outputs["Distance"]), 0.0, 0.025)
+            pcol = N.ramp(rnd, [(i / len(pal), srgb(h)) for i, h in enumerate(pal)], True)
+            mm = nt.nodes.new("ShaderNodeMix"); mm.data_type = "RGBA"; mm.blend_type = "MULTIPLY"; mm.inputs["Factor"].default_value = 1
+            nt.links.new(pcol, mm.inputs["A"]); nt.links.new(pg, mm.inputs["B"])
+            col = N.mix(peb, col, mm.outputs[2]); height = N.math("ADD", height, N.math("MULTIPLY", peb, 0.7))
+    if ex.get("mottle"):    # burrows: soft paler patches
+        mt = N.smooth(N.noise(N.vec(X, seed, N.math("MULTIPLY", Z, 1.8)), 5.5, 3), ex["mottle"], ex["mottle"] + 0.1)
+        col = N.mix(N.math("MULTIPLY", mt, 0.8), col, srgb(acc))
+    if ex.get("flints"):    # flint nodules strung along two beds, dark with a pale rind
+        wx = N.math("ADD", X, N.math("MULTIPLY", N.math("SUBTRACT", N.noise(N.vec(X, 3.0, Z), 14, 3), 0.5), 0.07))
+        wz = N.math("ADD", Z, N.math("MULTIPLY", N.math("SUBTRACT", N.noise(N.vec(X, 8.0, Z), 14, 3), 0.5), 0.05))
+        fv = N.n("ShaderNodeTexVoronoi", Vector=N.vec(wx, seed, N.math("MULTIPLY", wz, 2.4)), Scale=ex["flints"])
+        fv.feature = "F1"
+        bed = N.smooth(N.math("SINE", N.math("MULTIPLY", zz, 9.0)), 0.5, 0.85)
+        fl = N.math("MULTIPLY", N.smooth(N.math("SUBTRACT", 0.21, fv.outputs["Distance"]), 0.0, 0.015), bed)
+        rind = N.math("MULTIPLY", N.smooth(N.math("SUBTRACT", 0.25, fv.outputs["Distance"]), 0.0, 0.015), bed)
+        inner = N.ramp(N.noise(P, 40, 3), [(0.35, srgb(acc)), (0.65, srgb("#5d5f69"))])
+        col = N.mix(rind, col, srgb("#c4c3bf")); col = N.mix(fl, col, inner)
+        height = N.math("ADD", height, N.math("MULTIPLY", rind, 0.9))
+    if ex.get("stylo"):     # stylolites: thin dark seams, jagged like a seismograph
+        jag = N.math("MULTIPLY", N.math("SUBTRACT", N.noise(N.vec(X, seed, zz), 45, 8, 0.8), 0.5), 0.05)
+        f = N.math("FRACT", N.math("MULTIPLY", N.math("ADD", zz, jag), ex["stylo"]))
+        line = N.math("SUBTRACT", 1.0, N.smooth(N.math("ABSOLUTE", N.math("SUBTRACT", f, 0.5)), 0.0, 0.012))
+        col = N.mix(N.math("MULTIPLY", line, 0.85), col, srgb(acc))
+    if ex.get("photo"):     # the grain of a real rock, photographed: only its light and dark, on our colours
+        name, tiles, k = ex["photo"]
+        t = img(nt, f"detail-{name}.png", "Non-Color")
+        nt.links.new(N.vec(N.math("MULTIPLY", X, tiles), N.math("MULTIPLY", Z, tiles), 0), t.inputs["Vector"])
+        d = N.n("ShaderNodeSeparateColor", Color=t.outputs["Color"]).outputs[0]
+        dl = N.ramp(d, [(0.0, (1 - k, 1 - k, 1 - k)), (1.0, (1 + k, 1 + k, 1 + k))])
+        if ex.get("colour"):   # where the photo's stones carry their own colours, keep some of them
+            c = img(nt, f"{name}.jpg")
+            nt.links.new(N.vec(N.math("MULTIPLY", X, tiles), N.math("MULTIPLY", Z, tiles), 0), c.inputs["Vector"])
+            hs = N.n("ShaderNodeHueSaturation", Color=c.outputs["Color"], Saturation=0.45, Value=1.25)
+            col = N.mix(ex["colour"], col, hs.outputs["Color"])
+        md = nt.nodes.new("ShaderNodeMix"); md.data_type = "RGBA"; md.blend_type = "MULTIPLY"; md.inputs["Factor"].default_value = 1
+        nt.links.new(col, md.inputs["A"]); nt.links.new(dl, md.inputs["B"]); col = md.outputs[2]
+        height = N.math("ADD", height, N.math("MULTIPLY", d, 1.2))
+    # slow changes of tone across the face, as in any real outcrop
+    tone = N.ramp(N.noise(N.vec(X, seed + 2.0, Z), 2.2, 3), [(0.3, (0.93, 0.93, 0.94)), (0.7, (1.05, 1.05, 1.04))])
+    mt2 = nt.nodes.new("ShaderNodeMix"); mt2.data_type = "RGBA"; mt2.blend_type = "MULTIPLY"; mt2.inputs["Factor"].default_value = 1
+    nt.links.new(col, mt2.inputs["A"]); nt.links.new(tone, mt2.inputs["B"]); col = mt2.outputs[2]
+    # the contact: a shadowed seam just under the upper surface
+    dz = N.math("SUBTRACT", top, Z)
+    seam = N.math("SUBTRACT", 1.0, N.smooth(dz, 0.0, 0.018))
+    col = N.mix(N.math("MULTIPLY", seam, 0.35), col, (0.05, 0.05, 0.06))
+    nt.links.new(col, b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = ex.get("rough", 0.82)
+    nt.links.new(N.smooth(dz, -0.0012, 0.0012), b.inputs["Alpha"])
+    bu = N.n("ShaderNodeBump", Strength=0.35, Distance=0.0025, Height=N.math("ADD", height, N.math("MULTIPLY", grain, 0.25)))
+    nt.links.new(bu.outputs["Normal"], b.inputs["Normal"])
     return m
 
 
-PEBBLES = [(0.20, 0.20, 0.21), (0.55, 0.53, 0.50), (0.36, 0.29, 0.24), (0.70, 0.68, 0.63), (0.29, 0.32, 0.30), (0.50, 0.40, 0.31), (0.62, 0.60, 0.57), (0.42, 0.20, 0.14)]
-
-
-def pebble_mats():
-    out = []
-    for i, col in enumerate(PEBBLES):
-        m, nt, b = node_mat(f"pebble{i}")
-        v = coords(nt, 1.0, (i * 5.1, i * 2.7, 0))
-        nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 60; nz.inputs["Detail"].default_value = 6
-        nt.links.new(v, nz.inputs["Vector"])
-        r = ramp(nt, [(0.0, tuple(c * 0.8 for c in col)), (0.5, col), (1.0, tuple(min(1, c * 1.15) for c in col))])
-        nt.links.new(nz.outputs["Fac"], r.inputs["Fac"]); nt.links.new(r.outputs["Color"], b.inputs["Base Color"])
-        b.inputs["Roughness"].default_value = 0.5
-        bump(nt, b, nz.outputs["Fac"], 0.15)
-        out.append(m)
-    return out
-
-
-def pebbles(k, top_at, x0, x1, z0):
-    """Water-worn pebbles set in the face, lying flat as they settled, half buried."""
-    rnd = random.Random(700 + k); mats = pebble_mats(); placed = []
-    for _ in range(4000):
-        if len(placed) >= 230:
-            break
-        r = min(0.085, 0.018 + rnd.expovariate(1 / 0.022))
-        x = rnd.uniform(x0, x1)
-        z = rnd.uniform(z0 + r, top_at(x) - r * 0.9)
-        if any((x - px) ** 2 + (z - pz) ** 2 < ((r + pr) * 0.98) ** 2 for px, pz, pr in placed):
-            continue
-        placed.append((x, z, r))
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=r, location=(x, r * 0.4, z))
-        ob = bpy.context.active_object
-        ob.scale = (rnd.uniform(1.05, 1.5), rnd.uniform(0.75, 0.95), rnd.uniform(0.62, 0.85))
-        ob.rotation_euler = (0, rnd.uniform(-0.35, 0.35), 0)
-        for p in ob.data.polygons: p.use_smooth = True
-        sub = ob.modifiers.new("s", "SUBSURF"); sub.levels = 1; sub.render_levels = 1
-        ob.data.materials.append(rnd.choice(mats))
+def layer_render(spec, seed, path, w, h):
+    fresh(w, h)
+    Wm, Hm = 1.0, h / w
+    bpy.ops.mesh.primitive_plane_add(size=1)
+    ob = bpy.context.active_object      # the cut face, facing the camera
+    ob.scale = (Wm, Hm, 1); ob.rotation_euler = (math.radians(90), 0, 0)
+    bpy.ops.object.transform_apply(scale=True, rotation=True)
+    ob.data.materials.append(rock_mat(spec, seed, Hm))
+    # low light from the upper left, as on a road cutting late in the day
+    s = bpy.data.lights.new("rake", "SUN"); s.energy = 3.4; s.angle = math.radians(4); s.color = (1.0, 0.96, 0.9)
+    so = link(bpy.data.objects.new("rake", s))
+    so.rotation_euler = Vector((0.62, 0.55, -0.56)).normalized().to_track_quat("-Z", "Y").to_euler()
+    cd = bpy.data.cameras.new("cam"); cd.type = "ORTHO"; cd.ortho_scale = Wm; cd.sensor_fit = "HORIZONTAL"
+    cam = link(bpy.data.objects.new("cam", cd)); bpy.context.scene.camera = cam
+    cam.location = (0, -2, 0); cam.rotation_euler = (math.radians(90), 0, 0)
+    render(path)
 
 
 def layer(k):
-    """One month's layer: a slab of rock seen face on, with an uneven top where the next month lies."""
-    W, H = 1000, 900
-    fresh(W, H, True)
-    Wm = 2.0; Hm = Wm * H / W
-    rock = layer_mat(ROCKS[k], k)
-    def top_at(x):
-        return Hm / 2 - 0.16 + 0.045 * noise.noise(Vector((x * 1.6 + k * 7.1, 0.3, 0))) + 0.012 * noise.noise(Vector((x * 9 + k, 2.1, 0)))
-
-    me = bpy.data.meshes.new("face"); bm = bmesh.new()
-    NX, NZ = 400, 300
-    rows = []
-    for j in range(NZ + 1):
-        row = []
-        for i in range(NX + 1):
-            x = -Wm / 2 - 0.02 + (Wm + 0.04) * i / NX
-            top = top_at(x)
-            z = -Hm / 2 - 0.02 + (top + Hm / 2 + 0.02) * j / NZ
-            # the cut face is not flat: a slow swell and small chips, so a low light catches it
-            y = -(0.009 * noise.noise(Vector((x * 2.0 + k, z * 3.0, 5.0))) + 0.004 * noise.noise(Vector((x * 9, z * 13, k + 1.0))))
-            row.append(bm.verts.new((x, y, z)))
-        rows.append(row)
-    for j in range(NZ):
-        for i in range(NX):
-            bm.faces.new((rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]))
-    bm.to_mesh(me); bm.free()
-    ob = link(bpy.data.objects.new("face", me))
-    so = ob.modifiers.new("so", "SOLIDIFY"); so.thickness = 0.12; so.offset = -1   # the slab runs back from the face
-    for p in me.polygons: p.use_smooth = True
-    ob.data.materials.append(rock)
-    if ROCKS[k] == "pebble":
-        pebbles(k, top_at, -Wm / 2 - 0.05, Wm / 2 + 0.05, -Hm / 2 - 0.05)
-    # raking light from the upper left, as on a road cutting late in the day; a cool sky fill
-    area("sun", 1.0, 150, (1.0, 0.95, 0.88), (-2.2, -1.0, 1.6), (math.radians(60), 0, math.radians(-62)))
-    area("sky", 3.0, 10, (0.85, 0.9, 1.0), (0.6, -2.4, 0.8), (math.radians(78), 0, math.radians(14)))
-    bpy.data.worlds["w"].node_tree.nodes["Background"].inputs["Strength"].default_value = 0.06
-    ortho_cam((0, -3.0, 0), (0, 0, 0), Wm, up_y=False)
-    render(os.path.join(OUT, f"layer-{k}.png"))
+    layer_render(LAYERS[k], 11.0 + k * 3.7, os.path.join(OUT, f"layer-{k}.png"), int(os.environ.get("ARCHIVE_LW", LW)), int(os.environ.get("ARCHIVE_LW", LW)) * LH // LW)
 
 
+def marker():
+    layer_render(MARKER, 97.0, os.path.join(OUT, "marker.png"), LW, round(LW * 0.17))
+
+
+frames()
 for part in PARTS:
-    if part == "plank":
-        plank()
-    elif part == "spine":
-        for name in CLOTHS:
-            spine(name)
+    if part == "ledge":
+        ledge()
+    elif part == "card":
+        for kind in ("research", "question", "thought"):
+            card(kind)
     elif part == "layer":
-        for k in range(len(ROCKS)):
+        for k in [int(x) for x in os.environ.get("ARCHIVE_ONLY", "").split(",") if x] or range(len(LAYERS)):
             layer(k)
+    elif part == "marker":
+        marker()

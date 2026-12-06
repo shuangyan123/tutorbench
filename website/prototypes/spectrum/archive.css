@@ -57,37 +57,51 @@
 .ax-status dd small { display: block; margin-top: 2px; font-weight: 400; font-size: 12.5px; color: var(--ink-3); }
 .ax-status .open { color: var(--lead); }
 
-/* the shelf: one long board with a cloth-bound book for each record, in bays by subject (spines
-   and board rendered in render/archive_parts.py). It slides sideways; the book at the middle is
-   taken out a little and its card shown below. Titles run down the spine, as on a real book. */
-.ax-board { position: relative; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); }
+/* the shelf: postcards on an oak picture ledge, grouped by subject (card, stamp, postmark and ledge
+   rendered in render/archive_parts.py, sizes from its frames.json at 1800 px a metre). The page prints
+   the words on each card. The row slides sideways; the card at the middle is lifted out of the ledge
+   and its details shown below. Layers, back to front: the ledge (the row's background), the cards,
+   then the ledge's lip, which hides the cards' feet. */
+.ax-board { position: relative; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-inline: calc(50% - 50vw); padding-inline: var(--gutter); -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
 .ax-board::-webkit-scrollbar { display: none; }
-.ax-books { list-style: none; margin: 0; padding: 26px 0 0; display: flex; align-items: flex-end; width: max-content; }
+.ax-pcs { --lift: 34px; --ledge: calc(var(--lift) + 91.44px); position: relative; list-style: none; margin: 0; padding: var(--lift) 0 0; display: flex; width: max-content; min-height: calc(var(--ledge) + 207px); background: url(assets/archive/parts/ledge.webp) 0 var(--ledge) / 1080px 207px repeat-x; }
+.ax-pcs::after { content: ""; position: absolute; z-index: 3; left: 0; right: 0; top: var(--ledge); height: 129.5px; background: url(assets/archive/parts/lip.webp) 0 0 / 1080px 129.5px repeat-x; pointer-events: none; }
 .ax-board.live { scroll-snap-type: x mandatory; cursor: grab; }
 .ax-board.live.drag { scroll-snap-type: none; cursor: grabbing; }
-.ax-board.live .ax-books { padding-inline: calc(50% - 30px); }
-.ax-books .ax-bay { flex: none; }
-.ax-books .ax-bay > ul { list-style: none; margin: 0; display: flex; align-items: flex-end; gap: 2px; padding: 0 20px 21px; background: url(assets/archive/parts/plank.webp) 0 100% / auto 26px repeat-x; }
-.ax-books .ax-tag { margin: 0; padding: 9px 20px 0; display: flex; gap: 10px; font: 500 10.5px/1.4 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
-:root[data-lang="zh"] .ax-books .ax-tag { font-family: var(--f-mono), var(--f-ui); font-size: 11.5px; letter-spacing: .06em; }
-.ax-books .ax-tag span { color: var(--lead); }
-.ax-bk { flex: none; scroll-snap-align: center; }
-.ax-bk.c-quartz a { background-image: url(assets/archive/parts/spine-quartz.webp); }
-.ax-bk.c-charcoal a { background-image: url(assets/archive/parts/spine-charcoal.webp); }
-.ax-bk.c-moss a { background-image: url(assets/archive/parts/spine-moss.webp); }
-.ax-bk.c-slate a { background-image: url(assets/archive/parts/spine-slate.webp); }
-.ax-bk.c-oat a { background-image: url(assets/archive/parts/spine-oat.webp); }
-.ax-bk.c-oxblood a { background-image: url(assets/archive/parts/spine-oxblood.webp); }
-.ax-bk a { display: flex; flex-direction: column; align-items: center; width: var(--w); height: var(--h); padding: calc(var(--h) * .11 + 4px) 0 calc(var(--h) * .1 + 6px); background: center / 100% 100% no-repeat; color: #eee3cb; text-shadow: 0 1px 0 rgba(0, 0, 0, .38); box-shadow: 0 1px 0 rgba(20, 14, 8, .35), 0 10px 14px -12px rgba(20, 14, 8, .6); transition: transform .4s cubic-bezier(.3, .7, .2, 1); -webkit-user-drag: none; user-select: none; }
-.ax-bk.pale a { color: #3a2a1f; text-shadow: 0 1px 0 rgba(255, 250, 240, .35); }
-.ax-bk a:hover { transform: translateY(-5px); }
-.ax-bk.on a { transform: translateY(-18px); }
-.ax-bk a:focus-visible { outline-offset: 2px; }
-.ax-bk .ax-bt { flex: 1 1 auto; min-height: 0; max-width: calc(var(--w) - 12px); overflow: hidden; writing-mode: vertical-rl; font: 500 12px/1.2 var(--f-text); letter-spacing: .02em; }
-:root[data-lang="zh"] .ax-bk .ax-bt { font-size: 12.5px; line-height: 1.25; letter-spacing: .1em; }
-.ax-bk .ax-bt em { font-style: italic; }
-.ax-bk .ax-bn { flex: none; margin-top: 8px; font: 500 9px/1.25 var(--f-mono); letter-spacing: .1em; text-align: center; opacity: .82; }
-/* the card of the book that is out */
+.ax-board.live { padding-inline: 0; }
+.ax-board.live .ax-pcs { padding-inline: calc(50vw - 133.2px); }
+.ax-pcs .ax-bay { position: relative; flex: none; padding: 0 28px; }
+.ax-pcs .ax-bay > ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 21.6px; }
+.ax-pcs .ax-tag { position: absolute; left: 28px; top: calc(91.44px + 150px); margin: 0; display: flex; gap: 10px; font: 500 10.5px/1.4 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
+:root[data-lang="zh"] .ax-pcs .ax-tag { font-family: var(--f-mono), var(--f-ui); font-size: 11.5px; letter-spacing: .06em; }
+.ax-pcs .ax-tag span { color: var(--lead); }
+/* a card: its box is the card's face; the picture around it carries the shadow */
+.ax-pc { position: relative; z-index: 1; flex: none; width: 266.4px; height: 189px; scroll-snap-align: center; }
+.ax-pc a { position: relative; display: block; width: 100%; height: 100%; color: #2a2d3b; transform: rotate(var(--t, 0deg)); transition: transform .5s cubic-bezier(.3, .7, .2, 1); -webkit-user-drag: none; user-select: none; }
+.ax-pc a::before { content: ""; position: absolute; z-index: -1; left: -19.8px; top: -16.56px; width: 324px; height: 216px; background: 0 0 / 100% 100% no-repeat; }
+.ax-pc.k-research a::before { background-image: url(assets/archive/parts/card-research.webp); }
+.ax-pc.k-question a::before { background-image: url(assets/archive/parts/card-question.webp); }
+.ax-pc.k-thought a::before { background-image: url(assets/archive/parts/card-thought.webp); }
+.ax-pc a:hover { transform: translateY(-4px) rotate(var(--t, 0deg)); }
+.ax-pc.on { z-index: 2; }
+.ax-pc.on a { transform: translateY(-16px) rotate(var(--t, 0deg)); }
+.ax-pc a:focus-visible { outline: none; }
+.ax-pc a:focus-visible::after { content: ""; position: absolute; inset: -4px; border: 1.5px solid var(--lead); border-radius: 3px; }
+/* the printing: set on the card's own grid, as fractions of 148 x 105 mm, and laid on the paper */
+.ax-pc-msg, .ax-pc-to, .ax-pc-pm { position: absolute; mix-blend-mode: multiply; }
+.ax-pc-msg { left: 14.6px; top: 17px; width: 124px; display: flex; flex-direction: column; gap: 7px; }
+.ax-pc-id { font: 500 8.5px/1.2 var(--f-mono); letter-spacing: .14em; color: #6a6c7a; }
+.ax-pc-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; font: 400 13.5px/1.32 var(--f-text); letter-spacing: -.005em; text-wrap: pretty; }
+:root[data-lang="zh"] .ax-pc-t { -webkit-line-clamp: 5; font-weight: 500; font-size: 13px; line-height: 1.6; letter-spacing: .02em; }
+.ax-pc-t em { font-style: italic; }
+.ax-pc-to { left: 163.8px; top: 0; width: 92px; }
+.ax-pc-to > span { position: absolute; left: 2px; right: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: italic 400 11px/1 var(--f-text); color: #3a3d50; }
+.ax-pc-to > span:first-child { top: 99px; }
+.ax-pc-to > span:last-child { top: 123.6px; }
+:root[data-lang="zh"] .ax-pc-to > span { font-style: normal; font-size: 10.5px; }
+.ax-pc-pm { left: 210.5px; top: 49.1px; width: 30px; transform: translate(-50%, -50%) rotate(-8deg); text-align: center; font: 500 6.4px/1.2 var(--f-mono); letter-spacing: .06em; color: rgba(52, 50, 82, .82); }
+@media (max-width: 599.98px) { .ax-pcs { zoom: .8; } }
+
 .ax-pick { display: grid; grid-template-columns: var(--ax-col) minmax(0, 1fr); gap: 0 clamp(20px, 4vw, 64px); margin-top: 22px; border-top: 1px solid var(--hair-2); padding-top: 16px; }
 .ax-pick .ax-steps { display: flex; align-items: center; gap: 14px; align-self: start; }
 .ax-pick .ax-steps button { width: 38px; height: 38px; border: 1px solid var(--hair-2); border-radius: 50%; background: none; color: var(--ink); font: 400 16px/1 var(--f-ui); cursor: pointer; transition: border-color .2s, color .2s; }
@@ -151,44 +165,55 @@
 .ax-month li time { font: 500 11.5px/2 var(--f-mono); color: var(--ink-3); white-space: nowrap; }
 .ax-month li .src { font: 400 12.5px/1 var(--f-mono); color: var(--ink-3); }
 .ax-shaft { display: none; }
+.ax-month .band { filter: brightness(calc(1 - var(--yr, 0) * .05)) saturate(calc(1 - var(--yr, 0) * .08)); }
 /* the shaft (with the script): a tall window beside the months on a wide screen, a band pinned
-   under the bar on a narrow one; either way the rock moves up one layer as the reader moves down */
+   under the bar on a narrow one; either way the rock moves up one layer as the reader moves down.
+   A depth scale runs down its left side, each month at the top of its layer. */
 .ax-dig.live .band { display: none; }
 .ax-dig.live .ax-month { min-height: max(200px, 30vh); border-bottom: 1px solid var(--hair-2); }
 .ax-dig.live .ax-month:last-child { border-bottom: 0; }
 .ax-dig.live .ax-month .lay { padding-top: 18px; }
 .ax-dig.live .ax-month:not(.on) .depth { color: var(--ink-3); }
 .ax-dig.live .ax-shaft { display: block; position: sticky; z-index: 2; }
-.ax-shaft .ax-win { position: relative; overflow: hidden; container-type: inline-size; }
+.ax-shaft .ax-win { --g: 66px; --rw: calc(100cqw - var(--g)); position: relative; overflow: hidden; container-type: inline-size; }
+.ax-shaft .ax-win::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--g); right: 0; pointer-events: none; box-shadow: inset 0 18px 16px -16px rgba(24, 26, 44, .28), inset 0 -18px 16px -16px rgba(24, 26, 44, .28); }
 .ax-shaft .ax-col { position: relative; transition: transform 1.1s cubic-bezier(.45, 0, .15, 1); will-change: transform; }
-.ax-shaft .ax-surface { margin: 0; font: 500 10.5px/1.4 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.ax-shaft .ax-col::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--g) - 12px); width: 1px; background: var(--hair-2); }
+.ax-shaft .ax-surface { margin: 0 0 0 var(--g); font: 500 10.5px/1.4 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
 :root[data-lang="zh"] .ax-shaft .ax-surface { font-family: var(--f-mono), var(--f-ui); font-size: 11.5px; letter-spacing: .06em; }
-.ax-shaft .ax-ly { position: relative; height: calc((var(--f) + .11) * 100cqw); margin-top: -11cqw; overflow: hidden; transition: filter .6s; }
+.ax-shaft .ax-ly, .ax-shaft .ax-mk { position: relative; height: calc((var(--f) + .11) * var(--rw)); margin-top: calc(var(--rw) * -.11); overflow: hidden; }
+.ax-shaft .ax-mk { --f: .09; }
 .ax-shaft .ax-ly:first-of-type { margin-top: 0; }
-.ax-shaft .ax-ly img { display: block; width: 100%; height: auto; }
-.ax-shaft .ax-ly:not(.on) { filter: saturate(.55) brightness(.92); }
-/* each layer carries its month on a small paper label, as a core box does */
-.ax-shaft .ax-lbl { position: absolute; left: 10px; top: calc(11cqw + 12px); padding: 3px 7px 2px; background: rgba(247, 244, 237, .93); font: 500 10px/1.4 var(--f-mono); letter-spacing: .1em; color: var(--ink-2); box-shadow: 0 1px 2px rgba(20, 14, 8, .25); }
+.ax-shaft .ax-ly img, .ax-shaft .ax-mk img { display: block; width: var(--rw); height: auto; margin-left: var(--g); filter: brightness(calc(1 - var(--yr, 0) * .05)) saturate(calc(1 - var(--yr, 0) * .08)); transition: filter .6s; }
+.ax-shaft .ax-ly:not(.on) img { filter: brightness(calc(.95 - var(--yr, 0) * .05)) saturate(calc(.72 - var(--yr, 0) * .06)); }
+/* the depth scale: a month (or a year, at a marker bed) where its layer begins */
+.ax-shaft .ax-lbl { position: absolute; left: 0; width: calc(var(--g) - 22px); top: calc(var(--rw) * .11 - 1px); text-align: right; font: 500 10px/1.3 var(--f-mono); letter-spacing: .06em; color: var(--ink-3); white-space: nowrap; transition: color .4s; }
+.ax-shaft .ax-ly .ax-lbl { top: calc(var(--rw) * .11 - 13px); }
+.ax-shaft .ax-lbl small { display: block; font-size: 8.5px; line-height: 1.3; opacity: .72; }
+.ax-shaft .ax-lbl .ax-blank { visibility: hidden; }
+.ax-shaft .ax-lbl::after { content: ""; position: absolute; bottom: .62em; right: -18px; width: 12px; height: 1px; background: currentColor; opacity: .55; }
+.ax-shaft .ax-mk .ax-lbl { top: calc(var(--rw) * .11 - 4px); color: var(--ink-2); font-weight: 600; }
 .ax-shaft .ax-ly.on .ax-lbl { color: var(--lead); }
-.ax-shaft .ax-gauge { margin: 10px 0 0; font: 500 11px/1.4 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.ax-shaft .ax-gauge { margin: 10px 0 0 var(--g); font: 500 11px/1.4 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
 :root[data-lang="zh"] .ax-shaft .ax-gauge { font-family: var(--f-mono), var(--f-ui); letter-spacing: .05em; }
 .ax-shaft .ax-gauge b { color: var(--lead); font-weight: 500; }
+.ax-shaft .ax-gauge { --g: 66px; }
 @media (min-width: 900px) {
   .ax-dig.live { display: grid; grid-template-columns: var(--ax-col) minmax(0, 1fr); gap: 0 clamp(20px, 4vw, 64px); align-items: start; }
   .ax-dig.live .ax-shaft { top: max(calc(var(--bar-h, 64px) + 20px), calc(50vh - min(34vh, 290px))); }
   .ax-shaft .ax-win { height: min(64vh, 560px); }
-  .ax-shaft .ax-col { padding-top: 30cqw; }
-  .ax-shaft .ax-surface { position: absolute; left: 0; right: 0; top: calc(30cqw - 26px); }
+  .ax-shaft .ax-col { padding-top: calc(var(--rw) * .3); }
+  .ax-shaft .ax-surface { position: absolute; left: 0; right: 0; top: calc(var(--rw) * .3 - 26px); }
 }
 @media (max-width: 899.98px) {
   .ax-dig.live .ax-shaft { top: var(--bar-h, 56px); margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter) 8px; background: rgba(206, 216, 238, .84); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--hair-2); }
   .ax-shaft .ax-win { height: 88px; margin-top: 10px; }
   .ax-shaft .ax-surface { display: none; }
-  .ax-shaft .ax-lbl { top: 50%; transform: translateY(-50%); }
+  .ax-shaft .ax-lbl, .ax-shaft .ax-ly .ax-lbl, .ax-shaft .ax-mk .ax-lbl { top: 50%; transform: translateY(-50%); }
   .ax-shaft .ax-gauge { margin-top: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ax-shaft .ax-col, .ax-bk a { transition: none; }
+  .ax-shaft .ax-col, .ax-pc a, .ax-shaft .ax-ly img { transition: none; }
 }
 
 .ax-not { margin: clamp(40px, 5vw, 72px) 0 0; padding: 18px 0 0; border-top: 1px solid var(--hair-2); font: 400 15.5px/1.6 var(--f-ui); color: var(--ink-3); }
