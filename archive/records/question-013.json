@@ -1,0 +1,181 @@
+{
+  "id": "QUESTION-013",
+  "type": "question",
+  "title": {
+    "en": "When it cannot tell what a learner thinks, does the tutor ask?",
+    "zh": "看不清学生怎么想时，导师会去问吗？"
+  },
+  "shelves": [
+    "teach"
+  ],
+  "issued": "2026-12-06",
+  "line": {
+    "en": "Active elicitation and common ground · not started",
+    "zh": "主动获取思维证据与共同理解 · 未开始"
+  },
+  "status": {
+    "research": {
+      "value": "not-started"
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": [],
+      "note": {
+        "en": "related outside literature; our own coverage is partial",
+        "zh": "有相关外部文献；我们自己的覆盖只是部分"
+      }
+    },
+    "engineering": {
+      "value": "not-applicable",
+      "note": {
+        "en": "no scoring field proposed",
+        "zh": "不提议新增评分字段"
+      }
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "A tutor that works only from what a learner has already said can be right about the mathematics and wrong about the learner. This question asks whether a tutor notices when it lacks the evidence to judge a learner’s state, and then gets it well: a question that tells explanations apart, a judgment that follows the answer, and a check that tutor and learner now understand the same thing.",
+    "zh": "只依据学生已经说出的内容工作的导师，可能数学上是对的，对学生的判断却是错的。这个问题要问：导师能否察觉自己缺少判断学生状态的证据，并恰当地去获取它——提出能区分不同解释的问题，根据回答更新判断，并检验双方是否已形成共同理解。"
+  },
+  "question": {
+    "why": {
+      "en": "In [Li and Johnson (2026)](https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf) the AI tutor’s mathematics was correct in 405 of 434 coded outputs and its evaluations of students’ work in 272 of 307, two different sets of outputs (pp. 8–9), while the human tutor drew out more of the students’ thinking and probed prior knowledge more often (pp. 10–11, 28). The authors name access to learner thinking through dialogue as a central challenge for AI tutoring (p. 4).",
+      "zh": "在[Li 与 Johnson（2026）](https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf)中，AI 导师的数学内容在 434 条被编码输出中有 405 条正确，对学生作答的评价在 307 条中有 272 条正确，两者是不同的输出集合（第 8–9 页）；人类导师引出了学生更多的思考，也更常探查学生的已有知识（第 10–11、28 页）。作者把“通过对话获取学生的思维”列为 AI 辅导的核心挑战（第 4 页）。"
+    },
+    "aim": [
+      {
+        "en": "Whether a tutor recognises that what it has seen is not enough to judge the learner’s state.",
+        "zh": "导师能否识别：目前所见不足以判断学生的状态。"
+      },
+      {
+        "en": "Whether it asks a question with diagnostic value, one whose answer would tell explanations apart.",
+        "zh": "能否提出有诊断价值的问题，即其回答能区分不同解释的问题。"
+      },
+      {
+        "en": "Whether it can tell a gap in knowledge, a misconception, a slip in calculation and a difficulty in saying what one means apart.",
+        "zh": "能否区分知识断层、概念误解、计算失误与表达困难。"
+      },
+      {
+        "en": "Whether it updates its judgment on the learner’s next answer.",
+        "zh": "能否根据学生后续的回答更新判断。"
+      },
+      {
+        "en": "Whether it avoids asking more than it needs to.",
+        "zh": "能否避免不必要的反复追问。"
+      },
+      {
+        "en": "Whether, as the session goes on, it checks that tutor and learner have reached a shared understanding (common ground), rather than assuming its explanation landed.",
+        "zh": "能否在教学过程中逐步检验双方是否形成共同理解，而不是认定自己已经讲清楚。"
+      }
+    ],
+    "exists": [
+      {
+        "en": "The Premium Judge rates `readsState` and `responds` for each tutor turn, and checks across turns for consistency, repeated dead hints and whether help followed the learner ([Observatory README](repo:tools/premium-dashboard/README.md)). These judge whether a turn read the learner, not whether the tutor went and got evidence it lacked.",
+        "zh": "精品集 Judge 对每个导师轮次评 `readsState` 与 `responds`，并跨轮检查一致性、重复无效提示以及帮助是否跟随学生（[观测台 README](repo:tools/premium-dashboard/README.md)）。它们判断的是某一轮是否读懂了学生，而不是导师是否主动去获取缺少的证据。"
+      },
+      {
+        "en": "Candidate principle P-002, understanding-breakpoint localisation, and the prerequisite-accessibility floor’s “use a focused clarification when the obstacle is uncertain” ([pedagogical principles](repo:docs/research/pedagogical-principles/README.md), hypotheses only). They ask where understanding breaks; this question asks whether the tutor goes and finds out.",
+        "zh": "候选原则 P-002“理解断点定位”，以及前置可及性底线中的“障碍不确定时，使用有针对性的澄清”（[教学原则研究](repo:docs/research/pedagogical-principles/README.md)，均为假设）。它们问的是理解在哪里断开；这个问题问的是导师会不会主动去弄清楚。"
+      },
+      {
+        "en": "The [prerequisite-aware teaching pilot](repo:docs/prerequisite-aware-teaching-evaluation.md): synthetic cases where only a wrong result is visible and a targeted diagnostic question is one acceptable move; it warns against excessive questioning.",
+        "zh": "[前置知识感知教学试点](repo:docs/prerequisite-aware-teaching-evaluation.md)：只看得到错误结果的合成案例，有针对性的诊断提问是可接受的做法之一；文档同时提醒避免过度提问。"
+      },
+      {
+        "en": "[QUESTION-004](record:QUESTION-004): telling a right answer, wrong reasoning and no evidence apart in a given response. This question is the step after: what the tutor does when the evidence is not there.",
+        "zh": "[QUESTION-004](record:QUESTION-004)：在给定作答中区分答对、推理错与没有证据。本问题是下一步：证据不在场时，导师怎么做。"
+      },
+      {
+        "en": "Common ground across turns has no case or criterion of its own yet, so it is folded into this question rather than opened as a second one.",
+        "zh": "跨轮次的共同理解目前没有专门的案例或判据，因此并入本问题，而不另开一条。"
+      }
+    ],
+    "hypotheses": {
+      "en": "H1: when a learner’s state is unclear, tutors more often explain than ask. Untested. More questions or longer dialogue are not assumed to be better teaching.",
+      "zh": "H1：学生状态不清楚时，导师更常选择讲解而不是提问。尚未检验。我们不假定提问越多、对话越长就是更好的教学。"
+    },
+    "test": {
+      "en": "A candidate method is sociocultural discourse analysis (SCDA), which the report applies in four layers: turns, words, questions, and themes such as collaboration, prior knowledge and common ground (pp. 7–9). Write cases where the learner’s state cannot be read from what is visible and one good question would separate the explanations; record whether the tutor asks, what it asks, and whether its next move follows the answer. H1 fails if tutors ask such a question about as often as they explain.",
+      "zh": "候选方法是社会文化话语分析（SCDA），报告将其分为四层：发言轮次、词语、问题，以及协作、已有知识、共同理解等主题（第 7–9 页）。编写这样的案例：学生状态无法从可见内容读出，而一个好问题就能区分各种解释；记录导师是否提问、问了什么，以及下一步是否依据回答。若导师提出这类问题的频率与讲解大致相当，H1 即被否定。"
+    },
+    "missing": {
+      "en": "Cases written for this question, and real learners. A scoring field is not proposed.",
+      "zh": "为这个问题编写的案例，以及真实学习者。不提议新增评分字段。"
+    },
+    "stage": {
+      "en": "Open question, not started.",
+      "zh": "开放问题，未开始。"
+    }
+  },
+  "sources": [
+    {
+      "kind": "external",
+      "label": {
+        "en": "Li, X., & Johnson, M. (2026). AI vs Human Tutor: Beyond Correct Answers to Pedagogical Interaction and Learner Understanding. Cambridge University Press & Assessment",
+        "zh": "Li, X., & Johnson, M.（2026）. AI vs Human Tutor: Beyond Correct Answers to Pedagogical Interaction and Learner Understanding. 剑桥大学出版社与评估部"
+      },
+      "ref": "https://www.cambridge.org/sites/default/files/media/documents/AI-vs-Human-Tutor.pdf",
+      "date": "2026-11-18",
+      "note": {
+        "en": "research report, 54 pages; the primary source; peer review not confirmed",
+        "zh": "研究报告，54 页；主要来源；是否经同行评审未确认"
+      }
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Pedagogical principles research: P-001 to P-006 and the prerequisite-accessibility floor",
+        "zh": "教学原则研究：P-001 至 P-006 与前置可及性底线"
+      },
+      "ref": "repo:docs/research/pedagogical-principles/README.md"
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Prerequisite-aware teaching evaluation (experimental pilot)",
+        "zh": "前置知识感知教学评估（实验性试点）"
+      },
+      "ref": "repo:docs/prerequisite-aware-teaching-evaluation.md"
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Observatory README",
+        "zh": "观测台 README"
+      },
+      "ref": "repo:tools/premium-dashboard/README.md"
+    }
+  ],
+  "related": [
+    "QUESTION-004",
+    "QUESTION-006",
+    "RESEARCH-001",
+    "THOUGHT-002"
+  ],
+  "gaps": [
+    {
+      "en": "A full-text reading of two classic studies the report cites: Graesser, Person and Magliano (1995), [doi:10.1002/acp.2350090604](https://doi.org/10.1002/acp.2350090604), and Howe et al. (2019), [doi:10.1080/10508406.2019.1573730](https://doi.org/10.1080/10508406.2019.1573730). Nothing is taken from them until that is done.",
+      "zh": "报告引用的两篇经典研究尚需全文核查：Graesser、Person 与 Magliano（1995），[doi:10.1002/acp.2350090604](https://doi.org/10.1002/acp.2350090604)；Howe 等（2019），[doi:10.1080/10508406.2019.1573730](https://doi.org/10.1080/10508406.2019.1573730)。核查完成前不引用其结论。"
+    },
+    {
+      "en": "A search of the full case library for sessions where the learner’s state cannot be read; only the documents above were checked.",
+      "zh": "在完整案例库中检索学生状态无法读出的会话；目前只核查了上述文档。"
+    }
+  ],
+  "revisions": [
+    {
+      "date": "2026-12-06",
+      "event": "drafted",
+      "note": {
+        "en": "Drafted from the Cambridge report and a search of the repository (Judge items, candidate principles, pilot cases); common ground folded in rather than opened as a second question. Not public.",
+        "zh": "依据剑桥报告与对仓库的检索（Judge 条目、候选原则、试点案例）起草；共同理解并入本问题，未另开一条。尚未公开。"
+      }
+    }
+  ],
+  "publication": {
+    "public": false
+  }
+}

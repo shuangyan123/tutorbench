@@ -73,6 +73,8 @@ async function openMenu() {
 async function locate(selector, index) {
   const el = [...document.querySelectorAll(selector)].filter((x) => x.getBoundingClientRect().width > 0)[index];
   if (!el) return null;
+  // The site menu scrolls on short phone screens; a visitor scrolls to a lower link before tapping it.
+  el.scrollIntoView({ block: "nearest" });
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   const r = el.getBoundingClientRect();
   return { href: el.href, x: r.left + r.width / 2, y: r.top + r.height / 2 };

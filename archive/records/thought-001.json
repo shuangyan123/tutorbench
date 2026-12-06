@@ -1,0 +1,320 @@
+{
+  "id": "THOUGHT-001",
+  "type": "thought",
+  "title": {
+    "en": "A starting point is not *a destination*",
+    "zh": "起点不应预先决定*终点*"
+  },
+  "shelves": [
+    "society",
+    "teach"
+  ],
+  "issued": "2026-12-05",
+  "since": "2026-09-30",
+  "line": {
+    "en": "Thought record · six dated sources, Sep–Dec 2026",
+    "zh": "思想档案 · 六份带日期的来源，2026 年 9–12 月"
+  },
+  "status": {
+    "research": {
+      "value": "not-a-study",
+      "note": {
+        "en": "studied as [QUESTION-003](record:QUESTION-003)",
+        "zh": "研究问题见 [QUESTION-003](record:QUESTION-003)"
+      }
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": [],
+      "note": {
+        "en": "no learner observed",
+        "zh": "未观察任何学习者"
+      }
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "charter",
+      "note": {
+        "en": "a value in Charter II, not a scoring rule",
+        "zh": "宪章第二节中的价值陈述，不是评分规则"
+      }
+    }
+  },
+  "sections": [
+    {
+      "id": "idea",
+      "title": {
+        "en": "The idea",
+        "zh": "想法"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "The idea came before the words for it. In September an essay on disengagement described students who stop trying not for lack of ambition but because every attempt had become a small public failure. Over the next ten weeks the same idea was written down four more times, each time in a different register: as a research hypothesis, as an essay about a teacher’s blind spot, as a candidate teaching floor, as an essay about the last student in the class. On 1 December it appeared, in a single sentence, in the approved Charter.",
+            "zh": "想法先于措辞出现。九月，一篇关于“放弃”的札记写到：有些学生不再努力，并不是缺乏志向，而是每一次尝试都变成了一次小小的、当众的失败。此后十周里，同一个想法又被写下四次，每次用不同的文体：一条研究假设、一篇讲教师盲点的札记、一条候选教学底线、一篇写班上最后一名的札记。12 月 1 日，它以一句话的形式进入了已批准的宪章。"
+          },
+          "style": "drop"
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "This record keeps those six texts in order, with their dates and their different standing, so that nobody mistakes the latest phrasing for evidence, or the Charter sentence for a scoring rule.",
+            "zh": "这条档案按时间保存这六份文本，标明日期和各自不同的地位，免得有人把最新的说法当成证据，或把宪章里的那句话当成评分规则。"
+          }
+        },
+        {
+          "kind": "lineage",
+          "entries": [
+            {
+              "date": "2026-09-30",
+              "kind": {
+                "en": "Essay",
+                "zh": "札记"
+              },
+              "what": {
+                "en": "[When Learning Starts to Feel Like Failure](site:blog/when-learning-starts-to-feel-like-failure/)",
+                "zh": "[《当学习开始让人感到失败》](site:blog/when-learning-starts-to-feel-like-failure/)"
+              },
+              "quote": {
+                "en": "“Sometimes learning has become a repeated experience of confusion, exposure, and failure.”",
+                "zh": "“有时，学习已经变成一次次困惑、暴露与失败的重复经历。”"
+              }
+            },
+            {
+              "date": "2026-11-02",
+              "kind": {
+                "en": "Hypothesis",
+                "zh": "假设"
+              },
+              "what": {
+                "en": "[Learner starting points and avoidable learning cost v0.1](repo:docs/research/learner-starting-point-and-learning-cost-v0.1.md)",
+                "zh": "[学习起点、可达能力与可避免的学习成本 v0.1](repo:docs/research/learner-starting-point-and-learning-cost-v0.1.md)"
+              },
+              "quote": {
+                "en": "“A learner’s starting point should shape the learning path, not predetermine the destination.” Status: candidate hypothesis.",
+                "zh": "“起点不应预先决定终点。”状态：候选假设。"
+              }
+            },
+            {
+              "date": "2026-11-06",
+              "kind": {
+                "en": "Essay",
+                "zh": "札记"
+              },
+              "what": {
+                "en": "[Arrogance Is Not What You Need](site:blog/arrogance-is-not-what-you-need/)",
+                "zh": "[《傲慢是你所不需要的》](site:blog/arrogance-is-not-what-you-need/)"
+              },
+              "quote": {
+                "en": "“When a student cannot learn something, what is it that should change?”",
+                "zh": "“当一个学生学不会时，应该改变的是什么？”"
+              }
+            },
+            {
+              "date": "2026-11-09",
+              "kind": {
+                "en": "Candidate floor",
+                "zh": "候选底线"
+              },
+              "what": {
+                "en": "[Prerequisite accessibility](repo:docs/research/pedagogical-principles/README.md#cross-cutting-prerequisite-accessibility-candidate-floor) (once proposed as P-007, never given an ID)",
+                "zh": "[先修可及性](repo:docs/research/pedagogical-principles/README.md#cross-cutting-prerequisite-accessibility-candidate-floor)（曾拟为 P-007，未分配编号）"
+              },
+              "quote": {
+                "en": "A tutor should bridge the step the learner’s own work shows is blocking them. Synthetic contrasts only.",
+                "zh": "导师应补上学生自己的作答所显示的那一步缺口。仅有合成对照。"
+              }
+            },
+            {
+              "date": "2026-11-30",
+              "kind": {
+                "en": "Essay",
+                "zh": "札记"
+              },
+              "what": {
+                "en": "[Where Did the Last Student Go?](site:blog/minimal-cognitive-steps/)",
+                "zh": "[《最后一名哪里去了？》](site:blog/minimal-cognitive-steps/)"
+              },
+              "quote": {
+                "en": "Proposes minimal cognitive steps as a working concept, and tests teaching against the learners who find it hardest.",
+                "zh": "提出“最小认知阶梯”这一工作概念，用最吃力的学习者来检验教学。"
+              }
+            },
+            {
+              "date": "2026-12-01",
+              "kind": {
+                "en": "Charter value",
+                "zh": "宪章价值"
+              },
+              "what": {
+                "en": "[Charter II, Access to Education](site:charter/#accessibility)",
+                "zh": "[宪章第二节 · 教育可及性](site:charter/#accessibility)"
+              },
+              "quote": {
+                "en": "“A learner’s current level of knowledge, difficulties in understanding, and pace of learning should not be a reason to look down on them or to set limits in advance on how far they can develop.”",
+                "zh": "“学习者当前的知识水平、理解困难和学习速度，不应成为轻视他们或预先限制其发展可能性的理由。”"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "quote",
+          "text": {
+            "en": "“…its attention to learners with weak foundations, for example, is a statement of values, not a scoring rule.”",
+            "zh": "“……例如，它对基础薄弱学习者的关注，是一种价值陈述，而不是评分规则。”"
+          },
+          "cite": {
+            "en": "[Pedagogical Principles Research](repo:docs/research/pedagogical-principles/README.md), on the Charter",
+            "zh": "[教学原则研究](repo:docs/research/pedagogical-principles/README.md)对宪章的说明（原文为英文，此为译文）"
+          }
+        }
+      ]
+    },
+    {
+      "id": "readings",
+      "title": {
+        "en": "Competing readings",
+        "zh": "竞争性解释"
+      },
+      "blocks": [
+        {
+          "kind": "readings",
+          "items": [
+            {
+              "name": {
+                "en": "A teaching problem.",
+                "zh": "教学问题。"
+              },
+              "text": {
+                "en": "Slow progress mostly means the right next step has not been found yet. This is the reading the essays lean towards.",
+                "zh": "进步慢，多半是因为还没找到正确的下一步。札记倾向这种解释。"
+              }
+            },
+            {
+              "name": {
+                "en": "A limit.",
+                "zh": "认知极限。"
+              },
+              "text": {
+                "en": "Some learners reach a physiological or practical ceiling for some material. [Can We Measure the Limits of Human Cognition?](site:blog/measuring-cognitive-limits/) argues this cannot yet be told apart from the first reading with today’s instruments.",
+                "zh": "部分学习者在某些内容上会碰到生理或现实的上限。[《人类的认知极限能否被测量？》](site:blog/measuring-cognitive-limits/)认为，以今天的工具还无法把它与第一种解释区分开。"
+              }
+            },
+            {
+              "name": {
+                "en": "A cost.",
+                "zh": "成本。"
+              },
+              "text": {
+                "en": "The step exists, but finding it costs more time than a learner or tutor has. The hypothesis record calls this “avoidable learning cost”.",
+                "zh": "那一步确实存在，但找到它所需的时间超出了学生或导师能承担的范围。假设记录称之为“可避免的学习成本”。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test",
+      "title": {
+        "en": "What would test it",
+        "zh": "什么能检验它"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "Uncued immediate, transfer and delayed checks on real learner work, across the three authored starting points the hypothesis record already fixes. None has been run; the record reserves them for real learners, not simulated ones.",
+            "zh": "在假设记录已经固定的三个起点上，对真实学习者的作答做无提示的即时、迁移与延迟检查。这些都还没有做；假设记录明确把它们留给真实学习者，而不是模拟学生。"
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "kind": "essay",
+      "label": {
+        "en": "When Learning Starts to Feel Like Failure",
+        "zh": "当学习开始让人感到失败"
+      },
+      "ref": "site:blog/when-learning-starts-to-feel-like-failure/",
+      "date": "2026-09-30"
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Learner starting points and avoidable learning cost v0.1",
+        "zh": "学习起点与可避免的学习成本 v0.1"
+      },
+      "ref": "repo:docs/research/learner-starting-point-and-learning-cost-v0.1.md",
+      "date": "2026-11-02"
+    },
+    {
+      "kind": "essay",
+      "label": {
+        "en": "Arrogance Is Not What You Need",
+        "zh": "傲慢是你所不需要的"
+      },
+      "ref": "site:blog/arrogance-is-not-what-you-need/",
+      "date": "2026-11-06"
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Pedagogical principles registry: prerequisite accessibility",
+        "zh": "教学原则登记册：先修可及性"
+      },
+      "ref": "repo:docs/research/pedagogical-principles/README.md#cross-cutting-prerequisite-accessibility-candidate-floor",
+      "date": "2026-11-09"
+    },
+    {
+      "kind": "essay",
+      "label": {
+        "en": "Where Did the Last Student Go?",
+        "zh": "最后一名哪里去了？"
+      },
+      "ref": "site:blog/minimal-cognitive-steps/",
+      "date": "2026-11-30"
+    },
+    {
+      "kind": "charter",
+      "label": {
+        "en": "Charter II, Access to Education",
+        "zh": "宪章第二节 · 教育可及性"
+      },
+      "ref": "site:charter/#accessibility",
+      "date": "2026-12-01"
+    }
+  ],
+  "related": [
+    "QUESTION-003",
+    "THOUGHT-002"
+  ],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Record drafted from six existing sources; nothing new asserted. Not public.",
+        "zh": "依据六份已有来源起草；未提出任何新主张。尚未公开。"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder for the website, in the first group of 16.",
+        "zh": "经创始人批准公开，属首批 16 条。"
+      }
+    }
+  ],
+  "publication": {
+    "public": true,
+    "approved": "2026-12-05"
+  }
+}

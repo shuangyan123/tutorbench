@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RESEARCH-005: Reuse Math-Verify before rebuilding a parser — Teachometry Archive</title>
+<meta name="description" content="On November 4, 2026 two real model replies to the same probability problem, one with thinking disabled and one with high thinking, gave the exact correct result, 671/216, but our scalar extractor abstained on both: the final line was a boxed equation with an approximation.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../assets/logo/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../assets/logo/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../../assets/logo/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="../../assets/logo/apple-touch-icon.png">
+<link rel="stylesheet" href="../../fonts.css" media="print" data-fonts>
+<noscript><link rel="stylesheet" href="../../fonts.css"></noscript>
+<link rel="stylesheet" href="../../spectrum.css">
+<link rel="stylesheet" href="../../journal.css">
+<link rel="stylesheet" href="../../archive.css">
+<script>
+  // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
+  // the site's fonts are fetched right after that first paint, so a slow connection never waits for
+  // text. Once the fonts are cached the next pages ask for them up front, as an ordinary stylesheet.
+  (function () {
+    var link = document.querySelector("link[data-fonts]");
+    if (!link) return;
+    var KEY = "teachometry-fonts";
+    var done = false;
+    function use() {
+      if (done) return;
+      done = true;
+      link.media = "all";
+      if (!document.fonts || !document.fonts.ready) return;
+      var slow = false;
+      document.fonts.ready.then(function () {
+        if (slow) return;
+        try { window.localStorage.setItem(KEY, "1"); } catch (e) { /* storage is optional */ }
+      });
+      // A font that arrives late would change the text under a reader who is already reading. On a
+      // slow connection (a face still on its way two seconds after it was asked for) the faces that
+      // have not arrived are dropped for this page: the text keeps the reader's own font from
+      // first paint to last, and nothing is swapped late. The next page tries again.
+      var asked = [], since = [];
+      function faces() { var list = []; document.fonts.forEach(function (f) { list.push(f); }); return list; }
+      function plain(name) { return String(name).replace(/["']/g, "").trim(); }
+      // asked for and not here yet: Safari reports such a face as "error" until it arrives
+      function waiting(f) { return f.status === "loading" || f.status === "error"; }
+      var watch = window.setInterval(function () {
+        faces().forEach(function (f) { if (waiting(f) && asked.indexOf(f) < 0) { asked.push(f); since.push(Date.now()); } });
+      }, 250);
+      window.setTimeout(function () {
+        window.clearInterval(watch);
+        var now = Date.now(), sheet = null;
+        try { sheet = link.sheet && link.sheet.cssRules ? link.sheet : null; } catch (e) { /* not readable */ }
+        var late = asked.some(function (f, i) { return waiting(f) && now - since[i] >= 2000; });
+        if (sheet && !late) return;
+        slow = true;
+        try { window.localStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
+        if (!sheet) { link.media = "print"; return; }   // not even the list of fonts has arrived
+        // the page's faces are listed in the order of the @font-face rules in fonts.css
+        var all = faces(), rules = sheet.cssRules, i;
+        if (all.length !== rules.length) return;
+        for (i = 0; i < rules.length; i++) if (!rules[i].style || plain(rules[i].style.getPropertyValue("font-family")) !== plain(all[i].family)) return;
+        for (i = rules.length - 1; i >= 0; i--) if (all[i].status !== "loaded") sheet.deleteRule(i);
+      }, 3400);
+    }
+    var cached = null;
+    try { cached = window.localStorage.getItem(KEY); } catch (e) { /* storage is optional */ }
+    var paint = window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
+      PerformanceObserver.supportedEntryTypes.indexOf("paint") >= 0;
+    if (cached || !paint) { use(); return; }
+    var observer = new PerformanceObserver(function (list) {
+      if (list.getEntriesByName("first-contentful-paint").length) { observer.disconnect(); use(); }
+    });
+    observer.observe({ type: "paint", buffered: true });
+    // a page opened in a background tab does not paint until it is shown
+    window.setTimeout(function () { if (document.visibilityState === "visible") use(); }, 3000);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") window.setTimeout(use, 3000); });
+  })();
+</script>
+<script>
+  // 在首帧前决定语言，避免闪烁。?lang=zh / ?lang=en 优先，其次浏览器语言。
+  (function () {
+    function otherLanguagePath(root) {
+      // published site: /…/page/ in English, /…/zh-cn/page/ in Chinese; data-route-depth is how many
+      // folders the page sits below the site root, so the other address is built from this URL alone
+      var depth = parseInt(root.getAttribute("data-route-depth") || "", 10);
+      var lang = root.getAttribute("data-route-lang");
+      if (isNaN(depth) || depth < 0 || (lang !== "en" && lang !== "zh")) return null;
+      var parts = location.pathname.replace(/[^/]*$/, "").split("/").filter(Boolean);
+      var cut = parts.length - depth - (lang === "zh" ? 1 : 0);
+      if (cut < 0 || (lang === "zh" && parts[cut] !== "zh-cn")) return null;
+      var rest = depth ? parts.slice(parts.length - depth) : [];
+      var path = parts.slice(0, cut).concat(lang === "en" ? ["zh-cn"] : [], rest);
+      return "/" + path.join("/") + (path.length ? "/" : "");
+    }
+
+    var root = document.documentElement;
+    // which language the reader wants: ?lang= first, then the choice they made on the toggle, then the browser
+    var q = new URLSearchParams(location.search).get("lang");
+    var saved = null;
+    try { saved = window.localStorage.getItem("teachometry-lang"); } catch (e) { /* storage is optional */ }
+    var browser = ((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase();
+    // the 404 page answers at any address: under /zh-cn/ it answers in Chinese
+    var lost = !root.getAttribute("data-route-lang") && /\/zh-cn(\/|$)/.test(location.pathname);
+    var wantZh = q ? q.indexOf("zh") === 0 : lost ? true : saved ? saved === "zh" : browser.indexOf("zh") === 0;
+    // the published site has one URL per language (/zh-cn/...): the build marks each page with
+    // data-route-lang and data-route-depth; a Chinese reader landing on an English URL is sent across
+    var fixed = root.getAttribute("data-route-lang");
+    var other = fixed === "en" && wantZh ? otherLanguagePath(root) : null;
+    // the reader keeps the place they were sent to: the #anchor and any ?query go across as well
+    if (other) location.replace(location.origin + other + location.search + location.hash);
+    var zh = fixed ? fixed === "zh" : wantZh;
+    root.setAttribute("data-lang", zh ? "zh" : "en");
+    root.lang = zh ? "zh-CN" : "en";
+    if (new URLSearchParams(location.search).get("motion") === "reduce") root.setAttribute("data-motion", "reduce");
+    // display face: high-contrast didone (stand-in for Kessler) by default; ?display=grotesk for the Swiss version
+    var qs = new URLSearchParams(location.search);
+    root.setAttribute("data-display", qs.get("display") === "grotesk" ? "grotesk" : "didone");
+    // serif for the display headings: cormorant (default, chosen 2026-10-23) / bodoni / instrument
+    // (?serif=… or #bodoni / #instrument, since the hosted preview passes only a plain hash)
+    function serif() {
+      var v = qs.get("serif") || location.hash.slice(1);
+      root.setAttribute("data-serif", /^(bodoni|instrument)$/.test(v) ? v : "cormorant");
+    }
+    serif();
+    window.addEventListener("hashchange", serif);
+    if (location.hash === "#beads") root.classList.add("beads");
+  })();
+</script>
+</head>
+<body>
+<a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
+
+<header class="bar" data-bar>
+  <a class="wordmark" href="../../index.html"><img src="../../assets/logo/teachometry-wordmark.svg" alt="Teachometry" width="460" height="106" fetchpriority="high"></a>
+  <nav class="nav" aria-label="Primary">
+    <a href="../../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+    <a href="../../index.html#methods" class="nav-tb" translate="no"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16">TutorBench</a>
+    <a href="../../methodology/index.html"><span class="en">Method</span><span class="zh" lang="zh-CN">方法</span></a>
+    <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+    <a href="../../archive/index.html" aria-current="page"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+    <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+    <a href="../../work-with-us/index.html" class="nav-work"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+  </nav>
+  <div class="bar-end">
+    <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
+    <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN · Switch language / 切换语言">
+      <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+    </button>
+    <a class="run-btn" href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+  </div>
+  <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
+    <div class="wrap menu-grid">
+      <div class="menu-col">
+        <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+        <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+        <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+        <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+      </div>
+      <div class="menu-col">
+        <p class="kicker"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+        <a href="../../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+      </div>
+      <div class="menu-col">
+        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<main id="main" class="ax">
+
+<header class="ax-rec-head wrap">
+  <p class="ax-kick"><span class="issue"><a href="../index.html"><span class="en">Research record</span><span class="zh" lang="zh-CN">研究档案</span></a></span><span class="rule" aria-hidden="true"></span><span><span class="id">RESEARCH-005</span></span><span><span class="en">Evaluation science</span><span class="zh" lang="zh-CN">评价科学</span></span></p>
+  <h1 class="ax-rec-title"><span class="en">Reuse Math-Verify before rebuilding a parser</span><span class="zh" lang="zh-CN">先复用 Math-Verify，再考虑自建解析器</span></h1>
+  <p class="ax-dates"><span class="en">Earliest source November 4, 2026</span><span class="zh" lang="zh-CN">最早来源 2026 年 11 月 4 日</span> · <span class="en">Numbered December 5, 2026</span><span class="zh" lang="zh-CN">2026 年 12 月 5 日编号</span> · <span class="en">Last revised December 5, 2026</span><span class="zh" lang="zh-CN">最近修订 2026 年 12 月 5 日</span></p>
+  <dl class="ax-status"><div><dt><span class="ax-hint" title="Is the question being worked on?" data-title-en="Is the question being worked on?" data-title-zh="这个问题有人在研究吗？"><span class="en">Research</span><span class="zh" lang="zh-CN">研究进度</span></span></dt><dd><span class="en">Concluded</span><span class="zh" lang="zh-CN">已结题</span><small><span class="en">for the reuse decision; no accuracy claim</span><span class="zh" lang="zh-CN">限于“是否复用”的决定；不涉及准确率主张</span></small></dd></div><div><dt><span class="ax-hint" title="What can the evidence establish?" data-title-en="What can the evidence establish?" data-title-zh="证据能支持到哪一步？"><span class="en">Evidence</span><span class="zh" lang="zh-CN">证据状态</span></span></dt><dd><span class="en">Exploratory observation</span><span class="zh" lang="zh-CN">探索性观察</span><small><span class="en">real model replies</span><span class="zh" lang="zh-CN">真实模型回复</span> · <span class="en">two saved replies to one problem</span><span class="zh" lang="zh-CN">同一道题的两份已保存回复</span></small></dd></div><div><dt><span class="ax-hint" title="Did it change the software?" data-title-en="Did it change the software?" data-title-zh="它改动了软件吗？"><span class="en">Engineering</span><span class="zh" lang="zh-CN">工程状态</span></span></dt><dd><span class="en">Merged as experimental</span><span class="zh" lang="zh-CN">以实验身份合并</span><small><span class="en">a research-only baseline; the core verifier and its dependencies are unchanged</span><span class="zh" lang="zh-CN">仅供研究的基线；核心验证器及其依赖未改</span></small></dd></div><div><dt><span class="ax-hint" title="Does it bind us?" data-title-en="Does it bind us?" data-title-zh="它对我们有约束力吗？"><span class="en">Standing</span><span class="zh" lang="zh-CN">规范地位</span></span></dt><dd><span class="en">None</span><span class="zh" lang="zh-CN">无</span></dd></div></dl>
+</header>
+<div class="wrap ax-layout">
+  <nav class="ax-toc" data-aria-label-en="On this record" data-aria-label-zh="本条目录" aria-label="On this record"><h2><span class="en">On this record</span><span class="zh" lang="zh-CN">本条目录</span></h2><ol><li><a href="#route"><span>01</span><span><span class="en">From finding to change</span><span class="zh" lang="zh-CN">从发现到改动</span></span></a></li><li><a href="#bounds"><span>02</span><span><span class="en">Evidence boundary</span><span class="zh" lang="zh-CN">证据边界</span></span></a></li><li><a href="#related"><span>03</span><span><span class="en">Related records</span><span class="zh" lang="zh-CN">相关档案</span></span></a></li><li><a href="#sources"><span>04</span><span><span class="en">Sources</span><span class="zh" lang="zh-CN">来源</span></span></a></li><li><a href="#history"><span>05</span><span><span class="en">Revision history</span><span class="zh" lang="zh-CN">修订历史</span></span></a></li><li><a href="#cite"><span>06</span><span><span class="en">Cite</span><span class="zh" lang="zh-CN">引用</span></span></a></li></ol></nav>
+  <article class="ax-body">
+    <section class="ax-abs"><h2><span class="en">Abstract</span><span class="zh" lang="zh-CN">摘要</span></h2><p class="en">On November 4, 2026 two real model replies to the same probability problem, one with thinking disabled and one with high thinking, gave the exact correct result, 671/216, but our scalar extractor abstained on both: the final line was a boxed equation with an approximation. Instead of writing a second LaTeX parser, the open-source Math-Verify 0.9.0 was pinned as an offline research baseline. Its first two Windows runs returned nothing because of a multiprocessing problem already reported upstream; both results were invalidated, kept and explained, and the parser was moved into a worker of its own. The corrected run then read <code>E[X]</code> as <code>e*x</code>, so a narrow adapter now passes Math-Verify only the right-hand side of one boxed answer bound to <code>E[X]</code>. Our own typed verifier still makes the decision.</p><p class="zh" lang="zh-CN">2026 年 11 月 4 日，两份针对同一道概率题的真实模型回复（一份关闭思考、一份高强度思考）都给出了完全正确的结果 671/216，但我们的标量提取器对两者都放弃了判断：最后一行是一个带近似值的方框等式。我们没有另写一个 LaTeX 解析器，而是把开源的 Math-Verify 0.9.0 固定为离线研究基线。它在 Windows 上的头两次运行什么也没返回，原因是上游早已报告过的多进程问题；两次结果均作废、留档并写明原因，解析器被移入独立的工作进程。修正后的运行又把 <code>E[X]</code> 读成了 <code>e*x</code>，于是一个范围很窄的适配器只把绑定 <code>E[X]</code> 的唯一方框答案的右侧交给 Math-Verify。最终判断仍由我们自己的类型化验证器作出。</p></section>
+    <h2 class="s" id="route"><span class="n">01</span><span class="en">From finding to change</span><span class="zh" lang="zh-CN">从发现到改动</span></h2>
+    <ol class="ax-route"><li><span class="k"><span class="en">Research discovery</span><span class="zh" lang="zh-CN">研究发现</span></span><span class="v"><span class="en">A real paired smoke run: both replies correct, both abstained by our extractor.</span><span class="zh" lang="zh-CN">一次真实的成对冒烟运行：两份回复都正确，却都被我们的提取器放弃判断。</span></span></li><li><span class="k"><span class="en">Evidence verification</span><span class="zh" lang="zh-CN">证据核实</span></span><span class="v"><span class="en">The two saved replies were replayed offline, with their request hashes, response IDs and raw outputs preserved; no new model calls.</span><span class="zh" lang="zh-CN">两份已保存回复离线重放，请求哈希、响应 ID 与原始输出均保留；没有新的模型调用。</span></span></li><li><span class="k"><span class="en">Existing-asset audit</span><span class="zh" lang="zh-CN">已有资产审计</span></span><span class="v"><span class="en">An existing tool, Math-Verify, already parses LaTeX, equations and sets; its Windows problem was already reported upstream (<a class="link" href="https://github.com/huggingface/Math-Verify/issues/79" rel="noopener">issue #79</a>).</span><span class="zh" lang="zh-CN">已有工具 Math-Verify 早已支持 LaTeX、等式与集合解析；它的 Windows 问题上游早有报告（<a class="link" href="https://github.com/huggingface/Math-Verify/issues/79" rel="noopener">issue #79</a>）。</span></span></li><li><span class="k"><span class="en">Gap analysis</span><span class="zh" lang="zh-CN">缺口分析</span></span><span class="v"><span class="en">The failure was the meaning of the equation’s target, not the lack of a parser.</span><span class="zh" lang="zh-CN">失败的原因是等式目标的语义，而不是缺少解析器。</span></span></li><li><span class="k"><span class="en">Controlled experiment</span><span class="zh" lang="zh-CN">对照实验</span></span><span class="v"><span class="en">Replays before and after isolating the parser; the first two Windows results were invalidated and kept.</span><span class="zh" lang="zh-CN">隔离解析器前后的重放对照；头两次 Windows 结果作废并留档。</span></span></li><li><span class="k"><span class="en">Minimal engineering change</span><span class="zh" lang="zh-CN">最小工程改动</span></span><span class="v"><span class="en">A research-only adapter for one boxed <code>E[X]</code> answer; anything else abstains.</span><span class="zh" lang="zh-CN">只针对唯一方框 <code>E[X]</code> 答案的研究用适配器；其他情况一律放弃判断。</span></span></li><li><span class="k"><span class="en">Independent review</span><span class="zh" lang="zh-CN">独立审查</span></span><span class="v"><span class="ax-gap"><span class="en">Any false-positive or false-negative claim needs independent mathematical review; none has been done.</span><span class="zh" lang="zh-CN">任何误判或漏判的主张都需要独立的数学复核；尚未进行。</span></span></span></li><li><span class="k"><span class="en">Archive</span><span class="zh" lang="zh-CN">归档</span></span><span class="v"><span class="en">This record.</span><span class="zh" lang="zh-CN">即本条档案。</span></span></li></ol>
+
+    <h2 class="s" id="bounds"><span class="n">02</span><span class="en">Evidence boundary</span><span class="zh" lang="zh-CN">证据边界</span></h2>
+    <div class="ax-bound"><div><h3><span class="en">This record supports</span><span class="zh" lang="zh-CN">这条档案能支持</span></h3><ul><li class="en">Math-Verify 0.9.0, isolated in its own worker, can be reused offline as a research baseline for one boxed <code>E[X]</code> answer.</li><li class="zh" lang="zh-CN">隔离在独立进程中的 Math-Verify 0.9.0，可以作为针对唯一方框 <code>E[X]</code> 答案的离线研究基线复用。</li><li class="en">The first two Windows results were tool failures, not extraction failures.</li><li class="zh" lang="zh-CN">头两次 Windows 结果是工具故障，不是提取失败。</li></ul></div><div><h3><span class="en">It does not support</span><span class="zh" lang="zh-CN">它不能支持</span></h3><ul><li class="en">Any accuracy figure for Math-Verify or for our extractor.</li><li class="zh" lang="zh-CN">Math-Verify 或我们提取器的任何准确率数字。</li><li class="en">Any effect of thinking mode on accuracy: one correct pair cannot show it.</li><li class="zh" lang="zh-CN">思考模式对准确率的任何影响：一对正确答案无法说明。</li><li class="en">The correctness of intermediate steps, or other kinds of answer: probability expressions, other statistics, complex LaTeX, proofs.</li><li class="zh" lang="zh-CN">中间步骤的正确性，或其他类型的答案：概率表达式、其他统计量、复杂 LaTeX、证明。</li></ul></div></div>
+    <h2 class="s" id="related"><span class="n">03</span><span class="en">Related records</span><span class="zh" lang="zh-CN">相关档案</span></h2>
+    <ul class="ax-rel"><li><a href="../questions/index.html#question-004"><span class="id">QUESTION-004</span><span class="t"><span class="en">Right answer, wrong reasoning, or no evidence at all?</span><span class="zh" lang="zh-CN">答对、推理错，还是根本没有证据？</span></span></a></li></ul>
+
+    <h2 class="s" id="sources"><span class="n">04</span><span class="en">Sources</span><span class="zh" lang="zh-CN">来源</span></h2>
+    <ul class="ax-srcs"><li><span class="k"><span class="en">Document</span><span class="zh" lang="zh-CN">文档</span></span><span><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-verify-baseline-stage-ii.md" rel="noopener">Stage II: offline comparison with Math-Verify</a></span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-verify-baseline-stage-ii.md" rel="noopener">第二阶段：与 Math-Verify 的离线比较</a></span></span></li><li><span class="k"><span class="en">Pull request</span><span class="zh" lang="zh-CN">PR</span></span><span><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/pull/341" rel="noopener">#341 Reuse Math-Verify as an offline baseline for Stage II answer extraction</a> · November 4, 2026</span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/pull/341" rel="noopener">#341 复用 Math-Verify 作为第二阶段答案提取的离线基线</a> · 2026 年 11 月 4 日</span></span></li><li><span class="k"><span class="en">Pull request</span><span class="zh" lang="zh-CN">PR</span></span><span><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/pull/342" rel="noopener">#342 Fix: Math-Verify Windows timeout silently empties real answer extraction</a> · November 4, 2026</span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/pull/342" rel="noopener">#342 修复：Math-Verify 的 Windows 超时会悄悄清空真实答案提取</a> · 2026 年 11 月 4 日</span></span></li><li><span class="k"><span class="en">Pull request</span><span class="zh" lang="zh-CN">PR</span></span><span><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/pull/343" rel="noopener">#343 Preserve <code>E[X]</code> semantics when reusing Math-Verify for natural boxed answers</a> · November 5, 2026</span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/pull/343" rel="noopener">#343 复用 Math-Verify 处理自然方框答案时保留 <code>E[X]</code> 语义</a> · 2026 年 11 月 5 日</span></span></li><li><span class="k"><span class="en">External</span><span class="zh" lang="zh-CN">外部</span></span><span><span class="en"><a class="link" href="https://github.com/huggingface/Math-Verify/issues/79" rel="noopener">Math-Verify issue #79 (upstream)</a></span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/huggingface/Math-Verify/issues/79" rel="noopener">Math-Verify issue #79（上游）</a></span></span></li></ul>
+
+    <h2 class="s" id="history"><span class="n">05</span><span class="en">Revision history</span><span class="zh" lang="zh-CN">修订历史</span></h2>
+    <div class="ax-scroll" role="region" tabindex="0" data-aria-label-en="Revision history" data-aria-label-zh="修订历史" aria-label="Revision history"><table class="ax-reg stack"><caption class="visually-hidden"><span class="en">Revisions, newest first. Revisions are added, never written over.</span><span class="zh" lang="zh-CN">修订记录，最新在前。修订只追加，不覆盖。</span></caption><thead><tr><th scope="col"><span class="en">Date</span><span class="zh" lang="zh-CN">日期</span></th><th scope="col"><span class="en">Event</span><span class="zh" lang="zh-CN">事件</span></th><th scope="col"><span class="en">Note</span><span class="zh" lang="zh-CN">说明</span></th></tr></thead><tbody><tr><td class="d">2026-12-05</td><td><span class="en">Made public</span><span class="zh" lang="zh-CN">公开</span></td><td><span class="en">Approved by the founder for the website, in the first group of 16.</span><span class="zh" lang="zh-CN">经创始人批准公开，属首批 16 条。</span></td></tr><tr><td class="d">2026-12-05</td><td><span class="en">Record drafted</span><span class="zh" lang="zh-CN">起草档案</span></td><td><span class="en">Brought into the Archive from the sources below; nothing new asserted. Not public.</span><span class="zh" lang="zh-CN">依据下列来源补录进档案馆；未提出任何新主张。尚未公开。</span></td></tr><tr><td class="d">2026-11-05</td><td><span class="en">Engineering completed</span><span class="zh" lang="zh-CN">工程结项</span></td><td><span class="en"><code>E[X]</code> adapter merged (<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/343" rel="noopener">#343</a>).</span><span class="zh" lang="zh-CN"><code>E[X]</code> 适配器合并（<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/343" rel="noopener">#343</a>）。</span></td></tr><tr><td class="d">2026-11-04</td><td><span class="en">Correction</span><span class="zh" lang="zh-CN">更正</span></td><td><span class="en">Two Windows results invalidated and kept, with the reason (<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/342" rel="noopener">#342</a>).</span><span class="zh" lang="zh-CN">两次 Windows 结果作废并留档，写明原因（<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/342" rel="noopener">#342</a>）。</span></td></tr></tbody></table></div>
+    <p class="en muted">Revisions are added, never written over. The earliest entry is at the bottom.</p><p class="zh muted" lang="zh-CN">修订只追加，不覆盖。最早的一条在最下面。</p>
+
+    <h2 class="s" id="cite"><span class="n">06</span><span class="en">Cite</span><span class="zh" lang="zh-CN">引用</span></h2>
+    <p class="ax-cite"><span class="en">Teachometry Archive. RESEARCH-005: Reuse Math-Verify before rebuilding a parser. Numbered December 5, 2026; last revised December 5, 2026. https://teachometry.com/archive/research-005/</span><span class="zh" lang="zh-CN">Teachometry 档案馆。RESEARCH-005：先复用 Math-Verify，再考虑自建解析器。2026 年 12 月 5 日编号，2026 年 12 月 5 日最近修订。https://teachometry.com/zh-cn/archive/research-005/</span></p>
+  </article>
+</div>
+<div class="ax-end"></div>
+</main>
+
+<footer class="foot" id="colophon">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <p class="foot-word"><img src="../../assets/logo/teachometry-signature.svg" alt="Teachometry" width="300" height="84" loading="lazy" decoding="async"></p>
+        <p><span class="en">Open instruments for teaching quality.</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器。</span></p>
+        <p class="tb-line"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      </div>
+      <nav aria-label="Footer">
+        <p class="kicker"><span class="en">Product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <a href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+      </nav>
+      <nav aria-label="Resources">
+        <p class="kicker"><span class="en">Resources</span><span class="zh" lang="zh-CN">资源</span></p>
+        <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+        <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <a href="https://github.com/shuangyan123/tutorbench">GitHub</a>
+      </nav>
+      <nav aria-label="Project">
+        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+        <a href="../../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="../../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
+      </nav>
+      <div class="colophon">
+        <p class="kicker"><span class="en">Colophon</span><span class="zh" lang="zh-CN">版权页</span></p>
+        <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体排印。</span></p>
+      </div>
+    </div>
+    <img class="foot-seal" src="../../assets/logo/teachometry-seal.svg" alt="" width="204" height="204" loading="lazy" decoding="async">
+    <p class="foot-legal"><span class="en">Developer Preview · Software Apache-2.0 · Content CC BY 4.0</span><span class="zh" lang="zh-CN">开发者预览 · 软件 Apache-2.0 · 内容 CC BY 4.0</span></p>
+  </div>
+</footer>
+
+<script src="../../spectrum.js"></script>
+<script src="../../archive.js"></script>
+<script>
+  // bilingual alt text and tab title follow the language toggle
+  (function () {
+    var T = { en: "RESEARCH-005: Reuse Math-Verify before rebuilding a parser — Teachometry Archive", zh: "RESEARCH-005：先复用 Math-Verify，再考虑自建解析器 — Teachometry 档案馆" };
+    function apply() {
+      var zh = document.documentElement.getAttribute("data-lang") === "zh";
+      if (!document.documentElement.hasAttribute("data-route-lang")) document.title = zh ? T.zh : T.en;
+      Array.prototype.forEach.call(document.querySelectorAll("img[data-alt-en]"), function (im) { im.alt = im.getAttribute(zh ? "data-alt-zh" : "data-alt-en"); });
+    }
+    apply(); document.addEventListener("langchange", apply);
+  })();
+</script>
+</body>
+</html>

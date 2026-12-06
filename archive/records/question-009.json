@@ -1,0 +1,77 @@
+{
+  "id": "QUESTION-009",
+  "type": "question",
+  "title": {
+    "en": "Who keeps a learner going when motivation runs out?",
+    "zh": "动力耗尽时，谁陪学生走下去？"
+  },
+  "shelves": [
+    "society"
+  ],
+  "issued": "2026-12-05",
+  "line": {
+    "en": "Essays only · not started",
+    "zh": "仅有札记 · 未开始"
+  },
+  "status": {
+    "research": {
+      "value": "not-started"
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": []
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "Raised in [Teaching and Supervision Are Different Jobs](site:blog/teaching-and-supervision-are-different-jobs/) and [When Learning Starts to Feel Like Failure](site:blog/when-learning-starts-to-feel-like-failure/). Autonomy and privacy would bound any study.",
+    "zh": "见札记[《教学与监督是两份不同的工作》](site:blog/teaching-and-supervision-are-different-jobs/)与[《当学习开始让人感到失败》](site:blog/when-learning-starts-to-feel-like-failure/)。任何研究都须以学习者的自主与隐私为边界。"
+  },
+  "sources": [
+    {
+      "kind": "essay",
+      "label": {
+        "en": "Teaching and Supervision Are Different Jobs",
+        "zh": "教学与监督是两份不同的工作"
+      },
+      "ref": "site:blog/teaching-and-supervision-are-different-jobs/"
+    },
+    {
+      "kind": "essay",
+      "label": {
+        "en": "When Learning Starts to Feel Like Failure",
+        "zh": "当学习开始让人感到失败"
+      },
+      "ref": "site:blog/when-learning-starts-to-feel-like-failure/"
+    }
+  ],
+  "related": [],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Question drafted against the repository; listing it promises nothing. Not public.",
+        "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder for the website, in the first group of 16.",
+        "zh": "经创始人批准公开，属首批 16 条。"
+      }
+    }
+  ],
+  "publication": {
+    "public": true,
+    "approved": "2026-12-05"
+  }
+}

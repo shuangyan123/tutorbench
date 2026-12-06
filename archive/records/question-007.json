@@ -1,0 +1,80 @@
+{
+  "id": "QUESTION-007",
+  "type": "question",
+  "title": {
+    "en": "What may a score be read to mean?",
+    "zh": "一个分数可以被解读成什么？"
+  },
+  "shelves": [
+    "eval"
+  ],
+  "issued": "2026-12-05",
+  "line": {
+    "en": "Partly answered by repository rules",
+    "zh": "已由仓库规则部分回答"
+  },
+  "status": {
+    "research": {
+      "value": "scoping"
+    },
+    "evidence": {
+      "value": "hypothesis",
+      "basis": []
+    },
+    "engineering": {
+      "value": "not-applicable"
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "The [measurement claim specification](repo:docs/measurement-claim-specification.md) (2026-09-11) and the [Observatory's note on reading a rule verdict](repo:tools/premium-dashboard/README.md) set the limits; how readers actually read our pages has not been studied.",
+    "zh": "[测量主张规范](repo:docs/measurement-claim-specification.md)（2026-09-11）和 [观测台 README 中解读规则判决的一节](repo:tools/premium-dashboard/README.md) 划了边界；读者实际如何理解我们的页面，尚未研究。"
+  },
+  "sources": [
+    {
+      "kind": "rule",
+      "label": {
+        "en": "Measurement claim specification",
+        "zh": "测量主张规范"
+      },
+      "ref": "repo:docs/measurement-claim-specification.md"
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Observatory README: “Reading teaching evidence in a rule verdict”",
+        "zh": "观测台 README：“Reading teaching evidence in a rule verdict”一节"
+      },
+      "ref": "repo:tools/premium-dashboard/README.md"
+    }
+  ],
+  "related": [
+    "RESEARCH-001",
+    "RESEARCH-003"
+  ],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-05",
+      "event": "drafted",
+      "note": {
+        "en": "Question drafted against the repository; listing it promises nothing. Not public.",
+        "zh": "对照仓库起草；列出问题不代表承诺。尚未公开。"
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder for the website, in the first group of 16.",
+        "zh": "经创始人批准公开，属首批 16 条。"
+      }
+    }
+  ],
+  "publication": {
+    "public": true,
+    "approved": "2026-12-05"
+  }
+}

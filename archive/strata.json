@@ -1,0 +1,182 @@
+{
+  "strata": [
+    {
+      "month": "2026-08",
+      "title": {
+        "en": "Foundation and the first judges",
+        "zh": "地基与第一批评审"
+      },
+      "events": [
+        {
+          "date": "2026-08-12",
+          "text": {
+            "en": "First commit: TutorEval v0.1 and the AI Tutor Judge v0.1 contract",
+            "zh": "首个提交：TutorEval v0.1 与 AI Tutor Judge v0.1 契约"
+          }
+        },
+        {
+          "date": "2026-08-19",
+          "text": {
+            "en": "Identical input, three runs: the expected verdicts in 1 of 3. Prompt tuning stops",
+            "zh": "同一输入跑三次，只有一次符合预期。停止调提示词"
+          },
+          "ref": "pr:49"
+        },
+        {
+          "date": "2026-08-20",
+          "text": {
+            "en": "Human-reference calibration contracts; no real reviewer data",
+            "zh": "人类参考校准契约；没有真实评审数据"
+          }
+        }
+      ]
+    },
+    {
+      "month": "2026-09",
+      "title": {
+        "en": "Boundaries",
+        "zh": "划定边界"
+      },
+      "events": [
+        {
+          "date": "2026-09-05",
+          "text": {
+            "en": "Community Review protocol; service built, intake still closed",
+            "zh": "社区评审协议；服务建成，至今未开放"
+          },
+          "ref": "pr:77"
+        },
+        {
+          "date": "2026-09-11",
+          "text": {
+            "en": "External research audit leads to the measurement claim specification",
+            "zh": "外部研究审计促成测量主张规范"
+          },
+          "ref": "pr:110"
+        },
+        {
+          "date": "2026-09-22",
+          "text": {
+            "en": "Fail-closed public evidence pipeline",
+            "zh": "默认拒绝的公开证据发布流程"
+          }
+        },
+        {
+          "date": "2026-09-24",
+          "text": {
+            "en": "Finding-first Tutor Health",
+            "zh": "以发现为先的 Tutor Health"
+          },
+          "ref": "pr:161"
+        }
+      ]
+    },
+    {
+      "month": "2026-10",
+      "title": {
+        "en": "Evidence that changed the rules",
+        "zh": "证据改写了规则"
+      },
+      "events": [
+        {
+          "date": "2026-10-14",
+          "text": {
+            "en": "Insufficient information can no longer score as a pass",
+            "zh": "信息不足不再能算作通过"
+          },
+          "ref": "pr:271"
+        },
+        {
+          "date": "2026-10-21",
+          "text": {
+            "en": "Pedagogical principles registry; P-001 a candidate",
+            "zh": "教学原则登记册；P-001 为候选"
+          },
+          "ref": "pr:284"
+        },
+        {
+          "date": "2026-10-24",
+          "text": {
+            "en": "teachometry.com relaunched",
+            "zh": "teachometry.com 改版上线"
+          },
+          "ref": "pr:289"
+        }
+      ]
+    },
+    {
+      "month": "2026-11",
+      "title": {
+        "en": "Learners, exams, promotion rules",
+        "zh": "学习者、考试与晋升规则"
+      },
+      "events": [
+        {
+          "date": "2026-11-02",
+          "text": {
+            "en": "Starting points and avoidable learning cost (hypothesis)",
+            "zh": "学习起点与可避免的学习成本（假设）"
+          },
+          "ref": "pr:307"
+        },
+        {
+          "date": "2026-11-04",
+          "text": {
+            "en": "Math-Verify reused; two Windows results invalidated, kept on record",
+            "zh": "复用 Math-Verify；两次 Windows 结果作废并留档"
+          },
+          "ref": "pr:342"
+        },
+        {
+          "date": "2026-11-12",
+          "text": {
+            "en": "Research Promotion Policy v0.1",
+            "zh": "研究晋升政策 v0.1"
+          },
+          "ref": "pr:374"
+        },
+        {
+          "date": "2026-11-23",
+          "text": {
+            "en": "Synthetic diagnosis contrasts and blind review packets",
+            "zh": "合成作答对照与盲审材料"
+          },
+          "ref": "pr:418"
+        },
+        {
+          "date": "2026-11-30",
+          "text": {
+            "en": "Multi-turn premium runner merged",
+            "zh": "多轮精品集运行器合并"
+          },
+          "ref": "pr:431"
+        }
+      ]
+    },
+    {
+      "month": "2026-12",
+      "title": {
+        "en": "A charter and the first numbered record",
+        "zh": "宪章与第一条编号档案"
+      },
+      "events": [
+        {
+          "date": "2026-12-01",
+          "text": {
+            "en": "Charter approved by the founder",
+            "zh": "宪章经创始人批准"
+          },
+          "ref": "pr:440"
+        },
+        {
+          "date": "2026-12-04",
+          "text": {
+            "en": "The Observatory labels rule verdicts as rule verdicts",
+            "zh": "观测台把规则判决标明为规则判决"
+          },
+          "ref": "pr:446"
+        }
+      ]
+    }
+  ]
+}
