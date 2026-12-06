@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { PROTO, REPO, esc, Z, bi, biE, biP, biPE, frame } from "./site-kit.mjs";
 
 const benchmark = JSON.parse(readFileSync(join(REPO, "website/dist/public-data/benchmark.json"), "utf8"));
+const cases = JSON.parse(readFileSync(join(REPO, "website/dist/public-data/cases.json"), "utf8"));
 const GITHUB = "https://github.com/shuangyan123/tutorbench";
 
 // the five score dimensions, in the artifact's order; gem i is the homepage's marker for dimension i
@@ -295,7 +296,7 @@ const main = `<main id="main">
   <header class="essay-head">
     <div class="wrap essay-grid">
       <div>
-        <p class="essay-meta kicker"><span class="issue">${biE("Our methodology")}</span><span class="rule" aria-hidden="true"></span><span>TutorBench</span><span>${esc(benchmark.benchmarkId ?? "")}</span></p>
+        <p class="essay-meta kicker"><span class="issue">${biE("Our methodology")}</span><span class="rule" aria-hidden="true"></span><span class="nocase">${esc(`${cases.datasetId}@${cases.datasetVersion}`)}</span></p>
         <h1 class="essay-title">${bi(`${esc("How do you")} ${esc("measure")} <em>${esc("teaching?")}</em>`, `${esc(Z("How do you"))}${esc(Z("measure"))}<em>${esc(Z("teaching?"))}</em>`)}</h1>
         ${biPE("p", "essay-dek", "Teachometry evaluates observable tutoring behavior in structured authored benchmark cases using transparent and reproducible evaluation procedures.")}
         <p class="essay-byline kicker"><span>${biE("Transparent")}</span><span>${biE("Research-grounded")}</span><span>${biE("Openly documented")}</span></p>

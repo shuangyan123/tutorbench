@@ -1,4 +1,4 @@
-/* global window, document, navigator, history, location, performance, requestAnimationFrame, setTimeout, IntersectionObserver, URL, CustomEvent */
+/* global window, document, navigator, history, location, performance, requestAnimationFrame, setTimeout, IntersectionObserver, URL, CustomEvent, clearTimeout */
 /* Teachometry · Spectrum — prototype interactions.
    1) 语言切换  2) 顶栏状态  3) 封面见 cover.js  4) 分光滚动叙事  5) 图版架  5b) 光谱签名与图 4  6) 进场与复制 */
 (function () {
@@ -432,6 +432,208 @@
     };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done); else done();
   });
+
+  /* ------------------------------------------------------------ 7 reading aids
+     Long pages (the essays, the methodology, the Charter, the case library and the docs) get small
+     aids that need script: the section being read is marked, an essay shows how far it has been read,
+     notes can be read where they are cited, a section's link can be copied, and "/" goes to search. */
+  var zhPage = function () { return lang() === "zh"; };
+  var readers = [];   // functions run on scroll, after the reads they need
+
+  // the links of an "on this page" list, and the section each one names
+  function sectionLinks(links) {
+    var pairs = [];
+    Array.prototype.forEach.call(links, function (a) {
+      var id = (a.getAttribute("href") || "").split("#")[1];
+      var el = id ? document.getElementById(decodeURIComponent(id)) : null;
+      if (el) pairs.push([a, el]);
+    });
+    return pairs;
+  }
+  // 7a "On this page": the section whose heading has passed the reading line is marked current
+  function spy(pairs, after) {
+    if (!pairs.length) return;
+    var current = null;
+    readers.push(function () {
+      var line = window.innerHeight * 0.3, at = null;
+      pairs.forEach(function (p) { if (p[1].getBoundingClientRect().top <= line) at = p[0]; });
+      if (at === current) return;
+      if (current) current.removeAttribute("aria-current");
+      if (at) at.setAttribute("aria-current", "location");
+      current = at;
+      if (after) after(at);
+    });
+  }
+  spy(sectionLinks(document.querySelectorAll(".essay-toc a[href*='#']")));
+
+  // 7b the Charter: a narrow index of its eight articles at the right edge, the one being read marked
+  (function () {
+    var body = document.querySelector(".ch-body");
+    var secs = body ? body.querySelectorAll(".ch-sec[id]") : [];
+    var links = [];
+    Array.prototype.forEach.call(secs, function (sec) {
+      var num = sec.querySelector(".ch-num");
+      if (!num) return;
+      var t = sec.querySelector(".ch-t " + (zhPage() ? ".zh" : ".en")) || sec.querySelector(".ch-t");
+      var a = document.createElement("a");
+      a.href = "#" + sec.id;
+      a.textContent = num.textContent.trim().replace(/\.$/, "");
+      if (t) a.setAttribute("aria-label", a.textContent + " · " + t.textContent.trim());
+      links.push(a);
+    });
+    if (links.length < 2) return;
+    var nav = document.createElement("nav");
+    nav.className = "ch-index";
+    nav.setAttribute("aria-label", zhPage() ? "宪章各条" : "Articles of the Charter");
+    var ol = document.createElement("ol");
+    links.forEach(function (a) { var li = document.createElement("li"); li.appendChild(a); ol.appendChild(li); });
+    nav.appendChild(ol);
+    nav.hidden = true;
+    body.appendChild(nav);
+    spy(sectionLinks(links));
+    readers.push(function () {
+      var r = body.getBoundingClientRect(), vh = window.innerHeight;
+      var on = r.top < vh * 0.4 && r.bottom > vh * 0.6;
+      if (nav.hidden === on) nav.hidden = !on;
+    });
+  })();
+
+  // 7c an essay: a hairline under the bar shows how far it has been read
+  (function () {
+    var text = document.querySelector("article.essay-text:not(.method-text)");
+    var barEl = document.querySelector("[data-bar]");
+    if (!text || !barEl || !document.querySelector("[data-share]")) return;
+    var line = document.createElement("div");
+    line.className = "read-line";
+    line.setAttribute("aria-hidden", "true");
+    barEl.appendChild(line);
+    readers.push(function () {
+      var r = text.getBoundingClientRect(), vh = window.innerHeight;
+      var p = Math.min(1, Math.max(0, (vh * 0.3 - r.top) / Math.max(1, r.height - vh * 0.4)));
+      line.style.transform = "scaleX(" + p.toFixed(4) + ")";
+    });
+  })();
+
+  // 7d notes: each source leads back to where it is cited, and a citation shows its source in place
+  (function () {
+    var fns = document.querySelectorAll("article.essay-text a.fn[href^='#']");
+    if (!fns.length) return;
+    var visible = function (el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); };
+    Array.prototype.forEach.call(fns, function (a) {
+      var id = a.getAttribute("href").slice(1);
+      var note = document.getElementById(id);
+      if (!note || document.getElementById("ref-" + id) || !visible(a)) return;
+      a.id = "ref-" + id;
+      var back = document.createElement("a");
+      back.className = "fn-back";
+      back.href = "#ref-" + id;
+      back.textContent = "↩";
+      back.setAttribute("aria-label", zhPage() ? "回到正文" : "Back to the text");
+      var into = note.lastElementChild && note.lastElementChild.tagName !== "A" ? note.lastElementChild : note;
+      into.appendChild(document.createTextNode(" "));
+      into.appendChild(back);
+    });
+    var pop = document.createElement("div");
+    pop.className = "fn-pop";
+    pop.id = "fn-pop";
+    pop.setAttribute("role", "tooltip");
+    pop.hidden = true;
+    document.body.appendChild(pop);
+    var owner = null, hideT = null;
+    function show(a) {
+      var note = document.getElementById(a.getAttribute("href").slice(1));
+      if (!note) return;
+      clearTimeout(hideT);
+      var copy = note.cloneNode(true);
+      Array.prototype.forEach.call(copy.querySelectorAll(".fn-back, [id]"), function (el) { if (el.classList.contains("fn-back")) el.remove(); else el.removeAttribute("id"); });
+      pop.innerHTML = "";
+      var n = document.createElement("b");
+      n.textContent = a.textContent.trim();
+      pop.appendChild(n);
+      while (copy.firstChild) pop.appendChild(copy.firstChild);
+      pop.hidden = false;
+      var r = a.getBoundingClientRect(), w = Math.min(420, document.documentElement.clientWidth - 24);
+      var left = Math.max(12, Math.min(r.left + window.scrollX - 24, window.scrollX + document.documentElement.clientWidth - w - 12));
+      pop.style.width = w + "px";
+      pop.style.left = left + "px";
+      pop.style.top = (r.bottom + window.scrollY + 8) + "px";
+      if (owner && owner !== a) owner.removeAttribute("aria-describedby");
+      owner = a;
+      a.setAttribute("aria-describedby", "fn-pop");
+    }
+    function hide(now) {
+      clearTimeout(hideT);
+      hideT = setTimeout(function () {
+        pop.hidden = true;
+        if (owner) owner.removeAttribute("aria-describedby");
+        owner = null;
+      }, now ? 0 : 180);
+    }
+    var touch = window.matchMedia("(hover: none)");
+    Array.prototype.forEach.call(fns, function (a) {
+      a.addEventListener("mouseenter", function () { if (!touch.matches) show(a); });
+      a.addEventListener("mouseleave", function () { if (!touch.matches) hide(); });
+      a.addEventListener("focus", function () { show(a); });
+      a.addEventListener("blur", function () { hide(); });
+      // on a touch screen the first tap shows the source; a second tap on the same mark goes to the notes
+      a.addEventListener("click", function (e) {
+        if (touch.matches && owner !== a) { e.preventDefault(); show(a); }
+        else hide(true);
+      });
+    });
+    pop.addEventListener("mouseenter", function () { clearTimeout(hideT); });
+    pop.addEventListener("mouseleave", function () { hide(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !pop.hidden) hide(true); });
+    document.addEventListener("click", function (e) {
+      if (!pop.hidden && !pop.contains(e.target) && !(e.target.closest && e.target.closest("a.fn"))) hide(true);
+    });
+    window.addEventListener("resize", function () { hide(true); });
+  })();
+
+  // 7e an essay's section headings offer their own link: "#" copies it
+  (function () {
+    var heads = document.querySelectorAll("article.essay-text h2[id]");
+    Array.prototype.forEach.call(heads, function (h) {
+      var title = h.lastElementChild || h;
+      var a = document.createElement("a");
+      a.className = "h-link";
+      a.href = "#" + h.id;
+      a.textContent = "#";
+      a.setAttribute("aria-label", zhPage() ? "复制本节链接" : "Copy the link to this section");
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        try { history.replaceState(null, "", "#" + h.id); } catch { /* the address bar is optional */ }
+        var url = location.href;
+        var done = function () { a.setAttribute("data-copied", ""); a.textContent = "✓"; setTimeout(function () { a.removeAttribute("data-copied"); a.textContent = "#"; }, 1600); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { /* the address now holds the link */ });
+      });
+      title.appendChild(document.createTextNode(" "));
+      title.appendChild(a);
+    });
+  })();
+
+  // 7f "/" goes to the page's search box (the case library, the docs), as on most sites with one
+  (function () {
+    var box = document.querySelector("input[type='search']");
+    if (!box) return;
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      var t = e.target;
+      if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
+      e.preventDefault();
+      box.focus();
+      box.select();
+    });
+  })();
+
+  if (readers.length) {
+    var readTick = false;
+    var runReaders = function () { readTick = false; readers.forEach(function (fn) { fn(); }); };
+    window.addEventListener("scroll", function () { if (!readTick) { readTick = true; requestAnimationFrame(runReaders); } }, { passive: true });
+    window.addEventListener("resize", runReaders);
+    window.addEventListener("load", runReaders);
+    runReaders();
+  }
 
   /* ------------------------------------------------------------ wiring */
   langListeners.push(renderShelf, renderAtlas, navLabels);

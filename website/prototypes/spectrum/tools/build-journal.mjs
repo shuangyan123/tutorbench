@@ -568,9 +568,9 @@ function callout(c, cls = "") {
 // runs, because none of it works without script.
 const LINK_ICON = `<svg class="share-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.9 2.9 0 0 0 4.1 0l2.2-2.2a2.9 2.9 0 0 0-4.1-4.1l-.9.9"/><path d="M9.4 6.6a2.9 2.9 0 0 0-4.1 0L3.1 8.8a2.9 2.9 0 0 0 4.1 4.1l.9-.9"/></svg>`;
 const ARROW_OUT = `<svg class="share-out" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 8.5l5-5M4.5 3.5h4v4"/></svg>`;
-const shareControl = () => `<div class="essay-share" data-share hidden>
-            <button type="button" class="share-btn kicker" data-share-toggle aria-expanded="false" aria-controls="share-list">${LINK_ICON}<span class="share-idle">${biE("Share", "分享")}</span><span class="share-done">${biE("Link copied", "链接已复制")}</span></button>
-            <div class="share-list" id="share-list" data-share-list role="group" aria-label="Share this essay" data-aria-label-en="Share this essay" data-aria-label-zh="分享这篇文章" hidden>
+const shareControl = (id = "share-list") => `<div class="essay-share" data-share hidden>
+            <button type="button" class="share-btn kicker" data-share-toggle aria-expanded="false" aria-controls="${id}">${LINK_ICON}<span class="share-idle">${biE("Share", "分享")}</span><span class="share-done">${biE("Link copied", "链接已复制")}</span></button>
+            <div class="share-list" id="${id}" data-share-list role="group" aria-label="Share this essay" data-aria-label-en="Share this essay" data-aria-label-zh="分享这篇文章" hidden>
               <button type="button" class="share-item" data-share-copy data-state="idle"><span class="share-idle">${biE("Copy link", "复制链接")}</span><span class="share-fail">${biE("Copy it from here", "请在下面复制")}</span></button>
               <input class="share-field" data-share-field type="text" readonly hidden aria-label="Link to this essay" data-aria-label-en="Link to this essay" data-aria-label-zh="这篇文章的链接">
               <a class="share-item" data-share-x href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer" aria-label="Post on X (opens in a new tab)" data-aria-label-en="Post on X (opens in a new tab)" data-aria-label-zh="发到 X（在新标签页打开）"><span>${biE("Post on X", "发到 X")}</span>${ARROW_OUT}</a>
@@ -650,6 +650,9 @@ ${p.sections.map((sec) => `        <li><a href="#${articleHeadingId(sec.heading)
 ${body.filter(Boolean).join("\n")}
         ${callout({ label: "Evidence boundary", body: p.evidenceBoundary }, " boundary")}
 ${p.sources ? "        " + sources(p.sources) : ""}
+      </div>
+      <div class="essay-end-share">
+          ${shareControl("share-list-end")}
       </div>
     </article>
   </div>

@@ -69,6 +69,9 @@
 .ch-sub { margin: 8px 0 0; font-family: var(--ch-latin); font-style: italic; font-size: 19px; line-height: 1.25; color: var(--ink-3); }
 .ch-anchor { display: inline-block; min-width: 24px; margin: 14px 0 0; padding: 6px 10px 6px 0; font: 500 13px/1 var(--f-mono); color: var(--ink-3); opacity: .6; transition: opacity .2s, color .2s; }
 .ch-anchor:hover, .ch-anchor:focus-visible { opacity: 1; color: var(--lead); }
+/* with a mouse the § appears only beside the section being read; on a touch screen it stays, faint */
+@media (hover: hover) { .ch-anchor { opacity: 0; } .ch-sec:hover .ch-anchor { opacity: .6; } .ch-sec .ch-anchor:hover, .ch-sec .ch-anchor:focus-visible { opacity: 1; } }
+@media (hover: none) { .ch-anchor { opacity: .35; } }
 
 .ch-text { min-width: 0; max-width: 35em; }
 .ch-text > p { margin: 0 0 1em; }
@@ -159,4 +162,19 @@
 /* phones: no small label under 11px (the desktop sizes stay as they are) */
 @media (max-width: 640px) {
   .ch-revs thead th { font-size: 11px; }
+}
+
+/* ------------------------------------------------------------------ the reading index (spectrum.js §7b)
+   Eight numerals at the right edge while the articles are read; the one being read is in ink with a
+   short rule. Wide screens only, where the margin is empty. Type alone, no motion. */
+.ch-index { display: none; }
+@media (min-width: 1180px) and (min-height: 600px) {
+  .ch-index { display: block; position: fixed; z-index: 5; top: 50%; right: max(14px, env(safe-area-inset-right, 0px)); transform: translateY(-50%); }
+  .ch-index[hidden] { display: none; }
+  .ch-index ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .ch-index a { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 26px; padding: 0 6px; font: 500 11px/1 var(--f-mono); letter-spacing: .06em; color: var(--ink-3); }
+  .ch-index a::before { content: ""; width: 0; height: 1px; background: var(--ink); }
+  .ch-index a:hover { color: var(--ink); }
+  .ch-index a[aria-current] { color: var(--ink); }
+  .ch-index a[aria-current]::before { width: 14px; }
 }

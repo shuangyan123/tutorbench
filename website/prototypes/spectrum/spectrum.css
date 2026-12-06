@@ -96,6 +96,18 @@ button { font: inherit; color: inherit; }
 p, h1, h2, h3, dl, dd, ol, ul, figure, blockquote { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 :focus-visible { outline: 2px solid var(--c3); outline-offset: 3px; border-radius: 2px; }
+/* headings even out their lines; paragraphs keep more than one word on their last line */
+h1, h2, h3, h4 { text-wrap-style: balance; }
+p, li, dd, blockquote, figcaption { text-wrap-style: pretty; }
+/* a link that leaves the site says so, with the same ↗ everywhere; links that draw their own arrow or
+   hold a picture, and the Archive's own pages, keep their own marks */
+a[href^="http"]:not(:has(svg, img)):not(.share-item)::after { content: "\00a0↗"; font: 400 .8em/1 var(--f-ui); letter-spacing: 0; text-transform: none; }
+.ax a[href^="http"]::after { content: none; }
+/* selected text: ink on a pale violet, not the system's bright blue */
+::selection { background: #b4bde6; color: var(--ink); }
+/* a tap shows the site's own pressed state instead of the system's grey flash */
+html { -webkit-tap-highlight-color: transparent; }
+@media (hover: none) { a:active, button:active, summary:active { opacity: .66; } }
 :root[data-lang="en"] .zh { display: none !important; }
 :root[data-lang="zh"] .en { display: none !important; }
 
@@ -108,6 +120,7 @@ ul, ol { list-style: none; }
   font-family: var(--f-mono); font-weight: 500; letter-spacing: .12em; text-transform: uppercase;
 }
 .kicker { font-size: 11.5px; line-height: 1.3; color: var(--ink-3); }
+.kicker .nocase, .kicker.nocase { text-transform: none; letter-spacing: .02em; }   /* identifiers keep their case */
 :root[data-lang="zh"] .kicker { font-family: var(--f-mono), var(--f-ui); letter-spacing: .08em; font-size: 12.5px; }
 
 .display {
@@ -150,12 +163,13 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 }
 .bar, .bar[data-scrolled] { background: rgba(204, 214, 236, .78); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); border-bottom-color: var(--hair); }
 .wordmark { font-family: "Instrument Serif", serif; font-size: 26px; letter-spacing: -.01em; line-height: 1; justify-self: start; }
-.nav { display: flex; gap: clamp(14px, 2vw, 30px); font-size: 13.5px; }
+.nav { --nav-gap: clamp(14px, 2vw, 30px); display: flex; gap: var(--nav-gap); font-size: 13.5px; }
 .nav a { color: var(--ink-2); display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; transition: color .2s; }
 .nav a:hover { color: var(--ink); }
 /* Work with us: after the issue's own sections, set off by a hairline */
-.nav .nav-work { position: relative; margin-left: clamp(4px, .8vw, 12px); }
-.nav .nav-work::before { content: ""; position: absolute; left: calc(-1 * clamp(9px, 1.4vw, 21px)); top: 50%; width: 1px; height: 14px; transform: translateY(-50%); background: var(--hair-2); }
+.nav .nav-work { --work-gap: clamp(4px, .8vw, 12px); position: relative; margin-left: var(--work-gap); }
+/* midway between Essays and Work with us, whatever the gap */
+.nav .nav-work::before { content: ""; position: absolute; left: calc(-.5 * (var(--nav-gap) + var(--work-gap)) - .5px); top: 50%; width: 1px; height: 14px; transform: translateY(-50%); background: var(--hair-2); }
 .bar-end { justify-self: end; display: flex; align-items: center; gap: 10px; }
 .lang { background: rgba(255, 255, 255, .4); border: 1px solid var(--hair-2); border-radius: 999px; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font: 500 12.5px/1 var(--f-ui); cursor: pointer; }
 .lang-opt { opacity: .62; }   /* the other language stays readable (4.5:1) */
@@ -179,7 +193,8 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 .menu-col .kicker { margin: 0 0 8px; }
 .menu-col a { display: block; padding: 9px 0 8px; border-bottom: 1px solid var(--hair-2); font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(22px, 2.1vw, 30px); line-height: 1.1; color: var(--ink); transition: padding .2s, color .2s; }
 .menu-col a:first-of-type { border-top: 1px solid var(--ink); }
-.menu-col a:hover { padding-left: 6px; }
+.menu-col a > span { display: inline-block; transition: transform .2s; }
+@media (hover: hover) { .menu-col a:hover > span { transform: translateX(6px); } }
 .menu-col a[aria-current="page"] { font-style: italic; }
 .menu-col a[aria-current="page"]::after { content: " ·"; color: var(--ink-3); }
 @media (max-width: 720px) { .menu-grid { grid-template-columns: minmax(0, 1fr); } .menu-col a { font-size: 22px; } }
@@ -246,7 +261,7 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 :root[data-lang="zh"] .hero-alt .zh { font-family: "Newsreader", serif; }
 .cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
 .cta { display: inline-flex; align-items: center; gap: 10px; height: 46px; padding: 0 20px; border-radius: 999px; font: 500 14.5px/1 var(--f-ui); transition: transform .2s, background .2s, border-color .2s; }
-.cta:hover { transform: translateY(-1px); }
+@media (hover: hover) { .cta:hover { transform: translateY(-1px); } }
 .cta-ink { background: var(--ink); color: var(--bg); }
 .cta-line { border: 1px solid var(--hair-2); background: rgba(255, 255, 255, .5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .cta-line:hover { border-color: var(--ink); }
@@ -341,9 +356,13 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 .toc ol { counter-reset: toc; }
 .toc a {
   display: grid; grid-template-columns: 2.4em minmax(0, 1fr) minmax(0, 1.25fr); gap: 4px 18px; align-items: baseline;
-  padding: 14px 0 15px; border-bottom: 1px solid var(--hair); transition: background .25s, padding .25s;
+  padding: 14px 0 15px; border-bottom: 1px solid var(--hair); transition: background .25s;
 }
-.toc a:hover { padding-left: 8px; background: linear-gradient(90deg, rgba(255, 255, 255, .7), transparent); }
+.toc a > * { transition: transform .25s; }
+@media (hover: hover) {
+  .toc a:hover { background: linear-gradient(90deg, rgba(255, 255, 255, .7), transparent); }
+  .toc a:hover > * { transform: translateX(8px); }
+}
 .toc-no { font-family: "Instrument Serif", serif; font-size: 30px; line-height: .8; }
 .toc-t { font-family: var(--f-display); font-size: clamp(22px, 1.9vw, 28px); line-height: 1.1; }
 :root[data-lang="zh"] .toc-t { font-weight: 600; font-size: clamp(18px, 1.5vw, 21px); }
@@ -548,7 +567,7 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 .sig-foot { display: flex; justify-content: space-between; gap: 10px; font: 400 10.5px/1 var(--f-mono); letter-spacing: .06em; color: var(--ink-3); }
 .sig-foot b { font-weight: 500; }
 .sig-foot em { font-style: normal; white-space: nowrap; }
-.spec:hover { transform: translateY(-4px); box-shadow: 0 28px 50px -30px rgba(14, 15, 20, .5); }
+@media (hover: hover) { .spec:hover { transform: translateY(-4px); box-shadow: 0 28px 50px -30px rgba(14, 15, 20, .5); } }
 .spec-meta { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--ink); font: 500 10.5px/1.3 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
 :root[data-lang="zh"] .spec-meta { font-family: var(--f-mono), var(--f-ui); letter-spacing: .04em; font-size: 11.5px; }
 .spec-meta .no { color: var(--ink); }
@@ -589,8 +608,10 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 
 /* ---------------------------------------------------------------- §6 essays */
 .essays { border-top: 1px solid var(--ink); }
-.essays a { display: grid; gap: 8px; padding: 22px 0 24px; border-bottom: 1px solid var(--hair); transition: padding .3s; }
-.essays a:hover { padding-left: 10px; }
+.essays a { display: grid; gap: 8px; padding: 22px 0 24px; border-bottom: 1px solid var(--hair); }
+/* on hover the entry slides in by transform, which moves no other line on the page */
+.essays a > * { transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
+@media (hover: hover) { .essays a:hover > * { transform: translateX(10px); } }
 .essays-all { margin-top: 22px; }
 .e-meta { display: flex; gap: 14px; font: 400 11px/1.4 var(--f-mono); letter-spacing: .08em; color: var(--ink-3); text-transform: uppercase; }
 .essays h3 { font-family: var(--f-display); font-weight: 400; font-size: clamp(26px, 2.4vw, 36px); line-height: 1.05; }
@@ -638,7 +659,7 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 .foot-seal { position: absolute; right: max(var(--gutter), env(safe-area-inset-right, 0px)); bottom: -6px; width: 112px; height: auto; transform: rotate(-9deg); opacity: .78; mix-blend-mode: multiply; pointer-events: none; }
 /* the legal line's rule stops short of the seal, instead of running through it */
 .foot-legal::before { content: ""; position: absolute; top: 0; left: 0; right: 136px; border-top: 1px solid var(--hair-2); }
-@media (max-width: 760px) { .foot-seal { position: static; display: block; width: 92px; margin: 28px 0 6px auto; } .foot-legal::before { right: 0; } }
+@media (max-width: 760px) { .foot-seal { position: static; display: block; width: 92px; margin: 28px 0 6px auto; } .foot-legal { padding-right: 0; } .foot-legal::before { right: 0; } }
 .foot-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 32px; font-size: 14px; }
 .foot-word { font-family: "Instrument Serif", serif; font-size: 44px; line-height: 1; letter-spacing: -.02em; color: var(--ink); }
 .foot-grid nav, .colophon { display: grid; gap: 10px; align-content: start; }
@@ -650,7 +671,11 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 .colophon p:last-child { font-family: var(--f-text); font-size: 14px; line-height: 1.6; color: var(--ink-2); }
 .tb-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; }
 .tb-line b { font-weight: 500; color: var(--ink); }
-.foot-legal { position: relative; margin-top: 40px; padding-top: 16px; font: 400 11.5px/1.6 var(--f-mono); color: var(--ink-3); letter-spacing: .03em; }
+.foot-legal { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-top: 40px; padding: 16px 136px 0 0; font: 400 11.5px/1.6 var(--f-mono); color: var(--ink-3); letter-spacing: .03em; }
+:root[data-lang="zh"] .foot-legal p { word-break: keep-all; }   /* break at the spaces between the items, not inside a word */
+.foot-top { display: inline-flex; align-items: center; gap: 6px; padding-block: 6px; margin-block: -6px; color: var(--ink-2); white-space: nowrap; }
+.foot-top:hover { color: var(--ink); }
+.foot-top svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------------------------------------------------------------- reveal */
 [data-reveal] { transform: translateY(18px); transition: transform 1s cubic-bezier(.2, .7, .2, 1); }
@@ -658,7 +683,7 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 
 /* ---------------------------------------------------------------- responsive */
 /* just above the width where the nav folds into the menu, its six links sit a little closer */
-@media (max-width: 1220px) { .nav { gap: 16px; } }
+@media (max-width: 1220px) { .nav { --nav-gap: 16px; } }
 .bar[data-fold] { grid-template-columns: 1fr auto; }   /* the links don't fit: they are in the menu (spectrum.js) */
 .bar[data-fold] .nav { display: none; }
 @media (max-width: 1100px) {
@@ -679,8 +704,20 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
   .mount, .mount:first-child { border-right: 0; border-bottom: 1px solid var(--hair); padding: 16px 0 16px 18px; }
   .review { position: relative; top: auto; }
   .notes-list { columns: 1; }
-  .foot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .foot-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .foot-brand, .colophon { grid-column: 1 / -1; }
+}
+/* phones: the footer fits about one screen. The three link lists stand side by side, the signature is
+   smaller, and the seal is stamped beside it instead of on a line of its own. */
+@media (max-width: 640px) {
+  .foot { padding-block: 32px 28px; }
+  .foot-grid { gap: 24px 14px; font-size: 13.5px; }
+  .foot-grid nav { gap: 8px; }
+  .foot-brand { gap: 8px; padding-right: 92px; }
+  .foot-word img { width: 190px; }
+  .foot-brand p:nth-child(2) { font-size: 16px; }
+  .foot-seal { position: absolute; top: -8px; right: max(var(--gutter), env(safe-area-inset-right, 0px)); width: 78px; margin: 0; }
+  .foot-legal { margin-top: 28px; }
 }
 @media (max-width: 640px) {
   :root { --bar-h: 56px; }
@@ -797,6 +834,9 @@ html { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .34) transparent
 ::-webkit-scrollbar-thumb { background: rgba(43, 35, 80, .3); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: rgba(43, 35, 80, .55); }
 pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) transparent; }
+/* a table or code block that scrolls sideways fades at its right edge while there is more to see
+   (data-more is set by spectrum.js) */
+.tbl-wrap[data-more], pre[data-more] { -webkit-mask-image: linear-gradient(to left, transparent, #000 56px); mask-image: linear-gradient(to left, transparent, #000 56px); }
 
 @media (max-width: 400px) { .wordmark img { height: 18px; } .bar { column-gap: 10px; } }
 @media (max-width: 360px) { .menu-btn { width: 34px; padding: 0; justify-content: center; } .menu-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
@@ -808,7 +848,7 @@ pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) tr
 .nav a { padding-block: 5px; margin-block: -5px; }   /* 32px */
 .wordmark { display: inline-flex; align-items: center; min-height: 44px; }
 .text-link { padding-top: 7px; margin-top: -7px; }
-.notes-list a, .essay-meta a.issue { padding-block: 4px; }
+.notes-list a, .essay-meta a.issue { padding-block: 5px; }
 
 /* phones: no small label under 11px (the desktop sizes stay as they are) */
 @media (max-width: 640px) {
@@ -816,3 +856,36 @@ pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) tr
   .proof-who, .gap em, .tag, .tbl thead th, .tbl thead th.num, .sig-foot, .spec-meta, .a-bands > span, .a-sub,
   .a-no { font-size: 11px; }
 }
+
+/* ---------------------------------------------------------------- reading aids (spectrum.js §7)
+   An essay's reading line: one ink hairline along the foot of the bar, no colour. */
+.read-line { position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--ink); transform-origin: 0 50%; transform: scaleX(0); pointer-events: none; }
+/* a note, read where it is cited */
+.fn-pop { position: absolute; z-index: 45; padding: 12px 14px 13px; background: #eef2fa; border: 1px solid var(--hair-2); border-top: 1px solid var(--ink); box-shadow: 0 18px 40px -24px rgba(14, 15, 20, .45);
+  font: 400 14px/1.5 var(--f-text); color: var(--ink-2); }
+.fn-pop[hidden] { display: none; }
+.fn-pop b { display: block; margin-bottom: 4px; font: 500 11px/1 var(--f-mono); letter-spacing: .08em; color: var(--lead, var(--c3)); }
+.fn-pop a { color: var(--ink); border-bottom: 1px solid var(--hair-2); }
+.fn-back, .essay-text .sources .notes-list a.fn-back { display: inline-block; padding: 2px 4px; border: 0; font-family: var(--f-mono); font-size: .9em; line-height: 1; color: var(--ink-3); }
+.fn-back:hover { color: var(--ink); }
+/* a section's own link, beside its heading */
+.h-link { display: inline-block; min-width: 24px; padding: 4px 2px; font: 400 .5em/1 var(--f-mono); color: var(--ink-3); vertical-align: middle; opacity: 0; transition: opacity .2s; }
+.h-link[data-copied], .h-link:focus-visible { opacity: 1; }
+@media (hover: hover) { h2:hover > * > .h-link, h2:hover > .h-link { opacity: .7; } .h-link:hover { opacity: 1; color: var(--ink); } }
+@media (hover: none) { .h-link { opacity: .35; } }
+
+/* ---------------------------------------------------------------- print
+   An essay, the Charter or a case prints as black text on white paper: no bar, menu, light or
+   controls, and a link in the text shows where it goes. */
+@media print {
+  :root { --bg: #fff; --ink: #000; --ink-2: #111; --ink-3: #333; }
+  html, body { background: #fff !important; color: #000; }
+  body::before, .bar, .menu, .skip, .foot-grid nav, .foot-seal, .foot-top, .essay-share, .essay-toc, .read-line,
+  .ch-index, .essay-nav, .issue-row, [data-share], .cx-rail, .hero-hint { display: none !important; }
+  main { padding-top: 0 !important; }
+  * { box-shadow: none !important; text-shadow: none !important; }
+  .essay-text a[href^="http"]::after, .ch-text a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .8em; overflow-wrap: anywhere; }
+  h1, h2, h3 { break-after: avoid; }
+  figure, blockquote, tr, img { break-inside: avoid; }
+}
+

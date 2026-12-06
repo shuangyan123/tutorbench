@@ -23,7 +23,7 @@
 .m-links a { display: inline-flex; align-items: center; gap: 8px; font-family: var(--f-mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--lead); text-decoration: none; border-bottom: 1px solid currentColor; padding-bottom: 3px; }
 .m-links a:hover { color: var(--lead-deep); }
 .m-links svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; transition: transform .25s ease; }
-.m-links a:hover svg { transform: translateX(3px); }
+@media (hover: hover) { .m-links a:hover svg { transform: translateX(3px); } }
 
 /* ---- Fig. 1, the pipeline: five stations on one rule */
 .pipe { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--ink); }

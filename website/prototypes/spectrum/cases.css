@@ -67,7 +67,7 @@
 .cx-card a { position: relative; display: grid; grid-template-rows: auto auto 1fr auto auto auto; gap: 10px; height: 100%; padding: 16px 18px 30px; border-radius: 3px; background: var(--card); border: 1px solid rgba(14, 15, 20, .1); box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 18px 34px -28px rgba(14, 15, 20, .55); color: var(--ink); text-decoration: none; transition: transform .25s ease, box-shadow .25s ease; }
 .cx-results[data-view="compact"] .cx-card a { transition: none; }
 .cx-card a::after { content: ""; position: absolute; left: 50%; bottom: 10px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: rgba(14, 15, 20, .14); box-shadow: inset 0 1px 1px rgba(14, 15, 20, .25); }
-.cx-card a:hover { transform: translateY(-3px); box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 26px 40px -28px var(--lead-shadow); }
+@media (hover: hover) { .cx-card a:hover { transform: translateY(-3px); box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 26px 40px -28px var(--lead-shadow); } }
 .cx-card-top { display: flex; flex-direction: column-reverse; gap: 3px; padding-bottom: 8px; border-bottom: 1px solid var(--lead-line); }
 .cx-id { font-family: var(--f-mono); font-size: 11px; letter-spacing: .02em; color: var(--ink-3); overflow-wrap: anywhere; }
 .cx-subj { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--lead); }
@@ -77,16 +77,17 @@
 .cx-msg:lang(zh-CN) { font-style: normal; }
 .cx-tags { display: flex; flex-wrap: wrap; gap: 5px; }
 .cx-tags > span { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--hair-2); font-family: var(--f-ui); font-size: 11.5px; line-height: 1.3; color: var(--ink-2); }
-.cx-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
-.cx-loc { color: var(--lead); }
+.cx-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.cx-ls { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.cx-loc { flex: none; color: var(--lead); }   /* the language code keeps the row's right end, never a line of its own */
 .cx-view { display: inline-flex; align-items: center; gap: 6px; font-family: var(--f-mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--lead); }
-.cx-card a:hover .cx-view svg { transform: translateX(3px); }
+@media (hover: hover) { .cx-card a:hover .cx-view svg { transform: translateX(3px); } }
 .cx-view svg { transition: transform .25s ease; }
 
 /* compact: the drawer seen as a ledger */
 .cx-results[data-view="compact"] .cx-grid { grid-template-columns: 1fr; gap: 0; border-top: 1px solid var(--ink); }
 .cx-results[data-view="compact"] .cx-card a { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.4fr) minmax(0, 1.4fr) auto; grid-template-rows: auto; align-items: baseline; gap: 4px 18px; padding: 12px 4px; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: none; box-shadow: none; }
-.cx-results[data-view="compact"] .cx-card a:hover { transform: none; background: rgba(255, 255, 255, .3); }
+@media (hover: hover) { .cx-results[data-view="compact"] .cx-card a:hover { transform: none; background: rgba(255, 255, 255, .3); } }
 .cx-results[data-view="compact"] .cx-card a::after, .cx-results[data-view="compact"] .cx-msg, .cx-results[data-view="compact"] .cx-tags { display: none; }
 .cx-results[data-view="compact"] .cx-card-top { display: contents; }
 .cx-results[data-view="compact"] .cx-id { grid-column: 1; grid-row: 1; }
@@ -178,6 +179,7 @@
 .cd-excl li { position: relative; padding: 7px 0 7px 22px; border-bottom: 1px solid var(--hair); font-family: var(--f-ui); font-size: 14px; color: var(--ink-2); }
 .cd-excl li::before { content: "×"; position: absolute; left: 2px; top: 6px; font-family: var(--f-mono); color: var(--ink-3); }
 .essay-nav code { font-family: var(--f-mono); font-size: .62em; letter-spacing: 0; overflow-wrap: anywhere; }
+.essay-nav .cd-nav-id { display: block; font-size: 11px; color: var(--ink-3); }
 
 @media (max-width: 1180px) {
   .cd-body { grid-template-columns: 220px minmax(0, 1fr); }
@@ -330,11 +332,11 @@
 
 /* hit areas (spectrum.css): at least 24px, nothing moves */
 .cd-crumbs a { padding-block: 5px; margin-block: -5px; }
-.cd-twin a { padding-top: 6px; margin-top: -6px; }
+.cd-twin a { padding-top: 7px; margin-top: -7px; }
 .hm-matrix tbody th a { padding-block: 4px; }
 .bx-dist summary, .bx-more > summary { padding-block: 4px; margin-block: -4px; }
 .bx-more[open] > summary { margin-bottom: 4px; }
-.cx-clear { padding-block: 7px; margin-block: -7px; }
+.cx-clear { padding: 7px 3px; margin: -7px -3px; }
 .cx-opt { min-height: 26px; }
 
 /* phones: no small label under 11px (the desktop sizes stay as they are) */

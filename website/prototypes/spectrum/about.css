@@ -31,6 +31,11 @@
 
 /* ======================================================================= About */
 .ab-head .essay-title { font-size: clamp(46px, 7.6vw, 118px); max-width: 11.5em; }
+/* on a wide screen the opening fills the first screen and the cover starts at its foot, rather than
+   showing a sliver of the cover cut off by the bottom edge */
+@media (min-width: 961px) and (min-height: 700px) {
+  .ab-head-grid { min-height: calc(100vh - var(--bar-h) - clamp(40px, 7vw, 96px) - 84px); min-height: calc(100svh - var(--bar-h) - clamp(40px, 7vw, 96px) - 84px); }
+}
 .ab-head-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 80px); align-items: end; }
 .ab-head-grid > * { min-width: 0; }
 .ab-plate { margin: clamp(32px, 4vw, 56px) 0 0; }
@@ -281,7 +286,7 @@ a.v:hover { color: var(--lead); }
 
 /* ======================================================================= 404: an errata slip */
 .nf { padding-block: calc(var(--bar-h) + clamp(40px, 7vw, 96px)) clamp(56px, 8vw, 110px); }
-.nf-slip { position: relative; max-width: 760px; margin-inline: auto; padding: clamp(24px, 4vw, 52px); background: #fbfbfa; color: var(--ink); border-radius: 2px; box-shadow: 0 40px 70px -40px rgba(14, 15, 20, .5), 0 1px 3px rgba(14, 15, 20, .14); transform: rotate(-.6deg); }
+.nf-slip { position: relative; max-width: 760px; margin-inline: auto; padding: clamp(24px, 4vw, 52px); background: #f3f5fb; color: var(--ink); border-radius: 2px; box-shadow: 0 40px 70px -40px rgba(14, 15, 20, .5), 0 1px 3px rgba(14, 15, 20, .14); transform: rotate(-.6deg); }
 .nf-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 18px; padding-bottom: 14px; border-bottom: 1px solid var(--ink); }
 .nf-num { display: block; margin: clamp(20px, 3vw, 34px) 0 0; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(96px, 16vw, 200px); line-height: .8; letter-spacing: -.02em; font-variant-numeric: lining-nums; }
 .nf h1 { margin: 18px 0 0; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(30px, 3.6vw, 50px); line-height: 1.05; text-wrap: balance; }
@@ -391,7 +396,7 @@ html[data-lang="zh"] .wk-brief li { line-height: 1.6; }
 html[data-lang="zh"] .ab-hopes .n { font: 400 clamp(20px, 1.8vw, 24px)/1.5 var(--f-display); letter-spacing: 0; }
 
 /* hit areas (spectrum.css): at least 24px, nothing moves */
-.ct-addr .v { padding-top: 3px; margin-top: -3px; }
+.ct-addr .v { padding-top: 4px; margin-top: -4px; }
 
 /* phones: no small label under 11px (the desktop sizes stay as they are) */
 @media (max-width: 640px) {

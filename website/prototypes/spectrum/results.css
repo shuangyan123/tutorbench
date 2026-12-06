@@ -53,7 +53,7 @@
 .rs-table-wrap { width: 100%; margin-top: 26px; border-top: 1px solid var(--ink); }
 .rs-table { width: 100%; min-width: 980px; border-collapse: collapse; font-family: var(--f-ui); font-size: 13.5px; }
 .rs-table caption { caption-side: bottom; text-align: left; padding-top: 10px; font-size: 12.5px; color: var(--ink-3); }
-.rs-table thead th { text-align: left; vertical-align: bottom; padding: 14px 14px 10px 0; border-bottom: 1px solid var(--ink); font-family: var(--f-mono); font-weight: 500; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.rs-table thead th { white-space: nowrap; text-align: left; vertical-align: bottom; padding: 14px 14px 10px 0; border-bottom: 1px solid var(--ink); font-family: var(--f-mono); font-weight: 500; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
 .rs-table thead th small { display: block; margin-top: 3px; letter-spacing: .04em; text-transform: none; color: var(--ink-3); }
 .rs-table thead th[data-schema-field="overallTutorCapabilityScore"] { color: var(--lead); }
 .rs-table .rs-model { width: 18%; }
@@ -253,6 +253,7 @@
 
 /* hit areas (spectrum.css): at least 24px, nothing moves */
 .tr-tabs a { padding-block: 5px; margin-block: -5px; }
+.cd-crumbs a { padding-block: 5px; margin-block: -5px; }
 
 /* phones: no small label under 11px (the desktop sizes stay as they are) */
 @media (max-width: 640px) {
