@@ -58,6 +58,8 @@ export function frame({ prefix, title, titleZh, description, body, current, css 
     foot = foot.replace(`<a href="${prefix}index.html#${anchor}">`, `<a href="${prefix}${page}">`);
   }
   if (current === "work") bar = bar.replace(`<a href="${prefix}work-with-us/index.html" class="nav-work">`, `<a href="${prefix}work-with-us/index.html" class="nav-work" aria-current="page">`);
+  // on an inner page "Contents" would read as this page's contents; it is the issue's (the home page's) table
+  bar = bar.replace(`<a href="${prefix}index.html#contents">${bi("Contents", "目录")}</a>`, `<a href="${prefix}index.html#contents">${bi("In this issue", "本期目录")}</a>`);
   bar = bar.replace(`<a class="run-btn" href="${prefix}index.html#reproduce">`, `<a class="run-btn" href="${prefix}run/index.html"${current === "run" ? ' aria-current="page"' : ""}>`);
   return `${head}</head>
 <body>
@@ -70,6 +72,7 @@ ${body}
 ${foot}
 
 <script src="${prefix}spectrum.js"></script>
+<script src="${prefix}search.js"></script>
 ${scripts.map((js) => `<script src="${prefix}${js}"></script>\n`).join("")}<script>
   // bilingual alt text and tab title follow the language toggle
   (function () {

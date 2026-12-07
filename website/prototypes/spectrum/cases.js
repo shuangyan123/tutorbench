@@ -21,10 +21,22 @@
   var summary = document.querySelector("[data-case-filter-summary]");
   var count = document.getElementById("case-result-count");
   var empty = document.getElementById("case-filter-empty");
+  var scope = document.querySelector("[data-case-scope]");
+  var scopeText = scope && scope.querySelector("[data-case-scope-text]");
+  var scopeSwitch = scope && scope.querySelector("[data-case-scope-switch]");
   var size = Number(results && results.getAttribute("data-page-size")) || 12;
   var KEYS = ["subject", "learnerLevel", "taskDifficulty", "pedagogicalDifficulty", "capability", "studentState", "locale", "disclosurePolicy"];
   var page = 1;
   var zh = function () { return root.getAttribute("data-lang") === "zh"; };
+  // Half the cases are Chinese, half English: the library opens on the reader's language
+  // ("auto", kept out of the address) and one button shows every language.
+  var own = function () { return zh() ? "zh-CN" : "en"; };
+  var autoLocale = false;
+  function setLocale(code) {
+    var group = fields.filter(function (f) { return f.getAttribute("data-case-filter") === "locale"; });
+    var known = group.some(function (f) { return !f.hasAttribute("data-case-filter-all") && f.value === code; });
+    group.forEach(function (f) { f.checked = f.hasAttribute("data-case-filter-all") ? !known : known && f.value === code; });
+  }
 
   function values() {
     var v = {};
@@ -53,7 +65,8 @@
   function syncUrl(v, q) {
     var p = new URLSearchParams(location.search);
     KEYS.concat(["q", "sort", "view", "page"]).forEach(function (k) { p.delete(k); });
-    KEYS.forEach(function (k) { v[k].forEach(function (x) { p.append(k, x); }); });
+    KEYS.forEach(function (k) { if (k !== "locale" || !autoLocale) v[k].forEach(function (x) { p.append(k, x); }); });
+    if (!autoLocale && !v.locale.length) p.set("locale", "all");
     if (q) p.set("q", q);
     if (sort && sort.value !== "case-id-asc") p.set("sort", sort.value);
     if (currentView() === "compact") p.set("view", "compact");
@@ -70,6 +83,13 @@
     if (summary) summary.textContent = last.active === 0 ? (zh() ? "全部案例" : "All cases") : zh() ? last.active + " 个已启用筛选条件" : last.active + " active " + (last.active === 1 ? "filter" : "filters");
     if (search) search.placeholder = search.getAttribute(zh() ? "data-ph-zh" : "data-ph-en") || "";
     if (sort) Array.prototype.forEach.call(sort.options, function (o) { o.textContent = o.getAttribute(zh() ? "data-zh" : "data-en"); });
+    if (scope) {
+      var loc = values().locale, one = loc.length === 1 ? loc[0] : "";
+      var name = function (c) { return zh() ? (c === "zh-CN" ? "中文" : "英文") : c === "zh-CN" ? "Chinese" : "English"; };
+      scopeText.textContent = one ? (zh() ? "仅显示" + name(one) + "案例" : name(one) + " cases only") : zh() ? "全部语言" : "All languages";
+      scopeSwitch.textContent = one ? (zh() ? "显示全部 " + cards.length + " 个" : "Show all " + cards.length) : zh() ? "只看" + name(own()) + "案例" : name(own()) + " cases only";
+      scope.hidden = false;
+    }
   }
   function pages(total) {
     if (!pager) return;
@@ -131,6 +151,12 @@
     var vs = p.getAll(k); if (!vs.length) return;
     fields.forEach(function (f) { if (f.getAttribute("data-case-filter") === k) f.checked = !f.hasAttribute("data-case-filter-all") && vs.indexOf(f.value) !== -1; });
   });
+  KEYS.forEach(function (k) {
+    var group = fields.filter(function (f) { return f.getAttribute("data-case-filter") === k; });
+    var any = group.some(function (f) { return !f.hasAttribute("data-case-filter-all") && f.checked; });
+    group.forEach(function (f) { if (f.hasAttribute("data-case-filter-all")) f.checked = !any; });
+  });
+  if (!p.getAll("locale").length) { autoLocale = true; setLocale(own()); }
   if (search) search.value = p.get("q") || "";
   if (sort && p.get("sort") && Array.prototype.some.call(sort.options, function (o) { return o.value === p.get("sort"); })) sort.value = p.get("sort");
   if (p.get("view") === "compact") { views.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-case-view") === "compact")); }); if (results) results.setAttribute("data-view", "compact"); }
@@ -139,6 +165,7 @@
   fields.forEach(function (f) {
     f.addEventListener("change", function () {
       var all = f.hasAttribute("data-case-filter-all");
+      if (f.getAttribute("data-case-filter") === "locale") autoLocale = false;
       if (all && f.checked) clear(f.getAttribute("data-case-filter"));
       if (!all && f.checked) groupOf(f, true).forEach(function (x) { x.checked = false; });
       if (!all && !f.checked && !groupOf(f, false).some(function (x) { return x.checked; })) groupOf(f, true).forEach(function (x) { x.checked = true; });
@@ -152,7 +179,11 @@
   if (search) search.addEventListener("input", function () { page = 1; update(); });
   if (sort) sort.addEventListener("change", function () { order(); page = 1; update(); });
   form.addEventListener("submit", function (e) { e.preventDefault(); });
+  if (scopeSwitch) scopeSwitch.addEventListener("click", function () {
+    autoLocale = false; setLocale(values().locale.length === 1 ? null : own()); page = 1; update();
+  });
   form.addEventListener("reset", function () {
+    autoLocale = false;
     setTimeout(function () { if (search) search.value = ""; if (sort) sort.value = "case-id-asc"; page = 1; order(); update(); }, 0);
   });
   views.forEach(function (b) {
@@ -166,7 +197,9 @@
     var open = panel.getAttribute("data-open") === "true";
     panel.setAttribute("data-open", String(!open)); toggle.setAttribute("aria-expanded", String(!open));
   });
-  document.addEventListener("langchange", function () { words(); pages(last.total); });
+  document.addEventListener("langchange", function () {
+    if (autoLocale) { setLocale(own()); page = 1; update(); } else { words(); pages(last.total); }
+  });
 
   order();
   update(true);

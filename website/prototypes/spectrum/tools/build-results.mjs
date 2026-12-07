@@ -116,6 +116,14 @@ function contract() {
       </article>`;
 }
 
+/** a section cover: the picture, its bilingual alt text, and a one-line caption */
+function plate(dir, cover) {
+  return `<figure class="cover-plate">
+        <img src="${dir}${cover.file}" alt="${esc(cover.alt[0])}" width="900" height="1100" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}" fetchpriority="high">
+        <figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(esc(cover.cap[0]), esc(cover.cap[1]))}</figcaption>
+      </figure>`;
+}
+
 function resultsPage(cover) {
   const body = `<main id="main">
   <header class="essay-head rs-head">
@@ -127,10 +135,7 @@ function resultsPage(cover) {
         <p class="cx-actions"><a class="cta cta-ink" href="../methodology/index.html">${biE("Read the methodology")} ${ARROW}</a><a class="cta cta-line" href="../data/index.html">${biE("Explore the benchmark")}</a></p>
         <p class="rs-notes">${bi("Evidence<br>over hype.", `${esc(Z("Evidence"))}<br>${esc(Z("over hype."))}`)}<span aria-hidden="true"></span>${bi("A more transparent future<br>for AI tutoring.", "让 AI 教学拥有<br>更透明的未来。")}</p>
       </div>
-      <figure class="cover-plate">
-        <img src="../assets/results/${cover.file}" alt="${esc(cover.alt[0])}" width="900" height="1100" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}">
-        <figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(esc(cover.cap[0]), esc(cover.cap[1]))}</figcaption>
-      </figure>
+      ${plate("../assets/results/", cover)}
     </div>
   </header>
 
@@ -212,13 +217,15 @@ function modelsPage() {
   const principles = [["Evidence-first", "Profiles are derived from structured, versioned artifacts."], ["Traceable", "Keep the model, cohort, generation identity, and trials attached."], ["Not a ranking", "A profile is an evidence record, not a claim of superiority."]];
   const body = `<main id="main">
   <header class="essay-head md-head">
-    <div class="wrap md-head-grid">
-      <div>
+    <div class="wrap">
+      <div class="essay-grid"><div>
         <nav class="cd-crumbs kicker" aria-label="Breadcrumb"><a href="../leaderboard/index.html">${biE("Results")}</a><span aria-hidden="true">›</span><span aria-current="page">${biE("Models")}</span></nav>
         <h1 class="essay-title">${bi("A transparent catalog<br>of <em>model evidence</em><br>for AI tutoring.", "面向 AI 教学的<br>透明<em>模型<br>证据目录</em>。")}</h1>
         ${biPE("p", "essay-dek", "Public model profiles will be derived from versioned benchmark result artifacts. Each profile keeps model identity, execution context, benchmark cohort, and traceable evidence attached.")}
         <p class="cx-actions"><a class="cta cta-ink" href="#profile-contract">${biE("See the profile contract")} ${ARROW}</a><a class="cta cta-line" href="../methodology/index.html">${biE("Read the methodology")}</a></p>
         <p class="md-boundary">${notice(models.notice)} ${evidence("profileBoundary")}</p>
+      </div>
+      ${plate("../assets/results/", MODELS_COVER)}
       </div>
       <aside class="md-rail" aria-label="Model evidence principles">
         <p class="md-motto">${bi("Identity.<br>Context.<br><em>Evidence.</em>", `${esc(Z("Identity."))}<br>${esc(Z("Context."))}<br><em>${esc(Z("Evidence."))}</em>`)}</p>
@@ -361,11 +368,15 @@ function trialsPage() {
   const body = `<main id="main">
   <header class="essay-head tr-head">
     <div class="wrap">
+      <div class="essay-grid"><div>
       <nav class="cd-crumbs kicker" aria-label="Breadcrumb"><a href="../index.html">${biE("Data")}</a><span aria-hidden="true">›</span><span aria-current="page">${G("Trials", "评测记录")}</span></nav>
       <p class="essay-meta kicker"><span class="issue">${biE("Benchmark explorer")}</span><span class="rule" aria-hidden="true"></span><span class="nocase">${esc(COHORT)}</span></p>
       <h1 class="essay-title">${biE("Model Trials")}</h1>
       <p class="essay-dek">${bi("A transparent audit trail.", "透明的审计轨迹。")}</p>
       ${biPE("p", "hm-desc", "Future public trial records will connect model identity, case identity, execution context, Tutor response, evaluator evidence, and sanitized operational metrics.")}
+      </div>
+      ${plate("../../assets/results/", TRIALS_COVER)}
+      </div>
       <dl class="tr-stats">${stats.map(([v, k, n]) => `<div><dt>${biE(k)}</dt><dd>${/^\d+$/.test(v) ? esc(v) : biE(v)}</dd><dd class="sub">${n}</dd></div>`).join("")}</dl>
       <p class="tr-motto">${bi("Shared evidence.<br>Stronger teaching.", "共享证据，<br>改进教学。")}</p>
     </div>
@@ -417,6 +428,18 @@ const COVER = {
   alt: ["The back of an archive envelope on slate-blue bookcloth, its flap closed with ruby sealing wax pressed with the Teachometry seal. The printed form reads: dataset cohort tutor-eval-v0.2a@0.2a.6, benchmark version 0.1, calibrated public model runs none yet, status not yet published.",
     "石板蓝书布上的一只档案信封背面，封口用红宝石色火漆封住，压着 Teachometry 印章。信封上印的表格写着：数据集 tutor-eval-v0.2a@0.2a.6，基准版本 0.1，校准后的公开模型运行：尚无，状态：尚未发布。"],
   cap: ["Sealed until the evidence is ready.", "证据齐备之前，封存。"],
+};
+const MODELS_COVER = {
+  file: "cloche.webp",
+  alt: ["An empty glass display cloche on a slate base under a narrow museum spotlight. Inside stands only a brass specimen pin; a typed label beside it reads: Model evidence, a catalogue entry awaiting its first public run.",
+    "窄束展厅射灯下，石板底座上的一只空玻璃罩，里面只立着一根黄铜标本针；旁边的打字标签写着：Model evidence，目录条目，等待第一次公开运行。"],
+  cap: ["Kept for the first public run.", "为第一次公开运行留着位置。"],
+};
+const TRIALS_COVER = {
+  file: "recorder.webp",
+  alt: ["A brass drum recorder on a mahogany base, late-morning sun from a round window on the wall behind. The chart is headed Trial record, tutor-eval-v0.2a@0.2a.6, 48 public cases, public trials: 0. The pen rests on the first line with one speck of ink; nothing has been recorded.",
+    "桃花心木底座上的黄铜鼓式记录仪，身后的墙上落着圆窗透进来的上午阳光。记录纸抬头写着 Trial record、tutor-eval-v0.2a@0.2a.6、48 个公开案例、公开评测记录：0。笔尖停在第一条线上，只有一点墨迹，还什么都没有记下。"],
+  cap: ["The pen is on the paper. Nothing recorded yet.", "笔已落纸，尚无记录。"],
 };
 void biP;
 const out = (rel, html) => { const f = join(PROTO, rel); mkdirSync(join(f, ".."), { recursive: true }); writeFileSync(f, html); };

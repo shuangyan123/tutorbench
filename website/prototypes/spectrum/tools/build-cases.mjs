@@ -65,6 +65,14 @@ function group([key, label, all, list, show]) {
           <div class="cx-opts"><label class="cx-opt cx-all"><input type="checkbox" data-case-filter="${key}" data-case-filter-all value="" checked><span>${biE(all)}</span><small>${TOTAL}</small></label>${opts}</div></fieldset>`;
 }
 
+/** a section cover: the picture, its bilingual alt text, and a one-line caption */
+function plate(dir, cover) {
+  return `<figure class="cover-plate">
+        <img src="${dir}${cover.file}" alt="${esc(cover.alt[0])}" width="900" height="1100" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}" fetchpriority="high">
+        <figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(esc(cover.cap[0]), esc(cover.cap[1]))}</figcaption>
+      </figure>`;
+}
+
 function card(c) {
   const tags = c.metadata.capabilityTags ?? [];
   const search = [c.id, c.metadata.subject, c.metadata.topic, c.tutorInput.learningObjective, c.tutorInput.studentMessage, ...tags].join(" ");
@@ -74,7 +82,7 @@ function card(c) {
             <span class="cx-card-top"><span class="cx-id">${esc(c.id)}</span><span class="cx-subj">${tax(c.metadata.subject)}</span></span>
             <span class="cx-topic" lang="${esc(loc(c))}">${esc(humanize(c.metadata.topic))}</span>
             <span class="cx-msg" lang="${esc(loc(c))}">“${esc(excerpt(c.tutorInput.studentMessage, 170))}”</span>
-            <span class="cx-tags">${tags.slice(0, 4).map((t) => `<span>${tax(t)}</span>`).join("")}</span>
+            <span class="cx-tags">${tags.slice(0, 4).map((t) => `<span>${tax(t)}</span>`).join(" ")}</span>
             <span class="cx-meta"><span class="cx-ls"><span>${level(c)}</span><span>${state(c)}</span></span><span class="cx-loc">${esc(loc(c))}</span></span>
             <span class="cx-view">${biE("View case")} ${ARROW}</span>
           </a>
@@ -100,10 +108,7 @@ function libraryPage(cover) {
         <p class="cx-actions"><a class="cta cta-ink" href="#case-library">${biE("Explore the cases")} ${ARROW}</a><a class="cta cta-line" href="../../methodology/index.html#scope">${biE("About our cases")}</a></p>
         <ul class="cx-proof">${proof.map(([b, s]) => `<li><b>${b}</b><span>${s}</span></li>`).join("")}</ul>
       </div>
-      <figure class="cover-plate">
-        <img src="../../assets/cases/${cover.file}" alt="${esc(cover.alt[0])}" width="900" height="1100" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}">
-        <figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(esc(cover.cap[0]), esc(cover.cap[1]))}</figcaption>
-      </figure>
+      ${plate("../../assets/cases/", cover)}
     </div>
   </header>
 
@@ -121,7 +126,8 @@ function libraryPage(cover) {
       <div class="cx-results-region">
         <div class="cx-results-head">
           <div><h2 id="case-library-title">${bi(`${TOTAL} cases`, esc(Zor(`${TOTAL} cases`, `${TOTAL} 个案例`)))}</h2>
-          <p id="case-result-count" class="kicker" aria-live="polite" data-tpl-en="${esc(F.CASE_COUNT_TEMPLATES.en)}" data-tpl-zh="${esc(F.CASE_COUNT_TEMPLATES["zh-CN"])}">${bi(esc(F.formatCaseCount(1, 12, TOTAL, "en")), esc(F.formatCaseCount(1, 12, TOTAL, "zh-CN")))}</p></div>
+          <p id="case-result-count" class="kicker" aria-live="polite" data-tpl-en="${esc(F.CASE_COUNT_TEMPLATES.en)}" data-tpl-zh="${esc(F.CASE_COUNT_TEMPLATES["zh-CN"])}">${bi(esc(F.formatCaseCount(1, 12, TOTAL, "en")), esc(F.formatCaseCount(1, 12, TOTAL, "zh-CN")))}</p>
+          <p class="cx-scope" data-case-scope hidden><span data-case-scope-text></span><button type="button" data-case-scope-switch></button></p></div>
           <div class="cx-controls">
             <div class="cx-views" role="group" aria-label="Case display mode"><button type="button" data-case-view="cards" aria-pressed="true">${biE("Cards")}</button><button type="button" data-case-view="compact" aria-pressed="false">${biE("Compact")}</button></div>
             <label class="cx-sort"><span>${biE("Sort by")}</span><select data-case-sort aria-label="Sort cases">${[["case-id-asc", "Case ID (A → Z)"], ["case-id-desc", "Case ID (Z → A)"], ["subject", "Subject"], ["learner-level", "Learner level"], ["task-difficulty", "Task difficulty"]].map(([v, t]) => `<option value="${v}" data-en="${esc(t)}" data-zh="${esc(Z(t))}">${esc(t)}</option>`).join("")}</select></label>
@@ -220,7 +226,7 @@ function detailPage(c, i) {
     <aside class="cd-notes" aria-label="Case annotations">
       <section><h2 class="kicker">${biE("Learning objective")}</h2><p class="cd-objective" lang="${esc(l)}">${esc(ti.learningObjective)}</p></section>
       <section><h2 class="kicker">${biE("Student profile")}</h2>${profile}</section>
-      <section><h2 class="kicker">${biE("Capability focus")}</h2>${tags.length ? `<ul class="cd-caps">${tags.map((t) => `<li>${tax(t)}</li>`).join("")}</ul>` : `<p>${bi(...NS.map(esc))}</p>`}</section>
+      <section><h2 class="kicker">${biE("Capability focus")}</h2>${tags.length ? `<ul class="cd-caps">${tags.map((t) => `<li>${tax(t)}</li>`).join(" ")}</ul>` : `<p>${bi(...NS.map(esc))}</p>`}</section>
       <section><h2 class="kicker">${biE("Case notes")}</h2>${biPE("p", "", "This case is an authored, structured scenario from the public Teachometry development set. It is not a real classroom record.")}</section>
     </aside>
     <section class="cd-boundary" aria-labelledby="boundary-title">
@@ -255,11 +261,15 @@ function heatmapPage() {
   const body = `<main id="main">
   <header class="essay-head hm-head">
     <div class="wrap">
+      <div class="essay-grid hm-grid"><div>
       <nav class="cd-crumbs kicker" aria-label="Breadcrumb"><a href="../cases/index.html">${biE("Cases")}</a><span aria-hidden="true">›</span><span aria-current="page">${biE("Evidence Matrix")}</span></nav>
       <p class="essay-meta kicker"><span class="issue">${biE("Benchmark explorer")}</span><span class="rule" aria-hidden="true"></span><span class="nocase">${esc(`${benchmark.dataset.id}@${benchmark.dataset.version}`)}</span></p>
       <h1 class="essay-title">${bi("Evidence <em>Matrix</em>", esc(Z("Evidence Matrix")))}</h1>
       <p class="essay-dek">${bi("See the landscape at a glance.", "一眼看清整体图景。")}</p>
       ${biPE("p", "hm-desc", "The matrix will connect public benchmark cases with versioned public model runs and their trial evidence. Today, no public model trials are available yet.")}
+      </div>
+      ${plate("../../assets/cases/", MATRIX_COVER)}
+      </div>
       <dl class="hm-stats">${stats.map(([v, k, n], i) => `<div><dt>${biE(k)}</dt><dd>${esc(v)}</dd><dd class="sub">${statNote(i, n)}</dd></div>`).join("")}</dl>
     </div>
   </header>
@@ -401,6 +411,12 @@ function benchmarkPage() {
 }
 
 // ---------------------------------------------------------------- write
+const MATRIX_COVER = {
+  file: "seedtray.webp",
+  alt: ["A 48-cell seed tray on a galvanised greenhouse bench. Every cell is sown and nothing has come up yet; white plant labels carry public case IDs such as history-source-bias-001 and language-verb-check-001.",
+    "温室镀锌台面上的 48 格育苗盘。每一格都已播种，还没有出苗；白色插牌上写着公开案例编号，如 history-source-bias-001 和 language-verb-check-001。"],
+  cap: ["Sown and labelled. Nothing up yet.", "已播种，已插牌，尚未出苗。"],
+};
 const COVER = {
   file: "catalogue.webp",
   alt: ["An oak card-catalogue drawer pulled out of its cabinet in low morning light. One index card stands above the others, typed with the public case fraction-misconception-001.", "橡木卡片目录抽屉从柜中拉出，清晨的低角度光。一张索引卡高出其余，打着公开案例 fraction-misconception-001。"],

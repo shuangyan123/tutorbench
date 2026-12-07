@@ -116,16 +116,17 @@
 .rs-close .jx-h2 em, .md-head .essay-title em { color: var(--lead-deep); }
 
 /* ---- models */
-.md-head-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, .8fr); gap: clamp(32px, 5vw, 80px); align-items: end; }
+.md-head-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, .8fr); gap: clamp(32px, 5vw, 80px); align-items: end; }   /* the model profile route */
 .md-head .essay-title { font-size: clamp(40px, 5.6vw, 84px); }
 .md-boundary { margin: 22px 0 0; padding-left: 14px; border-left: 2px solid var(--lead); font-family: var(--f-ui); font-size: 14px; line-height: 1.5; color: var(--ink-2); max-width: 40em; }
-.md-rail { min-width: 0; }
-.md-motto { margin: 0 0 18px; font-family: var(--f-display); font-size: clamp(30px, 3vw, 44px); line-height: 1.05; color: var(--ink); }
+/* the motto and the three principles run as one ruled row under the opening, like the stats rows of Trials and the Evidence Matrix */
+.md-rail { min-width: 0; margin-top: clamp(36px, 4vw, 56px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); border-top: 1px solid var(--ink); }
+.md-motto { margin: 0; padding: 18px 18px 6px 0; font-family: var(--f-display); font-size: clamp(26px, 2.4vw, 36px); line-height: 1.05; color: var(--ink); }
 .md-motto em { color: var(--lead-deep); }
-.md-rail ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
-.md-rail li { display: grid; gap: 3px; padding: 12px 0; border-bottom: 1px solid var(--hair); }
-.md-rail b { font-family: var(--f-ui); font-weight: 500; font-size: 15px; color: var(--ink); }
-.md-rail span { font-family: var(--f-ui); font-size: 13.5px; line-height: 1.45; color: var(--ink-3); }
+.md-rail ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.md-rail li { display: grid; gap: 3px; align-content: start; padding: 18px 18px 6px; border-left: 1px solid var(--hair); }
+.md-rail li > b { font-family: var(--f-ui); font-weight: 500; font-size: 15px; color: var(--ink); }
+.md-rail li > span { font-family: var(--f-ui); font-size: 13.5px; line-height: 1.45; color: var(--ink-3); }
 .md-tools { padding-block: clamp(36px, 4vw, 56px) 0; }
 .md-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 0; border-block: 1px solid var(--hair-2); }
 .md-toolbar .kicker { margin: 0 8px 0 0; }
@@ -220,6 +221,9 @@
   .tr-fams { grid-template-columns: 1fr 1fr; }
   .tr-stats { grid-template-columns: 1fr 1fr; }
   .tr-stats > div:nth-child(3) { padding-left: 0; border-left: 0; }
+  .md-rail, .md-rail ol { grid-template-columns: 1fr; }
+  .md-motto { padding-bottom: 14px; }
+  .md-rail li { padding: 12px 0; border-left: 0; border-top: 1px solid var(--hair); }
 }
 @media (max-width: 680px) {
   .rs-scores { grid-template-columns: repeat(3, minmax(0, 1fr)); }

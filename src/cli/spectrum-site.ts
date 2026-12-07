@@ -405,6 +405,74 @@ function withPostingImage(line: string, images: readonly string[]): string {
   return `${JSON_LD_OPEN}${json}${JSON_LD_CLOSE}`;
 }
 
+/**
+ * One page in the site search: its address below the site root, title, section, description,
+ * headings and running text. The search (search.js) loads the file of the reader's language the
+ * first time it opens, so the pages carry nothing extra; no outside service is involved.
+ */
+export interface SearchRecord {
+  readonly u: string;
+  readonly t: string;
+  readonly s: string;
+  readonly d: string;
+  readonly h: readonly string[];
+  readonly x: string;
+}
+export const SEARCH_FILE = (language: "en" | "zh"): string => `search-${language}.json`;
+/** Running text kept per page: enough for every essay's argument, small enough to load in one go. */
+const SEARCH_TEXT_MAX = 5000;
+const SEARCH_SECTIONS: readonly (readonly [RegExp, string, string])[] = [
+  [/^blog\//u, "Essays", "札记"],
+  [/^data\/cases\//u, "Cases", "案例"],
+  [/^data\/(?:heatmap|trials)\//u, "Results", "结果"],
+  [/^data\//u, "Benchmark", "基准"],
+  [/^(?:leaderboard|models)\//u, "Results", "结果"],
+  [/^methodology\//u, "Methodology", "方法论"],
+  [/^archive\//u, "Archive", "档案馆"],
+  [/^charter\//u, "Charter", "宪章"],
+  [/^(?:run|docs)\//u, "Run & Docs", "运行与文档"],
+  [/^micro-review\//u, "Micro-Review", "微评审体验"],
+  [/^work-with-us\//u, "Work with us", "合作与服务"],
+  [/^(?:about|community|contact)\//u, "About", "关于"],
+];
+const BLOCK_TAG = /<\/?(?:p|li|h[1-6]|div|section|article|aside|header|footer|nav|figure|figcaption|blockquote|dt|dd|dl|td|th|tr|table|ol|ul|br|summary|details|main|button|label|form)\b[^>]*>/giu;
+const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };
+function plainText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/giu, "\uE000")
+    .replace(BLOCK_TAG, " ")
+    .replace(/<[^>]+>/gu, "")
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/giu, (entity, name: string) => {
+      if (ENTITIES[name] !== undefined) return ENTITIES[name];
+      if (name.startsWith("#x") || name.startsWith("#X")) return String.fromCodePoint(Number.parseInt(name.slice(2), 16));
+      if (name.startsWith("#")) return String.fromCodePoint(Number.parseInt(name.slice(1), 10));
+      return entity;
+    })
+    .replace(/\s*\uE000\s*/gu, "\uE000")
+    .replace(/\s+/gu, " ")
+    // a line break inside Chinese text is not a word space; elsewhere it is
+    .replace(/(?<=[\p{Script=Han}\u3000-\u303f\uff00-\uffef])\uE000+(?=[\p{Script=Han}\u3000-\u303f\uff00-\uffef])/gu, "")
+    .replace(/\uE000+/gu, " ")
+    .trim();
+}
+/** The search entry for a published page, or undefined for a page search engines are told to skip. */
+export function searchRecord(html: string, output: string): SearchRecord | undefined {
+  if (/<meta name="robots" content="[^"]*noindex/u.test(html)) return undefined;
+  const zh = output.startsWith(ZH_PREFIX);
+  const route = cleanPage(zh ? output.slice(ZH_PREFIX.length) : output);
+  const section = SEARCH_SECTIONS.find(([pattern]) => pattern.test(route));
+  const main = (/<main\b[^>]*>([\s\S]*?)<\/main>/u.exec(html)?.[1] ?? "").replace(/<(script|style|svg|template|noscript|form)\b[\s\S]*?<\/\1>/giu, " ");
+  const title = plainText(/<title>([\s\S]*?)<\/title>/u.exec(html)?.[1] ?? "").replace(/\s+—\s+Teachometry$/u, "");
+  return {
+    u: cleanPage(output),
+    t: title,
+    s: section === undefined ? "Teachometry" : zh ? section[2] : section[1],
+    d: plainText(/<meta name="description" content="([^"]*)"/u.exec(html)?.[1] ?? ""),
+    h: [...main.matchAll(/<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/giu)].map((match) => plainText(match[2] ?? "")).filter((text) => text.length > 0).slice(0, 30),
+    x: plainText(main).slice(0, SEARCH_TEXT_MAX),
+  };
+}
+
 function counterpart(output: string): string {
   return output.startsWith(ZH_PREFIX) ? output.slice(ZH_PREFIX.length) : `${ZH_PREFIX}${output}`;
 }
@@ -509,6 +577,7 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
     feeds.set(zh, `<link rel="alternate" type="application/rss+xml" title="${escapeAttribute(feed.title)}" href="${escapeAttribute(feed.url)}">`);
   }
 
+  const search: Record<"en" | "zh", SearchRecord[]> = { en: [], zh: [] };
   for (const source of pages) {
     const html = await readFile(join(prototypeRoot, source), "utf8");
     for (const target of PAGE_ALIASES[source] ?? [source]) {
@@ -524,9 +593,16 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
         const shared = withShareImage(legacyHead(legacy, legacyKey), `assets/share/${card}-${zh ? "zh" : "en"}.jpg`, basePath, shareCardCover(cards, card));
         const feed = feeds.get(zh);
         const head = feed === undefined ? shared : `${shared}\n${feed}`;
-        await write(output, renderPage(html, context, head));
+        const rendered = renderPage(html, context, head);
+        await write(output, rendered);
+        const record = context.absolute || target !== source ? undefined : searchRecord(rendered, output);
+        if (record !== undefined) search[zh ? "zh" : "en"].push(record);
       }
     }
+  }
+  for (const language of ["en", "zh"] as const) {
+    const records = search[language].sort((a, b) => a.u.localeCompare(b.u, "en"));
+    await write(SEARCH_FILE(language), `${JSON.stringify({ language, pages: records })}\n`);
   }
 
   for (const [route, target] of Object.entries(REDIRECTS)) {

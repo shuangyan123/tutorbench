@@ -5,7 +5,7 @@ import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { buildWebsite } from "../src/cli/website-build.js";
-import { journalFeed, keepLanguage, localizeMarkup, minifyCss, shareCardCover, shareCardFor, withAlternateLocale, withShareImage } from "../src/cli/spectrum-site.js";
+import { journalFeed, keepLanguage, localizeMarkup, minifyCss, searchRecord, shareCardCover, shareCardFor, withAlternateLocale, withShareImage } from "../src/cli/spectrum-site.js";
 import { arroganceSectionId, beyondWinningSectionId, journalEssaySectionId, learningAccessSectionId } from "../src/cli/blog-series.js";
 import { INDEXNOW_KEY, INDEXNOW_KEY_FILE } from "../src/cli/indexnow.js";
 import { siteFaq } from "../src/site/faq.js";
@@ -455,6 +455,58 @@ test("an English page fetches a small file, not a whole Chinese face, for the la
     }
     assert.notEqual(fontFileFor(fonts, family, code("教")), undefined);
   }
+});
+
+test("a Chinese page fetches the shards of the Chinese faces it uses, not the whole face", async () => {
+  const fonts = await page("fonts.css");
+  for (const [family, name] of [["Noto Serif SC", "noto-serif-sc"], ["Noto Sans SC", "noto-sans-sc"]] as const) {
+    const files = [...fonts.matchAll(/url\(([^)]+)\)/gu)].map((match) => match[1] ?? "").filter((file) => new RegExp(`/${name}(?:-\\d\\d)?\\.woff2$`, "u").test(file));
+    assert.ok(files.length >= 10, `${family} is cut into shards (tools/build-fonts.py)`);
+    const sizes = new Map(await Promise.all(files.map(async (file) => [file, (await stat(join(spectrum, file))).size] as const)));
+    const whole = [...sizes.values()].reduce((a, b) => a + b, 0);
+    // each Chinese page sends its characters to a few shards; the typical page fetches well under half the face
+    const shares: number[] = [];
+    for (const file of (await htmlFiles(spectrum)).filter((name) => name.startsWith("zh-cn/"))) {
+      const text = (await page(file)).replace(/<(script|style)\b[\s\S]*?<\/\1>/gu, "").replace(/<[^>]+>/gu, "");
+      const used = new Set([...new Set(text)].filter((char) => /\p{Script=Han}/u.test(char)).map((char) => fontFileFor(fonts, family, char.codePointAt(0) ?? 0)));
+      const fetched = [...used].reduce((total, shard) => total + (sizes.get(shard ?? "") ?? 0), 0);
+      shares.push(fetched / whole);
+      assert.ok(fetched < whole * 0.9, `${family}: ${file} fetches ${Math.round(fetched / 1024)} of ${Math.round(whole / 1024)} KiB`);
+    }
+    const median = [...shares].sort((a, b) => a - b)[Math.floor(shares.length / 2)] ?? 1;
+    assert.ok(median < 0.5, `${family}: the median Chinese page fetches ${Math.round(median * 100)}% of the face`);
+  }
+});
+
+test("the site search indexes every page a search engine may show, in each language", async () => {
+  for (const language of ["en", "zh"] as const) {
+    const index = JSON.parse(await page(`search-${language}.json`)) as { language: string; pages: { u: string; t: string; s: string; d: string; h: string[]; x: string }[] };
+    assert.equal(index.language, language);
+    const routes = new Set(index.pages.map((entry) => entry.u));
+    assert.ok(index.pages.length > 80, `${language}: ${index.pages.length} pages`);
+    for (const entry of index.pages) {
+      assert.equal(entry.u.startsWith("zh-cn/"), language === "zh", entry.u);
+      assert.ok(entry.t.length > 0 && entry.x.length > 0, entry.u);
+      assert.doesNotMatch(entry.t, /— Teachometry$/u, entry.u);
+    }
+    for (const route of ["", "blog/", "data/cases/fraction-misconception-001/", "charter/", "archive/"]) {
+      assert.ok(routes.has(language === "zh" ? `zh-cn/${route}` : route), `${language}: ${route}`);
+    }
+    assert.ok(!routes.has(language === "zh" ? "zh-cn/models/profile/" : "models/profile/"), "noindex pages stay out");
+  }
+  // every page carries the button and the script
+  for (const file of ["index.html", "blog/index.html", "zh-cn/data/cases/index.html", "archive/index.html", "404.html"]) {
+    const html = await page(file);
+    assert.match(html, /data-search-open/u, file);
+    assert.match(html, /<script src="[^"]*search\.js"><\/script>/u, file);
+  }
+});
+
+test("a search entry keeps a page's words apart, and Chinese lines together", () => {
+  const html = '<title>A — Teachometry</title><meta name="description" content="D &amp; E"><main><h1>Head<br>line</h1><p>One</p><p>two</p><h2>会答题，<br>不等于会教。</h2><form><label>Filter</label></form><script>x()</script></main>';
+  const entry = searchRecord(html, "zh-cn/blog/a/index.html");
+  assert.deepEqual(entry, { u: "zh-cn/blog/a/", t: "A", s: "札记", d: "D & E", h: ["Head line", "会答题，不等于会教。"], x: "Head line One two 会答题，不等于会教。" });
+  assert.equal(searchRecord('<meta name="robots" content="noindex,follow"><main>x</main>', "a/index.html"), undefined);
 });
 
 test("published stylesheets are minified without changing strings or selectors", () => {
