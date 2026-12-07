@@ -52,9 +52,10 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "verify": "npm run test:governance && npm run typecheck && npm run typecheck:community-review-service && npm run lint && npm test && npm run quickstart && npm run benchmark && git diff --check",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "npm run build && node --test dist/tests/*.test.js scripts/local-real-model-baseline.test.mjs scripts/dependency-updates.test.mjs scripts/research/deepseek-tutor-efforts-recovery.test.mjs tools/premium-dashboard/model.test.mjs tools/premium-dashboard/quota.test.mjs scripts/pq01-powershell.test.mjs",
+    "test": "npm run build && node --import ./scripts/test-network-guard.mjs --test dist/tests/*.test.js scripts/test-network-guard.test.mjs scripts/local-real-model-baseline.test.mjs scripts/dependency-updates.test.mjs scripts/research/deepseek-tutor-efforts-recovery.test.mjs tools/premium-dashboard/model.test.mjs tools/premium-dashboard/quota.test.mjs scripts/pq01-powershell.test.mjs",
     "build": "tsc -p tsconfig.json",
     "quickstart": "npm run build && node dist/src/cli/tutorbench.js quickstart",
     "benchmark": "npm run build && node dist/src/cli/benchmark.js",

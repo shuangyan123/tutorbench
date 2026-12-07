@@ -1,6 +1,46 @@
 import eslint from "@eslint/js";
 import tseslint from "typescript-eslint";
 
+// Architecture boundaries, enforced here instead of described in AGENTS.md.
+// Flow: Scenario -> TutorUnderTest adapter -> Tutor output -> evaluator -> result -> report.
+const reviewWorkspace = {
+  regex: "^(dexie|electron)(/|$)",
+  message: "TutorBench stays independent of Review Workspace: no Dexie or Electron imports.",
+};
+const providerSdks = {
+  regex: "^(openai|@google/genai)(/|$)",
+  message: "Provider SDKs belong in src/providers/ only.",
+};
+const providerLayers = {
+  group: ["**/providers/**", "**/transport/**"],
+  message: "Core benchmark layers stay provider-independent; provider transport and metadata belong in an adapter or src/providers/.",
+};
+const entryLayers = {
+  group: ["**/cli/**", "**/site/**", "**/premium/**", "**/research/**", "**/experiments/**"],
+  message: "Core benchmark layers must not depend on CLI, website, premium or research code.",
+};
+const tutorExecution = {
+  group: ["**/runner/**", "**/adapters/**", "**/providers/**", "**/transport/**", "**/collection/**", "**/judge/**"],
+  message: "The website consumes public benchmark artifacts; it never executes Tutors or Judges.",
+};
+const restrict = (...patterns) => ["error", { patterns }];
+const coreLayers = ["contracts", "evaluators", "scoring", "datasets", "corpus", "reporting", "runner"]
+  .map((layer) => `src/${layer}/**/*.ts`);
+
+// Benchmark integrity: a failing test is evidence, not something to switch off.
+const testRunnerNames = "/^(test|it|describe|suite)$/";
+const noDisabledTests = [
+  "error",
+  {
+    selector: `CallExpression[callee.object.name=${testRunnerNames}][callee.property.name=/^(skip|only|todo)$/]`,
+    message: "Do not skip, focus or todo tests. A test that truly cannot run here needs a runtime condition such as { skip: !isWindows }.",
+  },
+  {
+    selector: `CallExpression[callee.name=${testRunnerNames}] > ObjectExpression > Property[key.name=/^(skip|only|todo)$/][value.type="Literal"]`,
+    message: "Do not skip, focus or todo tests with a constant. Use a runtime condition such as { skip: !isWindows }.",
+  },
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -25,7 +65,29 @@ export default tseslint.config(
         "error",
         { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" },
       ],
+      "no-restricted-imports": restrict(reviewWorkspace),
     },
+  },
+  {
+    files: ["src/**/*.ts"],
+    ignores: ["src/providers/**"],
+    rules: { "no-restricted-imports": restrict(reviewWorkspace, providerSdks) },
+  },
+  {
+    files: coreLayers,
+    rules: { "no-restricted-imports": restrict(reviewWorkspace, providerSdks, providerLayers, entryLayers) },
+  },
+  {
+    files: ["src/site/**/*.ts"],
+    rules: { "no-restricted-imports": restrict(reviewWorkspace, providerSdks, tutorExecution) },
+  },
+  {
+    files: ["**/*.js", "**/*.mjs"],
+    rules: { "no-restricted-imports": restrict(reviewWorkspace) },
+  },
+  {
+    files: ["tests/**/*.ts", "**/*.test.mjs", "services/community-review-service/tests/**/*.ts"],
+    rules: { "no-restricted-syntax": noDisabledTests },
   },
   {
     files: ["scripts/**/*.mjs", "examples/**/*.mjs"],
