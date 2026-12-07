@@ -182,6 +182,35 @@ test("a record page with a surface keeps every section, source and revision bene
   assert.match(html, /<figure class="ax-fig" id="fig-1">/u);
 });
 
+// the width and height a WebP file holds (lossy, lossless or extended)
+const webpSize = (file: Buffer): [number, number] => {
+  assert.equal(file.toString("ascii", 0, 4), "RIFF");
+  assert.equal(file.toString("ascii", 8, 12), "WEBP");
+  const chunk = file.toString("ascii", 12, 16);
+  if (chunk === "VP8 ") return [file.readUInt16LE(26) & 0x3fff, file.readUInt16LE(28) & 0x3fff];
+  if (chunk === "VP8L") {
+    const bits = file.readUInt32LE(21);
+    return [(bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1];
+  }
+  assert.equal(chunk, "VP8X");
+  return [file.readUIntLE(24, 3) + 1, file.readUIntLE(27, 3) + 1];
+};
+
+test("a figure's sharper copy holds twice the pixels of the file the record names, and dense screens are offered it", async () => {
+  const folder = join(spectrumSource, "assets/archive");
+  const sharp = (await readdir(folder)).filter((name) => /-2x\.webp$/u.test(name));
+  assert.ok(sharp.length > 0);
+  for (const name of sharp) {
+    const [w, h] = webpSize(await readFile(join(folder, name.replace(/-2x\.webp$/u, ".webp"))));
+    assert.deepEqual(webpSize(await readFile(join(folder, name))), [w * 2, h * 2], name);
+  }
+  // RESEARCH-001's surface detail and its whole figure both name the copy for their language
+  const html = await readFile(join(spectrumSource, "archive/research-001/index.html"), "utf8");
+  for (const lang of ["en", "zh"]) {
+    assert.equal(html.split(`src="../../assets/archive/verdict-${lang}.webp" srcset="../../assets/archive/verdict-${lang}-2x.webp 2x"`).length - 1, 2, lang);
+  }
+});
+
 test("a link pinned to a commit names a file that existed there, with the lines it cites", async (t) => {
   const pinned = archiveReferences(archive).filter((ref) => ref.kind === "repo" && ref.commit !== undefined);
   assert.ok(pinned.length > 0);

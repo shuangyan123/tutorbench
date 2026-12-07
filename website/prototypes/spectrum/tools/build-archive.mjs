@@ -142,13 +142,19 @@ const evidenceShort = (r) => {
 function figure(b, n, k, from, { id = "", eager = false, detail, narrow } = {}) {
   const src = (lang) => link(from, `assets/archive/${b.image.src.replace("{lang}", lang)}`);
   const load = eager ? "" : ' loading="lazy"';
+  // a copy at twice the pixels, captured again from the same screen (name-2x.webp beside the file the
+  // record names), is offered to dense screens, where a detail is drawn larger than the file holds
+  const sharp = (lang) => {
+    const file = `assets/archive/${b.image.src.replace("{lang}", lang).replace(/\.(webp|jpg|png)$/u, "-2x.$1")}`;
+    return existsSync(join(PROTO, file)) ? ` srcset="${link(from, file)} 2x"` : "";
+  };
   // a detail shows one rectangle of the picture: the image is scaled and shifted inside a frame of that
   // shape (archive.css .frame.crop); a phone may show a smaller rectangle of it
   const pct = (x) => `${Number(x.toFixed(3))}%`;
   const box = (p, [l, t, r, bt]) => `--${p}w:${pct(100 / (r - l))};--${p}h:${pct(100 / (bt - t))};--${p}l:${pct(-100 * l / (r - l))};--${p}t:${pct(-100 * t / (bt - t))};--${p}ar:${Math.round(b.image.width * (r - l))} / ${Math.round(b.image.height * (bt - t))}`;
   const img = b.image.src.includes("{lang}")
-    ? `<img class="en" src="${src("en")}" width="${b.image.width}" height="${b.image.height}"${load} alt="${esc(plain(b.image.alt.en))}"><img class="zh" lang="zh-CN" src="${src("zh")}" width="${b.image.width}" height="${b.image.height}"${load} alt="${esc(plain(b.image.alt.zh))}">`
-    : `<img src="${src("en")}" width="${b.image.width}" height="${b.image.height}"${load} alt="${esc(plain(b.image.alt.en))}" data-alt-en="${esc(plain(b.image.alt.en))}" data-alt-zh="${esc(plain(b.image.alt.zh))}">`;
+    ? `<img class="en" src="${src("en")}"${sharp("en")} width="${b.image.width}" height="${b.image.height}"${load} alt="${esc(plain(b.image.alt.en))}"><img class="zh" lang="zh-CN" src="${src("zh")}"${sharp("zh")} width="${b.image.width}" height="${b.image.height}"${load} alt="${esc(plain(b.image.alt.zh))}">`
+    : `<img src="${src("en")}"${sharp("en")} width="${b.image.width}" height="${b.image.height}"${load} alt="${esc(plain(b.image.alt.en))}" data-alt-en="${esc(plain(b.image.alt.en))}" data-alt-zh="${esc(plain(b.image.alt.zh))}">`;
   const frame = detail
     ? `<div class="frame crop" style="${box("", detail)};${box("n", narrow ?? detail)}">${img}</div>`
     : `<div class="frame">${img}</div>`;
@@ -722,15 +728,18 @@ if (CHECK) {
     if (existsSync(join(PROTO, sitePath))) { assets.add(sitePath); return `site/${sitePath}`; }
     return undefined;
   };
-  const relocate = (html, path) => html.replace(/(href|src)="([^"]*)"/gu, (m, attr, v) => {
-    if (/^(?:[a-z]+:|#|\/)/u.test(v)) return m;
+  const move = (v, path) => {
+    if (/^(?:[a-z]+:|#|\/)/u.test(v)) return v;
     const hash = v.indexOf("#");
     const [p, h] = hash < 0 ? [v, ""] : [v.slice(0, hash), v.slice(hash)];
     const site = posix.normalize(posix.join(posix.dirname(path), p));
     const local = place(site);
-    if (local === undefined) return `${attr}="${LIVE}${site.endsWith(".html") ? site.replace(/(^|\/)index\.html$/u, "$1") : site}${h}"`;
-    return `${attr}="${posix.relative(posix.dirname(own.get(path)), local) || "index.html"}${h}"`;
-  });
+    if (local === undefined) return `${LIVE}${site.endsWith(".html") ? site.replace(/(^|\/)index\.html$/u, "$1") : site}${h}`;
+    return `${posix.relative(posix.dirname(own.get(path)), local) || "index.html"}${h}`;
+  };
+  const relocate = (html, path) => html
+    .replace(/(href|src)="([^"]*)"/gu, (m, attr, v) => `${attr}="${move(v, path)}"`)
+    .replace(/srcset="([^"]*)"/gu, (m, v) => `srcset="${v.split(",").map((c) => c.trim().replace(/^\S+/u, (u) => move(u, path))).join(", ")}"`);
   // the site's own families, from Google Fonts (the site serves subsets that carry only public text)
   const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,400..700;1,400..600&family=Cormorant+Garamond:ital,wght@0,400..600;1,400..600&family=Geist:wght@300..600&family=Geist+Mono:wght@400..500&family=Instrument+Serif:ital@0;1&family=Newsreader:ital,wght@0,300..600;1,300..500&family=Noto+Sans+SC:wght@400..500&family=Noto+Serif+SC:wght@400..700&display=swap">';
   // #zh or #en in the address opens the preview in that language

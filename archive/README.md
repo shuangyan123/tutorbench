@@ -63,6 +63,10 @@ list of the code it links to, what is still missing, revisions), each part folde
 - `figure`: one of the record's own figures, by `src`. Shown whole at the top, its section points up
   to it; with `detail` (left, top, right, bottom, as fractions of the picture) only that rectangle is
   shown at the top and the whole figure stays in its section. `narrow` is a smaller rectangle for phones.
+  A detail is drawn larger than the file's own pixels, so a screen capture may have a copy at twice
+  the pixels beside it (`verdict-en-2x.webp` beside `verdict-en.webp`), captured again from the same
+  screen at the same size; the pages offer it to dense screens wherever the figure appears. The file
+  the record names stays as it was.
 - `reach`: how far the evidence reaches, one row each for `covered`, `partly` and `not-yet`, in that
   order. Each row lists short plain items, may carry a `note` that holds for all of them ("in synthetic
   material only"), and names in `see` the sections it restates.
