@@ -437,11 +437,28 @@ const SEARCH_SECTIONS: readonly (readonly [RegExp, string, string])[] = [
 ];
 const BLOCK_TAG = /<\/?(?:p|li|h[1-6]|div|section|article|aside|header|footer|nav|figure|figcaption|blockquote|dt|dd|dl|td|th|tr|table|ol|ul|br|summary|details|main|button|label|form)\b[^>]*>/giu;
 const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };
+/** Removes every tag, pass after pass, so that a broken or nested one ("<scr<b>ipt>") leaves no tag behind. */
+function stripTags(html: string): string {
+  let text = html;
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(/<[^>]+>/gu, "");
+  } while (text !== previous);
+  return text;
+}
+/** Drops elements whose content is not reading text (scripts, styles, drawings, forms), pass after pass. */
+function dropNonText(html: string): string {
+  let text = html;
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(/<(script|style|svg|template|noscript|form)\b[\s\S]*?<\/\1\s*>/giu, " ");
+  } while (text !== previous);
+  return text;
+}
 function plainText(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/giu, "\uE000")
-    .replace(BLOCK_TAG, " ")
-    .replace(/<[^>]+>/gu, "")
+  return stripTags(html.replace(/<br\s*\/?>/giu, "\uE000").replace(BLOCK_TAG, " "))
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/giu, (entity, name: string) => {
       if (ENTITIES[name] !== undefined) return ENTITIES[name];
       if (name.startsWith("#x") || name.startsWith("#X")) return String.fromCodePoint(Number.parseInt(name.slice(2), 16));
@@ -461,7 +478,7 @@ export function searchRecord(html: string, output: string): SearchRecord | undef
   const zh = output.startsWith(ZH_PREFIX);
   const route = cleanPage(zh ? output.slice(ZH_PREFIX.length) : output);
   const section = SEARCH_SECTIONS.find(([pattern]) => pattern.test(route));
-  const main = (/<main\b[^>]*>([\s\S]*?)<\/main>/u.exec(html)?.[1] ?? "").replace(/<(script|style|svg|template|noscript|form)\b[\s\S]*?<\/\1>/giu, " ");
+  const main = dropNonText(/<main\b[^>]*>([\s\S]*?)<\/main>/u.exec(html)?.[1] ?? "");
   const title = plainText(/<title>([\s\S]*?)<\/title>/u.exec(html)?.[1] ?? "").replace(/\s+—\s+Teachometry$/u, "");
   return {
     u: cleanPage(output),

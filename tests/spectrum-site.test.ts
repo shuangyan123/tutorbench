@@ -457,6 +457,21 @@ test("an English page fetches a small file, not a whole Chinese face, for the la
   }
 });
 
+/** A page's text without scripts, styles or tags (removed pass after pass, so nothing tag-like is left). */
+function visibleText(html: string): string {
+  let text = html;
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gu, "");
+  } while (text !== previous);
+  do {
+    previous = text;
+    text = text.replace(/<[^>]+>/gu, "");
+  } while (text !== previous);
+  return text;
+}
+
 test("a Chinese page fetches the shards of the Chinese faces it uses, not the whole face", async () => {
   const fonts = await page("fonts.css");
   for (const [family, name] of [["Noto Serif SC", "noto-serif-sc"], ["Noto Sans SC", "noto-sans-sc"]] as const) {
@@ -467,7 +482,7 @@ test("a Chinese page fetches the shards of the Chinese faces it uses, not the wh
     // each Chinese page sends its characters to a few shards; the typical page fetches well under half the face
     const shares: number[] = [];
     for (const file of (await htmlFiles(spectrum)).filter((name) => name.startsWith("zh-cn/"))) {
-      const text = (await page(file)).replace(/<(script|style)\b[\s\S]*?<\/\1>/gu, "").replace(/<[^>]+>/gu, "");
+      const text = visibleText(await page(file));
       const used = new Set([...new Set(text)].filter((char) => /\p{Script=Han}/u.test(char)).map((char) => fontFileFor(fonts, family, char.codePointAt(0) ?? 0)));
       const fetched = [...used].reduce((total, shard) => total + (sizes.get(shard ?? "") ?? 0), 0);
       shares.push(fetched / whole);
