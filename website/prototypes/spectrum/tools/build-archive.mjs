@@ -16,6 +16,7 @@
 // usage (from the repo root, after `npm run build`):
 //   node website/prototypes/spectrum/tools/build-archive.mjs                  the site's archive/ folder
 //   node website/prototypes/spectrum/tools/build-archive.mjs --preview <dir>  every record, for review
+//   ... --preview <dir> --public-only                                            the public records only, built as a preview
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { join, posix } from "node:path";
@@ -28,10 +29,14 @@ const args = process.argv.slice(2);
 const PREVIEW = args[0] === "--preview" ? args[1] : undefined;
 if (args[0] === "--preview" && !PREVIEW) throw new Error("--preview needs a folder");
 const CHECK = args[0] === "--check";   // compare the committed pages with what this script writes; change nothing
+// --preview <dir> --public-only: a preview of the public records alone, for a review that may be shown to others
+const PUBLIC_ONLY = args.includes("--public-only");
+// --preview <dir> --entry <ID>: the preview opens on that record's page (the Archive's home moves to home/)
+const ENTRY = args.includes("--entry") ? args[args.indexOf("--entry") + 1] : undefined;
 const LIVE = "https://teachometry.com/";
 
 const everything = await A.loadArchive(REPO);
-const archive = PREVIEW ? everything : A.publicArchive(everything);
+const archive = PREVIEW && !PUBLIC_ONLY ? everything : A.publicArchive(everything);
 const shown = new Map(archive.records.map((r) => [r.id, r]));
 const records = archive.records;
 const byType = (type) => records.filter((r) => r.type === type);
@@ -77,17 +82,24 @@ function kit(from) {
       default: return undefined;
     }
   };
-  const R = (text) => A.renderArchiveInline(text, href);
-  const I = (t) => bi(R(t.en), R(t.zh));
-  const P = (tag, cls, t) => biP(tag, cls, R(t.en), R(t.zh));
+  // a link pinned to a commit says on hover which file and lines it opens, at which commit
+  const pinTitle = (lang) => (ref) => {
+    const lines = A.archivePinnedLines(ref);
+    if (lines === undefined) return undefined;
+    const span = lines[0] === lines[1] ? String(lines[0]) : `${lines[0]}–${lines[1]}`;
+    return lang === "zh" ? `${ref.path} · 第 ${span} 行 · 提交 ${ref.commit.slice(0, 7)}` : `${ref.path} · line${lines[0] === lines[1] ? "" : "s"} ${span} · commit ${ref.commit.slice(0, 7)}`;
+  };
+  const R = (text, lang = "en") => A.renderArchiveInline(text, href, pinTitle(lang));
+  const I = (t) => bi(R(t.en, "en"), R(t.zh, "zh"));
+  const P = (tag, cls, t) => biP(tag, cls, R(t.en, "en"), R(t.zh, "zh"));
   const V = (t) => bi(esc(t.en), esc(t.zh));
   return { href, R, I, P, V, root: link(from, "") .replace(/index\.html$/u, "") };
 }
 
 const stamp = (r) => (PREVIEW && !A.isArchivePublic(r) ? ` <span class="ax-stamp">${bi("Awaiting approval", "待批准")}</span>` : "");
-const PREVIEW_BANNER = PREVIEW
-  ? `<p class="ax-preview wrap" role="note"><b>${bi("Preview", "预览")}</b>${bi("Built for the founder’s review. Every record is shown here; a record marked “awaiting approval” is not public, and the website shows it only after the founder approves it.", "供创始人审阅。这里显示全部档案；标有“待批准”的档案尚未公开，经创始人批准后才会出现在网站上。")}</p>`
-  : "";
+const PREVIEW_BANNER = !PREVIEW ? "" : PUBLIC_ONLY
+  ? `<p class="ax-preview wrap" role="note"><b>${bi("Preview", "预览")}</b>${bi("Built for review: the public records only, as the website would show them after this change.", "供审阅：只含已公开的档案，即改动后网站将显示的样子。")}</p>`
+  : `<p class="ax-preview wrap" role="note"><b>${bi("Preview", "预览")}</b>${bi("Built for the founder’s review. Every record is shown here; a record marked “awaiting approval” is not public, and the website shows it only after the founder approves it.", "供创始人审阅。这里显示全部档案；标有“待批准”的档案尚未公开，经创始人批准后才会出现在网站上。")}</p>`;
 
 const region = (en, zh, inner) => `<div class="ax-scroll" role="region" tabindex="0" data-aria-label-en="${esc(en)}" data-aria-label-zh="${esc(zh)}" aria-label="${esc(en)}">${inner}</div>`;
 
@@ -127,6 +139,23 @@ const evidenceShort = (r) => {
 
 // ---------------------------------------------------------------------------------------------
 // the blocks a record's sections are made of
+function figure(b, n, k, from, { id = "", eager = false, detail, narrow } = {}) {
+  const src = (lang) => link(from, `assets/archive/${b.image.src.replace("{lang}", lang)}`);
+  const load = eager ? "" : ' loading="lazy"';
+  // a detail shows one rectangle of the picture: the image is scaled and shifted inside a frame of that
+  // shape (archive.css .frame.crop); a phone may show a smaller rectangle of it
+  const pct = (x) => `${Number(x.toFixed(3))}%`;
+  const box = (p, [l, t, r, bt]) => `--${p}w:${pct(100 / (r - l))};--${p}h:${pct(100 / (bt - t))};--${p}l:${pct(-100 * l / (r - l))};--${p}t:${pct(-100 * t / (bt - t))};--${p}ar:${Math.round(b.image.width * (r - l))} / ${Math.round(b.image.height * (bt - t))}`;
+  const img = b.image.src.includes("{lang}")
+    ? `<img class="en" src="${src("en")}" width="${b.image.width}" height="${b.image.height}"${load} alt="${esc(plain(b.image.alt.en))}"><img class="zh" lang="zh-CN" src="${src("zh")}" width="${b.image.width}" height="${b.image.height}"${load} alt="${esc(plain(b.image.alt.zh))}">`
+    : `<img src="${src("en")}" width="${b.image.width}" height="${b.image.height}"${load} alt="${esc(plain(b.image.alt.en))}" data-alt-en="${esc(plain(b.image.alt.en))}" data-alt-zh="${esc(plain(b.image.alt.zh))}">`;
+  const frame = detail
+    ? `<div class="frame crop" style="${box("", detail)};${box("n", narrow ?? detail)}">${img}</div>`
+    : `<div class="frame">${img}</div>`;
+  const tag = detail ? `<a href="#fig-${n}">${bi(`Fig. ${n}, detail`, `图 ${n}（局部）`)}</a>` : bi(`Fig. ${n}`, `图 ${n}`);
+  return `<figure class="ax-fig${detail ? " detail" : ""}"${id ? ` id="${id}"` : ""}>${frame}<figcaption><b>${tag}</b>${k.I(b.caption)}</figcaption></figure>`;
+}
+
 function blocks(list, k, counter, from) {
   return list.map((b) => {
     switch (b.kind) {
@@ -140,16 +169,15 @@ function blocks(list, k, counter, from) {
       }
       case "figure": {
         const n = ++counter.figure;
-        const src = (lang) => link(from, `assets/archive/${b.image.src.replace("{lang}", lang)}`);
-        const img = b.image.src.includes("{lang}")
-          ? `<img class="en" src="${src("en")}" width="${b.image.width}" height="${b.image.height}" loading="lazy" alt="${esc(plain(b.image.alt.en))}"><img class="zh" lang="zh-CN" src="${src("zh")}" width="${b.image.width}" height="${b.image.height}" loading="lazy" alt="${esc(plain(b.image.alt.zh))}">`
-          : `<img src="${src("en")}" width="${b.image.width}" height="${b.image.height}" loading="lazy" alt="${esc(plain(b.image.alt.en))}" data-alt-en="${esc(plain(b.image.alt.en))}" data-alt-zh="${esc(plain(b.image.alt.zh))}">`;
-        return `<figure class="ax-fig"><div class="frame">${img}</div><figcaption><b>${bi(`Fig. ${n}`, `图 ${n}`)}</b>${k.I(b.caption)}</figcaption></figure>`;
+        // the figure a record's surface shows whole is drawn there, once; its section points up to it
+        const top = counter.surface;
+        if (top && b.image.src === top.src && !top.detail) return `<p class="ax-figref"><a href="#fig-${n}">${bi(`Fig. ${n}`, `图 ${n}`)}</a> ${bi("is shown at the top of this record, with its caption.", "显示在本档案开头，附图注。")}</p>`;
+        return figure(b, n, k, from, top ? { id: `fig-${n}` } : {});
       }
       case "bounds": return `<div class="ax-bound"><div><h3>${bi("This record supports", "这条档案能支持")}</h3><ul>${b.supports.map((t) => k.P("li", "", t)).join("")}</ul></div><div><h3>${bi("It does not support", "它不能支持")}</h3><ul>${b.doesNot.map((t) => k.P("li", "", t)).join("")}</ul></div></div>`;
       case "lineage": return `<ol class="ax-lineage">${b.entries.map((e) => `<li><time datetime="${e.date}">${e.date}<span class="kind">${k.I(e.kind)}</span></time><div><p class="what">${k.I(e.what)}</p>${e.quote ? `<p class="q">${k.I(e.quote)}</p>` : ""}</div></li>`).join("")}</ol>`;
       case "quote": return `<blockquote class="ax-pull">${k.I(b.text)}<cite>${k.I(b.cite)}</cite></blockquote>`;
-      case "readings": return `<ul class="plain">${b.items.map((it) => biP("li", "", `<b>${k.R(it.name.en)}</b> ${k.R(it.text.en)}`, `<b>${k.R(it.name.zh)}</b>${k.R(it.text.zh)}`)).join("")}</ul>`;
+      case "readings": return `<ul class="plain">${b.items.map((it) => biP("li", "", `<b>${k.R(it.name.en, "en")}</b> ${k.R(it.text.en, "en")}`, `<b>${k.R(it.name.zh, "zh")}</b>${k.R(it.text.zh, "zh")}`)).join("")}</ul>`;
       default: throw new Error(`unknown block ${b.kind}`);
     }
   }).join("\n    ");
@@ -430,11 +458,161 @@ ${PREVIEW_BANNER}
   addPage(from, { copy: ARCHIVE_PAGE_COPY.principles, body });
 }
 
+// ---------------------------------------------------------------------------------------------
+// a record page in two layers: the surface (the finding in one sentence, the record's one picture, its
+// status and how far its evidence reaches, read in half a minute) and beneath it the whole record,
+// every section, source and revision as written, each folded and opened in place. The surface only
+// restates and points; the evidence stays in the sections.
+
+/** every { en, zh } text inside a value, in document order */
+function bilinguals(value, out = []) {
+  if (Array.isArray(value)) value.forEach((v) => bilinguals(v, out));
+  else if (value && typeof value === "object") {
+    if (typeof value.en === "string" && typeof value.zh === "string") out.push(value);
+    else Object.values(value).forEach((v) => bilinguals(v, out));
+  }
+  return out;
+}
+/** the links in some texts that open lines of code at a commit, once each, with their labels in both languages */
+function pinnedLinks(texts) {
+  const byUrl = new Map();
+  for (const t of texts) for (const lang of ["en", "zh"]) for (const run of A.parseArchiveInline(t[lang])) {
+    if (run.kind !== "link" || A.archivePinnedLines(run.ref) === undefined) continue;
+    const pin = byUrl.get(run.ref.url) ?? { ref: run.ref, lines: A.archivePinnedLines(run.ref), label: {} };
+    pin.label[lang] ??= run.text;
+    byUrl.set(run.ref.url, pin);
+  }
+  return [...byUrl.values()];
+}
+const linkRefs = (texts) => texts.flatMap((t) => [...A.parseArchiveInline(t.en), ...A.parseArchiveInline(t.zh)]).flatMap((run) => (run.kind === "link" ? [run.ref] : []));
+const span = ([a, b]) => (a === b ? String(a) : `${a}–${b}`);
+
+/** what a folded part holds, in names and numbers: "Table, 6 rows · 17 code links" */
+function partMeta(list, top) {
+  const c = { tables: 0, rows: 0, figs: 0, ref: false, steps: 0, gaps: 0, sup: 0, not: 0, items: 0, entries: 0, paras: 0 };
+  for (const b of list) {
+    if (b.kind === "p" || b.kind === "quote") c.paras += 1;
+    else if (b.kind === "list" || b.kind === "readings") c.items += b.items.length;
+    else if (b.kind === "route") { c.steps += b.steps.length; c.gaps += b.steps.filter((x) => x.gap).length; }
+    else if (b.kind === "table") { c.tables += 1; c.rows += b.rows.length; }
+    else if (b.kind === "figure") { if (top && b.image.src === top.src && !top.detail) c.ref = true; else c.figs += 1; }
+    else if (b.kind === "bounds") { c.sup += b.supports.length; c.not += b.doesNot.length; }
+    else if (b.kind === "lineage") c.entries += b.entries.length;
+  }
+  const en = [];
+  const zh = [];
+  const add = (e, z) => { en.push(e); zh.push(z); };
+  if (c.tables) add(c.tables === 1 ? `table, ${c.rows} rows` : `${c.tables} tables`, c.tables === 1 ? `表格，${c.rows} 行` : `表格 ${c.tables} 张`);
+  if (c.steps) add(`${c.steps} steps${c.gaps ? `, ${c.gaps} gaps` : ""}`, `${c.steps} 步${c.gaps ? `，${c.gaps} 处缺口` : ""}`);
+  if (c.sup) add(`${c.sup} supported, ${c.not} not`, `能支持 ${c.sup} 条，不能支持 ${c.not} 条`);
+  if (c.figs) add(c.figs === 1 ? "a figure" : `${c.figs} figures`, `图 ${c.figs} 幅`);
+  if (c.ref) add("figure above", "图在上方");
+  if (c.entries) add(`${c.entries} dated entries`, `${c.entries} 条日期记录`);
+  if (en.length === 0 && c.items) add(`${c.items} items`, `${c.items} 条`);
+  if (en.length === 0 && c.paras) add(c.paras === 1 ? "one paragraph" : `${c.paras} paragraphs`, `${c.paras} 段`);
+  const pins = pinnedLinks(bilinguals(list)).length;
+  if (pins) add(`${pins} links to code`, `${pins} 处代码链接`);
+  return { en: cap(en.join(" · ")), zh: zh.join(" · ") };
+}
+
+function layered(r, k, { from, counter, rel, missing, sourceLi, kind, dates, url }) {
+  const s = r.surface;
+  const figs = r.sections.flatMap((x) => x.blocks).filter((b) => b.kind === "figure");
+  const figAt = s.figure ? figs.findIndex((b) => b.image.src === s.figure.src) : -1;
+  const fig = figAt < 0 ? "" : figure(figs[figAt], figAt + 1, k, from, s.figure.detail ? { eager: true, detail: s.figure.detail, narrow: s.figure.narrow } : { id: `fig-${figAt + 1}`, eager: true });
+  const texts = [...bilinguals(r.sections), ...bilinguals(r.sources), ...bilinguals(r.status), ...bilinguals(r.gaps), ...bilinguals(r.revisions), ...(r.abstract ? [r.abstract] : [])];
+  const pins = pinnedLinks(texts).sort((a, b) => a.ref.path.localeCompare(b.ref.path) || a.lines[0] - b.lines[0] || a.lines[1] - b.lines[1]);
+  const commits = [...new Set(pins.map((x) => x.ref.commit))];
+  const tree = (c) => `<a class="link" href="${A.ARCHIVE_GITHUB}/tree/${c}" rel="noopener"><code>${c.slice(0, 7)}</code></a>`;
+  const commitsHtml = commits.map(tree).join(", ");
+  const prs = new Set([...linkRefs(texts), ...r.sources.filter((x) => x.ref).map((x) => A.parseArchiveRef(x.ref))].filter((x) => x.kind === "pr").map((x) => x.number));
+  const internal = r.sources.filter((x) => x.kind === "internal").length;
+
+  // the parts, in the record's order, then the fixed ones; numbered as they stand
+  const parts = [
+    ...r.sections.map((x) => ({ id: x.id, title: k.I(x.title), meta: partMeta(x.blocks, s.figure), inner: blocks(x.blocks, k, counter, from) })),
+    ...(rel.length === 0 ? [] : [{
+      id: "related", title: bi("Related records", "相关档案"), meta: { en: `${rel.length} records`, zh: `${rel.length} 条` },
+      inner: `<ul class="ax-rel">${rel.map((x) => `<li><a href="${recordHref(from, x.id)}"><span class="id">${x.id}</span><span class="t">${k.I(x.title)}</span></a></li>`).join("")}</ul>`,
+    }]),
+    {
+      id: "sources", title: bi("Sources", "来源"), meta: { en: `${r.sources.length} sources${internal ? `, ${internal} kept internally` : ""}`, zh: `${r.sources.length} 项${internal ? `，其中 ${internal} 项内部保存` : ""}` },
+      inner: `<ul class="ax-srcs">${r.sources.map(sourceLi).join("")}</ul>
+    ${internal ? biP("p", "muted", "◌ marks material kept internally: it is described above, never quoted or linked, and stays out of the repository until the founder decides otherwise.", "◌ 表示内部保留的材料：上文只作描述，不引用、不链接，在创始人另作决定之前不进入公开仓库。") : ""}`,
+    },
+    ...(pins.length === 0 ? [] : [{
+      id: "code", title: bi("Code, line by line", "代码，逐行可查"), meta: { en: `${pins.length} places · commit ${commits.map((c) => c.slice(0, 7)).join(", ")}`, zh: `${pins.length} 处 · 提交 ${commits.map((c) => c.slice(0, 7)).join("、")}` },
+      inner: region("Code, line by line", "代码，逐行可查", `<table class="ax-num ax-pins"><caption><b>${bi("CODE", "代码")}</b>${bi(`Every place in the code this record links to, pinned to commit ${commitsHtml}. Each link opens the exact lines on GitHub at that commit, as they were read.`, `本档案链接到的每一处代码，固定在提交 ${commitsHtml}。每个链接都在 GitHub 上打开该提交中的具体行，与当时所读一致。`)}</caption><thead><tr><th scope="col">${bi("Lines", "行")}</th><th scope="col">${bi("Cited as", "引用为")}</th></tr></thead>${[...Map.groupBy(pins, (x) => x.ref.path)].map(([path, list]) => `<tbody><tr class="f"><th scope="rowgroup" colspan="2"><code>${esc(path)}</code></th></tr>${list.map((x) => `<tr><td class="ln">${span(x.lines)}</td><td>${bi(`<a class="link" href="${esc(x.ref.url)}" rel="noopener">${A.renderArchiveInline(x.label.en ?? x.label.zh, () => undefined)}</a>`, `<a class="link" href="${esc(x.ref.url)}" rel="noopener">${A.renderArchiveInline(x.label.zh ?? x.label.en, () => undefined)}</a>`)}</td></tr>`).join("")}</tbody>`).join("")}</table>`),
+    }]),
+    ...(missing.length === 0 ? [] : [{
+      id: "missing", title: bi("Still missing", "尚缺材料"), meta: { en: `${missing.length} items`, zh: `${missing.length} 项` },
+      inner: `${biP("p", "", "Named in the record but not yet in the repository. Each is listed, never filled in.", "档案中提到、但仓库里还没有的材料。只列出，不补写。")}
+    <ul class="ax-missing">${missing.map((t) => k.P("li", "", t)).join("")}</ul>`,
+    }]),
+    {
+      id: "history", title: bi("Revision history", "修订历史"), meta: { en: `${r.revisions.length} revisions · latest ${dateEn(lastRevised(r))}`, zh: `${r.revisions.length} 次 · 最近 ${dateZh(lastRevised(r))}` },
+      inner: `${region("Revision history", "修订历史", `<table class="ax-reg stack"><caption class="visually-hidden">${bi("Revisions, newest first. Revisions are added, never written over.", "修订记录，最新在前。修订只追加，不覆盖。")}</caption><thead><tr><th scope="col">${bi("Date", "日期")}</th><th scope="col">${bi("Event", "事件")}</th><th scope="col">${bi("Note", "说明")}</th></tr></thead><tbody>${r.revisions.slice().reverse().map((v) => `<tr><td class="d">${v.date}</td><td>${k.V(label(A.REVISION_EVENTS, v.event))}</td><td>${k.I(v.note)}</td></tr>`).join("")}</tbody></table>`)}
+    ${biP("p", "muted", "Revisions are added, never written over. The earliest entry is at the bottom.", "修订只追加，不覆盖。最早的一条在最下面。")}`,
+    },
+  ];
+  const no = (id) => pad(parts.findIndex((x) => x.id === id) + 1);
+  const titleOf = (id) => parts.find((x) => x.id === id).title;
+  const see = (row) => `<p class="see"><span class="k">${bi("Evidence", "依据")}</span>${row.see.map((id) => `<a href="#${id}"><span class="no">${no(id)}</span><span class="t">${titleOf(id)}</span></a>`).join("")}</p>`;
+  const reach = `<section class="ax-reach" aria-labelledby="reach">
+    <h2 id="reach">${bi("How far the evidence reaches", "证据覆盖到哪一步")}</h2>
+    <div class="cols">${s.reach.map((row) => `<div class="col m-${row.mark}"><h3><span class="mk" aria-hidden="true"></span>${k.V(A.REACH_MARKS[row.mark].label)}</h3>${row.note ? `<p class="nt">${k.V(row.note)}</p>` : ""}<ul>${row.items.map((t) => `<li>${k.V(t)}</li>`).join("")}</ul>${see(row)}</div>`).join("")}</div>
+  </section>`;
+  const count = (n, en, zh) => [`<b>${n}</b> ${en}`, `<b>${n}</b> ${zh}`];
+  const facts = [
+    ...(pins.length ? [[`<a href="#code">${count(pins.length, "links to exact lines of code", "处链接直达代码行")[0]}</a>, pinned to commit ${commitsHtml}`, `<a href="#code">${count(pins.length, "links to exact lines of code", "处链接直达代码行")[1]}</a>，固定在提交 ${commitsHtml}`]] : []),
+    ...(prs.size ? [count(prs.size, prs.size === 1 ? "pull request" : "pull requests", "个 PR")] : []),
+    [`<a href="#sources">${count(r.sources.length, "sources", "项来源")[0]}</a>${internal ? `, ${internal} kept internally` : ""}`, `<a href="#sources">${count(r.sources.length, "sources", "项来源")[1]}</a>${internal ? `，其中 ${internal} 项内部保存` : ""}`],
+    [`<a href="#history">${count(r.revisions.length, "revisions", "次修订")[0]}</a>`, `<a href="#history">${count(r.revisions.length, "revisions", "次修订")[1]}</a>`],
+  ];
+  const part = (x, i) => `<details class="ax-part" id="${x.id}"><summary><span class="no">${pad(i + 1)}</span><h3 class="t">${x.title}</h3><span class="m">${bi(esc(x.meta.en), esc(x.meta.zh))}</span><span class="pm" aria-hidden="true"></span></summary><div class="in">
+    ${x.inner}
+    </div></details>`;
+  return `<main id="main" class="ax ax-two">
+${PREVIEW_BANNER}
+<header class="ax-rec-head ax-sf wrap">
+  ${kicker(`<a href="${link(from, A.ARCHIVE_PAGES.home)}">${k.V(kind.label)}</a>`, `<span class="id">${r.id}</span>`, r.shelves.map((x) => k.V(A.ARCHIVE_SHELVES[x].label)).join(" · "))}
+  <h1 class="ax-rec-title">${k.I(r.title)}${stamp(r)}</h1>
+  ${biP("p", "ax-finding", esc(s.finding.en), esc(s.finding.zh))}
+  <p class="ax-dates">${dates.join(" · ")}</p>
+  ${statusDl(r, k)}
+  ${fig}
+  ${reach}
+  <div class="ax-verify"><p>${facts.map(([en, zh]) => `<span>${bi(en, zh)}</span>`).join("")}</p><a class="ax-open" href="#evidence">${bi("Open the evidence", "展开证据")}<span aria-hidden="true">↓</span></a></div>
+</header>
+<section class="ax-deep" id="evidence" aria-labelledby="evidence-h">
+<div class="wrap">
+  <div class="ax-sh"><span class="n">${bi("Evidence", "证据")}</span><div><h2 id="evidence-h">${bi("Everything this record rests on", "这条档案依据的全部材料")}</h2></div>${biP("p", "", "The whole record as written, part by part. Each part opens in place; links to code open the exact lines at the commit that was read, and material kept internally is named, never quoted.", "完整的档案原文，按部分排列。每一部分都可就地展开；指向代码的链接打开当时所读提交中的具体行，内部保存的材料只列名称，不引用原文。")}</div>
+  <div class="ax-deep-grid">
+    <aside class="ax-deep-side">
+      <p class="id">${r.id}</p>
+      ${commits.length ? `<p class="pin">${bi(`Code pinned to ${commitsHtml}`, `代码固定在提交 ${commitsHtml}`)}</p>` : ""}
+      <button type="button" class="ax-all" data-parts-all aria-expanded="false" hidden><span class="o">${bi("Open every part", "全部展开")}</span><span class="c">${bi("Close every part", "全部收起")}</span></button>
+    </aside>
+    <div class="ax-body">
+      ${r.abstract ? `<section class="ax-abs"><h2>${bi(r.type === "thought" ? "In brief" : "Abstract", r.type === "thought" ? "概要" : "摘要")}</h2>${k.P("p", "", r.abstract)}</section>` : ""}
+      <div class="ax-parts">
+    ${parts.map(part).join("\n    ")}
+      </div>
+      <div class="ax-citeblock"><h2 class="s" id="cite">${bi("Cite", "引用")}</h2>
+      <p class="ax-cite">${bi(esc(`Teachometry Archive. ${r.id}: ${plain(r.title.en)}. Numbered ${dateEn(r.issued)}; last revised ${dateEn(lastRevised(r))}. ${url("en")}`), esc(`Teachometry 档案馆。${r.id}：${plain(r.title.zh)}。${dateZh(r.issued)}编号，${dateZh(lastRevised(r))}最近修订。${url("zh")}`))}</p></div>
+    </div>
+  </div>
+</div>
+</section>
+<div class="ax-end"></div>
+</main>`;
+}
+
 // ================================================================ a research or thought record
 for (const r of records.filter((x) => x.type !== "question")) {
   const from = `${A.archiveRecordPath(r.id)}index.html`;
   const k = kit(from);
-  const counter = { table: 0, figure: 0 };
+  const counter = { table: 0, figure: 0, surface: r.surface?.figure };
   const rel = r.related.filter((id) => shown.has(id)).map((id) => shown.get(id));
   const missing = [...(r.pending ? [r.pending] : []), ...r.gaps];
   const fixed = [
@@ -450,10 +628,10 @@ for (const r of records.filter((x) => x.type !== "question")) {
   const sourceLi = (s) => {
     const ref = s.ref ? A.parseArchiveRef(s.ref) : undefined;
     const target = ref ? k.href(ref) : undefined;
-    const name = (t) => (target ? `<a class="link" href="${esc(target)}"${/^https?:/u.test(target) ? ' rel="noopener"' : ""}>${k.R(t)}</a>` : k.R(t));
-    const tail = (lang) => [s.date ? (lang === "en" ? dateEn(s.date) : dateZh(s.date)) : "", s.note ? k.R(s.note[lang]) : ""].filter(Boolean).map((x) => ` · ${x}`).join("");
+    const name = (t, lang) => (target ? `<a class="link" href="${esc(target)}"${/^https?:/u.test(target) ? ' rel="noopener"' : ""}>${k.R(t, lang)}</a>` : k.R(t, lang));
+    const tail = (lang) => [s.date ? (lang === "en" ? dateEn(s.date) : dateZh(s.date)) : "", s.note ? k.R(s.note[lang], lang) : ""].filter(Boolean).map((x) => ` · ${x}`).join("");
     const kept = s.kind === "internal" || s.kind === "pending";
-    return `<li><span class="k">${k.V(label(A.SOURCE_KINDS, s.kind))}</span><span${kept ? ' class="int"' : ""}>${bi(`${name(s.label.en)}${tail("en")}`, `${name(s.label.zh)}${tail("zh")}`)}</span></li>`;
+    return `<li><span class="k">${k.V(label(A.SOURCE_KINDS, s.kind))}</span><span${kept ? ' class="int"' : ""}>${bi(`${name(s.label.en, "en")}${tail("en")}`, `${name(s.label.zh, "zh")}${tail("zh")}`)}</span></li>`;
   };
   const url = (lang) => `${LIVE}${lang === "zh" ? "zh-cn/" : ""}${A.archiveRecordPath(r.id)}`;
   const kind = A.ARCHIVE_RECORD_TYPES[r.type];
@@ -462,7 +640,7 @@ for (const r of records.filter((x) => x.type !== "question")) {
     bi(`Numbered ${esc(dateEn(r.issued))}`, `${esc(dateZh(r.issued))}编号`),
     bi(`Last revised ${esc(dateEn(lastRevised(r)))}`, `最近修订 ${esc(dateZh(lastRevised(r)))}`),
   ];
-  const body = `<main id="main" class="ax">
+  const body = r.surface ? layered(r, k, { from, counter, rel, missing, sourceLi, kind, dates, url }) : `<main id="main" class="ax">
 ${PREVIEW_BANNER}
 <header class="ax-rec-head wrap">
   ${kicker(`<a href="${link(from, A.ARCHIVE_PAGES.home)}">${k.V(kind.label)}</a>`, `<span class="id">${r.id}</span>`, r.shelves.map((s) => k.V(A.ARCHIVE_SHELVES[s].label)).join(" · "))}
@@ -531,6 +709,12 @@ if (CHECK) {
   // and pictures they use beside them, and every other page linked on the live site. The viewer it is
   // published in admits only its own files and Google Fonts, so the fonts come from Google Fonts.
   const own = new Map(pages.map((p) => [p.path, p.path.slice("archive/".length)]));
+  if (ENTRY !== undefined) {
+    const entry = `${A.archiveRecordPath(ENTRY)}index.html`;
+    if (!own.has(entry)) throw new Error(`--entry ${ENTRY}: no such record page in this preview`);
+    own.set("archive/index.html", "home/index.html");
+    own.set(entry, "index.html");
+  }
   const assets = new Set();
   const place = (sitePath) => {
     if (own.has(sitePath)) return own.get(sitePath);

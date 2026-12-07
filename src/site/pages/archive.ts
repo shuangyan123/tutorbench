@@ -68,7 +68,8 @@ function summary(text: string, zh: boolean): string {
 
 /** A record page's title and description, in both languages. */
 export function archiveRecordCopy(record: ArchiveRecord): { title: Bilingual; description: Bilingual } {
-  const first = record.abstract ?? record.sections[0]?.blocks.map((block) => (block.kind === "p" ? block.text : undefined)).find((text) => text !== undefined) ?? record.line;
+  // the surface's one-sentence finding is what a shared link should say; without one, the abstract
+  const first = record.surface?.finding ?? record.abstract ?? record.sections[0]?.blocks.map((block) => (block.kind === "p" ? block.text : undefined)).find((text) => text !== undefined) ?? record.line;
   return {
     title: {
       en: `${record.id}: ${archivePlainText(record.title.en)} — Teachometry Archive`,

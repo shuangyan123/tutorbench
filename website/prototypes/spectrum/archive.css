@@ -497,3 +497,135 @@ ul.plain > li::before, .ax-bound li::before, .ax-q dd ul > li::before { content:
 @media (max-width: 680px) {
   .ax-rel a, .ax-rel span.row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
+
+/* ---------------------------------------------------------------- a record in two layers
+   The surface is read in half a minute: the finding in one sentence, the status, the record's one
+   picture, and how far its evidence reaches in three marks. Beneath it the whole record as written,
+   every part folded and opened in place (build-archive.mjs `layered`). */
+.ax-two .ax-rec-head { padding-bottom: 0; }
+.ax-finding { max-width: 29em; margin: 0 0 clamp(18px, 2vw, 28px); font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: clamp(23px, 2.35vw, 34px); line-height: 1.28; color: var(--ink); text-wrap: pretty; }
+:root[data-lang="zh"] .ax-finding { font-style: normal; font-family: var(--f-text); font-weight: 500; font-size: clamp(19px, 1.7vw, 24px); line-height: 1.75; max-width: 31em; }
+.ax-sf .ax-fig { margin-top: clamp(36px, 4.6vw, 68px); }
+.ax-sf .ax-fig figcaption { max-width: 60em; }
+/* the surface's picture as a detail: a plate with its caption beside it, as in a catalogue */
+.ax-fig .frame.crop { position: relative; aspect-ratio: var(--ar); }
+.ax-fig .frame.crop img { position: absolute; max-width: none; width: var(--w); height: var(--h); left: var(--l); top: var(--t); }
+.ax-sf .ax-fig.detail { display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr); gap: 14px clamp(22px, 3.2vw, 52px); align-items: end; }
+.ax-sf .ax-fig.detail figcaption { margin: 0; padding-bottom: 2px; font-size: 14px; }
+.ax-sf .ax-fig.detail figcaption b { display: block; margin: 0 0 8px; }
+.ax-sf .ax-fig.detail figcaption b a { border-bottom: 1px solid var(--lead-line); }
+
+/* how far the evidence reaches: three ruled columns, one mark each; ink, never coloured pills */
+.ax-reach { margin-top: clamp(44px, 5.4vw, 80px); }
+.ax-reach > h2 { margin: 0 0 16px; font: 500 11.5px/1.4 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--lead); }
+:root[data-lang="zh"] .ax-reach > h2 { letter-spacing: .06em; font-size: 12.5px; font-family: var(--f-mono), var(--f-ui); }
+.ax-reach .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(20px, 3vw, 48px); }
+.ax-reach .col { display: flex; flex-direction: column; border-top: 1px solid var(--ink); padding-top: 16px; min-width: 0; }
+.ax-reach h3 { display: flex; align-items: center; gap: 12px; margin: 0; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(25px, 2.3vw, 33px); line-height: 1.1; color: var(--ink); }
+:root[data-lang="zh"] .ax-reach h3 { font-family: var(--f-text); font-weight: 600; font-size: clamp(19px, 1.6vw, 23px); line-height: 1.4; }
+.ax-reach .mk { flex: 0 0 auto; width: 11px; height: 11px; border-radius: 50%; border: 1.25px solid var(--lead-deep); }
+.ax-reach .m-covered .mk { background: var(--lead-deep); }
+.ax-reach .m-partly .mk { background: linear-gradient(90deg, var(--lead-deep) 50%, transparent 50%); }
+.ax-reach .nt { margin: 6px 0 0 23px; font: 400 13.5px/1.45 var(--f-ui); color: var(--ink-3); }
+.ax-reach ul { flex: 1 0 auto; list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--hair); }
+.ax-reach li { padding: 9px 0 10px; border-bottom: 1px solid var(--hair); font: 400 16.5px/1.42 var(--f-text); color: var(--ink-2); }
+:root[data-lang="zh"] .ax-reach li { font-size: 15.5px; line-height: 1.7; }
+.ax-reach .see { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 12px 0 0; font: 400 13.5px/1.5 var(--f-ui); color: var(--ink-2); }
+.ax-reach .see .k { font: 500 10.5px/1.9 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+:root[data-lang="zh"] .ax-reach .see .k { letter-spacing: .04em; font-size: 11.5px; font-family: var(--f-mono), var(--f-ui); }
+.ax-reach .see a { display: inline-flex; gap: 7px; align-items: baseline; border-bottom: 1px solid var(--hair-2); transition: color .2s, border-color .2s; }
+.ax-reach .see .no { font: 500 11px/1 var(--f-mono); color: var(--lead); }
+.ax-reach .see a:hover { color: var(--lead); border-bottom-color: currentColor; }
+
+/* what can be checked, in numbers, and the way down */
+.ax-verify { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px 40px; margin-top: clamp(40px, 4.6vw, 64px); padding-top: 16px; border-top: 1px solid var(--hair-2); }
+.ax-verify p { flex: 1 1 32em; margin: 0; font: 400 14.5px/1.75 var(--f-ui); color: var(--ink-2); }
+.ax-verify p > span { white-space: nowrap; }
+.ax-verify p > span + span::before { content: "·"; margin: 0 11px; color: var(--ink-3); }
+.ax-verify b { font: 500 14.5px/1 var(--f-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+.ax-verify a:not(.ax-open) { border-bottom: 1px solid var(--hair-2); transition: color .2s, border-color .2s; }
+.ax-verify a:not(.ax-open):hover { color: var(--lead); border-bottom-color: currentColor; }
+.ax-verify code { font: 500 .92em/1 var(--f-mono); letter-spacing: .02em; }
+.ax-open { display: inline-flex; gap: 12px; align-items: baseline; padding-bottom: 5px; border-bottom: 1px solid var(--ink); font-family: var(--f-display); font-style: italic; font-size: clamp(21px, 1.8vw, 26px); line-height: 1.2; color: var(--ink); white-space: nowrap; transition: color .2s, border-color .2s; }
+:root[data-lang="zh"] .ax-open { font-style: normal; font-family: var(--f-text); font-weight: 600; font-size: 18px; }
+.ax-open > span[aria-hidden] { font: 400 .78em/1 var(--f-ui); transition: transform .3s; }
+.ax-open:hover { color: var(--lead); border-color: var(--lead); }
+.ax-open:hover > span[aria-hidden] { transform: translateY(3px); }
+
+/* the deep layer: the record as written, part by part */
+.ax-deep { padding-block: clamp(64px, 8vw, 128px) 0; }
+.ax-deep-grid { display: grid; grid-template-columns: var(--ax-col) minmax(0, 1fr); gap: clamp(20px, 4vw, 64px); }
+.ax-deep-side { position: sticky; top: calc(var(--bar-h) + 24px); align-self: start; }
+.ax-deep-side .id { margin: 0 0 8px; font: 500 13px/1.4 var(--f-mono); letter-spacing: .06em; color: var(--lead); }
+.ax-deep-side .pin { margin: 0 0 20px; font: 400 13.5px/1.55 var(--f-ui); color: var(--ink-3); }
+.ax-all { min-height: 32px; padding: 0 0 4px; border: 0; border-bottom: 1px solid var(--ink); background: none; font: 500 14px/1 var(--f-ui); color: var(--ink); cursor: pointer; transition: color .2s, border-color .2s; }
+.ax-all:hover { color: var(--lead); border-color: var(--lead); }
+.ax-all .c, .ax-all[aria-expanded="true"] .o { display: none; }
+.ax-all[aria-expanded="true"] .c { display: inline; }
+.ax-two .ax-body { max-width: 800px; }
+.ax-two .ax-abs { margin-bottom: clamp(36px, 4vw, 56px); padding-bottom: 0; border-bottom: 0; }
+.ax-parts { border-top: 1px solid var(--ink); }
+.ax-part { border-bottom: 1px solid var(--hair-2); }
+.ax-part > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 2.6em minmax(0, 1fr) minmax(0, auto) 12px; gap: 4px 18px; align-items: baseline; padding: 16px 0 17px; }
+.ax-part > summary::-webkit-details-marker { display: none; }
+.ax-part .no { font: 500 11px/1 var(--f-mono); color: var(--lead); }
+.ax-part h3.t { margin: 0; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(23px, 2vw, 29px); line-height: 1.15; color: var(--ink); transition: color .2s; }
+:root[data-lang="zh"] .ax-part h3.t { font-family: var(--f-text); font-weight: 600; font-size: 19px; line-height: 1.45; }
+.ax-part .m { font: 400 12.5px/1.5 var(--f-mono); color: var(--ink-3); text-align: right; }
+:root[data-lang="zh"] .ax-part .m { font-family: var(--f-mono), var(--f-ui); }
+.ax-part .pm { position: relative; align-self: center; width: 12px; height: 12px; color: var(--ink-2); }
+.ax-part .pm::before, .ax-part .pm::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: currentColor; transition: transform .35s; }
+.ax-part .pm::after { transform: rotate(90deg); }
+.ax-part[open] .pm { color: var(--lead); }
+.ax-part[open] .pm::after { transform: rotate(0deg); }
+.ax-part > summary:hover h3.t, .ax-part[open] h3.t { color: var(--lead-deep); }
+.ax-part > .in { padding: 2px 0 clamp(30px, 3.4vw, 48px) calc(2.6em + 18px); }
+.ax-part > .in > :first-child { margin-top: 0; }
+@supports (interpolate-size: allow-keywords) {
+  .ax-parts { interpolate-size: allow-keywords; }
+  .ax-part::details-content { block-size: 0; overflow-y: clip; transition: block-size .5s cubic-bezier(.22, .7, .2, 1), content-visibility .5s allow-discrete; }
+  .ax-part[open]::details-content { block-size: auto; }
+}
+.ax-figref { font: 400 14.5px/1.55 var(--f-ui) !important; color: var(--ink-3) !important; }
+.ax-figref a { color: var(--lead); border-bottom: 1px solid var(--lead-line); }
+.ax-citeblock { margin-top: clamp(44px, 5vw, 72px); }
+.ax-citeblock h2.s { margin-top: 0 !important; }
+
+/* code, line by line: every pinned link, grouped by file */
+.ax-pins tbody tr.f th { padding: 18px 0 7px !important; border-bottom: 1px solid var(--hair-2); text-align: left; font: 400 12.5px/1.45 var(--f-mono); letter-spacing: 0; text-transform: none; color: var(--ink-2); overflow-wrap: anywhere; }
+.ax-pins tbody tr.f th code { background: none; padding: 0; font-size: 1em; }
+.ax-pins tbody:first-of-type tr.f th { padding-top: 6px !important; }
+.ax-pins td.ln { width: 7.5em; font: 400 13px/1.45 var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-2); }
+.ax-pins td:last-child { padding-left: 0 !important; }
+.ax-pins tbody tr:last-child td { border-bottom: 1px solid var(--hair); }
+.ax-pins tbody:last-of-type tr:last-child td { border-bottom: 1px solid var(--ink); }
+
+@media (max-width: 960px) {
+  .ax-deep-grid { grid-template-columns: minmax(0, 1fr); }
+  .ax-deep-side { position: static; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; }
+  .ax-deep-side .id, .ax-deep-side .pin { margin: 0; }
+}
+@media (max-width: 820px) {
+  .ax-sf .ax-fig.detail { grid-template-columns: minmax(0, 1fr); }
+  .ax-reach .cols { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .ax-reach ul { flex: none; }
+}
+@media (max-width: 680px) {
+  .ax-part > summary { grid-template-columns: 2.2em minmax(0, 1fr) 12px; gap: 6px 12px; }
+  .ax-part .m { grid-column: 2; grid-row: 2; text-align: left; }
+  .ax-part .pm { grid-column: 3; grid-row: 1; }
+  .ax-part > .in { padding-left: 0; }
+  .ax-verify { flex-direction: column; align-items: flex-start; }
+  .ax-verify p { flex: none; }
+  .ax-verify p > span { display: block; white-space: normal; }
+  .ax-verify p > span + span::before { content: none; }
+  /* on a phone the detail shows its narrow rectangle, large enough to read */
+  .ax-fig .frame.crop { aspect-ratio: var(--nar); }
+  .ax-fig .frame.crop img { width: var(--nw); height: var(--nh); left: var(--nl); top: var(--nt); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ax-part::details-content { transition: none; }
+  .ax-part .pm::before, .ax-part .pm::after, .ax-open > span[aria-hidden] { transition: none; }
+}
+/* in a folded part on a narrow screen, a table's first column keeps room for its row names */
+.ax-part .ax-num th:first-child, .ax-part .ax-num td:first-child { min-width: 4.6em; }
