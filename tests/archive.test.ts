@@ -137,6 +137,80 @@ test("records keep private material out: no local paths, addresses or unlinked i
   }
 });
 
+test("a record's surface only restates its sections, in plain words, and never names more than they hold", async () => {
+  const base = await recordJson("RESEARCH-001");
+  const file = "archive/records/research-001.json";
+  const surface = base.surface as Record<string, unknown>;
+  const reach = surface.reach as Record<string, unknown>[];
+  const withSurface = (change: Record<string, unknown>): unknown => ({ ...base, surface: { ...surface, ...change } });
+  const row = (change: Record<string, unknown>): unknown => withSurface({ reach: [{ ...reach[0], ...change }] });
+  assert.throws(() => parseArchiveRecord(withSurface({ finding: { en: "One finding. And a second one.", zh: "一个发现。" } }), file), /one sentence/u);
+  assert.throws(() => parseArchiveRecord(withSurface({ finding: { en: "See [PR #446](pr:446).", zh: "见 PR #446。" } }), file), /plain text/u);
+  assert.throws(() => parseArchiveRecord(withSurface({ figure: { src: "cores.webp" } }), file), /not a figure of this record/u);
+  assert.throws(() => parseArchiveRecord(withSurface({ figure: { src: "verdict-{lang}.webp", detail: [0.5, 0, 0.2, 1] } }), file), /left, top, right, bottom/u);
+  assert.throws(() => parseArchiveRecord(row({ see: ["nowhere"] }), file), /no section "nowhere"/u);
+  assert.throws(() => parseArchiveRecord(row({ mark: "proven" }), file), /not one of covered, partly, not-yet/u);
+  assert.throws(() => parseArchiveRecord(withSurface({ reach: [reach[2], reach[0]] }), file), /in the order covered, partly, not-yet/u);
+  const question = await recordJson("QUESTION-001");
+  assert.throws(() => parseArchiveRecord({ ...question, surface }, "archive/records/question-001.json"), /no surface/u);
+  // RESEARCH-001: its surface keeps the founder's narrowed readings (cases and criteria exist for the four
+  // states, which is not "covered"; real Judges, learners and any human review are not yet there)
+  const first = archive.records.find((record) => record.id === "RESEARCH-001");
+  const rows = first?.surface?.reach ?? [];
+  assert.deepEqual(rows.map((r) => r.mark), ["covered", "partly", "not-yet"]);
+  assert.equal(rows[0]?.note?.en, "in synthetic material only");
+  assert.ok(!rows[0]?.items.some((item) => /four|answer-and-reasoning state/iu.test(item.en)), "the four states have cases and criteria; that is not coverage");
+  for (const needed of ["Real Judges", "Real learners", "independent or human review"]) assert.ok(rows[2]?.items.some((item) => item.en.includes(needed)), `not yet: ${needed}`);
+});
+
+test("a record page with a surface keeps every section, source and revision beneath it, each folded and reachable by its anchor", async () => {
+  const html = await readFile(join(spectrumSource, "archive/research-001/index.html"), "utf8");
+  const record = archive.records.find((r) => r.id === "RESEARCH-001");
+  assert.ok(record?.surface);
+  assert.match(html, /<p class="en ax-finding">A rule verdict of Good does not mean every teaching criterion passed/u);
+  for (const id of [...record.sections.map((section) => section.id), "related", "sources", "code", "missing", "history"]) {
+    assert.match(html, new RegExp(`<details class="ax-part" id="${id}">`, "u"), `${id} is a folded part`);
+  }
+  // every revision and every pinned link is still on the page, the pinned ones also listed line by line
+  for (const revision of record.revisions) assert.ok(html.includes(archivePlainText(revision.note.en).slice(-36).replaceAll("&", "&amp;")), `${revision.date} ${revision.event}`);
+  const pinned = [...new Set(archiveReferences({ ...archive, records: [record] }).flatMap((ref) => (ref.kind === "repo" && ref.commit !== undefined ? [ref.url] : [])))];
+  assert.ok(pinned.length > 0);
+  const codePart = html.slice(html.indexOf('<details class="ax-part" id="code">'), html.indexOf('<details class="ax-part" id="missing">'));
+  for (const url of pinned) assert.ok(codePart.includes(`href="${url}"`), `the code part lists ${url}`);
+  // the surface's figure is a detail; the whole figure stays in its section
+  assert.match(html, /<figure class="ax-fig detail">/u);
+  assert.match(html, /<figure class="ax-fig" id="fig-1">/u);
+});
+
+// the width and height a WebP file holds (lossy, lossless or extended)
+const webpSize = (file: Buffer): [number, number] => {
+  assert.equal(file.toString("ascii", 0, 4), "RIFF");
+  assert.equal(file.toString("ascii", 8, 12), "WEBP");
+  const chunk = file.toString("ascii", 12, 16);
+  if (chunk === "VP8 ") return [file.readUInt16LE(26) & 0x3fff, file.readUInt16LE(28) & 0x3fff];
+  if (chunk === "VP8L") {
+    const bits = file.readUInt32LE(21);
+    return [(bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1];
+  }
+  assert.equal(chunk, "VP8X");
+  return [file.readUIntLE(24, 3) + 1, file.readUIntLE(27, 3) + 1];
+};
+
+test("a figure's sharper copy holds twice the pixels of the file the record names, and dense screens are offered it", async () => {
+  const folder = join(spectrumSource, "assets/archive");
+  const sharp = (await readdir(folder)).filter((name) => /-2x\.webp$/u.test(name));
+  assert.ok(sharp.length > 0);
+  for (const name of sharp) {
+    const [w, h] = webpSize(await readFile(join(folder, name.replace(/-2x\.webp$/u, ".webp"))));
+    assert.deepEqual(webpSize(await readFile(join(folder, name))), [w * 2, h * 2], name);
+  }
+  // RESEARCH-001's surface detail and its whole figure both name the copy for their language
+  const html = await readFile(join(spectrumSource, "archive/research-001/index.html"), "utf8");
+  for (const lang of ["en", "zh"]) {
+    assert.equal(html.split(`src="../../assets/archive/verdict-${lang}.webp" srcset="../../assets/archive/verdict-${lang}-2x.webp 2x"`).length - 1, 2, lang);
+  }
+});
+
 test("a link pinned to a commit names a file that existed there, with the lines it cites", async (t) => {
   const pinned = archiveReferences(archive).filter((ref) => ref.kind === "repo" && ref.commit !== undefined);
   assert.ok(pinned.length > 0);

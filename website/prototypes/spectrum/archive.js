@@ -8,15 +8,49 @@
   var root = document.documentElement;
   var zh = function () { return root.getAttribute("data-lang") === "zh"; };
 
-  // ------------------------------------------------------------ open questions: a link opens its entry
+  // ------------------------------------------------------------ a link opens what it points at: an open question, or a folded part of a record
+  function byHash(hash) {
+    if (!hash || hash.length < 2) return null;
+    try { return document.getElementById(decodeURIComponent(hash.slice(1))); } catch { return null; }
+  }
+  function reveal(target) {
+    if (!target) return false;
+    var shut = false;
+    for (var el = target; el; el = el.parentElement) {
+      if (el.tagName === "DETAILS" && !el.open) { el.hidden = false; el.open = true; shut = true; }
+    }
+    return shut;
+  }
   function openTarget() {
-    if (!location.hash || location.hash.length < 2) return;
-    var target;
-    try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { return; }
-    if (target && target.tagName === "DETAILS") { target.hidden = false; target.open = true; }
+    var target = byHash(location.hash);
+    // a target inside a part that was shut is scrolled to once the part is open
+    if (reveal(target) && target.tagName !== "DETAILS") target.scrollIntoView();
   }
   openTarget();
   window.addEventListener("hashchange", openTarget);
+  // a link to where the page already is fires no hashchange: open the part before the browser scrolls
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) reveal(byHash(a.getAttribute("href")));
+  });
+
+  // ------------------------------------------------------------ a record's folded parts: open or close every part at once
+  var parts = document.querySelectorAll(".ax-part");
+  var all = document.querySelector("[data-parts-all]");
+  if (parts.length && all) {
+    var sync = function () {
+      all.setAttribute("aria-expanded", Array.prototype.every.call(parts, function (d) { return d.open; }) ? "true" : "false");
+    };
+    all.hidden = false;
+    all.addEventListener("click", function () {
+      var open = all.getAttribute("aria-expanded") !== "true";
+      Array.prototype.forEach.call(parts, function (d) { d.open = open; });
+      sync();
+    });
+    document.addEventListener("toggle", function (e) { if (e.target.classList && e.target.classList.contains("ax-part")) sync(); }, true);
+    // a printed record holds every part
+    window.addEventListener("beforeprint", function () { Array.prototype.forEach.call(parts, function (d) { d.open = true; }); sync(); });
+  }
 
   // ------------------------------------------------------------ status hovers follow the page language
   function hints() {

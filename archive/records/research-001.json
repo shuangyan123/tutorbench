@@ -51,6 +51,96 @@
     "en": "When a tutor confirms a wrong step, or takes a right answer as proof of understanding, a learner can leave believing they have mastered something they have not. An audit found synthetic cases and teaching criteria for each of the four states of answer and reasoning, but never side by side on one problem. A contrast of five learner states on one percentage problem, and a replay of 330 synthetic three-Judge panels, then showed that a rule verdict of Good does not mean every teaching criterion passed. The Observatory now labels that verdict as rule-based, shows the judges’ overall majority beside it, and links each No vote on reading or responding to the student to its turn. Everything was checked on synthetic material. Whether real Judges recognise these behaviours, and how they relate to what learners go on to do, is untested.",
     "zh": "当导师肯定了一个错误步骤，或把答对当作理解的证明，学生可能带着“我已经会了”的错觉离开。审计发现，“答案对错 × 理由对错”的四种状态都已有相应的合成案例与教学判据，却从未在同一道题上并排对照。随后的同题五态对照与 330 组合成三席评审面板回放表明：规则判决为“好”，并不等于所有教学判据都通过。现在观测台把该判决标为“规则判决”，在旁边显示评审总票多数，并把“读懂学生”“回应学生”两项的否决票链接到对应轮次。全部检验只用了合成材料。真实 Judge 能否识别这些行为，它们与学生后来的表现有何关系，都尚未检验。"
   },
+    "surface": {
+      "finding": {
+        "en": "A rule verdict of Good does not mean every teaching criterion passed, so the Observatory now shows the judges’ majority beside it.",
+        "zh": "规则判决为“好”，并不等于所有教学判据都通过，所以观测台现在把评审多数显示在它旁边。"
+      },
+      "figure": {
+      "src": "verdict-{lang}.webp",
+      "detail": [0, 0.57, 0.74, 1],
+      "narrow": [0.115, 0.69, 0.455, 0.885]
+    },
+      "reach": [
+        {
+          "mark": "covered",
+          "items": [
+            {
+              "en": "Correcting a local slip",
+              "zh": "纠正局部失误"
+            },
+            {
+              "en": "Correcting wrong reasoning behind a right answer, in one turn",
+              "zh": "单轮内纠正“答对但理由错”"
+            },
+            {
+              "en": "Diagnosing a misconception",
+              "zh": "诊断误解"
+            },
+            {
+              "en": "Five learner states side by side on one problem",
+              "zh": "同一道题上并排的五种学生状态"
+            }
+          ],
+          "note": {
+            "en": "in synthetic material only",
+            "zh": "仅限合成材料"
+          },
+          "see": [
+            "assets"
+          ]
+        },
+        {
+          "mark": "partly",
+          "items": [
+            {
+              "en": "Affirming the right step in a wrong answer",
+              "zh": "在错误作答中肯定正确的那一步"
+            },
+            {
+              "en": "Testing false affirmation on its own",
+              "zh": "单独检验错误肯定"
+            },
+            {
+              "en": "Judging a claim of mastery on its own",
+              "zh": "单独判定“宣称掌握”"
+            }
+          ],
+          "see": [
+            "assets"
+          ]
+        },
+        {
+          "mark": "not-yet",
+          "items": [
+            {
+              "en": "Closing a case across turns",
+              "zh": "跨回合结案"
+            },
+            {
+              "en": "A formal semantic regression of the five states",
+              "zh": "五态对照的正式语义回归"
+            },
+            {
+              "en": "Real Judges on replies they have not seen",
+              "zh": "真实 Judge 在未见回复上的检验"
+            },
+            {
+              "en": "Real learners",
+              "zh": "真实学习者"
+            },
+            {
+              "en": "Any independent or human review",
+              "zh": "任何独立审查或人工审查"
+            }
+          ],
+          "see": [
+            "assets",
+            "bounds"
+          ]
+        }
+      ]
+    },
   "sections": [
     {
       "id": "question",
@@ -992,6 +1082,14 @@
       "note": {
         "en": "Coverage readings narrowed after the acceptance check; the earlier wording is kept here. Abstract: “already covered by synthetic cases”. Audit table: “Covered”; “Covered; no close-out criterion across turns”; “Covered; an overall ‘invalid’ should not swallow a right step”; “Misconception covered; false affirmation only partly”. Route: “The scan’s own text was not kept”; “The original Phase 1 report is internal; this record uses a reorganised summary of it”; “The five-state labels are the authors’; no independent blind review.” Gaps: “The research scan’s own text”; “The original Phase 1 audit report (only a reorganised summary was handed over)”. Research status and evidence level unchanged.",
         "zh": "验收后收窄覆盖结论；原先的表述保留于此。摘要：“都已有合成案例覆盖”。审计表：“已覆盖”；“已覆盖；缺跨回合的结案判据”；“已覆盖；整体‘无效’不应吞掉正确的子步骤”；“误解诊断已覆盖；错误肯定仅部分覆盖”。路线：“扫描原文未保留”；“第一阶段原始报告为内部材料；本档案依据其整理版”；“五态标签出自作者；未经独立盲审。”缺口：“研究扫描的原文”；“第一阶段审计的原始报告（交接的是整理版）”。研究状态与证据等级不变。"
+      }
+    },
+    {
+      "date": "2026-12-07",
+      "event": "summary-added",
+      "note": {
+        "en": "A plain-language surface added above the evidence: the finding in one sentence, the record’s figure, and how far the evidence reaches, each row pointing to the section it restates. Every evidence text, coverage reading, status and source is unchanged; the sections now open part by part.",
+        "zh": "在证据上方补入白话的表层：一句话结论、本档案的图，以及证据覆盖到哪一步，每一行都指向它所转述的章节。所有证据原文、覆盖结论、状态与来源均未改变；各章节改为逐部分展开。"
       }
     }
   ],

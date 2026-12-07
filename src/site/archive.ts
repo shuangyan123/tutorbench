@@ -112,6 +112,7 @@ export const REVISION_EVENTS = {
   "status-changed": { label: L("Status changed", "状态变更") },
   "conclusions-changed": { label: L("Conclusions changed", "结论改变") },
   corrected: { label: L("Correction", "更正") },
+  "summary-added": { label: L("Summary added", "补充摘要"), gloss: L("a plain-language summary above the evidence; the evidence is unchanged", "证据上方补入白话摘要；证据本身不变") },
   superseded: { label: L("Superseded", "被取代") },
   withdrawn: { label: L("Withdrawn", "撤回") },
 } as const satisfies Record<string, Labelled>;
@@ -195,6 +196,43 @@ export interface ArchiveSection {
   readonly blocks: readonly ArchiveBlock[];
 }
 
+/**
+ * How far a record's evidence reaches, in three marks for the surface of a record page. Each row
+ * restates in plain words what a section of the record already says (`see`), never more.
+ */
+export const REACH_MARKS = {
+  covered: { label: L("Covered", "已覆盖") },
+  partly: { label: L("Partly", "部分覆盖") },
+  "not-yet": { label: L("Not yet", "尚无") },
+} as const satisfies Record<string, Labelled>;
+export type ReachMark = keyof typeof REACH_MARKS;
+
+export interface ArchiveReach {
+  readonly mark: ReachMark;
+  readonly items: readonly Bilingual[];
+  /** what holds for every item in the row, such as "in synthetic material only" */
+  readonly note?: Bilingual;
+  /** the ids of the sections whose evidence the row restates */
+  readonly see: readonly string[];
+}
+
+/**
+ * The surface of a record page, read in half a minute: the finding in one sentence, the record's one
+ * picture, and how far the evidence reaches. The sections below stay the record; the surface only
+ * points into them, so it holds plain text and no links.
+ */
+export interface ArchiveSurface {
+  readonly finding: Bilingual;
+  /**
+   * the record's one picture: a figure of its sections, by `src`. Shown whole at the top, its section
+   * points up to it; with a `detail` (a rectangle as fractions of the picture: left, top, right,
+   * bottom), only that part is shown at the top and the whole figure stays in its section; `narrow`
+   * is a smaller rectangle for a phone, where the whole detail would be too small to read.
+   */
+  readonly figure?: { readonly src: string; readonly detail?: readonly [number, number, number, number]; readonly narrow?: readonly [number, number, number, number] };
+  readonly reach: readonly ArchiveReach[];
+}
+
 /** The fixed headings of an open question (the founder's brief, §3 B). Each one is optional. */
 export const QUESTION_FIELDS = {
   why: L("Why it matters", "为什么重要"),
@@ -241,6 +279,8 @@ export interface ArchiveRecord {
   readonly line: Bilingual;
   readonly status: ArchiveStatus;
   readonly abstract?: Bilingual;
+  /** the plain-language surface of the record page; the sections, sources and revisions stay the evidence beneath it */
+  readonly surface?: ArchiveSurface;
   readonly sections: readonly ArchiveSection[];
   readonly question?: Readonly<Partial<Record<QuestionField, Bilingual | readonly Bilingual[]>>>;
   readonly sources: readonly ArchiveSource[];
@@ -380,8 +420,9 @@ const escapeAttr = (value: string): string => escapeText(value).replaceAll('"', 
 /**
  * Renders a text's inline markup as HTML. `href` gives the address for a reference, or undefined
  * when the link must not be drawn (a record that is not public): its label is then kept as text.
+ * `title`, when given, may add a hover title to a link, such as the file and lines a pinned link opens.
  */
-export function renderArchiveInline(text: string, href: (ref: ArchiveRef) => string | undefined): string {
+export function renderArchiveInline(text: string, href: (ref: ArchiveRef) => string | undefined, title?: (ref: ArchiveRef) => string | undefined): string {
   return parseArchiveInline(text).map((run) => {
     switch (run.kind) {
       case "text": return escapeText(run.text);
@@ -391,10 +432,20 @@ export function renderArchiveInline(text: string, href: (ref: ArchiveRef) => str
         const target = href(run.ref);
         if (target === undefined) return escapeText(run.text);
         const outside = /^https?:/u.test(target);
-        return `<a class="link" href="${escapeAttr(target)}"${outside ? ' rel="noopener"' : ""}>${renderLabel(run.text)}</a>`;
+        const hover = title?.(run.ref);
+        return `<a class="link" href="${escapeAttr(target)}"${hover === undefined ? "" : ` title="${escapeAttr(hover)}"`}${outside ? ' rel="noopener"' : ""}>${renderLabel(run.text)}</a>`;
       }
     }
   }).join("");
+}
+
+/** The lines a pinned repository link opens: "#L10-L20" → [10, 20], "#L7" → [7, 7]; undefined for any other link. */
+export function archivePinnedLines(ref: ArchiveRef): readonly [number, number] | undefined {
+  if (ref.kind !== "repo" || ref.commit === undefined) return undefined;
+  const match = /^#L(\d+)(?:-L(\d+))?$/u.exec(ref.anchor);
+  if (match === null) return undefined;
+  const first = Number(match[1]);
+  return [first, match[2] === undefined ? first : Number(match[2])];
 }
 
 /** A link's label may hold `code` and *emphasis*, never another link. */
@@ -613,7 +664,61 @@ function parseBlock(value: Json, ctx: Ctx): ArchiveBlock {
   }
 }
 
-const RECORD_KEYS = ["id", "type", "title", "shelves", "issued", "since", "line", "status", "abstract", "sections", "question", "sources", "related", "gaps", "pending", "revisions", "publication"] as const;
+/** The surface is plain words: no links, code or emphasis, so it can only restate what the sections hold. */
+function plainBilingual(value: Json, ctx: Ctx, max: { en: number; zh: number }): Bilingual {
+  const text = bilingual(value, ctx);
+  for (const lang of ["en", "zh"] as const) {
+    const runs = parseArchiveInline(text[lang]);
+    if (runs.some((run) => run.kind !== "text")) fail(sub(ctx, lang), "the surface is plain text: no links, code or emphasis");
+    if ([...text[lang]].length > max[lang]) fail(sub(ctx, lang), `keep it short: at most ${max[lang]} characters`);
+  }
+  return text;
+}
+
+function parseSurface(value: Json, ctx: Ctx, type: ArchiveRecordType, sections: readonly ArchiveSection[]): ArchiveSurface {
+  if (type === "question") fail(ctx, "an open question has no page of its own, so no surface");
+  const raw = object(value, ctx, ["finding", "figure", "reach"], ["finding", "reach"]);
+  // one sentence: a reader takes it in at a glance
+  const finding = plainBilingual(raw.finding, sub(ctx, "finding"), { en: 200, zh: 90 });
+  if (/[.!?]\s+\S/u.test(finding.en) || /[。！？].+/u.test(finding.zh)) fail(sub(ctx, "finding"), "the finding is one sentence");
+  const figures = sections.flatMap((section) => section.blocks.flatMap((block) => (block.kind === "figure" ? [block.image.src] : [])));
+  const figure = optional(raw.figure, (v) => {
+    const at = sub(ctx, "figure");
+    const fig = object(v, at, ["src", "detail", "narrow"], ["src"]);
+    const src = string(fig.src, sub(at, "src"));
+    if (!figures.includes(src)) fail(sub(at, "src"), `not a figure of this record (${figures.join(", ") || "it has none"})`);
+    const rect = (value: Json, key: string): [number, number, number, number] => {
+      const box = array(value, sub(at, key)).map((n) => (typeof n === "number" && n >= 0 && n <= 1 ? n : fail(sub(at, key), "fractions of the picture, from 0 to 1")));
+      const [left, top, right, bottom] = box;
+      if (box.length !== 4 || left === undefined || top === undefined || right === undefined || bottom === undefined || left >= right || top >= bottom) return fail(sub(at, key), "four fractions: left, top, right, bottom");
+      return [left, top, right, bottom];
+    };
+    if (fig.detail === undefined) return fig.narrow === undefined ? { src } : fail(sub(at, "narrow"), "a narrow rectangle refines a detail: give the detail first");
+    return { src, detail: rect(fig.detail, "detail"), ...(fig.narrow === undefined ? {} : { narrow: rect(fig.narrow, "narrow") }) };
+  });
+  const ids = sections.map((section) => section.id);
+  const marks = Object.keys(REACH_MARKS);
+  const reach = array(raw.reach, sub(ctx, "reach"), true).map((item, index) => {
+    const at = sub(ctx, `reach.${index}`);
+    const row = object(item, at, ["mark", "items", "note", "see"], ["mark", "items", "see"]);
+    const mark = oneOf(row.mark, sub(at, "mark"), REACH_MARKS);
+    const items = array(row.items, sub(at, "items"), true).map((entry, n) => plainBilingual(entry, sub(at, `items.${n}`), { en: 90, zh: 40 }));
+    if (items.length > 6) fail(sub(at, "items"), "at most six items a row");
+    const note = optional(row.note, (v) => plainBilingual(v, sub(at, "note"), { en: 60, zh: 24 }));
+    const see = array(row.see, sub(at, "see"), true).map((entry, n) => {
+      const id = string(entry, sub(at, `see.${n}`));
+      if (!ids.includes(id)) fail(sub(at, `see.${n}`), `no section "${id}" in this record`);
+      return id;
+    });
+    if (new Set(see).size !== see.length || see.length > 3) fail(sub(at, "see"), "name each section once, at most three");
+    return { mark, items, ...(note === undefined ? {} : { note }), see };
+  });
+  const order = reach.map((row) => marks.indexOf(row.mark));
+  if (order.join() !== [...new Set(order)].sort((a, b) => a - b).join()) fail(sub(ctx, "reach"), `one row a mark, in the order ${marks.join(", ")}`);
+  return { finding, ...(figure === undefined ? {} : { figure }), reach };
+}
+
+const RECORD_KEYS = ["id", "type", "title", "shelves", "issued", "since", "line", "status", "abstract", "surface", "sections", "question", "sources", "related", "gaps", "pending", "revisions", "publication"] as const;
 const RECORD_REQUIRED = ["id", "type", "title", "shelves", "issued", "line", "status", "sources", "related", "gaps", "revisions", "publication"] as const;
 
 /** Reads one record file, checking every field. Throws with the file and field on the first problem. */
@@ -646,6 +751,7 @@ export function parseArchiveRecord(value: Json, file: string): ArchiveRecord {
     return { id: sectionId, title: bilingual(section.title, sub(at, "title")), blocks: array(section.blocks, sub(at, "blocks"), true).map((block, n) => parseBlock(block, sub(at, `blocks.${n}`))) };
   });
   if (new Set(sections.map((s) => s.id)).size !== sections.length) fail(sub(ctx, "sections"), "two sections share an id");
+  const surface = optional(record.surface, (v) => parseSurface(v, sub(ctx, "surface"), type, sections));
   let question: ArchiveRecord["question"];
   if (record.question !== undefined) {
     if (type !== "question") fail(sub(ctx, "question"), "only an open question has question fields");
@@ -709,6 +815,7 @@ export function parseArchiveRecord(value: Json, file: string): ArchiveRecord {
     line: bilingual(record.line, sub(ctx, "line")),
     status,
     ...(abstract === undefined ? {} : { abstract }),
+    ...(surface === undefined ? {} : { surface }),
     sections,
     ...(question === undefined ? {} : { question }),
     sources,
@@ -777,6 +884,10 @@ export function archiveRecordTexts(record: ArchiveRecord): string[] {
   add(record.line);
   add(record.abstract);
   add(record.pending);
+  if (record.surface !== undefined) {
+    add(record.surface.finding);
+    for (const row of record.surface.reach) { row.items.forEach(add); add(row.note); }
+  }
   for (const axis of Object.values(record.status)) add((axis as StatusValue<string>).note);
   for (const section of record.sections) {
     add(section.title);
