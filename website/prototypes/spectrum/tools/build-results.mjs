@@ -62,7 +62,7 @@ function table() {
           </tbody>
         </table>
       </div>
-      <p class="rs-swipe">${biE("Swipe horizontally to inspect the future schema. No result values are published in this preview.")}</p>`;
+      <p class="rs-swipe"><span data-swipe-hint>${biE("Swipe sideways to see every column.", "可横向滑动查看全部列。")} </span>${biE("No result values are published in this preview.", "此预览不发布任何结果值。")}</p>`;
 }
 
 function readiness() {
@@ -83,7 +83,7 @@ function guide() {
   const dims = benchmark.dimensions.score;
   const traceLabel = (l) => TRACE.map((f) => (l === "zh-CN" ? Zor(FIELD[f], FIELD[f]) : FIELD[f]));
   const items = [
-    ["Same benchmark, same version", both((l) => L.formatModelComparison(benchmark.dataset.version, traceLabel(l), l))],
+    ["Same benchmark, same version", both((l) => L.formatModelComparison(`${benchmark.dataset.id}@${benchmark.dataset.version}`, traceLabel(l), l))],
     ["Context matters", biE("Results belong to specific authored cases and benchmark scope. Model family, snapshot, access method, and generation identity must stay visible.")],
     ["Not a universal ranking", evidence("classroomBoundary")],
     ["Multiple dimensions", both((l) => L.formatDimensionReadingGuide(dims.map((d) => L.displayTaxonomyLabel(d, l)), l))],

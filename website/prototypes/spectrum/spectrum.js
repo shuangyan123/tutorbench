@@ -1,4 +1,4 @@
-/* global window, document, navigator, history, location, performance, requestAnimationFrame, setTimeout, IntersectionObserver, URL, CustomEvent */
+/* global window, document, navigator, history, location, performance, requestAnimationFrame, setTimeout, IntersectionObserver, URL, CustomEvent, clearTimeout */
 /* Teachometry · Spectrum — prototype interactions.
    1) 语言切换  2) 顶栏状态  3) 封面见 cover.js  4) 分光滚动叙事  5) 图版架  5b) 光谱签名与图 4  6) 进场与复制 */
 (function () {
@@ -40,11 +40,25 @@
     if (!at) return place.id ? 0 : Math.round(place.f * root.scrollHeight);
     return Math.max(0, Math.round(at.top + Math.min(1, Math.max(0, place.f)) * (nextTop(list, at.top) - at.top)));
   }
+  // The home page lays out the sections below its cover only as they come near the screen
+  // (spectrum.css), and until then each stands in at a guessed height, so a #anchor or a remembered
+  // place lower down would land a screen or more away. Before going to one, lay them all out.
+  var lazySecs = document.querySelector(".hero ~ .sec");
+  function layOutAll() { if (lazySecs) root.classList.add("sec-all"); }
+  function samePage(a) { return a.pathname.replace(/index\.html$/, "") === location.pathname.replace(/index\.html$/, ""); }
+  if (lazySecs) {
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("a[href*='#']");
+      if (a && a.origin === location.origin && samePage(a) && a.hash.length > 1) layOutAll();
+    }, true);
+    window.addEventListener("hashchange", layOutAll);
+  }
   (function () {
     var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
     var place = null;
     try { place = JSON.parse(window.sessionStorage.getItem(PLACE) || "null"); window.sessionStorage.removeItem(PLACE); } catch { /* storage is optional */ }
     if (place && place.path !== location.pathname) place = null;
+    if (place || (location.hash && location.hash.length > 1)) layOutAll();
     if (nav && nav.type === "back_forward") return;
     var touched = false;   // once the reader scrolls, leave the page where they put it
     ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (t) { window.addEventListener(t, function () { touched = true; }, { once: true, passive: true }); });
@@ -106,6 +120,60 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !menu.hidden) set(false, true); });
     document.addEventListener("click", function (e) { if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) set(false); });
     menu.addEventListener("click", function (e) { if (e.target.closest("a")) set(false); });
+    // Tab past the last link (or back before the first) closes the menu, so focus never moves on
+    // to the page hidden under it
+    menu.addEventListener("focusout", function (e) {
+      var to = e.relatedTarget;
+      if (!menu.hidden && to && !menu.contains(to) && !btn.contains(to)) set(false);
+    });
+  })();
+
+  /* ------------------------------------------------------------ 0b' the bar folds when it is full
+     Under 1100px the bar's links live only in the menu (spectrum.css). Wider than that they can still
+     run out of room, when the reader sets a larger text size; then they fold into the menu too,
+     instead of pushing Run off the screen. */
+  (function () {
+    var bar = document.querySelector("[data-bar]");
+    var nav = bar && bar.querySelector(".nav");
+    var mark = bar && bar.querySelector(".wordmark");
+    var end = bar && bar.querySelector(".bar-end");
+    if (!nav || !mark || !end || !window.ResizeObserver) return;
+    function fit() {
+      bar.removeAttribute("data-fold");
+      if (window.getComputedStyle(nav).display === "none") return;
+      var cs = window.getComputedStyle(bar);
+      var room = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      var side = Math.max(mark.getBoundingClientRect().width, end.getBoundingClientRect().width) + 24;
+      if (nav.scrollWidth + 2 * side > room) bar.setAttribute("data-fold", "");
+    }
+    var ro = new window.ResizeObserver(fit);
+    ro.observe(bar);
+    ro.observe(end);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  })();
+
+  /* ------------------------------------------------------------ 0b'' boxes that scroll sideways
+     A table or code block wider than its box scrolls inside it. Mark the ones that really do
+     (data-scrolls, and data-more while there is more to the right) and show a "swipe" hint only
+     for those. */
+  (function () {
+    var boxes = document.querySelectorAll(".tbl-wrap, pre");
+    if (!boxes.length || !window.ResizeObserver) return;
+    function mark(box) {
+      var more = box.scrollWidth - box.clientWidth > 2;
+      box.toggleAttribute("data-scrolls", more);
+      box.toggleAttribute("data-more", more && Math.ceil(box.scrollLeft + box.clientWidth) < box.scrollWidth - 2);
+      var next = box.nextElementSibling;
+      var hint = next && next.querySelector("[data-swipe-hint]");
+      if (hint) hint.hidden = !more;
+    }
+    function all() { Array.prototype.forEach.call(boxes, mark); }
+    var ro = new window.ResizeObserver(function (list) { list.forEach(function (e) { mark(e.target); }); });
+    Array.prototype.forEach.call(boxes, function (box) {
+      ro.observe(box);
+      box.addEventListener("scroll", function () { mark(box); }, { passive: true });
+    });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(all);
   })();
 
   /* ------------------------------------------------------------ 0c a missing page under /zh-cn/
@@ -145,6 +213,7 @@
     // published site: each language has its own URL, so the toggle goes to the other page
     var other = otherLanguagePath(root);
     if (other) {
+      if (window.scrollY > 24) layOutAll();
       var at = window.scrollY > 24 ? readerPlace() : null;
       if (at) { at.path = other; try { window.sessionStorage.setItem(PLACE, JSON.stringify(at)); } catch { /* storage is optional */ } }
       location.href = location.origin + other;
@@ -162,6 +231,13 @@
   }
   var toggle = document.querySelector("[data-lang-toggle]");
   if (toggle) toggle.addEventListener("click", function () { setLang(lang() === "zh" ? "en" : "zh"); });
+  // the toggle names the language it leads to, in the page's own language
+  function toggleLabel() {
+    var label = toggle && toggle.getAttribute(lang() === "zh" ? "data-aria-label-zh" : "data-aria-label-en");
+    if (label) toggle.setAttribute("aria-label", label);
+  }
+  toggleLabel();
+  langListeners.push(toggleLabel);
 
   /* ------------------------------------------------------------ 2 bar */
   var bar = document.querySelector("[data-bar]");
@@ -297,7 +373,7 @@
       return (order.indexOf(a.s.subject) - order.indexOf(b.s.subject)) || (a.i - b.i);
     });
     var head = '<div class="atlas-head" aria-hidden="true"><span class="a-lab"></span><span class="a-bands">' +
-      SIG.BANDS.map(function (b, bi) { return '<span style="--n:' + b.caps.length + ";--c:var(--c" + bi + ");--bead:var(--bead" + bi + ')"><i></i><b>' + LAMBDA[bi] + "</b> " + (zh ? b.zh : b.en) + "</span>"; }).join("") + "</span></div>";
+      SIG.BANDS.map(function (b, bi) { return '<span style="--n:' + b.caps.length + ";--c:var(--c" + bi + ");--bead:var(--bead" + bi + ')"><i></i><b>' + LAMBDA[bi] + "</b><em>" + (zh ? b.zh : b.en) + "</em></span>"; }).join("") + "</span></div>";
     var last = "";
     var body = rows.map(function (r) {
       var s = r.s, v = s[lk] || s.en, sub = "";
@@ -356,6 +432,215 @@
     };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done); else done();
   });
+
+  /* ------------------------------------------------------------ 7 reading aids
+     Long pages (the essays, the methodology, the Charter, the case library and the docs) get small
+     aids that need script: the section being read is marked, an essay shows how far it has been read,
+     notes can be read where they are cited, a section's link can be copied, and "/" goes to search. */
+  var zhPage = function () { return lang() === "zh"; };
+  // functions run on scroll: each one only reads the layout and returns what it will change, and the
+  // changes are made after every reader has read, so one scroll frame lays the page out once
+  var readers = [];
+
+  // the links of an "on this page" list, and the section each one names
+  function sectionLinks(links) {
+    var pairs = [];
+    Array.prototype.forEach.call(links, function (a) {
+      var id = (a.getAttribute("href") || "").split("#")[1];
+      var el = id ? document.getElementById(decodeURIComponent(id)) : null;
+      if (el) pairs.push([a, el]);
+    });
+    return pairs;
+  }
+  // 7a "On this page": the section whose heading has passed the reading line is marked current
+  function spy(pairs, after) {
+    if (!pairs.length) return;
+    var current = null;
+    readers.push(function () {
+      var line = window.innerHeight * 0.3, at = null;
+      pairs.forEach(function (p) { if (p[1].getBoundingClientRect().top <= line) at = p[0]; });
+      if (at === current) return null;
+      return function () {
+        if (current) current.removeAttribute("aria-current");
+        if (at) at.setAttribute("aria-current", "location");
+        current = at;
+        if (after) after(at);
+      };
+    });
+  }
+  spy(sectionLinks(document.querySelectorAll(".essay-toc a[href*='#']")));
+
+  // 7b the Charter: a narrow index of its eight articles at the right edge, the one being read marked
+  (function () {
+    var body = document.querySelector(".ch-body");
+    var secs = body ? body.querySelectorAll(".ch-sec[id]") : [];
+    var links = [];
+    Array.prototype.forEach.call(secs, function (sec) {
+      var num = sec.querySelector(".ch-num");
+      if (!num) return;
+      var t = sec.querySelector(".ch-t " + (zhPage() ? ".zh" : ".en")) || sec.querySelector(".ch-t");
+      var a = document.createElement("a");
+      a.href = "#" + sec.id;
+      a.textContent = num.textContent.trim().replace(/\.$/, "");
+      if (t) a.setAttribute("aria-label", a.textContent + " · " + t.textContent.trim());
+      links.push(a);
+    });
+    if (links.length < 2) return;
+    var nav = document.createElement("nav");
+    nav.className = "ch-index";
+    nav.setAttribute("aria-label", zhPage() ? "宪章各条" : "Articles of the Charter");
+    var ol = document.createElement("ol");
+    links.forEach(function (a) { var li = document.createElement("li"); li.appendChild(a); ol.appendChild(li); });
+    nav.appendChild(ol);
+    nav.hidden = true;
+    body.appendChild(nav);
+    spy(sectionLinks(links));
+    readers.push(function () {
+      var r = body.getBoundingClientRect(), vh = window.innerHeight;
+      var on = r.top < vh * 0.4 && r.bottom > vh * 0.6;
+      return nav.hidden === on ? function () { nav.hidden = !on; } : null;
+    });
+  })();
+
+  // 7c an essay: a hairline under the bar shows how far it has been read
+  (function () {
+    var text = document.querySelector("article.essay-text:not(.method-text)");
+    var barEl = document.querySelector("[data-bar]");
+    if (!text || !barEl || !document.querySelector("[data-share]")) return;
+    var line = document.createElement("div");
+    line.className = "read-line";
+    line.setAttribute("aria-hidden", "true");
+    barEl.appendChild(line);
+    readers.push(function () {
+      var r = text.getBoundingClientRect(), vh = window.innerHeight;
+      var p = Math.min(1, Math.max(0, (vh * 0.3 - r.top) / Math.max(1, r.height - vh * 0.4)));
+      return function () { line.style.transform = "scaleX(" + p.toFixed(4) + ")"; };
+    });
+  })();
+
+  // 7d notes: each source leads back to where it is cited, and a citation shows its source in place
+  (function () {
+    var fns = document.querySelectorAll("article.essay-text a.fn[href^='#']");
+    if (!fns.length) return;
+    var visible = function (el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); };
+    Array.prototype.forEach.call(fns, function (a) {
+      var id = a.getAttribute("href").slice(1);
+      var note = document.getElementById(id);
+      if (!note || document.getElementById("ref-" + id) || !visible(a)) return;
+      a.id = "ref-" + id;
+      var back = document.createElement("a");
+      back.className = "fn-back";
+      back.href = "#ref-" + id;
+      back.textContent = "↩";
+      back.setAttribute("aria-label", zhPage() ? "回到正文" : "Back to the text");
+      var into = note.lastElementChild && note.lastElementChild.tagName !== "A" ? note.lastElementChild : note;
+      into.appendChild(document.createTextNode(" "));
+      into.appendChild(back);
+    });
+    var pop = document.createElement("div");
+    pop.className = "fn-pop";
+    pop.id = "fn-pop";
+    pop.setAttribute("role", "tooltip");
+    pop.hidden = true;
+    document.body.appendChild(pop);
+    var owner = null, hideT = null;
+    function show(a) {
+      var note = document.getElementById(a.getAttribute("href").slice(1));
+      if (!note) return;
+      clearTimeout(hideT);
+      var copy = note.cloneNode(true);
+      Array.prototype.forEach.call(copy.querySelectorAll(".fn-back, [id]"), function (el) { if (el.classList.contains("fn-back")) el.remove(); else el.removeAttribute("id"); });
+      pop.innerHTML = "";
+      var n = document.createElement("b");
+      n.textContent = a.textContent.trim();
+      pop.appendChild(n);
+      while (copy.firstChild) pop.appendChild(copy.firstChild);
+      pop.hidden = false;
+      var r = a.getBoundingClientRect(), w = Math.min(420, document.documentElement.clientWidth - 24);
+      var left = Math.max(12, Math.min(r.left + window.scrollX - 24, window.scrollX + document.documentElement.clientWidth - w - 12));
+      pop.style.width = w + "px";
+      pop.style.left = left + "px";
+      pop.style.top = (r.bottom + window.scrollY + 8) + "px";
+      if (owner && owner !== a) owner.removeAttribute("aria-describedby");
+      owner = a;
+      a.setAttribute("aria-describedby", "fn-pop");
+    }
+    function hide(now) {
+      clearTimeout(hideT);
+      hideT = setTimeout(function () {
+        pop.hidden = true;
+        if (owner) owner.removeAttribute("aria-describedby");
+        owner = null;
+      }, now ? 0 : 180);
+    }
+    var touch = window.matchMedia("(hover: none)");
+    Array.prototype.forEach.call(fns, function (a) {
+      a.addEventListener("mouseenter", function () { if (!touch.matches) show(a); });
+      a.addEventListener("mouseleave", function () { if (!touch.matches) hide(); });
+      a.addEventListener("focus", function () { show(a); });
+      a.addEventListener("blur", function () { hide(); });
+      // on a touch screen the first tap shows the source; a second tap on the same mark goes to the notes
+      a.addEventListener("click", function (e) {
+        if (touch.matches && owner !== a) { e.preventDefault(); show(a); }
+        else hide(true);
+      });
+    });
+    pop.addEventListener("mouseenter", function () { clearTimeout(hideT); });
+    pop.addEventListener("mouseleave", function () { hide(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !pop.hidden) hide(true); });
+    document.addEventListener("click", function (e) {
+      if (!pop.hidden && !pop.contains(e.target) && !(e.target.closest && e.target.closest("a.fn"))) hide(true);
+    });
+    window.addEventListener("resize", function () { hide(true); });
+  })();
+
+  // 7e an essay's section headings offer their own link: "#" copies it
+  (function () {
+    var heads = document.querySelectorAll("article.essay-text h2[id]");
+    Array.prototype.forEach.call(heads, function (h) {
+      var title = h.lastElementChild || h;
+      var a = document.createElement("a");
+      a.className = "h-link";
+      a.href = "#" + h.id;
+      a.textContent = "#";
+      a.setAttribute("aria-label", zhPage() ? "复制本节链接" : "Copy the link to this section");
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        try { history.replaceState(null, "", "#" + h.id); } catch { /* the address bar is optional */ }
+        var url = location.href;
+        var done = function () { a.setAttribute("data-copied", ""); a.textContent = "✓"; setTimeout(function () { a.removeAttribute("data-copied"); a.textContent = "#"; }, 1600); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { /* the address now holds the link */ });
+      });
+      title.appendChild(document.createTextNode(" "));
+      title.appendChild(a);
+    });
+  })();
+
+  // 7f "/" goes to the page's search box (the case library, the docs), as on most sites with one
+  (function () {
+    var box = document.querySelector("input[type='search']");
+    if (!box) return;
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      var t = e.target;
+      if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
+      e.preventDefault();
+      box.focus();
+      box.select();
+    });
+  })();
+
+  if (readers.length) {
+    var readTick = false;
+    var runReaders = function () {
+      readTick = false;
+      readers.map(function (fn) { return fn(); }).forEach(function (write) { if (write) write(); });
+    };
+    window.addEventListener("scroll", function () { if (!readTick) { readTick = true; requestAnimationFrame(runReaders); } }, { passive: true });
+    window.addEventListener("resize", runReaders);
+    window.addEventListener("load", runReaders);
+    runReaders();
+  }
 
   /* ------------------------------------------------------------ wiring */
   langListeners.push(renderShelf, renderAtlas, navLabels);

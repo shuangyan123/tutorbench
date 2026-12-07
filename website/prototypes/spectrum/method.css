@@ -23,7 +23,7 @@
 .m-links a { display: inline-flex; align-items: center; gap: 8px; font-family: var(--f-mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--lead); text-decoration: none; border-bottom: 1px solid currentColor; padding-bottom: 3px; }
 .m-links a:hover { color: var(--lead-deep); }
 .m-links svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; transition: transform .25s ease; }
-.m-links a:hover svg { transform: translateX(3px); }
+@media (hover: hover) { .m-links a:hover svg { transform: translateX(3px); } }
 
 /* ---- Fig. 1, the pipeline: five stations on one rule */
 .pipe { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--ink); }
@@ -108,6 +108,12 @@
   .pipe li::before, .pipe li + li::before { top: 18px; left: -5px; }
   .p-no { grid-row: span 2; padding-top: 5px; }
   .p-c { grid-column: 2; }
+}
+/* The five lenses stand side by side only when each column holds its longest name ("Actionability");
+   in a narrower figure, or at a larger text size, they become a list. The width is in the figure's
+   own em, so it grows with the reader's text size. */
+.fig-wide:has(> .dims) { container-type: inline-size; }
+@container (max-width: 47em) {
   .dims { grid-template-columns: 1fr; grid-template-rows: none; border-bottom: 0; }
   .dims li { grid-row: auto; grid-template-columns: 76px minmax(0, 1fr); grid-template-rows: none; column-gap: 16px; row-gap: 6px; padding: 18px 0; border-bottom: 1px solid var(--hair); }
   .dims li + li { border-left: 0; }
@@ -236,3 +242,11 @@
 :root[data-lang="zh"] .kc-says { font-style: normal; font-family: "Noto Serif SC", var(--f-text); font-size: clamp(16.5px, 1.3vw, 18.5px); line-height: 1.85; }
 :root[data-lang="zh"] .kc-dl dd, :root[data-lang="zh"] .kc-crit li, :root[data-lang="zh"] .m-not li, :root[data-lang="zh"] .kc .kc-why { line-height: 1.8; }
 :root[data-lang="zh"] .m-deck, :root[data-lang="zh"] .kc, :root[data-lang="zh"] .km, :root[data-lang="zh"] .m-not { text-align: left; }
+
+/* hit areas (spectrum.css): at least 24px, nothing moves */
+.m-links a { padding-top: 4px; margin-top: -4px; }
+
+/* phones: no small label under 11px (the desktop sizes stay as they are) */
+@media (max-width: 640px) {
+  .d-no, .d-lens b, .ar-edge-label, .tbl thead th, .kc-dl dt, .kc-side, .kc-cat { font-size: 11px; }
+}

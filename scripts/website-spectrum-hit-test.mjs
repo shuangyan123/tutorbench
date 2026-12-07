@@ -8,7 +8,12 @@
 //   - no page scrolls sideways, at 320 px and at 200% text;
 //   - the Menu button opens the site menu where the section links are hidden, and real clicks on
 //     menu and bar links open their own destination;
-//   - the language toggle opens the other language's URL.
+//   - the language toggle opens the other language's URL;
+//   - on every kind of page, at 320/390/768/1024 px, no element reaches past the edge of the screen
+//     unless it sits in a box that scrolls or clips it (a grid without minmax(0, 1fr) once made a
+//     whole phone page 620 px wide);
+//   - each entry of the homepage contents lands its section just under the bar, at the page's
+//     scroll-padding (the sections are laid out lazily, so a jump used to land kilopixels off).
 // Scenarios cover 320/390/1024/1100/1440 px, English and /zh-cn/, and 200% text (every element's
 // computed font size doubled).
 //
@@ -20,7 +25,7 @@ import { fileURLToPath } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "./website-browser.mjs";
 import { serve } from "./website-hit-test.mjs";
 
-/* global document, getComputedStyle, innerWidth, requestAnimationFrame */
+/* global document, getComputedStyle, innerWidth, requestAnimationFrame, scrollTo, scrollY, location */
 
 function scaleText(factor) {
   const all = [...document.querySelectorAll("body, body *")];
@@ -60,6 +65,64 @@ export function barProbe() {
   }
   if (document.documentElement.scrollWidth > innerWidth + 1) problems.push(`page scrolls sideways by ${document.documentElement.scrollWidth - innerWidth}px`);
   return { count: controls.length, problems };
+}
+
+export function overflowProbe() {
+  // the home page lays its sections out only near the screen; lay them all out to measure them
+  document.documentElement.classList.add("sec-all");
+  const width = document.documentElement.clientWidth;
+  const shown = (el) => {
+    const s = getComputedStyle(el);
+    if (s.display === "none" || s.visibility === "hidden" || Number(s.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  // inside a box that scrolls or clips it, or a piece of a turning 3D object (the Archive's card ring)
+  const held = (el) => {
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      if (/(auto|scroll|hidden|clip)/u.test(s.overflowX) || s.transformStyle === "preserve-3d") return true;
+    }
+    return false;
+  };
+  const name = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}${el.classList.length ? `.${[...el.classList].slice(0, 2).join(".")}` : ""}`;
+  const problems = [];
+  if (document.documentElement.scrollWidth > width + 1) problems.push(`page scrolls sideways by ${document.documentElement.scrollWidth - width}px`);
+  let count = 0;
+  for (const el of document.querySelectorAll("body *")) {
+    if (!shown(el) || getComputedStyle(el).position === "fixed") continue;
+    count += 1;
+    const r = el.getBoundingClientRect();
+    if ((r.right > width + 1 || r.left < -1) && !held(el)) problems.push(`${name(el)} spans ${Math.round(r.left)}–${Math.round(r.right)}px`);
+  }
+  return { count, problems: [...new Set(problems)].slice(0, 6) };
+}
+
+/** The homepage contents' links, each with its target and the point to click. */
+function contentsLinks() {
+  return [...document.querySelectorAll(".toc a[href^='#']")].map((a) => a.getAttribute("href").slice(1));
+}
+
+async function landAnchor(id) {
+  scrollTo({ top: 0, behavior: "instant" });
+  const a = document.querySelector(`.toc a[href='#${id}']`);
+  a.scrollIntoView({ block: "center", behavior: "instant" });
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const r = a.getBoundingClientRect();
+  return { x: r.left + Math.min(40, r.width / 2), y: r.top + r.height / 2 };
+}
+
+async function anchorPlace(id) {
+  // wait for the smooth scroll to stop
+  let last = -1;
+  for (let i = 0; i < 60; i += 1) {
+    await new Promise((done) => setTimeout(done, 100));
+    if (Math.abs(scrollY - last) < 0.5) break;
+    last = scrollY;
+  }
+  const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  const target = document.getElementById(id);
+  return { top: target ? Math.round(target.getBoundingClientRect().top) : null, pad: Math.round(pad), hash: location.hash };
 }
 
 async function openMenu() {
@@ -146,6 +209,34 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       const landed = await page.navigation(() => page.click(toggle.x, toggle.y));
       checks += 1;
       if (landed !== origin + to) failures.push(`language toggle on ${from} opened ${landed}`);
+    }
+    // Nothing reaches past the screen's edge, on every kind of page.
+    const kinds = ["/", "/about/", "/blog/", "/blog/arrogance-is-not-what-you-need/", "/methodology/", "/data/", "/data/cases/",
+      "/data/cases/fraction-misconception-001/", "/data/heatmap/", "/data/trials/", "/leaderboard/", "/models/", "/run/", "/docs/",
+      "/micro-review/", "/charter/", "/archive/", "/archive/all/", "/work-with-us/", "/contact/", "/404.html",
+      "/zh-cn/", "/zh-cn/blog/minimal-cognitive-steps/", "/zh-cn/methodology/", "/zh-cn/data/cases/", "/zh-cn/charter/", "/zh-cn/archive/"];
+    for (const width of [320, 390, 768, 1024]) {
+      await page.viewport(width, 800);
+      for (const path of kinds) {
+        await visit(origin + path, 1);
+        const { count, problems } = await page.call(overflowProbe);
+        checks += count > 0 ? 1 : 0;
+        problems.forEach((problem) => failures.push(`overflow ${width}px ${path}: ${problem}`));
+      }
+    }
+    // The homepage contents: a real click on each entry lands its section at the scroll padding.
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      await page.viewport(width, height);
+      for (const home of ["/", "/zh-cn/"]) {
+        await visit(origin + home, 1);
+        for (const id of await page.call(contentsLinks)) {
+          const point = await page.call(landAnchor, id);
+          await page.click(point.x, point.y);
+          const { top, pad, hash } = await page.call(anchorPlace, id);
+          checks += 1;
+          if (hash !== `#${id}` || top === null || Math.abs(top - pad) > 4) failures.push(`contents ${width}px ${home}#${id}: section top at ${top}px, expected ${pad}px (hash ${hash})`);
+        }
+      }
     }
     if (browser.failure) throw browser.failure;
   } catch (error) { errors.push(error); }

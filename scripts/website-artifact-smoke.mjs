@@ -65,6 +65,7 @@ const requiredFiles = [
   "public-data/trials.json",
   // the published Spectrum site (website/prototypes/spectrum)
   "spectrum.css",
+  "home.css",
   "fonts.css",
   "assets/fonts/noto-serif-sc.woff2",
   "assets/fonts/noto-serif-sc-base.woff2",

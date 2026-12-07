@@ -1,5 +1,7 @@
 import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
+import { gzipSync } from "node:zlib";
+import ts from "typescript";
 import { withSecurityPolicy } from "./security-policy.js";
 
 /**
@@ -59,6 +61,18 @@ async function shippedFiles(prototypeRoot: string): Promise<string[]> {
 }
 
 const cleanPage = (path: string): string => path.replace(/(^|\/)index\.html$/u, "$1");
+
+/**
+ * Drops the comments from a page script. The TypeScript printer writes the same program back out
+ * from its syntax tree (statements, literals and template text unchanged), so nothing a regular
+ * expression or a string holds can be mistaken for a comment.
+ */
+export function minifyJs(source: string, file: string): string {
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
+  const printed = ts.createPrinter({ removeComments: true }).printFile(tree);
+  // the printer spreads one-line functions over several lines: keep whichever travels smaller
+  return gzipSync(printed).length < gzipSync(source).length ? printed : source;
+}
 
 /**
  * Drops the comments and spare whitespace from a stylesheet (the sources are commented in two
@@ -270,7 +284,7 @@ export function journalFeed(legacyPages: ReadonlyMap<string, string>, zh: boolea
     .sort((a, b) => b.published.localeCompare(a.published) || a.url.localeCompare(b.url));
   if (items.length === 0) return undefined;
   const url = `${home}feed.xml`;
-  const title = zh ? "Teachometry 札记" : "Teachometry Journal";
+  const title = zh ? "Teachometry 札记" : "Teachometry Essays";
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
@@ -417,10 +431,24 @@ function renderPage(html: string, context: PageContext, head: string): string {
   );
   if (context.absolute) return page;
   // scripts build markup from strings: only the page's own markup is touched
+  const typeset = !context.zh && !VERBATIM_PAGES.test(context.output);
   return page
     .split(/(<script\b[^>]*>[\s\S]*?<\/script[^>]*>)/iu)
-    .map((part, index) => index % 2 === 1 ? part : localizeMarkup(part, language))
+    .map((part, index) => index % 2 === 1 ? part : typeset ? curlApostrophes(localizeMarkup(part, language)) : localizeMarkup(part, language))
     .join("");
+}
+
+/** Pages whose text is quoted as written: the Charter (its wording is approved as is) and the cases (dataset text). */
+const VERBATIM_PAGES = /^(?:charter|data\/cases)\//u;
+
+/**
+ * English text gets the typographer's apostrophe (that’s, TutorBench’s) between two letters. Only
+ * text between tags changes: the head, attributes, code, preformatted text and form fields keep
+ * what was written.
+ */
+export function curlApostrophes(html: string): string {
+  return html.replace(/(<(head|code|pre|kbd|samp|textarea|style|svg)\b[\s\S]*?<\/\2>)|(<[^>]*>)|([^<]+)/giu, (match, _skip, _tag, _markup, text: string | undefined) =>
+    text === undefined ? match : text.replace(/(\p{L})(?:'|&#39;|&#x27;|&apos;)(?=\p{L})/gu, "$1\u2019"));
 }
 
 function redirectPage(target: string, output: string, zh: boolean): string {
@@ -467,10 +495,12 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
     if (await exists(destination)) throw new Error(`Spectrum asset ${file} would replace an existing site file.`);
     await mkdir(dirname(destination), { recursive: true });
     if (file.endsWith(".css")) await writeFile(destination, minifyCss(await readFile(join(prototypeRoot, file), "utf8")), "utf8");
+    else if (file.endsWith(".js") && !file.includes("/")) await writeFile(destination, minifyJs(await readFile(join(prototypeRoot, file), "utf8"), file), "utf8");
     else await copyFile(join(prototypeRoot, file), destination);
   }
 
-  // the Journal's feed, announced in the head of the Journal's own pages
+  // the Journal's feed, announced in the head of every page in its language (the footer links it too),
+  // so a feed reader pointed at any page finds it
   const feeds = new Map<boolean, string>();
   for (const zh of [false, true]) {
     const feed = journalFeed(legacyPages, zh);
@@ -492,7 +522,7 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
         const context: PageContext = { source, output, zh, absolute: source === NOT_FOUND, pages, basePath };
         const card = shareCardFor(cards, zh ? counterpart(output) : output);
         const shared = withShareImage(legacyHead(legacy, legacyKey), `assets/share/${card}-${zh ? "zh" : "en"}.jpg`, basePath, shareCardCover(cards, card));
-        const feed = /^blog\//u.test(target) ? feeds.get(zh) : undefined;
+        const feed = feeds.get(zh);
         const head = feed === undefined ? shared : `${shared}\n${feed}`;
         await write(output, renderPage(html, context, head));
       }
