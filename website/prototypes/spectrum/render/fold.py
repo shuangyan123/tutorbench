@@ -38,4 +38,6 @@ rgba = np.concatenate([c, alpha[..., None]], axis=2)
 rgba = rgba.reshape(size, ss, size, ss, 4).mean(axis=(1, 3))
 img = Image.fromarray((np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
 if "--png" in sys.argv: img.save(out)
-else: img.save(out, quality=90, method=6)
+# quality 78 (2026-12-07): the 120 frames are the home page's heaviest download; at 78 a frame
+# is about 40% smaller than at 90 with no difference a reader can see (compared at 100%)
+else: img.save(out, quality=78, method=6, alpha_quality=90)
