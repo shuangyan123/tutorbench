@@ -5,6 +5,10 @@ export default tseslint.config(
   {
     ignores: [
       "dist/**",
+      // the built sites (gitignored): their page scripts ship without the source's /* global */ comments
+      "website/dist/**",
+      "website/legacy-dist/**",
+      "website/private-dist/**",
       "services/community-review-service/dist/**",
       "node_modules/**",
       "coverage/**",

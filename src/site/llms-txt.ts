@@ -3,9 +3,12 @@ import { siteFaq } from "./faq.js";
 import { SITE_CONTACT_EMAIL, SITE_GITHUB_URL, type SitePage } from "./html.js";
 
 /** The pages llms.txt points to, in reading order. Their titles and descriptions come from the pages. */
-const KEY_ROUTES = ["/about/", "/charter/", "/methodology/", "/data/cases/", "/data/", "/run/", "/micro-review/", "/work-with-us/", "/blog/"] as const;
+const KEY_ROUTES = ["/about/", "/charter/", "/methodology/", "/data/cases/", "/data/", "/run/", "/micro-review/", "/work-with-us/", "/blog/", "/archive/"] as const;
+/** The Archive's own pages, then one page per public record (only public records have pages). */
+const ARCHIVE_ROUTES = ["/archive/all/", "/archive/questions/", "/archive/principles/"] as const;
+const ARCHIVE_RECORD = /^\/archive\/[a-z]+-\d+\/$/u;
 
-const shortTitle = (title: string): string => title.replace(/\s+[—-]\s+Teachometry(?: Blog| 博客)?$/u, "");
+const shortTitle = (title: string): string => title.replace(/\s+[—-]\s+Teachometry(?: Blog| 博客| Archive| 档案馆)?$/u, "");
 
 /**
  * llms.txt (llmstxt.org): a plain Markdown map of the site for AI assistants and the tools that
@@ -39,6 +42,11 @@ export function renderLlmsTxt(options: {
       const { title, description } = page(route);
       return `- [${shortTitle(title)}](${root}${route}): ${description}`;
     }),
+    "",
+    "## Archive",
+    "",
+    ...[...ARCHIVE_ROUTES.map(page), ...options.pages.filter((candidate) => ARCHIVE_RECORD.test(candidate.route)).sort((a, b) => a.route.localeCompare(b.route))]
+      .map(({ route, title, description }) => `- [${shortTitle(title)}](${root}${route}): ${description}`),
     "",
     "## Data",
     "",

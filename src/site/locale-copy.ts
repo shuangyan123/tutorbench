@@ -848,7 +848,7 @@ export const SITE_ZH_CN_COPY: Readonly<Record<string, string>> = {
   "Make the idea clear.": "先把想法说清楚。",
   "Then make it measurable.": "再让它变得可测量。",
   "The Blog holds the hypotheses; Benchmark and Methodology hold the procedures and observable evidence. Keeping those surfaces distinct is part of the work.": "博客承载假设；基准页面和方法论页面承载流程与可观察证据。保持这些页面职责分离，本身就是工作的一部分。",
-  "Long-form notes on AI teaching, measurement, instructional autonomy, and the future structure of education.": "关于 AI 教学、测量、教学自主性与未来教育结构的长篇思考。",
+  "Long-form notes on AI teaching, measurement, instructional autonomy, and the future structure of education.": "Teachometry 的长篇文章：AI 怎样教学，教学质量如何测量，学习者的自主性从何而来，以及未来的教育应当是什么结构。中英双语。",
   "Editorial links": "编辑链接",
 
   "A classroom has to choose a starting point": "课堂必须选择一个共同起点",
@@ -1083,7 +1083,7 @@ export const SITE_ZH_CN_COPY: Readonly<Record<string, string>> = {
   "TutorBench Documentation — Teachometry": "TutorBench 文档 — Teachometry",
   "Repository documentation for TutorBench setup, benchmark contracts, execution workflows, evidence boundaries, and governance.": "TutorBench 安装、基准契约、执行工作流、证据边界与治理的仓库文档。",
   "About Teachometry: measuring how AI teaches": "关于 Teachometry：测量 AI 怎么教",
-  "Teachometry measures observable AI tutoring behavior, not merely whether a model produces a correct answer.": "Teachometry 测量可观察的 AI 教学行为，而不只是模型是否给出正确答案。",
+  "Teachometry measures observable AI tutoring behavior, not merely whether a model produces a correct answer.": "Teachometry 测量可观察的 AI 教学行为，而不只是模型是否给出正确答案。评测方法与案例数据公开，结论可追溯到证据。",
   "Results — Teachometry": "结果 — Teachometry",
   "Models — Teachometry": "模型 — Teachometry",
   "Model Detail — Teachometry": "模型详情 — Teachometry",
@@ -1091,7 +1091,7 @@ export const SITE_ZH_CN_COPY: Readonly<Record<string, string>> = {
   "Evidence Matrix — Teachometry": "证据矩阵 — Teachometry",
   "Model Trials — Teachometry": "模型评测记录 — Teachometry",
   "Trial Detail — Teachometry": "评测记录详情 — Teachometry",
-  "Blog — Teachometry": "博客 — Teachometry",
+  "Essays — Teachometry": "札记 — Teachometry",
   "Contact — Teachometry": "联系 — Teachometry",
   "Contact Teachometry about TutorBench, collaboration, research, or project questions.": "就 TutorBench、合作、研究或项目问题联系 Teachometry。",
   "Page not found — Teachometry": "页面未找到 — Teachometry",
@@ -1494,6 +1494,6 @@ export const SITE_ZH_CN_COPY: Readonly<Record<string, string>> = {
   "See how we work together": "看看合作方式",
   // The Teachometry Charter (src/site/pages/charter.ts; the Charter's own text is in CHARTER.md / CHARTER.zh-CN.md)
   "The Teachometry Charter": "Teachometry 宪章",
-  "The principles that guide Teachometry's research, evaluation, products and partnerships: from human flourishing and access to education to scientific integrity, openness and accountability.": "指导 Teachometry 研究、评测、产品与合作的根本原则：从人的发展与教育可及性，到科学诚信、开放与问责。",
+  "Teachometry's principles for research, evaluation, products and partnerships: human flourishing, access to education, integrity, openness and accountability.": "指导 Teachometry 研究、评测、产品与合作的根本原则：从人的发展与教育可及性，到科学诚信、开放与问责。",
   "Charter": "宪章",
 };

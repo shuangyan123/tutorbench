@@ -182,7 +182,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
       assert.ok(article.includes(`https://doi.org/${doi}`), `source link ${doi}`);
     }
     assert.ok(article.includes("assets/journal/podium.webp"), "cover plate");
-    assert.ok(article.includes(locale ? "期刊 · 第 7 篇，共 13 篇" : "Journal · Essay 7 of 13"), "essay number");
+    assert.ok(article.includes(locale ? "第 7 篇札记，共 13 篇" : "Essay 7 of 13"), "essay number");
     const index = await page(`${locale}blog/index.html`);
     assert.ok(index.indexOf(`href="${winning}/"`) >= 0 && index.indexOf(`href="${winning}/"`) < index.indexOf(`href="${arrogance}/"`), "essays are listed newest first");
     const home = await page(`${locale}index.html`);
@@ -226,7 +226,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
       for (const doi of essay.dois) assert.ok(article.includes(`https://doi.org/${doi}`), `${route}: source link ${doi}`);
       for (const link of essay.links) assert.ok(article.includes(`<a class="xref" href="${link}"`), `${route}: link ${link}`);
       assert.ok(article.includes(`assets/journal/${essay.cover}.webp`), "cover plate");
-      assert.ok(article.includes(locale ? `期刊 · 第 ${essay.n} 篇，共 13 篇` : `Journal · Essay ${essay.n} of 13`), "essay number");
+      assert.ok(article.includes(locale ? `第 ${essay.n} 篇札记，共 13 篇` : `Essay ${essay.n} of 13`), "essay number");
       assert.ok(home.includes(`blog/${essay.slug}/`), `${route}: not on the home page`);
     }
     const order = [learn, progress, truth, winning];
@@ -274,7 +274,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
       for (const link of essay.links) assert.ok(article.includes(`<a class="xref" href="${link}"`), `${route}: link ${link}`);
       for (const figure of essay.figures) assert.ok(article.includes(`class="${figure}"`), `${route}: figure ${figure}`);
       assert.ok(article.includes(`assets/journal/${essay.cover}.webp`), "cover plate");
-      assert.ok(article.includes(locale ? `期刊 · 第 ${essay.n} 篇，共 13 篇` : `Journal · Essay ${essay.n} of 13`), "essay number");
+      assert.ok(article.includes(locale ? `第 ${essay.n} 篇札记，共 13 篇` : `Essay ${essay.n} of 13`), "essay number");
       assert.ok(home.includes(`blog/${essay.slug}/`), `${route}: not on the home page`);
     }
     const order = [steps, limits, writing, learn];
@@ -663,7 +663,7 @@ test("the language redirect keeps the reader's query and anchor", async () => {
   assert.ok(home.includes("location.replace(location.origin + other + location.search + location.hash)"));
 });
 
-test("the Journal has a feed in each language, linked from its pages", async () => {
+test("the Journal has a feed in each language, announced by every page", async () => {
   for (const [prefix, language] of [["", "en"], ["zh-cn/", "zh-CN"]] as const) {
     const address = `${SITE_URL}/${prefix}blog/feed.xml`;
     const feed = await readFile(join(spectrum, prefix, "blog", "feed.xml"), "utf8");
@@ -680,12 +680,24 @@ test("the Journal has a feed in each language, linked from its pages", async () 
     const dates = [...feed.matchAll(/<pubDate>([^<]+)<\/pubDate>/gu)].map((match) => Date.parse(match[1] ?? ""));
     assert.ok(dates.every((date) => Number.isFinite(date)));
     assert.deepEqual(dates, [...dates].sort((a, b) => b - a), "newest essay first");
-    for (const file of [`${prefix}blog/index.html`, `${prefix}blog/after-you-have-beaten-everyone/index.html`]) {
+    for (const file of [`${prefix}index.html`, `${prefix}about/index.html`, `${prefix}blog/index.html`, `${prefix}blog/after-you-have-beaten-everyone/index.html`]) {
       assert.match(await page(file), new RegExp(`<link rel="alternate" type="application/rss\\+xml" title="[^"]+" href="${address.replaceAll(".", "\\.")}">`, "u"), file);
     }
-    assert.doesNotMatch(await page(`${prefix}index.html`), /application\/rss\+xml/u);
   }
   assert.equal(journalFeed(new Map(), false), undefined);
+});
+
+test("Chinese pages use Chinese punctuation after Chinese text", async () => {
+  const found: string[] = [];
+  for (const file of (await htmlFiles(spectrum)).filter((name) => name.startsWith("zh-cn/"))) {
+    const html = await page(file);
+    if (html.includes('http-equiv="refresh"')) continue;
+    const text = html.replace(/<(head|script|style|code|pre|svg|textarea)\b[\s\S]*?<\/\1>/gu, " ").replace(/<[^>]+>/gu, " ");
+    for (const match of text.matchAll(/\p{Script=Han}\s?[,:;?!](?=\s|\p{Script=Han}|\d|$)/gu)) {
+      found.push(`${file}: …${text.slice(Math.max(0, match.index - 12), match.index + 6).replace(/\s+/gu, " ").trim()}…`);
+    }
+  }
+  assert.deepEqual(found, [], "a half-width , : ; ? ! after Chinese text");
 });
 
 test("every essay offers Share at its start, in its own language, with nothing loaded from elsewhere", async () => {

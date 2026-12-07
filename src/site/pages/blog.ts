@@ -569,7 +569,7 @@ export function renderBlogIndexPage(footer = ""): SitePage {
   const featuredPost: BlogArticle = BLOG_POSTS[0];
   const latestPosts: readonly BlogArticle[] = BLOG_POSTS.slice(1);
   return page(
-    "Blog — Teachometry",
+    "Essays — Teachometry",
     "Long-form notes on AI teaching, measurement, instructional autonomy, and the future structure of education.",
     "/blog/",
     `<div class="blog-index">

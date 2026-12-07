@@ -45,12 +45,14 @@ const PAGES = { essays: ["blog/index.html", "journal"], dispersion: ["methodolog
 
 export function frame({ prefix, title, titleZh, description, body, current, css = [], scripts = [] }) {
   let head = INDEX.slice(0, INDEX.indexOf("</head>"));
-  head = head.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
+  // home.css holds the homepage's own sections; inner pages never load it
+  head = head.replace('\n<link rel="stylesheet" href="home.css">', "").replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(description)}">`)
     .replace('<link rel="stylesheet" href="spectrum.css">', ['<link rel="stylesheet" href="spectrum.css">', ...css.map((c) => `<link rel="stylesheet" href="${c}">`)].join("\n"));
   head = rel(head, prefix);
   let bar = rel(cut('<header class="bar"', "</header>"), prefix);
-  let foot = rel(cut('<footer class="foot"', "</footer>"), prefix);
+  // "Back to top" goes to the top of this page ("#top" names the document's top where no element has that id)
+  let foot = rel(cut('<footer class="foot"', "</footer>"), prefix).replace(`<a class="foot-top" href="${prefix}index.html">`, '<a class="foot-top" href="#top">');
   for (const [anchor, [page, key]] of Object.entries(PAGES)) {
     bar = bar.replace(`<a href="${prefix}index.html#${anchor}">`, `<a href="${prefix}${page}"${current === key ? ' aria-current="page"' : ""}>`);
     foot = foot.replace(`<a href="${prefix}index.html#${anchor}">`, `<a href="${prefix}${page}">`);

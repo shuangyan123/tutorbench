@@ -102,7 +102,7 @@
 .mr-next a > span { grid-column: 1; font: 400 14.5px/1.5 var(--f-ui); color: var(--ink-3); }
 .mr-next a > svg { grid-column: 2; grid-row: 1; align-self: center; width: 18px; height: 18px; transition: transform .2s; }
 .mr-next a:hover b { color: var(--lead-deep); }
-.mr-next a:hover > svg { transform: translateX(4px); }
+@media (hover: hover) { .mr-next a:hover > svg { transform: translateX(4px); } }
 
 @media (max-width: 960px) {
   .mr-desk, .mr-result-in, .mr-boundary-in, .mr-next ul { grid-template-columns: 1fr; }

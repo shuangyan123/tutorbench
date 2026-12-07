@@ -4,11 +4,12 @@
 // phones, Safari, Chrome and Edge on desktop). Nothing loads from another site and nothing is
 // counted: the X link is a plain web intent that opens only when the reader presses it. Without
 // script none of this can work, so the control stays hidden; the address is still in the browser bar.
+// The control stands twice on an essay page: in the byline strip and again at the end of the essay.
 (function () {
   "use strict";
-  var box = document.querySelector("[data-share]");
-  if (!box) return;
   var root = document.documentElement;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-share]"), setup);
+  function setup(box) {
   var toggle = box.querySelector("[data-share-toggle]");
   var list = box.querySelector("[data-share-list]");
   var copy = box.querySelector("[data-share-copy]");
@@ -127,4 +128,5 @@
   labels(); intent();
   document.addEventListener("langchange", function () { labels(); intent(); setOpen(false); });
   box.hidden = false;
+  }
 })();

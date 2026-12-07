@@ -315,7 +315,7 @@ function docsPage() {
   const T = DOC_COUNT_TEMPLATES;
   const body = `<main id="main" class="dc docs-page">
   <header class="dc-head">
-    <figure class="dc-band"><img src="../assets/run/tracing.webp" alt="" width="1600" height="560"><figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(esc("Vellum over the repository’s own docs/quickstart.md, its structure traced in pencil: a map, not a replacement."), esc("硫酸纸蒙在仓库自己的 docs/quickstart.md 上，用铅笔描出它的结构：是地图，不是替代。"))}</figcaption></figure>
+    <figure class="dc-band"><img src="../assets/run/tracing.webp" srcset="../assets/run/tracing-900.webp 900w, ../assets/run/tracing.webp 1600w" sizes="(max-width: 1360px) 100vw, 1320px" alt="" width="1600" height="560"><figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(esc("Vellum over the repository’s own docs/quickstart.md, its structure traced in pencil: a map, not a replacement."), esc("硫酸纸蒙在仓库自己的 docs/quickstart.md 上，用铅笔描出它的结构：是地图，不是替代。"))}</figcaption></figure>
     <div class="wrap dc-head-in">
       <div class="dc-head-copy">
         <p class="essay-meta kicker"><span class="issue">${biE("Documentation")}</span><span class="rule" aria-hidden="true"></span><span>${INDEX.length} ${bi("references", "条参考资料")}</span></p>
@@ -323,7 +323,7 @@ function docsPage() {
         ${biPE("p", "essay-dek", "Reference, setup, CLI, artifacts, and evaluation workflows.")}
         ${biPE("p", "dc-head-note", "Navigate TutorBench’s versioned repository guides and public reference surfaces.")}
       </div>
-      <p class="dc-trace" aria-hidden="true">${bi("Evidence<br>you can<br><em>trace.</em>", esc(Zor("Evidence", "证据")) + esc(Z("you can")) + "<em>" + esc(Z("trace.")) + "</em>")}</p>
+      <p class="dc-trace" aria-hidden="true">${bi("Evidence <br>you can <br><em>trace.</em>", esc(Zor("Evidence", "证据")) + esc(Z("you can")) + "<em>" + esc(Z("trace.")) + "</em>")}</p>
     </div>
     <div class="wrap">
       <div class="dc-controls">

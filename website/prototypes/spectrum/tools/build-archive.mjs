@@ -376,7 +376,7 @@ ${PREVIEW_BANNER}
       q.abstract ? k.P("p", "short", q.abstract) : "",
       fields.length === 0 ? "" : `<dl>${fields.map(([key, t]) => `<dt>${k.V(t)}</dt><dd>${field(q.question[key])}</dd>`).join("")}</dl>`,
     ].filter(Boolean).map((part) => `\n    ${part}`).join("")}
-    <p class="rel">${bi(`Research: ${esc(label(A.RESEARCH_PROGRESS, q.status.research.value).en)} · evidence: ${esc(label(A.EVIDENCE_STATUS, q.status.evidence.value).en.toLowerCase())} · opened ${esc(dateEn(q.issued))}${worked(q).length > 0 ? ` · revised ${esc(dateEn(worked(q).at(-1).date))}` : ""}`, `研究进度：${esc(label(A.RESEARCH_PROGRESS, q.status.research.value).zh)} · 证据：${esc(label(A.EVIDENCE_STATUS, q.status.evidence.value).zh)} · ${esc(dateZh(q.issued))}开设${worked(q).length > 0 ? ` · ${esc(dateZh(worked(q).at(-1).date))}修订` : ""}`)}${rel.length === 0 ? "" : `<br>${bi("Related", "相关")}: ${rel.map((id) => `<a class="link" href="${recordHref(from, id)}">${id}</a>`).join(", ")}`}</p>
+    <p class="rel">${bi(`Research: ${esc(label(A.RESEARCH_PROGRESS, q.status.research.value).en)} · evidence: ${esc(label(A.EVIDENCE_STATUS, q.status.evidence.value).en.toLowerCase())} · opened ${esc(dateEn(q.issued))}${worked(q).length > 0 ? ` · revised ${esc(dateEn(worked(q).at(-1).date))}` : ""}`, `研究进度：${esc(label(A.RESEARCH_PROGRESS, q.status.research.value).zh)} · 证据：${esc(label(A.EVIDENCE_STATUS, q.status.evidence.value).zh)} · ${esc(dateZh(q.issued))}开设${worked(q).length > 0 ? ` · ${esc(dateZh(worked(q).at(-1).date))}修订` : ""}`)}${rel.length === 0 ? "" : `<br>${bi("Related: ", "相关：")}${rel.map((id) => `<a class="link" href="${recordHref(from, id)}">${id}</a>`).join(bi(", ", "、"))}`}</p>
     </div></div></details>`;
   };
   const body = `<main id="main" class="ax">

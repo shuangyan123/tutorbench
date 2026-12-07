@@ -62,8 +62,10 @@ FACES = [
     ("Cormorant Garamond", "cormorantgaramond/CormorantGaramond-Italic[wght].ttf", "cormorant-garamond-italic", "italic", {"wght": (400, 600)}, "latin"),
     ("Bodoni Moda", "bodonimoda/BodoniModa[opsz,wght].ttf", "bodoni-moda", "normal", {"opsz": (6, 96), "wght": (400, 700)}, "latin"),
     ("Bodoni Moda", "bodonimoda/BodoniModa-Italic[opsz,wght].ttf", "bodoni-moda-italic", "italic", {"opsz": (6, 96), "wght": (400, 600)}, "latin"),
-    ("Newsreader", "newsreader/Newsreader[opsz,wght].ttf", "newsreader", "normal", {"opsz": (6, 72), "wght": (300, 600)}, "latin"),
-    ("Newsreader", "newsreader/Newsreader-Italic[opsz,wght].ttf", "newsreader-italic", "italic", {"opsz": (6, 72), "wght": (300, 500)}, "latin"),
+    # Newsreader: the pages set it at 400–600 upright and only at 400 in italic (checked 2026-12-06
+    # on every page type), so the light end of the axis is dropped and the italic is pinned at 400
+    ("Newsreader", "newsreader/Newsreader[opsz,wght].ttf", "newsreader", "normal", {"opsz": (6, 72), "wght": (400, 600)}, "latin"),
+    ("Newsreader", "newsreader/Newsreader-Italic[opsz,wght].ttf", "newsreader-italic", "italic", {"opsz": (6, 72), "wght": 400}, "latin"),
     ("Geist", "geist/Geist[wght].ttf", "geist", "normal", {"wght": (300, 600)}, "latin"),
     ("Geist Mono", "geistmono/GeistMono[wght].ttf", "geist-mono", "normal", {"wght": (400, 500)}, "latin"),
     ("Noto Serif SC", "notoserifsc/NotoSerifSC[wght].ttf", "noto-serif-sc", "normal", {"wght": (400, 700)}, "all"),
@@ -195,7 +197,7 @@ def main() -> None:
     latin_covered = []  # what each Latin face ended up with, to see which symbols fall through to Chinese
     for family, path, name, style, axes, chars in FACES:
         weight = axes.get("wght")
-        weights = f"{weight[0]} {weight[1]}" if weight else "400"
+        weights = f"{weight[0]} {weight[1]}" if isinstance(weight, tuple) else str(weight or 400)
 
         def rule(file: str, claimed: set) -> None:
             rules.append(

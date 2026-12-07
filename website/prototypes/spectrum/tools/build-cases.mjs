@@ -75,7 +75,7 @@ function card(c) {
             <span class="cx-topic" lang="${esc(loc(c))}">${esc(humanize(c.metadata.topic))}</span>
             <span class="cx-msg" lang="${esc(loc(c))}">“${esc(excerpt(c.tutorInput.studentMessage, 170))}”</span>
             <span class="cx-tags">${tags.slice(0, 4).map((t) => `<span>${tax(t)}</span>`).join("")}</span>
-            <span class="cx-meta"><span>${level(c)}</span><span>${state(c)}</span><span class="cx-loc">${esc(loc(c))}</span></span>
+            <span class="cx-meta"><span class="cx-ls"><span>${level(c)}</span><span>${state(c)}</span></span><span class="cx-loc">${esc(loc(c))}</span></span>
             <span class="cx-view">${biE("View case")} ${ARROW}</span>
           </a>
         </li>`;
@@ -112,7 +112,7 @@ function libraryPage(cover) {
     <div class="cx-layout">
       <aside class="cx-rail" id="case-filter-panel" data-case-filter-panel aria-label="Filter public cases">
         <form id="case-filters">
-          <div class="cx-search"><label for="case-search">${biE("Search cases...")}</label><input id="case-search" type="search" placeholder="Search cases..." data-ph-en="Search cases..." data-ph-zh="${esc(Z("Search cases..."))}" autocomplete="off" data-case-search><p>${biE("Search by keyword, topic, or case ID")}</p></div>
+          <div class="cx-search"><label for="case-search">${biE("Search cases…", "搜索案例…")}</label><input id="case-search" type="search" placeholder="Search cases…" data-ph-en="Search cases…" data-ph-zh="搜索案例…" autocomplete="off" data-case-search><p>${biE("Search by keyword, topic, or case ID")}</p></div>
           <p class="cx-rail-head kicker"><span>${biE("Filters")}</span><span data-case-filter-summary>${biE("All cases")}</span></p>
           ${GROUPS.map(group).join("\n          ")}
           <button class="cx-reset" type="reset" id="case-filter-reset">${bi(esc(siteText("en", "resetFilters")), esc(siteText("zh-CN", "resetFilters")))}</button>
@@ -174,21 +174,25 @@ function detailPage(c, i) {
   const profile = `<dl class="cd-profile">${[
     ["Learner level", lvl === undefined ? bi(...NS.map(esc)) : tax(lvl), false],
     ["Goal", p.goal ? esc(p.goal) : bi(...NS.map(esc)), Boolean(p.goal)],
-    ["Known concepts", p.knownConcepts?.length ? esc(p.knownConcepts.join(", ")) : bi(...NS.map(esc)), Boolean(p.knownConcepts?.length)],
+    ["Known concepts", p.knownConcepts?.length ? esc(p.knownConcepts.join(/^zh/u.test(loc(c)) ? "、" : ", ")) : bi(...NS.map(esc)), Boolean(p.knownConcepts?.length)],
   ].map(([k, v, src]) => `<div><dt>${biE(k)}</dt><dd${src ? ` lang="${esc(l)}"` : ""}>${v}</dd></div>`).join("")}</dl>`;
   const hist = ti.conversationHistory ?? [];
   const turn = (role, text, now) => `<li class="cd-turn${now ? " cd-now" : ""}${role === "tutor" ? " cd-tutor" : ""}"><p class="cd-who kicker"><b>${role === "tutor" ? "Tutor" : biE("Student")}</b><span>${now ? biE("Current message") : biE("Prior context")}</span></p><p class="cd-says" lang="${esc(l)}">${esc(text)}</p></li>`;
   const transcript = `<ol class="cd-transcript" aria-label="Tutor-visible conversation">${hist.map((m) => turn(m.role.toLowerCase(), m.text, false)).join("")}${turn("student", ti.studentMessage, true)}</ol>${hist.length === 0 ? `<p class="cd-note">${biE("There is no prior conversation. This case starts with the current student message.")}</p>` : ""}`;
   const prev = ALL[(i - 1 + TOTAL) % TOTAL], next = ALL[(i + 1) % TOTAL];
-  const twinLine = twin ? `<p class="cd-twin kicker"><span>${bi("Same situation, other language", "同一情境，另一种语言")}</span><a href="../${encodeURIComponent(twin.id)}/index.html"><code>${esc(twin.id)}</code> ${ARROW}</a></p>` : "";
+  const twinLine = twin ? `<p class="cd-twin kicker"><span>${bi("Same situation, other language", "同一情境，另一种语言")}</span><a href="../${encodeURIComponent(twin.id)}/index.html"><span class="cd-twin-t" lang="${esc(loc(twin))}">${esc(humanize(twin.metadata.topic))}</span> ${ARROW}</a></p>` : "";
+  // a case's language by its own name, not as a code
+  const langName = (x) => (loc(x) === "zh-CN" ? '<span lang="zh-CN">简体中文</span>' : '<span lang="en">English</span>');
+  // the next and previous cases by title, their IDs set small beneath
+  const navCase = (x) => `<span class="t" lang="${esc(loc(x))}">${esc(humanize(x.metadata.topic))}</span><code class="cd-nav-id">${esc(x.id)}</code>`;
   const EXCL = ["Ground truth answers", "Full evaluation rubrics", "Known-misconception annotations", "Evaluator-only evidence", "Hidden challenge details", "Any private or non-public data"];
   const body = `<main id="main">
   <header class="essay-head cd-head">
     <div class="wrap">
-      <nav class="cd-crumbs kicker" aria-label="Breadcrumb"><a href="../index.html">${biE("Cases")}</a><span aria-hidden="true">›</span><a href="../index.html#case-library">${biE("Case Library")}</a><span aria-hidden="true">›</span><span aria-current="page" class="nocase">${esc(c.id)}</span></nav>
+      <nav class="cd-crumbs kicker" aria-label="Breadcrumb"><a href="../index.html">${biE("Cases")}</a><span aria-hidden="true">›</span><span aria-current="page" class="nocase" lang="${esc(l)}">${esc(humanize(c.metadata.topic))}</span></nav>
       <div class="cd-head-grid">
         <div>
-          <p class="essay-meta kicker"><span class="issue">${tax(c.metadata.subject)}</span><span class="rule" aria-hidden="true"></span><span class="nocase">${esc(c.id)}</span><span class="nocase">${esc(l)}</span></p>
+          <p class="essay-meta kicker"><span class="issue">${tax(c.metadata.subject)}</span><span class="rule" aria-hidden="true"></span><span>${langName(c)}</span></p>
           <h1 class="essay-title cd-title" lang="${esc(l)}">${esc(humanize(c.metadata.topic))}</h1>
           <p class="essay-dek cd-dek" lang="${esc(l)}">${esc(summary)}</p>
           ${twinLine}
@@ -226,9 +230,9 @@ function detailPage(c, i) {
   </div>
 
   <nav class="wrap essay-nav" aria-label="More cases">
-    <a class="prev" href="../${encodeURIComponent(prev.id)}/index.html"><span class="kicker">${bi("Previous case", "上一个案例")}</span><span class="t"><code>${esc(prev.id)}</code></span></a>
+    <a class="prev" href="../${encodeURIComponent(prev.id)}/index.html"><span class="kicker">${bi("Previous case", "上一个案例")}</span>${navCase(prev)}</a>
     <a class="all kicker" href="../index.html#case-library">${bi("All cases", "全部案例")}</a>
-    <a class="next" href="../${encodeURIComponent(next.id)}/index.html"><span class="kicker">${bi("Next case", "下一个案例")}</span><span class="t"><code>${esc(next.id)}</code></span></a>
+    <a class="next" href="../${encodeURIComponent(next.id)}/index.html"><span class="kicker">${bi("Next case", "下一个案例")}</span>${navCase(next)}</a>
   </nav>
 </main>`;
   const title = `${humanize(c.metadata.topic)} — Teachometry`;
@@ -381,7 +385,7 @@ function benchmarkPage() {
         ${distribution("Evaluation dimensions", c.casesByCategory, c.caseCount, true)}
         </div>
         <p class="bx-den">${bi(esc(F.formatCoverageVersion(benchmark.benchmarkVersion, benchmark.schemaVersion, "en")), esc(F.formatCoverageVersion(benchmark.benchmarkVersion, benchmark.schemaVersion, "zh-CN")))}</p>
-        <p class="bx-den">${bi("Disclosure policies", esc(Zor("Disclosure policies", ZH_GAP["Disclosure policies"])))}： ${Object.entries(c.casesByDisclosurePolicy).map(([k, n]) => `${tax(k)}: ${n}`).join(" · ")}</p>
+        <p class="bx-den">${bi("Disclosure policies: ", esc(Zor("Disclosure policies", ZH_GAP["Disclosure policies"])) + "：")}${Object.entries(c.casesByDisclosurePolicy).map(([k, n]) => `${tax(k)}${bi(": ", "：")}${n}`).join(" · ")}</p>
       </details>
     </div>
   </section>

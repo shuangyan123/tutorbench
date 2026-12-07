@@ -493,11 +493,17 @@ export function renderUiText(key: SiteUiTextKey, locale: SiteLocale): string {
   )}</span>`;
 }
 
+/** Words English title case keeps in lower case unless they open the title. */
+const TITLE_SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into", "nor", "of", "on", "or", "per", "the", "to", "via", "vs", "with"]);
+
+/** An identifier as a title: "history_or_social_studies" → "History or Social Studies", "answer_non_disclosure" → "Answer Non-Disclosure". */
 export function humanize(value: string): string {
   return value
     .replaceAll("_", " ")
     .replaceAll("-", " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    .replace(/\bnon (?=\w)/giu, (prefix) => `${prefix.slice(0, 3)}-`)
+    .replace(/\b\w+/gu, (word, offset: number) =>
+      offset > 0 && TITLE_SMALL_WORDS.has(word.toLowerCase()) ? word.toLowerCase() : word.charAt(0).toUpperCase() + word.slice(1));
 }
 
 export function formatDifficulty(value: TutorEvalPublicCase["metadata"]["difficulty"]): string {
