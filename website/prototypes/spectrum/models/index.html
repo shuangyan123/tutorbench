@@ -135,7 +135,7 @@
 <header class="bar" data-bar>
   <a class="wordmark" href="../index.html"><img src="../assets/logo/teachometry-wordmark.svg" alt="Teachometry" width="460" height="106" fetchpriority="high"></a>
   <nav class="nav" aria-label="Primary">
-    <a href="../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+    <a href="../index.html#contents"><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></a>
     <a href="../index.html#methods" class="nav-tb" translate="no"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16">TutorBench</a>
     <a href="../methodology/index.html"><span class="en">Method</span><span class="zh" lang="zh-CN">方法</span></a>
     <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
@@ -144,6 +144,7 @@
     <a href="../work-with-us/index.html" class="nav-work"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
   </nav>
   <div class="bar-end">
+    <button class="search-btn" type="button" data-search-open aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6"/><path d="m10.2 10.2 3.9 3.9"/></svg><span class="sr-only"><span class="en">Search</span><span class="zh" lang="zh-CN">搜索</span></span></button>
     <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
     <button class="lang" type="button" data-lang-toggle translate="no" aria-label="Switch to Chinese" data-aria-label-en="Switch to Chinese" data-aria-label-zh="切换到英文">
       <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
@@ -183,13 +184,18 @@
 
 <main id="main">
   <header class="essay-head md-head">
-    <div class="wrap md-head-grid">
-      <div>
+    <div class="wrap">
+      <div class="essay-grid"><div>
         <nav class="cd-crumbs kicker" aria-label="Breadcrumb"><a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a><span aria-hidden="true">›</span><span aria-current="page"><span class="en">Models</span><span class="zh" lang="zh-CN">模型</span></span></nav>
         <h1 class="essay-title"><span class="en">A transparent catalog<br>of <em>model evidence</em><br>for AI tutoring.</span><span class="zh" lang="zh-CN">面向 AI 教学的<br>透明<em>模型<br>证据目录</em>。</span></h1>
         <p class="en essay-dek">Public model profiles will be derived from versioned benchmark result artifacts. Each profile keeps model identity, execution context, benchmark cohort, and traceable evidence attached.</p><p class="zh essay-dek" lang="zh-CN">公开模型档案将由版本化基准结果产物生成。每份档案都会保留模型身份、执行语境、基准案例组与可追踪证据。</p>
         <p class="cx-actions"><a class="cta cta-ink" href="#profile-contract"><span class="en">See the profile contract</span><span class="zh" lang="zh-CN">查看档案契约</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a><a class="cta cta-line" href="../methodology/index.html"><span class="en">Read the methodology</span><span class="zh" lang="zh-CN">阅读方法论</span></a></p>
         <p class="md-boundary"><span class="en">No calibrated public model runs yet.</span><span class="zh" lang="zh-CN">目前尚无校准后的公开模型运行记录。</span> <span class="en">Profiles are evidence records, not rankings.</span><span class="zh" lang="zh-CN">档案是证据记录，不是排名。</span></p>
+      </div>
+      <figure class="cover-plate">
+        <img src="../assets/results/cloche.webp" alt="An empty glass display cloche on a slate base under a narrow museum spotlight. Inside stands only a brass specimen pin; a typed label beside it reads: Model evidence, a catalogue entry awaiting its first public run." width="900" height="1100" data-alt-en="An empty glass display cloche on a slate base under a narrow museum spotlight. Inside stands only a brass specimen pin; a typed label beside it reads: Model evidence, a catalogue entry awaiting its first public run." data-alt-zh="窄束展厅射灯下，石板底座上的一只空玻璃罩，里面只立着一根黄铜标本针；旁边的打字标签写着：Model evidence，目录条目，等待第一次公开运行。" fetchpriority="high">
+        <figcaption class="kicker"><b><span class="en">Cover</span><span class="zh" lang="zh-CN">封面</span></b> · <span class="en">Kept for the first public run.</span><span class="zh" lang="zh-CN">为第一次公开运行留着位置。</span></figcaption>
+      </figure>
       </div>
       <aside class="md-rail" aria-label="Model evidence principles">
         <p class="md-motto"><span class="en">Identity.<br>Context.<br><em>Evidence.</em></span><span class="zh" lang="zh-CN">身份。<br>语境。<br><em>证据。</em></span></p>
@@ -300,6 +306,7 @@
 </footer>
 
 <script src="../spectrum.js"></script>
+<script src="../search.js"></script>
 <script>
   // bilingual alt text and tab title follow the language toggle
   (function () {

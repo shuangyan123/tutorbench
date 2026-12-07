@@ -32,7 +32,7 @@
   function smooth(a, b, x) { var t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 
   var N = 120, SEQ = "K_";
-  // Each frame is fetched once and kept compressed (about 15 MB for the phone set, 29 MB for the
+  // Each frame is fetched once and kept compressed (about 13 MB for the phone set, 17 MB for the
   // large one). Decoding all 120 would take half a gigabyte or more, so the browser used to drop
   // decoded frames and decode them again in the middle of a scroll, which made the cover stutter.
   // Instead frames are decoded off the main thread, at the size they are drawn, into two sets:

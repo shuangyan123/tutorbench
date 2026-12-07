@@ -13,7 +13,9 @@
 //     unless it sits in a box that scrolls or clips it (a grid without minmax(0, 1fr) once made a
 //     whole phone page 620 px wide);
 //   - each entry of the homepage contents lands its section just under the bar, at the page's
-//     scroll-padding (the sections are laid out lazily, so a jump used to land kilopixels off).
+//     scroll-padding (the sections are laid out lazily, so a jump used to land kilopixels off);
+//   - the case library opens on the page's own language, and one click shows every case;
+//   - the bar's search button opens the search, typed words list pages, and Enter opens the first.
 // Scenarios cover 320/390/1024/1100/1440 px, English and /zh-cn/, and 200% text (every element's
 // computed font size doubled).
 //
@@ -47,7 +49,7 @@ export function barProbe() {
   };
   const bar = document.querySelector("header.bar");
   if (!bar) return { count: 0, problems: ["bar missing"] };
-  const controls = [...bar.querySelectorAll(".wordmark, .nav a, [data-menu-toggle], [data-lang-toggle], .run-btn")].filter(visible);
+  const controls = [...bar.querySelectorAll(".wordmark, .nav a, [data-search-open], [data-menu-toggle], [data-lang-toggle], .run-btn")].filter(visible);
   const problems = [];
   for (const el of controls) {
     for (const [name, x, y] of pointsOf(el.getBoundingClientRect())) {
@@ -123,6 +125,41 @@ async function anchorPlace(id) {
   const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
   const target = document.getElementById(id);
   return { top: target ? Math.round(target.getBoundingClientRect().top) : null, pad: Math.round(pad), hash: location.hash };
+}
+
+/** The case library's cards on the current page, their languages, how many match, and its scope switch. */
+async function caseScope() {
+  // bring the switch into view and wait until it stays put (after load the site puts a reader who
+  // has not scrolled yet back at their place, which a script's scroll does not count as scrolling)
+  const switcherEl = document.querySelector("[data-case-scope-switch]");
+  for (let tries = 0, last = null; switcherEl && tries < 30; tries += 1) {
+    switcherEl.scrollIntoView({ block: "center", behavior: "instant" });
+    await new Promise((done) => setTimeout(done, 150));
+    const top = Math.round(switcherEl.getBoundingClientRect().top);
+    if (top === last) break;
+    last = top;
+  }
+  const cards = [...document.querySelectorAll("[data-case-item]")].filter((card) => !card.hidden && card.getBoundingClientRect().height > 0);
+  const switcher = document.querySelector("[data-case-scope-switch]");
+  const r = switcher && !switcher.closest("[hidden]") ? switcher.getBoundingClientRect() : null;
+  const counted = (document.getElementById("case-result-count")?.textContent ?? "").match(/\d+/gu) ?? [];
+  return {
+    total: document.querySelectorAll("[data-case-item]").length,
+    matched: Number(counted[counted.length - 1] ?? -1),
+    locales: [...new Set(cards.map((card) => card.getAttribute("data-case-locale")))],
+    switcher: r && r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null,
+  };
+}
+
+/** Wait for the search sheet to list results; the first result's address and the sheet's state. */
+async function searchResults() {
+  const dialog = document.querySelector("dialog.srch");
+  for (let i = 0; i < 50; i += 1) {
+    const first = dialog?.querySelector(".srch-list a");
+    if (first) return { open: dialog.open, count: dialog.querySelectorAll(".srch-list a").length, href: first.href };
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  return { open: Boolean(dialog?.open), count: 0, href: null };
 }
 
 async function openMenu() {
@@ -237,6 +274,42 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
           if (hash !== `#${id}` || top === null || Math.abs(top - pad) > 4) failures.push(`contents ${width}px ${home}#${id}: section top at ${top}px, expected ${pad}px (hash ${hash})`);
         }
       }
+    }
+    // The case library: the page's own language first, every case one click away.
+    await page.viewport(1440, 900);
+    for (const [path, locale] of [["/data/cases/", "en"], ["/zh-cn/data/cases/", "zh-CN"]]) {
+      await visit(origin + path, 1);
+      const first = await page.call(caseScope);
+      checks += 1;
+      if (first.locales.length !== 1 || first.locales[0] !== locale || first.matched * 2 !== first.total) failures.push(`case library ${path}: opened on ${first.locales.join(", ") || "no cards"} (${first.matched} of ${first.total}), expected ${locale} only`);
+      if (!first.switcher) { failures.push(`case library ${path}: no "show all" switch`); continue; }
+      await page.click(first.switcher.x, first.switcher.y);
+      await page.settled();
+      const all = await page.call(caseScope);
+      checks += 1;
+      if (all.matched !== all.total || all.locales.length !== 2) failures.push(`case library ${path}: "show all" matches ${all.matched} of ${all.total} (${all.locales.join(", ")})`);
+    }
+    // Search: a real click on the bar's button, typed words, Enter opens the first result.
+    for (const [width, path, words] of [[1440, "/blog/", "misconception"], [390, "/zh-cn/", "教学质量"]]) {
+      await page.viewport(width, 800);
+      await visit(origin + path, 1);
+      const button = await page.call(locate, "header.bar [data-search-open]", 0);
+      if (!button) { failures.push(`search ${width}px ${path}: no search button`); continue; }
+      await page.click(button.x, button.y);
+      await page.settled();
+      const focused = await page.evaluate("document.querySelector('dialog.srch')?.open === true && document.activeElement === document.querySelector('dialog.srch input')");
+      checks += 1;
+      if (!focused) { failures.push(`search ${width}px ${path}: the button did not open the search with the cursor in its box`); continue; }
+      await page.send("Input.insertText", { text: words });
+      const found = await page.call(searchResults);
+      checks += 1;
+      if (!found.href) { failures.push(`search ${width}px ${path}: "${words}" listed nothing`); continue; }
+      const landed = await page.navigation(async () => {
+        await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+        await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+      });
+      checks += 1;
+      if (landed !== found.href) failures.push(`search ${width}px ${path}: Enter opened ${landed}, expected ${found.href}`);
     }
     if (browser.failure) throw browser.failure;
   } catch (error) { errors.push(error); }

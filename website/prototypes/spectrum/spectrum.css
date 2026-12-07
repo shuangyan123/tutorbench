@@ -194,6 +194,40 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 @media (max-width: 720px) { .menu-grid { grid-template-columns: minmax(0, 1fr); } .menu-col a { font-size: 22px; } }
 @media (max-width: 400px) { .menu-btn { padding: 0 10px; gap: 7px; } .bar-end { gap: 6px; } .lang { padding: 0 9px; } .run-btn { padding: 0 10px 0 12px; } }
 
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+
+/* site search (search.js): a round button in the bar, and a sheet that drops from under it like the menu */
+.search-btn { width: 32px; height: 32px; flex: none; border-radius: 999px; border: 1px solid var(--hair-2); background: rgba(255, 255, 255, .4); display: inline-grid; place-items: center; color: var(--ink); cursor: pointer; padding: 0; }
+.search-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.search-btn[aria-expanded="true"] { background: rgba(255, 255, 255, .75); border-color: var(--ink); }
+.search-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.search-btn[hidden] { display: none; }
+.srch { position: fixed; inset: var(--bar-h) 0 auto; width: 100%; max-width: none; max-height: calc(100vh - var(--bar-h)); max-height: calc(100svh - var(--bar-h)); margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain;
+  border: 0; border-bottom: 1px solid var(--ink); background: #d5ddef; color: var(--ink); box-shadow: 0 40px 60px -40px rgba(14, 15, 20, .35); }
+.srch::backdrop { background: rgba(202, 214, 237, .55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.srch-sheet { padding-block: clamp(20px, 3vw, 36px) clamp(28px, 4vw, 48px); max-width: 980px; }
+.srch-label { display: block; margin: 0 0 6px; }
+.srch-row { display: flex; align-items: end; gap: 16px; border-bottom: 1px solid var(--ink); }
+.srch-row input { flex: 1; min-width: 0; height: auto; padding: 4px 0 10px; border: 0; background: none; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(28px, 3.4vw, 44px); line-height: 1.15; color: var(--ink); }
+.srch-row input::placeholder { color: var(--ink-3); font-style: italic; }
+:root[data-lang="zh"] .srch-row input::placeholder { font-style: normal; }
+.srch-row input:focus { outline: none; }
+.srch-row input { -webkit-appearance: none; appearance: none; border-radius: 0; }
+/* the sheet has its own Close; WebKit's clear button drew a heavy black cross */
+.srch-row input::-webkit-search-cancel-button, .srch-row input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+.srch-close { margin-bottom: 12px; height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--hair-2); background: rgba(255, 255, 255, .4); font: 500 12.5px/1 var(--f-ui); color: var(--ink); cursor: pointer; }
+.srch-close:focus-visible, .srch-list a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.srch-status { margin: 12px 0 0; color: var(--ink-3); }
+.srch-list { list-style: none; margin: 14px 0 0; padding: 0; }
+.srch-list a { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; overflow-wrap: anywhere; padding: 14px 0 15px; border-bottom: 1px solid var(--hair-2); color: var(--ink); }
+.srch-list li:first-child a { border-top: 1px solid var(--hair-2); }
+.srch-list b { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(21px, 2vw, 26px); line-height: 1.15; transition: transform .2s; }
+.srch-sec { color: var(--ink-3); }
+.srch-snip { font-family: var(--f-ui); font-size: 14px; line-height: 1.55; color: var(--ink-2); max-width: 70ch; }
+.srch-snip mark { background: none; color: var(--ink); box-shadow: inset 0 -0.42em rgba(255, 255, 255, .85); }
+@media (hover: hover) { .srch-list a:hover b { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .srch-list b { transition: none; } }
+
 /* ---------------------------------------------------------------- cover · the work */
 .hero { position: relative; height: 460vh; overflow: clip; }  /* the turn takes about three screens of scroll */
 

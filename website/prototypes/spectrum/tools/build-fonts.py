@@ -14,10 +14,15 @@ connection waited many seconds for any text. The site now serves the same famili
   shows. English pages show a little Chinese too (the language switch on every page, two lines on
   the cover), and one such character used to fetch the whole face: about 360 KB for the "中" of the
   switch. So the few Chinese characters of the English pages sit in a small "core" file, Latin and
-  punctuation in a "base" file, and the other Chinese characters in the large file. Only whole
-  characters that stand alone are moved out: letters and punctuation stay together in one file,
-  because kerning and the tightening of neighbouring Chinese punctuation ("）。") only work
+  punctuation in a "base" file, and the other Chinese characters in the files that follow. Only
+  whole characters that stand alone are moved out: letters and punctuation stay together in one
+  file, because kerning and the tightening of neighbouring Chinese punctuation ("）。") only work
   between glyphs of the same file.
+- Those other Chinese characters are cut into shards by how many pages use them, so a Chinese page
+  fetches about half of the face instead of all of it (the whole serif face was about 500 KB): one
+  file of the characters most pages share (the bar, menu and footer, common words), files of
+  about 40 characters in order of how often they appear, and one file per page for the characters
+  only that page uses. The build prints what a Chinese page fetches before and after.
 
 Run it again whenever pages gain new characters (tests/spectrum-site.test.ts fails until you do):
 
@@ -132,6 +137,69 @@ def english_text() -> str:
     return "".join(text)
 
 
+class ChineseText(EnglishText):
+    """What a page shows in Chinese: everything outside .en elements, and the Chinese text of its
+    attributes (alt, labels, the data-*-zh strings the scripts swap in)."""
+
+    ATTRS = ("alt", "title", "aria-label", "placeholder", "data-alt-zh", "data-aria-label-zh", "data-ph-zh", "data-zh", "data-tpl-zh")
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.VOID:
+            return
+        values = dict(attrs)
+        hides = tag in ("head", "style", "template") or "en" in (values.get("class") or "").split()
+        if not hides and not self.hidden:
+            self.text.extend(values[name] for name in self.ATTRS if values.get(name))
+        self.open.append((tag, hides))
+        self.hidden += hides
+
+
+def chinese_pages() -> dict:
+    """The stand-alone characters each page can show in Chinese, with the strings of its scripts."""
+    pages = {}
+    for path in sorted(glob.glob(os.path.join(PROTO, "**", "*.html"), recursive=True)):
+        rel = os.path.relpath(path, PROTO).replace(os.sep, "/")
+        if rel.split("/")[0] in ("render", "tools") or rel == "journal-sample.html":
+            continue
+        with open(path, encoding="utf8") as handle:
+            source = handle.read()
+        parser = ChineseText()
+        parser.feed(source)
+        text = "".join(parser.text)
+        for script in re.findall(r'<script src="([^"]+)"', source):
+            file = os.path.normpath(os.path.join(os.path.dirname(path), script))
+            if os.path.exists(file):
+                with open(file, encoding="utf8") as handle:
+                    text += handle.read()
+        pages[rel] = {ord(c) for c in text if stands_alone(ord(c))}
+    return pages
+
+
+SHARED_SHARE = 0.45   # a character on at least this share of the pages goes in the shared file
+SHARD = 40            # characters per frequency shard
+OWN_MIN = 12          # a page's own characters get a file of their own from this many on
+
+
+def shard(chars: set, pages: dict) -> list:
+    """Splits the Chinese characters into files: [shared, by frequency..., per page..., odd ones]."""
+    seen = {cp: tuple(sorted(name for name, used in pages.items() if cp in used)) for cp in chars}
+    shared = {cp for cp in chars if len(seen[cp]) >= SHARED_SHARE * len(pages)}
+    own = {cp for cp in chars if len(seen[cp]) == 1}
+    unseen = {cp for cp in chars if not seen[cp]}
+    middle = sorted(chars - shared - own - unseen, key=lambda cp: (-len(seen[cp]), seen[cp], cp))
+    files = [shared] + [set(middle[i:i + SHARD]) for i in range(0, len(middle), SHARD)]
+    odd = set(unseen)
+    for name in sorted(pages):
+        mine = pages[name] & own
+        if len(mine) >= OWN_MIN:
+            files.append(mine)
+        else:
+            odd |= mine
+    if odd:
+        files.append(odd)
+    return files
+
+
 def stands_alone(cp: int) -> bool:
     """True for a character the font never shapes together with its neighbours, so it can come from
     another file than they do: Chinese characters, and symbols and non-Latin letters below them."""
@@ -167,12 +235,17 @@ def ranges(codepoints) -> str:
     return ", ".join(f"U+{a:X}" if a == b else f"U+{a:X}-{b:X}" for a, b in out)
 
 
-def build_face(src: str, axes: dict, unicodes: set, dest: str) -> set:
+def build_face(src: str, axes: dict, unicodes: set, dest: str, layout: bool = True) -> set:
     font = TTFont(src)
     options = subset.Options()
-    options.layout_features = ["*"]  # keep ligatures, figures, small caps and the rest
-    options.name_IDs = ["*"]
-    options.name_languages = ["*"]
+    # keep ligatures, figures, small caps and the rest; a file of Chinese characters alone needs
+    # none (they are not shaped with their neighbours), and each feature would pull alternate
+    # glyphs (vertical, Japanese, Korean, traditional forms) into every one of the shards
+    options.layout_features = ["*"] if layout else []
+    # the Chinese shards keep only the basic English names: dozens of copies of every localized
+    # name would add a kilobyte to each file
+    options.name_IDs = ["*"] if layout else [0, 1, 2, 3, 4, 5, 6]
+    options.name_languages = ["*"] if layout else [0x409]
     options.notdef_outline = True
     options.drop_tables = []
     subsetter = subset.Subsetter(options)
@@ -186,6 +259,9 @@ def build_face(src: str, axes: dict, unicodes: set, dest: str) -> set:
 
 
 def main() -> None:
+    for old in glob.glob(os.path.join(OUT, "noto-*-sc-[0-9][0-9].woff2")):
+        os.remove(old)   # shards of an earlier build: the new cut may need fewer
+    pages = chinese_pages()
     used = {ord(c) for c in site_text() if ord(c) >= 0x20}
     cjk = {cp for cp in used if cp >= CJK_START}
     english = {ord(c) for c in english_text() if ord(c) >= 0x20}
@@ -216,22 +292,35 @@ def main() -> None:
         # Core: the Chinese characters the English pages show, and the symbols in English text that
         # some Latin face lacks (λ, →, ≠), which the browser also takes from the Chinese face.
         # Base: Latin, punctuation and everything else that is shaped together with its neighbours.
-        # The file without a suffix: the other Chinese characters.
+        # The file without a suffix and the numbered ones: the other Chinese characters (shard()).
         every_latin_face = set.intersection(*latin_covered)
         wanted = used | LATIN
         core_wanted = {cp for cp in english if stands_alone(cp) and (cp >= CJK_START or cp not in every_latin_face)}
         base_wanted = {cp for cp in wanted if cp not in core_wanted and not (cp >= CJK_START and stands_alone(cp))}
-        core = build_face(source(path), axes, core_wanted, os.path.join(OUT, name + "-core.woff2")) & core_wanted
+        core = build_face(source(path), axes, core_wanted, os.path.join(OUT, name + "-core.woff2"), layout=False) & core_wanted
         base = build_face(source(path), axes, base_wanted, os.path.join(OUT, name + "-base.woff2")) & base_wanted
-        rest = build_face(source(path), axes, wanted - core - base, os.path.join(OUT, name + ".woff2")) - core - base
+        files = shard(wanted - core - base, pages)
+        got, sizes = [], []
+        for index, chars in enumerate(files):
+            file = name if index == 0 else f"{name}-{index:02d}"
+            got.append(build_face(source(path), axes, chars, os.path.join(OUT, file + ".woff2"), layout=False) & chars)
+            sizes.append(os.path.getsize(os.path.join(OUT, file + ".woff2")))
+        rest = set().union(*got)
         missing = cjk - core - base - rest
         if missing:
             print(f"{family} has no glyph for: {''.join(chr(c) for c in sorted(missing))}", file=sys.stderr)
         rule(name + "-core", core)
         rule(name + "-base", base)
-        # the large file claims the rest of the CJK blocks, so a character added later without a
+        # the shared file claims the rest of the CJK blocks, so a character added later without a
         # rebuild falls back to the reader's system font in place instead of skipping the face
-        rule(name, (rest | CJK_BLOCKS) - core - base)
+        rule(name, (got[0] | CJK_BLOCKS) - core - base - set().union(*got[1:]))
+        for index, chars in enumerate(got[1:], 1):
+            rule(f"{name}-{index:02d}", chars)
+        fetched = sorted(sum(size for chars, size in zip(got, sizes) if chars & shown) for shown in pages.values())
+        print(f"{family}: a Chinese page fetches {fetched[len(fetched) // 2] // 1024} KiB of {sum(sizes) // 1024} KiB "
+              f"(median; quarter of pages under {fetched[len(fetched) // 4] // 1024}, at most {fetched[-1] // 1024}) in {len(files)} files", file=sys.stderr)
+        heavy = sorted(pages, key=lambda page: -sum(size for chars, size in zip(got, sizes) if chars & pages[page]))[:4]
+        print(f"{family}: heaviest pages {', '.join(heavy)}", file=sys.stderr)
     with open(os.path.join(PROTO, "fonts.css"), "w", encoding="utf8") as handle:
         handle.write("\n".join(rules) + "\n")
     # the Chinese characters the faces cover: tests/spectrum-site.test.ts checks every page against it
