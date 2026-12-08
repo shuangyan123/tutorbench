@@ -409,7 +409,12 @@
       sx.rotate(-8 * Math.PI / 180);
       sx.fillStyle = "rgba(52, 50, 82, .82)";
       sx.font = "500 6.4px " + mono;
-      var parts = pm.innerHTML.split(/<br\s*\/?>/i).map(function (s) { return s.replace(/<[^>]*>/g, ""); });
+      // the postmark's lines, as its line breaks divide them
+      var parts = [""];
+      Array.prototype.forEach.call(pm.childNodes, function (node) {
+        if (node.nodeName === "BR") parts.push("");
+        else parts[parts.length - 1] += node.textContent;
+      });
       parts.forEach(function (s, n) { spaced(sx, s, 0, (n - (parts.length - 1) / 2) * 7.68, 0.384, "center"); });
       sx.restore();
     }

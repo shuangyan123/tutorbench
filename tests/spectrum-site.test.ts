@@ -935,13 +935,22 @@ async function pagesIn(language: "en" | "zh"): Promise<[string, string][]> {
 }
 const isIndexed = (html: string): boolean => /<meta name="robots" content="index/u.test(html);
 const metaOf = (html: string, name: string): string | undefined =>
-  new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)">`, "u").exec(html)?.[1]?.replace(/&amp;/gu, "&").replace(/&quot;/gu, '"').replace(/&#39;/gu, "'");
+  new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)">`, "u").exec(html)?.[1]?.replace(/&quot;/gu, '"').replace(/&#39;/gu, "'").replace(/&amp;/gu, "&");
+/** Tags out, again until none is left (one pass can leave a tag made of the pieces around another). */
+const stripTags = (text: string, by: string): string => {
+  let out = text;
+  let before: string;
+  do {
+    before = out;
+    out = out.replace(/<[^>]*>/gu, by);
+  } while (out !== before);
+  return out;
+};
 /** The page's visible text in its own language: scripts, styles, tags and the other language's spans dropped. */
-const textOf = (html: string, language: "en" | "zh"): string => html
+const textOf = (html: string, language: "en" | "zh"): string => stripTags(html
   .replace(/<head>[\s\S]*?<\/head>/u, "")
   .replace(/<(script|style)\b[\s\S]*?<\/\1>/gu, "")
-  .replace(new RegExp(`<span class="${language === "en" ? "zh" : "en"}"[^>]*>[^<]*</span>`, "gu"), "")
-  .replace(/<[^>]+>/gu, " ");
+  .replace(new RegExp(`<span class="${language === "en" ? "zh" : "en"}"[^>]*>[^<]*</span>`, "gu"), ""), " ");
 
 test("no stylesheet forces capitals on every word, and every web font has a metric-matched stand-in", async () => {
   const css = (await readdir(spectrum)).filter((file) => file.endsWith(".css"));
@@ -1052,7 +1061,7 @@ test("every page asks to stay light, and the language button's name begins with 
       assert.match(html, /<meta name="color-scheme" content="only light">/u, file);
       const button = /<button class="lang"[^>]*aria-label="([^"]*)"[^>]*>([\s\S]*?)<\/button>/u.exec(html);
       if (button === null) continue;
-      const shown = (button[2] ?? "").replace(/<[^>]+>/gu, "").replace(/\s+/gu, "");
+      const shown = stripTags(button[2] ?? "", "").replace(/\s+/gu, "");
       assert.ok((button[1] ?? "").replace(/\s+/gu, "").startsWith(shown), `${file}: "${button[1]}" does not start with "${shown}"`);
     }
   }
