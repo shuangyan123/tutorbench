@@ -14,6 +14,8 @@ Contents: [Start here](#start-here) · [Architecture and integration](#architect
 New to TutorBench? Read these first.
 
 - [TutorBench Quickstart](quickstart.md)
+- [Agent instructions and task-specific reading](../AGENTS.md)
+- [Contributor and benchmark versioning guide](../CONTRIBUTING.md)
 - [TutorBench repository reference](repository-reference.md)
 - [Release and Public Delivery](release.md)
 - [TutorBench v0.1.0 — Developer Preview](releases/v0.1.0.md)
@@ -125,6 +127,7 @@ Knowledge maps and exam-system reviews, several in Chinese.
 Isolated research pilots and contracts. They do not change the canonical benchmark.
 
 - [TutorBench Research Promotion Policy v0.1](research-promotion-policy-v0.1.md)
+- [Teachometry Archive records and evidence history](../archive/README.md)
 - [Exact complete solution sets: absolute values, radicals and finite piecewise branches](research/abs-radical-piecewise-solution-sets-v0.1.md)
 - [Immutable third-party examination artifact identity — research v0.1](research/pinned-exam-artifact-identity-v0.1.md)
 - [Mathematical wrong-answer detection and supported-type coverage (research v0.1)](research/math-wrong-answer-detection-v0.1.md)

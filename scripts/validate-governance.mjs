@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 const repositoryRoot = resolve(fileURLToPath(new URL("../", import.meta.url)));
 
@@ -38,6 +38,36 @@ function assertCondition(condition, message) {
 
 async function readRepositoryFile(relativePath) {
   return readFile(join(repositoryRoot, relativePath), "utf8");
+}
+
+async function validateAgentEntryPoints() {
+  const routes = ["docs/README.md", ".agents/skills/tutor-benchmark-engineering/SKILL.md"];
+  const instructions = await readRepositoryFile("AGENTS.md");
+  for (const route of routes) {
+    assertCondition(instructions.includes("(" + route + ")"), "AGENTS.md is missing a link to " + route);
+  }
+
+  // 检查指令入口和现有回链。Charter 依赖 AGENTS.md 的隐私章节锚点。
+  const headingAnchors = new Set(
+    Array.from(instructions.matchAll(/^#{1,6} +(.+)$/gmu), ([, heading]) =>
+      heading.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/ +/gu, "-"),
+    ),
+  );
+  const sources = ["AGENTS.md", ...routes, "docs/research-promotion-policy-v0.1.md", "CHARTER.md", "CHARTER.zh-CN.md"];
+  for (const source of sources) {
+    const content = source === "AGENTS.md" ? instructions : await readRepositoryFile(source);
+    for (const [link, path, fragment] of content.matchAll(/\]\(([^()\s#]+\.md)(?:#([^()\s]+))?\)/gu)) {
+      if (/^(?:[a-z][a-z\d+.-]*:|\/)/iu.test(path)) {
+        continue;
+      }
+      const target = resolve(repositoryRoot, dirname(source), path);
+      const info = await stat(target).catch(() => undefined);
+      assertCondition(info?.isFile(), "Broken Markdown link in " + source + ": " + link);
+      if (fragment !== undefined && target === join(repositoryRoot, "AGENTS.md")) {
+        assertCondition(headingAnchors.has(fragment), "Broken AGENTS.md anchor in " + source + ": " + link);
+      }
+    }
+  }
 }
 
 async function main() {
@@ -100,12 +130,15 @@ async function main() {
     "(LICENSES/BRAND-POLICY.md)",
     "(CONTRIBUTING.md)",
     "(SECURITY.md)",
+    "(AGENTS.md)",
   ]) {
     assertCondition(readme.includes(link), `README is missing governance link ${link}.`);
   }
 
+  await validateAgentEntryPoints();
+
   console.log(
-    `Governance validation passed: ${requiredRepositoryFiles.length} repository files and ${requiredPackageFiles.length} package entries.`,
+    `Governance validation passed: ${requiredRepositoryFiles.length} repository files and ${requiredPackageFiles.length} package entries. Agent entry points validated.`,
   );
 }
 
