@@ -211,6 +211,21 @@ test("a figure's sharper copy holds twice the pixels of the file the record name
   }
 });
 
+test("every sharper copy on the site holds twice its picture's pixels, and the pages showing that picture offer it", async () => {
+  const assets = join(spectrumSource, "assets");
+  const sharp = (await readdir(assets, { recursive: true })).filter((name) => /-2x\.webp$/u.test(name)).map((name) => name.replaceAll("\\", "/"));
+  for (const name of ["about/press-2x.webp", "method/price-tag-2x.webp", "archive/cores-2x.webp"]) assert.ok(sharp.includes(name), name);
+  for (const name of sharp) {
+    const [w, h] = webpSize(await readFile(join(assets, name.replace(/-2x\.webp$/u, ".webp"))));
+    assert.deepEqual(webpSize(await readFile(join(assets, name))), [w * 2, h * 2], name);
+  }
+  const offered: readonly (readonly [string, string])[] = [["about/index.html", "about/press"], ["methodology/index.html", "method/price-tag"], ["archive/index.html", "archive/cores"]];
+  for (const [page, picture] of offered) {
+    const html = await readFile(join(spectrumSource, page), "utf8");
+    assert.match(html, new RegExp(`srcset="[^"]*${picture.replace("/", "\\/")}-2x\\.webp (2x|3200w)`, "u"), page);
+  }
+});
+
 test("a link pinned to a commit names a file that existed there, with the lines it cites", async (t) => {
   const pinned = archiveReferences(archive).filter((ref) => ref.kind === "repo" && ref.commit !== undefined);
   assert.ok(pinned.length > 0);
