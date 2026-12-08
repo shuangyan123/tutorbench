@@ -94,6 +94,11 @@
    round while each card moves out to its own place */
 .ax-pc { --lift: 0px; position: absolute; left: -133.2px; top: -94.5px; width: 266.4px; height: 189px; transform-style: preserve-3d; transform: rotateY(calc((var(--c) + (var(--i) - var(--c)) * var(--e)) * var(--step))) translateZ(calc(var(--r) * (.32 + .68 * var(--e)) + var(--lift) + var(--i) * .01px)) scale(var(--s)); transition: transform .45s cubic-bezier(.3, .7, .2, 1); }
 .ax-ring.measure .ax-pc { transition: none; }
+/* drawn as paper (archive-gl.js): the canvas under the cards shows them; the cards stay the links and
+   the focus ring. Stacked, each card sits its own thickness in front of the one before */
+.ax-gl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ax-ring.gl .ax-pc a::before, .ax-ring.gl .ax-pc-back { visibility: hidden; }
+.ax-ring.gl .ax-pc { transform: rotateY(calc((var(--c) + (var(--i) - var(--c)) * var(--e)) * var(--step))) translateZ(calc(var(--r) * (.32 + .68 * var(--e)) + var(--lift) + var(--i) * 1.5px * (1 - var(--e)) + var(--i) * .01px)) scale(var(--s)); }
 .ax-pc:hover { --lift: 14px; }
 .ax-pc.on { --lift: 34px; }
 .ax-pc a { position: absolute; inset: 0; display: block; transform-style: preserve-3d; color: #2a2d3b; -webkit-user-drag: none; user-select: none; }

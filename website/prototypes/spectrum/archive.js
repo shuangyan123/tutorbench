@@ -1,4 +1,4 @@
-/* global document, IntersectionObserver, location, URLSearchParams, window */
+/* global document, IntersectionObserver, location, URL, URLSearchParams, window */
 // The Archive's few controls (archive pages only): the postcard carousel and the strata on the home
 // page, the shelf filter on the open questions, the search and filters of the register, and
 // opening a question when a link points at it. Every page reads in full without this script: the
@@ -66,6 +66,7 @@
   document.addEventListener("langchange", hints);
 
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var thisScript = document.currentScript;
 
   // ------------------------------------------------------------ the carousel: the ring of postcards turns; the card in front is chosen
   var ring = document.querySelector(".ax-ring");
@@ -167,8 +168,9 @@
         if (b.bottom > bottom) bottom = b.bottom;
       });
       var pad = 16.56 * s + 16;   // the paper round the face, and room for a lifted card
-      ring.style.setProperty("--ring-h", Math.round(bottom - top + 2 * pad) + "px");
-      ring.style.setProperty("--dy", (dy - ((top + bottom) / 2 - mid)).toFixed(1) + "px");
+      var under = ring.classList.contains("gl") ? 28 : 0;   // and, drawn as paper, for the shadows on the ground
+      ring.style.setProperty("--ring-h", Math.round(bottom - top + 2 * pad + under) + "px");
+      ring.style.setProperty("--dy", (dy - ((top + bottom) / 2 - mid) - under / 2).toFixed(1) + "px");
       if (e) spin.style.setProperty("--e", e); else spin.style.removeProperty("--e");
       void ring.offsetHeight;
       ring.classList.remove("measure");
@@ -345,8 +347,18 @@
     window.setTimeout(tick, 2600);
     window.addEventListener("scroll", scrolled, { passive: true });
     window.addEventListener("resize", function () { size(); hold(); open(); });
+    ring.addEventListener("paper", function () { size(); hold(); open(); });
     if (tall.addEventListener) tall.addEventListener("change", function () { hold(); open(); });
     if (reduce.addEventListener) reduce.addEventListener("change", motion);
+
+    // where WebGL 2 works, archive-gl.js draws these same cards as paper, with light and shadow; the
+    // cards here stay the links, and stay in sight wherever it does not run (?gl=0 keeps them)
+    if (window.WebGL2RenderingContext && thisScript && thisScript.src && !/[?&]gl=0(&|$)/.test(location.search)) {
+      var paper = document.createElement("script");
+      paper.src = new URL("archive-gl.js", thisScript.src).href;
+      paper.async = true;
+      document.head.appendChild(paper);
+    }
   })();
 
   // ------------------------------------------------------------ the strata: each month has its own layer, level with it; the month at the middle of the screen is lit
