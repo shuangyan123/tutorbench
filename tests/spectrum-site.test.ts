@@ -936,20 +936,20 @@ async function pagesIn(language: "en" | "zh"): Promise<[string, string][]> {
 const isIndexed = (html: string): boolean => /<meta name="robots" content="index/u.test(html);
 const metaOf = (html: string, name: string): string | undefined =>
   new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)">`, "u").exec(html)?.[1]?.replace(/&quot;/gu, '"').replace(/&#39;/gu, "'").replace(/&amp;/gu, "&");
-/** Tags out, again until none is left (one pass can leave a tag made of the pieces around another). */
-const stripTags = (text: string, by: string): string => {
+/** A pattern replaced again until none is left (one pass can leave a match made of the pieces around another). */
+const removeAll = (text: string, pattern: RegExp, by: string): string => {
   let out = text;
   let before: string;
   do {
     before = out;
-    out = out.replace(/<[^>]*>/gu, by);
+    out = out.replace(pattern, by);
   } while (out !== before);
   return out;
 };
+const stripTags = (text: string, by: string): string => removeAll(text, /<[^>]*>/gu, by);
 /** The page's visible text in its own language: scripts, styles, tags and the other language's spans dropped. */
-const textOf = (html: string, language: "en" | "zh"): string => stripTags(html
-  .replace(/<head>[\s\S]*?<\/head>/u, "")
-  .replace(/<(script|style)\b[\s\S]*?<\/\1>/gu, "")
+const textOf = (html: string, language: "en" | "zh"): string => stripTags(removeAll(html
+  .replace(/<head>[\s\S]*?<\/head>/u, ""), /<(script|style)\b[\s\S]*?<\/\1\s*>/giu, "")
   .replace(new RegExp(`<span class="${language === "en" ? "zh" : "en"}"[^>]*>[^<]*</span>`, "gu"), ""), " ");
 
 test("no stylesheet forces capitals on every word, and every web font has a metric-matched stand-in", async () => {
