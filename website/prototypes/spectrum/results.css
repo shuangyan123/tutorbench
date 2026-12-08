@@ -53,11 +53,12 @@
 .rs-table-wrap { width: 100%; margin-top: 26px; border-top: 1px solid var(--ink); }
 .rs-table { width: 100%; min-width: 980px; border-collapse: collapse; font-family: var(--f-ui); font-size: 13.5px; }
 .rs-table caption { caption-side: bottom; text-align: left; padding-top: 10px; font-size: 12.5px; color: var(--ink-3); }
-.rs-table thead th { white-space: nowrap; text-align: left; vertical-align: bottom; padding: 14px 14px 10px 0; border-bottom: 1px solid var(--ink); font-family: var(--f-mono); font-weight: 500; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
-.rs-table thead th small { display: block; margin-top: 3px; letter-spacing: .04em; text-transform: none; color: var(--ink-3); }
+/* column names wrap onto two lines rather than shrink: 11 px is the smallest label on the site */
+.rs-table thead th { white-space: normal; text-wrap: balance; min-width: 5.5em; text-align: left; vertical-align: bottom; padding: 14px 14px 10px 0; border-bottom: 1px solid var(--ink); font-family: var(--f-mono); font-weight: 500; font-size: 11px; line-height: 1.35; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.rs-table thead th small { display: block; margin-top: 3px; font-size: 11px; white-space: nowrap; letter-spacing: .04em; text-transform: none; color: var(--ink-3); }
 .rs-table thead th[data-schema-field="overallTutorCapabilityScore"] { color: var(--lead); }
 .rs-table .rs-model { width: 18%; }
-.rs-ghost td { padding: 14px 14px 14px 0; border-bottom: 1px dashed var(--hair-2); font-family: var(--f-display); font-size: 22px; color: var(--ink-3); opacity: .7; }
+.rs-ghost td { padding: 14px 14px 14px 0; border-bottom: 1px dashed var(--hair-2); font-family: var(--f-display); font-size: 22px; color: var(--ink-3); opacity: .7; font-variant-numeric: lining-nums tabular-nums; }
 .rs-empty { padding: 26px 0 22px; display: grid; gap: 6px; max-width: 46em; }
 .rs-empty b { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(22px, 2vw, 28px); line-height: 1.2; color: var(--ink); }
 .rs-empty p { margin: 0; font-family: var(--f-text); font-size: 16px; line-height: 1.55; color: var(--ink-2); }
@@ -96,7 +97,7 @@
 .rs-scores > div + div { border-left: 1px solid var(--hair); }
 .rs-scores dt { display: grid; gap: 6px; justify-items: start; font-family: var(--f-ui); font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; hyphens: auto; }
 .rs-scores dt img { width: 26px; height: 26px; filter: drop-shadow(0 4px 5px rgba(14, 15, 20, .2)); }
-.rs-scores dd { margin: 0; font-family: var(--f-display); font-size: 34px; line-height: 1; color: var(--ink-3); }
+.rs-scores dd { margin: 0; font-family: var(--f-display); font-size: 34px; line-height: 1; color: var(--ink-3); font-variant-numeric: lining-nums tabular-nums; }
 .rs-overall { background: rgba(155, 18, 48, .06); padding-left: 0 !important; }
 .rs-overall dt { color: var(--lead); padding-left: 12px; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
 .rs-overall dd { padding-left: 12px; font-size: 48px; color: var(--lead); }
@@ -182,7 +183,7 @@
 .tr-stats { margin: 36px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--ink); }
 .tr-stats > div { display: grid; gap: 4px; align-content: start; padding: 18px 18px 6px 0; min-width: 0; }
 .tr-stats > div + div { padding-left: 18px; border-left: 1px solid var(--hair); }
-.tr-stats dd:not(.sub) { order: -1; margin: 0; font-family: var(--f-display); font-size: clamp(44px, 5vw, 72px); line-height: .9; color: var(--ink); }
+.tr-stats dd:not(.sub) { order: -1; margin: 0 0 6px; font-family: var(--f-display); font-size: clamp(44px, 5vw, 72px); line-height: .9; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }   /* lining figures: an old-style 5 or 7 drops onto the label */
 .tr-stats > div:last-child dd:not(.sub) { font-size: clamp(24px, 2.4vw, 34px); line-height: 1.1; color: var(--lead); }
 .tr-stats dt { font-family: var(--f-ui); font-size: 14px; color: var(--ink); }
 .tr-stats dd.sub { margin: 0; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); line-height: 1.5; }

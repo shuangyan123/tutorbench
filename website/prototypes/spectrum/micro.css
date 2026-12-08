@@ -103,6 +103,9 @@
 .mr-next a > svg { grid-column: 2; grid-row: 1; align-self: center; width: 18px; height: 18px; transition: transform .2s; }
 .mr-next a:hover b { color: var(--lead-deep); }
 @media (hover: hover) { .mr-next a:hover > svg { transform: translateX(4px); } }
+/* reduced motion: nothing slides */
+@media (prefers-reduced-motion: reduce) { .mr-opt, .mr-next a > svg { transform: none !important; transition: none !important; } }
+:root[data-motion="reduce"] .mr-opt, :root[data-motion="reduce"] .mr-next a > svg { transform: none !important; transition: none !important; }
 
 @media (max-width: 960px) {
   .mr-desk, .mr-result-in, .mr-boundary-in, .mr-next ul { grid-template-columns: 1fr; }

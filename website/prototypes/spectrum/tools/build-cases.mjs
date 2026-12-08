@@ -242,7 +242,7 @@ function detailPage(c, i) {
   </nav>
 </main>`;
   const title = `${humanize(c.metadata.topic)} — Teachometry`;
-  return frame({ prefix: "../../../", title, titleZh: title, description: F.formatCaseDescription(c.id, ti.learningObjective, "en"), body, current: "cases", css: ["journal.css", "cases.css"] });
+  return frame({ prefix: "../../../", title, titleZh: title, description: F.formatCaseDescription(ti.learningObjective, "en", loc(c)), body, current: "cases", css: ["journal.css", "cases.css"] });
 }
 
 // ---------------------------------------------------------------- the evidence matrix
@@ -255,7 +255,7 @@ function heatmapPage() {
     [String(benchmark.dataset.caseCount), "Public cases", null],
     [String(dims.length), "Evaluation dimensions", null],
   ];
-  const statNote = (i, n) => (n ? biE(n) : i === 2 ? bi(`${esc(benchmark.dataset.id)} dataset`, `${esc(benchmark.dataset.id)} ${esc(Zor("dataset", "数据集"))}`) : bi(esc(dims.map(humanize).join(" · ")), esc(dims.map((d) => Z(humanize(d))).join(" · "))));
+  const statNote = (i, n) => (n ? biE(n) : i === 2 ? bi(`<span class="nocase">${esc(benchmark.dataset.id)}</span> dataset`, `<span class="nocase">${esc(benchmark.dataset.id)}</span> ${esc(Zor("dataset", "数据集"))}`) : bi(esc(dims.map(humanize).join(" · ")), esc(dims.map((d) => Z(humanize(d))).join(" · "))));
   const visible = ALL.slice(0, 5), remaining = Math.max(0, benchmark.dataset.caseCount - visible.length);
   const cells = Array.from({ length: dims.length }, () => "<i></i>").join("");
   const body = `<main id="main">
@@ -354,7 +354,7 @@ function benchmarkPage() {
         <p class="essay-meta kicker"><span class="issue">${biE("The Teachometry benchmark")}</span><span class="rule" aria-hidden="true"></span><span class="nocase">${esc(`${c.datasetId}@${c.datasetVersion}`)}</span></p>
         <h1 class="essay-title">${bi("The benchmark,<br>made <em>observable.</em>", `${esc(Z("The benchmark,"))}${esc(Z("made"))}<br><em>${esc(Z("observable."))}</em>`)}</h1>
         ${biPE("p", "essay-dek", "Teachometry turns complex tutoring behavior into a structured, transparent benchmark. Explore authored cases, rubrics, and evaluation structure to understand how AI tutors diagnose, guide, adapt, and support learners in realistic scenarios.")}
-        <p class="cx-actions"><a class="cta cta-ink" href="cases/index.html">${biE("Browse Cases")} ${ARROW}</a><a class="cta cta-line" href="../methodology/index.html">${biE("Read the Methodology")}</a></p>
+        <p class="cx-actions"><a class="cta cta-ink" href="cases/index.html">${biE("Browse cases", Z("Browse Cases"))} ${ARROW}</a><a class="cta cta-line" href="../methodology/index.html">${biE("Read the methodology", Z("Read the Methodology"))}</a></p>
         <p class="bx-tags kicker">${["Open data", "Research-oriented", "Community-driven"].map((t) => `<span>${bi(esc(t), esc(Zor(t, ZH_GAP[t])))}</span>`).join("")}</p>
       </div>
       <aside class="bx-snap" aria-labelledby="snapshot-title">

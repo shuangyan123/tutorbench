@@ -498,13 +498,15 @@ test("the site search indexes every page a search engine may show, in each langu
     const index = JSON.parse(await page(`search-${language}.json`)) as { language: string; pages: { u: string; t: string; s: string; d: string; h: string[]; x: string }[] };
     assert.equal(index.language, language);
     const routes = new Set(index.pages.map((entry) => entry.u));
-    assert.ok(index.pages.length > 80, `${language}: ${index.pages.length} pages`);
+    assert.ok(index.pages.length > 55, `${language}: ${index.pages.length} pages`);
     for (const entry of index.pages) {
       assert.equal(entry.u.startsWith("zh-cn/"), language === "zh", entry.u);
       assert.ok(entry.t.length > 0 && entry.x.length > 0, entry.u);
       assert.doesNotMatch(entry.t, /— Teachometry$/u, entry.u);
+      // a case is found in its own language only: the copy under the other language's pages stays out
+      if (/\/data\/cases\/[^/]+\/$/u.test(`/${entry.u}`)) assert.equal(/-zh-cn\/$/iu.test(entry.u), language === "zh", entry.u);
     }
-    for (const route of ["", "blog/", "data/cases/fraction-misconception-001/", "charter/", "archive/"]) {
+    for (const route of ["", "blog/", language === "zh" ? "data/cases/fraction-misconception-001-zh-CN/" : "data/cases/fraction-misconception-001/", "charter/", "archive/"]) {
       assert.ok(routes.has(language === "zh" ? `zh-cn/${route}` : route), `${language}: ${route}`);
     }
     assert.ok(!routes.has(language === "zh" ? "zh-cn/models/profile/" : "models/profile/"), "noindex pages stay out");
@@ -849,7 +851,7 @@ test("each indexed case page has a title of its own: the topic and the learner's
     assert.ok(!titles.has(title), `${url} repeats the title of ${titles.get(title)}: ${title}`);
     titles.set(title, url);
   }
-  assert.equal(titles.get("Linear Equations · Stuck Without Attempt — Teachometry"), `${SITE_URL}/data/cases/hint-only-linear-equation-001/`);
+  assert.equal(titles.get("Linear equations · Stuck, no attempt yet — Teachometry"), `${SITE_URL}/data/cases/hint-only-linear-equation-001/`);
   assert.equal(titles.get("一元一次方程 · 未尝试便卡住 — Teachometry"), `${SITE_URL}/zh-cn/data/cases/hint-only-linear-equation-001-zh-CN/`);
 });
 

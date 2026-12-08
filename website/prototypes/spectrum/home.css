@@ -200,7 +200,8 @@
 :root[data-lang="zh"] .gap em, :root[data-lang="zh"] .tag { font-family: var(--f-ui); text-transform: none; font-size: 12px; letter-spacing: .04em; }
 .tag { border-style: solid; }
 .tag::before { content: "← "; }
-[data-fig2][data-active="0"] .proof-scale li[data-band="0"], [data-fig2][data-active="1"] .proof-scale li[data-band="1"], [data-fig2][data-active="2"] .proof-scale li[data-band="2"], [data-fig2][data-active="3"] .proof-scale li[data-band="3"], [data-fig2][data-active="4"] .proof-scale li[data-band="4"] { opacity: 1; }
+[data-fig2][data-active="0"] .proof-scale li[data-band="0"] i, [data-fig2][data-active="1"] .proof-scale li[data-band="1"] i, [data-fig2][data-active="2"] .proof-scale li[data-band="2"] i, [data-fig2][data-active="3"] .proof-scale li[data-band="3"] i, [data-fig2][data-active="4"] .proof-scale li[data-band="4"] i { opacity: 1; transform: none; }
+[data-fig2][data-active="0"] .proof-scale li[data-band="0"] b, [data-fig2][data-active="1"] .proof-scale li[data-band="1"] b, [data-fig2][data-active="2"] .proof-scale li[data-band="2"] b, [data-fig2][data-active="3"] .proof-scale li[data-band="3"] b, [data-fig2][data-active="4"] .proof-scale li[data-band="4"] b { color: var(--ink); }
 [data-fig2][data-active="0"] .m[data-b="0"] { color: var(--ink); background-size: 100% 100%; }
 [data-fig2][data-active="0"] .gap[data-b="0"], [data-fig2][data-active="0"] .tag[data-b="0"], [data-fig2][data-active="0"] .fix[data-b="0"] { display: inline-flex; }
 [data-fig2][data-active="1"] .m[data-b="1"] { color: var(--ink); background-size: 100% 100%; }
@@ -216,7 +217,7 @@
 .proof-key u { text-decoration: none; background: linear-gradient(transparent 60%, rgba(14, 15, 20, .14) 60%); color: var(--ink-2); }
 .proof-key b { font: 400 16px/1 var(--f-text); color: var(--ink-2); }
 [data-disp][data-mode="static"] .m { background-size: 100% 100%; }
-[data-disp][data-mode="static"] .proof-scale li { opacity: 1; }
+[data-disp][data-mode="static"] .proof-scale li i { opacity: 1; transform: none; }
 [data-disp][data-mode="static"] .strike { text-decoration-color: var(--c0); }
 [data-disp][data-mode="static"] .fix, [data-disp][data-mode="static"] .tag { display: inline-flex; }
 .disp-grid > * { min-width: 0; }

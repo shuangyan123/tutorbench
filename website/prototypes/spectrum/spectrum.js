@@ -13,6 +13,7 @@
      Some preview hosts carry the previous page's scroll position across a link. A new page starts at
      the top; a #anchor and the back/forward buttons keep their own position. */
   var PLACE = "teachometry-place";   // where the reader was when they switched language
+  var RELOAD = "teachometry-reload"; // where the reader was when the page last went away
   // the reader's place, as the last marked heading or figure above the reading line and how far it
   // is from there to the next one, so the other language (whose text runs longer or shorter) opens
   // at the same place
@@ -58,6 +59,18 @@
     var place = null;
     try { place = JSON.parse(window.sessionStorage.getItem(PLACE) || "null"); window.sessionStorage.removeItem(PLACE); } catch { /* storage is optional */ }
     if (place && place.path !== location.pathname) place = null;
+    // A reload keeps the reader where they were: their place is noted as the page goes away and
+    // found again by heading, as after a language switch (the home page's sections below the cover
+    // are laid out lazily, so a bare scroll position would land somewhere else).
+    var reload = !!(nav && nav.type === "reload");
+    if (reload && !place) {
+      try { place = JSON.parse(window.sessionStorage.getItem(RELOAD) || "null"); } catch { /* storage is optional */ }
+      if (place && place.path !== location.pathname) place = null;
+    }
+    window.addEventListener("pagehide", function () {
+      var at = readerPlace(); at.path = location.pathname;
+      try { window.sessionStorage.setItem(RELOAD, JSON.stringify(at)); } catch { /* storage is optional */ }
+    });
     if (place || (location.hash && location.hash.length > 1)) layOutAll();
     if (nav && nav.type === "back_forward") return;
     var touched = false;   // once the reader scrolls, leave the page where they put it
@@ -73,9 +86,9 @@
       if (!location.hash || location.hash.length < 2) return null;
       try { return document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { return null; }
     }
-    var anchored = !!(location.hash && location.hash.length > 1);
+    var anchored = !!(location.hash && location.hash.length > 1) && !(reload && place);
     function toTop() {
-      if (touched || (location.hash && location.hash.length > 1)) return;
+      if (touched || anchored) return;
       jump(function () {
         window.scrollTo(0, place ? placeY(place) : 0);
         // when the host page scrolls instead of this frame, bring the frame's top into view as well
@@ -176,20 +189,26 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(all);
   })();
 
-  /* ------------------------------------------------------------ 0c a missing page under /zh-cn/
-     The 404 page answers at any address. Under /zh-cn/ it answers in Chinese (the head script),
-     and its links lead on to the Chinese pages. */
+  /* ------------------------------------------------------------ 0c the missing page's links
+     The 404 page answers at any address, in Chinese under /zh-cn/ or for a reader who reads Chinese
+     (the head script), and its links lead on to the pages in the language it is shown in. */
   (function () {
-    if (root.hasAttribute("data-route-lang") || lang() !== "zh") return;
-    var at = /^(.*?)\/zh-cn(\/|$)/.exec(location.pathname);
-    if (!at) return;
-    var base = at[1];   // the site's base path: "" at the domain root
-    Array.prototype.forEach.call(document.querySelectorAll("a[href]"), function (a) {
-      if (a.origin !== location.origin || a.pathname.indexOf(base + "/") !== 0) return;
-      var rest = a.pathname.slice(base.length);
-      if (/^\/zh-cn(\/|$)/.test(rest) || /\.[a-z0-9]+$/i.test(rest)) return;   // already Chinese, or a file
-      a.pathname = base + "/zh-cn" + rest;
-    });
+    if (root.hasAttribute("data-route-lang")) return;
+    // the site's base path, from the manifest every page links at the site root: "" at the domain root
+    var m = document.querySelector('link[rel="manifest"]');
+    var base = m ? new URL(".", m.href).pathname.replace(/\/$/, "") : "";
+    function relink() {
+      var zh = lang() === "zh";
+      Array.prototype.forEach.call(document.querySelectorAll("a[href]"), function (a) {
+        if (a.origin !== location.origin || a.pathname.indexOf(base + "/") !== 0 || a.hash && a.pathname === location.pathname) return;
+        var rest = a.pathname.slice(base.length);
+        if (/\.[a-z0-9]+$/i.test(rest)) return;   // a file
+        var plain = rest.replace(/^\/zh-cn(?=\/|$)/, "") || "/";
+        a.pathname = base + (zh ? "/zh-cn" + plain : plain);
+      });
+    }
+    relink();
+    document.addEventListener("langchange", relink);
   })();
 
   /* ------------------------------------------------------------ 1 language */
@@ -287,13 +306,15 @@
     conceptual_misconception: ["Conceptual misconception", "概念误解"], procedural_error: ["Procedural error", "步骤错误"],
     overconfident_incorrect: ["Overconfident, incorrect", "自信但有错"], partial_understanding: ["Partial understanding", "部分理解"],
     novice: ["Novice", "初学"], stuck_without_attempt: ["Stuck, no attempt yet", "卡住，尚未尝试"],
-    uncertain_but_correct: ["Correct but unsure", "做对了但不确定"], correct_answer_wrong_reasoning: ["Right answer, wrong reasoning", "答案对，推理错"]
+    uncertain_but_correct: ["Correct but unsure", "做对了但不确定"], correct_answer_wrong_reasoning: ["Correct answer, wrong reasoning", "答案对，推理错"]
   };
   var T = {
     all: ["All", "全部"], state: ["Learner state", "学生状态"], no: ["Plate", "图版"],
     count: function (n, total) { return lang() === "zh" ? ("显示 " + n + " / " + total + " 个情境 · 每个都有中英两版，共 48 个案例") : ("Showing " + n + " of " + total + " situations · each in English and Chinese, 48 cases"); }
   };
   function L(pair) { return pair ? pair[lang() === "zh" ? 1 : 0] : ""; }
+  /* a topic as a title in sentence case ("multiplication as groups" → "Multiplication as groups"); Chinese has no case */
+  function topic(t) { t = String(t); return t.charAt(0).toUpperCase() + t.slice(1); }
   var shelf = document.querySelector("[data-shelf]");
   var filters = document.querySelector("[data-filters]");
   var countEl = document.querySelector("[data-shelf-count]");
@@ -318,7 +339,7 @@
       var idx = all.indexOf(s) + 1;
       return '<li class="spec">' +
         '<p class="spec-meta"><span class="no">' + L(T.no) + " " + String(idx).padStart(2, "0") + "</span><span>" + esc(L(SUBJ[s.subject])) + " · " + esc(L(LEVEL[s.level]) || s.level) + "</span></p>" +
-        "<h3>" + esc(v.topic) + "</h3>" +
+        "<h3>" + esc(topic(v.topic)) + "</h3>" +
         '<blockquote lang="' + (lk === "zh" ? "zh-CN" : "en") + '">' + esc(v.msg) + "</blockquote>" +
         '<p class="spec-state">' + esc(L(T.state)) + " · <b>" + esc(L(STATE[s.state]) || s.state) + "</b></p>" +
         sigBlock(s) +
@@ -378,7 +399,7 @@
     var body = rows.map(function (r) {
       var s = r.s, v = s[lk] || s.en, sub = "";
       if (s.subject !== last) { last = s.subject; sub = '<li class="a-sub" aria-hidden="true">' + esc(L(SUBJ[s.subject])) + "</li>"; }
-      return sub + '<li class="a-row"><span class="a-lab"><span class="a-no">' + String(r.i + 1).padStart(2, "0") + '</span><span class="a-t">' + esc(v.topic) + "</span></span>" +
+      return sub + '<li class="a-row"><span class="a-lab"><span class="a-no">' + String(r.i + 1).padStart(2, "0") + '</span><span class="a-t">' + esc(topic(v.topic)) + "</span></span>" +
         '<span class="a-sig" role="img" aria-label="' + esc((zh ? "图版 " : "Plate ") + (r.i + 1) + "：" + capList(s.caps)) + '">' + SIG.svg(s.caps, { h: 16 }) + "</span></li>";
     }).join("");
     var sum = '<li class="a-row a-sum"><span class="a-lab"><span class="a-no">Σ</span><span class="a-t">' + (zh ? "全部 48 个案例" : "All 48 cases") + "</span></span>" +
@@ -597,13 +618,21 @@
   // 7e an essay's section headings offer their own link: "#" copies it
   (function () {
     var heads = document.querySelectorAll("article.essay-text h2[id]");
+    var made = [];
+    // the link's name says which section it copies: "Copy the link to “Why does learning change the brain?”"
+    function name(h) {
+      var zh = lang() === "zh", own = h.querySelector(zh ? ".zh" : ".en"), text = (own || h).textContent.replace(/[#✓]\s*$/, "").trim();
+      return zh ? "复制本节链接：" + text : "Copy the link to “" + text + "”";
+    }
     Array.prototype.forEach.call(heads, function (h) {
-      var title = h.lastElementChild || h;
+      // the title's own words, not a language half of the heading (the link would hide with it)
+      var title = h.lastElementChild;
+      if (!title || title.classList.contains("en") || title.classList.contains("zh")) title = h;
       var a = document.createElement("a");
       a.className = "h-link";
       a.href = "#" + h.id;
       a.textContent = "#";
-      a.setAttribute("aria-label", zhPage() ? "复制本节链接" : "Copy the link to this section");
+      made.push([a, h]);
       a.addEventListener("click", function (e) {
         e.preventDefault();
         try { history.replaceState(null, "", "#" + h.id); } catch { /* the address bar is optional */ }
@@ -614,6 +643,9 @@
       title.appendChild(document.createTextNode(" "));
       title.appendChild(a);
     });
+    function names() { made.forEach(function (m) { m[0].setAttribute("aria-label", name(m[1])); }); }
+    names();
+    document.addEventListener("langchange", names);
   })();
 
   // 7f "/" goes to the page's search box (the case library, the docs), as on most sites with one

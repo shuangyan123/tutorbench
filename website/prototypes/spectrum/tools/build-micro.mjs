@@ -30,7 +30,7 @@ function page() {
   <header class="essay-head mr-head">
     <div class="wrap essay-grid">
       <div>
-        <p class="essay-meta kicker"><span class="issue">${biE("Micro-Review")}</span><span class="rule" aria-hidden="true"></span><span>${bi("≈ 60 s", "约 60 秒")}</span></p>
+        <p class="essay-meta kicker"><span class="issue">${biE("Micro-Review")}</span><span class="rule" aria-hidden="true"></span><span class="nocase">${bi("≈ 60 s", "约 60 秒")}</span></p>
         <h1 class="essay-title">${bi("Would this help a student <em>learn?</em>", "这样的回复，能帮助学生<em>学习</em>吗？")}</h1>
         ${biPE("p", "essay-dek", "One conversation. One judgment. About 60 seconds.")}
         <p class="mr-meta">${biE("No account. No installation. No personal details.")}</p>
@@ -110,7 +110,7 @@ function page() {
     <h2 id="micro-review-next-title" class="mr-h2">${biE("Where to go next")}</h2>
     <ul>
       <li><a href="../index.html#reproduce" data-micro-review-run-link><b>${biE("Run a real evaluation with TutorBench")}</b>${biPE("span", "", "Evaluate your own AI Tutor on your machine. Requires the repository and Node.js.")}${ARROW}</a></li>
-      <li><a href="../methodology/index.html" data-micro-review-methodology-link><b>${biE("Read the Methodology")}</b>${biPE("span", "", "How formal TutorBench evaluations are designed and scored.")}${ARROW}</a></li>
+      <li><a href="../methodology/index.html" data-micro-review-methodology-link><b>${biE("Read the methodology", Z("Read the Methodology"))}</b>${biPE("span", "", "How formal TutorBench evaluations are designed and scored.")}${ARROW}</a></li>
     </ul>
   </nav>
 </main>`;

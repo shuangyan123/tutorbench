@@ -1,4 +1,4 @@
-/* global document, IntersectionObserver, location, window */
+/* global document, IntersectionObserver, location, URLSearchParams, window */
 // The Archive's few controls (archive pages only): the postcard carousel and the strata on the home
 // page, the shelf filter on the open questions, the search and filters of the register, and
 // opening a question when a link points at it. Every page reads in full without this script: the
@@ -363,17 +363,33 @@
     at(0);
   })();
 
-  // ------------------------------------------------------------ open questions: filter by shelf
-  var shelfButtons = document.querySelectorAll(".ax-filter button[data-shelf]");
-  Array.prototype.forEach.call(shelfButtons, function (button) {
-    button.addEventListener("click", function () {
-      var shelf = button.getAttribute("data-shelf");
-      Array.prototype.forEach.call(shelfButtons, function (other) { other.setAttribute("aria-pressed", other === button ? "true" : "false"); });
-      Array.prototype.forEach.call(document.querySelectorAll(".ax-q"), function (entry) {
-        entry.hidden = shelf !== "" && (" " + entry.getAttribute("data-shelves") + " ").indexOf(" " + shelf + " ") < 0;
-      });
+  // the address keeps a page's filters, so a reload or a shared link shows the same list (defaults stay out of it)
+  function keepInAddress(values) {
+    if (!window.history || !window.history.replaceState) return;
+    var params = new URLSearchParams(location.search);
+    Object.keys(values).forEach(function (key) { if (values[key]) params.set(key, values[key]); else params.delete(key); });
+    var query = params.toString();
+    window.history.replaceState(window.history.state, "", location.pathname + (query ? "?" + query : "") + location.hash);
+  }
+  var asked = new URLSearchParams(location.search);
+
+  // ------------------------------------------------------------ open questions: filter by shelf; the count says how many are shown
+  var shelfButtons = Array.prototype.slice.call(document.querySelectorAll(".ax-filter button[data-shelf]"));
+  var questionCounts = document.querySelectorAll("[data-qn]");
+  function showShelf(shelf) {
+    var shown = 0;
+    shelfButtons.forEach(function (other) { other.setAttribute("aria-pressed", other.getAttribute("data-shelf") === shelf ? "true" : "false"); });
+    Array.prototype.forEach.call(document.querySelectorAll(".ax-q"), function (entry) {
+      entry.hidden = shelf !== "" && (" " + entry.getAttribute("data-shelves") + " ").indexOf(" " + shelf + " ") < 0;
+      if (!entry.hidden) shown += 1;
     });
+    Array.prototype.forEach.call(questionCounts, function (n) { n.textContent = String(shown); });
+    keepInAddress({ shelf: shelf });
+  }
+  shelfButtons.forEach(function (button) {
+    button.addEventListener("click", function () { showShelf(button.getAttribute("data-shelf")); });
   });
+  if (shelfButtons.length && asked.get("shelf") && shelfButtons.some(function (b) { return b.getAttribute("data-shelf") === asked.get("shelf"); })) showShelf(asked.get("shelf"));
 
   // ------------------------------------------------------------ the register: search, type, shelf, order
   var table = document.querySelector(".b-reg");
@@ -416,6 +432,7 @@
     });
     Array.prototype.forEach.call(counts, function (n) { n.textContent = String(shown); });
     if (none) none.hidden = shown > 0;
+    keepInAddress({ q: search.value.trim(), type: type.value, shelf: shelf.value, order: order.value === "type" ? "" : order.value });
   }
   rows.forEach(function (row, i) { row.setAttribute("data-i", String(i)); });
   [search, type, shelf, order].forEach(function (control) {
@@ -433,5 +450,21 @@
   }
   words();
   document.addEventListener("langchange", words);
+  // a filter in the address (a reload, a shared link) is set before the first run; an unknown value is ignored
+  function choose(select, value) { if (value && Array.prototype.some.call(select.options, function (o) { return o.value === value; })) select.value = value; }
+  if (asked.get("q")) search.value = asked.get("q");
+  choose(type, asked.get("type"));
+  choose(shelf, asked.get("shelf"));
+  choose(order, asked.get("order"));
   if (search.value || type.value || shelf.value || order.value !== "type") run();
+
+  // the toolbar stays on screen while the list scrolls under it: a row reached with Tab stops below it, not behind it
+  var tools = document.querySelector(".b-tools");
+  function toolsHeight() {
+    var held = tools && window.getComputedStyle(tools).position === "sticky";
+    root.style.setProperty("--tools-h", held ? tools.offsetHeight + "px" : "0px");
+  }
+  toolsHeight();
+  window.addEventListener("resize", toolsHeight);
+  document.addEventListener("langchange", toolsHeight);
 })();

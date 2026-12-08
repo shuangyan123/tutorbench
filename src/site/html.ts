@@ -493,17 +493,26 @@ export function renderUiText(key: SiteUiTextKey, locale: SiteLocale): string {
   )}</span>`;
 }
 
-/** Words English title case keeps in lower case unless they open the title. */
-const TITLE_SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into", "nor", "of", "on", "or", "per", "the", "to", "via", "vs", "with"]);
+/** Identifiers whose plain reading needs punctuation the identifier cannot carry. */
+const ENGLISH_LABELS: Readonly<Record<string, string>> = {
+  correct_answer_wrong_reasoning: "Correct answer, wrong reasoning",
+  overconfident_incorrect: "Overconfident, incorrect",
+  stuck_without_attempt: "Stuck, no attempt yet",
+  uncertain_but_correct: "Correct but unsure",
+};
 
-/** An identifier as a title: "history_or_social_studies" → "History or Social Studies", "answer_non_disclosure" → "Answer Non-Disclosure". */
+/**
+ * An identifier or a topic as a label, in sentence case like every other label on the site:
+ * "history_or_social_studies" → "History or social studies", "answer_non_disclosure" → "Answer non-disclosure",
+ * "subject-verb agreement" → "Subject-verb agreement" (hyphens inside written words stay; a slug's become spaces).
+ */
 export function humanize(value: string): string {
-  return value
-    .replaceAll("_", " ")
-    .replaceAll("-", " ")
-    .replace(/\bnon (?=\w)/giu, (prefix) => `${prefix.slice(0, 3)}-`)
-    .replace(/\b\w+/gu, (word, offset: number) =>
-      offset > 0 && TITLE_SMALL_WORDS.has(word.toLowerCase()) ? word.toLowerCase() : word.charAt(0).toUpperCase() + word.slice(1));
+  const fixed = ENGLISH_LABELS[value];
+  if (fixed !== undefined) return fixed;
+  const spaced = value.replaceAll("_", " ");
+  const words = /\s/u.test(value) ? spaced : spaced.replaceAll("-", " ");
+  const text = words.replace(/\bnon (?=\w)/giu, (prefix) => `${prefix.slice(0, 3)}-`);
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function formatDifficulty(value: TutorEvalPublicCase["metadata"]["difficulty"]): string {

@@ -8,6 +8,11 @@ import process from "node:process";
 import { join } from "node:path";
 import { PROTO, REPO, esc, Z, bi, biE, biP, frame } from "./site-kit.mjs";
 
+
+/** a source in both languages; a Chinese listing that keeps the English title (a paper, a book) is marked English, so it is read and broken as English */
+const HAN = /[\u3400-\u9fff]/u;
+const sourcePair = (src) => (HAN.test(src.zh) ? bi(esc(src.en), esc(src.zh)) : `<span class="en">${esc(src.en)}</span><span class="zh" lang="en">${esc(src.zh)}</span>`);
+
 const { BLOG_POSTS: SITE_POSTS, articleHeadingId } = await import(join(REPO, "dist/src/site/pages/blog.js"));
 const { LEARNING_ACCESS_ESSAY: LA } = await import(join(REPO, "dist/src/cli/learning-access-essay.js"));
 const { ARROGANCE_ESSAY: AR } = await import(join(REPO, "dist/src/cli/arrogance-essay.js"));
@@ -549,7 +554,7 @@ const biH = (en) => bi(esc(en), zhHead(en));
 function sources(list) {
   return `<section class="sources" aria-labelledby="sources">
           <h2 id="sources" class="src-h">${biE("Sources and further reading", "资料来源与延伸阅读")}</h2>
-          <ol class="notes-list">${list.map((src, i) => `<li id="source-${i + 1}"><span><a href="${esc(src.url)}" rel="noopener">${bi(esc(src.en), esc(src.zh))}</a></span></li>`).join("")}</ol>
+          <ol class="notes-list">${list.map((src, i) => `<li id="source-${i + 1}"><span><a href="${esc(src.url)}" rel="noopener">${sourcePair(src)}</a></span></li>`).join("")}</ol>
         </section>`;
 }
 function steps(prog) {
@@ -627,7 +632,7 @@ function essayPage(p, idx) {
         <h1 class="essay-title">${biH(p.title)}</h1>
         ${biP("p", "essay-dek", esc(p.excerpt), esc(Z(p.excerpt)))}
         <div class="essay-by">
-          <p class="essay-byline kicker"><span>Teachometry</span><span>${bi(`${p.sections.length} sections · about ${rt.en} min`, `${p.sections.length} 节 · 约 ${rt.zh} 分钟`)}</span></p>
+          <p class="essay-byline kicker"><span>Teachometry</span><span>${bi(`${p.sections.length} sections · <span class="nw">about ${rt.en} min</span>`, `${p.sections.length} 节 · <span class="nw">约 ${rt.zh} 分钟</span>`)}</span></p>
           ${shareControl()}
         </div>
       </div>
@@ -689,7 +694,7 @@ function contentsPage() {
           <span class="jx-no" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
           <img src="../assets/journal/${c.img}" srcset="../assets/journal/${thumb(c.img)} 440w, ../assets/journal/${c.img} 900w" sizes="${feature ? "(max-width: 620px) min(420px, 100vw), 380px" : "(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw"}" alt="" width="900" height="1100"${feature ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}>
           <span class="jx-copy">
-            <span class="kicker">${biE(q.category)} · <time datetime="${DATE_ISO[q.publishedDate]}">${biE(q.publishedDate)}</time> · ${bi(`about ${rt.en} min`, `约 ${rt.zh} 分钟`)}</span>
+            <span class="kicker">${biE(q.category)} · <time datetime="${DATE_ISO[q.publishedDate]}">${biE(q.publishedDate)}</time> · <span class="nw">${bi(`about ${rt.en} min`, `约 ${rt.zh} 分钟`)}</span></span>
             <span class="jx-title">${biE(q.title)}</span>
             <span class="jx-ex">${biE(q.excerpt)}</span>
             <span class="jx-read">${biE("Read the essay")} <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>

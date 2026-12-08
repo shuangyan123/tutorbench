@@ -415,7 +415,8 @@ export interface SearchRecord {
   readonly t: string;
   readonly s: string;
   readonly d: string;
-  readonly h: readonly string[];
+  /** Headings: the text, or [text, id] when the heading can be linked to. */
+  readonly h: readonly (string | readonly [string, string])[];
   readonly x: string;
 }
 export const SEARCH_FILE = (language: "en" | "zh"): string => `search-${language}.json`;
@@ -477,6 +478,9 @@ export function searchRecord(html: string, output: string): SearchRecord | undef
   if (/<meta name="robots" content="[^"]*noindex/u.test(html)) return undefined;
   const zh = output.startsWith(ZH_PREFIX);
   const route = cleanPage(zh ? output.slice(ZH_PREFIX.length) : output);
+  // a case page is listed in its own language only (the copies under the other language's shell stay out)
+  const caseRoute = /^data\/cases\/([^/]+)\/$/u.exec(route);
+  if (caseRoute !== null && /-zh-cn$/iu.test(caseRoute[1] ?? "") !== zh) return undefined;
   const section = SEARCH_SECTIONS.find(([pattern]) => pattern.test(route));
   const main = dropNonText(/<main\b[^>]*>([\s\S]*?)<\/main>/u.exec(html)?.[1] ?? "");
   const title = plainText(/<title>([\s\S]*?)<\/title>/u.exec(html)?.[1] ?? "").replace(/\s+—\s+Teachometry$/u, "");
@@ -485,7 +489,15 @@ export function searchRecord(html: string, output: string): SearchRecord | undef
     t: title,
     s: section === undefined ? "Teachometry" : zh ? section[2] : section[1],
     d: plainText(/<meta name="description" content="([^"]*)"/u.exec(html)?.[1] ?? ""),
-    h: [...main.matchAll(/<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/giu)].map((match) => plainText(match[2] ?? "")).filter((text) => text.length > 0).slice(0, 30),
+    h: [...main.matchAll(/<h([1-3])\b([^>]*)>([\s\S]*?)<\/h\1>/giu)]
+      .map((match): string | readonly [string, string] => {
+        const text = plainText(match[3] ?? "");
+        // a section heading (h2, h3) with an id can be linked to; the page title needs no anchor
+        const id = match[1] === "1" ? undefined : /\bid="([^"]+)"/u.exec(match[2] ?? "")?.[1];
+        return id === undefined ? text : [text, id];
+      })
+      .filter((heading) => (typeof heading === "string" ? heading : heading[0]).length > 0)
+      .slice(0, 30),
     x: plainText(main).slice(0, SEARCH_TEXT_MAX),
   };
 }
@@ -511,7 +523,11 @@ function renderPage(html: string, context: PageContext, head: string): string {
   // the 404 page answers in either language at one address, so it keeps both
   const body = context.absolute ? html : keepLanguage(html, language, context.source);
   const page = rewriteUrls(
-    body.replace(/<html lang="en" data-lang="en">/u, root).replace(metadata, () => withAlternateLocale(head)),
+    body
+      .replace(/<html lang="en" data-lang="en">/u, root)
+      .replace(metadata, () => withAlternateLocale(head))
+      // a light magazine: browsers that darken pages on their own leave it as designed
+      .replace(/<meta charset="utf-8">(?!\s*<meta name="color-scheme")/u, '<meta charset="utf-8">\n<meta name="color-scheme" content="only light">'),
     context,
   );
   if (context.absolute) return page;

@@ -143,7 +143,7 @@
 .dc-search input { flex: 1; min-width: 0; height: 56px; padding: 0 44px 0 34px; border: 0; background: transparent; font: 400 clamp(19px, 1.8vw, 24px)/1 var(--f-text); color: var(--ink); appearance: none; }
 .dc-search input::placeholder { color: var(--ink-3); opacity: .8; }
 .dc-search input:focus { outline: none; }
-.dc-search:focus-within { box-shadow: 0 2px 0 var(--lead); }
+.dc-search:focus-within { box-shadow: 0 2px 0 var(--lead); outline: 2px solid var(--ink); outline-offset: 6px; border-radius: 2px; }   /* the same focus ring as every other control */
 .dc-search input::-webkit-search-cancel-button { appearance: none; }
 .dc-search button { position: absolute; right: 0; width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--ink-2); cursor: pointer; border-radius: 50%; }
 .dc-search button[hidden] { display: none; }
@@ -206,6 +206,9 @@
 .dc-card a { position: relative; height: 100%; box-sizing: border-box; display: grid; grid-template-rows: auto auto 1fr auto; gap: 8px; padding: 16px 18px 14px; border-radius: 4px; border: 1px solid var(--hair); background: var(--sheet); color: var(--ink); text-decoration: none; transition: border-color .2s, box-shadow .2s, transform .2s; }
 .dc-card a::before { content: ""; position: absolute; left: 50%; top: -1px; width: 28px; height: 3px; margin-left: -14px; border-radius: 0 0 3px 3px; background: var(--gem-deep); opacity: .7; }
 @media (hover: hover) { .dc-card a:hover { border-color: var(--lead-line); box-shadow: 0 20px 40px -30px var(--lead-shadow); transform: translateY(-2px); } }
+/* reduced motion: a hovered card keeps its line and shadow, nothing moves */
+@media (prefers-reduced-motion: reduce) { .dc-entry, .dc-card a, .rn-next a > svg { transform: none !important; transition: none !important; } }
+:root[data-motion="reduce"] .dc-entry, :root[data-motion="reduce"] .dc-card a, :root[data-motion="reduce"] .rn-next a > svg { transform: none !important; transition: none !important; }
 .dc-card-top { display: flex; justify-content: space-between; gap: 10px; font: 400 11px/1.3 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
 .dc-card-no { color: var(--lead); }
 .dc-card b { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: 22px; line-height: 1.12; }

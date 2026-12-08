@@ -361,7 +361,7 @@ function trialsPage() {
   const stats = [
     [String(trials.entries.length), "Public trials", biE("No released runs yet")],
     [String(models.entries.length), "Public model profiles", biE("Reserved")],
-    [String(benchmark.dataset.caseCount), "Public cases", esc(benchmark.dataset.id)],
+    [String(benchmark.dataset.caseCount), "Public cases", `<span class="nocase">${esc(benchmark.dataset.id)}</span>`],
     [trials.entries.length ? "Available" : "Not available", "Trial publication", biE("Public artifact state")],
   ];
   const chain = ["Benchmark version", "Model identity", "Trial", "Case", "Tutor response", "Evaluation evidence", "Sanitized metrics"];

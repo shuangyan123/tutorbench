@@ -94,12 +94,12 @@ const facts = approved
   ? [
     [bi("Approved", "批准"), `${time(approvals.at(-1).date)} <a href="#history">${bi("Revision history", "修订历史")}</a>`],
     ...(approvals.length > 1 ? [[bi("Last revised", "最近修订"), time(en.date)]] : []),
-    [bi("Languages", "语言"), `${LANGUAGES} <a href="#note-languages">${bi("About the editions", "关于两版")}</a>`],
+    [bi("Languages", "语言"), `${LANGUAGES} <a class="nw" href="#note-languages">${bi("About the editions", "关于两版")}</a>`],
   ]
   : [
     [bi("Status", "状态"), bi(`${esc(status[0])}. Not yet formally approved.`, `${esc(status[1])}，尚未正式批准。`)],
     [bi("Dated", "日期"), `${time(en.date)} <a href="#history">${bi("Revision history", "修订历史")}</a>`],
-    [bi("Languages", "语言"), `${LANGUAGES} <a href="#note-languages">${bi("About the editions", "关于两版")}</a>`],
+    [bi("Languages", "语言"), `${LANGUAGES} <a class="nw" href="#note-languages">${bi("About the editions", "关于两版")}</a>`],
   ];
 const kicker = approved
   ? `<span>${bi(`Approved ${esc(dateEn(approvals.at(-1).date))}`, `${esc(dateZh(approvals.at(-1).date))}批准`)}</span>`

@@ -63,7 +63,8 @@
 }
 .ar-edge-label { position: absolute; right: 0; bottom: 14px; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--lead); background: transparent; }
 .arch li.ar-ev::before, .arch li.ar-end::before { background: var(--lead); border-color: var(--lead); }
-.ar-branch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ar-branch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.ar-branch > span { min-width: 0; overflow-wrap: break-word; }   /* enlarged text wraps inside its box */
 .ar-branch > span { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--lead-line); border-radius: 4px; background: rgba(255, 255, 255, .3); font-family: var(--f-ui); font-size: 13px; line-height: 1.4; color: var(--ink-3); }
 .ar-branch b { font-family: var(--f-ui); font-weight: 500; font-size: 14.5px; color: var(--ink); }
 .arch li.ar-end .ar-t { color: var(--lead-deep); }

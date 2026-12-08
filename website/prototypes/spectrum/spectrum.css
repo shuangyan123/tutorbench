@@ -50,7 +50,7 @@
   --gutter: max(16px, min(4vw, 56px));
   --maxw: 1320px;
   --bar-h: 60px;
-  color-scheme: light;
+  color-scheme: only light;   /* a light magazine: browsers that darken pages on their own (Android Chrome's auto dark) leave it as designed */
 }
 /* the earlier glass beads, kept for comparison: #beads */
 :root.beads {
@@ -120,7 +120,9 @@ html { -webkit-tap-highlight-color: transparent; }
   font-family: var(--f-mono); font-weight: 500; letter-spacing: .12em; text-transform: uppercase;
 }
 .kicker { font-size: 11.5px; line-height: 1.3; color: var(--ink-3); }
-.kicker .nocase, .kicker.nocase { text-transform: none; letter-spacing: .02em; }   /* identifiers keep their case */
+.nocase { text-transform: none; }   /* identifiers, file names and units keep their case wherever a label is set in capitals */
+.nw { white-space: nowrap; }   /* a reading time or a date never breaks inside */
+.kicker .nocase, .kicker.nocase { text-transform: none; letter-spacing: .02em; }
 :root[data-lang="zh"] .kicker { font-family: var(--f-mono), var(--f-ui); letter-spacing: .08em; font-size: 12.5px; }
 
 .display {
@@ -221,6 +223,10 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 .srch-list { list-style: none; margin: 14px 0 0; padding: 0; }
 .srch-list a { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; overflow-wrap: anywhere; padding: 14px 0 15px; border-bottom: 1px solid var(--hair-2); color: var(--ink); }
 .srch-list li:first-child a { border-top: 1px solid var(--hair-2); }
+/* nothing typed yet: the places most readers go, as one ruled row */
+.srch-list.srch-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 24px; }
+.srch-places li a { border-top: 1px solid var(--hair-2); padding-block: 12px 13px; }
+.srch-places b { font-size: 21px; }
 .srch-list b { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(21px, 2vw, 26px); line-height: 1.15; transition: transform .2s; }
 .srch-sec { color: var(--ink-3); }
 .srch-snip { font-family: var(--f-ui); font-size: 14px; line-height: 1.55; color: var(--ink-2); max-width: 70ch; }
@@ -282,9 +288,11 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 
 .proof { background: var(--card); border: 1px solid var(--hair); box-shadow: 0 1px 0 rgba(14, 15, 20, .03), 0 30px 60px -48px rgba(14, 15, 20, .45); padding: clamp(20px, 2.8vw, 40px); display: grid; gap: clamp(20px, 2.4vw, 30px); }
 .proof-scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding-bottom: 18px; border-bottom: 1px solid var(--hair); }
-.proof-scale li { display: grid; gap: 7px; align-content: start; color: var(--c); opacity: .45; transition: opacity .45s; font: 500 10px/1.25 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; min-width: 0; }
+/* a band not being read dims its gem, not its words: every name keeps its full ink (4.5:1 or more) */
+.proof-scale li { display: grid; gap: 7px; align-content: start; color: var(--c); font: 500 11px/1.25 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; min-width: 0; }
 .bead, .proof-scale li i { display: block; width: 22px; height: 22px; background: var(--bead) center / contain no-repeat; filter: drop-shadow(0 3px 4px rgba(14, 15, 20, .18)); }
-.proof-scale li b { font: 400 13px/1 var(--f-text); color: var(--ink-2); letter-spacing: 0; text-transform: none; }
+.proof-scale li i { opacity: .4; transform: scale(.9); transition: opacity .45s, transform .45s; }
+.proof-scale li b { font: 400 13px/1 var(--f-text); color: var(--ink-3); letter-spacing: 0; text-transform: none; transition: color .45s; }
 .proof-scale li .zh { font-family: var(--f-ui); letter-spacing: .02em; font-size: 11.5px; }
 /* On a phone the five English names are wider than their columns (ACTIONABILITY needs ~88px of ~58px).
    Each column is centred (gem, number and name on one axis) and every other name drops half a line, so a
@@ -293,11 +301,20 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
   .proof-scale li { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
   .proof-scale li .en { white-space: nowrap; width: max-content; justify-self: unsafe center; }
 }
+/* where five names cannot stand side by side (a narrow phone, or text enlarged), the scale becomes a
+   list: gem, λ and name on one line each. The width is measured in the figure's own em, so enlarged
+   text switches it too */
+.proof { container: proof / inline-size; }
+@container proof (max-width: 33em) {
+  .proof-scale { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .proof-scale li { grid-template-columns: 22px 2.4em minmax(0, 1fr); align-items: center; justify-items: start; text-align: start; gap: 10px; }
+  .proof-scale li .en, .proof-scale li[data-band] .en { white-space: normal; width: auto; justify-self: start; margin-top: 0; overflow-wrap: anywhere; }
+}
 .m { background: linear-gradient(transparent 64%, color-mix(in srgb, var(--c) 26%, transparent) 64%, color-mix(in srgb, var(--c) 26%, transparent) 92%, transparent 92%) no-repeat 0 0 / 0% 100%; transition: background-size .6s cubic-bezier(.2, .7, .2, 1), color .45s; padding: 0 1px; }
 /* without a scroll position (phones, reduced motion) every mark shows at once */
 [data-disp][data-mode="static"] .m { background-size: 100% 100%; }
 /* without the scrolling figure nothing lights the scale, so on phones every band reads at full strength */
-[data-disp][data-mode="static"] .proof-scale li { opacity: 1; }
+[data-disp][data-mode="static"] .proof-scale li i { opacity: 1; transform: none; }
 .readings { display: grid; gap: clamp(40px, 5vw, 64px); min-width: 0; }
 .reading { min-width: 0; overflow-wrap: anywhere; display: grid; gap: 12px; padding-left: 22px; border-left: 1px solid var(--hair-2); transition: opacity .5s; }
 .reading h3 { font-family: var(--f-display); font-weight: 400; font-size: clamp(32px, 3vw, 46px); line-height: 1; color: var(--bc); }
@@ -351,7 +368,7 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 .spec-meta { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--ink); font: 500 10.5px/1.3 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
 :root[data-lang="zh"] .spec-meta { font-family: var(--f-mono), var(--f-ui); letter-spacing: .04em; font-size: 11.5px; }
 .spec-meta .no { color: var(--ink); }
-.spec h3 { font-family: var(--f-display); font-weight: 400; font-size: 28px; line-height: 1.04; text-transform: capitalize; }
+.spec h3 { font-family: var(--f-display); font-weight: 400; font-size: 28px; line-height: 1.04; }
 :root[data-lang="zh"] .spec h3 { font-weight: 600; font-size: 21px; line-height: 1.4; text-transform: none; }
 .spec blockquote { font-family: var(--f-text); font-style: italic; font-size: 16.5px; line-height: 1.5; color: var(--ink); align-self: start; padding-left: 14px; border-left: 1px solid var(--hair-2); }
 .spec blockquote:lang(zh-CN) { font-family: "Noto Serif SC", var(--f-text); font-style: normal; font-size: 15.5px; line-height: 1.85; }
@@ -507,7 +524,7 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 :root[data-lang="zh"] .a-sub { font-family: var(--f-mono), var(--f-ui); letter-spacing: .06em; font-size: 11.5px; }
 .a-lab { display: flex; gap: 10px; align-items: baseline; min-width: 0; font-size: 13px; color: var(--ink-2); }
 .a-no { font: 500 10.5px/1 var(--f-mono); color: var(--ink-3); flex: none; width: 1.6em; }
-.a-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
+.a-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-lang="zh"] .a-t { text-transform: none; }
 .a-sum { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--ink); }
 .a-sum .a-t { color: var(--ink); font-weight: 500; }
@@ -580,8 +597,20 @@ pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) tr
 .fn-back, .essay-text .sources .notes-list a.fn-back { display: inline-block; padding: 2px 4px; border: 0; font-family: var(--f-mono); font-size: .9em; line-height: 1; color: var(--ink-3); }
 .fn-back:hover { color: var(--ink); }
 /* a section's own link, beside its heading */
-.h-link { display: inline-block; min-width: 24px; padding: 4px 2px; font: 400 .5em/1 var(--f-mono); color: var(--ink-3); vertical-align: middle; opacity: 0; transition: opacity .2s; }
+/* the "#" follows its heading's size but never under 12 px, and is a 24 × 24 target */
+.h-link { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 0 2px; font: 400 max(.5em, 12px)/1 var(--f-mono); color: var(--ink-3); vertical-align: middle; opacity: 0; transition: opacity .2s; }
 .h-link[data-copied], .h-link:focus-visible { opacity: 1; }
+
+/* Windows high contrast (forced colours): shadows and tinted glass disappear there, so focus, the
+   chosen language and every chosen option are drawn with the system's own colours and lines */
+@media (forced-colors: active) {
+  :focus-visible, .dc-search:focus-within { outline: 2px solid Highlight !important; outline-offset: 2px; }
+  .ax-pc a:focus-visible::after { border-color: Highlight; }
+  .lang, .menu-btn, .search-btn, .run-btn, .chip, .srch-close { border: 1px solid ButtonText; }
+  :root[data-lang="zh"] .lang-opt[data-opt="zh"], :root[data-lang="en"] .lang-opt[data-opt="en"],
+  [aria-pressed="true"], [aria-current="page"], [aria-selected="true"] { text-decoration: underline 2px; text-underline-offset: 3px; }
+  .lang-opt { opacity: 1; }
+}
 @media (hover: hover) { h2:hover > * > .h-link, h2:hover > .h-link { opacity: .7; } .h-link:hover { opacity: 1; color: var(--ink); } }
 @media (hover: none) { .h-link { opacity: .35; } }
 

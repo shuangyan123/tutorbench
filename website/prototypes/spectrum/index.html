@@ -145,7 +145,7 @@
   <div class="bar-end">
     <button class="search-btn" type="button" data-search-open aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6"/><path d="m10.2 10.2 3.9 3.9"/></svg><span class="sr-only"><span class="en">Search</span><span class="zh" lang="zh-CN">搜索</span></span></button>
     <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
-    <button class="lang" type="button" data-lang-toggle translate="no" aria-label="Switch to Chinese" data-aria-label-en="Switch to Chinese" data-aria-label-zh="切换到英文">
+    <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN: switch to Chinese" data-aria-label-en="中 / EN: switch to Chinese" data-aria-label-zh="中 / EN：切换到英文">
       <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
     </button>
     <a class="run-btn" href="#reproduce"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
@@ -192,7 +192,7 @@
   <div class="hero-copy glass">
     <p class="hero-q">
       <span>// <span lang="zh-CN">一段回复里，藏着五种光</span></span>
-      <span>// one tutoring reply holds five kinds of light</span>
+      <span lang="en">// one tutoring reply holds five kinds of light</span>
     </p>
     <h1 id="cover-title" class="display">
       <span class="en">Knowing the answer is not <mark>teaching.</mark></span>
@@ -200,7 +200,7 @@
     </h1>
     <p class="hero-alt" aria-hidden="true">
       <span class="en" lang="zh-CN">会答题，不等于会教。</span>
-      <span class="zh">Knowing the answer is not teaching.</span>
+      <span class="zh" lang="en">Knowing the answer is not teaching.</span>
     </p>
     <div class="cta-row">
       <a class="cta cta-ink" href="#contents"><span class="en">Open the issue</span><span class="zh" lang="zh-CN">翻开这一期</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4"/></svg></a>
@@ -264,13 +264,13 @@
       <nav class="toc" aria-label="Contents">
         <h2 id="toc-title" class="toc-title"><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></h2>
         <ol>
-          <li><a href="#white-light"><span class="toc-no">1</span><span class="toc-t"><span class="en">White light</span><span class="zh" lang="zh-CN">白光</span></span><span class="toc-d"><span class="en">One reply that sounds right.</span><span class="zh" lang="zh-CN">一段听起来没问题的回复。</span></span></a></li>
-          <li><a href="#dispersion"><span class="toc-no">2</span><span class="toc-t"><span class="en">Dispersion</span><span class="zh" lang="zh-CN">分光</span></span><span class="toc-d"><span class="en">Five questions for the same light.</span><span class="zh" lang="zh-CN">同一束光的五个问题。</span></span></a></li>
-          <li><a href="#methods"><span class="toc-no">3</span><span class="toc-t"><span class="en">Methods</span><span class="zh" lang="zh-CN">方法</span></span><span class="toc-d"><span class="en">TutorBench, the first instrument.</span><span class="zh" lang="zh-CN">第一台仪器 TutorBench。</span></span></a></li>
-          <li><a href="#plates"><span class="toc-no">4</span><span class="toc-t"><span class="en">Plates</span><span class="zh" lang="zh-CN">图版</span></span><span class="toc-d"><span class="en">Twenty-four learning situations, in two languages.</span><span class="zh" lang="zh-CN">二十四个学习情境，中英双语。</span></span></a></li>
-          <li><a href="#results"><span class="toc-no">5</span><span class="toc-t"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></span><span class="toc-d"><span class="en">An empty table, on purpose.</span><span class="zh" lang="zh-CN">一张刻意留空的表。</span></span></a></li>
-          <li><a href="#essays"><span class="toc-no">6</span><span class="toc-t"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></span><span class="toc-d"><span class="en">Four hypotheses and a sixty-second review.</span><span class="zh" lang="zh-CN">四篇假设，和一次 60 秒评审。</span></span></a></li>
-          <li><a href="#reproduce"><span class="toc-no">7</span><span class="toc-t"><span class="en">Reproduce</span><span class="zh" lang="zh-CN">复现</span></span><span class="toc-d"><span class="en">Run it locally. No API key.</span><span class="zh" lang="zh-CN">在本地运行，不需要 API 密钥。</span></span></a></li>
+          <li><a href="#white-light"><span class="toc-no">1</span><span class="sr-only">. </span><span class="toc-t"><span class="en">White light</span><span class="zh" lang="zh-CN">白光</span></span><span class="sr-only">: </span><span class="toc-d"><span class="en">One reply that sounds right.</span><span class="zh" lang="zh-CN">一段听起来没问题的回复。</span></span></a></li>
+          <li><a href="#dispersion"><span class="toc-no">2</span><span class="sr-only">. </span><span class="toc-t"><span class="en">Dispersion</span><span class="zh" lang="zh-CN">分光</span></span><span class="sr-only">: </span><span class="toc-d"><span class="en">Five questions for the same light.</span><span class="zh" lang="zh-CN">同一束光的五个问题。</span></span></a></li>
+          <li><a href="#methods"><span class="toc-no">3</span><span class="sr-only">. </span><span class="toc-t"><span class="en">Methods</span><span class="zh" lang="zh-CN">方法</span></span><span class="sr-only">: </span><span class="toc-d"><span class="en">TutorBench, the first instrument.</span><span class="zh" lang="zh-CN">第一台仪器 TutorBench。</span></span></a></li>
+          <li><a href="#plates"><span class="toc-no">4</span><span class="sr-only">. </span><span class="toc-t"><span class="en">Plates</span><span class="zh" lang="zh-CN">图版</span></span><span class="sr-only">: </span><span class="toc-d"><span class="en">Twenty-four learning situations, in two languages.</span><span class="zh" lang="zh-CN">二十四个学习情境，中英双语。</span></span></a></li>
+          <li><a href="#results"><span class="toc-no">5</span><span class="sr-only">. </span><span class="toc-t"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></span><span class="sr-only">: </span><span class="toc-d"><span class="en">An empty table, on purpose.</span><span class="zh" lang="zh-CN">一张刻意留空的表。</span></span></a></li>
+          <li><a href="#essays"><span class="toc-no">6</span><span class="sr-only">. </span><span class="toc-t"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></span><span class="sr-only">: </span><span class="toc-d"><span class="en">Four hypotheses and a sixty-second review.</span><span class="zh" lang="zh-CN">四篇假设，和一次 60 秒评审。</span></span></a></li>
+          <li><a href="#reproduce"><span class="toc-no">7</span><span class="sr-only">. </span><span class="toc-t"><span class="en">Reproduce</span><span class="zh" lang="zh-CN">复现</span></span><span class="sr-only">: </span><span class="toc-d"><span class="en">Run it locally. No API key.</span><span class="zh" lang="zh-CN">在本地运行，不需要 API 密钥。</span></span></a></li>
         </ol>
       </nav>
     </div>

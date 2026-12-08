@@ -29,11 +29,37 @@ export function formatExampleCaseAriaLabel(caseId: string, locale: SiteLocale): 
   return `${locale === "zh-CN" ? "公开示例案例" : "Example public case"} ${caseId}`;
 }
 
-export function formatCaseDescription(caseId: string, learningObjective: string, locale: SiteLocale): string {
+/** The longest page description search engines show in full. */
+export const DESCRIPTION_MAX = 160;
+
+/** Text cut to `max` characters at a sentence end, else a word end, with an ellipsis when shortened. */
+export function fitDescription(text: string, max = DESCRIPTION_MAX): string {
+  const flat = text.replace(/\s+/gu, " ").trim();
+  if (flat.length <= max) return flat;
+  const head = flat.slice(0, max - 1);
+  const sentence = Math.max(head.lastIndexOf(". "), head.lastIndexOf("。"), head.lastIndexOf("? "), head.lastIndexOf("？"));
+  if (sentence >= max * 0.5) return flat.slice(0, sentence + 1);
+  const word = head.lastIndexOf(" ");
+  return `${(word >= max * 0.5 ? head.slice(0, word) : head).replace(/[\s,;:，；：、]+$/u, "")}…`;
+}
+
+/**
+ * A case page's description begins with the task itself (the learning objective, verbatim), so a
+ * search result shows what the case is about; a line of context follows when it fits. A Chinese
+ * page about an English case opens in Chinese.
+ */
+export function formatCaseDescription(learningObjective: string, locale: SiteLocale, caseLocale = "en"): string {
   // 只翻译 metadata 外层模板；学习目标属于原始案例输入。
-  return locale === "zh-CN"
-    ? `公开 TutorEval 案例 ${caseId}：${learningObjective}`
-    : `Public TutorEval case ${caseId}: ${learningObjective}`;
+  const objective = learningObjective.replace(/\s+/gu, " ").trim();
+  if (locale === "zh-CN") {
+    if (caseLocale !== "zh-CN") return fitDescription(`TutorEval 公开英文案例：${objective}`);
+    const stop = /[。！？.!?]$/u.test(objective) ? "" : "。";
+    return fitDescription(`${objective}${stop}TutorEval 公开案例：页面给出学生原话、案例设定和它考察的教学能力。`);
+  }
+  const stop = /[.!?]$/u.test(objective) ? "" : ".";
+  const full = `${objective}${stop} A public TutorEval case: the student's words, the setup and the teaching skills it tests.`;
+  const short = `${objective}${stop} A public TutorEval case.`;
+  return full.length <= DESCRIPTION_MAX ? full : short.length <= DESCRIPTION_MAX ? short : fitDescription(objective);
 }
 
 const COUNT_UNITS = {

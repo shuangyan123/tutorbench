@@ -89,7 +89,9 @@ function kit(from) {
     const span = lines[0] === lines[1] ? String(lines[0]) : `${lines[0]}–${lines[1]}`;
     return lang === "zh" ? `${ref.path} · 第 ${span} 行 · 提交 ${ref.commit.slice(0, 7)}` : `${ref.path} · line${lines[0] === lines[1] ? "" : "s"} ${span} · commit ${ref.commit.slice(0, 7)}`;
   };
-  const R = (text, lang = "en") => A.renderArchiveInline(text, href, pinTitle(lang));
+  // a date written as 2026-12-04 never breaks at its hyphens
+  const keepDates = (html) => html.split(/(<[^>]+>)/u).map((part, i) => (i % 2 === 1 ? part : part.replace(/\b\d{4}-\d{2}-\d{2}\b/gu, '<span class="ax-nw">$&</span>'))).join("");
+  const R = (text, lang = "en") => keepDates(A.renderArchiveInline(text, href, pinTitle(lang)));
   const I = (t) => bi(R(t.en, "en"), R(t.zh, "zh"));
   const P = (tag, cls, t) => biP(tag, cls, R(t.en, "en"), R(t.zh, "zh"));
   const V = (t) => bi(esc(t.en), esc(t.zh));
@@ -423,6 +425,7 @@ ${PREVIEW_BANNER}
 <section class="wrap">
   ${qs.length === 0 ? EMPTY() : `<div class="ax-filter" role="group" data-aria-label-en="Filter by shelf" data-aria-label-zh="按书架筛选" aria-label="Filter by shelf"><span>${bi("Shelf", "书架")}</span>
     <button type="button" aria-pressed="true" data-shelf="">${bi("All", "全部")}</button>${Object.entries(A.ARCHIVE_SHELVES).filter(([s]) => qs.some((q) => q.shelves.includes(s))).map(([s, v]) => `<button type="button" aria-pressed="false" data-shelf="${s}">${k.V(v.label)}</button>`).join("")}</div>
+  <p class="ax-qcount" aria-live="polite">${bi(`<span data-qn>${qs.length}</span> of ${qs.length} questions`, `共 ${qs.length} 个问题，显示 <span data-qn>${qs.length}</span> 个`)}</p>
   ${qs.map(entry).join("\n  ")}`}
   <div class="ax-note"><h2>${bi("Kept internal", "内部保留")}</h2><div>
     ${biP("p", "", "Further directions are kept in an internal inventory. None appears here until the founder decides it should.", "另有一些方向暂列内部清单，创始人决定之前不会出现在这里。")}

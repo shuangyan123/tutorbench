@@ -352,7 +352,7 @@ export function renderCaseDetailPage(
   ];
   const detail = page(
     caseTitle(caseArtifact),
-    formatCaseDescription(caseArtifact.id, caseArtifact.tutorInput.learningObjective, uiLocale),
+    formatCaseDescription(caseArtifact.tutorInput.learningObjective, uiLocale, caseArtifact.locale ?? "en"),
     `/data/cases/${encodeURIComponent(caseArtifact.id)}/`,
     `<div class="case-detail-main">
       <section class="case-detail-hero" aria-labelledby="case-detail-title">
