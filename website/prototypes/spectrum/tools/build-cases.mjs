@@ -192,7 +192,7 @@ function detailPage(c, i) {
   // the next and previous cases by title, their IDs set small beneath
   const navCase = (x) => `<span class="t" lang="${esc(loc(x))}">${esc(humanize(x.metadata.topic))}</span><code class="cd-nav-id">${esc(x.id)}</code>`;
   const EXCL = ["Ground truth answers", "Full evaluation rubrics", "Known-misconception annotations", "Evaluator-only evidence", "Hidden challenge details", "Any private or non-public data"];
-  const body = `<main id="main">
+  const body = `<main id="main" data-content-lang="${esc(l)}">
   <header class="essay-head cd-head">
     <div class="wrap">
       <nav class="cd-crumbs kicker" aria-label="Breadcrumb"><a href="../index.html">${biE("Cases")}</a><span aria-hidden="true">›</span><span aria-current="page" class="nocase" lang="${esc(l)}">${esc(humanize(c.metadata.topic))}</span></nav>
@@ -277,7 +277,7 @@ function heatmapPage() {
   <div class="wrap hm-body">
     <section id="matrix" aria-labelledby="matrix-title">
       <p class="kicker">${biE("Case × model-run structure")}</p>
-      <h2 id="matrix-title" class="jx-h2">${biE("A reserved observatory for public evidence.")}</h2>
+      <h2 id="matrix-title" class="jx-h2">${biE("A reserved Observatory for public evidence.")}</h2>
       ${biPE("p", "jx-p", "Rows are real public cases. Columns are reserved for versioned model runs; each future populated cell will trace to a public trial detail record.")}
       <aside class="callout boundary hm-empty"><h3>${biE("No public model trials available yet.")}</h3>${biPE("p", "", `${L.publicUiCopy(trials.notice, "en")} The matrix layout, dimensions, and case structure are defined and ready.`, `${L.publicUiCopy(trials.notice, "zh-CN")} ${L.publicUiCopy("The matrix layout, dimensions, and case structure are defined and ready.", "zh-CN")}`)}</aside>
       <div class="tbl-wrap hm-wrap" tabindex="0" aria-label="Scrollable evidence matrix">
@@ -309,7 +309,7 @@ function heatmapPage() {
   <section class="wrap jx-close">
     <p class="kicker">${biE("Public evidence, clearly bounded")}</p>
     <h2 class="jx-h2">${biE("From data to deeper understanding.")}</h2>
-    ${biPE("p", "jx-p", "Explore the public cases and methodology while the evidence matrix remains intentionally unpopulated.")}
+    ${biPE("p", "jx-p", "Explore the public cases and methodology while the Evidence Matrix remains intentionally unpopulated.")}
     <p class="jx-links"><a href="../cases/index.html">${biE("Explore the cases")}</a><a href="../../methodology/index.html">${biE("Read the methodology")}</a></p>
   </section>
 </main>`;
@@ -415,11 +415,11 @@ const MATRIX_COVER = {
   file: "seedtray.webp",
   alt: ["A 48-cell seed tray on a galvanised greenhouse bench. Every cell is sown and nothing has come up yet; white plant labels carry public case IDs such as history-source-bias-001 and language-verb-check-001.",
     "温室镀锌台面上的 48 格育苗盘。每一格都已播种，还没有出苗；白色插牌上写着公开案例编号，如 history-source-bias-001 和 language-verb-check-001。"],
-  cap: ["Sown and labelled. Nothing up yet.", "已播种，已插牌，尚未出苗。"],
+  cap: ["Sown and labeled. Nothing up yet.", "已播种，已插牌，尚未出苗。"],
 };
 const COVER = {
   file: "catalogue.webp",
-  alt: ["An oak card-catalogue drawer pulled out of its cabinet in low morning light. One index card stands above the others, typed with the public case fraction-misconception-001.", "橡木卡片目录抽屉从柜中拉出，清晨的低角度光。一张索引卡高出其余，打着公开案例 fraction-misconception-001。"],
+  alt: ["An oak card-catalog drawer pulled out of its cabinet in low morning light. One index card stands above the others, typed with the public case fraction-misconception-001.", "橡木卡片目录抽屉从柜中拉出，清晨的低角度光。一张索引卡高出其余，打着公开案例 fraction-misconception-001。"],
   cap: ["Forty-eight cards, one drawer.", "四十八张卡，一个抽屉。"],
 };
 const out = (rel, html) => { const f = join(PROTO, rel); mkdirSync(join(f, ".."), { recursive: true }); writeFileSync(f, html); };

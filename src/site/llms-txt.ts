@@ -46,7 +46,11 @@ export function renderLlmsTxt(options: {
     "## Archive",
     "",
     ...[...ARCHIVE_ROUTES.map(page), ...options.pages.filter((candidate) => ARCHIVE_RECORD.test(candidate.route)).sort((a, b) => a.route.localeCompare(b.route))]
-      .map(({ route, title, description }) => `- [${shortTitle(title)}](${root}${route}): ${description}`),
+      .flatMap(({ route, title, description, seo }) => [
+        `- [${shortTitle(title)}](${root}${route}): ${description}`,
+        // the open questions have no pages of their own: each is listed under its page, with its one line
+        ...(route === "/archive/questions/" ? (seo?.items ?? []).map((item) => `  - [${item.name}](${root}${item.route}): ${item.description ?? ""}`) : []),
+      ]),
     "",
     "## Data",
     "",

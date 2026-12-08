@@ -53,6 +53,14 @@ export interface SitePageSeo {
   readonly image?: string;
   /** ISO-8601 date for article metadata. */
   readonly publishedDate?: string;
+  /** ISO-8601 date the page's text last changed (an Archive record's latest revision, for example); the sitemap's lastmod. */
+  readonly modifiedDate?: string;
+  /** The structured-data type of an article page; essays are BlogPosting, Archive records Article, the Charter CreativeWork. */
+  readonly schemaType?: "BlogPosting" | "Article" | "CreativeWork";
+  /** The collection an article belongs to (an Archive record's Archive). */
+  readonly partOf?: { readonly name: string; readonly route: string };
+  /** A collection page's entries, published as a CollectionPage with an ItemList. */
+  readonly items?: readonly { readonly name: string; readonly route: string; readonly description?: string }[];
   readonly noIndex?: boolean;
 }
 
@@ -187,7 +195,7 @@ const SECTION_BREADCRUMBS: Readonly<Record<string, string>> = {
 
 function breadcrumbName(segment: string, page: SitePage, isLast: boolean): string {
   if (isLast) {
-    return SECTION_BREADCRUMBS[page.route] ?? page.title.replace(/\s+[—-]\s+Teachometry(?: Blog| 博客)?$/u, "");
+    return SECTION_BREADCRUMBS[page.route] ?? (page.seo?.headline ?? page.title.replace(/\s+[—-]\s+Teachometry(?: Archive| Blog| 档案馆| 博客)?$/u, ""));
   }
   const names: Readonly<Record<string, string>> = {
     data: "Benchmark",
@@ -200,7 +208,7 @@ function breadcrumbName(segment: string, page: SitePage, isLast: boolean): strin
     community: "Community",
     run: "Run",
     docs: "Documentation",
-    blog: "Blog",
+    blog: "Essays",
     contact: "Contact",
   };
   return names[segment] ?? humanize(decodeURIComponent(segment));
@@ -281,16 +289,19 @@ function structuredDataForPage(
     });
   }
   if (page.seo?.type === "article") {
+    const modified = page.seo.modifiedDate ?? page.seo.publishedDate;
     graph.push({
       "@context": "https://schema.org",
-      "@type": "BlogPosting",
+      "@type": page.seo.schemaType ?? "BlogPosting",
       headline: page.seo.headline ?? page.title,
       description: page.description,
       url: canonicalUrl,
       mainEntityOfPage: canonicalUrl,
       inLanguage: locale,
       ...(page.seo.publishedDate === undefined ? {} : { datePublished: page.seo.publishedDate }),
+      ...(modified === undefined ? {} : { dateModified: modified }),
       ...(page.seo.image === undefined ? {} : { image: absoluteSiteUrl(siteUrl, page.seo.image) }),
+      ...(page.seo.partOf === undefined ? {} : { isPartOf: { "@type": "CollectionPage", name: page.seo.partOf.name, url: absoluteSiteUrl(siteUrl, publicRoute(page.seo.partOf.route)) } }),
       author: {
         "@type": "Organization",
         name: "Teachometry",
@@ -300,6 +311,22 @@ function structuredDataForPage(
         "@type": "Organization",
         name: "Teachometry",
         url: absoluteSiteUrl(siteUrl, publicRoute("/")),
+      },
+    });
+  }
+  if (page.seo?.items !== undefined && page.seo.items.length > 0) {
+    graph.push({
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: page.seo.headline ?? page.title,
+      description: page.description,
+      url: canonicalUrl,
+      inLanguage: locale,
+      ...(page.seo.modifiedDate === undefined ? {} : { dateModified: page.seo.modifiedDate }),
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: page.seo.items.length,
+        itemListElement: page.seo.items.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, url: absoluteSiteUrl(siteUrl, publicRoute(item.route)) })),
       },
     });
   }
@@ -799,6 +826,7 @@ export function renderPage(page: SitePage, context: SiteRenderContext = {}): str
     ${siteUrl === undefined || !localizedRoutes || shouldNoIndex ? "" : siteAlternateRoutes(page, locale).map(([hreflang, route]) => `<link rel="alternate" hreflang="${hreflang}" href="${escapeHtml(absoluteSiteUrl(siteUrl, route))}">`).join("")}
     ${socialImageUrl === undefined ? "" : `<meta property="og:image" content="${escapeHtml(socialImageUrl)}">`}
     ${page.seo?.publishedDate === undefined ? "" : `<meta property="article:published_time" content="${escapeHtml(page.seo.publishedDate)}">`}
+    ${page.seo?.type !== "article" || page.seo.modifiedDate === undefined ? "" : `<meta property="article:modified_time" content="${escapeHtml(page.seo.modifiedDate)}">`}
     <meta name="twitter:card" content="${socialImageUrl === undefined ? "summary" : "summary_large_image"}">
     <meta name="twitter:title" content="${escapeHtml(localizedPage.title)}">
     <meta name="twitter:description" content="${escapeHtml(localizedPage.description)}">

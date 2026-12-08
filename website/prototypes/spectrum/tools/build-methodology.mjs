@@ -88,8 +88,8 @@ const PIPELINE = [
 const cal = benchmark.calibration;
 const STATUS = [
   ["Calibration infrastructure", cal.infrastructure === "available" ? "Available" : "Not available", "Provider-independent contracts and synthetic pipeline fixtures are available.", cal.infrastructure === "available"],
-  ["Community Review infrastructure", "Private staging ready", "Public launch remains blocked; reviewer intake remains closed, and the real Community Review campaign has not started.", true],
-  ["Human calibration (P5)", cal.independentHumanCalibration === "not_completed" ? "Not started" : "Not completed", "No real human calibration data is claimed.", false],
+  ["Community Review infrastructure", "Ready, not yet public", "Public launch remains blocked; reviewer intake remains closed, and the real Community Review campaign has not started.", true],
+  ["Human calibration", cal.independentHumanCalibration === "not_completed" ? "Not started" : "Not completed", "No real human calibration data is claimed.", false],
   ["Judge-vs-human validation", cal.judgeVsHumanValidation === "not_completed" ? "Not completed" : "Not started", "A Judge result is not presented as human-reference validation.", false],
   ["Statistical validation", cal.statisticalValidation === "not_completed" ? "Not completed" : "Not started", "No statistical validation claim is made for the current benchmark.", false],
 ];
@@ -263,7 +263,7 @@ const body = `
           <section class="sc-in">
             <p class="kicker">${biE("What we measure")}</p>
             <h3>${biE("Observable tutoring behavior.")}</h3>
-            ${biPE("p", "", "We focus on what the AI Tutor does and says in the interaction, evaluated through structured rubrics and observable evidence.")}
+            ${biPE("p", "", "We focus on what the AI tutor does and says in the interaction, evaluated through structured rubrics and observable evidence.")}
             <ul>${dims.map((d) => `<li><b>${biE(d.label)}</b>${biE(d.lens)}</li>`).join("")}</ul>
             ${biPE("p", "sc-foot", "Case-conditioned evidence, not a claim of general teaching effectiveness.")}
           </section>

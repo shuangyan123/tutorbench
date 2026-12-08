@@ -188,7 +188,11 @@ async function writeDiscoveryFiles(
         const alternates = siteAlternateRoutes(page, locale)
           .map(([hreflang, route]) => `    <xhtml:link rel="alternate" hreflang="${hreflang}" href="${xmlEscape(`${normalizedSiteUrl}${route}`)}"/>`)
           .join("\n");
-        return `  <url>\n    <loc>${xmlEscape(loc)}</loc>\n${alternates}\n  </url>`;
+        // lastmod only where the page carries the date its text last changed (an essay's publication,
+        // an Archive record's latest revision, the Charter's revision): a guessed date would be ignored
+        const modified = page.seo?.modifiedDate ?? page.seo?.publishedDate;
+        const lastmod = modified === undefined ? "" : `\n    <lastmod>${xmlEscape(modified)}</lastmod>`;
+        return `  <url>\n    <loc>${xmlEscape(loc)}</loc>${lastmod}\n${alternates}\n  </url>`;
       }),
     )
     .join("\n");

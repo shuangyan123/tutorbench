@@ -5,7 +5,7 @@
       "kicker": [["Vol. 0 · No. 1", "第 0 卷 · 第 1 期"], ["Kaleidoscope No. 01", "万花筒 01 号"]],
       "art": { "kind": "disc", "file": "assets/cover/K_060.webp" } },
     { "id": "journal", "routes": ["blog/"], "source": "blog/index.html", "lead": "c3", "gems": [3],
-      "kicker": [["The journal", "期刊"], ["13 essays", "13 篇文章"]],
+      "kicker": [["Essays", "札记"], ["13 essays", "13 篇札记"]],
       "art": { "kind": "grid", "files": ["assets/journal/stones.webp", "assets/journal/vine.webp", "assets/journal/musicbox.webp", "assets/journal/lens.webp"] } },
     { "id": "essay-steps", "routes": ["blog/minimal-cognitive-steps/"], "source": "blog/minimal-cognitive-steps/index.html", "lead": "c3", "gems": [3],
       "kicker": [["Journal · Essay 1 of 13", "期刊 · 第 1 篇，共 13 篇"], ["Teachometry", "Teachometry"]],

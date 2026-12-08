@@ -71,12 +71,12 @@ function readiness() {
   const rows = [
     ["Evaluation infrastructure", avail ? "Available" : "Not available", "Benchmark, evaluators, and scoring pipeline are available.", avail ? "ok" : "wait"],
     ["Calibration infrastructure", avail ? "Available" : "Not available", "Tools and workflows for calibration are in place.", avail ? "ok" : "wait"],
-    ["Community Review infrastructure", "Private staging ready", "Public launch remains blocked; reviewer intake remains closed, and the real Community Review campaign has not started.", "part"],
-    ["Human calibration (P5)", human ? "In progress" : "Not started", "No real human calibration data is available yet.", human ? "part" : "wait"],
+    ["Community Review infrastructure", "Ready, not yet public", "Public launch remains blocked; reviewer intake remains closed, and the real Community Review campaign has not started.", "part"],
+    ["Human calibration", human ? "In progress" : "Not started", "No real human calibration data is available yet.", human ? "part" : "wait"],
     ["Judge-vs-human validation", judge ? "Completed" : "Not completed", "A Judge result is not presented as human-reference validation.", judge ? "ok" : "wait"],
     ["Statistical validation", stat ? "Completed" : "Not completed", "No statistical validation claim is made for the current benchmark.", stat ? "ok" : "wait"],
   ];
-  return `<ol class="rs-ready">${rows.map(([t, s, d, tone], i) => `<li class="rs-${tone}"><span class="rs-step">${i + 1}</span><div><b>${biE(t)}</b><p>${biE(d)}</p></div><span class="rs-chip">${biE(s)}</span></li>`).join("")}</ol>`;
+  return `<ol class="rs-ready">${rows.map(([t, s, d, tone], i) => `<li class="rs-${tone}"><span class="rs-step">${i + 1}</span><div><b>${biE(t)}</b><p>${biE(d)}</p></div><span class="rs-st"><span class="mk" aria-hidden="true"></span>${biE(s)}</span></li>`).join("")}</ol>`;
 }
 
 function guide() {
@@ -246,7 +246,7 @@ function modelsPage() {
   </section>
 
   <section class="wrap md-registry" aria-labelledby="registry-title">
-    <div class="md-registry-head"><div><p class="kicker">${biE("Model registry")}</p><h2 id="registry-title" class="jx-h2">${biE("Model identity and evidence")}</h2></div><span class="rs-chip">${both((l) => F.formatPublicCount(n, "publicProfiles", l))}</span></div>
+    <div class="md-registry-head"><div><p class="kicker">${biE("Model registry")}</p><h2 id="registry-title" class="jx-h2">${biE("Model identity and evidence")}</h2></div><p class="kicker md-count">${both((l) => F.formatPublicCount(n, "publicProfiles", l))}</p></div>
     <div class="md-registry-body">
       <div class="md-empty">
         <p class="kicker">${biE("No public profiles")}</p>
@@ -313,7 +313,7 @@ function profilePage() {
   </header>
 
   <section class="wrap md-registry" aria-labelledby="dossier-title">
-    <div class="md-registry-head"><div><p class="kicker">${biE("Evidence dossier")}</p><h2 id="dossier-title" class="jx-h2">${biE("Schema-only profile")}</h2></div><span class="rs-chip">${biE("Future result contract")}</span></div>
+    <div class="md-registry-head"><div><p class="kicker">${biE("Evidence dossier")}</p><h2 id="dossier-title" class="jx-h2">${biE("Schema-only profile")}</h2></div><p class="kicker md-count">${biE("Future result contract")}</p></div>
     ${biPE("p", "jx-p", "The fields below describe what a resolved public profile must contain. Placeholder dashes are intentional and do not represent current result data.")}
     <div class="md-panels md-dossier">
       ${schemaPanel("Identity", "A selected model must resolve from a stored public identity and snapshot.", [["model"], ["provider"], ["modelVersion"]])}
@@ -419,7 +419,7 @@ function trialsPage() {
     <p class="jx-links"><a href="../../leaderboard/index.html">${biE("View the results")}</a><a href="../../methodology/index.html">${biE("Read the methodology")}</a></p>
   </section>
 </main>`;
-  return frame({ prefix: "../../", title: "Model Trials — Teachometry", titleZh: `${Z("Model Trials")} — Teachometry`, description: "An audit ledger for future public Teachometry model trial evidence.", body, current: "results", css: ["journal.css", "results.css"] });
+  return frame({ prefix: "../../", title: "Model Trials — Teachometry", titleZh: `${Z("Model Trials")} — Teachometry`, description: "An audit ledger for future public Teachometry model trials: each row will link a model, a case, its run context and evaluator evidence. No public trials yet.", body, current: "results", css: ["journal.css", "results.css"] });
 }
 
 // ---------------------------------------------------------------- write
@@ -431,7 +431,7 @@ const COVER = {
 };
 const MODELS_COVER = {
   file: "cloche.webp",
-  alt: ["An empty glass display cloche on a slate base under a narrow museum spotlight. Inside stands only a brass specimen pin; a typed label beside it reads: Model evidence, a catalogue entry awaiting its first public run.",
+  alt: ["An empty glass display cloche on a slate base under a narrow museum spotlight. Inside stands only a brass specimen pin; a typed label beside it reads: Model evidence, a catalog entry awaiting its first public run.",
     "窄束展厅射灯下，石板底座上的一只空玻璃罩，里面只立着一根黄铜标本针；旁边的打字标签写着：Model evidence，目录条目，等待第一次公开运行。"],
   cap: ["Kept for the first public run.", "为第一次公开运行留着位置。"],
 };

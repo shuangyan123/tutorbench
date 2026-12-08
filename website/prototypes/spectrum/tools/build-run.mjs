@@ -91,7 +91,21 @@ const PANELS = [
 const pairOf = (v) => (Array.isArray(v) ? biE(v[0], v[1]) : biE(v));
 const pairP = (tag, cls, v) => (Array.isArray(v) ? biPE(tag, cls, v[0], v[1]) : biPE(tag, cls, v));
 /** commands, with comment lines dimmed as on the homepage terminal */
-const code = (rows) => rows.map((r) => (r.startsWith("#") ? `<span class="c">${esc(r)}</span>` : esc(r))).join("\n");
+const COMMENTS_ZH = {
+  "# 1. Clone the repository": "# 1. 克隆仓库",
+  "# 2. Install dependencies": "# 2. 安装依赖",
+  "# 3. Run the Quickstart (no API key)": "# 3. 运行 Quickstart（无需 API 密钥）",
+  "# Export the semantic and canonical packets": "# 导出语义包与标准包",
+  "# Validate and replay a frozen corpus": "# 校验并重放冻结语料",
+  "# OpenAI Judge dry-run (no network)": "# OpenAI 评审 dry-run（不联网）",
+  "# Frozen-corpus DeepSeek Judge subset": "# 冻结语料上的 DeepSeek 评审子集",
+};
+/** a comment line reads in the page's language; the command lines stay as typed (copy takes the shown language only) */
+const comment = (r) => {
+  if (!(r in COMMENTS_ZH)) throw new Error(`run: no Chinese for the comment ${r}`);
+  return `<span class="c">${bi(esc(r), esc(COMMENTS_ZH[r]))}</span>`;
+};
+const code = (rows) => rows.map((r) => (r.startsWith("#") ? comment(r) : esc(r))).join("\n");
 
 function releaseBoundary() {
   return `<p class="rn-channel" data-release-channel-boundary>${bi(

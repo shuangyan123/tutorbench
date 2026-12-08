@@ -123,7 +123,9 @@ const hint = (axis) => {
 function statusDl(r, k, { compact = false } = {}) {
   const s = r.status;
   const small = (parts) => (parts.length === 0 ? "" : `<small>${parts.join(" · ")}</small>`);
-  const note = (v) => (v.note === undefined ? [] : [k.I(v.note)]);
+  // a date in a status note is prose ("merged December 4, 2026"); only table columns keep 2026-12-04
+  const prose = (text, lang) => text.replace(/(\d{4}-\d{2}-\d{2})(?: (?=[\u4e00-\u9fff]))?/gu, (_all, iso) => (lang === "zh" ? dateZh(iso) : dateEn(iso).replaceAll(" ", "\u00a0")));
+  const note = (v) => (v.note === undefined ? [] : [bi(k.R(prose(v.note.en, "en"), "en"), k.R(prose(v.note.zh, "zh"), "zh"))]);
   const basis = s.evidence.basis.length === 0 ? [] : [bi(esc(s.evidence.basis.map((b) => A.EVIDENCE_BASIS[b].label.en).join(", ")), esc(s.evidence.basis.map((b) => A.EVIDENCE_BASIS[b].label.zh).join("、")))];
   const cells = [
     ["research", bi("Research", "研究进度"), `${s.research.value === "open" || s.research.value === "active" ? `<span class="open">${k.V(label(A.RESEARCH_PROGRESS, s.research.value))}</span>` : k.V(label(A.RESEARCH_PROGRESS, s.research.value))}${compact ? "" : small(note(s.research))}`],
@@ -296,7 +298,7 @@ ${PREVIEW_BANNER}
   <h1 class="ax-title">${bi("What we know, what we don’t, <em>and how we check.</em>", "已知、未知，<br><em>以及我们如何检验。</em>")}</h1>
   ${biP("p", "ax-stand", "Our research, open questions, methods and ideas in one place: where each came from, what evidence it rests on, what it changed, and what we revised along the way.", "Teachometry 的研究、开放问题、方法与思想集中在这里：每一条从哪里来，依据什么证据，改变了什么，以及后来我们修正了什么。")}
   <figure class="ax-cover">
-    <div class="plate"><img src="${link(from, "assets/archive/cores.webp")}" srcset="${link(from, "assets/archive/cores.webp")} 1x, ${link(from, "assets/archive/cores-2x.webp")} 2x" width="2000" height="1000" alt="Wooden core boxes of drilled rock, labelled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-en="Wooden core boxes of drilled rock, labelled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-zh="木制岩芯箱里排着钻取的岩芯，铅笔标签写着 0.00–4.18 m 和 2026 · 08 · 12"></div>
+    <div class="plate"><img src="${link(from, "assets/archive/cores.webp")}" srcset="${link(from, "assets/archive/cores.webp")} 1x, ${link(from, "assets/archive/cores-2x.webp")} 2x" width="2000" height="1000" alt="Wooden core boxes of drilled rock, labeled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-en="Wooden core boxes of drilled rock, labeled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-zh="木制岩芯箱里排着钻取的岩芯，铅笔标签写着 0.00–4.18 m 和 2026 · 08 · 12"></div>
     <figcaption class="ax-cap"><b>${bi("Cover", "封面")}</b> · ${bi("Cores are drilled once and kept. Later readings add labels; nobody repaints the rock.", "岩芯只钻一次，永久保存。后来的判读只添标签，没有人重新粉刷岩石。")}</figcaption>
   </figure>
 </header>
@@ -370,7 +372,7 @@ ${PREVIEW_BANNER}
     ${kicker(`<a href="${link(from, A.ARCHIVE_PAGES.home)}">${bi("Archive", "档案馆")}</a>`, bi(`The register · ${n} ${n === 1 ? "record" : "records"}`, `总目 · ${n} 条`))}
     <h1 class="ax-title">${bi("Every record, <em>on one page.</em>", "所有档案，<em>一页看完。</em>")}</h1>
   </div>
-  ${biP("p", "ax-stand", "The whole catalogue, with the statuses in columns. Search it, or narrow it by type and shelf. Each record keeps its number for good.", "完整目录，状态分栏列出。可以搜索，也可以按类型与书架筛选。每条档案的编号永久不变。")}
+  ${biP("p", "ax-stand", "The whole catalog, with the statuses in columns. Search it, or narrow it by type and shelf. Each record keeps its number for good.", "完整目录，状态分栏列出。可以搜索，也可以按类型与书架筛选。每条档案的编号永久不变。")}
 </header>
 <section class="wrap">
   <div class="b-key">

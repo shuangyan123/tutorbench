@@ -155,7 +155,7 @@
     <div class="wrap menu-grid">
       <div class="menu-col">
         <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
-        <a href="../index.html#contents"><span class="en">Contents</span><span class="zh" lang="zh-CN">目录</span></a>
+        <a href="../index.html#contents"><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></a>
         <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
         <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
         <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
@@ -221,14 +221,14 @@
         </div>
         <div class="term rn-term">
           <div class="term-bar"><span></span><span></span><span></span><p>tutorbench · quickstart</p><button class="rn-copy" type="button" data-copy-run aria-label="Copy Quickstart command" data-aria-label-en="Copy Quickstart command" data-aria-label-zh="复制 Quickstart 命令"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></div>
-<pre tabindex="0"><code><span class="c"># 1. Clone the repository</span>
+<pre tabindex="0"><code><span class="c"><span class="en"># 1. Clone the repository</span><span class="zh" lang="zh-CN"># 1. 克隆仓库</span></span>
 git clone https://github.com/shuangyan123/tutorbench.git
 cd tutorbench
 
-<span class="c"># 2. Install dependencies</span>
+<span class="c"><span class="en"># 2. Install dependencies</span><span class="zh" lang="zh-CN"># 2. 安装依赖</span></span>
 npm ci
 
-<span class="c"># 3. Run the Quickstart (no API key)</span>
+<span class="c"><span class="en"># 3. Run the Quickstart (no API key)</span><span class="zh" lang="zh-CN"># 3. 运行 Quickstart（无需 API 密钥）</span></span>
 npm run quickstart</code></pre>
         </div>
         <ul class="rn-facts"><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Repository main · Node 24</span><span class="zh" lang="zh-CN">仓库 main · Node 24</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Runs locally without an API key</span><span class="zh" lang="zh-CN">无需 API key 即可本地运行</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Uses 4 fixed cases from tutor-eval-v0.1@0.1</span><span class="zh" lang="zh-CN">使用 tutor-eval-v0.1@0.1 中的 4 个固定案例</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">No Judge, no network connection</span><span class="zh" lang="zh-CN">无需 Judge，无需网络连接</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Deterministic checks (no official score)</span><span class="zh" lang="zh-CN">确定性检查（不产生正式分数）</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Not leaderboard eligible</span><span class="zh" lang="zh-CN">不具备排行榜资格</span></span></li></ul>
@@ -291,18 +291,18 @@ tutorbench collect-model --http http://127.0.0.1:9000/generate --provider &lt;pr
 
 tutorbench evaluate --corpus artifacts/real-model/model.json
 
-<span class="c"># Export the semantic and canonical packets</span>
+<span class="c"><span class="en"># Export the semantic and canonical packets</span><span class="zh" lang="zh-CN"># 导出语义包与标准包</span></span>
 npm run tutor:export-execution -- -- --case fraction-misconception-001
 npm run tutor:export-cases
 
-<span class="c"># Validate and replay a frozen corpus</span>
+<span class="c"><span class="en"># Validate and replay a frozen corpus</span><span class="zh" lang="zh-CN"># 校验并重放冻结语料</span></span>
 npm run tutor:corpus:validate -- -- --corpus path/to/corpus.json
 npm run benchmark:corpus -- -- --corpus path/to/corpus.json
 
-<span class="c"># OpenAI Judge dry-run (no network)</span>
+<span class="c"><span class="en"># OpenAI Judge dry-run (no network)</span><span class="zh" lang="zh-CN"># OpenAI 评审 dry-run（不联网）</span></span>
 npm run judge:openai -- -- --dry-run
 
-<span class="c"># Frozen-corpus DeepSeek Judge subset</span>
+<span class="c"><span class="en"># Frozen-corpus DeepSeek Judge subset</span><span class="zh" lang="zh-CN"># 冻结语料上的 DeepSeek 评审子集</span></span>
 node dist/src/cli/tutorbench.js evaluate \
   --corpus artifacts/real-model/baseline.json \
   --limit 1 \

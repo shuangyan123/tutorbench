@@ -381,7 +381,7 @@ const translations: Record<SiteLocale, Record<SiteUiTextKey, string>> = {
     communityWhatEyebrow: "Future reviewer tasks",
     communityWhatTitle: "A clear process for each review.",
     communityWhatCopy: "If the program opens, reviewers would work from the same visible task, criteria, and submission contract. These are future tasks, not current openings.",
-    communityTaskRead: "Read an AI Tutor response and the evaluation task",
+    communityTaskRead: "Read an AI tutor response and the evaluation task",
     communityTaskJudge: "Judge the response using the provided criteria",
     communityTaskSubmit: "Submit a structured review",
     communityTaskQualify: "Complete a short qualification step before reviewing real assignments",

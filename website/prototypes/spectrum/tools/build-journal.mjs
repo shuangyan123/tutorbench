@@ -51,7 +51,7 @@ const learningAccess = {
 };
 if (LA.sources.length !== LA_SOURCES_EN.length) throw new Error("learning access: sources changed, update LA_SOURCES_EN");
 register(LA.en.title, LA.zh.title); register(LA.en.dek, LA.zh.dek); register(LA.en.description, LA.zh.description);
-register(LA_BOUNDARY[0], LA_BOUNDARY[1]); register("November 3, 2026", "2026年11月3日");
+register(LA_BOUNDARY[0], LA_BOUNDARY[1]); register("November 3, 2026", "2026 年 11 月 3 日");
 LA.en.sections.forEach((sec, i) => {
   const zh = LA.zh.sections[i];
   if (zh === undefined || zh.paragraphs.length !== sec.paragraphs.length) throw new Error(`learning access: section ${i + 1} differs between languages`);
@@ -68,7 +68,7 @@ const arrogance = {
   sources: AR.sources,
 };
 register(AR.en.title, AR.zh.title); register(AR.en.dek, AR.zh.dek); register(AR.en.description, AR.zh.description);
-register(AR.en.boundary, AR.zh.boundary); register("November 6, 2026", "2026年11月6日");
+register(AR.en.boundary, AR.zh.boundary); register("November 6, 2026", "2026 年 11 月 6 日");
 if (AR.zh.intro.length !== AR.en.intro.length) throw new Error("arrogance: the opening differs between languages");
 AR.en.intro.forEach((para, k) => register(para, AR.zh.intro[k]));
 AR.en.sections.forEach((sec, i) => {
@@ -87,7 +87,7 @@ const beyondWinning = {
   sources: BW.sources,
 };
 register(BW.en.title, BW.zh.title); register(BW.en.dek, BW.zh.dek); register(BW.en.description, BW.zh.description);
-register(BW.en.boundary, BW.zh.boundary); register("November 11, 2026", "2026年11月11日");
+register(BW.en.boundary, BW.zh.boundary); register("November 11, 2026", "2026 年 11 月 11 日");
 if (BW.zh.intro.length !== BW.en.intro.length) throw new Error("beyond winning: the opening differs between languages");
 BW.en.intro.forEach((para, k) => register(para, BW.zh.intro[k]));
 BW.en.sections.forEach((sec, i) => {
@@ -119,15 +119,15 @@ function parallelEssay(E, date, iso, label) {
     sources: E.sources,
   };
 }
-const whyLearn = parallelEssay(WL, "November 28, 2026", "2026年11月28日", "why learn");
-const techFear = parallelEssay(TF, "November 28, 2026", "2026年11月28日", "technological progress");
-const seekingTruth = parallelEssay(ST, "November 28, 2026", "2026年11月28日", "seeking truth");
+const whyLearn = parallelEssay(WL, "November 28, 2026", "2026 年 11 月 28 日", "why learn");
+const techFear = parallelEssay(TF, "November 28, 2026", "2026 年 11 月 28 日", "technological progress");
+const seekingTruth = parallelEssay(ST, "November 28, 2026", "2026 年 11 月 28 日", "seeking truth");
 // Three more published together on 2026-11-30 (src/cli/minimal-steps-essay.ts, cognitive-limits-essay.ts,
 // direct-knowledge-essay.ts), also a sequence: the smallest step a learner can take, whether the limits of
 // learning can be measured, and a thought experiment about skipping the steps altogether.
-const minimalSteps = parallelEssay(MS, "November 30, 2026", "2026年11月30日", "minimal cognitive steps");
-const cognitiveLimits = parallelEssay(CL, "November 30, 2026", "2026年11月30日", "cognitive limits");
-const directKnowledge = parallelEssay(DK, "November 30, 2026", "2026年11月30日", "direct knowledge");
+const minimalSteps = parallelEssay(MS, "November 30, 2026", "2026 年 11 月 30 日", "minimal cognitive steps");
+const cognitiveLimits = parallelEssay(CL, "November 30, 2026", "2026 年 11 月 30 日", "cognitive limits");
+const directKnowledge = parallelEssay(DK, "November 30, 2026", "2026 年 11 月 30 日", "direct knowledge");
 
 // newest first, as the Journal has always been ordered
 const BLOG_POSTS = [minimalSteps, cognitiveLimits, directKnowledge, whyLearn, techFear, seekingTruth, beyondWinning, arrogance, learningAccess, ...SITE_POSTS];
@@ -237,7 +237,7 @@ const FIGS = {
           </div>`,
       cap: ["The same learner message, two replies. Reply A is the constructed exchange from the homepage; Reply B is constructed for this figure. Neither is the output of a real model, and neither is a TutorBench score.", "同一条学生消息，两种回复。回复 A 是首页使用的构造对话；回复 B 为本图构造。两者都不是真实模型的输出，也都不是 TutorBench 分数。"] },
     { at: "after:5.0", body: `<ol class="ladder">
-            <li class="now"><span class="l-no">${bi("Level 1", "第 1 层")}</span><span class="l-name">${bi("Observable tutoring behaviour", "可观察教学行为")}</span><span class="l-note">${bi("What TutorBench measures today", "TutorBench 目前测量的层级")}</span></li>
+            <li class="now"><span class="l-no">${bi("Level 1", "第 1 层")}</span><span class="l-name">${bi("Observable tutoring behavior", "可观察教学行为")}</span><span class="l-note">${bi("What TutorBench measures today", "TutorBench 目前测量的层级")}</span></li>
             <li><span class="l-no">${bi("Level 2", "第 2 层")}</span><span class="l-name">${bi("Actual learning effectiveness", "真实学习有效性")}</span><span class="l-note">${bi("Needs separate empirical validation", "需要另行实证验证")}</span></li>
             <li><span class="l-no">${bi("Level 3", "第 3 层")}</span><span class="l-name">${bi("Instructional autonomy over longer periods", "跨更长时间尺度的教学自主性")}</span><span class="l-note">${bi("Needs separate empirical validation", "需要另行实证验证")}</span></li>
           </ol>`,
@@ -282,7 +282,7 @@ const FIGS = {
       cap: ["One lesson as this section describes it: before, intervention, after, inside the normal school day.", "本节描述的一节课：在正常上课时间里，完成“之前—干预—之后”的完整序列。"] },
   ],
   "teaching-and-supervision-are-different-jobs": [
-    { at: "before:0", cls: "fig-margin", body: ledger([["Explains content", "讲解内容"], ["Diagnoses mistakes", "诊断错误"], ["Prepares exercises", "准备练习"], ["Grades work", "批改作业"], ["Answers questions", "回答问题"], ["Motivates students", "激励学生"], ["Manages behaviour", "管理行为"], ["Communicates with families", "与家庭沟通"], ["Is responsible for a room full of minors", "对一屋子的未成年人负责"]]),
+    { at: "before:0", cls: "fig-margin", body: ledger([["Explains content", "讲解内容"], ["Diagnoses mistakes", "诊断错误"], ["Prepares exercises", "准备练习"], ["Grades work", "批改作业"], ["Answers questions", "回答问题"], ["Motivates students", "激励学生"], ["Manages behavior", "管理行为"], ["Communicates with families", "与家庭沟通"], ["Is responsible for a room full of minors", "对一屋子的未成年人负责"]]),
       cap: ["The bundle, as listed in this section: one adult, nine jobs.", "本节列出的“打包”：一个成年人，九项工作。"] },
     { at: "after:2.1", body: `<div class="shift">
             <div class="sh-row"><span class="sh-k">${bi("Now", "现在")}</span><span class="sh-v">${bi("“many adults teaching groups”", "“很多成年人教群体”")}</span></div>
@@ -305,7 +305,7 @@ FIGS[LA.slug] = [
             ${biP("p", "rt-name", "Fulfilment rate", "文献需求满足率")}
             <p class="rt-frac"><span class="rt-num">${bi("valid requests legally fulfilled within a specified period", "在约定时限内合法满足的有效请求数")}</span><span class="rt-den">${bi("all valid requests", "全部有效请求数")}</span></p>
             ${biP("p", "rt-h", "Recorded for each request, and nothing more", "每条需求只记录")}
-            <ul class="rt-log">${[["Is there an authorised open copy?", "是否有合法开放版本？"], ["Does the institution hold the licence?", "机构是否已有授权？"], ["Was lawful document delivery tried?", "是否尝试合规文献传递？"], ["Time, cost to the reader, outcome", "等待多久、支付多少、最终是否取得"]].map(([en, zh]) => `<li>${bi(esc(en), esc(zh))}</li>`).join("")}</ul>
+            <ul class="rt-log">${[["Is there an authorized open copy?", "是否有合法开放版本？"], ["Does the institution hold the license?", "机构是否已有授权？"], ["Was lawful document delivery tried?", "是否尝试合规文献传递？"], ["Time, cost to the reader, outcome", "等待多久、支付多少、最终是否取得"]].map(([en, zh]) => `<li>${bi(esc(en), esc(zh))}</li>`).join("")}</ul>
           </div>`,
     cap: ["The measure this section proposes in place of counting database packages. Personal reading histories are not published.", "本节建议用来代替“买了多少数据库”的指标。个人阅读记录不公开。"] },
   { at: "end:7", body: `<ol class="studies">
@@ -344,7 +344,7 @@ FIGS[AR.slug] = [
                ["Inferred", "推断", "“Born that way”", "“天生就不行”"]].map(([ken, kzh, en, zh], i) => `<li${i === 0 ? ' class="seen"' : ""}><span class="lp-k">${bi(esc(ken), esc(kzh))}</span><span class="lp-v">${bi(esc(en), esc(zh))}</span></li>`).join("")}
             <li class="lp-end"><span class="lp-k">${bi("Then", "然后")}</span><span class="lp-v">${bi("Patience ends", "耐心到此为止")}</span></li>
           </ol>`,
-    cap: ["The chain of judgements this section describes. Only the first step is something anyone actually saw.", "本节描述的一连串判断。只有第一步是真正看到的。"] },
+    cap: ["The chain of judgments this section describes. Only the first step is something anyone actually saw.", "本节描述的一连串判断。只有第一步是真正看到的。"] },
 ];
 // a cell of the Korea table: the number, then its unit and note on a smaller line
 const tallyCell = (ven, vzh, uen, uzh) => `<td><span class="tl-v">${bi(esc(ven), esc(vzh))}</span>${uen ? `<span class="tl-u">${bi(esc(uen), esc(uzh))}</span>` : ""}</td>`;
@@ -363,7 +363,7 @@ FIGS[BW.slug] = [
             ${biP("p", "mz-q", "In the next maze, will you still need what this one teaches?", "在下一座迷宫里，还用不用得上这一座要教的东西？")}
             <ol class="mz-list">
               ${[["A cancer researcher", "研究癌症的人", "Solving a protein structure by X-ray crystallography", "用 X 射线晶体学解出蛋白质结构", "Rarely: the work that follows seldom asks for it by hand", "很少：接下来的工作，很少要求亲手重复", "Obstacle: hand it to a tool", "障碍：可以交给工具", "pass"],
-                 ["A cancer researcher", "研究癌症的人", "Knowing where a predicted structure might be wrong", "知道预测出来的结构可能在哪里出错", "Always: every judgement after it rests on it", "一直需要：之后的每一个判断都建在它上面", "Foundation: learn it", "地基：自己学会", ""],
+                 ["A cancer researcher", "研究癌症的人", "Knowing where a predicted structure might be wrong", "知道预测出来的结构可能在哪里出错", "Always: every judgment after it rests on it", "一直需要：之后的每一个判断都建在它上面", "Foundation: learn it", "地基：自己学会", ""],
                  ["A child adding fractions", "学分数加法的孩子", "Fractional units", "分数单位", "Always: ratio, probability and algebra are built on them", "一直需要：比例、概率、代数都建在它上面", "Foundation: an answer handed over pulls it out", "地基：直接给答案，就是在拆它", ""]].map(([wen, wzh, nen, nzh, aen, azh, ven, vzh, cls]) => `<li${cls ? ` class="mz-${cls}"` : ""}><span class="mz-who">${bi(esc(wen), esc(wzh))}</span><span class="mz-name">${bi(esc(nen), esc(nzh))}</span><span class="mz-a">${bi(esc(aen), esc(azh))}</span><span class="mz-v">${bi(esc(ven), esc(vzh))}</span></li>`).join("")}
             </ol>
           </div>`,
@@ -401,12 +401,12 @@ FIGS[WL.slug] = [
               <ol class="sn-list">${liPairs([["Cells", "细胞"], ["Photosynthesis", "光合作用"], ["Its evolutionary history", "它的演化历史"], ["Its ties to the whole ecosystem", "它与整个生态系统的联系"]])}</ol>
             </div>
           </div>`,
-    cap: ["This section’s example. The tree is the same for everyone; the four things listed are what learning lets a person recognise in it.", "本节的例子。树对谁来说都是同一棵；列出的四样，是学习让人能从中认出的东西。"] },
+    cap: ["This section’s example. The tree is the same for everyone; the four things listed are what learning lets a person recognize in it.", "本节的例子。树对谁来说都是同一棵；列出的四样，是学习让人能从中认出的东西。"] },
 ];
 FIGS[TF.slug] = [
   { at: "after:0.4", body: `<ol class="chain">
             ${[["Capability", "能力", "Machines can take on tasks people used to do", "机器能够承担原本由人完成的任务"],
-               ["Use", "使用", "Companies and other organisations decide how to use it", "企业和其他组织决定怎样利用这些能力"],
+               ["Use", "使用", "Companies and other organizations decide how to use it", "企业和其他组织决定怎样利用这些能力"],
                ["Distribution", "分配", "The gains are shared out through economic and social mechanisms", "收益通过一定的经济与社会机制分配"]].map(([ken, kzh, ven, vzh], i) => `<li${i > 0 ? ' class="now"' : ""}><span class="ch-no">${String(i + 1).padStart(2, "0")}</span><span class="ch-k">${bi(esc(ken), esc(kzh))}</span><span class="ch-v">${bi(esc(ven), esc(vzh))}</span></li>`).join("")}
           </ol>`,
     cap: ["The three processes this section separates. A new capability arrives at the first; what it means for people’s income is settled at the second and third.", "本节区分的三个过程。新的能力出现在第一步；它对人们的收入意味着什么，要到第二、三步才定下来。"] },
@@ -497,7 +497,7 @@ FIGS[CL.slug] = [
 ];
 FIGS[DK.slug] = [
   { at: "after:1.5", body: `<ol class="routes">
-            ${[["Sea slug (Aplysia) · 2018", "海兔 · 2018", "RNA from trained animals, injected into untrained ones", "受训个体的 RNA，注射进未受训个体", "A simple effect resembling long-term sensitisation", "一种类似长期敏化的简单效应", "Between individuals", "跨个体", "shown"],
+            ${[["Sea slug (Aplysia) · 2018", "海兔 · 2018", "RNA from trained animals, injected into untrained ones", "受训个体的 RNA，注射进未受训个体", "A simple effect resembling long-term sensitization", "一种类似长期敏化的简单效应", "Between individuals", "跨个体", "shown"],
                ["Mouse · 2019", "小鼠 · 2019", "Optogenetic stimulation of one olfactory glomerulus, paired with a reward or aversion pathway", "光遗传学刺激一个嗅小球，与奖励或厌恶通路配对", "Approaching or avoiding one odour never met in training", "趋近或回避训练中从未出现的某种气味", "Within one animal", "同一个体内", "shown"],
                ["Human · 2011", "人类 · 2011", "Decoded fMRI neurofeedback in early visual cortex", "早期视觉皮层的解码功能磁共振神经反馈", "Better discrimination of one orientation", "对某一朝向的辨别能力提高", "Within one person", "同一个体内", "shown"],
                ["This essay", "本文", "Adjusting the brain’s physical state directly", "直接调整大脑的物理状态", "Abstract understanding that can explain, reason and transfer", "能够解释、推理和迁移的抽象理解", "Not shown by any study", "尚无任何研究实现", "asked"]].map(([wen, wzh, ren, rzh, fen, fzh, ten, tzh, cls]) => `<li class="ro-${cls}"><span class="ro-who">${bi(esc(wen), esc(wzh))}</span><span class="ro-k">${bi("Route", "路径")}</span><span class="ro-v">${bi(esc(ren), esc(rzh))}</span><span class="ro-k">${bi("What formed", "形成了什么")}</span><span class="ro-v ro-what">${bi(esc(fen), esc(fzh))}</span><span class="ro-tag">${bi(esc(ten), esc(tzh))}</span></li>`).join("")}
@@ -704,9 +704,9 @@ function contentsPage() {
   };
   const main = `<main id="main">
   <header class="wrap jx-head">
-    <p class="kicker essay-meta"><span class="issue">${biE("The journal")}</span><span class="rule" aria-hidden="true"></span><span>${bi(`${BLOG_POSTS.length} essays`, `${BLOG_POSTS.length} 篇文章`)}</span></p>
+    <p class="kicker essay-meta"><span class="issue">${biE("Essays")}</span><span class="rule" aria-hidden="true"></span><span>${bi(`${BLOG_POSTS.length} essays`, `${BLOG_POSTS.length} 篇札记`)}</span></p>
     <h1 class="essay-title">${bi(`${esc("Ideas that should become")} <em>${esc("testable questions.")}</em>`, `${esc(Z("Ideas that should become"))}<wbr><em>${esc(Z("testable questions."))}</em>`)}</h1>
-    ${biP("p", "essay-dek", esc("The benchmark should stay evidence-first. The blog is where we make the underlying hypotheses explicit: what teaching is, what AI might change, and what would have to be measured before stronger claims are justified."), esc(Z("The benchmark should stay evidence-first. The blog is where we make the underlying hypotheses explicit: what teaching is, what AI might change, and what would have to be measured before stronger claims are justified.")))}
+    ${biP("p", "essay-dek", esc("The benchmark should stay evidence-first. These essays make the underlying hypotheses explicit: what teaching is, what AI might change, and what would have to be measured before stronger claims are justified."), esc(Z("The benchmark should stay evidence-first. These essays make the underlying hypotheses explicit: what teaching is, what AI might change, and what would have to be measured before stronger claims are justified.")))}
   </header>
 
   <section class="wrap jx-contents" aria-label="Essays">
@@ -717,15 +717,15 @@ ${BLOG_POSTS.map((q, i) => entry(q, i, i === 0)).join("\n")}
 
   <section class="wrap jx-premise">
     <div>
-      <p class="kicker">${biE("Journal premise")}</p>
+      <p class="kicker">${biE("The premise")}</p>
       <h2 class="jx-h2">${biE("Questions before conclusions.")}</h2>
-      ${biP("p", "jx-p", esc("The Teachometry Blog is a place for the ideas behind the benchmark: perspectives on teaching, AI, education, and measurement that should eventually become testable."), esc(Z("The Teachometry Blog is a place for the ideas behind the benchmark: perspectives on teaching, AI, education, and measurement that should eventually become testable.")))}
+      ${biP("p", "jx-p", esc("The essays are a place for the ideas behind the benchmark: perspectives on teaching, AI, education, and measurement that should eventually become testable."), esc(Z("The essays are a place for the ideas behind the benchmark: perspectives on teaching, AI, education, and measurement that should eventually become testable.")))}
     </div>
     <aside class="callout boundary">
       <p class="kicker">${biE("Editorial boundary")}</p>
       <h3>${biE("Hypotheses are not benchmark results.")}</h3>
       ${biP("p", "", esc("These essays describe a long-run research direction. They do not establish that current AI systems have demonstrated:"), esc(Z("These essays describe a long-run research direction. They do not establish that current AI systems have demonstrated:")))}
-      <ul class="jx-not">${["long-term learning gains", "retention or transfer", "autonomous K12 teaching", "workforce replacement", "real classroom effectiveness"].map((x) => `<li>${biE(x)}</li>`).join("")}</ul>
+      <ul class="jx-not">${["long-term learning gains", "retention or transfer", "autonomous K–12 teaching", "workforce replacement", "real classroom effectiveness"].map((x) => `<li>${biE(x)}</li>`).join("")}</ul>
       ${biP("p", "", esc("Those remain empirical questions. The benchmark keeps observable tutoring evidence separate from these broader claims."), esc(Z("Those remain empirical questions. The benchmark keeps observable tutoring evidence separate from these broader claims.")))}
     </aside>
   </section>
@@ -733,7 +733,7 @@ ${BLOG_POSTS.map((q, i) => entry(q, i, i === 0)).join("\n")}
   <section class="wrap jx-close">
     <p class="kicker">${biE("A working distinction")}</p>
     <h2 class="jx-h2">${bi(`${esc("Make the idea clear.")} <em>${esc("Then make it measurable.")}</em>`, `${esc(Z("Make the idea clear."))}<em>${esc(Z("Then make it measurable."))}</em>`)}</h2>
-    ${biP("p", "jx-p", esc("The Blog holds the hypotheses; Benchmark and Methodology hold the procedures and observable evidence. Keeping those surfaces distinct is part of the work."), esc(Z("The Blog holds the hypotheses; Benchmark and Methodology hold the procedures and observable evidence. Keeping those surfaces distinct is part of the work.")))}
+    ${biP("p", "jx-p", esc("The essays hold the hypotheses; Benchmark and Methodology hold the procedures and observable evidence. Keeping those surfaces distinct is part of the work."), esc(Z("The essays hold the hypotheses; Benchmark and Methodology hold the procedures and observable evidence. Keeping those surfaces distinct is part of the work.")))}
     <p class="jx-links"><a href="../index.html#dispersion">${biE("How we measure")}</a><a href="../index.html#plates">${biE("Explore the benchmark")}</a></p>
   </section>
 </main>`;

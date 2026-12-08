@@ -47,7 +47,7 @@ test("LC-36: article title is consistent in headings, references, navigation and
     const zhArticle = await html(route, "zh-CN", deployment.name);
     assert.ok(zhArticle.includes(`<h1 id="article-title">${title}</h1>`));
     assert.ok(zhArticle.includes(`"headline":"${title}"`));
-    assert.ok(zhArticle.includes(`<title>${title} — Teachometry 博客</title>`));
+    assert.ok(zhArticle.includes(`<title>${title} — Teachometry</title>`));
     let references = 0;
     let navigationNames = 0;
     for (const surface of ["/", "/blog/", ...BLOG_POSTS.map(post => post.route)]) {

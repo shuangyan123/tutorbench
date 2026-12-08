@@ -255,10 +255,10 @@ test("zh-CN copy catalog covers every major public surface and all published ess
     "Essays — Teachometry",
     "Contact — Teachometry",
     "Page not found — Teachometry",
-    "When Learning Starts to Feel Like Failure — Teachometry Blog",
-    "The Classroom Does Not Need 30 Robots — Teachometry Blog",
-    "Why Teaching Does Not Scale — Teachometry Blog",
-    "Teaching and Supervision Are Different Jobs — Teachometry Blog",
+    "When Learning Starts to Feel Like Failure — Teachometry",
+    "The Classroom Does Not Need 30 Robots — Teachometry",
+    "Why Teaching Does Not Scale — Teachometry",
+    "Teaching and Supervision Are Different Jobs — Teachometry",
   ]) {
     assert.ok(SITE_ZH_CN_COPY[metadataSource], `missing localized page metadata: ${metadataSource}`);
   }
@@ -986,11 +986,11 @@ test("static website build emits the public artifact files and route shell", asy
     assert.match(methodologyHtml, /Tutor-visible input ends at the response boundary/);
     assert.match(methodologyHtml, /Evaluator-only annotations stay on the evaluator side/);
     assert.match(methodologyHtml, /Community Review infrastructure/);
-    assert.match(methodologyHtml, /Private staging ready/);
+    assert.match(methodologyHtml, /Ready, not yet public/);
     assert.match(methodologyHtml, /Public launch remains blocked/);
     assert.match(methodologyHtml, /reviewer intake remains closed/);
     assert.match(methodologyHtml, /real Community Review campaign has not started/);
-    assert.match(methodologyHtml, /Human calibration \(P5\)/);
+    assert.match(methodologyHtml, /Human calibration</);
     assert.match(methodologyHtml, /Judge-vs-human validation/);
     assert.match(methodologyHtml, /Statistical validation/);
     assert.match(methodologyHtml, /Not completed/);

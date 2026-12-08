@@ -58,8 +58,10 @@ test("every existing page URL is still published, in English and Chinese", async
   const published = new Set(await htmlFiles(spectrum));
   const existing = (await htmlFiles(legacy)).filter((file) => !file.startsWith("spectrum/"));
   assert.ok(existing.length > 120);
-  for (const file of existing) assert.ok(published.has(file), `missing ${file}`);
-  assert.ok(published.has("zh-cn/models/[modelId]/index.html"));
+  // the old site's template routes (/models/[modelId]/, /data/trials/[trialId]/) are not pages: they are not published
+  for (const file of existing.filter((path) => !path.includes("["))) assert.ok(published.has(file), `missing ${file}`);
+  assert.deepEqual([...published].filter((file) => file.includes("[")), []);
+  assert.ok(published.has("zh-cn/models/profile/index.html"));
   assert.ok(!published.has("journal-sample.html"));
   assert.deepEqual((await htmlFiles(spectrum)).filter((file) => file.startsWith("spectrum/")), ["spectrum/index.html"]);
 });
@@ -115,7 +117,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
 
     const index = await page(`${locale}blog/index.html`);
     assert.ok(index.includes(`href="${slug}/"`), "new essay not linked on Journal index");
-    assert.ok(index.includes(locale ? "13 篇文章" : "13 essays"), "index count was not updated");
+    assert.ok(index.includes(locale ? "13 篇札记" : "13 essays"), "index count was not updated");
 
     for (const [oldSlug, section] of old) {
       const oldRoute = `${locale}blog/${oldSlug}/`;
@@ -320,13 +322,20 @@ test("each page keeps its route's title, description, robots and canonical metad
   assert.match(zhHome, /<html lang="zh-CN" data-lang="zh" data-route-lang="zh" data-route-depth="0">/u);
   assert.match(zhHome, /<link rel="canonical" href="https:\/\/example\.org\/tb\/zh-cn\/">/u);
   assert.match(await page("zh-cn/data/cases/index.html"), /<html lang="zh-CN" data-lang="zh" data-route-lang="zh" data-route-depth="2">/u);
-  assert.match(await page("models/[modelId]/index.html"), /<meta name="robots" content="noindex,follow">/u);
+  // the model profile template is noindex, with its own title and description
+  const profile = await page("models/profile/index.html");
+  assert.match(profile, /<meta name="robots" content="noindex,follow">/u);
+  assert.match(profile, /<title>Model profile contract — Teachometry<\/title>/u);
+  assert.doesNotMatch(profile.slice(0, profile.indexOf("</head>")), /\[modelId\]/u);
+  assert.match(await page("zh-cn/models/profile/index.html"), /<title>模型档案契约 — Teachometry<\/title>/u);
 });
 
-test("template routes without a page of their own redirect, and the preview path points home", async () => {
-  assert.match(await page("data/trials/[trialId]/index.html"), /http-equiv="refresh" content="0; url=\.\.\/"/u);
-  assert.match(await page("zh-cn/data/trials/[trialId]/index.html"), /http-equiv="refresh" content="0; url=\.\.\/"/u);
-  assert.match(await page("spectrum/index.html"), /http-equiv="refresh" content="0; url=\.\.\/"/u);
+test("template routes are not published, and the old preview path points home and names it", async () => {
+  assert.equal(await isFile(join(spectrum, "data/trials/[trialId]/index.html")), false);
+  assert.equal(await isFile(join(spectrum, "zh-cn/models/[modelId]/index.html")), false);
+  const preview = await page("spectrum/index.html");
+  assert.match(preview, /http-equiv="refresh" content="0; url=\.\.\/"/u);
+  assert.match(preview, /<link rel="canonical" href="https:\/\/example\.org\/tb\/">/u);
 });
 
 test("every link and asset in every page resolves inside the published site", async () => {
@@ -549,7 +558,11 @@ test("every page shares its own section's preview card, in its own language", as
   assert.equal(await card("methodology/index.html"), "methodology-en.jpg");
   assert.equal(await card("zh-cn/blog/why-teaching-does-not-scale/index.html"), "essay-scale-zh.jpg");
   assert.equal(await card("data/cases/fraction-misconception-001/index.html"), "cases-en.jpg");
-  assert.equal(await card("zh-cn/models/[modelId]/index.html"), "models-zh.jpg");
+  assert.equal(await card("zh-cn/models/profile/index.html"), "models-zh.jpg");
+  // a case shown on the other language's site is shared in its own language
+  assert.equal(await card("data/cases/fraction-misconception-001-zh-CN/index.html"), "cases-zh.jpg");
+  assert.equal(await card("zh-cn/data/cases/fraction-misconception-001/index.html"), "cases-en.jpg");
+  assert.match(await page("zh-cn/data/cases/fraction-misconception-001/index.html"), /<meta property="og:locale" content="en_US">/u);
   assert.equal(await card("work-with-us/index.html"), "work-en.jpg");
   assert.equal(await card("zh-cn/work-with-us/index.html"), "work-zh.jpg");
   assert.equal(await card("404.html"), "home-en.jpg");

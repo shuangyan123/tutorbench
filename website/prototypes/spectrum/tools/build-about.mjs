@@ -85,7 +85,7 @@ const KEEP = new Set(["Apache-2.0", "CC BY 4.0", "GitHub", "TutorBench Brand Pol
 const N = (s) => (KEEP.has(s) ? s : Z(s));
 
 const ABOUT_COVER = [
-  `One line of lead type, ANSWERS ≠ TEACHING, set in a steel composing stick, its faces inked in five colours. In front lies the proof pulled from it, the colours blending across the line; behind, a brayer rests on a glass slab rolled out with the same five inks.`,
+  `One line of lead type, ANSWERS ≠ TEACHING, set in a steel composing stick, its faces inked in five colors. In front lies the proof pulled from it, the colors blending across the line; behind, a brayer rests on a glass slab rolled out with the same five inks.`,
   `一行铅字 ANSWERS ≠ TEACHING 排在钢制排字手托里，字面上着五种颜色的墨。前面是从这行字拓下的样张，颜色沿着一行字渐次相融；后面，墨辊停在玻璃墨台上，墨台上滚开的是同样的五种墨。`,
 ];
 

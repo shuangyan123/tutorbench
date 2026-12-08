@@ -52,6 +52,7 @@ interface JournalEssay {
   zh: { title: string; description: string; dek?: string };
   /** a search summary of its own, where neither the description nor the dek fits */
   searchEn?: string;
+  searchZh?: string;
 }
 
 /** Search results show about 160 characters: past that, the essay's dek (its one-line question) stands in. */
@@ -65,14 +66,17 @@ function searchSummary(copy: { description: string; dek?: string }, own?: string
 
 /** Newest first. */
 const ESSAYS: readonly JournalEssay[] = [
-  { slug: MINIMAL_STEPS_SLUG, published: MINIMAL_STEPS_ESSAY.published, image: "assets/journal/stones.webp", en: MINIMAL_STEPS_ESSAY.en, zh: MINIMAL_STEPS_ESSAY.zh },
+  { slug: MINIMAL_STEPS_SLUG, published: MINIMAL_STEPS_ESSAY.published, image: "assets/journal/stones.webp", en: MINIMAL_STEPS_ESSAY.en, zh: MINIMAL_STEPS_ESSAY.zh,
+    searchZh: "如果能找到一个人理解知识的起点，再一步步向上搭建，原本学不会的知识能否变得可以理解？本文讨论“最小认知阶梯”，并以最困难的学习者检验教学的可达性。" },
   { slug: COGNITIVE_LIMITS_SLUG, published: COGNITIVE_LIMITS_ESSAY.published, image: "assets/journal/vine.webp", en: COGNITIVE_LIMITS_ESSAY.en, zh: COGNITIVE_LIMITS_ESSAY.zh },
   { slug: DIRECT_KNOWLEDGE_SLUG, published: DIRECT_KNOWLEDGE_ESSAY.published, image: "assets/journal/musicbox.webp", en: DIRECT_KNOWLEDGE_ESSAY.en, zh: DIRECT_KNOWLEDGE_ESSAY.zh },
   { slug: WHY_LEARN_SLUG, published: WHY_LEARN_ESSAY.published, image: "assets/journal/lens.webp", en: WHY_LEARN_ESSAY.en, zh: WHY_LEARN_ESSAY.zh },
   { slug: TECH_FEAR_SLUG, published: TECH_FEAR_ESSAY.published, image: "assets/journal/timeclock.webp", en: TECH_FEAR_ESSAY.en, zh: TECH_FEAR_ESSAY.zh },
   { slug: SEEKING_TRUTH_SLUG, published: SEEKING_TRUTH_ESSAY.published, image: "assets/journal/compass.webp", en: SEEKING_TRUTH_ESSAY.en, zh: SEEKING_TRUTH_ESSAY.zh },
-  { slug: BEYOND_WINNING_SLUG, published: BEYOND_WINNING_ESSAY.published, image: "assets/journal/podium.webp", en: BEYOND_WINNING_ESSAY.en, zh: BEYOND_WINNING_ESSAY.zh },
-  { slug: ARROGANCE_SLUG, published: ARROGANCE_ESSAY.published, image: "assets/journal/piano.webp", en: ARROGANCE_ESSAY.en, zh: ARROGANCE_ESSAY.zh },
+  { slug: BEYOND_WINNING_SLUG, published: BEYOND_WINNING_ESSAY.published, image: "assets/journal/podium.webp", en: BEYOND_WINNING_ESSAY.en, zh: BEYOND_WINNING_ESSAY.zh,
+    searchEn: "What extra tutoring really buys, which mazes AI can carry you through, and what education could create besides deciding who wins." },
+  { slug: ARROGANCE_SLUG, published: ARROGANCE_ESSAY.published, image: "assets/journal/piano.webp", en: ARROGANCE_ESSAY.en, zh: ARROGANCE_ESSAY.zh,
+    searchEn: "From a teacher’s blind spot to exam selection and AI tutors: why struggling with one subject should never become a verdict on a person." },
   { slug: LEARNING_ACCESS_SLUG, published: "2026-11-03", image: "assets/journal/ladder.webp", en: LEARNING_ACCESS_ESSAY.en, zh: LEARNING_ACCESS_ESSAY.zh,
     searchEn: "Free courses, paywalls, exam archives and AI tutoring are not separate questions. They are breaks in the path from knowledge to independent learning." },
 ];
@@ -136,7 +140,7 @@ export function journalEssayMetadataPages(siteUrl: string | undefined): Map<stri
   const pages = new Map<string, string>();
   for (const essay of ESSAYS) for (const zh of [false, true]) {
     const copy = { ...(zh ? essay.zh : essay.en) };
-    copy.description = searchSummary(copy, zh ? undefined : essay.searchEn);
+    copy.description = searchSummary(copy, zh ? essay.searchZh : essay.searchEn);
     // the site name alone keeps every essay title near 60 characters, where search results cut them
     const title = `${copy.title} — Teachometry`;
     const url = absolute(page(zh, essay.slug));
@@ -222,6 +226,7 @@ function withSitemapEntries(sitemap: string, siteUrl: string, slug: string, publ
   let xml = sitemap;
   for (const loc of [en, zh]) {
     const tag = `<loc>${esc(loc)}</loc>`;
+    if (xml.includes(`${tag}\n    <lastmod>`) || xml.includes(`${tag}<lastmod>`)) continue;
     if (xml.includes(tag)) xml = xml.replace(tag, `${tag}<lastmod>${published}</lastmod>`);
     else xml = xml.replace("</urlset>", `<url>${tag}<lastmod>${published}</lastmod><xhtml:link rel="alternate" hreflang="en" href="${esc(en)}"/><xhtml:link rel="alternate" hreflang="zh-Hans" href="${esc(zh)}"/><xhtml:link rel="alternate" hreflang="x-default" href="${esc(en)}"/></url>\n</urlset>`);
   }

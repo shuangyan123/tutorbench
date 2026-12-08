@@ -25,13 +25,28 @@ export interface SpectrumSiteOptions {
 const ZH_PREFIX = "zh-cn/";
 const NOT_FOUND = "404.html";
 /** The model detail template has its own folder in the redesign; the public URL stays /models/[modelId]/. */
-const PAGE_ALIASES: Readonly<Record<string, readonly string[]>> = {
-  "models/profile/index.html": ["models/profile/index.html", "models/[modelId]/index.html"],
-};
+const PAGE_ALIASES: Readonly<Record<string, readonly string[]>> = {};
 /** Existing routes without a page of their own in the redesign: they send the reader to the closest page. */
-const REDIRECTS: Readonly<Record<string, string>> = {
-  "data/trials/[trialId]/index.html": "data/trials/index.html",
-};
+const REDIRECTS: Readonly<Record<string, string>> = {};
+/**
+ * The old site's placeholder routes (/models/[modelId]/, /data/trials/[trialId]/) were templates, not
+ * pages: the redesign does not publish them. The model profile template borrows their metadata with
+ * its own title and description.
+ */
+const isPlaceholderRoute = (path: string): boolean => path.includes("[");
+const PROFILE_COPY = {
+  en: { title: "Model profile contract — Teachometry", description: "The contract a public model profile will follow: model identity, benchmark context and traceable evidence for every result. No public profiles yet." },
+  zh: { title: "模型档案契约 — Teachometry", description: "公开模型档案将遵循的契约：每个结果的模型身份、基准语境与可追溯证据。目前还没有公开档案。" },
+} as const;
+function withOwnCopy(head: string, copy: { readonly title: string; readonly description: string }): string {
+  const title = escapeAttribute(copy.title).replaceAll("<", "&lt;");
+  const description = escapeAttribute(copy.description);
+  return head
+    .replace(/<title>[^<]*<\/title>/u, `<title>${title}</title>`)
+    .replace(/<meta (property="og:title"|name="twitter:title") content="[^"]*">/gu, (_tag, key: string) => `<meta ${key} content="${title}">`)
+    .replace(/<meta (name="description"|property="og:description"|name="twitter:description") content="[^"]*">/gu, (_tag, key: string) => `<meta ${key} content="${description}">`)
+    .replaceAll("models/[modelId]/", "models/profile/");
+}
 
 export function isSpectrumSiteFile(relativePath: string): boolean {
   const [top] = relativePath.split("/");
@@ -316,6 +331,22 @@ export function withAlternateLocale(head: string): string {
     `${tag}\n<meta property="og:locale:alternate" content="${locale === "en_US" ? "zh_CN" : "en_US"}">`);
 }
 
+/**
+ * A page whose main text is in the other language (a Chinese case shown on the English site, or the
+ * reverse) is shared as what it is: its preview speaks the case's language and shows that language's
+ * card. Such a page marks its <main> with data-content-lang.
+ */
+export function contentLanguage(html: string): "en" | "zh" | undefined {
+  const lang = /<main id="main" data-content-lang="([^"]+)"/u.exec(html)?.[1];
+  return lang === undefined ? undefined : lang.toLowerCase().startsWith("zh") ? "zh" : "en";
+}
+export function withContentLocale(head: string, language: "en" | "zh"): string {
+  const [own, other] = language === "zh" ? ["zh_CN", "en_US"] : ["en_US", "zh_CN"];
+  return head
+    .replace(/<meta property="og:locale" content="(en_US|zh_CN)">/u, `<meta property="og:locale" content="${own}">`)
+    .replace(/<meta property="og:locale:alternate" content="(en_US|zh_CN)">/u, `<meta property="og:locale:alternate" content="${other}">`);
+}
+
 function legacyHead(html: string, key: string): string {
   const start = html.indexOf("<title>");
   const end = html.indexOf('<link rel="icon"');
@@ -325,7 +356,26 @@ function legacyHead(html: string, key: string): string {
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
+    .map((line) => line
+      .replace(/^<title>([^<]*)<\/title>$/u, (_line, title: string) => `<title>${fitTitleHtml(title)}</title>`)
+      .replace(/^(<meta (?:property="og:title"|name="twitter:title") content=")([^"]*)(">)$/u, (_line, before: string, title: string, after: string) => `${before}${fitTitleHtml(title)}${after}`))
     .join("\n");
+}
+
+/** About how much of a title a search result shows before it cuts it off. */
+export const TITLE_MAX = 65;
+const SITE_SUFFIX = /\s+[—·-]\s+Teachometry(?: Archive| Blog| 档案馆| 博客)?$/u;
+/**
+ * A page title past TITLE_MAX characters drops the site's name after the dash, so the page's own
+ * title is read whole ("RESEARCH-005: Reuse Math-Verify before rebuilding a parser"); shorter titles
+ * keep it.
+ */
+export function fitTitle(title: string): string {
+  return title.length > TITLE_MAX && SITE_SUFFIX.test(title) ? title.replace(SITE_SUFFIX, "") : title;
+}
+function fitTitleHtml(escaped: string): string {
+  const text = escaped.replace(/&(amp|lt|gt|quot|#39|apos);/gu, (_entity, name: string) => ENTITIES[name] ?? "");
+  return fitTitle(text) === text ? escaped : escaped.replace(SITE_SUFFIX, "");
 }
 
 const escapeAttribute = (value: string): string => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
@@ -552,14 +602,14 @@ export function curlApostrophes(html: string): string {
     text === undefined ? match : text.replace(/(\p{L})(?:'|&#39;|&#x27;|&apos;)(?=\p{L})/gu, "$1\u2019"));
 }
 
-function redirectPage(target: string, output: string, zh: boolean): string {
+function redirectPage(target: string, output: string, zh: boolean, canonical?: string): string {
   const relative = posix.relative(posix.dirname(output), cleanPage(target));
   const href = relative === "" ? "./" : target.endsWith("index.html") ? `${relative}/` : relative;
   return `<!doctype html>
 <html lang="${zh ? "zh-CN" : "en"}">
 <head>
 <meta charset="utf-8">
-<meta name="robots" content="noindex,follow">
+<meta name="robots" content="noindex,follow">${canonical === undefined ? "" : `\n<link rel="canonical" href="${escapeAttribute(canonical)}">`}
 <meta http-equiv="refresh" content="0; url=${escapeAttribute(href)}">
 <title>Teachometry</title>
 </head>
@@ -623,7 +673,9 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
         if (legacy === undefined) throw new Error(`Spectrum page ${output} has no existing page to take metadata from.`);
         const context: PageContext = { source, output, zh, absolute: source === NOT_FOUND, pages, basePath };
         const card = shareCardFor(cards, zh ? counterpart(output) : output);
-        const shared = withShareImage(legacyHead(legacy, legacyKey), `assets/share/${card}-${zh ? "zh" : "en"}.jpg`, basePath, shareCardCover(cards, card));
+        const content = contentLanguage(html);
+        const own = target === "models/profile/index.html" ? withOwnCopy(legacyHead(legacy, legacyKey), PROFILE_COPY[zh ? "zh" : "en"]) : legacyHead(legacy, legacyKey);
+        const shared = withShareImage(content === undefined ? own : withContentLocale(own, content), `assets/share/${card}-${content ?? (zh ? "zh" : "en")}.jpg`, basePath, shareCardCover(cards, card));
         const feed = feeds.get(zh);
         const head = feed === undefined ? shared : `${shared}\n${feed}`;
         const rendered = renderPage(html, context, head);
@@ -638,16 +690,21 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
     await write(SEARCH_FILE(language), `${JSON.stringify({ language, pages: records })}\n`);
   }
 
+  // an old address names the page it now stands for, as the old essay addresses do (only when the
+  // build knows the site's address)
+  const home = /<meta property="og:url" content="([^"]+)">/u.exec(legacyPages.get("index.html") ?? "")?.[1];
+  const canonicalOf = (target: string): string | undefined => (home === undefined ? undefined : `${home.replace(/\/$/u, "")}/${cleanPage(target)}`.replace(/\/index\.html$|\/$/u, "/"));
   for (const [route, target] of Object.entries(REDIRECTS)) {
     for (const zh of [false, true]) {
       const output = zh ? `${ZH_PREFIX}${route}` : route;
-      await write(output, redirectPage(zh ? `${ZH_PREFIX}${target}` : target, output, zh));
+      const to = zh ? `${ZH_PREFIX}${target}` : target;
+      await write(output, redirectPage(to, output, zh, canonicalOf(to)));
     }
   }
   // the review preview moved to the root
-  await write("spectrum/index.html", redirectPage("index.html", "spectrum/index.html", false));
+  await write("spectrum/index.html", redirectPage("index.html", "spectrum/index.html", false, home));
 
-  const missing = [...legacyPages.keys()].filter((key) => !written.has(key));
+  const missing = [...legacyPages.keys()].filter((key) => !written.has(key) && !isPlaceholderRoute(key));
   if (missing.length > 0) throw new Error(`Spectrum site drops existing routes: ${missing.join(", ")}`);
   return written.size;
 }

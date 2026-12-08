@@ -1,5 +1,5 @@
 import type { PublicBenchmarkArtifacts } from "../../datasets/public.js";
-import { isCharterApproved, type CharterDocument } from "../charter.js";
+import { CHARTER_APPROVED_STATUS, isCharterApproved, type CharterDocument } from "../charter.js";
 import { escapeHtml, type SitePage } from "../html.js";
 import type { SiteLocale } from "../i18n.js";
 import { renderTeachometryFooter } from "./home.js";
@@ -37,10 +37,13 @@ export function renderCharterPage(artifacts: PublicBenchmarkArtifacts, editions:
   const identity = isCharterApproved(charter)
     ? e(charter.date)
     : `${e(charter.revisions[0]?.status ?? charter.status)} · ${e(charter.date)}`;
+  // an approved Charter is a dated work: published on its approval, modified on its latest revision
+  const approval = editions.en.revisions.filter((revision) => revision.status === CHARTER_APPROVED_STATUS).at(-1)?.date;
   return {
     title: CHARTER_PAGE.title,
     description: CHARTER_PAGE.description,
     route: "/charter/",
+    ...(approval === undefined ? {} : { seo: { type: "article", schemaType: "CreativeWork", headline: charter.title, publishedDate: approval, modifiedDate: charter.date } as const }),
     // the Charter's own text is source content: the interface dictionary must never rewrite it (the
     // shared footer outside it is interface copy, and is translated as on every other page)
     content: `<div class="contact-page-content charter-page-content">

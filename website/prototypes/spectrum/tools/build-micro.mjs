@@ -109,7 +109,7 @@ function page() {
   <nav class="wrap mr-next" aria-labelledby="micro-review-next-title">
     <h2 id="micro-review-next-title" class="mr-h2">${biE("Where to go next")}</h2>
     <ul>
-      <li><a href="../index.html#reproduce" data-micro-review-run-link><b>${biE("Run a real evaluation with TutorBench")}</b>${biPE("span", "", "Evaluate your own AI Tutor on your machine. Requires the repository and Node.js.")}${ARROW}</a></li>
+      <li><a href="../index.html#reproduce" data-micro-review-run-link><b>${biE("Run a real evaluation with TutorBench")}</b>${biPE("span", "", "Evaluate your own AI tutor on your machine. Requires the repository and Node.js.")}${ARROW}</a></li>
       <li><a href="../methodology/index.html" data-micro-review-methodology-link><b>${biE("Read the methodology", Z("Read the Methodology"))}</b>${biPE("span", "", "How formal TutorBench evaluations are designed and scored.")}${ARROW}</a></li>
     </ul>
   </nav>

@@ -331,7 +331,7 @@
   }
   // words (or, in Chinese, characters) laid into lines no wider than the measure; the last shown line
   // ends in an ellipsis when the text runs on, as the page's line clamp does
-  var NO_START = "，。、？！：；）」』》〉…·,.?!:;)";
+  var NO_START = "，。、？！：；）」\u300f》\u3009…·,.?!:;)"; // two brackets escaped: no page sets them, so the subset fonts need not carry them
   function lines(ctx, runs, width, max, zh, fontFor) {
     var tokens = [];
     runs.forEach(function (run) {

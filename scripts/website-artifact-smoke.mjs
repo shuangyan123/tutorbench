@@ -29,7 +29,7 @@ const requiredFiles = [
   "404.html",
   "leaderboard/index.html",
   "models/index.html",
-  "models/[modelId]/index.html",
+  "models/profile/index.html",
   "data/cases/index.html",
   "data/heatmap/index.html",
   "data/trials/index.html",
@@ -83,9 +83,7 @@ const requiredFiles = [
   "assets/cover/K_000.webp",
   "assets/cover-m/K_000.webp",
   "assets/logo/favicon.svg",
-  "zh-cn/models/[modelId]/index.html",
-  "data/trials/[trialId]/index.html",
-  "zh-cn/data/trials/[trialId]/index.html",
+  "zh-cn/models/profile/index.html",
 ];
 const forbiddenContent = [
   /OPENAI_API_KEY/i,

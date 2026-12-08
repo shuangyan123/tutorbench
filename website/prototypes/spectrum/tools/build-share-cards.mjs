@@ -140,9 +140,17 @@ try {
       const size = await page.evaluate((zh) => {
         const h1 = document.querySelector("h1");
         const box = document.querySelector(".title-box");
+        // a Chinese headline never leaves a two-character tail on a line of its own (「检验。」):
+        // the size goes down until the last line holds at least four characters
+        const tail = () => {
+          const words = [...h1.querySelectorAll(".w")].filter((w) => w.getClientRects().length > 0);
+          const last = words.at(-1)?.getBoundingClientRect().top;
+          if (words.every((w) => Math.abs(w.getBoundingClientRect().top - last) < 2)) return Infinity;
+          return words.filter((w) => Math.abs(w.getBoundingClientRect().top - last) < 2).map((w) => w.textContent).join("").replace(/[\s。，、！？]/gu, "").length;
+        };
         for (let px = zh ? 72 : 92; px >= 40; px -= 2) {
           h1.style.fontSize = `${px}px`;
-          if (h1.scrollHeight <= box.clientHeight - 24 && h1.scrollWidth <= box.clientWidth) return px;
+          if (h1.scrollHeight <= box.clientHeight - 24 && h1.scrollWidth <= box.clientWidth && (!zh || px <= 48 || tail() >= 3)) return px;
         }
         return 40;
       }, lang === "zh");

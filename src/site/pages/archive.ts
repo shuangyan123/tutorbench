@@ -9,7 +9,8 @@ import {
   type ArchiveRecord,
   type Bilingual,
 } from "../archive.js";
-import { escapeHtml, type SitePage } from "../html.js";
+import { escapeHtml, type SitePage, type SitePageSeo } from "../html.js";
+import { DESCRIPTION_MAX, fitDescription } from "../public-localization-formatters.js";
 import type { SiteLocale } from "../i18n.js";
 import { renderTeachometryFooter } from "./home.js";
 
@@ -54,32 +55,45 @@ export const ARCHIVE_PAGE_COPY = {
 
 const pick = (text: Bilingual, locale: SiteLocale): string => (locale === "zh-CN" ? text.zh : text.en);
 
-/** The first sentences of a text, up to about 160 characters, for a page description. */
-function summary(text: string, zh: boolean): string {
-  const plain = archivePlainText(text).replace(/\s+/gu, " ").trim();
-  const sentences = plain.match(zh ? /[^。！？]+[。！？]?/gu : /[^.!?]+[.!?]?(?:\s|$)/gu) ?? [plain];
+/**
+ * A page description from the record's own sentences: whole sentences from the first text, then the
+ * next texts while it is still short (about 110 characters, 40 in Chinese), never past 160 (110);
+ * a single sentence longer than that is cut at a word with an ellipsis.
+ */
+function summary(texts: readonly string[], zh: boolean): string {
+  const max = zh ? 110 : DESCRIPTION_MAX;
+  const enough = zh ? 40 : 110;
   let out = "";
-  for (const sentence of sentences) {
-    if (out !== "" && (out + sentence).length > (zh ? 90 : 170)) break;
-    out += sentence;
+  for (const text of texts) {
+    const plain = archivePlainText(text).replace(/\s+/gu, " ").trim();
+    const sentences = plain.match(zh ? /[^。！？]+[。！？]?/gu : /.+?(?:[.!?](?=\s|$)|$)/gu) ?? [plain];
+    for (const sentence of sentences) {
+      if (out.length >= enough) break;
+      // a sentence that would run past the limit is only taken while the description is still too
+      // short to stand alone; fitDescription then cuts it at a word
+      out = out === "" ? sentence.trim() : `${out}${zh ? "" : " "}${sentence.trim()}`;
+    }
+    if (out.length >= enough) break;
   }
-  return out.trim();
+  return fitDescription(out, max);
 }
 
 /** A record page's title and description, in both languages. */
 export function archiveRecordCopy(record: ArchiveRecord): { title: Bilingual; description: Bilingual } {
-  // the surface's one-sentence finding is what a shared link should say; without one, the abstract
-  const first = record.surface?.finding ?? record.abstract ?? record.sections[0]?.blocks.map((block) => (block.kind === "p" ? block.text : undefined)).find((text) => text !== undefined) ?? record.line;
+  // the surface's one-sentence finding is what a shared link should say; without one, the abstract;
+  // a short one goes on into the record's first paragraph
+  const paragraph = record.sections[0]?.blocks.map((block) => (block.kind === "p" ? block.text : undefined)).find((text) => text !== undefined);
+  const texts = [record.surface?.finding, record.abstract, paragraph, record.line].filter((text): text is Bilingual => text !== undefined);
   return {
     title: {
       en: `${record.id}: ${archivePlainText(record.title.en)} — Teachometry Archive`,
       zh: `${record.id}：${archivePlainText(record.title.zh)} — Teachometry 档案馆`,
     },
-    description: { en: summary(first.en, false), zh: summary(first.zh, true) },
+    description: { en: summary(texts.map((text) => text.en), false), zh: summary(texts.map((text) => text.zh), true) },
   };
 }
 
-function page(route: string, copy: { title: Bilingual; description: Bilingual }, locale: SiteLocale, body: string, artifacts: PublicBenchmarkArtifacts): SitePage {
+function page(route: string, copy: { title: Bilingual; description: Bilingual }, locale: SiteLocale, body: string, artifacts: PublicBenchmarkArtifacts, seo?: SitePageSeo): SitePage {
   const title = pick(copy.title, locale);
   const description = pick(copy.description, locale);
   return {
@@ -87,6 +101,7 @@ function page(route: string, copy: { title: Bilingual; description: Bilingual },
     titleIsSourceContent: true,
     description,
     route,
+    ...(seo === undefined ? {} : { seo }),
     content: `<div class="contact-page-content archive-page-content">
       <div data-source-content lang="${locale === "zh-CN" ? "zh-CN" : "en"}">
       <section class="contact-hero" aria-labelledby="archive-title">
@@ -113,17 +128,41 @@ export function renderArchivePages(artifacts: PublicBenchmarkArtifacts, archive:
       return items.length === 0 ? "" : `<h2>${escapeHtml(pick(ARCHIVE_RECORD_TYPES[type].plural, locale))}</h2>${listOf(items)}`;
     })
     .join("");
+  // the date a page last changed is its newest revision; a list page changes with any record it lists
+  const revised = (items: readonly ArchiveRecord[]): string | undefined => items.flatMap((record) => record.revisions.map((revision) => revision.date)).sort().at(-1);
+  const headline = (copy: { title: Bilingual }): string => pick(copy.title, locale).replace(/\s+—\s+Teachometry.*$/u, "");
+  const recordName = (record: ArchiveRecord): string => `${record.id}${locale === "zh-CN" ? "：" : ": "}${archivePlainText(pick(record.title, locale))}`;
+  // a question has no page of its own: it is a numbered entry of the questions page
+  const itemRoute = (record: ArchiveRecord): string => (record.type === "question" ? `/${ARCHIVE_PAGES.questions}#${record.id.toLowerCase()}` : `/${archiveRecordPath(record.id)}`);
+  const collection = (copy: { title: Bilingual }, items: readonly ArchiveRecord[]): SitePageSeo => {
+    const date = revised(items);
+    return {
+      headline: headline(copy),
+      items: items.map((record) => ({ name: recordName(record), route: itemRoute(record), description: archivePlainText(pick(record.line, locale)) })),
+      ...(date === undefined ? {} : { modifiedDate: date }),
+    };
+  };
+  const questions = records.filter((record) => record.type === "question");
   const pages: SitePage[] = [
-    page(`/${ARCHIVE_PAGES.home}`, ARCHIVE_PAGE_COPY.home, locale, byType, artifacts),
-    page(`/${ARCHIVE_PAGES.all}`, ARCHIVE_PAGE_COPY.all, locale, byType, artifacts),
-    page(`/${ARCHIVE_PAGES.questions}`, ARCHIVE_PAGE_COPY.questions, locale, listOf(records.filter((record) => record.type === "question")), artifacts),
-    page(`/${ARCHIVE_PAGES.principles}`, ARCHIVE_PAGE_COPY.principles, locale, `<ul>${archive.principles.map((principle) => `<li>${escapeHtml(archivePlainText(pick(principle.name, locale)))}</li>`).join("")}</ul>`, artifacts),
+    page(`/${ARCHIVE_PAGES.home}`, ARCHIVE_PAGE_COPY.home, locale, byType, artifacts, collection(ARCHIVE_PAGE_COPY.home, records)),
+    page(`/${ARCHIVE_PAGES.all}`, ARCHIVE_PAGE_COPY.all, locale, byType, artifacts, collection(ARCHIVE_PAGE_COPY.all, records)),
+    page(`/${ARCHIVE_PAGES.questions}`, ARCHIVE_PAGE_COPY.questions, locale, listOf(questions), artifacts, collection(ARCHIVE_PAGE_COPY.questions, questions)),
+    page(`/${ARCHIVE_PAGES.principles}`, ARCHIVE_PAGE_COPY.principles, locale, `<ul>${archive.principles.map((principle) => `<li>${escapeHtml(archivePlainText(pick(principle.name, locale)))}</li>`).join("")}</ul>`, artifacts, { headline: headline(ARCHIVE_PAGE_COPY.principles) }),
   ];
+  const archiveName = locale === "zh-CN" ? "Teachometry 档案馆" : "Teachometry Archive";
   for (const record of records) {
     if (record.type === "question") continue;
     const copy = archiveRecordCopy(record);
     const body = `<p>${escapeHtml(archivePlainText(pick(record.line, locale)))}</p>`;
-    pages.push(page(`/${archiveRecordPath(record.id)}`, copy, locale, body, artifacts));
+    const date = revised([record]);
+    pages.push(page(`/${archiveRecordPath(record.id)}`, copy, locale, body, artifacts, {
+      type: "article",
+      schemaType: "Article",
+      headline: recordName(record),
+      publishedDate: record.issued,
+      ...(date === undefined ? {} : { modifiedDate: date }),
+      partOf: { name: archiveName, route: `/${ARCHIVE_PAGES.home}` },
+    }));
   }
   return pages;
 }

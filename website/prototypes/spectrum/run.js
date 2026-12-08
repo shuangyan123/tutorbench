@@ -54,16 +54,20 @@
       var panel = button.closest("[data-run-panel]");
       var code = panel && panel.querySelector("pre code");
       if (!code) return;
-      var value = code.textContent || "";
+      // comment lines carry both languages; copy only the one on screen
+      var shown = code.cloneNode(true);
+      Array.prototype.forEach.call(shown.querySelectorAll(zh() ? ".en" : ".zh"), function (n) { n.remove(); });
+      var value = shown.textContent || "";
       var done = function (ok) {
         setLabels(button, ok ? "Copied" : "Copy failed", ok ? "已复制" : "复制失败", ok ? "Command copied" : "Copy failed", ok ? "命令已复制" : "复制失败");
         window.setTimeout(function () { setLabels(button, "Copy", "复制", "Copy active command", "复制当前命令"); }, 1800);
       };
       var fallback = function () {
-        var sel = window.getSelection(), range = document.createRange(), ok;
-        range.selectNodeContents(code); sel.removeAllRanges(); sel.addRange(range);
+        var area = document.createElement("textarea"), ok;
+        area.value = value; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
+        document.body.appendChild(area); area.select();
         try { ok = document.execCommand("copy"); } catch { ok = false; }
-        sel.removeAllRanges(); done(ok);
+        area.remove(); done(ok);
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(value).then(function () { done(true); }, fallback);
