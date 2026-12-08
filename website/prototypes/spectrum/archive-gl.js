@@ -1,11 +1,12 @@
 /* global document, window, location, Image, DOMMatrix, DOMPoint, IntersectionObserver, ResizeObserver, URL */
 // The Archive's postcards as real paper (archive home page only; archive.js loads this where WebGL 2
-// works). The cards on the page stay what they were: the links, their hover and focus, the ring's
+// works). The cards on the page stay what they were: the links, their hover and focus, the arc's
 // turning, dragging and opening, all in archive.js and archive.css. This draws the same cards, read
-// from the page's own transforms every frame, as thin bowed cards with rounded corners and a paper
-// edge, lit by one soft key light and the sky, with a soft shadow on the ground under each card, a
-// gloss on the print side that moves as the ring turns, and a little lag when the ring speeds up or
-// stops. The page's card pictures are hidden while it draws; if WebGL is missing or lost, they stay.
+// from the page's own transforms and --o (how far each is in sight) every frame, as thin bowed upright
+// cards with rounded corners and a paper edge, lit by one soft key light and the sky, with a soft
+// shadow on the ground under each card, a gloss on the print side that moves as the arc turns, and a
+// little lag when the arc speeds up or stops. The page's card pictures are hidden while it draws; if
+// WebGL is missing or lost, they stay.
 (function () {
   "use strict";
   var ring = document.querySelector(".ax-ring.live");
@@ -25,7 +26,8 @@
   if (!gl) return;
 
   // ------------------------------------------------------------ the card, in the page's card pixels
-  var W = 266.4, H = 189, HW = W / 2, HH = H / 2;
+  var W = 189, H = 266.4, HW = W / 2, HH = H / 2;   // upright
+  var BW = 266.4, BH = 189;                          // the written side is printed across the card
   var CR = 3.6;        // corner radius
   var THICK = 1.15;    // paper thickness
   var GAP = 12;        // the ground is this far under the cards (card pixels)
@@ -136,6 +138,7 @@
     "uniform sampler2D uFront, uBack;",
     "uniform vec2 uHalf;",
     "uniform vec4 uPrint;    // the photograph inside the white border, in card UV",
+    "uniform float uAlpha;   // how far the card is in sight",
     LIGHT,
     "out vec4 o;",
     "void main() {",
@@ -149,7 +152,7 @@
     "    float photo = q.x * q.y;",
     "    rough = mix(0.78, 0.36, photo); sheen = mix(0.5, 1.0, photo);",
     "  } else albedo = texture(uBack, vec2(1.0 - uv.x, uv.y)).rgb;",
-    "  o = vec4(finish(shade(albedo, n, vWorld, rough, sheen)), 1.0);",
+    "  o = vec4(finish(shade(albedo, n, vWorld, rough, sheen)) * uAlpha, uAlpha);",
     "}"
   ].join("\n");
 
@@ -272,9 +275,11 @@
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
   }
-  // the card's face inside the 648 × 432 picture files (render/archive_parts.py frames)
+  // the card's face inside the 648 × 432 picture files (render/archive_parts.py frames), and inside the
+  // pictures stood upright (432 × 648, turned a quarter clockwise), with the photograph inside its border
   var CROP = [40, 32, 532, 377];
-  var PRINT = [0.033, 0.052, 0.969, 0.958];
+  var CROP_TALL = [23, 40, 377, 532];
+  var PRINT = [0.042, 0.033, 0.948, 0.969];
   var images = {};
   function picture(name) {
     if (!images[name]) {
@@ -294,12 +299,14 @@
   }
   var scratch = document.createElement("canvas");
   var sx = scratch.getContext("2d");
+  var upright = document.createElement("canvas");
+  var ux = upright.getContext("2d");
   var cards = pcs.map(function (pc, i) {
     var r = Math.sin(i * 12.9898 + 4.1) * 43758.5453; r -= Math.floor(r);
     var q = Math.sin(i * 78.233 + 1.7) * 43758.5453; q -= Math.floor(q);
     return {
       pc: pc, front: gl.createTexture(), back: gl.createTexture(),
-      pic: "card-pic-" + kind(pc, "p") + "-bare.webp", type: kind(pc, "k") || "research",
+      pic: "card-pic-" + kind(pc, "p") + "-tall.webp", type: kind(pc, "k") || "research",
       bow: 1.1 + 0.9 * r,                // each card bows a little differently
       jitter: (q - 0.5) * 5,             // and sits a little askew in the stack
       nudge: [(r - 0.5) * 7, (q - 0.5) * 5],
@@ -364,7 +371,7 @@
     return out;
   }
   function drawBack(card, base) {
-    var k = BACK_K, cw = Math.round(W * k), ch = Math.round(H * k);
+    var k = BACK_K, cw = Math.round(BW * k), ch = Math.round(BH * k);
     scratch.width = cw; scratch.height = ch;
     sx.clearRect(0, 0, cw, ch);
     sx.drawImage(base, CROP[0], CROP[1], CROP[2], CROP[3], 0, 0, cw, ch);
@@ -419,12 +426,19 @@
       sx.restore();
     }
     sx.restore();
-    upload(card.back, scratch);
+    // stood upright, the card's written side is turned a quarter, as the page's own card turns it
+    upright.width = ch; upright.height = cw;
+    ux.setTransform(1, 0, 0, 1, 0, 0);
+    ux.clearRect(0, 0, ch, cw);
+    ux.translate(ch, 0);
+    ux.rotate(Math.PI / 2);
+    ux.drawImage(scratch, 0, 0);
+    upload(card.back, upright);
   }
   function drawFront(card, img) {
-    scratch.width = CROP[2]; scratch.height = CROP[3];
-    sx.clearRect(0, 0, CROP[2], CROP[3]);
-    sx.drawImage(img, CROP[0], CROP[1], CROP[2], CROP[3], 0, 0, CROP[2], CROP[3]);
+    scratch.width = CROP_TALL[2]; scratch.height = CROP_TALL[3];
+    sx.clearRect(0, 0, CROP_TALL[2], CROP_TALL[3]);
+    sx.drawImage(img, CROP_TALL[0], CROP_TALL[1], CROP_TALL[2], CROP_TALL[3], 0, 0, CROP_TALL[2], CROP_TALL[3]);
     upload(card.front, scratch);
   }
   function backs() {
@@ -473,7 +487,7 @@
     if ((window.devicePixelRatio || 1) !== dpr && Math.min(window.devicePixelRatio || 1, 2) !== dpr) fit();
     var camStyle = window.getComputedStyle(cam);
     var e = spin.style.getPropertyValue("--e"); e = e === "" ? 1 : parseFloat(e);
-    var a = num(spin, "--a") + (1 - e) * 360;
+    var a = num(spin, "--a");
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0;
     lastT = now;
     // the ring's speed: the cards lag a little behind it, like paper in moving air, and settle when it stops
@@ -490,12 +504,13 @@
       if (Math.abs(c.sway) > 0.01 || Math.abs(c.swayV) > 0.01) moving = true;
     });
     var transforms = pcs.map(function (pc) { return window.getComputedStyle(pc).transform; });
-    var key = window.getComputedStyle(spin).transform + transforms.join("") + camStyle.perspectiveOrigin + cssW + "x" + cssH;
+    var alphas = pcs.map(function (pc) { return pc.classList.contains("out") ? 0 : Math.max(0, Math.min(1, pc.style.getPropertyValue("--o") === "" ? 1 : num(pc, "--o"))); });
+    var key = window.getComputedStyle(spin).transform + transforms.join("") + alphas.join() + camStyle.perspectiveOrigin + cssW + "x" + cssH;
     if (key !== lastKey || moving || dirty) {
       lastKey = key;
       dirty = false;
       idle = 0;
-      draw(camStyle, transforms, e);
+      draw(camStyle, transforms, alphas, e);
     } else idle++;
     // when the ring has been still for a while the loop rests, until the page changes it again
     if (idle > 20 && !sliding) { lastT = 0; return; }
@@ -503,7 +518,7 @@
   }
   function wake() { idle = 0; if (!raf && visible && !lost) raf = window.requestAnimationFrame(frame); }
 
-  function draw(camStyle, transforms, e) {
+  function draw(camStyle, transforms, alphas, e) {
     var d = parseFloat(camStyle.perspective) || 1300;
     var origin = camStyle.perspectiveOrigin.split(" ").map(parseFloat);
     var w = cam.clientWidth, h = cam.clientHeight;
@@ -523,7 +538,7 @@
       return m.rotateAxisAngle(0, 1, 0, c.sway).translate(c.nudge[0] * (1 - e), c.nudge[1] * (1 - e)).rotateAxisAngle(0, 0, 1, c.jitter * (1 - e)).rotateAxisAngle(1, 0, 0, c.sway * 0.08);
     });
     var zs = models.map(function (m) { return spinM.multiply(m).transformPoint(new DOMPoint(0, 0, 0)).z; });
-    var zFront = Math.max.apply(null, zs);
+    var zFront = Math.max.apply(null, zs.filter(function (z, i) { return alphas[i] > 0.004; }).concat([-1e9]));
     var depth = [zFront, Math.max(1, 2 * R)];
 
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -533,7 +548,8 @@
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(true);
-    gl.disable(gl.BLEND);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);   // premultiplied: a card going out of sight fades
     gl.disable(gl.CULL_FACE);
 
     // the cards
@@ -550,7 +566,11 @@
     gl.uniform1i(u.uFront, 0);
     gl.uniform1i(u.uBack, 1);
     gl.bindVertexArray(vao);
-    cards.forEach(function (c, i) {
+    var order = cards.map(function (c, i) { return i; }).filter(function (i) { return alphas[i] > 0.004; });
+    order.sort(function (x, y) { return zs[x] - zs[y]; });   // far to near, so a fading card shows what is behind it
+    order.forEach(function (i) {
+      var c = cards[i];
+      gl.uniform1f(u.uAlpha, alphas[i]);
       gl.uniformMatrix4fv(u.uModel, false, spinM.multiply(models[i]).toFloat32Array());
       gl.uniform1f(u.uBow, c.bow * (0.25 + 0.75 * e));   // a stack presses the cards flat
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.front);
@@ -570,10 +590,12 @@
     gl.uniform2fv(su.uDepth, depth);
     var ground = (HH + GAP) * s;
     gl.uniform1f(su.uGround, ground);
-    gl.uniform1f(su.uStrength, 1);
+
     gl.bindVertexArray(empty);
     var down = Math.max(0.2, -Lp[1]);   // the key is above: y up is negative
     cards.forEach(function (c, i) {
+      if (alphas[i] <= 0.004) return;
+      gl.uniform1f(su.uStrength, alphas[i]);
       var m = models[i];
       var pts = [[-HW, HH], [HW, HH], [HW, -HH], [-HW, -HH]].map(function (p) {
         var q = m.transformPoint(new DOMPoint(p[0], p[1], 0));

@@ -68,7 +68,7 @@
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   var thisScript = document.currentScript;
 
-  // ------------------------------------------------------------ the carousel: the ring of postcards turns; the card in front is chosen
+  // ------------------------------------------------------------ the carousel: the postcards turn on an arc, one shelf in sight at a time; the card in front is chosen
   var ring = document.querySelector(".ax-ring");
   var pick = document.querySelector(".ax-pick");
   if (ring && pick) (function () {
@@ -88,11 +88,15 @@
     var firsts = shelves.map(function (b) { return Number(b.getAttribute("data-first")); });
     var narrow = window.matchMedia("(max-width: 680px)");
     var N = pcs.length;
-    var STEP = 360 / N;
+    var STEP = 26;     // degrees between two cards on the arc
+    var P = N * STEP;  // a full turn through every card
     var current = -1;
-    var angle = 0;     // the ring's own turn, in degrees (drag, keys, buttons, the turning by itself)
-    var scrollA = 0;   // and the turn the page's scroll adds while the ring is held: card i is in front when
+    var angle = 0;     // the arc's own turn, in degrees (drag, keys, buttons, the turning by itself)
+    var scrollA = 0;   // and the turn the page's scroll adds while the arc is held: card i is in front when
                        // angle + scrollA is -i * STEP
+    // the shelves: the first and last card of each, and each card's shelf
+    var ranges = firsts.length ? firsts.map(function (f, k) { return [f, (k + 1 < firsts.length ? firsts[k + 1] : N) - 1]; }) : [[0, N - 1]];
+    var shelfOf = pcs.map(function (pc, i) { var on = 0; ranges.forEach(function (r, k) { if (r[0] <= i) on = k; }); return on; });
     var K = 0.1;       // degrees of turn for a pixel of drag
     var anim = 0;
     var opened = 0;
@@ -122,7 +126,27 @@
       firsts.forEach(function (f, k) { if (f <= i) on = k; });
       shelves.forEach(function (b, k) { b.setAttribute("aria-pressed", k === on ? "true" : "false"); });
     }
-    function setAngle(a) { angle = a; spin.style.setProperty("--a", (a + scrollA).toFixed(2) + "deg"); }
+    // each card's place on the arc: how many cards it is from the front (the shorter way round), and how
+    // far it is in sight: the card in front and two either side, of the front card's shelf only; between
+    // two shelves, one gives way to the other
+    function round(x, y) { var d = Math.abs(x - y) % N; return Math.min(d, N - d); }
+    function place() {
+      var f = -(angle + scrollA) / STEP;
+      var fw = ((f % N) + N) % N;
+      pcs.forEach(function (pc, i) {
+        var d = i - f;
+        d -= N * Math.round(d / N);
+        var r = ranges[shelfOf[i]];
+        var away = fw >= r[0] - 0.0001 && fw <= r[1] + 0.0001 ? 0 : Math.min(round(fw, r[0]), round(fw, r[1]));
+        var o = Math.max(0, Math.min(1, (2.6 - Math.abs(d)) / 0.6)) * Math.max(0, 1 - away);
+        pc.style.setProperty("--d", d.toFixed(3));
+        pc.style.setProperty("--k", Math.abs(d).toFixed(2));
+        pc.style.setProperty("--q", Math.min(2, Math.abs(d)).toFixed(3));
+        pc.style.setProperty("--o", o.toFixed(3));
+        pc.classList.toggle("out", o < 0.01);
+      });
+    }
+    function setAngle(a) { angle = a; spin.style.setProperty("--a", (a + scrollA).toFixed(2) + "deg"); place(); }
     function frontOf(a) { return wrap(Math.round(-(a + scrollA) / STEP)); }
     function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
     function animateTo(a, ms) {
@@ -142,32 +166,35 @@
     function turnTo(i, ms) {
       i = wrap(i);
       take(i);
-      var d = (-i * STEP - angle - scrollA) % 360;
-      d = ((d % 360) + 540) % 360 - 180;
+      var d = (-i * STEP - angle - scrollA) % P;
+      d = ((d % P) + 1.5 * P) % P - P / 2;
       animateTo(angle + d, ms === undefined ? 900 : ms);
     }
 
-    // the ring's size follows its column: the cards shrink a little on a narrow screen, never below half
+    // the arc's size follows its column: the card in front about 320 px tall on a wide screen, smaller
+    // where the two cards either side would not fit; on a phone the outer ones go past the edges
     function size() {
+      place();
       var w = ring.clientWidth;
-      var s = narrow.matches ? 0.74 : Math.max(0.5, Math.min(0.8, w * 1.22 / (2 * N * 288.4 / (2 * Math.PI) * 0.84)));
-      var R = N * 288.4 * s / (2 * Math.PI);
+      var s = narrow.matches ? Math.max(0.62, Math.min(0.95, w / 420)) : Math.max(0.7, Math.min(1.2, w / 800));
+      var R = 435 * s;
       K = 180 / (Math.PI * R * 0.9);
+      list.style.setProperty("--step", STEP + "deg");
       ring.style.setProperty("--s", s.toFixed(3));
       ring.style.setProperty("--r", R.toFixed(1) + "px");
-      // measure the opened ring, held still, and fit the box round it: the cards in front come out
-      // larger than those behind, so the ring is not centred on its axis
+      // measure the opened arc, held still, and fit the box round the cards in sight
       ring.classList.add("measure");
       var e = spin.style.getPropertyValue("--e");
       spin.style.setProperty("--e", "1");
       var box = ring.getBoundingClientRect(), mid = box.top + box.height / 2, top = Infinity, bottom = -Infinity;
       var dy = parseFloat(ring.style.getPropertyValue("--dy")) || 0;
       pcs.forEach(function (pc) {
+        if (pc.classList.contains("out")) return;
         var b = pc.getBoundingClientRect();
         if (b.top < top) top = b.top;
         if (b.bottom > bottom) bottom = b.bottom;
       });
-      var pad = 16.56 * s + 16;   // the paper round the face, and room for a lifted card
+      var pad = 20 * s + 16;   // the paper round the face, and room for a lifted card
       var under = ring.classList.contains("gl") ? 28 : 0;   // and, drawn as paper, for the shadows on the ground
       ring.style.setProperty("--ring-h", Math.round(bottom - top + 2 * pad + under) + "px");
       ring.style.setProperty("--dy", (dy - ((top + bottom) / 2 - mid) - under / 2).toFixed(1) + "px");
@@ -176,9 +203,9 @@
       ring.classList.remove("measure");
     }
 
-    // as the ring comes into view it opens from a stack into its circle. On a wide screen, with motion, the
-    // carousel is held on screen for a run of scrolling (.ax-pin): the first part opens the ring, the rest
-    // turns it a quarter of the way round; then the page moves on
+    // as the arc comes into view it fans out from a stack. On a wide screen, with motion, the carousel is
+    // held on screen for a run of scrolling (.ax-pin): the first part opens it, the rest turns it a few
+    // cards on; then the page moves on
     var pin = ring.closest(".ax-pin");
     var carousel = ring.closest(".ax-carousel") || ring.parentNode;
     var tall = window.matchMedia("(min-width: 681px) and (min-height: 560px)");

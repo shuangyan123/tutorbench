@@ -68,68 +68,72 @@
 .ax-status dd small { display: block; margin-top: 2px; font-weight: 400; font-size: 12.5px; color: var(--ink-3); }
 .ax-status .open { color: var(--lead); }
 
-/* the shelves as a carousel: the postcards stand in a ring that turns about an upright axis, seen from a
-   little above, like a rotary card file. Picture sides face out, written sides face in, so the far side
-   of the ring shows the backs. The card in front is the one chosen; its details are printed below.
-   archive.js sizes the ring (--s card scale, --r radius), turns it (--a), opens it from a stack as it
-   scrolls into view (--e) and keeps the chosen card (--c) in front. Without the script the ring stands
-   still, opened, card 1 in front. Cards and stamps: render/archive_parts.py, sizes from its frames.json
-   at 1800 px a metre. */
+/* the shelves as a carousel: upright postcards on an arc that turns about an upright axis, seen from a
+   little above. One shelf at a time: the card in front and up to two on either side, the rest of the
+   shelf waiting round the arc out of sight, the other shelves away. The card in front is the one
+   chosen; its details are printed below. archive.js sizes the arc (--s card scale, --r radius), sets
+   each card's place on it (--d, cards from the front, and --o, how far it is in sight), opens it from a
+   stack as it scrolls into view (--e) and keeps the chosen card (--c) in front. Without the script the
+   arc stands still, opened, card 1 in front. Cards: render/archive_parts.py, sizes from its frames.json
+   at 1800 px a metre, the pictures stood upright (card-pic-NN-tall.webp). */
 /* on a wide screen, with motion, the carousel is held on screen while the page scrolls past it
-   (--run): the first part of the run opens the ring, the rest turns it. archive.js sets the sizes */
+   (--run): the first part of the run opens the arc, the rest turns it. archive.js sets the sizes */
 .ax-pin.live { height: calc(var(--stage-h, 600px) + var(--run, 0px)); }
 .ax-pin.live > .ax-carousel { position: sticky; top: var(--pin-top, 80px); }
 .ax-carousel { display: grid; grid-template-columns: var(--ax-col) minmax(0, 1fr); gap: 0 clamp(20px, 4vw, 64px); align-items: start; }
 .ax-side { grid-column: 1; grid-row: 1; align-self: center; min-width: 0; }
 .ax-side[hidden], .ax-pick[hidden] { display: none; }   /* the index and the steps need the script */
 .ax-ring, .ax-pick { grid-column: 2; min-width: 0; }
-.ax-ring { --s: .62; --r: calc(var(--n) * 288.4px * var(--s) / 6.2832); --dy: 0px; grid-row: 1; position: relative; height: var(--ring-h, 380px); margin-inline: calc(var(--gutter) * -.5); touch-action: pan-y; user-select: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+.ax-ring { --s: 1; --r: calc(435px * var(--s)); --dy: 0px; grid-row: 1; position: relative; height: var(--ring-h, 420px); margin-inline: calc(var(--gutter) * -.5); touch-action: pan-y; user-select: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
 .ax-ring.live { cursor: grab; }
 .ax-ring.drag { cursor: grabbing; }
-.ax-cam { position: absolute; inset: 0; perspective: 1300px; perspective-origin: 50% calc(50% + var(--dy) - var(--r) * .16); }   /* the mask flattens .ax-ring, so the 3D space is inside it */
-.ax-spin { --e: 1; --a: 0deg; position: absolute; left: 50%; top: calc(50% + var(--dy)); width: 0; height: 0; transform-style: preserve-3d; transform: translateZ(calc(var(--r) * -.82)) rotateX(var(--tilt, -9deg)) rotateY(calc(var(--a) + (1 - var(--e)) * 360deg)); }
-.ax-pcs { --c: 0; --step: calc(360deg / var(--n)); position: absolute; left: 0; top: 0; margin: 0; padding: 0; list-style: none; transform-style: preserve-3d; }
+.ax-cam { position: absolute; inset: 0; perspective: 1300px; perspective-origin: 50% calc(50% + var(--dy) - var(--r) * .12); }   /* the mask flattens .ax-ring, so the 3D space is inside it */
+.ax-spin { --e: 1; --a: 0deg; position: absolute; left: 50%; top: calc(50% + var(--dy)); width: 0; height: 0; transform-style: preserve-3d; transform: translateZ(calc(var(--r) * -1)) rotateX(var(--tilt, -6deg)); }
+.ax-pcs { --c: 0; --step: 26deg; position: absolute; left: 0; top: 0; margin: 0; padding: 0; list-style: none; transform-style: preserve-3d; }
 /* a card: its box is the card's face; the picture around it carries the paper's edge. At --e 0 the
-   cards are stacked at the chosen one, close in, facing out; as --e goes to 1 the ring turns once
-   round while each card moves out to its own place */
-.ax-pc { --lift: 0px; position: absolute; left: -133.2px; top: -94.5px; width: 266.4px; height: 189px; transform-style: preserve-3d; transform: rotateY(calc((var(--c) + (var(--i) - var(--c)) * var(--e)) * var(--step))) translateZ(calc(var(--r) * (.32 + .68 * var(--e)) + var(--lift) + var(--i) * .01px)) scale(var(--s)); transition: transform .45s cubic-bezier(.3, .7, .2, 1); }
+   cards are stacked at the chosen one, close in, facing out; as --e goes to 1 they fan out along the
+   arc. --d is the card's place from the front (archive.js; without it, its place in the row) and --o
+   how far it is in sight */
+.ax-pc { --lift: 0px; --d: calc(var(--i) - var(--c)); --q: clamp(0, calc(var(--i) - var(--c)), 2); --o: clamp(0, calc(3 - var(--i) + var(--c)), 1); position: absolute; left: -94.5px; top: -133.2px; width: 189px; height: 266.4px; transform-style: preserve-3d; transform: rotateY(calc(var(--d) * var(--e) * var(--step))) translateZ(calc(var(--r) * (.55 + .45 * var(--e)) + var(--lift) - var(--q) * var(--e) * 36px)) scale(calc(var(--s) * (1 - var(--q) * var(--e) * .09))); transition: transform .45s cubic-bezier(.3, .7, .2, 1); }   /* the cards either side stand a little back and a little smaller; --o fades the card's two sides, not the card (that would flatten it) */
+.ax-pc.out { visibility: hidden; }   /* out of sight: not to be clicked or hovered */
 .ax-ring.measure .ax-pc { transition: none; }
 /* drawn as paper (archive-gl.js): the canvas under the cards shows them; the cards stay the links and
-   the focus ring. Stacked, each card sits its own thickness in front of the one before */
+   the focus ring. Stacked, the cards further from the front lie further back */
 .ax-gl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ax-ring.gl .ax-pc a::before, .ax-ring.gl .ax-pc-back { visibility: hidden; }
-.ax-ring.gl .ax-pc { transform: rotateY(calc((var(--c) + (var(--i) - var(--c)) * var(--e)) * var(--step))) translateZ(calc(var(--r) * (.32 + .68 * var(--e)) + var(--lift) + var(--i) * 1.5px * (1 - var(--e)) + var(--i) * .01px)) scale(var(--s)); }
+.ax-ring.gl .ax-pc { transform: rotateY(calc(var(--d) * var(--e) * var(--step))) translateZ(calc(var(--r) * (.55 + .45 * var(--e)) + var(--lift) - var(--q) * var(--e) * 36px - var(--k, 0) * 1.5px * (1 - var(--e)))) scale(calc(var(--s) * (1 - var(--q) * var(--e) * .09))); }
 .ax-pc:hover { --lift: 14px; }
 .ax-pc.on { --lift: 34px; }
 .ax-pc a { position: absolute; inset: 0; display: block; transform-style: preserve-3d; color: #2a2d3b; -webkit-user-drag: none; user-select: none; }
-.ax-pc a::before, .ax-pc-back::before { content: ""; position: absolute; left: -19.8px; top: -16.56px; width: 324px; height: 216px; background: 0 0 / 100% 100% no-repeat; }
-.ax-pc a::before { background-image: var(--pic); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
-/* the 24 picture sides (render/archive_parts.py specimen, printed by archive_webp.py) */
-.p-00 { --pic: url(assets/archive/parts/card-pic-00-bare.webp); }
-.p-01 { --pic: url(assets/archive/parts/card-pic-01-bare.webp); }
-.p-02 { --pic: url(assets/archive/parts/card-pic-02-bare.webp); }
-.p-03 { --pic: url(assets/archive/parts/card-pic-03-bare.webp); }
-.p-04 { --pic: url(assets/archive/parts/card-pic-04-bare.webp); }
-.p-05 { --pic: url(assets/archive/parts/card-pic-05-bare.webp); }
-.p-06 { --pic: url(assets/archive/parts/card-pic-06-bare.webp); }
-.p-07 { --pic: url(assets/archive/parts/card-pic-07-bare.webp); }
-.p-08 { --pic: url(assets/archive/parts/card-pic-08-bare.webp); }
-.p-09 { --pic: url(assets/archive/parts/card-pic-09-bare.webp); }
-.p-10 { --pic: url(assets/archive/parts/card-pic-10-bare.webp); }
-.p-11 { --pic: url(assets/archive/parts/card-pic-11-bare.webp); }
-.p-12 { --pic: url(assets/archive/parts/card-pic-12-bare.webp); }
-.p-13 { --pic: url(assets/archive/parts/card-pic-13-bare.webp); }
-.p-14 { --pic: url(assets/archive/parts/card-pic-14-bare.webp); }
-.p-15 { --pic: url(assets/archive/parts/card-pic-15-bare.webp); }
-.p-16 { --pic: url(assets/archive/parts/card-pic-16-bare.webp); }
-.p-17 { --pic: url(assets/archive/parts/card-pic-17-bare.webp); }
-.p-18 { --pic: url(assets/archive/parts/card-pic-18-bare.webp); }
-.p-19 { --pic: url(assets/archive/parts/card-pic-19-bare.webp); }
-.p-20 { --pic: url(assets/archive/parts/card-pic-20-bare.webp); }
-.p-21 { --pic: url(assets/archive/parts/card-pic-21-bare.webp); }
-.p-22 { --pic: url(assets/archive/parts/card-pic-22-bare.webp); }
-.p-23 { --pic: url(assets/archive/parts/card-pic-23-bare.webp); }
-.ax-pc .ax-pc-back { position: absolute; inset: 0; transform: rotateY(180deg); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.ax-pc a::before { content: ""; position: absolute; left: -11.5px; top: -20px; width: 216px; height: 324px; background: var(--pic) 0 0 / 100% 100% no-repeat; opacity: var(--o); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+/* the 24 picture sides (render/archive_parts.py specimen, printed by archive_webp.py), stood upright */
+.p-00 { --pic: url(assets/archive/parts/card-pic-00-tall.webp); }
+.p-01 { --pic: url(assets/archive/parts/card-pic-01-tall.webp); }
+.p-02 { --pic: url(assets/archive/parts/card-pic-02-tall.webp); }
+.p-03 { --pic: url(assets/archive/parts/card-pic-03-tall.webp); }
+.p-04 { --pic: url(assets/archive/parts/card-pic-04-tall.webp); }
+.p-05 { --pic: url(assets/archive/parts/card-pic-05-tall.webp); }
+.p-06 { --pic: url(assets/archive/parts/card-pic-06-tall.webp); }
+.p-07 { --pic: url(assets/archive/parts/card-pic-07-tall.webp); }
+.p-08 { --pic: url(assets/archive/parts/card-pic-08-tall.webp); }
+.p-09 { --pic: url(assets/archive/parts/card-pic-09-tall.webp); }
+.p-10 { --pic: url(assets/archive/parts/card-pic-10-tall.webp); }
+.p-11 { --pic: url(assets/archive/parts/card-pic-11-tall.webp); }
+.p-12 { --pic: url(assets/archive/parts/card-pic-12-tall.webp); }
+.p-13 { --pic: url(assets/archive/parts/card-pic-13-tall.webp); }
+.p-14 { --pic: url(assets/archive/parts/card-pic-14-tall.webp); }
+.p-15 { --pic: url(assets/archive/parts/card-pic-15-tall.webp); }
+.p-16 { --pic: url(assets/archive/parts/card-pic-16-tall.webp); }
+.p-17 { --pic: url(assets/archive/parts/card-pic-17-tall.webp); }
+.p-18 { --pic: url(assets/archive/parts/card-pic-18-tall.webp); }
+.p-19 { --pic: url(assets/archive/parts/card-pic-19-tall.webp); }
+.p-20 { --pic: url(assets/archive/parts/card-pic-20-tall.webp); }
+.p-21 { --pic: url(assets/archive/parts/card-pic-21-tall.webp); }
+.p-22 { --pic: url(assets/archive/parts/card-pic-22-tall.webp); }
+.p-23 { --pic: url(assets/archive/parts/card-pic-23-tall.webp); }
+/* the written side, as on an upright picture postcard: printed across the card, so it reads sideways */
+.ax-pc .ax-pc-back { position: absolute; left: -38.7px; top: 38.7px; width: 266.4px; height: 189px; opacity: var(--o); transform: rotateY(180deg) rotate(90deg); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.ax-pc-back::before { content: ""; position: absolute; left: -19.8px; top: -16.56px; width: 324px; height: 216px; background: 0 0 / 100% 100% no-repeat; }
 .k-research .ax-pc-back::before { background-image: url(assets/archive/parts/card-research-bare.webp); }
 .k-question .ax-pc-back::before { background-image: url(assets/archive/parts/card-question-bare.webp); }
 .k-thought .ax-pc-back::before { background-image: url(assets/archive/parts/card-thought-bare.webp); }
@@ -443,7 +447,7 @@ html:has(.b-tools) { scroll-padding-top: calc(var(--bar-h) + var(--tools-h, 0px)
   .ax-pick { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .ax-carousel { grid-template-columns: minmax(0, 1fr); }
   .ax-ring, .ax-pick, .ax-side { grid-column: 1; }
-  .ax-spin { --tilt: -4deg; }   /* on a phone the ring is wider than the screen: the far side tucks in behind */
+  .ax-spin { --tilt: -4deg; }
   .ax-side { grid-row: 3; margin-top: 22px; }
   .ax-sh p { grid-column: 1; }
   .ax-bound { grid-template-columns: minmax(0, 1fr); }
