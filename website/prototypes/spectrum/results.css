@@ -31,8 +31,6 @@
 
 /* ---- results head */
 .rs-head .essay-title { font-size: clamp(44px, 6.4vw, 94px); }
-.rs-notes { display: flex; align-items: center; gap: 18px; margin: 34px 0 0; font-family: var(--f-display); font-style: italic; font-size: 19px; line-height: 1.2; color: var(--ink-2); }
-.rs-notes > span[aria-hidden] { width: 40px; height: 1px; background: var(--lead-line); }
 
 /* the status band: the one plain sentence the page exists to say */
 .rs-band { border-block: 1px solid var(--ink); background: linear-gradient(90deg, rgba(155, 18, 48, .07), rgba(255, 255, 255, .18) 60%); }
@@ -113,8 +111,7 @@
 
 .rs-interp { display: grid; gap: 12px; justify-items: start; padding-top: 4px; }
 .rs-interp > * { margin: 0; }
-.rs-interp > p:not(.kicker):not(.rs-quote) { font-family: var(--f-text); font-size: 17px; line-height: 1.6; color: var(--ink-2); }
-.rs-quote { margin-top: 18px !important; font-family: var(--f-display); font-style: italic; font-size: clamp(30px, 3vw, 44px); line-height: 1.05; color: var(--lead-deep); }
+.rs-interp > p:not(.kicker) { font-family: var(--f-text); font-size: 17px; line-height: 1.6; color: var(--ink-2); }
 .rs-close { margin-top: clamp(48px, 6vw, 88px); }
 .rs-close .jx-h2 em, .md-head .essay-title em { color: var(--lead-deep); }
 
@@ -244,7 +241,6 @@
   .tr-chain li:nth-child(odd) { padding-left: 0; border-left: 0; }
   .tr-chain li:nth-child(odd)::before { display: none; }
   .tr-chain li:nth-child(5) { padding-left: 0; }
-  .rs-notes { font-size: 17px; }
 }
 
 /* ---- 简体中文 */
@@ -256,10 +252,10 @@
 :root[data-lang="zh"] .rs-empty b, :root[data-lang="zh"] .md-empty h3, :root[data-lang="zh"] .md-trials h3 { font-size: 20px; line-height: 1.4; }
 :root[data-lang="zh"] .rs-contract h3, :root[data-lang="zh"] .md-contract h3 { font-size: 20px; }
 :root[data-lang="zh"] .cd-h2 { font-size: clamp(22px, 2vw, 28px); line-height: 1.4; }
-:root[data-lang="zh"] .rs-notes, :root[data-lang="zh"] .rs-principle, :root[data-lang="zh"] .rs-quote, :root[data-lang="zh"] .md-motto, :root[data-lang="zh"] .tr-motto { font-style: normal; line-height: 1.45; }
-:root[data-lang="zh"] .rs-quote, :root[data-lang="zh"] .md-motto { font-size: clamp(24px, 2.4vw, 34px); }
+:root[data-lang="zh"] .rs-principle, :root[data-lang="zh"] .md-motto, :root[data-lang="zh"] .tr-motto { font-style: normal; line-height: 1.45; }
+:root[data-lang="zh"] .md-motto { font-size: clamp(24px, 2.4vw, 34px); }
 :root[data-lang="zh"] .md-card p:not(.kicker) { font-size: 19px; line-height: 1.5; }
-:root[data-lang="zh"] .rs-empty p, :root[data-lang="zh"] .rs-guide li > span, :root[data-lang="zh"] .md-empty p:not(.kicker), :root[data-lang="zh"] .md-checks li, :root[data-lang="zh"] .rs-interp > p:not(.kicker):not(.rs-quote) { line-height: 1.8; }
+:root[data-lang="zh"] .rs-empty p, :root[data-lang="zh"] .rs-guide li > span, :root[data-lang="zh"] .md-empty p:not(.kicker), :root[data-lang="zh"] .md-checks li, :root[data-lang="zh"] .rs-interp > p:not(.kicker) { line-height: 1.8; }
 
 /* hit areas (spectrum.css): at least 24px, nothing moves */
 .tr-tabs a { padding-block: 5px; margin-block: -5px; }

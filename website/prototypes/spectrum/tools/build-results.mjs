@@ -133,7 +133,6 @@ function resultsPage(cover) {
         <h1 class="essay-title">${bi("Results,<br>with the <em>context</em> intact.", `${esc(Z("Results,"))}<br>${esc(Z("with the"))}<em>${esc(Z("context"))}</em>${esc(Z("intact."))}`)}</h1>
         ${biPE("p", "essay-dek", "Teachometry will publish benchmark results after the evaluation corpus, calibration, and validation processes are complete. We prioritize trustworthy, reproducible, and well-contextualized results over premature rankings.")}
         <p class="cx-actions"><a class="cta cta-ink" href="../methodology/index.html">${biE("Read the methodology")} ${ARROW}</a><a class="cta cta-line" href="../data/index.html">${biE("Explore the benchmark")}</a></p>
-        <p class="rs-notes">${bi("Evidence<br>over hype.", `${esc(Z("Evidence"))}<br>${esc(Z("over hype."))}`)}<span aria-hidden="true"></span>${bi("A more transparent future<br>for AI tutoring.", "让 AI 教学拥有<br>更透明的未来。")}</p>
       </div>
       ${plate("../assets/results/", cover)}
     </div>
@@ -176,7 +175,6 @@ function resultsPage(cover) {
       <h2 id="interp-title" class="cd-h2">${biE("A note on interpretation")}</h2>
       ${biPE("p", "", "Teachometry evaluates observable tutoring behavior in structured, authored benchmark cases. It does not currently measure long-term learner outcomes, retention, transfer, student satisfaction, or real classroom teaching effectiveness.")}
       <a class="text-link" href="../methodology/index.html#scope">${biE("Learn more about our methodology")} ${ARROW}</a>
-      <p class="rs-quote">${bi("Better<br>evidence for a<br>brighter future.", `${esc(Z("Better"))}<br>${esc(Z("evidence for a"))}<br>${esc(Z("brighter future."))}`)}</p>
     </aside>
   </section>
 

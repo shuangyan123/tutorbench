@@ -42,7 +42,7 @@ export const ARCHIVE_RECORD_TYPES = {
 export type ArchiveRecordType = keyof typeof ARCHIVE_RECORD_TYPES;
 
 export const ARCHIVE_SHELVES = {
-  teach: { label: L("Teaching ability", "AI 的教学能力"), gloss: L("What an AI tutor does at the moment it matters.", "关键时刻，AI 导师做了什么。") },
+  teach: { label: L("Teaching ability", "AI 的教学能力"), gloss: L("What an AI tutor does at the moment it matters.", "关键时刻，AI Tutor 做了什么。") },
   eval: { label: L("Evaluation science", "评价科学"), gloss: L("Whether our judges, references and scores deserve trust.", "我们的评审、参考答案与分数是否值得信任。") },
   learn: { label: L("Learning outcomes", "学习结果"), gloss: L("What happens in the learner, which no transcript shows.", "发生在学习者身上、对话记录看不到的事。") },
   society: { label: L("Education and society", "教育与社会"), gloss: L("Cost, access, responsibility, motivation.", "成本、可及、责任与动力。") },

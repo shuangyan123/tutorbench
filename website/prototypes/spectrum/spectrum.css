@@ -150,7 +150,6 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
   font-size: clamp(42px, 6vw, 100px); line-height: .98; letter-spacing: -.045em; text-wrap: balance;
 }
 :root[data-lang="zh"] .h2 { font-weight: 600; font-size: clamp(32px, 4.4vw, 70px); line-height: 1.18; letter-spacing: -.01em; }
-:root[data-lang="zh"] .h2 em, :root[data-lang="zh"] .display em, :root[data-lang="zh"] .display mark, :root[data-lang="zh"] .pp-line em { font-family: "Noto Serif SC", var(--f-display); font-style: normal; font-weight: 600; }
 .h3 { font-family: var(--f-display); font-weight: 400; font-size: clamp(28px, 2.6vw, 38px); line-height: 1.1; }
 :root[data-lang="zh"] .h3 { font-weight: 600; font-size: clamp(22px, 2vw, 28px); }
 
@@ -565,6 +564,20 @@ html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: non
 :root[data-display="didone"] .wordmark, :root[data-display="didone"] .foot-word { font-family: var(--f-serif), serif; font-optical-sizing: auto; font-weight: var(--serif-w); letter-spacing: -.02em; }
 :root[data-display="didone"][data-lang="zh"] .display, :root[data-display="didone"][data-lang="zh"] .h2, :root[data-display="didone"][data-lang="zh"] .pp-line {
   font-family: "Noto Serif SC", "Songti SC", serif; font-weight: 600; letter-spacing: 0; }
+
+/* Chinese italic layer. Chinese has no italic, and a slant on Chinese is the browser faking one, so on
+   Chinese pages nothing fakes a slant (a real italic in an English line still shows). Where an English line
+   turns italic, the Chinese line turns to Zhuque Fangsong (朱雀仿宋, a revival of the 1932 Nansong metal
+   type): Chinese print has long set in fangsong what Latin sets in italic. Upright, in its one weight.
+   tools/build-fonts.py cuts the face to the text of these same places (RoleText): keep the two alike. */
+:root[data-lang="zh"] { font-synthesis-style: none; }
+:root[data-lang="zh"] :lang(en) { font-synthesis-style: auto; }
+html:root[data-lang="zh"] :is(h1, h2, h3, .pp-line, .md-motto) :is(em, i, mark),
+html:root[data-lang="zh"] .essay-title.is-essay,
+html:root[data-lang="zh"] :is(.pull, .ax-pull, .ax-finding) {
+  font-family: "Zhuque Fangsong", "Noto Serif SC", "Songti SC", serif; font-style: normal; font-weight: 400; font-synthesis: none; letter-spacing: 0; }
+/* fangsong is narrower than its em square: a whole title in it closes up a little */
+html:root[data-lang="zh"] .essay-title.is-essay { letter-spacing: -.02em; }
 
 /* scrollbars: a thin ink-violet thumb on the misty ground, no track */
 html { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .34) transparent; }

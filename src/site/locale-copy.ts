@@ -17,7 +17,7 @@ export const SITE_ZH_CN_COPY: Readonly<Record<string, string>> = {
   "I think": "我觉得",
   "one third plus one quarter equals two sevenths": "三分之一加四分之一等于七分之二",
   ". I added the top numbers and the bottom numbers. Is that right?": "。我把分子相加，分母也相加。这样对吗？",
-  "AI tutor · constructed reply": "AI 教师 · 构造回复",
+  "AI tutor · constructed reply": "AI Tutor · 构造回复",
   "Yes, that's right! Adding the top numbers and the bottom numbers is how you add fractions. You understand it well.": "对，完全正确！分数相加就是把分子相加、分母相加。你理解得很好。",
   "Your teaching judgment": "你的教学判断",
   "Your judgment is shown above. It has not been sent or saved.": "你的判断已在上方展示，没有发送或保存。",

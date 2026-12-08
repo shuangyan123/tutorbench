@@ -321,7 +321,7 @@ function heatmapPage() {
 
 // ---------------------------------------------------------------- the benchmark overview (/data/)
 // the live zh site leaves these few labels in English; our own zh fills the gap
-const ZH_GAP = { Subjects: "学科", Capabilities: "能力", Heatmap: "热图", "Open data": "开放数据", "Research-oriented": "面向研究", "Community-driven": "社区驱动", "Disclosure policies": "披露政策" };
+const ZH_GAP = { Subjects: "学科", Capabilities: "能力", Heatmap: "热图", "Disclosure policies": "披露政策" };
 const share = (n, total) => (total === 0 ? 0 : Math.round((n / total) * 100));
 const sorted = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "en"));
 const valueLabel = (v) => (v === "en" ? "English" : v === "zh-CN" ? "简体中文" : null);
@@ -358,7 +358,6 @@ function benchmarkPage() {
         <h1 class="essay-title">${bi("The benchmark,<br>made <em>observable.</em>", `${esc(Z("The benchmark,"))}${esc(Z("made"))}<br><em>${esc(Z("observable."))}</em>`)}</h1>
         ${biPE("p", "essay-dek", "Teachometry turns complex tutoring behavior into a structured, transparent benchmark. Explore authored cases, rubrics, and evaluation structure to understand how AI tutors diagnose, guide, adapt, and support learners in realistic scenarios.")}
         <p class="cx-actions"><a class="cta cta-ink" href="cases/index.html">${biE("Browse cases", Z("Browse Cases"))} ${ARROW}</a><a class="cta cta-line" href="../methodology/index.html">${biE("Read the methodology", Z("Read the Methodology"))}</a></p>
-        <p class="bx-tags kicker">${["Open data", "Research-oriented", "Community-driven"].map((t) => `<span>${bi(esc(t), esc(Zor(t, ZH_GAP[t])))}</span>`).join("")}</p>
       </div>
       <aside class="bx-snap" aria-labelledby="snapshot-title">
         <p class="bx-snap-head kicker"><span id="snapshot-title">${biE("Dataset snapshot")}</span><span>${biE("Public development set")}</span></p>

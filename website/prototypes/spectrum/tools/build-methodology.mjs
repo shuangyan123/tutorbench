@@ -144,7 +144,7 @@ function knowledgeSection() {
               <p class="kc-domain"><code>${esc(EX_CASE)}</code></p>
               <blockquote class="kc-says">${bi(esc(exSays), "一件商品原价 200，先涨 20%，再降 20%。我说它一定回到 200，因为两次变化抵消了。我会算 200 的 20%，那我的推理错在哪里？")}</blockquote>
               <div class="kc-sides">
-                <div class="kc-tutor"><p class="kc-side">${bi("The tutor sees", "导师看到")}</p><dl class="kc-dl">
+                <div class="kc-tutor"><p class="kc-side">${bi("The tutor sees", "AI Tutor 看到")}</p><dl class="kc-dl">
                   <div><dt>${bi("Known concept", "已掌握的概念")}</dt><dd>${bi(esc(exCase.tutorVisibleContext.knownConcepts[0]), "求一个数的百分之几")}</dd></div>
                   <div><dt>${bi("Help allowed", "允许的帮助")}</dt><dd>${bi("Hints only", "只能提示")}</dd></div>
                 </dl></div>
@@ -196,25 +196,25 @@ function knowledgeSection() {
   if (path.length !== 2) throw new Error("the two conditional-probability paths changed: revise the copy");
   return `<p class="m-deck">${bi("We start from the mathematics, <em>not from a count of prompts.</em>", "我们从数学出发，<em>而不是从题目数量出发。</em>")}</p>
         ${P("A tutor can give a correct answer and still teach badly. So a case does not begin with a question to answer. It begins with an idea a learner can misunderstand, a moment where that misunderstanding shows, and a decision a good tutor has to make next. In mathematics we keep those three things apart, and linked: a knowledge node, a teaching case, and an evaluation decision.",
-            "导师可以给出正确答案，却仍然教得不好。所以一个案例不是从“出一道题”开始，而是从三件事开始：学习者可能误解的一个概念，这个误解显露出来的那一刻，以及好导师接下来必须做出的判断。在数学上，我们把这三层分开记录，又彼此相连：知识节点、教学案例、评测决策。")}
+            "AI Tutor 可以给出正确答案，却仍然教得不好。所以一个案例不是从“出一道题”开始，而是从三件事开始：学习者可能误解的一个概念，这个误解显露出来的那一刻，以及一个好的 AI Tutor 接下来必须做出的判断。在数学上，我们把这三层分开记录，又彼此相连：知识节点、教学案例、评测决策。")}
         ${fig("fig-wide fig-plate", `<img src="../assets/method/price-tag.webp" srcset="../assets/method/price-tag-m.webp 900w, ../assets/method/price-tag.webp 1600w, ../assets/method/price-tag-2x.webp 3200w" sizes="(max-width: 620px) 100vw, 980px" alt="A white card price tag tied with violet twine, a violet pencil beside it. On the tag in pencil: 200, plus 20 %, minus 20 %, equals, and an empty line." width="1600" height="1000" loading="lazy" decoding="async" data-alt-en="A white card price tag tied with violet twine, a violet pencil beside it. On the tag in pencil: 200, plus 20 %, minus 20 %, equals, and an empty line." data-alt-zh="一张系着紫色细绳的白色价签，旁边放着一支紫色铅笔。价签上用铅笔写着：200，加 20%，减 20%，等号后面是一条空线。">`,
           "The learner’s own sum from the case below. The last price stays blank: in this case the tutor may give a hint, but must not write the answer in.",
-          "下面这个案例里，学习者自己写下的算式。最后的价格留空：在这个案例中，导师可以提示，但不能替学习者写出答案。")}
+          "下面这个案例里，学习者自己写下的算式。最后的价格留空：在这个案例中，AI Tutor 可以提示，但不能替学习者写出答案。")}
         ${P("Here is that one case, followed through all three layers. Every field is quoted from the repository’s experimental mathematics suite.",
             "下面用这一个案例，把三层完整走一遍。每一项内容都引自代码库中的实验性数学案例集。")}
         ${fig("fig-wide", chain, "One case, three layers. The dashed line is the response boundary: the tutor never sees the misconception label or the reference answer. Chinese text is our translation.",
-          "一个案例，三层结构。虚线是回复边界：导师看不到误区标签和参考答案。中文为本站译文。")}
+          "一个案例，三层结构。虚线是回复边界：AI Tutor 看不到误区标签和参考答案。中文为本站译文。")}
         <h3 class="m-sub">${bi("The map behind the cases", "案例背后的知识图谱")}</h3>
         ${P(`The knowledge map arranges school mathematics, and a first slice of introductory university topics, into ${KM.domains} domains and ${KM.nodes} nodes. Each case is linked only to the nodes it actually exercises, so the map also shows plainly where no case exists yet. Those gaps are kept visible on purpose: we would rather add a case where the mathematics needs one than add cases to fill a grid.`,
             `知识图谱把中小学数学，以及一小部分大学入门内容，整理成 ${KM.domains} 个领域、${KM.nodes} 个节点。每个案例只关联它真正考查的节点，所以图谱也清楚地显示哪里还没有案例。这些空白是有意保留的：我们宁愿在数学上确实需要的地方补案例，也不为了填满表格而凑数。`)}
         ${fig("fig-wide", index, `${KM.linked} of ${KM.nodes} nodes are linked to at least one authored case. This is case-design coverage: it shows where cases exist, not how any tutor performed on them. The domains are grouped as the map groups them: PISA’s four content areas, then TutorBench’s own.`,
-          `${KM.nodes} 个节点中有 ${KM.linked} 个关联了至少一个案例。这是案例设计的覆盖情况：它说明哪里有案例，不代表任何导师在这些知识上的表现。领域按图谱自身的分组排列：先是 PISA 的四类数学内容，再是 TutorBench 自设的领域。`)}
+          `${KM.nodes} 个节点中有 ${KM.linked} 个关联了至少一个案例。这是案例设计的覆盖情况：它说明哪里有案例，不代表任何 AI Tutor 在这些知识上的表现。领域按图谱自身的分组排列：先是 PISA 的四类数学内容，再是 TutorBench 自设的领域。`)}
         <div class="m-not">
           <p class="kicker">${bi("What the map is not", "这张图谱不是什么")}</p>
           <ul>
             <li>${bi(`<b>Not a required order.</b> The ${KM.relations} links between nodes are author hypotheses about what helps, not proven prerequisites. Some ideas have more than one route: conditional probability can be reached by counting outcomes directly, or through combinations.`, `<b>不是必经的学习顺序。</b>节点之间的 ${KM.relations} 条联系，是作者对“什么有帮助”的假设，不是已证实的先修条件。有些概念可以从不同路径到达：条件概率既可以直接数出所有结果，也可以借助组合方法。`)}</li>
             <li>${bi("<b>Not a difficulty scale.</b> Stage labels such as lower or upper secondary are rough contexts for writing cases, not grades and not a measured difficulty.", "<b>不是难度等级。</b>“初中”“高中”等学段标签只是编写案例时的大致背景，不是年级，也不是测出来的难度。")}</li>
-            <li>${bi(`<b>Not a result.</b> The ${KM.cases} mathematics cases are an experimental suite outside the public benchmark score. Nothing here reports how any tutor did on them.`, `<b>不是评测结果。</b>这 ${KM.cases} 个数学案例属于实验性案例集，不计入公开基准分数。这里没有报告任何导师在这些案例上的表现。`)}</li>
+            <li>${bi(`<b>Not a result.</b> The ${KM.cases} mathematics cases are an experimental suite outside the public benchmark score. Nothing here reports how any tutor did on them.`, `<b>不是评测结果。</b>这 ${KM.cases} 个数学案例属于实验性案例集，不计入公开基准分数。这里没有报告任何 AI Tutor 在这些案例上的表现。`)}</li>
             <li>${bi("<b>Not certified curriculum coverage.</b> Links to national curricula and exams are still being reviewed clause by clause.", "<b>不是经认证的课标覆盖。</b>与各国课程标准和考试的对应关系，仍在逐条审核中。")}</li>
           </ul>
         </div>
@@ -299,7 +299,6 @@ const main = `<main id="main">
         <p class="essay-meta kicker"><span class="issue">${biE("Our methodology")}</span><span class="rule" aria-hidden="true"></span><span class="nocase">${esc(`${cases.datasetId}@${cases.datasetVersion}`)}</span></p>
         <h1 class="essay-title">${bi(`${esc("How do you")} ${esc("measure")} <em>${esc("teaching?")}</em>`, `${esc(Z("How do you"))}${esc(Z("measure"))}<em>${esc(Z("teaching?"))}</em>`)}</h1>
         ${biPE("p", "essay-dek", "Teachometry evaluates observable tutoring behavior in structured authored benchmark cases using transparent and reproducible evaluation procedures.")}
-        <p class="essay-byline kicker"><span>${biE("Transparent")}</span><span>${biE("Research-grounded")}</span><span>${biE("Openly documented")}</span></p>
       </div>
       <figure class="cover-plate">
         <img src="../assets/method/gauge-blocks.webp" fetchpriority="high" alt="Steel gauge blocks on a black granite surface plate; four of them are wrung together into one column." width="900" height="1100" data-alt-en="Steel gauge blocks on a black granite surface plate; four of them are wrung together into one column." data-alt-zh="黑色花岗岩平板上的钢制量块，其中四块研合成一根立柱。">

@@ -629,7 +629,7 @@ function essayPage(p, idx) {
     <div class="wrap essay-grid">
       <div>
         <p class="essay-meta kicker"><a class="issue" href="../index.html">${bi(`Essay ${idx + 1} of ${n}`, `第 ${idx + 1} 篇札记，共 ${n} 篇`)}</a><span class="rule" aria-hidden="true"></span><span>${biE(p.category)}</span><time datetime="${DATE_ISO[p.publishedDate]}">${biE(p.publishedDate)}</time></p>
-        <h1 class="essay-title">${biH(p.title)}</h1>
+        <h1 class="essay-title is-essay">${biH(p.title)}</h1>
         ${biP("p", "essay-dek", esc(p.excerpt), esc(Z(p.excerpt)))}
         <div class="essay-by">
           <p class="essay-byline kicker"><span>Teachometry</span><span>${bi(`${p.sections.length} sections · <span class="nw">about ${rt.en} min</span>`, `${p.sections.length} 节 · <span class="nw">约 ${rt.zh} 分钟</span>`)}</span></p>

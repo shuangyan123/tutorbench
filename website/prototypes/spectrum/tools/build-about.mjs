@@ -486,20 +486,18 @@ function contactPage() {
   <header class="essay-head">
     <div class="wrap">
       <p class="essay-meta kicker"><span class="issue">${biE("Contact")}</span><span class="rule" aria-hidden="true"></span><span>${run(["Open project.", "Clear channels."])}</span></p>
-      <div class="ab-head-grid">
-        <h1 class="essay-title" id="contact-title">${bi(`Questions, collaboration, <em>or project feedback.</em>`, `${esc(Z("Questions, collaboration,"))}<em>${esc(Z("or project feedback."))}</em>`)}</h1>
-        ${biPE("p", "ab-lede", "Teachometry is an open project around measurable AI tutoring behavior. Use the public channels below for project questions, research discussion, collaboration, or feedback.")}
+      <div class="ab-head-grid ct-head-grid">
+        <div>
+          <h1 class="essay-title" id="contact-title">${bi(`Questions, collaboration, <em>or project feedback.</em>`, `${esc(Z("Questions, collaboration,"))}<em>${esc(Z("or project feedback."))}</em>`)}</h1>
+          ${biP("p", "ab-lede", "Teachometry is an open project around measurable AI tutoring behavior. Use these public channels for project questions, research discussion, collaboration, or feedback.", "Teachometry 是一个围绕可测量 AI 教学行为开展的开放项目。你可以通过这些公开渠道交流项目问题、研究讨论、合作事项或反馈。")}
+        </div>
+        <section class="ct-channels" aria-labelledby="contact-channels-title">
+          <h2 class="kicker" id="contact-channels-title">${biE("Public channels")}</h2>
+          ${CH.map(([k, h, p, v, more = ""]) => `<article class="ct-ch"><p class="kicker">${k === "X" || k === "GitHub" ? k : biE(k)}</p><div class="ct-addr">${v}</div><div class="ct-what"><h3>${biE(h)}</h3>${biPE("p", "", p)}${more}</div></article>`).join("\n          ")}
+        </section>
       </div>
     </div>
   </header>
-
-  <section class="wrap" aria-labelledby="contact-channels-title">
-    <p class="kicker fount-k">${biE("Public channels")}</p>
-    <h2 class="jx-h2" id="contact-channels-title">${biE("Choose the channel that fits.")}</h2>
-    <div class="ct-channels">
-      ${CH.map(([k, h, p, v, more = ""]) => `<article class="ct-ch"><p class="kicker">${k === "X" || k === "GitHub" ? k : biE(k)}</p><div><h3>${biE(h)}</h3>${biPE("p", "", p)}${more}</div><div class="ct-addr">${v}</div></article>`).join("\n      ")}
-    </div>
-  </section>
 
   <section class="wrap ct-bound ct-privacy" id="privacy" aria-labelledby="contact-privacy-title">
     <div>

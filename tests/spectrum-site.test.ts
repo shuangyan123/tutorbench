@@ -156,8 +156,6 @@ test("public data and discovery files are unchanged by the redesign", async () =
     assert.ok(article.includes("assets/journal/piano.webp"), "cover plate");
     const index = await page(`${locale}blog/index.html`);
     assert.ok(index.indexOf(`href="${arrogance}/"`) >= 0 && index.indexOf(`href="${arrogance}/"`) < index.indexOf(`href="${slug}/"`), "essays are listed newest first");
-    const home = await page(`${locale}index.html`);
-    assert.ok(home.includes(`blog/${arrogance}/`), "essay not on the home page");
   }
 
   // "After You’ve Beaten Everyone, Then What?"
@@ -187,9 +185,6 @@ test("public data and discovery files are unchanged by the redesign", async () =
     assert.ok(article.includes(locale ? "第 7 篇札记，共 13 篇" : "Essay 7 of 13"), "essay number");
     const index = await page(`${locale}blog/index.html`);
     assert.ok(index.indexOf(`href="${winning}/"`) >= 0 && index.indexOf(`href="${winning}/"`) < index.indexOf(`href="${arrogance}/"`), "essays are listed newest first");
-    const home = await page(`${locale}index.html`);
-    assert.ok(home.includes(`blog/${winning}/`), "essay not on the home page");
-    assert.ok(home.indexOf(`blog/${winning}/`) < home.indexOf(`blog/${arrogance}/`), "the home page lists essays newest first");
   }
 
   // the three essays of 28 November 2026: routes, metadata, sources, covers, links between them, and their place first
@@ -206,7 +201,6 @@ test("public data and discovery files are unchanged by the redesign", async () =
   ];
   for (const locale of ["", "zh-cn/"]) {
     const index = await page(`${locale}blog/index.html`);
-    const home = await page(`${locale}index.html`);
     for (const essay of trio) {
       const route = `${locale}blog/${essay.slug}/`;
       assert.ok(await isFile(join(spectrum, route, "index.html")), route);
@@ -229,11 +223,10 @@ test("public data and discovery files are unchanged by the redesign", async () =
       for (const link of essay.links) assert.ok(article.includes(`<a class="xref" href="${link}"`), `${route}: link ${link}`);
       assert.ok(article.includes(`assets/journal/${essay.cover}.webp`), "cover plate");
       assert.ok(article.includes(locale ? `第 ${essay.n} 篇札记，共 13 篇` : `Essay ${essay.n} of 13`), "essay number");
-      assert.ok(home.includes(`blog/${essay.slug}/`), `${route}: not on the home page`);
     }
     const order = [learn, progress, truth, winning];
     const at = (html: string, needle: (slug: string) => string) => order.map((slug) => html.indexOf(needle(slug)));
-    for (const [where, positions] of [["Journal index", at(index, (slug) => `href="${slug}/"`)], ["home page", at(home, (slug) => `blog/${slug}/`)]] as const) {
+    for (const [where, positions] of [["Journal index", at(index, (slug) => `href="${slug}/"`)]] as const) {
       assert.ok(positions.every((position) => position >= 0), `${where}: an essay is missing`);
       assert.deepEqual(positions, [...positions].sort((a, b) => a - b), `${where}: the new essays lead, in order`);
     }
@@ -432,6 +425,23 @@ test("the site serves its own fonts, and they cover every Chinese character on t
   const covered = new Set(await readFile(join(PROTOTYPE, "assets", "fonts", "cjk-coverage.txt"), "utf8"));
   const missing = [...new Set(await prototypeText())].filter((char) => (char.codePointAt(0) ?? 0) >= 0x2e80 && !covered.has(char));
   assert.deepEqual(missing, [], "run: python3 website/prototypes/spectrum/tools/build-fonts.py");
+});
+
+test("the Chinese italic layer is set in Zhuque Fangsong, which has every character the site shows", async () => {
+  const fonts = await page("fonts.css");
+  const covered = await readFile(join(PROTOTYPE, "assets", "fonts", "cjk-coverage.txt"), "utf8");
+  const han = [...covered.trim()].filter((char) => /\p{Script=Han}/u.test(char));
+  assert.ok(han.length > 1000);
+  // tools/build-fonts.py stops when the italic layer shows a character the face lacks; the rest of the
+  // site's characters are in the face too, so a new emphasis never drops back to Song mid-line
+  const files = new Set(han.map((char) => fontFileFor(fonts, "Zhuque Fangsong", char.codePointAt(0) ?? 0)));
+  assert.ok(!files.has(undefined), "a Chinese character with no Zhuque Fangsong file");
+  for (const char of ["，", "。", "？", "：", "（", "）"]) assert.match(fontFileFor(fonts, "Zhuque Fangsong", char.codePointAt(0) ?? 0) ?? "", /zhuque-fangsong-base\.woff2$/u, char);
+  assert.equal(fontFileFor(fonts, "Zhuque Fangsong", "A".codePointAt(0) ?? 0), undefined, "Latin stays with the Noto face of the line");
+  const site = await readFile(join(spectrum, "spectrum.css"), "utf8");
+  assert.match(site, /html:root\[data-lang="zh"\]\s*:is\(h1,\s*h2,\s*h3,\s*\.pp-line,\s*\.md-motto\)\s*:is\(em,\s*i,\s*mark\)/u);
+  assert.match(site, /font-family:\s*"Zhuque Fangsong",\s*"Noto Serif SC"/u);
+  assert.match(site, /:root\[data-lang="zh"\]\s*\{\s*font-synthesis-style:\s*none;?\s*\}/u, "no faked slant on Chinese");
 });
 
 /** The font file fonts.css sends a character of a family to (the last rule that claims it wins). */
@@ -907,6 +917,20 @@ test("the security policy hashes runnable scripts only, as the browser reads the
   assert.throws(() => withSecurityPolicy(withSecurityPolicy(html)), /already has a security policy/u);
 });
 
+test("the home page shows the four newest essays, as its contents promise, and counts them all", async () => {
+  for (const locale of ["", "zh-cn/"]) {
+    const home = await page(`${locale}index.html`);
+    const index = await page(`${locale}blog/index.html`);
+    const start = home.indexOf('<ul class="c-m essays">');
+    const shown = [...home.slice(start, home.indexOf("</ul>", start)).matchAll(/<li><a href="blog\/([^/"]+)\//gu)].map((match) => match[1]);
+    const all = [...new Set([...index.matchAll(/<a href="([a-z0-9-]+)\/"/gu)].map((match) => match[1]))];
+    assert.equal(all.length, 13, `${locale}Journal index`);
+    assert.deepEqual(shown, all.slice(0, 4), `${locale}home: the four newest essays, newest first`);
+    assert.ok(home.includes(locale ? "全部 13 篇札记" : "All 13 essays"), `${locale}home: the link to the Journal counts every essay`);
+    assert.ok(home.includes(locale ? "四篇假设，和一次 60 秒评审。" : "Four hypotheses and a sixty-second review."), `${locale}home: contents line`);
+  }
+});
+
 test("the home page's tables can be scrolled from the keyboard and are named in the page's language", async () => {
   for (const [file, names] of [
     ["index.html", ["Table 1: public cases by subject and language", "Table 2: public cases by learner level", "Table 3: public results on tutor-eval-v0.2a"]],
@@ -957,7 +981,7 @@ test("no stylesheet forces capitals on every word, and every web font has a metr
   for (const file of css) assert.doesNotMatch(await readFile(join(spectrum, file), "utf8"), /text-transform:\s*capitalize/u, file);
   const site = await readFile(join(spectrum, "spectrum.css"), "utf8");
   const fonts = await readFile(join(spectrum, "fonts.css"), "utf8");
-  const families = [...new Set([...fonts.matchAll(/font-family:\s*"([^"]+)"/gu)].map((match) => match[1]))].filter((family) => !/Noto (?:Serif|Sans) SC/u.test(family ?? ""));
+  const families = [...new Set([...fonts.matchAll(/font-family:\s*"([^"]+)"/gu)].map((match) => match[1]))].filter((family) => !/Noto (?:Serif|Sans) SC|Zhuque Fangsong/u.test(family ?? ""));
   assert.ok(families.length >= 6);
   for (const family of families) {
     const face = new RegExp(`@font-face\\s*\\{\\s*font-family:\\s*"${family} Fallback";[^}]*size-adjust:[^}]*ascent-override:[^}]*descent-override:`, "u");

@@ -23,9 +23,6 @@
 .rn-head .essay-title { font-size: clamp(44px, 6.4vw, 96px); }
 .rn-head .essay-title em, .dc-trace em { font-style: italic; color: var(--lead); }
 .rn-lede { font-family: var(--f-text); font-size: clamp(18px, 1.5vw, 21px); line-height: 1.55; color: var(--ink-2); max-width: 34em; margin: 26px 0 0; text-wrap: pretty; }
-.rn-signals { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 26px 0 0; padding: 0; font: 400 13px/1.4 var(--f-ui); color: var(--ink-3); }
-.rn-signals li { display: inline-flex; align-items: center; gap: 9px; }
-.rn-signals li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--lead); background: var(--gem); }
 
 /* ---- the bench: one console, five workflows */
 .rn-bench { border-top: 1px solid var(--ink); padding-block: clamp(32px, 4vw, 56px) clamp(48px, 6vw, 84px); background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 60%); }
