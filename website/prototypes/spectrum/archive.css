@@ -659,3 +659,7 @@ ul.plain > li::before, .ax-bound li::before, .ax-q dd ul > li::before { content:
   .ax-status dt, .ax-idx .n, .ax-card .k, .ax-reg th, .ax-toc a > span:first-child, .ax-num thead th, .ax-srcs .k,
   .ax-stamp, .ax-lineage .kind, .ax-rail li .id, .ax-cross .lvl, .b-tools label, .b-reg th, .b-key b, .ax-reach .see .k { font-size: 11px; }
 }
+
+/* previous / next record at the end of a record page (the essays' pager, with the record number) */
+.ax-pager { margin-top: 56px; }
+.ax-pager .t .id { font-family: var(--f-mono); font-size: 12px; letter-spacing: .06em; color: var(--ink-3); vertical-align: .2em; margin-right: 4px; }

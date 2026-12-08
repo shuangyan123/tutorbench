@@ -711,3 +711,8 @@ a.issue:hover { color: var(--lead-deep); }
 .essay-toc a { transition: color .2s, border-color .2s; }
 .essay-toc a[aria-current] { color: var(--ink); border-bottom-color: var(--ink); }
 .essay-toc a[aria-current]::before { color: var(--lead-deep); }
+
+/* "Cite this essay": author, title, date and address, with a Copy button */
+.essay-cite { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--hair); }
+.essay-cite .kicker { margin: 0 0 8px; }
+.essay-cite #cite-text { margin: 0; font: 400 14px/1.55 var(--f-ui); color: var(--ink-2); overflow-wrap: anywhere; }

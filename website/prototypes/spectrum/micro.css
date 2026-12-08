@@ -31,7 +31,8 @@
 .mr-step { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
 .mr-n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--hair-2); font: 500 11px/1 var(--f-mono); color: var(--ink-2); }
 .mr-h2 { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(28px, 2.8vw, 40px); line-height: 1.08; letter-spacing: var(--serif-ls, -.01em); margin: 0; padding: 0; text-wrap: balance; color: var(--ink); }
-.mr-prov { display: inline-flex; margin: 16px 0 0; padding: 6px 12px; border: 1px dashed var(--hair-2); border-radius: 999px; font: 400 11px/1.3 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+/* a kicker line, as elsewhere on the site, not a dashed pill */
+.mr-prov { display: block; margin: 16px 0 0; font: 400 11px/1.4 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
 
 .mr-transcript { list-style: none; margin: 26px 0 0; padding: 0; border-radius: 6px; background: var(--card); border: 1px solid var(--hair); box-shadow: 0 30px 60px -40px rgba(14, 15, 20, .45); }
 .mr-turn { padding: clamp(20px, 2.4vw, 30px) clamp(20px, 2.6vw, 34px); }

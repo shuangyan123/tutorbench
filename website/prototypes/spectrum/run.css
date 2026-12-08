@@ -290,3 +290,4 @@
 
 /* hit areas (spectrum.css): at least 24px, nothing moves */
 .dc-crumbs a { padding-block: 5px; margin-block: -5px; }
+.dc-term .rn-copy { margin-left: 10px; }

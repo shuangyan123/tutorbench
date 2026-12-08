@@ -925,3 +925,135 @@ test("links inside the About letter are underlined, not told apart by colour alo
   const css = await readFile(join(spectrum, "about.css"), "utf8");
   assert.match(css, /\.ab-letter a\{[^}]*text-decoration: ?underline/u);
 });
+
+// ------------------------------------------------------------------ the 200-point round's guards
+
+/** Every published page in one language: [path, html]. */
+async function pagesIn(language: "en" | "zh"): Promise<[string, string][]> {
+  const files = (await htmlFiles(spectrum)).filter((file) => (language === "zh") === file.startsWith("zh-cn/") && !file.startsWith("spectrum/"));
+  return Promise.all(files.map(async (file): Promise<[string, string]> => [file, await page(file)]));
+}
+const isIndexed = (html: string): boolean => /<meta name="robots" content="index/u.test(html);
+const metaOf = (html: string, name: string): string | undefined =>
+  new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)">`, "u").exec(html)?.[1]?.replace(/&amp;/gu, "&").replace(/&quot;/gu, '"').replace(/&#39;/gu, "'");
+/** The page's visible text in its own language: scripts, styles, tags and the other language's spans dropped. */
+const textOf = (html: string, language: "en" | "zh"): string => html
+  .replace(/<head>[\s\S]*?<\/head>/u, "")
+  .replace(/<(script|style)\b[\s\S]*?<\/\1>/gu, "")
+  .replace(new RegExp(`<span class="${language === "en" ? "zh" : "en"}"[^>]*>[^<]*</span>`, "gu"), "")
+  .replace(/<[^>]+>/gu, " ");
+
+test("no stylesheet forces capitals on every word, and every web font has a metric-matched stand-in", async () => {
+  const css = (await readdir(spectrum)).filter((file) => file.endsWith(".css"));
+  for (const file of css) assert.doesNotMatch(await readFile(join(spectrum, file), "utf8"), /text-transform:\s*capitalize/u, file);
+  const site = await readFile(join(spectrum, "spectrum.css"), "utf8");
+  const fonts = await readFile(join(spectrum, "fonts.css"), "utf8");
+  const families = [...new Set([...fonts.matchAll(/font-family:\s*"([^"]+)"/gu)].map((match) => match[1]))].filter((family) => !/Noto (?:Serif|Sans) SC/u.test(family ?? ""));
+  assert.ok(families.length >= 6);
+  for (const family of families) {
+    const face = new RegExp(`@font-face\\s*\\{\\s*font-family:\\s*"${family} Fallback";[^}]*size-adjust:[^}]*ascent-override:[^}]*descent-override:`, "u");
+    assert.match(site, face, `${family} has no metric-matched fallback face`);
+  }
+});
+
+test("each language's search holds its own pages only, and summaries start with the content", async () => {
+  const en = JSON.parse(await readFile(join(spectrum, "search-en.json"), "utf8")) as { pages: { u: string; d: string; h: (string | [string, string])[] }[] };
+  const zh = JSON.parse(await readFile(join(spectrum, "search-zh.json"), "utf8")) as typeof en;
+  assert.deepEqual(en.pages.filter((p) => /-zh-CN\/$/u.test(p.u)).map((p) => p.u), []);
+  assert.deepEqual(zh.pages.filter((p) => /data\/cases\/[^/]+\/$/u.test(p.u) && !/-zh-CN\/$/u.test(p.u)).map((p) => p.u), []);
+  for (const record of [...en.pages, ...zh.pages]) assert.doesNotMatch(record.d, /^Public TutorEval case|^公开 TutorEval 案例/u, record.u);
+  // a heading that can be linked to carries its id, so a hit opens the section, not the top of the page
+  assert.ok(en.pages.some((p) => p.h.some((h) => Array.isArray(h) && h[1] !== "")));
+});
+
+test("every indexed page has a title and description of a length a search result shows whole", async () => {
+  for (const language of ["en", "zh"] as const) {
+    for (const [file, html] of await pagesIn(language)) {
+      if (!isIndexed(html)) continue;
+      const title = /<title>([^<]*)<\/title>/u.exec(html)?.[1]?.replace(/&amp;/gu, "&") ?? "";
+      const description = metaOf(html, "description") ?? "";
+      assert.doesNotMatch(description, /^Public TutorEval case|^公开 TutorEval 案例/u, file);
+      // a Chinese page whose text is an English case reads like English and takes the English limit
+      const latin = (description.match(/[A-Za-z]/gu) ?? []).length > description.length / 2;
+      if (language === "en" || latin) {
+        assert.ok(description.length >= 70 && description.length <= 160, `${file}: description ${description.length} characters`);
+      } else {
+        assert.ok(description.length >= 40 && description.length <= 110, `${file}: description ${description.length} characters`);
+      }
+      // the site's name drops from a long English title; a headline longer than that is the page's own
+      if (language === "en") assert.ok(title.length <= 65 || !/Teachometry/u.test(title) && title.length <= 70, `${file}: title ${title.length} characters`);
+    }
+  }
+});
+
+test("the sitemap dates every essay, Archive record and the Charter, and lists no template route", async () => {
+  const sitemap = await readFile(join(spectrum, "sitemap.xml"), "utf8");
+  const dated = (route: string): string | undefined => new RegExp(`<loc>${SITE_URL}/${route}</loc>\\s*<lastmod>(\\d{4}-\\d{2}-\\d{2})</lastmod>`, "u").exec(sitemap)?.[1];
+  for (const route of ["archive/", "archive/all/", "archive/questions/", "archive/research-001/", "archive/thought-001/", "zh-cn/archive/research-001/", "charter/", "zh-cn/charter/", "blog/", "blog/why-teaching-does-not-scale/", "blog/minimal-cognitive-steps/", "zh-cn/blog/minimal-cognitive-steps/"]) {
+    assert.ok(dated(route), `no lastmod for ${route}`);
+  }
+  assert.equal(dated("charter/"), "2026-12-01");
+  assert.doesNotMatch(sitemap, /\[/u);
+  assert.equal((sitemap.match(/<lastmod>/gu) ?? []).length, (sitemap.match(/<url>/gu) ?? []).length - (sitemap.match(/<url>\s*<loc>[^<]*<\/loc>\s*<xhtml/gu) ?? []).length);
+});
+
+test("every public Archive record is an Article with its dates, part of the Archive, with a previous or next record", async () => {
+  for (const id of ["research-001", "research-003", "research-004", "research-005", "thought-001"]) {
+    for (const prefix of ["", "zh-cn/"]) {
+      const html = await page(`${prefix}archive/${id}/index.html`);
+      assert.match(html, /<meta property="og:type" content="article">/u, id);
+      assert.match(html, /<meta property="article:published_time" content="\d{4}-\d{2}-\d{2}">/u, id);
+      assert.match(html, /<meta property="article:modified_time" content="\d{4}-\d{2}-\d{2}">/u, id);
+      const article = [...html.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/gu)].map((match) => JSON.parse(match[1] ?? "{}") as Record<string, unknown>).find((data) => data["@type"] === "Article");
+      assert.ok(article, `${prefix}${id} has no Article data`);
+      assert.match(String(article.datePublished), /^\d{4}-\d{2}-\d{2}$/u);
+      assert.ok(String(article.dateModified) >= String(article.datePublished));
+      assert.match(JSON.stringify(article.isPartOf), /CollectionPage/u);
+      assert.match(html, /class="wrap essay-nav ax-pager"[\s\S]*?(class="prev"|class="next")/u, `${id} has no previous/next record`);
+      assert.match(metaOf(html, "og:image") ?? "", new RegExp(`archive-${id}-${prefix ? "zh" : "en"}\\.jpg$`, "u"));
+    }
+  }
+  const home = await page("archive/index.html");
+  const collection = [...home.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/gu)].map((match) => JSON.parse(match[1] ?? "{}") as Record<string, unknown>).find((data) => data["@type"] === "CollectionPage");
+  assert.ok(collection);
+  assert.ok(((collection.mainEntity as { numberOfItems: number }).numberOfItems) >= 18);
+  const charter = await page("charter/index.html");
+  assert.match(charter, /"@type":"CreativeWork"[^<]*"datePublished":"2026-12-01"/u);
+});
+
+test("the Essays are called Essays / 札记, and Chinese dates take one form", async () => {
+  for (const [file, html] of await pagesIn("en")) {
+    const text = textOf(html, "en");
+    assert.doesNotMatch(text, /The journal\b|Teachometry Blog|Journal premise/u, file);
+    assert.doesNotMatch(/<title>[^<]*<\/title>/u.exec(html)?.[0] ?? "", /— Teachometry Blog/u, file);
+  }
+  for (const [file, html] of await pagesIn("zh")) {
+    const text = textOf(html, "zh");
+    assert.doesNotMatch(text, /期刊前提|\d+ ?篇文章|— Teachometry 博客/u, file);
+    assert.doesNotMatch(text, /\d{4}年\d{1,2}月\d{1,2}日/u, `${file}: a date without spaces`);
+  }
+});
+
+test("English pages use US spelling (the Charter, Archive record text and cited titles aside)", async () => {
+  const british = /\b(behaviour\w*|organis(?:e|ed|es|ing|ation|ations)|catalogue|colour\w*|recognis\w+|analys(?:e|ed|ing)|realis(?:e|ed|es|ing|ation)|judgement\w*|labelled|labelling|licence|maths|favourite|programme|practis\w+|memoris\w+|standardis\w+|personalis\w+)\b/iu;
+  for (const [file, html] of await pagesIn("en")) {
+    if (file.startsWith("charter/") || file.startsWith("archive/")) continue;
+    // a source list keeps the titles as their authors wrote them
+    const text = textOf(html.replace(/<(ol|ul) class="[^"]*(?:sources|refs|src-list)[^"]*"[\s\S]*?<\/\1>/gu, "").replace(/<section[^>]*id="sources"[\s\S]*?<\/section>/gu, ""), "en");
+    const found = british.exec(text.replace(/International Labour Organization/gu, ""))?.[0];
+    assert.equal(found, undefined, `${file}: ${found}`);
+  }
+});
+
+test("every page asks to stay light, and the language button's name begins with what it shows", async () => {
+  for (const language of ["en", "zh"] as const) {
+    for (const [file, html] of await pagesIn(language)) {
+      if (!html.includes("<main")) continue;
+      assert.match(html, /<meta name="color-scheme" content="only light">/u, file);
+      const button = /<button class="lang"[^>]*aria-label="([^"]*)"[^>]*>([\s\S]*?)<\/button>/u.exec(html);
+      if (button === null) continue;
+      const shown = (button[2] ?? "").replace(/<[^>]+>/gu, "").replace(/\s+/gu, "");
+      assert.ok((button[1] ?? "").replace(/\s+/gu, "").startsWith(shown), `${file}: "${button[1]}" does not start with "${shown}"`);
+    }
+  }
+});

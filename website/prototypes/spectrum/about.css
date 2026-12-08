@@ -108,7 +108,8 @@
 .ab-res svg { grid-row: 1 / span 2; grid-column: 2; align-self: center; color: var(--ink-3); }
 
 /* ======================================================================= Community */
-.cm-status { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: baseline; margin: 26px 0 0; padding: 12px 16px; border: 1px solid var(--ink); border-radius: 4px; background: var(--sheet); font: 400 13.5px/1.45 var(--f-ui); color: var(--ink-2); max-width: 100%; }
+/* a status line between hairlines, not a box (a box read as a form field) */
+.cm-status { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: baseline; margin: 26px 0 0; padding: 10px 0; border-block: 1px solid var(--hair-2); font: 400 13.5px/1.45 var(--f-ui); color: var(--ink-2); max-width: 100%; }
 .cm-status strong { color: var(--ink); font-weight: 600; }
 .cm-status::before { content: ""; grid-row: 1 / span 2; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--ink); align-self: center; }
 .cm-status > span { grid-column: 2; }

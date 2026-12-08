@@ -185,7 +185,7 @@ function runPage() {
         <ul class="rn-signals" ${attr2("aria-label", "Run principles")}><li>${biE("Open source")}</li><li>${biE("Transparent evaluation")}</li><li>${biE("Evidence-first")}</li></ul>
       </div>
       <figure class="cover-plate">
-        <img src="../assets/run/${COVER.file}" alt="${esc(COVER.alt[0])}" width="900" height="1100" data-alt-en="${esc(COVER.alt[0])}" data-alt-zh="${esc(COVER.alt[1])}">
+        <img fetchpriority="high" src="../assets/run/${COVER.file}" alt="${esc(COVER.alt[0])}" width="900" height="1100" data-alt-en="${esc(COVER.alt[0])}" data-alt-zh="${esc(COVER.alt[1])}">
         <figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(`${esc(["Same cases.", "Different Tutors.", "Comparable evidence."].join(" "))}`, `${["Same cases.", "Different Tutors.", "Comparable evidence."].map((s) => esc(Z(s))).join("")}`)}</figcaption>
       </figure>
     </div>
@@ -301,7 +301,7 @@ function entryPoint(title, summary, label, href, e = 0) {
   return `<a class="dc-entry" href="${href}"${ext(e)}><b>${biE(title)}</b>${biPE("span", "", summary)}<em>${biE(label)} ${e ? OUT_ARROW : ARROW}</em></a>`;
 }
 function codeBlock(label, rows) {
-  return `<div class="term dc-term"><div class="term-bar"><span></span><span></span><span></span><p>${esc(label)}</p><span class="dc-lang">bash</span></div>
+  return `<div class="term dc-term"><div class="term-bar"><span></span><span></span><span></span><p>${esc(label)}</p><span class="dc-lang">bash</span><button class="rn-copy" type="button" data-copy-code ${attr2("aria-label", `Copy the ${label} commands`, `复制 ${label} 的命令`)}><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>${esc(Z("Copy"))}</span></button></div>
 <pre tabindex="0"><code>${rows.map(esc).join("\n")}</code></pre></div>`;
 }
 function indexEntry([label, href, e, summary, cat, path], i) {
@@ -333,7 +333,7 @@ function docsPage() {
   const T = DOC_COUNT_TEMPLATES;
   const body = `<main id="main" class="dc docs-page">
   <header class="dc-head">
-    <figure class="dc-band"><img src="../assets/run/tracing.webp" srcset="../assets/run/tracing-900.webp 900w, ../assets/run/tracing.webp 1600w" sizes="(max-width: 1360px) 100vw, 1320px" alt="A sheet of vellum over the printed TutorBench Quickstart. Pencil brackets mark its parts, numbered 1 to 3 down the margin, and a teal pencil rests across the page." data-alt-en="A sheet of vellum over the printed TutorBench Quickstart. Pencil brackets mark its parts, numbered 1 to 3 down the margin, and a teal pencil rests across the page." data-alt-zh="一张硫酸纸蒙在印好的 TutorBench Quickstart 上。铅笔括出它的几个部分，页边从上到下标着 1 到 3，一支青绿色铅笔横放在纸上。" width="1600" height="560"><figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi('Pencil on vellum over <span class="nocase">docs/quickstart.md</span>: a map, not a replacement.', '铅笔在硫酸纸上描出 <span class="nocase">docs/quickstart.md</span>：是地图，不是替代。')}</figcaption></figure>
+    <figure class="dc-band"><img fetchpriority="high" src="../assets/run/tracing.webp" srcset="../assets/run/tracing-900.webp 900w, ../assets/run/tracing.webp 1600w" sizes="(max-width: 1360px) 100vw, 1320px" alt="A sheet of vellum over the printed TutorBench Quickstart. Pencil brackets mark its parts, numbered 1 to 3 down the margin, and a teal pencil rests across the page." data-alt-en="A sheet of vellum over the printed TutorBench Quickstart. Pencil brackets mark its parts, numbered 1 to 3 down the margin, and a teal pencil rests across the page." data-alt-zh="一张硫酸纸蒙在印好的 TutorBench Quickstart 上。铅笔括出它的几个部分，页边从上到下标着 1 到 3，一支青绿色铅笔横放在纸上。" width="1600" height="560"><figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi('Pencil on vellum over <span class="nocase">docs/quickstart.md</span>: a map, not a replacement.', '铅笔在硫酸纸上描出 <span class="nocase">docs/quickstart.md</span>：是地图，不是替代。')}</figcaption></figure>
     <div class="wrap dc-head-in">
       <div class="dc-head-copy">
         <p class="essay-meta kicker"><span class="issue">${biE("Documentation")}</span><span class="rule" aria-hidden="true"></span><span>${INDEX.length} ${bi("references", "条参考资料")}</span></p>

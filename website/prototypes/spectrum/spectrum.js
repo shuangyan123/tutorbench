@@ -123,9 +123,13 @@
       if (a.hash || a.origin !== location.origin) return;
       if (a.pathname.replace(/index\.html$/, "") === here) a.setAttribute("aria-current", "page");
     });
+    // on a phone or tablet the open menu holds the page still: a swipe scrolls the menu, never the
+    // page under it, so closing it returns the reader to the same place
+    var narrow = window.matchMedia ? window.matchMedia("(max-width: 1099px)") : null;
     function set(open, focusBack) {
       menu.hidden = !open;
       btn.setAttribute("aria-expanded", open ? "true" : "false");
+      document.documentElement.classList.toggle("menu-open", open && !!narrow && narrow.matches);
       if (open) { var first = menu.querySelector("a"); if (first) first.focus({ preventScroll: true }); }
       else if (focusBack) btn.focus({ preventScroll: true });
     }
@@ -615,9 +619,10 @@
     window.addEventListener("resize", function () { hide(true); });
   })();
 
-  // 7e an essay's section headings offer their own link: "#" copies it
+  // 7e an essay's section headings offer their own link: "#" copies it; so do an Archive record's
+  // sections (a folded part is linked by its fold); the Charter has its own chapter anchors
   (function () {
-    var heads = document.querySelectorAll("article.essay-text h2[id]");
+    var heads = document.querySelectorAll("article.essay-text h2[id], main.ax h2.s[id], details.ax-part[id] > summary > h3");
     var made = [];
     // the link's name says which section it copies: "Copy the link to “Why does learning change the brain?”"
     function name(h) {
@@ -628,14 +633,16 @@
       // the title's own words, not a language half of the heading (the link would hide with it)
       var title = h.lastElementChild;
       if (!title || title.classList.contains("en") || title.classList.contains("zh")) title = h;
+      var id = h.id || h.closest("[id]").id;
       var a = document.createElement("a");
       a.className = "h-link";
-      a.href = "#" + h.id;
+      a.href = "#" + id;
       a.textContent = "#";
       made.push([a, h]);
       a.addEventListener("click", function (e) {
         e.preventDefault();
-        try { history.replaceState(null, "", "#" + h.id); } catch { /* the address bar is optional */ }
+        e.stopPropagation();
+        try { history.replaceState(null, "", "#" + id); } catch { /* the address bar is optional */ }
         var url = location.href;
         var done = function () { a.setAttribute("data-copied", ""); a.textContent = "✓"; setTimeout(function () { a.removeAttribute("data-copied"); a.textContent = "#"; }, 1600); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { /* the address now holds the link */ });
@@ -647,6 +654,22 @@
     names();
     document.addEventListener("langchange", names);
   })();
+
+  // 7e2 a citation's Copy button copies the citation in the language on screen
+  Array.prototype.forEach.call(document.querySelectorAll("[data-copy-from]"), function (b) {
+    var labels = b.querySelectorAll("[data-copy-label]");
+    var say = function (en, zh) { if (labels[0]) labels[0].textContent = en; if (labels[1]) labels[1].textContent = zh; };
+    b.addEventListener("click", function () {
+      var from = document.getElementById(b.getAttribute("data-copy-from"));
+      if (!from || !navigator.clipboard || !navigator.clipboard.writeText) return;
+      var shown = from.cloneNode(true);
+      Array.prototype.forEach.call(shown.querySelectorAll(lang() === "zh" ? ".en" : ".zh"), function (n) { n.remove(); });
+      navigator.clipboard.writeText(shown.textContent.replace(/\s+/g, " ").trim()).then(function () {
+        say("Copied", "已复制");
+        setTimeout(function () { say("Copy", "复制"); }, 1800);
+      }, function () { say("Copy failed", "复制失败"); });
+    });
+  });
 
   // 7f "/" goes to the page's search box (the case library, the docs), as on most sites with one
   (function () {

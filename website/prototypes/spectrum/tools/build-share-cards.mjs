@@ -26,7 +26,9 @@ function headline(source) {
   const html = readFileSync(join(PROTO, source), "utf8");
   const match = /<h1\b[^>]*>([\s\S]*?)<\/h1>/u.exec(html);
   if (!match) throw new Error(`${source} has no <h1>`);
-  return match[1].replace(/<mark>/g, "<em>").replace(/<\/mark>/g, "</em>").replace(/\s+/g, " ").trim();
+  // a hyphenated name (Math-Verify) never breaks at its hyphen
+  const keep = (html) => html.split(/(<[^>]+>)/u).map((part, i) => (i % 2 === 1 ? part : part.replace(/[A-Za-z]+(?:-[A-Za-z]+)+/gu, '<span class="w">$&</span>'))).join("");
+  return keep(match[1].replace(/<mark>/g, "<em>").replace(/<\/mark>/g, "</em>").replace(/\s+/g, " ").trim());
 }
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -43,6 +45,8 @@ function art(card) {
   const a = card.art;
   if (a.kind === "contents") return `<div class="toc">${contents(card.source)}</div>`;
   if (a.kind === "disc") return `<div class="disc"><img src="${url(a.file)}" alt=""></div>`;
+  // an Archive record's own postcard (the carousel's card), lying a little turned on the light
+  if (a.kind === "postcard") return `<figure class="postcard"><img src="${url(a.file)}" alt=""></figure>`;
   if (a.kind === "grid") return `<div class="grid">${a.files.map((f) => `<img src="${url(f)}" alt="">`).join("")}</div>`;
   return `<figure class="plate${a.wide ? " wide" : ""}"><img src="${url(a.file)}" alt="" style="object-position:${a.position ?? "50% 50%"}"></figure>`;
 }
@@ -89,6 +93,9 @@ body:has(.plate.wide) .copy { width: 520px; }
 .disc::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 7px rgba(255,255,255,.28), inset 0 0 26px rgba(255,255,255,.35); }
 .disc img { width: 100%; height: 100%; border-radius: 50%; display: block; }
 body:has(.toc) .copy { width: 520px; }
+body:has(.postcard) .copy { width: 560px; }
+.postcard { position: absolute; right: 58px; top: 50%; width: 486px; transform: translateY(-50%) rotate(-3deg); }
+.postcard img { width: 100%; display: block; filter: drop-shadow(0 34px 34px rgba(30,24,60,.30)) drop-shadow(0 3px 5px rgba(14,15,20,.12)); }
 .toc { position: absolute; right: 72px; top: 64px; bottom: 56px; width: 452px; display: flex; flex-direction: column; justify-content: center; }
 .toc ol { list-style: none; padding: 0; border-top: 2px solid var(--ink); }
 .toc .row { display: grid; grid-template-columns: 50px 1fr; align-items: baseline; padding: 9px 0 8px; border-bottom: 1px solid var(--hair); }

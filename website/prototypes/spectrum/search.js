@@ -173,6 +173,15 @@
     load(zh() ? "zh" : "en").catch(function () { /* said when a search runs */ });
   }
   open.addEventListener("click", show);
+  // "Search the site" on the missing-page sheet opens the search with the words of the address asked for
+  Array.prototype.forEach.call(document.querySelectorAll("[data-search-address]"), function (b) {
+    b.addEventListener("click", function () {
+      var last = decodeURIComponent(location.pathname).replace(/\/(index\.html)?$/, "").split("/").pop() || "";
+      show();
+      input.value = last.replace(/\.html?$/, "").replace(/[-_.+]+/g, " ").trim();
+      if (input.value) run();
+    });
+  });
   var ownBox = document.querySelector("input[type='search']");
   // the index starts loading when a reader reaches for the button, so the first search is quick
   var warm = function () { load(zh() ? "zh" : "en").catch(function () { /* said when a search runs */ }); };

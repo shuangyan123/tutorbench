@@ -384,14 +384,44 @@ const escapeAttribute = (value: string): string => value.replaceAll("&", "&amp;"
 interface ShareCard {
   readonly id: string;
   readonly routes: readonly string[];
-  /** what the card shows; a "plate" is one cover render, such as an essay's */
+  /** the page the card's headline is read from */
+  readonly source?: string;
+  /** what the card shows; a "plate" is one cover render, such as an essay's, a "postcard" an Archive record's card */
   readonly art?: { readonly kind: string; readonly file?: string };
 }
 
 /** The cover render a card is made from, when it shows a single one (an essay's cover, for example). */
 export function shareCardCover(cards: readonly ShareCard[], id: string): string | undefined {
   const art = cards.find((card) => card.id === id)?.art;
-  return art?.kind === "plate" ? art.file : undefined;
+  return art?.kind === "plate" || art?.kind === "postcard" ? art.file : undefined;
+}
+
+/** What a card's picture shows, when its page gives no words for it. */
+const CARD_ART: Readonly<Record<string, readonly [string, string]>> = {
+  disc: ["a kaleidoscope disc of colored glass", "一面彩色玻璃万花筒圆盘"],
+  grid: ["four cover pictures from the essays", "四张札记封面图"],
+  contents: ["the table of contents set in type", "排印出来的目录"],
+  postcard: ["a postcard printed with a drill core", "一张印着岩芯的明信片"],
+  plate: ["the section's cover picture", "这一栏目的封面图"],
+};
+
+/**
+ * A preview card's text alternative: what the card shows (its headline beside its picture), not the
+ * page title again. The headline is read from the card's page in each language, and the picture's
+ * words from that page's own image of it when it has one.
+ */
+export function shareCardAlt(card: ShareCard & { readonly source?: string }, sourceHtml: string | undefined, zh: boolean): string | undefined {
+  if (sourceHtml === undefined) return undefined;
+  const h1 = /<h1\b[^>]*>([\s\S]*?)<\/h1>/u.exec(sourceHtml)?.[1];
+  if (h1 === undefined) return undefined;
+  const own = new RegExp(`<span class="${zh ? "zh" : "en"}"[^>]*>([\\s\\S]*?)</span>(?=\\s*<span class="${zh ? "en" : "zh"}"|\\s*$)`, "u").exec(h1)?.[1];
+  const headline = plainText(own ?? h1).replace(/\s+/gu, " ").trim();
+  const file = card.art?.file;
+  const image = file === undefined ? undefined : new RegExp(`<img\\b[^>]*src="[^"]*${file.slice(file.lastIndexOf("/") + 1).replaceAll(".", "\\.")}"[^>]*>`, "u").exec(sourceHtml)?.[0];
+  const words = image === undefined ? undefined : (new RegExp(`data-alt-${zh ? "zh" : "en"}="([^"]*)"`, "u").exec(image)?.[1] ?? /\salt="([^"]+)"/u.exec(image)?.[1]);
+  const fallback = CARD_ART[card.art?.kind ?? "plate"] ?? CARD_ART.plate;
+  const picture = words === undefined || words === "" ? (zh ? fallback?.[1] : fallback?.[0]) ?? "" : plainText(words).replace(/\s+/gu, " ").trim();
+  return zh ? `Teachometry 分享卡：“${headline}”，旁边是${picture.replace(/。$/u, "")}。` : `Teachometry card: “${headline}” beside ${picture.charAt(0).toLowerCase()}${picture.slice(1).replace(/\.$/u, "")}.`;
 }
 
 export function shareCardFor(cards: readonly ShareCard[], englishOutput: string): string {
@@ -414,13 +444,13 @@ export function shareCardFor(cards: readonly ShareCard[], englishOutput: string)
  * Preview images need an absolute address, so a build without a site URL (no og:url) leaves the
  * metadata as it is.
  */
-export function withShareImage(head: string, image: string, basePath: string, cover?: string): string {
+export function withShareImage(head: string, image: string, basePath: string, cover?: string, alt?: string): string {
   const pageUrl = /<meta property="og:url" content="([^"]+)">/u.exec(head)?.[1];
   if (pageUrl === undefined) return head;
   const origin = new URL(pageUrl).origin;
   const src = `${origin}${basePath}/${image}`;
   const postingImages = cover === undefined ? [src] : [src, `${origin}${basePath}/${cover}`];
-  const title = /<meta property="og:title" content="([^"]*)">/u.exec(head)?.[1] ?? "Teachometry";
+  const title = alt === undefined ? /<meta property="og:title" content="([^"]*)">/u.exec(head)?.[1] ?? "Teachometry" : escapeAttribute(alt).replaceAll("<", "&lt;");
   const tags = [
     `<meta property="og:image" content="${escapeAttribute(src)}">`,
     '<meta property="og:image:type" content="image/jpeg">',
@@ -450,7 +480,7 @@ const JSON_LD_CLOSE = "</script>";
 function withPostingImage(line: string, images: readonly string[]): string {
   if (!line.startsWith(JSON_LD_OPEN) || !line.endsWith(JSON_LD_CLOSE)) return line;
   const data = JSON.parse(line.slice(JSON_LD_OPEN.length, -JSON_LD_CLOSE.length)) as Record<string, unknown>;
-  if (data["@type"] !== "BlogPosting") return line;
+  if (data["@type"] !== "BlogPosting" && data["@type"] !== "Article" && data["@type"] !== "CreativeWork") return line;
   const json = JSON.stringify({ ...data, image: images.length === 1 ? images[0] : images }).replaceAll("<", "\\u003c");
   return `${JSON_LD_OPEN}${json}${JSON_LD_CLOSE}`;
 }
@@ -660,6 +690,15 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
     feeds.set(zh, `<link rel="alternate" type="application/rss+xml" title="${escapeAttribute(feed.title)}" href="${escapeAttribute(feed.url)}">`);
   }
 
+  const cardAlts = new Map<string, string>();
+  for (const card of cards) {
+    const sourceHtml = card.source === undefined ? undefined : await readFile(join(prototypeRoot, card.source), "utf8").catch(() => undefined);
+    for (const language of ["en", "zh"] as const) {
+      const alt = shareCardAlt(card, sourceHtml, language === "zh");
+      if (alt !== undefined) cardAlts.set(`${card.id}-${language}`, alt);
+    }
+  }
+
   const search: Record<"en" | "zh", SearchRecord[]> = { en: [], zh: [] };
   for (const source of pages) {
     const html = await readFile(join(prototypeRoot, source), "utf8");
@@ -675,7 +714,8 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
         const card = shareCardFor(cards, zh ? counterpart(output) : output);
         const content = contentLanguage(html);
         const own = target === "models/profile/index.html" ? withOwnCopy(legacyHead(legacy, legacyKey), PROFILE_COPY[zh ? "zh" : "en"]) : legacyHead(legacy, legacyKey);
-        const shared = withShareImage(content === undefined ? own : withContentLocale(own, content), `assets/share/${card}-${content ?? (zh ? "zh" : "en")}.jpg`, basePath, shareCardCover(cards, card));
+        const cardLanguage = content ?? (zh ? "zh" : "en");
+        const shared = withShareImage(content === undefined ? own : withContentLocale(own, content), `assets/share/${card}-${cardLanguage}.jpg`, basePath, shareCardCover(cards, card), cardAlts.get(`${card}-${cardLanguage}`));
         const feed = feeds.get(zh);
         const head = feed === undefined ? shared : `${shared}\n${feed}`;
         const rendered = renderPage(html, context, head);

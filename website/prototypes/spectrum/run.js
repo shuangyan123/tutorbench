@@ -1,4 +1,4 @@
-/* global document, window, navigator, IntersectionObserver */
+/* global document, window, navigator, IntersectionObserver, location, URLSearchParams */
 // Run and Docs pages of the Spectrum prototype. A port of the live site.js handlers (run console tabs
 // and copy buttons; docs search, category filters and the reference count), made bilingual: labels
 // and status lines carry both languages, and attributes swap with the language toggle.
@@ -78,6 +78,20 @@
     });
   }
 
+  /* ---- docs: a copy button on each command block, as on the run console */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-copy-code]"), function (button) {
+    var labels = button.querySelectorAll("[data-copy-label]");
+    var say = function (en, zhText) { if (labels[0]) labels[0].textContent = en; if (labels[1]) labels[1].textContent = zhText; };
+    button.addEventListener("click", function () {
+      var term = button.closest(".term");
+      var code = term && term.querySelector("pre code");
+      if (!code) return;
+      var done = function (ok) { say(ok ? "Copied" : "Copy failed", ok ? "已复制" : "复制失败"); window.setTimeout(function () { say("Copy", "复制"); }, 1800); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code.textContent || "").then(function () { done(true); }, function () { done(false); });
+      else done(false);
+    });
+  });
+
   /* ---- docs: search, category filters, count */
   var docs = document.querySelector(".docs-page");
   var field = docs && docs.querySelector("input[data-doc-search]");
@@ -106,6 +120,14 @@
       }
       if (empty) empty.hidden = visible !== 0;
       if (clear) clear.hidden = q.length === 0;
+      // the address keeps the category and the search, so a reload or a shared link shows the same list
+      if (window.history && window.history.replaceState) {
+        var params = new URLSearchParams(location.search);
+        if (active !== "all") params.set("category", active); else params.delete("category");
+        if (field.value.trim()) params.set("q", field.value.trim()); else params.delete("q");
+        var query = params.toString();
+        try { window.history.replaceState(window.history.state, "", location.pathname + (query ? "?" + query : "") + location.hash); } catch { /* sandboxed viewers */ }
+      }
     };
     filters.forEach(function (b) {
       b.addEventListener("click", function () {
@@ -117,6 +139,15 @@
     field.addEventListener("input", update);
     if (clear) clear.addEventListener("click", function () { field.value = ""; update(); field.focus(); });
     if (field.form) field.form.addEventListener("submit", function (e) { e.preventDefault(); });
+    var asked = new URLSearchParams(location.search);
+    var askedCategory = asked.get("category");
+    filters.forEach(function (b) {
+      if (askedCategory && b.getAttribute("data-doc-category") === askedCategory) {
+        active = askedCategory;
+        filters.forEach(function (c) { c.setAttribute("aria-pressed", String(c === b)); });
+      }
+    });
+    if (asked.get("q")) field.value = asked.get("q");
     update();
 
     // on this page: mark the section being read

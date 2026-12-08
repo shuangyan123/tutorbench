@@ -228,6 +228,7 @@ function detailPage(c, i) {
       <section><h2 class="kicker">${biE("Student profile")}</h2>${profile}</section>
       <section><h2 class="kicker">${biE("Capability focus")}</h2>${tags.length ? `<ul class="cd-caps">${tags.map((t) => `<li>${tax(t)}</li>`).join(" ")}</ul>` : `<p>${bi(...NS.map(esc))}</p>`}</section>
       <section><h2 class="kicker">${biE("Case notes")}</h2>${biPE("p", "", "This case is an authored, structured scenario from the public Teachometry development set. It is not a real classroom record.")}</section>
+      <section class="cd-cite"><h2 class="kicker">${bi("Cite this case", "引用本案例")}</h2><p id="cite-text">${bi(esc(`TutorEval public case ${c.id}, dataset ${cases.datasetId}@${cases.datasetVersion}. Teachometry. https://teachometry.com/data/cases/${c.id}/`), esc(`TutorEval 公开案例 ${c.id}，数据集 ${cases.datasetId}@${cases.datasetVersion}。Teachometry。https://teachometry.com/zh-cn/data/cases/${c.id}/`))}</p><button type="button" class="cite-copy" data-copy-from="cite-text"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></section>
     </aside>
     <section class="cd-boundary" aria-labelledby="boundary-title">
       <div><h2 id="boundary-title" class="cd-h2">${biE("Public boundary")}</h2>${biPE("p", "", "To ensure a fair and transparent benchmark, only tutor-visible information is publicly released.")}</div>
@@ -258,6 +259,8 @@ function heatmapPage() {
   const statNote = (i, n) => (n ? biE(n) : i === 2 ? bi(`<span class="nocase">${esc(benchmark.dataset.id)}</span> dataset`, `<span class="nocase">${esc(benchmark.dataset.id)}</span> ${esc(Zor("dataset", "数据集"))}`) : bi(esc(dims.map(humanize).join(" · ")), esc(dims.map((d) => Z(humanize(d))).join(" · "))));
   const visible = ALL.slice(0, 5), remaining = Math.max(0, benchmark.dataset.caseCount - visible.length);
   const cells = Array.from({ length: dims.length }, () => "<i></i>").join("");
+  // the notice usually says what the heading above it already says; then it is not repeated
+  const sameNotice = trials.notice.trim() === "No public model trials available yet.";
   const body = `<main id="main">
   <header class="essay-head hm-head">
     <div class="wrap">
@@ -279,7 +282,7 @@ function heatmapPage() {
       <p class="kicker">${biE("Case × model-run structure")}</p>
       <h2 id="matrix-title" class="jx-h2">${biE("A reserved Observatory for public evidence.")}</h2>
       ${biPE("p", "jx-p", "Rows are real public cases. Columns are reserved for versioned model runs; each future populated cell will trace to a public trial detail record.")}
-      <aside class="callout boundary hm-empty"><h3>${biE("No public model trials available yet.")}</h3>${biPE("p", "", `${L.publicUiCopy(trials.notice, "en")} The matrix layout, dimensions, and case structure are defined and ready.`, `${L.publicUiCopy(trials.notice, "zh-CN")} ${L.publicUiCopy("The matrix layout, dimensions, and case structure are defined and ready.", "zh-CN")}`)}</aside>
+      <aside class="callout boundary hm-empty"><h3>${biE("No public model trials available yet.")}</h3>${biPE("p", "", `${sameNotice ? "" : `${L.publicUiCopy(trials.notice, "en")} `}The matrix layout, dimensions, and case structure are defined and ready.`, `${sameNotice ? "" : `${L.publicUiCopy(trials.notice, "zh-CN")} `}${L.publicUiCopy("The matrix layout, dimensions, and case structure are defined and ready.", "zh-CN")}`)}</aside>
       <div class="tbl-wrap hm-wrap" tabindex="0" aria-label="Scrollable evidence matrix">
         <table class="hm-matrix">
           <caption>${biE("Case identity rows and versioned public model-run columns")}</caption>

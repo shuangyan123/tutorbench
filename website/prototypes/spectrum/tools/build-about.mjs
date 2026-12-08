@@ -190,7 +190,7 @@ function aboutPage() {
         </div>
       </div>
       <figure class="ab-plate">
-        <img src="../assets/about/press.webp" srcset="../assets/about/press-900.webp 900w, ../assets/about/press.webp 1600w, ../assets/about/press-2x.webp 3200w" sizes="(max-width: 1360px) 92vw, 1240px" alt="${esc(ABOUT_COVER[0])}" width="1600" height="960" data-alt-en="${esc(ABOUT_COVER[0])}" data-alt-zh="${esc(ABOUT_COVER[1])}">
+        <img fetchpriority="high" src="../assets/about/press.webp" srcset="../assets/about/press-900.webp 900w, ../assets/about/press.webp 1600w, ../assets/about/press-2x.webp 3200w" sizes="(max-width: 1360px) 92vw, 1240px" alt="${esc(ABOUT_COVER[0])}" width="1600" height="960" data-alt-en="${esc(ABOUT_COVER[0])}" data-alt-zh="${esc(ABOUT_COVER[1])}">
         <figcaption class="kicker"><span><b>${bi("Cover", "封面")}</b> · ${bi(`Five inks on one roller, blending across the line as the five dimensions do across one reply.`, `五种墨在同一根墨辊上，沿着一行字彼此相融，正如五个维度在同一条回复里交织。`)}</span></figcaption>
       </figure>
     </div>

@@ -3,6 +3,16 @@
    刊头、目录、章节页眉、页边注、图注、表格、引文、注释、版权页。
    单一明亮主题（刻意不做暗色版）。 */
 
+/* Metric-matched stand-ins for the web fonts: until a web font arrives, its line is set in a local
+   face (Georgia, Times New Roman, Arial, Courier New) scaled to the same width and line height, so
+   the text does not reflow when the font swaps in. Values from the fonts' own metrics (capsize
+   method: size-adjust from the average letter width, ascent/descent from the font's vertical metrics). */
+@font-face { font-family: "Newsreader Fallback"; src: local("Georgia"); size-adjust: 91.75%; ascent-override: 80.11%; descent-override: 28.88%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
+@font-face { font-family: "Cormorant Garamond Fallback"; src: local("Times New Roman"); size-adjust: 96.98%; ascent-override: 95.27%; descent-override: 29.59%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
+@font-face { font-family: "Instrument Serif Fallback"; src: local("Times New Roman"); size-adjust: 83.94%; ascent-override: 117.94%; descent-override: 36.93%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
+@font-face { font-family: "Bodoni Moda Fallback"; src: local("Times New Roman"); size-adjust: 114.22%; ascent-override: 98.50%; descent-override: 35.02%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
+@font-face { font-family: "Geist Fallback"; src: local("Arial"); size-adjust: 104.76%; ascent-override: 95.94%; descent-override: 28.16%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
+@font-face { font-family: "Geist Mono Fallback"; src: local("Courier New"); size-adjust: 99.98%; ascent-override: 100.52%; descent-override: 29.50%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
 :root {
   --bg: #ccd6ec;          /* 雾蓝紫（参考 Noomo），与 TutorBench 蓝紫标同族 */
   --bg-2: #c3cee8;
@@ -41,11 +51,11 @@
   --spectrum: linear-gradient(90deg, var(--c0), var(--c1), var(--c2), var(--c3), var(--c4));
   --pastel: linear-gradient(90deg, #ffd6c4, #ffeab0 26%, #cdeedd 50%, #d3e0ff 74%, #e3d6ff);
 
-  --f-display: "Instrument Serif", "Noto Serif SC", "Songti SC", serif;
-  --f-head: "Geist", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;  /* 瑞士式标题 */
-  --f-text: "Newsreader", "Noto Serif SC", "Songti SC", Georgia, serif;
-  --f-ui: "Geist", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
-  --f-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --f-display: "Instrument Serif", "Instrument Serif Fallback", "Noto Serif SC", "Songti SC", serif;
+  --f-head: "Geist", "Geist Fallback", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;  /* 瑞士式标题 */
+  --f-text: "Newsreader", "Newsreader Fallback", "Noto Serif SC", "Songti SC", Georgia, serif;
+  --f-ui: "Geist", "Geist Fallback", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
+  --f-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   --gutter: max(16px, min(4vw, 56px));
   --maxw: 1320px;
@@ -60,22 +70,22 @@
 :root[data-display="didone"] {
   /* 展示型排版：高反差衬线。Kessler（Production Type）需购买网页授权，原型先用免费字体代替：
      ?serif=cormorant（默认，Cormorant Garamond）/ bodoni（Bodoni Moda）/ instrument（Instrument Serif） */
-  --f-serif: "Bodoni Moda";
+  --f-serif: "Bodoni Moda", "Bodoni Moda Fallback";
   --serif-w: 400; --serif-ls: -.025em; --serif-np-ls: -.045em; --serif-np-div: 5.9;
   --f-head: var(--f-serif), "Noto Serif SC", "Songti SC", serif;
   --f-display: var(--f-serif), "Noto Serif SC", "Songti SC", serif;
 }
 :root[data-display="didone"][data-serif="cormorant"] {
-  --f-serif: "Cormorant Garamond"; --serif-w: 500; --serif-ls: -.015em; --serif-np-ls: -.03em; --serif-np-div: 5.9;
+  --f-serif: "Cormorant Garamond", "Cormorant Garamond Fallback"; --serif-w: 500; --serif-ls: -.015em; --serif-np-ls: -.03em; --serif-np-div: 5.9;
 }
 :root[data-display="didone"][data-serif="instrument"] {
-  --f-serif: "Instrument Serif"; --serif-w: 400; --serif-ls: -.02em; --serif-np-ls: -.035em; --serif-np-div: 5.2;
+  --f-serif: "Instrument Serif", "Instrument Serif Fallback"; --serif-w: 400; --serif-ls: -.02em; --serif-np-ls: -.035em; --serif-np-div: 5.2;
 }
 :root[data-lang="zh"] {
-  --f-display: "Noto Serif SC", "Instrument Serif", "Songti SC", serif;
-  --f-head: "Noto Sans SC", "Geist", "PingFang SC", system-ui, sans-serif;
-  --f-text: "Noto Serif SC", "Newsreader", "Songti SC", serif;
-  --f-ui: "Noto Sans SC", "Geist", "PingFang SC", system-ui, sans-serif;
+  --f-display: "Noto Serif SC", "Instrument Serif", "Instrument Serif Fallback", "Songti SC", serif;
+  --f-head: "Noto Sans SC", "Geist", "Geist Fallback", "PingFang SC", system-ui, sans-serif;
+  --f-text: "Noto Serif SC", "Newsreader", "Newsreader Fallback", "Songti SC", serif;
+  --f-ui: "Noto Sans SC", "Geist", "Geist Fallback", "PingFang SC", system-ui, sans-serif;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -158,7 +168,7 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
   border-bottom: 1px solid transparent; transition: background .4s, border-color .4s;
 }
 .bar, .bar[data-scrolled] { background: rgba(204, 214, 236, .78); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); border-bottom-color: var(--hair); }
-.wordmark { font-family: "Instrument Serif", serif; font-size: 26px; letter-spacing: -.01em; line-height: 1; justify-self: start; }
+.wordmark { font-family: "Instrument Serif", "Instrument Serif Fallback", serif; font-size: 26px; letter-spacing: -.01em; line-height: 1; justify-self: start; }
 .nav { --nav-gap: clamp(14px, 2vw, 30px); display: flex; gap: var(--nav-gap); font-size: 13.5px; }
 .nav a { color: var(--ink-2); display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; transition: color .2s; }
 .nav a:hover { color: var(--ink); }
@@ -184,6 +194,7 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
   background: #d5ddef;
   border-bottom: 1px solid var(--ink); box-shadow: 0 40px 60px -40px rgba(14, 15, 20, .35); padding-block: clamp(20px, 3vw, 36px) clamp(28px, 4vw, 48px); }
 .menu[hidden] { display: none; }
+html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: none; }
 .menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px clamp(24px, 4vw, 56px); }
 .menu-col { display: grid; align-content: start; min-width: 0; }
 .menu-col .kicker { margin: 0 0 8px; }
@@ -431,7 +442,7 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 .foot-legal::before { content: ""; position: absolute; top: 0; left: 0; right: 136px; border-top: 1px solid var(--hair-2); }
 @media (max-width: 760px) { .foot-seal { position: static; display: block; width: 92px; margin: 28px 0 6px auto; } .foot-legal { padding-right: 0; } .foot-legal::before { right: 0; } }
 .foot-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 32px; font-size: 14px; }
-.foot-word { font-family: "Instrument Serif", serif; font-size: 44px; line-height: 1; letter-spacing: -.02em; color: var(--ink); }
+.foot-word { font-family: "Instrument Serif", "Instrument Serif Fallback", serif; font-size: 44px; line-height: 1; letter-spacing: -.02em; color: var(--ink); }
 .foot-grid nav, .colophon { display: grid; gap: 10px; align-content: start; }
 /* 2px of padding taken back by the margin: the rows stay where they are, the links are 24px tall to tap */
 .foot-grid nav a { color: var(--ink-2); padding-block: 2px; margin-block: -2px; }
@@ -611,7 +622,7 @@ pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) tr
   [aria-pressed="true"], [aria-current="page"], [aria-selected="true"] { text-decoration: underline 2px; text-underline-offset: 3px; }
   .lang-opt { opacity: 1; }
 }
-@media (hover: hover) { h2:hover > * > .h-link, h2:hover > .h-link { opacity: .7; } .h-link:hover { opacity: 1; color: var(--ink); } }
+@media (hover: hover) { h2:hover > * > .h-link, h2:hover > .h-link, summary:hover h3 > .h-link { opacity: .7; } .h-link:hover { opacity: 1; color: var(--ink); } }
 @media (hover: none) { .h-link { opacity: .35; } }
 
 /* ---------------------------------------------------------------- print
@@ -627,5 +638,20 @@ pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) tr
   .essay-text a[href^="http"]::after, .ch-text a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .8em; overflow-wrap: anywhere; }
   h1, h2, h3 { break-after: avoid; }
   figure, blockquote, tr, img { break-inside: avoid; }
+  /* controls are for the screen: copy, "#", fold-all and search buttons, and the Archive's side column */
+  button, .h-link, .cite-copy, .ax-all, .ax-deep-side, .search-btn, [data-search-open] { display: none !important; }
+  .ax-deep-grid { display: block !important; }
+  /* an essay starts on its first page: the cover shrinks beside the title instead of taking a page */
+  .essay-head { min-height: 0 !important; padding-block: 0 12pt !important; }
+  .essay-head .essay-grid { display: block !important; }
+  .essay-head .cover-plate { float: right; width: 34%; margin: 0 0 10pt 16pt; }
+  .essay-head .cover-plate img { width: 100%; height: auto; max-height: 70mm; object-fit: cover; }
+  .essay-head .cover-plate figcaption { display: none; }
+  .essay-body { clear: both; }
 }
 
+button.cta { color: inherit; cursor: pointer; }
+/* a citation and its Copy button (Archive records, essays, cases) */
+.cite-copy { display: inline-flex; align-items: center; min-height: 28px; margin-top: 10px; padding: 0 12px; border: 1px solid var(--hair-2); border-radius: 999px; background: rgba(255, 255, 255, .45); font: 500 12.5px/1 var(--f-ui); color: var(--ink); cursor: pointer; }
+.cite-copy:hover { border-color: var(--ink); }
+.cite-copy:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

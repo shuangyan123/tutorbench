@@ -11,7 +11,7 @@
   --lead-line: rgba(43, 35, 80, .4);
   --lead-shadow: rgba(27, 21, 56, .4);
   /* Latin set beside Chinese (numerals, the English lines on the Chinese page) keeps the Latin face */
-  --ch-latin: var(--f-serif, "Cormorant Garamond"), "Cormorant Garamond", "Instrument Serif", serif;
+  --ch-latin: var(--f-serif, "Cormorant Garamond", "Cormorant Garamond Fallback"), "Cormorant Garamond", "Cormorant Garamond Fallback", "Instrument Serif", "Instrument Serif Fallback", serif;
   --ch-col: minmax(200px, 300px);
 }
 

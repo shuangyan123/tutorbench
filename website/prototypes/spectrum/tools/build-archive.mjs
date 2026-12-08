@@ -298,7 +298,7 @@ ${PREVIEW_BANNER}
   <h1 class="ax-title">${bi("What we know, what we don’t, <em>and how we check.</em>", "已知、未知，<br><em>以及我们如何检验。</em>")}</h1>
   ${biP("p", "ax-stand", "Our research, open questions, methods and ideas in one place: where each came from, what evidence it rests on, what it changed, and what we revised along the way.", "Teachometry 的研究、开放问题、方法与思想集中在这里：每一条从哪里来，依据什么证据，改变了什么，以及后来我们修正了什么。")}
   <figure class="ax-cover">
-    <div class="plate"><img src="${link(from, "assets/archive/cores.webp")}" srcset="${link(from, "assets/archive/cores.webp")} 1x, ${link(from, "assets/archive/cores-2x.webp")} 2x" width="2000" height="1000" alt="Wooden core boxes of drilled rock, labeled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-en="Wooden core boxes of drilled rock, labeled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-zh="木制岩芯箱里排着钻取的岩芯，铅笔标签写着 0.00–4.18 m 和 2026 · 08 · 12"></div>
+    <div class="plate"><img fetchpriority="high" src="${link(from, "assets/archive/cores.webp")}" srcset="${link(from, "assets/archive/cores.webp")} 1x, ${link(from, "assets/archive/cores-2x.webp")} 2x" width="2000" height="1000" alt="Wooden core boxes of drilled rock, labeled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-en="Wooden core boxes of drilled rock, labeled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-zh="木制岩芯箱里排着钻取的岩芯，铅笔标签写着 0.00–4.18 m 和 2026 · 08 · 12"></div>
     <figcaption class="ax-cap"><b>${bi("Cover", "封面")}</b> · ${bi("Cores are drilled once and kept. Later readings add labels; nobody repaints the rock.", "岩芯只钻一次，永久保存。后来的判读只添标签，没有人重新粉刷岩石。")}</figcaption>
   </figure>
 </header>
@@ -610,7 +610,7 @@ ${PREVIEW_BANNER}
     ${parts.map(part).join("\n    ")}
       </div>
       <div class="ax-citeblock"><h2 class="s" id="cite">${bi("Cite", "引用")}</h2>
-      <p class="ax-cite">${bi(esc(`Teachometry Archive. ${r.id}: ${plain(r.title.en)}. Numbered ${dateEn(r.issued)}; last revised ${dateEn(lastRevised(r))}. ${url("en")}`), esc(`Teachometry 档案馆。${r.id}：${plain(r.title.zh)}。${dateZh(r.issued)}编号，${dateZh(lastRevised(r))}最近修订。${url("zh")}`))}</p></div>
+      <p class="ax-cite" id="cite-text">${bi(esc(`Teachometry Archive. ${r.id}: ${plain(r.title.en)}. Numbered ${dateEn(r.issued)}; last revised ${dateEn(lastRevised(r))}. ${url("en")}`), esc(`Teachometry 档案馆。${r.id}：${plain(r.title.zh)}。${dateZh(r.issued)}编号，${dateZh(lastRevised(r))}最近修订。${url("zh")}`))}</p><button type="button" class="cite-copy" data-copy-from="cite-text"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></div>
     </div>
   </div>
 </div>
@@ -620,7 +620,8 @@ ${PREVIEW_BANNER}
 }
 
 // ================================================================ a research or thought record
-for (const r of records.filter((x) => x.type !== "question")) {
+const withPages = records.filter((x) => x.type !== "question");
+for (const r of withPages) {
   const from = `${A.archiveRecordPath(r.id)}index.html`;
   const k = kit(from);
   const counter = { table: 0, figure: 0, surface: r.surface?.figure };
@@ -680,12 +681,21 @@ ${PREVIEW_BANNER}
     ${biP("p", "muted", "Revisions are added, never written over. The earliest entry is at the bottom.", "修订只追加，不覆盖。最早的一条在最下面。")}
 
     ${h2("cite", bi("Cite", "引用"))}
-    <p class="ax-cite">${bi(esc(`Teachometry Archive. ${r.id}: ${plain(r.title.en)}. Numbered ${dateEn(r.issued)}; last revised ${dateEn(lastRevised(r))}. ${url("en")}`), esc(`Teachometry 档案馆。${r.id}：${plain(r.title.zh)}。${dateZh(r.issued)}编号，${dateZh(lastRevised(r))}最近修订。${url("zh")}`))}</p>
+    <p class="ax-cite" id="cite-text">${bi(esc(`Teachometry Archive. ${r.id}: ${plain(r.title.en)}. Numbered ${dateEn(r.issued)}; last revised ${dateEn(lastRevised(r))}. ${url("en")}`), esc(`Teachometry 档案馆。${r.id}：${plain(r.title.zh)}。${dateZh(r.issued)}编号，${dateZh(lastRevised(r))}最近修订。${url("zh")}`))}</p><button type="button" class="cite-copy" data-copy-from="cite-text"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button>
   </article>
 </div>
 <div class="ax-end"></div>
 </main>`;
-  addPage(from, { copy: archiveRecordCopy(r), body });
+  // the previous and next record, in the register's order, as at the end of an essay
+  const at = withPages.indexOf(r), prev = withPages[at - 1], next = withPages[at + 1];
+  const step = (q, dir) => (q ? `<a class="${dir}" href="${recordHref(from, q.id)}"><span class="kicker">${dir === "prev" ? bi("Previous record", "上一条") : bi("Next record", "下一条")}</span><span class="t"><span class="id">${q.id}</span> ${k.I(q.title)}</span></a>` : "<span></span>");
+  const pager = `<nav class="wrap essay-nav ax-pager" aria-label="Archive records" data-aria-label-en="Archive records" data-aria-label-zh="档案">
+    ${step(prev, "prev")}
+    <a class="all kicker" href="${link(from, A.ARCHIVE_PAGES.all)}">${bi("All records", "全部档案")}</a>
+    ${step(next, "next")}
+  </nav>
+`;
+  addPage(from, { copy: archiveRecordCopy(r), body: body.replace('<div class="ax-end"></div>', `${pager}<div class="ax-end"></div>`) });
 }
 
 // ---------------------------------------------------------------------------------------------

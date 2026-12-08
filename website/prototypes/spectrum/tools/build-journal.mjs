@@ -656,6 +656,11 @@ ${body.filter(Boolean).join("\n")}
         ${callout({ label: "Evidence boundary", body: p.evidenceBoundary }, " boundary")}
 ${p.sources ? "        " + sources(p.sources) : ""}
       </div>
+      <div class="essay-cite">
+        <p class="kicker">${bi("Cite this essay", "引用本文")}</p>
+        <p id="cite-text">${bi(esc(`Teachometry. “${p.title}${/[?!.]$/u.test(p.title) ? "" : "."}” Teachometry Essays, ${p.publishedDate}. https://teachometry.com/blog/${s}/`), esc(`Teachometry。《${Z(p.title)}》。Teachometry 札记，${Z(p.publishedDate)}。https://teachometry.com/zh-cn/blog/${s}/`))}</p>
+        <button type="button" class="cite-copy" data-copy-from="cite-text"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button>
+      </div>
       <div class="essay-end-share">
           ${shareControl("share-list-end")}
       </div>

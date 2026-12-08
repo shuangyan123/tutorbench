@@ -36,7 +36,7 @@ function page() {
         <p class="mr-meta">${biE("No account. No installation. No personal details.")}</p>
       </div>
       <figure class="cover-plate">
-        <img src="../assets/micro/${COVER.file}" alt="${esc(COVER.alt[0])}" width="900" height="1100" data-alt-en="${esc(COVER.alt[0])}" data-alt-zh="${esc(COVER.alt[1])}">
+        <img fetchpriority="high" src="../assets/micro/${COVER.file}" alt="${esc(COVER.alt[0])}" width="900" height="1100" data-alt-en="${esc(COVER.alt[0])}" data-alt-zh="${esc(COVER.alt[1])}">
         <figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(esc(COVER.cap[0]), esc(COVER.cap[1]))}</figcaption>
       </figure>
     </div>
