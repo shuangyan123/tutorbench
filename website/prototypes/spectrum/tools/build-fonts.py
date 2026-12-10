@@ -24,6 +24,11 @@ connection waited many seconds for any text. The site now serves the same famili
   about 40 characters in order of how often they appear, and one file per page for the characters
   only that page uses. The build prints what a Chinese page fetches before and after.
 
+- The Chinese pages have a third face, Zhuque Fangsong (朱雀仿宋): where an English line turns italic,
+  the Chinese line turns to fangsong (spectrum.css, "Chinese italic layer"). Only those places use it,
+  so its shards follow the text of those places (RoleText), and one more file holds every other
+  character of the site, so a new emphasis still finds its glyph before the next rebuild.
+
 Run it again whenever pages gain new characters (tests/spectrum-site.test.ts fails until you do):
 
     pip install fonttools brotli
@@ -32,10 +37,13 @@ Run it again whenever pages gain new characters (tests/spectrum-site.test.ts fai
 Source fonts are downloaded once into ~/.cache/teachometry-fonts (or $FONT_CACHE).
 """
 import glob
+import hashlib
 import html
+import io
 import os
 import re
 import sys
+import tarfile
 import unicodedata
 import urllib.request
 from html.parser import HTMLParser
@@ -59,6 +67,14 @@ LATIN = set(range(0x20, 0x7F)) | set(range(0xA0, 0x180)) | set(range(0x2000, 0x2
 CJK_START = 0x2E80
 CJK_BLOCKS = set(range(0x2E80, 0xA000)) | set(range(0xF900, 0xFB00)) | set(range(0xFE30, 0xFE50)) | set(range(0xFF00, 0xFFF0))
 
+# Zhuque Fangsong (TrionesType, SIL OFL 1.1, technical preview v0.212) is not in google/fonts. Its TTF
+# comes from the npm registry, pinned by checksum: the same outlines as TrionesType's v0.212 release.
+ZHUQUE = "zhuque/ZhuqueFangsong-Regular.ttf"
+ZHUQUE_TGZ = "https://registry.npmjs.org/@fontpkg/zhuque-fangsong-technical-preview/-/zhuque-fangsong-technical-preview-0.212.0.tgz"
+ZHUQUE_SHA256 = "558c62730844fe54ba220146ed62f859d4e2880188d92d985f8921c6e3743bc4"
+ZHUQUE_COPYRIGHT = ("Copyright 2023 JadeFoci (Zhejiang JadeFoci Technology Co. Ltd., https://www.jadefoci.com/),\n"
+                    "TrionesType (https://www.trionestype.com/). Designed by Junyi Yu, Yeong-sy Han, Yehang Yin, Jianqiao Li.")
+
 # family, source file, output name, style, axis limits (the old Google Fonts request), which characters
 FACES = [
     ("Instrument Serif", "instrumentserif/InstrumentSerif-Regular.ttf", "instrument-serif", "normal", {}, "latin"),
@@ -75,6 +91,7 @@ FACES = [
     ("Geist Mono", "geistmono/GeistMono[wght].ttf", "geist-mono", "normal", {"wght": (400, 500)}, "latin"),
     ("Noto Serif SC", "notoserifsc/NotoSerifSC[wght].ttf", "noto-serif-sc", "normal", {"wght": (400, 700)}, "all"),
     ("Noto Sans SC", "notosanssc/NotoSansSC[wght].ttf", "noto-sans-sc", "normal", {"wght": (400, 500)}, "all"),
+    ("Zhuque Fangsong", ZHUQUE, "zhuque-fangsong", "normal", {}, "roles"),
 ]
 
 
@@ -175,12 +192,61 @@ def chinese_pages() -> dict:
     return pages
 
 
+class RoleText(HTMLParser):
+    """The Chinese text a page sets in Zhuque Fangsong, the italic layer of the Chinese pages: emphasis
+    inside headings and display lines, an essay's title, pull quotes and an Archive record's finding.
+    The same places as the "Chinese italic layer" rule in spectrum.css: keep the two alike."""
+
+    VOID = EnglishText.VOID
+    LINES = {"pp-line", "md-motto"}
+    BLOCKS = {"pull", "ax-pull", "ax-finding"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.open, self.text = [], []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.VOID:
+            return
+        classes = set((dict(attrs).get("class") or "").split())
+        hidden = tag in ("head", "script", "style", "template") or "en" in classes
+        display = tag in ("h1", "h2", "h3") or bool(classes & self.LINES)
+        role = ((tag in ("em", "i", "mark") and any(entry[2] for entry in self.open))
+                or {"essay-title", "is-essay"} <= classes or bool(classes & self.BLOCKS))
+        self.open.append((tag, hidden, display, role))
+
+    def handle_endtag(self, tag):
+        for index in range(len(self.open) - 1, -1, -1):
+            if self.open[index][0] == tag:
+                del self.open[index:]
+                return
+
+    def handle_data(self, data):
+        if any(entry[3] for entry in self.open) and not any(entry[1] for entry in self.open):
+            self.text.append(data)
+
+
+def role_pages() -> dict:
+    """The stand-alone characters each page sets in Zhuque Fangsong."""
+    pages = {}
+    for path in sorted(glob.glob(os.path.join(PROTO, "**", "*.html"), recursive=True)):
+        rel = os.path.relpath(path, PROTO).replace(os.sep, "/")
+        if rel.split("/")[0] in ("render", "tools") or rel == "journal-sample.html":
+            continue
+        with open(path, encoding="utf8") as handle:
+            source = handle.read()
+        parser = RoleText()
+        parser.feed(source)
+        pages[rel] = {ord(c) for c in "".join(parser.text) if stands_alone(ord(c))}
+    return pages
+
+
 SHARED_SHARE = 0.45   # a character on at least this share of the pages goes in the shared file
 SHARD = 40            # characters per frequency shard
 OWN_MIN = 12          # a page's own characters get a file of their own from this many on
 
 
-def shard(chars: set, pages: dict) -> list:
+def shard(chars: set, pages: dict, own_min: int = OWN_MIN) -> list:
     """Splits the Chinese characters into files: [shared, by frequency..., per page..., odd ones]."""
     seen = {cp: tuple(sorted(name for name, used in pages.items() if cp in used)) for cp in chars}
     shared = {cp for cp in chars if len(seen[cp]) >= SHARED_SHARE * len(pages)}
@@ -191,7 +257,7 @@ def shard(chars: set, pages: dict) -> list:
     odd = set(unseen)
     for name in sorted(pages):
         mine = pages[name] & own
-        if len(mine) >= OWN_MIN:
+        if len(mine) >= own_min:
             files.append(mine)
         else:
             odd |= mine
@@ -210,6 +276,18 @@ def stands_alone(cp: int) -> bool:
 
 
 def source(path: str) -> str:
+    if path == ZHUQUE:
+        local = os.path.join(CACHE, "zhuque-0.212", os.path.basename(path))
+        if not os.path.exists(local):
+            os.makedirs(os.path.dirname(local), exist_ok=True)
+            print("download", ZHUQUE_TGZ, file=sys.stderr)
+            with urllib.request.urlopen(ZHUQUE_TGZ) as response, tarfile.open(fileobj=io.BytesIO(response.read())) as archive:
+                data = archive.extractfile("package/" + os.path.basename(path)).read()
+            if hashlib.sha256(data).hexdigest() != ZHUQUE_SHA256:
+                sys.exit(f"{ZHUQUE_TGZ}: the font is not the pinned v0.212 file")
+            with open(local, "wb") as handle:
+                handle.write(data)
+        return local
     local = os.path.join(CACHE, COMMIT[:12], path)
     if not os.path.exists(local):
         os.makedirs(os.path.dirname(local), exist_ok=True)
@@ -259,9 +337,10 @@ def build_face(src: str, axes: dict, unicodes: set, dest: str, layout: bool = Tr
 
 
 def main() -> None:
-    for old in glob.glob(os.path.join(OUT, "noto-*-sc-[0-9][0-9].woff2")):
+    for old in glob.glob(os.path.join(OUT, "noto-*-sc-[0-9][0-9].woff2")) + glob.glob(os.path.join(OUT, "zhuque-fangsong*.woff2")):
         os.remove(old)   # shards of an earlier build: the new cut may need fewer
     pages = chinese_pages()
+    roles = role_pages()
     used = {ord(c) for c in site_text() if ord(c) >= 0x20}
     cjk = {cp for cp in used if cp >= CJK_START}
     english = {ord(c) for c in english_text() if ord(c) >= 0x20}
@@ -283,6 +362,33 @@ def main() -> None:
             )
             print(f"{file}.woff2  {os.path.getsize(os.path.join(OUT, file + '.woff2')) // 1024} KiB", file=sys.stderr)
 
+        if chars == "roles":
+            # Chinese punctuation in one file (it is shaped with its neighbours), the characters of the
+            # italic layer in shards by page, and every other character of the site in a last file.
+            # Latin and the general punctuation (“”—…) stay with the Noto face of the line around them.
+            hans = {cp for cp in cjk if stands_alone(cp)}
+            shown = set().union(*roles.values())
+            base = build_face(source(path), axes, {cp for cp in cjk if not stands_alone(cp)}, os.path.join(OUT, name + "-base.woff2"))
+            files = [part for part in shard(shown, {page: chars for page, chars in roles.items() if chars}, own_min=1) if part] + [hans - shown]
+            got, sizes = [], []
+            for index, part in enumerate(files):
+                file = name if index == 0 else f"{name}-{index:02d}"
+                got.append(build_face(source(path), axes, part, os.path.join(OUT, file + ".woff2"), layout=False) & part)
+                sizes.append(os.path.getsize(os.path.join(OUT, file + ".woff2")))
+            lacking = hans - set().union(*got)
+            if lacking & shown:
+                sys.exit(f"{family} has no glyph for {''.join(chr(c) for c in sorted(lacking & shown))}, which the italic layer shows")
+            if lacking:
+                print(f"{family} has no glyph for: {''.join(chr(c) for c in sorted(lacking))} (the Noto face stands in)", file=sys.stderr)
+            rule(name + "-base", base & (cjk - hans))
+            # the last file claims the rest of the CJK blocks, as the Noto shared file does
+            rule(f"{name}-{len(files) - 1:02d}", (got[-1] | CJK_BLOCKS) - base - set().union(*got[:-1]))
+            for index, part in enumerate(got[:-1]):
+                rule(name if index == 0 else f"{name}-{index:02d}", part)
+            fetched = sorted(sum(size for part, size in zip(got, sizes) if part & used_here) for used_here in roles.values() if used_here)
+            print(f"{family}: a page with an italic layer fetches {fetched[len(fetched) // 2] // 1024} KiB (median, at most "
+                  f"{fetched[-1] // 1024}) of {sum(sizes) // 1024} KiB in {len(files)} files", file=sys.stderr)
+            continue
         if chars == "latin":
             wanted = LATIN | {cp for cp in used if cp < CJK_START}
             covered = build_face(source(path), axes, wanted, os.path.join(OUT, name + ".woff2"))
@@ -329,10 +435,13 @@ def main() -> None:
     licences = []
     for family, path, *_ in FACES:
         folder = path.split("/")[0]
-        if any(folder == entry[0] for entry in licences):
+        if any(folder == entry[0] for entry in licences) or path == ZHUQUE:
             continue
         with open(source(folder + "/OFL.txt"), encoding="utf8") as handle:
             licences.append((folder, family, handle.read().strip()))
+    # Zhuque's package carries no licence file; the font names SIL OFL 1.1 and declares no Reserved Font Name
+    ofl = licences[-1][2]
+    licences.append(("zhuque", "Zhuque Fangsong", ZHUQUE_COPYRIGHT + "\n\n" + ofl[ofl.index("This Font Software is licensed"):]))
     with open(os.path.join(OUT, "OFL.txt"), "w", encoding="utf8") as handle:
         handle.write("\n\n".join(f"===== {family} =====\n\n{text}" for _, family, text in licences) + "\n")
 

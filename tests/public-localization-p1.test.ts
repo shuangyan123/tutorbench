@@ -214,7 +214,7 @@ test("LC-07: locale rendering preserves public JSON bytes and never mutates sour
   assert.ok(first);
   const injected = { ...first, metadata: { ...first.metadata, subject: '<img src=x onerror="alert(1)">' } };
   const safe = renderCaseDetailPage(artifacts, injected, "zh-CN").content;
-  assert.match(safe, /&lt;Img/u);
+  assert.match(safe, /&lt;img src=x/u);
   assert.doesNotMatch(safe, /<img src=x/iu);
 });
 

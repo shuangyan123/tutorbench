@@ -11,7 +11,7 @@
   --lead-line: rgba(43, 35, 80, .4);
   --lead-shadow: rgba(27, 21, 56, .4);
   /* Latin set beside Chinese (numerals, the English lines on the Chinese page) keeps the Latin face */
-  --ch-latin: var(--f-serif, "Cormorant Garamond"), "Cormorant Garamond", "Instrument Serif", serif;
+  --ch-latin: var(--f-serif, "Cormorant Garamond", "Cormorant Garamond Fallback"), "Cormorant Garamond", "Cormorant Garamond Fallback", "Instrument Serif", "Instrument Serif Fallback", serif;
   --ch-col: minmax(200px, 300px);
 }
 
@@ -48,6 +48,11 @@
 .ch-contents h2 { margin: 12px 0 0; }
 .ch-contents ol { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: clamp(24px, 4vw, 64px); border-top: 1px solid var(--hair-2); }
 .ch-contents li { break-inside: avoid; }
+/* with text enlarged, two columns of long titles would leave the screen: one column, and words wrap
+   (measured in the contents' own em, so larger text switches it too) */
+.ch-contents { container: chc / inline-size; }
+.ch-contents .t { min-width: 0; overflow-wrap: break-word; }
+@container chc (max-width: 46em) { .ch-contents ol { columns: 1; } }
 .ch-contents a {
   display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 10px; align-items: baseline;
   padding: 11px 0 10px; border-bottom: 1px solid var(--hair-2); color: var(--ink);

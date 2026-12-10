@@ -20,9 +20,9 @@
 .cta-ink:hover { background: var(--lead-deep); }
 .cta svg, .cx-view svg, .cd-twin svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .cx-proof { list-style: none; margin: 34px 0 0; padding: 18px 0 0; border-top: 1px solid var(--hair-2); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-.cx-proof li { display: grid; gap: 4px; }
+.cx-proof li { display: grid; gap: 4px; align-content: start; }
 .cx-proof b { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: 21px; line-height: 1.15; color: var(--ink); }
-.cx-proof span { font-family: var(--f-ui); font-size: 13.5px; line-height: 1.45; color: var(--ink-3); }
+.cx-proof li > span { font-family: var(--f-ui); font-size: 13.5px; line-height: 1.45; color: var(--ink-3); }
 
 /* ---- the library */
 .cx-library { padding-block: clamp(28px, 4vw, 56px) clamp(56px, 8vw, 110px); position: relative; scroll-margin-top: calc(var(--bar-h) + 8px); }
@@ -209,7 +209,7 @@
 .hm-stats > div { display: grid; gap: 4px; align-content: start; padding: 18px 18px 6px 0; }
 .hm-stats > div + div { padding-left: 18px; border-left: 1px solid var(--hair); }
 /* each stat is a dt + dd group for assistive tech; the figure is drawn first */
-.hm-stats dd:not(.sub) { order: -1; margin: 0; font-family: var(--f-display); font-size: clamp(48px, 5vw, 72px); line-height: .9; color: var(--ink); }
+.hm-stats dd:not(.sub) { order: -1; margin: 0 0 6px; font-family: var(--f-display); font-size: clamp(48px, 5vw, 72px); line-height: .9; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }   /* lining figures: an old-style 5 drops onto the label */
 .hm-stats dt { font-family: var(--f-ui); font-size: 14px; color: var(--ink); }
 .hm-stats dd.sub { margin: 0; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); line-height: 1.5; }
 .hm-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(48px, 6vw, 88px); padding-block: clamp(36px, 5vw, 64px) clamp(48px, 6vw, 88px); position: relative; }
@@ -259,8 +259,6 @@
 /* ---- the benchmark overview (/data/): a specimen sheet beside the title, three ways in, coverage */
 .bx-head-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: clamp(32px, 5vw, 80px); align-items: start; }
 .bx-head .essay-title { font-size: clamp(44px, 6.2vw, 92px); }
-.bx-tags { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 26px 0 0; color: var(--ink-3); }
-.bx-tags > span::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: var(--lead); vertical-align: 1px; }
 .bx-snap { min-width: 0; padding: 20px 22px 18px; border-radius: 3px; background: var(--card); border: 1px solid rgba(14, 15, 20, .1); box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 30px 50px -36px rgba(14, 15, 20, .6); }
 .bx-snap-head { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding-bottom: 10px; border-bottom: 1px solid var(--lead-line); }
 .bx-snap-head span + span { color: var(--lead); }
@@ -278,12 +276,13 @@
 .bx-dot { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--lead); opacity: var(--s); vertical-align: 0; }
 .bx-note { margin: 12px 0 0; font-family: var(--f-ui); font-size: 12.5px; line-height: 1.5; color: var(--ink-3); }
 .bx-note .text-link { white-space: nowrap; }
-.bx-explore { padding-block: clamp(48px, 6vw, 88px) 0; }
+.bx-explore { padding-block: clamp(28px, 3.2vw, 48px) 0; }   /* close under the snapshot: the hero already ends in its own margin */
 .bx-coverage { padding-block: clamp(48px, 6vw, 88px); }
 .bx-entries { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--ink); }
 .bx-entries li { min-width: 0; }
 .bx-entries li + li { border-left: 1px solid var(--hair); }
-.bx-entries a { display: grid; gap: 10px; align-content: start; height: 100%; padding: 20px 22px 24px; color: var(--ink); text-decoration: none; transition: background .25s ease; }
+.bx-entries a { display: flex; flex-direction: column; gap: 10px; height: 100%; padding: 20px 22px 24px; color: var(--ink); text-decoration: none; transition: background .25s ease; }
+.bx-entries .cx-view { margin-top: auto; padding-top: 6px; }   /* the three "view" links sit on one line, however long the text above them */
 .bx-entries li:first-child a { padding-left: 0; }
 .bx-entries a:hover { background: rgba(255, 255, 255, .28); }
 .bx-entries .kicker { margin: 0; color: var(--lead); }
@@ -352,3 +351,6 @@
   .cx-subj, .cx-meta, .cd-facts dt, .cd-profile dt, .hm-stats dd.sub, .hm-matrix thead th, .hm-matrix td small,
   .bx-facts dd.sub, .bx-matrix thead th, .bx-reserved, .bx-dist h3 small, .bx-den { font-size: 11px; }
 }
+
+/* "Cite this case": the case and dataset IDs with the address, ready to copy */
+.cd-cite #cite-text { margin: 0; font: 400 13px/1.55 var(--f-mono); color: var(--ink-2); overflow-wrap: anywhere; }

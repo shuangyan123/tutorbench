@@ -24,28 +24,28 @@ export const DIRECT_KNOWLEDGE_ESSAY = {
       {
         "heading": "Does learning have to go through the usual process?",
         "paragraphs": [
-          "If understanding a piece of knowledge depends on a cognitive state that a physical system can realise, then ordinary learning can be seen as one route to that state.",
-          "Reading, listening to lessons, thinking and practising change the brain gradually through a long series of neural activity, until a person gains a cognitive function they did not have before.",
-          "If we accept that assumption of physical realisation, we can ask a further question: is there another route, a more direct intervention, that could reach a functionally equivalent result?",
+          "If understanding a piece of knowledge depends on a cognitive state that a physical system can realize, then ordinary learning can be seen as one route to that state.",
+          "Reading, listening to lessons, thinking and practicing change the brain gradually through a long series of neural activity, until a person gains a cognitive function they did not have before.",
+          "If we accept that assumption of physical realization, we can ask a further question: is there another route, a more direct intervention, that could reach a functionally equivalent result?",
           "Technical feasibility does not follow from a physicalist position in philosophy. Even if understanding has a physical basis, we would still need to know which states are necessary, which are sufficient, and whether they can be reached safely and precisely."
         ]
       },
       {
         "heading": "Some simple learned effects can already be produced by unusual routes",
         "paragraphs": [
-          "In 2018 Bédécarrats and colleagues, writing in eNeuro, reported a study of the sea slug Aplysia. They extracted RNA from the central ganglia of animals that had been given long-term sensitisation training and injected it into untrained animals. The untrained animals then showed a change in behaviour resembling long-term sensitisation, a longer-lasting defensive withdrawal reflex, and the effect depended on DNA methylation [1].",
-          "This involves a fairly simple, non-associative form of learning, and it has to be interpreted with care. A research highlight in the same issue of the journal stressed that the findings do not suggest memory is encoded by RNA: by its account, what the RNA was sufficient to produce was a priming component of the engram, not the memory itself; the changes in neuronal excitability seen in the dish are unlikely to account fully for the change in behaviour; and whether the result applies to species other than Aplysia is unknown [2]. The result itself also needs further independent replication. It does not show that the full content of a memory was copied, still less that RNA could transfer human knowledge.",
+          "In 2018 Bédécarrats and colleagues, writing in eNeuro, reported a study of the sea slug Aplysia. They extracted RNA from the central ganglia of animals that had been given long-term sensitization training and injected it into untrained animals. The untrained animals then showed a change in behavior resembling long-term sensitization, a longer-lasting defensive withdrawal reflex, and the effect depended on DNA methylation [1].",
+          "This involves a fairly simple, non-associative form of learning, and it has to be interpreted with care. A research highlight in the same issue of the journal stressed that the findings do not suggest memory is encoded by RNA: by its account, what the RNA was sufficient to produce was a priming component of the engram, not the memory itself; the changes in neuronal excitability seen in the dish are unlikely to account fully for the change in behavior; and whether the result applies to species other than Aplysia is unknown [2]. The result itself also needs further independent replication. It does not show that the full content of a memory was copied, still less that RNA could transfer human knowledge.",
           "In 2019 Vetere and colleagues, in Nature Neuroscience, reported memory formation in the absence of experience. In mice, they replaced an odour with optogenetic stimulation of one specific olfactory glomerulus, and replaced a reward or punishment with optogenetic stimulation of distinct inputs to the ventral tegmental area. The real odour never appeared in training, yet afterwards the mice approached or avoided the odour that activates that glomerulus, in line with whether the paired signal had been rewarding or aversive [3].",
           "In humans, Shibata and colleagues (2011) used decoded fMRI neurofeedback to induce, in early visual cortex, the pattern of activity that corresponds to one particular orientation, without showing the target pattern and without participants knowing what was to be learned. Afterwards, participants became better at discriminating that orientation [4].",
           "Within their own limited conditions, these experiments offer important clues: some effects of learning or memory can form through routes other than ordinary sensory experience.",
-          "But only the Aplysia experiment involved transfer between individuals, and what transferred was a simple sensitisation effect; the mouse and human experiments induced their effects within the same individual. None of them wrote abstract human knowledge in at the molecular level, and none showed complex knowledge passing from one person to another."
+          "But only the Aplysia experiment involved transfer between individuals, and what transferred was a simple sensitization effect; the mouse and human experiments induced their effects within the same individual. None of them wrote abstract human knowledge in at the molecular level, and none showed complex knowledge passing from one person to another."
         ]
       },
       {
         "heading": "Changing how learning works is not the same as writing in what is learned",
         "paragraphs": [
           "Suppose a molecular intervention could raise a person’s neural plasticity and make mathematics easier for them to learn. That might be a technology for enhancing the ability to learn, but it would not yet be a technology for writing mathematical knowledge.",
-          "We need to distinguish two kinds of change: the general mechanisms that let learning happen, and the neural organisation that carries what has been learned.",
+          "We need to distinguish two kinds of change: the general mechanisms that let learning happen, and the neural organization that carries what has been learned.",
           "It is like two AI models trained with the same method, one on mathematics and the other on literature. Copying the training method alone does not give the second model the first model’s mathematical ability.",
           "The analogy does not mean the human brain encodes knowledge the way artificial neural networks do. It only helps show that the mechanism of learning and the particular content learned are different questions.",
           "Research on memory engrams tries to connect lasting physical changes with how memories form, persist and are retrieved [5]. But a complete description of the molecular, synaptic and network states behind a human understanding of calculus is still an unsolved problem."
@@ -58,16 +58,16 @@ export const DIRECT_KNOWLEDGE_ESSAY = {
           "If so-called knowledge writing only added some information they could recite, without enabling them to understand it, it would not yet count as successful knowledge writing in the sense this essay means.",
           "Conversely, if the writing turned knowledge they could not understand before into something they can explain, reason with and use on their own, then the writing itself would have rebuilt a cognitive function.",
           "That change need not mean a change in the brain’s large-scale shape. Changes in neuronal excitability, in the efficiency of synaptic transmission and in patterns of network connection could also change what a nervous system is able to do.",
-          "**Successfully writing understanding does not mean putting knowledge into an unchanging container. It means giving the container itself the capacity to realise that understanding.**",
+          "**Successfully writing understanding does not mean putting knowledge into an unchanging container. It means giving the container itself the capacity to realize that understanding.**",
           "Of course, remembering a fact can also be a valuable piece of learning. I use a stricter goal here in order to ask whether understanding that can explain, reason and transfer could be acquired directly, not to deny the value of memory."
         ]
       },
       {
         "heading": "What we need to copy may not be an identical brain",
         "paragraphs": [
-          "People’s brains differ in developmental history, prior knowledge and neural organisation. So copying a set of changes directly from learner A may not produce the same result in learner B.",
+          "People’s brains differ in developmental history, prior knowledge and neural organization. So copying a set of changes directly from learner A may not produce the same result in learner B.",
           "I would rather look for individual changes that give B the same target function than require B to become A in every physical detail.",
-          "Multiple realizability, an idea from the philosophy of mind, holds that the same mental function may be realised by different physical states [6]. That gives our thought experiment a conceptual frame, but it does not prove that converting knowledge between individuals is possible.",
+          "Multiple realizability, an idea from the philosophy of mind, holds that the same mental function may be realized by different physical states [6]. That gives our thought experiment a conceptual frame, but it does not prove that converting knowledge between individuals is possible.",
           "If such a technique were ever studied with a new symbolic-rule task the participants had never met, the key test should not be whether they can repeat a trained answer, but whether they can explain the rule on their own, solve tasks they have not seen, transfer what they learned, and still have that ability long afterwards.",
           "It would also have to be confirmed that existing memories, personality and other cognitive functions had suffered no unacceptable harm. Any research that alters cognition must rest on informed consent and safety, and the neural data it produces is highly sensitive personal information that must be strictly protected. What I describe here is a distant research goal, not a human intervention that could be carried out."
         ]

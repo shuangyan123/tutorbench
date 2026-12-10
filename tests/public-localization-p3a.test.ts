@@ -14,7 +14,7 @@ import { renderHomePage } from "../src/site/pages/home.js";
 import { BLOG_POSTS } from "../src/site/pages/blog.js";
 import { publicUiCopy } from "../src/site/public-localization.js";
 import {
-  formatCaseCount, formatDocCount, formatCasePositionAriaLabel, formatExampleCaseAriaLabel,
+  formatCaseCount, formatCaseDescription, formatDocCount, formatCasePositionAriaLabel, formatExampleCaseAriaLabel,
 } from "../src/site/public-localization-formatters.js";
 
 let output: string;
@@ -247,7 +247,10 @@ test("LC-29: all 48 case metadata wrappers preserve every original objective and
   for (const item of artifacts.cases.cases) {
     for (const locale of ["en", "zh-CN"] as const) {
       const markup = await html(`/data/cases/${item.id}/`, locale);
-      const expected = locale === "zh-CN" ? `公开 TutorEval 案例 ${item.id}：${item.tutorInput.learningObjective}` : `Public TutorEval case ${item.id}: ${item.tutorInput.learningObjective}`;
+      const expected = formatCaseDescription(item.tutorInput.learningObjective, locale, item.locale ?? "en");
+      // the description opens with the task itself (in Chinese words first for an English case on a Chinese page), never with the case ID
+      assert.ok(!expected.includes(item.id) && expected.length <= 160, item.id);
+      assert.ok(expected.startsWith(locale === "zh-CN" && item.locale !== "zh-CN" ? "TutorEval 公开英文案例：" : item.tutorInput.learningObjective.slice(0, 40)), item.id);
       const descriptions = tags(markup).filter(tag => tag.tag === "meta" && (tag.attrs.name === "description" || tag.attrs.property === "og:description" || tag.attrs.name === "twitter:description"));
       assert.equal(descriptions.length, 3);
       for (const meta of descriptions) assert.equal(meta.attrs.content, expected, item.id);

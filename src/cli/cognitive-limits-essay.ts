@@ -13,7 +13,7 @@ export const COGNITIVE_LIMITS_ESSAY = {
   "en": {
     "title": "Can We Measure the Limits of Human Cognition?",
     "dek": "When a student makes no progress for a long time, has teaching not yet found the right step, or has the brain reached its limit?",
-    "description": "When a student makes no progress, how can we tell a problem with the teaching from a physiological limit? Drawing on engram research, brain-imaging studies of maths tutoring, synaptic-density PET and metaplasticity, the essay asks what today’s tools can and cannot measure, and how “the limits of cognition” could become a testable question.",
+    "description": "When a student makes no progress, how can we tell a problem with the teaching from a physiological limit? Drawing on engram research, brain-imaging studies of math tutoring, synaptic-density PET and metaplasticity, the essay asks what today’s tools can and cannot measure, and how “the limits of cognition” could become a testable question.",
     "boundary": "This is an opinion essay, not a TutorBench result and not medical advice. The comprehensive, continuous molecular-level observation it imagines does not exist today. The brain-imaging studies it cites are small, group-level studies; they cannot be used to diagnose any individual’s learning potential or intellectual ceiling.",
     "intro": [
       "A student has been taught for a long time and still shows no clear progress. How do we tell whether the teaching has not yet found the right [cognitive step](minimal-cognitive-steps) for them, or whether their physiology now limits how much further they can learn?",
@@ -38,14 +38,14 @@ export const COGNITIVE_LIMITS_ESSAY = {
           "Falk and colleagues (2013) used 14 previously unpublished photographs of Einstein’s brain, taken after his death, to describe and make a preliminary analysis of some unusual features of his cerebral cortex [2]. But a study like this cannot establish whether those features were innate, the result of a lifetime of thinking, or both, and Einstein’s cognitive abilities cannot be read off them directly.",
           "So what interests me more is not comparing two people’s brains at the end, but observing the whole course of their learning.",
           "If two people receive teaching towards the same goal and one comes to understand while the other does not, could we find neurobiological changes associated with that difference? And if we did, could we tell which changes caused the success, rather than followed from it?",
-          "This is not a hunt for some so-called intelligence molecule. It is an attempt to understand how cognitive activity is realised in the brain."
+          "This is not a hunt for some so-called intelligence molecule. It is an attempt to understand how cognitive activity is realized in the brain."
         ]
       },
       {
         "heading": "Research has already tried to connect teaching with changes in the brain",
         "paragraphs": [
-          "In 2013 Supekar and colleagues, writing in PNAS, studied how differently 24 third-graders improved at arithmetic over eight weeks of one-to-one maths tutoring. None of the behavioural measures taken beforehand, including IQ, working memory and maths ability, predicted who would improve most; the volume of the hippocampus before tutoring, and its functional connectivity with prefrontal regions and the basal ganglia, did have some predictive value [3].",
-          "In 2015 Iuculano and colleagues, in Nature Communications, compared 15 children aged 7 to 9 with mathematical learning disabilities and 15 typically developing children before and after eight weeks of tutoring, using behavioural tests and functional MRI. As the first group’s arithmetic improved, the atypical patterns of activity in the brain regions involved moved towards those of their typically developing peers [4].",
+          "In 2013 Supekar and colleagues, writing in PNAS, studied how differently 24 third-graders improved at arithmetic over eight weeks of one-to-one math tutoring. None of the behavioral measures taken beforehand, including IQ, working memory and math ability, predicted who would improve most; the volume of the hippocampus before tutoring, and its functional connectivity with prefrontal regions and the basal ganglia, did have some predictive value [3].",
+          "In 2015 Iuculano and colleagues, in Nature Communications, compared 15 children aged 7 to 9 with mathematical learning disabilities and 15 typically developing children before and after eight weeks of tutoring, using behavioral tests and functional MRI. As the first group’s arithmetic improved, the atypical patterns of activity in the brain regions involved moved towards those of their typically developing peers [4].",
           "These results show that teaching interventions and changes in neural activity can be studied within one framework. But both samples were small, and neither study shows that brain images can determine a person’s ultimate intellectual ceiling, or provides a reliable method of molecular diagnosis for individuals.",
           "What I hope for is to build on longitudinal studies like these and understand the cellular and molecular processes behind changes in neural networks."
         ]

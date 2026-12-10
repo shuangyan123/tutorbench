@@ -91,7 +91,21 @@ const PANELS = [
 const pairOf = (v) => (Array.isArray(v) ? biE(v[0], v[1]) : biE(v));
 const pairP = (tag, cls, v) => (Array.isArray(v) ? biPE(tag, cls, v[0], v[1]) : biPE(tag, cls, v));
 /** commands, with comment lines dimmed as on the homepage terminal */
-const code = (rows) => rows.map((r) => (r.startsWith("#") ? `<span class="c">${esc(r)}</span>` : esc(r))).join("\n");
+const COMMENTS_ZH = {
+  "# 1. Clone the repository": "# 1. 克隆仓库",
+  "# 2. Install dependencies": "# 2. 安装依赖",
+  "# 3. Run the Quickstart (no API key)": "# 3. 运行 Quickstart（无需 API 密钥）",
+  "# Export the semantic and canonical packets": "# 导出语义包与标准包",
+  "# Validate and replay a frozen corpus": "# 校验并重放冻结语料",
+  "# OpenAI Judge dry-run (no network)": "# OpenAI 评审 dry-run（不联网）",
+  "# Frozen-corpus DeepSeek Judge subset": "# 冻结语料上的 DeepSeek 评审子集",
+};
+/** a comment line reads in the page's language; the command lines stay as typed (copy takes the shown language only) */
+const comment = (r) => {
+  if (!(r in COMMENTS_ZH)) throw new Error(`run: no Chinese for the comment ${r}`);
+  return `<span class="c">${bi(esc(r), esc(COMMENTS_ZH[r]))}</span>`;
+};
+const code = (rows) => rows.map((r) => (r.startsWith("#") ? comment(r) : esc(r))).join("\n");
 
 function releaseBoundary() {
   return `<p class="rn-channel" data-release-channel-boundary>${bi(
@@ -164,14 +178,13 @@ function runPage() {
   <header class="essay-head rn-head">
     <div class="wrap essay-grid">
       <div>
-        <p class="essay-meta kicker"><span class="issue">${biE("Run · Get started")}</span><span class="rule" aria-hidden="true"></span><span>Node 24 · ${esc(DATASET)}</span></p>
+        <p class="essay-meta kicker"><span class="issue">${biE("Run · Get started")}</span><span class="rule" aria-hidden="true"></span><span class="nocase">Node 24 · ${esc(DATASET)}</span></p>
         <h1 class="essay-title" id="run-title">${bi("From research questions to <em>reproducible runs.</em>", `从研究问题<wbr>走向<wbr><em>${esc(Z("reproducible runs."))}</em>`)}</h1>
         ${biPE("p", "rn-lede", "Run TutorBench locally, then connect an external Tutor to the Tutor Health workflow to diagnose concrete teaching failures in authored real-world scenarios. The canonical benchmark and frozen-evidence paths remain available as the underlying reproducibility layer.")}
         <p class="cx-actions"><a class="cta cta-ink" href="#quickstart">${biE("Run locally now")} ${ARROW}</a><a class="cta cta-line" href="../docs/index.html">${biE("View the documentation")}</a></p>
-        <ul class="rn-signals" ${attr2("aria-label", "Run principles")}><li>${biE("Open source")}</li><li>${biE("Transparent evaluation")}</li><li>${biE("Evidence-first")}</li></ul>
       </div>
       <figure class="cover-plate">
-        <img src="../assets/run/${COVER.file}" alt="${esc(COVER.alt[0])}" width="900" height="1100" data-alt-en="${esc(COVER.alt[0])}" data-alt-zh="${esc(COVER.alt[1])}">
+        <img fetchpriority="high" src="../assets/run/${COVER.file}" alt="${esc(COVER.alt[0])}" width="900" height="1100" data-alt-en="${esc(COVER.alt[0])}" data-alt-zh="${esc(COVER.alt[1])}">
         <figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(`${esc(["Same cases.", "Different Tutors.", "Comparable evidence."].join(" "))}`, `${["Same cases.", "Different Tutors.", "Comparable evidence."].map((s) => esc(Z(s))).join("")}`)}</figcaption>
       </figure>
     </div>
@@ -242,6 +255,10 @@ function runPage() {
 
 /* ------------------------------------------------------------------ Docs */
 
+/** a title-case copy key as the site writes labels, in sentence case ("Benchmark & Data" → "Benchmark & data");
+    names (TutorBench, README) and the part after a "/" keep their capitals; the Chinese is looked up by the key */
+const sentence = (t) => t.replace(/(?<=[^/]\s)([A-Z])([a-z]+)\b/gu, (m, a, b) => a.toLowerCase() + b);
+const SC = (key) => bi(esc(sentence(key)), esc(Z(key)));
 const CATS = { "getting-started": "Getting Started", "benchmark-data": "Benchmark & Data", "execution-evidence": "Execution & Evidence", "human-review": "Human Review", governance: "Governance" };
 const NAV = [
   ["Getting Started", [["Overview", "#overview"], ["Quickstart", "#quickstart"], ["Run TutorBench", "../run/index.html"], ["README", repo("README.md"), 1]]],
@@ -277,19 +294,19 @@ const KEEP = new Set(["README", "TutorEval 0.2A", "TutorBench Quickstart", "Port
 const N = (s) => (KEEP.has(s) ? s : Z(s));
 const ext = (e) => (e ? ' rel="noreferrer"' : "");
 
-const navGroups = (cur) => NAV.map(([g, items]) => `<section class="dc-nav-g"><h2 class="kicker">${biE(g)}</h2><ul>${items.map(([l, h, e]) => `<li><a href="${h}"${ext(e)}${cur && h === "#overview" ? ' aria-current="page"' : ""}>${biE(l, N(l))}${e ? OUT_ARROW : ""}</a></li>`).join("")}</ul></section>`).join("");
+const navGroups = (cur) => NAV.map(([g, items]) => `<section class="dc-nav-g"><h2 class="kicker">${SC(g)}</h2><ul>${items.map(([l, h, e]) => `<li><a href="${h}"${ext(e)}${cur && h === "#overview" ? ' aria-current="page"' : ""}>${biE(l, N(l))}${e ? OUT_ARROW : ""}</a></li>`).join("")}</ul></section>`).join("");
 
 function entryPoint(title, summary, label, href, e = 0) {
   return `<a class="dc-entry" href="${href}"${ext(e)}><b>${biE(title)}</b>${biPE("span", "", summary)}<em>${biE(label)} ${e ? OUT_ARROW : ARROW}</em></a>`;
 }
 function codeBlock(label, rows) {
-  return `<div class="term dc-term"><div class="term-bar"><span></span><span></span><span></span><p>${esc(label)}</p><span class="dc-lang">bash</span></div>
+  return `<div class="term dc-term"><div class="term-bar"><span></span><span></span><span></span><p>${esc(label)}</p><span class="dc-lang">bash</span><button class="rn-copy" type="button" data-copy-code ${attr2("aria-label", `Copy the ${label} commands`, `复制 ${label} 的命令`)}><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>${esc(Z("Copy"))}</span></button></div>
 <pre tabindex="0"><code>${rows.map(esc).join("\n")}</code></pre></div>`;
 }
 function indexEntry([label, href, e, summary, cat, path], i) {
   const search = [label, summary, CATS[cat], N(label), Z(summary), Z(CATS[cat]), path].join(" ");
   return `<article class="dc-card" data-doc-entry data-doc-category="${cat}" data-doc-search="${esc(search)}"><a href="${href}"${ext(e)}>
-        <span class="dc-card-top"><span class="dc-card-no">${String(i + 1).padStart(2, "0")}</span><span class="dc-card-cat">${biE(CATS[cat])}</span></span>
+        <span class="dc-card-top"><span class="dc-card-no">${String(i + 1).padStart(2, "0")}</span><span class="dc-card-cat">${SC(CATS[cat])}</span></span>
         <b>${biE(label, N(label))}</b>${biPE("span", "dc-card-sum", summary)}
         <small class="dc-card-src">${e ? "GitHub" : "Teachometry"} · <span data-source-content>${esc(path)}</span>${e ? OUT_ARROW : ""}</small>
       </a></article>`;
@@ -315,7 +332,7 @@ function docsPage() {
   const T = DOC_COUNT_TEMPLATES;
   const body = `<main id="main" class="dc docs-page">
   <header class="dc-head">
-    <figure class="dc-band"><img src="../assets/run/tracing.webp" srcset="../assets/run/tracing-900.webp 900w, ../assets/run/tracing.webp 1600w" sizes="(max-width: 1360px) 100vw, 1320px" alt="" width="1600" height="560"><figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(esc("Vellum over the repository’s own docs/quickstart.md, its structure traced in pencil: a map, not a replacement."), esc("硫酸纸蒙在仓库自己的 docs/quickstart.md 上，用铅笔描出它的结构：是地图，不是替代。"))}</figcaption></figure>
+    <figure class="dc-band"><img fetchpriority="high" src="../assets/run/tracing.webp" srcset="../assets/run/tracing-900.webp 900w, ../assets/run/tracing.webp 1600w" sizes="(max-width: 1360px) 100vw, 1320px" alt="A sheet of vellum over the printed TutorBench Quickstart. Pencil brackets mark its parts, numbered 1 to 3 down the margin, and a teal pencil rests across the page." data-alt-en="A sheet of vellum over the printed TutorBench Quickstart. Pencil brackets mark its parts, numbered 1 to 3 down the margin, and a teal pencil rests across the page." data-alt-zh="一张硫酸纸蒙在印好的 TutorBench Quickstart 上。铅笔括出它的几个部分，页边从上到下标着 1 到 3，一支青绿色铅笔横放在纸上。" width="1600" height="560"><figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi('Pencil on vellum over <span class="nocase">docs/quickstart.md</span>: a map, not a replacement.', '铅笔在硫酸纸上描出 <span class="nocase">docs/quickstart.md</span>：是地图，不是替代。')}</figcaption></figure>
     <div class="wrap dc-head-in">
       <div class="dc-head-copy">
         <p class="essay-meta kicker"><span class="issue">${biE("Documentation")}</span><span class="rule" aria-hidden="true"></span><span>${INDEX.length} ${bi("references", "条参考资料")}</span></p>
@@ -334,7 +351,7 @@ function docsPage() {
           <button type="reset" data-doc-search-clear ${attr2("aria-label", "Clear documentation search")} hidden>${CROSS}</button>
         </form>
         <div class="dc-filters" role="group" ${attr2("aria-label", "Filter documentation by category")}>
-          <button type="button" data-doc-category="all" aria-pressed="true">${biE("All docs")}</button>${Object.entries(CATS).map(([k, v]) => `<button type="button" data-doc-category="${k}" aria-pressed="false">${biE(v)}</button>`).join("")}
+          <button type="button" data-doc-category="all" aria-pressed="true">${biE("All docs")}</button>${Object.entries(CATS).map(([k, v]) => `<button type="button" data-doc-category="${k}" aria-pressed="false">${SC(v)}</button>`).join("")}
         </div>
       </div>
     </div>
@@ -348,7 +365,7 @@ function docsPage() {
       <p class="dc-crumbs kicker" ${attr2("aria-label", "Breadcrumb", "面包屑导航")}><a href="index.html">${biE("Docs")}</a><span aria-hidden="true">›</span><span>${biE("Reference center")}</span></p>
 
       <section class="dc-sec" id="overview" aria-labelledby="overview-title">
-        <p class="dc-kick kicker">${biE("Getting Started / Overview")}</p>
+        <p class="dc-kick kicker">${SC("Getting Started / Overview")}</p>
         <h2 id="overview-title" class="jx-h2">${biE("Overview")}</h2>
         ${biPE("p", "jx-p", "TutorBench is provider-neutral measurement infrastructure for observable AI tutoring behavior. This page maps the public Teachometry surface to the repository contracts and guides that define setup, execution, artifacts, and interpretation.")}
         ${biPE("p", "dc-boundary-line", "The website is a map into the repository’s existing contracts and guides. It does not replace the source documentation.")}
@@ -366,7 +383,7 @@ function docsPage() {
       </section>
 
       <section class="dc-sec" id="quickstart" aria-labelledby="quickstart-title">
-        <p class="dc-kick kicker">${biE("Getting Started / Quickstart")}</p>
+        <p class="dc-kick kicker">${SC("Getting Started / Quickstart")}</p>
         <h2 id="quickstart-title" class="jx-h2">${biE("Quickstart")}</h2>
         ${biPE("p", "jx-p", "Install the repository with Node 24, then run a deterministic local demonstration without provider credentials or network access.")}
         <p class="dc-runtime"><span class="kicker">${biE("Runtime requirement")}</span><b>Node 24</b><code>&gt;=24 &lt;25</code></p>

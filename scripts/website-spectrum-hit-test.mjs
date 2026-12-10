@@ -15,7 +15,12 @@
 //   - each entry of the homepage contents lands its section just under the bar, at the page's
 //     scroll-padding (the sections are laid out lazily, so a jump used to land kilopixels off);
 //   - the case library opens on the page's own language, and one click shows every case;
-//   - the bar's search button opens the search, typed words list pages, and Enter opens the first.
+//   - the bar's search button opens the search, typed words list pages, and Enter opens the first;
+//   - reading pages hold 200% text at 640 and 1280 px too, and a reload keeps the reader's place;
+//   - versions, file names and units never show in capitals; the home legend and the Archive's
+//     unchosen shelves keep their contrast; an open phone menu holds the page still;
+//   - filters in the address (Archive register and questions, docs) open the same list;
+//   - printed pages drop the screen's controls (bar, copy, "#", search, the Archive's side column).
 // Scenarios cover 320/390/1024/1100/1440 px, English and /zh-cn/, and 200% text (every element's
 // computed font size doubled).
 //
@@ -106,10 +111,18 @@ function contentsLinks() {
 }
 
 async function landAnchor(id) {
-  scrollTo({ top: 0, behavior: "instant" });
+  // bring the link into view and wait until it stays put: just after load the site puts a reader who
+  // has not scrolled yet back at their place, and a script's scroll does not count as scrolling, so a
+  // click measured too early would miss the link
   const a = document.querySelector(`.toc a[href='#${id}']`);
-  a.scrollIntoView({ block: "center", behavior: "instant" });
-  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  for (let tries = 0, last = null; tries < 30; tries += 1) {
+    scrollTo({ top: 0, behavior: "instant" });
+    a.scrollIntoView({ block: "center", behavior: "instant" });
+    await new Promise((done) => setTimeout(done, 120));
+    const top = Math.round(a.getBoundingClientRect().top);
+    if (top === last) break;
+    last = top;
+  }
   const r = a.getBoundingClientRect();
   return { x: r.left + Math.min(40, r.width / 2), y: r.top + r.height / 2 };
 }
@@ -125,6 +138,90 @@ async function anchorPlace(id) {
   const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
   const target = document.getElementById(id);
   return { top: target ? Math.round(target.getBoundingClientRect().top) : null, pad: Math.round(pad), hash: location.hash };
+}
+
+/** Scroll a heading to 100 px under the top once the page has stopped moving; where it sits. */
+async function readTo(selector) {
+  await new Promise((done) => setTimeout(done, 300));
+  const el = document.querySelector(selector);
+  if (!el) return null;
+  scrollTo({ top: Math.round(el.getBoundingClientRect().top + scrollY - 100), behavior: "instant" });
+  await new Promise((done) => setTimeout(done, 200));
+  return Math.round(el.getBoundingClientRect().top);
+}
+
+/** Where a heading sits once the page has stopped moving. */
+async function restingTop(selector) {
+  let last = null;
+  for (let i = 0; i < 30; i += 1) {
+    await new Promise((done) => setTimeout(done, 150));
+    const el = document.querySelector(selector);
+    const top = el ? Math.round(el.getBoundingClientRect().top) : null;
+    if (top === last) break;
+    last = top;
+  }
+  return last;
+}
+
+/** Version numbers, file names and units shown in capitals (they read wrong: "V0.4", "MANIFEST.JSON", "MS"). */
+export function capsProbe() {
+  const literal = /\bv\d+(?:\.\d+)+\b|\b[\w-]+\.(?:json|jsonl|ts|mjs|js|md|yaml|yml|csv|py)\b|\b\d+(?:\.\d+)?\s?(?:ms|px|kB|MB)\b/u;
+  const problems = [];
+  const walker = document.createTreeWalker(document.body, 4);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent ?? "";
+    const parent = node.parentElement;
+    if (!parent || !literal.test(text)) continue;
+    const s = getComputedStyle(parent);
+    if (s.display === "none" || s.visibility === "hidden") continue;
+    if (s.textTransform === "uppercase" || s.fontVariantCaps === "all-small-caps" || s.fontVariantCaps === "all-petite-caps") {
+      problems.push(`"${text.trim().slice(0, 40)}" in ${parent.tagName.toLowerCase()}.${[...parent.classList].join(".")} is ${s.textTransform === "uppercase" ? "uppercase" : s.fontVariantCaps}`);
+    }
+  }
+  return [...new Set(problems)].slice(0, 6);
+}
+
+/** WCAG contrast of each matched element's text against the page, counting the opacity of the element and its ancestors. */
+export function contrastProbe(selector, minimum) {
+  const rgba = (value) => (value.match(/[\d.]+/gu) ?? []).map(Number);
+  const luminance = ([r, g, b]) => {
+    const lin = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  };
+  const page = rgba(getComputedStyle(document.documentElement).getPropertyValue("--bg").trim().replace(/^#(..)(..)(..)$/u, (_, r, g, b) => `${parseInt(r, 16)},${parseInt(g, 16)},${parseInt(b, 16)}`));
+  const problems = [];
+  let count = 0;
+  for (const el of document.querySelectorAll(selector)) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || !(el.textContent ?? "").trim()) continue;
+    let alpha = 1;
+    let ground = page;
+    for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      alpha *= Number(s.opacity);
+      const bg = rgba(s.backgroundColor);
+      if (n !== el && bg.length >= 3 && (bg[3] ?? 1) >= 0.99 && ground === page) ground = bg.slice(0, 3);
+    }
+    const [cr, cg, cb, ca = 1] = rgba(getComputedStyle(el).color);
+    const a = ca * alpha;
+    const shown = [cr, cg, cb].map((c, i) => c * a + ground[i] * (1 - a));
+    const [hi, lo] = [luminance(shown), luminance(ground)].sort((x, y) => y - x);
+    const ratio = (hi + 0.05) / (lo + 0.05);
+    count += 1;
+    if (ratio < minimum) problems.push(`"${el.textContent.trim().slice(0, 30)}" at ${ratio.toFixed(2)}:1`);
+  }
+  return { count, problems: problems.slice(0, 6) };
+}
+
+/** What a printed page keeps: controls that only work on screen should be gone. */
+export function printProbe() {
+  const shown = (el) => {
+    const s = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return s.display !== "none" && s.visibility !== "hidden" && r.width > 0 && r.height > 0;
+  };
+  const screenOnly = "header.bar, .cite-copy, .h-link, [data-search-open], [data-copy-code], .ax-deep-side, .ax-all, .essay-share, [data-menu-toggle]";
+  return [...document.querySelectorAll(screenOnly)].filter((el) => shown(el) && !el.closest("[hidden]")).map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join(".")}`).slice(0, 6);
 }
 
 /** The case library's cards on the current page, their languages, how many match, and its scope switch. */
@@ -251,7 +348,9 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
     const kinds = ["/", "/about/", "/blog/", "/blog/arrogance-is-not-what-you-need/", "/methodology/", "/data/", "/data/cases/",
       "/data/cases/fraction-misconception-001/", "/data/heatmap/", "/data/trials/", "/leaderboard/", "/models/", "/run/", "/docs/",
       "/micro-review/", "/charter/", "/archive/", "/archive/all/", "/work-with-us/", "/contact/", "/404.html",
-      "/zh-cn/", "/zh-cn/blog/minimal-cognitive-steps/", "/zh-cn/methodology/", "/zh-cn/data/cases/", "/zh-cn/charter/", "/zh-cn/archive/"];
+      "/archive/research-001/", "/archive/research-003/", "/archive/questions/", "/archive/principles/",
+      "/zh-cn/", "/zh-cn/blog/minimal-cognitive-steps/", "/zh-cn/methodology/", "/zh-cn/data/cases/", "/zh-cn/charter/", "/zh-cn/archive/",
+      "/zh-cn/archive/research-001/"];
     for (const width of [320, 390, 768, 1024]) {
       await page.viewport(width, 800);
       for (const path of kinds) {
@@ -311,6 +410,81 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       checks += 1;
       if (landed !== found.href) failures.push(`search ${width}px ${path}: Enter opened ${landed}, expected ${found.href}`);
     }
+    // 200% text on reading pages, at a narrow laptop and a wide screen (the 320 px pass above covers phones).
+    for (const width of [640, 1280]) {
+      await page.viewport(width, 800);
+      for (const path of ["/", "/blog/arrogance-is-not-what-you-need/", "/methodology/", "/charter/", "/archive/research-001/", "/zh-cn/archive/research-001/", "/zh-cn/charter/"]) {
+        await visit(origin + path, 2);
+        const { count, problems } = await page.call(overflowProbe);
+        checks += count > 0 ? 1 : 0;
+        problems.forEach((problem) => failures.push(`200% text ${width}px ${path}: ${problem}`));
+      }
+    }
+    // A reload keeps the reader where they were (it used to jump back to the top).
+    await page.viewport(1440, 900);
+    for (const [path, heading] of [["/blog/arrogance-is-not-what-you-need/", "article.essay-text h2[id]:nth-of-type(3)"], ["/", "#results"], ["/zh-cn/charter/", "#global-title"]]) {
+      await visit(origin + path, 1);
+      const before = await page.call(readTo, heading);
+      if (before === null) { failures.push(`reload ${path}: no ${heading}`); continue; }
+      await page.navigation(() => page.send("Page.reload", {}));
+      const after = await page.call(restingTop, heading);
+      checks += 1;
+      if (after === null || Math.abs(after - before) > 40) failures.push(`reload ${path}: ${heading} was at ${before}px, after the reload at ${after}px`);
+    }
+    // Version numbers, file names and units keep their case, even inside capitals labels.
+    for (const path of ["/run/", "/docs/", "/data/heatmap/", "/data/trials/", "/micro-review/", "/leaderboard/", "/archive/research-001/"]) {
+      await visit(origin + path, 1);
+      const problems = await page.call(capsProbe);
+      checks += 1;
+      problems.forEach((problem) => failures.push(`capitals ${path}: ${problem}`));
+    }
+    // Faint type still reads: the home legend's names (small text, 4.5:1) and the Archive's unchosen shelves (large, 3:1).
+    for (const [path, selector, minimum] of [["/", ".proof-scale li b", 4.5], ["/zh-cn/", ".proof-scale li b", 4.5], ["/archive/", ".ax-idx button", 3], ["/zh-cn/archive/", ".ax-idx button", 3]]) {
+      await visit(origin + path, 1);
+      await page.evaluate("document.documentElement.classList.add('sec-all')");
+      const { count, problems } = await page.call(contrastProbe, selector, minimum);
+      checks += count;
+      if (count === 0) failures.push(`contrast ${path}: nothing matches ${selector}`);
+      problems.forEach((problem) => failures.push(`contrast ${path} ${selector}: ${problem}`));
+    }
+    // An open menu holds the page still on a phone: the wheel does not scroll what lies under it.
+    await page.viewport(390, 800);
+    for (const path of ["/about/", "/zh-cn/blog/"]) {
+      await visit(origin + path, 1);
+      await page.evaluate("new Promise((done) => setTimeout(done, 300)).then(() => scrollTo({ top: 600, behavior: 'instant' }))");
+      const button = await page.call(openMenu);
+      await page.click(button.x, button.y);
+      await page.settled();
+      const before = await page.evaluate("Math.round(scrollY)");
+      await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 195, y: 700, deltaX: 0, deltaY: 600 });
+      await page.evaluate("new Promise((done) => setTimeout(done, 400))");
+      const after = await page.evaluate("Math.round(scrollY)");
+      checks += 1;
+      if (after !== before) failures.push(`menu ${path}: the page scrolled from ${before}px to ${after}px under the open menu`);
+    }
+    // Filters live in the address: a shared link opens the same list.
+    await page.viewport(1440, 900);
+    for (const [url, check, label] of [
+      ["/archive/all/?type=question&order=date", "document.getElementById('ax-type').value === 'question' && document.getElementById('ax-order').value === 'date' && [...document.querySelectorAll('.b-reg tr[data-type]')].filter((r) => !r.hidden).every((r) => r.dataset.type === 'question')", "register type and order"],
+      ["/archive/questions/?shelf=learn", "document.querySelector('.ax-filter button[data-shelf=\"learn\"]').getAttribute('aria-pressed') === 'true' && [...document.querySelectorAll('.ax-q')].filter((q) => !q.hidden).every((q) => (' ' + q.dataset.shelves + ' ').includes(' learn '))", "question shelf"],
+      ["/docs/?category=benchmark-data&q=case", "document.querySelector('[data-doc-category=\"benchmark-data\"]').getAttribute('aria-pressed') === 'true' && document.getElementById('docs-search-input').value === 'case'", "docs category and search"],
+    ]) {
+      await visit(origin + url, 1);
+      const kept = await page.evaluate(check);
+      const address = await page.evaluate("location.search");
+      checks += 1;
+      if (!kept) failures.push(`address ${url}: the ${label} did not open as asked`);
+      if (!address) failures.push(`address ${url}: the filters fell out of the address`);
+    }
+    // Print: the controls are for the screen only.
+    await page.send("Emulation.setEmulatedMedia", { media: "print" });
+    for (const path of ["/blog/arrogance-is-not-what-you-need/", "/archive/research-001/", "/charter/", "/data/cases/fraction-misconception-001/"]) {
+      await visit(origin + path, 1);
+      const left = await page.call(printProbe);
+      checks += 1;
+      left.forEach((problem) => failures.push(`print ${path}: ${problem} still shows`));
+    }
+    await page.send("Emulation.setEmulatedMedia", { media: "" });
     if (browser.failure) throw browser.failure;
   } catch (error) { errors.push(error); }
   finally {

@@ -10,9 +10,14 @@
   var root = document.documentElement;
   var zh = function () { return root.getAttribute("data-lang") === "zh"; };
   var T = {
-    en: { label: "Search Teachometry", ph: "Search essays, cases, methods…", close: "Close", hint: "Titles, headings and text of every page", none: "Nothing matches “{q}”.", one: "1 page", many: "{n} pages", fail: "The search could not load. Try again in a moment." },
-    zh: { label: "搜索 Teachometry", ph: "搜索札记、案例、方法……", close: "关闭", hint: "全站每一页的标题、小标题和正文", none: "没有找到“{q}”。", one: "1 页", many: "{n} 页", fail: "搜索没能加载，请稍后再试。" },
+    en: { label: "Search Teachometry", ph: "Search essays, cases, methods…", close: "Close", hint: "Titles, headings and text of every page", none: "Nothing matches “{q}”.", one: "1 page", many: "{n} pages", fail: "The search could not load. Try again in a moment.", keys: "Search (Ctrl K or /)", keysOwn: "Search (Ctrl K)", go: "Often visited" },
+    zh: { label: "搜索 Teachometry", ph: "搜索札记、案例、方法……", close: "关闭", hint: "全站每一页的标题、小标题和正文", none: "没有找到“{q}”。", one: "1 页", many: "{n} 页", fail: "搜索没能加载，请稍后再试。", keys: "搜索（Ctrl K 或 /）", keysOwn: "搜索（Ctrl K）", go: "常去的地方" },
   };
+  // with nothing typed yet, the sheet offers the places most readers go
+  var PLACES = [
+    ["methodology/", "Methodology", "方法论"], ["data/cases/", "Cases", "案例"], ["archive/", "Archive", "档案馆"],
+    ["blog/", "Essays", "札记"], ["run/", "Run", "运行"],
+  ];
   var t = function () { return T[zh() ? "zh" : "en"]; };
   // the site root, from the manifest link every page carries (pages sit at different depths)
   var base = function () {
@@ -28,7 +33,9 @@
         return r.json();
       }).then(function (j) {
         data[lang] = j.pages.map(function (p) {
-          return { p: p, t: fold(p.t), h: fold(p.h.join("   ")), d: fold(p.d), x: fold(p.x) };
+          // a heading is its text, or [text, id] when the section can be linked to
+          var heads = p.h.map(function (h) { return typeof h === "string" ? [h, ""] : h; });
+          return { p: p, t: fold(p.t), h: fold(heads.map(function (h) { return h[0]; }).join("   ")), hs: heads.map(function (h) { return [fold(h[0]), h[1]]; }), d: fold(p.d), x: fold(p.x) };
         });
         return data[lang];
       }, function (e) { pending[lang] = null; throw e; });
@@ -105,6 +112,8 @@
     dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
     // ↓ ↑ move between the input and the results
     dlg.addEventListener("keydown", function (e) {
+      // Esc closes at once (a search box would otherwise spend the first press clearing itself)
+      if (e.key === "Escape") { e.preventDefault(); dlg.close(); return; }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       var links = [input].concat(Array.prototype.slice.call(list.querySelectorAll("a")));
       var i = links.indexOf(document.activeElement); if (i === -1) return;
@@ -120,18 +129,38 @@
     dlg.querySelector(".srch-label").textContent = w.label;
     input.placeholder = w.ph;
     dlg.querySelector(".srch-close").textContent = w.close;
-    if (!input.value) status.textContent = w.hint;
+    if (!input.value) { status.textContent = w.hint; places(); }
+  }
+  function places() {
+    var zhNow = zh(), b = base(), w = t();
+    var lead = zhNow && root.hasAttribute("data-route-lang") ? "zh-cn/" : "";
+    list.classList.add("srch-places");
+    list.setAttribute("aria-label", w.go);
+    list.innerHTML = PLACES.map(function (p) {
+      return '<li><a href="' + esc(new URL(lead + p[0], b).pathname) + '"><b>' + esc(p[zhNow ? 2 : 1]) + "</b></a></li>";
+    }).join("");
+  }
+  function keys() {
+    var w = t();
+    open.setAttribute("aria-keyshortcuts", ownBox ? "Control+K Meta+K" : "Control+K Meta+K /");
+    open.title = ownBox ? w.keysOwn : w.keys;
   }
   function run() {
     var q = input.value.trim(), lang = zh() ? "zh" : "en", w = t();
-    if (!q) { list.textContent = ""; status.textContent = w.hint; return; }
+    if (!q) { status.textContent = w.hint; places(); return; }
     load(lang).then(function (pages) {
       if (input.value.trim() !== q) return;
       var hits = search(pages, q), ts = terms(q), b = base();
+      list.classList.remove("srch-places"); list.removeAttribute("aria-label");
       status.textContent = hits.length ? (hits.length === 1 ? w.one : w.many.replace("{n}", hits.length)) : w.none.replace("{q}", q);
       list.innerHTML = hits.map(function (h) {
         var p = h.e.p;
-        return '<li><a href="' + esc(new URL(p.u, b).pathname) + '"><span class="srch-sec kicker">' + esc(p.s) + "</span><b>" + esc(p.t) + "</b><span class=\"srch-snip\">" + snippet(h.e, ts) + "</span></a></li>";
+        // words found in a heading but not in the title: go straight to that section
+        var to = "";
+        if (!ts.some(function (w2) { return h.e.t.indexOf(w2) !== -1; })) {
+          h.e.hs.some(function (hd) { if (hd[1] && ts.some(function (w2) { return hd[0].indexOf(w2) !== -1; })) { to = "#" + hd[1]; return true; } return false; });
+        }
+        return '<li><a href="' + esc(new URL(p.u, b).pathname + to) + '"><span class="srch-sec kicker">' + esc(p.s) + "</span><b>" + esc(p.t) + "</b><span class=\"srch-snip\">" + snippet(h.e, ts) + "</span></a></li>";
       }).join("");
     }, function () { status.textContent = w.fail; });
   }
@@ -144,12 +173,26 @@
     load(zh() ? "zh" : "en").catch(function () { /* said when a search runs */ });
   }
   open.addEventListener("click", show);
+  // "Search the site" on the missing-page sheet opens the search with the words of the address asked for
+  Array.prototype.forEach.call(document.querySelectorAll("[data-search-address]"), function (b) {
+    b.addEventListener("click", function () {
+      var last = decodeURIComponent(location.pathname).replace(/\/(index\.html)?$/, "").split("/").pop() || "";
+      show();
+      input.value = last.replace(/\.html?$/, "").replace(/[-_.+]+/g, " ").trim();
+      if (input.value) run();
+    });
+  });
   var ownBox = document.querySelector("input[type='search']");
+  // the index starts loading when a reader reaches for the button, so the first search is quick
+  var warm = function () { load(zh() ? "zh" : "en").catch(function () { /* said when a search runs */ }); };
+  open.addEventListener("pointerenter", warm);
+  open.addEventListener("focus", warm);
+  keys();
   document.addEventListener("keydown", function (e) {
     var tgt = e.target, typing = tgt && (tgt.isContentEditable || /^(input|textarea|select)$/i.test(tgt.tagName));
     if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey) && !e.altKey) { e.preventDefault(); show(); return; }
     // "/" stays with the page's own search box where there is one (spectrum.js)
     if (e.key === "/" && !ownBox && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.defaultPrevented) { e.preventDefault(); show(); }
   });
-  document.addEventListener("langchange", function () { words(); if (dlg && dlg.open) run(); });
+  document.addEventListener("langchange", function () { words(); keys(); if (dlg && dlg.open) run(); });
 })();

@@ -47,7 +47,7 @@ test("LC-36: article title is consistent in headings, references, navigation and
     const zhArticle = await html(route, "zh-CN", deployment.name);
     assert.ok(zhArticle.includes(`<h1 id="article-title">${title}</h1>`));
     assert.ok(zhArticle.includes(`"headline":"${title}"`));
-    assert.ok(zhArticle.includes(`<title>${title} — Teachometry 博客</title>`));
+    assert.ok(zhArticle.includes(`<title>${title} — Teachometry</title>`));
     let references = 0;
     let navigationNames = 0;
     for (const surface of ["/", "/blog/", ...BLOG_POSTS.map(post => post.route)]) {
@@ -155,7 +155,7 @@ test("LC-43: dictionary collisions never translate authored messages, objectives
   const original = JSON.stringify(changed);
   const detail = renderPage(renderCaseDetailPage(changed, item, "zh-CN"), { locale: "zh-CN" });
   // the title adds the learner's state, in the case's own language; the topic is never translated
-  assert.match(detail, /<title>Benchmark · Correct Answer Wrong Reasoning — Teachometry<\/title>/u);
+  assert.match(detail, /<title>Benchmark · Correct answer, wrong reasoning — Teachometry<\/title>/u);
   assert.ok(detail.includes('<h1 id="case-detail-title" data-source-content>Benchmark</h1>'));
   for (const value of [item.id, item.version, item.tutorInput.learningObjective, item.tutorInput.studentMessage, item.tutorInput.problemContext, ...item.tutorInput.conversationHistory.map(message => message.text)]) {
     assert.ok(detail.includes(escapeHtml(value)), value);

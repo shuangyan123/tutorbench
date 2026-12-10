@@ -53,7 +53,7 @@
         {
           "kind": "p",
           "text": {
-            "en": "The idea came before the words for it. In September an essay on disengagement described students who stop trying not for lack of ambition but because every attempt had become a small public failure. Over the next ten weeks the same idea was written down four more times, each time in a different register: as a research hypothesis, as an essay about a teacher’s blind spot, as a candidate teaching floor, as an essay about the last student in the class. On 1 December it appeared, in a single sentence, in the approved Charter.",
+            "en": "The idea came before the words for it. In September an essay on disengagement described students who stop trying not for lack of ambition but because every attempt had become a small public failure. Over the next ten weeks the same idea was written down four more times, each time in a different register: as a research hypothesis, as an essay about a teacher’s blind spot, as a candidate teaching floor, as an essay about the last student in the class. On December 1 it appeared, in a single sentence, in the approved Charter.",
             "zh": "想法先于措辞出现。九月，一篇关于“放弃”的札记写到：有些学生不再努力，并不是缺乏志向，而是每一次尝试都变成了一次小小的、当众的失败。此后十周里，同一个想法又被写下四次，每次用不同的文体：一条研究假设、一篇讲教师盲点的札记、一条候选教学底线、一篇写班上最后一名的札记。12 月 1 日，它以一句话的形式进入了已批准的宪章。"
           },
           "style": "drop"
@@ -310,6 +310,14 @@
       "note": {
         "en": "Approved by the founder for the website, in the first group of 16.",
         "zh": "经创始人批准公开，属首批 16 条。"
+      }
+    },
+    {
+      "date": "2026-12-08",
+      "event": "corrected",
+      "note": {
+        "en": "The date in the first section now follows the site’s style, approved by the founder; the earlier wording is kept here: “On 1 December it appeared”. Nothing else changed.",
+        "zh": "第一节英文里的日期改为全站统一的写法，经创始人同意；原先的表述保留于此：“On 1 December it appeared”。其余不变。"
       }
     }
   ],

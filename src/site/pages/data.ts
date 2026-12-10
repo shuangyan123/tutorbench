@@ -352,7 +352,7 @@ export function renderCaseDetailPage(
   ];
   const detail = page(
     caseTitle(caseArtifact),
-    formatCaseDescription(caseArtifact.id, caseArtifact.tutorInput.learningObjective, uiLocale),
+    formatCaseDescription(caseArtifact.tutorInput.learningObjective, uiLocale, caseArtifact.locale ?? "en"),
     `/data/cases/${encodeURIComponent(caseArtifact.id)}/`,
     `<div class="case-detail-main">
       <section class="case-detail-hero" aria-labelledby="case-detail-title">
@@ -547,7 +547,7 @@ export function renderHeatmapPage(artifacts: PublicBenchmarkArtifacts, uiLocale:
         { value: String(benchmark.dataset.caseCount), label: "Public cases", note: `${benchmark.dataset.id} dataset` },
         { value: String(benchmark.dimensions.score.length), label: "Evaluation dimensions", note: benchmark.dimensions.score.map(humanize).join(" · ") },
       ],
-    })}<section class="explorer-content"><div class="shell">${renderExplorerTabs([["Matrix", "#matrix", true], ["Dimensions", "#dimensions", false], ["How to read", "/methodology/", false], ["About", "/data/", false]], "Evidence matrix sections")}<section id="matrix" class="explorer-section explorer-matrix-section" aria-labelledby="matrix-title"><div class="explorer-section-heading"><div><p class="eyebrow">Case × model-run structure</p><h2 id="matrix-title">A reserved observatory for public evidence.</h2><p>Rows are real public cases. Columns are reserved for versioned model runs; each future populated cell will trace to a public trial detail record.</p></div><span class="explorer-section-mark">${icon("grid")}</span></div><div class="explorer-empty-callout"><span class="explorer-empty-icon">${icon("grid")}</span><div><h3>No public model trials available yet.</h3><p>${escapeHtml(publicUiCopy(trials.notice, uiLocale))} ${escapeHtml(publicUiCopy("The matrix layout, dimensions, and case structure are defined and ready.", uiLocale))}</p></div><a class="button button-primary" href="/methodology/">Learn how the matrix works ${icon("arrow")}</a></div>${renderHeatmapMatrix(artifacts, uiLocale)}</section>${renderExplorerDimensions(benchmark)}${renderExplorerSource(artifacts)}</div></section>${renderExplorerClosing("From data to deeper understanding.", "Explore the public cases and methodology while the evidence matrix remains intentionally unpopulated.", [["View trials", "/data/trials/"], ["Read the methodology", "/methodology/"]], "heatmap-closing")}${renderTeachometryFooter(artifacts)}</div>`,
+    })}<section class="explorer-content"><div class="shell">${renderExplorerTabs([["Matrix", "#matrix", true], ["Dimensions", "#dimensions", false], ["How to read", "/methodology/", false], ["About", "/data/", false]], "Evidence matrix sections")}<section id="matrix" class="explorer-section explorer-matrix-section" aria-labelledby="matrix-title"><div class="explorer-section-heading"><div><p class="eyebrow">Case × model-run structure</p><h2 id="matrix-title">A reserved Observatory for public evidence.</h2><p>Rows are real public cases. Columns are reserved for versioned model runs; each future populated cell will trace to a public trial detail record.</p></div><span class="explorer-section-mark">${icon("grid")}</span></div><div class="explorer-empty-callout"><span class="explorer-empty-icon">${icon("grid")}</span><div><h3>No public model trials available yet.</h3><p>${escapeHtml(publicUiCopy(trials.notice, uiLocale))} ${escapeHtml(publicUiCopy("The matrix layout, dimensions, and case structure are defined and ready.", uiLocale))}</p></div><a class="button button-primary" href="/methodology/">Learn how the matrix works ${icon("arrow")}</a></div>${renderHeatmapMatrix(artifacts, uiLocale)}</section>${renderExplorerDimensions(benchmark)}${renderExplorerSource(artifacts)}</div></section>${renderExplorerClosing("From data to deeper understanding.", "Explore the public cases and methodology while the Evidence Matrix remains intentionally unpopulated.", [["View trials", "/data/trials/"], ["Read the methodology", "/methodology/"]], "heatmap-closing")}${renderTeachometryFooter(artifacts)}</div>`,
   );
 }
 
@@ -582,7 +582,7 @@ export function renderTrialsPage(artifacts: PublicBenchmarkArtifacts, uiLocale: 
   const { benchmark, models, trials } = artifacts;
   return page(
     "Model Trials — Teachometry",
-    "An audit ledger for future public Teachometry model trial evidence.",
+    "An audit ledger for future public Teachometry model trials: each row will link a model, a case, its run context and evaluator evidence. No public trials yet.",
     "/data/trials/",
     `<div class="explorer-main trials-main">${renderExplorerHero({
       kind: "trials",

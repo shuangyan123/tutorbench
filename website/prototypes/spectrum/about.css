@@ -108,7 +108,8 @@
 .ab-res svg { grid-row: 1 / span 2; grid-column: 2; align-self: center; color: var(--ink-3); }
 
 /* ======================================================================= Community */
-.cm-status { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: baseline; margin: 26px 0 0; padding: 12px 16px; border: 1px solid var(--ink); border-radius: 4px; background: var(--sheet); font: 400 13.5px/1.45 var(--f-ui); color: var(--ink-2); max-width: 100%; }
+/* a status line between hairlines, not a box (a box read as a form field) */
+.cm-status { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: baseline; margin: 26px 0 0; padding: 10px 0; border-block: 1px solid var(--hair-2); font: 400 13.5px/1.45 var(--f-ui); color: var(--ink-2); max-width: 100%; }
 .cm-status strong { color: var(--ink); font-weight: 600; }
 .cm-status::before { content: ""; grid-row: 1 / span 2; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--ink); align-self: center; }
 .cm-status > span { grid-column: 2; }
@@ -171,6 +172,14 @@ a.cm-ledger-row:hover strong { color: var(--lead); }
 
 /* ======================================================================= Contact: a colophon */
 .ct-channels { border-top: 1px solid var(--ink); }
+/* the channels share the first screen with the title, beside it on a wide screen, under it on a narrow one */
+.ct-head-grid #contact-channels-title { margin: 0; padding: 12px 0 4px; }
+.ct-head-grid .ct-ch { grid-template-columns: minmax(58px, 76px) minmax(0, 1fr); gap: 6px clamp(12px, 1.6vw, 22px); padding-block: 16px 18px; }
+.ct-head-grid .ct-ch > .ct-addr, .ct-head-grid .ct-ch > .ct-what { grid-column: 2; }
+.ct-head-grid .ct-ch .kicker { padding-top: 7px; }
+.ct-head-grid .ct-addr .v { font-size: clamp(19px, 1.8vw, 27px); }
+.ct-head-grid .ct-ch h3 { margin: 4px 0 2px; font-size: 14.5px; }
+.ct-head-grid .ct-ch p { font-size: 13.5px; }
 .ct-ch { display: grid; grid-template-columns: minmax(90px, 140px) minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(14px, 3vw, 40px); align-items: baseline; padding-block: clamp(20px, 2.6vw, 32px); border-bottom: 1px solid var(--hair-2); }
 .ct-ch > * { min-width: 0; }
 .ct-ch .kicker { padding-top: 6px; }

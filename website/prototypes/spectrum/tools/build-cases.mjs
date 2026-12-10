@@ -192,7 +192,7 @@ function detailPage(c, i) {
   // the next and previous cases by title, their IDs set small beneath
   const navCase = (x) => `<span class="t" lang="${esc(loc(x))}">${esc(humanize(x.metadata.topic))}</span><code class="cd-nav-id">${esc(x.id)}</code>`;
   const EXCL = ["Ground truth answers", "Full evaluation rubrics", "Known-misconception annotations", "Evaluator-only evidence", "Hidden challenge details", "Any private or non-public data"];
-  const body = `<main id="main">
+  const body = `<main id="main" data-content-lang="${esc(l)}">
   <header class="essay-head cd-head">
     <div class="wrap">
       <nav class="cd-crumbs kicker" aria-label="Breadcrumb"><a href="../index.html">${biE("Cases")}</a><span aria-hidden="true">›</span><span aria-current="page" class="nocase" lang="${esc(l)}">${esc(humanize(c.metadata.topic))}</span></nav>
@@ -228,6 +228,7 @@ function detailPage(c, i) {
       <section><h2 class="kicker">${biE("Student profile")}</h2>${profile}</section>
       <section><h2 class="kicker">${biE("Capability focus")}</h2>${tags.length ? `<ul class="cd-caps">${tags.map((t) => `<li>${tax(t)}</li>`).join(" ")}</ul>` : `<p>${bi(...NS.map(esc))}</p>`}</section>
       <section><h2 class="kicker">${biE("Case notes")}</h2>${biPE("p", "", "This case is an authored, structured scenario from the public Teachometry development set. It is not a real classroom record.")}</section>
+      <section class="cd-cite"><h2 class="kicker">${bi("Cite this case", "引用本案例")}</h2><p id="cite-text">${bi(esc(`TutorEval public case ${c.id}, dataset ${cases.datasetId}@${cases.datasetVersion}. Teachometry. https://teachometry.com/data/cases/${c.id}/`), esc(`TutorEval 公开案例 ${c.id}，数据集 ${cases.datasetId}@${cases.datasetVersion}。Teachometry。https://teachometry.com/zh-cn/data/cases/${c.id}/`))}</p><button type="button" class="cite-copy" data-copy-from="cite-text"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></section>
     </aside>
     <section class="cd-boundary" aria-labelledby="boundary-title">
       <div><h2 id="boundary-title" class="cd-h2">${biE("Public boundary")}</h2>${biPE("p", "", "To ensure a fair and transparent benchmark, only tutor-visible information is publicly released.")}</div>
@@ -242,7 +243,7 @@ function detailPage(c, i) {
   </nav>
 </main>`;
   const title = `${humanize(c.metadata.topic)} — Teachometry`;
-  return frame({ prefix: "../../../", title, titleZh: title, description: F.formatCaseDescription(c.id, ti.learningObjective, "en"), body, current: "cases", css: ["journal.css", "cases.css"] });
+  return frame({ prefix: "../../../", title, titleZh: title, description: F.formatCaseDescription(ti.learningObjective, "en", loc(c)), body, current: "cases", css: ["journal.css", "cases.css"] });
 }
 
 // ---------------------------------------------------------------- the evidence matrix
@@ -255,9 +256,11 @@ function heatmapPage() {
     [String(benchmark.dataset.caseCount), "Public cases", null],
     [String(dims.length), "Evaluation dimensions", null],
   ];
-  const statNote = (i, n) => (n ? biE(n) : i === 2 ? bi(`${esc(benchmark.dataset.id)} dataset`, `${esc(benchmark.dataset.id)} ${esc(Zor("dataset", "数据集"))}`) : bi(esc(dims.map(humanize).join(" · ")), esc(dims.map((d) => Z(humanize(d))).join(" · "))));
+  const statNote = (i, n) => (n ? biE(n) : i === 2 ? bi(`<span class="nocase">${esc(benchmark.dataset.id)}</span> dataset`, `<span class="nocase">${esc(benchmark.dataset.id)}</span> ${esc(Zor("dataset", "数据集"))}`) : bi(esc(dims.map(humanize).join(" · ")), esc(dims.map((d) => Z(humanize(d))).join(" · "))));
   const visible = ALL.slice(0, 5), remaining = Math.max(0, benchmark.dataset.caseCount - visible.length);
   const cells = Array.from({ length: dims.length }, () => "<i></i>").join("");
+  // the notice usually says what the heading above it already says; then it is not repeated
+  const sameNotice = trials.notice.trim() === "No public model trials available yet.";
   const body = `<main id="main">
   <header class="essay-head hm-head">
     <div class="wrap">
@@ -277,9 +280,9 @@ function heatmapPage() {
   <div class="wrap hm-body">
     <section id="matrix" aria-labelledby="matrix-title">
       <p class="kicker">${biE("Case × model-run structure")}</p>
-      <h2 id="matrix-title" class="jx-h2">${biE("A reserved observatory for public evidence.")}</h2>
+      <h2 id="matrix-title" class="jx-h2">${biE("A reserved Observatory for public evidence.")}</h2>
       ${biPE("p", "jx-p", "Rows are real public cases. Columns are reserved for versioned model runs; each future populated cell will trace to a public trial detail record.")}
-      <aside class="callout boundary hm-empty"><h3>${biE("No public model trials available yet.")}</h3>${biPE("p", "", `${L.publicUiCopy(trials.notice, "en")} The matrix layout, dimensions, and case structure are defined and ready.`, `${L.publicUiCopy(trials.notice, "zh-CN")} ${L.publicUiCopy("The matrix layout, dimensions, and case structure are defined and ready.", "zh-CN")}`)}</aside>
+      <aside class="callout boundary hm-empty"><h3>${biE("No public model trials available yet.")}</h3>${biPE("p", "", `${sameNotice ? "" : `${L.publicUiCopy(trials.notice, "en")} `}The matrix layout, dimensions, and case structure are defined and ready.`, `${sameNotice ? "" : `${L.publicUiCopy(trials.notice, "zh-CN")} `}${L.publicUiCopy("The matrix layout, dimensions, and case structure are defined and ready.", "zh-CN")}`)}</aside>
       <div class="tbl-wrap hm-wrap" tabindex="0" aria-label="Scrollable evidence matrix">
         <table class="hm-matrix">
           <caption>${biE("Case identity rows and versioned public model-run columns")}</caption>
@@ -309,7 +312,7 @@ function heatmapPage() {
   <section class="wrap jx-close">
     <p class="kicker">${biE("Public evidence, clearly bounded")}</p>
     <h2 class="jx-h2">${biE("From data to deeper understanding.")}</h2>
-    ${biPE("p", "jx-p", "Explore the public cases and methodology while the evidence matrix remains intentionally unpopulated.")}
+    ${biPE("p", "jx-p", "Explore the public cases and methodology while the Evidence Matrix remains intentionally unpopulated.")}
     <p class="jx-links"><a href="../cases/index.html">${biE("Explore the cases")}</a><a href="../../methodology/index.html">${biE("Read the methodology")}</a></p>
   </section>
 </main>`;
@@ -318,7 +321,7 @@ function heatmapPage() {
 
 // ---------------------------------------------------------------- the benchmark overview (/data/)
 // the live zh site leaves these few labels in English; our own zh fills the gap
-const ZH_GAP = { Subjects: "学科", Capabilities: "能力", Heatmap: "热图", "Open data": "开放数据", "Research-oriented": "面向研究", "Community-driven": "社区驱动", "Disclosure policies": "披露政策" };
+const ZH_GAP = { Subjects: "学科", Capabilities: "能力", Heatmap: "热图", "Disclosure policies": "披露政策" };
 const share = (n, total) => (total === 0 ? 0 : Math.round((n / total) * 100));
 const sorted = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "en"));
 const valueLabel = (v) => (v === "en" ? "English" : v === "zh-CN" ? "简体中文" : null);
@@ -354,8 +357,7 @@ function benchmarkPage() {
         <p class="essay-meta kicker"><span class="issue">${biE("The Teachometry benchmark")}</span><span class="rule" aria-hidden="true"></span><span class="nocase">${esc(`${c.datasetId}@${c.datasetVersion}`)}</span></p>
         <h1 class="essay-title">${bi("The benchmark,<br>made <em>observable.</em>", `${esc(Z("The benchmark,"))}${esc(Z("made"))}<br><em>${esc(Z("observable."))}</em>`)}</h1>
         ${biPE("p", "essay-dek", "Teachometry turns complex tutoring behavior into a structured, transparent benchmark. Explore authored cases, rubrics, and evaluation structure to understand how AI tutors diagnose, guide, adapt, and support learners in realistic scenarios.")}
-        <p class="cx-actions"><a class="cta cta-ink" href="cases/index.html">${biE("Browse Cases")} ${ARROW}</a><a class="cta cta-line" href="../methodology/index.html">${biE("Read the Methodology")}</a></p>
-        <p class="bx-tags kicker">${["Open data", "Research-oriented", "Community-driven"].map((t) => `<span>${bi(esc(t), esc(Zor(t, ZH_GAP[t])))}</span>`).join("")}</p>
+        <p class="cx-actions"><a class="cta cta-ink" href="cases/index.html">${biE("Browse cases", Z("Browse Cases"))} ${ARROW}</a><a class="cta cta-line" href="../methodology/index.html">${biE("Read the methodology", Z("Read the Methodology"))}</a></p>
       </div>
       <aside class="bx-snap" aria-labelledby="snapshot-title">
         <p class="bx-snap-head kicker"><span id="snapshot-title">${biE("Dataset snapshot")}</span><span>${biE("Public development set")}</span></p>
@@ -415,11 +417,11 @@ const MATRIX_COVER = {
   file: "seedtray.webp",
   alt: ["A 48-cell seed tray on a galvanised greenhouse bench. Every cell is sown and nothing has come up yet; white plant labels carry public case IDs such as history-source-bias-001 and language-verb-check-001.",
     "温室镀锌台面上的 48 格育苗盘。每一格都已播种，还没有出苗；白色插牌上写着公开案例编号，如 history-source-bias-001 和 language-verb-check-001。"],
-  cap: ["Sown and labelled. Nothing up yet.", "已播种，已插牌，尚未出苗。"],
+  cap: ["Sown and labeled. Nothing up yet.", "已播种，已插牌，尚未出苗。"],
 };
 const COVER = {
   file: "catalogue.webp",
-  alt: ["An oak card-catalogue drawer pulled out of its cabinet in low morning light. One index card stands above the others, typed with the public case fraction-misconception-001.", "橡木卡片目录抽屉从柜中拉出，清晨的低角度光。一张索引卡高出其余，打着公开案例 fraction-misconception-001。"],
+  alt: ["An oak card-catalog drawer pulled out of its cabinet in low morning light. One index card stands above the others, typed with the public case fraction-misconception-001.", "橡木卡片目录抽屉从柜中拉出，清晨的低角度光。一张索引卡高出其余，打着公开案例 fraction-misconception-001。"],
   cap: ["Forty-eight cards, one drawer.", "四十八张卡，一个抽屉。"],
 };
 const out = (rel, html) => { const f = join(PROTO, rel); mkdirSync(join(f, ".."), { recursive: true }); writeFileSync(f, html); };

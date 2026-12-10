@@ -25,13 +25,28 @@ export interface SpectrumSiteOptions {
 const ZH_PREFIX = "zh-cn/";
 const NOT_FOUND = "404.html";
 /** The model detail template has its own folder in the redesign; the public URL stays /models/[modelId]/. */
-const PAGE_ALIASES: Readonly<Record<string, readonly string[]>> = {
-  "models/profile/index.html": ["models/profile/index.html", "models/[modelId]/index.html"],
-};
+const PAGE_ALIASES: Readonly<Record<string, readonly string[]>> = {};
 /** Existing routes without a page of their own in the redesign: they send the reader to the closest page. */
-const REDIRECTS: Readonly<Record<string, string>> = {
-  "data/trials/[trialId]/index.html": "data/trials/index.html",
-};
+const REDIRECTS: Readonly<Record<string, string>> = {};
+/**
+ * The old site's placeholder routes (/models/[modelId]/, /data/trials/[trialId]/) were templates, not
+ * pages: the redesign does not publish them. The model profile template borrows their metadata with
+ * its own title and description.
+ */
+const isPlaceholderRoute = (path: string): boolean => path.includes("[");
+const PROFILE_COPY = {
+  en: { title: "Model profile contract — Teachometry", description: "The contract a public model profile will follow: model identity, benchmark context and traceable evidence for every result. No public profiles yet." },
+  zh: { title: "模型档案契约 — Teachometry", description: "公开模型档案将遵循的契约：每个结果的模型身份、基准语境与可追溯证据。目前还没有公开档案。" },
+} as const;
+function withOwnCopy(head: string, copy: { readonly title: string; readonly description: string }): string {
+  const title = escapeAttribute(copy.title).replaceAll("<", "&lt;");
+  const description = escapeAttribute(copy.description);
+  return head
+    .replace(/<title>[^<]*<\/title>/u, `<title>${title}</title>`)
+    .replace(/<meta (property="og:title"|name="twitter:title") content="[^"]*">/gu, (_tag, key: string) => `<meta ${key} content="${title}">`)
+    .replace(/<meta (name="description"|property="og:description"|name="twitter:description") content="[^"]*">/gu, (_tag, key: string) => `<meta ${key} content="${description}">`)
+    .replaceAll("models/[modelId]/", "models/profile/");
+}
 
 export function isSpectrumSiteFile(relativePath: string): boolean {
   const [top] = relativePath.split("/");
@@ -316,6 +331,22 @@ export function withAlternateLocale(head: string): string {
     `${tag}\n<meta property="og:locale:alternate" content="${locale === "en_US" ? "zh_CN" : "en_US"}">`);
 }
 
+/**
+ * A page whose main text is in the other language (a Chinese case shown on the English site, or the
+ * reverse) is shared as what it is: its preview speaks the case's language and shows that language's
+ * card. Such a page marks its <main> with data-content-lang.
+ */
+export function contentLanguage(html: string): "en" | "zh" | undefined {
+  const lang = /<main id="main" data-content-lang="([^"]+)"/u.exec(html)?.[1];
+  return lang === undefined ? undefined : lang.toLowerCase().startsWith("zh") ? "zh" : "en";
+}
+export function withContentLocale(head: string, language: "en" | "zh"): string {
+  const [own, other] = language === "zh" ? ["zh_CN", "en_US"] : ["en_US", "zh_CN"];
+  return head
+    .replace(/<meta property="og:locale" content="(en_US|zh_CN)">/u, `<meta property="og:locale" content="${own}">`)
+    .replace(/<meta property="og:locale:alternate" content="(en_US|zh_CN)">/u, `<meta property="og:locale:alternate" content="${other}">`);
+}
+
 function legacyHead(html: string, key: string): string {
   const start = html.indexOf("<title>");
   const end = html.indexOf('<link rel="icon"');
@@ -325,7 +356,26 @@ function legacyHead(html: string, key: string): string {
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
+    .map((line) => line
+      .replace(/^<title>([^<]*)<\/title>$/u, (_line, title: string) => `<title>${fitTitleHtml(title)}</title>`)
+      .replace(/^(<meta (?:property="og:title"|name="twitter:title") content=")([^"]*)(">)$/u, (_line, before: string, title: string, after: string) => `${before}${fitTitleHtml(title)}${after}`))
     .join("\n");
+}
+
+/** About how much of a title a search result shows before it cuts it off. */
+export const TITLE_MAX = 65;
+const SITE_SUFFIX = /\s+[—·-]\s+Teachometry(?: Archive| Blog| 档案馆| 博客)?$/u;
+/**
+ * A page title past TITLE_MAX characters drops the site's name after the dash, so the page's own
+ * title is read whole ("RESEARCH-005: Reuse Math-Verify before rebuilding a parser"); shorter titles
+ * keep it.
+ */
+export function fitTitle(title: string): string {
+  return title.length > TITLE_MAX && SITE_SUFFIX.test(title) ? title.replace(SITE_SUFFIX, "") : title;
+}
+function fitTitleHtml(escaped: string): string {
+  const text = escaped.replace(/&(amp|lt|gt|quot|#39|apos);/gu, (_entity, name: string) => ENTITIES[name] ?? "");
+  return fitTitle(text) === text ? escaped : escaped.replace(SITE_SUFFIX, "");
 }
 
 const escapeAttribute = (value: string): string => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
@@ -334,14 +384,44 @@ const escapeAttribute = (value: string): string => value.replaceAll("&", "&amp;"
 interface ShareCard {
   readonly id: string;
   readonly routes: readonly string[];
-  /** what the card shows; a "plate" is one cover render, such as an essay's */
+  /** the page the card's headline is read from */
+  readonly source?: string;
+  /** what the card shows; a "plate" is one cover render, such as an essay's, a "postcard" an Archive record's card */
   readonly art?: { readonly kind: string; readonly file?: string };
 }
 
 /** The cover render a card is made from, when it shows a single one (an essay's cover, for example). */
 export function shareCardCover(cards: readonly ShareCard[], id: string): string | undefined {
   const art = cards.find((card) => card.id === id)?.art;
-  return art?.kind === "plate" ? art.file : undefined;
+  return art?.kind === "plate" || art?.kind === "postcard" ? art.file : undefined;
+}
+
+/** What a card's picture shows, when its page gives no words for it. */
+const CARD_ART: Readonly<Record<string, readonly [string, string]>> = {
+  disc: ["a kaleidoscope disc of colored glass", "一面彩色玻璃万花筒圆盘"],
+  grid: ["four cover pictures from the essays", "四张札记封面图"],
+  contents: ["the table of contents set in type", "排印出来的目录"],
+  postcard: ["a postcard printed with a drill core", "一张印着岩芯的明信片"],
+  plate: ["the section's cover picture", "这一栏目的封面图"],
+};
+
+/**
+ * A preview card's text alternative: what the card shows (its headline beside its picture), not the
+ * page title again. The headline is read from the card's page in each language, and the picture's
+ * words from that page's own image of it when it has one.
+ */
+export function shareCardAlt(card: ShareCard & { readonly source?: string }, sourceHtml: string | undefined, zh: boolean): string | undefined {
+  if (sourceHtml === undefined) return undefined;
+  const h1 = /<h1\b[^>]*>([\s\S]*?)<\/h1>/u.exec(sourceHtml)?.[1];
+  if (h1 === undefined) return undefined;
+  const own = new RegExp(`<span class="${zh ? "zh" : "en"}"[^>]*>([\\s\\S]*?)</span>(?=\\s*<span class="${zh ? "en" : "zh"}"|\\s*$)`, "u").exec(h1)?.[1];
+  const headline = plainText(own ?? h1).replace(/\s+/gu, " ").trim();
+  const file = card.art?.file;
+  const image = file === undefined ? undefined : new RegExp(`<img\\b[^>]*src="[^"]*${file.slice(file.lastIndexOf("/") + 1).replaceAll(".", "\\.")}"[^>]*>`, "u").exec(sourceHtml)?.[0];
+  const words = image === undefined ? undefined : (new RegExp(`data-alt-${zh ? "zh" : "en"}="([^"]*)"`, "u").exec(image)?.[1] ?? /\salt="([^"]+)"/u.exec(image)?.[1]);
+  const fallback = CARD_ART[card.art?.kind ?? "plate"] ?? CARD_ART.plate;
+  const picture = words === undefined || words === "" ? (zh ? fallback?.[1] : fallback?.[0]) ?? "" : plainText(words).replace(/\s+/gu, " ").trim();
+  return zh ? `Teachometry 分享卡：“${headline}”，旁边是${picture.replace(/。$/u, "")}。` : `Teachometry card: “${headline}” beside ${picture.charAt(0).toLowerCase()}${picture.slice(1).replace(/\.$/u, "")}.`;
 }
 
 export function shareCardFor(cards: readonly ShareCard[], englishOutput: string): string {
@@ -364,13 +444,13 @@ export function shareCardFor(cards: readonly ShareCard[], englishOutput: string)
  * Preview images need an absolute address, so a build without a site URL (no og:url) leaves the
  * metadata as it is.
  */
-export function withShareImage(head: string, image: string, basePath: string, cover?: string): string {
+export function withShareImage(head: string, image: string, basePath: string, cover?: string, alt?: string): string {
   const pageUrl = /<meta property="og:url" content="([^"]+)">/u.exec(head)?.[1];
   if (pageUrl === undefined) return head;
   const origin = new URL(pageUrl).origin;
   const src = `${origin}${basePath}/${image}`;
   const postingImages = cover === undefined ? [src] : [src, `${origin}${basePath}/${cover}`];
-  const title = /<meta property="og:title" content="([^"]*)">/u.exec(head)?.[1] ?? "Teachometry";
+  const title = alt === undefined ? /<meta property="og:title" content="([^"]*)">/u.exec(head)?.[1] ?? "Teachometry" : escapeAttribute(alt).replaceAll("<", "&lt;");
   const tags = [
     `<meta property="og:image" content="${escapeAttribute(src)}">`,
     '<meta property="og:image:type" content="image/jpeg">',
@@ -400,7 +480,7 @@ const JSON_LD_CLOSE = "</script>";
 function withPostingImage(line: string, images: readonly string[]): string {
   if (!line.startsWith(JSON_LD_OPEN) || !line.endsWith(JSON_LD_CLOSE)) return line;
   const data = JSON.parse(line.slice(JSON_LD_OPEN.length, -JSON_LD_CLOSE.length)) as Record<string, unknown>;
-  if (data["@type"] !== "BlogPosting") return line;
+  if (data["@type"] !== "BlogPosting" && data["@type"] !== "Article" && data["@type"] !== "CreativeWork") return line;
   const json = JSON.stringify({ ...data, image: images.length === 1 ? images[0] : images }).replaceAll("<", "\\u003c");
   return `${JSON_LD_OPEN}${json}${JSON_LD_CLOSE}`;
 }
@@ -415,7 +495,8 @@ export interface SearchRecord {
   readonly t: string;
   readonly s: string;
   readonly d: string;
-  readonly h: readonly string[];
+  /** Headings: the text, or [text, id] when the heading can be linked to. */
+  readonly h: readonly (string | readonly [string, string])[];
   readonly x: string;
 }
 export const SEARCH_FILE = (language: "en" | "zh"): string => `search-${language}.json`;
@@ -477,6 +558,9 @@ export function searchRecord(html: string, output: string): SearchRecord | undef
   if (/<meta name="robots" content="[^"]*noindex/u.test(html)) return undefined;
   const zh = output.startsWith(ZH_PREFIX);
   const route = cleanPage(zh ? output.slice(ZH_PREFIX.length) : output);
+  // a case page is listed in its own language only (the copies under the other language's shell stay out)
+  const caseRoute = /^data\/cases\/([^/]+)\/$/u.exec(route);
+  if (caseRoute !== null && /-zh-cn$/iu.test(caseRoute[1] ?? "") !== zh) return undefined;
   const section = SEARCH_SECTIONS.find(([pattern]) => pattern.test(route));
   const main = dropNonText(/<main\b[^>]*>([\s\S]*?)<\/main>/u.exec(html)?.[1] ?? "");
   const title = plainText(/<title>([\s\S]*?)<\/title>/u.exec(html)?.[1] ?? "").replace(/\s+—\s+Teachometry$/u, "");
@@ -485,7 +569,15 @@ export function searchRecord(html: string, output: string): SearchRecord | undef
     t: title,
     s: section === undefined ? "Teachometry" : zh ? section[2] : section[1],
     d: plainText(/<meta name="description" content="([^"]*)"/u.exec(html)?.[1] ?? ""),
-    h: [...main.matchAll(/<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/giu)].map((match) => plainText(match[2] ?? "")).filter((text) => text.length > 0).slice(0, 30),
+    h: [...main.matchAll(/<h([1-3])\b([^>]*)>([\s\S]*?)<\/h\1>/giu)]
+      .map((match): string | readonly [string, string] => {
+        const text = plainText(match[3] ?? "");
+        // a section heading (h2, h3) with an id can be linked to; the page title needs no anchor
+        const id = match[1] === "1" ? undefined : /\bid="([^"]+)"/u.exec(match[2] ?? "")?.[1];
+        return id === undefined ? text : [text, id];
+      })
+      .filter((heading) => (typeof heading === "string" ? heading : heading[0]).length > 0)
+      .slice(0, 30),
     x: plainText(main).slice(0, SEARCH_TEXT_MAX),
   };
 }
@@ -511,7 +603,11 @@ function renderPage(html: string, context: PageContext, head: string): string {
   // the 404 page answers in either language at one address, so it keeps both
   const body = context.absolute ? html : keepLanguage(html, language, context.source);
   const page = rewriteUrls(
-    body.replace(/<html lang="en" data-lang="en">/u, root).replace(metadata, () => withAlternateLocale(head)),
+    body
+      .replace(/<html lang="en" data-lang="en">/u, root)
+      .replace(metadata, () => withAlternateLocale(head))
+      // a light magazine: browsers that darken pages on their own leave it as designed
+      .replace(/<meta charset="utf-8">(?!\s*<meta name="color-scheme")/u, '<meta charset="utf-8">\n<meta name="color-scheme" content="only light">'),
     context,
   );
   if (context.absolute) return page;
@@ -536,14 +632,14 @@ export function curlApostrophes(html: string): string {
     text === undefined ? match : text.replace(/(\p{L})(?:'|&#39;|&#x27;|&apos;)(?=\p{L})/gu, "$1\u2019"));
 }
 
-function redirectPage(target: string, output: string, zh: boolean): string {
+function redirectPage(target: string, output: string, zh: boolean, canonical?: string): string {
   const relative = posix.relative(posix.dirname(output), cleanPage(target));
   const href = relative === "" ? "./" : target.endsWith("index.html") ? `${relative}/` : relative;
   return `<!doctype html>
 <html lang="${zh ? "zh-CN" : "en"}">
 <head>
 <meta charset="utf-8">
-<meta name="robots" content="noindex,follow">
+<meta name="robots" content="noindex,follow">${canonical === undefined ? "" : `\n<link rel="canonical" href="${escapeAttribute(canonical)}">`}
 <meta http-equiv="refresh" content="0; url=${escapeAttribute(href)}">
 <title>Teachometry</title>
 </head>
@@ -594,6 +690,15 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
     feeds.set(zh, `<link rel="alternate" type="application/rss+xml" title="${escapeAttribute(feed.title)}" href="${escapeAttribute(feed.url)}">`);
   }
 
+  const cardAlts = new Map<string, string>();
+  for (const card of cards) {
+    const sourceHtml = card.source === undefined ? undefined : await readFile(join(prototypeRoot, card.source), "utf8").catch(() => undefined);
+    for (const language of ["en", "zh"] as const) {
+      const alt = shareCardAlt(card, sourceHtml, language === "zh");
+      if (alt !== undefined) cardAlts.set(`${card.id}-${language}`, alt);
+    }
+  }
+
   const search: Record<"en" | "zh", SearchRecord[]> = { en: [], zh: [] };
   for (const source of pages) {
     const html = await readFile(join(prototypeRoot, source), "utf8");
@@ -607,7 +712,10 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
         if (legacy === undefined) throw new Error(`Spectrum page ${output} has no existing page to take metadata from.`);
         const context: PageContext = { source, output, zh, absolute: source === NOT_FOUND, pages, basePath };
         const card = shareCardFor(cards, zh ? counterpart(output) : output);
-        const shared = withShareImage(legacyHead(legacy, legacyKey), `assets/share/${card}-${zh ? "zh" : "en"}.jpg`, basePath, shareCardCover(cards, card));
+        const content = contentLanguage(html);
+        const own = target === "models/profile/index.html" ? withOwnCopy(legacyHead(legacy, legacyKey), PROFILE_COPY[zh ? "zh" : "en"]) : legacyHead(legacy, legacyKey);
+        const cardLanguage = content ?? (zh ? "zh" : "en");
+        const shared = withShareImage(content === undefined ? own : withContentLocale(own, content), `assets/share/${card}-${cardLanguage}.jpg`, basePath, shareCardCover(cards, card), cardAlts.get(`${card}-${cardLanguage}`));
         const feed = feeds.get(zh);
         const head = feed === undefined ? shared : `${shared}\n${feed}`;
         const rendered = renderPage(html, context, head);
@@ -622,16 +730,21 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
     await write(SEARCH_FILE(language), `${JSON.stringify({ language, pages: records })}\n`);
   }
 
+  // an old address names the page it now stands for, as the old essay addresses do (only when the
+  // build knows the site's address)
+  const home = /<meta property="og:url" content="([^"]+)">/u.exec(legacyPages.get("index.html") ?? "")?.[1];
+  const canonicalOf = (target: string): string | undefined => (home === undefined ? undefined : `${home.replace(/\/$/u, "")}/${cleanPage(target)}`.replace(/\/index\.html$|\/$/u, "/"));
   for (const [route, target] of Object.entries(REDIRECTS)) {
     for (const zh of [false, true]) {
       const output = zh ? `${ZH_PREFIX}${route}` : route;
-      await write(output, redirectPage(zh ? `${ZH_PREFIX}${target}` : target, output, zh));
+      const to = zh ? `${ZH_PREFIX}${target}` : target;
+      await write(output, redirectPage(to, output, zh, canonicalOf(to)));
     }
   }
   // the review preview moved to the root
-  await write("spectrum/index.html", redirectPage("index.html", "spectrum/index.html", false));
+  await write("spectrum/index.html", redirectPage("index.html", "spectrum/index.html", false, home));
 
-  const missing = [...legacyPages.keys()].filter((key) => !written.has(key));
+  const missing = [...legacyPages.keys()].filter((key) => !written.has(key) && !isPlaceholderRoute(key));
   if (missing.length > 0) throw new Error(`Spectrum site drops existing routes: ${missing.join(", ")}`);
   return written.size;
 }

@@ -23,14 +23,14 @@
 .cd-crumbs [aria-current] { color: var(--lead); }
 .cd-h2 { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(26px, 2.4vw, 34px); line-height: 1.1; margin: 0 0 8px; text-wrap: balance; }
 .hm-desc { font-family: var(--f-text); font-size: 18px; line-height: 1.6; color: var(--ink-2); max-width: 36em; margin: 18px 0 0; }
-.rs-chip { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--hair-2); font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+/* a status is written, with an ink mark like the Archive's: ● done, ◐ partly, ○ not yet (no pills) */
+.rs-st { display: inline-flex; align-items: center; gap: 8px; font-family: var(--f-ui); font-size: 13.5px; line-height: 1.3; color: var(--ink-2); white-space: nowrap; }
+.rs-st .mk { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; border: 1.25px solid currentColor; }
 .rs-step { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--hair-2); font-family: var(--f-mono); font-size: 11px; color: var(--ink-3); }
 .rs-note { margin: 14px 0 0; font-family: var(--f-ui); font-size: 13px; line-height: 1.5; color: var(--ink-3); max-width: 52em; }
 
 /* ---- results head */
 .rs-head .essay-title { font-size: clamp(44px, 6.4vw, 94px); }
-.rs-notes { display: flex; align-items: center; gap: 18px; margin: 34px 0 0; font-family: var(--f-display); font-style: italic; font-size: 19px; line-height: 1.2; color: var(--ink-2); }
-.rs-notes > span[aria-hidden] { width: 40px; height: 1px; background: var(--lead-line); }
 
 /* the status band: the one plain sentence the page exists to say */
 .rs-band { border-block: 1px solid var(--ink); background: linear-gradient(90deg, rgba(155, 18, 48, .07), rgba(255, 255, 255, .18) 60%); }
@@ -53,11 +53,12 @@
 .rs-table-wrap { width: 100%; margin-top: 26px; border-top: 1px solid var(--ink); }
 .rs-table { width: 100%; min-width: 980px; border-collapse: collapse; font-family: var(--f-ui); font-size: 13.5px; }
 .rs-table caption { caption-side: bottom; text-align: left; padding-top: 10px; font-size: 12.5px; color: var(--ink-3); }
-.rs-table thead th { white-space: nowrap; text-align: left; vertical-align: bottom; padding: 14px 14px 10px 0; border-bottom: 1px solid var(--ink); font-family: var(--f-mono); font-weight: 500; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
-.rs-table thead th small { display: block; margin-top: 3px; letter-spacing: .04em; text-transform: none; color: var(--ink-3); }
+/* column names wrap onto two lines rather than shrink: 11 px is the smallest label on the site */
+.rs-table thead th { white-space: normal; text-wrap: balance; min-width: 5.5em; text-align: left; vertical-align: bottom; padding: 14px 14px 10px 0; border-bottom: 1px solid var(--ink); font-family: var(--f-mono); font-weight: 500; font-size: 11px; line-height: 1.35; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.rs-table thead th small { display: block; margin-top: 3px; font-size: 11px; white-space: nowrap; letter-spacing: .04em; text-transform: none; color: var(--ink-3); }
 .rs-table thead th[data-schema-field="overallTutorCapabilityScore"] { color: var(--lead); }
 .rs-table .rs-model { width: 18%; }
-.rs-ghost td { padding: 14px 14px 14px 0; border-bottom: 1px dashed var(--hair-2); font-family: var(--f-display); font-size: 22px; color: var(--ink-3); opacity: .7; }
+.rs-ghost td { padding: 14px 14px 14px 0; border-bottom: 1px dashed var(--hair-2); font-family: var(--f-display); font-size: 22px; color: var(--ink-3); opacity: .7; font-variant-numeric: lining-nums tabular-nums; }
 .rs-empty { padding: 26px 0 22px; display: grid; gap: 6px; max-width: 46em; }
 .rs-empty b { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(22px, 2vw, 28px); line-height: 1.2; color: var(--ink); }
 .rs-empty p { margin: 0; font-family: var(--f-text); font-size: 16px; line-height: 1.55; color: var(--ink-2); }
@@ -69,11 +70,11 @@
 .rs-ready > li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 16px 0; border-bottom: 1px solid var(--hair); }
 .rs-ready b { display: block; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: 21px; line-height: 1.2; color: var(--ink); }
 .rs-ready p { margin: 4px 0 0; font-family: var(--f-ui); font-size: 13.5px; line-height: 1.5; color: var(--ink-3); }
-.rs-ok .rs-step { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.rs-ok .rs-chip { border-color: var(--ink); color: var(--ink); }
-.rs-part .rs-step { border-color: var(--ink); color: var(--ink); background: linear-gradient(90deg, var(--ink) 50%, transparent 50%); }
-.rs-part .rs-step { color: transparent; }
-.rs-wait .rs-chip { border-color: var(--lead-line); color: var(--lead); }
+.rs-ok .rs-st { color: var(--ink); }
+.rs-ok .rs-st .mk { background: currentColor; }
+.rs-part .rs-st { color: var(--ink); }
+.rs-part .rs-st .mk { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.rs-wait .rs-st { color: var(--ink-3); }
 
 /* how to read: a numbered card on the right */
 .rs-guide { padding: 24px 26px 18px; border-radius: 3px; background: var(--card); border: 1px solid rgba(14, 15, 20, .1); box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 26px 44px -34px rgba(14, 15, 20, .55); }
@@ -96,7 +97,7 @@
 .rs-scores > div + div { border-left: 1px solid var(--hair); }
 .rs-scores dt { display: grid; gap: 6px; justify-items: start; font-family: var(--f-ui); font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; hyphens: auto; }
 .rs-scores dt img { width: 26px; height: 26px; filter: drop-shadow(0 4px 5px rgba(14, 15, 20, .2)); }
-.rs-scores dd { margin: 0; font-family: var(--f-display); font-size: 34px; line-height: 1; color: var(--ink-3); }
+.rs-scores dd { margin: 0; font-family: var(--f-display); font-size: 34px; line-height: 1; color: var(--ink-3); font-variant-numeric: lining-nums tabular-nums; }
 .rs-overall { background: rgba(155, 18, 48, .06); padding-left: 0 !important; }
 .rs-overall dt { color: var(--lead); padding-left: 12px; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
 .rs-overall dd { padding-left: 12px; font-size: 48px; color: var(--lead); }
@@ -110,8 +111,7 @@
 
 .rs-interp { display: grid; gap: 12px; justify-items: start; padding-top: 4px; }
 .rs-interp > * { margin: 0; }
-.rs-interp > p:not(.kicker):not(.rs-quote) { font-family: var(--f-text); font-size: 17px; line-height: 1.6; color: var(--ink-2); }
-.rs-quote { margin-top: 18px !important; font-family: var(--f-display); font-style: italic; font-size: clamp(30px, 3vw, 44px); line-height: 1.05; color: var(--lead-deep); }
+.rs-interp > p:not(.kicker) { font-family: var(--f-text); font-size: 17px; line-height: 1.6; color: var(--ink-2); }
 .rs-close { margin-top: clamp(48px, 6vw, 88px); }
 .rs-close .jx-h2 em, .md-head .essay-title em { color: var(--lead-deep); }
 
@@ -164,8 +164,11 @@
 .md-status > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--hair); }
 .md-status dt { font-family: var(--f-ui); font-size: 14px; color: var(--ink); }
 .md-status dd { margin: 0; display: grid; gap: 2px; }
-.md-status dd b { font-family: var(--f-mono); font-weight: 500; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--lead); }
+/* written in sentence case with an ink mark (● in place, ○ not yet), as on the Results page: nothing here is an error, so no red */
+.md-status dd b { display: inline-flex; align-items: center; gap: 8px; font-family: var(--f-ui); font-weight: 500; font-size: 14px; color: var(--ink-3); }
+.md-status dd b::before { content: ""; flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; border: 1.25px solid currentColor; }
 .md-status > div:first-child dd b { color: var(--ink); }
+.md-status > div:first-child dd b::before { background: currentColor; }
 .md-status dd small { font-family: var(--f-ui); font-size: 12.5px; line-height: 1.4; color: var(--ink-3); }
 .md-card { padding: 22px 24px; border-radius: 3px; border: 1px solid var(--lead-line); background: rgba(255, 255, 255, .3); }
 .md-card .kicker { margin: 0 0 8px; color: var(--lead); }
@@ -182,7 +185,7 @@
 .tr-stats { margin: 36px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--ink); }
 .tr-stats > div { display: grid; gap: 4px; align-content: start; padding: 18px 18px 6px 0; min-width: 0; }
 .tr-stats > div + div { padding-left: 18px; border-left: 1px solid var(--hair); }
-.tr-stats dd:not(.sub) { order: -1; margin: 0; font-family: var(--f-display); font-size: clamp(44px, 5vw, 72px); line-height: .9; color: var(--ink); }
+.tr-stats dd:not(.sub) { order: -1; margin: 0 0 6px; font-family: var(--f-display); font-size: clamp(44px, 5vw, 72px); line-height: .9; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }   /* lining figures: an old-style 5 or 7 drops onto the label */
 .tr-stats > div:last-child dd:not(.sub) { font-size: clamp(24px, 2.4vw, 34px); line-height: 1.1; color: var(--lead); }
 .tr-stats dt { font-family: var(--f-ui); font-size: 14px; color: var(--ink); }
 .tr-stats dd.sub { margin: 0; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); line-height: 1.5; }
@@ -232,13 +235,12 @@
   .rs-overall { padding-left: 0; }
   .rs-panels, .md-context, .tr-fams { grid-template-columns: 1fr; }
   .rs-ready > li { grid-template-columns: 26px minmax(0, 1fr); }
-  .rs-ready .rs-chip { grid-column: 2; justify-self: start; }
+  .rs-ready .rs-st { grid-column: 2; justify-self: start; }
   .md-status > div { grid-template-columns: 1fr; gap: 4px; }
   .tr-chain { grid-template-columns: 1fr 1fr; }
   .tr-chain li:nth-child(odd) { padding-left: 0; border-left: 0; }
   .tr-chain li:nth-child(odd)::before { display: none; }
   .tr-chain li:nth-child(5) { padding-left: 0; }
-  .rs-notes { font-size: 17px; }
 }
 
 /* ---- 简体中文 */
@@ -250,10 +252,10 @@
 :root[data-lang="zh"] .rs-empty b, :root[data-lang="zh"] .md-empty h3, :root[data-lang="zh"] .md-trials h3 { font-size: 20px; line-height: 1.4; }
 :root[data-lang="zh"] .rs-contract h3, :root[data-lang="zh"] .md-contract h3 { font-size: 20px; }
 :root[data-lang="zh"] .cd-h2 { font-size: clamp(22px, 2vw, 28px); line-height: 1.4; }
-:root[data-lang="zh"] .rs-notes, :root[data-lang="zh"] .rs-principle, :root[data-lang="zh"] .rs-quote, :root[data-lang="zh"] .md-motto, :root[data-lang="zh"] .tr-motto { font-style: normal; line-height: 1.45; }
-:root[data-lang="zh"] .rs-quote, :root[data-lang="zh"] .md-motto { font-size: clamp(24px, 2.4vw, 34px); }
+:root[data-lang="zh"] .rs-principle, :root[data-lang="zh"] .md-motto, :root[data-lang="zh"] .tr-motto { font-style: normal; line-height: 1.45; }
+:root[data-lang="zh"] .md-motto { font-size: clamp(24px, 2.4vw, 34px); }
 :root[data-lang="zh"] .md-card p:not(.kicker) { font-size: 19px; line-height: 1.5; }
-:root[data-lang="zh"] .rs-empty p, :root[data-lang="zh"] .rs-guide li > span, :root[data-lang="zh"] .md-empty p:not(.kicker), :root[data-lang="zh"] .md-checks li, :root[data-lang="zh"] .rs-interp > p:not(.kicker):not(.rs-quote) { line-height: 1.8; }
+:root[data-lang="zh"] .rs-empty p, :root[data-lang="zh"] .rs-guide li > span, :root[data-lang="zh"] .md-empty p:not(.kicker), :root[data-lang="zh"] .md-checks li, :root[data-lang="zh"] .rs-interp > p:not(.kicker) { line-height: 1.8; }
 
 /* hit areas (spectrum.css): at least 24px, nothing moves */
 .tr-tabs a { padding-block: 5px; margin-block: -5px; }
@@ -261,5 +263,5 @@
 
 /* phones: no small label under 11px (the desktop sizes stay as they are) */
 @media (max-width: 640px) {
-  .rs-chip, .rs-table thead th, .rs-swipe, .rs-overall dt, .md-tools-note, .tr-stats dd.sub, .tr-chain small { font-size: 11px; }
+  .rs-table thead th, .rs-swipe, .rs-overall dt, .md-tools-note, .tr-stats dd.sub, .tr-chain small { font-size: 11px; }
 }

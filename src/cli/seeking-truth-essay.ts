@@ -14,7 +14,7 @@ export const SEEKING_TRUTH_ESSAY = {
     "title": "Are We Seeking Truth, or Trying to Prove Ourselves Right?",
     "dek": "Is being contradicted a chance to learn something, or a contest we have to win?",
     "description": "Why can an AI breakthrough always be dismissed? The argument over a proof of the Riemann Hypothesis, moving the goalposts, motivated reasoning and the argumentative theory of reasoning, on the difference between rational doubt and refusing evidence, and how AI could be a thinking partner rather than an echo chamber.",
-    "boundary": "This is an opinion essay, not a TutorBench result. Its account of the Riemann Hypothesis proof is as of 28 November 2026, while mathematical review is still under way. Motivated reasoning and the argumentative theory are offered as possible explanations, not as a judgement of any commenter’s state of mind.",
+    "boundary": "This is an opinion essay, not a TutorBench result. Its account of the Riemann Hypothesis proof is as of 28 November 2026, while mathematical review is still under way. Motivated reasoning and the argumentative theory are offered as possible explanations, not as a judgment of any commenter’s state of mind.",
     "intro": [
       "I have never been one to argue in comment sections, and I still rarely do.",
       "I have noticed that in many discussions, when one person tries to refute another, the other person seldom reconsiders their view. Instead they look for more reasons to refute back.",
@@ -26,7 +26,7 @@ export const SEEKING_TRUTH_ESSAY = {
         "heading": "Why can an AI breakthrough always be dismissed?",
         "paragraphs": [
           "On 20 November 2026, Levent Alpöge, a mathematician at Anthropic, announced a proof of the Riemann Hypothesis that he said he had found working with Claude [1]. He released it not as a paper but as a formal proof in the Lean proof assistant, a library of about 17 million lines that also covers the Generalized Riemann Hypothesis for Dirichlet L-functions. The next day, the Lean FRO and the Mathlib Initiative issued a joint statement: the library compiles, the theorem it proves is exactly Mathlib’s statement of the Riemann Hypothesis, and the proof has been accepted by several independent checkers [2].",
-          "Formal verification provides important evidence that the result is correct. But what it checks is a proof a machine can check; it does not mean mathematicians have already understood and reviewed the ideas in it. At the time of writing, accounts of the proof for human readers are still being written [3], and the work has not yet been through journal peer review or been formally recognised by bodies such as the Clay Mathematics Institute.",
+          "Formal verification provides important evidence that the result is correct. But what it checks is a proof a machine can check; it does not mean mathematicians have already understood and reviewed the ideas in it. At the time of writing, accounts of the proof for human readers are still being written [3], and the work has not yet been through journal peer review or been formally recognized by bodies such as the Clay Mathematics Institute.",
           "This is, without doubt, a research development worth paying attention to.",
           "In the comment sections, though, I saw some very different verdicts.",
           "Some said that even if AI can prove the Riemann Hypothesis, it means nothing, because the Riemann Hypothesis has not directly improved anyone’s life.",
@@ -56,9 +56,9 @@ export const SEEKING_TRUTH_ESSAY = {
         "heading": "What are we really judging AI by?",
         "paragraphs": [
           "If someone has cared from the start about whether AI can improve ordinary people’s lives, it is entirely reasonable for them to ask to see real results in medicine, energy or social welfare.",
-          "But if someone first denied that AI can reason, and then, once AI made a breakthrough in reasoning, kept denying its ability because the breakthrough has no direct economic value, the standard of judgement has changed.",
+          "But if someone first denied that AI can reason, and then, once AI made a breakthrough in reasoning, kept denying its ability because the breakthrough has no direct economic value, the standard of judgment has changed.",
           "This way of arguing, which keeps changing the original demand for proof so as to avoid accepting contrary evidence, is called moving the goalposts.",
-          "I think any empirical judgement about AI’s abilities should be able to answer one question:",
+          "I think any empirical judgment about AI’s abilities should be able to answer one question:",
           "What evidence, exactly, would make me change my current view?",
           "If AI’s failures can be used to prove it has no ability, while its successes can always be given new reasons for dismissal, the view can hardly ever really be tested.",
           "This is not to say we should believe everything AI companies say about themselves.",
@@ -73,7 +73,7 @@ export const SEEKING_TRUTH_ESSAY = {
           "People do not always process evidence neutrally.",
           "When people want a conclusion to be true, they may find it easier to look for reasons that support it, and hold contrary evidence to a stricter standard.",
           "This offers one possible explanation for some of the arguments about AI.",
-          "If someone’s career prospects are threatened by AI’s progress, accepting that AI has made a major breakthrough may mean not only revising a technical judgement, but facing their own worries about the future again.",
+          "If someone’s career prospects are threatened by AI’s progress, accepting that AI has made a major breakthrough may mean not only revising a technical judgment, but facing their own worries about the future again.",
           "[Hoping AI isn’t strong enough](why-technological-progress-makes-us-fear#4) may sometimes be a way of protecting a sense of security.",
           "But we cannot conclude from this that everyone who questions AI does so out of fear. Nor can a single comment tell us reliably what is going on in its author’s mind.",
           "In addition, in 2011 Hugo Mercier and Dan Sperber put forward the argumentative theory of reasoning [6].",
@@ -110,7 +110,7 @@ export const SEEKING_TRUTH_ESSAY = {
           "I keep the discussion going not because it lets me beat the AI, nor because it is sure to bring any real economic return.",
           "It is because thinking itself brings me joy.",
           "This is one of the ways in which I think AI has value.",
-          "It can not only do some intellectual tasks in place of people, but also help a person widen what they understand, meet ideas they did not know before, and test their own judgements.",
+          "It can not only do some intellectual tasks in place of people, but also help a person widen what they understand, meet ideas they did not know before, and test their own judgments.",
           "Of course, AI cannot replace all real conversation between people. The emotions, experiences and differing views between people still give discussion important value.",
           "What I hope for is that AI can give more people the chance to take part in deep exchanges of ideas.",
           "**The discussions that are truly valuable do not make us ever more sure we are right. They make us ever more able to discover that we might be wrong.**"

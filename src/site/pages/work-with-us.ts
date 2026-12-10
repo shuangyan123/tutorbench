@@ -14,7 +14,7 @@ import { renderTeachometryFooter } from "./home.js";
  */
 export const WORK_WITH_US = {
   title: "Work with us — Teachometry",
-  description: "Work with Teachometry on AI education evaluation, research and advisory, and selected engineering projects. Scope, deliverables and fees are agreed for each project.",
+  description: "Work with Teachometry on AI education evaluation, research and advisory, and selected engineering projects. Scope, deliverables and fees are agreed per project.",
   nav: "Work with us",
   hero: {
     line: "Evaluation first. Selected collaborations.",
@@ -28,7 +28,7 @@ export const WORK_WITH_US = {
     mailLabel: "Or write to",
   },
   cover: {
-    caption: "Made to measure: a paper pattern pinned to wool, a tailor’s tape laid across it, five pins in the colours of the five dimensions. An evaluation is cut to the product in front of it.",
+    caption: "Made to measure: an evaluation is cut to the product in front of it.",
     alt: "A paper pattern piece for the front of a bodice, drafted in pencil on white dot-and-cross pattern paper, lies on periwinkle wool twill. A yellow tailor’s tape measure runs from its brass end along the hem, off the paper and up in a half twist. Three glass-headed pins hold the side seam and two lie loose on the paper; the five heads are ruby, citrine, emerald, sapphire and amethyst.",
   },
   what: {

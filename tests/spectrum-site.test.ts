@@ -58,8 +58,10 @@ test("every existing page URL is still published, in English and Chinese", async
   const published = new Set(await htmlFiles(spectrum));
   const existing = (await htmlFiles(legacy)).filter((file) => !file.startsWith("spectrum/"));
   assert.ok(existing.length > 120);
-  for (const file of existing) assert.ok(published.has(file), `missing ${file}`);
-  assert.ok(published.has("zh-cn/models/[modelId]/index.html"));
+  // the old site's template routes (/models/[modelId]/, /data/trials/[trialId]/) are not pages: they are not published
+  for (const file of existing.filter((path) => !path.includes("["))) assert.ok(published.has(file), `missing ${file}`);
+  assert.deepEqual([...published].filter((file) => file.includes("[")), []);
+  assert.ok(published.has("zh-cn/models/profile/index.html"));
   assert.ok(!published.has("journal-sample.html"));
   assert.deepEqual((await htmlFiles(spectrum)).filter((file) => file.startsWith("spectrum/")), ["spectrum/index.html"]);
 });
@@ -115,7 +117,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
 
     const index = await page(`${locale}blog/index.html`);
     assert.ok(index.includes(`href="${slug}/"`), "new essay not linked on Journal index");
-    assert.ok(index.includes(locale ? "13 篇文章" : "13 essays"), "index count was not updated");
+    assert.ok(index.includes(locale ? "13 篇札记" : "13 essays"), "index count was not updated");
 
     for (const [oldSlug, section] of old) {
       const oldRoute = `${locale}blog/${oldSlug}/`;
@@ -154,8 +156,6 @@ test("public data and discovery files are unchanged by the redesign", async () =
     assert.ok(article.includes("assets/journal/piano.webp"), "cover plate");
     const index = await page(`${locale}blog/index.html`);
     assert.ok(index.indexOf(`href="${arrogance}/"`) >= 0 && index.indexOf(`href="${arrogance}/"`) < index.indexOf(`href="${slug}/"`), "essays are listed newest first");
-    const home = await page(`${locale}index.html`);
-    assert.ok(home.includes(`blog/${arrogance}/`), "essay not on the home page");
   }
 
   // "After You’ve Beaten Everyone, Then What?"
@@ -185,9 +185,6 @@ test("public data and discovery files are unchanged by the redesign", async () =
     assert.ok(article.includes(locale ? "第 7 篇札记，共 13 篇" : "Essay 7 of 13"), "essay number");
     const index = await page(`${locale}blog/index.html`);
     assert.ok(index.indexOf(`href="${winning}/"`) >= 0 && index.indexOf(`href="${winning}/"`) < index.indexOf(`href="${arrogance}/"`), "essays are listed newest first");
-    const home = await page(`${locale}index.html`);
-    assert.ok(home.includes(`blog/${winning}/`), "essay not on the home page");
-    assert.ok(home.indexOf(`blog/${winning}/`) < home.indexOf(`blog/${arrogance}/`), "the home page lists essays newest first");
   }
 
   // the three essays of 28 November 2026: routes, metadata, sources, covers, links between them, and their place first
@@ -204,7 +201,6 @@ test("public data and discovery files are unchanged by the redesign", async () =
   ];
   for (const locale of ["", "zh-cn/"]) {
     const index = await page(`${locale}blog/index.html`);
-    const home = await page(`${locale}index.html`);
     for (const essay of trio) {
       const route = `${locale}blog/${essay.slug}/`;
       assert.ok(await isFile(join(spectrum, route, "index.html")), route);
@@ -227,11 +223,10 @@ test("public data and discovery files are unchanged by the redesign", async () =
       for (const link of essay.links) assert.ok(article.includes(`<a class="xref" href="${link}"`), `${route}: link ${link}`);
       assert.ok(article.includes(`assets/journal/${essay.cover}.webp`), "cover plate");
       assert.ok(article.includes(locale ? `第 ${essay.n} 篇札记，共 13 篇` : `Essay ${essay.n} of 13`), "essay number");
-      assert.ok(home.includes(`blog/${essay.slug}/`), `${route}: not on the home page`);
     }
     const order = [learn, progress, truth, winning];
     const at = (html: string, needle: (slug: string) => string) => order.map((slug) => html.indexOf(needle(slug)));
-    for (const [where, positions] of [["Journal index", at(index, (slug) => `href="${slug}/"`)], ["home page", at(home, (slug) => `blog/${slug}/`)]] as const) {
+    for (const [where, positions] of [["Journal index", at(index, (slug) => `href="${slug}/"`)]] as const) {
       assert.ok(positions.every((position) => position >= 0), `${where}: an essay is missing`);
       assert.deepEqual(positions, [...positions].sort((a, b) => a - b), `${where}: the new essays lead, in order`);
     }
@@ -320,13 +315,20 @@ test("each page keeps its route's title, description, robots and canonical metad
   assert.match(zhHome, /<html lang="zh-CN" data-lang="zh" data-route-lang="zh" data-route-depth="0">/u);
   assert.match(zhHome, /<link rel="canonical" href="https:\/\/example\.org\/tb\/zh-cn\/">/u);
   assert.match(await page("zh-cn/data/cases/index.html"), /<html lang="zh-CN" data-lang="zh" data-route-lang="zh" data-route-depth="2">/u);
-  assert.match(await page("models/[modelId]/index.html"), /<meta name="robots" content="noindex,follow">/u);
+  // the model profile template is noindex, with its own title and description
+  const profile = await page("models/profile/index.html");
+  assert.match(profile, /<meta name="robots" content="noindex,follow">/u);
+  assert.match(profile, /<title>Model profile contract — Teachometry<\/title>/u);
+  assert.doesNotMatch(profile.slice(0, profile.indexOf("</head>")), /\[modelId\]/u);
+  assert.match(await page("zh-cn/models/profile/index.html"), /<title>模型档案契约 — Teachometry<\/title>/u);
 });
 
-test("template routes without a page of their own redirect, and the preview path points home", async () => {
-  assert.match(await page("data/trials/[trialId]/index.html"), /http-equiv="refresh" content="0; url=\.\.\/"/u);
-  assert.match(await page("zh-cn/data/trials/[trialId]/index.html"), /http-equiv="refresh" content="0; url=\.\.\/"/u);
-  assert.match(await page("spectrum/index.html"), /http-equiv="refresh" content="0; url=\.\.\/"/u);
+test("template routes are not published, and the old preview path points home and names it", async () => {
+  assert.equal(await isFile(join(spectrum, "data/trials/[trialId]/index.html")), false);
+  assert.equal(await isFile(join(spectrum, "zh-cn/models/[modelId]/index.html")), false);
+  const preview = await page("spectrum/index.html");
+  assert.match(preview, /http-equiv="refresh" content="0; url=\.\.\/"/u);
+  assert.match(preview, /<link rel="canonical" href="https:\/\/example\.org\/tb\/">/u);
 });
 
 test("every link and asset in every page resolves inside the published site", async () => {
@@ -425,6 +427,23 @@ test("the site serves its own fonts, and they cover every Chinese character on t
   assert.deepEqual(missing, [], "run: python3 website/prototypes/spectrum/tools/build-fonts.py");
 });
 
+test("the Chinese italic layer is set in Zhuque Fangsong, which has every character the site shows", async () => {
+  const fonts = await page("fonts.css");
+  const covered = await readFile(join(PROTOTYPE, "assets", "fonts", "cjk-coverage.txt"), "utf8");
+  const han = [...covered.trim()].filter((char) => /\p{Script=Han}/u.test(char));
+  assert.ok(han.length > 1000);
+  // tools/build-fonts.py stops when the italic layer shows a character the face lacks; the rest of the
+  // site's characters are in the face too, so a new emphasis never drops back to Song mid-line
+  const files = new Set(han.map((char) => fontFileFor(fonts, "Zhuque Fangsong", char.codePointAt(0) ?? 0)));
+  assert.ok(!files.has(undefined), "a Chinese character with no Zhuque Fangsong file");
+  for (const char of ["，", "。", "？", "：", "（", "）"]) assert.match(fontFileFor(fonts, "Zhuque Fangsong", char.codePointAt(0) ?? 0) ?? "", /zhuque-fangsong-base\.woff2$/u, char);
+  assert.equal(fontFileFor(fonts, "Zhuque Fangsong", "A".codePointAt(0) ?? 0), undefined, "Latin stays with the Noto face of the line");
+  const site = await readFile(join(spectrum, "spectrum.css"), "utf8");
+  assert.match(site, /html:root\[data-lang="zh"\]\s*:is\(h1,\s*h2,\s*h3,\s*\.pp-line,\s*\.md-motto\)\s*:is\(em,\s*i,\s*mark\)/u);
+  assert.match(site, /font-family:\s*"Zhuque Fangsong",\s*"Noto Serif SC"/u);
+  assert.match(site, /:root\[data-lang="zh"\]\s*\{\s*font-synthesis-style:\s*none;?\s*\}/u, "no faked slant on Chinese");
+});
+
 /** The font file fonts.css sends a character of a family to (the last rule that claims it wins). */
 function fontFileFor(fonts: string, family: string, codePoint: number): string | undefined {
   let file: string | undefined;
@@ -498,13 +517,15 @@ test("the site search indexes every page a search engine may show, in each langu
     const index = JSON.parse(await page(`search-${language}.json`)) as { language: string; pages: { u: string; t: string; s: string; d: string; h: string[]; x: string }[] };
     assert.equal(index.language, language);
     const routes = new Set(index.pages.map((entry) => entry.u));
-    assert.ok(index.pages.length > 80, `${language}: ${index.pages.length} pages`);
+    assert.ok(index.pages.length > 55, `${language}: ${index.pages.length} pages`);
     for (const entry of index.pages) {
       assert.equal(entry.u.startsWith("zh-cn/"), language === "zh", entry.u);
       assert.ok(entry.t.length > 0 && entry.x.length > 0, entry.u);
       assert.doesNotMatch(entry.t, /— Teachometry$/u, entry.u);
+      // a case is found in its own language only: the copy under the other language's pages stays out
+      if (/\/data\/cases\/[^/]+\/$/u.test(`/${entry.u}`)) assert.equal(/-zh-cn\/$/iu.test(entry.u), language === "zh", entry.u);
     }
-    for (const route of ["", "blog/", "data/cases/fraction-misconception-001/", "charter/", "archive/"]) {
+    for (const route of ["", "blog/", language === "zh" ? "data/cases/fraction-misconception-001-zh-CN/" : "data/cases/fraction-misconception-001/", "charter/", "archive/"]) {
       assert.ok(routes.has(language === "zh" ? `zh-cn/${route}` : route), `${language}: ${route}`);
     }
     assert.ok(!routes.has(language === "zh" ? "zh-cn/models/profile/" : "models/profile/"), "noindex pages stay out");
@@ -547,7 +568,11 @@ test("every page shares its own section's preview card, in its own language", as
   assert.equal(await card("methodology/index.html"), "methodology-en.jpg");
   assert.equal(await card("zh-cn/blog/why-teaching-does-not-scale/index.html"), "essay-scale-zh.jpg");
   assert.equal(await card("data/cases/fraction-misconception-001/index.html"), "cases-en.jpg");
-  assert.equal(await card("zh-cn/models/[modelId]/index.html"), "models-zh.jpg");
+  assert.equal(await card("zh-cn/models/profile/index.html"), "models-zh.jpg");
+  // a case shown on the other language's site is shared in its own language
+  assert.equal(await card("data/cases/fraction-misconception-001-zh-CN/index.html"), "cases-zh.jpg");
+  assert.equal(await card("zh-cn/data/cases/fraction-misconception-001/index.html"), "cases-en.jpg");
+  assert.match(await page("zh-cn/data/cases/fraction-misconception-001/index.html"), /<meta property="og:locale" content="en_US">/u);
   assert.equal(await card("work-with-us/index.html"), "work-en.jpg");
   assert.equal(await card("zh-cn/work-with-us/index.html"), "work-zh.jpg");
   assert.equal(await card("404.html"), "home-en.jpg");
@@ -849,7 +874,7 @@ test("each indexed case page has a title of its own: the topic and the learner's
     assert.ok(!titles.has(title), `${url} repeats the title of ${titles.get(title)}: ${title}`);
     titles.set(title, url);
   }
-  assert.equal(titles.get("Linear Equations · Stuck Without Attempt — Teachometry"), `${SITE_URL}/data/cases/hint-only-linear-equation-001/`);
+  assert.equal(titles.get("Linear equations · Stuck, no attempt yet — Teachometry"), `${SITE_URL}/data/cases/hint-only-linear-equation-001/`);
   assert.equal(titles.get("一元一次方程 · 未尝试便卡住 — Teachometry"), `${SITE_URL}/zh-cn/data/cases/hint-only-linear-equation-001-zh-CN/`);
 });
 
@@ -892,6 +917,20 @@ test("the security policy hashes runnable scripts only, as the browser reads the
   assert.throws(() => withSecurityPolicy(withSecurityPolicy(html)), /already has a security policy/u);
 });
 
+test("the home page shows the four newest essays, as its contents promise, and counts them all", async () => {
+  for (const locale of ["", "zh-cn/"]) {
+    const home = await page(`${locale}index.html`);
+    const index = await page(`${locale}blog/index.html`);
+    const start = home.indexOf('<ul class="c-m essays">');
+    const shown = [...home.slice(start, home.indexOf("</ul>", start)).matchAll(/<li><a href="blog\/([^/"]+)\//gu)].map((match) => match[1]);
+    const all = [...new Set([...index.matchAll(/<a href="([a-z0-9-]+)\/"/gu)].map((match) => match[1]))];
+    assert.equal(all.length, 13, `${locale}Journal index`);
+    assert.deepEqual(shown, all.slice(0, 4), `${locale}home: the four newest essays, newest first`);
+    assert.ok(home.includes(locale ? "全部 13 篇札记" : "All 13 essays"), `${locale}home: the link to the Journal counts every essay`);
+    assert.ok(home.includes(locale ? "四篇假设，和一次 60 秒评审。" : "Four hypotheses and a sixty-second review."), `${locale}home: contents line`);
+  }
+});
+
 test("the home page's tables can be scrolled from the keyboard and are named in the page's language", async () => {
   for (const [file, names] of [
     ["index.html", ["Table 1: public cases by subject and language", "Table 2: public cases by learner level", "Table 3: public results on tutor-eval-v0.2a"]],
@@ -909,4 +948,145 @@ test("the home page's tables can be scrolled from the keyboard and are named in 
 test("links inside the About letter are underlined, not told apart by colour alone", async () => {
   const css = await readFile(join(spectrum, "about.css"), "utf8");
   assert.match(css, /\.ab-letter a\{[^}]*text-decoration: ?underline/u);
+});
+
+// ------------------------------------------------------------------ the 200-point round's guards
+
+/** Every published page in one language: [path, html]. */
+async function pagesIn(language: "en" | "zh"): Promise<[string, string][]> {
+  const files = (await htmlFiles(spectrum)).filter((file) => (language === "zh") === file.startsWith("zh-cn/") && !file.startsWith("spectrum/"));
+  return Promise.all(files.map(async (file): Promise<[string, string]> => [file, await page(file)]));
+}
+const isIndexed = (html: string): boolean => /<meta name="robots" content="index/u.test(html);
+const metaOf = (html: string, name: string): string | undefined =>
+  new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)">`, "u").exec(html)?.[1]?.replace(/&quot;/gu, '"').replace(/&#39;/gu, "'").replace(/&amp;/gu, "&");
+/** A pattern replaced again until none is left (one pass can leave a match made of the pieces around another). */
+const removeAll = (text: string, pattern: RegExp, by: string): string => {
+  let out = text;
+  let before: string;
+  do {
+    before = out;
+    out = out.replace(pattern, by);
+  } while (out !== before);
+  return out;
+};
+const stripTags = (text: string, by: string): string => removeAll(text, /<[^>]*>/gu, by);
+/** The page's visible text in its own language: scripts, styles, tags and the other language's spans dropped. */
+const textOf = (html: string, language: "en" | "zh"): string => stripTags(removeAll(html
+  .replace(/<head>[\s\S]*?<\/head>/u, ""), /<(script|style)\b[\s\S]*?<\/\1\s*>/giu, "")
+  .replace(new RegExp(`<span class="${language === "en" ? "zh" : "en"}"[^>]*>[^<]*</span>`, "gu"), ""), " ");
+
+test("no stylesheet forces capitals on every word, and every web font has a metric-matched stand-in", async () => {
+  const css = (await readdir(spectrum)).filter((file) => file.endsWith(".css"));
+  for (const file of css) assert.doesNotMatch(await readFile(join(spectrum, file), "utf8"), /text-transform:\s*capitalize/u, file);
+  const site = await readFile(join(spectrum, "spectrum.css"), "utf8");
+  const fonts = await readFile(join(spectrum, "fonts.css"), "utf8");
+  const families = [...new Set([...fonts.matchAll(/font-family:\s*"([^"]+)"/gu)].map((match) => match[1]))].filter((family) => !/Noto (?:Serif|Sans) SC|Zhuque Fangsong/u.test(family ?? ""));
+  assert.ok(families.length >= 6);
+  for (const family of families) {
+    const face = new RegExp(`@font-face\\s*\\{\\s*font-family:\\s*"${family} Fallback";[^}]*size-adjust:[^}]*ascent-override:[^}]*descent-override:`, "u");
+    assert.match(site, face, `${family} has no metric-matched fallback face`);
+  }
+});
+
+test("each language's search holds its own pages only, and summaries start with the content", async () => {
+  const en = JSON.parse(await readFile(join(spectrum, "search-en.json"), "utf8")) as { pages: { u: string; d: string; h: (string | [string, string])[] }[] };
+  const zh = JSON.parse(await readFile(join(spectrum, "search-zh.json"), "utf8")) as typeof en;
+  assert.deepEqual(en.pages.filter((p) => /-zh-CN\/$/u.test(p.u)).map((p) => p.u), []);
+  assert.deepEqual(zh.pages.filter((p) => /data\/cases\/[^/]+\/$/u.test(p.u) && !/-zh-CN\/$/u.test(p.u)).map((p) => p.u), []);
+  for (const record of [...en.pages, ...zh.pages]) assert.doesNotMatch(record.d, /^Public TutorEval case|^公开 TutorEval 案例/u, record.u);
+  // a heading that can be linked to carries its id, so a hit opens the section, not the top of the page
+  assert.ok(en.pages.some((p) => p.h.some((h) => Array.isArray(h) && h[1] !== "")));
+});
+
+test("every indexed page has a title and description of a length a search result shows whole", async () => {
+  for (const language of ["en", "zh"] as const) {
+    for (const [file, html] of await pagesIn(language)) {
+      if (!isIndexed(html)) continue;
+      const title = /<title>([^<]*)<\/title>/u.exec(html)?.[1]?.replace(/&amp;/gu, "&") ?? "";
+      const description = metaOf(html, "description") ?? "";
+      assert.doesNotMatch(description, /^Public TutorEval case|^公开 TutorEval 案例/u, file);
+      // a Chinese page whose text is an English case reads like English and takes the English limit
+      const latin = (description.match(/[A-Za-z]/gu) ?? []).length > description.length / 2;
+      if (language === "en" || latin) {
+        assert.ok(description.length >= 70 && description.length <= 160, `${file}: description ${description.length} characters`);
+      } else {
+        assert.ok(description.length >= 40 && description.length <= 110, `${file}: description ${description.length} characters`);
+      }
+      // the site's name drops from a long English title; a headline longer than that is the page's own
+      if (language === "en") assert.ok(title.length <= 65 || !/Teachometry/u.test(title) && title.length <= 70, `${file}: title ${title.length} characters`);
+    }
+  }
+});
+
+test("the sitemap dates every essay, Archive record and the Charter, and lists no template route", async () => {
+  const sitemap = await readFile(join(spectrum, "sitemap.xml"), "utf8");
+  const dated = (route: string): string | undefined => new RegExp(`<loc>${SITE_URL}/${route}</loc>\\s*<lastmod>(\\d{4}-\\d{2}-\\d{2})</lastmod>`, "u").exec(sitemap)?.[1];
+  for (const route of ["archive/", "archive/all/", "archive/questions/", "archive/research-001/", "archive/thought-001/", "zh-cn/archive/research-001/", "charter/", "zh-cn/charter/", "blog/", "blog/why-teaching-does-not-scale/", "blog/minimal-cognitive-steps/", "zh-cn/blog/minimal-cognitive-steps/"]) {
+    assert.ok(dated(route), `no lastmod for ${route}`);
+  }
+  assert.equal(dated("charter/"), "2026-12-01");
+  assert.doesNotMatch(sitemap, /\[/u);
+  assert.equal((sitemap.match(/<lastmod>/gu) ?? []).length, (sitemap.match(/<url>/gu) ?? []).length - (sitemap.match(/<url>\s*<loc>[^<]*<\/loc>\s*<xhtml/gu) ?? []).length);
+});
+
+test("every public Archive record is an Article with its dates, part of the Archive, with a previous or next record", async () => {
+  for (const id of ["research-001", "research-003", "research-004", "research-005", "thought-001"]) {
+    for (const prefix of ["", "zh-cn/"]) {
+      const html = await page(`${prefix}archive/${id}/index.html`);
+      assert.match(html, /<meta property="og:type" content="article">/u, id);
+      assert.match(html, /<meta property="article:published_time" content="\d{4}-\d{2}-\d{2}">/u, id);
+      assert.match(html, /<meta property="article:modified_time" content="\d{4}-\d{2}-\d{2}">/u, id);
+      const article = [...html.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/gu)].map((match) => JSON.parse(match[1] ?? "{}") as Record<string, unknown>).find((data) => data["@type"] === "Article");
+      assert.ok(article, `${prefix}${id} has no Article data`);
+      assert.match(String(article.datePublished), /^\d{4}-\d{2}-\d{2}$/u);
+      assert.ok(String(article.dateModified) >= String(article.datePublished));
+      assert.match(JSON.stringify(article.isPartOf), /CollectionPage/u);
+      assert.match(html, /class="wrap essay-nav ax-pager"[\s\S]*?(class="prev"|class="next")/u, `${id} has no previous/next record`);
+      assert.match(metaOf(html, "og:image") ?? "", new RegExp(`archive-${id}-${prefix ? "zh" : "en"}\\.jpg$`, "u"));
+    }
+  }
+  const home = await page("archive/index.html");
+  const collection = [...home.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/gu)].map((match) => JSON.parse(match[1] ?? "{}") as Record<string, unknown>).find((data) => data["@type"] === "CollectionPage");
+  assert.ok(collection);
+  assert.ok(((collection.mainEntity as { numberOfItems: number }).numberOfItems) >= 18);
+  const charter = await page("charter/index.html");
+  assert.match(charter, /"@type":"CreativeWork"[^<]*"datePublished":"2026-12-01"/u);
+});
+
+test("the Essays are called Essays / 札记, and Chinese dates take one form", async () => {
+  for (const [file, html] of await pagesIn("en")) {
+    const text = textOf(html, "en");
+    assert.doesNotMatch(text, /The journal\b|Teachometry Blog|Journal premise/u, file);
+    assert.doesNotMatch(/<title>[^<]*<\/title>/u.exec(html)?.[0] ?? "", /— Teachometry Blog/u, file);
+  }
+  for (const [file, html] of await pagesIn("zh")) {
+    const text = textOf(html, "zh");
+    assert.doesNotMatch(text, /期刊前提|\d+ ?篇文章|— Teachometry 博客/u, file);
+    assert.doesNotMatch(text, /\d{4}年\d{1,2}月\d{1,2}日/u, `${file}: a date without spaces`);
+  }
+});
+
+test("English pages use US spelling (the Charter, Archive record text and cited titles aside)", async () => {
+  const british = /\b(behaviour\w*|organis(?:e|ed|es|ing|ation|ations)|catalogue|colour\w*|recognis\w+|analys(?:e|ed|ing)|realis(?:e|ed|es|ing|ation)|judgement\w*|labelled|labelling|licence|maths|favourite|programme|practis\w+|memoris\w+|standardis\w+|personalis\w+)\b/iu;
+  for (const [file, html] of await pagesIn("en")) {
+    if (file.startsWith("charter/") || file.startsWith("archive/")) continue;
+    // a source list keeps the titles as their authors wrote them
+    const text = textOf(html.replace(/<(ol|ul) class="[^"]*(?:sources|refs|src-list)[^"]*"[\s\S]*?<\/\1>/gu, "").replace(/<section[^>]*id="sources"[\s\S]*?<\/section>/gu, ""), "en");
+    const found = british.exec(text.replace(/International Labour Organization/gu, ""))?.[0];
+    assert.equal(found, undefined, `${file}: ${found}`);
+  }
+});
+
+test("every page asks to stay light, and the language button's name begins with what it shows", async () => {
+  for (const language of ["en", "zh"] as const) {
+    for (const [file, html] of await pagesIn(language)) {
+      if (!html.includes("<main")) continue;
+      assert.match(html, /<meta name="color-scheme" content="only light">/u, file);
+      const button = /<button class="lang"[^>]*aria-label="([^"]*)"[^>]*>([\s\S]*?)<\/button>/u.exec(html);
+      if (button === null) continue;
+      const shown = stripTags(button[2] ?? "", "").replace(/\s+/gu, "");
+      assert.ok((button[1] ?? "").replace(/\s+/gu, "").startsWith(shown), `${file}: "${button[1]}" does not start with "${shown}"`);
+    }
+  }
 });

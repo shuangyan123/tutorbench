@@ -12,7 +12,7 @@ export const TECH_FEAR_ESSAY = {
     "title": "Why Does Technological Progress Make Us Fear the Future?",
     "dek": "The technology can be the same, and the lives that follow from it entirely different.",
     "description": "That AI can do a job does not mean people must lose their income. Displacement and reinstatement, the ILO’s study of exposure to generative AI, the capability approach and the logic of collective action, on how the gains of technology could become freedom in ordinary lives.",
-    "boundary": "This is an opinion essay, not a TutorBench result and not a forecast of jobs or the economy. The tenfold rise in productivity is a thought experiment. The studies it cites support specific concepts and findings; its views on how gains should be shared and on freedom in people’s lives are value judgements open to debate.",
+    "boundary": "This is an opinion essay, not a TutorBench result and not a forecast of jobs or the economy. The tenfold rise in productivity is a thought experiment. The studies it cites support specific concepts and findings; its views on how gains should be shared and on freedom in people’s lives are value judgments open to debate.",
     "intro": [
       "Artificial intelligence could have been our assistant, our teacher, our friend, and a companion in exploring the world.",
       "But today many people see it first as a competitor.",
@@ -27,14 +27,14 @@ export const TECH_FEAR_ESSAY = {
           "AI gaining the ability to do a piece of work, and people deciding how to use that ability, are two different things.",
           "We can separate three processes:",
           "First, technological progress lets machines take on tasks that people used to do.",
-          "Second, companies and other organisations decide how to use these capabilities.",
+          "Second, companies and other organizations decide how to use these capabilities.",
           "Third, the gains that technological progress creates are distributed through particular economic and social mechanisms.",
           "That AI can do a job does not by itself mean people must lose their income.",
           "In their work on automation and new tasks, the economists Daron Acemoglu and Pascual Restrepo distinguish a displacement effect from a reinstatement effect [1].",
-          "Automation can shift tasks once done by workers onto capital and machines, reducing the demand for that labour. At the same time, technological change can also create new tasks that need people, generating new demand for work.",
+          "Automation can shift tasks once done by workers onto capital and machines, reducing the demand for that labor. At the same time, technological change can also create new tasks that need people, generating new demand for work.",
           "So the effect of technological progress on employment is not a simple process of substitution.",
           "The International Labour Organization’s 2025 study of occupational exposure to generative AI likewise finds that about one in four workers worldwide are in an occupation with some degree of exposure to generative AI, meaning that some of its tasks could be affected; but exposure is not the same as actual job loss. Because many jobs still need human input, the study concludes, most are more likely to be transformed than made redundant [2].",
-          "Still, these judgements cannot guarantee that future job opportunities will be enough to make up for the losses that technological substitution causes.",
+          "Still, these judgments cannot guarantee that future job opportunities will be enough to make up for the losses that technological substitution causes.",
           "Still less can they guarantee that everyone who loses their job will move smoothly into a new one."
         ]
       },
@@ -49,7 +49,7 @@ export const TECH_FEAR_ESSAY = {
           "The technology is the same; the social outcomes can be entirely different.",
           "I don’t think companies use AI to cut costs out of malice towards workers. Market competition itself pushes firms to seek efficiency, and companies need to survive and grow.",
           "But that does not let us ignore the costs of the transition that workers bear.",
-          "If the result of needing less labour is that some people lose their share in society’s wealth, then less work will not automatically become liberation.",
+          "If the result of needing less labor is that some people lose their share in society’s wealth, then less work will not automatically become liberation.",
           "**The real question is not only how much wealth AI can produce, but how far that wealth can become freedom in ordinary people’s lives.**"
         ]
       },
@@ -85,12 +85,12 @@ export const TECH_FEAR_ESSAY = {
           "Many people do not have the resources to decide how technology is used or how wealth is distributed.",
           "They hope companies, governments or others with the power to decide will push for change themselves, but they cannot be sure that hope will be answered.",
           "Meanwhile, anger and rebuttals in comment sections do not automatically turn into action that has real effect.",
-          "In The Logic of Collective Action (1965), the economist Mancur Olson discussed an important problem: people who share an interest will not necessarily share the costs of organising and acting on it [5].",
+          "In The Logic of Collective Action (1965), the economist Mancur Olson discussed an important problem: people who share an interest will not necessarily share the costs of organizing and acting on it [5].",
           "The existence of a common goal does not mean that coordination, trust and cooperation will form by themselves.",
           "This can help us understand why many people may be unhappy about the same problem yet still find it hard to bring about effective collective change.",
           "But this is no reason to blame them for failing to act.",
           "Someone who must keep scrambling to make a living and someone with plenty of money, time and social resources start from very different conditions for action.",
-          "Public discussion has value: it can draw attention to a problem and can be a starting point for action. But changing reality usually also takes sustained organising, cooperation, research and the right institutional channels.",
+          "Public discussion has value: it can draw attention to a problem and can be a starting point for action. But changing reality usually also takes sustained organizing, cooperation, research and the right institutional channels.",
           "Nor can individual effort replace every institutional change that is needed."
         ]
       },
@@ -105,7 +105,7 @@ export const TECH_FEAR_ESSAY = {
           "When a person’s skills are no longer scarce, their competitive advantage in the market may change.",
           "But market value is not the same as a person’s value as a living being.",
           "We should not only ask how humans can stay valuable to the production system in the age of AI. We should also think about how people, even when some productive process no longer needs them, can still have the chance to develop themselves, choose their lives and pursue happiness.",
-          "How to achieve this needs further discussion of different economic systems, labour protections, public services and ways of sharing gains. This essay does not have a complete, tested solution.",
+          "How to achieve this needs further discussion of different economic systems, labor protections, public services and ways of sharing gains. This essay does not have a complete, tested solution.",
           "But I think we should at least put the question itself clearly on the table.",
           "**The point of technological progress should not only be that humans can produce more. It should also be that people can more freely decide what kind of life they want to live.**"
         ]

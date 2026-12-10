@@ -98,7 +98,7 @@ const LEARNING_FAILURE_SECTIONS: readonly BlogArticleSection[] = [
     paragraphs: [
       "This may be where AI tutoring has an unusually important advantage. A learner should be able to say: I have no idea. You started too far ahead. I do not understand what that symbol means. You already explained it three times and I still do not get it.",
       "The system should not become impatient, interpret repeated questions as disrespect, or require the learner to perform confidence before receiving help. Instead, it can move backwards until it finds a stable starting point.",
-      "Personalization is therefore deeper than changing a mathematics problem so that it mentions a student's favourite sport. The important question is: where is this learner's actual starting point?",
+      "Personalization is therefore deeper than changing a mathematics problem so that it mentions a student's favorite sport. The important question is: where is this learner's actual starting point?",
     ],
     progression: [
       { label: "Current problem", text: "locate the step where progress stopped." },
@@ -119,7 +119,7 @@ const LEARNING_FAILURE_SECTIONS: readonly BlogArticleSection[] = [
   {
     heading: "AI education may enter through the space outside school",
     paragraphs: [
-      "AI education may not enter the classroom first. A classroom is an institutional environment, so introducing an AI Tutor immediately raises questions about teacher roles, school policy, devices, privacy, assessment, safety, classroom management, and responsibility.",
+      "AI education may not enter the classroom first. A classroom is an institutional environment, so introducing an AI tutor immediately raises questions about teacher roles, school policy, devices, privacy, assessment, safety, classroom management, and responsibility.",
       "Outside the classroom, the first proposition can be much simpler: here is somewhere you can ask the questions you were afraid to ask. Students can use it after school, families can observe whether it helps, and learners can become familiar with individualized tutoring before a school has to redesign the classroom around it.",
       "A plausible adoption path is private learning support, then structured after-school tutoring, then teacher-visible support, then supervised school use, and only later deeper classroom integration. Acceptance can grow from repeated useful experience rather than from claims about transforming education.",
     ],
@@ -135,7 +135,7 @@ const LEARNING_FAILURE_SECTIONS: readonly BlogArticleSection[] = [
   {
     heading: "Education should make progress perceptible",
     paragraphs: [
-      "A scalable AI Tutor could eventually diagnose misconceptions, select exercises, adapt explanations, monitor practice, preserve evidence of mastery, and coordinate with teachers. But one of its earliest contributions may be simpler.",
+      "A scalable AI tutor could eventually diagnose misconceptions, select exercises, adapt explanations, monitor practice, preserve evidence of mastery, and coordinate with teachers. But one of its earliest contributions may be simpler.",
       "It can create a learning environment in which ignorance is not embarrassing, help is consistently available, starting points can differ, and progress is small enough to be noticed.",
       "For a learner who has spent years experiencing education mainly as evidence of failure, that may be where learning begins again.",
     ],
@@ -248,7 +248,7 @@ const CLASSROOM_INTERFACE_SECTIONS: readonly BlogArticleSection[] = [
   {
     heading: "The larger question is not how to put AI into school",
     paragraphs: [
-      "If we preserve the old interface, old homework model, and old evidence model, a powerful AI Tutor can still collapse into a convenient answer machine. The deeper opportunity is to redesign the learning environment around individualized instruction and trustworthy evidence.",
+      "If we preserve the old interface, old homework model, and old evidence model, a powerful AI tutor can still collapse into a convenient answer machine. The deeper opportunity is to redesign the learning environment around individualized instruction and trustworthy evidence.",
       "That means asking different questions: What should the Tutor do now? How much help is appropriate? When should it stop helping? What changed in the learner's work? Can the learner still perform when the Tutor is removed?",
       "The future classroom may not need thirty robots. It may need thirty private learning channels, one coordinated classroom, and a much better account of what it means to have actually learned.",
     ],
@@ -260,13 +260,13 @@ const WHY_TEACHING_SECTIONS: readonly BlogArticleSection[] = [
     heading: "The scarce resource is attention",
     paragraphs: [
       "One teacher can explain an idea to a room, but cannot continuously observe every learner, diagnose every misconception, choose a different explanation for each student, verify genuine understanding, and adjust the next task for everyone at once. That is a capacity constraint even when the teacher is excellent and conscientious.",
-      "K12 systems therefore work at the level of groups. They need classrooms to remain orderly, curricula to move forward, exams to be administered, and students to cross common thresholds. Individual optimization is desirable, but it competes with the practical requirement to teach many people at the same time.",
+      "K–12 systems therefore work at the level of groups. They need classrooms to remain orderly, curricula to move forward, exams to be administered, and students to cross common thresholds. Individual optimization is desirable, but it competes with the practical requirement to teach many people at the same time.",
     ],
   },
   {
     heading: "Scores create a powerful external structure",
     paragraphs: [
-      "Much K12 learning is not purely voluntary. Families and schools use grades, exams, schedules, expectations, and supervision to make learning happen even when a student is not intrinsically interested in the subject. Students who perform well often receive more recognition and confidence; students who repeatedly fall behind can experience the opposite.",
+      "Much K–12 learning is not purely voluntary. Families and schools use grades, exams, schedules, expectations, and supervision to make learning happen even when a student is not intrinsically interested in the subject. Students who perform well often receive more recognition and confidence; students who repeatedly fall behind can experience the opposite.",
       "This means an education system is doing at least two jobs at once: teaching, and creating an environment in which learning is difficult to avoid. Any serious AI education system has to understand both jobs.",
     ],
   },
@@ -367,7 +367,7 @@ const WHEN_LEARNING_FEELS_LIKE_FAILURE: BlogArticle = {
   category: "Perspective",
   publishedDate: LEARNING_FAILURE_PUBLISHED_DATE,
   title: "When Learning Starts to Feel Like Failure",
-  description: "Why students can fall from confusion into disengagement, why distant rewards often fail to restore motivation, and why an AI tutor may need to make learning psychologically safe before it can make it more efficient.",
+  description: "Why confusion can slide into disengagement, why distant rewards rarely restore motivation, and why an AI tutor may need to make learning feel safe first.",
   excerpt: "Students do not always stop caring because they lack ambition. Sometimes learning has become a repeated experience of confusion, exposure, and failure.",
   route: "/blog/when-learning-starts-to-feel-like-failure/",
   image: "blog-learning-failure-hero.webp",
@@ -381,7 +381,7 @@ const CLASSROOM_DOES_NOT_NEED_ROBOTS: BlogArticle = {
   category: "Perspective",
   publishedDate: CLASSROOM_INTERFACE_PUBLISHED_DATE,
   title: "The Classroom Does Not Need 30 Robots",
-  description: "Why one-to-one AI tutoring may need a new classroom interface: paper-like digital writing, private voice channels, supervised mastery checks, and evidence-rich practice.",
+  description: "Why one-to-one AI tutoring may need a new classroom interface: paper-like writing, private voice channels, supervised mastery checks and evidence-rich practice.",
   excerpt: "The future classroom may not need a robot teacher. It may need a private Tutor channel at every desk and a learning surface that can preserve how understanding develops.",
   route: "/blog/the-classroom-does-not-need-30-robots/",
   image: "home-blog-03.webp",
@@ -402,7 +402,7 @@ const WHY_TEACHING_DOES_NOT_SCALE: BlogArticle = {
   imageAlt: "A sunlit desk with a notebook, pen, and coffee beside a window",
   sections: WHY_TEACHING_SECTIONS,
   pullQuote: "The fundamental constraint in education is not access to information. It is access to sustained, individualized teaching attention.",
-  evidenceBoundary: "This essay is a project thesis, not a benchmark result. The current benchmark evaluates observable tutoring behavior. Long-term learning gain, retention, transfer, autonomous K12 teaching, and workforce effects require separate empirical validation.",
+  evidenceBoundary: "This essay is a project thesis, not a benchmark result. The current benchmark evaluates observable tutoring behavior. Long-term learning gain, retention, transfer, autonomous K–12 teaching, and workforce effects require separate empirical validation.",
 };
 
 const TEACHING_AND_SUPERVISION: BlogArticle = {
@@ -416,7 +416,7 @@ const TEACHING_AND_SUPERVISION: BlogArticle = {
   imageAlt: "A sunlit garden path leading through trees toward a school-like building",
   sections: TEACHING_AND_SUPERVISION_SECTIONS,
   pullQuote: "Human authority; machine execution.",
-  evidenceBoundary: "This essay describes a possible system architecture and labor consequence. It does not establish that current AI systems can autonomously teach K12 students, provide adequate supervision, or replace any specific share of education jobs.",
+  evidenceBoundary: "This essay describes a possible system architecture and labor consequence. It does not establish that current AI systems can autonomously teach K–12 students, provide adequate supervision, or replace any specific share of education jobs.",
 };
 
 /** Explicit editorial metadata is the source for the index and Home cards. */
@@ -536,7 +536,7 @@ function articlePublishedIso(article: BlogArticle): string {
 
 function renderBlogArticlePage(article: BlogArticle, footer = "", uiLocale: SiteLocale = "en"): SitePage {
   const rendered = page(
-    `${article.title} — Teachometry Blog`,
+    `${article.title} — Teachometry`,
     article.description,
     article.route,
     `<article class="blog-article" aria-labelledby="article-title">
@@ -575,7 +575,7 @@ export function renderBlogIndexPage(footer = ""): SitePage {
     `<div class="blog-index">
       <section class="blog-hero" aria-labelledby="blog-title"><div class="shell blog-hero-grid"><div class="blog-hero-copy"><p class="eyebrow">Teachometry Blog <span aria-hidden="true">→</span></p><h1 id="blog-title">Ideas that should become<br><em>testable questions.</em></h1><p class="blog-hero-lede">The benchmark should stay evidence-first. The blog is where we make the underlying hypotheses explicit: what teaching is, what AI might change, and what would have to be measured before stronger claims are justified.</p><div class="blog-hero-actions"><a class="button button-primary" href="#latest-essays">Browse the essays ${icon("arrow")}</a><a class="button button-secondary" href="/methodology/">See the methodology ${icon("arrow")}</a></div></div><div class="blog-hero-art">${renderBotanical()}<p class="blog-handwritten blog-hero-note">Better evidence.<br>Brighter learning.</p><div class="blog-hero-rail"><span>Ideas<br>Evidence<br>Human learning<br>Future questions.</span><i></i></div></div></div></section>
       <section class="blog-feature-section" aria-labelledby="featured-essay-title"><div class="shell blog-feature-grid"><article class="blog-featured"><a class="blog-featured-link" href="${e(featuredPost.route)}"><figure class="blog-featured-media"><img src="/assets/${e(featuredPost.image)}" width="1672" height="941" fetchpriority="high" alt=""></figure><div class="blog-featured-copy"><p class="blog-post-meta">${e(featuredPost.category)} <span>·</span> ${e(featuredPost.publishedDate)}</p><h2 id="featured-essay-title">${e(featuredPost.title)}</h2><p>${e(featuredPost.excerpt)}</p><span class="text-link">Read the essay ${icon("arrow")}</span></div></a></article><aside class="blog-journal-note"><p class="eyebrow">Journal premise</p><h2>Questions before conclusions.</h2><p>The Teachometry Blog is a place for the ideas behind the benchmark: perspectives on teaching, AI, education, and measurement that should eventually become testable.</p><div class="blog-note-rule" aria-hidden="true"></div><nav aria-label="Editorial links" class="blog-note-links"><a href="/methodology/">How we measure ${icon("arrow")}</a><a href="/data/">Explore the benchmark ${icon("arrow")}</a></nav></aside></div></section>
-      <section class="blog-latest-section" id="latest-essays" aria-labelledby="latest-essays-title"><div class="shell blog-latest-grid"><div class="blog-latest-main"><div class="blog-section-heading"><div><p class="eyebrow">The journal</p><h2 id="latest-essays-title">Latest essays</h2></div><span class="blog-post-count">Current perspectives</span></div><div class="blog-post-list${latestPosts.length === 1 ? " blog-post-list-single" : ""}">${latestPosts.map(renderPostCard).join("")}</div></div><aside class="blog-editorial-panel"><figure class="blog-editorial-image"><img src="/assets/home-blog-03.webp" width="1672" height="941" loading="lazy" alt=""></figure><div class="blog-editorial-copy"><p class="eyebrow">Editorial boundary</p><h2>Hypotheses are not benchmark results.</h2><p>These essays describe a long-run research direction. They do not establish that current AI systems have demonstrated:</p><ul><li>long-term learning gains</li><li>retention or transfer</li><li>autonomous K12 teaching</li><li>workforce replacement</li><li>real classroom effectiveness</li></ul><p class="blog-editorial-footnote">Those remain empirical questions. The benchmark keeps observable tutoring evidence separate from these broader claims.</p></div></aside></div></section>
+      <section class="blog-latest-section" id="latest-essays" aria-labelledby="latest-essays-title"><div class="shell blog-latest-grid"><div class="blog-latest-main"><div class="blog-section-heading"><div><p class="eyebrow">The journal</p><h2 id="latest-essays-title">Latest essays</h2></div><span class="blog-post-count">Current perspectives</span></div><div class="blog-post-list${latestPosts.length === 1 ? " blog-post-list-single" : ""}">${latestPosts.map(renderPostCard).join("")}</div></div><aside class="blog-editorial-panel"><figure class="blog-editorial-image"><img src="/assets/home-blog-03.webp" width="1672" height="941" loading="lazy" alt=""></figure><div class="blog-editorial-copy"><p class="eyebrow">Editorial boundary</p><h2>Hypotheses are not benchmark results.</h2><p>These essays describe a long-run research direction. They do not establish that current AI systems have demonstrated:</p><ul><li>long-term learning gains</li><li>retention or transfer</li><li>autonomous K–12 teaching</li><li>workforce replacement</li><li>real classroom effectiveness</li></ul><p class="blog-editorial-footnote">Those remain empirical questions. The benchmark keeps observable tutoring evidence separate from these broader claims.</p></div></aside></div></section>
       <section class="blog-evidence-section" aria-labelledby="blog-evidence-title"><div class="shell blog-evidence-grid"><div><p class="eyebrow">A working distinction</p><h2 id="blog-evidence-title">Make the idea clear.<br><em>Then make it measurable.</em></h2></div><p>The Blog holds the hypotheses; Benchmark and Methodology hold the procedures and observable evidence. Keeping those surfaces distinct is part of the work.</p><div class="blog-evidence-actions"><a class="button button-secondary" href="/data/">View the benchmark ${icon("arrow")}</a><a class="text-link" href="/about/">About Teachometry ${icon("arrow")}</a></div></div></section>
       ${footer}
     </div>`,

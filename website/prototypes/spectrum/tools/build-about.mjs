@@ -85,7 +85,7 @@ const KEEP = new Set(["Apache-2.0", "CC BY 4.0", "GitHub", "TutorBench Brand Pol
 const N = (s) => (KEEP.has(s) ? s : Z(s));
 
 const ABOUT_COVER = [
-  `One line of lead type, ANSWERS ≠ TEACHING, set in a steel composing stick, its faces inked in five colours. In front lies the proof pulled from it, the colours blending across the line; behind, a brayer rests on a glass slab rolled out with the same five inks.`,
+  `One line of lead type, ANSWERS ≠ TEACHING, set in a steel composing stick, its faces inked in five colors. In front lies the proof pulled from it, the colors blending across the line; behind, a brayer rests on a glass slab rolled out with the same five inks.`,
   `一行铅字 ANSWERS ≠ TEACHING 排在钢制排字手托里，字面上着五种颜色的墨。前面是从这行字拓下的样张，颜色沿着一行字渐次相融；后面，墨辊停在玻璃墨台上，墨台上滚开的是同样的五种墨。`,
 ];
 
@@ -190,7 +190,7 @@ function aboutPage() {
         </div>
       </div>
       <figure class="ab-plate">
-        <img src="../assets/about/press.webp" srcset="../assets/about/press-900.webp 900w, ../assets/about/press.webp 1600w" sizes="(max-width: 1360px) 92vw, 1240px" alt="${esc(ABOUT_COVER[0])}" width="1600" height="960" data-alt-en="${esc(ABOUT_COVER[0])}" data-alt-zh="${esc(ABOUT_COVER[1])}">
+        <img fetchpriority="high" src="../assets/about/press.webp" srcset="../assets/about/press-900.webp 900w, ../assets/about/press.webp 1600w, ../assets/about/press-2x.webp 3200w" sizes="(max-width: 1360px) 92vw, 1240px" alt="${esc(ABOUT_COVER[0])}" width="1600" height="960" data-alt-en="${esc(ABOUT_COVER[0])}" data-alt-zh="${esc(ABOUT_COVER[1])}">
         <figcaption class="kicker"><span><b>${bi("Cover", "封面")}</b> · ${bi(`Five inks on one roller, blending across the line as the five dimensions do across one reply.`, `五种墨在同一根墨辊上，沿着一行字彼此相融，正如五个维度在同一条回复里交织。`)}</span></figcaption>
       </figure>
     </div>
@@ -486,20 +486,18 @@ function contactPage() {
   <header class="essay-head">
     <div class="wrap">
       <p class="essay-meta kicker"><span class="issue">${biE("Contact")}</span><span class="rule" aria-hidden="true"></span><span>${run(["Open project.", "Clear channels."])}</span></p>
-      <div class="ab-head-grid">
-        <h1 class="essay-title" id="contact-title">${bi(`Questions, collaboration, <em>or project feedback.</em>`, `${esc(Z("Questions, collaboration,"))}<em>${esc(Z("or project feedback."))}</em>`)}</h1>
-        ${biPE("p", "ab-lede", "Teachometry is an open project around measurable AI tutoring behavior. Use the public channels below for project questions, research discussion, collaboration, or feedback.")}
+      <div class="ab-head-grid ct-head-grid">
+        <div>
+          <h1 class="essay-title" id="contact-title">${bi(`Questions, collaboration, <em>or project feedback.</em>`, `${esc(Z("Questions, collaboration,"))}<em>${esc(Z("or project feedback."))}</em>`)}</h1>
+          ${biP("p", "ab-lede", "Teachometry is an open project around measurable AI tutoring behavior. Use these public channels for project questions, research discussion, collaboration, or feedback.", "Teachometry 是一个围绕可测量 AI 教学行为开展的开放项目。你可以通过这些公开渠道交流项目问题、研究讨论、合作事项或反馈。")}
+        </div>
+        <section class="ct-channels" aria-labelledby="contact-channels-title">
+          <h2 class="kicker" id="contact-channels-title">${biE("Public channels")}</h2>
+          ${CH.map(([k, h, p, v, more = ""]) => `<article class="ct-ch"><p class="kicker">${k === "X" || k === "GitHub" ? k : biE(k)}</p><div class="ct-addr">${v}</div><div class="ct-what"><h3>${biE(h)}</h3>${biPE("p", "", p)}${more}</div></article>`).join("\n          ")}
+        </section>
       </div>
     </div>
   </header>
-
-  <section class="wrap" aria-labelledby="contact-channels-title">
-    <p class="kicker fount-k">${biE("Public channels")}</p>
-    <h2 class="jx-h2" id="contact-channels-title">${biE("Choose the channel that fits.")}</h2>
-    <div class="ct-channels">
-      ${CH.map(([k, h, p, v, more = ""]) => `<article class="ct-ch"><p class="kicker">${k === "X" || k === "GitHub" ? k : biE(k)}</p><div><h3>${biE(h)}</h3>${biPE("p", "", p)}${more}</div><div class="ct-addr">${v}</div></article>`).join("\n      ")}
-    </div>
-  </section>
 
   <section class="wrap ct-bound ct-privacy" id="privacy" aria-labelledby="contact-privacy-title">
     <div>

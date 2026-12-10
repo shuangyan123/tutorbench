@@ -16,6 +16,16 @@
 .essay-meta .issue { color: var(--lead); }
 a.issue:hover { color: var(--lead-deep); }
 .essay-meta .rule { flex: 0 0 40px; height: 1px; background: var(--lead); }
+/* items of a kicker after the first are set apart by a middle dot (the rule only separates the first
+   from the rest, and a screen reader hears no rule); on a phone the line may wrap, so the rule, which
+   would hang alone at the end of a line, gives way to a dot too */
+.essay-meta > :not(.rule):not(:first-child):not(.rule + *) { margin-left: -8px; }
+.essay-meta > :not(.rule):not(:first-child):not(.rule + *)::before { content: "·"; padding-right: 10px; color: var(--ink-3); }
+@media (max-width: 560px) {
+  .essay-meta > .rule { display: none; }
+  .essay-meta > .rule + * { margin-left: -8px; }
+  .essay-meta > .rule + *::before { content: "·"; padding-right: 10px; color: var(--ink-3); }
+}
 .essay-title {
   font-family: var(--f-display); font-weight: var(--serif-w, 500); letter-spacing: var(--serif-ls, -.015em);
   font-size: clamp(44px, 7.4vw, 108px); line-height: .96; margin: 0; text-wrap: balance; color: var(--ink);
@@ -602,6 +612,10 @@ a.issue:hover { color: var(--lead-deep); }
 .instruments thead th { padding-block: 10px 9px; font-family: var(--f-mono); font-weight: 500; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); border-bottom-color: var(--hair-2); }
 .instruments thead th:first-child { width: 24%; }
 .instruments td { font-family: var(--f-ui); font-size: 14px; line-height: 1.45; color: var(--ink-2); }
+/* enlarged text: the columns share the width and long words break, so the table stays on the page */
+.instruments th, .instruments td { overflow-wrap: anywhere; }
+.fig:has(> .instruments) { container: instr / inline-size; }
+@container instr (max-width: 40em) { .instruments { table-layout: fixed; } .instruments td, .instruments th { hyphens: auto; } }
 .instruments td.in-no { color: var(--ink-3); }
 .in-a { display: block; font-family: var(--f-display); font-size: 22px; line-height: 1.1; color: var(--ink); font-weight: 400; }
 .in-n { display: block; margin-top: 3px; font-family: var(--f-ui); font-weight: 400; font-size: 12px; line-height: 1.35; color: var(--ink-3); }
@@ -621,7 +635,7 @@ a.issue:hover { color: var(--lead-deep); }
 .qd-list li:nth-child(even) { border-left: 1px solid var(--hair-2); }
 .qd-list li:nth-child(n + 3) { border-top: 1px solid var(--hair-2); }
 .qd-k { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.qd-q { display: block; font-family: var(--f-display); font-size: 20px; line-height: 1.25; color: var(--ink-2); text-wrap: pretty; }
+.qd-q { display: block; font-family: var(--f-display); font-size: 20px; line-height: 1.25; color: var(--ink-2); text-wrap: pretty; overflow-wrap: break-word; hyphens: auto; }   /* enlarged text: a long word is hyphenated rather than leave its cell */
 .qd-list li.now { background: rgba(255, 255, 255, .34); box-shadow: inset 0 2px 0 var(--lead); }
 .qd-list li.now .qd-q { color: var(--lead); }
 .quad::after { content: ""; grid-column: 1 / -1; grid-row: 4; border-bottom: 1px solid var(--ink); }
@@ -697,3 +711,8 @@ a.issue:hover { color: var(--lead-deep); }
 .essay-toc a { transition: color .2s, border-color .2s; }
 .essay-toc a[aria-current] { color: var(--ink); border-bottom-color: var(--ink); }
 .essay-toc a[aria-current]::before { color: var(--lead-deep); }
+
+/* "Cite this essay": author, title, date and address, with a Copy button */
+.essay-cite { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--hair); }
+.essay-cite .kicker { margin: 0 0 8px; }
+.essay-cite #cite-text { margin: 0; font: 400 14px/1.55 var(--f-ui); color: var(--ink-2); overflow-wrap: anywhere; }
