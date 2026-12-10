@@ -9,10 +9,10 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import process from "node:process";
 import { join } from "node:path";
-import { PROTO, REPO, esc, Z, Zor, bi, biE, biPE, frame } from "./site-kit.mjs";
+import { PROTO, REPO, esc, Z, Zor, bi, biE, biPE, frame, fromRepo } from "./site-kit.mjs";
 
-const { DOC_COUNT_TEMPLATES, formatCurrentDataset, formatCanonicalCases } = await import(join(REPO, "dist/src/site/public-localization-formatters.js"));
-const { publicEvidenceCopy } = await import(join(REPO, "dist/src/site/public-localization.js"));
+const { DOC_COUNT_TEMPLATES, formatCurrentDataset, formatCanonicalCases } = await fromRepo("dist/src/site/public-localization-formatters.js");
+const { publicEvidenceCopy } = await fromRepo("dist/src/site/public-localization.js");
 const benchmark = JSON.parse(readFileSync(join(REPO, "website/dist/public-data/benchmark.json"), "utf8"));
 const cases = JSON.parse(readFileSync(join(REPO, "website/dist/public-data/cases.json"), "utf8"));
 const GITHUB = "https://github.com/shuangyan123/tutorbench";

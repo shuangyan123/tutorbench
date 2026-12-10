@@ -6,24 +6,24 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import process from "node:process";
 import { join } from "node:path";
-import { PROTO, REPO, esc, Z, bi, biE, biP, frame } from "./site-kit.mjs";
+import { PROTO, esc, Z, bi, biE, biP, frame, fromRepo } from "./site-kit.mjs";
 
 
 /** a source in both languages; a Chinese listing that keeps the English title (a paper, a book) is marked English, so it is read and broken as English */
 const HAN = /[\u3400-\u9fff]/u;
 const sourcePair = (src) => (HAN.test(src.zh) ? bi(esc(src.en), esc(src.zh)) : `<span class="en">${esc(src.en)}</span><span class="zh" lang="en">${esc(src.zh)}</span>`);
 
-const { BLOG_POSTS: SITE_POSTS, articleHeadingId } = await import(join(REPO, "dist/src/site/pages/blog.js"));
-const { LEARNING_ACCESS_ESSAY: LA } = await import(join(REPO, "dist/src/cli/learning-access-essay.js"));
-const { ARROGANCE_ESSAY: AR } = await import(join(REPO, "dist/src/cli/arrogance-essay.js"));
-const { BEYOND_WINNING_ESSAY: BW } = await import(join(REPO, "dist/src/cli/beyond-winning-essay.js"));
-const { WHY_LEARN_ESSAY: WL } = await import(join(REPO, "dist/src/cli/why-learn-essay.js"));
-const { TECH_FEAR_ESSAY: TF } = await import(join(REPO, "dist/src/cli/tech-fear-essay.js"));
-const { SEEKING_TRUTH_ESSAY: ST } = await import(join(REPO, "dist/src/cli/seeking-truth-essay.js"));
-const { MINIMAL_STEPS_ESSAY: MS } = await import(join(REPO, "dist/src/cli/minimal-steps-essay.js"));
-const { COGNITIVE_LIMITS_ESSAY: CL } = await import(join(REPO, "dist/src/cli/cognitive-limits-essay.js"));
-const { DIRECT_KNOWLEDGE_ESSAY: DK } = await import(join(REPO, "dist/src/cli/direct-knowledge-essay.js"));
-const { SITE_ZH_CN_COPY } = await import(join(REPO, "dist/src/site/locale-copy.js"));
+const { BLOG_POSTS: SITE_POSTS, articleHeadingId } = await fromRepo("dist/src/site/pages/blog.js");
+const { LEARNING_ACCESS_ESSAY: LA } = await fromRepo("dist/src/cli/learning-access-essay.js");
+const { ARROGANCE_ESSAY: AR } = await fromRepo("dist/src/cli/arrogance-essay.js");
+const { BEYOND_WINNING_ESSAY: BW } = await fromRepo("dist/src/cli/beyond-winning-essay.js");
+const { WHY_LEARN_ESSAY: WL } = await fromRepo("dist/src/cli/why-learn-essay.js");
+const { TECH_FEAR_ESSAY: TF } = await fromRepo("dist/src/cli/tech-fear-essay.js");
+const { SEEKING_TRUTH_ESSAY: ST } = await fromRepo("dist/src/cli/seeking-truth-essay.js");
+const { MINIMAL_STEPS_ESSAY: MS } = await fromRepo("dist/src/cli/minimal-steps-essay.js");
+const { COGNITIVE_LIMITS_ESSAY: CL } = await fromRepo("dist/src/cli/cognitive-limits-essay.js");
+const { DIRECT_KNOWLEDGE_ESSAY: DK } = await fromRepo("dist/src/cli/direct-knowledge-essay.js");
+const { SITE_ZH_CN_COPY } = await fromRepo("dist/src/site/locale-copy.js");
 
 // "Why Good Learning Resources Fail to Reach the People Who Need Them" (2026-11-03) is written as two
 // parallel essays (src/cli/learning-access-essay.ts) rather than English plus the site's zh-CN copy.

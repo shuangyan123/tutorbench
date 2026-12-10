@@ -20,10 +20,10 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { join, posix } from "node:path";
-import { PROTO, REPO, esc, bi, biP, frame } from "./site-kit.mjs";
+import { PROTO, REPO, esc, bi, biP, frame, fromRepo } from "./site-kit.mjs";
 
-const A = await import(join(REPO, "dist/src/site/archive.js"));
-const { ARCHIVE_PAGE_COPY, archiveRecordCopy } = await import(join(REPO, "dist/src/site/pages/archive.js"));
+const A = await fromRepo("dist/src/site/archive.js");
+const { ARCHIVE_PAGE_COPY, archiveRecordCopy } = await fromRepo("dist/src/site/pages/archive.js");
 
 const args = process.argv.slice(2);
 const PREVIEW = args[0] === "--preview" ? args[1] : undefined;

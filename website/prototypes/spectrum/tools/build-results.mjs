@@ -12,11 +12,11 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import process from "node:process";
 import { join } from "node:path";
-import { PROTO, REPO, esc, Z, Zor, bi, biE, biP, biPE, frame } from "./site-kit.mjs";
+import { PROTO, REPO, esc, Z, Zor, bi, biE, biP, biPE, frame, fromRepo } from "./site-kit.mjs";
 
-const L = await import(join(REPO, "dist/src/site/public-localization.js"));
-const F = await import(join(REPO, "dist/src/site/public-localization-formatters.js"));
-const { PUBLIC_BENCHMARK_GENERATION_TRACEABILITY_FIELDS: TRACE } = await import(join(REPO, "dist/src/datasets/public.js"));
+const L = await fromRepo("dist/src/site/public-localization.js");
+const F = await fromRepo("dist/src/site/public-localization-formatters.js");
+const { PUBLIC_BENCHMARK_GENERATION_TRACEABILITY_FIELDS: TRACE } = await fromRepo("dist/src/datasets/public.js");
 const read = (f) => JSON.parse(readFileSync(join(REPO, "website/dist/public-data", f), "utf8"));
 const benchmark = read("benchmark.json"), models = read("models.json"), trials = read("trials.json");
 const GITHUB = "https://github.com/shuangyan123/tutorbench";
