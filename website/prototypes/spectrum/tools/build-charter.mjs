@@ -19,11 +19,11 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import process from "node:process";
 import { join } from "node:path";
-import { PROTO, REPO, esc, bi, biP, frame } from "./site-kit.mjs";
+import { PROTO, REPO, esc, bi, biP, frame, fromRepo } from "./site-kit.mjs";
 
-const { parseCharter, assertCharterEditionsAligned, isCharterApproved, CHARTER_FILES } = await import(join(REPO, "dist/src/site/charter.js"));
-const { CHARTER_PAGE } = await import(join(REPO, "dist/src/site/pages/charter.js"));
-const { SITE_GITHUB_URL } = await import(join(REPO, "dist/src/site/html.js"));
+const { parseCharter, assertCharterEditionsAligned, isCharterApproved, CHARTER_FILES } = await fromRepo("dist/src/site/charter.js");
+const { CHARTER_PAGE } = await fromRepo("dist/src/site/pages/charter.js");
+const { SITE_GITHUB_URL } = await fromRepo("dist/src/site/html.js");
 
 const en = parseCharter(readFileSync(join(REPO, CHARTER_FILES.en), "utf8"));
 const zh = parseCharter(readFileSync(join(REPO, CHARTER_FILES["zh-CN"]), "utf8"));

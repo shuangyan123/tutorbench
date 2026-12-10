@@ -11,13 +11,13 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import process from "node:process";
 import { join } from "node:path";
-import { PROTO, REPO, esc, Z, Zor, bi, biE, biP, biPE, frame } from "./site-kit.mjs";
+import { PROTO, REPO, esc, Z, Zor, bi, biE, biP, biPE, frame, fromRepo } from "./site-kit.mjs";
 
-const { formatPublicCount } = await import(join(REPO, "dist/src/site/public-localization-formatters.js"));
-const { publicArtifactNotice } = await import(join(REPO, "dist/src/site/public-localization.js"));
-const { siteText } = await import(join(REPO, "dist/src/site/i18n.js"));
-const { SITE_CONTACT_EMAIL, SITE_X_URL, SITE_GITHUB_URL } = await import(join(REPO, "dist/src/site/html.js"));
-const { siteFaq } = await import(join(REPO, "dist/src/site/faq.js"));
+const { formatPublicCount } = await fromRepo("dist/src/site/public-localization-formatters.js");
+const { publicArtifactNotice } = await fromRepo("dist/src/site/public-localization.js");
+const { siteText } = await fromRepo("dist/src/site/i18n.js");
+const { SITE_CONTACT_EMAIL, SITE_X_URL, SITE_GITHUB_URL } = await fromRepo("dist/src/site/html.js");
+const { siteFaq } = await fromRepo("dist/src/site/faq.js");
 
 // Chinese questions break only between words; balanced lines would otherwise split 结果 across two
 const zhSeg = new Intl.Segmenter("zh-CN", { granularity: "word" });
@@ -522,7 +522,7 @@ function contactPage() {
 
 /* ------------------------------------------------------------------ Work with us */
 
-const { WORK_WITH_US: W, workWithUsMailto } = await import(join(REPO, "dist/src/site/pages/work-with-us.js"));
+const { WORK_WITH_US: W, workWithUsMailto } = await fromRepo("dist/src/site/pages/work-with-us.js");
 /** an English string and its Chinese from the live copy, as a pair */
 const WE = (en) => biE(en);
 const WP = (tag, cls, en) => biPE(tag, cls, en);

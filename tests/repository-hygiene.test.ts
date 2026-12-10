@@ -71,6 +71,17 @@ test(".gitignore keeps secrets, private data, run output and builds out of commi
   }
 });
 
+test("text files check out with LF on every platform, so Windows matches the committed bytes", { skip: noGit }, () => {
+  const eol = (path: string) => git(["check-attr", "eol", "--", path]).stdout.trim().split(": ").at(-1);
+  for (const path of ["CHARTER.md", "CHARTER.zh-CN.md", "website/prototypes/spectrum/404.html", "src/site/charter.ts", "archive/records/research-001.json"]) {
+    assert.equal(eol(path), "lf", `${path} must check out with LF (see .gitattributes)`);
+  }
+  const committedWithCrlf = git(["ls-files", "--eol"]).stdout
+    .split("\n")
+    .filter((line) => /^i\/crlf\b/u.test(line));
+  assert.deepEqual(committedWithCrlf, [], "Commit text with LF line endings.");
+});
+
 test("no Review Workspace runtime dependency", async () => {
   for (const manifest of ["package.json", "services/community-review-service/package.json"]) {
     const parsed = JSON.parse(await readFile(resolve(repositoryRoot, manifest), "utf8")) as Record<string, unknown>;

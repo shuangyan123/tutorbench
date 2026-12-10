@@ -27,10 +27,18 @@ const restrict = (...patterns) => ["error", { patterns }];
 const coreLayers = ["contracts", "evaluators", "scoring", "datasets", "corpus", "reporting", "runner"]
   .map((layer) => `src/${layer}/**/*.ts`);
 
+// import() takes a URL. A Windows path such as C:\repo\dist\x.js is not one, so build it
+// with pathToFileURL(path).href; npm run verify then works on the user's Windows machine too.
+const windowsSafeImport = {
+  selector: "ImportExpression[source.type='CallExpression']:matches([source.callee.name=/^(join|resolve)$/], [source.callee.property.name=/^(join|resolve)$/])",
+  message: "Pass import() a URL: import(pathToFileURL(path).href). A Windows absolute path is not a URL.",
+};
+
 // Benchmark integrity: a failing test is evidence, not something to switch off.
 const testRunnerNames = "/^(test|it|describe|suite)$/";
 const noDisabledTests = [
   "error",
+  windowsSafeImport,
   {
     selector: `CallExpression[callee.object.name=${testRunnerNames}][callee.property.name=/^(skip|only|todo)$/]`,
     message: "Do not skip, focus or todo tests. A test that truly cannot run here needs a runtime condition such as { skip: !isWindows }.",
@@ -66,6 +74,7 @@ export default tseslint.config(
         { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" },
       ],
       "no-restricted-imports": restrict(reviewWorkspace),
+      "no-restricted-syntax": ["error", windowsSafeImport],
     },
   },
   {
@@ -83,7 +92,10 @@ export default tseslint.config(
   },
   {
     files: ["**/*.js", "**/*.mjs"],
-    rules: { "no-restricted-imports": restrict(reviewWorkspace) },
+    rules: {
+      "no-restricted-imports": restrict(reviewWorkspace),
+      "no-restricted-syntax": ["error", windowsSafeImport],
+    },
   },
   {
     files: ["tests/**/*.ts", "**/*.test.mjs", "services/community-review-service/tests/**/*.ts"],

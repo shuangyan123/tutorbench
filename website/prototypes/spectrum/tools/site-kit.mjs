@@ -2,12 +2,14 @@
 // the live site's zh-CN copy, bilingual markup helpers, and the page frame (head, bar, footer) taken
 // from the homepage prototype so every section stays in the same magazine.
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 
 export const PROTO = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const REPO = join(PROTO, "..", "..", "..");
-const { SITE_ZH_CN_COPY } = await import(join(REPO, "dist/src/site/locale-copy.js"));
+/** import a built module by its repository path; a file URL, because Windows paths are not URLs */
+export const fromRepo = (relativePath) => import(pathToFileURL(join(REPO, relativePath)).href);
+const { SITE_ZH_CN_COPY } = await fromRepo("dist/src/site/locale-copy.js");
 
 export const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** the live site's own Chinese for an English string; throws rather than letting a gap through */
