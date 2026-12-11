@@ -14,7 +14,7 @@
 // Hits name the file, the rule and an offset, never the matched text: a log must not leak what the
 // scan exists to keep out.
 import { Buffer } from "node:buffer";
-import { isText } from "./verify-template.mjs";
+import { isText, scanFlags } from "./verify-template.mjs";
 
 const unescapeJson = (text) => text.replace(/\\u([0-9a-fA-F]{4})/gu, (_, h) => String.fromCharCode(Number.parseInt(h, 16)));
 
@@ -40,12 +40,13 @@ export function scanFiles(files, rules) {
         const at = bytes.indexOf(rule.literal);
         if (at >= 0) hits.push({ path, id: rule.id, why: rule.why, where: `byte ${at}` });
       } else if (text !== undefined) {
-        const re = new RegExp(rule.regex.source, rule.regex.flags.replace("g", ""));
+        // GEMINI-06: without g and y a rule searches the whole text, not from lastIndex or only at its start
+        const re = new RegExp(rule.regex.source, scanFlags(rule.regex.flags));
         const m = re.exec(text);
         if (m) hits.push({ path, id: rule.id, why: rule.why, where: `character ${m.index}` });
         else if (decoded !== text && re.test(decoded)) hits.push({ path, id: rule.id, why: rule.why, where: "a JSON \\u escape" });
       } else {
-        const re = new RegExp(rule.regex.source, rule.regex.flags.replace("g", ""));
+        const re = new RegExp(rule.regex.source, scanFlags(rule.regex.flags));
         const latin = re.exec(bytes.toString("latin1"));
         const utf8 = latin ? undefined : re.exec(bytes.toString("utf8"));
         if (latin) hits.push({ path, id: rule.id, why: rule.why, where: `byte ${latin.index}` });

@@ -4,14 +4,16 @@
 //         Checks the study folder against its own SHA256SUMS (every file listed with its SHA-256, nothing
 //         else, no links) and writes its deterministic ZIP: the same bytes the website's
 //         evidencePackageZip gives. The date is the study's own (verification/verification.json); --date,
-//         if given, must agree. Prints the ZIP's SHA-256 and size and the SHA-256 of SHA256SUMS, the
-//         values a release record approves.
+//         if given, must agree. The study's verification/verify.mjs must be this repository's verifier,
+//         byte for byte. Prints the ZIP's SHA-256 and size, the SHA-256 of SHA256SUMS and the SHA-256 of the
+//         verifier: the values a release record approves.
 //
 //   pre   --zip <candidate.zip> --record <release.json> [--study <folder>]
 //         G7-pre, before anything is public. The candidate ZIP is the one the release record names (file
 //         name, SHA-256, size). It unpacks cleanly into a fresh folder of its own, outside the repository,
 //         holding the study and nothing else (with --study: exactly the files and bytes of that folder),
-//         and the verify.mjs inside it passes all seven checks with --expect <the record's sums_sha256>.
+//         and the unpacked study passes every check of the trusted verifier with --expect <the record's
+//         sums_sha256>.
 //
 //   post  --zip <downloaded.zip> --record <release.json>
 //         G7-post, after the Release is published: the asset downloaded from the public Release (with
@@ -20,17 +22,27 @@
 //         to, the release date and a status of current or superseded; a candidate record is refused.
 //
 // The release record (release.json) is { study, version, tag, commit, sums_sha256, zip_name, zip_sha256,
-// zip_bytes, released, status }. It lives outside the study: it is what ties these bytes to the approval.
+// zip_bytes, verifier_sha256, released, status }. It lives outside the study: it is what ties these bytes
+// to the approval.
+//
+// The trusted verifier (GEMINI-02). A candidate cannot vouch for itself, so the verify.mjs inside the ZIP is
+// never run here. The checks run the verifier of this repository (verify-template.mjs next to this file),
+// copied into its own folder apart from the study and pointed at it with --study; its SHA-256 must be the
+// record's verifier_sha256, so the approval names the program that checked the bytes as well as the bytes.
+// The ZIP's own verify.mjs must equal it byte for byte (it is what readers run later), and every named
+// check must report PASS. Someone outside can do the same: fetch verify-template.mjs at the record's
+// commit, compare its SHA-256 with verifier_sha256, and run it with --study <the unpacked folder>.
 //
 // Exit status 0 and a line "G7-pre PASS" or "G7-post PASS" on success; otherwise status 1 and the reason.
 import { Buffer } from "node:buffer";
 import { spawnSync } from "node:child_process";
 import console from "node:console";
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import process from "node:process";
+import { URL, fileURLToPath } from "node:url";
 import { readZip, writeZip } from "./zip.mjs";
 
 class CheckError extends Error {}
@@ -40,6 +52,10 @@ const mode = args[0];
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const HEX = /^[0-9a-f]{64}$/u;
+/** the verifier this repository holds: the only one these checks run (GEMINI-02) */
+const TRUSTED = readFileSync(fileURLToPath(new URL("./verify-template.mjs", import.meta.url)));
+/** the checks it reports, in order; "replies" only for a study with a replies document */
+const CHECKS = ["layout", "SHA256SUMS", "MAPPING.csv", "statistics", "replies", "public scan", "release"];
 
 /** every file under a folder, as "/" paths; a symbolic link fails */
 function walk(root, dir = "") {
@@ -87,22 +103,27 @@ function pack() {
   if (!/^[a-z0-9-]+$/u.test(name)) fail(`bad study name ${name}`);
   const { files, sums, date } = readStudy(study);
   if (opt("--date") !== undefined && opt("--date") !== date) fail(`--date ${opt("--date")} is not the study's own date ${date}`);
+  if (!files.get("verification/verify.mjs")?.equals(TRUSTED)) fail(`the study's verification/verify.mjs is not this repository's verifier (SHA-256 ${sha256(TRUSTED)}); build the study again`);
   const zip = writeZip([...files].map(([f, bytes]) => ({ name: `${name}/${f}`, bytes })), date);
   writeFileSync(out, zip, { flag: "wx" });
   console.log(`wrote ${out}: ${files.size} files`);
-  console.log(`ZIP SHA-256 ${sha256(zip)} · ${zip.length} bytes · SHA256SUMS SHA-256 ${sha256(sums)}`);
+  console.log(`ZIP SHA-256 ${sha256(zip)} · ${zip.length} bytes · SHA256SUMS SHA-256 ${sha256(sums)} · verifier SHA-256 ${sha256(TRUSTED)}`);
 }
 
 /** the release record, with the fields every check needs */
 function readRecord(path) {
   const r = JSON.parse(readFileSync(path, "utf8"));
+  if (r === null || typeof r !== "object" || Array.isArray(r)) fail("the release record is not a JSON object");
   for (const k of ["study", "version", "tag", "zip_name"]) if (typeof r[k] !== "string" || r[k] === "") fail(`the release record needs ${k}`);
-  for (const k of ["sums_sha256", "zip_sha256"]) if (!HEX.test(r[k] ?? "")) fail(`the release record needs ${k}: 64 lowercase hex digits`);
-  if (!Number.isInteger(r.zip_bytes)) fail("the release record needs zip_bytes");
+  // the study name becomes a folder under the scratch folder: one plain name, nothing that climbs out
+  if (!/^[a-z0-9-]+$/u.test(r.study)) fail(`the release record's study ${JSON.stringify(r.study)} is not a plain name (a-z, 0-9, -)`);
+  for (const k of ["sums_sha256", "zip_sha256", "verifier_sha256"]) if (!HEX.test(r[k] ?? "")) fail(`the release record needs ${k}: 64 lowercase hex digits`);
+  if (!Number.isInteger(r.zip_bytes) || r.zip_bytes <= 0) fail("the release record needs zip_bytes, a whole number above 0");
+  if (sha256(TRUSTED) !== r.verifier_sha256) fail(`this repository's verifier has SHA-256 ${sha256(TRUSTED)}, the release record says ${r.verifier_sha256}; check out the commit that holds the verifier the record approves`);
   return r;
 }
 
-/** the ZIP is the record's; unpacked into a fresh folder outside the repository, its verify.mjs passes with the record's digest */
+/** the ZIP is the record's; unpacked into a fresh folder outside the repository, it passes the trusted verifier with the record's digest */
 function checkZip(zipPath, record, studyFolder) {
   const zip = readFileSync(zipPath);
   if (basename(zipPath) !== record.zip_name) fail(`the ZIP is named ${basename(zipPath)}, the release record says ${record.zip_name}`);
@@ -123,16 +144,27 @@ function checkZip(zipPath, record, studyFolder) {
     const differ = [...new Set([...files.keys(), ...unpacked.keys()])].filter((f) => !files.get(f)?.equals(unpacked.get(f) ?? Buffer.alloc(0)) || !unpacked.has(f));
     if (differ.length) fail(`the ZIP and the study folder differ: ${differ.slice(0, 10).join(", ")}`);
   }
-  const scratch = mkdtempSync(join(tmpdir(), "release-check-"));
+  // the ZIP's own verifier is what readers will run; it must be the trusted one, and it is never run here
+  if (!unpacked.get("verification/verify.mjs")?.equals(TRUSTED)) fail(`the ZIP's verification/verify.mjs is not the trusted verifier (SHA-256 ${record.verifier_sha256}); it is never run`);
+  // realpath: on some systems the temporary folder is reached through a link, and the verifier refuses a study reached that way
+  const scratch = realpathSync(mkdtempSync(join(tmpdir(), "release-check-")));
   try {
     for (const [f, bytes] of unpacked) {
       const target = join(scratch, record.study, ...f.split("/"));
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, bytes, { flag: "wx" });
     }
-    const run = spawnSync(process.execPath, [join(scratch, record.study, "verification/verify.mjs"), "--expect", record.sums_sha256], { cwd: scratch, encoding: "utf8" });
-    if (run.status !== 0 || !/Every check passed, and this is the approved release\./u.test(run.stdout)) fail(`verify.mjs inside the ZIP does not pass with the release record's digest:\n${run.stdout}${run.stderr}`);
-    return { files: unpacked.size, summary: run.stdout.split("\n").filter((l) => /^(PASS|FAIL)/u.test(l)).length };
+    const verifier = join(scratch, "trusted-verifier", "verify.mjs");
+    mkdirSync(dirname(verifier));
+    writeFileSync(verifier, TRUSTED, { flag: "wx" });
+    const run = spawnSync(process.execPath, [verifier, "--study", join(scratch, record.study), "--expect", record.sums_sha256], { cwd: scratch, encoding: "utf8" });
+    const lines = run.stdout.split("\n").filter((l) => /^(PASS|FAIL) {2}/u.test(l));
+    const names = lines.map((l) => l.slice(6, l.indexOf(":")));
+    const settings = JSON.parse(unpacked.get("verification/verification.json")?.toString("utf8") ?? "null");
+    const expected = CHECKS.filter((c) => c !== "replies" || Boolean(settings?.study?.replies));
+    const passed = run.status === 0 && lines.every((l) => l.startsWith("PASS")) && names.join("|") === expected.join("|") && /^Every check passed, and this is the approved release\.$/mu.test(run.stdout);
+    if (!passed) fail(`the unpacked study does not pass the trusted verifier with the release record's digest (expected the checks ${expected.join(", ")}, all PASS):\n${run.stdout}${run.stderr}`);
+    return { files: unpacked.size, summary: lines.length };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
@@ -143,7 +175,7 @@ function pre() {
   if (!zipPath || !recordPath) fail("usage: release-check.mjs pre --zip <candidate.zip> --record <release.json> [--study <folder>]");
   const record = readRecord(recordPath);
   const { files, summary } = checkZip(zipPath, record, opt("--study"));
-  console.log(`G7-pre PASS: ${record.zip_name} is the record's ZIP (SHA-256 ${record.zip_sha256}); unpacked apart, its ${files} files pass verify.mjs (${summary} checks) with --expect ${record.sums_sha256}${opt("--study") ? ", and equal the study folder byte for byte" : ""}`);
+  console.log(`G7-pre PASS: ${record.zip_name} is the record's ZIP (SHA-256 ${record.zip_sha256}); unpacked apart, its ${files} files pass the trusted verifier (SHA-256 ${record.verifier_sha256}, ${summary} checks) with --expect ${record.sums_sha256}${opt("--study") ? ", and equal the study folder byte for byte" : ""}`);
 }
 
 function post() {
@@ -154,7 +186,7 @@ function post() {
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(record.released ?? "")) fail("post: the release record needs released, the date the Release was published");
   if (record.status !== "current" && record.status !== "superseded") fail(`post: the release record's status is ${JSON.stringify(record.status)}; a published release is "current" or "superseded"`);
   const { files, summary } = checkZip(zipPath, record);
-  console.log(`G7-post PASS: the downloaded ${record.zip_name} is the record's ZIP (SHA-256 ${record.zip_sha256}, tag ${record.tag} at ${record.commit}); unpacked apart, its ${files} files pass verify.mjs (${summary} checks) with --expect ${record.sums_sha256}`);
+  console.log(`G7-post PASS: the downloaded ${record.zip_name} is the record's ZIP (SHA-256 ${record.zip_sha256}, tag ${record.tag} at ${record.commit}); unpacked apart, its ${files} files pass the trusted verifier (SHA-256 ${record.verifier_sha256}, ${summary} checks) with --expect ${record.sums_sha256}`);
 }
 
 try {

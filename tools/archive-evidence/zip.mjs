@@ -5,7 +5,8 @@
 // inside it too. The input is an internal archive we did not write ourselves, so the reader refuses
 // anything it cannot account for: a member that would inflate past its declared size or past the size
 // limits (a ZIP bomb), a name that could escape a folder or be read two ways, a name used twice, a
-// local header that disagrees with the directory, data that runs past the end of the file, a name that
+// local header that disagrees with the directory (name, flags, method, and CRC-32 and sizes unless a data
+// descriptor carries them), a ZIP64 marker in any entry, data that runs past the end of the file, a name that
 // is not valid UTF-8 (whether or not the entry sets the UTF-8 flag: a name in a legacy code page would
 // otherwise be read as different text on different machines), and ZIPs nested deeper than the limit.
 //
@@ -69,6 +70,8 @@ export function readZip(buffer, label = "zip", limits = LIMITS, budget = { bytes
     const xlen = buf.readUInt16LE(at + 30);
     const clen = buf.readUInt16LE(at + 32);
     const local = buf.readUInt32LE(at + 42);
+    // GEMINI-05: 0xffffffff in an entry means its real value sits in a ZIP64 extra field, which this reader does not read
+    if (csize === 0xffffffff || size === 0xffffffff || local === 0xffffffff) throw new Error(`${label}: member ${n + 1} uses ZIP64 sizes or offsets, which are not supported`);
     const rawName = buf.subarray(at + 46, at + 46 + nlen);
     let name;
     try {
@@ -77,14 +80,19 @@ export function readZip(buffer, label = "zip", limits = LIMITS, budget = { bytes
       throw new Error(`${label}: member ${n + 1} has a name that is not valid UTF-8${flags & 0x800 ? "" : " (the entry does not set the UTF-8 flag; it may use a legacy code page)"}`);
     }
     at += 46 + nlen + xlen + clen;
+    // GEMINI-05: a folder's name is checked too, before it is skipped
+    checkName(label, name);
     if (name.endsWith("/")) continue;
     if (flags & 1) throw new Error(`${label}: ${name} is encrypted`);
-    checkName(label, name);
     if (seen.has(name)) throw new Error(`${label}: two members are both named ${name}`);
     seen.add(name);
     if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50) throw new Error(`${label}: bad local header for ${name}`);
     const localNameLength = buf.readUInt16LE(local + 26);
     if (!buf.subarray(local + 30, local + 30 + localNameLength).equals(rawName)) throw new Error(`${label}: the local header of ${name} names another file`);
+    // GEMINI-05: another unzip tool reads the local header, so it must say what the directory says
+    if (buf.readUInt16LE(local + 6) !== flags) throw new Error(`${label}: the local header of ${name} has other flags than the directory`);
+    if (buf.readUInt16LE(local + 8) !== method) throw new Error(`${label}: the local header of ${name} has another compression method than the directory`);
+    if (!(flags & 8) && (buf.readUInt32LE(local + 14) !== crc || buf.readUInt32LE(local + 18) !== csize || buf.readUInt32LE(local + 22) !== size)) throw new Error(`${label}: the local header of ${name} gives another CRC-32 or size than the directory`);
     const start = local + 30 + localNameLength + buf.readUInt16LE(local + 28);
     if (start + csize > buf.length) throw new Error(`${label}: ${name} runs past the end of the archive`);
     if (size > limits.memberBytes) throw new Error(`${label}: ${name} declares ${size} bytes, over the limit of ${limits.memberBytes}`);

@@ -213,6 +213,8 @@ function loadPolicy(packageDir) {
   policy.images.iccProfiles ??= [];
   for (const a of policy.authored) if (!isObject(a) || typeof a.path !== "string" || !HEX.test(a.sha256 ?? "")) fail("each authored entry is { path, sha256 }: the hand-written file and the SHA-256 of its approved version");
   for (const f of policy.forbid) if (typeof f.pattern !== "string" || typeof f.why !== "string") fail("each forbid rule needs a pattern and a why");
+  // GEMINI-06: g and y make a search start at lastIndex or only there; a scan rule takes only i, m, s and u, each once
+  policy.forbid.forEach((f, i) => { if (f.flags !== undefined && (typeof f.flags !== "string" || !/^(?!.*(.).*\1)[imsu]*$/u.test(f.flags))) fail(`forbid rule ${i + 1}: flags may be only i, m, s and u, each at most once`); });
   for (const a of [...policy.g0.allowMissing, ...policy.g0.moved, ...policy.maskPaths]) if (typeof a.reason !== "string" || a.reason === "") fail("every g0.allowMissing, g0.moved and maskPaths entry needs a reason");
   for (const m of policy.g0.moved) if (typeof m.list !== "string" || typeof m.base !== "string" || !(m.base === "" || m.base.endsWith("/"))) fail("each g0.moved entry is { list, base, reason }: base is the folder the list's paths are relative to (\"\" for the archive's top level, else ending in \"/\")");
   for (const r of policy.publishPaths) if (!Array.isArray(r.match) || typeof r.note !== "string" || r.note === "") fail("each publishPaths rule is { match: [globs], note }: which internal paths may be shown, and who approved it");
@@ -265,7 +267,8 @@ function fromSource(policy) {
   const out = new Map();
   const reasons = { ...BUILT_IN_REASONS, ...policy.reasons };
   const source = readFileSync(SOURCE);
-  if (sha256(source) !== policy.source.sha256) fail(`the source ZIP is not the one the policy names (${policy.source.sha256})`);
+  // GEMINI-07: a refusal names the policy field, not the value, even in a private log
+  if (sha256(source) !== policy.source.sha256) fail("the source ZIP is not the one the policy names: its SHA-256 is not source.sha256");
   if (source.length !== policy.source.bytes) fail("the source ZIP has a different size from the one the policy names");
   let read;
   try {
@@ -348,12 +351,13 @@ function fromSource(policy) {
       const m = norm(path).match(new RegExp(rule.pattern, "u"));
       if (!m) continue;
       const g = m.groups;
-      const raw = rule.roles?.[g.role] ?? g.role;
-      const group = rule.group ?? rule.groups?.[g.group] ?? rule.groupFromRole?.[raw[0]];
-      const kase = g.case ? Number(g.case) : rule.cases?.[g.casekey];
+      // own keys only (GEMINI-01): a path segment such as "constructor" must not find Object.prototype
+      const raw = V.own(rule.roles, g.role) ?? g.role;
+      const group = rule.group ?? V.own(rule.groups, g.group) ?? V.own(rule.groupFromRole, raw[0]);
+      const kase = g.case ? Number(g.case) : V.own(rule.cases, g.casekey);
       const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
       if (!group || !kase) fail(`screenshot rule ${rule.pattern} gives no group or case for ${shown(path)}`);
-      if (!IMAGE_KINDS[ext]) fail(`screenshot rule ${rule.pattern} names ${shown(path)}, which is not a picture (.webp, .png, .jpg or .jpeg)`);
+      if (!V.has(IMAGE_KINDS, ext)) fail(`screenshot rule ${rule.pattern} names ${shown(path)}, which is not a picture (.webp, .png, .jpg or .jpeg)`);
       return `evidence/screenshots/${group}/c${kase}-${normalizeRole(raw)}.${ext}`;
     }
     return undefined;
@@ -379,7 +383,7 @@ function fromSource(policy) {
   const redactBySha = new Map(policy.redact.map((r, i) => [r.sha256, { ...r, n: i + 1 }]));
   const approved = new Set(policy.approve.sha256);
   for (const r of policy.redact) {
-    if (!leaves.some((m) => m.sha256 === r.sha256)) fail(`a redact rule names bytes that are not in the archive: ${r.sha256.slice(0, 16)}`);
+    if (!leaves.some((m) => m.sha256 === r.sha256)) fail(`redact rule ${redactBySha.get(r.sha256).n} names bytes that are not in the archive`);
     if (heldBySha.has(r.sha256)) fail(`redact rule ${redactBySha.get(r.sha256).n} names content that is also withheld; withholding wins, so remove one of the two rules`);
     if (shotBySha.has(r.sha256)) fail(`redact rule ${redactBySha.get(r.sha256).n} names a screenshot; a screenshot is published byte for byte or withheld, never edited as text`);
   }
@@ -454,9 +458,9 @@ function fromSource(policy) {
     out.set(name, bytes);
   }
   if (unapproved.length) fail(`${unapproved.length} member(s) are neither approved nor withheld, and nothing is published without approval: ${list(unapproved)}. Review each content, then add its SHA-256 to approve.sha256 or withhold it.`);
-  const stale = [...approved].filter((sha) => !usedApprovals.has(sha));
-  if (stale.length) fail(`approve lists ${stale.length} content(s) the archive does not hold: ${list(stale.map((s) => s.slice(0, 16)))}`);
-  for (const code of new Set(rows.map((r) => r.reason).filter(Boolean))) if (!reasons[code]) fail(`no text for reason "${code}" in the policy`);
+  const stale = policy.approve.sha256.flatMap((sha, i) => (usedApprovals.has(sha) ? [] : [`approve.sha256 entry ${i + 1}`]));
+  if (stale.length) fail(`approve lists ${stale.length} content(s) the archive does not hold: ${list(stale)}`);
+  for (const code of new Set(rows.map((r) => r.reason).filter(Boolean))) if (!V.has(reasons, code)) fail(`no text for reason "${code}" in the policy`);
 
   // MAPPING.csv: one row per internal member, by member ID. The internal SHA-256 and size are given only
   // where the public file is the same bytes: for anything else they would describe content the public
@@ -566,6 +570,8 @@ function fromSource(policy) {
   secrets.set(policy.salt, "the policy's salt");
   if (!disclosed) secrets.set(policy.source.sha256, "the SHA-256 of the internal archive, which is not disclosed");
   const literals = members.filter((m) => maskOf(m.path)).flatMap((m) => [m.path, norm(m.path)].map((p) => ({ id: `the internal path of ${m.id}`, why: "a path maskPaths keeps private", text: p })));
+  // GEMINI-07: an archive that is not disclosed keeps its file name private too
+  if (!disclosed) for (const text of new Set([policy.source.file, basename(policy.source.file)])) literals.push({ id: "the internal archive's file name", why: "source.disclose is not set", text });
   return { out, privateMapping, secrets, literals };
 }
 
@@ -661,8 +667,10 @@ function gate(policy, files, mapping, secrets, literals) {
   const iccUsed = new Set();
   for (const [p, bytes] of files) {
     if (isText(p)) continue;
-    for (const problem of V.pictureProblems(p, bytes, icc)) add(`${where(p)}: ${problem}`);
-    try { for (const x of V.parseImage(bytes).iccProfiles) iccUsed.add(x); } catch { /* reported above */ }
+    // GEMINI-07: one parse per picture gives both the problems and the colour profiles
+    const { image, problems: found } = V.pictureReport(p, bytes, icc);
+    for (const problem of found) add(`${where(p)}: ${problem}`);
+    for (const x of image?.iccProfiles ?? []) iccUsed.add(x);
   }
   for (const x of icc.keys()) if (!iccUsed.has(x)) add(`images.iccProfiles approves the colour profile ${x}, which no published picture carries`);
   if (problems.length) fail(`nothing was written; ${problems.length} problem(s) in the files the study would hold:\n  ${problems.join("\n  ")}`);

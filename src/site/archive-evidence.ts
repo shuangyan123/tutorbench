@@ -64,6 +64,10 @@ class EvidenceError extends Error {}
 const checkedBytes = new WeakMap<EvidencePackage, { readonly files: ReadonlyMap<string, Buffer>; readonly sums: Buffer }>();
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+/** an own property, written as data: a key such as "__proto__" from JSON stays a plain key (GEMINI-01) */
+const put = <T>(object: Record<string, T>, key: string, value: T): void => {
+  Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true });
+};
 
 function bilingual(value: unknown, where: string): Bilingual {
   if (!isRecord(value) || typeof value.en !== "string" || typeof value.zh !== "string" || value.en === "" || value.zh === "") throw new EvidenceError(`${where}: expected { en, zh }`);
@@ -163,15 +167,16 @@ export async function loadEvidencePackage(repositoryRoot: string, name: string, 
   if (!isRecord(study.groups)) throw new EvidenceError(`${where}/verification/verification.json: study.groups names each group in both languages`);
   for (const [key, value] of Object.entries(study.groups)) {
     if (!isRecord(value)) throw new EvidenceError(`${where}/verification/verification.json: study.groups.${key}`);
-    groups[key] = { label: bilingual(value.label, `study.groups.${key}.label`), product: bilingual(value.product, `study.groups.${key}.product`) };
+    put(groups, key, { label: bilingual(value.label, `study.groups.${key}.label`), product: bilingual(value.product, `study.groups.${key}.product`) });
   }
   const stats = json("data/stats.json");
   if (!isRecord(stats) || typeof stats.sessions !== "number" || typeof stats.replies !== "number" || !isRecord(stats.totals)) throw new EvidenceError(`${where}/data/stats.json: expected sessions, replies and totals`);
   const totals: Record<string, Record<string, number>> = {};
   for (const [group, row] of Object.entries(stats.totals)) {
-    if (!(group in groups)) throw new EvidenceError(`${where}/data/stats.json: group ${group} is not named in study.groups`);
+    // own keys only (GEMINI-01): "toString" or "constructor" is not a group because Object.prototype has it
+    if (!Object.hasOwn(groups, group)) throw new EvidenceError(`${where}/data/stats.json: group ${group} is not named in study.groups`);
     if (!isRecord(row) || Object.values(row).some((n) => typeof n !== "number")) throw new EvidenceError(`${where}/data/stats.json: totals.${group}`);
-    totals[group] = row as Record<string, number>;
+    put(totals, group, row as Record<string, number>);
   }
   let replies: EvidenceReply[] = [];
   if (isRecord(study.replies)) {
@@ -289,6 +294,8 @@ export function imageSize(bytes: Uint8Array, file = "image"): { width: number; h
     let at = 2;
     while (at < b.length) {
       if (b[at] !== 0xff) break;
+      // GEMINI-07: a marker may be preceded by fill bytes (0xFF), as verify.mjs reads it
+      while (b[at + 1] === 0xff) at += 1;
       const marker = b[at + 1] ?? 0;
       const length = b.readUInt16BE(at + 2);
       if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return { width: b.readUInt16BE(at + 7), height: b.readUInt16BE(at + 5) };

@@ -4,12 +4,22 @@
 //   node verification/verify.mjs                    run checks 1 to 6 and print what was checked
 //   node verification/verify.mjs --expect <sha256>  also run check 7: <sha256> is the SHA-256 of SHA256SUMS
 //                                                   given in the release record, which lives outside the study
+//   node <trusted copy>/verify.mjs --study <folder> [--expect <sha256>]
+//                                                   the same checks, run by a copy of the verifier that you
+//                                                   trust on a study folder elsewhere
+//
+// Which verifier to trust (GEMINI-02): a copy of this script inside the study can vouch only for itself.
+// The release record, kept outside the study, names the SHA-256 of the verifier the release was built
+// with (verifier_sha256), and the research repository holds that file at the commit the record names.
+// Check verification/verify.mjs against that SHA-256, or run the repository's copy with --study: check 1
+// then also confirms that the study's verify.mjs is byte for byte the copy that is running.
 //
 // 1. Layout and settings. Every file is one the build writes, a published member listed in
 //    evidence/MAPPING.csv, or a hand-written file named in verification/verification.json. Anything else
 //    fails, and so does a symbolic link: nothing rides along unlisted, and nothing points outside the
-//    folder. verification.json itself holds only the fields of the public settings, nothing else.
-// 2. SHA256SUMS lists every file with its SHA-256, and nothing listed is missing.
+//    folder. verification.json itself holds only the fields of the public settings, nothing else, and
+//    verification/verify.mjs is byte for byte the verifier that is running.
+// 2. SHA256SUMS lists every file with its SHA-256, each once and never itself, and nothing listed is missing.
 // 3. evidence/MAPPING.csv is well formed (its columns, one row per member, known dispositions, unique IDs
 //    and paths), and every file it says was published is there with its SHA-256. Where a file was
 //    published exactly as it was, the internal SHA-256 and size are given and match the public file; for
@@ -45,13 +55,26 @@ import { Buffer } from "node:buffer";
 import console from "node:console";
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const norm = (path) => path.replaceAll("!/", "/");
+// GEMINI-01: every lookup of a key that comes from the files (a JSON field, a matrix value, a file
+// extension) asks for the object's own property. `key in object` and `object[key]` also find what every
+// object inherits ("constructor", "toString", "__proto__"), so such a key would pass a closed schema or
+// count as declared. Values are stored with defineProperty, so that a key "__proto__" is a field like any
+// other and never changes what the object inherits.
+/** whether `object` has `key` as its own property */
+export const has = (object, key) => object !== null && typeof object === "object" && Object.hasOwn(object, key);
+/** `object[key]` if it is the object's own property, otherwise undefined */
+export const own = (object, key) => (has(object, key) ? object[key] : undefined);
+/** `object[key] = value`, as an own field even when the key is "__proto__" */
+const put = (object, key, value) => Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true });
+/** the flags a scan rule runs with: never global or sticky, which would make exec start past the beginning */
+export const scanFlags = (flags = "u") => flags.replace(/[gy]/gu, "");
 
 /** files the build writes itself; with the published members and the hand-written files, the whole study */
 export const GENERATED = [
@@ -273,13 +296,23 @@ function pngImageData(header, stream) {
   for (const r of rows) for (let i = 0; i < r.count; i += 1, at += r.bytes) if (out.buffer[at] > 4) throw new Error(`PNG: an unknown filter type at row byte ${at} of the image data`);
 }
 
+// GEMINI-03: every segment of the minimal set is read to its last byte. A frame header holds exactly its
+// components, with a real size; quantisation and Huffman segments hold whole tables and nothing after
+// them; a scan names only components and tables that exist. Only JFIF (first) and ICC parts may come
+// before the frame header as APP segments, and nothing but the end marker follows the one scan of a
+// sequential picture (a progressive one may add Huffman tables, restart intervals and further scans).
+// The values inside the tables are not judged, like pixels: a few bytes can always hide there.
 function jpeg(b) {
   const metadata = [];
   const icc = new Map();
-  let size;
-  let frames = 0;
+  let frame;
+  let scans = 0;
   let jfif = false;
+  let segments = 0;
   let ended = false;
+  const quant = new Map();
+  let huffman = 0;
+  let huffmanNumber = 0;
   let at = 2;
   const hex = (m) => `FF${m.toString(16).toUpperCase().padStart(2, "0")}`;
   while (at < b.length) {
@@ -291,15 +324,22 @@ function jpeg(b) {
     at = m + 1;
     if (marker === 0xd9) { ended = true; break; }
     if (marker === 0xd8 || marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) throw new Error(`JPEG: marker ${hex(marker)} out of place`);
+    if (scans > 0) {
+      const progressive = frame.marker === 0xc2;
+      if (!progressive || ![0xc4, 0xdd, 0xda].includes(marker)) throw new Error(`JPEG: a segment ${hex(marker)} after the ${progressive ? "scans of a progressive" : "scan of a sequential"} picture; only ${progressive ? "Huffman tables, restart intervals and further scans" : "the end-of-image marker"} may follow`);
+    }
     if (at + 2 > b.length) throw new Error("JPEG: cut short");
     const length = b.readUInt16BE(at);
     if (length < 2 || at + length > b.length) throw new Error(`JPEG: segment ${hex(marker)} runs past the end of the file`);
     const data = b.subarray(at + 2, at + length);
     at += length;
+    segments += 1;
     if (marker >= 0xe0 && marker <= 0xef) {
       const app = marker - 0xe0;
       const tag = (n) => data.toString("latin1", 0, n);
+      if (frame) throw new Error(`JPEG: an APP${app} segment after the frame header`);
       if (app === 0 && tag(5) === "JFIF\0") {
+        if (segments !== 1) throw new Error("JPEG: a JFIF segment that is not the first segment");
         // JFIF may carry a thumbnail: a second picture that need not match the first
         if (data.length !== 14 || data[12] !== 0 || data[13] !== 0) metadata.push("JPEG JFIF thumbnail");
         // "JFIF\0", version major (5) and minor (6), density unit (7), densities (8–11), thumbnail size (12, 13)
@@ -311,24 +351,78 @@ function jpeg(b) {
       } else metadata.push(`JPEG APP${app} segment${tag(5) === "Adobe" ? " (Adobe)" : ""}`);
     } else if (marker === 0xfe) metadata.push("JPEG comment");
     else if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
-      if (data.length < 6) throw new Error("JPEG: a frame header too short");
-      frames += 1;
-      size = { width: data.readUInt16BE(3), height: data.readUInt16BE(1) };
+      if (frame) throw new Error("JPEG: a second frame header");
+      const components = data[5];
+      if (data.length < 6 || data.length !== 6 + 3 * components) throw new Error("JPEG: a frame header of the wrong length for its components");
+      const precision = data[0];
+      if (precision !== 8 && !(marker !== 0xc0 && precision === 12)) throw new Error(`JPEG: a sample precision of ${precision} bits`);
+      const [height, width] = [data.readUInt16BE(1), data.readUInt16BE(3)];
+      if (width === 0 || height === 0) throw new Error("JPEG: a frame of zero width or height");
+      if (components !== 1 && components !== 3) throw new Error(`JPEG: ${components} colour components; only grey (1) and colour (3) pictures are published`);
+      const parts = new Map();
+      for (let i = 0; i < components; i += 1) {
+        const [id, sampling, table] = [data[6 + 3 * i], data[7 + 3 * i], data[8 + 3 * i]];
+        if (parts.has(id)) throw new Error("JPEG: a frame header names a component twice");
+        if (sampling >> 4 < 1 || sampling >> 4 > 4 || (sampling & 15) < 1 || (sampling & 15) > 4 || table > 3) throw new Error("JPEG: a component with sampling factors or a quantisation table out of range");
+        parts.set(id, table);
+      }
+      frame = { marker, width, height, parts };
     } else if (marker >= 0xc3 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
       throw new Error(`JPEG: a ${hex(marker)} frame (lossless, hierarchical or arithmetic coding); only baseline, extended and progressive pictures are published`);
     } else if (marker === 0xdd) {
       if (data.length !== 2) throw new Error("JPEG: a restart-interval segment of the wrong length");
+    } else if (marker === 0xdb) {
+      if (data.length === 0) throw new Error("JPEG: an empty quantisation segment");
+      for (let i = 0; i < data.length;) {
+        const [bits, id] = [data[i] >> 4, data[i] & 15];
+        if (bits > 1 || id > 3) throw new Error("JPEG: a quantisation table with an unknown precision or number");
+        const size = 64 * (bits + 1);
+        if (i + 1 + size > data.length) throw new Error("JPEG: a quantisation table cut short");
+        for (let k = 0; k < 64; k += 1) if ((bits ? data.readUInt16BE(i + 1 + 2 * k) : data[i + 1 + k]) === 0) throw new Error("JPEG: a quantisation table with a zero entry");
+        quant.set(id, bits);
+        i += 1 + size;
+      }
+    } else if (marker === 0xc4) {
+      if (data.length === 0) throw new Error("JPEG: an empty Huffman segment");
+      for (let i = 0; i < data.length;) {
+        if (i + 17 > data.length) throw new Error("JPEG: a Huffman table cut short");
+        const [kind, id] = [data[i] >> 4, data[i] & 15];
+        if (kind > 1 || id > 3) throw new Error("JPEG: a Huffman table of an unknown class or number");
+        let codes = 0;
+        for (let k = 1; k <= 16; k += 1) codes += data[i + k];
+        if (codes === 0 || codes > 256) throw new Error(`JPEG: a Huffman table with ${codes} codes`);
+        if (i + 17 + codes > data.length) throw new Error("JPEG: a Huffman table cut short");
+        huffman += 1;
+        huffmanNumber = Math.max(huffmanNumber, id);
+        i += 17 + codes;
+      }
     } else if (marker === 0xda) {
+      if (!frame) throw new Error("JPEG: a scan before the frame header");
+      const n = data[0];
+      if (n < 1 || n > 4 || data.length !== 4 + 2 * n) throw new Error("JPEG: a scan header of the wrong length for its components");
+      for (let j = 0; j < n; j += 1) {
+        const [id, tables] = [data[1 + 2 * j], data[2 + 2 * j]];
+        if (!frame.parts.has(id)) throw new Error("JPEG: a scan names a component the frame does not have");
+        if (tables >> 4 > 3 || (tables & 15) > 3) throw new Error("JPEG: a scan names a Huffman table out of range");
+        if (!quant.has(frame.parts.get(id))) throw new Error("JPEG: a scan before the quantisation table its component uses");
+      }
+      if (huffman === 0) throw new Error("JPEG: a scan before any Huffman table");
+      const [start, end, approx] = [data[1 + 2 * n], data[2 + 2 * n], data[3 + 2 * n]];
+      if (frame.marker !== 0xc2 && (start !== 0 || end !== 63 || approx !== 0)) throw new Error("JPEG: a sequential scan with spectral selection or successive approximation");
+      if (frame.marker === 0xc2 && (start > 63 || end > 63 || end < start || approx >> 4 > 13 || (approx & 15) > 13)) throw new Error("JPEG: a progressive scan out of range");
+      scans += 1;
       // entropy-coded data runs to the next marker that is neither a stuffed zero nor a restart
       while (at < b.length) {
         if (b[at] === 0xff && b[at + 1] !== 0x00 && !(b[at + 1] >= 0xd0 && b[at + 1] <= 0xd7)) break;
         at += b[at] === 0xff ? 2 : 1;
       }
-    } else if (marker !== 0xc4 && marker !== 0xdb) metadata.push(`JPEG segment ${hex(marker)}`);
+    } else metadata.push(`JPEG segment ${hex(marker)}`);
   }
   if (!ended) throw new Error("JPEG: no end-of-image marker; the picture is cut short");
   if (at < b.length) throw new Error(`JPEG: ${past(b.length - at)}`);
-  if (frames !== 1) throw new Error(`JPEG: ${frames} frame headers, not one`);
+  if (!frame) throw new Error("JPEG: no frame header");
+  if (scans === 0) throw new Error("JPEG: no scan; there is no picture");
+  if (frame.marker === 0xc0 && ([...quant.values()].some((bits) => bits !== 0) || huffmanNumber > 1)) throw new Error("JPEG: a baseline picture with 16-bit quantisation tables or more than two Huffman tables of a class");
   const iccProfiles = [];
   if (icc.size) {
     const count = [...icc.values()][0].count;
@@ -336,7 +430,7 @@ function jpeg(b) {
     if (icc.size !== count || parts.some((p) => !p || p.count !== count)) throw new Error("JPEG: the ICC profile's parts do not add up");
     iccProfiles.push(sha256(Buffer.concat(parts.map((p) => p.bytes))));
   }
-  return { kind: "jpeg", ...size, metadata, iccProfiles };
+  return { kind: "jpeg", width: frame.width, height: frame.height, metadata, iccProfiles };
 }
 
 /**
@@ -344,19 +438,22 @@ function jpeg(b) {
  * part outside its format's minimal set, or carrying a colour profile the study did not approve
  * (`approvedIcc`: SHA-256 → reason).
  */
-export function pictureProblems(path, bytes, approvedIcc = new Map()) {
+export const pictureProblems = (path, bytes, approvedIcc = new Map()) => pictureReport(path, bytes, approvedIcc).problems;
+
+/** pictureProblems, with the picture as parseImage read it (undefined if it could not be read), so that a caller reads each picture once */
+export function pictureReport(path, bytes, approvedIcc = new Map()) {
   let image;
   try {
     image = parseImage(bytes);
   } catch (error) {
-    return [error.message];
+    return { image: undefined, problems: [error.message] };
   }
   const problems = [];
-  const expected = IMAGE_KINDS[path.slice(path.lastIndexOf(".") + 1).toLowerCase()];
+  const expected = own(IMAGE_KINDS, path.slice(path.lastIndexOf(".") + 1).toLowerCase());
   if (expected !== image.kind) problems.push(`a ${image.kind.toUpperCase()} picture under a name that ${expected ? `promises ${expected.toUpperCase()}` : "is not a picture's"}`);
   if (image.metadata.length) problems.push(`picture parts outside the minimal set (${image.metadata.join(", ")})`);
   for (const icc of image.iccProfiles) if (!approvedIcc.has(icc)) problems.push(`an ICC colour profile (SHA-256 ${icc}) that the study has not approved`);
-  return problems;
+  return { image, problems };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -391,9 +488,9 @@ function schemaProblems(value, schema, at) {
   if (!isObject(value)) return [`${at}: expected an object`];
   const optional = schema.optional ?? [];
   return [
-    ...Object.keys(value).filter((k) => !(k in schema.object)).map((k) => `${at}.${k} is not a field the public settings know`),
-    ...Object.keys(schema.object).filter((k) => !(k in value) && !optional.includes(k)).map((k) => `${at}.${k} is missing`),
-    ...Object.entries(schema.object).filter(([k]) => k in value).flatMap(([k, s]) => schemaProblems(value[k], s, `${at}.${k}`)),
+    ...Object.keys(value).filter((k) => !has(schema.object, k)).map((k) => `${at}.${k} is not a field the public settings know`),
+    ...Object.keys(schema.object).filter((k) => !has(value, k) && !optional.includes(k)).map((k) => `${at}.${k} is missing`),
+    ...Object.entries(schema.object).filter(([k]) => has(value, k)).flatMap(([k, s]) => schemaProblems(value[k], s, `${at}.${k}`)),
   ];
 }
 const LABEL = { object: { en: "text", zh: "text" } };
@@ -403,16 +500,16 @@ const SCENARIO = {
   fn: (v, at) => {
     if (!isObject(v)) return [`${at}: expected a scenario`];
     const set = { map: { map: { fn: (x, where) => (x === 0 || x === 1 ? [] : [`${where}: expected 0 or 1`]) } } };
-    if ("measure" in v) return schemaProblems(v, { object: { measure: "text", set, basis: BASIS }, optional: ["set", "basis"] }, at);
-    if ("group" in v) return schemaProblems(v, { object: { group: "text", measures: { array: "text" }, set, basis: BASIS }, optional: ["set", "basis"] }, at);
+    if (has(v, "measure")) return schemaProblems(v, { object: { measure: "text", set, basis: BASIS }, optional: ["set", "basis"] }, at);
+    if (has(v, "group")) return schemaProblems(v, { object: { group: "text", measures: { array: "text" }, set, basis: BASIS }, optional: ["set", "basis"] }, at);
     return Object.entries(v).flatMap(([k, s]) => SCENARIO.fn(s, `${at}.${k}`));
   },
 };
 const VIEW = {
   fn: (v, at) => {
-    if (isObject(v) && "tally" in v) return schemaProblems(v, { object: { tally: "text", by: { array: "text" }, groups: { array: "text" } }, optional: ["by", "groups"] }, at);
-    if (isObject(v) && "strata" in v) return schemaProblems(v, { object: { strata: { map: { object: { cases: { array: "caseKey" } } } }, groups: { array: "text" }, measures: { array: "text" } }, optional: ["groups"] }, at);
-    if (isObject(v) && "series" in v) return schemaProblems(v, { object: { series: SCENARIO } }, at);
+    if (has(v, "tally")) return schemaProblems(v, { object: { tally: "text", by: { array: "text" }, groups: { array: "text" } }, optional: ["by", "groups"] }, at);
+    if (has(v, "strata")) return schemaProblems(v, { object: { strata: { map: { object: { cases: { array: "caseKey" } } } }, groups: { array: "text" }, measures: { array: "text" } }, optional: ["groups"] }, at);
+    if (has(v, "series")) return schemaProblems(v, { object: { series: SCENARIO } }, at);
     return [`${at}: expected a tally, strata or series view`];
   },
 };
@@ -447,7 +544,7 @@ const SETTINGS = {
       },
     },
     authored: { array: "text" },
-    scan: { array: { object: { pattern: "text", flags: "string", why: "text" } } },
+    scan: { array: { object: { pattern: "text", flags: { fn: (v, at) => (typeof v === "string" && /^(?!.*(.).*\1)[imsu]*$/u.test(v) ? [] : [`${at}: expected regular-expression flags made of i, m, s and u, each at most once`]) }, why: "text" } } },
     images: { object: { iccProfiles: { array: { object: { sha256: "hex64", reason: "text" } } } } },
   },
 };
@@ -570,9 +667,9 @@ export function computeStats(rows, defs) {
     throw new Error(`statistics: ${column} holds ${JSON.stringify(value)}, not 0 or 1${value === "" ? " (a blank is allowed only where the measure says allowEmpty)" : ""}`);
   };
   const value = (row, name, set) => {
-    const m = defs.measures[name];
+    const m = own(defs.measures, name);
     if (!m) throw new Error(`statistics: no measure named ${name}`);
-    const override = set?.[replyId(row, defs.id)]?.[name];
+    const override = own(own(set, replyId(row, defs.id)), name);
     if (override !== undefined) return override;
     if (m.firstTurn) return row[defs.turn] === "1" && m.firstTurn.cases.map(String).includes(row[defs.case]) ? bit(row[m.firstTurn.column], m.firstTurn.column, m.allowEmpty) : 0;
     if (m.equals !== undefined) return row[m.column] === m.equals ? 1 : 0;
@@ -584,7 +681,7 @@ export function computeStats(rows, defs) {
     for (const [id, changes] of Object.entries(set ?? {})) {
       if (!known.has(id)) throw new Error(`statistics: ${where} changes reply ${id}, which the matrix does not have`);
       for (const [name, v] of Object.entries(changes)) {
-        if (!defs.measures[name]) throw new Error(`statistics: ${where} changes ${name}, which is not a measure`);
+        if (!own(defs.measures, name)) throw new Error(`statistics: ${where} changes ${name}, which is not a measure`);
         if (v !== 0 && v !== 1) throw new Error(`statistics: ${where} sets ${id} ${name} to ${JSON.stringify(v)}, not 0 or 1`);
       }
     }
@@ -593,19 +690,19 @@ export function computeStats(rows, defs) {
   const totals = {};
   for (const g of defs.groupOrder) {
     const mine = ofGroup(g);
-    totals[g] = { replies: mine.length, ...Object.fromEntries(Object.keys(defs.measures).map((name) => [name, count(mine, name)])) };
+    put(totals, g, { replies: mine.length, ...Object.fromEntries(Object.keys(defs.measures).map((name) => [name, count(mine, name)])) });
   }
 
   const keyOf = { case: defs.case, group: defs.group };
   const tally = (subset, by, column) => {
     if (by.length === 0) {
       const out = {};
-      for (const r of subset) out[r[column]] = (out[r[column]] ?? 0) + 1;
+      for (const r of subset) put(out, r[column], (own(out, r[column]) ?? 0) + 1);
       return out;
     }
     const [first, ...rest] = by;
     const out = {};
-    for (const k of [...new Set(subset.map((r) => r[keyOf[first]]))]) out[k] = tally(subset.filter((r) => r[keyOf[first]] === k), rest, column);
+    for (const k of [...new Set(subset.map((r) => r[own(keyOf, first)]))]) put(out, k, tally(subset.filter((r) => r[own(keyOf, first)] === k), rest, column));
     return out;
   };
   const rowById = new Map(rows.map((r, i) => [ids[i], r]));
@@ -620,12 +717,12 @@ export function computeStats(rows, defs) {
     checkSet(s.set, where);
     let counts;
     if (s.measure !== undefined) {
-      if (!defs.measures[s.measure]) throw new Error(`statistics: ${where} counts ${s.measure}, which is not a measure`);
+      if (!own(defs.measures, s.measure)) throw new Error(`statistics: ${where} counts ${s.measure}, which is not a measure`);
       counts = (row, name) => name === s.measure;
     } else {
       if (!defs.groupOrder.includes(s.group)) throw new Error(`statistics: ${where} names group ${s.group}, which groupOrder does not`);
       if (!Array.isArray(s.measures) || s.measures.length === 0) throw new Error(`statistics: ${where} lists no measures`);
-      for (const name of s.measures) if (!defs.measures[name]) throw new Error(`statistics: ${where} counts ${name}, which is not a measure`);
+      for (const name of s.measures) if (!own(defs.measures, name)) throw new Error(`statistics: ${where} counts ${name}, which is not a measure`);
       counts = (row, name) => row[defs.group] === s.group && s.measures.includes(name);
     }
     const overrides = Object.entries(s.set ?? {});
@@ -639,7 +736,7 @@ export function computeStats(rows, defs) {
         if (!b.evidence.includes(id)) throw new Error(`statistics: ${where}: basis.evidence does not name ${id}`);
         const row = rowById.get(id);
         for (const [name, v] of Object.entries(changes)) {
-          if (!counts(row, name) || !isFirstTurn(row, defs.measures[name])) throw new Error(`statistics: ${where} changes ${id} ${name}, which the scenario does not count`);
+          if (!counts(row, name) || !isFirstTurn(row, own(defs.measures, name))) throw new Error(`statistics: ${where} changes ${id} ${name}, which the scenario does not count`);
           if (value(row, name) === v) throw new Error(`statistics: ${where} sets ${id} ${name} to ${v}, which the matrix already holds`);
         }
       }
@@ -654,15 +751,15 @@ export function computeStats(rows, defs) {
     const inGroups = rows.filter((r) => groups.includes(r[defs.group]));
     if (v.tally !== undefined) {
       need(v.tally, `view ${name}`);
-      for (const b of v.by ?? []) if (!keyOf[b]) throw new Error(`statistics: view ${name} tallies by ${b}; only "case" and "group" are known`);
-      views[name] = tally(inGroups, v.by ?? [], v.tally);
+      for (const b of v.by ?? []) if (!own(keyOf, b)) throw new Error(`statistics: view ${name} tallies by ${b}; only "case" and "group" are known`);
+      put(views, name, tally(inGroups, v.by ?? [], v.tally));
     } else if (v.strata !== undefined) {
-      views[name] = Object.fromEntries(Object.entries(v.strata).map(([stratum, s]) => {
+      put(views, name, Object.fromEntries(Object.entries(v.strata).map(([stratum, s]) => {
         const cases = s.cases.map(String);
         const within = inGroups.filter((r) => cases.includes(r[defs.case]));
         return [stratum, { cases, ...Object.fromEntries(groups.map((g) => [g, Object.fromEntries(v.measures.map((m) => [m, m === "replies" ? ofGroup(g, within).length : count(ofGroup(g, within), m)]))])) }];
-      }));
-    } else if (v.series !== undefined) views[name] = scenario(v.series, `view ${name}`);
+      })));
+    } else if (v.series !== undefined) put(views, name, scenario(v.series, `view ${name}`));
     else throw new Error(`statistics: view ${name} is not a tally, strata or series`);
   }
   return { sessions: new Set(rows.map((r) => `${r[defs.group]}|${r[defs.case]}`)).size, replies: rows.length, totals, views };
@@ -686,16 +783,16 @@ export function statsFileProblems(expected, theirs, notRecounted = {}, fields = 
   const required = listed ? fields : [];
   const twice = [...new Set(required.filter((f, i) => required.indexOf(f) !== i))];
   if (twice.length) problems.push(`study.contract.statsFields names ${twice.join(", ")} twice`);
-  const recounted = (key) => key === "sessions" || key === "replies" || key === "totals" || key in expected.views;
-  for (const key of required) if (!(key in theirs)) problems.push(`${key}: the contract requires this field, and the study's file does not hold it`);
+  const recounted = (key) => key === "sessions" || key === "replies" || key === "totals" || has(expected.views, key);
+  for (const key of required) if (!has(theirs, key)) problems.push(`${key}: the contract requires this field, and the study's file does not hold it`);
   for (const [key, found] of Object.entries(theirs)) {
     if (listed && !required.includes(key)) problems.push(`${key}: the study's file holds a field the contract does not list`);
     if (recounted(key)) {
-      if (key in notRecounted) problems.push(`study.notRecounted declares ${key}, which is recounted`);
-      problems.push(...differences(key === "sessions" || key === "replies" || key === "totals" ? expected[key] : expected.views[key], found, key));
-    } else if (typeof notRecounted[key] !== "string" || notRecounted[key] === "") problems.push(`${key}: a figure that is neither recounted nor declared in study.notRecounted with a reason`);
+      if (has(notRecounted, key)) problems.push(`study.notRecounted declares ${key}, which is recounted`);
+      problems.push(...differences(key === "sessions" || key === "replies" || key === "totals" ? expected[key] : own(expected.views, key), found, key));
+    } else if (typeof own(notRecounted, key) !== "string" || own(notRecounted, key) === "") problems.push(`${key}: a figure that is neither recounted nor declared in study.notRecounted with a reason`);
   }
-  for (const key of Object.keys(notRecounted)) if (!(key in theirs)) problems.push(`study.notRecounted declares ${key}, which the study's file does not hold`);
+  for (const key of Object.keys(notRecounted)) if (!has(theirs, key)) problems.push(`study.notRecounted declares ${key}, which the study's file does not hold`);
   return problems;
 }
 
@@ -713,7 +810,7 @@ export function contractProblems(rows, config) {
   const sessions = new Set(rows.map((r) => `${r[S.group]}|${r[S.case]}`)).size;
   if (sessions !== C.sessions) problems.push(`the matrix has ${sessions} sessions, the contract says ${C.sessions}`);
   const perGroup = C.perGroup ?? {};
-  for (const g of S.groupOrder ?? []) if (!(g in perGroup)) problems.push(`the contract gives no reply count for group ${g}`);
+  for (const g of S.groupOrder ?? []) if (!has(perGroup, g)) problems.push(`the contract gives no reply count for group ${g}`);
   for (const [g, n] of Object.entries(perGroup)) {
     if (!(S.groupOrder ?? []).includes(g)) { problems.push(`the contract counts group ${g}, which groupOrder does not name`); continue; }
     const found = rows.filter((r) => r[S.group] === g).length;
@@ -750,7 +847,7 @@ export function repliesDocument(config, rows, mapping) {
   const resolve = (container, path) => {
     if (!path) return [];
     return path.split(/[;；]\s*/u).filter(Boolean).map((p) => {
-      const base = R.containers[container];
+      const base = own(R.containers, container);
       if (base === undefined) throw new Error(`replies: no container "${container}" in study.replies.containers`);
       const internal = `${base}${p}`;
       const hit = publicOf.get(norm(internal));
@@ -764,7 +861,7 @@ export function repliesDocument(config, rows, mapping) {
     const filed = SCREENSHOT_PATH.exec(s.path);
     if (!filed) throw new Error(`replies: ${id} shows ${s.internal} as a screenshot, but it is not a picture filed under evidence/screenshots (it was published as ${s.path})`);
     if (filed[1] !== row[S.group] || filed[2] !== row[S.case]) {
-      const link = crossLinks[id]?.[s.path];
+      const link = own(own(crossLinks, id), s.path);
       if (!link) throw new Error(`replies: ${id} shows ${s.path}, filed under group ${filed[1]} case ${filed[2]}; declare it in study.replies.crossLinks with reason, internal and sha256, or correct the matrix`);
       if (norm(link.internal) !== norm(s.internal)) throw new Error(`replies: crossLinks: ${id} → ${s.path} names ${link.internal}, but the reply shows ${s.internal}`);
       if (link.sha256 !== s.sha256) throw new Error(`replies: crossLinks: ${id} → ${s.path} gives a SHA-256 that is not the screenshot's`);
@@ -832,11 +929,15 @@ function walk(root, dir = "", links = []) {
 
 function main() {
   if (Number(process.versions.node.split(".")[0]) < 18) { console.log(`verify.mjs needs Node.js 18 or later; this is ${process.versions.node}.`); process.exitCode = 1; return; }
-  const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+  const args = process.argv.slice(2);
+  const self = fileURLToPath(import.meta.url);
+  const study = args.includes("--study") ? args[args.indexOf("--study") + 1] : undefined;
+  if (args.includes("--study") && !study) throw new Error("--study takes the study folder");
   // Node resolves the links in the path of the script it runs, so ROOT is the study's real folder; a
   // study reached through a link is therefore read where it really is, and its own walk refuses links
+  const ROOT = study ? resolve(study) : dirname(dirname(self));
   if (realpathSync(ROOT) !== ROOT) throw new Error(`verify.mjs: the study folder ${ROOT} is reached through a symbolic link`);
-  const args = process.argv.slice(2);
+  const running = readFileSync(self);
   const expect = args.includes("--expect") ? args[args.indexOf("--expect") + 1] : undefined;
   if (args.includes("--expect") && !/^[0-9a-f]{64}$/u.test(expect ?? "")) throw new Error("--expect takes the 64-hex SHA-256 of SHA256SUMS from the release record");
   const fails = [];
@@ -849,8 +950,9 @@ function main() {
 
   // 1. layout and settings
   const settings = publicConfigProblems(config);
+  if (files.includes("verification/verify.mjs") && !read("verification/verify.mjs").equals(running)) settings.push(`verification/verify.mjs is not the verifier running this check (its SHA-256 is ${sha256(read("verification/verify.mjs"))}, this verifier's ${sha256(running)})`);
   const extra = mapping ? unexpectedFiles(files, mapping, Array.isArray(config.authored) ? config.authored : []) : [];
-  say(!mappingError && extra.length === 0 && links.length === 0 && settings.length === 0, `layout: ${files.length} files, each written by the build, published from MAPPING.csv or named as hand-written; verification.json holds only fields the public settings know${extra.length ? `; not accounted for: ${extra.join(", ")}` : ""}${links.length ? `; symbolic links: ${links.join(", ")}` : ""}${mappingError ? `; ${mappingError}` : ""}${settings.length ? `\n      ${settings.slice(0, 20).join("\n      ")}` : ""}`);
+  say(!mappingError && extra.length === 0 && links.length === 0 && settings.length === 0, `layout: ${files.length} files, each written by the build, published from MAPPING.csv or named as hand-written; verification.json holds only fields the public settings know, and verification/verify.mjs is the verifier running${extra.length ? `; not accounted for: ${extra.join(", ")}` : ""}${links.length ? `; symbolic links: ${links.join(", ")}` : ""}${mappingError ? `; ${mappingError}` : ""}${settings.length ? `\n      ${settings.slice(0, 20).join("\n      ")}` : ""}`);
 
   // 2. SHA256SUMS
   const sumsBytes = read("SHA256SUMS");
@@ -858,14 +960,15 @@ function main() {
   const badLines = [];
   for (const line of sumsBytes.toString("utf8").split("\n").filter(Boolean)) {
     const m = /^([0-9a-f]{64}) {2}(.+)$/u.exec(line);
-    if (m && !m[2].split("/").includes("..") && !m[2].startsWith("/")) listed.set(m[2], m[1]); else badLines.push(line.slice(0, 80));
+    // GEMINI-04: a path listed twice, or SHA256SUMS listing itself, is a malformed line, as in release-check and the website loader
+    if (m && !m[2].split("/").includes("..") && !m[2].startsWith("/") && m[2] !== "SHA256SUMS" && !listed.has(m[2])) listed.set(m[2], m[1]); else badLines.push(line.slice(0, 80));
   }
   const hashed = files.filter((f) => f !== "SHA256SUMS");
   const crlf = (f) => isText(f) && sha256(read(f).toString("latin1").replaceAll("\r\n", "\n")) === listed.get(f);
   const wrong = hashed.filter((f) => listed.get(f) !== sha256(read(f)));
   const missing = [...listed.keys()].filter((f) => !hashed.includes(f));
   const hint = wrong.some(crlf) ? ". Line endings were converted (a Git checkout without the study's .gitattributes?); use the Release ZIP, or clone again with .gitattributes in place" : "";
-  say(wrong.length === 0 && missing.length === 0 && badLines.length === 0, `SHA256SUMS: ${hashed.length} files hashed${wrong.length ? `; not as listed: ${wrong.join(", ")}${hint}` : ""}${missing.length ? `; listed but missing: ${missing.join(", ")}` : ""}${badLines.length ? `; malformed lines: ${badLines.length}` : ""}`);
+  say(wrong.length === 0 && missing.length === 0 && badLines.length === 0, `SHA256SUMS: ${hashed.length} files hashed${wrong.length ? `; not as listed: ${wrong.join(", ")}${hint}` : ""}${missing.length ? `; listed but missing: ${missing.join(", ")}` : ""}${badLines.length ? `; malformed or repeated lines: ${badLines.length}` : ""}`);
 
   // 3. MAPPING.csv
   if (mapping) {
@@ -913,7 +1016,7 @@ function main() {
     const views = isText(f) ? [["character", bytes.toString("utf8")]] : [["byte", bytes.toString("latin1")], ["UTF-8 character", bytes.toString("utf8")]];
     scan.forEach((rule, i) => {
       for (const [unit, text] of views) {
-        const m = new RegExp(rule.pattern, (rule.flags ?? "u").replace("g", "")).exec(text);
+        const m = new RegExp(rule.pattern, scanFlags(rule.flags ?? "u")).exec(text);
         if (m) { hits.push(`${f}: public scan rule ${i + 1} (${rule.why}) at ${unit} ${m.index}`); break; }
       }
     });
@@ -928,6 +1031,9 @@ function main() {
   if (expect) say(digest === expect, `release: SHA256SUMS has SHA-256 ${digest}${digest === expect ? ", the value in the release record" : `, the release record says ${expect}`}`);
   else console.log(`NOTE  release: not checked. SHA256SUMS has SHA-256 ${digest}; compare it with the release record, or run again with --expect <sha256>. Without that, these checks only show that the study agrees with itself.`);
 
+  console.log(study
+    ? `NOTE  verifier: a copy run from outside the study (SHA-256 ${sha256(running)}); check 1 compared the study's verification/verify.mjs with it.`
+    : `NOTE  verifier: the study's own copy (SHA-256 ${sha256(running)}), which can vouch only for itself. Compare that SHA-256 with the release record's verifier_sha256, or run the research repository's copy with --study <this folder>.`);
   console.log(fails.length ? `\n${fails.length} check(s) failed.` : `\nEvery check passed${expect ? ", and this is the approved release" : ""}.`);
   if (fails.length) process.exitCode = 1;
 }

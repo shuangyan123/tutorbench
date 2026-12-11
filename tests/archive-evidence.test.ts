@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { link, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { deflateRawSync, deflateSync } from "node:zlib";
@@ -20,8 +20,9 @@ import { evidencePackageZip, imageSize, isZipDate, loadEvidencePackage, writeZip
 // a strict CSV reader and study contract, every statistic of the study recounted or declared, screenshots tied
 // to their own replies, no symbolic links, logs that never repeat private text, a release digest kept outside
 // the package, and a ZIP reader that refuses what it cannot account for. The tests at the end keep GPT's
-// second review (GPT-R2-01 to GPT-R2-08, the G0 base rule and the split PUB-G7): each failed on the code it
-// was written against, and passes on the fix.
+// second review (GPT-R2-01 to GPT-R2-08, the G0 base rule and the split PUB-G7), GPT's third (GPT-R3-IMG-01)
+// and Gemini's cross-review (GEMINI-01 to GEMINI-07): each failed on the code it was written against, and
+// passes on the fix.
 
 const run = promisify(execFile);
 const repository = process.cwd();
@@ -30,6 +31,7 @@ const sha256 = (bytes: Buffer | string): string => createHash("sha256").update(b
 
 interface ZipModule {
   crc32(bytes: Buffer): number;
+  readZip(buffer: Buffer, label?: string): { name: string; bytes: Buffer; crc: number }[];
   readZipDeep(buffer: Buffer, label?: string): { path: string; bytes: Buffer; container: boolean }[];
   writeZip(entries: { name: string; bytes: Buffer }[], date: string): Buffer;
 }
@@ -38,6 +40,8 @@ interface Picture { kind: string; width: number; height: number; metadata: strin
 interface VerifyModule {
   parseImage(bytes: Buffer): Picture;
   pictureProblems(path: string, bytes: Buffer, approvedIcc?: Map<string, string>): string[];
+  pictureReport(path: string, bytes: Buffer, approvedIcc?: Map<string, string>): { image: Picture | undefined; problems: string[] };
+  scanFlags(flags?: string): string;
   publicConfigProblems(config: unknown): string[];
   parseCsv(text: string, label?: string): string[][];
   csvObjects(text: string, label?: string): Row[];
@@ -46,6 +50,10 @@ interface VerifyModule {
 }
 const zipModule = (await import(pathToFileURL(join(repository, "tools/archive-evidence/zip.mjs")).href)) as ZipModule;
 const V = (await import(pathToFileURL(join(repository, "tools/archive-evidence/verify-template.mjs")).href)) as VerifyModule;
+interface ScanModule { scanFiles(files: Map<string, Buffer>, rules: { id: string; why: string; regex: RegExp }[]): { path: string; id: string }[] }
+const scanModule = (await import(pathToFileURL(join(repository, "tools/archive-evidence/scan.mjs")).href)) as ScanModule;
+/** the repository's verifier: the program a release record names, and the only one the release checks run */
+const trustedVerifier = await readFile(join(repository, "tools/archive-evidence/verify-template.mjs"));
 const zip = { ...zipModule, writeZip: (entries: { name: string; bytes: Buffer }[]) => writeZip(entries, "2026-01-01") };
 const README = "# Test package\n";
 /** the policy's approval of a hand-written README with this text */
@@ -333,7 +341,10 @@ test("GPT-02: nothing is published without approval, and an approval of content 
     const out = await failure(build(missing));
     assert.match(out, /1 member\(s\) are neither approved nor withheld, and nothing is published without approval: M0006 late\.md/u);
     assert.equal(await exists(join(missing.pkg, "evidence")), false);
-    assert.match(await failure(build(stale)), /approve lists 1 content\(s\) the archive does not hold: abababababababab/u);
+    // GEMINI-07: the refusal gives the entry's place in the policy, not its hash, even in a private log
+    const staleOut = await failure(build(stale));
+    assert.match(staleOut, /approve lists 1 content\(s\) the archive does not hold: approve\.sha256 entry 6/u);
+    assert.doesNotMatch(staleOut, /abababab/u);
     assert.match(await failure(build(unsalted)), /needs salt: 64 random hex digits/u);
   } finally {
     await cleanUp(missing, stale, unsalted);
@@ -672,7 +683,7 @@ test("the builder refuses a different source, a wrong listed hash, or a rule tha
 });
 
 /** a ZIP written by hand, so that it can lie: about sizes, about names, about what its headers say */
-function rawZip(entries: { name: string | Buffer; data: Buffer; method: number; size: number; crc: number; localName?: string; flags?: number }[]): Buffer {
+function rawZip(entries: { name: string | Buffer; data: Buffer; method: number; size: number; crc: number; localName?: string; flags?: number; local?: Partial<{ method: number; crc: number; csize: number; size: number }> }[]): Buffer {
   const parts: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;
@@ -684,10 +695,10 @@ function rawZip(entries: { name: string | Buffer; data: Buffer; method: number; 
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(20, 4);
     local.writeUInt16LE(flags, 6);
-    local.writeUInt16LE(e.method, 8);
-    local.writeUInt32LE(e.crc, 14);
-    local.writeUInt32LE(e.data.length, 18);
-    local.writeUInt32LE(e.size, 22);
+    local.writeUInt16LE(e.local?.method ?? e.method, 8);
+    local.writeUInt32LE(e.local?.crc ?? e.crc, 14);
+    local.writeUInt32LE(e.local?.csize ?? e.data.length, 18);
+    local.writeUInt32LE(e.local?.size ?? e.size, 22);
     local.writeUInt16LE(localName.length, 26);
     const head = Buffer.alloc(46);
     head.writeUInt32LE(0x02014b50, 0);
@@ -918,7 +929,7 @@ test("PUB-G7 in two parts: the candidate ZIP before release and the downloaded a
     assert.match(packed.stdout, new RegExp(`ZIP SHA-256 ${sha256(bytes)}`, "u"));
     // the release tool and the website write the same bytes for the same study
     assert.ok(bytes.equals(evidencePackageZip(await loadEvidencePackage(s.dir, "research-999", digest)).bytes));
-    const record = { study: "research-999", version: "test", tag: "research-999-test", commit: null, sums_sha256: digest, zip_name: "research-999.zip", zip_sha256: sha256(bytes), zip_bytes: bytes.length, released: null, status: "candidate" };
+    const record = { study: "research-999", version: "test", tag: "research-999-test", commit: null, sums_sha256: digest, zip_name: "research-999.zip", zip_sha256: sha256(bytes), zip_bytes: bytes.length, verifier_sha256: sha256(trustedVerifier), released: null, status: "candidate" };
     const recordPath = join(s.dir, "release.json");
     await writeFile(recordPath, JSON.stringify(record));
     assert.match((await run(process.execPath, [releaseTool, "pre", "--zip", zipPath, "--record", recordPath, "--study", s.pkg])).stdout, /G7-pre PASS/u);
@@ -1103,7 +1114,7 @@ test("GPT-R3-IMG-01: each format is read against its minimal set, with lengths a
   assert.deepEqual(V.parseImage(Buffer.concat([jfif, segment(0xfe, Buffer.from("SYNTHETIC_PRIVATE_NOTE")), rest])).metadata, ["JPEG comment"]);
   assert.deepEqual(V.parseImage(Buffer.concat([jfif, segment(0xdd, Buffer.from([0, 4])), rest])).metadata, []);
   assert.throws(() => V.parseImage(Buffer.concat([jfif, segment(0xdd, Buffer.from([0, 4, 0])), rest])), /JPEG: a restart-interval segment of the wrong length/u);
-  assert.throws(() => V.parseImage(Buffer.concat([jfif, segment(0xe0, jfif.subarray(6)), rest])), /JPEG: a second JFIF segment/u);
+  assert.throws(() => V.parseImage(Buffer.concat([jfif, segment(0xe0, jfif.subarray(6)), rest])), /JPEG: a JFIF segment that is not the first segment/u);
   const version2 = Buffer.from(pillowJpeg);
   version2[11] = 2;
   assert.throws(() => V.parseImage(version2), /JPEG: a second JFIF segment, or one with an unknown version or density unit/u);
@@ -1138,4 +1149,275 @@ test("GPT-04, second round: internal paths and the archive's own digest are publ
   } finally {
     await cleanUp(narrow, disclosed, unused);
   }
+});
+
+// ---------------------------------------------------------------------------------------------
+// Gemini's cross-review (2026-12-11) found seven more ways through, GEMINI-01 to GEMINI-07, with probes that
+// each passed on the round-3 code. Each test below failed there too and now keeps the fix.
+
+test("GEMINI-01: keys that Object.prototype has are not fields, groups or declared figures", async () => {
+  const s = await setUp(internalArchive());
+  try {
+    await build(s);
+    const text = await readFile(join(s.pkg, "verification/verification.json"), "utf8");
+    assert.deepEqual(V.publicConfigProblems(JSON.parse(text)), []);
+    // Gemini's PROBE-1: the closed schema let these names through at every level, with any value
+    for (const key of ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"]) {
+      assert.ok(V.publicConfigProblems(JSON.parse(text.replace(/^\{/u, `{"${key}": {"smuggled": "x"},`))).includes(`${key} is not a field the public settings know`), key);
+      assert.ok(V.publicConfigProblems(JSON.parse(text.replace(/"study": \{/u, `"study": {"${key}": "x",`))).some((p) => p.includes(`study.${key} is not a field the public settings know`)), `study.${key}`);
+    }
+    // Gemini's PROBE-8: "toString" counted as declared because Object.prototype has it
+    const expected = { sessions: 1, replies: 1, totals: {}, views: {} };
+    for (const key of ["toString", "constructor"]) {
+      const problems = V.statsFileProblems(expected, JSON.parse(`{"sessions": 1, "${key}": "bogus"}`), {}, ["sessions", key]);
+      assert.deepEqual(problems, [`${key}: a figure that is neither recounted nor declared in study.notRecounted with a reason`]);
+    }
+    // the website loader: a total for "constructor" is not a group, and a group named "__proto__" stays a plain key
+    const statsPath = join(s.pkg, "data/stats.json");
+    const statsText = await readFile(statsPath, "utf8");
+    await writeFile(statsPath, statsText.replace(/"totals": \{/u, '"totals": {"constructor": {"replies": 1},'));
+    await rewriteSums(s.pkg);
+    await assert.rejects(loadEvidencePackage(s.dir, "research-999"), /data\/stats\.json: group constructor is not named in study\.groups/u);
+    const configPath = join(s.pkg, "verification/verification.json");
+    await writeFile(configPath, text.replace(/"groups": \{/u, '"groups": {"__proto__": {"label": {"en": "P", "zh": "P"}, "product": {"en": "P", "zh": "P"}},'));
+    await writeFile(statsPath, statsText.replace(/"totals": \{/u, '"totals": {"__proto__": {"replies": 1},'));
+    await rewriteSums(s.pkg);
+    const pkg = await loadEvidencePackage(s.dir, "research-999");
+    assert.ok(Object.hasOwn(pkg.groups, "__proto__") && Object.hasOwn(pkg.stats.totals, "__proto__"));
+    assert.equal(Object.getPrototypeOf(pkg.groups), Object.prototype);
+    assert.equal(Object.getPrototypeOf(pkg.stats.totals), Object.prototype);
+  } finally {
+    await cleanUp(s);
+  }
+});
+
+test("GEMINI-02: the release checks run only the repository's verifier, which the release record names; a candidate's own verify.mjs is never run", async () => {
+  const s = await setUp(internalArchive());
+  const releaseTool = join(repository, "tools/archive-evidence/release-check.mjs");
+  try {
+    const digest = digestOf((await build(s)).stdout);
+    // the verifier inside the study is the repository's, byte for byte
+    assert.ok((await readFile(join(s.pkg, "verification/verify.mjs"))).equals(trustedVerifier));
+    const zipPath = join(s.dir, "research-999.zip");
+    const packed = await run(process.execPath, [releaseTool, "pack", "--study", s.pkg, "--name", "research-999", "--out", zipPath]);
+    assert.match(packed.stdout, new RegExp(`verifier SHA-256 ${sha256(trustedVerifier)}`, "u"));
+    const bytes = await readFile(zipPath);
+    const record = { study: "research-999", version: "test", tag: "research-999-test", commit: null, sums_sha256: digest, zip_name: "research-999.zip", zip_sha256: sha256(bytes), zip_bytes: bytes.length, verifier_sha256: sha256(trustedVerifier), released: null, status: "candidate" };
+    const recordPath = join(s.dir, "release.json");
+    const pre = async (r: Record<string, unknown>, zipFile = zipPath) => {
+      await writeFile(recordPath, JSON.stringify(r));
+      return run(process.execPath, [releaseTool, "pre", "--zip", zipFile, "--record", recordPath]);
+    };
+    assert.match((await pre(record)).stdout, new RegExp(`G7-pre PASS: .* pass the trusted verifier \\(SHA-256 ${sha256(trustedVerifier)}, 7 checks\\)`, "u"));
+    // the record must name the verifier, and this repository's must be the one it names
+    const { verifier_sha256: _named, ...unnamed } = record;
+    assert.match(await failure(pre(unnamed)), /the release record needs verifier_sha256/u);
+    assert.match(await failure(pre({ ...record, verifier_sha256: "0".repeat(64) })), /this repository's verifier has SHA-256 [0-9a-f]{64}, the release record says 0{64}; check out the commit/u);
+    // the study name becomes a folder of the scratch space: a plain name only; and a ZIP has bytes
+    for (const study of ["../escape", "a/b", "Research"]) assert.match(await failure(pre({ ...record, study })), /is not a plain name/u, study);
+    assert.match(await failure(pre({ ...record, zip_bytes: 0 })), /zip_bytes, a whole number above 0/u);
+    assert.match(await failure(pre({ ...record, zip_bytes: -1 })), /zip_bytes, a whole number above 0/u);
+
+    // Gemini's PROBE-4: a candidate whose verify.mjs only prints a pass, its SHA256SUMS and record made to agree.
+    // It is refused before anything runs: the fake would leave a file behind
+    const ran = join(s.dir, "the-fake-verifier-ran");
+    const fake = Buffer.from(`import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(ran)}, "ran");\nconsole.log("PASS  layout: fine\\n\\nEvery check passed, and this is the approved release.");\n`);
+    const repack = (change: (name: string, b: Buffer) => Buffer): { zipBytes: Buffer; sums: Buffer } => {
+      const members = zipModule.readZip(bytes).map((m) => ({ name: m.name, bytes: change(m.name.slice("research-999/".length), m.bytes) }));
+      const sums = Buffer.from(`${members.filter((m) => !m.name.endsWith("/SHA256SUMS")).map((m) => `${sha256(m.bytes)}  ${m.name.slice("research-999/".length)}`).join("\n")}\n`);
+      return { zipBytes: writeZip(members.map((m) => (m.name.endsWith("/SHA256SUMS") ? { ...m, bytes: sums } : m)), "2026-01-02"), sums };
+    };
+    const forged = repack((f, b) => (f === "verification/verify.mjs" ? fake : b));
+    const forgedPath = join(s.dir, "forged", "research-999.zip");
+    await mkdir(dirname(forgedPath));
+    await writeFile(forgedPath, forged.zipBytes);
+    const forgedRecord = { ...record, sums_sha256: sha256(forged.sums), zip_sha256: sha256(forged.zipBytes), zip_bytes: forged.zipBytes.length };
+    assert.match(await failure(pre(forgedRecord, forgedPath)), /the ZIP's verification\/verify\.mjs is not the trusted verifier \(SHA-256 [0-9a-f]{64}\); it is never run/u);
+    assert.equal(await exists(ran), false, "the candidate's verify.mjs ran");
+    // a candidate with the right verifier and a changed figure: the trusted verifier runs, and its FAIL is the answer
+    const changed = repack((f, b) => (f === "data/stats.json" ? Buffer.from(b.toString("utf8").replace('"sessions": 3', '"sessions": 4')) : b));
+    await writeFile(forgedPath, changed.zipBytes);
+    const changedOut = await failure(pre({ ...record, sums_sha256: sha256(changed.sums), zip_sha256: sha256(changed.zipBytes), zip_bytes: changed.zipBytes.length }, forgedPath));
+    assert.match(changedOut, /does not pass the trusted verifier with the release record's digest/u);
+    assert.match(changedOut, /FAIL {2}statistics/u);
+
+    // anyone can run the repository's copy from outside the study with --study; check 1 compares the two
+    const outside = join(s.dir, "trusted", "verify.mjs");
+    await mkdir(dirname(outside));
+    await writeFile(outside, trustedVerifier);
+    const ok = await run(process.execPath, [outside, "--study", s.pkg, "--expect", digest]);
+    assert.match(ok.stdout, /NOTE {2}verifier: a copy run from outside the study/u);
+    assert.match(ok.stdout, /Every check passed, and this is the approved release\./u);
+    assert.match((await verify(s)).stdout, /NOTE {2}verifier: the study's own copy \(SHA-256 [0-9a-f]{64}\), which can vouch only for itself/u);
+    await writeFile(outside, Buffer.concat([trustedVerifier, Buffer.from("\n// another verifier\n")]));
+    const other = await failure(run(process.execPath, [outside, "--study", s.pkg]));
+    assert.match(other, /FAIL {2}layout/u);
+    assert.match(other, /verification\/verify\.mjs is not the verifier running this check/u);
+    // and the release tool will not pack a study whose verifier is not the repository's
+    await writeFile(join(s.pkg, "verification/verify.mjs"), Buffer.concat([trustedVerifier, Buffer.from("\n")]));
+    await rewriteSums(s.pkg);
+    assert.match(await failure(run(process.execPath, [releaseTool, "pack", "--study", s.pkg, "--name", "research-999", "--out", join(s.dir, "again.zip")])), /the study's verification\/verify\.mjs is not this repository's verifier/u);
+  } finally {
+    await cleanUp(s);
+  }
+});
+
+/** real JPEG files written by Pillow: grey 8×8, progressive 8×8, and 32×16 with a restart marker in its scan */
+const greyJpeg = Buffer.from("ffd8ffe000104a46494600010100000100010000ffdb004300100b0c0e0c0a100e0d0e1211101318281a181616183123251d283a333d3c3933383740485c4e404457453738506d51575f626768673e4d71797064785c656763ffc0000b080008000801011100ffc4001f0000010501010101010100000000000000000102030405060708090a0bffc400b5100002010303020403050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a161718191a25262728292a3435363738393a434445464748494a535455565758595a636465666768696a737475767778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4f5f6f7f8f9faffda0008010100003f00a961a274f96bffd9", "hex");
+const progressiveJpeg = Buffer.from("ffd8ffe000104a46494600010100000100010000ffdb004300100b0c0e0c0a100e0d0e1211101318281a181616183123251d283a333d3c3933383740485c4e404457453738506d51575f626768673e4d71797064785c656763ffdb0043011112121815182f1a1a2f634238426363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363ffc20011080008000803012200021101031101ffc4001500010100000000000000000000000000000003ffc4001501010100000000000000000000000000000103ffda000c03010002100310000001889bffc400161000030000000000000000000000000000000203ffda0008010100010502489fffc40017110003010000000000000000000000000000020312ffda0008010301013f01855b07ffc40017110100030000000000000000000000000002000311ffda0008010201013f01562d9fffc40014100100000000000000000000000000000000ffda0008010100063f027fffc4001510010100000000000000000000000000000061ffda0008010100013f219bffda000c03010002000300000010f7ffc400161100030000000000000000000000000000001121ffda0008010301013f10454fffc4001511010100000000000000000000000000000041ffda0008010201013f10b0ffc4001510010100000000000000000000000000000031ffda0008010100013f1099ffd9", "hex");
+const restartJpeg = Buffer.from("ffd8ffe000104a46494600010100000100010000ffdb004300281c1e231e19282321232d2b28303c64413c37373c7b585d4964918099968f808c8aa0b4e6c3a0aadaad8a8cc8ffcbdaeef5ffffff9bc1fffffffaffe6fdfff8ffdb0043012b2d2d3c353c76414176f8a58ca5f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8ffc00011080010002003012200021101031101ffc4001f0000010501010101010100000000000000000102030405060708090a0bffc400b5100002010303020403050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a161718191a25262728292a3435363738393a434445464748494a535455565758595a636465666768696a737475767778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4f5f6f7f8f9faffc4001f0100030101010101010101010000000000000102030405060708090a0bffc400b51100020102040403040705040400010277000102031104052131061241510761711322328108144291a1b1c109233352f0156272d10a162434e125f11718191a262728292a35363738393a434445464748494a535455565758595a636465666768696a737475767778797a82838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3f4f5f6f7f8f9faffdd00040001ffda000c03010002110311003f00a0b1548b155a58aa458aa9d4328553ffd08162a7ac556d62a9162a9750de154fffd9", "hex");
+/** a JPEG's segments before its first scan, and the rest (scan header, entropy-coded data, end of image) */
+function jpegParts(b: Buffer): { segments: { marker: number; data: Buffer }[]; scan: Buffer } {
+  const segments: { marker: number; data: Buffer }[] = [];
+  let at = 2;
+  while (b[at + 1] !== 0xda) {
+    const length = b.readUInt16BE(at + 2);
+    segments.push({ marker: b[at + 1] ?? 0, data: b.subarray(at + 4, at + 2 + length) });
+    at += 2 + length;
+  }
+  return { segments, scan: b.subarray(at) };
+}
+const jpegSegment = (marker: number, data: Buffer): Buffer => {
+  const head = Buffer.from([0xff, marker, 0, 0]);
+  head.writeUInt16BE(data.length + 2, 2);
+  return Buffer.concat([head, data]);
+};
+const jpegOf = (segments: { marker: number; data: Buffer }[], scan: Buffer): Buffer => Buffer.concat([Buffer.from([0xff, 0xd8]), ...segments.map((x) => jpegSegment(x.marker, x.data)), scan]);
+
+test("GEMINI-03: a JPEG is read table by table; a segment after its scan, a frame of the wrong length or no scan is refused", () => {
+  for (const [name, picture] of [["baseline", pillowJpeg], ["grey", greyJpeg], ["progressive", progressiveJpeg], ["restart", restartJpeg]] as const) {
+    assert.deepEqual(V.pictureProblems("a.jpg", picture), [], name);
+  }
+  assert.deepEqual([V.parseImage(progressiveJpeg).width, V.parseImage(restartJpeg).width, V.parseImage(restartJpeg).height], [8, 32, 16]);
+  // Gemini's PROBE-3a: a frame of 0×0 pixels and no scan
+  assert.throws(() => V.parseImage(Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 8, 8, 0, 0, 0, 0, 0, 0xff, 0xd9])), /JPEG: a frame of zero width or height/u);
+  // Gemini's PROBE-3b: a frame header with words after its components
+  const { segments, scan } = jpegParts(pillowJpeg);
+  const swap = (marker: number, edit: (data: Buffer) => Buffer, nth = 0): { marker: number; data: Buffer }[] => {
+    let n = -1;
+    return segments.map((x) => (x.marker === marker && (n += 1) === nth ? { marker, data: edit(Buffer.from(x.data)) } : x));
+  };
+  assert.throws(() => V.parseImage(jpegOf(swap(0xc0, (d) => Buffer.concat([d, Buffer.from("SYNTHETIC_PRIVATE_NOTE")])), scan)), /JPEG: a frame header of the wrong length for its components/u);
+  // Gemini's reproduction: a quantisation segment of any bytes put before the end of a real picture, which Pillow still opens
+  const payload = Buffer.from("SYNTHETIC_PRIVATE_NOTE in a quantisation segment");
+  const injected = Buffer.concat([pillowJpeg.subarray(0, -2), jpegSegment(0xdb, payload), Buffer.from([0xff, 0xd9])]);
+  assert.throws(() => V.parseImage(injected), /JPEG: a segment FFDB after the scan of a sequential picture; only the end-of-image marker may follow/u);
+  // each table is read to its last byte: an unknown precision or number, a byte too many, a zero entry
+  assert.throws(() => V.parseImage(jpegOf(swap(0xdb, (d) => { d[0] = 0x20; return d; }), scan)), /JPEG: a quantisation table with an unknown precision or number/u);
+  assert.throws(() => V.parseImage(jpegOf(swap(0xdb, (d) => Buffer.concat([d, Buffer.from([0x01])])), scan)), /JPEG: a quantisation table cut short/u);
+  assert.throws(() => V.parseImage(jpegOf(swap(0xdb, (d) => { d[5] = 0; return d; }), scan)), /JPEG: a quantisation table with a zero entry/u);
+  assert.throws(() => V.parseImage(jpegOf(swap(0xc4, (d) => Buffer.concat([d, Buffer.from([0x00])])), scan)), /JPEG: a Huffman table cut short/u);
+  assert.throws(() => V.parseImage(jpegOf(swap(0xc4, (d) => { d[0] = 0x20; return d; }), scan)), /JPEG: a Huffman table of an unknown class or number/u);
+  // tables before the scan that uses them, one frame, sequential scans over the whole spectrum, APPn only before the frame
+  assert.throws(() => V.parseImage(jpegOf(segments.filter((x) => x.marker !== 0xc4), scan)), /JPEG: a scan before any Huffman table/u);
+  assert.throws(() => V.parseImage(jpegOf(swap(0xc0, (d) => { d[8] = 3; return d; }), scan)), /JPEG: a scan before the quantisation table its component uses/u);
+  const frame = segments.find((x) => x.marker === 0xc0) ?? assert.fail("no frame");
+  assert.throws(() => V.parseImage(jpegOf([...segments, frame], scan)), /JPEG: a second frame header/u);
+  assert.throws(() => V.parseImage(jpegOf([...segments, { marker: 0xe1, data: Buffer.from("Exif\0\0") }], scan)), /JPEG: an APP1 segment after the frame header/u);
+  const spectral = Buffer.from(scan);
+  spectral[4 + 2 * (spectral[4] ?? 0) + 1] = 1;
+  assert.throws(() => V.parseImage(jpegOf(segments, spectral)), /JPEG: a sequential scan with spectral selection or successive approximation/u);
+});
+
+test("GEMINI-04: SHA256SUMS lists a file once, and never itself", async () => {
+  const s = await setUp(internalArchive());
+  const releaseTool = join(repository, "tools/archive-evidence/release-check.mjs");
+  try {
+    await build(s);
+    const sumsPath = join(s.pkg, "SHA256SUMS");
+    const sums = await readFile(sumsPath, "utf8");
+    const first = sums.split("\n")[0] ?? "";
+    // Gemini's PROBE-2: a false line first, then the true one, which used to win
+    for (const text of [`${"0".repeat(64)}  ${first.slice(66)}\n${sums}`, `${sums}${first}\n`, `${sums}${sha256(sums)}  SHA256SUMS\n`]) {
+      await writeFile(sumsPath, text);
+      assert.match(await failure(verify(s)), /FAIL {2}SHA256SUMS: \d+ files hashed.*; malformed or repeated lines: 1/u);
+    }
+    // the release tool and the website loader read SHA256SUMS the same way
+    await writeFile(sumsPath, `${sums}${first}\n`);
+    await assert.rejects(loadEvidencePackage(s.dir, "research-999"), /SHA256SUMS lists .+ twice/u);
+    assert.match(await failure(run(process.execPath, [releaseTool, "pack", "--study", s.pkg, "--name", "research-999", "--out", join(s.dir, "x.zip")])), /SHA256SUMS: bad line/u);
+  } finally {
+    await cleanUp(s);
+  }
+});
+
+test("GEMINI-05: a local header must say what the directory says, folder names are checked, and ZIP64 markers are refused", () => {
+  const small = Buffer.from("hello");
+  const entry = (extra: Partial<Parameters<typeof rawZip>[0][number]> = {}) => ({ name: "a.txt", data: small, method: 0, size: small.length, crc: zipModule.crc32(small), ...extra });
+  assert.equal(zipModule.readZip(rawZip([entry()]))[0]?.bytes.toString("utf8"), "hello");
+  // Gemini's PROBE-6, on a ZIP the release tool writes: flags, method and CRC-32 changed in the local header only
+  const tampered = Buffer.from(zip.writeZip([{ name: "a.txt", bytes: small }]));
+  tampered.writeUInt16LE(0x0801, 6);
+  tampered.writeUInt16LE(8, 8);
+  tampered.writeUInt32LE(0xdeadbeef, 14);
+  assert.throws(() => zipModule.readZip(tampered, "tampered.zip"), /tampered\.zip: the local header of a\.txt has other flags than the directory/u);
+  assert.throws(() => zipModule.readZip(rawZip([entry({ local: { method: 8 } })])), /the local header of a\.txt has another compression method than the directory/u);
+  for (const local of [{ crc: 1 }, { csize: 4 }, { size: 4 }]) assert.throws(() => zipModule.readZip(rawZip([entry({ local })])), /the local header of a\.txt gives another CRC-32 or size than the directory/u, JSON.stringify(local));
+  // with a data descriptor (flag bit 3) the local header may leave its CRC-32 and sizes at zero
+  assert.equal(zipModule.readZip(rawZip([entry({ flags: 0x808, local: { crc: 0, csize: 0, size: 0 } })]))[0]?.bytes.toString("utf8"), "hello");
+  for (const name of ["../up/", "/root/", "a\\b/", "x!/y/"]) {
+    assert.throws(() => zipModule.readZip(rawZip([{ name, data: Buffer.alloc(0), method: 0, size: 0, crc: 0 }])), /unsafe member name/u, name);
+  }
+  assert.equal(zipModule.readZip(rawZip([{ name: "folder/", data: Buffer.alloc(0), method: 0, size: 0, crc: 0 }, entry()])).length, 1);
+  assert.throws(() => zipModule.readZip(rawZip([entry({ size: 0xffffffff })])), /member 1 uses ZIP64 sizes or offsets, which are not supported/u);
+});
+
+test("GEMINI-06: g and y never narrow a scan; the build and the public settings take only i, m, s and u", async () => {
+  assert.equal(V.scanFlags("gimsuy"), "imsu");
+  // Gemini's PROBE-7: with y the rule matched only at offset 0
+  const files = new Map([["a.txt", Buffer.from("prefix SYNTHETIC_PRIVATE_WORD suffix")], ["b.webp", Buffer.from("RIFF prefix SYNTHETIC_PRIVATE_WORD")]]);
+  for (const flags of ["y", "gy", "uy", "g", "u"]) {
+    assert.equal(scanModule.scanFiles(files, [{ id: "r", why: "w", regex: new RegExp("SYNTHETIC_PRIVATE_WORD", flags) }]).length, 2, flags);
+  }
+  const publicRule = { pattern: "chatgpt\\.com/c/", why: "a private conversation link", public: true };
+  const sticky = await setUp(internalArchive(), { forbid: [{ pattern: "\\bAlice\\b", why: "a personal name", flags: "uy" }, publicRule] });
+  const twice = await setUp(internalArchive(), { forbid: [{ pattern: "\\bAlice\\b", why: "a personal name" }, { ...publicRule, flags: "uu" }] });
+  const fine = await setUp(internalArchive(), { forbid: [{ pattern: "\\bAlice\\b", why: "a personal name", flags: "iu" }, { ...publicRule, flags: "ui" }] });
+  try {
+    assert.match(await failure(build(sticky)), /forbid rule 1: flags may be only i, m, s and u, each at most once/u);
+    assert.match(await failure(build(twice)), /forbid rule 2: flags may be only i, m, s and u, each at most once/u);
+    await build(fine);
+    const text = await readFile(join(fine.pkg, "verification/verification.json"), "utf8");
+    const config = JSON.parse(text) as { scan: { flags: string }[] };
+    assert.deepEqual(config.scan.map((r) => r.flags), ["ui"]);
+    for (const flags of ["uy", "gu", "uu", "x"]) {
+      config.scan[0] = { ...config.scan[0], flags } as { flags: string };
+      assert.ok(V.publicConfigProblems(config).includes("scan[0].flags: expected regular-expression flags made of i, m, s and u, each at most once"), flags);
+    }
+  } finally {
+    await cleanUp(sticky, twice, fine);
+  }
+});
+
+test("GEMINI-07: an undisclosed archive's name stays out, private logs give rule numbers rather than hashes, each picture is read once, and the website skips fill bytes", async () => {
+  const source = internalArchive();
+  const text = "# Test package\n\nBuilt from internal.zip.\n";
+  const named = await setUp(source, readme(text));
+  const disclosed = await setUp(source, { ...readme(text), source: { file: "internal.zip", sha256: sha256(source), bytes: source.length, disclose: { note: "approved by the test author" } } });
+  const otherSource = await setUp(source, { source: { file: "internal.zip", sha256: "cd".repeat(32), bytes: source.length } });
+  const absent = await setUp(source, { redact: [{ sha256: "ef".repeat(32), reason: "address", replace: [{ find: "Alice", with: "[name removed]", count: 1 }] }] });
+  try {
+    await writeFile(join(named.pkg, "README.md"), text);
+    await writeFile(join(disclosed.pkg, "README.md"), text);
+    assert.match(await failure(build(named)), /README\.md: the internal archive's file name, source\.disclose is not set/u);
+    await build(disclosed);
+    const wrong = await failure(build(otherSource));
+    assert.match(wrong, /the source ZIP is not the one the policy names: its SHA-256 is not source\.sha256/u);
+    assert.doesNotMatch(wrong, /cdcdcdcd|[0-9a-f]{16}/u);
+    const missing = await failure(build(absent));
+    assert.match(missing, /redact rule 1 names bytes that are not in the archive/u);
+    assert.doesNotMatch(missing, /efefefef/u);
+  } finally {
+    await cleanUp(named, disclosed, otherSource, absent);
+  }
+  // one read of a picture gives both its problems and what it holds
+  assert.deepEqual(V.pictureReport("a.jpg", pillowJpeg), { image: { kind: "jpeg", width: 1, height: 1, metadata: [], iccProfiles: [] }, problems: [] });
+  assert.deepEqual(V.pictureReport("a.png", pillowJpeg).problems, ["a JPEG picture under a name that promises PNG"]);
+  assert.deepEqual(V.pictureReport("a.jpg", pillowJpeg.subarray(0, 40)), { image: undefined, problems: ["JPEG: segment FFDB runs past the end of the file"] });
+  // fill bytes before a marker: the website reads the same size as verify.mjs
+  const sof = pillowJpeg.indexOf(Buffer.from([0xff, 0xc0]), 2);
+  const filled = Buffer.concat([pillowJpeg.subarray(0, sof), Buffer.from([0xff, 0xff]), pillowJpeg.subarray(sof)]);
+  assert.deepEqual(V.pictureProblems("a.jpg", filled), []);
+  assert.deepEqual(imageSize(filled), { width: 1, height: 1 });
+  assert.deepEqual(imageSize(restartJpeg), { width: 32, height: 16 });
 });
