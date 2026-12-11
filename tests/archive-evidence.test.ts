@@ -1240,6 +1240,23 @@ test("GEMINI-02: the release checks run only the repository's verifier, which th
     const changedOut = await failure(pre({ ...record, sums_sha256: sha256(changed.sums), zip_sha256: sha256(changed.zipBytes), zip_bytes: changed.zipBytes.length }, forgedPath));
     assert.match(changedOut, /does not pass the trusted verifier with the release record's digest/u);
     assert.match(changedOut, /FAIL {2}statistics/u);
+    // a study named "trusted-verifier" once shared its scratch folder with the trusted copy, and release-check
+    // crashed (closed, but with no answer). The two folders never meet now: the plain rename passes, and a
+    // verify.mjs planted at the top of that study is a file the trusted verifier reports, never a program it runs
+    const renamedPath = join(s.dir, "renamed", "research-999.zip");
+    await mkdir(dirname(renamedPath));
+    const renamed = (extra: { name: string; bytes: Buffer }[]): Buffer =>
+      writeZip([...zipModule.readZip(bytes).map((m) => ({ name: m.name.replace(/^research-999\//u, "trusted-verifier/"), bytes: m.bytes })), ...extra], "2026-01-02");
+    const plain = renamed([]);
+    await writeFile(renamedPath, plain);
+    assert.match((await pre({ ...record, study: "trusted-verifier", zip_sha256: sha256(plain), zip_bytes: plain.length }, renamedPath)).stdout, /G7-pre PASS/u);
+    const planted = renamed([{ name: "trusted-verifier/verify.mjs", bytes: fake }]);
+    await writeFile(renamedPath, planted);
+    const plantedOut = await failure(pre({ ...record, study: "trusted-verifier", zip_sha256: sha256(planted), zip_bytes: planted.length }, renamedPath));
+    assert.match(plantedOut, /does not pass the trusted verifier/u);
+    assert.match(plantedOut, /FAIL {2}layout/u);
+    assert.doesNotMatch(plantedOut, /EEXIST/u);
+    assert.equal(await exists(ran), false, "a verify.mjs planted at the top of the study ran");
 
     // anyone can run the repository's copy from outside the study with --study; check 1 compares the two
     const outside = join(s.dir, "trusted", "verify.mjs");

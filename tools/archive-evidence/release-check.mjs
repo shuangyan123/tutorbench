@@ -154,7 +154,8 @@ function checkZip(zipPath, record, studyFolder) {
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, bytes, { flag: "wx" });
     }
-    const verifier = join(scratch, "trusted-verifier", "verify.mjs");
+    // a folder no study can take: a study's name has no dot (a study named "trusted-verifier" once collided here)
+    const verifier = join(scratch, "trusted.verifier", "verify.mjs");
     mkdirSync(dirname(verifier));
     writeFileSync(verifier, TRUSTED, { flag: "wx" });
     const run = spawnSync(process.execPath, [verifier, "--study", join(scratch, record.study), "--expect", record.sums_sha256], { cwd: scratch, encoding: "utf8" });
@@ -162,7 +163,7 @@ function checkZip(zipPath, record, studyFolder) {
     const names = lines.map((l) => l.slice(6, l.indexOf(":")));
     const settings = JSON.parse(unpacked.get("verification/verification.json")?.toString("utf8") ?? "null");
     const expected = CHECKS.filter((c) => c !== "replies" || Boolean(settings?.study?.replies));
-    const passed = run.status === 0 && lines.every((l) => l.startsWith("PASS")) && names.join("|") === expected.join("|") && /^Every check passed, and this is the approved release\.$/mu.test(run.stdout);
+    const passed = run.status === 0 && lines.every((l) => l.startsWith("PASS")) && names.join("|") === expected.join("|") && run.stdout.trimEnd().split("\n").at(-1) === "Every check passed, and this is the approved release.";
     if (!passed) fail(`the unpacked study does not pass the trusted verifier with the release record's digest (expected the checks ${expected.join(", ")}, all PASS):\n${run.stdout}${run.stderr}`);
     return { files: unpacked.size, summary: lines.length };
   } finally {
