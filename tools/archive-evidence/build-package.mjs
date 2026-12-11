@@ -46,8 +46,9 @@
 // scanned: no forbidden pattern; no text a redaction removes; no private scan pattern written out; not
 // the salt, nor the SHA-256 of anything unpublished, in hex (whole, or its first 8 digits or more, even
 // broken up by spaces, colons, dots or dashes) or base64; no internal path that maskPaths hides; and
-// every other file must read strictly as one still picture with no metadata and only approved colour
-// profiles. Errors name member IDs, paths and rules, never the private text itself.
+// every other file must read strictly as one still picture made only of its format's minimal set of
+// parts, with only approved colour profiles; regex rules run over pictures' raw bytes too. Errors name
+// member IDs, paths and rules, never the private text itself.
 //
 // The study is written into a fresh staging folder beside it, read back and compared byte for byte, and
 // only then swapped in for the old folder; the private mapping is written to a new file and renamed into

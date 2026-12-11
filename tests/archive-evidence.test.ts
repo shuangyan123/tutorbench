@@ -644,8 +644,8 @@ test("a picture with metadata, or a file of an unknown kind, is not published", 
   ]));
   try {
     const out = await failure(build(s));
-    assert.match(out, /\(from M0003 figure\.png\): picture metadata \(PNG chunk "tEXt"\)/u);
-    assert.match(out, /\(from M0009 shots\/extra\.webp\): picture metadata \(WebP chunk "EXIF"\)/u);
+    assert.match(out, /\(from M0003 figure\.png\): picture parts outside the minimal set \(PNG chunk "tEXt"\)/u);
+    assert.match(out, /\(from M0009 shots\/extra\.webp\): picture parts outside the minimal set \(WebP chunk "EXIF"\)/u);
     assert.match(out, /\(from M0010 slides\.pdf\): neither text nor a WebP, PNG or JPEG picture/u);
     assert.equal(await exists(join(s.pkg, "evidence")), false);
   } finally {
@@ -936,10 +936,14 @@ test("PUB-G7 in two parts: the candidate ZIP before release and the downloaded a
   }
 });
 
+/** real 1×1 PNG and JPEG files written by Pillow */
+const pillowPng = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c633871e9350004eb0286aa83a77a0000000049454e44ae426082", "hex");
+const pillowJpeg = Buffer.from("ffd8ffe000104a46494600010100000100010000ffdb00430006040506050406060506070706080a100a0a09090a140e0f0c1017141818171416161a1d251f1a1b231c1616202c20232627292a29191f2d302d283025282928ffdb0043010707070a080a130a0a13281a161a2828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828ffc00011080001000103012200021101031101ffc4001f0000010501010101010100000000000000000102030405060708090a0bffc400b5100002010303020403050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a161718191a25262728292a3435363738393a434445464748494a535455565758595a636465666768696a737475767778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4f5f6f7f8f9faffc4001f0100030101010101010101010000000000000102030405060708090a0bffc400b51100020102040403040705040400010277000102031104052131061241510761711322328108144291a1b1c109233352f0156272d10a162434e125f11718191a262728292a35363738393a434445464748494a535455565758595a636465666768696a737475767778797a82838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3f4f5f6f7f8f9faffda000c03010002110311003f00f6da28a2bd039cffd9", "hex");
+
 test("GPT-R2-07: the picture reader takes exactly one still picture and nothing after it", () => {
   // real 1×1 files written by Pillow
-  const png = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c633871e9350004eb0286aa83a77a0000000049454e44ae426082", "hex");
-  const jpeg = Buffer.from("ffd8ffe000104a46494600010100000100010000ffdb00430006040506050406060506070706080a100a0a09090a140e0f0c1017141818171416161a1d251f1a1b231c1616202c20232627292a29191f2d302d283025282928ffdb0043010707070a080a130a0a13281a161a2828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828282828ffc00011080001000103012200021101031101ffc4001f0000010501010101010100000000000000000102030405060708090a0bffc400b5100002010303020403050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a161718191a25262728292a3435363738393a434445464748494a535455565758595a636465666768696a737475767778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4f5f6f7f8f9faffc4001f0100030101010101010101010000000000000102030405060708090a0bffc400b51100020102040403040705040400010277000102031104052131061241510761711322328108144291a1b1c109233352f0156272d10a162434e125f11718191a262728292a35363738393a434445464748494a535455565758595a636465666768696a737475767778797a82838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3f4f5f6f7f8f9faffda000c03010002110311003f00f6da28a2bd039cffd9", "hex");
+  const png = pillowPng;
+  const jpeg = pillowJpeg;
   for (const [bytes, kind] of [[shot, "webp"], [png, "png"], [jpeg, "jpeg"]] as const) {
     assert.deepEqual(V.parseImage(bytes), { kind, width: 1, height: 1, metadata: [], iccProfiles: [] });
   }
@@ -973,6 +977,139 @@ test("GPT-R2-07: the picture reader takes exactly one still picture and nothing 
   assert.deepEqual(V.pictureProblems("a.webp", withIcc), [`an ICC colour profile (SHA-256 ${sha256(profile)}) that the study has not approved`]);
   assert.deepEqual(V.pictureProblems("a.webp", withIcc, new Map([[sha256(profile), "the one profile every screenshot carries"]])), []);
   assert.deepEqual(V.pictureProblems("a.png", shot), ["a WEBP picture under a name that promises PNG"]);
+});
+
+/** a PNG of one grey row whose pixels are the given bytes, stored without compression so they stay readable */
+function pngOfPixels(pixels: Buffer): Buffer {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(pixels.length, 0);
+  header.writeUInt32BE(1, 4);
+  header[8] = 8;
+  return pngOf([["IHDR", header], ["IDAT", deflateSync(Buffer.concat([Buffer.from([0]), pixels]), { level: 0 })], ["IEND", Buffer.alloc(0)]]);
+}
+const privateWordRule = { pattern: "\\bSYNTHETIC_PRIVATE_[A-Z]+\\b", why: "synthetic private text" };
+
+test("GPT-R3-IMG-01: a PNG chunk outside the minimal set, such as a named palette, is refused", async () => {
+  // GPT's probe: a 1×1 PNG whose valid sPLT chunk is named with private-looking words
+  const header = Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
+  const splt = Buffer.concat([Buffer.from("SYNTHETIC_PRIVATE_NOTE\0"), Buffer.from([8, 255, 0, 0, 255, 0, 1])]);
+  const png = pngOf([["IHDR", header], ["sPLT", splt], ["IDAT", deflateSync(Buffer.from([0, 255, 0, 0]))], ["IEND", Buffer.alloc(0)]]);
+  assert.deepEqual(V.pictureProblems("extra.png", png), ['picture parts outside the minimal set (PNG chunk "sPLT")']);
+  const s = await setUp(internalArchive([{ name: "extra.png", bytes: png }]), { forbid: [...(policy(internalArchive()).forbid as unknown[]), privateWordRule] });
+  try {
+    const out = await failure(build(s));
+    assert.match(out, /\.png \(from M\d{4} extra\.png\): picture parts outside the minimal set \(PNG chunk "sPLT"\)/u);
+    // the name follows the chunk type "sPLT" with no break between them, so the pattern's \b does not match
+    // in the raw bytes: here the minimal set, not the pattern, is what keeps the words out
+    assert.ok(!out.includes("forbid rule 3"));
+    assert.ok(!out.includes("SYNTHETIC_PRIVATE_NOTE"), "the log names the rule, not the words");
+    assert.equal(await exists(join(s.pkg, "evidence")), false);
+  } finally {
+    await cleanUp(s);
+  }
+});
+
+test("GPT-R3-IMG-01: words in a picture's raw bytes are found by the private and the public patterns", async () => {
+  // a picture of the minimal set whose uncompressed pixels spell the words: the reader passes it, the patterns do not
+  const spelled = pngOfPixels(Buffer.from("SYNTHETIC_PRIVATE_NOTE"));
+  assert.deepEqual(V.pictureProblems("extra.png", spelled), []);
+  const s = await setUp(internalArchive([{ name: "extra.png", bytes: spelled }]), { forbid: [...(policy(internalArchive()).forbid as unknown[]), privateWordRule] });
+  const clean = await setUp(internalArchive());
+  try {
+    const out = await failure(build(s));
+    assert.match(out, /\.png \(from M\d{4} extra\.png\): forbid rule 3, synthetic private text, at byte \d+/u);
+    assert.ok(!out.includes("SYNTHETIC_PRIVATE_NOTE"));
+    // the public check reads pictures' bytes too: a published picture rewritten to carry a private link
+    await build(clean);
+    const picture = (await filesUnder(clean.pkg)).find((f) => f.endsWith(".webp")) ?? assert.fail("no published picture");
+    await writeFile(join(clean.pkg, picture), pngOfPixels(Buffer.from("see chatgpt.com/c/abc123")));
+    await rewriteSums(clean.pkg);
+    const verified = await failure(verify(clean));
+    assert.match(verified, new RegExp(`${picture.replaceAll(".", "\\.")}: public scan rule 1 \\(a private conversation link\\) at byte \\d+`, "u"));
+  } finally {
+    await cleanUp(s, clean);
+  }
+});
+
+test("GPT-R3-IMG-01: each format is read against its minimal set, with lengths and reserved bits checked", () => {
+  const header = (colour: number, depth = 8, width = 1, height = 1, interlace = 0): Buffer => {
+    const h = Buffer.alloc(13);
+    h.writeUInt32BE(width, 0);
+    h.writeUInt32BE(height, 4);
+    h[8] = depth;
+    h[9] = colour;
+    h[12] = interlace;
+    return h;
+  };
+  const idat = (raw: Buffer): [string, Buffer] => ["IDAT", deflateSync(raw)];
+  const end: [string, Buffer] = ["IEND", Buffer.alloc(0)];
+  const rgb = idat(Buffer.from([0, 200, 210, 235]));
+  // PNG: only IHDR, PLTE, tRNS, sRGB, IDAT and IEND; a PNG colour profile carries a free-text name, so it is refused too
+  assert.deepEqual(V.parseImage(pngOf([["IHDR", header(2)], ["sRGB", Buffer.from([0])], rgb, end])).metadata, []);
+  for (const [type, data] of [["iCCP", Buffer.concat([Buffer.from("SYNTHETIC_PRIVATE_NAME\0\0"), deflateSync(Buffer.from("profile"))])], ["tEXt", Buffer.from("Comment\0x")], ["eXIf", Buffer.from("MM\0*")], ["tIME", Buffer.from([7, 234, 12, 11, 10, 0, 0])], ["pHYs", Buffer.alloc(9)], ["gAMA", Buffer.from([0, 0, 177, 143])]] as const) {
+    const image = V.parseImage(pngOf([["IHDR", header(2)], [type, data], rgb, end]));
+    assert.deepEqual([image.metadata, image.iccProfiles], [[`PNG chunk "${type}"`], []], type);
+  }
+  assert.throws(() => V.parseImage(pngOf([["IHDR", header(2)], ["sRGB", Buffer.from([4])], rgb, end])), /PNG: an sRGB chunk out of place, of the wrong length or with an unknown intent/u);
+  assert.throws(() => V.parseImage(pngOf([["IHDR", header(2)], rgb, ["sRGB", Buffer.from([0])], end])), /PNG: a sRGB chunk after the image data/u);
+  assert.throws(() => V.parseImage(pngOf([["IHDR", header(2)], ["tRNS", Buffer.alloc(2)], rgb, end])), /PNG: a transparency chunk out of place or of the wrong length/u);
+  assert.throws(() => V.parseImage(pngOf([["IHDR", header(0)], ["PLTE", Buffer.alloc(3)], idat(Buffer.from([0, 1])), end])), /PNG: a palette out of place or of the wrong size/u);
+  assert.throws(() => V.parseImage(pngOf([["IHDR", header(3)], idat(Buffer.from([0, 0])), end])), /PNG: a palette picture without a palette/u);
+  assert.throws(() => V.parseImage(pngOf([["IHDR", header(2, 4)], rgb, end])), /PNG: bit depth 4 with colour type 2 is not a PNG format/u);
+  assert.throws(() => V.parseImage(pngOf([["IHDR", header(2)], ["IHDR", header(2)], rgb, end])), /PNG: a second IHDR chunk/u);
+  // the image data: exactly the rows the header promises, known filters, nothing after the zlib stream
+  assert.throws(() => V.parseImage(pngOf([["IHDR", header(2)], ["IDAT", Buffer.concat([deflateSync(Buffer.from([0, 200, 210, 235])), Buffer.from("SYNTHETIC_PRIVATE_NOTE")])], end])), /PNG: 22 byte\(s\) after the end of the image data's zlib stream/u);
+  assert.throws(() => V.parseImage(pngOf([["IHDR", header(2)], idat(Buffer.from([0, 200, 210, 235, 9])), end])), /PNG: the image data is not one zlib stream of the picture's 4 bytes/u);
+  assert.throws(() => V.parseImage(pngOf([["IHDR", header(2)], idat(Buffer.from([0, 200, 210])), end])), /PNG: the image data inflates to 3 bytes, the picture needs 4/u);
+  assert.throws(() => V.parseImage(pngOf([["IHDR", header(2)], idat(Buffer.from([5, 200, 210, 235])), end])), /PNG: an unknown filter type/u);
+  // an interlaced 3×3 RGB picture: Adam7 passes of 1×1, 1×1, 2×1, 1×2 and 3×1 pixels, 33 bytes with their filter bytes
+  assert.deepEqual(V.parseImage(pngOf([["IHDR", header(2, 8, 3, 3, 1)], idat(Buffer.alloc(33)), end])).metadata, []);
+  assert.throws(() => V.parseImage(pngOf([["IHDR", header(2, 8, 3, 3, 1)], idat(Buffer.alloc(32)), end])), /needs 33/u);
+  // WebP: a lossy 1×1 picture written by Pillow, then the same with reserved bits, metadata flags or a hidden frame
+  const lossy = Buffer.from("52494646300000005745425056503820240000005001009d012a0100010001402625004e80280000fef8dd5f76768b4c71adb156a6000000", "hex");
+  assert.deepEqual(V.parseImage(lossy), { kind: "webp", width: 1, height: 1, metadata: [], iccProfiles: [] });
+  const notShown = Buffer.from(lossy);
+  notShown[20] = (notShown[20] ?? 0) & ~0x10;
+  assert.throws(() => V.parseImage(notShown), /WebP: the VP8 frame tag has an unknown version or a frame that is not shown/u);
+  const chunk = (id: string, data: Buffer): Buffer => {
+    const head = Buffer.alloc(8);
+    head.write(id, 0, "latin1");
+    head.writeUInt32LE(data.length, 4);
+    return Buffer.concat([head, data, Buffer.alloc(data.length % 2)]);
+  };
+  const extended = (flags: number, reserved = 0, more: Buffer = Buffer.alloc(0)): Buffer => {
+    const x = Buffer.alloc(10);
+    x[0] = flags;
+    x[2] = reserved;
+    return webpWith(lossy.subarray(0, 12), Buffer.concat([chunk("VP8X", x), more, lossy.subarray(12)]));
+  };
+  assert.deepEqual(V.parseImage(extended(0)).metadata, []);
+  assert.throws(() => V.parseImage(extended(0x01)), /WebP: reserved bits of the VP8X chunk are set/u);
+  assert.throws(() => V.parseImage(extended(0x80)), /WebP: reserved bits of the VP8X chunk are set/u);
+  assert.throws(() => V.parseImage(extended(0, 1)), /WebP: reserved bits of the VP8X chunk are set/u);
+  assert.deepEqual(V.parseImage(extended(0x08)).metadata, ["WebP EXIF flag"]);
+  assert.throws(() => V.parseImage(extended(0x10)), /WebP: the alpha flag is set, but a lossy picture has no ALPH chunk/u);
+  assert.throws(() => V.parseImage(extended(0, 0, chunk("ALPH", Buffer.from([0, 0])))), /WebP: an ALPH chunk without the alpha flag/u);
+  assert.throws(() => V.parseImage(extended(0x10, 0, chunk("ALPH", Buffer.from([0xc0, 0])))), /WebP: the ALPH chunk has reserved or unknown header bits set/u);
+  // JPEG: JFIF without thumbnail, ICC parts, tables, one baseline/extended/progressive frame, scans; nothing else
+  const jfif = pillowJpeg.subarray(0, 20);
+  const rest = pillowJpeg.subarray(20);
+  const segment = (marker: number, data: Buffer): Buffer => {
+    const head = Buffer.from([0xff, marker, 0, 0]);
+    head.writeUInt16BE(data.length + 2, 2);
+    return Buffer.concat([head, data]);
+  };
+  assert.deepEqual(V.parseImage(Buffer.concat([jfif, segment(0xee, Buffer.from("Adobe\0d\0\0\0\0\x01", "latin1")), rest])).metadata, ["JPEG APP14 segment (Adobe)"]);
+  assert.deepEqual(V.parseImage(Buffer.concat([jfif, segment(0xfe, Buffer.from("SYNTHETIC_PRIVATE_NOTE")), rest])).metadata, ["JPEG comment"]);
+  assert.deepEqual(V.parseImage(Buffer.concat([jfif, segment(0xdd, Buffer.from([0, 4])), rest])).metadata, []);
+  assert.throws(() => V.parseImage(Buffer.concat([jfif, segment(0xdd, Buffer.from([0, 4, 0])), rest])), /JPEG: a restart-interval segment of the wrong length/u);
+  assert.throws(() => V.parseImage(Buffer.concat([jfif, segment(0xe0, jfif.subarray(6)), rest])), /JPEG: a second JFIF segment/u);
+  const version2 = Buffer.from(pillowJpeg);
+  version2[11] = 2;
+  assert.throws(() => V.parseImage(version2), /JPEG: a second JFIF segment, or one with an unknown version or density unit/u);
+  const lossless = Buffer.from(pillowJpeg);
+  lossless[lossless.indexOf(Buffer.from([0xff, 0xc0]), 2) + 1] = 0xc3;
+  assert.throws(() => V.parseImage(lossless), /JPEG: a FFC3 frame \(lossless, hierarchical or arithmetic coding\)/u);
 });
 
 test("GPT-04, second round: internal paths and the archive's own digest are published only where the policy approves them", async () => {

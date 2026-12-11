@@ -24,11 +24,14 @@
 //    MAPPING.csv and must equal the file as it stands; every screenshot is a picture filed under the
 //    reply's own group and case, unless verification.json declares the exception with its reason, the
 //    reply's own path in the matrix and the screenshot's SHA-256.
-// 6. No text file matches a public scan pattern in verification.json (an e-mail address, a private
-//    conversation link, a local path). Patterns that would themselves reveal private words are not public
-//    and are run only by the private build. Every other file is read as a picture, strictly: exactly one
-//    still WebP, PNG or JPEG, as its name says, with nothing after its end, no metadata, and colour
-//    profiles only from the list verification.json approves.
+// 6. No file matches a public scan pattern in verification.json (an e-mail address, a private
+//    conversation link, a local path): text files as UTF-8, pictures as raw bytes read as Latin-1 and as
+//    UTF-8. Patterns that would themselves reveal private words are not public and are run only by the
+//    private build. Every other file is read as a picture, strictly: exactly one still WebP, PNG or JPEG,
+//    as its name says, with nothing after its end, made only of the minimal set of parts its format needs
+//    (no text, EXIF, XMP, comment, thumbnail or named-palette chunks), and colour profiles only from the
+//    list verification.json approves. This reads containers, not pixels: it cannot show that compressed
+//    image data hides nothing, nor judge what a picture shows; a person reviews each picture before release.
 // 7. With --expect: SHA256SUMS is the one approved for release. Checks 1 to 6 show that the study agrees
 //    with itself; anyone who rewrites a file and its SHA-256 line passes them. Only a digest kept outside
 //    the study (the release record, the Release notes, the website) ties these bytes to the approved version.
@@ -89,17 +92,36 @@ const crc32 = (bytes) => {
 };
 const past = (n) => `${n} byte${n === 1 ? "" : "s"} past the end of the picture`;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-/** PNG chunks that describe only the picture; animation chunks are refused outright */
-const PNG_OK = new Set(["IHDR", "PLTE", "IDAT", "IEND", "tRNS", "cHRM", "gAMA", "iCCP", "sBIT", "sRGB", "bKGD", "hIST", "pHYs", "sPLT", "cICP", "mDCv", "cLLi"]);
+// GPT-R3-IMG-01: an ancillary chunk that a picture does not need can carry words (sPLT and iCCP carry a
+// free-text name, tEXt, zTXt, iTXt and eXIf carry text, tIME a date). Each format is therefore read against
+// a minimal set of parts, the ones the study's pictures actually use, each checked for length and reserved
+// bits; any other part is refused, however harmless its kind.
+/** the only PNG chunks a published picture may hold */
+const PNG_CHUNKS = new Set(["IHDR", "PLTE", "tRNS", "sRGB", "IDAT", "IEND"]);
+const PNG_DEPTHS = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16] };
+const PNG_CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+/** a PNG whose image data would inflate to more than this is not read (and so not published) */
+const PNG_RAW_LIMIT = 512 * 2 ** 20;
+/** Adam7: the seven passes of an interlaced PNG, as [x0, y0, dx, dy] */
+const ADAM7 = [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]];
 
 /**
  * Reads a WebP, PNG or JPEG file strictly, and returns { kind, width, height, metadata, iccProfiles }:
- * `metadata` lists whatever the picture carries besides pixels and colour (EXIF, XMP, text chunks,
- * comments, thumbnails, unknown chunks), `iccProfiles` the SHA-256 of each embedded colour profile.
- * Anything that is not exactly one still picture throws: bytes after the picture's end, a chunk or
- * segment that runs past the end of the file, a failed PNG CRC, a JPEG without its end marker, an
- * animation, or a second picture inside the first. A picture is published only if it reads cleanly here,
- * carries no metadata and only colour profiles the study approved.
+ * `metadata` lists every part of the picture outside its format's minimal set (EXIF, XMP, text, named
+ * palettes, PNG colour profiles, comments, thumbnails, Adobe markers, unknown chunks), `iccProfiles` the
+ * SHA-256 of each embedded colour profile.
+ * The minimal sets: WebP = VP8 or VP8L, or VP8X + optional ICCP + optional ALPH + VP8 or VP8L; PNG = IHDR,
+ * PLTE, tRNS, sRGB, IDAT, IEND; JPEG = JFIF without thumbnail, ICC profile parts, DQT, DHT, DRI, one
+ * baseline, extended or progressive frame header, scans. Anything that is not exactly one still picture
+ * throws: bytes after the picture's end, a chunk or segment that runs past the end of the file, a failed
+ * PNG CRC, a JPEG without its end marker, an animation, a second picture inside the first, a set reserved
+ * bit, a part of the wrong length, PNG image data that does not inflate to exactly the picture's size.
+ * A picture is published only if it reads cleanly here, has no part outside the minimal set and carries
+ * only colour profiles the study approved.
+ *
+ * Limits: this reads the container, not every pixel. It does not prove that compressed image data hides
+ * nothing (a few bytes can always be hidden in pixels or in the coding), and it says nothing about what
+ * the picture shows: that is the person who reviews each picture before release.
  */
 export function parseImage(bytes) {
   const b = Buffer.from(bytes.buffer ?? bytes, bytes.byteOffset ?? 0, bytes.byteLength ?? bytes.length);
@@ -135,6 +157,10 @@ function webp(b) {
   if (stream.id === "VP8 ") {
     const d = stream.data;
     if (d.length < 10 || d[3] !== 0x9d || d[4] !== 0x01 || d[5] !== 0x2a || (d[0] & 1) !== 0) throw new Error("WebP: the VP8 bitstream does not start with a key frame");
+    // frame tag: key frame (bit 0), version (bits 1–3), shown (bit 4), size of the first partition (bits 5–23)
+    const tag = d.readUIntLE(0, 3);
+    if (((tag >>> 1) & 7) > 3 || !(tag & 0x10)) throw new Error("WebP: the VP8 frame tag has an unknown version or a frame that is not shown");
+    if ((tag >>> 5) === 0 || (tag >>> 5) > d.length - 10) throw new Error("WebP: the VP8 first partition runs past the bitstream");
     size = { width: d.readUInt16LE(6) & 0x3fff, height: d.readUInt16LE(8) & 0x3fff };
   } else {
     const d = stream.data;
@@ -147,11 +173,18 @@ function webp(b) {
     const x = known[0].data;
     if (x.length !== 10) throw new Error("WebP: the VP8X chunk is not 10 bytes");
     const flags = x[0];
+    // flags: reserved (bits 7–6), colour profile (5), alpha (4), EXIF (3), XMP (2), animation (1), reserved (0)
+    if (flags & 0xc1 || x.readUIntLE(1, 3) !== 0) throw new Error("WebP: reserved bits of the VP8X chunk are set");
     if (flags & 0x02) throw new Error("WebP: the animation flag is set; only still pictures are published");
     if (flags & 0x08) metadata.push("WebP EXIF flag");
     if (flags & 0x04) metadata.push("WebP XMP flag");
     const icc = known.find((c) => c.id === "ICCP");
     if (Boolean(flags & 0x20) !== Boolean(icc)) throw new Error("WebP: the colour-profile flag and the ICCP chunk disagree");
+    const alpha = known.find((c) => c.id === "ALPH");
+    if (alpha && !(flags & 0x10)) throw new Error("WebP: an ALPH chunk without the alpha flag");
+    if (flags & 0x10 && stream.id === "VP8 " && !alpha) throw new Error("WebP: the alpha flag is set, but a lossy picture has no ALPH chunk");
+    // ALPH header: reserved (bits 7–6), pre-processing (5–4: 0 or 1), filter (3–2), compression (1–0: 0 or 1)
+    if (alpha && (alpha.data.length < 2 || alpha.data[0] >> 6 || ((alpha.data[0] >> 4) & 3) > 1 || (alpha.data[0] & 3) > 1)) throw new Error("WebP: the ALPH chunk has reserved or unknown header bits set");
     if (icc) iccProfiles.push(sha256(icc.data));
     const canvas = { width: 1 + x.readUIntLE(4, 3), height: 1 + x.readUIntLE(7, 3) };
     if (canvas.width !== size.width || canvas.height !== size.height) throw new Error("WebP: the canvas and the picture differ in size");
@@ -161,9 +194,10 @@ function webp(b) {
 
 function png(b) {
   const metadata = [];
-  const iccProfiles = [];
   const types = [];
-  let size;
+  const idat = [];
+  let header;
+  let palette = 0;
   let at = 8;
   let ended = false;
   while (at < b.length) {
@@ -175,25 +209,68 @@ function png(b) {
     if (crc32(b.subarray(at + 4, at + 8 + length)) !== b.readUInt32BE(at + 8 + length)) throw new Error(`PNG: chunk ${JSON.stringify(type)} fails its CRC-32 check`);
     const data = b.subarray(at + 8, at + 8 + length);
     if (types.length === 0 && (type !== "IHDR" || length !== 13)) throw new Error("PNG: the first chunk is not IHDR");
+    const once = () => { if (types.includes(type)) throw new Error(`PNG: a second ${type} chunk`); };
+    const beforeData = () => { if (idat.length) throw new Error(`PNG: a ${type} chunk after the image data`); };
+    if (type === "acTL" || type === "fcTL" || type === "fdAT") throw new Error("PNG: an animation; only still pictures are published");
+    if (!PNG_CHUNKS.has(type)) metadata.push(`PNG chunk ${JSON.stringify(type)}`);
+    else if (type === "IHDR") {
+      once();
+      header = { width: data.readUInt32BE(0), height: data.readUInt32BE(4), depth: data[8], colour: data[9] };
+      if (header.width < 1 || header.height < 1 || header.width > 0x7fffffff || header.height > 0x7fffffff) throw new Error("PNG: a picture without width or height");
+      if (!PNG_DEPTHS[header.colour]?.includes(header.depth)) throw new Error(`PNG: bit depth ${header.depth} with colour type ${header.colour} is not a PNG format`);
+      if (data[10] !== 0 || data[11] !== 0 || data[12] > 1) throw new Error("PNG: an unknown compression, filter or interlace method");
+      header.interlaced = data[12] === 1;
+    } else if (type === "sRGB") {
+      once(); beforeData();
+      if (types.includes("PLTE") || length !== 1 || data[0] > 3) throw new Error("PNG: an sRGB chunk out of place, of the wrong length or with an unknown intent");
+    } else if (type === "PLTE") {
+      once(); beforeData();
+      const entries = length / 3;
+      if (header.colour === 0 || header.colour === 4 || types.includes("tRNS") || length === 0 || length % 3 || entries > 256 || (header.colour === 3 && entries > 2 ** header.depth)) throw new Error("PNG: a palette out of place or of the wrong size");
+      palette = entries;
+    } else if (type === "tRNS") {
+      once(); beforeData();
+      const ok = { 0: length === 2, 2: length === 6, 3: palette > 0 && length >= 1 && length <= palette }[header.colour];
+      if (!ok) throw new Error("PNG: a transparency chunk out of place or of the wrong length");
+    } else if (type === "IDAT") {
+      if (idat.length && types.at(-1) !== "IDAT") throw new Error("PNG: the image data is split by another chunk");
+      idat.push(data);
+    } else if (length !== 0) throw new Error("PNG: an IEND chunk that is not empty");
     types.push(type);
-    if (type === "IHDR") size = { width: data.readUInt32BE(0), height: data.readUInt32BE(4) };
-    else if (type === "acTL" || type === "fcTL" || type === "fdAT") throw new Error("PNG: an animation; only still pictures are published");
-    else if (type === "iCCP") {
-      const nul = data.indexOf(0);
-      if (nul < 1 || data[nul + 1] !== 0) throw new Error("PNG: a malformed iCCP chunk");
-      try {
-        iccProfiles.push(sha256(inflateSync(data.subarray(nul + 2))));
-      } catch {
-        throw new Error("PNG: the iCCP colour profile is not valid zlib data");
-      }
-    } else if (!PNG_OK.has(type)) metadata.push(`PNG chunk ${JSON.stringify(type)}`);
     at += 12 + length;
     if (type === "IEND") { ended = true; break; }
   }
   if (!ended) throw new Error("PNG: no IEND chunk; the picture is cut short");
   if (at < b.length) throw new Error(`PNG: ${past(b.length - at)}`);
-  if (types.filter((t) => t === "IHDR").length !== 1 || !types.includes("IDAT")) throw new Error("PNG: not exactly one IHDR, or no image data");
-  return { kind: "png", ...size, metadata, iccProfiles };
+  if (!idat.length) throw new Error("PNG: no image data");
+  if (header.colour === 3 && !palette) throw new Error("PNG: a palette picture without a palette");
+  pngImageData(header, Buffer.concat(idat));
+  return { kind: "png", width: header.width, height: header.height, metadata, iccProfiles: [] };
+}
+
+/**
+ * The image data must be one zlib stream that inflates to exactly the rows the header promises, each row
+ * opening with a known filter type, and nothing may follow the stream inside the IDAT chunks.
+ */
+function pngImageData(header, stream) {
+  const bits = PNG_CHANNELS[header.colour] * header.depth;
+  const passes = (header.interlaced ? ADAM7 : [[0, 0, 1, 1]]).map(([x0, y0, dx, dy]) => ({
+    width: header.width > x0 ? Math.ceil((header.width - x0) / dx) : 0,
+    rows: header.height > y0 ? Math.ceil((header.height - y0) / dy) : 0,
+  }));
+  const rows = passes.filter((p) => p.width && p.rows).map((p) => ({ bytes: 1 + Math.ceil((p.width * bits) / 8), count: p.rows }));
+  const expected = rows.reduce((n, r) => n + r.bytes * r.count, 0);
+  if (expected > PNG_RAW_LIMIT) throw new Error(`PNG: the picture would inflate to ${expected} bytes, more than this reader checks`);
+  let out;
+  try {
+    out = inflateSync(stream, { info: true, maxOutputLength: expected });
+  } catch {
+    throw new Error(`PNG: the image data is not one zlib stream of the picture's ${expected} bytes`);
+  }
+  if (out.buffer.length !== expected) throw new Error(`PNG: the image data inflates to ${out.buffer.length} bytes, the picture needs ${expected}`);
+  if (out.engine.bytesWritten !== stream.length) throw new Error(`PNG: ${stream.length - out.engine.bytesWritten} byte(s) after the end of the image data's zlib stream`);
+  let at = 0;
+  for (const r of rows) for (let i = 0; i < r.count; i += 1, at += r.bytes) if (out.buffer[at] > 4) throw new Error(`PNG: an unknown filter type at row byte ${at} of the image data`);
 }
 
 function jpeg(b) {
@@ -201,6 +278,7 @@ function jpeg(b) {
   const icc = new Map();
   let size;
   let frames = 0;
+  let jfif = false;
   let ended = false;
   let at = 2;
   const hex = (m) => `FF${m.toString(16).toUpperCase().padStart(2, "0")}`;
@@ -224,22 +302,29 @@ function jpeg(b) {
       if (app === 0 && tag(5) === "JFIF\0") {
         // JFIF may carry a thumbnail: a second picture that need not match the first
         if (data.length !== 14 || data[12] !== 0 || data[13] !== 0) metadata.push("JPEG JFIF thumbnail");
+        // "JFIF\0", version major (5) and minor (6), density unit (7), densities (8–11), thumbnail size (12, 13)
+        else if (jfif || data[5] !== 1 || data[6] > 2 || data[7] > 2) throw new Error("JPEG: a second JFIF segment, or one with an unknown version or density unit");
+        jfif = true;
       } else if (app === 2 && tag(12) === "ICC_PROFILE\0" && data.length > 14) {
         if (icc.has(data[12])) throw new Error("JPEG: an ICC profile part appears twice");
         icc.set(data[12], { count: data[13], bytes: data.subarray(14) });
-      } else if (!(app === 14 && tag(5) === "Adobe")) metadata.push(`JPEG APP${app} segment`);
+      } else metadata.push(`JPEG APP${app} segment${tag(5) === "Adobe" ? " (Adobe)" : ""}`);
     } else if (marker === 0xfe) metadata.push("JPEG comment");
-    else if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+    else if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
       if (data.length < 6) throw new Error("JPEG: a frame header too short");
       frames += 1;
       size = { width: data.readUInt16BE(3), height: data.readUInt16BE(1) };
+    } else if (marker >= 0xc3 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      throw new Error(`JPEG: a ${hex(marker)} frame (lossless, hierarchical or arithmetic coding); only baseline, extended and progressive pictures are published`);
+    } else if (marker === 0xdd) {
+      if (data.length !== 2) throw new Error("JPEG: a restart-interval segment of the wrong length");
     } else if (marker === 0xda) {
       // entropy-coded data runs to the next marker that is neither a stuffed zero nor a restart
       while (at < b.length) {
         if (b[at] === 0xff && b[at + 1] !== 0x00 && !(b[at + 1] >= 0xd0 && b[at + 1] <= 0xd7)) break;
         at += b[at] === 0xff ? 2 : 1;
       }
-    } else if (![0xc4, 0xcc, 0xdb, 0xdc, 0xdd].includes(marker)) metadata.push(`JPEG segment ${hex(marker)}`);
+    } else if (marker !== 0xc4 && marker !== 0xdb) metadata.push(`JPEG segment ${hex(marker)}`);
   }
   if (!ended) throw new Error("JPEG: no end-of-image marker; the picture is cut short");
   if (at < b.length) throw new Error(`JPEG: ${past(b.length - at)}`);
@@ -255,8 +340,9 @@ function jpeg(b) {
 }
 
 /**
- * Where a published file is not a clean picture: unreadable, not the kind its extension says, carrying
- * metadata, or carrying a colour profile the study did not approve (`approvedIcc`: SHA-256 → reason).
+ * Where a published file is not a clean picture: unreadable, not the kind its extension says, holding a
+ * part outside its format's minimal set, or carrying a colour profile the study did not approve
+ * (`approvedIcc`: SHA-256 → reason).
  */
 export function pictureProblems(path, bytes, approvedIcc = new Map()) {
   let image;
@@ -268,7 +354,7 @@ export function pictureProblems(path, bytes, approvedIcc = new Map()) {
   const problems = [];
   const expected = IMAGE_KINDS[path.slice(path.lastIndexOf(".") + 1).toLowerCase()];
   if (expected !== image.kind) problems.push(`a ${image.kind.toUpperCase()} picture under a name that ${expected ? `promises ${expected.toUpperCase()}` : "is not a picture's"}`);
-  if (image.metadata.length) problems.push(`picture metadata (${image.metadata.join(", ")})`);
+  if (image.metadata.length) problems.push(`picture parts outside the minimal set (${image.metadata.join(", ")})`);
   for (const icc of image.iccProfiles) if (!approvedIcc.has(icc)) problems.push(`an ICC colour profile (SHA-256 ${icc}) that the study has not approved`);
   return problems;
 }
@@ -821,14 +907,21 @@ function main() {
   // 6. public scan and pictures
   const hits = [];
   const scan = Array.isArray(config.scan) ? config.scan : [];
-  for (const f of files.filter(isText)) {
-    const text = read(f).toString("utf8");
-    scan.forEach((rule, i) => { const m = new RegExp(rule.pattern, rule.flags ?? "u").exec(text); if (m) hits.push(`${f}: public scan rule ${i + 1} (${rule.why}) at character ${m.index}`); });
+  for (const f of files) {
+    const bytes = read(f);
+    // a picture's bytes are searched too: text can sit in a part of the picture, or in uncompressed pixels
+    const views = isText(f) ? [["character", bytes.toString("utf8")]] : [["byte", bytes.toString("latin1")], ["UTF-8 character", bytes.toString("utf8")]];
+    scan.forEach((rule, i) => {
+      for (const [unit, text] of views) {
+        const m = new RegExp(rule.pattern, (rule.flags ?? "u").replace("g", "")).exec(text);
+        if (m) { hits.push(`${f}: public scan rule ${i + 1} (${rule.why}) at ${unit} ${m.index}`); break; }
+      }
+    });
   }
   const icc = new Map((config.images?.iccProfiles ?? []).map((p) => [p.sha256, p.reason]));
   const pictures = files.filter((f) => !isText(f));
   for (const f of pictures) hits.push(...pictureProblems(f, read(f), icc).map((p) => `${f}: ${p}`));
-  say(hits.length === 0, `public scan: ${files.filter(isText).length} text files against ${scan.length} public patterns; ${pictures.length} pictures read strictly (one still picture each, nothing after its end, no metadata, colour profiles only from the ${icc.size} approved)${hits.length ? `\n      ${hits.slice(0, 30).join("\n      ")}` : ""}`);
+  say(hits.length === 0, `public scan: ${files.length} files against ${scan.length} public patterns; ${pictures.length} pictures read strictly (one still picture each, nothing after its end, only the minimal set of parts, colour profiles only from the ${icc.size} approved; containers, not pixels)${hits.length ? `\n      ${hits.slice(0, 30).join("\n      ")}` : ""}`);
 
   // 7. release binding
   const digest = sha256(sumsBytes);

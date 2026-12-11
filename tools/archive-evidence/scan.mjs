@@ -2,8 +2,9 @@
 // generated files and hand-written files included, not only the members of the internal archive.
 //
 // scanFiles(files, rules) runs each rule over each file: a `regex` over the UTF-8 text of text files (and
-// over the same text with JSON \uXXXX escapes decoded, so that a word written as escapes is still found),
-// a `literal` over the bytes of every file, pictures included. literalForms(text) gives the byte forms a
+// over the same text with JSON \uXXXX escapes decoded, so that a word written as escapes is still found)
+// and over the raw bytes of every other file read as Latin-1 and as UTF-8 (GPT-R3-IMG-01: words can sit in
+// a part of a picture or in uncompressed pixels), a `literal` over the bytes of every file, pictures included. literalForms(text) gives the byte forms a
 // private string can take in a published file: as written, JSON-escaped, and JSON-escaped to ASCII.
 // secretHits(text, secrets) finds a secret hex value (an unpublished SHA-256, the salt): whole or its first
 // 8 hex digits or more, in either case, even broken into groups by single spaces, colons, dots, dashes or
@@ -43,6 +44,12 @@ export function scanFiles(files, rules) {
         const m = re.exec(text);
         if (m) hits.push({ path, id: rule.id, why: rule.why, where: `character ${m.index}` });
         else if (decoded !== text && re.test(decoded)) hits.push({ path, id: rule.id, why: rule.why, where: "a JSON \\u escape" });
+      } else {
+        const re = new RegExp(rule.regex.source, rule.regex.flags.replace("g", ""));
+        const latin = re.exec(bytes.toString("latin1"));
+        const utf8 = latin ? undefined : re.exec(bytes.toString("utf8"));
+        if (latin) hits.push({ path, id: rule.id, why: rule.why, where: `byte ${latin.index}` });
+        else if (utf8) hits.push({ path, id: rule.id, why: rule.why, where: `UTF-8 character ${utf8.index} of the raw bytes` });
       }
     }
   }
