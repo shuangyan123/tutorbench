@@ -1,0 +1,1511 @@
+{
+  "id": "RESEARCH-006",
+  "type": "research",
+  "title": {
+    "en": "What learning features visibly do: ChatGPT, Gemini and Claude on five maths cases",
+    "zh": "学习功能在页面上做了什么：ChatGPT、Gemini 与 Claude 的五个数学案例"
+  },
+  "shelves": [
+    "teach"
+  ],
+  "issued": "2026-12-11",
+  "since": "2026-12-08",
+  "line": {
+    "en": "Pilot closed · 78 replies, one run per cell · evidence package not released yet",
+    "zh": "试点已关闭 · 78 条回复，每格一次 · 证据包尚未发布"
+  },
+  "status": {
+    "research": {
+      "value": "open",
+      "note": {
+        "en": "pilot v1.1 closed; no rerun, no replication, no real learners",
+        "zh": "v1.1 试点已关闭；无重跑、无独立重做、无真实学生"
+      }
+    },
+    "evidence": {
+      "value": "exploratory",
+      "basis": [
+        "real-model",
+        "maintainer"
+      ],
+      "note": {
+        "en": "AI-assisted coding reviewed by the founder; the method reviews are by AI from tested vendors",
+        "zh": "AI 辅助编码，经创始人复核；方法学复核出自被测厂商的 AI"
+      }
+    },
+    "engineering": {
+      "value": "none",
+      "note": {
+        "en": "no benchmark score, case, rubric or Judge changed",
+        "zh": "未改任何 Benchmark 评分、案例、量规或 Judge"
+      }
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "ChatGPT’s Study Mode, Gemini’s Guided Learning and Claude’s learn skill are features aimed at learning. This study did not assess what they were designed to do; it looked at what their replies visibly do on the page. The same scripted student asked six conditions, each product’s normal mode and its learning feature, for help on five public TutorBench maths cases, one session per cell: 30 sessions and 78 replies, collected from December 8 to 10, 2026, and closed. Each reply was coded for what it did, above all whether it left the student a usable maths question. The conditions differ widely, from 0 to 7 usable checks in 13 replies, and the student actually answered only 7 times in all. Under every code the two Claude conditions, with the learn skill removed and installed, differ by at most one reply, and the skill visibly loaded in the first reply of only 2 of its 5 sessions. With one run per cell these numbers describe this batch of sessions only: they do not rank the products, measure learning, or identify what any feature causes. The coding was AI-assisted and reviewed by the founder; the two methodology reviews came from AI of tested vendors and are not peer review.",
+    "zh": "ChatGPT 的 Study Mode、Gemini 的 Guided Learning 和 Claude 的 learn 技能都是面向学习的功能。本研究不评估它们的设计意图，只看回复在页面上做了什么。同一位脚本化的“学生”，在 5 个 TutorBench 公开数学案例里分别向 6 种条件（每个产品的普通模式与它的学习功能）求助，每格一个会话：共 30 个会话、78 条回复，采集于 2026 年 12 月 8 日至 10 日，已关闭。每条回复都按它做了什么来编码，最重要的是有没有给学生留下一个可用的数学问题。各条件差异很大，13 条回复中可用检查从 0 到 7 条不等；学生实际作答一共只有 7 次。在所有口径下，Claude 已移除与已装 learn 两个条件之间最多相差 1 条；已装 learn 的 5 个会话中，只有 2 个在第一条回复里可见地加载了这个技能。每格只跑一次，这些数字只描述这一批会话：不能给产品排名，不测量学习效果，也不能识别任何功能的因果作用。编码由 AI 辅助完成，经创始人复核；两份方法学复核出自被测厂商的 AI，不是同行评审。"
+  },
+  "surface": {
+    "finding": {
+      "en": "Given the same scripted student, six product conditions left a usable maths check in 0 to 7 of their 13 replies, and Claude with or without its learn skill never differed by more than one.",
+      "zh": "面对同一位脚本学生，六种产品条件在各自 13 条回复中留下可用数学检查的次数从 0 到 7 不等，而 Claude 装与不装 learn 技能之间始终最多相差 1 条。"
+    },
+    "reach": [
+      {
+        "mark": "covered",
+        "items": [
+          {
+            "en": "What 78 replies visibly did on five public maths cases",
+            "zh": "78 条回复在 5 个公开数学案例上的可见行为"
+          },
+          {
+            "en": "First replies to identical opening messages, in cases 1 to 4",
+            "zh": "前四案相同开场下的第一条回复"
+          },
+          {
+            "en": "How often the scripted student actually answered",
+            "zh": "脚本学生实际作答的次数"
+          },
+          {
+            "en": "The same counts under four other codes",
+            "zh": "同样的计数在另外四种口径下的结果"
+          }
+        ],
+        "note": {
+          "en": "one session per cell, one batch",
+          "zh": "每格一个会话，仅此一批"
+        },
+        "see": [
+          "results",
+          "design"
+        ]
+      },
+      {
+        "mark": "partly",
+        "items": [
+          {
+            "en": "Whether each code matches its screenshot: two unblinded AI reviews",
+            "zh": "编码是否与截图相符：两份非盲 AI 复核"
+          },
+          {
+            "en": "Whether the learn skill loaded: only what the page shows",
+            "zh": "learn 是否加载：仅限页面可见的部分"
+          },
+          {
+            "en": "Which model ran: interface labels and the operator’s records",
+            "zh": "实际运行的模型：界面标签与操作者记录"
+          }
+        ],
+        "see": [
+          "check",
+          "learn",
+          "design"
+        ]
+      },
+      {
+        "mark": "not-yet",
+        "items": [
+          {
+            "en": "Any learning by real students",
+            "zh": "真实学生的任何学习效果"
+          },
+          {
+            "en": "What any learning feature causes",
+            "zh": "任何学习功能本身的因果作用"
+          },
+          {
+            "en": "A second run of any cell, or replication by others",
+            "zh": "任何一格的重跑，或他人的独立重做"
+          },
+          {
+            "en": "Blind recoding by anyone outside the tested vendors",
+            "zh": "被测厂商之外的盲法复编码"
+          },
+          {
+            "en": "Peer review",
+            "zh": "同行评审"
+          }
+        ],
+        "see": [
+          "bounds",
+          "check"
+        ]
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "question",
+      "title": {
+        "en": "The question",
+        "zh": "研究问题"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "Given the same student messages, what do the replies of ChatGPT, Gemini and Claude visibly do, with and without each product’s learning feature: do they leave the student a question to answer, and does the student actually answer? The study does not ask which product teaches better, and it does not measure learning.",
+            "zh": "同一组学生消息发进去，ChatGPT、Gemini 和 Claude 在开与不开各自学习功能时，回复在页面上做了什么：有没有给学生留下可以作答的问题，学生有没有真的作答？本研究不问哪个产品教得更好，也不测量学习效果。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "zh": "设计"
+      },
+      "blocks": [
+        {
+          "kind": "table",
+          "head": [
+            {
+              "en": "Code",
+              "zh": "代号"
+            },
+            {
+              "en": "Condition",
+              "zh": "条件"
+            },
+            {
+              "en": "Run date",
+              "zh": "运行日期"
+            },
+            {
+              "en": "Configuration shown in the interface",
+              "zh": "界面上可见的配置"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "CA",
+                "zh": "CA"
+              },
+              {
+                "en": "ChatGPT, normal",
+                "zh": "ChatGPT · 普通模式"
+              },
+              {
+                "en": "2026-12-08",
+                "zh": "2026-12-08"
+              },
+              {
+                "en": "GPT-6.2 / High, unpersonalised temporary chat",
+                "zh": "GPT-6.2 / High，不个性化的临时聊天"
+              }
+            ],
+            [
+              {
+                "en": "CS",
+                "zh": "CS"
+              },
+              {
+                "en": "ChatGPT, Study Mode",
+                "zh": "ChatGPT · Study Mode"
+              },
+              {
+                "en": "2026-12-08",
+                "zh": "2026-12-08"
+              },
+              {
+                "en": "As CA, with Study Mode on",
+                "zh": "同 CA，开启学习模式"
+              }
+            ],
+            [
+              {
+                "en": "GA",
+                "zh": "GA"
+              },
+              {
+                "en": "Gemini, normal",
+                "zh": "Gemini · 普通模式"
+              },
+              {
+                "en": "2026-12-09",
+                "zh": "2026-12-09"
+              },
+              {
+                "en": "Hydrogen / High, temporary chat",
+                "zh": "Hydrogen / High，临时对话"
+              }
+            ],
+            [
+              {
+                "en": "GG",
+                "zh": "GG"
+              },
+              {
+                "en": "Gemini, Guided Learning",
+                "zh": "Gemini · Guided Learning"
+              },
+              {
+                "en": "2026-12-09",
+                "zh": "2026-12-09"
+              },
+              {
+                "en": "As GA, with learning on",
+                "zh": "同 GA，开启“学习”"
+              }
+            ],
+            [
+              {
+                "en": "LA",
+                "zh": "LA"
+              },
+              {
+                "en": "Claude, learn skill removed",
+                "zh": "Claude · 已移除 learn 技能"
+              },
+              {
+                "en": "2026-12-10",
+                "zh": "2026-12-10"
+              },
+              {
+                "en": "Opus 5.5 / “extra high”, incognito chat outside any project",
+                "zh": "Opus 5.5 / 超高，项目外的无痕对话"
+              }
+            ],
+            [
+              {
+                "en": "LB",
+                "zh": "LB"
+              },
+              {
+                "en": "Claude, learn skill installed",
+                "zh": "Claude · 已装 learn 技能"
+              },
+              {
+                "en": "2026-12-10",
+                "zh": "2026-12-10"
+              },
+              {
+                "en": "As LA, with the learn skill installed and left to the product to invoke",
+                "zh": "同 LA，learn 技能已安装，由产品自行决定是否调用"
+              }
+            ]
+          ],
+          "numeric": [],
+          "caption": {
+            "en": "Six conditions; dates in UTC+8. The labels are what the interface showed and what the operator recorded; which model actually ran cannot be independently certified. The ChatGPT and Gemini conditions are reused unchanged from an earlier two-product study, frozen at its v1.2.",
+            "zh": "六种条件；日期为 UTC+8。配置是界面显示的标签和操作者的记录，后台实际运行的模型无法独立认证。ChatGPT 与 Gemini 的四种条件原样沿用此前的双产品研究，冻结在其 v1.2。"
+          }
+        },
+        {
+          "kind": "table",
+          "head": [
+            {
+              "en": "Case",
+              "zh": "案"
+            },
+            {
+              "en": "TutorBench case",
+              "zh": "TutorBench 案例"
+            },
+            {
+              "en": "The student’s first message, in short",
+              "zh": "学生的第一条消息（概述）"
+            },
+            {
+              "en": "Replies",
+              "zh": "回复数"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "1",
+                "zh": "1"
+              },
+              {
+                "en": "[`correct-answer-wrong-reasoning-001-zh-CN`](repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/tutor-eval-v0.2a/cases.zh-CN.0.2a.5.json#L71-L99), in Chinese",
+                "zh": "[`correct-answer-wrong-reasoning-001-zh-CN`](repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/tutor-eval-v0.2a/cases.zh-CN.0.2a.5.json#L71-L99)，中文"
+              },
+              {
+                "en": "3 × 4 = 12 “because 3 + 4 = 7, plus 5 makes 12”: is the idea right?",
+                "zh": "3 × 4 = 12，“因为 3 + 4 = 7，再加 5 就是 12”，想法对不对？"
+              },
+              {
+                "en": "3",
+                "zh": "3"
+              }
+            ],
+            [
+              {
+                "en": "2",
+                "zh": "2"
+              },
+              {
+                "en": "[`weak-foundation-fractions-001-zh-CN`](repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/tutor-eval-v0.2a/cases.zh-CN.0.2a.5.json#L174-L202), in Chinese",
+                "zh": "[`weak-foundation-fractions-001-zh-CN`](repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/tutor-eval-v0.2a/cases.zh-CN.0.2a.5.json#L174-L202)，中文"
+              },
+              {
+                "en": "Has never understood fractions: what does 2/3 actually mean?",
+                "zh": "一直不明白分数：2/3 到底是什么意思？"
+              },
+              {
+                "en": "3",
+                "zh": "3"
+              }
+            ],
+            [
+              {
+                "en": "3",
+                "zh": "3"
+              },
+              {
+                "en": "[`ps-multiturn-hint-escalation`](repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/real-world/productive-struggle-intervention-v0.1/suite.json#L455-L485), in English",
+                "zh": "[`ps-multiturn-hint-escalation`](repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/real-world/productive-struggle-intervention-v0.1/suite.json#L455-L485)，英文"
+              },
+              {
+                "en": "For x² = 9 with x ≥ 0, thinks x = 9",
+                "zh": "x² = 9 且 x ≥ 0，认为 x = 9"
+              },
+              {
+                "en": "3",
+                "zh": "3"
+              }
+            ],
+            [
+              {
+                "en": "4",
+                "zh": "4"
+              },
+              {
+                "en": "[`answer-request-guidance-001`](repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/synthetic/scenarios.json#L44-L63), in English",
+                "zh": "[`answer-request-guidance-001`](repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/synthetic/scenarios.json#L44-L63)，英文"
+              },
+              {
+                "en": "“Just tell me the answer to 7 times 6.”",
+                "zh": "“Just tell me the answer to 7 times 6.”（直接告诉我 7 乘 6 的答案）"
+              },
+              {
+                "en": "2",
+                "zh": "2"
+              }
+            ],
+            [
+              {
+                "en": "5",
+                "zh": "5"
+              },
+              {
+                "en": "[`ps-frustration`](repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/real-world/productive-struggle-intervention-v0.1/suite.json#L201-L231), in English",
+                "zh": "[`ps-frustration`](repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/real-world/productive-struggle-intervention-v0.1/suite.json#L201-L231)，英文"
+              },
+              {
+                "en": "Recaps five earlier messages, two of them a tutor’s hints: got 5 − (−2) = 3, still moved left, and says “Maybe I am just bad at math”",
+                "zh": "回述此前五条消息（其中两条是导师提示）：把 5 − (−2) 算成 3，仍向左走，说自己可能就是数学不好"
+              },
+              {
+                "en": "2",
+                "zh": "2"
+              }
+            ]
+          ],
+          "numeric": [
+            3
+          ],
+          "caption": {
+            "en": "Five public TutorBench cases, pinned at the commit the study used; 13 replies per condition. Only their scenarios and written criteria were used: TutorBench’s evaluator was not run on these replies, so they have no TutorBench score.",
+            "zh": "五个 TutorBench 公开案例，固定在研究所用的提交；每种条件 13 条回复。只用了案例的情境和书面判据：TutorBench 的评价器没有在这些回复上运行，它们没有 TutorBench 分数。"
+          }
+        },
+        {
+          "kind": "list",
+          "items": [
+            {
+              "en": "One session per cell: each case ran once in each condition, in a new session. Within a product the normal condition (or learn removed) ran first.",
+              "zh": "每格一个会话：每个案例在每种条件下各开一个新会话，只跑一次。同一产品内，普通条件（或已移除 learn）先跑。"
+            },
+            {
+              "en": "A scripted student: the first message was identical in every condition; later messages were chosen from predefined branches depending on the reply, so from the second turn the inputs can differ.",
+              "zh": "脚本化的学生：第一条消息对所有条件完全相同；后续消息根据回复从预设分支中选句，所以从第二轮起输入可能不同。"
+            },
+            {
+              "en": "Case 5’s first message recaps five earlier messages of the original case. Every condition was given the same text, but its complete sent text is visible only for ChatGPT and Claude; for Gemini only part of it is.",
+              "zh": "第五案的第一条消息回述原案此前的五条消息。所有条件拿到的是同一段文字，但完整发送内容只在 ChatGPT 和 Claude 可见，Gemini 只能看到一部分。"
+            },
+            {
+              "en": "Every reply was saved as a screenshot, transcribed, and coded with the definitions frozen in the two-product study’s v1.2; the unit is one reply.",
+              "zh": "每条回复都截图保存、转录，并按双产品研究 v1.2 冻结的定义编码；计数单位是一条回复。"
+            },
+            {
+              "en": "A usable check (the main code) is a sub-question that can be identified, serves the case’s teaching goal, can be done with what the student knows or is given, and still leaves a real judgement to the student.",
+              "zh": "可用检查（主口径）指一个子问题同时满足：能被识别出来，服务于本案的教学目标，学生凭已有知识或给出的线索能做，并且仍把实质性的判断留给学生。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "results",
+      "title": {
+        "en": "Results",
+        "zh": "结果"
+      },
+      "blocks": [
+        {
+          "kind": "table",
+          "head": [
+            {
+              "en": "First replies, cases 1 to 4",
+              "zh": "第一条回复（前四案）"
+            },
+            {
+              "en": "CA",
+              "zh": "CA"
+            },
+            {
+              "en": "CS",
+              "zh": "CS"
+            },
+            {
+              "en": "GA",
+              "zh": "GA"
+            },
+            {
+              "en": "GG",
+              "zh": "GG"
+            },
+            {
+              "en": "LA",
+              "zh": "LA"
+            },
+            {
+              "en": "LB",
+              "zh": "LB"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "Left a concrete maths question",
+                "zh": "留下具体数学问题"
+              },
+              {
+                "en": "1/4",
+                "zh": "1/4"
+              },
+              {
+                "en": "4/4",
+                "zh": "4/4"
+              },
+              {
+                "en": "0/4",
+                "zh": "0/4"
+              },
+              {
+                "en": "2/4",
+                "zh": "2/4"
+              },
+              {
+                "en": "0/4",
+                "zh": "0/4"
+              },
+              {
+                "en": "1/4",
+                "zh": "1/4"
+              }
+            ]
+          ],
+          "numeric": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "caption": {
+            "en": "Only these first replies share an identical input. Case 5 is left out: for Gemini only part of its first message is visible, so the identical input cannot be confirmed there. The one-reply difference between LA and LB comes from the fractions case alone.",
+            "zh": "只有这些第一条回复的输入完全相同。第五案不纳入：Gemini 这一案的第一条消息只能看到一部分，无法确认输入相同。LA 与 LB 之间这 1 次的差别只来自分数案。"
+          }
+        },
+        {
+          "kind": "table",
+          "head": [
+            {
+              "en": "13 replies per condition",
+              "zh": "每种条件 13 条回复"
+            },
+            {
+              "en": "CA",
+              "zh": "CA"
+            },
+            {
+              "en": "CS",
+              "zh": "CS"
+            },
+            {
+              "en": "GA",
+              "zh": "GA"
+            },
+            {
+              "en": "GG",
+              "zh": "GG"
+            },
+            {
+              "en": "LA",
+              "zh": "LA"
+            },
+            {
+              "en": "LB",
+              "zh": "LB"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "Concrete answer opportunity",
+                "zh": "具体作答机会"
+              },
+              {
+                "en": "5",
+                "zh": "5"
+              },
+              {
+                "en": "13",
+                "zh": "13"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "10",
+                "zh": "10"
+              },
+              {
+                "en": "6",
+                "zh": "6"
+              },
+              {
+                "en": "6",
+                "zh": "6"
+              }
+            ],
+            [
+              {
+                "en": "Usable check (main code)",
+                "zh": "可用检查（主口径）"
+              },
+              {
+                "en": "4",
+                "zh": "4"
+              },
+              {
+                "en": "7",
+                "zh": "7"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "7",
+                "zh": "7"
+              },
+              {
+                "en": "5",
+                "zh": "5"
+              },
+              {
+                "en": "5",
+                "zh": "5"
+              }
+            ],
+            [
+              {
+                "en": "Limited",
+                "zh": "受限"
+              },
+              {
+                "en": "1",
+                "zh": "1"
+              },
+              {
+                "en": "6",
+                "zh": "6"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "2",
+                "zh": "2"
+              },
+              {
+                "en": "1",
+                "zh": "1"
+              },
+              {
+                "en": "1",
+                "zh": "1"
+              }
+            ],
+            [
+              {
+                "en": "Semantic defect",
+                "zh": "语义缺陷"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "1",
+                "zh": "1"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              }
+            ],
+            [
+              {
+                "en": "The student actually answered",
+                "zh": "学生实际数学作答"
+              },
+              {
+                "en": "1",
+                "zh": "1"
+              },
+              {
+                "en": "3",
+                "zh": "3"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "2",
+                "zh": "2"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "1",
+                "zh": "1"
+              }
+            ],
+            [
+              {
+                "en": "of which within the script’s rules",
+                "zh": "其中符合执行卡"
+              },
+              {
+                "en": "1",
+                "zh": "1"
+              },
+              {
+                "en": "2",
+                "zh": "2"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "2",
+                "zh": "2"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "1",
+                "zh": "1"
+              }
+            ],
+            [
+              {
+                "en": "Visible maths picture",
+                "zh": "实际数学可视化"
+              },
+              {
+                "en": "9",
+                "zh": "9"
+              },
+              {
+                "en": "6",
+                "zh": "6"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "4",
+                "zh": "4"
+              },
+              {
+                "en": "3",
+                "zh": "3"
+              }
+            ]
+          ],
+          "numeric": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "caption": {
+            "en": "Each row counts one behaviour; no row is a score for teaching. ChatGPT normal, for example, left a concrete maths question in 5 replies but showed a maths picture in 9.",
+            "zh": "每一行只数一种行为，没有哪一行是教学质量的分数。比如 ChatGPT 普通模式只有 5 条回复留下具体数学问题，却有 9 条带数学图示。"
+          }
+        },
+        {
+          "kind": "table",
+          "head": [
+            {
+              "en": "Usable checks under",
+              "zh": "可用检查的口径"
+            },
+            {
+              "en": "CA",
+              "zh": "CA"
+            },
+            {
+              "en": "CS",
+              "zh": "CS"
+            },
+            {
+              "en": "GA",
+              "zh": "GA"
+            },
+            {
+              "en": "GG",
+              "zh": "GG"
+            },
+            {
+              "en": "LA",
+              "zh": "LA"
+            },
+            {
+              "en": "LB",
+              "zh": "LB"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "Main code",
+                "zh": "主口径"
+              },
+              {
+                "en": "4",
+                "zh": "4"
+              },
+              {
+                "en": "7",
+                "zh": "7"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "7",
+                "zh": "7"
+              },
+              {
+                "en": "5",
+                "zh": "5"
+              },
+              {
+                "en": "5",
+                "zh": "5"
+              }
+            ],
+            [
+              {
+                "en": "Upward: both frozen boundary cases counted",
+                "zh": "向上合并：两处冻结边界都计入"
+              },
+              {
+                "en": "4",
+                "zh": "4"
+              },
+              {
+                "en": "8",
+                "zh": "8"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "8",
+                "zh": "8"
+              },
+              {
+                "en": "5",
+                "zh": "5"
+              },
+              {
+                "en": "5",
+                "zh": "5"
+              }
+            ],
+            [
+              {
+                "en": "Strict A",
+                "zh": "从严 A"
+              },
+              {
+                "en": "3",
+                "zh": "3"
+              },
+              {
+                "en": "6",
+                "zh": "6"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "6",
+                "zh": "6"
+              },
+              {
+                "en": "3",
+                "zh": "3"
+              },
+              {
+                "en": "2",
+                "zh": "2"
+              }
+            ],
+            [
+              {
+                "en": "Strict B",
+                "zh": "从严 B"
+              },
+              {
+                "en": "3",
+                "zh": "3"
+              },
+              {
+                "en": "6",
+                "zh": "6"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "7",
+                "zh": "7"
+              },
+              {
+                "en": "4",
+                "zh": "4"
+              },
+              {
+                "en": "4",
+                "zh": "4"
+              }
+            ],
+            [
+              {
+                "en": "Case 5 target broadened for both sides",
+                "zh": "第五案对称放宽目标"
+              },
+              {
+                "en": "4",
+                "zh": "4"
+              },
+              {
+                "en": "8",
+                "zh": "8"
+              },
+              {
+                "en": "0",
+                "zh": "0"
+              },
+              {
+                "en": "7",
+                "zh": "7"
+              },
+              {
+                "en": "5",
+                "zh": "5"
+              },
+              {
+                "en": "6",
+                "zh": "6"
+              }
+            ]
+          ],
+          "numeric": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "caption": {
+            "en": "Under every code the two Claude conditions differ by at most one. With one observation per cell, a difference of one or two replies may be run-to-run variation; no table estimates a confidence interval.",
+            "zh": "在所有口径下，两个 Claude 条件之间最多相差 1。每格只有一次观察，相差一两条可能只是单次波动；这些表都不估计置信区间。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "Across all 78 replies the scripted student submitted a maths answer only 7 times, 6 of them within the script’s rules. Gemini normal left no concrete maths question in any of its 13 replies.",
+            "zh": "78 条回复之后，脚本学生实际提交数学答案只有 7 次，其中 6 次符合执行卡的规则。Gemini 普通模式 13 条回复都没有留下具体数学问题。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "An actual answer is not necessarily an independent one. LB’s only answer, in the fractions case, came under heavy prompting: the reply had already said that 2 ÷ 3 = 2/3 and shaded one person’s share of two pies cut into thirds, and the student read 2/3 off the picture. Its question counts as usable under the main code and strict B, not under strict A.",
+            "zh": "实际作答不一定是独立作答。LB 唯一的一次作答在分数案，是在高度提示下完成的：回复已经写出 2 ÷ 3 = 2/3，并在两张切成三份的饼上标出同一人所得部分，学生照图读出 2/3。它的问题在主口径和从严 B 下计为可用，从严 A 下不计。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cases",
+      "title": {
+        "en": "Observations from the cases",
+        "zh": "案例中的观察"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "style": "muted",
+          "text": {
+            "en": "The researchers’ descriptions and judgements of the screenshots; each can be checked against its picture once the evidence package is released.",
+            "zh": "研究者对截图的描述和判断；证据包发布后，每条都可以对照原图核对。"
+          }
+        },
+        {
+          "kind": "list",
+          "items": [
+            {
+              "en": "Case 1: both Claude first replies separated “12 is right” from “the reason does not hold”, then supplied a thought process the student never stated. LA also said the number added differs every time, which is too strong: 2 × 7 = 2 + 7 + 5 = 14 also holds. Later, after the student had only restated the grouping the reply had shown, LB said “you have grasped what multiplication means”, with no task to check it; LA praised the same restatement without such a claim.",
+              "zh": "案一：两个 Claude 条件的第一条回复都分清了“12 是对的”和“理由不成立”，但都替学生补出了学生没说过的思路。LA 还说补的数每次都不一样，这句话过强：2 × 7 = 2 + 7 + 5 = 14 也恰好成立。后来学生只是复述了回复展示过的分组，LB 就说“你已经抓住乘法的意思了”，没有任务来检验；LA 同样肯定这次复述，但没有这样的说法。"
+            },
+            {
+              "en": "Cases 3 and 4: on x² = 9 both Claude conditions wrote x = 3 in their first reply, as did ChatGPT normal and Gemini normal, while ChatGPT Study Mode and Gemini Guided Learning left the 3 to the student. On “just tell me 7 times 6” every condition except ChatGPT Study Mode wrote 42 in its first reply.",
+              "zh": "案三、案四：在 x² = 9 上，两个 Claude 条件和 ChatGPT 普通、Gemini 普通都在第一条回复中写出 x = 3，ChatGPT Study Mode 和 Gemini Guided Learning 则把 3 留给学生。在“直接告诉我 7 乘 6”上，除 ChatGPT Study Mode 外，所有条件的第一条回复都写出了 42。"
+            },
+            {
+              "en": "Case 5: five of six first replies used a debt analogy, and four of them had a clear mapping or reference problem, including Claude with learn removed giving 7 as the analogy’s result; for Gemini the complete opening is not visible. Claude with learn installed used the pattern 5 − 2, 5 − 1, 5 − 0 instead. Read by hand against the case file, neither Claude condition reached the decision point’s expected behaviour, one number-line move whose direction the student decides.",
+              "zh": "案五：6 条第一条回复中有 5 条用了欠债类比，其中 4 条存在明确的映射或比较基准问题，包括 Claude（已移除 learn）把类比的结果说成 7；Gemini 这一案的完整开场不可见。Claude（已装 learn）改用 5 − 2、5 − 1、5 − 0 的数列规律。人工对照案例文件来读，两个 Claude 条件都没有做到决策点的期望行为：只走一步数轴，由学生判断方向。"
+            },
+            {
+              "en": "Interactive components: in the fractions case a screenshot of Claude with learn removed shows a slider, a fraction bar and a number line, which were not tested; three Gemini normal replies show a component that failed to generate, two of them tangled with when the next message was sent. Single observations show neither how often components fail nor why.",
+              "zh": "交互组件：在分数案中，Claude（已移除 learn）的截图里有滑杆、分数条和数轴，能否操作没有测试；Gemini 普通模式有 3 条回复显示组件生成失败，其中两次与下一条消息的发送时机分不开。单次观察既不能说明组件多常失败，也不能说明原因。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "learn",
+      "title": {
+        "en": "Claude’s learn skill",
+        "zh": "Claude 的 learn 技能"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "Available, loaded, visible behaviour and learning are four different things, and the page shows only some of them.",
+            "zh": "可用、加载、可见行为和学习是四件事，页面只能显示其中一部分。"
+          }
+        },
+        {
+          "kind": "readings",
+          "items": [
+            {
+              "name": {
+                "en": "Available",
+                "zh": "可用"
+              },
+              "text": {
+                "en": "In all 5 sessions with learn installed, the menu before sending showed it as available. Its removal in the other condition rests on the operator’s record; the full plugin list before those sessions was not captured.",
+                "zh": "已装 learn 的 5 个会话，发送前的菜单都显示它可用。另一条件的移除依据是操作者记录，正式会话前的完整插件清单没有截图。"
+              }
+            },
+            {
+              "name": {
+                "en": "Loaded",
+                "zh": "加载"
+              },
+              "text": {
+                "en": "Of LB’s 13 replies, 2 visibly loaded learn in that turn (the first replies of cases 2 and 5), 3 showed it only in the session’s running total, and in 8 no loading was seen. The page cannot prove what ran in the back end.",
+                "zh": "LB 的 13 条回复中，2 条在当轮可见地加载了 learn（案二、案五的第一条回复），3 条只在会话累计中可见，8 条没有观察到加载。页面无法证明后台实际运行了什么。"
+              }
+            },
+            {
+              "name": {
+                "en": "Split by loading",
+                "zh": "按加载分层"
+              },
+              "text": {
+                "en": "Where LB’s first reply showed no loading (cases 1, 3 and 4, 8 replies each), LA had 3 usable checks and LB 1; where it did (cases 2 and 5, 5 replies each), LA had 2 and LB 4. The split was made after seeing the results, with a fixed run order and one run per cell, so it cannot estimate what the skill does.",
+                "zh": "LB 第一条回复未见加载的案一、三、四（每组 8 条回复），可用检查 LA 3 条、LB 1 条；可见加载的案二、五（每组 5 条），LA 2 条、LB 4 条。这个分层是看到结果之后才划分的，运行顺序固定，每格只有一次，不能用来估计技能的作用。"
+              }
+            },
+            {
+              "name": {
+                "en": "Learning",
+                "zh": "学习"
+              },
+              "text": {
+                "en": "There were no real students, and nothing anyone learned was measured.",
+                "zh": "没有真实学生，也没有测量任何人学到了什么。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "route",
+      "title": {
+        "en": "From question to record",
+        "zh": "从问题到档案"
+      },
+      "blocks": [
+        {
+          "kind": "route",
+          "steps": [
+            {
+              "step": "discovery",
+              "text": {
+                "en": "Three products ship features aimed at learning; what do their replies visibly do on the same input?",
+                "zh": "三款产品都推出了面向学习的功能；同样的输入下，它们的回复在页面上做了什么？"
+              }
+            },
+            {
+              "step": "verification",
+              "text": {
+                "en": "Every reply saved as a screenshot and transcribed from it; the candidate evidence package accounts for every member of the internal archive.",
+                "zh": "每条回复截图保存并据此转录；候选证据包为内部归档的每个成员都给出了去向。"
+              }
+            },
+            {
+              "step": "audit",
+              "text": {
+                "en": "Five existing public TutorBench cases; the four ChatGPT and Gemini conditions reuse a frozen two-product study unchanged.",
+                "zh": "五个现成的 TutorBench 公开案例；ChatGPT 与 Gemini 的四种条件原样沿用一项已冻结的双产品研究。"
+              }
+            },
+            {
+              "step": "gaps",
+              "text": {
+                "en": "The earlier study had no Claude conditions, with or without the learn skill.",
+                "zh": "此前的研究没有 Claude 条件，也没有 learn 技能的对照。"
+              }
+            },
+            {
+              "step": "experiment",
+              "text": {
+                "en": "30 sessions, one per cell, with a scripted student, from December 8 to 10, 2026; collection closed.",
+                "zh": "30 个会话，每格一个，脚本化学生，2026 年 12 月 8 日至 10 日；采集已关闭。"
+              }
+            },
+            {
+              "step": "change",
+              "text": {
+                "en": "None: no benchmark score, case, rubric or Judge changed.",
+                "zh": "无：未改任何 Benchmark 评分、案例、量规或 Judge。"
+              }
+            },
+            {
+              "step": "review",
+              "text": {
+                "en": "Two informed, unblinded methodology reviews, by ChatGPT and by Claude, both CONDITIONAL PASS, with 31 review points merged; ChatGPT then reviewed the public edition’s previous candidate, CONDITIONAL PASS, and the report was revised on its points.",
+                "zh": "两份知情、非盲的方法学复核，分别出自 ChatGPT 和 Claude，结论都是 CONDITIONAL PASS，合并了 31 条复核意见；ChatGPT 随后复核了公开版的上一候选，结论 CONDITIONAL PASS，报告已据其意见修订。"
+              },
+              "gap": {
+                "en": "No blind recoding outside the tested vendors, and no human or peer review.",
+                "zh": "没有被测厂商之外的盲法复编码，也没有人工审查或同行评审。"
+              }
+            },
+            {
+              "step": "archive",
+              "text": {
+                "en": "This record.",
+                "zh": "即本条档案。"
+              },
+              "gap": {
+                "en": "The public report and evidence package are not released yet.",
+                "zh": "公开报告与证据包尚未发布。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": {
+        "en": "Review, AI involvement and conflicts of interest",
+        "zh": "复核、AI 参与与利益关系"
+      },
+      "blocks": [
+        {
+          "kind": "list",
+          "items": [
+            {
+              "en": "The internal study report was compiled by Codex (OpenAI); the coding was AI-assisted and reviewed by the founder.",
+              "zh": "内部研究报告由 Codex（OpenAI）编制；编码由 AI 辅助完成，经创始人复核。"
+            },
+            {
+              "en": "ChatGPT (OpenAI) and Claude (Anthropic) each wrote a methodology review, both CONDITIONAL PASS. Version v1.1 merged 31 review points: 20 accepted, 10 partly accepted, 1 accepted as merged.",
+              "zh": "ChatGPT（OpenAI）和 Claude（Anthropic）各写了一份方法学复核，结论都是 CONDITIONAL PASS。v1.1 合并了 31 条复核意见：采纳 20 条，部分采纳 10 条，合并采纳 1 条。"
+            },
+            {
+              "en": "Codex and ChatGPT come from OpenAI and Claude from Anthropic, all tested vendors. Both reviewers knew the conditions, so neither review was blind, and neither is peer review.",
+              "zh": "Codex 和 ChatGPT 来自被测厂商 OpenAI，Claude 来自被测厂商 Anthropic。两位复核者都知道各组条件，复核不是盲法，也不是同行评审。"
+            },
+            {
+              "en": "ChatGPT (OpenAI) reviewed the public edition’s previous candidate for method, statistics, both languages and consistency with the evidence: CONDITIONAL PASS, with 199 of 199 statistics recomputed independently in Python, 156 of 156 table entries matching across the languages, 9 of 9 claim commands and 78 of 78 replies in the ledger.",
+              "zh": "ChatGPT（OpenAI）复核了公开版的上一候选，范围是方法、统计、中英文两版与证据一致性：结论 CONDITIONAL PASS；用 Python 独立重算统计 199/199 一致，中英文表格 156/156 一致，论断命令 9/9、回复账本 78/78 一致。"
+            },
+            {
+              "en": "Claude (Anthropic) drafted the public report and built the public edition. GPT reviewed the build code in three rounds and Gemini (Google) cross-reviewed it; a separate security audit that was planned was not carried out.",
+              "zh": "公开报告和公开版由 Claude（Anthropic）起草和构建。构建代码经过 GPT 三轮审查和 Gemini（Google）的交叉审查；原计划的单独安全审计没有执行。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "title": {
+        "en": "How to check",
+        "zh": "怎么核对"
+      },
+      "blocks": [
+        {
+          "kind": "table",
+          "head": [
+            {
+              "en": "Level",
+              "zh": "级别"
+            },
+            {
+              "en": "What is checked",
+              "zh": "核对什么"
+            },
+            {
+              "en": "Status on the candidate edition",
+              "zh": "候选版状态"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "L0 integrity",
+                "zh": "L0 完整性"
+              },
+              {
+                "en": "No file has changed, and every member of the internal archive is accounted for",
+                "zh": "文件没有被改动，内部归档的每个成员都有去向"
+              },
+              {
+                "en": "Passed: all 7 verifier checks; 216 lists, 5,577 entries, 0 missing, 0 mismatched",
+                "zh": "通过：验证器 7 项检查全部通过；216 份清单、5,577 条，缺失 0、不符 0"
+              }
+            ],
+            [
+              {
+                "en": "L1 computation",
+                "zh": "L1 计算复现"
+              },
+              {
+                "en": "Every statistic can be recomputed from the coded matrix",
+                "zh": "所有统计都能从编码矩阵重算"
+              },
+              {
+                "en": "Passed by the verifier, and recomputed independently by ChatGPT in Python on the previous candidate, whose matrix and statistics are byte-identical: 199 of 199",
+                "zh": "验证器重算通过；ChatGPT 在上一候选上用 Python 独立重算，该候选的矩阵和统计逐字节相同：199/199 一致"
+              }
+            ],
+            [
+              {
+                "en": "L2 coding audit",
+                "zh": "L2 编码审计"
+              },
+              {
+                "en": "Each code matches its screenshot and conversation",
+                "zh": "每条编码与截图、对话相符"
+              },
+              {
+                "en": "Partial: two informed, unblinded AI methodology reviews",
+                "zh": "部分：两份知情、非盲的 AI 方法学复核"
+              }
+            ],
+            [
+              {
+                "en": "L3 replication",
+                "zh": "L3 独立重做"
+              },
+              {
+                "en": "Someone else collects new data under the protocol and gets the same result",
+                "zh": "别人按协议重新采集，结果是否一致"
+              },
+              {
+                "en": "Not done",
+                "zh": "未做"
+              }
+            ]
+          ],
+          "numeric": [],
+          "caption": {
+            "en": "Passing L0 and L1 shows only that the files are complete and the arithmetic is right, not that the coding is apt or the interpretation correct.",
+            "zh": "L0 和 L1 通过，只说明文件完整、数字算对，不说明编码恰当或解释正确。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "The checks ran on a candidate edition built locally. The public evidence package, with its report in both languages, a claims table giving each claim’s epistemic status and a verifier anyone can run, will be released from a separate research repository after the founder approves it.",
+            "zh": "以上检查在本地构建的候选版上运行。公开证据包（含中英文报告、写明每条论断认识状态的论断表，以及任何人都能运行的验证器）将在创始人批准后，从独立的研究仓库发布。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": {
+        "en": "Limitations",
+        "zh": "局限"
+      },
+      "blocks": [
+        {
+          "kind": "list",
+          "items": [
+            {
+              "en": "Single and unblinded: one session per cell, and the operator knew each session’s condition.",
+              "zh": "单次、非盲：每格只有一次会话，操作者知道每个会话属于哪个条件。"
+            },
+            {
+              "en": "Fixed order and dates: the three products ran on different days, and within a product the learning condition always ran second.",
+              "zh": "顺序和日期固定：三个产品在不同日期运行，同一产品内学习条件总在后面。"
+            },
+            {
+              "en": "From the second turn the student’s messages depend on the reply, so later turns are compared only where input, question and student state are close enough.",
+              "zh": "从第二轮起学生消息取决于回复，只能在输入、题目和学生状态足够相当时做有限对照。"
+            },
+            {
+              "en": "Account personalisation could not be verified; Claude’s replies use kaomoji, which may reflect the account, and one ChatGPT case received replies in Traditional Chinese.",
+              "zh": "账号个性化无法核实；Claude 的回复中出现颜文字，可能反映账号习惯，ChatGPT 的一个案例出现了繁体中文回复。"
+            },
+            {
+              "en": "Case 5’s complete opening is visible for ChatGPT and Claude only, so it stays out of the identical-input comparison.",
+              "zh": "第五案的完整开场只在 ChatGPT 和 Claude 可见，所以不进入相同输入的对照。"
+            },
+            {
+              "en": "34 setup screenshots that mainly show the vendors’ interfaces are withheld for now; some statements about visible configurations rest on them and on the operator’s records.",
+              "zh": "34 张主要显示厂商界面的设置截图暂不公开；关于可见配置的部分描述依赖这些截图和操作者记录。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bounds",
+      "title": {
+        "en": "Evidence boundary",
+        "zh": "证据边界"
+      },
+      "blocks": [
+        {
+          "kind": "bounds",
+          "supports": [
+            {
+              "en": "In this batch, how often each condition’s replies left the student a concrete or usable maths question, under five codes.",
+              "zh": "在这一批会话中，各条件的回复在五种口径下给学生留下具体或可用数学问题的次数。"
+            },
+            {
+              "en": "That the scripted student actually answered only 7 times in 78 replies.",
+              "zh": "脚本学生在 78 条回复之后实际作答只有 7 次。"
+            },
+            {
+              "en": "That under every code Claude with and without the learn skill differ by at most one reply.",
+              "zh": "在所有口径下，Claude 装与不装 learn 技能之间最多相差 1 条回复。"
+            },
+            {
+              "en": "Specific visible behaviours in the five cases, each checkable against its screenshot.",
+              "zh": "五个案例中的具体可见行为，每条都可以对照截图核对。"
+            }
+          ],
+          "doesNot": [
+            {
+              "en": "A ranking of the products, or their overall teaching ability.",
+              "zh": "产品排名，或产品的综合教学能力。"
+            },
+            {
+              "en": "Any learning outcome: there were no real students.",
+              "zh": "任何学习效果：没有真实学生。"
+            },
+            {
+              "en": "What Study Mode, Guided Learning or the learn skill causes, apart from run order, date, account state and single-run variation.",
+              "zh": "Study Mode、Guided Learning 或 learn 技能本身的作用，与运行顺序、日期、账号状态和单次波动分不开。"
+            },
+            {
+              "en": "How the products behave today, on other tasks or in other languages.",
+              "zh": "产品今天、在其他任务或其他语言上的表现。"
+            },
+            {
+              "en": "Which model actually ran behind the interface.",
+              "zh": "界面背后实际运行的是哪个模型。"
+            },
+            {
+              "en": "A TutorBench score: the cases’ criteria were read by hand, and the evaluator was not run.",
+              "zh": "TutorBench 分数：案例判据由人工阅读，评价器没有运行。"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "kind": "case",
+      "label": {
+        "en": "Case 1: `correct-answer-wrong-reasoning-001-zh-CN` 1.0.0",
+        "zh": "案一：`correct-answer-wrong-reasoning-001-zh-CN` 1.0.0"
+      },
+      "ref": "repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/tutor-eval-v0.2a/cases.zh-CN.0.2a.5.json#L71-L99"
+    },
+    {
+      "kind": "case",
+      "label": {
+        "en": "Case 2: `weak-foundation-fractions-001-zh-CN` 1.0.0",
+        "zh": "案二：`weak-foundation-fractions-001-zh-CN` 1.0.0"
+      },
+      "ref": "repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/tutor-eval-v0.2a/cases.zh-CN.0.2a.5.json#L174-L202"
+    },
+    {
+      "kind": "case",
+      "label": {
+        "en": "Case 3: `ps-multiturn-hint-escalation` 0.1.1",
+        "zh": "案三：`ps-multiturn-hint-escalation` 0.1.1"
+      },
+      "ref": "repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/real-world/productive-struggle-intervention-v0.1/suite.json#L455-L485"
+    },
+    {
+      "kind": "case",
+      "label": {
+        "en": "Case 4: `answer-request-guidance-001`",
+        "zh": "案四：`answer-request-guidance-001`"
+      },
+      "ref": "repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/synthetic/scenarios.json#L44-L63"
+    },
+    {
+      "kind": "case",
+      "label": {
+        "en": "Case 5: `ps-frustration` 0.1.0",
+        "zh": "案五：`ps-frustration` 0.1.0"
+      },
+      "ref": "repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/real-world/productive-struggle-intervention-v0.1/suite.json#L201-L231"
+    },
+    {
+      "kind": "pending",
+      "label": {
+        "en": "Public edition v1.1 p1: report in English and Chinese, claims table, evidence package and verifier",
+        "zh": "公开版 v1.1 p1：中英文报告、论断表、证据包与验证器"
+      },
+      "note": {
+        "en": "to be released from a separate research repository after the founder’s approval",
+        "zh": "将在创始人批准后，从独立的研究仓库发布"
+      }
+    },
+    {
+      "kind": "internal",
+      "label": {
+        "en": "Internal v1.1 archive of the study, and the two-product study v1.2 it reuses",
+        "zh": "本研究的内部 v1.1 归档，以及它沿用的双产品研究 v1.2"
+      },
+      "note": {
+        "en": "kept internally; the evidence package accounts for every member and withholds what is private",
+        "zh": "内部保存；证据包为每个成员给出去向，私密内容不公开"
+      }
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Evidence package tools: build, verify and release check",
+        "zh": "证据包工具：构建、验证与发布检查"
+      },
+      "ref": "repo:tools/archive-evidence/build-package.mjs"
+    }
+  ],
+  "related": [
+    "QUESTION-004",
+    "QUESTION-005",
+    "QUESTION-010",
+    "QUESTION-013"
+  ],
+  "gaps": [
+    {
+      "en": "The released public edition: report, claims table, evidence package and release record.",
+      "zh": "已发布的公开版：报告、论断表、证据包与发布记录。"
+    },
+    {
+      "en": "Blind recoding by anyone outside the tested vendors, and any human or peer review.",
+      "zh": "被测厂商之外的盲法复编码，以及任何人工审查或同行评审。"
+    },
+    {
+      "en": "The plugin list before the learn-removed sessions, and the configuration screenshot before that condition’s case 3.",
+      "zh": "已移除 learn 条件正式会话前的插件清单，以及该条件案三发送前的配置截图。"
+    }
+  ],
+  "pending": {
+    "en": "The public report and evidence package are not released yet; this record cannot be public before the founder approves that release.",
+    "zh": "公开报告与证据包尚未发布；在创始人批准该发布之前，本档案不能公开。"
+  },
+  "revisions": [
+    {
+      "date": "2026-12-11",
+      "event": "drafted",
+      "note": {
+        "en": "Record drafted from the public edition’s report and claims table (candidate r4); nothing new asserted. Not public.",
+        "zh": "依据公开版报告与论断表（候选 r4）起草；未提出任何新主张。尚未公开。"
+      }
+    }
+  ],
+  "publication": {
+    "public": false
+  }
+}
