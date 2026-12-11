@@ -5,3 +5,6 @@
 *.ps1 text !eol
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# Archive evidence packages are published byte for byte: their SHA-256 lists bind the exact bytes.
+archive/evidence/** -text
