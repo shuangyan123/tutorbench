@@ -1438,3 +1438,20 @@ test("GEMINI-07: an undisclosed archive's name stays out, private logs give rule
   assert.deepEqual(imageSize(filled), { width: 1, height: 1 });
   assert.deepEqual(imageSize(restartJpeg), { width: 32, height: 16 });
 });
+
+test("GEMINI-R-01: a study without its own verification/verify.mjs fails the layout check, even when the verifier runs from outside without --expect", async () => {
+  const s = await setUp(internalArchive());
+  try {
+    await build(s);
+    await rm(join(s.pkg, "verification/verify.mjs"));
+    await rewriteSums(s.pkg);
+    const outside = join(s.dir, "trusted", "verify.mjs");
+    await mkdir(dirname(outside));
+    await writeFile(outside, trustedVerifier);
+    const out = await failure(run(process.execPath, [outside, "--study", s.pkg]));
+    assert.match(out, /FAIL {2}layout/u);
+    assert.match(out, /verification\/verify\.mjs is missing/u);
+  } finally {
+    await cleanUp(s);
+  }
+});

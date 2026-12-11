@@ -950,7 +950,8 @@ function main() {
 
   // 1. layout and settings
   const settings = publicConfigProblems(config);
-  if (files.includes("verification/verify.mjs") && !read("verification/verify.mjs").equals(running)) settings.push(`verification/verify.mjs is not the verifier running this check (its SHA-256 is ${sha256(read("verification/verify.mjs"))}, this verifier's ${sha256(running)})`);
+  if (!files.includes("verification/verify.mjs")) settings.push("verification/verify.mjs is missing: the study must carry the verifier its release names");
+  else if (!read("verification/verify.mjs").equals(running)) settings.push(`verification/verify.mjs is not the verifier running this check (its SHA-256 is ${sha256(read("verification/verify.mjs"))}, this verifier's ${sha256(running)})`);
   const extra = mapping ? unexpectedFiles(files, mapping, Array.isArray(config.authored) ? config.authored : []) : [];
   say(!mappingError && extra.length === 0 && links.length === 0 && settings.length === 0, `layout: ${files.length} files, each written by the build, published from MAPPING.csv or named as hand-written; verification.json holds only fields the public settings know, and verification/verify.mjs is the verifier running${extra.length ? `; not accounted for: ${extra.join(", ")}` : ""}${links.length ? `; symbolic links: ${links.join(", ")}` : ""}${mappingError ? `; ${mappingError}` : ""}${settings.length ? `\n      ${settings.slice(0, 20).join("\n      ")}` : ""}`);
 
