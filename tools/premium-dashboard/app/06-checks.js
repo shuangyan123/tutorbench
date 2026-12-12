@@ -1,0 +1,292 @@
+// Observatory, part 6 of 10: Run checks (judge disagreement, agreement, batches, calls) and the review pack.
+// index.html loads app/01 to app/10 in order as classic scripts (file:// pages cannot load modules).
+// Their top-level names share the page's global scope, as they did inside the single app.js.
+"use strict";
+/* global $, M, allNotes, clsOf, code, covText, el, h3, hint, kappaText, latText, openRun, pct0, saveZip, shortHash,
+  st, sumText, t, usd, usdDiff, usdFine, whenShort */
+/* exported renderOps */
+
+// ---------- Run checks ----------
+function renderOps(vs) {
+  const box = $("ops");
+  box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "ops-title", text: t("opsTitle") }))));
+  const sum = M.disagreementSummary(vs.filter(v => v.state !== "other_version"));
+  const invalid = {};
+  for (const v of vs) for (const j of v.judgeErrors) invalid[j.judgeId] = (invalid[j.judgeId] || 0) + 1;
+  const judges = [...new Set([...Object.keys(sum.byJudge), ...Object.keys(invalid)])].sort();
+  const items = Object.entries(sum.byItem).sort((a, b) => b[1] - a[1]);
+  const maxMin = Math.max(0, ...judges.map(j => (sum.byJudge[j] || {}).minority || 0));
+  // A count column like its neighbours: the number stands right under its heading; the bar beside it is drawn only
+  // when some judge has a minority vote at all.
+  const bar = (n, max) => el("div", { class: "barcell end" }, max > 0 ? el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + Math.round(100 * n / max) + "%" })) : null, el("span", { class: "num", text: String(n) }));
+  const left = el("div", { class: "block" }, el("h3", { text: t("judgesTitle") }),
+    el("p", { class: "small muted", text: t("judgesSummary", { n: sum.total, runs: sum.runsWith }) }),
+    judges.length ? el("div", { class: "scroll-x" }, el("table", null,
+      el("thead", null, el("tr", null, el("th", { text: t("judge") }), el("th", { class: "num", text: t("minority") }), el("th", { class: "num", text: t("ties") }), el("th", { class: "num", text: t("invalidOutputs") }))),
+      el("tbody", null, judges.map(j => el("tr", null, el("td", { class: "mono", text: j }),
+        el("td", { class: "num" }, bar((sum.byJudge[j] || {}).minority || 0, maxMin)), el("td", { class: "num", text: (sum.byJudge[j] || {}).tie || 0 }),
+        el("td", { class: "num" + (invalid[j] ? " stopped" : ""), text: invalid[j] || 0 })))))) : null,
+    items.length ? el("p", { class: "small muted", text: t("topItems", { list: items.slice(0, 4).map(([k, n]) => code(k) + " " + n).join(" · ") }) }) : null);
+  const rows = st.dataset.batches.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const runCost = vs.reduce((n, v) => n + (M.costs(v.record).run || 0), 0);
+  const reCost = vs.reduce((n, v) => n + M.costs(v.record).rescoring.reduce((m, x) => m + (x.usd || 0), 0), 0);
+  const right = el("div", { class: "block" }, el("h3", { text: t("batchesTitle") }),
+    el("p", { class: "small muted", text: t("costLine", { cost: usd(runCost + reCost), re: usd(reCost) }) }),
+    el("div", { class: "scroll-x" }, el("table", null,
+      el("thead", null, el("tr", null, [t("batch"), t("status"), t("progress")].map(h => el("th", { text: h })))),
+      el("tbody", null, rows.map(raw => {
+        const b = M.batchInfo(raw);
+        const stopped = b.status && b.status !== "complete" && b.status !== "running";
+        // Spend is the runner's price-table estimate; an invoice, when reconciled, is shown beside it.
+        const money = [whenShort(b.createdAt), usd(b.spentUsd) + " / " + usd(b.budgetUsd), b.hardCapUsd != null ? t("hardCap", { v: usd(b.hardCapUsd) }) : null].filter(Boolean).join(" · ");
+        return el("tr", null, el("td", null,
+          el("div", null, el("span", { class: "mono", text: b.batchId }), M.isCalibrationKind(b.kind) ? el("span", { class: "tag cls-" + clsOf(raw), style: "margin-left:8px", text: t("cls_" + clsOf(raw)) }) : null),
+          el("div", { class: "small faint", text: money }),
+          b.tutorSetups.map(x => el("div", { class: "small faint", "data-tip": x.prompt && x.prompt.hash ? x.prompt.hash : null,
+            text: x.tutor + ": " + [x.prompt ? (x.prompt.id + " " + x.prompt.version + (x.prompt.hash ? " · " + shortHash(x.prompt.hash) : "")) : null,
+              x.params ? Object.entries(x.params).map(([k, v]) => k + "=" + v).join(", ") : null].filter(Boolean).join(" · ") })),
+          b.hardCapReached ? el("div", { class: "small stopped", text: "✕ " + t("hardCapReached") }) : null,
+          b.alsoStopped ? el("div", { class: "small stopped", text: "✕ " + t("alsoStopped", { r: code(b.alsoStopped) }) }) : null,
+          b.topUps.map(x => el("div", { class: "small faint", text: t("topUp", { from: usd(x.from), to: usd(x.to) }) })),
+          b.reconciled.map(x => el("div", { class: "small faint", "data-tip": x.reason || null, text: t("reconciled", { p: x.provider, a: usd(x.actualUsd), e: usd(x.estimatedUsd), d: usdDiff(x.diffUsd) }) }))),
+          el("td", { class: (stopped ? "stopped" : "muted"), text: (stopped ? "✕ " : "") + code(b.status) }),
+          el("td", null, el("div", { class: "barcell" }, el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + (b.planned ? Math.min(100, Math.round(100 * b.done / b.planned)) : 0) + "%" })),
+            el("span", { class: "num", text: b.done + " / " + (b.planned ?? "?") })),
+            b.superseded ? el("div", { class: "small faint", text: t("supersededRuns", { n: b.superseded }) }) : null));
+      })))));
+  box.append(el("div", { class: "cols" }, left, right));
+  box.append(judgeAgreementBlock(M.judgeAgreement(vs)));
+  // The calls of each batch in view: who answered, fingerprints, cache, transport errors and recoveries.
+  const inView = rows.filter(b => st.f.batch === "all" || b.batchId === st.f.batch);
+  if (inView.length) box.append(el("div", { class: "block calls-block" }, el("h3", { text: t("callsTitle") }),
+    inView.map((b, i) => batchCalls(b, st.callsOpen ? b.batchId === st.callsOpen : i === 0))));
+}
+
+// Each pair of judges, item by item: Cohen's kappa for the verdict and the five checks, Spearman's rho for the help level,
+// each with its plain agreement and count. Pairs that never scored the same conversation are left out.
+function judgeAgreementBlock(ja) {
+  const block = el("div", { class: "block agree-block" }, h3(t("jaTitle"), t("jaNote")));
+  const pairs = ja.pairs.filter(p => p.runs);
+  if (!pairs.length) { block.append(el("p", { class: "empty-note", text: t("jaNone") })); return block; }
+  const label = k => (k === "verdict" ? t("agree_verdict") : code(k));
+  const cell = (p, k) => {
+    const x = p.items[k], name = p.a + " · " + p.b + " · " + label(k);
+    if (!x.n) return el("td", { class: "ja", "data-col": label(k) }, el("span", { class: "ja-v faint", text: "—" }));
+    const rho = k === "helpLevel", v = rho ? x.rho : x.kappa;
+    const tip = rho ? t("jaRhoTip", { p: name, r: kappaText(x.rho), a: x.agree, n: x.n, o: pct0(x.observed) })
+      : t("jaKappaTip", { p: name, k: x.kappa == null ? t("agreeKappaNull") : kappaText(x.kappa), a: x.agree, n: x.n, o: pct0(x.observed), c: pct0(x.chance) });
+    return el("td", { class: "ja" + (v != null && v < 0.4 ? " weak" : ""), "data-col": label(k), "data-tip": tip, tabindex: "0", "aria-label": tip },
+      el("span", { class: "ja-v" + (v == null ? " na" : ""), text: v == null ? t("agreeKappaNull") : (rho ? "ρ " : "") + kappaText(v) }),
+      el("span", { class: "ja-s", text: pct0(x.observed) + " · " + x.n }));
+  };
+  block.append(el("div", { class: "scroll-x" }, el("table", { class: "ja-table" },
+    el("thead", null, el("tr", null, el("th", { text: t("jaPair") }), el("th", { class: "num", text: t("jaRuns") }), ja.items.map(k => el("th", { class: "num", text: label(k) })))),
+    el("tbody", null, pairs.map(p => el("tr", null, el("th", { scope: "row", class: "mono", text: p.a + " · " + p.b }), el("td", { class: "num", "data-col": t("jaRuns"), text: String(p.runs) }),
+      ja.items.map(k => cell(p, k))))))));
+  return block;
+}
+
+// ---------- Run checks: calls of each batch (record schema v4 and v5) ----------
+const fmtInt = n => (n == null ? "—" : Number(n).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB"));
+const pct1 = x => (x == null ? "—" : (x * 100).toFixed(1) + "%");
+const shortRun = id => String(id).replace(/^run-/u, "").slice(0, 8);
+const fpText = v => (v === undefined ? t("notRecorded") : v === null ? t("fpNull") : v);
+const runButton = id => el("button", { type: "button", class: "btn-quiet mono run-link", onclick: () => openRun(id), "data-tip": id }, shortRun(id));
+const smallTable = (head, rows, cls) => el("div", { class: "scroll-x" }, el("table", { class: "mini" + (cls ? " " + cls : "") },
+  head ? el("thead", null, el("tr", null, head.map(h => el("th", { class: h.num ? "num" : null, text: h.text || h })))) : null, el("tbody", null, rows)));
+function batchCalls(raw, open) {
+  const d = st.dataset, recs = d.runs.filter(r => r.batchId === raw.batchId);
+  const h = M.batchHistory(raw), id = M.identityOf(raw, recs, d.supersededBy), cache = M.cacheOf(raw, recs), tr = M.transportOf(recs, d.supersededBy);
+  const restarts = recs.filter(r => r.restartOf).length;
+  const status = [t("nowStatus", { s: code(h.status) }), h.earlierStop ? t("earlierStop", { s: code(h.earlierStop), n: restarts }) : null,
+    ...h.topUps.map(x => t("topUp", { from: usd(x.from), to: usd(x.to) }))].filter(Boolean).join(" · ");
+  const box = el("details", { class: "bcalls", id: "calls-" + raw.batchId, open: open || null },
+    el("summary", null, el("span", { class: "mono", text: raw.batchId }), M.isCalibrationKind(raw.kind) ? el("span", { class: "tag cls-" + clsOf(raw), text: t("cls_" + clsOf(raw)) }) : null,
+      el("span", { class: "small muted", text: status })));
+
+  // Who answered.
+  const idRows = id.roles.map(g => el("tr", null, el("td", { text: t("role_" + g.role) }),
+    el("td", { class: "mono small", text: g.requested.join(", ") || "—" }),
+    el("td", { class: "mono small", text: g.unrecorded === g.calls ? t("notRecordedV4") : [g.returned.join(", "), g.returnedNull ? t("returnedNull", { n: g.returnedNull }) : null].filter(Boolean).join(" · ") || "—" }),
+    el("td", { class: "small muted", text: g.first ? whenShort(g.first) + (g.last && g.last !== g.first ? " – " + whenShort(g.last) : "") : "—" })));
+  const si = id.servingIdentity;
+  const ev = id.evidence;
+  const idBlock = el("div", { class: "block" }, el("h4", { text: t("identityTitle") }),
+    el("p", { class: "small" }, t("servingIdentity", { r: t("role_" + id.target) }) + " ", hint(el("strong", { text: si ? code(si) : t("notRecorded") }), si === "alias" ? t("aliasNote") : null),
+      id.configured && id.configured !== si ? el("span", { class: "muted", text: " · " + t("configured", { v: code(id.configured) }) }) : null),
+    ev ? el("p", { class: "small muted" }, t("identityEvidence") + " ", ev.url ? el("span", { class: "mono", text: ev.url }) : null, ev.retrievedAt ? " · " + ev.retrievedAt : null, ev.quote ? el("q", { text: ev.quote }) : null) : null,
+    idRows.length ? smallTable([t("role"), t("requestedModel"), t("returnedModel"), t("calledAt")], idRows) : null);
+
+  // Fingerprints of the observed role (the student in calibration, the tutor in evaluation).
+  const target = id.roles.find(g => g.role === id.target);
+  const fpBlock = el("div", { class: "block" }, el("h4", { text: t("fingerprintTitle", { r: t("role_" + id.target) }) }),
+    !target ? el("p", { class: "small muted", text: t("none") }) :
+      smallTable([t("fingerprint"), { text: t("conversations"), num: true }, { text: t("adopted"), num: true }, { text: t("supersededCol"), num: true }],
+        target.fingerprints.map(f => el("tr", null, el("td", { class: "mono small", text: fpText(f.value) }), el("td", { class: "num", text: f.conversations }),
+          el("td", { class: "num", text: f.adopted }), el("td", { class: "num", text: f.superseded })))),
+    id.multipleFingerprints ? el("p", { class: "small stopped", text: t("multipleFingerprints") }) : null);
+
+  // Cache: the observed calls with their denominator, and the batch's own summary as written.
+  const scripted = cache.models.filter(m => m.observed === 0 && m.unknown === 0 && m.noInput > 0);
+  const cRows = cache.models.filter(m => !scripted.includes(m)).map(m => el("tr", null, el("td", { class: "mono small", text: m.model }),
+    el("td", { class: "num", text: m.calls === m.unrecorded ? t("notRecorded") : m.observed + " / " + m.calls }),
+    el("td", { class: "num", text: m.observed ? fmtInt(m.hitTokens) : "—" }), el("td", { class: "num", text: m.observed ? fmtInt(m.missTokens) : "—" }),
+    el("td", { class: "num", text: pct1(m.hitRate) }),
+    el("td", { class: "num small", "data-tip": t("batchCacheTip"), text: !m.batch ? "—" : m.batch.hitRate != null ? pct1(m.batch.hitRate) : t("unknownWhole") })));
+  const cacheBlock = el("div", { class: "block" }, el("h4", { text: t("cacheTitle") }),
+    !cache.recorded ? el("p", { class: "small muted", text: t("cacheNotRecorded") }) :
+      smallTable([t("model"), { text: t("observed"), num: true }, { text: t("hitTokens"), num: true }, { text: t("missTokens"), num: true }, { text: t("hitRateObserved"), num: true }, { text: t("batchSummary"), num: true }], cRows),
+    scripted.length ? el("p", { class: "small faint", text: t("scriptedNoInput", { m: scripted.map(m => m.model).join(", ") }) }) : null);
+
+  // Transport errors and retries, with what became of the conversation.
+  const tRows = tr.map(x => el("tr", null, el("td", null, runButton(x.runId)), el("td", { class: "num", text: "#" + x.n }), el("td", { text: t("role_" + x.role) }),
+    el("td", { class: x.error ? "stopped" : "muted", text: x.error ? code(x.error) : t("retryOk") }),
+    el("td", { class: "num small", text: x.retry ? (x.retryDelayMs / 1000).toFixed(1) + " s" : "—" }),
+    el("td", { class: "num small", text: x.costEstimated ? t("atReservation", { v: usd(x.usd) }) : usd(x.usd) }),
+    el("td", { class: "small" }, x.replacedBy ? [t("replacedBy") + " ", runButton(x.replacedBy)] : code(x.status === "unscored" ? x.endReason : x.status))));
+  const trBlock = el("div", { class: "block" }, el("h4", { text: t("transportTitle") }),
+    tr.length ? smallTable([t("conversation"), { text: t("call"), num: true }, t("role"), t("error"), { text: t("retryWait"), num: true }, { text: t("charged"), num: true }, t("then")], tRows)
+      : el("p", { class: "small muted", text: t("noTransport") }));
+
+  // What the observed role's calls used (the student in calibration, the tutor in evaluation); "not measured" is never 0.
+  const u = M.usageOf(recs, id.target);
+  const uKv = (k, v, tip) => el("tr", null, el("th", { scope: "row", class: "small", text: k }), el("td", { class: "num", text: v, "data-tip": tip || null }));
+  const useBlock = el("div", { class: "block" }, el("h4", { text: t("u_tutorTitle", { r: t("role_" + id.target) }) }),
+    !u.calls ? el("p", { class: "small muted", text: t("none") }) : smallTable(null, [uKv(t("u_calls"), String(u.calls)),
+      uKv(t("cu_output"), sumText(u.output), covText(u.output, u.calls)), uKv(t("cu_reasoning"), sumText(u.reasoning), covText(u.reasoning, u.calls)),
+      uKv(t("cu_visible"), sumText(u.visible), covText(u.visible, u.calls)), uKv(t("cu_truncated"), u.truncated.known ? String(u.truncated.total) : t("notMeasured"), covText(u.truncated, u.calls)),
+      uKv(t("cu_usd"), usdFine(u.usd.total), covText(u.usd, u.calls)), uKv(t("cu_latency"), latText(u.latency.median), covText(u.latency, u.calls)), uKv(t("cu_p90"), latText(u.latency.p90))], "usage-table"));
+  box.append(el("div", { class: "bcalls-body" }, idBlock, fpBlock, cacheBlock, trBlock, useBlock,
+    el("div", { class: "bcalls-foot" }, el("button", { type: "button", class: "btn-quiet", "data-tip": t("exportNote"), onclick: () => exportPack(raw.batchId) }, t("exportPack") + " ↓"))));
+  return box;
+}
+
+// ---------- review pack ----------
+// Builds a .zip in this tab from the files already opened: the batch's records (superseded ones too), its batch file,
+// report, expectations, content review, gate or final outputs, probe file and index lines, byte for byte, plus derived
+// tables (one row per record, per review item and per student message), a manifest an agent can read first, a README
+// and SHA-256 sums. Nothing is uploaded and nothing is re-run.
+async function exportPack(batchId) {
+  const d = st.dataset, P = globalThis.PremiumReviewPack;
+  if (!d || !P) return;
+  const src = st.files, synthetic = !src;
+  const folder = "review-pack-" + batchId + "/";
+  const files = [], notes = [];
+  const raw = async (s, value) => (s ? new Uint8Array(await s.file.arrayBuffer()) : JSON.stringify(value) + "\n");
+  const add = (path, data, role, extra) => files.push({ path, data, role, ...(extra || {}) });
+  const base = p => p.split("/").pop();
+  const recs = d.runs.filter(r => r.batchId === batchId);
+  const sup = d.supersededBy || {};
+  for (const r of recs) add("records/" + r.runId + ".json", await raw(src && src.records.get(r.runId), r), "record", { runId: r.runId, adopted: !sup[r.runId] });
+  const batch = d.batches.find(b => b.batchId === batchId);
+  if (batch) add("batches/" + batchId + ".json", await raw(src && src.batches.get(batchId), batch), "batch");
+  const report = d.reports.get(batchId);
+  if (report) add("calibration-report-" + batchId + ".json", await raw(src && src.reports.get(batchId), report), "checker-report");
+  const c = M.calibrationOf(d, batchId), L = M.packLayers(d, batchId);
+  if (c.expectations) {
+    const s = src && src.expectations.find(x => x.value === c.expectations);
+    add(s ? base(s.path) : "expectations.json", await raw(s, c.expectations), "expectations");
+  }
+  // The content review and every gate or final output that names this batch, as the reviewer and the checker wrote them.
+  const review = d.reviews.get(batchId);
+  if (review) add("content-review-" + batchId + ".json", await raw(src && src.reviews.get(batchId), review), "content-review");
+  for (const o of c.final.outputs) {
+    const s = src && src.gates.find(x => x.value === o.gate);
+    add(s ? base(s.path) : "gate-" + o.scope + ".json", await raw(s, o.gate), o.kind === "final" ? "final-output" : "gate-output");
+  }
+  if (c.probeSet) {
+    const s = src && src.probeSets.find(x => x.value === c.probeSet);
+    add(s ? base(s.path) : "probes.json", await raw(s, c.probeSet), "probe-set");
+  }
+  // index.jsonl: only this batch's lines, each line exactly as it was, from every runs folder that was opened.
+  const indexTexts = src ? await Promise.all([...src.indexes.values()].map(x => x.file.text())) : globalThis.PREMIUM_SAMPLE && globalThis.PREMIUM_SAMPLE.index != null ? [globalThis.PREMIUM_SAMPLE.index] : [];
+  const indexText = indexTexts.length ? indexTexts.map(text => (text.match(/[^\n]*\n|[^\n]+$/gu) || [])
+    // Each line keeps its own line end. (No look-behind here: older Safari lacks it.)
+    .filter(line => { try { return JSON.parse(line).batchId === batchId; } catch { return false; } }).join("")).join("") : null;
+  if (indexText != null) add("index.jsonl", indexText, "index");
+  const exportedAt = new Date().toISOString();
+  const reviewRows = M.reviewItemRows(d, batchId), messageRows = M.messageRows(d, batchId);
+  add("review-index.csv", P.csv(M.REVIEW_COLUMNS, M.reviewIndex(d, batchId)), "derived-table", { rows: recs.length, columns: M.REVIEW_COLUMNS });
+  if (reviewRows.length) add("review-items.csv", P.csv(M.REVIEW_ITEM_COLUMNS, reviewRows), "derived-table", { rows: reviewRows.length, columns: M.REVIEW_ITEM_COLUMNS });
+  add("messages.csv", P.csv(M.MESSAGE_COLUMNS, messageRows), "derived-table", { rows: messageRows.length, columns: M.MESSAGE_COLUMNS });
+  // Notes written in this browser on these records, when there are any. They are a reader's notes, not evidence.
+  const noteRows = M.noteRows(d, batchId, allNotes());
+  if (noteRows.length) add("notes.csv", P.csv(M.NOTE_COLUMNS, noteRows), "reader-notes", { rows: noteRows.length, columns: M.NOTE_COLUMNS });
+  const hasRole = role => files.some(f => f.role === role);
+  const yesNo = (ok, what) => (ok ? "included / 已附" : "not loaded / 未载入") + (what ? " (" + what + ")" : "");
+  const m = L.machine, rv = L.review;
+  const lines = [
+    "TutorBench Observatory · review pack / 复核包",
+    "Batch / 批次: " + batchId + (batch && batch.kind ? " (" + batch.kind + (L.gate ? ", gate " + L.gate : "") + (L.phase ? ", " + L.phase : "") + ")" : ""),
+    "Class / 类别: " + L.class + " / " + { diagnostic: "诊断", calibration: "正式校准", evaluation: "导师评测" }[L.class],
+    "Exported / 导出: " + exportedAt,
+    "Source / 来源: " + (synthetic ? "synthetic sample bundled with the page; JSON re-serialised, NOT original bytes / 合成示例，重新序列化，不是原始字节"
+      : "folder \"" + (st.source.name || "") + "\", original bytes / 打开的文件夹，原始字节"),
+    "",
+    "Read first / 先读: manifest.json (what is here, the three layers, every file with its role and SHA-256 / 包里有什么、三层结论、每个文件的用途和哈希)",
+    "",
+    "Inside / 包里有",
+    "- records/: " + recs.length + " records of this batch, " + recs.filter(r => sup[r.runId]).length + " superseded / 本批全部记录，含被替代的",
+    "- " + [batch ? "batches/" + batchId + ".json" : null, report ? "calibration-report-" + batchId + ".json" : null, indexText != null ? "index.jsonl (this batch's lines, unchanged / 本批的行，原样)" : null].filter(Boolean).join(", "),
+    "- expectations: " + yesNo(hasRole("expectations")),
+    "- content review / 内容复核: " + yesNo(hasRole("content-review"), review ? review.status : null),
+    "- gate or final outputs / 关口或最终结论: " + (c.final.outputs.length ? c.final.outputs.map(o => o.kind + " " + o.scope + " " + o.verdict).join(", ") : "none / 没有"),
+    "- probe file / 探针文件: " + (c.probes ? yesNo(hasRole("probe-set"), (batch && batch.probeSetVersion) || null) : "not a probe batch / 不是探针批次"),
+    "- review-index.csv: one row per record. Checker results are copied from the report; counts come from the records. / 每段一行：检查器结论照抄报告，计数来自记录。",
+    "  observatory_link is where the record opens in the Observatory: add it to the end of the page's address (index.html), then open the same runs folder. / observatory_link 是这段在 Observatory 里的位置：接在页面地址（index.html）后面，再打开同一个 runs 文件夹。",
+    "- notes.csv: " + (noteRows.length ? noteRows.length + " notes written in the exporting browser on these records, each with its message and link. They are a reader's notes, kept in that browser only, and change no result. / 导出这台浏览器里对这些记录记的笔记，每条带消息位置和链接；只是读者笔记，不影响任何结论。" : "not written, no notes on these records in this browser / 这台浏览器里没有这些记录的笔记，没有这张表"),
+    "- review-items.csv: " + (reviewRows.length ? "one row per checker review item, machine label beside the reviewer's decision and the result by the rules / 每个复核项一行：机器标记、复核决定、按规则的结果" : "not written, the report has no review items / 报告没有复核项，没有这张表"),
+    "- messages.csv: one row per student message of every attempt, kept or sent back: raw output, model text and events, injected text, runner and dropped events, final text, and the call's tokens (reasoning and visible), latency, finish reason and truncation / 每条学生消息一行（含退回的）：原始输出、模型原话和事件、注入、runner 加的和丢掉的事件、最终消息，以及这次调用的 Token（推理和可见）、延迟、结束原因和是否截断",
+    "- SHA256SUMS.txt: SHA-256 of every other file here / 包内其余文件的 SHA-256",
+    "",
+    "Simulated student / 模拟学生: " + (L.inference.mixed ? "records do not share one inference setting / 记录的推理配置不统一" : [L.inference.name ? "inference " + L.inference.name : "inference not recorded / 推理配置未记录",
+      L.inference.maxOutputTokens != null ? "maxOutputTokens " + L.inference.maxOutputTokens : null, "temperature " + (L.inference.temperature == null ? "not recorded / 未记录" : L.inference.temperature),
+      "from / 来源 " + L.inference.source].filter(Boolean).join(" · ")),
+    "Student usage / 学生用量: " + L.usage.calls + " calls · output " + (L.usage.outputTokens ?? "not measured") + " (reasoning " + (L.usage.reasoningTokens ?? "not measured") + ", visible " + (L.usage.visibleOutputTokens ?? "not measured")
+      + ") · USD " + (L.usage.usd ?? "not measured") + " estimated · median latency " + (L.usage.latencyMs.median ?? "not measured") + " ms. Null means not measured, never zero. / 未测不是 0。",
+    "",
+    "Three layers, kept apart / 三层分开",
+    "- Machine verdict / 机器判定: " + (m ? m.verdict + (m.reportVerdict !== m.verdict ? " (report verdict / 报告总结论 " + m.reportVerdict + ")" : "") + " · checker " + (m.checkerRevision || "v" + m.checkerVersion)
+      + " · " + m.runsPassing + "/" + m.runs + " runs, " + m.groupsPassing + "/" + m.groups + " groups" : c.cannotCheck ? "CANNOT_CHECK" : "no report loaded / 未载入报告"),
+    "- Content review / 内容复核: " + (L.class === "diagnostic" ? "not required for a diagnostic batch / 诊断批次不需要" : !rv.required && !review ? (report && report.humanReviewPending === true ? "pending (report: humanReviewPending) / 待复核" : "no review items / 没有复核项")
+      : !review ? "no review file loaded / 未载入复核文件" : rv.status + " · " + rv.counts.decided + "/" + rv.counts.items + " decided, " + rv.counts.fails + " failed, " + rv.counts.overrides + " overrides, " + rv.counts.pending + " pending"),
+    "- Final verdict / 最终结论: " + (L.final.refused ? "refused, a final verdict never takes a diagnostic batch / 不适用，最终结论不收诊断批次"
+      : L.final.outputs.length ? L.final.outputs.map(o => o.kind + " " + o.scope + ": " + o.verdict + (o.reviewStatus ? " (review " + o.reviewStatus + ")" : "")).join("; ") : "none loaded; the page never works one out / 未载入，页面不自己算"),
+    "",
+    "Not included / 没有放进来",
+  ];
+  if (L.class === "diagnostic") notes.push("- DIAGNOSTIC: for development only. Do not count these runs toward any gate or final verdict. / 诊断批次只用于开发，不计入任何关口或最终结论。");
+  const ignored = src ? src.ignored : [];
+  if (ignored.length) for (const x of ignored) lines.push("- " + x.path + " (" + x.size + " bytes): in the opened folder, not read by the page / 文件夹里有，页面不读取");
+  else lines.push("- (no other files in the opened folder / 打开的文件夹里没有其他文件)");
+  if (!report && batch && M.isCalibrationKind(batch.kind)) lines.push("- No calibration report was loaded for this batch / 这个批次没有载入校准报告");
+  lines.push(
+    "- Cards, student prompts, the checker, build outputs and launch evidence are not part of a runs folder; attach them separately if the reviewer needs them. / 卡片、学生提示、检查器、编译产物和启动证据不在 runs 文件夹里，需要时另附。",
+    "",
+    "Limits / 限制",
+    ...notes,
+    "- The page does not read the ledger database (.premium.sqlite), re-run the checker or check provider invoices. / 页面不读账本数据库，不重跑检查器，不核对厂商账单。",
+    "- Costs are the runner's price-table estimates unless an invoice was reconciled. / 费用是价格表估算，除非已对账。",
+    "- A SHA-256 sum shows a file has not changed since this export. It is not a signature. / 哈希只说明导出后没变，不是签名。", "");
+  add("README.txt", lines.join("\n"), "readme");
+  // The manifest lists every file above with its role and hash, then the layers as the page read them.
+  const manifest = {
+    schema: "tutorbench.observatory-review-pack", schemaVersion: 1, exportedAt,
+    source: synthetic ? { kind: "synthetic-sample", originalBytes: false } : { kind: "folder", name: st.source.name || null, runsFolders: src.roots, originalBytes: true },
+    ...L,
+    counts: { records: recs.length, adopted: recs.filter(r => !sup[r.runId]).length, superseded: recs.filter(r => sup[r.runId]).length, reviewItems: reviewRows.length, studentMessages: messageRows.length, readerNotes: noteRows.length },
+    files: files.map(f => ({ path: f.path, role: f.role, bytes: P.bytesOf(f.data).length, sha256: P.sha256(P.bytesOf(f.data)),
+      ...(f.runId ? { runId: f.runId, adopted: f.adopted } : {}), ...(f.columns ? { rows: f.rows, columns: f.columns } : {}) })),
+    notRead: ignored.map(x => ({ path: x.path, bytes: x.size })),
+    rules: [
+      "Machine verdict, content review and final verdict are separate layers; the page copies each from its own file and never derives one from another.",
+      "A diagnostic batch needs no content review, and no gate or final verdict may count it.",
+      "An undecided needs_review item counts as fail once the review is complete; auto_fail passes only with an override.",
+      "Usage counts that no call carried are null (not measured), never zero; known gives how many calls carried each.",
+      "notes.csv (role reader-notes), when present, holds notes a reader wrote in the exporting browser. It is not evidence, and no layer reads it.",
+    ],
+  };
+  add("manifest.json", JSON.stringify(manifest, null, 2) + "\n", "manifest");
+  files.push({ path: "SHA256SUMS.txt", data: files.map(f => P.sha256(P.bytesOf(f.data)) + "  " + f.path).join("\n") + "\n" });
+  saveZip(P.zip(files.map(f => ({ path: folder + f.path, data: f.data })), exportedAt), "review-pack-" + batchId + ".zip");
+}

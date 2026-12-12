@@ -1,0 +1,62 @@
+// Observatory, part 10 of 10: Buttons, folder picking, drag and drop, and the first render. Loaded last.
+// index.html loads app/01 to app/10 in order as classic scripts (file:// pages cannot load modules).
+// Their top-level names share the page's global scope, as they did inside the single app.js.
+"use strict";
+/* global $, M, VIEWS, applyHash, closeDrawer, entriesToFiles, initialHash, loadFiles, loadSample, openRun, openRunId,
+  render, resetNav, st, syncHash, tip */
+
+// ---------- wiring ----------
+$("pick-folder").addEventListener("change", e => {
+  const files = [...e.target.files];
+  if (!files.length) return;
+  const name = (files[0].webkitRelativePath || files[0].name).split("/")[0];
+  loadFiles(files, name);
+  e.target.value = "";
+});
+$("load-sample").addEventListener("click", loadSample);
+$("lang-toggle").addEventListener("click", () => {
+  st.lang = st.lang === "zh" ? "en" : "zh";
+  try { localStorage.setItem("premium-dashboard-lang", st.lang); } catch { /* storage unavailable */ }
+  const reopen = !$("drawer").hidden ? openRunId : null;
+  render();
+  if (reopen) openRun(reopen, true);
+});
+$("scrim").addEventListener("click", closeDrawer);
+// A link pasted into the address bar, or the back button: show what it names.
+window.addEventListener("hashchange", () => {
+  if (!st.dataset) {
+    st.pendingHash = initialHash();
+    const v = M.decodeViewState(location.hash).view;
+    if (VIEWS.includes(v)) st.view = v;
+    render();
+    return;
+  }
+  st.pendingHash = null;
+  resetNav();
+  const res = applyHash(location.hash);
+  if (!res.complete && st.source.kind === "sample") st.pendingHash = location.hash;
+  render();
+  if (res.open) openRun(res.open.runId, false, res.open.focus);
+  else if (!$("drawer").hidden) closeDrawer();
+  syncHash();
+});
+// Every click, choice or key can change what is on screen; the address catches up once the handlers have run.
+const queueSync = () => setTimeout(syncHash, 0);
+for (const type of ["click", "change", "keydown"]) document.addEventListener(type, queueSync);
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!tip.hidden) { tip.hidden = true; return; }
+  if (!$("drawer").hidden) closeDrawer();
+});
+let dragDepth = 0;
+document.addEventListener("dragenter", e => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { dragDepth++; $("drop").hidden = false; } });
+document.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $("drop").hidden = true; });
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", async e => {
+  e.preventDefault(); dragDepth = 0; $("drop").hidden = true;
+  const items = [...(e.dataTransfer.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (items.length) { const files = await entriesToFiles(items); loadFiles(files, items[0].name); }
+  else if (e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files], e.dataTransfer.files[0].name);
+});
+
+if (globalThis.PREMIUM_SAMPLE) loadSample(); else render();

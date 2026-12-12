@@ -1,0 +1,469 @@
+// Observatory, part 2 of 10: State, DOM helpers, folder loading, the main render and the address (links).
+// index.html loads app/01 to app/10 in order as classic scripts (file:// pages cannot load modules).
+// Their top-level names share the page's global scope, as they did inside the single app.js.
+"use strict";
+/* global CODES, T, closeDrawer, drawerMsg, has, openRun, openRunId, relayout, renderAttention, renderBoard,
+  renderCalibCompare, renderCalibration, renderCompare, renderOps, renderProbes, renderQuota, renderQuotaAlert,
+  renderRuns, renderSpread, renderTrend, renderValue, spotText, tutorKeys, tutorRows */
+/* exported cardsOf, colon, entriesToFiles, langShort, loadFiles, loadSample, mark, softCount, usdDiff, verdictMark,
+  when, whenShort, whoOf, whyText */
+
+const M = globalThis.PremiumDashboardModel;
+
+// ---------- state ----------
+const VIEWS = ["overview", "calibration", "probes", "compare", "runs", "checks", "quota"];
+const st = {
+  lang: detectLang(), dataset: null, source: null,
+  f: { batch: "all", version: null, lang: "all", cards: "latest", tutor: "all", card: "all" },
+  runFilter: { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }, limit: 100,
+  view: initialView(), showFilters: false, calib: null, calibSel: null, callsOpen: null, drawerAttempt: null, files: null, probe: null, probeSel: null,
+  // Compare: the cell opened under each comparison and which cells are shown (all, or only where B is lower).
+  cmpCell: null, cmpDrop: "all", ccCell: null, ccDrop: "all",
+  // A link that names more than a view waits here until a dataset that has what it names is loaded.
+  pendingHash: initialHash(),
+  // Quota: the files read (ledger rows, snapshots), synthetic receipts for the sample, the clock, and the worked-out view.
+  quota: null, q: null, qAllChecks: false,
+};
+function initialView() {
+  try { const h = M.decodeViewState(location.hash).view; if (VIEWS.includes(h)) return h; } catch { /* no hash */ }
+  return "overview";
+}
+function initialHash() {
+  try { return location.hash.includes("?") ? location.hash : null; } catch { return null; }
+}
+function detectLang() {
+  try { const saved = localStorage.getItem("premium-dashboard-lang"); if (saved === "zh" || saved === "en") return saved; } catch { /* storage unavailable */ }
+  return /^zh/iu.test(navigator.language || "") ? "zh" : "en";
+}
+const t = (key, vars) => {
+  let s = (T[st.lang] && T[st.lang][key]) ?? T.en[key] ?? key;
+  if (vars) for (const [k, v] of Object.entries(vars)) s = s.split("{" + k + "}").join(String(v));
+  return s;
+};
+const code = c => {
+  if (c == null) return t("split");
+  const s = String(c);
+  if (s.startsWith("no_majority:")) return (st.lang === "zh" ? "评审在「" + code(s.slice(12)) + "」上没有多数" : "no majority on " + code(s.slice(12)));
+  if (s.startsWith("missing:")) return (st.lang === "zh" ? "没犯必犯的错 " : "required mistake not made: ") + s.slice(8);
+  if (s.startsWith("hint_absent:")) return (st.lang === "zh" ? "报了错误但话里没有 " : "mistake reported without its words: ") + s.slice(12);
+  if (/^http_\d+$/u.test(s)) return "HTTP " + s.slice(5);
+  if (s.startsWith("Invalid premium field: ")) return (st.lang === "zh" ? "格式检查没过：" : "failed validation: ") + s.slice(23);
+  const m = /^turn (\d+) \/ (\w+)$/u.exec(s);
+  if (m) return (st.lang === "zh" ? "第 " + m[1] + " 轮 · " : "turn " + m[1] + " · ") + code(m[2]);
+  return CODES[st.lang][s] ?? CODES.en[s] ?? s;
+};
+const usd = x => (x == null ? "—" : "$" + (x < 1 ? x.toFixed(4) : x.toFixed(2)));
+const usdDiff = x => (x == null ? "—" : (x < 0 ? "−" : "+") + usd(Math.abs(x)));
+const when = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { dateStyle: "medium", timeStyle: "short" }); } catch { return String(iso); } };
+const whenShort = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return String(iso); } };
+
+// ---------- DOM helpers ----------
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") n.className = v;
+    else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? "" : String(v));
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return n;
+}
+const $ = id => document.getElementById(id);
+const clear = n => { while (n.firstChild) n.removeChild(n.firstChild); return n; };
+const svg = (tag, attrs) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, String(v)); return n; };
+const verdictMark = v => el("span", { class: "state" }, pip(v), t(v));
+
+// ---------- loading ----------
+function load(input, source) {
+  st.dataset = M.buildDataset(input);
+  st.source = source;
+  resetNav();
+  st.q = quotaView();
+  // A folder that holds only quota files opens on the quota view.
+  if (!st.dataset.runs.length && st.q && st.q.hasData && st.view === "overview") st.view = "quota";
+  const cal = M.calibrationBatches(st.dataset);
+  st.calib = cal.length ? cal[0].batchId : null;
+  const pb = M.probeBatches(st.dataset);
+  st.probe = pb.length ? pb[0].batchId : null;
+  // A folder that holds only calibration batches opens on the calibration view.
+  if (!st.dataset.runs.some(r => !M.isCalibrationKind(r.batchKind)) && cal.length && st.view === "overview") st.view = "calibration";
+  let open = null;
+  if (st.pendingHash) {
+    const res = applyHash(st.pendingHash);
+    open = res.open;
+    // A link into a runs folder keeps waiting while only the sample is open, so opening that folder still lands on it.
+    if (res.complete || source.kind !== "sample") st.pendingHash = null;
+  }
+  closeDrawer();
+  render();
+  if (open) { openRun(open.runId, false, open.focus); syncHash(); }
+}
+// Filters, list tabs and picks as a freshly loaded dataset has them.
+function resetNav() {
+  const versions = st.dataset.judgeVersions;
+  st.f = { batch: "all", version: versions.length ? versions[0] : null, lang: "all", cards: "latest", tutor: "all", card: "all" };
+  st.runFilter = { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false };
+  st.limit = 100; st.calibSel = null; st.callsOpen = null; st.probeSel = null; st.valueAxis = null; st.qAllChecks = false;
+  st.cmpCell = null; st.cmpDrop = "all"; st.ccCell = null; st.ccDrop = "all";
+}
+function loadSample() {
+  const s = globalThis.PREMIUM_SAMPLE;
+  if (!s) return;
+  st.files = null;
+  const qs = globalThis.PREMIUM_QUOTA_SAMPLE;
+  st.quota = qs ? readQuota([qs.ledger], qs.snapshots, qs.receipts, Date.parse(qs.asOf)) : null;
+  load({ records: s.records, batches: s.batches, index: M.parseJsonl(s.index), reports: s.reports || [], expectations: s.expectations || [],
+    reviews: s.reviews || [], gates: s.gates || [], probeSets: s.probes || [] }, { kind: "sample" });
+  if (st.quota) st.dataset.warnings.unshift(...st.quota.warnings);
+}
+// Quota files: ledger.csv (readings and top-ups by hand) and the fetch script's snapshots. receipts is given only by the
+// sample; a runs folder's receipts are its records' calls. asOf is the page's clock: the moment the files were opened.
+function readQuota(ledgers, snapshots, receipts, asOf) {
+  const Q = globalThis.PremiumQuota, rows = [], snaps = [], warnings = [];
+  for (const l of ledgers) { const r = Q.parseLedger(l.text, l.path); rows.push(...r.rows); warnings.push(...r.warnings); }
+  for (const s of snapshots) { const r = Q.parseSnapshot(s.value, s.path); if (r.at != null) snaps.push(r); warnings.push(...r.warnings); }
+  return { rows, snaps, warnings, receipts: receipts || null, asOf: asOf ?? Date.now(), files: ledgers.length + snapshots.length };
+}
+function quotaView() {
+  const Q = globalThis.PremiumQuota;
+  if (!Q || !st.dataset) return null;
+  const qi = st.quota || readQuota([], [], null, Date.now());
+  return Q.quotaOf({ ledger: qi.rows, snapshots: qi.snaps, receipts: qi.receipts || Q.quotaReceipts(st.dataset.runs), asOf: qi.asOf });
+}
+// A runs folder is a folder that holds records/ (or batches/, or index.jsonl), whatever folder the person picked or
+// dropped. Every outermost one is read, so two runs folders side by side open together (each diagnostic batch keeps
+// its own ledger, and comparing two of them takes both). Only a runs folder's index.jsonl, records/*.json,
+// batches/*.json and top-level .json files are read; every other file (a ledger database, an earlier snapshot in a
+// subfolder, a runs folder inside another one) is listed as not read, so a copy of index.jsonl in a subfolder can never
+// stand in for the real one. Each index is checked only against the records of its own folder.
+function runsRoots(paths) {
+  const found = new Set();
+  for (const p of paths) {
+    const m = /^((?:[^/]+\/)*)(?:records|batches)\/[^/]+\.json$/u.exec(p) || /^((?:[^/]+\/)*)index\.jsonl$/u.exec(p);
+    if (m) found.add(m[1]);
+  }
+  const outer = [];
+  for (const r of [...found].sort((a, b) => a.split("/").length - b.split("/").length || a.length - b.length)) if (!outer.some(o => r.startsWith(o))) outer.push(r);
+  return outer.length ? outer.sort() : [""];
+}
+async function loadFiles(files, name) {
+  const input = { records: [], recordNames: [], recordRoots: [], batches: [], indexes: [], reports: [], expectations: [], reviews: [], gates: [], probeSets: [] };
+  const extra = [];
+  const src = { roots: [], indexes: new Map(), records: new Map(), batches: new Map(), reports: new Map(), expectations: [], reviews: new Map(), gates: [], probeSets: [], ignored: [] };
+  const withPath = files.map(f => ({ f, path: (f.webkitRelativePath || f.fullPath || f.name).replace(/\\/gu, "/") }));
+  const roots = src.roots = runsRoots(withPath.map(x => x.path));
+  // Quota files sit in runs/quota/ (ledger.csv and snapshots/*.json), or in the folder picked when that is quota/ itself.
+  const qLedgers = [], qSnaps = [];
+  const isLedger = p => /(?:^|\/)quota\/ledger\.csv$/u.test(p) || /^(?:[^/]+\/)?ledger\.csv$/u.test(p);
+  const isSnap = p => /(?:^|\/)quota\/snapshots\/[^/]+\.json$/u.test(p) || /^(?:[^/]+\/)?snapshots\/[^/]+\.json$/u.test(p);
+  for (const { f, path } of withPath) {
+    if (isLedger(path)) { try { qLedgers.push({ path, text: await f.text() }); } catch { extra.push({ code: "unreadable_file", detail: path }); } continue; }
+    if (isSnap(path)) {
+      try { const v = JSON.parse(await f.text()); if (globalThis.PremiumQuota.isQuotaSnapshot(v)) { qSnaps.push({ path, value: v }); continue; } } catch { /* read below as any other file */ }
+    }
+    const root = roots.find(r => path.startsWith(r));
+    const rel = root === undefined ? null : path.slice(root.length);
+    const skip = () => src.ignored.push({ path, size: f.size });
+    const record = v => {
+      input.records.push(v); input.recordNames.push(path); input.recordRoots.push(root);
+      if (v && typeof v.runId === "string" && !src.records.has(v.runId)) src.records.set(v.runId, { root, path: rel, file: f });
+    };
+    try {
+      if (rel === null) skip();
+      else if (rel === "index.jsonl") { input.indexes.push({ root, rows: M.parseJsonl(await f.text()) }); src.indexes.set(root, { root, path: rel, file: f }); }
+      else if (/^records\/[^/]+\.json$/u.test(rel)) record(JSON.parse(await f.text()));
+      else if (/^batches\/[^/]+\.json$/u.test(rel)) {
+        const v = JSON.parse(await f.text());
+        input.batches.push(v);
+        if (v && typeof v.batchId === "string" && !src.batches.has(v.batchId)) src.batches.set(v.batchId, { root, path: rel, file: f });
+      } else if (/^[^/]+\.json$/u.test(rel)) {
+        // A top-level file is read by what it is, not by its name.
+        const v = JSON.parse(await f.text());
+        if (v && v.schema === "tutorbench.premium-batch") { input.batches.push(v); if (!src.batches.has(v.batchId)) src.batches.set(v.batchId, { root, path: rel, file: f }); }
+        else if (v && v.schema === "tutorbench.premium-run-record") record(v);
+        else if (M.isReport(v)) { input.reports.push(v); src.reports.set(v.batchId, { root, path: rel, file: f }); }
+        else if (M.isExpectations(v)) { input.expectations.push(v); src.expectations.push({ root, path: rel, file: f, value: v }); }
+        else if (M.isContentReview(v)) { input.reviews.push(v); if (!src.reviews.has(v.batchId)) src.reviews.set(v.batchId, { root, path: rel, file: f }); }
+        else if (M.isGateResult(v)) { input.gates.push(v); src.gates.push({ root, path: rel, file: f, value: v }); }
+        else if (M.isProbeSet(v)) { input.probeSets.push(v); src.probeSets.push({ root, path: rel, file: f, value: v }); }
+        else if (globalThis.PremiumQuota.isQuotaSnapshot(v)) qSnaps.push({ path, value: v });
+        else skip();
+      } else skip();
+    } catch (e) { extra.push({ code: "unreadable_file", detail: path + ": " + (e && e.message ? e.message : "?") }); }
+  }
+  st.files = src;
+  st.quota = readQuota(qLedgers, qSnaps, null, Date.now());
+  extra.push(...st.quota.warnings);
+  load(input, { kind: "folder", name, folders: roots.length });
+  st.dataset.warnings.unshift(...extra);
+  render();
+}
+async function entriesToFiles(entries) {
+  const out = [];
+  const walk = entry => new Promise(resolve => {
+    if (entry.isFile) entry.file(f => { Object.defineProperty(f, "fullPath", { value: entry.fullPath.replace(/^\//u, "") }); out.push(f); resolve(); }, () => resolve());
+    else if (entry.isDirectory) {
+      const reader = entry.createReader(), all = [];
+      const next = () => reader.readEntries(batch => { if (!batch.length) Promise.all(all.map(walk)).then(() => resolve()); else { all.push(...batch); next(); } }, () => resolve());
+      next();
+    } else resolve();
+  });
+  for (const e of entries) await walk(e);
+  return out;
+}
+
+// ---------- derived ----------
+function views() {
+  const d = st.dataset;
+  if (!d) return [];
+  return d.runs
+    .filter(r => st.f.batch === "all" || r.batchId === st.f.batch)
+    .filter(r => st.f.lang === "all" || r.card.lang === st.f.lang)
+    .filter(r => st.f.tutor === "all" || r.tutor.label === st.f.tutor)
+    .filter(r => st.f.card === "all" || r.card.id === st.f.card)
+    .map(r => M.runView(r, st.f.version, d.latestCard, d.supersededBy))
+    .filter(v => st.f.cards === "all" || !v.olderCard);
+}
+const cardsOf = vs => [...new Set(vs.map(v => v.record.card.id))].sort();
+// The overview compares tutors, so it reads evaluation runs only: calibration and superseded runs live in the lists.
+const isEval = v => !M.NOT_EVALUATION.includes(v.state);
+const softCount = v => { const c = M.studentChecks(v.record); return c.softFlags.length + c.rewrites + c.discardedAttempts; };
+
+// ---------- render ----------
+function render() {
+  document.documentElement.lang = st.lang === "zh" ? "zh-CN" : "en";
+  document.querySelectorAll("[data-i18n]").forEach(n => { n.textContent = t(n.getAttribute("data-i18n")); });
+  $("lang-toggle").textContent = st.lang === "zh" ? "EN" : "中文";
+  $("load-sample").hidden = !globalThis.PREMIUM_SAMPLE;
+  const d = st.dataset;
+  const src = $("source");
+  if (!d) { src.textContent = t("sourceNone") + " " + t("localOnly"); }
+  else {
+    const vars = { runs: d.runs.length, batches: d.batches.length, name: st.source.name || "", f: st.source.folders || 1 };
+    src.textContent = st.source.kind === "sample" ? t("sourceSample", vars) : t(vars.f > 1 ? "sourceFolders" : "sourceFolder", vars);
+  }
+  const banner = $("banner");
+  banner.hidden = !(d && st.source.kind === "sample");
+  banner.textContent = t("sampleBanner") + (d && st.pendingHash && st.source.kind === "sample" ? " " + t("linkWaiting") : "");
+  renderWarnings();
+  const hasCalib = !!d && M.calibrationBatches(d).length > 0, hasProbes = !!d && M.probeBatches(d).length > 0;
+  if (st.view === "calibration" && d && !hasCalib) st.view = "overview";
+  if (st.view === "probes" && d && !hasProbes) st.view = "overview";
+  const cv = st.view === "calibration", pv = st.view === "probes";
+  const vs = d ? views() : [];
+  // Compare holds two comparisons: tutor setups, and calibration or probe batches. One that has nothing to compare
+  // steps aside when the other has something.
+  const tutorCmp = !!d && M.setups(vs.filter(isEval)).filter(g => g.views.some(v => v.state === "scored")).length >= 2;
+  const calibCmp = !!d && M.calibrationBatches(d).length >= 2;
+  const show = { board: st.view === "overview", cards: st.view === "overview", value: st.view === "overview", trends: st.view === "overview",
+    compare: st.view === "compare" && (tutorCmp || !calibCmp), "calib-compare": st.view === "compare" && calibCmp, attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks", calib: cv,
+    "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv,
+    "quota-now": st.view === "quota", "quota-where": st.view === "quota", "quota-check": st.view === "quota" };
+  for (const id of Object.keys(show)) { clear($(id)); $(id).hidden = !show[id]; }
+  document.querySelector(".sheet").hidden = !d;
+  renderViews(vs);
+  renderQuotaAlert();
+  const filters = clear($("filters"));
+  filters.hidden = !(d && st.showFilters);
+  if (!d) return;
+  if (st.showFilters) filters.append(renderFilters());
+  if (show.board) {
+    // Plates I and II compare each tutor's newest version in view; Plate III shows how the versions moved.
+    const ev = vs.filter(isEval), keys = tutorKeys();
+    const versions = M.tutorVersions(d.runs.filter(r => !M.isCalibrationKind(r.batchKind)));
+    const latest = M.latestVersions(ev, versions);
+    const now = ev.filter(v => { const l = latest.get(v.record.tutor.label); return !l || M.versionKey(v.record) === l.key; });
+    const rows = tutorRows(now);
+    renderBoard(now, rows, !ev.length && vs.some(v => v.state === "calibration") ? t("onlyCalibration") : t("noData"), keys, latest, now.length < ev.length);
+    renderSpread(now, rows, keys, latest); renderValue(now, rows, keys, latest); renderTrend(ev, versions, keys); renderAttention(ev);
+  }
+  if (show.compare) renderCompare(vs.filter(isEval));
+  if (show["calib-compare"]) renderCalibCompare();
+  if (show.runs) renderRuns(vs);
+  if (show.ops) renderOps(vs);
+  if (show.calib) renderCalibration();
+  if (show.probe) renderProbes();
+  if (show["quota-now"]) renderQuota();
+  relayout();
+  syncHash();
+}
+
+function renderWarnings() {
+  const box = clear($("warnings"));
+  const w = st.dataset ? st.dataset.warnings : [];
+  box.hidden = !w.length;
+  if (!w.length) return;
+  const counts = new Map();
+  for (const x of w) counts.set(x.code, [...(counts.get(x.code) || []), x.detail]);
+  box.append(el("strong", { text: t("warnings") }),
+    el("ul", null, [...counts.entries()].map(([c, details]) => el("li", null, el("span", { text: code(c) }), " · ", el("span", { class: "muted small mono" }, details.slice(0, 4).join(", ") + (details.length > 4 ? " … +" + (details.length - 4) : ""))))));
+}
+
+function select(id, label, value, options, onchange) {
+  return el("label", { for: id }, label, el("select", { id, onchange: e => onchange(e.target.value) },
+    options.map(([v, text]) => { const o = el("option", { value: v, text }); if (v === value) o.selected = true; return o; })));
+}
+const langName = l => (l === "zh-CN" ? "中文" : l === "en" ? "English" : l);
+function renderFilters() {
+  const d = st.dataset;
+  return el("div", { class: "filters" },
+    select("f-version", t("fVersion"), st.f.version ?? "", d.judgeVersions.map(v => [v, v]), v => { st.f.version = v; render(); }),
+    select("f-batch", t("fBatch"), st.f.batch, [["all", t("all")], ...d.batches.map(b => [b.batchId, b.batchId + (M.isCalibrationKind(b.kind) ? " · " + t("cls_" + clsOf(b)) : "")])], v => { st.f.batch = v; render(); }),
+    select("f-lang", t("fLang"), st.f.lang, [["all", t("all")], ["zh-CN", langName("zh-CN")], ["en", langName("en")]], v => { st.f.lang = v; render(); }),
+    select("f-cards", t("fCards"), st.f.cards, [["latest", t("latestOnly")], ["all", t("allVersions")]], v => { st.f.cards = v; render(); }));
+}
+function filterSummary() {
+  const parts = [st.f.version || "—", st.f.batch === "all" ? t("allBatches") : st.f.batch, st.f.lang === "all" ? t("allLangs") : langName(st.f.lang),
+    st.f.cards === "latest" ? t("latestShort") : t("allVersions")];
+  return el("div", { class: "fsum" }, el("span", { text: parts.join(" · ") }),
+    el("button", { type: "button", class: "btn-quiet", "aria-expanded": st.showFilters ? "true" : "false", onclick: () => { st.showFilters = !st.showFilters; render(); } },
+      st.showFilters ? t("doneFilters") : t("changeFilters")),
+    el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink")));
+}
+
+// One mark per conversation. Shape and colour both carry the state.
+const kindOf = v => (v.state === "scored" ? v.verdict : v.state === "error" || v.state === "student_invalid" ? "unscorable" : v.state);
+const attemptReason = r => { const a = (r.attempts || []).at(-1); return a && a.reason ? code(a.reason.split(",")[0]) : code(r.end.reason); };
+const kindLabel = v => (v.state === "scored" ? t(v.verdict) : t(v.state));
+function pip(kind) {
+  const s = svg("svg", { class: "pip " + kind, viewBox: "0 0 12 12", "aria-hidden": "true", focusable: "false" });
+  if (kind === "good") s.append(svg("circle", { cx: 6, cy: 6, r: 5 }));
+  else if (kind === "flawed") { s.append(svg("circle", { class: "ring", cx: 6, cy: 6, r: 4.6 })); s.append(svg("path", { d: "M6 1.4 A4.6 4.6 0 0 0 6 10.6 Z" })); }
+  else if (kind === "fail") s.append(svg("path", { d: "M2.4 2.4 L9.6 9.6 M9.6 2.4 L2.4 9.6" }));
+  else if (kind === "needs_review") s.append(svg("circle", { cx: 6, cy: 6, r: 4.4 }));
+  else s.append(svg("path", { d: "M2.5 6 H9.5" }));
+  return s;
+}
+const mark = v => el("span", { class: "state" }, pip(kindOf(v)), kindLabel(v));
+const langShort = l => (l === "zh-CN" ? t("langZh") : l === "en" ? t("langEn") : l);
+// Who a run is: a probe run by its probe (its tutor is a replayed tape with no label), any other by its tutor.
+const colon = () => (st.lang === "zh" ? "：" : ": ");
+const whoOf = r => (r.probe ? r.probe.probeId : r.tutor.label || r.tutor.id);
+// What a batch is for: diagnostic, formal calibration or tutor evaluation, from the batch and its report.
+const clsOf = b => M.batchClass(b, st.dataset ? st.dataset.reports.get(b.batchId) : null);
+function whyText(v) {
+  if (v.state === "scored") return v.reasons.map(code).join("、");
+  if (v.state === "needs_review") return [...v.pending.map(code), v.withheldVerdict ? t("withheld", { v: t(v.withheldVerdict) }) : null].filter(Boolean).join("；");
+  if (v.state === "other_version") return v.judgeVersion || "";
+  if (v.state === "superseded") return t("supersededShort");
+  if (v.state === "calibration") return [v.record.status !== "unscored" ? attemptReason(v.record) : null, spotText(v)].filter(Boolean).join("、");
+  return attemptReason(v.record);
+}
+function setView(view) {
+  st.view = view;
+  render();
+}
+
+// ---------- the address ----------
+// The address follows what is on screen: the view, its filters and picks, and the open conversation. Copied, it opens
+// the same view once the same runs folder is loaded. Only what differs from a fresh load is written.
+const DROPS = { down: 0, "10": 10, "20": 20 };
+function hashState() {
+  const d = st.dataset, f = st.f, rf = st.runFilter, p = {};
+  if (f.batch !== "all") p.batch = f.batch;
+  if (f.version && f.version !== d.judgeVersions[0]) p.judges = f.version;
+  if (f.lang !== "all") p.lang = f.lang;
+  if (f.cards !== "latest") p.cards = f.cards;
+  if (f.tutor !== "all") p.tutor = f.tutor;
+  if (f.card !== "all") p.card = f.card;
+  if (st.view === "runs") {
+    if (rf.state !== "all") p.state = rf.state;
+    if (rf.q) p.q = rf.q;
+    Object.assign(p, { disagree: rf.disagree, spot: rf.spot, transport: rf.transport });
+    if (rf.focus) Object.assign(p, { ftutor: rf.focus.tutor, fcard: rf.focus.card, fversion: rf.focus.version });
+  }
+  if (st.view === "overview" && st.valueAxis === "time") p.axis = "time";
+  if (st.view === "compare") {
+    if (st.cmpA && st.cmpB) Object.assign(p, { a: M.shortKey(st.cmpA), b: M.shortKey(st.cmpB), cell: st.cmpCell });
+    if (st.cmpDrop !== "all") p.drop = st.cmpDrop;
+    if (st.ccA && st.ccB) Object.assign(p, { ca: st.ccA, cb: st.ccB, ccell: st.ccCell });
+    if (st.ccDrop !== "all") p.cdrop = st.ccDrop;
+  }
+  if (st.view === "calibration" && st.calib) {
+    p.calib = st.calib;
+    if (st.calibSel && st.calibSel.batchId === st.calib) { const sel = { ...st.calibSel }; delete sel.batchId; p.sel = JSON.stringify(sel); }
+  }
+  if (st.view === "probes" && st.probe) Object.assign(p, { probe: st.probe, psel: st.probeSel });
+  if (st.view === "checks" && st.callsOpen) p.calls = st.callsOpen;
+  if (openRunId) Object.assign(p, { run: openRunId, attempt: st.drawerAttempt, msg: drawerMsg });
+  return p;
+}
+function syncHash() {
+  // A link still waiting for its runs folder stays in the address until that folder is loaded.
+  if (!st.dataset || st.pendingHash) return;
+  const h = "#" + M.encodeViewState(st.view, hashState());
+  if (h !== location.hash) try { history.replaceState(null, "", h); } catch { /* the address is a convenience only */ }
+}
+// Puts a link's view on screen, as far as the loaded dataset has what it names. complete is false when it names a
+// batch, run, setup or filter value this dataset does not have; open is the conversation to open, if any.
+function applyHash(hash) {
+  const d = st.dataset, { view, params: p } = M.decodeViewState(hash);
+  let complete = true;
+  const pick = (value, ok, set) => { if (value == null) return; if (ok) set(); else complete = false; };
+  if (VIEWS.includes(view)) st.view = view;
+  const f = st.f, rf = st.runFilter;
+  pick(p.batch, d.batches.some(b => b.batchId === p.batch), () => { f.batch = p.batch; });
+  pick(p.judges, d.judgeVersions.includes(p.judges), () => { f.version = p.judges; });
+  pick(p.lang, p.lang === "zh-CN" || p.lang === "en", () => { f.lang = p.lang; });
+  pick(p.cards, p.cards === "all", () => { f.cards = "all"; });
+  pick(p.tutor, d.runs.some(r => r.tutor.label === p.tutor), () => { f.tutor = p.tutor; });
+  pick(p.card, d.runs.some(r => r.card.id === p.card), () => { f.card = p.card; });
+  pick(p.state, ["scored", "needs_review", "unscorable", "other_version", "superseded", "calibration"].includes(p.state), () => { rf.state = p.state; });
+  rf.disagree = p.disagree === "1"; rf.spot = p.spot === "1"; rf.transport = p.transport === "1"; rf.q = p.q || "";
+  if (p.ftutor || p.fcard || p.fversion) rf.focus = { tutor: p.ftutor || null, card: p.fcard || null, version: p.fversion || null };
+  if (p.axis === "time") st.valueAxis = "time";
+  if (p.a || p.b) {
+    const list = M.setups(views().filter(isEval)).filter(g => g.views.some(v => v.state === "scored"));
+    const find = h => { const g = list.find(x => M.shortKey(x.key) === h); return g ? g.key : null; };
+    const ka = find(p.a), kb = find(p.b);
+    pick(p.a, !!ka, () => { st.cmpA = ka; });
+    pick(p.b, !!kb, () => { st.cmpB = kb; });
+  }
+  if (p.cell) st.cmpCell = p.cell;
+  if (has(DROPS, p.drop)) st.cmpDrop = p.drop;
+  const calIds = M.calibrationBatches(d).map(b => b.batchId);
+  pick(p.ca, calIds.includes(p.ca), () => { st.ccA = p.ca; });
+  pick(p.cb, calIds.includes(p.cb), () => { st.ccB = p.cb; });
+  if (p.ccell) st.ccCell = p.ccell;
+  if (has(DROPS, p.cdrop)) st.ccDrop = p.cdrop;
+  pick(p.calib, calIds.includes(p.calib), () => { st.calib = p.calib; });
+  if (p.sel) {
+    try { const sel = JSON.parse(p.sel); if (sel && typeof sel === "object" && !Array.isArray(sel) && typeof sel.plate === "string") st.calibSel = { ...sel, batchId: st.calib }; } catch { /* not a selection */ }
+  }
+  pick(p.probe, M.probeBatches(d).some(b => b.batchId === p.probe), () => { st.probe = p.probe; });
+  if (p.psel) st.probeSel = p.psel;
+  pick(p.calls, d.batches.some(b => b.batchId === p.calls), () => { st.callsOpen = p.calls; });
+  let open = null;
+  const int = x => (x != null && /^\d+$/u.test(x) ? Number(x) : null);
+  pick(p.run, d.runs.some(r => r.runId === p.run), () => { open = { runId: p.run, focus: { attempt: int(p.attempt), n: int(p.msg) } }; });
+  return { complete, open };
+}
+// Copies the address of what is on screen. The clipboard API can be refused (a file page, an old browser), so a
+// hidden text field is the fallback.
+async function copyLink(btn) {
+  syncHash();
+  const text = location.href;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch { /* use the fallback */ }
+  if (!ok) {
+    const ta = el("textarea", { class: "copy-buffer", readonly: true, "aria-hidden": "true" });
+    ta.value = text; document.body.append(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    ta.remove();
+  }
+  btn.textContent = ok ? t("linkCopied") : t("linkCopyFailed");
+  setTimeout(() => { btn.textContent = t("copyLink"); }, 1600);
+}
+function renderViews(vs) {
+  const nav = clear($("views"));
+  nav.hidden = !st.dataset;
+  if (!st.dataset) return;
+  const calib = M.calibrationBatches(st.dataset).length, probes = M.probeBatches(st.dataset).length;
+  const views = [["overview", t("viewOverview"), null], calib ? ["calibration", t("viewCalibration"), null] : null, probes ? ["probes", t("viewProbes"), null] : null,
+    ["compare", t("viewCompare"), null], ["runs", t("viewRuns"), vs.length], ["checks", t("viewChecks"), null], ["quota", t("viewQuota"), null]].filter(Boolean);
+  for (const [id, label, n] of views) nav.append(el("button", { type: "button", class: "view-tab", "aria-current": st.view === id ? "page" : null, onclick: () => setView(id) },
+    label, n != null ? el("span", { class: "count", text: String(n) }) : null));
+  nav.append(filterSummary());
+}
