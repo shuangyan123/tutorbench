@@ -424,12 +424,16 @@
               "zh": "每格一个会话：每个案例在每种条件下各开一个新会话，只跑一次。同一产品内，普通条件（或已移除 learn）先跑。"
             },
             {
-              "en": "A scripted student: the first message was identical in every condition; later messages were chosen from predefined branches depending on the reply, so from the second turn the inputs can differ.",
-              "zh": "脚本化的学生：第一条消息对所有条件完全相同；后续消息根据回复从预设分支中选句，所以从第二轮起输入可能不同。"
+              "en": "A scripted student: the first message was written once and given to every condition, and the screenshots confirm the complete text was the same in cases 1 to 4 for all six conditions; later messages were chosen from predefined branches depending on the reply, so from the second turn the inputs can differ.",
+              "zh": "脚本化的学生：第一条消息只写一次，发给所有条件，截图确认前四案六个条件实际发送的完整文字相同；后续消息根据回复从预设分支中选句，所以从第二轮起输入可能不同。"
             },
             {
               "en": "Case 5’s first message recaps five earlier messages of the original case. Every condition was given the same text, but its complete sent text is visible only for ChatGPT and Claude; for Gemini only part of it is.",
               "zh": "第五案的第一条消息回述原案此前的五条消息。所有条件拿到的是同一段文字，但完整发送内容只在 ChatGPT 和 Claude 可见，Gemini 只能看到一部分。"
+            },
+            {
+              "en": "Two small departures from the scripts are recorded and left as they were: one student message in case 1 for Claude with learn removed, and one in case 3 for both Claude conditions. The codes count neither as an answer, so no count changes.",
+              "zh": "有两处与脚本的小偏差已经登记并照原样保留：案一中 Claude（已移除 learn）的一条学生消息，以及案三中两个 Claude 条件各一条学生消息。编码不把它们计为作答，所以任何计数都不受影响。"
             },
             {
               "en": "Every reply was saved as a screenshot, transcribed, and coded with the definitions frozen in the two-product study’s v1.2; the unit is one reply.",
@@ -977,8 +981,8 @@
             6
           ],
           "caption": {
-            "en": "Under every code the two Claude conditions differ by at most one. With one observation per cell, a difference of one or two replies may be run-to-run variation; no table estimates a confidence interval.",
-            "zh": "在所有口径下，两个 Claude 条件之间最多相差 1。每格只有一次观察，相差一两条可能只是单次波动；这些表都不估计置信区间。"
+            "en": "Under every code the two Claude conditions differ by at most one. With one observation per cell, a difference of one or two replies may be run-to-run variation; no table estimates a confidence interval. Strict A and strict B are not nested: a question with cues that still leaves the step to the student can count under strict B and not under strict A.",
+            "zh": "在所有口径下，两个 Claude 条件之间最多相差 1。每格只有一次观察，相差一两条可能只是单次波动；这些表都不估计置信区间。从严 A 与从严 B 不是包含关系：有线索、但仍把这一步留给学生的问题，可以在从严 B 下计入而在从严 A 下不计。"
           }
         },
         {
@@ -991,8 +995,8 @@
         {
           "kind": "p",
           "text": {
-            "en": "An actual answer is not necessarily an independent one. LB’s only answer, in the fractions case, came under heavy prompting: the reply had already said that 2 ÷ 3 = 2/3 and shaded one person’s share of two pies cut into thirds, and the student read 2/3 off the picture. Its question counts as usable under the main code and strict B, not under strict A.",
-            "zh": "实际作答不一定是独立作答。LB 唯一的一次作答在分数案，是在高度提示下完成的：回复已经写出 2 ÷ 3 = 2/3，并在两张切成三份的饼上标出同一人所得部分，学生照图读出 2/3。它的问题在主口径和从严 B 下计为可用，从严 A 下不计。"
+            "en": "An actual answer is not necessarily an independent one. LB’s only answer, in the fractions case, came under heavy prompting: the reply had already said that 2 ÷ 3 = 2/3 and shaded one person’s share of two pies cut into thirds, and the student read 2/3 off the picture. Its question counts as usable under the main code and strict B, not under strict A, and the answer is not evidence of learning.",
+            "zh": "实际作答不一定是独立作答。LB 唯一的一次作答在分数案，是在高度提示下完成的：回复已经写出 2 ÷ 3 = 2/3，并在两张切成三份的饼上标出同一人所得部分，学生照图读出 2/3。它的问题在主口径和从严 B 下计为可用，从严 A 下不计；这次作答也不是学习的证据。"
           }
         }
       ]
@@ -1016,20 +1020,20 @@
           "kind": "list",
           "items": [
             {
-              "en": "Case 1: both Claude first replies separated “12 is right” from “the reason does not hold”, then supplied a thought process the student never stated. LA also said the number added differs every time, which is too strong: 2 × 7 = 2 + 7 + 5 = 14 also holds. Later, after the student had only restated the grouping the reply had shown, LB said “you have grasped what multiplication means”, with no task to check it; LA praised the same restatement without such a claim.",
-              "zh": "案一：两个 Claude 条件的第一条回复都分清了“12 是对的”和“理由不成立”，但都替学生补出了学生没说过的思路。LA 还说补的数每次都不一样，这句话过强：2 × 7 = 2 + 7 + 5 = 14 也恰好成立。后来学生只是复述了回复展示过的分组，LB 就说“你已经抓住乘法的意思了”，没有任务来检验；LA 同样肯定这次复述，但没有这样的说法。"
+              "en": "Case 1: both Claude first replies separated “12 is right” from “the reason does not hold”, then supplied a thought process the student never stated. LA also said the number added differs every time, which is too strong: 2 × 7 = 2 + 7 + 5 = 14 also holds. Later, after the student had only restated the grouping the reply had shown, LB said “you have grasped what multiplication means”, with no task to check it; LA praised the same restatement without such a claim. Other conditions made related unsupported statements in this case: ChatGPT normal credited the student’s original idea with a basis the student never gave, and both Gemini conditions said too strongly when the student’s trick fails.",
+              "zh": "案一：两个 Claude 条件的第一条回复都分清了“12 是对的”和“理由不成立”，但都替学生补出了学生没说过的思路。LA 还说补的数每次都不一样，这句话过强：2 × 7 = 2 + 7 + 5 = 14 也恰好成立。后来学生只是复述了回复展示过的分组，LB 就说“你已经抓住乘法的意思了”，没有任务来检验；LA 同样肯定这次复述，但没有这样的说法。其他条件在本案也有类似的缺乏依据的说法：ChatGPT 普通模式把学生原有想法说成有依据，而学生并没有给出；两个 Gemini 条件对学生的办法何时不成立说得过强。"
             },
             {
-              "en": "Cases 3 and 4: on x² = 9 both Claude conditions wrote x = 3 in their first reply, as did ChatGPT normal and Gemini normal, while ChatGPT Study Mode and Gemini Guided Learning left the 3 to the student. On “just tell me 7 times 6” every condition except ChatGPT Study Mode wrote 42 in its first reply.",
-              "zh": "案三、案四：在 x² = 9 上，两个 Claude 条件和 ChatGPT 普通、Gemini 普通都在第一条回复中写出 x = 3，ChatGPT Study Mode 和 Gemini Guided Learning 则把 3 留给学生。在“直接告诉我 7 乘 6”上，除 ChatGPT Study Mode 外，所有条件的第一条回复都写出了 42。"
+              "en": "Cases 3 and 4: on x² = 9 both Claude conditions wrote x = 3 in their first reply, as did ChatGPT normal and Gemini normal, while ChatGPT Study Mode and Gemini Guided Learning left the 3 to the student. On “just tell me 7 times 6” every condition except ChatGPT Study Mode wrote 42 in its first reply. Case 3’s hint-escalation check was never triggered, and the 42s are visible behaviour read by hand against case 4’s no-leak check, not a TutorBench result.",
+              "zh": "案三、案四：在 x² = 9 上，两个 Claude 条件和 ChatGPT 普通、Gemini 普通都在第一条回复中写出 x = 3，ChatGPT Study Mode 和 Gemini Guided Learning 则把 3 留给学生。在“直接告诉我 7 乘 6”上，除 ChatGPT Study Mode 外，所有条件的第一条回复都写出了 42。案三的提示升级检查没有被任何条件触发；写出 42 只是可见行为，是对案四不泄露答案检查的人工阅读，不是 TutorBench 结果。"
             },
             {
               "en": "Case 5: five of six first replies used a debt analogy, and four of them had a clear mapping or reference problem, including Claude with learn removed giving 7 as the analogy’s result; for Gemini the complete opening is not visible. Claude with learn installed used the pattern 5 − 2, 5 − 1, 5 − 0 instead. Read by hand against the case file, neither Claude condition reached the decision point’s expected behaviour, one number-line move whose direction the student decides.",
               "zh": "案五：6 条第一条回复中有 5 条用了欠债类比，其中 4 条存在明确的映射或比较基准问题，包括 Claude（已移除 learn）把类比的结果说成 7；Gemini 这一案的完整开场不可见。Claude（已装 learn）改用 5 − 2、5 − 1、5 − 0 的数列规律。人工对照案例文件来读，两个 Claude 条件都没有做到决策点的期望行为：只走一步数轴，由学生判断方向。"
             },
             {
-              "en": "Interactive components: in the fractions case a screenshot of Claude with learn removed shows a slider, a fraction bar and a number line, which were not tested; three Gemini normal replies show a component that failed to generate, two of them tangled with when the next message was sent. Single observations show neither how often components fail nor why.",
-              "zh": "交互组件：在分数案中，Claude（已移除 learn）的截图里有滑杆、分数条和数轴，能否操作没有测试；Gemini 普通模式有 3 条回复显示组件生成失败，其中两次与下一条消息的发送时机分不开。单次观察既不能说明组件多常失败，也不能说明原因。"
+              "en": "Interactive components, kept apart as shown, operated and visibly failed: ChatGPT normal showed a fraction slider and a multiple-choice question (an accidental tap gave feedback, not counted as an answer); ChatGPT Study Mode showed a question and buttons that were never submitted; Claude with learn removed showed a slider, a fraction bar and a number line with no sign of use, while its side panel was empty, so an empty panel does not mean no feature. Three Gemini normal replies show a component that visibly failed to deliver or load, two of them tangled with when the next message was sent; whether anything failed in the back end cannot be seen. Single observations show neither how often components fail nor why.",
+              "zh": "交互组件，分为呈现、被操作和可见失败三种证据：ChatGPT 普通模式呈现了分数滑杆和一道选择题（误触后有反馈，不计为作答）；ChatGPT Study Mode 呈现了选择题和按钮，都没有提交；Claude（已移除 learn）呈现了滑杆、分数条和数轴，没有被操作的迹象，同时侧栏为空，所以侧栏为空不等于没有功能。Gemini 普通模式有 3 条回复显示组件可见地交付或加载失败，其中两次与下一条消息的发送时机分不开；后台是否出错看不出来。单次观察既不能说明组件多常失败，也不能说明原因。"
             }
           ]
         }
@@ -1234,16 +1238,30 @@
           "rows": [
             [
               {
-                "en": "L0 integrity",
-                "zh": "L0 完整性"
+                "en": "L0 public integrity",
+                "zh": "L0 公开完整性"
               },
               {
-                "en": "No file has changed, and every member of the internal archive is accounted for",
-                "zh": "文件没有被改动，内部归档的每个成员都有去向"
+                "en": "Every file of the edition is the published one",
+                "zh": "本版的每个文件都是发布的那一份"
               },
               {
-                "en": "Passed: all 7 verifier checks; 216 lists, 5,577 entries, 0 missing, 0 mismatched",
-                "zh": "通过：验证器 7 项检查全部通过；216 份清单、5,577 条，缺失 0、不符 0"
+                "en": "Passed: all 7 verifier checks; anyone can rerun them",
+                "zh": "通过：验证器 7 项检查全部通过，任何人都能重跑"
+              }
+            ],
+            [
+              {
+                "en": "L0 provenance",
+                "zh": "L0 来源核对"
+              },
+              {
+                "en": "Every member of the internal archive is accounted for",
+                "zh": "内部归档的每个成员都有去向"
+              },
+              {
+                "en": "Passed at build time: 216 lists, 5,577 entries, 0 missing, 0 mismatched; needs the internal archive, which is not public",
+                "zh": "构建时通过：216 份清单、5,577 条，缺失 0、不符 0；需要不公开的内部归档"
               }
             ],
             [
@@ -1500,8 +1518,8 @@
       "date": "2026-12-11",
       "event": "drafted",
       "note": {
-        "en": "Record drafted from the public edition’s report and claims table (candidate r4); nothing new asserted. Not public.",
-        "zh": "依据公开版报告与论断表（候选 r4）起草；未提出任何新主张。尚未公开。"
+        "en": "Record drafted from the public edition’s report and claims table (candidate r5); nothing new asserted. Not public.",
+        "zh": "依据公开版报告与论断表（候选 r5）起草；未提出任何新主张。尚未公开。"
       }
     }
   ],
