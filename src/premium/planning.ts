@@ -183,7 +183,9 @@ function outputPath(v: Options) {
     const rel = relative(root, path);
     return !rel || (!rel.startsWith(".." + sep) && rel !== ".." && resolve(root, rel) === path && !/^(?:[A-Za-z]:|[/\\])/u.test(rel));
   };
-  for (const root of [v.out, v.cards, v.calibration]) {
+  // 带 checker 的阶段校验在未指定 --calibration 时使用 expectations 的父目录。
+  const calibration = v.calibration ?? (v.checker && v.phase && v.expectations ? dirname(v.expectations) : undefined);
+  for (const root of [v.out, v.cards, calibration]) {
     if (root && inside(exists(root) ? realpathSync(root) : resolve(root))) invalid("plan.output");
   }
   if (/^(\.premium\.sqlite|\.p1\.sqlite|\.inflight-|index\.jsonl)/iu.test(basename(path)) ||
