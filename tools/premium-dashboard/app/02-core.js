@@ -1,9 +1,9 @@
-// Observatory, part 2 of 11: State, DOM helpers, folder loading, the main render and the address (links).
-// index.html loads app/01 to app/11 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 2 of 12: State, DOM helpers, folder loading, the main render and the address (links).
+// index.html loads app/01 to app/12 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global CODES, T, closeDrawer, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
-  readInstrumentFile, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare,
+  readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare,
   renderInstruments, renderOps, renderProbes, renderQuota, renderQuotaAlert, renderRuns, renderSpread, renderTrend,
   renderValue, spotText, takeInstrument, tutorKeys, tutorRows */
 /* exported cardsOf, colon, entriesToFiles, langShort, loadFiles, loadSample, mark, softCount, usdDiff, verdictMark,
@@ -12,7 +12,7 @@
 const M = globalThis.PremiumDashboardModel;
 
 // ---------- state ----------
-const VIEWS = ["overview", "calibration", "probes", "compare", "runs", "checks", "instruments", "quota"];
+const VIEWS = ["workbench", "overview", "calibration", "probes", "compare", "runs", "checks", "instruments", "quota"];
 const st = {
   lang: detectLang(), dataset: null, source: null,
   f: { batch: "all", version: null, lang: "all", cards: "latest", tutor: "all", card: "all" },
@@ -26,9 +26,13 @@ const st = {
   quota: null, q: null, qAllChecks: false,
   // Other evaluations: TutorEval results, Tutor Health reports and P1 audits, read as they are (instruments.js).
   inst: null,
+  // Workbench: the setup form, plans and progress streams read or asked for, and the local helper's state (app/11).
+  wb: null,
 };
 function initialView() {
   try { const h = M.decodeViewState(location.hash).view; if (VIEWS.includes(h)) return h; } catch { /* no hash */ }
+  // Served by the local workbench helper, the page opens on the workbench.
+  try { if (document.querySelector('meta[name="observatory-workbench"]')) return "workbench"; } catch { /* no document */ }
   return "overview";
 }
 function initialHash() {
@@ -88,6 +92,8 @@ function load(input, source) {
   if (!st.dataset.runs.length && st.q && st.q.hasData && st.view === "overview") st.view = "quota";
   // A folder that holds only other evaluations (a `tutorbench health` output, a saved P1 audit) opens on them.
   if (!st.dataset.runs.length && st.inst && st.inst.order.length && st.view === "overview") st.view = "instruments";
+  // A folder that holds only plans or progress files opens on the workbench.
+  if (!st.dataset.runs.length && st.wb && (st.wb.plans.length || st.wb.streams.length) && st.view === "overview") st.view = "workbench";
   const cal = M.calibrationBatches(st.dataset);
   st.calib = cal.length ? cal[0].batchId : null;
   const pb = M.probeBatches(st.dataset);
@@ -120,10 +126,11 @@ function loadSample() {
   const qs = globalThis.PREMIUM_QUOTA_SAMPLE;
   st.quota = qs ? readQuota([qs.ledger], qs.snapshots, qs.receipts, Date.parse(qs.asOf)) : null;
   st.inst = instrumentsFromSample();
+  const wbErrors = workbenchFromSample();
   load({ records: s.records, batches: s.batches, index: M.parseJsonl(s.index), reports: s.reports || [], expectations: s.expectations || [],
     reviews: s.reviews || [], gates: s.gates || [], probeSets: s.probes || [] }, { kind: "sample" });
   if (st.quota) st.dataset.warnings.unshift(...st.quota.warnings);
-  st.dataset.warnings.unshift(...st.inst.warnings);
+  st.dataset.warnings.unshift(...st.inst.warnings, ...wbErrors);
 }
 // Quota files: ledger.csv (readings and top-ups by hand) and the fetch script's snapshots. receipts is given only by the
 // sample; a runs folder's receipts are its records' calls. asOf is the page's clock: the moment the files were opened.
@@ -159,7 +166,7 @@ function runsRoots(paths) {
 }
 async function loadFiles(files, name) {
   const input = { records: [], recordNames: [], recordRoots: [], batches: [], indexes: [], reports: [], expectations: [], reviews: [], gates: [], probeSets: [] };
-  const extra = [], instFound = [], instErrors = [];
+  const extra = [], instFound = [], instErrors = [], wbFound = { plans: [], streams: [], configs: [], errors: [] };
   const src = { roots: [], indexes: new Map(), records: new Map(), batches: new Map(), reports: new Map(), expectations: [], reviews: new Map(), gates: [], probeSets: [], ignored: [] };
   const withPath = files.map(f => ({ f, path: (f.webkitRelativePath || f.fullPath || f.name).replace(/\\/gu, "/") }));
   const roots = src.roots = runsRoots(withPath.map(x => x.path));
@@ -172,6 +179,8 @@ async function loadFiles(files, name) {
     if (isSnap(path)) {
       try { const v = JSON.parse(await f.text()); if (globalThis.PremiumQuota.isQuotaSnapshot(v)) { qSnaps.push({ path, value: v }); continue; } } catch { /* read below as any other file */ }
     }
+    // A premium plan, a progress stream (progress/<batchId>.jsonl) or a premium config goes to the workbench.
+    if (await readWorkbenchFile(f, path, wbFound)) continue;
     const root = roots.find(r => path.startsWith(r));
     const rel = root === undefined ? null : path.slice(root.length);
     const skip = () => src.ignored.push({ path, size: f.size });
@@ -207,7 +216,7 @@ async function loadFiles(files, name) {
   st.quota = readQuota(qLedgers, qSnaps, null, Date.now());
   extra.push(...st.quota.warnings);
   st.inst = collectInstruments(instFound, instErrors);
-  extra.push(...st.inst.warnings);
+  extra.push(...st.inst.warnings, ...workbenchFromFiles(wbFound));
   load(input, { kind: "folder", name, folders: roots.length });
   st.dataset.warnings.unshift(...extra);
   render();
@@ -264,6 +273,7 @@ function render() {
   if (st.view === "calibration" && d && !hasCalib) st.view = "overview";
   if (st.view === "probes" && d && !hasProbes) st.view = "overview";
   if (st.view === "instruments" && d && !(st.inst && st.inst.order.length)) st.view = "overview";
+  if (st.view === "workbench" && !workbenchAvailable()) st.view = "overview";
   const cv = st.view === "calibration", pv = st.view === "probes";
   const vs = d ? views() : [];
   // Compare holds two comparisons: tutor setups, and calibration or probe batches. One that has nothing to compare
@@ -273,15 +283,17 @@ function render() {
   const show = { board: st.view === "overview", cards: st.view === "overview", value: st.view === "overview", trends: st.view === "overview",
     compare: st.view === "compare" && (tutorCmp || !calibCmp), "calib-compare": st.view === "compare" && calibCmp, attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks", calib: cv,
     "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv,
-    "quota-now": st.view === "quota", "quota-where": st.view === "quota", "quota-check": st.view === "quota", instruments: st.view === "instruments" };
+    "quota-now": st.view === "quota", "quota-where": st.view === "quota", "quota-check": st.view === "quota", instruments: st.view === "instruments",
+    workbench: st.view === "workbench" };
   for (const id of Object.keys(show)) { clear($(id)); $(id).hidden = !show[id]; }
-  document.querySelector(".sheet").hidden = !d;
+  document.querySelector(".sheet").hidden = !d && !show.workbench;
   renderViews(vs);
   renderQuotaAlert();
   const filters = clear($("filters"));
-  filters.hidden = !(d && st.showFilters);
+  filters.hidden = !(d && st.showFilters && !show.workbench);
+  if (show.workbench) renderWorkbench();
   if (!d) return;
-  if (st.showFilters) filters.append(renderFilters());
+  if (st.showFilters && !show.workbench) filters.append(renderFilters());
   if (show.board) {
     // Plates I and II compare each tutor's newest version in view; Plate III shows how the versions moved.
     const ev = vs.filter(isEval), keys = tutorKeys();
@@ -472,13 +484,16 @@ async function copyLink(btn) {
 }
 function renderViews(vs) {
   const nav = clear($("views"));
-  nav.hidden = !st.dataset;
-  if (!st.dataset) return;
+  const wb = workbenchAvailable();
+  nav.hidden = !st.dataset && !wb;
+  const wbTab = () => el("button", { type: "button", class: "view-tab wb-tab", "aria-current": st.view === "workbench" ? "page" : null, onclick: () => setView("workbench") }, t("viewWorkbench"));
+  if (!st.dataset) { if (wb) nav.append(wbTab()); return; }
   const calib = M.calibrationBatches(st.dataset).length, probes = M.probeBatches(st.dataset).length;
   const views = [["overview", t("viewOverview"), null], calib ? ["calibration", t("viewCalibration"), null] : null, probes ? ["probes", t("viewProbes"), null] : null,
     ["compare", t("viewCompare"), null], ["runs", t("viewRuns"), vs.length], ["checks", t("viewChecks"), null],
     st.inst && st.inst.order.length ? ["instruments", t("viewInstruments"), st.inst.order.length] : null, ["quota", t("viewQuota"), null]].filter(Boolean);
+  if (wb) nav.append(wbTab());
   for (const [id, label, n] of views) nav.append(el("button", { type: "button", class: "view-tab", "aria-current": st.view === id ? "page" : null, onclick: () => setView(id) },
     label, n != null ? el("span", { class: "count", text: String(n) }) : null));
-  nav.append(filterSummary());
+  if (st.view !== "workbench") nav.append(filterSummary());
 }
