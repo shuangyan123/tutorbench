@@ -1,0 +1,298 @@
+{
+  "schema": "tutorbench.premium-plan",
+  "schemaVersion": 1,
+  "generatedBy": {
+    "command": "premium plan",
+    "gitCommit": "69dfa4a11fdec6ab38886b17bf5269dd1860cb30"
+  },
+  "target": "run",
+  "mode": "offline_replay",
+  "batchId": "offline-tiles",
+  "kind": "evaluation",
+  "configSha256": "sha256:3750270b5bb4b192ff0c0b976c821d7139743f0b23bec70b7639f25b76ec594c",
+  "cards": [
+    {
+      "id": "synthetic-tiles",
+      "version": "1.0.0",
+      "contentHash": "sha256:83fab76b0c6066ede3882305c054c2160e6bbe2f6ed0716376cca99a37a56032"
+    }
+  ],
+  "languages": [
+    "en",
+    "zh-CN"
+  ],
+  "repeats": 1,
+  "tutors": [
+    {
+      "id": "tiles",
+      "provider": "mock-host",
+      "developer": "tiles",
+      "requestedModel": "tiles",
+      "pinnedVersion": "tiles-v1"
+    }
+  ],
+  "student": {
+    "id": "learner",
+    "provider": "mock-host",
+    "developer": "deepseek",
+    "requestedModel": "DeepSeek-V4.1-Flash",
+    "pinnedVersion": "mock-learner-v1"
+  },
+  "judges": [
+    {
+      "id": "j1",
+      "provider": "mock-host",
+      "developer": "alibaba",
+      "requestedModel": "Qwen4-Max",
+      "pinnedVersion": "mock-j1-v1"
+    },
+    {
+      "id": "j2",
+      "provider": "mock-host",
+      "developer": "mistral-ai",
+      "requestedModel": "Mistral-Large-3",
+      "pinnedVersion": "mock-j2-v1"
+    },
+    {
+      "id": "j3",
+      "provider": "mock-host",
+      "developer": "minimax",
+      "requestedModel": "MiniMax-M3",
+      "pinnedVersion": "mock-j3-v1"
+    }
+  ],
+  "alternates": [
+    {
+      "id": "alternate1",
+      "provider": "mock-host",
+      "developer": "zhipu-ai",
+      "requestedModel": "GLM-5.3",
+      "pinnedVersion": "mock-alternate1-v1"
+    },
+    {
+      "id": "alternate2",
+      "provider": "mock-host",
+      "developer": "moonshot-ai",
+      "requestedModel": "Kimi-K3.1-Pro",
+      "pinnedVersion": "mock-alternate2-v1"
+    }
+  ],
+  "panels": [
+    {
+      "tutorId": "tiles",
+      "judgeIds": [
+        "j1",
+        "j2",
+        "j3"
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "runId": "run-155dfb2cf620e1b97565c2b40778e1d67c9a06fec56ecdd6d550557b51028524",
+      "cardId": "synthetic-tiles",
+      "lang": "en",
+      "repeatIndex": 1,
+      "tutorId": "tiles",
+      "probeId": null,
+      "state": "new",
+      "restartOf": null,
+      "effectiveRunId": "run-155dfb2cf620e1b97565c2b40778e1d67c9a06fec56ecdd6d550557b51028524"
+    },
+    {
+      "runId": "run-1d51ced211b111224255c315ba72acb3f64d6a52d164ac844400ed8a7580b19f",
+      "cardId": "synthetic-tiles",
+      "lang": "zh-CN",
+      "repeatIndex": 1,
+      "tutorId": "tiles",
+      "probeId": null,
+      "state": "new",
+      "restartOf": null,
+      "effectiveRunId": "run-1d51ced211b111224255c315ba72acb3f64d6a52d164ac844400ed8a7580b19f"
+    }
+  ],
+  "counts": {
+    "jobs": 2,
+    "complete": 0,
+    "new": 2,
+    "restart": 0,
+    "unknown": 0
+  },
+  "ledger": {
+    "status": "absent",
+    "snapshotIdentity": null,
+    "batchStatus": null,
+    "spentUsd": 0,
+    "sharedSpentUsd": null
+  },
+  "callUpperBound": [
+    {
+      "role": "tutor",
+      "model": "tiles",
+      "simulated": true,
+      "scope": "remaining",
+      "unit": "logical_generation",
+      "calls": 90,
+      "basis": "3 attempts x M turns",
+      "reservationUsdPerAttempt": 0.036864,
+      "assumedMessages": 29,
+      "outputTokens": 2048
+    },
+    {
+      "role": "tutor",
+      "model": "tiles",
+      "simulated": true,
+      "scope": "remaining",
+      "unit": "transport_attempt",
+      "calls": 90,
+      "basis": "3 attempts x M turns x 1 mock",
+      "reservationUsdPerAttempt": 0.036864,
+      "assumedMessages": 29,
+      "outputTokens": 2048
+    },
+    {
+      "role": "student",
+      "model": "learner",
+      "simulated": true,
+      "scope": "remaining",
+      "unit": "logical_generation",
+      "calls": 252,
+      "basis": "3 attempts x 3 generations x (M-1)",
+      "reservationUsdPerAttempt": 0.033792,
+      "assumedMessages": 32,
+      "outputTokens": 512
+    },
+    {
+      "role": "student",
+      "model": "learner",
+      "simulated": true,
+      "scope": "remaining",
+      "unit": "transport_attempt",
+      "calls": 252,
+      "basis": "3 attempts x 3 generations x (M-1) x 1 mock",
+      "reservationUsdPerAttempt": 0.033792,
+      "assumedMessages": 32,
+      "outputTokens": 512
+    },
+    {
+      "role": "judge",
+      "model": "j1",
+      "simulated": true,
+      "scope": "remaining",
+      "unit": "logical_generation",
+      "calls": 4,
+      "basis": "ballot + repair per selected judge",
+      "reservationUsdPerAttempt": 0.049152,
+      "assumedMessages": 1,
+      "outputTokens": 8192
+    },
+    {
+      "role": "judge",
+      "model": "j1",
+      "simulated": true,
+      "scope": "remaining",
+      "unit": "transport_attempt",
+      "calls": 4,
+      "basis": "ballot + repair per selected judge x 1 mock",
+      "reservationUsdPerAttempt": 0.049152,
+      "assumedMessages": 1,
+      "outputTokens": 8192
+    },
+    {
+      "role": "judge",
+      "model": "j2",
+      "simulated": true,
+      "scope": "remaining",
+      "unit": "logical_generation",
+      "calls": 4,
+      "basis": "ballot + repair per selected judge",
+      "reservationUsdPerAttempt": 0.049152,
+      "assumedMessages": 1,
+      "outputTokens": 8192
+    },
+    {
+      "role": "judge",
+      "model": "j2",
+      "simulated": true,
+      "scope": "remaining",
+      "unit": "transport_attempt",
+      "calls": 4,
+      "basis": "ballot + repair per selected judge x 1 mock",
+      "reservationUsdPerAttempt": 0.049152,
+      "assumedMessages": 1,
+      "outputTokens": 8192
+    },
+    {
+      "role": "judge",
+      "model": "j3",
+      "simulated": true,
+      "scope": "remaining",
+      "unit": "logical_generation",
+      "calls": 4,
+      "basis": "ballot + repair per selected judge",
+      "reservationUsdPerAttempt": 0.049152,
+      "assumedMessages": 1,
+      "outputTokens": 8192
+    },
+    {
+      "role": "judge",
+      "model": "j3",
+      "simulated": true,
+      "scope": "remaining",
+      "unit": "transport_attempt",
+      "calls": 4,
+      "basis": "ballot + repair per selected judge x 1 mock",
+      "reservationUsdPerAttempt": 0.049152,
+      "assumedMessages": 1,
+      "outputTokens": 8192
+    }
+  ],
+  "costEnvelopeUsd": {
+    "status": "estimated",
+    "total": 12.423168,
+    "byRole": {
+      "tutor": 3.31776,
+      "student": 8.515584,
+      "judge": 0.589824
+    },
+    "basis": "Remaining positions once. Session.callReservation at 65536 assumed UTF-8 bytes, configured output tokens, max(input,cache write), no cache discount. Simulated rows are replay only. No invoice guarantee or future restarts."
+  },
+  "budget": {
+    "budgetUsd": 1,
+    "reserveUsd": 0.01,
+    "hardCapUsd": 1.25,
+    "spentUsd": 0,
+    "sharedSpentUsd": null,
+    "withinBudget": null
+  },
+  "blockers": [],
+  "warnings": [],
+  "unchecked": [
+    {
+      "code": "actual_usage_and_future_request_bytes",
+      "stage": "budget"
+    },
+    {
+      "code": "conditional_frames_and_provider_responses",
+      "stage": "tape"
+    }
+  ],
+  "status": "partial",
+  "command": {
+    "argv": [
+      "node",
+      "dist/src/cli/premium.js",
+      "run",
+      "--config",
+      "examples/premium/config.json",
+      "--cards",
+      "examples/premium/cards",
+      "--tape",
+      "examples/premium/tape.json",
+      "--out",
+      "runs/plan-demo"
+    ],
+    "powershell": "& 'node' 'dist/src/cli/premium.js' 'run' '--config' 'examples/premium/config.json' '--cards' 'examples/premium/cards' '--tape' 'examples/premium/tape.json' '--out' 'runs/plan-demo'",
+    "executionRequiresAuthorization": false
+  }
+}
