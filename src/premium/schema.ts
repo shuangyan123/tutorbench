@@ -1,6 +1,9 @@
 // Small runtime readers shared by the card, configuration and reply boundaries.
 export type Reader<T> = (value: unknown, field: string) => T;
-export function invalid(field: string): never { throw new Error("Invalid premium field: " + field); }
+export class InvalidField extends Error {
+  constructor(readonly field: string) { super("Invalid premium field: " + field); }
+}
+export function invalid(field: string): never { throw new InvalidField(field); }
 export const str: Reader<string> = (v, f) => typeof v === "string" && v.trim() ? v : invalid(f);
 export const note: Reader<string> = (v, f) => typeof v === "string" ? v : invalid(f);
 export const bool: Reader<boolean> = (v, f) => typeof v === "boolean" ? v : invalid(f);
