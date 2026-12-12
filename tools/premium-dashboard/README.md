@@ -6,6 +6,7 @@ It is laid out like a printed atlas: numbered plates, one drawn specimen per con
 How each view and plate is read lives in this README, not on the page. Where a number cannot be read right without its definition (the pass rate and its range, κ, the review rules, "not measured"), the title itself carries that definition as a hover, marked only by a faint dotted underline; focus and a tap show it too. Hovers on marks, cells and buttons give the detail behind them.
 It shows the formal pass rate, what still needs a person, the evidence behind each deterministic failure, the simulated student's checks, and where the three judges disagreed.
 It also reads, read-only, the three result files TutorBench writes outside the premium set: TutorEval results, Tutor Health reports and P1 judge-calibration audits, each on a plate of its own (see [Other evaluations](#other-evaluations)).
+Its **Workbench** sets up, plans, follows and stops a premium batch through Core's own commands (see [Workbench](#workbench)).
 
 The folder keeps its old name, `tools/premium-dashboard/`, so links and scripts do not break.
 
@@ -16,7 +17,7 @@ Open `index.html` in a browser. No server and no build step are needed; it also 
 - **Open runs folder** picks a runs folder (for example `runs/premium/`). You can also drag the folder onto the page. A folder that holds several runs folders side by side opens them all: each diagnostic batch keeps a ledger of its own, so comparing two of them takes two runs folders. A runs folder is any folder with `records/`, `batches/` or `index.jsonl`; one inside another (an earlier snapshot) is not read, and each `index.jsonl` is checked only against the records of its own folder.
 - **Load synthetic sample** shows the bundled sample in `sample/sample-data.js`, for the Quota view `sample/quota-sample.js`, and for Other evaluations `sample/instruments-sample.js`.
 
-The files are read inside the browser tab. Nothing is uploaded, and the page makes no network requests (its Content-Security-Policy allows none).
+The files are read inside the browser tab. Nothing is uploaded. Opened from `file://`, the page makes no network requests; served by the [local helper](#workbench), it talks only to that helper on 127.0.0.1 (its Content-Security-Policy allows nothing else).
 
 ### Links
 
@@ -24,7 +25,7 @@ The address keeps what is on screen: the view, then the filters, the A and B pic
 
 ## What the page shows
 
-The page has up to seven views. The filters (judge configuration, batch, language, card versions) sit at the right end of the view bar.
+The page has up to nine views. The filters (judge configuration, batch, language, card versions) sit at the right end of the view bar.
 
 - **Overview** has five plates:
   - *Plate I, Rule-based outcomes by tutor*, has one row per tutor: a letter, the name, the formal pass rate, then one specimen per conversation. Counted specimens come first (good, flawed, fail). After a small gap come the ones that still need review; they stand on a dashed ground and are not counted. The hairline under each rate is its 95% range (Wilson score interval): when two tutors' lines overlap a lot, the gap between them may be luck.
@@ -37,6 +38,7 @@ The page has up to seven views. The filters (judge configuration, batch, languag
 - **Calibration** appears when a calibration batch (full or probe) is loaded. It is described below. With two or more calibration or probe batches loaded, Compare also holds the **calibration comparison**, described below.
 - **Probes** appears when a single-step probe batch (`kind: "calibration-probe"`) is loaded. It is described below.
 - **All conversations** is the full list, with state tabs and the run drawer. The drawer shows the conversation's own specimen, large; clicking a leaf scrolls to that tutor turn. Tabs for superseded and calibration runs appear when such runs are loaded. A toggle keeps only the runs with a transport error. A **search box** above the list narrows it (below), and the list shows how many local notes each run has.
+- **Workbench** comes first. It is described [below](#workbench).
 - **Quota** shows how much each API provider probably has left, where the money went and how readings matched the estimate. It is described below.
 - **Run checks** shows judge disagreement, how far each pair of judges agree (below), and the batches. A batch's spend is the runner's price-table estimate. The row also shows the hard cap, any budget top-up, and each reconciled provider invoice with its difference from the estimate. It lists each tutor's own prompt (name, version, start of its hash) and any parameters other than the defaults. When a model-version drift stops a batch and the same call also used up the budget, the drift is the status and the financial stop (`budgetStopReason`) is shown under it. Each batch also has a **calls** block (record schema v4 and later), described below.
 
@@ -82,6 +84,31 @@ A tutor is its label. Its version is the model the provider reported (`resolvedM
 Plates I, II and III show each tutor's newest version in view. If a tutor's row still mixes setups (another simulated student, rules version, tutor prompt or parameters), Plate I says so and points to Compare. Plate III also uses the newest version. Older versions appear on Plate IV and in the list.
 
 The overview compares tutors, so it reads evaluation runs only. Calibration and superseded runs appear in the lists and the drawer.
+
+## Workbench
+
+The **Workbench** view sets up one premium batch, shows Core's plan for it, follows its progress and stops or resumes it. It never plans, prices, schedules, authorizes or scores anything itself: Core does that (`premium plan`, `run --workbench` and the stop marker, from PR #468 and #469), and the page shows what Core writes. A setting made on the page always ends as a Core command that runs the same way from PowerShell.
+
+It works in two ways:
+
+- **From `file://`**, with no helper. Load a folder or the sample: the page reads plan files (`tutorbench.premium-plan` v1), progress streams (`progress/<batchId>.jsonl`, `tutorbench.premium-progress` v1) wherever they sit in the folder, and a premium config whose name holds `config`. It shows the plan and progress and gives each step as a PowerShell line to copy: the plan command, the run command (the plan's own, with `--workbench`), the stop marker and its removal. Changed variables give a config to download. Nothing runs from the page.
+- **With the local helper**. In a TutorBench checkout, `npm run build`, then `node tools/premium-dashboard/workbench-server.mjs` and open the address it prints. The helper serves this page and lets it ask Core for a plan, start an offline replay, follow its progress and put down or take away the stop marker.
+
+What the helper allows, and nothing more:
+
+- It listens on 127.0.0.1 only and refuses any other `Host`. Every call needs the token carried by the page it serves, and a POST must be JSON from the same origin.
+- It runs only `dist/src/cli/premium.js` of the checkout, with an environment that keeps the path, temp and locale variables and drops everything else, API keys included.
+- It starts only a plan it made itself and Core's `isPremiumPlan` accepted, that is not blocked, is an offline replay, carries no `--live` flag and needs no authorization. The run goes under `scripts/test-network-guard.mjs`, so it cannot reach the network. A live run still goes through the PowerShell launcher and its authorization, by hand.
+- One run at a time. Every path stays inside the checkout. A config it writes goes to `runs/workbench/configs/<batchId>-<sha>.json` and is never overwritten; plans go to a temporary folder.
+
+The plates:
+
+- *Plate I, Setup*: the materials (config, cards, tape, judge prompts, card id, output folder) and the variables changed between runs: batch id, languages, repeats, budget, reserve, hard cap and which tutors take part. Everything else in the config stays as it is. The page lists what changed and gives the plan command.
+- *Plate II, Plan*: the plan as Core wrote it: its status (ready, partial, blocked), positions by state (new, complete, restart, unknown), blockers, warnings and what Core could not check, then one mark per position, by tutor and card × language. Above 2,400 positions the marks give way to counts. A plan is a snapshot: once the batch's progress has moved past it, the plate says so (and the helper offers to plan again).
+- *Plate III, Calls and cost*: the cost envelope (bounded, estimated or unknown) and the spend when the plan was made against the budget and hard cap on one ruler; an envelope far past the budget is hatched and cut. Whether the plan fits is Core's `withinBudget`, and unknown stays unknown. The call upper bound by role is shown as Core writes it, logical generations and transport attempts in separate rows, never added.
+- *Plate IV, Progress*: one tick per position in plan order, coloured by its latest job event; done over total; the spend (`sharedSpentUsd` when the batch shares a ledger, never added to the batch's own); and one row per invocation, since a resume is a new invocation of the same batch. **Stop** puts the marker down: Core sees it between jobs, finishes the job in hand and ends with `operator_stop`. **Resume** takes the marker away and reruns the same command.
+
+The stream is framed on LF (CRLF is accepted), a torn last line waits for the rest, and events are grouped by invocation. Gaps and repeats in `seq`, a changed job total, a job that ends without a start and events after the end are listed as problems; nothing is repaired.
 
 ## Calibration
 
@@ -229,8 +256,8 @@ The **Other evaluations** view appears when the opened folder holds any of three
 The three units differ, so the view never adds, averages or ranks across them, and it never works a number out again: every number on a plate is the file's own, printed the way the CLI prints it (`toFixed(2)` scores, `n/a`, rates with their confirmed / observed absent / unavailable counts). The only link between plates is identity: a Health report sits just before the TutorEval result it was built from (same run id, dataset and version, and scoring identity where both name one), and each points to the other. A Health report and an evaluation that share a run id but differ otherwise are not paired, and the page says so.
 
 - *The index* lists one row per file: its plate, system and unit, the tutor (model, prompt id and version) or audit version, the result as the file states it, and when it ran. There is no total row.
-- *A Tutor Health plate*: the Health score (scored dimensions only, as a hover says), the release gate, coverage, and findings by severity. A PASS with no scoring identity is shown as unresolved, as the CLI prints it. Then the seven dimensions, each on a 0–100 hairline with its score, how many case runs it rests on, and one mark per finding (red diamond critical, solid major, open minor, point info); clicking a mark opens that finding below, with what was observed and expected, the diagnosis, impact, recommendations, what to retest and its uncalibrated evidence strength. Dimension scores and findings are written separately in the report, and the plate draws both as written. Undecided decision points are listed with their reason.
-- *A TutorEval plate*: the overall score (none while any case run has an error, the runner's rule), passed / failed / errors, and the critical-failure and answer-leakage rates. Then one row per case run and one column per category (correctness, diagnosis, guidance, adaptation, actionability): each rubric is a mark in its category's column (● pass, ◐ partial, ✕ fail, dashed ○ error), then the case's critical failures and its result. The category scores close the plate.
+- *A Tutor Health plate*: overall health first. It is a number only when every dimension of the profile was assessed and the report has a score; otherwise the plate says that overall health cannot be determined and gives the report's `healthScore` beside it, in small type, as the score on assessed evidence. Then the release gate, coverage and findings by severity. A PASS with no scoring identity is shown as unresolved, as the CLI prints it. A row of five keeps apart what is easily confused: dimensions assessed, profile weight covered, case runs on record (a record is not a success), execution errors in the paired evaluation, and unresolved items. Then the seven dimensions, each on a 0–100 hairline with its score, how many assessed rubric results it rests on, its major and critical findings with their types, and one mark per finding (red diamond critical, solid major, open minor, point info); clicking a mark opens that finding below, with what was observed and expected, the diagnosis, impact, recommendations, what to retest, its uncalibrated evidence strength and a link to its case run on the evaluation plate. Dimension scores and findings are computed separately: neither moves the other, and the plate says so where a dimension has both a score and serious findings. A dimension not assessed, one assessed without a score, and a score of 0 are written differently. Undecided decision points are listed with their reason.
+- *A TutorEval plate*: the overall score (none while any case run has an error, the runner's rule), passed / failed / errors, and the critical-failure and answer-leakage rates. Then one row per case run and one column per category (correctness, diagnosis, guidance, adaptation, actionability): each rubric is a mark in its category's column (● pass, ◐ partial, ✕ fail, dashed ○ error), then the case's critical failures and its result. A case run's result is its `status`. Its raw `qualityGate` stays readable in the hover, and for each case run with an error a note under the table gives the score (none), `passed`, the raw gate and what the gate means there: a PASS records no gate-blocking failure, which does not show that the case passed. The category scores close the plate.
 - *A P1 audit plate*: the status in words, the verdict and P2 eligibility as the audit states them, and the note that an audit cannot establish P2 eligibility. One tick per planned judge position (with response evidence, attempted without it, not attempted), transcripts and complete panels, valid ballots per seat, how ballots arrived (valid as sent, syntax recovered, content repaired, transport recoveries), the ledger occupancy as the audit's own decimal string, and the observed metrics J1–J8 as count over observed denominator. No threshold is drawn: thresholds apply only to a formal score.
 
 A file with the right kind but a broken shape is named under the loading problems and not drawn; counts a file states that differ from its own detail are reported, not corrected. A P1 audit saved by Windows PowerShell 5.1 (`>` writes UTF-16) reads as well as a UTF-8 one. Every other `.json` file the folder holds is read only to see whether it is one of the three.
@@ -361,15 +388,20 @@ The page reports instead of trusting:
 | `pack.js` | SHA-256, CRC-32, a stored zip writer and CSV for the review pack. Pure, no DOM; also imported by the tests. |
 | `quota.js` | The quota arithmetic: reading `ledger.csv` and snapshots, receipts from the records, the balance now and reconciliation. Pure, no DOM. |
 | `instruments.js` | Read-only adapters for Other evaluations: what a file is, reading each of the three kinds as written, pairing a Health report with its evaluation, the index. Pure, no DOM. |
-| `app/01-words.js` … `app/11-wiring.js` | Rendering, filters, the run drawer, folder loading, one file per part of the page (words, core, quota, overview, runs, checks, calibration, probes, drawer, other evaluations, wiring). Classic scripts loaded in order, since a `file://` page cannot load modules; their top-level names share the page's scope. Text goes in through `textContent` only. |
+| `workbench.js` | The Workbench's pure part: reading plans and progress events the way Core's v1 contracts define them, the plan matrix, the progress reader, the PowerShell lines (quoted the way Core quotes them) and config edits. No DOM; also imported by the tests. |
+| `workbench-server.mjs` | The optional local helper for the Workbench (Node, no dependencies). See [Workbench](#workbench). |
+| `app/01-words.js` … `app/12-wiring.js` | Rendering, filters, the run drawer, folder loading, one file per part of the page (words, core, quota, overview, runs, checks, calibration, probes, drawer, other evaluations, workbench, wiring). Classic scripts loaded in order, since a `file://` page cannot load modules; their top-level names share the page's scope. Text goes in through `textContent` only. |
 | `model.test.mjs` | Node tests for the model, run by `npm test` |
 | `quota.test.mjs` | Node tests for the quota arithmetic, run by `npm test` |
 | `instruments.test.mjs` | Node tests for the Other evaluations adapters, run by `npm test`; also checks the sample against TutorBench's own contract validators |
+| `workbench.test.mjs` | Node tests for the Workbench and the helper (against a stand-in checkout), run by `npm test` |
 | `sample/generate-sample.mjs` | Builds the synthetic sample with the premium runner in offline replay |
 | `sample/sample-data.js` | The generated sample. Do not edit by hand. |
 | `sample/quota-sample.js` | Synthetic quota data (ledger, two snapshots, batch spend) for the Quota view, with its clock fixed so every reminder shows. Hand-written. |
 | `sample/generate-instruments.mjs` | Builds the Other evaluations sample with the real TutorBench runner, scripted tutors and a scripted judge |
 | `sample/instruments-sample.js` | The generated Other evaluations sample. Do not edit by hand. |
+| `sample/generate-workbench.mjs` | Builds the Workbench sample with Core's own `premium plan` and `run --workbench` in offline replay |
+| `sample/workbench-sample.js` | The generated Workbench sample. Do not edit by hand. |
 
 ## The synthetic sample
 
@@ -432,7 +464,7 @@ The output is deterministic: the same runners give the same file.
 
 ### The Other evaluations sample
 
-`sample/instruments-sample.js` holds two Tutor Health runs (each with its TutorEval result), one TutorEval result on its own, and two P1 audits. The TutorEval results and Health reports come from the real runner (`runTutorHealthEvaluation` and `runTutorEval` over the bundled productive-struggle suite), with scripted tutors and a scripted judge that reads only the case id: no model is called and nothing goes on the network. The P1 audits are written in the shape `score_judges_ft.py audit` prints, since a real audit needs a private reference set. Every tutor, judge and number in it is synthetic.
+`sample/instruments-sample.js` holds three Tutor Health runs (each with its TutorEval result), one TutorEval result on its own, and two P1 audits. The TutorEval results and Health reports come from the real runner (`runTutorHealthEvaluation` and `runTutorEval` over the bundled productive-struggle suite), with scripted tutors and a scripted judge that reads only the case id: no model is called and nothing goes on the network. One Health run has no judge at all, so every case run ends in an error: its report has a score on one assessed dimension of seven and an unresolved gate. Another tutor leaks answers, so Learning Integrity scores 100 beside twelve major leakage findings. One evaluation case run ends in an error with a raw `qualityGate` of PASS. The P1 audits are written in the shape `score_judges_ft.py audit` prints, since a real audit needs a private reference set. Every tutor, judge and number in it is synthetic.
 
 ```bash
 npm run build
@@ -442,3 +474,14 @@ node tools/premium-dashboard/sample/generate-instruments.mjs --out /tmp/instrume
 ```
 
 The output is deterministic for a given build.
+
+### The Workbench sample
+
+`sample/workbench-sample.js` holds three plans and one progress stream, written by Core itself (`premium plan` and `run --workbench` in offline replay, under the network guard) from synthetic materials: the example config with two scripted tutors, twelve repeats and a $2 budget, so the cost envelope runs far past the budget. The first plan is made before the run; the run is stopped with the marker after ten of its 48 jobs, so the stream ends with `operator_stop`; the second plan is made after the stop (10 complete, 38 new); the third names a card that does not exist and is blocked. Every tutor, card and number in it is synthetic.
+
+```bash
+# in a Core checkout that has premium plan and --workbench (PR #468 and #469), built with npm run build
+node tools/premium-dashboard/sample/generate-workbench.mjs --core <checkout>
+```
+
+The materials are written to `runs/workbench-sample` in that checkout and removed afterwards.

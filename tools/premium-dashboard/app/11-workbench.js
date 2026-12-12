@@ -1,0 +1,618 @@
+// Observatory, part 11 of 12: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
+// stop it between jobs and resume it.
+// index.html loads app/01 to app/12 in order as classic scripts (file:// pages cannot load modules).
+// Their top-level names share the page's global scope, as they did inside the single app.js.
+"use strict";
+/* global $, clear, code, el, fetch, fig, ident, pip, render, roman, st, t, when, whenShort */
+/* exported WB_TOKEN, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
+
+// ---------- Workbench ----------
+// Core plans and runs; this view only shows what Core wrote and hands Core the next command. Opened as a file it reads
+// plans and progress files from a folder and gives the PowerShell lines to copy. Served by workbench-server.mjs on this
+// machine it can also ask Core for a plan, start an offline replay run, follow the progress file and place or remove
+// the stop marker. Paid and live runs always go through the existing PowerShell launcher.
+const WB = globalThis.ObservatoryWorkbench;
+const WB_TOKEN = (() => {
+  try {
+    const m = document.querySelector('meta[name="observatory-workbench"]');
+    return m && location.protocol === "http:" && /^(?:127\.0\.0\.1|localhost)$/u.test(location.hostname) && /^[a-f0-9]{48}$/u.test(m.content) ? m.content : null;
+  } catch { return null; }
+})();
+const WB_MAX_TICKS = 2400;
+const WB_FIELDS = [["config", "wbConfig"], ["cards", "wbCards"], ["tape", "wbTape"], ["judge-prompts", "wbJudgePrompts"], ["card-id", "wbCardId"], ["out", "wbOut"]];
+
+function wbState() {
+  if (!st.wb) {
+    st.wb = { helper: WB_TOKEN ? { hello: null, error: null } : null, suggest: null,
+      setup: { target: "run", config: "", cards: "", tape: "", "judge-prompts": "", "card-id": "", out: "runs/premium" },
+      base: null, edits: {}, saved: null, plans: [], planSel: null, planCall: null, streams: [], live: null, run: null, busy: null, error: null, timer: null };
+  }
+  return st.wb;
+}
+const workbenchAvailable = () => { const w = wbState(); return !!(w.helper || w.plans.length || w.streams.length || w.base); };
+
+// ---------- the helper ----------
+async function wbApi(method, path, body) {
+  const r = await fetch(path, { method, cache: "no-store", headers: { "x-observatory-token": WB_TOKEN, ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined });
+  const v = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(v.error || "http_" + r.status); e.code = v.error || "http_" + r.status; e.detail = v.detail || null; throw e; }
+  return v;
+}
+async function workbenchConnect() {
+  const w = wbState();
+  if (!w.helper) return;
+  try {
+    w.helper.hello = await wbApi("GET", "/api/hello");
+    w.run = w.helper.hello.run;
+    w.suggest = await wbApi("GET", "/api/suggest");
+    const s = w.suggest, pick = (list, re) => list.find(p => re.test(p)) || "";
+    if (!w.setup.config) w.setup.config = pick(s.configs, /^examples\/premium\/config\.json$/u);
+    if (!w.setup.cards) w.setup.cards = pick(s.cards, /^examples\/premium\/cards$/u);
+    if (!w.setup.tape) w.setup.tape = pick(s.tapes, /^examples\/premium\/tape\.json$/u);
+    if (w.setup.config) await wbLoadConfig(w.setup.config, false);
+  } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
+  if (st.view === "workbench") render();
+}
+async function wbLoadConfig(path, rerender = true) {
+  const w = wbState();
+  try {
+    const r = await wbApi("POST", "/api/read-config", { path });
+    w.base = r.config ? { path: r.path, value: r.value, config: r.config } : null;
+    w.error = r.config ? null : "workbench_config_shape";
+  } catch (e) { w.base = null; w.error = e.code; }
+  w.edits = {}; w.saved = null;
+  if (rerender) renderWorkbench();
+}
+// Re-reads the run, the progress file and the stop marker; redraws the live plates only when something moved.
+function wbPoll() {
+  const w = wbState();
+  if (w.timer) return;
+  const tick = async () => {
+    w.timer = null;
+    if (!w.helper || st.view !== "workbench" || !w.live) return;
+    if (!document.hidden) {
+      const before = wbSignature();
+      try {
+        w.run = await wbApi("GET", "/api/run");
+        const L = w.live, q = "out=" + encodeURIComponent(L.out) + "&batch=" + encodeURIComponent(L.batchId);
+        const pr = await wbApi("GET", "/api/progress?" + q + "&from=" + L.next);
+        if (pr.reset) { L.reader = WB.progressReader(L.batchId); L.next = 0; }
+        else if (pr.exists && pr.text) { L.reader.feed(pr.text); L.next = pr.next; }
+        L.exists = pr.exists;
+        L.stop = (await wbApi("GET", "/api/stop?" + q)).exists;
+        L.state = L.reader.state();
+        w.helper.error = null;
+      } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
+      if (wbSignature() !== before) renderWorkbenchLive();
+    }
+    const running = w.run && w.run.state === "running";
+    w.timer = setTimeout(tick, running ? 700 : 2500);
+  };
+  w.timer = setTimeout(tick, 0);
+}
+const wbSignature = () => { const w = wbState(), L = w.live; return JSON.stringify([w.run && [w.run.state, w.run.exitCode, w.run.pid], L && [L.next, L.stop, L.exists], w.helper && w.helper.error]); };
+// The progress the live plates follow: the selected plan's batch, in the output folder its command names.
+function wbFollow(plan) {
+  const w = wbState();
+  if (!w.helper || !plan || !plan.batchId) return;
+  const out = wbOutOf(plan);
+  if (w.live && w.live.batchId === plan.batchId && w.live.out === out) return;
+  w.live = { batchId: plan.batchId, out, reader: WB.progressReader(plan.batchId), next: 0, state: null, stop: false, exists: false };
+  wbPoll();
+}
+const wbOutOf = plan => { const a = plan.command.argv, i = a.indexOf("--out"); return i >= 0 ? a[i + 1] : "runs/premium"; };
+
+// ---------- files and the sample ----------
+// A plan, a progress stream or a premium config from a folder. Anything else is left to the other readers.
+async function readWorkbenchFile(f, path, found) {
+  if (/(?:^|\/)progress\/[^/]+\.jsonl$/u.test(path)) {
+    try { found.streams.push({ path, batchId: path.split("/").pop().replace(/\.jsonl$/u, ""), text: await f.text() }); } catch { found.errors.push({ code: "unreadable_file", detail: path }); }
+    return true;
+  }
+  if (!/\.json$/iu.test(path) || f.size > 64 * 1024 * 1024) return false;
+  let text;
+  try { text = await f.text(); } catch { return false; }
+  if (!text.includes("tutorbench.premium-plan") && !/config/iu.test(path.split("/").pop())) return false;
+  let v;
+  try { v = JSON.parse(text.replace(/^\uFEFF/u, "")); } catch { return false; }
+  const r = WB.readPlan(v, path);
+  if (r) { if (r.plan) found.plans.push({ path, plan: r.plan, source: "file", coreVerified: null }); else found.errors.push(r.error); return true; }
+  const c = WB.readConfig(v);
+  if (c) { found.configs.push({ path, value: v, config: c }); return true; }
+  return false;
+}
+function workbenchFromFiles(found) {
+  const w = wbState();
+  w.plans = [...w.plans.filter(p => p.source === "helper"), ...found.plans];
+  w.streams = found.streams;
+  if (!w.helper && found.configs.length) { const c = found.configs[0]; w.base = c; w.setup.config = c.path; w.edits = {}; }
+  w.planSel = null;
+  return found.errors;
+}
+function workbenchFromSample() {
+  const w = wbState(), s = globalThis.OBSERVATORY_WORKBENCH_SAMPLE;
+  if (!s) return [];
+  const errors = [];
+  const plans = [];
+  for (const p of s.plans) { const r = WB.readPlan(p.value, p.path); if (r && r.plan) plans.push({ path: p.path, plan: r.plan, source: "sample", coreVerified: null }); else if (r) errors.push(r.error); }
+  w.plans = [...w.plans.filter(p => p.source === "helper"), ...plans];
+  w.streams = s.progress.map(p => ({ path: p.path, batchId: p.path.split("/").pop().replace(/\.jsonl$/u, ""), text: p.text }));
+  if (!w.helper && s.config) {
+    w.base = { path: s.config.path, value: s.config.value, config: WB.readConfig(s.config.value) };
+    const a = plans.length ? plans[0].plan.command.argv : [];
+    const arg = k => { const i = a.indexOf("--" + k); return i >= 0 ? a[i + 1] : ""; };
+    Object.assign(w.setup, { config: s.config.path, cards: arg("cards"), tape: arg("tape"), out: arg("out") || "runs/premium" });
+  }
+  // The newest plan that is not blocked is the one on screen; the blocked one stays one pick away.
+  const ok = plans.map((p, i) => [p, i]).filter(([p]) => p.plan.status !== "blocked").pop();
+  w.planSel = ok ? w.plans.indexOf(ok[0]) : null;
+  return errors;
+}
+function wbCurrent() {
+  const w = wbState();
+  if (!w.plans.length) return null;
+  const i = w.planSel == null || !w.plans[w.planSel] ? w.plans.length - 1 : w.planSel;
+  return w.plans[i];
+}
+// The stream for a plan: the live one when the helper follows it, else a loaded file for the same batch.
+function wbStream(plan) {
+  const w = wbState();
+  if (w.live && plan && w.live.batchId === plan.batchId) return { live: true, path: w.live.out + "/progress/" + w.live.batchId + ".jsonl", state: w.live.state, exists: w.live.exists };
+  const f = w.streams.find(s => plan && s.batchId === plan.batchId) || (!plan ? w.streams[0] : null);
+  if (!f) return null;
+  if (!f.state) f.state = WB.readProgress(f.text, f.batchId);
+  return { live: false, path: f.path, state: f.state, exists: true };
+}
+
+// ---------- shared pieces ----------
+const wbDot = " · ";
+function wbHead(n, kindKey, title, extra) {
+  return el("header", { class: "plate-head" }, el("div", { class: "title" },
+    el("span", { class: "plate-no", text: t("wbPlateNo", { n: roman(n), k: t(kindKey) }) }),
+    el("h2", { id: "wb-" + n + "-title", tabindex: "-1", text: title })), extra || null);
+}
+function wbSection(n) { return el("section", { class: "sec wb-plate", id: "wb-" + n, "aria-labelledby": "wb-" + n + "-title" }); }
+async function wbCopy(btn, text) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch { /* use the fallback */ }
+  if (!ok) {
+    const ta = el("textarea", { class: "copy-buffer", readonly: true, "aria-hidden": "true" });
+    ta.value = text; document.body.append(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    ta.remove();
+  }
+  const label = btn.textContent;
+  btn.textContent = ok ? t("wbCopied") : t("linkCopyFailed");
+  setTimeout(() => { btn.textContent = label; }, 1400);
+}
+// A command on its own line, selectable, with a copy button. Shown even where a button can run it: the page and the
+// command line stay equivalent.
+function wbCmd(label, text, opts) {
+  const o = opts || {};
+  if (!text) return el("div", { class: "wb-cmd none" }, el("span", { class: "wb-cmd-k", text: label }), el("span", { class: "small faint", text: o.none || t("wbCmdNone") }));
+  return el("div", { class: "wb-cmd" + (o.cls ? " " + o.cls : "") },
+    el("span", { class: "wb-cmd-k", text: label, "data-tip": o.tip || null }),
+    el("code", { class: "wb-cmd-v mono", text }),
+    el("button", { type: "button", class: "btn-quiet wb-copy", onclick: e => wbCopy(e.currentTarget, text) }, t("wbCopy")));
+}
+const wbCode = c => el("span", { class: "wb-code", "data-tip": c.code + (c.stage ? wbDot + c.stage : "") }, code(c.code));
+const wbShort = (s, n) => (s ? (s.length > n ? s.slice(0, n) : s) : "—");
+const wbUsd = x => (x == null ? "—" : x === 0 ? "$0" : x < 0.01 ? "$" + x.toFixed(5) : x < 1 ? "$" + x.toFixed(4) : "$" + x.toFixed(2));
+function wbBusy(kind, fn) {
+  const w = wbState();
+  if (w.busy) return;
+  w.busy = kind; w.error = null;
+  renderWorkbenchLive(); wbSetupActions();
+  Promise.resolve().then(fn).catch(e => { w.error = e.code || "helper_unreachable"; w.errorDetail = e.detail || null; })
+    .finally(() => { w.busy = null; renderWorkbenchLive(); wbSetupActions(); });
+}
+
+// ---------- the view ----------
+function renderWorkbench() {
+  const box = $("workbench");
+  if (!box) return;
+  clear(box);
+  wbState();
+  box.append(wbIntro(), wbSetup(), el("div", { id: "wb-live", class: "wb-live" }));
+  renderWorkbenchLive();
+}
+function renderWorkbenchLive() {
+  const live = $("wb-live");
+  if (!live) return;
+  const entry = wbCurrent(), plan = entry ? entry.plan : null;
+  wbFollow(plan);
+  clear(live).append(wbPlanPlate(entry), wbMoneyPlate(plan), wbProgressPlate(plan));
+}
+function wbIntro() {
+  const w = wbState(), h = w.helper && w.helper.hello;
+  const sec = el("section", { class: "sec wb-intro", "aria-labelledby": "wb-title" });
+  const mode = w.helper ? (h ? t("wbModeHelper") : t("wbModeHelperWaiting")) : t("wbModeFile");
+  sec.append(el("header", { class: "plate-head" }, el("div", { class: "title" }, el("h2", { id: "wb-title", text: t("wbTitle") }))));
+  const core = h ? [h.cli ? null : t("wbNoCli"), h.plan ? null : t("wbNoPlan"), h.progress ? null : t("wbNoProgress")].filter(Boolean) : [];
+  sec.append(ident([
+    [t("wbMode"), mode, "strong", w.helper ? t("wbModeHelperTip") : t("wbModeFileTip")],
+    h ? [t("wbCheckout"), h.root, "mono"] : null,
+    h ? [t("wbCore"), core.length ? core.join(wbDot) : t("wbCoreOk"), core.length ? "warn-v" : null] : null,
+    h ? ["Node", h.node, "mono"] : null,
+    w.helper && w.helper.error ? [t("wbHelperErr"), code(w.helper.error), "warn-v"] : null]));
+  return sec;
+}
+
+// ---------- Plate I: setup ----------
+function wbSetup() {
+  const w = wbState(), s = w.setup;
+  const sec = wbSection(1);
+  sec.append(wbHead(1, "wbKindSetup", w.base ? w.base.config.batchId : t("wbSetupTitle")));
+  const list = (id, items) => el("datalist", { id }, ...(items || []).map(v => el("option", { value: v })));
+  const sug = w.suggest || {};
+  const lists = { config: sug.configs, cards: sug.cards, tape: sug.tapes, "judge-prompts": sug.judgePrompts };
+  const mats = el("div", { class: "wb-mats" });
+  mats.append(el("div", { class: "wb-target", role: "radiogroup", "aria-label": t("wbTarget") },
+    ...["run", "calibrate"].map(v => el("label", { class: "wb-seg" + (s.target === v ? " on" : "") },
+      el("input", { type: "radio", name: "wb-target", value: v, checked: s.target === v, onchange: () => { s.target = v; renderWorkbench(); } }), t("wbTarget_" + v)))));
+  for (const [k, label] of WB_FIELDS) {
+    const id = "wb-f-" + k;
+    mats.append(el("label", { class: "wb-field", for: id }, el("span", { class: "wb-field-k", text: t(label) }),
+      el("input", { id, type: "text", class: "mono", value: s[k] || "", spellcheck: "false", autocomplete: "off", list: lists[k] ? id + "-list" : null,
+        placeholder: k === "judge-prompts" || k === "card-id" ? t("wbOptional") : null,
+        onchange: e => { s[k] = e.target.value.trim(); if (k === "config" && w.helper && s[k]) wbLoadConfig(s[k]); else wbSetupActions(); } }),
+      lists[k] ? list(id + "-list", lists[k]) : null));
+  }
+  const vars = w.base ? wbVariables(w.base) : el("p", { class: "small faint wb-vars-empty", text: w.helper ? t("wbVarsEmptyHelper") : t("wbVarsEmptyFile") });
+  sec.append(el("div", { class: "wb-setup" }, el("div", { class: "wb-col" }, el("h3", { text: t("wbMaterials") }), mats),
+    el("div", { class: "wb-col" }, el("h3", { text: t("wbVariables") }), vars)));
+  sec.append(el("div", { id: "wb-setup-actions", class: "wb-actions-box" }));
+  setTimeout(wbSetupActions, 0);
+  return sec;
+}
+// The variables people change between runs; everything else in the config stays as it is.
+function wbVariables(base) {
+  const w = wbState(), c = base.config, e = w.edits;
+  const val = k => (e[k] !== undefined ? e[k] : c[k]);
+  const onEdit = (k, v) => { if (v === undefined || JSON.stringify(v) === JSON.stringify(c[k])) delete e[k]; else e[k] = v; w.saved = null; wbSetupActions(); };
+  const num = (k, step, label, tip) => el("label", { class: "wb-field small-field", for: "wb-v-" + k }, el("span", { class: "wb-field-k", text: label, "data-tip": tip || null }),
+    el("input", { id: "wb-v-" + k, type: "number", min: "0", step, value: val(k) ?? "", inputmode: "decimal",
+      oninput: ev => { const x = ev.target.value === "" ? null : Number(ev.target.value); onEdit(k, x === null && c[k] === null ? undefined : Number.isFinite(x) ? x : c[k]); } }));
+  const box = el("div", { class: "wb-vars" });
+  box.append(el("label", { class: "wb-field", for: "wb-v-batch" }, el("span", { class: "wb-field-k", text: t("wbBatchId"), "data-tip": t("wbBatchIdTip") }),
+    el("input", { id: "wb-v-batch", type: "text", class: "mono", value: val("batchId"), spellcheck: "false", oninput: ev => onEdit("batchId", ev.target.value.trim()) })));
+  const langs = val("languages");
+  box.append(el("div", { class: "wb-field" }, el("span", { class: "wb-field-k", text: t("wbLanguages") }),
+    el("div", { class: "wb-checks" }, ...["zh-CN", "en"].map(l => el("label", { class: "wb-check" },
+      el("input", { type: "checkbox", checked: langs.includes(l), onchange: ev => { const cur = val("languages"); onEdit("languages", ev.target.checked ? [...cur, l] : cur.filter(x => x !== l)); } }),
+      l === "zh-CN" ? "中文 zh-CN" : "English en")))));
+  box.append(el("div", { class: "wb-nums" }, num("repeats", "1", t("wbRepeats")), num("budgetUsd", "0.01", t("wbBudget"), t("wbBudgetTip")),
+    num("reserveUsd", "0.01", t("wbReserve"), t("wbReserveTip")), num("hardCapUsd", "0.01", t("wbHardCap"), t("wbHardCapTip"))));
+  const allIds = c.tutors.map(x => x.id);
+  const chosen = e.tutors ?? allIds;
+  box.append(el("div", { class: "wb-field" }, el("span", { class: "wb-field-k", text: t("wbTutors") }),
+    el("div", { class: "wb-checks col" }, ...c.tutors.map(m => el("label", { class: "wb-check" },
+      el("input", { type: "checkbox", checked: chosen.includes(m.id), onchange: ev => { const cur = e.tutors ?? allIds, next = ev.target.checked ? allIds.filter(x => cur.includes(x) || x === m.id) : cur.filter(x => x !== m.id); onEdit("tutors", JSON.stringify(next) === JSON.stringify(allIds) ? undefined : next); } }),
+      el("span", { class: "mono", text: m.id }), el("span", { class: "faint small", text: [m.label, m.provider + "/" + m.model].filter(Boolean).join(wbDot) }))))));
+  box.append(ident([[t("wbStudent"), c.student ? c.student.id + wbDot + c.student.model : "—", "mono"],
+    [t("wbJudges"), c.judges.map(j => j.id).join(", ") + (c.alternates.length ? " + " + c.alternates.map(j => j.id).join(", ") : ""), "mono"],
+    [t("wbPrices"), c.prices, "mono"], [t("wbKind"), c.kind, "mono"]]));
+  return box;
+}
+// What the form changed, the config that will be planned, and the plan command: refreshed in place while typing.
+function wbSetupActions() {
+  const box = $("wb-setup-actions");
+  if (!box) return;
+  const w = wbState(), s = w.setup;
+  const edited = w.base ? WB.editConfig(w.base.value, wbEditsFor(w)) : null;
+  const changed = edited ? edited.changed : [];
+  const cfgPath = changed.length ? (w.saved ? w.saved.path : "runs/workbench/configs/" + (edited.config.batchId || "config") + ".json") : s.config;
+  const out = "runs/workbench/plans/" + ((edited && edited.config.batchId) || "plan") + ".plan.json";
+  const argv = WB.planArgv(s.target, wbOptions(cfgPath), out);
+  const ps = WB.psLine(argv);
+  clear(box);
+  if (changed.length) box.append(el("p", { class: "wb-changed small" }, el("span", { class: "faint", text: t("wbChanged") }), " ", changed.map(k => t("wbField_" + k)).join("、"),
+    w.saved ? el("span", { class: "faint", text: wbDot + w.saved.path }) : null));
+  box.append(wbCmd(t("wbPlanCmd"), ps ? "New-Item -ItemType Directory -Force -Path 'runs/workbench/plans' | Out-Null; " + ps : null, { tip: t("wbPlanCmdTip") }));
+  const row = el("div", { class: "wb-actions" });
+  if (w.helper) {
+    row.append(el("button", { type: "button", class: "btn-primary", disabled: !!w.busy || !s.config || !s.cards || !s.tape || !(w.helper && w.helper.hello && w.helper.hello.plan),
+      onclick: () => wbBusy("plan", wbMakePlan) }, w.busy === "plan" ? t("wbPlanning") : t("wbMakePlan")));
+  } else if (changed.length) {
+    row.append(el("button", { type: "button", class: "btn-quiet", onclick: () => wbDownload(edited.config) }, t("wbDownloadConfig", { p: cfgPath })));
+  }
+  if (w.error) row.append(el("span", { class: "wb-err small", text: code(w.error) + (w.errorDetail ? wbDot + w.errorDetail : "") }));
+  if (row.childNodes.length) box.append(row);
+}
+const wbEditsFor = w => { const e = { ...w.edits }; if (e.batchId === "") delete e.batchId; return e; };
+function wbOptions(configPath) {
+  const s = wbState().setup;
+  return [["config", configPath], ["cards", s.cards], ["tape", s.tape], ["judge-prompts", s["judge-prompts"]], ["card-id", s["card-id"]], ["out", s.out || "runs/premium"]];
+}
+function wbDownload(config) {
+  const blob = new Blob([JSON.stringify(config, null, 2) + "\n"], { type: "application/json" });
+  const a = el("a", { href: URL.createObjectURL(blob), download: (config.batchId || "config") + ".json" });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function wbMakePlan() {
+  const w = wbState();
+  let cfg = w.setup.config;
+  if (w.base) {
+    const edited = WB.editConfig(w.base.value, wbEditsFor(w));
+    if (edited.changed.length) { w.saved = await wbApi("POST", "/api/write-config", { config: edited.config }); cfg = w.saved.path; }
+  }
+  const r = await wbApi("POST", "/api/plan", { target: w.setup.target, options: wbOptions(cfg) });
+  w.planCall = r;
+  if (r.plan && r.planId) {
+    w.plans.push({ path: t("wbPlanFromHelper", { n: w.plans.filter(p => p.source === "helper").length + 1 }), plan: WB.readPlan(r.plan).plan, source: "helper",
+      coreVerified: r.coreVerified, planId: r.planId, at: new Date().toISOString() });
+    w.planSel = w.plans.length - 1;
+  } else {
+    w.error = r.coreVerified === false ? "workbench_plan_core_refused" : r.readError ? r.readError.code : "workbench_plan_none";
+    w.errorDetail = r.stderr ? r.stderr.split("\n").slice(-2).join(" ") : r.readError ? r.readError.detail : null;
+  }
+}
+
+// ---------- Plate II: the plan ----------
+const wbStatusPip = s => pip(s === "ready" ? "good" : s === "partial" ? "needs_review" : "fail");
+function wbPlanPlate(entry) {
+  const w = wbState(), sec = wbSection(2);
+  const plan = entry ? entry.plan : null;
+  const pickPlan = w.plans.length > 1 ? el("label", { class: "wb-pick small", for: "wb-plan-pick" }, t("wbPlanPick"),
+    el("select", { id: "wb-plan-pick", onchange: e => { w.planSel = Number(e.target.value); renderWorkbenchLive(); } },
+      ...w.plans.map((p, i) => { const o = el("option", { value: String(i), text: p.path + wbDot + t("wbStatus_" + p.plan.status) }); if (p === entry) o.selected = true; return o; }))) : null;
+  sec.append(wbHead(2, "wbKindPlan", plan ? plan.batchId || t("wbPlanNoBatch") : t("wbPlanNone"), pickPlan));
+  if (!plan) {
+    sec.append(el("p", { class: "small faint", text: w.helper ? t("wbPlanEmptyHelper") : t("wbPlanEmptyFile") }));
+    return sec;
+  }
+  const verified = entry.source === "helper" ? (entry.coreVerified ? t("wbVerifiedCore") : t("wbVerifiedNo")) : t("wbVerifiedPage");
+  const cards = plan.cards.map(c => c.id + "@" + c.version).join(", ");
+  sec.append(ident([
+    [t("wbTarget"), t("wbTarget_" + plan.target)],
+    [t("wbModeOf"), t("wbMode_" + plan.mode), plan.mode === "hybrid_calibration" ? "warn-v" : null],
+    [t("wbKind"), plan.kind || "—", "mono"],
+    [t("wbCards"), cards || "—", "mono"],
+    [t("wbLanguages"), plan.languages.join(", ") || "—", "mono"],
+    [t("wbRepeats"), plan.repeats == null ? "—" : String(plan.repeats)],
+    [t("wbConfigSha"), wbShort(plan.configSha256 && plan.configSha256.replace(/^sha256:/u, ""), 12), "mono", plan.configSha256],
+    [t("wbCommit"), wbShort(plan.generatedBy.gitCommit, 10), "mono", plan.generatedBy.gitCommit],
+    [t("wbLedger"), t("wbLedger_" + plan.ledger.status) + (plan.ledger.batchStatus ? wbDot + plan.ledger.batchStatus : ""), null, plan.ledger.snapshotIdentity],
+    [t("wbChecked"), verified, null, t("wbCheckedTip")],
+    [t("wbFile"), entry.path, "mono"]]));
+  const n = plan.counts;
+  sec.append(el("div", { class: "rates inst-rates" },
+    fig(t("wbPlanStatus"), [wbStatusPip(plan.status), " " + t("wbStatus_" + plan.status)], null, { cls: "word wb-st-" + plan.status, tip: t("wbStatusTip_" + plan.status) }),
+    fig(t("wbPositions"), String(n.jobs), t("wbCountsLine", { n: n.new, c: n.complete, r: n.restart, u: n.unknown }), { tip: t("wbPositionsTip") }),
+    fig(t("wbBlockers"), String(plan.blockers.length), plan.blockers.length ? null : t("wbNone"), { cls: plan.blockers.length ? "over" : null }),
+    fig(t("wbUnchecked"), String(plan.unchecked.length), plan.warnings.length ? t("wbWarningsN", { n: plan.warnings.length }) : null, { tip: t("wbUncheckedTip") })));
+  // A plan is a snapshot: once the run has moved past it, say so, so its states and spend are not read as current.
+  const st0 = wbStream(plan), done = st0 && st0.state && st0.state.latest ? st0.state.latest : null;
+  if (done && done.jobsDone > n.complete) {
+    sec.append(el("p", { class: "wb-stale small" }, t("wbPlanStale", { d: done.jobsDone, t: done.jobsTotal }),
+      w.helper && entry.source === "helper" && !(w.run && w.run.state === "running") ? el("button", { type: "button", class: "btn-quiet", disabled: !!w.busy, onclick: () => wbBusy("plan", wbMakePlan) }, t("wbPlanAgain")) : null));
+  }
+  if (plan.blockers.length || plan.warnings.length || plan.unchecked.length) {
+    const group = (key, items, cls) => (items.length ? el("div", { class: "wb-issues " + cls }, el("h3", { text: t(key) }),
+      el("ul", null, ...items.map(i => el("li", null, wbCode(i), el("span", { class: "faint small", text: wbDot + t("wbStage_" + i.stage) })))) ) : null);
+    sec.append(el("div", { class: "wb-issue-grid" }, group("wbBlockers", plan.blockers, "block"), group("wbWarnings", plan.warnings, "warn"), group("wbUnchecked", plan.unchecked, "unchecked")));
+  }
+  if (plan.jobs.length) sec.append(wbMatrix(plan));
+  const cmd = WB.runCommand(plan);
+  sec.append(el("div", { class: "wb-cmds" },
+    wbCmd(t("wbRunCmd"), cmd.powershell, { tip: t("wbRunCmdTip"), none: plan.command.executionRequiresAuthorization ? t("wbRunAuth") : plan.status === "blocked" ? t("wbRunBlocked") : t("wbArgvOnly") }),
+    cmd.powershell ? null : wbCmd("argv", plan.status === "blocked" ? null : JSON.stringify(cmd.argv), { none: t("wbRunBlocked") })));
+  return sec;
+}
+// Seats down, card and language across, one mark per repeat in the order the runner visits them.
+function wbMatrix(plan) {
+  const m = WB.planMatrix(plan);
+  const big = plan.jobs.length > WB_MAX_TICKS;
+  const box = el("div", { class: "wb-matrix-box" });
+  const table = el("table", { class: "wb-matrix" });
+  table.append(el("thead", null, el("tr", null, el("th", { scope: "col", class: "wb-seat", text: m.probe ? t("wbProbe") : t("wbTutor") }),
+    ...m.cols.map(c => el("th", { scope: "col" }, el("span", { class: "mono", text: c.cardId }), el("span", { class: "faint wb-col-lang", text: " " + c.lang }))))));
+  const body = el("tbody");
+  for (const seat of m.seats) {
+    const tutor = plan.tutors.find(x => x.id === seat);
+    body.append(el("tr", null, el("th", { scope: "row", class: "wb-seat" }, el("span", { class: "mono", text: seat }),
+      tutor ? el("span", { class: "faint small", text: tutor.requestedModel }) : null),
+      ...m.cols.map(c => {
+        const jobs = m.cell(seat, c);
+        if (big) {
+          const k = s => jobs.filter(j => j.state === s).length;
+          return el("td", { class: "small" }, WB.JOB_STATES.filter(s => k(s)).map(s => t("wbJob_" + s) + " " + k(s)).join(wbDot));
+        }
+        return el("td", null, el("span", { class: "wb-marks" }, ...jobs.map(j => el("span", { class: "jm " + j.state,
+          "data-tip": ["#" + j.repeatIndex, t("wbJob_" + j.state), j.runId.slice(0, 16) + "…", j.restartOf ? t("wbRestartOf", { r: j.restartOf.slice(0, 16) + "…" }) : null].filter(Boolean).join(wbDot) }))));
+      })));
+  }
+  table.append(body);
+  box.append(table);
+  if (!big) box.append(el("div", { class: "legend small" }, ...WB.JOB_STATES.filter(s => plan.counts[s]).map(s => el("span", null, el("span", { class: "jm " + s }), t("wbJob_" + s) + " " + plan.counts[s]))));
+  return box;
+}
+
+// ---------- Plate III: calls and money ----------
+function wbMoneyPlate(plan) {
+  const sec = wbSection(3);
+  sec.append(wbHead(3, "wbKindMoney", plan ? t("wbMoneyTitle") : t("wbPlanNone")));
+  if (!plan) return sec;
+  const b = WB.budgetLine(plan), env = plan.costEnvelopeUsd;
+  const within = b.within === true ? "yes" : b.within === false ? "no" : "unknown";
+  sec.append(el("div", { class: "rates inst-rates" },
+    fig(t("wbEnvelope"), wbUsd(env.total), t("wbEnvStatus_" + env.status), { cls: "small-num" + (env.total == null ? " na" : ""), tip: env.basis }),
+    fig(b.shared ? t("wbSpentShared") : t("wbSpent"), wbUsd(b.spent), b.shared ? t("wbBatchSpent", { v: wbUsd(b.batchSpent) }) : t("wbSpentSub"), { cls: "small-num" + (b.spent == null ? " na" : ""), tip: t("wbSpentTip") }),
+    fig(t("wbBudget"), wbUsd(b.budget), t("wbBudgetSub", { r: wbUsd(b.reserve), h: wbUsd(b.hardCap) }), { cls: "small-num", tip: t("wbReserveTip") }),
+    fig(t("wbWithin"), t("wbWithin_" + within), b.simulated ? t("wbSimulated") : null, { cls: "word wb-within-" + within, tip: t("wbWithinTip_" + within) })));
+  sec.append(wbRuler(b));
+  const rows = WB.callRows(plan);
+  if (rows.length) {
+    const body = el("tbody");
+    for (const role of WB.ROLES) {
+      const rs = rows.filter(r => r.role === role);
+      if (!rs.length) continue;
+      body.append(el("tr", { class: "fam" }, el("th", { colspan: "5", scope: "colgroup" }, t("role_" + role),
+        el("span", { class: "faint", text: wbDot + wbUsd(env.byRole[role]) }))));
+      for (const r of rs) body.append(el("tr", null,
+        el("th", { scope: "row" }, el("span", { class: "mono", text: r.model }), r.simulated ? el("span", { class: "wb-sim small", text: t("wbSimShort"), "data-tip": t("wbSimulated") }) : null),
+        el("td", { class: "num", "data-tip": r.basisLogical, text: r.logical == null ? "—" : String(r.logical) }),
+        el("td", { class: "num", "data-tip": r.basisTransport, text: r.transport == null ? "—" : String(r.transport) }),
+        el("td", { class: "num", text: wbUsd(r.perAttemptUsd) }),
+        el("td", { class: "num faint", text: String(r.outputTokens) })));
+    }
+    sec.append(el("div", { class: "wb-calls-box" }, el("table", { class: "wb-calls" },
+      el("thead", null, el("tr", null, el("th", { scope: "col", text: t("wbModel") }),
+        el("th", { scope: "col", class: "num", "data-tip": t("wbLogicalTip") }, el("span", { class: "hint", text: t("wbLogical") })),
+        el("th", { scope: "col", class: "num", "data-tip": t("wbTransportTip") }, el("span", { class: "hint", text: t("wbTransport") })),
+        el("th", { scope: "col", class: "num", "data-tip": t("wbPerAttemptTip") }, el("span", { class: "hint", text: t("wbPerAttempt") })),
+        el("th", { scope: "col", class: "num", text: t("wbOutTokens") }))), body)));
+  }
+  return sec;
+}
+// Zero to the hard cap: spend so far as a solid run, the cost envelope as a hatched band after it, the budget and the
+// hard cap as ticks. An envelope that runs past the hard cap is cut at the edge and its end value is written there.
+function wbRuler(b) {
+  const top = Math.max(b.hardCap || 0, b.budget || 0, b.spent || 0) * 1.12 || 1;
+  const pos = x => Math.max(0, Math.min(100, (x / top) * 100));
+  const box = el("div", { class: "wb-ruler", role: "img", "aria-label": t("wbRulerAria", { s: wbUsd(b.spent), e: wbUsd(b.envelope), b: wbUsd(b.budget), h: wbUsd(b.hardCap) }) });
+  const track = el("div", { class: "wb-track" });
+  if (b.spent != null) track.append(el("span", { class: "wb-spent", style: "width:" + pos(b.spent).toFixed(2) + "%" }));
+  if (b.envelope != null && b.spent != null) {
+    const from = pos(b.spent), to = pos(b.spent + b.envelope);
+    track.append(el("span", { class: "wb-env" + (b.spent + b.envelope > top ? " cut" : ""), style: "left:" + from.toFixed(2) + "%;width:" + Math.max(0.4, to - from).toFixed(2) + "%" }));
+  }
+  const tick = (x, cls, label) => (x == null ? null : el("span", { class: "wb-tick " + cls, style: "left:" + pos(x).toFixed(2) + "%" }, el("span", { class: "wb-tick-l", text: label + " " + wbUsd(x) })));
+  track.append(tick(b.budget, "budget", t("wbBudgetShort")), tick(b.hardCap, "cap", t("wbHardCapShort")));
+  box.append(track);
+  const keys = el("div", { class: "legend small" },
+    el("span", null, el("span", { class: "wb-key spent" }), t("wbSpentKey")),
+    el("span", null, el("span", { class: "wb-key env" }), t("wbEnvKey")),
+    b.envelope != null && b.spent != null && b.spent + b.envelope > top ? el("span", { class: "wb-cutnote" }, t("wbEnvCut", { v: wbUsd(b.envelope) })) : null);
+  box.append(keys);
+  return box;
+}
+
+// ---------- Plate IV: progress, stop and resume ----------
+function wbProgressPlate(plan) {
+  const w = wbState(), sec = wbSection(4);
+  const stream = wbStream(plan);
+  const s = stream && stream.state;
+  const running = !!(w.helper && w.run && w.run.state === "running" && plan && w.run.batchId === plan.batchId);
+  const latest = s && s.latest;
+  const phase = !s || s.phase === "none" ? "none" : s.phase === "open" ? (running ? "running" : stream.live ? "open" : "open-file") : s.phase;
+  sec.append(wbHead(4, "wbKindProgress", plan ? plan.batchId || "—" : stream ? stream.state.batchId : t("wbPlanNone")));
+  if (!plan && !stream) { sec.append(el("p", { class: "small faint", text: t("wbProgressEmpty") })); return sec; }
+  const reason = s && s.stopReason;
+  sec.append(el("div", { class: "rates inst-rates" },
+    fig(t("wbPhase"), [wbPhasePip(phase), " " + t("wbPhase_" + phase)], reason ? code(reason) : null, { cls: "word wb-ph-" + phase, tip: t("wbPhaseTip_" + phase) }),
+    fig(t("wbDone"), latest ? [String(latest.jobsDone), el("small", { text: "/" + latest.jobsTotal })] : "—", t("wbDoneSub"), { tip: t("wbDoneTip"), cls: latest ? null : "na" }),
+    fig(latest && latest.sharedSpentUsd != null ? t("wbSpentShared") : t("wbSpent"), latest ? wbUsd(latest.sharedSpentUsd != null ? latest.sharedSpentUsd : latest.spentUsd) : "—",
+      latest ? t("wbAt", { t: whenShort(latest.at) }) : null, { cls: "small-num" + (latest ? "" : " na"), tip: t("wbSpentTip") }),
+    fig(t("wbInvocations"), s ? String(s.invocations.length) : "0", s && s.invocations.length ? t("wbEvents", { n: s.events.length }) : null)));
+  sec.append(wbStrip(plan, s));
+  if (s && (s.issues.length || s.invocations.some(i => i.issues.length))) {
+    sec.append(el("div", { class: "wb-issues block" }, el("h3", { text: t("wbStreamIssues") }), el("ul", null,
+      ...s.issues.map(i => el("li", null, el("span", { class: "wb-code", "data-tip": i.code }, code(i.code)), i.n ? el("span", { class: "faint small", text: wbDot + t("wbLinesN", { n: i.n, l: (i.lines || []).join(", ") }) }) : null)),
+      ...s.invocations.filter(i => i.issues.length).map(i => el("li", null, el("span", { class: "mono small", text: i.id.slice(0, 8) }), wbDot, i.issues.map(code).join("、"))))));
+  }
+  if (s && s.invocations.length) sec.append(wbInvocations(s));
+  sec.append(wbControls(plan, stream, s, running));
+  sec.append(el("p", { class: "plate-foot", text: [t("wbFile"), stream ? stream.path : wbOutOf(plan) + "/progress/" + plan.batchId + ".jsonl"].join(" ") }));
+  return sec;
+}
+const wbPhasePip = p => pip(p === "complete" ? "good" : p === "running" ? "flawed" : p === "stopped" ? "needs_review" : p === "none" ? "none" : "fail");
+// One tick per position the plan lists, in its order, coloured by the newest job_end the stream holds for it. Without
+// a plan for the same batch, a plain done/total run.
+function wbStrip(plan, s) {
+  const box = el("div", { class: "ppos" });
+  const total = s && s.latest ? s.latest.jobsTotal : plan ? plan.counts.jobs : 0;
+  if (!total) return box;
+  const usePlan = plan && plan.jobs.length && plan.jobs.length <= WB_MAX_TICKS && (!s || !s.latest || s.latest.jobsTotal === plan.jobs.length);
+  const strip = el("div", { class: "pstrip wb-strip", role: "img", "aria-label": t("wbStripAria", { d: s && s.latest ? s.latest.jobsDone : 0, n: total }) });
+  const counts = new Map();
+  const add = k => counts.set(k, (counts.get(k) || 0) + 1);
+  if (usePlan) {
+    for (const j of plan.jobs) {
+      const pos = s ? s.positions.get(j.runId) : null;
+      const k = pos ? (pos.running ? "running" : pos.status) : j.state === "complete" ? "before" : "pending";
+      add(k);
+      strip.append(el("span", { class: "ptick wb-" + k, "data-tip": [j.probeId || j.tutorId, j.cardId, j.lang, "#" + j.repeatIndex, t("wbTick_" + k)].join(wbDot) }));
+    }
+  } else {
+    const done = s && s.latest ? s.latest.jobsDone : 0;
+    strip.classList.add("bar");
+    strip.append(el("span", { class: "wb-bar" }, el("span", { class: "wb-bar-done", style: "width:" + ((done / total) * 100).toFixed(2) + "%" })));
+  }
+  box.append(strip);
+  if (usePlan) box.append(el("div", { class: "legend small" }, ...["scored", "unscored", "needs_review", "student_invalid", "error", "running", "before", "pending"].filter(k => counts.get(k))
+    .map(k => el("span", null, el("span", { class: "ptick wb-" + k }), t("wbTick_" + k) + " " + counts.get(k)))));
+  return box;
+}
+function wbInvocations(s) {
+  const body = el("tbody");
+  s.invocations.forEach((inv, i) => {
+    const end = inv.terminal;
+    body.append(el("tr", null,
+      el("td", { class: "num", text: String(i + 1) }),
+      el("td", { class: "mono small", "data-tip": inv.id, text: inv.id.slice(0, 8) }),
+      el("td", { class: "small wb-nowrap", "data-tip": inv.first ? when(inv.first.at) : null, text: inv.first ? whenShort(inv.first.at) : "—" }),
+      el("td", { class: "num", text: inv.start ? String(inv.start.jobsDone) : "—" }),
+      el("td", { class: "num", text: inv.last ? String(inv.last.jobsDone) : "—" }),
+      el("td", { class: "small wb-nowrap" }, end ? (end.event === "batch_end" ? t("wbEndComplete") : code(end.reason)) : el("span", { class: "faint", text: t("wbEndOpen") })),
+      el("td", { class: "small wb-err", text: inv.issues.map(code).join("、") })));
+  });
+  return el("div", { class: "wb-inv-box" }, el("table", { class: "wb-inv" },
+    el("thead", null, el("tr", null, ...["#", "wbInvId", "wbInvStart", "wbInvFrom", "wbInvTo", "wbInvEnd", "wbInvIssues"].map(k => el("th", { scope: "col", class: k === "wbInvFrom" || k === "wbInvTo" || k === "#" ? "num" : null, text: k === "#" ? "#" : t(k) })))), body));
+}
+// Start, stop between jobs, withdraw the stop, resume. Offline replay runs only, through the helper; for anything else,
+// and in a file page, the same steps as PowerShell lines.
+function wbControls(plan, stream, s, running) {
+  const w = wbState();
+  const box = el("div", { class: "wb-controls" });
+  if (!plan) return box;
+  const cmd = WB.runCommand(plan);
+  const out = wbOutOf(plan);
+  const marks = WB.stopCommands(out, plan.batchId || "");
+  const L = w.live && w.live.batchId === plan.batchId ? w.live : null;
+  const stopOn = !!(L && L.stop);
+  const phase = s ? s.phase : "none";
+  if (w.helper && L) {
+    const row = el("div", { class: "wb-actions" });
+    const busy = !!w.busy;
+    const entry = wbCurrent();
+    if (running) {
+      row.append(stopOn
+        ? el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("unstop", wbUnstop) }, t("wbUnstop"))
+        : el("button", { type: "button", class: "btn-primary wb-stop", disabled: busy, onclick: () => wbBusy("stop", wbStop) }, t("wbStop")));
+      row.append(el("span", { class: "small faint", text: stopOn ? t("wbStopPending") : t("wbRunningPid", { p: w.run.pid }) }));
+    } else if (cmd.runnable && entry && entry.source === "helper" && entry.coreVerified) {
+      if (stopOn) row.append(el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("unstop", wbUnstop) }, t("wbUnstop")),
+        el("span", { class: "small faint", text: t("wbStopStays") }));
+      else row.append(el("button", { type: "button", class: "btn-primary", disabled: busy, onclick: () => wbBusy("run", wbStart) },
+        phase === "stopped" || phase === "open" ? t("wbResume") : phase === "complete" ? t("wbRunAgain") : t("wbStart")));
+    } else {
+      row.append(el("span", { class: "small faint", text: !cmd.runnable ? (plan.command.executionRequiresAuthorization ? t("wbRunAuth") : t("wbRunBlocked")) : t("wbRunReplan") }));
+      if (stopOn) row.append(el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("unstop", wbUnstop) }, t("wbUnstop")));
+    }
+    if (w.run && w.run.state === "exited" && w.run.batchId === plan.batchId) {
+      const r = w.run.result;
+      row.append(el("span", { class: "small " + (w.run.exitCode === 0 ? "faint" : "wb-err"), "data-tip": w.run.stderr || null,
+        text: t("wbExited", { c: w.run.exitCode == null ? "—" : w.run.exitCode }) + (r && r.stopReason ? wbDot + code(r.stopReason) : r && r.status ? wbDot + r.status : "") }));
+    }
+    if (w.error) row.append(el("span", { class: "wb-err small", text: code(w.error) }));
+    box.append(row);
+    box.append(el("p", { class: "small faint wb-marker" }, t("wbMarker"), " ", el("span", { class: "mono", text: marks ? marks.path : "—" }), wbDot, stopOn ? t("wbMarkerOn") : t("wbMarkerOff")));
+  }
+  // The same steps by hand, for a run started from the launcher or a page opened as a file.
+  const manual = el("details", { class: "wb-manual", open: !w.helper ? true : null }, el("summary", { text: t("wbManual") }),
+    wbCmd(phase === "stopped" ? t("wbCmdResume") : t("wbCmdRun"), cmd.powershell, { none: plan.command.executionRequiresAuthorization ? t("wbRunAuth") : t("wbRunBlocked") }),
+    marks ? wbCmd(t("wbCmdStop"), marks.create, { tip: t("wbCmdStopTip") }) : null,
+    marks ? wbCmd(t("wbCmdUnstop"), marks.remove) : null);
+  box.append(manual);
+  return box;
+}
+async function wbStart() {
+  const w = wbState(), entry = wbCurrent();
+  w.run = await wbApi("POST", "/api/run", { planId: entry.planId });
+  wbPoll();
+}
+async function wbStop() { const w = wbState(), L = w.live; L.stop = (await wbApi("POST", "/api/stop", { out: L.out, batch: L.batchId })).exists; }
+async function wbUnstop() { const w = wbState(), L = w.live; L.stop = (await wbApi("POST", "/api/unstop", { out: L.out, batch: L.batchId })).exists; }

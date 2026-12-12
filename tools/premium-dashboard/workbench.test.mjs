@@ -1,0 +1,284 @@
+// Tests for the workbench readers (workbench.js) and the local helper (workbench-server.mjs). Every plan, stream and
+// config here is synthetic: the sample was written by Core's own `premium plan` and an offline replay run.
+/* global Buffer, URL, structuredClone, setTimeout */
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, copyFileSync } from "node:fs";
+import { request } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+await import("./workbench.js");
+await import("./sample/workbench-sample.js");
+const W = globalThis.ObservatoryWorkbench;
+const S = globalThis.OBSERVATORY_WORKBENCH_SAMPLE;
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = resolve(here, "../..");
+const planOf = name => structuredClone(S.plans.find(p => p.path.includes(name)).value);
+const stream = () => S.progress[0].text;
+
+// ---------- plans ----------
+test("the sample is synthetic and Core's three plans read as written", () => {
+  assert.equal(S.source, "synthetic");
+  const [before, after, blocked] = ["1-before-run", "2-after-stop", "3-blocked"].map(n => W.readPlan(planOf(n), n));
+  assert.equal(before.plan.status, "partial");
+  assert.deepEqual(before.plan.counts, { jobs: 48, new: 48, complete: 0, restart: 0, unknown: 0 });
+  assert.equal(after.plan.counts.complete, 10);
+  assert.equal(blocked.plan.status, "blocked");
+  assert.deepEqual(blocked.plan.blockers, [{ code: "card-id", stage: "materials" }]);
+  assert.equal(W.readPlan({ schema: "something-else" }), null);
+});
+
+test("a plan Core would refuse is refused, and the reason names the field", () => {
+  const cases = {
+    "plan.extra (unexpected)": p => { p.extra = 1; },
+    "plan.counts.new": p => { p.counts.new = 1; },
+    "plan.status (blockers)": p => { p.status = "blocked"; },
+    "plan.command.argv": p => { p.command.argv[1] = "other.js"; },
+    "plan.costEnvelopeUsd.total": p => { p.costEnvelopeUsd.total = null; },
+    "plan.budget.budgetUsd": p => { p.budget.budgetUsd = -1; },
+    "plan.languages[0]": p => { p.languages = ["fr"]; },
+    "plan.jobs[0].runId": p => { p.jobs[0].runId = "run-x"; },
+    "plan.callUpperBound (pairs)": p => { p.callUpperBound.pop(); },
+    "plan.command.executionRequiresAuthorization": p => { p.mode = "hybrid_calibration"; },
+  };
+  for (const [field, mutate] of Object.entries(cases)) {
+    const p = planOf("2-after-stop");
+    mutate(p);
+    const r = W.readPlan(p, "x.json");
+    assert.ok(r.error, field);
+    assert.equal(r.error.code, "workbench_plan_invalid");
+    assert.equal(r.error.detail, "x.json: " + field);
+  }
+});
+
+test("positions, calls and the budget line are the plan's own, never summed across kinds", () => {
+  const p = W.readPlan(planOf("2-after-stop")).plan;
+  const m = W.planMatrix(p);
+  assert.deepEqual(m.seats, ["tiles", "tiles-b"]);
+  assert.deepEqual(m.cols.map(c => c.lang), ["en", "zh-CN"]);
+  assert.equal(m.cell("tiles", m.cols[0]).length, 12);
+  assert.equal(m.seats.flatMap(s => m.cols.flatMap(c => m.cell(s, c))).length, p.counts.jobs);
+  const rows = W.callRows(p);
+  assert.equal(rows.length, p.callUpperBound.length / 2);
+  for (const r of rows) assert.ok(r.logical !== undefined && r.transport !== undefined && !("total" in r));
+  const b = W.budgetLine(p);
+  assert.equal(b.envelope, p.costEnvelopeUsd.total);
+  assert.equal(b.spent, p.budget.spentUsd);
+  assert.equal(b.simulated, true);
+  // A shared budget shows the shared spend, which already includes the batch: the two are not added.
+  const shared = W.budgetLine({ ...p, budget: { ...p.budget, sharedSpentUsd: 0.5 } });
+  assert.deepEqual([shared.spent, shared.batchSpent, shared.shared], [0.5, p.budget.spentUsd, true]);
+});
+
+test("commands: the plan's argv plus --workbench, PowerShell lines by Core's quoting rule, stop marker lines", () => {
+  const p = W.readPlan(planOf("2-after-stop")).plan;
+  const run = W.runCommand(p);
+  assert.deepEqual(run.argv, [...p.command.argv, "--workbench"]);
+  assert.equal(run.powershell, p.command.powershell + " '--workbench'");
+  assert.equal(run.runnable, true);
+  assert.equal(W.runCommand(W.readPlan(planOf("3-blocked")).plan).runnable, false);
+  assert.equal(W.psLine(["node", "a b\\", "it's", "C:\\Program Files\\x"]), "& 'node' 'a b\\\\' 'it''s' 'C:\\Program Files\\x'");
+  for (const bad of [["a\"b"], ["--%"], [""], ["x\ny"], ["\u201cq\u201d"]]) assert.equal(W.psLine(bad), null, JSON.stringify(bad));
+  assert.deepEqual(W.stopCommands("runs/x/", "b-1"), {
+    create: "New-Item -ItemType Directory -Force -Path 'runs/x/stop' | Out-Null; New-Item -ItemType File -Path 'runs/x/stop/b-1'",
+    remove: "Remove-Item -LiteralPath 'runs/x/stop/b-1'", path: "runs/x/stop/b-1" });
+  assert.deepEqual(W.planArgv("run", [["config", "c.json"], ["cards", "cards"], ["tape", "t.json"], ["evil", "x"], ["card-id", ""], ["out", "runs/o"]], "p.json"),
+    ["node", "dist/src/cli/premium.js", "plan", "--target", "run", "--config", "c.json", "--cards", "cards", "--tape", "t.json", "--out", "runs/o", "--output", "p.json"]);
+  assert.equal(W.planArgv("rejudge", [], "p.json"), null);
+});
+
+// ---------- progress ----------
+test("the sample stream: one invocation, stopped by the operator at 10 of 48, with no problems", () => {
+  const s = W.readProgress(stream(), "synthetic-workbench");
+  assert.equal(s.phase, "stopped");
+  assert.equal(s.stopReason, "operator_stop");
+  assert.equal(s.invocations.length, 1);
+  assert.deepEqual([s.latest.jobsDone, s.latest.jobsTotal], [10, 48]);
+  assert.deepEqual(s.issues, []);
+  assert.deepEqual(s.invocations[0].issues, []);
+  assert.equal([...s.positions.values()].filter(x => x.status === "scored").length, 10);
+});
+
+test("framing: CRLF accepted, pieces joined, a torn last line held back and never read as an event", () => {
+  const text = stream().replace(/\n/gu, "\r\n");
+  const torn = text.slice(0, text.length - 30);
+  const r = W.progressReader("synthetic-workbench");
+  for (let i = 0; i < torn.length; i += 97) r.feed(torn.slice(i, i + 97));
+  const s = r.state();
+  assert.equal(s.events.length, stream().trim().split("\n").length - 1);
+  assert.equal(s.partialLine, true);
+  assert.deepEqual(s.issues, [{ code: "progress_partial_line" }]);
+  assert.equal(s.phase, "open");
+});
+
+test("gaps and anomalies are reported, not repaired; a resumed invocation starts a new baseline", () => {
+  const lines = stream().trim().split("\n");
+  const bad = [...lines];
+  bad.splice(2, 0, "{not json");
+  bad[4] = bad[4].replace(/"seq":(\d+)/u, (_, n) => '"seq":' + (Number(n) + 5));
+  const s = W.readProgress(bad.join("\n") + "\n", "synthetic-workbench");
+  assert.deepEqual(s.issues, [{ code: "progress_gap", lines: [3], n: 1 }]);
+  assert.ok(s.invocations[0].issues.includes("progress_seq_gap"));
+  // Another batch's lines are counted, not mixed in.
+  assert.equal(W.readProgress(stream(), "other-batch").events.length, 0);
+  // A second invocation (a resume) after the stop: its own seq from 1, counts from the committed baseline.
+  const resumed = lines.map(l => JSON.parse(l)).slice(0, 3).map((e, i) => ({ ...e, invocationId: "00000000-0000-4000-8000-000000000001", seq: i + 1,
+    jobsDone: e.event === "batch_start" ? 10 : e.event === "job_end" ? 11 : 10 }));
+  resumed[0] = { ...resumed[0], event: "batch_start" };
+  const s2 = W.readProgress(stream() + resumed.map(e => JSON.stringify(e)).join("\n") + "\n", "synthetic-workbench");
+  assert.equal(s2.invocations.length, 2);
+  assert.equal(s2.phase, "open");
+  assert.equal(s2.latest.jobsDone, 11);
+});
+
+test("an event Core's guard would refuse is a gap", () => {
+  const first = JSON.parse(stream().split("\n")[0]);
+  const bad = [{ ...first, seq: 2 }, { ...first, jobsDone: 99 }, { ...first, extra: 1 }, { ...first, at: "yesterday" }, { ...first, event: "batch_end", status: "complete" }];
+  for (const e of bad) assert.equal(W.readEvent(e), null, JSON.stringify(e).slice(0, 80));
+  assert.ok(W.readEvent(first));
+});
+
+// ---------- config ----------
+test("editing a config changes the named variables and nothing else", () => {
+  const base = S.config.value;
+  assert.ok(W.readConfig(base));
+  assert.equal(W.readConfig({ batchId: "x" }), null);
+  const { config, changed } = W.editConfig(base, { batchId: "next", repeats: 2, languages: ["en"], tutors: ["tiles-b"], budgetUsd: base.budgetUsd });
+  assert.deepEqual(changed.sort(), ["batchId", "languages", "repeats", "tutors"]);
+  assert.equal(config.tutors.length, 1);
+  assert.equal(config.tutors[0].id, "tiles-b");
+  const strip = c => Object.fromEntries(Object.entries(c).filter(([k]) => !["batchId", "repeats", "languages", "tutors"].includes(k)));
+  assert.deepEqual(strip(config), strip(base));
+  assert.equal(S.config.value.batchId, "synthetic-workbench", "the base config is not touched");
+});
+
+// ---------- the helper ----------
+// A stand-in checkout: a fake Core CLI that writes the sample plan and stream, the real network guard, and materials.
+function fakeCheckout() {
+  const root = mkdtempSync(join(tmpdir(), "observatory-wb-test-"));
+  for (const d of ["dist/src/cli", "dist/src/premium", "scripts", "m/cards", "runs"]) mkdirSync(join(root, d), { recursive: true });
+  copyFileSync(join(repo, "scripts/test-network-guard.mjs"), join(root, "scripts/test-network-guard.mjs"));
+  writeFileSync(join(root, "m/config.json"), JSON.stringify(S.config.value));
+  writeFileSync(join(root, "m/tape.json"), "{}");
+  const plan = planOf("2-after-stop");
+  plan.command.argv[plan.command.argv.indexOf("--out") + 1] = "runs/o";
+  plan.command.powershell = W.psLine(plan.command.argv);
+  writeFileSync(join(root, "plan.fixture.json"), JSON.stringify(plan));
+  const hybrid = planOf("2-after-stop");
+  Object.assign(hybrid, { target: "calibrate", mode: "hybrid_calibration" });
+  hybrid.command = { ...hybrid.command, argv: ["node", "dist/src/cli/premium.js", "calibrate", "--live-student"], powershell: null, executionRequiresAuthorization: true };
+  writeFileSync(join(root, "hybrid.fixture.json"), JSON.stringify(hybrid));
+  writeFileSync(join(root, "stream.fixture.jsonl"), stream() + '{"torn":');
+  writeFileSync(join(root, "dist/src/premium/plan-contract.js"), "export const isPremiumPlan = p => !!p && p.schema === 'tutorbench.premium-plan';\n");
+  writeFileSync(join(root, "dist/src/cli/premium.js"), `
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const [cmd, ...a] = process.argv.slice(2);
+const opt = k => { const i = a.indexOf("--" + k); return i >= 0 ? a[i + 1] : undefined; };
+writeFileSync(join(process.cwd(), "env." + cmd + ".json"), JSON.stringify(Object.keys(process.env)));
+if (cmd === "plan") {
+  writeFileSync(opt("output"), readFileSync(opt("config").includes("hybrid") ? "hybrid.fixture.json" : "plan.fixture.json"));
+  console.log(JSON.stringify({ status: "partial" }));
+} else if (cmd === "run") {
+  const out = opt("out");
+  mkdirSync(join(out, "progress"), { recursive: true });
+  writeFileSync(join(out, "progress", "synthetic-workbench.jsonl"), readFileSync("stream.fixture.jsonl"));
+  console.log(JSON.stringify({ batchId: "synthetic-workbench", status: "running", stopReason: "operator_stop" }));
+}
+`);
+  writeFileSync(join(root, "m/hybrid-config.json"), JSON.stringify(S.config.value));
+  return root;
+}
+function raw(port, path, { method = "GET", headers = {}, body } = {}) {
+  return new Promise((done, fail) => {
+    const r = request({ host: "127.0.0.1", port, path, method, headers }, res => {
+      let text = ""; res.setEncoding("utf8"); res.on("data", d => { text += d; }); res.on("end", () => done({ status: res.statusCode, text }));
+    });
+    r.on("error", fail);
+    if (body) r.write(body);
+    r.end();
+  });
+}
+
+test("the helper: local host only, token and JSON required, paths kept in the checkout, static files from its own folder", async () => {
+  const { createWorkbench } = await import("./workbench-server.mjs");
+  const root = fakeCheckout();
+  const wb = createWorkbench({ root });
+  const url = await wb.listen();
+  const port = Number(new URL(url).port);
+  const H = { "x-observatory-token": wb.token, "content-type": "application/json", host: "127.0.0.1:" + port };
+  try {
+    assert.equal((await raw(port, "/api/hello", { headers: { ...H, host: "evil.test:" + port } })).status, 421, "DNS rebinding is refused");
+    assert.equal((await raw(port, "/api/hello", { headers: { host: H.host } })).status, 403, "no token");
+    assert.equal((await raw(port, "/api/hello", { headers: { ...H, origin: "http://evil.test" } })).status, 403, "foreign origin");
+    assert.equal((await raw(port, "/api/stop", { method: "POST", headers: { ...H, "content-type": "text/plain" }, body: "{}" })).status, 415, "a form post cannot drive it");
+    const hello = JSON.parse((await raw(port, "/api/hello", { headers: H })).text);
+    assert.deepEqual([hello.cli, hello.plan], [true, true]);
+    const page = await raw(port, "/", { headers: { host: H.host } });
+    assert.equal(page.status, 200);
+    assert.ok(page.text.includes('<meta name="observatory-workbench" content="' + wb.token + '">'));
+    for (const p of ["/workbench-server.mjs", "/workbench.test.mjs", "/../../package.json", "/%2e%2e/%2e%2e/package.json"])
+      assert.equal((await raw(port, p, { headers: { host: H.host } })).status, 404, p);
+    for (const config of ["../outside.json", "/etc/passwd", "C:\\x.json"]) {
+      const r = await raw(port, "/api/plan", { method: "POST", headers: H, body: JSON.stringify({ target: "run", options: [["config", config], ["cards", "m/cards"], ["tape", "m/tape.json"], ["out", "runs/o"]] }) });
+      assert.equal(r.status, 400, config);
+    }
+    const stopBad = await raw(port, "/api/stop", { method: "POST", headers: H, body: JSON.stringify({ out: "runs/o", batch: "../x" }) });
+    assert.equal(stopBad.status, 400);
+  } finally { await wb.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test("the helper plans through Core, starts offline replays only, never passes a key on, and reads whole lines", async () => {
+  const { createWorkbench } = await import("./workbench-server.mjs");
+  const root = fakeCheckout();
+  process.env.WORKBENCH_TEST_API_KEY = "sk-not-a-real-key";
+  const wb = createWorkbench({ root });
+  const url = await wb.listen();
+  const port = Number(new URL(url).port);
+  const H = { "x-observatory-token": wb.token, "content-type": "application/json", host: "127.0.0.1:" + port };
+  const call = async (method, path, body) => { const r = await raw(port, path, { method, headers: H, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, v: JSON.parse(r.text) }; };
+  const opts = cfg => ({ target: "run", options: [["config", cfg], ["cards", "m/cards"], ["tape", "m/tape.json"], ["out", "runs/o"]] });
+  try {
+    const plan = await call("POST", "/api/plan", opts("m/config.json"));
+    assert.equal(plan.status, 200);
+    assert.equal(plan.v.coreVerified, true);
+    assert.ok(plan.v.planId);
+    assert.deepEqual(plan.v.planArgv.slice(0, 5), ["node", "dist/src/cli/premium.js", "plan", "--target", "run"]);
+    const planEnv = JSON.parse(readFileSync(join(root, "env.plan.json"), "utf8"));
+    assert.ok(!planEnv.some(k => /API_KEY|TOKEN|SECRET/iu.test(k)), planEnv.join(","));
+    // A plan that needs authorization is shown, never started.
+    const hybrid = await call("POST", "/api/plan", opts("m/hybrid-config.json"));
+    assert.ok(hybrid.v.planId);
+    assert.equal((await call("POST", "/api/run", { planId: hybrid.v.planId })).status, 409);
+    assert.equal((await call("POST", "/api/run", { planId: "p999" })).status, 404);
+    // An offline replay: started under the network guard, its output read back up to the last whole line.
+    const started = await call("POST", "/api/run", { planId: plan.v.planId });
+    assert.equal(started.status, 200);
+    assert.ok(started.v.argv.includes("--workbench"));
+    let state = started.v;
+    for (let i = 0; i < 50 && state.state !== "exited"; i++) { await new Promise(r => setTimeout(r, 100)); state = (await call("GET", "/api/run")).v; }
+    assert.equal(state.state, "exited");
+    assert.equal(state.exitCode, 0);
+    assert.equal(state.result.stopReason, "operator_stop");
+    const runEnv = JSON.parse(readFileSync(join(root, "env.run.json"), "utf8"));
+    assert.ok(!runEnv.some(k => /API_KEY/iu.test(k)));
+    assert.ok(runEnv.includes("TUTORBENCH_TEST_NETWORK_GUARD"), "the run is under the network guard");
+    const pr = await call("GET", "/api/progress?out=runs/o&batch=synthetic-workbench&from=0");
+    assert.equal(pr.v.text, stream());
+    assert.equal(pr.v.next, Buffer.byteLength(stream()));
+    assert.ok(pr.v.size > pr.v.next, "the torn tail is not returned");
+    // The stop marker: created inside the output folder, then removed.
+    assert.equal((await call("POST", "/api/stop", { out: "runs/o", batch: "synthetic-workbench" })).v.exists, true);
+    assert.ok(existsSync(join(root, "runs/o/stop/synthetic-workbench")));
+    assert.equal((await call("POST", "/api/unstop", { out: "runs/o", batch: "synthetic-workbench" })).v.exists, false);
+    assert.ok(!existsSync(join(root, "runs/o/stop/synthetic-workbench")));
+    // An edited config is written once, by batch id and content hash, under runs/workbench/configs.
+    const cfg = { ...S.config.value, batchId: "edited-batch", repeats: 2 };
+    const w1 = await call("POST", "/api/write-config", { config: cfg });
+    assert.match(w1.v.path, /^runs\/workbench\/configs\/edited-batch-[a-f0-9]{10}\.json$/u);
+    assert.equal((await call("POST", "/api/write-config", { config: cfg })).v.path, w1.v.path);
+    assert.equal((await call("POST", "/api/write-config", { config: { nope: 1 } })).status, 400);
+  } finally { delete process.env.WORKBENCH_TEST_API_KEY; await wb.close(); rmSync(root, { recursive: true, force: true }); }
+});

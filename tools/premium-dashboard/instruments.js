@@ -92,6 +92,8 @@
         caseId: c.caseId, caseVersion: isStr(c.caseVersion) ? c.caseVersion : null, runIndex: isInt(c.runIndex) ? c.runIndex : 1,
         locale: isStr(c.locale) ? c.locale : null, status: c.status, gate: GATES.includes(c.qualityGate) ? c.qualityGate : null,
         overallScore: numOrNull(c.overallScore) ? c.overallScore : null, rubrics, criticalFailures: crit, answerLeakage: c.answerLeakage === true,
+        passed: typeof c.passed === "boolean" ? c.passed : null,
+        insufficientInformation: isObj(c.rawJudgeResult) && c.rawJudgeResult.insufficientInformation === true,
       };
     });
     const count = s => cases.filter(c => c.status === s).length;
@@ -266,12 +268,51 @@
         headline: { overallScore: x.overallScore, passed: x.counts.passed, of: x.caseRunCount, errors: x.counts.error } };
       if (x.kind === "tutor-health") return { kind: x.kind, path: x.path, who: x.evaluation ? x.evaluation.tutor.label : x.runId, tutorKey: x.evaluation ? x.evaluation.tutor.key : null,
         at: x.evaluation ? x.evaluation.startedAt : null, unit: "dimension-score",
-        headline: { healthScore: x.healthScore, gate: x.gateShown, coverage: x.coverage.status } };
+        headline: { healthScore: x.healthScore, gate: x.gateShown, coverage: x.coverage.status, overall: healthReading(x).overall } };
       return { kind: x.kind, path: x.path, who: x.version, tutorKey: null, at: x.ledger.lastCall, unit: "judge-position",
         headline: { status: x.status, attempted: x.positions.attempted, of: x.positions.planned } };
     });
   }
 
+  // ---------- readings ----------
+  // What a plate may say about a file beyond its fields. These change no number and add none: they decide which of
+  // the file's own numbers leads, and keep apart things a reader could take for one another.
+
+  // Tutor Health. The Health score averages only the dimensions that have rubric evidence: a dimension without it is
+  // left out of the denominator, not counted as zero. So the score speaks for the whole tutor only when every profile
+  // dimension was assessed; with partial or no coverage it is the score on the assessed evidence, and an overall
+  // reading cannot be made. No coverage threshold is applied. Case runs on record are not successful runs and not scored
+  // evidence: execution errors come from the TutorEval result the report was built from, when it is loaded.
+  function healthReading(x) {
+    const c = x.coverage, ev = x.evaluation;
+    return {
+      overall: c.status === "complete" && x.healthScore !== null ? "determined" : "undetermined",
+      score: x.healthScore, coverage: c.status,
+      dimensions: { assessed: c.assessed, total: c.total },
+      weight: { scored: c.weightScored, total: c.weightTotal, ratio: c.weightRatio },
+      records: { present: c.caseRuns, expected: c.caseRunsExpected },
+      errors: ev ? { n: ev.counts.error, of: ev.caseRunCount } : null,
+      unresolved: x.unresolved.length, gate: x.gateShown,
+    };
+  }
+  // A dimension's state, keeping a null score, a zero and a dimension with no assessed evidence apart.
+  const dimensionState = d => (d.score === null ? (d.assessed ? "unscored" : "not_assessed") : d.score === 0 ? "zero" : "scored");
+  // The findings filed under a dimension, by severity and type, to stand beside its score: the score comes from the
+  // rubric results mapped to the dimension, the findings from failures and critical failures, and neither moves the other.
+  function dimensionFindings(d) {
+    const by = Object.fromEntries(SEVERITIES.map(s => [s, d.findings.filter(f => f.severity === s).length]));
+    const types = [...new Set(d.findings.filter(f => f.severity === "critical" || f.severity === "major").map(f => f.type).filter(Boolean))];
+    return { total: d.findings.length, by, serious: by.critical + by.major, types };
+  }
+  // TutorEval case run. Its status leads. qualityGate is a raw field that records whether a gate-blocking critical
+  // failure was found: PASS on a case that did not pass means no such failure was recorded, never that the case passed.
+  function caseReading(c) {
+    const gateNote = c.gate === "FAIL" ? "blocking_failure_recorded" : c.gate === "PASS" && c.status === "error" ? "pass_unconfirmed" :
+      c.gate === "PASS" && c.status === "failed" ? "pass_not_case" : null;
+    return { main: c.status, rawGate: c.gate, gateNote, score: c.overallScore, passed: c.passed, insufficientInformation: c.insufficientInformation };
+  }
+
   root.ObservatoryInstruments = { CATEGORIES, RUBRIC_RESULTS, DIMENSIONS, SEVERITIES, GATES, P1_STATUSES, KINDS,
-    decodeText, kindOf, readTutorEval, readHealthReport, readP1Audit, read, arrange, register };
+    decodeText, kindOf, readTutorEval, readHealthReport, readP1Audit, read, arrange, register,
+    healthReading, dimensionState, dimensionFindings, caseReading };
 })(globalThis);
