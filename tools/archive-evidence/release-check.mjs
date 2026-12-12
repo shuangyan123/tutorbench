@@ -163,7 +163,7 @@ function checkZip(zipPath, record, studyFolder) {
     const names = lines.map((l) => l.slice(6, l.indexOf(":")));
     const settings = JSON.parse(unpacked.get("verification/verification.json")?.toString("utf8") ?? "null");
     const expected = CHECKS.filter((c) => c !== "replies" || Boolean(settings?.study?.replies));
-    const passed = run.status === 0 && lines.every((l) => l.startsWith("PASS")) && names.join("|") === expected.join("|") && run.stdout.trimEnd().split("\n").at(-1) === "Every check passed, and this is the approved release.";
+    const passed = run.status === 0 && lines.every((l) => l.startsWith("PASS")) && names.join("|") === expected.join("|") && run.stdout.trimEnd().split("\n").at(-1) === "Every check passed, and SHA256SUMS has the SHA-256 given with --expect.";
     if (!passed) fail(`the unpacked study does not pass the trusted verifier with the release record's digest (expected the checks ${expected.join(", ")}, all PASS):\n${run.stdout}${run.stderr}`);
     return { files: unpacked.size, summary: lines.length };
   } finally {

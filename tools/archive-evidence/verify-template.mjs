@@ -42,9 +42,10 @@
 //    (no text, EXIF, XMP, comment, thumbnail or named-palette chunks), and colour profiles only from the
 //    list verification.json approves. This reads containers, not pixels: it cannot show that compressed
 //    image data hides nothing, nor judge what a picture shows; a person reviews each picture before release.
-// 7. With --expect: SHA256SUMS is the one approved for release. Checks 1 to 6 show that the study agrees
+// 7. With --expect: SHA256SUMS has the SHA-256 given with --expect. Checks 1 to 6 show that the study agrees
 //    with itself; anyone who rewrites a file and its SHA-256 line passes them. Only a digest kept outside
-//    the study (the release record, the Release notes, the website) ties these bytes to the approved version.
+//    the study (the release record, the Release notes, the website) ties these bytes to a released version;
+//    this check only compares SHA256SUMS with the value it is given, and says nothing about who approved what.
 //
 // What passing means: the published files are intact and the published figures follow from the published
 // matrix. It does not mean the coding is right, the interpretation sound, or the teaching claims proven.
@@ -1029,13 +1030,13 @@ function main() {
 
   // 7. release binding
   const digest = sha256(sumsBytes);
-  if (expect) say(digest === expect, `release: SHA256SUMS has SHA-256 ${digest}${digest === expect ? ", the value in the release record" : `, the release record says ${expect}`}`);
+  if (expect) say(digest === expect, `release: SHA256SUMS has SHA-256 ${digest}${digest === expect ? ", the value given with --expect" : `, not the value given with --expect (${expect})`}`);
   else console.log(`NOTE  release: not checked. SHA256SUMS has SHA-256 ${digest}; compare it with the release record, or run again with --expect <sha256>. Without that, these checks only show that the study agrees with itself.`);
 
   console.log(study
     ? `NOTE  verifier: a copy run from outside the study (SHA-256 ${sha256(running)}); check 1 compared the study's verification/verify.mjs with it.`
     : `NOTE  verifier: the study's own copy (SHA-256 ${sha256(running)}), which can vouch only for itself. Compare that SHA-256 with the release record's verifier_sha256, or run the research repository's copy with --study <this folder>.`);
-  console.log(fails.length ? `\n${fails.length} check(s) failed.` : `\nEvery check passed${expect ? ", and this is the approved release" : ""}.`);
+  console.log(fails.length ? `\n${fails.length} check(s) failed.` : `\nEvery check passed${expect ? ", and SHA256SUMS has the SHA-256 given with --expect" : ""}.`);
   if (fails.length) process.exitCode = 1;
 }
 

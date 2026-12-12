@@ -238,8 +238,13 @@ test("the study publishes each approved member once, byte for byte, unless the p
     assert.match(checked.stdout, /NOTE {2}release: not checked/u);
     const digest = digestOf(out.stdout);
     assert.equal(digest, sha256(await readFile(join(s.pkg, "SHA256SUMS"))));
-    assert.match((await verify(s, "--expect", digest)).stdout, /Every check passed, and this is the approved release\./u);
+    const expected = (await verify(s, "--expect", digest)).stdout;
+    assert.match(expected, /PASS {2}release: SHA256SUMS has SHA-256 [0-9a-f]{64}, the value given with --expect\n/u);
+    assert.match(expected, /\n\nEvery check passed, and SHA256SUMS has the SHA-256 given with --expect\.\n$/u);
+    // the verifier only compares digests: nothing it prints claims an approval
+    assert.doesNotMatch(expected, /approved release|value in the release record/u);
     await build(s, "--check", "--expect", digest);
+    assert.match(await failure(build(s, "--check", "--expect", "0".repeat(64))), /comes out with SHA-256 [0-9a-f]{64}, not the 0{64} given with --expect/u);
 
     // the website reads the study after checking every byte: the counts, every reply with its screenshot,
     // and one ZIP that holds every file and is the same bytes every time it is built
@@ -564,8 +569,8 @@ test("only the digest kept outside the study ties it to the approved release", a
     await rewriteSums(s.pkg);
     assert.match((await verify(s)).stdout, /Every check passed\./u);
     // …but it is no longer the approved release, for verify.mjs, the builder and the website alike
-    assert.match(await failure(verify(s, "--expect", approved)), /FAIL {2}release: SHA256SUMS has SHA-256 [0-9a-f]{64}, the release record says/u);
-    assert.match(await failure(build(s, "--check", "--expect", approved)), /not the approved/u);
+    assert.match(await failure(verify(s, "--expect", approved)), /FAIL {2}release: SHA256SUMS has SHA-256 [0-9a-f]{64}, not the value given with --expect \([0-9a-f]{64}\)/u);
+    assert.match(await failure(build(s, "--check", "--expect", approved)), /the hand-written README\.md is not the approved version/u);
     await assert.rejects(loadEvidencePackage(s.dir, "research-999", approved), /not the [0-9a-f]{64} of the release record/u);
   } finally {
     await cleanUp(s);
@@ -1221,7 +1226,7 @@ test("GEMINI-02: the release checks run only the repository's verifier, which th
     // Gemini's PROBE-4: a candidate whose verify.mjs only prints a pass, its SHA256SUMS and record made to agree.
     // It is refused before anything runs: the fake would leave a file behind
     const ran = join(s.dir, "the-fake-verifier-ran");
-    const fake = Buffer.from(`import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(ran)}, "ran");\nconsole.log("PASS  layout: fine\\n\\nEvery check passed, and this is the approved release.");\n`);
+    const fake = Buffer.from(`import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(ran)}, "ran");\nconsole.log("PASS  layout: fine\\n\\nEvery check passed, and SHA256SUMS has the SHA-256 given with --expect.");\n`);
     const repack = (change: (name: string, b: Buffer) => Buffer): { zipBytes: Buffer; sums: Buffer } => {
       const members = zipModule.readZip(bytes).map((m) => ({ name: m.name, bytes: change(m.name.slice("research-999/".length), m.bytes) }));
       const sums = Buffer.from(`${members.filter((m) => !m.name.endsWith("/SHA256SUMS")).map((m) => `${sha256(m.bytes)}  ${m.name.slice("research-999/".length)}`).join("\n")}\n`);
@@ -1264,7 +1269,7 @@ test("GEMINI-02: the release checks run only the repository's verifier, which th
     await writeFile(outside, trustedVerifier);
     const ok = await run(process.execPath, [outside, "--study", s.pkg, "--expect", digest]);
     assert.match(ok.stdout, /NOTE {2}verifier: a copy run from outside the study/u);
-    assert.match(ok.stdout, /Every check passed, and this is the approved release\./u);
+    assert.match(ok.stdout, /Every check passed, and SHA256SUMS has the SHA-256 given with --expect\./u);
     assert.match((await verify(s)).stdout, /NOTE {2}verifier: the study's own copy \(SHA-256 [0-9a-f]{64}\), which can vouch only for itself/u);
     await writeFile(outside, Buffer.concat([trustedVerifier, Buffer.from("\n// another verifier\n")]));
     const other = await failure(run(process.execPath, [outside, "--study", s.pkg]));

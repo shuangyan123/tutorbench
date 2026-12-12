@@ -131,7 +131,7 @@ function main() {
   gate(policy, built, mapping, secrets, literals);
 
   const digest = sha256(built.get("SHA256SUMS"));
-  if (EXPECT && digest !== EXPECT) fail(`SHA256SUMS comes out with SHA-256 ${digest}, not the approved ${EXPECT}`);
+  if (EXPECT && digest !== EXPECT) fail(`SHA256SUMS comes out with SHA-256 ${digest}, not the ${EXPECT} given with --expect`);
 
   if (CHECK) {
     const problems = [];
@@ -146,7 +146,7 @@ function main() {
     const g0 = JSON.parse(built.get("verification/g0-integrity.json").toString("utf8"));
     console.log(`wrote ${built.size} files; members ${JSON.stringify(g0.dispositions)}; the private mapping is at ${PRIVATE_MAPPING}`);
   }
-  console.log(`SHA-256 of SHA256SUMS: ${digest}${EXPECT ? " (the approved value)" : " (approve this value and record it outside the study)"}`);
+  console.log(`SHA-256 of SHA256SUMS: ${digest}${EXPECT ? " (equal to the value given with --expect)" : " (approve this value and record it outside the study)"}`);
 }
 
 /**
