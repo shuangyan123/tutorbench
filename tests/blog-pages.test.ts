@@ -105,7 +105,7 @@ test("website build publishes the Teachometry blog index and essays", async () =
 
     // Blog pages are editorial surfaces layered onto the current benchmark route count (the four Archive
     // pages included; each research or thought record the founder makes public adds one more).
-    assert.equal(routeCount, 75);
+    assert.equal(routeCount, 76);
 
     const indexHtml = await readFile(join(outputDirectory, "blog", "index.html"), "utf8");
     const learningFailureHtml = await readFile(

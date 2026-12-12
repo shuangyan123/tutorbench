@@ -2,8 +2,8 @@
   "id": "RESEARCH-006",
   "type": "research",
   "title": {
-    "en": "What learning features visibly do: ChatGPT, Gemini and Claude on five maths cases",
-    "zh": "学习功能在页面上做了什么：ChatGPT、Gemini 与 Claude 的五个数学案例"
+    "en": "Learning features in ChatGPT, Gemini and Claude",
+    "zh": "ChatGPT、Gemini 与 Claude 的学习功能"
   },
   "shelves": [
     "teach"
