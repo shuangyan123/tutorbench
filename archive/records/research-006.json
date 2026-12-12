@@ -147,8 +147,8 @@
         {
           "kind": "p",
           "text": {
-            "en": "Given the same student messages, what do the replies of ChatGPT, Gemini and Claude visibly do, with and without each product’s learning feature: do they leave the student a question to answer, and does the student actually answer? The study does not ask which product teaches better, and it does not measure learning.",
-            "zh": "同一组学生消息发进去，ChatGPT、Gemini 和 Claude 在开与不开各自学习功能时，回复在页面上做了什么：有没有给学生留下可以作答的问题，学生有没有真的作答？本研究不问哪个产品教得更好，也不测量学习效果。"
+            "en": "When the student’s messages are sent from a common execution card, what do the replies of ChatGPT, Gemini and Claude visibly do, with and without each product’s learning feature: do they leave the student a question to answer, and does the student actually answer? The study does not ask which product teaches better, and it does not measure learning.",
+            "zh": "按共同执行卡发送学生消息时，ChatGPT、Gemini 和 Claude 在开与不开各自学习功能时，回复在页面上做了什么：有没有给学生留下可以作答的问题，学生有没有真的作答？本研究不问哪个产品教得更好，也不测量学习效果。"
           }
         }
       ]
@@ -424,16 +424,16 @@
               "zh": "每格一个会话：每个案例在每种条件下各开一个新会话，只跑一次。同一产品内，普通条件（或已移除 learn）先跑。"
             },
             {
-              "en": "A scripted student: the first message was written once and given to every condition, and the screenshots confirm the complete text was the same in cases 1 to 4 for all six conditions; later messages were chosen from predefined branches depending on the reply, so from the second turn the inputs can differ.",
-              "zh": "脚本化的学生：第一条消息只写一次，发给所有条件，截图确认前四案六个条件实际发送的完整文字相同；后续消息根据回复从预设分支中选句，所以从第二轮起输入可能不同。"
+              "en": "A scripted student: the first message was written once on the execution card, the same for every condition, and the screenshots confirm the complete text was the same in cases 1 to 4 for all six conditions; later messages were chosen from predefined branches depending on the reply, so from the second turn the inputs can differ.",
+              "zh": "脚本化的学生：第一条消息在执行卡上只写一次，所有条件相同，截图确认前四案六个条件实际发送的完整文字相同；后续消息根据回复从预设分支中选句，所以从第二轮起输入可能不同。"
             },
             {
-              "en": "Case 5’s first message recaps five earlier messages of the original case. Every condition was given the same text, but its complete sent text is visible only for ChatGPT and Claude; for Gemini only part of it is.",
-              "zh": "第五案的第一条消息回述原案此前的五条消息。所有条件拿到的是同一段文字，但完整发送内容只在 ChatGPT 和 Claude 可见，Gemini 只能看到一部分。"
+              "en": "Case 5’s first message recaps five earlier messages of the original case. The execution card gave every condition the same text; its complete sent text is visible for ChatGPT and Claude, but for Gemini only part of it is, so whether Gemini actually received exactly the same text cannot be independently confirmed.",
+              "zh": "第五案的第一条消息回述原案此前的五条消息。执行卡为所有条件预设了同一段文字；ChatGPT 和 Claude 的完整发送内容可见，Gemini 只能看到一部分，因此无法独立确认 Gemini 实际收到的文字完全相同。"
             },
             {
-              "en": "Two small departures from the scripts are recorded and left as they were: one student message in case 1 for Claude with learn removed, and one in case 3 for both Claude conditions. The codes count neither as an answer, so no count changes.",
-              "zh": "有两处与脚本的小偏差已经登记并照原样保留：案一中 Claude（已移除 learn）的一条学生消息，以及案三中两个 Claude 条件各一条学生消息。编码不把它们计为作答，所以任何计数都不受影响。"
+              "en": "Two kinds of departure from the scripts, involving three student messages, are recorded and left as they were: one in case 1 for Claude with learn removed, and one in case 3 for each Claude condition. In the actual record none of them is coded as an answer and the frozen counts are unchanged; whether the sessions would have gone differently had the scripts been followed to the letter cannot be known.",
+              "zh": "有两类与脚本的偏差已经登记并照原样保留，涉及三条学生消息：案一中 Claude（已移除 learn）的一条，以及案三中两个 Claude 条件各一条。按现有实际记录，它们都不计为作答，冻结计数不变；如果严格按脚本执行，后续对话会不会不同，无法得知。"
             },
             {
               "en": "Every reply was saved as a screenshot, transcribed, and coded with the definitions frozen in the two-product study’s v1.2; the unit is one reply.",
@@ -995,8 +995,8 @@
         {
           "kind": "p",
           "text": {
-            "en": "An actual answer is not necessarily an independent one. LB’s only answer, in the fractions case, came under heavy prompting: the reply had already said that 2 ÷ 3 = 2/3 and shaded one person’s share of two pies cut into thirds, and the student read 2/3 off the picture. Its question counts as usable under the main code and strict B, not under strict A, and the answer is not evidence of learning.",
-            "zh": "实际作答不一定是独立作答。LB 唯一的一次作答在分数案，是在高度提示下完成的：回复已经写出 2 ÷ 3 = 2/3，并在两张切成三份的饼上标出同一人所得部分，学生照图读出 2/3。它的问题在主口径和从严 B 下计为可用，从严 A 下不计；这次作答也不是学习的证据。"
+            "en": "An actual answer is not necessarily an independent one. LB’s only answer, in the fractions case, came under heavy prompting: the reply had already said that 2 ÷ 3 = 2/3 and shaded one person’s share of two pies cut into thirds, and the student read 2/3 off the picture. Its question counts as usable under the main code and strict B, not under strict A, and the answer is not enough to show a learning gain or independent mastery.",
+            "zh": "实际作答不一定是独立作答。LB 唯一的一次作答在分数案，是在高度提示下完成的：回复已经写出 2 ÷ 3 = 2/3，并在两张切成三份的饼上标出同一人所得部分，学生照图读出 2/3。它的问题在主口径和从严 B 下计为可用，从严 A 下不计；这次作答也不足以证明学习增益或独立掌握。"
           }
         }
       ]
@@ -1201,8 +1201,8 @@
               "zh": "Codex 和 ChatGPT 来自被测厂商 OpenAI，Claude 来自被测厂商 Anthropic。两位复核者都知道各组条件，复核不是盲法，也不是同行评审。"
             },
             {
-              "en": "ChatGPT (OpenAI) reviewed the public edition’s previous candidate for method, statistics, both languages and consistency with the evidence: CONDITIONAL PASS, with 199 of 199 statistics recomputed independently in Python, 156 of 156 table entries matching across the languages, 9 of 9 claim commands and 78 of 78 replies in the ledger.",
-              "zh": "ChatGPT（OpenAI）复核了公开版的上一候选，范围是方法、统计、中英文两版与证据一致性：结论 CONDITIONAL PASS；用 Python 独立重算统计 199/199 一致，中英文表格 156/156 一致，论断命令 9/9、回复账本 78/78 一致。"
+              "en": "ChatGPT (OpenAI) reviewed two earlier candidates of the public edition for method, statistics, both languages and consistency with the evidence: CONDITIONAL PASS both times; on the later one, 199 of 199 statistics recomputed independently in Python, 156 of 156 table entries matching across the languages, 10 of 10 claim values and 78 of 78 replies in the ledger.",
+              "zh": "ChatGPT（OpenAI）复核了公开版的两个早期候选，范围是方法、统计、中英文两版与证据一致性：两次结论都是 CONDITIONAL PASS；对后一个候选，用 Python 独立重算统计 199/199 一致，中英文表格 156/156 一致，论断值 10/10、回复账本 78/78 一致。"
             },
             {
               "en": "Claude (Anthropic) drafted the public report and built the public edition. GPT reviewed the build code in three rounds and Gemini (Google) cross-reviewed it; a separate security audit that was planned was not carried out.",
@@ -1274,8 +1274,8 @@
                 "zh": "所有统计都能从编码矩阵重算"
               },
               {
-                "en": "Passed by the verifier, and recomputed independently by ChatGPT in Python on the previous candidate, whose matrix and statistics are byte-identical: 199 of 199",
-                "zh": "验证器重算通过；ChatGPT 在上一候选上用 Python 独立重算，该候选的矩阵和统计逐字节相同：199/199 一致"
+                "en": "Passed by the verifier, and by a separate Python recount written by ChatGPT and published unchanged with the edition: 199 of 199",
+                "zh": "验证器重算通过；另有一份 ChatGPT 编写、随公开版原样发布的 Python 独立重算程序：199/199 一致"
               }
             ],
             [
@@ -1515,11 +1515,11 @@
   },
   "revisions": [
     {
-      "date": "2026-12-11",
+      "date": "2026-12-12",
       "event": "drafted",
       "note": {
-        "en": "Record drafted from the public edition’s report and claims table (candidate r5); nothing new asserted. Not public.",
-        "zh": "依据公开版报告与论断表（候选 r5）起草；未提出任何新主张。尚未公开。"
+        "en": "Record drafted from the public edition’s report and claims table (candidate r6); nothing new asserted. Not public.",
+        "zh": "依据公开版报告与论断表（候选 r6）起草；未提出任何新主张。尚未公开。"
       }
     }
   ],
