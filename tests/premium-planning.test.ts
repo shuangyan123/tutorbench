@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
@@ -91,6 +91,29 @@ test("run and calibrate share ordered IDs, alternates, normalized config, immuta
     assert.equal(f.plan(target,[],1).blockers[0]?.code, "version_drift");
     assert.match(f.invoke([target,...f.args],1).stderr,/version drift/u);
   }
+});
+
+test("A-01: validate totals and per-role costs against transport attempts, including unknown money", t => {
+  const f = setup(t), c = json(f.config);
+  c.maxOfflineAttempts = 3;
+  save(f.config,c);
+  const p = f.plan(), cost = p.costEnvelopeUsd;
+  assert.equal(cost.total,37.269504);
+  const withCost = (changes: Partial<typeof cost>) =>
+    isPremiumPlan({ ...p, costEnvelopeUsd: { ...cost, ...changes } });
+  assert.equal(withCost({ total: 0 }),false);
+  assert.equal(withCost({ total: 0, byRole: { tutor: 0, student: 0, judge: 0 } }),false);
+  const { tutor, student, judge } = cost.byRole;
+  assert.equal(withCost({ byRole: { tutor: student, student: tutor, judge } }),false);
+  assert.equal(withCost({ byRole: { tutor: null, student, judge }, total: null, status: "unknown" }),false);
+
+  const missing = structuredClone(p);
+  for (const row of missing.callUpperBound) if (row.role === "student") row.reservationUsdPerAttempt = null;
+  assert.equal(isPremiumPlan(missing),false);
+  missing.costEnvelopeUsd = { ...cost, status: "unknown", total: null, byRole: { tutor, student: null, judge } };
+  assert.ok(isPremiumPlan(missing));
+  missing.costEnvelopeUsd.byRole.student = 0;
+  assert.equal(isPremiumPlan(missing),false);
 });
 
 test("plan treats uncertain locks, inflight and malformed inputs conservatively and never overwrites materials", t => {
@@ -273,11 +296,24 @@ test("pinned diagnostic probe IDs, shared spend and hybrid static checks without
     "if (!/premium\\/(calibration|replay|check-calibration)\\.js$/.test(url)) return r;",
     "return {...r,source:String(r.source).replace(/export function (hybridProvider|replayProvider|validateCalibration|finalCalibration)\\([^)]*\\) \\{/g,'$&process.exit(98);')}; } });",
   ].join("\n"));
+  // A-02：校验器默认使用 expectations 所在目录，不能在其中新建或替换计划。
+  const nested = join(f.home,"nested"), outside = join(temp(t),"plan.json");
+  mkdirSync(nested);
+  const hybridArgs = ["plan","--target","calibrate",...f.args,...extra,"--live-student","--checker",checker];
+  const before = files(f.home);
+  for (const path of [f.output,join(nested,"new.json")]) {
+    const rejected = f.invoke([...hybridArgs,"--output",path],1);
+    assert.match(rejected.stderr,/plan.output/u);
+  }
+  assert.deepEqual(files(f.home),before);
+  const explicit = [...hybridArgs,"--calibration",nested];
+  assert.match(f.invoke([...explicit,"--output",join(nested,"new.json")],1).stderr,/plan.output/u);
+  f.invoke([...explicit,"--output",f.output],0);
   const guarded = spawnSync(process.execPath,["--import","./scripts/test-network-guard.mjs","--import",pathToFileURL(guard).href,cli,
-    "plan","--target","calibrate",...f.args,...extra,"--live-student","--checker",checker,"--output",f.output],
+    ...hybridArgs,"--output",outside],
     {env:childEnvironment("local"),encoding:"utf8"});
   assert.equal(guarded.status,0,guarded.stderr + guarded.stdout);
-  const hybrid = json(f.output);
+  const hybrid = json(outside);
   assert.ok(isPremiumPlan(hybrid));
   assert.equal(hybrid.command.powershell,null);
   assert.equal(hybrid.command.executionRequiresAuthorization,true);

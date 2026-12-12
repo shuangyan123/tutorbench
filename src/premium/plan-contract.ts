@@ -1,6 +1,6 @@
 import { logicalRunId } from "./batch.js";
 import { amount, bool, choices, id, integer, invalid, language, list, nullable, positive, shape, str, unique, type Reader } from "./schema.js";
-import { sumUsd } from "./provider.js";
+import { dollars, sumUsd, type Role } from "./provider.js";
 
 const run: Reader<string> = (v, f) => /^run-[a-f0-9]{64}$/u.test(str(v, f)) ? String(v) : invalid(f);
 const digest: Reader<string> = (v, f) => /^sha256:[a-f0-9]{64}$/u.test(str(v, f)) ? String(v) : invalid(f);
@@ -75,6 +75,7 @@ export function isPremiumPlan(value: unknown): value is PremiumPlan {
     if (jobs.length && !p.student) return false;
     if (counts.jobs > counts.complete && !blocked && !p.callUpperBound.length) return false;
     if (p.callUpperBound.length % 2) return false;
+    const charges: Record<Role, (number | null)[]> = { tutor: [], student: [], judge: [] };
     for (let i = 0; i < p.callUpperBound.length; i += 2) {
       const a = p.callUpperBound[i]!, b = p.callUpperBound[i + 1]!;
       const selected = a.role === "student" ? p.student?.id === a.model : a.role === "tutor" ?
@@ -85,11 +86,21 @@ export function isPremiumPlan(value: unknown): value is PremiumPlan {
           a.reservationUsdPerAttempt !== b.reservationUsdPerAttempt || a.outputTokens !== b.outputTokens ||
           a.assumedMessages !== b.assumedMessages || (a.calls === null) !== (b.calls === null) ||
           (a.calls !== null && (!a.calls || ![1,2,3,4].includes(b.calls! / a.calls)))) return false;
+      // 仅按传输尝试复算，逻辑生成行已包含在其中。
+      charges[b.role].push(b.calls === null || b.reservationUsdPerAttempt === null
+        ? null : dollars(b.calls * b.reservationUsdPerAttempt));
     }
+    // 未能规划或剩余范围未知时保留 null。已全部跳过时，空明细才表示零费用。
+    const unknownScope = !jobs.length || counts.unknown > 0 || (counts.complete < jobs.length && !p.callUpperBound.length);
+    const subtotals = (["tutor", "student", "judge"] as const).map(role => {
+      const subtotal = unknownScope ? null : sumUsd(charges[role]);
+      if (cost.byRole[role] !== subtotal) invalid("costEnvelopeUsd.byRole");
+      return subtotal;
+    });
     if ((ledger.status === "read_only") !== !!ledger.snapshotIdentity ||
         (ledger.status === "unavailable" && (ledger.spentUsd !== null || ledger.sharedSpentUsd !== null || counts.unknown !== jobs.length)) ||
         budget.spentUsd !== ledger.spentUsd || budget.sharedSpentUsd !== ledger.sharedSpentUsd ||
-        (cost.status === "unknown") !== (cost.total === null) || cost.total !== sumUsd(Object.values(cost.byRole)) ||
+        (cost.status === "unknown") !== (cost.total === null) || cost.total !== sumUsd(subtotals) ||
         (counts.unknown && (cost.total !== null || p.callUpperBound.some(c => c.calls !== null))) ||
         (cost.status === "bounded" && (counts.complete !== jobs.length || cost.total !== 0)) ||
         (budget.withinBudget === true && (blocked || cost.status !== "bounded" || budget.spentUsd === null ||
