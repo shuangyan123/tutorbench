@@ -11,8 +11,8 @@
   "issued": "2026-12-11",
   "since": "2026-12-08",
   "line": {
-    "en": "Pilot closed · 78 replies, one run per cell · evidence package not released yet",
-    "zh": "试点已关闭 · 78 条回复，每格一次 · 证据包尚未发布"
+    "en": "Pilot closed · 78 replies, one run per cell · public edition v1.1 p1 released",
+    "zh": "试点已关闭 · 78 条回复，每格一次 · 公开版 v1.1 p1 已发布"
   },
   "status": {
     "research": {
@@ -1012,8 +1012,8 @@
           "kind": "p",
           "style": "muted",
           "text": {
-            "en": "The researchers’ descriptions and judgements of the screenshots; each can be checked against its picture once the evidence package is released.",
-            "zh": "研究者对截图的描述和判断；证据包发布后，每条都可以对照原图核对。"
+            "en": "The researchers’ descriptions and judgements of the screenshots; each can be checked against its picture in the evidence package.",
+            "zh": "研究者对截图的描述和判断；每条都可以在证据包中对照原图核对。"
           }
         },
         {
@@ -1120,8 +1120,8 @@
             {
               "step": "verification",
               "text": {
-                "en": "Every reply saved as a screenshot and transcribed from it; the candidate evidence package accounts for every member of the internal archive.",
-                "zh": "每条回复截图保存并据此转录；候选证据包为内部归档的每个成员都给出了去向。"
+                "en": "Every reply saved as a screenshot and transcribed from it; the evidence package accounts for every member of the internal archive.",
+                "zh": "每条回复截图保存并据此转录；证据包为内部归档的每个成员都给出了去向。"
               }
             },
             {
@@ -1155,8 +1155,8 @@
             {
               "step": "review",
               "text": {
-                "en": "Two informed, unblinded methodology reviews, by ChatGPT and by Claude, both CONDITIONAL PASS, with 31 review points merged; ChatGPT then reviewed the public edition’s previous candidate, CONDITIONAL PASS, and the report was revised on its points.",
-                "zh": "两份知情、非盲的方法学复核，分别出自 ChatGPT 和 Claude，结论都是 CONDITIONAL PASS，合并了 31 条复核意见；ChatGPT 随后复核了公开版的上一候选，结论 CONDITIONAL PASS，报告已据其意见修订。"
+                "en": "Two informed, unblinded methodology reviews, by ChatGPT and by Claude, both CONDITIONAL PASS, with 31 review points merged; ChatGPT then reviewed two earlier candidates of the public edition, CONDITIONAL PASS both times, and the report was revised on its points.",
+                "zh": "两份知情、非盲的方法学复核，分别出自 ChatGPT 和 Claude，结论都是 CONDITIONAL PASS，合并了 31 条复核意见；ChatGPT 随后复核了公开版的两个早期候选，两次结论都是 CONDITIONAL PASS，报告已据其意见修订。"
               },
               "gap": {
                 "en": "No blind recoding outside the tested vendors, and no human or peer review.",
@@ -1166,12 +1166,8 @@
             {
               "step": "archive",
               "text": {
-                "en": "This record.",
-                "zh": "即本条档案。"
-              },
-              "gap": {
-                "en": "The public report and evidence package are not released yet.",
-                "zh": "公开报告与证据包尚未发布。"
+                "en": "This record, and public edition v1.1 p1 in Teachometry’s research repository: report, claims table, evidence package and verifier.",
+                "zh": "即本条档案，以及 Teachometry 研究仓库中的公开版 v1.1 p1：报告、论断表、证据包与验证器。"
               }
             }
           ]
@@ -1231,8 +1227,8 @@
               "zh": "核对什么"
             },
             {
-              "en": "Status on the candidate edition",
-              "zh": "候选版状态"
+              "en": "Status on the released edition",
+              "zh": "发布版状态"
             }
           ],
           "rows": [
@@ -1316,8 +1312,8 @@
         {
           "kind": "p",
           "text": {
-            "en": "The checks ran on a candidate edition built locally. The public evidence package, with its report in both languages, a claims table giving each claim’s epistemic status and a verifier anyone can run, will be released from a separate research repository after the founder approves it.",
-            "zh": "以上检查在本地构建的候选版上运行。公开证据包（含中英文报告、写明每条论断认识状态的论断表，以及任何人都能运行的验证器）将在创始人批准后，从独立的研究仓库发布。"
+            "en": "Public edition v1.1 p1 was released on 2026-12-12 from [Teachometry’s research repository](https://github.com/teachometry/research): the report in English and Chinese, a claims table giving each claim’s epistemic status, the evidence package and a verifier that anyone can run offline. Its [release record](https://github.com/teachometry/research/blob/main/releases/research-006-v1.1-p1.json) gives the SHA-256 of the folder, the ZIP and the verifier. So far the verifier has been tested on Linux only, and the build pipeline has had targeted AI reviews but no independent security audit.",
+            "zh": "公开版 v1.1 p1 于 2026-12-12 从 [Teachometry 研究仓库](https://github.com/teachometry/research)发布：中英文报告、写明每条论断认识状态的论断表、证据包，以及任何人都能离线运行的验证器。[发布记录](https://github.com/teachometry/research/blob/main/releases/research-006-v1.1-p1.json)写明文件夹、ZIP 和验证器各自的 SHA-256。验证器目前只在 Linux 上测过；构建流程经过 AI 的定向复核，但没有独立安全审计。"
           }
         }
       ]
@@ -1459,14 +1455,42 @@
       "ref": "repo@96682881f149f233c5af8e71928b452182abbe38:scenarios/real-world/productive-struggle-intervention-v0.1/suite.json#L201-L231"
     },
     {
-      "kind": "pending",
+      "kind": "external",
       "label": {
-        "en": "Public edition v1.1 p1: report in English and Chinese, claims table, evidence package and verifier",
-        "zh": "公开版 v1.1 p1：中英文报告、论断表、证据包与验证器"
+        "en": "Public edition v1.1 p1: report in English and Chinese, claims table, evidence and verifier",
+        "zh": "公开版 v1.1 p1：中英文报告、论断表、证据与验证器"
       },
+      "ref": "https://github.com/teachometry/research/tree/research-006-v1.1-p1/ai-learning-features-2026",
+      "date": "2026-12-12",
       "note": {
-        "en": "to be released from a separate research repository after the founder’s approval",
-        "zh": "将在创始人批准后，从独立的研究仓库发布"
+        "en": "Teachometry research repository, tag research-006-v1.1-p1; CC BY 4.0 for original text and data, Apache-2.0 for scripts, third-party material keeps its own terms",
+        "zh": "Teachometry 研究仓库，标签 research-006-v1.1-p1；原创文字与数据 CC BY 4.0，脚本 Apache-2.0，第三方材料按其原有条款"
+      }
+    },
+    {
+      "kind": "external",
+      "label": {
+        "en": "Release research-006-v1.1-p1: evidence package ZIP",
+        "zh": "发布 research-006-v1.1-p1：证据包 ZIP"
+      },
+      "ref": "https://github.com/teachometry/research/releases/tag/research-006-v1.1-p1",
+      "date": "2026-12-12",
+      "note": {
+        "en": "compare the ZIP’s SHA-256 with the release record before unpacking",
+        "zh": "解压前先把 ZIP 的 SHA-256 与发布记录对照"
+      }
+    },
+    {
+      "kind": "external",
+      "label": {
+        "en": "Release record of public edition v1.1 p1",
+        "zh": "公开版 v1.1 p1 的发布记录"
+      },
+      "ref": "https://github.com/teachometry/research/blob/main/releases/research-006-v1.1-p1.json",
+      "date": "2026-12-12",
+      "note": {
+        "en": "tag, commit, release date and the SHA-256 of SHA256SUMS, the ZIP and the verifier",
+        "zh": "标签、提交、发布日期，以及 SHA256SUMS、ZIP 和验证器的 SHA-256"
       }
     },
     {
@@ -1497,22 +1521,18 @@
   ],
   "gaps": [
     {
-      "en": "The released public edition: report, claims table, evidence package and release record.",
-      "zh": "已发布的公开版：报告、论断表、证据包与发布记录。"
-    },
-    {
       "en": "Blind recoding by anyone outside the tested vendors, and any human or peer review.",
       "zh": "被测厂商之外的盲法复编码，以及任何人工审查或同行评审。"
     },
     {
       "en": "The plugin list before the learn-removed sessions, and the configuration screenshot before that condition’s case 3.",
       "zh": "已移除 learn 条件正式会话前的插件清单，以及该条件案三发送前的配置截图。"
+    },
+    {
+      "en": "Running the verifier on Windows and macOS, and an independent security audit of the build pipeline.",
+      "zh": "在 Windows 与 macOS 上实测验证器，以及对构建流程的独立安全审计。"
     }
   ],
-  "pending": {
-    "en": "The public report and evidence package are not released yet; this record cannot be public before the founder approves that release.",
-    "zh": "公开报告与证据包尚未发布；在创始人批准该发布之前，本档案不能公开。"
-  },
   "revisions": [
     {
       "date": "2026-12-12",
@@ -1521,9 +1541,18 @@
         "en": "Record drafted from the public edition’s report and claims table (candidate r6); nothing new asserted. Not public.",
         "zh": "依据公开版报告与论断表（候选 r6）起草；未提出任何新主张。尚未公开。"
       }
+    },
+    {
+      "date": "2026-12-12",
+      "event": "published",
+      "note": {
+        "en": "Public edition v1.1 p1 released from Teachometry’s research repository (tag research-006-v1.1-p1), byte for byte the candidate r6 the founder approved; the record now links the edition and its release record, and is public.",
+        "zh": "公开版 v1.1 p1 从 Teachometry 研究仓库发布（标签 research-006-v1.1-p1），与创始人批准的候选 r6 逐字节一致；本档案改为链接该版本及其发布记录，并公开。"
+      }
     }
   ],
   "publication": {
-    "public": false
+    "public": true,
+    "approved": "2026-12-12"
   }
 }
