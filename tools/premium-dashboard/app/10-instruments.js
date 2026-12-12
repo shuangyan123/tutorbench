@@ -1,0 +1,313 @@
+// Observatory, part 10 of 11: Other evaluations: one read-only plate per TutorEval result, Tutor Health report and P1 audit.
+// index.html loads app/01 to app/11 in order as classic scripts (file:// pages cannot load modules).
+// Their top-level names share the page's global scope, as they did inside the single app.js.
+"use strict";
+/* global $, clear, code, el, pip, st, svg, t, when, whenShort */
+/* exported collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrument */
+
+// ---------- Other evaluations ----------
+// Each file is drawn on its own plate in its own unit: a TutorEval case run, a Health dimension score, a P1 judge
+// position. Numbers are the file's own, printed the way the CLI prints them; nothing is added across plates.
+// A Health report and the TutorEval result it was built from sit side by side and point to each other.
+const IN = globalThis.ObservatoryInstruments;
+const MAX_INSTRUMENT_BYTES = 64 * 1024 * 1024;
+const score2 = x => (x == null ? "n/a" : x.toFixed(2));
+const rate2 = x => (x == null ? "n/a" : (x * 100).toFixed(2) + "%");
+const roman = n => {
+  let s = "", v = n;
+  for (const [k, r] of [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]) while (v >= k) { s += r; v -= k; }
+  return s;
+};
+const shortIdentity = s => (s ? s.replace(/^tutor-eval-scoring:sha256:/u, "sha256:").slice(0, 15) : null);
+// A metric name such as verdictAcceptable or judge-a/judge-b may break before a capital or after a slash, never mid-word.
+const breakable = name => String(name).split(/(?=[A-Z])|(?<=\/)/u).flatMap((part, i) => (i ? [el("wbr"), part] : [part]));
+const dot = " · ";
+
+// ---------- loading ----------
+// One JSON file from a folder: an instrument, a broken one (named in the warnings) or not one at all (false).
+async function readInstrumentFile(f, path, found, errors) {
+  if (!IN || !/\.json$/iu.test(path) || f.size > MAX_INSTRUMENT_BYTES) return false;
+  let v;
+  try { v = JSON.parse(IN.decodeText(await f.arrayBuffer())); } catch { return false; }
+  return takeInstrument(v, path, found, errors);
+}
+function takeInstrument(v, path, found, errors) {
+  const r = IN ? IN.read(v, path) : null;
+  if (!r) return false;
+  if (r.item) found.push(r.item); else errors.push(r.error);
+  return true;
+}
+function collectInstruments(found, errors) {
+  if (!IN) return { order: [], rows: [], warnings: [] };
+  const { order, warnings } = IN.arrange(found);
+  const own = found.flatMap(x => x.warnings.map(w => ({ code: w.code, detail: x.path + ": " + w.detail })));
+  return { order, rows: IN.register(order), warnings: [...errors, ...own, ...warnings] };
+}
+function instrumentsFromSample() {
+  const s = globalThis.OBSERVATORY_INSTRUMENTS_SAMPLE, found = [], errors = [];
+  if (s && Array.isArray(s.files)) for (const f of s.files) takeInstrument(f.value, f.path, found, errors);
+  return collectInstruments(found, errors);
+}
+
+// ---------- shared pieces ----------
+const plateIdOf = n => "inst-" + n;
+function goPlate(n) {
+  const node = $(plateIdOf(n));
+  if (!node) return;
+  node.scrollIntoView({ block: "start" });
+  const h = node.querySelector("h2");
+  if (h) h.focus({ preventScroll: true });
+}
+function plateLink(n) {
+  return el("button", { type: "button", class: "link-btn", onclick: () => goPlate(n), text: t("instGoPlate", { n: roman(n) }) });
+}
+function instHead(n, kind, title, extra) {
+  const id = plateIdOf(n) + "-title";
+  return el("header", { class: "plate-head" }, el("div", { class: "title" },
+    el("span", { class: "plate-no", text: t("instPlateNo", { n: roman(n), k: t("kind_" + kind) }) }),
+    el("h2", { id, tabindex: "-1", text: title })), extra || null);
+}
+function ident(items) {
+  return el("div", { class: "ident-row" }, el("div", { class: "ident", role: "list" },
+    items.filter(x => x && x[1] != null && x[1] !== "").map(([k, v, cls, tip]) => el("span", { class: "ident-item", role: "listitem" },
+      el("span", { class: "ident-k", text: k }),
+      v instanceof Node ? el("span", { class: "ident-v" }, v) : el("span", { class: "ident-v" + (cls ? " " + cls : ""), text: String(v), "data-tip": tip || null })))));
+}
+function fig(label, num, sub, opts) {
+  const o = opts || {};
+  return el("div", { class: "rate-fig" + (o.cls ? " " + o.cls : "") },
+    el("span", { class: "rf-label", text: label, "data-tip": o.tip || null }),
+    el("span", { class: "rf-num" }, ...(Array.isArray(num) ? num : [num])),
+    ...(Array.isArray(sub) ? sub : [sub]).filter(Boolean).map(s => (s instanceof Node ? s : el("span", { class: "rf-sub", text: s }))));
+}
+const gatePip = g => pip(g === "PASS" ? "good" : g === "FAIL" ? "fail" : "needs_review");
+const rubricPip = r => pip(r === "PASS" ? "good" : r === "PARTIAL" ? "flawed" : r === "FAIL" ? "fail" : "needs_review");
+const statusPip = s => pip(s === "passed" ? "good" : s === "failed" ? "fail" : "needs_review");
+const p1Pip = s => pip(s === "METRICS_PASSED" ? "good" : s === "BATCH_INCOMPLETE" ? "needs_review" : "fail");
+// A finding's mark: its shape and ink say its severity (critical red, major solid, minor open, info a point).
+function sevMark(sev) {
+  const s = svg("svg", { class: "sev " + sev, viewBox: "0 0 10 10", "aria-hidden": "true", focusable: "false" });
+  s.append(sev === "info" ? svg("circle", { cx: 5, cy: 5, r: 1.8 }) : svg("path", { d: "M5 .9 L9.1 5 L5 9.1 L.9 5 Z" }));
+  return s;
+}
+// A share or score on a hairline from 0 to its top: a short rule up to the value and a point at it. No thresholds.
+function scaleMark(value, top, tip) {
+  const box = el("div", { class: "iscale" + (value == null ? " none" : ""), "data-tip": tip || null });
+  if (value != null) {
+    const pct = Math.max(0, Math.min(100, (value / top) * 100));
+    box.append(el("span", { class: "iscale-run", style: "width:" + pct.toFixed(2) + "%" }), el("span", { class: "iscale-dot", style: "left:" + pct.toFixed(2) + "%" }));
+  }
+  return box;
+}
+
+// ---------- the index ----------
+function renderInstruments() {
+  const box = clear($("instruments"));
+  const inst = st.inst;
+  if (!inst || !inst.order.length) return;
+  const nums = new Map(inst.order.map((x, i) => [x, i + 1]));
+  box.append(instIndex(inst, nums));
+  inst.order.forEach((x, i) => {
+    const n = i + 1;
+    box.append(x.kind === "tutor-health" ? healthPlate(x, n, nums) : x.kind === "tutor-eval" ? evalPlate(x, n, nums) : p1Plate(x, n));
+  });
+}
+function headlineOf(row) {
+  const h = row.headline;
+  if (row.kind === "tutor-health") return [gatePip(h.gate), el("span", { text: (h.healthScore == null ? "n/a" : h.healthScore + "/100") + dot + t("gate_" + h.gate) + dot + t("cov_" + h.coverage) })];
+  if (row.kind === "tutor-eval") return [el("span", { text: [t("instOverallShort", { s: score2(h.overallScore) }), t("instPassedOf", { p: h.passed, n: h.of }), h.errors ? t("instErrorsN", { n: h.errors }) : null].filter(Boolean).join(dot) })];
+  return [p1Pip(h.status), el("span", { text: t("p1s_" + h.status) + dot + t("instPositionsOf", { a: h.attempted, n: h.of }) })];
+}
+function instIndex(inst) {
+  const sec = el("section", { class: "sec", "aria-labelledby": "inst-title" });
+  sec.append(el("header", { class: "plate-head" }, el("div", { class: "title" },
+    el("h2", { id: "inst-title", text: t("instTitle") }), el("p", { class: "lede", text: t("instLede") }))));
+  const rows = inst.rows.map((r, i) => el("tr", null,
+    el("td", { class: "inst-no" }, plateLink(i + 1)),
+    el("td", null, el("span", { class: "inst-kind", text: t("kind_" + r.kind) }), el("span", { class: "inst-unit", text: t("unit_" + r.unit) })),
+    el("td", { class: "inst-who" }, el("span", { text: r.who || "—" }), el("span", { class: "inst-path mono", text: r.path || "" })),
+    el("td", null, el("span", { class: "state inst-head" }, ...headlineOf(r))),
+    el("td", { class: "small muted inst-when", text: r.at ? whenShort(r.at) : "—" })));
+  sec.append(el("div", { class: "inst-reg-box" }, el("table", { class: "inst-reg" },
+    el("thead", null, el("tr", null, ...["instColPlate", "instColKind", "instColWho", "instColResult", "instColWhen"].map(k => el("th", { scope: "col", text: t(k) })))),
+    el("tbody", null, ...rows))));
+  return sec;
+}
+
+// ---------- Tutor Health ----------
+function healthPlate(x, n, nums) {
+  const sec = el("section", { class: "sec inst-plate", id: plateIdOf(n), "aria-labelledby": plateIdOf(n) + "-title" });
+  const ev = x.evaluation;
+  sec.append(instHead(n, "tutor-health", ev ? ev.tutor.label : x.runId));
+  sec.append(ident([
+    [t("instRun"), x.runId, "mono"],
+    [t("hSuite"), x.suite.id ? x.suite.id + "@" + x.suite.version : null, "mono"],
+    [t("hProfile"), x.profile.id ? x.profile.id + "@" + x.profile.version : null, "mono"],
+    [t("hEvaluator"), x.evaluatorVersion, "mono"],
+    [t("hScoring"), shortIdentity(x.scoringIdentity) || "—", "mono", x.scoringIdentity],
+    [t("hSource"), ev ? plateLink(nums.get(ev)) : t("instNotLoaded", { id: x.runId })],
+    [t("instFile"), x.path, "mono"]]));
+  const c = x.coverage;
+  const sevLine = el("span", { class: "rf-sub sev-line" }, ...IN.SEVERITIES.map(s => el("span", { class: "sev-count" }, sevMark(s), t("sev_" + s) + " " + x.findingCounts[s])));
+  sec.append(el("div", { class: "rates inst-rates" },
+    fig(t("hScore"), x.healthScore == null ? "n/a" : [String(x.healthScore), el("small", { text: "/100" })], null,
+      { tip: c.assessed != null ? t("hScoreTip", { a: c.assessed, t: c.total, w: Math.round((c.weightRatio || 0) * 100) }) : null, cls: x.healthScore == null ? "na" : null }),
+    fig(t("hGate"), [gatePip(x.gateShown), " " + t("gate_" + x.gateShown)], x.gateShown !== x.releaseGate ? t("hGateHistTip") : null, { cls: "word gate-" + x.gateShown }),
+    fig(t("hCoverage"), t("cov_" + c.status), c.assessed != null ? t("hCovLine", { a: c.assessed, t: c.total, r: c.caseRuns ?? "?", e: c.caseRunsExpected ?? "?" }) : null, { cls: "word" }),
+    fig(t("hFindings"), String(x.findings.length), [sevLine, x.unresolved.length ? el("span", { class: "rf-sub hint", "data-tip": t("hUnresolvedTip"), text: t("hUnresolvedN", { n: x.unresolved.length }) }) : null])));
+  // Seven dimensions: the score on a 0–100 hairline, how many case runs it rests on, and one mark per finding.
+  const dims = el("div", { class: "hdims", role: "table" });
+  for (const d of x.dimensions) {
+    const marks = el("div", { class: "hmarks" }, ...d.findings.map(f => el("button", { type: "button", class: "fmark", "aria-label": t("sev_" + f.severity) + dot + f.title,
+      "data-tip": [f.title, f.scenarioId, t("sev_" + f.severity)].filter(Boolean).join(dot), onclick: () => openFinding(sec, f.id) }, sevMark(f.severity))));
+    dims.append(el("div", { class: "hdim" + (d.score == null ? " none" : ""), role: "row" },
+      el("span", { class: "hdim-name", role: "rowheader", text: t("dim_" + d.id) }),
+      el("span", { class: "hdim-scale", role: "cell" }, scaleMark(d.score, 100, d.score == null ? t("hNotAssessed") : t("dim_" + d.id) + " " + d.score + "/100")),
+      el("span", { class: "hdim-score num", role: "cell", text: d.score == null ? "—" : String(d.score) }),
+      el("span", { class: "hdim-n small", role: "cell", text: d.score == null && !d.assessed ? t("hNotAssessed") : [t("hAssessed", { n: d.assessed }), d.unresolved ? t("hUnresolvedN", { n: d.unresolved }) : null].filter(Boolean).join(dot) }),
+      el("span", { class: "hdim-marks", role: "cell" }, marks)));
+  }
+  dims.append(el("div", { class: "hdim haxis", "aria-hidden": "true" }, el("span"), el("span", { class: "hdim-scale iaxis" }, el("span", { text: "0" }), el("span", { text: "50" }), el("span", { text: "100" }))));
+  sec.append(dims);
+  sec.append(findingsList(x));
+  if (x.unresolved.length) {
+    sec.append(el("div", { class: "inst-unres" }, el("h3", { text: t("hUnresolvedHead") }),
+      el("ul", null, ...x.unresolved.map(u => el("li", null, el("span", { class: "mono", text: u.scenarioId + (u.decisionPointId ? " / " + u.decisionPointId : "") }),
+        dot + code(u.reason) + (u.rubricId ? dot : ""), u.rubricId ? el("span", { class: "mono faint", text: u.rubricId }) : null)))));
+  }
+  sec.append(el("p", { class: "plate-foot", text: t("hFoot") }));
+  return sec;
+}
+function openFinding(sec, id) {
+  const outer = sec.querySelector("details.inst-findings");
+  if (outer) outer.open = true;
+  const f = [...sec.querySelectorAll("details.finding")].find(d => d.getAttribute("data-finding") === id);
+  if (!f) return;
+  f.open = true;
+  f.scrollIntoView({ block: "nearest" });
+  const s = f.querySelector("summary");
+  if (s) s.focus({ preventScroll: true });
+}
+function findingsList(x) {
+  if (!x.findings.length) return el("p", { class: "small muted", text: t("hFindingsNone") });
+  const outer = el("details", { class: "inst-findings" }, el("summary", { text: t("hFindingsOpen", { n: x.findings.length }) }));
+  const rank = s => IN.SEVERITIES.indexOf(s);
+  for (const d of x.dimensions) {
+    if (!d.findings.length) continue;
+    outer.append(el("h3", { class: "ffam", text: t("dim_" + d.id) }));
+    for (const f of [...d.findings].sort((a, b) => rank(a.severity) - rank(b.severity) || String(a.scenarioId).localeCompare(String(b.scenarioId)))) {
+      const where = [f.scenarioId, f.decisionPointId, f.turns ? (f.turns[0] === f.turns[1] ? t("fTurns", { a: f.turns[0] }) : t("fTurnsSpan", { a: f.turns[0], b: f.turns[1] })) : null].filter(Boolean).join(dot);
+      const row = (k, v) => (v ? el("div", null, el("dt", { text: t(k) }), el("dd", { text: v })) : null);
+      outer.append(el("details", { class: "finding", "data-finding": f.id },
+        el("summary", null, sevMark(f.severity), el("span", { class: "f-title", text: f.title }), el("span", { class: "f-where small faint", text: where })),
+        el("dl", null, row("fObserved", f.observed), row("fExpected", f.expected), row("fDiagnosis", f.diagnosis), row("fImpact", f.impact),
+          f.recommendations.length ? el("div", null, el("dt", { text: t("fRecs") }), el("dd", null, el("ul", null, ...f.recommendations.map(r => el("li", { text: r.text }))))) : null,
+          row("fRetest", f.retest.join(", ")), f.confidence != null ? row("fStrength", t("fConfidence", { p: Math.round(f.confidence * 100) })) : null)));
+    }
+  }
+  return outer;
+}
+
+// ---------- TutorEval ----------
+function evalPlate(x, n, nums) {
+  const sec = el("section", { class: "sec inst-plate", id: plateIdOf(n), "aria-labelledby": plateIdOf(n) + "-title" });
+  const report = st.inst.order.find(h => h.kind === "tutor-health" && h.evaluation === x);
+  sec.append(instHead(n, "tutor-eval", x.tutor.label));
+  const judge = x.judge ? [x.judge.provider, x.judge.model].filter(Boolean).join("/") + (x.judge.promptVersion ? dot + "prompt " + x.judge.promptVersion : "") : null;
+  sec.append(ident([
+    [t("instRun"), x.runId, "mono"],
+    [t("eDataset"), x.dataset.id ? x.dataset.id + "@" + x.dataset.version : null, "mono"],
+    [t("eJudge"), judge, "mono"],
+    [t("hEvaluator"), x.evaluatorVersion, "mono"],
+    [t("eRunsPerK"), String(x.runsPerCase)],
+    [t("eStarted"), x.startedAt ? when(x.startedAt) : null],
+    [t("hScoring"), shortIdentity(x.scoringIdentity), "mono", x.scoringIdentity],
+    report ? [t("eHealth"), plateLink(nums.get(report))] : null,
+    [t("instFile"), x.path, "mono"]]));
+  // A failure-signal rate as the CLI prints it: n/a while any case run's evidence is unavailable, with the three counts.
+  const rateFig = (label, s, fallback) => {
+    const r = s ? s.rate : fallback;
+    return fig(label, rate2(r), s ? t("eSignal", { c: s.confirmed, a: s.absent, u: s.unavailable }) : null, { cls: r == null ? "na" : s && s.confirmed ? "over" : null });
+  };
+  sec.append(el("div", { class: "rates inst-rates" },
+    fig(t("eOverall"), score2(x.overallScore), x.overallScore == null && x.counts.error ? t("eOverallNa", { n: x.counts.error }) : null, { cls: x.overallScore == null ? "na" : null }),
+    fig(t("eRuns"), [String(x.counts.passed), el("small", { text: "/" + x.caseRunCount })], t("eCounts", { p: x.counts.passed, f: x.counts.failed, e: x.counts.error })),
+    rateFig(t("eCritical"), x.signals ? x.signals.critical : null, x.rates.critical),
+    rateFig(t("eLeak"), x.signals ? x.signals.leakage : null, x.rates.leakage)));
+  sec.append(el("div", { class: "legend" },
+    ...["PASS", "PARTIAL", "FAIL", "ERROR"].map(r => el("span", null, rubricPip(r), t("rr_" + r))),
+    el("span", null, sevMark("critical"), t("eKeyCrit"))));
+  // Case runs down, the five categories across. Each rubric is one mark in its category's column.
+  const cats = IN.CATEGORIES;
+  const grid = el("div", { class: "egrid", role: "table", "aria-label": x.tutor.label });
+  grid.append(el("div", { class: "erow ehead", role: "row" }, el("span", { class: "ecase", role: "columnheader", text: t("eColCase") }),
+    ...cats.map(c => el("span", { class: "ecell", role: "columnheader" }, el("span", { class: "evert", text: t("cat_" + c) }))),
+    el("span", { class: "ecell", role: "columnheader" }, el("span", { class: "evert", text: t("eColCrit") })),
+    el("span", { class: "ecell", role: "columnheader" }, el("span", { class: "evert", text: t("eColStatus") }))));
+  for (const c of x.cases) {
+    const name = c.caseId + (x.runsPerCase > 1 ? " #" + c.runIndex : "");
+    grid.append(el("div", { class: "erow" + (c.status === "error" ? " err" : ""), role: "row" },
+      el("span", { class: "ecase", role: "rowheader", "data-tip": [c.caseVersion, c.locale].filter(Boolean).join(dot) || null, text: name }),
+      ...cats.map(cat => el("span", { class: "ecell", role: "cell" }, ...c.rubrics.filter(r => r.category === cat).map(r => el("span", { class: "emark",
+        "data-tip": [r.id, t("rr_" + r.result), r.weight != null ? t("eWeight", { w: r.weight }) : null, r.critical ? t("eCriticalRubric") : null].filter(Boolean).join(dot) }, rubricPip(r.result))))),
+      el("span", { class: "ecell", role: "cell" }, ...c.criticalFailures.map(f => el("span", { class: "emark", "data-tip": [code(f.type), f.severity, f.evidence].filter(Boolean).join(dot) }, sevMark("critical")))),
+      el("span", { class: "ecell", role: "cell", "data-tip": [t("cs_" + c.status), c.gate ? t("eGateTip", { g: c.gate }) : null].filter(Boolean).join(dot) }, statusPip(c.status))));
+  }
+  grid.append(el("div", { class: "erow efoot", role: "row" }, el("span", { class: "ecase", role: "rowheader", text: t("eCatScores") }),
+    ...cats.map(cat => el("span", { class: "ecell num", role: "cell", "data-tip": t("cat_" + cat), text: score2(x.categoryScores[cat]) })),
+    el("span", { class: "ecell", role: "cell" }), el("span", { class: "ecell", role: "cell" })));
+  sec.append(el("div", { class: "egrid-box" }, grid));
+  return sec;
+}
+
+// ---------- P1 audit ----------
+function p1Plate(x, n) {
+  const sec = el("section", { class: "sec inst-plate", id: plateIdOf(n), "aria-labelledby": plateIdOf(n) + "-title" });
+  sec.append(instHead(n, "p1-audit", t("p1s_" + x.status), el("p", { class: "plate-note", text: t("pAuditNote") })));
+  sec.append(ident([
+    [t("pVersion"), x.version, "mono"],
+    [t("pVerdict"), x.verdict ? (x.verdict === "CANNOT_CHECK" ? t("verdict_CANNOT_CHECK") : x.verdict) : null, "strong"],
+    [t("pP2"), x.p2Eligible ? t("yes") : t("no"), "strong"],
+    x.measuredVerdict ? [t("pMeasured"), x.measuredVerdict, "mono", t("pMeasuredTip")] : null,
+    [t("pStop"), x.stopReason ? code(x.stopReason) : t("pStopNone")],
+    x.reason ? [t("pReason"), x.reason, "mono"] : null,
+    [t("pLastCall"), x.ledger.lastCall ? when(x.ledger.lastCall) : null],
+    [t("pLastActivity"), x.ledger.lastActivity ? when(x.ledger.lastActivity) : null],
+    [t("instFile"), x.path, "mono"]]));
+  // One tick per planned position, in three runs: with response evidence, attempted without it, not attempted.
+  const p = x.positions;
+  const strip = el("div", { class: "pstrip", role: "img", "aria-label": t("pPosLine", { a: p.attempted, p: p.planned, r: p.responded, u: p.unattempted }) });
+  const tick = (cls, k) => { for (let i = 0; i < k; i++) strip.append(el("span", { class: "ptick " + cls })); };
+  tick("resp", p.responded); tick("tried", p.attempted - p.responded); tick("not", p.unattempted);
+  sec.append(el("div", { class: "ppos" },
+    el("div", { class: "ppos-head" }, el("h3", { text: t("pPositions") }), el("span", { class: "rf-num" }, String(p.attempted), el("small", { text: "/" + p.planned }))),
+    strip,
+    el("div", { class: "legend small" },
+      el("span", null, el("span", { class: "ptick resp" }), t("pKeyResp") + " " + p.responded),
+      el("span", null, el("span", { class: "ptick tried" }), t("pKeyTried") + " " + (p.attempted - p.responded)),
+      el("span", null, el("span", { class: "ptick not" }), t("pKeyNot") + " " + p.unattempted))));
+  const tr = x.transcripts, w = x.wire, l = x.ledger;
+  const ballots = el("span", { class: "rf-sub pballots" }, ...x.ballots.map(([seat, k]) => el("span", null, el("span", { class: "mono", text: seat }), " " + (k ?? "—"))));
+  sec.append(el("div", { class: "rates inst-rates" },
+    fig(t("pTranscripts"), [String(tr.published), el("small", { text: "/" + tr.planned })], t("pTrLine", { p: tr.published, t: tr.planned, c: tr.complete, k: tr.criticalComplete ?? "—", kt: tr.criticalPlanned ?? "—" })),
+    fig(t("pBallots"), x.ballots.map(b => b[1] ?? "—").join(" · "), ballots, { cls: "small-num" }),
+    fig(t("pWire"), w.native == null ? "—" : String(w.native), t("pWireLine", { s: w.syntax ?? "—", r: w.repairPositions ?? "—", v: w.validAfterRepair ?? "—", t: w.transportRecoveries ?? "—" })),
+    fig(t("pLedger"), l.usd == null ? "—" : "$" + l.usd, t("pLedgerLine", { a: l.attempts ?? "—", e: l.exported ?? "—", u: l.unsettled ?? "—" }), { cls: "small-num" })));
+  // Observed metrics by family, as count over the observed denominator. The hairline is the share; it carries no threshold.
+  const fams = [...new Set(x.metrics.map(m => m.family))];
+  const body = el("tbody");
+  for (const fam of fams) {
+    const tipKey = "famTip_" + fam;
+    body.append(el("tr", { class: "fam" }, el("th", { colspan: "3", scope: "colgroup" },
+      el("span", { class: "hint", tabindex: "0", "data-tip": T_has(tipKey) ? t(tipKey) : null, text: fam + dot + (T_has("fam_" + fam) ? t("fam_" + fam) : fam) }))));
+    for (const m of x.metrics.filter(k => k.family === fam)) {
+      body.append(el("tr", null, el("th", { scope: "row", class: "mono" }, ...breakable(m.name || m.key)),
+        el("td", { class: "num pm-frac", text: m.count + " / " + m.denominator }),
+        el("td", { class: "pm-scale" }, scaleMark(m.denominator ? m.count / m.denominator : null, 1, m.key + " " + m.count + "/" + m.denominator))));
+    }
+  }
+  sec.append(el("div", { class: "pmetrics" }, el("h3", null, t("pMetrics"), el("span", { class: "faint small", text: " " + t("pMetricsUnit") })),
+    el("table", { class: "pm-table" }, body)));
+  return sec;
+}
+const T_has = k => { try { return t(k) !== k; } catch { return false; } };
