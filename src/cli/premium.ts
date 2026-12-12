@@ -9,7 +9,7 @@ import { childEnvironment } from "../premium/child-environment.js";
 import { checkCalibration, checkCalibrationV3, finalCalibration, validateCalibration } from "../premium/check-calibration.js";
 import { parseCard } from "../premium/cards.js";
 import { hybridProvider, liveStudent } from "../premium/calibration.js";
-import { reconcile, rejudge, runBatch, type Execution } from "../premium/batch.js";
+import { reconcile, rejudge, runBatch, runWorkbench, type Execution } from "../premium/batch.js";
 import { planCommand } from "../premium/planning.js";
 import { configSchema } from "../premium/provider.js";
 import { replayProvider } from "../premium/replay.js";
@@ -20,6 +20,8 @@ function main() {
   const [command, ...args] = process.argv.slice(2);
   if (command === "plan") return planCommand(args);
   const { values } = parsePremium(args);
+  if (values.workbench && (values.live || (command !== "run" && command !== "calibrate")))
+    invalid("workbench.command");
   const preflight = command === "pilot-preflight";
   const pilot = preflight || command === "judge-calibrate" || values.live;
   if (pilot && (!preflight && command !== "run" && command !== "judge-calibrate" || values["live-student"] || values.tape || values.phase && !preflight ||
@@ -123,6 +125,12 @@ function main() {
   const store = new Store(resolve(values.out!));
   try {
     if (command === "rejudge") return { scoringId: rejudge(store, execution, id(values["run-id"], "run-id")) };
+    if (values.workbench) {
+      const { batch, operatorStopped } = runWorkbench(store, execution);
+      if (live && !operatorStopped && batch.status !== "complete") process.exitCode = 1;
+      return { batchId: batch.batchId, status: batch.status ?? "running", runs: batch.runs, spentUsd: batch.spentUsd,
+        stopReason: operatorStopped ? "operator_stop" : batch.status === "complete" ? null : batch.status };
+    }
     const b = runBatch(store, execution);
     if (live && b.status !== "complete") process.exitCode = 1;
     return { batchId: b.batchId, status: b.status, runs: b.runs, spentUsd: b.spentUsd };
