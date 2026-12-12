@@ -5,6 +5,7 @@ It reads run records of schema v1 to v6 together, so a runs folder that grew acr
 It is laid out like a printed atlas: numbered plates, one drawn specimen per conversation, and the words kept to titles, labels and numbers.
 How each view and plate is read lives in this README, not on the page. Where a number cannot be read right without its definition (the pass rate and its range, κ, the review rules, "not measured"), the title itself carries that definition as a hover, marked only by a faint dotted underline; focus and a tap show it too. Hovers on marks, cells and buttons give the detail behind them.
 It shows the formal pass rate, what still needs a person, the evidence behind each deterministic failure, the simulated student's checks, and where the three judges disagreed.
+It also reads, read-only, the three result files TutorBench writes outside the premium set: TutorEval results, Tutor Health reports and P1 judge-calibration audits, each on a plate of its own (see [Other evaluations](#other-evaluations)).
 
 The folder keeps its old name, `tools/premium-dashboard/`, so links and scripts do not break.
 
@@ -13,7 +14,7 @@ The folder keeps its old name, `tools/premium-dashboard/`, so links and scripts 
 Open `index.html` in a browser. No server and no build step are needed; it also works from `file://`.
 
 - **Open runs folder** picks a runs folder (for example `runs/premium/`). You can also drag the folder onto the page. A folder that holds several runs folders side by side opens them all: each diagnostic batch keeps a ledger of its own, so comparing two of them takes two runs folders. A runs folder is any folder with `records/`, `batches/` or `index.jsonl`; one inside another (an earlier snapshot) is not read, and each `index.jsonl` is checked only against the records of its own folder.
-- **Load synthetic sample** shows the bundled sample in `sample/sample-data.js`, and for the Quota view `sample/quota-sample.js`.
+- **Load synthetic sample** shows the bundled sample in `sample/sample-data.js`, for the Quota view `sample/quota-sample.js`, and for Other evaluations `sample/instruments-sample.js`.
 
 The files are read inside the browser tab. Nothing is uploaded, and the page makes no network requests (its Content-Security-Policy allows none).
 
@@ -215,6 +216,25 @@ The fetch script writes one file per run into `runs/quota/snapshots/`, named by 
 - A provider that could not be read has `"ok": false` and a short `error` code: `no_admin_key`, `not_logged_in`, `unauthorized`, `timeout`, or another short word. One provider failing never stops the others.
 - Aggregates only: never a key, request header, account, organisation or project id, or a raw response.
 
+## Other evaluations
+
+The **Other evaluations** view appears when the opened folder holds any of three result files, wherever they sit in it. Each is known by its content, never by its name:
+
+| File | Written by | Unit |
+| --- | --- | --- |
+| TutorEval run result (`schemaVersion` 1) | `tutorbench health --output` (as `evaluation.json`), the SDK's `runTutorEval` | one case run, judged rubric by rubric |
+| Tutor Health report (`schemaVersion` 2) | `tutorbench health --output` (as `health-report.json`), `runTutorHealthEvaluation` | a 0–100 score per dimension, plus findings |
+| P1 judge-calibration audit | `python tools/pq01/score_judges_ft.py audit …`, saved to a file | a judge position (one transcript seen by one judge seat) |
+
+The three units differ, so the view never adds, averages or ranks across them, and it never works a number out again: every number on a plate is the file's own, printed the way the CLI prints it (`toFixed(2)` scores, `n/a`, rates with their confirmed / observed absent / unavailable counts). The only link between plates is identity: a Health report sits just before the TutorEval result it was built from (same run id, dataset and version, and scoring identity where both name one), and each points to the other. A Health report and an evaluation that share a run id but differ otherwise are not paired, and the page says so.
+
+- *The index* lists one row per file: its plate, system and unit, the tutor (model, prompt id and version) or audit version, the result as the file states it, and when it ran. There is no total row.
+- *A Tutor Health plate*: the Health score (scored dimensions only, as a hover says), the release gate, coverage, and findings by severity. A PASS with no scoring identity is shown as unresolved, as the CLI prints it. Then the seven dimensions, each on a 0–100 hairline with its score, how many case runs it rests on, and one mark per finding (red diamond critical, solid major, open minor, point info); clicking a mark opens that finding below, with what was observed and expected, the diagnosis, impact, recommendations, what to retest and its uncalibrated evidence strength. Dimension scores and findings are written separately in the report, and the plate draws both as written. Undecided decision points are listed with their reason.
+- *A TutorEval plate*: the overall score (none while any case run has an error, the runner's rule), passed / failed / errors, and the critical-failure and answer-leakage rates. Then one row per case run and one column per category (correctness, diagnosis, guidance, adaptation, actionability): each rubric is a mark in its category's column (● pass, ◐ partial, ✕ fail, dashed ○ error), then the case's critical failures and its result. The category scores close the plate.
+- *A P1 audit plate*: the status in words, the verdict and P2 eligibility as the audit states them, and the note that an audit cannot establish P2 eligibility. One tick per planned judge position (with response evidence, attempted without it, not attempted), transcripts and complete panels, valid ballots per seat, how ballots arrived (valid as sent, syntax recovered, content repaired, transport recoveries), the ledger occupancy as the audit's own decimal string, and the observed metrics J1–J8 as count over observed denominator. No threshold is drawn: thresholds apply only to a formal score.
+
+A file with the right kind but a broken shape is named under the loading problems and not drawn; counts a file states that differ from its own detail are reported, not corrected. A P1 audit saved by Windows PowerShell 5.1 (`>` writes UTF-16) reads as well as a UTF-8 one. Every other `.json` file the folder holds is read only to see whether it is one of the three.
+
 ## The run drawer
 
 Every drawer has a **time line** of the conversation's calls (above the costs): one row per call on a shared axis, a bar for the model's own time and a dotted lead-in for the wait before a retry. Tutor, student and judge differ in fill as well as colour (solid accent, solid grey, hollow); a failed call is red, with its error at the right, and a call with no latency is a tick. Hovering a row gives its model, start, time taken, wait, output tokens, cost, finish reason and error. Calls are placed by their recorded start (`calledAt`, record schema v4 and later); the gaps between bars are the runner's own time. When any call lacks a start, the calls are laid end to end in their order instead and the page says the pauses between them do not show. A pause of more than 10 minutes starts a new group, and each rescoring has its own.
@@ -340,12 +360,16 @@ The page reports instead of trusting:
 | `model.js` | Pure data model (no DOM). The page loads it as a script and the tests import it. |
 | `pack.js` | SHA-256, CRC-32, a stored zip writer and CSV for the review pack. Pure, no DOM; also imported by the tests. |
 | `quota.js` | The quota arithmetic: reading `ledger.csv` and snapshots, receipts from the records, the balance now and reconciliation. Pure, no DOM. |
-| `app.js` | Rendering, filters, the run drawer, folder loading. Text goes in through `textContent` only. |
+| `instruments.js` | Read-only adapters for Other evaluations: what a file is, reading each of the three kinds as written, pairing a Health report with its evaluation, the index. Pure, no DOM. |
+| `app/01-words.js` … `app/11-wiring.js` | Rendering, filters, the run drawer, folder loading, one file per part of the page (words, core, quota, overview, runs, checks, calibration, probes, drawer, other evaluations, wiring). Classic scripts loaded in order, since a `file://` page cannot load modules; their top-level names share the page's scope. Text goes in through `textContent` only. |
 | `model.test.mjs` | Node tests for the model, run by `npm test` |
 | `quota.test.mjs` | Node tests for the quota arithmetic, run by `npm test` |
+| `instruments.test.mjs` | Node tests for the Other evaluations adapters, run by `npm test`; also checks the sample against TutorBench's own contract validators |
 | `sample/generate-sample.mjs` | Builds the synthetic sample with the premium runner in offline replay |
 | `sample/sample-data.js` | The generated sample. Do not edit by hand. |
 | `sample/quota-sample.js` | Synthetic quota data (ledger, two snapshots, batch spend) for the Quota view, with its clock fixed so every reminder shows. Hand-written. |
+| `sample/generate-instruments.mjs` | Builds the Other evaluations sample with the real TutorBench runner, scripted tutors and a scripted judge |
+| `sample/instruments-sample.js` | The generated Other evaluations sample. Do not edit by hand. |
 
 ## The synthetic sample
 
@@ -405,3 +429,16 @@ node tools/premium-dashboard/sample/generate-sample.mjs <same flags> --out /tmp/
 ```
 
 The output is deterministic: the same runners give the same file.
+
+### The Other evaluations sample
+
+`sample/instruments-sample.js` holds two Tutor Health runs (each with its TutorEval result), one TutorEval result on its own, and two P1 audits. The TutorEval results and Health reports come from the real runner (`runTutorHealthEvaluation` and `runTutorEval` over the bundled productive-struggle suite), with scripted tutors and a scripted judge that reads only the case id: no model is called and nothing goes on the network. The P1 audits are written in the shape `score_judges_ft.py audit` prints, since a real audit needs a private reference set. Every tutor, judge and number in it is synthetic.
+
+```bash
+npm run build
+node tools/premium-dashboard/sample/generate-instruments.mjs
+# optional: also write the files as folders, to try "Open runs folder" (must be a new or empty folder)
+node tools/premium-dashboard/sample/generate-instruments.mjs --out /tmp/instruments-sample
+```
+
+The output is deterministic for a given build.

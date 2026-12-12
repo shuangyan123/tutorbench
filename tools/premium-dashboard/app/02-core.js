@@ -1,17 +1,18 @@
-// Observatory, part 2 of 10: State, DOM helpers, folder loading, the main render and the address (links).
-// index.html loads app/01 to app/10 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 2 of 11: State, DOM helpers, folder loading, the main render and the address (links).
+// index.html loads app/01 to app/11 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global CODES, T, closeDrawer, drawerMsg, has, openRun, openRunId, relayout, renderAttention, renderBoard,
-  renderCalibCompare, renderCalibration, renderCompare, renderOps, renderProbes, renderQuota, renderQuotaAlert,
-  renderRuns, renderSpread, renderTrend, renderValue, spotText, tutorKeys, tutorRows */
+/* global CODES, T, closeDrawer, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
+  readInstrumentFile, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare,
+  renderInstruments, renderOps, renderProbes, renderQuota, renderQuotaAlert, renderRuns, renderSpread, renderTrend,
+  renderValue, spotText, takeInstrument, tutorKeys, tutorRows */
 /* exported cardsOf, colon, entriesToFiles, langShort, loadFiles, loadSample, mark, softCount, usdDiff, verdictMark,
   when, whenShort, whoOf, whyText */
 
 const M = globalThis.PremiumDashboardModel;
 
 // ---------- state ----------
-const VIEWS = ["overview", "calibration", "probes", "compare", "runs", "checks", "quota"];
+const VIEWS = ["overview", "calibration", "probes", "compare", "runs", "checks", "instruments", "quota"];
 const st = {
   lang: detectLang(), dataset: null, source: null,
   f: { batch: "all", version: null, lang: "all", cards: "latest", tutor: "all", card: "all" },
@@ -23,6 +24,8 @@ const st = {
   pendingHash: initialHash(),
   // Quota: the files read (ledger rows, snapshots), synthetic receipts for the sample, the clock, and the worked-out view.
   quota: null, q: null, qAllChecks: false,
+  // Other evaluations: TutorEval results, Tutor Health reports and P1 audits, read as they are (instruments.js).
+  inst: null,
 };
 function initialView() {
   try { const h = M.decodeViewState(location.hash).view; if (VIEWS.includes(h)) return h; } catch { /* no hash */ }
@@ -83,6 +86,8 @@ function load(input, source) {
   st.q = quotaView();
   // A folder that holds only quota files opens on the quota view.
   if (!st.dataset.runs.length && st.q && st.q.hasData && st.view === "overview") st.view = "quota";
+  // A folder that holds only other evaluations (a `tutorbench health` output, a saved P1 audit) opens on them.
+  if (!st.dataset.runs.length && st.inst && st.inst.order.length && st.view === "overview") st.view = "instruments";
   const cal = M.calibrationBatches(st.dataset);
   st.calib = cal.length ? cal[0].batchId : null;
   const pb = M.probeBatches(st.dataset);
@@ -114,9 +119,11 @@ function loadSample() {
   st.files = null;
   const qs = globalThis.PREMIUM_QUOTA_SAMPLE;
   st.quota = qs ? readQuota([qs.ledger], qs.snapshots, qs.receipts, Date.parse(qs.asOf)) : null;
+  st.inst = instrumentsFromSample();
   load({ records: s.records, batches: s.batches, index: M.parseJsonl(s.index), reports: s.reports || [], expectations: s.expectations || [],
     reviews: s.reviews || [], gates: s.gates || [], probeSets: s.probes || [] }, { kind: "sample" });
   if (st.quota) st.dataset.warnings.unshift(...st.quota.warnings);
+  st.dataset.warnings.unshift(...st.inst.warnings);
 }
 // Quota files: ledger.csv (readings and top-ups by hand) and the fetch script's snapshots. receipts is given only by the
 // sample; a runs folder's receipts are its records' calls. asOf is the page's clock: the moment the files were opened.
@@ -137,7 +144,9 @@ function quotaView() {
 // its own ledger, and comparing two of them takes both). Only a runs folder's index.jsonl, records/*.json,
 // batches/*.json and top-level .json files are read; every other file (a ledger database, an earlier snapshot in a
 // subfolder, a runs folder inside another one) is listed as not read, so a copy of index.jsonl in a subfolder can never
-// stand in for the real one. Each index is checked only against the records of its own folder.
+// stand in for the real one. Each index is checked only against the records of its own folder. Any other .json file,
+// inside a runs folder or not, is read only to see whether it is a TutorEval result, a Tutor Health report or a P1 audit
+// (instruments.js); one that is none of these is listed as not read too.
 function runsRoots(paths) {
   const found = new Set();
   for (const p of paths) {
@@ -150,7 +159,7 @@ function runsRoots(paths) {
 }
 async function loadFiles(files, name) {
   const input = { records: [], recordNames: [], recordRoots: [], batches: [], indexes: [], reports: [], expectations: [], reviews: [], gates: [], probeSets: [] };
-  const extra = [];
+  const extra = [], instFound = [], instErrors = [];
   const src = { roots: [], indexes: new Map(), records: new Map(), batches: new Map(), reports: new Map(), expectations: [], reviews: new Map(), gates: [], probeSets: [], ignored: [] };
   const withPath = files.map(f => ({ f, path: (f.webkitRelativePath || f.fullPath || f.name).replace(/\\/gu, "/") }));
   const roots = src.roots = runsRoots(withPath.map(x => x.path));
@@ -166,12 +175,13 @@ async function loadFiles(files, name) {
     const root = roots.find(r => path.startsWith(r));
     const rel = root === undefined ? null : path.slice(root.length);
     const skip = () => src.ignored.push({ path, size: f.size });
+    const other = async () => { if (!(await readInstrumentFile(f, path, instFound, instErrors))) skip(); };
     const record = v => {
       input.records.push(v); input.recordNames.push(path); input.recordRoots.push(root);
       if (v && typeof v.runId === "string" && !src.records.has(v.runId)) src.records.set(v.runId, { root, path: rel, file: f });
     };
     try {
-      if (rel === null) skip();
+      if (rel === null) await other();
       else if (rel === "index.jsonl") { input.indexes.push({ root, rows: M.parseJsonl(await f.text()) }); src.indexes.set(root, { root, path: rel, file: f }); }
       else if (/^records\/[^/]+\.json$/u.test(rel)) record(JSON.parse(await f.text()));
       else if (/^batches\/[^/]+\.json$/u.test(rel)) {
@@ -179,8 +189,8 @@ async function loadFiles(files, name) {
         input.batches.push(v);
         if (v && typeof v.batchId === "string" && !src.batches.has(v.batchId)) src.batches.set(v.batchId, { root, path: rel, file: f });
       } else if (/^[^/]+\.json$/u.test(rel)) {
-        // A top-level file is read by what it is, not by its name.
-        const v = JSON.parse(await f.text());
+        // A top-level file is read by what it is, not by its name. Windows PowerShell 5.1 saves `>` output as UTF-16.
+        const v = JSON.parse(globalThis.ObservatoryInstruments.decodeText(await f.arrayBuffer()));
         if (v && v.schema === "tutorbench.premium-batch") { input.batches.push(v); if (!src.batches.has(v.batchId)) src.batches.set(v.batchId, { root, path: rel, file: f }); }
         else if (v && v.schema === "tutorbench.premium-run-record") record(v);
         else if (M.isReport(v)) { input.reports.push(v); src.reports.set(v.batchId, { root, path: rel, file: f }); }
@@ -189,13 +199,15 @@ async function loadFiles(files, name) {
         else if (M.isGateResult(v)) { input.gates.push(v); src.gates.push({ root, path: rel, file: f, value: v }); }
         else if (M.isProbeSet(v)) { input.probeSets.push(v); src.probeSets.push({ root, path: rel, file: f, value: v }); }
         else if (globalThis.PremiumQuota.isQuotaSnapshot(v)) qSnaps.push({ path, value: v });
-        else skip();
-      } else skip();
+        else if (!takeInstrument(v, path, instFound, instErrors)) skip();
+      } else await other();
     } catch (e) { extra.push({ code: "unreadable_file", detail: path + ": " + (e && e.message ? e.message : "?") }); }
   }
   st.files = src;
   st.quota = readQuota(qLedgers, qSnaps, null, Date.now());
   extra.push(...st.quota.warnings);
+  st.inst = collectInstruments(instFound, instErrors);
+  extra.push(...st.inst.warnings);
   load(input, { kind: "folder", name, folders: roots.length });
   st.dataset.warnings.unshift(...extra);
   render();
@@ -251,6 +263,7 @@ function render() {
   const hasCalib = !!d && M.calibrationBatches(d).length > 0, hasProbes = !!d && M.probeBatches(d).length > 0;
   if (st.view === "calibration" && d && !hasCalib) st.view = "overview";
   if (st.view === "probes" && d && !hasProbes) st.view = "overview";
+  if (st.view === "instruments" && d && !(st.inst && st.inst.order.length)) st.view = "overview";
   const cv = st.view === "calibration", pv = st.view === "probes";
   const vs = d ? views() : [];
   // Compare holds two comparisons: tutor setups, and calibration or probe batches. One that has nothing to compare
@@ -260,7 +273,7 @@ function render() {
   const show = { board: st.view === "overview", cards: st.view === "overview", value: st.view === "overview", trends: st.view === "overview",
     compare: st.view === "compare" && (tutorCmp || !calibCmp), "calib-compare": st.view === "compare" && calibCmp, attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks", calib: cv,
     "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv,
-    "quota-now": st.view === "quota", "quota-where": st.view === "quota", "quota-check": st.view === "quota" };
+    "quota-now": st.view === "quota", "quota-where": st.view === "quota", "quota-check": st.view === "quota", instruments: st.view === "instruments" };
   for (const id of Object.keys(show)) { clear($(id)); $(id).hidden = !show[id]; }
   document.querySelector(".sheet").hidden = !d;
   renderViews(vs);
@@ -286,6 +299,7 @@ function render() {
   if (show.calib) renderCalibration();
   if (show.probe) renderProbes();
   if (show["quota-now"]) renderQuota();
+  if (show.instruments) renderInstruments();
   relayout();
   syncHash();
 }
@@ -462,7 +476,8 @@ function renderViews(vs) {
   if (!st.dataset) return;
   const calib = M.calibrationBatches(st.dataset).length, probes = M.probeBatches(st.dataset).length;
   const views = [["overview", t("viewOverview"), null], calib ? ["calibration", t("viewCalibration"), null] : null, probes ? ["probes", t("viewProbes"), null] : null,
-    ["compare", t("viewCompare"), null], ["runs", t("viewRuns"), vs.length], ["checks", t("viewChecks"), null], ["quota", t("viewQuota"), null]].filter(Boolean);
+    ["compare", t("viewCompare"), null], ["runs", t("viewRuns"), vs.length], ["checks", t("viewChecks"), null],
+    st.inst && st.inst.order.length ? ["instruments", t("viewInstruments"), st.inst.order.length] : null, ["quota", t("viewQuota"), null]].filter(Boolean);
   for (const [id, label, n] of views) nav.append(el("button", { type: "button", class: "view-tab", "aria-current": st.view === id ? "page" : null, onclick: () => setView(id) },
     label, n != null ? el("span", { class: "count", text: String(n) }) : null));
   nav.append(filterSummary());

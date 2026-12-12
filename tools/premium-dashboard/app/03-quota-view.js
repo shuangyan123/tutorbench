@@ -1,5 +1,5 @@
-// Observatory, part 3 of 10: The Quota view: what each provider has left, where the money went, readings against the estimate.
-// index.html loads app/01 to app/10 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 3 of 11: The Quota view: what each provider has left, where the money went, readings against the estimate.
+// index.html loads app/01 to app/11 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, clear, el, plateHead, render, setView, st, svg, t, tOr, when, whenShort */

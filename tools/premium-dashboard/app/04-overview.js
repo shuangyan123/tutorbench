@@ -1,5 +1,5 @@
-// Observatory, part 4 of 10: The Overview plates I to V and the work done after layout (marks placed by value).
-// index.html loads app/01 to app/10 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 4 of 11: The Overview plates I to V and the work done after layout (marks placed by value).
+// index.html loads app/01 to app/11 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DROPS, M, cardsOf, clear, code, el, isEval, kindLabel, kindOf, langShort, mark, openRun, pip, select,

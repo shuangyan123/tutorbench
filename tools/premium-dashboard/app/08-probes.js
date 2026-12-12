@@ -1,5 +1,5 @@
-// Observatory, part 8 of 10: The Probes view.
-// index.html loads app/01 to app/10 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 8 of 11: The Probes view.
+// index.html loads app/01 to app/11 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, M, afterReview, batchOption, calibLayers, ckLine, classStrip, clear, code, el, langName, openRun, pip,

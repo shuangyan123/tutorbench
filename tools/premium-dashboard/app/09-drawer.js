@@ -1,5 +1,5 @@
-// Observatory, part 9 of 10: The run drawer and the tooltip.
-// index.html loads app/01 to app/10 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 9 of 11: The run drawer and the tooltip.
+// index.html loads app/01 to app/11 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, HEAD, M, SPH, SPW, SP_ROOM, clear, clsOf, code, colon, copyLink, drawSpecimen, drawStudent, el, fmtInt,
