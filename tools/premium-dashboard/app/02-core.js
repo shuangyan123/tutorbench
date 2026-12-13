@@ -421,7 +421,7 @@ function whyText(v) {
   if (v.state === "scored") return v.reasons.map(code).join("、");
   if (v.state === "needs_review") return [...v.pending.map(code), v.withheldVerdict ? t("withheld", { v: t(v.withheldVerdict) }) : null].filter(Boolean).join("；");
   if (v.state === "other_version") return v.judgeVersion || "";
-  if (v.state === "superseded") return t("supersededShort");
+  if (v.state === "superseded") { const c = M.restartCause(v.record); return t("supersededShort" + (c ? "_" + c.kind : "")); }
   if (v.state === "calibration") return [v.record.status !== "unscored" ? attemptReason(v.record) : null, spotText(v)].filter(Boolean).join("、");
   return attemptReason(v.record);
 }

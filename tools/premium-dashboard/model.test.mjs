@@ -1181,6 +1181,22 @@ test("a batch file without its records (a partial copy of a shared ledger): name
   assert.deepEqual(fresh.warnings, []);
 });
 
+test("a restart names the cause the runner acted on: a budget stop, a transport error it recovers from, or nothing", () => {
+  const rec = (reason, extra = {}) => ({ attempts: [{ attempt: 1, status: "error", reason }], scorings: [], ...extra });
+  assert.deepEqual(M.restartCause(rec("budget_stop")), { kind: "budget", reason: "budget_stop" });
+  assert.deepEqual(M.restartCause(rec("timeout")), { kind: "transport", reason: "timeout" });
+  assert.deepEqual(M.restartCause(rec("provider_error")), { kind: "transport", reason: "provider_error" });
+  assert.deepEqual(M.restartCause(rec(null, { scorings: [{ perJudge: [{ judgeId: "j1", error: "budget_stop" }] }] })), { kind: "budget", reason: "budget_stop" });
+  assert.equal(M.restartCause(rec("student_invalid")), null);
+  assert.equal(M.restartCause({}), null);
+  assert.equal(M.restartCause(null), null);
+  // The sample's two restarts follow budget stops, as their interrupted runs record.
+  const byId = new Map(SAMPLE.records.map(r => [r.runId, r]));
+  const restarts = SAMPLE.records.filter(r => r.restartOf);
+  assert.ok(restarts.length >= 2);
+  for (const r of restarts) assert.equal(M.restartCause(byId.get(r.restartOf)).kind, "budget");
+});
+
 test("v7: usage: not measured is never zero, coverage is counted, and latency is median and P90", () => {
   const d = all();
   const none = M.usageOf(recsOf(d, NONE), "student"), high = M.usageOf(recsOf(d, HIGH), "student");

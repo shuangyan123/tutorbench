@@ -86,8 +86,12 @@ function openRun(runId, keepFocus, focus) {
     el("span", { class: "state" }, pip(rr.run.pass ? "good" : "fail"), t(rr.run.pass ? "v_PASS" : "v_FAIL")),
     el("span", { class: "small muted", text: t("machineRun", { h: rr.run.hard.length, s: rr.run.soft.length, x: rr.run.extraRewrites ?? "—" }) + " · checker v" + (rr.norm.checkerRevision || rr.report.checkerVersion) })));
   else if (cal) vb.append(el("p", { class: "small muted", text: !rep ? t("machineNoReport") : rep.verdict === "CANNOT_CHECK" ? t("cannotCheckNote") : t("machineNotInReport") }));
-  if (v.supersededBy) vb.append(el("p", { class: "small muted" }, t("supersededNote") + " ", jump(t("openSuccessor"), v.supersededBy)));
-  if (v.restartOf) vb.append(el("p", { class: "small muted" }, t("restartNote") + " ", jump(t("openPredecessor"), v.restartOf)));
+  // The cause is the interrupted run's own, as the runner reads it; a cause the record does not hold is not named.
+  const cause = rec => { const c = M.restartCause(rec); return c ? "_" + c.kind : ""; };
+  const causeVars = rec => { const c = M.restartCause(rec); return { r: c ? code(c.reason) : "" }; };
+  const pred = v.restartOf ? d.runs.find(x => x.runId === v.restartOf) : null;
+  if (v.supersededBy) vb.append(el("p", { class: "small muted" }, t("supersededNote" + cause(r), causeVars(r)) + " ", jump(t("openSuccessor"), v.supersededBy)));
+  if (v.restartOf) vb.append(el("p", { class: "small muted" }, t("restartNote" + cause(pred), causeVars(pred)) + " ", jump(t("openPredecessor"), v.restartOf)));
   if (v.state === "scored" && v.reasons.length) vb.append(el("div", { class: "tags" }, v.reasons.map(x => el("span", { class: "tag" + (["leak", "student_left", "unsolved_tutor_fault"].includes(x) ? " crit" : ""), text: code(x) }))));
   if (v.pending.length) vb.append(el("div", null, el("strong", { text: t("pendingReasons") })), el("ul", null, v.pending.map(p => el("li", { text: code(p) }))));
   if (v.withheldVerdict) vb.append(el("div", { class: "tag crit", text: t("withheld", { v: t(v.withheldVerdict) }) }));

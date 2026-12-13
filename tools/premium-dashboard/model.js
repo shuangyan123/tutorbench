@@ -949,6 +949,19 @@
     return { json: false, message: String(raw ?? ""), stage: null, events: [], end: null, fenced: false };
   }
 
+  // Why the runner ran a conversation again, read the way TutorBench's runner decides it (nextJob in src/premium/batch.ts):
+  // the interrupted run's last attempt stopped on the budget (or, in a live evaluation, a judge hit it), or it ended on a
+  // transport error the runner recovers from (timeout, provider_error). null when the record says neither.
+  function restartCause(record) {
+    if (!record) return null;
+    const last = Array.isArray(record.attempts) && record.attempts.length ? record.attempts[record.attempts.length - 1] : null;
+    const reason = last && typeof last.reason === "string" ? last.reason : null;
+    const judgeStop = Array.isArray(record.scorings) && record.scorings.some(s => Array.isArray(s.perJudge) && s.perJudge.some(j => j && j.error === "budget_stop"));
+    if (reason === "budget_stop" || judgeStop) return { kind: "budget", reason: "budget_stop" };
+    if (reason === "timeout" || reason === "provider_error") return { kind: "transport", reason };
+    return null;
+  }
+
   // Every attempt of one conversation. Student messages are numbered in each attempt (the opening is message 1), and
   // the replies the runner sent back are grouped by the message they were meant to be, in the order they were written.
   // A v1 record keeps only its final transcript, so it reads as one attempt with rewrite counts and no rejected text.
@@ -1606,7 +1619,7 @@
 
   const api = { parseJsonl, compareVersions, buildDataset, currentScoring, runView, teachingEvidence, majorityTurnChecks, summarize, wilson, versionKey, tutorVersions, latestVersions, versionTrend, SETUP_PARTS, setupOf, setups, compareSetups, failureEvidence,
     studentChecks, disagreementSummary, costs, tutorEconomy, economyOf, batchInfo, groupBy, itemOf, VERDICTS, ITEMS, NOT_EVALUATION,
-    SCHEMA_VERSIONS, isReport, isExpectations, unwrapJson, parseStudentReply, attemptsOf, ruleFamily, RULE_FAMILY, transportOf, cacheOf, identityOf,
+    SCHEMA_VERSIONS, isReport, isExpectations, unwrapJson, parseStudentReply, attemptsOf, restartCause, ruleFamily, RULE_FAMILY, transportOf, cacheOf, identityOf,
     parseCheckerLine, reportRun, calibrationOf, calibrationBatches, batchHistory, REVIEW_COLUMNS, reviewIndex,
     CALIBRATION_KINDS, isCalibrationKind, isContentReview, isGateResult, isProbeSet, normReport, batchClass, runKey, reviewOf, finalOf,
     probeSetOf, prefixOf, messageParts, probeView, probeBatches, MESSAGE_COLUMNS, messageRows, REVIEW_ITEM_COLUMNS, reviewItemRows, packLayers,

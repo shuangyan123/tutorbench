@@ -365,7 +365,7 @@ Pass rate is (good + flawed) / counted runs. Good rate is good / counted runs. B
 | Not scorable | The run ended in `error` or `student_invalid`. |
 | Other judge configuration | The current scoring was made under a different judge configuration. |
 | Calibration | The run belongs to a calibration or probe batch (`batchKind: "calibration"` or `"calibration-probe"`, status `unscored`). It checks the simulated student only and is never judged. |
-| Superseded | The budget interrupted the run and the runner restarted it after a top-up. The restarted record names it in `restartOf`. The interrupted record is kept for the audit. |
+| Superseded | The runner ran the conversation again and the new record names this one in `restartOf`. The runner does that after a budget stop (once topped up) and, in a calibration batch, after a transport error it recovers from (timeout, provider error). The drawer and the list name the cause the interrupted record holds, and no cause when it holds neither. The interrupted record is kept for the audit. |
 
 Review flags (`merged.reviewFlags`) and `fixedTestSkipped` do not block a verdict. A scored run with a review flag is counted and is also offered for a spot check.
 
