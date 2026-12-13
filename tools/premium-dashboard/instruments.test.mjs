@@ -96,6 +96,30 @@ test("P1 audit: positions, ballots and metrics as count over denominator; the le
   assert.equal(readOk(file("p1-audit-synthetic-complete.json")).measuredVerdict, "PASS");
 });
 
+// What `tutorbench evaluate --corpus` writes: the TutorEval run result under `evaluation`, with the corpus it was replayed from.
+const corpusOf = (ev, over = {}) => ({ schemaVersion: 1, corpusId: "synthetic-corpus", corpusVersion: "0.0.1", datasetId: ev.datasetId, datasetVersion: ev.datasetVersion,
+  coverage: "partial", selectedCaseCount: ev.caseResults.length + 2, availableResponseCount: ev.caseResults.length, missingCaseCount: 2, tutor: ev.tutor, evaluation: ev, ...over });
+
+test("a corpus result is read as the TutorEval result it holds, with the corpus named beside it; nothing in it is recounted", async () => {
+  const { parseTutorResponseCorpusEvaluationResult } = await fromDist("contracts/tutor-response-corpus-evaluation-validation.js");
+  const ev = file("health-steady/evaluation.json"), wrapped = corpusOf(ev);
+  assert.doesNotThrow(() => parseTutorResponseCorpusEvaluationResult(wrapped));
+  assert.equal(I.kindOf(wrapped), "tutor-eval-corpus");
+  const x = readOk(wrapped, "artifacts/corpus-result.json"), direct = readOk(ev, "artifacts/corpus-result.json");
+  assert.equal(x.kind, "tutor-eval");
+  assert.deepEqual({ ...x, corpus: undefined }, { ...direct, corpus: undefined });
+  assert.deepEqual(x.corpus, { id: "synthetic-corpus", version: "0.0.1", coverage: "partial", selected: 15, available: 13, missing: 2 });
+  const [row] = I.register(I.arrange([x]).order);
+  assert.equal(row.unit, "case-run");
+  assert.equal(row.headline.overallScore, ev.overallScore);
+  // A broken result inside is named with its file, never dropped or repaired.
+  const broken = corpusOf(file("health-steady/evaluation.json"));
+  broken.evaluation.caseResults[0].rubricResults[0].category = "charm";
+  assert.match(readErr(broken, "runs/c.json").detail, /^runs\/c\.json: tutor-eval-corpus · evaluation\.caseResults\[0\]\.rubricResults\[0\]$/u);
+  // A file with a corpusId but no TutorEval result inside is not one.
+  assert.equal(I.kindOf({ schemaVersion: 1, corpusId: "c", evaluation: { schemaVersion: 1 } }), null);
+});
+
 test("a broken file is named and not drawn; nothing is repaired", () => {
   const e1 = file("health-steady/evaluation.json");
   e1.caseResults[0].rubricResults[0].category = "charm";

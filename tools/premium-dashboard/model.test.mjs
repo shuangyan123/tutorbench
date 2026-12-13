@@ -246,9 +246,10 @@ test("dataset checks report bad input instead of trusting it", () => {
     { runId: "a", status: "needs_review", scoringId: "s1", verdict: "good" },
     { runId: "ghost", status: "scored" },
   ];
-  const d = M.buildDataset({ records: [a, changed, conflict, lost, { schema: "something-else" }], batches: [batch, { batchId: "x" }], index });
+  const d = M.buildDataset({ records: [a, changed, conflict, lost, { schema: "something-else" }], batches: [batch, { batchId: "x" }, { ...batch }, { ...batch, status: "stopped" }], index });
   const codes = d.warnings.map(w => w.code + ":" + w.detail).sort();
   assert.deepEqual(codes, [
+    "batch_conflict:b1",
     "batch_missing:missing",
     "card_hash_conflict:card-a@1.0.0",
     "duplicate_run_differs:a",
@@ -260,6 +261,9 @@ test("dataset checks report bad input instead of trusting it", () => {
     "record_not_in_index:lost",
   ]);
   assert.equal(d.runs.length, 3);
+  // An identical copy of a batch file is not a conflict; a differing one is named and the first copy is kept.
+  assert.equal(d.batches.length, 1);
+  assert.equal(d.batches[0].status, undefined);
 });
 
 test("index lines must be valid JSON", () => {
@@ -1163,6 +1167,38 @@ test("v7: the batch, the record and each call agree on inference settings, and t
   const w = all({ records, batches, reports }).warnings;
   assert.deepEqual(w.filter(x => x.code === "inference_mismatch").map(x => x.detail), [r.runId]);
   assert.deepEqual(w.filter(x => x.code === "inference_usage_differs").map(x => x.detail), [HIGH + " outputTokens", "report " + HIGH + " reasoningTokens"]);
+});
+
+test("a batch file without its records (a partial copy of a shared ledger): named once, and its totals are not compared with nothing", () => {
+  const records = clone(SAMPLE.records).filter(r => r.batchId !== HIGH), batches = clone(SAMPLE.batches), reports = clone(SAMPLE.reports);
+  const b = batches.find(x => x.batchId === HIGH);
+  assert.ok(b.inferenceUsage && M.batchInfo(b).done > 0);
+  const w = all({ records, batches, reports }).warnings;
+  assert.deepEqual(w.filter(x => x.code === "batch_records_absent").map(x => x.detail), [HIGH]);
+  assert.deepEqual(w.filter(x => x.code === "inference_usage_differs"), []);
+  // The batch and its report are still read as written; the missing records are reported by the report's own check.
+  const d = all({ records, batches, reports });
+  assert.ok(d.batches.some(x => x.batchId === HIGH));
+  assert.ok(w.some(x => x.code === "report_run_missing"));
+  // A batch that ran nothing yet is not a missing copy.
+  const fresh = M.buildDataset({ records: [], batches: [{ schema: "tutorbench.premium-batch", batchId: "b-new", runs: { planned: 4 } }] });
+  assert.deepEqual(fresh.warnings, []);
+});
+
+test("a restart names the cause the runner acted on: a budget stop, a transport error it recovers from, or nothing", () => {
+  const rec = (reason, extra = {}) => ({ attempts: [{ attempt: 1, status: "error", reason }], scorings: [], ...extra });
+  assert.deepEqual(M.restartCause(rec("budget_stop")), { kind: "budget", reason: "budget_stop" });
+  assert.deepEqual(M.restartCause(rec("timeout")), { kind: "transport", reason: "timeout" });
+  assert.deepEqual(M.restartCause(rec("provider_error")), { kind: "transport", reason: "provider_error" });
+  assert.deepEqual(M.restartCause(rec(null, { scorings: [{ perJudge: [{ judgeId: "j1", error: "budget_stop" }] }] })), { kind: "budget", reason: "budget_stop" });
+  assert.equal(M.restartCause(rec("student_invalid")), null);
+  assert.equal(M.restartCause({}), null);
+  assert.equal(M.restartCause(null), null);
+  // The sample's two restarts follow budget stops, as their interrupted runs record.
+  const byId = new Map(SAMPLE.records.map(r => [r.runId, r]));
+  const restarts = SAMPLE.records.filter(r => r.restartOf);
+  assert.ok(restarts.length >= 2);
+  for (const r of restarts) assert.equal(M.restartCause(byId.get(r.restartOf)).kind, "budget");
 });
 
 test("v7: usage: not measured is never zero, coverage is counted, and latency is median and P90", () => {

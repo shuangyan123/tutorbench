@@ -253,6 +253,10 @@ async function loadFiles(files, name) {
   st.quota = readQuota(qLedgers, qSnaps, null, Date.now());
   extra.push(...st.quota.warnings);
   st.inst = collectInstruments(instFound, instErrors);
+  // A folder in which nothing could be read says so, file by file, instead of opening as an empty sheet.
+  const readAny = input.records.length || input.batches.length || input.reports.length || input.reviews.length || input.gates.length || instFound.length
+    || instErrors.length || wbFound.plans.length || wbFound.streams.length || wbFound.configs.length || wbFound.errors.length || qLedgers.length || qSnaps.length;
+  if (!readAny) extra.push(...src.ignored.map(x => ({ code: "nothing_read", detail: x.path })));
   extra.push(...st.inst.warnings, ...workbenchFromFiles(wbFound));
   load(input, { kind: "folder", name, folders: roots.length });
   st.dataset.warnings.unshift(...extra);
@@ -417,7 +421,7 @@ function whyText(v) {
   if (v.state === "scored") return v.reasons.map(code).join("、");
   if (v.state === "needs_review") return [...v.pending.map(code), v.withheldVerdict ? t("withheld", { v: t(v.withheldVerdict) }) : null].filter(Boolean).join("；");
   if (v.state === "other_version") return v.judgeVersion || "";
-  if (v.state === "superseded") return t("supersededShort");
+  if (v.state === "superseded") { const c = M.restartCause(v.record); return t("supersededShort" + (c ? "_" + c.kind : "")); }
   if (v.state === "calibration") return [v.record.status !== "unscored" ? attemptReason(v.record) : null, spotText(v)].filter(Boolean).join("、");
   return attemptReason(v.record);
 }

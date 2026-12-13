@@ -54,9 +54,9 @@ const T = {
     attempts: "尝试", attemptN: "第 {n} 次尝试：{s}", costs: "花费", runCost: "运行（导师、学生、首次评审）", rejudgeCost: "重新评审 {id}",
     noData: "没有符合筛选条件的对话。", split: "评审分歧",
     calibration: "校准", superseded: "已被替代", onlyCalibration: "这些筛选里只有校准对话，校准不打分。",
-    calibNote: "校准批次：只检查模拟学生，不打分，不计入。", supersededShort: "预算中断，已重跑",
-    supersededNote: "预算中断，追加后已重跑。留档，不计入。", openSuccessor: "看重跑的那段",
-    restartNote: "预算中断后的重跑，替代被打断的那段。", openPredecessor: "看被打断的那段",
+    calibNote: "校准批次：只检查模拟学生，不打分，不计入。", supersededShort: "已重跑", supersededShort_budget: "预算中断，已重跑", supersededShort_transport: "传输出错，已重跑",
+    supersededNote: "已重跑。留档，不计入。", supersededNote_budget: "预算中断，追加后已重跑。留档，不计入。", supersededNote_transport: "传输出错（{r}），已重跑。留档，不计入。", openSuccessor: "看重跑的那段",
+    restartNote: "重跑，替代被打断的那段。", restartNote_budget: "预算中断后的重跑，替代被打断的那段。", restartNote_transport: "传输出错（{r}）后的重跑，替代被打断的那段。", openPredecessor: "看被打断的那段",
     fixedTestSkipped: "考验之前就拿到答案离开", judgeRepaired: "{j} 第一次输出无效，补调 1 次后有效：{r}", judgeRepairFailed: "{j} 补调后仍然无效：{r}",
     estimatedCalls: "其中 {n} 次调用没有返回用量，按预留额计", hardCap: "硬上限 {v}", hardCapReached: "已到硬上限", alsoStopped: "同一次调用也停在：{r}",
     cmpNameOnly: "只是导师名字不同，不算改动。", cmpSameNamed: "除了导师名字，两边是同一套配置。", noPrompt: "无导师 prompt",
@@ -111,9 +111,9 @@ const T = {
     attempts: "Attempts", attemptN: "Attempt {n}: {s}", costs: "Cost", runCost: "Run (tutor, student, first scoring)", rejudgeCost: "Rescoring {id}",
     noData: "No conversations match these filters.", split: "judges split",
     calibration: "Calibration", superseded: "Superseded", onlyCalibration: "Only calibration runs match these filters; calibration is not scored.",
-    calibNote: "Calibration batch: checks the simulated student only; not scored, not counted.", supersededShort: "budget stop, restarted",
-    supersededNote: "Stopped by the budget and restarted after a top-up. Kept for the record, not counted.", openSuccessor: "Open the restart",
-    restartNote: "A restart after a budget stop; it replaces the interrupted run.", openPredecessor: "Open the interrupted run",
+    calibNote: "Calibration batch: checks the simulated student only; not scored, not counted.", supersededShort: "restarted", supersededShort_budget: "budget stop, restarted", supersededShort_transport: "transport error, restarted",
+    supersededNote: "Run again. Kept for the record, not counted.", supersededNote_budget: "Stopped by the budget and restarted after a top-up. Kept for the record, not counted.", supersededNote_transport: "Ended on a transport error ({r}) and run again. Kept for the record, not counted.", openSuccessor: "Open the restart",
+    restartNote: "A restart; it replaces the interrupted run.", restartNote_budget: "A restart after a budget stop; it replaces the interrupted run.", restartNote_transport: "A restart after a transport error ({r}); it replaces the interrupted run.", openPredecessor: "Open the interrupted run",
     fixedTestSkipped: "Left with the answer before the fixed test", judgeRepaired: "{j} gave an invalid ballot, valid after one retry: {r}", judgeRepairFailed: "{j} still invalid after a retry: {r}",
     estimatedCalls: "{n} calls returned no usage and are charged at their reservation", hardCap: "hard cap {v}", hardCapReached: "hard cap reached", alsoStopped: "the same call also stopped it: {r}",
     cmpNameOnly: "Only the tutor names differ; that is not a change.", cmpSameNamed: "Apart from the tutor's name, both sides are the same setup.", noPrompt: "no tutor prompt",
@@ -122,7 +122,7 @@ const T = {
 };
 const CODES = {
   zh: {
-    not_a_record: "不是 runner 的对话记录，已跳过", not_a_batch: "不是 runner 的批次文件，已跳过", duplicate_run_differs: "同一 runId 有两份不同的记录，只用了第一份",
+    not_a_record: "不是 runner 的对话记录，已跳过", not_a_batch: "不是 runner 的批次文件，已跳过", duplicate_run_differs: "同一 runId 的记录不止一份且内容不同，只用了第一份", batch_conflict: "同一批次 id 的批次文件不止一份且内容不同，只用了第一份",
     card_hash_conflict: "同一卡片版本出现了两个内容哈希", tutor_prompt_conflict: "同一导师 prompt 版本出现了两个哈希", prompt_batch_mismatch: "记录里的导师 prompt 和批次登记的不一样", batch_missing: "记录指向的批次文件不在文件夹里", index_out_of_date: "index.jsonl 和记录对不上（重新生成 index）",
     index_row_without_record: "index.jsonl 里有、records/ 里没有", record_not_in_index: "records/ 里有、index.jsonl 里没有", unreadable_file: "文件读不了，已跳过",
     incomplete_panel: "评审小组不完整", unsolved_early_exit: "没做出来就结束，原因待定", unsolved_at_cap: "15 轮没做出来，多数评审不认为是导师的责任",
@@ -147,7 +147,7 @@ const CODES = {
     timeout: "超时", overloaded: "服务繁忙", not_dispatched: "没有发出", content_filter: "被内容过滤", invalid_judge_json: "评审输出不是有效 JSON",
   },
   en: {
-    not_a_record: "not a runner conversation record, skipped", not_a_batch: "not a runner batch file, skipped", duplicate_run_differs: "two different records share one runId; the first was used",
+    not_a_record: "not a runner conversation record, skipped", not_a_batch: "not a runner batch file, skipped", duplicate_run_differs: "records sharing one runId differ; the first was used", batch_conflict: "batch files sharing one batch id differ; the first was used",
     card_hash_conflict: "one card version has two content hashes", tutor_prompt_conflict: "one tutor prompt version has two hashes", prompt_batch_mismatch: "the record's tutor prompt differs from the one its batch lists", batch_missing: "a record points to a batch file that is not in the folder", index_out_of_date: "index.jsonl does not match the records (rebuild the index)",
     index_row_without_record: "in index.jsonl but not in records/", record_not_in_index: "in records/ but not in index.jsonl", unreadable_file: "file could not be read, skipped",
     incomplete_panel: "incomplete judge panel", unsolved_early_exit: "ended unsolved, cause undecided", unsolved_at_cap: "unsolved after 15 turns, most judges do not blame the tutor",
@@ -207,7 +207,7 @@ Object.assign(T.zh, {
   sKeyDash: "虚线叶", sKeyDashIs: "软性偏差", sKeySeed: "根旁的点", sKeySeedIs: "作废的尝试", sHeadPass: "通过", sHeadFail: "未通过", sHeadNone: "未检查",
   plateRewrites: "被退回的回复：哪一条消息，哪条规则",
   family_format: "格式", family_protocol: "协议", family_state: "状态", family_other: "其他", msgCol: "第 {n} 条", totalCol: "合计", ruleCol: "规则",
-  noRejects: "没有被退回的回复。", rejectsSuperseded: "被替代的记录里另有 {n} 次退回，没算进来。",
+  noRejects: "没有被退回的回复。", noBatchRecords: "打开的文件夹里没有这一批的记录。", rejectsSuperseded: "被替代的记录里另有 {n} 次退回，没算进来。",
   plateDeviations: "检查器记的偏差：哪一组，哪一条消息",
   wholeRun: "整段", noDeviations: "检查器没有记任何偏差。", devNeedReport: "要有校准报告才有这张图版。", hardShort: "硬", softShort: "软", groupCol: "组",
   selTitle: "{what} · {n} 段", selClear: "收起", hard: "硬性", soft: "软性",
@@ -257,7 +257,7 @@ Object.assign(T.en, {
   sKeyDash: "Dashed leaf", sKeyDashIs: "a soft deviation", sKeySeed: "Root dots", sKeySeedIs: "discarded attempts", sHeadPass: "pass", sHeadFail: "fail", sHeadNone: "not checked",
   plateRewrites: "Replies sent back: which message, which rule",
   family_format: "Format", family_protocol: "Protocol", family_state: "State", family_other: "Other", msgCol: "msg {n}", totalCol: "Total", ruleCol: "Rule",
-  noRejects: "No reply was sent back.", rejectsSuperseded: "Superseded records hold {n} more, not counted here.",
+  noRejects: "No reply was sent back.", noBatchRecords: "The opened folder holds no records of this batch.", rejectsSuperseded: "Superseded records hold {n} more, not counted here.",
   plateDeviations: "What the checker found: which group, which message",
   wholeRun: "Whole run", noDeviations: "The checker found no deviation.", devNeedReport: "This plate needs the calibration report.", hardShort: "hard", softShort: "soft", groupCol: "Group",
   selTitle: "{what} · {n} runs", selClear: "Close", hard: "hard", soft: "soft",
@@ -399,7 +399,7 @@ Object.assign(T.zh, {
   infName: "推理 {n}", infOnUnknown: "推理开 · 档位未知", infUnrecorded: "推理配置未记录", infMixed: "推理配置不统一",
   infMax: "输出上限 {n}", infTemp: "temperature {v}", infTempNotSent: "temperature 未发送", infTempUnrecorded: "temperature 未记录",
   infSource_inference: "新写法 studentInference", infSource_params: "旧写法 thinking + params", infSource_none: "没有写",
-  id_student: "模拟学生", id_returned: "返回", id_fingerprint: "指纹", id_inference: "推理配置", id_runner: "Runner", id_checker: "检查器", id_card: "卡片", id_protocol: "协议", id_probeSet: "探针集",
+  id_student: "模拟学生", id_records: "记录", id_returned: "返回", id_fingerprint: "指纹", id_inference: "推理配置", id_runner: "Runner", id_checker: "检查器", id_card: "卡片", id_protocol: "协议", id_probeSet: "探针集",
   idOpenCompare: "和另一个批次对照 →",
   notMeasured: "未测", coverage: "{k}/{n} 次调用有数", notRecordedShort: "未记录",
   plateUsage: "模拟学生用量：Token、费用、延迟",
@@ -436,7 +436,7 @@ Object.assign(T.en, {
   infName: "reasoning {n}", infOnUnknown: "reasoning on · effort unknown", infUnrecorded: "inference not recorded", infMixed: "mixed inference settings",
   infMax: "max output {n}", infTemp: "temperature {v}", infTempNotSent: "temperature not sent", infTempUnrecorded: "temperature not recorded",
   infSource_inference: "studentInference", infSource_params: "older thinking + params", infSource_none: "not written",
-  id_student: "Simulated student", id_returned: "returned", id_fingerprint: "fingerprint", id_inference: "Inference", id_runner: "Runner", id_checker: "Checker", id_card: "Card", id_protocol: "Protocol", id_probeSet: "Probe set",
+  id_student: "Simulated student", id_records: "Records", id_returned: "returned", id_fingerprint: "fingerprint", id_inference: "Inference", id_runner: "Runner", id_checker: "Checker", id_card: "Card", id_protocol: "Protocol", id_probeSet: "Probe set",
   idOpenCompare: "Compare with another batch →",
   notMeasured: "not measured", coverage: "{k} of {n} calls carry it", notRecordedShort: "not recorded",
   plateUsage: "Simulated student usage: tokens, cost, latency",
@@ -469,11 +469,11 @@ Object.assign(T.en, {
 });
 Object.assign(CODES.zh, {
   inference_mismatch: "批次、记录和调用写的推理配置不一致（照原样显示，没有替它改）",
-  inference_usage_differs: "Runner 写的用量合计和逐次调用对不上（两边都显示）",
+  inference_usage_differs: "Runner 写的用量合计和逐次调用对不上（两边都显示）", batch_records_absent: "批次文件说已经跑过对话，文件夹里却没有它的记录（合计没法核对）", nothing_read: "这些文件都不是本页能读的格式，没有读",
 });
 Object.assign(CODES.en, {
   inference_mismatch: "the batch, record and calls give different inference settings (shown as written, nothing corrected)",
-  inference_usage_differs: "the runner's usage totals differ from its calls (both are shown)",
+  inference_usage_differs: "the runner's usage totals differ from its calls (both are shown)", batch_records_absent: "a batch file says it ran conversations, but none of its records are in the folder (its totals cannot be checked)", nothing_read: "none of these files is in a format this page reads, so none was read",
 });
 
 // Links, agreement and the regression filter.
@@ -656,7 +656,7 @@ Object.assign(T.zh, {
   cat_correctness: "正确性", cat_diagnosis: "诊断能力", cat_guidance: "引导能力", cat_adaptation: "适应能力", cat_actionability: "可执行性",
   eColCase: "案例", eColCrit: "严重", eColStatus: "结果", eCatScores: "类别分",
   rr_PASS: "通过", rr_PARTIAL: "部分", rr_FAIL: "未过", rr_ERROR: "错误", cs_passed: "通过", cs_failed: "失败", cs_error: "错误",
-  eWeight: "权重 {w}", eCriticalRubric: "关键", eGateTip: "案例闸门 {g}", eKeyCrit: "严重失败", eJudge: "评审", eDataset: "数据集", eRunsPerK: "每案例运行",
+  eWeight: "权重 {w}", eCriticalRubric: "关键", eGateTip: "案例闸门 {g}", eKeyCrit: "严重失败", eJudge: "评审", eDataset: "数据集", eCorpus: "语料回放", corpusCov_full: "完整", corpusCov_partial: "部分", eCorpusSelected: "选了 {n} 个案例", eCorpusResponses: "{n} 条回复", eCorpusMissing: "缺 {n} 个", eRunsPerK: "每案例运行",
   eStarted: "开始", eHealth: "Health 报告",
   "p1s_BATCH_INCOMPLETE": "批次未完成", "p1s_METRICS_PASSED": "指标达标", "p1s_METRICS_FAILED": "指标未达标",
   "p1s_EVIDENCE_INTEGRITY_FAILED": "证据完整性未过", "p1s_AUTHORIZATION_OR_CONTRACT_FAILED": "授权或契约未过",
@@ -701,7 +701,7 @@ Object.assign(T.en, {
   cat_correctness: "correctness", cat_diagnosis: "diagnosis", cat_guidance: "guidance", cat_adaptation: "adaptation", cat_actionability: "actionability",
   eColCase: "Case", eColCrit: "Critical", eColStatus: "Result", eCatScores: "Category score",
   rr_PASS: "pass", rr_PARTIAL: "partial", rr_FAIL: "fail", rr_ERROR: "error", cs_passed: "passed", cs_failed: "failed", cs_error: "error",
-  eWeight: "weight {w}", eCriticalRubric: "critical", eGateTip: "case gate {g}", eKeyCrit: "critical failure", eJudge: "judge", eDataset: "dataset", eRunsPerK: "runs per case",
+  eWeight: "weight {w}", eCriticalRubric: "critical", eGateTip: "case gate {g}", eKeyCrit: "critical failure", eJudge: "judge", eDataset: "dataset", eCorpus: "corpus replay", corpusCov_full: "full", corpusCov_partial: "partial", eCorpusSelected: "{n} cases selected", eCorpusResponses: "{n} responses", eCorpusMissing: "{n} missing", eRunsPerK: "runs per case",
   eStarted: "started", eHealth: "Health report",
   "p1s_BATCH_INCOMPLETE": "Batch incomplete", "p1s_METRICS_PASSED": "Metrics met", "p1s_METRICS_FAILED": "Metrics not met",
   "p1s_EVIDENCE_INTEGRITY_FAILED": "Evidence integrity failed", "p1s_AUTHORIZATION_OR_CONTRACT_FAILED": "Authorization or contract failed",

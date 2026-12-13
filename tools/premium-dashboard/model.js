@@ -92,6 +92,12 @@
     const batches = new Map();
     for (const b of input.batches || []) {
       if (!b || b.schema !== BATCH_SCHEMA || typeof b.batchId !== "string") { warnings.push({ code: "not_a_batch", detail: b && b.batchId ? b.batchId : "?" }); continue; }
+      // As with records and reports: the first copy is used (it is also the one a review pack exports), and a copy that
+      // differs from it is named, never silently put in its place.
+      if (batches.has(b.batchId)) {
+        if (JSON.stringify(batches.get(b.batchId)) !== JSON.stringify(b)) warnings.push({ code: "batch_conflict", detail: b.batchId });
+        continue;
+      }
       batches.set(b.batchId, b);
     }
     const list = [...runs.values()].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)) || a.runId.localeCompare(b.runId));
@@ -243,11 +249,17 @@
       const diff = r.inferenceUsage ? usageDiffers(r.inferenceUsage, [r]) : [];
       if (diff.length) warnings.push({ code: "inference_usage_differs", detail: r.runId + " " + diff.join(",") });
     }
+    // A batch file can come without its records (a copy of a shared ledger that kept only the newest batch's records). Its
+    // totals are then not compared with nothing: a batch that says it ran conversations is named once, and what it wrote
+    // is still shown as written.
     for (const b of batches.values()) {
-      const diff = b.inferenceUsage ? usageDiffers(b.inferenceUsage, list.filter(r => r.batchId === b.batchId)) : [];
+      const own = list.filter(r => r.batchId === b.batchId);
+      if (!own.length) { if (batchInfo(b).done > 0) warnings.push({ code: "batch_records_absent", detail: b.batchId }); continue; }
+      const diff = b.inferenceUsage ? usageDiffers(b.inferenceUsage, own) : [];
       if (diff.length) warnings.push({ code: "inference_usage_differs", detail: b.batchId + " " + diff.join(",") });
     }
     for (const rep of reports.values()) {
+      if (!list.some(r => r.batchId === rep.batchId)) continue;
       const diff = rep.inferenceUsage ? usageDiffers(rep.inferenceUsage, list.filter(r => r.batchId === rep.batchId)) : [];
       if (diff.length) warnings.push({ code: "inference_usage_differs", detail: "report " + rep.batchId + " " + diff.join(",") });
     }
@@ -943,6 +955,19 @@
     return { json: false, message: String(raw ?? ""), stage: null, events: [], end: null, fenced: false };
   }
 
+  // Why the runner ran a conversation again, read the way TutorBench's runner decides it (nextJob in src/premium/batch.ts):
+  // the interrupted run's last attempt stopped on the budget (or, in a live evaluation, a judge hit it), or it ended on a
+  // transport error the runner recovers from (timeout, provider_error). null when the record says neither.
+  function restartCause(record) {
+    if (!record) return null;
+    const last = Array.isArray(record.attempts) && record.attempts.length ? record.attempts[record.attempts.length - 1] : null;
+    const reason = last && typeof last.reason === "string" ? last.reason : null;
+    const judgeStop = Array.isArray(record.scorings) && record.scorings.some(s => Array.isArray(s.perJudge) && s.perJudge.some(j => j && j.error === "budget_stop"));
+    if (reason === "budget_stop" || judgeStop) return { kind: "budget", reason: "budget_stop" };
+    if (reason === "timeout" || reason === "provider_error") return { kind: "transport", reason };
+    return null;
+  }
+
   // Every attempt of one conversation. Student messages are numbered in each attempt (the opening is message 1), and
   // the replies the runner sent back are grouped by the message they were meant to be, in the order they were written.
   // A v1 record keeps only its final transcript, so it reads as one attempt with rewrite counts and no rejected text.
@@ -1600,7 +1625,7 @@
 
   const api = { parseJsonl, compareVersions, buildDataset, currentScoring, runView, teachingEvidence, majorityTurnChecks, summarize, wilson, versionKey, tutorVersions, latestVersions, versionTrend, SETUP_PARTS, setupOf, setups, compareSetups, failureEvidence,
     studentChecks, disagreementSummary, costs, tutorEconomy, economyOf, batchInfo, groupBy, itemOf, VERDICTS, ITEMS, NOT_EVALUATION,
-    SCHEMA_VERSIONS, isReport, isExpectations, unwrapJson, parseStudentReply, attemptsOf, ruleFamily, RULE_FAMILY, transportOf, cacheOf, identityOf,
+    SCHEMA_VERSIONS, isReport, isExpectations, unwrapJson, parseStudentReply, attemptsOf, restartCause, ruleFamily, RULE_FAMILY, transportOf, cacheOf, identityOf,
     parseCheckerLine, reportRun, calibrationOf, calibrationBatches, batchHistory, REVIEW_COLUMNS, reviewIndex,
     CALIBRATION_KINDS, isCalibrationKind, isContentReview, isGateResult, isProbeSet, normReport, batchClass, runKey, reviewOf, finalOf,
     probeSetOf, prefixOf, messageParts, probeView, probeBatches, MESSAGE_COLUMNS, messageRows, REVIEW_ITEM_COLUMNS, reviewItemRows, packLayers,

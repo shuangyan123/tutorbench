@@ -166,7 +166,7 @@ function studentKey() {
 function renderCalibGroups(c) {
   const box = $("calib-groups"), sup = st.dataset.supersededBy || {};
   box.append(plateHead("I", "calib-groups-title", t("plateGroups"), studentKey()));
-  if (!c.groups.length) { box.append(el("p", { class: "empty-note", text: t("noData") })); return; }
+  if (!c.groups.length) { box.append(el("p", { class: "empty-note", text: t(c.records.length ? "noData" : "noBatchRecords") })); return; }
   const maxN = Math.max(8, ...c.adopted.map(r => (r.transcript || []).filter(l => l.role === "student").length));
   const grid = el("div", { class: "cgrid", style: "--langs:" + c.langs.length, role: "table", "aria-labelledby": "calib-groups-title" });
   grid.append(el("div", { class: "crow head", role: "row" }, el("span", { role: "columnheader" }), c.langs.map(l => el("span", { role: "columnheader", text: langName(l) }))));
@@ -210,7 +210,7 @@ function renderCalibRewrites(c) {
   box.append(plateHead("II", "calib-rw-title", t("plateRewrites")));
   const rows = c.rejects.filter(x => !x.superseded), supN = c.rejects.length - rows.length;
   const foot = supN ? el("p", { class: "plate-foot", text: t("rejectsSuperseded", { n: supN }) }) : null;
-  if (!rows.length) { box.append(el("p", { class: "empty-note", text: t("noRejects") }), foot); return; }
+  if (!rows.length) { box.append(el("p", { class: "empty-note", text: t("noRejects") })); if (foot) box.append(foot); return; }
   const ns = [...new Set(rows.map(x => x.n))].sort((a, b) => a - b);
   const fam = ["format", "protocol", "state", "other"];
   const rules = [...new Set(rows.flatMap(x => x.reasons))].map(r => [r, M.ruleFamily([r])]).sort((a, b) => fam.indexOf(a[1]) - fam.indexOf(b[1]) || a[0].localeCompare(b[0]));
@@ -371,7 +371,7 @@ function renderCalibIntegrity(c) {
     fps.map(f => el("div", { class: "small mono", text: t("fpLine", { v: fpText(f.value), c: f.conversations, a: f.adopted, s: f.superseded }) })),
     (m ? m.multipleFingerprints : id.multipleFingerprints) ? el("div", { class: "small stopped", text: t("multipleFingerprints") }) : null);
   const cache = M.cacheOf(c.batch, c.records), learner = cache.models.filter(x => x.role === "student");
-  row(t("intCache"), !cache.recorded ? el("span", { class: "muted", text: t("cacheNotRecorded") }) : learner.map(x => el("div", { class: "small", text: t("intCacheLine", { m: x.model, o: x.observed, c: x.calls }) })));
+  row(t("intCache"), !c.records.length ? el("span", { class: "muted", text: t("noBatchRecords") }) : !cache.recorded ? el("span", { class: "muted", text: t("cacheNotRecorded") }) : learner.map(x => el("div", { class: "small", text: t("intCacheLine", { m: x.model, o: x.observed, c: x.calls }) })));
   const h = M.batchHistory(c.batch || {});
   row(t("intBatch"), el("span", { text: [t("nowStatus", { s: code(h.status) }), h.earlierStop ? t("earlierStop", { s: code(h.earlierStop), n: c.records.filter(r => r.restartOf).length }) : null,
     ...h.topUps.map(x => t("topUp", { from: usd(x.from), to: usd(x.to) }))].filter(Boolean).join(" · ") }));
@@ -424,6 +424,8 @@ function calibIdentity(side, pair) {
   const P = side.parts, list = (part, vs) => vs.filter(v => v != null).map(v => partText(part, v)).join(", ");
   const item = (k, v, cls, tip) => (v ? el("span", { class: "ident-item", role: "listitem" }, el("span", { class: "ident-k", text: t(k) }),
     el("span", { class: "ident-v" + (cls ? " " + cls : ""), text: v, "data-tip": tip || null })) : null);
+  if (!side.calibration.records.length) return el("div", { class: "ident-row" },
+    el("div", { class: "ident", role: "list", "aria-label": t("id_student") }, item("id_records", t("noBatchRecords"))));
   return el("div", { class: "ident-row" },
     el("div", { class: "ident", role: "list", "aria-label": t("id_student") },
       item("id_student", list("studentModel", P.studentModel) || t("notRecordedShort"), "mono"),
