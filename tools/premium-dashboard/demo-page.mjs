@@ -14,12 +14,13 @@ import { demoSample, readBundle } from "./sample/generate-demo.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const DEMO_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'";
-const SAMPLE_TAG = /^<script src="sample\/[a-z-]+\.js"><\/script>\n/gmu;
+// index.html is this folder's own file, one script element per line: the sample lines are dropped as lines.
+const isSampleLine = line => line.startsWith('<script src="sample/') && line.endsWith('"></script>');
 const CSP_TAG = /<meta http-equiv="Content-Security-Policy" content="[^"]*">/u;
 
 // The scripts index.html loads, in its order, without the sample scripts: these are the files the demo needs.
 export function pageScripts(html) {
-  return [...html.matchAll(/<script src="([^"]+)"><\/script>/gu)].map(m => m[1]).filter(src => !src.startsWith("sample/"));
+  return [...html.matchAll(/\ssrc="([^"]+\.js)"/gu)].map(m => m[1]).filter(src => !src.startsWith("sample/"));
 }
 
 export function demoHtml(html, { csp = DEMO_CSP } = {}) {
@@ -27,7 +28,7 @@ export function demoHtml(html, { csp = DEMO_CSP } = {}) {
   const out = html
     .replace(CSP_TAG, '<meta http-equiv="Content-Security-Policy" content="' + csp + '">')
     .replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="observatory-mode" content="demo">\n<meta name="robots" content="noindex">')
-    .replace(SAMPLE_TAG, "");
+    .split("\n").filter(line => !isSampleLine(line)).join("\n");
   if (out.includes('src="sample/')) throw new Error("a sample script is still loaded statically");
   return out;
 }

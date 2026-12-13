@@ -27,7 +27,7 @@ test("the demo page: demo mode, noindex, no connections at all, no sample loaded
   assert.doesNotMatch(html, /src="sample\//u);
   assert.doesNotMatch(html, /observatory-workbench/u, "no helper token");
   // Everything else is index.html as it is.
-  const strip = s => s.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n/u, "").replace(/<meta name="(observatory-mode|robots)"[^>]*>\n/gu, "").replace(/<script src="sample\/[^"]+"><\/script>\n/gu, "");
+  const strip = s => s.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n/u, "").replace(/<meta name="(observatory-mode|robots)"[^>]*>\n/gu, "").split("\n").filter(l => !l.startsWith('<script src="sample/')).join("\n");
   assert.equal(strip(html), strip(index));
   assert.throws(() => demoHtml("<html><head></head></html>"), /Content-Security-Policy/u);
 });
@@ -40,7 +40,7 @@ test("writeDemo copies the page's scripts and the demo sample, and nothing else"
   assert.deepEqual(written, [...r.files].sort());
   for (const f of written) assert.doesNotMatch(f, /server|test|generate|sample-data|quota-sample|README/u);
   const html = readFileSync(join(out, "index.html"), "utf8");
-  for (const [, src] of html.matchAll(/<script src="([^"]+)"><\/script>/gu)) assert.ok(existsSync(join(out, src)), src);
+  for (const [, src] of html.matchAll(/\ssrc="([^"]+)"/gu)) assert.ok(existsSync(join(out, src)), src);
   // The sample files the page loads in demo mode (app/02-core.js) are all there.
   const core = readFileSync(join(here, "app/02-core.js"), "utf8");
   const files = JSON.parse(/const DEMO_SAMPLE_FILES = (\[[^\]]+\]);/u.exec(core)[1]);
