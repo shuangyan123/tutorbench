@@ -3,7 +3,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DEMO, M, VIEWS, WB_TOKEN, applyHash, closeDrawer, entriesToFiles, initialHash, loadFiles, loadSample, openRun, openRunId,
-  loadDemo, render, resetNav, st, syncHash, tip, workbenchConnect */
+  loadDemo, otherLanguagePath, render, resetNav, st, syncHash, tip, workbenchConnect */
 
 // ---------- wiring ----------
 $("pick-folder").addEventListener("change", e => {
@@ -15,6 +15,15 @@ $("pick-folder").addEventListener("change", e => {
 });
 $("load-sample").addEventListener("click", loadSample);
 $("lang-toggle").addEventListener("click", () => {
+  const root = document.documentElement;
+  const other = otherLanguagePath(location.pathname, root.getAttribute("data-route-lang"), Number.parseInt(root.getAttribute("data-route-depth") || "", 10));
+  if (other) {
+    // On the website: the other language is another address. The view and filters (the #hash) go along, and the site
+    // remembers the choice for its other pages under its own key.
+    try { localStorage.setItem("teachometry-lang", st.lang === "zh" ? "en" : "zh"); } catch { /* storage unavailable */ }
+    location.href = location.origin + other + location.hash;
+    return;
+  }
   st.lang = st.lang === "zh" ? "en" : "zh";
   try { localStorage.setItem("premium-dashboard-lang", st.lang); } catch { /* storage unavailable */ }
   const reopen = !$("drawer").hidden ? openRunId : null;

@@ -19,7 +19,7 @@ let chromium;
 try { ({ chromium } = require("playwright")); } catch { ({ chromium } = require(require.resolve("playwright", { paths: [process.cwd(), "/usr/lib/node_modules", "/usr/local/lib/node_modules"] }))); }
 
 const url = (path) => pathToFileURL(join(PROTO, path)).href;
-const LEAD = { ink: "#0e0f14", ink3: "#4a5062", violet: "#2b2350", quartz: "#5b4535", c0: "#9a3218", c1: "#6e4a00", c2: "#0a6040", c3: "#1d47b8", c4: "#5a2fc0" };
+const LEAD = { ink: "#0e0f14", ink3: "#4a5062", violet: "#2b2350", quartz: "#5b4535", indigo: "#3a46a0", c0: "#9a3218", c1: "#6e4a00", c2: "#0a6040", c3: "#1d47b8", c4: "#5a2fc0" };
 
 /** the page's headline markup (both languages; CSS shows one) */
 function headline(source) {
@@ -41,8 +41,9 @@ function contents(source) {
   return match[1].replace(/<a href="[^"]*">/g, "<span class=\"row\">").replace(/<\/a>/g, "</span>").replace(/\s+/g, " ");
 }
 
-function art(card) {
-  const a = card.art;
+// a picture with words in it comes in each language: "{lang}" in its file name is en or zh
+function art(card, lang) {
+  const a = card.art.file === undefined ? card.art : { ...card.art, file: card.art.file.replace("{lang}", lang) };
   if (a.kind === "contents") return `<div class="toc">${contents(card.source)}</div>`;
   if (a.kind === "disc") return `<div class="disc"><img src="${url(a.file)}" alt=""></div>`;
   // an Archive record's own postcard (the carousel's card), lying a little turned on the light
@@ -109,7 +110,7 @@ body:has(.postcard) .copy { width: 560px; }
   <div class="title-box"><h1>${headline(card.source)}</h1></div>
   <div class="foot"><span class="mark">${card.id === "home" ? `<img src="${url("assets/logo/teachometry-masthead-bead.svg")}" alt="Teachometry">` : "Teachometry"}</span><span class="url">teachometry.com</span></div>
 </div>
-${art(card)}
+${art(card, lang)}
 </body></html>`;
 }
 

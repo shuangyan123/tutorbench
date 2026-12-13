@@ -390,10 +390,13 @@ interface ShareCard {
   readonly art?: { readonly kind: string; readonly file?: string };
 }
 
+/** A card picture with words in it comes in each language: "{lang}" in its file name stands for en or zh. */
+const cardFile = (file: string | undefined, zh: boolean): string | undefined => file?.replaceAll("{lang}", zh ? "zh" : "en");
+
 /** The cover render a card is made from, when it shows a single one (an essay's cover, for example). */
-export function shareCardCover(cards: readonly ShareCard[], id: string): string | undefined {
+export function shareCardCover(cards: readonly ShareCard[], id: string, zh = false): string | undefined {
   const art = cards.find((card) => card.id === id)?.art;
-  return art?.kind === "plate" || art?.kind === "postcard" ? art.file : undefined;
+  return art?.kind === "plate" || art?.kind === "postcard" ? cardFile(art.file, zh) : undefined;
 }
 
 /** What a card's picture shows, when its page gives no words for it. */
@@ -416,7 +419,7 @@ export function shareCardAlt(card: ShareCard & { readonly source?: string }, sou
   if (h1 === undefined) return undefined;
   const own = new RegExp(`<span class="${zh ? "zh" : "en"}"[^>]*>([\\s\\S]*?)</span>(?=\\s*<span class="${zh ? "en" : "zh"}"|\\s*$)`, "u").exec(h1)?.[1];
   const headline = plainText(own ?? h1).replace(/\s+/gu, " ").trim();
-  const file = card.art?.file;
+  const file = cardFile(card.art?.file, zh);
   const image = file === undefined ? undefined : new RegExp(`<img\\b[^>]*src="[^"]*${file.slice(file.lastIndexOf("/") + 1).replaceAll(".", "\\.")}"[^>]*>`, "u").exec(sourceHtml)?.[0];
   const words = image === undefined ? undefined : (new RegExp(`data-alt-${zh ? "zh" : "en"}="([^"]*)"`, "u").exec(image)?.[1] ?? /\salt="([^"]+)"/u.exec(image)?.[1]);
   const fallback = CARD_ART[card.art?.kind ?? "plate"] ?? CARD_ART.plate;
@@ -715,7 +718,7 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
         const content = contentLanguage(html);
         const own = target === "models/profile/index.html" ? withOwnCopy(legacyHead(legacy, legacyKey), PROFILE_COPY[zh ? "zh" : "en"]) : legacyHead(legacy, legacyKey);
         const cardLanguage = content ?? (zh ? "zh" : "en");
-        const shared = withShareImage(content === undefined ? own : withContentLocale(own, content), `assets/share/${card}-${cardLanguage}.jpg`, basePath, shareCardCover(cards, card), cardAlts.get(`${card}-${cardLanguage}`));
+        const shared = withShareImage(content === undefined ? own : withContentLocale(own, content), `assets/share/${card}-${cardLanguage}.jpg`, basePath, shareCardCover(cards, card, cardLanguage === "zh"), cardAlts.get(`${card}-${cardLanguage}`));
         const feed = feeds.get(zh);
         const head = feed === undefined ? shared : `${shared}\n${feed}`;
         const rendered = renderPage(html, context, head);

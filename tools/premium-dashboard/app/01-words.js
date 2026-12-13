@@ -856,7 +856,7 @@ Object.assign(T.en, {
   wbStage_arguments: "arguments", wbStage_config: "config", wbStage_materials: "materials", wbStage_batch: "batch", wbStage_ledger: "ledger", wbStage_budget: "budget",
   wbStage_tape: "tape", wbStage_command: "command",
   wbRunCmd: "Run command", wbRunCmdTip: "The arguments Core wrote into the plan, plus --workbench (writes the progress file, honours the stop marker).",
-  wbRunAuth: "Needs authorization: run it through the PowerShell launcher", wbRunBlocked: "The plan is blocked; there is no command to run", wbArgvOnly: "An argument cannot be written safely for PowerShell; argv only",
+  wbRunAuth: "Needs authorization. Run it through the PowerShell launcher", wbRunBlocked: "The plan is blocked; there is no command to run", wbArgvOnly: "An argument cannot be written safely for PowerShell; argv only",
   wbMoneyTitle: "Upper bounds for what remains", wbEnvelope: "Cost envelope", wbEnvStatus_bounded: "bounded", wbEnvStatus_estimated: "estimated upper bound", wbEnvStatus_unknown: "unknown",
   wbSpent: "Spent when planned", wbSpentShared: "Shared budget spent when planned", wbSpentNow: "Spent", wbSpentSharedNow: "Shared budget spent",
   wbPlanStale: "Progress has reached {d}/{t} since this plan was made: its position states and spend are from that moment.", wbPlanAgain: "Plan again", wbSpentSub: "this batch, superseded records included", wbBatchSpent: "this batch {v}",

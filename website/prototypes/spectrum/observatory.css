@@ -1,0 +1,118 @@
+/* Teachometry · Observatory. Loads after journal.css (the shared section template). Its lead is the
+   Observatory's own indigo, the ink its specimens are drawn in for what held. The pictures are the tool's
+   own sheets: near-white paper with a hairline frame and a rule 8px inside it, as the tool draws them. */
+:root {
+  --lead: #3a46a0;            /* the Observatory's indigo */
+  --lead-deep: #262f78;
+  --lead-soft: rgba(58, 70, 160, .14);
+  --lead-line: rgba(58, 70, 160, .4);
+  --lead-shadow: rgba(38, 47, 120, .36);
+  --ob-sheet: #fcfcfe;
+  --ob-rule: #e2e6ef;
+  --ob-red: #b3292a;          /* the tool's red, for what failed */
+}
+
+.ob svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ob code { font-family: var(--f-mono); font-size: .9em; }
+.cx-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 28px 0 0; }
+.cta-ink:hover { background: var(--lead-deep); }
+
+/* ---- the sheet: the tool's paper */
+.ob-sheet { position: relative; margin: 0; padding: 10px; background: var(--ob-sheet); border: 1px solid var(--ob-rule); border-radius: 2px; box-shadow: 0 1px 2px rgba(21, 23, 30, .05), 0 34px 64px -34px var(--lead-shadow); }
+.ob-sheet::before { content: ""; position: absolute; inset: 8px; border: 1px solid var(--ob-rule); pointer-events: none; }
+.ob-sheet img { display: block; width: 100%; height: auto; }
+
+/* ---- cover: Plate I itself */
+.ob-head-grid { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: clamp(28px, 4.6vw, 72px); align-items: center; }
+.ob-head .essay-title { font-size: clamp(44px, 5.8vw, 88px); }
+.ob-head .essay-title em { font-style: italic; color: var(--lead); }
+/* in Chinese the second line is set in the italic layer's fangsong: a size at which "读成一本图谱。" keeps its stop */
+:root[data-lang="zh"] .ob-head .essay-title { font-size: clamp(36px, 4.6vw, 68px); line-height: 1.16; }
+:root[data-lang="zh"] .ob-head .essay-title em { font-style: normal; }
+.ob-lede { font-family: var(--f-text); font-size: clamp(18px, 1.45vw, 20.5px); line-height: 1.55; color: var(--ink-2); max-width: 32em; margin: 26px 0 0; text-wrap: pretty; }
+.ob-plate { margin: 0; min-width: 0; }
+.ob-plate .ob-sheet { max-width: 640px; margin-left: auto; }
+.ob-plate figcaption { max-width: 640px; margin: 14px 0 0 auto; line-height: 1.5; }
+.ob-plate figcaption b { color: var(--lead); font-weight: 500; }
+
+/* ---- sections: a heading column and its matter, under a rule */
+.ob-sec { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(28px, 5vw, 80px); align-items: start; padding-block: clamp(40px, 5.4vw, 80px); border-top: 1px solid var(--ink); }
+.ob-sec > * { min-width: 0; }
+.ob-sec .jx-h2 { margin-top: 10px; }
+.ob-sec .jx-h2 em { font-style: italic; color: var(--lead); }
+:root[data-lang="zh"] .ob-sec .jx-h2 em { font-style: normal; }
+.ob-sec-l .jx-p { margin: 0; }
+
+/* how to read it: one specimen, drawn larger, and its four parts */
+.ob-key { margin: 0; }
+.ob-key-sheet { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(20px, 4vw, 56px); align-items: center; padding: clamp(24px, 3.4vw, 44px) clamp(24px, 4vw, 56px); }
+.ob-key-sheet .ob-specimen { width: clamp(84px, 9vw, 121px); }
+.ob-parts { margin: 0; display: grid; gap: 0; }
+.ob-parts div { display: grid; grid-template-columns: minmax(5.2em, auto) minmax(0, 1fr); gap: 4px 18px; align-items: baseline; padding: 14px 0; border-top: 1px solid var(--ob-rule); }
+.ob-parts div:first-child { border-top: 0; padding-top: 0; }
+.ob-parts dt { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(22px, 2vw, 27px); line-height: 1.1; color: var(--ink); }
+.ob-parts dd { margin: 0; font: 400 15px/1.55 var(--f-ui); color: var(--ink-2); }
+.ob-parts .ob-red dt { color: var(--ob-red); }
+
+/* the views: a numbered index */
+.ob-readme { margin: 18px 0 0; }
+.ob-readme .text-link { display: inline-flex; gap: 6px; align-items: center; }
+.ob-view-list { list-style: none; margin: 0; padding: 0; counter-reset: none; }
+.ob-view-list li { display: grid; grid-template-columns: 44px minmax(0, 13em) minmax(0, 1fr); gap: 6px 20px; align-items: baseline; padding: 16px 0 18px; border-top: 1px solid var(--hair-2); }
+.ob-view-list li:first-child { border-top-color: var(--ink); }
+.ob-no { font: 400 11px/1 var(--f-mono); letter-spacing: .1em; color: var(--lead); }
+.ob-view-list b { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(21px, 1.9vw, 26px); line-height: 1.15; }
+.ob-view-text { font: 400 15px/1.55 var(--f-ui); color: var(--ink-2); }
+
+/* your files: one statement, set in the middle of a band of the tool's paper light */
+.ob-band { border-top: 1px solid var(--ink); background: linear-gradient(180deg, rgba(252, 252, 254, .62), rgba(252, 252, 254, .12)); }
+.ob-band + .ob-sec { border-top-color: var(--ink); }
+.ob-private { display: grid; justify-items: center; text-align: center; padding-block: clamp(56px, 7.4vw, 112px); }
+.ob-statement { margin: 16px 0 24px; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(40px, 5.2vw, 76px); line-height: 1.02; letter-spacing: var(--serif-ls, -.015em); text-wrap: balance; }
+.ob-statement em { font-style: italic; color: var(--lead); }
+:root[data-lang="zh"] .ob-statement { font-weight: 600; font-size: clamp(30px, 3.6vw, 50px); line-height: 1.3; letter-spacing: 0; }
+:root[data-lang="zh"] .ob-statement em { font-style: normal; }
+.ob-private .jx-p { margin: 0 auto; max-width: 35em; }
+.ob-policy { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 16px; align-items: center; margin: 30px 0 0; }
+.ob-policy code { padding: 7px 12px; border: 1px solid var(--lead-line); border-radius: 4px; background: var(--ob-sheet); color: var(--lead-deep); font-size: 14px; }
+
+/* on your computer */
+.ob-local-body .term pre { font-size: 13.5px; }
+.ob-facts { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 28px; }
+.ob-facts li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; font: 400 14.5px/1.45 var(--f-ui); color: var(--ink-2); }
+.ob-facts svg { margin-top: 3px; color: var(--lead); }
+.ob-note { margin: 18px 0 0; padding-left: 14px; border-left: 2px solid var(--lead-line); font: 400 14px/1.6 var(--f-ui); color: var(--ink-3); max-width: 60em; }
+
+/* read with care */
+.ob-limit-list { list-style: none; margin: 0; padding: 0; }
+.ob-limit-list li { position: relative; padding: 14px 0 14px 26px; border-top: 1px solid var(--hair-2); font-family: var(--f-text); font-size: 18px; line-height: 1.55; color: var(--ink-2); }
+.ob-limit-list li:first-child { border-top-color: var(--ink); }
+.ob-limit-list li::before { content: ""; position: absolute; left: 2px; top: 1.32em; width: 9px; height: 9px; border: 1px dashed var(--ink-3); border-radius: 50%; }
+
+/* next steps */
+.ob-next { padding-bottom: clamp(56px, 8vw, 110px); }
+.ob-next ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(24px, 3vw, 44px); }
+.ob-next li { border-top: 1px solid var(--ink); }
+.ob-next a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; padding: 18px 0 20px; color: var(--ink); text-decoration: none; }
+.ob-next a b { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(22px, 2vw, 28px); line-height: 1.15; }
+.ob-next a > span { grid-column: 1; font: 400 14.5px/1.5 var(--f-ui); color: var(--ink-3); }
+.ob-next a > svg { grid-column: 2; grid-row: 1; align-self: center; width: 18px; height: 18px; transition: transform .2s; }
+.ob-next a:hover b { color: var(--lead-deep); }
+@media (hover: hover) { .ob-next a:hover > svg { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .ob-next a > svg { transition: none; } }
+
+@media (max-width: 960px) {
+  .ob-head-grid, .ob-sec { grid-template-columns: minmax(0, 1fr); }
+  .ob-plate .ob-sheet, .ob-plate figcaption { max-width: 640px; margin-inline: 0; }
+  .ob-next ul { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .ob-view-list li { grid-template-columns: 32px minmax(0, 1fr); }
+  .ob-view-text { grid-column: 2; }
+  .ob-key-sheet { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .ob-key-sheet .ob-specimen { width: 84px; }
+  .ob-parts { justify-self: stretch; }
+}
+@media print {
+  .ob-sheet { box-shadow: none; }
+}

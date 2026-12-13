@@ -23,13 +23,16 @@ With nothing loaded (outside the Workbench), the sheet shows **Start here**: the
 
 ### The website's copy (demo mode)
 
-`demo-page.mjs` writes the copy of the page the website serves: `node tools/premium-dashboard/demo-page.mjs --out <dir>`. It is this page and these scripts, unchanged, with three differences made in `index.html` only:
+The website serves this page at [/observatory/try/](https://teachometry.com/observatory/try/) (and `/zh-cn/observatory/try/`), introduced by [/observatory/](https://teachometry.com/observatory/). It is this page and these scripts, unchanged, with these differences made in `index.html` only:
 
-- a `<meta name="observatory-mode" content="demo">` tag. The page then draws itself first and loads its sample after (script elements for `sample/demo-sample.js`, `sample/instruments-sample.js` and `sample/workbench-sample.js`), leaves out the Quota view (it is about one person's API balances), and says under the title that files opened there are read in that browser and never uploaded. Like any copy opened without the helper, its Workbench is read-only: plans and progress from the sample, commands to copy, nothing to start.
-- a Content-Security-Policy with `connect-src 'none'`: the page cannot make a request of any kind, to its own site included, so a folder opened there cannot leave the browser. Scripts and styles come from the page's own site only.
+- a `<meta name="observatory-mode" content="demo">` tag. The page then draws itself first and loads its sample after (script elements for `sample/sample-data.js`, `sample/instruments-sample.js` and `sample/workbench-sample.js`), leaves out the Quota view (it is about one person's API balances), and says under the title that files opened there are read in that browser and never uploaded. Like any copy opened without the helper, its Workbench is read-only: plans and progress from the sample, commands to copy, nothing to start.
+- a Content-Security-Policy with `connect-src 'none'`: the page cannot make a request of any kind, to its own site included, so a folder opened there cannot leave the browser. Scripts and styles come from the page's own site only. On the website the policy is the site's own, with `connect-src 'none'` for these two pages only (`CLOSED_PAGES` in `src/cli/security-policy.ts`).
 - `<meta name="robots" content="noindex">`: the tool itself is not a search result; the page that introduces it is.
+- on the website only: the site's language rule. The page is in one language per address, a Chinese browser with no saved choice is sent to the Chinese address, and the language button goes to the other address with the same `#` link (and remembers the choice for the site's other pages).
 
-The demo sample is not kept in the repository. `demo-page.mjs` makes it from `sample/sample-data.js` each time (`sample/generate-demo.mjs`): four of its batches, left as the premium runner wrote them, chosen so that every view has something to read (Atlas against Atlas with the coaching prompt, Atlas's earlier version, one calibration batch with its checker report, and the probe batch with its content review and gate result). That is 66 conversations, about 1 MB, under 100 KB compressed. Local notes, if a visitor writes any, stay in that visitor's browser, as they do here.
+`demo-page.mjs` holds those changes. `demoHtml()` makes the demo page from `index.html`, and `writeDemoFiles(dir)` copies what it loads into a folder: the scripts and the three synthetic samples, byte for byte. The website build calls `writeDemoFiles` for `/observatory/try/` and makes that page with `website/prototypes/spectrum/tools/build-observatory.mjs`, which also adds the site's bar, its fonts and its light-only colours. `node tools/premium-dashboard/demo-page.mjs --out <dir>` writes a standalone copy (its own `index.html` with the policy above), for trying the demo without building the site.
+
+The demo opens on the same synthetic sample as this page (`sample/sample-data.js`, 305 conversations in 21 batches, about 4.7 MB, under 400 KB compressed; the test keeps it under 500 KB), so every view and plate has something to read. Nothing in it is a real result. Local notes, if a visitor writes any, stay in that visitor's browser, as they do here.
 
 ### Links
 
@@ -404,14 +407,14 @@ The page reports instead of trusting:
 | `instruments.js` | Read-only adapters for Other evaluations: what a file is, reading each of the three kinds as written, pairing a Health report with its evaluation, the index. Pure, no DOM. |
 | `workbench.js` | The Workbench's pure part: reading plans and progress events the way Core's v1 contracts define them, the plan matrix, the progress reader, the PowerShell lines (quoted the way Core quotes them) and config edits. No DOM; also imported by the tests. |
 | `workbench-server.mjs` | The optional local helper for the Workbench (Node, no dependencies), started by `npm run observatory`. See [Workbench](#workbench). |
-| `demo-page.mjs` | Writes the website's copy of the page in demo mode, with the scripts it loads and the demo sample. See [The website's copy](#the-websites-copy-demo-mode). |
+| `demo-page.mjs` | The website's copy of the page in demo mode: the demo page, and the scripts and samples it loads (used by the website build). See [The website's copy](#the-websites-copy-demo-mode). |
 | `app/01-words.js` … `app/12-wiring.js` | Rendering, filters, the run drawer, folder loading, one file per part of the page (words, core, quota, overview, runs, checks, calibration, probes, drawer, other evaluations, workbench, wiring). Classic scripts loaded in order, since a `file://` page cannot load modules; their top-level names share the page's scope. Text goes in through `textContent` only. |
 | `model.test.mjs` | Node tests for the model, run by `npm test` |
 | `quota.test.mjs` | Node tests for the quota arithmetic, run by `npm test` |
 | `instruments.test.mjs` | Node tests for the Other evaluations adapters, run by `npm test`; also checks the sample against TutorBench's own contract validators |
 | `workbench.test.mjs` | Node tests for the Workbench and the helper (against a stand-in checkout), and for agreement with Core's own guards and quoting (`dist/`), run by `npm test` |
 | `workbench-e2e.test.mjs` | End to end with this checkout's Core: plan, offline run, stop between jobs, withdraw, resume, plan again, in a folder whose name has a space and CJK characters. On Windows the stop, withdrawal and resume are the page's own PowerShell lines run in Windows PowerShell 5.1. Also Ctrl+C: the helper started as `npm run observatory` starts it gets SIGINT with a kept-alive and an idle connection open, and must exit 0 with its temporary folder gone and its port free (Windows cannot send a console Ctrl+C to a child, so there the same stop is called in-process and the key is pressed by hand). Run by `npm test` and by the `windows-powershell` CI job. |
-| `demo-page.test.mjs` | Node tests for the website's copy: what `demo-page.mjs` writes, its policy, and the demo sample's batches, size and completeness. Run by `npm test`. |
+| `demo-page.test.mjs` | Node tests for the website's copy: what `demo-page.mjs` writes, its policy, and the sample's size, synthetic marks and completeness. Run by `npm test`. |
 | `sample/generate-sample.mjs` | Builds the synthetic sample with the premium runner in offline replay |
 | `sample/sample-data.js` | The generated sample. Do not edit by hand. |
 | `sample/quota-sample.js` | Synthetic quota data (ledger, two snapshots, batch spend) for the Quota view, with its clock fixed so every reminder shows. Hand-written. |
@@ -419,7 +422,6 @@ The page reports instead of trusting:
 | `sample/instruments-sample.js` | The generated Other evaluations sample. Do not edit by hand. |
 | `sample/generate-workbench.mjs` | Builds the Workbench sample with Core's own `premium plan` and `run --workbench` in offline replay |
 | `sample/workbench-sample.js` | The generated Workbench sample. Do not edit by hand. |
-| `sample/generate-demo.mjs` | Picks the website demo's batches out of `sample-data.js`, unchanged (used by `demo-page.mjs`) |
 
 ## The synthetic sample
 

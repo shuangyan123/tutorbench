@@ -28,7 +28,14 @@ export function inlineScriptHashes(html: string): string[] {
   return [...hashes];
 }
 
-export function contentSecurityPolicy(html: string): string {
+/**
+ * Pages that read a reader's own files may not connect anywhere, this site included: the Observatory's tool page
+ * (/observatory/try/, in each language) reads a runs folder inside the tab, and with connect-src 'none' nothing it
+ * reads can be sent on. Its scripts still come from the site ('self'), like every page's.
+ */
+export const CLOSED_PAGES = /^(?:zh-cn\/)?observatory\/try\/index\.html$/u;
+
+export function contentSecurityPolicy(html: string, { closed = false }: { readonly closed?: boolean } = {}): string {
   return [
     "default-src 'self'",
     ["script-src 'self'", ...inlineScriptHashes(html)].join(" "),
@@ -36,19 +43,22 @@ export function contentSecurityPolicy(html: string): string {
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "media-src 'self'",
-    "connect-src 'self'",
+    closed ? "connect-src 'none'" : "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
   ].join("; ");
 }
 
-/** The page with its Content-Security-Policy and referrer policy, added right after <meta charset>. */
+/**
+ * The page with its Content-Security-Policy and referrer policy, added right after <meta charset>. The source is the
+ * page's published path where there is one: a closed page (CLOSED_PAGES) gets connect-src 'none'.
+ */
 export function withSecurityPolicy(html: string, source = "page"): string {
   if (/http-equiv="Content-Security-Policy"/iu.test(html)) throw new Error(`${source} already has a security policy.`);
   const charsets = html.match(CHARSET)?.length ?? 0;
   if (charsets !== 1) throw new Error(`${source} needs exactly one <meta charset="utf-8"> to place its security policy after (found ${charsets}).`);
-  const policy = contentSecurityPolicy(html);
+  const policy = contentSecurityPolicy(html, { closed: CLOSED_PAGES.test(source) });
   return html.replace(CHARSET, (tag) =>
     `${tag}\n<meta http-equiv="Content-Security-Policy" content="${policy}">\n<meta name="referrer" content="strict-origin-when-cross-origin">`);
 }

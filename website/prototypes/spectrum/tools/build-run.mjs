@@ -167,6 +167,7 @@ const CHECKLIST = [
   ["Evidence output", "Logs, traces, and evaluation results"],
 ];
 const NEXT_RUN = [
+  ["Observatory", "Read a run's files as an atlas, in your browser.", "../observatory/index.html"],
   ["Documentation", "Setup, configuration, and usage guides.", "../docs/index.html"],
   ["Methodology", "Learn how we evaluate tutoring behavior.", "../methodology/index.html"],
   ["Results", "See benchmark results and analysis.", "../leaderboard/index.html"],
@@ -280,6 +281,7 @@ const INDEX = [
   ["Real-model baselines", repo("docs/real-model-baselines.md"), 1, "Separate Product Tutor and canonical model collection paths, with private preliminary evidence semantics.", "execution-evidence", "docs/real-model-baselines.md"],
   ["Models registry", "../models/index.html", 0, "The public model surface and its reserved evidence contract; no calibrated public profiles are implied.", "execution-evidence", "/models/"],
   ["Results status", "../leaderboard/index.html", 0, "Readiness and evidence status for public results, without inventing ranking rows or scores.", "execution-evidence", "/leaderboard/"],
+  ["Observatory", "../observatory/index.html", 0, "Read a run's files as an atlas, in your browser.", "execution-evidence", "/observatory/"],
   ["Frozen corpus semantic replay", repo("docs/frozen-corpus-semantic-replay.md"), 1, "Versioned replay boundaries for validating frozen evidence without silently changing its meaning.", "execution-evidence", "docs/frozen-corpus-semantic-replay.md"],
   ["Community Review protocol", repo("docs/community-review-protocol.md"), 1, "P3 contracts, blindness, qualification boundaries, freeze semantics, agreement limits, and P4 deployment-readiness status.", "human-review", "docs/community-review-protocol.md"],
   ["Participation application gate", repo("docs/community-review-application-gate.md"), 1, "The closed-to-open launch checklist and application contract; public application and reviewer intake remain closed.", "human-review", "docs/community-review-application-gate.md"],

@@ -6,17 +6,17 @@
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare,
   renderInstruments, renderOps, renderProbes, renderQuota, renderQuotaAlert, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrument, tutorKeys, tutorRows */
-/* exported DEMO, cardsOf, colon, entriesToFiles, langShort, loadDemo, loadFiles, loadSample, mark, softCount, usdDiff, verdictMark,
+/* exported DEMO, cardsOf, otherLanguagePath, colon, entriesToFiles, langShort, loadDemo, loadFiles, loadSample, mark, softCount, usdDiff, verdictMark,
   when, whenShort, whoOf, whyText */
 
 const M = globalThis.PremiumDashboardModel;
 
 // ---------- state ----------
-// The website's copy of the page (demo-page.mjs) says so in a meta tag: it opens on a small synthetic sample loaded after
+// The website's copy of the page (demo-page.mjs) says so in a meta tag: it opens on the synthetic sample, loaded after
 // the first paint, is read-only like any page opened without the helper, and leaves out the quota view, which is about
 // one person's API balances.
 const DEMO = (() => { try { return !!document.querySelector('meta[name="observatory-mode"][content="demo"]'); } catch { return false; } })();
-const DEMO_SAMPLE_FILES = ["sample/demo-sample.js", "sample/instruments-sample.js", "sample/workbench-sample.js"];
+const DEMO_SAMPLE_FILES = ["sample/sample-data.js", "sample/instruments-sample.js", "sample/workbench-sample.js"];
 // Where the page's own files are: the folder above app/, taken from this script's address, so the sample loads the
 // same from a page served at another path (the website serves the Chinese copy under /zh-cn/ with the same files).
 const PAGE_BASE = (() => { try { return new URL("../", document.currentScript.src).href; } catch { return ""; } })();
@@ -53,6 +53,17 @@ function detectLang() {
   try { const route = document.documentElement.getAttribute("data-route-lang"); if (route === "zh" || route === "en") return route; } catch { /* no document */ }
   try { const saved = localStorage.getItem("premium-dashboard-lang"); if (saved === "zh" || saved === "en") return saved; } catch { /* storage unavailable */ }
   return /^zh/iu.test(navigator.language || "") ? "zh" : "en";
+}
+// The website's other-language address for this page, or null off the website. The site publishes each language at its
+// own address (/observatory/try/ and /zh-cn/observatory/try/) and tells the page which one it is (data-route-lang) and how
+// many folders it sits below the site root (data-route-depth); the same rule as the language button on the site's pages.
+function otherLanguagePath(pathname, lang, depth) {
+  if (!Number.isInteger(depth) || depth < 0 || (lang !== "en" && lang !== "zh")) return null;
+  const parts = pathname.replace(/[^/]*$/u, "").split("/").filter(Boolean);
+  const cut = parts.length - depth - (lang === "zh" ? 1 : 0);
+  if (cut < 0 || (lang === "zh" && parts[cut] !== "zh-cn")) return null;
+  const path = parts.slice(0, cut).concat(lang === "en" ? ["zh-cn"] : [], depth ? parts.slice(parts.length - depth) : []);
+  return "/" + path.join("/") + (path.length ? "/" : "");
 }
 const t = (key, vars) => {
   let s = (T[st.lang] && T[st.lang][key]) ?? T.en[key] ?? key;

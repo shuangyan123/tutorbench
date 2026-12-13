@@ -1,6 +1,6 @@
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
   TUTOR_EVAL_DATASET_ID,
@@ -70,6 +70,7 @@ import { renderCommunityPage } from "../site/pages/community.js";
 import { renderMicroReviewPage } from "../site/pages/micro-review.js";
 import { renderContactPage } from "../site/pages/contact.js";
 import { renderWorkWithUsPage } from "../site/pages/work-with-us.js";
+import { OBSERVATORY_TRY_ROUTE, renderObservatoryPage, renderObservatoryTryPage } from "../site/pages/observatory.js";
 import { renderCharterPage, type CharterEditions } from "../site/pages/charter.js";
 import { assertCharterEditionsAligned, CHARTER_FILES, parseCharter } from "../site/charter.js";
 import { renderArchivePages } from "../site/pages/archive.js";
@@ -280,6 +281,18 @@ async function copySpectrumPreview(outputDirectory: string): Promise<void> {
   }
 }
 
+// The Observatory's page on the site (/observatory/try/, made by tools/build-observatory.mjs from the tool's own
+// index.html) loads the tool's scripts and its synthetic samples. They are copied from tools/premium-dashboard at
+// build time, unchanged, so the site always serves the tool as it is in the repository; the Chinese page loads the
+// same files from this folder.
+async function installObservatoryFiles(directory: string): Promise<void> {
+  const page = resolve(process.cwd(), "tools", "premium-dashboard", "demo-page.mjs");
+  const tool = (await import(pathToFileURL(page).href)) as { writeDemoFiles: (outDir: string) => readonly string[] };
+  for (const file of tool.writeDemoFiles(directory)) {
+    if (!file.endsWith(".js")) throw new Error(`Observatory file ${file} is not a script.`);
+  }
+}
+
 function routePages(
   artifacts: PublicBenchmarkArtifacts,
   audit: LocalAuditBuildData | undefined,
@@ -309,6 +322,9 @@ function routePages(
     { outputRoute: "/micro-review/", page: renderMicroReviewPage(artifacts) },
     { outputRoute: "/contact/", page: renderContactPage(artifacts) },
     { outputRoute: "/work-with-us/", page: renderWorkWithUsPage(artifacts) },
+    // the Observatory: a page about it, and the tool itself on the synthetic sample (not indexed)
+    { outputRoute: "/observatory/", page: renderObservatoryPage(artifacts) },
+    { outputRoute: OBSERVATORY_TRY_ROUTE, page: renderObservatoryTryPage(artifacts) },
     { outputRoute: "/charter/", page: renderCharterPage(artifacts, charter, locale) },
     // the Archive: its framing pages and one page per research or thought record the founder approved
     ...renderArchivePages(artifacts, archive, locale).map((page) => ({ outputRoute: page.route, page })),
@@ -451,6 +467,7 @@ export async function buildWebsite(options: BuildOptions = {}): Promise<number> 
   const legacyPages: PageSink | undefined = publishSpectrum ? new Map() : undefined;
   if (options.evaluationPath === undefined && !publishSpectrum) {
     await copySpectrumPreview(outputDirectory);
+    await installObservatoryFiles(join(outputDirectory, "spectrum", OBSERVATORY_TRY_ROUTE));
   }
   await writeJson(outputDirectory, "benchmark.json", artifacts.benchmark);
   await writeJson(outputDirectory, "cases.json", artifacts.cases);
@@ -529,6 +546,7 @@ export async function buildWebsite(options: BuildOptions = {}): Promise<number> 
       basePath: normalizeSiteBasePath(options.basePath),
       legacyPages,
     });
+    await installObservatoryFiles(join(outputDirectory, OBSERVATORY_TRY_ROUTE));
   }
 
   await writeDiscoveryFiles(
