@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { join, posix } from "node:path";
 import { buildWebsite } from "../src/cli/website-build.js";
 import { journalFeed, keepLanguage, localizeMarkup, minifyCss, searchRecord, shareCardCover, shareCardFor, withAlternateLocale, withShareImage } from "../src/cli/spectrum-site.js";
@@ -10,7 +12,7 @@ import { arroganceSectionId, beyondWinningSectionId, journalEssaySectionId, lear
 import { INDEXNOW_KEY, INDEXNOW_KEY_FILE } from "../src/cli/indexnow.js";
 import { siteFaq } from "../src/site/faq.js";
 import { escapeHtml } from "../src/site/html.js";
-import { contentSecurityPolicy, withSecurityPolicy } from "../src/cli/security-policy.js";
+import { CLOSED_PAGES, contentSecurityPolicy, withSecurityPolicy } from "../src/cli/security-policy.js";
 
 // The public site is the Spectrum redesign (website/prototypes/spectrum). It must keep every URL the
 // generated site had, in English and under /zh-cn/, keep the search metadata of each route, and every
@@ -405,7 +407,8 @@ async function prototypeText(directory = PROTOTYPE, prefix = ""): Promise<string
   for (const entry of await readdir(join(directory, prefix), { withFileTypes: true })) {
     const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
-      if (relative !== "render" && relative !== "tools") text += await prototypeText(directory, relative);
+      // the Observatory tool page is set in the reader's own system fonts, as the tool is (build-fonts.py skips it too)
+      if (relative !== "render" && relative !== "tools" && relative !== "observatory/try") text += await prototypeText(directory, relative);
     } else if (/\.(?:html|js|css)$/u.test(entry.name) && relative !== "journal-sample.html") {
       text += await readFile(join(directory, relative), "utf8");
     }
@@ -894,7 +897,8 @@ test("every page carries a security policy that lets only its own scripts run", 
     assert.deepEqual(directives.get("default-src"), ["'self'"], file);
     assert.deepEqual(directives.get("object-src"), ["'none'"], file);
     assert.deepEqual(directives.get("base-uri"), ["'self'"], file);
-    assert.deepEqual(directives.get("connect-src"), ["'self'"], file);
+    // the Observatory's tool page reads a reader's own files and may connect nowhere, this site included
+    assert.deepEqual(directives.get("connect-src"), [CLOSED_PAGES.test(file) ? "'none'" : "'self'"], file);
     // each inline script is allowed by its own hash: nothing else inline, and no eval
     const expected = new Set<string>();
     for (const [, attributes = "", text = ""] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script(?=[\s/>])[^>]*>/giu)) {
@@ -906,6 +910,7 @@ test("every page carries a security policy that lets only its own scripts run", 
     for (const sources of directives.values()) assert.ok(!sources.includes("'unsafe-eval'") && !sources.includes("*"), file);
   }
   assert.ok(files.length > 150 && inline > 400, `${files.length} pages, ${inline} inline scripts`);
+  assert.deepEqual(files.filter((file) => CLOSED_PAGES.test(file)).sort(), ["observatory/try/index.html", "zh-cn/observatory/try/index.html"]);
 });
 
 test("the security policy hashes runnable scripts only, as the browser reads them", () => {
@@ -1089,4 +1094,41 @@ test("every page asks to stay light, and the language button's name begins with 
       assert.ok((button[1] ?? "").replace(/\s+/gu, "").startsWith(shown), `${file}: "${button[1]}" does not start with "${shown}"`);
     }
   }
+});
+
+test("the Observatory: a page about it, and the tool itself on the synthetic sample, which may connect nowhere", async () => {
+  const tool = join(process.cwd(), "tools", "premium-dashboard");
+  const toolScripts = [...(await readFile(join(tool, "index.html"), "utf8")).matchAll(/<script src="([^"]+)"><\/script>/gu)]
+    .map((match) => match[1] ?? "").filter((src) => !src.startsWith("sample/"));
+  for (const file of ["observatory/try/index.html", "zh-cn/observatory/try/index.html"]) {
+    const html = await page(file);
+    assert.match(html, /<meta name="observatory-mode" content="demo">/u, file);
+    assert.match(html, /<meta name="robots" content="noindex/u, file);
+    assert.doesNotMatch(html, /prefers-color-scheme|data-theme="dark"/u, `${file}: the site is light only`);
+    // the tool's own scripts, in its order, copied unchanged; the samples load after the first paint
+    const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/gu)].map((match) => posix.normalize(posix.join(posix.dirname(file), match[1] ?? "")));
+    assert.deepEqual(scripts, toolScripts.map((src) => `observatory/try/${src}`), file);
+    for (const script of scripts) {
+      assert.equal(await page(script), await readFile(join(tool, script.slice("observatory/try/".length)), "utf8"), script);
+    }
+  }
+  for (const sample of ["sample-data.js", "instruments-sample.js", "workbench-sample.js"]) {
+    assert.equal(await page(`observatory/try/sample/${sample}`), await readFile(join(tool, "sample", sample), "utf8"), sample);
+  }
+  assert.ok(!(await isFile(join(spectrum, "observatory/try/sample/quota-sample.js"))), "no quota sample: it is about one person's balances");
+  // the page about it is indexed and leads to the tool; the tool is not
+  const about = await page("observatory/index.html");
+  assert.match(about, /<a class="cta cta-ink" href="try\/">/u);
+  assert.match(await page("zh-cn/observatory/index.html"), /<a class="cta cta-ink" href="try\/">/u);
+  const search = JSON.parse(await page("search-en.json")) as { pages: { u: string }[] };
+  assert.ok(search.pages.some((entry) => entry.u === "observatory/"));
+  assert.ok(!search.pages.some((entry) => entry.u.startsWith("observatory/try")));
+  // every page's footer leads to it
+  assert.match(await page("index.html"), /<a href="observatory\/"><span class="en">Observatory<\/span><\/a>/u);
+  assert.match(await page("zh-cn/run/index.html"), /<a href="\.\.\/observatory\/"><span class="zh" lang="zh-CN">观测台<\/span><\/a>/u);
+});
+
+test("the committed Observatory pages are what the generator writes from the tool's own page", async () => {
+  const { stdout } = await promisify(execFile)(process.execPath, [join(PROTOTYPE, "tools", "build-observatory.mjs"), "--check"], { cwd: process.cwd() });
+  assert.match(stdout, /up to date/u);
 });

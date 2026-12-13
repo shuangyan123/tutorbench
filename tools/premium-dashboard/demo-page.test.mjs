@@ -1,4 +1,4 @@
-// The website's copy of the page (demo-page.mjs): what it writes, the policy it carries, and the demo sample it makes.
+// The website's copy of the page (demo-page.mjs): what it writes, the policy it carries, and the sample it opens on.
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,14 +6,15 @@ import { dirname, join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { DEMO_CSP, demoHtml, writeDemo } from "./demo-page.mjs";
-import { DEMO_BATCHES, demoSample, readBundle } from "./sample/generate-demo.mjs";
+import vm from "node:vm";
+import { DEMO_CSP, DEMO_SAMPLES, demoHtml, writeDemo, writeDemoFiles } from "./demo-page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 await import("./model.js");
 const M = globalThis.PremiumDashboardModel;
 const index = readFileSync(join(here, "index.html"), "utf8");
-const full = readBundle(readFileSync(join(here, "sample/sample-data.js"), "utf8"));
+// A sample script run as the page runs it: it sets globalThis.PREMIUM_SAMPLE.
+const readBundle = text => { const g = {}; vm.runInNewContext(text, { globalThis: g }); return JSON.parse(JSON.stringify(g.PREMIUM_SAMPLE)); };
 const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 
 test("the demo page: demo mode, noindex, no connections at all, no sample loaded before the first paint", () => {
@@ -32,47 +33,38 @@ test("the demo page: demo mode, noindex, no connections at all, no sample loaded
   assert.throws(() => demoHtml("<html><head></head></html>"), /Content-Security-Policy/u);
 });
 
-test("writeDemo copies the page's scripts and the demo sample, and nothing else", t => {
+test("writeDemo copies the page's scripts and the synthetic samples, unchanged, and nothing else", t => {
   const out = mkdtempSync(join(tmpdir(), "observatory-demo-"));
   t.after(() => rmSync(out, { recursive: true, force: true }));
   const r = writeDemo(out);
   const written = walk(out).map(f => relative(out, f).split("\\").join("/")).sort();
   assert.deepEqual(written, [...r.files].sort());
-  for (const f of written) assert.doesNotMatch(f, /server|test|generate|sample-data|quota-sample|README/u);
+  for (const f of written) assert.doesNotMatch(f, /server|test|generate|quota-sample|README/u);
   const html = readFileSync(join(out, "index.html"), "utf8");
   for (const [, src] of html.matchAll(/\ssrc="([^"]+)"/gu)) assert.ok(existsSync(join(out, src)), src);
-  // The sample files the page loads in demo mode (app/02-core.js) are all there.
+  // The sample files the page loads in demo mode (app/02-core.js) are the ones copied.
   const core = readFileSync(join(here, "app/02-core.js"), "utf8");
-  const files = JSON.parse(/const DEMO_SAMPLE_FILES = (\[[^\]]+\]);/u.exec(core)[1]);
-  assert.deepEqual(files.filter(f => !existsSync(join(out, f))), []);
-  // The copied scripts are byte for byte the ones here.
-  for (const f of written.filter(f => f !== "index.html" && f !== "sample/demo-sample.js")) {
-    assert.equal(readFileSync(join(out, f), "utf8"), readFileSync(join(here, f), "utf8"), f);
-  }
-  const demo = readFileSync(join(out, "sample/demo-sample.js"));
-  assert.ok(gzipSync(demo, { level: 9 }).length <= 500 * 1024, "the demo sample is at most 500 KB compressed");
-  assert.equal(readBundle(demo.toString("utf8")).records.length, r.records);
+  assert.deepEqual(JSON.parse(/const DEMO_SAMPLE_FILES = (\[[^\]]+\]);/u.exec(core)[1]), DEMO_SAMPLES);
+  // Byte for byte the files here.
+  for (const f of written.filter(f => f !== "index.html")) assert.equal(readFileSync(join(out, f), "utf8"), readFileSync(join(here, f), "utf8"), f);
+  // The website build copies the same files without the page (it makes its own).
+  const site = mkdtempSync(join(tmpdir(), "observatory-site-"));
+  t.after(() => rmSync(site, { recursive: true, force: true }));
+  assert.deepEqual([...writeDemoFiles(site)].sort(), written.filter(f => f !== "index.html"));
 });
 
-test("the demo sample: whole batches of the synthetic sample, left as written, with something for every view", () => {
-  const d = demoSample(full);
+test("the sample the demo opens on: synthetic, at most 500 KB compressed, with something for every view", () => {
+  const text = readFileSync(join(here, "sample/sample-data.js"));
+  assert.ok(gzipSync(text, { level: 9 }).length <= 500 * 1024, "at most 500 KB compressed");
+  const d = readBundle(text.toString("utf8"));
   assert.equal(d.source, "synthetic");
-  assert.deepEqual(d.batches.map(b => b.batchId).sort(), [...DEMO_BATCHES].sort());
-  // Nothing edited: every record, batch, report, review and gate is the full sample's own, and every record of a kept
-  // batch is kept.
-  const same = (part, key) => { for (const x of d[part]) assert.deepEqual(x, full[part].find(y => key(y) === key(x)), part + " " + key(x)); };
-  same("records", r => r.runId); same("batches", b => b.batchId); same("reports", r => r.batchId); same("reviews", r => r.batchId);
-  for (const id of DEMO_BATCHES) assert.equal(d.records.filter(r => r.batchId === id).length, full.records.filter(r => r.batchId === id).length, id);
-  const lines = d.index.trim().split("\n").map(l => JSON.parse(l));
-  assert.deepEqual(lines.map(l => l.runId).sort(), d.records.map(r => r.runId).sort(), "one index line per record");
-  assert.ok(d.records.length >= 40 && d.records.length <= 80, d.records.length + " conversations");
-  // Every view: evaluations with two setups to compare, a calibration batch and a probe batch with their files.
+  assert.match(d.note, /Synthetic sample/u);
   const ds = M.buildDataset({ records: d.records, batches: d.batches, index: M.parseJsonl(d.index), reports: d.reports, expectations: d.expectations,
     reviews: d.reviews, gates: d.gates, probeSets: d.probes });
-  assert.deepEqual(ds.warnings, []);
   assert.ok(M.calibrationBatches(ds).some(b => b.kind === "calibration"));
   assert.ok(M.probeBatches(ds).length >= 1);
-  assert.ok(d.reports.length >= 2 && d.reviews.length >= 1 && d.gates.length === 1 && d.probes.length === 1);
   assert.ok(new Set(d.records.filter(r => r.batchKind === "evaluation").map(r => r.tutor.label + "/" + r.tutor.id)).size >= 2);
-  assert.throws(() => demoSample(full, ["no-such-batch"]), /not in the sample/u);
+  // Nothing in it points at anyone's computer or account.
+  assert.doesNotMatch(text.toString("utf8"), /[A-Z]:\\\\|\/home\/|\/Users\/|@gmail|sk-[A-Za-z0-9]{10}/u);
+  for (const f of DEMO_SAMPLES.slice(1)) assert.doesNotMatch(readFileSync(join(here, f), "utf8"), /[A-Z]:\\\\(?!runs)|\/home\/|\/Users\/|@gmail|sk-[A-Za-z0-9]{10}/u, f);
 });

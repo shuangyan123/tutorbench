@@ -53,6 +53,8 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 PROTO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+# the Observatory tool page (observatory/try/) is set in the reader's own system fonts, as the tool is, and loads none of these
+TOOL_PAGES = ("observatory/try/",)
 OUT = os.path.join(PROTO, "assets", "fonts")
 CACHE = os.environ.get("FONT_CACHE") or os.path.expanduser("~/.cache/teachometry-fonts")
 COMMIT = "e7db6ca603fd4862010383ff17ffd6cc4ffac1c0"  # google/fonts main, 2026-10-24
@@ -100,7 +102,7 @@ def site_text() -> str:
     text = []
     for path in sorted(glob.glob(os.path.join(PROTO, "**", "*"), recursive=True)):
         rel = os.path.relpath(path, PROTO).replace(os.sep, "/")
-        if not rel.endswith((".html", ".js", ".css")) or rel.split("/")[0] in ("render", "tools"):
+        if not rel.endswith((".html", ".js", ".css")) or rel.split("/")[0] in ("render", "tools") or rel.startswith(TOOL_PAGES):
             continue
         if rel == "journal-sample.html":
             continue
@@ -145,7 +147,7 @@ def english_text() -> str:
     text = []
     for path in sorted(glob.glob(os.path.join(PROTO, "**", "*.html"), recursive=True)):
         rel = os.path.relpath(path, PROTO).replace(os.sep, "/")
-        if rel.split("/")[0] in ("render", "tools") or rel == "journal-sample.html" or rel.startswith("data/cases/"):
+        if rel.split("/")[0] in ("render", "tools") or rel.startswith(TOOL_PAGES) or rel == "journal-sample.html" or rel.startswith("data/cases/"):
             continue
         parser = EnglishText()
         with open(path, encoding="utf8") as handle:
@@ -176,7 +178,7 @@ def chinese_pages() -> dict:
     pages = {}
     for path in sorted(glob.glob(os.path.join(PROTO, "**", "*.html"), recursive=True)):
         rel = os.path.relpath(path, PROTO).replace(os.sep, "/")
-        if rel.split("/")[0] in ("render", "tools") or rel == "journal-sample.html":
+        if rel.split("/")[0] in ("render", "tools") or rel.startswith(TOOL_PAGES) or rel == "journal-sample.html":
             continue
         with open(path, encoding="utf8") as handle:
             source = handle.read()
@@ -231,7 +233,7 @@ def role_pages() -> dict:
     pages = {}
     for path in sorted(glob.glob(os.path.join(PROTO, "**", "*.html"), recursive=True)):
         rel = os.path.relpath(path, PROTO).replace(os.sep, "/")
-        if rel.split("/")[0] in ("render", "tools") or rel == "journal-sample.html":
+        if rel.split("/")[0] in ("render", "tools") or rel.startswith(TOOL_PAGES) or rel == "journal-sample.html":
             continue
         with open(path, encoding="utf8") as handle:
             source = handle.read()

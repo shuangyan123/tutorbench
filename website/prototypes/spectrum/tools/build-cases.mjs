@@ -375,6 +375,7 @@ function benchmarkPage() {
     <h2 id="explore-title" class="jx-h2">${bi("Three ways<br>to <em>explore.</em>", `${esc(Z("Three ways"))}${esc(Z("to"))}<br><em>${esc(Z("explore."))}</em>`)}</h2>
     ${biPE("p", "jx-p", "Access cases, evaluation structure, and future results. Each entry point offers a different perspective on the same benchmark.")}
     <ol class="bx-entries">${entries.map(([name, title, copy, href, action, reserved], i) => `<li><a href="${href}"><span class="bx-no">0${i + 1}</span><span class="kicker">${bi(esc(name), esc(Zor(name, ZH_GAP[name])))}</span><b>${biE(title)}</b><span class="bx-copy">${copy}</span>${reserved ? `<span class="bx-reserved">${trialNote}</span>` : ""}<span class="cx-view">${biE(action)} ${ARROW}</span></a></li>`).join("")}</ol>
+    <p class="bx-also"><a class="text-link" href="../observatory/index.html">${biE("Observatory")} ${ARROW}</a>${biE("Read a run's files as an atlas, in your browser.")}</p>
   </section>
 
   <section class="wrap bx-coverage" id="benchmark-taxonomies" aria-labelledby="coverage-title">

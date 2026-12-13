@@ -282,7 +282,10 @@
 .bx-entries li { min-width: 0; }
 .bx-entries li + li { border-left: 1px solid var(--hair); }
 .bx-entries a { display: flex; flex-direction: column; gap: 10px; height: 100%; padding: 20px 22px 24px; color: var(--ink); text-decoration: none; transition: background .25s ease; }
-.bx-entries .cx-view { margin-top: auto; padding-top: 6px; }   /* the three "view" links sit on one line, however long the text above them */
+.bx-entries .cx-view { margin-top: auto; padding-top: 6px; }
+/* the Observatory reads what a run leaves behind: one line under the three ways in, not a fourth */
+.bx-also { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin: 18px 0 0; font: 400 14.5px/1.5 var(--f-ui); color: var(--ink-3); }
+.bx-also .text-link { display: inline-flex; gap: 6px; align-items: center; color: var(--ink); }   /* the three "view" links sit on one line, however long the text above them */
 .bx-entries li:first-child a { padding-left: 0; }
 .bx-entries a:hover { background: rgba(255, 255, 255, .28); }
 .bx-entries .kicker { margin: 0; color: var(--lead); }
