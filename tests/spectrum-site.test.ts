@@ -1096,17 +1096,27 @@ test("every page asks to stay light, and the language button's name begins with 
   }
 });
 
+// The tool's page keeps one script file per line, on the website too: its scripts are read as lines, and a script file
+// named anywhere else fails the test.
+const SCRIPT_OPEN = '<script src="';
+const SCRIPT_CLOSE = '"></script>';
+function scriptSources(html: string, file: string): string[] {
+  const lines = html.split("\n").map((line) => line.trim()).filter((line) => line.startsWith(SCRIPT_OPEN) && line.endsWith(SCRIPT_CLOSE));
+  assert.equal(lines.length, html.split(SCRIPT_OPEN).length - 1, `${file}: a script file not named on a line of its own`);
+  return lines.map((line) => line.slice(SCRIPT_OPEN.length, -SCRIPT_CLOSE.length));
+}
+
 test("the Observatory: a page about it, and the tool itself on the synthetic sample, which may connect nowhere", async () => {
   const tool = join(process.cwd(), "tools", "premium-dashboard");
-  const toolScripts = [...(await readFile(join(tool, "index.html"), "utf8")).matchAll(/<script src="([^"]+)"><\/script>/gu)]
-    .map((match) => match[1] ?? "").filter((src) => !src.startsWith("sample/"));
+  const toolScripts = scriptSources(await readFile(join(tool, "index.html"), "utf8"), "tools/premium-dashboard/index.html")
+    .filter((src) => !src.startsWith("sample/"));
   for (const file of ["observatory/try/index.html", "zh-cn/observatory/try/index.html"]) {
     const html = await page(file);
     assert.match(html, /<meta name="observatory-mode" content="demo">/u, file);
     assert.match(html, /<meta name="robots" content="noindex/u, file);
     assert.doesNotMatch(html, /prefers-color-scheme|data-theme="dark"/u, `${file}: the site is light only`);
     // the tool's own scripts, in its order, copied unchanged; the samples load after the first paint
-    const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/gu)].map((match) => posix.normalize(posix.join(posix.dirname(file), match[1] ?? "")));
+    const scripts = scriptSources(html, file).map((src) => posix.normalize(posix.join(posix.dirname(file), src)));
     assert.deepEqual(scripts, toolScripts.map((src) => `observatory/try/${src}`), file);
     for (const script of scripts) {
       assert.equal(await page(script), await readFile(join(tool, script.slice("observatory/try/".length)), "utf8"), script);
