@@ -71,7 +71,8 @@ export function createWorkbench({ root, port = 0, log = () => {} }) {
   const guard = join(root, "scripts", "test-network-guard.mjs");
   const scratch = mkdtempSync(join(tmpdir(), "tutorbench-observatory-"));
   const plans = new Map();
-  let planCount = 0, child = null, server = null, origin = null;
+  const planning = new Set();
+  let planCount = 0, child = null, server = null, origin = null, closing = null;
 
   const contract = async name => {
     const p = join(root, "dist", "src", "premium", name);
@@ -86,6 +87,8 @@ export function createWorkbench({ root, port = 0, log = () => {} }) {
   function runCli(args, { timeout } = {}) {
     return new Promise(done => {
       const p = spawn(process.execPath, [cli, ...args], { cwd: root, env: childEnv(), windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+      planning.add(p);
+      p.on("close", () => planning.delete(p));
       let out = "", err = "";
       const timer = timeout ? setTimeout(() => p.kill(), timeout) : null;
       p.stdout.setEncoding("utf8").on("data", d => { out = capped(out + d); });
@@ -295,23 +298,43 @@ export function createWorkbench({ root, port = 0, log = () => {} }) {
       server.on("error", fail);
       server.listen(port, "127.0.0.1", () => { origin = "http://127.0.0.1:" + server.address().port; ok(origin + "/"); });
     }),
-    close: () => new Promise(ok => {
-      if (child && child.exitCode === undefined) child.p.kill();
-      rmSync(scratch, { recursive: true, force: true });
-      if (server) server.close(() => ok()); else ok();
-    }),
+    // Stops whatever it started (a plan being made, an offline run), waits briefly for them to let go of their files,
+    // removes the scratch folder and closes every connection, idle or not. Calling it twice is calling it once.
+    // Resolves to { interrupted: the batch of a run it stopped, or null; scratchRemoved }.
+    close: () => closing || (closing = (async () => {
+      const running = child && child.exitCode === undefined ? child : null;
+      const exits = [...planning, ...(running ? [running.p] : [])].map(p => new Promise(done => { p.once("close", done); p.kill(); }));
+      if (exits.length) await Promise.race([Promise.all(exits), new Promise(done => setTimeout(done, 3000))]);
+      let scratchRemoved = true;
+      try { rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { scratchRemoved = false; log("scratch folder not removed: " + scratch + " (" + (e.code || e.message) + ")"); }
+      if (server) await new Promise(done => { server.close(() => done()); server.closeAllConnections(); });
+      return { interrupted: running ? running.batchId : null, scratchRemoved };
+    })()),
   };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2);
+// `npm run observatory`: start the helper, print where it is, and on Ctrl+C (or the console window closing, or a
+// SIGTERM) stop what it started, remove its scratch folder and exit 0.
+export async function serve(args = [], print = console.log) {
   const opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
-  const wb = createWorkbench({ root: opt("--root") || resolve(here, "../.."), port: Number(opt("--port") || 0), log: m => console.log(new Date().toISOString() + " " + m) });
+  const wb = createWorkbench({ root: opt("--root") || resolve(here, "../.."), port: Number(opt("--port") || 0), log: m => print(new Date().toISOString() + " " + m) });
   const url = await wb.listen();
-  console.log("Observatory workbench: " + url);
-  console.log("Checkout: " + wb.root);
-  console.log("Offline replay only. Paid and live runs go through the PowerShell launcher. Ctrl+C to stop.");
-  const stop = async () => { await wb.close(); process.exit(0); };
-  process.on("SIGINT", stop);
-  process.on("SIGTERM", stop);
+  print("Observatory workbench: " + url);
+  print("Checkout: " + wb.root);
+  if (!existsSync(join(wb.root, "dist", "src", "cli", "premium.js"))) print("Core is not built yet: run npm run build, then start this again to make plans. Opening runs folders works now.");
+  print("Offline replay only. Paid and live runs go through the PowerShell launcher. Ctrl+C to stop.");
+  const stop = async () => {
+    const r = await wb.close();
+    if (r.interrupted) print("Run " + r.interrupted + " was stopped mid-job. Run the same plan again to resume it.");
+    print(r.scratchRemoved ? "Observatory workbench stopped." : "Observatory workbench stopped; its scratch folder is left behind (see above).");
+    return r;
+  };
+  return { url, wb, stop };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { stop } = await serve(process.argv.slice(2));
+  let stopping = false;
+  const onSignal = () => { if (stopping) return; stopping = true; stop().then(() => process.exit(0), () => process.exit(1)); };
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, onSignal);
 }

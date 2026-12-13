@@ -1252,6 +1252,18 @@ table.wb-calls td.num { white-space: nowrap; }
   table.wb-matrix thead th { white-space: normal; vertical-align: bottom; }
   .wb-col-lang { display: block; }
 }
+
+/* Start: the ways in, when nothing is loaded. A contents page: numbered columns under one strong rule each. */
+.start .plate-head .title { gap: 10px; max-width: 60ch; }
+.start-ways { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px 40px; }
+.start-way { display: grid; grid-template-rows: auto auto 1fr auto; gap: 10px; border-top: 1px solid var(--ink); padding-top: 18px; min-width: 0; }
+.start-no { font-family: var(--display); font-size: 30px; line-height: 1; color: var(--ink-3); }
+.start-way h3 { font-size: 15px; }
+.start-way p { color: var(--ink-2); font-size: 13.5px; text-wrap: pretty; }
+.start-act { padding-top: 8px; min-width: 0; }
+.start-btn { border-color: var(--rule-strong); }
+.start-cmd { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.start-cmd .wb-cmd-v { flex: 1 1 auto; }
 @media (prefers-reduced-motion: no-preference) {
   .ptick.wb-running { animation: wbpulse 1.4s ease-in-out infinite; }
   @keyframes wbpulse { 50% { background: var(--accent); } }
@@ -1305,6 +1317,8 @@ table.wb-calls td.num { white-space: nowrap; }
     <section class="sec" id="quota-check" aria-labelledby="quota-check-title"></section>
     <div class="inst" id="instruments"></div>
     <div class="wb" id="workbench"></div>
+    <!-- Last, so it never becomes the section before the Overview's first plate (".sec + .sec" draws a rule). -->
+    <section class="sec start" id="start" aria-labelledby="start-title" hidden></section>
   </main>
 </div>
 <div id="scrim" class="scrim" hidden></div>

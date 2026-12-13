@@ -149,12 +149,14 @@
   }
   // What the budget line shows. With a shared budget (a calibration series, a diagnostic budget) Core compares the
   // shared spend, which already includes this batch, so that one is the spend on the line and the two are never added.
+  // An offline replay pays nobody: Core marks every call of that mode simulated, but a replan after the batch finished
+  // has no calls left to mark, so the mode itself also says the amounts are the price table's, not money spent.
   function budgetLine(p) {
     const b = p.budget;
     const shared = b.sharedSpentUsd !== null;
     return { spent: shared ? b.sharedSpentUsd : b.spentUsd, batchSpent: b.spentUsd, shared, budget: b.budgetUsd, reserve: b.reserveUsd,
       hardCap: b.hardCapUsd, envelope: p.costEnvelopeUsd.total, envelopeStatus: p.costEnvelopeUsd.status, within: b.withinBudget,
-      simulated: p.callUpperBound.length > 0 && p.callUpperBound.every(r => r.simulated) };
+      simulated: p.mode === "offline_replay" || (p.callUpperBound.length > 0 && p.callUpperBound.every(r => r.simulated)) };
   }
 
   // ---------- progress ----------

@@ -3,7 +3,7 @@
 // index.html loads app/01 to app/12 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, clear, code, el, fetch, fig, ident, pip, render, roman, st, t, when, whenShort */
+/* global $, DEMO, clear, code, el, fetch, fig, ident, pip, render, roman, st, t, when, whenShort */
 /* exported WB_TOKEN, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
@@ -233,11 +233,11 @@ function renderWorkbenchLive() {
 function wbIntro() {
   const w = wbState(), h = w.helper && w.helper.hello;
   const sec = el("section", { class: "sec wb-intro", "aria-labelledby": "wb-title" });
-  const mode = w.helper ? (h ? t("wbModeHelper") : t("wbModeHelperWaiting")) : t("wbModeFile");
+  const mode = w.helper ? (h ? t("wbModeHelper") : t("wbModeHelperWaiting")) : t(DEMO ? "wbModeDemo" : "wbModeFile");
   sec.append(el("header", { class: "plate-head" }, el("div", { class: "title" }, el("h2", { id: "wb-title", text: t("wbTitle") }))));
   const core = h ? [h.cli ? null : t("wbNoCli"), h.plan ? null : t("wbNoPlan"), h.progress ? null : t("wbNoProgress")].filter(Boolean) : [];
   sec.append(ident([
-    [t("wbMode"), mode, "strong", w.helper ? t("wbModeHelperTip") : t("wbModeFileTip")],
+    [t("wbMode"), mode, "strong", w.helper ? t("wbModeHelperTip") : t(DEMO ? "wbModeDemoTip" : "wbModeFileTip")],
     h ? [t("wbCheckout"), h.root, "mono"] : null,
     h ? [t("wbCore"), core.length ? core.join(wbDot) : t("wbCoreOk"), core.length ? "warn-v" : null] : null,
     h ? ["Node", h.node, "mono"] : null,

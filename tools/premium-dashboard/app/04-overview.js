@@ -2,10 +2,32 @@
 // index.html loads app/01 to app/12 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DROPS, M, cardsOf, clear, code, el, isEval, kindLabel, kindOf, langShort, mark, openRun, pip, select,
-  setView, showTip, softCount, st, svg, t, usd, whenShort, whyText */
-/* exported h3, renderAttention, renderBoard, renderCompare, renderSpread, renderTrend, renderValue, spotText,
+/* global $, DROPS, M, WB_TOKEN, cardsOf, clear, code, el, isEval, kindLabel, kindOf, langShort, loadSample, mark, openRun, pip, select,
+  setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText */
+/* exported h3, renderAttention, renderBoard, renderCompare, renderSpread, renderStart, renderTrend, renderValue, spotText,
   tutorKeys, tutorRows */
+
+// ---------- Start: the ways in, when nothing is loaded ----------
+// The synthetic sample (where this copy of the page has one), a runs folder, and a run of one's own: the command that
+// starts the local helper, or the workbench itself when the helper already serves the page.
+const START_COMMAND = "npm run observatory";
+function renderStart() {
+  const box = $("start");
+  box.append(el("header", { class: "plate-head" }, el("div", { class: "title" },
+    el("h2", { id: "start-title", text: t("startTitle") }), el("p", { class: "lede", text: t("startNote") }))));
+  const sample = globalThis.PREMIUM_SAMPLE;
+  const ways = [
+    sample ? [t("startSampleK"), t("startSampleText", { runs: sample.records.length }), el("button", { type: "button", class: "btn-quiet start-btn", onclick: loadSample }, t("loadSample"))] : null,
+    [t("startFolderK"), t("startFolderText"), el("label", { class: "btn-primary", for: "pick-folder" }, t("openFolder"))],
+    WB_TOKEN
+      ? [t("startLocalK"), t("startLocalHelper"), el("button", { type: "button", class: "btn-quiet start-btn", onclick: () => setView("workbench") }, t("startGoWorkbench"))]
+      : [t("startLocalK"), t("startLocalText"), el("div", { class: "start-cmd" }, el("code", { class: "wb-cmd-v mono", "aria-label": t("startCmd"), text: START_COMMAND }),
+        el("button", { type: "button", class: "btn-quiet wb-copy", onclick: e => wbCopy(e.currentTarget, START_COMMAND) }, t("wbCopy")))],
+  ].filter(Boolean);
+  const romans = ["I", "II", "III"];
+  box.append(el("ol", { class: "start-ways" }, ways.map(([k, text, act], i) => el("li", { class: "start-way" },
+    el("span", { class: "start-no", "aria-hidden": "true", text: romans[i] }), el("h3", { text: k }), el("p", { text }), el("div", { class: "start-act" }, act)))));
+}
 
 // ---------- Overview: the plates ----------
 // Every conversation is drawn as one specimen. The head is the outcome. The stem grows one node per tutor turn,

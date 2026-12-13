@@ -5,13 +5,21 @@
 /* global CODES, T, closeDrawer, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare,
   renderInstruments, renderOps, renderProbes, renderQuota, renderQuotaAlert, renderRuns, renderSpread, renderTrend,
-  renderValue, spotText, takeInstrument, tutorKeys, tutorRows */
-/* exported cardsOf, colon, entriesToFiles, langShort, loadFiles, loadSample, mark, softCount, usdDiff, verdictMark,
+  renderStart, renderValue, spotText, takeInstrument, tutorKeys, tutorRows */
+/* exported DEMO, cardsOf, colon, entriesToFiles, langShort, loadDemo, loadFiles, loadSample, mark, softCount, usdDiff, verdictMark,
   when, whenShort, whoOf, whyText */
 
 const M = globalThis.PremiumDashboardModel;
 
 // ---------- state ----------
+// The website's copy of the page (demo-page.mjs) says so in a meta tag: it opens on a small synthetic sample loaded after
+// the first paint, is read-only like any page opened without the helper, and leaves out the quota view, which is about
+// one person's API balances.
+const DEMO = (() => { try { return !!document.querySelector('meta[name="observatory-mode"][content="demo"]'); } catch { return false; } })();
+const DEMO_SAMPLE_FILES = ["sample/demo-sample.js", "sample/instruments-sample.js", "sample/workbench-sample.js"];
+// Where the page's own files are: the folder above app/, taken from this script's address, so the sample loads the
+// same from a page served at another path (the website serves the Chinese copy under /zh-cn/ with the same files).
+const PAGE_BASE = (() => { try { return new URL("../", document.currentScript.src).href; } catch { return ""; } })();
 const VIEWS = ["workbench", "overview", "calibration", "probes", "compare", "runs", "checks", "instruments", "quota"];
 const st = {
   lang: detectLang(), dataset: null, source: null,
@@ -28,6 +36,8 @@ const st = {
   inst: null,
   // Workbench: the setup form, plans and progress streams read or asked for, and the local helper's state (app/11).
   wb: null,
+  // Website copy only: the sample scripts are still on their way (true), or one of them failed to load ("failed").
+  demoLoading: false,
 };
 function initialView() {
   try { const h = M.decodeViewState(location.hash).view; if (VIEWS.includes(h)) return h; } catch { /* no hash */ }
@@ -39,6 +49,8 @@ function initialHash() {
   try { return location.hash.includes("?") ? location.hash : null; } catch { return null; }
 }
 function detectLang() {
+  // On the website the address decides the language (/zh-cn/ is Chinese), as on every page of the site.
+  try { const route = document.documentElement.getAttribute("data-route-lang"); if (route === "zh" || route === "en") return route; } catch { /* no document */ }
   try { const saved = localStorage.getItem("premium-dashboard-lang"); if (saved === "zh" || saved === "en") return saved; } catch { /* storage unavailable */ }
   return /^zh/iu.test(navigator.language || "") ? "zh" : "en";
 }
@@ -119,6 +131,20 @@ function resetNav() {
   st.limit = 100; st.calibSel = null; st.callsOpen = null; st.probeSel = null; st.valueAxis = null; st.qAllChecks = false;
   st.cmpCell = null; st.cmpDrop = "all"; st.ccCell = null; st.ccDrop = "all";
 }
+// The website's copy fetches its sample after the page has drawn itself: the same scripts, added as script elements (the
+// page's policy allows its own scripts and nothing else), then the same loadSample as the button.
+function loadDemo() {
+  st.demoLoading = true;
+  render();
+  let left = DEMO_SAMPLE_FILES.length;
+  for (const src of DEMO_SAMPLE_FILES) {
+    const s = document.createElement("script");
+    s.src = PAGE_BASE ? new URL(src, PAGE_BASE).href : src;
+    s.onload = () => { if (--left === 0 && st.demoLoading === true) { st.demoLoading = false; if (st.dataset) render(); else loadSample(); } };
+    s.onerror = () => { st.demoLoading = "failed"; render(); };
+    document.body.append(s);
+  }
+}
 function loadSample() {
   const s = globalThis.PREMIUM_SAMPLE;
   if (!s) return;
@@ -142,7 +168,7 @@ function readQuota(ledgers, snapshots, receipts, asOf) {
 }
 function quotaView() {
   const Q = globalThis.PremiumQuota;
-  if (!Q || !st.dataset) return null;
+  if (!Q || !st.dataset || DEMO) return null;
   const qi = st.quota || readQuota([], [], null, Date.now());
   return Q.quotaOf({ ledger: qi.rows, snapshots: qi.snaps, receipts: qi.receipts || Q.quotaReceipts(st.dataset.runs), asOf: qi.asOf });
 }
@@ -260,20 +286,23 @@ function render() {
   $("load-sample").hidden = !globalThis.PREMIUM_SAMPLE;
   const d = st.dataset;
   const src = $("source");
-  if (!d) { src.textContent = t("sourceNone") + " " + t("localOnly"); }
+  if (!d) { src.textContent = st.demoLoading === true ? t("demoLoading") : t("sourceNone") + " " + t("localOnly"); }
   else {
     const vars = { runs: d.runs.length, batches: d.batches.length, name: st.source.name || "", f: st.source.folders || 1 };
     src.textContent = st.source.kind === "sample" ? t("sourceSample", vars) : t(vars.f > 1 ? "sourceFolders" : "sourceFolder", vars);
   }
   const banner = $("banner");
-  banner.hidden = !(d && st.source.kind === "sample");
-  banner.textContent = t("sampleBanner") + (d && st.pendingHash && st.source.kind === "sample" ? " " + t("linkWaiting") : "");
+  const fromSample = !!d && st.source.kind === "sample";
+  banner.hidden = !(fromSample || (d && DEMO));
+  banner.textContent = (fromSample ? t("sampleBanner") : "") + (DEMO ? (fromSample ? " · " : "") + (fromSample ? t("demoPrivate") : t("localOnly")) : "")
+    + (fromSample && st.pendingHash ? " " + t("linkWaiting") : "");
   renderWarnings();
   const hasCalib = !!d && M.calibrationBatches(d).length > 0, hasProbes = !!d && M.probeBatches(d).length > 0;
   if (st.view === "calibration" && d && !hasCalib) st.view = "overview";
   if (st.view === "probes" && d && !hasProbes) st.view = "overview";
   if (st.view === "instruments" && d && !(st.inst && st.inst.order.length)) st.view = "overview";
   if (st.view === "workbench" && !workbenchAvailable()) st.view = "overview";
+  if (st.view === "quota" && DEMO) st.view = "overview";
   const cv = st.view === "calibration", pv = st.view === "probes";
   const vs = d ? views() : [];
   // Compare holds two comparisons: tutor setups, and calibration or probe batches. One that has nothing to compare
@@ -284,14 +313,18 @@ function render() {
     compare: st.view === "compare" && (tutorCmp || !calibCmp), "calib-compare": st.view === "compare" && calibCmp, attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks", calib: cv,
     "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv,
     "quota-now": st.view === "quota", "quota-where": st.view === "quota", "quota-check": st.view === "quota", instruments: st.view === "instruments",
-    workbench: st.view === "workbench" };
+    workbench: st.view === "workbench", start: !d && st.view !== "workbench" && st.demoLoading !== true };
+  // With nothing loaded, only the workbench or the ways in can show.
+  if (!d) for (const k of Object.keys(show)) if (k !== "workbench" && k !== "start") show[k] = false;
   for (const id of Object.keys(show)) { clear($(id)); $(id).hidden = !show[id]; }
-  document.querySelector(".sheet").hidden = !d && !show.workbench;
+  if (show.start) src.textContent = t("localOnly");
+  document.querySelector(".sheet").hidden = !d && !show.workbench && !show.start;
   renderViews(vs);
   renderQuotaAlert();
   const filters = clear($("filters"));
   filters.hidden = !(d && st.showFilters && !show.workbench);
   if (show.workbench) renderWorkbench();
+  if (show.start) renderStart();
   if (!d) return;
   if (st.showFilters && !show.workbench) filters.append(renderFilters());
   if (show.board) {
@@ -491,7 +524,7 @@ function renderViews(vs) {
   const calib = M.calibrationBatches(st.dataset).length, probes = M.probeBatches(st.dataset).length;
   const views = [["overview", t("viewOverview"), null], calib ? ["calibration", t("viewCalibration"), null] : null, probes ? ["probes", t("viewProbes"), null] : null,
     ["compare", t("viewCompare"), null], ["runs", t("viewRuns"), vs.length], ["checks", t("viewChecks"), null],
-    st.inst && st.inst.order.length ? ["instruments", t("viewInstruments"), st.inst.order.length] : null, ["quota", t("viewQuota"), null]].filter(Boolean);
+    st.inst && st.inst.order.length ? ["instruments", t("viewInstruments"), st.inst.order.length] : null, DEMO ? null : ["quota", t("viewQuota"), null]].filter(Boolean);
   if (wb) nav.append(wbTab());
   for (const [id, label, n] of views) nav.append(el("button", { type: "button", class: "view-tab", "aria-current": st.view === id ? "page" : null, onclick: () => setView(id) },
     label, n != null ? el("span", { class: "count", text: String(n) }) : null));
