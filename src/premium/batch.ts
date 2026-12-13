@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { workbench } from "./progress.js";
 import { hash, type Asset } from "./cards.js";
 import { batchCache } from "./cache-summary.js";
 import type { Phase, Probe, ProbeGate } from "./plan.js";
@@ -262,7 +263,33 @@ export function nextJob(logical: Job, get: (id: string) => RunRecord | null,
   return { ...logical, runId: currentId, ...(restartOf ? { restartOf } : {}) };
 }
 
+// 计数由已提交的逻辑位置重建，旧的预算中断记录只贡献费用。
+function progressSnapshot(store: Store, e: Execution) {
+  const batch = store.getBatch(e.config.batchId)!;
+  const records = store.records(e.config.batchId);
+  const byId = new Map(records.map(r => [r.runId, r]));
+  let jobsDone = 0;
+  for (const logical of jobs(e)) {
+    const next = nextJob(logical, key => byId.get(key) ?? null, e.mode,
+      r => r.runId === e.recoverTransportRunId && recoverable(store, e.config.batchId, r));
+    if (!next) jobsDone++;
+  }
+  const { spentUsd } = totals(records);
+  return { jobsDone, spentUsd, ...(batch.diagnosticBudgetId || batch.calibrationSeries ?
+    { sharedSpentUsd: sharedSpend(store, batch, spentUsd) } : {}) };
+}
+
 export function runBatch(store: Store, e: Execution) {
+  return executeBatch(store, e, false).batch;
+}
+
+export function runWorkbench(store: Store, e: Execution) {
+  if (e.mode === "live_evaluation") invalid("workbench.command");
+  id(e.config.batchId, "batch");
+  return executeBatch(store, e, true);
+}
+
+function executeBatch(store: Store, e: Execution, observe: boolean) {
   const c = e.config, prepared = batchSpec(e), { spec } = prepared;
   const recoveryId = e.recoverTransportRunId;
   const now = e.now ?? (() => new Date().toISOString());
@@ -281,31 +308,51 @@ export function runBatch(store: Store, e: Execution) {
       updateBudget(store, store.getBatch(c.batchId)!, e);
     }
   });
+  const progress = observe ? workbench(store.root, c.batchId, spec.planned, () => progressSnapshot(store, e)) : undefined;
+  progress?.emit({ event: "batch_start" });
+  let operatorStopped = false;
   for (const logical of jobs(e)) {
-      const stop = store.transaction(() => {
-        const batch = store.getBatch(c.batchId)!;
-        if (["budget_stop", "actual_over_budget", "unknown_cost", "model_version_drift", "output_limit_exceeded"].includes(String(batch.status))) return true;
-        if (batch.status === "provider_error" && !recoveryId) return true;
-        const job = nextJob(logical, id => store.get(id), e.mode,
-          r => r.runId === recoveryId && recoverable(store, c.batchId, r));
-        if (!job) return false;
-        if (batch.status === "provider_error" && (!recoveryId || job.restartOf !== recoveryId)) return true;
-        const spent = sharedSpend(store, batch, totals(store.records(c.batchId)).spentUsd);
-        const stop = budgetStop(c, spent);
-        if (stop) { refresh(store, c.batchId, stop); return true; }
-        const session = new Session(e.provider(job), c.prices, dollars(c.budgetUsd - spent!)!, c.reserveUsd, c.maxOfflineAttempts);
-        if (e.mode) store.liveGuard(c.batchId, job.runId);
-        const r = runJob(c, job, session, e.gitCommit, now(), e.judgePrompts?.[job.lang]);
-        store.insert(r);
-        const stopped = r.attempts.at(-1)?.reason === "budget_stop" || r.scorings.some(s => s.perJudge.some(j => j.error === "budget_stop"));
-        const status = refresh(store, c.batchId, stopped ? "budget_stop" : null);
-        return stopped || ["model_version_drift", "output_limit_exceeded", "provider_error", "actual_over_budget", "unknown_cost"].includes(status);
-      });
-      if (stop) break;
-    }
+    const result = store.transaction(() => {
+      const batch = store.getBatch(c.batchId)!;
+      if (["budget_stop", "actual_over_budget", "unknown_cost", "model_version_drift", "output_limit_exceeded"].includes(String(batch.status))) return true;
+      if (batch.status === "provider_error" && !recoveryId) return true;
+      const job = nextJob(logical, id => store.get(id), e.mode,
+        r => r.runId === recoveryId && recoverable(store, c.batchId, r));
+      if (!job) return false;
+      if (batch.status === "provider_error" && (!recoveryId || job.restartOf !== recoveryId)) return true;
+      const spent = sharedSpend(store, batch, totals(store.records(c.batchId)).spentUsd);
+      const stop = budgetStop(c, spent);
+      if (stop) { refresh(store, c.batchId, stop); return true; }
+      // 获取事务并处理已有停止条件后，再检查本次派发。进入 job 后不再轮询。
+      if (progress?.stopRequested()) {
+        operatorStopped = batch.status !== "provider_error";
+        return true;
+      }
+      const session = new Session(e.provider(job), c.prices, dollars(c.budgetUsd - spent!)!, c.reserveUsd, c.maxOfflineAttempts);
+      if (e.mode) store.liveGuard(c.batchId, job.runId);
+      const ids = { logicalRunId: logical.runId, runId: job.runId, ...(job.restartOf ? { restartOf: job.restartOf } : {}) };
+      progress?.emit({ event: "job_start", ...ids });
+      const r = runJob(c, job, session, e.gitCommit, now(), e.judgePrompts?.[job.lang]);
+      store.insert(r);
+      const stopped = r.attempts.at(-1)?.reason === "budget_stop" || r.scorings.some(s => s.perJudge.some(j => j.error === "budget_stop"));
+      const status = refresh(store, c.batchId, stopped ? "budget_stop" : null);
+      const halt = stopped || ["model_version_drift", "output_limit_exceeded", "provider_error", "actual_over_budget", "unknown_cost"].includes(status);
+      return { halt, ids, status: r.status };
+    });
+    // transaction 返回后 COMMIT 已成功，回滚和抛错路径均没有 job_end。
+    if (typeof result === "object") {
+      progress?.emit({ event: "job_end", ...result.ids, status: result.status });
+      if (result.halt) break;
+    } else if (result) break;
+  }
   if (e.mode) store.transaction(() => store.liveGuard(c.batchId));
   store.export();
-  return store.getBatch(c.batchId)!;
+  const batch = store.getBatch(c.batchId)!;
+  if (progress) {
+    if (!operatorStopped && batch.status === "complete") progress.emit({ event: "batch_end", status: "complete" });
+    else progress.emit({ event: "batch_stop", reason: operatorStopped ? "operator_stop" : batch.status });
+  }
+  return { batch, operatorStopped };
 }
 export function reconcile(store: Store, batchId: string, provider: string, actualUsd: number, reason: string) {
   store.transaction(() => {

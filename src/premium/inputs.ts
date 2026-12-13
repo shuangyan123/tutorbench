@@ -13,7 +13,7 @@ import { choices, id, invalid } from "./schema.js";
 export function parsePremium(args: string[], planning = false) {
   return parseArgs({ args, tokens: true, options: {
     ...(planning ? { target: { type: "string" as const } } : {}),
-    live: { type: "boolean" }, resume: { type: "boolean" }, gold: { type: "string" }, preregistration: { type: "string" }, freeze: { type: "string" },
+    workbench: { type: "boolean" }, live: { type: "boolean" }, resume: { type: "boolean" }, gold: { type: "string" }, preregistration: { type: "string" }, freeze: { type: "string" },
     "p1-evidence": { type: "string" }, "p1-authorization": { type: "string" }, "p1-recovery": { type: "string" },
     "p1-r1": { type: "boolean" }, "p1-ft": { type: "boolean" }, "mock-ballots": { type: "string" },
     "student-tape": { type: "string" }, calibration: { type: "string" }, phase: { type: "string" }, "probe-id": { type: "string", multiple: true }, probes: { type: "string" }, recover: { type: "string" },

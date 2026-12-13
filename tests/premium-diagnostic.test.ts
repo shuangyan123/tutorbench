@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { runBatch } from "../src/premium/batch.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { isPremiumProgressEvent } from "../src/premium/progress.js";
+import { runBatch, runWorkbench } from "../src/premium/batch.js";
 import { hash } from "../src/premium/cards.js";
 import { callReservation, dollars, priceSchema, readStudentInference, Session, type Reply, type Request } from "../src/premium/provider.js";
 import { studentRequestOptions } from "../src/premium/student.js";
@@ -95,6 +98,18 @@ test("diagnostic output is isolated in both directions; its budget cannot be top
   assert.equal(stopped.diagnosticKind, "runs");
   assert.equal(stopped.diagnosticSpentUsd, .24);
   assert.equal(stopped.calibrationSeries, undefined);
+  assert.equal(studentDispatches, 0);
+
+  const observed = storage(t);
+  runWorkbench(observed.store, first);
+  runWorkbench(observed.store, second);
+  const lines = readFileSync(join(observed.root,"progress","dev-runs.jsonl"),"utf8").trim().split("\n").map(s => JSON.parse(s));
+  assert.ok(lines.every(isPremiumProgressEvent));
+  assert.deepEqual(lines.map(r => r.event),["batch_start","job_start","job_end","batch_stop"]);
+  assert.ok(lines.every(r => r.sharedSpentUsd === .24 && r.spentUsd === 0 && r.jobsDone === 0));
+  const terminal = lines.at(-1);
+  assert.equal(terminal?.event,"batch_stop");
+  assert.equal(terminal.reason,"budget_stop");
   assert.equal(studentDispatches, 0);
 });
 
