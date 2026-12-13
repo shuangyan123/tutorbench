@@ -17,6 +17,9 @@ const M = globalThis.PremiumDashboardModel;
 // one person's API balances.
 const DEMO = (() => { try { return !!document.querySelector('meta[name="observatory-mode"][content="demo"]'); } catch { return false; } })();
 const DEMO_SAMPLE_FILES = ["sample/demo-sample.js", "sample/instruments-sample.js", "sample/workbench-sample.js"];
+// Where the page's own files are: the folder above app/, taken from this script's address, so the sample loads the
+// same from a page served at another path (the website serves the Chinese copy under /zh-cn/ with the same files).
+const PAGE_BASE = (() => { try { return new URL("../", document.currentScript.src).href; } catch { return ""; } })();
 const VIEWS = ["workbench", "overview", "calibration", "probes", "compare", "runs", "checks", "instruments", "quota"];
 const st = {
   lang: detectLang(), dataset: null, source: null,
@@ -46,6 +49,8 @@ function initialHash() {
   try { return location.hash.includes("?") ? location.hash : null; } catch { return null; }
 }
 function detectLang() {
+  // On the website the address decides the language (/zh-cn/ is Chinese), as on every page of the site.
+  try { const route = document.documentElement.getAttribute("data-route-lang"); if (route === "zh" || route === "en") return route; } catch { /* no document */ }
   try { const saved = localStorage.getItem("premium-dashboard-lang"); if (saved === "zh" || saved === "en") return saved; } catch { /* storage unavailable */ }
   return /^zh/iu.test(navigator.language || "") ? "zh" : "en";
 }
@@ -134,7 +139,7 @@ function loadDemo() {
   let left = DEMO_SAMPLE_FILES.length;
   for (const src of DEMO_SAMPLE_FILES) {
     const s = document.createElement("script");
-    s.src = src;
+    s.src = PAGE_BASE ? new URL(src, PAGE_BASE).href : src;
     s.onload = () => { if (--left === 0 && st.demoLoading === true) { st.demoLoading = false; if (st.dataset) render(); else loadSample(); } };
     s.onerror = () => { st.demoLoading = "failed"; render(); };
     document.body.append(s);
