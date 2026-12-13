@@ -52,9 +52,12 @@ test("plan, run, stop between jobs, withdraw, resume and plan again, through the
   const url = await wb.listen();
   t.after(() => wb.close());
   const port = Number(new URL(url).port);
+  // A fresh connection per call (agent: false). On Windows the PowerShell steps run through spawnSync, which holds this
+  // process (and the helper inside it) for longer than the server's 5 s keep-alive; a pooled socket reused right after
+  // that was reset (ECONNRESET), seen on a real Windows PC though not on the CI runner.
   const call = (method, path, body) => new Promise((done, fail) => {
     const headers = { "x-observatory-token": wb.token, host: "127.0.0.1:" + port, origin: "http://127.0.0.1:" + port, "content-type": "application/json" };
-    const r = request({ host: "127.0.0.1", port, path, method, headers }, res => {
+    const r = request({ host: "127.0.0.1", port, path, method, headers, agent: false }, res => {
       let text = ""; res.setEncoding("utf8"); res.on("data", d => { text += d; });
       res.on("end", () => { try { done({ status: res.statusCode, v: JSON.parse(text) }); } catch (e) { fail(e); } });
     });
