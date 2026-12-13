@@ -267,6 +267,7 @@ The **Other evaluations** view appears when the opened folder holds any of three
 | File | Written by | Unit |
 | --- | --- | --- |
 | TutorEval run result (`schemaVersion` 1) | `tutorbench health --output` (as `evaluation.json`), the SDK's `runTutorEval` | one case run, judged rubric by rubric |
+| TutorEval corpus result (`schemaVersion` 1, `corpusId`) | `tutorbench evaluate --corpus` | as a TutorEval run result: the result under `evaluation` is read as one, and the corpus it was replayed from (id, version, coverage, cases selected, responses, cases missing, as the file states them) is named on its plate |
 | Tutor Health report (`schemaVersion` 2) | `tutorbench health --output` (as `health-report.json`), `runTutorHealthEvaluation` | a 0–100 score per dimension, plus findings |
 | P1 judge-calibration audit | `python tools/pq01/score_judges_ft.py audit …`, saved to a file | a judge position (one transcript seen by one judge seat) |
 
@@ -277,7 +278,7 @@ The three units differ, so the view never adds, averages or ranks across them, a
 - *A TutorEval plate*: the overall score (none while any case run has an error, the runner's rule), passed / failed / errors, and the critical-failure and answer-leakage rates. Then one row per case run and one column per category (correctness, diagnosis, guidance, adaptation, actionability): each rubric is a mark in its category's column (● pass, ◐ partial, ✕ fail, dashed ○ error), then the case's critical failures and its result. A case run's result is its `status`. Its raw `qualityGate` stays readable in the hover, and for each case run with an error a note under the table gives the score (none), `passed`, the raw gate and what the gate means there: a PASS records no gate-blocking failure, which does not show that the case passed. The category scores close the plate.
 - *A P1 audit plate*: the status in words, the verdict and P2 eligibility as the audit states them, and the note that an audit cannot establish P2 eligibility. One tick per planned judge position (with response evidence, attempted without it, not attempted), transcripts and complete panels, valid ballots per seat, how ballots arrived (valid as sent, syntax recovered, content repaired, transport recoveries), the ledger occupancy as the audit's own decimal string, and the observed metrics J1–J8 as count over observed denominator. No threshold is drawn: thresholds apply only to a formal score.
 
-A file with the right kind but a broken shape is named under the loading problems and not drawn; counts a file states that differ from its own detail are reported, not corrected. A P1 audit saved by Windows PowerShell 5.1 (`>` writes UTF-16) reads as well as a UTF-8 one. Every other `.json` file the folder holds is read only to see whether it is one of the three.
+A file with the right kind but a broken shape is named under the loading problems and not drawn (inside a corpus result, the broken field is named under `evaluation.`); counts a file states that differ from its own detail are reported, not corrected. A P1 audit saved by Windows PowerShell 5.1 (`>` writes UTF-16) reads as well as a UTF-8 one. Every other `.json` file the folder holds is read only to see whether it is one of the three. A folder in which no file at all could be read says so under the loading problems, file by file (`nothing_read`), instead of opening as an empty sheet.
 
 ## The run drawer
 
@@ -394,6 +395,7 @@ The page reports instead of trusting:
 - a file that looks like a content review, gate output or probe file but is not one; two different reviews for one batch; a review whose batch is missing; a decision for a run outside the batch or for an item the report does not list
 - a gate or final output that names a batch that is not loaded, gives a machine verdict other than the report's, or includes a diagnostic batch
 - inference settings that differ between a batch, its records and their student calls (`inference_mismatch`), and runner usage totals (`inferenceUsage` on a record, batch or report) that do not match the calls, summed all-or-nothing as the runner does (`inference_usage_differs`)
+- a batch file that says it ran conversations while none of its records is in the folder (`batch_records_absent`), as in a copy of a shared ledger that kept only the newest batch's records. Its totals are then not compared with nothing, and its plates say that the folder holds no records of the batch instead of reading the gap as missing settings or an older record schema
 - for a probe record, the page also shows (it does not warn) whether its prefix is the same in every run, matches its hash and matches the probe file
 
 ## Files

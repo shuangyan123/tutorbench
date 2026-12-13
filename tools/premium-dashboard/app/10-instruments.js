@@ -239,6 +239,10 @@ function findingsList(x, evalPlateNo) {
 }
 
 // ---------- TutorEval ----------
+// The corpus a TutorEval result was replayed from (`tutorbench evaluate --corpus`), with its counts as the file states them.
+const corpusText = c => [c.id + (c.version ? "@" + c.version : ""), c.coverage ? ({ full: t("corpusCov_full"), partial: t("corpusCov_partial") }[c.coverage] ?? c.coverage) : null,
+  c.selected != null ? t("eCorpusSelected", { n: c.selected }) : null, c.available != null ? t("eCorpusResponses", { n: c.available }) : null,
+  c.missing != null ? t("eCorpusMissing", { n: c.missing }) : null].filter(Boolean).join(dot);
 function evalPlate(x, n, nums) {
   const sec = el("section", { class: "sec inst-plate", id: plateIdOf(n), "aria-labelledby": plateIdOf(n) + "-title" });
   const report = st.inst.order.find(h => h.kind === "tutor-health" && h.evaluation === x);
@@ -247,6 +251,7 @@ function evalPlate(x, n, nums) {
   sec.append(ident([
     [t("instRun"), x.runId, "mono"],
     [t("eDataset"), x.dataset.id ? x.dataset.id + "@" + x.dataset.version : null, "mono"],
+    x.corpus ? [t("eCorpus"), corpusText(x.corpus), "mono"] : null,
     [t("eJudge"), judge, "mono"],
     [t("hEvaluator"), x.evaluatorVersion, "mono"],
     [t("eRunsPerK"), String(x.runsPerCase)],

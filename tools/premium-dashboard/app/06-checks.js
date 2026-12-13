@@ -134,7 +134,7 @@ function batchCalls(raw, open) {
     el("td", { class: "num", text: pct1(m.hitRate) }),
     el("td", { class: "num small", "data-tip": t("batchCacheTip"), text: !m.batch ? "—" : m.batch.hitRate != null ? pct1(m.batch.hitRate) : t("unknownWhole") })));
   const cacheBlock = el("div", { class: "block" }, el("h4", { text: t("cacheTitle") }),
-    !cache.recorded ? el("p", { class: "small muted", text: t("cacheNotRecorded") }) :
+    !recs.length ? el("p", { class: "small muted", text: t("noBatchRecords") }) : !cache.recorded ? el("p", { class: "small muted", text: t("cacheNotRecorded") }) :
       smallTable([t("model"), { text: t("observed"), num: true }, { text: t("hitTokens"), num: true }, { text: t("missTokens"), num: true }, { text: t("hitRateObserved"), num: true }, { text: t("batchSummary"), num: true }], cRows),
     scripted.length ? el("p", { class: "small faint", text: t("scriptedNoInput", { m: scripted.map(m => m.model).join(", ") }) }) : null);
 

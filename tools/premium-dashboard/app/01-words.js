@@ -207,7 +207,7 @@ Object.assign(T.zh, {
   sKeyDash: "虚线叶", sKeyDashIs: "软性偏差", sKeySeed: "根旁的点", sKeySeedIs: "作废的尝试", sHeadPass: "通过", sHeadFail: "未通过", sHeadNone: "未检查",
   plateRewrites: "被退回的回复：哪一条消息，哪条规则",
   family_format: "格式", family_protocol: "协议", family_state: "状态", family_other: "其他", msgCol: "第 {n} 条", totalCol: "合计", ruleCol: "规则",
-  noRejects: "没有被退回的回复。", rejectsSuperseded: "被替代的记录里另有 {n} 次退回，没算进来。",
+  noRejects: "没有被退回的回复。", noBatchRecords: "打开的文件夹里没有这一批的记录。", rejectsSuperseded: "被替代的记录里另有 {n} 次退回，没算进来。",
   plateDeviations: "检查器记的偏差：哪一组，哪一条消息",
   wholeRun: "整段", noDeviations: "检查器没有记任何偏差。", devNeedReport: "要有校准报告才有这张图版。", hardShort: "硬", softShort: "软", groupCol: "组",
   selTitle: "{what} · {n} 段", selClear: "收起", hard: "硬性", soft: "软性",
@@ -257,7 +257,7 @@ Object.assign(T.en, {
   sKeyDash: "Dashed leaf", sKeyDashIs: "a soft deviation", sKeySeed: "Root dots", sKeySeedIs: "discarded attempts", sHeadPass: "pass", sHeadFail: "fail", sHeadNone: "not checked",
   plateRewrites: "Replies sent back: which message, which rule",
   family_format: "Format", family_protocol: "Protocol", family_state: "State", family_other: "Other", msgCol: "msg {n}", totalCol: "Total", ruleCol: "Rule",
-  noRejects: "No reply was sent back.", rejectsSuperseded: "Superseded records hold {n} more, not counted here.",
+  noRejects: "No reply was sent back.", noBatchRecords: "The opened folder holds no records of this batch.", rejectsSuperseded: "Superseded records hold {n} more, not counted here.",
   plateDeviations: "What the checker found: which group, which message",
   wholeRun: "Whole run", noDeviations: "The checker found no deviation.", devNeedReport: "This plate needs the calibration report.", hardShort: "hard", softShort: "soft", groupCol: "Group",
   selTitle: "{what} · {n} runs", selClear: "Close", hard: "hard", soft: "soft",
@@ -399,7 +399,7 @@ Object.assign(T.zh, {
   infName: "推理 {n}", infOnUnknown: "推理开 · 档位未知", infUnrecorded: "推理配置未记录", infMixed: "推理配置不统一",
   infMax: "输出上限 {n}", infTemp: "temperature {v}", infTempNotSent: "temperature 未发送", infTempUnrecorded: "temperature 未记录",
   infSource_inference: "新写法 studentInference", infSource_params: "旧写法 thinking + params", infSource_none: "没有写",
-  id_student: "模拟学生", id_returned: "返回", id_fingerprint: "指纹", id_inference: "推理配置", id_runner: "Runner", id_checker: "检查器", id_card: "卡片", id_protocol: "协议", id_probeSet: "探针集",
+  id_student: "模拟学生", id_records: "记录", id_returned: "返回", id_fingerprint: "指纹", id_inference: "推理配置", id_runner: "Runner", id_checker: "检查器", id_card: "卡片", id_protocol: "协议", id_probeSet: "探针集",
   idOpenCompare: "和另一个批次对照 →",
   notMeasured: "未测", coverage: "{k}/{n} 次调用有数", notRecordedShort: "未记录",
   plateUsage: "模拟学生用量：Token、费用、延迟",
@@ -436,7 +436,7 @@ Object.assign(T.en, {
   infName: "reasoning {n}", infOnUnknown: "reasoning on · effort unknown", infUnrecorded: "inference not recorded", infMixed: "mixed inference settings",
   infMax: "max output {n}", infTemp: "temperature {v}", infTempNotSent: "temperature not sent", infTempUnrecorded: "temperature not recorded",
   infSource_inference: "studentInference", infSource_params: "older thinking + params", infSource_none: "not written",
-  id_student: "Simulated student", id_returned: "returned", id_fingerprint: "fingerprint", id_inference: "Inference", id_runner: "Runner", id_checker: "Checker", id_card: "Card", id_protocol: "Protocol", id_probeSet: "Probe set",
+  id_student: "Simulated student", id_records: "Records", id_returned: "returned", id_fingerprint: "fingerprint", id_inference: "Inference", id_runner: "Runner", id_checker: "Checker", id_card: "Card", id_protocol: "Protocol", id_probeSet: "Probe set",
   idOpenCompare: "Compare with another batch →",
   notMeasured: "not measured", coverage: "{k} of {n} calls carry it", notRecordedShort: "not recorded",
   plateUsage: "Simulated student usage: tokens, cost, latency",
@@ -469,11 +469,11 @@ Object.assign(T.en, {
 });
 Object.assign(CODES.zh, {
   inference_mismatch: "批次、记录和调用写的推理配置不一致（照原样显示，没有替它改）",
-  inference_usage_differs: "Runner 写的用量合计和逐次调用对不上（两边都显示）",
+  inference_usage_differs: "Runner 写的用量合计和逐次调用对不上（两边都显示）", batch_records_absent: "批次文件说已经跑过对话，文件夹里却没有它的记录（合计没法核对）", nothing_read: "这些文件都不是本页能读的格式，没有读",
 });
 Object.assign(CODES.en, {
   inference_mismatch: "the batch, record and calls give different inference settings (shown as written, nothing corrected)",
-  inference_usage_differs: "the runner's usage totals differ from its calls (both are shown)",
+  inference_usage_differs: "the runner's usage totals differ from its calls (both are shown)", batch_records_absent: "a batch file says it ran conversations, but none of its records are in the folder (its totals cannot be checked)", nothing_read: "none of these files is in a format this page reads, so none was read",
 });
 
 // Links, agreement and the regression filter.
@@ -656,7 +656,7 @@ Object.assign(T.zh, {
   cat_correctness: "正确性", cat_diagnosis: "诊断能力", cat_guidance: "引导能力", cat_adaptation: "适应能力", cat_actionability: "可执行性",
   eColCase: "案例", eColCrit: "严重", eColStatus: "结果", eCatScores: "类别分",
   rr_PASS: "通过", rr_PARTIAL: "部分", rr_FAIL: "未过", rr_ERROR: "错误", cs_passed: "通过", cs_failed: "失败", cs_error: "错误",
-  eWeight: "权重 {w}", eCriticalRubric: "关键", eGateTip: "案例闸门 {g}", eKeyCrit: "严重失败", eJudge: "评审", eDataset: "数据集", eRunsPerK: "每案例运行",
+  eWeight: "权重 {w}", eCriticalRubric: "关键", eGateTip: "案例闸门 {g}", eKeyCrit: "严重失败", eJudge: "评审", eDataset: "数据集", eCorpus: "语料回放", corpusCov_full: "完整", corpusCov_partial: "部分", eCorpusSelected: "选了 {n} 个案例", eCorpusResponses: "{n} 条回复", eCorpusMissing: "缺 {n} 个", eRunsPerK: "每案例运行",
   eStarted: "开始", eHealth: "Health 报告",
   "p1s_BATCH_INCOMPLETE": "批次未完成", "p1s_METRICS_PASSED": "指标达标", "p1s_METRICS_FAILED": "指标未达标",
   "p1s_EVIDENCE_INTEGRITY_FAILED": "证据完整性未过", "p1s_AUTHORIZATION_OR_CONTRACT_FAILED": "授权或契约未过",
@@ -701,7 +701,7 @@ Object.assign(T.en, {
   cat_correctness: "correctness", cat_diagnosis: "diagnosis", cat_guidance: "guidance", cat_adaptation: "adaptation", cat_actionability: "actionability",
   eColCase: "Case", eColCrit: "Critical", eColStatus: "Result", eCatScores: "Category score",
   rr_PASS: "pass", rr_PARTIAL: "partial", rr_FAIL: "fail", rr_ERROR: "error", cs_passed: "passed", cs_failed: "failed", cs_error: "error",
-  eWeight: "weight {w}", eCriticalRubric: "critical", eGateTip: "case gate {g}", eKeyCrit: "critical failure", eJudge: "judge", eDataset: "dataset", eRunsPerK: "runs per case",
+  eWeight: "weight {w}", eCriticalRubric: "critical", eGateTip: "case gate {g}", eKeyCrit: "critical failure", eJudge: "judge", eDataset: "dataset", eCorpus: "corpus replay", corpusCov_full: "full", corpusCov_partial: "partial", eCorpusSelected: "{n} cases selected", eCorpusResponses: "{n} responses", eCorpusMissing: "{n} missing", eRunsPerK: "runs per case",
   eStarted: "started", eHealth: "Health report",
   "p1s_BATCH_INCOMPLETE": "Batch incomplete", "p1s_METRICS_PASSED": "Metrics met", "p1s_METRICS_FAILED": "Metrics not met",
   "p1s_EVIDENCE_INTEGRITY_FAILED": "Evidence integrity failed", "p1s_AUTHORIZATION_OR_CONTRACT_FAILED": "Authorization or contract failed",

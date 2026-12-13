@@ -5,6 +5,8 @@
 //     plus findings.
 //   P1 judge-calibration audit: what tools/pq01/score_judges_ft.py audit prints. Unit: a judge position (a transcript
 //     seen by one judge seat) and its ballot.
+//   A corpus result (`tutorbench evaluate --corpus`, schemaVersion 1) holds a TutorEval run result under `evaluation`.
+//     That result is read as a TutorEval result, and the corpus it was replayed from is named beside it.
 // Each file is read as it is and shown on its own plate. Nothing here scores, rescores or adds numbers across files:
 // every number on a plate is one the file already holds, and the three units are never pooled. A file that does not
 // have the shape its contract promises is reported, not repaired. Nothing here goes on the network.
@@ -51,6 +53,7 @@
     if (v.schemaVersion === 1 && isStr(v.runId) && Array.isArray(v.caseResults) && isObj(v.categoryScores) && isObj(v.tutor)) return "tutor-eval";
     if (v.schemaVersion === 2 && isObj(v.sourceEvaluation) && isObj(v.dimensionScores) && Array.isArray(v.findings) && has(v, "releaseGate")) return "tutor-health";
     if (P1_STATUSES.includes(v.status) && has(v, "plannedPositions") && has(v, "observedMetrics") && has(v, "p2Eligible")) return "p1-audit";
+    if (v.schemaVersion === 1 && isStr(v.corpusId) && isObj(v.evaluation) && kindOf(v.evaluation) === "tutor-eval") return "tutor-eval-corpus";
     return null;
   }
 
@@ -119,6 +122,16 @@
       rates: { critical: isNum(v.criticalFailureRate) ? v.criticalFailureRate : null, leakage: isNum(v.answerLeakageRate) ? v.answerLeakageRate : null },
       cases, warnings,
     };
+  }
+
+  // A corpus result: the TutorEval result inside it, unchanged, and the corpus's own counts as the file states them.
+  function readCorpusResult(v) {
+    let item;
+    try { item = readTutorEval(v.evaluation); } catch (e) { throw e instanceof Invalid ? new Invalid("evaluation." + e.message) : e; }
+    const int = k => (isInt(v[k]) ? v[k] : null);
+    item.corpus = { id: v.corpusId, version: isStr(v.corpusVersion) ? v.corpusVersion : null, coverage: isStr(v.coverage) ? v.coverage : null,
+      selected: int("selectedCaseCount"), available: int("availableResponseCount"), missing: int("missingCaseCount") };
+    return item;
   }
 
   // ---------- Tutor Health ----------
@@ -227,7 +240,8 @@
     const kind = kindOf(value);
     if (!kind) return null;
     try {
-      const item = kind === "tutor-eval" ? readTutorEval(value) : kind === "tutor-health" ? readHealthReport(value) : readP1Audit(value);
+      const item = kind === "tutor-eval" ? readTutorEval(value) : kind === "tutor-eval-corpus" ? readCorpusResult(value)
+        : kind === "tutor-health" ? readHealthReport(value) : readP1Audit(value);
       item.path = path || null;
       return { item };
     } catch (e) {

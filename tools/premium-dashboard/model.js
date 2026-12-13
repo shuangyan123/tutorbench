@@ -243,11 +243,17 @@
       const diff = r.inferenceUsage ? usageDiffers(r.inferenceUsage, [r]) : [];
       if (diff.length) warnings.push({ code: "inference_usage_differs", detail: r.runId + " " + diff.join(",") });
     }
+    // A batch file can come without its records (a copy of a shared ledger that kept only the newest batch's records). Its
+    // totals are then not compared with nothing: a batch that says it ran conversations is named once, and what it wrote
+    // is still shown as written.
     for (const b of batches.values()) {
-      const diff = b.inferenceUsage ? usageDiffers(b.inferenceUsage, list.filter(r => r.batchId === b.batchId)) : [];
+      const own = list.filter(r => r.batchId === b.batchId);
+      if (!own.length) { if (batchInfo(b).done > 0) warnings.push({ code: "batch_records_absent", detail: b.batchId }); continue; }
+      const diff = b.inferenceUsage ? usageDiffers(b.inferenceUsage, own) : [];
       if (diff.length) warnings.push({ code: "inference_usage_differs", detail: b.batchId + " " + diff.join(",") });
     }
     for (const rep of reports.values()) {
+      if (!list.some(r => r.batchId === rep.batchId)) continue;
       const diff = rep.inferenceUsage ? usageDiffers(rep.inferenceUsage, list.filter(r => r.batchId === rep.batchId)) : [];
       if (diff.length) warnings.push({ code: "inference_usage_differs", detail: "report " + rep.batchId + " " + diff.join(",") });
     }

@@ -1165,6 +1165,22 @@ test("v7: the batch, the record and each call agree on inference settings, and t
   assert.deepEqual(w.filter(x => x.code === "inference_usage_differs").map(x => x.detail), [HIGH + " outputTokens", "report " + HIGH + " reasoningTokens"]);
 });
 
+test("a batch file without its records (a partial copy of a shared ledger): named once, and its totals are not compared with nothing", () => {
+  const records = clone(SAMPLE.records).filter(r => r.batchId !== HIGH), batches = clone(SAMPLE.batches), reports = clone(SAMPLE.reports);
+  const b = batches.find(x => x.batchId === HIGH);
+  assert.ok(b.inferenceUsage && M.batchInfo(b).done > 0);
+  const w = all({ records, batches, reports }).warnings;
+  assert.deepEqual(w.filter(x => x.code === "batch_records_absent").map(x => x.detail), [HIGH]);
+  assert.deepEqual(w.filter(x => x.code === "inference_usage_differs"), []);
+  // The batch and its report are still read as written; the missing records are reported by the report's own check.
+  const d = all({ records, batches, reports });
+  assert.ok(d.batches.some(x => x.batchId === HIGH));
+  assert.ok(w.some(x => x.code === "report_run_missing"));
+  // A batch that ran nothing yet is not a missing copy.
+  const fresh = M.buildDataset({ records: [], batches: [{ schema: "tutorbench.premium-batch", batchId: "b-new", runs: { planned: 4 } }] });
+  assert.deepEqual(fresh.warnings, []);
+});
+
 test("v7: usage: not measured is never zero, coverage is counted, and latency is median and P90", () => {
   const d = all();
   const none = M.usageOf(recsOf(d, NONE), "student"), high = M.usageOf(recsOf(d, HIGH), "student");
