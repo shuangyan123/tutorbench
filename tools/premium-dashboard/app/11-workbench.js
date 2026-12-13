@@ -463,6 +463,8 @@ function wbMatrix(plan) {
 }
 
 // ---------- Plate III: calls and money ----------
+// In an all-replay plan every amount is the price table's estimate for calls nobody pays for; a second sub-line says so.
+const wbSimSub = (sub, simulated) => (simulated ? [sub, t("wbSimNote")] : sub);
 function wbMoneyPlate(plan) {
   const sec = wbSection(3);
   sec.append(wbHead(3, "wbKindMoney", plan ? t("wbMoneyTitle") : t("wbPlanNone")));
@@ -470,8 +472,8 @@ function wbMoneyPlate(plan) {
   const b = WB.budgetLine(plan), env = plan.costEnvelopeUsd;
   const within = b.within === true ? "yes" : b.within === false ? "no" : "unknown";
   sec.append(el("div", { class: "rates inst-rates" },
-    fig(t("wbEnvelope"), wbUsd(env.total), t("wbEnvStatus_" + env.status), { cls: "small-num" + (env.total == null ? " na" : ""), tip: env.basis }),
-    fig(b.shared ? t("wbSpentShared") : t("wbSpent"), wbUsd(b.spent), b.shared ? t("wbBatchSpent", { v: wbUsd(b.batchSpent) }) : t("wbSpentSub"), { cls: "small-num" + (b.spent == null ? " na" : ""), tip: t("wbSpentTip") }),
+    fig(t("wbEnvelope"), wbUsd(env.total), wbSimSub(t("wbEnvStatus_" + env.status), b.simulated), { cls: "small-num" + (env.total == null ? " na" : ""), tip: env.basis }),
+    fig(b.shared ? t("wbSpentShared") : t("wbSpent"), wbUsd(b.spent), wbSimSub(b.shared ? t("wbBatchSpent", { v: wbUsd(b.batchSpent) }) : t("wbSpentSub"), b.simulated), { cls: "small-num" + (b.spent == null ? " na" : ""), tip: t("wbSpentTip") }),
     fig(t("wbBudget"), wbUsd(b.budget), t("wbBudgetSub", { r: wbUsd(b.reserve), h: wbUsd(b.hardCap) }), { cls: "small-num", tip: t("wbReserveTip") }),
     fig(t("wbWithin"), t("wbWithin_" + within), b.simulated ? t("wbSimulated") : null, { cls: "word wb-within-" + within, tip: t("wbWithinTip_" + within) })));
   sec.append(wbRuler(b));
@@ -536,8 +538,8 @@ function wbProgressPlate(plan) {
   sec.append(el("div", { class: "rates inst-rates" },
     fig(t("wbPhase"), [wbPhasePip(phase), " " + t("wbPhase_" + phase)], reason ? code(reason) : null, { cls: "word wb-ph-" + phase, tip: t("wbPhaseTip_" + phase) }),
     fig(t("wbDone"), latest ? [String(latest.jobsDone), el("small", { text: "/" + latest.jobsTotal })] : "—", t("wbDoneSub"), { tip: t("wbDoneTip"), cls: latest ? null : "na" }),
-    fig(latest && latest.sharedSpentUsd != null ? t("wbSpentShared") : t("wbSpent"), latest ? wbUsd(latest.sharedSpentUsd != null ? latest.sharedSpentUsd : latest.spentUsd) : "—",
-      latest ? t("wbAt", { t: whenShort(latest.at) }) : null, { cls: "small-num" + (latest ? "" : " na"), tip: t("wbSpentTip") }),
+    fig(latest && latest.sharedSpentUsd != null ? t("wbSpentSharedNow") : t("wbSpentNow"), latest ? wbUsd(latest.sharedSpentUsd != null ? latest.sharedSpentUsd : latest.spentUsd) : "—",
+      latest ? wbSimSub(t("wbAt", { t: whenShort(latest.at) }), !!plan && WB.budgetLine(plan).simulated) : null, { cls: "small-num" + (latest ? "" : " na"), tip: t("wbSpentTip") }),
     fig(t("wbInvocations"), s ? String(s.invocations.length) : "0", s && s.invocations.length ? t("wbEvents", { n: s.events.length }) : null)));
   sec.append(wbStrip(plan, s));
   if (s && (s.issues.length || s.invocations.some(i => i.issues.length))) {
