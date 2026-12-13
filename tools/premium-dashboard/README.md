@@ -384,7 +384,7 @@ Runs on an older card version are hidden by default and labelled when shown.
 The page reports instead of trusting:
 
 - files that are not runner records or batches
-- two different records with one `runId`
+- two different records with one `runId`, and two different batch files with one batch id (`batch_conflict`); in both cases the first copy is used, the one a review pack exports
 - one card version with two content hashes
 - records whose batch file is missing
 - `index.jsonl` rows that disagree with the records, plus records missing from the index and index rows missing from `records/`. For v2 rows this includes `batchKind`, `reviewFlags` and `fixedTestSkipped`; for v3 rows, `tutorPromptId` and `tutorPromptVersion`. Rows without those fields still pass.

@@ -92,6 +92,12 @@
     const batches = new Map();
     for (const b of input.batches || []) {
       if (!b || b.schema !== BATCH_SCHEMA || typeof b.batchId !== "string") { warnings.push({ code: "not_a_batch", detail: b && b.batchId ? b.batchId : "?" }); continue; }
+      // As with records and reports: the first copy is used (it is also the one a review pack exports), and a copy that
+      // differs from it is named, never silently put in its place.
+      if (batches.has(b.batchId)) {
+        if (JSON.stringify(batches.get(b.batchId)) !== JSON.stringify(b)) warnings.push({ code: "batch_conflict", detail: b.batchId });
+        continue;
+      }
       batches.set(b.batchId, b);
     }
     const list = [...runs.values()].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)) || a.runId.localeCompare(b.runId));

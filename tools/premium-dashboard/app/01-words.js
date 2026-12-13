@@ -122,7 +122,7 @@ const T = {
 };
 const CODES = {
   zh: {
-    not_a_record: "不是 runner 的对话记录，已跳过", not_a_batch: "不是 runner 的批次文件，已跳过", duplicate_run_differs: "同一 runId 有两份不同的记录，只用了第一份",
+    not_a_record: "不是 runner 的对话记录，已跳过", not_a_batch: "不是 runner 的批次文件，已跳过", duplicate_run_differs: "同一 runId 的记录不止一份且内容不同，只用了第一份", batch_conflict: "同一批次 id 的批次文件不止一份且内容不同，只用了第一份",
     card_hash_conflict: "同一卡片版本出现了两个内容哈希", tutor_prompt_conflict: "同一导师 prompt 版本出现了两个哈希", prompt_batch_mismatch: "记录里的导师 prompt 和批次登记的不一样", batch_missing: "记录指向的批次文件不在文件夹里", index_out_of_date: "index.jsonl 和记录对不上（重新生成 index）",
     index_row_without_record: "index.jsonl 里有、records/ 里没有", record_not_in_index: "records/ 里有、index.jsonl 里没有", unreadable_file: "文件读不了，已跳过",
     incomplete_panel: "评审小组不完整", unsolved_early_exit: "没做出来就结束，原因待定", unsolved_at_cap: "15 轮没做出来，多数评审不认为是导师的责任",
@@ -147,7 +147,7 @@ const CODES = {
     timeout: "超时", overloaded: "服务繁忙", not_dispatched: "没有发出", content_filter: "被内容过滤", invalid_judge_json: "评审输出不是有效 JSON",
   },
   en: {
-    not_a_record: "not a runner conversation record, skipped", not_a_batch: "not a runner batch file, skipped", duplicate_run_differs: "two different records share one runId; the first was used",
+    not_a_record: "not a runner conversation record, skipped", not_a_batch: "not a runner batch file, skipped", duplicate_run_differs: "records sharing one runId differ; the first was used", batch_conflict: "batch files sharing one batch id differ; the first was used",
     card_hash_conflict: "one card version has two content hashes", tutor_prompt_conflict: "one tutor prompt version has two hashes", prompt_batch_mismatch: "the record's tutor prompt differs from the one its batch lists", batch_missing: "a record points to a batch file that is not in the folder", index_out_of_date: "index.jsonl does not match the records (rebuild the index)",
     index_row_without_record: "in index.jsonl but not in records/", record_not_in_index: "in records/ but not in index.jsonl", unreadable_file: "file could not be read, skipped",
     incomplete_panel: "incomplete judge panel", unsolved_early_exit: "ended unsolved, cause undecided", unsolved_at_cap: "unsolved after 15 turns, most judges do not blame the tutor",

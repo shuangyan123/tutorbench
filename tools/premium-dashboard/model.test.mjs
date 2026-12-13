@@ -246,9 +246,10 @@ test("dataset checks report bad input instead of trusting it", () => {
     { runId: "a", status: "needs_review", scoringId: "s1", verdict: "good" },
     { runId: "ghost", status: "scored" },
   ];
-  const d = M.buildDataset({ records: [a, changed, conflict, lost, { schema: "something-else" }], batches: [batch, { batchId: "x" }], index });
+  const d = M.buildDataset({ records: [a, changed, conflict, lost, { schema: "something-else" }], batches: [batch, { batchId: "x" }, { ...batch }, { ...batch, status: "stopped" }], index });
   const codes = d.warnings.map(w => w.code + ":" + w.detail).sort();
   assert.deepEqual(codes, [
+    "batch_conflict:b1",
     "batch_missing:missing",
     "card_hash_conflict:card-a@1.0.0",
     "duplicate_run_differs:a",
@@ -260,6 +261,9 @@ test("dataset checks report bad input instead of trusting it", () => {
     "record_not_in_index:lost",
   ]);
   assert.equal(d.runs.length, 3);
+  // An identical copy of a batch file is not a conflict; a differing one is named and the first copy is kept.
+  assert.equal(d.batches.length, 1);
+  assert.equal(d.batches[0].status, undefined);
 });
 
 test("index lines must be valid JSON", () => {
