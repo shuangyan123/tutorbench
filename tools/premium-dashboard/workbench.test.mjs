@@ -70,7 +70,9 @@ test("positions, calls and the budget line are the plan's own, never summed acro
   assert.equal(b.simulated, true);
   // A shared budget shows the shared spend, which already includes the batch: the two are not added.
   const shared = W.budgetLine({ ...p, budget: { ...p.budget, sharedSpentUsd: 0.5 } });
-  assert.deepEqual([shared.spent, shared.batchSpent, shared.shared], [0.5, p.budget.spentUsd, true]);
+  assert.deepEqual([shared.spent, shared.batchSpent, shared.shared], [0.5, p.budget.spentUsd, true]);  // A replan after the batch finished has no calls left, and is still a replay: the note must not fall away.
+  assert.equal(W.budgetLine({ ...p, callUpperBound: [] }).simulated, true);
+  assert.equal(W.budgetLine({ ...p, mode: "hybrid_calibration", callUpperBound: [] }).simulated, false);
 });
 
 test("commands: the plan's argv plus --workbench, PowerShell lines by Core's quoting rule, stop marker lines", () => {

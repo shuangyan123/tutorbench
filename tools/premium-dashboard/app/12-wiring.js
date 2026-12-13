@@ -2,8 +2,8 @@
 // index.html loads app/01 to app/12 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, VIEWS, WB_TOKEN, applyHash, closeDrawer, entriesToFiles, initialHash, loadFiles, loadSample, openRun, openRunId,
-  render, resetNav, st, syncHash, tip, workbenchConnect */
+/* global $, DEMO, M, VIEWS, WB_TOKEN, applyHash, closeDrawer, entriesToFiles, initialHash, loadFiles, loadSample, openRun, openRunId,
+  loadDemo, render, resetNav, st, syncHash, tip, workbenchConnect */
 
 // ---------- wiring ----------
 $("pick-folder").addEventListener("change", e => {
@@ -60,4 +60,5 @@ document.addEventListener("drop", async e => {
 });
 
 // Served by the local helper, the page is a workspace: it starts empty (the sample stays one click away) and connects.
-if (WB_TOKEN) { render(); workbenchConnect(); } else if (globalThis.PREMIUM_SAMPLE) loadSample(); else render();
+// The website's copy draws itself first and loads its small sample after.
+if (WB_TOKEN) { render(); workbenchConnect(); } else if (DEMO) loadDemo(); else if (globalThis.PREMIUM_SAMPLE) loadSample(); else render();

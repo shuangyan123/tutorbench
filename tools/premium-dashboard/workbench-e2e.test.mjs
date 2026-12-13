@@ -5,16 +5,18 @@
 // tested. Materials are synthetic (examples/premium) and sit in a folder whose name has a space and CJK characters.
 /* global URL, setTimeout */
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { request } from "node:http";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { Agent, request } from "node:http";
+import { connect } from "node:net";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 await import("./workbench.js");
 const W = globalThis.ObservatoryWorkbench;
-const { createWorkbench, childEnv } = await import("./workbench-server.mjs");
+const { createWorkbench, childEnv, serve } = await import("./workbench-server.mjs");
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const isWindows = process.platform === "win32";
 const sleep = ms => new Promise(done => setTimeout(done, ms));
@@ -140,4 +142,70 @@ test("plan, run, stop between jobs, withdraw, resume and plan again, through the
   assert.equal(again.plan.status, "ready");
   assert.equal(again.plan.counts.complete, 160);
   assert.equal(again.plan.budget.withinBudget, true);
+  // Nothing is left to call, and the amounts are still the price table's for a replay: the page keeps its replay note.
+  assert.equal(again.plan.callUpperBound.length, 0);
+  assert.equal(W.budgetLine(again.plan).simulated, true);
+});
+
+// Ctrl+C. What `npm run observatory` starts must leave nothing behind: no scratch folder, no open port, exit code 0,
+// even with a browser's keep-alive connection still open and an idle socket that never sent a request.
+const helperCli = join(repo, "tools/premium-dashboard/workbench-server.mjs");
+const readyUrl = text => (/Observatory workbench: (http:\/\/127\.0\.0\.1:\d+\/)/u.exec(text) || [])[1];
+const scratchIn = dir => readdirSync(dir).filter(n => n.startsWith("tutorbench-observatory-"));
+const portClosed = port => new Promise(done => { const c = connect(port, "127.0.0.1"); c.on("connect", () => { c.destroy(); done(false); }); c.on("error", () => done(true)); });
+// A page load the way a browser makes it: the page over a kept-alive connection, then one API call with the page's
+// token, the socket left open afterwards; plus a socket that connects and says nothing.
+async function holdConnections(url) {
+  const agent = new Agent({ keepAlive: true });
+  const get = (path, headers = {}) => new Promise((done, fail) => {
+    request(new URL(path, url), { agent, headers }, res => { let b = ""; res.setEncoding("utf8"); res.on("data", d => { b += d; }); res.on("end", () => done({ status: res.statusCode, b })); })
+      .on("error", fail).end();
+  });
+  const page = await get("/");
+  const token = (/name="observatory-workbench" content="([0-9a-f]+)"/u.exec(page.b) || [])[1];
+  assert.ok(token, "the helper puts its token in the page");
+  assert.equal((await get("/api/hello", { "x-observatory-token": token })).status, 200);
+  const idle = connect(Number(new URL(url).port), "127.0.0.1");
+  await new Promise(done => idle.on("connect", done));
+  idle.on("error", () => {});
+  return () => { agent.destroy(); idle.destroy(); };
+}
+
+test("Ctrl+C on the helper (SIGINT): it stops, removes its scratch folder, frees the port and exits 0", { skip: isWindows && "Windows cannot send a console Ctrl+C to a child process; pressed by hand, and the same stop runs in the next test" }, async t => {
+  const tmp = mkdtempSync(join(tmpdir(), "obs-sigint-"));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const p = spawn(process.execPath, [helperCli, "--root", repo], { env: { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp }, stdio: ["ignore", "pipe", "pipe"] });
+  let out = "";
+  p.stdout.setEncoding("utf8").on("data", d => { out += d; });
+  p.stderr.setEncoding("utf8").on("data", d => { out += d; });
+  const exited = new Promise(done => p.on("exit", (code, signal) => done({ code, signal })));
+  const t0 = Date.now();
+  while (!readyUrl(out) && Date.now() - t0 < 15000) await sleep(25);
+  const url = readyUrl(out);
+  assert.ok(url, "the helper printed its address\n" + out);
+  assert.equal(scratchIn(tmp).length, 1, "one scratch folder while it runs");
+  const release = await holdConnections(url);
+  t.after(release);
+  p.kill("SIGINT");
+  const r = await Promise.race([exited, sleep(8000).then(() => null)]);
+  if (!r) p.kill("SIGKILL");
+  assert.ok(r, "the helper exited within 8 s of Ctrl+C\n" + out);
+  assert.deepEqual(r, { code: 0, signal: null }, out);
+  assert.match(out, /Observatory workbench stopped\./u);
+  assert.deepEqual(scratchIn(tmp), [], "the scratch folder is gone");
+  assert.equal(await portClosed(Number(new URL(url).port)), true, "the port is free");
+});
+
+test("the helper's stop (what Ctrl+C calls): scratch folder removed, open connections closed, port freed, twice is once", async t => {
+  const lines = [];
+  const { url, wb, stop } = await serve(["--root", repo], l => lines.push(l));
+  assert.ok(existsSync(wb.scratch));
+  const release = await holdConnections(url);
+  t.after(release);
+  const [a, b] = await Promise.all([stop(), stop()]);
+  assert.deepEqual(a, { interrupted: null, scratchRemoved: true });
+  assert.deepEqual(b, a);
+  assert.equal(existsSync(wb.scratch), false);
+  assert.equal(await portClosed(Number(new URL(url).port)), true);
+  assert.ok(lines.includes("Observatory workbench stopped."), lines.join("\n"));
 });

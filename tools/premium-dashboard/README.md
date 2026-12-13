@@ -19,6 +19,18 @@ Open `index.html` in a browser. No server and no build step are needed; it also 
 
 The files are read inside the browser tab. Nothing is uploaded. Opened from `file://`, the page makes no network requests; served by the [local helper](#workbench), it talks only to that helper on 127.0.0.1 (its Content-Security-Policy allows nothing else).
 
+With nothing loaded (outside the Workbench), the sheet shows **Start here**: the ways in, each one column under a rule. The synthetic sample, where the page has one; a runs folder; and a run of one's own, which is the command that starts the helper (`npm run observatory`), or the Workbench itself when the helper already serves the page.
+
+### The website's copy (demo mode)
+
+`demo-page.mjs` writes the copy of the page the website serves: `node tools/premium-dashboard/demo-page.mjs --out <dir>`. It is this page and these scripts, unchanged, with three differences made in `index.html` only:
+
+- a `<meta name="observatory-mode" content="demo">` tag. The page then draws itself first and loads its sample after (script elements for `sample/demo-sample.js`, `sample/instruments-sample.js` and `sample/workbench-sample.js`), leaves out the Quota view (it is about one person's API balances), and says under the title that files opened there are read in that browser and never uploaded. Like any copy opened without the helper, its Workbench is read-only: plans and progress from the sample, commands to copy, nothing to start.
+- a Content-Security-Policy with `connect-src 'none'`: the page cannot make a request of any kind, to its own site included, so a folder opened there cannot leave the browser. Scripts and styles come from the page's own site only.
+- `<meta name="robots" content="noindex">`: the tool itself is not a search result; the page that introduces it is.
+
+The demo sample is not kept in the repository. `demo-page.mjs` makes it from `sample/sample-data.js` each time (`sample/generate-demo.mjs`): four of its batches, left as the premium runner wrote them, chosen so that every view has something to read (Atlas against Atlas with the coaching prompt, Atlas's earlier version, one calibration batch with its checker report, and the probe batch with its content review and gate result). That is 66 conversations, about 1 MB, under 100 KB compressed. Local notes, if a visitor writes any, stay in that visitor's browser, as they do here.
+
 ### Links
 
 The address keeps what is on screen: the view, then the filters, the A and B picks of Compare with the open cell and which cells are shown, the selected batch and plate cell, the open calls block and the open conversation with its attempt and message, as query parameters after `#` (for example `#runs?batch=b-01&run=run-…`). Only values that differ from the defaults are written; a setup is named by an 8-digit FNV-1a hash of its key. **Copy link** (in the view bar and in the drawer) copies it. A link opens the same screen for anyone who opens the page at that address and loads the same runs folder, in either order: while only the synthetic sample is loaded, a link that names a batch or run the sample does not have waits, the banner says so, and it opens once a runs folder is loaded. A link holds names only, never the files, so sharing one shares no data. Unknown keys and values the loaded folder does not have are ignored.
@@ -92,7 +104,7 @@ The **Workbench** view sets up one premium batch, shows Core's plan for it, foll
 It works in two ways:
 
 - **From `file://`**, with no helper. Load a folder or the sample: the page reads plan files (`tutorbench.premium-plan` v1), progress streams (`progress/<batchId>.jsonl`, `tutorbench.premium-progress` v1) wherever they sit in the folder, and a premium config whose name holds `config`. It shows the plan and progress and gives each step as a PowerShell line to copy: the plan command, the run command (the plan's own, with `--workbench`), the stop marker and its removal. Changed variables give a config to download. Nothing runs from the page.
-- **With the local helper**. In a TutorBench checkout, `npm run build`, then `node tools/premium-dashboard/workbench-server.mjs` and open the address it prints. The helper serves this page and lets it ask Core for a plan, start an offline replay, follow its progress and put down or take away the stop marker.
+- **With the local helper**. In a TutorBench checkout, `npm run build`, then `npm run observatory` (the same as `node tools/premium-dashboard/workbench-server.mjs`) and open the address it prints. The helper serves this page and lets it ask Core for a plan, start an offline replay, follow its progress and put down or take away the stop marker. **Ctrl+C** stops it: it stops a plan or run it started (a run stopped this way resumes when the same plan runs again), removes its temporary folder, closes the browser's open connections and exits. Closing the console window does the same.
 
 What the helper allows, and nothing more:
 
@@ -391,13 +403,15 @@ The page reports instead of trusting:
 | `quota.js` | The quota arithmetic: reading `ledger.csv` and snapshots, receipts from the records, the balance now and reconciliation. Pure, no DOM. |
 | `instruments.js` | Read-only adapters for Other evaluations: what a file is, reading each of the three kinds as written, pairing a Health report with its evaluation, the index. Pure, no DOM. |
 | `workbench.js` | The Workbench's pure part: reading plans and progress events the way Core's v1 contracts define them, the plan matrix, the progress reader, the PowerShell lines (quoted the way Core quotes them) and config edits. No DOM; also imported by the tests. |
-| `workbench-server.mjs` | The optional local helper for the Workbench (Node, no dependencies). See [Workbench](#workbench). |
+| `workbench-server.mjs` | The optional local helper for the Workbench (Node, no dependencies), started by `npm run observatory`. See [Workbench](#workbench). |
+| `demo-page.mjs` | Writes the website's copy of the page in demo mode, with the scripts it loads and the demo sample. See [The website's copy](#the-websites-copy-demo-mode). |
 | `app/01-words.js` … `app/12-wiring.js` | Rendering, filters, the run drawer, folder loading, one file per part of the page (words, core, quota, overview, runs, checks, calibration, probes, drawer, other evaluations, workbench, wiring). Classic scripts loaded in order, since a `file://` page cannot load modules; their top-level names share the page's scope. Text goes in through `textContent` only. |
 | `model.test.mjs` | Node tests for the model, run by `npm test` |
 | `quota.test.mjs` | Node tests for the quota arithmetic, run by `npm test` |
 | `instruments.test.mjs` | Node tests for the Other evaluations adapters, run by `npm test`; also checks the sample against TutorBench's own contract validators |
 | `workbench.test.mjs` | Node tests for the Workbench and the helper (against a stand-in checkout), and for agreement with Core's own guards and quoting (`dist/`), run by `npm test` |
-| `workbench-e2e.test.mjs` | End to end with this checkout's Core: plan, offline run, stop between jobs, withdraw, resume, plan again, in a folder whose name has a space and CJK characters. On Windows the stop, withdrawal and resume are the page's own PowerShell lines run in Windows PowerShell 5.1. Run by `npm test` and by the `windows-powershell` CI job. |
+| `workbench-e2e.test.mjs` | End to end with this checkout's Core: plan, offline run, stop between jobs, withdraw, resume, plan again, in a folder whose name has a space and CJK characters. On Windows the stop, withdrawal and resume are the page's own PowerShell lines run in Windows PowerShell 5.1. Also Ctrl+C: the helper started as `npm run observatory` starts it gets SIGINT with a kept-alive and an idle connection open, and must exit 0 with its temporary folder gone and its port free (Windows cannot send a console Ctrl+C to a child, so there the same stop is called in-process and the key is pressed by hand). Run by `npm test` and by the `windows-powershell` CI job. |
+| `demo-page.test.mjs` | Node tests for the website's copy: what `demo-page.mjs` writes, its policy, and the demo sample's batches, size and completeness. Run by `npm test`. |
 | `sample/generate-sample.mjs` | Builds the synthetic sample with the premium runner in offline replay |
 | `sample/sample-data.js` | The generated sample. Do not edit by hand. |
 | `sample/quota-sample.js` | Synthetic quota data (ledger, two snapshots, batch spend) for the Quota view, with its clock fixed so every reminder shows. Hand-written. |
@@ -405,6 +419,7 @@ The page reports instead of trusting:
 | `sample/instruments-sample.js` | The generated Other evaluations sample. Do not edit by hand. |
 | `sample/generate-workbench.mjs` | Builds the Workbench sample with Core's own `premium plan` and `run --workbench` in offline replay |
 | `sample/workbench-sample.js` | The generated Workbench sample. Do not edit by hand. |
+| `sample/generate-demo.mjs` | Picks the website demo's batches out of `sample-data.js`, unchanged (used by `demo-page.mjs`) |
 
 ## The synthetic sample
 
