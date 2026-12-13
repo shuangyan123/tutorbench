@@ -139,6 +139,10 @@ export function usage(calls: Call[], priceTable: Prices) {
     judges: sum(calls.filter(c => c.role === "judge")), totalUsd: sum(calls).usd, priceTable: priceTable.version, rates: priceTable };
 }
 
+export function modelRate(prices: Prices, model: string) {
+  return prices.models ? prices.models.find(m => m.model === model) : prices;
+}
+export const transportAttempts = (mock: boolean, offline: number) => mock ? offline : 4;
 export function callReservation(req: Request, bytes: number, input: number, output: number) {
   // 推理实验按完整 UTF-8 请求字节加消息封装余量保守估算输入，不依赖缓存折扣。
   const inputTokens = req.studentInference ? bytes + 32 * (req.messages.length + 1) : Math.ceil(bytes / 2);
@@ -211,7 +215,7 @@ export class Session {
         if (!(error instanceof TransportError || error instanceof CallError)) throw error;
         const mock = error instanceof MockNotDispatched;
         if (error instanceof TransportError && error.retryable && recoveryOf === undefined &&
-            attempt < (mock ? this.maxOfflineAttempts : 4) && (error.retryAfterMs ?? 0) <= 60_000) {
+            attempt < transportAttempts(mock, this.maxOfflineAttempts) && (error.retryAfterMs ?? 0) <= 60_000) {
           const interval = 2000 * 2 ** (attempt - 1);
           delay = error.retryAfterMs ?? (mock ? interval : Math.round(interval * (0.8 + 0.4 * Math.random())));
           if (!mock && !saved) this.wait(delay);
@@ -287,7 +291,7 @@ export class Session {
     return reply;
   }
   private invoke(req: Request, retryDelayMs: number, recoveryOf?: number): Reply {
-    const rate = this.prices.models ? this.prices.models.find(m => m.model === req.model.id) : this.prices;
+    const rate = modelRate(this.prices, req.model.id);
     const input = rate?.inputUsdPerMillion, output = rate?.outputUsdPerMillion;
     if (input == null || output == null || this.calls.some(c => c.usd === null)) throw new CallError("unknown_cost");
     const hitRate = rate?.cacheHitInputUsdPerMillion ?? null;
