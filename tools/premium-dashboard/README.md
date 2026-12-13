@@ -108,6 +108,8 @@ The plates:
 - *Plate III, Calls and cost*: the cost envelope (bounded, estimated or unknown) and the spend when the plan was made against the budget and hard cap on one ruler; an envelope far past the budget is hatched and cut. Whether the plan fits is Core's `withinBudget`, and unknown stays unknown. The call upper bound by role is shown as Core writes it, logical generations and transport attempts in separate rows, never added.
 - *Plate IV, Progress*: one tick per position in plan order, coloured by its latest job event; done over total; the spend (`sharedSpentUsd` when the batch shares a ledger, never added to the batch's own); and one row per invocation, since a resume is a new invocation of the same batch. **Stop** puts the marker down: Core sees it between jobs, finishes the job in hand and ends with `operator_stop`. **Resume** takes the marker away and reruns the same command.
 
+The helper is tested on Linux and, in CI, on Windows with Windows PowerShell 5.1 (`workbench-e2e.test.mjs`).
+
 The stream is framed on LF (CRLF is accepted), a torn last line waits for the rest, and events are grouped by invocation. Gaps and repeats in `seq`, a changed job total, a job that ends without a start and events after the end are listed as problems; nothing is repaired.
 
 ## Calibration
@@ -394,7 +396,8 @@ The page reports instead of trusting:
 | `model.test.mjs` | Node tests for the model, run by `npm test` |
 | `quota.test.mjs` | Node tests for the quota arithmetic, run by `npm test` |
 | `instruments.test.mjs` | Node tests for the Other evaluations adapters, run by `npm test`; also checks the sample against TutorBench's own contract validators |
-| `workbench.test.mjs` | Node tests for the Workbench and the helper (against a stand-in checkout), run by `npm test` |
+| `workbench.test.mjs` | Node tests for the Workbench and the helper (against a stand-in checkout), and for agreement with Core's own guards and quoting (`dist/`), run by `npm test` |
+| `workbench-e2e.test.mjs` | End to end with this checkout's Core: plan, offline run, stop between jobs, withdraw, resume, plan again, in a folder whose name has a space and CJK characters. On Windows the stop, withdrawal and resume are the page's own PowerShell lines run in Windows PowerShell 5.1. Run by `npm test` and by the `windows-powershell` CI job. |
 | `sample/generate-sample.mjs` | Builds the synthetic sample with the premium runner in offline replay |
 | `sample/sample-data.js` | The generated sample. Do not edit by hand. |
 | `sample/quota-sample.js` | Synthetic quota data (ledger, two snapshots, batch spend) for the Quota view, with its clock fixed so every reminder shows. Hand-written. |

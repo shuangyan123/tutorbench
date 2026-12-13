@@ -39,10 +39,15 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inl
 const MAX_BODY = 1024 * 1024, MAX_CHUNK = 2 * 1024 * 1024, MAX_OUTPUT = 256 * 1024, PLAN_TIMEOUT_MS = 120000;
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "coverage", ".venv", "__pycache__"]);
 
-// The environment a child process gets: enough to find node and git, nothing that holds a credential.
+// The environment a child process gets: enough to find node and git, nothing that holds a credential. Windows reads
+// names without case (PATH and Path are one variable), so each is passed once.
 export function childEnv(env = process.env) {
-  const out = {};
-  for (const k of ENV_ALLOW) if (typeof env[k] === "string") out[k] = env[k];
+  const out = {}, seen = new Set();
+  for (const k of ENV_ALLOW) {
+    if (typeof env[k] !== "string" || seen.has(k.toUpperCase())) continue;
+    seen.add(k.toUpperCase());
+    out[k] = env[k];
+  }
   return out;
 }
 // A path from the page, relative to the checkout, resolved and kept inside it (symbolic links included).
@@ -275,8 +280,9 @@ export function createWorkbench({ root, port = 0, log = () => {} }) {
     // Static files: the page and its scripts, from this folder only.
     const rel = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname).slice(1);
     const type = MIME[extname(rel).toLowerCase()];
-    const file = resolve(here, rel);
-    if (!type || rel.includes("\0") || relative(here, file).startsWith("..") || !existsSync(file) || !statSync(file).isFile() || /\.(test|server)\b/u.test(rel)) return send(res, 404, "Not found", "text/plain; charset=utf-8");
+    const file = resolve(here, rel), fromHere = relative(here, file);
+    // A Windows drive or share in the address resolves to an absolute path; relative() then returns it absolute.
+    if (!type || rel.includes("\0") || isAbsolute(rel) || /^[a-zA-Z]:/u.test(rel) || fromHere.startsWith("..") || isAbsolute(fromHere) || !existsSync(file) || !statSync(file).isFile() || /\.(test|server)\b/u.test(rel)) return send(res, 404, "Not found", "text/plain; charset=utf-8");
     let text = readFileSync(file, "utf8");
     if (rel === "index.html") text = text.replace("<head>", '<head>\n<meta name="observatory-workbench" content="' + token + '">');
     return send(res, 200, text, type);

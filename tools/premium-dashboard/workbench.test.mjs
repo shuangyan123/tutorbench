@@ -270,6 +270,11 @@ function raw(port, path, { method = "GET", headers = {}, body } = {}) {
   });
 }
 
+test("a child's environment keeps the path, temp and locale, drops every credential, and names each variable once", async () => {
+  const { childEnv } = await import("./workbench-server.mjs");
+  const env = childEnv({ PATH: "/bin", Path: "C:\\Windows", TEMP: "/t", LANG: "C", OPENAI_API_KEY: "k", GITHUB_TOKEN: "t", NODE_OPTIONS: "--x" });
+  assert.deepEqual(env, { PATH: "/bin", TEMP: "/t", LANG: "C" });
+});
 test("the helper: local host only, token and JSON required, paths kept in the checkout, static files from its own folder", async () => {
   const { createWorkbench } = await import("./workbench-server.mjs");
   const root = fakeCheckout();
@@ -287,7 +292,8 @@ test("the helper: local host only, token and JSON required, paths kept in the ch
     const page = await raw(port, "/", { headers: { host: H.host } });
     assert.equal(page.status, 200);
     assert.ok(page.text.includes('<meta name="observatory-workbench" content="' + wb.token + '">'));
-    for (const p of ["/workbench-server.mjs", "/workbench.test.mjs", "/../../package.json", "/%2e%2e/%2e%2e/package.json"])
+    for (const p of ["/workbench-server.mjs", "/workbench.test.mjs", "/../../package.json", "/%2e%2e/%2e%2e/package.json", "//etc/hosts.js",
+      "/C:/Windows/win.js", "/D:%5Cx.js", "/..%5C..%5Cpackage.json"])
       assert.equal((await raw(port, p, { headers: { host: H.host } })).status, 404, p);
     for (const config of ["../outside.json", "/etc/passwd", "C:\\x.json"]) {
       const r = await raw(port, "/api/plan", { method: "POST", headers: H, body: JSON.stringify({ target: "run", options: [["config", config], ["cards", "m/cards"], ["tape", "m/tape.json"], ["out", "runs/o"]] }) });
