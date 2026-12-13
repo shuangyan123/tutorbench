@@ -20,11 +20,16 @@ const WB_TOKEN = (() => {
 })();
 const WB_MAX_TICKS = 2400;
 const WB_FIELDS = [["config", "wbConfig"], ["cards", "wbCards"], ["tape", "wbTape"], ["judge-prompts", "wbJudgePrompts"], ["card-id", "wbCardId"], ["out", "wbOut"]];
+// Calibration's own materials, all optional: Core decides which a calibration needs and says so in the plan.
+// live-student is left out on purpose: a hybrid plan needs the authorized launcher, never this page.
+const WB_CAL_FIELDS = [["student-tape", "wbStudentTape"], ["expectations", "wbExpectations"], ["phase", "wbPhaseOpt"], ["probes", "wbProbes"],
+  ["probe-id", "wbProbeIds"], ["diagnostic-budget-id", "wbDiagBudget"], ["checker", "wbChecker"], ["calibration", "wbCalibrationDir"]];
 
 function wbState() {
   if (!st.wb) {
     st.wb = { helper: WB_TOKEN ? { hello: null, error: null } : null, suggest: null,
-      setup: { target: "run", config: "", cards: "", tape: "", "judge-prompts": "", "card-id": "", out: "runs/premium" },
+      setup: { target: "run", config: "", cards: "", tape: "", "judge-prompts": "", "card-id": "", out: "runs/premium",
+        ...Object.fromEntries(WB_CAL_FIELDS.map(([k]) => [k, ""])) },
       base: null, edits: {}, saved: null, plans: [], planSel: null, planCall: null, streams: [], live: null, run: null, busy: null, error: null, timer: null };
   }
   return st.wb;
@@ -84,7 +89,7 @@ function wbPoll() {
         L.state = L.reader.state();
         w.helper.error = null;
       } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
-      if (wbSignature() !== before) renderWorkbenchLive();
+      if (wbSignature() !== before) wbWhenFree("live", renderWorkbenchLive);
     }
     const running = w.run && w.run.state === "running";
     w.timer = setTimeout(tick, running ? 700 : 2500);
@@ -214,6 +219,7 @@ function renderWorkbench() {
   if (!box) return;
   clear(box);
   wbState();
+  wbHoldRedraws(box);
   box.append(wbIntro(), wbSetup(), el("div", { id: "wb-live", class: "wb-live" }));
   renderWorkbenchLive();
 }
@@ -246,18 +252,23 @@ function wbSetup() {
   sec.append(wbHead(1, "wbKindSetup", w.base ? w.base.config.batchId : t("wbSetupTitle")));
   const list = (id, items) => el("datalist", { id }, ...(items || []).map(v => el("option", { value: v })));
   const sug = w.suggest || {};
-  const lists = { config: sug.configs, cards: sug.cards, tape: sug.tapes, "judge-prompts": sug.judgePrompts };
+  const lists = { config: sug.configs, cards: sug.cards, tape: sug.tapes, "judge-prompts": sug.judgePrompts, "student-tape": sug.tapes };
   const mats = el("div", { class: "wb-mats" });
   mats.append(el("div", { class: "wb-target", role: "radiogroup", "aria-label": t("wbTarget") },
     ...["run", "calibrate"].map(v => el("label", { class: "wb-seg" + (s.target === v ? " on" : "") },
       el("input", { type: "radio", name: "wb-target", value: v, checked: s.target === v, onchange: () => { s.target = v; renderWorkbench(); } }), t("wbTarget_" + v)))));
-  for (const [k, label] of WB_FIELDS) {
+  const field = (k, label, optional) => {
     const id = "wb-f-" + k;
     mats.append(el("label", { class: "wb-field", for: id }, el("span", { class: "wb-field-k", text: t(label) }),
       el("input", { id, type: "text", class: "mono", value: s[k] || "", spellcheck: "false", autocomplete: "off", list: lists[k] ? id + "-list" : null,
-        placeholder: k === "judge-prompts" || k === "card-id" ? t("wbOptional") : null,
+        placeholder: k === "probe-id" ? t("wbProbeIdsHint") : optional ? t("wbOptional") : null,
         onchange: e => { s[k] = e.target.value.trim(); if (k === "config" && w.helper && s[k]) wbLoadConfig(s[k]); else wbSetupActions(); } }),
       lists[k] ? list(id + "-list", lists[k]) : null));
+  };
+  for (const [k, label] of WB_FIELDS) field(k, label, k === "judge-prompts" || k === "card-id");
+  if (s.target === "calibrate") {
+    mats.append(el("h4", { class: "wb-sub", text: t("wbCalMaterials") }));
+    for (const [k, label] of WB_CAL_FIELDS) field(k, label, true);
   }
   const vars = w.base ? wbVariables(w.base) : el("p", { class: "small faint wb-vars-empty", text: w.helper ? t("wbVarsEmptyHelper") : t("wbVarsEmptyFile") });
   sec.append(el("div", { class: "wb-setup" }, el("div", { class: "wb-col" }, el("h3", { text: t("wbMaterials") }), mats),
@@ -296,7 +307,26 @@ function wbVariables(base) {
   return box;
 }
 // What the form changed, the config that will be planned, and the plan command: refreshed in place while typing.
+// A redraw replaces buttons. One that lands between a press and its release (a poll, or a field's change event on
+// blur) would swallow the click, so while a pointer is down on the workbench redraws wait for its release.
+const wbHeld = { down: false, pending: new Map() };
+function wbWhenFree(key, fn) { if (wbHeld.down) wbHeld.pending.set(key, fn); else fn(); }
+function wbHoldRedraws(box) {
+  if (box.dataset.hold) return;
+  box.dataset.hold = "1";
+  box.addEventListener("pointerdown", () => { wbHeld.down = true; });
+  const release = () => setTimeout(() => {
+    if (!wbHeld.down) return;
+    wbHeld.down = false;
+    const fns = [...wbHeld.pending.values()];
+    wbHeld.pending.clear();
+    for (const fn of fns) fn();
+  }, 0);
+  document.addEventListener("pointerup", release);
+  document.addEventListener("pointercancel", release);
+}
 function wbSetupActions() {
+  if (wbHeld.down) { wbHeld.pending.set("setup", wbSetupActions); return; }
   const box = $("wb-setup-actions");
   if (!box) return;
   const w = wbState(), s = w.setup;
@@ -323,7 +353,9 @@ function wbSetupActions() {
 const wbEditsFor = w => { const e = { ...w.edits }; if (e.batchId === "") delete e.batchId; return e; };
 function wbOptions(configPath) {
   const s = wbState().setup;
-  return [["config", configPath], ["cards", s.cards], ["tape", s.tape], ["judge-prompts", s["judge-prompts"]], ["card-id", s["card-id"]], ["out", s.out || "runs/premium"]];
+  const cal = s.target !== "calibrate" ? [] : WB_CAL_FIELDS.flatMap(([k]) =>
+    (k === "probe-id" ? String(s[k] || "").split(/[\s,]+/u).filter(Boolean).map(v => [k, v]) : [[k, s[k]]]));
+  return [["config", configPath], ["cards", s.cards], ["tape", s.tape], ["judge-prompts", s["judge-prompts"]], ["card-id", s["card-id"]], ...cal, ["out", s.out || "runs/premium"]];
 }
 function wbDownload(config) {
   const blob = new Blob([JSON.stringify(config, null, 2) + "\n"], { type: "application/json" });
@@ -398,7 +430,7 @@ function wbPlanPlate(entry) {
   const cmd = WB.runCommand(plan);
   sec.append(el("div", { class: "wb-cmds" },
     wbCmd(t("wbRunCmd"), cmd.powershell, { tip: t("wbRunCmdTip"), none: plan.command.executionRequiresAuthorization ? t("wbRunAuth") : plan.status === "blocked" ? t("wbRunBlocked") : t("wbArgvOnly") }),
-    cmd.powershell ? null : wbCmd("argv", plan.status === "blocked" ? null : JSON.stringify(cmd.argv), { none: t("wbRunBlocked") })));
+    cmd.powershell || plan.status === "blocked" ? null : wbCmd("argv", JSON.stringify(cmd.argv))));
   return sec;
 }
 // Seats down, card and language across, one mark per repeat in the order the runner visits them.

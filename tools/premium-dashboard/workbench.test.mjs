@@ -7,7 +7,7 @@ import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 await import("./workbench.js");
 await import("./sample/workbench-sample.js");
@@ -17,6 +17,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
 const planOf = name => structuredClone(S.plans.find(p => p.path.includes(name)).value);
 const stream = () => S.progress[0].text;
+const fromDist = p => import(pathToFileURL(join(repo, "dist/src", p)).href);
 
 // ---------- plans ----------
 test("the sample is synthetic and Core's three plans read as written", () => {
@@ -152,6 +153,73 @@ test("editing a config changes the named variables and nothing else", () => {
   const strip = c => Object.fromEntries(Object.entries(c).filter(([k]) => !["batchId", "repeats", "languages", "tutors"].includes(k)));
   assert.deepEqual(strip(config), strip(base));
   assert.equal(S.config.value.batchId, "synthetic-workbench", "the base config is not touched");
+});
+
+// ---------- agreement with Core ----------
+// The page reads Core's files with readers of its own (a file:// page cannot import Core). These tests hold them to
+// Core's own guards and quoting, built into dist/ by `npm run build`, on Core's examples and on the sample.
+test("plans: the page accepts and rejects exactly what Core's isPremiumPlan does", async () => {
+  const { isPremiumPlan } = await fromDist("premium/plan-contract.js");
+  const example = JSON.parse(readFileSync(join(repo, "examples/premium/premium-plan.v1.example.json"), "utf8"));
+  for (const p of [example, ...S.plans.map(x => x.value)]) {
+    assert.equal(isPremiumPlan(p), true);
+    assert.ok(W.readPlan(structuredClone(p)).plan, "the page reads what Core accepts");
+  }
+  const mutations = {
+    unexpectedField: p => { p.extra = 1; },
+    countsDisagree: p => { p.counts.new += 1; },
+    statusWithoutBlockers: p => { p.status = "blocked"; },
+    foreignCli: p => { p.command.argv[1] = "x.js"; },
+    blockedWithCommand: p => { p.status = "blocked"; p.blockers = [{ code: "x", stage: "config" }]; },
+    negativeBudget: p => { p.budget.budgetUsd = -1; },
+    unknownLanguage: p => { p.languages = ["fr"]; },
+    restartWithoutLink: p => { p.jobs[0].state = "restart"; p.counts.new -= 1; p.counts.restart += 1; },
+    foreignRunId: p => { p.jobs[0].runId = "run-x"; },
+    unpairedCallRows: p => { p.callUpperBound.pop(); },
+    unknownEnvelopeStatus: p => { p.costEnvelopeUsd.status = "guessed"; },
+  };
+  for (const base of [example, planOf("2-after-stop")]) {
+    for (const [name, mutate] of Object.entries(mutations)) {
+      const p = structuredClone(base);
+      mutate(p);
+      const page = W.readPlan(structuredClone(p));
+      assert.equal(!!page.plan, isPremiumPlan(p), name + ": page and Core disagree");
+      assert.equal(isPremiumPlan(p), false, name + " should be rejected");
+      assert.equal(page.error.code, "workbench_plan_invalid");
+    }
+  }
+});
+
+test("progress: every event agrees with Core's isPremiumProgressEvent, and Core's two-invocation example reads clean", async () => {
+  const { isPremiumProgressEvent } = await fromDist("premium/progress.js");
+  const text = readFileSync(join(repo, "examples/premium/premium-progress.v1.example.jsonl"), "utf8");
+  const events = [...text.split("\n"), ...stream().split("\n")].filter(Boolean).map(l => JSON.parse(l));
+  for (const e of events) {
+    assert.equal(!!W.readEvent(e), isPremiumProgressEvent(e));
+    for (const mutate of [x => { x.extra = 1; }, x => { x.seq = -1; }, x => { x.event = "job_pause"; }, x => { x.schemaVersion = 2; }, x => { delete x.invocationId; }]) {
+      const m = structuredClone(e);
+      mutate(m);
+      assert.equal(!!W.readEvent(m), isPremiumProgressEvent(m), JSON.stringify(m));
+    }
+  }
+  const batch = events[0].batchId;
+  const s = W.readProgress(text, batch);
+  assert.equal(s.invocations.length, 2);
+  assert.deepEqual(s.issues, []);
+  assert.ok(s.invocations.every(i => i.issues.length === 0));
+});
+
+test("commands are quoted exactly as Core's powershell() quotes them", async () => {
+  const { powershell } = await fromDist("premium/planning.js");
+  for (const argv of [["node", "a b\\", "it's"], ["x", "é ü", "C:\\Program Files\\"], ['a"b'], ["--%"], [""], ["node", "dist/src/cli/premium.js", "run", "--out", "runs/o p"]]) {
+    assert.equal(W.psLine(argv), powershell(argv), JSON.stringify(argv));
+  }
+  const example = JSON.parse(readFileSync(join(repo, "examples/premium/premium-plan.v1.example.json"), "utf8"));
+  for (const p of [example, planOf("2-after-stop")]) {
+    const plan = W.readPlan(p).plan;
+    assert.equal(plan.command.powershell, powershell(plan.command.argv), "the plan's own line is Core's quoting");
+    assert.equal(W.runCommand(plan).powershell, powershell([...plan.command.argv, "--workbench"]));
+  }
 });
 
 // ---------- the helper ----------
