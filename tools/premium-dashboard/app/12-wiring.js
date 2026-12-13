@@ -1,9 +1,9 @@
-// Observatory, part 11 of 11: Buttons, folder picking, drag and drop, and the first render. Loaded last.
-// index.html loads app/01 to app/11 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 11 of 12: Buttons, folder picking, drag and drop, and the first render. Loaded last.
+// index.html loads app/01 to app/12 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, VIEWS, applyHash, closeDrawer, entriesToFiles, initialHash, loadFiles, loadSample, openRun, openRunId,
-  render, resetNav, st, syncHash, tip */
+/* global $, M, VIEWS, WB_TOKEN, applyHash, closeDrawer, entriesToFiles, initialHash, loadFiles, loadSample, openRun, openRunId,
+  render, resetNav, st, syncHash, tip, workbenchConnect */
 
 // ---------- wiring ----------
 $("pick-folder").addEventListener("change", e => {
@@ -59,4 +59,5 @@ document.addEventListener("drop", async e => {
   else if (e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files], e.dataTransfer.files[0].name);
 });
 
-if (globalThis.PREMIUM_SAMPLE) loadSample(); else render();
+// Served by the local helper, the page is a workspace: it starts empty (the sample stays one click away) and connects.
+if (WB_TOKEN) { render(); workbenchConnect(); } else if (globalThis.PREMIUM_SAMPLE) loadSample(); else render();

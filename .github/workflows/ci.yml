@@ -80,6 +80,12 @@ jobs:
           node-version: 24.21.0
       - name: Test Windows PowerShell 5.1 launch and report tooling
         run: node --test scripts/pq01-powershell.test.mjs
+      - name: Install dependencies
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Test the Observatory workbench helper and its PowerShell lines on Windows
+        run: node --import ./scripts/test-network-guard.mjs --test tools/premium-dashboard/workbench.test.mjs tools/premium-dashboard/workbench-e2e.test.mjs
 
   community-review-postgres:
     # Keep the host PostgreSQL client available at the same major version as the service.

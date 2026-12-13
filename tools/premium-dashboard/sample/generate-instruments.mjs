@@ -7,7 +7,7 @@
 //   npm run build
 //   node tools/premium-dashboard/sample/generate-instruments.mjs [--out <new or empty folder>]
 //
-// --out also writes the files as folders, to try "Open runs folder": health-steady/, health-blurt/ (each as the
+// --out also writes the files as folders, to try "Open runs folder": health-steady/, health-blurt/, health-steady-nojudge/ (each as the
 // `tutorbench health --output` folder holds them: evaluation.json, health-report.json), tutoreval-steady-1.1.json (a
 // TutorEval result with no Health report) and p1-audit-*.json.
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
@@ -88,6 +88,21 @@ for (const [style, start] of [["steady", "2026-12-12T01:00:00.000Z"], ["blurt", 
   });
   files.push({ path: "health-" + style + "/evaluation.json", value: evaluation });
   files.push({ path: "health-" + style + "/health-report.json", value: report });
+}
+
+// The same steady tutor with no judge at all, as `tutorbench health` runs when no judge is configured: every case run
+// errs, only the one deterministic rubric is scored, and the Health score rests on one dimension of seven.
+{
+  const t = tutors.steady;
+  const { evaluation, report } = await runTutorHealthEvaluation({
+    suite,
+    tutor: { id: "synthetic-steady-nojudge", respond: async () => ({ text: t.reply }) },
+    tutorDescriptor: t.descriptor,
+    runId: "synthetic-health-steady-nojudge",
+    now: clock("2026-12-12T02:30:00.000Z"),
+  });
+  files.push({ path: "health-steady-nojudge/evaluation.json", value: evaluation });
+  files.push({ path: "health-steady-nojudge/health-report.json", value: report });
 }
 
 // A TutorEval result on its own: the newer prompt, run through runTutorEval without a Health report.

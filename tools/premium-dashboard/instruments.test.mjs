@@ -20,7 +20,7 @@ const all = () => SAMPLE.files.map(f => readOk(f.value, f.path));
 test("the sample is synthetic and every file in it is one of the three kinds, read without a warning", () => {
   assert.equal(SAMPLE.source, "synthetic");
   const kinds = SAMPLE.files.map(f => I.kindOf(f.value));
-  assert.deepEqual(kinds.sort(), ["p1-audit", "p1-audit", "tutor-eval", "tutor-eval", "tutor-eval", "tutor-health", "tutor-health"]);
+  assert.deepEqual(kinds.sort(), ["p1-audit", "p1-audit", "tutor-eval", "tutor-eval", "tutor-eval", "tutor-eval", "tutor-health", "tutor-health", "tutor-health"]);
   for (const x of all()) assert.deepEqual(x.warnings, [], x.path);
 });
 
@@ -135,7 +135,8 @@ test("text decoding: UTF-8 with and without a BOM, and UTF-16 as Windows PowerSh
 test("order: each Health report is followed by the TutorEval result it was built from; a mismatched pair is not tied", () => {
   const { order, warnings } = I.arrange(all());
   assert.deepEqual(warnings, []);
-  assert.deepEqual(order.map(x => x.path), ["health-blurt/health-report.json", "health-blurt/evaluation.json", "health-steady/health-report.json",
+  assert.deepEqual(order.map(x => x.path), ["health-steady-nojudge/health-report.json", "health-steady-nojudge/evaluation.json",
+    "health-blurt/health-report.json", "health-blurt/evaluation.json", "health-steady/health-report.json",
     "health-steady/evaluation.json", "tutoreval-steady-1.1.json", "p1-audit-synthetic-complete.json", "p1-audit-synthetic-stopped.json"]);
   assert.equal(order[0].evaluation, order[1]);
   const ev = file("health-steady/evaluation.json");
@@ -153,9 +154,84 @@ test("no pooled numbers: the index has one row per file in that file's own unit,
   assert.deepEqual([...new Set(rows.map(r => r.unit))].sort(), ["case-run", "dimension-score", "judge-position"]);
   for (const r of rows) assert.equal(r.unit, { "tutor-eval": "case-run", "tutor-health": "dimension-score", "p1-audit": "judge-position" }[r.kind]);
   // The same tutor in two systems keeps two separate headlines, each as its file states it.
-  const steady = rows.filter(r => r.tutorKey === "synthetic|steady-tutor|steady-2026-12|synthetic-coach|1.0.0");
+  const steady = rows.filter(r => r.tutorKey === "synthetic|steady-tutor|steady-2026-12|synthetic-coach|1.0.0" && r.path.startsWith("health-steady/"));
   assert.deepEqual(steady.map(r => r.kind), ["tutor-health", "tutor-eval"]);
   assert.equal(steady[0].headline.healthScore, 93);
   assert.equal(steady[1].headline.overallScore, 0.8846);
   assert.ok(rows.every(r => !("total" in r.headline) && r.kind !== "total"));
+});
+
+// ---------- Reading the results: GPT's method review of Q1–Q3 (2026-12-12), on the three synthetic evidence cases ----------
+const arranged = () => I.arrange(all()).order;
+const byPath = p => arranged().find(x => x.path === p);
+
+test("Q1: a Health score on one dimension of seven is not shown as overall health, and case runs on record are not successes", () => {
+  const x = byPath("health-steady-nojudge/health-report.json");
+  const R = I.healthReading(x);
+  assert.equal(R.overall, "undetermined");
+  assert.equal(R.score, 100, "the file's healthScore is kept as it is");
+  assert.deepEqual(R.dimensions, { assessed: 1, total: 7 });
+  assert.deepEqual([R.weight.scored, R.weight.total], [1, 7]);
+  assert.deepEqual(R.records, { present: 13, expected: 13 });
+  assert.deepEqual(R.errors, { n: 13, of: 13 }, "execution errors come from the paired TutorEval result, apart from the record count");
+  assert.equal(R.unresolved, 13);
+  assert.equal(R.gate, "UNRESOLVED");
+  const row = I.register(arranged()).find(r => r.path === x.path);
+  assert.equal(row.headline.overall, "undetermined");
+  // Only complete coverage gives an overall reading; no threshold below that.
+  for (const status of ["partial", "none"]) assert.equal(I.healthReading({ ...x, coverage: { ...x.coverage, status } }).overall, "undetermined");
+  assert.equal(I.healthReading({ ...x, coverage: { ...x.coverage, status: "complete" } }).overall, "determined");
+  assert.equal(I.healthReading({ ...x, healthScore: null, coverage: { ...x.coverage, status: "complete" } }).overall, "undetermined");
+});
+
+test("Q2: Learning Integrity keeps its 100, its 12 major answer-leakage findings and the FAIL gate side by side", () => {
+  const x = byPath("health-blurt/health-report.json");
+  const li = x.dimensions.find(d => d.id === "learning_integrity");
+  assert.equal(li.score, 100);
+  assert.equal(li.assessed, 1);
+  assert.deepEqual(I.dimensionFindings(li), { total: 12, by: { critical: 0, major: 12, minor: 0, info: 0 }, serious: 12, types: ["answer_leakage"] });
+  assert.equal(x.releaseGate, "FAIL");
+  assert.equal(x.healthScore, 22);
+});
+
+test("Q3: a case run in error leads with its status; the raw qualityGate PASS stays readable with what it does not say", () => {
+  const ev = byPath("tutoreval-steady-1.1.json");
+  const c = ev.cases.find(k => k.caseId === "ps-false-confidence");
+  assert.deepEqual(I.caseReading(c), { main: "error", rawGate: "PASS", gateNote: "pass_unconfirmed", score: null, passed: false, insufficientInformation: true });
+  // A recorded gate-blocking failure keeps its FAIL; a failed case with a PASS gate is not read as a pass either.
+  assert.equal(I.caseReading({ ...c, gate: "FAIL" }).gateNote, "blocking_failure_recorded");
+  assert.equal(I.caseReading({ ...c, status: "failed" }).gateNote, "pass_not_case");
+  assert.equal(I.caseReading({ ...c, status: "passed" }).gateNote, null);
+});
+
+test("null, zero, not assessed, unscored and error stay distinct states", () => {
+  const st = (score, assessed) => I.dimensionState({ score, assessed });
+  assert.deepEqual([st(null, 0), st(null, 2), st(0, 3), st(40, 3)], ["not_assessed", "unscored", "zero", "scored"]);
+  const nojudge = byPath("health-steady-nojudge/health-report.json");
+  assert.deepEqual(nojudge.dimensions.map(I.dimensionState), ["not_assessed", "not_assessed", "not_assessed", "not_assessed", "scored", "not_assessed", "not_assessed"]);
+  const blurt = byPath("health-blurt/health-report.json");
+  assert.ok(blurt.dimensions.some(d => I.dimensionState(d) === "zero"), "a real zero is a zero, not missing");
+});
+
+test("readings change nothing in the three result files", () => {
+  for (const f of SAMPLE.files) {
+    const before = JSON.stringify(f.value);
+    const x = readOk(structuredClone(f.value), f.path);
+    if (x.kind === "tutor-health") { I.healthReading(x); x.dimensions.forEach(d => { I.dimensionState(d); I.dimensionFindings(d); }); }
+    if (x.kind === "tutor-eval") x.cases.forEach(I.caseReading);
+    assert.equal(JSON.stringify(f.value), before, f.path);
+  }
+});
+
+test("the Chinese and English explanations carry the same placeholders", async () => {
+  const src = (await import("node:fs")).readFileSync(join(repo, "tools/premium-dashboard/app/01-words.js"), "utf8");
+  const { T } = new Function(src + "\nreturn { T };")();
+  const keys = ["hOverall", "hUndetermined", "hUndeterminedSub", "hUndeterminedTip", "hAssessedScore", "hAssessedScoreTip", "hEvDims", "hEvWeight", "hEvRecords",
+    "hEvRecordsTip", "hEvErrors", "hEvUnresolved", "hSeparate", "hFootPartial", "eNoValidScore", "eCaseGate", "gateNote_pass_unconfirmed", "gateNote_pass_not_case",
+    "gateNote_blocking_failure_recorded"];
+  const vars = s => [...s.matchAll(/\{(\w+)\}/gu)].map(m => m[1]).sort();
+  for (const k of keys) {
+    assert.ok(T.zh[k] && T.en[k], k);
+    assert.deepEqual(vars(T.zh[k]), vars(T.en[k]), k);
+  }
 });

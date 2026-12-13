@@ -1,5 +1,5 @@
-// Observatory, part 10 of 11: Other evaluations: one read-only plate per TutorEval result, Tutor Health report and P1 audit.
-// index.html loads app/01 to app/11 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 10 of 12: Other evaluations: one read-only plate per TutorEval result, Tutor Health report and P1 audit.
+// index.html loads app/01 to app/12 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, clear, code, el, pip, st, svg, t, when, whenShort */
@@ -114,7 +114,12 @@ function renderInstruments() {
 }
 function headlineOf(row) {
   const h = row.headline;
-  if (row.kind === "tutor-health") return [gatePip(h.gate), el("span", { text: (h.healthScore == null ? "n/a" : h.healthScore + "/100") + dot + t("gate_" + h.gate) + dot + t("cov_" + h.coverage) })];
+  if (row.kind === "tutor-health") {
+    // With partial coverage the score is the score on the assessed evidence, never the tutor's overall health.
+    const score = h.healthScore == null ? "n/a" : h.healthScore + "/100";
+    const lead = h.overall === "determined" ? t("hOverallShort", { s: score }) : t("hUndeterminedShort") + dot + t("hAssessedScoreShort", { s: score });
+    return [gatePip(h.gate), el("span", { text: lead + dot + t("gate_" + h.gate) + dot + t("cov_" + h.coverage) })];
+  }
   if (row.kind === "tutor-eval") return [el("span", { text: [t("instOverallShort", { s: score2(h.overallScore) }), t("instPassedOf", { p: h.passed, n: h.of }), h.errors ? t("instErrorsN", { n: h.errors }) : null].filter(Boolean).join(dot) })];
   return [p1Pip(h.status), el("span", { text: t("p1s_" + h.status) + dot + t("instPositionsOf", { a: h.attempted, n: h.of }) })];
 }
@@ -147,35 +152,58 @@ function healthPlate(x, n, nums) {
     [t("hScoring"), shortIdentity(x.scoringIdentity) || "—", "mono", x.scoringIdentity],
     [t("hSource"), ev ? plateLink(nums.get(ev)) : t("instNotLoaded", { id: x.runId })],
     [t("instFile"), x.path, "mono"]]));
-  const c = x.coverage;
+  const c = x.coverage, R = IN.healthReading(x);
   const sevLine = el("span", { class: "rf-sub sev-line" }, ...IN.SEVERITIES.map(s => el("span", { class: "sev-count" }, sevMark(s), t("sev_" + s) + " " + x.findingCounts[s])));
-  sec.append(el("div", { class: "rates inst-rates" },
-    fig(t("hScore"), x.healthScore == null ? "n/a" : [String(x.healthScore), el("small", { text: "/100" })], null,
-      { tip: c.assessed != null ? t("hScoreTip", { a: c.assessed, t: c.total, w: Math.round((c.weightRatio || 0) * 100) }) : null, cls: x.healthScore == null ? "na" : null }),
+  const score = x.healthScore == null ? "n/a" : [String(x.healthScore), el("small", { text: "/100" })];
+  const pct = r => (r == null ? null : (Math.round(r * 1000) / 10).toFixed(1) + "%");
+  // The lead figure: the overall reading when every dimension was assessed, otherwise the plain statement that it
+  // cannot be made, with the score on the assessed evidence beside it at a smaller size.
+  const lead = R.overall === "determined"
+    ? fig(t("hOverall"), score, null, { tip: t("hOverallTip"), cls: x.healthScore == null ? "na" : null })
+    : fig(t("hOverall"), t("hUndetermined"), t("hUndeterminedSub", { a: c.assessed ?? "?", t: c.total ?? "?" }), { cls: "word h-undetermined", tip: t("hUndeterminedTip") });
+  const second = R.overall === "determined"
+    ? fig(t("hCoverage"), t("cov_" + c.status), c.assessed != null ? t("hCovDims", { a: c.assessed, t: c.total }) : null, { cls: "word" })
+    : fig(t("hAssessedScore"), score, null, { cls: "small-num" + (x.healthScore == null ? " na" : ""), tip: t("hAssessedScoreTip") });
+  sec.append(el("div", { class: "rates inst-rates" }, lead, second,
     fig(t("hGate"), [gatePip(x.gateShown), " " + t("gate_" + x.gateShown)], x.gateShown !== x.releaseGate ? t("hGateHistTip") : null, { cls: "word gate-" + x.gateShown }),
-    fig(t("hCoverage"), t("cov_" + c.status), c.assessed != null ? t("hCovLine", { a: c.assessed, t: c.total, r: c.caseRuns ?? "?", e: c.caseRunsExpected ?? "?" }) : null, { cls: "word" }),
     fig(t("hFindings"), String(x.findings.length), [sevLine, x.unresolved.length ? el("span", { class: "rf-sub hint", "data-tip": t("hUnresolvedTip"), text: t("hUnresolvedN", { n: x.unresolved.length }) }) : null])));
+  // Five kinds of coverage and trouble a reader could take for one another, each in its own cell.
+  const cell = (key, value, sub, cls) => el("div", { class: "hev-cell" + (cls ? " " + cls : "") },
+    el("span", { class: "hev-k hint", tabindex: "0", "data-tip": t(key + "Tip"), text: t(key) }), el("span", { class: "hev-v num", text: value }), sub ? el("span", { class: "hev-s", text: sub }) : null);
+  const frac = (a, b) => (a == null || b == null ? "—" : a + "/" + b);
+  sec.append(el("div", { class: "hev", role: "list", "aria-label": t("hEvidence") },
+    cell("hEvDims", frac(R.dimensions.assessed, R.dimensions.total), R.dimensions.total ? pct(R.dimensions.assessed / R.dimensions.total) : null),
+    cell("hEvWeight", frac(R.weight.scored, R.weight.total), pct(R.weight.ratio)),
+    cell("hEvRecords", frac(R.records.present, R.records.expected), t("hEvRecordsSub")),
+    cell("hEvErrors", R.errors ? frac(R.errors.n, R.errors.of) : "—", R.errors ? null : t("hEvErrorsNone"), R.errors && R.errors.n ? "bad" : null),
+    cell("hEvUnresolved", String(R.unresolved), null, R.unresolved ? "bad" : null)));
   // Seven dimensions: the score on a 0–100 hairline, how many case runs it rests on, and one mark per finding.
   const dims = el("div", { class: "hdims", role: "table" });
   for (const d of x.dimensions) {
     const marks = el("div", { class: "hmarks" }, ...d.findings.map(f => el("button", { type: "button", class: "fmark", "aria-label": t("sev_" + f.severity) + dot + f.title,
       "data-tip": [f.title, f.scenarioId, t("sev_" + f.severity)].filter(Boolean).join(dot), onclick: () => openFinding(sec, f.id) }, sevMark(f.severity))));
-    dims.append(el("div", { class: "hdim" + (d.score == null ? " none" : ""), role: "row" },
+    const ds = IN.dimensionState(d), df = IN.dimensionFindings(d);
+    // Score, evidence and findings side by side: a full score with serious findings keeps both in view.
+    if (df.serious) marks.append(el("span", { class: "hfind-n small" },
+      el("span", { text: IN.SEVERITIES.filter(s => df.by[s] && s !== "info").map(s => t("sev_" + s) + " " + df.by[s]).join(" ") }),
+      df.types.length ? el("span", { class: "hfind-types mono", text: df.types.map(code).join(", ") }) : null));
+    dims.append(el("div", { class: "hdim" + (d.score == null ? " none" : "") + (df.serious && d.score != null ? " serious" : ""), role: "row" },
       el("span", { class: "hdim-name", role: "rowheader", text: t("dim_" + d.id) }),
-      el("span", { class: "hdim-scale", role: "cell" }, scaleMark(d.score, 100, d.score == null ? t("hNotAssessed") : t("dim_" + d.id) + " " + d.score + "/100")),
+      el("span", { class: "hdim-scale", role: "cell" }, scaleMark(d.score, 100, ds === "not_assessed" ? t("hNotAssessed") : ds === "unscored" ? t("hUnscored") : t("dim_" + d.id) + " " + d.score + "/100")),
       el("span", { class: "hdim-score num", role: "cell", text: d.score == null ? "—" : String(d.score) }),
-      el("span", { class: "hdim-n small", role: "cell", text: d.score == null && !d.assessed ? t("hNotAssessed") : [t("hAssessed", { n: d.assessed }), d.unresolved ? t("hUnresolvedN", { n: d.unresolved }) : null].filter(Boolean).join(dot) }),
+      el("span", { class: "hdim-n small", role: "cell", text: ds === "not_assessed" ? t("hNotAssessed") : [t("hAssessed", { n: d.assessed }), d.unresolved ? t("hUnresolvedN", { n: d.unresolved }) : null].filter(Boolean).join(dot) }),
       el("span", { class: "hdim-marks", role: "cell" }, marks)));
   }
   dims.append(el("div", { class: "hdim haxis", "aria-hidden": "true" }, el("span"), el("span", { class: "hdim-scale iaxis" }, el("span", { text: "0" }), el("span", { text: "50" }), el("span", { text: "100" }))));
   sec.append(dims);
-  sec.append(findingsList(x));
+  if (x.dimensions.some(d => d.score != null && IN.dimensionFindings(d).serious)) sec.append(el("p", { class: "h-separate small", text: t("hSeparate") }));
+  sec.append(findingsList(x, ev ? nums.get(ev) : null));
   if (x.unresolved.length) {
     sec.append(el("div", { class: "inst-unres" }, el("h3", { text: t("hUnresolvedHead") }),
       el("ul", null, ...x.unresolved.map(u => el("li", null, el("span", { class: "mono", text: u.scenarioId + (u.decisionPointId ? " / " + u.decisionPointId : "") }),
         dot + code(u.reason) + (u.rubricId ? dot : ""), u.rubricId ? el("span", { class: "mono faint", text: u.rubricId }) : null)))));
   }
-  sec.append(el("p", { class: "plate-foot", text: t("hFoot") }));
+  sec.append(el("p", { class: "plate-foot", text: t(R.overall === "determined" ? "hFoot" : "hFootPartial") }));
   return sec;
 }
 function openFinding(sec, id) {
@@ -188,7 +216,7 @@ function openFinding(sec, id) {
   const s = f.querySelector("summary");
   if (s) s.focus({ preventScroll: true });
 }
-function findingsList(x) {
+function findingsList(x, evalPlateNo) {
   if (!x.findings.length) return el("p", { class: "small muted", text: t("hFindingsNone") });
   const outer = el("details", { class: "inst-findings" }, el("summary", { text: t("hFindingsOpen", { n: x.findings.length }) }));
   const rank = s => IN.SEVERITIES.indexOf(s);
@@ -202,7 +230,9 @@ function findingsList(x) {
         el("summary", null, sevMark(f.severity), el("span", { class: "f-title", text: f.title }), el("span", { class: "f-where small faint", text: where })),
         el("dl", null, row("fObserved", f.observed), row("fExpected", f.expected), row("fDiagnosis", f.diagnosis), row("fImpact", f.impact),
           f.recommendations.length ? el("div", null, el("dt", { text: t("fRecs") }), el("dd", null, el("ul", null, ...f.recommendations.map(r => el("li", { text: r.text }))))) : null,
-          row("fRetest", f.retest.join(", ")), f.confidence != null ? row("fStrength", t("fConfidence", { p: Math.round(f.confidence * 100) })) : null)));
+          row("fRetest", f.retest.join(", ")), f.confidence != null ? row("fStrength", t("fConfidence", { p: Math.round(f.confidence * 100) })) : null,
+          evalPlateNo && f.scenarioId ? el("div", null, el("dt", { text: t("fCase") }), el("dd", null, el("button", { type: "button", class: "link-btn",
+            onclick: () => goCase(evalPlateNo, f.scenarioId, f.runIndex), text: t("fCaseGo", { c: f.scenarioId, n: roman(evalPlateNo) }) }))) : null)));
     }
   }
   return outer;
@@ -246,18 +276,51 @@ function evalPlate(x, n, nums) {
     el("span", { class: "ecell", role: "columnheader" }, el("span", { class: "evert", text: t("eColStatus") }))));
   for (const c of x.cases) {
     const name = c.caseId + (x.runsPerCase > 1 ? " #" + c.runIndex : "");
-    grid.append(el("div", { class: "erow" + (c.status === "error" ? " err" : ""), role: "row" },
+    grid.append(el("div", { class: "erow" + (c.status === "error" ? " err" : ""), role: "row", id: caseRowId(n, c.caseId, c.runIndex) },
       el("span", { class: "ecase", role: "rowheader", "data-tip": [c.caseVersion, c.locale].filter(Boolean).join(dot) || null, text: name }),
       ...cats.map(cat => el("span", { class: "ecell", role: "cell" }, ...c.rubrics.filter(r => r.category === cat).map(r => el("span", { class: "emark",
         "data-tip": [r.id, t("rr_" + r.result), r.weight != null ? t("eWeight", { w: r.weight }) : null, r.critical ? t("eCriticalRubric") : null].filter(Boolean).join(dot) }, rubricPip(r.result))))),
       el("span", { class: "ecell", role: "cell" }, ...c.criticalFailures.map(f => el("span", { class: "emark", "data-tip": [code(f.type), f.severity, f.evidence].filter(Boolean).join(dot) }, sevMark("critical")))),
-      el("span", { class: "ecell", role: "cell", "data-tip": [t("cs_" + c.status), c.gate ? t("eGateTip", { g: c.gate }) : null].filter(Boolean).join(dot) }, statusPip(c.status))));
+      el("span", { class: "ecell", role: "cell", "data-tip": [t("cs_" + c.status), c.gate ? t("eGateRaw", { g: c.gate }) : null, IN.caseReading(c).gateNote ? t("gateNote_" + IN.caseReading(c).gateNote) : null].filter(Boolean).join(dot) }, statusPip(c.status))));
   }
   grid.append(el("div", { class: "erow efoot", role: "row" }, el("span", { class: "ecase", role: "rowheader", text: t("eCatScores") }),
     ...cats.map(cat => el("span", { class: "ecell num", role: "cell", "data-tip": t("cat_" + cat), text: score2(x.categoryScores[cat]) })),
     el("span", { class: "ecell", role: "cell" }), el("span", { class: "ecell", role: "cell" })));
   sec.append(el("div", { class: "egrid-box" }, grid));
+  // Case runs in error: the status leads; the raw qualityGate stays readable with what it does not say. Case runs whose
+  // reading is the same (score, passed, raw gate, why) share one entry that names each of them.
+  const errs = x.cases.filter(c => c.status === "error");
+  if (errs.length) {
+    const groups = new Map();
+    for (const c of errs) {
+      const r = IN.caseReading(c), key = JSON.stringify([r.score, r.passed, r.rawGate, r.insufficientInformation, r.gateNote]);
+      if (!groups.has(key)) groups.set(key, { r, cases: [] });
+      groups.get(key).cases.push(c);
+    }
+    sec.append(el("div", { class: "ecase-notes" }, el("h3", { text: t("eErrorCases", { n: errs.length }) }), el("ul", null, ...[...groups.values()].map(({ r, cases }) =>
+      el("li", { class: "ecase-note" },
+        el("div", { class: "ecn-head" }, statusPip("error"), el("strong", { text: t("cs_error") }),
+          el("span", { class: "ecn-cases" }, ...cases.map(c => el("button", { type: "button", class: "ecn-case mono", onclick: () => goCase(n, c.caseId, c.runIndex),
+            text: c.caseId + (x.runsPerCase > 1 ? " #" + c.runIndex : "") })))),
+        el("dl", { class: "ecn-facts" },
+          el("div", null, el("dt", { text: t("eCaseScore") }), el("dd", { text: r.score == null ? t("eNoValidScore") : score2(r.score) })),
+          el("div", null, el("dt", { text: t("eCasePassed") }), el("dd", { class: "mono", text: r.passed == null ? "—" : String(r.passed) })),
+          el("div", null, el("dt", { text: t("eCaseGate") }), el("dd", { class: "mono", text: r.rawGate || "—" })),
+          r.insufficientInformation ? el("div", null, el("dt", { text: t("eCaseWhy") }), el("dd", { text: t("eInsufficient") })) : null),
+        r.gateNote ? el("p", { class: "ecn-note small", text: t("gateNote_" + r.gateNote) }) : null)))));
+  }
   return sec;
+}
+const caseRowId = (n, caseId, runIndex) => plateIdOf(n) + "-case-" + String(caseId).replace(/[^a-zA-Z0-9_-]/gu, "_") + "-" + (runIndex || 1);
+// From a finding to the case run it came from, on the TutorEval plate: scrolled to and marked for a moment.
+function goCase(n, caseId, runIndex) {
+  const row = $(caseRowId(n, caseId, runIndex)) || $(caseRowId(n, caseId, 1));
+  if (!row) { goPlate(n); return; }
+  row.scrollIntoView({ block: "center" });
+  row.classList.add("flash");
+  setTimeout(() => row.classList.remove("flash"), 1600);
+  const head = row.querySelector(".ecase");
+  if (head) { head.setAttribute("tabindex", "-1"); head.focus({ preventScroll: true }); }
 }
 
 // ---------- P1 audit ----------
