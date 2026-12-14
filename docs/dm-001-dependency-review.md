@@ -30,6 +30,11 @@ Git repository and set CHROME_PATH to Chrome. Keep real ledgers and private inpu
 - The [baseline CI](https://github.com/shuangyan123/tutorbench/actions/runs/49268102199)
   already resolved the Node image to the digest now shared by both build stages.
   Review the digest against the official Node 24 Bookworm image at each security release.
+  The base digest predates [Bookworm security updates](https://security-tracker.debian.org/tracker/)
+  for glibc, zlib, libzstd, PAM and util-linux. Refresh only the affected installed packages
+  through signed APT indexes before either stage. The resolved patches can change on rebuild.
+  Use a clean build to refresh this layer and compare the CI package list with the security
+  archive. Retire the extra layer once the base contains the fixes.
   A pinned image receives no automatic base fixes. Rebuild and check the OS package log,
   non-root user, production dependency set, migrations and probes before advancing.
   postgres:16 and the runner labels still float. Record their resolved versions from each CI run.

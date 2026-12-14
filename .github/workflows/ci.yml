@@ -135,6 +135,10 @@ jobs:
           /usr/lib/postgresql/16/bin/pg_dump --version | grep -F 'PostgreSQL) 16.'
           /usr/lib/postgresql/16/bin/pg_restore --version | grep -F 'PostgreSQL) 16.'
           /usr/lib/postgresql/16/bin/psql --version | grep -F 'PostgreSQL) 16.'
+      - name: Record PostgreSQL service versions
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: docker exec "$POSTGRES_CONTAINER" sh -ec 'postgres --version && dpkg-query -W'
       - name: Run PostgreSQL integration and concurrency tests
         env:
           COMMUNITY_REVIEW_DATABASE_URL: postgresql://tutorbench:tutorbench@127.0.0.1:5432/tutorbench_community_review
