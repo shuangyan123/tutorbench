@@ -210,21 +210,35 @@ function runsRoots(paths) {
 // so the disk is never idle between two files. (Each record used to be read twice, one file at a time: a folder of 10,000
 // records took about 13 s, now about 5 s.) The readers get one object per file whose text() and arrayBuffer() share those
 // bytes; what each file is taken to be, and in what order, does not change. Files no reader opens (a database, a CSV
-// other than the quota ledger) are never read, and a file over 64 MB is not read ahead (a reader that wants it reads it).
-const READ_AHEAD = 16, READ_AHEAD_MAX_BYTES = 64 * 1024 * 1024;
+// other than the quota ledger) are never read.
+// Memory: what is read ahead, the file being looked at included, never comes to more than READ_AHEAD_BUDGET bytes, and a
+// file over READ_AHEAD_MAX_BYTES is never read ahead (a reader that wants it reads it when it gets there, as it always
+// did). A folder of many large files is read with fewer files ahead, never with more memory (find-browser.test.mjs).
+const READ_AHEAD = 16, READ_AHEAD_MAX_BYTES = 16 * 1024 * 1024, READ_AHEAD_BUDGET = 64 * 1024 * 1024;
 function readOnce(entries, wanted) {
-  const bytes = new Map();
+  const ahead = new Map();   // index → { bytes on their way, the file's size }
+  let held = 0;              // the sizes of the files in ahead
+  // false when the file would take the read-ahead past its budget: it and the files after it wait until earlier files
+  // are passed, so what is read ahead is always the next files in order (a file too large to read ahead is passed over)
   const start = i => {
-    if (i >= entries.length || bytes.has(i) || !wanted(entries[i])) return;
+    if (i >= entries.length || ahead.has(i) || !wanted(entries[i])) return true;
+    const size = entries[i].f.size;
+    if (size > READ_AHEAD_MAX_BYTES) return true;
+    if (held + size > READ_AHEAD_BUDGET) return false;
     const p = entries[i].f.arrayBuffer();
     p.catch(() => { /* the reader that asks for it gets the error */ });
-    bytes.set(i, p);
+    ahead.set(i, { p, size });
+    held += size;
+    return true;
   };
+  let current = null;        // the file being looked at, if it was read ahead: its bytes count until the next file
   return i => {
-    for (let k = i; k <= i + READ_AHEAD; k++) start(k);
-    const f = entries[i].f, own = bytes.get(i);
-    bytes.delete(i);
-    let buf = own || null, text = null;
+    if (current) { held -= current.size; current = null; }
+    for (const [k, x] of ahead) if (k < i) { ahead.delete(k); held -= x.size; }   // files passed without being looked at
+    for (let k = i; k <= i + READ_AHEAD; k++) if (!start(k)) break;
+    const f = entries[i].f, own = ahead.get(i);
+    if (own) { ahead.delete(i); current = own; }
+    let buf = own ? own.p : null, text = null;
     const arrayBuffer = () => buf || (buf = f.arrayBuffer());
     // as File.text(): UTF-8, a leading byte order mark dropped, bad bytes replaced
     return { name: f.name, size: f.size, type: f.type, arrayBuffer, text: () => text || (text = arrayBuffer().then(b => new TextDecoder().decode(b))) };
@@ -243,7 +257,7 @@ async function loadFiles(files, name) {
   const isLedger = p => /(?:^|\/)quota\/ledger\.csv$/u.test(p) || /^(?:[^/]+\/)?ledger\.csv$/u.test(p);
   const isSnap = p => /(?:^|\/)quota\/snapshots\/[^/]+\.json$/u.test(p) || /^(?:[^/]+\/)?snapshots\/[^/]+\.json$/u.test(p);
   const sizes = () => [instFound.length, instErrors.length, wbFound.plans.length, wbFound.streams.length, wbFound.configs.length, wbFound.errors.length];
-  const reader = readOnce(withPath, x => x.f.size <= READ_AHEAD_MAX_BYTES && (/\.jsonl?$/iu.test(x.path) || isLedger(x.path)));
+  const reader = readOnce(withPath, x => /\.jsonl?$/iu.test(x.path) || isLedger(x.path));
   for (let at = 0; at < withPath.length; at++) {
     const { f, path } = withPath[at], rd = reader(at);
     const note = (cls, more) => intake.push({ path, size: f.size, cls, ...more });

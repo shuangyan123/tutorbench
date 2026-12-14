@@ -196,3 +196,60 @@ test("a folder is read once per file, and files no reader opens are never read",
     assert.equal(r.reads["notes.txt"] ?? 0, 0, "nor a text file");
   });
 });
+
+// The read-ahead behind that (readOnce in app/02-core.js) has a memory budget: whatever it holds, the file being looked at
+// included, stays within READ_AHEAD_BUDGET, and a file over READ_AHEAD_MAX_BYTES is never read ahead. The files here only
+// claim their sizes (each read returns 8 bytes), so a folder of gigabytes costs nothing to check.
+test("reading ahead stays within its memory budget, and a file too large to read ahead is read only when it is reached", async () => {
+  await withPage(async h => {
+    const r = await h.eval(`(() => {
+      const MiB = 1024 * 1024;
+      // look at each file in turn, as loadFiles does; after each step, count what the read-ahead holds: every file it
+      // has asked for from this one on (a reader reading a file itself only does so below, after the count)
+      const walk = (sizes, readEach) => {
+        const asked = sizes.map(() => 0);
+        const entries = sizes.map((size, i) => ({ path: "runs/records/r" + i + ".json",
+          f: { name: "r" + i + ".json", size, type: "", arrayBuffer: () => { asked[i]++; return Promise.resolve(new ArrayBuffer(8)); } } }));
+        const read = readOnce(entries, x => /\\.json$/u.test(x.path));
+        let maxHeld = 0, maxFiles = 0;
+        const pastLarge = [];   // looking at a file too large to read ahead, is the next file already on its way?
+        for (let i = 0; i < sizes.length; i++) {
+          const rd = read(i);
+          let held = 0, n = 0;
+          for (let k = i; k < sizes.length; k++) if (asked[k]) { held += sizes[k]; n++; }
+          maxHeld = Math.max(maxHeld, held); maxFiles = Math.max(maxFiles, n);
+          if (sizes[i] > READ_AHEAD_MAX_BYTES && i + 1 < sizes.length) pastLarge.push(asked[i + 1] > 0);
+          if (readEach) rd.arrayBuffer();
+        }
+        return { maxHeld, maxFiles, asked, pastLarge };
+      };
+      const fill = (n, size) => Array.from({ length: n }, () => size);
+      const mixed = Array.from({ length: 120 }, (_, i) => (i % 17 === 5 ? 200 * MiB : i % 3 ? 13 * 1024 : (i % 7 + 9) * MiB));
+      return { MiB, budget: READ_AHEAD_BUDGET, maxFile: READ_AHEAD_MAX_BYTES, ahead: READ_AHEAD, mixedSizes: mixed,
+        small: walk(fill(300, 13 * 1024), true),
+        atLimit: walk(fill(40, READ_AHEAD_MAX_BYTES), true),
+        large: walk(fill(60, 15 * MiB), true),
+        tooLarge: walk(fill(10, 200 * MiB), false),
+        tooLargeRead: walk(fill(10, 200 * MiB), true),
+        mixed: walk(mixed, false), mixedRead: walk(mixed, true) };
+    })()`);
+    assert.ok(r.budget <= 64 * r.MiB, "the budget is at most 64 MiB");
+    assert.ok(r.maxFile <= r.budget, "a file read ahead fits in the budget");
+    // many small files: the full window, the file being looked at and READ_AHEAD after it
+    assert.equal(r.small.maxFiles, r.ahead + 1);
+    assert.deepEqual([...new Set(r.small.asked)], [1], "every small file is read exactly once");
+    for (const name of ["atLimit", "large", "mixed", "mixedRead"]) assert.ok(r[name].maxHeld <= r.budget, name + ": held " + r[name].maxHeld + " bytes, over the budget");
+    // large files still have something read ahead, only fewer of them
+    assert.ok(r.large.maxFiles >= 2 && r.large.maxFiles < r.ahead + 1, "large files: " + r.large.maxFiles + " held at once");
+    assert.deepEqual([...new Set(r.large.asked)], [1], "every large file is read exactly once");
+    assert.deepEqual([...new Set(r.atLimit.asked)], [1], "every file at the size limit is read exactly once");
+    // a file too large to read ahead: never read ahead, read once when its reader asks for it
+    assert.deepEqual([...new Set(r.tooLarge.asked)], [0], "files over the limit are not read ahead");
+    assert.deepEqual([...new Set(r.tooLargeRead.asked)], [1], "and are read once when reached");
+    assert.ok(r.mixed.pastLarge.length > 0 && r.mixed.pastLarge.every(Boolean), "a file too large to read ahead does not hold up the files after it");
+    r.mixedSizes.forEach((size, i) => {
+      assert.equal(r.mixed.asked[i], size > r.maxFile ? 0 : 1, "mixed folder, file " + i + " (" + size + " bytes) read ahead");
+      assert.equal(r.mixedRead.asked[i], 1, "mixed folder, file " + i + " read exactly once");
+    });
+  });
+});
