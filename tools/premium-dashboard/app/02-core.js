@@ -219,12 +219,11 @@ function readOnce(entries, wanted) {
   const ahead = new Map();   // index → { bytes on their way, the file's size }
   let held = 0;              // the sizes of the files in ahead
   // false when the file would take the read-ahead past its budget: it and the files after it wait until earlier files
-  // are passed, so what is read ahead is always the next files in order (a file too large to read ahead is passed over)
+  // are passed. Stop at a large file too, so its on-demand read has the window to itself.
   const start = i => {
     if (i >= entries.length || ahead.has(i) || !wanted(entries[i])) return true;
     const size = entries[i].f.size;
-    if (size > READ_AHEAD_MAX_BYTES) return true;
-    if (held + size > READ_AHEAD_BUDGET) return false;
+    if (size > READ_AHEAD_MAX_BYTES || held + size > READ_AHEAD_BUDGET) return false;
     const p = entries[i].f.arrayBuffer();
     p.catch(() => { /* the reader that asks for it gets the error */ });
     ahead.set(i, { p, size });
@@ -244,7 +243,14 @@ function readOnce(entries, wanted) {
     return { name: f.name, size: f.size, type: f.type, arrayBuffer, text: () => text || (text = arrayBuffer().then(b => new TextDecoder().decode(b))) };
   };
 }
+// 连续选择或拖入多个目录时，共用一个读取窗口。一次失败不阻塞后续导入。
+let importTail = Promise.resolve();
 async function loadFiles(files, name) {
+  const current = importTail.then(() => importFolder(files, name));
+  importTail = current.catch(() => {});
+  return current;
+}
+async function importFolder(files, name) {
   const input = { records: [], recordNames: [], recordRoots: [], batches: [], indexes: [], reports: [], expectations: [], reviews: [], gates: [], probeSets: [] };
   const extra = [], instFound = [], instErrors = [], wbFound = { plans: [], streams: [], configs: [], errors: [] };
   const src = { roots: [], indexes: new Map(), records: new Map(), batches: new Map(), batchCopies: new Map(), reports: new Map(), expectations: [], reviews: new Map(), gates: [], probeSets: [], ignored: [] };
@@ -257,7 +263,10 @@ async function loadFiles(files, name) {
   const isLedger = p => /(?:^|\/)quota\/ledger\.csv$/u.test(p) || /^(?:[^/]+\/)?ledger\.csv$/u.test(p);
   const isSnap = p => /(?:^|\/)quota\/snapshots\/[^/]+\.json$/u.test(p) || /^(?:[^/]+\/)?snapshots\/[^/]+\.json$/u.test(p);
   const sizes = () => [instFound.length, instErrors.length, wbFound.plans.length, wbFound.streams.length, wbFound.configs.length, wbFound.errors.length];
-  const reader = readOnce(withPath, x => /\.jsonl?$/iu.test(x.path) || isLedger(x.path));
+  // 只预读有消费者的 JSONL，避免跳过文件时仍有后台读取占用内存。
+  const indexes = new Set(roots.map(root => root + "index.jsonl"));
+  const reader = readOnce(withPath, ({ path }) => /\.json$/iu.test(path) || isLedger(path)
+    || indexes.has(path) || /(?:^|\/)progress\/[^/]+\.jsonl$/u.test(path));
   for (let at = 0; at < withPath.length; at++) {
     const { f, path } = withPath[at], rd = reader(at);
     const note = (cls, more) => intake.push({ path, size: f.size, cls, ...more });

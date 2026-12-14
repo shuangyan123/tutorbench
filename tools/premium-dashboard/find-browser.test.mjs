@@ -212,13 +212,13 @@ test("reading ahead stays within its memory budget, and a file too large to read
           f: { name: "r" + i + ".json", size, type: "", arrayBuffer: () => { asked[i]++; return Promise.resolve(new ArrayBuffer(8)); } } }));
         const read = readOnce(entries, x => /\\.json$/u.test(x.path));
         let maxHeld = 0, maxFiles = 0;
-        const pastLarge = [];   // looking at a file too large to read ahead, is the next file already on its way?
+        const pastLarge = [];   // no buffered neighbours when a large file is read on demand
         for (let i = 0; i < sizes.length; i++) {
           const rd = read(i);
           let held = 0, n = 0;
           for (let k = i; k < sizes.length; k++) if (asked[k]) { held += sizes[k]; n++; }
           maxHeld = Math.max(maxHeld, held); maxFiles = Math.max(maxFiles, n);
-          if (sizes[i] > READ_AHEAD_MAX_BYTES && i + 1 < sizes.length) pastLarge.push(asked[i + 1] > 0);
+          if (sizes[i] > READ_AHEAD_MAX_BYTES && i + 1 < sizes.length) pastLarge.push(held);
           if (readEach) rd.arrayBuffer();
         }
         return { maxHeld, maxFiles, asked, pastLarge };
@@ -228,6 +228,7 @@ test("reading ahead stays within its memory budget, and a file too large to read
       return { MiB, budget: READ_AHEAD_BUDGET, maxFile: READ_AHEAD_MAX_BYTES, ahead: READ_AHEAD, mixedSizes: mixed,
         small: walk(fill(300, 13 * 1024), true),
         atLimit: walk(fill(40, READ_AHEAD_MAX_BYTES), true),
+        oneOver: walk([...fill(4, 16 * MiB), 1], true),
         large: walk(fill(60, 15 * MiB), true),
         tooLarge: walk(fill(10, 200 * MiB), false),
         tooLargeRead: walk(fill(10, 200 * MiB), true),
@@ -238,6 +239,7 @@ test("reading ahead stays within its memory budget, and a file too large to read
     // many small files: the full window, the file being looked at and READ_AHEAD after it
     assert.equal(r.small.maxFiles, r.ahead + 1);
     assert.deepEqual([...new Set(r.small.asked)], [1], "every small file is read exactly once");
+    assert.equal(r.oneOver.maxHeld, 64 * r.MiB, "four 16 MiB files fit, a further byte must wait");
     for (const name of ["atLimit", "large", "mixed", "mixedRead"]) assert.ok(r[name].maxHeld <= r.budget, name + ": held " + r[name].maxHeld + " bytes, over the budget");
     // large files still have something read ahead, only fewer of them
     assert.ok(r.large.maxFiles >= 2 && r.large.maxFiles < r.ahead + 1, "large files: " + r.large.maxFiles + " held at once");
@@ -246,10 +248,41 @@ test("reading ahead stays within its memory budget, and a file too large to read
     // a file too large to read ahead: never read ahead, read once when its reader asks for it
     assert.deepEqual([...new Set(r.tooLarge.asked)], [0], "files over the limit are not read ahead");
     assert.deepEqual([...new Set(r.tooLargeRead.asked)], [1], "and are read once when reached");
-    assert.ok(r.mixed.pastLarge.length > 0 && r.mixed.pastLarge.every(Boolean), "a file too large to read ahead does not hold up the files after it");
+    assert.ok(r.mixed.pastLarge.length > 0 && r.mixed.pastLarge.every(bytes => bytes === 0), "an oversized read must not overlap any prefetch");
     r.mixedSizes.forEach((size, i) => {
       assert.equal(r.mixed.asked[i], size > r.maxFile ? 0 : 1, "mixed folder, file " + i + " (" + size + " bytes) read ahead");
       assert.equal(r.mixedRead.asked[i], 1, "mixed folder, file " + i + " read exactly once");
     });
+  });
+});
+
+test("a second folder waits for a large read, then imports even if that read failed", async () => {
+  await withPage(async h => {
+    const result = await h.eval(`(async () => {
+      const reads = [], limit = 64 * 1024 * 1024;
+      const file = (name, size, read) => ({ name, size, type: "", arrayBuffer() {
+        reads.push(name);
+        return read();
+      } });
+      const data = async () => new TextEncoder().encode("{}").buffer;
+      let rejectFirst, signal;
+      const started = new Promise(resolve => { signal = resolve; });
+      const first = loadFiles([
+        file("large.json", limit, () => new Promise((_, reject) => { rejectFirst = reject; signal(); })),
+        file("ignored.jsonl", 2, data),
+        file("oversized.json", limit + 1, data),
+        file("tail.json", 2, data),
+      ], "first");
+      await started;
+      const second = loadFiles([file("second.json", 2, data)], "second");
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const whileBlocked = reads.slice();
+      rejectFirst(new Error("synthetic read failure"));
+      await Promise.all([first, second]);
+      return { whileBlocked, reads, folder: st.intake.name };
+    })()`);
+    assert.deepEqual(result.whileBlocked, ["large.json"]);
+    assert.deepEqual(result.reads, ["large.json", "oversized.json", "tail.json", "second.json"]);
+    assert.equal(result.folder, "second");
   });
 });
