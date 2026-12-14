@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-scroll="document" data-stamps="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<!-- Where the Observatory's own modules and synthetic samples are read from. In a checkout: the product folder,
+     unchanged. In the packaged copy: vendor/. -->
+<meta name="obs-base" content="../../../tools/premium-dashboard/">
+<title>观测台 · 研究工作区原型（OBS-002 A · 合成数据）</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文 / Skip to content</a>
+<div class="app">
+  <aside class="rail" id="rail" aria-label="目录 / Contents"></aside>
+  <div class="sheet">
+    <main id="main" tabindex="-1">
+      <div class="sheet-inner" id="page"></div>
+    </main>
+  </div>
+</div>
+<button type="button" class="totop" id="totop"><span aria-hidden="true">↑</span><span>回到顶部 / Top</span></button>
+<div class="scrim" id="scrim" hidden></div>
+<div class="find" id="find" hidden role="dialog" aria-modal="true" aria-label="查找 / Find">
+  <div class="find-box">
+    <input class="find-input" id="find-input" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false" aria-controls="find-results">
+    <div class="find-results" id="find-results" role="listbox"></div>
+  </div>
+</div>
+<div class="sr-only" id="find-status" role="status" aria-live="polite"></div>
+<div class="sr-only" id="route-status" role="status" aria-live="polite"></div>
+<div class="hud" id="hud" hidden aria-hidden="true"></div>
+<script src="proto-words.js"></script>
+<script src="proto-data.js"></script>
+<script src="proto-vlist.js"></script>
+<script src="proto-app.js"></script>
+<script src="proto-pages-a.js"></script>
+<script src="proto-pages-b.js"></script>
+</body>
+</html>
