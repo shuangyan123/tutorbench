@@ -166,7 +166,8 @@
   O.go = (parts, params, opts) => {
     const next = O.href(parts, params);
     st.intent = (opts && opts.intent) || null;
-    if (opts && opts.replace) { history.replaceState(null, "", next); render(); } else if (location.hash === next) render(); else location.hash = next;
+    // A sandboxed frame (an opaque origin) can refuse the history API; replacing the address there still works.
+    if (opts && opts.replace) { try { history.replaceState(null, "", next); } catch { location.replace(next); return; } render(); } else if (location.hash === next) render(); else location.hash = next;
   };
   O.route = () => O.parse(location.hash);
 
@@ -419,7 +420,7 @@
     chrome();
     document.documentElement.dataset.stamps = st.stamps ? "on" : "off";
     document.documentElement.dataset.scroll = st.scrollMode;
-    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    try { if ("scrollRestoration" in history) history.scrollRestoration = "manual"; } catch { /* a sandboxed frame may refuse it */ }
     window.addEventListener("hashchange", () => { toggleRail(false); render(); });
     window.addEventListener("scroll", onScroll, { passive: true });
     document.querySelector(".sheet").addEventListener("scroll", onScroll, { passive: true });
