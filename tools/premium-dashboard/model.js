@@ -690,7 +690,7 @@
   // The page keeps what is on screen in the address: the view, then its filters, picks and open conversation as query
   // parameters after it ("#runs?batch=b1&run=r1"). A link opens the same view once the same runs folder is loaded.
   // Only these keys are read, in this order; anything else in a hash is ignored.
-  const VIEW_KEYS = ["batch", "judges", "lang", "cards", "tutor", "card", "state", "q", "disagree", "spot", "transport", "ftutor", "fcard", "fversion", "axis",
+  const VIEW_KEYS = ["batch", "judges", "lang", "cards", "tutor", "card", "state", "q", "disagree", "spot", "transport", "ftutor", "fcard", "fversion", "fcardv", "axis",
     "a", "b", "cell", "drop", "ca", "cb", "ccell", "cdrop", "calib", "sel", "probe", "psel", "calls", "run", "attempt", "msg"];
   function encodeViewState(view, params) {
     const q = new URLSearchParams();

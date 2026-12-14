@@ -73,7 +73,7 @@ function findSub(x) {
   if (x.kind === "card") return ["v" + x.version, x.latest ? t("findCardLatest") : t("findCardOlder"), x.langs.map(langShort).join("、"), t("findRecords", { n: x.runs }), t("findBatchesN", { n: x.batches.length })].join(findSep);
   if (x.kind === "instrument") return [t("kind_" + x.instKind), x.who, x.dataset, x.corpus, t("findPlate", { n: x.plate }), x.path].filter(Boolean).join(findSep);
   if (x.kind === "plan") return x.path;
-  return x.path;
+  return [x.path, x.files > 1 ? t("findStreamFiles", { n: x.files }) : null, x.hasPlan ? null : t("findStreamNoPlan")].filter(Boolean).join(findSep);
 }
 
 function renderFindResults() {
@@ -96,7 +96,11 @@ function renderFindResults() {
     if (g.kind === "run" && g.total > items.length) {
       sec.append(el("button", { type: "button", class: "btn-quiet find-more", onclick: () => findGoRuns("run", q) }, t("findRunsAll", { n: g.total }) + " →"));
     } else if (g.total > items.length && !more) {
-      sec.append(el("button", { type: "button", class: "btn-quiet find-more", onclick: () => { findMore.add(g.kind); renderFindResults(); } }, t("findShowAll", { n: g.total })));
+      // Up to FIND_MORE are listed; past that the button says how many it lists, never "all".
+      sec.append(el("button", { type: "button", class: "btn-quiet find-more", onclick: () => { findMore.add(g.kind); renderFindResults(); } },
+        g.total > FIND_MORE ? t("findShowFirst", { k: FIND_MORE, n: g.total }) : t("findShowAll", { n: g.total })));
+    } else if (more && g.total > items.length) {
+      sec.append(el("p", { class: "find-hint", text: t("findRest", { r: g.total - items.length }) }));
     }
     box.append(sec);
   }
@@ -164,7 +168,8 @@ function findGo(x, how) {
     st.view = "runs";
   } else if (x.kind === "card") {
     findFresh(!x.latest);
-    st.runFilter.focus = { tutor: null, card: x.id, version: null };
+    // Exactly the version chosen: an older version's runs are not mixed with the latest's.
+    st.runFilter.focus = { tutor: null, card: x.id, version: null, cardVersion: x.version };
     st.view = "runs";
   } else if (x.kind === "instrument") {
     st.view = "instruments";
@@ -172,10 +177,15 @@ function findGo(x, how) {
     goPlate(x.plate);
     findAnnounce(x.name);
     return;
-  } else if (x.kind === "plan" || x.kind === "stream") {
+  } else if (x.kind === "plan") {
     const w = wbState();
-    const i = x.kind === "plan" ? x.index : w.plans.findIndex(p => p.plan && p.plan.batchId === x.batchId);
-    if (i >= 0) w.planSel = i;
+    w.planSel = x.index;
+    w.streamSel = null;
+    st.view = "workbench";
+  } else if (x.kind === "stream") {
+    // That very file: the workbench shows it with its own batch's plan, or with no plan when none is loaded, never with
+    // the plan of another batch.
+    wbState().streamSel = x.index;
     st.view = "workbench";
   }
   render();

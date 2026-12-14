@@ -107,7 +107,10 @@
         dataset: x.dataset ? x.dataset.id + "@" + x.dataset.version : null, corpus: x.corpus ? x.corpus.id : null, at: x.startedAt || null }));
     });
     (s.plans || []).forEach((p, i) => out.push(entry("plan", (p.plan && p.plan.batchId) || p.path, [p.path], { index: i, batchId: p.plan ? p.plan.batchId : null, path: p.path, source: p.source || null })));
-    (s.streams || []).forEach(x => out.push(entry("stream", x.batchId || x.path, [x.path], { batchId: x.batchId || null, path: x.path })));
+    // A progress file once per file: two files of one batch are two results, told apart by their paths.
+    const streams = s.streams || [], plans = s.plans || [];
+    streams.forEach((x, i) => out.push(entry("stream", x.batchId || x.path, [x.path], { index: i, batchId: x.batchId || null, path: x.path,
+      files: streams.filter(y => y.batchId === x.batchId).length, hasPlan: plans.some(p => p.plan && p.plan.batchId === x.batchId) })));
     return out;
   }
 

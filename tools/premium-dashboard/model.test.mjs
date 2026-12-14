@@ -1497,6 +1497,10 @@ test("search: words, quoted phrases, key:value filters and exclusions, case igno
   assert.deepEqual(M.hitRanges("abc", M.parseQuery("-abc")), []);
   // The search lives in the address too.
   assert.ok(M.VIEW_KEYS.includes("q"));
+  // A list narrowed to one card version keeps the version in its link.
+  assert.ok(M.VIEW_KEYS.includes("fcardv"));
+  assert.deepEqual(M.decodeViewState(M.encodeViewState("runs", { fcard: "synthetic-tiles", fcardv: "0.9.0", cards: "all" })),
+    { view: "runs", params: { cards: "all", fcard: "synthetic-tiles", fcardv: "0.9.0" } });
   assert.equal(M.decodeViewState("#" + M.encodeViewState("runs", { q: 'card:x "two words"' })).params.q, 'card:x "two words"');
 });
 

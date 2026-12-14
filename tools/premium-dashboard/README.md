@@ -36,6 +36,8 @@ After a folder is opened, a line under the masthead says what became of every fi
 
 - The same name twice is shown twice with what tells them apart: a tutor or card at each version (with "N versions" and, for a card, whether it is the latest), and a batch held by two files with whether the content is the same.
 - Choosing a result opens it where it lives and sets the filters to exactly what it names (the earlier batch, language, tutor and card filters and the list's search are cleared), so nothing is hidden by a filter set before.
+- A card result lists exactly that version's conversations (the link keeps it as `fcardv`). A progress file result opens that file on the Workbench, with its own batch's plan or, when none is loaded, with no plan; two files of one batch are two results, and Plate IV offers the other.
+- A group lists its first 6; "Show all" lists up to 60, and past 60 the button says how many it lists and the rest are counted.
 - No match says so, says what was searched, and points to files the page did not read whose path holds the words (for example `ledger` finds `ledger.premium.sqlite` as a database the page does not read). Words said in a conversation are searched by **All conversations**' own search, one click away.
 - Keys: ↓ and ↑ move between the box and the results, Enter opens the first result, Esc closes and gives focus back, Tab stays inside the box.
 
@@ -439,6 +441,7 @@ The page reports instead of trusting:
 | `model.test.mjs` | Node tests for the model, run by `npm test` |
 | `quota.test.mjs` | Node tests for the quota arithmetic, run by `npm test` |
 | `locate.test.mjs` | Node tests for quick find and the import summary, run by `npm test` |
+| `find-browser.test.mjs` | Quick find in a real Chrome or Chromium (over CDP, the transport of `scripts/website-browser.mjs`): a card result lists exactly the version chosen and its link keeps it; a progress file result opens that file with its own batch's plan or none, and two files of one batch are told apart. Run by the quality CI job (needs a browser, so not part of `npm test`). |
 | `instruments.test.mjs` | Node tests for the Other evaluations adapters, run by `npm test`; also checks the sample against TutorBench's own contract validators |
 | `workbench.test.mjs` | Node tests for the Workbench and the helper (against a stand-in checkout), and for agreement with Core's own guards and quoting (`dist/`), run by `npm test` |
 | `workbench-e2e.test.mjs` | End to end with this checkout's Core: plan, offline run, stop between jobs, withdraw, resume, plan again, in a folder whose name has a space and CJK characters. On Windows the stop, withdrawal and resume are the page's own PowerShell lines run in Windows PowerShell 5.1. Also Ctrl+C: the helper started as `npm run observatory` starts it gets SIGINT with a kept-alive and an idle connection open, and must exit 0 with its temporary folder gone and its port free (Windows cannot send a console Ctrl+C to a child, so there the same stop is called in-process and the key is pressed by hand). Run by `npm test` and by the `windows-powershell` CI job. |

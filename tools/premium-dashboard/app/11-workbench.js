@@ -30,7 +30,7 @@ function wbState() {
     st.wb = { helper: WB_TOKEN ? { hello: null, error: null } : null, suggest: null,
       setup: { target: "run", config: "", cards: "", tape: "", "judge-prompts": "", "card-id": "", out: "runs/premium",
         ...Object.fromEntries(WB_CAL_FIELDS.map(([k]) => [k, ""])) },
-      base: null, edits: {}, saved: null, plans: [], planSel: null, planCall: null, streams: [], live: null, run: null, busy: null, error: null, timer: null };
+      base: null, edits: {}, saved: null, plans: [], planSel: null, planCall: null, streams: [], streamSel: null, live: null, run: null, busy: null, error: null, timer: null };
   }
   return st.wb;
 }
@@ -132,7 +132,7 @@ function workbenchFromFiles(found) {
   w.plans = [...w.plans.filter(p => p.source === "helper"), ...found.plans];
   w.streams = found.streams;
   if (!w.helper && found.configs.length) { const c = found.configs[0]; w.base = c; w.setup.config = c.path; w.edits = {}; }
-  w.planSel = null;
+  w.planSel = null; w.streamSel = null;
   return found.errors;
 }
 function workbenchFromSample() {
@@ -143,6 +143,7 @@ function workbenchFromSample() {
   for (const p of s.plans) { const r = WB.readPlan(p.value, p.path); if (r && r.plan) plans.push({ path: p.path, plan: r.plan, source: "sample", coreVerified: null }); else if (r) errors.push(r.error); }
   w.plans = [...w.plans.filter(p => p.source === "helper"), ...plans];
   w.streams = s.progress.map(p => ({ path: p.path, batchId: p.path.split("/").pop().replace(/\.jsonl$/u, ""), text: p.text }));
+  w.streamSel = null;
   if (!w.helper && s.config) {
     w.base = { path: s.config.path, value: s.config.value, config: WB.readConfig(s.config.value) };
     const a = plans.length ? plans[0].plan.command.argv : [];
@@ -154,15 +155,33 @@ function workbenchFromSample() {
   w.planSel = ok ? w.plans.indexOf(ok[0]) : null;
   return errors;
 }
+// A progress file chosen by itself (from Find, or the file picker on Plate IV), else null.
+function wbPicked() {
+  const w = wbState();
+  return w.streamSel != null && w.streams[w.streamSel] ? w.streams[w.streamSel] : null;
+}
 function wbCurrent() {
   const w = wbState();
+  // With a progress file chosen, the plan is its own batch's (the chosen one if it is, else the newest), or none:
+  // never the plan of another batch.
+  const picked = wbPicked();
+  if (picked) {
+    if (w.plans[w.planSel] && w.plans[w.planSel].plan.batchId === picked.batchId) return w.plans[w.planSel];
+    const i = w.plans.map(p => p.plan.batchId).lastIndexOf(picked.batchId);
+    return i >= 0 ? w.plans[i] : null;
+  }
   if (!w.plans.length) return null;
   const i = w.planSel == null || !w.plans[w.planSel] ? w.plans.length - 1 : w.planSel;
   return w.plans[i];
 }
-// The stream for a plan: the live one when the helper follows it, else a loaded file for the same batch.
+// The stream for a plan: the file chosen by itself, else the live one when the helper follows it, else the first loaded
+// file for the same batch.
 function wbStream(plan) {
-  const w = wbState();
+  const w = wbState(), picked = wbPicked();
+  if (picked) {
+    if (!picked.state) picked.state = WB.readProgress(picked.text, picked.batchId);
+    return { live: false, path: picked.path, state: picked.state, exists: true };
+  }
   if (w.live && plan && w.live.batchId === plan.batchId) return { live: true, path: w.live.out + "/progress/" + w.live.batchId + ".jsonl", state: w.live.state, exists: w.live.exists };
   const f = w.streams.find(s => plan && s.batchId === plan.batchId) || (!plan ? w.streams[0] : null);
   if (!f) return null;
@@ -377,6 +396,7 @@ async function wbMakePlan() {
     w.plans.push({ path: t("wbPlanFromHelper", { n: w.plans.filter(p => p.source === "helper").length + 1 }), plan: WB.readPlan(r.plan).plan, source: "helper",
       coreVerified: r.coreVerified, planId: r.planId, at: new Date().toISOString() });
     w.planSel = w.plans.length - 1;
+    w.streamSel = null;
   } else {
     w.error = r.coreVerified === false ? "workbench_plan_core_refused" : r.readError ? r.readError.code : "workbench_plan_none";
     w.errorDetail = r.stderr ? r.stderr.split("\n").slice(-2).join(" ") : r.readError ? r.readError.detail : null;
@@ -388,12 +408,15 @@ const wbStatusPip = s => pip(s === "ready" ? "good" : s === "partial" ? "needs_r
 function wbPlanPlate(entry) {
   const w = wbState(), sec = wbSection(2);
   const plan = entry ? entry.plan : null;
-  const pickPlan = w.plans.length > 1 ? el("label", { class: "wb-pick small", for: "wb-plan-pick" }, t("wbPlanPick"),
-    el("select", { id: "wb-plan-pick", onchange: e => { w.planSel = Number(e.target.value); renderWorkbenchLive(); } },
+  const picked = wbPicked();
+  // Choosing a plan leaves the progress file chosen by itself, if any, and goes back to the plan's own batch.
+  const pickPlan = w.plans.length > 1 || (!entry && w.plans.length) ? el("label", { class: "wb-pick small", for: "wb-plan-pick" }, t("wbPlanPick"),
+    el("select", { id: "wb-plan-pick", onchange: e => { if (e.target.value === "") return; w.planSel = Number(e.target.value); w.streamSel = null; renderWorkbenchLive(); } },
+      !entry ? el("option", { value: "", text: "—", selected: true }) : null,
       ...w.plans.map((p, i) => { const o = el("option", { value: String(i), text: p.path + wbDot + t("wbStatus_" + p.plan.status) }); if (p === entry) o.selected = true; return o; }))) : null;
   sec.append(wbHead(2, "wbKindPlan", plan ? plan.batchId || t("wbPlanNoBatch") : t("wbPlanNone"), pickPlan));
   if (!plan) {
-    sec.append(el("p", { class: "small faint", text: w.helper ? t("wbPlanEmptyHelper") : t("wbPlanEmptyFile") }));
+    sec.append(el("p", { class: "small faint", text: picked ? t("wbPlanNoneFor", { b: picked.batchId }) : w.helper ? t("wbPlanEmptyHelper") : t("wbPlanEmptyFile") }));
     return sec;
   }
   const verified = entry.source === "helper" ? (entry.coreVerified ? t("wbVerifiedCore") : t("wbVerifiedNo")) : t("wbVerifiedPage");
@@ -534,7 +557,13 @@ function wbProgressPlate(plan) {
   const running = !!(w.helper && w.run && w.run.state === "running" && plan && w.run.batchId === plan.batchId);
   const latest = s && s.latest;
   const phase = !s || s.phase === "none" ? "none" : s.phase === "open" ? (running ? "running" : stream.live ? "open" : "open-file") : s.phase;
-  sec.append(wbHead(4, "wbKindProgress", plan ? plan.batchId || "—" : stream ? stream.state.batchId : t("wbPlanNone")));
+  // Two or more loaded progress files of this batch (from different folders): one at a time, chosen here.
+  const batch = plan ? plan.batchId : stream ? stream.state.batchId : null;
+  const same = stream && !stream.live ? w.streams.map((x, i) => [x, i]).filter(([x]) => x.batchId === batch) : [];
+  const pickFile = same.length > 1 ? el("label", { class: "wb-pick small", for: "wb-stream-pick" }, t("wbStreamPick"),
+    el("select", { id: "wb-stream-pick", onchange: e => { w.streamSel = Number(e.target.value); renderWorkbenchLive(); } },
+      ...same.map(([x, i]) => el("option", { value: String(i), text: x.path, selected: x.path === stream.path })))) : null;
+  sec.append(wbHead(4, "wbKindProgress", plan ? plan.batchId || "—" : stream ? stream.state.batchId : t("wbPlanNone"), pickFile));
   if (!plan && !stream) { sec.append(el("p", { class: "small faint", text: t("wbProgressEmpty") })); return sec; }
   const reason = s && s.stopReason;
   sec.append(el("div", { class: "rates inst-rates" },

@@ -516,7 +516,7 @@ function hashState() {
     if (rf.state !== "all") p.state = rf.state;
     if (rf.q) p.q = rf.q;
     Object.assign(p, { disagree: rf.disagree, spot: rf.spot, transport: rf.transport });
-    if (rf.focus) Object.assign(p, { ftutor: rf.focus.tutor, fcard: rf.focus.card, fversion: rf.focus.version });
+    if (rf.focus) Object.assign(p, { ftutor: rf.focus.tutor, fcard: rf.focus.card, fversion: rf.focus.version, fcardv: rf.focus.card ? rf.focus.cardVersion : null });
   }
   if (st.view === "overview" && st.valueAxis === "time") p.axis = "time";
   if (st.view === "compare") {
@@ -556,7 +556,7 @@ function applyHash(hash) {
   pick(p.card, d.runs.some(r => r.card.id === p.card), () => { f.card = p.card; });
   pick(p.state, ["scored", "needs_review", "unscorable", "other_version", "superseded", "calibration"].includes(p.state), () => { rf.state = p.state; });
   rf.disagree = p.disagree === "1"; rf.spot = p.spot === "1"; rf.transport = p.transport === "1"; rf.q = p.q || "";
-  if (p.ftutor || p.fcard || p.fversion) rf.focus = { tutor: p.ftutor || null, card: p.fcard || null, version: p.fversion || null };
+  if (p.ftutor || p.fcard || p.fversion) rf.focus = { tutor: p.ftutor || null, card: p.fcard || null, version: p.fversion || null, cardVersion: (p.fcard && p.fcardv) || null };
   if (p.axis === "time") st.valueAxis = "time";
   if (p.a || p.b) {
     const list = M.setups(views().filter(isEval)).filter(g => g.views.some(v => v.state === "scored"));

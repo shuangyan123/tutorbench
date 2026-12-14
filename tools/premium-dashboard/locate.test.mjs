@@ -106,6 +106,19 @@ test("find: other-evaluation files, plans and progress files are found by their 
   assert.deepEqual(r.groups.map(g => g.kind), ["plan", "stream"]);
 });
 
+test("find: every progress file is its own result, with its index, how many files share its batch and whether its plan is loaded", () => {
+  const plans = [{ path: "w/plan-a.json", plan: { batchId: "batch-a" }, source: "file" }];
+  const streams = [{ path: "one/progress/batch-a.jsonl", batchId: "batch-a" }, { path: "two/progress/batch-a.jsonl", batchId: "batch-a" },
+    { path: "two/progress/orphan.jsonl", batchId: "orphan" }];
+  const ix = L.buildIndex({ plans, streams });
+  const a = group(L.find(ix, "batch-a"), "stream");
+  assert.deepEqual(a.items.map(x => [x.index, x.path, x.files, x.hasPlan]), [[0, "one/progress/batch-a.jsonl", 2, true], [1, "two/progress/batch-a.jsonl", 2, true]]);
+  const o = group(L.find(ix, "orphan"), "stream").items[0];
+  assert.deepEqual([o.index, o.files, o.hasPlan], [2, 1, false]);
+  // The second file of a batch is found by its own path.
+  assert.deepEqual(group(L.find(ix, "two batch-a"), "stream").items.map(x => x.index), [1]);
+});
+
 test("find: groups keep a fixed order, show their first few and say how many there are; nothing for an empty query", () => {
   const res = L.find(index(), "synthetic", { limit: 3 });
   const order = res.groups.map(g => L.KINDS.indexOf(g.kind));
