@@ -72,6 +72,10 @@ test("plan, run, stop between jobs, withdraw, resume and plan again, through the
   // The page's own steps: read the config, change two variables, write it, plan it.
   const hello = await ok("GET", "/api/hello");
   assert.deepEqual([hello.cli, hello.plan, hello.progress], [true, true, true]);
+  // This checkout's version as the page shows it: package.json, and the commit git would print for HEAD.
+  assert.equal(hello.version, JSON.parse(readFileSync(join(repo, "package.json"), "utf8")).version);
+  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" });
+  if (head.status === 0) assert.equal(hello.commit, head.stdout.trim());
   const base = await ok("POST", "/api/read-config", { path: rel + "/config.json" });
   assert.ok(base.config, "Core's example reads as a premium config");
   const edited = W.editConfig(base.value, { batchId, repeats: 40 });

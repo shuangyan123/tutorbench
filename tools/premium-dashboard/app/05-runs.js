@@ -1,5 +1,5 @@
-// Observatory, part 5 of 12: Local notes, the drawer's time line and the All conversations list with its search.
-// index.html loads app/01 to app/12 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 5 of 14: Local notes, the drawer's time line and the All conversations list with its search.
+// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, M, clear, code, colon, el, fmtInt, isSpot, kindOf, langShort, mark, openRun, openRunId, renderViews,
@@ -204,6 +204,7 @@ function renderRuns(vs) {
   // The search box narrows everything below it, the state tabs' counts included; words also find where they were said.
   const query = M.parseQuery(rf.q), hits = new Map();
   const scoped = vs.filter(v => !rf.focus || ((!rf.focus.tutor || v.record.tutor.label === rf.focus.tutor) && (!rf.focus.card || v.record.card.id === rf.focus.card)
+    && (!rf.focus.cardVersion || v.record.card.version === rf.focus.cardVersion)
     && (!rf.focus.version || M.versionKey(v.record) === rf.focus.version))).filter(v => {
     if (query.empty) return true;
     const m = M.matchRun(query, v.record, runInfo(v));
@@ -219,7 +220,7 @@ function renderRuns(vs) {
   box.append(el("div", { class: "tabs", role: "group", "aria-label": t("colState") }, states.map(([k, label]) => el("button", { type: "button", class: "tab", "aria-pressed": rf.state === k ? "true" : "false",
     onclick: () => { rf.state = k; st.limit = 100; renderRunsOnly(); } }, label + " " + scoped.filter(v => inState(v, k)).length))));
   box.append(el("div", { class: "toggles" },
-    rf.focus ? el("span", { class: "focus" }, t("focus", { f: [rf.focus.tutor, rf.focus.version, rf.focus.card].filter(Boolean).join(" · ") }), el("button", { type: "button", class: "btn-quiet", onclick: () => { rf.focus = null; renderRunsOnly(); renderViews(views()); } }, t("clearFocus"))) : null,
+    rf.focus ? el("span", { class: "focus" }, t("focus", { f: [rf.focus.tutor, rf.focus.version, rf.focus.card ? rf.focus.card + (rf.focus.cardVersion ? " v" + rf.focus.cardVersion : "") : null].filter(Boolean).join(" · ") }), el("button", { type: "button", class: "btn-quiet", onclick: () => { rf.focus = null; renderRunsOnly(); renderViews(views()); } }, t("clearFocus"))) : null,
     el("label", null, el("input", { type: "checkbox", id: "only-disagree", checked: rf.disagree, onchange: e => { rf.disagree = e.target.checked; renderRunsOnly(); } }), t("onlyDisagree")),
     el("label", null, el("input", { type: "checkbox", id: "only-spot", checked: rf.spot, onchange: e => { rf.spot = e.target.checked; renderRunsOnly(); } }), t("onlySpot")),
     rf.transport || scoped.some(hasTransport) ? el("label", null, el("input", { type: "checkbox", id: "only-transport", checked: rf.transport, onchange: e => { rf.transport = e.target.checked; renderRunsOnly(); } }), t("onlyTransport")) : null));
@@ -241,7 +242,7 @@ function renderRuns(vs) {
       el("td", null, el("span", { text: r.card.id }), v.olderCard ? el("span", { class: "older", text: "v" + r.card.version + " · " + t("olderCard") }) : null),
       el("td", { text: langShort(r.card.lang) + " #" + r.repeat.index }),
       el("td", { class: "muted", text: code(r.end.reason) }),
-      el("td", { class: "muted", text: whenShort(r.createdAt) })));
+      el("td", { class: "muted", "data-tip": r.createdAt || null, text: whenShort(r.createdAt) })));
     // Where the words were found, across the whole row; clicking it opens the conversation there too.
     if (hit) body.append(el("tr", { class: "hit-row", onclick: open, "aria-hidden": "true" }, el("td", { colspan: String(head.length) },
       el("div", { class: "hit" }, el("span", { class: "hit-where", text: hitWhere(hit, (hits.get(r.runId) || []).length) }), el("span", { class: "hit-text" }, marked(snippet(hit.text, query), query))))));

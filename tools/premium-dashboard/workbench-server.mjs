@@ -63,6 +63,32 @@ export function inside(root, p) {
   return abs;
 }
 const slash = p => p.split(sep).join("/");
+// The commit the checkout is at, read from its own git files (HEAD, then the branch's ref or packed-refs), so the page
+// can say which version it is; null when it is not a git checkout. Nothing is run and nothing is written.
+export function gitHead(root) {
+  try {
+    let dir = join(root, ".git");
+    if (statSync(dir).isFile()) {
+      const m = /^gitdir:\s*(.+)$/mu.exec(readFileSync(dir, "utf8"));
+      if (!m) return null;
+      dir = resolve(root, m[1].trim());
+    }
+    const head = readFileSync(join(dir, "HEAD"), "utf8").trim();
+    if (/^[0-9a-f]{40}$/u.test(head)) return head;
+    const ref = /^ref:\s*(\S+)$/u.exec(head);
+    if (!ref) return null;
+    // A linked worktree keeps its own HEAD; branches live in the main repository (commondir).
+    let common = dir;
+    try { common = resolve(dir, readFileSync(join(dir, "commondir"), "utf8").trim()); } catch { /* not a linked worktree */ }
+    for (const base of [dir, common]) {
+      try { const v = readFileSync(join(base, ...ref[1].split("/")), "utf8").trim(); if (/^[0-9a-f]{40}$/u.test(v)) return v; } catch { /* try packed refs */ }
+    }
+    const packed = readFileSync(join(common, "packed-refs"), "utf8");
+    const line = packed.split("\n").find(l => l.endsWith(" " + ref[1]));
+    return line && /^[0-9a-f]{40}/u.test(line) ? line.slice(0, 40) : null;
+  } catch { return null; }
+}
+const packageVersion = root => { try { return JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version || null; } catch { return null; } };
 
 export function createWorkbench({ root, port = 0, log = () => {} }) {
   root = realpathSync(resolve(root));
@@ -102,7 +128,7 @@ export function createWorkbench({ root, port = 0, log = () => {} }) {
   const api = {
     async "GET /api/hello"() {
       return { root, cli: existsSync(cli), plan: !!(await contract("plan-contract.js")), progress: !!(await contract("progress.js")),
-        node: process.version, platform: process.platform, run: runState() };
+        node: process.version, platform: process.platform, commit: gitHead(root), version: packageVersion(root), run: runState() };
     },
     // Files the setup form can offer: configs, card folders and tapes in the checkout, found by name, depth four at most.
     async "GET /api/suggest"() {

@@ -1268,6 +1268,68 @@ table.wb-calls td.num { white-space: nowrap; }
   .ptick.wb-running { animation: wbpulse 1.4s ease-in-out infinite; }
   @keyframes wbpulse { 50% { background: var(--accent); } }
 }
+/* Quick find (app/12-find.js): a box over the page, opened from the masthead or with / */
+.find-open { display: inline-flex; align-items: center; gap: 8px; }
+.find-key { font: 11px/16px var(--mono); color: var(--ink-3); border: 1px solid var(--rule-strong); border-radius: 3px; padding: 0 5px; }
+@media (hover: none) { .find-key { display: none; } }
+.find { position: fixed; inset: 0; z-index: 30; background: rgba(15, 17, 23, .22); display: grid; justify-items: center; align-items: start;
+  padding: calc(9vh + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px)); }
+.find-box { width: min(680px, 100%); max-height: min(78vh, 720px); display: grid; grid-template-rows: auto 1fr; background: var(--sheet); border: 1px solid var(--rule-strong);
+  border-radius: 10px; box-shadow: 0 1px 2px rgba(21, 23, 30, .06), 0 24px 64px rgba(40, 52, 96, .18); overflow: hidden; }
+.find-input { width: 100%; font: inherit; font-size: 17px; padding: 16px 20px; border: 0; border-bottom: 1px solid var(--rule); background: transparent; color: var(--ink); }
+.find-input:focus { outline: none; }
+.find-box:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
+.find-results { overflow-y: auto; padding: 6px 8px 14px; overscroll-behavior: contain; }
+.find-scope { font-size: 12.5px; color: var(--ink-2); padding: 8px 12px 2px; }
+.find-hint { font-size: 13px; color: var(--ink-3); padding: 2px 12px 6px; }
+.find-group { padding-top: 8px; }
+.find-group h3 { font-size: 11px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); padding: 6px 12px 2px; }
+.find-group h3 .count { margin-left: 6px; letter-spacing: 0; }
+.find-list { list-style: none; margin: 0; padding: 0; }
+.find-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 4px; border-radius: 6px; }
+.find-row:hover, .find-row:focus-within { background: var(--hover); }
+.find-item { flex: 1 1 320px; min-width: 0; display: grid; gap: 1px; text-align: left; border: 0; background: none; border-radius: 6px; padding: 7px 12px; color: var(--ink); }
+.find-item:focus-visible { outline-offset: -2px; }
+.find-name { font-size: 14px; overflow-wrap: anywhere; }
+.find-name.mono { font-size: 13px; }
+.find-sub { font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+.find-acts { display: flex; flex-wrap: wrap; gap: 0 2px; padding: 4px 8px 4px 12px; }
+.find-act { font-size: 12.5px; padding: 3px 8px; }
+.find-more, .find-text { font-size: 13px; margin: 2px 4px 0; }
+.find-text { margin-top: 10px; }
+.find-none { padding: 10px 12px 2px; display: grid; gap: 4px; }
+.find-none-head { font-family: var(--display); font-size: 19px; }
+.find-unread { display: grid; gap: 4px; margin-top: 6px; }
+.find-unread ul { margin: 0; padding-left: 18px; }
+.find-unread .mono { overflow-wrap: anywhere; }
+.find-unread > .find-more { justify-self: start; margin-left: -8px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* The import summary (app/13-intake.js) */
+.intake { border-left: 2px solid var(--accent); background: var(--sheet); padding: 12px 18px; font-size: 14px; display: grid; gap: 10px; }
+.intake.trouble { border-left-color: var(--serious); }
+.in-line { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.in-counts { color: var(--ink-2); }
+.in-n b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.in-n.zero, .in-n.zero b { color: var(--ink-3); font-weight: 400; }
+.in-n.bad b { color: var(--crit-ink); }
+.in-toggle { margin-left: auto; font-size: 13px; padding: 3px 8px; }
+.in-nothing { color: var(--ink-2); max-width: 76ch; }
+.in-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 24px; border-top: 1px solid var(--rule); padding-top: 10px; }
+.in-k { color: var(--ink-2); white-space: nowrap; }
+.in-k .count { margin-left: 6px; }
+.in-v { display: grid; gap: 4px; min-width: 0; }
+.in-sys { display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: 0 10px; }
+.in-sys-name { color: var(--ink-2); }
+.in-files summary { cursor: pointer; font-size: 13px; color: var(--ink-2); width: max-content; }
+.in-files-list { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; max-height: 280px; overflow-y: auto; }
+.in-files-list li { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .in-rows { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
+  .in-k { padding-top: 8px; }
+  .find { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+  .find-box { max-height: calc(100vh - 32px); }
+}
 @media (prefers-reduced-motion: no-preference) {
   .drawer { animation: slide .18s ease-out; }
   @keyframes slide { from { transform: translateX(24px); opacity: .6; } }
@@ -1284,7 +1346,8 @@ table.wb-calls td.num { white-space: nowrap; }
       <p id="banner" class="banner" hidden></p>
     </div>
     <div class="actions">
-      <label class="btn-primary" for="pick-folder"><span data-i18n="openFolder">打开 runs 文件夹</span><input type="file" id="pick-folder" webkitdirectory multiple hidden></label>
+      <label class="btn-primary" id="pick-label" for="pick-folder"><span data-i18n="openFolder">打开评测数据文件夹</span><input type="file" id="pick-folder" webkitdirectory multiple hidden></label>
+      <button type="button" id="find-open" class="btn-quiet find-open" hidden>查找 <kbd class="find-key">/</kbd></button>
       <button type="button" id="load-sample" class="btn-quiet" data-i18n="loadSample">载入合成示例</button>
       <button type="button" id="lang-toggle" class="btn-quiet" aria-label="Language">EN</button>
     </div>
@@ -1292,6 +1355,7 @@ table.wb-calls td.num { white-space: nowrap; }
   <nav class="views" id="views" aria-label="Views"></nav>
   <div id="quota-alert" class="qalert" role="status" hidden></div>
   <div id="filters" hidden></div>
+  <div id="intake" class="intake" hidden></div>
   <div id="warnings" class="warnings" hidden></div>
   <main class="sheet">
     <section class="sec" id="board" aria-labelledby="board-title"></section>
@@ -1323,13 +1387,21 @@ table.wb-calls td.num { white-space: nowrap; }
 </div>
 <div id="scrim" class="scrim" hidden></div>
 <aside id="drawer" class="drawer" hidden aria-modal="true" role="dialog" aria-labelledby="drawer-title"></aside>
+<div id="find" class="find" hidden>
+  <div class="find-box" role="dialog" aria-modal="true" aria-labelledby="find-open">
+    <input type="search" id="find-input" class="find-input" autocomplete="off" spellcheck="false">
+    <div id="find-results" class="find-results"></div>
+  </div>
+</div>
+<p id="find-status" class="sr-only" role="status" aria-live="polite"></p>
 <div id="tip" class="tip" hidden role="status"></div>
-<div id="drop" class="drop" hidden data-i18n="dropHere">松开鼠标，载入 runs 文件夹（可以一次放几个）</div>
+<div id="drop" class="drop" hidden data-i18n="dropHere">松开鼠标，载入这些文件夹（可以一次放几个）</div>
 <script src="model.js"></script>
 <script src="quota.js"></script>
 <script src="pack.js"></script>
 <script src="instruments.js"></script>
 <script src="workbench.js"></script>
+<script src="locate.js"></script>
 <script src="sample/sample-data.js"></script>
 <script src="sample/quota-sample.js"></script>
 <script src="sample/instruments-sample.js"></script>
@@ -1345,6 +1417,8 @@ table.wb-calls td.num { white-space: nowrap; }
 <script src="app/09-drawer.js"></script>
 <script src="app/10-instruments.js"></script>
 <script src="app/11-workbench.js"></script>
-<script src="app/12-wiring.js"></script>
+<script src="app/12-find.js"></script>
+<script src="app/13-intake.js"></script>
+<script src="app/14-wiring.js"></script>
 </body>
 </html>

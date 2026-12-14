@@ -268,6 +268,19 @@
       positions, issues, lines: s.lines, partialLine: !!s.tail.trim() };
   }
 
+  // How long each invocation ran, from its first event to its terminal event, and the total. An invocation without a
+  // terminal event is timed to its last event and marked open: its time is a lower bound. The waits between a stop and
+  // the next resume lie between invocations, so they are never counted. Only the events' own timestamps are used.
+  function activeTime(state) {
+    const at = e => (e && typeof e.at === "string" ? Date.parse(e.at) : NaN);
+    const runs = ((state && state.invocations) || []).map(inv => {
+      const from = at(inv.first), to = at(inv.terminal || inv.last);
+      return { id: inv.id, ms: Number.isFinite(from) && Number.isFinite(to) && to >= from ? to - from : null, open: !inv.terminal };
+    });
+    const known = runs.filter(r => r.ms != null);
+    return { runs, totalMs: known.length ? known.reduce((n, r) => n + r.ms, 0) : null, open: runs.filter(r => r.open).length, unknown: runs.length - known.length };
+  }
+
   // ---------- commands ----------
   // Windows PowerShell 5.1 text for native argument passing, by the same rule as Core's powershell() in planning.ts:
   // refused (null) for an empty argument, a double or curly quote, a line break or --%; otherwise every argument in
@@ -330,6 +343,6 @@
   }
 
   root.ObservatoryWorkbench = { PLAN_SCHEMA, PROGRESS_SCHEMA, PLAN_STATUSES, JOB_STATES, ROLES, EVENTS, JOB_STATUSES, STOP_REASONS, PLAN_OPTIONS, CLI,
-    isPlan, readPlan, planMatrix, callRows, budgetLine, readEvent, progressReader, readProgress, psLine, runCommand, stopCommands, planArgv,
+    isPlan, readPlan, planMatrix, callRows, budgetLine, readEvent, progressReader, readProgress, activeTime, psLine, runCommand, stopCommands, planArgv,
     readConfig, editConfig };
 })(globalThis);

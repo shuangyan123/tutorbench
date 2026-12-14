@@ -66,7 +66,7 @@ export const OBSERVATORY = {
     kicker: "Your files",
     titleLead: "Read in your browser,",
     titleAccent: "never uploaded.",
-    text: "Open a runs folder and the page reads it inside this tab. The tool's page on this site is not allowed to make a request of any kind, to this site included, so a file opened there has nowhere to go. Notes you write stay in this browser.",
+    text: "Open an evaluation data folder and the page reads it inside this tab. The tool's page on this site is not allowed to make a request of any kind, to this site included, so a file opened there has nowhere to go. Notes you write stay in this browser.",
     policy: "The tool page's security policy",
   },
   local: {

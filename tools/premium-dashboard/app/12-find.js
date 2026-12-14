@@ -1,0 +1,243 @@
+// Observatory, part 12 of 14: Quick find. One box, opened from the masthead or with / (or Ctrl+K), that finds what a
+// person knows by name across everything loaded, whatever the filters: batches, run ids, tutors and their versions,
+// cards, other-evaluation files, plans and progress files (locate.js). Choosing a result opens it where it lives and
+// sets the filters to exactly what it names, so nothing on screen is narrowed without the filter line saying so.
+// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
+"use strict";
+/* global $, LOC, M, clear, closeDrawer, code, el, exportPack, goPlate, intakeWhy, langShort, marked, openRun, render, st, t, wbState, whenShort */
+/* exported closeFind, openFind, renderFindBox */
+
+const FIND_LIMIT = 6, FIND_MORE = 60;
+let findIndex = null, findIndexOf = [], findTimer = null, findMore = new Set(), findReturn = null;
+
+// The list to search, rebuilt only when what is loaded changes.
+function findList() {
+  const w = st.wb || { plans: [], streams: [] };
+  const sig = [st.dataset, st.inst, st.files, w.plans, w.streams];
+  if (!findIndex || sig.some((x, i) => x !== findIndexOf[i])) {
+    findIndex = LOC.buildIndex({ dataset: st.dataset, model: M, copies: st.files ? st.files.batchCopies : null, inst: st.inst ? st.inst.order : [],
+      plans: w.plans, streams: w.streams });
+    findIndexOf = sig;
+  }
+  return findIndex;
+}
+// The masthead button; the box itself stays as it was across renders.
+function renderFindBox() {
+  const btn = $("find-open");
+  btn.hidden = !st.dataset;
+  btn.firstChild.textContent = t("findLabel") + " ";
+  btn.setAttribute("data-tip", t("findKeyTip"));
+  const input = $("find-input");
+  input.placeholder = t("findPh");
+  input.setAttribute("aria-label", t("findLabel"));
+  if (!$("find").hidden) renderFindResults();
+}
+function openFind() {
+  if (!st.dataset) return;
+  const box = $("find");
+  if (box.hidden) findReturn = document.activeElement;
+  box.hidden = false;
+  const input = $("find-input");
+  input.focus();
+  input.select();
+  renderFindResults();
+}
+function closeFind(keepFocus) {
+  const box = $("find");
+  if (box.hidden) return;
+  box.hidden = true;
+  // Focus goes back where it was, or to the Find button; never stays on the hidden box.
+  const back = findReturn && findReturn !== document.body && document.contains(findReturn) ? findReturn : $("find-open");
+  if (!keepFocus) back.focus();
+  if (box.contains(document.activeElement)) document.activeElement.blur();
+  findReturn = null;
+}
+
+// What the search covers, in each system's own unit.
+function findScopeText() {
+  const d = st.dataset, w = st.wb;
+  return [t("srcRuns", { n: d.runs.length }), t("srcBatches", { n: d.batches.length }), st.inst && st.inst.order.length ? t("srcInst", { n: st.inst.order.length }) : null,
+    w && w.plans.length ? t("srcPlans", { n: w.plans.length }) : null].filter(Boolean).join(" · ");
+}
+const findSep = " · ";
+function findSub(x) {
+  if (x.kind === "batch") {
+    const copies = x.copies.length ? t("findCopies", { n: x.copies.length }) + "（" + [...new Set(x.copies.map(c => (c.same ? t("findCopySame") : t("findCopyDiffers"))))].join("、") + "）" : null;
+    return [x.cls ? t("cls_" + x.cls) : x.batchKind, t("findRecords", { n: x.records }), x.cards.length ? t("findCards", { n: x.cards.length }) : null,
+      x.noBatchFile ? t("findNoBatchFile") : x.status ? code(x.status) + (x.planned != null ? " " + x.done + "/" + x.planned : "") : null,
+      x.createdAt ? whenShort(x.createdAt) : null, x.root ? t("findInFolder", { r: x.root.replace(/\/$/u, "") }) : null, copies].filter(Boolean).join(findSep);
+  }
+  if (x.kind === "run") return [x.who, x.cardId, langShort(x.lang) + (x.repeat != null ? " #" + x.repeat : ""), code(x.status), x.superseded ? t("superseded") : null, x.batchId].filter(Boolean).join(findSep);
+  if (x.kind === "tutor") return [t("findVersion", { v: x.version }), x.versions > 1 ? t("findVersions", { n: x.versions }) : null, t("findRecords", { n: x.runs }), t("findBatchesN", { n: x.batches.length }),
+    x.id && x.id !== x.label ? x.id : null].filter(Boolean).join(findSep);
+  if (x.kind === "card") return ["v" + x.version, x.latest ? t("findCardLatest") : t("findCardOlder"), x.langs.map(langShort).join("、"), t("findRecords", { n: x.runs }), t("findBatchesN", { n: x.batches.length })].join(findSep);
+  if (x.kind === "instrument") return [t("kind_" + x.instKind), x.who, x.dataset, x.corpus, t("findPlate", { n: x.plate }), x.path].filter(Boolean).join(findSep);
+  if (x.kind === "plan") return x.path;
+  return [x.path, x.files > 1 ? t("findStreamFiles", { n: x.files }) : null, x.hasPlan ? null : t("findStreamNoPlan")].filter(Boolean).join(findSep);
+}
+
+function renderFindResults() {
+  const box = clear($("find-results"));
+  const input = $("find-input");
+  if (!st.dataset) return;
+  const res = LOC.find(findList(), input.value, { limit: FIND_LIMIT });
+  const q = res.query;
+  box.append(el("p", { class: "find-scope" }, t("findScope"), el("span", { class: "faint", text: " · " + findScopeText() })));
+  if (q.empty) { box.append(el("p", { class: "find-hint", text: t("findHint") })); return; }
+  const words = M.parseQuery(q.terms.join(" "));
+  for (const g of res.groups) {
+    const more = findMore.has(g.kind);
+    const items = more ? LOC.find(findList(), q, { limit: FIND_MORE }).groups.find(x => x.kind === g.kind).items : g.items;
+    const sec = el("section", { class: "find-group", "aria-label": t("findKind_" + g.kind) },
+      el("h3", null, t("findKind_" + g.kind), el("span", { class: "count", text: String(g.total) })));
+    const list = el("ul", { class: "find-list" });
+    for (const x of items) list.append(el("li", { class: "find-row" }, findItem(x, words), findActs(x)));
+    sec.append(list);
+    if (g.kind === "run" && g.total > items.length) {
+      sec.append(el("button", { type: "button", class: "btn-quiet find-more", onclick: () => findGoRuns("run", q) }, t("findRunsAll", { n: g.total }) + " →"));
+    } else if (g.total > items.length && !more) {
+      // Up to FIND_MORE are listed; past that the button says how many it lists, never "all".
+      sec.append(el("button", { type: "button", class: "btn-quiet find-more", onclick: () => { findMore.add(g.kind); renderFindResults(); } },
+        g.total > FIND_MORE ? t("findShowFirst", { k: FIND_MORE, n: g.total }) : t("findShowAll", { n: g.total })));
+    } else if (more && g.total > items.length) {
+      sec.append(el("p", { class: "find-hint", text: t("findRest", { r: g.total - items.length }) }));
+    }
+    box.append(sec);
+  }
+  if (!res.total) {
+    const unread = LOC.unreadMatches(st.intake, q);
+    box.append(el("div", { class: "find-none" }, el("p", { class: "find-none-head", text: t("findNone", { q: q.raw }) }),
+      el("p", { class: "small muted", text: t("findNoneWhere") }),
+      unread.length ? el("div", { class: "find-unread" }, el("p", { class: "small", text: t("findUnread", { n: unread.length }) }),
+        el("ul", null, unread.slice(0, 5).map(f => el("li", { class: "small" }, el("span", { class: "mono", text: f.path }), el("span", { class: "faint", text: " · " + intakeWhy(f) })))),
+        el("button", { type: "button", class: "btn-quiet find-more", onclick: () => { closeFind(); st.intakeOpen = true; render(); const n = $("intake"); if (n) n.scrollIntoView({ block: "nearest" }); } }, t("findIntake") + " →")) : null));
+  }
+  // Words a person remembers from a conversation are found by the list's own search, over every conversation.
+  if (!q.link) box.append(el("button", { type: "button", class: "btn-quiet find-text", onclick: () => findGoRuns("text", q) }, t("findText", { q: q.raw }) + " →"));
+}
+function findItem(x, words) {
+  return el("button", { type: "button", class: "find-item", onclick: () => findGo(x) },
+    el("span", { class: "find-name" + (x.kind === "run" || x.kind === "batch" || x.kind === "plan" || x.kind === "stream" ? " mono" : "") }, marked(x.name, words)),
+    el("span", { class: "find-sub", text: findSub(x) }));
+}
+// A batch can be looked at three ways: its conversations, its run checks, or exported as a review pack.
+function findActs(x) {
+  if (x.kind !== "batch" || x.noBatchFile && !x.records) return null;
+  return el("span", { class: "find-acts" },
+    x.records ? el("button", { type: "button", class: "btn-quiet find-act", onclick: () => findGo(x, "runs") }, t("findOpenRuns")) : null,
+    x.noBatchFile ? null : el("button", { type: "button", class: "btn-quiet find-act", onclick: () => findGo(x, "checks") }, t("findChecks")),
+    x.noBatchFile ? null : el("button", { type: "button", class: "btn-quiet find-act", onclick: () => { closeFind(); exportPack(x.batchId); } }, t("exportPack") + " ↓"));
+}
+
+// ---------- going there ----------
+// Filters back to everything, then exactly what the result names: a result is never hidden by a filter set earlier.
+function findFresh(cardsAll) {
+  st.f = { ...st.f, batch: "all", lang: "all", tutor: "all", card: "all", cards: cardsAll ? "all" : st.f.cards };
+  st.runFilter = { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false };
+  st.limit = 100;
+}
+const olderIn = test => st.dataset.runs.some(r => test(r) && st.dataset.latestCard[r.card.id] !== r.card.version);
+function findAnnounce(name) { const s = $("find-status"); if (s) s.textContent = t("findWent", { x: name }); }
+function findGoRuns(how, q) {
+  closeFind(true);
+  closeDrawer();
+  findFresh(true);
+  st.runFilter.q = how === "run" ? q.terms.map(w => "run:" + w).join(" ") : q.raw;
+  st.view = "runs";
+  render();
+  findAnnounce(st.runFilter.q);
+  const s = $("run-search");
+  if (s) s.focus({ preventScroll: true });
+}
+function findGo(x, how) {
+  const d = st.dataset;
+  closeFind(true);
+  if (x.kind === "run") { $("find-open").focus(); openRun(x.runId); findAnnounce(x.name); return; }
+  closeDrawer();
+  if (x.kind === "batch") {
+    const id = x.batchId;
+    findFresh(olderIn(r => r.batchId === id));
+    const probe = M.probeBatches(d).some(b => b.batchId === id), calib = M.calibrationBatches(d).some(b => b.batchId === id);
+    if (how === "checks") { st.f.batch = id; st.callsOpen = id; st.view = "checks"; }
+    else if (!how && probe) { st.probe = id; st.probeSel = null; st.view = "probes"; }
+    else if (!how && calib) { st.calib = id; st.calibSel = null; st.view = "calibration"; }
+    else { st.f.batch = id; st.view = "runs"; }
+  } else if (x.kind === "tutor") {
+    findFresh(olderIn(r => (r.tutor.label || r.tutor.id) === x.label && M.versionKey(r) === x.version));
+    st.runFilter.focus = { tutor: x.label, card: null, version: x.version };
+    st.view = "runs";
+  } else if (x.kind === "card") {
+    findFresh(!x.latest);
+    // Exactly the version chosen: an older version's runs are not mixed with the latest's.
+    st.runFilter.focus = { tutor: null, card: x.id, version: null, cardVersion: x.version };
+    st.view = "runs";
+  } else if (x.kind === "instrument") {
+    st.view = "instruments";
+    render();
+    goPlate(x.plate);
+    findAnnounce(x.name);
+    return;
+  } else if (x.kind === "plan") {
+    const w = wbState();
+    w.planSel = x.index;
+    w.streamSel = null;
+    st.view = "workbench";
+  } else if (x.kind === "stream") {
+    // That very file: the workbench shows it with its own batch's plan, or with no plan when none is loaded, never with
+    // the plan of another batch.
+    wbState().streamSel = x.index;
+    st.view = "workbench";
+  }
+  render();
+  findAnnounce(x.name);
+  window.scrollTo({ top: 0 });
+}
+
+// ---------- keys ----------
+function findButtons() { return [...$("find").querySelectorAll("#find-results button")]; }
+$("find-open").addEventListener("click", openFind);
+$("find").addEventListener("pointerdown", e => { if (e.target === $("find")) closeFind(); });
+$("find-input").addEventListener("input", () => {
+  findMore = new Set();
+  clearTimeout(findTimer);
+  findTimer = setTimeout(renderFindResults, 90);
+});
+$("find-input").addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") { const b = findButtons(); if (b.length) { e.preventDefault(); b[0].focus(); } }
+  else if (e.key === "Enter") {
+    e.preventDefault();
+    clearTimeout(findTimer);
+    renderFindResults();
+    const first = $("find-results").querySelector(".find-item");
+    if (first) first.click();
+  }
+});
+$("find").addEventListener("keydown", e => {
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeFind(); return; }
+  // Tab and Shift+Tab go round inside the box: from the last result back to the input, and the other way.
+  if (e.key === "Tab") {
+    const all = [$("find-input"), ...findButtons()], i = all.indexOf(document.activeElement);
+    if (e.shiftKey ? i <= 0 : i === all.length - 1) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
+    return;
+  }
+  // The input's own arrow keys are handled above; only a result moves on from here.
+  if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.target === $("find-input")) return;
+  const b = findButtons(), i = b.indexOf(document.activeElement);
+  if (i < 0) return;
+  e.preventDefault();
+  if (e.key === "ArrowUp" && i === 0) $("find-input").focus();
+  else (b[e.key === "ArrowDown" ? Math.min(b.length - 1, i + 1) : i - 1]).focus();
+});
+// Tab stays inside the box while it is open.
+$("find").addEventListener("focusout", e => {
+  if (!$("find").hidden && e.relatedTarget && !$("find").contains(e.relatedTarget) && e.relatedTarget !== $("tip")) $("find-input").focus();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("find").hidden) { e.preventDefault(); e.stopImmediatePropagation(); closeFind(); return; }
+  const typing = e.target && (e.target.isContentEditable || /^(?:INPUT|TEXTAREA|SELECT)$/u.test(e.target.tagName));
+  if ((e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k")) {
+    if (!st.dataset || !$("find").hidden) return;
+    e.preventDefault();
+    openFind();
+  }
+});

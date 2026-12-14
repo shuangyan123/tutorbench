@@ -1497,6 +1497,10 @@ test("search: words, quoted phrases, key:value filters and exclusions, case igno
   assert.deepEqual(M.hitRanges("abc", M.parseQuery("-abc")), []);
   // The search lives in the address too.
   assert.ok(M.VIEW_KEYS.includes("q"));
+  // A list narrowed to one card version keeps the version in its link.
+  assert.ok(M.VIEW_KEYS.includes("fcardv"));
+  assert.deepEqual(M.decodeViewState(M.encodeViewState("runs", { fcard: "synthetic-tiles", fcardv: "0.9.0", cards: "all" })),
+    { view: "runs", params: { cards: "all", fcard: "synthetic-tiles", fcardv: "0.9.0" } });
   assert.equal(M.decodeViewState("#" + M.encodeViewState("runs", { q: 'card:x "two words"' })).params.q, 'card:x "two words"');
 });
 
@@ -1530,4 +1534,45 @@ test("notes: well-formed notes only, merged by id with the newer kept, and writt
   assert.equal(tr.observatory_link, "#calibration?calib=" + CAL + "&run=" + rec.runId + "&attempt=1");
   assert.deepEqual([s.student_message, s.tutor_turn, tr.student_message, tr.tutor_turn], [2, "", "", 1]);
   assert.equal(M.noteRows(d, CAL, []).length, 0);
+});
+
+test("4B: isRunRecord and isBatchFile tell run records and batch files from other JSON", () => {
+  assert.ok(M.isRunRecord(record({ runId: "r1" })));
+  assert.ok(!M.isRunRecord({ ...record({ runId: "r1" }), schemaVersion: 99 }));
+  assert.ok(!M.isRunRecord({ ...record({ runId: "r1" }), runId: 7 }));
+  assert.ok(!M.isRunRecord(null));
+  assert.ok(M.isBatchFile(batch));
+  assert.ok(!M.isBatchFile({ ...batch, schema: "tutorbench.premium-run-record" }));
+  assert.ok(!M.isBatchFile({ schema: batch.schema }));
+});
+
+test("4B: a review pack lists every card the batch covers; card stays the single card it always was", () => {
+  const d = all();
+  // An evaluation batch over four cards: card is the first record's card, cards lists all four with their records.
+  const P = M.packLayers(d, "synthetic-pilot-02");
+  const recs = d.runs.filter(r => r.batchId === "synthetic-pilot-02");
+  assert.equal(P.cards.length, 4);
+  assert.equal(P.cards.reduce((n, x) => n + x.records, 0), recs.length);
+  assert.equal(P.cardFrom, "first-record");
+  assert.deepEqual(P.card, { id: recs[0].card.id, version: recs[0].card.version, contentHash: recs[0].card.contentHash });
+  assert.deepEqual(P.cards[0].id, recs[0].card.id);
+  for (const x of P.cards) {
+    assert.deepEqual(Object.keys(x), ["id", "version", "contentHash", "languages", "records"]);
+    assert.equal(x.records, recs.filter(r => r.card.id === x.id && r.card.version === x.version).length);
+  }
+  // A checked calibration batch over one card: card comes from the report, cards holds that one card.
+  const C = M.packLayers(d, CAL);
+  assert.equal(C.cardFrom, "report");
+  assert.equal(C.cards.length, 1);
+  assert.equal(C.cards[0].id, C.card.id);
+  assert.equal(C.cards[0].version, C.card.version);
+  assert.equal(C.cards[0].records, d.runs.filter(r => r.batchId === CAL).length);
+  // No records: no card and an empty list.
+  const E = M.packLayers(M.buildDataset({ records: [], batches: [batch] }), "b1");
+  assert.equal(E.card, null);
+  assert.equal(E.cardFrom, null);
+  assert.deepEqual(E.cards, []);
+  // Two versions of one card are two entries.
+  const two = M.buildDataset({ records: [record({ runId: "a" }), record({ runId: "b", card: { version: "1.1.0", contentHash: "sha256:b", lang: "zh-CN" } }), record({ runId: "c" })], batches: [batch] });
+  assert.deepEqual(M.batchCards(two, "b1").map(x => [x.version, x.records, x.languages]), [["1.0.0", 2, ["en"]], ["1.1.0", 1, ["zh-CN"]]]);
 });

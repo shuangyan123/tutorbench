@@ -1,5 +1,5 @@
-// Observatory, part 6 of 12: Run checks (judge disagreement, agreement, batches, calls) and the review pack.
-// index.html loads app/01 to app/12 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 6 of 14: Run checks (judge disagreement, agreement, batches, calls) and the review pack.
+// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, M, allNotes, clsOf, code, covText, el, h3, hint, kappaText, latText, openRun, pct0, saveZip, shortHash,
@@ -219,6 +219,8 @@ async function exportPack(batchId) {
     "TutorBench Observatory · review pack / 复核包",
     "Batch / 批次: " + batchId + (batch && batch.kind ? " (" + batch.kind + (L.gate ? ", gate " + L.gate : "") + (L.phase ? ", " + L.phase : "") + ")" : ""),
     "Class / 类别: " + L.class + " / " + { diagnostic: "诊断", calibration: "正式校准", evaluation: "导师评测" }[L.class],
+    "Cards / 卡片: " + (L.cards.length ? L.cards.map(x => x.id + "@" + x.version + " (" + x.records + ")").join(", ") : "none / 没有")
+      + (L.cards.length > 1 ? " · manifest.card is only " + (L.cardFrom === "report" ? "the card the report names" : "the first record's card") + "; manifest.cards lists all / manifest.card 只是" + (L.cardFrom === "report" ? "报告写的那张" : "第一条记录的那张") + "，全部见 manifest.cards" : ""),
     "Exported / 导出: " + exportedAt,
     "Source / 来源: " + (synthetic ? "synthetic sample bundled with the page; JSON re-serialised, NOT original bytes / 合成示例，重新序列化，不是原始字节"
       : "folder \"" + (st.source.name || "") + "\", original bytes / 打开的文件夹，原始字节"),
@@ -283,6 +285,7 @@ async function exportPack(batchId) {
       "A diagnostic batch needs no content review, and no gate or final verdict may count it.",
       "An undecided needs_review item counts as fail once the review is complete; auto_fail passes only with an override.",
       "Usage counts that no call carried are null (not measured), never zero; known gives how many calls carried each.",
+      "card is one card: the one the checker's report names (cardFrom report), else the first record's card (cardFrom first-record). cards lists every card version the records cover, with languages and record counts.",
       "notes.csv (role reader-notes), when present, holds notes a reader wrote in the exporting browser. It is not evidence, and no layer reads it.",
     ],
   };

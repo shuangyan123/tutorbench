@@ -69,6 +69,10 @@
   // A probe file: the fixed prefixes of every probe in a probe set, in both languages.
   const isProbeSet = v => !!v && typeof v === "object" && v.schemaVersion === 1 && typeof v.probeSetVersion === "string" && Array.isArray(v.probes);
 
+  // The shape a run record and a batch file must have to be read at all; anything else is reported, never trusted.
+  const isRunRecord = r => !!r && r.schema === RECORD_SCHEMA && SCHEMA_VERSIONS.includes(r.schemaVersion) && typeof r.runId === "string";
+  const isBatchFile = b => !!b && b.schema === BATCH_SCHEMA && typeof b.batchId === "string";
+
   const currentScoring = record => (Array.isArray(record.scorings) && record.scorings.length ? record.scorings[record.scorings.length - 1] : null);
   const isCalibration = record => isCalibrationKind(record.batchKind) || record.status === "unscored";
   const sameList = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
@@ -79,7 +83,7 @@
     const runs = new Map();
     const names = input.recordNames || [];
     (input.records || []).forEach((r, i) => {
-      if (!r || r.schema !== RECORD_SCHEMA || !SCHEMA_VERSIONS.includes(r.schemaVersion) || typeof r.runId !== "string") {
+      if (!isRunRecord(r)) {
         warnings.push({ code: "not_a_record", detail: r && r.runId ? r.runId : names[i] || "?" });
         return;
       }
@@ -91,7 +95,7 @@
     });
     const batches = new Map();
     for (const b of input.batches || []) {
-      if (!b || b.schema !== BATCH_SCHEMA || typeof b.batchId !== "string") { warnings.push({ code: "not_a_batch", detail: b && b.batchId ? b.batchId : "?" }); continue; }
+      if (!isBatchFile(b)) { warnings.push({ code: "not_a_batch", detail: b && b.batchId ? b.batchId : "?" }); continue; }
       // As with records and reports: the first copy is used (it is also the one a review pack exports), and a copy that
       // differs from it is named, never silently put in its place.
       if (batches.has(b.batchId)) {
@@ -686,7 +690,7 @@
   // The page keeps what is on screen in the address: the view, then its filters, picks and open conversation as query
   // parameters after it ("#runs?batch=b1&run=r1"). A link opens the same view once the same runs folder is loaded.
   // Only these keys are read, in this order; anything else in a hash is ignored.
-  const VIEW_KEYS = ["batch", "judges", "lang", "cards", "tutor", "card", "state", "q", "disagree", "spot", "transport", "ftutor", "fcard", "fversion", "axis",
+  const VIEW_KEYS = ["batch", "judges", "lang", "cards", "tutor", "card", "state", "q", "disagree", "spot", "transport", "ftutor", "fcard", "fversion", "fcardv", "axis",
     "a", "b", "cell", "drop", "ca", "cb", "ccell", "cdrop", "calib", "sel", "probe", "psel", "calls", "run", "attempt", "msg"];
   function encodeViewState(view, params) {
     const q = new URLSearchParams();
@@ -1586,6 +1590,21 @@
 
   // What the pack holds, in three layers that never mix: what the checker decided, what the reviewer decided, and the
   // gate or final verdict written from both. Counts are copied or counted, never re-derived into a new verdict.
+  // Every card version the batch's records ran, in the order they first appear: one entry per id, version and content
+  // hash, with its languages and record count (superseded records too). A batch may cover several cards.
+  function batchCards(dataset, batchId) {
+    const out = new Map();
+    for (const r of dataset.runs) {
+      if (r.batchId !== batchId || !r.card) continue;
+      const k = r.card.id + "@" + r.card.version + " " + (r.card.contentHash || "");
+      let x = out.get(k);
+      if (!x) out.set(k, x = { id: r.card.id, version: r.card.version, contentHash: r.card.contentHash || null, languages: [], records: 0 });
+      x.records += 1;
+      if (r.card.lang && !x.languages.includes(r.card.lang)) x.languages.push(r.card.lang);
+    }
+    return [...out.values()];
+  }
+
   function packLayers(dataset, batchId) {
     const c = calibrationOf(dataset, batchId), rv = c.review, fin = c.final;
     const side = calibrationSide(dataset, batchId), u = side.usage;
@@ -1593,7 +1612,9 @@
     return {
       batchId, class: c.cls, kind: b.kind || null, gate: b.gate || (c.norm && c.norm.gate) || null, phase: b.phase || null,
       series: b.calibrationSeries || null, priorBatchIds: b.priorBatchIds || [], probeSetVersion: b.probeSetVersion || null, probes: b.probes || null,
-      card: c.card, languages: c.langs,
+      // card: the one card the checker's report names, else the first record's card (kept as it was for older readers).
+      // cards: every card the records cover; cardFrom says where card came from.
+      card: c.card, cardFrom: c.card ? (c.checked && c.norm && c.norm.card ? "report" : "first-record") : null, cards: batchCards(dataset, batchId), languages: c.langs,
       machine: c.machine ? { verdict: c.machine.verdict, reportVerdict: c.machine.reportVerdict, checkerVersion: c.machine.checkerVersion,
         checkerRevision: c.machine.checkerRevision, runsPassing: c.machine.runsPassing, runs: c.machine.runs, groupsPassing: c.machine.groupsPassing,
         groups: c.machine.groups, rewrite: c.machine.rewrite, discard: c.machine.discard, cohortErrors: c.machine.cohortErrors } : null,
@@ -1623,12 +1644,12 @@
     return out;
   }
 
-  const api = { parseJsonl, compareVersions, buildDataset, currentScoring, runView, teachingEvidence, majorityTurnChecks, summarize, wilson, versionKey, tutorVersions, latestVersions, versionTrend, SETUP_PARTS, setupOf, setups, compareSetups, failureEvidence,
+  const api = { parseJsonl, compareVersions, isRunRecord, isBatchFile, buildDataset, currentScoring, runView, teachingEvidence, majorityTurnChecks, summarize, wilson, versionKey, tutorVersions, latestVersions, versionTrend, SETUP_PARTS, setupOf, setups, compareSetups, failureEvidence,
     studentChecks, disagreementSummary, costs, tutorEconomy, economyOf, batchInfo, groupBy, itemOf, VERDICTS, ITEMS, NOT_EVALUATION,
     SCHEMA_VERSIONS, isReport, isExpectations, unwrapJson, parseStudentReply, attemptsOf, restartCause, ruleFamily, RULE_FAMILY, transportOf, cacheOf, identityOf,
     parseCheckerLine, reportRun, calibrationOf, calibrationBatches, batchHistory, REVIEW_COLUMNS, reviewIndex,
     CALIBRATION_KINDS, isCalibrationKind, isContentReview, isGateResult, isProbeSet, normReport, batchClass, runKey, reviewOf, finalOf,
-    probeSetOf, prefixOf, messageParts, probeView, probeBatches, MESSAGE_COLUMNS, messageRows, REVIEW_ITEM_COLUMNS, reviewItemRows, packLayers,
+    probeSetOf, prefixOf, messageParts, probeView, probeBatches, MESSAGE_COLUMNS, messageRows, REVIEW_ITEM_COLUMNS, reviewItemRows, batchCards, packLayers,
     inferenceOf, studentProfile, inferenceName, usageOf, usageDiffers, CALIBRATION_PARTS, calibrationSide, calibrationCompare, defaultCalibrationPair, COMPARE_CELL_COLUMNS, compareCellRows,
     cellKey, cohenKappa, spearman, AGREEMENT_ITEMS, judgeAgreement, reviewAgreement, regressions, VIEW_KEYS, encodeViewState, decodeViewState, shortKey, runLink,
     timeline, SEARCH_KEYS, parseQuery, searchLines, matchRun, hitRanges, NOTES_SCHEMA, NOTE_FIELDS, cleanNote, readNotes, mergeNotes, notesFile, NOTE_COLUMNS, noteRows };
