@@ -106,7 +106,7 @@ function renderFindResults() {
       el("p", { class: "small muted", text: t("findNoneWhere") }),
       unread.length ? el("div", { class: "find-unread" }, el("p", { class: "small", text: t("findUnread", { n: unread.length }) }),
         el("ul", null, unread.slice(0, 5).map(f => el("li", { class: "small" }, el("span", { class: "mono", text: f.path }), el("span", { class: "faint", text: " · " + intakeWhy(f) })))),
-        el("button", { type: "button", class: "btn-quiet", onclick: () => { closeFind(); st.intakeOpen = true; render(); const n = $("intake"); if (n) n.scrollIntoView({ block: "nearest" }); } }, t("findIntake") + " →")) : null));
+        el("button", { type: "button", class: "btn-quiet find-more", onclick: () => { closeFind(); st.intakeOpen = true; render(); const n = $("intake"); if (n) n.scrollIntoView({ block: "nearest" }); } }, t("findIntake") + " →")) : null));
   }
   // Words a person remembers from a conversation are found by the list's own search, over every conversation.
   if (!q.link) box.append(el("button", { type: "button", class: "btn-quiet find-text", onclick: () => findGoRuns("text", q) }, t("findText", { q: q.raw }) + " →"));
