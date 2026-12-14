@@ -169,8 +169,10 @@ test("future npm workflow is explicit, OIDC-only, and stage-only", async () => {
   assert.match(workflow, /^on:\s*\n\s+workflow_dispatch:/m);
   assert.doesNotMatch(workflow, /^\s+(push|pull_request|release|schedule|workflow_run):/m);
   assert.match(workflow, /runs-on:\s*ubuntu-latest/);
-  assert.match(workflow, /node-version:\s*24\.21\.0/);
-  assert.match(workflow, /npm@11\.19\.0/);
+  assert.match(workflow, /^ +node-version: 24\.24\.0$/m);
+  assert.match(workflow, /^ +npm install --global npm@11\.21\.3$/m);
+  assert.ok(workflow.includes('test "$(node --version)" = "v24.24.0"'));
+  assert.ok(workflow.includes('test "$(npm --version)" = "11.21.3"'));
   assert.match(workflow, /permissions:\s*\n\s+contents:\s+read\s*\n\s+id-token:\s+write/m);
   assert.doesNotMatch(workflow, /\b(?:contents|packages|actions|pull-requests|issues):\s+write\b/);
   assert.doesNotMatch(workflow, /NPM_TOKEN|NODE_AUTH_TOKEN|secrets\./i);
