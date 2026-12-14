@@ -1271,6 +1271,7 @@ table.wb-calls td.num { white-space: nowrap; }
 /* Quick find (app/12-find.js): a box over the page, opened from the masthead or with / */
 .find-open { display: inline-flex; align-items: center; gap: 8px; }
 .find-key { font: 11px/16px var(--mono); color: var(--ink-3); border: 1px solid var(--rule-strong); border-radius: 3px; padding: 0 5px; }
+@media (hover: none) { .find-key { display: none; } }
 .find { position: fixed; inset: 0; z-index: 30; background: rgba(15, 17, 23, .22); display: grid; justify-items: center; align-items: start;
   padding: calc(9vh + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px)); }
 .find-box { width: min(680px, 100%); max-height: min(78vh, 720px); display: grid; grid-template-rows: auto 1fr; background: var(--sheet); border: 1px solid var(--rule-strong);
@@ -1345,8 +1346,8 @@ table.wb-calls td.num { white-space: nowrap; }
       <p id="banner" class="banner" hidden></p>
     </div>
     <div class="actions">
-      <button type="button" id="find-open" class="btn-quiet find-open" hidden>查找 <kbd class="find-key">/</kbd></button>
       <label class="btn-primary" id="pick-label" for="pick-folder"><span data-i18n="openFolder">打开评测数据文件夹</span><input type="file" id="pick-folder" webkitdirectory multiple hidden></label>
+      <button type="button" id="find-open" class="btn-quiet find-open" hidden>查找 <kbd class="find-key">/</kbd></button>
       <button type="button" id="load-sample" class="btn-quiet" data-i18n="loadSample">载入合成示例</button>
       <button type="button" id="lang-toggle" class="btn-quiet" aria-label="Language">EN</button>
     </div>
