@@ -1,4 +1,15 @@
-FROM node:24-bookworm-slim AS build
+FROM node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS base
+
+# 固定镜像中的这五组系统库落后于 Bookworm 安全仓库。基础镜像刷新后复核差异。
+RUN apt-get update -o APT::Update::Error-Mode=any \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
+        libc6 libc-bin \
+        zlib1g libzstd1 \
+        libpam0g libpam-modules libpam-modules-bin libpam-runtime \
+        bsdutils libblkid1 libmount1 libsmartcols1 libuuid1 mount util-linux util-linux-extra \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM base AS build
 
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -12,8 +23,9 @@ COPY services/community-review-service ./services/community-review-service
 RUN npm run build
 RUN npm run community-review:build
 RUN npm run community-review:portal:build
+RUN npm prune --prefix services/community-review-service --omit=dev --ignore-scripts --offline --no-audit --no-fund
 
-FROM node:24-bookworm-slim
+FROM base
 
 ENV COMMUNITY_REVIEW_ENV=production
 ENV COMMUNITY_REVIEW_HOST=0.0.0.0

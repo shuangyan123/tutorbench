@@ -68,7 +68,7 @@ permissions:
   id-token: write
 ```
 
-It pins Node `24.21.0` and npm `11.19.0`. The package engine remains
+It pins Node `24.24.0` and npm `11.21.3`. The package engine remains
 `>=24 <25`; staged publishing verifies those exact Node and npm versions.
 No npm token or secret-based npm authentication is configured.
 
