@@ -16,11 +16,18 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Set up Node 24.21.0
+      - name: Set up Node 24.24.0
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.21.0
+          node-version: 24.24.0
           cache: npm
+      - name: Record test tool versions
+        run: |
+          node -p "JSON.stringify(process.versions)"
+          npm --version
+          python3 --version
+          browser=$(node --input-type=module -e "import { findBrowser } from './scripts/website-browser.mjs'; console.log(findBrowser())")
+          "$browser" --version
       - name: Install dependencies
         run: npm ci
       - name: Install Community Review service dependencies
@@ -77,10 +84,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Set up Node 24.21.0
+      - name: Set up Node 24.24.0
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.21.0
+          node-version: 24.24.0
       - name: Test Windows PowerShell 5.1 launch and report tooling
         run: node --test scripts/pq01-powershell.test.mjs
       - name: Install dependencies
@@ -112,10 +119,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Set up Node 24.21.0
+      - name: Set up Node 24.24.0
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.21.0
+          node-version: 24.24.0
       - name: Install dependencies
         run: npm ci
       - name: Install Community Review service dependencies
@@ -165,6 +172,14 @@ jobs:
           persist-credentials: false
       - name: Build Community Review container
         run: docker build --file services/community-review-service/Dockerfile --tag tutorbench-community-review:ci .
+      - name: Check runtime boundary and record installed packages
+        run: |
+          docker run --rm --network none tutorbench-community-review:ci sh -ec '
+            test "$(id -u)" != 0
+            test ! -e services/community-review-service/node_modules/typescript
+            node -p "JSON.stringify(process.versions)"
+            dpkg-query -W
+          '
       - name: Run container migration
         run: >-
           docker run --rm --network host

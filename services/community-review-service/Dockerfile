@@ -1,4 +1,6 @@
-FROM node:24-bookworm-slim AS build
+FROM node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS base
+
+FROM base AS build
 
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -12,8 +14,9 @@ COPY services/community-review-service ./services/community-review-service
 RUN npm run build
 RUN npm run community-review:build
 RUN npm run community-review:portal:build
+RUN npm prune --prefix services/community-review-service --omit=dev --ignore-scripts --offline --no-audit --no-fund
 
-FROM node:24-bookworm-slim
+FROM base
 
 ENV COMMUNITY_REVIEW_ENV=production
 ENV COMMUNITY_REVIEW_HOST=0.0.0.0
