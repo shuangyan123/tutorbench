@@ -7,7 +7,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import vm from "node:vm";
-import { DEMO_CSP, DEMO_SAMPLES, demoHtml, writeDemo, writeDemoFiles } from "./demo-page.mjs";
+import { DEMO_CSP, DEMO_SAMPLES, demoHtml, pageScripts, writeDemo, writeDemoFiles } from "./demo-page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 await import("./model.js");
@@ -67,4 +67,15 @@ test("the sample the demo opens on: synthetic, at most 500 KB compressed, with s
   // Nothing in it points at anyone's computer or account.
   assert.doesNotMatch(text.toString("utf8"), /[A-Z]:\\\\|\/home\/|\/Users\/|@gmail|sk-[A-Za-z0-9]{10}/u);
   for (const f of DEMO_SAMPLES.slice(1)) assert.doesNotMatch(readFileSync(join(here, f), "utf8"), /[A-Z]:\\\\(?!runs)|\/home\/|\/Users\/|@gmail|sk-[A-Za-z0-9]{10}/u, f);
+});
+
+// Safari before 16.4 (iOS 16.3 and older) cannot parse a regular expression with a look-behind: one such pattern stops
+// its whole script from loading, and the page then breaks wherever that script's names are used (it did in
+// app/10-instruments.js until DM-001-F). The page and the website's copy load the same scripts, so none may hold one.
+test("no script the page loads uses a look-behind, which Safari before 16.4 cannot parse", () => {
+  const scripts = pageScripts(index);
+  assert.ok(scripts.length >= 20, "index.html loads its scripts");
+  const found = scripts.flatMap(file => readFileSync(join(here, file), "utf8").split("\n")
+    .flatMap((line, i) => (/\(\?<[=!]/u.test(line) ? [file + ":" + (i + 1)] : [])));
+  assert.deepEqual(found, []);
 });

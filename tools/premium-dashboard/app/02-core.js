@@ -5,7 +5,7 @@
 /* global CODES, MAX_INSTRUMENT_BYTES, T, closeDrawer, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare,
   renderInstruments, renderOps, renderProbes, renderQuota, renderQuotaAlert, renderRuns, renderSpread, renderTrend,
-  renderStart, renderValue, spotText, takeInstrument, tutorKeys, tutorRows */
+  renderStart, renderValue, spotText, takeInstrument, tutorKeys, tutorRows, TextDecoder */
 /* exported DEMO, cardsOf, otherLanguagePath, colon, entriesToFiles, langShort, loadDemo, loadFiles, loadSample, mark, softCount, usdDiff, verdictMark,
   when, whenShort, whoOf, whyText */
 
@@ -206,7 +206,51 @@ function runsRoots(paths) {
   for (const r of [...found].sort((a, b) => a.split("/").length - b.split("/").length || a.length - b.length)) if (!outer.some(o => r.startsWith(o))) outer.push(r);
   return outer.length ? outer.sort() : [""];
 }
+// Reading a folder: each file the readers below can use is read once, and a few files ahead of the one being looked at,
+// so the disk is never idle between two files. (Each record used to be read twice, one file at a time: a folder of 10,000
+// records took about 13 s, now about 5 s.) The readers get one object per file whose text() and arrayBuffer() share those
+// bytes; what each file is taken to be, and in what order, does not change. Files no reader opens (a database, a CSV
+// other than the quota ledger) are never read.
+// Memory: what is read ahead, the file being looked at included, never comes to more than READ_AHEAD_BUDGET bytes, and a
+// file over READ_AHEAD_MAX_BYTES is never read ahead (a reader that wants it reads it when it gets there, as it always
+// did). A folder of many large files is read with fewer files ahead, never with more memory (find-browser.test.mjs).
+const READ_AHEAD = 16, READ_AHEAD_MAX_BYTES = 16 * 1024 * 1024, READ_AHEAD_BUDGET = 64 * 1024 * 1024;
+function readOnce(entries, wanted) {
+  const ahead = new Map();   // index → { bytes on their way, the file's size }
+  let held = 0;              // the sizes of the files in ahead
+  // false when the file would take the read-ahead past its budget: it and the files after it wait until earlier files
+  // are passed. Stop at a large file too, so its on-demand read has the window to itself.
+  const start = i => {
+    if (i >= entries.length || ahead.has(i) || !wanted(entries[i])) return true;
+    const size = entries[i].f.size;
+    if (size > READ_AHEAD_MAX_BYTES || held + size > READ_AHEAD_BUDGET) return false;
+    const p = entries[i].f.arrayBuffer();
+    p.catch(() => { /* the reader that asks for it gets the error */ });
+    ahead.set(i, { p, size });
+    held += size;
+    return true;
+  };
+  let current = null;        // the file being looked at, if it was read ahead: its bytes count until the next file
+  return i => {
+    if (current) { held -= current.size; current = null; }
+    for (const [k, x] of ahead) if (k < i) { ahead.delete(k); held -= x.size; }   // files passed without being looked at
+    for (let k = i; k <= i + READ_AHEAD; k++) if (!start(k)) break;
+    const f = entries[i].f, own = ahead.get(i);
+    if (own) { ahead.delete(i); current = own; }
+    let buf = own ? own.p : null, text = null;
+    const arrayBuffer = () => buf || (buf = f.arrayBuffer());
+    // as File.text(): UTF-8, a leading byte order mark dropped, bad bytes replaced
+    return { name: f.name, size: f.size, type: f.type, arrayBuffer, text: () => text || (text = arrayBuffer().then(b => new TextDecoder().decode(b))) };
+  };
+}
+// 连续选择或拖入多个目录时，共用一个读取窗口。一次失败不阻塞后续导入。
+let importTail = Promise.resolve();
 async function loadFiles(files, name) {
+  const current = importTail.then(() => importFolder(files, name));
+  importTail = current.catch(() => {});
+  return current;
+}
+async function importFolder(files, name) {
   const input = { records: [], recordNames: [], recordRoots: [], batches: [], indexes: [], reports: [], expectations: [], reviews: [], gates: [], probeSets: [] };
   const extra = [], instFound = [], instErrors = [], wbFound = { plans: [], streams: [], configs: [], errors: [] };
   const src = { roots: [], indexes: new Map(), records: new Map(), batches: new Map(), batchCopies: new Map(), reports: new Map(), expectations: [], reviews: new Map(), gates: [], probeSets: [], ignored: [] };
@@ -219,7 +263,12 @@ async function loadFiles(files, name) {
   const isLedger = p => /(?:^|\/)quota\/ledger\.csv$/u.test(p) || /^(?:[^/]+\/)?ledger\.csv$/u.test(p);
   const isSnap = p => /(?:^|\/)quota\/snapshots\/[^/]+\.json$/u.test(p) || /^(?:[^/]+\/)?snapshots\/[^/]+\.json$/u.test(p);
   const sizes = () => [instFound.length, instErrors.length, wbFound.plans.length, wbFound.streams.length, wbFound.configs.length, wbFound.errors.length];
-  for (const { f, path } of withPath) {
+  // 只预读有消费者的 JSONL，避免跳过文件时仍有后台读取占用内存。
+  const indexes = new Set(roots.map(root => root + "index.jsonl"));
+  const reader = readOnce(withPath, ({ path }) => /\.json$/iu.test(path) || isLedger(path)
+    || indexes.has(path) || /(?:^|\/)progress\/[^/]+\.jsonl$/u.test(path));
+  for (let at = 0; at < withPath.length; at++) {
+    const { f, path } = withPath[at], rd = reader(at);
     const note = (cls, more) => intake.push({ path, size: f.size, cls, ...more });
     const readAs = (system, what) => note("read", { system, what });
     // Other evaluations and workbench files are read by their own readers; what they took is told by what they added.
@@ -233,15 +282,15 @@ async function loadFiles(files, name) {
       else if (now[5] > before[5]) note("invalid", { system: "workbench", what: "file", reason: "shape", detail: wbFound.errors[wbFound.errors.length - 1].code });
     };
     if (isLedger(path)) {
-      try { qLedgers.push({ path, text: await f.text() }); readAs("quota", "ledger"); } catch { extra.push({ code: "unreadable_file", detail: path }); note("invalid", { reason: "unreadable" }); }
+      try { qLedgers.push({ path, text: await rd.text() }); readAs("quota", "ledger"); } catch { extra.push({ code: "unreadable_file", detail: path }); note("invalid", { reason: "unreadable" }); }
       continue;
     }
     if (isSnap(path)) {
-      try { const v = JSON.parse(await f.text()); if (globalThis.PremiumQuota.isQuotaSnapshot(v)) { qSnaps.push({ path, value: v }); readAs("quota", "snapshot"); continue; } } catch { /* read below as any other file */ }
+      try { const v = JSON.parse(await rd.text()); if (globalThis.PremiumQuota.isQuotaSnapshot(v)) { qSnaps.push({ path, value: v }); readAs("quota", "snapshot"); continue; } } catch { /* read below as any other file */ }
     }
     // A premium plan, a progress stream (progress/<batchId>.jsonl) or a premium config goes to the workbench.
     const wbBefore = sizes();
-    if (await readWorkbenchFile(f, path, wbFound)) { tookFrom(wbBefore); continue; }
+    if (await readWorkbenchFile(rd, path, wbFound)) { tookFrom(wbBefore); continue; }
     const root = roots.find(r => path.startsWith(r));
     const rel = root === undefined ? null : path.slice(root.length);
     // Inside a runs folder, records/, batches/ or index.jsonl one level further down are an older copy or another runs
@@ -251,7 +300,7 @@ async function loadFiles(files, name) {
     const other = async () => {
       let bad = false;
       const before = sizes();
-      if (await readInstrumentFile(f, path, instFound, instErrors, () => { bad = true; })) tookFrom(before);
+      if (await readInstrumentFile(rd, path, instFound, instErrors, () => { bad = true; })) tookFrom(before);
       else if (bad) { extra.push({ code: "unreadable_file", detail: path }); note("invalid", { reason: "not-json" }); }
       else skip();
     };
@@ -278,12 +327,12 @@ async function loadFiles(files, name) {
     };
     try {
       if (rel === null) await other();
-      else if (rel === "index.jsonl") { input.indexes.push({ root, rows: M.parseJsonl(await f.text()) }); src.indexes.set(root, { root, path: rel, file: f }); readAs("premium", "index"); }
-      else if (/^records\/[^/]+\.json$/u.test(rel)) record(JSON.parse(await f.text()));
-      else if (/^batches\/[^/]+\.json$/u.test(rel)) batch(JSON.parse(await f.text()));
+      else if (rel === "index.jsonl") { input.indexes.push({ root, rows: M.parseJsonl(await rd.text()) }); src.indexes.set(root, { root, path: rel, file: f }); readAs("premium", "index"); }
+      else if (/^records\/[^/]+\.json$/u.test(rel)) record(JSON.parse(await rd.text()));
+      else if (/^batches\/[^/]+\.json$/u.test(rel)) batch(JSON.parse(await rd.text()));
       else if (/^[^/]+\.json$/u.test(rel)) {
         // A top-level file is read by what it is, not by its name. Windows PowerShell 5.1 saves `>` output as UTF-16.
-        const v = JSON.parse(globalThis.ObservatoryInstruments.decodeText(await f.arrayBuffer()));
+        const v = JSON.parse(globalThis.ObservatoryInstruments.decodeText(await rd.arrayBuffer()));
         const before = sizes();
         if (v && v.schema === "tutorbench.premium-batch") batch(v);
         else if (v && v.schema === "tutorbench.premium-run-record") record(v);

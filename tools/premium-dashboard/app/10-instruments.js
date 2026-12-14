@@ -20,7 +20,19 @@ const roman = n => {
 };
 const shortIdentity = s => (s ? s.replace(/^tutor-eval-scoring:sha256:/u, "sha256:").slice(0, 15) : null);
 // A metric name such as verdictAcceptable or judge-a/judge-b may break before a capital or after a slash, never mid-word.
-const breakable = name => String(name).split(/(?=[A-Z])|(?<=\/)/u).flatMap((part, i) => (i ? [el("wbr"), part] : [part]));
+// Split by hand: a look-behind pattern stops this whole file from loading in Safari before 16.4.
+const breakParts = name => {
+  const parts = [];
+  let cur = "";
+  for (const ch of String(name)) {
+    if (cur && ch >= "A" && ch <= "Z") { parts.push(cur); cur = ""; }
+    cur += ch;
+    if (ch === "/") { parts.push(cur); cur = ""; }
+  }
+  if (cur || !parts.length) parts.push(cur);
+  return parts;
+};
+const breakable = name => breakParts(name).flatMap((part, i) => (i ? [el("wbr"), part] : [part]));
 const dot = " · ";
 
 // ---------- loading ----------
