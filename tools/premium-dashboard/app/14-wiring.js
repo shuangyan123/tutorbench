@@ -1,5 +1,5 @@
-// Observatory, part 11 of 12: Buttons, folder picking, drag and drop, and the first render. Loaded last.
-// index.html loads app/01 to app/12 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 14 of 14: Buttons, folder picking, drag and drop, and the first render. Loaded last.
+// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DEMO, M, VIEWS, WB_TOKEN, applyHash, closeDrawer, entriesToFiles, initialHash, loadFiles, loadSample, openRun, openRunId,

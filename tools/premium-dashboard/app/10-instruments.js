@@ -1,5 +1,5 @@
-// Observatory, part 10 of 12: Other evaluations: one read-only plate per TutorEval result, Tutor Health report and P1 audit.
-// index.html loads app/01 to app/12 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 10 of 14: Other evaluations: one read-only plate per TutorEval result, Tutor Health report and P1 audit.
+// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, clear, code, el, pip, st, svg, t, when, whenShort */
@@ -25,10 +25,11 @@ const dot = " · ";
 
 // ---------- loading ----------
 // One JSON file from a folder: an instrument, a broken one (named in the warnings) or not one at all (false).
-async function readInstrumentFile(f, path, found, errors) {
+// bad, when given, hears of a .json file that is not valid JSON (the import summary counts it as invalid, not unknown).
+async function readInstrumentFile(f, path, found, errors, bad) {
   if (!IN || !/\.json$/iu.test(path) || f.size > MAX_INSTRUMENT_BYTES) return false;
   let v;
-  try { v = JSON.parse(IN.decodeText(await f.arrayBuffer())); } catch { return false; }
+  try { v = JSON.parse(IN.decodeText(await f.arrayBuffer())); } catch { if (bad) bad(); return false; }
   return takeInstrument(v, path, found, errors);
 }
 function takeInstrument(v, path, found, errors) {
@@ -71,12 +72,13 @@ function ident(items) {
   return el("div", { class: "ident-row" }, el("div", { class: "ident", role: "list" },
     items.filter(x => x && x[1] != null && x[1] !== "").map(([k, v, cls, tip]) => el("span", { class: "ident-item", role: "listitem" },
       el("span", { class: "ident-k", text: k }),
-      v instanceof Node ? el("span", { class: "ident-v" }, v) : el("span", { class: "ident-v" + (cls ? " " + cls : ""), text: String(v), "data-tip": tip || null })))));
+      v instanceof Node ? el("span", { class: "ident-v" }, v) : el("span", { class: "ident-v" + (cls ? " " + cls : "") + (tip ? " hint" : ""), text: String(v), "data-tip": tip || null, tabindex: tip ? "0" : null })))));
 }
 function fig(label, num, sub, opts) {
   const o = opts || {};
   return el("div", { class: "rate-fig" + (o.cls ? " " + o.cls : "") },
-    el("span", { class: "rf-label", text: label, "data-tip": o.tip || null }),
+    // A label with a definition shows it is one (the faint dotted underline) and can be reached by keyboard.
+    el("span", { class: "rf-label" + (o.tip ? " hint" : ""), text: label, "data-tip": o.tip || null, tabindex: o.tip ? "0" : null }),
     el("span", { class: "rf-num" }, ...(Array.isArray(num) ? num : [num])),
     ...(Array.isArray(sub) ? sub : [sub]).filter(Boolean).map(s => (s instanceof Node ? s : el("span", { class: "rf-sub", text: s }))));
 }

@@ -1,9 +1,9 @@
-// Observatory, part 11 of 12: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
+// Observatory, part 11 of 14: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
 // stop it between jobs and resume it.
-// index.html loads app/01 to app/12 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, clear, code, el, fetch, fig, ident, pip, render, roman, st, t, when, whenShort */
+/* global $, DEMO, clear, code, el, fetch, fig, ident, pip, render, roman, st, t, whenShort */
 /* exported WB_TOKEN, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
@@ -239,6 +239,7 @@ function wbIntro() {
   sec.append(ident([
     [t("wbMode"), mode, "strong", w.helper ? t("wbModeHelperTip") : t(DEMO ? "wbModeDemoTip" : "wbModeFileTip")],
     h ? [t("wbCheckout"), h.root, "mono"] : null,
+    h ? [t("wbVersion"), h.commit ? h.commit.slice(0, 7) + (h.version ? " · tutorbench " + h.version : "") : t("wbVersionNone"), "mono", t("wbVersionTip") + (h.commit ? "\n" + h.commit : "")] : null,
     h ? [t("wbCore"), core.length ? core.join(wbDot) : t("wbCoreOk"), core.length ? "warn-v" : null] : null,
     h ? ["Node", h.node, "mono"] : null,
     w.helper && w.helper.error ? [t("wbHelperErr"), code(w.helper.error), "warn-v"] : null]));
@@ -472,7 +473,8 @@ function wbMoneyPlate(plan) {
   const b = WB.budgetLine(plan), env = plan.costEnvelopeUsd;
   const within = b.within === true ? "yes" : b.within === false ? "no" : "unknown";
   sec.append(el("div", { class: "rates inst-rates" },
-    fig(t("wbEnvelope"), wbUsd(env.total), wbSimSub(t("wbEnvStatus_" + env.status), b.simulated), { cls: "small-num" + (env.total == null ? " na" : ""), tip: env.basis }),
+    fig(t("wbEnvelope"), wbUsd(env.total), wbSimSub(t("wbEnvStatus_" + env.status), b.simulated), { cls: "small-num" + (env.total == null ? " na" : ""),
+      tip: t("wbEnvelopeTip") + (env.basis ? "\n" + env.basis : "") }),
     fig(b.shared ? t("wbSpentShared") : t("wbSpent"), wbUsd(b.spent), wbSimSub(b.shared ? t("wbBatchSpent", { v: wbUsd(b.batchSpent) }) : t("wbSpentSub"), b.simulated), { cls: "small-num" + (b.spent == null ? " na" : ""), tip: t("wbSpentTip") }),
     fig(t("wbBudget"), wbUsd(b.budget), t("wbBudgetSub", { r: wbUsd(b.reserve), h: wbUsd(b.hardCap) }), { cls: "small-num", tip: t("wbReserveTip") }),
     fig(t("wbWithin"), t("wbWithin_" + within), b.simulated ? t("wbSimulated") : null, { cls: "word wb-within-" + within, tip: t("wbWithinTip_" + within) })));
@@ -540,7 +542,8 @@ function wbProgressPlate(plan) {
     fig(t("wbDone"), latest ? [String(latest.jobsDone), el("small", { text: "/" + latest.jobsTotal })] : "—", t("wbDoneSub"), { tip: t("wbDoneTip"), cls: latest ? null : "na" }),
     fig(latest && latest.sharedSpentUsd != null ? t("wbSpentSharedNow") : t("wbSpentNow"), latest ? wbUsd(latest.sharedSpentUsd != null ? latest.sharedSpentUsd : latest.spentUsd) : "—",
       latest ? wbSimSub(t("wbAt", { t: whenShort(latest.at) }), !!plan && WB.budgetLine(plan).simulated) : null, { cls: "small-num" + (latest ? "" : " na"), tip: t("wbSpentTip") }),
-    fig(t("wbInvocations"), s ? String(s.invocations.length) : "0", s && s.invocations.length ? t("wbEvents", { n: s.events.length }) : null)));
+    fig(t("wbInvocations"), s ? String(s.invocations.length) : "0", s && s.invocations.length ? t("wbEvents", { n: s.events.length }) : null, { tip: t("wbInvocationsTip") }),
+    wbActiveFig(s)));
   sec.append(wbStrip(plan, s));
   if (s && (s.issues.length || s.invocations.some(i => i.issues.length))) {
     sec.append(el("div", { class: "wb-issues block" }, el("h3", { text: t("wbStreamIssues") }), el("ul", null,
@@ -580,21 +583,41 @@ function wbStrip(plan, s) {
     .map(k => el("span", null, el("span", { class: "ptick wb-" + k }), t("wbTick_" + k) + " " + counts.get(k)))));
   return box;
 }
+// A duration to the second: 42 s, 3 min 05 s, 1 h 02 min.
+function wbClock(ms) {
+  if (ms == null) return "—";
+  // Under ten seconds to a tenth, so a fast offline replay never reads as 0 s.
+  if (ms < 9950) return t("clockS", { s: (ms / 1000).toFixed(1) });
+  const s = Math.round(ms / 1000);
+  if (s < 60) return t("clockS", { s });
+  if (s < 3600) return t("clockMS", { m: Math.floor(s / 60), s: String(s % 60).padStart(2, "0") });
+  return t("clockHM", { h: Math.floor(s / 3600), m: String(Math.floor((s % 3600) / 60)).padStart(2, "0") });
+}
+// The time the batch's executions ran, added up, without the waits between a stop and a resume.
+function wbActiveFig(s) {
+  const a = s ? WB.activeTime(s) : null;
+  if (!a || !a.runs.length) return fig(t("wbActive"), "—", null, { cls: "small-num na", tip: t("wbActiveTip") });
+  return fig(t("wbActive"), (a.open ? "≥ " : "") + wbClock(a.totalMs), a.open ? t("wbActiveSubOpen", { n: a.open }) : t("wbActiveSub"), { cls: "small-num", tip: t("wbActiveTip") });
+}
 function wbInvocations(s) {
   const body = el("tbody");
+  const times = WB.activeTime(s).runs;
   s.invocations.forEach((inv, i) => {
-    const end = inv.terminal;
+    const end = inv.terminal, took = times[i];
     body.append(el("tr", null,
       el("td", { class: "num", text: String(i + 1) }),
       el("td", { class: "mono small", "data-tip": inv.id, text: inv.id.slice(0, 8) }),
-      el("td", { class: "small wb-nowrap", "data-tip": inv.first ? when(inv.first.at) : null, text: inv.first ? whenShort(inv.first.at) : "—" }),
+      el("td", { class: "small wb-nowrap", "data-tip": inv.first ? inv.first.at : null, text: inv.first ? whenShort(inv.first.at) : "—" }),
+      el("td", { class: "num small wb-nowrap", text: took.ms == null ? "—" : took.open ? t("wbInvTookOpen", { d: wbClock(took.ms) }) : wbClock(took.ms) }),
       el("td", { class: "num", text: inv.start ? String(inv.start.jobsDone) : "—" }),
       el("td", { class: "num", text: inv.last ? String(inv.last.jobsDone) : "—" }),
       el("td", { class: "small wb-nowrap" }, end ? (end.event === "batch_end" ? t("wbEndComplete") : code(end.reason)) : el("span", { class: "faint", text: t("wbEndOpen") })),
       el("td", { class: "small wb-err", text: inv.issues.map(code).join("、") })));
   });
   return el("div", { class: "wb-inv-box" }, el("table", { class: "wb-inv" },
-    el("thead", null, el("tr", null, ...["#", "wbInvId", "wbInvStart", "wbInvFrom", "wbInvTo", "wbInvEnd", "wbInvIssues"].map(k => el("th", { scope: "col", class: k === "wbInvFrom" || k === "wbInvTo" || k === "#" ? "num" : null, text: k === "#" ? "#" : t(k) })))), body));
+    el("thead", null, el("tr", null, ...["#", "wbInvId", "wbInvStart", "wbInvTook", "wbInvFrom", "wbInvTo", "wbInvEnd", "wbInvIssues"].map(k => el("th", { scope: "col",
+      class: k === "wbInvFrom" || k === "wbInvTo" || k === "wbInvTook" || k === "#" ? "num" : null, "data-tip": k === "wbInvTook" ? t("wbInvTookTip") : null },
+      k === "#" ? "#" : k === "wbInvTook" ? el("span", { class: "hint", text: t(k) }) : t(k))))), body));
 }
 // Start, stop between jobs, withdraw the stop, resume. Offline replay runs only, through the helper; for anything else,
 // and in a file page, the same steps as PowerShell lines.

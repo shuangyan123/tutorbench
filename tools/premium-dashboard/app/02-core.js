@@ -1,8 +1,8 @@
-// Observatory, part 2 of 12: State, DOM helpers, folder loading, the main render and the address (links).
-// index.html loads app/01 to app/12 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 2 of 14: State, DOM helpers, folder loading, the main render and the address (links).
+// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global CODES, T, closeDrawer, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
+/* global CODES, MAX_INSTRUMENT_BYTES, T, closeDrawer, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare,
   renderInstruments, renderOps, renderProbes, renderQuota, renderQuotaAlert, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrument, tutorKeys, tutorRows */
@@ -10,6 +10,8 @@
   when, whenShort, whoOf, whyText */
 
 const M = globalThis.PremiumDashboardModel;
+// Quick find and the import summary (locate.js).
+const LOC = globalThis.ObservatoryLocate;
 
 // ---------- state ----------
 // The website's copy of the page (demo-page.mjs) says so in a meta tag: it opens on the synthetic sample, loaded after
@@ -36,6 +38,9 @@ const st = {
   inst: null,
   // Workbench: the setup form, plans and progress streams read or asked for, and the local helper's state (app/11).
   wb: null,
+  // What became of each file of the folder opened last (app/13-intake.js), and whether its summary is open (null: as
+  // the files decide). Null for the sample.
+  intake: null, intakeOpen: null,
   // Website copy only: the sample scripts are still on their way (true), or one of them failed to load ("failed").
   demoLoading: false,
 };
@@ -84,8 +89,8 @@ const code = c => {
 };
 const usd = x => (x == null ? "—" : "$" + (x < 1 ? x.toFixed(4) : x.toFixed(2)));
 const usdDiff = x => (x == null ? "—" : (x < 0 ? "−" : "+") + usd(Math.abs(x)));
-const when = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { dateStyle: "medium", timeStyle: "short" }); } catch { return String(iso); } };
-const whenShort = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return String(iso); } };
+const when = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { dateStyle: "medium", timeStyle: "medium" }); } catch { return String(iso); } };
+const whenShort = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch { return String(iso); } };
 
 // ---------- DOM helpers ----------
 function el(tag, attrs, ...kids) {
@@ -159,7 +164,7 @@ function loadDemo() {
 function loadSample() {
   const s = globalThis.PREMIUM_SAMPLE;
   if (!s) return;
-  st.files = null;
+  st.files = null; st.intake = null;
   const qs = globalThis.PREMIUM_QUOTA_SAMPLE;
   st.quota = qs ? readQuota([qs.ledger], qs.snapshots, qs.receipts, Date.parse(qs.asOf)) : null;
   st.inst = instrumentsFromSample();
@@ -204,52 +209,101 @@ function runsRoots(paths) {
 async function loadFiles(files, name) {
   const input = { records: [], recordNames: [], recordRoots: [], batches: [], indexes: [], reports: [], expectations: [], reviews: [], gates: [], probeSets: [] };
   const extra = [], instFound = [], instErrors = [], wbFound = { plans: [], streams: [], configs: [], errors: [] };
-  const src = { roots: [], indexes: new Map(), records: new Map(), batches: new Map(), reports: new Map(), expectations: [], reviews: new Map(), gates: [], probeSets: [], ignored: [] };
+  const src = { roots: [], indexes: new Map(), records: new Map(), batches: new Map(), batchCopies: new Map(), reports: new Map(), expectations: [], reviews: new Map(), gates: [], probeSets: [], ignored: [] };
   const withPath = files.map(f => ({ f, path: (f.webkitRelativePath || f.fullPath || f.name).replace(/\\/gu, "/") }));
   const roots = src.roots = runsRoots(withPath.map(x => x.path));
+  // What became of each file, for the import summary (app/13-intake.js): one class per file (locate.js).
+  const intake = [], seenRuns = new Map(), seenBatches = new Map();
   // Quota files sit in runs/quota/ (ledger.csv and snapshots/*.json), or in the folder picked when that is quota/ itself.
   const qLedgers = [], qSnaps = [];
   const isLedger = p => /(?:^|\/)quota\/ledger\.csv$/u.test(p) || /^(?:[^/]+\/)?ledger\.csv$/u.test(p);
   const isSnap = p => /(?:^|\/)quota\/snapshots\/[^/]+\.json$/u.test(p) || /^(?:[^/]+\/)?snapshots\/[^/]+\.json$/u.test(p);
+  const sizes = () => [instFound.length, instErrors.length, wbFound.plans.length, wbFound.streams.length, wbFound.configs.length, wbFound.errors.length];
   for (const { f, path } of withPath) {
-    if (isLedger(path)) { try { qLedgers.push({ path, text: await f.text() }); } catch { extra.push({ code: "unreadable_file", detail: path }); } continue; }
+    const note = (cls, more) => intake.push({ path, size: f.size, cls, ...more });
+    const readAs = (system, what) => note("read", { system, what });
+    // Other evaluations and workbench files are read by their own readers; what they took is told by what they added.
+    const tookFrom = before => {
+      const now = sizes();
+      if (now[0] > before[0]) { const x = instFound[instFound.length - 1]; readAs(x.kind, x.kind === "tutor-eval" && x.corpus ? "corpus-result" : x.kind === "tutor-eval" ? "result" : x.kind === "tutor-health" ? "health-report" : "audit"); }
+      else if (now[1] > before[1]) note("invalid", { system: "other", what: "file", reason: "shape", detail: instErrors[instErrors.length - 1].detail || instErrors[instErrors.length - 1].code });
+      else if (now[2] > before[2]) readAs("workbench", "plan");
+      else if (now[3] > before[3]) readAs("workbench", "progress");
+      else if (now[4] > before[4]) readAs("workbench", "config");
+      else if (now[5] > before[5]) note("invalid", { system: "workbench", what: "file", reason: "shape", detail: wbFound.errors[wbFound.errors.length - 1].code });
+    };
+    if (isLedger(path)) {
+      try { qLedgers.push({ path, text: await f.text() }); readAs("quota", "ledger"); } catch { extra.push({ code: "unreadable_file", detail: path }); note("invalid", { reason: "unreadable" }); }
+      continue;
+    }
     if (isSnap(path)) {
-      try { const v = JSON.parse(await f.text()); if (globalThis.PremiumQuota.isQuotaSnapshot(v)) { qSnaps.push({ path, value: v }); continue; } } catch { /* read below as any other file */ }
+      try { const v = JSON.parse(await f.text()); if (globalThis.PremiumQuota.isQuotaSnapshot(v)) { qSnaps.push({ path, value: v }); readAs("quota", "snapshot"); continue; } } catch { /* read below as any other file */ }
     }
     // A premium plan, a progress stream (progress/<batchId>.jsonl) or a premium config goes to the workbench.
-    if (await readWorkbenchFile(f, path, wbFound)) continue;
+    const wbBefore = sizes();
+    if (await readWorkbenchFile(f, path, wbFound)) { tookFrom(wbBefore); continue; }
     const root = roots.find(r => path.startsWith(r));
     const rel = root === undefined ? null : path.slice(root.length);
-    const skip = () => src.ignored.push({ path, size: f.size });
-    const other = async () => { if (!(await readInstrumentFile(f, path, instFound, instErrors))) skip(); };
+    // Inside a runs folder, records/, batches/ or index.jsonl one level further down are an older copy or another runs
+    // folder: never read, so they cannot stand in for the real ones.
+    const nested = rel !== null && /^.+\/(?:(?:records|batches)\/[^/]+\.json|index\.jsonl)$/u.test(rel);
+    const skip = () => { src.ignored.push({ path, size: f.size }); note("skipped", { reason: /\.json$/iu.test(path) && f.size > MAX_INSTRUMENT_BYTES ? "too-large" : LOC.skipReason(path, nested) }); };
+    const other = async () => {
+      let bad = false;
+      const before = sizes();
+      if (await readInstrumentFile(f, path, instFound, instErrors, () => { bad = true; })) tookFrom(before);
+      else if (bad) { extra.push({ code: "unreadable_file", detail: path }); note("invalid", { reason: "not-json" }); }
+      else skip();
+    };
+    // The first copy of a record or batch is the one used; a later copy is the same, or differs and is named.
+    const again = (seen, key, v, what) => {
+      const first = seen.get(key);
+      if (first === undefined) { seen.set(key, v); readAs("premium", what); return true; }
+      note(JSON.stringify(first) === JSON.stringify(v) ? "duplicate" : "conflict", { system: "premium", what, detail: key });
+      return false;
+    };
     const record = v => {
       input.records.push(v); input.recordNames.push(path); input.recordRoots.push(root);
       if (v && typeof v.runId === "string" && !src.records.has(v.runId)) src.records.set(v.runId, { root, path: rel, file: f });
+      if (!M.isRunRecord(v)) note("invalid", { system: "premium", what: "record", reason: "shape", detail: code("not_a_record") });
+      else again(seenRuns, v.runId, v, "record");
+    };
+    const batch = v => {
+      input.batches.push(v);
+      if (!M.isBatchFile(v)) { note("invalid", { system: "premium", what: "batch", reason: "shape", detail: code("not_a_batch") }); return; }
+      const copies = src.batchCopies.get(v.batchId) || [];
+      if (!copies.length) src.batchCopies.set(v.batchId, copies);
+      copies.push({ root, path: rel, same: !copies.length || JSON.stringify(seenBatches.get(v.batchId)) === JSON.stringify(v) });
+      if (again(seenBatches, v.batchId, v, "batch")) src.batches.set(v.batchId, { root, path: rel, file: f });
     };
     try {
       if (rel === null) await other();
-      else if (rel === "index.jsonl") { input.indexes.push({ root, rows: M.parseJsonl(await f.text()) }); src.indexes.set(root, { root, path: rel, file: f }); }
+      else if (rel === "index.jsonl") { input.indexes.push({ root, rows: M.parseJsonl(await f.text()) }); src.indexes.set(root, { root, path: rel, file: f }); readAs("premium", "index"); }
       else if (/^records\/[^/]+\.json$/u.test(rel)) record(JSON.parse(await f.text()));
-      else if (/^batches\/[^/]+\.json$/u.test(rel)) {
-        const v = JSON.parse(await f.text());
-        input.batches.push(v);
-        if (v && typeof v.batchId === "string" && !src.batches.has(v.batchId)) src.batches.set(v.batchId, { root, path: rel, file: f });
-      } else if (/^[^/]+\.json$/u.test(rel)) {
+      else if (/^batches\/[^/]+\.json$/u.test(rel)) batch(JSON.parse(await f.text()));
+      else if (/^[^/]+\.json$/u.test(rel)) {
         // A top-level file is read by what it is, not by its name. Windows PowerShell 5.1 saves `>` output as UTF-16.
         const v = JSON.parse(globalThis.ObservatoryInstruments.decodeText(await f.arrayBuffer()));
-        if (v && v.schema === "tutorbench.premium-batch") { input.batches.push(v); if (!src.batches.has(v.batchId)) src.batches.set(v.batchId, { root, path: rel, file: f }); }
+        const before = sizes();
+        if (v && v.schema === "tutorbench.premium-batch") batch(v);
         else if (v && v.schema === "tutorbench.premium-run-record") record(v);
-        else if (M.isReport(v)) { input.reports.push(v); src.reports.set(v.batchId, { root, path: rel, file: f }); }
-        else if (M.isExpectations(v)) { input.expectations.push(v); src.expectations.push({ root, path: rel, file: f, value: v }); }
-        else if (M.isContentReview(v)) { input.reviews.push(v); if (!src.reviews.has(v.batchId)) src.reviews.set(v.batchId, { root, path: rel, file: f }); }
-        else if (M.isGateResult(v)) { input.gates.push(v); src.gates.push({ root, path: rel, file: f, value: v }); }
-        else if (M.isProbeSet(v)) { input.probeSets.push(v); src.probeSets.push({ root, path: rel, file: f, value: v }); }
-        else if (globalThis.PremiumQuota.isQuotaSnapshot(v)) qSnaps.push({ path, value: v });
-        else if (!takeInstrument(v, path, instFound, instErrors)) skip();
+        else if (M.isReport(v)) { input.reports.push(v); src.reports.set(v.batchId, { root, path: rel, file: f }); readAs("premium", "report"); }
+        else if (M.isExpectations(v)) { input.expectations.push(v); src.expectations.push({ root, path: rel, file: f, value: v }); readAs("premium", "expectations"); }
+        else if (M.isContentReview(v)) { input.reviews.push(v); if (!src.reviews.has(v.batchId)) src.reviews.set(v.batchId, { root, path: rel, file: f }); readAs("premium", "review"); }
+        else if (M.isGateResult(v)) { input.gates.push(v); src.gates.push({ root, path: rel, file: f, value: v }); readAs("premium", "gate"); }
+        else if (M.isProbeSet(v)) { input.probeSets.push(v); src.probeSets.push({ root, path: rel, file: f, value: v }); readAs("premium", "probes"); }
+        else if (globalThis.PremiumQuota.isQuotaSnapshot(v)) { qSnaps.push({ path, value: v }); readAs("quota", "snapshot"); }
+        else if (takeInstrument(v, path, instFound, instErrors)) tookFrom(before);
+        else skip();
       } else await other();
-    } catch (e) { extra.push({ code: "unreadable_file", detail: path + ": " + (e && e.message ? e.message : "?") }); }
+    } catch (e) {
+      extra.push({ code: "unreadable_file", detail: path + ": " + (e && e.message ? e.message : "?") });
+      note("invalid", { reason: e instanceof SyntaxError ? "not-json" : "unreadable", detail: e && e.message ? e.message : null });
+    }
   }
   st.files = src;
+  st.intake = { name, files: intake, tally: LOC.tally(intake) };
+  st.intakeOpen = null;
   st.quota = readQuota(qLedgers, qSnaps, null, Date.now());
   extra.push(...st.quota.warnings);
   st.inst = collectInstruments(instFound, instErrors);
@@ -298,19 +352,22 @@ function render() {
   document.documentElement.lang = st.lang === "zh" ? "zh-CN" : "en";
   document.querySelectorAll("[data-i18n]").forEach(n => { n.textContent = t(n.getAttribute("data-i18n")); });
   $("lang-toggle").textContent = st.lang === "zh" ? "EN" : "中文";
+  $("pick-label").setAttribute("data-tip", t("openFolderTip"));
   $("load-sample").hidden = !globalThis.PREMIUM_SAMPLE;
   const d = st.dataset;
   const src = $("source");
   if (!d) { src.textContent = st.demoLoading === true ? t("demoLoading") : t("sourceNone") + " " + t("localOnly"); }
   else {
     const vars = { runs: d.runs.length, batches: d.batches.length, name: st.source.name || "", f: st.source.folders || 1 };
-    src.textContent = st.source.kind === "sample" ? t("sourceSample", vars) : t(vars.f > 1 ? "sourceFolders" : "sourceFolder", vars);
+    src.textContent = st.source.kind === "sample" ? t("sourceSample", vars) : folderLine(d, vars);
   }
   const banner = $("banner");
   const fromSample = !!d && st.source.kind === "sample";
   banner.hidden = !(fromSample || (d && DEMO));
   banner.textContent = (fromSample ? t("sampleBanner") : "") + (DEMO ? (fromSample ? " · " : "") + (fromSample ? t("demoPrivate") : t("localOnly")) : "")
     + (fromSample && st.pendingHash ? " " + t("linkWaiting") : "");
+  renderFindBox();
+  renderIntake();
   renderWarnings();
   const hasCalib = !!d && M.calibrationBatches(d).length > 0, hasProbes = !!d && M.probeBatches(d).length > 0;
   if (st.view === "calibration" && d && !hasCalib) st.view = "overview";
@@ -364,6 +421,19 @@ function render() {
   syncHash();
 }
 
+// What an opened folder holds, each evaluation system counted in its own unit and never added to another; a system
+// with nothing in the folder is left out, so a folder of other evaluations does not read as empty.
+function folderLine(d, vars) {
+  const w = st.wb, q = st.quota;
+  const parts = [
+    d.runs.length || d.batches.length ? t("srcRuns", { n: d.runs.length }) : null, d.runs.length || d.batches.length ? t("srcBatches", { n: d.batches.length }) : null,
+    d.runs.length && vars.f > 1 ? t("srcFolders", { f: vars.f }) : null,
+    st.inst && st.inst.order.length ? t("srcInst", { n: st.inst.order.length }) : null,
+    w && w.plans.filter(p => p.source !== "helper").length ? t("srcPlans", { n: w.plans.filter(p => p.source !== "helper").length }) : null,
+    w && w.streams.length ? t("srcStreams", { n: w.streams.length }) : null,
+    q && q.files ? t("srcQuota", { n: q.files }) : null].filter(Boolean);
+  return t("srcFolder", { name: vars.name }) + (parts.length ? parts.join(" · ") : t("srcNothing"));
+}
 function renderWarnings() {
   const box = clear($("warnings"));
   const w = st.dataset ? st.dataset.warnings : [];

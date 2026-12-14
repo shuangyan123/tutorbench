@@ -1546,7 +1546,7 @@ export const SITE_ZH_CN_COPY: Readonly<Record<string, string>> = {
   "Your files": "你的文件",
   "Read in your browser,": "在浏览器里读，",
   "never uploaded.": "从不上传。",
-  "Open a runs folder and the page reads it inside this tab. The tool's page on this site is not allowed to make a request of any kind, to this site included, so a file opened there has nowhere to go. Notes you write stay in this browser.": "打开一个 runs 文件夹，页面就在这个标签页里读取它。这个网站上的工具页不允许发出任何请求，连向本站的也不行，所以在那里打开的文件无处可去。你写的笔记只留在这个浏览器里。",
+  "Open an evaluation data folder and the page reads it inside this tab. The tool's page on this site is not allowed to make a request of any kind, to this site included, so a file opened there has nowhere to go. Notes you write stay in this browser.": "打开一个评测数据文件夹，页面就在这个标签页里读取它。这个网站上的工具页不允许发出任何请求，连向本站的也不行，所以在那里打开的文件无处可去。你写的笔记只留在这个浏览器里。",
   "The tool page's security policy": "工具页的安全策略",
   "On your computer": "在你的电脑上",
   "Three steps": "三步，",

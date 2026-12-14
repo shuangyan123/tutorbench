@@ -14,10 +14,32 @@ The folder keeps its old name, `tools/premium-dashboard/`, so links and scripts 
 
 Open `index.html` in a browser. No server and no build step are needed; it also works from `file://`.
 
-- **Open runs folder** picks a runs folder (for example `runs/premium/`). You can also drag the folder onto the page. A folder that holds several runs folders side by side opens them all: each diagnostic batch keeps a ledger of its own, so comparing two of them takes two runs folders. A runs folder is any folder with `records/`, `batches/` or `index.jsonl`; one inside another (an earlier snapshot) is not read, and each `index.jsonl` is checked only against the records of its own folder.
+- **Open evaluation data folder** picks a folder: a runs folder (for example `runs/premium/`), a folder of Other evaluations, or one that holds both. You can also drag the folder onto the page. The picker chooses a folder, so it shows folders and no JSON files; when the browser then asks whether to "upload" the files, it is asking for permission to let this page read them in the tab, and nothing leaves the machine. A folder that holds several runs folders side by side opens them all: each diagnostic batch keeps a ledger of its own, so comparing two of them takes two runs folders. A runs folder is any folder with `records/`, `batches/` or `index.jsonl`; one inside another (an earlier snapshot) is not read, and each `index.jsonl` is checked only against the records of its own folder.
 - **Load synthetic sample** shows the bundled sample in `sample/sample-data.js`, for the Quota view `sample/quota-sample.js`, and for Other evaluations `sample/instruments-sample.js`.
 
 The files are read inside the browser tab. Nothing is uploaded. Opened from `file://`, the page makes no network requests; served by the [local helper](#workbench), it talks only to that helper on 127.0.0.1 (its Content-Security-Policy allows nothing else).
+
+### What was read (the import summary)
+
+After a folder is opened, a line under the masthead says what became of every file picked: how many were picked, and how many of them were **read**, **not applicable**, **invalid**, **duplicates** or **conflicts**. Every picked file is in exactly one of the five, so they add up to the number picked. Not reading a file is not an error.
+
+- *Read*: listed by evaluation system (premium runs, TutorEval, Health, P1 audit, Workbench, Quota), each counted in its own unit and never added together; premium also says how many conversations and batches that became.
+- *Not applicable*: with the reason: not JSON (by extension), a database (`.sqlite`, `-wal`, `-shm`), an older copy of a runs folder inside another, a JSON or JSONL the page does not know, or a file too large to read as an other evaluation.
+- *Invalid*: not valid JSON, or a run record or batch file without the shape its kind needs.
+- *Duplicate*: a second copy of a record or batch file with the same content. *Conflict*: a second copy whose content differs; the first is used, as the checks below also say.
+
+"List files" under each class gives the paths (up to 200). The summary opens by itself when nothing was read or a file is invalid or conflicts. The masthead's source line names only the systems found, so a folder of TutorEval results alone reads as "39 other evaluations", not as zero conversations.
+
+### Quick find
+
+**Find** in the masthead, or `/` or Ctrl+K (⌘K) anywhere outside a text box, opens one box that finds what a person knows by name across everything loaded, whatever the filters on screen are: batch ids, run ids (with or without `run-`), tutors per version, cards per version, Other evaluations files (by run id, version, path, tutor, dataset or corpus), and Workbench plans and progress files. A pasted Observatory link finds the run, or else the batch, it names. A name matches exactly, by its start or anywhere inside it, in that order; several words must all match. Results come in groups with their counts; a batch also offers its conversations, its run checks and **Export review pack**.
+
+- The same name twice is shown twice with what tells them apart: a tutor or card at each version (with "N versions" and, for a card, whether it is the latest), and a batch held by two files with whether the content is the same.
+- Choosing a result opens it where it lives and sets the filters to exactly what it names (the earlier batch, language, tutor and card filters and the list's search are cleared), so nothing is hidden by a filter set before.
+- No match says so, says what was searched, and points to files the page did not read whose path holds the words (for example `ledger` finds `ledger.premium.sqlite` as a database the page does not read). Words said in a conversation are searched by **All conversations**' own search, one click away.
+- Keys: ↓ and ↑ move between the box and the results, Enter opens the first result, Esc closes and gives focus back, Tab stays inside the box.
+
+Find runs inside the tab on what is already loaded; it sends nothing anywhere. On 10,000 synthetic runs one query takes a few milliseconds.
 
 With nothing loaded (outside the Workbench), the sheet shows **Start here**: the ways in, each one column under a rule. The synthetic sample, where the page has one; a runs folder; and a run of one's own, which is the command that starts the helper (`npm run observatory`), or the Workbench itself when the helper already serves the page.
 
@@ -121,7 +143,9 @@ The plates:
 - *Plate I, Setup*: the materials (config, cards, tape, judge prompts, card id, output folder) and the variables changed between runs: batch id, languages, repeats, budget, reserve, hard cap and which tutors take part. Everything else in the config stays as it is. For a calibration, its own materials are offered too, all optional (student tape, expectations, phase, probe file, probe ids, diagnostic budget id, checker, calibration folder); Core says in the plan what a calibration still lacks. A live student is not offered: a hybrid plan goes through the authorized launcher. The page lists what changed and gives the plan command.
 - *Plate II, Plan*: the plan as Core wrote it: its status (ready, partial, blocked), positions by state (new, complete, restart, unknown), blockers, warnings and what Core could not check, then one mark per position, by tutor and card × language. Above 2,400 positions the marks give way to counts. A plan is a snapshot: once the batch's progress has moved past it, the plate says so (and the helper offers to plan again).
 - *Plate III, Calls and cost*: the cost envelope (bounded, estimated or unknown) and the spend when the plan was made against the budget and hard cap on one ruler; an envelope far past the budget is hatched and cut. Whether the plan fits is Core's `withinBudget`, and unknown stays unknown. The call upper bound by role is shown as Core writes it, logical generations and transport attempts in separate rows, never added.
-- *Plate IV, Progress*: one tick per position in plan order, coloured by its latest job event; done over total; the spend (`sharedSpentUsd` when the batch shares a ledger, never added to the batch's own); and one row per invocation, since a resume is a new invocation of the same batch. **Stop** puts the marker down: Core sees it between jobs, finishes the job in hand and ends with `operator_stop`. **Resume** takes the marker away and reruns the same command.
+- *Plate IV, Progress*: one tick per position in plan order, coloured by its latest job event; done over total; the spend (`sharedSpentUsd` when the batch shares a ledger, never added to the batch's own); the active time; and one row per invocation (an *execution*: a resume is a new execution of the same batch), with its start to the second (the exact time in its tip) and how long it took. An execution's time runs from its first event to its end event (`batch_end` or `batch_stop`); the active time adds the executions up, so the wait between a stop and a resume is never counted. An execution with no end event yet is counted to its last event and marked "at least". Only the times Core wrote are used; none is made up. **Stop** puts the marker down: Core sees it between jobs, finishes the job in hand and ends with `operator_stop`. **Resume** takes the marker away and reruns the same command.
+
+Served by the helper, the Workbench's opening lines also give the **version**: the commit the checkout is at (read from `.git` without running git) and `package.json`'s version. Its tip says how to update: in the checkout, `git pull --ff-only`, `npm ci`, `npm run build`, then `npm run observatory` again. The page never updates itself and never changes local files. Opened from `file://`, the page cannot see the checkout, so it shows no version.
 
 The helper is tested on Linux and, in CI, on Windows with Windows PowerShell 5.1 (`workbench-e2e.test.mjs`).
 
@@ -333,7 +357,7 @@ Under Run checks, one row per pair of judges that scored the same conversations,
 | `review-items.csv` | One row per checker review item: run, probe or tutor, language, repeat, item, level, the checker's label and quote, the question, the reviewer's decision, quote and note, whether it overrides the machine, and the result by the rules. Not written when the report has no review items. |
 | `messages.csv` | One row per student message of every attempt, kept or sent back, prefix lines and fixed openings included: whether it is the probe's target, the call, the observed format, the rules that sent it back, the raw output, the model's words and events, the injected text, the events the runner added and dropped, the final text, stage, events and end, the hard and soft flags, and the call's output, reasoning and visible tokens, latency, finish reason and truncation (empty when the call does not carry them, never 0) |
 | `notes.csv` | Only when this browser has notes on the batch's records: one row per note with the run, attempt, role, student message or tutor turn, the quoted words, the note, when it was written, its `observatory_link` and the record's path. A reader's notes from one browser; not evidence, and no layer reads them. |
-| `manifest.json` | `tutorbench.observatory-review-pack` v1: the batch, its class, kind, gate, phase, series and probes; the three layers as the page read them (machine, review, final, with their counts); the simulated student's `inference` settings and `usage` (tokens with how many calls carry each, truncations, cost, latency, and the runner's own totals when written); every file with its role, size and SHA-256, the derived tables with their rows and columns; the files the page did not read; and the rules that keep the layers apart |
+| `manifest.json` | `tutorbench.observatory-review-pack` v1: the batch, its class, kind, gate, phase, series and probes; `card`, one card (the one the checker's report names, else the first record's; `cardFrom` says which), and `cards`, every card version the records cover with its languages and record count (a batch may run several cards; both are in `README.txt` too); the three layers as the page read them (machine, review, final, with their counts); the simulated student's `inference` settings and `usage` (tokens with how many calls carry each, truncations, cost, latency, and the runner's own totals when written); every file with its role, size and SHA-256, the derived tables with their rows and columns; the files the page did not read; and the rules that keep the layers apart |
 | `README.txt` | What is inside, the class, the three layers, what is not included and the limits, in English and Chinese. A diagnostic batch is marked as not counting toward any gate. |
 | `SHA256SUMS.txt` | SHA-256 of every other file in the pack |
 
@@ -410,9 +434,11 @@ The page reports instead of trusting:
 | `workbench.js` | The Workbench's pure part: reading plans and progress events the way Core's v1 contracts define them, the plan matrix, the progress reader, the PowerShell lines (quoted the way Core quotes them) and config edits. No DOM; also imported by the tests. |
 | `workbench-server.mjs` | The optional local helper for the Workbench (Node, no dependencies), started by `npm run observatory`. See [Workbench](#workbench). |
 | `demo-page.mjs` | The website's copy of the page in demo mode: the demo page, and the scripts and samples it loads (used by the website build). See [The website's copy](#the-websites-copy-demo-mode). |
-| `app/01-words.js` … `app/12-wiring.js` | Rendering, filters, the run drawer, folder loading, one file per part of the page (words, core, quota, overview, runs, checks, calibration, probes, drawer, other evaluations, workbench, wiring). Classic scripts loaded in order, since a `file://` page cannot load modules; their top-level names share the page's scope. Text goes in through `textContent` only. |
+| `locate.js` | Quick find and the import summary's pure part: the list of names, matching and ranking, and the count of picked files by class and evaluation system. Pure, no DOM; also imported by the tests. |
+| `app/01-words.js` … `app/14-wiring.js` | Rendering, filters, the run drawer, folder loading, one file per part of the page (words, core, quota, overview, runs, checks, calibration, probes, drawer, other evaluations, workbench, quick find, import summary, wiring). Classic scripts loaded in order, since a `file://` page cannot load modules; their top-level names share the page's scope. Text goes in through `textContent` only. |
 | `model.test.mjs` | Node tests for the model, run by `npm test` |
 | `quota.test.mjs` | Node tests for the quota arithmetic, run by `npm test` |
+| `locate.test.mjs` | Node tests for quick find and the import summary, run by `npm test` |
 | `instruments.test.mjs` | Node tests for the Other evaluations adapters, run by `npm test`; also checks the sample against TutorBench's own contract validators |
 | `workbench.test.mjs` | Node tests for the Workbench and the helper (against a stand-in checkout), and for agreement with Core's own guards and quoting (`dist/`), run by `npm test` |
 | `workbench-e2e.test.mjs` | End to end with this checkout's Core: plan, offline run, stop between jobs, withdraw, resume, plan again, in a folder whose name has a space and CJK characters. On Windows the stop, withdrawal and resume are the page's own PowerShell lines run in Windows PowerShell 5.1. Also Ctrl+C: the helper started as `npm run observatory` starts it gets SIGINT with a kept-alive and an idle connection open, and must exit 0 with its temporary folder gone and its port free (Windows cannot send a console Ctrl+C to a child, so there the same stop is called in-process and the key is pressed by hand). Run by `npm test` and by the `windows-powershell` CI job. |
@@ -475,7 +501,7 @@ Without `--v5-runner`, `--v3-runner` or `--legacy-runner`, the next newer runner
 ```sh
 node tools/premium-dashboard/sample/generate-sample.mjs --runner <v6 build>/dist/src/premium --inference-runner <inference build>/dist/src/premium \
   --v5-runner <v5 build>/dist/src/premium --v3-runner <v3 build>/dist/src/premium --legacy-runner <v2 build>/dist/src/premium --checker <path to check_calibration.py>
-# optional: also write the runs folders to try "Open runs folder" (must be a new or empty folder): runs/ holds the reports,
+# optional: also write the runs folders to try "Open evaluation data folder" (must be a new or empty folder): runs/ holds the reports,
 # the synthetic expectations (v2 and v3), the probe file, the content reviews and the gate output; inference-none/ and
 # inference-high/ hold one diagnostic batch each. Open the folder that holds all three to try every view, the review pack
 # and the calibration comparison.
@@ -491,7 +517,7 @@ The output is deterministic: the same runners give the same file.
 ```bash
 npm run build
 node tools/premium-dashboard/sample/generate-instruments.mjs
-# optional: also write the files as folders, to try "Open runs folder" (must be a new or empty folder)
+# optional: also write the files as folders, to try "Open evaluation data folder" (must be a new or empty folder)
 node tools/premium-dashboard/sample/generate-instruments.mjs --out /tmp/instruments-sample
 ```
 

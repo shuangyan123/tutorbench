@@ -136,6 +136,70 @@ test("gaps and anomalies are reported, not repaired; a resumed invocation starts
   assert.equal(s2.latest.jobsDone, 11);
 });
 
+test("active time: each execution from its first event to its end, stop gaps left out, an open one marked", () => {
+  const s = W.readProgress(stream(), "synthetic-workbench");
+  const one = W.activeTime(s);
+  const inv = s.invocations[0];
+  assert.equal(one.runs.length, 1);
+  assert.equal(one.runs[0].ms, Date.parse(inv.terminal.at) - Date.parse(inv.first.at));
+  assert.equal(one.totalMs, one.runs[0].ms);
+  assert.deepEqual([one.open, one.unknown], [0, 0]);
+  // A resume an hour after the stop: the hour is not counted; the resumed execution has no end event yet, so it is open
+  // and counts up to its last event only.
+  const lines = stream().trim().split("\n").map(l => JSON.parse(l));
+  const later = iso => new Date(Date.parse(iso) + 3600e3).toISOString();
+  const resumed = lines.slice(0, 3).map((e, i) => ({ ...e, at: later(lines[i].at), invocationId: "00000000-0000-4000-8000-000000000001", seq: i + 1,
+    jobsDone: e.event === "batch_start" ? 10 : e.event === "job_end" ? 11 : 10 }));
+  resumed[0] = { ...resumed[0], event: "batch_start" };
+  const s2 = W.readProgress(stream() + resumed.map(e => JSON.stringify(e)).join("\n") + "\n", "synthetic-workbench");
+  const two = W.activeTime(s2);
+  assert.equal(two.runs.length, 2);
+  assert.equal(two.runs[1].open, true);
+  assert.equal(two.runs[1].ms, Date.parse(resumed[2].at) - Date.parse(resumed[0].at));
+  assert.equal(two.totalMs, two.runs[0].ms + two.runs[1].ms);
+  assert.ok(two.totalMs < 3600e3);
+  assert.equal(two.open, 1);
+  // Times that cannot be read are unknown, never zero.
+  const odd = W.activeTime({ invocations: [{ id: "x", first: { at: "not a time" }, last: { at: "2026-12-13T04:06:21.978Z" }, terminal: null }] });
+  assert.deepEqual([odd.runs[0].ms, odd.totalMs, odd.unknown], [null, null, 1]);
+  assert.deepEqual(W.activeTime(null), { runs: [], totalMs: null, open: 0, unknown: 0 });
+});
+
+test("the helper reads this checkout's commit from .git without running git: a branch, a worktree, packed refs, a detached head", async () => {
+  const { gitHead } = await import("./workbench-server.mjs");
+  const A = "a".repeat(40), B = "b".repeat(40), C = "c".repeat(40), D = "d".repeat(40);
+  const dir = mkdtempSync(join(tmpdir(), "observatory-git-"));
+  try {
+    const main = join(dir, "main"), git = join(main, ".git");
+    mkdirSync(join(git, "refs", "heads", "feature"), { recursive: true });
+    writeFileSync(join(git, "HEAD"), "ref: refs/heads/main\n");
+    writeFileSync(join(git, "refs", "heads", "main"), A + "\n");
+    assert.equal(gitHead(main), A);
+    // A branch only in packed-refs.
+    writeFileSync(join(git, "HEAD"), "ref: refs/heads/feature/x\n");
+    writeFileSync(join(git, "packed-refs"), "# pack-refs with: peeled fully-peeled sorted\n" + B + " refs/heads/feature/x\n");
+    assert.equal(gitHead(main), B);
+    // A linked worktree: .git is a file naming its gitdir, which names the main repository in commondir.
+    const wt = join(dir, "wt"), wtGit = join(git, "worktrees", "wt");
+    mkdirSync(wt); mkdirSync(wtGit, { recursive: true });
+    writeFileSync(join(wt, ".git"), "gitdir: " + wtGit + "\n");
+    writeFileSync(join(wtGit, "HEAD"), "ref: refs/heads/main\n");
+    writeFileSync(join(wtGit, "commondir"), "../..\n");
+    assert.equal(gitHead(wt), A);
+    writeFileSync(join(wtGit, "HEAD"), C + "\n");
+    assert.equal(gitHead(wt), C, "detached");
+    writeFileSync(join(git, "refs", "heads", "main"), D + "\n");
+    writeFileSync(join(wtGit, "HEAD"), "ref: refs/heads/main\n");
+    assert.equal(gitHead(wt), D);
+    // Not a checkout, or a HEAD it cannot read: null, never a guess.
+    assert.equal(gitHead(join(dir, "nowhere")), null);
+    writeFileSync(join(git, "HEAD"), "ref: refs/heads/gone\n");
+    assert.equal(gitHead(main), null);
+    writeFileSync(join(git, "HEAD"), "garbage\n");
+    assert.equal(gitHead(main), null);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("an event Core's guard would refuse is a gap", () => {
   const first = JSON.parse(stream().split("\n")[0]);
   const bad = [{ ...first, seq: 2 }, { ...first, jobsDone: 99 }, { ...first, extra: 1 }, { ...first, at: "yesterday" }, { ...first, event: "batch_end", status: "complete" }];
@@ -291,6 +355,8 @@ test("the helper: local host only, token and JSON required, paths kept in the ch
     assert.equal((await raw(port, "/api/stop", { method: "POST", headers: { ...H, "content-type": "text/plain" }, body: "{}" })).status, 415, "a form post cannot drive it");
     const hello = JSON.parse((await raw(port, "/api/hello", { headers: H })).text);
     assert.deepEqual([hello.cli, hello.plan], [true, true]);
+    // The stand-in checkout is not a git checkout and has no package.json: both unknown, never guessed.
+    assert.deepEqual([hello.commit, hello.version], [null, null]);
     const page = await raw(port, "/", { headers: { host: H.host } });
     assert.equal(page.status, 200);
     assert.ok(page.text.includes('<meta name="observatory-workbench" content="' + wb.token + '">'));
