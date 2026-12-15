@@ -469,7 +469,7 @@ test("faint words keep a 4.5:1 contrast on the paper and on the ground, light an
 // UX-05: one dash per plate at the right edge, from the plates' own numbers and headings. A jump of more than a screen
 // and a half is never animated; the mark follows the reader's own scrolling; the address and the kept places stay.
 test("the section rail: one dash per plate, long jumps not animated, follows the scroll, keyboard, address untouched", async () => {
-  await withPage({ width: 1024, height: 768, lang: "zh" }, async h => {
+  await withPage({ width: 960, height: 768, lang: "en" }, async h => {
     await h.sample();
     await h.click(railItem("instruments"));
     const height = await h.eval("document.documentElement.scrollHeight");
@@ -477,7 +477,7 @@ test("the section rail: one dash per plate, long jumps not animated, follows the
     const plates = await h.eval("[...document.querySelectorAll('#plates section.sec')].filter(n => n.getClientRects().length && n.querySelector('h2')).length");
     const dashes = await h.eval("[...document.querySelectorAll('#secnav-list button')].map(b => b.getAttribute('aria-label'))");
     assert.equal(dashes.length, plates, "one dash per plate");
-    assert.ok(dashes.every(x => x.trim().length > 1) && dashes.filter(x => /^图版 [IVXL]+ · \S/u.test(x)).length >= dashes.length - 1,
+    assert.ok(dashes.every(x => x.trim().length > 1) && dashes.filter(x => /^Plate [IVXL]+ · \S/u.test(x)).length >= dashes.length - 1,
       "each says its plate's name, and its number when it has one: " + dashes.join(" | "));
     assert.equal(await h.eval("document.getElementById('secnav').hidden"), false);
     const hash = await h.eval("location.hash"), hist = await h.eval("history.length");
