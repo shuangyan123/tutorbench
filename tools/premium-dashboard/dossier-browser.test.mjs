@@ -15,7 +15,7 @@
 //   what is visible, no word missing, and a big catalogue that stays quick.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global document, setTimeout, window */
+/* global document, Event, performance, setTimeout, window, DOS, catEntry, catalogueNow, goChapter, openDossier, relayout */
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -46,7 +46,9 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, p
       if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
       return false;
     }, "errors", 600000).promise.catch(() => {});
-    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem("premium-dashboard-lang", ${JSON.stringify(lang)}); } catch {}` });
+    // The language is one of two fixed words, never built from a value: no code is made from data here.
+    const LANG_SCRIPT = { en: 'try { localStorage.setItem("premium-dashboard-lang", "en"); } catch {}', zh: 'try { localStorage.setItem("premium-dashboard-lang", "zh"); } catch {}' };
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: LANG_SCRIPT[lang] });
     if (probe) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CLS_PROBE });
     await page.send("Page.navigate", { url });
     for (let i = 0; i < 100 && !(await page.evaluate("document.readyState === 'complete' && typeof st === 'object'")); i++) await sleep(100);
@@ -54,6 +56,10 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, p
     const h = {
       page, errors,
       eval: expr => page.evaluate(expr),
+      // A function run in the page with its arguments passed as values (never spliced into the code).
+      call: (fn, ...args) => page.call(fn, ...args),
+      open: (id, ch) => page.call((i, c) => { openDossier(i, c); return true; }, id, ch ?? null),
+      pick: (selector, value) => page.call((q, v) => { const n = document.querySelector(q); n.value = v; n.dispatchEvent(new Event("change")); return true; }, selector, value),
       key: async name => {
         const [key, vk, text] = KEYS[name];
         await page.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: key, windowsVirtualKeyCode: vk, text });
@@ -142,11 +148,11 @@ test("the catalogue finds an evaluation by batch id, filters on what the files s
 
     // Filters: each narrows to what its files state.
     await h.eval("document.querySelector('.cat-filters .btn-quiet').click(); true");
-    for (const [sel, value, check] of [["cat-system", "tutor-eval", "e.system === 'tutor-eval'"], ["cat-purpose", "calibration", "DOS.purposeKey(e) === 'calibration'"],
-      ["cat-status", "stopped", "e.status.stopped"]]) {
-      await h.eval(`(s => { s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event("change")); return true; })(document.getElementById(${JSON.stringify(sel)}))`);
-      const ok = await h.eval(`(() => { const ids = [...document.querySelectorAll('.cat-row')].map(r => r.dataset.id);
-        return ids.length > 0 && ids.every(id => { const e = catEntry(id); return ${check}; }); })()`);
+    for (const [sel, value] of [["cat-system", "tutor-eval"], ["cat-purpose", "calibration"], ["cat-status", "stopped"]]) {
+      await h.pick("#" + sel, value);
+      const ok = await h.call((q, v) => { const ids = [...document.querySelectorAll(".cat-row")].map(r => r.dataset.id);
+        const fits = e => (q === "cat-system" ? e.system === v : q === "cat-purpose" ? DOS.purposeKey(e) === v : DOS.statusKey(e) === v);
+        return ids.length > 0 && ids.every(id => fits(catEntry(id))); }, sel, value);
       assert.ok(ok, `${sel} = ${value}`);
       await h.eval("document.querySelector('.cat-filters .btn-quiet').click(); true");
     }
@@ -178,7 +184,7 @@ test("the catalogue finds an evaluation by batch id, filters on what the files s
 test("seven chapters: from the rail, the foot and the keyboard, each in one quick render", async () => {
   await withPage({}, async h => {
     await h.sample();
-    await h.eval(`openDossier(${JSON.stringify(PILOT)}); true`);
+    await h.open(PILOT);
     const roman = ["I", "II", "III", "IV", "V", "VI", "VII"];
     const titles = ["Conclusion", "Protocol", "Diagnostics", "Evidence", "Reliability", "Execution", "Export"];
     for (const [i, ch] of CHAPTERS.entries()) {
@@ -188,7 +194,7 @@ test("seven chapters: from the rail, the foot and the keyboard, each in one quic
       assert.equal(await h.eval("new URLSearchParams(location.hash.split('?')[1]).get('ch')"), i ? ch : null);
     }
     const times = [];
-    for (const ch of [...CHAPTERS].reverse()) times.push(await h.eval(`(() => { const t0 = performance.now(); goChapter(${JSON.stringify(ch)}); return performance.now() - t0; })()`));
+    for (const ch of [...CHAPTERS].reverse()) times.push(await h.call(c => { const t0 = performance.now(); goChapter(c); return performance.now() - t0; }, ch));
     assert.ok(Math.max(...times) < 1500, "a chapter renders in " + times.map(Math.round).join(", ") + " ms");
     // The foot: the chapter after, then the one before.
     for (let i = 1; i < 7; i++) { await h.click(".dos-step.next"); assert.equal(await h.h1(), roman[i] + " · " + titles[i]); }
@@ -210,13 +216,13 @@ test("seven chapters: from the rail, the foot and the keyboard, each in one quic
 test("every figure of the conclusion opens exactly its own conversations in the evidence chapter", async () => {
   await withPage({}, async h => {
     await h.sample();
-    await h.eval(`openDossier(${JSON.stringify(PILOT)}); true`);
+    await h.open(PILOT);
     const n = await h.eval("document.querySelectorAll('#dos-conclusion .dc-go').length");
     assert.ok(n >= 5, n + " links");
     for (let i = 0; i < n; i++) {
-      const row = await h.eval(`(() => { const b = document.querySelectorAll('#dos-conclusion .dc-go')[${i}], tr = b.closest('tr');
-        return { label: tr.querySelector('th').textContent, n: Number(tr.querySelector('td.num').textContent.replace(/[^\\d]/g, '')) }; })()`);
-      await h.eval(`document.querySelectorAll('#dos-conclusion .dc-go')[${i}].click(); true`);
+      const row = await h.call(k => { const tr = document.querySelectorAll("#dos-conclusion .dc-go")[k].closest("tr");
+        return { label: tr.querySelector("th").textContent, n: Number(tr.querySelector("td.num").textContent.replace(/[^\d]/gu, "")) }; }, i);
+      await h.call(k => { document.querySelectorAll("#dos-conclusion .dc-go")[k].click(); return true; }, i);
       await sleep(150);
       assert.equal(await h.h1(), "IV · Evidence", row.label);
       assert.ok(await h.eval("Math.abs(document.getElementById('runs').getBoundingClientRect().top - document.getElementById('bar').offsetHeight) <= 2 || window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 1"),
@@ -242,7 +248,7 @@ test("no cross-talk: each dossier keeps its own filters, list search and judge c
     // The views first: a language and a judge configuration of their own.
     await h.eval("setView('runs'); st.f.lang = 'en'; render(); true");
     const globalF = await h.eval("JSON.stringify(st.f)");
-    await h.eval(`openDossier(${JSON.stringify(PILOT)}, "evidence"); true`);
+    await h.open(PILOT, "evidence");
     const pilotF = await h.eval("JSON.parse(JSON.stringify(st.f))");
     assert.equal(pilotF.batch, "synthetic-pilot-02");
     assert.equal(pilotF.lang, "all", "the views' language does not narrow a dossier");
@@ -258,23 +264,23 @@ test("no cross-talk: each dossier keeps its own filters, list search and judge c
 
     // Another dossier: fresh filters, an empty search, only its own conversations.
     const other = await h.eval("catalogueNow().entries.find(e => e.system === 'premium' && e.has.records && e.batchId !== 'synthetic-pilot-02' && e.purpose.cls !== 'calibration').id");
-    await h.eval(`openDossier(${JSON.stringify(other)}, "evidence"); true`);
+    await h.open(other, "evidence");
     assert.equal(await h.eval("st.runFilter.q"), "");
     const otherList = await h.evidence();
     assert.deepEqual(otherList.batches, [other.slice("premium/".length)]);
 
     // Back in the first: its search is still there; back in the views: theirs are untouched.
-    await h.eval(`openDossier(${JSON.stringify(PILOT)}, "evidence"); true`);
+    await h.open(PILOT, "evidence");
     assert.equal(await h.eval("st.runFilter.q"), "reason:leak");
     assert.deepEqual(await h.evidence(), pilotList);
     await h.eval("setView('runs'); true");
     assert.equal(await h.eval("JSON.stringify(st.f)"), globalF);
     assert.equal(await h.eval("st.runFilter.q"), "", "the dossier's search did not leak into the views");
     // The dossier's judge configuration picker changes the dossier only.
-    await h.eval(`openDossier(${JSON.stringify(PILOT)}); true`);
+    await h.open(PILOT);
     const versions = await h.eval("DOS.batchJudgeVersions(st.dataset.runs.filter(r => r.batchId === 'synthetic-pilot-02'))");
     if (versions.length > 1) {
-      await h.eval(`(s => { s.value = ${JSON.stringify(versions[1])}; s.dispatchEvent(new Event("change")); return true; })(document.querySelector(".dos-judges select"))`);
+      await h.pick(".dos-judges select", versions[1]);
       assert.equal(await h.eval("st.f.version"), versions[1]);
       await h.eval("setView('runs'); true");
       assert.equal(await h.eval("JSON.stringify(st.f)"), globalF);
@@ -299,7 +305,7 @@ test("missing data, unknown eligibility, plan-only and stopped evaluations are s
     assert.ok(await h.eval("!!document.querySelector('#plates .empty-plate, #plates .empty-note')"), "the empty chapter says what is missing");
     // A stopped batch: the stop is shown in the header, outside any fold.
     const stopped = await h.eval("catalogueNow().entries.find(e => e.system === 'premium' && e.status.stopped && e.has.batchFile).id");
-    await h.eval(`openDossier(${JSON.stringify(stopped)}); true`);
+    await h.open(stopped);
     assert.ok(await h.eval("!!document.querySelector('.dos-dim .dv.stopped') && !document.querySelector('.dos-dim .dv.stopped').closest('details')"));
   });
   // A researcher's own folder: eligibility is no longer "synthetic sample"; it is unknown (the protocol decides) or, for a
@@ -309,7 +315,7 @@ test("missing data, unknown eligibility, plan-only and stopped evaluations are s
     const elig = await h.eval("Object.fromEntries(catalogueNow().entries.map(e => [e.id, e.eligibility.value]))");
     assert.ok(Object.values(elig).every(v => v === "unknown" || v === "excluded"), JSON.stringify(elig));
     assert.ok(Object.values(elig).includes("excluded") && Object.values(elig).includes("unknown"));
-    await h.eval(`openDossier(${JSON.stringify(PILOT)}); true`);
+    await h.open(PILOT);
     const dim = await h.eval("document.querySelectorAll('.dos-dim')[3].textContent");
     assert.match(dim, /Not set, per protocol/u);
     assert.match(await h.eval("document.querySelectorAll('.dos-dim')[2].textContent"), /complete/iu, "complete is a state, not a pass");
@@ -327,7 +333,7 @@ test("each system keeps its unit; nothing is added up across systems", async () 
     assert.equal(await h.eval("document.querySelector('.cat-table tfoot')"), null, "no total row");
     // A Health dossier: its own unit and coverage, no pass rate; its TutorEval result is a link, not a merged figure.
     const health = await h.eval("catalogueNow().entries.find(e => e.system === 'tutor-health' && e.relations.length).id");
-    await h.eval(`openDossier(${JSON.stringify(health)}); true`);
+    await h.open(health);
     const text = await h.eval("document.getElementById('plates').textContent");
     assert.doesNotMatch(text, /pass rate/iu);
     assert.match(text, /dimension/iu);
@@ -400,7 +406,7 @@ test("no width from 320 to 3840 px scrolls sideways; the catalogue keeps its col
         if (cat[0] > 0) found.push(`catalogue ${lang} ${width}px: ${cat[0]}px`);
         if (width >= 960 && cat[1] > 0) found.push(`catalogue table ${lang} ${width}px scrolls ${cat[1]}px`);
         for (const id of [PILOT, "premium/synthetic-workbench"]) for (const ch of CHAPTERS) {
-          const over = await h.eval(`openDossier(${JSON.stringify(id)}, ${JSON.stringify(ch)}); relayout(); document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+          const over = await h.call((i, c) => { openDossier(i, c); relayout(); return document.documentElement.scrollWidth - document.documentElement.clientWidth; }, id, ch);
           if (over > 0) found.push(`${id} ${ch} ${lang} ${width}px: ${over}px`);
         }
       }
@@ -440,12 +446,12 @@ test("both languages: no word missing, no hover repeating what is visible, no he
       const bad = [];
       await h.eval("setView('catalogue'); true");
       bad.push(...await audit());
-      const ids = await h.eval(`(() => { const es = catalogueNow().entries, f = p => { const e = es.find(p); return e ? e.id : null; };
-        return [${JSON.stringify(PILOT)}, f(e => e.purpose.kind === "calibration"), f(e => e.purpose.kind === "calibration-probe"), "premium/synthetic-workbench",
-          f(e => e.system === "tutor-eval"), f(e => e.system === "tutor-health"), f(e => e.system === "p1-audit")].filter(Boolean); })()`);
+      const ids = await h.call(pilot => { const es = catalogueNow().entries, f = p => { const e = es.find(p); return e ? e.id : null; };
+        return [pilot, f(e => e.purpose.kind === "calibration"), f(e => e.purpose.kind === "calibration-probe"), "premium/synthetic-workbench",
+          f(e => e.system === "tutor-eval"), f(e => e.system === "tutor-health"), f(e => e.system === "p1-audit")].filter(Boolean); }, PILOT);
       assert.equal(ids.length, 7);
       for (const id of ids) for (const ch of CHAPTERS) {
-        await h.eval(`openDossier(${JSON.stringify(id)}, ${JSON.stringify(ch)}); true`);
+        await h.open(id, ch);
         await sleep(60);
         bad.push(...await audit());
       }
