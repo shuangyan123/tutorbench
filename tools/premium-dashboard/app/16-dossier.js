@@ -182,7 +182,7 @@ function warningsLine(W) {
   const out = [W.own.length ? warningWords(W.own) : null, W.shared.length ? t("drWarningsShared", { l: warningWords(W.shared, true) }) : null];
   const n = W.unassigned.length;
   if (n) out.push(t(W.own.length || W.shared.length ? "drWarningsPlus" : n === 1 ? "drWarningsUnassignedOne" : "drWarningsUnassigned", { n }));
-  return { state: W.own.length || W.shared.length ? "issue" : W.unassigned.length ? "unknown" : "done", text: out.filter(Boolean).join("; ") || t("drWarningsNone") };
+  return { state: W.own.length || W.shared.length ? "issue" : W.unassigned.length ? "unknown" : "done", text: out.filter(Boolean).join(st.lang === "zh" ? "；" : "; ") || t("drWarningsNone") };
 }
 // What limits what this dossier can say, in order of weight. Shown on every chapter, never folded away.
 function dossierLimits(e) {
@@ -384,7 +384,7 @@ function reliabilityPlate(e, vs) {
     ["drInvalid", vs.length ? "done" : "not", t("drInvalidLine", { n: invalid })],
     // Only a dependency a file states; the same series or a prior batch is not one (R03, P-6).
     ["drCalib", link.state, link.state === "self" ? t("drCalibSelf")
-      : [t("drCalibUnset"), link.notDependency.length ? t("drCalibNotThese", { l: link.notDependency.map(r => r.value).join(", ") }) : null].filter(Boolean).join(" ")],
+      : [t("drCalibUnset"), link.notDependency.length ? t("drCalibNotThese", { l: link.notDependency.map(r => r.value).join(", ") }) : null].filter(Boolean).join(st.lang === "zh" ? "" : " ")],
     ["drProbe", e.relations.some(r => r.kind === "probe-set") ? "linked" : "not", e.relations.some(r => r.kind === "probe-set") ? t("drProbeSet", { v: e.relations.find(r => r.kind === "probe-set").value }) : t("drProbeNot")],
     ["drReview", review ? "done" : "not", review ? t("drReviewLine", { s: code(review.status) }) : t("drReviewNot")],
     ["drGate", gates.length ? "done" : "not", gates.length ? gates.map(g => [g.kind, g.scope, g.verdict].filter(Boolean).join(" ")).join(" · ") : t("drGateNot")],
