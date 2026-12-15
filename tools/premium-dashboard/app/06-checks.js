@@ -31,36 +31,65 @@ function renderOps(vs) {
   const rows = st.dataset.batches.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const runCost = vs.reduce((n, v) => n + (M.costs(v.record).run || 0), 0);
   const reCost = vs.reduce((n, v) => n + M.costs(v.record).rescoring.reduce((m, x) => m + (x.usd || 0), 0), 0);
-  const right = el("div", { class: "block" }, el("h3", { text: t("batchesTitle") }),
+  const right = el("div", { class: "block batches-block" }, el("h3", { text: t("batchesTitle") }),
     el("p", { class: "small muted", text: t("costLine", { cost: usd(runCost + reCost), re: usd(reCost) }) }),
-    el("div", { class: "scroll-x" }, el("table", null,
-      el("thead", null, el("tr", null, [t("batch"), t("status"), t("progress")].map(h => el("th", { text: h })))),
-      el("tbody", null, rows.map(raw => {
-        const b = M.batchInfo(raw);
-        const stopped = b.status && b.status !== "complete" && b.status !== "running";
-        // Spend is the runner's price-table estimate; an invoice, when reconciled, is shown beside it.
-        const money = [whenShort(b.createdAt), usd(b.spentUsd) + " / " + usd(b.budgetUsd), b.hardCapUsd != null ? t("hardCap", { v: usd(b.hardCapUsd) }) : null].filter(Boolean).join(" · ");
-        return el("tr", null, el("td", null,
-          el("div", null, el("span", { class: "mono", text: b.batchId }), M.isCalibrationKind(b.kind) ? el("span", { class: "tag cls-" + clsOf(raw), style: "margin-left:8px", text: t("cls_" + clsOf(raw)) }) : null),
-          el("div", { class: "small faint", text: money }),
-          b.tutorSetups.map(x => el("div", { class: "small faint", "data-tip": x.prompt && x.prompt.hash ? x.prompt.hash : null,
-            text: x.tutor + ": " + [x.prompt ? (x.prompt.id + " " + x.prompt.version + (x.prompt.hash ? " · " + shortHash(x.prompt.hash) : "")) : null,
-              x.params ? Object.entries(x.params).map(([k, v]) => k + "=" + v).join(", ") : null].filter(Boolean).join(" · ") })),
-          b.hardCapReached ? el("div", { class: "small stopped", text: "✕ " + t("hardCapReached") }) : null,
-          b.alsoStopped ? el("div", { class: "small stopped", text: "✕ " + t("alsoStopped", { r: code(b.alsoStopped) }) }) : null,
-          b.topUps.map(x => el("div", { class: "small faint", text: t("topUp", { from: usd(x.from), to: usd(x.to) }) })),
-          b.reconciled.map(x => el("div", { class: "small faint", "data-tip": x.reason || null, text: t("reconciled", { p: x.provider, a: usd(x.actualUsd), e: usd(x.estimatedUsd), d: usdDiff(x.diffUsd) }) }))),
-          el("td", { class: (stopped ? "stopped" : "muted"), text: (stopped ? "✕ " : "") + code(b.status) }),
-          el("td", null, el("div", { class: "barcell" }, el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + (b.planned ? Math.min(100, Math.round(100 * b.done / b.planned)) : 0) + "%" })),
-            el("span", { class: "num", text: b.done + " / " + (b.planned ?? "?") })),
-            b.superseded ? el("div", { class: "small faint", text: t("supersededRuns", { n: b.superseded }) }) : null));
-      })))));
-  box.append(el("div", { class: "cols" }, left, right));
+    batchTable(rows));
+  box.append(el("div", { class: "cols" }, left), right);
   box.append(judgeAgreementBlock(M.judgeAgreement(vs)));
   // The calls of each batch in view: who answered, fingerprints, cache, transport errors and recoveries.
   const inView = rows.filter(b => st.f.batch === "all" || b.batchId === st.f.batch);
   if (inView.length) box.append(el("div", { class: "block calls-block" }, el("h3", { text: t("callsTitle") }),
-    inView.map((b, i) => batchCalls(b, st.callsOpen ? b.batchId === st.callsOpen : i === 0))));
+    el("div", { class: "scroll-x" }, el("table", { class: "aligned bcalls-table" },
+      el("thead", null, el("tr", null, el("th", { scope: "col", text: t("batch") }), el("th", { scope: "col", text: t("batchClassCol") }),
+        el("th", { scope: "col", text: t("status") }), el("th", { scope: "col", text: t("callsHistory") }))),
+      inView.map((b, i) => batchCalls(b, st.callsOpen ? b.batchId === st.callsOpen : i === 0))))));
+}
+
+// ---------- Run checks: the batch list (OBS-002 B1R-UX-08) ----------
+// Every batch on the same columns: identifiers and words on the left, figures on the right in tabular digits. A batch
+// without a value keeps its cell (an em dash, or nothing for a class it has not got), so no other field moves sideways.
+// What belongs to one batch only (prompts, top-ups, invoices, stops) takes a second row under it, across the columns.
+const statusCell = s => {
+  const stopped = s && s !== "complete" && s !== "running";
+  return el("td", { class: "dt-status " + (!s ? "faint" : stopped ? "stopped" : "muted"), text: !s ? "—" : (stopped ? "✕ " : "") + code(s) });
+};
+const classCell = raw => el("td", { class: "dt-cls" }, M.isCalibrationKind(raw.kind) ? el("span", { class: "tag cls-" + clsOf(raw), text: t("cls_" + clsOf(raw)) }) : null);
+function batchTable(rows) {
+  const BATCH_COLS = 10;
+  const head = el("thead", null, el("tr", null,
+    el("th", { scope: "col", text: t("batch") }), el("th", { scope: "col", text: t("batchClassCol") }), el("th", { scope: "col", text: t("status") }),
+    el("th", { scope: "col", class: "num", text: t("created") }),
+    el("th", { scope: "colgroup", colspan: "3", class: "dt-donehead", text: t("progress") }),
+    // Spend is the runner's price-table estimate; an invoice, when reconciled, is named in the batch's second row.
+    hint(el("th", { scope: "col", class: "num", text: t("btSpent") }), t("btSpentTip")),
+    el("th", { scope: "col", class: "num", text: t("btBudget") }), el("th", { scope: "col", class: "num", text: t("btCap") })));
+  const groups = rows.map(raw => {
+    const b = M.batchInfo(raw);
+    const pctDone = b.planned ? Math.min(100, Math.round(100 * b.done / b.planned)) : 0;
+    const main = el("tr", null,
+      el("th", { scope: "row", class: "dt-id" }, el("span", { class: "mono", text: b.batchId })),
+      classCell(raw),
+      statusCell(b.status),
+      el("td", { class: "num dt-when", text: b.createdAt ? whenShort(b.createdAt) : "—" }),
+      el("td", { class: "dt-bar" }, el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + pctDone + "%" }))),
+      el("td", { class: "num dt-done", text: String(b.done) }),
+      el("td", { class: "dt-of", text: "/ " + (b.planned ?? "?") }),
+      el("td", { class: "num", text: usd(b.spentUsd) }),
+      el("td", { class: "num", text: usd(b.budgetUsd) }),
+      el("td", { class: "num" + (b.hardCapReached ? " stopped" : ""), text: usd(b.hardCapUsd) }));
+    const notes = [
+      b.hardCapReached ? el("span", { class: "stopped", text: "✕ " + t("hardCapReached") }) : null,
+      b.alsoStopped ? el("span", { class: "stopped", text: "✕ " + t("alsoStopped", { r: code(b.alsoStopped) }) }) : null,
+      b.superseded ? el("span", { text: t("supersededRuns", { n: b.superseded }) }) : null,
+      ...b.topUps.map(x => el("span", { text: t("topUp", { from: usd(x.from), to: usd(x.to) }) })),
+      ...b.reconciled.map(x => el("span", { "data-tip": x.reason || null, text: t("reconciled", { p: x.provider, a: usd(x.actualUsd), e: usd(x.estimatedUsd), d: usdDiff(x.diffUsd) }) })),
+      ...b.tutorSetups.map(x => el("span", { "data-tip": x.prompt && x.prompt.hash ? x.prompt.hash : null,
+        text: x.tutor + ": " + [x.prompt ? (x.prompt.id + " " + x.prompt.version + (x.prompt.hash ? " · " + shortHash(x.prompt.hash) : "")) : null,
+          x.params ? Object.entries(x.params).map(([k, v]) => k + "=" + v).join(", ") : null].filter(Boolean).join(" · ") }))].filter(Boolean);
+    return el("tbody", { class: "dt-group" }, main,
+      notes.length ? el("tr", { class: "dt-notes" }, el("td", { colspan: String(BATCH_COLS) }, el("div", { class: "dt-notelist small faint" }, notes))) : null);
+  });
+  return el("div", { class: "scroll-x" }, el("table", { class: "aligned batch-table" }, head, groups));
 }
 
 // Each pair of judges, item by item: Cohen's kappa for the verdict and the five checks, Spearman's rho for the help level,
@@ -99,11 +128,23 @@ function batchCalls(raw, open) {
   const d = st.dataset, recs = d.runs.filter(r => r.batchId === raw.batchId);
   const h = M.batchHistory(raw), id = M.identityOf(raw, recs, d.supersededBy), cache = M.cacheOf(raw, recs), tr = M.transportOf(recs, d.supersededBy);
   const restarts = recs.filter(r => r.restartOf).length;
-  const status = [t("nowStatus", { s: code(h.status) }), h.earlierStop ? t("earlierStop", { s: code(h.earlierStop), n: restarts }) : null,
+  const history = [h.earlierStop ? t("earlierStop", { s: code(h.earlierStop), n: restarts }) : null,
     ...h.topUps.map(x => t("topUp", { from: usd(x.from), to: usd(x.to) }))].filter(Boolean).join(" · ");
-  const box = el("details", { class: "bcalls", id: "calls-" + raw.batchId, open: open || null },
-    el("summary", null, el("span", { class: "mono", text: raw.batchId }), M.isCalibrationKind(raw.kind) ? el("span", { class: "tag cls-" + clsOf(raw), text: t("cls_" + clsOf(raw)) }) : null,
-      el("span", { class: "small muted", text: status })));
+  // One batch = one row group of the calls table: the row names the batch on the shared columns (OBS-002 B1R-UX-08) and
+  // opens or closes the row under it, which holds the calls. The button carries the state for keyboards and readers.
+  const bodyId = "calls-body-" + raw.batchId;
+  const toggle = el("button", { type: "button", class: "bc-toggle", "aria-expanded": open ? "true" : "false", "aria-controls": bodyId },
+    el("span", { class: "bc-chev", "aria-hidden": "true" }), el("span", { class: "mono", text: raw.batchId }));
+  const cell = el("td", { colspan: "4" });
+  const bodyRow = el("tr", { class: "bc-body", id: bodyId, hidden: open ? null : true }, cell);
+  const flip = () => { const on = toggle.getAttribute("aria-expanded") !== "true"; toggle.setAttribute("aria-expanded", String(on)); bodyRow.hidden = !on; group.classList.toggle("open", on); };
+  toggle.addEventListener("click", flip);
+  const headRow = el("tr", { class: "bc-head" }, el("th", { scope: "row", class: "dt-id" }, toggle), classCell(raw), statusCell(h.status),
+    el("td", { class: "small muted dt-hist", text: history }));
+  // A click anywhere on the row opens it, as the whole summary line did; text can still be selected.
+  headRow.addEventListener("click", e => { if (e.target.closest("button") || String(window.getSelection() || "")) return; flip(); });
+  const group = el("tbody", { class: "dt-group bcalls" + (open ? " open" : ""), id: "calls-" + raw.batchId }, headRow, bodyRow);
+  const box = cell;
 
   // Who answered.
   const idRows = id.roles.map(g => el("tr", null, el("td", { text: t("role_" + g.role) }),
@@ -159,7 +200,7 @@ function batchCalls(raw, open) {
       uKv(t("cu_usd"), usdFine(u.usd.total), covText(u.usd, u.calls)), uKv(t("cu_latency"), latText(u.latency.median), covText(u.latency, u.calls)), uKv(t("cu_p90"), latText(u.latency.p90))], "usage-table"));
   box.append(el("div", { class: "bcalls-body" }, idBlock, fpBlock, cacheBlock, trBlock, useBlock,
     el("div", { class: "bcalls-foot" }, el("button", { type: "button", class: "btn-quiet", "data-tip": t("exportNote"), onclick: () => exportPack(raw.batchId) }, t("exportPack") + " ↓"))));
-  return box;
+  return group;
 }
 
 // ---------- review pack ----------

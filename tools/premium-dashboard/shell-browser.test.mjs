@@ -14,6 +14,9 @@
 //   leaves the address and the kept places alone), Settings (a dialog at the rail's foot; what stops work shows outside
 //   it too; diagnostics leave the checkout's path out unless asked), no hover text that repeats what is on screen, no
 //   body heading that repeats the view's name, and technical details folded without losing a value.
+// - B1R-UX-08: the batch list, the calls list and the undecided decision points on shared columns (one left edge per
+//   text column, one right edge per figure column, tabular digits, an empty cell for a missing field, no value lost,
+//   no sideways scroll from 1920 to 960 px), and a batch's calls opened by mouse, keyboard and link.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
 /* global document, setTimeout, window */
@@ -646,4 +649,107 @@ test("Technical details fold the identifiers away without dropping one, and keep
     await h.eval("render(); true");
     assert.equal(await h.eval(`document.querySelector('details.techd[data-tech="wb-plan"]').open`), true, "opened, it stays open through a redraw");
   });
+});
+
+test("B1R-UX-08: the batch and calls lists keep their columns, figures end on one edge, a missing field moves nothing", async () => {
+  for (const [width, lang] of [[1920, "en"], [1280, "zh"], [960, "en"]]) {
+    await withPage({ width, height: 1000, lang }, async h => {
+      await h.sample();
+      await h.click(railItem("checks"));
+      const r = await h.eval(`(() => {
+        const left = n => Math.round(n.getBoundingClientRect().left), right = n => Math.round(n.getBoundingClientRect().right);
+        const one = a => new Set(a).size, out = {};
+        for (const [name, sel, rowSel] of [["batches", "table.batch-table", "tbody > tr:first-child"], ["calls", "table.bcalls-table", "tbody > tr.bc-head"]]) {
+          const tb = document.querySelector(sel), rows = [...tb.querySelectorAll(":scope > " + rowSel)], col = i => rows.map(r => r.children[i]);
+          out[name] = { rows: rows.length, cells: one(rows.map(r => r.children.length)), noClass: rows.filter(r => !r.children[1].querySelector(".tag")).length,
+            id: one(col(0).map(n => left(n.querySelector(".mono")))), cls: one(col(1).map(left)), status: one(col(2).map(left)),
+            sideways: tb.parentElement.scrollWidth > tb.parentElement.clientWidth + 1 };
+          if (name === "batches") Object.assign(out[name], {
+            // Created, done, spent, budget, hard cap end on one edge; the "/ planned" part starts on one edge.
+            ends: [3, 5, 7, 8, 9].map(i => one(col(i).map(right))), of: one(col(6).map(left)),
+            right: [3, 5, 7, 8, 9].every(i => col(i).every(n => getComputedStyle(n).textAlign === "right")),
+            tabular: [3, 5, 6, 7, 8, 9].every(i => col(i).every(n => getComputedStyle(n).fontVariantNumeric.includes("tabular-nums"))),
+            tallest: Math.max(...rows.filter(r => r.querySelector(".dt-id > .mono").getBoundingClientRect().height < 22).map(r => r.getBoundingClientRect().height)),
+            // Every value the old list showed is still in the batch's rows.
+            lost: st.dataset.batches.flatMap(raw => {
+              const b = M.batchInfo(raw), g = [...tb.querySelectorAll(":scope > tbody")].find(x => x.querySelector(".dt-id").textContent === b.batchId);
+              if (!g) return [b.batchId];
+              const want = [usd(b.spentUsd), usd(b.budgetUsd), usd(b.hardCapUsd), b.status ? code(b.status) : "—", String(b.done), "/ " + (b.planned ?? "?"),
+                b.superseded ? t("supersededRuns", { n: b.superseded }) : null, ...b.topUps.map(x => t("topUp", { from: usd(x.from), to: usd(x.to) })),
+                ...b.reconciled.map(x => x.provider), ...b.tutorSetups.map(x => x.tutor + ": "), b.hardCapReached ? t("hardCapReached") : null,
+                b.alsoStopped ? code(b.alsoStopped) : null].filter(Boolean);
+              return want.filter(w => !g.textContent.includes(w)).map(w => b.batchId + ": " + w);
+            }) });
+        }
+        return out;
+      })()`);
+      for (const name of ["batches", "calls"]) {
+        const x = r[name];
+        assert.ok(x.rows >= 20, `${name}: the sample's batches are listed (${width} ${lang})`);
+        assert.equal(x.cells, 1, `${name}: every row has the same cells (${width} ${lang})`);
+        assert.ok(x.noClass > 0, `${name}: the sample has batches without a class, so the empty cell is tested`);
+        assert.deepEqual([x.id, x.cls, x.status], [1, 1, 1], `${name}: batch id, class and status each start on one edge (${width} ${lang})`);
+        assert.equal(x.sideways, false, `${name}: no sideways scroll (${width} ${lang})`);
+      }
+      assert.deepEqual(r.batches.ends, [1, 1, 1, 1, 1], `figures end on one edge (${width} ${lang})`);
+      assert.equal(r.batches.of, 1, `the planned count starts on one edge (${width} ${lang})`);
+      assert.equal(r.batches.right, true, "figures are right-aligned");
+      assert.equal(r.batches.tabular, true, "figures use tabular digits");
+      assert.deepEqual(r.batches.lost, [], "no value of the old list is lost");
+      if (width === 1920) assert.ok(r.batches.tallest <= 40, `a one-line batch row is at most 40 px tall (was 68): ${r.batches.tallest}`);
+    });
+  }
+});
+
+test("B1R-UX-08: a batch's calls open from its row by mouse, keyboard and link, one batch at a time by default", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample();
+    await h.click(railItem("checks"));
+    const state = () => h.eval(`[...document.querySelectorAll("table.bcalls-table > tbody")].map(g => {
+      const b = g.querySelector(".bc-toggle"), body = g.querySelector(".bc-body");
+      return { id: g.id, expanded: b.getAttribute("aria-expanded"), shown: !body.hidden && body.getBoundingClientRect().height > 0, controls: b.getAttribute("aria-controls") === body.id };
+    })`);
+    let s = await state();
+    assert.ok(s.every(x => x.controls), "each toggle names the row it opens");
+    assert.deepEqual(s.map(x => x.expanded === "true"), s.map((x, i) => i === 0), "the first batch is open, the rest closed");
+    assert.ok(s.every(x => x.shown === (x.expanded === "true")), "what the toggle says is what shows");
+    // A mouse click on the row's status cell opens the second batch.
+    const second = s[1].id;
+    await h.eval(`document.getElementById(${JSON.stringify(second)}).scrollIntoView({ block: "center" }); true`);
+    await sleep(150);
+    await h.click(`#${second} .dt-status`);
+    s = await state();
+    assert.equal(s[1].expanded, "true", "a click on the row opens it");
+    assert.equal(s[1].shown, true, "its calls show");
+    // The keyboard: the toggle is a button; Enter closes it again.
+    await h.eval(`document.querySelector("#${second} .bc-toggle").focus(); true`);
+    await h.key("Enter");
+    s = await state();
+    assert.equal(s[1].expanded, "false", "Enter on the toggle closes it");
+    assert.equal(s[1].shown, false, "its calls are hidden");
+    // A link (or quick find) that names a batch opens that one only.
+    const third = s[2].id.replace(/^calls-/u, "");
+    await h.eval(`st.callsOpen = ${JSON.stringify(third)}; render(); true`);
+    s = await state();
+    assert.deepEqual(s.map(x => x.expanded === "true"), s.map((x, i) => i === 2), "the named batch is open, the rest closed");
+  });
+});
+
+test("B1R-UX-08: undecided decision points sit on shared columns at every width", async () => {
+  for (const [width, lang] of [[1920, "zh"], [960, "en"]]) {
+    await withPage({ width, height: 1000, lang }, async h => {
+      await h.sample();
+      await h.click(railItem("instruments"));
+      const r = await h.eval(`(() => {
+        const tb = document.querySelector(".unres-table"), rows = [...tb.querySelectorAll(":scope > tbody > tr")];
+        return { rows: rows.length, cells: new Set(rows.map(x => x.children.length)).size,
+          cols: [0, 1, 2, 3].map(i => new Set(rows.map(x => Math.round(x.children[i].getBoundingClientRect().left))).size),
+          sideways: tb.parentElement.scrollWidth > tb.parentElement.clientWidth + 1 };
+      })()`);
+      assert.ok(r.rows >= 10, "the sample's undecided points are listed");
+      assert.equal(r.cells, 1, "every row has the same cells");
+      assert.deepEqual(r.cols, [1, 1, 1, 1], `each column starts on one edge (${width} ${lang})`);
+      assert.equal(r.sideways, false, `no sideways scroll (${width} ${lang})`);
+    });
+  }
 });

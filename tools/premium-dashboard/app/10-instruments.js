@@ -223,9 +223,13 @@ function healthPlate(x, n, nums) {
   if (x.dimensions.some(d => d.score != null && IN.dimensionFindings(d).serious)) sec.append(el("p", { class: "h-separate small", text: t("hSeparate") }));
   sec.append(findingsList(x, ev ? nums.get(ev) : null));
   if (x.unresolved.length) {
+    // On shared columns (OBS-002 B1R-UX-08): a decision point without an id or a rubric keeps its empty cell.
+    const idCell = v => el("td", { class: "dt-id" }, v ? el("span", { class: "mono", text: v }) : el("span", { class: "faint", text: "—" }));
     sec.append(el("div", { class: "inst-unres" }, el("h3", { text: t("hUnresolvedHead") }),
-      el("ul", null, ...x.unresolved.map(u => el("li", null, el("span", { class: "mono", text: u.scenarioId + (u.decisionPointId ? " / " + u.decisionPointId : "") }),
-        dot + code(u.reason) + (u.rubricId ? dot : ""), u.rubricId ? el("span", { class: "mono faint", text: u.rubricId }) : null)))));
+      el("div", { class: "scroll-x" }, el("table", { class: "aligned unres-table" },
+        el("thead", null, el("tr", null, ["hUnresScenario", "hUnresPoint", "hUnresReason", "hUnresRubric"].map(k => el("th", { scope: "col", text: t(k) })))),
+        x.unresolved.map(u => el("tbody", { class: "dt-group" }, el("tr", null, idCell(u.scenarioId), idCell(u.decisionPointId),
+          el("td", { class: "dt-status", text: code(u.reason) }), el("td", { class: "faint" }, u.rubricId ? el("span", { class: "mono", text: u.rubricId }) : "—"))))))));
   }
   sec.append(el("p", { class: "plate-foot", text: t(R.overall === "determined" ? "hFoot" : "hFootPartial") }));
   return sec;

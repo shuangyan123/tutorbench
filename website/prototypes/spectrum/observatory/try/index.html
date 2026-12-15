@@ -622,13 +622,57 @@ svg text { fill: var(--ink-2); font-family: var(--font); font-size: 11px; }
 
 .drop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(58, 70, 160, .12); border: 2px dashed var(--accent); font-size: 18px; font-weight: 600; color: var(--ink); }
 
-/* Run checks: the calls of each batch */
-.bcalls { border-top: 1px solid var(--rule); padding: 12px 0 4px; }
-.bcalls > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; list-style: none; }
-.bcalls > summary::-webkit-details-marker { display: none; }
-.bcalls > summary::before { content: "▸"; color: var(--ink-3); width: 1em; flex: none; }
-.bcalls[open] > summary::before { content: "▾"; }
-.bcalls-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 28px 48px; padding: 18px 0 8px calc(1em + 14px); }
+/* Run checks: lists on shared columns (OBS-002 B1R-UX-08). One table per list, one row group per batch: a field sits in
+   its column whether or not the batch before it had one; words start on the left, figures end on the right in tabular
+   digits; the second row of a group carries what belongs to that batch alone. */
+.batches-block { margin-top: 48px; }
+table.aligned { width: auto; min-width: min(100%, 760px); }
+table.aligned th, table.aligned td { padding: 7px 12px; font-size: 13.5px; line-height: 1.45; vertical-align: baseline; border-bottom: 0; }
+table.aligned :is(th, td):first-child { padding-left: 4px; }
+table.aligned thead th { padding-block: 0 7px; font-size: 12.5px; border-bottom: 1px solid var(--rule-strong); }
+table.aligned tbody th { font-weight: 400; }
+table.aligned .dt-group { border-bottom: 1px solid var(--rule); }
+table.aligned .num, table.aligned .dt-of, table.aligned .dt-when { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* An identifier keeps one line up to 40 characters (its own width, even in a column asked to be narrow) and wraps past that. */
+table.aligned .dt-id > .mono, .bc-toggle > .mono { display: block; width: max-content; max-width: 40ch; overflow-wrap: break-word; }
+table.aligned .dt-cls { white-space: nowrap; }
+table.aligned .dt-cls .tag { padding-block: 0; }
+table.aligned .dt-status { white-space: nowrap; }
+table.aligned .dt-bar { padding-right: 0; vertical-align: middle; }
+table.aligned .dt-bar .hbar { display: block; width: 72px; min-width: 0; }
+table.aligned .dt-done { padding-right: 2px; }
+table.aligned .dt-of { padding-left: 2px; color: var(--ink-3); }
+table.aligned .dt-notes td { padding-top: 0; }
+.dt-notelist { display: flex; flex-wrap: wrap; gap: 2px 18px; max-width: 110ch; }
+.dt-hist { white-space: normal; min-width: 12em; }
+table.bcalls-table { width: 100%; }
+/* The last column takes the slack, so the batch, class and status columns stay as wide as their longest entry. */
+.bcalls-table thead th:last-child, .bcalls-table .dt-hist { width: 100%; }
+.bcalls-table thead th:not(:last-child), .bcalls-table .bc-head > :not(.dt-hist) { width: 1%; }
+/* A narrow paper (a half screen): the bar gives way, identifiers wrap at their hyphens, labels may take two lines, and
+   the cells come closer, so every column of the batch list still fits without a sideways scroll. */
+.batches-block, .calls-block { container-type: inline-size; }
+@container (max-width: 1000px) {
+  table.aligned th, table.aligned td { padding-inline: 8px; }
+  table.aligned :is(th, td):first-child { padding-left: 4px; }
+  table.batch-table .dt-id > .mono { width: auto; }
+  table.batch-table .dt-bar { padding: 0; }
+  table.batch-table .dt-bar .hbar { display: none; }
+  table.batch-table :is(.dt-cls, .dt-status, thead th) { white-space: normal; }
+  table.batch-table .dt-done { padding-right: 2px; }
+  table.batch-table .dt-of { padding-left: 2px; }
+}
+/* Run checks: the calls of each batch, opened from the batch's row */
+.bc-head { cursor: pointer; }
+.bc-head:hover > * { background: var(--hover); }
+button.bc-toggle { display: inline-flex; gap: 8px; align-items: baseline; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.bc-chev { flex: none; width: 1em; color: var(--ink-3); }
+.bc-chev::before { content: "▸"; }
+.bc-toggle[aria-expanded="true"] .bc-chev::before { content: "▾"; }
+.bcalls-table .bc-body > td { padding: 0 0 6px; white-space: normal; }
+.bcalls-table .bc-head .dt-status { color: var(--ink-2); }
+.bcalls-table .bc-head .dt-status.stopped { color: var(--crit-ink); }
+.bcalls-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 28px 48px; padding: 18px 0 8px calc(1em + 12px); }
 .bcalls-body h4, .block h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .bcalls-body q { display: block; margin-top: 4px; font-style: italic; }
 .bcalls-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
@@ -1238,7 +1282,8 @@ details.finding dt { font-size: 12px; color: var(--ink-3); }
 details.finding dd { margin: 0; }
 details.finding dd ul { margin: 0; padding-left: 18px; }
 .inst-unres h3, .pmetrics h3, .ppos-head h3 { font-size: 13px; color: var(--ink-2); font-weight: 500; }
-.inst-unres ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; }
+.inst-unres > .scroll-x { margin-top: 6px; }
+.unres-table .mono { font-size: 12px; }
 .egrid-box { min-width: 0; }
 .egrid { display: grid; min-width: 0; }
 .erow { display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, 6.8em) 4.6em 4.6em; align-items: center; border-bottom: 1px solid var(--rule); min-height: 34px; }

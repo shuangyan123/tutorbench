@@ -95,6 +95,7 @@ The page has up to nine views, listed in the side rail (see [The frame](#the-fra
 - **Workbench** comes first. It is described [below](#workbench).
 - **Quota** shows how much each API provider probably has left, where the money went and how readings matched the estimate. It is described below.
 - **Run checks** shows judge disagreement, how far each pair of judges agree (below), and the batches. A batch's spend is the runner's price-table estimate. The row also shows the hard cap, any budget top-up, and each reconciled provider invoice with its difference from the estimate. It lists each tutor's own prompt (name, version, start of its hash) and any parameters other than the defaults. When a model-version drift stops a batch and the same call also used up the budget, the drift is the status and the financial stop (`budgetStopReason`) is shown under it. Each batch also has a **calls** block (record schema v4 and later), described below.
+  The batch list is one table on shared columns: batch, class, status, created, done (bar, done, "/ planned"), spent, budget and hard cap. Words start on the left; figures end on the right in tabular digits. A batch without a class or a value keeps its cell (empty, or an em dash), so nothing moves sideways. What belongs to one batch only (superseded runs, top-ups, invoices, prompts, a second stop) takes a second row under it. On a narrow paper (under 1,000 px, a half screen) the bar gives way and identifiers wrap at their hyphens, so the columns still fit without a sideways scroll. The calls list below uses the same columns (batch, class, status, history); a row opens or closes its calls by a click anywhere on it, or by its button (Enter or Space).
 
 ### Search
 
@@ -344,7 +345,7 @@ For record schema v6 and checker v3 it also shows:
 
 ## The calls block under Run checks
 
-Each batch has a folded block (it says so when its records are older than v4) with five small tables:
+Each batch has a row in the calls table that opens a block (it says so when its records are older than v4) with five small tables. The first batch in view is open; a link or a quick-find result that names a batch opens that one instead:
 
 - **Model identity**: per role, the model asked for, the model returned and when the calls were made, then the batch's serving identity (`pinned`, `alias` or not recorded) and its evidence when the batch has some.
 - **Fingerprints** of the role under test (the student in a calibration batch, the tutor otherwise), each with how many conversations it was in, adopted and superseded. A second fingerprint is flagged. A missing fingerprint is shown as *none returned*, not hidden.
