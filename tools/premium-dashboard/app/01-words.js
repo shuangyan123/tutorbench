@@ -6,7 +6,7 @@
 // ---------- words ----------
 const T = {
   zh: {
-    viewOverview: "概览", viewCompare: "对照", viewRuns: "全部对话", compareTitle: "两套配置，哪里不一样，谁更好", compareNote: "一次只改一样，差距才能算在它头上。\n只比两边都跑过的卡片和语言。\n通过率 =（好 + 有问题）÷ 已计分。", sideA: "A（基准）", sideB: "B（对照）", swap: "交换 A 和 B", diffTitle: "哪里不一样", partSame: "相同", part_tutor: "导师", part_tutorModel: "导师模型", part_tutorPrompt: "导师 prompt", part_tutorParams: "导师参数", part_studentModel: "模拟学生模型", part_studentParams: "模拟学生参数", part_judgeConfig: "评审配置", part_rules: "规则版本", promptFromCard: "跟着卡片走", cmpSame: "两边是同一套配置。选两套不同的再比。", cmpOne: "只变了一样：{p}", cmpMany: "变了 {n} 样：{p}。差距不能归到其中一样。", cmpMixed: "{s} 里混了不同的{p}，先用顶部筛选把它们分开。", cmpNoCells: "两边没有跑过同样的卡，没法比。", cmpBvsA: "个百分点 · B 比 A", cmpCells: "按两边都跑过的 {n} 组卡片和语言比较", cmpOverall: "全部", setupOption: "{t} · {m} · 学生 {s} · {n} 段 · {d}", cmpNone: "至少要有两套已计分的配置才能对照。", mixedRow: "{t} 混了不同的{p}", viewChecks: "运行检查", allBatches: "全部批次", allLangs: "中英文", latestShort: "最新版卡片", changeFilters: "更改", doneFilters: "收起",
+    viewOverview: "概览", viewCompare: "对照", viewRuns: "全部对话", compareTitle: "两套配置，哪里不一样，谁更好", compareNote: "这里只列出记录到的配置差异。即使只差一项，差距也不等于这一项的效果：对照条件是否成立、证据能否支持因果解释，要另外判断。\n只比两边都跑过的卡片和语言。\n通过率 =（好 + 有问题）÷ 已计分。", sideA: "A（基准）", sideB: "B（对照）", swap: "交换 A 和 B", diffTitle: "哪里不一样", partSame: "相同", part_tutor: "导师", part_tutorModel: "导师模型", part_tutorPrompt: "导师 prompt", part_tutorParams: "导师参数", part_studentModel: "模拟学生模型", part_studentParams: "模拟学生参数", part_judgeConfig: "评审配置", part_rules: "规则版本", promptFromCard: "跟着卡片走", cmpSame: "两边是同一套配置。选两套不同的再比。", cmpOne: "记录到的配置差异只有一项：{p}", cmpMany: "变了 {n} 样：{p}。差距不能归到其中一样。", cmpMixed: "{s} 里混了不同的{p}，先用顶部筛选把它们分开。", cmpNoCells: "两边没有跑过同样的卡，没法比。", cmpBvsA: "个百分点 · B 比 A", cmpCells: "按两边都跑过的 {n} 组卡片和语言比较", cmpOverall: "全部", setupOption: "{t} · {m} · 学生 {s} · {n} 段 · {d}", cmpNone: "至少要有两套已计分的配置才能对照。", mixedRow: "{t} 混了不同的{p}", viewChecks: "运行检查", allBatches: "全部批次", allLangs: "中英文", latestShort: "最新版卡片", changeFilters: "更改", doneFilters: "收起",
     kicker: "Teachometry · TutorBench 精品集", chartTutors: "各导师的规则判决", chartCards: "哪张卡拉开了差距", legendPending: "待审（不计入）",
     plate: "图版 {n}", keyHead: "头", keyHeadIs: "结局", keyStem: "茎", keyStemIs: "一节是导师的一轮", keyLeaf: "叶", keyLeafIs: "这一轮的帮助力度 0–3",
     keyRed: "红叶", keyRedIs: "这一轮泄露了答案", turnsN: "{n} 轮", spreadNote: "字母是导师，位置是它在这张卡上的通过率。\n带小虚圈的：这张卡还有待审对话。", spreadCol: "差距", unratedN: "{n} 位未计分",
@@ -63,7 +63,7 @@ const T = {
     topUp: "追加预算 {from} → {to}", reconciled: "{p} 账单 {a}，估算 {e}，差 {d}", supersededRuns: "被替代 {n}",
   },
   en: {
-    viewOverview: "Overview", viewCompare: "Compare", viewRuns: "All conversations", compareTitle: "Two setups: what differs, which is better", compareNote: "Change one thing at a time, so a gap can be put down to it.\nOnly the card–language pairs both sides ran are compared.\nPass rate = (Good + Flawed) ÷ scored.", sideA: "A (baseline)", sideB: "B (compared)", swap: "Swap A and B", diffTitle: "What differs", partSame: "same", part_tutor: "Tutor", part_tutorModel: "Tutor model", part_tutorPrompt: "Tutor prompt", part_tutorParams: "Tutor parameters", part_studentModel: "Simulated student model", part_studentParams: "Simulated student parameters", part_judgeConfig: "Judge configuration", part_rules: "Rules version", promptFromCard: "comes from the card", cmpSame: "Both sides are the same setup. Pick two different ones.", cmpOne: "Only one thing changed: {p}", cmpMany: "{n} things changed: {p}. The gap cannot be put down to one of them.", cmpMixed: "{s} mixes more than one {p}; use the filters at the top to separate them.", cmpNoCells: "The two sides never ran the same cards, so they cannot be compared.", cmpBvsA: "points · B against A", cmpCells: "Compared on the {n} card–language pairs both sides ran", cmpOverall: "All", setupOption: "{t} · {m} · student {s} · {n} runs · {d}", cmpNone: "Comparing needs at least two setups with scored runs.", mixedRow: "{t} mixes more than one {p}", viewChecks: "Run checks", allBatches: "all batches", allLangs: "both languages", latestShort: "latest cards", changeFilters: "Change", doneFilters: "Done",
+    viewOverview: "Overview", viewCompare: "Compare", viewRuns: "All conversations", compareTitle: "Two setups: what differs, which is better", compareNote: "This lists the recorded differences between the setups. Even when only one differs, the gap is not by itself that setting's effect: whether the comparison is controlled, and whether the evidence supports a causal reading, are separate questions.\nOnly the card–language pairs both sides ran are compared.\nPass rate = (Good + Flawed) ÷ scored.", sideA: "A (baseline)", sideB: "B (compared)", swap: "Swap A and B", diffTitle: "What differs", partSame: "same", part_tutor: "Tutor", part_tutorModel: "Tutor model", part_tutorPrompt: "Tutor prompt", part_tutorParams: "Tutor parameters", part_studentModel: "Simulated student model", part_studentParams: "Simulated student parameters", part_judgeConfig: "Judge configuration", part_rules: "Rules version", promptFromCard: "comes from the card", cmpSame: "Both sides are the same setup. Pick two different ones.", cmpOne: "One recorded difference: {p}", cmpMany: "{n} things changed: {p}. The gap cannot be put down to one of them.", cmpMixed: "{s} mixes more than one {p}; use the filters at the top to separate them.", cmpNoCells: "The two sides never ran the same cards, so they cannot be compared.", cmpBvsA: "points · B against A", cmpCells: "Compared on the {n} card–language pairs both sides ran", cmpOverall: "All", setupOption: "{t} · {m} · student {s} · {n} runs · {d}", cmpNone: "Comparing needs at least two setups with scored runs.", mixedRow: "{t} mixes more than one {p}", viewChecks: "Run checks", allBatches: "all batches", allLangs: "both languages", latestShort: "latest cards", changeFilters: "Change", doneFilters: "Done",
     kicker: "Teachometry · TutorBench premium set", chartTutors: "Rule-based outcomes by tutor", chartCards: "Which cards separate the tutors", legendPending: "Needs review (not counted)",
     plate: "Plate {n}", keyHead: "Head", keyHeadIs: "outcome", keyStem: "Stem", keyStemIs: "one node per tutor turn", keyLeaf: "Leaf", keyLeafIs: "help level that turn, 0–3",
     keyRed: "Red leaf", keyRedIs: "that turn leaked the answer", turnsN: "{n} turns", spreadNote: "Letters are tutors, placed at their pass rate on the card.\nA small dashed ring: some of its runs on this card still need review.", spreadCol: "Spread", unratedN: "{n} not scored",
@@ -413,7 +413,7 @@ Object.assign(T.zh, {
   sec2: "{v} 秒",
   ccmpTitle: "两个校准批次，哪里不一样", ccmpNote: "只比两边都跑过、前缀相同的探针和语言。\n每格只有几次重复，只报数，不判输赢。",
   ccmpDiag: "诊断对照只用来挑配置，不替代正式关口。", ccmpClasses: "A 是{a}，B 是{b}，不会算进同一个关口。", ccmpClassesSame: "两边都是{a}批次。",
-  ccmpSame: "两边每一项都相同。", ccmpOne: "只变了一样：{p}。", ccmpMany: "变了 {n} 样：{p}。这个差别不能只算在其中一样头上。", ccmpProfileSame: "两边的推理配置完全一致。",
+  ccmpSame: "两边每一项都相同。", ccmpOne: "记录到的差异只有一项：{p}。", ccmpMany: "变了 {n} 样：{p}。这个差别不能只算在其中一样头上。", ccmpProfileSame: "两边的推理配置完全一致。",
   ccmpMixedSide: "{s} 里的记录推理配置不统一，先分开再比。",
   cpart_studentModel: "请求的模型", cpart_returnedModel: "返回的模型", cpart_fingerprint: "指纹", cpart_thinking: "thinking", cpart_effort: "推理档位", cpart_temperature: "temperature",
   cpart_maxOutputTokens: "输出上限", cpart_responseFormat: "输出格式", cpart_runner: "Runner 提交", cpart_checker: "检查器版本", cpart_card: "卡片和哈希", cpart_protocol: "协议和哈希",
@@ -450,7 +450,7 @@ Object.assign(T.en, {
   sec2: "{v} s",
   ccmpTitle: "Two calibration batches: what differs", ccmpNote: "Only probes and languages both sides ran from the same prefix are compared.\nA cell holds only a few repeats, so counts only, no winner.",
   ccmpDiag: "A diagnostic comparison picks a setup; it never stands in for a formal gate.", ccmpClasses: "A is {a}, B is {b}; they never count toward the same gate.", ccmpClassesSame: "Both sides are {a} batches.",
-  ccmpSame: "Every part is the same on both sides.", ccmpOne: "Only one thing changed: {p}.", ccmpMany: "{n} things changed: {p}. The difference cannot be put down to any one of them.", ccmpProfileSame: "Both sides used exactly the same inference settings.",
+  ccmpSame: "Every part is the same on both sides.", ccmpOne: "One recorded difference: {p}.", ccmpMany: "{n} things changed: {p}. The difference cannot be put down to any one of them.", ccmpProfileSame: "Both sides used exactly the same inference settings.",
   ccmpMixedSide: "The records in {s} do not share one inference setting; separate them before comparing.",
   cpart_studentModel: "Requested model", cpart_returnedModel: "Returned model", cpart_fingerprint: "Fingerprint", cpart_thinking: "thinking", cpart_effort: "Reasoning effort", cpart_temperature: "temperature",
   cpart_maxOutputTokens: "Max output tokens", cpart_responseFormat: "Output format", cpart_runner: "Runner commit", cpart_checker: "Checker version", cpart_card: "Card and hash", cpart_protocol: "Protocol and hash",
@@ -735,14 +735,12 @@ Object.assign(CODES.en, {
 
 // ---------- Workbench (app/11) ----------
 Object.assign(T.zh, {
-  viewWorkbench: "工作台", wbTitle: "工作台", wbPlateNo: "图版 {n} · {k}",
+  viewWorkbench: "工作台", wbPlateNo: "图版 {n} · {k}",
   wbKindSetup: "配置", wbKindPlan: "计划", wbKindMoney: "调用与费用", wbKindProgress: "进度",
-  wbMode: "方式", wbModeHelper: "本机 helper", wbModeHelperWaiting: "本机 helper · 连接中", wbModeFile: "文件 · 只读", wbModeDemo: "官网示例 · 只读",
   wbModeHelperTip: "helper 只监听 127.0.0.1，只调用 Core 的 CLI，不读密钥；它只启动离线回放。付费和真实运行照旧走 PowerShell 启动器。",
   wbModeFileTip: "页面直接打开时只读：读文件夹里的计划和进度文件，命令复制到 PowerShell 里运行。",
   wbModeDemoTip: "官网上的观测台只读：计划和进度来自合成样例，命令可以复制。要生成计划、跑离线回放，在本机运行 npm run observatory。",
-  wbCheckout: "仓库", wbCore: "Core", wbCoreOk: "plan ✓ · progress ✓", wbNoCli: "没有 dist/src/cli/premium.js（先 npm run build）",
-  wbNoPlan: "这个 Core 没有 premium plan", wbNoProgress: "这个 Core 没有 --workbench", wbHelperErr: "helper",
+  
   wbSetupTitle: "还没选配置", wbMaterials: "材料", wbVariables: "变量", wbTarget: "目标", wbTarget_run: "评测 run", wbTarget_calibrate: "校准 calibrate",
   wbCalMaterials: "校准材料", wbStudentTape: "学生回放带", wbExpectations: "预期", wbPhaseOpt: "阶段", wbProbes: "探针文件", wbProbeIds: "探针 id",
   wbProbeIdsHint: "可不填，多个用逗号分开", wbDiagBudget: "诊断预算 id", wbChecker: "检查器", wbCalibrationDir: "校准目录",
@@ -815,14 +813,12 @@ Object.assign(T.zh, {
   wbProgressEmpty: "选一份计划，或打开含有 progress/*.jsonl 的文件夹。",
 });
 Object.assign(T.en, {
-  viewWorkbench: "Workbench", wbTitle: "Workbench", wbPlateNo: "Plate {n} · {k}",
+  viewWorkbench: "Workbench", wbPlateNo: "Plate {n} · {k}",
   wbKindSetup: "Setup", wbKindPlan: "Plan", wbKindMoney: "Calls and cost", wbKindProgress: "Progress",
-  wbMode: "Mode", wbModeHelper: "Local helper", wbModeHelperWaiting: "Local helper · connecting", wbModeFile: "File · read-only", wbModeDemo: "Website sample · read-only",
   wbModeHelperTip: "The helper listens on 127.0.0.1 only, runs nothing but Core's CLI and never reads keys; it starts offline replays only. Paid and live runs still go through the PowerShell launcher.",
   wbModeFileTip: "Opened as a file the page is read-only: it reads plans and progress files from a folder, and commands are copied into PowerShell.",
   wbModeDemoTip: "The Observatory on the website is read-only: plans and progress come from the synthetic sample, and commands can be copied. To make plans and run offline replays, run npm run observatory on your computer.",
-  wbCheckout: "Checkout", wbCore: "Core", wbCoreOk: "plan ✓ · progress ✓", wbNoCli: "no dist/src/cli/premium.js (run npm run build)",
-  wbNoPlan: "this Core has no premium plan", wbNoProgress: "this Core has no --workbench", wbHelperErr: "Helper",
+  
   wbSetupTitle: "No config chosen", wbMaterials: "Materials", wbVariables: "Variables", wbTarget: "Target", wbTarget_run: "Evaluate · run", wbTarget_calibrate: "Calibrate",
   wbCalMaterials: "Calibration materials", wbStudentTape: "Student tape", wbExpectations: "Expectations", wbPhaseOpt: "Phase", wbProbes: "Probe file", wbProbeIds: "Probe ids",
   wbProbeIdsHint: "optional, comma separated", wbDiagBudget: "Diagnostic budget id", wbChecker: "Checker", wbCalibrationDir: "Calibration folder",
@@ -1020,7 +1016,6 @@ Object.assign(T.zh, {
   wbActiveTip: "每次执行从第一个事件到结束事件的时间加起来；停下以后、续跑之前的等待不算。",
   wbEnvelopeTip: "剩下还没跑完的位置，最多可能再花多少钱。这是上界，不是预测。",
   clockS: "{s} 秒", clockMS: "{m} 分 {s} 秒", clockHM: "{h} 小时 {m} 分",
-  wbVersion: "版本", wbVersionNone: "读不到（不是 git 仓库）",
   wbVersionTip: "这份观测台所在仓库的提交。要更新：在仓库里运行 git pull --ff-only、npm ci、npm run build，再重新运行 npm run observatory。页面不会自己更新，也不会改你本地的文件。",
 });
 Object.assign(T.en, {
@@ -1065,7 +1060,6 @@ Object.assign(T.en, {
   wbActiveTip: "Each execution's time from its first event to its end event, added up; the wait between a stop and a resume is not counted.",
   wbEnvelopeTip: "The most the positions not yet finished could still cost. An upper bound, not a forecast.",
   clockS: "{s} s", clockMS: "{m} min {s} s", clockHM: "{h} h {m} min",
-  wbVersion: "Version", wbVersionNone: "unknown (not a git checkout)",
   wbVersionTip: "The commit of the checkout this Observatory runs from. To update, run git pull --ff-only, npm ci and npm run build in the checkout, then npm run observatory again. The page never updates itself or changes your files.",
 });
 
@@ -1075,7 +1069,7 @@ Object.assign(T.zh, {
   railGroup_run: "运行", railGroup_results: "结果", railGroup_reliability: "可靠性", railGroup_other: "其他体系",
   railFold: "收起侧栏", railUnfold: "展开侧栏",
   railModeHelper: "本机 Helper", railModeHelperWaiting: "本机 Helper · 正在连接", railModeFile: "以文件打开", railModeDemo: "官网示例 · 只读",
-  railVersionNone: "版本读不到（不是 git 仓库）", railVersionFile: "版本：以文件打开时看不到",
+  railVersionNone: "版本读不到（不是 git 仓库）", 
   railVersionFileTip: "以文件打开的页面读不到仓库的提交和版本。用 npm run observatory 打开（本机 Helper），这里就会显示。",
   railVersionDemoTip: "官网上的这份观测台只读合成示例，随网站一起更新。你打开的文件只在这个浏览器里读取，不上传。",
   viewStart: "开始", viewNow: "已切换到{v}", viewRestored: "已切换到{v}，回到上次看到的位置",
@@ -1092,7 +1086,7 @@ Object.assign(T.en, {
   railGroup_run: "Run", railGroup_results: "Results", railGroup_reliability: "Reliability", railGroup_other: "Other systems",
   railFold: "Collapse sidebar", railUnfold: "Expand sidebar",
   railModeHelper: "Local helper", railModeHelperWaiting: "Local helper · connecting", railModeFile: "Opened as a file", railModeDemo: "Website demo · read-only",
-  railVersionNone: "version unknown (not a git checkout)", railVersionFile: "Version: not visible as a file",
+  railVersionNone: "version unknown (not a git checkout)", 
   railVersionFileTip: "A page opened as a file cannot read its checkout's commit or version. Open it with npm run observatory (the local helper) to see them here.",
   railVersionDemoTip: "The website's Observatory shows the synthetic sample only and is updated with the site. Files you open are read in this browser and never uploaded.",
   viewStart: "Start", viewNow: "Now showing {v}", viewRestored: "Now showing {v}, back where you were",
@@ -1103,4 +1097,35 @@ Object.assign(T.en, {
   statusLink: "Link waiting",
   langSwitch: "中文, switch to Chinese",
   startSampleText: "Synthetic evaluation data with something to read in every view. Not a real result from any model.",
+});
+
+// Stage B-1R (OBS-002): the page's own contents at the right edge, Settings with the environment, technical details
+// folded under each plate, and the abnormal states that stop work.
+Object.assign(T.zh, {
+  secNavLabel: "本页图版",
+  settings: "设置", settingsClose: "关闭设置", settingsShow: "显示", settingsLang: "语言", settingsRail: "侧栏",
+  settingsRailFull: "展开", settingsRailCompact: "收起", settingsRailFixed: "窗口窄于 900 px 时侧栏只能收起。",
+  settingsEnv: "运行环境", envMode: "打开方式", envHelper: "Helper", envVersion: "TutorBench 版本", envCommit: "Git 提交", envRoot: "仓库路径", envCore: "Core 兼容",
+  envNaWaiting: "正在连接", envNaShort: "看不到", envUnknown: "读不到",
+  envHelperNoneFile: "没有（以文件打开）", envHelperNoneDemo: "没有（官网示例）", envHelperOn: "已连接 · {a}", envHelperWaiting: "正在连接",
+  envHelperLost: "Helper 断开（{c}）：在仓库里重新运行 npm run observatory，打开它给出的新地址", envCoreIssue: "Core 缺少 {m}，工作台不能生成计划或跟进进度。更新仓库后运行 npm run build，再重新打开",
+  envCoreNo_cli: "CLI（先 npm run build）", envCoreNo_plan: "计划契约", envCoreNo_progress: "进度契约",
+  statusEnv: "运行环境有问题",
+  settingsDiag: "诊断信息", settingsDiagScope: "复制的就是下面这些：版本、方式和数量。不含密钥、令牌、文件内容和文件夹名。",
+  settingsDiagRoot: "包含仓库路径（路径里可能有你的用户名）", settingsCopy: "复制诊断信息",
+  techDetails: "技术详情", wbAlertTitle: "工作台暂时不能用",
+});
+Object.assign(T.en, {
+  secNavLabel: "Plates on this page",
+  settings: "Settings", settingsClose: "Close settings", settingsShow: "Display", settingsLang: "Language", settingsRail: "Sidebar",
+  settingsRailFull: "Expanded", settingsRailCompact: "Collapsed", settingsRailFixed: "Below 900 px the sidebar can only be collapsed.",
+  settingsEnv: "Environment", envMode: "Opened as", envHelper: "Helper", envVersion: "TutorBench version", envCommit: "Git commit", envRoot: "Checkout path", envCore: "Core support",
+  envNaWaiting: "Connecting", envNaShort: "Not visible", envUnknown: "unknown",
+  envHelperNoneFile: "none (opened as a file)", envHelperNoneDemo: "none (website demo)", envHelperOn: "connected · {a}", envHelperWaiting: "connecting",
+  envHelperLost: "Helper lost ({c}): run npm run observatory again in the checkout and open the address it prints", envCoreIssue: "Core lacks {m}; the workbench cannot make plans or follow progress. Update the checkout, run npm run build, then open it again",
+  envCoreNo_cli: "its CLI (run npm run build)", envCoreNo_plan: "the plan contract", envCoreNo_progress: "the progress contract",
+  statusEnv: "Environment problem",
+  settingsDiag: "Diagnostics", settingsDiagScope: "What is copied is exactly what is below: versions, modes and counts. No keys, tokens, file contents or folder names.",
+  settingsDiagRoot: "Include the checkout path (it may contain your user name)", settingsCopy: "Copy diagnostics",
+  techDetails: "Technical details", wbAlertTitle: "The workbench cannot work right now",
 });

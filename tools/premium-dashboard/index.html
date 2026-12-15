@@ -91,29 +91,30 @@ select { border: 1px solid var(--rule-strong); background: var(--sheet); border-
    working (each view's place is kept by app/14-shell.js). Every size here is known before the scripts run (app/00-boot.js picks
    the rail's form at the top of <body>, before any of it is drawn), so the first paint is already the final layout. */
 html { scrollbar-gutter: stable; scroll-padding-top: calc(var(--bar-h) + 14px); }
-:root { --rail-w: 248px; --bar-h: 64px; --pad-x: 56px; --shell-max: 1480px; }
-html[data-rail="compact"] { --rail-w: 104px; }
-.shell { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); min-height: 100vh; max-width: var(--shell-max); margin: 0 auto; }
+:root { --rail-w: 216px; --bar-h: 64px; --pad-x: 56px; }
+html[data-rail="compact"] { --rail-w: 52px; }
+/* The frame fills the window at every width: the rail keeps its width and the paper takes the rest (OBS-002 B-1R). */
+.shell { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); min-height: 100vh; }
 
 /* The rail: the views, grouped, typeset like a book's contents. The open view is a tab of the paper itself, joined to
    it on the right, as on a thumb index. It never scrolls away; a very short window gives it a scrollbar of its own. */
 .rail {
   --ink-3: var(--ink-3-ground);
   position: sticky; top: 0; z-index: 21; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-  display: flex; flex-direction: column; gap: 22px; padding: 28px 0 16px 22px; min-width: 0;
+  display: flex; flex-direction: column; gap: 20px; padding: 26px 0 14px 14px; min-width: 0;
 }
-.rail-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; align-items: start; padding-right: 20px; }
+.rail-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; align-items: start; padding: 0 16px 0 8px; }
 .rail-head .kicker { grid-column: 1; font-size: 10.5px; line-height: 1.5; text-wrap: balance; word-break: keep-all; }
-.rail-brand { grid-column: 1; font-family: var(--display); font-size: 27px; line-height: 1.1; color: var(--ink); }
+.rail-brand { grid-column: 1; font-family: var(--display); font-size: 25px; line-height: 1.1; color: var(--ink); }
 .rail-close { display: none; grid-column: 2; grid-row: 1 / span 2; border: 0; background: none; padding: 6px; color: var(--ink-2); }
 .rail-list { display: grid; gap: 18px; align-content: start; }
 .rail-group { display: grid; gap: 1px; }
 .rail-group-name { margin: 0; padding: 0 0 5px 8px; font-size: 10.5px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); line-height: 1.5; }
 .rail-item {
-  position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 11px; align-items: center; width: 100%;
-  border: 0; border-radius: 7px 0 0 7px; background: none; padding: 6px 16px 6px 8px; text-align: left; color: var(--ink-2); font-size: 15px; line-height: 1.35;
+  position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 9px; align-items: center; width: 100%;
+  border: 0; border-radius: 7px 0 0 7px; background: none; padding: 6px 12px 6px 8px; text-align: left; color: var(--ink-2); font-size: 15px; line-height: 1.35;
 }
-.rail-item .label { font-family: var(--display); font-size: 16.5px; line-height: 1.3; }
+.rail-item .label { font-family: var(--display); font-size: 16px; line-height: 1.3; }
 .rail-item:hover { color: var(--ink); border-color: transparent; background: rgba(252, 252, 254, .42); }
 .rail-item .n { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .ico { display: block; width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
@@ -121,16 +122,15 @@ html[data-rail="compact"] { --rail-w: 104px; }
 .rail-item[aria-current="page"] { color: var(--ink); background: var(--sheet); box-shadow: inset 1px 0 0 var(--rule), inset 0 1px 0 var(--rule), inset 0 -1px 0 var(--rule); }
 .rail-item[aria-current="page"] .ico { color: var(--accent); }
 .rail-item:focus-visible { outline-offset: -2px; }
-.rail-foot { margin-top: auto; display: grid; gap: 8px; padding: 12px 20px 0 8px; border-top: 1px solid var(--rule-strong); font-size: 12.5px; line-height: 1.45; color: var(--ink-2); }
-.rail-acts { display: none; gap: 6px; }
-.rail-mode { display: grid; gap: 1px; min-width: 0; }
-.rail-mode .ver { color: var(--ink-3); overflow-wrap: anywhere; }
-.rail-mode .ver.mono { font-size: 11.5px; }
-.rail-fold { justify-self: start; display: inline-flex; gap: 8px; align-items: center; border: 0; background: none; padding: 4px 0; font-size: 13px; color: var(--ink-2); }
-.rail-fold:hover { color: var(--ink); }
-/* Below 1024 px only the folded rail fits beside the plates: nothing to unfold. */
-@media (max-width: 1023px) { .rail-fold { display: none; } }
-.rail-fold .ico { width: 16px; height: 16px; }
+.rail-foot { margin-top: auto; display: grid; gap: 4px; padding: 10px 16px 0 8px; border-top: 1px solid var(--rule-strong); font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.rail-acts { display: none; gap: 6px; margin-bottom: 8px; }
+/* Settings and folding: quiet words at the foot. A dot on Settings when something there needs the person (OBS-002 B-1R). */
+.rail-tool { position: relative; justify-self: start; display: inline-flex; gap: 9px; align-items: center; border: 0; background: none; padding: 5px 0; font-size: 13px; color: var(--ink-2); }
+.rail-tool:hover { color: var(--ink); }
+.rail-tool .ico { width: 16px; height: 16px; }
+.rail-tool .alert-dot { position: absolute; left: 11px; top: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--serious); box-shadow: 0 0 0 2px var(--ground); }
+/* Below 900 px only the folded rail fits beside the plates: nothing to unfold. */
+@media (max-width: 899px) { .rail-fold { display: none; } }
 html[data-rail="compact"] .rail-fold .ico { transform: scaleX(-1); }
 /* A short window (a 768–860 px tall laptop): the rail tightens, so it seldom needs a scrollbar of its own. */
 @media (max-height: 820px) {
@@ -138,20 +138,18 @@ html[data-rail="compact"] .rail-fold .ico { transform: scaleX(-1); }
   .rail-list { gap: 12px; }
   .rail-item { padding-top: 5px; padding-bottom: 5px; }
 }
-/* Folded (and the default from 720 to 1279 px): each view as its mark over its full name, so nothing is left to guess. */
-html[data-rail="compact"] .rail { padding: 18px 0 12px 8px; gap: 12px; }
+/* Folded (the default from 720 to 1199 px): the marks alone in a 52 px strip. Each mark names its view on hover and
+   focus, and to screen readers; the open view's mark is a tab of the paper, as in the full rail. */
+html[data-rail="compact"] .rail { padding: 16px 0 12px 6px; gap: 12px; }
 html[data-rail="compact"] .rail-head { display: none; }
-html[data-rail="compact"] .rail-list { gap: 8px; }
-html[data-rail="compact"] .rail-group + .rail-group { border-top: 1px solid var(--rule-strong); padding-top: 8px; margin-right: 8px; }
-html[data-rail="compact"] .rail-group + .rail-group .rail-item[aria-current="page"] { margin-right: -8px; width: calc(100% + 8px); }
-html[data-rail="compact"] .rail-group-name { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-html[data-rail="compact"] .rail-item { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 4px; padding: 7px 4px 6px; text-align: center; overflow-wrap: break-word; }
-html[data-rail="compact"] .rail-item .label { font-family: var(--font); font-size: 11.5px; line-height: 1.25; }
-html[data-rail="compact"] .rail-item .n { display: none; }
-html[data-rail="compact"] .rail-foot { padding: 10px 8px 0 0; justify-items: center; text-align: center; font-size: 11.5px; }
-html[data-rail="compact"] .rail-mode .ver { display: none; }
-html[data-rail="compact"] .rail-fold { justify-self: center; }
-html[data-rail="compact"] .rail-fold .word { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html[data-rail="compact"] .rail-list { gap: 6px; }
+html[data-rail="compact"] .rail-group + .rail-group { border-top: 1px solid var(--rule-strong); padding-top: 6px; margin-right: 6px; }
+html[data-rail="compact"] .rail-group + .rail-group .rail-item[aria-current="page"] { margin-right: -6px; width: calc(100% + 6px); }
+html[data-rail="compact"] :is(.rail-group-name, .rail-item .label, .rail-item .n, .rail-tool .word) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html[data-rail="compact"] .rail-item { grid-template-columns: 20px; justify-content: center; gap: 0; padding: 9px 0; }
+html[data-rail="compact"] .rail-foot { padding: 8px 6px 0 0; justify-items: center; }
+html[data-rail="compact"] .rail-tool { justify-self: center; padding: 6px; }
+html[data-rail="compact"] .rail-tool .alert-dot { left: 17px; top: 4px; }
 /* Phones: the rail is a drawer that slides over the paper, opened from the bar. */
 html[data-rail="drawer"] { --rail-w: 0px; }
 html[data-rail="drawer"] .shell { grid-template-columns: minmax(0, 1fr); }
@@ -165,13 +163,13 @@ html[data-rail="drawer"] .rail-item { padding-right: 16px; margin-right: 14px; w
 html[data-rail="drawer"] .rail-item[aria-current="page"] { box-shadow: inset 0 0 0 1px var(--rule); }
 html[data-rail="drawer"] .rail-acts { display: grid; justify-items: start; }
 html[data-rail="drawer"] .rail-fold { display: none; }
+html[data-rail="drawer"] .rail-foot { padding-right: 18px; }
 .nav-scrim { position: fixed; inset: 0; z-index: 45; background: rgba(15, 17, 23, .3); }
 
 /* The paper: one working surface. The plate frame starts under the page bar: at the top of the page its top edge closes
    the bar; once the page scrolls, it passes under the bar, whose own rule takes over. */
 .sheet { position: relative; min-width: 0; min-height: 100vh; background: var(--sheet); box-shadow: var(--shadow); }
 .sheet::before { content: ""; position: absolute; inset: var(--bar-h) 10px 10px; border: 1px solid var(--rule); pointer-events: none; }
-@media (min-width: 1481px) { .sheet { border-right: 1px solid var(--rule); } }
 
 /* The page bar: where you are (the view), what is open (the data and its state), and the ways in. A fixed height at
    every width, opaque, so nothing shows through over dense tables and nothing below it ever moves. */
@@ -239,7 +237,7 @@ html[data-rail="drawer"] .bar #pick-label, html[data-rail="drawer"] .bar #load-s
 .skip { position: fixed; left: 12px; top: 10px; z-index: 60; transform: translateY(-180%); background: var(--ink); color: var(--sheet); padding: 8px 14px; border-radius: 6px; text-decoration: none; font-size: 14px; }
 .skip:focus { transform: none; }
 .totop {
-  position: fixed; right: max(24px, calc((100vw - var(--shell-max)) / 2 + 24px), env(safe-area-inset-right, 0px)); bottom: max(22px, env(safe-area-inset-bottom, 0px)); z-index: 18;
+  position: fixed; right: max(24px, env(safe-area-inset-right, 0px)); bottom: max(22px, env(safe-area-inset-bottom, 0px)); z-index: 18;
   display: inline-flex; gap: 8px; align-items: center; border: 1px solid var(--rule-strong); background: var(--sheet); border-radius: 999px; padding: 7px 14px 7px 11px;
   font-size: 13.5px; color: var(--ink-2); box-shadow: 0 6px 22px rgba(30, 36, 70, .12);
   visibility: hidden; opacity: 0; transform: translateY(8px); transition: opacity .18s, transform .18s, visibility 0s linear .18s;
@@ -248,7 +246,72 @@ html[data-rail="drawer"] .bar #pick-label, html[data-rail="drawer"] .bar #load-s
 .totop:hover { color: var(--ink); }
 .totop .ico { width: 16px; height: 16px; }
 @media (prefers-reduced-motion: reduce) { .totop, .totop.on { transition: none; } }
-@media print { .rail, .bar, .totop, .skip { display: none; } .shell { display: block; } .sheet { box-shadow: none; } }
+@media print { .rail, .bar, .totop, .skip, .secnav { display: none; } .shell { display: block; } .sheet { box-shadow: none; } }
+
+/* The page's own contents, at the right edge (OBS-002 B-1R): one short dash per plate, the open one longer and darker.
+   Hover or focus names the plate; a click goes to it. Hidden when a view has fewer than two plates, on narrow windows
+   and in print. The dashes sit in the paper's right margin, so they never cover a plate. */
+.secnav { position: fixed; z-index: 17; right: 12px; top: calc(var(--bar-h) + (100vh - var(--bar-h)) / 2); transform: translateY(-50%); }
+.secnav ol { list-style: none; margin: 0; padding: 0; display: grid; }
+.secnav button { position: relative; display: flex; justify-content: flex-end; align-items: center; width: 38px; height: 24px; padding: 0 4px 0 0; border: 0; border-radius: 4px; background: none; cursor: pointer; }
+/* The dash grows by scaling, never by its width: marking another plate while scrolling then costs no layout. */
+.secnav .dash { display: block; width: 24px; height: 2px; border-radius: 1px; background: var(--mark-3); transform: scaleX(.5); transform-origin: 100% 50%; transition: transform .16s ease; }
+.secnav button:hover .dash, .secnav button:focus-visible .dash { transform: scaleX(.75); background: var(--ink-2); }
+.secnav button[aria-current="true"] .dash { transform: none; background: var(--ink); }
+.secnav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.secnav .lab { position: absolute; right: 42px; top: 50%; transform: translateY(-50%); display: inline-flex; gap: 8px; align-items: baseline; white-space: nowrap; max-width: min(46ch, 60vw); overflow: hidden; text-overflow: ellipsis;
+  background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: 5px; padding: 3px 10px; font-size: 12.5px; line-height: 1.5; color: var(--ink);
+  box-shadow: 0 4px 16px rgba(30, 36, 70, .1); visibility: hidden; opacity: 0; pointer-events: none; }
+.secnav .lab .no { color: var(--ink-3); font-family: var(--display); }
+.secnav button:hover .lab, .secnav button:focus-visible .lab { visibility: visible; opacity: 1; }
+@media (max-width: 899px) { .secnav { display: none; } }
+html[data-rail="drawer"] .secnav { display: none; }
+@media (prefers-reduced-motion: reduce) { .secnav .dash { transition: none; } }
+
+/* Technical details: the engineering identifiers of a plate, folded (OBS-002 B-1R). */
+details.techd { border-top: 1px solid var(--rule); padding-top: 10px; font-size: 13px; }
+details.techd > summary { cursor: pointer; width: max-content; color: var(--ink-3); font-size: 12.5px; letter-spacing: .02em; list-style: none; display: inline-flex; gap: 7px; align-items: center; }
+details.techd > summary::-webkit-details-marker { display: none; }
+details.techd > summary::before { content: ""; width: 5px; height: 5px; border-right: 1.2px solid currentColor; border-bottom: 1.2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+details.techd[open] > summary::before { transform: rotate(45deg); }
+details.techd > summary:hover { color: var(--ink); }
+details.techd[open] > summary { margin-bottom: 12px; }
+details.techd .ident-v { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { details.techd > summary::before { transition: none; } }
+/* What stops the workbench, above its plates; nothing when all is well. */
+.wb-alert { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin: 24px var(--pad-x) 0; padding: 10px 14px; border-left: 2px solid var(--serious); background: var(--surface-2); font-size: 14px; color: var(--ink); }
+.wb-alert strong { font-weight: 600; }
+.sec-end { height: 1px; }
+
+/* Settings: a light panel beside the rail's foot. */
+.settings { position: fixed; inset: 0; z-index: 31; background: rgba(15, 17, 23, .14); }
+.settings-box { position: fixed; left: calc(var(--rail-w) + 10px); bottom: 14px; width: min(480px, calc(100vw - var(--rail-w) - 24px)); max-height: calc(100vh - 28px); overflow-y: auto;
+  background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: 10px; box-shadow: 0 1px 2px rgba(21, 23, 30, .06), 0 24px 64px rgba(40, 52, 96, .18);
+  padding: 18px 22px 20px; display: grid; gap: 18px; }
+html[data-rail="drawer"] .settings-box { left: 12px; right: 12px; width: auto; bottom: 12px; }
+.settings-head { display: flex; justify-content: space-between; align-items: center; }
+.settings-head h2 { font-size: 22px; }
+.settings-close { border: 0; background: none; padding: 6px; color: var(--ink-2); }
+.settings-body { display: grid; gap: 18px; }
+.set-group { display: grid; gap: 8px; }
+.set-group > h3 { margin: 0; font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+.set-row { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 4px 16px; align-items: baseline; font-size: 13.5px; }
+.set-row > .k { color: var(--ink-3); }
+.set-row > .v { min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.set-row > .v.mono { font-size: 12.5px; }
+.set-row > .v.warn-v { color: var(--crit-ink); }
+.set-row > .v.faint-v { color: var(--ink-3); }
+.set-seg { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 6px; overflow: hidden; }
+.set-seg label { padding: 4px 12px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.set-seg label + label { border-left: 1px solid var(--rule-strong); }
+.set-seg label.on { background: var(--ink); color: var(--sheet); }
+.set-seg input { position: absolute; opacity: 0; pointer-events: none; }
+.set-seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.set-seg label.off { color: var(--ink-3); cursor: default; }
+.set-copy { display: grid; gap: 8px; }
+.set-copy pre { margin: 0; max-height: 180px; overflow: auto; font: 11.5px/1.55 var(--mono); color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--rule); border-radius: 5px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.set-copy .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13px; }
+.set-note { margin: 0; font-size: 12.5px; color: var(--ink-3); }
 
 .banner { display: flex; gap: 10px; align-items: baseline; font-size: 14px; color: var(--ink-2); }
 .banner::before { content: ""; flex: none; width: 6px; height: 6px; transform: rotate(45deg) translateY(-2px); background: var(--accent); }
@@ -1508,8 +1571,8 @@ table.wb-calls td.num { white-space: nowrap; }
         <label class="btn-primary" for="pick-folder"><span data-i18n="openFolder">打开评测数据文件夹</span></label>
         <button type="button" class="btn-quiet" id="rail-sample" data-i18n="loadSample">载入合成示例</button>
       </div>
-      <p class="rail-mode" id="rail-mode"></p>
-      <button type="button" class="rail-fold" id="rail-fold" aria-controls="rail"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M9.5 5.5L5 10l4.5 4.5M15 5.5L10.5 10l4.5 4.5"/></svg><span class="word" data-i18n="railFold">收起侧栏</span></button>
+      <button type="button" class="rail-tool" id="settings-open" aria-haspopup="dialog" aria-controls="settings"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.5h3.2M9.8 6.5H17M3 13.5h8.2M14.8 13.5H17"/><circle cx="8" cy="6.5" r="1.8"/><circle cx="13" cy="13.5" r="1.8"/></svg><span class="word" data-i18n="settings">设置</span><span class="alert-dot" id="settings-dot" hidden></span></button>
+      <button type="button" class="rail-tool rail-fold" id="rail-fold" aria-controls="rail"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M9.5 5.5L5 10l4.5 4.5M15 5.5L10.5 10l4.5 4.5"/></svg><span class="word" data-i18n="railFold">收起侧栏</span></button>
     </div>
   </nav>
   <div class="sheet" id="paper">
@@ -1564,6 +1627,7 @@ table.wb-calls td.num { white-space: nowrap; }
     </main>
   </div>
 </div>
+<nav class="secnav" id="secnav" hidden><ol id="secnav-list"></ol></nav>
 <button type="button" class="totop" id="totop"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15.5v-11M5.5 9L10 4.5 14.5 9"/></svg><span data-i18n="toTop">回到顶部</span></button>
 <div id="nav-scrim" class="nav-scrim" hidden></div>
 <div id="scrim" class="scrim" hidden></div>
@@ -1572,6 +1636,12 @@ table.wb-calls td.num { white-space: nowrap; }
   <div class="find-box" role="dialog" aria-modal="true" aria-labelledby="find-open">
     <input type="search" id="find-input" class="find-input" autocomplete="off" spellcheck="false">
     <div id="find-results" class="find-results"></div>
+  </div>
+</div>
+<div id="settings" class="settings" hidden>
+  <div class="settings-box" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <header class="settings-head"><h2 id="settings-title" data-i18n="settings">设置</h2><button type="button" class="settings-close" id="settings-close" aria-label="Close"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></header>
+    <div class="settings-body" id="settings-body"></div>
   </div>
 </div>
 <p id="find-status" class="sr-only" role="status" aria-live="polite"></p>

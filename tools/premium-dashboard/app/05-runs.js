@@ -215,7 +215,9 @@ function renderRuns(vs) {
   const states = [["all", t("all")], ["scored", t("scored_state")], ["needs_review", t("needs_review")], ["unscorable", t("unscorable")], ["other_version", t("other_version")],
     ["superseded", t("superseded")], ["calibration", t("calibration")]].filter(([k]) => !M.NOT_EVALUATION.includes(k) || rf.state === k || scoped.some(v => v.state === k));
   let list = scoped.filter(v => inState(v, rf.state)).filter(v => !rf.disagree || v.disagreements.length).filter(v => !rf.spot || isSpot(v)).filter(v => !rf.transport || hasTransport(v));
-  box.append(el("header", { class: "sec-head" }, el("h2", { id: "runs-title" }, t("runsTitle"), el("span", { class: "count", text: String(list.length) }))));
+  // The view's name is in the rail and the page bar, and the count on the first tab: the plate's heading stays for screen
+  // readers and the outline only (OBS-002 B-1R).
+  box.append(el("header", { class: "sec-head sr-only" }, el("h2", { id: "runs-title" }, t("runsTitle"), el("span", { class: "count", text: " " + String(list.length) }))));
   box.append(searchBar(rf), notesBar());
   box.append(el("div", { class: "tabs", role: "group", "aria-label": t("colState") }, states.map(([k, label]) => el("button", { type: "button", class: "tab", "aria-pressed": rf.state === k ? "true" : "false",
     onclick: () => { rf.state = k; st.limit = 100; renderRunsOnly(); } }, label + " " + scoped.filter(v => inState(v, k)).length))));

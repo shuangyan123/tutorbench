@@ -6,7 +6,7 @@
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare,
   renderInstruments, renderOps, renderProbes, renderQuota, renderQuotaAlert, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrument, tutorKeys, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset */
-/* exported DEMO, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
+/* exported DEMO, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
   when, whenShort, whoOf, whyText */
 
 const M = globalThis.PremiumDashboardModel;
@@ -99,6 +99,9 @@ const when = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh"
 const whenShort = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch { return String(iso); } };
 
 // ---------- DOM helpers ----------
+// A hover adds what the eye cannot already read (UX-02): the same words as the visible text give null, so no tip is set.
+const tipSq = s => String(s == null ? "" : s).replace(/\s+/g, " ").trim().toLowerCase();
+const newTip = (shown, tip) => (tip && tipSq(tip) !== tipSq(shown) ? tip : null);
 function el(tag, attrs, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {

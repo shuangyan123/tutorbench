@@ -2,8 +2,8 @@
 // index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, clear, code, el, pip, st, svg, t, when, whenShort */
-/* exported collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrument */
+/* global $, clear, code, el, newTip, pip, st, svg, t, when, whenShort */
+/* exported techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrument */
 
 // ---------- Other evaluations ----------
 // Each file is drawn on its own plate in its own unit: a TutorEval case run, a Health dimension score, a P1 judge
@@ -80,11 +80,21 @@ function instHead(n, kind, title, extra) {
     el("span", { class: "plate-no", text: t("instPlateNo", { n: roman(n), k: t("kind_" + kind) }) }),
     el("h2", { id, tabindex: "-1", text: title })), extra || null);
 }
+const identV = (text, cls, tip) => el("span", { class: "ident-v" + (cls ? " " + cls : "") + (tip ? " hint" : ""), text, "data-tip": tip, tabindex: tip ? "0" : null });
 function ident(items) {
   return el("div", { class: "ident-row" }, el("div", { class: "ident", role: "list" },
     items.filter(x => x && x[1] != null && x[1] !== "").map(([k, v, cls, tip]) => el("span", { class: "ident-item", role: "listitem" },
       el("span", { class: "ident-k", text: k }),
-      v instanceof Node ? el("span", { class: "ident-v" }, v) : el("span", { class: "ident-v" + (cls ? " " + cls : "") + (tip ? " hint" : ""), text: String(v), "data-tip": tip || null, tabindex: tip ? "0" : null })))));
+      v instanceof Node ? el("span", { class: "ident-v" }, v) : identV(String(v), cls, newTip(String(v), tip))))));
+}
+// Engineering identifiers (fingerprints, commits, paths, internal names, raw arguments) fold under one "Technical details"
+// per plate, closed at first and kept open or closed across redraws. Nothing in the fold changes a number or a verdict
+// shown above it; what can stop or limit a run is never put in it (OBS-002 B-1R).
+const TECH_OPEN = new Set();
+function techDetails(key, ...kids) {
+  const d = el("details", { class: "techd", "data-tech": key, open: TECH_OPEN.has(key) }, el("summary", null, t("techDetails")), ...kids.filter(Boolean));
+  d.addEventListener("toggle", () => { if (d.open) TECH_OPEN.add(key); else TECH_OPEN.delete(key); });
+  return d;
 }
 function fig(label, num, sub, opts) {
   const o = opts || {};

@@ -9,7 +9,8 @@
 // ---------- Run checks ----------
 function renderOps(vs) {
   const box = $("ops");
-  box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "ops-title", text: t("opsTitle") }))));
+  // The view's name is in the rail and the page bar: the heading stays for screen readers and the outline (OBS-002 B-1R).
+  box.append(el("header", { class: "sec-head sr-only" }, el("div", { class: "title" }, el("h2", { id: "ops-title", text: t("opsTitle") }))));
   const sum = M.disagreementSummary(vs.filter(v => v.state !== "other_version"));
   const invalid = {};
   for (const v of vs) for (const j of v.judgeErrors) invalid[j.judgeId] = (invalid[j.judgeId] || 0) + 1;

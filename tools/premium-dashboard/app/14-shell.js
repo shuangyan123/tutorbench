@@ -1,13 +1,14 @@
-// Observatory, part 14 of 15: The frame around the views (OBS-002 B-1): the rail of views in groups, the page bar with
-// the view's name and the data that is open, the drawer that holds the rail on phones, back to the top, and where each
-// view was scrolled to. render() (app/02-core.js) draws the view, then calls renderShell with the scroll position read
+// Observatory, part 14 of 15: The frame around the views (OBS-002 B-1, refined in B-1R): the rail of views in groups,
+// the page bar with the view's name and the data that is open, the drawer that holds the rail on phones, back to the
+// top, where each view was scrolled to, the page's own contents at the right edge, and Settings with the environment
+// the page runs in. render() (app/02-core.js) draws the view, then calls renderShell with the scroll position read
 // before anything on the page changed.
 // index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, M, RAIL_KEY, WB_TOKEN, clear, el, filterSummary, fmtInt, folderLine, hint, langName, railMode, relayout, setView, st, svg, t,
-  workbenchAvailable */
-/* exported closeNav, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, shellReset */
+/* global $, DEMO, M, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, clear, code, el, filterSummary, fmtInt, folderLine, langName, railMode, relayout, setView, st,
+  svg, t, wbCopy, workbenchAvailable */
+/* exported closeNav, envIssues, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset */
 
 // ---------- the rail ----------
 // The views, grouped by what a person is doing: running an evaluation, reading its results, checking the instruments
@@ -76,7 +77,23 @@ function renderRail(vs) {
     const v = b.getAttribute("data-view");
     if (v === current) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     b.querySelector(".label").textContent = t(VIEW_WORD[v]);
-    b.querySelector(".n").textContent = st.dataset && counts[v] != null ? String(counts[v]) : "";
+    b.querySelector(".n").textContent = st.dataset && counts[v] != null ? railCount(counts[v]) : "";
+  }
+  railTips();
+}
+// A count of five digits or more is written short (12K, 1.23万) so the 216 px rail keeps each name on one line; the
+// exact number is on the view itself.
+function railCount(n) {
+  if (n < 10000) return String(n);
+  try { return new Intl.NumberFormat(st.lang === "zh" ? "zh-CN" : "en", st.lang === "zh" ? { notation: "compact", maximumSignificantDigits: 3 } : { notation: "compact", maximumFractionDigits: 0 }).format(n); } catch { return String(n); }
+}
+// Folded, the rail shows marks alone: each names its view on hover and focus (its name stays for screen readers). Full,
+// the names are on screen, so no hover repeats them.
+function railTips() {
+  const folded = document.documentElement.getAttribute("data-rail") === "compact";
+  for (const b of document.querySelectorAll("#rail .rail-item, #rail .rail-tool")) {
+    const word = b.querySelector(".label, .word");
+    if (folded && word) b.setAttribute("data-tip", word.textContent); else b.removeAttribute("data-tip");
   }
 }
 // A view chosen in the rail. The open view again: back to its top.
@@ -93,20 +110,16 @@ function renderFold() {
   const folded = document.documentElement.getAttribute("data-rail") === "compact", b = $("rail-fold");
   b.querySelector(".word").textContent = t(folded ? "railUnfold" : "railFold");
   b.setAttribute("aria-expanded", folded ? "false" : "true");
-  if (folded) b.setAttribute("data-tip", t("railUnfold")); else b.removeAttribute("data-tip");
+  $("settings-open").querySelector(".word").textContent = t("settings");
+  railTips();
 }
-// Where the page runs, and the version of the checkout behind it when the page can know it (the helper says so; a file
-// page cannot, and says that rather than guess).
+// The rail's foot holds Settings and folding. The environment the page runs in is in Settings; what stops work (the
+// helper lost, a Core this page cannot use) also marks Settings, the page bar and the workbench.
 function renderRailFoot() {
-  const box = clear($("rail-mode")), w = st.wb, h = w && w.helper && w.helper.hello;
-  let mode, version = null, about;
-  if (WB_TOKEN) {
-    mode = t(h ? "railModeHelper" : "railModeHelperWaiting");
-    if (h) version = [h.version ? "tutorbench " + h.version : null, h.commit ? h.commit.slice(0, 7) : null].filter(Boolean).join(" · ") || t("railVersionNone");
-    about = h && h.commit ? t("wbVersionTip") + "\n" + h.commit : t("wbModeHelperTip");
-  } else if (DEMO) { mode = t("railModeDemo"); about = t("railVersionDemoTip"); }
-  else { mode = t("railModeFile"); version = t("railVersionFile"); about = t("railVersionFileTip"); }
-  box.append(hint(el("span", { text: mode }), about), version ? el("span", { class: WB_TOKEN ? "ver mono" : "ver", text: version }) : null);
+  const issues = envIssues();
+  $("settings-dot").hidden = !issues.length;
+  $("settings-open").setAttribute("aria-label", t("settings") + (issues.length ? " · " + issues.join(" · ") : ""));
+  if (!$("settings").hidden) renderSettings();
 }
 
 // ---------- the page bar ----------
@@ -135,8 +148,12 @@ function renderStatus() {
     kind = st.source.kind === "sample" ? "sample" : "folder";
     text = kind === "sample" ? t("sourceSample", vars) : folderLine(d, vars);
   }
-  box.append(el("span", { class: "st-src " + kind, "data-tip": text }, el("span", { text })));
-  // Most serious first: on a narrow bar the source line gives way first, then the last chip.
+  // The words are on screen; a hover gives them in full only when the bar has cut them (see fitStatus).
+  box.append(el("span", { class: "st-src " + kind }, el("span", { text })));
+  // Most serious first: what stops work (the helper, Core), then reading problems. On a narrow bar the source line
+  // gives way first, then the less serious chips.
+  const env = envIssues();
+  if (env.length) box.append(el("button", { type: "button", class: "st-chip trouble env", "data-tip": env.join("\n"), onclick: () => openSettings() }, t("statusEnv")));
   const kinds = d ? new Set(d.warnings.map(w => w.code)).size : 0;
   if (kinds) box.append(el("button", { type: "button", class: "st-chip trouble", "data-tip": t("statusProblemsTip"), onclick: goWarnings }, t(kinds === 1 ? "statusProblem1" : "statusProblems", { n: kinds })));
   if (st.pendingHash) box.append(el("span", { class: "st-chip", "data-tip": t("linkWaiting"), tabindex: "0" }, t("statusLink")));
@@ -148,8 +165,13 @@ function renderStatus() {
 // while unseen); what they say is also at the top of the view. The most serious chip always stays.
 function fitStatus() {
   const box = $("source"), src = box.querySelector(".st-src"), chips = [...box.querySelectorAll(".st-chip")];
+  if (!src) return;
   for (const c of chips) c.hidden = false;
-  for (let i = chips.length - 1; i > 0 && (box.scrollWidth > box.clientWidth + 1 || src.clientWidth < 96); i--) chips[i].hidden = true;
+  const quiet = chips.filter(c => !c.classList.contains("trouble"));
+  for (let i = quiet.length - 1; i >= 0 && (box.scrollWidth > box.clientWidth + 1 || src.clientWidth < 96); i--) quiet[i].hidden = true;
+  // Cut short, the source line keeps its full words as a hover; whole, it needs none.
+  const words = src.firstChild;
+  if (words && words.scrollWidth > words.clientWidth + 1) src.setAttribute("data-tip", words.textContent); else src.removeAttribute("data-tip");
 }
 if (window.ResizeObserver) new window.ResizeObserver(() => fitStatus()).observe($("source"));
 function goWarnings() {
@@ -211,11 +233,13 @@ function renderShell(y) {
   const notes = $("notes");
   notes.hidden = ![...notes.children].some(c => !c.hidden);
   onScrollNow();
+  secRebuild();
 }
 function onScrollNow() {
   const y = window.scrollY;
   $("bar").classList.toggle("scrolled", y > 0);
   $("totop").classList.toggle("on", y > window.innerHeight * 1.2);
+  secOnScroll(y);
 }
 let scrollFrame = 0;
 window.addEventListener("scroll", () => {
@@ -266,9 +290,239 @@ function syncRail() {
   if (mode !== "drawer") closeNav(true);
   document.documentElement.setAttribute("data-rail", mode);
   renderFold();
+  if (!$("settings").hidden) renderSettings();
 }
-for (const q of ["(max-width: 719px)", "(max-width: 1023px)", "(max-width: 1279px)"]) {
+for (const q of RAIL_QUERIES) {
   try { window.matchMedia(q).addEventListener("change", syncRail); } catch { /* an old browser: the first form stays */ }
+}
+
+// The person folds or unfolds the rail (the button, or Settings); the choice is kept in this browser.
+function setRailForm(next) {
+  try { localStorage.setItem(RAIL_KEY, next); } catch { /* storage unavailable: it holds for this page only */ }
+  document.documentElement.setAttribute("data-rail", next);
+  renderFold();
+  // Plates that place their marks by measured width follow the new width.
+  relayout();
+  if (!$("settings").hidden) renderSettings();
+}
+
+// ---------- the page's contents, at the right edge (OBS-002 B-1R) ----------
+// One dash per plate of the open view, built from the plates' own numbers and headings: never one per case or per
+// conversation. Which plate is being read comes from an IntersectionObserver watching a one-pixel line just under the
+// page bar, so scrolling costs nothing here: no scroll handler reads the page. A click goes to the plate: a glide for a
+// short way (unless motion is reduced), a jump for a long one, so a 13,000 px page is never animated across.
+const SEC = { list: [], key: "", current: -1, band: [], atBottom: false, io: null, end: null, pin: null, frame: 0 };
+const SEC_MIN = 2;
+function secPlates() {
+  return [...document.querySelectorAll("#plates section.sec")].filter(n => !n.closest("[hidden]") && n.getClientRects().length && n.querySelector("h2"));
+}
+function secLabel(n) {
+  const no = n.querySelector(".plate-head .plate-no, .sec-head .plate-no"), h = n.querySelector("h2");
+  return { no: no ? no.textContent.trim() : "", name: h ? h.textContent.replace(/\s+/gu, " ").trim() : "" };
+}
+function secRebuild() {
+  const nav = $("secnav"), list = $("secnav-list");
+  const nodes = secPlates();
+  const labels = nodes.map(secLabel);
+  const tall = document.documentElement.scrollHeight > window.innerHeight * 1.5;
+  const key = JSON.stringify([labels, st.lang]);
+  const same = key === SEC.key && nodes.length === SEC.list.length && nodes.every((n, i) => SEC.list[i].node === n);
+  nav.setAttribute("aria-label", t("secNavLabel"));
+  if (nodes.length < SEC_MIN || !tall) {
+    nav.hidden = true;
+    if (SEC.io) SEC.io.disconnect();
+    SEC.list = []; SEC.key = ""; SEC.current = -1;
+    return;
+  }
+  nav.hidden = false;
+  if (same) return;
+  SEC.key = key;
+  SEC.list = nodes.map((node, i) => ({ node, ...labels[i] }));
+  SEC.band = nodes.map(() => false);
+  SEC.current = -1;
+  SEC.pin = null;
+  clear(list);
+  SEC.list.forEach((s, i) => {
+    const name = [s.no, s.name].filter(Boolean).join(" · ");
+    list.append(el("li", null, el("button", { type: "button", "data-sec": String(i), "aria-label": name, onclick: () => secGo(i), onkeydown: secKeys },
+      el("span", { class: "lab", "aria-hidden": "true" }, s.no ? el("span", { class: "no", text: s.no }) : null, el("span", { text: s.name })),
+      el("span", { class: "dash", "aria-hidden": "true" }))));
+  });
+  secObserve();
+}
+function secObserve() {
+  if (SEC.io) SEC.io.disconnect();
+  if (!SEC.list.length) return;
+  if (!window.IntersectionObserver) { secSet(0); return; }
+  const line = $("bar").offsetHeight + 24, below = Math.max(0, window.innerHeight - line - 1);
+  SEC.io = new window.IntersectionObserver(entries => {
+    for (const e of entries) {
+      if (e.target === SEC.end) SEC.atBottom = e.isIntersecting;
+      else { const i = SEC.list.findIndex(s => s.node === e.target); if (i >= 0) SEC.band[i] = e.isIntersecting; }
+    }
+    secPick();
+  }, { rootMargin: "-" + line + "px 0px -" + below + "px 0px", threshold: 0 });
+  for (const s of SEC.list) SEC.io.observe(s.node);
+  // The page's end: once it is in sight the last plate counts as open, even one too short to reach the line.
+  if (!SEC.end) { SEC.end = el("div", { class: "sec-end", "aria-hidden": "true" }); $("main").append(SEC.end); }
+  SEC.io.observe(SEC.end);
+}
+function secPick() {
+  if (SEC.pin) return;
+  const first = SEC.band.indexOf(true);
+  secSet(SEC.atBottom && window.scrollY > 0 ? SEC.list.length - 1 : first >= 0 ? first : SEC.current >= 0 && window.scrollY > 0 ? SEC.current : 0);
+}
+function secSet(i) {
+  if (i === SEC.current) return;
+  SEC.current = i;
+  for (const b of $("secnav-list").querySelectorAll("button")) {
+    if (Number(b.getAttribute("data-sec")) === i) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+  }
+}
+// A plate chosen here stays marked while the page moves to it and while it rests there, even when the page ends before
+// that plate reaches the line; the person's own scrolling hands the mark back to the line.
+function secOnScroll(y) {
+  const p = SEC.pin;
+  if (!p) return;
+  if (Math.abs(y - p.y) <= 2) { p.reached = true; return; }
+  if (p.reached || window.performance.now() > p.until) { SEC.pin = null; secPick(); }
+}
+function secGo(i) {
+  const s = SEC.list[i];
+  if (!s) return;
+  const bar = $("bar").offsetHeight;
+  const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const y = Math.max(0, Math.min(max, Math.round(s.node.getBoundingClientRect().top + window.scrollY - bar)));
+  const far = Math.abs(y - window.scrollY) > window.innerHeight * 1.5;
+  SEC.pin = { y, until: window.performance.now() + (far ? 120 : 1200), reached: Math.abs(y - window.scrollY) <= 2 };
+  secSet(i);
+  window.scrollTo({ top: y, behavior: far || !smooth() ? "auto" : "smooth" });
+  // The plate takes the focus, so the keyboard and a screen reader carry on from there.
+  if (!s.node.hasAttribute("tabindex")) s.node.setAttribute("tabindex", "-1");
+  s.node.focus({ preventScroll: true });
+}
+// Up and down move between the dashes; Home and End go to the first and the last.
+function secKeys(e) {
+  const buttons = [...$("secnav-list").querySelectorAll("button")], i = buttons.indexOf(e.currentTarget);
+  const to = e.key === "ArrowDown" ? i + 1 : e.key === "ArrowUp" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? buttons.length - 1 : null;
+  if (to === null || !buttons[to]) return;
+  e.preventDefault();
+  buttons[to].focus();
+}
+// Plates the views redraw by themselves (the workbench follows a run) are picked up here; other changes go through
+// render() and renderShell. The window's size moves the line under the bar.
+if (window.MutationObserver) {
+  new window.MutationObserver(records => {
+    if (SEC.frame) return;
+    const plateMoved = records.some(r => [...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 1 && (n.matches("section.sec") || !!n.querySelector("section.sec"))));
+    if (plateMoved) SEC.frame = window.requestAnimationFrame(() => { SEC.frame = 0; secRebuild(); });
+  }).observe($("plates"), { childList: true, subtree: true });
+}
+let secResize = 0;
+window.addEventListener("resize", () => { clearTimeout(secResize); secResize = setTimeout(() => { SEC.key = ""; secRebuild(); }, 150); });
+// Plates that grow or shrink without being swapped (fonts arriving, a fold opened, a table filled) can make the page
+// tall enough for the dashes, or too short for them; a bar of another height moves the line. Sizes only: never scroll.
+if (window.ResizeObserver) {
+  new window.ResizeObserver(() => {
+    if (!SEC.frame) SEC.frame = window.requestAnimationFrame(() => { SEC.frame = 0; secRebuild(); });
+  }).observe($("plates"));
+  let barH = 0;
+  new window.ResizeObserver(() => { const h = $("bar").offsetHeight; if (h !== barH) { barH = h; SEC.key = ""; secRebuild(); } }).observe($("bar"));
+}
+
+// ---------- Settings (OBS-002 B-1R) ----------
+// Quiet when all is well, loud when something stops work. The environment lives here; what would stop a run (the
+// helper lost, a Core without the plan or progress contract) also marks the Settings entry, the page bar and the top of
+// the workbench, so it is never only in here.
+function envFacts() {
+  const w = st.wb, helper = w && w.helper, h = helper && helper.hello;
+  const mode = WB_TOKEN ? (h ? "helper" : "helperWaiting") : DEMO ? "demo" : "file";
+  const core = h ? [["cli", h.cli], ["plan", h.plan], ["progress", h.progress]] : null;
+  return { mode, h, error: helper ? helper.error : null, core };
+}
+function envIssues() {
+  const f = envFacts(), out = [];
+  if (f.error) out.push(t("envHelperLost", { c: code(f.error) }));
+  const missing = f.core ? f.core.filter(([, ok]) => !ok).map(([k]) => t("envCoreNo_" + k)) : [];
+  if (missing.length) out.push(t("envCoreIssue", { m: missing.join(st.lang === "zh" ? "、" : ", ") }));
+  return out;
+}
+let settingsReturn = null;
+const settingsCopy = { root: false };
+function openSettings() {
+  if (!$("settings").hidden) return;
+  settingsReturn = document.activeElement;
+  if (navIsOpen()) closeNav(true);
+  $("settings").hidden = false;
+  for (const id of ["app", "skip", "totop", "secnav"]) $(id).inert = true;
+  renderSettings();
+  $("settings-close").focus();
+}
+function closeSettings() {
+  if ($("settings").hidden) return;
+  $("settings").hidden = true;
+  for (const id of ["app", "skip", "totop", "secnav"]) $(id).inert = false;
+  const back = settingsReturn && document.contains(settingsReturn) && settingsReturn !== document.body ? settingsReturn : $("settings-open");
+  settingsReturn = null;
+  back.focus({ preventScroll: true });
+}
+function renderSettings() {
+  const body = $("settings-body"), f = envFacts(), h = f.h;
+  const focused = document.activeElement && body.contains(document.activeElement) ? document.activeElement.getAttribute("data-k") : null;
+  clear(body);
+  $("settings-title").textContent = t("settings");
+  $("settings-close").setAttribute("aria-label", t("settingsClose"));
+  const seg = (name, label, options, value, onPick) => el("div", { class: "set-row" }, el("span", { class: "k", id: "set-" + name, text: label }),
+    el("div", { class: "v" }, el("div", { class: "set-seg", role: "radiogroup", "aria-labelledby": "set-" + name },
+      ...options.map(([v, text, disabled]) => el("label", { class: (v === value ? "on" : "") + (disabled ? " off" : "") },
+        el("input", { type: "radio", name: "set-" + name, value: v, checked: v === value, disabled: !!disabled, "data-k": name + ":" + v, onchange: () => onPick(v) }), text)))));
+  const form = document.documentElement.getAttribute("data-rail"), fixed = form === "drawer" || window.matchMedia(RAIL_QUERIES[1]).matches;
+  const shown = el("section", { class: "set-group" }, el("h3", { text: t("settingsShow") }),
+    seg("lang", t("settingsLang"), [["zh", "中文"], ["en", "English"]], st.lang, v => { if (v !== st.lang) $("lang-toggle").click(); }),
+    seg("rail", t("settingsRail"), [["full", t("settingsRailFull"), fixed], ["compact", t("settingsRailCompact"), fixed]], form === "full" ? "full" : "compact", v => setRailForm(v)),
+    fixed ? el("p", { class: "set-note", text: t("settingsRailFixed") }) : null);
+  const row = (k, v, cls, tip) => el("div", { class: "set-row" }, el("span", { class: "k", text: k }),
+    el("span", { class: "v" + (cls ? " " + cls : "") }, tip ? el("span", { class: "hint", "data-tip": tip, tabindex: "0", text: v }) : v));
+  const helperText = !WB_TOKEN ? t(f.mode === "demo" ? "envHelperNoneDemo" : "envHelperNoneFile") : f.error ? t("envHelperLost", { c: code(f.error) }) : h ? t("envHelperOn", { a: location.host }) : t("envHelperWaiting");
+  const coreText = f.core ? f.core.map(([k, ok]) => k + (ok ? " ✓" : " ✗")).join(" · ") : "";
+  const coreBad = f.core && f.core.some(([, ok]) => !ok);
+  // Without the helper the page cannot see the checkout: one line names what is missing instead of five rows saying so.
+  const facts = h ? [row(t("envVersion"), h.version || t("envUnknown"), "mono"), row(t("envCommit"), h.commit || t("railVersionNone"), "mono"),
+    row("Node.js", [h.node, h.platform].filter(Boolean).join(" · "), "mono"), row(t("envRoot"), h.root || t("envUnknown"), "mono"),
+    row(t("envCore"), coreText, coreBad ? "warn-v" : "mono")]
+    : [row(f.mode === "helperWaiting" ? t("envNaWaiting") : t("envNaShort"), [t("envVersion"), t("envCommit"), "Node.js", t("envRoot"), t("envCore")].join(" · "), "faint-v")];
+  const env = el("section", { class: "set-group" }, el("h3", { text: t("settingsEnv") }),
+    // what each way of opening may do, as the value's hover (the rule the helper keeps, or why the page is read-only)
+    row(t("envMode"), t({ helper: "railModeHelper", helperWaiting: "railModeHelperWaiting", file: "railModeFile", demo: "railModeDemo" }[f.mode]), null,
+      t({ helper: "wbModeHelperTip", helperWaiting: "wbModeHelperTip", file: "wbModeFileTip", demo: "wbModeDemoTip" }[f.mode])),
+    row(t("envHelper"), helperText, f.error ? "warn-v" : null), ...facts,
+    el("p", { class: "set-note", text: t(f.mode === "file" ? "railVersionFileTip" : f.mode === "demo" ? "railVersionDemoTip" : "wbVersionTip") }));
+  const pre = el("pre", { class: "mono", id: "settings-diag" });
+  const update = () => { pre.textContent = diagText(settingsCopy.root); };
+  update();
+  const copyBtn = el("button", { type: "button", class: "btn-quiet", "data-k": "copy", onclick: e => wbCopy(e.currentTarget, diagText(settingsCopy.root)) }, t("settingsCopy"));
+  const diag = el("section", { class: "set-group set-copy" }, el("h3", { text: t("settingsDiag") }),
+    el("p", { class: "set-note", text: t("settingsDiagScope") }),
+    h && h.root ? el("label", { class: "row" }, el("input", { type: "checkbox", checked: settingsCopy.root, "data-k": "root", onchange: e => { settingsCopy.root = e.target.checked; update(); } }), t("settingsDiagRoot")) : null,
+    pre, el("div", { class: "row" }, copyBtn));
+  body.append(shown, env, diag);
+  if (focused) { const n = body.querySelector('[data-k="' + focused + '"]'); if (n) n.focus(); }
+}
+// What "Copy diagnostics" copies, shown in full above the button: versions, modes and sizes, never a key, a token, a
+// file's content or a folder's name. The checkout's path (which may hold a user name) only when ticked.
+function diagText(withRoot) {
+  const f = envFacts(), h = f.h, d = st.dataset;
+  const lines = ["Observatory diagnostics", "time: " + new Date().toISOString(), "mode: " + f.mode,
+    "helper: " + (!WB_TOKEN ? "none" : f.error ? "lost (" + f.error + ")" : h ? "connected" : "connecting"),
+    "tutorbench: " + (h ? h.version || "unknown" : "not visible"), "commit: " + (h ? h.commit || "unknown" : "not visible"),
+    "node: " + (h ? [h.node, h.platform].filter(Boolean).join(" ") : "not visible"),
+    "core: " + (f.core ? f.core.map(([k, ok]) => k + " " + (ok ? "ok" : "missing")).join(", ") : "not visible"),
+    "checkout: " + (h && h.root ? (withRoot ? h.root : "(not included)") : "not visible"),
+    "data: " + (!d ? "none" : (st.source.kind === "sample" ? "synthetic sample" : "folder") + ", " + d.runs.length + " runs, " + d.batches.length + " batches, " +
+      new Set(d.warnings.map(w => w.code)).size + " kinds of reading problem"),
+    "language: " + st.lang, "window: " + window.innerWidth + "x" + window.innerHeight + " @" + (window.devicePixelRatio || 1) + ", rail " + document.documentElement.getAttribute("data-rail"),
+    "browser: " + navigator.userAgent];
+  return lines.join("\n");
 }
 
 // ---------- wiring ----------
@@ -278,15 +532,26 @@ $("nav-scrim").addEventListener("click", () => closeNav());
 $("rail-fold").addEventListener("click", () => {
   const next = document.documentElement.getAttribute("data-rail") === "compact" ? "full" : "compact";
   try { localStorage.setItem(RAIL_KEY, next); } catch { /* storage unavailable: it holds for this page only */ }
-  document.documentElement.setAttribute("data-rail", next);
-  renderFold();
-  // Plates that place their marks by measured width follow the new width.
-  relayout();
+  setRailForm(next);
 });
 $("totop").addEventListener("click", toTop);
+$("settings-open").addEventListener("click", openSettings);
+$("settings-close").addEventListener("click", closeSettings);
+$("settings").addEventListener("click", e => { if (e.target === $("settings")) closeSettings(); });
 // The drawer's own ways in close it: the sample opens behind it, and a picked folder too.
 $("rail-sample").addEventListener("click", () => closeNav(true));
 $("pick-folder").addEventListener("change", () => closeNav(true));
 // The page's links are views (#overview, #runs?…), so the skip link moves the focus itself instead of changing the address.
 $("skip").addEventListener("click", e => { e.preventDefault(); $("main").focus(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && navIsOpen()) { e.preventDefault(); closeNav(); } });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!$("settings").hidden) { e.preventDefault(); closeSettings(); } else if (navIsOpen()) { e.preventDefault(); closeNav(); }
+});
+// Tab stays inside Settings while it is open.
+$("settings").addEventListener("keydown", e => {
+  if (e.key !== "Tab") return;
+  const f = [...$("settings").querySelectorAll("button, input:not([disabled]), [tabindex='0']")].filter(n => n.getClientRects().length);
+  if (!f.length) return;
+  if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+  else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+});

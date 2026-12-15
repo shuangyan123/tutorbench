@@ -3,8 +3,8 @@
 // index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, clear, code, el, fetch, fig, ident, pip, render, renderRailFoot, roman, st, t, whenShort */
-/* exported WB_TOKEN, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
+/* global $, clear, code, el, envIssues, fetch, fig, ident, openSettings, pip, render, renderRailFoot, renderStatus, roman, st, t, techDetails, whenShort */
+/* exported WB_TOKEN, readWorkbenchFile, renderWorkbench, wbCopy, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
 // Core plans and runs; this view only shows what Core wrote and hands Core the next command. Opened as a file it reads
@@ -57,8 +57,32 @@ async function workbenchConnect() {
     if (!w.setup.tape) w.setup.tape = pick(s.tapes, /^examples\/premium\/tape\.json$/u);
     if (w.setup.config) await wbLoadConfig(w.setup.config, false);
   } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
-  // The rail's foot names the checkout's version on every view; the workbench shows the rest.
-  if (st.view === "workbench") render(); else renderRailFoot();
+  // Settings holds the environment; a helper or Core that stops work is also flagged on every view.
+  if (st.view === "workbench") render(); else { renderRailFoot(); renderStatus(); }
+  wbHeartbeat();
+}
+// A helper closed while nothing runs is noticed too (OBS-002 B-1R): one light hello to 127.0.0.1 every 15 s while the
+// page is in sight, and at once when it comes back into sight. Only a change redraws anything; a helper back after
+// being lost before it was ever reached is connected properly.
+const WB_BEAT_MS = 15000;
+function wbHeartbeat() {
+  const w = wbState();
+  if (!w.helper || w.beat !== undefined) return;
+  const look = (hello, error) => JSON.stringify([error, hello && [hello.cli, hello.plan, hello.progress, hello.commit, hello.version]]);
+  const beat = async () => {
+    w.beat = null;
+    if (!document.hidden) {
+      const before = look(w.helper.hello, w.helper.error), neverReached = !w.helper.hello;
+      try { w.helper.hello = await wbApi("GET", "/api/hello"); w.helper.error = null; } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
+      if (look(w.helper.hello, w.helper.error) !== before) {
+        if (neverReached && w.helper.hello) { w.beat = setTimeout(beat, WB_BEAT_MS); workbenchConnect(); return; }
+        if (st.view === "workbench") wbAlert(); else { renderRailFoot(); renderStatus(); }
+      }
+    }
+    w.beat = setTimeout(beat, WB_BEAT_MS);
+  };
+  w.beat = setTimeout(beat, WB_BEAT_MS);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && w.beat) { clearTimeout(w.beat); w.beat = setTimeout(beat, 0); } });
 }
 async function wbLoadConfig(path, rerender = true) {
   const w = wbState();
@@ -222,7 +246,6 @@ function wbCmd(label, text, opts) {
     el("button", { type: "button", class: "btn-quiet wb-copy", onclick: e => wbCopy(e.currentTarget, text) }, t("wbCopy")));
 }
 const wbCode = c => el("span", { class: "wb-code", "data-tip": c.code + (c.stage ? wbDot + c.stage : "") }, code(c.code));
-const wbShort = (s, n) => (s ? (s.length > n ? s.slice(0, n) : s) : "—");
 const wbUsd = x => (x == null ? "—" : x === 0 ? "$0" : x < 0.01 ? "$" + x.toFixed(5) : x < 1 ? "$" + x.toFixed(4) : "$" + x.toFixed(2));
 function wbBusy(kind, fn) {
   const w = wbState();
@@ -240,7 +263,9 @@ function renderWorkbench() {
   clear(box);
   wbState();
   wbHoldRedraws(box);
-  box.append(wbIntro(), wbSetup(), el("div", { id: "wb-live", class: "wb-live" }));
+  // The view's name is in the rail and the page bar, and the environment in Settings: the plates start at once, after
+  // a line that appears only when something stops work (OBS-002 B-1R).
+  box.append(el("div", { id: "wb-alert", class: "wb-alert-box" }), wbSetup(), el("div", { id: "wb-live", class: "wb-live" }));
   renderWorkbenchLive();
 }
 function renderWorkbenchLive() {
@@ -249,23 +274,20 @@ function renderWorkbenchLive() {
   const entry = wbCurrent(), plan = entry ? entry.plan : null;
   wbFollow(plan);
   clear(live).append(wbPlanPlate(entry), wbMoneyPlate(plan), wbProgressPlate(plan));
+  wbAlert();
 }
-function wbIntro() {
-  const w = wbState(), h = w.helper && w.helper.hello;
-  const sec = el("section", { class: "sec wb-intro", "aria-labelledby": "wb-title" });
-  const mode = w.helper ? (h ? t("wbModeHelper") : t("wbModeHelperWaiting")) : t(DEMO ? "wbModeDemo" : "wbModeFile");
-  sec.append(el("header", { class: "plate-head" }, el("div", { class: "title" }, el("h2", { id: "wb-title", text: t("wbTitle") }))));
-  const core = h ? [h.cli ? null : t("wbNoCli"), h.plan ? null : t("wbNoPlan"), h.progress ? null : t("wbNoProgress")].filter(Boolean) : [];
-  sec.append(ident([
-    [t("wbMode"), mode, "strong", w.helper ? t("wbModeHelperTip") : t(DEMO ? "wbModeDemoTip" : "wbModeFileTip")],
-    h ? [t("wbCheckout"), h.root, "mono"] : null,
-    h ? [t("wbVersion"), h.commit ? h.commit.slice(0, 7) + (h.version ? " · tutorbench " + h.version : "") : t("wbVersionNone"), "mono", t("wbVersionTip") + (h.commit ? "\n" + h.commit : "")] : null,
-    h ? [t("wbCore"), core.length ? core.join(wbDot) : t("wbCoreOk"), core.length ? "warn-v" : null] : null,
-    h ? ["Node", h.node, "mono"] : null,
-    w.helper && w.helper.error ? [t("wbHelperErr"), code(w.helper.error), "warn-v"] : null]));
-  return sec;
+// What stops work here (the helper lost, a Core without the plan or progress contract), above the plates, with the way
+// to the details. Quiet otherwise. The page bar and the Settings entry say it too, on every view.
+function wbAlert() {
+  const box = $("wb-alert");
+  if (!box) return;
+  const issues = envIssues();
+  clear(box);
+  if (issues.length) box.append(el("div", { class: "wb-alert", role: "status" }, el("strong", { text: t("wbAlertTitle") }), el("span", { text: issues.join(" · ") }),
+    el("button", { type: "button", class: "btn-quiet", onclick: () => openSettings() }, t("settings"))));
+  renderRailFoot();
+  renderStatus();
 }
-
 // ---------- Plate I: setup ----------
 function wbSetup() {
   const w = wbState(), s = w.setup;
@@ -323,8 +345,8 @@ function wbVariables(base) {
       el("input", { type: "checkbox", checked: chosen.includes(m.id), onchange: ev => { const cur = e.tutors ?? allIds, next = ev.target.checked ? allIds.filter(x => cur.includes(x) || x === m.id) : cur.filter(x => x !== m.id); onEdit("tutors", JSON.stringify(next) === JSON.stringify(allIds) ? undefined : next); } }),
       el("span", { class: "mono", text: m.id }), el("span", { class: "faint small", text: [m.label, m.provider + "/" + m.model].filter(Boolean).join(wbDot) }))))));
   box.append(ident([[t("wbStudent"), c.student ? c.student.id + wbDot + c.student.model : "—", "mono"],
-    [t("wbJudges"), c.judges.map(j => j.id).join(", ") + (c.alternates.length ? " + " + c.alternates.map(j => j.id).join(", ") : ""), "mono"],
-    [t("wbPrices"), c.prices, "mono"], [t("wbKind"), c.kind, "mono"]]));
+    [t("wbJudges"), c.judges.map(j => j.id).join(", ") + (c.alternates.length ? " + " + c.alternates.map(j => j.id).join(", ") : ""), "mono"]]),
+    techDetails("wb-setup", ident([[t("wbPrices"), c.prices, "mono"], [t("wbKind"), c.kind, "mono"]])));
   return box;
 }
 // What the form changed, the config that will be planned, and the plan command: refreshed in place while typing.
@@ -422,24 +444,27 @@ function wbPlanPlate(entry) {
   }
   const verified = entry.source === "helper" ? (entry.coreVerified ? t("wbVerifiedCore") : t("wbVerifiedNo")) : t("wbVerifiedPage");
   const cards = plan.cards.map(c => c.id + "@" + c.version).join(", ");
-  sec.append(ident([
-    [t("wbTarget"), t("wbTarget_" + plan.target)],
-    [t("wbModeOf"), t("wbMode_" + plan.mode), plan.mode === "hybrid_calibration" ? "warn-v" : null],
-    [t("wbKind"), plan.kind || "—", "mono"],
-    [t("wbCards"), cards || "—", "mono"],
-    [t("wbLanguages"), plan.languages.join(", ") || "—", "mono"],
-    [t("wbRepeats"), plan.repeats == null ? "—" : String(plan.repeats)],
-    [t("wbConfigSha"), wbShort(plan.configSha256 && plan.configSha256.replace(/^sha256:/u, ""), 12), "mono", plan.configSha256],
-    [t("wbCommit"), wbShort(plan.generatedBy.gitCommit, 10), "mono", plan.generatedBy.gitCommit],
-    [t("wbLedger"), t("wbLedger_" + plan.ledger.status) + (plan.ledger.batchStatus ? wbDot + plan.ledger.batchStatus : ""), null, plan.ledger.snapshotIdentity],
-    [t("wbChecked"), verified, null, t("wbCheckedTip")],
-    [t("wbFile"), entry.path, "mono"]]));
   const n = plan.counts;
+  // First what the plan is and whether it can run (OBS-002 B-1R, progressive disclosure): its state and size, then what
+  // it evaluates and how it runs. Engineering identifiers fold into the technical details at the end of the plate.
+  // What can stop or limit a run never folds: a refused check, an unreadable ledger, blockers, warnings and unchecked
+  // conditions, the plan being out of date.
   sec.append(el("div", { class: "rates inst-rates" },
     fig(t("wbPlanStatus"), [wbStatusPip(plan.status), " " + t("wbStatus_" + plan.status)], null, { cls: "word wb-st-" + plan.status, tip: t("wbStatusTip_" + plan.status) }),
     fig(t("wbPositions"), String(n.jobs), t("wbCountsLine", { n: n.new, c: n.complete, r: n.restart, u: n.unknown }), { tip: t("wbPositionsTip") }),
     fig(t("wbBlockers"), String(plan.blockers.length), plan.blockers.length ? null : t("wbNone"), { cls: plan.blockers.length ? "over" : null }),
     fig(t("wbUnchecked"), String(plan.unchecked.length), plan.warnings.length ? t("wbWarningsN", { n: plan.warnings.length }) : null, { tip: t("wbUncheckedTip") })));
+  const ledgerText = t("wbLedger_" + plan.ledger.status) + (plan.ledger.batchStatus ? wbDot + plan.ledger.batchStatus : "");
+  const ledgerOff = plan.ledger.status === "unavailable";
+  const refused = entry.source === "helper" && !entry.coreVerified;
+  sec.append(el("div", { class: "wb-essentials" }, ident([
+    [t("wbTarget"), t("wbTarget_" + plan.target)],
+    [t("wbModeOf"), t("wbMode_" + plan.mode), plan.mode === "hybrid_calibration" ? "warn-v" : null],
+    [t("wbCards"), cards || "—", "mono"],
+    [t("wbLanguages"), plan.languages.join(", ") || "—", "mono"],
+    [t("wbRepeats"), plan.repeats == null ? "—" : String(plan.repeats)],
+    [t("wbChecked"), verified, refused ? "warn-v" : null, t("wbCheckedTip")],
+    ledgerOff ? [t("wbLedger"), ledgerText, "warn-v", plan.ledger.snapshotIdentity] : null])));
   // A plan is a snapshot: once the run has moved past it, say so, so its states and spend are not read as current.
   const st0 = wbStream(plan), done = st0 && st0.state && st0.state.latest ? st0.state.latest : null;
   if (done && done.jobsDone > n.complete) {
@@ -454,7 +479,13 @@ function wbPlanPlate(entry) {
   if (plan.jobs.length) sec.append(wbMatrix(plan));
   const cmd = WB.runCommand(plan);
   sec.append(el("div", { class: "wb-cmds" },
-    wbCmd(t("wbRunCmd"), cmd.powershell, { tip: t("wbRunCmdTip"), none: plan.command.executionRequiresAuthorization ? t("wbRunAuth") : plan.status === "blocked" ? t("wbRunBlocked") : t("wbArgvOnly") }),
+    wbCmd(t("wbRunCmd"), cmd.powershell, { tip: t("wbRunCmdTip"), none: plan.command.executionRequiresAuthorization ? t("wbRunAuth") : plan.status === "blocked" ? t("wbRunBlocked") : t("wbArgvOnly") })));
+  sec.append(techDetails("wb-plan", ident([
+    [t("wbKind"), plan.kind || "—", "mono"],
+    [t("wbConfigSha"), plan.configSha256 || "—", "mono"],
+    [t("wbCommit"), plan.generatedBy.gitCommit || "—", "mono"],
+    ledgerOff ? null : [t("wbLedger"), ledgerText, null, plan.ledger.snapshotIdentity],
+    [t("wbFile"), entry.path, "mono"]]),
     cmd.powershell || plan.status === "blocked" ? null : wbCmd("argv", JSON.stringify(cmd.argv))));
   return sec;
 }
