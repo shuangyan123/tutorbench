@@ -154,7 +154,8 @@ function catTable(list, c, narrowed, total) {
 function catRow(e) {
   const src = sourceWord(e), status = statusWord(e), purpose = purposeWord(e);
   const faint = () => el("span", { class: "faint", text: "—" });
-  const planned = e.scale.planned != null && e.scale.planned !== e.scale.n ? el("span", { class: "dt-of", text: " / " + fmtInt(e.scale.planned) }) : null;
+  // The space stays outside the unbreakable "/ planned", so a narrow column can put it on a second line.
+  const planned = e.scale.planned != null && e.scale.planned !== e.scale.n ? [" ", el("span", { class: "dt-of", text: "/ " + fmtInt(e.scale.planned) })] : null;
   const tbody = el("tbody", { class: "dt-group cat-row", "data-id": e.id });
   tbody.append(el("tr", null,
     // On a narrow paper the system column gives way and the system's name sits over the identifier instead.

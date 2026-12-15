@@ -1627,6 +1627,9 @@ table.cat-table .cat-src, table.cat-table .dt-status { white-space: normal; min-
 table.cat-table .dt-id > .mono, .cat-open > .mono { max-width: 34ch; }
 .cat-dates { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; max-width: 100%; }
 .cat-dates input { min-width: 0; max-width: 100%; }
+/* Wide paper: a purpose stays on one line. These come before the narrow-paper rules below, which must win. */
+table.cat-table .cat-purp { white-space: nowrap; }
+table.cat-table .cat-purp .tag { padding-block: 0; }
 /* A narrower paper (1280 px screens, half screens): the words of every column may take two lines and the cells come
    closer, so all eight columns stay in view without a sideways scroll. */
 .cat-wrap { container-type: inline-size; }
@@ -1644,8 +1647,6 @@ table.cat-table .dt-id > .mono, .cat-open > .mono { max-width: 34ch; }
   table.cat-table .cat-sys { display: none; }
   table.cat-table .cat-sys-k { display: block; }
 }
-table.cat-table .cat-purp { white-space: nowrap; }
-table.cat-table .cat-purp .tag { padding-block: 0; }
 table.cat-table .cat-n { color: var(--ink-2); }
 .cat-elig { color: var(--ink-2); }
 .cat-elig.elig-synthetic, .cat-elig.elig-unknown { color: var(--ink-3); }
