@@ -41,7 +41,9 @@ function purposeWord(e) {
   const base = p.kind === "calibration-probe" ? t("purp_probe") : t("cls_" + p.cls);
   // A probe or calibration batch names its gate or phase; a diagnostic one is already said by its class.
   const gate = p.cls !== "diagnostic" && (p.phase || p.gate) ? p.phase || (p.gate ? t("gateWord", { g: p.gate }) : null) : null;
-  return [base, gate].filter(Boolean).join(" · ");
+  // A diagnostic mark stands even where the files disagree on the kind; the disagreement is still said.
+  const split = p.kinds && p.kinds.length > 1 ? t("purp_conflict", { k: p.kinds.join(" / ") }) : null;
+  return [base, gate, split].filter(Boolean).join(" · ");
 }
 function sourceWord(e) {
   const data = e.source.data === "sample" ? t("srcKindSample") : e.source.data ? t("srcKindFolder") : null;

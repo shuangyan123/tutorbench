@@ -320,3 +320,62 @@ test("R03: the same calibration series and prior batches are relations, not a ca
   assert.equal(D.calibrationLink(full.byId.get("premium/synthetic-calibration-16")).state, "self", "a calibration batch is its own");
   assert.equal(D.calibrationLink(full.byId.get("premium/synthetic-probes-g2-14")).state, "self", "a probe batch in a series is still itself, not linked");
 });
+
+// ---------- founder's pre-merge boundaries (after R01–R03) ----------
+test("B1: one run id in two records that name different batches is a problem of both batches", () => {
+  const copy = v => JSON.parse(JSON.stringify(v));
+  const base = S.batches.find(b => b.batchId === "synthetic-pilot-01");
+  const src = S.records.find(r => r.batchId === "synthetic-pilot-01");
+  const first = Object.assign(copy(src), { batchId: "fx-a", runId: "fx-dup-1" }), second = Object.assign(copy(src), { batchId: "fx-b", runId: "fx-dup-1" });
+  for (const order of [[first, second], [second, first]]) {
+    const ds = M.buildDataset({ records: order, batches: [Object.assign(copy(base), { batchId: "fx-a" }), Object.assign(copy(base), { batchId: "fx-b" })],
+      reports: [], expectations: [], reviews: [], gates: [], probeSets: [] });
+    const w = ds.warnings.filter(x => x.code === "duplicate_run_differs");
+    assert.equal(w.length, 1, "named once");
+    assert.deepEqual([...w[0].about.batchIds].sort(), ["fx-a", "fx-b"], "both batches the copies name");
+    const c = D.catalogue({ dataset: ds, M, inst: null, sourceKind: "folder", plans: [], streams: [] });
+    for (const id of ["fx-a", "fx-b"]) {
+      const of = D.warningsFor(c.byId.get("premium/" + id), ds.warnings, ds.runs.filter(r => r.batchId === id));
+      assert.ok(of.own.some(x => x.code === "duplicate_run_differs"), id + " hears of it, whichever copy was read first");
+    }
+  }
+});
+
+test("B2: a report's batch kind never settles batch and record kinds that disagree; an explicit diagnostic mark still holds", () => {
+  const copy = v => JSON.parse(JSON.stringify(v));
+  const base = S.batches.find(b => b.batchId === "synthetic-pilot-01");
+  const src = S.records.find(r => r.batchId === "synthetic-pilot-01");
+  const rep = S.reports.find(r => r.batchId === "synthetic-calibration-16");
+  const build = (batchOver, recordKind, reportOver) => {
+    const id = "fx-kind";
+    const ds = M.buildDataset({ records: recordKind === undefined ? [] : [Object.assign(copy(src), { batchId: id, runId: "fx-k-1", batchKind: recordKind })],
+      batches: [Object.assign(copy(base), { batchId: id }, batchOver)], reports: reportOver ? [Object.assign(copy(rep), { batchId: id }, reportOver)] : [],
+      expectations: [], reviews: [], gates: [], probeSets: [] });
+    return D.catalogue({ dataset: ds, M, inst: null, sourceKind: "folder", plans: [], streams: [] }).byId.get("premium/" + id);
+  };
+  // Batch and records disagree: a report that names one side does not pick it.
+  let e = build({ kind: "evaluation" }, "calibration", { batchKind: "calibration", diagnostic: false, verdict: "PASS" });
+  assert.deepEqual([e.purpose.cls, e.purpose.unknown], ["unknown", "conflict"]);
+  assert.deepEqual([...e.purpose.kinds].sort(), ["calibration", "evaluation"]);
+  // Batch and records agree, the report says otherwise: the files disagree.
+  e = build({ kind: "evaluation" }, "evaluation", { batchKind: "calibration", diagnostic: false, verdict: "PASS" });
+  assert.deepEqual([e.purpose.cls, e.purpose.unknown], ["unknown", "conflict"]);
+  // All agree: the kind stands; a report that names no kind changes nothing.
+  assert.equal(build({ kind: "calibration" }, "calibration", { batchKind: "calibration", diagnostic: false, verdict: "PASS" }).purpose.cls, "calibration");
+  assert.equal(build({ kind: "evaluation" }, "evaluation", null).purpose.cls, "evaluation");
+  // Only the report states a kind (no kind on the batch file, no records): that is a statement, and it is used.
+  assert.equal(build({ kind: undefined }, undefined, { batchKind: "calibration", diagnostic: false, verdict: "PASS" }).purpose.cls, "calibration");
+  // An explicit diagnostic mark, on the batch file or in the report, still makes it diagnostic, kinds disagreeing or not;
+  // the disagreement is kept with it.
+  e = build({ kind: "evaluation", gate: "diagnostic" }, "calibration", null);
+  assert.equal(e.purpose.cls, "diagnostic");
+  assert.equal(e.eligibility.value, "excluded");
+  assert.deepEqual([...e.purpose.kinds].sort(), ["calibration", "evaluation"]);
+  assert.equal(build({ kind: "evaluation" }, "calibration", { batchKind: "calibration-probe", diagnostic: true, verdict: "DIAGNOSTIC" }).purpose.cls, "diagnostic");
+  // The shared reader: a report never overrides a batch that states another kind.
+  assert.equal(M.batchClass({ batchId: "x", kind: "evaluation" }, { batchKind: "calibration" }), "unknown");
+  assert.equal(M.batchClass({ batchId: "x" }, { batchKind: "calibration" }), "calibration");
+  assert.equal(M.batchClass({ batchId: "x", kind: "calibration" }, { batchKind: "calibration" }), "calibration");
+  assert.equal(M.batchClass({ batchId: "x", kind: "evaluation", gate: "diagnostic" }, { batchKind: "calibration" }), "diagnostic");
+  assert.equal(M.batchClass({ batchId: "x", kind: "evaluation" }, { batchKind: "calibration", diagnostic: true }), "diagnostic");
+});

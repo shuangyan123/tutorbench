@@ -60,11 +60,13 @@
       const stream = streams.get(batchId) || null;
       const plan = plans.filter(p => p.plan && p.plan.batchId === batchId).slice(-1)[0] || null;
       // What the batch is for, only as its files state it (GPT review of B-2, R01): the kinds the batch file, the
-      // records and the plan write. None written, one no reader knows, or two that disagree leave the purpose unknown;
-      // a diagnostic gate the batch file or report states still counts. Never a tutor evaluation by default.
-      const kinds = uniq([b && b.kind, ...runs.map(r => r.batchKind), plan && plan.plan.kind].filter(x => typeof x === "string"));
+      // records, the plan and the checker's report write. None written, one no reader knows, or two that disagree leave
+      // the purpose unknown; no one file, the report included, settles a disagreement. An explicit diagnostic mark (the
+      // batch file's gate or the report's) still makes it diagnostic, with the disagreement kept. Never a tutor
+      // evaluation by default.
+      const kinds = uniq([b && b.kind, ...runs.map(r => r.batchKind), plan && plan.plan.kind, report && report.batchKind].filter(x => typeof x === "string"));
       const kind = kinds.length === 1 ? kinds[0] : null;
-      const cls = M.batchClass({ ...(b || { batchId }), kind }, report);
+      const cls = M.batchClass(b || { batchId }, report) === "diagnostic" ? "diagnostic" : M.batchClass({ batchId, kind }, null);
       const unknown = cls !== "unknown" ? null : kinds.length > 1 ? "conflict" : kind ? "unrecognized" : "unstated";
       const h = M.batchHistory(b);
       const sup = dataset.supersededBy || {};
@@ -95,7 +97,8 @@
         id: "premium/" + batchId, system: "premium", title: batchId, batchId, path: null,
         purpose: { kind, kinds, cls, unknown, gate: (b && b.gate) || null, phase: (b && b.phase) || null, text: (b && typeof b.purpose === "string" && b.purpose) || null,
           // Where it was read: the first file that writes a kind or a gate; none when no file does.
-          from: b && (b.kind || b.gate) ? "batch" : runs.some(r => typeof r.batchKind === "string") ? (b ? "file" : "records") : plan && plan.plan.kind ? "plan" : null },
+          from: b && (b.kind || b.gate) ? "batch" : runs.some(r => typeof r.batchKind === "string") ? (b ? "file" : "records") : plan && plan.plan.kind ? "plan"
+            : report && (report.batchKind || cls === "diagnostic") ? "file" : null },
         source: { data: opts.sourceKind || null, mode: (b && b.mode) || (plan && plan.plan.mode) || null, modeFrom: b && b.mode ? "batch" : plan && plan.plan.mode ? "plan" : null, tape: !!(b && b.tapeHash) },
         status: { value: status.value, stopped: !!status.value && !STOPPED_OK.includes(status.value), earlier: h.earlierStop, from: status.from },
         eligibility: premiumEligibility(opts.sourceKind, cls),

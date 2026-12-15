@@ -97,7 +97,8 @@
         return;
       }
       if (runs.has(r.runId)) {
-        if (JSON.stringify(runs.get(r.runId)) !== JSON.stringify(r)) warn("duplicate_run_differs", r.runId, { batchIds: [r.batchId], runIds: [r.runId] });
+        // Both copies' batches hear of it: the copy read first may name another batch than this one.
+        if (JSON.stringify(runs.get(r.runId)) !== JSON.stringify(r)) warn("duplicate_run_differs", r.runId, { batchIds: [...new Set([runs.get(r.runId).batchId, r.batchId])], runIds: [r.runId] });
         return;
       }
       runs.set(r.runId, r);
@@ -1156,8 +1157,11 @@
   // default (GPT review of OBS-002 B-2, R01).
   function batchClass(batch, report) {
     if ((batch && batch.gate === "diagnostic") || (report && (report.diagnostic === true || report.verdict === "DIAGNOSTIC"))) return "diagnostic";
-    if ((batch && isCalibrationKind(batch.kind)) || (report && isCalibrationKind(report.batchKind))) return "calibration";
-    if ((batch && batch.kind === "evaluation") || (report && report.batchKind === "evaluation")) return "evaluation";
+    // The report's kind counts where the batch states none or the same one; it never settles a batch that says otherwise.
+    const own = batch && typeof batch.kind === "string" ? batch.kind : null, told = report && typeof report.batchKind === "string" ? report.batchKind : null;
+    const kind = own && told && own !== told ? null : own || told;
+    if (isCalibrationKind(kind)) return "calibration";
+    if (kind === "evaluation") return "evaluation";
     return "unknown";
   }
   // The record key of a run in a calibration: its probe in a probe batch, else its scripted tutor.
