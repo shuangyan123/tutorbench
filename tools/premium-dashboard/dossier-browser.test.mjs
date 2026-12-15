@@ -15,7 +15,7 @@
 //   what is visible, no word missing, and a big catalogue that stays quick.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global document, Event, performance, setTimeout, window, DOS, catEntry, catalogueNow, goChapter, openDossier, relayout */
+/* global CSS, document, Event, File, performance, setTimeout, window, DOS, catEntry, catalogueNow, code, goChapter, loadFiles, openDossier, relayout, t */
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -488,5 +488,82 @@ test("a catalogue of 3,000 batches renders, finds and opens quickly", async () =
     assert.deepEqual(r.hits, ["premium/stress-01234"]);
     assert.ok(r.first < 3000 && r.find < 1000 && r.open < 3000, JSON.stringify(r));
     assert.equal(await h.h1(), "I · Conclusion");
+  });
+});
+
+// GPT's targeted review of B-2 (R01–R03): hand-made boundary files, cloned in the page from the synthetic sample's
+// pilot batch and read the way a picked folder is. batch-1 / batch-10 and run r-1 / r-12 are chosen so that matching
+// by text would join them; one card version is used by two batches with two contents; one file cannot be read at all.
+test("R01–R03: unknown purpose, where a reading problem belongs, and what is not a calibration dependency", async () => {
+  await withPage({}, async h => {
+    await h.page.evaluate("loadSampleScripts().then(() => true)");
+    await h.call(() => {
+      const S = globalThis.PREMIUM_SAMPLE, W = globalThis.OBSERVATORY_WORKBENCH_SAMPLE;
+      const copy = v => JSON.parse(JSON.stringify(v));
+      const base = S.batches.find(b => b.batchId === "synthetic-pilot-01");
+      const src = S.records.filter(r => r.batchId === "synthetic-pilot-01");
+      const batch = (batchId, over) => Object.assign(copy(base), { batchId }, over);
+      const rec = (i, batchId, runId, over) => Object.assign(copy(src[i]), { batchId, runId }, over);
+      const noKind = batch("fx-nokind");
+      delete noKind.kind;
+      const r1 = rec(0, "fx-pilot-1", "fx-r-1"), r2 = rec(1, "fx-pilot-1", "fx-r-2");
+      const other = Object.assign(copy(r1.card), { contentHash: "sha256:" + "f".repeat(64), hash: "sha256:" + "f".repeat(64) });
+      const r12 = rec(2, "fx-pilot-3", "fx-r-12", { card: other }), r12b = Object.assign(copy(r12), { createdAt: "2026-12-01T00:00:01.000Z" });
+      const conflict = rec(3, "fx-conflict", "fx-c-1", { batchKind: "calibration" });
+      const progress = W.progress[0].text.replaceAll("synthetic-workbench", "fx-progress-only");
+      const file = (path, text) => { const f = new File([text], path.split("/").pop()); Object.defineProperty(f, "fullPath", { value: path }); return f; };
+      const files = [
+        ...[r1, r2].map(r => file("runs/records/" + r.runId + ".json", JSON.stringify(r))),
+        file("runs/records/fx-r-12.json", JSON.stringify(r12)), file("runs/records/fx-r-12-copy.json", JSON.stringify(r12b)),
+        file("runs/records/fx-c-1.json", JSON.stringify(conflict)), file("runs/records/broken.json", "{ not json"),
+        ...[batch("fx-pilot-1", { calibrationSeries: "fx-series", priorBatchIds: ["fx-pilot-3"] }), batch("fx-pilot-3", { calibrationSeries: "fx-series" }),
+          batch("fx-pilot-10"), noKind, batch("fx-mystery", { kind: "mystery-kind" }), batch("fx-conflict", { kind: "evaluation" })]
+          .map(b => file("runs/batches/" + b.batchId + ".json", JSON.stringify(b))),
+        file("runs/progress/fx-progress-only.jsonl", progress),
+      ];
+      loadFiles(files, "runs");
+      return true;
+    });
+    await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading && !!catEntry('premium/fx-progress-only')", "the boundary folder");
+    await h.lang("en");
+    await h.click('.rail-item[data-view="catalogue"]');
+    const purpose = id => h.call(i => { const n = document.querySelector(`.cat-row[data-id="${CSS.escape(i)}"] .cat-purp`); return n ? n.textContent : null; }, id);
+    // R01: nothing the files leave unsaid, or say in a way no reader knows, reads as a tutor evaluation.
+    for (const id of ["premium/fx-progress-only", "premium/fx-nokind", "premium/fx-mystery", "premium/fx-conflict"]) {
+      const text = await purpose(id);
+      assert.ok(text && !/Tutor evaluation/u.test(text), id + ": " + text);
+    }
+    assert.match(await purpose("premium/fx-mystery"), /mystery-kind/u, "the unrecognised kind is shown as written");
+    assert.match(await purpose("premium/fx-pilot-1"), /Tutor evaluation/u, "a stated evaluation still is one");
+    const row = (id, ch, key) => h.call((i, c, k) => {
+      openDossier(i, c);
+      const r = [...document.querySelectorAll("#dossier tr")].find(tr => tr.querySelector("th") && tr.querySelector("th").textContent === t(k));
+      return r ? { cls: r.className, state: r.querySelector(".dr-state").textContent, what: r.querySelector(".dr-what").textContent } : null;
+    }, id, ch, key);
+    const limits = id => h.call(i => { openDossier(i); return [...document.querySelectorAll(".dos-limits li")].map(li => li.className + " " + li.textContent); }, id);
+    assert.ok((await limits("premium/fx-nokind")).some(x => /lim-warn/u.test(x) && /purpose/iu.test(x)), "an unknown purpose is a limit in the dossier's head");
+    // R02: fx-pilot-1 is not fx-pilot-10, fx-r-1 is not fx-r-12; the card version it shares is its problem too. The
+    // row says each problem in the page's words for its code.
+    const [absent, duplicate, cardConflict] = await h.call(ks => ks.map(k => code(k)), ["batch_records_absent", "duplicate_run_differs", "card_hash_conflict"]);
+    const one = await row("premium/fx-pilot-1", "reliability", "drWarnings");
+    assert.ok(one, "the reading problems row");
+    assert.ok(!one.what.includes(absent), "fx-pilot-10's missing records are not fx-pilot-1's: " + one.what);
+    assert.ok(!one.what.includes(duplicate), "fx-r-12's two copies are not fx-pilot-1's: " + one.what);
+    assert.ok(one.what.includes(cardConflict), "the card version two batches share is named in both: " + one.what);
+    assert.match(one.what, /\b1\b/u, "the file no reader could place is counted");
+    assert.match(one.cls, /dr-issue/u);
+    const three = await row("premium/fx-pilot-3", "reliability", "drWarnings");
+    assert.ok(three.what.includes(duplicate) && three.what.includes(cardConflict), three.what);
+    assert.ok((await row("premium/fx-pilot-10", "reliability", "drWarnings")).what.includes(absent), "fx-pilot-10 keeps its own");
+    // A dossier with no problem of its own still cannot say "none" while a file could not be placed.
+    const only = await row("premium/fx-progress-only", "reliability", "drWarnings");
+    assert.match(only.cls, /dr-unknown/u, JSON.stringify(only));
+    assert.doesNotMatch(only.state + " " + only.what, /^(made|none)\b|\bnone$/u);
+    assert.ok((await limits("premium/fx-progress-only")).some(x => /could not be/iu.test(x)), "said in the head too");
+    // R03: the same calibration series and a prior batch are not a calibration this evaluation depends on.
+    const cal = await row("premium/fx-pilot-1", "reliability", "drCalib");
+    assert.match(cal.cls, /dr-unset/u, JSON.stringify(cal));
+    assert.doesNotMatch(cal.state, /linked/iu);
+    assert.match(cal.what, /fx-series/u, "the relations are still named, as not a dependency");
   });
 });

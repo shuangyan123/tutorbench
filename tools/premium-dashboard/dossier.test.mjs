@@ -229,3 +229,94 @@ test("large catalogue: 5,000 batches build, search and filter fast, and keep the
   const fac = performance.now() - t0;
   assert.ok(build < 2000 && q < 200 && fac < 500, JSON.stringify({ build, q, fac }));
 });
+
+// ---------- GPT targeted review of B-2: R01 purpose, R02 warnings, R03 calibration dependency ----------
+// Hand-made boundary files, cloned from the synthetic sample's pilot batch. batch-1 / batch-10 and run r-1 / r-12 are
+// chosen so that matching by text would join them; one card version is used by two batches with two contents.
+function boundary() {
+  const copy = v => JSON.parse(JSON.stringify(v));
+  const base = S.batches.find(b => b.batchId === "synthetic-pilot-01");
+  const src = S.records.filter(r => r.batchId === "synthetic-pilot-01");
+  const batch = (batchId, over) => Object.assign(copy(base), { batchId }, over);
+  const rec = (i, batchId, runId, over) => Object.assign(copy(src[i]), { batchId, runId }, over);
+  const noKind = batch("fx-nokind");
+  delete noKind.kind;
+  const r1 = rec(0, "fx-pilot-1", "fx-r-1"), r2 = rec(1, "fx-pilot-1", "fx-r-2");
+  const other = Object.assign(copy(r1.card), { contentHash: "sha256:" + "f".repeat(64), hash: "sha256:" + "f".repeat(64) });
+  const r12 = rec(2, "fx-pilot-3", "fx-r-12", { card: other }), r12b = Object.assign(copy(r12), { createdAt: "2026-12-01T00:00:01.000Z" });
+  const conflict = rec(3, "fx-conflict", "fx-c-1", { batchKind: "calibration" });
+  return {
+    records: [r1, r2, r12, r12b, conflict],
+    batches: [batch("fx-pilot-1", { calibrationSeries: "fx-series", priorBatchIds: ["fx-pilot-3"] }), batch("fx-pilot-3", { calibrationSeries: "fx-series" }),
+      batch("fx-pilot-10"), noKind, batch("fx-mystery", { kind: "mystery-kind" }), batch("fx-conflict", { kind: "evaluation" })],
+  };
+}
+const boundaryCatalogue = (extraWarnings = []) => {
+  const fx = boundary();
+  const ds = M.buildDataset({ records: fx.records, batches: fx.batches, reports: [], expectations: [], reviews: [], gates: [], probeSets: [] });
+  // As the page adds what other readers found (app/02-core.js): a file that could not be read names no batch.
+  ds.warnings.unshift(...extraWarnings);
+  const streams = [{ batchId: "fx-progress-only", path: "runs/progress/fx-progress-only.jsonl", phase: "running", at: "2026-12-14T00:00:00.000Z" }];
+  return { ds, c: D.catalogue({ dataset: ds, M, inst: null, sourceKind: "folder", plans: [], streams }) };
+};
+
+test("R01: a purpose no file states, a kind no reader knows, or files that disagree are never a tutor evaluation", () => {
+  const { c } = boundaryCatalogue();
+  const p = id => c.byId.get("premium/" + id).purpose;
+  for (const [id, why] of [["fx-progress-only", "unstated"], ["fx-nokind", "unstated"], ["fx-mystery", "unrecognized"], ["fx-conflict", "conflict"]]) {
+    assert.equal(p(id).cls, "unknown", id + " is not classed");
+    assert.equal(p(id).unknown, why, id);
+    assert.equal(D.purposeKey(c.byId.get("premium/" + id)), "unknown", id + " files under unknown purpose");
+    assert.equal(c.byId.get("premium/" + id).eligibility.value, "unknown", id + ": eligibility stays the protocol's to decide");
+  }
+  assert.equal(p("fx-mystery").kind, "mystery-kind", "the unrecognised kind is kept as written");
+  assert.deepEqual(p("fx-conflict").kinds, ["evaluation", "calibration"], "both statements are kept");
+  // What a file does state still counts: an explicit evaluation, a calibration, a diagnostic gate.
+  assert.equal(p("fx-pilot-1").cls, "evaluation");
+  const full = D.catalogue({ dataset: dataset(), M, inst: null, sourceKind: "sample", plans: [], streams: [] });
+  for (const b of S.batches) {
+    const e = full.byId.get("premium/" + b.batchId);
+    assert.equal(e.purpose.cls, b.gate === "diagnostic" ? "diagnostic" : M.isCalibrationKind(b.kind) ? "calibration" : "evaluation", b.batchId);
+  }
+  // The shared reader says the same: no default class.
+  assert.equal(M.batchClass({ batchId: "x" }, null), "unknown");
+  assert.equal(M.batchClass({ batchId: "x", kind: "mystery-kind" }, null), "unknown");
+  assert.equal(M.batchClass({ batchId: "x", kind: "evaluation" }, null), "evaluation");
+  assert.equal(M.batchClass({ batchId: "x", gate: "diagnostic" }, null), "diagnostic", "a diagnostic gate is stated, whatever the kind");
+});
+
+test("R02: a loading problem belongs to a dossier by the keys its reader wrote, never by matching text", () => {
+  const broken = { code: "unreadable_file", detail: "runs/records/broken.json: Unexpected token" };
+  const { ds, c } = boundaryCatalogue([broken]);
+  const runsOf = id => ds.runs.filter(r => r.batchId === id);
+  const of = id => D.warningsFor(c.byId.get("premium/" + id), ds.warnings, runsOf(id));
+  const codes = ws => [...new Set(ws.map(w => w.code))].sort();
+  // The readers write what each problem is about.
+  assert.deepEqual(ds.warnings.find(w => w.code === "batch_records_absent" && w.detail === "fx-pilot-10").about, { batchIds: ["fx-pilot-10"] });
+  assert.deepEqual(ds.warnings.find(w => w.code === "duplicate_run_differs").about, { batchIds: ["fx-pilot-3"], runIds: ["fx-r-12"] });
+  assert.deepEqual(ds.warnings.find(w => w.code === "card_hash_conflict").about, { cards: [S.records.find(r => r.batchId === "synthetic-pilot-01").card.id + "@" + S.records.find(r => r.batchId === "synthetic-pilot-01").card.version] });
+  // batch-1 is not batch-10, r-1 is not r-12: neither problem is fx-pilot-1's. The card version it shares is.
+  const one = of("fx-pilot-1");
+  assert.deepEqual(codes(one.own), []);
+  assert.deepEqual(codes(one.shared), ["card_hash_conflict"]);
+  assert.deepEqual(codes(one.unassigned), ["unreadable_file"], "a file no reader could place is said, not taken as no problem");
+  assert.ok(one.elsewhere >= 2, "the other batches' problems are counted as theirs");
+  assert.deepEqual(codes(of("fx-pilot-3").own), ["duplicate_run_differs"]);
+  assert.deepEqual(codes(of("fx-pilot-3").shared), ["card_hash_conflict"]);
+  assert.deepEqual(codes(of("fx-pilot-10").own), ["batch_records_absent"]);
+  assert.deepEqual(codes(of("fx-pilot-10").shared), [], "no records, so no card of its own");
+  const only = of("fx-progress-only");
+  assert.deepEqual([only.own.length, only.shared.length, only.unassigned.length], [0, 0, 1]);
+});
+
+test("R03: the same calibration series and prior batches are relations, not a calibration dependency", () => {
+  const { c } = boundaryCatalogue();
+  const e = c.byId.get("premium/fx-pilot-1");
+  assert.deepEqual(e.relations.map(r => r.kind).sort(), ["prior", "series"], "both relations are still shown as written");
+  const link = D.calibrationLink(e);
+  assert.equal(link.state, "unset", "no file states which calibration this evaluation depends on (P-6 not yet)");
+  assert.deepEqual(link.notDependency.map(r => r.kind).sort(), ["prior", "series"]);
+  const full = D.catalogue({ dataset: dataset(), M, inst: null, sourceKind: "sample", plans: [], streams: [] });
+  assert.equal(D.calibrationLink(full.byId.get("premium/synthetic-calibration-16")).state, "self", "a calibration batch is its own");
+  assert.equal(D.calibrationLink(full.byId.get("premium/synthetic-probes-g2-14")).state, "self", "a probe batch in a series is still itself, not linked");
+});

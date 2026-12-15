@@ -59,8 +59,13 @@
       const report = dataset.reports.get(batchId) || null;
       const stream = streams.get(batchId) || null;
       const plan = plans.filter(p => p.plan && p.plan.batchId === batchId).slice(-1)[0] || null;
-      const kind = (b && b.kind) || (runs[0] && runs[0].batchKind) || (plan && plan.plan.kind) || null;
-      const cls = M.batchClass(b || { batchId, kind }, report);
+      // What the batch is for, only as its files state it (GPT review of B-2, R01): the kinds the batch file, the
+      // records and the plan write. None written, one no reader knows, or two that disagree leave the purpose unknown;
+      // a diagnostic gate the batch file or report states still counts. Never a tutor evaluation by default.
+      const kinds = uniq([b && b.kind, ...runs.map(r => r.batchKind), plan && plan.plan.kind].filter(x => typeof x === "string"));
+      const kind = kinds.length === 1 ? kinds[0] : null;
+      const cls = M.batchClass({ ...(b || { batchId }), kind }, report);
+      const unknown = cls !== "unknown" ? null : kinds.length > 1 ? "conflict" : kind ? "unrecognized" : "unstated";
       const h = M.batchHistory(b);
       const sup = dataset.supersededBy || {};
       const superseded = runs.filter(r => sup[r.runId]).length;
@@ -88,8 +93,9 @@
         : plan ? { value: "planned", from: "plan" } : { value: null, from: null };
       return {
         id: "premium/" + batchId, system: "premium", title: batchId, batchId, path: null,
-        purpose: { kind, cls, gate: (b && b.gate) || null, phase: (b && b.phase) || null, text: (b && typeof b.purpose === "string" && b.purpose) || null,
-          from: b ? "batch" : runs.length ? "records" : plan ? "plan" : null },
+        purpose: { kind, kinds, cls, unknown, gate: (b && b.gate) || null, phase: (b && b.phase) || null, text: (b && typeof b.purpose === "string" && b.purpose) || null,
+          // Where it was read: the first file that writes a kind or a gate; none when no file does.
+          from: b && (b.kind || b.gate) ? "batch" : runs.some(r => typeof r.batchKind === "string") ? (b ? "file" : "records") : plan && plan.plan.kind ? "plan" : null },
         source: { data: opts.sourceKind || null, mode: (b && b.mode) || (plan && plan.plan.mode) || null, modeFrom: b && b.mode ? "batch" : plan && plan.plan.mode ? "plan" : null, tape: !!(b && b.tapeHash) },
         status: { value: status.value, stopped: !!status.value && !STOPPED_OK.includes(status.value), earlier: h.earlierStop, from: status.from },
         eligibility: premiumEligibility(opts.sourceKind, cls),
@@ -249,6 +255,46 @@
     return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([v]) => v);
   }
 
-  root.ObservatoryDossier = { CHAPTERS, ROMAN, SYSTEMS, UNITS, catalogue, matches, select, facets, purposeKey, statusKey, chapterSupport, premiumConclusion,
+  // ---------- reading problems ----------
+  // Which problems found while reading the files concern this dossier, by the keys the readers wrote when they found
+  // them (model.buildDataset and the instrument reader's "about"), never by matching text: batch-1 is not batch-10 and
+  // run r-1 is not r-12 (GPT review of B-2, R02).
+  //   own         names this batch (or, naming no batch, one of its runs), or this file
+  //   shared      names a card version or tutor prompt this batch's records use, which other batches may use too
+  //   unassigned  names nothing: a file that could not be read, a quota or plan problem. It may concern this dossier;
+  //               it is said as "cannot be placed", never taken as "no problem"
+  //   elsewhere   names only other batches or files
+  function warningsFor(e, warnings, runs) {
+    const own = [], shared = [], unassigned = [];
+    let elsewhere = 0;
+    const set = xs => new Set(xs.filter(Boolean));
+    const runIds = set((runs || []).map(r => r.runId));
+    const cards = set((runs || []).map(r => (r.card ? r.card.id + "@" + r.card.version : null)));
+    const prompts = set((runs || []).map(r => (r.tutor && r.tutor.tutorPromptHash ? r.tutor.tutorPromptId + "@" + r.tutor.tutorPromptVersion : null)));
+    const any = (xs, s) => Array.isArray(xs) && xs.some(x => s.has(x));
+    for (const w of warnings || []) {
+      const a = w && w.about;
+      if (!a || !Object.keys(a).length) { unassigned.push(w); continue; }
+      const mine = e.system === "premium"
+        ? (Array.isArray(a.batchIds) && a.batchIds.length ? a.batchIds.includes(e.batchId) : any(a.runIds, runIds))
+        : Array.isArray(a.paths) && a.paths.includes(e.path);
+      if (mine) own.push(w);
+      else if (e.system === "premium" && (any(a.cards, cards) || any(a.prompts, prompts))) shared.push(w);
+      else elsewhere++;
+    }
+    return { own, shared, unassigned, elsewhere };
+  }
+
+  // ---------- calibration dependency ----------
+  // Which simulated-student calibration an evaluation depends on. A calibration or probe batch is its own. For any other
+  // batch no file states such a dependency yet (the explicit calibration link is OBS-002 P-6), so it is "unset": the same
+  // calibration series and prior batch ids are relations of their own, listed as not being a dependency (GPT review of
+  // B-2, R03).
+  function calibrationLink(e) {
+    const cal = e.system === "premium" && (e.purpose.cls === "calibration" || e.purpose.kind === "calibration" || e.purpose.kind === "calibration-probe");
+    return { state: cal ? "self" : "unset", notDependency: cal ? [] : e.relations.filter(r => r.kind === "series" || r.kind === "prior") };
+  }
+
+  root.ObservatoryDossier = { CHAPTERS, ROMAN, SYSTEMS, UNITS, catalogue, matches, select, facets, purposeKey, statusKey, chapterSupport, premiumConclusion, warningsFor, calibrationLink,
     batchJudgeVersions, premiumEligibility, instrumentId };
 })(globalThis);

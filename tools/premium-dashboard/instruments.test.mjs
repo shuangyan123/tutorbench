@@ -168,7 +168,7 @@ test("order: each Health report is followed by the TutorEval result it was built
   const items = [readOk(file("health-steady/health-report.json"), "h.json"), readOk(ev, "e.json")];
   const res = I.arrange(items);
   assert.equal(items[0].evaluation, null);
-  assert.deepEqual(res.warnings, [{ code: "instrument_pair_mismatch", detail: "h.json ↔ e.json" }]);
+  assert.deepEqual(res.warnings, [{ code: "instrument_pair_mismatch", detail: "h.json ↔ e.json", about: { paths: ["h.json", "e.json"] } }]);
 });
 
 test("no pooled numbers: the index has one row per file in that file's own unit, and no total", () => {

@@ -36,7 +36,8 @@ const systemWord = e => t("sys_" + e.system);
 function purposeWord(e) {
   if (e.system !== "premium") return null;
   const p = e.purpose;
-  if (!p.kind && !p.cls) return null;
+  // An unknown purpose is said as unknown, with what the files wrote; never a tutor evaluation (OBS-002 B-2, R01).
+  if (p.cls === "unknown") return p.unknown === "unrecognized" ? t("purp_unrecognized", { k: p.kind }) : p.unknown === "conflict" ? t("purp_conflict", { k: p.kinds.join(" / ") }) : t("purp_unstated");
   const base = p.kind === "calibration-probe" ? t("purp_probe") : t("cls_" + p.cls);
   // A probe or calibration batch names its gate or phase; a diagnostic one is already said by its class.
   const gate = p.cls !== "diagnostic" && (p.phase || p.gate) ? p.phase || (p.gate ? t("gateWord", { g: p.gate }) : null) : null;
@@ -162,7 +163,7 @@ function catRow(e) {
     el("th", { scope: "row", class: "dt-id" }, el("span", { class: "cat-sys-k", "aria-hidden": "true", text: systemWord(e) }),
       el("button", { type: "button", class: "cat-open", onclick: () => openDossier(e.id) }, el("span", { class: "mono", text: e.title }))),
     el("td", { class: "cat-sys", text: systemWord(e) }),
-    el("td", { class: "cat-purp" }, purpose ? el("span", { class: e.purpose.cls === "diagnostic" ? "tag cls-diagnostic" : e.purpose.cls === "calibration" ? "tag cls-calibration" : null, text: purpose }) : faint()),
+    el("td", { class: "cat-purp" }, purpose ? el("span", { class: e.purpose.cls === "diagnostic" ? "tag cls-diagnostic" : e.purpose.cls === "calibration" ? "tag cls-calibration" : e.purpose.cls === "unknown" ? "purp-unknown" : null, text: purpose }) : faint()),
     el("td", { class: "cat-src" }, el("span", { text: src.data || "" }), src.mode ? el("span", { class: "muted", text: (src.data ? " · " : "") + src.mode }) : null),
     el("td", { class: "dt-status " + (!status ? "faint" : e.status.stopped ? "stopped" : "muted"), text: !status ? "—" : (e.status.stopped ? "✕ " : "") + status }),
     el("td", { class: "cat-elig elig-" + e.eligibility.value, text: eligWord(e) }),

@@ -53,7 +53,8 @@ function takeInstrument(v, path, found, errors) {
 function collectInstruments(found, errors) {
   if (!IN) return { order: [], rows: [], warnings: [] };
   const { order, warnings } = IN.arrange(found);
-  const own = found.flatMap(x => x.warnings.map(w => ({ code: w.code, detail: x.path + ": " + w.detail })));
+  // Each names its file, so a dossier can tell its own problems from another file's (OBS-002 B-2, R02).
+  const own = found.flatMap(x => x.warnings.map(w => ({ code: w.code, detail: x.path + ": " + w.detail, about: { paths: [x.path] } })));
   return { order, rows: IN.register(order), warnings: [...errors, ...own, ...warnings] };
 }
 function instrumentsFromSample() {

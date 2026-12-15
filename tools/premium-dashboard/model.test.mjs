@@ -637,7 +637,8 @@ test("v3: index rows are checked on the prompt id and version; v1 and v2 rows wi
   assert.ok(rows.every(r => "tutorPromptId" in r && "tutorPromptVersion" in r));
   const coachRow = rows.find(r => r.tutorPromptVersion === "1.1.0");
   const stale = rows.map(r => (r === coachRow ? { ...r, tutorPromptVersion: "1.0.0" } : r));
-  assert.deepEqual(M.buildDataset({ records: SAMPLE.records, batches: SAMPLE.batches, index: stale }).warnings, [{ code: "index_out_of_date", detail: coachRow.runId }]);
+  assert.deepEqual(M.buildDataset({ records: SAMPLE.records, batches: SAMPLE.batches, index: stale }).warnings,
+    [{ code: "index_out_of_date", detail: coachRow.runId, about: { batchIds: [coachRow.batchId], runIds: [coachRow.runId] } }]);
   const older = rows.map(r => { const o = { ...r }; delete o.tutorPromptId; delete o.tutorPromptVersion; return o; });
   assert.deepEqual(M.buildDataset({ records: SAMPLE.records, batches: SAMPLE.batches, index: older }).warnings, []);
 });

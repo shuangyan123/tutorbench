@@ -96,7 +96,8 @@ function chapterPlan(e) {
   const calib = recs && !probe && M.calibrationBatches(d).some(b => b.batchId === id);
   const ops = e.has.batchFile;
   switch (ch) {
-    case "conclusion": return { lead: [conclusionPlate], secs: !recs ? [] : probe ? ["probe"] : calib ? ["calib"] : ["board"] };
+    // An unknown purpose gets no tutor board: its records are counted, not read as a tutor evaluation (R01).
+    case "conclusion": return { lead: [conclusionPlate], secs: !recs ? [] : probe ? ["probe"] : calib ? ["calib"] : e.purpose.cls === "unknown" ? [] : ["board"] };
     case "protocol": return { lead: [protocolPlate], secs: [] };
     case "diagnostics": return { lead: recs ? [] : [emptyPlate], secs: !recs ? [] : probe ? ["probe-detail"] : calib ? ["calib-groups", "calib-rewrites", "calib-dev"] : ["cards", "value", "attention"] };
     case "evidence": return { lead: recs ? [] : [emptyPlate], secs: recs ? ["runs"] : [] };
@@ -173,6 +174,16 @@ function relationsLine(e) {
       !targets.length && r.kind !== "derived" && r.kind !== "source" ? el("span", { class: "faint", text: " (" + t("relNotLoaded") + ")" }) : null];
   }));
 }
+// The reading problems that concern a dossier, placed by the keys the readers wrote (dossier.js, warningsFor).
+const dossierWarnings = e => DOS.warningsFor(e, st.dataset.warnings, e.batchId ? st.dataset.runs.filter(r => r.batchId === e.batchId) : []);
+// Each problem once, in the page's words; a shared one with what it names (a card version, a tutor prompt).
+const warningWords = (ws, withDetail) => [...new Set(ws.map(w => code(w.code) + (withDetail ? " " + w.detail : "")))].join(" · ");
+function warningsLine(W) {
+  const out = [W.own.length ? warningWords(W.own) : null, W.shared.length ? t("drWarningsShared", { l: warningWords(W.shared, true) }) : null];
+  const n = W.unassigned.length;
+  if (n) out.push(t(W.own.length || W.shared.length ? "drWarningsPlus" : n === 1 ? "drWarningsUnassignedOne" : "drWarningsUnassigned", { n }));
+  return { state: W.own.length || W.shared.length ? "issue" : W.unassigned.length ? "unknown" : "done", text: out.filter(Boolean).join("; ") || t("drWarningsNone") };
+}
 // What limits what this dossier can say, in order of weight. Shown on every chapter, never folded away.
 function dossierLimits(e) {
   const out = [];
@@ -181,6 +192,11 @@ function dossierLimits(e) {
   if (e.eligibility.value === "excluded") add("warn", "limDiagnostic");
   if (e.eligibility.value === "p2-not-eligible") add("warn", "limP2No");
   if (e.status.stopped) add("warn", "limStopped", { s: statusWord(e) });
+  if (e.system === "premium" && e.purpose.cls === "unknown") add("warn", "limPurpose_" + e.purpose.unknown, { k: e.purpose.unknown === "conflict" ? e.purpose.kinds.join(" / ") : e.purpose.kind });
+  // Reading problems: this dossier's own and shared ones, and those no reader could place, which are never "none".
+  const W = dossierWarnings(e), mine = new Set([...W.own, ...W.shared].map(w => w.code + " " + w.detail)).size;
+  if (mine) add("warn", mine === 1 ? "limWarningsOne" : "limWarnings", { n: mine });
+  if (W.unassigned.length) add("note", W.unassigned.length === 1 ? "limWarningsUnassignedOne" : "limWarningsUnassigned", { n: W.unassigned.length });
   if (e.system === "premium") {
     if (!e.has.batchFile) add("warn", e.has.records ? "limNoBatch" : "limNoRecords");
     else if (!e.has.records) add("warn", "limNoRecords");
@@ -231,6 +247,8 @@ function conclusionPlate(e, vs) {
     reach(t("dcJudges"), st.f.version || "—", C.judgeVersions.length > 1 ? t("dcJudgesOther", { n: C.judgeVersions.length - 1 }) : null)));
   if (cal) {
     sec.append(el("p", { class: "dc-lead", text: t("dcCalibration") }));
+  } else if (e.purpose.cls === "unknown") {
+    sec.append(el("p", { class: "dc-undecidable" }, el("strong", { text: t("dcUndecidable") }), " ", t("dcPurposeUnknown")));
   } else if (C.undecidable) {
     sec.append(el("p", { class: "dc-undecidable" }, el("strong", { text: t("dcUndecidable") }), " ", t("dcNoScored", { n: a.total })));
   } else {
@@ -355,24 +373,23 @@ function reliabilityPlate(e, vs) {
   const d = st.dataset, ev = vs.filter(v => !M.NOT_EVALUATION.includes(v.state) && v.state !== "other_version");
   const ja = M.judgeAgreement(vs), sum = M.disagreementSummary(ev);
   const invalid = vs.reduce((n, v) => n + v.judgeErrors.length, 0);
-  const runIds = new Set(vs.map(v => v.record.runId));
-  const warns = d.warnings.filter(w => String(w.detail || "").includes(e.batchId) || [...runIds].some(id => String(w.detail || "").includes(id)));
+  const warns = warningsLine(dossierWarnings(e)), link = DOS.calibrationLink(e);
   const review = d.reviews ? d.reviews.get(e.batchId) : null;
   const gates = (d.gates || []).filter(g => g.machineVerdicts && Object.prototype.hasOwnProperty.call(g.machineVerdicts, e.batchId));
-  const cal = e.purpose.kind === "calibration" || e.purpose.kind === "calibration-probe";
-  const linked = e.relations.filter(r => r.kind === "series" || r.kind === "prior");
   const a = DOS.premiumConclusion(vs, M).all;
   const pairs = ja.pairs.filter(p => p.runs);
   const rows = [
     ["drAgreement", pairs.length ? "done" : "not", pairs.length ? t("drAgreementDone", { n: ja.runs, p: pairs.length }) : t("drAgreementNot")],
     ["drSplit", ev.length ? "done" : "not", ev.length ? t("drSplitLine", { r: sum.runsWith, n: sum.total }) : t("drNothing"), sum.runsWith ? { disagree: true } : null],
     ["drInvalid", vs.length ? "done" : "not", t("drInvalidLine", { n: invalid })],
-    ["drCalib", cal ? "self" : linked.length ? "linked" : "not", cal ? t("drCalibSelf") : linked.length ? t("drCalibLinked", { l: linked.map(r => r.value).join(", ") }) : t("drCalibNot")],
+    // Only a dependency a file states; the same series or a prior batch is not one (R03, P-6).
+    ["drCalib", link.state, link.state === "self" ? t("drCalibSelf")
+      : [t("drCalibUnset"), link.notDependency.length ? t("drCalibNotThese", { l: link.notDependency.map(r => r.value).join(", ") }) : null].filter(Boolean).join(" ")],
     ["drProbe", e.relations.some(r => r.kind === "probe-set") ? "linked" : "not", e.relations.some(r => r.kind === "probe-set") ? t("drProbeSet", { v: e.relations.find(r => r.kind === "probe-set").value }) : t("drProbeNot")],
     ["drReview", review ? "done" : "not", review ? t("drReviewLine", { s: code(review.status) }) : t("drReviewNot")],
     ["drGate", gates.length ? "done" : "not", gates.length ? gates.map(g => [g.kind, g.scope, g.verdict].filter(Boolean).join(" ")).join(" · ") : t("drGateNot")],
     ["drCoverage", e.has.records ? "done" : "not", e.has.records ? t("drCoverageLine", { n: a.total, p: e.scale.planned ?? "—", s: a.scored, x: a.error + a.studentInvalid, sup: a.superseded }) : t("drNothing")],
-    ["drWarnings", warns.length ? "issue" : "done", warns.length ? [...new Set(warns.map(w => code(w.code)))].join(" · ") : t("drWarningsNone")],
+    ["drWarnings", warns.state, warns.text],
   ];
   sec.append(el("div", { class: "scroll-x" }, el("table", { class: "aligned dr-table" },
     el("thead", null, el("tr", null, ["drColCheck", "drColState", "drColWhat"].map(k => el("th", { scope: "col", text: t(k) })), el("th", { scope: "col" }, el("span", { class: "sr-only", text: t("drColGo") })))),
@@ -475,6 +492,7 @@ function instChapter(e) {
     } else {
       sec.append(facts([[t("pP2"), x.p2Eligible ? t("yes") : t("no")], [t("pVerdict"), x.verdict], [t("pPositions"), x.positions.attempted + " / " + x.positions.planned]]), el("p", null, see));
     }
+    sec.append(facts([[t("drWarnings"), warningsLine(dossierWarnings(e)).text]]));
     sec.append(el("p", { class: "small faint", text: t("diNotRun_" + x.kind) }));
   } else if (ch === "execution") {
     sec.append(facts(x.kind === "p1-audit" ? [[t("pStop"), x.stopReason ? code(x.stopReason) : t("pStopNone")], [t("pLastCall"), x.ledger.lastCall ? when(x.ledger.lastCall) : null],

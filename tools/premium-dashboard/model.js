@@ -80,26 +80,35 @@
   // Builds one dataset from whatever the person loaded. Unknown files are reported, never trusted.
   function buildDataset(input) {
     const warnings = [];
+    // Each problem names what it is about, as keys the reader already holds: batch ids, run ids, card versions (id@version),
+    // tutor prompts (id@version). A problem with no key, such as a file that is not a record at all, names nothing, so a
+    // reader of one batch can tell "not this batch's" from "cannot be placed" (GPT review of OBS-002 B-2, R02).
+    const ids = xs => xs.filter(x => typeof x === "string" && x);
+    const warn = (code, detail, about) => {
+      const a = {};
+      for (const [k, v] of Object.entries(about || {})) { const list = ids(v); if (list.length) a[k] = list; }
+      warnings.push(Object.keys(a).length ? { code, detail, about: a } : { code, detail });
+    };
     const runs = new Map();
     const names = input.recordNames || [];
     (input.records || []).forEach((r, i) => {
       if (!isRunRecord(r)) {
-        warnings.push({ code: "not_a_record", detail: r && r.runId ? r.runId : names[i] || "?" });
+        warn("not_a_record", r && r.runId ? r.runId : names[i] || "?", { batchIds: [r && r.batchId], runIds: [r && r.runId] });
         return;
       }
       if (runs.has(r.runId)) {
-        if (JSON.stringify(runs.get(r.runId)) !== JSON.stringify(r)) warnings.push({ code: "duplicate_run_differs", detail: r.runId });
+        if (JSON.stringify(runs.get(r.runId)) !== JSON.stringify(r)) warn("duplicate_run_differs", r.runId, { batchIds: [r.batchId], runIds: [r.runId] });
         return;
       }
       runs.set(r.runId, r);
     });
     const batches = new Map();
     for (const b of input.batches || []) {
-      if (!isBatchFile(b)) { warnings.push({ code: "not_a_batch", detail: b && b.batchId ? b.batchId : "?" }); continue; }
+      if (!isBatchFile(b)) { warn("not_a_batch", b && b.batchId ? b.batchId : "?", { batchIds: [b && b.batchId] }); continue; }
       // As with records and reports: the first copy is used (it is also the one a review pack exports), and a copy that
       // differs from it is named, never silently put in its place.
       if (batches.has(b.batchId)) {
-        if (JSON.stringify(batches.get(b.batchId)) !== JSON.stringify(b)) warnings.push({ code: "batch_conflict", detail: b.batchId });
+        if (JSON.stringify(batches.get(b.batchId)) !== JSON.stringify(b)) warn("batch_conflict", b.batchId, { batchIds: [b.batchId] });
         continue;
       }
       batches.set(b.batchId, b);
@@ -112,10 +121,10 @@
       const { id, version, contentHash } = r.card;
       if (!latestCard[id] || compareVersions(version, latestCard[id]) > 0) latestCard[id] = version;
       const key = id + "@" + version;
-      if (hashes[key] && hashes[key] !== contentHash) warnings.push({ code: "card_hash_conflict", detail: key });
+      if (hashes[key] && hashes[key] !== contentHash) warn("card_hash_conflict", key, { cards: [key] });
       hashes[key] = hashes[key] || contentHash;
     }
-    for (const r of list) if (!batches.has(r.batchId)) warnings.push({ code: "batch_missing", detail: r.batchId });
+    for (const r of list) if (!batches.has(r.batchId)) warn("batch_missing", r.batchId, { batchIds: [r.batchId] });
 
     // Tutor prompts (v3): one id and version must always mean one prompt hash, as the runner's ledger enforces, and a
     // record must carry the prompt its batch lists for that tutor. Records before v3 have no prompt of the tutor's own.
@@ -124,20 +133,20 @@
       const t = r.tutor || {}, h = t.tutorPromptHash || null;
       if (h) {
         const key = t.tutorPromptId + "@" + t.tutorPromptVersion;
-        if (promptKeys[key] && promptKeys[key] !== h) warnings.push({ code: "tutor_prompt_conflict", detail: key });
+        if (promptKeys[key] && promptKeys[key] !== h) warn("tutor_prompt_conflict", key, { prompts: [key] });
         promptKeys[key] = promptKeys[key] || h;
         if (!prompts.has(h)) prompts.set(h, { hash: h, id: t.tutorPromptId ?? null, version: t.tutorPromptVersion ?? null, firstAt: String(r.createdAt || "") });
       }
       const bt = ((batches.get(r.batchId) || {}).tutors || []).find(x => x && x.id === t.id);
-      if (bt && ((bt.prompt && bt.prompt.hash) || null) !== h) warnings.push({ code: "prompt_batch_mismatch", detail: r.runId });
+      if (bt && ((bt.prompt && bt.prompt.hash) || null) !== h) warn("prompt_batch_mismatch", r.runId, { batchIds: [r.batchId], runIds: [r.runId] });
     }
 
     // Budget restarts: the restarted record names the interrupted one, which stays on file but no longer counts.
     const supersededBy = {};
     for (const r of list) {
       if (!r.restartOf) continue;
-      if (!runs.has(r.restartOf)) warnings.push({ code: "restart_target_missing", detail: r.runId });
-      else if (supersededBy[r.restartOf]) warnings.push({ code: "restarted_twice", detail: r.restartOf });
+      if (!runs.has(r.restartOf)) warn("restart_target_missing", r.runId, { batchIds: [r.batchId], runIds: [r.runId] });
+      else if (supersededBy[r.restartOf]) warn("restarted_twice", r.restartOf, { runIds: [r.restartOf, r.runId] });
       else supersededBy[r.restartOf] = r.runId;
     }
 
@@ -157,7 +166,7 @@
     for (const ix of indexes) {
       for (const row of ix.rows) {
         const r = runs.get(row.runId);
-        if (!r) { warnings.push({ code: "index_row_without_record", detail: row.runId }); continue; }
+        if (!r) { warn("index_row_without_record", row.runId, { batchIds: [row.batchId], runIds: [row.runId] }); continue; }
         const s = currentScoring(r);
         const status = s ? (s.merged && s.merged.verdict ? "scored" : "needs_review") : r.status;
         const m = s && s.merged;
@@ -171,11 +180,11 @@
           || ("probeId" in row && row.probeId !== (r.probe ? r.probe.probeId : undefined))
           || (r.probe && !("probeId" in row));
         if (v2Differs || row.status !== status || (row.scoringId ?? null) !== (s ? s.scoringId : null) || (row.verdict ?? null) !== (m ? m.verdict ?? null : null)) {
-          warnings.push({ code: "index_out_of_date", detail: row.runId });
+          warn("index_out_of_date", row.runId, { batchIds: [r.batchId], runIds: [row.runId] });
         }
       }
       const indexed = new Set(ix.rows.map(row => row.runId));
-      for (const id of runs.keys()) if ((ix.root == null || recordRoot.get(id) === ix.root) && !indexed.has(id)) warnings.push({ code: "record_not_in_index", detail: id });
+      for (const id of runs.keys()) if ((ix.root == null || recordRoot.get(id) === ix.root) && !indexed.has(id)) warn("record_not_in_index", id, { batchIds: [runs.get(id).batchId], runIds: [id] });
     }
     const tutorPrompts = [...prompts.values()].sort((a, b) => a.firstAt.localeCompare(b.firstAt) || a.hash.localeCompare(b.hash));
 
@@ -183,63 +192,63 @@
     // loaded calibration batch, and every run it judged must be loaded.
     const reports = new Map();
     for (const rep of input.reports || []) {
-      if (!isReport(rep)) { warnings.push({ code: "not_a_report", detail: rep && rep.batchId ? rep.batchId : "?" }); continue; }
+      if (!isReport(rep)) { warn("not_a_report", rep && rep.batchId ? rep.batchId : "?", { batchIds: [rep && rep.batchId] }); continue; }
       if (reports.has(rep.batchId)) {
-        if (JSON.stringify(reports.get(rep.batchId)) !== JSON.stringify(rep)) warnings.push({ code: "report_conflict", detail: rep.batchId });
+        if (JSON.stringify(reports.get(rep.batchId)) !== JSON.stringify(rep)) warn("report_conflict", rep.batchId, { batchIds: [rep.batchId] });
         continue;
       }
       reports.set(rep.batchId, rep);
       const b = batches.get(rep.batchId);
-      if (!b) warnings.push({ code: "report_without_batch", detail: rep.batchId });
-      else if (!isCalibrationKind(b.kind)) warnings.push({ code: "report_not_calibration", detail: rep.batchId });
+      if (!b) warn("report_without_batch", rep.batchId, { batchIds: [rep.batchId] });
+      else if (!isCalibrationKind(b.kind)) warn("report_not_calibration", rep.batchId, { batchIds: [rep.batchId] });
       for (const x of rep.runs || []) {
         const r = runs.get(x.runId);
-        if (!r || r.batchId !== rep.batchId) warnings.push({ code: "report_run_missing", detail: x.runId });
+        if (!r || r.batchId !== rep.batchId) warn("report_run_missing", x.runId, { batchIds: [rep.batchId] });
       }
     }
     // Expectations (the checker's private thresholds and per-message expectations) are optional. They only add the exact
     // pass thresholds, which the report itself does not carry.
     const expectations = (input.expectations || []).filter(e => {
       const ok = e && typeof e === "object" && e.card && e.pass && Array.isArray(e.plannedGroups);
-      if (!ok) warnings.push({ code: "not_expectations", detail: "?" });
+      if (!ok) warn("not_expectations", "?");
       return ok;
     });
     // Content reviews: one per batch. Each decision must name a loaded record of that batch and, when the report is loaded,
     // a review item the checker listed for that run.
     const reviews = new Map();
     for (const rv of input.reviews || []) {
-      if (!isContentReview(rv)) { warnings.push({ code: "not_a_review", detail: rv && rv.batchId ? rv.batchId : "?" }); continue; }
+      if (!isContentReview(rv)) { warn("not_a_review", rv && rv.batchId ? rv.batchId : "?", { batchIds: [rv && rv.batchId] }); continue; }
       if (reviews.has(rv.batchId)) {
-        if (JSON.stringify(reviews.get(rv.batchId)) !== JSON.stringify(rv)) warnings.push({ code: "review_conflict", detail: rv.batchId });
+        if (JSON.stringify(reviews.get(rv.batchId)) !== JSON.stringify(rv)) warn("review_conflict", rv.batchId, { batchIds: [rv.batchId] });
         continue;
       }
       reviews.set(rv.batchId, rv);
-      if (!batches.has(rv.batchId)) warnings.push({ code: "review_without_batch", detail: rv.batchId });
+      if (!batches.has(rv.batchId)) warn("review_without_batch", rv.batchId, { batchIds: [rv.batchId] });
       const rep = reports.get(rv.batchId), items = new Set(rep && rep.verdict !== "CANNOT_CHECK" ? (rep.runs || []).flatMap(x => (x.reviewItems || []).map(i => x.runId + "/" + i.itemId)) : []);
       for (const it of rv.items) {
         const r = it && runs.get(it.recordId);
-        if (!r || r.batchId !== rv.batchId) warnings.push({ code: "review_run_unknown", detail: (it && it.recordId) || "?" });
-        else if (rep && rep.verdict !== "CANNOT_CHECK" && !items.has(it.recordId + "/" + it.itemId)) warnings.push({ code: "review_item_unknown", detail: it.recordId + " " + it.itemId });
+        if (!r || r.batchId !== rv.batchId) warn("review_run_unknown", (it && it.recordId) || "?", { batchIds: [rv.batchId] });
+        else if (rep && rep.verdict !== "CANNOT_CHECK" && !items.has(it.recordId + "/" + it.itemId)) warn("review_item_unknown", it.recordId + " " + it.itemId, { batchIds: [rv.batchId], runIds: [it.recordId] });
       }
     }
     // Gate and final outputs. Each batch they name must be loaded, its machine verdict must be the one its report gives,
     // and a diagnostic batch never belongs in one.
     const gates = [];
     for (const g of input.gates || []) {
-      if (!isGateResult(g)) { warnings.push({ code: "not_a_gate", detail: g && g.scope ? g.scope : "?" }); continue; }
+      if (!isGateResult(g)) { warn("not_a_gate", g && g.scope ? g.scope : "?"); continue; }
       if (gates.some(x => JSON.stringify(x) === JSON.stringify(g))) continue;
       gates.push(g);
       for (const [batchId, verdict] of Object.entries(g.machineVerdicts)) {
         const b = batches.get(batchId), rep = reports.get(batchId);
-        if (!b) warnings.push({ code: "gate_batch_missing", detail: g.scope + " " + batchId });
+        if (!b) warn("gate_batch_missing", g.scope + " " + batchId, { batchIds: [batchId] });
         const machine = rep ? (rep.checkerVersion >= 3 ? rep.machineVerdict : rep.verdict) : null;
-        if (machine && machine !== verdict) warnings.push({ code: "gate_report_differs", detail: g.scope + " " + batchId });
-        if (batchClass(b, rep) === "diagnostic") warnings.push({ code: "gate_has_diagnostic", detail: g.scope + " " + batchId });
+        if (machine && machine !== verdict) warn("gate_report_differs", g.scope + " " + batchId, { batchIds: [batchId] });
+        if (batchClass(b, rep) === "diagnostic") warn("gate_has_diagnostic", g.scope + " " + batchId, { batchIds: [batchId] });
       }
     }
     const probeSets = [];
     for (const p of input.probeSets || []) {
-      if (!isProbeSet(p)) { warnings.push({ code: "not_a_probe_set", detail: "?" }); continue; }
+      if (!isProbeSet(p)) { warn("not_a_probe_set", "?"); continue; }
       if (!probeSets.some(x => JSON.stringify(x) === JSON.stringify(p))) probeSets.push(p);
     }
     // Inference settings: the batch, the record and each of its student calls must name the same ones, as the runner's
@@ -249,9 +258,9 @@
       const b = batches.get(r.batchId), own = (r.student && r.student.studentInference) || null;
       const calls = (r.calls || []).filter(c => c && c.role === "student");
       if ((b && has(b, "studentInference") && JSON.stringify(b.studentInference) !== JSON.stringify(own)) || (own && b && !has(b, "studentInference"))
-        || calls.some(c => JSON.stringify(c.studentInference || null) !== JSON.stringify(own))) warnings.push({ code: "inference_mismatch", detail: r.runId });
+        || calls.some(c => JSON.stringify(c.studentInference || null) !== JSON.stringify(own))) warn("inference_mismatch", r.runId, { batchIds: [r.batchId], runIds: [r.runId] });
       const diff = r.inferenceUsage ? usageDiffers(r.inferenceUsage, [r]) : [];
-      if (diff.length) warnings.push({ code: "inference_usage_differs", detail: r.runId + " " + diff.join(",") });
+      if (diff.length) warn("inference_usage_differs", r.runId + " " + diff.join(","), { batchIds: [r.batchId], runIds: [r.runId] });
     }
     // A batch file can come without its records (a copy of a shared ledger that kept only the newest batch's records). Its
     // totals are then not compared with nothing: a batch that says it ran conversations is named once, and what it wrote
@@ -261,15 +270,15 @@
     for (const r of list) { const a = runsOfBatch.get(r.batchId); if (a) a.push(r); else runsOfBatch.set(r.batchId, [r]); }
     for (const b of batches.values()) {
       const own = runsOfBatch.get(b.batchId) || [];
-      if (!own.length) { if (batchInfo(b).done > 0) warnings.push({ code: "batch_records_absent", detail: b.batchId }); continue; }
+      if (!own.length) { if (batchInfo(b).done > 0) warn("batch_records_absent", b.batchId, { batchIds: [b.batchId] }); continue; }
       const diff = b.inferenceUsage ? usageDiffers(b.inferenceUsage, own) : [];
-      if (diff.length) warnings.push({ code: "inference_usage_differs", detail: b.batchId + " " + diff.join(",") });
+      if (diff.length) warn("inference_usage_differs", b.batchId + " " + diff.join(","), { batchIds: [b.batchId] });
     }
     for (const rep of reports.values()) {
       const own = runsOfBatch.get(rep.batchId);
       if (!own) continue;
       const diff = rep.inferenceUsage ? usageDiffers(rep.inferenceUsage, own) : [];
-      if (diff.length) warnings.push({ code: "inference_usage_differs", detail: "report " + rep.batchId + " " + diff.join(",") });
+      if (diff.length) warn("inference_usage_differs", "report " + rep.batchId + " " + diff.join(","), { batchIds: [rep.batchId] });
     }
     return { runs: list, batches: [...batches.values()], latestCard, judgeVersions, supersededBy, tutorPrompts, reports, expectations, reviews, gates, probeSets, warnings };
   }
@@ -1142,11 +1151,14 @@
   };
   // What a batch is for, which decides what may follow from it. A diagnostic batch is for development only: it needs no
   // content review, a final refuses it, and its numbers never count toward a gate. A calibration (full or probe, gate key
-  // or rest) checks the simulated student and leads to a gate or final verdict. An evaluation scores tutors.
+  // or rest) checks the simulated student and leads to a gate or final verdict. An evaluation scores tutors. Each only as
+  // a file states it: a batch with no kind, or a kind this page does not know, is "unknown", never a tutor evaluation by
+  // default (GPT review of OBS-002 B-2, R01).
   function batchClass(batch, report) {
     if ((batch && batch.gate === "diagnostic") || (report && (report.diagnostic === true || report.verdict === "DIAGNOSTIC"))) return "diagnostic";
     if ((batch && isCalibrationKind(batch.kind)) || (report && isCalibrationKind(report.batchKind))) return "calibration";
-    return "evaluation";
+    if ((batch && batch.kind === "evaluation") || (report && report.batchKind === "evaluation")) return "evaluation";
+    return "unknown";
   }
   // The record key of a run in a calibration: its probe in a probe batch, else its scripted tutor.
   const runKey = r => (r.probe && r.probe.probeId) || r.tutor.id;
