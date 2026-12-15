@@ -1,5 +1,5 @@
-// Observatory, part 4 of 14: The Overview plates I to V and the work done after layout (marks placed by value).
-// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 4 of 15: The Overview plates I to V and the work done after layout (marks placed by value).
+// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DROPS, M, WB_TOKEN, cardsOf, clear, code, el, isEval, kindLabel, kindOf, langShort, loadSample, mark, openRun, pip, select,
@@ -8,16 +8,15 @@
   tutorKeys, tutorRows */
 
 // ---------- Start: the ways in, when nothing is loaded ----------
-// The synthetic sample (where this copy of the page has one), a runs folder, and a run of one's own: the command that
-// starts the local helper, or the workbench itself when the helper already serves the page.
+// The synthetic sample (fetched only when asked for), a runs folder, and a run of one's own: the command that starts the
+// local helper, or the workbench itself when the helper already serves the page.
 const START_COMMAND = "npm run observatory";
 function renderStart() {
   const box = $("start");
   box.append(el("header", { class: "plate-head" }, el("div", { class: "title" },
-    el("h2", { id: "start-title", text: t("startTitle") }), el("p", { class: "lede", text: t("startNote") }))));
-  const sample = globalThis.PREMIUM_SAMPLE;
+    el("h2", { id: "start-title", text: t("startTitle") }), el("p", { class: "lede", text: t("startNote") + " " + t("localOnly") }))));
   const ways = [
-    sample ? [t("startSampleK"), t("startSampleText", { runs: sample.records.length }), el("button", { type: "button", class: "btn-quiet start-btn", onclick: loadSample }, t("loadSample"))] : null,
+    [t("startSampleK"), t("startSampleText"), el("button", { type: "button", class: "btn-quiet start-btn", disabled: st.sampleLoading === true, onclick: loadSample }, t("loadSample"))],
     [t("startFolderK"), t("startFolderText"), el("label", { class: "btn-primary", for: "pick-folder" }, t("openFolder"))],
     WB_TOKEN
       ? [t("startLocalK"), t("startLocalHelper"), el("button", { type: "button", class: "btn-quiet start-btn", onclick: () => setView("workbench") }, t("startGoWorkbench"))]

@@ -1,8 +1,9 @@
 // The website's copy of the Observatory: the same page and scripts, opened in demo mode on the synthetic sample.
 //
-// demoHtml() turns index.html into the demo page: a meta tag switches the page to demo mode (app/02-core.js), the bundled
-// sample scripts are left out (the page loads the sample after its first paint), the page asks not to be indexed,
-// and its policy forbids every connection (connect-src 'none'), so a file opened there cannot be sent anywhere.
+// demoHtml() turns index.html into the demo page: a meta tag switches the page to demo mode (app/02-core.js), in which
+// the page loads the sample by itself after its first paint (index.html loads no sample statically, and this checks it),
+// the page asks not to be indexed, and its policy forbids every connection (connect-src 'none'), so a file opened there
+// cannot be sent anywhere.
 // writeDemoFiles() copies what that page loads into a folder: its scripts and the three synthetic samples, unchanged. The
 // website build calls it for /observatory/try/ (src/cli/website-build.ts), whose page the site makes from demoHtml()
 // (website/prototypes/spectrum/tools/build-observatory.mjs); writeDemo() also writes this folder's own demo page.
@@ -29,7 +30,7 @@ export function pageScripts(html) {
   return [...html.matchAll(/\ssrc="([^"]+\.js)"/gu)].map(m => m[1]).filter(src => !src.startsWith("sample/"));
 }
 
-/** index.html without its bundled sample scripts: demo mode loads them itself, after the first paint. */
+/** index.html with no sample script loaded statically: the sample button and demo mode add them when needed. */
 export function withoutSampleScripts(html) {
   const out = html.split("\n").filter(line => !isSampleLine(line)).join("\n");
   if (out.includes('src="sample/')) throw new Error("a sample script is still loaded statically");

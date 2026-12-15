@@ -7,6 +7,9 @@
 //   the second of two files of one batch is the one shown, with a picker for the other.
 // - Importing a folder reads each file a reader can use exactly once, and never a file no reader opens.
 //
+// The synthetic sample is fetched only when asked for (OBS-002 B-1): a test that reads it presses the sample button, or
+// awaits loadSampleScripts() first.
+//
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
 /* global document, setTimeout */
 import assert from "node:assert/strict";
@@ -65,6 +68,12 @@ async function withPage(run) {
         await page.click(box.x, box.y);
         await sleep(200);
       },
+      // Presses the sample button, as a person would, and waits until the sample is open.
+      sample: async () => {
+        await page.evaluate("document.getElementById('load-sample').click(); true");
+        for (let i = 0; i < 100 && !(await page.evaluate("!!st.dataset && st.source.kind === 'sample'")); i++) await sleep(100);
+        assert.ok(await page.evaluate("!!st.dataset"), "the sample opens");
+      },
       external, errors,
     };
     await run(h);
@@ -77,8 +86,7 @@ async function withPage(run) {
 
 test("a card result lists exactly the version chosen, and the link keeps it", async () => {
   await withPage(async h => {
-    await h.eval("document.getElementById('load-sample').click(); true");
-    await sleep(300);
+    await h.sample();
     // A filter set before, that would hide what is looked for.
     await h.eval("st.view = 'runs'; st.f.lang = 'zh-CN'; st.runFilter.q = 'tutor:birch'; render(); true");
     const count = v => h.eval(`st.dataset.runs.filter(r => r.card.id === 'synthetic-tiles' && r.card.version === '${v}').length`);
@@ -107,7 +115,10 @@ test("a card result lists exactly the version chosen, and the link keeps it", as
     await h.page.send("Page.navigate", { url: "about:blank" });
     await sleep(200);
     await h.page.send("Page.navigate", { url: PAGE + hash.replace("fcardv=1.0.0", "fcardv=0.9.0").replace(/&?cards=[^&]*/u, "") + "&cards=all" });
-    for (let i = 0; i < 100 && !(await h.eval("document.readyState === 'complete' && typeof st === 'object' && !!st.dataset")); i++) await sleep(100);
+    for (let i = 0; i < 100 && !(await h.eval("document.readyState === 'complete' && typeof st === 'object'")); i++) await sleep(100);
+    // The link waits for its data: the sample, opened by hand.
+    assert.equal(await h.eval("!!st.pendingHash && !st.dataset"), true, "the link waits for its data");
+    await h.sample();
     await sleep(300);
     assert.deepEqual(await h.eval("[st.view, st.runFilter.focus && st.runFilter.focus.cardVersion]"), ["runs", "0.9.0"]);
     assert.equal((await rows()).length, old, "the link narrows to the same version");
@@ -119,6 +130,7 @@ test("a progress file result opens that very file, never another batch's plan, a
     // A folder as the Workbench reads it: the sample's three plans (batch synthetic-workbench) and its progress file,
     // a second, shorter copy of that file from another folder, and the progress file of a batch with no plan loaded.
     await h.eval(`(async () => {
+      await loadSampleScripts();
       const s = OBSERVATORY_WORKBENCH_SAMPLE, text = s.progress[0].text;
       const lines = text.trim().split("\\n");
       const file = (path, body) => ({ name: path.split("/").pop(), fullPath: "fx/" + path, size: body.length, text: async () => body,
@@ -175,6 +187,7 @@ test("a progress file result opens that very file, never another batch's plan, a
 test("a folder is read once per file, and files no reader opens are never read", async () => {
   await withPage(async h => {
     const r = await h.eval(`(async () => {
+      await loadSampleScripts();
       const s = PREMIUM_SAMPLE, inst = OBSERVATORY_INSTRUMENTS_SAMPLE.files[0], reads = {};
       const file = (path, body) => {
         const bytes = new TextEncoder().encode(body), count = () => { reads[path] = (reads[path] || 0) + 1; };

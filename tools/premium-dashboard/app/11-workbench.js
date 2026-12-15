@@ -1,9 +1,9 @@
-// Observatory, part 11 of 14: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
+// Observatory, part 11 of 15: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
 // stop it between jobs and resume it.
-// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, clear, code, el, fetch, fig, ident, pip, render, roman, st, t, whenShort */
+/* global $, DEMO, clear, code, el, fetch, fig, ident, pip, render, renderRailFoot, roman, st, t, whenShort */
 /* exported WB_TOKEN, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
@@ -57,7 +57,8 @@ async function workbenchConnect() {
     if (!w.setup.tape) w.setup.tape = pick(s.tapes, /^examples\/premium\/tape\.json$/u);
     if (w.setup.config) await wbLoadConfig(w.setup.config, false);
   } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
-  if (st.view === "workbench") render();
+  // The rail's foot names the checkout's version on every view; the workbench shows the rest.
+  if (st.view === "workbench") render(); else renderRailFoot();
 }
 async function wbLoadConfig(path, rerender = true) {
   const w = wbState();

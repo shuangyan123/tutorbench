@@ -1,17 +1,20 @@
-// Observatory, part 9 of 14: The run drawer and the tooltip.
-// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 9 of 15: The run drawer and the tooltip.
+// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, HEAD, M, SPH, SPW, SP_ROOM, clear, clsOf, code, colon, copyLink, drawSpecimen, drawStudent, el, fmtInt,
   fpText, inferenceText, kindOf, mark, maxTurnsOf, noteUi, partsView, pcheck, pip, promptName, secs, shaHex,
   shortCommit, shortHash, smallTable, specimenData, specimenTip, st, studentData, studentTip, svg, t, tOr, textBox,
-  timelineSection, usd, verdictMark, when, whenShort, whoOf */
+  timelineSection, usd, verdictMark, when, whenShort, whoOf, closeNav */
 /* exported openRun */
 
 // ---------- drawer ----------
+// A dialog over the page: while it is open the page behind it is inert, so Tab and a screen reader stay inside it.
 let lastFocus = null, drawerMsg = null;
+const BEHIND_DRAWER = ["app", "skip", "totop"];
 function closeDrawer() {
   $("drawer").hidden = true; $("scrim").hidden = true; openRunId = null; drawerMsg = null;
+  for (const id of BEHIND_DRAWER) $(id).inert = false;
   if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
 }
 function helpChart(m) {
@@ -38,6 +41,7 @@ let openRunId = null;
 function openRun(runId, keepFocus, focus) {
   const d = st.dataset, r = d.runs.find(x => x.runId === runId);
   if (!r) return;
+  closeNav();
   if (!keepFocus) lastFocus = document.activeElement;
   if (openRunId !== runId) st.drawerAttempt = null;
   if (focus && focus.attempt != null) st.drawerAttempt = focus.attempt;
@@ -230,6 +234,7 @@ function openRun(runId, keepFocus, focus) {
 
   const reopened = keepFocus && !box.hidden;
   $("scrim").hidden = false; box.hidden = false;
+  for (const id of BEHIND_DRAWER) $(id).inert = true;
   if (!reopened) { box.scrollTop = 0; $("drawer-close").focus(); }
   const target = focus && focus.n ? $("smsg-" + focus.n) : focus && focus.turn ? $("turn-" + focus.turn) : null;
   if (target) { target.scrollIntoView({ block: "center" }); target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash"); }

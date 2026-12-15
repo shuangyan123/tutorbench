@@ -1,5 +1,5 @@
-// Observatory, part 1 of 14: Every word on the page, Chinese and English, and the codes the runner writes.
-// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 1 of 15: Every word on the page, Chinese and English, and the codes the runner writes.
+// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 
@@ -1067,4 +1067,40 @@ Object.assign(T.en, {
   clockS: "{s} s", clockMS: "{m} min {s} s", clockHM: "{h} h {m} min",
   wbVersion: "Version", wbVersionNone: "unknown (not a git checkout)",
   wbVersionTip: "The commit of the checkout this Observatory runs from. To update, run git pull --ff-only, npm ci and npm run build in the checkout, then npm run observatory again. The page never updates itself or changes your files.",
+});
+
+// Stage B-1 (OBS-002): the frame around the views: the rail, the page bar, the data and its state, back to the top.
+Object.assign(T.zh, {
+  skipLink: "跳到正文", navLabel: "视图", navOpen: "目录", navClose: "关闭目录",
+  railGroup_run: "运行", railGroup_results: "结果", railGroup_reliability: "可靠性", railGroup_other: "其他体系",
+  railFold: "收起侧栏", railUnfold: "展开侧栏",
+  railModeHelper: "本机 Helper", railModeHelperWaiting: "本机 Helper · 正在连接", railModeFile: "以文件打开", railModeDemo: "官网示例 · 只读",
+  railVersionNone: "版本读不到（不是 git 仓库）", railVersionFile: "版本：以文件打开时看不到",
+  railVersionFileTip: "以文件打开的页面读不到仓库的提交和版本。用 npm run observatory 打开（本机 Helper），这里就会显示。",
+  railVersionDemoTip: "官网上的这份观测台只读合成示例，随网站一起更新。你打开的文件只在这个浏览器里读取，不上传。",
+  viewStart: "开始", viewNow: "已切换到{v}", viewRestored: "已切换到{v}，回到上次看到的位置",
+  toTop: "回到顶部", openFolderShort: "打开文件夹", loadSampleShort: "载入示例",
+  statusNone: "尚未载入数据", statusFailed: "合成示例没能载入，刷新页面再试", readingFolder: "正在读取 {name}（{n} 个文件）……",
+  statusProblems: "{n} 类读取问题", statusProblem1: "1 类读取问题", statusProblemsTip: "载入时发现的问题。点一下跳到问题列表。",
+  statusFiltered: "已筛选", statusFilteredTip: "当前只看：{f}。改筛选在页面顶部。",
+  statusLink: "链接待载入",
+  langSwitch: "EN，切换为英文",
+  startSampleText: "一份合成的评测数据，每个视图都有东西可看。不是任何模型的真实结果。",
+});
+Object.assign(T.en, {
+  skipLink: "Skip to content", navLabel: "Views", navOpen: "Views", navClose: "Close views",
+  railGroup_run: "Run", railGroup_results: "Results", railGroup_reliability: "Reliability", railGroup_other: "Other systems",
+  railFold: "Collapse sidebar", railUnfold: "Expand sidebar",
+  railModeHelper: "Local helper", railModeHelperWaiting: "Local helper · connecting", railModeFile: "Opened as a file", railModeDemo: "Website demo · read-only",
+  railVersionNone: "version unknown (not a git checkout)", railVersionFile: "Version: not visible as a file",
+  railVersionFileTip: "A page opened as a file cannot read its checkout's commit or version. Open it with npm run observatory (the local helper) to see them here.",
+  railVersionDemoTip: "The website's Observatory shows the synthetic sample only and is updated with the site. Files you open are read in this browser and never uploaded.",
+  viewStart: "Start", viewNow: "Now showing {v}", viewRestored: "Now showing {v}, back where you were",
+  toTop: "Back to top", openFolderShort: "Open folder", loadSampleShort: "Load sample",
+  statusNone: "No data loaded", statusFailed: "The synthetic sample did not load; reload the page to try again", readingFolder: "Reading {name} ({n} files)…",
+  statusProblems: "{n} kinds of reading problem", statusProblem1: "1 kind of reading problem", statusProblemsTip: "Problems found while loading. Click to go to the list.",
+  statusFiltered: "Filtered", statusFilteredTip: "Showing only: {f}. Change the filters at the top of the page.",
+  statusLink: "Link waiting",
+  langSwitch: "中文, switch to Chinese",
+  startSampleText: "Synthetic evaluation data with something to read in every view. Not a real result from any model.",
 });
