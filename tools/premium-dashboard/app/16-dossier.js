@@ -1,0 +1,524 @@
+// Observatory, part 16 of 17: The research dossier (OBS-002 B-2). One evaluation in seven chapters, I Conclusion to
+// VII Export, built from what its files hold and drawn mostly by the views that already exist (the tutors plate, the
+// card spread, the conversation list, Run checks, the calibration and probe plates, the other evaluations' plates),
+// read for this one evaluation only. The chapters are listed in the rail under Evaluations; the dashes at the right
+// edge stay the plates of the chapter on screen.
+//
+// Scope: a dossier reads its own batch and nothing else. Filters, list tabs and picks are kept per dossier, apart from
+// the views outside any dossier and from every other dossier, so nothing chosen in one shows up in another.
+// A chapter with nothing to show says what is missing and why; it never fills in, guesses or scores.
+// index.html loads app/00 to app/17 in order as classic scripts (file:// pages cannot load modules).
+// Their top-level names share the page's global scope, as they did inside the single app.js.
+"use strict";
+/* global $, DOS, IN, M, announce, catApplyHash, catDims, catEntry, closeDrawer, code, el, exportPack, evalPlate, findingsList, fmtInt,
+  healthPlate, headlineOf, hint, judgeAgreementBlock, p1Plate, plateHead, purposeWord, render, resetNav, runParams, runParamsOut, scaleWord, st, statusWord,
+  systemWord, t, techDetails, usd, wbState, when, whenShort */
+/* exported DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
+  openDossier, renderDossier, scopeReset, useScope */
+
+// The existing plates a dossier can show. renderPage (app/02-core.js) draws each one only when its chapter shows it.
+const DOSSIER_SECS = ["board", "cards", "value", "trends", "attention", "runs", "ops", "calib", "calib-groups", "calib-rewrites", "calib-dev",
+  "calib-review", "calib-int", "calib-usage", "probe", "probe-detail"];
+const NONE_BATCH = "\u0000";
+
+// ---------- one scope per dossier ----------
+// What the views read besides the data: filters, the list's tabs and search, picks. The views outside any dossier keep
+// one set; each dossier keeps its own, made fresh from the dossier the first time it opens.
+const NAV_KEYS = ["f", "runFilter", "limit", "calib", "calibSel", "probe", "probeSel", "callsOpen", "valueAxis", "showFilters", "qAllChecks"];
+const SCOPE = { key: "views", saved: new Map() };
+const scopeKeyNow = () => (st.view === "dossier" && st.dossier ? "d:" + st.dossier.id : "views");
+const navSnapshot = () => Object.fromEntries(NAV_KEYS.map(k => [k, st[k]]));
+const navRestore = o => { for (const k of NAV_KEYS) st[k] = o[k]; };
+function dossierNav(e) {
+  const runs = e && e.batchId ? st.dataset.runs.filter(r => r.batchId === e.batchId) : [];
+  return {
+    // The batch's own runs, under the judge configuration they used first, every card version and language: the
+    // dossier is the batch as it ran, not the folder's newest cards.
+    f: { batch: e && e.batchId ? e.batchId : NONE_BATCH, version: DOS.batchJudgeVersions(runs)[0] || null, lang: "all", cards: "all", tutor: "all", card: "all" },
+    runFilter: { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }, limit: 100,
+    calib: e ? e.batchId : null, calibSel: null, probe: e ? e.batchId : null, probeSel: null, callsOpen: e ? e.batchId : null,
+    valueAxis: null, showFilters: false, qAllChecks: false,
+  };
+}
+// Called before anything reads the filters: when the place on screen changed scope, the old scope's state is kept and
+// the new one's put back (or made fresh).
+function useScope() {
+  const key = scopeKeyNow();
+  if (key === SCOPE.key) return false;
+  SCOPE.saved.set(SCOPE.key, navSnapshot());
+  const kept = SCOPE.saved.get(key);
+  if (kept) navRestore(kept);
+  else if (key === "views") resetNav();
+  else navRestore(dossierNav(dossierEntry()));
+  SCOPE.key = key;
+  return true;
+}
+// A new load, or a link that names the whole state: every kept scope is dropped.
+function scopeReset() { SCOPE.saved.clear(); SCOPE.key = "views"; }
+const dossierEntry = () => (st.dossier ? catEntry(st.dossier.id) : null);
+// Leaves the dossier for another view, so what is set next is set on the views outside it.
+function leaveDossier(view) {
+  if (st.view !== "dossier" && st.view !== "catalogue") return;
+  st.view = view || "overview";
+  useScope();
+}
+
+// ---------- going there ----------
+function openDossier(id, ch) {
+  const e = catEntry(id);
+  if (!e) return;
+  if (!$("drawer").hidden) closeDrawer();
+  st.view = "dossier";
+  st.dossier = { id: e.id, ch: DOS.CHAPTERS.includes(ch) ? ch : "conclusion" };
+  render();
+  announce(t("dosOpened", { e: e.title, c: chapterName(st.dossier.ch) }));
+  $("view-title").focus({ preventScroll: true });
+}
+function goChapter(ch) {
+  if (!st.dossier || !DOS.CHAPTERS.includes(ch)) return;
+  if (!$("drawer").hidden) closeDrawer();
+  st.dossier.ch = ch;
+  render();
+  announce(t("viewNow", { v: chapterName(ch) }));
+}
+const chapterName = ch => DOS.ROMAN[DOS.CHAPTERS.indexOf(ch)] + " · " + t("ch_" + ch);
+// Each chapter of each dossier keeps its own scroll position (app/14-shell.js).
+const dossierMemoKey = () => (st.view === "dossier" && st.dossier ? "dossier|" + st.dossier.id + "|" + st.dossier.ch : null);
+
+// ---------- which plates each chapter shows ----------
+// lead: plates made here; secs: existing plates, read for this batch. A calibration or probe plate is used only when
+// the batch file is loaded and of that kind (those plates fall back to another batch otherwise).
+function chapterPlan(e) {
+  const ch = st.dossier.ch;
+  if (e.system !== "premium") return { lead: [instChapter], secs: [] };
+  const d = st.dataset, id = e.batchId, recs = e.has.records;
+  const probe = recs && M.probeBatches(d).some(b => b.batchId === id);
+  const calib = recs && !probe && M.calibrationBatches(d).some(b => b.batchId === id);
+  const ops = e.has.batchFile;
+  switch (ch) {
+    case "conclusion": return { lead: [conclusionPlate], secs: !recs ? [] : probe ? ["probe"] : calib ? ["calib"] : ["board"] };
+    case "protocol": return { lead: [protocolPlate], secs: [] };
+    case "diagnostics": return { lead: recs ? [] : [emptyPlate], secs: !recs ? [] : probe ? ["probe-detail"] : calib ? ["calib-groups", "calib-rewrites", "calib-dev"] : ["cards", "value", "attention"] };
+    case "evidence": return { lead: recs ? [] : [emptyPlate], secs: recs ? ["runs"] : [] };
+    case "reliability": return { lead: [reliabilityPlate], secs: recs && (calib || probe) ? ["calib-review", "calib-int"] : [] };
+    case "execution": return { lead: [executionPlate], secs: [...(ops ? ["ops"] : []), ...(recs && (calib || probe) ? ["calib-usage"] : [])] };
+    default: return { lead: [exportPlate], secs: [] };
+  }
+}
+// The show map for renderPage: the dossier's own containers, and the existing plates its chapter uses.
+function dossierShow() {
+  const e = dossierEntry(), out = { dossier: !!e, "dossier-foot": !!e };
+  for (const id of DOSSIER_SECS) out[id] = false;
+  if (!e) return out;
+  for (const id of chapterPlan(e).secs) out[id] = true;
+  return out;
+}
+
+// ---------- the page ----------
+function renderDossier(vs) {
+  const e = dossierEntry(), box = $("dossier");
+  if (!e) return;
+  box.append(dossierHead(e));
+  const plan = chapterPlan(e);
+  for (const make of plan.lead) { const n = make(e, vs); if (n) box.append(n); }
+  renderFoot(e);
+}
+// Every plate of the chapter numbered by the chapter: III.1, III.2, … (the views' own numbers belong to the views).
+function dossierNumbers() {
+  if (!st.dossier) return;
+  const no = DOS.ROMAN[DOS.CHAPTERS.indexOf(st.dossier.ch)];
+  let k = 0;
+  for (const s of document.querySelectorAll("#plates section.sec")) {
+    if (s.hidden || s.closest("[hidden]")) continue;
+    const n = s.querySelector(":scope > .plate-head .plate-no");
+    if (n) n.textContent = t("plate", { n: no + "." + ++k });
+  }
+}
+
+// The dossier's header, the same on every chapter: what it is, its four dimensions, how much, and what limits it.
+function dossierHead(e) {
+  const runs = e.batchId ? st.dataset.runs.filter(r => r.batchId === e.batchId) : [];
+  const versions = DOS.batchJudgeVersions(runs);
+  const dims = catDims(e);
+  const dl = el("dl", { class: "dos-dims" }, dims.map(x => el("div", { class: "dos-dim dim-" + x.key + (x.elig ? " elig-" + x.elig : "") },
+    el("dt", null, hint(el("span", { text: t("dosDim_" + x.key) }), t("dimTip_" + x.key))),
+    el("dd", { class: "dv" + (x.stopped ? " stopped" : "") + (x.value ? "" : " faint"), text: x.value ? (x.stopped ? "✕ " : "") + x.value : "—" }),
+    x.earlier ? el("dd", { class: "dn small", text: t("dosEarlierStop", { s: code(x.earlier) }) }) : null,
+    el("dd", { class: "dn small faint", text: x.note }))));
+  const facts = [scaleWord(e) + (e.scale.planned != null && e.scale.planned !== e.scale.n ? " / " + fmtInt(e.scale.planned) + " " + t("dosPlanned") : ""),
+    e.scale.superseded ? t("dosSuperseded", { n: e.scale.superseded }) : null,
+    e.at ? whenShort(e.at) : null].filter(Boolean);
+  const who = e.who.length ? el("span", null, el("span", { class: "faint", text: t("catWho") + " " }), e.who.join(", ")) : null;
+  const judges = versions.length > 1 ? el("label", { class: "dos-judges", for: "dos-judges" }, t("fVersion"),
+    el("select", { id: "dos-judges", onchange: ev => { st.f.version = ev.target.value; render(); } },
+      versions.map(v => { const o = el("option", { value: v, text: v }); if (v === st.f.version) o.selected = true; return o; }))) : null;
+  return el("header", { class: "dos-head" },
+    el("div", { class: "dos-crumb" },
+      el("button", { type: "button", class: "link-btn dos-back", onclick: () => { st.view = "catalogue"; render(); } }, "← " + t("dosBack")),
+      el("span", { class: "dos-kicker", text: [systemWord(e), purposeWord(e)].filter(Boolean).join(" · ") })),
+    el("p", { class: "dos-title" }, e.title),
+    e.purpose.text ? el("p", { class: "dos-purpose", text: "“" + e.purpose.text + "”" }) : null,
+    e.path ? el("p", { class: "dos-path mono faint small", text: e.path }) : null,
+    dl,
+    el("p", { class: "dos-facts small" }, el("span", { text: facts.join(" · ") }), who ? [" · ", who] : null, judges),
+    relationsLine(e), limitsList(dossierLimits(e)));
+}
+function relationsLine(e) {
+  if (!e.relations.length) return null;
+  return el("p", { class: "dos-rel small" }, e.relations.flatMap((r, i) => {
+    const targets = r.targets.filter(id => catEntry(id));
+    return [i ? el("span", { class: "faint", text: " · " }) : null, el("span", { class: "faint", text: t("rel_" + r.kind) + " " }),
+      ...(targets.length ? targets.flatMap((id, j) => [j ? ", " : "", el("button", { type: "button", class: "link-btn mono", onclick: () => openDossier(id) }, catEntry(id).title)])
+        : [el("span", { class: "mono", text: r.value })]),
+      !targets.length && r.kind !== "derived" && r.kind !== "source" ? el("span", { class: "faint", text: " (" + t("relNotLoaded") + ")" }) : null];
+  }));
+}
+// What limits what this dossier can say, in order of weight. Shown on every chapter, never folded away.
+function dossierLimits(e) {
+  const out = [];
+  const add = (level, key, vars) => out.push({ level, text: t(key, vars) });
+  if (e.eligibility.value === "synthetic") add("warn", "limSynthetic");
+  if (e.eligibility.value === "excluded") add("warn", "limDiagnostic");
+  if (e.eligibility.value === "p2-not-eligible") add("warn", "limP2No");
+  if (e.status.stopped) add("warn", "limStopped", { s: statusWord(e) });
+  if (e.system === "premium") {
+    if (!e.has.batchFile) add("warn", e.has.records ? "limNoBatch" : "limNoRecords");
+    else if (!e.has.records) add("warn", "limNoRecords");
+    if (e.scale.planned != null && e.has.records && e.scale.n - e.scale.superseded < e.scale.planned) add("warn", "limShort", { n: e.scale.n - e.scale.superseded, p: e.scale.planned });
+    const runs = st.dataset.runs.filter(r => r.batchId === e.batchId), versions = DOS.batchJudgeVersions(runs);
+    if (versions.length > 1) add("note", "limJudges", { v: st.f.version || versions[0], n: versions.length });
+  }
+  // Not knowing whether the records may stand as evidence is a limit to read before any figure, not a footnote.
+  if (e.eligibility.value === "unknown") add("warn", "limEligUnknown");
+  return out;
+}
+const limitsList = items => (items.length ? el("ul", { class: "dos-limits" }, items.map(x => el("li", { class: "lim-" + x.level, text: x.text }))) : null);
+function renderFoot(e) {
+  const foot = $("dossier-foot"), i = DOS.CHAPTERS.indexOf(st.dossier.ch);
+  const step = (j, cls, arrowFirst) => {
+    const ch = DOS.CHAPTERS[j];
+    if (!ch) return el("span");
+    return el("button", { type: "button", class: "dos-step " + cls, onclick: () => goChapter(ch) },
+      arrowFirst ? "← " : null, el("span", { class: "dos-step-k faint", text: t(cls === "prev" ? "dosPrev" : "dosNext") + " " }), chapterName(ch), arrowFirst ? null : " →");
+  };
+  foot.append(el("nav", { class: "dos-foot", "aria-label": t("dosChapters", { e: e.title }) }, step(i - 1, "prev", true), step(i + 1, "next", false)));
+}
+
+// ---------- the chapters' own plates ----------
+const plate = (key, title, about) => {
+  const sec = el("section", { class: "sec dos-plate", id: "dos-" + key, "aria-labelledby": "dos-" + key + "-title" });
+  sec.append(plateHead("·", "dos-" + key + "-title", title, null, about || null));
+  return sec;
+};
+const faintDash = () => el("span", { class: "faint", text: "—" });
+const dosList = xs => (xs && xs.length ? xs.join(", ") : null);
+function emptyPlate(e) {
+  const sec = plate("empty", t("dosEmptyTitle"));
+  sec.append(el("p", { class: "empty-note", text: t(e.has.batchFile ? "dosEmptyBatchOnly" : e.has.plan ? "dosEmptyPlanOnly" : "dosEmptyProgressOnly") }));
+  return sec;
+}
+
+// I. What the batch's records support, how far they reach, and what they cannot say.
+function conclusionPlate(e, vs) {
+  const sec = plate("conclusion", t("dcTitle"), t("dcAbout"));
+  if (!e.has.records) { sec.append(el("p", { class: "dc-undecidable" }, el("strong", { text: t("dcUndecidable") }), " ", t("dcNoRecords"))); return sec; }
+  const C = DOS.premiumConclusion(vs, M), a = C.all;
+  const cal = e.purpose.kind === "calibration" || e.purpose.kind === "calibration-probe";
+  // The reach: what the counted runs cover. Each number is the records', under one judge configuration.
+  sec.append(el("dl", { class: "dc-reach" },
+    reach(t("dcTutors"), String(C.tutors.length)), reach(t("dcCards"), String(C.cards.length), dosList(C.cards)),
+    reach(t("dcLangs"), C.langs.length ? C.langs.join(", ") : "—"), reach(t("dcRepeats"), C.repeats == null ? "—" : String(C.repeats)),
+    reach(t("dcJudges"), st.f.version || "—", C.judgeVersions.length > 1 ? t("dcJudgesOther", { n: C.judgeVersions.length - 1 }) : null)));
+  if (cal) {
+    sec.append(el("p", { class: "dc-lead", text: t("dcCalibration") }));
+  } else if (C.undecidable) {
+    sec.append(el("p", { class: "dc-undecidable" }, el("strong", { text: t("dcUndecidable") }), " ", t("dcNoScored", { n: a.total })));
+  } else {
+    sec.append(el("p", { class: "dc-lead", text: t("dcLead", { s: a.scored, n: a.total }) }));
+  }
+  // The denominator, whole: what counted and why the rest did not. Each line opens those very conversations.
+  const ev = vs.filter(v => !M.NOT_EVALUATION.includes(v.state));
+  const lines = [
+    ["scored", a.scored, t("dcCounted")], ["needs_review", a.needsReview, t("dcNeedsReview")], ["unscorable", a.error + a.studentInvalid, t("dcUnscorable")],
+    ["other_version", a.otherVersion, t("dcOtherVersion")], ["superseded", a.superseded, t("dcSuperseded")], ["calibration", a.calibration, t("dcCalibrationRuns")],
+  ].filter(([, n], i) => n || i === 0);
+  sec.append(el("div", { class: "dc-cols" },
+    el("div", { class: "dc-block" }, el("h3", { text: t("dcDenominator", { n: a.total }) }),
+      el("table", { class: "aligned dc-table" }, el("tbody", null, lines.map(([state, n, label]) => el("tr", null,
+        el("th", { scope: "row", text: label }), el("td", { class: "num", text: fmtInt(n) }),
+        el("td", null, n ? toEvidence(t("dcSee"), { state }) : null)))))),
+    findingsBlock(ev)));
+  sec.append(limitsList([
+    { level: "note", text: t("dcNotLearning") },
+    { level: "note", text: t("dcOnlyBatch") },
+    C.cards.length > new Set(C.cards.map(c => c.split("@")[0])).size ? { level: "warn", text: t("dcCardVersions") } : null,
+  ].filter(Boolean)));
+  return sec;
+}
+const reach = (k, v, tip) => el("div", null, el("dt", { text: k }), el("dd", { class: "num" }, tip ? hint(el("span", { text: v }), tip) : v));
+// A way from a finding to the conversations behind it: the evidence chapter, its list narrowed to them.
+function toEvidence(label, filter) {
+  return el("button", { type: "button", class: "link-btn dc-go", onclick: () => {
+    Object.assign(st.runFilter, { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }, filter);
+    st.limit = 100;
+    goChapter("evidence");
+    // The narrowed list, not the dossier's header, is what was asked for: it comes to the top of the window (under the
+    // bar) and takes the focus, so the keyboard and a screen reader carry on from the conversations.
+    const list = $("runs");
+    if (list && !list.hidden) {
+      window.scrollTo(0, Math.max(0, Math.round(list.getBoundingClientRect().top + window.scrollY - $("bar").offsetHeight)));
+      if (!list.hasAttribute("tabindex")) list.setAttribute("tabindex", "-1");
+      list.focus({ preventScroll: true });
+    }
+  } }, label + " →");
+}
+// The findings the records state outright: the rule reasons of failed or flawed runs, split panels, runs waiting for a
+// reviewer. Counted, never weighed; each opens its conversations.
+function findingsBlock(ev) {
+  const reasons = new Map();
+  for (const v of ev) if (v.state === "scored" && v.verdict !== "good") for (const r of v.reasons) reasons.set(r, (reasons.get(r) || 0) + 1);
+  const top = [...reasons].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 6);
+  const split = ev.filter(v => v.disagreements.length).length;
+  const rows = [
+    ...top.map(([r, n]) => [code(r), n, { q: "reason:" + r }]),
+    split ? [t("dcSplit"), split, { disagree: true }] : null,
+  ].filter(Boolean);
+  return el("div", { class: "dc-block" }, el("h3", { text: t("dcFindings") }),
+    rows.length ? el("table", { class: "aligned dc-table" }, el("tbody", null, rows.map(([label, n, filter]) => el("tr", null,
+      el("th", { scope: "row", text: label }), el("td", { class: "num", text: fmtInt(n) }), el("td", null, toEvidence(t("dcSee"), filter))))))
+      : el("p", { class: "small muted", text: t("dcNoFindings") }),
+    el("p", { class: "small faint", text: t("dcFindingsRule") }));
+}
+
+// II. The configuration the batch file planned beside what the records ran with. A difference is shown, never mended.
+function protocolPlate(e, vs) {
+  const sec = plate("protocol", t("dpTitle"), t("dpAbout"));
+  const d = st.dataset, b = d.batches.find(x => x.batchId === e.batchId) || null, bi = b ? M.batchInfo(b) : null;
+  const plans = st.wb ? st.wb.plans.filter(p => p.plan && p.plan.batchId === e.batchId) : [];
+  const p = plans.length ? plans[plans.length - 1].plan : null;
+  const recs = vs.map(v => v.record);
+  const uniq = xs => [...new Set(xs.filter(x => x != null && x !== ""))];
+  const model = x => (x ? [x.label || x.id, x.pinnedVersion || x.requestedModel].filter(Boolean).join(" · ") : null);
+  const cardsOf = list => uniq((list || []).map(c => c && c.id + "@" + c.version));
+  const modeText = m => (m ? (t("mode_" + m) === "mode_" + m ? m : t("mode_" + m)) : null);
+  const rows = [
+    // Each row: what is shown in each column, then what is compared (the same kind of value on both sides: a model's
+    // pinned version against the version the provider reported, a judge configuration's version against the versions
+    // the scorings name). Only a real difference in the compared values is marked.
+    ["dpMode", modeText(p && p.mode), modeText(b && b.mode), null, "dpModeTip"],
+    ["dpCards", dosList(cardsOf(p && p.cards)), dosList(cardsOf(b && b.cards)), dosList(uniq(recs.map(r => r.card.id + "@" + r.card.version))), null,
+      cardsOf(b && b.cards), uniq(recs.map(r => r.card.id + "@" + r.card.version))],
+    ["dpLangs", dosList(p && p.languages), dosList(b && b.languages), dosList(uniq(recs.map(r => r.card.lang))), null, b && b.languages, uniq(recs.map(r => r.card.lang))],
+    ["dpRepeats", p && p.repeats, b && b.repeats, recs.length ? Math.max(...recs.map(r => (r.repeat && Number.isInteger(r.repeat.index) ? r.repeat.index : 0))) : null, "dpRepeatsTip"],
+    ["dpTutors", dosList((p && p.tutors || []).map(model)), dosList((b && b.tutors || []).map(model)),
+      dosList(uniq(recs.map(r => [r.tutor.label || r.tutor.id, r.tutor.resolvedModel || r.tutor.pinnedVersion].filter(Boolean).join(" · ")))), null,
+      (b && b.tutors || []).map(x => x && (x.label || x.id)), uniq(recs.map(r => r.tutor.label || r.tutor.id))],
+    ["dpStudent", p && p.student ? model(p.student) : null, b && b.student ? model(b.student) : null, dosList(uniq(recs.map(r => r.student && (r.student.resolvedModel || r.student.requestedModel)))), null,
+      b && b.student ? [b.student.pinnedVersion || b.student.requestedModel] : null, uniq(recs.map(r => r.student && (r.student.resolvedModel || r.student.pinnedVersion || r.student.requestedModel)))],
+    ["dpJudges", p && p.judges ? dosList(p.judges.map(model)) : null, b ? [b.judgeConfigVersion, dosList((b.judges || []).map(model))].filter(Boolean).join(" · ") || null : null,
+      dosList(uniq(vs.map(v => v.judgeVersion))), null, b && b.judgeConfigVersion ? [b.judgeConfigVersion] : null, uniq(vs.map(v => v.judgeVersion))],
+    ["dpRules", null, dosList(uniq((b && b.cards || []).map(c => c && c.rulesVersion))), dosList(uniq(recs.map(r => r.card.rulesVersion))), null,
+      uniq((b && b.cards || []).map(c => c && c.rulesVersion)), uniq(recs.map(r => r.card.rulesVersion))],
+    // The plan's budget and hard cap as Core wrote them (WB.budgetLine reads the same fields); its cost envelope is an
+    // estimate for the positions still to run, so it stays on the workbench and is not set beside a spend here.
+    ["dpBudget", p && p.budget && typeof p.budget.budgetUsd === "number" ? usd(p.budget.budgetUsd) + (typeof p.budget.hardCapUsd === "number" ? " · " + t("btCap") + " " + usd(p.budget.hardCapUsd) : "") : null,
+      bi && typeof bi.budgetUsd === "number" ? usd(bi.budgetUsd) + (typeof bi.hardCapUsd === "number" ? " · " + t("btCap") + " " + usd(bi.hardCapUsd) : "") : null,
+      bi && typeof bi.spentUsd === "number" ? usd(bi.spentUsd) + (bi.reconciled.length ? " · " + t("dpReconciled", { u: bi.reconciled.map(r => r.provider + " " + usd(r.actualUsd)).join(", ") }) : "") : null, "dpBudgetTip"],
+    ["dpRuns", p && p.counts && Number.isSafeInteger(p.counts.jobs) ? p.counts.jobs : null, bi ? bi.planned : null, recs.length ? recs.length : null, null,
+      bi && bi.planned != null ? [String(bi.planned)] : null, recs.length ? [String(recs.length - recs.filter(r => (d.supersededBy || {})[r.runId]).length)] : null],
+    ["dpWhen", null, b && b.createdAt ? when(b.createdAt) : null, recs.length ? whenShort(recs.map(r => r.createdAt).sort()[0]) + " – " + whenShort(recs.map(r => r.createdAt).sort().at(-1)) : null],
+  ];
+  const cols = [p ? "dpColPlan" : null, "dpColBatch", "dpColRecords"].filter(Boolean);
+  const sameSet = (a, c) => { const x = uniq(a || []).map(String).sort(), y = uniq(c || []).map(String).sort(); return x.length === y.length && x.every((v, i) => v === y[i]); };
+  const differs = (a, c) => !!a && !!c && uniq(a).length > 0 && uniq(c).length > 0 && !sameSet(a, c);
+  const cell = (v, diff) => el("td", { class: diff ? "dp-diff" : null }, v == null || v === "" ? faintDash() : el("span", { text: String(v) }),
+    diff ? el("span", { class: "dp-mark", "data-tip": t("dpDiffers"), tabindex: "0", "aria-label": t("dpDiffers"), text: " ≠" }) : null);
+  const body = el("tbody", null, rows.map(([k, pv, bv, rv, tip, bc, rc]) => {
+    const th = el("th", { scope: "row", text: t(k) });
+    return el("tr", null, tip ? hint(th, t(tip)) : th, p ? cell(pv) : null, cell(bv), cell(rv, differs(bc, rc)));
+  }));
+  sec.append(el("div", { class: "scroll-x" }, el("table", { class: "aligned dp-table" },
+    el("thead", null, el("tr", null, el("th", { scope: "col", text: t("dpColItem") }), cols.map(c => el("th", { scope: "col", text: t(c) })))), body)));
+  if (!b) sec.append(el("p", { class: "plate-warn", text: t("dpNoBatch") }));
+  sec.append(el("p", { class: "small faint", text: t("dpRule") }));
+  // Identifiers that change no reading: commit, tape, configuration hash, plan file.
+  const tech = [b && b.gitCommit ? ["gitCommit", b.gitCommit] : null, b && b.tapeHash ? ["tapeHash", b.tapeHash] : null,
+    p && p.configSha256 ? ["configSha256", p.configSha256] : null, plans.length ? [t("dpPlanFile"), plans[plans.length - 1].path] : null].filter(Boolean);
+  if (tech.length) sec.append(techDetails("dos-protocol", el("dl", { class: "dp-tech" }, tech.map(([k, v]) => el("div", null, el("dt", { text: k }), el("dd", { class: "mono", text: v }))))));
+  return sec;
+}
+
+// V. Every check that bears on how far the result can be trusted, with whether it was done here. A check that was not
+// run is named as not run, never as passed.
+function reliabilityPlate(e, vs) {
+  const sec = plate("reliability", t("drTitle"), t("drAbout"));
+  const d = st.dataset, ev = vs.filter(v => !M.NOT_EVALUATION.includes(v.state) && v.state !== "other_version");
+  const ja = M.judgeAgreement(vs), sum = M.disagreementSummary(ev);
+  const invalid = vs.reduce((n, v) => n + v.judgeErrors.length, 0);
+  const runIds = new Set(vs.map(v => v.record.runId));
+  const warns = d.warnings.filter(w => String(w.detail || "").includes(e.batchId) || [...runIds].some(id => String(w.detail || "").includes(id)));
+  const review = d.reviews ? d.reviews.get(e.batchId) : null;
+  const gates = (d.gates || []).filter(g => g.machineVerdicts && Object.prototype.hasOwnProperty.call(g.machineVerdicts, e.batchId));
+  const cal = e.purpose.kind === "calibration" || e.purpose.kind === "calibration-probe";
+  const linked = e.relations.filter(r => r.kind === "series" || r.kind === "prior");
+  const a = DOS.premiumConclusion(vs, M).all;
+  const pairs = ja.pairs.filter(p => p.runs);
+  const rows = [
+    ["drAgreement", pairs.length ? "done" : "not", pairs.length ? t("drAgreementDone", { n: ja.runs, p: pairs.length }) : t("drAgreementNot")],
+    ["drSplit", ev.length ? "done" : "not", ev.length ? t("drSplitLine", { r: sum.runsWith, n: sum.total }) : t("drNothing"), sum.runsWith ? { disagree: true } : null],
+    ["drInvalid", vs.length ? "done" : "not", t("drInvalidLine", { n: invalid })],
+    ["drCalib", cal ? "self" : linked.length ? "linked" : "not", cal ? t("drCalibSelf") : linked.length ? t("drCalibLinked", { l: linked.map(r => r.value).join(", ") }) : t("drCalibNot")],
+    ["drProbe", e.relations.some(r => r.kind === "probe-set") ? "linked" : "not", e.relations.some(r => r.kind === "probe-set") ? t("drProbeSet", { v: e.relations.find(r => r.kind === "probe-set").value }) : t("drProbeNot")],
+    ["drReview", review ? "done" : "not", review ? t("drReviewLine", { s: code(review.status) }) : t("drReviewNot")],
+    ["drGate", gates.length ? "done" : "not", gates.length ? gates.map(g => [g.kind, g.scope, g.verdict].filter(Boolean).join(" ")).join(" · ") : t("drGateNot")],
+    ["drCoverage", e.has.records ? "done" : "not", e.has.records ? t("drCoverageLine", { n: a.total, p: e.scale.planned ?? "—", s: a.scored, x: a.error + a.studentInvalid, sup: a.superseded }) : t("drNothing")],
+    ["drWarnings", warns.length ? "issue" : "done", warns.length ? [...new Set(warns.map(w => code(w.code)))].join(" · ") : t("drWarningsNone")],
+  ];
+  sec.append(el("div", { class: "scroll-x" }, el("table", { class: "aligned dr-table" },
+    el("thead", null, el("tr", null, ["drColCheck", "drColState", "drColWhat"].map(k => el("th", { scope: "col", text: t(k) })), el("th", { scope: "col" }, el("span", { class: "sr-only", text: t("drColGo") })))),
+    el("tbody", null, rows.map(([k, state, what, filter]) => el("tr", { class: "dr-" + state },
+      hint(el("th", { scope: "row", text: t(k) }), t(k + "Tip")),
+      el("td", { class: "dt-status dr-state", text: t("drState_" + state) }),
+      el("td", { class: "dr-what", text: what }),
+      el("td", null, filter ? toEvidence(t("dcSee"), filter) : null)))))));
+  sec.append(el("p", { class: "small faint", text: t("drRule") }));
+  if (pairs.length) sec.append(judgeAgreementBlock(ja));
+  return sec;
+}
+
+// VI. The batch file's account of the run is in Run checks below; plans and progress files, when loaded, are named here.
+function executionPlate(e) {
+  const w = st.wb, plans = w ? w.plans.map((p, i) => [p, i]).filter(([p]) => p.plan && p.plan.batchId === e.batchId) : [];
+  const streams = w ? w.streams.map((s, i) => [s, i]).filter(([s]) => s.batchId === e.batchId) : [];
+  const sec = plate("execution", t("deTitle"), t("deAbout"));
+  const toWb = (key, i) => el("button", { type: "button", class: "link-btn", onclick: () => {
+    const s = wbState();
+    if (key === "plan") { s.planSel = i; s.streamSel = null; } else { s.streamSel = i; }
+    leaveDossier("workbench");
+    render();
+  } }, t("deOpenWb") + " →");
+  const rows = [
+    ["deBatch", e.has.batchFile ? t("deBatchYes") : t("deBatchNo")],
+    ...plans.map(([p, i]) => ["dePlan", el("span", null, el("span", { class: "mono", text: p.path }), " ", toWb("plan", i))]),
+    ...streams.map(([s, i]) => ["deProgress", el("span", null, el("span", { class: "mono", text: s.path }), " ", toWb("stream", i))]),
+  ];
+  if (!plans.length && !streams.length) rows.push(["deProgress", t("deNoProgress")]);
+  sec.append(el("dl", { class: "de-list" }, rows.map(([k, v]) => el("div", null, el("dt", { text: t(k) }), el("dd", null, v)))));
+  sec.append(el("p", { class: "small faint", text: t("deRule") }));
+  return sec;
+}
+
+// VII. What the review pack holds for this batch, read from what is loaded, and the button that makes it.
+function exportPlate(e) {
+  const sec = plate("export", t("dxTitle"), t("dxAbout"));
+  const d = st.dataset, id = e.batchId;
+  if (!e.has.records && !e.has.batchFile) { sec.append(el("p", { class: "empty-note", text: t("dxNothing") })); return sec; }
+  const c = M.calibrationOf(d, id);
+  const recs = d.runs.filter(r => r.batchId === id), sup = d.supersededBy || {};
+  const yes = ok => el("td", { class: "dt-status " + (ok ? "muted" : "faint"), text: ok ? t("dxIn") : t("dxNotLoaded") });
+  const rows = [
+    ["dxRecords", true, t("dxRecordsN", { n: recs.length, s: recs.filter(r => sup[r.runId]).length })],
+    ["dxBatch", e.has.batchFile, null],
+    ["dxReport", d.reports.has(id), null],
+    ["dxExpect", !!c.expectations, null],
+    ["dxReview", !!(d.reviews && d.reviews.get(id)), null],
+    ["dxGates", c.final.outputs.length > 0, c.final.outputs.length ? String(c.final.outputs.length) : null],
+    ["dxProbes", !!c.probeSet, c.probes ? null : t("dxNotProbe")],
+    ["dxIndex", st.source.kind !== "sample" ? !!(st.files && st.files.indexes && st.files.indexes.size) : true, null],
+    ["dxTables", true, t("dxTablesWhat")],
+  ];
+  sec.append(el("div", { class: "scroll-x" }, el("table", { class: "aligned dx-table" },
+    el("thead", null, el("tr", null, ["dxColPart", "dxColState", "dxColNote"].map(k => el("th", { scope: "col", text: t(k) })))),
+    el("tbody", null, rows.map(([k, ok, note]) => el("tr", null, el("th", { scope: "row", text: t(k) }), yes(ok), el("td", { class: "small muted", text: note || "" })))))));
+  sec.append(el("div", { class: "row dx-acts" }, el("button", { type: "button", class: "btn-quiet", onclick: () => exportPack(id) }, t("exportPack") + " ↓")));
+  sec.append(limitsList([
+    st.source.kind === "sample" ? { level: "warn", text: t("dxSynthetic") } : { level: "note", text: t("dxOriginal") },
+    { level: "note", text: t("dxNotYet") }]));
+  return sec;
+}
+
+// ---------- other evaluations: one file, seven chapters ----------
+// The file's own plate is chapter III; the other chapters say what the file holds for each, in its own units.
+function instChapter(e) {
+  const inst = st.inst, x = inst.order.find(it => DOS.instrumentId(it) === e.id), n = inst.order.indexOf(x) + 1;
+  const nums = new Map(inst.order.map((it, i) => [it, i + 1]));
+  const ch = st.dossier.ch, row = inst.rows[n - 1];
+  if (ch === "diagnostics") return x.kind === "tutor-health" ? healthPlate(x, n, nums) : x.kind === "tutor-eval" ? evalPlate(x, n, nums) : p1Plate(x, n);
+  const sec = plate("inst-" + ch, t("di_" + ch));
+  const facts = (pairs) => el("dl", { class: "de-list" }, pairs.filter(p => p && p[1] != null && p[1] !== "").map(([k, v]) => el("div", null, el("dt", { text: k }), el("dd", null, v instanceof Node ? v : String(v)))));
+  const see = el("button", { type: "button", class: "link-btn", onclick: () => goChapter("diagnostics") }, t("diSeePlate") + " →");
+  if (ch === "conclusion") {
+    sec.append(el("p", { class: "dc-lead" }, el("span", { class: "state inst-head" }, ...headlineOf(row))));
+    if (x.kind === "tutor-health" && IN.healthReading(x).overall !== "determined") sec.append(el("p", { class: "dc-undecidable" }, el("strong", { text: t("dcUndecidable") }), " ", t("diHealthPartial", { a: x.coverage.assessed ?? "?", t: x.coverage.total ?? "?" })));
+    sec.append(el("p", null, see));
+    sec.append(limitsList([{ level: "note", text: t("diOwnUnits_" + x.kind) }, { level: "note", text: t("diNoSum") }, x.kind !== "p1-audit" ? { level: "note", text: t("dcNotLearning") } : null].filter(Boolean)));
+  } else if (ch === "protocol") {
+    const tutor = x.kind === "tutor-eval" ? x.tutor : x.kind === "tutor-health" && x.evaluation ? x.evaluation.tutor : null;
+    sec.append(facts([
+      [t("instRun"), x.runId || null], [t("diDataset"), x.dataset && x.dataset.id ? x.dataset.id + (x.dataset.version ? "@" + x.dataset.version : "") : null],
+      [t("diTutor"), tutor ? tutor.label : null], [t("diJudge"), x.judge ? x.judge.label : null], [t("diRunsPerCase"), x.runsPerCase || null],
+      [t("hSuite"), x.suite && x.suite.id ? x.suite.id + "@" + x.suite.version : null], [t("hProfile"), x.profile && x.profile.id ? x.profile.id + "@" + x.profile.version : null],
+      [t("hEvaluator"), x.evaluatorVersion || null], [t("hScoring"), x.scoringIdentity || null], [t("pVersion"), x.kind === "p1-audit" ? x.version : null],
+      [t("instFile"), x.path]]));
+    sec.append(el("p", { class: "small faint", text: t("diNoPlan") }));
+  } else if (ch === "evidence") {
+    if (x.kind === "tutor-health") { sec.append(el("p", { class: "small muted", text: t("diHealthEvidence") })); sec.append(findingsList(x, x.evaluation ? nums.get(x.evaluation) : null)); }
+    else if (x.kind === "tutor-eval") sec.append(el("p", { class: "small muted", text: t("diEvalEvidence", { n: x.caseRunCount }) }), el("p", null, see));
+    else sec.append(facts([[t("pTranscripts"), x.transcripts.published + " / " + x.transcripts.planned]]), el("p", { class: "small muted", text: t("diP1Evidence") }));
+  } else if (ch === "reliability") {
+    if (x.kind === "tutor-health") {
+      const R = IN.healthReading(x);
+      sec.append(facts([[t("hEvDims"), R.dimensions.assessed + " / " + R.dimensions.total], [t("hEvRecords"), R.records.present + " / " + R.records.expected],
+        [t("hEvErrors"), R.errors ? R.errors.n + " / " + R.errors.of : "—"], [t("hEvUnresolved"), String(R.unresolved)]]));
+    } else if (x.kind === "tutor-eval") {
+      sec.append(facts([[t("diErrors"), x.counts.error + " / " + x.caseRunCount], [t("eCritical"), x.signals ? t("eSignal", { c: x.signals.critical.confirmed, a: x.signals.critical.absent, u: x.signals.critical.unavailable }) : null]]));
+    } else {
+      sec.append(facts([[t("pP2"), x.p2Eligible ? t("yes") : t("no")], [t("pVerdict"), x.verdict], [t("pPositions"), x.positions.attempted + " / " + x.positions.planned]]), el("p", null, see));
+    }
+    sec.append(el("p", { class: "small faint", text: t("diNotRun_" + x.kind) }));
+  } else if (ch === "execution") {
+    sec.append(facts(x.kind === "p1-audit" ? [[t("pStop"), x.stopReason ? code(x.stopReason) : t("pStopNone")], [t("pLastCall"), x.ledger.lastCall ? when(x.ledger.lastCall) : null],
+      [t("pLedger"), x.ledger.usd == null ? null : "$" + x.ledger.usd], [t("diAttempts"), x.ledger.attempts]]
+      : [[t("diStarted"), x.startedAt ? when(x.startedAt) : x.evaluation && x.evaluation.startedAt ? when(x.evaluation.startedAt) : null], [t("diFinished"), x.finishedAt ? when(x.finishedAt) : null],
+        [t("diCaseRuns"), x.kind === "tutor-eval" ? x.counts.passed + " / " + x.caseRunCount + " · " + t("diErrorsN", { n: x.counts.error }) : x.coverage.caseRuns != null ? x.coverage.caseRuns + " / " + x.coverage.caseRunsExpected : null]]));
+    sec.append(el("p", { class: "small faint", text: t("diNoLedger_" + x.kind) }));
+  } else {
+    sec.append(el("p", { class: "empty-note", text: t("diNoPack") }), facts([[t("instFile"), x.path]]));
+  }
+  return sec;
+}
+
+// ---------- the address ----------
+function dossierHash(p) {
+  const e = dossierEntry();
+  if (!e) return;
+  p.d = e.id;
+  if (st.dossier.ch !== "conclusion") p.ch = st.dossier.ch;
+  if (e.system !== "premium") return;
+  const versions = DOS.batchJudgeVersions(st.dataset.runs.filter(r => r.batchId === e.batchId));
+  if (st.f.version && st.f.version !== versions[0]) p.judges = st.f.version;
+  if (st.dossier.ch === "evidence") runParamsOut(p);
+  if (st.dossier.ch === "execution" && st.callsOpen && st.callsOpen !== e.batchId) p.calls = st.callsOpen;
+  // A pick on a calibration or probe plate, only where the chapter shows that plate.
+  const shown = chapterPlan(e).secs;
+  if (st.calibSel && st.calibSel.batchId === e.batchId && shown.some(x => x.startsWith("calib"))) { const sel = { ...st.calibSel }; delete sel.batchId; p.sel = JSON.stringify(sel); }
+  if (st.probeSel && shown.some(x => x.startsWith("probe"))) p.psel = st.probeSel;
+}
+// A link to a dossier: the dossier, its chapter, and what the chapter had chosen. Returns false when the open data has
+// no such dossier, or not everything the link names.
+function dossierApplyHash(p) {
+  const e = catEntry(p.d);
+  if (!e) { st.view = "catalogue"; useScope(); catApplyHash({}); return false; }
+  st.dossier = { id: e.id, ch: DOS.CHAPTERS.includes(p.ch) ? p.ch : "conclusion" };
+  SCOPE.saved.delete("d:" + e.id);
+  useScope();
+  let complete = true;
+  if (e.system !== "premium") return true;
+  const versions = DOS.batchJudgeVersions(st.dataset.runs.filter(r => r.batchId === e.batchId));
+  if (p.judges != null) { if (versions.includes(p.judges)) st.f.version = p.judges; else complete = false; }
+  complete = runParams(p) && complete;
+  if (p.calls && p.calls === e.batchId) st.callsOpen = p.calls;
+  if (p.sel) { try { const sel = JSON.parse(p.sel); if (sel && typeof sel === "object" && !Array.isArray(sel) && typeof sel.plate === "string") st.calibSel = { ...sel, batchId: e.batchId }; } catch { /* not a selection */ } }
+  if (p.psel) st.probeSel = p.psel;
+  return complete;
+}

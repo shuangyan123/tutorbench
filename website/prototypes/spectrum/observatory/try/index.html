@@ -539,7 +539,8 @@ html[data-rail="drawer"] .settings-box { left: 12px; right: 12px; width: auto; b
 .toggles label { display: inline-flex; gap: 8px; align-items: center; }
 .toggles input[type="checkbox"] { margin: 0; }
 .focus { display: inline-flex; gap: 10px; align-items: center; color: var(--ink); }
-.scroll-x { overflow-x: auto; min-width: 0; }
+/* relative: a screen-reader-only label in a wide table stays inside the scrolling box instead of widening the page. */
+.scroll-x { overflow-x: auto; min-width: 0; position: relative; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 14px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
 th:first-child, td:first-child { padding-left: 4px; }
@@ -634,7 +635,7 @@ table.aligned tbody th { font-weight: 400; }
 table.aligned .dt-group { border-bottom: 1px solid var(--rule); }
 table.aligned .num, table.aligned .dt-of, table.aligned .dt-when { font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* An identifier keeps one line up to 40 characters (its own width, even in a column asked to be narrow) and wraps past that. */
-table.aligned .dt-id > .mono, .bc-toggle > .mono { display: block; width: max-content; max-width: 40ch; overflow-wrap: break-word; }
+table.aligned .dt-id > .mono, .bc-toggle > .mono, .cat-open > .mono { display: block; width: max-content; max-width: 40ch; overflow-wrap: break-word; }
 table.aligned .dt-cls { white-space: nowrap; }
 table.aligned .dt-cls .tag { padding-block: 0; }
 table.aligned .dt-status { white-space: nowrap; }
@@ -1604,8 +1605,144 @@ table.wb-calls td.num { white-space: nowrap; }
   @keyframes slide { from { transform: translateX(24px); opacity: .6; } }
 }
 
+/* ---------- The evaluation catalogue and the research dossier (OBS-002 B-2) ---------- */
+/* The catalogue: a search line like a book's index, the filters, the newest few as spines on a shelf, then every
+   evaluation on shared columns. */
+.cat-find { padding-bottom: 26px; gap: 14px; }
+.cat-search { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; max-width: 92ch; }
+.cat-search input { flex: 1 1 28ch; min-width: 0; font-size: 16px; padding: 8px 2px 7px; border: 0; border-bottom: 1px solid var(--rule-strong); border-radius: 0; background: none; color: var(--ink); }
+.cat-search input:focus-visible { outline: none; border-bottom-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
+.cat-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cat-filters { gap: 12px 24px; }
+.cat-filters input[type="date"] { font: inherit; font-size: 13px; color: var(--ink); background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: 4px; padding: 3px 6px; }
+.cat-rule { margin: 0; max-width: 92ch; }
+.cat-spines { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 14px 18px; }
+.cat-spine { display: grid; gap: 4px; align-content: start; width: 100%; height: 100%; text-align: left; border: 0; border-left: 2px solid var(--rule-strong); border-radius: 0 6px 6px 0; background: none; padding: 9px 14px 11px; color: var(--ink); }
+.cat-spine:hover { background: var(--hover); border-left-color: var(--accent); }
+.cs-kicker { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+.cs-id { font-family: var(--display); font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+.cs-meta, .cs-state { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.cs-state { color: var(--ink-3); }
+.cs-state.stopped { color: var(--crit-ink); }
+.cat-open { border: 0; background: none; padding: 0; text-align: left; color: var(--ink); text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+.cat-open:hover { text-decoration-color: var(--ink-2); }
+table.cat-table .cat-sys, table.cat-table .cat-elig { white-space: nowrap; }
+/* Source and state may take two lines, so that the eight columns fit beside the rail at 1440 px. */
+table.cat-table .cat-src, table.cat-table .dt-status { white-space: normal; min-width: 7em; max-width: 15ch; }
+table.cat-table .dt-id > .mono, .cat-open > .mono { max-width: 34ch; }
+.cat-dates { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; max-width: 100%; }
+.cat-dates input { min-width: 0; max-width: 100%; }
+/* A narrower paper (1280 px screens, half screens): the words of every column may take two lines and the cells come
+   closer, so all eight columns stay in view without a sideways scroll. */
+.cat-wrap { container-type: inline-size; }
+@container (max-width: 1180px) {
+  table.cat-table th, table.cat-table td { padding-inline: 8px; }
+  table.cat-table :is(th, td):first-child { padding-left: 4px; }
+  table.cat-table .dt-id > .mono, table.cat-table .cat-open > .mono { width: auto; max-width: 26ch; }
+  table.cat-table :is(.cat-purp, .cat-elig, .cat-n, thead th) { white-space: normal; }
+  table.cat-table .cat-elig { min-width: 8em; }
+  table.cat-table .dt-when { white-space: normal; min-width: 6.5em; }
+  table.cat-table .cat-purp .tag { white-space: normal; }
+}
+.cat-sys-k { display: none; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+@container (max-width: 900px) {
+  table.cat-table .cat-sys { display: none; }
+  table.cat-table .cat-sys-k { display: block; }
+}
+table.cat-table .cat-purp { white-space: nowrap; }
+table.cat-table .cat-purp .tag { padding-block: 0; }
+table.cat-table .cat-n { color: var(--ink-2); }
+.cat-elig { color: var(--ink-2); }
+.cat-elig.elig-synthetic, .cat-elig.elig-unknown { color: var(--ink-3); }
+.cat-text { font-family: var(--display); font-style: italic; color: var(--ink-2); }
+.cat-rel .link-btn { font-family: var(--mono); font-size: 12.5px; letter-spacing: 0; }
+.dt-notelist .warn-v { color: var(--crit-ink); }
+.cat-row:hover { background: var(--hover); }
+
+/* The dossier: a header the same on every chapter (what it is, its four dimensions, its limits), the chapter's
+   plates, and the way to the chapters before and after. */
+.dos-head { padding: 34px var(--pad-x) 30px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.dos-crumb { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; font-size: 13px; }
+.dos-back { font-size: 13px; }
+.dos-kicker { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); }
+.dos-title { margin: 4px 0 0; font-family: var(--display); font-size: 30px; line-height: 1.15; letter-spacing: .005em; color: var(--ink); overflow-wrap: anywhere; max-width: 40ch; }
+.dos-purpose { margin: 0; font-family: var(--display); font-style: italic; font-size: 16px; color: var(--ink-2); max-width: 72ch; }
+.dos-path { margin: 0; overflow-wrap: anywhere; }
+.dos-dims { margin: 10px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px 28px; max-width: 1200px; }
+.dos-dim { display: grid; gap: 3px; align-content: start; border-top: 1px solid var(--rule-strong); padding-top: 9px; min-width: 0; }
+.dos-dim dt { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+.dos-dim dd { margin: 0; }
+.dos-dim .dv { font-size: 15px; color: var(--ink); line-height: 1.4; }
+.dos-dim .dv.stopped { color: var(--crit-ink); }
+.dos-dim .dn { color: var(--ink-3); line-height: 1.45; }
+.dos-facts, .dos-rel { margin: 2px 0 0; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.dos-rel .link-btn { font-family: var(--mono); font-size: 12.5px; letter-spacing: 0; }
+.dos-judges { display: inline-flex; gap: 8px; align-items: center; margin-left: 18px; font-size: 13px; color: var(--ink-2); }
+.dos-limits { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; max-width: 92ch; font-size: 13.5px; }
+.dos-limits li { display: flex; gap: 9px; align-items: baseline; color: var(--ink-2); }
+.dos-limits li::before { content: "·"; flex: none; width: 10px; text-align: center; color: var(--ink-3); }
+.dos-limits li.lim-warn { color: var(--ink); }
+.dos-limits li.lim-warn::before { content: "◆"; font-size: 10px; color: var(--warn-edge); }
+.dos > .sec { border-top: 1px solid var(--rule); }
+.dos:not([hidden]) ~ .sec:not([hidden]) { border-top: 1px solid var(--rule); }
+.dos-foot-box { border-top: 1px solid var(--rule); }
+.dos-foot { display: flex; justify-content: space-between; gap: 18px; padding: 26px var(--pad-x) 56px; }
+.dos-step { border: 0; background: none; padding: 4px 0; font-family: var(--display); font-size: 16px; color: var(--ink); text-align: left; }
+.dos-step.next { text-align: right; }
+.dos-step:hover { text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 4px; }
+.dos-step-k { font-family: var(--font); font-size: 12px; letter-spacing: .08em; }
+/* Chapter plates */
+.dc-reach { margin: 0; display: flex; flex-wrap: wrap; gap: 10px 44px; }
+.dc-reach > div { display: grid; gap: 2px; }
+.dc-reach dt { font-size: 12px; color: var(--ink-3); }
+.dc-reach dd { margin: 0; font-family: var(--display); font-size: 19px; font-variant-numeric: tabular-nums; }
+.dc-lead { margin: 0; font-size: 15px; max-width: 72ch; }
+.dc-undecidable { margin: 0; padding: 10px 14px; border-left: 2px solid var(--warn-edge); background: var(--surface-2); max-width: 72ch; }
+.dc-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), max-content)); gap: 26px 84px; align-items: start; }
+.dc-block { display: grid; gap: 10px; min-width: 0; }
+.dc-block h3 { margin: 0; }
+table.dc-table { min-width: 0; }
+table.dc-table th { white-space: nowrap; }
+@media (max-width: 719px) { table.dc-table th { white-space: normal; } table.dc-table { min-width: 0; } }
+.dc-go { font-family: var(--font); font-size: 12.5px; letter-spacing: 0; color: var(--accent); text-decoration: none; }
+.dc-go:hover { text-decoration: underline; }
+table.dp-table td, table.dr-table .dr-what { white-space: normal; max-width: 52ch; overflow-wrap: anywhere; }
+table.dp-table th[scope="row"], table.dr-table th[scope="row"] { white-space: nowrap; }
+.dp-mark { color: var(--crit-ink); font-weight: 600; }
+.dp-diff > span:first-child { color: var(--ink); }
+.dp-tech { margin: 8px 0 0; display: grid; gap: 4px; font-size: 12.5px; }
+.dp-tech > div { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 12px; }
+.dp-tech dd { margin: 0; overflow-wrap: anywhere; }
+table.dr-table .dr-state { color: var(--ink-2); }
+table.dr-table .dr-not .dr-state { color: var(--ink-3); }
+table.dr-table .dr-issue .dr-state { color: var(--crit-ink); }
+.de-list { margin: 0; display: grid; gap: 6px; max-width: 110ch; font-size: 13.5px; }
+.de-list > div { display: grid; grid-template-columns: minmax(8em, 12em) minmax(0, 1fr); gap: 14px; align-items: baseline; }
+.de-list dt { color: var(--ink-3); }
+.de-list dd { margin: 0; overflow-wrap: anywhere; }
+.dx-acts { margin: 0; }
+
+/* The open dossier's chapters in the rail: a second level under Evaluations, set in and smaller than the views. */
+.rail-item.rail-parent .ico { color: var(--accent); }
+.rail-sub { display: grid; gap: 0; margin: 2px 0 8px 17px; padding-left: 9px; border-left: 1px solid var(--rule-strong); }
+.rail-sub-name { margin: 2px 12px 4px 6px; font-size: 11.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-ch { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 2px; align-items: baseline; width: 100%; border: 0; border-radius: 6px 0 0 6px; background: none;
+  padding: 3px 12px 3px 6px; text-align: left; color: var(--ink-2); font-size: 14px; line-height: 1.35; }
+.rail-ch .no { font-family: var(--display); font-size: 11.5px; letter-spacing: .06em; color: var(--ink-3); }
+.rail-ch:hover { color: var(--ink); background: rgba(252, 252, 254, .42); }
+.rail-ch[aria-current="page"] { color: var(--ink); background: var(--sheet); box-shadow: inset 0 1px 0 var(--rule), inset 0 -1px 0 var(--rule); }
+.rail-ch[aria-current="page"] .no { color: var(--accent); }
+.rail-ch.empty:not([aria-current]) { color: var(--ink-3); }
+.rail-ch:focus-visible { outline-offset: -2px; }
+html[data-rail="compact"] .rail-sub { margin: 0 0 4px; padding: 0; border: 0; }
+html[data-rail="compact"] .rail-sub-name, html[data-rail="compact"] .rail-ch .label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html[data-rail="compact"] .rail-ch { grid-template-columns: 1fr; justify-items: center; padding: 4px 0; }
+html[data-rail="compact"] .rail-ch .no { font-size: 11px; }
+html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; width: auto; border-radius: 7px; }
+@media (max-height: 820px) { .rail-ch { padding-top: 2px; padding-bottom: 2px; } }
+
 /* The site's page around the tool (build-observatory.mjs): a slim bar back to Teachometry, and the tool's dark theme left
-   out (the site is light only). The language button goes to the other language's address (app/15-wiring.js). The bar
+   out (the site is light only). The language button goes to the other language's address (app/17-wiring.js). The bar
    has a fixed height above the tool's frame, so the tool's rail, as tall as the window less the bar, fits it at the top
    of the page and nothing moves when the scripts run. */
 :root { --site-h: 52px; }
@@ -1667,6 +1804,8 @@ table.wb-calls td.num { white-space: nowrap; }
       </div>
       <!-- Every plate starts hidden: the scripts show the ones the view needs, so nothing is drawn and then taken away. -->
       <div class="plates" id="plates">
+        <div class="cat" id="catalogue" hidden></div>
+        <div class="dos" id="dossier" hidden></div>
         <section class="sec" id="board" aria-labelledby="board-title" hidden></section>
         <section class="sec" id="cards" aria-labelledby="cards-title" hidden></section>
         <section class="sec" id="value" aria-labelledby="value-title" hidden></section>
@@ -1691,6 +1830,7 @@ table.wb-calls td.num { white-space: nowrap; }
         <div class="inst" id="instruments" hidden></div>
         <div class="wb" id="workbench" hidden></div>
         <section class="sec start" id="start" aria-labelledby="start-title" hidden></section>
+        <div class="dos-foot-box" id="dossier-foot" hidden></div>
       </div>
     </main>
   </div>
@@ -1722,6 +1862,7 @@ table.wb-calls td.num { white-space: nowrap; }
 <script src="instruments.js"></script>
 <script src="workbench.js"></script>
 <script src="locate.js"></script>
+<script src="dossier.js"></script>
 <script src="app/01-words.js"></script>
 <script src="app/02-core.js"></script>
 <script src="app/03-quota-view.js"></script>
@@ -1736,6 +1877,8 @@ table.wb-calls td.num { white-space: nowrap; }
 <script src="app/12-find.js"></script>
 <script src="app/13-intake.js"></script>
 <script src="app/14-shell.js"></script>
-<script src="app/15-wiring.js"></script>
+<script src="app/15-catalogue.js"></script>
+<script src="app/16-dossier.js"></script>
+<script src="app/17-wiring.js"></script>
 </body>
 </html>

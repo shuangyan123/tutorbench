@@ -1,9 +1,9 @@
-// Observatory, part 4 of 15: The Overview plates I to V and the work done after layout (marks placed by value).
-// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 4 of 17: The Overview plates I to V and the work done after layout (marks placed by value).
+// index.html loads app/00 to app/17 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DROPS, M, WB_TOKEN, cardsOf, clear, code, el, isEval, kindLabel, kindOf, langShort, loadSample, mark, openRun, pip, select,
-  setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText */
+  goChapter, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText */
 /* exported h3, renderAttention, renderBoard, renderCompare, renderSpread, renderStart, renderTrend, renderValue, spotText,
   tutorKeys, tutorRows */
 
@@ -112,6 +112,8 @@ function tutorKeys() {
 function showRuns(filter) {
   st.runFilter = Object.assign({ state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }, filter);
   st.limit = 100;
+  // Inside a dossier the conversations are its evidence chapter, narrowed the same way (OBS-002 B-2).
+  if (st.view === "dossier") { goChapter("evidence"); window.scrollTo({ top: 0 }); return; }
   setView("runs");
   window.scrollTo({ top: 0 });
 }

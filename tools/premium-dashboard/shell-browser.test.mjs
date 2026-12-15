@@ -221,7 +221,7 @@ test("keyboard: the skip link, the rail in Tab order, and the open view marked f
     await h.key("Enter");
     await h.until("!!st.dataset", "the sample, from the keyboard");
     assert.equal(await h.eval("document.getElementById('rail').getAttribute('aria-label')"), "Views");
-    assert.deepEqual(await h.eval("[...document.querySelectorAll('.rail-group-name')].map(n => n.textContent)"), ["Run", "Results", "Reliability", "Other systems"]);
+    assert.deepEqual(await h.eval("[...document.querySelectorAll('.rail-group-name')].map(n => n.textContent)"), ["Research", "Run", "Results", "Reliability", "Other systems"]);
     await h.eval(`document.querySelector('${railItem("runs")}').focus(); true`);
     await h.key("Enter");
     assert.deepEqual(await h.eval("[st.view, document.activeElement.getAttribute('data-view'), document.getElementById('view-title').textContent]"), ["runs", "runs", "All conversations"],
