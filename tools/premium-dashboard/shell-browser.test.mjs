@@ -1,0 +1,755 @@
+// The Observatory's frame in a real browser (OBS-002 B-1): the rail of views, the page bar, scrolling, the drawer on
+// phones and the first paint. Chrome or Chromium over CDP (the transport of find-browser.test.mjs and the website's hit
+// test), the page from file://, the synthetic sample only.
+//
+// - The rail stays on screen on a page over 13,000 px tall: one click changes the view from anywhere, coming back puts
+//   the view where it was, back to the top works, and new data starts every view at its top.
+// - The rail folds and unfolds, keeps the choice, and folded gives the plates its width.
+// - Keyboard and screen readers: the skip link, the rail in Tab order, the open view marked, the drawer on phones and
+//   the conversation dialog keeping and giving back the focus.
+// - Quick find still lands on a batch and a run id; links wait for their data; the back button still works.
+// - The first paint is the final layout (no layout shift), with and without the website's demo mode, and no width
+//   from 320 to 3840 px scrolls sideways.
+// - B-1R: the section rail at the right edge (one dash per plate, long jumps not animated, follows the scroll, keyboard,
+//   leaves the address and the kept places alone), Settings (a dialog at the rail's foot; what stops work shows outside
+//   it too; diagnostics leave the checkout's path out unless asked), no hover text that repeats what is on screen, no
+//   body heading that repeats the view's name, and technical details folded without losing a value.
+// - B1R-UX-08: the batch list, the calls list and the undecided decision points on shared columns (one left edge per
+//   text column, one right edge per figure column, tabular digits, an empty cell for a missing field, no value lost,
+//   no sideways scroll from 1920 to 960 px), and a batch's calls opened by mouse, keyboard and link.
+//
+// Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
+/* global document, setTimeout, window */
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
+import { writeDemo } from "./demo-page.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const PAGE = pathToFileURL(join(here, "index.html")).href;
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+const KEYS = { Tab: ["Tab", 9], Enter: ["Enter", 13, "\r"], Escape: ["Escape", 27], End: ["End", 35] };
+// Layout shifts from the first byte on, as Chrome reports them (shifts right after a click or a key do not count).
+const CLS_PROBE = `globalThis.__shifts = [];
+try { new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) globalThis.__shifts.push(e.value); })
+  .observe({ type: "layout-shift", buffered: true }); } catch {}`;
+
+async function withPage({ width = 1280, height = 900, lang = "en", url = PAGE, probe = false } = {}, run) {
+  const browser = await launchBrowser(findBrowser());
+  try {
+    const page = await openPage(browser);
+    await page.viewport(width, height);
+    const external = [], errors = [];
+    browser.waitFor(m => {
+      if (m.method === "Network.requestWillBeSent" && !/^(file|data|blob):/u.test(m.params.request.url)) external.push(m.params.request.url);
+      return false;
+    }, "requests", 600000).promise.catch(() => {});
+    browser.waitFor(m => {
+      if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+      return false;
+    }, "errors", 600000).promise.catch(() => {});
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem("premium-dashboard-lang", ${JSON.stringify(lang)}); } catch {}` });
+    if (probe) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CLS_PROBE });
+    // The page left behind is marked, so the wait is for the new one, not the one still on screen.
+    const open = async target => {
+      await page.evaluate("globalThis.__left = true").catch(() => {});
+      await page.send("Page.navigate", { url: target });
+      for (let i = 0; i < 100 && !(await page.evaluate("!globalThis.__left && document.readyState === 'complete' && typeof st === 'object'")); i++) await sleep(100);
+      await sleep(100);
+    };
+    await open(url);
+    const h = {
+      page, external, errors, open,
+      eval: expr => page.evaluate(expr),
+      key: async (name, shift) => {
+        const [key, vk, text] = KEYS[name];
+        const modifiers = shift ? 8 : 0;
+        await page.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: key, windowsVirtualKeyCode: vk, text, modifiers });
+        await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: vk, modifiers });
+        await sleep(120);
+      },
+      // Clicks the middle of the element with the mouse, as a person would; says whether it was on screen.
+      click: async selector => {
+        const r = await page.call(s => {
+          const n = document.querySelector(s);
+          if (!n) return null;
+          const b = n.getBoundingClientRect();
+          return { x: b.left + b.width / 2, y: b.top + b.height / 2, inView: b.width > 0 && b.top >= 0 && b.bottom <= window.innerHeight };
+        }, selector);
+        assert.ok(r, "on the page: " + selector);
+        assert.ok(r.inView, "on screen: " + selector);
+        await page.click(r.x, r.y);
+        await sleep(200);
+        return r;
+      },
+      // The sample button, pressed in the page, and the wait until the sample is open.
+      sample: async () => {
+        await page.evaluate("document.getElementById('load-sample').click(); true");
+        for (let i = 0; i < 100 && !(await page.evaluate("!!st.dataset && st.source.kind === 'sample'")); i++) await sleep(100);
+        assert.ok(await page.evaluate("!!st.dataset"), "the sample opens");
+        await sleep(150);
+      },
+      until: async (expr, label) => {
+        for (let i = 0; i < 50; i++) { if (await page.evaluate(expr)) return; await sleep(100); }
+        assert.fail("waited for " + label);
+      },
+    };
+    await run(h);
+    assert.deepEqual(external, [], "no request leaves the page");
+    assert.deepEqual(errors, [], "no script error");
+  } finally {
+    await browser.close();
+  }
+}
+const railItem = v => `.rail-item[data-view="${v}"]`;
+
+test("on a page over 13,000 px the rail stays on screen: one click changes the view, coming back restores the place", async () => {
+  await withPage({ width: 1024, height: 768 }, async h => {
+    await h.sample();
+    const histLen = await h.eval("history.length");
+    await h.click(railItem("instruments"));
+    const height = await h.eval("document.documentElement.scrollHeight");
+    assert.ok(height > 13000, "the page is " + height + " px tall");
+    await h.eval("window.scrollTo(0, document.documentElement.scrollHeight); true");
+    await sleep(150);
+    const bottom = await h.eval("window.scrollY");
+    assert.ok(bottom > 12000);
+    assert.equal(await h.eval("document.getElementById('totop').classList.contains('on')"), true, "back to the top is offered");
+
+    const r = await h.click(railItem("overview"));
+    assert.ok(r.inView, "the rail is on screen at the bottom of the page");
+    assert.deepEqual(await h.eval("[st.view, document.getElementById('view-title').textContent, window.scrollY]"), ["overview", "Overview", 0],
+      "one click: the other view, from its top");
+    assert.equal(await h.eval("document.querySelector('.rail-item[aria-current=\"page\"]').getAttribute('data-view')"), "overview");
+
+    await h.click(railItem("instruments"));
+    assert.equal(await h.eval("window.scrollY"), bottom, "coming back: where it was");
+    await sleep(100);
+    assert.match(await h.eval("document.getElementById('view-status').textContent"), /Other evaluations, back where you were/u);
+
+    await h.click("#totop");
+    await h.until("window.scrollY === 0", "the top");
+    assert.equal(await h.eval("document.activeElement.id"), "view-title", "the focus starts again from the top");
+
+    // a place two screens down, kept while another view is open
+    await h.eval("window.scrollTo(0, 2 * window.innerHeight); true");
+    await sleep(150);
+    const two = await h.eval("window.scrollY");
+    await h.click(railItem("runs"));
+    assert.equal(await h.eval("window.scrollY"), 0);
+    await h.click(railItem("instruments"));
+    assert.equal(await h.eval("window.scrollY"), two);
+    // the open view's own name again: back to its top
+    await h.click(railItem("instruments"));
+    await h.until("window.scrollY === 0", "the top of the open view");
+
+    // what a view shows changes (a filter): its kept place no longer applies
+    await h.eval("window.scrollTo(0, 3 * window.innerHeight); true");
+    await sleep(150);
+    await h.click(railItem("runs"));
+    await h.eval(`st.f.lang = "en"; render(); true`);
+    await h.click(railItem("instruments"));
+    assert.equal(await h.eval("window.scrollY"), 0, "a filter changed: from the top");
+
+    // new data: every view starts at its top
+    await h.eval(`st.f.lang = "all"; render(); window.scrollTo(0, 4 * window.innerHeight); true`);
+    await sleep(150);
+    await h.click(railItem("runs"));
+    await h.sample();
+    assert.equal(await h.eval("window.scrollY"), 0);
+    await h.click(railItem("instruments"));
+    assert.equal(await h.eval("window.scrollY"), 0, "places kept for the earlier data are gone");
+    assert.equal(await h.eval("history.length"), histLen, "changing views adds no history entry");
+  });
+});
+
+test("the rail folds and unfolds, keeps the choice, and folded gives the plates its width", async () => {
+  await withPage({ width: 1440, height: 900 }, async h => {
+    await h.sample();
+    const width = () => h.eval("Math.round(document.getElementById('board').getBoundingClientRect().width)");
+    const state = () => h.eval("[document.documentElement.getAttribute('data-rail'), localStorage.getItem('premium-dashboard-rail'), document.getElementById('rail-fold').getAttribute('aria-expanded')]");
+    assert.deepEqual(await state(), ["full", null, "true"]);
+    const wide = await width();
+    await h.click("#rail-fold");
+    assert.deepEqual(await state(), ["compact", "compact", "false"]);
+    const folded = await width();
+    assert.ok(folded >= wide + 140, `Plate I widens when the rail folds: ${wide} → ${folded} px`);
+    assert.deepEqual(await h.eval("[Math.round(document.getElementById('rail').getBoundingClientRect().width), document.getElementById('settings-open').getBoundingClientRect().width > 0]"),
+      [52, true], "folded, the rail is a strip of marks, Settings still at its foot");
+    // Folded, each view shows its mark; its name stays its accessible name and comes back on hover.
+    assert.ok(await h.eval(`[...document.querySelectorAll('.rail-item')].every(b => b.querySelector('.ico') && b.querySelector('.label').getBoundingClientRect().width <= 1
+      && b.textContent.trim().length > 0 && b.getAttribute('data-tip') === b.querySelector('.label').textContent)`), "folded: marks, names for screen readers and on hover");
+    assert.equal(await h.eval("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), true);
+    // The next visit reads the choice before its first paint. Keeping it is the browser's part: headless Chromium now and
+    // then loses a file:// page's storage over a reload (a bare page too, never over http), so the visit is given the
+    // stored choice the way a browser that kept it would.
+    await h.page.send("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem("premium-dashboard-rail", "compact"); } catch {}` });
+    await h.open(PAGE);
+    assert.deepEqual(await state(), ["compact", "compact", "false"], "the choice holds on the next visit");
+    await h.click("#rail-fold");
+    assert.deepEqual(await state(), ["full", "full", "true"]);
+    assert.ok(await h.eval("[...document.querySelectorAll('.rail-item')].every(b => !b.hasAttribute('data-tip'))"), "open, the names are on screen: no hover repeats them");
+    assert.equal(await h.eval("Math.round(document.getElementById('rail').getBoundingClientRect().width)"), 216);
+    // Each name fits on one line, in both languages.
+    await h.sample();
+    for (const lang of ["en", "zh"]) {
+      if (lang === "zh") await h.eval("document.getElementById('lang-toggle').click(); true");
+      await sleep(150);
+      assert.deepEqual(await h.eval(`[...document.querySelectorAll('.rail-item .label, .rail-tool .word')].filter(n => n.getClientRects().length > 1 || n.scrollWidth > n.clientWidth + 1).map(n => n.textContent)`), [],
+        lang + ": a rail name wraps or is cut");
+      // a folder of over a million conversations: the count is written short and the name still takes one line
+      assert.deepEqual(await h.eval(`(b => { b.querySelector(".n").textContent = railCount(1234567); const l = b.querySelector(".label");
+        return [b.querySelector(".n").textContent, Math.round(l.getBoundingClientRect().height) < 30]; })(document.querySelector('.rail-item[data-view="runs"]'))`),
+      [lang === "zh" ? "123万" : "1M", true]);
+    }
+  });
+});
+
+test("keyboard: the skip link, the rail in Tab order, and the open view marked for screen readers", async () => {
+  await withPage({ width: 1280, height: 900 }, async h => {
+    await h.key("Tab");
+    assert.equal(await h.eval("document.activeElement.id"), "skip", "the first Tab stop is the skip link");
+    assert.ok(await h.eval("document.getElementById('skip').getBoundingClientRect().top >= 0"), "and it shows when focused");
+    await h.key("Enter");
+    assert.deepEqual(await h.eval("[document.activeElement.id, location.hash]"), ["main", ""], "it moves the focus to the content, not the address");
+    await h.key("Tab");
+    assert.equal(await h.eval("document.activeElement.textContent"), "Load synthetic sample", "the ways in come first in the content");
+    await h.key("Enter");
+    await h.until("!!st.dataset", "the sample, from the keyboard");
+    assert.equal(await h.eval("document.getElementById('rail').getAttribute('aria-label')"), "Views");
+    assert.deepEqual(await h.eval("[...document.querySelectorAll('.rail-group-name')].map(n => n.textContent)"), ["Run", "Results", "Reliability", "Other systems"]);
+    await h.eval(`document.querySelector('${railItem("runs")}').focus(); true`);
+    await h.key("Enter");
+    assert.deepEqual(await h.eval("[st.view, document.activeElement.getAttribute('data-view'), document.getElementById('view-title').textContent]"), ["runs", "runs", "All conversations"],
+      "Enter opens the view and the focus stays in the rail");
+    assert.deepEqual(await h.eval("[...document.querySelectorAll('.rail-item[aria-current]')].map(b => [b.getAttribute('data-view'), b.getAttribute('aria-current')])"), [["runs", "page"]]);
+    await sleep(100);
+    assert.equal(await h.eval("document.getElementById('view-status').textContent"), "Now showing All conversations");
+    await h.key("Tab");
+    assert.equal(await h.eval("document.activeElement.getAttribute('data-view')"), "calibration", "Tab goes on down the rail");
+    assert.match(await h.eval("document.title"), /^All conversations · /u);
+  });
+});
+
+test("on a phone the rail is a drawer: it opens over an inert page, closes with Escape, and gives the focus back", async () => {
+  await withPage({ width: 390, height: 844 }, async h => {
+    await h.sample();
+    assert.deepEqual(await h.eval("[document.documentElement.getAttribute('data-rail'), getComputedStyle(document.getElementById('rail')).display]"), ["drawer", "none"]);
+    await h.click("#nav-open");
+    const open = () => h.eval("[document.documentElement.classList.contains('nav-open'), document.getElementById('paper').inert, document.getElementById('nav-open').getAttribute('aria-expanded')]");
+    assert.deepEqual(await open(), [true, true, "true"]);
+    assert.equal(await h.eval("document.activeElement.getAttribute('data-view')"), "overview", "the focus goes to the open view's entry");
+    await h.key("Escape");
+    assert.deepEqual(await open(), [false, false, "false"]);
+    assert.equal(await h.eval("document.activeElement.id"), "nav-open", "and comes back to the menu button");
+    await h.click("#nav-open");
+    await h.click(railItem("checks"));
+    assert.deepEqual(await open(), [false, false, "false"]);
+    assert.deepEqual(await h.eval("[st.view, document.activeElement.id]"), ["checks", "view-title"]);
+    // wider again: the drawer form goes away by itself
+    await h.page.viewport(1440, 900);
+    await sleep(300);
+    assert.deepEqual(await h.eval("[document.documentElement.getAttribute('data-rail'), getComputedStyle(document.getElementById('rail')).display]"), ["full", "flex"]);
+  });
+});
+
+test("a conversation opens as a dialog: the page behind it is inert, and the focus comes back", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    await h.click(railItem("runs"));
+    await h.eval("document.querySelector('#runs table.runs tbody tr').focus(); true");
+    await h.key("Enter");
+    assert.deepEqual(await h.eval("[document.getElementById('drawer').hidden, document.activeElement.id, document.getElementById('app').inert]"), [false, "drawer-close", true]);
+    await h.key("Escape");
+    assert.deepEqual(await h.eval("[document.getElementById('drawer').hidden, document.getElementById('app').inert, document.activeElement.tagName]"), [true, false, "TR"],
+      "closed: the page is live again and the focus is back on the row");
+  });
+});
+
+test("quick find lands on a batch and on a run id from the bottom of any view", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    const { batch, run } = await h.eval(`({ batch: st.dataset.batches.find(b => !M.isCalibrationKind(b.kind)).batchId, run: st.dataset.runs[7].runId })`);
+    await h.click(railItem("instruments"));
+    await h.eval("window.scrollTo(0, document.documentElement.scrollHeight); true");
+    await sleep(100);
+    const find = async words => {
+      await h.eval("document.getElementById('find-open').click(); true");
+      await h.eval(`document.getElementById('find-input').value = ${JSON.stringify(words)}; document.getElementById('find-input').dispatchEvent(new Event('input')); true`);
+      await sleep(300);
+    };
+    await find(batch);
+    await h.eval(`[...document.querySelectorAll('#find-results .find-item')].find(b => b.querySelector('.find-name').textContent === ${JSON.stringify(batch)}).click(); true`);
+    await sleep(200);
+    assert.deepEqual(await h.eval("[st.view, st.f.batch, window.scrollY]"), ["runs", batch, 0]);
+    assert.match(await h.eval("document.getElementById('source').textContent"), /Filtered/u, "the bar says the view is filtered");
+    await find(run);
+    await h.eval(`[...document.querySelectorAll('#find-results .find-item')].find(b => b.querySelector('.find-name').textContent === ${JSON.stringify(run)}).click(); true`);
+    await sleep(300);
+    assert.equal(await h.eval("document.getElementById('drawer').hidden"), false, "the conversation opens");
+    assert.match(await h.eval("location.hash"), new RegExp("run=" + run.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")));
+  });
+});
+
+test("a link waits for its data, and the back button still goes back through addresses", async () => {
+  const batch = JSON.parse(readFileSync(join(here, "sample", "sample-data.js"), "utf8").replace(/^[^{]*/u, "").replace(/;\s*$/u, "")).batches[0].batchId;
+  await withPage({ url: PAGE + "#runs?batch=" + encodeURIComponent(batch) }, async h => {
+    assert.deepEqual(await h.eval("[!!st.pendingHash, st.view, document.getElementById('view-title').textContent]"), [true, "runs", "Start"]);
+    assert.match(await h.eval("document.getElementById('source').textContent"), /Link waiting/u);
+    await h.sample();
+    assert.deepEqual(await h.eval("[st.view, st.f.batch, st.pendingHash]"), ["runs", batch, null]);
+    // Each view keeps its own place through Back and Forward: the page puts it there, not the browser, which would
+    // first scroll the view being left to the place of the address it goes to.
+    assert.equal(await h.eval("history.scrollRestoration"), "manual");
+    const onRuns = await h.eval("window.scrollTo(0, 400); window.scrollY");
+    assert.ok(onRuns > 0, "the batch's list scrolls");
+    await h.eval("location.hash = '#checks'; true");
+    await sleep(300);
+    assert.deepEqual(await h.eval("[st.view, window.scrollY]"), ["checks", 0], "a view not seen yet starts at the top");
+    const onChecks = await h.eval("window.scrollTo(0, 900); window.scrollY");
+    assert.ok(onChecks > 0 && onChecks !== onRuns);
+    await sleep(150);
+    await h.eval("history.back(); true");
+    await sleep(400);
+    assert.deepEqual(await h.eval("[st.view, st.f.batch, window.scrollY]"), ["runs", batch, onRuns], "back: the address before, where it was");
+    await h.eval("history.forward(); true");
+    await sleep(400);
+    assert.deepEqual(await h.eval("[st.view, st.f.batch, window.scrollY]"), ["checks", "all", onChecks], "forward: where it was too");
+  });
+});
+
+// The first paint is the final layout: the frame's sizes are set before anything is drawn, every plate starts hidden,
+// and the sample is fetched only on demand. A layout shift score under 0.05 is "good"; the frame aims for none at all.
+test("no layout shift from the first paint, in both languages, on a desktop and a phone", async () => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) for (const lang of ["zh", "en"]) {
+    await withPage({ width, height, lang, probe: true }, async h => {
+      await sleep(400);
+      const cold = await h.eval("globalThis.__shifts.reduce((a, b) => a + b, 0)");
+      assert.ok(cold < 0.05, `${lang} ${width}px: first paint shifted ${cold}`);
+      assert.equal(await h.eval("document.querySelectorAll('script[src^=\"sample/\"], script[src*=\"/sample/\"]').length"), 0, "no sample before it is asked for");
+    });
+  }
+});
+
+// Data that arrives after a press or from a folder: shifts then are not set off by the press any more once half a
+// second has passed (a slow machine, a big folder), so every shift is counted here. The banner says what is on its way
+// and holds the place the data will take, the find button keeps its own place, and nothing on screen moves.
+test("data arriving, from the sample or a folder, moves nothing already on screen", async () => {
+  const watch = `globalThis.__seen = [];
+    for (const id of ["banner", "source"]) new MutationObserver(() => globalThis.__seen.push(document.getElementById(id).textContent))
+      .observe(document.getElementById(id), { childList: true, characterData: true, subtree: true });
+    globalThis.__shifts.length = 0; true`;
+  for (const [width, height, lang] of [[1440, 900, "en"], [390, 844, "zh"]]) {
+    await withPage({ width, height, lang, probe: true }, async h => {
+      await sleep(300);
+      await h.eval(watch);
+      await h.eval("document.getElementById('load-sample').click(); true");
+      await h.until("!!st.dataset && st.source.kind === 'sample'", "the sample");
+      await sleep(400);
+      const total = await h.eval("globalThis.__shifts.reduce((a, b) => a + b, 0)");
+      assert.ok(total < 0.05, `sample ${lang} ${width}px: shifted ${total}`);
+      const loading = lang === "zh" ? "正在载入合成示例" : "Loading the synthetic sample";
+      assert.ok((await h.eval("globalThis.__seen")).some(x => x.includes(loading)), "the banner and the bar said the sample was on its way");
+    });
+    await withPage({ width, height, lang, probe: true }, async h => {
+      await sleep(300);
+      // A runs folder made in the page from the sample's own records and batches, read the way a picked folder is.
+      await h.eval("loadSampleScripts().then(() => true)");
+      await h.eval(watch);
+      await h.eval(`(() => {
+        const s = globalThis.PREMIUM_SAMPLE;
+        const file = (path, text) => { const f = new File([text], path.split("/").pop()); Object.defineProperty(f, "fullPath", { value: path }); return f; };
+        loadFiles([...s.records.map(r => file("runs/records/" + r.runId + ".json", JSON.stringify(r))),
+          ...s.batches.map(b => file("runs/batches/" + b.batchId + ".json", JSON.stringify(b))), file("runs/index.jsonl", s.index)], "runs");
+        return true; })()`);
+      await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading", "the folder");
+      await sleep(400);
+      const total = await h.eval("globalThis.__shifts.reduce((a, b) => a + b, 0)");
+      assert.ok(total < 0.05, `folder ${lang} ${width}px: shifted ${total}`);
+      const reading = lang === "zh" ? "正在读取 runs" : "Reading runs";
+      assert.ok((await h.eval("globalThis.__seen")).some(x => x.includes(reading)), "the banner and the bar said which folder was being read");
+      assert.equal(await h.eval("document.getElementById('find-open').classList.contains('idle')"), false, "find is there once data is");
+    });
+  }
+});
+
+test("the website's demo copy, which loads its sample by itself, does not shift either", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "observatory-demo-"));
+  try {
+    writeDemo(dir, { csp: "default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'" });
+    for (const [width, height] of [[1440, 900], [390, 844]]) for (const lang of ["zh", "en"]) {
+      await withPage({ width, height, lang, probe: true, url: pathToFileURL(join(dir, "index.html")).href }, async h => {
+        await h.until("!!st.dataset && !!document.querySelector('#board .key')", "the demo's sample");
+        await sleep(500);
+        const total = await h.eval("globalThis.__shifts.reduce((a, b) => a + b, 0)");
+        assert.ok(total < 0.05, `demo ${lang} ${width}px: shifted ${total} while loading its sample`);
+        assert.equal(await h.eval("document.querySelector('.rail-item[data-view=\"quota\"]')"), null, "no quota view on the website");
+      });
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// B1-04: folding or a narrow window never hides a serious state. The bar's chips come most serious first, so on a
+// narrow bar the source line gives way, then the filters chip, and the reading problems stay in sight.
+test("the bar keeps reading problems in sight at every width, ahead of the link and the filters", async () => {
+  for (const lang of ["en", "zh"]) {
+    await withPage({ width: 1440, height: 900, lang }, async h => {
+      await h.sample();
+      await h.eval(`st.dataset.warnings.push({ code: "unreadable_file", detail: "runs/records/x.json: synthetic" });
+        st.pendingHash = "#runs?batch=not-in-the-sample"; st.f.lang = "en"; setView("instruments"); true`);
+      const order = await h.eval(`[...document.querySelectorAll("#source > *")].map(n => n.className)`);
+      assert.deepEqual(order, ["st-src sample", "st-chip trouble", "st-chip", "st-chip"]);
+      for (const [width, height] of [[1440, 900], [1280, 800], [1024, 768], [768, 1024], [390, 844], [320, 640]]) {
+        await h.page.viewport(width, height);
+        await sleep(250);
+        const r = await h.eval(`(() => { render(); window.scrollTo(0, 4000);
+          const box = document.getElementById("source").getBoundingClientRect(), c = document.querySelector("#source .st-chip.trouble").getBoundingClientRect();
+          const cut = [...document.querySelectorAll("#source .st-chip")].filter(n => !n.hidden).map(n => n.getBoundingClientRect()).filter(b => b.left < box.left - 1 || b.right > box.right + 1);
+          return { chip: [Math.round(c.left), Math.round(c.right), Math.round(c.width), Math.round(c.top)], box: [Math.round(box.left), Math.round(box.right)], cut: cut.length,
+            shown: [...document.querySelectorAll("#source .st-chip")].filter(n => !n.hidden).length, src: document.querySelector("#source .st-src").clientWidth }; })()`);
+        assert.ok(r.chip[2] > 20 && r.chip[0] >= r.box[0] - 1 && r.chip[1] <= r.box[1] + 1 && r.chip[3] >= 0 && r.chip[3] < 120,
+          `${lang} ${width}px: the reading problems chip is cut or off screen: ${JSON.stringify(r)}`);
+        assert.equal(r.cut, 0, `${lang} ${width}px: a chip on the bar is cut; the less serious ones step aside whole`);
+        assert.ok(r.src >= 96 || r.shown === 1, `${lang} ${width}px: the source keeps a few words before a less serious chip: ${JSON.stringify(r)}`);
+      }
+    });
+  }
+});
+
+// Desktop first (B-1R): the CSS viewports of 4K, QHD and FHD at 100/125/150 % and of half screens, then tablets and
+// phones. Simulated viewports in one browser, not those screens.
+test("no width from 320 to 3840 px scrolls sideways or cuts the view's name, on any view", async () => {
+  await withPage({ width: 1440, height: 900 }, async h => {
+    await h.sample();
+    const found = [];
+    for (const [width, height] of [[3840, 2160], [2560, 1440], [1920, 1080], [1536, 864], [1440, 900], [1280, 720], [1280, 1440], [1199, 800], [1024, 768],
+      [960, 1080], [899, 1000], [768, 1024], [720, 900], [719, 900], [390, 844], [320, 640]]) {
+      await h.page.viewport(width, height);
+      await sleep(250);
+      for (const view of ["workbench", "overview", "calibration", "probes", "compare", "runs", "checks", "instruments", "quota"]) {
+        const over = await h.eval(`setView(${JSON.stringify(view)}); relayout(); document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+        if (over > 0) found.push(`${view} at ${width}px: ${over}px`);
+        // The view's name in the bar is never cut: on a narrow bar it takes a second line.
+        const cut = await h.eval("(t => t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1)(document.getElementById('view-title'))");
+        if (cut) found.push(`${view} at ${width}px: its name is cut in the bar`);
+      }
+      const mode = await h.eval("document.documentElement.getAttribute('data-rail')");
+      assert.equal(mode, width < 720 ? "drawer" : width < 1200 ? "compact" : "full", `the rail's form at ${width}px`);
+      // The sheet takes the window beside the rail: no band of empty paper at the sides of a wide screen.
+      const gap = await h.eval("(r => Math.round(window.innerWidth - r.right))(document.getElementById('paper').getBoundingClientRect())");
+      assert.ok(gap <= 24, `${width}px: ${gap}px of the window right of the sheet`);
+    }
+    assert.deepEqual(found, []);
+  });
+});
+
+// Words in faint ink stay readable: WCAG AA (4.5:1) for small text, on the paper and on the ground the rail stands on.
+test("faint words keep a 4.5:1 contrast on the paper and on the ground, light and dark", () => {
+  const html = readFileSync(join(here, "index.html"), "utf8");
+  const block = start => { const at = html.indexOf(start); return html.slice(at, html.indexOf("}", at)); };
+  const vars = text => Object.fromEntries([...text.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/giu)].map(m => [m[1], m[2]]));
+  const lum = hex => {
+    const [r, g, b] = [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const light = vars(block(":root {")), dark = { ...light, ...vars(block(':root[data-theme="dark"] {')) };
+  for (const [name, v] of [["light", light], ["dark", dark]]) {
+    for (const [ink, ground] of [["ink-2", "sheet"], ["ink-3", "sheet"], ["ink-2", "ground"], ["ink-3-ground", "ground"]]) {
+      assert.ok(ratio(v[ink], v[ground]) >= 4.5, `${name}: --${ink} on --${ground} is ${ratio(v[ink], v[ground]).toFixed(2)}:1`);
+    }
+  }
+});
+
+// ---------- B-1R ----------
+
+// UX-05: one dash per plate at the right edge, from the plates' own numbers and headings. A jump of more than a screen
+// and a half is never animated; the mark follows the reader's own scrolling; the address and the kept places stay.
+test("the section rail: one dash per plate, long jumps not animated, follows the scroll, keyboard, address untouched", async () => {
+  await withPage({ width: 960, height: 768, lang: "en" }, async h => {
+    await h.sample();
+    await h.click(railItem("instruments"));
+    const height = await h.eval("document.documentElement.scrollHeight");
+    assert.ok(height > 13000, "the page is " + height + " px tall");
+    const plates = await h.eval("[...document.querySelectorAll('#plates section.sec')].filter(n => n.getClientRects().length && n.querySelector('h2')).length");
+    const dashes = await h.eval("[...document.querySelectorAll('#secnav-list button')].map(b => b.getAttribute('aria-label'))");
+    assert.equal(dashes.length, plates, "one dash per plate");
+    assert.ok(dashes.every(x => x.trim().length > 1) && dashes.filter(x => /^Plate [IVXL]+ · \S/u.test(x)).length >= dashes.length - 1,
+      "each says its plate's name, and its number when it has one: " + dashes.join(" | "));
+    assert.equal(await h.eval("document.getElementById('secnav').hidden"), false);
+    const hash = await h.eval("location.hash"), hist = await h.eval("history.length");
+
+    // the last plate from the top: there in one step, no frame on the way, the plate marked and focused
+    await h.eval(`globalThis.__ys = []; addEventListener("scroll", () => globalThis.__ys.push(scrollY), { passive: true }); true`);
+    const last = dashes.length - 1;
+    const t0 = Date.now();
+    await h.click(`#secnav-list button[data-sec="${last}"]`);
+    const arrived = await h.eval(`(() => { const s = SEC.list[${last}].node, bar = document.getElementById("bar").offsetHeight;
+      const want = Math.min(document.documentElement.scrollHeight - innerHeight, Math.round(s.getBoundingClientRect().top + scrollY - bar));
+      return { y: scrollY, want, steps: globalThis.__ys.length, current: document.querySelector("#secnav-list [aria-current]").getAttribute("data-sec"), focus: document.activeElement === s }; })()`);
+    assert.ok(Math.abs(arrived.y - arrived.want) <= 2, "at the plate: " + JSON.stringify(arrived));
+    assert.ok(arrived.steps <= 2, "a long jump is one step, not an animation: " + arrived.steps + " scroll events");
+    assert.deepEqual([arrived.current, arrived.focus], [String(last), true]);
+    assert.ok(Date.now() - t0 < 1500);
+
+    // back to the first, then the scroll itself moves the mark
+    await h.click('#secnav-list button[data-sec="0"]');
+    assert.equal(await h.eval("document.querySelector('#secnav-list [aria-current]').getAttribute('data-sec')"), "0");
+    for (const frac of [0.35, 0.65, 1]) {
+      await h.eval(`window.scrollTo(0, Math.round(${frac} * (document.documentElement.scrollHeight - innerHeight))); true`);
+      await sleep(250);
+      const r = await h.eval(`(() => { const line = document.getElementById("bar").offsetHeight + 24, end = scrollY >= document.documentElement.scrollHeight - innerHeight - 2;
+        const under = end ? SEC.list.length - 1 : SEC.list.reduce((a, s, i) => (s.node.getBoundingClientRect().top <= line ? i : a), 0);
+        return [Number(document.querySelector("#secnav-list [aria-current]").getAttribute("data-sec")), under]; })()`);
+      assert.equal(r[0], r[1], `at ${frac}: the marked dash is the plate under the bar`);
+    }
+
+    // keyboard: arrows move between the dashes, Enter goes
+    await h.eval("document.querySelector('#secnav-list button[data-sec=\"0\"]').focus(); true");
+    await h.page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
+    await h.page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
+    await sleep(100);
+    assert.equal(await h.eval("document.activeElement.getAttribute('data-sec')"), "1");
+    await h.key("Enter");
+    await h.until("document.querySelector('#secnav-list [aria-current]').getAttribute('data-sec') === '1'", "the second plate");
+
+    assert.deepEqual(await h.eval("[location.hash, history.length]"), [hash, hist], "the address and the history are untouched");
+    // the view's kept place is where the jump left it
+    const y = await h.eval("window.scrollY");
+    await h.click(railItem("runs"));
+    await h.click(railItem("instruments"));
+    assert.ok(Math.abs((await h.eval("window.scrollY")) - y) <= 2, "coming back: where the jump left the page");
+
+    // a view with one plate, or a short one, has no rail
+    await h.click(railItem("runs"));
+    assert.equal(await h.eval("document.getElementById('secnav').hidden"), true, "one list: no rail");
+    // too narrow for it
+    await h.page.viewport(860, 900);
+    await sleep(300);
+    await h.click(railItem("instruments"));
+    assert.equal(await h.eval("getComputedStyle(document.getElementById('secnav')).display"), "none");
+  });
+});
+
+// UX-05 with motion: a short way glides; with reduced motion it does not.
+test("the section rail glides a short way, and only when motion is welcome", async () => {
+  for (const reduce of [false, true]) {
+    await withPage({ width: 1440, height: 900 }, async h => {
+      if (reduce) await h.page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+      await h.sample();
+      await h.click(railItem("overview"));
+      const pair = await h.eval(`(() => { const bar = document.getElementById("bar").offsetHeight, max = document.documentElement.scrollHeight - innerHeight;
+        const at = i => Math.min(max, Math.round(SEC.list[i].node.getBoundingClientRect().top + scrollY - bar));
+        for (let i = 1; i < SEC.list.length; i++) if (Math.abs(at(i) - at(i - 1)) < innerHeight && at(i) > at(i - 1) + 100) return [i - 1, i, at(i - 1), at(i)];
+        return null; })()`);
+      assert.ok(pair, "two neighbouring plates less than a screen apart");
+      await h.eval(`window.scrollTo(0, ${pair[2]}); true`);
+      await sleep(200);
+      await h.eval(`globalThis.__ys = []; addEventListener("scroll", () => globalThis.__ys.push(scrollY), { passive: true }); true`);
+      await h.click(`#secnav-list button[data-sec="${pair[1]}"]`);
+      await h.until(`Math.abs(scrollY - ${pair[3]}) <= 2`, "the next plate");
+      await sleep(100);
+      const steps = await h.eval("globalThis.__ys.filter(y => Math.abs(y - " + pair[3] + ") > 2).length");
+      if (reduce) assert.equal(steps, 0, "reduced motion: no frame on the way");
+      else assert.ok(steps >= 3, "a short way glides: " + steps + " frames on the way");
+    });
+  }
+});
+
+// UX-06: Settings sits at the rail's foot; what would stop work also shows outside it.
+test("Settings: a dialog at the rail's foot; diagnostics leave the checkout out unless asked; trouble shows outside it", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample();
+    await h.click("#settings-open");
+    assert.deepEqual(await h.eval("[document.getElementById('settings').hidden, document.getElementById('app').inert, document.activeElement.id]"), [false, true, "settings-close"]);
+    assert.match(await h.eval("document.getElementById('settings-body').textContent"), /Not visible/u, "opened as a file, the checkout's facts are named as not visible, once");
+    // Tab stays inside, Escape closes and gives the focus back
+    for (let i = 0; i < 12; i++) await h.key("Tab");
+    assert.equal(await h.eval("document.getElementById('settings').contains(document.activeElement)"), true);
+    await h.key("Escape");
+    assert.deepEqual(await h.eval("[document.getElementById('settings').hidden, document.getElementById('app').inert, document.activeElement.id]"), [true, false, "settings-open"]);
+
+    // the helper's answer, as a checkout would give it, with Core missing the progress contract
+    await h.eval(`(() => { const w = wbState(); w.helper = { hello: { root: "/home/someone/tutorbench", cli: true, plan: true, progress: false, node: "v24.0.0", platform: "linux",
+      commit: "0123456789abcdef0123456789abcdef01234567", version: "9.9.9", run: null }, error: null }; renderRailFoot(); renderStatus(); return true; })()`);
+    assert.equal(await h.eval("document.getElementById('settings-dot').hidden"), false, "the rail's Settings is marked");
+    assert.match(await h.eval("document.querySelector('#source .st-chip.env').textContent"), /Environment problem/u, "the bar says so on every view");
+    await h.click(railItem("workbench"));
+    assert.match(await h.eval("document.getElementById('wb-alert').textContent"), /progress/u, "and the workbench says what is missing");
+    await h.click("#settings-open");
+    const diag = await h.eval("document.getElementById('settings-diag').textContent");
+    assert.match(diag, /core: cli ok, plan ok, progress missing/u);
+    assert.match(diag, /checkout: \(not included\)/u);
+    assert.doesNotMatch(diag, /someone/u, "the path, which may hold a user name, is left out by default");
+    assert.doesNotMatch(diag, /token|key=|secret/iu);
+    await h.eval("document.querySelector('#settings-body input[type=checkbox]').click(); true");
+    assert.match(await h.eval("document.getElementById('settings-diag').textContent"), /checkout: \/home\/someone\/tutorbench/u, "included when ticked, and shown before copying");
+    await h.key("Escape");
+    // all well again: quiet
+    // (with no helper behind this page the workbench's own polling marks it lost; a helper that answers again clears that)
+    await h.eval("(w => { w.helper.hello.progress = true; w.helper.error = null; renderRailFoot(); renderStatus(); return true; })(wbState())");
+    assert.deepEqual(await h.eval("[document.getElementById('settings-dot').hidden, !!document.querySelector('#source .st-chip.env')]"), [true, false]);
+  });
+});
+
+// UX-02 and UX-03 on every view, in both languages: a hover that says what the element already shows says nothing,
+// and a body heading that repeats the view's name in the bar takes a screen's height for nothing.
+test("no hover text repeats what is on screen, and no visible heading repeats the view's name", async () => {
+  for (const lang of ["zh", "en"]) {
+    await withPage({ width: 1440, height: 900, lang }, async h => {
+      const audit = () => h.eval(`(() => {
+        const sq = s => (s || "").replace(/\\s+/g, " ").trim().toLowerCase();
+        const seen = n => { let out = ""; const walk = x => { if (x.nodeType === 3) { out += x.textContent + " "; return; } if (x.nodeType !== 1) return;
+          const cs = getComputedStyle(x), r = x.getBoundingClientRect(); if (cs.display === "none" || cs.visibility === "hidden" || x.classList.contains("sr-only") || (cs.position === "absolute" && r.width <= 1 && r.height <= 1)) return;
+          x.childNodes.forEach(walk); }; walk(n); return sq(out); };
+        const bad = [];
+        for (const n of document.querySelectorAll("[data-tip], [title]")) {
+          if (!n.getClientRects().length || n.closest("[hidden]")) continue;
+          const cut = [n, ...n.querySelectorAll("*")].some(x => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflow !== "visible");
+          for (const a of ["data-tip", "title"]) { const tip = sq(n.getAttribute(a)); if (tip && !cut && seen(n).includes(tip)) bad.push(st.view + ": " + a + " " + tip); }
+        }
+        const h1 = sq(document.getElementById("view-title").textContent);
+        for (const x of document.querySelectorAll("#main h2, #main h3")) if (x.getClientRects().length && !x.closest(".sr-only") && seen(x).replace(/\\s*[\\d,]+$/u, "") === h1) bad.push(st.view + ": heading " + h1);
+        return bad; })()`);
+      const bad = [...await audit()];
+      await h.sample();
+      for (const view of ["workbench", "checks", "quota", "overview", "compare", "runs", "calibration", "probes", "instruments"]) {
+        await h.eval(`setView(${JSON.stringify(view)}); true`);
+        await sleep(150);
+        bad.push(...await audit());
+      }
+      assert.deepEqual(bad, [], lang);
+    });
+  }
+});
+
+// UX-07: the workbench's Plate II leads with what decides a run; engineering identifiers fold under Technical details,
+// closed at first, every value still there; what can stop or limit a run never goes into the fold.
+test("Technical details fold the identifiers away without dropping one, and keep what stops a run in sight", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample();
+    await h.click(railItem("workbench"));
+    const r = await h.eval(`(() => {
+      const plan = document.querySelector('details.techd[data-tech="wb-plan"]'), e = wbCurrent(), p = e && e.plan;
+      return { closed: plan && !plan.open, text: plan ? plan.textContent : "", outside: document.getElementById("workbench").textContent.replace(plan ? plan.textContent : "", ""),
+        values: p ? [p.kind, p.configSha256, p.generatedBy.gitCommit, e.path].filter(Boolean) : [] }; })()`);
+    assert.equal(r.closed, true, "closed at first");
+    assert.ok(r.values.length >= 3, "the sample's plan has identifiers to fold");
+    for (const v of r.values) assert.ok(r.text.includes(v), "kept whole, in the fold: " + v);
+    assert.match(r.outside, /Blockers/u, "blockers stay in sight");
+    assert.match(r.outside, /Unchecked/u, "unchecked items stay in sight");
+    await h.eval(`document.querySelector('details.techd[data-tech="wb-plan"] summary').click(); true`);
+    await sleep(100);
+    await h.eval("render(); true");
+    assert.equal(await h.eval(`document.querySelector('details.techd[data-tech="wb-plan"]').open`), true, "opened, it stays open through a redraw");
+  });
+});
+
+test("B1R-UX-08: the batch and calls lists keep their columns, figures end on one edge, a missing field moves nothing", async () => {
+  for (const [width, lang] of [[1920, "en"], [1280, "zh"], [960, "en"]]) {
+    await withPage({ width, height: 1000, lang }, async h => {
+      await h.sample();
+      await h.click(railItem("checks"));
+      const r = await h.eval(`(() => {
+        const left = n => Math.round(n.getBoundingClientRect().left), right = n => Math.round(n.getBoundingClientRect().right);
+        const one = a => new Set(a).size, out = {};
+        for (const [name, sel, rowSel] of [["batches", "table.batch-table", "tbody > tr:first-child"], ["calls", "table.bcalls-table", "tbody > tr.bc-head"]]) {
+          const tb = document.querySelector(sel), rows = [...tb.querySelectorAll(":scope > " + rowSel)], col = i => rows.map(r => r.children[i]);
+          out[name] = { rows: rows.length, cells: one(rows.map(r => r.children.length)), noClass: rows.filter(r => !r.children[1].querySelector(".tag")).length,
+            id: one(col(0).map(n => left(n.querySelector(".mono")))), cls: one(col(1).map(left)), status: one(col(2).map(left)),
+            sideways: tb.parentElement.scrollWidth > tb.parentElement.clientWidth + 1 };
+          if (name === "batches") Object.assign(out[name], {
+            // Created, done, spent, budget, hard cap end on one edge; the "/ planned" part starts on one edge.
+            ends: [3, 5, 7, 8, 9].map(i => one(col(i).map(right))), of: one(col(6).map(left)),
+            right: [3, 5, 7, 8, 9].every(i => col(i).every(n => getComputedStyle(n).textAlign === "right")),
+            tabular: [3, 5, 6, 7, 8, 9].every(i => col(i).every(n => getComputedStyle(n).fontVariantNumeric.includes("tabular-nums"))),
+            tallest: Math.max(...rows.filter(r => r.querySelector(".dt-id > .mono").getBoundingClientRect().height < 22).map(r => r.getBoundingClientRect().height)),
+            // Every value the old list showed is still in the batch's rows.
+            lost: st.dataset.batches.flatMap(raw => {
+              const b = M.batchInfo(raw), g = [...tb.querySelectorAll(":scope > tbody")].find(x => x.querySelector(".dt-id").textContent === b.batchId);
+              if (!g) return [b.batchId];
+              const want = [usd(b.spentUsd), usd(b.budgetUsd), usd(b.hardCapUsd), b.status ? code(b.status) : "—", String(b.done), "/ " + (b.planned ?? "?"),
+                b.superseded ? t("supersededRuns", { n: b.superseded }) : null, ...b.topUps.map(x => t("topUp", { from: usd(x.from), to: usd(x.to) })),
+                ...b.reconciled.map(x => x.provider), ...b.tutorSetups.map(x => x.tutor + ": "), b.hardCapReached ? t("hardCapReached") : null,
+                b.alsoStopped ? code(b.alsoStopped) : null].filter(Boolean);
+              return want.filter(w => !g.textContent.includes(w)).map(w => b.batchId + ": " + w);
+            }) });
+        }
+        return out;
+      })()`);
+      for (const name of ["batches", "calls"]) {
+        const x = r[name];
+        assert.ok(x.rows >= 20, `${name}: the sample's batches are listed (${width} ${lang})`);
+        assert.equal(x.cells, 1, `${name}: every row has the same cells (${width} ${lang})`);
+        assert.ok(x.noClass > 0, `${name}: the sample has batches without a class, so the empty cell is tested`);
+        assert.deepEqual([x.id, x.cls, x.status], [1, 1, 1], `${name}: batch id, class and status each start on one edge (${width} ${lang})`);
+        assert.equal(x.sideways, false, `${name}: no sideways scroll (${width} ${lang})`);
+      }
+      assert.deepEqual(r.batches.ends, [1, 1, 1, 1, 1], `figures end on one edge (${width} ${lang})`);
+      assert.equal(r.batches.of, 1, `the planned count starts on one edge (${width} ${lang})`);
+      assert.equal(r.batches.right, true, "figures are right-aligned");
+      assert.equal(r.batches.tabular, true, "figures use tabular digits");
+      assert.deepEqual(r.batches.lost, [], "no value of the old list is lost");
+      if (width === 1920) assert.ok(r.batches.tallest <= 40, `a one-line batch row is at most 40 px tall (was 68): ${r.batches.tallest}`);
+    });
+  }
+});
+
+test("B1R-UX-08: a batch's calls open from its row by mouse, keyboard and link, one batch at a time by default", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample();
+    await h.click(railItem("checks"));
+    const state = () => h.eval(`[...document.querySelectorAll("table.bcalls-table > tbody")].map(g => {
+      const b = g.querySelector(".bc-toggle"), body = g.querySelector(".bc-body");
+      return { id: g.id, expanded: b.getAttribute("aria-expanded"), shown: !body.hidden && body.getBoundingClientRect().height > 0, controls: b.getAttribute("aria-controls") === body.id };
+    })`);
+    let s = await state();
+    assert.ok(s.every(x => x.controls), "each toggle names the row it opens");
+    assert.deepEqual(s.map(x => x.expanded === "true"), s.map((x, i) => i === 0), "the first batch is open, the rest closed");
+    assert.ok(s.every(x => x.shown === (x.expanded === "true")), "what the toggle says is what shows");
+    // A mouse click on the row's status cell opens the second batch.
+    const second = s[1].id;
+    await h.eval(`document.getElementById(${JSON.stringify(second)}).scrollIntoView({ block: "center" }); true`);
+    await sleep(150);
+    await h.click(`#${second} .dt-status`);
+    s = await state();
+    assert.equal(s[1].expanded, "true", "a click on the row opens it");
+    assert.equal(s[1].shown, true, "its calls show");
+    // The keyboard: the toggle is a button; Enter closes it again.
+    await h.eval(`document.querySelector("#${second} .bc-toggle").focus(); true`);
+    await h.key("Enter");
+    s = await state();
+    assert.equal(s[1].expanded, "false", "Enter on the toggle closes it");
+    assert.equal(s[1].shown, false, "its calls are hidden");
+    // A link (or quick find) that names a batch opens that one only.
+    const third = s[2].id.replace(/^calls-/u, "");
+    await h.eval(`st.callsOpen = ${JSON.stringify(third)}; render(); true`);
+    s = await state();
+    assert.deepEqual(s.map(x => x.expanded === "true"), s.map((x, i) => i === 2), "the named batch is open, the rest closed");
+  });
+});
+
+test("B1R-UX-08: undecided decision points sit on shared columns at every width", async () => {
+  for (const [width, lang] of [[1920, "zh"], [960, "en"]]) {
+    await withPage({ width, height: 1000, lang }, async h => {
+      await h.sample();
+      await h.click(railItem("instruments"));
+      const r = await h.eval(`(() => {
+        const tb = document.querySelector(".unres-table"), rows = [...tb.querySelectorAll(":scope > tbody > tr")];
+        return { rows: rows.length, cells: new Set(rows.map(x => x.children.length)).size,
+          cols: [0, 1, 2, 3].map(i => new Set(rows.map(x => Math.round(x.children[i].getBoundingClientRect().left))).size),
+          sideways: tb.parentElement.scrollWidth > tb.parentElement.clientWidth + 1 };
+      })()`);
+      assert.ok(r.rows >= 10, "the sample's undecided points are listed");
+      assert.equal(r.cells, 1, "every row has the same cells");
+      assert.deepEqual(r.cols, [1, 1, 1, 1], `each column starts on one edge (${width} ${lang})`);
+      assert.equal(r.sideways, false, `no sideways scroll (${width} ${lang})`);
+    });
+  }
+});

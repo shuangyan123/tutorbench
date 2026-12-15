@@ -1,8 +1,8 @@
-// Observatory, part 5 of 14: Local notes, the drawer's time line and the All conversations list with its search.
-// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 5 of 15: Local notes, the drawer's time line and the All conversations list with its search.
+// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, clear, code, colon, el, fmtInt, isSpot, kindOf, langShort, mark, openRun, openRunId, renderViews,
+/* global $, M, clear, code, colon, el, fmtInt, isSpot, kindOf, langShort, mark, openRun, openRunId, renderRail,
   saveFile, secs, spotText, st, syncHash, t, tOr, usd, views, whenShort, whoOf, whyText */
 /* exported noteUi, textBox, timelineSection */
 
@@ -215,12 +215,14 @@ function renderRuns(vs) {
   const states = [["all", t("all")], ["scored", t("scored_state")], ["needs_review", t("needs_review")], ["unscorable", t("unscorable")], ["other_version", t("other_version")],
     ["superseded", t("superseded")], ["calibration", t("calibration")]].filter(([k]) => !M.NOT_EVALUATION.includes(k) || rf.state === k || scoped.some(v => v.state === k));
   let list = scoped.filter(v => inState(v, rf.state)).filter(v => !rf.disagree || v.disagreements.length).filter(v => !rf.spot || isSpot(v)).filter(v => !rf.transport || hasTransport(v));
-  box.append(el("header", { class: "sec-head" }, el("h2", { id: "runs-title" }, t("runsTitle"), el("span", { class: "count", text: String(list.length) }))));
+  // The view's name is in the rail and the page bar, and the count on the first tab: the plate's heading stays for screen
+  // readers and the outline only (OBS-002 B-1R).
+  box.append(el("header", { class: "sec-head sr-only" }, el("h2", { id: "runs-title" }, t("runsTitle"), el("span", { class: "count", text: " " + String(list.length) }))));
   box.append(searchBar(rf), notesBar());
   box.append(el("div", { class: "tabs", role: "group", "aria-label": t("colState") }, states.map(([k, label]) => el("button", { type: "button", class: "tab", "aria-pressed": rf.state === k ? "true" : "false",
     onclick: () => { rf.state = k; st.limit = 100; renderRunsOnly(); } }, label + " " + scoped.filter(v => inState(v, k)).length))));
   box.append(el("div", { class: "toggles" },
-    rf.focus ? el("span", { class: "focus" }, t("focus", { f: [rf.focus.tutor, rf.focus.version, rf.focus.card ? rf.focus.card + (rf.focus.cardVersion ? " v" + rf.focus.cardVersion : "") : null].filter(Boolean).join(" · ") }), el("button", { type: "button", class: "btn-quiet", onclick: () => { rf.focus = null; renderRunsOnly(); renderViews(views()); } }, t("clearFocus"))) : null,
+    rf.focus ? el("span", { class: "focus" }, t("focus", { f: [rf.focus.tutor, rf.focus.version, rf.focus.card ? rf.focus.card + (rf.focus.cardVersion ? " v" + rf.focus.cardVersion : "") : null].filter(Boolean).join(" · ") }), el("button", { type: "button", class: "btn-quiet", onclick: () => { rf.focus = null; renderRunsOnly(); renderRail(views()); } }, t("clearFocus"))) : null,
     el("label", null, el("input", { type: "checkbox", id: "only-disagree", checked: rf.disagree, onchange: e => { rf.disagree = e.target.checked; renderRunsOnly(); } }), t("onlyDisagree")),
     el("label", null, el("input", { type: "checkbox", id: "only-spot", checked: rf.spot, onchange: e => { rf.spot = e.target.checked; renderRunsOnly(); } }), t("onlySpot")),
     rf.transport || scoped.some(hasTransport) ? el("label", null, el("input", { type: "checkbox", id: "only-transport", checked: rf.transport, onchange: e => { rf.transport = e.target.checked; renderRunsOnly(); } }), t("onlyTransport")) : null));

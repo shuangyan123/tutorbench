@@ -1,12 +1,12 @@
-// Observatory, part 2 of 14: State, DOM helpers, folder loading, the main render and the address (links).
-// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 2 of 15: State, DOM helpers, folder loading, the main render and the address (links).
+// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global CODES, MAX_INSTRUMENT_BYTES, T, closeDrawer, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
+/* global CODES, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare,
   renderInstruments, renderOps, renderProbes, renderQuota, renderQuotaAlert, renderRuns, renderSpread, renderTrend,
-  renderStart, renderValue, spotText, takeInstrument, tutorKeys, tutorRows, TextDecoder */
-/* exported DEMO, cardsOf, otherLanguagePath, colon, entriesToFiles, langShort, loadDemo, loadFiles, loadSample, mark, softCount, usdDiff, verdictMark,
+  renderStart, renderValue, spotText, takeInstrument, tutorKeys, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset */
+/* exported DEMO, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
   when, whenShort, whoOf, whyText */
 
 const M = globalThis.PremiumDashboardModel;
@@ -19,6 +19,10 @@ const LOC = globalThis.ObservatoryLocate;
 // one person's API balances.
 const DEMO = (() => { try { return !!document.querySelector('meta[name="observatory-mode"][content="demo"]'); } catch { return false; } })();
 const DEMO_SAMPLE_FILES = ["sample/sample-data.js", "sample/instruments-sample.js", "sample/workbench-sample.js"];
+// The synthetic sample is not part of the page: its scripts (about 5 MB) are added only when someone asks for it, so a
+// page with nothing loaded does no work for it. The website's copy asks at once, after its first paint, and leaves out
+// the quota sample.
+const SAMPLE_FILES = DEMO ? DEMO_SAMPLE_FILES : [...DEMO_SAMPLE_FILES, "sample/quota-sample.js"];
 // Where the page's own files are: the folder above app/, taken from this script's address, so the sample loads the
 // same from a page served at another path (the website serves the Chinese copy under /zh-cn/ with the same files).
 const PAGE_BASE = (() => { try { return new URL("../", document.currentScript.src).href; } catch { return ""; } })();
@@ -41,8 +45,10 @@ const st = {
   // What became of each file of the folder opened last (app/13-intake.js), and whether its summary is open (null: as
   // the files decide). Null for the sample.
   intake: null, intakeOpen: null,
-  // Website copy only: the sample scripts are still on their way (true), or one of them failed to load ("failed").
-  demoLoading: false,
+  // The sample scripts are on their way (true), or one of them failed to load ("failed").
+  sampleLoading: false,
+  // A folder being read: its name and how many files were picked (null when none is).
+  reading: null,
 };
 function initialView() {
   try { const h = M.decodeViewState(location.hash).view; if (VIEWS.includes(h)) return h; } catch { /* no hash */ }
@@ -93,6 +99,9 @@ const when = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh"
 const whenShort = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch { return String(iso); } };
 
 // ---------- DOM helpers ----------
+// A hover adds what the eye cannot already read (UX-02): the same words as the visible text give null, so no tip is set.
+const tipSq = s => String(s == null ? "" : s).replace(/\s+/g, " ").trim().toLowerCase();
+const newTip = (shown, tip) => (tip && tipSq(tip) !== tipSq(shown) ? tip : null);
 function el(tag, attrs, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -114,6 +123,8 @@ const verdictMark = v => el("span", { class: "state" }, pip(v), t(v));
 function load(input, source) {
   st.dataset = M.buildDataset(input);
   st.source = source;
+  // Scroll positions kept for the views belong to the data that was open: a new load starts every view at its top.
+  shellReset();
   resetNav();
   st.q = quotaView();
   // A folder that holds only quota files opens on the quota view.
@@ -147,21 +158,36 @@ function resetNav() {
   st.limit = 100; st.calibSel = null; st.callsOpen = null; st.probeSel = null; st.valueAxis = null; st.qAllChecks = false;
   st.cmpCell = null; st.cmpDrop = "all"; st.ccCell = null; st.ccDrop = "all";
 }
-// The website's copy fetches its sample after the page has drawn itself: the same scripts, added as script elements (the
-// page's policy allows its own scripts and nothing else), then the same loadSample as the button.
-function loadDemo() {
-  st.demoLoading = true;
-  render();
-  let left = DEMO_SAMPLE_FILES.length;
-  for (const src of DEMO_SAMPLE_FILES) {
-    const s = document.createElement("script");
-    s.src = PAGE_BASE ? new URL(src, PAGE_BASE).href : src;
-    s.onload = () => { if (--left === 0 && st.demoLoading === true) { st.demoLoading = false; if (st.dataset) render(); else loadSample(); } };
-    s.onerror = () => { st.demoLoading = "failed"; render(); };
-    document.body.append(s);
+// The sample's scripts, added as script elements (the page's policy allows its own scripts and nothing else), once.
+let sampleScripts = null;
+function loadSampleScripts() {
+  if (!sampleScripts) {
+    sampleScripts = Promise.all(SAMPLE_FILES.map(src => new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = PAGE_BASE ? new URL(src, PAGE_BASE).href : src;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error(src));
+      document.body.append(s);
+    })));
+    // A failed load can be tried again (a script element that failed once is not reused).
+    sampleScripts.catch(() => { sampleScripts = null; });
   }
+  return sampleScripts;
 }
-function loadSample() {
+// The button, the start page and the website's copy: fetch the sample if it is not here yet, then open it.
+async function loadSample() {
+  if (st.sampleLoading === true) return;
+  if (!globalThis.PREMIUM_SAMPLE) {
+    st.sampleLoading = true;
+    render();
+    try { await loadSampleScripts(); } catch { st.sampleLoading = "failed"; render(); return; }
+    st.sampleLoading = false;
+    // A folder opened while the sample was on its way stays open.
+    if (st.dataset && st.source.kind !== "sample") { render(); return; }
+  }
+  useSample();
+}
+function useSample() {
   const s = globalThis.PREMIUM_SAMPLE;
   if (!s) return;
   st.files = null; st.intake = null;
@@ -246,7 +272,12 @@ function readOnce(entries, wanted) {
 // 连续选择或拖入多个目录时，共用一个读取窗口。一次失败不阻塞后续导入。
 let importTail = Promise.resolve();
 async function loadFiles(files, name) {
-  const current = importTail.then(() => importFolder(files, name));
+  const current = importTail.then(async () => {
+    // The page bar says a folder is being read; with nothing open yet, the banner holds the place the data will take.
+    st.reading = { name, files: files.length };
+    if (st.dataset) renderStatus(); else render();
+    try { await importFolder(files, name); } finally { if (st.reading) { st.reading = null; render(); } }
+  });
   importTail = current.catch(() => {});
   return current;
 }
@@ -361,6 +392,7 @@ async function importFolder(files, name) {
     || instErrors.length || wbFound.plans.length || wbFound.streams.length || wbFound.configs.length || wbFound.errors.length || qLedgers.length || qSnaps.length;
   if (!readAny) extra.push(...src.ignored.map(x => ({ code: "nothing_read", detail: x.path })));
   extra.push(...st.inst.warnings, ...workbenchFromFiles(wbFound));
+  st.reading = null;
   load(input, { kind: "folder", name, folders: roots.length });
   st.dataset.warnings.unshift(...extra);
   render();
@@ -397,23 +429,28 @@ const isEval = v => !M.NOT_EVALUATION.includes(v.state);
 const softCount = v => { const c = M.studentChecks(v.record); return c.softFlags.length + c.rewrites + c.discardedAttempts; };
 
 // ---------- render ----------
+// The view on screen, then the frame around it (app/14-shell.js): the rail, the page bar, and where the view was
+// scrolled to, which is read before anything on the page changes.
 function render() {
+  const y = window.scrollY;
+  renderPage();
+  renderShell(y);
+}
+function renderPage() {
   document.documentElement.lang = st.lang === "zh" ? "zh-CN" : "en";
   document.querySelectorAll("[data-i18n]").forEach(n => { n.textContent = t(n.getAttribute("data-i18n")); });
   $("lang-toggle").textContent = st.lang === "zh" ? "EN" : "中文";
+  $("lang-toggle").setAttribute("aria-label", t("langSwitch"));
   $("pick-label").setAttribute("data-tip", t("openFolderTip"));
-  $("load-sample").hidden = !globalThis.PREMIUM_SAMPLE;
+  for (const id of ["load-sample", "rail-sample"]) $(id).disabled = st.sampleLoading === true;
   const d = st.dataset;
-  const src = $("source");
-  if (!d) { src.textContent = st.demoLoading === true ? t("demoLoading") : t("sourceNone") + " " + t("localOnly"); }
-  else {
-    const vars = { runs: d.runs.length, batches: d.batches.length, name: st.source.name || "", f: st.source.folders || 1 };
-    src.textContent = st.source.kind === "sample" ? t("sourceSample", vars) : folderLine(d, vars);
-  }
   const banner = $("banner");
   const fromSample = !!d && st.source.kind === "sample";
-  banner.hidden = !(fromSample || (d && DEMO));
-  banner.textContent = (fromSample ? t("sampleBanner") : "") + (DEMO ? (fromSample ? " · " : "") + (fromSample ? t("demoPrivate") : t("localOnly")) : "")
+  // While data is on its way and nothing is open, the banner says so and keeps the place the data will take, so the
+  // data arrives below it without moving anything already on screen.
+  const waiting = d ? null : st.reading ? t("readingFolder", { name: st.reading.name, n: fmtInt(st.reading.files) }) : st.sampleLoading === true ? t("demoLoading") : null;
+  banner.hidden = !(fromSample || (d && DEMO) || waiting);
+  banner.textContent = waiting || (fromSample ? t("sampleBanner") : "") + (DEMO ? (fromSample ? " · " : "") + (fromSample ? t("demoPrivate") : t("localOnly")) : "")
     + (fromSample && st.pendingHash ? " " + t("linkWaiting") : "");
   renderFindBox();
   renderIntake();
@@ -434,13 +471,12 @@ function render() {
     compare: st.view === "compare" && (tutorCmp || !calibCmp), "calib-compare": st.view === "compare" && calibCmp, attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks", calib: cv,
     "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv,
     "quota-now": st.view === "quota", "quota-where": st.view === "quota", "quota-check": st.view === "quota", instruments: st.view === "instruments",
-    workbench: st.view === "workbench", start: !d && st.view !== "workbench" && st.demoLoading !== true };
+    workbench: st.view === "workbench", start: !d && st.view !== "workbench" && st.sampleLoading !== true && !st.reading };
   // With nothing loaded, only the workbench or the ways in can show.
   if (!d) for (const k of Object.keys(show)) if (k !== "workbench" && k !== "start") show[k] = false;
   for (const id of Object.keys(show)) { clear($(id)); $(id).hidden = !show[id]; }
-  if (show.start) src.textContent = t("localOnly");
-  document.querySelector(".sheet").hidden = !d && !show.workbench && !show.start;
-  renderViews(vs);
+  renderRail(vs, show);
+  renderContext(show);
   renderQuotaAlert();
   const filters = clear($("filters"));
   filters.hidden = !(d && st.showFilters && !show.workbench);
@@ -648,19 +684,4 @@ async function copyLink(btn) {
   }
   btn.textContent = ok ? t("linkCopied") : t("linkCopyFailed");
   setTimeout(() => { btn.textContent = t("copyLink"); }, 1600);
-}
-function renderViews(vs) {
-  const nav = clear($("views"));
-  const wb = workbenchAvailable();
-  nav.hidden = !st.dataset && !wb;
-  const wbTab = () => el("button", { type: "button", class: "view-tab wb-tab", "aria-current": st.view === "workbench" ? "page" : null, onclick: () => setView("workbench") }, t("viewWorkbench"));
-  if (!st.dataset) { if (wb) nav.append(wbTab()); return; }
-  const calib = M.calibrationBatches(st.dataset).length, probes = M.probeBatches(st.dataset).length;
-  const views = [["overview", t("viewOverview"), null], calib ? ["calibration", t("viewCalibration"), null] : null, probes ? ["probes", t("viewProbes"), null] : null,
-    ["compare", t("viewCompare"), null], ["runs", t("viewRuns"), vs.length], ["checks", t("viewChecks"), null],
-    st.inst && st.inst.order.length ? ["instruments", t("viewInstruments"), st.inst.order.length] : null, DEMO ? null : ["quota", t("viewQuota"), null]].filter(Boolean);
-  if (wb) nav.append(wbTab());
-  for (const [id, label, n] of views) nav.append(el("button", { type: "button", class: "view-tab", "aria-current": st.view === id ? "page" : null, onclick: () => setView(id) },
-    label, n != null ? el("span", { class: "count", text: String(n) }) : null));
-  if (st.view !== "workbench") nav.append(filterSummary());
 }

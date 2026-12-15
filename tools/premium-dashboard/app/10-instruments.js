@@ -1,9 +1,9 @@
-// Observatory, part 10 of 14: Other evaluations: one read-only plate per TutorEval result, Tutor Health report and P1 audit.
-// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 10 of 15: Other evaluations: one read-only plate per TutorEval result, Tutor Health report and P1 audit.
+// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, clear, code, el, pip, st, svg, t, when, whenShort */
-/* exported collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrument */
+/* global $, clear, code, el, newTip, pip, st, svg, t, when, whenShort */
+/* exported techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrument */
 
 // ---------- Other evaluations ----------
 // Each file is drawn on its own plate in its own unit: a TutorEval case run, a Health dimension score, a P1 judge
@@ -80,11 +80,21 @@ function instHead(n, kind, title, extra) {
     el("span", { class: "plate-no", text: t("instPlateNo", { n: roman(n), k: t("kind_" + kind) }) }),
     el("h2", { id, tabindex: "-1", text: title })), extra || null);
 }
+const identV = (text, cls, tip) => el("span", { class: "ident-v" + (cls ? " " + cls : "") + (tip ? " hint" : ""), text, "data-tip": tip, tabindex: tip ? "0" : null });
 function ident(items) {
   return el("div", { class: "ident-row" }, el("div", { class: "ident", role: "list" },
     items.filter(x => x && x[1] != null && x[1] !== "").map(([k, v, cls, tip]) => el("span", { class: "ident-item", role: "listitem" },
       el("span", { class: "ident-k", text: k }),
-      v instanceof Node ? el("span", { class: "ident-v" }, v) : el("span", { class: "ident-v" + (cls ? " " + cls : "") + (tip ? " hint" : ""), text: String(v), "data-tip": tip || null, tabindex: tip ? "0" : null })))));
+      v instanceof Node ? el("span", { class: "ident-v" }, v) : identV(String(v), cls, newTip(String(v), tip))))));
+}
+// Engineering identifiers (fingerprints, commits, paths, internal names, raw arguments) fold under one "Technical details"
+// per plate, closed at first and kept open or closed across redraws. Nothing in the fold changes a number or a verdict
+// shown above it; what can stop or limit a run is never put in it (OBS-002 B-1R).
+const TECH_OPEN = new Set();
+function techDetails(key, ...kids) {
+  const d = el("details", { class: "techd", "data-tech": key, open: TECH_OPEN.has(key) }, el("summary", null, t("techDetails")), ...kids.filter(Boolean));
+  d.addEventListener("toggle", () => { if (d.open) TECH_OPEN.add(key); else TECH_OPEN.delete(key); });
+  return d;
 }
 function fig(label, num, sub, opts) {
   const o = opts || {};
@@ -213,9 +223,13 @@ function healthPlate(x, n, nums) {
   if (x.dimensions.some(d => d.score != null && IN.dimensionFindings(d).serious)) sec.append(el("p", { class: "h-separate small", text: t("hSeparate") }));
   sec.append(findingsList(x, ev ? nums.get(ev) : null));
   if (x.unresolved.length) {
+    // On shared columns (OBS-002 B1R-UX-08): a decision point without an id or a rubric keeps its empty cell.
+    const idCell = v => el("td", { class: "dt-id" }, v ? el("span", { class: "mono", text: v }) : el("span", { class: "faint", text: "—" }));
     sec.append(el("div", { class: "inst-unres" }, el("h3", { text: t("hUnresolvedHead") }),
-      el("ul", null, ...x.unresolved.map(u => el("li", null, el("span", { class: "mono", text: u.scenarioId + (u.decisionPointId ? " / " + u.decisionPointId : "") }),
-        dot + code(u.reason) + (u.rubricId ? dot : ""), u.rubricId ? el("span", { class: "mono faint", text: u.rubricId }) : null)))));
+      el("div", { class: "scroll-x" }, el("table", { class: "aligned unres-table" },
+        el("thead", null, el("tr", null, ["hUnresScenario", "hUnresPoint", "hUnresReason", "hUnresRubric"].map(k => el("th", { scope: "col", text: t(k) })))),
+        x.unresolved.map(u => el("tbody", { class: "dt-group" }, el("tr", null, idCell(u.scenarioId), idCell(u.decisionPointId),
+          el("td", { class: "dt-status", text: code(u.reason) }), el("td", { class: "faint" }, u.rubricId ? el("span", { class: "mono", text: u.rubricId }) : "—"))))))));
   }
   sec.append(el("p", { class: "plate-foot", text: t(R.overall === "determined" ? "hFoot" : "hFootPartial") }));
   return sec;

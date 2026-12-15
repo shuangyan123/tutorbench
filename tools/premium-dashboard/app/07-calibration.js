@@ -1,8 +1,8 @@
-// Observatory, part 7 of 14: The Calibration view, inference settings and the comparison of two calibration or probe batches.
-// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 7 of 15: The Calibration view, inference settings and the comparison of two calibration or probe batches.
+// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DROPS, HEAD, M, SPH, SPW, SP_ROOM, T, cellPick, clear, clsOf, code, colon, dropTabs, el, exportPack,
+/* global $, DROPS, HEAD, M, SPH, SPW, SP_ROOM, T, cellPick, clear, clsOf, code, colon, newTip, dropTabs, el, exportPack,
   fmtInt, focusCell, fpText, h3, head, langName, langShort, openRun, pairRow, pip, plateHead, relayout, render,
   runButton, select, setView, shaHex, shortHash, shortRun, smallTable, st, svg, t, usd, whoOf */
 /* exported renderCalibCompare, renderCalibration */
@@ -380,7 +380,7 @@ function renderCalibIntegrity(c) {
   if (b.calibrationSeries) row(t("intSeries"), el("span", { class: "mono small", text: b.calibrationSeries + (b.seriesSpentUsd != null ? " · " + usd(b.seriesSpentUsd) : "") }));
   if (b.priorBatchIds && b.priorBatchIds.length) row(t("intPrior"), el("span", { class: "mono small", text: b.priorBatchIds.join(", ") }));
   if (b.responseFormat) row(t("intResponse"), el("span", { class: "mono small", text: JSON.stringify(b.responseFormat) }));
-  if (m && m.pins) row(t("intPins"), Object.entries(m.pins).map(([k, v]) => el("div", { class: "small mono", "data-tip": typeof v === "string" ? v : null,
+  if (m && m.pins) row(t("intPins"), Object.entries(m.pins).map(([k, v]) => el("div", { class: "small mono", "data-tip": typeof v === "string" ? newTip(shortHash(v), v) : null,
     text: k + ": " + (v && typeof v === "object" ? [v.id, v.version, v.contentHash ? shortHash(v.contentHash) : null].filter(Boolean).join(" ") : shortHash(String(v))) })));
   const f = st.files;
   if (f && f.roots.length > 1) row(t("intFolders"), el("ul", null, f.roots.map(x => el("li", { class: "small mono", text: x || "./" }))));
@@ -423,7 +423,7 @@ const partsTip = vs => vs.filter(v => v != null).map(v => (typeof v === "object"
 function calibIdentity(side, pair) {
   const P = side.parts, list = (part, vs) => vs.filter(v => v != null).map(v => partText(part, v)).join(", ");
   const item = (k, v, cls, tip) => (v ? el("span", { class: "ident-item", role: "listitem" }, el("span", { class: "ident-k", text: t(k) }),
-    el("span", { class: "ident-v" + (cls ? " " + cls : ""), text: v, "data-tip": tip || null })) : null);
+    el("span", { class: "ident-v" + (cls ? " " + cls : ""), text: v, "data-tip": newTip(v, tip) })) : null);
   if (!side.calibration.records.length) return el("div", { class: "ident-row" },
     el("div", { class: "ident", role: "list", "aria-label": t("id_student") }, item("id_records", t("noBatchRecords"))));
   return el("div", { class: "ident-row" },
@@ -508,8 +508,8 @@ function renderCalibCompare() {
   const differs = new Set(cmp.changed);
   const rows = [...cmp.parts].sort((x, y) => (differs.has(y.part) ? 1 : 0) - (differs.has(x.part) ? 1 : 0)).map(p => el("div", { class: "drow" + (differs.has(p.part) ? " differs" : ""), role: "row" },
     el("span", { class: "dpart", role: "rowheader", text: t("cpart_" + p.part) }),
-    el("span", { class: "dval mono", role: "cell", text: partsText(p.part, p.a), "data-tip": partsTip(p.a) }),
-    el("span", { class: "dval mono", role: "cell", text: p.same ? t("partSame") : partsText(p.part, p.b), "data-tip": p.same ? null : partsTip(p.b) })));
+    el("span", { class: "dval mono", role: "cell", text: partsText(p.part, p.a), "data-tip": newTip(partsText(p.part, p.a), partsTip(p.a)) }),
+    el("span", { class: "dval mono", role: "cell", text: p.same ? t("partSame") : partsText(p.part, p.b), "data-tip": p.same ? null : newTip(partsText(p.part, p.b), partsTip(p.b)) })));
   box.append(el("div", { class: "block" }, el("h3", { text: t("diffTitle") }),
     el("div", { class: "dtable", role: "table" }, el("div", { class: "drow head", role: "row" }, el("span", { role: "columnheader" }), el("span", { role: "columnheader", text: "A · " + A.batchId }),
       el("span", { role: "columnheader", text: "B · " + B.batchId })), rows)));

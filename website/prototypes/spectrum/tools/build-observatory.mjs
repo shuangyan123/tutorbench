@@ -149,13 +149,18 @@ function dropBlock(css, start) {
 
 const SITE_BAR_CSS = `
 /* The site's page around the tool (build-observatory.mjs): a slim bar back to Teachometry, and the tool's dark theme left
-   out (the site is light only). The language button goes to the other language's address (app/12-wiring.js). */
-.site-bar { max-width: 1040px; margin: 0 auto; padding: 18px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; }
+   out (the site is light only). The language button goes to the other language's address (app/15-wiring.js). The bar
+   has a fixed height above the tool's frame, so the tool's rail, as tall as the window less the bar, fits it at the top
+   of the page and nothing moves when the scripts run. */
+:root { --site-h: 52px; }
+.site-bar { box-sizing: border-box; height: var(--site-h); max-width: var(--shell-max); margin: 0 auto; padding: 0 max(22px, env(safe-area-inset-right, 0px)) 0 max(22px, env(safe-area-inset-left, 0px)); display: flex; gap: 8px 24px; align-items: center; justify-content: space-between; }
 .site-bar img { display: block; width: auto; height: 22px; }
-.site-back { display: inline-flex; gap: 8px; align-items: center; color: var(--ink-2); text-decoration: none; font-size: 13.5px; }
+.site-back { display: inline-flex; gap: 8px; align-items: center; color: var(--ink-2); text-decoration: none; font-size: 13.5px; white-space: nowrap; }
 .site-back:hover { color: var(--ink); }
 .site-back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.site-bar + .page { padding-top: 28px; }
+.site-bar + .shell .rail { height: calc(100vh - var(--site-h)); height: calc(100dvh - var(--site-h)); }
+.site-bar + .shell .sheet { min-height: calc(100vh - var(--site-h)); }
+@media (max-width: 380px) { .site-bar img { height: 18px; } .site-back { font-size: 12.5px; } }
 `;
 
 // the site's language rule, as in every page's head: a reader who reads Chinese (their choice on the site, or their
@@ -212,11 +217,12 @@ ${LANGUAGE_SCRIPT}`);
   for (const [label, zh] of [["Language", "语言"], ["Views", "视图"]]) {
     swap(`aria-label="${label}"`, `aria-label="${label}" data-aria-label-en="${label}" data-aria-label-zh="${zh}"`);
   }
-  swap('<body>\n', `<body>
-<header class="site-bar">
+  // after the tool's skip link, so that stays the first stop of the Tab key
+  swap('<div class="shell" id="app">\n', `<header class="site-bar">
   <a href="../../index.html"><img src="../../assets/logo/teachometry-wordmark.svg" alt="Teachometry" width="460" height="106"></a>
   <a class="site-back" href="../index.html">${BACK}${biE(C.tool.back)}</a>
 </header>
+<div class="shell" id="app">
 `);
   return html;
 }
@@ -237,6 +243,8 @@ async function capture() {
     await context.addInitScript((l) => { try { localStorage.setItem("premium-dashboard-lang", l); } catch { /* none */ } }, lang);
     const page = await context.newPage();
     await page.goto(`${pathToFileURL(join(TOOL, "index.html")).href}#overview`);
+    // the sample is fetched only when asked for, as a person would ask
+    await page.click("#load-sample");
     await page.waitForFunction(() => document.querySelector("#board .key"));
     // Plate I without its notes on mixed setups, inside the sheet's frame lines
     await page.addStyleTag({ content: "#board .plate-warn, #board .warns, #board [class*='warn'] { display: none !important; }" });

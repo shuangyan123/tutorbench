@@ -1,9 +1,9 @@
-// Observatory, part 14 of 14: Buttons, folder picking, drag and drop, and the first render. Loaded last.
-// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 15 of 15: Buttons, folder picking, drag and drop, and the first render. Loaded last.
+// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DEMO, M, VIEWS, WB_TOKEN, applyHash, closeDrawer, entriesToFiles, initialHash, loadFiles, loadSample, openRun, openRunId,
-  loadDemo, otherLanguagePath, render, resetNav, st, syncHash, tip, workbenchConnect */
+  otherLanguagePath, render, resetNav, st, syncHash, tip, workbenchConnect */
 
 // ---------- wiring ----------
 $("pick-folder").addEventListener("change", e => {
@@ -14,6 +14,7 @@ $("pick-folder").addEventListener("change", e => {
   e.target.value = "";
 });
 $("load-sample").addEventListener("click", loadSample);
+$("rail-sample").addEventListener("click", loadSample);
 $("lang-toggle").addEventListener("click", () => {
   const root = document.documentElement;
   const other = otherLanguagePath(location.pathname, root.getAttribute("data-route-lang"), Number.parseInt(root.getAttribute("data-route-depth") || "", 10));
@@ -68,6 +69,7 @@ document.addEventListener("drop", async e => {
   else if (e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files], e.dataTransfer.files[0].name);
 });
 
-// Served by the local helper, the page is a workspace: it starts empty (the sample stays one click away) and connects.
-// The website's copy draws itself first and loads its small sample after.
-if (WB_TOKEN) { render(); workbenchConnect(); } else if (DEMO) loadDemo(); else if (globalThis.PREMIUM_SAMPLE) loadSample(); else render();
+// Every copy of the page starts with nothing loaded, on the ways in (or, served by the local helper, on the workbench,
+// which then connects); the synthetic sample is one click away and is fetched only then. The website's copy draws
+// itself first and asks for its sample at once.
+if (WB_TOKEN) { render(); workbenchConnect(); } else if (DEMO) loadSample(); else render();

@@ -1,10 +1,10 @@
-// Observatory, part 12 of 14: Quick find. One box, opened from the masthead or with / (or Ctrl+K), that finds what a
+// Observatory, part 12 of 15: Quick find. One box, opened from the page bar or with / (or Ctrl+K), that finds what a
 // person knows by name across everything loaded, whatever the filters: batches, run ids, tutors and their versions,
 // cards, other-evaluation files, plans and progress files (locate.js). Choosing a result opens it where it lives and
 // sets the filters to exactly what it names, so nothing on screen is narrowed without the filter line saying so.
-// index.html loads app/01 to app/14 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
 "use strict";
-/* global $, LOC, M, clear, closeDrawer, code, el, exportPack, goPlate, intakeWhy, langShort, marked, openRun, render, st, t, wbState, whenShort */
+/* global $, LOC, M, clear, closeDrawer, closeNav, code, el, exportPack, goPlate, intakeWhy, langShort, marked, openRun, render, st, t, wbState, whenShort */
 /* exported closeFind, openFind, renderFindBox */
 
 const FIND_LIMIT = 6, FIND_MORE = 60;
@@ -21,10 +21,11 @@ function findList() {
   }
   return findIndex;
 }
-// The masthead button; the box itself stays as it was across renders.
+// The page bar's button; the box itself stays as it was across renders.
 function renderFindBox() {
   const btn = $("find-open");
-  btn.hidden = !st.dataset;
+  // With nothing loaded the button keeps its place, unseen, so the bar does not move when data arrives.
+  btn.classList.toggle("idle", !st.dataset);
   btn.firstChild.textContent = t("findLabel") + " ";
   btn.setAttribute("data-tip", t("findKeyTip"));
   const input = $("find-input");
@@ -34,6 +35,8 @@ function renderFindBox() {
 }
 function openFind() {
   if (!st.dataset) return;
+  // From the drawer on a phone: the drawer closes first, so the focus has somewhere to come back to.
+  closeNav();
   const box = $("find");
   if (box.hidden) findReturn = document.activeElement;
   box.hidden = false;
