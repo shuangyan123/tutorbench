@@ -3,8 +3,8 @@
 // index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, clear, code, el, envIssues, fetch, fig, ident, neRefresh, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, st, t, techDetails, whenShort */
-/* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbCopy, wbFollow, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
+/* global $, catEntry, clear, code, el, envIssues, fetch, fig, ident, neRefresh, openDossier, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, st, t, techDetails, whenShort */
+/* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
 // Core plans and runs; this view only shows what Core wrote and hands Core the next command. Opened as a file it reads
@@ -37,7 +37,8 @@ function wbState() {
     st.wb = { helper: WB_TOKEN ? { hello: null, error: null } : null, suggest: null,
       setup: { target: "run", config: "", cards: "", tape: "", "judge-prompts": "", "card-id": "", out: "runs/premium",
         ...Object.fromEntries(WB_CAL_FIELDS.map(([k]) => [k, ""])) },
-      base: null, edits: {}, saved: null, plans: [], planSel: null, planCall: null, streams: [], streamSel: null, live: null, run: null, busy: null, error: null, timer: null };
+      base: null, edits: {}, saved: null, plans: [], planSel: null, planCall: null, streams: [], streamSel: null, live: null, run: null, busy: null, error: null, timer: null,
+      formGen: 0, issued: null, dropped: false, launch: null, afterLoad: null };
   }
   return st.wb;
 }
@@ -48,7 +49,7 @@ async function wbApi(method, path, body) {
   const r = await fetch(path, { method, cache: "no-store", headers: { "x-observatory-token": WB_TOKEN, ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined });
   const v = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(v.error || "http_" + r.status); e.code = v.error || "http_" + r.status; e.detail = v.detail || null; throw e; }
+  if (!r.ok) { const e = new Error(v.error || "http_" + r.status); e.code = v.error || "http_" + r.status; e.status = r.status; e.detail = v.detail || null; throw e; }
   return v;
 }
 async function workbenchConnect() {
@@ -99,6 +100,7 @@ async function wbLoadConfig(path, rerender = true) {
     w.error = r.config ? null : "workbench_config_shape";
   } catch (e) { w.base = null; w.error = e.code; }
   w.edits = {}; w.saved = null;
+  wbTouch();
   if (rerender) renderWorkbench();
 }
 // Re-reads the run, the progress file and the stop marker; redraws the live plates only when something moved.
@@ -308,13 +310,13 @@ function wbSetup() {
   const mats = el("div", { class: "wb-mats" });
   mats.append(el("div", { class: "wb-target", role: "radiogroup", "aria-label": t("wbTarget") },
     ...["run", "calibrate"].map(v => el("label", { class: "wb-seg" + (s.target === v ? " on" : "") },
-      el("input", { type: "radio", name: "wb-target", value: v, checked: s.target === v, onchange: () => { s.target = v; renderWorkbench(); } }), t("wbTarget_" + v)))));
+      el("input", { type: "radio", name: "wb-target", value: v, checked: s.target === v, onchange: () => { s.target = v; wbTouch(); renderWorkbench(); } }), t("wbTarget_" + v)))));
   const field = (k, label, optional) => {
     const id = "wb-f-" + k;
     mats.append(el("label", { class: "wb-field", for: id }, el("span", { class: "wb-field-k", text: t(label) }),
       el("input", { id, type: "text", class: "mono", value: s[k] || "", spellcheck: "false", autocomplete: "off", list: lists[k] ? id + "-list" : null,
         placeholder: k === "probe-id" ? t("wbProbeIdsHint") : optional ? t("wbOptional") : null,
-        onchange: e => { s[k] = e.target.value.trim(); if (k === "config" && w.helper && s[k]) wbLoadConfig(s[k]); else wbSetupActions(); } }),
+        onchange: e => { s[k] = e.target.value.trim(); wbTouch(); if (k === "config" && w.helper && s[k]) wbLoadConfig(s[k]); else { wbSetupActions(); renderWorkbenchLive(); } } }),
       lists[k] ? list(id + "-list", lists[k]) : null));
   };
   for (const [k, label] of WB_FIELDS) field(k, label, k === "judge-prompts" || k === "card-id");
@@ -333,7 +335,7 @@ function wbSetup() {
 function wbVariables(base) {
   const w = wbState(), c = base.config, e = w.edits;
   const val = k => (e[k] !== undefined ? e[k] : c[k]);
-  const onEdit = (k, v) => { if (v === undefined || JSON.stringify(v) === JSON.stringify(c[k])) delete e[k]; else e[k] = v; w.saved = null; wbSetupActions(); };
+  const onEdit = (k, v) => { if (v === undefined || JSON.stringify(v) === JSON.stringify(c[k])) delete e[k]; else e[k] = v; w.saved = null; wbTouch(); wbSetupActions(); renderWorkbenchLive(); };
   const num = (k, step, label, tip) => el("label", { class: "wb-field small-field", for: "wb-v-" + k }, el("span", { class: "wb-field-k", text: label, "data-tip": tip || null }),
     el("input", { id: "wb-v-" + k, type: "number", min: "0", step, value: val(k) ?? "", inputmode: "decimal",
       oninput: ev => { const x = ev.target.value === "" ? null : Number(ev.target.value); onEdit(k, x === null && c[k] === null ? undefined : Number.isFinite(x) ? x : c[k]); } }));
@@ -399,7 +401,8 @@ function wbSetupActions() {
   } else if (changed.length) {
     row.append(el("button", { type: "button", class: "btn-quiet", onclick: () => wbDownload(edited.config) }, t("wbDownloadConfig", { p: cfgPath })));
   }
-  if (w.error) row.append(el("span", { class: "wb-err small", text: code(w.error) + (w.errorDetail ? wbDot + w.errorDetail : "") }));
+  if (w.error && w.errorFrom !== "ne") row.append(el("span", { class: "wb-err small", text: wbErrorWord(w.error) + (w.errorDetail ? wbDot + w.errorDetail : "") }));
+  if (w.dropped && !w.busy) row.append(el("span", { class: "small faint wb-dropped", text: t("wbLateDropped") }));
   if (row.childNodes.length) box.append(row);
 }
 const wbEditsFor = w => { const e = { ...w.edits }; if (e.batchId === "") delete e.batchId; return e; };
@@ -417,22 +420,137 @@ function wbDownload(config) {
 }
 async function wbMakePlan() {
   const w = wbState();
-  let cfg = w.setup.config;
-  if (w.base) {
-    const edited = WB.editConfig(w.base.value, wbEditsFor(w));
-    if (edited.changed.length) { w.saved = await wbApi("POST", "/api/write-config", { config: edited.config }); cfg = w.saved.path; }
+  const edited = w.base ? WB.editConfig(w.base.value, wbEditsFor(w)) : null;
+  const ans = await wbRequestPlan(w.setup.target, wbOptions, edited && edited.changed.length ? edited.config : null, w.setup.config);
+  if (!ans) return;
+  if (ans.saved) w.saved = { path: ans.saved.path, gen: ans.gen };
+  const entry = wbTakePlan(ans, t("wbPlanFromHelper", { n: w.plans.filter(p => p.source === "helper").length + 1 }), { from: "workbench" });
+  if (entry) { w.planSel = w.plans.length - 1; w.streamSel = null; }
+}
+// The workbench's form as it stands now, as the run request names it: { target, options }, or null while an edited
+// config has not been written for this very form (a plan of it would be needed first anyway).
+function wbFormNow() {
+  const w = wbState(), s = w.setup;
+  const edited = w.base ? WB.editConfig(w.base.value, wbEditsFor(w)) : null;
+  const cfg = edited && edited.changed.length ? (w.saved && w.saved.gen === w.formGen ? w.saved.path : null) : s.config;
+  return cfg ? { target: s.target, options: wbOptions(cfg) } : null;
+}
+
+// ---------- one plan, one confirmation, one start (OBS-002 B4-C, with the helper of B4-B) ----------
+// The helper runs only the newest plan it made, once: writing a config or planning again drops it, starting it uses it
+// up, and the start must name the same target and options as the plan request, read from the form at that moment
+// (tools/premium-dashboard/B4-CORE.zh-CN.md). Both ways in, this workbench and the new evaluation (app/18), keep one
+// rule on top of that:
+//  - a plan can be confirmed only when Core verified it (coreVerified true), the helper can run it (canRun true), it is
+//    the newest plan this page was given, and no form that makes plans has changed since it was asked for;
+//  - any edit of such a form, and a switch between the quick test and the full evaluation, withdraws every confirmation;
+//  - a plan answer that arrives after such an edit is dropped, never shown as the plan of the form;
+//  - a start uses the plan up on this page before the request leaves, whatever the answer; resuming after a stop is a
+//    new plan and a new confirmation;
+//  - a refused start, and a run the child process refused (materials or ledger changed), are said as such and never
+//    retried by the page.
+function wbTouch() {
+  const w = wbState();
+  w.formGen++;
+  for (const p of w.plans) { p.confirm = null; p.ticks = null; }
+}
+// Why this plan cannot be confirmed here, or null when it can.
+function wbGate(entry) {
+  const w = wbState();
+  if (!entry || !w.helper || entry.source !== "helper") return "file";
+  if (entry.used) return "used";
+  if (entry.coreVerified !== true) return "unverified";
+  if (entry.canRun !== true) return "cannot";
+  if (entry.gen !== w.formGen) return "changed";
+  if (!entry.planId || entry.planId !== w.issued) return "replaced";
+  return null;
+}
+const wbConfirmed = entry => !wbGate(entry) && !!entry.confirm && entry.confirm.gen === wbState().formGen;
+function wbConfirm(entry) { if (!wbGate(entry)) entry.confirm = { gen: wbState().formGen, at: Date.now() }; }
+// What in the plan keeps the helper from running it, as far as the plan says (Core's confirmation is the helper's).
+function wbCannotWhy(plan) {
+  const why = [];
+  if (plan.status === "blocked") why.push(t("wbWhyBlocked"));
+  if (plan.mode !== "offline_replay") why.push(t("wbWhyMode"));
+  if (plan.command.executionRequiresAuthorization) why.push(t("wbRunAuth"));
+  if (plan.ledger.status === "unavailable") why.push(t("wbWhyLedger"));
+  if (plan.unchecked.some(u => u.code === "external_checker")) why.push(t("wbWhyChecker"));
+  return why.length ? why.join(wbDot) : t("wbWhyNone");
+}
+const wbGateWord = (entry, gate) => (gate === "cannot" ? t("wbGate_cannot", { w: wbCannotWhy(entry.plan) }) : t("wbGate_" + gate));
+// Asks the helper for a plan of one form: writes the edited config first when there is one (config), then plans with
+// optionsFor(the config path). Returns { r, saved, gen, form }, or null when the form changed while the answer was on
+// its way (it is dropped, and the page says so).
+async function wbRequestPlan(target, optionsFor, config, configPath) {
+  const w = wbState(), gen = w.formGen;
+  // The helper drops its plan the moment it writes a config or plans again; so does this page.
+  w.issued = null;
+  w.dropped = false;
+  let saved = null;
+  if (config) {
+    saved = await wbApi("POST", "/api/write-config", { config });
+    if (w.formGen !== gen) { w.dropped = true; return null; }
   }
-  const r = await wbApi("POST", "/api/plan", { target: w.setup.target, options: wbOptions(cfg) });
+  const form = { target, options: optionsFor(saved ? saved.path : configPath) };
+  const r = await wbApi("POST", "/api/plan", form);
+  if (w.formGen !== gen) { w.dropped = true; return null; }
+  if (r.planId) w.issued = r.planId;
+  return { r, saved, gen, form };
+}
+// The helper's answer as an entry of the list of plans (a plan Core wrote and the page can read, runnable or not), or
+// null with the error set.
+function wbTakePlan(ans, path, extra) {
+  const w = wbState(), r = ans.r;
   w.planCall = r;
-  if (r.plan && r.planId) {
-    w.plans.push({ path: t("wbPlanFromHelper", { n: w.plans.filter(p => p.source === "helper").length + 1 }), plan: WB.readPlan(r.plan).plan, source: "helper",
-      coreVerified: r.coreVerified, planId: r.planId, at: new Date().toISOString() });
-    w.planSel = w.plans.length - 1;
-    w.streamSel = null;
-  } else {
+  const read = r.plan ? WB.readPlan(r.plan) : null;
+  if (!read || !read.plan) {
     w.error = r.coreVerified === false ? "workbench_plan_core_refused" : r.readError ? r.readError.code : "workbench_plan_none";
     w.errorDetail = r.stderr ? r.stderr.split("\n").slice(-2).join(" ") : r.readError ? r.readError.detail : null;
+    return null;
   }
+  const entry = { path, plan: read.plan, source: "helper", coreVerified: r.coreVerified === true ? true : r.coreVerified, canRun: r.canRun === true, planId: r.planId || null,
+    at: new Date().toISOString(), gen: ans.gen, form: ans.form, confirm: null, ticks: null, used: false, ...extra };
+  w.plans.push(entry);
+  if (r.coreVerified !== true) { w.error = r.coreVerified === false ? "workbench_plan_core_refused" : "workbench_plan_unverified"; w.errorDetail = null; }
+  return entry;
+}
+// Starts a confirmed plan with the form as it stands now ({ target, options }, read from the form by the caller).
+async function wbLaunch(entry, form) {
+  const w = wbState();
+  if (!wbConfirmed(entry)) return;
+  // Used up here before the request leaves: a second press, or an answer that never comes, cannot start it twice.
+  entry.used = true;
+  entry.confirm = null;
+  if (w.issued === entry.planId) w.issued = null;
+  w.launch = { entry, batchId: entry.plan.batchId, error: null, at: Date.now() };
+  if (!form || JSON.stringify([form.target, form.options]) !== JSON.stringify([entry.form.target, entry.form.options])) { w.launch.error = "form_changed"; return; }
+  try { w.run = await wbApi("POST", "/api/run", { planId: entry.planId, target: form.target, options: form.options }); }
+  catch (e) { w.launch.error = e.code || "helper_unreachable"; w.launch.status = e.status || null; }
+  wbPoll();
+}
+const WB_RUN_ERRORS = new Set(["plan_unknown", "plan_changed", "run_busy", "run_not_offline", "plan_unverified", "plan_path", "guard_missing", "run_out", "form_changed", "helper_unreachable"]);
+const wbErrorWord = c => (WB_RUN_ERRORS.has(c) || /^(?:materials_missing|config_invalid|config_exists|workbench_plan_unverified)$/u.test(c) ? t("wbErr_" + c) : code(c));
+// What became of the last start of this batch: refused, running, or ended (and how); null when there is nothing to say.
+function wbRunLine(plan) {
+  const w = wbState(), L = w.launch;
+  if (L && L.error && L.batchId === plan.batchId) return el("p", { class: "wb-run-line wb-err small", role: "status" }, wbErrorWord(L.error), L.status ? el("span", { class: "faint", text: wbDot + "HTTP " + L.status }) : null);
+  const r = w.run;
+  if (!r || r.batchId !== plan.batchId || r.state === "idle") return null;
+  if (r.state === "running") return el("p", { class: "wb-run-line small", role: "status", text: t("wbChildStarted", { p: r.pid }) });
+  const drift = /workbench\.plan_changed/u.test(r.stderr || "");
+  // Ended well, or stopped between jobs by the marker: either way the batch's dossier holds what was done.
+  const stopped = !!(r.result && r.result.stopReason);
+  if (r.exitCode === 0) return el("p", { class: "wb-run-line small ok", role: "status" }, el("span", { text: stopped ? t("wbChildStopped", { r: code(r.result.stopReason) }) : t("wbChildOk") }), " ", wbDossierAction(plan.batchId, r.out || wbOutOf(plan)));
+  return el("p", { class: "wb-run-line wb-err small", role: "status", "data-tip": r.stderr || null },
+    drift ? t("wbChildDrift") : t("wbChildFailed", { c: r.exitCode == null ? (r.signal || "—") : r.exitCode }));
+}
+// After an offline run ended well: its research dossier, once its output folder is open in the page. The helper hands
+// the page no files of a run (see NEW-EVAL-INTERFACES.zh-CN.md), so the folder is picked here, and the dossier opens
+// on its own once it is read.
+function wbDossierAction(batchId, out) {
+  const id = "premium/" + batchId, e = typeof catEntry === "function" ? catEntry(id) : null;
+  if (e && e.has.records) return el("button", { type: "button", class: "btn-quiet wb-dossier", onclick: () => openDossier(id) }, t("wbOpenDossier"));
+  return el("label", { class: "btn-quiet wb-dossier", for: "pick-folder", "data-tip": t("wbLoadOutTip", { o: out }), onclick: () => { wbState().afterLoad = id; } }, t("wbLoadOut", { o: out }));
 }
 
 // ---------- Plate II: the plan ----------
@@ -471,6 +589,7 @@ function wbPlanPlate(entry, opts) {
   const ledgerText = t("wbLedger_" + plan.ledger.status) + (plan.ledger.batchStatus ? wbDot + plan.ledger.batchStatus : "");
   const ledgerOff = plan.ledger.status === "unavailable";
   const refused = entry.source === "helper" && !entry.coreVerified;
+  const gate = entry.source === "helper" ? wbGate(entry) : null;
   sec.append(el("div", { class: "wb-essentials" }, ident([
     [t("wbTarget"), t("wbTarget_" + plan.target)],
     [t("wbModeOf"), t("wbMode_" + plan.mode), plan.mode === "hybrid_calibration" ? "warn-v" : null],
@@ -478,6 +597,9 @@ function wbPlanPlate(entry, opts) {
     [t("wbLanguages"), plan.languages.join(", ") || "—", "mono"],
     [t("wbRepeats"), plan.repeats == null ? "—" : String(plan.repeats)],
     [t("wbChecked"), verified, refused ? "warn-v" : null, t("wbCheckedTip")],
+    // Whether this plan can still be confirmed here, in a word; the whole reason on hover, and with the run controls.
+    entry.source === "helper" ? [t("wbLocalRun"), gate ? t("wbGateShort_" + gate) : t("wbLocalRunYes"), gate && gate !== "used" ? "warn-v" : null,
+      gate ? wbGateWord(entry, gate) : t("wbLocalRunTip")] : null,
     ledgerOff ? [t("wbLedger"), ledgerText, "warn-v", plan.ledger.snapshotIdentity] : null])));
   // A plan is a snapshot: once the run has moved past it, say so, so its states and spend are not read as current.
   const st0 = wbStream(plan), done = st0 && st0.state && st0.state.latest ? st0.state.latest : null;
@@ -631,7 +753,7 @@ function wbProgressPlate(plan, opts) {
       ...s.invocations.filter(i => i.issues.length).map(i => el("li", null, el("span", { class: "mono small", text: i.id.slice(0, 8) }), wbDot, i.issues.map(code).join("、"))))));
   }
   if (s && s.invocations.length) sec.append(wbInvocations(s));
-  sec.append(wbControls(plan, stream, s, running, o.hold || null));
+  sec.append(wbControls(plan, stream, s, running, o.entry !== undefined ? o : { ...o, entry: wbCurrent(), form: wbFormNow, replan: wbMakePlan, confirmHere: true }));
   sec.append(el("p", { class: "plate-foot", text: [t("wbFile"), stream ? stream.path : wbOutOf(plan) + "/progress/" + plan.batchId + ".jsonl"].join(" ") }));
   return sec;
 }
@@ -699,9 +821,13 @@ function wbInvocations(s) {
       class: k === "wbInvFrom" || k === "wbInvTo" || k === "wbInvTook" || k === "#" ? "num" : null, "data-tip": k === "wbInvTook" ? t("wbInvTookTip") : null },
       k === "#" ? "#" : k === "wbInvTook" ? el("span", { class: "hint", text: t(k) }) : t(k))))), body));
 }
-// Start, stop between jobs, withdraw the stop, resume. Offline replay runs only, through the helper; for anything else,
-// and in a file page, the same steps as PowerShell lines.
-function wbControls(plan, stream, s, running, hold) {
+// Start, stop between jobs, withdraw the stop; resuming is planning again. Offline replay runs only, through the helper,
+// and only a plan confirmed under the rule above; for anything else, and in a file page, the same steps as PowerShell
+// lines. o: hold (why the caller holds the run), entry (the plan's entry), form () => { target, options } now,
+// replan (plans the caller's form again), confirmHere (the confirmation is asked here; the new evaluation asks it on
+// its own plate).
+function wbControls(plan, stream, s, running, opts) {
+  const o = opts || {};
   const w = wbState();
   const box = el("div", { class: "wb-controls" });
   if (!plan) return box;
@@ -711,37 +837,43 @@ function wbControls(plan, stream, s, running, hold) {
   const L = w.live && w.live.batchId === plan.batchId ? w.live : null;
   const stopOn = !!(L && L.stop);
   const phase = s ? s.phase : "none";
+  const hold = o.hold || null;
   if (w.helper && L) {
     const row = el("div", { class: "wb-actions" });
     const busy = !!w.busy;
-    const entry = wbCurrent();
+    const entry = o.entry !== undefined ? o.entry : wbCurrent();
+    const gate = entry && entry.plan === plan ? wbGate(entry) : "file";
+    const unstop = () => el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("unstop", wbUnstop) }, t("wbUnstop"));
+    const replan = () => el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("plan", o.replan || wbMakePlan) }, t("wbPlanAgain"));
     if (running) {
-      row.append(stopOn
-        ? el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("unstop", wbUnstop) }, t("wbUnstop"))
-        : el("button", { type: "button", class: "btn-primary wb-stop", disabled: busy, onclick: () => wbBusy("stop", wbStop) }, t("wbStop")));
+      row.append(stopOn ? unstop() : el("button", { type: "button", class: "btn-primary wb-stop", disabled: busy, onclick: () => wbBusy("stop", wbStop) }, t("wbStop")));
       row.append(el("span", { class: "small faint", text: stopOn ? t("wbStopPending") : t("wbRunningPid", { p: w.run.pid }) }));
-    } else if (hold && cmd.runnable) {
-      row.append(el("span", { class: "small faint wb-hold", text: hold }));
-      if (stopOn) row.append(el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("unstop", wbUnstop) }, t("wbUnstop")));
-    } else if (cmd.runnable && entry && entry.source === "helper" && entry.coreVerified) {
-      if (stopOn) row.append(el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("unstop", wbUnstop) }, t("wbUnstop")),
-        el("span", { class: "small faint", text: t("wbStopStays") }));
-      else row.append(el("button", { type: "button", class: "btn-primary", disabled: busy, onclick: () => wbBusy("run", wbStart) },
-        phase === "stopped" || phase === "open" ? t("wbResume") : phase === "complete" ? t("wbRunAgain") : t("wbStart")));
-    } else {
+    } else if (stopOn) {
+      // A stop marker left in place would stop the next run at once: withdrawn first, then planned again.
+      row.append(unstop(), el("span", { class: "small faint", text: t("wbStopStays") }));
+    } else if (gate === "file") {
       row.append(el("span", { class: "small faint", text: !cmd.runnable ? (plan.command.executionRequiresAuthorization ? t("wbRunAuth") : t("wbRunBlocked")) : t("wbRunReplan") }));
-      if (stopOn) row.append(el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("unstop", wbUnstop) }, t("wbUnstop")));
-    }
-    if (w.run && w.run.state === "exited" && w.run.batchId === plan.batchId) {
-      const r = w.run.result;
-      row.append(el("span", { class: "small " + (w.run.exitCode === 0 ? "faint" : "wb-err"), "data-tip": w.run.stderr || null,
-        text: t("wbExited", { c: w.run.exitCode == null ? "—" : w.run.exitCode }) + (r && r.stopReason ? wbDot + code(r.stopReason) : r && r.status ? wbDot + r.status : "") }));
-    }
-    if (w.error) row.append(el("span", { class: "wb-err small", text: code(w.error) }));
+    } else if (gate) {
+      // Used, replaced, changed since, not verified, or not runnable here: why, and (where planning again can help) how.
+      row.append(el("span", { class: "small faint wb-hold", text: gate === "used" && (phase === "stopped" || phase === "open") ? t("wbResumeReplan") : wbGateWord(entry, gate) }));
+      if (gate === "used" || gate === "changed" || gate === "replaced") row.append(replan());
+    } else if (hold) {
+      row.append(el("span", { class: "small faint wb-hold", text: hold }));
+    } else if (wbConfirmed(entry)) {
+      const label = phase === "stopped" || phase === "open" ? t("wbResume") : phase === "complete" ? t("wbRunAgain") : t("wbStart");
+      row.append(el("button", { type: "button", class: "btn-primary wb-start", disabled: busy, onclick: e => { e.currentTarget.disabled = true; wbBusy("run", () => wbLaunch(entry, o.form ? o.form() : null)); } }, label));
+      if (o.confirmHere) row.append(el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => { entry.confirm = null; wbLiveRedraw(); } }, t("neUnconfirm")));
+    } else if (o.confirmHere) {
+      row.append(el("button", { type: "button", class: "btn-primary wb-confirm", disabled: busy, onclick: () => { wbConfirm(entry); wbLiveRedraw(); } }, t("wbConfirmRun")),
+        el("span", { class: "small faint", text: t("wbConfirmLine") }));
+    } else row.append(el("span", { class: "small faint wb-hold", text: t("neHoldConfirm") }));
     box.append(row);
+    const line = wbRunLine(plan);
+    if (line) box.append(line);
     box.append(el("p", { class: "small faint wb-marker" }, t("wbMarker"), " ", el("span", { class: "mono", text: marks ? marks.path : "—" }), wbDot, stopOn ? t("wbMarkerOn") : t("wbMarkerOff")));
   }
-  // The same steps by hand, for a run started from the launcher or a page opened as a file.
+  // The same steps by hand, for a run started from the launcher or a page opened as a file. A command line has no
+  // confirmation of the helper's (B4-CORE): it is the person's own.
   const manual = el("details", { class: "wb-manual", open: !w.helper ? true : null }, el("summary", { text: t("wbManual") }),
     wbCmd(phase === "stopped" ? t("wbCmdResume") : t("wbCmdRun"), hold ? null : cmd.powershell,
       { none: plan.command.executionRequiresAuthorization ? t("wbRunAuth") : hold && plan.status !== "blocked" ? hold : t("wbRunBlocked") }),
@@ -749,11 +881,6 @@ function wbControls(plan, stream, s, running, hold) {
     marks ? wbCmd(t("wbCmdUnstop"), marks.remove) : null);
   box.append(manual);
   return box;
-}
-async function wbStart() {
-  const w = wbState(), entry = wbCurrent();
-  w.run = await wbApi("POST", "/api/run", { planId: entry.planId });
-  wbPoll();
 }
 async function wbStop() { const w = wbState(), L = w.live; L.stop = (await wbApi("POST", "/api/stop", { out: L.out, batch: L.batchId })).exists; }
 async function wbUnstop() { const w = wbState(), L = w.live; L.stop = (await wbApi("POST", "/api/unstop", { out: L.out, batch: L.batchId })).exists; }

@@ -7,7 +7,7 @@
   renderInstruments, renderOps, renderProbes, renderQuota, renderQuotaAlert, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrument, tutorKeys, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
-  neApplyHash, neHash, newAvailable, renderNew */
+  neApplyHash, neHash, newAvailable, renderNew, catEntry, openDossier */
 /* exported DEMO, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
   when, whenShort, whoOf, whyText, runParams, runParamsOut */
 
@@ -165,6 +165,9 @@ function load(input, source) {
   closeDrawer();
   render();
   if (open) { openRun(open.runId, false, open.focus); syncHash(); }
+  // A dossier asked for before its run's output folder was open (after an offline run, app/11): opened once it is read.
+  const want = st.wb && st.wb.afterLoad;
+  if (want) { st.wb.afterLoad = null; if (!open && catEntry(want)) openDossier(want); }
 }
 // Filters, list tabs and picks as a freshly loaded dataset has them.
 function resetNav() {

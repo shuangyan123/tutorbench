@@ -13,11 +13,16 @@
 //
 // Nothing here is Core: whether a config, a card or a budget is valid is Core's to say, in the plan. The few checks
 // this page makes (an id Core would refuse, a repeat that is not a whole number) are labelled the page's own.
+// With the helper (B4-B, tools/premium-dashboard/B4-CORE.zh-CN.md), the configs and card folders on offer are the ones
+// Core read as valid (POST /api/materials), each card with its id, version and content hash; a valid structure says
+// nothing about the materials fitting together (the plan says that), about research eligibility or about permission
+// to run. Confirming and starting follow the workbench's one rule (app/11, "one plan, one confirmation, one start").
 // index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, M, WB, crypto, WB_CAL_FIELDS, clear, code, el, ident, render, setView, st, t, wbAlert, wbApi, wbBusy, wbCmd, wbFollow, wbHead,
-  wbHeld, wbHoldRedraws, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbState, wbUsd, workbenchAvailable */
+/* global $, DEMO, M, WB, crypto, WB_CAL_FIELDS, clear, el, ident, render, setView, st, t, wbAlert, wbApi, wbBusy, wbCmd, wbConfirm, wbConfirmed, wbErrorWord,
+  wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbRequestPlan, wbState, wbTakePlan, wbTouch, wbUsd,
+  workbenchAvailable */
 /* exported neApplyHash, neHash, neRefresh, newAvailable, renderNew, renderNewLive */
 
 const NE_MODES = ["quick", "full"];
@@ -34,7 +39,8 @@ function neState() {
   if (!st.ne) {
     let mode = "quick";
     try { const h = M.decodeViewState(location.hash); if (h.view === "new" && h.params.mode === "full") mode = "full"; } catch { /* no address */ }
-    st.ne = { mode, reads: new Map(), locks: new Map(), sha: new Map(), shaWait: new Set(), listed: false, quick: null, full: null };
+    st.ne = { mode, reads: new Map(), mats: { configs: new Map(), cards: new Map(), error: null }, extra: { configs: [], cards: [] }, sha: new Map(), shaWait: new Set(),
+      listed: false, quick: null, full: null };
   }
   return st.ne;
 }
@@ -48,7 +54,7 @@ function neDraft(mode) {
       cards: "", cardScope: mode === "quick" ? "one" : "all", cardId: "", tape: "", judgePrompts: "", filled: false,
       target: "run", tutors: null, languages: null, repeats: null, batchId: null, purpose: null, budgetUsd: undefined, reserveUsd: undefined, hardCapUsd: undefined,
       out: mode === "quick" ? NE_QUICK_OUT : s.out || "runs/premium", cal: Object.fromEntries(WB_CAL_FIELDS.map(([k]) => [k, ""])),
-      plan: null, confirm: null, ticks: new Set(),
+      plan: null, saved: null, other: {},
     };
   }
   return ne[mode];
@@ -74,13 +80,45 @@ function neLocalConfigs() {
   return list;
 }
 function neConfigPaths() {
-  const w = wbState();
-  return w.helper ? (w.suggest && w.suggest.configs) || [] : neLocalConfigs().map(c => c.path);
+  const w = wbState(), ne = neState();
+  return w.helper ? uniq([...((w.suggest && w.suggest.configs) || []), ...ne.extra.configs]) : neLocalConfigs().map(c => c.path);
 }
+// Core's word on a config or card folder path (POST /api/materials): undefined until asked, { state: "loading" }, then
+// { state: "ok", ... } or { state: "bad" }, or { state: "error", error } when the helper cannot ask Core.
+function neMat(kind, path) {
+  const ne = neState();
+  if (ne.mats.error) return { state: "error", error: ne.mats.error };
+  return ne.mats[kind].get(path);
+}
+// Asks Core about paths, at most 200 of each kind per call, and draws the form again once it has answered.
+function neInspect(configs, cards) {
+  const ne = neState(), w = wbState();
+  configs = configs.filter(p => !ne.mats.configs.has(p)).slice(0, 200);
+  cards = cards.filter(p => !ne.mats.cards.has(p)).slice(0, 200);
+  if (!w.helper || (!configs.length && !cards.length)) return;
+  for (const p of configs) ne.mats.configs.set(p, { state: "loading" });
+  for (const p of cards) ne.mats.cards.set(p, { state: "loading" });
+  wbApi("POST", "/api/materials", { configs, cards }).then(v => {
+    for (const x of v.configs || []) ne.mats.configs.set(x.path, x.valid ? { state: "ok", sha: x.configSha256, config: x.config } : { state: "bad" });
+    for (const x of v.cards || []) ne.mats.cards.set(x.path, x.valid ? { state: "ok", from: "core", cards: x.cards, rulesVersion: neRules(x.cards) } : { state: "bad" });
+    ne.mats.compatibility = v.compatibility || null;
+    ne.mats.qualification = v.qualification || null;
+  }, e => {
+    // Core's readers missing (409) stops every check; anything else leaves these paths unanswered.
+    if (e.code === "materials_missing") ne.mats.error = e.code;
+    for (const p of configs) ne.mats.configs.set(p, { state: "error", error: e.code || "helper_unreachable" });
+    for (const p of cards) ne.mats.cards.set(p, { state: "error", error: e.code || "helper_unreachable" });
+  }).finally(() => neRender());
+}
+const neRules = cards => { const r = uniq(cards.map(c => c.rulesVersion)); return r.length === 1 ? r[0] : r.length ? r.join(", ") : null; };
 function neConfig(path) {
   if (!path) return null;
   const w = wbState(), ne = neState();
   if (!w.helper) { const c = neLocalConfigs().find(x => x.path === path); return c ? { state: c.config ? "ok" : "bad", value: c.value, config: c.config } : null; }
+  // Core first says whether the file is a valid config; the chosen one is then read whole (read-config checks it again).
+  const m = neMat("configs", path);
+  if (!m) { neInspect([path], []); return { state: "loading" }; }
+  if (m.state !== "ok") return m;
   if (!ne.reads.has(path)) { neRead(path).then(() => neRender()); }
   return ne.reads.get(path);
 }
@@ -88,45 +126,37 @@ function neRead(path) {
   const ne = neState(), entry = { state: "loading" };
   ne.reads.set(path, entry);
   return wbApi("POST", "/api/read-config", { path })
-    .then(v => { Object.assign(entry, v.config ? { state: "ok", value: v.value, config: v.config } : { state: "bad" }); },
-      e => { Object.assign(entry, { state: "error", error: e.code || "helper_unreachable" }); });
+    .then(v => { Object.assign(entry, v.config ? { state: "ok", value: v.value, config: v.config, sha: v.configSha256 || null } : { state: "bad" }); },
+      e => { Object.assign(entry, e.code === "config_invalid" || e.code === "config_json" ? { state: "bad" } : { state: "error", error: e.code || "helper_unreachable" }); });
 }
-// Every config the helper lists, read once when the view first opens, so the choice says which ones are premium
-// configs; one redraw when all have answered.
+// Every config and card folder the helper suggests, put to Core once when the view first opens.
 function neReadAll() {
   const ne = neState(), w = wbState();
   if (ne.listed || !w.helper || !w.suggest) return;
   ne.listed = true;
-  const todo = neConfigPaths().filter(p => !ne.reads.has(p)).slice(0, 120);
-  if (todo.length) Promise.all(todo.map(neRead)).then(() => neRender());
+  neInspect(neConfigPaths(), neCardDirs());
 }
 const uniq = a => [...new Set(a.filter(Boolean))];
 // The value a plan's argv gives an option, or "".
 function neArg(argv, k) { const i = argv.indexOf("--" + k); return i >= 3 && i + 1 < argv.length && !String(argv[i + 1]).startsWith("--") ? argv[i + 1] : ""; }
 const nePlanArgs = k => wbState().plans.map(p => neArg(p.plan.command.argv, k));
-function neCardDirs() { const w = wbState(); return uniq([...(w.suggest ? w.suggest.cards : []), ...nePlanArgs("cards"), w.setup.cards]); }
+function neCardDirs() { const w = wbState(); return uniq([...(w.suggest ? w.suggest.cards : []), ...nePlanArgs("cards"), w.setup.cards, ...neState().extra.cards]); }
 function neTapes() { const w = wbState(); return uniq([...(w.suggest ? w.suggest.tapes : []), ...nePlanArgs("tape"), w.setup.tape]); }
 function neJudgePrompts() { const w = wbState(); return uniq([...(w.suggest ? w.suggest.judgePrompts : []), ...nePlanArgs("judge-prompts"), w.setup["judge-prompts"]]); }
-// The cards of a cards folder. With the helper: its cards.lock.json as written (Core checks every card against it when
-// it plans). Without: the cards Core listed in the opened plans made from that folder.
+// The cards of a cards folder. With the helper: Core's inventory (POST /api/materials: lock, protocol, rules, student
+// materials, versions and content hashes checked), in lock order. Without: the cards Core listed in the opened plans
+// made from that folder.
 function neLock(dir) {
   if (!dir) return null;
-  const w = wbState(), ne = neState();
+  const w = wbState();
   if (!w.helper) {
     const cards = new Map();
     for (const p of w.plans) if (neArg(p.plan.command.argv, "cards") === dir && !neArg(p.plan.command.argv, "card-id")) for (const c of p.plan.cards) cards.set(c.id + "@" + c.version, c);
     return cards.size ? { state: "ok", from: "plans", cards: [...cards.values()], rulesVersion: null } : { state: "none" };
   }
-  if (!ne.locks.has(dir)) {
-    const entry = { state: "loading" };
-    ne.locks.set(dir, entry);
-    wbApi("POST", "/api/read-config", { path: dir.replace(/\/+$/u, "") + "/cards.lock.json" }).then(v => {
-      const l = v.value, ok = l && Array.isArray(l.cards) && l.cards.every(c => c && typeof c.id === "string");
-      Object.assign(entry, ok ? { state: "ok", from: "lock", cards: l.cards.map(c => ({ id: c.id, version: String(c.version ?? "?"), contentHash: String(c.contentHash ?? "") })),
-        rulesVersion: typeof l.rulesVersion === "string" ? l.rulesVersion : null } : { state: "bad" });
-    }, e => { Object.assign(entry, { state: "error", error: e.code || "helper_unreachable" }); }).finally(() => neRender());
-  }
-  return ne.locks.get(dir);
+  const m = neMat("cards", dir);
+  if (!m) { neInspect([], [dir]); return { state: "loading" }; }
+  return m;
 }
 
 // ---------- the setup as a config, options and a fingerprint ----------
@@ -224,7 +254,12 @@ function neShaNow(text) {
 // plan as if made here, else null.
 function nePlanFor(d) {
   const fp = neFp(d);
-  if (d.plan) return { entry: d.plan, current: !!fp && d.plan.ne.fp === fp, how: d.plan.ne.found ? "found" : "made" };
+  if (d.plan) {
+    // A plan the helper made stands for the form only while nothing that makes plans changed since (the workbench's
+    // rule, app/11): going back to the same values is still a change.
+    const same = !!fp && d.plan.ne.fp === fp && (d.plan.ne.found || d.plan.gen === wbState().formGen);
+    return { entry: d.plan, current: same, how: d.plan.ne.found ? "found" : "made" };
+  }
   const b = neBuild(d);
   if (!b || !b.sha) return null;
   const want = neOptions(d, "").filter(([k]) => k !== "config");
@@ -252,15 +287,27 @@ function neShaCheck(entry) {
   // An unchanged config is read from its own file, whose spacing this page cannot see.
   return n.wrote ? "differs" : "original";
 }
-const neConfirmed = (d, found) => !!(found && found.current && d.confirm && d.confirm.entry === found.entry && d.confirm.fp === found.entry.ne.fp);
-// Why the run cannot start yet, or null when it can (Core's own reasons, blocked or needing authorization, are said by
-// the workbench's plates).
+const neConfirmed = found => !!(found && found.current && wbConfirmed(found.entry));
+// Why the run cannot start yet, or null when it can. The workbench's controls say the rest (used, replaced, not
+// verified, not runnable, not confirmed).
 function neHold(d, found) {
   if (!found) return t("neHoldNoPlan");
   if (!found.current) return t("neHoldStale");
-  if (!neConfirmed(d, found)) return t("neHoldConfirm");
-  return null;
+  const gate = wbGate(found.entry);
+  // A page without the helper confirms nothing and runs nothing: the run command of its plan is the person's own act.
+  if (gate === "file") return null;
+  if (gate) return wbGateWord(found.entry, gate);
+  return wbConfirmed(found.entry) ? null : t("neHoldConfirm");
 }
+// The form as it stands now, as the run request names it, or null while an edited config is not written for it.
+function neFormNow(d) {
+  const b = neBuild(d);
+  if (!b) return null;
+  const cfg = b.changed.length ? (d.saved && d.saved.gen === wbState().formGen ? d.saved.path : null) : d.config;
+  return cfg ? { target: d.target, options: neOptions(d, cfg) } : null;
+}
+// Every change of the form: the plan made before it no longer stands for it, and no confirmation stays.
+const neTouch = () => { wbTouch(); };
 // The page's own checks before it asks Core: what Core would certainly refuse, said before a plan is made.
 function neProblems(d, b) {
   const out = [];
@@ -286,11 +333,11 @@ function renderNew() {
   if (!box) return;
   // Data on its way: the view is drawn once it is here, not twice.
   if (!newAvailable()) { clear(box); return; }
-  const ne = neState(), w = wbState();
+  const w = wbState();
   neReadAll();
   const d = neNow();
   neFill(d);
-  if (!d.config) { const paths = neConfigPaths(); if (paths.length) d.config = paths.find(p => { const r = ne.reads.get(p); return !w.helper || (r && r.state === "ok"); }) || ""; }
+  if (!d.config) { const paths = neConfigPaths(); if (paths.length) d.config = paths.find(p => { const m = w.helper ? neMat("configs", p) : null; return !w.helper || (m && m.state === "ok"); }) || ""; }
   neSeed(d, neConfig(d.config));
   clear(box);
   wbHoldRedraws(box);
@@ -325,15 +372,12 @@ function renderNewLive() {
   // The run controls act on the workbench's current plan: this view's, while it is on screen.
   if (entry && w.plans.includes(entry)) { w.planSel = w.plans.indexOf(entry); w.streamSel = null; }
   wbFollow(plan);
-  // A confirmation belongs to one plan and one setup: any change withdraws it, and going back does not restore it.
-  if (d.confirm && !neConfirmed(d, found)) { d.confirm = null; d.ticks = new Set(); }
-  if (found && !found.current && d.ticks.size) d.ticks = new Set();
   const hold = neHold(d, found);
   const kids = [wbPlanPlate(entry, { pick: false, note: nePlanNote(d, found), empty: neEmptyPlan(), replan: () => neMakePlan(d), hold })];
   if (plan) {
     const money = wbMoneyPlate(plan);
     if (!found.current) money.classList.add("ne-old");
-    kids.push(money, neConfirmPlate(d, found), wbProgressPlate(plan, { n: 5, hold }));
+    kids.push(money, neConfirmPlate(d, found), wbProgressPlate(plan, { n: 5, hold, entry, form: () => neFormNow(d), replan: () => neMakePlan(d), confirmHere: false }));
   }
   clear(live).append(...kids);
   if (!found || !found.current) { const p2 = $("wb-2"); if (p2 && plan) p2.classList.add("ne-old"); }
@@ -355,6 +399,8 @@ function neSetMode(m) {
   const ne = neState();
   if (ne.mode === m) return;
   ne.mode = m;
+  // Switching between the two ways in withdraws every confirmation (B4-C): a plan is confirmed where it was made.
+  neTouch();
   render();
 }
 // A quick test carried over: the same config, materials, tutor, card, language and repeats as a full evaluation of its
@@ -367,6 +413,7 @@ function neToFull() {
   neSeed(f, neConfig(f.config));
   Object.assign(f, { tutors: [...(q.tutors || [])], languages: [...(q.languages || [])], repeats: q.repeats });
   ne.mode = "full";
+  neTouch();
   render();
   window.scrollTo(0, 0);
 }
@@ -401,46 +448,72 @@ function neChoices(kind, name, items, chosen, onPick) {
     el("span", { class: "ne-c-main mono", text: it.main }),
     el("span", { class: "ne-c-sub small", text: it.sub || "", "data-tip": it.tip || null }))));
 }
+// A choice among listed values. opts.path (a draft) adds "another path…": a field for a path the lists do not hold,
+// taken when it is left (Core's materials check, where there is one, then says what it is).
+const NE_OTHER = "\u0000other";
 function neSelect(id, value, list, onPick, opts) {
   const o = opts || {};
-  const s = el("select", { id, class: "mono", onchange: e => onPick(e.target.value) });
-  if (o.none !== false) s.append(el("option", { value: "", text: o.none || "—", selected: !value }));
+  const d = o.path || null, typing = !!(d && d.other[id]);
+  const s = el("select", { id, class: "mono", onchange: e => {
+    if (e.target.value === NE_OTHER) { d.other[id] = true; neRender(); setTimeout(() => { const f = $(id + "-path"); if (f) f.focus(); }, 0); return; }
+    if (d) d.other[id] = false;
+    onPick(e.target.value);
+  } });
+  if (o.none !== false) s.append(el("option", { value: "", text: o.none || "—", selected: !value && !typing }));
   for (const it of list) {
     const v = typeof it === "string" ? it : it.value;
-    s.append(el("option", { value: v, text: typeof it === "string" ? it : it.text, selected: v === value, disabled: typeof it === "string" ? false : !!it.off }));
+    s.append(el("option", { value: v, text: typeof it === "string" ? it : it.text, selected: v === value && !typing, disabled: typeof it === "string" ? false : !!it.off }));
   }
-  if (value && !list.some(it => (typeof it === "string" ? it : it.value) === value)) s.append(el("option", { value, text: value, selected: true }));
-  return s;
+  if (value && !list.some(it => (typeof it === "string" ? it : it.value) === value)) s.append(el("option", { value, text: value, selected: !typing }));
+  if (!d) return s;
+  s.append(el("option", { value: NE_OTHER, text: t("neOtherPath"), selected: typing }));
+  if (!typing) return s;
+  return el("div", { class: "ne-pathpick" }, s, el("input", { id: id + "-path", type: "text", class: "mono ne-path", spellcheck: "false", autocomplete: "off", placeholder: t("nePathHint"),
+    "aria-label": t("neOtherPath"), onchange: e => { const v = e.target.value.trim(); if (!v) return; d.other[id] = false; onPick(v); } }));
 }
-const neRedrawAfter = fn => v => { fn(v); neRender(); };
-const neRefreshAfter = fn => v => { fn(v); neRefresh(); };
+const neRedrawAfter = fn => (v, on) => { fn(v, on); neTouch(); neRender(); };
+const neRefreshAfter = fn => (v, on) => { fn(v, on); neTouch(); neRefresh(); };
 function neConfigRow(d, r) {
   const ne = neState(), w = wbState();
-  // Only files that read as premium configs are offered; the others named config are counted under the choice.
-  const all = neConfigPaths().map(p => [p, w.helper ? ne.reads.get(p) : neConfig(p)]);
+  // Only files Core reads as valid premium configs are offered (with the helper; without it, what this page read as
+  // one); the others named config are counted under the choice.
+  const all = neConfigPaths().map(p => [p, w.helper ? neMat("configs", p) : neConfig(p)]);
   const items = all.filter(([, x]) => !x || x.state === "ok" || x.state === "loading").map(([p, x]) => ({ value: p, text: p + (x && x.state === "ok" ? " · " + x.config.batchId : "") }));
-  const others = all.length - items.length;
-  const pick = neSelect("ne-config", d.config, items, neRedrawAfter(v => { d.config = v; d.seeded = null; d.cardId = ""; }), { none: items.length ? "—" : t("neNoConfigs") });
+  const others = all.filter(([, x]) => x && x.state === "bad").length;
+  const pick = neSelect("ne-config", d.config, items, neRedrawAfter(v => {
+    if (w.helper && !neConfigPaths().includes(v)) ne.extra.configs.push(v);
+    d.config = v; d.seeded = null; d.cardId = ""; d.saved = null;
+  }), { none: items.length ? "—" : t("neNoConfigs"), path: w.helper ? d : null });
   let note = null;
-  if (!items.length) note = w.helper ? (w.suggest ? t("neNoConfigsHelper") : t("neConnecting")) : t("neNoConfigsFile");
-  else if (r && r.state === "ok") note = [r.config.purpose || t("neNoPurpose"), r.config.kind !== "evaluation" ? t("wbKind") + " " + r.config.kind : null].filter(Boolean).join(" · ");
+  if (ne.mats.error) note = wbErrorWord(ne.mats.error);
+  else if (!items.length && !d.config) note = w.helper ? (w.suggest ? t("neNoConfigsHelper") : t("neConnecting")) : t("neNoConfigsFile");
+  else if (r && r.state === "ok") {
+    const m = w.helper ? neMat("configs", d.config) : null, sha = (m && m.sha) || r.sha || null;
+    note = [r.config.purpose || t("neNoPurpose"), r.config.kind !== "evaluation" ? t("wbKind") + " " + r.config.kind : null,
+      w.helper ? el("span", { class: "ne-core", "data-tip": sha || null }, t("neCoreValid", { s: sha ? sha.slice(7, 15) : "—" })) : t("nePageRead")].filter(Boolean);
+    note = note.flatMap((x, i) => (i ? [" · ", x] : [x]));
+  }
   else if (r && r.state === "loading") note = t("neReading");
-  else if (r) note = r.state === "bad" ? t("neNotConfigLong") : code(r.error);
-  if (others > 0) note = [note, t("neOtherConfigs", { n: others })].filter(Boolean).join(" · ");
+  else if (r) note = r.state === "bad" ? t("neNotConfigLong") : wbErrorWord(r.error);
+  if (others > 0) note = [...[].concat(note || []), note ? " · " : "", t("neOtherConfigs", { n: others })];
   return neRow("config", t("neConfig"), pick, { for: "ne-config", note, tip: t("neConfigTip") });
 }
 const neTutorItems = c => c.tutors.map(m => ({ value: m.id, main: m.id, sub: [m.label, m.provider + "/" + m.model].filter(Boolean).join(" · "), tip: t("nePinned", { v: m.version }) }));
 const neLangItems = langs => langs.map(l => ({ value: l, main: l, sub: l === "zh-CN" ? "中文" : "English" }));
 function neCardRows(d) {
-  const lock = neLock(d.cards);
-  const dirPick = neSelect("ne-cards", d.cards, neCardDirs(), neRedrawAfter(v => { d.cards = v; d.cardId = ""; }));
-  const rows = [neRow("cards", t("neCardsDir"), dirPick, { for: "ne-cards", tip: t("neCardsDirTip"), note: lock && lock.state === "ok" ? t(lock.from === "lock" ? "neLockNote" : "neLockFromPlans", { n: lock.cards.length, r: lock.rulesVersion || "—" }) : null })];
+  const lock = neLock(d.cards), w = wbState(), ne = neState();
+  const dirPick = neSelect("ne-cards", d.cards, neCardDirs(), neRedrawAfter(v => { if (w.helper && !neCardDirs().includes(v)) ne.extra.cards.push(v); d.cards = v; d.cardId = ""; }),
+    { path: w.helper ? d : null });
+  const rows = [neRow("cards", t("neCardsDir"), dirPick, { for: "ne-cards", tip: t("neCardsDirTip"),
+    note: lock && lock.state === "ok" ? t(lock.from === "core" ? "neLockCore" : "neLockFromPlans", { n: lock.cards.length, r: lock.rulesVersion || "—" }) : null })];
   const cards = lock && lock.state === "ok" ? lock.cards : [];
   if (cards.length && !d.cardId && d.cardScope === "one") d.cardId = cards[0].id;
-  const cardItems = cards.map(c => ({ value: c.id, main: c.id, sub: "v" + c.version, tip: c.contentHash || null }));
+  // Each card as Core lists it: id, version and the start of its content hash (the whole hash on hover).
+  const cardItems = cards.map(c => ({ value: c.id, main: c.id, sub: "v" + c.version + (c.contentHash ? " · " + String(c.contentHash).replace(/^sha256:/u, "").slice(0, 8) : ""), tip: c.contentHash || null }));
   const freeCard = () => el("input", { id: "ne-card-id", type: "text", class: "mono", value: d.cardId, spellcheck: "false", autocomplete: "off", placeholder: t("neCardIdHint"),
-    oninput: e => { d.cardId = e.target.value.trim(); neRefresh(); } });
-  const why = !lock ? null : lock.state === "loading" ? t("neReading") : lock.state === "ok" ? null : lock.state === "none" ? t("neLockNone") : t("neLockBad");
+    oninput: e => { d.cardId = e.target.value.trim(); neTouch(); neRefresh(); } });
+  const why = !lock ? null : lock.state === "loading" ? t("neReading") : lock.state === "ok" ? null : lock.state === "none" ? t("neLockNone")
+    : lock.state === "error" ? wbErrorWord(lock.error) : t("neLockBad");
   if (d.mode === "quick") {
     rows.push(neRow("card", t("neCard"), cards.length ? neChoices("radio", "ne-card", cardItems, [d.cardId], neRefreshAfter(v => { d.cardId = v; })) : freeCard(),
       { group: cards.length > 0, for: cards.length ? null : "ne-card-id", note: why }));
@@ -455,7 +528,7 @@ function neCardRows(d) {
 }
 function neRunRow(d) {
   const w = wbState();
-  const tape = neSelect("ne-tape", d.tape, neTapes(), neRedrawAfter(v => { d.tape = v; }));
+  const tape = neSelect("ne-tape", d.tape, neTapes(), neRedrawAfter(v => { d.tape = v; }), { path: w.helper ? d : null });
   return neRow("mode", t("neRunMode"), el("div", { class: "ne-inline" }, el("span", { class: "ne-fixed", text: t("wbMode_offline_replay") }), el("span", { class: "faint", text: t("neTape") }), tape),
     { note: w.helper ? t("neRunModeNote") : t("neRunModeNoteFile"), tip: t("neRunModeTip") });
 }
@@ -463,7 +536,7 @@ function neJudgeRow(d, r) {
   const fixture = r.value.syntheticJudgeRubric === "fixture";
   if (fixture && d.target === "run") return neRow("rubric", t("neRubric"), el("span", { class: "ne-fixed", text: t("neRubricFixture") }), { note: t("neRubricFixtureNote") });
   if (d.target === "calibrate") return null;
-  const pick = neSelect("ne-judge-prompts", d.judgePrompts, neJudgePrompts(), neRedrawAfter(v => { d.judgePrompts = v; }));
+  const pick = neSelect("ne-judge-prompts", d.judgePrompts, neJudgePrompts(), neRedrawAfter(v => { d.judgePrompts = v; }), { path: wbState().helper ? d : null });
   return neRow("rubric", t("neRubric"), pick, { for: "ne-judge-prompts", note: d.judgePrompts ? null : t("neRubricNeeded"), tip: t("neRubricTip") });
 }
 // What the config fixes and this form does not change: who plays the student, who judges, by which contract, at which
@@ -500,9 +573,9 @@ function neFullRows(form, d, r) {
   const group = key => form.append(el("h3", { class: "ne-sub ne-group", text: t("neGroup_" + key) }));
   group("purpose");
   const target = el("div", { class: "wb-target", role: "radiogroup", "aria-labelledby": "ne-k-target" }, ...["run", "calibrate"].map(v => el("label", { class: "wb-seg" + (d.target === v ? " on" : "") },
-    el("input", { type: "radio", name: "ne-target", id: "ne-target-" + v, value: v, checked: d.target === v, onchange: () => { d.target = v; neRender(); } }), t("wbTarget_" + v))));
+    el("input", { type: "radio", name: "ne-target", id: "ne-target-" + v, value: v, checked: d.target === v, onchange: () => { d.target = v; neTouch(); neRender(); } }), t("wbTarget_" + v))));
   form.append(neRow("target", t("wbTarget"), target, { note: d.target === "calibrate" ? t("neTargetCalNote") : null }));
-  form.append(neRow("purpose", t("nePurpose"), el("input", { id: "ne-purpose", type: "text", value: d.purpose || "", autocomplete: "off", oninput: e => { d.purpose = e.target.value; neRefresh(); } }),
+  form.append(neRow("purpose", t("nePurpose"), el("input", { id: "ne-purpose", type: "text", value: d.purpose || "", autocomplete: "off", oninput: e => { d.purpose = e.target.value; neTouch(); neRefresh(); } }),
     { for: "ne-purpose", tip: t("nePurposeTip") }));
   form.append(neRow("elig", t("neEligibility"), el("span", { class: "ne-fixed", text: t("neEligFull") }), { note: t("neEligFullNote") }));
   group("scope");
@@ -530,7 +603,7 @@ function neFullRows(form, d, r) {
       const id = "ne-cal-" + k;
       form.append(neRow("cal-" + k, t(label), [el("input", { id, type: "text", class: "mono", value: d.cal[k] || "", spellcheck: "false", autocomplete: "off",
         placeholder: k === "probe-id" ? t("wbProbeIdsHint") : t("wbOptional"), list: k === "student-tape" ? id + "-list" : null,
-        oninput: e => { d.cal[k] = e.target.value.trim(); neRefresh(); } }), k === "student-tape" ? el("datalist", { id: id + "-list" }, ...neTapes().map(v => el("option", { value: v }))) : null],
+        oninput: e => { d.cal[k] = e.target.value.trim(); neTouch(); neRefresh(); } }), k === "student-tape" ? el("datalist", { id: id + "-list" }, ...neTapes().map(v => el("option", { value: v }))) : null],
         { for: id }));
     }
   }
@@ -545,7 +618,7 @@ function neFullRows(form, d, r) {
 function neNumber(id, value, step, min, set, opts) {
   const o = opts || {};
   return el("input", { id, type: "number", step, min, value: value ?? "", inputmode: "decimal", class: "ne-num",
-    oninput: e => { const s = e.target.value; set(s === "" ? (o.empty ? null : NaN) : Number(s)); neRefresh(); } });
+    oninput: e => { const s = e.target.value; set(s === "" ? (o.empty ? null : NaN) : Number(s)); neTouch(); neRefresh(); } });
 }
 // The settings most runs leave alone: the batch id (a new id starts a new ledger entry) and the output folder.
 function neAdvanced(d, keys) {
@@ -553,7 +626,7 @@ function neAdvanced(d, keys) {
   const det = el("details", { class: "ne-adv", open: ne.advOpen ? true : null }, el("summary", { text: t(d.mode === "quick" ? "neAdjust" : "neAdvanced") }));
   det.addEventListener("toggle", () => { ne.advOpen = det.open; });
   const field = (k, label, tip) => neRow("adv-" + k, label, el("input", { id: "ne-adv-" + k, type: "text", class: "mono", value: d[k] || "", spellcheck: "false", autocomplete: "off",
-    oninput: e => { d[k] = e.target.value.trim(); neRefresh(); } }), { for: "ne-adv-" + k, tip });
+    oninput: e => { d[k] = e.target.value.trim(); neTouch(); neRefresh(); } }), { for: "ne-adv-" + k, tip });
   for (const k of keys) det.append(k === "batchId" ? field("batchId", t("wbBatchId"), t("wbBatchIdTip")) : field("out", t("wbOut"), t(d.mode === "quick" ? "neOutQuickTip" : "neOutTip")));
   det.append(el("p", { class: "ne-note small" }, t("neAdvMore"), " ", el("button", { type: "button", class: "btn-quiet ne-link", onclick: () => setView("workbench") }, t("viewWorkbench"))));
   return det;
@@ -571,7 +644,12 @@ function neSummary(d) {
   const lock = neLock(d.cards), C = d.cardScope === "one" ? 1 : lock && lock.state === "ok" ? lock.cards.length : null;
   const size = d.target === "calibrate" ? t("neSizeCal") : C == null || !Number.isSafeInteger(R) ? t("neSizeOpen", { t: T, l: L, r: Number.isSafeInteger(R) ? R : "?" })
     : t("neSize", { t: T, c: C, l: L, r: R, n: T * C * L * R });
-  const facts = [[t("neSumSize"), size, t("neSizeTip")], [t("neEligibility"), t(d.mode === "quick" ? "neEligQuickShort" : "neEligFullShort")], [t("neRunMode"), t("wbMode_offline_replay")]];
+  // Core's materials check says the structure is valid, and leaves fit (the plan's) and eligibility (unassessed) open.
+  const ne = neState();
+  const mats = w.helper ? (ne.mats.error ? wbErrorWord(ne.mats.error) : t("neMatsLine", { c: t("neCompat_" + (ne.mats.compatibility || "plan_required")), q: t("neQual_" + (ne.mats.qualification || "unassessed")) }))
+    : t("neMatsPage");
+  const facts = [[t("neSumSize"), size, t("neSizeTip")], [t("neEligibility"), t(d.mode === "quick" ? "neEligQuickShort" : "neEligFullShort")], [t("neRunMode"), t("wbMode_offline_replay")],
+    [t("neSumMaterials"), mats, t("neMatsTip")]];
   box.append(el("dl", { class: "ne-facts" }, ...facts.flatMap(([k, v, tip]) => [el("dt", { class: tip ? "hint" : null, text: k, "data-tip": tip || null, tabindex: tip ? "0" : null }), el("dd", { text: v })])));
   // What changes against the chosen config, field by field, with the value before and after.
   const was = { batchId: c.batchId, languages: c.languages.join(", "), repeats: c.repeats, budgetUsd: wbUsd(c.budgetUsd), reserveUsd: wbUsd(c.reserveUsd),
@@ -593,7 +671,8 @@ function neSummary(d) {
     row.append(el("button", { type: "button", class: "btn-primary", onclick: () => neDownload(b.edited.config, b.name) }, t("neDownload")));
   }
   if (d.mode === "quick" && b) row.append(el("button", { type: "button", class: "btn-quiet ne-link", onclick: neToFull }, t("neToFull")));
-  if (w.error && w.errorFrom === "ne") row.append(el("span", { class: "wb-err small", text: code(w.error) + (w.errorDetail ? " · " + w.errorDetail : "") }));
+  if (w.error && w.errorFrom === "ne") row.append(el("span", { class: "wb-err small", text: wbErrorWord(w.error) + (w.errorDetail ? " · " + w.errorDetail : "") }));
+  if (w.dropped && !w.busy) row.append(el("span", { class: "small faint wb-dropped", text: t("wbLateDropped") }));
   box.append(row);
   if (!w.helper && b.changed.length) box.append(el("p", { class: "ne-note small" }, t("neSaveAs"), " ", el("span", { class: "mono", text: b.path })));
   const argv = WB.planArgv(d.target, neOptions(d, b.path), "runs/workbench/plans/" + (b.edited.config.batchId || "plan") + ".plan.json");
@@ -622,30 +701,23 @@ function neBusy(kind, fn) {
   });
   neRefresh();
 }
+// Core's plan of the form, through the workbench's one request (app/11): a late answer is dropped there.
 async function neMakePlan(d) {
   const w = wbState(), b = neBuild(d), fp = neFp(d);
   if (!b || !fp) return;
-  let cfg = d.config, wrote = false;
-  if (b.changed.length) { const saved = await wbApi("POST", "/api/write-config", { config: b.edited.config }); cfg = saved.path; wrote = true; }
-  const r = await wbApi("POST", "/api/plan", { target: d.target, options: neOptions(d, cfg) });
-  w.planCall = r;
-  if (r.plan && r.planId) {
-    const n = w.plans.filter(p => p.ne && p.ne.mode === d.mode && !p.ne.found).length + 1;
-    const entry = { path: t("nePlanFrom_" + d.mode, { n }), plan: WB.readPlan(r.plan).plan, source: "helper", coreVerified: r.coreVerified, planId: r.planId,
-      at: new Date().toISOString(), ne: { fp, mode: d.mode, text: wrote ? b.text : neConfigText(b.r.value), wrote, configPath: cfg } };
-    w.plans.push(entry);
-    w.planSel = w.plans.length - 1;
-    w.streamSel = null;
-    d.plan = entry;
-    d.confirm = null;
-    d.ticks = new Set();
-    w.errorFrom = null;
-    setTimeout(() => { const h = $("wb-2-title"); if (h && st.view === "new") { h.scrollIntoView({ block: "start" }); h.focus({ preventScroll: true }); } }, 0);
-  } else {
-    w.errorFrom = "ne";
-    w.error = r.coreVerified === false ? "workbench_plan_core_refused" : r.readError ? r.readError.code : "workbench_plan_none";
-    w.errorDetail = r.stderr ? r.stderr.split("\n").slice(-2).join(" ") : r.readError ? r.readError.detail : null;
-  }
+  const ans = await wbRequestPlan(d.target, cfg => neOptions(d, cfg), b.changed.length ? b.edited.config : null, d.config);
+  if (!ans) return;
+  if (ans.saved) d.saved = { path: ans.saved.path, gen: ans.gen };
+  const n = w.plans.filter(p => p.ne && p.ne.mode === d.mode && !p.ne.found).length + 1;
+  w.errorFrom = "ne";
+  const entry = wbTakePlan(ans, t("nePlanFrom_" + d.mode, { n }),
+    { from: "new-" + d.mode, ne: { fp, mode: d.mode, text: ans.saved ? b.text : neConfigText(b.r.value), wrote: !!ans.saved, configPath: ans.form.options[0][1] } });
+  if (!entry) return;
+  if (!w.error) w.errorFrom = null;
+  w.planSel = w.plans.length - 1;
+  w.streamSel = null;
+  d.plan = entry;
+  setTimeout(() => { const h = $("wb-2-title"); if (h && st.view === "new") { h.scrollIntoView({ block: "start" }); h.focus({ preventScroll: true }); } }, 0);
 }
 
 // ---------- Plate II's note: whose plan this is ----------
@@ -669,7 +741,9 @@ function neEmptyPlan() {
 // launcher outside this page, which never gives it.
 function neConfirmPlate(d, found) {
   const entry = found.entry, plan = entry.plan, sec = el("section", { class: "sec wb-plate ne-confirm", id: "wb-4", "aria-labelledby": "wb-4-title" });
-  const confirmed = neConfirmed(d, found);
+  const confirmed = neConfirmed(found), gate = wbGate(entry);
+  if (!entry.ticks) entry.ticks = new Set();
+  const ticks = entry.ticks;
   sec.append(wbHead(4, "neKind_confirm", confirmed ? t("neConfirmedTitle") : t("neConfirmTitle")));
   const n = plan.counts, b = WB.budgetLine(plan), rows = WB.callRows(plan);
   const sum = k => (rows.length && rows.every(r => r[k] != null) ? rows.reduce((a, r) => a + r[k], 0) : null);
@@ -688,12 +762,13 @@ function neConfirmPlate(d, found) {
       check === "differs" ? "bad" : null],
   ];
   const full = d.mode === "full", blocked = plan.status === "blocked";
-  const can = found.current && !blocked && !confirmed;
+  // Ticks and the confirmation only where the plan can be confirmed at all (the workbench's rule, app/11).
+  const can = found.current && !gate && !confirmed;
   const list = el("div", { class: "ne-review", role: full ? "group" : null, "aria-label": full ? t("neRevGroup") : null });
   for (const [k, label, lines, cls] of items) {
     const id = "ne-rev-" + k;
     list.append(el("div", { class: "ne-rev" + (cls ? " " + cls : "") },
-      full ? el("input", { type: "checkbox", id, checked: confirmed || d.ticks.has(k), disabled: !can, onchange: e => { if (e.target.checked) d.ticks.add(k); else d.ticks.delete(k); renderNewLive(); } }) : el("span", { class: "ne-rev-dot", "aria-hidden": "true" }),
+      full ? el("input", { type: "checkbox", id, checked: confirmed || ticks.has(k), disabled: !can, onchange: e => { if (e.target.checked) ticks.add(k); else ticks.delete(k); renderNewLive(); } }) : el("span", { class: "ne-rev-dot", "aria-hidden": "true" }),
       el(full ? "label" : "span", { class: "ne-rev-k", for: full ? id : null, text: label }),
       el("div", { class: "ne-rev-v" }, ...lines.map(x => el("span", { text: x })))));
   }
@@ -701,12 +776,14 @@ function neConfirmPlate(d, found) {
   const act = el("div", { class: "wb-actions ne-confirm-row" });
   if (!found.current) act.append(el("span", { class: "small faint", text: t("neHoldStale") }));
   else if (blocked) act.append(el("span", { class: "small wb-err", text: t("neBlocked") }));
-  else if (confirmed) act.append(el("span", { class: "ne-done", text: t("neConfirmedAt", { t: new Date(d.confirm.at).toLocaleTimeString(st.lang === "zh" ? "zh-CN" : "en-GB") }) }),
-    el("button", { type: "button", class: "btn-quiet", onclick: () => { d.confirm = null; d.ticks = new Set(); renderNewLive(); } }, t("neUnconfirm")));
+  else if (gate === "file") act.append(el("span", { class: "small faint ne-noconfirm", text: DEMO ? t("neNoConfirmDemo") : t("neNoConfirmFile") }));
+  else if (gate) act.append(el("span", { class: "small faint ne-noconfirm", text: t("wbGateShort_" + gate), "data-tip": wbGateWord(entry, gate) }));
+  else if (confirmed) act.append(el("span", { class: "ne-done", text: t("neConfirmedAt", { t: new Date(entry.confirm.at).toLocaleTimeString(st.lang === "zh" ? "zh-CN" : "en-GB") }) }),
+    el("button", { type: "button", class: "btn-quiet", onclick: () => { entry.confirm = null; entry.ticks = null; renderNewLive(); } }, t("neUnconfirm")));
   else {
-    const all = !full || items.every(([k]) => d.ticks.has(k));
+    const all = !full || items.every(([k]) => ticks.has(k));
     act.append(el("button", { type: "button", class: "btn-primary", id: "ne-confirm", disabled: !all, onclick: () => {
-      d.confirm = { entry, fp: entry.ne.fp, at: Date.now() };
+      wbConfirm(entry);
       renderNewLive();
       const b5 = $("wb-5-title");
       if (b5) b5.focus({ preventScroll: true });

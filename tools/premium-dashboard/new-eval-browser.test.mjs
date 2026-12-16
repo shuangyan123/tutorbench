@@ -16,10 +16,10 @@
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job, after
 // `npm run build`.
-/* global document, Event, setTimeout, window */
+/* global document, Event, File, MouseEvent, Response, loadFiles, neRender, st, wbApi, setTimeout, window */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -86,6 +86,20 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
         assert.fail("waited for " + label);
       },
       text: sel => page.call(q => { const n = document.querySelector(q); return n ? n.textContent.replace(/\s+/gu, " ").trim() : null; }, sel),
+      // A button inside scope whose words match, pressed with the mouse.
+      press: async (scope, re) => {
+        const r = await page.call((q, src) => {
+          const rx = new RegExp(src, "u"), n = [...document.querySelectorAll(q + " button")].find(b => rx.test(b.textContent.trim()));
+          if (!n) return null;
+          n.scrollIntoView({ block: "center" });
+          const b = n.getBoundingClientRect();
+          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+        }, scope, re.source);
+        assert.ok(r, "a button " + re + " in " + scope);
+        await sleep(60);
+        await page.click(r.x, r.y);
+        await sleep(200);
+      },
       h1: () => page.evaluate("document.getElementById('view-title').textContent"),
     };
     await run(h);
@@ -173,31 +187,33 @@ test("a full evaluation shows every setting Core takes, says what it cannot take
     assert.equal(found.sha, found.core, "the page's SHA-256 of the config is the fingerprint Core wrote");
     assert.equal(found.sha, sha256(found.text), "and is SHA-256 of the config text");
     assert.match(await h.text("#wb-2 .ne-found"), /same config fingerprint and the same materials/u);
-    // Plates II to V: the plan, its money, the confirmation, the run; the run command waits for the confirmation.
+    // Plates II to V: the plan, its money, the review, the run. A page without the helper confirms nothing (B4-C): the
+    // points to review are shown, not ticked, no confirm button, and the run command is the person's own to copy.
     for (const id of ["wb-2", "wb-3", "wb-4", "wb-5"]) assert.ok(await h.eval(`!!document.getElementById(${JSON.stringify(id)})`), id);
-    assert.match(await h.text("#wb-2 .wb-cmds"), /Confirm the plan on Plate IV first/u);
-    assert.match(await h.text("#wb-5 .wb-manual"), /Confirm the plan on Plate IV first/u);
-    assert.equal(await h.eval("document.querySelectorAll('#wb-4 .ne-rev input[type=checkbox]').length"), 4, "four points to tick");
-    assert.equal(await h.eval("document.getElementById('ne-confirm').disabled"), true);
-    for (const k of ["size", "money", "issues"]) await h.click("#ne-rev-" + k);
-    assert.equal(await h.eval("document.getElementById('ne-confirm').disabled"), true, "every point, not three");
-    await h.click("#ne-rev-versions");
+    assert.equal(await h.eval("document.querySelectorAll('#wb-4 .ne-rev input[type=checkbox]').length"), 4, "four points to review");
+    assert.equal(await h.eval("[...document.querySelectorAll('#wb-4 .ne-rev input')].every(i => i.disabled && !i.checked)"), true, "none can be ticked here");
+    assert.equal(await h.eval("!!document.getElementById('ne-confirm')"), false, "no confirmation without the helper");
+    assert.match(await h.text("#wb-4 .ne-noconfirm"), /^No local helper on this page: .* cannot be confirmed or run here/u);
     assert.match(await h.text("#wb-4"), /config sha256:[0-9a-f]{12}… · matches this setup/u);
-    assert.match(await h.text("#wb-4 .ne-auth"), /needing no authorization/u);
-    await h.click("#ne-confirm");
-    assert.match(await h.text("#wb-4 .ne-confirm-row"), /^Confirmed · /u);
-    assert.match(await h.text("#wb-5 .wb-manual"), /'--workbench'/u, "confirmed, the run command is given");
-    // A change: the plan stays readable as the plan of the earlier setup, the confirmation is withdrawn, the run held.
+    assert.match(await h.text("#wb-4 .ne-auth"), /needing no authorization.*neither confirms nor runs it/u);
+    assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-actions')"), false, "no start, no fake run permission");
+    assert.match(await h.text("#wb-5 .wb-manual"), /'--workbench'/u, "the command to copy");
+    // A change: the plan stays readable as the plan of the earlier setup, and its command is held.
     await h.fill("#ne-repeats", "13");
     assert.ok(await h.eval("!!document.querySelector('#wb-2 .ne-stale') && document.getElementById('wb-2').classList.contains('ne-old')"));
     assert.match(await h.text("#wb-5 .wb-manual"), /The setup changed: plan it again first/u);
     assert.doesNotMatch(await h.text("#wb-5 .wb-manual"), /'--workbench'/u);
-    assert.equal(await h.eval("neNow().confirm"), null);
-    // Going back to the same setup makes the plan current again, but the confirmation is not given back.
+    // Going back to the same setup: Core's plan of exactly this config is this setup's plan again (still nothing to
+    // confirm here).
     await h.fill("#ne-repeats", "12");
     assert.equal(await h.eval("!!document.querySelector('#wb-2 .ne-stale')"), false);
-    assert.equal(await h.eval("document.getElementById('ne-confirm').disabled"), true);
-    assert.match(await h.text("#wb-5 .wb-manual"), /Confirm the plan on Plate IV first/u);
+    assert.equal(await h.eval("!!document.getElementById('ne-confirm')"), false);
+    assert.match(await h.text("#wb-5 .wb-manual"), /'--workbench'/u);
+    // Ticking a tutor off and on again keeps it (each box says which way it went).
+    await h.click("#ne-tutors-tiles-b");
+    assert.deepEqual(await h.eval("neNow().tutors"), ["tiles"]);
+    await h.click("#ne-tutors-tiles-b");
+    assert.deepEqual(await h.eval("neNow().tutors"), ["tiles", "tiles-b"]);
     // The quick test carried over keeps its choices as a full evaluation of its own.
     await h.click('.ne-mode[data-mode="quick"]');
     await h.click("#ne-tutor-tiles-b");
@@ -270,11 +286,15 @@ test("no width from 320 to 3840 px scrolls sideways in either way in, and the su
 
 test("no hover repeats what is visible, and every word the view uses exists in both languages", async () => {
   const words = readFileSync(join(here, "app/01-words.js"), "utf8");
-  const src = readFileSync(join(here, "app/18-new-eval.js"), "utf8");
+  const src = readFileSync(join(here, "app/18-new-eval.js"), "utf8") + readFileSync(join(here, "app/11-workbench.js"), "utf8");
   // Every literal key the view asks for (keys built from a value, like neMode_ + mode, are listed with their values).
   const keys = new Set([...src.matchAll(/\bt\("([A-Za-z]\w*)"/gu)].map(m => m[1]).filter(k => !k.endsWith("_")));
   for (const k of ["neMode_quick", "neMode_full", "neModeLine_quick", "neModeLine_full", "neKind_quick", "neKind_full", "nePlanFrom_quick", "nePlanFrom_full", "neAuthNone", "neAuthNoneFile",
-    "neAdjust", "neAdvanced", "neOutQuickTip", "neOutTip", "neEligQuickShort", "neEligFullShort", "neLockNote", "neLockFromPlans", "neFoundSample", "neFoundFile", "neFixedQuick",
+    "neAdjust", "neAdvanced", "neOutQuickTip", "neOutTip", "neEligQuickShort", "neEligFullShort", "neLockCore", "neLockFromPlans", "neFoundSample", "neFoundFile", "neFixedQuick",
+    "neCompat_plan_required", "neQual_unassessed", "neNoConfirmDemo", "neNoConfirmFile",
+    ...["file", "used", "unverified", "cannot", "changed", "replaced"].flatMap(g => ["wbGate_" + g, "wbGateShort_" + g]),
+    ...["plan_unknown", "plan_changed", "run_busy", "run_not_offline", "plan_unverified", "plan_path", "guard_missing", "run_out", "form_changed", "helper_unreachable",
+      "materials_missing", "config_invalid", "config_exists", "workbench_plan_unverified"].map(c => "wbErr_" + c),
     ...["purpose", "scope", "panel", "budget", "materials", "run"].map(g => "neGroup_" + g), ...["match", "differs", "original", "pending", "none"].map(c => "neSha_" + c),
     ...["batchId", "languages", "repeats", "budgetUsd", "reserveUsd", "hardCapUsd", "tutors", "purpose"].map(f => "neField_" + f)]) keys.add(k);
   const T = new Function(words.replace(/^"use strict";/mu, "") + "\nreturn T;")();
@@ -299,79 +319,335 @@ test("no hover repeats what is visible, and every word the view uses exists in b
   }
 });
 
-// The page served by the helper over this checkout: Core plans, the page confirms, Core runs an offline replay under
-// the network guard. Everything it writes goes under runs/ (ignored by Git) and is removed afterwards.
-test("with the helper: Core plans a quick test, the run waits for the confirmation, runs to the end, and a change holds it", { timeout: 240000 }, async t => {
-  if (!existsSync(join(repo, "dist/src/premium/planning.js"))) { t.skip("needs npm run build"); return; }
+// ---------- with the helper (OBS-002 B4-A + B4-C, over Codex's B4-B helper) ----------
+// The page served by the helper over this checkout: Core reads the materials, plans, and runs offline replays under the
+// network guard. Everything written goes under runs/ (ignored by Git) in a folder of the test's own, removed afterwards;
+// configs the helper saves are removed by name. No model is called: replays only, and no request leaves the page.
+const built = () => existsSync(join(repo, "dist/src/premium/materials.js"));
+async function withHelper(t, tag, run) {
+  if (!built()) { t.skip("needs npm run build"); return; }
   const { createWorkbench } = await import("./workbench-server.mjs");
-  const out = "runs/new-eval-browser-" + process.pid;
+  const rel = "runs/new-eval-browser-" + tag + "-" + process.pid;
   const wb = createWorkbench({ root: repo });
   const url = await wb.listen();
-  const origin = url.replace(/\/$/u, "");
-  const written = [];
+  const saved = new Set();
   try {
-    await withPage({ url: url + "#new", origin }, async h => {
-      await h.until("!!(st.wb && st.wb.suggest && st.wb.helper.hello) && !!document.querySelector('#ne-config option[value=\"examples/premium/config.json\"]') && neNow().seeded", "the helper's configs", 120);
-      // Only premium configs are offered; other files named config are counted, not listed.
-      const options = await h.eval("[...document.querySelectorAll('#ne-config option')].map(o => o.value).filter(Boolean)");
-      assert.ok(options.includes("examples/premium/config.json"));
-      assert.ok(!options.some(o => /tsconfig/u.test(o)), "tsconfig.json is not offered");
-      await h.until("neNow().cardId === 'synthetic-tiles' && !!neNow().tape", "the card from cards.lock.json and the tape");
-      assert.match(await h.text("#ne-k-cards + .ne-v"), /1 listed · rules 1\.0\.0 \(cards\.lock\.json/u);
-      await h.click(".ne-adv > summary");
-      await h.fill("#ne-adv-out", out);
-      assert.equal(await h.eval("document.getElementById('ne-make').disabled"), false);
-      written.push(await h.eval("neBuild(neNow()).path"));
-      await h.click("#ne-make");
-      await h.until("!!neNow().plan", "Core's plan", 200);
-      const p = await h.eval("(() => { const e = neNow().plan; return { v: e.coreVerified, status: e.plan.status, jobs: e.plan.counts.jobs, n: e.plan.counts.new, batch: e.plan.batchId, tutors: e.plan.tutors.map(x => x.id), langs: e.plan.languages, repeats: e.plan.repeats, cards: e.plan.cards.map(c => c.id), mode: e.plan.mode, auth: e.plan.command.executionRequiresAuthorization }; })()");
-      assert.deepEqual(p, { v: true, status: p.status, jobs: 1, n: 1, batch: await h.eval("neNow().batchId"), tutors: ["tiles"], langs: ["en"], repeats: 1, cards: ["synthetic-tiles"], mode: "offline_replay", auth: false });
-      assert.notEqual(p.status, "blocked");
-      // The page's fingerprint of the config it had the helper write is the one Core recorded.
-      assert.match(await h.text("#wb-4"), /matches this setup/u);
-      // Planned is not confirmed: nothing to start yet, and the reason is said.
-      assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-actions .btn-primary')"), false);
-      assert.match(await h.text("#wb-5 .wb-hold"), /Confirm the plan on Plate IV first/u);
-      await h.click("#ne-confirm");
-      assert.match(await h.text("#wb-5 .wb-actions .btn-primary"), /^Start offline run$/u);
-      await h.click("#wb-5 .wb-actions .btn-primary");
-      await h.until("st.wb.live && st.wb.live.state && st.wb.live.state.phase === 'complete' && st.wb.run.state === 'exited'", "the run's end", 300);
-      assert.deepEqual(await h.eval("[st.wb.run.exitCode, st.wb.live.state.latest.jobsDone, st.wb.live.state.latest.jobsTotal]"), [0, 1, 1]);
-      // The plan is the workbench's too: one list of plans, one run.
-      await h.eval("setView('workbench'); true");
-      assert.ok((await h.eval("st.wb.plans.map(p => p.path).join('|')")).includes("Quick test · 1"));
-      assert.ok((await h.text("#wb-2")).includes(p.batch), "the workbench shows the quick test's plan");
-      await h.eval("setView('new'); true");
-      await sleep(200);
-      // A change: the plan is the earlier setup's, the confirmation withdrawn, the run held.
-      await h.fill("#ne-repeats", "2");
-      assert.ok(await h.eval("!!document.querySelector('#wb-2 .ne-stale')"));
-      assert.equal(await h.eval("neNow().confirm"), null);
-      assert.match(await h.text("#wb-5"), /The setup changed: plan it again first/u);
-      // A full evaluation's budget, hard cap and purpose reach Core as set.
-      await h.click('.ne-mode[data-mode="full"]');
-      await h.until("neNow().seeded && neNow().filled && !!neNow().tape", "the full evaluation's setup");
-      await h.fill("#ne-budgetUsd", "0.5");
-      await h.fill("#ne-hardCapUsd", "0.6");
-      await h.fill("#ne-purpose", "Observatory browser test (synthetic)");
-      await h.click(".ne-adv > summary");
-      await h.fill("#ne-adv-out", out);
-      await h.fill("#ne-adv-batchId", "new-eval-browser-" + process.pid);
-      written.push(await h.eval("neBuild(neNow()).path"));
-      await h.click("#ne-make");
-      await h.until("!!neNow().plan", "Core's plan of the full evaluation", 200);
-      const f = await h.eval("(() => { const e = neNow().plan.plan; return [e.budget.budgetUsd, e.budget.hardCapUsd, e.counts.jobs, e.languages, e.cards.length]; })()");
-      assert.deepEqual(f, [0.5, 0.6, 2, ["en", "zh-CN"], 1]);
-      const cfg = JSON.parse(readFileSync(join(repo, written[1]), "utf8"));
-      assert.equal(cfg.purpose, "Observatory browser test (synthetic)");
-      assert.equal(cfg.student.id, "learner", "the student as the config has it");
-      assert.deepEqual(cfg.judges.map(j => j.id), ["j1", "j2", "j3"], "the panel as the config has it");
-    });
+    await run({ url, origin: url.replace(/\/$/u, ""), rel, saved });
   } finally {
     await wb.close();
-    rmSync(join(repo, out), { recursive: true, force: true });
-    for (const p of written) if (p && p.startsWith("runs/workbench/configs/")) rmSync(join(repo, p), { force: true });
+    rmSync(join(repo, rel), { recursive: true, force: true });
     const dir = join(repo, "runs/workbench/configs");
+    for (const p of saved) if (p && p.startsWith("runs/workbench/configs/")) rmSync(join(repo, p), { force: true });
     if (existsSync(dir) && !readdirSync(dir).length) rmSync(dir, { recursive: true, force: true });
+    if (existsSync(join(repo, "runs/workbench")) && !readdirSync(join(repo, "runs/workbench")).length) rmSync(join(repo, "runs/workbench"), { recursive: true, force: true });
   }
+}
+// Every call the page makes to the helper, with its body, in order; and, for a test fixture only, one answer replaced
+// (stub: { "POST /api/run": { status, body } }), so the page's words for an answer the real helper gives only when
+// something breaks can be read. The replaced answers are said where they are used; no Core result is made up.
+const SPY = `(() => {
+  if (window.__spy) return true;
+  window.__spy = { calls: [], stub: {}, delay: {} };
+  const real = window.fetch;
+  window.fetch = async (u, o) => {
+    const key = ((o && o.method) || "GET") + " " + String(u).split("?")[0];
+    window.__spy.calls.push([key, o && o.body ? JSON.parse(o.body) : null]);
+    const fake = window.__spy.stub[key];
+    if (fake) { delete window.__spy.stub[key]; return new Response(JSON.stringify(fake.body), { status: fake.status, headers: { "content-type": "application/json" } }); }
+    const r = await real(u, o);
+    const wait = window.__spy.delay[key];
+    if (wait) { delete window.__spy.delay[key]; await new Promise(done => setTimeout(done, wait)); }
+    return r;
+  };
+  return true; })()`;
+const calls = (h, key) => h.call(k => window.__spy.calls.filter(c => c[0] === k), key);
+const ready = "!!(st.wb && st.wb.suggest && st.wb.helper.hello) && !!st.ne && !!neNow().seeded && !!neNow().cardId && !!neNow().tape";
+const entryOf = expr => `(() => { const e = ${expr}; return e ? { v: e.coreVerified, canRun: e.canRun, id: !!e.planId, issued: !!e.planId && st.wb.issued === e.planId, gate: wbGate(e),
+  confirmed: wbConfirmed(e), used: !!e.used, status: e.plan.status, jobs: e.plan.counts.jobs, complete: e.plan.counts.complete, batch: e.plan.batchId } : null; })()`;
+// A copy of the repository's synthetic example under the test's own folder, for materials the test may change.
+function copyExample(rel) {
+  cpSync(join(repo, "examples/premium"), join(repo, rel), { recursive: true });
+  return { config: rel + "/config.json", cards: rel + "/cards", tape: rel + "/tape.json", out: rel + "/out" };
+}
+// A path typed by hand: "another path…" chosen, the path typed and left.
+async function typePath(h, id, value) {
+  await h.pick("#" + id, "\u0000other");
+  await h.until(`!!document.getElementById(${JSON.stringify(id + "-path")})`, "the field for " + id);
+  await h.pick("#" + id + "-path", value);
+}
+
+test("with the helper: Core's materials, a quick test planned, confirmed and started once, its end, and its research dossier", { timeout: 300000 }, async t => {
+  await withHelper(t, "a", async ({ url, origin, rel, saved }) => {
+    await withPage({ url: url + "#new", origin }, async h => {
+      await h.until(ready, "the helper's materials", 200);
+      // Only what Core reads as a valid premium config is offered; other files named config are counted, not listed.
+      const options = await h.eval("[...document.querySelectorAll('#ne-config option')].map(o => o.value).filter(v => v && v !== '\\u0000other')");
+      assert.ok(options.includes("examples/premium/config.json"));
+      assert.ok(!options.some(o => /tsconfig/u.test(o)), "tsconfig.json is not offered");
+      assert.ok(await h.eval("[...st.ne.mats.configs.values()].some(m => m.state === 'bad')"), "Core said which files are not configs");
+      assert.match(await h.text("#ne-k-config + .ne-v .ne-note"), /valid for Core · [0-9a-f]{8} · \d+ other files? named config/u);
+      // Each card as Core lists it: id, version, the start of its content hash, the whole hash on hover.
+      const { cardInventory } = await import(pathToFileURL(join(repo, "dist/src/premium/materials.js")).href);
+      const [card] = cardInventory(join(repo, "examples/premium/cards"));
+      assert.match(await h.text("#ne-k-cards + .ne-v"), /Core checked 1 · rules 1\.0\.0/u);
+      assert.equal(await h.text("#ne-k-card + .ne-v .ne-c-sub"), "v" + card.version + " · " + card.contentHash.replace(/^sha256:/u, "").slice(0, 8));
+      assert.equal(await h.eval("document.querySelector('#ne-k-card + .ne-v .ne-c-sub').dataset.tip"), card.contentHash);
+      // A valid structure is not fit, eligibility or permission.
+      assert.match(await h.text("#ne-sum .ne-facts"), /structure valid · fit decided by the plan · eligibility unassessed/u);
+      await h.click(".ne-adv > summary");
+      await h.fill("#ne-adv-out", rel);
+      saved.add(await h.eval("neBuild(neNow()).path"));
+      await h.click("#ne-make");
+      await h.until("!!neNow().plan", "Core's plan", 200);
+      const e = await h.eval(entryOf("neNow().plan"));
+      assert.deepEqual([e.v, e.canRun, e.id, e.issued, e.gate, e.jobs], [true, true, true, true, null, 1]);
+      assert.match(await h.text("#wb-2 .wb-essentials"), /Run here ?one offline replay, once confirmed/u);
+      assert.match(await h.text("#wb-4"), /matches this setup/u);
+      // Planned is not confirmed: nothing to start, and the reason said.
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-start')"), false);
+      assert.match(await h.text("#wb-5 .wb-hold"), /Confirm the plan on Plate IV first/u);
+      await h.eval(SPY);
+      await h.click("#ne-confirm");
+      assert.match(await h.text("#wb-5 .wb-start"), /^Start offline run$/u);
+      // Two presses in one go start it once: the plan is used up on the page before the request leaves.
+      await h.call(() => { const b = document.querySelector("#wb-5 .wb-start"); b.click(); b.click(); return true; });
+      await h.until("st.wb.run && st.wb.run.state === 'exited' && st.wb.live && st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run's end", 300);
+      const runs = await calls(h, "POST /api/run");
+      assert.equal(runs.length, 1, "one start");
+      const sent = await h.eval("neNow().plan.form");
+      assert.deepEqual(runs[0][1], { planId: runs[0][1].planId, target: sent.target, options: sent.options }, "the start names the plan, the target and the options of the form");
+      assert.deepEqual(await h.eval("[st.wb.run.exitCode, st.wb.live.state.latest.jobsDone, st.wb.live.state.latest.jobsTotal]"), [0, 1, 1]);
+      assert.match(await h.text("#wb-5 .wb-run-line"), /^Offline replay ended \(exit code 0\)/u);
+      // Used: said, with the way to plan again; never a second start of the same plan.
+      assert.equal((await h.eval(entryOf("neNow().plan"))).gate, "used");
+      assert.match(await h.text("#wb-5 .wb-hold"), /started once/u);
+      assert.match(await h.text("#wb-4 .ne-confirm-row"), /^started once already$/u);
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-start')"), false);
+      // One list of plans: the quick test's plan is the workbench's too, under the same rule.
+      await h.eval("setView('workbench'); true");
+      assert.ok((await h.eval("st.wb.plans.map(p => p.path).join('|')")).includes("Quick test · 1"));
+      assert.match(await h.text("#wb-2 .wb-essentials"), /Run here ?started once already/u);
+      assert.equal(await h.eval("!!document.querySelector('#wb-4 .wb-start') || !!document.querySelector('#wb-4 .wb-confirm')"), false);
+      await h.eval("setView('new'); true");
+      await sleep(200);
+      // The research dossier of the batch: its output folder is read (as the folder picker would hand it), then it opens.
+      const batch = e.batch;
+      assert.match(await h.text("#wb-5 .wb-dossier"), new RegExp("^Open " + rel + " for the research dossier$", "u"));
+      await h.call(() => { document.querySelector("#wb-5 .wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
+      assert.equal(await h.eval("st.wb.afterLoad"), "premium/" + batch);
+      const name = rel.split("/").pop();
+      const files = [];
+      const walk = (dir, at) => { for (const f of readdirSync(dir, { withFileTypes: true })) { const p = join(dir, f.name); if (f.isDirectory()) walk(p, at + f.name + "/"); else if (!f.name.startsWith(".")) files.push({ path: at + f.name, text: readFileSync(p, "utf8") }); } };
+      walk(join(repo, rel), name + "/");
+      assert.ok(files.some(f => /^[^/]+\/records\//u.test(f.path)) && files.some(f => f.path === name + "/batches/" + batch + ".json"));
+      await h.call(async list => { const fs = list.map(x => { const f = new File([x.text], x.path.split("/").pop()); f.fullPath = x.path; return f; }); await loadFiles(fs, list[0].path.split("/")[0]); return true; }, files);
+      await h.until(`st.view === 'dossier' && !!st.dossier && st.dossier.id === ${JSON.stringify("premium/" + batch)}`, "the batch's dossier", 100);
+      assert.deepEqual(await h.eval(`(() => { const e = catEntry(${JSON.stringify("premium/" + batch)}); return [e.has.records, e.has.batchFile, e.has.progress, e.scale.n]; })()`), [true, true, true, 1]);
+    });
+  });
+});
+
+test("with the helper: an edit, going back, a switch of way in, a newer plan and a late answer each leave nothing to start", { timeout: 300000 }, async t => {
+  await withHelper(t, "b", async ({ url, origin, rel, saved }) => {
+    await withPage({ url: url + "#new", origin }, async h => {
+      await h.until(ready, "the helper's materials", 200);
+      // The workbench's form gets its own output folder first (an edit, before any plan).
+      await h.eval("setView('workbench'); true");
+      await h.until("!!document.getElementById('wb-f-out')", "the workbench's form");
+      await h.pick("#wb-f-out", rel + "/wb");
+      await h.eval("setView('new'); true");
+      await h.until("!!document.querySelector('.ne-adv > summary')", "the new evaluation");
+      await h.click(".ne-adv > summary");
+      await h.fill("#ne-adv-out", rel);
+      const plan = async () => { saved.add(await h.eval("neBuild(neNow()).path")); const n = await h.eval("st.wb.plans.length"); await h.click("#ne-make"); await h.until(`st.wb.plans.length > ${n} && !st.wb.busy`, "Core's plan", 200); };
+      await plan();
+      await h.click("#ne-confirm");
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-start')"), true);
+      // Any edit withdraws the confirmation at once; the plan stays readable as the earlier setup's.
+      await h.fill("#ne-repeats", "2");
+      let e = await h.eval(entryOf("neNow().plan"));
+      assert.deepEqual([e.confirmed, e.gate], [false, "changed"]);
+      assert.ok(await h.eval("!!document.querySelector('#wb-2 .ne-stale')"));
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-start')"), false);
+      // Going back to the same values is still a change: the plan is not this form's again.
+      await h.fill("#ne-repeats", "1");
+      assert.equal((await h.eval(entryOf("neNow().plan"))).gate, "changed");
+      assert.ok(await h.eval("!!document.querySelector('#wb-2 .ne-stale')"));
+      // Planned again: current, confirmable. A switch to the full evaluation and back withdraws it too.
+      await h.press("#wb-2 .ne-stale", /^Plan the setup now$/u);
+      await h.until("!st.wb.busy && !!neNow().plan && wbGate(neNow().plan) === null", "the plan again", 200);
+      await h.click("#ne-confirm");
+      await h.click('.ne-mode[data-mode="full"]');
+      await h.click('.ne-mode[data-mode="quick"]');
+      e = await h.eval(entryOf("neNow().plan"));
+      assert.deepEqual([e.confirmed, e.gate], [false, "changed"]);
+      assert.equal(await h.eval("!!document.getElementById('ne-confirm') || !!document.querySelector('#wb-5 .wb-start')"), false);
+      // A newer plan, made on the workbench, replaces it: the helper keeps only its newest plan, and so does the page.
+      await h.press("#wb-2 .ne-stale", /^Plan the setup now$/u);
+      await h.until("!st.wb.busy && wbGate(neNow().plan) === null", "the plan again", 200);
+      await h.eval("setView('workbench'); true");
+      await h.until("!!document.querySelector('#wb-setup-actions .btn-primary') && !document.querySelector('#wb-setup-actions .btn-primary').disabled", "the workbench's plan button");
+      const before = await h.eval("st.wb.plans.length");
+      await h.click("#wb-setup-actions .btn-primary");
+      await h.until(`st.wb.plans.length > ${before} && !st.wb.busy`, "the workbench's plan", 200);
+      await h.eval("setView('new'); true");
+      await sleep(200);
+      assert.equal((await h.eval(entryOf("neNow().plan"))).gate, "replaced");
+      assert.match(await h.text("#wb-4 .ne-confirm-row"), /^replaced by a newer plan$/u);
+      assert.match(await h.text("#wb-5 .wb-hold"), /keeps only its newest plan/u);
+      // A late answer: asked, then the form changed before it came back. It is dropped, never shown as this form's.
+      await h.eval(SPY);
+      await h.call(() => { window.__spy.delay["POST /api/plan"] = 1500; return true; });
+      const plans = await h.eval("st.wb.plans.length");
+      await h.press("#wb-5 .wb-actions", /^Plan again$/u);
+      await h.fill("#ne-repeats", "3");
+      await h.until("!st.wb.busy", "the late answer", 200);
+      assert.deepEqual(await h.eval("[st.wb.plans.length, st.wb.dropped, st.wb.issued]"), [plans, true, null]);
+      assert.match(await h.text("#ne-sum .wb-dropped"), /changed before the plan came back/u);
+      // A plan the helper no longer knows (another tab of the page planned meanwhile): the start is refused with 404,
+      // said, and the plan used up; nothing runs, nothing is retried.
+      await plan();
+      await h.click("#ne-confirm");
+      const form = await h.eval("neNow().plan.form");
+      await h.call(async body => { await wbApi("POST", "/api/plan", body); return true; }, form);
+      await h.click("#wb-5 .wb-start");
+      await h.until("!st.wb.busy && !!st.wb.launch", "the refused start");
+      assert.deepEqual(await h.eval("[st.wb.launch.error, st.wb.launch.status, neNow().plan.used, st.wb.run.state]"), ["plan_unknown", 404, true, "idle"]);
+      assert.match(await h.text("#wb-5 .wb-run-line"), /^The helper no longer knows this plan .* HTTP 404$/u);
+      assert.equal((await calls(h, "POST /api/run")).length, 1);
+      // A helper that is busy (test fixture: the helper's own 409 answer, replaced in the page) is said as such.
+      await plan();
+      await h.click("#ne-confirm");
+      await h.call(() => { window.__spy.stub["POST /api/run"] = { status: 409, body: { error: "run_busy" } }; return true; });
+      await h.click("#wb-5 .wb-start");
+      await h.until("!st.wb.busy && st.wb.launch.error === 'run_busy'", "the busy answer");
+      assert.match(await h.text("#wb-5 .wb-run-line"), /^The helper is running another batch; nothing started\./u);
+      assert.equal(await h.eval("wbGate(neNow().plan)"), "used");
+    });
+  });
+});
+
+test("with the helper: the workbench keeps the same rule: confirm, start once, stop between jobs, resume only by a new plan and confirmation", { timeout: 300000 }, async t => {
+  await withHelper(t, "c", async ({ url, origin, rel, saved }) => {
+    await withPage({ url: url + "#workbench", origin }, async h => {
+      await h.until("!!(st.wb && st.wb.suggest && st.wb.base) && !!document.querySelector('#wb-setup-actions .btn-primary')", "the workbench's form", 200);
+      await h.pick("#wb-f-out", rel);
+      await h.fill("#wb-v-batch", "new-eval-browser-c-" + process.pid);
+      await h.fill("#wb-v-repeats", "200");
+      const plan = async () => { const n = await h.eval("st.wb.plans.length"); await h.click("#wb-setup-actions .btn-primary"); await h.until(`st.wb.plans.length > ${n} && !st.wb.busy`, "Core's plan", 200); };
+      await plan();
+      saved.add(await h.eval("st.wb.saved.path"));
+      let e = await h.eval(entryOf("st.wb.plans[st.wb.plans.length - 1]"));
+      assert.deepEqual([e.v, e.canRun, e.gate, e.jobs], [true, true, null, 400]);
+      assert.match(await h.text("#wb-2 .wb-essentials"), /Run here ?one offline replay, once confirmed/u);
+      // Planned, not confirmed: the confirmation is asked here, then the start.
+      assert.equal(await h.eval("!!document.querySelector('#wb-4 .wb-start')"), false);
+      assert.match(await h.text("#wb-4 .wb-confirm"), /^Confirm this plan$/u);
+      // An edit of the form after the plan: nothing to confirm, the reason said, going back is still a change.
+      await h.fill("#wb-v-repeats", "201");
+      assert.match(await h.text("#wb-2 .wb-essentials"), /Run here ?setup changed/u);
+      assert.equal(await h.eval("!!document.querySelector('#wb-4 .wb-confirm')"), false);
+      await h.fill("#wb-v-repeats", "200");
+      assert.equal((await h.eval(entryOf("st.wb.plans[st.wb.plans.length - 1]"))).gate, "changed");
+      await h.press("#wb-4 .wb-actions", /^Plan again$/u);
+      await h.until("!st.wb.busy && wbGate(st.wb.plans[st.wb.plans.length - 1]) === null", "the plan again", 200);
+      await h.eval(SPY);
+      await h.click("#wb-4 .wb-confirm");
+      assert.match(await h.text("#wb-4 .wb-start"), /^Start offline run$/u);
+      await h.call(() => { const b = document.querySelector("#wb-4 .wb-start"); b.click(); b.click(); return true; });
+      // Running only says the child started; it is stopped between jobs from the page.
+      await h.until("st.wb.run && st.wb.run.state === 'running' && !!document.querySelector('#wb-4 .wb-stop')", "the run", 200);
+      await h.until("!!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "a few jobs done", 300);
+      await h.click("#wb-4 .wb-stop");
+      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped'", "the stop", 300);
+      const done = await h.eval("st.wb.live.state.latest.jobsDone");
+      assert.ok(done >= 2 && done < 400, "stopped between jobs at " + done);
+      // Resuming is planning again: first the stop marker withdrawn, then a new plan and a new confirmation.
+      assert.match(await h.text("#wb-4 .wb-actions"), /The stop marker is still there/u);
+      await h.press("#wb-4 .wb-actions", /^Withdraw stop$/u);
+      await h.until("!st.wb.busy && !st.wb.live.stop", "the stop withdrawn");
+      assert.match(await h.text("#wb-4 .wb-hold"), /^Stopped: plan again and confirm before resuming/u);
+      await h.press("#wb-4 .wb-actions", /^Plan again$/u);
+      await h.until("!st.wb.busy && wbGate(st.wb.plans[st.wb.plans.length - 1]) === null", "the plan of what is left", 200);
+      e = await h.eval(entryOf("st.wb.plans[st.wb.plans.length - 1]"));
+      assert.ok(e.complete >= done && e.jobs === 400, "Core counts the positions already done: " + e.complete);
+      await h.click("#wb-4 .wb-confirm");
+      assert.match(await h.text("#wb-4 .wb-start"), /^Resume$/u);
+      await h.click("#wb-4 .wb-start");
+      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'complete'", "the end", 600);
+      assert.deepEqual(await h.eval("[st.wb.run.exitCode, st.wb.live.state.latest.jobsDone, st.wb.live.state.latest.jobsTotal]"), [0, 400, 400]);
+      assert.equal((await calls(h, "POST /api/run")).length, 2, "one start, one resume");
+    });
+  });
+});
+
+test("with the helper: paths typed by hand, materials or ledger changed after the plan, and missing checkers are said and never retried", { timeout: 300000 }, async t => {
+  await withHelper(t, "d", async ({ url, origin, rel, saved }) => {
+    const m = copyExample(rel);
+    await withPage({ url: url + "#new", origin }, async h => {
+      await h.until(ready, "the helper's materials", 200);
+      // A path typed by hand is put to Core like the listed ones: a missing file is not a config, a valid one is taken.
+      await typePath(h, "ne-config", rel + "/nope.json");
+      await h.until(`!!document.querySelector('#ne-k-config + .ne-v .ne-note') && /does not read as a premium config/u.test(document.querySelector('#ne-k-config + .ne-v .ne-note').textContent)`, "Core's no");
+      await typePath(h, "ne-config", m.config);
+      await h.until(`neNow().config === ${JSON.stringify(m.config)} && neNow().seeded === ${JSON.stringify(m.config)}`, "the typed config");
+      await typePath(h, "ne-cards", m.cards);
+      await h.until(`neNow().cards === ${JSON.stringify(m.cards)} && neNow().cardId === 'synthetic-tiles'`, "the typed card folder");
+      assert.match(await h.text("#ne-k-cards + .ne-v"), /Core checked 1 · rules 1\.0\.0/u);
+      await typePath(h, "ne-tape", m.tape);
+      await h.click(".ne-adv > summary");
+      await h.fill("#ne-adv-out", m.out);
+      const plan = async () => { saved.add(await h.eval("neBuild(neNow()).path")); const n = await h.eval("st.wb.plans.length"); await h.click("#ne-make"); await h.until(`st.wb.plans.length > ${n} && !st.wb.busy`, "Core's plan", 200); };
+      await plan();
+      assert.equal((await h.eval(entryOf("neNow().plan"))).gate, null);
+      assert.deepEqual(await h.eval("neNow().plan.form.options.filter(([k]) => ['cards', 'tape', 'out'].includes(k))"), [["cards", m.cards], ["tape", m.tape], ["out", m.out]]);
+      await h.eval(SPY);
+      // The tape changes after the plan: the helper starts the child, Core refuses to run, nothing is written.
+      await h.click("#ne-confirm");
+      writeFileSync(join(repo, m.tape), readFileSync(join(repo, m.tape), "utf8") + " ");
+      await h.click("#wb-5 .wb-start");
+      await h.until("st.wb.run && st.wb.run.state === 'exited'", "Core's refusal", 200);
+      assert.equal(await h.eval("st.wb.run.exitCode"), 1);
+      assert.match(await h.text("#wb-5 .wb-run-line"), /^The materials or the ledger changed after the plan: Core refused to run and wrote no job\./u);
+      assert.equal(existsSync(join(repo, m.out, "progress")), false);
+      // The ledger changes after the plan: the same.
+      await plan();
+      await h.click("#ne-confirm");
+      const { Store } = await import(pathToFileURL(join(repo, "dist/src/premium/store.js")).href);
+      const store = new Store(join(repo, m.out));
+      try { store.bind("other", "new"); } finally { store.close(); }
+      await h.click("#wb-5 .wb-start");
+      await h.until("st.wb.run && st.wb.run.state === 'exited' && st.wb.launch.entry === neNow().plan", "Core's refusal", 200);
+      await h.until("st.wb.run.exitCode === 1", "the exit code");
+      assert.match(await h.text("#wb-5 .wb-run-line"), /^The materials or the ledger changed after the plan/u);
+      // Never retried: two refused starts, two requests, after a wait.
+      await sleep(2000);
+      assert.equal((await calls(h, "POST /api/run")).length, 2);
+      assert.equal(existsSync(join(repo, m.out, "progress")), false);
+      // Missing checkers (test fixture: the helper's own 409 answers and a plan answer without Core's verification,
+      // replaced in the page, since breaking this checkout's build is not this test's to do).
+      await h.call(() => { window.__spy.stub["POST /api/materials"] = { status: 409, body: { error: "materials_missing" } }; st.ne.mats = { configs: new Map(), cards: new Map(), error: null }; return true; });
+      await h.eval("neRender(); true");
+      await h.until("st.ne.mats.error === 'materials_missing'", "the missing materials checker");
+      assert.match(await h.text("#ne-k-config + .ne-v .ne-note"), /Core's materials checker is missing/u);
+      await h.call(() => { st.ne.mats = { configs: new Map(), cards: new Map(), error: null }; neRender(); return true; });
+      await h.until(`neMat("configs", ${JSON.stringify(m.config)}) && neMat("configs", ${JSON.stringify(m.config)}).state === "ok" && !!neNow().plan`, "Core's materials again");
+      await h.call(() => {
+        const real = window.fetch;
+        window.fetch = async (u, o) => {
+          const r = await real(u, o);
+          if (String(u) !== "/api/plan") return r;
+          window.fetch = real;
+          const v = await r.json();
+          return new Response(JSON.stringify({ ...v, coreVerified: null, planId: null, canRun: false }), { status: 200, headers: { "content-type": "application/json" } });
+        };
+        return true;
+      });
+      await plan();
+      assert.equal((await h.eval(entryOf("neNow().plan"))).gate, "unverified");
+      assert.match(await h.text("#ne-sum .wb-err"), /Core's plan checker is missing: the plan is a preview/u);
+      assert.match(await h.text("#wb-4 .ne-confirm-row"), /^not verified by Core$/u);
+      assert.equal(await h.eval("!!document.getElementById('ne-confirm') || !!document.querySelector('#wb-5 .wb-start')"), false);
+    });
+  });
 });
