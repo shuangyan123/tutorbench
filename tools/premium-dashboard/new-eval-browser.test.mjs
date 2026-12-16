@@ -16,7 +16,7 @@
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job, after
 // `npm run build`.
-/* global document, Event, File, MouseEvent, Response, loadFiles, neRender, st, wbApi, setTimeout, window */
+/* global document, Event, File, MouseEvent, Response, catEntry, loadFiles, neMat, neNow, neRender, st, wbApi, setTimeout, window */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -81,8 +81,10 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
         assert.ok(await page.evaluate("!!st.dataset"), "the sample opens");
         await sleep(150);
       },
-      until: async (expr, label, tries = 80) => {
-        for (let i = 0; i < tries; i++) { if (await page.evaluate(expr)) return; await sleep(150); }
+      // A wait on fixed code, or on a function run in the page with its values passed as arguments (never spliced into code).
+      until: async (expr, label, tries = 80, args = []) => {
+        const now = () => typeof expr === "function" ? page.call(expr, ...args) : page.evaluate(expr);
+        for (let i = 0; i < tries; i++) { if (await now()) return; await sleep(150); }
         assert.fail("waited for " + label);
       },
       text: sel => page.call(q => { const n = document.querySelector(q); return n ? n.textContent.replace(/\s+/gu, " ").trim() : null; }, sel),
@@ -173,7 +175,7 @@ test("a full evaluation shows every setting Core takes, says what it cannot take
     const groups = await h.eval("[...document.querySelectorAll('#ne-1 .ne-group')].map(n => n.textContent)");
     assert.deepEqual(groups, ["Purpose", "Scope", "Student and judges", "Budget", "Materials and versions", "Run"]);
     for (const id of ["ne-target-run", "ne-target-calibrate", "ne-purpose", "ne-tutors-tiles", "ne-tutors-tiles-b", "ne-scope-all", "ne-scope-one", "ne-langs-zh-CN", "ne-langs-en", "ne-repeats",
-      "ne-budgetUsd", "ne-reserveUsd", "ne-hardCapUsd", "ne-tape"]) assert.ok(await h.eval(`!!document.getElementById(${JSON.stringify(id)})`), "a control: " + id);
+      "ne-budgetUsd", "ne-reserveUsd", "ne-hardCapUsd", "ne-tape"]) assert.ok(await h.call(i => !!document.getElementById(i), id), "a control: " + id);
     // Limits said where they apply, not made into options: a few cards of a folder, another student or panel, a live run.
     assert.match(await h.text("#ne-k-scope + .ne-v"), /every card of a folder or one of them, not a few/u);
     assert.match(await h.text(".ne-fixed-box"), /choose another config/u);
@@ -189,7 +191,7 @@ test("a full evaluation shows every setting Core takes, says what it cannot take
     assert.match(await h.text("#wb-2 .ne-found"), /same config fingerprint and the same materials/u);
     // Plates II to V: the plan, its money, the review, the run. A page without the helper confirms nothing (B4-C): the
     // points to review are shown, not ticked, no confirm button, and the run command is the person's own to copy.
-    for (const id of ["wb-2", "wb-3", "wb-4", "wb-5"]) assert.ok(await h.eval(`!!document.getElementById(${JSON.stringify(id)})`), id);
+    for (const id of ["wb-2", "wb-3", "wb-4", "wb-5"]) assert.ok(await h.call(i => !!document.getElementById(i), id), id);
     assert.equal(await h.eval("document.querySelectorAll('#wb-4 .ne-rev input[type=checkbox]').length"), 4, "four points to review");
     assert.equal(await h.eval("[...document.querySelectorAll('#wb-4 .ne-rev input')].every(i => i.disabled && !i.checked)"), true, "none can be ticked here");
     assert.equal(await h.eval("!!document.getElementById('ne-confirm')"), false, "no confirmation without the helper");
@@ -372,7 +374,7 @@ function copyExample(rel) {
 // A path typed by hand: "another path…" chosen, the path typed and left.
 async function typePath(h, id, value) {
   await h.pick("#" + id, "\u0000other");
-  await h.until(`!!document.getElementById(${JSON.stringify(id + "-path")})`, "the field for " + id);
+  await h.until(i => !!document.getElementById(i), "the field for " + id, 80, [id + "-path"]);
   await h.pick("#" + id + "-path", value);
 }
 
@@ -441,8 +443,8 @@ test("with the helper: Core's materials, a quick test planned, confirmed and sta
       walk(join(repo, rel), name + "/");
       assert.ok(files.some(f => /^[^/]+\/records\//u.test(f.path)) && files.some(f => f.path === name + "/batches/" + batch + ".json"));
       await h.call(async list => { const fs = list.map(x => { const f = new File([x.text], x.path.split("/").pop()); f.fullPath = x.path; return f; }); await loadFiles(fs, list[0].path.split("/")[0]); return true; }, files);
-      await h.until(`st.view === 'dossier' && !!st.dossier && st.dossier.id === ${JSON.stringify("premium/" + batch)}`, "the batch's dossier", 100);
-      assert.deepEqual(await h.eval(`(() => { const e = catEntry(${JSON.stringify("premium/" + batch)}); return [e.has.records, e.has.batchFile, e.has.progress, e.scale.n]; })()`), [true, true, true, 1]);
+      await h.until(id => st.view === "dossier" && !!st.dossier && st.dossier.id === id, "the batch's dossier", 100, ["premium/" + batch]);
+      assert.deepEqual(await h.call(id => { const e = catEntry(id); return [e.has.records, e.has.batchFile, e.has.progress, e.scale.n]; }, "premium/" + batch), [true, true, true, 1]);
     });
   });
 });
@@ -459,7 +461,7 @@ test("with the helper: an edit, going back, a switch of way in, a newer plan and
       await h.until("!!document.querySelector('.ne-adv > summary')", "the new evaluation");
       await h.click(".ne-adv > summary");
       await h.fill("#ne-adv-out", rel);
-      const plan = async () => { saved.add(await h.eval("neBuild(neNow()).path")); const n = await h.eval("st.wb.plans.length"); await h.click("#ne-make"); await h.until(`st.wb.plans.length > ${n} && !st.wb.busy`, "Core's plan", 200); };
+      const plan = async () => { saved.add(await h.eval("neBuild(neNow()).path")); const n = await h.eval("st.wb.plans.length"); await h.click("#ne-make"); await h.until(k => st.wb.plans.length > k && !st.wb.busy, "Core's plan", 200, [n]); };
       await plan();
       await h.click("#ne-confirm");
       assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-start')"), true);
@@ -489,7 +491,7 @@ test("with the helper: an edit, going back, a switch of way in, a newer plan and
       await h.until("!!document.querySelector('#wb-setup-actions .btn-primary') && !document.querySelector('#wb-setup-actions .btn-primary').disabled", "the workbench's plan button");
       const before = await h.eval("st.wb.plans.length");
       await h.click("#wb-setup-actions .btn-primary");
-      await h.until(`st.wb.plans.length > ${before} && !st.wb.busy`, "the workbench's plan", 200);
+      await h.until(k => st.wb.plans.length > k && !st.wb.busy, "the workbench's plan", 200, [before]);
       await h.eval("setView('new'); true");
       await sleep(200);
       assert.equal((await h.eval(entryOf("neNow().plan"))).gate, "replaced");
@@ -534,7 +536,7 @@ test("with the helper: the workbench keeps the same rule: confirm, start once, s
       await h.pick("#wb-f-out", rel);
       await h.fill("#wb-v-batch", "new-eval-browser-c-" + process.pid);
       await h.fill("#wb-v-repeats", "200");
-      const plan = async () => { const n = await h.eval("st.wb.plans.length"); await h.click("#wb-setup-actions .btn-primary"); await h.until(`st.wb.plans.length > ${n} && !st.wb.busy`, "Core's plan", 200); };
+      const plan = async () => { const n = await h.eval("st.wb.plans.length"); await h.click("#wb-setup-actions .btn-primary"); await h.until(k => st.wb.plans.length > k && !st.wb.busy, "Core's plan", 200, [n]); };
       await plan();
       saved.add(await h.eval("st.wb.saved.path"));
       let e = await h.eval(entryOf("st.wb.plans[st.wb.plans.length - 1]"));
@@ -590,14 +592,14 @@ test("with the helper: paths typed by hand, materials or ledger changed after th
       await typePath(h, "ne-config", rel + "/nope.json");
       await h.until(`!!document.querySelector('#ne-k-config + .ne-v .ne-note') && /does not read as a premium config/u.test(document.querySelector('#ne-k-config + .ne-v .ne-note').textContent)`, "Core's no");
       await typePath(h, "ne-config", m.config);
-      await h.until(`neNow().config === ${JSON.stringify(m.config)} && neNow().seeded === ${JSON.stringify(m.config)}`, "the typed config");
+      await h.until(c => neNow().config === c && neNow().seeded === c, "the typed config", 80, [m.config]);
       await typePath(h, "ne-cards", m.cards);
-      await h.until(`neNow().cards === ${JSON.stringify(m.cards)} && neNow().cardId === 'synthetic-tiles'`, "the typed card folder");
+      await h.until(c => neNow().cards === c && neNow().cardId === "synthetic-tiles", "the typed card folder", 80, [m.cards]);
       assert.match(await h.text("#ne-k-cards + .ne-v"), /Core checked 1 · rules 1\.0\.0/u);
       await typePath(h, "ne-tape", m.tape);
       await h.click(".ne-adv > summary");
       await h.fill("#ne-adv-out", m.out);
-      const plan = async () => { saved.add(await h.eval("neBuild(neNow()).path")); const n = await h.eval("st.wb.plans.length"); await h.click("#ne-make"); await h.until(`st.wb.plans.length > ${n} && !st.wb.busy`, "Core's plan", 200); };
+      const plan = async () => { saved.add(await h.eval("neBuild(neNow()).path")); const n = await h.eval("st.wb.plans.length"); await h.click("#ne-make"); await h.until(k => st.wb.plans.length > k && !st.wb.busy, "Core's plan", 200, [n]); };
       await plan();
       assert.equal((await h.eval(entryOf("neNow().plan"))).gate, null);
       assert.deepEqual(await h.eval("neNow().plan.form.options.filter(([k]) => ['cards', 'tape', 'out'].includes(k))"), [["cards", m.cards], ["tape", m.tape], ["out", m.out]]);
@@ -631,7 +633,7 @@ test("with the helper: paths typed by hand, materials or ledger changed after th
       await h.until("st.ne.mats.error === 'materials_missing'", "the missing materials checker");
       assert.match(await h.text("#ne-k-config + .ne-v .ne-note"), /Core's materials checker is missing/u);
       await h.call(() => { st.ne.mats = { configs: new Map(), cards: new Map(), error: null }; neRender(); return true; });
-      await h.until(`neMat("configs", ${JSON.stringify(m.config)}) && neMat("configs", ${JSON.stringify(m.config)}).state === "ok" && !!neNow().plan`, "Core's materials again");
+      await h.until(c => !!neMat("configs", c) && neMat("configs", c).state === "ok" && !!neNow().plan, "Core's materials again", 80, [m.config]);
       await h.call(() => {
         const real = window.fetch;
         window.fetch = async (u, o) => {
