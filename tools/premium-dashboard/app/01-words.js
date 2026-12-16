@@ -1526,8 +1526,8 @@ Object.assign(T.en, {
   neSha_none: "not comparable here",
   neBlocked: "The plan is blocked and cannot be confirmed. Its blockers are on Plate II.", neConfirm: "Confirm this plan", neTickAll: "Tick each point once read",
   neConfirmedAt: "Confirmed · {t}", neUnconfirm: "Withdraw", neAuth: "Authorization",
-  neAuthNone: "Core marks this plan as needing no authorization: an offline replay pays no service, and the helper runs it behind the network guard. Start it on Plate V once confirmed.",
-  neAuthNoneFile: "Core marks this plan as needing no authorization: an offline replay pays no service. Once confirmed, Plate V gives the command.",
+  neAuthNone: "Core marks this plan as needing no authorization; an offline replay pays no service, and the helper runs it behind the network guard. Start it on Plate V once confirmed.",
+  neAuthNoneFile: "Core marks this plan as needing no authorization; an offline replay pays no service. Once confirmed, Plate V gives the command.",
   neAuthNeeded: "Needs authorization. This page neither authorizes nor runs it: use the existing PowerShell launcher.", neAuthOther: "This page does not run plans of this mode; follow the existing process.",
   neHoldNoPlan: "No plan yet", neHoldStale: "The setup changed: plan it again first", neHoldConfirm: "Confirm the plan on Plate IV first",
 });
