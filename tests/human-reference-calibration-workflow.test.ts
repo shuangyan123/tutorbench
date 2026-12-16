@@ -104,8 +104,10 @@ test("human-reference calibration ingests real fixture bytes and reports provena
   }
 });
 
-test("human-reference CLI parses options and executes without a provider", async () => {
-  const outputPath = resolve(process.cwd(), "artifacts", "workflow-test-report.json");
+test("human-reference CLI parses options and executes without a provider", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "tutorbench-human-reference-cli-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const outputPath = join(directory, "workflow-test-report.json");
   const parsed = parseTutorbenchArgs([
     "human-reference-calibration",
     `--annotations=${annotationsPath}`,
@@ -136,7 +138,7 @@ test("human-reference CLI parses options and executes without a provider", async
         adjudicationsPath,
         "--output",
         outputPath,
-      ], { cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe"] });
+      ], { cwd: directory, stdio: ["ignore", "pipe", "pipe"] });
       let stdout = "";
       let stderr = "";
       child.stdout.on("data", (chunk: Buffer | string) => { stdout += chunk.toString(); });
