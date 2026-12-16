@@ -1,8 +1,8 @@
-// Observatory, part 10 of 15: Other evaluations: one read-only plate per TutorEval result, Tutor Health report and P1 audit.
-// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 10 of 17: Other evaluations: one read-only plate per TutorEval result, Tutor Health report and P1 audit.
+// index.html loads app/00 to app/17 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, clear, code, el, newTip, pip, st, svg, t, when, whenShort */
+/* global $, clear, code, el, newTip, openDossier, pip, st, svg, t, when, whenShort */
 /* exported techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrument */
 
 // ---------- Other evaluations ----------
@@ -53,7 +53,8 @@ function takeInstrument(v, path, found, errors) {
 function collectInstruments(found, errors) {
   if (!IN) return { order: [], rows: [], warnings: [] };
   const { order, warnings } = IN.arrange(found);
-  const own = found.flatMap(x => x.warnings.map(w => ({ code: w.code, detail: x.path + ": " + w.detail })));
+  // Each names its file, so a dossier can tell its own problems from another file's (OBS-002 B-2, R02).
+  const own = found.flatMap(x => x.warnings.map(w => ({ code: w.code, detail: x.path + ": " + w.detail, about: { paths: [x.path] } })));
   return { order, rows: IN.register(order), warnings: [...errors, ...own, ...warnings] };
 }
 function instrumentsFromSample() {
@@ -66,6 +67,8 @@ function instrumentsFromSample() {
 const plateIdOf = n => "inst-" + n;
 function goPlate(n) {
   const node = $(plateIdOf(n));
+  // In a dossier the other file's plate is in its own dossier (OBS-002 B-2): a link to it opens that dossier there.
+  if (!node && st.view === "dossier" && st.inst && st.inst.order[n - 1]) { openDossier(globalThis.ObservatoryDossier.instrumentId(st.inst.order[n - 1]), "diagnostics"); return; }
   if (!node) return;
   node.scrollIntoView({ block: "start" });
   const h = node.querySelector("h2");

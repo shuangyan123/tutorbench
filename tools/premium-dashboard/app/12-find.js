@@ -1,10 +1,11 @@
-// Observatory, part 12 of 15: Quick find. One box, opened from the page bar or with / (or Ctrl+K), that finds what a
+// Observatory, part 12 of 17: Quick find. One box, opened from the page bar or with / (or Ctrl+K), that finds what a
 // person knows by name across everything loaded, whatever the filters: batches, run ids, tutors and their versions,
 // cards, other-evaluation files, plans and progress files (locate.js). Choosing a result opens it where it lives and
 // sets the filters to exactly what it names, so nothing on screen is narrowed without the filter line saying so.
-// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/17 in order as classic scripts (file:// pages cannot load modules).
 "use strict";
-/* global $, LOC, M, clear, closeDrawer, closeNav, code, el, exportPack, goPlate, intakeWhy, langShort, marked, openRun, render, st, t, wbState, whenShort */
+/* global $, DOS, LOC, M, catEntry, clear, closeDrawer, closeNav, code, el, exportPack, goPlate, intakeWhy, langShort, leaveDossier, marked, openDossier, openRun, render, st, t,
+  wbState, whenShort */
 /* exported closeFind, openFind, renderFindBox */
 
 const FIND_LIMIT = 6, FIND_MORE = 60;
@@ -123,10 +124,14 @@ function findItem(x, words) {
     el("span", { class: "find-name" + (x.kind === "run" || x.kind === "batch" || x.kind === "plan" || x.kind === "stream" ? " mono" : "") }, marked(x.name, words)),
     el("span", { class: "find-sub", text: findSub(x) }));
 }
-// A batch can be looked at three ways: its conversations, its run checks, or exported as a review pack.
+// A batch can be looked at four ways: its dossier (OBS-002 B-2), its conversations, its run checks, or exported as a
+// review pack. Another evaluation's file has its dossier too.
+const findDossierId = x => (x.kind === "batch" ? "premium/" + x.batchId : x.kind === "instrument" && st.inst && st.inst.order[x.plate - 1] ? DOS.instrumentId(st.inst.order[x.plate - 1]) : null);
 function findActs(x) {
+  const id = findDossierId(x), dossier = id && catEntry(id) ? el("button", { type: "button", class: "btn-quiet find-act", onclick: () => { closeFind(true); openDossier(id); } }, t("findDossier")) : null;
+  if (x.kind === "instrument") return dossier ? el("span", { class: "find-acts" }, dossier) : null;
   if (x.kind !== "batch" || x.noBatchFile && !x.records) return null;
-  return el("span", { class: "find-acts" },
+  return el("span", { class: "find-acts" }, dossier,
     x.records ? el("button", { type: "button", class: "btn-quiet find-act", onclick: () => findGo(x, "runs") }, t("findOpenRuns")) : null,
     x.noBatchFile ? null : el("button", { type: "button", class: "btn-quiet find-act", onclick: () => findGo(x, "checks") }, t("findChecks")),
     x.noBatchFile ? null : el("button", { type: "button", class: "btn-quiet find-act", onclick: () => { closeFind(); exportPack(x.batchId); } }, t("exportPack") + " ↓"));
@@ -144,6 +149,7 @@ function findAnnounce(name) { const s = $("find-status"); if (s) s.textContent =
 function findGoRuns(how, q) {
   closeFind(true);
   closeDrawer();
+  leaveDossier("runs");
   findFresh(true);
   st.runFilter.q = how === "run" ? q.terms.map(w => "run:" + w).join(" ") : q.raw;
   st.view = "runs";
@@ -155,8 +161,15 @@ function findGoRuns(how, q) {
 function findGo(x, how) {
   const d = st.dataset;
   closeFind(true);
-  if (x.kind === "run") { $("find-open").focus(); openRun(x.runId); findAnnounce(x.name); return; }
+  if (x.kind === "run") {
+    // A run of another batch than the open dossier's is opened in its own dossier, where its judge configuration and
+    // its batch's filters apply.
+    const r = d.runs.find(y => y.runId === x.runId);
+    if (st.view === "dossier" && r && st.f.batch !== r.batchId) openDossier("premium/" + r.batchId, "evidence");
+    $("find-open").focus(); openRun(x.runId); findAnnounce(x.name); return;
+  }
   closeDrawer();
+  leaveDossier();
   if (x.kind === "batch") {
     const id = x.batchId;
     findFresh(olderIn(r => r.batchId === id));

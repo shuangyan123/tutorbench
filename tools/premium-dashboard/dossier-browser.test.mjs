@@ -1,0 +1,569 @@
+// The evaluation catalogue and the research dossier in a real browser (OBS-002 B-2). Chrome or Chromium over CDP (the
+// transport of find-browser.test.mjs and shell-browser.test.mjs), the page from file://, synthetic data only: the
+// page's own sample, a runs folder made in the page from that sample, and a stress folder of many batches.
+//
+// - The catalogue finds an evaluation by name, batch id or file, filters by system, purpose, model, state and time,
+//   keeps its order, and opens the dossier from its row.
+// - The seven chapters switch from the rail, from the foot of each chapter and from the keyboard, each in one render.
+// - Every figure of the conclusion opens exactly its own conversations in the evidence chapter.
+// - Dossiers do not talk to each other or to the views: filters, list search and the judge configuration are each
+//   dossier's own.
+// - Missing data, unknown eligibility, plan-only and stopped evaluations are said as they are; no chapter is faked.
+// - Each system keeps its unit; nothing is summed across systems.
+// - Links to a dossier wait for their data, the back button works, and each chapter keeps its scroll position.
+// - The section rail, no layout shift, no sideways scroll from 320 to 3840 px, both languages, no hover repeating
+//   what is visible, no word missing, and a big catalogue that stays quick.
+//
+// Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
+/* global CSS, document, Event, File, performance, setTimeout, window, DOS, catEntry, catalogueNow, code, goChapter, loadFiles, openDossier, relayout, t */
+import assert from "node:assert/strict";
+import { dirname, join } from "node:path";
+import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const PAGE = pathToFileURL(join(here, "index.html")).href;
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+const KEYS = { Tab: ["Tab", 9], Enter: ["Enter", 13, "\r"] };
+const CLS_PROBE = `globalThis.__shifts = [];
+try { new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) globalThis.__shifts.push(e.value); })
+  .observe({ type: "layout-shift", buffered: true }); } catch {}`;
+const PILOT = "premium/synthetic-pilot-02";
+const CHAPTERS = ["conclusion", "protocol", "diagnostics", "evidence", "reliability", "execution", "export"];
+
+async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, probe = false } = {}, run) {
+  const browser = await launchBrowser(findBrowser());
+  try {
+    const page = await openPage(browser);
+    await page.viewport(width, height);
+    const external = [], errors = [];
+    browser.waitFor(m => {
+      if (m.method === "Network.requestWillBeSent" && !/^(file|data|blob):/u.test(m.params.request.url)) external.push(m.params.request.url);
+      return false;
+    }, "requests", 600000).promise.catch(() => {});
+    browser.waitFor(m => {
+      if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+      return false;
+    }, "errors", 600000).promise.catch(() => {});
+    // The language is one of two fixed words, never built from a value: no code is made from data here.
+    const LANG_SCRIPT = { en: 'try { localStorage.setItem("premium-dashboard-lang", "en"); } catch {}', zh: 'try { localStorage.setItem("premium-dashboard-lang", "zh"); } catch {}' };
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: LANG_SCRIPT[lang] });
+    if (probe) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CLS_PROBE });
+    await page.send("Page.navigate", { url });
+    for (let i = 0; i < 100 && !(await page.evaluate("document.readyState === 'complete' && typeof st === 'object'")); i++) await sleep(100);
+    await sleep(100);
+    const h = {
+      page, errors,
+      eval: expr => page.evaluate(expr),
+      // A function run in the page with its arguments passed as values (never spliced into the code).
+      call: (fn, ...args) => page.call(fn, ...args),
+      open: (id, ch) => page.call((i, c) => { openDossier(i, c); return true; }, id, ch ?? null),
+      pick: (selector, value) => page.call((q, v) => { const n = document.querySelector(q); n.value = v; n.dispatchEvent(new Event("change")); return true; }, selector, value),
+      key: async name => {
+        const [key, vk, text] = KEYS[name];
+        await page.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: key, windowsVirtualKeyCode: vk, text });
+        await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: vk });
+        await sleep(120);
+      },
+      type: async text => { await page.send("Input.insertText", { text }); await sleep(150); },
+      // Clicks the middle of the element with the mouse, scrolled into view first, as a person would.
+      click: async selector => {
+        const r = await page.call(s => {
+          const n = document.querySelector(s);
+          if (!n) return null;
+          let b = n.getBoundingClientRect();
+          // Only what is off screen is scrolled to; the rail and the bar are always on screen.
+          if (b.top < 0 || b.bottom > window.innerHeight) { n.scrollIntoView({ block: "center" }); b = n.getBoundingClientRect(); }
+          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+        }, selector);
+        assert.ok(r, "on the page: " + selector);
+        await sleep(60);
+        await page.click(r.x, r.y);
+        await sleep(200);
+      },
+      sample: async () => {
+        await page.evaluate("document.getElementById('load-sample').click(); true");
+        for (let i = 0; i < 100 && !(await page.evaluate("!!st.dataset && st.source.kind === 'sample'")); i++) await sleep(100);
+        assert.ok(await page.evaluate("!!st.dataset"), "the sample opens");
+        await sleep(150);
+      },
+      // A runs folder made in the page from the sample's records and batches, read the way a picked folder is: what a
+      // researcher's own folder gives (no synthetic-sample flag), with the sample's synthetic content.
+      folder: async () => {
+        await page.evaluate("loadSampleScripts().then(() => true)");
+        await page.evaluate(`(() => {
+          const s = globalThis.PREMIUM_SAMPLE;
+          const file = (path, text) => { const f = new File([text], path.split("/").pop()); Object.defineProperty(f, "fullPath", { value: path }); return f; };
+          loadFiles([...s.records.map(r => file("runs/records/" + r.runId + ".json", JSON.stringify(r))),
+            ...s.batches.map(b => file("runs/batches/" + b.batchId + ".json", JSON.stringify(b))), file("runs/index.jsonl", s.index)], "runs");
+          return true; })()`);
+        for (let i = 0; i < 100 && !(await page.evaluate("!!st.dataset && st.source.kind === 'folder' && !st.reading")); i++) await sleep(100);
+        await sleep(150);
+      },
+      until: async (expr, label) => {
+        for (let i = 0; i < 50; i++) { if (await page.evaluate(expr)) return; await sleep(100); }
+        assert.fail("waited for " + label);
+      },
+      h1: () => page.evaluate("document.getElementById('view-title').textContent"),
+      lang: async l => { if (await page.evaluate("st.lang") !== l) { await page.evaluate("document.getElementById('lang-toggle').click(); true"); await sleep(150); } },
+      // The conversations the evidence chapter lists now, and the batches they come from.
+      evidence: () => page.evaluate(`(() => { const n = document.querySelector("#runs-title .count");
+        return { count: n ? Number(n.textContent.trim()) : null, batches: [...new Set(views().map(v => v.record.batchId))] }; })()`),
+    };
+    await run(h);
+    assert.deepEqual(external, [], "no request leaves the page");
+    assert.deepEqual(errors, [], "no script error");
+  } finally {
+    await browser.close();
+  }
+}
+const railCh = ch => `.rail-ch[data-ch="${ch}"]`;
+const rowOpen = id => `.cat-row[data-id="${id}"] .cat-open`;
+
+test("the catalogue finds an evaluation by batch id, filters on what the files say, keeps its order, opens the dossier", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    assert.equal(await h.eval("st.view"), "overview", "the first view after loading is still the overview");
+    await h.click('.rail-item[data-view="catalogue"]');
+    assert.equal(await h.h1(), "Evaluations");
+    const all = await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)");
+    assert.equal(all.length, await h.eval("catalogueNow().entries.length"));
+    assert.ok(all.length >= 25, all.length + " entries");
+    assert.equal(await h.eval("document.querySelectorAll('.cat-spine').length"), 5, "the newest five as spines");
+
+    await h.click("#cat-q");
+    await h.type("pilot-02");
+    assert.equal(await h.eval("document.activeElement.id"), "cat-q", "typing keeps the focus in the box");
+    const hits = await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)");
+    assert.deepEqual(hits, [PILOT]);
+    assert.equal(await h.eval("[...document.querySelectorAll('.cat-spine')].filter(n => n.getClientRects().length).length"), 0, "no spines while the list is narrowed");
+    assert.match(await h.eval("location.hash"), /^#catalogue\?q=pilot-02$/u);
+
+    // A file name finds that file's dossier.
+    await h.eval("const q = document.getElementById('cat-q'); q.value = ''; q.dispatchEvent(new Event('input')); true");
+    await h.type("health-report.json");
+    const files = await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)");
+    assert.ok(files.length >= 1 && files.every(id => id.startsWith("health/")), files.join());
+
+    // Filters: each narrows to what its files state.
+    await h.eval("document.querySelector('.cat-filters .btn-quiet').click(); true");
+    for (const [sel, value] of [["cat-system", "tutor-eval"], ["cat-purpose", "calibration"], ["cat-status", "stopped"]]) {
+      await h.pick("#" + sel, value);
+      const ok = await h.call((q, v) => { const ids = [...document.querySelectorAll(".cat-row")].map(r => r.dataset.id);
+        const fits = e => (q === "cat-system" ? e.system === v : q === "cat-purpose" ? DOS.purposeKey(e) === v : DOS.statusKey(e) === v);
+        return ids.length > 0 && ids.every(id => fits(catEntry(id))); }, sel, value);
+      assert.ok(ok, `${sel} = ${value}`);
+      await h.eval("document.querySelector('.cat-filters .btn-quiet').click(); true");
+    }
+    await h.eval(`(s => { s.value = "2026-11-24"; s.dispatchEvent(new Event("change")); return true; })(document.getElementById("cat-from"))`);
+    await h.eval(`(s => { s.value = "2026-11-24"; s.dispatchEvent(new Event("change")); return true; })(document.getElementById("cat-to"))`);
+    assert.ok(await h.eval("[...document.querySelectorAll('.cat-row')].every(r => String(catEntry(r.dataset.id).at).startsWith('2026-11-24'))"));
+    await h.eval("document.querySelector('.cat-filters .btn-quiet').click(); true");
+    assert.deepEqual(await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)"), all, "cleared: the same order as before");
+    // The order survives a language switch and a reload of the same data.
+    await h.lang("zh");
+    assert.deepEqual(await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)"), all);
+    await h.lang("en");
+    await h.sample();
+    await h.eval("setView('catalogue'); true");
+    assert.deepEqual(await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)"), all);
+
+    await h.click(rowOpen(PILOT));
+    assert.deepEqual(await h.eval("[st.view, st.dossier.id, st.dossier.ch]"), ["dossier", PILOT, "conclusion"]);
+    assert.equal(await h.h1(), "I · Conclusion");
+    assert.match(await h.eval("document.title"), /^I · Conclusion · synthetic-pilot-02 · /u);
+    assert.equal(await h.eval("location.hash"), "#dossier?d=premium%2Fsynthetic-pilot-02");
+    assert.equal(await h.eval("document.querySelectorAll('.rail-ch').length"), 7);
+    assert.deepEqual(await h.eval("[...document.querySelectorAll('[aria-current=\"page\"]')].map(n => n.dataset.ch || n.dataset.view)"), ["conclusion"],
+      "one place is current: the chapter");
+    assert.equal(await h.eval("document.activeElement.id"), "view-title", "the focus goes to the chapter's name");
+  });
+});
+
+test("seven chapters: from the rail, the foot and the keyboard, each in one quick render", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    await h.open(PILOT);
+    const roman = ["I", "II", "III", "IV", "V", "VI", "VII"];
+    const titles = ["Conclusion", "Protocol", "Diagnostics", "Evidence", "Reliability", "Execution", "Export"];
+    for (const [i, ch] of CHAPTERS.entries()) {
+      await h.click(railCh(ch));
+      assert.equal(await h.h1(), roman[i] + " · " + titles[i]);
+      assert.equal(await h.eval("document.querySelector('.rail-ch[aria-current=\"page\"]').dataset.ch"), ch);
+      assert.equal(await h.eval("new URLSearchParams(location.hash.split('?')[1]).get('ch')"), i ? ch : null);
+    }
+    const times = [];
+    for (const ch of [...CHAPTERS].reverse()) times.push(await h.call(c => { const t0 = performance.now(); goChapter(c); return performance.now() - t0; }, ch));
+    assert.ok(Math.max(...times) < 1500, "a chapter renders in " + times.map(Math.round).join(", ") + " ms");
+    // The foot: the chapter after, then the one before.
+    for (let i = 1; i < 7; i++) { await h.click(".dos-step.next"); assert.equal(await h.h1(), roman[i] + " · " + titles[i]); }
+    assert.equal(await h.eval("document.querySelector('.dos-step.next')"), null, "the last chapter has no next");
+    await h.click(".dos-step.prev");
+    assert.equal(await h.h1(), "VI · Execution");
+    // The keyboard: Enter on a chapter in the rail opens it and leaves the focus there.
+    await h.eval("document.querySelector('.rail-ch[data-ch=\"protocol\"]').focus(); true");
+    await h.key("Enter");
+    assert.deepEqual([await h.h1(), await h.eval("document.activeElement.dataset.ch")], ["II · Protocol", "protocol"]);
+    await h.key("Tab");
+    assert.equal(await h.eval("document.activeElement.dataset.ch"), "diagnostics", "Tab goes on down the chapters");
+    // Back to the catalogue from the dossier's own crumb.
+    await h.click(".dos-back");
+    assert.deepEqual(await h.eval("[st.view, document.querySelectorAll('.rail-ch').length]"), ["catalogue", 0]);
+  });
+});
+
+test("every figure of the conclusion opens exactly its own conversations in the evidence chapter", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    await h.open(PILOT);
+    const n = await h.eval("document.querySelectorAll('#dos-conclusion .dc-go').length");
+    assert.ok(n >= 5, n + " links");
+    for (let i = 0; i < n; i++) {
+      const row = await h.call(k => { const tr = document.querySelectorAll("#dos-conclusion .dc-go")[k].closest("tr");
+        return { label: tr.querySelector("th").textContent, n: Number(tr.querySelector("td.num").textContent.replace(/[^\d]/gu, "")) }; }, i);
+      await h.call(k => { document.querySelectorAll("#dos-conclusion .dc-go")[k].click(); return true; }, i);
+      await sleep(150);
+      assert.equal(await h.h1(), "IV · Evidence", row.label);
+      assert.ok(await h.eval("Math.abs(document.getElementById('runs').getBoundingClientRect().top - document.getElementById('bar').offsetHeight) <= 2 || window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 1"),
+        "the narrowed list comes to the top of the window");
+      assert.equal(await h.eval("document.activeElement.id"), "runs", "and takes the focus");
+      const ev = await h.evidence();
+      assert.equal(ev.count, row.n, `${row.label}: ${row.n} in the conclusion, ${ev.count} listed`);
+      assert.deepEqual(ev.batches, ["synthetic-pilot-02"], "only this batch's conversations");
+      await h.eval("goChapter('conclusion'); true");
+    }
+    // A conversation opened from the evidence chapter is this batch's, and its address names the dossier.
+    await h.eval("document.querySelector('.rail-ch[data-ch=\"evidence\"]').click(); true");
+    await h.click("table.runs tbody tr");
+    assert.equal(await h.eval("document.getElementById('drawer').hidden"), false);
+    assert.match(await h.eval("location.hash"), /^#dossier\?d=premium%2Fsynthetic-pilot-02&ch=evidence&.*\brun=run-/u);
+    assert.equal(await h.eval("st.dataset.runs.find(r => r.runId === openRunId).batchId"), "synthetic-pilot-02");
+  });
+});
+
+test("no cross-talk: each dossier keeps its own filters, list search and judge configuration, and the views keep theirs", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    // The views first: a language and a judge configuration of their own.
+    await h.eval("setView('runs'); st.f.lang = 'en'; render(); true");
+    const globalF = await h.eval("JSON.stringify(st.f)");
+    await h.open(PILOT, "evidence");
+    const pilotF = await h.eval("JSON.parse(JSON.stringify(st.f))");
+    assert.equal(pilotF.batch, "synthetic-pilot-02");
+    assert.equal(pilotF.lang, "all", "the views' language does not narrow a dossier");
+    assert.equal(pilotF.version, await h.eval("DOS.batchJudgeVersions(st.dataset.runs.filter(r => r.batchId === 'synthetic-pilot-02'))[0]"),
+      "the batch's own first judge configuration");
+    await h.click("#run-search");
+    await h.type("reason:leak");
+    await h.until("st.runFilter.q === 'reason:leak' && !!document.querySelector('#runs-title')", "the search");
+    await sleep(400);
+    const pilotList = await h.evidence();
+    assert.ok(pilotList.count > 0 && pilotList.count < 64, "the search narrows the list: " + pilotList.count);
+    assert.deepEqual(pilotList.batches, ["synthetic-pilot-02"]);
+
+    // Another dossier: fresh filters, an empty search, only its own conversations.
+    const other = await h.eval("catalogueNow().entries.find(e => e.system === 'premium' && e.has.records && e.batchId !== 'synthetic-pilot-02' && e.purpose.cls !== 'calibration').id");
+    await h.open(other, "evidence");
+    assert.equal(await h.eval("st.runFilter.q"), "");
+    const otherList = await h.evidence();
+    assert.deepEqual(otherList.batches, [other.slice("premium/".length)]);
+
+    // Back in the first: its search is still there; back in the views: theirs are untouched.
+    await h.open(PILOT, "evidence");
+    assert.equal(await h.eval("st.runFilter.q"), "reason:leak");
+    assert.deepEqual(await h.evidence(), pilotList);
+    await h.eval("setView('runs'); true");
+    assert.equal(await h.eval("JSON.stringify(st.f)"), globalF);
+    assert.equal(await h.eval("st.runFilter.q"), "", "the dossier's search did not leak into the views");
+    // The dossier's judge configuration picker changes the dossier only.
+    await h.open(PILOT);
+    const versions = await h.eval("DOS.batchJudgeVersions(st.dataset.runs.filter(r => r.batchId === 'synthetic-pilot-02'))");
+    if (versions.length > 1) {
+      await h.pick(".dos-judges select", versions[1]);
+      assert.equal(await h.eval("st.f.version"), versions[1]);
+      await h.eval("setView('runs'); true");
+      assert.equal(await h.eval("JSON.stringify(st.f)"), globalF);
+    }
+  });
+});
+
+test("missing data, unknown eligibility, plan-only and stopped evaluations are said as they are", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    // Only a plan and a progress file: nothing to conclude, no conversation to show, the state as the progress file has it.
+    await h.eval("openDossier('premium/synthetic-workbench'); true");
+    assert.ok(await h.eval("!!document.querySelector('#dos-conclusion .dc-undecidable')"), "undecidable, said");
+    assert.deepEqual(await h.eval("[...document.querySelectorAll('.rail-ch.empty')].map(b => b.dataset.ch)"), ["conclusion", "diagnostics", "evidence", "reliability", "export"]);
+    const dims = await h.eval("[...document.querySelectorAll('.dos-dim')].map(d => d.textContent)");
+    assert.equal(dims.length, 4, "four dimensions, each its own");
+    assert.match(dims[2], /stopped/iu);
+    assert.match(dims[2], /progress file/iu);
+    assert.match(dims[3], /Synthetic/u);
+    await h.click(railCh("evidence"));
+    assert.equal(await h.eval("document.querySelector('table.runs')"), null, "no conversation list made up");
+    assert.ok(await h.eval("!!document.querySelector('#plates .empty-plate, #plates .empty-note')"), "the empty chapter says what is missing");
+    // A stopped batch: the stop is shown in the header, outside any fold.
+    const stopped = await h.eval("catalogueNow().entries.find(e => e.system === 'premium' && e.status.stopped && e.has.batchFile).id");
+    await h.open(stopped);
+    assert.ok(await h.eval("!!document.querySelector('.dos-dim .dv.stopped') && !document.querySelector('.dos-dim .dv.stopped').closest('details')"));
+  });
+  // A researcher's own folder: eligibility is no longer "synthetic sample"; it is unknown (the protocol decides) or, for a
+  // diagnostic batch, excluded, and never "eligible" because a run finished.
+  await withPage({}, async h => {
+    await h.folder();
+    const elig = await h.eval("Object.fromEntries(catalogueNow().entries.map(e => [e.id, e.eligibility.value]))");
+    assert.ok(Object.values(elig).every(v => v === "unknown" || v === "excluded"), JSON.stringify(elig));
+    assert.ok(Object.values(elig).includes("excluded") && Object.values(elig).includes("unknown"));
+    await h.open(PILOT);
+    const dim = await h.eval("document.querySelectorAll('.dos-dim')[3].textContent");
+    assert.match(dim, /Not set, per protocol/u);
+    assert.match(await h.eval("document.querySelectorAll('.dos-dim')[2].textContent"), /complete/iu, "complete is a state, not a pass");
+    assert.ok(await h.eval("!!document.querySelector('.dos-limits .lim-warn')"), "an unknown eligibility is a visible limit");
+  });
+});
+
+test("each system keeps its unit; nothing is added up across systems", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    await h.eval("setView('catalogue'); true");
+    const units = await h.eval(`[...document.querySelectorAll('.cat-row')].map(r => [catEntry(r.dataset.id).system, r.querySelector('.cat-n').textContent])`);
+    const word = { premium: /conversation/u, "tutor-eval": /case run/u, "tutor-health": /dimension/u, "p1-audit": /judge position/u };
+    for (const [system, text] of units) assert.match(text, word[system], system + ": " + text);
+    assert.equal(await h.eval("document.querySelector('.cat-table tfoot')"), null, "no total row");
+    // A Health dossier: its own unit and coverage, no pass rate; its TutorEval result is a link, not a merged figure.
+    const health = await h.eval("catalogueNow().entries.find(e => e.system === 'tutor-health' && e.relations.length).id");
+    await h.open(health);
+    const text = await h.eval("document.getElementById('plates').textContent");
+    assert.doesNotMatch(text, /pass rate/iu);
+    assert.match(text, /dimension/iu);
+    const source = await h.eval("catEntry(st.dossier.id).relations.find(r => r.kind === 'source').targets[0]");
+    await h.click(".dos-rel .link-btn");
+    assert.equal(await h.eval("st.dossier.id"), source, "the related file's own dossier");
+    assert.match(await h.eval("document.getElementById('plates').textContent"), /case run/iu);
+  });
+});
+
+test("links to a dossier wait for their data, the back button works, each chapter keeps its place", async () => {
+  const url = PAGE + "#dossier?d=" + encodeURIComponent("premium/synthetic-calibration-16") + "&ch=evidence";
+  await withPage({ url, height: 800 }, async h => {
+    assert.equal(await h.eval("!!st.pendingHash"), true, "the link waits");
+    await h.sample();
+    assert.deepEqual(await h.eval("[st.view, st.dossier.id, st.dossier.ch]"), ["dossier", "premium/synthetic-calibration-16", "evidence"]);
+    assert.deepEqual((await h.evidence()).batches, ["synthetic-calibration-16"]);
+    // Each chapter keeps its scroll position while what it shows stays the same.
+    const y = await h.eval("window.scrollTo(0, 600); window.scrollY");
+    assert.ok(y > 0);
+    await sleep(150);
+    await h.click(railCh("protocol"));
+    assert.equal(await h.eval("window.scrollY"), 0, "another chapter starts at its top");
+    await h.click(railCh("evidence"));
+    assert.equal(await h.eval("window.scrollY"), y, "back where it was");
+    // The address is history: Back goes to the place before.
+    await h.eval("location.hash = '#catalogue'; true");
+    await sleep(300);
+    assert.equal(await h.eval("st.view"), "catalogue");
+    await h.eval("history.back(); true");
+    await sleep(400);
+    assert.deepEqual(await h.eval("[st.view, st.dossier.id, st.dossier.ch]"), ["dossier", "premium/synthetic-calibration-16", "evidence"]);
+    // A dossier the open data does not have: the catalogue, not an empty page.
+    await h.eval("location.hash = '#dossier?d=premium%2Fno-such-batch'; true");
+    await sleep(300);
+    assert.equal(await h.eval("st.view"), "catalogue");
+  });
+});
+
+test("the section rail follows a chapter's plates, and opening a dossier and its chapters moves nothing", async () => {
+  await withPage({ probe: true }, async h => {
+    await h.click("#load-sample");
+    await h.until("!!st.dataset && st.source.kind === 'sample'", "the sample");
+    await h.click('.rail-item[data-view="catalogue"]');
+    await h.click(rowOpen(PILOT));
+    await sleep(300);
+    for (const ch of CHAPTERS) { await h.click(railCh(ch)); await sleep(150); }
+    await h.click(railCh("conclusion"));
+    await sleep(300);
+    const total = await h.eval("globalThis.__shifts.reduce((a, b) => a + b, 0)");
+    assert.ok(total < 0.05, "shifted " + total);
+    const sec = await h.eval("[document.getElementById('secnav').hidden, SEC.list.map(x => x.no.split(' ').pop())]");
+    assert.equal(sec[0], false, "the section rail is shown on a long chapter");
+    assert.deepEqual(sec[1], ["I.1", "I.2"], "one dash per plate, numbered by chapter");
+    assert.match(await h.eval("location.hash"), /^#dossier\?d=premium%2Fsynthetic-pilot-02$/u, "the section rail leaves the address alone");
+  });
+});
+
+test("no width from 320 to 3840 px scrolls sideways; the catalogue keeps its columns from 960 px up", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    const found = [];
+    for (const [width, height] of [[3840, 2160], [2560, 1440], [1920, 1080], [1440, 900], [1280, 720], [1024, 768], [960, 1080], [768, 1024], [390, 844], [320, 640]]) {
+      await h.page.viewport(width, height);
+      await sleep(200);
+      for (const lang of ["en", "zh"]) {
+        await h.lang(lang);
+        await h.eval("setView('catalogue'); relayout(); true");
+        const cat = await h.eval("[document.documentElement.scrollWidth - document.documentElement.clientWidth, (w => w.scrollWidth - w.clientWidth)(document.querySelector('.cat-wrap'))]");
+        if (cat[0] > 0) found.push(`catalogue ${lang} ${width}px: ${cat[0]}px`);
+        if (width >= 960 && cat[1] > 0) found.push(`catalogue table ${lang} ${width}px scrolls ${cat[1]}px`);
+        for (const id of [PILOT, "premium/synthetic-workbench"]) for (const ch of CHAPTERS) {
+          const over = await h.call((i, c) => { openDossier(i, c); relayout(); return document.documentElement.scrollWidth - document.documentElement.clientWidth; }, id, ch);
+          if (over > 0) found.push(`${id} ${ch} ${lang} ${width}px: ${over}px`);
+        }
+      }
+    }
+    assert.deepEqual(found, []);
+  });
+});
+
+test("both languages: no word missing, no hover repeating what is visible, no heading repeating the chapter's name", async () => {
+  for (const lang of ["zh", "en"]) {
+    await withPage({ lang }, async h => {
+      await h.sample();
+      // Every word the catalogue and the dossier use is there in both languages.
+      await h.eval("globalThis.WORD_RE = /^(cat|dos|dc|dp|dr|de|dx|di|ch_|sys_|purpKey_|mode_|elig_|eligRule_|unitN_|unitOne_|from_|dimTip_|rel_|lim|railGroup_research|viewCatalogue|findDossier)/u; true");
+      const missing = await h.eval(`(() => { const re = WORD_RE;
+        return [...Object.keys(T.en).filter(k => re.test(k) && !(k in T.zh)), ...Object.keys(T.zh).filter(k => re.test(k) && !(k in T.en))]; })()`);
+      assert.deepEqual(missing, []);
+      const audit = () => h.eval(`(() => {
+        const sq = s => (s || "").replace(/\\s+/g, " ").trim().toLowerCase();
+        const seen = n => { let out = ""; const walk = x => { if (x.nodeType === 3) { out += x.textContent + " "; return; } if (x.nodeType !== 1) return;
+          const cs = getComputedStyle(x), r = x.getBoundingClientRect(); if (cs.display === "none" || cs.visibility === "hidden" || x.classList.contains("sr-only") || (cs.position === "absolute" && r.width <= 1 && r.height <= 1)) return;
+          x.childNodes.forEach(walk); }; walk(n); return sq(out); };
+        const bad = [], where = st.view + (st.dossier && st.view === "dossier" ? " " + st.dossier.id + " " + st.dossier.ch : "");
+        for (const n of document.querySelectorAll("[data-tip], [title]")) {
+          if (!n.getClientRects().length || n.closest("[hidden]")) continue;
+          const cut = [n, ...n.querySelectorAll("*")].some(x => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflow !== "visible");
+          for (const a of ["data-tip", "title"]) { const tip = sq(n.getAttribute(a)); if (tip && !cut && seen(n).includes(tip)) bad.push(where + ": " + a + " " + tip); }
+        }
+        const h1 = sq(document.getElementById("view-title").textContent);
+        for (const x of document.querySelectorAll("#main h2, #main h3")) if (x.getClientRects().length && !x.closest(".sr-only") && seen(x).replace(/\\s*[\\d,]+$/u, "") === h1) bad.push(where + ": heading " + h1);
+        // A word key of the catalogue or the dossier shown as it is means a missing word. (The runner's own codes, shown
+        // raw on purpose by the plates the chapters reuse, are not words.)
+        const keys = new Set(Object.keys(T.en).filter(k => WORD_RE.test(k)));
+        const walker = document.createTreeWalker(document.getElementById("main"), NodeFilter.SHOW_TEXT);
+        for (let x = walker.nextNode(); x; x = walker.nextNode()) { const s = x.textContent.trim(); if (s && keys.has(s) && x.parentElement.getClientRects().length) bad.push(where + ": key " + s); }
+        return bad; })()`);
+      const bad = [];
+      await h.eval("setView('catalogue'); true");
+      bad.push(...await audit());
+      const ids = await h.call(pilot => { const es = catalogueNow().entries, f = p => { const e = es.find(p); return e ? e.id : null; };
+        return [pilot, f(e => e.purpose.kind === "calibration"), f(e => e.purpose.kind === "calibration-probe"), "premium/synthetic-workbench",
+          f(e => e.system === "tutor-eval"), f(e => e.system === "tutor-health"), f(e => e.system === "p1-audit")].filter(Boolean); }, PILOT);
+      assert.equal(ids.length, 7);
+      for (const id of ids) for (const ch of CHAPTERS) {
+        await h.open(id, ch);
+        await sleep(60);
+        bad.push(...await audit());
+      }
+      assert.deepEqual(bad, [], lang);
+    });
+  }
+});
+
+test("a catalogue of 3,000 batches renders, finds and opens quickly", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    const r = await h.eval(`(() => {
+      const s = globalThis.PREMIUM_SAMPLE, base = s.batches.find(b => b.batchId === "synthetic-pilot-02");
+      const batches = Array.from({ length: 3000 }, (_, i) => ({ ...JSON.parse(JSON.stringify(base)), batchId: "stress-" + String(i).padStart(5, "0"),
+        createdAt: new Date(Date.UTC(2026, 0, 1) + i * 60000).toISOString(), priorBatchIds: undefined, calibrationSeries: undefined }));
+      st.dataset = M.buildDataset({ records: s.records, batches: [...s.batches, ...batches], reports: s.reports, expectations: s.expectations, reviews: s.reviews, gates: s.gates, probeSets: s.probes });
+      let t0 = performance.now();
+      setView("catalogue");
+      const first = performance.now() - t0;
+      const rows = document.querySelectorAll(".cat-row").length;
+      const q = document.getElementById("cat-q");
+      t0 = performance.now();
+      q.value = "stress-01234"; q.dispatchEvent(new Event("input"));
+      const find = performance.now() - t0;
+      const hits = [...document.querySelectorAll(".cat-row")].map(r => r.dataset.id);
+      t0 = performance.now();
+      openDossier("premium/stress-01234");
+      const open = performance.now() - t0;
+      return { first, rows, find, hits, open, entries: catalogueNow().entries.length };
+    })()`);
+    assert.equal(r.entries, 3000 + await h.eval("PREMIUM_SAMPLE.batches.length") + await h.eval("catalogueNow().entries.filter(e => !e.id.startsWith('premium/')).length") +
+      await h.eval("catalogueNow().entries.filter(e => e.id.startsWith('premium/') && !e.id.startsWith('premium/stress-') && !PREMIUM_SAMPLE.batches.some(b => 'premium/' + b.batchId === e.id)).length"));
+    assert.equal(r.rows, 100, "the list draws its first hundred, with a way to more");
+    assert.deepEqual(r.hits, ["premium/stress-01234"]);
+    assert.ok(r.first < 3000 && r.find < 1000 && r.open < 3000, JSON.stringify(r));
+    assert.equal(await h.h1(), "I · Conclusion");
+  });
+});
+
+// GPT's targeted review of B-2 (R01–R03): hand-made boundary files, cloned in the page from the synthetic sample's
+// pilot batch and read the way a picked folder is. batch-1 / batch-10 and run r-1 / r-12 are chosen so that matching
+// by text would join them; one card version is used by two batches with two contents; one file cannot be read at all.
+test("R01–R03: unknown purpose, where a reading problem belongs, and what is not a calibration dependency", async () => {
+  await withPage({}, async h => {
+    await h.page.evaluate("loadSampleScripts().then(() => true)");
+    await h.call(() => {
+      const S = globalThis.PREMIUM_SAMPLE, W = globalThis.OBSERVATORY_WORKBENCH_SAMPLE;
+      const copy = v => JSON.parse(JSON.stringify(v));
+      const base = S.batches.find(b => b.batchId === "synthetic-pilot-01");
+      const src = S.records.filter(r => r.batchId === "synthetic-pilot-01");
+      const batch = (batchId, over) => Object.assign(copy(base), { batchId }, over);
+      const rec = (i, batchId, runId, over) => Object.assign(copy(src[i]), { batchId, runId }, over);
+      const noKind = batch("fx-nokind");
+      delete noKind.kind;
+      const r1 = rec(0, "fx-pilot-1", "fx-r-1"), r2 = rec(1, "fx-pilot-1", "fx-r-2");
+      const other = Object.assign(copy(r1.card), { contentHash: "sha256:" + "f".repeat(64), hash: "sha256:" + "f".repeat(64) });
+      const r12 = rec(2, "fx-pilot-3", "fx-r-12", { card: other }), r12b = Object.assign(copy(r12), { createdAt: "2026-12-01T00:00:01.000Z" });
+      const conflict = rec(3, "fx-conflict", "fx-c-1", { batchKind: "calibration" });
+      const progress = W.progress[0].text.replaceAll("synthetic-workbench", "fx-progress-only");
+      const file = (path, text) => { const f = new File([text], path.split("/").pop()); Object.defineProperty(f, "fullPath", { value: path }); return f; };
+      const files = [
+        ...[r1, r2].map(r => file("runs/records/" + r.runId + ".json", JSON.stringify(r))),
+        file("runs/records/fx-r-12.json", JSON.stringify(r12)), file("runs/records/fx-r-12-copy.json", JSON.stringify(r12b)),
+        file("runs/records/fx-c-1.json", JSON.stringify(conflict)), file("runs/records/broken.json", "{ not json"),
+        ...[batch("fx-pilot-1", { calibrationSeries: "fx-series", priorBatchIds: ["fx-pilot-3"] }), batch("fx-pilot-3", { calibrationSeries: "fx-series" }),
+          batch("fx-pilot-10"), noKind, batch("fx-mystery", { kind: "mystery-kind" }), batch("fx-conflict", { kind: "evaluation" })]
+          .map(b => file("runs/batches/" + b.batchId + ".json", JSON.stringify(b))),
+        file("runs/progress/fx-progress-only.jsonl", progress),
+      ];
+      loadFiles(files, "runs");
+      return true;
+    });
+    await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading && !!catEntry('premium/fx-progress-only')", "the boundary folder");
+    await h.lang("en");
+    await h.click('.rail-item[data-view="catalogue"]');
+    const purpose = id => h.call(i => { const n = document.querySelector(`.cat-row[data-id="${CSS.escape(i)}"] .cat-purp`); return n ? n.textContent : null; }, id);
+    // R01: nothing the files leave unsaid, or say in a way no reader knows, reads as a tutor evaluation.
+    for (const id of ["premium/fx-progress-only", "premium/fx-nokind", "premium/fx-mystery", "premium/fx-conflict"]) {
+      const text = await purpose(id);
+      assert.ok(text && !/Tutor evaluation/u.test(text), id + ": " + text);
+    }
+    assert.match(await purpose("premium/fx-mystery"), /mystery-kind/u, "the unrecognised kind is shown as written");
+    assert.match(await purpose("premium/fx-pilot-1"), /Tutor evaluation/u, "a stated evaluation still is one");
+    const row = (id, ch, key) => h.call((i, c, k) => {
+      openDossier(i, c);
+      const r = [...document.querySelectorAll("#dossier tr")].find(tr => tr.querySelector("th") && tr.querySelector("th").textContent === t(k));
+      return r ? { cls: r.className, state: r.querySelector(".dr-state").textContent, what: r.querySelector(".dr-what").textContent } : null;
+    }, id, ch, key);
+    const limits = id => h.call(i => { openDossier(i); return [...document.querySelectorAll(".dos-limits li")].map(li => li.className + " " + li.textContent); }, id);
+    assert.ok((await limits("premium/fx-nokind")).some(x => /lim-warn/u.test(x) && /purpose/iu.test(x)), "an unknown purpose is a limit in the dossier's head");
+    // R02: fx-pilot-1 is not fx-pilot-10, fx-r-1 is not fx-r-12; the card version it shares is its problem too. The
+    // row says each problem in the page's words for its code.
+    const [absent, duplicate, cardConflict] = await h.call(ks => ks.map(k => code(k)), ["batch_records_absent", "duplicate_run_differs", "card_hash_conflict"]);
+    const one = await row("premium/fx-pilot-1", "reliability", "drWarnings");
+    assert.ok(one, "the reading problems row");
+    assert.ok(!one.what.includes(absent), "fx-pilot-10's missing records are not fx-pilot-1's: " + one.what);
+    assert.ok(!one.what.includes(duplicate), "fx-r-12's two copies are not fx-pilot-1's: " + one.what);
+    assert.ok(one.what.includes(cardConflict), "the card version two batches share is named in both: " + one.what);
+    assert.match(one.what, /\b1\b/u, "the file no reader could place is counted");
+    assert.match(one.cls, /dr-issue/u);
+    const three = await row("premium/fx-pilot-3", "reliability", "drWarnings");
+    assert.ok(three.what.includes(duplicate) && three.what.includes(cardConflict), three.what);
+    assert.ok((await row("premium/fx-pilot-10", "reliability", "drWarnings")).what.includes(absent), "fx-pilot-10 keeps its own");
+    // A dossier with no problem of its own still cannot say "none" while a file could not be placed.
+    const only = await row("premium/fx-progress-only", "reliability", "drWarnings");
+    assert.match(only.cls, /dr-unknown/u, JSON.stringify(only));
+    assert.doesNotMatch(only.state + " " + only.what, /^(made|none)\b|\bnone$/u);
+    assert.ok((await limits("premium/fx-progress-only")).some(x => /could not be/iu.test(x)), "said in the head too");
+    // R03: the same calibration series and a prior batch are not a calibration this evaluation depends on.
+    const cal = await row("premium/fx-pilot-1", "reliability", "drCalib");
+    assert.match(cal.cls, /dr-unset/u, JSON.stringify(cal));
+    assert.doesNotMatch(cal.state, /linked/iu);
+    assert.match(cal.what, /fx-series/u, "the relations are still named, as not a dependency");
+  });
+});

@@ -245,7 +245,7 @@
       item.path = path || null;
       return { item };
     } catch (e) {
-      if (e instanceof Invalid) return { error: { code: "instrument_invalid", detail: (path || "?") + ": " + kind + " · " + e.message } };
+      if (e instanceof Invalid) return { error: { code: "instrument_invalid", detail: (path || "?") + ": " + kind + " · " + e.message, ...(path ? { about: { paths: [path] } } : {}) } };
       throw e;
     }
   }
@@ -265,7 +265,7 @@
       const match = same.find(e => e.dataset.id === h.dataset.id && e.dataset.version === h.dataset.version &&
         (h.scoringIdentity === null || e.scoringIdentity === null || e.scoringIdentity === h.scoringIdentity));
       if (match) { h.evaluation = match; used.add(match); }
-      else if (same.length) warnings.push({ code: "instrument_pair_mismatch", detail: h.path + " ↔ " + same.map(e => e.path).join(", ") });
+      else if (same.length) warnings.push({ code: "instrument_pair_mismatch", detail: h.path + " ↔ " + same.map(e => e.path).join(", "), about: { paths: [h.path, ...same.map(e => e.path)] } });
     }
     const order = [];
     const healthOrder = [...health].sort((a, b) => byTime(a.evaluation || {}, b.evaluation || {}) || String(a.path).localeCompare(String(b.path)));

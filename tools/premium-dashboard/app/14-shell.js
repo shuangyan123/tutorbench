@@ -1,25 +1,29 @@
-// Observatory, part 14 of 15: The frame around the views (OBS-002 B-1, refined in B-1R): the rail of views in groups,
+// Observatory, part 14 of 17: The frame around the views (OBS-002 B-1, refined in B-1R): the rail of views in groups,
 // the page bar with the view's name and the data that is open, the drawer that holds the rail on phones, back to the
 // top, where each view was scrolled to, the page's own contents at the right edge, and Settings with the environment
 // the page runs in. render() (app/02-core.js) draws the view, then calls renderShell with the scroll position read
 // before anything on the page changed.
-// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/17 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, M, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, clear, code, el, filterSummary, fmtInt, folderLine, langName, railMode, relayout, setView, st,
-  svg, t, wbCopy, workbenchAvailable */
-/* exported closeNav, envIssues, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset */
+/* global $, DEMO, DOS, M, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
+  folderLine, goChapter, langName, railMode, relayout, setView, st, svg, t, wbCopy, workbenchAvailable */
+/* exported announce, closeNav, envIssues, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset */
 
 // ---------- the rail ----------
 // The views, grouped by what a person is doing: running an evaluation, reading its results, checking the instruments
 // behind them, and other evaluation systems read as they are. Only the views the open data has are listed, and nothing
 // that is not built yet. With nothing open, the ways in (and the workbench, when the helper serves the page).
-const RAIL_GROUPS = [["run", ["workbench", "checks", "quota"]], ["results", ["overview", "compare", "runs"]], ["reliability", ["calibration", "probes"]],
+// The evaluations come first (OBS-002 B-2): the catalogue, and under it the chapters of the dossier that is open. The
+// views after it read the whole folder, as before.
+const RAIL_GROUPS = [["research", ["catalogue"]], ["run", ["workbench", "checks", "quota"]], ["results", ["overview", "compare", "runs"]], ["reliability", ["calibration", "probes"]],
   ["other", ["instruments"]]];
-const VIEW_WORD = { start: "viewStart", workbench: "viewWorkbench", checks: "viewChecks", quota: "viewQuota", overview: "viewOverview", compare: "viewCompare",
+const VIEW_WORD = { start: "viewStart", catalogue: "viewCatalogue", workbench: "viewWorkbench", checks: "viewChecks", quota: "viewQuota", overview: "viewOverview", compare: "viewCompare",
   runs: "viewRuns", calibration: "viewCalibration", probes: "viewProbes", instruments: "viewInstruments" };
 // One mark per view, drawn from the plates' own marks, in one thin stroke.
 const RAIL_MARKS = {
+  // the catalogue: a card index, one card drawn
+  catalogue: [["path", { d: "M3 7.5h14v9H3z" }], ["path", { d: "M5 4.5h10M6.5 2.5h7M3 11h14" }], ["path", { d: "M8.5 13.5h3" }]],
   // the ways in: a contents page
   start: [["path", { d: "M3.5 5.5h1M7 5.5h9.5M3.5 10h1M7 10h9.5M3.5 14.5h1M7 14.5h6.5" }]],
   // a run under way: its track, done up to the marker
@@ -52,34 +56,63 @@ const shellView = () => (st.dataset || st.view === "workbench" || (DEMO && st.sa
 function railGroups() {
   const d = st.dataset;
   if (!d) return DEMO && st.sampleLoading === true ? [] : [[null, ["start", ...(workbenchAvailable() ? ["workbench"] : [])]]];
-  const has = { workbench: workbenchAvailable(), checks: true, quota: !DEMO, overview: true, compare: true, runs: true,
+  const has = { catalogue: true, workbench: workbenchAvailable(), checks: true, quota: !DEMO, overview: true, compare: true, runs: true,
     calibration: M.calibrationBatches(d).length > 0, probes: M.probeBatches(d).length > 0, instruments: !!st.inst && st.inst.order.length > 0 };
   return RAIL_GROUPS.map(([g, list]) => [g, list.filter(v => has[v])]).filter(([, list]) => list.length);
 }
 // Built again only when the list of views changes, so the button in focus stays the same button.
 let railKey = null;
 function renderRail(vs) {
-  const list = $("rail-list"), groups = railGroups(), key = JSON.stringify(groups);
+  const list = $("rail-list"), groups = railGroups(), open = st.dataset && st.view === "dossier" ? dossierEntry() : null;
+  const key = JSON.stringify([groups, open ? open.id : null]);
   if (key !== railKey) {
     railKey = key;
     clear(list);
     for (const [g, views] of groups) {
       const box = el("div", { class: "rail-group", role: g ? "group" : null, "aria-labelledby": g ? "rail-g-" + g : null });
       if (g) box.append(el("p", { class: "rail-group-name", id: "rail-g-" + g }));
-      for (const v of views) box.append(el("button", { type: "button", class: "rail-item", "data-view": v, onclick: () => railGo(v) },
-        railMark(v), el("span", { class: "label" }), el("span", { class: "n" })));
+      for (const v of views) {
+        box.append(el("button", { type: "button", class: "rail-item", "data-view": v, onclick: () => railGo(v) },
+          railMark(v), el("span", { class: "label" }), el("span", { class: "n" })));
+        if (v === "catalogue" && open) box.append(railChapters(open));
+      }
       list.append(box);
     }
   }
-  const current = shellView(), counts = { runs: vs ? vs.length : null, instruments: st.inst && st.inst.order.length ? st.inst.order.length : null };
+  const current = shellView(), counts = { runs: vs && st.view !== "dossier" ? vs.length : null, instruments: st.inst && st.inst.order.length ? st.inst.order.length : null,
+    catalogue: st.dataset ? catalogueNow().entries.length : null };
   for (const g of list.querySelectorAll(".rail-group-name")) g.textContent = t("railGroup_" + g.id.slice("rail-g-".length));
   for (const b of list.querySelectorAll(".rail-item")) {
     const v = b.getAttribute("data-view");
     if (v === current) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    b.classList.toggle("rail-parent", v === "catalogue" && current === "dossier");
     b.querySelector(".label").textContent = t(VIEW_WORD[v]);
     b.querySelector(".n").textContent = st.dataset && counts[v] != null ? railCount(counts[v]) : "";
   }
+  for (const b of list.querySelectorAll(".rail-ch")) {
+    const ch = b.getAttribute("data-ch");
+    if (st.dossier && ch === st.dossier.ch) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    b.querySelector(".label").textContent = t("ch_" + ch);
+  }
+  const sub = list.querySelector(".rail-sub");
+  if (sub && open) { sub.setAttribute("aria-label", t("dosChapters", { e: open.title })); sub.querySelector(".rail-sub-name").textContent = open.title; }
   railTips();
+}
+// The open dossier's seven chapters, under Evaluations: a second level, set in, numbered, smaller than the views. A
+// chapter with nothing in the loaded files for it is listed all the same (it says what is missing), in fainter ink.
+function railChapters(e) {
+  const support = DOS.chapterSupport(e);
+  return el("div", { class: "rail-sub", role: "group" },
+    el("p", { class: "rail-sub-name mono", "aria-hidden": "true" }),
+    ...support.map(({ ch, no, level }) => el("button", { type: "button", class: "rail-ch" + (level === "none" ? " empty" : ""), "data-ch": ch, onclick: () => railChapter(ch) },
+      el("span", { class: "no", text: no }), el("span", { class: "label" }))));
+}
+function railChapter(ch) {
+  const drawer = navIsOpen();
+  if (drawer) closeNav(true);
+  if (st.dossier && ch === st.dossier.ch) { toTop(); return; }
+  goChapter(ch);
+  if (drawer) $("view-title").focus({ preventScroll: true });
 }
 // A count of five digits or more is written short (12K, 1.23万) so the 216 px rail keeps each name on one line; the
 // exact number is on the view itself.
@@ -91,9 +124,9 @@ function railCount(n) {
 // the names are on screen, so no hover repeats them.
 function railTips() {
   const folded = document.documentElement.getAttribute("data-rail") === "compact";
-  for (const b of document.querySelectorAll("#rail .rail-item, #rail .rail-tool")) {
-    const word = b.querySelector(".label, .word");
-    if (folded && word) b.setAttribute("data-tip", word.textContent); else b.removeAttribute("data-tip");
+  for (const b of document.querySelectorAll("#rail .rail-item, #rail .rail-tool, #rail .rail-ch")) {
+    const word = b.querySelector(".label, .word"), no = b.querySelector(".no");
+    if (folded && word) b.setAttribute("data-tip", (no ? no.textContent + " · " : "") + word.textContent); else b.removeAttribute("data-tip");
   }
 }
 // A view chosen in the rail. The open view again: back to its top.
@@ -127,6 +160,8 @@ const BASE_TITLE = document.title;
 // Filters that narrow every view, as words; the ones the loaded data starts with are left out.
 function activeFilters() {
   const d = st.dataset, f = st.f, out = [];
+  // A dossier's batch is its scope, not a filter; the catalogue has its own search.
+  if (st.view === "dossier" || st.view === "catalogue") return out;
   if (f.version && d.judgeVersions.length && f.version !== d.judgeVersions[0]) out.push(t("fVersion") + " " + f.version);
   if (f.batch !== "all") out.push(t("fBatch") + " " + f.batch);
   if (f.lang !== "all") out.push(langName(f.lang));
@@ -188,7 +223,7 @@ function goFilters() {
 // The line under the bar that says which filters the view reads, with the way to change them and to copy the link.
 function renderContext(show) {
   const box = clear($("context"));
-  box.hidden = !st.dataset || !!show.workbench;
+  box.hidden = !st.dataset || !!show.workbench || !!show.catalogue || st.view === "dossier";
   if (!box.hidden) box.append(filterSummary());
 }
 
@@ -203,28 +238,33 @@ try { window.history.scrollRestoration = "manual"; } catch { /* an old browser o
 function shellReset() { SHELL.reset = true; SHELL.loads += 1; }
 function scrollSig() {
   const rf = st.runFilter;
-  return JSON.stringify([SHELL.loads, st.lang, st.f, rf.state, rf.q, rf.disagree, rf.spot, rf.transport, rf.focus, st.limit, st.calib, st.probe, st.showFilters]);
+  return JSON.stringify([SHELL.loads, st.lang, st.f, rf.state, rf.q, rf.disagree, rf.spot, rf.transport, rf.focus, st.limit, st.calib, st.probe, st.showFilters,
+    st.view === "catalogue" ? st.cat : null]);
 }
 // Parts of a view redraw themselves without render() (the list's search, its tabs, "show more"): once the handlers have
 // run, the signature catches up, so the place kept for the view matches what it last showed.
 for (const type of ["click", "change", "keydown", "input"]) {
-  document.addEventListener(type, () => setTimeout(() => { if (SHELL.shown && SHELL.shown === shellView()) SHELL.sig = scrollSig(); }, 0));
+  document.addEventListener(type, () => setTimeout(() => { if (SHELL.shown && SHELL.shown === memoKey()) SHELL.sig = scrollSig(); }, 0));
 }
+// Where a place's scroll position is kept: per view, and per chapter of each dossier.
+const memoKey = () => dossierMemoKey() || shellView();
 const smooth = () => { try { return !window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 function renderShell(y) {
-  const view = shellView(), name = t(VIEW_WORD[view] || "title");
+  const view = shellView(), place = memoKey(), dos = view === "dossier" ? dossierEntry() : null;
+  // A dossier's page is its chapter; the dossier itself is named at the top of the chapter and in the tab's title.
+  const name = dos ? chapterName(st.dossier.ch) : t(VIEW_WORD[view] || "title");
   SHELL.restored = false;
   if (SHELL.reset) { SHELL.reset = false; SHELL.memo.clear(); window.scrollTo(0, 0); }
-  else if (SHELL.shown && view !== SHELL.shown) {
+  else if (SHELL.shown && place !== SHELL.shown) {
     SHELL.memo.set(SHELL.shown, { y, sig: SHELL.sig });
-    const kept = SHELL.memo.get(view), max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const kept = SHELL.memo.get(place), max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
     if (kept && kept.y > 0 && kept.sig === scrollSig()) { window.scrollTo(0, Math.min(kept.y, max)); SHELL.restored = true; }
     else window.scrollTo(0, 0);
   }
-  SHELL.shown = view;
+  SHELL.shown = place;
   SHELL.sig = scrollSig();
   $("view-title").textContent = name;
-  document.title = name + " · " + BASE_TITLE;
+  document.title = name + (dos ? " · " + dos.title : "") + " · " + BASE_TITLE;
   $("rail").setAttribute("aria-label", t("navLabel"));
   $("nav-close").setAttribute("aria-label", t("navClose"));
   renderStatus();

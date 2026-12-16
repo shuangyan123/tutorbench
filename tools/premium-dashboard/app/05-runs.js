@@ -1,5 +1,5 @@
-// Observatory, part 5 of 15: Local notes, the drawer's time line and the All conversations list with its search.
-// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 5 of 17: Local notes, the drawer's time line and the All conversations list with its search.
+// index.html loads app/00 to app/17 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, M, clear, code, colon, el, fmtInt, isSpot, kindOf, langShort, mark, openRun, openRunId, renderRail,
@@ -195,7 +195,7 @@ function marked(text, query) {
   return out;
 }
 // The words of the list's search, marked in the drawer's transcript while the list is on screen.
-const drawerQuery = () => (st.view === "runs" && st.runFilter.q ? M.parseQuery(st.runFilter.q) : null);
+const drawerQuery = () => ((st.view === "runs" || (st.view === "dossier" && st.dossier && st.dossier.ch === "evidence")) && st.runFilter.q ? M.parseQuery(st.runFilter.q) : null);
 const textBox = text => el("div", { class: "text" }, marked(text, drawerQuery()));
 function renderRunsOnly() { clear($("runs")); renderRuns(views()); }
 function renderRuns(vs) {

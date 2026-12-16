@@ -1,5 +1,5 @@
-// Observatory, part 8 of 15: The Probes view.
-// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 8 of 17: The Probes view.
+// index.html loads app/00 to app/17 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, M, afterReview, batchOption, calibLayers, ckLine, classStrip, clear, code, el, langName, openRun, pip,
@@ -19,7 +19,7 @@ function renderProbes() {
   if (!pv.probes.some(p => p.probeId === st.probeSel)) st.probeSel = pv.probes.length ? pv.probes[0].probeId : null;
   const box = $("probe");
   box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "probe-title", text: t("probesTitle") })),
-    list.length > 1 ? el("div", { class: "filters" }, select("probe-batch", t("probeBatch"), st.probe, list.map(b => [b.batchId, batchOption(b)]),
+    list.length > 1 && st.view !== "dossier" ? el("div", { class: "filters" }, select("probe-batch", t("probeBatch"), st.probe, list.map(b => [b.batchId, batchOption(b)]),
       v => { st.probe = v; st.probeSel = null; render(); })) : el("span", { class: "mono muted", text: st.probe })));
   box.append(classStrip(c.cls), calibLayers(c));
   renderProbeMatrix(box, pv);

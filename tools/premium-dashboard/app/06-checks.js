@@ -1,5 +1,5 @@
-// Observatory, part 6 of 15: Run checks (judge disagreement, agreement, batches, calls) and the review pack.
-// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 6 of 17: Run checks (judge disagreement, agreement, batches, calls) and the review pack.
+// index.html loads app/00 to app/17 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, M, allNotes, clsOf, code, covText, el, h3, hint, kappaText, latText, openRun, pct0, saveZip, shortHash,
@@ -9,6 +9,9 @@
 // ---------- Run checks ----------
 function renderOps(vs) {
   const box = $("ops");
+  // In a dossier this plate is the batch's execution: its own row and calls only. How the judges agreed is in the
+  // dossier's reliability chapter, so it is not drawn twice (OBS-002 B-2).
+  const dossier = st.view === "dossier";
   // The view's name is in the rail and the page bar: the heading stays for screen readers and the outline (OBS-002 B-1R).
   box.append(el("header", { class: "sec-head sr-only" }, el("div", { class: "title" }, el("h2", { id: "ops-title", text: t("opsTitle") }))));
   const sum = M.disagreementSummary(vs.filter(v => v.state !== "other_version"));
@@ -28,14 +31,14 @@ function renderOps(vs) {
         el("td", { class: "num" }, bar((sum.byJudge[j] || {}).minority || 0, maxMin)), el("td", { class: "num", text: (sum.byJudge[j] || {}).tie || 0 }),
         el("td", { class: "num" + (invalid[j] ? " stopped" : ""), text: invalid[j] || 0 })))))) : null,
     items.length ? el("p", { class: "small muted", text: t("topItems", { list: items.slice(0, 4).map(([k, n]) => code(k) + " " + n).join(" · ") }) }) : null);
-  const rows = st.dataset.batches.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const rows = st.dataset.batches.filter(b => !dossier || b.batchId === st.f.batch).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const runCost = vs.reduce((n, v) => n + (M.costs(v.record).run || 0), 0);
   const reCost = vs.reduce((n, v) => n + M.costs(v.record).rescoring.reduce((m, x) => m + (x.usd || 0), 0), 0);
   const right = el("div", { class: "block batches-block" }, el("h3", { text: t("batchesTitle") }),
     el("p", { class: "small muted", text: t("costLine", { cost: usd(runCost + reCost), re: usd(reCost) }) }),
     batchTable(rows));
-  box.append(el("div", { class: "cols" }, left), right);
-  box.append(judgeAgreementBlock(M.judgeAgreement(vs)));
+  if (dossier) box.append(right);
+  else { box.append(el("div", { class: "cols" }, left), right); box.append(judgeAgreementBlock(M.judgeAgreement(vs))); }
   // The calls of each batch in view: who answered, fingerprints, cache, transport errors and recoveries.
   const inView = rows.filter(b => st.f.batch === "all" || b.batchId === st.f.batch);
   if (inView.length) box.append(el("div", { class: "block calls-block" }, el("h3", { text: t("callsTitle") }),

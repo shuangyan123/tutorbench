@@ -1,13 +1,14 @@
-// Observatory, part 2 of 15: State, DOM helpers, folder loading, the main render and the address (links).
-// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 2 of 17: State, DOM helpers, folder loading, the main render and the address (links).
+// index.html loads app/00 to app/17 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global CODES, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare,
   renderInstruments, renderOps, renderProbes, renderQuota, renderQuotaAlert, renderRuns, renderSpread, renderTrend,
-  renderStart, renderValue, spotText, takeInstrument, tutorKeys, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset */
+  renderStart, renderValue, spotText, takeInstrument, tutorKeys, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
+  catApplyHash, catHash, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDossier, scopeReset, useScope */
 /* exported DEMO, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
-  when, whenShort, whoOf, whyText */
+  when, whenShort, whoOf, whyText, runParams, runParamsOut */
 
 const M = globalThis.PremiumDashboardModel;
 // Quick find and the import summary (locate.js).
@@ -26,7 +27,8 @@ const SAMPLE_FILES = DEMO ? DEMO_SAMPLE_FILES : [...DEMO_SAMPLE_FILES, "sample/q
 // Where the page's own files are: the folder above app/, taken from this script's address, so the sample loads the
 // same from a page served at another path (the website serves the Chinese copy under /zh-cn/ with the same files).
 const PAGE_BASE = (() => { try { return new URL("../", document.currentScript.src).href; } catch { return ""; } })();
-const VIEWS = ["workbench", "overview", "calibration", "probes", "compare", "runs", "checks", "instruments", "quota"];
+// catalogue and dossier: the evaluations in the open data, and one of them in seven chapters (OBS-002 B-2, app/15–16).
+const VIEWS = ["catalogue", "dossier", "workbench", "overview", "calibration", "probes", "compare", "runs", "checks", "instruments", "quota"];
 const st = {
   lang: detectLang(), dataset: null, source: null,
   f: { batch: "all", version: null, lang: "all", cards: "latest", tutor: "all", card: "all" },
@@ -49,6 +51,8 @@ const st = {
   sampleLoading: false,
   // A folder being read: its name and how many files were picked (null when none is).
   reading: null,
+  // The catalogue's search and filters (app/15-catalogue.js), and the open dossier with its chapter (app/16-dossier.js).
+  cat: null, dossier: null,
 };
 function initialView() {
   try { const h = M.decodeViewState(location.hash).view; if (VIEWS.includes(h)) return h; } catch { /* no hash */ }
@@ -125,7 +129,9 @@ function load(input, source) {
   st.source = source;
   // Scroll positions kept for the views belong to the data that was open: a new load starts every view at its top.
   shellReset();
+  scopeReset();
   resetNav();
+  st.cat = null;
   st.q = quotaView();
   // A folder that holds only quota files opens on the quota view.
   if (!st.dataset.runs.length && st.q && st.q.hasData && st.view === "overview") st.view = "quota";
@@ -461,6 +467,10 @@ function renderPage() {
   if (st.view === "instruments" && d && !(st.inst && st.inst.order.length)) st.view = "overview";
   if (st.view === "workbench" && !workbenchAvailable()) st.view = "overview";
   if (st.view === "quota" && DEMO) st.view = "overview";
+  // A dossier the open data does not have (another folder was opened) gives way to the catalogue.
+  if (st.view === "dossier" && d && !dossierEntry()) st.view = "catalogue";
+  // The dossier keeps its own filters and picks apart from the other views: swap them before anything reads them.
+  if (d) useScope();
   const cv = st.view === "calibration", pv = st.view === "probes";
   const vs = d ? views() : [];
   // Compare holds two comparisons: tutor setups, and calibration or probe batches. One that has nothing to compare
@@ -471,7 +481,10 @@ function renderPage() {
     compare: st.view === "compare" && (tutorCmp || !calibCmp), "calib-compare": st.view === "compare" && calibCmp, attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks", calib: cv,
     "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv,
     "quota-now": st.view === "quota", "quota-where": st.view === "quota", "quota-check": st.view === "quota", instruments: st.view === "instruments",
-    workbench: st.view === "workbench", start: !d && st.view !== "workbench" && st.sampleLoading !== true && !st.reading };
+    workbench: st.view === "workbench", start: !d && st.view !== "workbench" && st.sampleLoading !== true && !st.reading,
+    catalogue: st.view === "catalogue", dossier: false, "dossier-foot": false };
+  // A dossier's chapter shows its own plates and some of the views' plates, read for its batch alone.
+  if (st.view === "dossier") Object.assign(show, dossierShow());
   // With nothing loaded, only the workbench or the ways in can show.
   if (!d) for (const k of Object.keys(show)) if (k !== "workbench" && k !== "start") show[k] = false;
   for (const id of Object.keys(show)) { clear($(id)); $(id).hidden = !show[id]; }
@@ -484,24 +497,31 @@ function renderPage() {
   if (show.start) renderStart();
   if (!d) return;
   if (st.showFilters && !show.workbench) filters.append(renderFilters());
-  if (show.board) {
-    // Plates I and II compare each tutor's newest version in view; Plate III shows how the versions moved.
+  if (show.dossier) renderDossier(vs);
+  if (show.catalogue) renderCatalogue();
+  if (show.board || show.cards || show.value || show.trends || show.attention) {
+    // Plates I and II compare each tutor's newest version in view; Plate III shows how the versions moved. In a dossier
+    // the versions are the batch's own, so a newer version run in another batch never hides this batch's runs.
     const ev = vs.filter(isEval), keys = tutorKeys();
-    const versions = M.tutorVersions(d.runs.filter(r => !M.isCalibrationKind(r.batchKind)));
+    const versions = M.tutorVersions((st.view === "dossier" ? vs.map(v => v.record) : d.runs).filter(r => !M.isCalibrationKind(r.batchKind)));
     const latest = M.latestVersions(ev, versions);
     const now = ev.filter(v => { const l = latest.get(v.record.tutor.label); return !l || M.versionKey(v.record) === l.key; });
     const rows = tutorRows(now);
-    renderBoard(now, rows, !ev.length && vs.some(v => v.state === "calibration") ? t("onlyCalibration") : t("noData"), keys, latest, now.length < ev.length);
-    renderSpread(now, rows, keys, latest); renderValue(now, rows, keys, latest); renderTrend(ev, versions, keys); renderAttention(ev);
+    if (show.board) renderBoard(now, rows, !ev.length && vs.some(v => v.state === "calibration") ? t("onlyCalibration") : t("noData"), keys, latest, now.length < ev.length);
+    if (show.cards) renderSpread(now, rows, keys, latest);
+    if (show.value) renderValue(now, rows, keys, latest);
+    if (show.trends) renderTrend(ev, versions, keys);
+    if (show.attention) renderAttention(ev);
   }
   if (show.compare) renderCompare(vs.filter(isEval));
   if (show["calib-compare"]) renderCalibCompare();
   if (show.runs) renderRuns(vs);
   if (show.ops) renderOps(vs);
-  if (show.calib) renderCalibration();
-  if (show.probe) renderProbes();
+  if (show.calib || ["calib-groups", "calib-rewrites", "calib-dev", "calib-review", "calib-int", "calib-usage"].some(k => show[k])) renderCalibration();
+  if (show.probe || show["probe-detail"]) renderProbes();
   if (show["quota-now"]) renderQuota();
   if (show.instruments) renderInstruments();
+  if (show.dossier) dossierNumbers();
   relayout();
   syncHash();
 }
@@ -590,19 +610,20 @@ function setView(view) {
 // the same view once the same runs folder is loaded. Only what differs from a fresh load is written.
 const DROPS = { down: 0, "10": 10, "20": 20 };
 function hashState() {
-  const d = st.dataset, f = st.f, rf = st.runFilter, p = {};
+  const d = st.dataset, f = st.f, p = {};
+  if (st.view === "catalogue") { catHash(p); return p; }
+  if (st.view === "dossier") {
+    dossierHash(p);
+    if (openRunId) Object.assign(p, { run: openRunId, attempt: st.drawerAttempt, msg: drawerMsg });
+    return p;
+  }
   if (f.batch !== "all") p.batch = f.batch;
   if (f.version && f.version !== d.judgeVersions[0]) p.judges = f.version;
   if (f.lang !== "all") p.lang = f.lang;
   if (f.cards !== "latest") p.cards = f.cards;
   if (f.tutor !== "all") p.tutor = f.tutor;
   if (f.card !== "all") p.card = f.card;
-  if (st.view === "runs") {
-    if (rf.state !== "all") p.state = rf.state;
-    if (rf.q) p.q = rf.q;
-    Object.assign(p, { disagree: rf.disagree, spot: rf.spot, transport: rf.transport });
-    if (rf.focus) Object.assign(p, { ftutor: rf.focus.tutor, fcard: rf.focus.card, fversion: rf.focus.version, fcardv: rf.focus.card ? rf.focus.cardVersion : null });
-  }
+  if (st.view === "runs") runParamsOut(p);
   if (st.view === "overview" && st.valueAxis === "time") p.axis = "time";
   if (st.view === "compare") {
     if (st.cmpA && st.cmpB) Object.assign(p, { a: M.shortKey(st.cmpA), b: M.shortKey(st.cmpB), cell: st.cmpCell });
@@ -619,6 +640,23 @@ function hashState() {
   if (openRunId) Object.assign(p, { run: openRunId, attempt: st.drawerAttempt, msg: drawerMsg });
   return p;
 }
+// The conversation list's tabs, search and focus, written into a link and read back (the runs view and a dossier's
+// evidence chapter share them).
+function runParamsOut(p) {
+  const rf = st.runFilter;
+  if (rf.state !== "all") p.state = rf.state;
+  if (rf.q) p.q = rf.q;
+  Object.assign(p, { disagree: rf.disagree, spot: rf.spot, transport: rf.transport });
+  if (rf.focus) Object.assign(p, { ftutor: rf.focus.tutor, fcard: rf.focus.card, fversion: rf.focus.version, fcardv: rf.focus.card ? rf.focus.cardVersion : null });
+}
+function runParams(p) {
+  const rf = st.runFilter;
+  let complete = true;
+  if (p.state != null) { if (["scored", "needs_review", "unscorable", "other_version", "superseded", "calibration"].includes(p.state)) rf.state = p.state; else complete = false; }
+  rf.disagree = p.disagree === "1"; rf.spot = p.spot === "1"; rf.transport = p.transport === "1"; rf.q = p.q || "";
+  if (p.ftutor || p.fcard || p.fversion) rf.focus = { tutor: p.ftutor || null, card: p.fcard || null, version: p.fversion || null, cardVersion: (p.fcard && p.fcardv) || null };
+  return complete;
+}
 function syncHash() {
   // A link still waiting for its runs folder stays in the address until that folder is loaded.
   if (!st.dataset || st.pendingHash) return;
@@ -632,16 +670,24 @@ function applyHash(hash) {
   let complete = true;
   const pick = (value, ok, set) => { if (value == null) return; if (ok) set(); else complete = false; };
   if (VIEWS.includes(view)) st.view = view;
-  const f = st.f, rf = st.runFilter;
+  let open = null;
+  const int = x => (x != null && /^\d+$/u.test(x) ? Number(x) : null);
+  if (view === "catalogue") return { complete: catApplyHash(p), open: null };
+  if (view === "dossier") {
+    complete = dossierApplyHash(p);
+    // The conversation a link opens over a dossier is one of that dossier's.
+    const e = dossierEntry();
+    pick(p.run, !!e && d.runs.some(r => r.runId === p.run && r.batchId === e.batchId), () => { open = { runId: p.run, focus: { attempt: int(p.attempt), n: int(p.msg) } }; });
+    return { complete, open };
+  }
+  const f = st.f;
   pick(p.batch, d.batches.some(b => b.batchId === p.batch), () => { f.batch = p.batch; });
   pick(p.judges, d.judgeVersions.includes(p.judges), () => { f.version = p.judges; });
   pick(p.lang, p.lang === "zh-CN" || p.lang === "en", () => { f.lang = p.lang; });
   pick(p.cards, p.cards === "all", () => { f.cards = "all"; });
   pick(p.tutor, d.runs.some(r => r.tutor.label === p.tutor), () => { f.tutor = p.tutor; });
   pick(p.card, d.runs.some(r => r.card.id === p.card), () => { f.card = p.card; });
-  pick(p.state, ["scored", "needs_review", "unscorable", "other_version", "superseded", "calibration"].includes(p.state), () => { rf.state = p.state; });
-  rf.disagree = p.disagree === "1"; rf.spot = p.spot === "1"; rf.transport = p.transport === "1"; rf.q = p.q || "";
-  if (p.ftutor || p.fcard || p.fversion) rf.focus = { tutor: p.ftutor || null, card: p.fcard || null, version: p.fversion || null, cardVersion: (p.fcard && p.fcardv) || null };
+  complete = runParams(p) && complete;
   if (p.axis === "time") st.valueAxis = "time";
   if (p.a || p.b) {
     const list = M.setups(views().filter(isEval)).filter(g => g.views.some(v => v.state === "scored"));
@@ -664,8 +710,6 @@ function applyHash(hash) {
   pick(p.probe, M.probeBatches(d).some(b => b.batchId === p.probe), () => { st.probe = p.probe; });
   if (p.psel) st.probeSel = p.psel;
   pick(p.calls, d.batches.some(b => b.batchId === p.calls), () => { st.callsOpen = p.calls; });
-  let open = null;
-  const int = x => (x != null && /^\d+$/u.test(x) ? Number(x) : null);
   pick(p.run, d.runs.some(r => r.runId === p.run), () => { open = { runId: p.run, focus: { attempt: int(p.attempt), n: int(p.msg) } }; });
   return { complete, open };
 }

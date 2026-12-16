@@ -1,9 +1,9 @@
-// Observatory, part 15 of 15: Buttons, folder picking, drag and drop, and the first render. Loaded last.
-// index.html loads app/00 to app/15 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 17 of 17: Buttons, folder picking, drag and drop, and the first render. Loaded last.
+// index.html loads app/00 to app/17 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DEMO, M, VIEWS, WB_TOKEN, applyHash, closeDrawer, entriesToFiles, initialHash, loadFiles, loadSample, openRun, openRunId,
-  otherLanguagePath, render, resetNav, st, syncHash, tip, workbenchConnect */
+  otherLanguagePath, render, resetNav, scopeReset, st, syncHash, tip, workbenchConnect */
 
 // ---------- wiring ----------
 $("pick-folder").addEventListener("change", e => {
@@ -42,6 +42,8 @@ window.addEventListener("hashchange", () => {
     return;
   }
   st.pendingHash = null;
+  // A link names the whole state: the filters kept for each dossier and for the other views start again from it.
+  scopeReset();
   resetNav();
   const res = applyHash(location.hash);
   if (!res.complete && st.source.kind === "sample") st.pendingHash = location.hash;
