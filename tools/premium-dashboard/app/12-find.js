@@ -1,8 +1,8 @@
-// Observatory, part 12 of 18: Quick find. One box, opened from the page bar or with / (or Ctrl+K), that finds what a
+// Observatory, part 12 of 19: Quick find. One box, opened from the page bar or with / (or Ctrl+K), that finds what a
 // person knows by name across everything loaded, whatever the filters: batches, run ids, tutors and their versions,
 // cards, other-evaluation files, plans and progress files (locate.js). Choosing a result opens it where it lives and
 // sets the filters to exactly what it names, so nothing on screen is narrowed without the filter line saying so.
-// index.html loads app/00 to app/18 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 "use strict";
 /* global $, DOS, LOC, M, catEntry, clear, closeDrawer, closeNav, code, el, exportPack, goPlate, intakeWhy, langShort, leaveDossier, marked, openDossier, openRun, render, st, t,
   wbState, whenShort */

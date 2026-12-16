@@ -1,12 +1,13 @@
-// Observatory, part 2 of 18: State, DOM helpers, folder loading, the main render and the address (links).
-// index.html loads app/00 to app/18 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 2 of 19: State, DOM helpers, folder loading, the main render and the address (links).
+// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global CODES, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare,
   renderInstruments, renderOps, renderProbes, renderQuota, renderQuotaAlert, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrument, tutorKeys, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
-  catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope */
+  catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
+  neApplyHash, neHash, newAvailable, renderNew */
 /* exported DEMO, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
   when, whenShort, whoOf, whyText, runParams, runParamsOut */
 
@@ -28,8 +29,9 @@ const SAMPLE_FILES = DEMO ? DEMO_SAMPLE_FILES : [...DEMO_SAMPLE_FILES, "sample/q
 // same from a page served at another path (the website serves the Chinese copy under /zh-cn/ with the same files).
 const PAGE_BASE = (() => { try { return new URL("../", document.currentScript.src).href; } catch { return ""; } })();
 // catalogue and dossier: the evaluations in the open data, and one of them in seven chapters (OBS-002 B-2, app/15–16);
-// desk: what waits, what runs and what finished last, the page a load opens on (OBS-002 B-3, app/17).
-const VIEWS = ["desk", "catalogue", "dossier", "workbench", "overview", "calibration", "probes", "compare", "runs", "checks", "instruments", "quota"];
+// desk: what waits, what runs and what finished last, the page a load opens on (OBS-002 B-3, app/17); new: a quick
+// test or a full evaluation set up, planned, confirmed and run through the workbench's machinery (OBS-002 B4-A, app/18).
+const VIEWS = ["desk", "new", "catalogue", "dossier", "workbench", "overview", "calibration", "probes", "compare", "runs", "checks", "instruments", "quota"];
 const st = {
   lang: detectLang(), dataset: null, source: null,
   f: { batch: "all", version: null, lang: "all", cards: "latest", tutor: "all", card: "all" },
@@ -56,6 +58,8 @@ const st = {
   cat: null, dossier: null,
   // The desk's own state (which lines are open, whether every waiting item is shown), and when the open data was read.
   desk: null, loadedAt: null,
+  // The new evaluation: which way in is open, its two setups, and what it read through the helper (app/18).
+  ne: null,
 };
 function initialView() {
   try { const h = M.decodeViewState(location.hash).view; if (VIEWS.includes(h)) return h; } catch { /* no hash */ }
@@ -472,6 +476,8 @@ function renderPage() {
   if (st.view === "probes" && d && !hasProbes) st.view = "overview";
   if (st.view === "instruments" && d && !(st.inst && st.inst.order.length)) st.view = "overview";
   if (st.view === "workbench" && !workbenchAvailable()) st.view = "overview";
+  // A link to the new evaluation waits for data on its way (the website's sample, a folder being read).
+  if (st.view === "new" && !newAvailable() && !(st.sampleLoading === true || st.reading)) st.view = "overview";
   if (st.view === "quota" && DEMO) st.view = "overview";
   // The desk lists evaluations; data that holds none (a folder of quota files only) opens where its data is.
   if (st.view === "desk" && d && !catalogueNow().entries.length) st.view = st.q && st.q.hasData ? "quota" : "overview";
@@ -489,22 +495,23 @@ function renderPage() {
     compare: st.view === "compare" && (tutorCmp || !calibCmp), "calib-compare": st.view === "compare" && calibCmp, attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks", calib: cv,
     "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv,
     "quota-now": st.view === "quota", "quota-where": st.view === "quota", "quota-check": st.view === "quota", instruments: st.view === "instruments",
-    workbench: st.view === "workbench", start: !d && st.view !== "workbench" && st.sampleLoading !== true && !st.reading,
+    workbench: st.view === "workbench", new: st.view === "new", start: !d && st.view !== "workbench" && st.view !== "new" && st.sampleLoading !== true && !st.reading,
     catalogue: st.view === "catalogue", desk: st.view === "desk", dossier: false, "dossier-foot": false };
   // A dossier's chapter shows its own plates and some of the views' plates, read for its batch alone.
   if (st.view === "dossier") Object.assign(show, dossierShow());
-  // With nothing loaded, only the workbench or the ways in can show.
-  if (!d) for (const k of Object.keys(show)) if (k !== "workbench" && k !== "start") show[k] = false;
-  for (const id of Object.keys(show)) { clear($(id)); $(id).hidden = !show[id]; }
+  // With nothing loaded, only the workbench, the new evaluation or the ways in can show.
+  if (!d) for (const k of Object.keys(show)) if (k !== "workbench" && k !== "start" && k !== "new") show[k] = false;
+  for (const id of Object.keys(show)) { const box = $(id === "new" ? "new-eval" : id); clear(box); box.hidden = !show[id]; }
   renderRail(vs, show);
   renderContext(show);
   renderQuotaAlert();
   const filters = clear($("filters"));
-  filters.hidden = !(d && st.showFilters && !show.workbench);
+  filters.hidden = !(d && st.showFilters && !show.workbench && !show.new);
   if (show.workbench) renderWorkbench();
+  if (show.new) renderNew();
   if (show.start) renderStart();
   if (!d) return;
-  if (st.showFilters && !show.workbench) filters.append(renderFilters());
+  if (st.showFilters && !show.workbench && !show.new) filters.append(renderFilters());
   if (show.dossier) renderDossier(vs);
   if (show.catalogue) renderCatalogue();
   if (show.desk) renderDesk();
@@ -621,6 +628,7 @@ const DROPS = { down: 0, "10": 10, "20": 20 };
 function hashState() {
   const d = st.dataset, f = st.f, p = {};
   if (st.view === "catalogue") { catHash(p); return p; }
+  if (st.view === "new") return neHash(p);
   if (st.view === "dossier") {
     dossierHash(p);
     if (openRunId) Object.assign(p, { run: openRunId, attempt: st.drawerAttempt, msg: drawerMsg });
@@ -682,6 +690,7 @@ function applyHash(hash) {
   let open = null;
   const int = x => (x != null && /^\d+$/u.test(x) ? Number(x) : null);
   if (view === "catalogue") return { complete: catApplyHash(p), open: null };
+  if (view === "new") return { complete: neApplyHash(p), open: null };
   if (view === "dossier") {
     complete = dossierApplyHash(p);
     // The conversation a link opens over a dossier is one of that dossier's.

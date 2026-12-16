@@ -1,5 +1,5 @@
-// Observatory, part 7 of 18: The Calibration view, inference settings and the comparison of two calibration or probe batches.
-// index.html loads app/00 to app/18 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 7 of 19: The Calibration view, inference settings and the comparison of two calibration or probe batches.
+// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DROPS, HEAD, M, SPH, SPW, SP_ROOM, T, cellPick, clear, clsOf, code, colon, newTip, dropTabs, el, exportPack,

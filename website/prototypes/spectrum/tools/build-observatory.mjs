@@ -149,7 +149,7 @@ function dropBlock(css, start) {
 
 const SITE_BAR_CSS = `
 /* The site's page around the tool (build-observatory.mjs): a slim bar back to Teachometry, and the tool's dark theme left
-   out (the site is light only). The language button goes to the other language's address (app/18-wiring.js). The bar
+   out (the site is light only). The language button goes to the other language's address (app/19-wiring.js). The bar
    has a fixed height above the tool's frame, so the tool's rail, as tall as the window less the bar, fits it at the top
    of the page and nothing moves when the scripts run. */
 :root { --site-h: 52px; }

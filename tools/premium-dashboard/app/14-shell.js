@@ -1,9 +1,9 @@
-// Observatory, part 14 of 18: The frame around the views (OBS-002 B-1, refined in B-1R): the rail of views in groups,
+// Observatory, part 14 of 19: The frame around the views (OBS-002 B-1, refined in B-1R): the rail of views in groups,
 // the page bar with the view's name and the data that is open, the drawer that holds the rail on phones, back to the
 // top, where each view was scrolled to, the page's own contents at the right edge, and Settings with the environment
 // the page runs in. render() (app/02-core.js) draws the view, then calls renderShell with the scroll position read
 // before anything on the page changed.
-// index.html loads app/00 to app/18 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DEMO, DOS, M, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
@@ -16,14 +16,16 @@
 // that is not built yet. With nothing open, the ways in (and the workbench, when the helper serves the page).
 // The evaluations come first (OBS-002 B-2): the catalogue, and under it the chapters of the dossier that is open. The
 // views after it read the whole folder, as before.
-const RAIL_GROUPS = [[null, ["desk"]], ["research", ["catalogue"]], ["run", ["workbench", "checks", "quota"]], ["results", ["overview", "compare", "runs"]], ["reliability", ["calibration", "probes"]],
+const RAIL_GROUPS = [[null, ["desk", "new"]], ["research", ["catalogue"]], ["run", ["workbench", "checks", "quota"]], ["results", ["overview", "compare", "runs"]], ["reliability", ["calibration", "probes"]],
   ["other", ["instruments"]]];
-const VIEW_WORD = { start: "viewStart", desk: "viewDesk", catalogue: "viewCatalogue", workbench: "viewWorkbench", checks: "viewChecks", quota: "viewQuota", overview: "viewOverview", compare: "viewCompare",
+const VIEW_WORD = { start: "viewStart", desk: "viewDesk", new: "viewNew", catalogue: "viewCatalogue", workbench: "viewWorkbench", checks: "viewChecks", quota: "viewQuota", overview: "viewOverview", compare: "viewCompare",
   runs: "viewRuns", calibration: "viewCalibration", probes: "viewProbes", instruments: "viewInstruments" };
 // One mark per view, drawn from the plates' own marks, in one thin stroke.
 const RAIL_MARKS = {
   // the desk: a tray, papers waiting in it
   desk: [["path", { d: "M2.5 11.5h4.2l1.3 2h4l1.3-2h4.2M2.5 11.5v4.5h15v-4.5" }], ["path", { d: "M5 8.5h10M6.5 5.5h7" }]],
+  // a new evaluation: a fresh sheet, a line being ruled on it
+  new: [["path", { d: "M4.5 2.5h7.5l3.5 3.5v11.5h-11z" }], ["path", { d: "M12 2.5V6h3.5" }], ["path", { d: "M7 10h6.5M7 13h4" }], ["circle", { class: "fill", cx: 13.6, cy: 13, r: 1.1 }]],
   // the catalogue: a card index, one card drawn
   catalogue: [["path", { d: "M3 7.5h14v9H3z" }], ["path", { d: "M5 4.5h10M6.5 2.5h7M3 11h14" }], ["path", { d: "M8.5 13.5h3" }]],
   // the ways in: a contents page
@@ -54,11 +56,11 @@ function railMark(view) {
   return n;
 }
 // The view the page shows: "start" for the ways in (nothing open, not the workbench, not on its way).
-const shellView = () => (st.dataset || st.view === "workbench" || (DEMO && st.sampleLoading === true) ? st.view : "start");
+const shellView = () => (st.dataset || st.view === "workbench" || st.view === "new" || (DEMO && st.sampleLoading === true) ? st.view : "start");
 function railGroups() {
   const d = st.dataset;
-  if (!d) return DEMO && st.sampleLoading === true ? [] : [[null, ["start", ...(workbenchAvailable() ? ["workbench"] : [])]]];
-  const has = { desk: true, catalogue: true, workbench: workbenchAvailable(), checks: true, quota: !DEMO, overview: true, compare: true, runs: true,
+  if (!d) return DEMO && st.sampleLoading === true ? [] : [[null, ["start", ...(workbenchAvailable() ? ["new", "workbench"] : [])]]];
+  const has = { desk: true, new: workbenchAvailable(), catalogue: true, workbench: workbenchAvailable(), checks: true, quota: !DEMO, overview: true, compare: true, runs: true,
     calibration: M.calibrationBatches(d).length > 0, probes: M.probeBatches(d).length > 0, instruments: !!st.inst && st.inst.order.length > 0 };
   return RAIL_GROUPS.map(([g, list]) => [g, list.filter(v => has[v])]).filter(([, list]) => list.length);
 }
@@ -163,7 +165,7 @@ const BASE_TITLE = document.title;
 function activeFilters() {
   const d = st.dataset, f = st.f, out = [];
   // A dossier's batch is its scope, not a filter; the catalogue has its own search.
-  if (st.view === "dossier" || st.view === "catalogue" || st.view === "desk") return out;
+  if (st.view === "dossier" || st.view === "catalogue" || st.view === "desk" || st.view === "new") return out;
   if (f.version && d.judgeVersions.length && f.version !== d.judgeVersions[0]) out.push(t("fVersion") + " " + f.version);
   if (f.batch !== "all") out.push(t("fBatch") + " " + f.batch);
   if (f.lang !== "all") out.push(langName(f.lang));
@@ -225,7 +227,7 @@ function goFilters() {
 // The line under the bar that says which filters the view reads, with the way to change them and to copy the link.
 function renderContext(show) {
   const box = clear($("context"));
-  box.hidden = !st.dataset || !!show.workbench || !!show.catalogue || !!show.desk || st.view === "dossier";
+  box.hidden = !st.dataset || !!show.workbench || !!show.new || !!show.catalogue || !!show.desk || st.view === "dossier";
   if (!box.hidden) box.append(filterSummary());
 }
 

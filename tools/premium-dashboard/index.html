@@ -1517,6 +1517,104 @@ table.wb-calls td.num { white-space: nowrap; }
   .wb-col-lang { display: block; }
 }
 
+/* New evaluation (app/18, OBS-002 B4-A). The workbench's plates (it is a .wb) with a setup that reads as a form in two
+   fixed columns (the name, then the control), a summary beside it once the plate is wide enough (held under the bar
+   while the form scrolls), and the two ways in as a pair of tabs above the first plate. A plan from an earlier setup
+   stays readable but faded; what can stop a run is never faded. */
+.ne-top { display: grid; gap: 10px; padding: 28px var(--pad-x) 0; min-width: 0; }
+.ne-modes { display: flex; flex-wrap: wrap; gap: 0 30px; border-bottom: 1px solid var(--ink); min-width: 0; }
+.ne-mode { display: grid; gap: 2px; text-align: left; padding: 8px 2px 10px; background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; cursor: pointer; color: var(--ink-2); }
+.ne-mode[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.ne-mode:hover .ne-mode-name { color: var(--ink); }
+.ne-mode-name { font-family: var(--display); font-size: 19px; line-height: 1.25; }
+.ne-mode-line { font-size: 12.5px; color: var(--ink-3); }
+.ne-mode:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ne-where { margin: 0; color: var(--ink-2); max-width: 86ch; }
+.ne-plate { container-type: inline-size; }
+.ne-setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px 56px; align-items: start; min-width: 0; }
+@container (min-width: 980px) {
+  .ne-setup { grid-template-columns: minmax(0, 880px) minmax(300px, 400px); }
+  .ne-sum { position: sticky; top: calc(var(--bar-h) + 18px); }
+}
+.ne-form { display: grid; min-width: 0; }
+.ne-row { display: grid; grid-template-columns: 8.6em minmax(0, 1fr); gap: 4px 18px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--rule); min-width: 0; }
+.ne-k { font-size: 13px; color: var(--ink-2); }
+.ne-k.hint { text-decoration: underline dotted var(--rule-strong); text-underline-offset: .28em; }
+.ne-v { display: grid; gap: 6px; min-width: 0; justify-items: start; }
+.ne-v > select, .ne-v > input[type="text"] { width: min(100%, 38em); }
+.wb input.ne-num { width: 9em; }
+.ne-note { margin: 0; color: var(--ink-3); max-width: 78ch; }
+.ne-choices { display: grid; grid-template-columns: 1.2em minmax(5em, max-content) minmax(0, 1fr); gap: 7px 12px; align-items: baseline; min-width: 0; }
+.ne-choice { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; cursor: pointer; font-size: 13.5px; min-width: 0; }
+.ne-choice input { margin: 0; accent-color: var(--ink); transform: translateY(1px); }
+.ne-choice .ne-c-main { overflow-wrap: anywhere; }
+.ne-c-sub { color: var(--ink-3); min-width: 0; overflow-wrap: anywhere; }
+.ne-choice.off { opacity: .5; cursor: default; }
+.ne-scope { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.ne-inline { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; min-width: 0; }
+.ne-inline select { max-width: min(100%, 30em); }
+.ne-fixed { font-size: 14px; }
+.ne-sub { margin: 0; font-size: 12.5px; font-weight: 500; letter-spacing: .02em; color: var(--ink-2); }
+.ne-group { margin: 30px 0 0; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font-family: var(--display); font-weight: 400; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3); }
+.ne-form > .ne-group:first-of-type { margin-top: 14px; }
+.ne-fixed-box { display: grid; padding: 14px 0 12px; border-bottom: 1px solid var(--rule); min-width: 0; }
+.ne-fixed-box > .ne-sub { padding-bottom: 4px; }
+.ne-fixed-box .ne-row { border-bottom-style: dotted; }
+.ne-fixed-box > .ne-note { padding-top: 8px; }
+.ne-fixed-box .ne-row:last-of-type { border-bottom: 0; }
+.ne-who { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; font-size: 13.5px; min-width: 0; overflow-wrap: anywhere; }
+.ne-who .faint { font-size: 12.5px; }
+.ne-whos { display: grid; gap: 3px; min-width: 0; }
+.ne-alt { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.ne-alt .ne-who .mono { color: var(--ink-2); }
+.ne-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 12px; margin: 0; font-size: 13px; }
+.ne-facts dt { color: var(--ink-2); }
+.ne-facts dt.hint { text-decoration: underline dotted var(--rule-strong); text-underline-offset: .28em; justify-self: start; }
+.ne-facts dd { margin: 0; min-width: 0; }
+.ne-cmd > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); width: fit-content; }
+.ne-cmd[open] > summary { margin-bottom: 8px; }
+.ne-adv { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.ne-adv > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); width: fit-content; }
+.ne-adv[open] > summary { margin-bottom: 4px; }
+.ne-adv > .ne-note { margin-top: 10px; }
+.btn-quiet.ne-link { padding: 0; text-decoration: underline; text-underline-offset: .22em; text-decoration-color: var(--rule-strong); }
+.ne-sum { display: grid; gap: 12px; align-content: start; min-width: 0; padding: 16px 18px 18px; background: var(--surface-2); border-top: 2px solid var(--ink); }
+.ne-sum .ident-row { border-bottom: 0; }
+.ne-sum-k { margin: 2px 0 0; font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
+.ne-changes { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 13px; }
+.ne-changes dt { color: var(--ink-2); }
+.ne-changes dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ne-changes .was { color: var(--ink-3); }
+.ne-changes .to { color: var(--ink-3); }
+.ne-problems ul { margin: 4px 0 0; padding-left: 1.1em; font-size: 13px; color: var(--crit-ink); }
+.ne-sum .wb-cmd { grid-template-columns: minmax(0, 1fr) auto; }
+.ne-sum .wb-cmd-k { grid-column: 1; padding-top: 4px; }
+.ne-sum .wb-cmd-v { grid-column: 1 / -1; grid-row: 2; background: var(--sheet); }
+.ne-sum .wb-copy { grid-column: 2; grid-row: 1; justify-self: end; }
+.ne-old .rate-fig .rf-num, .ne-old .wb-essentials, .ne-old .wb-matrix-box, .ne-old .wb-ruler, .ne-old .wb-calls-box { opacity: .45; }
+.wb-stale.ne-stale { border-left-color: var(--warn-edge); color: var(--ink); }
+.ne-found { margin: 0; color: var(--ink-2); max-width: 86ch; }
+.ne-review { display: grid; grid-template-columns: 1.3em 6.5em minmax(0, 1fr); gap: 0 14px; max-width: 1000px; min-width: 0; }
+.ne-rev { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--rule); min-width: 0; }
+.ne-rev:first-child { border-top: 1px solid var(--rule-strong); }
+.ne-rev input { margin: 0; accent-color: var(--ink); transform: translateY(1px); }
+.ne-rev-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ink-3); justify-self: center; align-self: center; }
+.ne-rev-k { font-size: 13px; color: var(--ink-2); }
+.ne-rev-v { display: grid; gap: 2px; font-size: 13.5px; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+.ne-rev-v > span + span { color: var(--ink-2); font-size: 13px; }
+.ne-rev.bad .ne-rev-v > span:first-child { color: var(--crit-ink); }
+.ne-done { font-size: 14px; }
+.ne-auth { display: grid; gap: 6px; padding: 12px 14px; border-left: 2px solid var(--rule-strong); background: var(--surface-2); max-width: 86ch; }
+.ne-auth.need { border-left-color: var(--serious); }
+.ne-auth p { margin: 0; }
+@media (max-width: 560px) {
+  .ne-row { grid-template-columns: minmax(0, 1fr); }
+  .ne-choices { grid-template-columns: 1.2em minmax(0, 1fr); }
+  .ne-c-sub { grid-column: 2; }
+  .ne-review { grid-template-columns: 1.3em minmax(0, 1fr); }
+  .ne-rev-v { grid-column: 2; }
+}
+
 /* Start: the ways in, when nothing is loaded. A contents page: numbered columns under one strong rule each. */
 .start .plate-head .title { gap: 10px; max-width: 60ch; }
 .start-ways { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px 40px; }
@@ -1871,6 +1969,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
         <section class="sec" id="quota-check" aria-labelledby="quota-check-title" hidden></section>
         <div class="inst" id="instruments" hidden></div>
         <div class="wb" id="workbench" hidden></div>
+        <div class="wb ne" id="new-eval" hidden></div>
         <section class="sec start" id="start" aria-labelledby="start-title" hidden></section>
         <div class="dos-foot-box" id="dossier-foot" hidden></div>
       </div>
@@ -1922,6 +2021,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <script src="app/15-catalogue.js"></script>
 <script src="app/16-dossier.js"></script>
 <script src="app/17-desk.js"></script>
-<script src="app/18-wiring.js"></script>
+<script src="app/18-new-eval.js"></script>
+<script src="app/19-wiring.js"></script>
 </body>
 </html>

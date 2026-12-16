@@ -1,17 +1,24 @@
-// Observatory, part 11 of 18: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
+// Observatory, part 11 of 19: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
 // stop it between jobs and resume it.
-// index.html loads app/00 to app/18 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, clear, code, el, envIssues, fetch, fig, ident, openSettings, pip, render, renderRailFoot, renderStatus, roman, st, t, techDetails, whenShort */
-/* exported WB_TOKEN, readWorkbenchFile, renderWorkbench, wbCopy, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
+/* global $, clear, code, el, envIssues, fetch, fig, ident, neRefresh, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, st, t, techDetails, whenShort */
+/* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbCopy, wbFollow, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
 // Core plans and runs; this view only shows what Core wrote and hands Core the next command. Opened as a file it reads
 // plans and progress files from a folder and gives the PowerShell lines to copy. Served by workbench-server.mjs on this
 // machine it can also ask Core for a plan, start an offline replay run, follow the progress file and place or remove
 // the stop marker. Paid and live runs always go through the existing PowerShell launcher.
+// The new evaluation (app/18, OBS-002 B4-A) is a second way into the same machinery: its plans join this list, its
+// runs are this view's runs, and its plates II to V are drawn by the functions below.
 const WB = globalThis.ObservatoryWorkbench;
+// The views that show the helper's run and follow its progress file.
+const WB_VIEWS = new Set(["workbench", "new"]);
+// The live plates of whichever of those views is on screen.
+// all: the new evaluation's summary too (its plan button follows the helper being busy).
+const wbLiveRedraw = all => (st.view === "new" ? (all ? neRefresh() : renderNewLive()) : renderWorkbenchLive());
 const WB_TOKEN = (() => {
   try {
     const m = document.querySelector('meta[name="observatory-workbench"]');
@@ -58,7 +65,7 @@ async function workbenchConnect() {
     if (w.setup.config) await wbLoadConfig(w.setup.config, false);
   } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
   // Settings holds the environment; a helper or Core that stops work is also flagged on every view.
-  if (st.view === "workbench") render(); else { renderRailFoot(); renderStatus(); }
+  if (WB_VIEWS.has(st.view)) render(); else { renderRailFoot(); renderStatus(); }
   wbHeartbeat();
 }
 // A helper closed while nothing runs is noticed too (OBS-002 B-1R): one light hello to 127.0.0.1 every 15 s while the
@@ -76,7 +83,7 @@ function wbHeartbeat() {
       try { w.helper.hello = await wbApi("GET", "/api/hello"); w.helper.error = null; } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
       if (look(w.helper.hello, w.helper.error) !== before) {
         if (neverReached && w.helper.hello) { w.beat = setTimeout(beat, WB_BEAT_MS); workbenchConnect(); return; }
-        if (st.view === "workbench") wbAlert(); else { renderRailFoot(); renderStatus(); }
+        if (WB_VIEWS.has(st.view)) wbAlert(); else { renderRailFoot(); renderStatus(); }
       }
     }
     w.beat = setTimeout(beat, WB_BEAT_MS);
@@ -100,7 +107,7 @@ function wbPoll() {
   if (w.timer) return;
   const tick = async () => {
     w.timer = null;
-    if (!w.helper || st.view !== "workbench" || !w.live) return;
+    if (!w.helper || !WB_VIEWS.has(st.view) || !w.live) return;
     if (!document.hidden) {
       const before = wbSignature();
       try {
@@ -114,7 +121,7 @@ function wbPoll() {
         L.state = L.reader.state();
         w.helper.error = null;
       } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
-      if (wbSignature() !== before) wbWhenFree("live", renderWorkbenchLive);
+      if (wbSignature() !== before) wbWhenFree("live", wbLiveRedraw);
     }
     const running = w.run && w.run.state === "running";
     w.timer = setTimeout(tick, running ? 700 : 2500);
@@ -156,6 +163,8 @@ function workbenchFromFiles(found) {
   const w = wbState();
   w.plans = [...w.plans.filter(p => p.source === "helper"), ...found.plans];
   w.streams = found.streams;
+  // Every config read, for the new evaluation's choice; the workbench's form starts from the first.
+  w.configs = found.configs;
   if (!w.helper && found.configs.length) { const c = found.configs[0]; w.base = c; w.setup.config = c.path; w.edits = {}; }
   w.planSel = null; w.streamSel = null;
   return found.errors;
@@ -251,9 +260,9 @@ function wbBusy(kind, fn) {
   const w = wbState();
   if (w.busy) return;
   w.busy = kind; w.error = null;
-  renderWorkbenchLive(); wbSetupActions();
+  wbLiveRedraw(true); wbSetupActions();
   Promise.resolve().then(fn).catch(e => { w.error = e.code || "helper_unreachable"; w.errorDetail = e.detail || null; })
-    .finally(() => { w.busy = null; renderWorkbenchLive(); wbSetupActions(); });
+    .finally(() => { w.busy = null; wbLiveRedraw(true); wbSetupActions(); });
 }
 
 // ---------- the view ----------
@@ -428,18 +437,23 @@ async function wbMakePlan() {
 
 // ---------- Plate II: the plan ----------
 const wbStatusPip = s => pip(s === "ready" ? "good" : s === "partial" ? "needs_review" : "fail");
-function wbPlanPlate(entry) {
+// opts, from the new evaluation (app/18): pick false leaves out the choice of plan (its plan is the one its form made),
+// note goes under the heading, empty replaces the empty state's words, replan makes the plan again from its own form,
+// and hold, when set, says why the run command is not given yet.
+function wbPlanPlate(entry, opts) {
+  const o = opts || {};
   const w = wbState(), sec = wbSection(2);
   const plan = entry ? entry.plan : null;
-  const picked = wbPicked();
+  const picked = o.pick === false ? null : wbPicked();
   // Choosing a plan leaves the progress file chosen by itself, if any, and goes back to the plan's own batch.
-  const pickPlan = w.plans.length > 1 || (!entry && w.plans.length) ? el("label", { class: "wb-pick small", for: "wb-plan-pick" }, t("wbPlanPick"),
+  const pickPlan = o.pick !== false && (w.plans.length > 1 || (!entry && w.plans.length)) ? el("label", { class: "wb-pick small", for: "wb-plan-pick" }, t("wbPlanPick"),
     el("select", { id: "wb-plan-pick", onchange: e => { if (e.target.value === "") return; w.planSel = Number(e.target.value); w.streamSel = null; renderWorkbenchLive(); } },
       !entry ? el("option", { value: "", text: "—", selected: true }) : null,
       ...w.plans.map((p, i) => { const o = el("option", { value: String(i), text: p.path + wbDot + t("wbStatus_" + p.plan.status) }); if (p === entry) o.selected = true; return o; }))) : null;
   sec.append(wbHead(2, "wbKindPlan", plan ? plan.batchId || t("wbPlanNoBatch") : t("wbPlanNone"), pickPlan));
+  if (o.note) sec.append(o.note);
   if (!plan) {
-    sec.append(el("p", { class: "small faint", text: picked ? t("wbPlanNoneFor", { b: picked.batchId }) : w.helper ? t("wbPlanEmptyHelper") : t("wbPlanEmptyFile") }));
+    sec.append(el("p", { class: "small faint", text: o.empty || (picked ? t("wbPlanNoneFor", { b: picked.batchId }) : w.helper ? t("wbPlanEmptyHelper") : t("wbPlanEmptyFile")) }));
     return sec;
   }
   const verified = entry.source === "helper" ? (entry.coreVerified ? t("wbVerifiedCore") : t("wbVerifiedNo")) : t("wbVerifiedPage");
@@ -469,7 +483,7 @@ function wbPlanPlate(entry) {
   const st0 = wbStream(plan), done = st0 && st0.state && st0.state.latest ? st0.state.latest : null;
   if (done && done.jobsDone > n.complete) {
     sec.append(el("p", { class: "wb-stale small" }, t("wbPlanStale", { d: done.jobsDone, t: done.jobsTotal }),
-      w.helper && entry.source === "helper" && !(w.run && w.run.state === "running") ? el("button", { type: "button", class: "btn-quiet", disabled: !!w.busy, onclick: () => wbBusy("plan", wbMakePlan) }, t("wbPlanAgain")) : null));
+      w.helper && entry.source === "helper" && !(w.run && w.run.state === "running") ? el("button", { type: "button", class: "btn-quiet", disabled: !!w.busy, onclick: () => wbBusy("plan", o.replan || wbMakePlan) }, t("wbPlanAgain")) : null));
   }
   if (plan.blockers.length || plan.warnings.length || plan.unchecked.length) {
     const group = (key, items, cls) => (items.length ? el("div", { class: "wb-issues " + cls }, el("h3", { text: t(key) }),
@@ -479,7 +493,8 @@ function wbPlanPlate(entry) {
   if (plan.jobs.length) sec.append(wbMatrix(plan));
   const cmd = WB.runCommand(plan);
   sec.append(el("div", { class: "wb-cmds" },
-    wbCmd(t("wbRunCmd"), cmd.powershell, { tip: t("wbRunCmdTip"), none: plan.command.executionRequiresAuthorization ? t("wbRunAuth") : plan.status === "blocked" ? t("wbRunBlocked") : t("wbArgvOnly") })));
+    wbCmd(t("wbRunCmd"), o.hold ? null : cmd.powershell, { tip: t("wbRunCmdTip"),
+      none: plan.command.executionRequiresAuthorization ? t("wbRunAuth") : plan.status === "blocked" ? t("wbRunBlocked") : o.hold || t("wbArgvOnly") })));
   sec.append(techDetails("wb-plan", ident([
     [t("wbKind"), plan.kind || "—", "mono"],
     [t("wbConfigSha"), plan.configSha256 || "—", "mono"],
@@ -582,8 +597,12 @@ function wbRuler(b) {
 }
 
 // ---------- Plate IV: progress, stop and resume ----------
-function wbProgressPlate(plan) {
-  const w = wbState(), sec = wbSection(4);
+// opts, from the new evaluation (app/18): n numbers the plate (its own confirmation is Plate IV there), and hold, when
+// set, says why the run is not started or given yet; stopping and withdrawing a stop are never held.
+function wbProgressPlate(plan, opts) {
+  const o = opts || {};
+  const n0 = o.n || 4;
+  const w = wbState(), sec = wbSection(n0);
   const stream = wbStream(plan);
   const s = stream && stream.state;
   const running = !!(w.helper && w.run && w.run.state === "running" && plan && w.run.batchId === plan.batchId);
@@ -595,7 +614,7 @@ function wbProgressPlate(plan) {
   const pickFile = same.length > 1 ? el("label", { class: "wb-pick small", for: "wb-stream-pick" }, t("wbStreamPick"),
     el("select", { id: "wb-stream-pick", onchange: e => { w.streamSel = Number(e.target.value); renderWorkbenchLive(); } },
       ...same.map(([x, i]) => el("option", { value: String(i), text: x.path, selected: x.path === stream.path })))) : null;
-  sec.append(wbHead(4, "wbKindProgress", plan ? plan.batchId || "—" : stream ? stream.state.batchId : t("wbPlanNone"), pickFile));
+  sec.append(wbHead(n0, "wbKindProgress", plan ? plan.batchId || "—" : stream ? stream.state.batchId : t("wbPlanNone"), pickFile));
   if (!plan && !stream) { sec.append(el("p", { class: "small faint", text: t("wbProgressEmpty") })); return sec; }
   const reason = s && s.stopReason;
   sec.append(el("div", { class: "rates inst-rates" },
@@ -612,7 +631,7 @@ function wbProgressPlate(plan) {
       ...s.invocations.filter(i => i.issues.length).map(i => el("li", null, el("span", { class: "mono small", text: i.id.slice(0, 8) }), wbDot, i.issues.map(code).join("、"))))));
   }
   if (s && s.invocations.length) sec.append(wbInvocations(s));
-  sec.append(wbControls(plan, stream, s, running));
+  sec.append(wbControls(plan, stream, s, running, o.hold || null));
   sec.append(el("p", { class: "plate-foot", text: [t("wbFile"), stream ? stream.path : wbOutOf(plan) + "/progress/" + plan.batchId + ".jsonl"].join(" ") }));
   return sec;
 }
@@ -682,7 +701,7 @@ function wbInvocations(s) {
 }
 // Start, stop between jobs, withdraw the stop, resume. Offline replay runs only, through the helper; for anything else,
 // and in a file page, the same steps as PowerShell lines.
-function wbControls(plan, stream, s, running) {
+function wbControls(plan, stream, s, running, hold) {
   const w = wbState();
   const box = el("div", { class: "wb-controls" });
   if (!plan) return box;
@@ -701,6 +720,9 @@ function wbControls(plan, stream, s, running) {
         ? el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("unstop", wbUnstop) }, t("wbUnstop"))
         : el("button", { type: "button", class: "btn-primary wb-stop", disabled: busy, onclick: () => wbBusy("stop", wbStop) }, t("wbStop")));
       row.append(el("span", { class: "small faint", text: stopOn ? t("wbStopPending") : t("wbRunningPid", { p: w.run.pid }) }));
+    } else if (hold && cmd.runnable) {
+      row.append(el("span", { class: "small faint wb-hold", text: hold }));
+      if (stopOn) row.append(el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("unstop", wbUnstop) }, t("wbUnstop")));
     } else if (cmd.runnable && entry && entry.source === "helper" && entry.coreVerified) {
       if (stopOn) row.append(el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("unstop", wbUnstop) }, t("wbUnstop")),
         el("span", { class: "small faint", text: t("wbStopStays") }));
@@ -721,7 +743,8 @@ function wbControls(plan, stream, s, running) {
   }
   // The same steps by hand, for a run started from the launcher or a page opened as a file.
   const manual = el("details", { class: "wb-manual", open: !w.helper ? true : null }, el("summary", { text: t("wbManual") }),
-    wbCmd(phase === "stopped" ? t("wbCmdResume") : t("wbCmdRun"), cmd.powershell, { none: plan.command.executionRequiresAuthorization ? t("wbRunAuth") : t("wbRunBlocked") }),
+    wbCmd(phase === "stopped" ? t("wbCmdResume") : t("wbCmdRun"), hold ? null : cmd.powershell,
+      { none: plan.command.executionRequiresAuthorization ? t("wbRunAuth") : hold && plan.status !== "blocked" ? hold : t("wbRunBlocked") }),
     marks ? wbCmd(t("wbCmdStop"), marks.create, { tip: t("wbCmdStopTip") }) : null,
     marks ? wbCmd(t("wbCmdUnstop"), marks.remove) : null);
   box.append(manual);
