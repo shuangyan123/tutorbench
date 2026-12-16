@@ -6,7 +6,7 @@
 /* global URL, setTimeout */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { Agent, request } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
@@ -57,17 +57,7 @@ test("plan, run, stop between jobs, withdraw, resume and plan again, through the
   // A fresh connection per call (agent: false). On Windows the PowerShell steps run through spawnSync, which holds this
   // process (and the helper inside it) for longer than the server's 5 s keep-alive; a pooled socket reused right after
   // that was reset (ECONNRESET), seen on a real Windows PC though not on the CI runner.
-  const call = (method, path, body) => new Promise((done, fail) => {
-    const headers = { "x-observatory-token": wb.token, host: "127.0.0.1:" + port, origin: "http://127.0.0.1:" + port, "content-type": "application/json" };
-    const r = request({ host: "127.0.0.1", port, path, method, headers, agent: false }, res => {
-      let text = ""; res.setEncoding("utf8"); res.on("data", d => { text += d; });
-      res.on("end", () => { try { done({ status: res.statusCode, v: JSON.parse(text) }); } catch (e) { fail(e); } });
-    });
-    r.on("error", fail);
-    if (body !== undefined) r.write(JSON.stringify(body));
-    r.end();
-  });
-  const ok = async (method, path, body) => { const r = await call(method, path, body); assert.equal(r.status, 200, path + " " + JSON.stringify(r.v)); return r.v; };
+  const { call, ok } = helperRequests(wb, port);
 
   // The page's own steps: read the config, change two variables, write it, plan it.
   const hello = await ok("GET", "/api/hello");
@@ -84,7 +74,29 @@ test("plan, run, stop between jobs, withdraw, resume and plan again, through the
   t.after(() => rmSync(join(repo, saved.path), { force: true }));
   const out = rel + "/out";
   const options = [["config", saved.path], ["cards", "examples/premium/cards"], ["tape", rel + "/tape.json"], ["out", out]];
+  const invalid = rel + "/bad-config.json";
+  writeFileSync(join(repo, invalid), JSON.stringify({ ...config, apiKey: "synthetic-sensitive" }));
+  const inventory = await ok("POST", "/api/materials", { configs: [saved.path, invalid], cards: ["examples/premium/cards", rel] });
+  assert.equal(inventory.qualification, "unassessed");
+  assert.equal(inventory.compatibility, "plan_required");
+  assert.deepEqual(inventory.configs[0].config.tutors, W.readConfig(edited.config).tutors);
+  assert.deepEqual(inventory.configs[1], { path: invalid, valid: false });
+  assert.deepEqual(inventory.cards[1], { path: rel, valid: false });
+  assert.equal(JSON.stringify(inventory).includes("synthetic-sensitive"), false);
+  assert.equal((await call("POST", "/api/read-config", { path: invalid })).status, 400);
+  assert.equal((await call("POST", "/api/materials", { cards: ["../cards"] })).status, 400);
+  const busy = join(dir, "busy");
+  mkdirSync(busy);
+  writeFileSync(join(busy, ".premium.sqlite-journal"), "");
+  const unavailable = await ok("POST", "/api/plan", { target: "run", options: [...options.slice(0, -1), ["out", rel + "/busy"]] });
+  assert.equal(unavailable.plan.ledger.status, "unavailable");
+  assert.equal(unavailable.coreVerified, true);
+  assert.equal(unavailable.canRun, false);
+  assert.equal((await call("POST", "/api/run", { planId: unavailable.planId })).status, 409);
   const planned = await ok("POST", "/api/plan", { target: "run", options });
+  assert.equal(planned.canRun, true);
+  assert.equal(inventory.configs[0].configSha256, planned.plan.configSha256);
+  assert.deepEqual(inventory.cards[0].cards, planned.plan.cards.map(c => ({ ...c, rulesVersion: "1.0.0" })));
   assert.equal(planned.coreVerified, true, planned.stderr);
   const plan = W.readPlan(planned.plan).plan;
   assert.ok(plan, JSON.stringify(planned.readError));
@@ -117,7 +129,8 @@ test("plan, run, stop between jobs, withdraw, resume and plan again, through the
   const stoppedAt = s.latest.jobsDone;
   assert.ok(stoppedAt >= 5 && stoppedAt < 160, "stopped between jobs, part way: " + stoppedAt);
 
-  // Withdraw the marker, then resume with the same command.
+  // Resume the same command with fresh confirmation of the changed ledger.
+  assert.equal((await call("POST", "/api/run", { planId: planned.planId })).status, 404);
   if (isWindows) powershell(marks.remove, process.env);
   else await ok("POST", "/api/unstop", { out, batch: batchId });
   assert.equal((await ok("GET", "/api/stop?" + q)).exists, false);
@@ -125,7 +138,9 @@ test("plan, run, stop between jobs, withdraw, resume and plan again, through the
     // The run line exactly as the page shows it, in PowerShell 5.1, with the same allow-listed environment and guard.
     powershell(cmd.powershell, { ...childEnv(), NODE_OPTIONS: "--import=" + pathToFileURL(join(repo, "scripts/test-network-guard.mjs")).href });
   } else {
-    assert.equal((await ok("POST", "/api/run", { planId: planned.planId })).state, "running");
+    const resume = await ok("POST", "/api/plan", { target: "run", options });
+    assert.equal(resume.plan.counts.complete, stoppedAt);
+    assert.equal((await ok("POST", "/api/run", { planId: resume.planId })).state, "running");
     run = await ok("GET", "/api/run");
     while (run.state === "running" && Date.now() - t0 < 180000) { await sleep(50); run = await ok("GET", "/api/run"); }
     assert.equal(run.exitCode, 0, run.stderr);
@@ -212,4 +227,85 @@ test("the helper's stop (what Ctrl+C calls): scratch folder removed, open connec
   assert.equal(existsSync(wb.scratch), false);
   assert.equal(await portClosed(Number(new URL(url).port)), true);
   assert.ok(lines.includes("Observatory workbench stopped."), lines.join("\n"));
+});
+
+function helperRequests(wb, port) {
+  const call = (method, path, body) => new Promise((done, fail) => {
+    const headers = { "x-observatory-token": wb.token, host: "127.0.0.1:" + port, origin: "http://127.0.0.1:" + port, "content-type": "application/json" };
+    const r = request({ host: "127.0.0.1", port, path, method, headers, agent: false }, res => {
+      let text = ""; res.setEncoding("utf8"); res.on("data", d => { text += d; });
+      res.on("end", () => { try { done({ status: res.statusCode, v: JSON.parse(text) }); } catch (e) { fail(e); } });
+    });
+    r.on("error", fail);
+    if (body !== undefined) r.write(JSON.stringify(body));
+    r.end();
+  });
+  const ok = async (method, path, body) => { const r = await call(method, path, body); assert.equal(r.status, 200, path + " " + JSON.stringify(r.v)); return r.v; };
+
+  return { call, ok };
+}
+
+test("confirmation binds offline materials, ledger and current form", async t => {
+  const wb = createWorkbench({ root: repo });
+  const { call, ok } = helperRequests(wb, Number(new URL(await wb.listen()).port));
+  t.after(() => wb.close());
+  mkdirSync(join(repo, "runs"), { recursive: true });
+  for (const change of ["config", "tape", "judge", "version", "content", "ledger", "form", "save"]) {
+    await t.test(change, async sub => {
+      const dir = mkdtempSync(join(repo, "runs", "b4-"));
+      sub.after(() => rmSync(dir, { recursive: true, force: true }));
+      const rel = "runs/" + dir.split(/[\\/]/u).pop();
+      cpSync(join(repo, "examples/premium"), dir, { recursive: true });
+      const write = (file, text) => writeFileSync(join(dir, file), text);
+      const read = file => readFileSync(join(dir, file), "utf8");
+      const config = JSON.parse(read("config.json"));
+      const prompts = text => ["```text", text, "```", "```text", "en", "```"].join("\n");
+      write("judge.md", prompts("zh"));
+      const form = { target: "run", options: [["config", rel + "/config.json"], ["cards", rel + "/cards"],
+        ["judge-prompts", rel + "/judge.md"], ["tape", rel + "/tape.json"], ["out", rel + "/out"]] };
+      const { planId, plan } = await ok("POST", "/api/plan", form);
+      assert.ok(planId && plan.status === "partial", JSON.stringify(plan?.blockers));
+      const launch = { planId, ...form };
+      if (change === "form") {
+        launch.options = [...form.options, ["card-id", "synthetic-tiles"]];
+        assert.equal((await call("POST", "/api/run", launch)).status, 409);
+        return;
+      }
+      if (change === "save") {
+        const saved = await ok("POST", "/api/write-config", { config: { ...config, batchId: "edited-" + process.pid } });
+        sub.after(() => rmSync(join(repo, saved.path), { force: true }));
+        assert.equal((await call("POST", "/api/run", launch)).status, 404);
+        return;
+      }
+      if (change === "config") write("config.json", JSON.stringify({ ...config, repeats: 2 }));
+      if (change === "tape") write("tape.json", read("tape.json") + " ");
+      if (change === "judge") write("judge.md", prompts("changed"));
+      if (change === "version" || change === "content") {
+        const path = "cards/synthetic-tiles/card.json";
+        const card = JSON.parse(read(path));
+        if (change === "version") card.version = "2.0.0";
+        else card.firstMessage.en += " changed";
+        write(path, JSON.stringify(card));
+        const lock = JSON.parse(read("cards/cards.lock.json"));
+        const { hash, loadCards } = await import("../../dist/src/premium/cards.js");
+        const bytes = [path, ...["zh-CN", "en"].map(l => "cards/synthetic-tiles/" + card.studentCard[l]),
+          "cards/rules.zh-CN.md", "cards/rules.en.md"].map(f => read(f).replace(/\r\n/gu, "\n"));
+        Object.assign(lock.cards[0], { version: card.version, contentHash: hash(JSON.stringify(bytes)) });
+        write("cards/cards.lock.json", JSON.stringify(lock));
+        assert.equal(loadCards(join(dir, "cards"))[0].card.version, card.version);
+      }
+      if (change === "ledger") {
+        const { Store } = await import("../../dist/src/premium/store.js");
+        const store = new Store(join(dir, "out"));
+        try { store.bind("other", "new"); } finally { store.close(); }
+      }
+      let state = await ok("POST", "/api/run", launch);
+      for (let n = 0; state.state === "running" && n < 200; n++) { await sleep(50); state = await ok("GET", "/api/run"); }
+      assert.equal(state.exitCode, 1, JSON.stringify(state.result));
+      assert.match(state.stderr, /workbench.plan_changed/u);
+      assert.equal(existsSync(join(dir, "out/progress")), false);
+      assert.equal(existsSync(join(dir, "out/batches", config.batchId + ".json")), false);
+      assert.equal((await call("POST", "/api/run", launch)).status, 404);
+    });
+  }
 });

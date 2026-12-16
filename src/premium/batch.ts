@@ -283,17 +283,18 @@ export function runBatch(store: Store, e: Execution) {
   return executeBatch(store, e, false).batch;
 }
 
-export function runWorkbench(store: Store, e: Execution) {
+export function runWorkbench(store: Store, e: Execution, checkLedger?: () => void) {
   if (e.mode === "live_evaluation") invalid("workbench.command");
   id(e.config.batchId, "batch");
-  return executeBatch(store, e, true);
+  return executeBatch(store, e, true, checkLedger);
 }
 
-function executeBatch(store: Store, e: Execution, observe: boolean) {
+function executeBatch(store: Store, e: Execution, observe: boolean, checkLedger?: () => void) {
   const c = e.config, prepared = batchSpec(e), { spec } = prepared;
   const recoveryId = e.recoverTransportRunId;
   const now = e.now ?? (() => new Date().toISOString());
   store.transaction(() => {
+    checkLedger?.();
     checkBindings(e, prepared, store.batches(), (key, value) => store.bind(key, value), () => { if (e.mode) store.liveGuard(c.batchId); });
     const previous = store.getBatch(c.batchId);
     if (recoveryId && (!e.mode || previous?.status !== "provider_error" || !recoverable(store, c.batchId, store.get(recoveryId))))

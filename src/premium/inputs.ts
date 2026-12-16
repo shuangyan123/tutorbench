@@ -103,11 +103,13 @@ export function readInputs(command: string, values: Options, config: Config, ass
     ...(values.recover ? { recoverTransportRunId: id(values.recover, "recover") } : {}), config, assets, topUp: values["top-up"] ?? false,
     ...(live ? { mode: "hybrid_calibration" as const } : {}),
     tapeHash, gitCommit: gitCommit() };
+  let judgeHash: string | undefined;
   if (values["judge-prompts"]) {
     const text = readFileSync(values["judge-prompts"], "utf8").replace(/\r\n/g, "\n");
+    judgeHash = hash(text);
     const blocks = [...text.matchAll(/^\x60{3}text\n([\s\S]+?)\n\x60{3}$/gmu)];
     if (blocks.length !== 2) invalid("judge-prompts");
     execution.judgePrompts = { "zh-CN": blocks[0]![1]!, en: blocks[1]![1]! };
   }
-  return { execution, tape, studentTape };
+  return { execution, tape, studentTape, judgeHash, expectations: exp };
 }
