@@ -1,16 +1,17 @@
-// Observatory, part 15 of 17: The evaluation catalogue (OBS-002 B-2). Every batch, TutorEval result, Tutor Health report
+// Observatory, part 15 of 18: The evaluation catalogue (OBS-002 B-2). Every batch, TutorEval result, Tutor Health report
 // and P1 audit the open data holds, as one list to find an evaluation in and open its dossier (app/16-dossier.js).
 // One catalogue does not make one measure: each row keeps its own system, unit and evidence standing, no figure is
 // added across systems, and rows are related only where a file records the relation (dossier.js).
-// index.html loads app/00 to app/17 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/18 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, WB, clear, code, el, fmtInt, hint, openDossier, secRebuild, st, syncHash, t, when */
-/* exported DOS, catalogueNow, catEntry, catFresh, catHash, catApplyHash, catDims, eligWord, renderCatalogue, statusWord, systemWord, purposeWord, sourceWord, scaleWord */
+/* global $, M, WB, clear, code, el, fmtInt, hint, openDossier, secRebuild, st, syncHash, t, tOr, when */
+/* exported DOS, catalogueNow, catEntry, catFresh, catHash, catApplyHash, catDims, catGrid, catWhen, eligWord, fitTable, fitTables, renderCatalogue, statusWord, systemWord, purposeWord, sourceWord, scaleWord */
 
 const DOS = globalThis.ObservatoryDossier;
 const CAT_RECENT = 5;
-const catFresh = () => ({ q: "", system: "all", purpose: "all", model: "all", status: "all", from: "", to: "", limit: 100 });
+// open: the entries whose second row (purpose as written, tutors, relations) is shown; closed by default (B2-UX-01).
+const catFresh = () => ({ q: "", system: "all", purpose: "all", model: "all", status: "all", from: "", to: "", by: "time", limit: 100, open: new Set() });
 
 // ---------- the catalogue of the open data ----------
 // Built once per load (and again when the workbench reads another plan or progress file), from the readers' own output:
@@ -23,7 +24,9 @@ function catalogueNow() {
     // What the progress file itself says (its newest invocation), read by the workbench's own reader.
     let state;
     try { state = WB.readProgress(s.text, s.batchId); } catch { state = null; }
-    return { batchId: s.batchId, path: s.path, phase: state ? state.phase : null, at: state && state.events.length ? state.events[0].at : null };
+    const latest = state && state.latest;
+    return { batchId: s.batchId, path: s.path, phase: state ? state.phase : null, at: state && state.events.length ? state.events[0].at : null,
+      last: latest ? latest.at || null : null, done: latest ? latest.jobsDone : null, total: latest ? latest.jobsTotal : null, reason: state ? state.stopReason : null };
   }) : [];
   const value = DOS.catalogue({ dataset: st.dataset, M, inst: st.inst, sourceKind: st.source ? st.source.kind : null, plans: w ? w.plans.filter(p => p.plan && p.plan.batchId) : [], streams });
   CAT = { key, value };
@@ -55,6 +58,8 @@ function statusWord(e) {
   if (!s.value) return null;
   if (s.from === "progress") return t("stProgress_" + s.value);
   if (s.value === "planned") return t("stPlanned");
+  // A P1 audit's status in words (as the instruments view says it); its code stays a hover on the catalogue line.
+  if (e.system === "p1-audit") return tOr("p1s_" + s.value, s.value);
   return code(s.value);
 }
 const eligWord = e => t("elig_" + e.eligibility.value);
@@ -85,6 +90,7 @@ function renderCatalogue() {
   box.append(catFinder(c, f, list.length, all.length));
   if (all.length > CAT_RECENT) { const rec = catRecent(all.slice(0, CAT_RECENT)); rec.hidden = narrowed; box.append(rec); }
   box.append(catTable(list, c, narrowed, all.length));
+  fitTables();
 }
 const catNarrowed = c => !!c.q.trim() || ["system", "purpose", "model", "status"].some(k => c[k] !== "all") || !!c.from || !!c.to;
 // The search and the filters: only values the open data has, so no filter can be set to something that is not there.
@@ -98,7 +104,7 @@ function catFinder(c, f, shown, total) {
   input.addEventListener("input", () => {
     c.q = input.value; c.limit = 100;
     const old = $("cat-list"), rec = $("cat-recent");
-    if (old) old.replaceWith(catTable(DOS.select(catalogueNow().entries, c), c, catNarrowed(c), total));
+    if (old) { old.replaceWith(catTable(DOS.select(catalogueNow().entries, c), c, catNarrowed(c), total)); fitTables(); }
     if (rec && rec.hidden !== catNarrowed(c)) { rec.hidden = catNarrowed(c); secRebuild(); }
     catCount();
     syncHash();
@@ -136,47 +142,145 @@ function catRecent(entries) {
   return sec;
 }
 // Every entry on shared columns (as the Run checks lists, B1R-UX-08): words left, figures right in tabular digits, an
-// empty cell where a value is missing; what belongs to one entry only (who, models, the purpose as written, relations)
-// takes a second row under it.
+// empty cell where a value is missing. One line per entry (B2-UX-01): what belongs to one entry only (the purpose as
+// written, who, relations) waits in a second row that its chevron, or a click on the line, opens. Where the data came
+// from is the same for every entry of one load, so it is said once over the table; the column gives how each ran.
 const CAT_COLS = 8;
 // A catalogue line names the minute (the hover gives the second and the year): a list of evaluations is read by day.
 const catWhen = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return String(iso); } };
-function catTable(list, c, narrowed, total) {
+function catTable(found, c, narrowed, total) {
+  // By time (newest day first; what one day made is one set, one system's lines of it together), or one system at a
+  // time (each under a quiet head, so the system column says nothing new and is left out); see DOS.arrange.
+  const by = c.by === "system" ? "system" : "time", list = DOS.arrange(found, by);
+  const shown = list.slice(0, c.limit), withNotes = shown.filter(catHasNotes);
+  const allOpen = withNotes.length > 0 && withNotes.every(e => c.open.has(e.id));
+  // Every second row at once, for reading the purposes down the list; each line can still be closed by itself.
+  const every = withNotes.length ? el("button", { type: "button", class: "btn-quiet cat-every", onclick: () => {
+    for (const e of withNotes) if (allOpen) c.open.delete(e.id); else c.open.add(e.id);
+    const old = $("cat-list");
+    if (old) { old.replaceWith(catTable(DOS.select(catalogueNow().entries, c), c, catNarrowed(c), total)); fitTables(); $("cat-list").querySelector(".cat-every").focus(); secRebuild(); }
+  } }, t(allOpen ? "catNotesHide" : "catNotesShow")) : null;
+  const order = list.length > 1 ? el("span", { class: "cat-by", role: "group", "aria-labelledby": "cat-by-word" }, el("span", { class: "faint", id: "cat-by-word", text: t("catBy") }),
+    ...["time", "system"].map(k => el("button", { type: "button", class: "btn-quiet", "data-by": k, "aria-pressed": String(by === k), onclick: () => {
+      if (by === k) return;
+      c.by = k; c.limit = 100;
+      const old = $("cat-list");
+      if (old) { old.replaceWith(catTable(DOS.select(catalogueNow().entries, c), c, catNarrowed(c), total)); fitTables(); $("cat-list").querySelector(`.cat-by [data-by="${k}"]`).focus(); secRebuild(); syncHash(); }
+    } }, t("catBy_" + k)))) : null;
+  const src = st.source && st.source.kind === "sample" ? t("srcKindSample") : t("srcKindFolder");
   const sec = el("section", { class: "sec cat-all", id: "cat-list", "aria-labelledby": "cat-all-title" },
     el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "cat-all-title" }, narrowed ? t("catMatches") : t("catAll"),
-      el("span", { class: "count", text: " " + fmtInt(list.length) + (narrowed ? " / " + fmtInt(total) : "") })))));
+      el("span", { class: "count", text: " " + fmtInt(list.length) + (narrowed ? " / " + fmtInt(total) : "") }))),
+    el("div", { class: "cat-head-side" }, list.length ? el("span", { class: "cat-srcline small muted", text: t("catSourceAll", { s: src }) }) : null, order, every)));
   if (!list.length) { sec.append(el("p", { class: "empty-note", text: total ? t("catNone") : t("catEmpty") })); return sec; }
-  const th = (k, cls, tip) => { const n = el("th", { scope: "col", class: cls || null, text: t(k) }); return tip ? hint(n, t(tip)) : n; };
-  const head = el("thead", null, el("tr", null, th("catColEval"), th("catColSystem", "cat-sys"), th("catColPurpose"), th("catColSource", null, "dimTip_source"),
-    th("catColStatus", null, "dimTip_status"), th("catColElig", null, "dimTip_elig"), th("catColScale", "num"), th("catColWhen", "num")));
-  const groups = list.slice(0, c.limit).map(e => catRow(e));
-  sec.append(el("div", { class: "scroll-x cat-wrap" }, el("table", { class: "aligned cat-table" }, head, ...groups)));
+  const counts = new Map();
+  for (const e of list) counts.set(e.system, (counts.get(e.system) || 0) + 1);
+  const grid = catGrid(shown, c, by === "system" ? { group: true, counts } : null);
+  sec.append(grid);
   if (list.length > c.limit) sec.append(el("button", { type: "button", class: "more", onclick: () => { c.limit += 100; renderCatalogue(); } }, t("showMore", { n: Math.min(100, list.length - c.limit) })));
+  fitTable("catalogue", sec.firstChild, grid);
   return sec;
 }
-function catRow(e) {
-  const src = sourceWord(e), status = statusWord(e), purpose = purposeWord(e);
+// The entries on the shared columns (the catalogue's list, and the desk's newest few), in the order given. By time, the
+// last line of each day's set has a darker rule under it. Grouped (one system at a time, as DOS.arrange gives it), each
+// system's lines stand under a quiet head with the system's name (and, in the catalogue, how many it has in the list),
+// and the system column is left out.
+function catGrid(list, c, opt) {
+  const group = !!(opt && opt.group), counts = opt && opt.counts;
+  const th = (k, cls, tip) => { const n = el("th", { scope: "col", class: cls || null, text: t(k) }); return tip ? hint(n, t(tip)) : n; };
+  const head = el("thead", null, el("tr", null, th("catColEval", "dt-id"), group ? null : th("catColSystem", "cat-sys"), th("catColPurpose"), th("catColMode", null, "dimTip_mode"),
+    th("catColStatus", null, "dimTip_status"), th("catColElig", null, "dimTip_elig"), th("catColScale", "num"), th("catColWhen", "num")));
+  const body = [];
+  let sys = null;
+  for (const [i, e] of list.entries()) {
+    if (group && e.system !== sys) {
+      sys = e.system;
+      body.push(el("tbody", { class: "cat-ghead", "data-system": sys }, el("tr", null, el("th", { colspan: String(CAT_COLS - 1) }, el("span", { text: systemWord(e) }),
+        counts ? el("span", { class: "count", text: fmtInt(counts.get(sys) || 0) }) : null))));
+    }
+    const row = catRow(e, c, group);
+    if (!group && i < list.length - 1 && DOS.dayOf(e.at) !== DOS.dayOf(list[i + 1].at)) row.classList.add("day-end");
+    body.push(row);
+  }
+  return el("div", { class: "scroll-x cat-wrap" + (group ? " grouped" : "") }, el("table", { class: "aligned cat-table" + (group ? " grouped" : "") }, head, ...body));
+}
+// Every line whole while the paper has room for it. Else the table folds: the system's name goes under the identifier,
+// and purposes and eligibility may take two lines. Only if that is still too wide may identifiers, modes, states and
+// times wrap too. The same rule for both languages and any font: measured, not guessed. The table is fitted once it is
+// in the page (before it is painted) and again whenever the paper's width changes; an element whose width is the
+// paper's and which fitting never changes (the section's header) is watched, not the table.
+const FIT = new Map();
+function fitTable(name, watch, wrap) {
+  const fit = () => {
+    if (!wrap.isConnected || !wrap.clientWidth) return;
+    const over = () => wrap.scrollWidth > wrap.clientWidth + 1;
+    wrap.classList.remove("fold", "fold-all");
+    if (over()) { wrap.classList.add("fold"); if (over()) wrap.classList.add("fold-all"); }
+  };
+  const was = FIT.get(name);
+  if (was && was.ro) was.ro.disconnect();
+  const ro = window.ResizeObserver ? new window.ResizeObserver(fit) : null;
+  if (ro) ro.observe(watch);
+  FIT.set(name, { ro, fit });
+}
+// The observer's first call comes before the paint but after the task that built the table, so whatever measures the
+// page in that same task (the section rail, a test) would read it unfitted: the builders fit their tables at once.
+function fitTables() { for (const f of FIT.values()) f.fit(); }
+// How it ran, as the batch file or the plan writes it; a system whose files record no mode has none to show.
+function modeCell(e) {
+  const mode = sourceWord(e).mode;
+  if (mode) return el("td", { class: "cat-mode", text: mode });
+  return el("td", { class: "cat-mode faint", "data-tip": e.system === "premium" ? t("modeNone") : t("modeNa"), text: e.system === "premium" ? t("catModeUnstated") : "—" });
+}
+function catRow(e, c, grouped) {
+  const status = statusWord(e), purpose = purposeWord(e);
   const faint = () => el("span", { class: "faint", text: "—" });
   // The space stays outside the unbreakable "/ planned", so a narrow column can put it on a second line.
   const planned = e.scale.planned != null && e.scale.planned !== e.scale.n ? [" ", el("span", { class: "dt-of", text: "/ " + fmtInt(e.scale.planned) })] : null;
-  const tbody = el("tbody", { class: "dt-group cat-row", "data-id": e.id });
-  tbody.append(el("tr", null,
-    // On a narrow paper the system column gives way and the system's name sits over the identifier instead.
-    el("th", { scope: "row", class: "dt-id" }, el("span", { class: "cat-sys-k", "aria-hidden": "true", text: systemWord(e) }),
-      el("button", { type: "button", class: "cat-open", onclick: () => openDossier(e.id) }, el("span", { class: "mono", text: e.title }))),
-    el("td", { class: "cat-sys", text: systemWord(e) }),
+  const notes = catNotes(e), open = notes.length > 0 && c.open.has(e.id), bodyId = "cat-notes-" + e.id;
+  const tbody = el("tbody", { class: "dt-group cat-row" + (notes.length ? " has-notes" : "") + (open ? " open" : ""), "data-id": e.id });
+  // The chevron opens the second row; a line without one keeps the same indent, so every identifier starts on one edge.
+  const toggle = notes.length ? el("button", { type: "button", class: "cat-more", "aria-expanded": open ? "true" : "false", "aria-controls": bodyId,
+    "aria-label": t("catMoreLabel", { e: e.title }), "data-tip": t("catMoreTip") }, el("span", { class: "bc-chev", "aria-hidden": "true" }))
+    : el("span", { class: "cat-more none", "aria-hidden": "true" });
+  // A records-only batch has no state to read: said in the state column, where the eye looks for it.
+  // A state read from a progress file is said short; where it was read from is the hover (the dossier says it in full).
+  const short = e.status.from === "progress" && e.status.value ? t("stProgressShort_" + e.status.value) : null;
+  const stateCell = status ? el("td", { class: "dt-status " + (e.status.stopped ? "stopped" : "muted"), "data-tip": short ? t("from_progress") : e.system === "p1-audit" ? e.status.value : null,
+    text: (e.status.stopped ? "✕ " : "") + (short || status) })
+    : e.system === "premium" && !e.has.batchFile ? el("td", { class: "dt-status cat-gap", "data-tip": t("catNoBatchTip"), text: t("catNoBatch") })
+      : el("td", { class: "dt-status faint", text: "—" });
+  const head = el("tr", { class: "cat-line" },
+    // On a narrow paper the system column gives way and the system's name goes under the identifier instead, so the
+    // first line of every cell still reads across.
+    el("th", { scope: "row", class: "dt-id" },
+      el("span", { class: "cat-idline" }, toggle, el("button", { type: "button", class: "cat-open", onclick: () => openDossier(e.id) }, el("span", { class: "mono", text: e.title }))),
+      grouped ? null : el("span", { class: "cat-sys-k", "aria-hidden": "true", text: systemWord(e) })),
+    grouped ? null : el("td", { class: "cat-sys", text: systemWord(e) }),
     el("td", { class: "cat-purp" }, purpose ? el("span", { class: e.purpose.cls === "diagnostic" ? "tag cls-diagnostic" : e.purpose.cls === "calibration" ? "tag cls-calibration" : e.purpose.cls === "unknown" ? "purp-unknown" : null, text: purpose }) : faint()),
-    el("td", { class: "cat-src" }, el("span", { text: src.data || "" }), src.mode ? el("span", { class: "muted", text: (src.data ? " · " : "") + src.mode }) : null),
-    el("td", { class: "dt-status " + (!status ? "faint" : e.status.stopped ? "stopped" : "muted"), text: !status ? "—" : (e.status.stopped ? "✕ " : "") + status }),
+    modeCell(e), stateCell,
     el("td", { class: "cat-elig elig-" + e.eligibility.value, text: eligWord(e) }),
     el("td", { class: "num cat-n" }, el("span", { text: scaleWord(e) }), planned),
-    el("td", { class: "num dt-when", "data-tip": e.at ? when(e.at) : null, text: e.at ? catWhen(e.at) : "—" })));
-  const notes = catNotes(e);
-  if (notes.length) tbody.append(el("tr", { class: "dt-notes" }, el("td", { colspan: String(CAT_COLS) }, el("div", { class: "dt-notelist" }, ...notes))));
+    el("td", { class: "num dt-when", "data-tip": e.at ? when(e.at) : null, text: e.at ? catWhen(e.at) : "—" }));
+  tbody.append(head);
+  if (!notes.length) return tbody;
+  const body = el("tr", { class: "dt-notes", id: bodyId, hidden: open ? null : true }, el("td", { colspan: String(CAT_COLS - (grouped ? 1 : 0)) }, el("div", { class: "dt-notelist" }, ...notes)));
+  tbody.append(body);
+  const flip = () => {
+    const on = !c.open.has(e.id);
+    if (on) c.open.add(e.id); else c.open.delete(e.id);
+    toggle.setAttribute("aria-expanded", String(on)); body.hidden = !on; tbody.classList.toggle("open", on);
+    const every = $("cat-list") && $("cat-list").querySelector(".cat-every");
+    if (every) every.textContent = t([...document.querySelectorAll("#cat-list .cat-more[aria-expanded]")].every(b => b.getAttribute("aria-expanded") === "true") ? "catNotesHide" : "catNotesShow");
+  };
+  toggle.addEventListener("click", flip);
+  // A click anywhere else on the line opens its second row too, as on the Run checks lists; text can still be selected.
+  head.addEventListener("click", ev => { if (ev.target.closest("button, a") || String(window.getSelection() || "")) return; flip(); });
   return tbody;
 }
 // What one entry has beside its columns: the purpose as its batch file writes it, who and which models, and the
 // relations its files record, each a way into the related dossier when that one is loaded too.
+const catHasNotes = e => !!e.purpose.text || e.who.length > 0 || (e.system === "premium" && !e.has.batchFile) || e.relations.length > 0;
 function catNotes(e) {
   const out = [];
   if (e.purpose.text) out.push(el("span", { class: "cat-text", text: "“" + e.purpose.text + "”" }));
@@ -201,6 +305,7 @@ function catHash(p) {
   for (const k of ["system", "purpose", "model", "status"]) if (c[k] !== "all") p[k] = c[k];
   if (c.from) p.from = c.from;
   if (c.to) p.to = c.to;
+  if (c.by === "system") p.by = "system";
 }
 function catApplyHash(p) {
   const c = st.cat = catFresh(), f = DOS.facets(catalogueNow().entries);
@@ -208,5 +313,6 @@ function catApplyHash(p) {
   if (p.q) c.q = p.q;
   for (const k of ["system", "purpose", "model", "status"]) if (p[k] != null) { if (f[k].includes(p[k])) c[k] = p[k]; else complete = false; }
   for (const k of ["from", "to"]) if (p[k] && /^\d{4}-\d{2}-\d{2}$/u.test(p[k])) c[k] = p[k];
+  if (p.by === "system") c.by = "system";
   return complete;
 }

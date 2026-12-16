@@ -1,14 +1,14 @@
-// Observatory, part 14 of 17: The frame around the views (OBS-002 B-1, refined in B-1R): the rail of views in groups,
+// Observatory, part 14 of 18: The frame around the views (OBS-002 B-1, refined in B-1R): the rail of views in groups,
 // the page bar with the view's name and the data that is open, the drawer that holds the rail on phones, back to the
 // top, where each view was scrolled to, the page's own contents at the right edge, and Settings with the environment
 // the page runs in. render() (app/02-core.js) draws the view, then calls renderShell with the scroll position read
 // before anything on the page changed.
-// index.html loads app/00 to app/17 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/18 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, DOS, M, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
+/* global $, DEMO, DOS, M, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
   folderLine, goChapter, langName, railMode, relayout, setView, st, svg, t, wbCopy, workbenchAvailable */
-/* exported announce, closeNav, envIssues, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset */
+/* exported announce, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset */
 
 // ---------- the rail ----------
 // The views, grouped by what a person is doing: running an evaluation, reading its results, checking the instruments
@@ -16,12 +16,14 @@
 // that is not built yet. With nothing open, the ways in (and the workbench, when the helper serves the page).
 // The evaluations come first (OBS-002 B-2): the catalogue, and under it the chapters of the dossier that is open. The
 // views after it read the whole folder, as before.
-const RAIL_GROUPS = [["research", ["catalogue"]], ["run", ["workbench", "checks", "quota"]], ["results", ["overview", "compare", "runs"]], ["reliability", ["calibration", "probes"]],
+const RAIL_GROUPS = [[null, ["desk"]], ["research", ["catalogue"]], ["run", ["workbench", "checks", "quota"]], ["results", ["overview", "compare", "runs"]], ["reliability", ["calibration", "probes"]],
   ["other", ["instruments"]]];
-const VIEW_WORD = { start: "viewStart", catalogue: "viewCatalogue", workbench: "viewWorkbench", checks: "viewChecks", quota: "viewQuota", overview: "viewOverview", compare: "viewCompare",
+const VIEW_WORD = { start: "viewStart", desk: "viewDesk", catalogue: "viewCatalogue", workbench: "viewWorkbench", checks: "viewChecks", quota: "viewQuota", overview: "viewOverview", compare: "viewCompare",
   runs: "viewRuns", calibration: "viewCalibration", probes: "viewProbes", instruments: "viewInstruments" };
 // One mark per view, drawn from the plates' own marks, in one thin stroke.
 const RAIL_MARKS = {
+  // the desk: a tray, papers waiting in it
+  desk: [["path", { d: "M2.5 11.5h4.2l1.3 2h4l1.3-2h4.2M2.5 11.5v4.5h15v-4.5" }], ["path", { d: "M5 8.5h10M6.5 5.5h7" }]],
   // the catalogue: a card index, one card drawn
   catalogue: [["path", { d: "M3 7.5h14v9H3z" }], ["path", { d: "M5 4.5h10M6.5 2.5h7M3 11h14" }], ["path", { d: "M8.5 13.5h3" }]],
   // the ways in: a contents page
@@ -56,7 +58,7 @@ const shellView = () => (st.dataset || st.view === "workbench" || (DEMO && st.sa
 function railGroups() {
   const d = st.dataset;
   if (!d) return DEMO && st.sampleLoading === true ? [] : [[null, ["start", ...(workbenchAvailable() ? ["workbench"] : [])]]];
-  const has = { catalogue: true, workbench: workbenchAvailable(), checks: true, quota: !DEMO, overview: true, compare: true, runs: true,
+  const has = { desk: true, catalogue: true, workbench: workbenchAvailable(), checks: true, quota: !DEMO, overview: true, compare: true, runs: true,
     calibration: M.calibrationBatches(d).length > 0, probes: M.probeBatches(d).length > 0, instruments: !!st.inst && st.inst.order.length > 0 };
   return RAIL_GROUPS.map(([g, list]) => [g, list.filter(v => has[v])]).filter(([, list]) => list.length);
 }
@@ -80,7 +82,7 @@ function renderRail(vs) {
     }
   }
   const current = shellView(), counts = { runs: vs && st.view !== "dossier" ? vs.length : null, instruments: st.inst && st.inst.order.length ? st.inst.order.length : null,
-    catalogue: st.dataset ? catalogueNow().entries.length : null };
+    catalogue: st.dataset ? catalogueNow().entries.length : null, desk: st.dataset ? deskWaiting() : null };
   for (const g of list.querySelectorAll(".rail-group-name")) g.textContent = t("railGroup_" + g.id.slice("rail-g-".length));
   for (const b of list.querySelectorAll(".rail-item")) {
     const v = b.getAttribute("data-view");
@@ -134,7 +136,7 @@ function railGo(view) {
   const drawer = navIsOpen();
   if (drawer) closeNav(true);
   if (view === shellView()) { toTop(); return; }
-  setView(view === "start" ? "overview" : view);
+  setView(view === "start" ? "desk" : view);
   const name = t(VIEW_WORD[shellView()]);
   announce(t(SHELL.restored ? "viewRestored" : "viewNow", { v: name }));
   if (drawer) $("view-title").focus({ preventScroll: true });
@@ -161,7 +163,7 @@ const BASE_TITLE = document.title;
 function activeFilters() {
   const d = st.dataset, f = st.f, out = [];
   // A dossier's batch is its scope, not a filter; the catalogue has its own search.
-  if (st.view === "dossier" || st.view === "catalogue") return out;
+  if (st.view === "dossier" || st.view === "catalogue" || st.view === "desk") return out;
   if (f.version && d.judgeVersions.length && f.version !== d.judgeVersions[0]) out.push(t("fVersion") + " " + f.version);
   if (f.batch !== "all") out.push(t("fBatch") + " " + f.batch);
   if (f.lang !== "all") out.push(langName(f.lang));
@@ -223,7 +225,7 @@ function goFilters() {
 // The line under the bar that says which filters the view reads, with the way to change them and to copy the link.
 function renderContext(show) {
   const box = clear($("context"));
-  box.hidden = !st.dataset || !!show.workbench || !!show.catalogue || st.view === "dossier";
+  box.hidden = !st.dataset || !!show.workbench || !!show.catalogue || !!show.desk || st.view === "dossier";
   if (!box.hidden) box.append(filterSummary());
 }
 

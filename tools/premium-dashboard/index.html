@@ -1621,31 +1621,43 @@ table.wb-calls td.num { white-space: nowrap; }
 .cs-state.stopped { color: var(--crit-ink); }
 .cat-open { border: 0; background: none; padding: 0; text-align: left; color: var(--ink); text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
 .cat-open:hover { text-decoration-color: var(--ink-2); }
-table.cat-table .cat-sys, table.cat-table .cat-elig { white-space: nowrap; }
-/* Source and state may take two lines, so that the eight columns fit beside the rail at 1440 px. */
-table.cat-table .cat-src, table.cat-table .dt-status { white-space: normal; min-width: 7em; max-width: 15ch; }
-table.cat-table .dt-id > .mono, .cat-open > .mono { max-width: 34ch; }
+/* One line per entry (B2-UX-01). While the paper has room, every cell keeps its words on one line and an identifier
+   keeps one line up to 34 characters, so every line has the same height. When it has not, the
+   table folds: the system's name goes under the identifier, and purposes and eligibility may take two lines; only
+   if that is still too wide may identifiers (at their hyphens), modes, states and times wrap too (fitTable measures it).
+   The chevron opens the entry's second row; a line without one keeps the same indent, so every identifier starts on one edge. */
+table.cat-table :is(.cat-sys, .cat-purp, .cat-mode, .dt-status, .cat-elig, .dt-when, thead th) { white-space: nowrap; }
+table.cat-table .cat-purp .tag { padding-block: 0; }
+table.cat-table .dt-id > .mono, table.cat-table .cat-open > .mono { max-width: 34ch; }
+.cat-idline { display: inline-flex; gap: 6px; align-items: baseline; max-width: 100%; }
+button.cat-more, .cat-more.none { flex: none; display: inline-block; width: 1em; padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink-3); font: inherit; text-align: left; }
+button.cat-more:hover { color: var(--ink); }
+.cat-more[aria-expanded="true"] .bc-chev::before { content: "▾"; }
+.cat-row.has-notes > .cat-line { cursor: pointer; }
+table.cat-table thead th.dt-id { padding-left: calc(4px + 1em + 6px); }
+table.cat-table tr.dt-notes > td { padding: 0 12px 10px calc(4px + 1em + 6px); }
+table.cat-table .dt-status.cat-gap { color: var(--ink-2); }
+table.cat-table .dt-status.cat-gap::before { content: "◆ "; color: var(--warn-edge); }
+.cat-head-side { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+.cat-head-side .cat-every { padding-inline: 8px; }
 .cat-dates { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; max-width: 100%; }
 .cat-dates input { min-width: 0; max-width: 100%; }
-/* Wide paper: a purpose stays on one line. These come before the narrow-paper rules below, which must win. */
-table.cat-table .cat-purp { white-space: nowrap; }
-table.cat-table .cat-purp .tag { padding-block: 0; }
-/* A narrower paper (1280 px screens, half screens): the words of every column may take two lines and the cells come
-   closer, so all eight columns stay in view without a sideways scroll. */
+.cat-sys-k { display: none; padding-left: calc(1em + 6px); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.cat-wrap.fold table.cat-table .cat-sys { display: none; }
+.cat-wrap.fold table.cat-table .cat-sys-k { display: block; margin-top: 2px; }
+.cat-wrap.fold table.cat-table :is(.cat-purp, .cat-elig, thead th, .cat-purp .tag) { white-space: normal; }
+.cat-wrap.fold table.cat-table .cat-elig { min-width: 6.5em; }
+.cat-wrap.fold-all table.cat-table :is(.cat-mode, .dt-status, .dt-when) { white-space: normal; }
+.cat-wrap.fold-all table.cat-table .cat-open > .mono { width: auto; }
+.cat-wrap.fold-all table.cat-table .dt-status { min-width: 6.5em; }
+.cat-wrap.fold-all table.cat-table .dt-when { min-width: 6em; }
+/* A narrower paper: the cells come closer before anything folds. */
 .cat-wrap { container-type: inline-size; }
 @container (max-width: 1180px) {
   table.cat-table th, table.cat-table td { padding-inline: 8px; }
   table.cat-table :is(th, td):first-child { padding-left: 4px; }
-  table.cat-table .dt-id > .mono, table.cat-table .cat-open > .mono { width: auto; max-width: 26ch; }
-  table.cat-table :is(.cat-purp, .cat-elig, .cat-n, thead th) { white-space: normal; }
-  table.cat-table .cat-elig { min-width: 8em; }
-  table.cat-table .dt-when { white-space: normal; min-width: 6.5em; }
-  table.cat-table .cat-purp .tag { white-space: normal; }
-}
-.cat-sys-k { display: none; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
-@container (max-width: 900px) {
-  table.cat-table .cat-sys { display: none; }
-  table.cat-table .cat-sys-k { display: block; }
+  table.cat-table thead th.dt-id { padding-left: calc(4px + 1em + 6px); }
+  table.cat-table tr.dt-notes > td { padding-left: calc(4px + 1em + 6px); }
 }
 table.cat-table .cat-n { color: var(--ink-2); }
 .cat-elig { color: var(--ink-2); }
@@ -1654,6 +1666,52 @@ table.cat-table .cat-n { color: var(--ink-2); }
 .cat-rel .link-btn { font-family: var(--mono); font-size: 12.5px; letter-spacing: 0; }
 .dt-notelist .warn-v { color: var(--crit-ink); }
 .cat-row:hover { background: var(--hover); }
+/* An open second row takes the table's width as it is, never widens it: opening a line moves no column. */
+table.cat-table .dt-notelist { width: 0; min-width: 100%; }
+/* Founder 2026-12-16: a list whose system changes from line to line reads badly. By time (the default) what one day
+   made is one set, its systems together, and a darker rule closes each day's set. By system: a quiet head over each
+   system's lines, set where the identifiers start, with the count in the list; the system column is then left out. */
+table.cat-table tbody.cat-row.day-end { border-bottom-color: var(--rule-strong); }
+table.cat-table tbody.cat-ghead th { padding: 26px 12px 8px calc(4px + 1em + 6px); text-align: left; font-size: 12px; font-weight: 500; letter-spacing: .04em;
+  color: var(--ink-2); border-bottom: 1px solid var(--rule); white-space: nowrap; }
+table.cat-table thead + tbody.cat-ghead th { padding-top: 14px; }
+table.cat-table tbody.cat-ghead .count { margin-left: .9em; letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.cat-by { display: inline-flex; gap: 2px; align-items: baseline; }
+.cat-by > .faint { margin-right: 6px; font-size: 13px; }
+.cat-by .btn-quiet { padding-inline: 8px; }
+.cat-by .btn-quiet[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 4px; }
+.cat-by .btn-quiet[aria-pressed="false"] { color: var(--ink-3); }
+
+/* ---------- The desk (OBS-002 B-3) ---------- */
+/* Three lists on the catalogue's columns and type (B1R-UX-08): what waits for a person, what is running, what finished
+   last. A mark before each waiting line says how much it weighs; every line opens its dossier at the chapter it names. */
+.desk > .sec { padding-block: 36px 40px; gap: 20px; }
+.desk > .sec.is-empty { gap: 6px; padding-bottom: 30px; }
+.desk-asof { cursor: help; font-variant-numeric: tabular-nums; }
+.desk-mark { flex: none; display: inline-block; width: 1em; color: var(--ink-3); }
+.lv-crit .desk-mark { color: var(--crit-ink); }
+.lv-warn .desk-mark { color: var(--warn-edge); }
+.desk-mark.run { color: var(--accent); font-size: 9px; }
+.desk-line { cursor: pointer; }
+.desk-row:hover { background: var(--hover); }
+table.desk-table thead th.dt-id { padding-left: calc(4px + 1em + 6px); }
+table.desk-table :is(.cat-sys, .desk-ch, thead th) { white-space: nowrap; }
+table.desk-table .desk-ch { color: var(--ink-2); }
+table.desk-table .desk-what { min-width: 14em; }
+.lv-crit .desk-what { color: var(--crit-ink); }
+/* The waiting and running lists fold by the catalogue's measure: first the system, the chapter and the headings may
+   take two lines and what waits gets narrower; only then identifiers and times. */
+.desk-wrap { container-type: inline-size; }
+.desk-wrap.fold table.desk-table :is(.cat-sys, .desk-ch, thead th) { white-space: normal; }
+.desk-wrap.fold table.desk-table .desk-what { min-width: 10em; }
+.desk-wrap.fold-all table.desk-table .dt-when { white-space: normal; min-width: 6em; }
+.desk-wrap.fold-all table.desk-table .cat-open > .mono { overflow-wrap: anywhere; }
+@container (max-width: 1180px) {
+  table.desk-table th, table.desk-table td { padding-inline: 8px; }
+  table.desk-table :is(th, td):first-child { padding-left: 4px; }
+  table.desk-table thead th.dt-id { padding-left: calc(4px + 1em + 6px); }
+}
+.desk-recent .sec-head .link-btn { font-size: 13.5px; }
 
 /* The dossier: a header the same on every chapter (what it is, its four dimensions, its limits), the chapter's
    plates, and the way to the chapters before and after. */
@@ -1787,6 +1845,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
       </div>
       <!-- Every plate starts hidden: the scripts show the ones the view needs, so nothing is drawn and then taken away. -->
       <div class="plates" id="plates">
+        <div class="desk" id="desk" hidden></div>
         <div class="cat" id="catalogue" hidden></div>
         <div class="dos" id="dossier" hidden></div>
         <section class="sec" id="board" aria-labelledby="board-title" hidden></section>
@@ -1862,6 +1921,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <script src="app/14-shell.js"></script>
 <script src="app/15-catalogue.js"></script>
 <script src="app/16-dossier.js"></script>
-<script src="app/17-wiring.js"></script>
+<script src="app/17-desk.js"></script>
+<script src="app/18-wiring.js"></script>
 </body>
 </html>
