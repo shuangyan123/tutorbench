@@ -476,6 +476,26 @@ test("desk: reading problems are this evaluation's own exactly as its dossier pl
   assert.equal(desk.unplaced, 1);
 });
 
+test("one system at a time: arrange keeps each system's own order, and the desk lists each weight and the newest few that way", () => {
+  const c = full();
+  const rank = e => D.SYSTEMS.indexOf(e.system);
+  const by = D.arrange(c.entries, "system");
+  assert.deepEqual(by.map(e => e.id).sort(), c.entries.map(e => e.id).sort(), "nothing added or dropped");
+  assert.ok(by.every((e, i) => i === 0 || rank(by[i - 1]) <= rank(e)), "each system together, in the systems' order");
+  for (const s of D.SYSTEMS) assert.deepEqual(by.filter(e => e.system === s).map(e => e.id), c.entries.filter(e => e.system === s).map(e => e.id), s + ": its own order kept");
+  assert.ok(new Set(c.entries.map(e => e.system)).size > 1, "the sample has several systems");
+  assert.deepEqual(D.arrange(c.entries, "time").map(e => e.id), c.entries.map(e => e.id), "by time: the catalogue's order as it is");
+  assert.notEqual(D.arrange(c.entries, "system"), c.entries, "a copy, never the catalogue's own list");
+  const desk = deskOf(c, dataset()), L = { crit: 0, warn: 1, info: 2 };
+  const sysOf = x => D.SYSTEMS.indexOf(x.system);
+  assert.ok(desk.needs.every((x, i) => i === 0 || (() => { const p = desk.needs[i - 1];
+    return L[p.level] < L[x.level] || (L[p.level] === L[x.level] && (sysOf(p) < sysOf(x) || (sysOf(p) === sysOf(x) && String(p.at || "") >= String(x.at || "")))); })()),
+  "heaviest first; within a weight one system at a time, newest first");
+  // The newest few are chosen by time and only then shown a system at a time.
+  const newest = c.entries.filter(e => desk.recent.some(r => r.id === e.id));
+  assert.deepEqual(desk.recent.map(e => e.id), D.arrange(newest, "system").map(e => e.id));
+});
+
 test("desk: built from the files alone, the same whatever the input order, and fast on 5,000 batches", () => {
   const a = deskOf(full(), dataset()), b = D.desk({ entries: full().entries, dataset: dataset({ records: [...S.records].reverse(), batches: [...S.batches].reverse() }), M });
   assert.deepEqual(JSON.stringify(a), JSON.stringify(b));

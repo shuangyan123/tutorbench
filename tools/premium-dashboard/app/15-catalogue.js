@@ -11,7 +11,7 @@
 const DOS = globalThis.ObservatoryDossier;
 const CAT_RECENT = 5;
 // open: the entries whose second row (purpose as written, tutors, relations) is shown; closed by default (B2-UX-01).
-const catFresh = () => ({ q: "", system: "all", purpose: "all", model: "all", status: "all", from: "", to: "", limit: 100, open: new Set() });
+const catFresh = () => ({ q: "", system: "all", purpose: "all", model: "all", status: "all", from: "", to: "", by: "system", limit: 100, open: new Set() });
 
 // ---------- the catalogue of the open data ----------
 // Built once per load (and again when the workbench reads another plan or progress file), from the readers' own output:
@@ -148,7 +148,10 @@ function catRecent(entries) {
 const CAT_COLS = 8;
 // A catalogue line names the minute (the hover gives the second and the year): a list of evaluations is read by day.
 const catWhen = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return String(iso); } };
-function catTable(list, c, narrowed, total) {
+function catTable(found, c, narrowed, total) {
+  // One system at a time (each under a quiet head, so the system column says nothing new and is left out), or all by
+  // time; within a system the catalogue's own order stays (newest first, then by id).
+  const by = c.by === "time" ? "time" : "system", list = DOS.arrange(found, by);
   const shown = list.slice(0, c.limit), withNotes = shown.filter(catHasNotes);
   const allOpen = withNotes.length > 0 && withNotes.every(e => c.open.has(e.id));
   // Every second row at once, for reading the purposes down the list; each line can still be closed by itself.
@@ -157,24 +160,46 @@ function catTable(list, c, narrowed, total) {
     const old = $("cat-list");
     if (old) { old.replaceWith(catTable(DOS.select(catalogueNow().entries, c), c, catNarrowed(c), total)); fitTables(); $("cat-list").querySelector(".cat-every").focus(); secRebuild(); }
   } }, t(allOpen ? "catNotesHide" : "catNotesShow")) : null;
+  const order = list.length > 1 ? el("span", { class: "cat-by", role: "group", "aria-labelledby": "cat-by-word" }, el("span", { class: "faint", id: "cat-by-word", text: t("catBy") }),
+    ...["system", "time"].map(k => el("button", { type: "button", class: "btn-quiet", "data-by": k, "aria-pressed": String(by === k), onclick: () => {
+      if (by === k) return;
+      c.by = k; c.limit = 100;
+      const old = $("cat-list");
+      if (old) { old.replaceWith(catTable(DOS.select(catalogueNow().entries, c), c, catNarrowed(c), total)); fitTables(); $("cat-list").querySelector(`.cat-by [data-by="${k}"]`).focus(); secRebuild(); syncHash(); }
+    } }, t("catBy_" + k)))) : null;
   const src = st.source && st.source.kind === "sample" ? t("srcKindSample") : t("srcKindFolder");
   const sec = el("section", { class: "sec cat-all", id: "cat-list", "aria-labelledby": "cat-all-title" },
     el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "cat-all-title" }, narrowed ? t("catMatches") : t("catAll"),
       el("span", { class: "count", text: " " + fmtInt(list.length) + (narrowed ? " / " + fmtInt(total) : "") }))),
-    el("div", { class: "cat-head-side" }, list.length ? el("span", { class: "cat-srcline small muted", text: t("catSourceAll", { s: src }) }) : null, every)));
+    el("div", { class: "cat-head-side" }, list.length ? el("span", { class: "cat-srcline small muted", text: t("catSourceAll", { s: src }) }) : null, order, every)));
   if (!list.length) { sec.append(el("p", { class: "empty-note", text: total ? t("catNone") : t("catEmpty") })); return sec; }
-  const grid = catGrid(shown, c);
+  const counts = new Map();
+  for (const e of list) counts.set(e.system, (counts.get(e.system) || 0) + 1);
+  const grid = catGrid(shown, c, by === "system" ? { group: true, counts } : null);
   sec.append(grid);
   if (list.length > c.limit) sec.append(el("button", { type: "button", class: "more", onclick: () => { c.limit += 100; renderCatalogue(); } }, t("showMore", { n: Math.min(100, list.length - c.limit) })));
   fitTable("catalogue", sec.firstChild, grid);
   return sec;
 }
-// The entries on the shared columns (the catalogue's list, and the desk's newest few).
-function catGrid(list, c) {
+// The entries on the shared columns (the catalogue's list, and the desk's newest few). Grouped (the list one system at
+// a time, as DOS.arrange gives it), each system's lines stand under a quiet head with the system's name (and, in the
+// catalogue, how many it has in the list), and the system column is left out.
+function catGrid(list, c, opt) {
+  const group = !!(opt && opt.group), counts = opt && opt.counts;
   const th = (k, cls, tip) => { const n = el("th", { scope: "col", class: cls || null, text: t(k) }); return tip ? hint(n, t(tip)) : n; };
-  const head = el("thead", null, el("tr", null, th("catColEval", "dt-id"), th("catColSystem", "cat-sys"), th("catColPurpose"), th("catColMode", null, "dimTip_mode"),
+  const head = el("thead", null, el("tr", null, th("catColEval", "dt-id"), group ? null : th("catColSystem", "cat-sys"), th("catColPurpose"), th("catColMode", null, "dimTip_mode"),
     th("catColStatus", null, "dimTip_status"), th("catColElig", null, "dimTip_elig"), th("catColScale", "num"), th("catColWhen", "num")));
-  return el("div", { class: "scroll-x cat-wrap" }, el("table", { class: "aligned cat-table" }, head, ...list.map(e => catRow(e, c))));
+  const body = [];
+  let sys = null;
+  for (const e of list) {
+    if (group && e.system !== sys) {
+      sys = e.system;
+      body.push(el("tbody", { class: "cat-ghead", "data-system": sys }, el("tr", null, el("th", { colspan: String(CAT_COLS - 1) }, el("span", { text: systemWord(e) }),
+        counts ? el("span", { class: "count", text: fmtInt(counts.get(sys) || 0) }) : null))));
+    }
+    body.push(catRow(e, c, group));
+  }
+  return el("div", { class: "scroll-x cat-wrap" + (group ? " grouped" : "") }, el("table", { class: "aligned cat-table" + (group ? " grouped" : "") }, head, ...body));
 }
 // Every line whole while the paper has room for it. Else the table folds: the system's name goes under the identifier,
 // and purposes and eligibility may take two lines. Only if that is still too wide may identifiers, modes, states and
@@ -204,7 +229,7 @@ function modeCell(e) {
   if (mode) return el("td", { class: "cat-mode", text: mode });
   return el("td", { class: "cat-mode faint", "data-tip": e.system === "premium" ? t("modeNone") : t("modeNa"), text: e.system === "premium" ? t("catModeUnstated") : "—" });
 }
-function catRow(e, c) {
+function catRow(e, c, grouped) {
   const status = statusWord(e), purpose = purposeWord(e);
   const faint = () => el("span", { class: "faint", text: "—" });
   // The space stays outside the unbreakable "/ planned", so a narrow column can put it on a second line.
@@ -227,8 +252,8 @@ function catRow(e, c) {
     // first line of every cell still reads across.
     el("th", { scope: "row", class: "dt-id" },
       el("span", { class: "cat-idline" }, toggle, el("button", { type: "button", class: "cat-open", onclick: () => openDossier(e.id) }, el("span", { class: "mono", text: e.title }))),
-      el("span", { class: "cat-sys-k", "aria-hidden": "true", text: systemWord(e) })),
-    el("td", { class: "cat-sys", text: systemWord(e) }),
+      grouped ? null : el("span", { class: "cat-sys-k", "aria-hidden": "true", text: systemWord(e) })),
+    grouped ? null : el("td", { class: "cat-sys", text: systemWord(e) }),
     el("td", { class: "cat-purp" }, purpose ? el("span", { class: e.purpose.cls === "diagnostic" ? "tag cls-diagnostic" : e.purpose.cls === "calibration" ? "tag cls-calibration" : e.purpose.cls === "unknown" ? "purp-unknown" : null, text: purpose }) : faint()),
     modeCell(e), stateCell,
     el("td", { class: "cat-elig elig-" + e.eligibility.value, text: eligWord(e) }),
@@ -236,7 +261,7 @@ function catRow(e, c) {
     el("td", { class: "num dt-when", "data-tip": e.at ? when(e.at) : null, text: e.at ? catWhen(e.at) : "—" }));
   tbody.append(head);
   if (!notes.length) return tbody;
-  const body = el("tr", { class: "dt-notes", id: bodyId, hidden: open ? null : true }, el("td", { colspan: String(CAT_COLS) }, el("div", { class: "dt-notelist" }, ...notes)));
+  const body = el("tr", { class: "dt-notes", id: bodyId, hidden: open ? null : true }, el("td", { colspan: String(CAT_COLS - (grouped ? 1 : 0)) }, el("div", { class: "dt-notelist" }, ...notes)));
   tbody.append(body);
   const flip = () => {
     const on = !c.open.has(e.id);
@@ -277,6 +302,7 @@ function catHash(p) {
   for (const k of ["system", "purpose", "model", "status"]) if (c[k] !== "all") p[k] = c[k];
   if (c.from) p.from = c.from;
   if (c.to) p.to = c.to;
+  if (c.by === "time") p.by = "time";
 }
 function catApplyHash(p) {
   const c = st.cat = catFresh(), f = DOS.facets(catalogueNow().entries);
@@ -284,5 +310,6 @@ function catApplyHash(p) {
   if (p.q) c.q = p.q;
   for (const k of ["system", "purpose", "model", "status"]) if (p[k] != null) { if (f[k].includes(p[k])) c[k] = p[k]; else complete = false; }
   for (const k of ["from", "to"]) if (p[k] && /^\d{4}-\d{2}-\d{2}$/u.test(p[k])) c[k] = p[k];
+  if (p.by === "time") c.by = "time";
   return complete;
 }

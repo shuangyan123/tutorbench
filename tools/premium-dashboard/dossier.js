@@ -199,6 +199,11 @@
   }
   const purposeKey = e => (e.system !== "premium" ? e.system : e.purpose.cls === "diagnostic" ? "diagnostic" : e.purpose.kind === "calibration-probe" ? "probe" : e.purpose.cls || "unknown");
   const statusKey = e => (e.status.value == null ? "unknown" : e.status.stopped ? "stopped" : e.status.value);
+  // One system's entries together, in the systems' fixed order (founder 2026-12-16: a list whose system changes from
+  // line to line reads badly). The sort is stable, so within a system the order given (the catalogue's: newest first,
+  // then by id) stays; "time" keeps the order given as it is.
+  const systemRank = s => { const i = SYSTEMS.indexOf(s); return i < 0 ? SYSTEMS.length : i; };
+  const arrange = (list, by) => (by === "time" ? list.slice() : list.slice().sort((a, b) => systemRank(a.system) - systemRank(b.system)));
   function facets(entries) {
     return {
       system: SYSTEMS.filter(s => entries.some(e => e.system === s)),
@@ -356,12 +361,12 @@
     for (const r of d ? d.runs : []) { const a = runsByBatch.get(r.batchId); if (a) a.push(r); else runsByBatch.set(r.batchId, [r]); }
     const P = problemsByEntry(entries, d ? d.warnings : [], runsByBatch);
     const needs = [], running = [], busy = new Set();
-    const need = (e, kind, level, ch, extra) => needs.push({ kind, level, id: e.id, ch, at: e.at, ...extra });
+    const need = (e, kind, level, ch, extra) => needs.push({ kind, level, id: e.id, system: e.system, ch, at: e.at, ...extra });
     for (const e of entries) {
       const isLive = !!live && e.system === "premium" && live.batchId === e.batchId;
       const s = e.status;
       if (isLive || s.value === "running" || s.value === "open") {
-        running.push({ id: e.id, from: isLive ? "helper" : s.from, value: isLive ? "running" : s.value,
+        running.push({ id: e.id, system: e.system, from: isLive ? "helper" : s.from, value: isLive ? "running" : s.value,
           done: e.progress ? e.progress.done : null, total: e.progress ? e.progress.total : null, last: e.progress ? e.progress.last : null, at: e.at });
         busy.add(e.id);
       } else if (s.stopped) {
@@ -387,11 +392,14 @@
       const own = P.own.get(e.id);
       if (own && own.size) need(e, "problems", "warn", "reliability", { n: own.size, codes: uniq([...own.values()].map(w => w.code)) });
     }
-    needs.sort((a, b) => LEVELS[a.level] - LEVELS[b.level] || String(b.at || "").localeCompare(String(a.at || "")) || a.id.localeCompare(b.id) || a.kind.localeCompare(b.kind));
-    const recent = entries.filter(e => !busy.has(e.id)).slice(0, input.recent ?? 5);
-    return { needs, running, recent, unplaced: P.unplaced, total: entries.length };
+    // Heaviest first; within one weight, one system's lines together, newest first.
+    needs.sort((a, b) => LEVELS[a.level] - LEVELS[b.level] || systemRank(a.system) - systemRank(b.system) || String(b.at || "").localeCompare(String(a.at || ""))
+      || a.id.localeCompare(b.id) || a.kind.localeCompare(b.kind));
+    // The newest few are chosen by time, then shown one system at a time, as the catalogue shows them.
+    const recent = arrange(entries.filter(e => !busy.has(e.id)).slice(0, input.recent ?? 5), "system");
+    return { needs, running: arrange(running, "system"), recent, unplaced: P.unplaced, total: entries.length };
   }
 
   root.ObservatoryDossier = { CHAPTERS, ROMAN, SYSTEMS, UNITS, catalogue, matches, select, facets, purposeKey, statusKey, chapterSupport, premiumConclusion, warningsFor, calibrationLink,
-    batchJudgeVersions, premiumEligibility, instrumentId, desk, reviewWaiting };
+    batchJudgeVersions, premiumEligibility, instrumentId, desk, reviewWaiting, arrange };
 })(globalThis);

@@ -1673,6 +1673,18 @@ table.cat-table .cat-n { color: var(--ink-2); }
 .cat-row:hover { background: var(--hover); }
 /* An open second row takes the table's width as it is, never widens it: opening a line moves no column. */
 table.cat-table .dt-notelist { width: 0; min-width: 100%; }
+/* One system at a time (founder 2026-12-16: a list whose system changes from line to line reads badly): a quiet head
+   over each system's lines, set where the identifiers start, with the count in the list; the system column is then
+   left out. "By time" gives the one list back, with its system column. */
+table.cat-table tbody.cat-ghead th { padding: 26px 12px 8px calc(4px + 1em + 6px); text-align: left; font-size: 12px; font-weight: 500; letter-spacing: .04em;
+  color: var(--ink-2); border-bottom: 1px solid var(--rule); white-space: nowrap; }
+table.cat-table thead + tbody.cat-ghead th { padding-top: 14px; }
+table.cat-table tbody.cat-ghead .count { margin-left: .9em; letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.cat-by { display: inline-flex; gap: 2px; align-items: baseline; }
+.cat-by > .faint { margin-right: 6px; font-size: 13px; }
+.cat-by .btn-quiet { padding-inline: 8px; }
+.cat-by .btn-quiet[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 4px; }
+.cat-by .btn-quiet[aria-pressed="false"] { color: var(--ink-3); }
 
 /* ---------- The desk (OBS-002 B-3) ---------- */
 /* Three lists on the catalogue's columns and type (B1R-UX-08): what waits for a person, what is running, what finished
