@@ -1,21 +1,8 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
 import { test } from "node:test";
 import { loadTutorEvalDataset } from "../src/datasets/index.js";
+import { deepseekPilot } from "./deepseek-tutor-fixture.js";
 
-const script = resolve(process.cwd(), "scripts/research/deepseek-tutor-five.mjs");
-function invoke(args: readonly string[], env: NodeJS.ProcessEnv = process.env) {
-  return spawnSync(process.execPath, [script, ...args], {
-    cwd: process.cwd(), env: {
-      ...env,
-      TUTOR_MODEL_API_KEY: undefined,
-      CANONICAL_MODEL_HOST_TOKEN: undefined,
-      DEEPSEEK_API_KEY: undefined,
-    },
-    encoding: "utf8", timeout: 15_000,
-  });
-}
 const ids = [
   "fraction-misconception-001-zh-CN",
   "hint-only-linear-equation-001-zh-CN",
@@ -24,7 +11,8 @@ const ids = [
   "science-photosynthesis-concept-001-zh-CN",
 ] as const;
 
-test("zero-call plan resolves exactly five existing source cases without Tutor/Judge calls", async () => {
+test("zero-call plan resolves exactly five existing source cases without Tutor/Judge calls", async (t) => {
+  const { invoke } = deepseekPilot(t, "five");
   const dataset = await loadTutorEvalDataset();
   const cases = ids.map(id => dataset.cases.find(c => c.id === id));
   assert.ok(cases.every(c => c !== undefined));
@@ -42,7 +30,8 @@ test("zero-call plan resolves exactly five existing source cases without Tutor/J
   assert.doesNotMatch(plan.stdout, /api[_-]?key|evaluatorOnly|rubrics/iu);
 });
 
-test("a live collection always requires explicit opt-in and local separate credentials", () => {
+test("a live collection always requires explicit opt-in and local separate credentials", (t) => {
+  const { invoke } = deepseekPilot(t, "five");
   const noConsent = invoke(["smoke"]);
   assert.notEqual(noConsent.status, 0);
   assert.match(noConsent.stderr, /--execute-live/u);
@@ -54,8 +43,9 @@ test("a live collection always requires explicit opt-in and local separate crede
   assert.match(unsupported.stderr, /Usage:/u);
 });
 
-test("a second live stage cannot run without its saved and verified smoke corpus", () => {
+test("a second live stage cannot run without its saved and verified smoke corpus", (t) => {
+  const { invoke } = deepseekPilot(t, "five");
   const result = invoke(["complete", "--execute-live"]);
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /No smoke corpus on disk|configuration missing or different/u);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /No smoke corpus on disk/u);
 });
