@@ -3,8 +3,8 @@
 // index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, catEntry, clear, code, el, envIssues, fetch, fig, ident, neRefresh, openDossier, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, st, t, techDetails, whenShort */
-/* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
+/* global $, catEntry, clear, code, crypto, el, envIssues, fetch, fig, ident, neRefresh, openDossier, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, st, t, techDetails, whenShort */
+/* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
 // Core plans and runs; this view only shows what Core wrote and hands Core the next command. Opened as a file it reads
@@ -38,7 +38,7 @@ function wbState() {
       setup: { target: "run", config: "", cards: "", tape: "", "judge-prompts": "", "card-id": "", out: "runs/premium",
         ...Object.fromEntries(WB_CAL_FIELDS.map(([k]) => [k, ""])) },
       base: null, edits: {}, saved: null, plans: [], planSel: null, planCall: null, streams: [], streamSel: null, live: null, run: null, busy: null, error: null, timer: null,
-      formGen: 0, issued: null, dropped: false, launch: null, afterLoad: null };
+      formGen: 0, issued: null, dropped: false, launch: null, afterLoad: null, loadMiss: null, cfgReq: 0, loading: null, ends: new Map() };
   }
   return st.wb;
 }
@@ -92,16 +92,32 @@ function wbHeartbeat() {
   w.beat = setTimeout(beat, WB_BEAT_MS);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && w.beat) { clearTimeout(w.beat); w.beat = setTimeout(beat, 0); } });
 }
-async function wbLoadConfig(path, rerender = true) {
-  const w = wbState();
-  try {
-    const r = await wbApi("POST", "/api/read-config", { path });
-    w.base = r.config ? { path: r.path, value: r.value, config: r.config } : null;
-    w.error = r.config ? null : "workbench_config_shape";
-  } catch (e) { w.base = null; w.error = e.code; }
-  w.edits = {}; w.saved = null;
+// Reads the chosen config (Core checks it and gives its fingerprint). From the moment a config is chosen the form is
+// that config's: the last one's values, changes and saved copy go at once, and no plan is made until it is read. Each
+// read carries its own number: an answer for a config that is no longer the chosen one, or overtaken by a later read,
+// changes nothing. keep: the same config read again (its file changed on disk), the changes typed so far kept.
+async function wbLoadConfig(path, rerender = true, keep = false) {
+  const w = wbState(), req = ++w.cfgReq;
+  w.base = null; w.saved = null; w.loading = path;
+  if (!keep) w.edits = {};
   wbTouch();
   if (rerender) renderWorkbench();
+  let base = null, error;
+  try {
+    const r = await wbApi("POST", "/api/read-config", { path });
+    base = r.config ? { path: r.path, asked: path, value: r.value, config: r.config, sha: r.configSha256 || null } : null;
+    error = r.config ? null : "workbench_config_shape";
+  } catch (e) { error = e.code || "helper_unreachable"; }
+  if (req !== w.cfgReq || w.setup.config !== path) return;
+  w.loading = null;
+  w.base = base; w.error = error;
+  wbTouch();
+  if (rerender) renderWorkbench();
+}
+// The run the helper reports, kept by plan: how each run this page saw ended (exit code, Core's summary).
+function wbNoteRun(r) {
+  const w = wbState();
+  if (r && r.state === "exited" && r.planId) w.ends.set(r.planId, { batchId: r.batchId, out: r.out, exitCode: r.exitCode, result: r.result || null });
 }
 // Re-reads the run, the progress file and the stop marker; redraws the live plates only when something moved.
 function wbPoll() {
@@ -114,6 +130,7 @@ function wbPoll() {
       const before = wbSignature();
       try {
         w.run = await wbApi("GET", "/api/run");
+        wbNoteRun(w.run);
         const L = w.live, q = "out=" + encodeURIComponent(L.out) + "&batch=" + encodeURIComponent(L.batchId);
         const pr = await wbApi("GET", "/api/progress?" + q + "&from=" + L.next);
         if (pr.reset) { L.reader = WB.progressReader(L.batchId); L.next = 0; }
@@ -212,13 +229,18 @@ function wbCurrent() {
 }
 // The stream for a plan: the file chosen by itself, else the live one when the helper follows it, else the first loaded
 // file for the same batch.
+// A run, a live progress file and a plan belong together only when both the output folder and the batch id are the
+// same (OBS-002 B4-C R03): two folders can hold batches of one id. A plan the helper made is followed live only; a
+// loaded file of the same batch id may come from another folder, so it stands for such a plan only when chosen by hand.
+const wbSameRun = (x, plan) => !!(x && plan && x.batchId === plan.batchId && x.out === wbOutOf(plan));
 function wbStream(plan) {
   const w = wbState(), picked = wbPicked();
   if (picked) {
     if (!picked.state) picked.state = WB.readProgress(picked.text, picked.batchId);
     return { live: false, path: picked.path, state: picked.state, exists: true };
   }
-  if (w.live && plan && w.live.batchId === plan.batchId) return { live: true, path: w.live.out + "/progress/" + w.live.batchId + ".jsonl", state: w.live.state, exists: w.live.exists };
+  if (w.live && wbSameRun(w.live, plan)) return { live: true, path: w.live.out + "/progress/" + w.live.batchId + ".jsonl", state: w.live.state, exists: w.live.exists };
+  if (plan && w.helper && w.plans.some(p => p.plan === plan && p.source === "helper")) return null;
   const f = w.streams.find(s => plan && s.batchId === plan.batchId) || (!plan ? w.streams[0] : null);
   if (!f) return null;
   if (!f.state) f.state = WB.readProgress(f.text, f.batchId);
@@ -303,7 +325,7 @@ function wbAlert() {
 function wbSetup() {
   const w = wbState(), s = w.setup;
   const sec = wbSection(1);
-  sec.append(wbHead(1, "wbKindSetup", w.base ? w.base.config.batchId : t("wbSetupTitle")));
+  sec.append(wbHead(1, "wbKindSetup", w.base ? w.base.config.batchId : w.loading ? w.loading : t("wbSetupTitle")));
   const list = (id, items) => el("datalist", { id }, ...(items || []).map(v => el("option", { value: v })));
   const sug = w.suggest || {};
   const lists = { config: sug.configs, cards: sug.cards, tape: sug.tapes, "judge-prompts": sug.judgePrompts, "student-tape": sug.tapes };
@@ -316,7 +338,14 @@ function wbSetup() {
     mats.append(el("label", { class: "wb-field", for: id }, el("span", { class: "wb-field-k", text: t(label) }),
       el("input", { id, type: "text", class: "mono", value: s[k] || "", spellcheck: "false", autocomplete: "off", list: lists[k] ? id + "-list" : null,
         placeholder: k === "probe-id" ? t("wbProbeIdsHint") : optional ? t("wbOptional") : null,
-        onchange: e => { s[k] = e.target.value.trim(); wbTouch(); if (k === "config" && w.helper && s[k]) wbLoadConfig(s[k]); else { wbSetupActions(); renderWorkbenchLive(); } } }),
+        // A key typed is a change already: the confirmation goes at once, not when the field is left.
+        oninput: wbTyping,
+        onchange: e => {
+          s[k] = e.target.value.trim(); wbTouch();
+          if (k === "config" && w.helper && s[k]) wbLoadConfig(s[k]);
+          else if (k === "config" && !s[k]) { w.cfgReq++; w.loading = null; w.base = null; w.edits = {}; w.saved = null; renderWorkbench(); }
+          else { wbSetupActions(); renderWorkbenchLive(); }
+        } }),
       lists[k] ? list(id + "-list", lists[k]) : null));
   };
   for (const [k, label] of WB_FIELDS) field(k, label, k === "judge-prompts" || k === "card-id");
@@ -324,7 +353,7 @@ function wbSetup() {
     mats.append(el("h4", { class: "wb-sub", text: t("wbCalMaterials") }));
     for (const [k, label] of WB_CAL_FIELDS) field(k, label, true);
   }
-  const vars = w.base ? wbVariables(w.base) : el("p", { class: "small faint wb-vars-empty", text: w.helper ? t("wbVarsEmptyHelper") : t("wbVarsEmptyFile") });
+  const vars = w.base ? wbVariables(w.base) : el("p", { class: "small faint wb-vars-empty", text: w.loading ? t("wbConfigReading", { p: w.loading }) : w.helper ? t("wbVarsEmptyHelper") : t("wbVarsEmptyFile") });
   sec.append(el("div", { class: "wb-setup" }, el("div", { class: "wb-col" }, el("h3", { text: t("wbMaterials") }), mats),
     el("div", { class: "wb-col" }, el("h3", { text: t("wbVariables") }), vars)));
   sec.append(el("div", { id: "wb-setup-actions", class: "wb-actions-box" }));
@@ -359,6 +388,13 @@ function wbVariables(base) {
     [t("wbJudges"), c.judges.map(j => j.id).join(", ") + (c.alternates.length ? " + " + c.alternates.map(j => j.id).join(", ") : ""), "mono"]]),
     techDetails("wb-setup", ident([[t("wbPrices"), c.prices, "mono"], [t("wbKind"), c.kind, "mono"]])));
   return box;
+}
+// A key typed into a field of the form (before the field is left): the plans no longer stand for the form, and the
+// plates say so the first time; the field keeps its caret.
+function wbTyping() {
+  const e = wbCurrent(), shown = !!(e && (e.confirm || !wbGate(e)));
+  wbTouch();
+  if (shown) wbWhenFree("live", renderWorkbenchLive);
 }
 // What the form changed, the config that will be planned, and the plan command: refreshed in place while typing.
 // A redraw replaces buttons. One that lands between a press and its release (a poll, or a field's change event on
@@ -396,7 +432,7 @@ function wbSetupActions() {
   box.append(wbCmd(t("wbPlanCmd"), ps ? "New-Item -ItemType Directory -Force -Path 'runs/workbench/plans' | Out-Null; " + ps : null, { tip: t("wbPlanCmdTip") }));
   const row = el("div", { class: "wb-actions" });
   if (w.helper) {
-    row.append(el("button", { type: "button", class: "btn-primary", disabled: !!w.busy || !s.config || !s.cards || !s.tape || !(w.helper && w.helper.hello && w.helper.hello.plan),
+    row.append(el("button", { type: "button", class: "btn-primary", disabled: !!w.busy || !!w.loading || !s.config || !s.cards || !s.tape || !(w.helper && w.helper.hello && w.helper.hello.plan),
       onclick: () => wbBusy("plan", wbMakePlan) }, w.busy === "plan" ? t("wbPlanning") : t("wbMakePlan")));
   } else if (changed.length) {
     row.append(el("button", { type: "button", class: "btn-quiet", onclick: () => wbDownload(edited.config) }, t("wbDownloadConfig", { p: cfgPath })));
@@ -420,12 +456,23 @@ function wbDownload(config) {
 }
 async function wbMakePlan() {
   const w = wbState();
+  // Never from the last config while the chosen one is being read, nor from a config read for another choice.
+  if (w.loading || (w.base && w.base.asked !== w.setup.config)) { w.error = "config_reading"; return; }
   const edited = w.base ? WB.editConfig(w.base.value, wbEditsFor(w)) : null;
-  const ans = await wbRequestPlan(w.setup.target, wbOptions, edited && edited.changed.length ? edited.config : null, w.setup.config);
+  const write = edited && edited.changed.length ? edited.config : null;
+  // What the page shows, to hold Core's plan against: the config's fingerprint as Core gave it when it was read, or of
+  // the edited config exactly as the helper writes it.
+  const expect = { configSha: write ? await wbSha(JSON.stringify(write, null, 2) + "\n") : (w.base && w.base.sha) || null, cards: null };
+  const ans = await wbRequestPlan(w.setup.target, wbOptions, write, w.setup.config);
   if (!ans) return;
   if (ans.saved) w.saved = { path: ans.saved.path, gen: ans.gen };
-  const entry = wbTakePlan(ans, t("wbPlanFromHelper", { n: w.plans.filter(p => p.source === "helper").length + 1 }), { from: "workbench" });
+  const entry = wbTakePlan(ans, t("wbPlanFromHelper", { n: w.plans.filter(p => p.source === "helper").length + 1 }), { from: "workbench", expect });
   if (entry) { w.planSel = w.plans.length - 1; w.streamSel = null; }
+}
+// SHA-256 of a text as Core writes it (sha256:<hex>), or null where the browser cannot work it out.
+async function wbSha(text) {
+  try { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)); return "sha256:" + [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
+  catch { return null; }
 }
 // The workbench's form as it stands now, as the run request names it: { target, options }, or null while an edited
 // config has not been written for this very form (a plan of it would be needed first anyway).
@@ -461,11 +508,26 @@ function wbGate(entry) {
   if (entry.used) return "used";
   if (entry.coreVerified !== true) return "unverified";
   if (entry.canRun !== true) return "cannot";
+  if (wbDiffers(entry).length) return "differs";
   if (entry.gen !== w.formGen) return "changed";
   if (!entry.planId || entry.planId !== w.issued) return "replaced";
   return null;
 }
 const wbConfirmed = entry => !wbGate(entry) && !!entry.confirm && entry.confirm.gen === wbState().formGen;
+// Where Core's plan used other materials than the page showed when it asked (a file changed on disk between the read
+// and the plan): the config by Core's own fingerprint (configSha256), never by JSON written again; the cards by id,
+// version and content hash. [{ what, shown, planned }], empty when they agree or the page showed nothing to hold.
+function wbDiffers(entry) {
+  const x = entry && entry.expect, plan = entry && entry.plan, out = [];
+  if (!x || !plan) return out;
+  if (x.configSha && plan.configSha256 && x.configSha !== plan.configSha256) out.push({ what: "config", shown: x.configSha, planned: plan.configSha256 });
+  const key = c => c.id + "@" + c.version + "#" + c.contentHash;
+  if (x.cards) {
+    const a = x.cards.map(key).sort(), b = plan.cards.map(key).sort();
+    if (a.join("|") !== b.join("|")) out.push({ what: "cards", shown: x.cards, planned: plan.cards });
+  }
+  return out;
+}
 function wbConfirm(entry) { if (!wbGate(entry)) entry.confirm = { gen: wbState().formGen, at: Date.now() }; }
 // What in the plan keeps the helper from running it, as far as the plan says (Core's confirmation is the helper's).
 function wbCannotWhy(plan) {
@@ -522,42 +584,83 @@ async function wbLaunch(entry, form) {
   entry.used = true;
   entry.confirm = null;
   if (w.issued === entry.planId) w.issued = null;
-  w.launch = { entry, batchId: entry.plan.batchId, error: null, at: Date.now() };
+  // A start is known by its plan, its batch and its output folder (R03), never by the batch id alone.
+  w.launch = { entry, planId: entry.planId, batchId: entry.plan.batchId, out: wbOutOf(entry.plan), error: null, status: null, unknown: false, at: Date.now() };
   if (!form || JSON.stringify([form.target, form.options]) !== JSON.stringify([entry.form.target, entry.form.options])) { w.launch.error = "form_changed"; return; }
-  try { w.run = await wbApi("POST", "/api/run", { planId: entry.planId, target: form.target, options: form.options }); }
-  catch (e) { w.launch.error = e.code || "helper_unreachable"; w.launch.status = e.status || null; }
+  try { w.run = await wbApi("POST", "/api/run", { planId: entry.planId, target: form.target, options: form.options }); wbNoteRun(w.run); }
+  catch (e) {
+    w.launch.error = e.code || "helper_unreachable"; w.launch.status = e.status || null;
+    // No answer, or the helper failing inside: whether the child started is not known (the run state may tell).
+    w.launch.unknown = !e.status || e.status >= 500;
+  }
   wbPoll();
 }
 const WB_RUN_ERRORS = new Set(["plan_unknown", "plan_changed", "run_busy", "run_not_offline", "plan_unverified", "plan_path", "guard_missing", "run_out", "form_changed", "helper_unreachable"]);
-const wbErrorWord = c => (WB_RUN_ERRORS.has(c) || /^(?:materials_missing|config_invalid|config_exists|workbench_plan_unverified)$/u.test(c) ? t("wbErr_" + c) : code(c));
-// What became of the last start of this batch: refused, running, or ended (and how); null when there is nothing to say.
-function wbRunLine(plan) {
-  const w = wbState(), L = w.launch;
-  if (L && L.error && L.batchId === plan.batchId) return el("p", { class: "wb-run-line wb-err small", role: "status" }, wbErrorWord(L.error), L.status ? el("span", { class: "faint", text: wbDot + "HTTP " + L.status }) : null);
-  const r = w.run;
-  if (!r || r.batchId !== plan.batchId || r.state === "idle") return null;
-  if (r.state === "running") return el("p", { class: "wb-run-line small", role: "status", text: t("wbChildStarted", { p: r.pid }) });
-  const drift = /workbench\.plan_changed/u.test(r.stderr || "");
-  // Ended well, or stopped between jobs by the marker: either way the batch's dossier holds what was done.
-  const stopped = !!(r.result && r.result.stopReason);
-  if (r.exitCode === 0) return el("p", { class: "wb-run-line small ok", role: "status" }, el("span", { text: stopped ? t("wbChildStopped", { r: code(r.result.stopReason) }) : t("wbChildOk") }), " ", wbDossierAction(plan.batchId, r.out || wbOutOf(plan)));
-  return el("p", { class: "wb-run-line wb-err small", role: "status", "data-tip": r.stderr || null },
-    drift ? t("wbChildDrift") : t("wbChildFailed", { c: r.exitCode == null ? (r.signal || "—") : r.exitCode }));
+const wbErrorWord = c => (WB_RUN_ERRORS.has(c) || /^(?:materials_missing|config_invalid|config_exists|config_reading|workbench_plan_unverified)$/u.test(c) ? t("wbErr_" + c) : code(c));
+// What became of the last start of this plan's run (its output folder and batch): refused, answer unknown, running, or
+// ended, and how. Six things are told apart and never read as one another: an answer that did not come (unknown), a
+// refusal, a child started, a child that exited, a batch Core reports complete, and a stop and its reason. Exit code
+// 0 says the child ended normally, nothing more; "complete" says every position ran; neither says the evaluation
+// passed. A run of the same folder and batch from another plan (the last one before a resume) is said as such.
+// null when there is nothing to say.
+function wbRunLine(plan, entry) {
+  const w = wbState(), L = w.launch, r = w.run;
+  const mine = !!(L && wbSameRun(L, plan));
+  const runOf = wbSameRun(r, plan) && r.state !== "idle" ? r : null;
+  const started = !!(mine && runOf && L.planId && runOf.planId === L.planId);
+  if (mine && L.error && !started) {
+    const http = L.status ? el("span", { class: "faint", text: wbDot + "HTTP " + L.status }) : null;
+    return el("p", { class: "wb-run-line wb-err small", role: "status" }, L.unknown ? t("wbRunUnknown") : wbErrorWord(L.error), http);
+  }
+  if (!runOf) return null;
+  const earlier = entry && entry.planId && runOf.planId && runOf.planId !== entry.planId ? t("wbRunEarlier") + " " : "";
+  if (runOf.state === "running") return el("p", { class: "wb-run-line small", role: "status", text: earlier + t("wbChildStarted", { p: runOf.pid }) });
+  const drift = /workbench\.plan_changed/u.test(runOf.stderr || "");
+  if (runOf.exitCode === 0) {
+    const res = runOf.result, reason = res && res.stopReason;
+    const said = !res ? t("wbChildExit0") : reason === "operator_stop" ? t("wbChildStopped", { r: reason })
+      : reason || res.status !== "complete" ? t("wbChildIncomplete", { s: reason || res.status || "—" }) : t("wbChildComplete");
+    return el("p", { class: "wb-run-line small ok", role: "status" }, el("span", { text: earlier + said }), " ", wbDossierAction(runOf));
+  }
+  return el("p", { class: "wb-run-line wb-err small", role: "status", "data-tip": runOf.stderr || null },
+    earlier + (drift ? t("wbChildDrift") : t("wbChildFailed", { c: runOf.exitCode == null ? (runOf.signal || "—") : runOf.exitCode })));
 }
-// After an offline run ended well: its research dossier, once its output folder is open in the page. The helper hands
-// the page no files of a run (see NEW-EVAL-INTERFACES.zh-CN.md), so the folder is picked here, and the dossier opens
-// on its own once it is read.
-function wbDossierAction(batchId, out) {
-  const id = "premium/" + batchId, e = typeof catEntry === "function" ? catEntry(id) : null;
-  if (e && e.has.records) return el("button", { type: "button", class: "btn-quiet wb-dossier", onclick: () => openDossier(id) }, t("wbOpenDossier"));
-  return el("label", { class: "btn-quiet wb-dossier", for: "pick-folder", "data-tip": t("wbLoadOutTip", { o: out }), onclick: () => { wbState().afterLoad = id; } }, t("wbLoadOut", { o: out }));
+// Whether the folder open in the page is this run's output: its progress file of the batch names the newest
+// invocation the helper read from <out>/progress/<batch>.jsonl. Invocation ids are random, so a folder of the same
+// name, or an older output of a batch with the same id, does not pass.
+function wbLoadedHoldsRun(out, batchId) {
+  const w = wbState(), L = w.live;
+  if (!L || L.out !== out || L.batchId !== batchId || !L.state || !L.state.invocations.length) return false;
+  const want = L.state.invocations[L.state.invocations.length - 1].id;
+  return w.streams.some(s => s.batchId === batchId && (s.state || (s.state = WB.readProgress(s.text, s.batchId))).invocations.some(i => i.id === want));
+}
+// After an offline run ended: its research dossier, once its own output folder is open in the page. The helper hands
+// the page no files of a run (see NEW-EVAL-INTERFACES.zh-CN.md, N1), so the folder is picked here and the dossier
+// opens on its own once it is read and shown to be this run's. A dossier of the same batch id from another folder is
+// never opened in its place: the folder is asked for again.
+function wbDossierAction(run) {
+  const w = wbState(), id = "premium/" + run.batchId, e = typeof catEntry === "function" ? catEntry(id) : null;
+  if (e && e.has.records && wbLoadedHoldsRun(run.out, run.batchId)) return el("button", { type: "button", class: "btn-quiet wb-dossier", onclick: () => openDossier(id) }, t("wbOpenDossier"));
+  const miss = w.loadMiss && w.loadMiss.out === run.out && w.loadMiss.batchId === run.batchId;
+  return el("span", { class: "wb-dossier-box" }, miss ? el("span", { class: "wb-err wb-load-miss", text: t("wbLoadMiss", { o: run.out }) + " " }) : null,
+    el("label", { class: "btn-quiet wb-dossier", for: "pick-folder", "data-tip": t("wbLoadOutTip", { o: run.out }),
+      onclick: () => { w.afterLoad = { id, out: run.out, batchId: run.batchId }; w.loadMiss = null; } }, t("wbLoadOut", { o: run.out })));
+}
+// Called once a folder is read (app/02): the dossier asked for opens only when the folder is that run's output.
+function wbAfterLoad(open) {
+  const w = st.wb, want = w && w.afterLoad;
+  if (!want) return;
+  w.afterLoad = null;
+  if (open) return;
+  if (catEntry(want.id) && wbLoadedHoldsRun(want.out, want.batchId)) openDossier(want.id);
+  else { w.loadMiss = want; wbLiveRedraw(); }
 }
 
 // ---------- Plate II: the plan ----------
 const wbStatusPip = s => pip(s === "ready" ? "good" : s === "partial" ? "needs_review" : "fail");
 // opts, from the new evaluation (app/18): pick false leaves out the choice of plan (its plan is the one its form made),
 // note goes under the heading, empty replaces the empty state's words, replan makes the plan again from its own form,
-// and hold, when set, says why the run command is not given yet.
+// reread reads the form's materials again, and hold, when set, says why the run command is not given yet.
 function wbPlanPlate(entry, opts) {
   const o = opts || {};
   const w = wbState(), sec = wbSection(2);
@@ -606,6 +709,15 @@ function wbPlanPlate(entry, opts) {
   if (done && done.jobsDone > n.complete) {
     sec.append(el("p", { class: "wb-stale small" }, t("wbPlanStale", { d: done.jobsDone, t: done.jobsTotal }),
       w.helper && entry.source === "helper" && !(w.run && w.run.state === "running") ? el("button", { type: "button", class: "btn-quiet", disabled: !!w.busy, onclick: () => wbBusy("plan", o.replan || wbMakePlan) }, t("wbPlanAgain")) : null));
+  }
+  // Core planned other materials than the page showed: what differs, and the way back (read again, then plan again).
+  const diff = gate === "differs" ? wbDiffers(entry) : [];
+  if (diff.length) {
+    const cards = list => list.map(c => c.id + " v" + c.version + " · " + String(c.contentHash || "").replace(/^sha256:/u, "").slice(0, 8)).join(", ") || "—";
+    const sha = x => String(x).replace(/^sha256:/u, "").slice(0, 12);
+    sec.append(el("div", { class: "wb-stale wb-differs", role: "status" }, el("strong", { text: t("wbDiffersTitle") }),
+      el("ul", null, ...diff.map(d => el("li", { text: d.what === "config" ? t("wbDiffConfig", { a: sha(d.shown), b: sha(d.planned) }) : t("wbDiffCards", { a: cards(d.shown), b: cards(d.planned) }) }))),
+      w.helper ? el("button", { type: "button", class: "btn-quiet wb-reread", disabled: !!w.busy, onclick: () => (o.reread || wbReread)() }, t("wbReread")) : null));
   }
   if (plan.blockers.length || plan.warnings.length || plan.unchecked.length) {
     const group = (key, items, cls) => (items.length ? el("div", { class: "wb-issues " + cls }, el("h3", { text: t(key) }),
@@ -727,7 +839,7 @@ function wbProgressPlate(plan, opts) {
   const w = wbState(), sec = wbSection(n0);
   const stream = wbStream(plan);
   const s = stream && stream.state;
-  const running = !!(w.helper && w.run && w.run.state === "running" && plan && w.run.batchId === plan.batchId);
+  const running = !!(w.helper && w.run && w.run.state === "running" && wbSameRun(w.run, plan));
   const latest = s && s.latest;
   const phase = !s || s.phase === "none" ? "none" : s.phase === "open" ? (running ? "running" : stream.live ? "open" : "open-file") : s.phase;
   // Two or more loaded progress files of this batch (from different folders): one at a time, chosen here.
@@ -834,7 +946,7 @@ function wbControls(plan, stream, s, running, opts) {
   const cmd = WB.runCommand(plan);
   const out = wbOutOf(plan);
   const marks = WB.stopCommands(out, plan.batchId || "");
-  const L = w.live && w.live.batchId === plan.batchId ? w.live : null;
+  const L = wbSameRun(w.live, plan) ? w.live : null;
   const stopOn = !!(L && L.stop);
   const phase = s ? s.phase : "none";
   const hold = o.hold || null;
@@ -856,7 +968,8 @@ function wbControls(plan, stream, s, running, opts) {
     } else if (gate) {
       // Used, replaced, changed since, not verified, or not runnable here: why, and (where planning again can help) how.
       row.append(el("span", { class: "small faint wb-hold", text: gate === "used" && (phase === "stopped" || phase === "open") ? t("wbResumeReplan") : wbGateWord(entry, gate) }));
-      if (gate === "used" || gate === "changed" || gate === "replaced") row.append(replan());
+      if (gate === "differs" && w.helper) row.append(el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => (o.reread || wbReread)() }, t("wbReread")));
+      if (gate === "used" || gate === "changed" || gate === "replaced" || gate === "differs") row.append(replan());
     } else if (hold) {
       row.append(el("span", { class: "small faint wb-hold", text: hold }));
     } else if (wbConfirmed(entry)) {
@@ -868,7 +981,7 @@ function wbControls(plan, stream, s, running, opts) {
         el("span", { class: "small faint", text: t("wbConfirmLine") }));
     } else row.append(el("span", { class: "small faint wb-hold", text: t("neHoldConfirm") }));
     box.append(row);
-    const line = wbRunLine(plan);
+    const line = wbRunLine(plan, entry);
     if (line) box.append(line);
     box.append(el("p", { class: "small faint wb-marker" }, t("wbMarker"), " ", el("span", { class: "mono", text: marks ? marks.path : "—" }), wbDot, stopOn ? t("wbMarkerOn") : t("wbMarkerOff")));
   }
@@ -882,5 +995,7 @@ function wbControls(plan, stream, s, running, opts) {
   box.append(manual);
   return box;
 }
+// The workbench's config read again after it changed on disk, with the changes typed so far.
+function wbReread() { const s = wbState().setup; if (s.config) wbLoadConfig(s.config, true, true); }
 async function wbStop() { const w = wbState(), L = w.live; L.stop = (await wbApi("POST", "/api/stop", { out: L.out, batch: L.batchId })).exists; }
 async function wbUnstop() { const w = wbState(), L = w.live; L.stop = (await wbApi("POST", "/api/unstop", { out: L.out, batch: L.batchId })).exists; }

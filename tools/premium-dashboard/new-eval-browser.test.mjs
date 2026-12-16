@@ -16,7 +16,7 @@
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job, after
 // `npm run build`.
-/* global document, Event, File, MouseEvent, Response, catEntry, loadFiles, neMat, neNow, neRender, st, wbApi, setTimeout, window */
+/* global document, Event, File, MouseEvent, Response, catEntry, loadFiles, neMat, neNow, neRender, st, wbApi, wbBusy, wbMakePlan, setTimeout, window */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -131,7 +131,7 @@ test("one rail entry, two ways in; a quick test asks for the few things it needs
     assert.deepEqual(q.langs, [["en", true], ["zh-CN", false]], "one language, the config's first");
     assert.equal(q.repeats, "1");
     assert.equal(q.out, "runs/quick", "a quick test keeps its own ledger");
-    assert.match(q.batch, /^synthetic-workbench-quick-\d{8}-\d{4}$/u, "and its own batch");
+    assert.match(q.batch, /^synthetic-workbench-quick-\d{8}-\d{6}-[0-9a-f]{6}$/u, "and its own batch");
     assert.match(await h.text("#ne-k-elig + .ne-v"), /^Exploratory · not research evidence/u);
     assert.match(await h.text("#ne-k-mode + .ne-v"), /^Offline replay/u);
     // What the config fixes, as the config says it, and the words that it is not changed here.
@@ -371,6 +371,14 @@ function copyExample(rel) {
   cpSync(join(repo, "examples/premium"), join(repo, rel), { recursive: true });
   return { config: rel + "/config.json", cards: rel + "/cards", tape: rel + "/tape.json", out: rel + "/out" };
 }
+// The files of a folder under the checkout, as the folder picker hands them to the page (paths start with its name).
+function folderFiles(rel) {
+  const files = [];
+  const walk = (dir, at) => { for (const f of readdirSync(dir, { withFileTypes: true })) { const p = join(dir, f.name); if (f.isDirectory()) walk(p, at + f.name + "/"); else if (!f.name.startsWith(".")) files.push({ path: at + f.name, text: readFileSync(p, "utf8") }); } };
+  walk(join(repo, rel), rel.split("/").pop() + "/");
+  return files;
+}
+const loadFolder = (h, files) => h.call(async list => { const fs = list.map(x => { const f = new File([x.text], x.path.split("/").pop()); f.fullPath = x.path; return f; }); await loadFiles(fs, list[0].path.split("/")[0]); return true; }, files);
 // A path typed by hand: "another path…" chosen, the path typed and left.
 async function typePath(h, id, value) {
   await h.pick("#" + id, "\u0000other");
@@ -419,7 +427,7 @@ test("with the helper: Core's materials, a quick test planned, confirmed and sta
       const sent = await h.eval("neNow().plan.form");
       assert.deepEqual(runs[0][1], { planId: runs[0][1].planId, target: sent.target, options: sent.options }, "the start names the plan, the target and the options of the form");
       assert.deepEqual(await h.eval("[st.wb.run.exitCode, st.wb.live.state.latest.jobsDone, st.wb.live.state.latest.jobsTotal]"), [0, 1, 1]);
-      assert.match(await h.text("#wb-5 .wb-run-line"), /^Offline replay ended \(exit code 0\)/u);
+      assert.match(await h.text("#wb-5 .wb-run-line"), /^The child exited normally \(exit code 0\) and Core reports the batch complete\. .*not that the evaluation passed/u);
       // Used: said, with the way to plan again; never a second start of the same plan.
       assert.equal((await h.eval(entryOf("neNow().plan"))).gate, "used");
       assert.match(await h.text("#wb-5 .wb-hold"), /started once/u);
@@ -436,13 +444,10 @@ test("with the helper: Core's materials, a quick test planned, confirmed and sta
       const batch = e.batch;
       assert.match(await h.text("#wb-5 .wb-dossier"), new RegExp("^Open " + rel + " for the research dossier$", "u"));
       await h.call(() => { document.querySelector("#wb-5 .wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
-      assert.equal(await h.eval("st.wb.afterLoad"), "premium/" + batch);
-      const name = rel.split("/").pop();
-      const files = [];
-      const walk = (dir, at) => { for (const f of readdirSync(dir, { withFileTypes: true })) { const p = join(dir, f.name); if (f.isDirectory()) walk(p, at + f.name + "/"); else if (!f.name.startsWith(".")) files.push({ path: at + f.name, text: readFileSync(p, "utf8") }); } };
-      walk(join(repo, rel), name + "/");
+      assert.deepEqual(await h.eval("st.wb.afterLoad"), { id: "premium/" + batch, out: rel, batchId: batch });
+      const name = rel.split("/").pop(), files = folderFiles(rel);
       assert.ok(files.some(f => /^[^/]+\/records\//u.test(f.path)) && files.some(f => f.path === name + "/batches/" + batch + ".json"));
-      await h.call(async list => { const fs = list.map(x => { const f = new File([x.text], x.path.split("/").pop()); f.fullPath = x.path; return f; }); await loadFiles(fs, list[0].path.split("/")[0]); return true; }, files);
+      await loadFolder(h, files);
       await h.until(id => st.view === "dossier" && !!st.dossier && st.dossier.id === id, "the batch's dossier", 100, ["premium/" + batch]);
       assert.deepEqual(await h.call(id => { const e = catEntry(id); return [e.has.records, e.has.batchFile, e.has.progress, e.scale.n]; }, "premium/" + batch), [true, true, true, 1]);
     });
@@ -650,6 +655,413 @@ test("with the helper: paths typed by hand, materials or ledger changed after th
       assert.match(await h.text("#ne-sum .wb-err"), /Core's plan checker is missing: the plan is a preview/u);
       assert.match(await h.text("#wb-4 .ne-confirm-row"), /^not verified by Core$/u);
       assert.equal(await h.eval("!!document.getElementById('ne-confirm') || !!document.querySelector('#wb-5 .wb-start')"), false);
+    });
+  });
+});
+
+// ---------- GPT's integration review of B4-C (R01–R04 and two checks): counter-examples ----------
+// Each fails on the integration head before the fix (70fee57) on the behaviour it names, and passes after it.
+// Synthetic material only; offline replay under the network guard.
+const quickReady = async (h, out) => {
+  await h.until(ready, "the helper's materials", 200);
+  await h.click(".ne-adv > summary");
+  await h.fill("#ne-adv-out", out);
+};
+const nePlan = async (h, saved) => {
+  saved.add(await h.eval("neBuild(neNow()).path"));
+  const n = await h.eval("st.wb.plans.length");
+  await h.click("#ne-make");
+  await h.until(k => st.wb.plans.length > k && !st.wb.busy, "Core's plan", 200, [n]);
+  // A quick test given a new batch on the way (R04) writes its config under the new name.
+  saved.add(await h.eval("neNow().saved && neNow().saved.path"));
+};
+const wbPlanNow = async h => {
+  const n = await h.eval("st.wb.plans.length");
+  await h.click("#wb-setup-actions .btn-primary");
+  await h.until(k => st.wb.plans.length > k && !st.wb.busy, "the workbench's plan", 200, [n]);
+};
+const wbReady = h => h.until("!!(st.wb && st.wb.suggest && st.wb.base) && !!document.querySelector('#wb-setup-actions .btn-primary')", "the workbench's form", 200);
+// A copy of the example config under the test's folder with a batch id of its own.
+function configCopy(rel, tag) {
+  const dir = join(repo, rel, tag);
+  cpSync(join(repo, "examples/premium"), dir, { recursive: true });
+  const c = JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
+  c.batchId = "r01-" + tag + "-" + process.pid;
+  writeFileSync(join(dir, "config.json"), JSON.stringify(c, null, 2) + "\n");
+  return { path: rel + "/" + tag + "/config.json", batchId: c.batchId };
+}
+// A quick test of one job planned, confirmed and run to its end in out, under a batch id typed by hand.
+async function quickRun(h, saved, out, batch) {
+  await h.fill("#ne-adv-out", out);
+  if (batch) await h.fill("#ne-adv-batchId", batch);
+  await nePlan(h, saved);
+  await h.click("#ne-confirm");
+  await h.click("#wb-5 .wb-start");
+  await h.until(o => st.wb.run && st.wb.run.out === o && st.wb.run.state === "exited" && st.wb.live.state && st.wb.live.state.phase === "complete", "the run's end in " + out, 300, [out]);
+}
+
+test("with the helper (R01): a config read that comes back last never replaces the config chosen after it, nor its changes, its saved copy or its plan", { timeout: 300000 }, async t => {
+  await withHelper(t, "r01a", async ({ url, origin, rel, saved }) => {
+    const A = configCopy(rel, "a"), B = configCopy(rel, "b");
+    await withPage({ url: url + "#workbench", origin }, async h => {
+      await wbReady(h);
+      await h.pick("#wb-f-out", rel + "/out");
+      await h.eval(SPY);
+      // A is chosen and read slowly; B is chosen, read first and changed; A's answer then comes last.
+      await h.call(() => { window.__spy.delay["POST /api/read-config"] = 1500; return true; });
+      await h.pick("#wb-f-config", A.path);
+      await h.pick("#wb-f-config", B.path);
+      await h.until(b => !!st.wb.base && st.wb.base.config.batchId === b, "B read", 80, [B.batchId]);
+      await h.fill("#wb-v-repeats", "2");
+      await sleep(1800);
+      assert.equal((await calls(h, "POST /api/read-config")).length, 2);
+      assert.deepEqual(await h.eval("[st.wb.setup.config, st.wb.base && st.wb.base.path, st.wb.base && st.wb.base.config.batchId, JSON.stringify(st.wb.edits)]"), [B.path, B.path, B.batchId, '{"repeats":2}']);
+      assert.equal(await h.text("#wb-1-title"), B.batchId);
+      // The plan is B's: its batch, its change, its saved copy.
+      await wbPlanNow(h);
+      saved.add(await h.eval("st.wb.saved && st.wb.saved.path"));
+      assert.deepEqual(await h.eval("(() => { const p = st.wb.plans[st.wb.plans.length - 1]; return [p.plan.batchId, p.plan.repeats, st.wb.saved.path.split('/').pop().startsWith(p.plan.batchId + '-')]; })()"), [B.batchId, 2, true]);
+    });
+  });
+});
+
+test("with the helper (R01): while the chosen config is read, nothing is planned from the config before it", { timeout: 300000 }, async t => {
+  await withHelper(t, "r01b", async ({ url, origin, rel }) => {
+    const A = configCopy(rel, "a");
+    await withPage({ url: url + "#workbench", origin }, async h => {
+      await wbReady(h);
+      await h.pick("#wb-f-out", rel + "/out");
+      // A change to the config open now (the example): it belongs to that config only.
+      await h.fill("#wb-v-repeats", "3");
+      await h.eval(SPY);
+      await h.call(() => { window.__spy.delay["POST /api/read-config"] = 1500; return true; });
+      await h.pick("#wb-f-config", A.path);
+      // Neither the button nor a direct call plans while A is read.
+      assert.equal(await h.eval("document.querySelector('#wb-setup-actions .btn-primary').disabled"), true, "no plan button while a config is read");
+      await h.call(() => { wbBusy("plan", wbMakePlan); return true; });
+      await sleep(2000);
+      assert.equal((await calls(h, "POST /api/plan")).length + (await calls(h, "POST /api/write-config")).length, 0, "nothing planned from the config before");
+      // Once A is read, the form is A's, without the example's change.
+      assert.deepEqual(await h.eval("[st.wb.base && st.wb.base.config.batchId, JSON.stringify(st.wb.edits)]"), [A.batchId, "{}"]);
+    });
+  });
+});
+
+test("with the helper (R01): a key typed into a field of the workbench withdraws the confirmation before the field is left", { timeout: 300000 }, async t => {
+  await withHelper(t, "r01c", async ({ url, origin, rel, saved }) => {
+    await withPage({ url: url + "#workbench", origin }, async h => {
+      await wbReady(h);
+      await h.pick("#wb-f-out", rel + "/out");
+      await h.fill("#wb-v-batch", "r01c-" + process.pid);
+      await wbPlanNow(h);
+      saved.add(await h.eval("st.wb.saved && st.wb.saved.path"));
+      await h.click("#wb-4 .wb-confirm");
+      assert.equal(await h.eval("!!document.querySelector('#wb-4 .wb-start')"), true);
+      await h.call(() => { document.getElementById("wb-f-out").focus(); return true; });
+      await h.fill("#wb-f-out", rel + "/out2");
+      assert.equal(await h.eval("!!document.querySelector('#wb-4 .wb-start')"), false, "no start after a key typed");
+      assert.match(await h.text("#wb-2 .wb-essentials"), /Run here ?setup changed/u);
+      assert.equal(await h.eval("document.activeElement && document.activeElement.id"), "wb-f-out", "the field keeps the caret");
+    });
+  });
+});
+
+test("with the helper (R02): the address switches the way in under the buttons' rule, and only a real switch withdraws a confirmation", { timeout: 300000 }, async t => {
+  await withHelper(t, "r02", async ({ url, origin, rel, saved }) => {
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, rel);
+      await nePlan(h, saved);
+      await h.click("#ne-confirm");
+      const gen = () => h.eval("st.wb.formGen");
+      const quick = () => h.eval("[!!st.ne.quick.plan.confirm, wbGate(st.ne.quick.plan)]");
+      // The address written again, and the same way in named again (another view, then back): nothing withdrawn.
+      let g = await gen();
+      await h.eval("document.body.click(); true");
+      await sleep(100);
+      await h.eval("location.hash = '#workbench'; true");
+      await h.until("st.view === 'workbench'", "the workbench");
+      await h.eval("location.hash = '#new'; true");
+      await h.until("st.view === 'new' && !!document.getElementById('wb-5')", "the new evaluation");
+      assert.equal(await gen(), g, "no withdrawal without a switch");
+      assert.deepEqual(await quick(), [true, null]);
+      // Typed into the address bar: the full evaluation, and the quick test's confirmation is gone, once.
+      await h.eval("location.hash = '#new?mode=full'; true");
+      await h.until("st.ne.mode === 'full'", "the full evaluation");
+      assert.deepEqual(await quick(), [false, "changed"], "the address switch withdrew the confirmation");
+      assert.equal(await gen(), g + 1);
+      // Back and forward are switches too, each once; the quick test's plan is not confirmable after the round trip.
+      g = await gen();
+      await h.eval("history.back(); true");
+      await h.until("st.ne.mode === 'quick' && location.hash === '#new'", "back to the quick test");
+      assert.equal(await gen(), g + 1);
+      assert.equal(await h.eval("!!document.getElementById('ne-confirm') || !!document.querySelector('#wb-5 .wb-start')"), false);
+      await h.eval("history.forward(); true");
+      await h.until("st.ne.mode === 'full'", "forward to the full evaluation");
+      assert.equal(await gen(), g + 2);
+      // The buttons: the same rule; the way in on screen pressed again changes nothing.
+      await h.click('.ne-mode[data-mode="quick"]');
+      assert.equal(await gen(), g + 3);
+      await h.click('.ne-mode[data-mode="quick"]');
+      assert.equal(await gen(), g + 3);
+    });
+    // A link straight to the full evaluation opens it.
+    await withPage({ url: url + "#new?mode=full", origin }, async h => {
+      await h.until("!!st.ne && st.ne.mode === 'full' && !!document.querySelector('.ne-mode[data-mode=\"full\"][aria-pressed=\"true\"]')", "the link's full evaluation", 200);
+    });
+  });
+});
+
+test("with the helper (R03): a run in one folder is not the run, the progress or the stop of a plan of the same batch id in another folder", { timeout: 300000 }, async t => {
+  await withHelper(t, "r03a", async ({ url, origin, rel, saved }) => {
+    const batch = "r03a-" + process.pid, one = rel + "/one", two = rel + "/two";
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, one);
+      await h.fill("#ne-adv-batchId", batch);
+      await h.fill("#ne-repeats", "300");
+      await nePlan(h, saved);
+      await h.click("#ne-confirm");
+      await h.click("#wb-5 .wb-start");
+      await h.until("st.wb.run && st.wb.run.state === 'running' && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "folder one running", 300);
+      // The same batch id into folder two, planned while folder one runs.
+      await h.fill("#ne-adv-out", two);
+      await nePlan(h, saved);
+      assert.equal(await h.eval("neNow().plan.form.options.find(([k]) => k === 'out')[1]"), two);
+      assert.equal(await h.eval("st.wb.run.state"), "running");
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-stop')"), false, "no stop for a run of another folder");
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-run-line')"), false, "no run line of another folder");
+      // Folder one's run is stopped from its own plan, and the marker goes into folder one.
+      await h.eval("setView('workbench'); true");
+      const i = await h.call(o => st.wb.plans.findIndex(p => p.form && p.form.options.some(([k, v]) => k === "out" && v === o)), one);
+      await h.until("!!document.getElementById('wb-plan-pick')", "the choice of plan");
+      await h.pick("#wb-plan-pick", String(i));
+      await h.until("!!document.querySelector('#wb-4 .wb-stop')", "folder one's stop");
+      await h.click("#wb-4 .wb-stop");
+      await h.until("st.wb.run.state === 'exited'", "the stop", 300);
+      assert.equal(existsSync(join(repo, one, "stop", batch)), true);
+      assert.equal(existsSync(join(repo, two, "stop")), false);
+      assert.equal(await h.eval("st.wb.run.result && st.wb.run.result.stopReason"), "operator_stop");
+    });
+  });
+});
+
+test("with the helper (R03): the research dossier of a run opens only from its own output folder, never a dossier of the same batch id from another", { timeout: 300000 }, async t => {
+  await withHelper(t, "r03b", async ({ url, origin, rel, saved }) => {
+    const batch = "r03b-" + process.pid, one = rel + "/one", two = rel + "/two";
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, one);
+      await quickRun(h, saved, one, batch);
+      // Folder one is open in the page; then the same batch id runs in folder two.
+      await loadFolder(h, folderFiles(one));
+      await h.eval("setView('new'); true");
+      await h.until("!!document.getElementById('ne-adv-out')", "the new evaluation");
+      await quickRun(h, saved, two, null);
+      assert.equal(await h.eval("st.wb.run.batchId"), batch);
+      // A dossier of this batch id is open, but it is folder one's: not offered as this run's.
+      assert.equal(await h.call(id => !!catEntry(id) && catEntry(id).has.records, "premium/" + batch), true);
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier')"), false, "no direct dossier of another folder");
+      assert.match(await h.text("#wb-5 .wb-dossier"), new RegExp("^Open " + two + " for the research dossier$", "u"));
+      // Folder one read again by mistake: no dossier opens, and the page says why.
+      await h.call(() => { document.querySelector("#wb-5 label.wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
+      await loadFolder(h, folderFiles(one));
+      await sleep(300);
+      assert.equal(await h.eval("st.view"), "new", "no dossier opened from the wrong folder");
+      assert.match(await h.text("#wb-5 .wb-load-miss"), /does not hold this run's progress/u);
+      // Folder two: the dossier opens.
+      await h.call(() => { document.querySelector("#wb-5 label.wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
+      await loadFolder(h, folderFiles(two));
+      await h.until(id => st.view === "dossier" && !!st.dossier && st.dossier.id === id, "folder two's dossier", 100, ["premium/" + batch]);
+    });
+  });
+});
+
+test("with the helper (R04): quick tests set up in the same minute never share a batch", { timeout: 300000 }, async t => {
+  await withHelper(t, "r04a", async ({ url, origin, rel }) => {
+    const m = copyExample(rel);
+    await withPage({ url: url + "#new", origin }, async h => {
+      await h.until(ready, "the helper's materials", 200);
+      const first = await h.eval("neNow().batchId");
+      // Another quick test set up at once (another config, then the first again): each its own batch.
+      await typePath(h, "ne-config", m.config);
+      await h.until(c => neNow().seeded === c, "the copied config", 80, [m.config]);
+      const second = await h.eval("neNow().batchId");
+      await h.pick("#ne-config", "examples/premium/config.json");
+      await h.until("neNow().seeded === 'examples/premium/config.json'", "the example again");
+      const third = await h.eval("neNow().batchId");
+      assert.equal(new Set([first, second, third]).size, 3, [first, second, third].join(" "));
+      assert.match(third, /-quick-\d{8}-\d{6}-[0-9a-f]{6}$/u);
+    });
+  });
+});
+
+test("with the helper (R04): a quick test run to the end gives the next one a new batch; a stop keeps the batch for the resume", { timeout: 300000 }, async t => {
+  await withHelper(t, "r04b", async ({ url, origin, rel, saved }) => {
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, rel + "/out");
+      const first = await h.eval("neNow().batchId");
+      await quickRun(h, saved, rel + "/out", null);
+      await nePlan(h, saved);
+      const second = await h.eval("neNow().batchId");
+      assert.notEqual(second, first, "a new batch after a quick test that ran to the end");
+      assert.equal(await h.eval("neNow().plan.plan.batchId"), second);
+      assert.match(await h.text("#wb-2 .ne-renewed"), /new quick test, batch/u);
+      // A stop keeps the batch: planned again after the stop, Core continues it.
+      await h.fill("#ne-repeats", "300");
+      await nePlan(h, saved);
+      assert.equal(await h.eval("neNow().batchId"), second, "nothing of this batch ran to the end yet");
+      await h.click("#ne-confirm");
+      await h.click("#wb-5 .wb-start");
+      await h.until("st.wb.run.state === 'running' && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "the run", 300);
+      await h.click("#wb-5 .wb-stop");
+      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped'", "the stop", 300);
+      assert.match(await h.text("#wb-5 .wb-run-line"), /^Offline replay stopped between jobs \(exit code 0 · operator_stop\)/u);
+      const done = await h.eval("st.wb.live.state.latest.jobsDone");
+      await h.press("#wb-5 .wb-actions", /^Withdraw stop$/u);
+      await h.until("!st.wb.busy && !st.wb.live.stop", "the stop withdrawn");
+      await h.press("#wb-5 .wb-actions", /^Plan again$/u);
+      await h.until("!st.wb.busy && wbGate(neNow().plan) === null", "the plan of what is left", 200);
+      assert.equal(await h.eval("neNow().batchId"), second);
+      assert.ok((await h.eval("neNow().plan.plan.counts.complete")) >= done);
+    });
+  });
+});
+
+// The full evaluation over a copy of the example, as it stands (Core reads the config file itself), typed paths.
+async function fullOverCopy(h, m) {
+  await h.until(ready, "the helper's materials", 200);
+  await h.click('.ne-mode[data-mode="full"]');
+  await typePath(h, "ne-config", m.config);
+  await h.until(c => neNow().config === c && neNow().seeded === c, "the typed config", 80, [m.config]);
+  await typePath(h, "ne-cards", m.cards);
+  await h.until(c => neNow().cards === c && neMat("cards", c) && neMat("cards", c).state === "ok", "the typed card folder", 80, [m.cards]);
+  await typePath(h, "ne-tape", m.tape);
+  await h.click(".ne-adv > summary");
+  await h.fill("#ne-adv-out", m.out);
+  assert.equal(await h.eval("neBuild(neNow()).changed.length"), 0, "the config as it stands");
+}
+const relabel = (m, label) => { const p = join(repo, m.config), c = JSON.parse(readFileSync(p, "utf8")); c.tutors[0].label = label; writeFileSync(p, JSON.stringify(c, null, 2) + "\n"); };
+
+test("with the helper: a config changed on disk after the page read it is caught by Core's fingerprint before any confirmation", { timeout: 300000 }, async t => {
+  await withHelper(t, "drift-config", async ({ url, origin, rel, saved }) => {
+    const m = copyExample(rel);
+    await withPage({ url: url + "#new", origin }, async h => {
+      await fullOverCopy(h, m);
+      // The config changes on disk after the page read it, before the plan: Core plans the new file.
+      relabel(m, "Synthetic tutor, changed on disk");
+      await nePlan(h, saved);
+      assert.equal(await h.eval("!!document.getElementById('ne-confirm') || !!document.querySelector('#wb-5 .wb-start')"), false, "nothing to confirm");
+      assert.equal(await h.eval("wbGate(neNow().plan)"), "differs");
+      assert.match(await h.text("#wb-2 .wb-differs"), /config fingerprint: this page shows [0-9a-f]{12}…, Core planned [0-9a-f]{12}…/u);
+      assert.match(await h.text("#wb-4 .ne-rev:nth-child(4)"), /does not match this setup/u);
+      // Read again: the page shows what Core read; the plan is then made again and stands.
+      await h.click("#wb-2 .wb-reread");
+      await h.until("!!document.querySelector('#ne-k-tutors + .ne-v') && /changed on disk/u.test(document.querySelector('#ne-k-tutors + .ne-v').textContent)", "the config read again", 100);
+      await h.press("#wb-2 .ne-stale", /^Plan the setup now$/u);
+      await h.until("!st.wb.busy && wbGate(neNow().plan) === null", "the plan again", 200);
+      assert.match(await h.text("#wb-4 .ne-rev:nth-child(4)"), /matches this setup/u);
+    });
+  });
+});
+
+test("with the helper: a card changed on disk after the page listed it is caught by its content hash before any confirmation", { timeout: 300000 }, async t => {
+  await withHelper(t, "drift-card", async ({ url, origin, rel, saved }) => {
+    const m = copyExample(rel);
+    const { hash } = await import(pathToFileURL(join(repo, "dist/src/premium/cards.js")).href);
+    await withPage({ url: url + "#new", origin }, async h => {
+      await fullOverCopy(h, m);
+      // A card changes on disk (its rules and the lock's content hash, so Core still reads it).
+      const dir = join(repo, m.cards), lockPath = join(dir, "cards.lock.json");
+      writeFileSync(join(dir, "rules.en.md"), readFileSync(join(dir, "rules.en.md"), "utf8") + "\nChanged on disk.\n");
+      const lock = JSON.parse(readFileSync(lockPath, "utf8")), raw = readFileSync(join(dir, "synthetic-tiles/card.json"), "utf8"), card = JSON.parse(raw);
+      const text = f => readFileSync(join(dir, f), "utf8");
+      const before = lock.cards[0].contentHash;
+      lock.cards[0].contentHash = hash(JSON.stringify([raw, text("synthetic-tiles/" + card.studentCard["zh-CN"]), text("synthetic-tiles/" + card.studentCard.en), text("rules.zh-CN.md"), text("rules.en.md")]));
+      writeFileSync(lockPath, JSON.stringify(lock, null, 2) + "\n");
+      await nePlan(h, saved);
+      assert.equal(await h.eval("!!document.getElementById('ne-confirm')"), false, "nothing to confirm");
+      assert.equal(await h.eval("wbGate(neNow().plan)"), "differs");
+      const said = await h.text("#wb-2 .wb-differs");
+      assert.ok(said.includes(before.slice(7, 15)) && said.includes(lock.cards[0].contentHash.slice(7, 15)), said);
+      // Read again, plan again: it stands.
+      await h.click("#wb-2 .wb-reread");
+      await h.until(c => neMat("cards", c) && neMat("cards", c).state === "ok", "the cards read again", 100, [m.cards]);
+      await h.press("#wb-5 .wb-actions", /^Plan again$/u);
+      await h.until("!st.wb.busy && wbGate(neNow().plan) === null", "the plan again", 200);
+    });
+  });
+});
+
+test("with the helper: the workbench holds its plan to the config it read in the same way", { timeout: 300000 }, async t => {
+  await withHelper(t, "drift-wb", async ({ url, origin, rel }) => {
+    const m = copyExample(rel);
+    await withPage({ url: url + "#workbench", origin }, async h => {
+      await wbReady(h);
+      await h.pick("#wb-f-config", m.config);
+      await h.until(c => !!st.wb.base && st.wb.base.path === c, "the config read", 80, [m.config]);
+      await h.pick("#wb-f-cards", m.cards);
+      await h.pick("#wb-f-tape", m.tape);
+      await h.pick("#wb-f-out", m.out);
+      relabel(m, "Synthetic tutor, changed again");
+      await wbPlanNow(h);
+      assert.equal(await h.eval("!!document.querySelector('#wb-4 .wb-confirm')"), false, "nothing to confirm");
+      assert.equal(await h.eval("wbGate(st.wb.plans[st.wb.plans.length - 1])"), "differs");
+      await h.click("#wb-2 .wb-reread");
+      await h.until("!st.wb.loading && !!st.wb.base && st.wb.base.config.tutors[0].label === 'Synthetic tutor, changed again'", "the config read again", 100);
+      await wbPlanNow(h);
+      assert.equal(await h.eval("wbGate(st.wb.plans[st.wb.plans.length - 1])"), null);
+    });
+  });
+});
+
+test("with the helper: a start whose answer is lost after the child started is told by the helper's run state: started, exited normally, complete, and none of it a pass", { timeout: 300000 }, async t => {
+  await withHelper(t, "outcome-a", async ({ url, origin, rel, saved }) => {
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, rel);
+      await nePlan(h, saved);
+      await h.click("#ne-confirm");
+      await h.eval(SPY);
+      // Test fixture: the page's fetch throws after the real request, as if the answer were lost on the way back.
+      await h.call(() => {
+        const real = window.fetch;
+        window.fetch = async (u, o) => { if (String(u) === "/api/run" && o && o.method === "POST") { window.fetch = real; await real(u, o); throw new TypeError("Failed to fetch"); } return real(u, o); };
+        return true;
+      });
+      await h.click("#wb-5 .wb-start");
+      await h.until("!!st.wb.launch && !!st.wb.launch.error", "the lost answer");
+      await h.until("st.wb.run && st.wb.run.planId === neNow().plan.planId && st.wb.run.state === 'exited' && st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run's end", 300);
+      assert.match(await h.text("#wb-5 .wb-run-line"), /^The child exited normally \(exit code 0\) and Core reports the batch complete\. .*not that the evaluation passed/u);
+      assert.equal(await h.eval("wbGate(neNow().plan)"), "used");
+      assert.equal((await calls(h, "POST /api/run")).length, 1);
+    });
+  });
+});
+
+test("with the helper: a start with no answer and no run is said as unknown, a refusal as a refusal, and neither is retried", { timeout: 300000 }, async t => {
+  await withHelper(t, "outcome-b", async ({ url, origin, rel, saved }) => {
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, rel);
+      await nePlan(h, saved);
+      await h.click("#ne-confirm");
+      await h.eval(SPY);
+      // Test fixture: the page's fetch fails before the request reaches the helper.
+      await h.call(() => {
+        const real = window.fetch;
+        window.fetch = async (u, o) => { if (String(u) === "/api/run" && o && o.method === "POST") { window.fetch = real; throw new TypeError("Failed to fetch"); } return real(u, o); };
+        return true;
+      });
+      await h.click("#wb-5 .wb-start");
+      await h.until("!!st.wb.launch && !!st.wb.launch.error && !st.wb.busy", "no answer");
+      await sleep(1500);
+      assert.match(await h.text("#wb-5 .wb-run-line"), /^The start request got no answer: this page cannot tell whether the helper started this plan/u);
+      assert.deepEqual(await h.eval("[wbGate(neNow().plan), st.wb.run.state]"), ["used", "idle"]);
+      // A refusal is a refusal (the helper's own 404, from a plan it no longer knows).
+      await nePlan(h, saved);
+      await h.click("#ne-confirm");
+      await h.call(async body => { await wbApi("POST", "/api/plan", body); return true; }, await h.eval("neNow().plan.form"));
+      await h.click("#wb-5 .wb-start");
+      await h.until("!st.wb.busy && st.wb.launch.status === 404", "the refusal");
+      assert.match(await h.text("#wb-5 .wb-run-line"), /^The helper no longer knows this plan .* HTTP 404$/u);
+      await sleep(1000);
+      assert.equal((await calls(h, "POST /api/run")).length, 1, "the fixture's start never reached the helper; the refused one was sent once");
     });
   });
 });

@@ -160,11 +160,26 @@ function neLock(dir) {
 }
 
 // ---------- the setup as a config, options and a fingerprint ----------
-// A quick test's batch: the config's batch id and the minute it was set up, so it starts its own ledger entry.
+// A quick test's batch: the config's batch id, the second it was set up and six random hex digits, so two quick tests
+// set up in the same minute (or second, or in two tabs) never share a batch, a ledger entry or a budget (R04).
 function neQuickId(base) {
   const d = new Date(), p = n => String(n).padStart(2, "0");
-  const stamp = d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes());
-  return (String(base).replace(/[^a-zA-Z0-9._-]/gu, "-").replace(/^[^a-zA-Z0-9]+/u, "").slice(0, 90) || "quick") + "-quick-" + stamp;
+  const stamp = d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  let tail;
+  try { tail = [...crypto.getRandomValues(new Uint8Array(3))].map(x => x.toString(16).padStart(2, "0")).join(""); }
+  catch { tail = Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, "0"); }
+  return (String(base).replace(/[^a-zA-Z0-9._-]/gu, "-").replace(/^[^a-zA-Z0-9]+/u, "").slice(0, 90) || "quick") + "-quick-" + stamp + "-" + tail;
+}
+// The page's own quick-test batch id serves one quick test: once a run of it, in its output folder, ended complete,
+// the next plan of the setup starts a new batch. A stop, or any other end, keeps it, so resuming continues the batch.
+// An id typed by hand is the person's and is never replaced. True when a new id was given.
+function neRenew(d, r) {
+  if (d.mode !== "quick" || !d.autoId || !r || r.state !== "ok") return false;
+  const out = d.out || "runs/premium";
+  const done = [...wbState().ends.values()].some(x => x.batchId === d.batchId && x.out === out && x.exitCode === 0 && x.result && x.result.status === "complete" && !x.result.stopReason);
+  if (!done) return false;
+  d.batchId = neQuickId(r.config.batchId);
+  return true;
 }
 // The first values of a setup, from its config: a quick test narrows it to one tutor, one language and one repeat and
 // says what it is for; a full evaluation starts as the config stands.
@@ -178,12 +193,14 @@ function neSeed(d, r) {
     d.languages = c.languages.length ? [c.languages[0]] : [];
     d.repeats = 1;
     d.batchId = neQuickId(c.batchId);
+    d.autoId = true;
     d.purpose = "Quick test from " + c.batchId + ": exploratory, not research evidence";
   } else {
     d.tutors = c.tutors.map(x => x.id);
     d.languages = [...c.languages];
     d.repeats = typeof c.repeats === "number" ? c.repeats : 1;
     d.batchId = c.batchId;
+    d.autoId = false;
     d.purpose = c.purpose || "";
   }
 }
@@ -280,6 +297,9 @@ function neShaCheck(entry) {
   const n = entry.ne;
   if (!n) return "none";
   if (n.found) return "match";
+  // Core's fingerprint of what the page showed (read-config's configSha256, or of the config exactly as written).
+  const want = entry.expect && entry.expect.configSha;
+  if (want) return want === entry.plan.configSha256 ? "match" : "differs";
   const sha = neShaNow(n.text);
   if (sha === undefined) return "pending";
   if (sha === null) return "none";
@@ -373,11 +393,12 @@ function renderNewLive() {
   if (entry && w.plans.includes(entry)) { w.planSel = w.plans.indexOf(entry); w.streamSel = null; }
   wbFollow(plan);
   const hold = neHold(d, found);
-  const kids = [wbPlanPlate(entry, { pick: false, note: nePlanNote(d, found), empty: neEmptyPlan(), replan: () => neMakePlan(d), hold })];
+  const reread = () => neReread(d);
+  const kids = [wbPlanPlate(entry, { pick: false, note: nePlanNote(d, found), empty: neEmptyPlan(), replan: () => neMakePlan(d), reread, hold })];
   if (plan) {
     const money = wbMoneyPlate(plan);
     if (!found.current) money.classList.add("ne-old");
-    kids.push(money, neConfirmPlate(d, found), wbProgressPlate(plan, { n: 5, hold, entry, form: () => neFormNow(d), replan: () => neMakePlan(d), confirmHere: false }));
+    kids.push(money, neConfirmPlate(d, found), wbProgressPlate(plan, { n: 5, hold, entry, form: () => neFormNow(d), replan: () => neMakePlan(d), reread, confirmHere: false }));
   }
   clear(live).append(...kids);
   if (!found || !found.current) { const p2 = $("wb-2"); if (p2 && plan) p2.classList.add("ne-old"); }
@@ -395,14 +416,17 @@ function neModes() {
   const where = DEMO ? t("neWhereDemo") : w.helper ? null : t("neWhereFile");
   return el("div", { class: "ne-top" }, box, where ? el("p", { class: "ne-where small", text: where }) : null);
 }
-function neSetMode(m) {
+// The way in, switched by its buttons or by the address (typed, a link, back and forward) under one rule (R02): a
+// switch that changes it withdraws every confirmation (a plan is confirmed where it was made); naming the same way in
+// again, as the address does each time it is written, changes nothing. True when it changed.
+function neSwitch(m) {
   const ne = neState();
-  if (ne.mode === m) return;
+  if (ne.mode === m) return false;
   ne.mode = m;
-  // Switching between the two ways in withdraws every confirmation (B4-C): a plan is confirmed where it was made.
   neTouch();
-  render();
+  return true;
 }
+function neSetMode(m) { if (neSwitch(m)) render(); }
 // A quick test carried over: the same config, materials, tutor, card, language and repeats as a full evaluation of its
 // own (its batch id, purpose and output folder start again from the config).
 function neToFull() {
@@ -412,8 +436,8 @@ function neToFull() {
   Object.assign(f, { config: q.config, cards: q.cards, cardScope: "one", cardId: q.cardId, tape: q.tape, judgePrompts: q.judgePrompts });
   neSeed(f, neConfig(f.config));
   Object.assign(f, { tutors: [...(q.tutors || [])], languages: [...(q.languages || [])], repeats: q.repeats });
-  ne.mode = "full";
-  neTouch();
+  // A new full draft is a change of the form even where the way in was already the full one.
+  if (!neSwitch("full")) neTouch();
   render();
   window.scrollTo(0, 0);
 }
@@ -469,7 +493,7 @@ function neSelect(id, value, list, onPick, opts) {
   s.append(el("option", { value: NE_OTHER, text: t("neOtherPath"), selected: typing }));
   if (!typing) return s;
   return el("div", { class: "ne-pathpick" }, s, el("input", { id: id + "-path", type: "text", class: "mono ne-path", spellcheck: "false", autocomplete: "off", placeholder: t("nePathHint"),
-    "aria-label": t("neOtherPath"), onchange: e => { const v = e.target.value.trim(); if (!v) return; d.other[id] = false; onPick(v); } }));
+    "aria-label": t("neOtherPath"), oninput: () => { neTouch(); neRefresh(); }, onchange: e => { const v = e.target.value.trim(); if (!v) return; d.other[id] = false; onPick(v); } }));
 }
 const neRedrawAfter = fn => (v, on) => { fn(v, on); neTouch(); neRender(); };
 const neRefreshAfter = fn => (v, on) => { fn(v, on); neTouch(); neRefresh(); };
@@ -626,7 +650,7 @@ function neAdvanced(d, keys) {
   const det = el("details", { class: "ne-adv", open: ne.advOpen ? true : null }, el("summary", { text: t(d.mode === "quick" ? "neAdjust" : "neAdvanced") }));
   det.addEventListener("toggle", () => { ne.advOpen = det.open; });
   const field = (k, label, tip) => neRow("adv-" + k, label, el("input", { id: "ne-adv-" + k, type: "text", class: "mono", value: d[k] || "", spellcheck: "false", autocomplete: "off",
-    oninput: e => { d[k] = e.target.value.trim(); neTouch(); neRefresh(); } }), { for: "ne-adv-" + k, tip });
+    oninput: e => { d[k] = e.target.value.trim(); if (k === "batchId") d.autoId = false; neTouch(); neRefresh(); } }), { for: "ne-adv-" + k, tip });
   for (const k of keys) det.append(k === "batchId" ? field("batchId", t("wbBatchId"), t("wbBatchIdTip")) : field("out", t("wbOut"), t(d.mode === "quick" ? "neOutQuickTip" : "neOutTip")));
   det.append(el("p", { class: "ne-note small" }, t("neAdvMore"), " ", el("button", { type: "button", class: "btn-quiet ne-link", onclick: () => setView("workbench") }, t("viewWorkbench"))));
   return det;
@@ -703,15 +727,25 @@ function neBusy(kind, fn) {
 }
 // Core's plan of the form, through the workbench's one request (app/11): a late answer is dropped there.
 async function neMakePlan(d) {
-  const w = wbState(), b = neBuild(d), fp = neFp(d);
+  const w = wbState();
+  const renewed = neRenew(d, neConfig(d.config));
+  if (renewed) { neTouch(); neRender(); }
+  const b = neBuild(d), fp = neFp(d);
   if (!b || !fp) return;
+  // What the page shows, to hold Core's plan against (app/11, wbDiffers): the config's fingerprint as Core gave it when
+  // it was read (or of the edited config exactly as the helper writes it), and the cards of the chosen scope as Core
+  // listed them.
+  const lock = neLock(d.cards);
+  const expect = { configSha: b.changed.length ? b.sha : b.r.sha || null,
+    cards: lock && lock.state === "ok" && lock.from === "core" ? (d.cardScope === "one" ? lock.cards.filter(c => c.id === d.cardId) : lock.cards)
+      .map(c => ({ id: c.id, version: c.version, contentHash: c.contentHash })) : null };
   const ans = await wbRequestPlan(d.target, cfg => neOptions(d, cfg), b.changed.length ? b.edited.config : null, d.config);
   if (!ans) return;
   if (ans.saved) d.saved = { path: ans.saved.path, gen: ans.gen };
   const n = w.plans.filter(p => p.ne && p.ne.mode === d.mode && !p.ne.found).length + 1;
   w.errorFrom = "ne";
   const entry = wbTakePlan(ans, t("nePlanFrom_" + d.mode, { n }),
-    { from: "new-" + d.mode, ne: { fp, mode: d.mode, text: ans.saved ? b.text : neConfigText(b.r.value), wrote: !!ans.saved, configPath: ans.form.options[0][1] } });
+    { from: "new-" + d.mode, expect, ne: { fp, mode: d.mode, text: ans.saved ? b.text : neConfigText(b.r.value), wrote: !!ans.saved, configPath: ans.form.options[0][1], renewed } });
   if (!entry) return;
   if (!w.error) w.errorFrom = null;
   w.planSel = w.plans.length - 1;
@@ -720,9 +754,19 @@ async function neMakePlan(d) {
   setTimeout(() => { const h = $("wb-2-title"); if (h && st.view === "new") { h.scrollIntoView({ block: "start" }); h.focus({ preventScroll: true }); } }, 0);
 }
 
+// The setup's config and card folder read again (a file changed on disk after it was read): Core is asked again, and
+// the plan made before stands for an earlier setup if what it read changed.
+function neReread(d) {
+  const ne = neState();
+  ne.reads.delete(d.config);
+  ne.mats.configs.delete(d.config);
+  if (d.cards) ne.mats.cards.delete(d.cards);
+  neRender();
+}
 // ---------- Plate II's note: whose plan this is ----------
 function nePlanNote(d, found) {
   if (!found) return null;
+  if (found.current && found.entry.ne && found.entry.ne.renewed) return el("p", { class: "ne-found ne-renewed small", text: t("neNewBatch", { b: found.entry.plan.batchId }) });
   if (!found.current) {
     return el("div", { class: "wb-stale ne-stale", role: "status" }, el("strong", { text: t("neStaleTitle") }), el("span", { text: t("neStale") }),
       wbState().helper ? el("button", { type: "button", class: "btn-quiet", disabled: !!wbState().busy || !!neProblems(d, neBuild(d)).length, onclick: () => neBusy("plan", () => neMakePlan(d)) }, t("neReplan")) : null);
@@ -800,4 +844,4 @@ function neConfirmPlate(d, found) {
 
 // ---------- the address ----------
 function neHash(p) { const ne = st.ne; if (ne && ne.mode === "full") p.mode = "full"; return p; }
-function neApplyHash(p) { const ne = neState(); ne.mode = p.mode === "full" ? "full" : "quick"; return true; }
+function neApplyHash(p) { neSwitch(p.mode === "full" ? "full" : "quick"); return true; }
