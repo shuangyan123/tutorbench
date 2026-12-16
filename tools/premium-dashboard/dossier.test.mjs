@@ -379,3 +379,120 @@ test("B2: a report's batch kind never settles batch and record kinds that disagr
   assert.equal(M.batchClass({ batchId: "x", kind: "evaluation", gate: "diagnostic" }, { batchKind: "calibration" }), "diagnostic");
   assert.equal(M.batchClass({ batchId: "x", kind: "evaluation" }, { batchKind: "calibration", diagnostic: true }), "diagnostic");
 });
+
+// ---------- the desk (OBS-002 B-3) ----------
+// The desk's lists are made from the catalogue's entries; each line names the dossier and the chapter it opens on.
+const deskOf = (c, ds, over = {}) => D.desk({ entries: c.entries, dataset: ds, M, recent: 5, ...over });
+const kindsOf = (desk, id) => desk.needs.filter(x => x.id === id).map(x => x.kind).sort();
+
+test("desk: a stop, a plan not run, a running batch and an open progress file each land in their own list, opening the execution chapter", () => {
+  const copy = v => JSON.parse(JSON.stringify(v));
+  const base = S.batches.find(b => b.batchId === "synthetic-pilot-01");
+  const src = S.records.filter(r => r.batchId === "synthetic-pilot-01");
+  const ds = M.buildDataset({ records: [Object.assign(copy(src[0]), { batchId: "fx-run", runId: "fx-run-1" })],
+    batches: [Object.assign(copy(base), { batchId: "fx-run", status: "running" }), Object.assign(copy(base), { batchId: "fx-stop", status: "budget_stop" }),
+      Object.assign(copy(base), { batchId: "fx-done", status: "complete", createdAt: "2025-01-02T00:00:00.000Z" })],
+    reports: [], expectations: [], reviews: [], gates: [], probeSets: [] });
+  const streams = [{ batchId: "fx-open", path: "runs/progress/fx-open.jsonl", phase: "open", at: "2026-12-14T00:00:00.000Z", last: "2026-12-14T00:05:00.000Z", done: 3, total: 10 },
+    { batchId: "fx-halt", path: "runs/progress/fx-halt.jsonl", phase: "stopped", at: "2026-12-13T00:00:00.000Z", reason: "operator_stop" }];
+  const plan = { path: "plans/fx-plan.json", plan: { batchId: "fx-plan", kind: "evaluation", counts: { jobs: 4 } } };
+  const c = D.catalogue({ dataset: ds, M, inst: null, sourceKind: "folder", plans: [plan], streams });
+  const desk = deskOf(c, ds);
+  const need = (id, kind) => desk.needs.find(x => x.id === "premium/" + id && x.kind === kind);
+  assert.deepEqual([need("fx-stop", "stopped").level, need("fx-stop", "stopped").ch, need("fx-stop", "stopped").value], ["crit", "execution", "budget_stop"]);
+  assert.deepEqual([need("fx-halt", "stopped").from, need("fx-halt", "stopped").reason], ["progress", "operator_stop"], "a progress file's stop names its reason and its file");
+  assert.deepEqual([need("fx-plan", "planned").level, need("fx-plan", "planned").ch], ["info", "execution"]);
+  const run = id => desk.running.find(x => x.id === "premium/" + id);
+  assert.deepEqual([run("fx-run").from, run("fx-run").value], ["batch", "running"], "the batch file says running");
+  assert.deepEqual([run("fx-open").from, run("fx-open").done, run("fx-open").total, run("fx-open").last], ["progress", 3, 10, "2026-12-14T00:05:00.000Z"], "no end in the progress file, how far its last line says");
+  assert.equal(desk.running.length, 2);
+  // Most serious first.
+  assert.deepEqual(desk.needs.map(x => x.level), [...desk.needs.map(x => x.level)].sort((a, b) => ["crit", "warn", "info"].indexOf(a) - ["crit", "warn", "info"].indexOf(b)));
+  // Recent: what neither waits nor runs, newest first, with no date limit (a batch from 2025 still counts).
+  assert.deepEqual(desk.recent.map(e => e.id), ["premium/fx-done"]);
+  // The local helper running a batch puts it in Running, whatever an earlier file says.
+  const live = deskOf(c, ds, { live: { batchId: "fx-done" } });
+  assert.deepEqual(live.running.find(x => x.id === "premium/fx-done").from, "helper");
+  assert.equal(live.recent.length, 0);
+});
+
+test("desk: conversations waiting for review are counted under the batch's own judge configuration, as its dossier counts them", () => {
+  const copy = v => JSON.parse(JSON.stringify(v));
+  const ds0 = dataset();
+  const waiting = ds0.runs.filter(r => r.batchId === "synthetic-pilot-02").filter(r => M.runView(r, ds0.judgeVersions[0], null, ds0.supersededBy).state === "needs_review");
+  assert.ok(waiting.length >= 3);
+  // The same conversations in a batch of their own, scored under the folder's second judge configuration.
+  const moved = waiting.map((r, i) => Object.assign(copy(r), { batchId: "fx-jv", runId: "fx-jv-" + i, scorings: r.scorings.map(s => Object.assign(copy(s), { judgeConfig: Object.assign(copy(s.judgeConfig), { version: ds0.judgeVersions[1] }) })) }));
+  const ds = dataset({ records: [...S.records, ...moved], batches: [...S.batches, Object.assign(copy(S.batches.find(b => b.batchId === "synthetic-pilot-02")), { batchId: "fx-jv" })] });
+  assert.equal(ds.judgeVersions[0], ds0.judgeVersions[0], "the folder's first configuration is not this batch's");
+  const c = D.catalogue({ dataset: ds, M, inst: null, sourceKind: "sample", plans: [], streams: [] });
+  const desk = deskOf(c, ds);
+  const own = id => { const runs = ds.runs.filter(r => r.batchId === id), v = D.batchJudgeVersions(runs)[0]; return D.premiumConclusion(runs.map(r => M.runView(r, v, ds.latestCard, ds.supersededBy)), M).all.needsReview; };
+  const item = id => desk.needs.find(x => x.id === "premium/" + id && x.kind === "review");
+  assert.equal(item("fx-jv").n, waiting.length, "counted under its own configuration (under the folder's it would be none)");
+  assert.equal(item("fx-jv").n, own("fx-jv"));
+  assert.deepEqual([item("fx-jv").ch, item("fx-jv").filter], ["evidence", { state: "needs_review" }], "it opens the evidence chapter on those conversations");
+  for (const e of c.entries.filter(x => x.system === "premium" && x.has.records)) assert.equal(item(e.batchId) ? item(e.batchId).n : 0, own(e.batchId), e.batchId);
+});
+
+test("desk: a calibration's content review waits as its report and review file say; a diagnostic batch's never does", () => {
+  const items = machines => ({ verdict: "PENDING_REVIEW", runs: [{ runId: "r1", reviewItems: machines.map((m, i) => ({ itemId: "i" + i, machine: m })) }] });
+  assert.deepEqual(D.reviewWaiting({ verdict: "PENDING_REVIEW", humanReviewPending: true, runs: [] }, null), { state: "flag", n: null });
+  assert.equal(D.reviewWaiting({ verdict: "PASS", humanReviewPending: false, runs: [] }, null), null);
+  assert.deepEqual(D.reviewWaiting(items(["needs_review", "auto_fail", "auto_pass"]), null), { state: "nofile", n: 2 });
+  const open = { status: "open", items: [{ recordId: "r1", itemId: "i0", decision: "pass" }] };
+  assert.deepEqual(D.reviewWaiting(items(["needs_review", "needs_review", "auto_fail"]), open), { state: "open", n: 1 }, "decided and machine-settled items are not pending");
+  assert.deepEqual(D.reviewWaiting(items(["needs_review"]), { status: "open", items: [{ recordId: "r1", itemId: "i0", decision: "fail" }] }), { state: "open", n: 0 }, "a review not marked complete still waits");
+  assert.equal(D.reviewWaiting(items(["needs_review"]), { status: "complete", items: [] }), null);
+  assert.equal(D.reviewWaiting({ verdict: "CANNOT_CHECK" }, null), null);
+  const ds = dataset(), c = full(), desk = deskOf(c, ds);
+  for (const e of c.entries.filter(x => x.system === "premium" && x.purpose.cls === "diagnostic")) assert.deepEqual(kindsOf(desk, e.id).filter(k => k === "calib-review"), [], e.id);
+  const cal = desk.needs.filter(x => x.kind === "calib-review");
+  assert.ok(cal.length >= 2 && cal.every(x => x.ch === "reliability"));
+});
+
+test("desk: reading problems are this evaluation's own exactly as its dossier places them; those that name nothing are said once", () => {
+  const broken = { code: "unreadable_file", detail: "runs/records/broken.json: Unexpected token" };
+  for (const { ds, c } of [boundaryCatalogue([broken]), { ds: dataset(), c: D.catalogue({ dataset: dataset(), M, inst: inst(), sourceKind: "sample", plans: plans(), streams: streams() }) }]) {
+    const warnings = [...ds.warnings, ...(c.entries.some(e => e.system !== "premium") ? inst().warnings : [])];
+    const desk = D.desk({ entries: c.entries, dataset: { ...ds, warnings }, M });
+    let unassigned = null;
+    for (const e of c.entries) {
+      const W = D.warningsFor(e, warnings, e.batchId ? ds.runs.filter(r => r.batchId === e.batchId) : []);
+      const mine = new Set(W.own.map(w => w.code + " " + w.detail)).size;
+      const item = desk.needs.find(x => x.id === e.id && x.kind === "problems");
+      assert.equal(item ? item.n : 0, mine, e.id);
+      if (item) assert.equal(item.ch, "reliability");
+      unassigned ??= W.unassigned.length;
+      assert.equal(W.unassigned.length, unassigned);
+    }
+    assert.equal(desk.unplaced, unassigned ?? 0);
+  }
+  // batch-1 is not batch-10, r-1 is not r-12.
+  const { ds, c } = boundaryCatalogue([broken]);
+  const desk = deskOf(c, ds);
+  assert.deepEqual(kindsOf(desk, "premium/fx-pilot-1").filter(k => k === "problems"), []);
+  assert.equal(desk.needs.find(x => x.id === "premium/fx-pilot-3" && x.kind === "problems").n, 1);
+  assert.equal(desk.unplaced, 1);
+});
+
+test("desk: built from the files alone, the same whatever the input order, and fast on 5,000 batches", () => {
+  const a = deskOf(full(), dataset()), b = D.desk({ entries: full().entries, dataset: dataset({ records: [...S.records].reverse(), batches: [...S.batches].reverse() }), M });
+  assert.deepEqual(JSON.stringify(a), JSON.stringify(b));
+  for (const x of [...a.needs, ...a.running]) assert.ok(D.CHAPTERS.includes(x.ch || "execution"));
+  assert.ok(a.recent.length <= 5);
+  const copy = v => JSON.parse(JSON.stringify(v));
+  const base = S.batches.find(b => b.batchId === "synthetic-pilot-01"), src = S.records.find(r => r.batchId === "synthetic-pilot-01");
+  const batches = [], records = [];
+  for (let i = 0; i < 5000; i++) {
+    batches.push(Object.assign(copy(base), { batchId: "fx-many-" + i, status: i % 50 === 0 ? "budget_stop" : "complete", createdAt: new Date(Date.UTC(2026, 0, 1) + i * 60000).toISOString() }));
+    records.push(Object.assign(copy(src), { batchId: "fx-many-" + i, runId: "fx-many-r-" + i }));
+  }
+  const ds = M.buildDataset({ records, batches, reports: [], expectations: [], reviews: [], gates: [], probeSets: [] });
+  const c = D.catalogue({ dataset: ds, M, inst: null, sourceKind: "folder", plans: [], streams: [] });
+  const t0 = performance.now();
+  const desk = deskOf(c, ds);
+  const ms = performance.now() - t0;
+  assert.equal(desk.needs.filter(x => x.kind === "stopped").length, 100);
+  assert.ok(ms < 1500, `desk over 5,000 batches in ${Math.round(ms)} ms`);
+});

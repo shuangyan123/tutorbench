@@ -170,6 +170,8 @@ test("on a page over 13,000 px the rail stays on screen: one click changes the v
 test("the rail folds and unfolds, keeps the choice, and folded gives the plates its width", async () => {
   await withPage({ width: 1440, height: 900 }, async h => {
     await h.sample();
+    // A load opens on the desk (OBS-002 B-3); Plate I is the overview's.
+    await h.click(railItem("overview"));
     const width = () => h.eval("Math.round(document.getElementById('board').getBoundingClientRect().width)");
     const state = () => h.eval("[document.documentElement.getAttribute('data-rail'), localStorage.getItem('premium-dashboard-rail'), document.getElementById('rail-fold').getAttribute('aria-expanded')]");
     assert.deepEqual(await state(), ["full", null, "true"]);
@@ -242,7 +244,7 @@ test("on a phone the rail is a drawer: it opens over an inert page, closes with 
     await h.click("#nav-open");
     const open = () => h.eval("[document.documentElement.classList.contains('nav-open'), document.getElementById('paper').inert, document.getElementById('nav-open').getAttribute('aria-expanded')]");
     assert.deepEqual(await open(), [true, true, "true"]);
-    assert.equal(await h.eval("document.activeElement.getAttribute('data-view')"), "overview", "the focus goes to the open view's entry");
+    assert.equal(await h.eval("document.activeElement.getAttribute('data-view')"), "desk", "the focus goes to the open view's entry (a load opens on the desk)");
     await h.key("Escape");
     assert.deepEqual(await open(), [false, false, "false"]);
     assert.equal(await h.eval("document.activeElement.id"), "nav-open", "and comes back to the menu button");
@@ -383,7 +385,8 @@ test("the website's demo copy, which loads its sample by itself, does not shift 
     writeDemo(dir, { csp: "default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'" });
     for (const [width, height] of [[1440, 900], [390, 844]]) for (const lang of ["zh", "en"]) {
       await withPage({ width, height, lang, probe: true, url: pathToFileURL(join(dir, "index.html")).href }, async h => {
-        await h.until("!!st.dataset && !!document.querySelector('#board .key')", "the demo's sample");
+        // A load opens on the desk (OBS-002 B-3): its last list is drawn once the sample is in.
+        await h.until("!!st.dataset && !!document.querySelector('#desk-recent .cat-table')", "the demo's sample");
         await sleep(500);
         const total = await h.eval("globalThis.__shifts.reduce((a, b) => a + b, 0)");
         assert.ok(total < 0.05, `demo ${lang} ${width}px: shifted ${total} while loading its sample`);

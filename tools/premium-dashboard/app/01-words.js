@@ -1,5 +1,5 @@
-// Observatory, part 1 of 17: Every word on the page, Chinese and English, and the codes the runner writes.
-// index.html loads app/00 to app/17 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 1 of 18: Every word on the page, Chinese and English, and the codes the runner writes.
+// index.html loads app/00 to app/18 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 
@@ -1135,6 +1135,20 @@ Object.assign(T.en, {
 // ---------- the evaluation catalogue and the research dossier (OBS-002 B-2) ----------
 Object.assign(T.zh, {
   viewCatalogue: "评测目录", railGroup_research: "研究档案",
+  // the desk (OBS-002 B-3)
+  viewDesk: "案头", deskNeeds: "需要你", deskRunning: "正在执行", deskRecent: "最近",
+  deskAsOf: "读取于 {t}", deskAsOfTip: "案头只看文件里写的状态，以读取文件的那一刻为准；之后的变化，要重新打开文件夹才会出现。",
+  deskColEval: "评测", deskColWhat: "事项", deskColCh: "打开到", deskColBasis: "依据", deskColProgress: "进度", deskColDone: "已完成", deskColLast: "最后记录",
+  lvl_crit: "严重", lvl_warn: "注意", lvl_info: "提示",
+  needStopped: "停止：{s}", needReview: "{n} 段对话待复核，不计入结论", needReviewOne: "1 段对话待复核，不计入结论",
+  needCalib_flag: "检查报告标了待人复核", needCalib_nofile: "{n} 项待复核，还没有复核文件", needCalib_open: "复核未完成，{n} 项未定", needCalib_openDone: "各项都已决定，复核文件还没标完成",
+  needPlanned: "已生成计划，还没有执行", needErrors: "{n} / {m} 次案例运行出错",
+  needProblems: "{n} 个读取问题属于这项评测", needProblemsOne: "1 个读取问题属于这项评测",
+  needUnplaced: "{n} 个读取问题无法归到任何评测", needUnplacedOne: "1 个读取问题无法归到任何评测",
+  deskWholeData: "整份数据", deskSeeProblems: "读取问题", deskShowAll: "显示全部 {n} 项", deskAll: "全部 {n} 项评测 →",
+  deskNeedsNone: "文件里没有等你处理的事。", deskRunningNone: "文件里没有正在执行的评测。", deskRecentNone: "没有其他评测。",
+  run_batch: "批次文件写着执行中", run_progress: "进度文件没有结束记录", run_helper: "本机 helper 正在执行",
+  deskRunTip: "进度文件只说到它的最后一条记录：没有结束记录，可能还在跑，也可能中断了，只有执行它的进程知道。",
   ch_conclusion: "结论", ch_protocol: "实验方案", ch_diagnostics: "诊断", ch_evidence: "证据", ch_reliability: "可靠性", ch_execution: "执行", ch_export: "导出",
   sys_premium: "精品集", "sys_tutor-eval": "TutorEval", "sys_tutor-health": "Tutor Health", "sys_p1-audit": "P1 审计",
   purp_probe: "探针校准", gateWord: "关口 {g}", purp_unstated: "未写明", purp_unrecognized: "无法识别：{k}", purp_conflict: "说法不一：{k}",
@@ -1143,6 +1157,7 @@ Object.assign(T.zh, {
   srcKindSample: "合成示例", srcKindFolder: "打开的文件",
   mode_offline_replay: "离线回放", mode_hybrid_calibration: "混合校准", mode_live_evaluation: "实时评测",
   stProgress_complete: "已结束（据进度文件）", stProgress_stopped: "已停止（据进度文件）", stProgress_open: "没有结束记录（据进度文件）", stPlanned: "只有计划",
+  stProgressShort_complete: "已结束", stProgressShort_stopped: "已停止", stProgressShort_open: "没有结束记录",
   elig_synthetic: "合成，不作证据", elig_excluded: "诊断，不计入", elig_unknown: "未定，看协议", "elig_p2-eligible": "可进入 P2（文件写明）", "elig_p2-not-eligible": "不可进入 P2（文件写明）",
   eligRule_sample: "合成示例不是任何模型的真实表现", eligRule_diagnostic: "诊断批次不进入关口或最终结论", eligRule_protocol: "由这次评测的研究协议决定，文件没有写",
   eligRule_file: "审计文件自己写的 p2Eligible",
@@ -1164,7 +1179,10 @@ Object.assign(T.zh, {
   catRule: "一张目录，不是一把尺子：各体系的单位、分数和证据资格各自为准，不相加；只有文件写明的关系才连在一起。",
   catStatusUnknown: "未写明", catStatusStopped: "已停止",
   catRecent: "最近", catAll: "全部评测", catMatches: "符合的评测", catNone: "没有符合的评测。", catEmpty: "打开的数据里没有评测。",
-  catColEval: "评测", catColSystem: "体系", catColPurpose: "目的", catColSource: "来源与执行", catColStatus: "状态", catColElig: "证据资格", catColScale: "规模", catColWhen: "时间",
+  catColEval: "评测", catColSystem: "体系", catColPurpose: "目的", catColStatus: "状态", catColElig: "证据资格", catColScale: "规模", catColWhen: "时间",
+  catColMode: "执行方式", dimTip_mode: "怎么跑的：离线回放、混合校准或实时评测，按批次文件或计划所写。数据从哪来，写在表的上方。",
+  catSourceAll: "全部来自：{s}", catNotesShow: "展开全部说明", catNotesHide: "收起全部说明", catMoreLabel: "{e} 的说明与关联", catMoreTip: "说明、导师与关联",
+  catNoBatch: "无批次文件", catNoBatchTip: "状态、计划配置、预算和停止原因都不可知", catModeUnstated: "未写明",
   catWho: "导师",
   noBatchFile: "没有批次文件：计划配置、预算和停止原因不可知", onlyPlan: "只有计划文件，还没有执行记录", onlyProgress: "只有进度文件",
   rel_series: "同一校准系列", rel_prior: "前序批次", rel_gate: "关口", "rel_probe-set": "探针集", rel_derived: "据此生成的 Health 报告", rel_source: "来自 TutorEval 结果",
@@ -1237,6 +1255,20 @@ Object.assign(T.zh, {
 });
 Object.assign(T.en, {
   viewCatalogue: "Evaluations", railGroup_research: "Research",
+  // the desk (OBS-002 B-3)
+  viewDesk: "Desk", deskNeeds: "Needs you", deskRunning: "Running", deskRecent: "Recent",
+  deskAsOf: "Read at {t}", deskAsOfTip: "The desk shows only what the files say, as of the moment they were read; later changes appear when the folder is opened again.",
+  deskColEval: "Evaluation", deskColWhat: "What", deskColCh: "Opens at", deskColBasis: "Basis", deskColProgress: "Progress", deskColDone: "Done", deskColLast: "Last record",
+  lvl_crit: "serious", lvl_warn: "attention", lvl_info: "note",
+  needStopped: "Stopped: {s}", needReview: "{n} conversations await review and are not counted", needReviewOne: "1 conversation awaits review and is not counted",
+  needCalib_flag: "The checker's report waits for a person's review", needCalib_nofile: "{n} items to review, no review file yet", needCalib_open: "Review open, {n} items undecided", needCalib_openDone: "Every item decided, the review file not marked complete",
+  needPlanned: "Planned, not run yet", needErrors: "{n} of {m} case runs ended in an error",
+  needProblems: "{n} reading problems belong to this evaluation", needProblemsOne: "1 reading problem belongs to this evaluation",
+  needUnplaced: "{n} reading problems could not be placed in any evaluation", needUnplacedOne: "1 reading problem could not be placed in any evaluation",
+  deskWholeData: "All data", deskSeeProblems: "Reading problems", deskShowAll: "Show all {n}", deskAll: "All {n} evaluations →",
+  deskNeedsNone: "Nothing in the files waits for you.", deskRunningNone: "No evaluation in the files is running.", deskRecentNone: "No other evaluation.",
+  run_batch: "the batch file says running", run_progress: "no end in the progress file", run_helper: "running in the local helper",
+  deskRunTip: "A progress file says only what its last line says: with no end recorded, the run may still be going or may have been cut off, which only the process running it can tell.",
   ch_conclusion: "Conclusion", ch_protocol: "Protocol", ch_diagnostics: "Diagnostics", ch_evidence: "Evidence", ch_reliability: "Reliability", ch_execution: "Execution", ch_export: "Export",
   sys_premium: "Premium set", "sys_tutor-eval": "TutorEval", "sys_tutor-health": "Tutor Health", "sys_p1-audit": "P1 audit",
   purp_probe: "Probe calibration", gateWord: "gate {g}", purp_unstated: "Not stated", purp_unrecognized: "Not recognised: {k}", purp_conflict: "Files disagree: {k}",
@@ -1245,6 +1277,7 @@ Object.assign(T.en, {
   srcKindSample: "Synthetic sample", srcKindFolder: "Opened files",
   mode_offline_replay: "Offline replay", mode_hybrid_calibration: "Hybrid calibration", mode_live_evaluation: "Live evaluation",
   stProgress_complete: "ended (progress file)", stProgress_stopped: "stopped (progress file)", stProgress_open: "no end recorded (progress file)", stPlanned: "planned only",
+  stProgressShort_complete: "ended", stProgressShort_stopped: "stopped", stProgressShort_open: "no end recorded",
   elig_synthetic: "Synthetic, not evidence", elig_excluded: "Diagnostic, not counted", elig_unknown: "Not set, per protocol", "elig_p2-eligible": "P2-eligible (as filed)",
   "elig_p2-not-eligible": "Not P2-eligible (as filed)",
   eligRule_sample: "the synthetic sample is no model's real result", eligRule_diagnostic: "a diagnostic batch never feeds a gate or a final verdict",
@@ -1268,7 +1301,10 @@ Object.assign(T.en, {
   catRule: "One catalogue, not one measure: each system keeps its own units, scores and evidence standing, nothing is added across them, and entries are linked only where a file records it.",
   catStatusUnknown: "not stated", catStatusStopped: "stopped",
   catRecent: "Recent", catAll: "All evaluations", catMatches: "Matching evaluations", catNone: "No evaluation matches.", catEmpty: "The open data holds no evaluation.",
-  catColEval: "Evaluation", catColSystem: "System", catColPurpose: "Purpose", catColSource: "Source", catColStatus: "State", catColElig: "Eligibility", catColScale: "Size", catColWhen: "Time",
+  catColEval: "Evaluation", catColSystem: "System", catColPurpose: "Purpose", catColStatus: "State", catColElig: "Eligibility", catColScale: "Size", catColWhen: "Time",
+  catColMode: "Run mode", dimTip_mode: "How it ran: offline replay, hybrid calibration or live evaluation, as the batch file or the plan writes it. Where the data comes from is said above the table.",
+  catSourceAll: "All from: {s}", catNotesShow: "Show all notes", catNotesHide: "Hide all notes", catMoreLabel: "Notes and relations of {e}", catMoreTip: "Notes, tutors and relations",
+  catNoBatch: "no batch file", catNoBatchTip: "State, planned setup, budget and stop reason unknown", catModeUnstated: "not stated",
   catWho: "Tutors",
   noBatchFile: "No batch file: planned setup, budget and stop reason unknown", onlyPlan: "Plan file only, nothing run yet", onlyProgress: "Progress file only",
   rel_series: "Same calibration series", rel_prior: "Prior batches", rel_gate: "Gate", "rel_probe-set": "Probe set", rel_derived: "Health report built from it", rel_source: "Built from TutorEval result",

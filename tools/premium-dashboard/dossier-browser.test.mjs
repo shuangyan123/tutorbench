@@ -15,7 +15,7 @@
 //   what is visible, no word missing, and a big catalogue that stays quick.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global CSS, document, Event, File, performance, setTimeout, window, DOS, catEntry, catalogueNow, code, goChapter, loadFiles, openDossier, relayout, t */
+/* global CSS, document, Event, File, performance, setTimeout, window, DOS, catEntry, catalogueNow, chapterName, code, goChapter, loadFiles, openDossier, relayout, t */
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -124,7 +124,8 @@ const rowOpen = id => `.cat-row[data-id="${id}"] .cat-open`;
 test("the catalogue finds an evaluation by batch id, filters on what the files say, keeps its order, opens the dossier", async () => {
   await withPage({}, async h => {
     await h.sample();
-    assert.equal(await h.eval("st.view"), "overview", "the first view after loading is still the overview");
+    // OBS-002 B-3: a load opens on the desk (until B-3 it opened on the overview).
+    assert.equal(await h.eval("st.view"), "desk", "the first view after loading is the desk");
     await h.click('.rail-item[data-view="catalogue"]');
     assert.equal(await h.h1(), "Evaluations");
     const all = await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)");
@@ -405,6 +406,10 @@ test("no width from 320 to 3840 px scrolls sideways; the catalogue keeps its col
         const cat = await h.eval("[document.documentElement.scrollWidth - document.documentElement.clientWidth, (w => w.scrollWidth - w.clientWidth)(document.querySelector('.cat-wrap'))]");
         if (cat[0] > 0) found.push(`catalogue ${lang} ${width}px: ${cat[0]}px`);
         if (width >= 960 && cat[1] > 0) found.push(`catalogue table ${lang} ${width}px scrolls ${cat[1]}px`);
+        // The desk (OBS-002 B-3): the page never, and from 960 px none of its lists either.
+        const desk = await h.eval("setView('desk'); st.desk.all = true; render(); relayout(); [document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('#desk .scroll-x')].map(w => w.scrollWidth - w.clientWidth)]");
+        if (desk[0] > 0) found.push(`desk ${lang} ${width}px: ${desk[0]}px`);
+        if (width >= 960 && desk.slice(1).some(x => x > 0)) found.push(`desk lists ${lang} ${width}px scroll ${desk.slice(1).join(",")}px`);
         for (const id of [PILOT, "premium/synthetic-workbench"]) for (const ch of CHAPTERS) {
           const over = await h.call((i, c) => { openDossier(i, c); relayout(); return document.documentElement.scrollWidth - document.documentElement.clientWidth; }, id, ch);
           if (over > 0) found.push(`${id} ${ch} ${lang} ${width}px: ${over}px`);
@@ -420,7 +425,7 @@ test("both languages: no word missing, no hover repeating what is visible, no he
     await withPage({ lang }, async h => {
       await h.sample();
       // Every word the catalogue and the dossier use is there in both languages.
-      await h.eval("globalThis.WORD_RE = /^(cat|dos|dc|dp|dr|de|dx|di|ch_|sys_|purpKey_|mode_|elig_|eligRule_|unitN_|unitOne_|from_|dimTip_|rel_|lim|railGroup_research|viewCatalogue|findDossier)/u; true");
+      await h.eval("globalThis.WORD_RE = /^(cat|dos|dc|dp|dr|de|dx|di|ch_|sys_|purpKey_|mode_|elig_|eligRule_|unitN_|unitOne_|from_|dimTip_|rel_|lim|railGroup_research|viewCatalogue|findDossier|desk[A-Z]|need[A-Z]|run_(?:batch|progress|helper)$|lvl_|viewDesk|stProgressShort_)/u; true");
       const missing = await h.eval(`(() => { const re = WORD_RE;
         return [...Object.keys(T.en).filter(k => re.test(k) && !(k in T.zh)), ...Object.keys(T.zh).filter(k => re.test(k) && !(k in T.en))]; })()`);
       assert.deepEqual(missing, []);
@@ -445,6 +450,11 @@ test("both languages: no word missing, no hover repeating what is visible, no he
         return bad; })()`);
       const bad = [];
       await h.eval("setView('catalogue'); true");
+      bad.push(...await audit());
+      // The catalogue with every second row open, and the desk with every waiting line shown (OBS-002 B-3).
+      await h.eval("document.querySelector('#cat-list .cat-every').click(); true");
+      bad.push(...await audit());
+      await h.eval("setView('desk'); st.desk.all = true; render(); true");
       bad.push(...await audit());
       const ids = await h.call(pilot => { const es = catalogueNow().entries, f = p => { const e = es.find(p); return e ? e.id : null; };
         return [pilot, f(e => e.purpose.kind === "calibration"), f(e => e.purpose.kind === "calibration-probe"), "premium/synthetic-workbench",
@@ -565,5 +575,137 @@ test("R01–R03: unknown purpose, where a reading problem belongs, and what is n
     assert.match(cal.cls, /dr-unset/u, JSON.stringify(cal));
     assert.doesNotMatch(cal.state, /linked/iu);
     assert.match(cal.what, /fx-series/u, "the relations are still named, as not a dependency");
+  });
+});
+
+
+// ---------- B2-UX-01 and the desk (OBS-002 B-3) ----------
+test("B2-UX-01: one line per evaluation on a wide paper, the second row on demand, and opening it moves no column", async () => {
+  await withPage({ width: 1920, height: 1080 }, async h => {
+    await h.sample();
+    for (const lang of ["zh", "en"]) {
+      await h.lang(lang);
+      await h.click('.rail-item[data-view="catalogue"]');
+      const heights = await h.eval("[...document.querySelectorAll('#cat-list .cat-line')].map(tr => Math.round(tr.getBoundingClientRect().height * 10) / 10)");
+      assert.ok(heights.length >= 25);
+      assert.ok(Math.max(...heights) - Math.min(...heights) < 1, `${lang}: every line has one height at 1920 px: ${[...new Set(heights)].join(", ")}`);
+      assert.equal(await h.eval("document.querySelector('#cat-list .cat-wrap').classList.contains('fold')"), false, lang + ": nothing folds on a wide paper");
+      // Notes, tutors and relations wait under a chevron; source, state and eligibility are on the line itself.
+      const closed = await h.eval(`[document.querySelectorAll('#cat-list .cat-more[aria-expanded]').length, document.querySelectorAll('#cat-list tr.dt-notes').length,
+        [...document.querySelectorAll('#cat-list tr.dt-notes')].every(tr => tr.hidden), catalogueNow().entries.filter(catHasNotes).length]`);
+      assert.equal(closed[0], closed[1]);
+      assert.equal(closed[0], closed[3], "a chevron for every entry with something to disclose");
+      assert.equal(closed[2], true, "closed at first");
+      assert.ok(await h.eval("[...document.querySelectorAll('#cat-list .cat-line')].every(tr => tr.querySelector('.cat-mode') && tr.querySelector('.dt-status') && tr.querySelector('.cat-elig').textContent.trim())"));
+      assert.match(await h.eval("document.querySelector('#cat-list .cat-srcline').textContent"), lang === "zh" ? /合成示例/u : /Synthetic sample/u, "where the data came from is said once, over the table");
+      const cols = () => h.eval("[...document.querySelectorAll('#cat-list thead th')].map(th => Math.round(th.getBoundingClientRect().left))");
+      const before = await cols();
+      const id = "premium/synthetic-calibration-16";
+      await h.click(`.cat-row[data-id="${id}"] .cat-more`);
+      assert.deepEqual(await h.call(i => { const r = document.querySelector(`.cat-row[data-id="${CSS.escape(i)}"]`); return [r.querySelector(".cat-more").getAttribute("aria-expanded"), r.querySelector("tr.dt-notes").hidden]; }, id), ["true", false]);
+      assert.deepEqual(await cols(), before, lang + ": opening a second row moves no column");
+      // A click on the line (not on its button) closes it again, as on the Run checks lists.
+      await h.click(`.cat-row[data-id="${id}"] .cat-line .cat-elig`);
+      assert.equal(await h.call(i => document.querySelector(`.cat-row[data-id="${CSS.escape(i)}"] tr.dt-notes`).hidden, id), true);
+      await h.click("#cat-list .cat-every");
+      assert.equal(await h.eval("[...document.querySelectorAll('#cat-list tr.dt-notes')].every(tr => !tr.hidden)"), true, "every second row at once");
+      assert.deepEqual(await cols(), before, lang + ": and still no column moves");
+      assert.equal(await h.eval("document.activeElement.classList.contains('cat-every')"), true, "the focus stays on the button");
+      await h.click("#cat-list .cat-every");
+      assert.equal(await h.eval("[...document.querySelectorAll('#cat-list tr.dt-notes')].every(tr => tr.hidden)"), true);
+      // The title still opens the dossier at its conclusion.
+      await h.click(`.cat-row[data-id="${id}"] .cat-open`);
+      assert.deepEqual(await h.eval("[st.view, st.dossier.id, st.dossier.ch]"), ["dossier", id, "conclusion"]);
+    }
+    // A narrow paper folds the table (the system goes under the identifier) instead of scrolling it.
+    await h.page.viewport(960, 1080);
+    await h.lang("en");
+    await h.eval("setView('catalogue'); relayout(); true");
+    await sleep(200);
+    assert.deepEqual(await h.eval("(w => [w.classList.contains('fold'), w.scrollWidth - w.clientWidth, getComputedStyle(document.querySelector('#cat-list .cat-sys-k')).display])(document.querySelector('#cat-list .cat-wrap'))"),
+      [true, 0, "block"]);
+  });
+});
+
+test("the desk: a load opens on it, and every line opens its evaluation at the chapter it names", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    assert.deepEqual(await h.eval("[st.view, location.hash]"), ["desk", "#desk"]);
+    assert.equal(await h.h1(), "Desk");
+    const D = await h.eval(`(() => { const d = deskNow(); return { needs: d.needs.map(x => ({ id: x.id, ch: x.ch, kind: x.kind, n: x.n ?? null, filter: x.filter || null })),
+      running: d.running.length, recent: d.recent.map(e => e.id), unplaced: d.unplaced }; })()`);
+    assert.ok(D.needs.length >= 8, D.needs.length + " lines wait");
+    assert.equal(await h.eval("document.querySelector('.rail-item[data-view=\"desk\"] .n').textContent"), String(D.needs.length + (D.unplaced ? 1 : 0)), "the rail counts what waits");
+    for (const kind of ["stopped", "review", "calib-review", "errors"]) assert.ok(D.needs.some(x => x.kind === kind), kind);
+    await h.click("#desk-needs .more");
+    assert.equal(await h.eval("document.querySelectorAll('#desk-needs .desk-row').length"), D.needs.length + (D.unplaced ? 1 : 0), "all shown");
+    for (let i = 0; i < D.needs.length; i++) {
+      const x = D.needs[i];
+      // Every other line is opened by a click on the line itself, the rest by their button.
+      await h.click(i % 2 ? `#desk-needs .desk-row:nth-of-type(${i + 1}) .desk-what` : `#desk-needs .desk-row:nth-of-type(${i + 1}) .cat-open`);
+      const at = await h.eval("[st.view, st.dossier && st.dossier.id, st.dossier && st.dossier.ch, document.getElementById('view-title').textContent]");
+      assert.deepEqual(at.slice(0, 3), ["dossier", x.id, x.ch], x.kind + " " + x.id);
+      assert.equal(at[3], await h.call(c => chapterName(c), x.ch), "the chapter is the page");
+      if (x.kind === "review") {
+        const ev = await h.evidence();
+        assert.equal(ev.count, x.n, "exactly the conversations waiting for review");
+        assert.deepEqual(ev.batches, [x.id.replace(/^premium\//u, "")]);
+        assert.equal(await h.eval("st.runFilter.state"), "needs_review");
+      }
+      await h.click('.rail-item[data-view="desk"]');
+      assert.equal(await h.eval("st.view"), "desk");
+    }
+    // The newest few open at the conclusion; the whole catalogue is one step away.
+    assert.ok(D.recent.length > 0 && D.recent.length <= 5);
+    await h.click("#desk-recent .cat-row:first-of-type .cat-open");
+    assert.deepEqual(await h.eval("[st.dossier.id, st.dossier.ch]"), [D.recent[0], "conclusion"]);
+    await h.click('.rail-item[data-view="desk"]');
+    await h.click("#desk-recent .sec-head .link-btn");
+    assert.equal(await h.eval("st.view"), "catalogue");
+    // A link names the desk as it names any view.
+    await h.eval("location.hash = '#runs'; true");
+    await sleep(200);
+    await h.eval("location.hash = '#desk'; true");
+    await sleep(300);
+    assert.equal(await h.eval("st.view"), "desk");
+  });
+});
+
+test("the desk says running only as the files do: a batch file that says so, a progress file with no end, as of the reading", async () => {
+  await withPage({}, async h => {
+    await h.page.evaluate("loadSampleScripts().then(() => true)");
+    await h.call(() => {
+      const S = globalThis.PREMIUM_SAMPLE, W = globalThis.OBSERVATORY_WORKBENCH_SAMPLE;
+      const copy = v => JSON.parse(JSON.stringify(v));
+      const base = S.batches.find(b => b.batchId === "synthetic-pilot-01");
+      const src = S.records.filter(r => r.batchId === "synthetic-pilot-01");
+      const file = (path, text) => { const f = new File([text], path.split("/").pop()); Object.defineProperty(f, "fullPath", { value: path }); return f; };
+      // A progress file whose last line is not a terminal event: the run may still be going, or may have been cut off.
+      const lines = W.progress[0].text.trim().split("\n").filter(l => JSON.parse(l).event !== "batch_stop").map(l => l.replaceAll("synthetic-workbench", "fx-open"));
+      loadFiles([
+        file("runs/batches/fx-running.json", JSON.stringify(Object.assign(copy(base), { batchId: "fx-running", status: "running", planned: 8 }))),
+        ...src.slice(0, 2).map((r, i) => file(`runs/records/fx-running-${i}.json`, JSON.stringify(Object.assign(copy(r), { batchId: "fx-running", runId: "fx-running-" + i })))),
+        file("runs/records/fx-orphan-0.json", JSON.stringify(Object.assign(copy(src[2]), { batchId: "fx-orphan", runId: "fx-orphan-0" }))),
+        file("runs/progress/fx-open.jsonl", lines.join("\n") + "\n"),
+      ], "runs");
+      return true;
+    });
+    await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading && !!catEntry('premium/fx-open')", "the running folder");
+    await h.lang("en");
+    assert.equal(await h.eval("st.view"), "desk", "a folder opens on the desk too");
+    const lines = await h.eval("[...document.querySelectorAll('#desk-running .desk-row')].map(r => [r.querySelector('.cat-open').textContent, r.querySelector('.desk-what').textContent, r.querySelector('.desk-done').textContent.replace(/\\s+/gu, ' ').trim()])");
+    assert.deepEqual(lines.map(l => l[0]).sort(), ["fx-open", "fx-running"]);
+    const of = id => lines.find(l => l[0] === id);
+    assert.equal(of("fx-running")[1], "the batch file says running");
+    assert.equal(of("fx-running")[2], "2 / 8", "records against the batch file's plan");
+    assert.equal(of("fx-open")[1], "no end in the progress file");
+    assert.match(of("fx-open")[2], /^\d+ \/ 48$/u, "how far the progress file's last line says");
+    assert.match(await h.eval("document.querySelector('#desk-running .desk-what[data-tip]').getAttribute('data-tip')"), /cut off/u, "and that it may have been cut off");
+    assert.match(await h.eval("document.querySelector('#desk-needs .desk-asof').textContent"), /^Read at /u, "as of when the files were read");
+    await h.click("#desk-running .desk-row:first-of-type .cat-open");
+    assert.equal(await h.eval("st.dossier.ch"), "execution");
+    // Records without a batch file: no state can be read, and the catalogue's state column says why.
+    await h.click('.rail-item[data-view="catalogue"]');
+    assert.equal(await h.eval("document.querySelector('.cat-row[data-id=\"premium/fx-orphan\"] .dt-status').textContent"), "no batch file");
   });
 });

@@ -34,6 +34,7 @@
   const UNITS = { premium: "conversation", "tutor-eval": "case-run", "tutor-health": "dimension", "p1-audit": "judge-position" };
   const norm = s => String(s ?? "").normalize("NFKC").toLowerCase().trim();
   const uniq = xs => [...new Set(xs.filter(x => x != null && x !== ""))];
+  const num = x => (Number.isSafeInteger(x) && x >= 0 ? x : null);
   // States that are not a stop: finished, still going, only planned, or a progress file without a terminal event.
   const STOPPED_OK = ["complete", "running", "planned", "open"];
 
@@ -93,6 +94,9 @@
       // plan names the batch. Records alone say nothing about the batch's state.
       const status = b ? { value: h.status, from: "batch" } : stream && stream.phase && stream.phase !== "none" ? { value: stream.phase, from: "progress" }
         : plan ? { value: "planned", from: "plan" } : { value: null, from: null };
+      // What the progress file's newest event says, when one is loaded: how far, when, and why it stopped.
+      const progress = stream && stream.phase && stream.phase !== "none" ? { phase: stream.phase, done: num(stream.done), total: num(stream.total), last: stream.last || null,
+        reason: stream.reason || null, path: stream.path || null } : null;
       return {
         id: "premium/" + batchId, system: "premium", title: batchId, batchId, path: null,
         purpose: { kind, kinds, cls, unknown, gate: (b && b.gate) || null, phase: (b && b.phase) || null, text: (b && typeof b.purpose === "string" && b.purpose) || null,
@@ -100,7 +104,7 @@
           from: b && (b.kind || b.gate) ? "batch" : runs.some(r => typeof r.batchKind === "string") ? (b ? "file" : "records") : plan && plan.plan.kind ? "plan"
             : report && (report.batchKind || cls === "diagnostic") ? "file" : null },
         source: { data: opts.sourceKind || null, mode: (b && b.mode) || (plan && plan.plan.mode) || null, modeFrom: b && b.mode ? "batch" : plan && plan.plan.mode ? "plan" : null, tape: !!(b && b.tapeHash) },
-        status: { value: status.value, stopped: !!status.value && !STOPPED_OK.includes(status.value), earlier: h.earlierStop, from: status.from },
+        status: { value: status.value, stopped: !!status.value && !STOPPED_OK.includes(status.value), earlier: h.earlierStop, from: status.from }, progress,
         eligibility: premiumEligibility(opts.sourceKind, cls),
         scale: { n: runs.length, unit: UNITS.premium, planned: plannedRuns(b, plan), superseded, restarts },
         who: tutors, models, at, relations,
@@ -298,6 +302,96 @@
     return { state: cal ? "self" : "unset", notDependency: cal ? [] : e.relations.filter(r => r.kind === "series" || r.kind === "prior") };
   }
 
+  // ---------- the desk (OBS-002 B-3) ----------
+  // The home of the Observatory: what waits for a person, what is running, and what finished last, made from the
+  // catalogue's own entries and only from what their files state, as of the moment the files were read. Each item names
+  // the dossier and the chapter it opens on. Nothing is predicted, weighed or summed across systems: an item says what
+  // one file says about one evaluation.
+  //   needs    stopped (its state is a stop: a batch file's stop, a progress file's terminal stop, a P1 audit that
+  //            ended short), conversations waiting for review (under the batch's own first judge configuration, as
+  //            its dossier counts them), a calibration's content review still open, TutorEval case runs that ended in
+  //            an error, reading problems that are this evaluation's own (by the readers' keys, as warningsFor places
+  //            them), and plans not run yet
+  //   running  a batch file that says running, a progress file with no end recorded, or the run the local helper says
+  //            it is running now
+  //   recent   the newest entries that are none of these (no date limit, as the founder decided for B-1)
+  //   unplaced reading problems that name nothing: said once, never taken as "no problem"
+  const LEVELS = { crit: 0, warn: 1, info: 2 };
+  // A calibration's content review, as its report and review file write it (model.reviewOf, read without the records):
+  // "flag" the report waits for a person and lists no items; "nofile" items to review and no review file yet; "open"
+  // a review file not complete, with items nobody decided that are not settled by the machine either.
+  function reviewWaiting(report, file) {
+    if (!report || report.verdict === "CANNOT_CHECK" || !Array.isArray(report.runs)) return null;
+    const items = [];
+    for (const x of report.runs) for (const it of (x && Array.isArray(x.reviewItems) ? x.reviewItems : [])) items.push({ runId: x.runId, itemId: it.itemId, machine: it.machine || null });
+    if (!items.length && !file) return report.humanReviewPending === true ? { state: "flag", n: null } : null;
+    if (!file) { const n = items.filter(x => x.machine === "needs_review" || x.machine === "auto_fail").length; return n ? { state: "nofile", n } : null; }
+    if (file.status === "complete") return null;
+    const decided = new Set((Array.isArray(file.items) ? file.items : []).filter(i => i && (i.decision === "pass" || i.decision === "fail")).map(i => i.recordId + "/" + i.itemId));
+    const n = items.filter(x => !decided.has(x.runId + "/" + x.itemId) && x.machine !== "auto_pass" && x.machine !== "auto_fail").length;
+    return { state: "open", n };
+  }
+  // Reading problems by the dossier they belong to (the "own" of warningsFor, built once for every entry), and those
+  // that name nothing.
+  function problemsByEntry(entries, warnings, runsByBatch) {
+    const own = new Map(), batchOfRun = new Map(), premium = new Map(), byPath = new Map();
+    for (const [batchId, runs] of runsByBatch) for (const r of runs) batchOfRun.set(r.runId, batchId);
+    for (const e of entries) if (e.system === "premium") premium.set(e.batchId, e.id); else if (e.path) byPath.set(e.path, [...(byPath.get(e.path) || []), e.id]);
+    let unplaced = 0;
+    const add = (id, w) => { if (!id) return; const m = own.get(id) || new Map(); m.set(w.code + " " + w.detail, w); own.set(id, m); };
+    for (const w of warnings || []) {
+      const a = w && w.about;
+      if (!a || !Object.keys(a).length) { unplaced++; continue; }
+      const ids = new Set();
+      if (Array.isArray(a.batchIds) && a.batchIds.length) for (const b of a.batchIds) ids.add(premium.get(b));
+      else if (Array.isArray(a.runIds)) for (const r of a.runIds) ids.add(premium.get(batchOfRun.get(r)));
+      if (Array.isArray(a.paths)) for (const p of a.paths) for (const id of byPath.get(p) || []) ids.add(id);
+      for (const id of ids) add(id, w);
+    }
+    return { own, unplaced };
+  }
+  function desk(input) {
+    const entries = input.entries || [], d = input.dataset, M = input.M, live = input.live || null;
+    const runsByBatch = new Map();
+    for (const r of d ? d.runs : []) { const a = runsByBatch.get(r.batchId); if (a) a.push(r); else runsByBatch.set(r.batchId, [r]); }
+    const P = problemsByEntry(entries, d ? d.warnings : [], runsByBatch);
+    const needs = [], running = [], busy = new Set();
+    const need = (e, kind, level, ch, extra) => needs.push({ kind, level, id: e.id, ch, at: e.at, ...extra });
+    for (const e of entries) {
+      const isLive = !!live && e.system === "premium" && live.batchId === e.batchId;
+      const s = e.status;
+      if (isLive || s.value === "running" || s.value === "open") {
+        running.push({ id: e.id, from: isLive ? "helper" : s.from, value: isLive ? "running" : s.value,
+          done: e.progress ? e.progress.done : null, total: e.progress ? e.progress.total : null, last: e.progress ? e.progress.last : null, at: e.at });
+        busy.add(e.id);
+      } else if (s.stopped) {
+        need(e, "stopped", "crit", "execution", { value: s.value, from: s.from, reason: e.progress ? e.progress.reason : null });
+        busy.add(e.id);
+      } else if (s.value === "planned") {
+        need(e, "planned", "info", "execution", {});
+        busy.add(e.id);
+      }
+      if (e.system === "premium") {
+        const runs = runsByBatch.get(e.batchId) || [];
+        if (runs.length && M) {
+          const version = batchJudgeVersions(runs)[0] || null, sup = d.supersededBy || {};
+          const n = runs.filter(r => M.runView(r, version, null, sup).state === "needs_review").length;
+          if (n) need(e, "review", "warn", "evidence", { n, filter: { state: "needs_review" } });
+        }
+        const cal = e.purpose.cls === "calibration" || e.purpose.kind === "calibration" || e.purpose.kind === "calibration-probe";
+        if (cal && e.purpose.cls !== "diagnostic" && d) {
+          const w = reviewWaiting(d.reports.get(e.batchId) || null, (d.reviews && d.reviews.get(e.batchId)) || null);
+          if (w) need(e, "calib-review", "warn", "reliability", w);
+        }
+      } else if (e.system === "tutor-eval" && s.errors) need(e, "errors", "warn", "reliability", { n: s.errors, of: e.scale.n });
+      const own = P.own.get(e.id);
+      if (own && own.size) need(e, "problems", "warn", "reliability", { n: own.size, codes: uniq([...own.values()].map(w => w.code)) });
+    }
+    needs.sort((a, b) => LEVELS[a.level] - LEVELS[b.level] || String(b.at || "").localeCompare(String(a.at || "")) || a.id.localeCompare(b.id) || a.kind.localeCompare(b.kind));
+    const recent = entries.filter(e => !busy.has(e.id)).slice(0, input.recent ?? 5);
+    return { needs, running, recent, unplaced: P.unplaced, total: entries.length };
+  }
+
   root.ObservatoryDossier = { CHAPTERS, ROMAN, SYSTEMS, UNITS, catalogue, matches, select, facets, purposeKey, statusKey, chapterSupport, premiumConclusion, warningsFor, calibrationLink,
-    batchJudgeVersions, premiumEligibility, instrumentId };
+    batchJudgeVersions, premiumEligibility, instrumentId, desk, reviewWaiting };
 })(globalThis);
