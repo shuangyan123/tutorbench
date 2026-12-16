@@ -132,29 +132,35 @@ test("the catalogue finds an evaluation by batch id, filters on what the files s
     assert.equal(all.length, await h.eval("catalogueNow().entries.length"));
     assert.ok(all.length >= 25, all.length + " entries");
     assert.equal(await h.eval("document.querySelectorAll('.cat-spine').length"), 5, "the newest five as spines");
-    // One system at a time (founder 2026-12-16): each system's lines together, in the systems' order, each under one
-    // head with its count, newest first within it; the system column is left out. By time: the one list, with it.
+    // Laid out by time (founder 2026-12-16): newest day first, and what one day made is one set whose systems stand
+    // together, each newest first; a darker rule closes each day's set. By system: each system under one head with its
+    // count, and no system column.
+    const byTime = await h.eval(`(() => { const ids = [...document.querySelectorAll('.cat-row')].map(r => r.dataset.id);
+      const rows = [...document.querySelectorAll('#cat-list .cat-row')], day = id => DOS.dayOf(catEntry(id).at);
+      return { same: JSON.stringify(ids) === JSON.stringify(DOS.arrange(catalogueNow().entries, "time").map(e => e.id)),
+        ends: rows.filter(r => r.classList.contains('day-end')).length, days: new Set(ids.map(day)).size,
+        endsRight: rows.every((r, i) => r.classList.contains('day-end') === (i < rows.length - 1 && day(r.dataset.id) !== day(rows[i + 1].dataset.id))),
+        sysCol: document.querySelectorAll('#cat-list tbody .cat-sys').length > 0, heads: document.querySelectorAll('#cat-list .cat-ghead').length,
+        pressed: document.querySelector('#cat-list .cat-by [aria-pressed="true"]').dataset.by }; })()`);
+    assert.deepEqual(byTime, { same: true, ends: byTime.days - 1, days: byTime.days, endsRight: true, sysCol: true, heads: 0, pressed: "time" });
+    await h.click('#cat-list .cat-by [data-by="system"]');
     const grouped = await h.eval(`(() => { const es = catalogueNow().entries, ids = [...document.querySelectorAll('.cat-row')].map(r => r.dataset.id);
       const sys = ids.map(id => catEntry(id).system), runs = sys.filter((s, i) => i === 0 || s !== sys[i - 1]);
       return { runs, order: [...new Set(es.map(e => e.system))].sort((a, b) => DOS.SYSTEMS.indexOf(a) - DOS.SYSTEMS.indexOf(b)),
         heads: [...document.querySelectorAll('#cat-list .cat-ghead')].map(n => [n.dataset.system, Number(n.querySelector('.count').textContent)]),
         counts: [...new Set(sys)].map(s => [s, es.filter(e => e.system === s).length]),
         within: ids.every((id, i) => i === 0 || sys[i] !== sys[i - 1] || es.findIndex(e => e.id === ids[i - 1]) < es.findIndex(e => e.id === id)),
-        sysCol: document.querySelectorAll('#cat-list .cat-sys').length, pressed: document.querySelector('#cat-list .cat-by [aria-pressed="true"]').dataset.by }; })()`);
+        sysCol: document.querySelectorAll('#cat-list .cat-sys').length, focus: document.activeElement.dataset.by, hash: location.hash }; })()`);
     assert.deepEqual(grouped.runs, grouped.order, "each system once, in the systems' order");
     assert.deepEqual(grouped.heads, grouped.counts, "one head per system, with its count");
     assert.equal(grouped.within, true, "newest first within a system");
-    assert.deepEqual([grouped.sysCol, grouped.pressed], [0, "system"]);
-    await h.click('#cat-list .cat-by [data-by="time"]');
-    assert.deepEqual(await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)"), await h.eval("catalogueNow().entries.map(e => e.id)"), "by time: the catalogue's own order");
-    assert.deepEqual(await h.eval("[document.querySelectorAll('#cat-list .cat-ghead').length, document.querySelectorAll('#cat-list tbody .cat-sys').length > 0, document.activeElement.dataset.by, location.hash]"),
-      [0, true, "time", "#catalogue?by=time"], "the system column is back, the focus stays, the address keeps it");
+    assert.deepEqual([grouped.sysCol, grouped.focus, grouped.hash], [0, "system", "#catalogue?by=system"], "no system column, the focus stays, the address keeps it");
     await h.eval("location.hash = '#overview'; true");
     await sleep(200);
-    await h.eval("location.hash = '#catalogue?by=time'; true");
+    await h.eval("location.hash = '#catalogue?by=system'; true");
     await sleep(300);
-    assert.equal(await h.eval("document.querySelector('#cat-list .cat-by [aria-pressed=\"true\"]').dataset.by"), "time", "a link opens it by time");
-    await h.click('#cat-list .cat-by [data-by="system"]');
+    assert.equal(await h.eval("document.querySelector('#cat-list .cat-by [aria-pressed=\"true\"]').dataset.by"), "system", "a link opens it by system");
+    await h.click('#cat-list .cat-by [data-by="time"]');
     assert.equal(await h.eval("location.hash"), "#catalogue");
 
     await h.click("#cat-q");
@@ -646,12 +652,12 @@ test("B2-UX-01: one line per evaluation on a wide paper, the second row on deman
     await h.lang("en");
     await h.eval("setView('catalogue'); relayout(); true");
     await sleep(200);
-    assert.equal(await h.eval("(w => w.scrollWidth - w.clientWidth)(document.querySelector('#cat-list .cat-wrap'))"), 0, "one system at a time: no sideways scroll");
-    // Listed by time, the system column is back, and on a narrow paper it goes under the identifier.
-    await h.click('#cat-list .cat-by [data-by="time"]');
     assert.deepEqual(await h.eval("(w => [w.classList.contains('fold'), w.scrollWidth - w.clientWidth, getComputedStyle(document.querySelector('#cat-list .cat-sys-k')).display])(document.querySelector('#cat-list .cat-wrap'))"),
       [true, 0, "block"]);
+    // One system at a time has no system column, and no sideways scroll either.
     await h.click('#cat-list .cat-by [data-by="system"]');
+    assert.equal(await h.eval("(w => w.scrollWidth - w.clientWidth)(document.querySelector('#cat-list .cat-wrap'))"), 0, "one system at a time: no sideways scroll");
+    await h.click('#cat-list .cat-by [data-by="time"]');
   });
 });
 
@@ -685,9 +691,8 @@ test("the desk: a load opens on it, and every line opens its evaluation at the c
     }
     // The newest few open at the conclusion; the whole catalogue is one step away.
     assert.ok(D.recent.length > 0 && D.recent.length <= 5);
-    // One system at a time under its own head, as in the catalogue (founder 2026-12-16).
+    // Laid out as the catalogue lays a list out by time (founder 2026-12-16).
     assert.deepEqual(await h.eval("[...document.querySelectorAll('#desk-recent .cat-row')].map(r => r.dataset.id)"), D.recent, "in the desk's own order");
-    assert.equal(await h.eval("document.querySelectorAll('#desk-recent .cat-ghead').length"), await h.eval("new Set(deskNow().recent.map(e => e.system)).size"));
     await h.click("#desk-recent .cat-row .cat-open");
     assert.deepEqual(await h.eval("[st.dossier.id, st.dossier.ch]"), [D.recent[0], "conclusion"]);
     await h.click('.rail-item[data-view="desk"]');

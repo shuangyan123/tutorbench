@@ -11,7 +11,7 @@
 const DOS = globalThis.ObservatoryDossier;
 const CAT_RECENT = 5;
 // open: the entries whose second row (purpose as written, tutors, relations) is shown; closed by default (B2-UX-01).
-const catFresh = () => ({ q: "", system: "all", purpose: "all", model: "all", status: "all", from: "", to: "", by: "system", limit: 100, open: new Set() });
+const catFresh = () => ({ q: "", system: "all", purpose: "all", model: "all", status: "all", from: "", to: "", by: "time", limit: 100, open: new Set() });
 
 // ---------- the catalogue of the open data ----------
 // Built once per load (and again when the workbench reads another plan or progress file), from the readers' own output:
@@ -149,9 +149,9 @@ const CAT_COLS = 8;
 // A catalogue line names the minute (the hover gives the second and the year): a list of evaluations is read by day.
 const catWhen = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return String(iso); } };
 function catTable(found, c, narrowed, total) {
-  // One system at a time (each under a quiet head, so the system column says nothing new and is left out), or all by
-  // time; within a system the catalogue's own order stays (newest first, then by id).
-  const by = c.by === "time" ? "time" : "system", list = DOS.arrange(found, by);
+  // By time (newest day first; what one day made is one set, one system's lines of it together), or one system at a
+  // time (each under a quiet head, so the system column says nothing new and is left out); see DOS.arrange.
+  const by = c.by === "system" ? "system" : "time", list = DOS.arrange(found, by);
   const shown = list.slice(0, c.limit), withNotes = shown.filter(catHasNotes);
   const allOpen = withNotes.length > 0 && withNotes.every(e => c.open.has(e.id));
   // Every second row at once, for reading the purposes down the list; each line can still be closed by itself.
@@ -161,7 +161,7 @@ function catTable(found, c, narrowed, total) {
     if (old) { old.replaceWith(catTable(DOS.select(catalogueNow().entries, c), c, catNarrowed(c), total)); fitTables(); $("cat-list").querySelector(".cat-every").focus(); secRebuild(); }
   } }, t(allOpen ? "catNotesHide" : "catNotesShow")) : null;
   const order = list.length > 1 ? el("span", { class: "cat-by", role: "group", "aria-labelledby": "cat-by-word" }, el("span", { class: "faint", id: "cat-by-word", text: t("catBy") }),
-    ...["system", "time"].map(k => el("button", { type: "button", class: "btn-quiet", "data-by": k, "aria-pressed": String(by === k), onclick: () => {
+    ...["time", "system"].map(k => el("button", { type: "button", class: "btn-quiet", "data-by": k, "aria-pressed": String(by === k), onclick: () => {
       if (by === k) return;
       c.by = k; c.limit = 100;
       const old = $("cat-list");
@@ -181,9 +181,10 @@ function catTable(found, c, narrowed, total) {
   fitTable("catalogue", sec.firstChild, grid);
   return sec;
 }
-// The entries on the shared columns (the catalogue's list, and the desk's newest few). Grouped (the list one system at
-// a time, as DOS.arrange gives it), each system's lines stand under a quiet head with the system's name (and, in the
-// catalogue, how many it has in the list), and the system column is left out.
+// The entries on the shared columns (the catalogue's list, and the desk's newest few), in the order given. By time, the
+// last line of each day's set has a darker rule under it. Grouped (one system at a time, as DOS.arrange gives it), each
+// system's lines stand under a quiet head with the system's name (and, in the catalogue, how many it has in the list),
+// and the system column is left out.
 function catGrid(list, c, opt) {
   const group = !!(opt && opt.group), counts = opt && opt.counts;
   const th = (k, cls, tip) => { const n = el("th", { scope: "col", class: cls || null, text: t(k) }); return tip ? hint(n, t(tip)) : n; };
@@ -191,13 +192,15 @@ function catGrid(list, c, opt) {
     th("catColStatus", null, "dimTip_status"), th("catColElig", null, "dimTip_elig"), th("catColScale", "num"), th("catColWhen", "num")));
   const body = [];
   let sys = null;
-  for (const e of list) {
+  for (const [i, e] of list.entries()) {
     if (group && e.system !== sys) {
       sys = e.system;
       body.push(el("tbody", { class: "cat-ghead", "data-system": sys }, el("tr", null, el("th", { colspan: String(CAT_COLS - 1) }, el("span", { text: systemWord(e) }),
         counts ? el("span", { class: "count", text: fmtInt(counts.get(sys) || 0) }) : null))));
     }
-    body.push(catRow(e, c, group));
+    const row = catRow(e, c, group);
+    if (!group && i < list.length - 1 && DOS.dayOf(e.at) !== DOS.dayOf(list[i + 1].at)) row.classList.add("day-end");
+    body.push(row);
   }
   return el("div", { class: "scroll-x cat-wrap" + (group ? " grouped" : "") }, el("table", { class: "aligned cat-table" + (group ? " grouped" : "") }, head, ...body));
 }
@@ -302,7 +305,7 @@ function catHash(p) {
   for (const k of ["system", "purpose", "model", "status"]) if (c[k] !== "all") p[k] = c[k];
   if (c.from) p.from = c.from;
   if (c.to) p.to = c.to;
-  if (c.by === "time") p.by = "time";
+  if (c.by === "system") p.by = "system";
 }
 function catApplyHash(p) {
   const c = st.cat = catFresh(), f = DOS.facets(catalogueNow().entries);
@@ -310,6 +313,6 @@ function catApplyHash(p) {
   if (p.q) c.q = p.q;
   for (const k of ["system", "purpose", "model", "status"]) if (p[k] != null) { if (f[k].includes(p[k])) c[k] = p[k]; else complete = false; }
   for (const k of ["from", "to"]) if (p[k] && /^\d{4}-\d{2}-\d{2}$/u.test(p[k])) c[k] = p[k];
-  if (p.by === "time") c.by = "time";
+  if (p.by === "system") c.by = "system";
   return complete;
 }

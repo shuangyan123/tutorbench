@@ -476,24 +476,40 @@ test("desk: reading problems are this evaluation's own exactly as its dossier pl
   assert.equal(desk.unplaced, 1);
 });
 
-test("one system at a time: arrange keeps each system's own order, and the desk lists each weight and the newest few that way", () => {
+test("laid out by time, a day's set keeps its systems together; by system, one system at a time; the desk lays out as the catalogue does", () => {
   const c = full();
-  const rank = e => D.SYSTEMS.indexOf(e.system);
-  const by = D.arrange(c.entries, "system");
-  assert.deepEqual(by.map(e => e.id).sort(), c.entries.map(e => e.id).sort(), "nothing added or dropped");
-  assert.ok(by.every((e, i) => i === 0 || rank(by[i - 1]) <= rank(e)), "each system together, in the systems' order");
-  for (const s of D.SYSTEMS) assert.deepEqual(by.filter(e => e.system === s).map(e => e.id), c.entries.filter(e => e.system === s).map(e => e.id), s + ": its own order kept");
-  assert.ok(new Set(c.entries.map(e => e.system)).size > 1, "the sample has several systems");
-  assert.deepEqual(D.arrange(c.entries, "time").map(e => e.id), c.entries.map(e => e.id), "by time: the catalogue's order as it is");
-  assert.notEqual(D.arrange(c.entries, "system"), c.entries, "a copy, never the catalogue's own list");
+  const rank = e => D.SYSTEMS.indexOf(e.system), day = e => D.dayOf(e.at), pos = new Map(c.entries.map((e, i) => [e.id, i]));
+  const same = list => assert.deepEqual(list.map(e => e.id).sort(), c.entries.map(e => e.id).sort(), "nothing added or dropped");
+  // By time (the default): newest day first; within a day one system's entries together in the systems' order, each
+  // in the catalogue's own order (newest first).
+  const t = D.arrange(c.entries, "time");
+  same(t);
+  assert.ok(t.every((e, i) => i === 0 || (() => { const p = t[i - 1];
+    return day(p) > day(e) || (day(p) === day(e) && (rank(p) < rank(e) || (rank(p) === rank(e) && pos.get(p.id) < pos.get(e.id)))); })()), "day, then system, then as given");
+  const days = new Map();
+  for (const e of t) days.set(day(e), [...(days.get(day(e)) || []), e.system]);
+  assert.ok([...days.values()].every(xs => xs.every((x, i) => i === 0 || x === xs[i - 1] || !xs.slice(0, i).includes(x))), "within a day each system comes once");
+  assert.ok([...days.values()].some(xs => new Set(xs).size > 1), "the sample has a day with several systems");
+  assert.notDeepEqual(t.map(e => e.id), c.entries.map(e => e.id), "and the plain order would interleave them");
+  // By system: each system together, in the systems' order, each in the catalogue's own order.
+  const s = D.arrange(c.entries, "system");
+  same(s);
+  assert.ok(s.every((e, i) => i === 0 || rank(s[i - 1]) <= rank(e)));
+  for (const k of D.SYSTEMS) assert.deepEqual(s.filter(e => e.system === k).map(e => e.id), c.entries.filter(e => e.system === k).map(e => e.id), k + ": its own order kept");
+  assert.notEqual(D.arrange(c.entries, "time"), c.entries, "a copy, never the catalogue's own list");
+  assert.equal(D.dayOf(null), -1);
+  assert.equal(D.dayOf("not a time"), -1);
+  // The desk: heaviest first; within a weight newest day first, a day's systems together, newest first.
   const desk = deskOf(c, dataset()), L = { crit: 0, warn: 1, info: 2 };
-  const sysOf = x => D.SYSTEMS.indexOf(x.system);
   assert.ok(desk.needs.every((x, i) => i === 0 || (() => { const p = desk.needs[i - 1];
-    return L[p.level] < L[x.level] || (L[p.level] === L[x.level] && (sysOf(p) < sysOf(x) || (sysOf(p) === sysOf(x) && String(p.at || "") >= String(x.at || "")))); })()),
-  "heaviest first; within a weight one system at a time, newest first");
-  // The newest few are chosen by time and only then shown a system at a time.
+    return L[p.level] < L[x.level] || (L[p.level] === L[x.level] && (D.dayOf(p.at) > D.dayOf(x.at) || (D.dayOf(p.at) === D.dayOf(x.at)
+      && (D.SYSTEMS.indexOf(p.system) < D.SYSTEMS.indexOf(x.system) || (p.system === x.system && String(p.at || "") >= String(x.at || "")))))); })()),
+  "heaviest first, then by day, system and time");
+  // The newest few are chosen by time and only then laid out.
   const newest = c.entries.filter(e => desk.recent.some(r => r.id === e.id));
-  assert.deepEqual(desk.recent.map(e => e.id), D.arrange(newest, "system").map(e => e.id));
+  assert.equal(newest.length, desk.recent.length);
+  assert.deepEqual(desk.recent.map(e => e.id), D.arrange(newest, "time").map(e => e.id));
+  assert.notDeepEqual(desk.recent.map(e => e.id), newest.map(e => e.id), "the sample's newest few would interleave");
 });
 
 test("desk: built from the files alone, the same whatever the input order, and fast on 5,000 batches", () => {

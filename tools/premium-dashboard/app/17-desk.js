@@ -137,8 +137,8 @@ function recentSection(D, c) {
   const sec = el("section", { class: "sec desk-recent", id: "desk-recent", "aria-labelledby": "desk-recent-title" });
   sec.append(deskHead("desk-recent-title", t("deskRecent"), null, all));
   if (!D.recent.length) { sec.classList.add("is-empty"); sec.append(el("p", { class: "empty-note", text: t("deskRecentNone") })); return sec; }
-  // One system at a time, as in the catalogue; no counts here, since these are only the newest few.
-  const grid = catGrid(D.recent, c, { group: true });
+  // Laid out as the catalogue lays a list out by time (DOS.desk has arranged them).
+  const grid = catGrid(D.recent, c);
   sec.append(grid);
   fitTable("desk-recent", sec.firstChild, grid);
   return sec;

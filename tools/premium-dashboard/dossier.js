@@ -199,11 +199,16 @@
   }
   const purposeKey = e => (e.system !== "premium" ? e.system : e.purpose.cls === "diagnostic" ? "diagnostic" : e.purpose.kind === "calibration-probe" ? "probe" : e.purpose.cls || "unknown");
   const statusKey = e => (e.status.value == null ? "unknown" : e.status.stopped ? "stopped" : e.status.value);
-  // One system's entries together, in the systems' fixed order (founder 2026-12-16: a list whose system changes from
-  // line to line reads badly). The sort is stable, so within a system the order given (the catalogue's: newest first,
-  // then by id) stays; "time" keeps the order given as it is.
+  // How a list is laid out (founder 2026-12-16: a list whose system changes from line to line reads badly).
+  //   "time"   (the default) newest day first, and what one day made is one set: within it one system's entries
+  //            together, in the systems' fixed order, each newest first
+  //   "system" one system's entries together, in the systems' fixed order, each newest first
+  // The sort is stable and works on a copy, so within a system the order given (the catalogue's: newest first, then by
+  // id) stays. A day is the viewer's local calendar day, as every time on the page is shown; no time sorts last.
   const systemRank = s => { const i = SYSTEMS.indexOf(s); return i < 0 ? SYSTEMS.length : i; };
-  const arrange = (list, by) => (by === "time" ? list.slice() : list.slice().sort((a, b) => systemRank(a.system) - systemRank(b.system)));
+  const dayOf = iso => { const d = iso ? new Date(iso) : null; return d && !Number.isNaN(d.getTime()) ? d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate() : -1; };
+  const arrange = (list, by) => list.slice().sort(by === "system" ? (a, b) => systemRank(a.system) - systemRank(b.system)
+    : (a, b) => dayOf(b.at) - dayOf(a.at) || systemRank(a.system) - systemRank(b.system));
   function facets(entries) {
     return {
       system: SYSTEMS.filter(s => entries.some(e => e.system === s)),
@@ -392,14 +397,15 @@
       const own = P.own.get(e.id);
       if (own && own.size) need(e, "problems", "warn", "reliability", { n: own.size, codes: uniq([...own.values()].map(w => w.code)) });
     }
-    // Heaviest first; within one weight, one system's lines together, newest first.
-    needs.sort((a, b) => LEVELS[a.level] - LEVELS[b.level] || systemRank(a.system) - systemRank(b.system) || String(b.at || "").localeCompare(String(a.at || ""))
-      || a.id.localeCompare(b.id) || a.kind.localeCompare(b.kind));
-    // The newest few are chosen by time, then shown one system at a time, as the catalogue shows them.
-    const recent = arrange(entries.filter(e => !busy.has(e.id)).slice(0, input.recent ?? 5), "system");
-    return { needs, running: arrange(running, "system"), recent, unplaced: P.unplaced, total: entries.length };
+    // Heaviest first; within one weight as the catalogue lays a list out by time: newest day first, one system's lines
+    // of a day together, newest first.
+    needs.sort((a, b) => LEVELS[a.level] - LEVELS[b.level] || dayOf(b.at) - dayOf(a.at) || systemRank(a.system) - systemRank(b.system)
+      || String(b.at || "").localeCompare(String(a.at || "")) || a.id.localeCompare(b.id) || a.kind.localeCompare(b.kind));
+    // The newest few are chosen by time, then laid out as the catalogue lays them out.
+    const recent = arrange(entries.filter(e => !busy.has(e.id)).slice(0, input.recent ?? 5), "time");
+    return { needs, running: arrange(running, "time"), recent, unplaced: P.unplaced, total: entries.length };
   }
 
   root.ObservatoryDossier = { CHAPTERS, ROMAN, SYSTEMS, UNITS, catalogue, matches, select, facets, purposeKey, statusKey, chapterSupport, premiumConclusion, warningsFor, calibrationLink,
-    batchJudgeVersions, premiumEligibility, instrumentId, desk, reviewWaiting, arrange };
+    batchJudgeVersions, premiumEligibility, instrumentId, desk, reviewWaiting, arrange, dayOf };
 })(globalThis);
