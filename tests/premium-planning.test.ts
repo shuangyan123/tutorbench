@@ -7,7 +7,9 @@ import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { hash } from "../src/premium/cards.js";
 import { childEnvironment } from "../src/premium/child-environment.js";
-import { isPremiumPlan, powershell } from "../src/premium/planning.js";
+import { runWorkbench } from "../src/premium/batch.js";
+import { Store } from "../src/premium/store.js";
+import { confirmedReplay, isPremiumPlan, powershell } from "../src/premium/planning.js";
 import { dir, temp } from "./premium-fixture.js";
 
 const cli = "dist/src/cli/premium.js";
@@ -311,8 +313,9 @@ test("pinned diagnostic probe IDs, shared spend and hybrid static checks without
   f.invoke([...explicit,"--output",f.output],0);
   const guarded = spawnSync(process.execPath,["--import","./scripts/test-network-guard.mjs","--import",pathToFileURL(guard).href,cli,
     ...hybridArgs,"--output",outside],
-    {env:childEnvironment("local"),encoding:"utf8"});
+    {env:{ ...childEnvironment("local"), TUTORBENCH_WORKBENCH_PLAN:"1" },encoding:"utf8"});
   assert.equal(guarded.status,0,guarded.stderr + guarded.stdout);
+  assert.equal(JSON.parse(guarded.stdout).confirmation, null);
   const hybrid = json(outside);
   assert.ok(isPremiumPlan(hybrid));
   assert.equal(hybrid.command.powershell,null);
@@ -321,4 +324,24 @@ test("pinned diagnostic probe IDs, shared spend and hybrid static checks without
   assert.equal(hybrid.callUpperBound[1]?.calls,360);
   assert.equal(hybrid.callUpperBound[1]?.reservationUsdPerAttempt,0.198304);
   assert.equal(existsSync(join(f.home,"hybrid")),false);
+});
+
+test("helper rejects a commit between re-planning and the first write transaction", t => {
+  const f = setup(t);
+  const r = spawnSync(process.execPath, ["--import", "./scripts/test-network-guard.mjs", cli,
+    "plan", "--target", "run", ...f.args, "--output", f.output],
+    { encoding: "utf8", env: { ...childEnvironment("local"), TUTORBENCH_WORKBENCH_PLAN: "1" } });
+  assert.equal(r.status, 0, r.stderr);
+  const { confirmation } = JSON.parse(r.stdout);
+  assert.match(confirmation, /^sha256:[a-f0-9]{64}$/u);
+  assert.ok(!read(f.output).includes(confirmation));
+  const prepared = confirmedReplay("run", f.args, confirmation);
+  const store = new Store(f.root);
+  try {
+    store.transaction(() => store.bind("other", "concurrent"));
+    assert.throws(() => runWorkbench(store, { ...prepared.execution, provider: () => assert.fail("dispatch") },
+      prepared.checkLedger), /workbench.plan_changed/u);
+    assert.deepEqual(store.batches(), []);
+    assert.equal(existsSync(join(f.root, "progress")), false);
+  } finally { store.close(); }
 });
