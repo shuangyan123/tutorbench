@@ -203,6 +203,7 @@ html[data-rail="drawer"] .rail-foot { padding-right: 18px; }
 .st-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .st-chip.trouble { color: var(--crit-ink); }
 .st-chip.trouble::before { background: var(--serious); }
+.st-chip.ver-diff::before { background: var(--warn); box-shadow: inset 0 0 0 1px var(--warn-edge); }
 button.st-chip:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
 /* Narrower than 1280 px: two lines, the second for the data and its state. */
 @media (max-width: 1279px) {
@@ -317,6 +318,36 @@ html[data-rail="drawer"] .settings-box { left: 12px; right: 12px; width: auto; b
 .set-copy pre { margin: 0; max-height: 180px; overflow: auto; font: 11.5px/1.55 var(--mono); color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--rule); border-radius: 5px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .set-copy .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13px; }
 .set-note { margin: 0; font-size: 12.5px; color: var(--ink-3); }
+/* The update status under the Git commit: Check for updates at the commit line's end; a dot and a word; when it was
+   checked and the remote's newest; the commands only when a newer version exists. */
+.set-row > .v.ver { display: grid; gap: 3px; }
+.ver-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.ver-line > .mono { font-size: 12.5px; }
+.ver-check { margin-left: auto; padding: 1px 10px; font-size: 12.5px; color: var(--ink-2); background: none; border-color: var(--rule-strong); border-radius: 5px; }
+.ver-check:hover { color: var(--ink); border-color: var(--mark-3); }
+.ver-check[aria-disabled="true"] { color: var(--ink-3); border-color: var(--rule); cursor: default; }
+.ver-state { display: flex; align-items: center; gap: 7px; color: var(--ink); }
+.ver-dot { flex: none; box-sizing: border-box; width: 7px; height: 7px; border-radius: 50%; }
+.ver-state[data-state="latest"] .ver-dot { background: var(--accent); }
+.ver-state[data-state="behind"] .ver-dot { background: var(--warn); box-shadow: inset 0 0 0 1px var(--warn-edge); }
+.ver-state[data-state="development"] .ver-dot { border: 1.5px solid var(--accent); }
+.ver-state[data-state="different"] .ver-dot { border: 1.5px solid var(--warn-edge); }
+.ver-state[data-state="unknown"] .ver-dot { border: 1.5px dashed var(--mark-3); }
+.ver-state[data-state="never"], .ver-state[data-state="checking"] { color: var(--ink-3); }
+.ver-state[data-state="never"] .ver-dot { border: 1.5px solid var(--rule-strong); }
+.ver-state[data-state="checking"] .ver-dot { border: 1.5px solid var(--mark-3); animation: ver-wait 1.2s ease-in-out infinite; }
+@keyframes ver-wait { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .ver-state[data-state="checking"] .ver-dot { animation: none; } }
+.ver-meta { font-size: 12.5px; color: var(--ink-3); }
+.ver-meta .mono { font-size: 12px; }
+.ver-run { margin: 6px 0 0; padding: 6px 10px; border-left: 2px solid var(--warn); background: var(--surface-2); font-size: 12.5px; color: var(--ink-2); }
+.ver-run strong { font-weight: 600; color: var(--ink); }
+.ver-steps { display: grid; gap: 6px; margin-top: 8px; }
+.ver-steps-k { font-size: 12.5px; color: var(--ink-2); }
+.ver-cmd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+html[data-rail="drawer"] .ver-cmd { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+html[data-rail="drawer"] .ver-cmd .wb-copy { margin-left: -10px; }
+.ver-cmd code { display: block; min-width: 0; white-space: pre; overflow-x: auto; background: var(--surface-2); border-radius: 4px; padding: 7px 10px; line-height: 1.65; color: var(--ink); }
 
 .banner { display: flex; gap: 10px; align-items: baseline; font-size: 14px; color: var(--ink-2); }
 .banner::before { content: ""; flex: none; width: 6px; height: 6px; transform: rotate(45deg) translateY(-2px); background: var(--accent); }
@@ -2032,6 +2063,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
   <div class="settings-box" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <header class="settings-head"><h2 id="settings-title" data-i18n="settings"><span class="en">Settings</span><span class="zh" lang="zh-CN">设置</span></h2><button type="button" class="settings-close" id="settings-close" aria-label="Close"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></header>
     <div class="settings-body" id="settings-body"></div>
+    <p id="settings-status" class="sr-only" role="status" aria-live="polite"></p>
   </div>
 </div>
 <p id="find-status" class="sr-only" role="status" aria-live="polite"></p>

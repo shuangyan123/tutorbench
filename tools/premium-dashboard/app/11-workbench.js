@@ -3,7 +3,7 @@
 // index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, catEntry, clear, code, crypto, el, envIssues, fetch, fig, folderWord, ident, neRefresh, openDossier, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, st, t, techDetails, whenShort */
+/* global $, catEntry, clear, code, crypto, el, envIssues, fetch, fig, folderWord, ident, neRefresh, openDossier, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, st, t, techDetails, verAfterHello, verSync, whenShort */
 /* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
@@ -45,9 +45,10 @@ function wbState() {
 const workbenchAvailable = () => { const w = wbState(); return !!(w.helper || w.plans.length || w.streams.length || w.base); };
 
 // ---------- the helper ----------
-async function wbApi(method, path, body) {
+// signal: an AbortSignal, for a call the page gives up on after a while (the update check).
+async function wbApi(method, path, body, signal) {
   const r = await fetch(path, { method, cache: "no-store", headers: { "x-observatory-token": WB_TOKEN, ...(body ? { "content-type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined });
+    body: body ? JSON.stringify(body) : undefined, signal });
   const v = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(v.error || "http_" + r.status); e.code = v.error || "http_" + r.status; e.status = r.status; e.detail = v.detail || null; throw e; }
   return v;
@@ -67,6 +68,8 @@ async function workbenchConnect() {
   } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
   // Settings holds the environment; a helper or Core that stops work is also flagged on every view.
   if (WB_VIEWS.has(st.view)) render(); else { renderRailFoot(); renderStatus(); }
+  // The update status: asked now if Settings is open, or if a replay runs (to see whether it and the checkout differ).
+  verAfterHello();
   wbHeartbeat();
 }
 // A helper closed while nothing runs is noticed too (OBS-002 B-1R): one light hello to 127.0.0.1 every 15 s while the
@@ -80,12 +83,15 @@ function wbHeartbeat() {
   const beat = async () => {
     w.beat = null;
     if (!document.hidden) {
-      const before = look(w.helper.hello, w.helper.error), neverReached = !w.helper.hello;
+      const before = look(w.helper.hello, w.helper.error), neverReached = !w.helper.hello, commit = w.helper.hello ? w.helper.hello.commit || null : null;
       try { w.helper.hello = await wbApi("GET", "/api/hello"); w.helper.error = null; } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
       if (look(w.helper.hello, w.helper.error) !== before) {
         if (neverReached && w.helper.hello) { w.beat = setTimeout(beat, WB_BEAT_MS); workbenchConnect(); return; }
         if (WB_VIEWS.has(st.view)) wbAlert(); else { renderRailFoot(); renderStatus(); }
       }
+      // Another commit under a running replay (or under open Settings) is asked about once; a replay that ended
+      // takes its version difference off the page bar.
+      verAfterHello(commit);
     }
     w.beat = setTimeout(beat, WB_BEAT_MS);
   };
@@ -146,6 +152,7 @@ async function wbTick(w) {
     try {
       w.run = await wbApi("GET", "/api/run");
       wbNoteRun(w.run);
+      verSync();
       const L = w.live, q = "out=" + encodeURIComponent(L.out) + "&batch=" + encodeURIComponent(L.batchId);
       const pr = await wbApi("GET", "/api/progress?" + q + "&from=" + L.next);
       if (pr.reset) { L.reader = WB.progressReader(L.batchId); L.next = 0; }

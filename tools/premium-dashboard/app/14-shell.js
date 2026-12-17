@@ -6,9 +6,9 @@
 // index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, DOS, M, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
-  folderLine, goChapter, langName, railMode, relayout, setView, st, svg, t, wbCopy, workbenchAvailable */
-/* exported announce, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset */
+/* global $, AbortController, DEMO, DOS, M, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
+  folderLine, goChapter, langName, railMode, relayout, setView, st, svg, t, wbApi, wbCopy, workbenchAvailable */
+/* exported announce, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, verAfterHello, verSync */
 
 // ---------- the rail ----------
 // The views, grouped by what a person is doing: running an evaluation, reading its results, checking the instruments
@@ -193,6 +193,10 @@ function renderStatus() {
   // gives way first, then the less serious chips.
   const env = envIssues();
   if (env.length) box.append(el("button", { type: "button", class: "st-chip trouble env", "data-tip": env.join("\n"), onclick: () => openSettings() }, t("statusEnv")));
+  // A running replay planned at another commit than the checkout's now: said beside it, never acted on.
+  const diff = verRunDiff();
+  VER.diff = !!diff;
+  if (diff) box.append(el("button", { type: "button", class: "st-chip stays ver-diff", "data-tip": verCap(t("verRunText", { a: diff.run.slice(0, 7), b: diff.now.slice(0, 7) })), onclick: () => openSettings() }, t("statusVerDiff")));
   const kinds = d ? new Set(d.warnings.map(w => w.code)).size : 0;
   if (kinds) box.append(el("button", { type: "button", class: "st-chip trouble", "data-tip": t("statusProblemsTip"), onclick: goWarnings }, t(kinds === 1 ? "statusProblem1" : "statusProblems", { n: kinds })));
   if (st.pendingHash) box.append(el("span", { class: "st-chip", "data-tip": t("linkWaiting"), tabindex: "0" }, t("statusLink")));
@@ -206,7 +210,7 @@ function fitStatus() {
   const box = $("source"), src = box.querySelector(".st-src"), chips = [...box.querySelectorAll(".st-chip")];
   if (!src) return;
   for (const c of chips) c.hidden = false;
-  const quiet = chips.filter(c => !c.classList.contains("trouble"));
+  const quiet = chips.filter(c => !c.classList.contains("trouble") && !c.classList.contains("stays"));
   for (let i = quiet.length - 1; i >= 0 && (box.scrollWidth > box.clientWidth + 1 || src.clientWidth < 96); i--) quiet[i].hidden = true;
   // Cut short, the source line keeps its full words as a hover; whole, it needs none.
   const words = src.firstChild;
@@ -499,8 +503,10 @@ function openSettings() {
   if (navIsOpen()) closeNav(true);
   $("settings").hidden = false;
   for (const id of ["app", "skip", "totop", "secnav"]) $(id).inert = true;
+  $("settings-status").textContent = "";
   renderSettings();
   $("settings-close").focus();
+  verMaybe();
 }
 function closeSettings() {
   if ($("settings").hidden) return;
@@ -531,10 +537,10 @@ function renderSettings() {
   const coreText = f.core ? f.core.map(([k, ok]) => k + (ok ? " ✓" : " ✗")).join(" · ") : "";
   const coreBad = f.core && f.core.some(([, ok]) => !ok);
   // Without the helper the page cannot see the checkout: one line names what is missing instead of five rows saying so.
-  const facts = h ? [row(t("envVersion"), h.version || t("envUnknown"), "mono"), row(t("envCommit"), h.commit || t("railVersionNone"), "mono"),
+  const facts = h ? [row(t("envVersion"), h.version || t("envUnknown"), "mono"), verRow(h, !f.error),
     row("Node.js", [h.node, h.platform].filter(Boolean).join(" · "), "mono"), row(t("envRoot"), h.root || t("envUnknown"), "mono"),
     row(t("envCore"), coreText, coreBad ? "warn-v" : "mono")]
-    : [row(f.mode === "helperWaiting" ? t("envNaWaiting") : t("envNaShort"), [t("envVersion"), t("envCommit"), "Node.js", t("envRoot"), t("envCore")].join(" · "), "faint-v")];
+    : [row(f.mode === "helperWaiting" ? t("envNaWaiting") : t("envNaShort"), [t("envVersion"), t("envCommit"), t("envUpdate"), "Node.js", t("envRoot"), t("envCore")].join(" · "), "faint-v")];
   const env = el("section", { class: "set-group" }, el("h3", { text: t("settingsEnv") }),
     // what each way of opening may do, as the value's hover (the rule the helper keeps, or why the page is read-only)
     row(t("envMode"), t({ helper: "railModeHelper", helperWaiting: "railModeHelperWaiting", file: "railModeFile", demo: "railModeDemo" }[f.mode]), null,
@@ -552,13 +558,183 @@ function renderSettings() {
   body.append(shown, env, diag);
   if (focused) { const n = body.querySelector('[data-k="' + focused + '"]'); if (n) n.focus(); }
 }
+// ---------- Update status (beside the Git commit) ----------
+// Whether this checkout is the newest version, as the helper's GET /api/version says (Codex, #488): currentCommit,
+// branch, dirty, latestCommit (public main's newest), status, checkedAt (the helper's last look at public main) and
+// runCommit (the commit the helper's running replay was planned at, null when none runs). The page only shows it.
+// It asks when Settings opens (at most once in ten minutes, and again once the helper reports another commit), on Check
+// for updates, once for each new run the page sees, and, while a replay runs, once when the helper's heartbeat reports
+// another commit; never on a timer. runCommit is tied to one run (its plan, process and start): when that run ends its
+// commit is dropped, and another run's is asked for, never carried over.
+// A page opened as a file and the website's demo have no helper and never ask. Nothing is updated and no run is
+// stopped: for a newer version the page gives the commands to run by hand, and none for any other status.
+const VER_STATES = ["latest", "behind", "development", "different", "unknown"];
+const VER_FRESH_MS = 10 * 60 * 1000;
+const VER_STEPS = ["git pull --ff-only", "npm ci", "npm run build", "npm run observatory"];
+// commit: the commit the helper reported when the page asked; wait: how long the page waits for an answer;
+// diff: whether the page bar shows the running replay's version difference; runAsked: the run (verRunKey) the page
+// knew when it last asked; runFor: the run the answer's runCommit belongs to (null: none, or not provably this one).
+const VER = { busy: false, result: null, error: null, at: 0, commit: null, wait: 30000, diff: false, runAsked: null, runFor: null };
+const verAllowed = () => !!WB_TOKEN && !DEMO && location.protocol === "http:";
+const verSha = v => (typeof v === "string" && /^[0-9a-f]{40}$/iu.test(v) ? v.toLowerCase() : null);
+// The answer as the page uses it: a status it does not know is "unknown", a commit that is not a full hash is none.
+// "behind" stands only with both commits and a different newest: without them nothing proves a newer version, and
+// the page never says there is one. "latest" stands only with both commits and the same one: anything less is
+// "unknown", never "up to date".
+function verRead(r) {
+  const o = r && typeof r === "object" ? r : {};
+  const out = { status: VER_STATES.includes(o.status) ? o.status : "unknown", currentCommit: verSha(o.currentCommit), latestCommit: verSha(o.latestCommit),
+    branch: typeof o.branch === "string" && o.branch ? o.branch : null, dirty: typeof o.dirty === "boolean" ? o.dirty : null, runCommit: verSha(o.runCommit),
+    checkedAt: typeof o.checkedAt === "string" && !Number.isNaN(Date.parse(o.checkedAt)) ? o.checkedAt : null };
+  const both = !!(out.currentCommit && out.latestCommit);
+  if ((out.status === "behind" && !(both && out.currentCommit !== out.latestCommit)) || (out.status === "latest" && !(both && out.currentCommit === out.latestCommit))) out.status = "unknown";
+  return out;
+}
+// The answer, while the helper still reports the commit it was asked about (a git pull with the page open makes it old).
+const verNow = h => (VER.result && h && VER.commit === (h.commit || null) ? VER.result : null);
+const verCap = x => (st.lang === "zh" ? x : x.charAt(0).toUpperCase() + x.slice(1));
+const verWhen = at => {
+  const d = new Date(at), loc = st.lang === "zh" ? "zh-CN" : "en-GB";
+  return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleString(loc, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+};
+// The helper's run as the page knows it: the workbench's own reading while it follows one, else the heartbeat's.
+function verRunState() {
+  const w = st.wb, hello = w && w.helper && w.helper.hello;
+  return w && w.polling ? w.run : hello && hello.run;
+}
+// A running run's identity: its plan, process and start (null when nothing runs or the helper names none of them).
+// The helper starts each run as a new process from a new plan, so two runs never share it.
+function verRunKey(r) {
+  return r && r.state === "running" && (r.planId || r.pid || r.startedAt) ? JSON.stringify([r.planId || null, r.pid || null, r.startedAt || null]) : null;
+}
+const verRunning = () => { const r = verRunState(); return !!(r && r.state === "running"); };
+// The running replay's version difference: planned at one commit, the checkout now at another. Only for the run the
+// answer's runCommit belongs to, and only while that run is the one running. Said, never acted on.
+function verRunDiff() {
+  const f = envFacts(), r = verNow(f.h);
+  return r && VER.runFor && VER.runFor === verRunKey(verRunState()) && r.runCommit && r.currentCommit && r.runCommit !== r.currentCommit
+    ? { run: r.runCommit, now: r.currentCommit } : null;
+}
+// After each heartbeat and each tick of a followed run. A run whose runCommit the page holds is over (or another runs
+// in its place): its commit is dropped, from the page bar, Settings and the diagnostics. A run the page has not asked
+// about yet: asked once, when first seen. Then the page bar and Settings follow the difference (shown or gone);
+// nothing is drawn when nothing changed.
+function verSync() {
+  const key = verRunKey(verRunState()), f = envFacts();
+  let dropped = false;
+  if (VER.runFor && VER.runFor !== key) {
+    VER.runFor = null;
+    if (VER.result && VER.result.runCommit) { VER.result = { ...VER.result, runCommit: null }; dropped = true; }
+  }
+  if (key && key !== VER.runAsked && !VER.busy && verAllowed() && f.h && !f.error) { verCheck(); return; }
+  const on = !!verRunDiff();
+  if (on === VER.diff && !dropped) return;
+  VER.diff = on;
+  renderStatus();
+  if (!$("settings").hidden) renderSettings();
+}
+async function verCheck() {
+  if (!verAllowed() || VER.busy) return;
+  const f = envFacts(), run = verRunKey(verRunState());
+  VER.busy = true;
+  VER.commit = f.h ? f.h.commit || null : null;
+  VER.runAsked = run;
+  verShow(false);
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), VER.wait);
+  let result, error = null, runFor = null;
+  try {
+    result = verRead(await wbApi("GET", "/api/version", null, stop.signal));
+    // runCommit is the run the helper had when it answered. It is the run the page knew before asking only if the
+    // helper still runs that same run afterwards (a run that ended never comes back); otherwise it is not used, and
+    // the run the page sees next is asked about on its own.
+    if (result.runCommit) {
+      let after = null;
+      if (run) try { after = verRunKey(await wbApi("GET", "/api/run", null, stop.signal)); } catch { after = null; }
+      if (run && after === run) runFor = run; else result.runCommit = null;
+    }
+  } catch (e) { result = verRead(null); error = stop.signal.aborted ? "timeout" : e.code || "helper_unreachable"; }
+  clearTimeout(timer);
+  Object.assign(VER, { busy: false, result, error, at: Date.now(), runFor });
+  verShow(true);
+  verSync();
+}
+// Settings open, the helper there and answering: ask unless a recent answer about this commit is at hand.
+function verMaybe() {
+  const f = envFacts();
+  if ($("settings").hidden || !verAllowed() || !f.h || f.error || VER.busy) return;
+  if (!verNow(f.h) || Date.now() - VER.at > VER_FRESH_MS) verCheck();
+}
+// The heartbeat's hello came back (app/11-workbench.js): the helper reached, or its commit changed. With Settings open
+// the status is asked again; with a replay running, once, to see whether the run and the checkout now differ. A run
+// the page has not seen before is asked about in verSync.
+// before: the commit the helper reported before this hello (undefined when the page has just connected).
+function verAfterHello(before) {
+  const f = envFacts();
+  if (verAllowed() && f.h && !f.error) {
+    const open = !$("settings").hidden;
+    if (before === undefined) { if (open) verMaybe(); }
+    else if ((f.h.commit || null) !== before && (open || verRunning())) verCheck();
+  }
+  verSync();
+}
+// Redraws Settings (the focus stays on the same control); a finished check is also said to a screen reader.
+function verShow(say) {
+  if ($("settings").hidden) return;
+  renderSettings();
+  if (say) $("settings-status").textContent = t("envCommit") + " · " + [...$("settings-body").querySelectorAll(".ver-state, .ver-meta, .ver-run")].map(n => n.textContent).join(" · ");
+}
+// What a status means, on hover: for a development version, why (changes, another branch, a detached HEAD, or main
+// ahead of public main); for "can't check", the reason the page has.
+function verTip(state, r) {
+  if (state === "checking" || state === "never") return null;
+  if (state === "unknown" && VER.error) return VER.error === "not_found" || VER.error === "timeout" ? t("verWhy_" + VER.error) : t("verWhy_other", { c: VER.error });
+  if (state === "development" && r) {
+    const why = [r.dirty ? t("verDevDirty") : null, r.branch && r.branch !== "main" ? t("verDevBranch", { b: r.branch }) : null,
+      !r.branch && r.currentCommit ? t("verDevDetached") : null].filter(Boolean);
+    return (why.length ? verCap(why.join(st.lang === "zh" ? "；" : "; ")) + (st.lang === "zh" ? "。" : ". ") : t("verDevAhead")) + t("verDevNoSteps");
+  }
+  return t("verTip_" + state);
+}
+// The Git commit row: the commit (in full on hover) with Check for updates at the line's end; under it the status as a
+// dot and a word (what it means on hover), when public main was last looked at and its newest commit; the running
+// replay's version difference; for a newer version, the commands to copy.
+function verRow(h, reachable) {
+  const r = verNow(h), state = VER.busy ? "checking" : r ? r.status : "never", short = c => c.slice(0, 7), tip = verTip(state, r);
+  const label = state === "checking" ? t("verChecking") : t("ver_" + state);
+  const line = el("div", { class: "ver-line" },
+    h.commit ? el("span", { class: "mono hint", "data-tip": h.commit, tabindex: "0", text: short(h.commit) }) : el("span", { text: t("railVersionNone") }),
+    reachable ? el("button", { type: "button", class: "ver-check", "data-k": "update-check", "aria-disabled": VER.busy ? "true" : null, onclick: () => verCheck() }, t("verCheck")) : null);
+  const status = el("div", { class: "ver-state", "data-state": state }, el("span", { class: "ver-dot", "aria-hidden": "true" }),
+    tip ? el("span", { class: "hint", "data-tip": tip, tabindex: "0", text: label }) : el("span", { text: label }));
+  const meta = r && !VER.busy ? el("div", { class: "ver-meta" }, t("verAt", { t: verWhen(r.checkedAt || VER.at) }),
+    r.latestCommit && r.latestCommit !== r.currentCommit ? [" · " + t("verRemoteK") + " ", el("span", { class: "mono hint", "data-tip": r.latestCommit, tabindex: "0", text: short(r.latestCommit) })] : null) : null;
+  const diff = !VER.busy ? verRunDiff() : null;
+  const run = diff ? el("p", { class: "ver-run" }, el("strong", { text: t("verRunK") }), st.lang === "zh" ? "" : " ",
+    t("verRunText", { a: short(diff.run), b: short(diff.now) })) : null;
+  const steps = r && r.status === "behind" && !VER.busy ? el("div", { class: "ver-steps" }, el("span", { class: "ver-steps-k", text: t("verSteps") }),
+    el("div", { class: "ver-cmd" }, el("code", { class: "mono", text: VER_STEPS.join("\n") }),
+      el("button", { type: "button", class: "btn-quiet wb-copy", "data-k": "update-copy", onclick: e => wbCopy(e.currentTarget, VER_STEPS.join("\n")) }, t("wbCopy"))),
+    el("p", { class: "set-note", text: t(verRunning() ? "verStepsNoteRun" : "verStepsNote") })) : null;
+  return el("div", { class: "set-row" }, el("span", { class: "k", text: t("envCommit") }), el("div", { class: "v ver" }, line, status, meta, run, steps));
+}
+// The line in the diagnostics: what the last check said, in plain codes.
+function verDiag(h) {
+  if (!verAllowed()) return "not checked (no helper)";
+  if (VER.busy) return "checking";
+  const r = verNow(h);
+  if (!r) return "not checked";
+  return r.status + (r.branch ? " (branch " + r.branch + (r.dirty ? ", changes" : "") + ")" : r.dirty ? " (changes)" : "") +
+    (r.latestCommit && r.status !== "latest" ? " (public main " + r.latestCommit + ")" : "") + (VER.error ? " (" + VER.error + ")" : "") +
+    (r.runCommit ? " (run " + r.runCommit + ")" : "") + ", checked " + new Date(r.checkedAt || VER.at).toISOString();
+}
 // What "Copy diagnostics" copies, shown in full above the button: versions, modes and sizes, never a key, a token, a
 // file's content or a folder's name. The checkout's path (which may hold a user name) only when ticked.
 function diagText(withRoot) {
   const f = envFacts(), h = f.h, d = st.dataset;
   const lines = ["Observatory diagnostics", "time: " + new Date().toISOString(), "mode: " + f.mode,
     "helper: " + (!WB_TOKEN ? "none" : f.error ? "lost (" + f.error + ")" : h ? "connected" : "connecting"),
-    "tutorbench: " + (h ? h.version || "unknown" : "not visible"), "commit: " + (h ? h.commit || "unknown" : "not visible"),
+    "tutorbench: " + (h ? h.version || "unknown" : "not visible"), "commit: " + (h ? h.commit || "unknown" : "not visible"), "update: " + verDiag(h),
     "node: " + (h ? [h.node, h.platform].filter(Boolean).join(" ") : "not visible"),
     "core: " + (f.core ? f.core.map(([k, ok]) => k + " " + (ok ? "ok" : "missing")).join(", ") : "not visible"),
     "checkout: " + (h && h.root ? (withRoot ? h.root : "(not included)") : "not visible"),
