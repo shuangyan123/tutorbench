@@ -150,5 +150,10 @@ GPT 集成验收（R01–R04 与两项核验）的反例，修复前全部失败
 | 核验 1 配置在读取后被改 | "a config changed on disk…"（新评测）与 "the workbench holds its plan…"（工作台） |
 | 核验 1 案例在列出后被改 | "a card changed on disk…" |
 | 核验 2 回答丢失但已启动；无回答也无运行；明确拒绝 | "a start whose answer is lost…"、"a start with no answer and no run…" |
+| R05 算指纹期间改了表单：这次按下作废，什么也不发出 | "a plan is asked for the form as it was pressed…" |
+| R05 指纹拿不到时两种入口都不能确认 | "a plan whose config fingerprint the page could not work out…" |
+| R05 指纹没算完就按"现在生成计划"：先等指纹，再按指纹核对 | "a plan pressed while the fingerprint is still being worked out…" |
+| R06 两个同名批次输出目录一起载入：不自动打开档案；只载入本次目录才打开 | "a run's dossier opens on its own only when its records come from the folder…" |
+| R07 离开视图再回到同一份计划，轮询恢复并跟到结束（新评测与工作台） | "leaving the view during a run and coming back…" |
 
 Codex 的反例测试（`workbench.test.mjs`、`workbench-e2e.test.mjs` 的 `confirmation binds`）和 #483 的测试隔离原样保留，在 `npm test` 中运行。
