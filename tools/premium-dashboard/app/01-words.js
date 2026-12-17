@@ -1747,33 +1747,42 @@ Object.assign(T.en, {
   neMatsTip: "Core checked each config and card folder on its own (structure, lock, versions, content hashes). Whether they fit together is the plan's to say; a valid structure is neither research eligibility nor permission to run.",
   neCompat_plan_required: "fit decided by the plan", neQual_unassessed: "eligibility unassessed",
 });
-// Settings → Environment: the update status beside the Git commit (the helper's GET /api/version). The page only
-// checks; when a newer version exists it gives the commands to run by hand.
+// Settings → Environment: the update status beside the Git commit (the helper's GET /api/version, #488). The page only
+// checks; when a newer version is proven it gives the commands to run by hand. A running replay planned at another
+// commit than the checkout's is said, never acted on.
 Object.assign(T.zh, {
   envUpdate: "更新状态", verCheck: "检查更新", verChecking: "正在检查…",
   ver_latest: "已是最新版本", ver_behind: "有新版本", ver_development: "开发版本", ver_different: "与远端版本不同", ver_unknown: "无法检查", ver_never: "未检查",
-  verTip_latest: "和远端最新提交一致。",
-  verTip_behind: "远端有更新的提交，本地可以快进到它。",
-  verTip_development: "本地有远端最新版本里没有的提交（比如开发分支），所以不给更新命令，以免冲掉你的工作。",
-  verTip_different: "本地提交和远端最新提交不同，看不出是落后还是分叉，所以不给更新命令。",
-  verTip_unknown: "Helper 这次没能和远端比较（可能离线，或读不到 Git）。稍后再检查。",
+  verTip_latest: "本地 main 干净，提交和公开 main 的最新提交一致。",
+  verTip_behind: "本地 main 干净，是公开 main 最新提交的祖先（已核实），可以快进更新。",
+  verTip_different: "本地 main 和公开 main 已经分叉（已核实），各有对方没有的提交。不给更新命令。",
+  verTip_unknown: "证据不够，不判断有没有新版本：读不到公开 main（离线、GitHub 不可达或限流）、Git 出错，或本地历史不足以确认先后。",
+  verDevDirty: "有未提交的改动", verDevBranch: "在分支 {b} 上", verDevDetached: "处于分离的 HEAD",
+  verDevAhead: "本地 main 比公开 main 新（有还没推送的提交）。", verDevNoSteps: "不给更新命令，以免冲掉你的工作。",
   verWhy_not_found: "这个 Helper 还没有版本检查：在仓库里重新运行 npm run observatory，打开它给出的新地址。",
   verWhy_timeout: "Helper 30 秒内没有回答。稍后再检查。",
   verWhy_other: "Helper 没有回答（{c}）。稍后再检查。",
-  verAt: "检查于 {t}", verRemoteK: "远端最新",
+  verAt: "检查于 {t}", verRemoteK: "公开 main 最新",
   verSteps: "更新命令", verStepsNote: "先在 Helper 的窗口按 Ctrl+C，再在仓库里逐行运行。最后一行会重启 Helper，打开它给出的新地址。",
+  verStepsNoteRun: "有评测正在运行：等它结束，再在 Helper 的窗口按 Ctrl+C，然后在仓库里逐行运行。按 Ctrl+C 会停下正在运行的评测。",
+  verRunK: "版本差异：", verRunText: "正在运行的评测按 {a} 的计划运行，仓库现在是 {b}。评测照常进行，页面不会更新或中断它。",
+  statusVerDiff: "版本差异",
 });
 Object.assign(T.en, {
   envUpdate: "Update status", verCheck: "Check for updates", verChecking: "Checking…",
   ver_latest: "Up to date", ver_behind: "Update available", ver_development: "Development version", ver_different: "Differs from the remote", ver_unknown: "Can't check", ver_never: "Not checked",
-  verTip_latest: "The same as the newest commit on the remote.",
-  verTip_behind: "The remote has newer commits; this checkout can fast-forward to them.",
-  verTip_development: "This checkout has commits the remote's newest does not (a working branch, say), so no update command is given: your work stays as it is.",
-  verTip_different: "This commit differs from the remote's newest, and whether it is behind or has branched off cannot be told, so no update command is given.",
-  verTip_unknown: "The helper could not compare with the remote this time (offline, or Git unreadable). Check again later.",
+  verTip_latest: "A clean main at the same commit as public main's newest.",
+  verTip_behind: "A clean main that is a verified ancestor of public main's newest commit: it can fast-forward.",
+  verTip_different: "Local main and public main have branched apart (verified): each has commits the other lacks. No update command.",
+  verTip_unknown: "Not enough evidence to say whether there is a newer version: public main unreachable (offline, or GitHub not answering or rate-limited), a Git error, or too little local history to tell the order.",
+  verDevDirty: "uncommitted changes", verDevBranch: "on branch {b}", verDevDetached: "a detached HEAD",
+  verDevAhead: "Local main is ahead of public main (commits not pushed yet). ", verDevNoSteps: "No update command, so your work stays as it is.",
   verWhy_not_found: "This helper has no version check yet: run npm run observatory again in the checkout and open the address it prints.",
   verWhy_timeout: "The helper did not answer within 30 s. Check again later.",
   verWhy_other: "The helper did not answer ({c}). Check again later.",
-  verAt: "checked {t}", verRemoteK: "remote newest",
+  verAt: "checked {t}", verRemoteK: "public main",
   verSteps: "Update commands", verStepsNote: "Press Ctrl+C in the helper's window, then run these in the checkout one by one. The last line restarts the helper: open the address it prints.",
+  verStepsNoteRun: "An evaluation is running: wait until it ends, then press Ctrl+C in the helper's window and run these in the checkout one by one. Ctrl+C stops a running evaluation.",
+  verRunK: "Version differs:", verRunText: "the running evaluation was planned at {a}; the checkout is now at {b}. It carries on: the page neither updates nor stops it.",
+  statusVerDiff: "Version differs",
 });
