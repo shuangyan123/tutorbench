@@ -57,7 +57,9 @@ test("strict offline design, deterministic diagnostics and no execution authorit
     assert.deepEqual([row.status, row.code, row.path], ["block", code, path], JSON.stringify(patch));
     assert.ok(row.suggestion);
   }
-  for (const bad of ["{", source.replace("{", '{"\\u0072epeats": 2,'), "\uFEFF" + source])
+  const duplicate = '{"\\u0072epeats": 2,' + JSON.stringify(spec).slice(1);
+  assert.deepEqual(JSON.parse(duplicate), spec);
+  for (const bad of ["{", duplicate, "\uFEFF" + source])
     assert.equal(evaluationSpec(".", bad, false).checks[0]!.code, "json");
 });
 
