@@ -192,6 +192,7 @@ const CASES = [
   ["a clean main behind public main", r => history([[r.B, r.A], [r.A]]), r => r.git("reset", "-q", "--hard", r.A), "behind", "Update available", "有新版本", /verified ancestor/u],
   ["main with uncommitted changes", r => history([[r.B, r.A], [r.A]]), r => writeFileSync(join(r.dir, "new.txt"), "x\n"), "development", "Development version", "开发版本", /Uncommitted changes/u],
   ["another branch", r => history([[r.B, r.A], [r.A]]), r => r.git("checkout", "-q", "-b", "feature/x"), "development", "Development version", "开发版本", /On branch feature\/x/u],
+  ["a detached HEAD", r => history([[r.B, r.A], [r.A]]), r => r.git("checkout", "-q", "--detach"), "development", "Development version", "开发版本", /A detached HEAD/u],
   ["local main ahead of public main", r => history([[r.A]]), null, "development", "Development version", "开发版本", /ahead of public main/u],
   ["local main and public main diverged", r => history([[r.B, r.A], [r.A]]), r => { r.git("reset", "-q", "--hard", r.A); r.commit("c\n", "c"); }, "different", "Differs from the remote", "与远端版本不同", /branched apart/u],
   ["public main out of reach", () => offline, null, "unknown", "Can't check", "无法检查", /Not enough evidence/u],

@@ -653,14 +653,14 @@ S1000 / S10000 是 1,000 和 10,000 条合成运行记录的文件夹（DM-001-F
 
 ### 测量
 
-- 浏览器测试 `version-browser.test.mjs` 13 项（CI 的观测台浏览器步骤已加上）：
+- 浏览器测试 `version-browser.test.mjs` 14 项（CI 的观测台浏览器步骤已加上）：
   - 两种不查询的打开方式：0 次请求。
-  - 真实 Helper + 临时 Git 仓库，公开 main 的历史通过 Helper 自带的 `versionFetch` 注入（代替 GitHub）：干净 main 在最新 → latest；落后 → behind（唯一有命令）；有改动、在分支、main 超前 → development（悬停原因各自对上）；分叉 → different；离线 → unknown；远端历史够不到本地提交、本地也没有远端对象（无法确认祖先关系）→ unknown，不说有新版本。每种核对中英文的词、悬停、时间、读屏、诊断、不横向滚动、悬停不重复、只请求 hello/suggest/read-config/version。
+  - 真实 Helper + 临时 Git 仓库，公开 main 的历史通过 Helper 自带的 `versionFetch` 注入（代替 GitHub）：干净 main 在最新 → latest；落后 → behind（唯一有命令）；有改动、在分支、分离 HEAD、main 超前 → development（悬停原因各自对上）；分叉 → different；离线 → unknown；远端历史够不到本地提交、本地也没有远端对象（无法确认祖先关系）→ unknown，不说有新版本。每种核对中英文的词、悬停、时间、读屏、诊断、不横向滚动、悬停不重复、只请求 hello/suggest/read-config/version。
   - 手机上命令不截断。
   - 何时问：设置关着时心跳多次 0 次请求；打开问一次；手动再查一次只发一个；十分钟内不重复、超过重问；在仓库里真实提交一次后心跳重问一次，提交不变不再问；Helper 断开不问。
   - 运行中版本差异（运行本身用替身：在 Helper 的真实 hello 和 version 回答上补上 `run` / `runCommit`；仓库提交是真实提交）：提交没变 0 次请求；真实提交后问一次，页栏「版本差异」出现且不让位，悬停两个提交；设置里有差异说明和诊断；有新版本时命令提示等运行结束；全程没有停止、撤回、启动请求；运行结束后页栏和设置都撤下。中英文各一遍。
   - 读不懂的回答、`behind` 缺少或相同的 `latestCommit`、404、500、超时：都按 `unknown` 并给原因。
-- 合入 #488 后（合成数据，Linux 无头 Chromium，Node 24）：浏览器测试 92/92（其中版本 13 项）；`npm test` 1,664 项，1,662 通过、0 失败、2 跳过（多出的 3 项是 #488 的版本单元测试）；lint、typecheck、治理、网站 907 个文件、演示页 `--check`、spectrum 586 全部通过。后端（`workbench-server.mjs`、`workbench-version.mjs`、`workbench.js`、`src/`）与 `e9d5fe58` 相同，本 PR 未改。
+- 合入 #488 后（合成数据，Linux 无头 Chromium，Node 24）：浏览器测试 93/93（其中版本 14 项）；`npm test` 1,664 项，1,662 通过、0 失败、2 跳过（多出的 3 项是 #488 的版本单元测试）；lint、typecheck、治理、网站 907 个文件、演示页 `--check`、spectrum 586 全部通过。后端（`workbench-server.mjs`、`workbench-version.mjs`、`workbench.js`、`src/`）与 `e9d5fe58` 相同，本 PR 未改。
 
 ### 已知限制
 
