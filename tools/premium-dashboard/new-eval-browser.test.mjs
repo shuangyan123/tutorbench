@@ -573,16 +573,14 @@ test("with the helper: the workbench keeps the same rule: confirm, start once, s
       await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped'", "the stop", 300);
       const done = await h.eval("st.wb.live.state.latest.jobsDone");
       assert.ok(done >= 2 && done < 400, "stopped between jobs at " + done);
-      // Resuming is planning again: first the stop marker withdrawn, then a new plan and a new confirmation.
-      assert.match(await h.text("#wb-4 .wb-actions"), /The stop marker is still there/u);
-      await h.press("#wb-4 .wb-actions", /^Withdraw stop$/u);
-      await h.until("!st.wb.busy && !st.wb.live.stop", "the stop withdrawn");
-      assert.match(await h.text("#wb-4 .wb-hold"), /^Stopped: plan again and confirm before resuming/u);
-      await h.press("#wb-4 .wb-actions", /^Plan again$/u);
-      await h.until("!st.wb.busy && wbGate(st.wb.plans[st.wb.plans.length - 1]) === null", "the plan of what is left", 200);
+      // Resuming is a new plan and a new confirmation, reached in one press since UX-02: Continue the run withdraws the
+      // stop marker and asks Core for what is left; then one confirmation, then Resume.
+      assert.match(await h.text("#wb-4 .wb-hold"), /^Stopped: Continue the run first withdraws the stop marker/u);
+      await h.press("#wb-4 .wb-actions", /^Continue the run$/u);
+      await h.until("!st.wb.busy && !st.wb.live.stop && wbGate(st.wb.plans[st.wb.plans.length - 1]) === null", "the plan of what is left", 200);
       e = await h.eval(entryOf("st.wb.plans[st.wb.plans.length - 1]"));
       assert.ok(e.complete >= done && e.jobs === 400, "Core counts the positions already done: " + e.complete);
-      await h.click("#wb-4 .wb-confirm");
+      await h.click("#wb-4 .wb-resume-confirm");
       assert.match(await h.text("#wb-4 .wb-start"), /^Resume$/u);
       await h.click("#wb-4 .wb-start");
       await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'complete'", "the end", 600);
@@ -923,10 +921,8 @@ test("with the helper (R04): a quick test run to the end gives the next one a ne
       await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped'", "the stop", 300);
       assert.match(await h.text("#wb-5 .wb-run-line"), /^Offline replay stopped between jobs \(exit code 0 · operator_stop\)/u);
       const done = await h.eval("st.wb.live.state.latest.jobsDone");
-      await h.press("#wb-5 .wb-actions", /^Withdraw stop$/u);
-      await h.until("!st.wb.busy && !st.wb.live.stop", "the stop withdrawn");
-      await h.press("#wb-5 .wb-actions", /^Plan again$/u);
-      await h.until("!st.wb.busy && wbGate(neNow().plan) === null", "the plan of what is left", 200);
+      await h.press("#wb-5 .wb-actions", /^Continue the run$/u);
+      await h.until("!st.wb.busy && !st.wb.live.stop && wbGate(neNow().plan) === null", "the plan of what is left", 200);
       assert.equal(await h.eval("neNow().batchId"), second);
       assert.ok((await h.eval("neNow().plan.plan.counts.complete")) >= done);
     });
@@ -1274,6 +1270,145 @@ test("with the helper (attribution 2): the batch dossier is opened by hand, even
       // The same dossier opened another way is a batch dossier like any other, with no word about a run.
       await h.call(id => { openDossier(id); return true; }, "premium/" + batch);
       assert.ok(!(await limits()).some(x => /Opened from a run/u.test(x)), "no run named when opened from elsewhere");
+    });
+  });
+});
+
+// The founder's Windows hands-on (2026-12-17): languages by name only (UX-01), and continuing after a stop in one press
+// (UX-02). Core, the helper and the research contract are unchanged.
+test("(UX-01): a language is offered by its name only, English and 中文, while the config and the plan keep en and zh-CN", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    await h.eval("setView('new'); true");
+    const labels = name => h.call(n => [...document.querySelectorAll("input[name='" + n + "']")].map(i => [i.value, i.closest("label").textContent.replace(/\s+/gu, " ").trim()]), name);
+    assert.deepEqual(await labels("ne-lang"), [["en", "English"], ["zh-CN", "中文"]], "the quick test");
+    await h.click("#ne-lang-zh-CN");
+    assert.deepEqual(await h.eval("neNow().languages"), ["zh-CN"]);
+    assert.deepEqual(await h.eval("neBuild(neNow()).edited.config.languages"), ["zh-CN"], "the config keeps the code");
+    await h.click('.ne-mode[data-mode="full"]');
+    assert.deepEqual(await labels("ne-langs"), [["en", "English"], ["zh-CN", "中文"]], "the full evaluation");
+    // The workbench's form, the same two names.
+    await h.eval("setView('workbench'); true");
+    await h.until("!!document.querySelector('.wb-checks')", "the workbench's form");
+    const wb = await h.call(() => [...document.querySelectorAll(".wb-checks:not(.col) .wb-check")].map(l => [l.querySelector("input").value, l.textContent.replace(/\s+/gu, " ").trim()]));
+    assert.deepEqual(wb, [["en", "English"], ["zh-CN", "中文"]], "the workbench");
+  });
+});
+
+test("with the helper (UX-02): after a stop, Continue the run asks Core for what is left of the same batch and folder in one press, and starts only once confirmed", { timeout: 300000 }, async t => {
+  await withHelper(t, "ux02", async ({ url, origin, rel, saved }) => {
+    const out = rel + "/out";
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, out);
+      await h.fill("#ne-repeats", "300");
+      await nePlan(h, saved);
+      const batch = await h.eval("neNow().plan.plan.batchId");
+      await h.click("#ne-confirm");
+      await h.click("#wb-5 .wb-start");
+      await h.until("st.wb.run.state === 'running' && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "the run", 300);
+      await h.click("#wb-5 .wb-stop");
+      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped'", "the stop", 300);
+      const done = await h.eval("st.wb.live.state.latest.jobsDone");
+      // Stopped: the way on is Continue the run, on the run's plate and on Plate II; no Plan again, no Withdraw stop.
+      assert.equal(await h.text("#wb-5 .wb-actions .wb-continue"), "Continue the run");
+      assert.match(await h.text("#wb-5 .wb-hold"), /first withdraws the stop marker, then asks Core for what is left; nothing starts until you confirm/u);
+      assert.equal(await h.call(() => [...document.querySelectorAll("#wb-5 .wb-actions button, #wb-2 button")].some(b => /^(Plan again|Withdraw stop)$/u.test(b.textContent.trim()))), false);
+      assert.equal(await h.text("#wb-2 .wb-stale .wb-continue"), "Continue the run");
+      assert.equal(existsSync(join(repo, out, "stop", batch)), true, "the stop marker is there");
+      // One press: the marker withdrawn, Core's plan of the same form asked once, nothing started.
+      await h.eval(SPY);
+      await h.press("#wb-5 .wb-actions", /^Continue the run$/u);
+      await h.until("!st.wb.busy && !!document.querySelector('#wb-5 .wb-resume')", "the plan of what is left", 200);
+      assert.deepEqual([(await calls(h, "POST /api/unstop")).length, (await calls(h, "POST /api/plan")).length, (await calls(h, "POST /api/run")).length], [1, 1, 0]);
+      assert.equal(existsSync(join(repo, out, "stop", batch)), false, "the marker withdrawn");
+      const e = await h.eval(entryOf("neNow().plan"));
+      assert.deepEqual([e.gate, e.batch, await h.eval("wbOutOf(neNow().plan.plan)")], [null, batch, out], "the same batch, the same output folder");
+      assert.ok(e.complete >= done && e.jobs === 300, "Core counts what is done: " + e.complete);
+      // What is left, its cost and the one confirmation, where the person is (not Plate II).
+      assert.equal(await h.eval("document.activeElement && document.activeElement.id"), "wb-resume-title");
+      assert.match(await h.text("#wb-5 .wb-resume-head"), new RegExp("^Continue the run " + batch + " · " + out + "$", "u"));
+      assert.doesNotMatch(await h.text("#wb-5 .wb-resume"), /\b(null|undefined|NaN)\b/u);
+      assert.equal(await h.text("#wb-5 .wb-resume-left"), (300 - e.complete) + " left (" + e.complete + " of 300 done)");
+      // The cost as Plate III says it: Core's upper bound and its status, the budget, Core's within-budget answer.
+      const within = await h.text("#wb-3 [class*='wb-within-'] .rf-num");
+      assert.match(await h.text("#wb-5 .wb-resume-money"), /^upper bound \$[0-9.]+ \(estimated upper bound\) · budget \$1\.00 · (Within budget|Over budget|Cannot tell) · All replay: these calls are not paid$/u);
+      assert.ok((await h.text("#wb-5 .wb-resume-money")).includes(" · " + within + " · "), "the same answer as Plate III: " + within);
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-start')"), false, "nothing to start before the confirmation");
+      assert.equal(await h.text("#wb-5 .wb-resume-confirm"), "Confirm the resume");
+      await h.click("#wb-5 .wb-resume-confirm");
+      assert.equal(await h.text("#wb-5 .wb-start"), "Resume");
+      assert.equal((await calls(h, "POST /api/run")).length, 0, "confirmed is not started");
+      await h.click("#wb-5 .wb-start");
+      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'complete'", "the end", 600);
+      assert.deepEqual(await h.eval("[st.wb.run.exitCode, st.wb.live.state.latest.jobsDone, st.wb.live.state.latest.jobsTotal, st.wb.run.batchId]"), [0, 300, 300, batch]);
+      assert.equal((await calls(h, "POST /api/run")).length, 1, "one resume");
+    });
+  });
+});
+
+test("with the helper (UX-02): Continue the run after the materials changed says why it cannot be confirmed, starts nothing, and stands once they are put back and read again", { timeout: 300000 }, async t => {
+  await withHelper(t, "ux02m", async ({ url, origin, rel, saved }) => {
+    const m = copyExample(rel);
+    // Enough jobs to stop in, written in the file itself: the page then plans this file as it stands, not a copy it
+    // writes, so a change on disk after the read is Core's to see.
+    const cp = join(repo, m.config), cfg = JSON.parse(readFileSync(cp, "utf8"));
+    writeFileSync(cp, JSON.stringify({ ...cfg, repeats: 100 }, null, 2) + "\n");
+    const { hash } = await import(pathToFileURL(join(repo, "dist/src/premium/cards.js")).href);
+    await withPage({ url: url + "#new", origin }, async h => {
+      await fullOverCopy(h, m);
+      await nePlan(h, saved);
+      assert.equal(await h.eval("neNow().plan.plan.counts.jobs"), 200, "the file's own 100 repeats");
+      for (const k of ["size", "money", "issues", "versions"]) await h.click("#ne-rev-" + k);
+      await h.click("#ne-confirm");
+      await h.click("#wb-5 .wb-start");
+      await h.until("st.wb.run.state === 'running' && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "the run", 300);
+      await h.click("#wb-5 .wb-stop");
+      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped'", "the stop", 300);
+      const batch = await h.eval("st.wb.run.batchId");
+      await h.eval(SPY);
+      const nothingToStart = async what => {
+        assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-resume-confirm') || !!document.querySelector('#wb-5 .wb-start') || !!document.getElementById('ne-confirm')"), false, what + ": nothing to confirm or start");
+        assert.equal((await calls(h, "POST /api/run")).length, 0, what + ": nothing started");
+      };
+      // 1. A card changes on disk after the stop (its rules, and the lock's content hash so Core still reads it): the
+      // batch already ran with the old version, so Core blocks the resume (version drift) and the card says so.
+      const dir = join(repo, m.cards), lockPath = join(dir, "cards.lock.json"), rulesPath = join(dir, "rules.en.md");
+      const kept = { lock: readFileSync(lockPath, "utf8"), rules: readFileSync(rulesPath, "utf8") };
+      writeFileSync(rulesPath, kept.rules + "\nChanged after the stop.\n");
+      const lock = JSON.parse(kept.lock), raw = readFileSync(join(dir, "synthetic-tiles/card.json"), "utf8"), card = JSON.parse(raw);
+      const text = f => readFileSync(join(dir, f), "utf8");
+      lock.cards[0].contentHash = hash(JSON.stringify([raw, text("synthetic-tiles/" + card.studentCard["zh-CN"]), text("synthetic-tiles/" + card.studentCard.en), text("rules.zh-CN.md"), text("rules.en.md")]));
+      writeFileSync(lockPath, JSON.stringify(lock, null, 2) + "\n");
+      await h.press("#wb-5 .wb-actions", /^Continue the run$/u);
+      await h.until("!st.wb.busy && !!document.querySelector('#wb-5 .wb-resume')", "the resume plan", 200);
+      assert.deepEqual(await h.eval("[wbGate(neNow().plan), neNow().plan.plan.batchId, [...new Set(neNow().plan.plan.blockers.map(x => x.code))]]"), ["cannot", batch, ["version_drift"]]);
+      assert.equal(await h.text("#wb-5 .wb-resume-why"), "The materials differ from the versions this batch already ran with, and one batch cannot mix two versions: put them back, then Continue the run again; new materials need a new batch. This resume plan cannot run: version drift.");
+      // A blocked plan places no position: the card says Core did not tell, never "0 done".
+      assert.equal(await h.text("#wb-5 .wb-resume-left"), "Core did not say which of the 200 jobs are done");
+      assert.doesNotMatch(await h.text("#wb-5 .wb-resume"), /\b(null|undefined|NaN)\b/u);
+      await nothingToStart("version drift");
+      // 2. The card is put back, and the config file is saved again on disk after the page read it (the same settings,
+      // laid out anew, so the batch is still the same one for Core): Core's fingerprint of the file differs from the
+      // page's, so the card says the materials changed and offers to read them again.
+      writeFileSync(rulesPath, kept.rules);
+      writeFileSync(lockPath, kept.lock);
+      const again = JSON.stringify(JSON.parse(readFileSync(cp, "utf8")), null, 4) + "\n";
+      writeFileSync(cp, again);
+      await h.press("#wb-5 .wb-actions", /^Continue the run again$/u);
+      await h.until("!st.wb.busy && wbGate(neNow().plan) !== 'cannot'", "the resume plan again", 200);
+      assert.equal(await h.eval("wbGate(neNow().plan)"), "differs");
+      assert.equal(await h.text("#wb-5 .wb-resume-why"), "The materials changed since the page read them (config). Read them again, then Continue the run.");
+      assert.doesNotMatch(await h.text("#wb-5 .wb-resume"), /\b(null|undefined|NaN)\b/u);
+      await nothingToStart("differs");
+      // 3. Read again, Continue the run again: the plan stands for the same batch and folder, and waits for the confirmation.
+      await h.click("#wb-5 .wb-resume .wb-reread");
+      await h.until((c, sha) => neMat("configs", c) && neMat("configs", c).sha === sha, "the config read again", 100, [m.config, sha256(again)]);
+      await h.press("#wb-5 .wb-actions", /^Continue the run again$/u);
+      await h.until("!st.wb.busy && wbGate(neNow().plan) === null", "the resume plan stands", 200);
+      assert.deepEqual(await h.eval("[neNow().plan.plan.batchId, wbOutOf(neNow().plan.plan), !!neNow().plan.resumeOf]"), [batch, m.out, true]);
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-resume-why')"), false, "no reason left");
+      assert.equal(await h.text("#wb-5 .wb-resume-confirm"), "Confirm the resume");
+      assert.equal((await calls(h, "POST /api/run")).length, 0, "nothing started before the confirmation");
     });
   });
 });

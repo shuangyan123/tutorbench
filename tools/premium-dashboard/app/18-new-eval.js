@@ -31,7 +31,7 @@ const NE_MODES = ["quick", "full"];
 const NE_QUICK_OUT = "runs/quick";
 const NE_ID = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/u;
 const NE_ID_BAD = /\.$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/iu;
-const NE_LANGS = ["zh-CN", "en"];
+const NE_LANGS = ["en", "zh-CN"];
 const newAvailable = () => workbenchAvailable();
 
 // ---------- state ----------
@@ -394,11 +394,13 @@ function renderNewLive() {
   wbFollow(plan);
   const hold = neHold(d, found);
   const reread = () => neReread(d);
-  const kids = [wbPlanPlate(entry, { pick: false, note: nePlanNote(d, found), empty: neEmptyPlan(), replan: () => neMakePlan(d), reread, hold })];
+  // Continue the run (UX-02) plans the same setup without taking the person to Plate II.
+  const resumePlan = () => neMakePlan(d, { stay: true });
+  const kids = [wbPlanPlate(entry, { pick: false, note: nePlanNote(d, found), empty: neEmptyPlan(), replan: () => neMakePlan(d), resumePlan, reread, hold })];
   if (plan) {
     const money = wbMoneyPlate(plan);
     if (!found.current) money.classList.add("ne-old");
-    kids.push(money, neConfirmPlate(d, found), wbProgressPlate(plan, { n: 5, hold, entry, form: () => neFormNow(d), replan: () => neMakePlan(d), reread, confirmHere: false }));
+    kids.push(money, neConfirmPlate(d, found), wbProgressPlate(plan, { n: 5, hold, entry, form: () => neFormNow(d), replan: () => neMakePlan(d), resumePlan, reread, confirmHere: false }));
   }
   clear(live).append(...kids);
   if (!found || !found.current) { const p2 = $("wb-2"); if (p2 && plan) p2.classList.add("ne-old"); }
@@ -469,7 +471,7 @@ function neChoices(kind, name, items, chosen, onPick) {
   return el("div", { class: "ne-choices" }, ...items.map(it => el("label", { class: "ne-choice" + (it.off ? " off" : "") },
     el("input", { type: kind, name, id: name + "-" + String(it.value).replace(/[^a-zA-Z0-9_-]/gu, "_"), value: it.value, checked: chosen.includes(it.value), disabled: !!it.off,
       onchange: e => onPick(it.value, e.target.checked) }),
-    el("span", { class: "ne-c-main mono", text: it.main }),
+    el("span", { class: "ne-c-main" + (it.plain ? "" : " mono"), text: it.main }),
     el("span", { class: "ne-c-sub small", text: it.sub || "", "data-tip": it.tip || null }))));
 }
 // A choice among listed values. opts.path (a draft) adds "another path…": a field for a path the lists do not hold,
@@ -523,7 +525,10 @@ function neConfigRow(d, r) {
   return neRow("config", t("neConfig"), pick, { for: "ne-config", note, tip: t("neConfigTip") });
 }
 const neTutorItems = c => c.tutors.map(m => ({ value: m.id, main: m.id, sub: [m.label, m.provider + "/" + m.model].filter(Boolean).join(" · "), tip: t("nePinned", { v: m.version }) }));
-const neLangItems = langs => langs.map(l => ({ value: l, main: l, sub: l === "zh-CN" ? "中文" : "English" }));
+// A language is offered by its own name only (UX-01): the config and the plan keep their codes (en, zh-CN).
+const NE_LANG_NAME = { en: "English", "zh-CN": "中文" };
+const neLangItems = langs => [...langs].sort((a, b) => NE_LANGS.indexOf(a) - NE_LANGS.indexOf(b))
+  .map(l => ({ value: l, main: NE_LANG_NAME[l] || l, plain: !!NE_LANG_NAME[l] }));
 function neCardRows(d) {
   const lock = neLock(d.cards), w = wbState(), ne = neState();
   const dirPick = neSelect("ne-cards", d.cards, neCardDirs(), neRedrawAfter(v => { if (w.helper && !neCardDirs().includes(v)) ne.extra.cards.push(v); d.cards = v; d.cardId = ""; }),
@@ -726,7 +731,7 @@ function neBusy(kind, fn) {
   neRefresh();
 }
 // Core's plan of the form, through the workbench's one request (app/11): a late answer is dropped there.
-async function neMakePlan(d) {
+async function neMakePlan(d, opts) {
   const w = wbState();
   const renewed = neRenew(d, neConfig(d.config));
   if (renewed) { neTouch(); neRender(); }
@@ -759,7 +764,7 @@ async function neMakePlan(d) {
   w.planSel = w.plans.length - 1;
   w.streamSel = null;
   d.plan = entry;
-  setTimeout(() => { const h = $("wb-2-title"); if (h && st.view === "new") { h.scrollIntoView({ block: "start" }); h.focus({ preventScroll: true }); } }, 0);
+  if (!(opts && opts.stay)) setTimeout(() => { const h = $("wb-2-title"); if (h && st.view === "new") { h.scrollIntoView({ block: "start" }); h.focus({ preventScroll: true }); } }, 0);
 }
 
 // The setup's config and card folder read again (a file changed on disk after it was read): Core is asked again, and

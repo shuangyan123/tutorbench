@@ -386,9 +386,10 @@ function wbVariables(base) {
     el("input", { id: "wb-v-batch", type: "text", class: "mono", value: val("batchId"), spellcheck: "false", oninput: ev => onEdit("batchId", ev.target.value.trim()) })));
   const langs = val("languages");
   box.append(el("div", { class: "wb-field" }, el("span", { class: "wb-field-k", text: t("wbLanguages") }),
-    el("div", { class: "wb-checks" }, ...["zh-CN", "en"].map(l => el("label", { class: "wb-check" },
-      el("input", { type: "checkbox", checked: langs.includes(l), onchange: ev => { const cur = val("languages"); onEdit("languages", ev.target.checked ? [...cur, l] : cur.filter(x => x !== l)); } }),
-      l === "zh-CN" ? "中文 zh-CN" : "English en")))));
+    // Each language by its own name only (UX-01); the config keeps its code.
+    el("div", { class: "wb-checks" }, ...[["en", "English"], ["zh-CN", "中文"]].map(([l, name]) => el("label", { class: "wb-check" },
+      el("input", { type: "checkbox", value: l, checked: langs.includes(l), onchange: ev => { const cur = val("languages"); onEdit("languages", ev.target.checked ? [...cur, l] : cur.filter(x => x !== l)); } }),
+      name)))));
   box.append(el("div", { class: "wb-nums" }, num("repeats", "1", t("wbRepeats")), num("budgetUsd", "0.01", t("wbBudget"), t("wbBudgetTip")),
     num("reserveUsd", "0.01", t("wbReserve"), t("wbReserveTip")), num("hardCapUsd", "0.01", t("wbHardCap"), t("wbHardCapTip"))));
   const allIds = c.tutors.map(x => x.id);
@@ -558,14 +559,14 @@ function wbUnheld(entry) {
 }
 function wbConfirm(entry) { if (!wbGate(entry)) entry.confirm = { gen: wbState().formGen, at: Date.now() }; }
 // What in the plan keeps the helper from running it, as far as the plan says (Core's confirmation is the helper's).
-function wbCannotWhy(plan) {
+function wbCannotWhy(plan, named) {
   const why = [];
-  if (plan.status === "blocked") why.push(t("wbWhyBlocked"));
+  if (plan.status === "blocked" && !named) why.push(t("wbWhyBlocked"));
   if (plan.mode !== "offline_replay") why.push(t("wbWhyMode"));
   if (plan.command.executionRequiresAuthorization) why.push(t("wbRunAuth"));
   if (plan.ledger.status === "unavailable") why.push(t("wbWhyLedger"));
   if (plan.unchecked.some(u => u.code === "external_checker")) why.push(t("wbWhyChecker"));
-  return why.length ? why.join(wbDot) : t("wbWhyNone");
+  return why.length ? why.join(wbDot) : named ? "" : t("wbWhyNone");
 }
 const wbGateWord = (entry, gate) => (gate === "cannot" ? t("wbGate_cannot", { w: wbCannotWhy(entry.plan) }) : t("wbGate_" + gate));
 // One form as it was when its plan was asked for, frozen before anything is awaited (GPT's second review, R05): the
@@ -764,8 +765,12 @@ function wbPlanPlate(entry, opts) {
   // A plan is a snapshot: once the run has moved past it, say so, so its states and spend are not read as current.
   const st0 = wbStream(plan), done = st0 && st0.state && st0.state.latest ? st0.state.latest : null;
   if (done && done.jobsDone > n.complete) {
+    // After a stop, the way on is Continue the run (UX-02), the same press as on the run's plate.
+    const idle = w.helper && entry.source === "helper" && !(w.run && w.run.state === "running");
+    const stopped = idle && (st0.state.phase === "stopped" || st0.state.phase === "open") && wbSameRun(w.live, plan);
     sec.append(el("p", { class: "wb-stale small" }, t("wbPlanStale", { d: done.jobsDone, t: done.jobsTotal }),
-      w.helper && entry.source === "helper" && !(w.run && w.run.state === "running") ? el("button", { type: "button", class: "btn-quiet", disabled: !!w.busy, onclick: () => wbBusy("plan", o.replan || wbMakePlan) }, t("wbPlanAgain")) : null));
+      stopped ? wbContinueButton(plan, o, !!w.busy, "quiet")
+        : idle ? el("button", { type: "button", class: "btn-quiet", disabled: !!w.busy, onclick: () => wbBusy("plan", o.replan || wbMakePlan) }, t("wbPlanAgain")) : null));
   }
   // A plan the page cannot hold to what it showed: which fingerprint is missing, and the way back.
   const unheld = gate === "unheld" ? wbUnheld(entry) : [];
@@ -1000,8 +1005,8 @@ function wbInvocations(s) {
 // Start, stop between jobs, withdraw the stop; resuming is planning again. Offline replay runs only, through the helper,
 // and only a plan confirmed under the rule above; for anything else, and in a file page, the same steps as PowerShell
 // lines. o: hold (why the caller holds the run), entry (the plan's entry), form () => { target, options } now,
-// replan (plans the caller's form again), confirmHere (the confirmation is asked here; the new evaluation asks it on
-// its own plate).
+// replan (plans the caller's form again), resumePlan (the same, staying where the person is), confirmHere (the
+// confirmation is asked here; the new evaluation asks it on its own plate).
 function wbControls(plan, stream, s, running, opts) {
   const o = opts || {};
   const w = wbState();
@@ -1021,17 +1026,37 @@ function wbControls(plan, stream, s, running, opts) {
     const gate = entry && entry.plan === plan ? wbGate(entry) : "file";
     const unstop = () => el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("unstop", wbUnstop) }, t("wbUnstop"));
     const replan = () => el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("plan", o.replan || wbMakePlan) }, t("wbPlanAgain"));
+    // After a stop (or a run cut off), continuing is one press (UX-02): see wbContinue.
+    const stopped = !running && (phase === "stopped" || phase === "open");
+    const resume = stopped && entry && entry.plan === plan && entry.resumeOf && !entry.used && !stopOn ? entry : null;
     if (running) {
       row.append(stopOn ? unstop() : el("button", { type: "button", class: "btn-primary wb-stop", disabled: busy, onclick: () => wbBusy("stop", wbStop) }, t("wbStop")));
       row.append(el("span", { class: "small faint", text: stopOn ? t("wbStopPending") : t("wbRunningPid", { p: w.run.pid }) }));
+    } else if (resume) {
+      // The plan Continue the run asked for: what is left, its cost, why it cannot go if it cannot, and the one
+      // confirmation; then Resume starts it. Nothing starts by itself.
+      box.append(wbResumeCard(resume, gate, o));
+      if (gate) row.append(wbContinueButton(plan, o, busy, "again"));
+      else if (wbConfirmed(resume)) {
+        row.append(el("button", { type: "button", class: "btn-primary wb-start", disabled: busy, onclick: e => { e.currentTarget.disabled = true; wbBusy("run", () => wbLaunch(resume, o.form ? o.form() : null)); } }, t("wbResume")),
+          el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => { resume.confirm = null; wbLiveRedraw(); } }, t("neUnconfirm")));
+      } else if (wbResumeSame(resume)) {
+        row.append(el("button", { type: "button", class: "btn-primary wb-confirm wb-resume-confirm", disabled: busy, onclick: () => { wbConfirm(resume); wbLiveRedraw(); } }, t("wbResumeConfirm")),
+          el("span", { class: "small faint", text: t("wbResumeConfirmLine") }));
+      }
+    } else if (stopOn && stopped) {
+      // The stop marker is still there: Continue the run withdraws it first, then asks for the plan.
+      row.append(wbContinueButton(plan, o, busy, "primary"), el("span", { class: "small faint wb-hold", text: t("wbContinueStop") }));
     } else if (stopOn) {
       // A stop marker left in place would stop the next run at once: withdrawn first, then planned again.
       row.append(unstop(), el("span", { class: "small faint", text: t("wbStopStays") }));
     } else if (gate === "file") {
       row.append(el("span", { class: "small faint", text: !cmd.runnable ? (plan.command.executionRequiresAuthorization ? t("wbRunAuth") : t("wbRunBlocked")) : t("wbRunReplan") }));
+    } else if (gate === "used" && stopped) {
+      row.append(wbContinueButton(plan, o, busy, "primary"), el("span", { class: "small faint wb-hold", text: t("wbContinueLine") }));
     } else if (gate) {
       // Used, replaced, changed since, not verified, or not runnable here: why, and (where planning again can help) how.
-      row.append(el("span", { class: "small faint wb-hold", text: gate === "used" && (phase === "stopped" || phase === "open") ? t("wbResumeReplan") : wbGateWord(entry, gate) }));
+      row.append(el("span", { class: "small faint wb-hold", text: wbGateWord(entry, gate) }));
       if ((gate === "differs" || gate === "unheld") && w.helper) row.append(el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => (o.reread || wbReread)() }, t("wbReread")));
       if (gate === "used" || gate === "changed" || gate === "replaced" || gate === "differs" || gate === "unheld") row.append(replan());
     } else if (hold) {
@@ -1044,6 +1069,8 @@ function wbControls(plan, stream, s, running, opts) {
       row.append(el("button", { type: "button", class: "btn-primary wb-confirm", disabled: busy, onclick: () => { wbConfirm(entry); wbLiveRedraw(); } }, t("wbConfirmRun")),
         el("span", { class: "small faint", text: t("wbConfirmLine") }));
     } else row.append(el("span", { class: "small faint wb-hold", text: t("neHoldConfirm") }));
+    const tried = w.resumeTry && w.resumeTry.error && w.resumeTry.batchId === plan.batchId && w.resumeTry.out === out ? w.resumeTry : null;
+    if (tried && !resume) row.append(el("span", { class: "small wb-err wb-resume-failed", role: "status", text: t("wbResumeFailed", { w: wbResumeError(tried) }) }));
     box.append(row);
     const line = wbRunLine(plan, entry);
     if (line) box.append(line);
@@ -1057,6 +1084,69 @@ function wbControls(plan, stream, s, running, opts) {
     marks ? wbCmd(t("wbCmdStop"), marks.create, { tip: t("wbCmdStopTip") }) : null,
     marks ? wbCmd(t("wbCmdUnstop"), marks.remove) : null);
   box.append(manual);
+  return box;
+}
+// ---------- continuing after a stop (UX-02, the founder's Windows hands-on) ----------
+// One press instead of withdrawing the stop, planning again and finding the confirmation: the page withdraws the stop
+// marker if it is still there and asks Core for the plan of the same form through the existing plan request, which
+// keeps the batch id and the output folder (Core lists the positions done and those left). What comes back is shown
+// as what is left, its cost and the one confirmation; materials that changed, or a plan that cannot run, are said with
+// their reason. Nothing starts until the person confirms and presses Resume. Core, the helper and the rule above are
+// unchanged: it is the same plan, confirmation and start as any other.
+// how: "primary" (the run's plate), "quiet" (Plate II's note) or "again" (after a resume plan that cannot go).
+const wbContinueButton = (plan, o, busy, how) => el("button", { type: "button", class: (how === "primary" ? "btn-primary" : "btn-quiet") + " wb-continue", disabled: busy,
+  onclick: () => wbBusy("plan", () => wbContinue(plan, o)) }, t(how === "again" ? "wbContinueAgain" : "wbContinue"));
+async function wbContinue(plan, o) {
+  const w = wbState(), L = wbSameRun(w.live, plan) ? w.live : null;
+  const latest = (wbStream(plan) || {}).state ? wbStream(plan).state.latest : null;
+  const from = { batchId: plan.batchId, out: wbOutOf(plan), done: latest ? latest.jobsDone : null, total: latest ? latest.jobsTotal : null };
+  w.resumeTry = { ...from, error: null };
+  if (L && L.stop) {
+    await wbUnstop();
+    if (L.stop) { w.resumeTry.error = "stop_stays"; return; }
+  }
+  const n = w.plans.length;
+  await (o.resumePlan || o.replan || wbMakePlan)();
+  if (w.plans.length > n) {
+    w.plans[w.plans.length - 1].resumeOf = from;
+    w.resumeTry = null;
+    setTimeout(() => { const c = document.querySelector(".wb-resume-title"); if (c) c.focus({ preventScroll: false }); }, 0);
+  } else w.resumeTry.error = w.dropped ? "dropped" : w.error || "workbench_plan_none";
+}
+const wbResumeError = r => (r.error === "stop_stays" ? t("wbResumeStopStays") : r.error === "dropped" ? t("wbResumeDropped") : wbErrorWord(r.error));
+// The plan continues the stopped run only if it is the same batch in the same output folder.
+const wbResumeSame = entry => entry.plan.batchId === entry.resumeOf.batchId && wbOutOf(entry.plan) === entry.resumeOf.out;
+function wbResumeCard(entry, gate, o) {
+  const plan = entry.plan, from = entry.resumeOf, n = plan.counts, b = WB.budgetLine(plan);
+  const box = el("div", { class: "wb-resume", role: "group", "aria-labelledby": "wb-resume-title" },
+    el("p", { class: "wb-resume-head" }, el("strong", { id: "wb-resume-title", class: "wb-resume-title", tabindex: "-1", text: t("wbResumeTitle") }), " ",
+      el("span", { class: "mono small", text: plan.batchId + wbDot + wbOutOf(plan) })));
+  if (!wbResumeSame(entry)) {
+    box.append(el("p", { class: "small wb-err wb-resume-why", role: "status", text: t("wbResumeOther", { b: plan.batchId, o: wbOutOf(plan), b0: from.batchId, o0: from.out }) }));
+    return box;
+  }
+  // What is left as Core counted it. A position Core could not place (a blocked plan places none) is said as unknown,
+  // never as left or done.
+  const within = b.within === true ? "yes" : b.within === false ? "no" : "unknown";
+  const leftText = n.jobs > 0 && n.unknown === n.jobs ? t("wbResumeAllUnknown", { n: n.jobs })
+    : t("wbResumeLeft", { l: n.new + n.restart, c: n.complete, n: n.jobs }) + (n.restart ? wbDot + t("wbResumeRestart", { r: n.restart }) : "") + (n.unknown ? wbDot + t("wbResumeUnknown", { u: n.unknown }) : "");
+  box.append(el("dl", { class: "wb-resume-facts" },
+    el("div", null, el("dt", { text: t("wbResumeLeftK") }), el("dd", { class: "wb-resume-left", text: leftText })),
+    el("div", null, el("dt", { text: t("wbResumeMoneyK") }), el("dd", { class: "wb-resume-money" + (within === "no" ? " wb-err" : "") },
+      t("wbResumeMoney", { e: wbUsd(b.envelope), s: t("wbEnvStatus_" + b.envelopeStatus), b: wbUsd(b.budget) }) + wbDot + t("wbWithin_" + within) + (b.simulated ? wbDot + t("wbSimulated") : "")))));
+  // Why this plan cannot be confirmed, with what Core or the page found.
+  if (gate) {
+    let why;
+    if (gate === "cannot") {
+      // Each blocker once, by Core's own code; "blocked" is not said again beside them. Version drift is the materials
+      // differing from those the batch already ran with (Core's binding check), so that is said in plain words first.
+      const codes = [...new Set(plan.blockers.map(x => x.code))];
+      why = (codes.includes("version_drift") ? t("wbResumeDrift") + " " : "") + t("wbResumeCannot", { w: [...codes.map(code), wbCannotWhy(plan, codes.length > 0)].filter(Boolean).join(wbDot) });
+    } else if (gate === "differs") why = t("wbResumeDiffers", { w: wbDiffers(entry).map(x => t("wbResumeDiff_" + x.what)).join(st.lang === "zh" ? "、" : ", ") });
+    else why = t("wbResumeGate", { w: wbGateWord(entry, gate) });
+    box.append(el("p", { class: "small wb-err wb-resume-why", role: "status", text: why }));
+    if (gate === "differs" || gate === "unheld") box.append(el("button", { type: "button", class: "btn-quiet wb-reread", disabled: !!wbState().busy, onclick: () => (o.reread || wbReread)() }, t("wbReread")));
+  }
   return box;
 }
 // The workbench's config read again after it changed on disk, with the changes typed so far.
