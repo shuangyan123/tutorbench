@@ -25,7 +25,7 @@
 4. 运行请求带 `planId`、当前 `target`、当前 `options`。
 5. 不从旧计划回填：编辑后的配置路径来自本次表单写出的副本，任何编辑都会清掉它。
 6. 按下"开始"后、请求发出前，本页就把这份计划标为已用，确认清空；连按两次只发一次（测试断言只有一次 `POST /api/run`）。
-7. 停止后续跑：一个"继续运行"按钮先撤回停止标记，再重新生成计划（Core 列出剩余位置、给出费用），续跑卡片列出批次与目录、剩余任务、费用和不能确认的原因；按"确认续跑"后按钮写"续跑"（UX-02，DECISIONS §11 F8；只用已有的 `/api/unstop`、`/api/plan`、`/api/run`）。
+7. 停止后续跑：一个"继续运行"按钮重新生成计划（Core 列出剩余位置、给出费用），不动停止标记；续跑卡片列出批次与目录、剩余任务、费用和不能确认的原因；按"确认续跑"后按钮写"续跑"，按下时才撤回停止标记、确认撤掉了才启动（UX-02，DECISIONS §11 F8、F9；只用已有的 `/api/plan`、`/api/unstop`、`/api/run`）。续跑计划的原批次、输出目录、科研身份和账本一致性是 `wbGate` 的一部分，确认和启动同一道门。
 8. 404 `plan_unknown`、409 `plan_changed` / `run_busy` / `run_not_offline` / `plan_unverified` / `plan_path` / `guard_missing`、400 `run_out`、连不上助手，各有一句话说明"没有启动"和下一步；子进程非零退出单独说明；标准错误里有 `workbench.plan_changed` 时写"计划之后材料或账本变了，Core 拒绝执行，没有写入任务"。
 9. `running` 只写"子进程已启动……启动不等于成功"，成功以退出码 0 和进度为准。
 10. 拒绝之后页面不重试；只给"重新生成计划"按钮。
@@ -127,7 +127,7 @@ GPT 集成验收后的补充（R01–R04 与两项核验）：
 | 要求 | 浏览器测试（`new-eval-browser.test.mjs`，真实 helper + Core，离线回放） |
 |---|---|
 | 快速测试与完整评测共用 Core Plan | 第 1、2 组：两种入口的计划都在同一个计划列表里，工作台读到同一份 |
-| 新旧入口启动、停止、重新计划后续跑 | 第 1 组（新评测启动一次、结束）；第 3 组（工作台：确认、启动、按任务间停止、继续运行（撤回停止 + 重新计划）、确认续跑、续跑到 400/400） |
+| 新旧入口启动、停止、重新计划后续跑 | 第 1 组（新评测启动一次、结束）；第 3 组（工作台：确认、启动、按任务间停止、继续运行（重新计划）、确认续跑、续跑（撤回停止并启动）到 400/400） |
 | 计划生成后编辑任意关键参数 | 第 2、3 组：编辑后确认撤销，改回原值仍不可确认 |
 | 异步计划响应乱序 | 第 2 组：计划返回延迟 1.5 秒，期间改表单，返回的计划被丢弃 |
 | 快速与完整切换后确认失效 | 第 2 组 |
@@ -173,5 +173,14 @@ GPT 集成验收（R01–R04 与两项核验）的反例，修复前全部失败
 | UX-01 语言只显示 English、中文；值、配置、计划仍是 `en`、`zh-CN` | "(UX-01): a language is offered by its name only…"（不连助手） |
 | UX-02 停止后一键"继续运行"：同一批次与目录，剩余任务、费用、确认，确认前不启动 | "with the helper (UX-02): after a stop, Continue the run asks Core for what is left…"；工作台规则测试与 R04 的续跑步骤也改走"继续运行" |
 | UX-02 材料变化或计划不可执行时写明原因，不启动；改回并重新读取后计划成立 | "with the helper (UX-02): Continue the run after the materials changed…" |
+
+续跑的最终收尾（基线 `fecdc54`，DECISIONS §11 F9），在 `fecdc54` 的页面上全部失败、改动后全部通过：
+
+| 要求 | 浏览器测试（真实 helper + Core） |
+|---|---|
+| 正常续跑：规划 → 剩余任务 → 确认 → 撤回停止并运行，顺序与次数 | "with the helper (UX-02): after a stop, Continue the run asks Core for what is left…"；工作台规则测试 |
+| 修改输出目录、修改批次 ID：门禁拦下，`wbConfirm`、伪造确认、`wbLaunch` 都过不去；改回后成立 | "(final close): a resume plan of another output folder or another batch id…" |
+| 账本缺失：Core 可执行的"整批重跑"被门禁拦下；只缺账本时 Core 阻碍并写白话原因；科研身份与账本不一致的源码反例 | "(final close): a missing ledger is said and held…" |
+| 确认后编辑表单：确认撤销，直接启动不发请求，停止标记还在 | "(final close): an edit after the confirmation withdraws it…" |
 
 Codex 的反例测试（`workbench.test.mjs`、`workbench-e2e.test.mjs` 的 `confirmation binds`）和 #483 的测试隔离原样保留，在 `npm test` 中运行。
