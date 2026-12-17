@@ -1,0 +1,153 @@
+{
+  "id": "RESEARCH-007",
+  "type": "research",
+  "shelves": [
+    "eval"
+  ],
+  "issued": "2026-12-16",
+  "since": "2026-12-16",
+  "title": {
+    "en": "Does rewording a criterion change how a tutor reply is judged?",
+    "zh": "改写一条评价标准，会改变对同一段导师回复的判决吗？"
+  },
+  "line": {
+    "en": "Closed pilot · one English case and three fixed replies",
+    "zh": "试点已结项 · 一个英文案例，三条固定回复"
+  },
+  "status": {
+    "research": {
+      "value": "concluded",
+      "note": {
+        "en": "The pilot is closed. The broader question remains open.",
+        "zh": "本次试点结束，跨案例问题仍未解决。"
+      }
+    },
+    "evidence": {
+      "value": "exploratory",
+      "basis": [
+        "synthetic",
+        "real-model"
+      ],
+      "note": {
+        "en": "One model judged synthetic replies. The reference labels came from the fixture authors.",
+        "zh": "单一模型评价合成回复，预期标签由案例作者提供。"
+      }
+    },
+    "engineering": {
+      "value": "none",
+      "note": {
+        "en": "The research runner stayed outside the benchmark.",
+        "zh": "研究调用器独立存放，正式基准未变。"
+      }
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "A student thinks that reluctant means unsure. The character pauses before agreeing. How much does that pause tell us? We held the student evidence and tutor replies fixed and changed the wording of the correctness criterion.",
+    "zh": "学生把 reluctant 理解为“不确定”。人物在同意前停顿了一下，这个线索能说明多少？研究固定学生证据与导师回复，只改变正确性标准的措辞。"
+  },
+  "sections": [
+    {
+      "id": "design",
+      "title": {
+        "en": "What changed",
+        "zh": "对照设计"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "Each of three replies was judged three times under each wording. We compared changes within each condition with changes across conditions, keeping PASS, PARTIAL and FAIL separate. The earlier [repeatability study](record:RESEARCH-004) kept the criterion fixed. Its observations stay separate.",
+            "zh": "每条回复在原文与候选改写下各评价三次。保留 PASS、PARTIAL、FAIL 三态，分别比较条件内波动和跨条件变化。[早期重复评价研究](record:RESEARCH-004)固定了标准文本，两次研究的数据分别保留。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "scope",
+      "title": {
+        "en": "Why the scope stayed narrow",
+        "zh": "为何收窄范围"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "We set aside a proposed example-sentence requirement. It added a task that none of the replies attempted, and the original criterion already had several requirements. This design could not isolate the effect of combining requirements.",
+            "zh": "曾考虑追加另造例句的要求。三条回复都没有完成这个新增任务，原标准也已包含多项要求，无法单独识别复合化的影响，因此取消该条件。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": {
+        "en": "Limits of interpretation",
+        "zh": "解读边界"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "Repeatability alone cannot establish correctness, equivalence of the two wordings, a learning effect or shared error among judges. The observations and calibration questions remain internal.",
+            "zh": "仅凭重复一致性无法确定判决正确、两种措辞等义、学生学到了什么或多名评审是否共同出错。具体观察与校准线索留在内部。"
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "kind": "case",
+      "label": {
+        "en": "Fixed replies and diagnostic expectations",
+        "zh": "固定回复与诊断预期"
+      },
+      "ref": "repo@9d8565cd6a8628eecf460f6ad37102cc9c94e56b:src/judge/word-context-discrimination.ts#L23-L111"
+    },
+    {
+      "kind": "rule",
+      "label": {
+        "en": "Material requirements in Judge v0.9",
+        "zh": "评审提示词 v0.9 的实质要求"
+      },
+      "ref": "repo@9d8565cd6a8628eecf460f6ad37102cc9c94e56b:prompts/tutor-eval-pedagogy-judge-system-v0.9.md#L51-L85"
+    },
+    {
+      "kind": "external",
+      "label": {
+        "en": "Li et al., Rubric-as-a-Variable, v1",
+        "zh": "Li 等，Rubric-as-a-Variable 第一版"
+      },
+      "ref": "https://arxiv.org/html/2612.22475v1"
+    },
+    {
+      "kind": "internal",
+      "label": {
+        "en": "Study design, review, execution records and analysis",
+        "zh": "试点设计、复核、执行记录和分析结果"
+      }
+    }
+  ],
+  "related": [
+    "RESEARCH-004",
+    "RESEARCH-002",
+    "QUESTION-002"
+  ],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-16",
+      "event": "drafted",
+      "note": {
+        "en": "Prepared for scope review. No publication approval recorded.",
+        "zh": "整理候选条目，等待公开范围审核。"
+      }
+    }
+  ],
+  "publication": {
+    "public": false
+  }
+}
