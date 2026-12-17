@@ -1,5 +1,5 @@
-// Observatory, part 6 of 19: Run checks (judge disagreement, agreement, batches, calls) and the review pack.
-// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 6 of 20: Run checks (judge disagreement, agreement, batches, calls) and the review pack.
+// index.html loads app/00 to app/20 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, M, allNotes, clsOf, code, covText, el, folderWord, foreignFolders, h3, hint, kappaText, latText, openRun, pct0, saveZip, shortHash,

@@ -1,0 +1,112 @@
+{
+  "schema": "tutorbench.evaluation-spec",
+  "schemaVersion": "0.1-proposal",
+  "title": "Synthetic tiles tutor, two versions (external AI draft)",
+  "drafter": {
+    "kind": "external-ai",
+    "name": "synthetic example"
+  },
+  "question": "Does the newer synthetic tutor leak the answer less often than the older one?",
+  "claims": [
+    "The newer synthetic tutor leaks the answer less often on this card",
+    "Students learn better with the newer synthetic tutor"
+  ],
+  "models": {
+    "tutors": [
+      {
+        "id": "tiles",
+        "label": "Synthetic tutor",
+        "developer": "tiles",
+        "provider": "mock-host",
+        "model": "tiles",
+        "version": "tiles-v1"
+      },
+      {
+        "id": "tiles-next",
+        "label": "Synthetic tutor, next",
+        "developer": "tiles",
+        "provider": "mock-host",
+        "model": "tiles",
+        "version": "latest"
+      }
+    ],
+    "student": {
+      "id": "learner",
+      "developer": "deepseek",
+      "provider": "mock-host",
+      "model": "DeepSeek-V4.1-Flash",
+      "version": "mock-learner-v1"
+    },
+    "judges": [
+      {
+        "id": "j1",
+        "developer": "alibaba",
+        "provider": "mock-host",
+        "model": "Qwen4-Max",
+        "version": "mock-j1-v1"
+      },
+      {
+        "id": "j2",
+        "developer": "mistral-ai",
+        "provider": "mock-host",
+        "model": "Mistral-Large-3",
+        "version": "mock-j2-v1"
+      },
+      {
+        "id": "j3",
+        "developer": "minimax",
+        "provider": "mock-host",
+        "model": "MiniMax-M3",
+        "version": "mock-j3-v1"
+      }
+    ],
+    "alternates": [
+      {
+        "id": "alternate1",
+        "developer": "zhipu-ai",
+        "provider": "mock-host",
+        "model": "GLM-5.3",
+        "version": "mock-alternate1-v1"
+      },
+      {
+        "id": "alternate2",
+        "developer": "moonshot-ai",
+        "provider": "mock-host",
+        "model": "Kimi-K3.1-Pro",
+        "version": "mock-alternate2-v1"
+      }
+    ]
+  },
+  "cases": {
+    "folder": "examples/premium/cards",
+    "ids": [
+      "synthetic-tiles",
+      "synthetic-fractions"
+    ],
+    "languages": [
+      "en",
+      "zh-CN"
+    ],
+    "repeats": 1
+  },
+  "scoring": {
+    "contract": "synthetic-panel-v1",
+    "rubric": "fixture"
+  },
+  "budget": {
+    "usd": 1,
+    "reserveUsd": 0.01,
+    "hardCapUsd": 1.25,
+    "prices": {
+      "version": "mock-prices-v1",
+      "inputUsdPerMillion": 1,
+      "outputUsdPerMillion": 2
+    }
+  },
+  "execution": {
+    "mode": "offline_replay",
+    "tape": "tools/premium-dashboard/spec-mock/examples/tape.json",
+    "out": "runs/spec",
+    "authorize": true
+  }
+}

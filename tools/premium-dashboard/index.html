@@ -1652,12 +1652,97 @@ table.wb-calls td.num { white-space: nowrap; }
 .ne-auth { display: grid; gap: 6px; padding: 12px 14px; border-left: 2px solid var(--rule-strong); background: var(--surface-2); max-width: 86ch; }
 .ne-auth.need { border-left-color: var(--serious); }
 .ne-auth p { margin: 0; }
+/* New evaluation, the third way in: an imported spec (OBS-002 B5-B, app/19). Its text is the one thing a person
+   edits; the preview lays it out the way the B4 setup reads; the aside is Core's check, worst first, each finding a
+   button to its field. Core's marks are the only marks: red for blocking, amber for a warning, indigo for passed. A
+   mock answer wears a stamp wherever it shows. */
+.sp-main { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.sp-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 24px; padding-bottom: 10px; border-bottom: 1px solid var(--ink); min-width: 0; }
+.sp-meta { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; min-width: 0; }
+.sp-from { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; font-size: 13.5px; min-width: 0; overflow-wrap: anywhere; }
+.btn-quiet.sp-pick { border-color: var(--rule-strong); color: var(--ink); padding: 5px 12px; }
+.btn-quiet.sp-pick:hover { border-color: var(--mark-3); }
+.btn-quiet.sp-clear { padding: 2px 6px; font-size: 13px; }
+.sp-file-err { flex-basis: 100%; margin: 0; }
+.sp-tabs { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 6px; overflow: hidden; flex: none; }
+.sp-tab { border: 0; border-radius: 0; padding: 5px 13px; font-size: 13px; color: var(--ink-2); background: var(--sheet); }
+.sp-tab + .sp-tab { border-left: 1px solid var(--rule-strong); }
+.sp-tab[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.sp-tab[disabled] { opacity: .45; cursor: default; }
+.sp-editor { display: grid; grid-template-columns: max-content minmax(0, 1fr); border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--sheet); overflow: hidden; min-width: 0; }
+.sp-editor:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sp-gutter, .sp-text { font-family: var(--mono); font-size: 12.5px; line-height: 1.6; }
+/* The gutter takes the text's height (its own content would make the row taller), so it scrolls with the text. */
+.sp-gutter { margin: 0; padding: 10px 9px 10px 12px; height: 0; min-height: 100%; box-sizing: border-box; text-align: right; color: var(--ink-3); background: var(--surface-2); border-right: 1px solid var(--rule); overflow: hidden; user-select: none; }
+.sp-text { display: block; width: 100%; min-width: 0; min-height: 24em; height: min(62vh, 640px); resize: vertical; border: 0; margin: 0; padding: 10px 14px; background: transparent; color: var(--ink); white-space: pre; overflow: auto; tab-size: 2; outline: none; }
+.sp-text::placeholder { color: var(--ink-3); font-family: var(--font); font-size: 13.5px; white-space: normal; }
+.sp-text::selection { background: var(--h2); color: var(--ink); }
+.sp-ln-block { color: var(--crit-ink); font-weight: 600; }
+.sp-ln-block::before { content: "\2715\00a0"; }
+.sp-ln-warn { color: var(--ink); }
+.sp-ln-warn::before { content: "\25c6\00a0"; color: var(--warn-edge); }
+.sp-ln.stale { font-weight: 400; color: var(--ink-3); }
+.sp-ln.stale::before { color: var(--mark-3); }
+.sp-preview { min-width: 0; }
+.sp-form .ne-row { padding-left: 12px; }
+.sp-schema { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.sp-item { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; font-size: 13.5px; min-width: 0; overflow-wrap: anywhere; }
+.sp-item .faint { font-size: 12.5px; }
+.sp-item.sp-own { color: var(--ink-2); }
+.sp-form .sp-row { grid-template-columns: 8.6em minmax(0, 1fr) auto; }
+.btn-quiet.sp-path { grid-column: 3; grid-row: 1; align-self: baseline; padding: 0; border: 0; font-size: 11.5px; color: var(--ink-3); opacity: 0; }
+.sp-row:hover .sp-path, .sp-row:focus-within .sp-path, .sp-row[data-sev] .sp-path, .sp-path:focus-visible { opacity: 1; }
+@media (hover: none) { .btn-quiet.sp-path { opacity: 1; } }
+.btn-quiet.sp-path:hover { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
+.sp-row[data-sev="block"] { box-shadow: inset 3px 0 0 var(--crit); }
+.sp-row[data-sev="warn"] { box-shadow: inset 3px 0 0 var(--warn); }
+.sp-row.sp-stale-mark { box-shadow: inset 3px 0 0 var(--rule-strong); }
+.sp-item[data-sev="block"] > span:first-child, .sp-item[data-sev="block"]:not(:has(span)) { text-decoration: underline wavy var(--crit); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.sp-item[data-sev="warn"] > span:first-child, .sp-item[data-sev="warn"]:not(:has(span)) { text-decoration: underline wavy var(--warn-edge); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.sp-group[data-sev="block"] { color: var(--crit-ink); border-bottom-color: var(--crit); }
+.sp-group[data-sev="warn"] { border-bottom-color: var(--warn-edge); }
+.sp-group[data-sev="pass"]::after { content: "\00a0\00a0\2713"; color: var(--accent); letter-spacing: 0; }
+.sp-on { display: flex; gap: 8px; align-items: baseline; margin: 2px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink); max-width: 78ch; }
+.sp-on .pip { transform: translateY(1px); }
+.sp-on-block { color: var(--crit-ink); }
+.sp-on.stale { opacity: .55; }
+.sp-group + .sp-on { padding: 6px 0 0 12px; }
+.sp-hit { background: var(--accent-wash); transition: background .6s; }
+.sp-hit:focus { outline: none; }
+.pip.sp-warn-pip path { fill: var(--warn); stroke: var(--warn-edge); stroke-width: 1; }
+.sp-other-note { padding: 8px 0 0 12px; }
+.sp-mock { margin: 0; padding: 9px 11px; border: 1px dashed var(--warn-edge); border-radius: 4px; font-size: 12.5px; line-height: 1.55; color: var(--ink); }
+.sp-mock strong, .sp-mock-inline { display: inline-block; padding: 0 6px; border: 1.5px solid var(--warn-edge); border-radius: 3px; font-size: 11px; font-weight: 600; letter-spacing: .14em; color: var(--ink); transform: rotate(-2deg); }
+.sp-mock-inline { margin-left: 8px; font-size: 10.5px; }
+.sp-status { display: inline-flex; align-items: center; gap: 2px; font-weight: 500; }
+.sp-status-block { color: var(--crit-ink); }
+.sp-findings { display: grid; gap: 6px; min-width: 0; }
+.sp-findings.stale { opacity: .62; }
+.sp-k-block { color: var(--crit-ink); }
+.sp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; min-width: 0; }
+.sp-f-go { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 1px 9px; width: 100%; text-align: left; align-items: baseline; padding: 6px 6px 6px 4px; border: 0; border-radius: 4px; background: none; font-size: 13px; line-height: 1.5; color: var(--ink); }
+.sp-f-go:hover { background: var(--hover); }
+.sp-f-go .pip { transform: translateY(1px); }
+.sp-f-block .sp-f-w { color: var(--crit-ink); }
+.sp-f-at { grid-column: 2; color: var(--ink-3); font-size: 11.5px; overflow-wrap: anywhere; }
+.sp-pass > summary { cursor: pointer; font-size: 12.5px; color: var(--ink-2); width: fit-content; }
+.sp-pass[open] > summary { margin-bottom: 4px; }
+.sp-ack { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
+.sp-ack input { margin: 0; accent-color: var(--ink); transform: translateY(1px); }
+.sp-hold, .sp-keys { margin: 0; }
+.sp-unavailable { margin: 0; padding: 9px 11px; border-left: 2px solid var(--rule-strong); background: var(--sheet); }
+.sp-fixed { padding-top: 10px; border-top: 1px solid var(--rule-strong); }
+.sp-stale { padding: 8px 11px; }
 @media (max-width: 560px) {
   .ne-row { grid-template-columns: minmax(0, 1fr); }
   .ne-choices { grid-template-columns: 1.2em minmax(0, 1fr); }
   .ne-c-sub { grid-column: 2; }
   .ne-review { grid-template-columns: 1.3em minmax(0, 1fr); }
   .ne-rev-v { grid-column: 2; }
+  /* The spec preview: the name and its path on one line, the value under them, full width. */
+  .sp-form .sp-row { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+  .sp-form .sp-row > .ne-v { grid-column: 1 / -1; grid-row: 2; }
+  .btn-quiet.sp-path { grid-column: 2; min-width: 0; overflow-wrap: anywhere; text-align: right; }
 }
 
 /* Start: the ways in, when nothing is loaded. A contents page: numbered columns under one strong rule each. */
@@ -2072,6 +2157,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <script src="app/16-dossier.js"></script>
 <script src="app/17-desk.js"></script>
 <script src="app/18-new-eval.js"></script>
-<script src="app/19-wiring.js"></script>
+<script src="app/19-spec-import.js"></script>
+<script src="app/20-wiring.js"></script>
 </body>
 </html>

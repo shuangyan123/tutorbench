@@ -1,4 +1,4 @@
-// Observatory, part 18 of 19: New evaluation (OBS-002 B4-A). Two ways to set up the same thing: a quick test (one
+// Observatory, part 18 of 20: New evaluation (OBS-002 B4-A). Two ways to set up the same thing: a quick test (one
 // tutor, one card, one language, a few repeats, exploratory only) and a full evaluation (every setting the premium
 // config and Core's plan options carry). Both write the same kind of config, ask the same helper for the same Core
 // plan, and hand the run to the same machinery as the workbench (app/11): its plan, money and progress plates draw
@@ -17,15 +17,17 @@
 // Core read as valid (POST /api/materials), each card with its id, version and content hash; a valid structure says
 // nothing about the materials fitting together (the plan says that), about research eligibility or about permission
 // to run. Confirming and starting follow the workbench's one rule (app/11, "one plan, one confirmation, one start").
-// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
+// A third way in, a spec written elsewhere and imported (OBS-002 B5-B), is app/19's: this file draws its tabs, hands it
+// the view and lends it Plate IV.
+// index.html loads app/00 to app/20 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, M, WB, crypto, WB_CAL_FIELDS, clear, el, ident, render, setView, st, t, wbAlert, wbApi, wbBusy, wbCmd, wbConfirm, wbConfirmed, wbErrorWord,
-  wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState, wbTakePlan, wbTouch, wbUsd,
-  workbenchAvailable */
-/* exported neApplyHash, neHash, neRefresh, newAvailable, renderNew, renderNewLive */
+/* global $, DEMO, M, WB, crypto, WB_CAL_FIELDS, clear, el, ident, render, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd, wbConfirm,
+  wbConfirmed, wbErrorWord, wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState,
+  wbTakePlan, wbTouch, wbUsd, workbenchAvailable */
+/* exported neApplyHash, neConfirmPlate, neHash, neModes, neRefresh, neTouch, newAvailable, renderNew, renderNewLive */
 
-const NE_MODES = ["quick", "full"];
+const NE_MODES = ["quick", "full", "import"];
 // Where a quick test writes its ledger, records and progress unless changed: its own folder, so a quick test never
 // shares a ledger or a budget with the research batches in runs/premium.
 const NE_QUICK_OUT = "runs/quick";
@@ -38,7 +40,7 @@ const newAvailable = () => workbenchAvailable();
 function neState() {
   if (!st.ne) {
     let mode = "quick";
-    try { const h = M.decodeViewState(location.hash); if (h.view === "new" && h.params.mode === "full") mode = "full"; } catch { /* no address */ }
+    try { const h = M.decodeViewState(location.hash); if (h.view === "new" && NE_MODES.includes(h.params.mode)) mode = h.params.mode; } catch { /* no address */ }
     st.ne = { mode, reads: new Map(), mats: { configs: new Map(), cards: new Map(), error: null }, extra: { configs: [], cards: [] }, sha: new Map(), shaWait: new Set(),
       listed: false, quick: null, full: null };
   }
@@ -353,6 +355,8 @@ function renderNew() {
   if (!box) return;
   // Data on its way: the view is drawn once it is here, not twice.
   if (!newAvailable()) { clear(box); return; }
+  // An imported spec has its own Plate I (app/19); plates II to V are these.
+  if (neState().mode === "import") { clear(box); renderSpec(box); wbAlert(); return; }
   const w = wbState();
   neReadAll();
   const d = neNow();
@@ -366,7 +370,9 @@ function renderNew() {
   wbAlert();
 }
 function neRender() {
-  if (st.view !== "new" || !$("new-eval")) return;
+  // Core's word on the quick test's or full evaluation's materials may come while the spec view is open: it has
+  // nothing of theirs on screen (and its text keeps its caret).
+  if (st.view !== "new" || !$("new-eval") || neState().mode === "import") return;
   if (wbHeld.down) { wbHeld.pending.set("ne", neRender); return; }
   const a = document.activeElement, id = a && a.id && $("new-eval").contains(a) ? a.id : null;
   const y = window.scrollY;
@@ -375,6 +381,7 @@ function neRender() {
   window.scrollTo(0, y);
 }
 function neRefresh() {
+  if (st.view === "new" && neState().mode === "import") { spRefresh(); return; }
   if (st.view !== "new" || !$("ne-sum")) return;
   if (wbHeld.down) { wbHeld.pending.set("ne-refresh", neRefresh); return; }
   const d = neNow(), sum = $("ne-sum");
@@ -387,6 +394,7 @@ function neRefresh() {
 function renderNewLive() {
   const live = $("ne-live");
   if (!live) return;
+  if (neState().mode === "import") { renderSpecLive(); return; }
   const d = neNow(), w = wbState(), found = nePlanFor(d);
   const entry = found ? found.entry : null, plan = entry ? entry.plan : null;
   // The run controls act on the workbench's current plan: this view's, while it is on screen.
@@ -414,8 +422,8 @@ function neModes() {
     box.append(el("button", { type: "button", class: "ne-mode", "aria-pressed": ne.mode === m ? "true" : "false", "data-mode": m, onclick: () => neSetMode(m) },
       el("span", { class: "ne-mode-name", text: t("neMode_" + m) }), el("span", { class: "ne-mode-line", text: t("neModeLine_" + m) })));
   }
-  const w = wbState();
-  const where = DEMO ? t("neWhereDemo") : w.helper ? null : t("neWhereFile");
+  const w = wbState(), imp = ne.mode === "import";
+  const where = DEMO ? t(imp ? "spWhereDemo" : "neWhereDemo") : w.helper ? null : t(imp ? "spWhereFile" : "neWhereFile");
   return el("div", { class: "ne-top" }, box, where ? el("p", { class: "ne-where small", text: where }) : null);
 }
 // The way in, switched by its buttons or by the address (typed, a link, back and forward) under one rule (R02): a
@@ -796,7 +804,10 @@ function neEmptyPlan() {
 // Making a plan, confirming it and authorizing a run are three acts. Core makes the plan; the person confirms that
 // this plan, made from this setup, is the one to run; authorization (a paid or live run) belongs to the existing
 // launcher outside this page, which never gives it.
-function neConfirmPlate(d, found) {
+// The spec view (app/19) lends it its own config words (opts.cfg, none) and one more line to tick (opts.items: where the
+// plan comes from).
+function neConfirmPlate(d, found, opts) {
+  const o = opts || {};
   const entry = found.entry, plan = entry.plan, sec = el("section", { class: "sec wb-plate ne-confirm", id: "wb-4", "aria-labelledby": "wb-4-title" });
   const confirmed = neConfirmed(found), gate = wbGate(entry);
   if (!entry.ticks) entry.ticks = new Set();
@@ -806,7 +817,7 @@ function neConfirmPlate(d, found) {
   const sum = k => (rows.length && rows.every(r => r[k] != null) ? rows.reduce((a, r) => a + r[k], 0) : null);
   const within = b.within === true ? "yes" : b.within === false ? "no" : "unknown";
   const check = neShaCheck(entry);
-  const cfg = (neConfig(d.config) || {}).config || null;
+  const cfg = "cfg" in o ? o.cfg : (neConfig(d.config) || {}).config || null;
   const items = [
     ["size", t("neRevSize"), [t("neRevSizeV", { n: n.jobs, line: t("wbCountsLine", { n: n.new, c: n.complete, r: n.restart, u: n.unknown }) }),
       t("neRevCalls", { l: sum("logical") ?? "—", x: sum("transport") ?? "—" })]],
@@ -817,8 +828,10 @@ function neConfirmPlate(d, found) {
       plan.cards.map(c => c.id + "@" + c.version).join(", ") || "—",
       [cfg ? t("wbPrices") + " " + (cfg.prices || "—") : null, cfg ? t("neContract") + " " + (cfg.judgeConfigVersion || "—") : null, "commit " + String(plan.generatedBy.gitCommit || "—").slice(0, 10)].filter(Boolean).join(" · ")],
       check === "differs" ? "bad" : null],
+    ...(o.items || []),
   ];
-  const full = d.mode === "full", blocked = plan.status === "blocked";
+  // Every way in but the quick test ticks each line before the confirmation.
+  const full = d.mode !== "quick", blocked = plan.status === "blocked";
   // Ticks and the confirmation only where the plan can be confirmed at all (the workbench's rule, app/11).
   const can = found.current && !gate && !confirmed;
   const list = el("div", { class: "ne-review", role: full ? "group" : null, "aria-label": full ? t("neRevGroup") : null });
@@ -831,7 +844,7 @@ function neConfirmPlate(d, found) {
   }
   sec.append(list);
   const act = el("div", { class: "wb-actions ne-confirm-row" });
-  if (!found.current) act.append(el("span", { class: "small faint", text: t("neHoldStale") }));
+  if (!found.current) act.append(el("span", { class: "small faint", text: o.stale || t("neHoldStale") }));
   else if (blocked) act.append(el("span", { class: "small wb-err", text: t("neBlocked") }));
   else if (gate === "file") act.append(el("span", { class: "small faint ne-noconfirm", text: DEMO ? t("neNoConfirmDemo") : t("neNoConfirmFile") }));
   else if (gate) act.append(el("span", { class: "small faint ne-noconfirm", text: t("wbGateShort_" + gate), "data-tip": wbGateWord(entry, gate) }));
@@ -856,5 +869,5 @@ function neConfirmPlate(d, found) {
 }
 
 // ---------- the address ----------
-function neHash(p) { const ne = st.ne; if (ne && ne.mode === "full") p.mode = "full"; return p; }
-function neApplyHash(p) { neSwitch(p.mode === "full" ? "full" : "quick"); return true; }
+function neHash(p) { const ne = st.ne; if (ne && ne.mode !== "quick") p.mode = ne.mode; return p; }
+function neApplyHash(p) { neSwitch(NE_MODES.includes(p.mode) ? p.mode : "quick"); return true; }
