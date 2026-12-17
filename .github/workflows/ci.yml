@@ -64,9 +64,9 @@ jobs:
       - name: Check public website click targets in a real browser
         timeout-minutes: 5
         run: node scripts/website-spectrum-hit-test.mjs
-      - name: Check Observatory quick find, navigation, scrolling, catalogue, dossier and new evaluation in a real browser
+      - name: Check Observatory quick find, navigation, scrolling, catalogue, dossier, new evaluation and update status in a real browser
         timeout-minutes: 12
-        run: node --test tools/premium-dashboard/find-browser.test.mjs tools/premium-dashboard/shell-browser.test.mjs tools/premium-dashboard/dossier-browser.test.mjs tools/premium-dashboard/new-eval-browser.test.mjs
+        run: node --test tools/premium-dashboard/find-browser.test.mjs tools/premium-dashboard/shell-browser.test.mjs tools/premium-dashboard/dossier-browser.test.mjs tools/premium-dashboard/new-eval-browser.test.mjs tools/premium-dashboard/version-browser.test.mjs
       - name: Build generated (legacy) pages for their browser regression test
         env:
           TUTOR_BENCHMARK_SITE: legacy

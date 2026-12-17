@@ -45,9 +45,10 @@ function wbState() {
 const workbenchAvailable = () => { const w = wbState(); return !!(w.helper || w.plans.length || w.streams.length || w.base); };
 
 // ---------- the helper ----------
-async function wbApi(method, path, body) {
+// signal: an AbortSignal, for a call the page gives up on after a while (the update check).
+async function wbApi(method, path, body, signal) {
   const r = await fetch(path, { method, cache: "no-store", headers: { "x-observatory-token": WB_TOKEN, ...(body ? { "content-type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined });
+    body: body ? JSON.stringify(body) : undefined, signal });
   const v = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(v.error || "http_" + r.status); e.code = v.error || "http_" + r.status; e.status = r.status; e.detail = v.detail || null; throw e; }
   return v;

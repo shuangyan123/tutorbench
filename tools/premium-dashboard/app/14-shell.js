@@ -6,8 +6,8 @@
 // index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, DOS, M, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
-  folderLine, goChapter, langName, railMode, relayout, setView, st, svg, t, wbCopy, workbenchAvailable */
+/* global $, AbortController, DEMO, DOS, M, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
+  folderLine, goChapter, langName, railMode, relayout, setView, st, svg, t, wbApi, wbCopy, workbenchAvailable */
 /* exported announce, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset */
 
 // ---------- the rail ----------
@@ -156,7 +156,8 @@ function renderRailFoot() {
   const issues = envIssues();
   $("settings-dot").hidden = !issues.length;
   $("settings-open").setAttribute("aria-label", t("settings") + (issues.length ? " · " + issues.join(" · ") : ""));
-  if (!$("settings").hidden) renderSettings();
+  // The helper reached (or its commit changed) while Settings is open: the update status is asked for then.
+  if (!$("settings").hidden) { renderSettings(); verMaybe(); }
 }
 
 // ---------- the page bar ----------
@@ -499,8 +500,10 @@ function openSettings() {
   if (navIsOpen()) closeNav(true);
   $("settings").hidden = false;
   for (const id of ["app", "skip", "totop", "secnav"]) $(id).inert = true;
+  $("settings-status").textContent = "";
   renderSettings();
   $("settings-close").focus();
+  verMaybe();
 }
 function closeSettings() {
   if ($("settings").hidden) return;
@@ -531,10 +534,10 @@ function renderSettings() {
   const coreText = f.core ? f.core.map(([k, ok]) => k + (ok ? " ✓" : " ✗")).join(" · ") : "";
   const coreBad = f.core && f.core.some(([, ok]) => !ok);
   // Without the helper the page cannot see the checkout: one line names what is missing instead of five rows saying so.
-  const facts = h ? [row(t("envVersion"), h.version || t("envUnknown"), "mono"), row(t("envCommit"), h.commit || t("railVersionNone"), "mono"),
+  const facts = h ? [row(t("envVersion"), h.version || t("envUnknown"), "mono"), verRow(h, !f.error),
     row("Node.js", [h.node, h.platform].filter(Boolean).join(" · "), "mono"), row(t("envRoot"), h.root || t("envUnknown"), "mono"),
     row(t("envCore"), coreText, coreBad ? "warn-v" : "mono")]
-    : [row(f.mode === "helperWaiting" ? t("envNaWaiting") : t("envNaShort"), [t("envVersion"), t("envCommit"), "Node.js", t("envRoot"), t("envCore")].join(" · "), "faint-v")];
+    : [row(f.mode === "helperWaiting" ? t("envNaWaiting") : t("envNaShort"), [t("envVersion"), t("envCommit"), t("envUpdate"), "Node.js", t("envRoot"), t("envCore")].join(" · "), "faint-v")];
   const env = el("section", { class: "set-group" }, el("h3", { text: t("settingsEnv") }),
     // what each way of opening may do, as the value's hover (the rule the helper keeps, or why the page is read-only)
     row(t("envMode"), t({ helper: "railModeHelper", helperWaiting: "railModeHelperWaiting", file: "railModeFile", demo: "railModeDemo" }[f.mode]), null,
@@ -552,13 +555,95 @@ function renderSettings() {
   body.append(shown, env, diag);
   if (focused) { const n = body.querySelector('[data-k="' + focused + '"]'); if (n) n.focus(); }
 }
+// ---------- Update status (beside the Git commit) ----------
+// Whether this checkout is the newest version. The helper compares its commit with the remote's newest and answers
+// GET /api/version { currentCommit, latestCommit, status, checkedAt } (Codex's helper); the page only shows the answer.
+// It asks when Settings opens (at most once in ten minutes, and again once the commit has changed) and on Check for
+// updates. A page opened as a file and the website's demo have no helper and never ask. Nothing is updated: for a newer
+// version the page gives the commands to run by hand, and none for a development or diverged checkout.
+const VER_STATES = ["latest", "behind", "development", "different", "unknown"];
+const VER_FRESH_MS = 10 * 60 * 1000;
+const VER_STEPS = ["git pull --ff-only", "npm ci", "npm run build", "npm run observatory"];
+// commit: the commit the helper reported when the page asked; wait: how long the page waits for an answer.
+const VER = { busy: false, result: null, error: null, at: 0, commit: null, wait: 30000 };
+const verAllowed = () => !!WB_TOKEN && !DEMO && location.protocol === "http:";
+const verSha = v => (typeof v === "string" && /^[0-9a-f]{7,64}$/iu.test(v) ? v.toLowerCase() : null);
+// The answer as the page uses it: a status it does not know is "unknown", a commit that is not a hash is no commit.
+function verRead(r) {
+  const o = r && typeof r === "object" ? r : {};
+  return { status: VER_STATES.includes(o.status) ? o.status : "unknown", currentCommit: verSha(o.currentCommit), latestCommit: verSha(o.latestCommit),
+    checkedAt: typeof o.checkedAt === "string" && !Number.isNaN(Date.parse(o.checkedAt)) ? o.checkedAt : null };
+}
+// The answer, while the helper still reports the commit it was asked about (a git pull with the page open makes it old).
+const verNow = h => (VER.result && h && VER.commit === (h.commit || null) ? VER.result : null);
+const verWhen = at => {
+  const d = new Date(at), loc = st.lang === "zh" ? "zh-CN" : "en-GB";
+  return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleString(loc, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+};
+async function verCheck() {
+  if (!verAllowed() || VER.busy) return;
+  const f = envFacts();
+  VER.busy = true;
+  VER.commit = f.h ? f.h.commit || null : null;
+  verShow(false);
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), VER.wait);
+  let result, error = null;
+  try { result = verRead(await wbApi("GET", "/api/version", null, stop.signal)); }
+  catch (e) { result = verRead(null); error = stop.signal.aborted ? "timeout" : e.code || "helper_unreachable"; }
+  clearTimeout(timer);
+  Object.assign(VER, { busy: false, result, error, at: Date.now() });
+  verShow(true);
+}
+// Settings open, the helper there and answering: ask unless a recent answer about this commit is at hand.
+function verMaybe() {
+  const f = envFacts();
+  if ($("settings").hidden || !verAllowed() || !f.h || f.error || VER.busy) return;
+  if (!verNow(f.h) || Date.now() - VER.at > VER_FRESH_MS) verCheck();
+}
+// Redraws Settings (the focus stays on the same control); a finished check is also said to a screen reader.
+function verShow(say) {
+  if ($("settings").hidden) return;
+  renderSettings();
+  if (say) $("settings-status").textContent = t("envCommit") + " · " + [...$("settings-body").querySelectorAll(".ver-state, .ver-meta")].map(n => n.textContent).join(" · ");
+}
+// The Git commit row: the commit (in full on hover) with Check for updates at the line's end; under it the status as a
+// dot and a word (what it means on hover), when it was checked and the remote's newest; for a newer version, the
+// commands to copy.
+function verRow(h, reachable) {
+  const r = verNow(h), state = VER.busy ? "checking" : r ? r.status : "never", short = c => c.slice(0, 7);
+  const label = state === "checking" ? t("verChecking") : t("ver_" + state);
+  const tip = state === "unknown" ? (!VER.error ? t("verTip_unknown") : VER.error === "not_found" || VER.error === "timeout" ? t("verWhy_" + VER.error) : t("verWhy_other", { c: VER.error }))
+    : state === "checking" || state === "never" ? null : t("verTip_" + state);
+  const line = el("div", { class: "ver-line" },
+    h.commit ? el("span", { class: "mono hint", "data-tip": h.commit, tabindex: "0", text: short(h.commit) }) : el("span", { text: t("railVersionNone") }),
+    reachable ? el("button", { type: "button", class: "ver-check", "data-k": "update-check", "aria-disabled": VER.busy ? "true" : null, onclick: () => verCheck() }, t("verCheck")) : null);
+  const status = el("div", { class: "ver-state", "data-state": state }, el("span", { class: "ver-dot", "aria-hidden": "true" }),
+    tip ? el("span", { class: "hint", "data-tip": tip, tabindex: "0", text: label }) : el("span", { text: label }));
+  const meta = r && !VER.busy ? el("div", { class: "ver-meta" }, t("verAt", { t: verWhen(r.checkedAt || VER.at) }),
+    r.latestCommit && r.status !== "latest" ? [" · " + t("verRemoteK") + " ", el("span", { class: "mono hint", "data-tip": r.latestCommit, tabindex: "0", text: short(r.latestCommit) })] : null) : null;
+  const steps = r && r.status === "behind" && !VER.busy ? el("div", { class: "ver-steps" }, el("span", { class: "ver-steps-k", text: t("verSteps") }),
+    el("div", { class: "ver-cmd" }, el("code", { class: "mono", text: VER_STEPS.join("\n") }),
+      el("button", { type: "button", class: "btn-quiet wb-copy", "data-k": "update-copy", onclick: e => wbCopy(e.currentTarget, VER_STEPS.join("\n")) }, t("wbCopy"))),
+    el("p", { class: "set-note", text: t("verStepsNote") })) : null;
+  return el("div", { class: "set-row" }, el("span", { class: "k", text: t("envCommit") }), el("div", { class: "v ver" }, line, status, meta, steps));
+}
+// The line in the diagnostics: what the last check said, in plain codes.
+function verDiag(h) {
+  if (!verAllowed()) return "not checked (no helper)";
+  if (VER.busy) return "checking";
+  const r = verNow(h);
+  if (!r) return "not checked";
+  return r.status + (r.latestCommit && r.status !== "latest" ? " (remote " + r.latestCommit + ")" : "") + (VER.error ? " (" + VER.error + ")" : "") +
+    (r.currentCommit && h.commit && r.currentCommit !== h.commit.toLowerCase() ? " (compared " + r.currentCommit + ")" : "") + ", checked " + new Date(r.checkedAt || VER.at).toISOString();
+}
 // What "Copy diagnostics" copies, shown in full above the button: versions, modes and sizes, never a key, a token, a
 // file's content or a folder's name. The checkout's path (which may hold a user name) only when ticked.
 function diagText(withRoot) {
   const f = envFacts(), h = f.h, d = st.dataset;
   const lines = ["Observatory diagnostics", "time: " + new Date().toISOString(), "mode: " + f.mode,
     "helper: " + (!WB_TOKEN ? "none" : f.error ? "lost (" + f.error + ")" : h ? "connected" : "connecting"),
-    "tutorbench: " + (h ? h.version || "unknown" : "not visible"), "commit: " + (h ? h.commit || "unknown" : "not visible"),
+    "tutorbench: " + (h ? h.version || "unknown" : "not visible"), "commit: " + (h ? h.commit || "unknown" : "not visible"), "update: " + verDiag(h),
     "node: " + (h ? [h.node, h.platform].filter(Boolean).join(" ") : "not visible"),
     "core: " + (f.core ? f.core.map(([k, ok]) => k + " " + (ok ? "ok" : "missing")).join(", ") : "not visible"),
     "checkout: " + (h && h.root ? (withRoot ? h.root : "(not included)") : "not visible"),
