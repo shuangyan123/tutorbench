@@ -214,6 +214,8 @@ for (const [name, fetchFor, setup, status, en, zh, tipRe] of CASES) {
         assert.match(r.tip, tipRe, "its meaning on hover");
         assert.deepEqual([r.commit, r.full], [head.slice(0, 7), head], "the commit, in full on hover");
         assert.match(r.meta, /^checked \d\d:\d\d/u, "when public main was last looked at");
+        assert.notEqual(r.remote, head, "public main's newest only when it is not this commit: nothing said twice");
+        if (status === "behind" || status === "different") assert.match(r.remote || "", /^[0-9a-f]{40}$/u, "the newer or other commit, in full on hover");
         assert.equal(r.steps, status === "behind" ? STEPS : null, "commands only for a proven newer version");
         assert.deepEqual(r.button, ["Check for updates", null]);
         assert.equal(r.run, null, "no run, no version difference");

@@ -675,7 +675,7 @@ function verRow(h, reachable) {
   const status = el("div", { class: "ver-state", "data-state": state }, el("span", { class: "ver-dot", "aria-hidden": "true" }),
     tip ? el("span", { class: "hint", "data-tip": tip, tabindex: "0", text: label }) : el("span", { text: label }));
   const meta = r && !VER.busy ? el("div", { class: "ver-meta" }, t("verAt", { t: verWhen(r.checkedAt || VER.at) }),
-    r.latestCommit && r.status !== "latest" ? [" · " + t("verRemoteK") + " ", el("span", { class: "mono hint", "data-tip": r.latestCommit, tabindex: "0", text: short(r.latestCommit) })] : null) : null;
+    r.latestCommit && r.latestCommit !== r.currentCommit ? [" · " + t("verRemoteK") + " ", el("span", { class: "mono hint", "data-tip": r.latestCommit, tabindex: "0", text: short(r.latestCommit) })] : null) : null;
   const diff = !VER.busy ? verRunDiff() : null;
   const run = diff ? el("p", { class: "ver-run" }, el("strong", { text: t("verRunK") }), st.lang === "zh" ? "" : " ",
     t("verRunText", { a: short(diff.run), b: short(diff.now) })) : null;

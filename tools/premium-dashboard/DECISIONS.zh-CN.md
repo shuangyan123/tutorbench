@@ -619,7 +619,7 @@ S1000 / S10000 是 1,000 和 10,000 条合成运行记录的文件夹（DM-001-F
 | 字段 | 页面怎么用 |
 |---|---|
 | `status` | `latest` 已是最新版本 · `behind` 有新版本 · `development` 开发版本 · `different` 与远端版本不同 · `unknown` 无法检查。不认识的值按 `unknown`。 |
-| `currentCommit`、`latestCommit` | 不是 40 位十六进制就当没有。`latestCommit` 在不是最新时写成「公开 main 最新」前 7 位（悬停全量）。 |
+| `currentCommit`、`latestCommit` | 不是 40 位十六进制就当没有。`latestCommit` 和本地提交不同时才写成「公开 main 最新」前 7 位（悬停全量），相同就不重复。 |
 | `branch`、`dirty` | 只用于「开发版本」的悬停原因：有未提交的改动 / 在分支 X 上 / 处于分离的 HEAD；都不是则为「本地 main 比公开 main 新」。 |
 | `checkedAt` | Helper 最近一次去看公开 main 的时间（缓存命中时不变），写「检查于 HH:MM」（不是今天加日期）；没有时用页面发问的时间。 |
 | `runCommit` | Helper 正在运行的回放所依据的计划提交（没有运行时为 null），见 G4。 |
@@ -665,4 +665,5 @@ S1000 / S10000 是 1,000 和 10,000 条合成运行记录的文件夹（DM-001-F
 ### 已知限制
 
 - 真实 GitHub：把 GitHub 对 `commits?sha=main&per_page=30` 的真实回答（用带登录的 `gh api` 取回同一地址）交给 #488 的读取器，在干净 main 的克隆上：`a50e21a`、`b46c090` → behind，`ee69165` → latest，页面截图用的也是这份回答。读取器自己不带登录直接请求，在本机成功过一次（这个检出：development，公开 main 最新 `ee69165`），之后被 GitHub 限流（403，未登录每个出口 IP 每小时 60 次），读取器按设计回 unknown，页面显示「无法检查」，悬停原因含限流。共用出口 IP 的网络（公司、学校）可能常遇到这种情况；这时页面不说有新版本，等一会再查即可。CI 浏览器测试不连 GitHub。
+- 浅克隆（例如 `git clone --depth 1`）证明不了分叉：#488 按设计回 unknown，页面显示「无法检查」而不是「与远端版本不同」。本机这个检出就是浅克隆；「与远端版本不同」的截图用的是一个完整的小仓库。
 - 只在 Linux 无头 Chromium 的模拟视口下测过；Windows 真机、Safari、读屏软件未验证。
