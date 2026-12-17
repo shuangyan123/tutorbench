@@ -303,7 +303,11 @@ async function loadFiles(files, name) {
 async function importFolder(files, name) {
   const input = { records: [], recordNames: [], recordRoots: [], batches: [], indexes: [], reports: [], expectations: [], reviews: [], gates: [], probeSets: [] };
   const extra = [], instFound = [], instErrors = [], wbFound = { plans: [], streams: [], configs: [], errors: [] };
-  const src = { roots: [], indexes: new Map(), records: new Map(), batches: new Map(), batchCopies: new Map(), reports: new Map(), expectations: [], reviews: new Map(), gates: [], probeSets: [], ignored: [] };
+  const src = { roots: [], indexes: new Map(), records: new Map(), batches: new Map(), batchCopies: new Map(), reports: new Map(), expectations: [], reviews: new Map(), gates: [], probeSets: [], ignored: [],
+    // The runs folders each premium batch was read from (records, batch files, report), every copy counted: a run's
+    // dossier opens on its own only from the one folder its progress proves (app/11, wbRunProof).
+    batchRoots: new Map() };
+  const fromRoot = (batchId, root) => { if (typeof batchId !== "string") return; const a = src.batchRoots.get(batchId); if (a) a.add(root); else src.batchRoots.set(batchId, new Set([root])); };
   const withPath = files.map(f => ({ f, path: (f.webkitRelativePath || f.fullPath || f.name).replace(/\\/gu, "/") }));
   const roots = src.roots = runsRoots(withPath.map(x => x.path));
   // What became of each file, for the import summary (app/13-intake.js): one class per file (locate.js).
@@ -363,12 +367,14 @@ async function importFolder(files, name) {
     };
     const record = v => {
       input.records.push(v); input.recordNames.push(path); input.recordRoots.push(root);
+      if (v) fromRoot(v.batchId, root);
       if (v && typeof v.runId === "string" && !src.records.has(v.runId)) src.records.set(v.runId, { root, path: rel, file: f });
       if (!M.isRunRecord(v)) note("invalid", { system: "premium", what: "record", reason: "shape", detail: code("not_a_record") });
       else again(seenRuns, v.runId, v, "record");
     };
     const batch = v => {
       input.batches.push(v);
+      if (v) fromRoot(v.batchId, root);
       if (!M.isBatchFile(v)) { note("invalid", { system: "premium", what: "batch", reason: "shape", detail: code("not_a_batch") }); return; }
       const copies = src.batchCopies.get(v.batchId) || [];
       if (!copies.length) src.batchCopies.set(v.batchId, copies);
@@ -386,7 +392,7 @@ async function importFolder(files, name) {
         const before = sizes();
         if (v && v.schema === "tutorbench.premium-batch") batch(v);
         else if (v && v.schema === "tutorbench.premium-run-record") record(v);
-        else if (M.isReport(v)) { input.reports.push(v); src.reports.set(v.batchId, { root, path: rel, file: f }); readAs("premium", "report"); }
+        else if (M.isReport(v)) { input.reports.push(v); src.reports.set(v.batchId, { root, path: rel, file: f }); fromRoot(v.batchId, root); readAs("premium", "report"); }
         else if (M.isExpectations(v)) { input.expectations.push(v); src.expectations.push({ root, path: rel, file: f, value: v }); readAs("premium", "expectations"); }
         else if (M.isContentReview(v)) { input.reviews.push(v); if (!src.reviews.has(v.batchId)) src.reviews.set(v.batchId, { root, path: rel, file: f }); readAs("premium", "review"); }
         else if (M.isGateResult(v)) { input.gates.push(v); src.gates.push({ root, path: rel, file: f, value: v }); readAs("premium", "gate"); }

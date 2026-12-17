@@ -16,7 +16,7 @@
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job, after
 // `npm run build`.
-/* global document, Event, File, MouseEvent, Response, catEntry, loadFiles, neMat, neNow, neRender, st, wbApi, wbBusy, wbMakePlan, setTimeout, window */
+/* global crypto, document, Event, File, MouseEvent, Response, catEntry, loadFiles, neMat, neNow, neRender, st, wbApi, wbBusy, wbMakePlan, setTimeout, window */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -1062,6 +1062,145 @@ test("with the helper: a start with no answer and no run is said as unknown, a r
       assert.match(await h.text("#wb-5 .wb-run-line"), /^The helper no longer knows this plan .* HTTP 404$/u);
       await sleep(1000);
       assert.equal((await calls(h, "POST /api/run")).length, 1, "the fixture's start never reached the helper; the refused one was sent once");
+    });
+  });
+});
+
+// ---------- GPT's second integration review: R05–R07 ----------
+// Test fixture only: the page's SHA-256 (crypto.subtle.digest) slowed by ms, failing ("fail", as where the browser
+// cannot work it out), or as the browser has it ("real"). Core's own fingerprints are never made up.
+const digest = (h, how) => h.call(w => {
+  const s = crypto.subtle;
+  if (!window.__digest) window.__digest = s.digest.bind(s);
+  const real = window.__digest;
+  const fn = w === "real" ? real : w === "fail" ? () => Promise.reject(new Error("test fixture: no digest"))
+    : (a, b) => new Promise(done => setTimeout(done, w)).then(() => real(a, b));
+  Object.defineProperty(s, "digest", { value: fn, configurable: true, writable: true });
+  return true;
+}, how);
+const lastPlan = "st.wb.plans[st.wb.plans.length - 1]";
+
+test("with the helper (R05): a plan is asked for the form as it was pressed; an edit while the page works out its fingerprint drops it", { timeout: 300000 }, async t => {
+  await withHelper(t, "r05a", async ({ url, origin, rel, saved }) => {
+    await withPage({ url: url + "#workbench", origin }, async h => {
+      await wbReady(h);
+      await h.pick("#wb-f-out", rel + "/out");
+      await h.fill("#wb-v-batch", "r05a-" + process.pid);
+      await h.fill("#wb-v-repeats", "2");
+      await h.eval(SPY);
+      await digest(h, 1500);
+      const n = await h.eval("st.wb.plans.length");
+      await h.click("#wb-setup-actions .btn-primary");
+      // While the edited config's fingerprint is worked out, the form changes.
+      await h.fill("#wb-v-repeats", "3");
+      await sleep(2200);
+      await h.until("!st.wb.busy", "the press handled", 100);
+      assert.equal(await h.eval("st.wb.plans.length"), n, "no plan of the form as it was before the edit");
+      assert.equal((await calls(h, "POST /api/write-config")).length + (await calls(h, "POST /api/plan")).length, 0, "nothing sent for the form before the edit");
+      assert.equal(await h.eval("st.wb.dropped"), true, "the page says the press was dropped");
+      // Pressed again: the form as it stands now.
+      await digest(h, "real");
+      await wbPlanNow(h);
+      saved.add(await h.eval("st.wb.saved && st.wb.saved.path"));
+      assert.deepEqual(await h.eval("[" + lastPlan + ".plan.repeats, wbGate(" + lastPlan + ")]"), [3, null]);
+    });
+  });
+});
+
+test("with the helper (R05): a plan whose config fingerprint the page could not work out is never confirmed, in either way in", { timeout: 300000 }, async t => {
+  await withHelper(t, "r05b", async ({ url, origin, rel, saved }) => {
+    await withPage({ url: url + "#workbench", origin }, async h => {
+      await wbReady(h);
+      await h.pick("#wb-f-out", rel + "/w");
+      await h.fill("#wb-v-batch", "r05b-" + process.pid);
+      await digest(h, "fail");
+      await wbPlanNow(h);
+      saved.add(await h.eval("st.wb.saved && st.wb.saved.path"));
+      assert.equal(await h.eval("!!document.querySelector('#wb-4 .wb-confirm')"), false, "no confirmation without the fingerprint (workbench)");
+      assert.equal(await h.eval("wbGate(" + lastPlan + ")"), "unheld");
+    });
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, rel + "/n");
+      await digest(h, "fail");
+      await h.fill("#ne-repeats", "2");
+      await nePlan(h, saved);
+      assert.equal(await h.eval("!!document.getElementById('ne-confirm') || !!document.querySelector('#wb-5 .wb-start')"), false, "no confirmation without the fingerprint (new evaluation)");
+      assert.equal(await h.eval("wbGate(neNow().plan)"), "unheld");
+      assert.match(await h.text("#wb-2 .wb-unheld"), /fingerprint/u);
+    });
+  });
+});
+
+test("with the helper (R05): a plan pressed while the fingerprint is still being worked out waits for it, and is then held to it", { timeout: 300000 }, async t => {
+  await withHelper(t, "r05c", async ({ url, origin, rel, saved }) => {
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, rel);
+      await nePlan(h, saved);
+      await h.eval(SPY);
+      await digest(h, 1500);
+      // An edit makes the plan an earlier setup's; its "plan now" is pressed at once, while the edited config's
+      // fingerprint is still being worked out (the form's own plan button waits for it; this one did not).
+      await h.fill("#ne-repeats", "2");
+      const n = await h.eval("st.wb.plans.length");
+      await h.press("#wb-2 .ne-stale", /^Plan the setup now$/u);
+      await sleep(300);
+      assert.equal((await calls(h, "POST /api/plan")).length, 0, "nothing planned before the fingerprint is known");
+      assert.equal(await h.eval("!!document.getElementById('ne-confirm')"), false);
+      await h.until(k => st.wb.plans.length > k && !st.wb.busy, "Core's plan", 200, [n]);
+      saved.add(await h.eval("neNow().saved && neNow().saved.path"));
+      assert.deepEqual(await h.eval("(() => { const e = neNow().plan; return [typeof e.expect.configSha, e.expect.configSha === e.plan.configSha256, e.plan.repeats, wbGate(e)]; })()"), ["string", true, 2, null]);
+      await h.click("#ne-confirm");
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-start')"), true);
+    });
+  });
+});
+
+test("with the helper (R06): a run's dossier opens on its own only when its records come from the folder whose progress proves the run", { timeout: 300000 }, async t => {
+  await withHelper(t, "r06", async ({ url, origin, rel, saved }) => {
+    const batch = "r06-" + process.pid, one = rel + "/one", two = rel + "/two";
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, one);
+      await quickRun(h, saved, one, batch);
+      await quickRun(h, saved, two, null);
+      assert.deepEqual(await h.eval("[st.wb.run.batchId, st.wb.run.out]"), [batch, two]);
+      // The folder holding both outputs is read: two's progress proves the run, but the batch's records come from two folders.
+      await h.call(() => { document.querySelector("#wb-5 label.wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
+      await loadFolder(h, folderFiles(rel));
+      await sleep(300);
+      assert.equal(await h.eval("st.view"), "new", "no dossier opened from mixed folders");
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier')"), false, "no direct dossier from mixed folders");
+      assert.match(await h.text("#wb-5 .wb-load-miss"), /more than one folder/u);
+      // Its own folder alone: the dossier opens.
+      await h.call(() => { document.querySelector("#wb-5 label.wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
+      await loadFolder(h, folderFiles(two));
+      await h.until(id => st.view === "dossier" && !!st.dossier && st.dossier.id === id, "folder two's dossier", 100, ["premium/" + batch]);
+    });
+  });
+});
+
+test("with the helper (R07): leaving the view during a run and coming back to the same plan follows the run again to its end", { timeout: 300000 }, async t => {
+  await withHelper(t, "r07", async ({ url, origin, rel, saved }) => {
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, rel);
+      await h.fill("#ne-repeats", "300");
+      await nePlan(h, saved);
+      await h.click("#ne-confirm");
+      await h.click("#wb-5 .wb-start");
+      await h.until("st.wb.run && st.wb.run.state === 'running' && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "the run", 300);
+      // Away from the evaluation views long enough for the page to stop following, then back to the same plan.
+      await h.eval("location.hash = '#overview'; true");
+      await h.until("st.view === 'overview'", "another view");
+      await sleep(2000);
+      await h.eval("location.hash = '#new'; true");
+      await h.until("st.view === 'new' && !!document.getElementById('wb-5')", "the new evaluation again");
+      await h.until("st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run followed to its end", 300);
+      assert.match(await h.text("#wb-5 .wb-run-line"), /^The child exited normally \(exit code 0\) and Core reports the batch complete\./u);
+      // The workbench view, the same way.
+      await h.eval("location.hash = '#overview'; true");
+      await h.until("st.view === 'overview'", "another view");
+      await sleep(1000);
+      await h.eval("location.hash = '#workbench'; true");
+      await h.until("st.view === 'workbench' && !!st.wb.timer", "the workbench following again");
     });
   });
 });

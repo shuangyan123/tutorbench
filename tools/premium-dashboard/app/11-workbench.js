@@ -4,7 +4,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, catEntry, clear, code, crypto, el, envIssues, fetch, fig, ident, neRefresh, openDossier, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, st, t, techDetails, whenShort */
-/* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
+/* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
 // Core plans and runs; this view only shows what Core wrote and hands Core the next command. Opened as a file it reads
@@ -153,7 +153,9 @@ function wbFollow(plan) {
   const w = wbState();
   if (!w.helper || !plan || !plan.batchId) return;
   const out = wbOutOf(plan);
-  if (w.live && w.live.batchId === plan.batchId && w.live.out === out) return;
+  // The same run followed again (back from another view, GPT's second review, R07): the polling stopped while away, so it
+  // starts again; wbPoll does nothing while it is still going.
+  if (w.live && w.live.batchId === plan.batchId && w.live.out === out) { wbPoll(); return; }
   w.live = { batchId: plan.batchId, out, reader: WB.progressReader(plan.batchId), next: 0, state: null, stop: false, exists: false };
   wbPoll();
 }
@@ -459,11 +461,14 @@ async function wbMakePlan() {
   // Never from the last config while the chosen one is being read, nor from a config read for another choice.
   if (w.loading || (w.base && w.base.asked !== w.setup.config)) { w.error = "config_reading"; return; }
   const edited = w.base ? WB.editConfig(w.base.value, wbEditsFor(w)) : null;
-  const write = edited && edited.changed.length ? edited.config : null;
+  const write = edited && edited.changed.length ? JSON.parse(JSON.stringify(edited.config)) : null;
+  // The form as it was pressed, frozen before anything is awaited (R05): its generation, target, options and the config
+  // to write. An edit while the fingerprint below is worked out drops this press; nothing is sent for it.
+  const snap = wbSnap(w.setup.target, wbOptions, write, w.setup.config);
   // What the page shows, to hold Core's plan against: the config's fingerprint as Core gave it when it was read, or of
-  // the edited config exactly as the helper writes it.
+  // the edited config exactly as the helper writes it. None (not worked out) holds the plan back (wbUnheld).
   const expect = { configSha: write ? await wbSha(JSON.stringify(write, null, 2) + "\n") : (w.base && w.base.sha) || null, cards: null };
-  const ans = await wbRequestPlan(w.setup.target, wbOptions, write, w.setup.config);
+  const ans = await wbRequestPlan(snap);
   if (!ans) return;
   if (ans.saved) w.saved = { path: ans.saved.path, gen: ans.gen };
   const entry = wbTakePlan(ans, t("wbPlanFromHelper", { n: w.plans.filter(p => p.source === "helper").length + 1 }), { from: "workbench", expect });
@@ -508,6 +513,7 @@ function wbGate(entry) {
   if (entry.used) return "used";
   if (entry.coreVerified !== true) return "unverified";
   if (entry.canRun !== true) return "cannot";
+  if (wbUnheld(entry).length) return "unheld";
   if (wbDiffers(entry).length) return "differs";
   if (entry.gen !== w.formGen) return "changed";
   if (!entry.planId || entry.planId !== w.issued) return "replaced";
@@ -528,6 +534,17 @@ function wbDiffers(entry) {
   }
   return out;
 }
+// What of Core's plan the page cannot hold to what it showed (R05): its own config fingerprint not worked out (or the
+// browser cannot), none from Core, or, where the page showed Core's cards (the new evaluation), not those. A plan held
+// to nothing is never confirmed: ["config" | "core" | "cards"], empty when every fingerprint is there.
+function wbUnheld(entry) {
+  const x = entry && entry.expect, plan = entry && entry.plan, out = [];
+  if (!plan) return out;
+  if (!x || !x.configSha) out.push("config");
+  if (!plan.configSha256) out.push("core");
+  if (x && x.needCards && !x.cards) out.push("cards");
+  return out;
+}
 function wbConfirm(entry) { if (!wbGate(entry)) entry.confirm = { gen: wbState().formGen, at: Date.now() }; }
 // What in the plan keeps the helper from running it, as far as the plan says (Core's confirmation is the helper's).
 function wbCannotWhy(plan) {
@@ -540,20 +557,29 @@ function wbCannotWhy(plan) {
   return why.length ? why.join(wbDot) : t("wbWhyNone");
 }
 const wbGateWord = (entry, gate) => (gate === "cannot" ? t("wbGate_cannot", { w: wbCannotWhy(entry.plan) }) : t("wbGate_" + gate));
-// Asks the helper for a plan of one form: writes the edited config first when there is one (config), then plans with
-// optionsFor(the config path). Returns { r, saved, gen, form }, or null when the form changed while the answer was on
-// its way (it is dropped, and the page says so).
-async function wbRequestPlan(target, optionsFor, config, configPath) {
-  const w = wbState(), gen = w.formGen;
+// One form as it was when its plan was asked for, frozen before anything is awaited (GPT's second review, R05): the
+// form's generation, the run target, the options (the config's place left open, since the helper names an edited
+// config's file only once it writes it) and the config to write, if it was edited.
+const WB_CFG = "\u0000config";
+function wbSnap(target, optionsFor, config, configPath) {
+  return { gen: wbState().formGen, target, options: optionsFor(WB_CFG), config, configPath };
+}
+// Asks the helper for a plan of one frozen form (wbSnap): writes the edited config first when there is one, then plans
+// with the form's options. Returns { r, saved, gen, form }, or null when the form changed since it was frozen, before
+// anything was sent or while an answer was on its way (it is dropped, and the page says so).
+async function wbRequestPlan(snap) {
+  const w = wbState(), gen = snap.gen;
+  if (w.formGen !== gen) { w.dropped = true; return null; }
   // The helper drops its plan the moment it writes a config or plans again; so does this page.
   w.issued = null;
   w.dropped = false;
   let saved = null;
-  if (config) {
-    saved = await wbApi("POST", "/api/write-config", { config });
+  if (snap.config) {
+    saved = await wbApi("POST", "/api/write-config", { config: snap.config });
     if (w.formGen !== gen) { w.dropped = true; return null; }
   }
-  const form = { target, options: optionsFor(saved ? saved.path : configPath) };
+  const path = saved ? saved.path : snap.configPath;
+  const form = { target: snap.target, options: snap.options.map(([k, v]) => [k, v === WB_CFG ? path : v]) };
   const r = await wbApi("POST", "/api/plan", form);
   if (w.formGen !== gen) { w.dropped = true; return null; }
   if (r.planId) w.issued = r.planId;
@@ -625,14 +651,25 @@ function wbRunLine(plan, entry) {
   return el("p", { class: "wb-run-line wb-err small", role: "status", "data-tip": runOf.stderr || null },
     earlier + (drift ? t("wbChildDrift") : t("wbChildFailed", { c: runOf.exitCode == null ? (runOf.signal || "—") : runOf.exitCode })));
 }
-// Whether the folder open in the page is this run's output: its progress file of the batch names the newest
-// invocation the helper read from <out>/progress/<batch>.jsonl. Invocation ids are random, so a folder of the same
-// name, or an older output of a batch with the same id, does not pass.
-function wbLoadedHoldsRun(out, batchId) {
-  const w = wbState(), L = w.live;
-  if (!L || L.out !== out || L.batchId !== batchId || !L.state || !L.state.invocations.length) return false;
+// Whether what is open in the page is this run's output, and only it: { ok, why: "miss" | "mixed", folders }.
+// - Proof of the run: a progress file of the batch that names the newest invocation the helper read from
+//   <out>/progress/<batch>.jsonl. Invocation ids are random, so a folder of the same name, or an older output of a batch
+//   with the same id, does not pass.
+// - Its dossier is this run's only when every file of the batch the page read (records, batch files, report, progress
+//   files) comes from the folder of that proving progress file (GPT's second review, R06). A folder holding this
+//   output beside another one of the same batch id would otherwise give the dossier the other folder's records.
+const wbRootOf = p => { const m = /^((?:[^/]+\/)*)progress\/[^/]+\.jsonl$/u.exec(p || ""); return m ? m[1] : null; };
+function wbRunProof(out, batchId) {
+  const w = wbState(), L = w.live, miss = { ok: false, why: "miss", folders: [] };
+  if (!L || L.out !== out || L.batchId !== batchId || !L.state || !L.state.invocations.length) return miss;
   const want = L.state.invocations[L.state.invocations.length - 1].id;
-  return w.streams.some(s => s.batchId === batchId && (s.state || (s.state = WB.readProgress(s.text, s.batchId))).invocations.some(i => i.id === want));
+  const mine = w.streams.filter(s => s.batchId === batchId);
+  const proof = mine.find(s => (s.state || (s.state = WB.readProgress(s.text, s.batchId))).invocations.some(i => i.id === want));
+  if (!proof) return miss;
+  const root = wbRootOf(proof.path), read = st.files && st.files.batchRoots ? st.files.batchRoots.get(batchId) : null;
+  const folders = [...new Set([...mine.map(s => wbRootOf(s.path)), ...(read || [])])].map(x => (x === null ? "?" : x));
+  if (root === null || !read || !read.size || folders.length !== 1 || folders[0] !== root) return { ok: false, why: folders.length > 1 ? "mixed" : "miss", folders };
+  return { ok: true, why: null, folders };
 }
 // After an offline run ended: its research dossier, once its own output folder is open in the page. The helper hands
 // the page no files of a run (see NEW-EVAL-INTERFACES.zh-CN.md, N1), so the folder is picked here and the dossier
@@ -640,9 +677,10 @@ function wbLoadedHoldsRun(out, batchId) {
 // never opened in its place: the folder is asked for again.
 function wbDossierAction(run) {
   const w = wbState(), id = "premium/" + run.batchId, e = typeof catEntry === "function" ? catEntry(id) : null;
-  if (e && e.has.records && wbLoadedHoldsRun(run.out, run.batchId)) return el("button", { type: "button", class: "btn-quiet wb-dossier", onclick: () => openDossier(id) }, t("wbOpenDossier"));
-  const miss = w.loadMiss && w.loadMiss.out === run.out && w.loadMiss.batchId === run.batchId;
-  return el("span", { class: "wb-dossier-box" }, miss ? el("span", { class: "wb-err wb-load-miss", text: t("wbLoadMiss", { o: run.out }) + " " }) : null,
+  if (e && e.has.records && wbRunProof(run.out, run.batchId).ok) return el("button", { type: "button", class: "btn-quiet wb-dossier", onclick: () => openDossier(id) }, t("wbOpenDossier"));
+  const miss = w.loadMiss && w.loadMiss.out === run.out && w.loadMiss.batchId === run.batchId ? w.loadMiss : null;
+  const missWord = miss ? (miss.why === "mixed" ? t("wbLoadMixed", { o: run.out, f: miss.folders.map(x => x.replace(/\/$/u, "") || "/").join("、") }) : t("wbLoadMiss", { o: run.out })) : null;
+  return el("span", { class: "wb-dossier-box" }, miss ? el("span", { class: "wb-err wb-load-miss", text: missWord + " " }) : null,
     el("label", { class: "btn-quiet wb-dossier", for: "pick-folder", "data-tip": t("wbLoadOutTip", { o: run.out }),
       onclick: () => { w.afterLoad = { id, out: run.out, batchId: run.batchId }; w.loadMiss = null; } }, t("wbLoadOut", { o: run.out })));
 }
@@ -652,8 +690,9 @@ function wbAfterLoad(open) {
   if (!want) return;
   w.afterLoad = null;
   if (open) return;
-  if (catEntry(want.id) && wbLoadedHoldsRun(want.out, want.batchId)) openDossier(want.id);
-  else { w.loadMiss = want; wbLiveRedraw(); }
+  const proof = wbRunProof(want.out, want.batchId);
+  if (catEntry(want.id) && catEntry(want.id).has.records && proof.ok) openDossier(want.id);
+  else { w.loadMiss = { ...want, why: proof.why || "miss", folders: proof.folders }; wbLiveRedraw(); }
 }
 
 // ---------- Plate II: the plan ----------
@@ -709,6 +748,13 @@ function wbPlanPlate(entry, opts) {
   if (done && done.jobsDone > n.complete) {
     sec.append(el("p", { class: "wb-stale small" }, t("wbPlanStale", { d: done.jobsDone, t: done.jobsTotal }),
       w.helper && entry.source === "helper" && !(w.run && w.run.state === "running") ? el("button", { type: "button", class: "btn-quiet", disabled: !!w.busy, onclick: () => wbBusy("plan", o.replan || wbMakePlan) }, t("wbPlanAgain")) : null));
+  }
+  // A plan the page cannot hold to what it showed: which fingerprint is missing, and the way back.
+  const unheld = gate === "unheld" ? wbUnheld(entry) : [];
+  if (unheld.length) {
+    sec.append(el("div", { class: "wb-stale wb-unheld", role: "status" }, el("strong", { text: t("wbUnheldTitle") }),
+      el("ul", null, ...unheld.map(k => el("li", { text: t("wbUnheld_" + k) }))),
+      w.helper ? el("button", { type: "button", class: "btn-quiet wb-reread", disabled: !!w.busy, onclick: () => (o.reread || wbReread)() }, t("wbReread")) : null));
   }
   // Core planned other materials than the page showed: what differs, and the way back (read again, then plan again).
   const diff = gate === "differs" ? wbDiffers(entry) : [];
@@ -968,8 +1014,8 @@ function wbControls(plan, stream, s, running, opts) {
     } else if (gate) {
       // Used, replaced, changed since, not verified, or not runnable here: why, and (where planning again can help) how.
       row.append(el("span", { class: "small faint wb-hold", text: gate === "used" && (phase === "stopped" || phase === "open") ? t("wbResumeReplan") : wbGateWord(entry, gate) }));
-      if (gate === "differs" && w.helper) row.append(el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => (o.reread || wbReread)() }, t("wbReread")));
-      if (gate === "used" || gate === "changed" || gate === "replaced" || gate === "differs") row.append(replan());
+      if ((gate === "differs" || gate === "unheld") && w.helper) row.append(el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => (o.reread || wbReread)() }, t("wbReread")));
+      if (gate === "used" || gate === "changed" || gate === "replaced" || gate === "differs" || gate === "unheld") row.append(replan());
     } else if (hold) {
       row.append(el("span", { class: "small faint wb-hold", text: hold }));
     } else if (wbConfirmed(entry)) {

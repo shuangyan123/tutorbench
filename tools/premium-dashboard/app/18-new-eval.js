@@ -21,7 +21,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DEMO, M, WB, crypto, WB_CAL_FIELDS, clear, el, ident, render, setView, st, t, wbAlert, wbApi, wbBusy, wbCmd, wbConfirm, wbConfirmed, wbErrorWord,
-  wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbRequestPlan, wbState, wbTakePlan, wbTouch, wbUsd,
+  wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState, wbTakePlan, wbTouch, wbUsd,
   workbenchAvailable */
 /* exported neApplyHash, neHash, neRefresh, newAvailable, renderNew, renderNewLive */
 
@@ -732,20 +732,28 @@ async function neMakePlan(d) {
   if (renewed) { neTouch(); neRender(); }
   const b = neBuild(d), fp = neFp(d);
   if (!b || !fp) return;
-  // What the page shows, to hold Core's plan against (app/11, wbDiffers): the config's fingerprint as Core gave it when
-  // it was read (or of the edited config exactly as the helper writes it), and the cards of the chosen scope as Core
-  // listed them.
   const lock = neLock(d.cards);
-  const expect = { configSha: b.changed.length ? b.sha : b.r.sha || null,
-    cards: lock && lock.state === "ok" && lock.from === "core" ? (d.cardScope === "one" ? lock.cards.filter(c => c.id === d.cardId) : lock.cards)
-      .map(c => ({ id: c.id, version: c.version, contentHash: c.contentHash })) : null };
-  const ans = await wbRequestPlan(d.target, cfg => neOptions(d, cfg), b.changed.length ? b.edited.config : null, d.config);
+  const cards = lock && lock.state === "ok" && lock.from === "core" ? (d.cardScope === "one" ? lock.cards.filter(c => c.id === d.cardId) : lock.cards)
+    .map(c => ({ id: c.id, version: c.version, contentHash: c.contentHash })) : null;
+  // The setup as it was pressed, frozen before anything is awaited (R05): an edit or a switch of way in while the
+  // fingerprint below is worked out drops this press, and nothing is sent for it.
+  const mode = d.mode, edited = b.changed.length ? JSON.parse(JSON.stringify(b.edited.config)) : null;
+  const snap = wbSnap(d.target, cfg => neOptions(d, cfg), edited, d.config);
+  // The fingerprint of the config as the helper writes it, worked out before Core is asked, never left out: a press
+  // that comes before it is known (the stale plan's "plan now", a resume's "plan again") waits for it.
+  let sha = edited ? b.sha : b.r.sha || null;
+  if (edited && sha === undefined) sha = await wbSha(b.text);
+  // What the page shows, to hold Core's plan against (app/11, wbDiffers, wbUnheld): the config's fingerprint as Core
+  // gave it when it was read (or of the edited config exactly as the helper writes it), and the cards of the chosen
+  // scope as Core listed them, which this view always shows.
+  const expect = { configSha: sha || null, cards, needCards: true };
+  const ans = await wbRequestPlan(snap);
   if (!ans) return;
   if (ans.saved) d.saved = { path: ans.saved.path, gen: ans.gen };
-  const n = w.plans.filter(p => p.ne && p.ne.mode === d.mode && !p.ne.found).length + 1;
+  const n = w.plans.filter(p => p.ne && p.ne.mode === mode && !p.ne.found).length + 1;
   w.errorFrom = "ne";
-  const entry = wbTakePlan(ans, t("nePlanFrom_" + d.mode, { n }),
-    { from: "new-" + d.mode, expect, ne: { fp, mode: d.mode, text: ans.saved ? b.text : neConfigText(b.r.value), wrote: !!ans.saved, configPath: ans.form.options[0][1], renewed } });
+  const entry = wbTakePlan(ans, t("nePlanFrom_" + mode, { n }),
+    { from: "new-" + mode, expect, ne: { fp, mode, text: ans.saved ? b.text : neConfigText(b.r.value), wrote: !!ans.saved, configPath: ans.form.options[0][1], renewed } });
   if (!entry) return;
   if (!w.error) w.errorFrom = null;
   w.planSel = w.plans.length - 1;
