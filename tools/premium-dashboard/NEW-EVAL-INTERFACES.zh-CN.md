@@ -154,6 +154,6 @@ GPT 集成验收（R01–R04 与两项核验）的反例，修复前全部失败
 | R05 指纹拿不到时两种入口都不能确认 | "a plan whose config fingerprint the page could not work out…" |
 | R05 指纹没算完就按"现在生成计划"：先等指纹，再按指纹核对 | "a plan pressed while the fingerprint is still being worked out…" |
 | R06 两个同名批次输出目录一起载入：不自动打开档案；只载入本次目录才打开 | "a run's dossier opens on its own only when its records come from the folder…" |
-| R07 离开视图再回到同一份计划，轮询恢复并跟到结束（新评测与工作台） | "leaving the view during a run and coming back…" |
+| R07 离开视图再回到同一份计划，轮询恢复并跟到结束（新评测与工作台），同一时间只有一条轮询 | "leaving the view during a run and coming back…" |
 
 Codex 的反例测试（`workbench.test.mjs`、`workbench-e2e.test.mjs` 的 `confirmation binds`）和 #483 的测试隔离原样保留，在 `npm test` 中运行。

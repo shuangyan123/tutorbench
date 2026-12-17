@@ -1187,12 +1187,17 @@ test("with the helper (R07): leaving the view during a run and coming back to th
       await h.click("#ne-confirm");
       await h.click("#wb-5 .wb-start");
       await h.until("st.wb.run && st.wb.run.state === 'running' && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "the run", 300);
+      // One chain of polling at a time (a tick every 0.7 s while running, 2.5 s after): never one more per redraw.
+      await h.eval(SPY);
+      const polls = async () => { const n = (await calls(h, "GET /api/run")).length; await sleep(2100); return (await calls(h, "GET /api/run")).length - n; };
+      assert.ok(await polls() <= 5, "one polling chain while the run goes");
       // Away from the evaluation views long enough for the page to stop following, then back to the same plan.
       await h.eval("location.hash = '#overview'; true");
       await h.until("st.view === 'overview'", "another view");
       await sleep(2000);
       await h.eval("location.hash = '#new'; true");
       await h.until("st.view === 'new' && !!document.getElementById('wb-5')", "the new evaluation again");
+      assert.ok(await polls() <= 5, "one polling chain after coming back");
       await h.until("st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run followed to its end", 300);
       assert.match(await h.text("#wb-5 .wb-run-line"), /^The child exited normally \(exit code 0\) and Core reports the batch complete\./u);
       // The workbench view, the same way.

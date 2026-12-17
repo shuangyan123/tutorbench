@@ -37,7 +37,7 @@ function wbState() {
     st.wb = { helper: WB_TOKEN ? { hello: null, error: null } : null, suggest: null,
       setup: { target: "run", config: "", cards: "", tape: "", "judge-prompts": "", "card-id": "", out: "runs/premium",
         ...Object.fromEntries(WB_CAL_FIELDS.map(([k]) => [k, ""])) },
-      base: null, edits: {}, saved: null, plans: [], planSel: null, planCall: null, streams: [], streamSel: null, live: null, run: null, busy: null, error: null, timer: null,
+      base: null, edits: {}, saved: null, plans: [], planSel: null, planCall: null, streams: [], streamSel: null, live: null, run: null, busy: null, error: null, timer: null, polling: false,
       formGen: 0, issued: null, dropped: false, launch: null, afterLoad: null, loadMiss: null, cfgReq: 0, loading: null, ends: new Map() };
   }
   return st.wb;
@@ -120,32 +120,43 @@ function wbNoteRun(r) {
   if (r && r.state === "exited" && r.planId) w.ends.set(r.planId, { batchId: r.batchId, out: r.out, exitCode: r.exitCode, result: r.result || null });
 }
 // Re-reads the run, the progress file and the stop marker; redraws the live plates only when something moved.
+// One chain of ticks at a time: w.polling stays set from the first tick until a tick finds nothing to follow (the
+// view left, the helper gone), the time a tick waits for the helper included. A redraw during a tick calls wbFollow,
+// which calls this again (R07); a second chain would feed the same progress twice.
 function wbPoll() {
   const w = wbState();
-  if (w.timer) return;
+  if (w.polling) return;
+  w.polling = true;
   const tick = async () => {
     w.timer = null;
-    if (!w.helper || !WB_VIEWS.has(st.view) || !w.live) return;
-    if (!document.hidden) {
-      const before = wbSignature();
-      try {
-        w.run = await wbApi("GET", "/api/run");
-        wbNoteRun(w.run);
-        const L = w.live, q = "out=" + encodeURIComponent(L.out) + "&batch=" + encodeURIComponent(L.batchId);
-        const pr = await wbApi("GET", "/api/progress?" + q + "&from=" + L.next);
-        if (pr.reset) { L.reader = WB.progressReader(L.batchId); L.next = 0; }
-        else if (pr.exists && pr.text) { L.reader.feed(pr.text); L.next = pr.next; }
-        L.exists = pr.exists;
-        L.stop = (await wbApi("GET", "/api/stop?" + q)).exists;
-        L.state = L.reader.state();
-        w.helper.error = null;
-      } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
-      if (wbSignature() !== before) wbWhenFree("live", wbLiveRedraw);
+    if (!w.helper || !WB_VIEWS.has(st.view) || !w.live) { w.polling = false; return; }
+    try {
+      await wbTick(w);
+    } finally {
+      const running = w.run && w.run.state === "running";
+      w.timer = setTimeout(tick, running ? 700 : 2500);
     }
-    const running = w.run && w.run.state === "running";
-    w.timer = setTimeout(tick, running ? 700 : 2500);
   };
   w.timer = setTimeout(tick, 0);
+}
+// One tick: the run, this plan's progress since the last read, and the stop marker.
+async function wbTick(w) {
+  if (!document.hidden) {
+    const before = wbSignature();
+    try {
+      w.run = await wbApi("GET", "/api/run");
+      wbNoteRun(w.run);
+      const L = w.live, q = "out=" + encodeURIComponent(L.out) + "&batch=" + encodeURIComponent(L.batchId);
+      const pr = await wbApi("GET", "/api/progress?" + q + "&from=" + L.next);
+      if (pr.reset) { L.reader = WB.progressReader(L.batchId); L.next = 0; }
+      else if (pr.exists && pr.text) { L.reader.feed(pr.text); L.next = pr.next; }
+      L.exists = pr.exists;
+      L.stop = (await wbApi("GET", "/api/stop?" + q)).exists;
+      L.state = L.reader.state();
+      w.helper.error = null;
+    } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
+    if (wbSignature() !== before) wbWhenFree("live", wbLiveRedraw);
+  }
 }
 const wbSignature = () => { const w = wbState(), L = w.live; return JSON.stringify([w.run && [w.run.state, w.run.exitCode, w.run.pid], L && [L.next, L.stop, L.exists], w.helper && w.helper.error]); };
 // The progress the live plates follow: the selected plan's batch, in the output folder its command names.
