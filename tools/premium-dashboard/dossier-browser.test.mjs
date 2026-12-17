@@ -15,7 +15,7 @@
 //   what is visible, no word missing, and a big catalogue that stays quick.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global CSS, document, Event, File, performance, setTimeout, window, DOS, catEntry, catalogueNow, chapterName, code, goChapter, loadFiles, openDossier, relayout, t */
+/* global CSS, document, Event, File, performance, setTimeout, window, DOS, catEntry, catalogueNow, chapterName, code, exportPack, goChapter, loadFiles, openDossier, relayout, t */
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -743,5 +743,81 @@ test("the desk says running only as the files do: a batch file that says so, a p
     // Records without a batch file: no state can be read, and the catalogue's state column says why.
     await h.click('.rail-item[data-view="catalogue"]');
     assert.equal(await h.eval("document.querySelector('.cat-row[data-id=\"premium/fx-orphan\"] .dt-status').textContent"), "no batch file");
+  });
+});
+
+// The final attribution check (after GPT's review of R05-R07): a content review or gate output that names a batch but was
+// read only from another runs folder is listed as written, with its folder, and never counted as that batch's evidence:
+// not in the reliability chapter, not in the export chapter, not in the calibration layers, not in the review pack.
+test("attribution 3: a review or gate output read only from another output folder is from elsewhere, never the batch's evidence", async () => {
+  await withPage({}, async h => {
+    await h.page.evaluate("loadSampleScripts().then(() => true)");
+    const ID = "synthetic-probes-g2-14", E = "premium/" + ID;
+    // Two runs folders: home holds the batch (records, batch file, checker report), other holds another batch's records.
+    // The batch's content review and its G2 gate output are put in one folder or the other.
+    const load = async where => {
+      await h.call((id, at) => {
+        const S = globalThis.PREMIUM_SAMPLE, json = v => JSON.stringify(v);
+        const file = (path, text) => { const f = new File([text], path.split("/").pop()); Object.defineProperty(f, "fullPath", { value: path }); return f; };
+        loadFiles([
+          ...S.records.filter(r => r.batchId === id).map(r => file("runs/home/records/" + r.runId + ".json", json(r))),
+          file("runs/home/batches/" + id + ".json", json(S.batches.find(b => b.batchId === id))),
+          file("runs/home/calibration-report-" + id + ".json", json(S.reports.find(r => r.batchId === id))),
+          ...S.records.filter(r => r.batchId === "synthetic-pilot-01").slice(0, 2).map(r => file("runs/other/records/" + r.runId + ".json", json(r))),
+          file("runs/" + at + "/content-review-" + id + ".json", json(S.reviews.find(r => r.batchId === id))),
+          file("runs/" + at + "/gate-G2.json", json(S.gates.find(g => Object.keys(g.machineVerdicts).includes(id)))),
+        ], "runs");
+        return true;
+      }, ID, where);
+      await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading && !!catEntry('premium/synthetic-probes-g2-14') && !!st.dataset.reviews.size", "the two folders");
+    };
+    const rows = sel => h.call(q => Object.fromEntries([...document.querySelectorAll(q + " tbody tr")].map(r => [r.querySelector("th").textContent,
+      [r.querySelector(".dt-status").textContent, ((r.querySelector(".dr-what") || r.querySelector("td.small")) || { textContent: "" }).textContent]])), sel);
+    const look = async () => {
+      await h.call(id => { openDossier(id, "reliability"); return true; }, E);
+      const rel = await rows("table.dr-table");
+      const reviewPlate = await h.call(() => [...document.querySelectorAll("#calib-review .away-note")].map(n => n.textContent));
+      await h.call(() => { goChapter("export"); return true; });
+      const ex = await rows("table.dx-table");
+      await h.call(() => { goChapter("conclusion"); return true; });
+      const layers = await h.call(() => [...document.querySelectorAll("#probe .layer")].map(l => [l.className, l.querySelector(".layer-value").textContent, [...l.querySelectorAll(".away-note")].map(n => n.textContent)]));
+      const limits = await h.call(() => [...document.querySelectorAll(".dos-head .dos-limits li")].map(li => li.textContent));
+      // The review pack, caught before it is saved: a stored zip, so its manifest and README read as text.
+      const pack = await h.call(async id => {
+        const keep = globalThis.saveFile, out = [];
+        globalThis.saveFile = data => out.push(new TextDecoder().decode(data));
+        try { await exportPack(id); } finally { globalThis.saveFile = keep; }
+        return out[0] || "";
+      }, ID);
+      return { rel, reviewPlate, ex, layers, limits, pack };
+    };
+    await h.lang("en");
+    // Beside the batch's own files: its review and gate output are its own.
+    await load("home");
+    let x = await look();
+    assert.deepEqual([x.rel["Human review"][0], x.rel["Gate and final verdict"][0]], ["made", "made"]);
+    assert.deepEqual([x.ex["Content review"][0], x.ex["Gate or final outputs"][0]], ["included", "included"]);
+    assert.deepEqual(x.layers.map(l => l[2].length), [0, 0, 0], "no layer is marked");
+    assert.notEqual(x.layers[2][1], "Only outputs read elsewhere");
+    assert.equal(x.reviewPlate.length, 0);
+    assert.ok(!x.limits.some(l => /read only from folders/u.test(l)));
+    assert.ok(x.pack.includes("tutorbench.observatory-review-pack") && !x.pack.includes("readElsewhere") && !x.pack.includes("countedAsEvidence"));
+    // In another output folder: listed as written, with its folder, and never as this batch's evidence.
+    await load("other");
+    x = await look();
+    assert.equal(x.rel["Human review"][0], "from elsewhere");
+    assert.match(x.rel["Human review"][1], /^review file state: complete; read only from runs\/other, not a folder of this batch's own files, so not counted as this batch's evidence$/u);
+    assert.equal(x.rel["Gate and final verdict"][0], "from elsewhere");
+    assert.match(x.rel["Gate and final verdict"][1], /^gate G2 FAIL; read only from runs\/other, not a folder of this batch's own files/u);
+    assert.deepEqual(x.ex["Content review"], ["included, from elsewhere", "read from runs/other; not counted as this batch's evidence"]);
+    assert.deepEqual(x.ex["Gate or final outputs"], ["included, from elsewhere", "1 · 1 of them read from runs/other, not counted as this batch's evidence"]);
+    const [, review, final] = x.layers;
+    assert.match(review[0], /\baway\b/u);
+    assert.match(review[2][0], /^This review file was read only from runs\/other, not a folder of this batch's own files/u);
+    assert.deepEqual([/\baway\b/u.test(final[0]), final[1]], [true, "Only outputs read elsewhere"], "no gate verdict given as this batch's");
+    assert.match(final[2][0], /^Gate G2 · .* · Fail: read only from runs\/other, not counted as this batch's result\.$/u);
+    assert.equal(x.reviewPlate.length, 1, "the review decisions say where they were read");
+    assert.ok(x.limits.some(l => /^Review or gate files read only from folders this batch's own files are not in: 2 \(runs\/other\)\. Listed as written, not counted as this batch's evidence\.$/u.test(l)), x.limits.join(" | "));
+    assert.ok(x.pack.includes("\"readElsewhere\"") && x.pack.includes("\"countedAsEvidence\": false") && x.pack.includes("NOT counted as this batch's evidence"));
   });
 });

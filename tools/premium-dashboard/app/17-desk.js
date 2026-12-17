@@ -1,8 +1,8 @@
-// Observatory, part 17 of 18: The desk (OBS-002 B-3), the page the Observatory opens on. Three lists, read from the
+// Observatory, part 17 of 19: The desk (OBS-002 B-3), the page the Observatory opens on. Three lists, read from the
 // catalogue's own entries (dossier.js, desk): what waits for a person, what is running, and what finished last. Each
 // line opens its evaluation's dossier at the chapter the line is about. The desk says only what the files say, as of
 // the moment they were read: it predicts nothing, weighs nothing and adds nothing across evaluation systems.
-// index.html loads app/00 to app/18 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DOS, M, catEntry, catGrid, catWhen, catalogueNow, chapterName, clear, code, el, fitTable, fitTables, fmtInt, goChapter, goWarnings, openDossier, render, setView,

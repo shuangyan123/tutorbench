@@ -435,7 +435,7 @@ test("no width from 320 to 3840 px scrolls sideways or cuts the view's name, on 
       [960, 1080], [899, 1000], [768, 1024], [720, 900], [719, 900], [390, 844], [320, 640]]) {
       await h.page.viewport(width, height);
       await sleep(250);
-      for (const view of ["workbench", "overview", "calibration", "probes", "compare", "runs", "checks", "instruments", "quota"]) {
+      for (const view of ["new", "workbench", "overview", "calibration", "probes", "compare", "runs", "checks", "instruments", "quota"]) {
         const over = await h.eval(`setView(${JSON.stringify(view)}); relayout(); document.documentElement.scrollWidth - document.documentElement.clientWidth`);
         if (over > 0) found.push(`${view} at ${width}px: ${over}px`);
         // The view's name in the bar is never cut: on a narrow bar it takes a second line.
@@ -622,7 +622,7 @@ test("no hover text repeats what is on screen, and no visible heading repeats th
         return bad; })()`);
       const bad = [...await audit()];
       await h.sample();
-      for (const view of ["workbench", "checks", "quota", "overview", "compare", "runs", "calibration", "probes", "instruments"]) {
+      for (const view of ["new", "workbench", "checks", "quota", "overview", "compare", "runs", "calibration", "probes", "instruments"]) {
         await h.eval(`setView(${JSON.stringify(view)}); true`);
         await sleep(150);
         bad.push(...await audit());

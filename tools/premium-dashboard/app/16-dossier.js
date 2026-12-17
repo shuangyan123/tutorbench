@@ -1,4 +1,4 @@
-// Observatory, part 16 of 18: The research dossier (OBS-002 B-2). One evaluation in seven chapters, I Conclusion to
+// Observatory, part 16 of 19: The research dossier (OBS-002 B-2). One evaluation in seven chapters, I Conclusion to
 // VII Export, built from what its files hold and drawn mostly by the views that already exist (the tutors plate, the
 // card spread, the conversation list, Run checks, the calibration and probe plates, the other evaluations' plates),
 // read for this one evaluation only. The chapters are listed in the rail under Evaluations; the dashes at the right
@@ -7,10 +7,10 @@
 // Scope: a dossier reads its own batch and nothing else. Filters, list tabs and picks are kept per dossier, apart from
 // the views outside any dossier and from every other dossier, so nothing chosen in one shows up in another.
 // A chapter with nothing to show says what is missing and why; it never fills in, guesses or scores.
-// index.html loads app/00 to app/18 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DOS, IN, M, announce, catApplyHash, catDims, catEntry, closeDrawer, code, el, exportPack, evalPlate, findingsList, fmtInt,
+/* global $, DOS, IN, M, announce, catApplyHash, catDims, catEntry, closeDrawer, code, el, exportPack, evalPlate, findingsList, fmtInt, folderWord, foreignFolders,
   healthPlate, headlineOf, hint, judgeAgreementBlock, p1Plate, plateHead, purposeWord, render, resetNav, runParams, runParamsOut, scaleWord, st, statusWord,
   systemWord, t, techDetails, usd, wbState, when, whenShort */
 /* exported DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
@@ -64,12 +64,15 @@ function leaveDossier(view) {
 }
 
 // ---------- going there ----------
-function openDossier(id, ch) {
+// from, when the dossier is opened from a run's line ({ from: "run", out, batchId }): its head then says first that it is
+// the batch's dossier and not that run's result.
+function openDossier(id, ch, from) {
   const e = catEntry(id);
   if (!e) return;
   if (!$("drawer").hidden) closeDrawer();
   st.view = "dossier";
   st.dossier = { id: e.id, ch: DOS.CHAPTERS.includes(ch) ? ch : "conclusion" };
+  st.dossierFrom = from ? { ...from, id: e.id } : null;
   render();
   announce(t("dosOpened", { e: e.title, c: chapterName(st.dossier.ch) }));
   $("view-title").focus({ preventScroll: true });
@@ -188,6 +191,9 @@ function warningsLine(W) {
 function dossierLimits(e) {
   const out = [];
   const add = (level, key, vars) => out.push({ level, text: t(key, vars) });
+  const list = xs => xs.join(st.lang === "zh" ? "、" : ", ");
+  // Opened from a run: a batch dossier, not the result of one invocation (the helper does not name it yet, N9).
+  if (st.dossierFrom && st.dossierFrom.id === e.id) add("warn", "limFromRun", { b: e.batchId });
   if (e.eligibility.value === "synthetic") add("warn", "limSynthetic");
   if (e.eligibility.value === "excluded") add("warn", "limDiagnostic");
   if (e.eligibility.value === "p2-not-eligible") add("warn", "limP2No");
@@ -203,10 +209,24 @@ function dossierLimits(e) {
     if (e.scale.planned != null && e.has.records && e.scale.n - e.scale.superseded < e.scale.planned) add("warn", "limShort", { n: e.scale.n - e.scale.superseded, p: e.scale.planned });
     const runs = st.dataset.runs.filter(r => r.batchId === e.batchId), versions = DOS.batchJudgeVersions(runs);
     if (versions.length > 1) add("note", "limJudges", { v: st.f.version || versions[0], n: versions.length });
+    const roots = st.files && st.files.batchRoots ? st.files.batchRoots.get(e.batchId) : null;
+    if (roots && roots.size > 1) add("warn", "limFolders", { n: roots.size, f: list([...roots].map(folderWord)) });
+    const away = awayEvidence(e.batchId);
+    if (away.n) add("warn", "limElsewhere", { n: away.n, f: list(away.folders.map(folderWord)) });
   }
   // Not knowing whether the records may stand as evidence is a limit to read before any figure, not a footnote.
   if (e.eligibility.value === "unknown") add("warn", "limEligUnknown");
   return out;
+}
+// The content review and gate outputs that name a batch but were read only from folders its own files are not in
+// (foreignFolders, app/02): listed as written, never counted as its evidence.
+function awayEvidence(batchId) {
+  const d = st.dataset, review = d.reviews ? d.reviews.get(batchId) : null;
+  const gates = (d.gates || []).filter(g => g.machineVerdicts && Object.prototype.hasOwnProperty.call(g.machineVerdicts, batchId));
+  const reviewAway = review ? foreignFolders(batchId, "review", review) : null;
+  const rows = gates.map(g => ({ g, away: foreignFolders(batchId, "gate", g) }));
+  const all = [reviewAway, ...rows.map(x => x.away)].filter(Boolean);
+  return { review, reviewAway, gates: rows, n: all.length, folders: [...new Set(all.flat())] };
 }
 const limitsList = items => (items.length ? el("ul", { class: "dos-limits" }, items.map(x => el("li", { class: "lim-" + x.level, text: x.text }))) : null);
 function renderFoot(e) {
@@ -370,12 +390,15 @@ function protocolPlate(e, vs) {
 // run is named as not run, never as passed.
 function reliabilityPlate(e, vs) {
   const sec = plate("reliability", t("drTitle"), t("drAbout"));
-  const d = st.dataset, ev = vs.filter(v => !M.NOT_EVALUATION.includes(v.state) && v.state !== "other_version");
+  const ev = vs.filter(v => !M.NOT_EVALUATION.includes(v.state) && v.state !== "other_version");
   const ja = M.judgeAgreement(vs), sum = M.disagreementSummary(ev);
   const invalid = vs.reduce((n, v) => n + v.judgeErrors.length, 0);
   const warns = warningsLine(dossierWarnings(e)), link = DOS.calibrationLink(e);
-  const review = d.reviews ? d.reviews.get(e.batchId) : null;
-  const gates = (d.gates || []).filter(g => g.machineVerdicts && Object.prototype.hasOwnProperty.call(g.machineVerdicts, e.batchId));
+  // A review or gate output read only from another folder is named with its folder and never counted as done here.
+  const away = awayEvidence(e.batchId), review = away.review, list = xs => xs.map(folderWord).join(st.lang === "zh" ? "、" : ", ");
+  const gateWord = g => [g.kind, g.scope, g.verdict].filter(Boolean).join(" ");
+  const homeGates = away.gates.filter(x => !x.away), awayGates = away.gates.filter(x => x.away);
+  const gateLine = [...homeGates.map(x => gateWord(x.g)), ...awayGates.map(x => t("drElsewhere", { w: gateWord(x.g), f: list(x.away) }))].join(" · ");
   const a = DOS.premiumConclusion(vs, M).all;
   const pairs = ja.pairs.filter(p => p.runs);
   const rows = [
@@ -386,8 +409,9 @@ function reliabilityPlate(e, vs) {
     ["drCalib", link.state, link.state === "self" ? t("drCalibSelf")
       : [t("drCalibUnset"), link.notDependency.length ? t("drCalibNotThese", { l: link.notDependency.map(r => r.value).join(", ") }) : null].filter(Boolean).join(st.lang === "zh" ? "" : " ")],
     ["drProbe", e.relations.some(r => r.kind === "probe-set") ? "linked" : "not", e.relations.some(r => r.kind === "probe-set") ? t("drProbeSet", { v: e.relations.find(r => r.kind === "probe-set").value }) : t("drProbeNot")],
-    ["drReview", review ? "done" : "not", review ? t("drReviewLine", { s: code(review.status) }) : t("drReviewNot")],
-    ["drGate", gates.length ? "done" : "not", gates.length ? gates.map(g => [g.kind, g.scope, g.verdict].filter(Boolean).join(" ")).join(" · ") : t("drGateNot")],
+    ["drReview", review ? (away.reviewAway ? "elsewhere" : "done") : "not", review ? (away.reviewAway ? t("drElsewhere", { w: t("drReviewLine", { s: code(review.status) }), f: list(away.reviewAway) })
+      : t("drReviewLine", { s: code(review.status) })) : t("drReviewNot")],
+    ["drGate", homeGates.length ? "done" : awayGates.length ? "elsewhere" : "not", gateLine || t("drGateNot")],
     ["drCoverage", e.has.records ? "done" : "not", e.has.records ? t("drCoverageLine", { n: a.total, p: e.scale.planned ?? "—", s: a.scored, x: a.error + a.studentInvalid, sup: a.superseded }) : t("drNothing")],
     ["drWarnings", warns.state, warns.text],
   ];
@@ -432,14 +456,18 @@ function exportPlate(e) {
   if (!e.has.records && !e.has.batchFile) { sec.append(el("p", { class: "empty-note", text: t("dxNothing") })); return sec; }
   const c = M.calibrationOf(d, id);
   const recs = d.runs.filter(r => r.batchId === id), sup = d.supersededBy || {};
-  const yes = ok => el("td", { class: "dt-status " + (ok ? "muted" : "faint"), text: ok ? t("dxIn") : t("dxNotLoaded") });
+  const yes = ok => el("td", { class: "dt-status " + (ok === "away" ? "dx-away" : ok ? "muted" : "faint"), text: ok === "away" ? t("dxInAway") : ok ? t("dxIn") : t("dxNotLoaded") });
+  // A review or gate output read only from another folder goes in the pack as written, marked as not this batch's evidence.
+  const away = awayEvidence(id), list = xs => xs.map(folderWord).join(st.lang === "zh" ? "、" : ", ");
+  const awayGates = away.gates.filter(x => x.away), gatesAway = [...new Set(awayGates.flatMap(x => x.away))];
   const rows = [
     ["dxRecords", true, t("dxRecordsN", { n: recs.length, s: recs.filter(r => sup[r.runId]).length })],
     ["dxBatch", e.has.batchFile, null],
     ["dxReport", d.reports.has(id), null],
     ["dxExpect", !!c.expectations, null],
-    ["dxReview", !!(d.reviews && d.reviews.get(id)), null],
-    ["dxGates", c.final.outputs.length > 0, c.final.outputs.length ? String(c.final.outputs.length) : null],
+    ["dxReview", away.review ? (away.reviewAway ? "away" : true) : false, away.reviewAway ? t("dxAwayNote", { f: list(away.reviewAway) }) : null],
+    ["dxGates", c.final.outputs.length ? (awayGates.length === c.final.outputs.length ? "away" : true) : false,
+      c.final.outputs.length ? String(c.final.outputs.length) + (awayGates.length ? " · " + t("dxGatesAway", { n: awayGates.length, f: list(gatesAway) }) : "") : null],
     ["dxProbes", !!c.probeSet, c.probes ? null : t("dxNotProbe")],
     ["dxIndex", st.source.kind !== "sample" ? !!(st.files && st.files.indexes && st.files.indexes.size) : true, null],
     ["dxTables", true, t("dxTablesWhat")],

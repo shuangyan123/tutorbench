@@ -1,8 +1,8 @@
-// Observatory, part 18 of 18: Buttons, folder picking, drag and drop, and the first render. Loaded last.
-// index.html loads app/00 to app/18 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 19 of 19: Buttons, folder picking, drag and drop, and the first render. Loaded last.
+// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, M, VIEWS, WB_TOKEN, applyHash, closeDrawer, entriesToFiles, initialHash, loadFiles, loadSample, openRun, openRunId,
+/* global $, DEMO, M, VIEWS, WB_TOKEN, applyHash, closeDrawer, entriesToFiles, initialHash, loadFiles, loadSample, neApplyHash, openRun, openRunId,
   otherLanguagePath, render, resetNav, scopeReset, st, syncHash, tip, workbenchConnect */
 
 // ---------- wiring ----------
@@ -36,8 +36,9 @@ $("scrim").addEventListener("click", closeDrawer);
 window.addEventListener("hashchange", () => {
   if (!st.dataset) {
     st.pendingHash = initialHash();
-    const v = M.decodeViewState(location.hash).view;
+    const { view: v, params } = M.decodeViewState(location.hash);
     if (VIEWS.includes(v)) st.view = v;
+    if (v === "new") neApplyHash(params);
     render();
     return;
   }

@@ -1,9 +1,9 @@
-// Observatory, part 13 of 18: The import summary. After a folder is opened, one line says how many files the browser
+// Observatory, part 13 of 19: The import summary. After a folder is opened, one line says how many files the browser
 // handed over and what became of them: read, not applicable, invalid, duplicate or in conflict, each file in exactly one
 // class (locate.js). Details list the files read per evaluation system (never added across systems), the reasons the
 // others were not read, and every file by name. It opens by itself when nothing was read, or a file was invalid or in
 // conflict. The sample has no files, so it has no summary.
-// index.html loads app/00 to app/18 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 "use strict";
 /* global $, clear, el, st, t */
 /* exported intakeWhy, renderIntake */
