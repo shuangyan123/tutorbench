@@ -3,6 +3,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { batchSpec, budgetChanged, budgetStop, checkBindings, jobs, nextJob } from "./batch.js";
 import { hash } from "./cards.js";
 import { currentCommit, parsePremium, readInputs, selectCards, type Options } from "./inputs.js";
+import { configHash } from "./materials.js";
 import { isPremiumPlan, type PremiumPlan } from "./plan-contract.js";
 import { estimate } from "./plan-cost.js";
 import { exists, inspectLedger } from "./plan-ledger.js";
@@ -27,10 +28,10 @@ export function powershell(argv: string[]) {
   }).join(" ");
 }
 
-function parsePlan(args: string[]) {
+function parsePlan(args: string[], confirming = false) {
   const { values, tokens } = parsePremium(args, true);
   const target = choices("run","calibrate")(values.target, "plan.target");
-  if (!values.output || !values.out) invalid("plan.paths");
+  if ((!confirming && !values.output) || !values.out) invalid("plan.paths");
   const argv = ["node", "dist/src/cli/premium.js", target];
   const seen = new Set<string>();
   let unsupported = false;
@@ -50,7 +51,9 @@ function parsePlan(args: string[]) {
   return { values, target, argv, unsupported };
 }
 
-function createPlan({ target, argv, values, unsupported }: ReturnType<typeof parsePlan>): PremiumPlan {
+function createPlan({ target, argv, values, unsupported }: ReturnType<typeof parsePlan>) {
+  let inputs: ReturnType<typeof readInputs> | undefined;
+  let inflight: string | null = null;
   const live = !!values["live-student"];
   const p: PremiumPlan = {
     schema: "tutorbench.premium-plan", schemaVersion: 1, generatedBy: { command: "premium plan", gitCommit: null },
@@ -72,13 +75,14 @@ function createPlan({ target, argv, values, unsupported }: ReturnType<typeof par
     stage = "config";
     p.generatedBy.gitCommit = currentCommit();
     const text = readFileSync(values.config, "utf8");
-    p.configSha256 = hash(text.replace(/\r\n/g, "\n"));
+    p.configSha256 = configHash(text);
     const c = configSchema(JSON.parse(text), "config");
     safeJson(c);
     stage = "materials";
     const assets = selectCards(values);
     if (live) unchecked("live_credentials_and_dispatch");
-    const { execution: e, tape, studentTape } = readInputs(target, values, c, assets, () => p.generatedBy.gitCommit!, true);
+    inputs = readInputs(target, values, c, assets, () => p.generatedBy.gitCommit!, true);
+    const { execution: e, tape, studentTape } = inputs;
     if (target === "run" && values.probes !== undefined) invalid("plan.unused_probes");
     const prior = e.series?.phase === "G3" || e.series?.phase === "G4";
     if ((values.checker || values.calibration) && !e.series && !(live && values.phase)) invalid("plan.unused_checker");
@@ -103,6 +107,7 @@ function createPlan({ target, argv, values, unsupported }: ReturnType<typeof par
     let snapshot: ReturnType<typeof inspectLedger> | undefined;
     try {
       snapshot = inspectLedger(root, e);
+      inflight = snapshot.inflight;
       p.ledger = snapshot.ledger;
       p.budget.spentUsd = p.ledger.spentUsd;
       p.budget.sharedSpentUsd = p.ledger.sharedSpentUsd;
@@ -172,7 +177,32 @@ function createPlan({ target, argv, values, unsupported }: ReturnType<typeof par
     for (const j of p.jobs) j.effectiveRunId = null;
     if (p.budget.withinBudget === true) p.budget.withinBudget = null;
   }
-  return p;
+  return { plan: p, inputs, inflight };
+}
+
+// 助手私有摘要覆盖 v1 未公开的材料。外部 checker 和前序评审无法在这里确认。
+function confirmation({ plan, inputs, inflight }: ReturnType<typeof createPlan>) {
+  if (!inputs || plan.status === "blocked" || plan.mode !== "offline_replay" || plan.ledger.status === "unavailable" ||
+      plan.command.executionRequiresAuthorization || plan.unchecked.some(row => row.code === "external_checker")) return null;
+  const { execution, judgeHash, expectations } = inputs;
+  return hash(JSON.stringify([plan, execution, judgeHash, expectations, inflight]));
+}
+
+export function confirmedReplay(target: string, args: string[], expected: string) {
+  const parsed = parsePlan(["--target", target, ...args], true);
+  const prepared = createPlan(parsed);
+  const { plan, inputs, inflight } = prepared;
+  if (!inputs || !isPremiumPlan(plan) || confirmation(prepared) !== expected) invalid("workbench.plan_changed");
+  const root = resolve(parsed.values.out!);
+  // BEGIN IMMEDIATE 后再次读取，覆盖重算计划到取得写锁之间的并发提交。
+  const checkLedger = () => {
+    const current = inspectLedger(root, inputs.execution);
+    const same = plan.ledger.status === "absent"
+      ? !current.bindings.size && !current.batches.length && !current.records.size
+      : current.ledger.snapshotIdentity === plan.ledger.snapshotIdentity;
+    if (!same || current.inflight !== inflight) invalid("workbench.plan_changed");
+  };
+  return { ...inputs, checkLedger };
 }
 
 function outputPath(v: Options) {
@@ -199,7 +229,8 @@ function outputPath(v: Options) {
 export function planCommand(args: string[]) {
   const parsed = parsePlan(args);
   const path = outputPath(parsed.values);
-  const plan = createPlan(parsed);
+  const prepared = createPlan(parsed);
+  const { plan } = prepared;
   if (!isPremiumPlan(plan)) invalid("plan.contract");
   const bytes = JSON.stringify(plan, null, 2) + "\n";
   // 固定字段名含 Authorization。仅检查动态值，避免放宽现有记录的敏感信息保护。
@@ -210,5 +241,6 @@ export function planCommand(args: string[]) {
     publish(path, bytes);
   }
   if (plan.blockers.length) process.exitCode = 1;
-  return { status: plan.status, counts: plan.counts, blockers: plan.blockers };
+  return { status: plan.status, counts: plan.counts, blockers: plan.blockers,
+    ...(process.env.TUTORBENCH_WORKBENCH_PLAN === "1" ? { confirmation: confirmation(prepared) } : {}) };
 }

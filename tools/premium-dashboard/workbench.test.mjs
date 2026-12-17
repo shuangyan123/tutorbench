@@ -297,7 +297,7 @@ function fakeCheckout() {
   writeFileSync(join(root, "m/config.json"), JSON.stringify(S.config.value));
   writeFileSync(join(root, "m/tape.json"), "{}");
   const plan = planOf("2-after-stop");
-  plan.command.argv[plan.command.argv.indexOf("--out") + 1] = "runs/o";
+  plan.command.argv = [...W.CLI, "run", "--config", "m/config.json", "--cards", "m/cards", "--tape", "m/tape.json", "--out", "runs/o"];
   plan.command.powershell = W.psLine(plan.command.argv);
   writeFileSync(join(root, "plan.fixture.json"), JSON.stringify(plan));
   const hybrid = planOf("2-after-stop");
@@ -305,6 +305,8 @@ function fakeCheckout() {
   hybrid.command = { ...hybrid.command, argv: ["node", "dist/src/cli/premium.js", "calibrate", "--live-student"], powershell: null, executionRequiresAuthorization: true };
   writeFileSync(join(root, "hybrid.fixture.json"), JSON.stringify(hybrid));
   writeFileSync(join(root, "stream.fixture.jsonl"), stream() + '{"torn":');
+  writeFileSync(join(root, "dist/src/premium/materials.js"),
+    "export * from " + JSON.stringify(pathToFileURL(join(repo, "dist/src/premium/materials.js")).href));
   writeFileSync(join(root, "dist/src/premium/plan-contract.js"), "export const isPremiumPlan = p => !!p && p.schema === 'tutorbench.premium-plan';\n");
   writeFileSync(join(root, "dist/src/cli/premium.js"), `
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -314,7 +316,7 @@ const opt = k => { const i = a.indexOf("--" + k); return i >= 0 ? a[i + 1] : und
 writeFileSync(join(process.cwd(), "env." + cmd + ".json"), JSON.stringify(Object.keys(process.env)));
 if (cmd === "plan") {
   writeFileSync(opt("output"), readFileSync(opt("config").includes("hybrid") ? "hybrid.fixture.json" : "plan.fixture.json"));
-  console.log(JSON.stringify({ status: "partial" }));
+  console.log(JSON.stringify({ status: "partial", confirmation: "sha256:" + "a".repeat(64) }));
 } else if (cmd === "run") {
   const out = opt("out");
   mkdirSync(join(out, "progress"), { recursive: true });
@@ -396,7 +398,14 @@ test("the helper plans through Core, starts offline replays only, never passes a
     assert.equal((await call("POST", "/api/run", { planId: hybrid.v.planId })).status, 409);
     assert.equal((await call("POST", "/api/run", { planId: "p999" })).status, 404);
     // An offline replay: started under the network guard, its output read back up to the last whole line.
-    const started = await call("POST", "/api/run", { planId: plan.v.planId });
+    assert.equal((await call("POST", "/api/run", { planId: plan.v.planId })).status, 404);
+    const latest = await call("POST", "/api/plan", opts("m/config.json"));
+    assert.equal(latest.v.canRun, true);
+    assert.equal("confirmation" in latest.v.result, false);
+    const launch = () => call("POST", "/api/run", { planId: latest.v.planId });
+    const attempts = await Promise.all([launch(), launch()]);
+    assert.deepEqual(attempts.map(r => r.status).sort(), [200, 404]);
+    const started = attempts.find(r => r.status === 200);
     assert.equal(started.status, 200);
     assert.ok(started.v.argv.includes("--workbench"));
     let state = started.v;
@@ -423,4 +432,28 @@ test("the helper plans through Core, starts offline replays only, never passes a
     assert.equal((await call("POST", "/api/write-config", { config: cfg })).v.path, w1.v.path);
     assert.equal((await call("POST", "/api/write-config", { config: { nope: 1 } })).status, 400);
   } finally { delete process.env.WORKBENCH_TEST_API_KEY; await wb.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
+test("missing, rejecting or removed Core validators cannot start a replay", async t => {
+  const { createWorkbench } = await import("./workbench-server.mjs");
+  for (const mode of ["missing", "rejecting", "removed", "replaced"]) {
+    const root = fakeCheckout();
+    const validator = join(root, "dist/src/premium/plan-contract.js");
+    const wb = createWorkbench({ root });
+    t.after(async () => { await wb.close(); rmSync(root, { recursive: true, force: true }); });
+    const port = Number(new URL(await wb.listen()).port);
+    const headers = { "x-observatory-token": wb.token, "content-type": "application/json", host: "127.0.0.1:" + port };
+    const post = (path, body) => raw(port, path, { method: "POST", headers, body: JSON.stringify(body) });
+    if (mode === "missing") rmSync(validator);
+    if (mode === "rejecting") writeFileSync(validator, "export const isPremiumPlan = () => false;");
+    const plan = JSON.parse((await post("/api/plan", { target: "run", options: [["config", "m/config.json"],
+      ["cards", "m/cards"], ["tape", "m/tape.json"], ["out", "runs/o"]] })).text);
+    const accepted = mode === "removed" || mode === "replaced";
+    assert.equal(plan.canRun, accepted);
+    if (mode === "removed") rmSync(validator);
+    else if (mode === "replaced") writeFileSync(validator, "export const isPremiumPlan = () => false;");
+    else assert.equal(plan.planId, null);
+    assert.equal((await post("/api/run", { planId: plan.planId })).status, accepted ? 409 : 404);
+    assert.equal(existsSync(join(root, "env.run.json")), false);
+  }
 });

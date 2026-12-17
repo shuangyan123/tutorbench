@@ -96,14 +96,19 @@ export function createWorkbench({ root, port = 0, log = () => {} }) {
   const cli = join(root, "dist", "src", "cli", "premium.js");
   const guard = join(root, "scripts", "test-network-guard.mjs");
   const scratch = mkdtempSync(join(tmpdir(), "tutorbench-observatory-"));
-  const plans = new Map();
+  let current = null;
   const planning = new Set();
   let planCount = 0, child = null, server = null, origin = null, closing = null;
 
   const contract = async name => {
     const p = join(root, "dist", "src", "premium", name);
     if (!existsSync(p)) return null;
-    try { return await import(pathToFileURL(p).href); } catch { return null; }
+    try {
+      // 构建产物被替换时不能复用 Node 已缓存的旧验证器。
+      const url = pathToFileURL(p);
+      url.searchParams.set("sha", createHash("sha256").update(readFileSync(p)).digest("hex"));
+      return await import(url.href);
+    } catch { return null; }
   };
   const capped = s => (s.length > MAX_OUTPUT ? s.slice(-MAX_OUTPUT) : s);
   // Node prints an experimental notice for node:sqlite on every run; it is noise in a status line.
@@ -112,7 +117,7 @@ export function createWorkbench({ root, port = 0, log = () => {} }) {
 
   function runCli(args, { timeout } = {}) {
     return new Promise(done => {
-      const p = spawn(process.execPath, [cli, ...args], { cwd: root, env: childEnv(), windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+      const p = spawn(process.execPath, [cli, ...args], { cwd: root, env: { ...childEnv(), TUTORBENCH_WORKBENCH_PLAN: "1" }, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
       planning.add(p);
       p.on("close", () => planning.delete(p));
       let out = "", err = "";
@@ -122,6 +127,16 @@ export function createWorkbench({ root, port = 0, log = () => {} }) {
       p.on("error", e => { if (timer) clearTimeout(timer); done({ code: null, out, err: err + String(e.message) }); });
       p.on("close", code => { if (timer) clearTimeout(timer); done({ code, out, err }); });
     });
+  }
+
+  function readConfig(core, path) {
+    const p = inside(root, path);
+    if (!p || !/\.json$/iu.test(p) || !lstatSync(p).isFile() || statSync(p).size > MAX_BODY) throw new Error("config_path");
+    const text = readFileSync(p, "utf8");
+    const value = JSON.parse(text);
+    try { core.validateConfig(value); } catch { throw new Error("config_invalid"); }
+    return { path: slash(relative(root, p)), value, config: W.readConfig(value),
+      configSha256: core.configHash(text) };
   }
 
   // ---------- API ----------
@@ -155,16 +170,37 @@ export function createWorkbench({ root, port = 0, log = () => {} }) {
       for (const k of Object.keys(found)) found[k] = found[k].sort().slice(0, 200);
       return found;
     },
+    async "POST /api/materials"(body) {
+      const { configs = [], cards = [] } = body;
+      if (Array.isArray(body) || ![configs, cards].every(a => Array.isArray(a) && a.length <= 200 &&
+          a.every(path => typeof path === "string" && path.length <= 1000 && inside(root, path))))
+        return [400, { error: "material_paths" }];
+      const core = await contract("materials.js");
+      if (!core) return [409, { error: "materials_missing" }];
+      const inspect = (paths, read) => paths.map(path => {
+        try { return { path, valid: true, ...read(path) }; }
+        catch { return { path, valid: false }; }
+      });
+      return { compatibility: "plan_required", qualification: "unassessed",
+        configs: inspect(configs, path => {
+          const { configSha256, config } = readConfig(core, path);
+          return { configSha256, config };
+        }),
+        cards: inspect(cards, path => ({ cards: core.cardInventory(inside(root, path)) })) };
+    },
     async "POST /api/read-config"(body) {
-      const p = inside(root, body.path);
-      if (!p || !/\.json$/iu.test(p) || !existsSync(p) || !lstatSync(p).isFile() || statSync(p).size > MAX_BODY) return [400, { error: "config_path" }];
-      let value;
-      try { value = JSON.parse(readFileSync(p, "utf8").replace(/^\uFEFF/u, "")); } catch { return [400, { error: "config_json" }]; }
-      return { path: slash(relative(root, p)), value, config: W.readConfig(value) };
+      const core = await contract("materials.js");
+      if (!core) return [409, { error: "materials_missing" }];
+      try { return readConfig(core, body.path); }
+      catch (e) { return [400, { error: e instanceof SyntaxError ? "config_json" : e.message === "config_invalid" ? "config_invalid" : "config_path" }]; }
     },
     // An edited config, written once under a name made of its batch id and content hash, never over another file.
     async "POST /api/write-config"(body) {
-      if (!body.config || typeof body.config !== "object" || Array.isArray(body.config) || !W.readConfig(body.config)) return [400, { error: "config_shape" }];
+      current = null;
+      planCount++;
+      const core = await contract("materials.js");
+      if (!core) return [409, { error: "materials_missing" }];
+      try { core.validateConfig(body.config); } catch { return [400, { error: "config_shape" }]; }
       const text = JSON.stringify(body.config, null, 2) + "\n";
       if (Buffer.byteLength(text) > MAX_BODY) return [400, { error: "config_size" }];
       const name = (/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}$/u.test(body.config.batchId) ? body.config.batchId : "config") + "-" +
@@ -178,6 +214,8 @@ export function createWorkbench({ root, port = 0, log = () => {} }) {
     },
     // `premium plan`, exactly as a person would type it, into a private file; then Core's own contract check.
     async "POST /api/plan"(body) {
+      current = null;
+      const generation = ++planCount;
       if (!existsSync(cli)) return [409, { error: "cli_missing" }];
       if (!["run", "calibrate"].includes(body.target) || !Array.isArray(body.options)) return [400, { error: "plan_arguments" }];
       const paths = ["config", "cards", "judge-prompts", "tape", "student-tape", "expectations", "probes", "checker", "calibration", "report", "review", "out"];
@@ -185,12 +223,13 @@ export function createWorkbench({ root, port = 0, log = () => {} }) {
       for (const pair of body.options) {
         if (!Array.isArray(pair) || pair.length !== 2 || !W.PLAN_OPTIONS.includes(pair[0])) return [400, { error: "plan_option", detail: String(pair && pair[0]) }];
         const [k, v] = pair;
+        if (v === true && k !== "live-student") return [400, { error: "plan_option" }];
         if (v === true || v === false || v === null || v === "") { if (v === true) options.push([k, true]); continue; }
-        if (typeof v !== "string" || v.length > 1000) return [400, { error: "plan_option", detail: k }];
+        if (typeof v !== "string" || k === "live-student" || v.startsWith("-") || v.length > 1000) return [400, { error: "plan_option", detail: k }];
         if (paths.includes(k) && !inside(root, v)) return [400, { error: "plan_path", detail: k }];
         options.push([k, v]);
       }
-      const output = join(scratch, "plan-" + (++planCount) + ".json");
+      const output = join(scratch, "plan-" + generation + ".json");
       const argv = W.planArgv(body.target, options, output);
       const r = await runCli(argv.slice(2), { timeout: PLAN_TIMEOUT_MS });
       let plan = null, coreVerified = null;
@@ -199,24 +238,42 @@ export function createWorkbench({ root, port = 0, log = () => {} }) {
         rmSync(output, { force: true });
       }
       const pc = await contract("plan-contract.js");
-      if (plan && pc) coreVerified = pc.isPremiumPlan(plan);
+      if (plan && pc) coreVerified = pc.isPremiumPlan?.(plan) === true;
       const read = plan ? W.readPlan(plan, "plan") : null;
-      const planId = plan && coreVerified !== false && read && read.plan ? "p" + planCount : null;
-      if (planId) plans.set(planId, { plan, options, target: body.target });
-      return { exitCode: r.code, result: lastJson(r.out), stderr: quiet(r.err), plan, coreVerified, readError: read && read.error ? read.error : null, planId,
+      const result = lastJson(r.out);
+      const confirmation = result?.confirmation;
+      if (result) delete result.confirmation;
+      const planId = generation === planCount && coreVerified && read?.plan ? randomBytes(24).toString("hex") : null;
+      const expected = [...W.CLI, body.target, ...argv.slice(5, -2)];
+      if (!options.some(([key]) => key === "out")) expected.push("--out", "runs/premium");
+      const canRun = !!planId && r.code === 0 && W.runCommand(plan).runnable &&
+        JSON.stringify(expected) === JSON.stringify(plan.command.argv) &&
+        typeof confirmation === "string" && /^sha256:[a-f0-9]{64}$/u.test(confirmation);
+      if (planId) current = { planId, plan, form: body, confirmation, canRun, paths, generation };
+      return { exitCode: r.code, result, stderr: quiet(r.err), plan, coreVerified, readError: read?.error ?? null, planId, canRun,
         planArgv: argv.slice(0, -2) };
     },
-    // An offline replay run of a plan made here: the plan's own argv plus --workbench, under the network guard.
     async "POST /api/run"(body) {
-      const entry = plans.get(body.planId);
-      if (!entry) return [404, { error: "plan_unknown" }];
+      const entry = current;
+      if (!entry || entry.planId !== body.planId) return [404, { error: "plan_unknown" }];
       if (child && child.exitCode === undefined) return [409, { error: "run_busy" }];
+      // 在第一个 await 前消费，两个并发请求不能共享确认。
+      current = null;
+      if (Object.keys(body).some(k => !["planId", "target", "options"].includes(k)) ||
+          (("target" in body || "options" in body) && (body.target !== entry.form.target ||
+            JSON.stringify(body.options) !== JSON.stringify(entry.form.options)))) return [409, { error: "plan_changed" }];
       const cmd = W.runCommand(entry.plan);
-      if (!cmd.runnable || cmd.argv.some(a => a === "--live" || a === "--live-student")) return [409, { error: "run_not_offline" }];
+      if (!entry.canRun || !cmd.runnable || cmd.argv.some(a => a === "--live" || a === "--live-student"))
+        return [409, { error: "run_not_offline" }];
+      const pc = await contract("plan-contract.js");
+      if (!pc || pc.isPremiumPlan?.(entry.plan) !== true) return [409, { error: "plan_unverified" }];
+      if (entry.generation !== planCount || (child && child.exitCode === undefined)) return [409, { error: "run_busy" }];
+      if (entry.form.options.some(([k, v]) => v && entry.paths.includes(k) && !inside(root, v)))
+        return [409, { error: "plan_path" }];
       if (!existsSync(guard)) return [409, { error: "guard_missing" }];
       const out = (() => { const i = cmd.argv.indexOf("--out"); return i >= 0 ? cmd.argv[i + 1] : "runs/premium"; })();
       if (!inside(root, out)) return [400, { error: "run_out" }];
-      const args = ["--import=" + pathToFileURL(guard).href, ...cmd.argv.slice(1)];
+      const args = ["--import=" + pathToFileURL(guard).href, ...cmd.argv.slice(1, 3), "--workbench-confirmation", entry.confirmation, ...cmd.argv.slice(3)];
       const p = spawn(process.execPath, args, { cwd: root, env: childEnv(), windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
       child = { p, pid: p.pid, startedAt: new Date().toISOString(), endedAt: null, exitCode: undefined, signal: null, out: "", err: "",
         batchId: entry.plan.batchId, outDir: out, planId: body.planId, argv: cmd.argv };

@@ -10,15 +10,22 @@ import { checkCalibration, checkCalibrationV3, finalCalibration, validateCalibra
 import { parseCard } from "../premium/cards.js";
 import { hybridProvider, liveStudent } from "../premium/calibration.js";
 import { reconcile, rejudge, runBatch, runWorkbench, type Execution } from "../premium/batch.js";
-import { planCommand } from "../premium/planning.js";
+import { confirmedReplay, planCommand } from "../premium/planning.js";
 import { configSchema } from "../premium/provider.js";
 import { replayProvider } from "../premium/replay.js";
 import { publish, safeJson, Store } from "../premium/store.js";
 import { choices, id, invalid } from "../premium/schema.js";
 
 function main() {
-  const [command, ...args] = process.argv.slice(2);
-  if (command === "plan") return planCommand(args);
+  const [command, ...raw] = process.argv.slice(2);
+  if (command === "plan") return planCommand(raw);
+  // 仅助手追加此参数。旧版 CLI 遇到未知参数会拒绝，不能静默退回普通运行。
+  const bound = raw[0] === "--workbench-confirmation";
+  const expected = bound ? raw[1] : undefined;
+  const args = bound ? raw.slice(2) : raw;
+  if (bound && (!expected || !["run", "calibrate"].includes(command!) || args.at(-1) !== "--workbench"))
+    invalid("workbench.arguments");
+  const confirmed = expected ? confirmedReplay(command!, args.slice(0, -1), expected) : undefined;
   const { values } = parsePremium(args);
   if (values.workbench && (values.live || (command !== "run" && command !== "calibrate")))
     invalid("workbench.command");
@@ -80,7 +87,7 @@ function main() {
     try { return { records: store.export() }; } finally { store.close(); }
   }
   if (!values.cards) throw new Error("--cards is required");
-  const assets = selectCards(values);
+  const assets = confirmed?.execution.assets ?? selectCards(values);
   if (command === "check-cards") return assets.map(a => ({ id: a.card.id, version: a.card.version, contentHash: a.contentHash }));
   if (pilot) {
     const rubric = values["judge-prompts"], evidence = values["p1-evidence"];
@@ -116,8 +123,7 @@ function main() {
     } finally { store.close(); }
   }
   if (!values.config || !values.tape || !["run", "calibrate", "rejudge"].includes(command ?? "")) throw new Error("Expected run/rejudge with --config and --tape");
-  const config = loadConfig(values.config);
-  const { execution: inputs, tape, studentTape } = readInputs(command!, values, config, assets);
+  const { execution: inputs, tape, studentTape } = confirmed ?? readInputs(command!, values, loadConfig(values.config), assets);
   const live = values["live-student"];
   const execution: Execution = { ...inputs,
     provider: job => live ? hybridProvider(tape, job, liveStudent) : studentTape ? hybridProvider(tape, job, replayProvider(studentTape, job)) : replayProvider(tape, job),
@@ -126,7 +132,7 @@ function main() {
   try {
     if (command === "rejudge") return { scoringId: rejudge(store, execution, id(values["run-id"], "run-id")) };
     if (values.workbench) {
-      const { batch, operatorStopped } = runWorkbench(store, execution);
+      const { batch, operatorStopped } = runWorkbench(store, execution, confirmed?.checkLedger);
       if (live && !operatorStopped && batch.status !== "complete") process.exitCode = 1;
       return { batchId: batch.batchId, status: batch.status ?? "running", runs: batch.runs, spentUsd: batch.spentUsd,
         stopReason: operatorStopped ? "operator_stop" : batch.status === "complete" ? null : batch.status };
