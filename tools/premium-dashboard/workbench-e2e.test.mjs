@@ -314,3 +314,68 @@ test("confirmation binds offline materials, ledger and current form", async t =>
     });
   }
 });
+
+test("spec import through Helper, bound plan, single use and offline progress", async t => {
+  const wb = createWorkbench({ root: repo });
+  const { call, ok } = helperRequests(wb, Number(new URL(await wb.listen()).port));
+  t.after(() => wb.close());
+  const base = join(repo, "runs/workbench/profiles");
+  mkdirSync(base, { recursive: true });
+  const dir = mkdtempSync(join(base, "spec-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  cpSync(join(repo, "examples/premium"), dir, { recursive: true });
+  const spec = JSON.parse(readFileSync(join(dir, "evaluation-spec.v0.1.json"), "utf8"));
+  spec.batchId = spec.materials.profile = dir.split(/[\\/]/u).pop();
+  spec.question = "合成离线测试";
+  const body = { source: JSON.stringify(spec) };
+  const compile = () => ok("POST", "/api/compile-spec", body);
+  assert.equal((await call("POST", "/api/compile-spec", { ...body, authorize: true })).status, 400);
+  const checked = await ok("POST", "/api/check-spec", body);
+  assert.equal(checked.valid, true);
+  assert.equal(checked.planId, undefined);
+  const compiled = await compile();
+  assert.equal(compiled.planId, undefined);
+  const a = compiled.artifact;
+  assert.match(a.configPath, /^runs\/workbench\/specs\/[0-9a-f]{64}\/config\.json$/u);
+  t.after(() => rmSync(dirname(join(repo, a.configPath)), { recursive: true, force: true }));
+  const out = "runs/" + spec.batchId;
+  t.after(() => rmSync(join(repo, out), { recursive: true, force: true }));
+  const form = { target: a.target, options: [...a.options, ["out", out]] };
+  const plan = () => ok("POST", "/api/plan", form);
+  const first = await plan();
+  assert.equal(first.canRun, true, JSON.stringify(first));
+  assert.equal(first.plan.configSha256, a.configSha256);
+  assert.deepEqual(await compile(), compiled);
+  assert.equal((await call("POST", "/api/run", { planId: first.planId, ...form })).status, 404);
+  const wider = { ...form, options: form.options.filter(([k]) => k !== "card-id") };
+  assert.equal((await ok("POST", "/api/plan", wider)).canRun, false);
+  for (const path of [join(repo, a.sourcePath), join(repo, a.provenancePath), join(dir, "tape.json")]) {
+    const bytes = readFileSync(path, "utf8");
+    writeFileSync(path, bytes + " ");
+    assert.equal((await plan()).canRun, false, path);
+    writeFileSync(path, bytes);
+  }
+  const beforeDrift = await plan();
+  const provenance = join(repo, a.provenancePath);
+  const original = readFileSync(provenance, "utf8");
+  writeFileSync(provenance, original + " ");
+  let refused = await ok("POST", "/api/run", { ...form, planId: beforeDrift.planId });
+  for (let n = 0; refused.state === "running" && n < 200; n++) { await sleep(50); refused = await ok("GET", "/api/run"); }
+  assert.equal(refused.exitCode, 1);
+  assert.match(refused.stderr, /workbench.plan_changed/u);
+  assert.equal(existsSync(join(repo, out, "progress")), false);
+  writeFileSync(provenance, original);
+  const confirmed = await plan();
+  assert.equal(confirmed.canRun, true);
+  assert.deepEqual(await ok("POST", "/api/check-spec", body), checked);
+  const launch = { ...form, planId: confirmed.planId };
+  let run = await ok("POST", "/api/run", launch);
+  assert.equal((await call("POST", "/api/run", launch)).status, 404);
+  for (let n = 0; run.state === "running" && n < 200; n++) { await sleep(50); run = await ok("GET", "/api/run"); }
+  assert.equal(run.exitCode, 0, run.stderr);
+  const progress = await ok("GET", "/api/progress?out=" + out + "&batch=" + spec.batchId + "&from=0");
+  assert.ok(progress.text.includes('"schemaVersion":1'));
+  const record = JSON.parse(readFileSync(join(repo, out, "records", confirmed.plan.jobs[0].runId + ".json"), "utf8"));
+  assert.equal(record.batchId, spec.batchId);
+  assert.equal((await plan()).plan.counts.complete, 1);
+});

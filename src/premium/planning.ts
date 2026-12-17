@@ -2,6 +2,7 @@ import { lstatSync, readFileSync, realpathSync, statSync, writeFileSync } from "
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { batchSpec, budgetChanged, budgetStop, checkBindings, jobs, nextJob } from "./batch.js";
 import { hash } from "./cards.js";
+import { verifyCompiled } from "./evaluation-spec.js";
 import { currentCommit, parsePremium, readInputs, selectCards, type Options } from "./inputs.js";
 import { configHash } from "./materials.js";
 import { isPremiumPlan, type PremiumPlan } from "./plan-contract.js";
@@ -74,6 +75,7 @@ function createPlan({ target, argv, values, unsupported }: ReturnType<typeof par
     if (!values.config || !values.tape || !values.cards) invalid("plan.inputs");
     stage = "config";
     p.generatedBy.gitCommit = currentCommit();
+    verifyCompiled(values.config, argv);
     const text = readFileSync(values.config, "utf8");
     p.configSha256 = configHash(text);
     const c = configSchema(JSON.parse(text), "config");

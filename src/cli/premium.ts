@@ -15,9 +15,11 @@ import { configSchema } from "../premium/provider.js";
 import { replayProvider } from "../premium/replay.js";
 import { publish, safeJson, Store } from "../premium/store.js";
 import { choices, id, invalid } from "../premium/schema.js";
+import { specCommand } from "../premium/evaluation-spec.js";
 
 function main() {
   const [command, ...raw] = process.argv.slice(2);
+  if (command === "check-spec" || command === "compile-spec") return specCommand(raw, command === "compile-spec");
   if (command === "plan") return planCommand(raw);
   // 仅助手追加此参数。旧版 CLI 遇到未知参数会拒绝，不能静默退回普通运行。
   const bound = raw[0] === "--workbench-confirmation";
