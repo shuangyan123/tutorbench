@@ -563,27 +563,31 @@ function renderSettings() {
 // branch, dirty, latestCommit (public main's newest), status, checkedAt (the helper's last look at public main) and
 // runCommit (the commit the helper's running replay was planned at, null when none runs). The page only shows it.
 // It asks when Settings opens (at most once in ten minutes, and again once the helper reports another commit), on Check
-// for updates, and, while a replay runs, once when the helper's heartbeat reports another commit; never on a timer.
+// for updates, once for each new run the page sees, and, while a replay runs, once when the helper's heartbeat reports
+// another commit; never on a timer. runCommit is tied to one run (its plan, process and start): when that run ends its
+// commit is dropped, and another run's is asked for, never carried over.
 // A page opened as a file and the website's demo have no helper and never ask. Nothing is updated and no run is
 // stopped: for a newer version the page gives the commands to run by hand, and none for any other status.
 const VER_STATES = ["latest", "behind", "development", "different", "unknown"];
 const VER_FRESH_MS = 10 * 60 * 1000;
 const VER_STEPS = ["git pull --ff-only", "npm ci", "npm run build", "npm run observatory"];
 // commit: the commit the helper reported when the page asked; wait: how long the page waits for an answer;
-// diff: whether the page bar shows the running replay's version difference.
-const VER = { busy: false, result: null, error: null, at: 0, commit: null, wait: 30000, diff: false };
+// diff: whether the page bar shows the running replay's version difference; runAsked: the run (verRunKey) the page
+// knew when it last asked; runFor: the run the answer's runCommit belongs to (null: none, or not provably this one).
+const VER = { busy: false, result: null, error: null, at: 0, commit: null, wait: 30000, diff: false, runAsked: null, runFor: null };
 const verAllowed = () => !!WB_TOKEN && !DEMO && location.protocol === "http:";
 const verSha = v => (typeof v === "string" && /^[0-9a-f]{40}$/iu.test(v) ? v.toLowerCase() : null);
 // The answer as the page uses it: a status it does not know is "unknown", a commit that is not a full hash is none.
 // "behind" stands only with both commits and a different newest: without them nothing proves a newer version, and
-// the page never says there is one (likewise "latest" only when the two are the same).
+// the page never says there is one. "latest" stands only with both commits and the same one: anything less is
+// "unknown", never "up to date".
 function verRead(r) {
   const o = r && typeof r === "object" ? r : {};
   const out = { status: VER_STATES.includes(o.status) ? o.status : "unknown", currentCommit: verSha(o.currentCommit), latestCommit: verSha(o.latestCommit),
     branch: typeof o.branch === "string" && o.branch ? o.branch : null, dirty: typeof o.dirty === "boolean" ? o.dirty : null, runCommit: verSha(o.runCommit),
     checkedAt: typeof o.checkedAt === "string" && !Number.isNaN(Date.parse(o.checkedAt)) ? o.checkedAt : null };
   const both = !!(out.currentCommit && out.latestCommit);
-  if ((out.status === "behind" && !(both && out.currentCommit !== out.latestCommit)) || (out.status === "latest" && both && out.currentCommit !== out.latestCommit)) out.status = "unknown";
+  if ((out.status === "behind" && !(both && out.currentCommit !== out.latestCommit)) || (out.status === "latest" && !(both && out.currentCommit === out.latestCommit))) out.status = "unknown";
   return out;
 }
 // The answer, while the helper still reports the commit it was asked about (a git pull with the page open makes it old).
@@ -594,36 +598,64 @@ const verWhen = at => {
   return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" })
     : d.toLocaleString(loc, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 };
-// Whether the helper runs a replay now: the workbench's own reading while it follows one, else the heartbeat's.
-function verRunning() {
-  const w = st.wb, hello = w && w.helper && w.helper.hello, r = w && w.polling ? w.run : hello && hello.run;
-  return !!(r && r.state === "running");
+// The helper's run as the page knows it: the workbench's own reading while it follows one, else the heartbeat's.
+function verRunState() {
+  const w = st.wb, hello = w && w.helper && w.helper.hello;
+  return w && w.polling ? w.run : hello && hello.run;
 }
-// The running replay's version difference: planned at one commit, the checkout now at another. Said, never acted on.
+// A running run's identity: its plan, process and start (null when nothing runs or the helper names none of them).
+// The helper starts each run as a new process from a new plan, so two runs never share it.
+function verRunKey(r) {
+  return r && r.state === "running" && (r.planId || r.pid || r.startedAt) ? JSON.stringify([r.planId || null, r.pid || null, r.startedAt || null]) : null;
+}
+const verRunning = () => { const r = verRunState(); return !!(r && r.state === "running"); };
+// The running replay's version difference: planned at one commit, the checkout now at another. Only for the run the
+// answer's runCommit belongs to, and only while that run is the one running. Said, never acted on.
 function verRunDiff() {
   const f = envFacts(), r = verNow(f.h);
-  return r && verRunning() && r.runCommit && r.currentCommit && r.runCommit !== r.currentCommit ? { run: r.runCommit, now: r.currentCommit } : null;
+  return r && VER.runFor && VER.runFor === verRunKey(verRunState()) && r.runCommit && r.currentCommit && r.runCommit !== r.currentCommit
+    ? { run: r.runCommit, now: r.currentCommit } : null;
 }
-// The page bar and Settings follow the difference (shown or gone); nothing is drawn when it did not change.
+// After each heartbeat and each tick of a followed run. A run whose runCommit the page holds is over (or another runs
+// in its place): its commit is dropped, from the page bar, Settings and the diagnostics. A run the page has not asked
+// about yet: asked once, when first seen. Then the page bar and Settings follow the difference (shown or gone);
+// nothing is drawn when nothing changed.
 function verSync() {
+  const key = verRunKey(verRunState()), f = envFacts();
+  let dropped = false;
+  if (VER.runFor && VER.runFor !== key) {
+    VER.runFor = null;
+    if (VER.result && VER.result.runCommit) { VER.result = { ...VER.result, runCommit: null }; dropped = true; }
+  }
+  if (key && key !== VER.runAsked && !VER.busy && verAllowed() && f.h && !f.error) { verCheck(); return; }
   const on = !!verRunDiff();
-  if (on === VER.diff) return;
+  if (on === VER.diff && !dropped) return;
   VER.diff = on;
   renderStatus();
   if (!$("settings").hidden) renderSettings();
 }
 async function verCheck() {
   if (!verAllowed() || VER.busy) return;
-  const f = envFacts();
+  const f = envFacts(), run = verRunKey(verRunState());
   VER.busy = true;
   VER.commit = f.h ? f.h.commit || null : null;
+  VER.runAsked = run;
   verShow(false);
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), VER.wait);
-  let result, error = null;
-  try { result = verRead(await wbApi("GET", "/api/version", null, stop.signal)); }
-  catch (e) { result = verRead(null); error = stop.signal.aborted ? "timeout" : e.code || "helper_unreachable"; }
+  let result, error = null, runFor = null;
+  try {
+    result = verRead(await wbApi("GET", "/api/version", null, stop.signal));
+    // runCommit is the run the helper had when it answered. It is the run the page knew before asking only if the
+    // helper still runs that same run afterwards (a run that ended never comes back); otherwise it is not used, and
+    // the run the page sees next is asked about on its own.
+    if (result.runCommit) {
+      let after = null;
+      if (run) try { after = verRunKey(await wbApi("GET", "/api/run", null, stop.signal)); } catch { after = null; }
+      if (run && after === run) runFor = run; else result.runCommit = null;
+    }
+  } catch (e) { result = verRead(null); error = stop.signal.aborted ? "timeout" : e.code || "helper_unreachable"; }
   clearTimeout(timer);
-  Object.assign(VER, { busy: false, result, error, at: Date.now() });
+  Object.assign(VER, { busy: false, result, error, at: Date.now(), runFor });
   verShow(true);
   verSync();
 }
@@ -634,13 +666,14 @@ function verMaybe() {
   if (!verNow(f.h) || Date.now() - VER.at > VER_FRESH_MS) verCheck();
 }
 // The heartbeat's hello came back (app/11-workbench.js): the helper reached, or its commit changed. With Settings open
-// the status is asked again; with a replay running, once, to see whether the run and the checkout now differ.
+// the status is asked again; with a replay running, once, to see whether the run and the checkout now differ. A run
+// the page has not seen before is asked about in verSync.
 // before: the commit the helper reported before this hello (undefined when the page has just connected).
 function verAfterHello(before) {
   const f = envFacts();
   if (verAllowed() && f.h && !f.error) {
     const open = !$("settings").hidden;
-    if (before === undefined) { if (open) verMaybe(); else if (verRunning()) verCheck(); }
+    if (before === undefined) { if (open) verMaybe(); }
     else if ((f.h.commit || null) !== before && (open || verRunning())) verCheck();
   }
   verSync();

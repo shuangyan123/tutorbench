@@ -13,11 +13,13 @@
 //   a timer, and never while Settings is closed and nothing runs.
 // - A running replay planned at another commit than the checkout's: the page bar and Settings say so; nothing is
 //   updated or stopped, and the update commands say to wait for the run. The run itself is stood in for (patched into
-//   the helper's real hello and version answers); the commit change under it is a real commit.
-// - Answers the page cannot use, a "behind" without proof, errors and silence read as "can't check".
+//   the helper's real hello, run and version answers); the commit change under it is a real commit.
+// - runCommit belongs to one run (plan, process, start): an ended run's commit is dropped, a new run is asked about
+//   once, and an answer that cannot be tied to the run the page knows is not used.
+// - Answers the page cannot use, a "behind" or a "latest" without proof, errors and silence read as "can't check".
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH) and git. Run by the quality CI job.
-/* global document, Event, Response, VER, envFacts, st, setTimeout, window */
+/* global document, Event, Response, VER, envFacts, st, setTimeout, verDiag, window */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -306,35 +308,46 @@ test("asking: Settings opening, Check for updates once at a time, kept ten minut
   });
 });
 
+// The helper reports one run at a time (GET /api/hello's run and GET /api/run): its plan, process and start are the
+// run's identity. GET /api/version's runCommit is whichever run the helper has when it answers, so it is this page's
+// run only when that same run was running before the question and still is after it.
+const standInRun = (n, state = "running") => ({ state, planId: "stand-in-plan-" + n, pid: 4000 + n, startedAt: "2026-12-17T13:0" + n + ":00.000Z",
+  endedAt: null, exitCode: null, batchId: "stand-in-" + n, out: "runs/premium" });
+const RUN_CALLS = /^GET \/api\/(hello|suggest|version|run)$|^POST \/api\/read-config$/u;
+
 test("a running replay planned at another commit: said on the page bar and in Settings, never updated or stopped", { timeout: 120000 }, async () => {
   await withRepoHelper(r => history([[r.B, r.A], [r.A]]), null, async ({ url, origin, repo }) => {
     for (const lang of ["en", "zh"]) {
       await withPage({ url, origin, lang }, async h => {
         await h.until(helperReady, "the helper");
         const planned = repo.git("rev-parse", "HEAD");
-        // A replay runs, planned at this commit (stood in: the helper's hello says it runs, its version answer names
-        // the run's commit).
-        await h.patch("GET /api/hello", { run: { state: "running", pid: 1, batchId: "stand-in", planId: "stand-in" } });
+        // A replay runs, planned at this commit (stood in: the helper's hello and GET /api/run say it runs, its
+        // version answer names the run's commit). A new run: asked once; the same commit, so no difference.
+        await h.patch("GET /api/hello", { run: standInRun(1) });
+        await h.patch("GET /api/run", standInRun(1));
         await h.patch("GET /api/version", { runCommit: planned });
         await h.beat();
-        assert.equal(await h.asked(), 0, "the same commit: nothing asked");
+        await h.until(settled, "the answer about the new run");
+        assert.equal(await h.asked(), 1, "a run first seen: asked once");
         assert.equal(await h.chip(), null);
-        // The checkout moves under it (a real commit): asked once, and the difference is said.
+        await h.beat();
+        assert.equal(await h.asked(), 1, "the same run, the same commit: nothing asked");
+        // The checkout moves under it (a real commit): asked once more, and the difference is said.
         const C = repo.commit(lang + "\n", "moved " + lang);
         await h.beat();
-        await h.until(settled, "the answer");
-        assert.equal(await h.asked(), 1);
+        await h.until(() => !VER.busy && window.__ver.calls.filter(c => c === "GET /api/version").length === 2, "the answer");
+        assert.equal(await h.asked(), 2);
         const chip = await h.chip();
         assert.equal(chip[0], lang === "zh" ? "版本差异" : "Version differs");
         assert.equal(chip[2], false, "it stays on the bar");
         assert.ok(chip[1].includes(planned.slice(0, 7)) && chip[1].includes(C.slice(0, 7)), "the run's commit and the checkout's, on hover");
         assert.match(chip[1], lang === "zh" ? /不会更新或中断/u : /neither updates nor stops/u);
         await h.beat();
-        assert.equal(await h.asked(), 1, "no further asking while nothing changes");
+        assert.equal(await h.asked(), 2, "no further asking while nothing changes");
         // Settings: the status and the difference; opening asks nothing new.
         await h.click("#source .st-chip.ver-diff");
         let r = await h.row();
-        assert.equal(await h.asked(), 1);
+        assert.equal(await h.asked(), 2);
         assert.equal(r.state, "development");
         assert.ok(r.run.includes(planned.slice(0, 7)) && r.run.includes(C.slice(0, 7)));
         assert.match(await h.eval("document.getElementById('settings-diag').textContent"), new RegExp("\\(run " + planned + "\\)", "u"));
@@ -346,10 +359,11 @@ test("a running replay planned at another commit: said on the page bar and in Se
         assert.equal(r.steps, STEPS);
         assert.match(r.stepsNote, lang === "zh" ? /等它结束/u : /wait until it ends/u);
         assert.ok(r.run, "the difference is still said");
-        // Nothing was updated or stopped: no call but hello, suggest, read-config and version.
-        assert.deepEqual((await h.calls()).filter(c => !/^GET \/api\/(hello|suggest|version)$|^POST \/api\/read-config$/u.test(c)), []);
+        // Nothing was updated or stopped: no call but hello, suggest, read-config, version and run (all reading).
+        assert.deepEqual((await h.calls()).filter(c => !RUN_CALLS.test(c)), []);
         // The run ends: the difference goes, from the bar and from Settings.
         await h.patch("GET /api/hello", null);
+        await h.patch("GET /api/run", null);
         await h.beat();
         assert.equal(await h.chip(), null);
         r = await h.row();
@@ -358,6 +372,104 @@ test("a running replay planned at another commit: said on the page bar and in Se
         assert.doesNotMatch(r.stepsNote, lang === "zh" ? /等它结束/u : /wait until it ends/u);
       });
     }
+  });
+});
+
+test("the version difference belongs to one run: an ended run's commit is cleared, each new run is asked about once", { timeout: 120000 }, async () => {
+  await withRepoHelper(r => history([[r.B, r.A], [r.A]]), null, async ({ url, origin, repo }) => {
+    await withPage({ url, origin }, async h => {
+      await h.until(helperReady, "the helper");
+      const diag = () => h.call(() => verDiag(envFacts().h));
+      // hello: the run the heartbeat sees; api: the run GET /api/run reports; runCommit: what GET /api/version names.
+      const helperRuns = async (hello, api, runCommit) => {
+        await h.patch("GET /api/hello", hello ? { run: hello } : null);
+        await h.patch("GET /api/run", api);
+        await h.patch("GET /api/version", runCommit ? { runCommit } : null);
+      };
+      const askedSettled = async n => { await h.until(k => !VER.busy && window.__ver.calls.filter(c => c === "GET /api/version").length >= k, n + " asks", [n]); await sleep(150); };
+      // Run 1, planned at this commit; then the checkout moves under it (a real commit): the difference is said.
+      const planned = repo.B;
+      await helperRuns(standInRun(1), standInRun(1), planned);
+      await h.beat();
+      await h.until(() => !VER.busy, "any answer about run 1");
+      assert.equal(await h.chip(), null, "planned at the checkout's commit: no difference");
+      const before = await h.asked(), C = repo.commit("c\n", "moved");
+      await h.beat();
+      await askedSettled(before + 1);
+      assert.ok((await h.chip())[1].includes(planned.slice(0, 7)), "run 1's commit, on hover");
+      assert.match(await diag(), new RegExp("\\(run " + planned + "\\)", "u"));
+      // Run 1 ends: its version identity goes with it, from the page bar, Settings and the diagnostics.
+      await helperRuns(standInRun(1, "exited"), standInRun(1, "exited"), null);
+      await h.beat();
+      assert.equal(await h.chip(), null);
+      assert.doesNotMatch(await diag(), /\(run /u, "an ended run's commit is not kept");
+      // Run 2 starts, planned at the checkout's commit now: asked once, and run 1's commit is not reused for it.
+      const asked = await h.asked();
+      await helperRuns(standInRun(2), standInRun(2), C);
+      await h.beat();
+      await askedSettled(asked + 1);
+      assert.equal(await h.chip(), null, "run 2 was planned at the checkout's commit: no difference");
+      assert.match(await diag(), new RegExp("\\(run " + C + "\\)", "u"), "run 2's own commit");
+      await h.beat();
+      await h.beat();
+      assert.equal(await h.asked(), asked + 1, "asked once for run 2; no polling while nothing changes");
+      // Run 2 ends and run 3 starts between two heartbeats, planned at another commit: asked once, said.
+      await helperRuns(standInRun(3), standInRun(3), OTHER);
+      await h.beat();
+      await askedSettled(asked + 2);
+      assert.ok((await h.chip())[1].includes(OTHER.slice(0, 7)), "run 3's commit");
+      // The helper answers while another run has replaced run 3 (the heartbeat has not seen it yet): that runCommit
+      // cannot be tied to the run the page knows, so nothing is said until the page has seen run 4 and asked once.
+      await helperRuns(standInRun(3), standInRun(4), repo.A);
+      await h.open();
+      await h.click(".ver-check");
+      await askedSettled(asked + 3);
+      assert.equal(await h.chip(), null, "no difference said for a run the answer cannot be tied to");
+      assert.equal((await h.row()).run, null);
+      assert.doesNotMatch(await diag(), /\(run /u);
+      await helperRuns(standInRun(4), standInRun(4), repo.A);
+      await h.beat();
+      await askedSettled(asked + 4);
+      assert.ok((await h.chip())[1].includes(repo.A.slice(0, 7)), "run 4's commit, once the page has seen run 4");
+      assert.ok((await h.row()).run.includes(repo.A.slice(0, 7)));
+      // Run 4 ends: everything about it goes; asking stops.
+      await helperRuns(standInRun(4, "exited"), standInRun(4, "exited"), null);
+      await h.beat();
+      assert.equal(await h.chip(), null);
+      assert.equal((await h.row()).run, null);
+      assert.doesNotMatch(await diag(), /\(run /u);
+      await h.beat();
+      assert.equal(await h.asked(), asked + 4, "nothing asked once no run is going");
+      // Nothing was updated, withdrawn or stopped: reading calls only.
+      assert.deepEqual((await h.calls()).filter(c => !RUN_CALLS.test(c)), []);
+    });
+  });
+});
+
+test("\"latest\" stands only with two valid, equal full commits; anything less reads as can't check", { timeout: 120000 }, async () => {
+  await withRepoHelper(() => offline, null, async ({ url, origin, repo }) => {
+    await withPage({ url, origin }, async h => {
+      await h.until(helperReady, "the helper");
+      const now = new Date().toISOString(), B = repo.B;
+      const latest = (currentCommit, latestCommit) => ({ body: { currentCommit, branch: "main", dirty: false, latestCommit, status: "latest", checkedAt: now, runCommit: null } });
+      await h.answer(latest(B, B));
+      await h.open();
+      await h.until(settled, "the proven latest");
+      assert.equal((await h.row()).state, "latest", "two equal full commits: up to date");
+      const cases = [[B, null, "no public main commit"], [null, B, "no local commit"], [null, null, "neither"],
+        [B.slice(0, 7), B.slice(0, 7), "short commits"], ["g".repeat(40), "g".repeat(40), "not hexadecimal"],
+        [B + "0", B + "0", "too long"], [B, repo.A, "two different commits"]];
+      for (const [cur, lat, why] of cases) {
+        await h.answer(latest(cur, lat));
+        await h.click(".ver-check");
+        await h.until(settled, why);
+        const r = await h.row();
+        assert.deepEqual([r.state, r.steps], ["unknown", null], "latest with " + why + " is not up to date");
+        assert.match(r.tip, /Not enough evidence/u);
+        assert.match(await h.call(() => verDiag(envFacts().h)), /^unknown/u);
+      }
+      assert.equal(await h.asked(), cases.length + 1);
+    });
   });
 });
 
