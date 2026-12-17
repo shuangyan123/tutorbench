@@ -16,10 +16,10 @@
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job, after
 // `npm run build`.
-/* global crypto, document, Event, File, MouseEvent, Response, catEntry, loadFiles, neMat, neNow, neRender, openDossier, st, wbApi, wbBusy, wbMakePlan, wbRunProof, setTimeout, window */
+/* global crypto, document, Event, File, MouseEvent, Response, catEntry, loadFiles, neMat, neNow, neRender, openDossier, st, wbApi, wbBusy, wbMakePlan, wbOutOf, wbRunProof, setTimeout, window */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -573,11 +573,11 @@ test("with the helper: the workbench keeps the same rule: confirm, start once, s
       await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped'", "the stop", 300);
       const done = await h.eval("st.wb.live.state.latest.jobsDone");
       assert.ok(done >= 2 && done < 400, "stopped between jobs at " + done);
-      // Resuming is a new plan and a new confirmation, reached in one press since UX-02: Continue the run withdraws the
-      // stop marker and asks Core for what is left; then one confirmation, then Resume.
-      assert.match(await h.text("#wb-4 .wb-hold"), /^Stopped: Continue the run first withdraws the stop marker/u);
+      // Resuming is a new plan and a new confirmation, reached in one press since UX-02: Continue the run asks Core for
+      // what is left; then one confirmation, then Resume withdraws the stop marker and starts.
+      assert.match(await h.text("#wb-4 .wb-hold"), /^Stopped, the stop marker still down: Continue the run asks Core for what is left/u);
       await h.press("#wb-4 .wb-actions", /^Continue the run$/u);
-      await h.until("!st.wb.busy && !st.wb.live.stop && wbGate(st.wb.plans[st.wb.plans.length - 1]) === null", "the plan of what is left", 200);
+      await h.until("!st.wb.busy && st.wb.live.stop && wbGate(st.wb.plans[st.wb.plans.length - 1]) === null", "the plan of what is left", 200);
       e = await h.eval(entryOf("st.wb.plans[st.wb.plans.length - 1]"));
       assert.ok(e.complete >= done && e.jobs === 400, "Core counts the positions already done: " + e.complete);
       await h.click("#wb-4 .wb-resume-confirm");
@@ -922,7 +922,7 @@ test("with the helper (R04): a quick test run to the end gives the next one a ne
       assert.match(await h.text("#wb-5 .wb-run-line"), /^Offline replay stopped between jobs \(exit code 0 · operator_stop\)/u);
       const done = await h.eval("st.wb.live.state.latest.jobsDone");
       await h.press("#wb-5 .wb-actions", /^Continue the run$/u);
-      await h.until("!st.wb.busy && !st.wb.live.stop && wbGate(neNow().plan) === null", "the plan of what is left", 200);
+      await h.until("!st.wb.busy && wbGate(neNow().plan) === null", "the plan of what is left", 200);
       assert.equal(await h.eval("neNow().batchId"), second);
       assert.ok((await h.eval("neNow().plan.plan.counts.complete")) >= done);
     });
@@ -1295,7 +1295,7 @@ test("(UX-01): a language is offered by its name only, English and 中文, while
   });
 });
 
-test("with the helper (UX-02): after a stop, Continue the run asks Core for what is left of the same batch and folder in one press, and starts only once confirmed", { timeout: 300000 }, async t => {
+test("with the helper (UX-02): after a stop, Continue the run asks Core for what is left of the same batch and folder in one press; only the confirmation and Resume withdraw the stop and start", { timeout: 300000 }, async t => {
   await withHelper(t, "ux02", async ({ url, origin, rel, saved }) => {
     const out = rel + "/out";
     await withPage({ url: url + "#new", origin }, async h => {
@@ -1311,16 +1311,18 @@ test("with the helper (UX-02): after a stop, Continue the run asks Core for what
       const done = await h.eval("st.wb.live.state.latest.jobsDone");
       // Stopped: the way on is Continue the run, on the run's plate and on Plate II; no Plan again, no Withdraw stop.
       assert.equal(await h.text("#wb-5 .wb-actions .wb-continue"), "Continue the run");
-      assert.match(await h.text("#wb-5 .wb-hold"), /first withdraws the stop marker, then asks Core for what is left; nothing starts until you confirm/u);
+      assert.match(await h.text("#wb-5 .wb-hold"), /^Stopped, the stop marker still down: Continue the run asks Core for what is left; the marker is withdrawn and the run starts only when you confirm and press Resume\.$/u);
       assert.equal(await h.call(() => [...document.querySelectorAll("#wb-5 .wb-actions button, #wb-2 button")].some(b => /^(Plan again|Withdraw stop)$/u.test(b.textContent.trim()))), false);
       assert.equal(await h.text("#wb-2 .wb-stale .wb-continue"), "Continue the run");
       assert.equal(existsSync(join(repo, out, "stop", batch)), true, "the stop marker is there");
-      // One press: the marker withdrawn, Core's plan of the same form asked once, nothing started.
+      // One press: Core's plan of the same form asked once; the marker stays, nothing started (the order of the final
+      // close: plan, show what is left, confirm, then withdraw the stop and run).
       await h.eval(SPY);
+      const asked = async () => [(await calls(h, "POST /api/unstop")).length, (await calls(h, "POST /api/plan")).length, (await calls(h, "POST /api/run")).length];
       await h.press("#wb-5 .wb-actions", /^Continue the run$/u);
       await h.until("!st.wb.busy && !!document.querySelector('#wb-5 .wb-resume')", "the plan of what is left", 200);
-      assert.deepEqual([(await calls(h, "POST /api/unstop")).length, (await calls(h, "POST /api/plan")).length, (await calls(h, "POST /api/run")).length], [1, 1, 0]);
-      assert.equal(existsSync(join(repo, out, "stop", batch)), false, "the marker withdrawn");
+      assert.deepEqual(await asked(), [0, 1, 0]);
+      assert.equal(existsSync(join(repo, out, "stop", batch)), true, "the marker stays until the confirmation and Resume");
       const e = await h.eval(entryOf("neNow().plan"));
       assert.deepEqual([e.gate, e.batch, await h.eval("wbOutOf(neNow().plan.plan)")], [null, batch, out], "the same batch, the same output folder");
       assert.ok(e.complete >= done && e.jobs === 300, "Core counts what is done: " + e.complete);
@@ -1337,11 +1339,14 @@ test("with the helper (UX-02): after a stop, Continue the run asks Core for what
       assert.equal(await h.text("#wb-5 .wb-resume-confirm"), "Confirm the resume");
       await h.click("#wb-5 .wb-resume-confirm");
       assert.equal(await h.text("#wb-5 .wb-start"), "Resume");
-      assert.equal((await calls(h, "POST /api/run")).length, 0, "confirmed is not started");
+      assert.deepEqual(await asked(), [0, 1, 0], "confirmed is neither unstopped nor started");
+      assert.equal(existsSync(join(repo, out, "stop", batch)), true);
       await h.click("#wb-5 .wb-start");
       await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'complete'", "the end", 600);
       assert.deepEqual(await h.eval("[st.wb.run.exitCode, st.wb.live.state.latest.jobsDone, st.wb.live.state.latest.jobsTotal, st.wb.run.batchId]"), [0, 300, 300, batch]);
-      assert.equal((await calls(h, "POST /api/run")).length, 1, "one resume");
+      // Resume withdrew the marker, then started: in that order, once each.
+      assert.deepEqual(await h.call(() => window.__spy.calls.map(c => c[0]).filter(k => k === "POST /api/unstop" || k === "POST /api/run")), ["POST /api/unstop", "POST /api/run"]);
+      assert.equal(existsSync(join(repo, out, "stop", batch)), false, "the marker withdrawn");
     });
   });
 });
@@ -1409,6 +1414,154 @@ test("with the helper (UX-02): Continue the run after the materials changed says
       assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-resume-why')"), false, "no reason left");
       assert.equal(await h.text("#wb-5 .wb-resume-confirm"), "Confirm the resume");
       assert.equal((await calls(h, "POST /api/run")).length, 0, "nothing started before the confirmation");
+    });
+  });
+});
+
+// The final close of the resume (founder 2026-12-17, after an independent source review found that a resume plan of
+// another batch or folder still passed wbGate): the gate itself, which both the confirmation and the start go through,
+// holds a resume plan to the stopped run's batch, output folder, research identity and ledger.
+async function stoppedQuick(h, saved, out, repeats) {
+  await quickReady(h, out);
+  await h.fill("#ne-repeats", String(repeats));
+  await nePlan(h, saved);
+  const batch = await h.eval("neNow().plan.plan.batchId");
+  await h.click("#ne-confirm");
+  await h.click("#wb-5 .wb-start");
+  await h.until("st.wb.run.state === 'running' && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "the run", 300);
+  await h.click("#wb-5 .wb-stop");
+  await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped'", "the stop", 300);
+  return { batch, done: await h.eval("st.wb.live.state.latest.jobsDone") };
+}
+// A resume plan held by the gate: no button to confirm or start, and wbConfirm, a confirmation set by hand and
+// wbLaunch called directly all leave it unconfirmed and unstarted.
+async function heldEverywhere(h, gate, what) {
+  assert.equal(await h.eval("wbGate(neNow().plan)"), gate, what);
+  assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-resume-confirm') || !!document.querySelector('#wb-5 .wb-start') || !!document.getElementById('ne-confirm')"), false, what + ": nothing to confirm or start");
+  const direct = await h.eval(`(async () => {
+    const e = neNow().plan;
+    wbConfirm(e);
+    const confirmed = !!e.confirm;
+    e.confirm = { gen: st.wb.formGen, at: Date.now() };
+    const forged = wbConfirmed(e);
+    await wbLaunch(e, neFormNow(neNow()));
+    e.confirm = null;
+    return [confirmed, forged, e.used];
+  })()`);
+  assert.deepEqual(direct, [false, false, false], what + ": wbConfirm, a forged confirmation and wbLaunch all held");
+  assert.deepEqual([(await calls(h, "POST /api/unstop")).length, (await calls(h, "POST /api/run")).length], [0, 0], what + ": no unstop, no start");
+}
+
+test("with the helper (final close): a resume plan of another output folder or another batch id is held by the gate itself, called directly too; set back, it stands", { timeout: 300000 }, async t => {
+  await withHelper(t, "fc-other", async ({ url, origin, rel, saved }) => {
+    const out = rel + "/out", away = rel + "/elsewhere";
+    await withPage({ url: url + "#new", origin }, async h => {
+      const { batch } = await stoppedQuick(h, saved, out, 300);
+      await h.eval(SPY);
+      // 1. The output folder changed after the stop.
+      await h.fill("#ne-adv-out", away);
+      await h.press("#wb-5 .wb-actions", /^Continue the run$/u);
+      await h.until(o => !st.wb.busy && wbOutOf(neNow().plan.plan) === o, "the plan", 200, [away]);
+      assert.deepEqual(await h.eval("[neNow().plan.plan.batchId, wbOutOf(neNow().plan.plan), neNow().plan.resumeOf.out]"), [batch, away, out]);
+      await heldEverywhere(h, "resume_other", "another output folder");
+      assert.equal(await h.text("#wb-5 .wb-resume-why"), "This plan does not continue the stopped run: it is " + batch + " · " + away + ", the stopped one was " + batch + " · " + out + " (the setup changed). Set the batch and output folder back, then Continue the run.");
+      // 2. Set back: the same batch and folder, the plan stands.
+      await h.fill("#ne-adv-out", out);
+      await h.press("#wb-5 .wb-actions", /^Continue the run again$/u);
+      await h.until("!st.wb.busy && wbGate(neNow().plan) === null", "the plan set back", 200);
+      // 3. The batch id changed after the stop.
+      await h.fill("#ne-adv-batchId", batch + "-x");
+      await h.press("#wb-5 .wb-actions", /^Continue the run again$/u);
+      await h.until(b => !st.wb.busy && neNow().plan.plan.batchId === b, "the plan", 200, [batch + "-x"]);
+      saved.add(await h.eval("neNow().saved && neNow().saved.path"));
+      await heldEverywhere(h, "resume_other", "another batch id");
+      assert.equal(await h.text("#wb-5 .wb-resume-why"), "This plan does not continue the stopped run: it is " + batch + "-x · " + out + ", the stopped one was " + batch + " · " + out + " (the setup changed). Set the batch and output folder back, then Continue the run.");
+      // 4. Set back: it stands and waits for the confirmation; the stop marker is still down.
+      await h.fill("#ne-adv-batchId", batch);
+      await h.press("#wb-5 .wb-actions", /^Continue the run again$/u);
+      await h.until("!st.wb.busy && wbGate(neNow().plan) === null", "the plan set back", 200);
+      saved.add(await h.eval("neNow().saved && neNow().saved.path"));
+      assert.deepEqual(await h.eval("[neNow().plan.plan.batchId, wbOutOf(neNow().plan.plan)]"), [batch, out]);
+      assert.equal(await h.text("#wb-5 .wb-resume-confirm"), "Confirm the resume");
+      assert.equal(existsSync(join(repo, out, "stop", batch)), true, "the stop marker stays");
+      assert.equal((await calls(h, "POST /api/run")).length, 0);
+    });
+  });
+});
+
+test("with the helper (final close): a missing ledger is said and held, called directly too; the research identity and the ledger are part of the gate", { timeout: 300000 }, async t => {
+  await withHelper(t, "fc-ledger", async ({ url, origin, rel, saved }) => {
+    const out = rel + "/out";
+    await withPage({ url: url + "#new", origin }, async h => {
+      const { batch, done } = await stoppedQuick(h, saved, out, 300);
+      await h.eval(SPY);
+      // 1. The ledger gone after the stop, its batch file and records with it, only the progress left: Core sees an
+      // empty folder and would run all 300 jobs again as new, a plan it can run. The page's own gate holds it: the
+      // stopped run's progress is there, its ledger is not.
+      const db = join(repo, out, ".premium.sqlite"), files = ["batches", "records"].map(f => join(repo, out, f));
+      renameSync(db, db + ".away");
+      for (const f of files) renameSync(f, f + ".away");
+      await h.press("#wb-5 .wb-actions", /^Continue the run$/u);
+      await h.until("!st.wb.busy && !!document.querySelector('#wb-5 .wb-resume')", "the plan", 200);
+      assert.deepEqual(await h.eval("[neNow().plan.canRun, neNow().plan.plan.ledger.status, neNow().plan.plan.counts.new]"), [true, "absent", 300], "Core alone would run the batch again from the start");
+      await heldEverywhere(h, "resume_ledger", "no ledger at all");
+      assert.equal(await h.text("#wb-5 .wb-resume-why"), "The output folder " + out + " has no ledger (.premium.sqlite): this plan would run the whole batch again from the start, not continue where it stopped. Put the ledger back, then Continue the run again.");
+      // 2. The batch file and the records back, the ledger still away: Core blocks it, and the card says why in words.
+      for (const f of files) renameSync(f + ".away", f);
+      await h.press("#wb-5 .wb-actions", /^Continue the run again$/u);
+      await h.until("!st.wb.busy && wbGate(neNow().plan) === 'cannot'", "the plan without the ledger", 200);
+      assert.equal(await h.text("#wb-5 .wb-resume-why"), "The output folder " + out + " holds this batch's batch file or records, but the ledger does not: the ledger is missing or was replaced. Put the original ledger back, then Continue the run again. This resume plan cannot run: batch file outside the ledger.");
+      await heldEverywhere(h, "cannot", "no ledger, Core's block");
+      // Put back: the plan stands.
+      renameSync(db + ".away", db);
+      await h.press("#wb-5 .wb-actions", /^Continue the run again$/u);
+      await h.until("!st.wb.busy && wbGate(neNow().plan) === null", "the plan with the ledger back", 200);
+      assert.ok((await h.eval("neNow().plan.plan.counts.complete")) >= done);
+      // The same gate on the same plan with one thing changed (the page's own check, whatever Core says): another
+      // research identity, no ledger, a ledger without this batch, a ledger that holds fewer jobs than the progress.
+      const variants = await h.eval(`(() => {
+        const e = neNow().plan, p = e.plan;
+        const v = plan => { const x = { ...e, plan, confirm: { gen: st.wb.formGen, at: Date.now() } }; return [wbGate(x), wbConfirmed(x)]; };
+        return {
+          repeats: v({ ...p, repeats: p.repeats + 1 }),
+          languages: v({ ...p, languages: p.languages.includes("en") ? ["zh-CN"] : ["en"] }),
+          tutors: v({ ...p, tutors: p.tutors.map(m => ({ ...m, pinnedVersion: m.pinnedVersion + "-other" })) }),
+          cards: v({ ...p, cards: p.cards.map(c => ({ ...c, contentHash: "sha256:" + "0".repeat(64) })) }),
+          absent: v({ ...p, ledger: { ...p.ledger, status: "absent", snapshotIdentity: null } }),
+          noBatch: v({ ...p, ledger: { ...p.ledger, batchStatus: null } }),
+          fewer: v({ ...p, counts: { ...p.counts, complete: 0, restart: 0 } }),
+          same: v(p),
+        };
+      })()`);
+      assert.deepEqual(variants, {
+        repeats: ["resume_identity", false], languages: ["resume_identity", false], tutors: ["resume_identity", false], cards: ["resume_identity", false],
+        absent: ["resume_ledger", false], noBatch: ["resume_ledger", false], fewer: ["resume_ledger", false], same: [null, true],
+      });
+      assert.deepEqual([(await calls(h, "POST /api/unstop")).length, (await calls(h, "POST /api/run")).length], [0, 0]);
+      assert.equal(await h.eval("neNow().plan.plan.batchId"), batch);
+    });
+  });
+});
+
+test("with the helper (final close): an edit after the confirmation withdraws it; Resume is gone and a direct start sends nothing; the stop marker stays", { timeout: 300000 }, async t => {
+  await withHelper(t, "fc-edit", async ({ url, origin, rel, saved }) => {
+    const out = rel + "/out";
+    await withPage({ url: url + "#new", origin }, async h => {
+      const { batch } = await stoppedQuick(h, saved, out, 300);
+      await h.eval(SPY);
+      await h.press("#wb-5 .wb-actions", /^Continue the run$/u);
+      await h.until("!st.wb.busy && wbGate(neNow().plan) === null", "the plan", 200);
+      await h.click("#wb-5 .wb-resume-confirm");
+      assert.equal(await h.text("#wb-5 .wb-start"), "Resume");
+      // An edit after the confirmation, then going back: both withdraw it.
+      await h.fill("#ne-repeats", "301");
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-start')"), false, "Resume is gone");
+      await h.fill("#ne-repeats", "300");
+      const direct = await h.eval(`(async () => { const e = neNow().plan; const was = [wbGate(e), wbConfirmed(e)]; await wbLaunch(e, neFormNow(neNow())); return [...was, e.used]; })()`);
+      assert.deepEqual(direct, ["changed", false, false], "going back is still a change: not confirmed, not started");
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-start')"), false);
+      assert.deepEqual([(await calls(h, "POST /api/unstop")).length, (await calls(h, "POST /api/run")).length], [0, 0]);
+      assert.equal(existsSync(join(repo, out, "stop", batch)), true, "the stop marker stays");
     });
   });
 });

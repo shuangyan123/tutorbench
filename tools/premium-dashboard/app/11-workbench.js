@@ -525,6 +525,10 @@ function wbGate(entry) {
   if (entry.used) return "used";
   if (entry.coreVerified !== true) return "unverified";
   if (entry.canRun !== true) return "cannot";
+  // A plan asked for to continue a stopped run continues that run or nothing (the final close of UX-02): the same
+  // batch in the same output folder, the same research identity, and a ledger that still holds what the run did.
+  const broke = wbResumeBreaks(entry);
+  if (broke.length) return "resume_" + broke[0].what;
   if (wbUnheld(entry).length) return "unheld";
   if (wbDiffers(entry).length) return "differs";
   if (entry.gen !== w.formGen) return "changed";
@@ -608,8 +612,12 @@ function wbTakePlan(ans, path, extra) {
     w.errorDetail = r.stderr ? r.stderr.split("\n").slice(-2).join(" ") : r.readError ? r.readError.detail : null;
     return null;
   }
+  // A plan Continue the run asked for knows the stopped run it continues from the moment it exists, so the gate
+  // holds it before anything can be confirmed.
+  const resumeOf = w.resumeWant ? w.resumeWant.from : undefined;
+  w.resumeWant = null;
   const entry = { path, plan: read.plan, source: "helper", coreVerified: r.coreVerified === true ? true : r.coreVerified, canRun: r.canRun === true, planId: r.planId || null,
-    at: new Date().toISOString(), gen: ans.gen, form: ans.form, confirm: null, ticks: null, used: false, ...extra };
+    at: new Date().toISOString(), gen: ans.gen, form: ans.form, confirm: null, ticks: null, used: false, ...extra, ...(resumeOf ? { resumeOf } : {}) };
   w.plans.push(entry);
   if (r.coreVerified !== true) { w.error = r.coreVerified === false ? "workbench_plan_core_refused" : "workbench_plan_unverified"; w.errorDetail = null; }
   return entry;
@@ -625,6 +633,15 @@ async function wbLaunch(entry, form) {
   // A start is known by its plan, its batch and its output folder (R03), never by the batch id alone.
   w.launch = { entry, planId: entry.planId, batchId: entry.plan.batchId, out: wbOutOf(entry.plan), error: null, status: null, unknown: false, at: Date.now() };
   if (!form || JSON.stringify([form.target, form.options]) !== JSON.stringify([entry.form.target, entry.form.options])) { w.launch.error = "form_changed"; return; }
+  // A resume withdraws the stop marker only now, after the confirmation, and starts only once the marker is gone.
+  if (entry.resumeOf) {
+    const L = wbSameRun(w.live, entry.plan) ? w.live : null;
+    try {
+      const left = (await wbApi("POST", "/api/unstop", { out: w.launch.out, batch: w.launch.batchId })).exists;
+      if (L) L.stop = left;
+      if (left) { w.launch.error = "stop_stays"; return; }
+    } catch (e) { w.launch.error = e.code || "helper_unreachable"; w.launch.status = e.status || null; return; }
+  }
   try { w.run = await wbApi("POST", "/api/run", { planId: entry.planId, target: form.target, options: form.options }); wbNoteRun(w.run); }
   catch (e) {
     w.launch.error = e.code || "helper_unreachable"; w.launch.status = e.status || null;
@@ -633,7 +650,7 @@ async function wbLaunch(entry, form) {
   }
   wbPoll();
 }
-const WB_RUN_ERRORS = new Set(["plan_unknown", "plan_changed", "run_busy", "run_not_offline", "plan_unverified", "plan_path", "guard_missing", "run_out", "form_changed", "helper_unreachable"]);
+const WB_RUN_ERRORS = new Set(["plan_unknown", "plan_changed", "run_busy", "run_not_offline", "plan_unverified", "plan_path", "guard_missing", "run_out", "form_changed", "stop_stays", "helper_unreachable"]);
 const wbErrorWord = c => (WB_RUN_ERRORS.has(c) || /^(?:materials_missing|config_invalid|config_exists|config_reading|workbench_plan_unverified)$/u.test(c) ? t("wbErr_" + c) : code(c));
 // What became of the last start of this plan's run (its output folder and batch): refused, answer unknown, running, or
 // ended, and how. Six things are told apart and never read as one another: an answer that did not come (unknown), a
@@ -1028,24 +1045,26 @@ function wbControls(plan, stream, s, running, opts) {
     const replan = () => el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => wbBusy("plan", o.replan || wbMakePlan) }, t("wbPlanAgain"));
     // After a stop (or a run cut off), continuing is one press (UX-02): see wbContinue.
     const stopped = !running && (phase === "stopped" || phase === "open");
-    const resume = stopped && entry && entry.plan === plan && entry.resumeOf && !entry.used && !stopOn ? entry : null;
+    // A plan Continue the run asked for is shown as a resume even when it names another batch or folder (whose own
+    // progress is empty), so the reason it cannot continue the stopped run is said where the person pressed.
+    const resume = !running && entry && entry.plan === plan && entry.resumeOf && !entry.used ? entry : null;
     if (running) {
       row.append(stopOn ? unstop() : el("button", { type: "button", class: "btn-primary wb-stop", disabled: busy, onclick: () => wbBusy("stop", wbStop) }, t("wbStop")));
       row.append(el("span", { class: "small faint", text: stopOn ? t("wbStopPending") : t("wbRunningPid", { p: w.run.pid }) }));
     } else if (resume) {
       // The plan Continue the run asked for: what is left, its cost, why it cannot go if it cannot, and the one
-      // confirmation; then Resume starts it. Nothing starts by itself.
+      // confirmation; then Resume withdraws the stop marker and starts it. Nothing starts by itself.
       box.append(wbResumeCard(resume, gate, o));
       if (gate) row.append(wbContinueButton(plan, o, busy, "again"));
       else if (wbConfirmed(resume)) {
         row.append(el("button", { type: "button", class: "btn-primary wb-start", disabled: busy, onclick: e => { e.currentTarget.disabled = true; wbBusy("run", () => wbLaunch(resume, o.form ? o.form() : null)); } }, t("wbResume")),
           el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => { resume.confirm = null; wbLiveRedraw(); } }, t("neUnconfirm")));
-      } else if (wbResumeSame(resume)) {
+      } else {
         row.append(el("button", { type: "button", class: "btn-primary wb-confirm wb-resume-confirm", disabled: busy, onclick: () => { wbConfirm(resume); wbLiveRedraw(); } }, t("wbResumeConfirm")),
           el("span", { class: "small faint", text: t("wbResumeConfirmLine") }));
       }
     } else if (stopOn && stopped) {
-      // The stop marker is still there: Continue the run withdraws it first, then asks for the plan.
+      // The stop marker is still there: Continue the run asks for the plan and leaves it; Resume withdraws it.
       row.append(wbContinueButton(plan, o, busy, "primary"), el("span", { class: "small faint wb-hold", text: t("wbContinueStop") }));
     } else if (stopOn) {
       // A stop marker left in place would stop the next run at once: withdrawn first, then planned again.
@@ -1097,31 +1116,65 @@ function wbControls(plan, stream, s, running, opts) {
 const wbContinueButton = (plan, o, busy, how) => el("button", { type: "button", class: (how === "primary" ? "btn-primary" : "btn-quiet") + " wb-continue", disabled: busy,
   onclick: () => wbBusy("plan", () => wbContinue(plan, o)) }, t(how === "again" ? "wbContinueAgain" : "wbContinue"));
 async function wbContinue(plan, o) {
-  const w = wbState(), L = wbSameRun(w.live, plan) ? w.live : null;
-  const latest = (wbStream(plan) || {}).state ? wbStream(plan).state.latest : null;
-  const from = { batchId: plan.batchId, out: wbOutOf(plan), done: latest ? latest.jobsDone : null, total: latest ? latest.jobsTotal : null };
-  w.resumeTry = { ...from, error: null };
-  if (L && L.stop) {
-    await wbUnstop();
-    if (L.stop) { w.resumeTry.error = "stop_stays"; return; }
-  }
+  const w = wbState(), mine = w.plans.find(e => e.plan === plan);
+  // Pressed again on a resume plan that could not go, it still continues the run that stopped, not that plan.
+  const from = mine && mine.resumeOf ? mine.resumeOf : wbResumeFrom(plan);
+  w.resumeTry = { batchId: from.batchId, out: from.out, error: null };
+  // The stop marker stays where it is: it is withdrawn only when the person confirms and presses Resume (wbLaunch).
   const n = w.plans.length;
-  await (o.resumePlan || o.replan || wbMakePlan)();
-  if (w.plans.length > n) {
-    w.plans[w.plans.length - 1].resumeOf = from;
+  w.resumeWant = { from };
+  try { await (o.resumePlan || o.replan || wbMakePlan)(); } finally { w.resumeWant = null; }
+  const got = w.plans.length > n ? w.plans[w.plans.length - 1] : null;
+  if (got && got.resumeOf === from) {
     w.resumeTry = null;
     setTimeout(() => { const c = document.querySelector(".wb-resume-title"); if (c) c.focus({ preventScroll: false }); }, 0);
   } else w.resumeTry.error = w.dropped ? "dropped" : w.error || "workbench_plan_none";
 }
-const wbResumeError = r => (r.error === "stop_stays" ? t("wbResumeStopStays") : r.error === "dropped" ? t("wbResumeDropped") : wbErrorWord(r.error));
-// The plan continues the stopped run only if it is the same batch in the same output folder.
-const wbResumeSame = entry => entry.plan.batchId === entry.resumeOf.batchId && wbOutOf(entry.plan) === entry.resumeOf.out;
+// The stopped run as the page knows it when Continue the run is pressed: its batch and output folder, its progress
+// (jobs done of all) and the research identity of the plan it ran.
+function wbResumeFrom(plan) {
+  const s = wbStream(plan), latest = s && s.state ? s.state.latest : null;
+  return { batchId: plan.batchId, out: wbOutOf(plan), done: latest ? latest.jobsDone : null, total: latest ? latest.jobsTotal : null, identity: wbResearchId(plan) };
+}
+// What makes two plans the same piece of research, as Core wrote them: what runs and how, the cards by version and
+// content, the languages, the repeats, every model by its pinned identity, the panels and the number of positions.
+// Budget, prices and the config file's own bytes are not part of it.
+const WB_RESEARCH_KEYS = ["target", "mode", "kind", "cards", "languages", "repeats", "tutors", "student", "judges", "alternates", "panels", "jobs"];
+function wbResearchId(plan) {
+  const m = x => (x ? [x.id, x.provider, x.developer, x.requestedModel, x.pinnedVersion].join("/") : "");
+  const list = xs => xs.map(m).sort().join("|");
+  return { target: plan.target, mode: plan.mode, kind: plan.kind, cards: plan.cards.map(c => c.id + "@" + c.version + "#" + c.contentHash).sort().join("|"),
+    languages: [...plan.languages].sort().join(","), repeats: plan.repeats, tutors: list(plan.tutors), student: m(plan.student),
+    judges: list(plan.judges), alternates: list(plan.alternates), panels: plan.panels.map(r => r.tutorId + ":" + [...r.judgeIds].sort().join(",")).sort().join("|"),
+    jobs: plan.counts.jobs };
+}
+// Why a plan asked for by Continue the run does not continue the stopped run, most basic first: [{ what, … }].
+// other: another batch or output folder. identity: the research is not the same. ledger: the output folder's ledger
+// (Core's snapshot in the plan) does not hold what the run did: none there, unreadable, without this batch, or fewer
+// jobs done than the run's progress said when it stopped. Empty for any other plan.
+function wbResumeBreaks(entry) {
+  const from = entry && entry.resumeOf, plan = entry && entry.plan;
+  if (!from || !plan) return [];
+  const other = [];
+  if (plan.batchId !== from.batchId) other.push({ what: "other", key: "batch", was: from.batchId, now: plan.batchId });
+  if (wbOutOf(plan) !== from.out) other.push({ what: "other", key: "out", was: from.out, now: wbOutOf(plan) });
+  if (other.length) return other;
+  const id = wbResearchId(plan), out = [];
+  for (const k of WB_RESEARCH_KEYS) if (from.identity && String(from.identity[k]) !== String(id[k])) out.push({ what: "identity", key: k });
+  if (from.total != null && from.total !== plan.counts.jobs && !out.some(x => x.key === "jobs")) out.push({ what: "identity", key: "jobs" });
+  const L = plan.ledger, n = plan.counts;
+  if (L.status !== "read_only") out.push({ what: "ledger", key: L.status });
+  else if (L.batchStatus == null) out.push({ what: "ledger", key: "no_batch" });
+  else if (from.done != null && n.complete + n.restart < from.done) out.push({ what: "ledger", key: "fewer", done: from.done, have: n.complete + n.restart });
+  return out;
+}
+const wbResumeError = r => (r.error === "dropped" ? t("wbResumeDropped") : wbErrorWord(r.error));
 function wbResumeCard(entry, gate, o) {
   const plan = entry.plan, from = entry.resumeOf, n = plan.counts, b = WB.budgetLine(plan);
   const box = el("div", { class: "wb-resume", role: "group", "aria-labelledby": "wb-resume-title" },
     el("p", { class: "wb-resume-head" }, el("strong", { id: "wb-resume-title", class: "wb-resume-title", tabindex: "-1", text: t("wbResumeTitle") }), " ",
       el("span", { class: "mono small", text: plan.batchId + wbDot + wbOutOf(plan) })));
-  if (!wbResumeSame(entry)) {
+  if (gate === "resume_other") {
     box.append(el("p", { class: "small wb-err wb-resume-why", role: "status", text: t("wbResumeOther", { b: plan.batchId, o: wbOutOf(plan), b0: from.batchId, o0: from.out }) }));
     return box;
   }
@@ -1141,7 +1194,14 @@ function wbResumeCard(entry, gate, o) {
       // Each blocker once, by Core's own code; "blocked" is not said again beside them. Version drift is the materials
       // differing from those the batch already ran with (Core's binding check), so that is said in plain words first.
       const codes = [...new Set(plan.blockers.map(x => x.code))];
-      why = (codes.includes("version_drift") ? t("wbResumeDrift") + " " : "") + t("wbResumeCannot", { w: [...codes.map(code), wbCannotWhy(plan, codes.length > 0)].filter(Boolean).join(wbDot) });
+      const plain = [codes.includes("version_drift") ? t("wbResumeDrift") : "", codes.some(c => c === "batch_outside_ledger" || c === "record_outside_ledger") ? t("wbResumeOutside", { o: wbOutOf(plan) }) : ""].filter(Boolean);
+      why = plain.map(x => x + " ").join("") + t("wbResumeCannot", { w: [...codes.map(code), wbCannotWhy(plan, codes.length > 0)].filter(Boolean).join(wbDot) });
+    } else if (gate === "resume_identity") {
+      const keys = [...new Set(wbResumeBreaks(entry).filter(x => x.what === "identity").map(x => t("wbResumeId_" + x.key)))];
+      why = t("wbResumeIdentity", { w: keys.join(st.lang === "zh" ? "、" : ", ") });
+    } else if (gate === "resume_ledger") {
+      const x = wbResumeBreaks(entry).find(y => y.what === "ledger");
+      why = t("wbResumeLedger_" + x.key, { d: x.done, h: x.have, o: wbOutOf(plan) });
     } else if (gate === "differs") why = t("wbResumeDiffers", { w: wbDiffers(entry).map(x => t("wbResumeDiff_" + x.what)).join(st.lang === "zh" ? "、" : ", ") });
     else why = t("wbResumeGate", { w: wbGateWord(entry, gate) });
     box.append(el("p", { class: "small wb-err wb-resume-why", role: "status", text: why }));
