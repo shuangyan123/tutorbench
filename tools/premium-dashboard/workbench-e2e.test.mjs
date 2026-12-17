@@ -50,7 +50,7 @@ test("plan, run, stop between jobs, withdraw, resume and plan again, through the
   writeFileSync(join(dir, "config.json"), JSON.stringify(config, null, 2) + "\n");
   writeFileSync(join(dir, "tape.json"), JSON.stringify(tape, null, 2) + "\n");
 
-  const wb = createWorkbench({ root: repo });
+  const wb = createWorkbench({ root: repo, versionFetch: async () => { throw new Error("offline"); } });
   const url = await wb.listen();
   t.after(() => wb.close());
   const port = Number(new URL(url).port);
@@ -114,6 +114,10 @@ test("plan, run, stop between jobs, withdraw, resume and plan again, through the
   const started = await ok("POST", "/api/run", { planId: planned.planId });
   assert.equal(started.state, "running");
   assert.ok(started.argv.includes("--workbench"));
+  const during = await ok("GET", "/api/version");
+  assert.equal(during.runCommit, plan.generatedBy.gitCommit);
+  assert.equal(during.currentCommit, plan.generatedBy.gitCommit);
+  assert.equal(during.latestCommit, null);
   const t0 = Date.now();
   while (!((await pull()).latest?.jobsDone >= 5) && Date.now() - t0 < 60000) await sleep(20);
   const marks = W.stopCommands(out, batchId);
@@ -123,6 +127,7 @@ test("plan, run, stop between jobs, withdraw, resume and plan again, through the
   let run = await ok("GET", "/api/run");
   while (run.state === "running" && Date.now() - t0 < 120000) { await sleep(50); run = await ok("GET", "/api/run"); }
   assert.equal(run.exitCode, 0, run.stderr);
+  assert.equal((await ok("GET", "/api/version")).runCommit, null);
   let s = await pull();
   assert.equal(s.phase, "stopped");
   assert.equal(s.stopReason, "operator_stop");

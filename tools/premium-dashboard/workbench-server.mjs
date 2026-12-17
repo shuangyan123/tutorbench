@@ -1,5 +1,5 @@
 // Observatory workbench helper. A small local server that serves the Observatory page and lets it do, on this
-// machine, the four things a page cannot do by itself: run `premium plan`, start an offline replay run with
+// machine, check the checkout against public main, run `premium plan`, start an offline replay run with
 // --workbench, read the progress file while it grows, and create or remove the operator's stop marker.
 //
 //   npm run build
@@ -11,7 +11,7 @@
 //   * Listens on 127.0.0.1 only. Every request must name this host and port (no DNS rebinding); every API call must
 //     carry the token this process puts in the page it serves, and a POST must be JSON, so another site in the same
 //     browser cannot drive it.
-//   * Runs nothing but Core's own CLI, dist/src/cli/premium.js, with an argument list (no shell), from the checkout.
+//   * Runs Core's CLI and read-only Git queries without a shell. Only GET /api/version checks public GitHub.
 //   * Never reads credentials. Children get a short allow-list of environment variables (no *_API_KEY, no tokens), and
 //     runs are started under scripts/test-network-guard.mjs, so they cannot reach any host but this one.
 //   * Starts only offline replay runs from a plan this process made and Core's isPremiumPlan accepted, with no blocker
@@ -20,6 +20,7 @@
 //     runs/workbench/configs/. Plans go to a private temporary folder.
 // Core decides everything else: what a plan contains, whether it is blocked, how a run behaves and when it stops.
 import { spawn } from "node:child_process";
+import { versionReader } from "./workbench-version.mjs";
 import { randomBytes, createHash } from "node:crypto";
 import { closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -90,8 +91,9 @@ export function gitHead(root) {
 }
 const packageVersion = root => { try { return JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version || null; } catch { return null; } };
 
-export function createWorkbench({ root, port = 0, log = () => {} }) {
+export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }) {
   root = realpathSync(resolve(root));
+  const version = versionReader(root, childEnv(), versionFetch);
   const token = randomBytes(24).toString("hex");
   const cli = join(root, "dist", "src", "cli", "premium.js");
   const guard = join(root, "scripts", "test-network-guard.mjs");
@@ -141,6 +143,10 @@ export function createWorkbench({ root, port = 0, log = () => {} }) {
 
   // ---------- API ----------
   const api = {
+    async "GET /api/version"() {
+      const snapshot = await version();
+      return { ...snapshot, runCommit: child && child.exitCode === undefined ? child.runCommit : null };
+    },
     async "GET /api/hello"() {
       return { root, cli: existsSync(cli), plan: !!(await contract("plan-contract.js")), progress: !!(await contract("progress.js")),
         node: process.version, platform: process.platform, commit: gitHead(root), version: packageVersion(root), run: runState() };
@@ -276,7 +282,8 @@ export function createWorkbench({ root, port = 0, log = () => {} }) {
       const args = ["--import=" + pathToFileURL(guard).href, ...cmd.argv.slice(1, 3), "--workbench-confirmation", entry.confirmation, ...cmd.argv.slice(3)];
       const p = spawn(process.execPath, args, { cwd: root, env: childEnv(), windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
       child = { p, pid: p.pid, startedAt: new Date().toISOString(), endedAt: null, exitCode: undefined, signal: null, out: "", err: "",
-        batchId: entry.plan.batchId, outDir: out, planId: body.planId, argv: cmd.argv };
+        batchId: entry.plan.batchId, outDir: out, planId: body.planId, argv: cmd.argv,
+        runCommit: entry.plan.generatedBy.gitCommit };
       const c = child;
       p.stdout.setEncoding("utf8").on("data", d => { c.out = capped(c.out + d); });
       p.stderr.setEncoding("utf8").on("data", d => { c.err = capped(c.err + d); });
