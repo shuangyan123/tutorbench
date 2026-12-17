@@ -1,0 +1,41 @@
+{
+  "schema": "tutorbench.evaluation-spec",
+  "schemaVersion": "0.1",
+  "protocol": "premium.offline-replay",
+  "batchId": "spec-tiles",
+  "question": "How does the synthetic tutor respond on the tiles card?",
+  "materials": {
+    "profile": "synthetic-tiles",
+    "configSha256": "sha256:3750270b5bb4b192ff0c0b976c821d7139743f0b23bec70b7639f25b76ec594c",
+    "tapeSha256": "sha256:23db928fde496ba23efe4ec0d2d4ba3191546dcd50b9ea6c2050259d9c204f7a",
+    "lockSha256": "sha256:eab4e6e77278343065acefe24b3e35bffaca4db39cbba8973952043a5559eb5f",
+    "judgePrompts": "fixture"
+  },
+  "cases": [
+    {
+      "id": "synthetic-tiles",
+      "version": "1.0.0",
+      "contentHash": "sha256:83fab76b0c6066ede3882305c054c2160e6bbe2f6ed0716376cca99a37a56032"
+    }
+  ],
+  "languages": [
+    "en"
+  ],
+  "repeats": 1,
+  "subjects": [
+    {
+      "id": "tiles",
+      "version": "tiles-v1"
+    }
+  ],
+  "scoring": {
+    "criteria": "premium.default",
+    "judgeConfig": "synthetic-panel-v1",
+    "rulesVersion": "1.0.0"
+  },
+  "budget": {
+    "usd": 1,
+    "reserveUsd": 0.01,
+    "hardCapUsd": 1.25
+  }
+}
