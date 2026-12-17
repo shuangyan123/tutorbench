@@ -25,7 +25,7 @@
 4. 运行请求带 `planId`、当前 `target`、当前 `options`。
 5. 不从旧计划回填：编辑后的配置路径来自本次表单写出的副本，任何编辑都会清掉它。
 6. 按下"开始"后、请求发出前，本页就把这份计划标为已用，确认清空；连按两次只发一次（测试断言只有一次 `POST /api/run`）。
-7. 停止后续跑：先撤回停止标记，再重新生成计划（Core 列出剩余位置）并重新确认，按钮写"续跑"。
+7. 停止后续跑：一个"继续运行"按钮先撤回停止标记，再重新生成计划（Core 列出剩余位置、给出费用），续跑卡片列出批次与目录、剩余任务、费用和不能确认的原因；按"确认续跑"后按钮写"续跑"（UX-02，DECISIONS §11 F8；只用已有的 `/api/unstop`、`/api/plan`、`/api/run`）。
 8. 404 `plan_unknown`、409 `plan_changed` / `run_busy` / `run_not_offline` / `plan_unverified` / `plan_path` / `guard_missing`、400 `run_out`、连不上助手，各有一句话说明"没有启动"和下一步；子进程非零退出单独说明；标准错误里有 `workbench.plan_changed` 时写"计划之后材料或账本变了，Core 拒绝执行，没有写入任务"。
 9. `running` 只写"子进程已启动……启动不等于成功"，成功以退出码 0 和进度为准。
 10. 拒绝之后页面不重试；只给"重新生成计划"按钮。
@@ -127,7 +127,7 @@ GPT 集成验收后的补充（R01–R04 与两项核验）：
 | 要求 | 浏览器测试（`new-eval-browser.test.mjs`，真实 helper + Core，离线回放） |
 |---|---|
 | 快速测试与完整评测共用 Core Plan | 第 1、2 组：两种入口的计划都在同一个计划列表里，工作台读到同一份 |
-| 新旧入口启动、停止、重新计划后续跑 | 第 1 组（新评测启动一次、结束）；第 3 组（工作台：确认、启动、按任务间停止、撤回停止、重新计划、确认、续跑到 400/400） |
+| 新旧入口启动、停止、重新计划后续跑 | 第 1 组（新评测启动一次、结束）；第 3 组（工作台：确认、启动、按任务间停止、继续运行（撤回停止 + 重新计划）、确认续跑、续跑到 400/400） |
 | 计划生成后编辑任意关键参数 | 第 2、3 组：编辑后确认撤销，改回原值仍不可确认 |
 | 异步计划响应乱序 | 第 2 组：计划返回延迟 1.5 秒，期间改表单，返回的计划被丢弃 |
 | 快速与完整切换后确认失效 | 第 2 组 |
@@ -165,5 +165,13 @@ GPT 集成验收（R01–R04 与两项核验）的反例，修复前全部失败
 | 1 N9 之前不把档案认定为本次运行的结果：即使载入的正是含本次进度的文件夹，也不自动打开，运行行不说"结果看研究档案" | "(attribution 1): even the folder holding the run's own progress opens no dossier by itself…" |
 | 2 保留手动入口，区分批次档案与这次调用的结果：按钮"查看批次档案"和说明；从运行行打开时档案头第一条写明不是那次运行的结果，别处打开时没有 | "(attribution 2): the batch dossier is opened by hand…" |
 | 3 别的输出目录里的复核与关口不算本批次证据：可靠性、导出、校准三层、复核包都标"来自别处" | "attribution 3: a review or gate output read only from another output folder…"（`dossier-browser.test.mjs`，不连助手） |
+
+创始人 Windows 本地体验后的两处简化（UX-01、UX-02，DECISIONS §11 F8），在 `9182dc5` 的页面上全部失败、改动后全部通过：
+
+| 要求 | 浏览器测试 |
+|---|---|
+| UX-01 语言只显示 English、中文；值、配置、计划仍是 `en`、`zh-CN` | "(UX-01): a language is offered by its name only…"（不连助手） |
+| UX-02 停止后一键"继续运行"：同一批次与目录，剩余任务、费用、确认，确认前不启动 | "with the helper (UX-02): after a stop, Continue the run asks Core for what is left…"；工作台规则测试与 R04 的续跑步骤也改走"继续运行" |
+| UX-02 材料变化或计划不可执行时写明原因，不启动；改回并重新读取后计划成立 | "with the helper (UX-02): Continue the run after the materials changed…" |
 
 Codex 的反例测试（`workbench.test.mjs`、`workbench-e2e.test.mjs` 的 `confirmation binds`）和 #483 的测试隔离原样保留，在 `npm test` 中运行。
