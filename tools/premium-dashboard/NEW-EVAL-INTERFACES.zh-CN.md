@@ -55,6 +55,7 @@ GPT 集成验收后的补充（R01–R04 与两项核验）：
 - 输出：`{files:[{path, size, text}], truncated:false}`，path 相对 `out`；只含 `index.jsonl` 中属于该批次的行所指的 `records/*.json`、`batches/<batchId>.json`、`progress/<batchId>.jsonl`、`index.jsonl` 本身。
 - 异常：400 路径越出仓库或批次 ID 不合法；404 文件夹不存在；413 超过总量上限（建议与页面导入预算一致，单文件 16 MiB、合计 64 MiB）。
 - 验收：快速测试结束后不经选择器打开档案，记录数 1；`../` 和其他批次的文件不返回；`.premium.sqlite` 从不返回；运行中调用只返回已完成的行。
+- 档案归属保护（DECISIONS §11 F7）之后：N1 只省掉选文件夹这一步。没有 N9 时，读到的文件仍按"批次档案"呈现，不自动打开，也不说成这次运行的结果。
 
 ### N2 结构化的执行拒绝原因
 
@@ -108,13 +109,14 @@ GPT 集成验收后的补充（R01–R04 与两项核验）：
 - 需要：交给启动器的计划文件与配置指纹，由启动器自己核对后授权；不新增网页直接调用。
 - 验收：计划之后改了配置时，启动器拒绝。
 
-### N9 运行状态带上调用 ID
+### N9 运行状态带上调用 ID（后端与接口由 Codex 实现）
 
-- 场景：退出后判断已载入的文件夹是否就是这次运行的输出。现在页面用助手读到的进度文件里最新一次调用的 `invocationId`，去和已载入文件夹的进度文件比对。
+- 场景：退出后判断已载入的文件夹是否就是这次运行的输出。页面现在只能用助手读到的进度文件里最新一次调用的 `invocationId` 去和已载入文件夹的进度文件比对；这次运行之后若有人在同一目录再跑同一批次（例如命令行），"最新一次"就不是它。所以在 N9 实现前，页面不把任何档案认定为这次调用的结果，只给"批次档案"，由人手打开，并写明区别（DECISIONS §11 F7）。
 - 输入：无（`GET /api/run`）。
 - 输出：增加 `invocationId`（子进程写入进度文件的那一个），未写入前为 `null`。
 - 异常：无新增。
-- 验收：两个输出目录同一批次 ID，各跑一次，各自的 `invocationId` 只出现在自己目录的进度文件里。
+- 验收：两个输出目录同一批次 ID，各跑一次，各自的 `invocationId` 只出现在自己目录的进度文件里；同一目录先由助手跑、再由命令行跑同一批次，`GET /api/run` 给的是助手那一次。
+- 还需 Codex 判断：`invocationId` 只能证明进度属于这次调用。要把档案里的记录对到这次调用，记录要带 `invocationId`，或进度事件要列出这次调用写出的记录 ID；目前两者都没有（`src/premium/progress.ts` 只在进度事件里写它）。页面在这之前不会把记录说成某次调用的。
 
 ### 不做
 
@@ -131,7 +133,7 @@ GPT 集成验收后的补充（R01–R04 与两项核验）：
 | 快速与完整切换后确认失效 | 第 2 组 |
 | 多次点击启动、跨页面旧计划复用 | 第 1、3 组只发一次运行请求；第 2 组：工作台的新计划使快速测试的计划"已被取代"；另一标签页的计划使本页启动收到 404 |
 | 材料漂移、账本变化、验证器不可用 | 第 4 组：回放带改动、账本改动各一次，Core 退出 1，提示正确、无进度文件、不重试；验证器缺失用标明的测试夹具替换助手回答 |
-| 离线成功后进入研究档案 | 第 1 组：载入输出文件夹后自动打开该批次档案，记录 1 条 |
+| 离线成功后进入批次档案 | 第 1 组：载入输出文件夹后不自动打开；按"查看批次档案"打开，记录 1 条（F7 起） |
 | file:// 与官网示例不获得执行权限 | 第 2、4 个文件页测试：没有确认按钮和开始按钮 |
 | 不调用真实模型 API | 只跑离线回放，运行在网络守卫下；页面断言没有请求离开本页 |
 
@@ -144,7 +146,7 @@ GPT 集成验收（R01–R04 与两项核验）的反例，修复前全部失败
 | R01 未失焦的输入也撤销确认 | "a key typed into a field of the workbench…" |
 | R02 地址栏、前进后退、按钮同一规则，只在真切换时撤销，深链接打开完整评测 | "the address switches the way in…" |
 | R03 同名批次另一目录的运行、进度、停止不归这份计划 | "a run in one folder is not the run…" |
-| R03 研究档案只从本次输出目录打开，读错目录说明原因 | "the research dossier of a run opens only from its own output folder…" |
+| R03 同名批次另一目录的档案不当作本次输出，读错目录说明原因；任何目录都不自动打开（F7 起） | "a dossier of the same batch id from another folder is never taken for the run's output…" |
 | R04 同一分钟两次快速测试不同批次 | "quick tests set up in the same minute…" |
 | R04 跑完换新批次，停止后续跑保留原批次 | "a quick test run to the end gives the next one a new batch…" |
 | 核验 1 配置在读取后被改 | "a config changed on disk…"（新评测）与 "the workbench holds its plan…"（工作台） |
@@ -153,7 +155,15 @@ GPT 集成验收（R01–R04 与两项核验）的反例，修复前全部失败
 | R05 算指纹期间改了表单：这次按下作废，什么也不发出 | "a plan is asked for the form as it was pressed…" |
 | R05 指纹拿不到时两种入口都不能确认 | "a plan whose config fingerprint the page could not work out…" |
 | R05 指纹没算完就按"现在生成计划"：先等指纹，再按指纹核对 | "a plan pressed while the fingerprint is still being worked out…" |
-| R06 两个同名批次输出目录一起载入：不自动打开档案；只载入本次目录才打开 | "a run's dossier opens on its own only when its records come from the folder…" |
+| R06 两个同名批次输出目录一起载入：写明来自哪几个文件夹；只载入本次目录时说明消失，仍不自动打开（F7 起） | "a batch read from more than one folder is said to be mixed…" |
 | R07 离开视图再回到同一份计划，轮询恢复并跟到结束（新评测与工作台），同一时间只有一条轮询 | "leaving the view during a run and coming back…" |
+
+档案归属保护（GPT 批准 R05–R07 后，基线 `62c55bf`，DECISIONS §11 F7）的反例，在 `62c55bf` 的页面上全部失败、修复后全部通过：
+
+| 要求 | 浏览器测试 |
+|---|---|
+| 1 N9 之前不把档案认定为本次运行的结果：即使载入的正是含本次进度的文件夹，也不自动打开，运行行不说"结果看研究档案" | "(attribution 1): even the folder holding the run's own progress opens no dossier by itself…" |
+| 2 保留手动入口，区分批次档案与这次调用的结果：按钮"查看批次档案"和说明；从运行行打开时档案头第一条写明不是那次运行的结果，别处打开时没有 | "(attribution 2): the batch dossier is opened by hand…" |
+| 3 别的输出目录里的复核与关口不算本批次证据：可靠性、导出、校准三层、复核包都标"来自别处" | "attribution 3: a review or gate output read only from another output folder…"（`dossier-browser.test.mjs`，不连助手） |
 
 Codex 的反例测试（`workbench.test.mjs`、`workbench-e2e.test.mjs` 的 `confirmation binds`）和 #483 的测试隔离原样保留，在 `npm test` 中运行。
