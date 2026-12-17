@@ -25,7 +25,7 @@
 4. 运行请求带 `planId`、当前 `target`、当前 `options`。
 5. 不从旧计划回填：编辑后的配置路径来自本次表单写出的副本，任何编辑都会清掉它。
 6. 按下"开始"后、请求发出前，本页就把这份计划标为已用，确认清空；连按两次只发一次（测试断言只有一次 `POST /api/run`）。
-7. 停止后续跑：一个"继续运行"按钮重新生成计划（Core 列出剩余位置、给出费用），不动停止标记；续跑卡片列出批次与目录、剩余任务、费用和不能确认的原因；按"确认续跑"后按钮写"续跑"，按下时才撤回停止标记、确认撤掉了才启动（UX-02，DECISIONS §11 F8、F9；只用已有的 `/api/plan`、`/api/unstop`、`/api/run`）。续跑计划的原批次、输出目录、科研身份和账本一致性是 `wbGate` 的一部分，确认和启动同一道门。
+7. 停止后续跑：一个"继续运行"按钮重新生成计划（Core 列出剩余位置、给出费用），不动停止标记；续跑卡片列出批次与目录、剩余任务、费用和不能确认的原因；按"确认续跑"后按钮写"续跑"，按下时才撤回停止标记、确认撤掉了才启动（UX-02，DECISIONS §11 F8、F9；只用已有的 `/api/plan`、`/api/unstop`、`/api/run`）。续跑计划的原批次、输出目录、科研身份和账本一致性是 `wbGate` 的一部分，确认和启动同一道门。按 Codex 的续跑交接说明（DECISIONS §11 F10）：科研身份含配置指纹、Core 提交、逻辑 runId 和 options 顺序；只有普通人工停止（`operator_stop`、退出码 0、标记还在）才续跑；unknown、无法解释的待核验项、超预算不续跑；无剩余直接说已完成；按续跑时依次 `GET /api/run`、`GET /api/stop`、`POST /api/unstop`、`GET /api/stop`，最后 `POST /api/run`，每步不重试，其间改表单就停。
 8. 404 `plan_unknown`、409 `plan_changed` / `run_busy` / `run_not_offline` / `plan_unverified` / `plan_path` / `guard_missing`、400 `run_out`、连不上助手，各有一句话说明"没有启动"和下一步；子进程非零退出单独说明；标准错误里有 `workbench.plan_changed` 时写"计划之后材料或账本变了，Core 拒绝执行，没有写入任务"。
 9. `running` 只写"子进程已启动……启动不等于成功"，成功以退出码 0 和进度为准。
 10. 拒绝之后页面不重试；只给"重新生成计划"按钮。
@@ -182,5 +182,15 @@ GPT 集成验收（R01–R04 与两项核验）的反例，修复前全部失败
 | 修改输出目录、修改批次 ID：门禁拦下，`wbConfirm`、伪造确认、`wbLaunch` 都过不去；改回后成立 | "(final close): a resume plan of another output folder or another batch id…" |
 | 账本缺失：Core 可执行的"整批重跑"被门禁拦下；只缺账本时 Core 阻碍并写白话原因；科研身份与账本不一致的源码反例 | "(final close): a missing ledger is said and held…" |
 | 确认后编辑表单：确认撤销，直接启动不发请求，停止标记还在 | "(final close): an edit after the confirmation withdraws it…" |
+
+按 Codex 的续跑交接说明逐条补齐（基线 `3a617be`，DECISIONS §11 F10），前 5 项在 `3a617be` 的页面上全部失败、改动后全部通过：
+
+| 交接要求 | 浏览器测试（真实 helper + Core） |
+|---|---|
+| 第 4 步：费用行有已花（共享额度用 `sharedSpentUsd`），`withinBudget` 为 null 写"不保证够用"；警告、待核验按代码列出 | "with the helper (UX-02): after a stop, Continue the run asks Core for what is left…" |
+| 第 2 步：配置指纹属于原运行身份，同样设定重存也拦下；放回原字节后成立 | "with the helper (UX-02): Continue the run after the materials changed…" |
+| 第 2、3 步：配置指纹、Core 提交、runId、options 顺序；已完成位置丢失；非 `operator_stop`、退出码非 0 或未见、标记不在；unknown、无法解释的待核验、超预算；无剩余 | "(final close): a missing ledger is said and held…"（源码反例，逐条核对卡片原话） |
+| 第 5 步：按续跑时仍有运行 → 不撤回不启动；标记已不在 → 不撤回不启动，再规划被拦；放回标记后，撤回途中改表单 → 撤回 1 次、启动 0 次 | "(final close, Codex's resume handover step 5): at Resume the page finds the old run exited…" |
+| 所有拼出来的续跑键（门、短语、原因）中英文都有 | "every word the view uses exists in both languages" |
 
 Codex 的反例测试（`workbench.test.mjs`、`workbench-e2e.test.mjs` 的 `confirmation binds`）和 #483 的测试隔离原样保留，在 `npm test` 中运行。
