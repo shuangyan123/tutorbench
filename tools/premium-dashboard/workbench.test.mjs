@@ -2,6 +2,8 @@
 // config here is synthetic: the sample was written by Core's own `premium plan` and an offline replay run.
 /* global Buffer, URL, structuredClone, setTimeout */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { versionReader } from "./workbench-version.mjs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, copyFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
@@ -353,6 +355,8 @@ test("the helper: local host only, token and JSON required, paths kept in the ch
   try {
     assert.equal((await raw(port, "/api/hello", { headers: { ...H, host: "evil.test:" + port } })).status, 421, "DNS rebinding is refused");
     assert.equal((await raw(port, "/api/hello", { headers: { host: H.host } })).status, 403, "no token");
+    assert.equal((await raw(port, "/api/version", { headers: { host: H.host } })).status, 403);
+    assert.equal((await raw(port, "/api/version", { headers: { ...H, origin: "https://example.org" } })).status, 403);
     assert.equal((await raw(port, "/api/hello", { headers: { ...H, origin: "http://evil.test" } })).status, 403, "foreign origin");
     assert.equal((await raw(port, "/api/stop", { method: "POST", headers: { ...H, "content-type": "text/plain" }, body: "{}" })).status, 415, "a form post cannot drive it");
     const hello = JSON.parse((await raw(port, "/api/hello", { headers: H })).text);
@@ -456,4 +460,77 @@ test("missing, rejecting or removed Core validators cannot start a replay", asyn
     assert.equal((await post("/api/run", { planId: plan.planId })).status, accepted ? 409 : 404);
     assert.equal(existsSync(join(root, "env.run.json")), false);
   }
+});
+
+function versionFixture(t) {
+  const root = mkdtempSync(join(tmpdir(), "observatory version "));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.org",
+    "-c", "commit.gpgSign=false", ...args], { cwd: root, encoding: "utf8", windowsHide: true }).trim();
+  git("init", "-q", "-b", "main");
+  git("commit", "-qm", "base", "--allow-empty");
+  return { root, git, base: git("rev-parse", "HEAD") };
+}
+
+const remoteHistory = (...rows) => async () => ({ ok: true, json: async () => rows });
+
+test("version caches only public main, refreshing branch, detached HEAD and local changes", async t => {
+  const { root, base, git } = versionFixture(t);
+  let calls = 0, time = 0;
+  const read = versionReader(root, process.env, async url => {
+    calls++;
+    assert.equal(url, "https://api.github.com/repos/shuangyan123/tutorbench/commits?sha=main&per_page=30");
+    return remoteHistory({ sha: base, parents: [] })();
+  }, 4000, () => time);
+  const [a, b] = await Promise.all([read(), read()]);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a, { currentCommit: base, latestCommit: base, branch: "main", dirty: false,
+    checkedAt: new Date(0).toISOString(), status: "latest" });
+  git("switch", "-qc", "topic");
+  assert.equal((await read()).status, "development");
+  git("switch", "-q", "--detach");
+  assert.equal((await read()).branch, null);
+  git("switch", "-q", "main");
+  writeFileSync(join(root, "change"), "local");
+  assert.equal((await read()).dirty, true);
+  git("add", "change");
+  assert.equal((await read()).status, "development");
+  assert.equal(calls, 1);
+  time = 60001;
+  assert.notEqual((await read()).checkedAt, a.checkedAt);
+  assert.equal(calls, 2);
+});
+
+test("version proves ancestry by parents or local Git, never by inequality or list position", async t => {
+  const { root, base, git } = versionFixture(t);
+  const read = (...rows) => versionReader(root, process.env, remoteHistory(...rows))();
+  const missing = "a".repeat(40);
+  assert.equal((await read({ sha: missing, parents: [] }, { sha: base, parents: [] })).status, "unknown");
+  assert.equal((await read({ sha: missing, parents: [{ sha: base }] })).status, "behind");
+  git("switch", "-qc", "other");
+  git("commit", "-qm", "other", "--allow-empty");
+  const tip = { sha: git("rev-parse", "HEAD"), parents: [] };
+  git("switch", "-q", "main");
+  assert.equal((await read(tip)).status, "behind");
+  git("commit", "-qm", "local", "--allow-empty");
+  assert.equal((await read(tip)).status, "different");
+  assert.equal((await read({ sha: base, parents: [] })).status, "development");
+  writeFileSync(join(root, ".git", "shallow"), git("rev-parse", "HEAD") + "\n");
+  assert.equal((await read(tip)).status, "unknown");
+});
+
+test("version fails closed on offline, HTTP errors, invalid history and network timeout", async t => {
+  const { root, base } = versionFixture(t);
+  let aborted = false;
+  for (const requestVersion of [async () => { throw new Error("offline"); }, async () => ({ ok: false }),
+    remoteHistory({ sha: "invalid", parents: [] }), (_, { signal }) => new Promise((resolve, reject) => {
+      const timer = setTimeout(resolve, 1000);
+      signal.addEventListener("abort", () => { aborted = true; globalThis.clearTimeout(timer); reject(signal.reason); });
+    })]) {
+    const result = await versionReader(root, process.env, requestVersion, 20)();
+    assert.equal(result.status, "unknown");
+    assert.equal(result.currentCommit, base);
+    assert.equal(result.latestCommit, null);
+  }
+  assert.equal(aborted, true);
 });
