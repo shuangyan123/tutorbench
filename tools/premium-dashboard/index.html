@@ -1441,6 +1441,8 @@ button.ecn-case:hover, button.ecn-case:focus-visible { text-decoration-color: va
 .wb-actions button[disabled] { opacity: .45; cursor: default; }
 .btn-primary.wb-stop { background: var(--crit-ink); border-color: var(--crit-ink); }
 .wb-err { color: var(--crit-ink); }
+/* After a run: what the batch dossier is, in the run line's own colour, before the way to it. */
+.wb-batch-note { color: var(--ink-2); }
 .wb-pick { display: inline-flex; gap: 8px; align-items: center; color: var(--ink-2); }
 .wb-pick select { max-width: min(26em, 70vw); }
 .rate-fig.wb-st-blocked .rf-num, .rate-fig.wb-within-no .rf-num { color: var(--crit-ink); }
@@ -1872,6 +1874,10 @@ table.dr-table .dr-issue .dr-state { color: var(--crit-ink); }
 table.dr-table .dr-unknown .dr-state { color: var(--ink); }
 table.dr-table .dr-unknown .dr-state::before { content: "◆ "; font-size: 10px; color: var(--warn-edge); }
 table.dr-table .dr-unset .dr-state { color: var(--ink-3); }
+/* A review or gate output read only from a folder the batch's own files are not in: shown as written, never as done. */
+table.dr-table .dr-elsewhere .dr-state, table.dx-table .dx-away { color: var(--ink); }
+:is(table.dr-table .dr-elsewhere .dr-state, table.dx-table .dx-away, .away-note)::before { content: "◆ "; font-size: 10px; color: var(--warn-edge); }
+.away-note { color: var(--ink); }
 .purp-unknown { color: var(--ink-3); }
 .de-list { margin: 0; display: grid; gap: 6px; max-width: 110ch; font-size: 13.5px; }
 .de-list > div { display: grid; grid-template-columns: minmax(8em, 12em) minmax(0, 1fr); gap: 14px; align-items: baseline; }

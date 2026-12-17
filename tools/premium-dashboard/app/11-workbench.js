@@ -3,7 +3,7 @@
 // index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, catEntry, clear, code, crypto, el, envIssues, fetch, fig, ident, neRefresh, openDossier, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, st, t, techDetails, whenShort */
+/* global $, catEntry, clear, code, crypto, el, envIssues, fetch, fig, folderWord, ident, neRefresh, openDossier, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, st, t, techDetails, whenShort */
 /* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
@@ -662,13 +662,14 @@ function wbRunLine(plan, entry) {
   return el("p", { class: "wb-run-line wb-err small", role: "status", "data-tip": runOf.stderr || null },
     earlier + (drift ? t("wbChildDrift") : t("wbChildFailed", { c: runOf.exitCode == null ? (runOf.signal || "—") : runOf.exitCode })));
 }
-// Whether what is open in the page is this run's output, and only it: { ok, why: "miss" | "mixed", folders }.
-// - Proof of the run: a progress file of the batch that names the newest invocation the helper read from
+// Where the page's files of a run's batch come from: { ok, why: "miss" | "mixed", folders }.
+// - The folder: a progress file of the batch that names the newest invocation the helper read from
 //   <out>/progress/<batch>.jsonl. Invocation ids are random, so a folder of the same name, or an older output of a batch
 //   with the same id, does not pass.
-// - Its dossier is this run's only when every file of the batch the page read (records, batch files, report, progress
-//   files) comes from the folder of that proving progress file (GPT's second review, R06). A folder holding this
-//   output beside another one of the same batch id would otherwise give the dossier the other folder's records.
+// - Every file of the batch the page read (records, batch files, report, progress files) comes from that folder (R06).
+// This places the files in the run's output folder; it does not prove they are this run's. The helper does not say which
+// invocation it started (N9, Codex's), so the newest invocation in that progress file may be another one, such as a
+// run of the same batch from the command line. Nothing opens, and nothing is called this run's result, on its strength.
 const wbRootOf = p => { const m = /^((?:[^/]+\/)*)progress\/[^/]+\.jsonl$/u.exec(p || ""); return m ? m[1] : null; };
 function wbRunProof(out, batchId) {
   const w = wbState(), L = w.live, miss = { ok: false, why: "miss", folders: [] };
@@ -682,28 +683,34 @@ function wbRunProof(out, batchId) {
   if (root === null || !read || !read.size || folders.length !== 1 || folders[0] !== root) return { ok: false, why: folders.length > 1 ? "mixed" : "miss", folders };
   return { ok: true, why: null, folders };
 }
-// After an offline run ended: its research dossier, once its own output folder is open in the page. The helper hands
-// the page no files of a run (see NEW-EVAL-INTERFACES.zh-CN.md, N1), so the folder is picked here and the dossier
-// opens on its own once it is read and shown to be this run's. A dossier of the same batch id from another folder is
-// never opened in its place: the folder is asked for again.
+// After an offline run ended: the way to its batch's dossier, by hand only (final attribution check, after GPT's
+// review of R05-R07). The helper hands the page no files of a run (N1) and does not say which invocation it ran (N9),
+// and the dossier of a batch gathers every file of that batch id the page read, earlier or other invocations included.
+// So the run line says what the batch dossier is, says when the page's files of the batch are not from the run's output
+// folder or come from more than one folder, and offers the folder to read; it never opens the dossier by itself.
 function wbDossierAction(run) {
   const w = wbState(), id = "premium/" + run.batchId, e = typeof catEntry === "function" ? catEntry(id) : null;
-  if (e && e.has.records && wbRunProof(run.out, run.batchId).ok) return el("button", { type: "button", class: "btn-quiet wb-dossier", onclick: () => openDossier(id) }, t("wbOpenDossier"));
-  const miss = w.loadMiss && w.loadMiss.out === run.out && w.loadMiss.batchId === run.batchId ? w.loadMiss : null;
-  const missWord = miss ? (miss.why === "mixed" ? t("wbLoadMixed", { o: run.out, f: miss.folders.map(x => x.replace(/\/$/u, "") || "/").join("、") }) : t("wbLoadMiss", { o: run.out })) : null;
-  return el("span", { class: "wb-dossier-box" }, miss ? el("span", { class: "wb-err wb-load-miss", text: missWord + " " }) : null,
-    el("label", { class: "btn-quiet wb-dossier", for: "pick-folder", "data-tip": t("wbLoadOutTip", { o: run.out }),
+  const loaded = !!(e && e.has.records), proof = loaded ? wbRunProof(run.out, run.batchId) : null;
+  const asked = w.loadMiss && w.loadMiss.out === run.out && w.loadMiss.batchId === run.batchId ? w.loadMiss : null;
+  const where = proof ? (proof.ok ? null : proof) : asked;
+  const whereWord = where ? (where.why === "mixed" ? t("wbLoadMixed", { o: run.out, f: where.folders.map(folderWord).join(st.lang === "zh" ? "、" : ", ") }) : t("wbLoadMiss", { o: run.out })) : null;
+  return el("span", { class: "wb-dossier-box" },
+    loaded ? el("span", { class: "wb-batch-note", text: t("wbBatchNote", { b: run.batchId }) + " " }) : null,
+    where ? el("span", { class: "wb-err wb-load-miss", text: whereWord + " " }) : null,
+    loaded ? el("button", { type: "button", class: "btn-quiet wb-batch-dossier", onclick: () => openDossier(id, null, { from: "run", out: run.out, batchId: run.batchId }) }, t("wbBatchDossier")) : null,
+    proof && proof.ok ? null : el("label", { class: "btn-quiet wb-dossier", for: "pick-folder", "data-tip": t("wbLoadOutTip", { o: run.out }),
       onclick: () => { w.afterLoad = { id, out: run.out, batchId: run.batchId }; w.loadMiss = null; } }, t("wbLoadOut", { o: run.out })));
 }
-// Called once a folder is read (app/02): the dossier asked for opens only when the folder is that run's output.
+// Called once a folder asked for on the run line is read (app/02). Nothing opens: the run line is drawn again and says
+// what the folder holds for the run.
 function wbAfterLoad(open) {
   const w = st.wb, want = w && w.afterLoad;
   if (!want) return;
   w.afterLoad = null;
   if (open) return;
   const proof = wbRunProof(want.out, want.batchId);
-  if (catEntry(want.id) && catEntry(want.id).has.records && proof.ok) openDossier(want.id);
-  else { w.loadMiss = { ...want, why: proof.why || "miss", folders: proof.folders }; wbLiveRedraw(); }
+  w.loadMiss = proof.ok ? null : { ...want, why: proof.why || "miss", folders: proof.folders };
+  wbLiveRedraw();
 }
 
 // ---------- Plate II: the plan ----------

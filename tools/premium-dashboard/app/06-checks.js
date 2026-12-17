@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, allNotes, clsOf, code, covText, el, h3, hint, kappaText, latText, openRun, pct0, saveZip, shortHash,
+/* global $, M, allNotes, clsOf, code, covText, el, folderWord, foreignFolders, h3, hint, kappaText, latText, openRun, pct0, saveZip, shortHash,
   st, sumText, t, usd, usdDiff, usdFine, whenShort */
 /* exported renderOps */
 
@@ -233,11 +233,16 @@ async function exportPack(batchId) {
     add(s ? base(s.path) : "expectations.json", await raw(s, c.expectations), "expectations");
   }
   // The content review and every gate or final output that names this batch, as the reviewer and the checker wrote them.
-  const review = d.reviews.get(batchId);
-  if (review) add("content-review-" + batchId + ".json", await raw(src && src.reviews.get(batchId), review), "content-review");
-  for (const o of c.final.outputs) {
-    const s = src && src.gates.find(x => x.value === o.gate);
-    add(s ? base(s.path) : "gate-" + o.scope + ".json", await raw(s, o.gate), o.kind === "final" ? "final-output" : "gate-output");
+  // One read only from a folder none of the batch's own files came from goes in as written, marked as from that folder
+  // and not counted as this batch's evidence (foreignFolders, app/02).
+  const review = d.reviews.get(batchId), reviewAway = review ? foreignFolders(batchId, "review", review) : null;
+  const awayAt = c.final.outputs.map(o => foreignFolders(batchId, "gate", o.gate)), away = { review: reviewAway, outputs: [] };
+  const awayLine = f => " · read from another folder (" + f.map(folderWord).join(", ") + "), not where this batch's files are: NOT counted as this batch's evidence / 读自另一个文件夹，不是本批次文件所在处：不计为本批次的证据";
+  if (review) add("content-review-" + batchId + ".json", await raw(src && src.reviews.get(batchId), review), "content-review", reviewAway ? { readFrom: reviewAway } : null);
+  for (const [i, o] of c.final.outputs.entries()) {
+    const s = src && src.gates.find(x => x.value === o.gate), f = awayAt[i];
+    if (f) away.outputs.push({ kind: o.kind, scope: o.scope, verdict: o.verdict, readFrom: f });
+    add(s ? base(s.path) : "gate-" + o.scope + ".json", await raw(s, o.gate), o.kind === "final" ? "final-output" : "gate-output", f ? { readFrom: f } : null);
   }
   if (c.probeSet) {
     const s = src && src.probeSets.find(x => x.value === c.probeSet);
@@ -276,8 +281,8 @@ async function exportPack(batchId) {
     "- records/: " + recs.length + " records of this batch, " + recs.filter(r => sup[r.runId]).length + " superseded / 本批全部记录，含被替代的",
     "- " + [batch ? "batches/" + batchId + ".json" : null, report ? "calibration-report-" + batchId + ".json" : null, indexText != null ? "index.jsonl (this batch's lines, unchanged / 本批的行，原样)" : null].filter(Boolean).join(", "),
     "- expectations: " + yesNo(hasRole("expectations")),
-    "- content review / 内容复核: " + yesNo(hasRole("content-review"), review ? review.status : null),
-    "- gate or final outputs / 关口或最终结论: " + (c.final.outputs.length ? c.final.outputs.map(o => o.kind + " " + o.scope + " " + o.verdict).join(", ") : "none / 没有"),
+    "- content review / 内容复核: " + yesNo(hasRole("content-review"), review ? review.status : null) + (reviewAway ? awayLine(reviewAway) : ""),
+    "- gate or final outputs / 关口或最终结论: " + (c.final.outputs.length ? c.final.outputs.map((o, i) => o.kind + " " + o.scope + " " + o.verdict + (awayAt[i] ? awayLine(awayAt[i]) : "")).join(", ") : "none / 没有"),
     "- probe file / 探针文件: " + (c.probes ? yesNo(hasRole("probe-set"), (batch && batch.probeSetVersion) || null) : "not a probe batch / 不是探针批次"),
     "- review-index.csv: one row per record. Checker results are copied from the report; counts come from the records. / 每段一行：检查器结论照抄报告，计数来自记录。",
     "  observatory_link is where the record opens in the Observatory: add it to the end of the page's address (index.html), then open the same runs folder. / observatory_link 是这段在 Observatory 里的位置：接在页面地址（index.html）后面，再打开同一个 runs 文件夹。",
@@ -296,9 +301,9 @@ async function exportPack(batchId) {
     "- Machine verdict / 机器判定: " + (m ? m.verdict + (m.reportVerdict !== m.verdict ? " (report verdict / 报告总结论 " + m.reportVerdict + ")" : "") + " · checker " + (m.checkerRevision || "v" + m.checkerVersion)
       + " · " + m.runsPassing + "/" + m.runs + " runs, " + m.groupsPassing + "/" + m.groups + " groups" : c.cannotCheck ? "CANNOT_CHECK" : "no report loaded / 未载入报告"),
     "- Content review / 内容复核: " + (L.class === "diagnostic" ? "not required for a diagnostic batch / 诊断批次不需要" : !rv.required && !review ? (report && report.humanReviewPending === true ? "pending (report: humanReviewPending) / 待复核" : "no review items / 没有复核项")
-      : !review ? "no review file loaded / 未载入复核文件" : rv.status + " · " + rv.counts.decided + "/" + rv.counts.items + " decided, " + rv.counts.fails + " failed, " + rv.counts.overrides + " overrides, " + rv.counts.pending + " pending"),
+      : !review ? "no review file loaded / 未载入复核文件" : rv.status + " · " + rv.counts.decided + "/" + rv.counts.items + " decided, " + rv.counts.fails + " failed, " + rv.counts.overrides + " overrides, " + rv.counts.pending + " pending" + (reviewAway ? awayLine(reviewAway) : "")),
     "- Final verdict / 最终结论: " + (L.final.refused ? "refused, a final verdict never takes a diagnostic batch / 不适用，最终结论不收诊断批次"
-      : L.final.outputs.length ? L.final.outputs.map(o => o.kind + " " + o.scope + ": " + o.verdict + (o.reviewStatus ? " (review " + o.reviewStatus + ")" : "")).join("; ") : "none loaded; the page never works one out / 未载入，页面不自己算"),
+      : L.final.outputs.length ? L.final.outputs.map((o, i) => o.kind + " " + o.scope + ": " + o.verdict + (o.reviewStatus ? " (review " + o.reviewStatus + ")" : "") + (awayAt[i] ? awayLine(awayAt[i]) : "")).join("; ") : "none loaded; the page never works one out / 未载入，页面不自己算"),
     "",
     "Not included / 没有放进来",
   ];
@@ -323,7 +328,9 @@ async function exportPack(batchId) {
     ...L,
     counts: { records: recs.length, adopted: recs.filter(r => !sup[r.runId]).length, superseded: recs.filter(r => sup[r.runId]).length, reviewItems: reviewRows.length, studentMessages: messageRows.length, readerNotes: noteRows.length },
     files: files.map(f => ({ path: f.path, role: f.role, bytes: P.bytesOf(f.data).length, sha256: P.sha256(P.bytesOf(f.data)),
-      ...(f.runId ? { runId: f.runId, adopted: f.adopted } : {}), ...(f.columns ? { rows: f.rows, columns: f.columns } : {}) })),
+      ...(f.runId ? { runId: f.runId, adopted: f.adopted } : {}), ...(f.columns ? { rows: f.rows, columns: f.columns } : {}),
+      ...(f.readFrom ? { readFrom: f.readFrom, countedAsEvidence: false } : {}) })),
+    ...(away.review || away.outputs.length ? { readElsewhere: away } : {}),
     notRead: ignored.map(x => ({ path: x.path, bytes: x.size })),
     rules: [
       "Machine verdict, content review and final verdict are separate layers; the page copies each from its own file and never derives one from another.",
@@ -332,6 +339,7 @@ async function exportPack(batchId) {
       "Usage counts that no call carried are null (not measured), never zero; known gives how many calls carried each.",
       "card is one card: the one the checker's report names (cardFrom report), else the first record's card (cardFrom first-record). cards lists every card version the records cover, with languages and record counts.",
       "notes.csv (role reader-notes), when present, holds notes a reader wrote in the exporting browser. It is not evidence, and no layer reads it.",
+      "A content review or gate output with readFrom was read only from a folder none of this batch's own files came from. It is included as written and is not counted as this batch's evidence; the layers above copy it as the file says.",
     ],
   };
   add("manifest.json", JSON.stringify(manifest, null, 2) + "\n", "manifest");

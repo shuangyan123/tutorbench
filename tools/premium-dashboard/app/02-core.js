@@ -8,7 +8,7 @@
   renderStart, renderValue, spotText, takeInstrument, tutorKeys, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
   neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad */
-/* exported DEMO, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
+/* exported DEMO, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
   when, whenShort, whoOf, whyText, runParams, runParamsOut */
 
 const M = globalThis.PremiumDashboardModel;
@@ -55,7 +55,7 @@ const st = {
   // A folder being read: its name and how many files were picked (null when none is).
   reading: null,
   // The catalogue's search and filters (app/15-catalogue.js), and the open dossier with its chapter (app/16-dossier.js).
-  cat: null, dossier: null,
+  cat: null, dossier: null, dossierFrom: null,
   // The desk's own state (which lines are open, whether every waiting item is shown), and when the open data was read.
   desk: null, loadedAt: null,
   // The new evaluation: which way in is open, its two setups, and what it read through the helper (app/18).
@@ -141,6 +141,7 @@ function load(input, source) {
   resetNav();
   st.cat = null;
   st.desk = null;
+  st.dossierFrom = null;
   st.loadedAt = Date.now();
   st.q = quotaView();
   // A folder that holds only quota files opens on the quota view.
@@ -300,13 +301,32 @@ async function loadFiles(files, name) {
   importTail = current.catch(() => {});
   return current;
 }
+// Where a content review or a gate output that names a batch was read from, against the runs folders that batch's own
+// files came from (records, batch file, report). One read only from other folders names the batch, but nothing in it
+// ties it to the records read here: another output folder can hold an older batch of the same id, or a review written
+// for other records. It is shown as written, with its folders, and never counted as the batch's evidence (final check
+// of the archive's attribution, after GPT's review of R05-R07). Null when a copy sits beside the batch's own files, or
+// when nothing was read from folders (the sample); else the folders it was read from.
+function foreignFolders(batchId, kind, value) {
+  const f = st.files;
+  if (!f || !f.batchRoots || value == null) return null;
+  const home = f.batchRoots.get(batchId) || new Set();
+  const same = x => x === value || JSON.stringify(x) === JSON.stringify(value);
+  const copies = (kind === "review" ? f.reviewCopies.get(batchId) || [] : f.gates).filter(x => same(x.value));
+  if (copies.some(x => home.has(x.root))) return null;
+  return copies.length ? [...new Set(copies.map(x => x.root))] : ["?"];
+}
+const folderWord = r => (r ? r.replace(/\/$/u, "") || "/" : "./");
 async function importFolder(files, name) {
   const input = { records: [], recordNames: [], recordRoots: [], batches: [], indexes: [], reports: [], expectations: [], reviews: [], gates: [], probeSets: [] };
   const extra = [], instFound = [], instErrors = [], wbFound = { plans: [], streams: [], configs: [], errors: [] };
   const src = { roots: [], indexes: new Map(), records: new Map(), batches: new Map(), batchCopies: new Map(), reports: new Map(), expectations: [], reviews: new Map(), gates: [], probeSets: [], ignored: [],
-    // The runs folders each premium batch was read from (records, batch files, report), every copy counted: a run's
-    // dossier opens on its own only from the one folder its progress proves (app/11, wbRunProof).
-    batchRoots: new Map() };
+    // The runs folders each premium batch was read from (records, batch files, report), every copy counted: the run line
+    // says whether the batch dossier comes from the one folder holding the run's progress (app/11, wbRunProof), and a
+    // review or gate output read from none of them is not the batch's evidence (foreignFolders).
+    batchRoots: new Map(),
+    // Every copy of a content review, by batch, with the folder it was read from (the model uses the first).
+    reviewCopies: new Map() };
   const fromRoot = (batchId, root) => { if (typeof batchId !== "string") return; const a = src.batchRoots.get(batchId); if (a) a.add(root); else src.batchRoots.set(batchId, new Set([root])); };
   const withPath = files.map(f => ({ f, path: (f.webkitRelativePath || f.fullPath || f.name).replace(/\\/gu, "/") }));
   const roots = src.roots = runsRoots(withPath.map(x => x.path));
@@ -394,7 +414,12 @@ async function importFolder(files, name) {
         else if (v && v.schema === "tutorbench.premium-run-record") record(v);
         else if (M.isReport(v)) { input.reports.push(v); src.reports.set(v.batchId, { root, path: rel, file: f }); fromRoot(v.batchId, root); readAs("premium", "report"); }
         else if (M.isExpectations(v)) { input.expectations.push(v); src.expectations.push({ root, path: rel, file: f, value: v }); readAs("premium", "expectations"); }
-        else if (M.isContentReview(v)) { input.reviews.push(v); if (!src.reviews.has(v.batchId)) src.reviews.set(v.batchId, { root, path: rel, file: f }); readAs("premium", "review"); }
+        else if (M.isContentReview(v)) {
+          input.reviews.push(v);
+          if (!src.reviews.has(v.batchId)) src.reviews.set(v.batchId, { root, path: rel, file: f });
+          if (src.reviewCopies.has(v.batchId)) src.reviewCopies.get(v.batchId).push({ root, path: rel, value: v }); else src.reviewCopies.set(v.batchId, [{ root, path: rel, value: v }]);
+          readAs("premium", "review");
+        }
         else if (M.isGateResult(v)) { input.gates.push(v); src.gates.push({ root, path: rel, file: f, value: v }); readAs("premium", "gate"); }
         else if (M.isProbeSet(v)) { input.probeSets.push(v); src.probeSets.push({ root, path: rel, file: f, value: v }); readAs("premium", "probes"); }
         else if (globalThis.PremiumQuota.isQuotaSnapshot(v)) { qSnaps.push({ path, value: v }); readAs("quota", "snapshot"); }

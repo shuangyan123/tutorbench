@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DROPS, HEAD, M, SPH, SPW, SP_ROOM, T, cellPick, clear, clsOf, code, colon, newTip, dropTabs, el, exportPack,
+/* global $, DROPS, HEAD, M, SPH, SPW, SP_ROOM, T, cellPick, clear, clsOf, code, colon, newTip, dropTabs, el, exportPack, folderWord, foreignFolders,
   fmtInt, focusCell, fpText, h3, head, langName, langShort, openRun, pairRow, pip, plateHead, relayout, render,
   runButton, select, setView, shaHex, shortHash, shortRun, smallTable, st, svg, t, usd, whoOf */
 /* exported renderCalibCompare, renderCalibration */
@@ -42,8 +42,13 @@ function classStrip(cls) {
 }
 // Three layers, never mixed: what the checker decided, what the reviewer decided, and the gate or final verdict written
 // from both. Each is copied from its own file; the page never turns one into another.
+// A review or gate output read only from a folder the batch's own files are not in is shown as written, with its folder,
+// and never as this batch's result: no pass or fail mark, and the final layer reads only outputs beside the batch.
+const awayWord = xs => xs.map(folderWord).join(st.lang === "zh" ? "、" : ", ");
 function calibLayers(c) {
   const m = c.machine, rv = c.review, fin = c.final, verdict = c.cannotCheck ? "CANNOT_CHECK" : m ? m.verdict : "none";
+  const rvAway = rv.file ? foreignFolders(c.batchId, "review", rv.file) : null;
+  const outs = fin.outputs.map(x => ({ x, away: foreignFolders(c.batchId, "gate", x.gate) })), own = outs.filter(o => !o.away).map(o => o.x), away = outs.filter(o => o.away);
   const layer = (no, title, kind, value, notes, cls) => el("div", { class: "layer " + cls, role: "listitem" },
     el("span", { class: "layer-no", text: no }), el("h3", { text: title }),
     el("p", { class: "layer-value" }, pip(kind), el("span", { text: value })),
@@ -63,20 +68,23 @@ function calibLayers(c) {
   } else if (!rv.file) review = layer("2", t("layerReview"), "needs_review", t("reviewNoFile"), [t("reviewNoFileNote", { n: rv.counts.needsReview + rv.counts.autoFail })], "review");
   else {
     const k = rv.counts;
-    review = layer("2", t("layerReview"), rv.complete ? (k.fails || k.undecidedFail ? "fail" : "good") : "needs_review", t(rv.complete ? "reviewComplete" : "reviewOpen"),
-      [t("reviewLine", { d: k.decided, n: k.items, f: k.fails, o: k.overrides }), k.pending ? t("reviewPendingLine", { p: k.pending }) : null,
+    review = layer("2", t("layerReview"), rvAway ? "calibration" : rv.complete ? (k.fails || k.undecidedFail ? "fail" : "good") : "needs_review", t(rv.complete ? "reviewComplete" : "reviewOpen"),
+      [rvAway ? el("p", { class: "small away-note", text: t("layerAway", { f: awayWord(rvAway) }) }) : null,
+        t("reviewLine", { d: k.decided, n: k.items, f: k.fails, o: k.overrides }), k.pending ? t("reviewPendingLine", { p: k.pending }) : null,
         k.undecidedFail ? t("reviewUndecidedLine", { u: k.undecidedFail }) : null,
-        t("reviewBy", { r: rv.reviewer || "—", b: rv.blind == null ? "—" : t(rv.blind ? "blindYes" : "blindNo") }), rv.scope ? el("p", { class: "small faint", text: rv.scope }) : null], "review");
+        t("reviewBy", { r: rv.reviewer || "—", b: rv.blind == null ? "—" : t(rv.blind ? "blindYes" : "blindNo") }), rv.scope ? el("p", { class: "small faint", text: rv.scope }) : null], "review" + (rvAway ? " away" : ""));
   }
+  const outLine = x => [t("finalKind_" + x.kind, { s: x.scope }), x.reviewStatus ? t("finalReview", { s: tOr("reviewStatus_" + x.reviewStatus, x.reviewStatus) }) : null,
+    x.batches.length > 1 ? t("finalMerged", { n: x.batches.length }) : null, x.overrides.length ? t("finalOverrides", { n: x.overrides.length }) : null,
+    x.errors.length ? t("finalErrors", { n: x.errors.length }) : null].filter(Boolean).join(" · ");
+  const awayNotes = away.map(o => el("p", { class: "small away-note", text: t("finalAway", { w: outLine(o.x) + " · " + tOr("v_" + o.x.verdict, o.x.verdict), f: awayWord(o.away) }) }));
   let final;
   if (fin.diagnostic) final = layer("3", t("layerFinal"), "calibration", t("finalRefused"), [t("finalRefusedNote")], "final");
   else if (!fin.outputs.length) final = layer("3", t("layerFinal"), "calibration", t("finalNone"), [t("finalNoneNote")], "final");
+  else if (!own.length) final = layer("3", t("layerFinal"), "calibration", t("finalOnlyAway"), awayNotes, "final away");
   else {
-    const o = fin.outputs[fin.outputs.length - 1];
-    final = layer("3", t("layerFinal"), vKind(o.verdict), tOr("v_" + o.verdict, o.verdict),
-      fin.outputs.map(x => [t("finalKind_" + x.kind, { s: x.scope }), x.reviewStatus ? t("finalReview", { s: tOr("reviewStatus_" + x.reviewStatus, x.reviewStatus) }) : null,
-        x.batches.length > 1 ? t("finalMerged", { n: x.batches.length }) : null, x.overrides.length ? t("finalOverrides", { n: x.overrides.length }) : null,
-        x.errors.length ? t("finalErrors", { n: x.errors.length }) : null].filter(Boolean).join(" · ")), "final v-" + String(o.verdict).toLowerCase());
+    const o = own[own.length - 1];
+    final = layer("3", t("layerFinal"), vKind(o.verdict), tOr("v_" + o.verdict, o.verdict), [...own.map(outLine), ...awayNotes], "final v-" + String(o.verdict).toLowerCase());
   }
   return el("div", { class: "layers", role: "list" }, machine, review, final);
 }
@@ -192,9 +200,10 @@ function renderCalibGroups(c) {
   box.append(el("div", { class: "cgrid-box" }, grid));
 }
 
-// The group as the newest gate or final output that names this batch writes it, after the content review.
+// The group as the newest gate or final output that names this batch writes it, after the content review. Only an output
+// read beside the batch's own files counts: one read only from another folder is not this batch's result.
 const afterReview = (c, key, lang) => {
-  const o = c.final.outputs[c.final.outputs.length - 1];
+  const own = c.final.outputs.filter(x => !foreignFolders(c.batchId, "gate", x.gate)), o = own[own.length - 1];
   return o ? o.groups.find(x => x.key === key && x.lang === lang) || null : null;
 };
 // A heat cell: the count in a single-hue wash, darker for more. Empty cells stay blank.
@@ -289,6 +298,8 @@ function renderCalibReview(c) {
   if (!c.checked) { box.append(el("p", { class: "empty-note", text: t("devNeedReport") })); return; }
   if (!rv.items.length) { box.append(el("p", { class: "empty-note", text: t("reviewNoItems") })); return; }
   if (c.cls === "diagnostic") box.append(el("p", { class: "small muted", text: t("reviewDiagNote") }));
+  const rvAway = rv.file ? foreignFolders(c.batchId, "review", rv.file) : null;
+  if (rvAway) box.append(el("p", { class: "small away-note", text: t("layerAway", { f: awayWord(rvAway) }) }));
   const rows = ["auto_pass", "needs_review", "auto_fail", ...Object.keys(rv.byMachine).filter(k => !["auto_pass", "needs_review", "auto_fail"].includes(k))];
   const cols = ["pass", "fail", "undecided"];
   const at = (m, dcs) => rv.items.filter(x => x.machine === m && (x.decision || "undecided") === dcs);

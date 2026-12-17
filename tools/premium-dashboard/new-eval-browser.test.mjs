@@ -16,7 +16,7 @@
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job, after
 // `npm run build`.
-/* global crypto, document, Event, File, MouseEvent, Response, catEntry, loadFiles, neMat, neNow, neRender, st, wbApi, wbBusy, wbMakePlan, setTimeout, window */
+/* global crypto, document, Event, File, MouseEvent, Response, catEntry, loadFiles, neMat, neNow, neRender, openDossier, st, wbApi, wbBusy, wbMakePlan, wbRunProof, setTimeout, window */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -386,7 +386,7 @@ async function typePath(h, id, value) {
   await h.pick("#" + id + "-path", value);
 }
 
-test("with the helper: Core's materials, a quick test planned, confirmed and started once, its end, and its research dossier", { timeout: 300000 }, async t => {
+test("with the helper: Core's materials, a quick test planned, confirmed and started once, its end, and its batch dossier", { timeout: 300000 }, async t => {
   await withHelper(t, "a", async ({ url, origin, rel, saved }) => {
     await withPage({ url: url + "#new", origin }, async h => {
       await h.until(ready, "the helper's materials", 200);
@@ -440,14 +440,18 @@ test("with the helper: Core's materials, a quick test planned, confirmed and sta
       assert.equal(await h.eval("!!document.querySelector('#wb-4 .wb-start') || !!document.querySelector('#wb-4 .wb-confirm')"), false);
       await h.eval("setView('new'); true");
       await sleep(200);
-      // The research dossier of the batch: its output folder is read (as the folder picker would hand it), then it opens.
+      // The batch's dossier: its output folder is read (as the folder picker would hand it); nothing opens by itself, and
+      // the dossier of the batch is opened by hand (final attribution check: it is the batch's, not proof of this run).
       const batch = e.batch;
-      assert.match(await h.text("#wb-5 .wb-dossier"), new RegExp("^Open " + rel + " for the research dossier$", "u"));
+      assert.match(await h.text("#wb-5 .wb-dossier"), new RegExp("^Open " + rel + " for the batch dossier$", "u"));
       await h.call(() => { document.querySelector("#wb-5 .wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
       assert.deepEqual(await h.eval("st.wb.afterLoad"), { id: "premium/" + batch, out: rel, batchId: batch });
       const name = rel.split("/").pop(), files = folderFiles(rel);
       assert.ok(files.some(f => /^[^/]+\/records\//u.test(f.path)) && files.some(f => f.path === name + "/batches/" + batch + ".json"));
       await loadFolder(h, files);
+      await h.until("!!document.querySelector('#wb-5 button.wb-batch-dossier')", "the way to the batch dossier");
+      assert.equal(await h.eval("st.view"), "new", "nothing opens by itself");
+      await h.click("#wb-5 button.wb-batch-dossier");
       await h.until(id => st.view === "dossier" && !!st.dossier && st.dossier.id === id, "the batch's dossier", 100, ["premium/" + batch]);
       assert.deepEqual(await h.call(id => { const e = catEntry(id); return [e.has.records, e.has.batchFile, e.has.progress, e.scale.n]; }, "premium/" + batch), [true, true, true, 1]);
     });
@@ -844,7 +848,7 @@ test("with the helper (R03): a run in one folder is not the run, the progress or
   });
 });
 
-test("with the helper (R03): the research dossier of a run opens only from its own output folder, never a dossier of the same batch id from another", { timeout: 300000 }, async t => {
+test("with the helper (R03): a dossier of the same batch id from another folder is never taken for the run's output, and no folder opens a dossier by itself", { timeout: 300000 }, async t => {
   await withHelper(t, "r03b", async ({ url, origin, rel, saved }) => {
     const batch = "r03b-" + process.pid, one = rel + "/one", two = rel + "/two";
     await withPage({ url: url + "#new", origin }, async h => {
@@ -856,20 +860,24 @@ test("with the helper (R03): the research dossier of a run opens only from its o
       await h.until("!!document.getElementById('ne-adv-out')", "the new evaluation");
       await quickRun(h, saved, two, null);
       assert.equal(await h.eval("st.wb.run.batchId"), batch);
-      // A dossier of this batch id is open, but it is folder one's: not offered as this run's.
+      // A dossier of this batch id is open, but it is folder one's: never offered as this run's, and said not to be from
+      // this run's output folder.
       assert.equal(await h.call(id => !!catEntry(id) && catEntry(id).has.records, "premium/" + batch), true);
       assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier')"), false, "no direct dossier of another folder");
-      assert.match(await h.text("#wb-5 .wb-dossier"), new RegExp("^Open " + two + " for the research dossier$", "u"));
+      assert.match(await h.text("#wb-5 .wb-load-miss"), /does not hold this run's progress/u);
+      assert.match(await h.text("#wb-5 .wb-dossier"), new RegExp("^Open " + two + " for the batch dossier$", "u"));
       // Folder one read again by mistake: no dossier opens, and the page says why.
       await h.call(() => { document.querySelector("#wb-5 label.wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
       await loadFolder(h, folderFiles(one));
       await sleep(300);
       assert.equal(await h.eval("st.view"), "new", "no dossier opened from the wrong folder");
       assert.match(await h.text("#wb-5 .wb-load-miss"), /does not hold this run's progress/u);
-      // Folder two: the dossier opens.
+      // Folder two: no dossier opens by itself either (final attribution check); the note goes, the batch dossier waits.
       await h.call(() => { document.querySelector("#wb-5 label.wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
       await loadFolder(h, folderFiles(two));
-      await h.until(id => st.view === "dossier" && !!st.dossier && st.dossier.id === id, "folder two's dossier", 100, ["premium/" + batch]);
+      await h.until("!document.querySelector('#wb-5 .wb-load-miss') && !!document.querySelector('#wb-5 button.wb-batch-dossier')", "folder two read");
+      await sleep(300);
+      assert.equal(await h.eval("st.view"), "new", "no dossier opened by itself from the run's own folder");
     });
   });
 });
@@ -1155,7 +1163,7 @@ test("with the helper (R05): a plan pressed while the fingerprint is still being
   });
 });
 
-test("with the helper (R06): a run's dossier opens on its own only when its records come from the folder whose progress proves the run", { timeout: 300000 }, async t => {
+test("with the helper (R06): a batch read from more than one folder is said to be mixed, and no folder opens a run's dossier by itself", { timeout: 300000 }, async t => {
   await withHelper(t, "r06", async ({ url, origin, rel, saved }) => {
     const batch = "r06-" + process.pid, one = rel + "/one", two = rel + "/two";
     await withPage({ url: url + "#new", origin }, async h => {
@@ -1170,10 +1178,12 @@ test("with the helper (R06): a run's dossier opens on its own only when its reco
       assert.equal(await h.eval("st.view"), "new", "no dossier opened from mixed folders");
       assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier')"), false, "no direct dossier from mixed folders");
       assert.match(await h.text("#wb-5 .wb-load-miss"), /more than one folder/u);
-      // Its own folder alone: the dossier opens.
+      // Its own folder alone: the note goes, and still nothing opens by itself (final attribution check).
       await h.call(() => { document.querySelector("#wb-5 label.wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
       await loadFolder(h, folderFiles(two));
-      await h.until(id => st.view === "dossier" && !!st.dossier && st.dossier.id === id, "folder two's dossier", 100, ["premium/" + batch]);
+      await h.until("!document.querySelector('#wb-5 .wb-load-miss') && !!document.querySelector('#wb-5 button.wb-batch-dossier')", "folder two read");
+      await sleep(300);
+      assert.equal(await h.eval("st.view"), "new", "no dossier opened by itself from the run's own folder");
     });
   });
 });
@@ -1206,6 +1216,64 @@ test("with the helper (R07): leaving the view during a run and coming back to th
       await sleep(1000);
       await h.eval("location.hash = '#workbench'; true");
       await h.until("st.view === 'workbench' && !!st.wb.timer", "the workbench following again");
+    });
+  });
+});
+
+// The final attribution check (after GPT's review of R05-R07): until the helper names the invocation it ran (N9, Codex's),
+// no dossier is taken for a run's result, opened by itself, or offered as anything but the batch's dossier.
+test("with the helper (attribution 1): even the folder holding the run's own progress opens no dossier by itself, and nothing calls its files this run's result", { timeout: 300000 }, async t => {
+  await withHelper(t, "at1", async ({ url, origin, rel, saved }) => {
+    const batch = "at1-" + process.pid, one = rel + "/one";
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, one);
+      await quickRun(h, saved, one, batch);
+      // The run's own output folder is read: the folder holds the progress the helper read for this run ...
+      await h.call(() => { document.querySelector("#wb-5 label.wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
+      await loadFolder(h, folderFiles(one));
+      await sleep(400);
+      assert.equal(await h.call((o, b) => wbRunProof(o, b).ok, one, batch), true, "the folder holds the progress the helper read");
+      // ... and still nothing opens, and nothing is offered as this run's result: the batch dossier, said for what it is.
+      assert.equal(await h.eval("st.view"), "new", "no dossier opens by itself");
+      // The run line says how the child ran and stops there: it sends no one to a dossier for this run's results.
+      assert.match(await h.text("#wb-5 .wb-run-line > span"), /not that the evaluation passed\.$/u);
+      assert.doesNotMatch(await h.text("#wb-5 .wb-run-line"), /research dossier/u);
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier')"), false, "nothing offered as this run's dossier");
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-load-miss')"), false);
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 label.wb-dossier')"), false, "the folder is read: not asked for again");
+      assert.equal(await h.text("#wb-5 button.wb-batch-dossier"), "View the batch dossier");
+      assert.match(await h.text("#wb-5 .wb-batch-note"), new RegExp("^The batch dossier gathers every file of batch " + batch + " the page has read, earlier or other invocations included; .*\\(N9\\), so the page cannot prove which of them came from this run\\.$", "u"));
+    });
+  });
+});
+
+test("with the helper (attribution 2): the batch dossier is opened by hand, even of another folder, and says first that it is not the run's result", { timeout: 300000 }, async t => {
+  await withHelper(t, "at2", async ({ url, origin, rel, saved }) => {
+    const batch = "at2-" + process.pid, one = rel + "/one", two = rel + "/two";
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, one);
+      await quickRun(h, saved, one, batch);
+      // Folder one is read; then the same batch id runs again in folder two. The batch dossier in the page is folder one's.
+      await loadFolder(h, folderFiles(one));
+      await h.eval("setView('new'); true");
+      await h.until("!!document.getElementById('ne-adv-out')", "the new evaluation");
+      await quickRun(h, saved, two, null);
+      assert.deepEqual(await h.eval("[st.wb.run.batchId, st.wb.run.out]"), [batch, two]);
+      // Offered by hand as the batch's dossier, beside why it is not from this run's output folder and the folder to read.
+      assert.equal(await h.text("#wb-5 button.wb-batch-dossier"), "View the batch dossier");
+      assert.match(await h.text("#wb-5 .wb-load-miss"), /does not hold this run's progress .*the batch dossier is not from this run's output folder/u);
+      assert.match(await h.text("#wb-5 label.wb-dossier"), new RegExp("^Open " + two + " for the batch dossier$", "u"));
+      assert.equal(await h.eval("st.view"), "new");
+      // Opened by hand: the head says first that this is the batch's dossier, not the run's result.
+      await h.click("#wb-5 button.wb-batch-dossier");
+      await h.until(id => st.view === "dossier" && !!st.dossier && st.dossier.id === id, "the batch dossier", 100, ["premium/" + batch]);
+      const limits = () => h.eval("[...document.querySelectorAll('.dos-head .dos-limits li')].map(li => li.textContent)");
+      const first = (await limits())[0];
+      assert.match(first, new RegExp("^Opened from a run: this is the dossier of batch " + batch + ", every file of it the page has read, not that run's result; until the helper names the invocation it ran \\(N9\\)", "u"));
+      assert.equal(await h.eval("document.querySelector('.dos-head .dos-limits li').className"), "lim-warn");
+      // The same dossier opened another way is a batch dossier like any other, with no word about a run.
+      await h.call(id => { openDossier(id); return true; }, "premium/" + batch);
+      assert.ok(!(await limits()).some(x => /Opened from a run/u.test(x)), "no run named when opened from elsewhere");
     });
   });
 });
