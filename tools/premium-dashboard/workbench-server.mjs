@@ -285,7 +285,7 @@ export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }
       const cmd = W.runCommand(entry.plan);
       if (!entry.canRun || !cmd.runnable || cmd.argv.some(a => a === "--live" || a === "--live-student"))
         return [409, { error: "run_not_offline" }];
-      const pc = await contract("plan-contract.js");
+      const [pc, ledger] = await Promise.all([contract("plan-contract.js"), contract("plan-ledger.js")]);
       if (!pc || pc.isPremiumPlan?.(entry.plan) !== true) return [409, { error: "plan_unverified" }];
       if (entry.generation !== planCount || (child && child.exitCode === undefined)) return [409, { error: "run_busy" }];
       if (entry.form.options.some(([k, v]) => v && entry.paths.includes(k) && !inside(root, v)))
@@ -294,11 +294,15 @@ export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }
       const out = (() => { const i = cmd.argv.indexOf("--out"); return i >= 0 ? cmd.argv[i + 1] : "runs/premium"; })();
       if (!inside(root, out)) return [400, { error: "run_out" }];
       const args = ["--import=" + pathToFileURL(guard).href, ...cmd.argv.slice(1, 3), "--workbench-confirmation", entry.confirmation, ...cmd.argv.slice(3)];
-      const p = spawn(process.execPath, args, { cwd: root, env: childEnv(), windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-      child = { p, pid: p.pid, startedAt: new Date().toISOString(), endedAt: null, exitCode: undefined, signal: null, out: "", err: "",
+      const p = spawn(process.execPath, args, { cwd: root, env: childEnv(), windowsHide: true, stdio: ["ignore", "pipe", "pipe", "ipc"] });
+      child = { p, ledger, invocationId: null, pid: p.pid, startedAt: new Date().toISOString(), endedAt: null, exitCode: undefined, signal: null, out: "", err: "",
         batchId: entry.plan.batchId, outDir: out, planId: body.planId, argv: cmd.argv,
         runCommit: entry.plan.generatedBy.gitCommit };
       const c = child;
+      p.once("message", msg => {
+        if (msg?.batchId === c.batchId && typeof msg.invocationId === "string" &&
+            /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/u.test(msg.invocationId)) c.invocationId = msg.invocationId;
+      });
       p.stdout.setEncoding("utf8").on("data", d => { c.out = capped(c.out + d); });
       p.stderr.setEncoding("utf8").on("data", d => { c.err = capped(c.err + d); });
       p.on("error", e => { c.err += String(e.message); c.exitCode = null; c.endedAt = new Date().toISOString(); });
@@ -348,7 +352,10 @@ export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }
   function runState() {
     if (!child) return { state: "idle" };
     const c = child;
-    return { state: c.exitCode === undefined ? "running" : "exited", pid: c.pid, startedAt: c.startedAt, endedAt: c.endedAt,
+    const dir = c.invocationId && inside(root, c.outDir);
+    const attribution = (dir && c.ledger?.readAttribution?.(dir, c.batchId, c.invocationId)) ??
+      { status: "unknown", records: [] };
+    return { invocationId: c.invocationId, attribution, state: c.exitCode === undefined ? "running" : "exited", pid: c.pid, startedAt: c.startedAt, endedAt: c.endedAt,
       exitCode: c.exitCode === undefined ? null : c.exitCode, signal: c.signal, batchId: c.batchId, out: c.outDir, planId: c.planId, argv: c.argv,
       result: c.exitCode === undefined ? null : lastJson(c.out), stderr: quiet(c.err).slice(-4000) };
   }

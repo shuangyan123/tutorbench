@@ -113,6 +113,8 @@ test("plan, run, stop between jobs, withdraw, resume and plan again, through the
   const pull = async () => { const pr = await ok("GET", "/api/progress?" + q + "&from=" + next); if (pr.text) { reader.feed(pr.text); next = pr.next; } return reader.state(); };
   const started = await ok("POST", "/api/run", { planId: planned.planId });
   assert.equal(started.state, "running");
+  assert.equal(started.invocationId, null);
+  assert.deepEqual(started.attribution, { status: "unknown", records: [] });
   assert.ok(started.argv.includes("--workbench"));
   const during = await ok("GET", "/api/version");
   assert.equal(during.runCommit, plan.generatedBy.gitCommit);
@@ -132,6 +134,10 @@ test("plan, run, stop between jobs, withdraw, resume and plan again, through the
   assert.equal(s.phase, "stopped");
   assert.equal(s.stopReason, "operator_stop");
   const stoppedAt = s.latest.jobsDone;
+  assert.equal(run.invocationId, s.latest.invocationId);
+  assert.equal(run.attribution.status, "verified");
+  assert.deepEqual(run.attribution.records.map(r => r.runId),
+    s.invocations[0].events.filter(e => e.event === "job_end").map(e => e.runId).sort());
   assert.ok(stoppedAt >= 5 && stoppedAt < 160, "stopped between jobs, part way: " + stoppedAt);
 
   // Resume the same command with fresh confirmation of the changed ledger.
@@ -153,6 +159,12 @@ test("plan, run, stop between jobs, withdraw, resume and plan again, through the
   s = await pull();
   assert.equal(s.phase, "complete");
   assert.equal(s.invocations.length, 2);
+  const current = await ok("GET", "/api/run");
+  assert.equal(current.invocationId, s.invocations[isWindows ? 0 : 1].id);
+  assert.equal(current.attribution.records.length, isWindows ? stoppedAt : 160 - stoppedAt);
+  assert.deepEqual(current.attribution, run.attribution);
+  t.diagnostic(JSON.stringify({ stoppedAt, helper: current.invocationId, latest: s.latest.invocationId,
+    attributed: current.attribution.records.length, total: s.latest.jobsDone }));
   assert.deepEqual(s.issues, []);
   assert.ok(s.invocations.every(i => i.issues.length === 0));
   assert.equal(s.latest.jobsDone, 160);
@@ -362,6 +374,8 @@ test("spec import through Helper, bound plan, single use and offline progress", 
   let refused = await ok("POST", "/api/run", { ...form, planId: beforeDrift.planId });
   for (let n = 0; refused.state === "running" && n < 200; n++) { await sleep(50); refused = await ok("GET", "/api/run"); }
   assert.equal(refused.exitCode, 1);
+  assert.equal(refused.invocationId, null);
+  assert.deepEqual(refused.attribution, { status: "unknown", records: [] });
   assert.match(refused.stderr, /workbench.plan_changed/u);
   assert.equal(existsSync(join(repo, out, "progress")), false);
   writeFileSync(provenance, original);
@@ -377,5 +391,7 @@ test("spec import through Helper, bound plan, single use and offline progress", 
   assert.ok(progress.text.includes('"schemaVersion":1'));
   const record = JSON.parse(readFileSync(join(repo, out, "records", confirmed.plan.jobs[0].runId + ".json"), "utf8"));
   assert.equal(record.batchId, spec.batchId);
+  assert.equal(run.invocationId, W.readProgress(progress.text, spec.batchId).latest.invocationId);
+  assert.deepEqual(run.attribution, { status: "verified", records: [{ logicalRunId: record.runId, runId: record.runId }] });
   assert.equal((await plan()).plan.counts.complete, 1);
 });

@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { appendFileSync, closeSync, lstatSync, mkdirSync, openSync, readSync } from "node:fs";
 import { join } from "node:path";
 import { amount, choices, id, integer, invalid, nullable, optional, positive, shape, str, type Reader } from "./schema.js";
@@ -64,8 +63,8 @@ function append(root: string, batch: string, line: string) {
   appendFileSync(path,line + "\n",{ encoding:"utf8",mode:0o600 });
 }
 
-export function workbench(root: string, batchId: string, jobsTotal: number, snapshot: () => ProgressSnapshot) {
-  const batch = id(batchId,"batch"), invocationId = randomUUID();
+export function workbench(root: string, batchId: string, jobsTotal: number, snapshot: () => ProgressSnapshot, invocationId: string) {
+  const batch = id(batchId,"batch");
   let seq = 0;
   return {
     // 标记由操作者管理。权限错误不可当作“文件不存在”并继续派发。

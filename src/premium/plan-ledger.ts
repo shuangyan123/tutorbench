@@ -8,20 +8,53 @@ import type { RunRecord } from "./runner.js";
 
 export const exists = (path: string) => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
 
-function snapshot(root: string, batchId: string) {
+function openLedger(root: string) {
   const file = join(root, ".premium.sqlite");
-  const bindings = new Map<string, string>(), records = new Map<string, RunRecord>();
-  const batches: Record<string, unknown>[] = [];
-  const rows = { bindings, records, batches };
   // WAL 即便只读也可能创建 -shm。只接受 Store 默认的回滚日志格式。
   if (["-journal", "-wal", "-shm"].some(suffix => exists(file + suffix))) throw new Error();
-  if (!exists(file)) return { ...rows, snapshotIdentity: null };
+  if (!exists(file)) return null;
   if (!lstatSync(file).isFile()) throw new Error();
   const header = Buffer.alloc(20), fd = openSync(file, "r");
   try {
     if (readSync(fd, header) !== 20 || header[18] !== 1 || header[19] !== 1) throw new Error();
   } finally { closeSync(fd); }
-  const db = new DatabaseSync(file, { readOnly: true });
+  return new DatabaseSync(file, { readOnly: true });
+}
+
+export function readAttribution(root: string, batch: string, invocationId: string) {
+  const unknown = { status: "unknown", records: [] };
+  try {
+    const db = openLedger(root);
+    if (!db) return unknown;
+    try {
+      db.exec("BEGIN");
+      const call = db.prepare("SELECT committed FROM invocations WHERE id=? AND batch=?").get(invocationId, batch);
+      if (!call) return unknown;
+      const rows = db.prepare(`SELECT m.logical, m.run, o.batch,
+        json_extract(o.body,'$.schema') AS schema, json_extract(o.body,'$.batchId') AS batchId,
+        json_extract(o.body,'$.runId') AS runId, json_extract(o.body,'$.restartOf') AS restartOf FROM run_owners m
+        LEFT JOIN originals o ON o.id=m.run WHERE m.invocation=? ORDER BY m.run`).all(invocationId);
+      if (rows.length !== call.committed) return unknown;
+      const records = rows.map(row => {
+        const restartOf = row.restartOf;
+        const logicalRunId = String(row.logical), runId = String(row.run);
+        const valid = /^run-[a-f0-9]{64}$/u;
+        if (row.batch !== batch || row.batchId !== batch || row.runId !== runId || row.schema !== "tutorbench.premium-run-record" ||
+            !valid.test(runId) || !valid.test(logicalRunId) || (logicalRunId !== runId) !== !!restartOf ||
+            (restartOf !== null && (typeof restartOf !== "string" || !valid.test(restartOf) || restartOf === runId))) throw new Error();
+        return { logicalRunId, runId, ...(restartOf ? { restartOf } : {}) };
+      });
+      return { status: "verified", records };
+    } finally { db.close(); }
+  } catch { return unknown; }
+}
+
+function snapshot(root: string, batchId: string) {
+  const bindings = new Map<string, string>(), records = new Map<string, RunRecord>();
+  const batches: Record<string, unknown>[] = [];
+  const rows = { bindings, records, batches };
+  const db = openLedger(root);
+  if (!db) return { ...rows, snapshotIdentity: null };
   try {
     db.exec("BEGIN");
     for (const row of db.prepare("SELECT key,identity FROM bindings ORDER BY key").all())

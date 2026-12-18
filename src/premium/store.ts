@@ -90,9 +90,23 @@ export class Store {
   records(batch: string) {
     return this.db.prepare("SELECT id FROM originals WHERE batch=? ORDER BY id").all(batch).map(row => this.get(String(row.id))!);
   }
-  insert(r: RunRecord) {
+  // 只在通过执行检查后建表，不迁移或回填旧 originals。
+  beginInvocation(invocation: string, batch: string) {
+    this.db.exec(`CREATE TABLE IF NOT EXISTS invocations (
+      id TEXT PRIMARY KEY, batch TEXT NOT NULL REFERENCES batches(id), committed INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS run_owners (
+      run TEXT PRIMARY KEY REFERENCES originals(id), invocation TEXT NOT NULL REFERENCES invocations(id), logical TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS by_invocation ON run_owners(invocation);`);
+    this.db.prepare("INSERT INTO invocations(id,batch) VALUES (?,?)").run(invocation, batch);
+  }
+  insert(r: RunRecord, owner?: { invocationId: string; logicalRunId: string }) {
     if (existsSync(join(this.root, "records", r.runId + ".json"))) throw new Error("Existing record is immutable");
     this.db.prepare("INSERT INTO originals VALUES (?,?,?)").run(r.runId, r.batchId, safeJson(r));
+    if (owner) {
+      this.db.prepare("INSERT INTO run_owners VALUES (?,?,?)").run(r.runId, owner.invocationId, owner.logicalRunId);
+      const count = this.db.prepare("UPDATE invocations SET committed=committed+1 WHERE id=? AND batch=?").run(owner.invocationId, r.batchId);
+      if (count.changes !== 1) invalid("invocation.batch");
+    }
   }
   append(run: string, n: number, score: Score) {
     this.db.prepare("INSERT INTO scores VALUES (?,?,?)").run(run, n, safeJson(score));
