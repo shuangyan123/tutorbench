@@ -1654,8 +1654,8 @@ table.wb-calls td.num { white-space: nowrap; }
 .ne-auth p { margin: 0; }
 /* New evaluation, the third way in: an imported spec (OBS-002 B5-B, app/19). Its text is the one thing a person
    edits; the preview lays it out the way the B4 setup reads; the aside is Core's check, worst first, each finding a
-   button to its field. Core's marks are the only marks: red for blocking, amber for a warning, indigo for passed. A
-   mock answer wears a stamp wherever it shows. */
+   button to its field. Core's marks are the only marks: red for blocking, amber for a warning, indigo for passed. Every
+   answer is held to the SHA-256 of the bytes it was asked about (B5-A, POST /api/check-spec and /api/compile-spec). */
 .sp-main { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .sp-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 24px; padding-bottom: 10px; border-bottom: 1px solid var(--ink); min-width: 0; }
 .sp-meta { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; min-width: 0; }
@@ -1664,7 +1664,7 @@ table.wb-calls td.num { white-space: nowrap; }
 .btn-quiet.sp-pick:hover { border-color: var(--mark-3); }
 .btn-quiet.sp-clear { padding: 2px 6px; font-size: 13px; }
 .sp-file-err { flex-basis: 100%; margin: 0; }
-.sp-tabs { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 6px; overflow: hidden; flex: none; }
+.sp-tabs { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 6px; overflow: hidden; flex: none; margin-left: auto; }
 .sp-tab { border: 0; border-radius: 0; padding: 5px 13px; font-size: 13px; color: var(--ink-2); background: var(--sheet); }
 .sp-tab + .sp-tab { border-left: 1px solid var(--rule-strong); }
 .sp-tab[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
@@ -1711,9 +1711,6 @@ table.wb-calls td.num { white-space: nowrap; }
 .sp-hit:focus { outline: none; }
 .pip.sp-warn-pip path { fill: var(--warn); stroke: var(--warn-edge); stroke-width: 1; }
 .sp-other-note { padding: 8px 0 0 12px; }
-.sp-mock { margin: 0; padding: 9px 11px; border: 1px dashed var(--warn-edge); border-radius: 4px; font-size: 12.5px; line-height: 1.55; color: var(--ink); }
-.sp-mock strong, .sp-mock-inline { display: inline-block; padding: 0 6px; border: 1.5px solid var(--warn-edge); border-radius: 3px; font-size: 11px; font-weight: 600; letter-spacing: .14em; color: var(--ink); transform: rotate(-2deg); }
-.sp-mock-inline { margin-left: 8px; font-size: 10.5px; }
 .sp-status { display: inline-flex; align-items: center; gap: 2px; font-weight: 500; }
 .sp-status-block { color: var(--crit-ink); }
 .sp-findings { display: grid; gap: 6px; min-width: 0; }
@@ -1727,9 +1724,33 @@ table.wb-calls td.num { white-space: nowrap; }
 .sp-f-at { grid-column: 2; color: var(--ink-3); font-size: 11.5px; overflow-wrap: anywhere; }
 .sp-pass > summary { cursor: pointer; font-size: 12.5px; color: var(--ink-2); width: fit-content; }
 .sp-pass[open] > summary { margin-bottom: 4px; }
-.sp-ack { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
-.sp-ack input { margin: 0; accent-color: var(--ink); transform: translateY(1px); }
-.sp-hold, .sp-keys { margin: 0; }
+.sp-hold, .sp-keys, .sp-first { margin: 0; }
+.sp-f-fix { margin: 0 0 4px 25px; color: var(--ink-2); line-height: 1.5; overflow-wrap: anywhere; }
+.sp-f-block .sp-f-fix { color: var(--ink); }
+.sp-core { color: var(--ink-3); font-style: italic; }
+.sp-on-k { font-weight: 600; }
+.sp-on-block .sp-on-k { color: var(--crit-ink); }
+/* Under the spec and its check: what the compile wrote, Core's options in order, and the output folder the person names. */
+.sp-build { margin-top: 28px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px 40px; align-items: start; min-width: 0; }
+.sp-build[hidden] { display: none; }
+.sp-build > h3, .sp-build > p { grid-column: 1 / -1; margin: 0; }
+.sp-built { margin: 0; }
+.sp-built dd { overflow-wrap: anywhere; }
+.sp-dir { font-size: 12px; color: var(--ink-2); }
+.sp-opts-box { min-width: 0; }
+.sp-opts-box > p { margin: 0 0 6px; }
+.sp-opts { margin: 0; padding: 8px 12px 8px 34px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; font-size: 12.5px; line-height: 1.7; overflow-wrap: anywhere; }
+.sp-opts li::marker { color: var(--ink-3); }
+.sp-opt-k { color: var(--ink-2); }
+.sp-opt-own { border-top: 1px dashed var(--rule-strong); margin-top: 2px; padding-top: 2px; }
+.sp-opt-who { font-family: var(--font); font-size: 12px; }
+.sp-out-row { grid-column: 1 / -1; display: grid; grid-template-columns: 8.6em minmax(0, 34em) minmax(0, 1fr); gap: 6px 14px; align-items: baseline; padding-top: 12px; border-top: 1px solid var(--rule); }
+.sp-out-row > p { margin: 0; }
+.sp-out-field { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; min-width: 0; }
+.sp-out { flex: 1 1 16em; min-width: 0; padding: 6px 9px; border: 1px solid var(--rule-strong); border-radius: 5px; background: var(--sheet); color: var(--ink); font-size: 13px; }
+.sp-out:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sp-out-hint { font-size: 12.5px; }
+.sp-build > .wb-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; }
 .sp-unavailable { margin: 0; padding: 9px 11px; border-left: 2px solid var(--rule-strong); background: var(--sheet); }
 .sp-fixed { padding-top: 10px; border-top: 1px solid var(--rule-strong); }
 .sp-stale { padding: 8px 11px; }
@@ -1743,6 +1764,10 @@ table.wb-calls td.num { white-space: nowrap; }
   .sp-form .sp-row { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
   .sp-form .sp-row > .ne-v { grid-column: 1 / -1; grid-row: 2; }
   .btn-quiet.sp-path { grid-column: 2; min-width: 0; overflow-wrap: anywhere; text-align: right; }
+}
+@media (max-width: 900px) {
+  .sp-build { grid-template-columns: minmax(0, 1fr); }
+  .sp-out-row { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Start: the ways in, when nothing is loaded. A contents page: numbered columns under one strong rule each. */

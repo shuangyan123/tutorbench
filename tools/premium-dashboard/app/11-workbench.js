@@ -537,7 +537,7 @@ function wbGate(entry) {
   // batch in the same output folder, the same research identity, and a ledger that still holds what the run did.
   const broke = wbResumeBreaks(entry);
   if (broke.length) return "resume_" + broke[0].what;
-  // A plan made from an imported spec (OBS-002 B5-B, app/19): never from a mock compile, never for an earlier text.
+  // A plan made from an imported spec (OBS-002 B5-B, app/19): never for an earlier text, never of another batch.
   const spec = spGate(entry);
   if (spec) return spec;
   if (wbUnheld(entry).length) return "unheld";
