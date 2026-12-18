@@ -5,7 +5,7 @@
 "use strict";
 /* global $, M, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort, mark, neRefresh, openDossier, openRun, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, spGate, st, t, techDetails,
   verAfterHello, verSync, whenShort */
-/* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbExecAttr, wbExecSaid, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
+/* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
 // Core plans and runs; this view only shows what Core wrote and hands Core the next command. Opened as a file it reads
@@ -41,7 +41,7 @@ function wbState() {
       base: null, edits: {}, saved: null, plans: [], planSel: null, planCall: null, streams: [], streamSel: null, live: null, run: null, busy: null, error: null, timer: null, polling: false,
       formGen: 0, issued: null, dropped: false, launch: null, afterLoad: null, loadMiss: null, cfgReq: 0, loading: null, ends: new Map(),
       // The helper's receipts, by invocation id (N9-B), the time of the last run state read, and the execution opened.
-      receipts: new Map(), runAt: 0, execSel: null };
+      receipts: new Map(), runAt: 0, execSel: null, expiry: null };
   }
   return st.wb;
 }
@@ -172,8 +172,14 @@ async function wbTick(w) {
     if (wbSignature() !== before) wbWhenFree("live", wbLiveRedraw);
   }
 }
-const wbSignature = () => { const w = wbState(), L = w.live, a = w.run && w.run.attribution;
-  return JSON.stringify([w.run && [w.run.state, w.run.exitCode, w.run.pid, w.run.invocationId], a && [a.status, Array.isArray(a.records) ? a.records.length : null], L && [L.next, L.stop, L.exists], w.helper && w.helper.error]); };
+// The attribution as the page reads it (R02): an answer whose records change from valid to invalid at the same length
+// changes what is drawn, so the signature holds the strict reading, not the raw one.
+const wbSignature = () => { const w = wbState(), L = w.live, a = w.run && w.run.attribution ? wbAttribution(w.run.attribution) : null, rs = a ? a.records : [];
+  return JSON.stringify([w.run && [w.run.state, w.run.exitCode, w.run.pid, w.run.invocationId], a && [a.status, rs.length, rs.length ? rs[0].runId : null, rs.length ? rs[rs.length - 1].runId : null],
+    L && [L.next, L.stop, L.exists], w.helper && w.helper.error,
+    // Whether a receipt may be called current changes with time alone (R01): a read that comes back after the last one
+    // grew too old redraws too.
+    wbLiveNow().id]); };
 // The progress the live plates follow: the selected plan's batch, in the output folder its command names.
 function wbFollow(plan) {
   const w = wbState();
@@ -1063,16 +1069,23 @@ function wbActiveFig(s) {
 const WB_INV = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/u, WB_RUNID = /^run-[a-f0-9]{64}$/u;
 // A receipt is the helper's own answer about now only while the page keeps asking: the run state read in the last
 // 15 seconds, the helper reached, and its child that execution.
-const WB_LIVE_MS = 15000;
+// How long one answer of the helper counts as a check made now (R01, GPT's integration review). The page reads the run
+// every 0.7 s while it runs and every 2.5 s otherwise, so a last read older than this means the reads stopped or hang.
+const WB_LIVE_MS = 10000;
 // The attribution of one helper answer, read as the contract writes it: "verified" with its records, or "unknown" with
 // none. Anything else (no field, another status, an unknown that lists records, a record out of shape) is unknown, and
-// never a verified empty list.
+// never a verified empty list. Strictly (R02): each id a string of the contract's shape (an array or an object that
+// only prints as one is not), no key the contract does not name, the first attempt of a position without restartOf and
+// a restart with one, and the list in strictly rising run id order as the helper gives it (ORDER BY run), so a run id
+// listed twice, which would be counted twice, makes the whole answer unknown.
+const WB_REC_KEYS = new Set(["logicalRunId", "runId", "restartOf"]);
 function wbAttribution(a) {
   const unknown = { status: "unknown", records: [] };
-  if (!a || typeof a !== "object" || a.status !== "verified" || !Array.isArray(a.records)) return unknown;
-  const fine = x => !!x && WB_RUNID.test(x.runId) && WB_RUNID.test(x.logicalRunId) && (x.logicalRunId !== x.runId) === (x.restartOf !== undefined)
-    && (x.restartOf === undefined || (WB_RUNID.test(x.restartOf) && x.restartOf !== x.runId));
-  if (!a.records.every(fine)) return unknown;
+  if (!a || typeof a !== "object" || Array.isArray(a) || a.status !== "verified" || !Array.isArray(a.records)) return unknown;
+  const id = v => typeof v === "string" && WB_RUNID.test(v);
+  const fine = x => !!x && typeof x === "object" && !Array.isArray(x) && Object.keys(x).every(k => WB_REC_KEYS.has(k)) && id(x.runId) && id(x.logicalRunId)
+    && (x.restartOf === undefined ? x.logicalRunId === x.runId : id(x.restartOf) && x.restartOf !== x.runId && x.logicalRunId !== x.runId);
+  if (!a.records.every((x, i) => fine(x) && (i === 0 || a.records[i - 1].runId < x.runId))) return unknown;
   return { status: "verified", records: a.records.map(x => ({ logicalRunId: x.logicalRunId, runId: x.runId, restartOf: x.restartOf || null })) };
 }
 // Each helper answer that names its child's execution is kept as that execution's receipt, the latest answer
@@ -1083,18 +1096,49 @@ function wbNoteReceipt(r) {
   w.receipts.set(r.invocationId, { id: r.invocationId, out: r.out, batchId: r.batchId, planId: r.planId || null, pid: r.pid, state: r.state,
     exitCode: r.exitCode, signal: r.signal || null, stopReason: r.result ? r.result.stopReason || null : null, attribution: wbAttribution(r.attribution), at: Date.now() });
 }
+// The execution whose receipt the page may call a check made now, or null, with the reason none may (R01): the person
+// is on a view whose polling reads the run (the workbench or the new evaluation), that polling is going, the helper
+// answered its last read, and that read is younger than WB_LIVE_MS. Anything else (the dossier or another view, the
+// helper lost, a read that hangs, a tab in the background) leaves every receipt this page's snapshot.
+function wbLiveNow() {
+  const w = wbState();
+  if (!w.helper || !WB_VIEWS.has(st.view) || !w.polling || !w.live) return { id: null, why: "away" };
+  if (w.helper.error) return { id: null, why: "helper" };
+  if (!(Date.now() - w.runAt < WB_LIVE_MS)) return { id: null, why: "stale" };
+  return { id: w.run && typeof w.run.invocationId === "string" ? w.run.invocationId : null, why: "gone" };
+}
+// A receipt drawn as current is drawn again the moment it stops being so, even when nothing else moves (a read that
+// hangs, a tab in the background): one timer, at the time the last read turns WB_LIVE_MS old. A newer read in time
+// moves the timer on instead; a redraw happens only if the receipt is no longer current.
+function wbArmExpiry() {
+  const w = wbState();
+  if (w.expiry) return;
+  w.expiry = setTimeout(() => {
+    w.expiry = null;
+    if (!WB_VIEWS.has(st.view)) return;
+    if (wbLiveNow().id) wbArmExpiry();
+    else wbWhenFree("live", wbLiveRedraw);
+  }, Math.max(0, w.runAt + WB_LIVE_MS - Date.now()) + 50);
+}
 // An execution's attribution as the page may say it: key "verified" (the helper's answer now, the child exited),
 // "running" (now, the child still committing), "unknown" (now, not verified), "snapshot" / "snapshotUnknown" (this
-// page's earlier copy of an answer the helper no longer gives), or "none" (no receipt on this page). n: the records,
-// only where verified.
+// page's earlier copy of an answer, not a check made now), or "none" (no receipt on this page). n: the records, only
+// where verified. why, for a snapshot: "gone" (the helper reports another execution or none: it can no longer be asked
+// about this one), "away" (not on a view that reads the run), "helper" (the helper not reached), "stale" (no answer for
+// WB_LIVE_MS).
 function wbExecAttr(id) {
   const w = wbState(), r = w.receipts.get(id);
-  if (!r) return { key: "none", r: null, n: null, live: false };
-  const live = !!(w.helper && !w.helper.error && w.run && w.run.invocationId === id && Date.now() - w.runAt < WB_LIVE_MS);
+  if (!r) return { key: "none", r: null, n: null, live: false, why: null };
+  const now = wbLiveNow(), live = now.id === id;
   const ok = r.attribution.status === "verified", n = ok ? r.attribution.records.length : null;
-  if (!live) return { key: ok ? "snapshot" : "snapshotUnknown", r, n, live };
-  return { key: !ok ? "unknown" : r.state === "running" ? "running" : "verified", r, n, live };
+  if (!live) return { key: ok ? "snapshot" : "snapshotUnknown", r, n, live, why: !w.run || w.run.invocationId !== id ? "gone" : now.why };
+  wbArmExpiry();
+  return { key: !ok ? "unknown" : r.state === "running" ? "running" : "verified", r, n, live, why: null };
 }
+// Why a snapshot is not current, in a sentence; nothing for the other states.
+const wbExecWhy = a => (a.why && a.key.startsWith("snapshot") ? t("wbExecWhy_" + a.why, { s: WB_LIVE_MS / 1000 }) : "");
+// The hover text of an attribution word: what the state means, and for a snapshot why it is one.
+const wbExecTip = a => { const why = wbExecWhy(a); return t("wbExecTip_" + a.key) + (why ? (st.lang === "zh" ? "" : " ") + why : ""); };
 const wbClockOf = ms => { try { return new Date(ms).toLocaleTimeString(st.lang === "zh" ? "zh-CN" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch { return "—"; } };
 // The attribution in the fewest words, for the table and the run line.
 const wbExecSaid = a => t("wbExecCell_" + a.key, { n: a.n == null ? "—" : fmtInt(a.n) });
@@ -1118,7 +1162,7 @@ function wbInvocations(s, rows, ctx) {
       el("td", { class: "num", text: inv && inv.start ? String(inv.start.jobsDone) : "—" }),
       el("td", { class: "num", text: inv && inv.last ? String(inv.last.jobsDone) : "—" }),
       el("td", { class: "small wb-nowrap" }, !inv ? el("span", { class: "faint", text: t("wbInvNoProgress") }) : end ? (end.event === "batch_end" ? t("wbEndComplete") : code(end.reason)) : el("span", { class: "faint", text: t("wbEndOpen") })),
-      el("td", { class: "small wb-nowrap wb-attr wb-attr-" + a.key, "data-tip": t("wbExecTip_" + a.key) }, wbExecSaid(a)),
+      el("td", { class: "small wb-nowrap wb-attr wb-attr-" + a.key, "data-tip": wbExecTip(a) }, wbExecSaid(a)),
       el("td", { class: "small wb-err", text: inv ? inv.issues.map(code).join("、") : "" }),
       el("td", { class: "wb-inv-act" }, el("button", { type: "button", class: "btn-quiet wb-exec-view", "aria-expanded": String(open), "aria-controls": "wb-exec-" + ctx.n0,
         "aria-label": t(open ? "wbExecHideAria" : "wbExecViewAria", { i: row.i || "—", id: row.id.slice(0, 8) }),
@@ -1166,7 +1210,7 @@ function wbExecPanel(rows, s, ctx) {
     el("button", { type: "button", class: "btn-quiet wb-exec-close", onclick: () => { w.execSel = null; wbLiveRedraw(); } }, t("wbExecHide"))));
   // What is known of it, level by level: the receipt (attribution), the helper's process, the progress file.
   const when = r ? wbClockOf(r.at) : null, out = r ? r.out : ctx.out;
-  const attrText = t("wbExecAttr_" + a.key + (a.n === 0 && (a.key === "verified" || a.key === "snapshot") ? "0" : ""), { n: a.n == null ? "—" : fmtInt(a.n), o: out || "—", t: when || "—" });
+  const attrText = t("wbExecAttr_" + a.key + (a.n === 0 && (a.key === "verified" || a.key === "snapshot") ? "0" : ""), { n: a.n == null ? "—" : fmtInt(a.n), o: out || "—", t: when || "—", w: wbExecWhy(a) });
   const proc = r ? t("wbExecProc", { p: r.planId ? r.planId.slice(0, 8) : "—", pid: r.pid == null ? "—" : r.pid,
     s: r.state === "running" ? t("wbExecProcRunning") : t("wbExecProcExited", { c: r.exitCode == null ? (r.signal || "—") : r.exitCode }) + (r.stopReason ? wbDot + r.stopReason : "") }) : t("wbExecProcNone");
   const times = inv ? WB.activeTime(s).runs[row.i - 1] : null;
@@ -1196,7 +1240,7 @@ function wbExecPanel(rows, s, ctx) {
     fig(t("wbExecRead"), recById.size ? fmtInt(recById.size) : "—", readSub, { cls: "wb-exec-read" + (recById.size ? "" : " na"), tip: t("wbExecReadTip") })));
   if (split) sec.append(el("p", { class: "small wb-exec-split", text: split }));
   if (entry && entry.has.records) sec.append(el("p", { class: "small wb-exec-dossier" }, el("span", { class: "faint", text: t("wbExecDossierNote") + " " }),
-    el("button", { type: "button", class: "btn-quiet wb-exec-batch-dossier", onclick: () => openDossier(entry.id, null, { from: "exec", out, batchId: ctx.batchId, inv: id, i: row.i, said: wbExecSaid(a) }) }, t("wbExecDossier"))));
+    el("button", { type: "button", class: "btn-quiet wb-exec-batch-dossier", onclick: () => openDossier(entry.id, null, { from: "exec", out, batchId: ctx.batchId, inv: id, i: row.i }) }, t("wbExecDossier"))));
   sec.append(wbExecAttempts(id, a, ctx, where, recById, rootOf, out));
   box.append(sec);
   return box;

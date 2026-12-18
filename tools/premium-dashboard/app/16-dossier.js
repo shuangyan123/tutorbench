@@ -12,7 +12,7 @@
 "use strict";
 /* global $, DOS, IN, M, announce, catApplyHash, catDims, catEntry, closeDrawer, code, el, exportPack, evalPlate, findingsList, fmtInt, folderWord, foreignFolders,
   healthPlate, headlineOf, hint, judgeAgreementBlock, p1Plate, plateHead, purposeWord, render, resetNav, runParams, runParamsOut, scaleWord, st, statusWord,
-  systemWord, t, techDetails, usd, wbExecAttr, wbExecSaid, wbState, when, whenShort */
+  systemWord, t, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, when, whenShort */
 /* exported DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
   openDossier, renderDossier, scopeReset, useScope */
 
@@ -196,7 +196,9 @@ function dossierLimits(e) {
   // Opened from a run or an execution: the batch's cumulative dossier, not the result of one execution, whose own
   // records are listed only in the workbench's execution history (N9-B).
   const from = st.dossierFrom && st.dossierFrom.id === e.id ? st.dossierFrom : null;
-  if (from && from.from === "exec") add("warn", "limFromExec", { b: e.batchId, i: from.i || "—", id: String(from.inv || "").slice(0, 8), a: from.said || "—" });
+  // The execution's attribution is read when the dossier is drawn, never carried over from the workbench: here the page
+  // asks the helper nothing, so a receipt is this page's snapshot with the time it was read (R01).
+  if (from && from.from === "exec") add("warn", "limFromExec", { b: e.batchId, i: from.i || "—", id: String(from.inv || "").slice(0, 8), a: deExecSaid(from.inv) });
   else if (from) add("warn", "limFromRun", { b: e.batchId });
   if (e.eligibility.value === "synthetic") add("warn", "limSynthetic");
   if (e.eligibility.value === "excluded") add("warn", "limDiagnostic");
@@ -432,6 +434,13 @@ function reliabilityPlate(e, vs) {
 }
 
 // VI. The batch file's account of the run is in Run checks below; plans and progress files, when loaded, are named here.
+// An execution's attribution in the dossier: the word, and for a receipt the time this page read it. The page asks the
+// helper nothing while the dossier is open, so it is never a check made now (R01).
+function deExecSaid(id) {
+  if (!id) return "—";
+  const a = wbExecAttr(id);
+  return wbExecSaid(a) + (a.r ? t("deExecAt", { t: wbClockOf(a.r.at) }) : "");
+}
 function executionPlate(e) {
   const w = st.wb, plans = w ? w.plans.map((p, i) => [p, i]).filter(([p]) => p.plan && p.plan.batchId === e.batchId) : [];
   const streams = w ? w.streams.map((s, i) => [s, i]).filter(([s]) => s.batchId === e.batchId) : [];
@@ -455,7 +464,7 @@ function executionPlate(e) {
     const a = wbExecAttr(x.inv.id);
     return [t("deExecN", { n: x.k + 1 }), el("span", { class: "de-exec" },
       el("span", { class: "mono faint", "data-tip": x.inv.id, text: x.inv.id.slice(0, 8) }), " · ",
-      el("span", { class: "wb-attr wb-attr-" + a.key, "data-tip": t("wbExecTip_" + a.key), text: wbExecSaid(a) }),
+      el("span", { class: "wb-attr wb-attr-" + a.key, "data-tip": wbExecTip(a), text: deExecSaid(x.inv.id) }),
       streams.length > 1 ? el("span", { class: "faint mono small", text: " · " + x.s.path }) : null, " ",
       el("button", { type: "button", class: "link-btn de-exec-go", onclick: () => {
         const w = wbState();

@@ -16,9 +16,13 @@
 //   time, never a ledger check made now; a restarted helper or an old execution gives no receipt, and the page says so.
 // - Joint tests: a normal execution, stop and resume, a command line resume, the same batch id in two folders, old
 //   data (a ledger without the attribution tables) and a restarted helper, a missing IPC receipt, a verified zero.
+// - After GPT's integration review: R01, a receipt is a check made now only while a view that reads the run (the
+//   workbench, the new evaluation) reads it, the helper answers, and its last read is younger than WB_LIVE_MS; in the
+//   dossier, past that time, with a read that hangs or the helper gone, it is this page's snapshot and says why. R02,
+//   only a list of the contract's own strings, in rising run id order with none twice, is verified.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH) and `npm run build` for the helper.
-/* global Event, File, MouseEvent, document, loadFiles, renderWorkbenchLive, setTimeout, st, wbApi, wbAttribution, wbExecAttr, wbFormNow, wbLaunch, window */
+/* global Event, File, MouseEvent, Response, document, loadFiles, renderWorkbenchLive, setTimeout, st, wbApi, wbAttribution, wbExecAttr, wbFormNow, wbLaunch, window */
 import assert from "node:assert/strict";
 import childProcess, { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -234,10 +238,11 @@ test("with the helper (N9-B normal): the helper's receipt names the execution an
       await h.until(id => st.view === "dossier" && st.dossier && st.dossier.id === id, "the batch dossier", 100, ["premium/" + batch]);
       const first = await h.call(() => { const li = document.querySelector(".dos-head .dos-limits li"); return [li.className, li.textContent]; });
       assert.equal(first[0], "lim-warn");
-      assert.equal(first[1], "Opened from execution 1 (" + run.id.slice(0, 8) + ", 6 · verified): this is the cumulative dossier of batch " + batch + ", other executions' records included, and every figure here is the batch's; the records this execution clearly committed are listed only in the workbench's execution history.");
+      // In the dossier the page asks the helper nothing, so the receipt is this page's snapshot with its time (R01).
+      assert.match(first[1], new RegExp("^Opened from execution 1 \\(" + run.id.slice(0, 8) + ", 6 · page snapshot, read at \\d\\d:\\d\\d:\\d\\d\\): this is the cumulative dossier of batch " + batch + ", other executions' records included, and every figure here is the batch's; the records this execution clearly committed are listed only in the workbench's execution history\\.$", "u"));
       await h.eval("goChapter('execution'); true");
       await h.until(() => !!document.querySelector("#dos-execution .de-exec"), "chapter VI");
-      assert.match(await h.text("#dos-execution .de-exec"), new RegExp("^" + run.id.slice(0, 8) + " · 6 · verified Open in the workbench →$", "u"));
+      assert.match(await h.text("#dos-execution .de-exec"), new RegExp("^" + run.id.slice(0, 8) + " · 6 · page snapshot, read at \\d\\d:\\d\\d:\\d\\d Open in the workbench →$", "u"));
       // Back in the workbench from there: the same execution opened.
       await h.click("#dos-execution .de-exec-go");
       await h.until(id => st.view === "workbench" && st.wb.execSel === id && !!document.querySelector("#wb-exec-4 .wb-exec"), "the execution again", 100, [run.id]);
@@ -275,12 +280,12 @@ test("with the helper (N9-B stop and resume): each execution has only its own re
       await h.until(() => document.querySelectorAll("#wb-4 > .wb-inv-box tbody tr").length === 2 && !!document.querySelector("#wb-4 > .wb-inv-box td.wb-attr-snapshot"), "both executions");
       const r = await rows(h);
       assert.deepEqual(r.map(x => [x.id, x.attr, x.key]), [[one.id, one.n + " · page snapshot", "snapshot"], [two.id, (200 - one.n) + " · verified", "verified"]]);
-      assert.match(r[0].tip, /can no longer be asked about this one, so this is not a ledger check made now\.$/u);
-      assert.deepEqual(await h.call(a => [wbExecAttr(a).live, wbExecAttr(a).key], one.id), [false, "snapshot"]);
+      assert.equal(r[0].tip, "A receipt this page read earlier, not a ledger check made now. The helper keeps only the last execution it started, and nothing across a restart, so it can no longer be asked about this one.");
+      assert.deepEqual(await h.call(a => [wbExecAttr(a).live, wbExecAttr(a).key, wbExecAttr(a).why], one.id), [false, "snapshot", "gone"]);
       // The snapshot opened: said as this page's copy, with its time, its list headed as such.
       await openExec(h, 1);
       let p = await panel(h);
-      assert.match(p.attr, new RegExp("^" + one.n + " · page snapshot A receipt this page read at \\d\\d:\\d\\d:\\d\\d: the helper then verified " + one.n + "\\. .*this snapshot is not a ledger check made now\\.$", "u"));
+      assert.match(p.attr, new RegExp("^" + one.n + " · page snapshot A receipt this page read at \\d\\d:\\d\\d:\\d\\d: the helper then verified " + one.n + "\\. The helper keeps only the last execution it started, and nothing across a restart, so it can no longer be asked about this one\\. This snapshot is not a ledger check made now\\.$", "u"));
       assert.match(p.proc, /exited, exit code 0 · operator_stop\./u);
       assert.match(p.mineSub, /^this page's snapshot of \d\d:\d\d:\d\d$/u);
       assert.match(p.runsTitle, new RegExp("^Task attempts in this page's snapshot of \\d\\d:\\d\\d:\\d\\d \\(" + one.n + "\\)$", "u"));
@@ -533,6 +538,168 @@ test("with the helper (N9-B verified zero): an execution stopped before its firs
   });
 });
 
+// R01 (GPT's integration review): a receipt is a check made now only while a view that reads the run reads it, the
+// helper answers and its last read is younger than WB_LIVE_MS. Visible attribution words, anywhere on the page.
+const shownAttr = h => h.call(() => [...document.querySelectorAll(".wb-attr, .wb-exec-attr")].filter(n => n.getClientRects().length)
+  .map(n => [...n.classList].find(c => c.startsWith("wb-attr-")).slice(8)));
+test("with the helper (R01, receipt freshness): current only while the workbench reads the run; in the dossier past the receipt's validity, with a read that hangs, or the helper gone, this page's snapshot", { timeout: 300000 }, async t => {
+  await withHelper(t, "h", async ({ url, origin, rel, saved, state }) => {
+    const out = rel + "/out", batch = "n9b-h-" + process.pid;
+    await withPage({ url: url + "#workbench", origin }, async h => {
+      await wbStart(h, saved, { out, batch, repeats: 2 });
+      await wbEnd(h);
+      const id = await h.eval("st.wb.run.invocationId"), id8 = id.slice(0, 8), ms = await h.eval("WB_LIVE_MS");
+      assert.ok(ms >= 5000 && ms <= 15000, "a validity of a few polls: " + ms);
+      await h.until(() => !!document.querySelector("#wb-4 > .wb-inv-box td.wb-attr-verified"), "verified now");
+      assert.deepEqual((await rows(h)).map(x => x.attr), ["4 · verified"]);
+      // The folder read, so the batch dossier can be opened from the execution.
+      await loadFolder(h, folderFiles(out), "out");
+      await h.eval("setView('workbench'); true");
+      await openExec(h, 1);
+      await h.until(() => !!document.querySelector("#wb-exec-4 .wb-exec-batch-dossier") && !!document.querySelector("#wb-exec-4 .wb-attr-verified"), "the dossier button");
+      // Into the dossier: the page asks the helper nothing there, so nothing on it is a check made now, at once.
+      await h.click("#wb-exec-4 .wb-exec-batch-dossier");
+      await h.until(e => st.view === "dossier" && st.dossier && st.dossier.id === e, "the dossier", 100, ["premium/" + batch]);
+      const limit = new RegExp("^Opened from execution 1 \\(" + id8 + ", 4 · page snapshot, read at \\d\\d:\\d\\d:\\d\\d\\): this is the cumulative dossier", "u");
+      const dossier = async () => {
+        assert.match(await h.text(".dos-head .dos-limits li"), limit);
+        await h.eval("goChapter('execution'); true");
+        await h.until(() => !!document.querySelector("#dos-execution .de-exec"), "chapter VI");
+        assert.match(await h.text("#dos-execution .de-exec"), new RegExp("^" + id8 + " · 4 · page snapshot, read at \\d\\d:\\d\\d:\\d\\d Open in the workbench →$", "u"));
+        assert.equal(await h.call(() => document.querySelector("#dos-execution .de-exec .wb-attr").getAttribute("data-tip")),
+          "A receipt this page read earlier, not a ledger check made now. The page asks the helper only while the workbench or the new evaluation follows the run; here it asks nothing.");
+        assert.deepEqual(await shownAttr(h), ["snapshot"], "no attribution on screen is current");
+        assert.deepEqual(await h.call(x => { const a = wbExecAttr(x); return [a.key, a.live, a.why]; }, id), ["snapshot", false, "away"]);
+      };
+      await dossier();
+      // Staying in the dossier past the receipt's validity: still nothing current, drawn again or not, and the
+      // workbench's polling has stopped.
+      await sleep(ms + 1500);
+      assert.deepEqual(await h.eval(`[st.view, st.wb.polling, Date.now() - st.wb.runAt > ${ms}]`), ["dossier", false, true]);
+      await dossier();
+      await h.eval("render(); true");
+      await dossier();
+      // Back to the workbench: the first drawing finds the last read too old (a snapshot, "stale"), never the
+      // dossier-time receipt as current; the polling's first read makes it current again.
+      assert.deepEqual(await h.call(x => {
+        document.querySelector("#dos-execution .de-exec-go").click();
+        const a = wbExecAttr(x), td = document.querySelector("#wb-4 > .wb-inv-box td.wb-attr");
+        return [st.view, a.key, a.why, td && td.textContent];
+      }, id), ["workbench", "snapshot", "stale", "4 · page snapshot"]);
+      await h.until(() => !!document.querySelector("#wb-4 > .wb-inv-box td.wb-attr-verified") && Date.now() - st.wb.runAt < 3000, "current again after a fresh read", 100);
+      assert.deepEqual((await rows(h)).map(x => x.attr), ["4 · verified"]);
+      // A read that hangs (on purpose: the page's GET /api/run never answers, the helper itself is fine): no error, no
+      // newer read, and once the last read is WB_LIVE_MS old the receipt is drawn again as a snapshot ("stale").
+      await h.call(() => {
+        const real = window.fetch;
+        window.n9Real = real; window.n9Hung = [];
+        window.fetch = (u, o) => (String(u) === "/api/run" && (!o || o.method === "GET") ? new Promise((_, no) => window.n9Hung.push(no)) : real(u, o));
+        return true;
+      });
+      await h.until("window.n9Hung.length === 1", "a read that hangs", 100);
+      const hungAt = await h.eval("st.wb.runAt");
+      await h.until(() => !!document.querySelector("#wb-4 > .wb-inv-box td.wb-attr-snapshot"), "the receipt past its validity", Math.ceil((ms + 4000) / 150));
+      assert.ok(await h.eval(`Date.now() - ${hungAt} >= ${ms}`), "not before its validity ended");
+      assert.deepEqual(await h.eval("[window.n9Hung.length, st.wb.helper.error]"), [1, null], "no newer read, no error: time alone");
+      let r = (await rows(h))[0];
+      assert.deepEqual([r.attr, r.tip], ["4 · page snapshot", "A receipt this page read earlier, not a ledger check made now. The helper has not answered for more than " + ms / 1000 + " s."]);
+      assert.match(await h.text("#wb-4 .wb-run-exec"), new RegExp("^Execution " + id8 + ": 4 · page snapshot\\.", "u"));
+      let p = await panel(h);
+      assert.match(p.attr, /^4 · page snapshot A receipt this page read at \d\d:\d\d:\d\d: the helper then verified 4\. The helper has not answered for more than \d+ s\. This snapshot is not a ledger check made now\.$/u);
+      assert.deepEqual(await shownAttr(h), ["snapshot", "snapshot"], "table and card");
+      // The hung read fails (as a broken connection would): the helper is unreachable for the page, still a snapshot;
+      // the next read answers and the receipt is current again.
+      await h.call(() => { window.fetch = window.n9Real; window.n9Hung.forEach(no => no(new TypeError("Failed to fetch"))); return true; });
+      await h.until(x => { const a = wbExecAttr(x); return a.key === "snapshot" && a.why === "helper"; }, "the helper not reached", 100, [id]);
+      await h.until(() => !!document.querySelector("#wb-4 > .wb-inv-box td.wb-attr-verified"), "current again", 100);
+      // The helper gone (closed on purpose): the next read fails, and the receipt is this page's snapshot at once.
+      await state.helper.wb.close();
+      await h.until(() => !!document.querySelector("#wb-4 > .wb-inv-box td.wb-attr-snapshot"), "the helper gone", 100);
+      r = (await rows(h))[0];
+      assert.deepEqual([r.attr, r.tip], ["4 · page snapshot", "A receipt this page read earlier, not a ledger check made now. The helper cannot be reached now."]);
+      p = await panel(h);
+      assert.match(p.attr, /^4 · page snapshot A receipt this page read at \d\d:\d\d:\d\d: the helper then verified 4\. The helper cannot be reached now\. This snapshot is not a ledger check made now\.$/u);
+      assert.equal(p.mine, "4", "the count it then verified, said as the snapshot's");
+      assert.match(p.mineSub, /^this page's snapshot of \d\d:\d\d:\d\d$/u);
+    });
+  });
+});
+
+// R02 (GPT's integration review): attribution.records is read strictly. Run ids are strings of the contract's shape
+// (no array or object that prints as one), records carry only the contract's keys, and the list rises strictly by run
+// id as the helper gives it, so a run id twice makes the whole answer unknown, never a count with it twice.
+test("with the helper (R02, strict records): ids that are not strings, other keys, a run id twice or out of order make the answer unknown, never counted", { timeout: 300000 }, async t => {
+  await withHelper(t, "i", async ({ url, origin, rel, saved }) => {
+    const out = rel + "/out", batch = "n9b-i-" + process.pid;
+    await withPage({ url: url + "#workbench", origin }, async h => {
+      // The function on its own: each counter-example against one well-formed answer.
+      const a = "run-" + "a".repeat(64), b = "run-" + "b".repeat(64), c = "run-" + "c".repeat(64);
+      const good = [{ logicalRunId: a, runId: a }, { logicalRunId: a, runId: c, restartOf: a }];
+      const bad = {
+        "runId as an array": [{ logicalRunId: a, runId: [a] }],
+        "logicalRunId as an array": [{ logicalRunId: [a], runId: a }],
+        "restartOf as an array": [{ logicalRunId: a, runId: c, restartOf: [a] }],
+        "runId as an array, logical too": [{ logicalRunId: [a], runId: [a] }],
+        "a run id twice": [{ logicalRunId: a, runId: a }, { logicalRunId: a, runId: a }],
+        "a run id twice, apart": [{ logicalRunId: a, runId: a }, { logicalRunId: b, runId: b }, { logicalRunId: a, runId: a }],
+        "out of order": [{ logicalRunId: b, runId: b }, { logicalRunId: a, runId: a }],
+        "another key": [{ logicalRunId: a, runId: a, note: "x" }],
+        "restartOf null": [{ logicalRunId: a, runId: a, restartOf: null }],
+        "a restart without restartOf": [{ logicalRunId: a, runId: c }],
+        "restartOf on a first attempt": [{ logicalRunId: a, runId: a, restartOf: b }],
+        "a record as an array": [[a, a]],
+        "a record null": [null],
+        "a number": [{ logicalRunId: a, runId: 7 }],
+        "upper case": [{ logicalRunId: a.toUpperCase(), runId: a.toUpperCase() }],
+      };
+      const got = await h.call((g, list) => [wbAttribution({ status: "verified", records: g }),
+        ...Object.values(list).map(x => wbAttribution({ status: "verified", records: x })),
+        wbAttribution([{ status: "verified", records: [] }]), wbAttribution({ status: ["verified"], records: [] })], good, bad);
+      assert.deepEqual(got[0], { status: "verified", records: [{ logicalRunId: a, runId: a, restartOf: null }, { logicalRunId: a, runId: c, restartOf: a }] });
+      Object.keys(bad).forEach((k, i) => assert.deepEqual(got[i + 1], { status: "unknown", records: [] }, k));
+      assert.deepEqual(got.slice(-2), [{ status: "unknown", records: [] }, { status: "unknown", records: [] }], "an answer as an array, a status as an array");
+      // Through the real helper: its answer changed on its way to the page (on purpose, in this test only) into a list
+      // with a run id twice, then one whose ids are arrays. Each is unknown: no count, no list, not zero; the ledger
+      // keeps its 4. With the helper's own answer back, 4 verified, never 8.
+      await wbStart(h, saved, { out, batch, repeats: 2 });
+      await wbEnd(h);
+      const id = await h.eval("st.wb.run.invocationId");
+      await h.until(() => !!document.querySelector("#wb-4 > .wb-inv-box td.wb-attr-verified"), "verified");
+      assert.equal((await ledger()).readAttribution(join(repo, out), batch, id).records.length, 4);
+      const twist = how => h.call(k => {
+        if (!window.n9Real) window.n9Real = window.fetch;
+        const real = window.n9Real;
+        window.fetch = !k ? real : async (u, o) => {
+          const r = await real(u, o);
+          if (String(u) !== "/api/run") return r;
+          const v = await r.json();
+          const recs = v.attribution && v.attribution.records;
+          if (Array.isArray(recs) && recs.length) {
+            if (k === "twice") v.attribution.records = [recs[0], ...recs];
+            if (k === "arrays") v.attribution.records = recs.map(x => ({ ...x, runId: [x.runId], logicalRunId: [x.logicalRunId] }));
+          }
+          return new Response(JSON.stringify(v), { status: r.status, headers: { "content-type": "application/json" } });
+        };
+        return true;
+      }, how);
+      await openExec(h, 1);
+      for (const how of ["twice", "arrays"]) {
+        await twist(how);
+        await h.until(() => !!document.querySelector("#wb-4 > .wb-inv-box td.wb-attr-unknown"), "unknown: " + how, 100);
+        assert.deepEqual((await rows(h)).map(x => x.attr), ["not verified"], how);
+        const p = await panel(h);
+        assert.deepEqual([p.mine, p.mineSub, p.cols, p.runsTitle], ["—", "not verified, not zero", 0, null], how);
+        assert.equal(p.noList, "Attribution not verified, so no records listed. It is not zero commits.", how);
+        assert.deepEqual(await h.call(k => { const rs = st.wb.run.attribution.records; return [k === "twice" ? rs.length === 5 && rs[0].runId === rs[1].runId : Array.isArray(rs[0].runId), wbExecAttr(st.wb.run.invocationId).n]; }, how),
+          [true, null], how + ": the twisted answer reached the page and was not counted");
+        await twist(null);
+        await h.until(() => !!document.querySelector("#wb-4 > .wb-inv-box td.wb-attr-verified"), "verified again", 100);
+        assert.deepEqual((await rows(h)).map(x => x.attr), ["4 · verified"]);
+      }
+    });
+  });
+});
+
 test("every word of the executions exists in both languages, and none of them is left as a key", () => {
   const words = readFileSync(join(here, "app/01-words.js"), "utf8");
   const T = new Function(words.replace(/^"use strict";/mu, "") + "\nreturn T;")();
@@ -540,6 +707,7 @@ test("every word of the executions exists in both languages, and none of them is
   const keys = new Set([...src.matchAll(/\bt\("((?:wbExec|wbInv|wbRunExec|deExec|limFrom|wbLoadNoReceipt)\w*)"/gu)].map(m => m[1]).filter(k => !k.endsWith("_")));
   const states = ["verified", "running", "unknown", "snapshot", "snapshotUnknown", "none"];
   for (const k of [...states.flatMap(x => ["wbExecCell_" + x, "wbExecTip_" + x, "wbExecAttr_" + x]), "wbExecAttr_verified0", "wbExecAttr_snapshot0",
+    ...["gone", "away", "helper", "stale"].map(x => "wbExecWhy_" + x),
     "wbExecThisSub_none", "wbExecThisSub_unknown", "wbExecNoList_none", "wbExecNoList_unknown"]) keys.add(k);
   assert.ok(keys.size > 70, "the executions' words are found: " + keys.size);
   for (const lang of ["zh", "en"]) assert.deepEqual([...keys].filter(k => !(k in T[lang])), [], lang + ": every word");

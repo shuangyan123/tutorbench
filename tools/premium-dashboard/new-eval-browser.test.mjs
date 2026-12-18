@@ -304,6 +304,7 @@ test("no hover repeats what is visible, and every word the view uses exists in b
       "materials_missing", "config_invalid", "config_exists", "workbench_plan_unverified"].map(c => "wbErr_" + c),
     // The executions' attribution words, built from its state (N9-B).
     ...["verified", "running", "unknown", "snapshot", "snapshotUnknown", "none"].flatMap(k => ["wbExecCell_" + k, "wbExecTip_" + k, "wbExecAttr_" + k]), "wbExecAttr_verified0", "wbExecAttr_snapshot0",
+    ...["gone", "away", "helper", "stale"].map(x => "wbExecWhy_" + x),
     "wbExecThisSub_none", "wbExecThisSub_unknown", "wbExecNoList_none", "wbExecNoList_unknown",
     ...["purpose", "scope", "panel", "budget", "materials", "run"].map(g => "neGroup_" + g), ...["match", "differs", "original", "pending", "none"].map(c => "neSha_" + c),
     ...["batchId", "languages", "repeats", "budgetUsd", "reserveUsd", "hardCapUsd", "tutors", "purpose"].map(f => "neField_" + f)]) keys.add(k);
