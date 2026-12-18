@@ -30,6 +30,8 @@ function text(root: string, path: string, limit = Infinity) {
   return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(file));
 }
 
+export { text as readRegisteredText };
+
 function prepare(root: string, source: string, sourceSha256: string) {
   const s = readSpec(source);
   const m = s.materials;
