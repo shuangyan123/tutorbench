@@ -3,6 +3,9 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { MockNotDispatched } from "../src/premium/provider.js";
+import { readAttribution } from "../src/premium/plan-ledger.js";
+import { DatabaseSync } from "node:sqlite";
 import { runBatch, runWorkbench, type Execution } from "../src/premium/batch.js";
 import { childEnvironment } from "../src/premium/child-environment.js";
 import { isPremiumProgressEvent, type PremiumProgressEvent } from "../src/premium/progress.js";
@@ -34,6 +37,60 @@ function reason(row: PremiumProgressEvent | undefined) {
   assert.equal(row?.event,"batch_stop");
   return row.reason;
 }
+
+test("a bounded offline retry does not create a second owner or record", t => {
+  const f = setup(t);
+  f.e.config.maxOfflineAttempts = 2;
+  let retry = true;
+  runWorkbench(f.store,{ ...f.e, provider: job => {
+    const replay = f.e.provider(job);
+    return req => {
+      if (retry) { retry = false; throw new MockNotDispatched(); }
+      return replay(req);
+    };
+  } });
+  const records = f.store.records(f.e.config.batchId);
+  assert.ok(records.some(r => r.calls.some(c => c.retryDelayMs > 0)));
+  const owners = readAttribution(f.root,f.e.config.batchId,f.rows()[0]!.invocationId);
+  assert.deepEqual(owners.records.map(r => r.runId),records.map(r => r.runId));
+});
+
+test("post-COMMIT crash before job_end, independent same-name ledger, resume and missing history", t => {
+  const a = setup(t), b = setup(t), batch = a.e.config.batchId;
+  const tx = a.store.transaction.bind(a.store);
+  let n = 0;
+  a.store.transaction = work => {
+    const value = tx(work);
+    if (++n === 2) throw new Error("post-commit");
+    return value;
+  };
+  assert.throws(() => runWorkbench(a.store,a.e),/post-commit/u);
+  const start = a.rows().at(-1)!;
+  assert.equal(start.event,"job_start");
+  const read = () => readAttribution(a.root,batch,start.invocationId);
+  const committed = {status:"verified",records:[{logicalRunId:start.logicalRunId,runId:start.runId}]};
+  assert.deepEqual(read(),committed);
+  assert.equal(existsSync(join(a.root,"records",start.runId + ".json")),false);
+  runWorkbench(b.store,b.e);
+  assert.equal(readAttribution(b.root,batch,start.invocationId).status,"unknown");
+  assert.equal(readAttribution(a.root,"other",start.invocationId).status,"unknown");
+  runWorkbench(a.store,a.e);
+  const second = readAttribution(a.root,batch,a.rows().at(-1)!.invocationId);
+  assert.equal(second.records.length,1);
+  assert.notEqual(second.records[0]!.runId,start.runId);
+  assert.deepEqual(read(),committed);
+  const db = new DatabaseSync(join(a.root,".premium.sqlite"));
+  try {
+    db.exec("DELETE FROM run_owners");
+    assert.equal(read().status,"unknown");
+    db.exec("DROP TABLE run_owners; DROP TABLE invocations");
+    assert.equal(read().status,"unknown");
+    runWorkbench(a.store,a.e);
+    assert.equal(read().status,"unknown");
+    assert.deepEqual(readAttribution(a.root,batch,a.rows().at(-1)!.invocationId),{status:"verified",records:[]});
+    assert.equal(a.store.records(batch).length,2);
+  } finally { db.close(); }
+});
 
 test("stop during job two commits that job, resumes once and matches uninterrupted replay", t => {
   const { e, store, path, stop, marker, rows } = setup(t), direct = storage(t);
@@ -121,6 +178,7 @@ test("rollback never emits job_end, a committed row survives progress I/O failur
   assert.throws(()=>runWorkbench(f.store,f.e),/rollback/u);
   assert.equal(f.store.records(f.e.config.batchId).length,0);
   assert.deepEqual(f.rows().map(r=>r.event),["batch_start","job_start"]);
+  assert.deepEqual(readAttribution(f.root,f.e.config.batchId,f.rows()[0]!.invocationId),{status:"verified",records:[]});
   appendFileSync(f.path,'{"partial"');
   assert.equal(f.rows().length,2);
   runWorkbench(f.store,f.e);
@@ -134,7 +192,9 @@ test("rollback never emits job_end, a committed row survives progress I/O failur
   const errors = t.mock.method(console,"error",()=>{});
   let started = 0;
   const exec: Execution = { ...g.e,provider:job=>{started++; return g.e.provider(job);} };
-  assert.equal(runWorkbench(g.store,exec).batch.status,"complete");
+  let receipt = "";
+  assert.equal(runWorkbench(g.store,exec,undefined,id => { receipt = id; }).batch.status,"complete");
+  assert.equal(readAttribution(g.root,g.e.config.batchId,receipt).records.length,2);
   assert.equal(g.store.records(g.e.config.batchId).length,2);
   assert.equal(errors.mock.callCount(),6);
   assert.equal(new Set(errors.mock.calls.map(c=>c.arguments[0])).size,1);
@@ -170,6 +230,10 @@ test("existing stops precede operator stop and budget restarts count the logical
   assert.equal(restart.logicalRunId,first.runId);
   assert.equal(restart.restartOf,first.runId);
   assert.notEqual(restart.runId,first.runId);
+  assert.deepEqual(readAttribution(f.root,f.e.config.batchId,first.invocationId).records,
+    [{logicalRunId:first.runId,runId:first.runId}]);
+  assert.ok(readAttribution(f.root,f.e.config.batchId,restart.invocationId).records.some(
+    r => r.logicalRunId === first.runId && r.restartOf === first.runId && r.runId === restart.runId));
   assert.equal(restart.jobsDone,0);
   assert.equal(f.rows().at(-1)?.jobsDone,2);
   assert.equal(f.rows().at(-1)?.spentUsd,resumed.batch.spentUsd);

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { workbench } from "./progress.js";
 import { hash, type Asset } from "./cards.js";
@@ -283,13 +284,14 @@ export function runBatch(store: Store, e: Execution) {
   return executeBatch(store, e, false).batch;
 }
 
-export function runWorkbench(store: Store, e: Execution, checkLedger?: () => void) {
+export function runWorkbench(store: Store, e: Execution, checkLedger?: () => void, onStart?: (id: string) => void) {
   if (e.mode === "live_evaluation") invalid("workbench.command");
   id(e.config.batchId, "batch");
-  return executeBatch(store, e, true, checkLedger);
+  return executeBatch(store, e, true, checkLedger, onStart);
 }
 
-function executeBatch(store: Store, e: Execution, observe: boolean, checkLedger?: () => void) {
+function executeBatch(store: Store, e: Execution, observe: boolean, checkLedger?: () => void, onStart?: (id: string) => void) {
+  const invocationId = randomUUID();
   const c = e.config, prepared = batchSpec(e), { spec } = prepared;
   const recoveryId = e.recoverTransportRunId;
   const now = e.now ?? (() => new Date().toISOString());
@@ -308,8 +310,10 @@ function executeBatch(store: Store, e: Execution, observe: boolean, checkLedger?
         refresh(store, c.batchId);
       updateBudget(store, store.getBatch(c.batchId)!, e);
     }
+    if (e.mode !== "live_evaluation") store.beginInvocation(invocationId, c.batchId);
   });
-  const progress = observe ? workbench(store.root, c.batchId, spec.planned, () => progressSnapshot(store, e)) : undefined;
+  onStart?.(invocationId);
+  const progress = observe ? workbench(store.root, c.batchId, spec.planned, () => progressSnapshot(store, e), invocationId) : undefined;
   progress?.emit({ event: "batch_start" });
   let operatorStopped = false;
   for (const logical of jobs(e)) {
@@ -334,7 +338,7 @@ function executeBatch(store: Store, e: Execution, observe: boolean, checkLedger?
       const ids = { logicalRunId: logical.runId, runId: job.runId, ...(job.restartOf ? { restartOf: job.restartOf } : {}) };
       progress?.emit({ event: "job_start", ...ids });
       const r = runJob(c, job, session, e.gitCommit, now(), e.judgePrompts?.[job.lang]);
-      store.insert(r);
+      store.insert(r, e.mode === "live_evaluation" ? undefined : { invocationId, logicalRunId: logical.runId });
       const stopped = r.attempts.at(-1)?.reason === "budget_stop" || r.scorings.some(s => s.perJudge.some(j => j.error === "budget_stop"));
       const status = refresh(store, c.batchId, stopped ? "budget_stop" : null);
       const halt = stopped || ["model_version_drift", "output_limit_exceeded", "provider_error", "actual_over_budget", "unknown_cost"].includes(status);
