@@ -15,7 +15,7 @@
 | `POST /api/write-config` | 设定改动了配置时先写副本，取返回的 `path` | 写副本即作废旧计划（服务端与页面同样处理） |
 | `POST /api/plan` | 请求体原样保存为这份计划的 `form`；记录 `coreVerified`、`canRun`、`planId`；最新 `planId` 记为本页"当前" | 不从计划回填任何参数 |
 | `POST /api/run` | `{planId, target, options}`，`target` / `options` 在按下"开始"那一刻由表单重新生成；与计划请求不一致时页面不发送（`form_changed`） | 不发旧客户端的 `{planId}`；不自动重试 |
-| `GET /api/run`、`GET /api/progress`、`GET/POST /api/stop`、`POST /api/unstop` | 跟随进度、按任务间停止、撤回停止（沿用） | `running` 只说子进程已启动 |
+| `GET /api/run`、`GET /api/progress`、`GET/POST /api/stop`、`POST /api/unstop` | 跟随进度、按任务间停止、撤回停止（沿用）；N9-A 起 `GET /api/run` 的 `invocationId` 与 `attribution` 是执行的回执（第 4 节 N9） | `running` 只说子进程已启动；不从进度、时间、目录或同名批次推断归属 |
 
 ## 2. 两个入口同一套执行规则（app/11-workbench.js「one plan, one confirmation, one start」）
 
@@ -117,6 +117,8 @@ GPT 集成验收后的补充（R01–R04 与两项核验）：
 - 异常：无新增。
 - 验收：两个输出目录同一批次 ID，各跑一次，各自的 `invocationId` 只出现在自己目录的进度文件里；同一目录先由助手跑、再由命令行跑同一批次，`GET /api/run` 给的是助手那一次。
 - 还需 Codex 判断：`invocationId` 只能证明进度属于这次调用。要把档案里的记录对到这次调用，记录要带 `invocationId`，或进度事件要列出这次调用写出的记录 ID；目前两者都没有（`src/premium/progress.ts` 只在进度事件里写它）。页面在这之前不会把记录说成某次调用的。
+- 已由 Codex 实现（N9-A，#492，`103cb74b`，契约 [N9-A.zh-CN.md](N9-A.zh-CN.md)）：`GET /api/run` 在 running 和 exited 时带 `invocationId`（Core 经子进程 IPC 回传前为 null）和 `attribution`（`verified` 时 `records` 列出这次执行提交的原始记录，`unknown` 时为空）；账本里有调用表和原始记录归属表，与原始记录同一事务提交。助手只保留当前或最近一次由它启动的子进程。
+- 页面怎样用（N9-B，DECISIONS §14）：执行表加「归属」列，展开一次执行看它的任务尝试；只认 `verified`；`unknown` 不当作零；本页早先读到、助手已不再报告的回执写成「本页快照」；没有回执写「无回执」；本次执行与批次累计并排不相加，批次档案仍是批次累计；文件夹核对（R03 / R06 / F7）改认回执里的执行 ID。
 
 ### 不做
 
