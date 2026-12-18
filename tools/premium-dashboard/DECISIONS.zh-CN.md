@@ -675,3 +675,63 @@ S1000 / S10000 是 1,000 和 10,000 条合成运行记录的文件夹（DM-001-F
 - 真实 GitHub：把 GitHub 对 `commits?sha=main&per_page=30` 的真实回答（用带登录的 `gh api` 取回同一地址）交给 #488 的读取器，在干净 main 的克隆上：`a50e21a`、`b46c090` → behind，`ee69165` → latest，页面截图用的也是这份回答。读取器自己不带登录直接请求，在本机成功过一次（这个检出：development，公开 main 最新 `ee69165`），之后被 GitHub 限流（403，未登录每个出口 IP 每小时 60 次），读取器按设计回 unknown，页面显示「无法检查」，悬停原因含限流。共用出口 IP 的网络（公司、学校）可能常遇到这种情况；这时页面不说有新版本，等一会再查即可。CI 浏览器测试不连 GitHub。
 - 浅克隆（例如 `git clone --depth 1`）证明不了分叉：#488 按设计回 unknown，页面显示「无法检查」而不是「与远端版本不同」。本机这个检出就是浅克隆；「与远端版本不同」的截图用的是一个完整的小仓库。
 - 只在 Linux 无头 Chromium 的模拟视口下测过；Windows 真机、Safari、读屏软件未验证。
+
+## 13. 外部规格导入（OBS-002 B5-B，2026-12-17 原型，2026-12-18 接入 B5-A，Draft PR，未合并）
+
+任务一（创始人 2026-12-17 14:46Z，基线 main `3ff9bc8`）：在现有「新评测」入口增加外部规格导入，不新建一级导航。JSON 文件导入及文本粘贴；研究问题、模型、案例、评分契约、预算的结构化预览；Core 返回的通过、警告、阻断及字段定位；人工修正规格、再次检查，修改即作废旧检查与确认；编译成功后进入现有 B4 计划预览和人工确认流程。先做界面原型，等 Codex 接口契约后正式集成；模拟数据明确标识，浏览器不充当生产验证器；中英文一致；不自动执行、不自动修正规格、不赋予科研证据资格；Draft PR，未经验收不合并；不改 Core，不做 B-6。
+
+任务二（创始人 2026-12-18 04:26Z）：在原分支集成 Codex 的 B5-A（Draft PR #490，HEAD `bb05487`），以 [B5-A.zh-CN.md](B5-A.zh-CN.md)、[evaluation-spec.v0.1.schema.json](../../docs/evaluation-spec.v0.1.schema.json) 和[正式合成示例](../../examples/premium/evaluation-spec.v0.1.json)为唯一接口依据：替换临时 0.1-proposal 格式、模拟接口和响应映射；接入 `POST /api/check-spec`、`POST /api/compile-spec`，都提交原始 source 文本；校验原文 SHA-256，保留原文与来源记录，不自动修正、不规范化；展示正式字段、登记材料、指纹和 Core 的诊断位置与修正建议；编译成功后由用户指定输出目录，再用编译器返回的有序 options 进 B4；对照规格里的案例身份和编译配置指纹，不一致不得确认；补真实 Helper + Core 联合测试（成功导入、非法授权、未知材料、材料漂移、编辑作废、旧确认失效、停止及续跑）。模拟器不进生产路径；不改 Codex 后端、评分契约，不扩 B-6，不调真实模型。
+
+B5-A 的文件（`src/`、`docs/evaluation-spec.v0.1.schema.json`、`examples/premium/evaluation-spec.v0.1.json`、`workbench-server.mjs`、`workbench-e2e.test.mjs`、`B5-A.zh-CN.md`）与 `bb05487` 逐字节相同；本分支只改页面、词表、样式、浏览器测试和文档。原型的 `spec-mock/` 和接口草案 `SPEC-IMPORT-INTERFACES.zh-CN.md` 已删除。
+
+### H1 入口：新评测的第三种方式
+
+- 「快速测试 / 完整评测」旁的「导入规格」，地址 `#new?mode=import`。导轨不变。切换方式与 B4 同一条规则：真切换才撤回确认。
+- 从文件打开且没读任何数据时，页面仍先到「开始」，和另外两种方式一样。导入方式开着时，拖到页面上的文件读成规格（一次一个），不当作运行文件夹。
+
+### H2 Plate I：规格原样读入，按 0.1 的字段排
+
+- 文件按 UTF-8 逐字节读（`TextDecoder` fatal、`ignoreBOM`）：BOM 和 CR LF 都保留，页面不去除、不改写；BOM 是否允许由 Core 说（它给 `json` 阻断）。超过 256 KiB 或不是 UTF-8：不读，原文本保留。编辑区（`textarea`）显示时把 CR LF 当 LF，但送给 Core 的是页面保存的原文；跳到字段时按 CR LF 修正选区位置。
+- 预览按 0.1 排：研究问题（问题、批次、协议）、登记材料（材料包及 Core 去哪找它、配置 / 回放带 / 锁文件 / 评分提示的指纹，短显 12 位、悬停全文）、被测导师（id @ 版本）、案例（id、版本、内容哈希；语言、重复、页面按数字算的规模）、评分契约（criteria、judgeConfig、rulesVersion）、预算（usd、reserveUsd、hardCapUsd）。0.1 没有的字段在「其他字段」原样列出，并说明 Core 会拒绝。每行带 JSON Pointer。
+- 标题用规格的 `batchId`（0.1 没有标题字段）。
+
+### H3 两个接口，都只送原文
+
+- 「请 Core 检查」：`POST /api/check-spec`，正文只有 `{ "source": 原文 }`；「编译」：`POST /api/compile-spec`，同样。页面先算原文的 SHA-256（与 Core 的 `hash(source)` 同为 UTF-8 字节），回答的 `sourceSha256` 不是这个值：标「不是页面送去的原文」，不能编译；编译回答不是这个值：报错不用。
+- 回答必须是 B5-A 的形状才用：`schemaVersion` 1、`sourceSha256`、`valid` 恰为「没有 block」、`checks` 每条 `status` ∈ ok / warn / block 且有 `code`、`path`、`suggestion`；检查回答不带 `artifact`；编译成功的 `artifact` 要有三个路径、`configSha256`、`target: "run"`、有序 `options`，第一项是 `config` = `configPath`，且不含 `out`。否则写「回答不是 Core 规格检查的格式：不使用」。
+- 404 `not_found`（Helper 没有这两个接口）：写明，规格仍可读，不显示编译。409 `spec_missing` / `spec_storage`、400 `spec_request` 等按代码写人话。
+- 编译会再检查一遍：它的 checks 就是当前原文的检查。Core 编译时会丢弃当前计划（失败也丢），页面也一样：按「编译」即清掉上次编译、让旧计划变成「已被替换」。
+
+### H4 Core 的诊断：位置和修正建议
+
+- 每条检查按 pointer 落到预览的行（没有对应行就落到最近的上级，Core 把未知键报到父对象），原文行号同样标色；组标题取组内最坏的标记。点一条：预览里滚到那行，原文里选中那个键和值。
+- 列表先阻断、再提醒、再通过，每条：代码名、位置（`""` 写「整份文件」）、修正建议。英文界面的建议就是 Core 的原话（测试逐字对照 `spec-reader.ts` 和 `evaluation-spec.ts` 的 16 条）；中文界面用页面译文，悬停看 Core 原话；Core 给的话与页面认识的不一致时，另起一行写「Core 原话」。不认识的代码原样显示 Core 的代码和建议。
+- Core 每次只报第一个阻断：有阻断时写「改好这一处再检查，可能还有下一处」。
+- 成功时 Core 固定给 `validated`（通过）和 `plan_required`（提醒：本机计划并确认）。提醒不再要求单独勾选：它说的正是 Plate IV 的五行勾选和确认。
+
+### H5 编译后：输出目录由人指定，再进 B4
+
+- 编译后在 Plate I 下方列出 Core 保存和写出的东西：`runs/workbench/specs/<sha>/` 下的 `source.json`（逐字节、指纹、字节数）、`provenance.json`、`config.json` 和配置指纹；再按 Core 的顺序列出计划参数，最后一项 `--out …（你指定）`。
+- 输出目录只能由人填：仓库内相对路径、`/` 分隔、不含 `.` `..`；一键「用 runs/<batchId>」只是填入建议，不自动生成计划。改输出目录（改回原值也算）撤回确认。
+- 「生成计划」：`POST /api/plan`，`target` 用编译的 `target`，`options` = 编译给的 options 原样原序 + `["out", 输出目录]`。之后是 B4 的 Plate II–V，规则不变。Plate II 写来自哪份规格、编译到哪（路径里 64 位哈希只显示 12 位）、输出到哪；Plate IV 第五行「来源」写规格指纹、文件名或粘贴、是否手改，编译配置及指纹，规格写的案例 id@版本 #哈希。
+- 计划只在下面都对得上时才能确认：Core 的 `configSha256` = 编译返回的 `configSha256`；Core 计划的卡片（id、版本、内容哈希）= 规格 `cases` 写的（`differs`，`needCards` 让缺卡片也不能确认）；计划的 `batchId` = 规格的 `batchId`（新门禁 `spec_batch`）；原文没改过（`spec_changed`）；表单没改（`changed`，含输出目录）；它仍是 Helper 手上的计划（`replaced`）。启动时页面送的 options 与计划时逐项相同，Helper 和 Core 再各查一次。
+- 停止与续跑沿用 B4：「继续运行」用同一次编译的 options 和同一输出目录请 Core 计划剩下的，同一批次、同一目录、同一研究身份，确认后「续跑」才撤下停止标记并启动。
+
+### H6 边界
+
+- 没有模拟器：`spec-mock/` 删除，页面代码里没有 mock 分支，也没有 0.1-proposal 格式。测试需要「真实 Helper 只在出错时才给的回答」时，只在测试里替换那一个回答并当场注明，这些回答都是页面必须拒绝的。
+- 页面不判断规格是否成立（预览只按 JSON 排版），不修正、不规范化、不重写规格，不自动检查、编译、计划或启动。规格不带来证据资格，也不带来运行许可。
+- 未改：Core（`src/`）、Helper（`workbench-server.mjs`、`workbench.js`）、计划和运行接口、评分契约、资格。没有 B-6。没有调用任何模型 API：运行都是网络守卫下的离线回放。
+
+### 测量
+
+- `spec-import-browser.test.mjs` 12 项（CI 观测台浏览器步骤）：文件打开时的读取与预览（正式示例、0.1 字段、其他字段、非 JSON、超大、非 UTF-8、BOM 与 CR LF 原样、拖放）；官网副本；320–3840 px 中英文、预览和原文、编译后不横向滚动；词表（中英键一致、16 条 Core 代码齐全、英文建议与 Core 原话逐字相同、没有 mock 残留）。真实 Helper + Core 联合（每项注册自己的合成材料包 `runs/workbench/profiles/<名字>`，结束后删掉自己写的一切）：成功导入（CR LF 原文逐字节送出、Core 逐字节保存、来源记录的指纹与选项、计划请求恰为编译 options + out、五行勾选、按两次只启动一次、离线回放跑完、记录批次正确）；非法授权（`authorization`、`execution`、`canRun`、`planId`、`workbench-confirmation` 都在字段处阻断，硬调编译也不发请求）；未知材料（未登记材料包、未知案例 id / 版本、未知导师 id / 版本，人改原文后 Core 再查才通过）；材料漂移（规格里四种指纹不对 → `drift`；编译后回放带变了 → 计划不能运行、不能确认；确认后回放带变了 → 按开始后 Core 拒绝，`exit 1`、`workbench.plan_changed`，没有记录）；编辑作废（改一字再改回：检查、编译、计划都作废；迟到的检查、编译、计划都丢弃；硬调不发请求）；旧确认失效（改原文、改输出目录再改回、重新编译，三种都撤回确认，直接启动不发请求，Helper 也拒绝旧计划 404）；停止及续跑（300 个位置，停在中间，「继续运行」同 options 同目录，确认后续跑到 300/300）；反例（别的原文的检查、5 种不合格式的检查回答、3 种不合格式的编译回答、Core 拒绝 `spec_storage`、别的原文的编译、404、计划的配置指纹 / 案例哈希 / 版本 / id / 批次被改 → 都不用或不能确认）。
+- 变异验证：分别去掉案例身份核对、原文哈希核对、`spec_changed` 门禁、`spec_batch` 门禁、把原文 CR LF 规范化后再送，相应测试都失败（日志见 PR）。
+- 观测台浏览器全套 107/107（find、shell、dossier、new-eval 37、spec-import 12、version）；`npm test` 1,668（1,666 过 / 0 败 / 2 跳过，含 Codex 的 B5-A 测试）；lint、typecheck、治理、官网 908 个文件、点击测试 13 + 586 + 1034、官网副本重建并 `--check`、`git diff --check` 通过。
+
+### 已知限制
+
+- 只在 Linux 无头 Chromium 测过；Windows 真机、Safari、读屏软件未验证。
+- 预览的分组和字段名跟着 0.1；格式升级时要跟着改。
+- 本机材料包（`runs/workbench/profiles/<id>/`）的登记由 Core 规定，页面不提供登记界面，只说明 Core 去哪里找。
+- Core 只报第一个阻断，一份有多处问题的规格要检查多次。

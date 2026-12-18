@@ -1,5 +1,5 @@
-// Observatory, part 10 of 19: Other evaluations: one read-only plate per TutorEval result, Tutor Health report and P1 audit.
-// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 10 of 20: Other evaluations: one read-only plate per TutorEval result, Tutor Health report and P1 audit.
+// index.html loads app/00 to app/20 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, clear, code, el, newTip, openDossier, pip, st, svg, t, when, whenShort */

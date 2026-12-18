@@ -121,7 +121,7 @@ test("one rail entry, two ways in; a quick test asks for the few things it needs
     await h.click('.rail-item[data-view="new"]');
     assert.equal(await h.h1(), "New evaluation");
     assert.equal(await h.eval("location.hash"), "#new");
-    assert.deepEqual(await h.eval("[...document.querySelectorAll('.ne-mode')].map(b => [b.dataset.mode, b.getAttribute('aria-pressed')])"), [["quick", "true"], ["full", "false"]]);
+    assert.deepEqual(await h.eval("[...document.querySelectorAll('.ne-mode')].map(b => [b.dataset.mode, b.getAttribute('aria-pressed')])"), [["quick", "true"], ["full", "false"], ["import", "false"]]);
     const q = await h.eval(`(() => { const d = neNow(), rows = [...document.querySelectorAll("#ne-1 .ne-row > .ne-k")].map(n => n.textContent);
       return { rows, tutors: [...document.querySelectorAll("input[name=ne-tutor]")].map(i => [i.value, i.checked]), cards: [...document.querySelectorAll("input[name=ne-card]")].map(i => [i.value, i.checked]),
         langs: [...document.querySelectorAll("input[name=ne-lang]")].map(i => [i.value, i.checked]), repeats: document.getElementById("ne-repeats").value, out: d.out, batch: d.batchId }; })()`);

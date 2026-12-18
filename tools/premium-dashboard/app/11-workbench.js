@@ -1,9 +1,10 @@
-// Observatory, part 11 of 19: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
+// Observatory, part 11 of 20: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
 // stop it between jobs and resume it.
-// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/20 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, catEntry, clear, code, crypto, el, envIssues, fetch, fig, folderWord, ident, neRefresh, openDossier, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, st, t, techDetails, verAfterHello, verSync, whenShort */
+/* global $, catEntry, clear, code, crypto, el, envIssues, fetch, fig, folderWord, ident, neRefresh, openDossier, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, spGate, st, t, techDetails,
+  verAfterHello, verSync, whenShort */
 /* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
@@ -536,6 +537,9 @@ function wbGate(entry) {
   // batch in the same output folder, the same research identity, and a ledger that still holds what the run did.
   const broke = wbResumeBreaks(entry);
   if (broke.length) return "resume_" + broke[0].what;
+  // A plan made from an imported spec (OBS-002 B5-B, app/19): never for an earlier text, never of another batch.
+  const spec = spGate(entry);
+  if (spec) return spec;
   if (wbUnheld(entry).length) return "unheld";
   if (wbDiffers(entry).length) return "differs";
   if (entry.gen !== w.formGen) return "changed";

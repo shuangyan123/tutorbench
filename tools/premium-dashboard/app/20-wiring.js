@@ -1,9 +1,9 @@
-// Observatory, part 19 of 19: Buttons, folder picking, drag and drop, and the first render. Loaded last.
-// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 20 of 20: Buttons, folder picking, drag and drop, and the first render. Loaded last.
+// index.html loads app/00 to app/20 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DEMO, M, VIEWS, WB_TOKEN, applyHash, closeDrawer, entriesToFiles, initialHash, loadFiles, loadSample, neApplyHash, openRun, openRunId,
-  otherLanguagePath, render, resetNav, scopeReset, st, syncHash, tip, workbenchConnect */
+  otherLanguagePath, render, resetNav, scopeReset, spDropFile, spOwnsDrop, st, syncHash, t, tip, workbenchConnect */
 
 // ---------- wiring ----------
 $("pick-folder").addEventListener("change", e => {
@@ -62,11 +62,16 @@ document.addEventListener("keydown", e => {
   if (!$("drawer").hidden) closeDrawer();
 });
 let dragDepth = 0;
-document.addEventListener("dragenter", e => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { dragDepth++; $("drop").hidden = false; } });
+// While the new evaluation's spec way in is open (OBS-002 B5-B), a file dropped anywhere is read as the spec, and the
+// sheet says so; everywhere else a drop is runs folders, as before.
+document.addEventListener("dragenter", e => {
+  if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { dragDepth++; $("drop").textContent = t(spOwnsDrop() ? "spDropHere" : "dropHere"); $("drop").hidden = false; }
+});
 document.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $("drop").hidden = true; });
 document.addEventListener("dragover", e => e.preventDefault());
 document.addEventListener("drop", async e => {
   e.preventDefault(); dragDepth = 0; $("drop").hidden = true;
+  if (spOwnsDrop()) { spDropFile([...(e.dataTransfer.files || [])]); return; }
   const items = [...(e.dataTransfer.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
   if (items.length) { const files = await entriesToFiles(items); loadFiles(files, items[0].name); }
   else if (e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files], e.dataTransfer.files[0].name);

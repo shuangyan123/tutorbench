@@ -1,5 +1,5 @@
-// Observatory, part 2 of 19: State, DOM helpers, folder loading, the main render and the address (links).
-// index.html loads app/00 to app/19 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 2 of 20: State, DOM helpers, folder loading, the main render and the address (links).
+// index.html loads app/00 to app/20 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global CODES, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
