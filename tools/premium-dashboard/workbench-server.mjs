@@ -142,7 +142,21 @@ export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }
   }
 
   // ---------- API ----------
+  async function spec(body, compile) {
+    if (compile) {
+      current = null;
+      planCount++;
+    }
+    if (Object.keys(body).length !== 1 || typeof body.source !== "string") return [400, { error: "spec_request" }];
+    const core = await contract("evaluation-spec.js");
+    if (typeof core?.evaluationSpec !== "function") return [409, { error: "spec_missing" }];
+    try { return core.evaluationSpec(root, body.source, compile); }
+    catch { return [409, { error: "spec_storage" }]; }
+  }
+
   const api = {
+    "POST /api/check-spec": body => spec(body, false),
+    "POST /api/compile-spec": body => spec(body, true),
     async "GET /api/version"() {
       const snapshot = await version();
       return { ...snapshot, runCommit: child && child.exitCode === undefined ? child.runCommit : null };
@@ -359,6 +373,7 @@ export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }
       let body = {};
       if (req.method === "POST") {
         if (!/^application\/json\b/iu.test(req.headers["content-type"] || "")) return send(res, 415, { error: "json_only" });
+        req.setEncoding("utf8");
         let raw = "";
         for await (const chunk of req) { raw += chunk; if (raw.length > MAX_BODY) return send(res, 413, { error: "too_large" }); }
         try { body = JSON.parse(raw || "{}"); } catch { return send(res, 400, { error: "json" }); }
