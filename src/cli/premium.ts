@@ -134,7 +134,10 @@ function main() {
   try {
     if (command === "rejudge") return { scoringId: rejudge(store, execution, id(values["run-id"], "run-id")) };
     if (values.workbench) {
-      const { batch, operatorStopped } = runWorkbench(store, execution, confirmed?.checkLedger);
+      const { batch, operatorStopped } = runWorkbench(store, execution, confirmed?.checkLedger, invocationId => {
+        // 仅对已确认的 Helper 子进程回执。通道中断不改变执行和提交结果。
+        if (confirmed && process.connected) process.send?.({ invocationId, batchId: inputs.config.batchId }, () => {});
+      });
       if (live && !operatorStopped && batch.status !== "complete") process.exitCode = 1;
       return { batchId: batch.batchId, status: batch.status ?? "running", runs: batch.runs, spentUsd: batch.spentUsd,
         stopReason: operatorStopped ? "operator_stop" : batch.status === "complete" ? null : batch.status };
