@@ -3,9 +3,9 @@
 // index.html loads app/00 to app/20 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, catEntry, clear, code, crypto, el, envIssues, fetch, fig, folderWord, ident, neRefresh, openDossier, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, spGate, st, t, techDetails,
+/* global $, M, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort, mark, neRefresh, openDossier, openRun, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, spGate, st, t, techDetails,
   verAfterHello, verSync, whenShort */
-/* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
+/* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbExecAttr, wbExecSaid, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
 // Core plans and runs; this view only shows what Core wrote and hands Core the next command. Opened as a file it reads
@@ -39,7 +39,9 @@ function wbState() {
       setup: { target: "run", config: "", cards: "", tape: "", "judge-prompts": "", "card-id": "", out: "runs/premium",
         ...Object.fromEntries(WB_CAL_FIELDS.map(([k]) => [k, ""])) },
       base: null, edits: {}, saved: null, plans: [], planSel: null, planCall: null, streams: [], streamSel: null, live: null, run: null, busy: null, error: null, timer: null, polling: false,
-      formGen: 0, issued: null, dropped: false, launch: null, afterLoad: null, loadMiss: null, cfgReq: 0, loading: null, ends: new Map() };
+      formGen: 0, issued: null, dropped: false, launch: null, afterLoad: null, loadMiss: null, cfgReq: 0, loading: null, ends: new Map(),
+      // The helper's receipts, by invocation id (N9-B), the time of the last run state read, and the execution opened.
+      receipts: new Map(), runAt: 0, execSel: null };
   }
   return st.wb;
 }
@@ -60,6 +62,7 @@ async function workbenchConnect() {
   try {
     w.helper.hello = await wbApi("GET", "/api/hello");
     w.run = w.helper.hello.run;
+    wbNoteRun(w.run);
     w.suggest = await wbApi("GET", "/api/suggest");
     const s = w.suggest, pick = (list, re) => list.find(p => re.test(p)) || "";
     if (!w.setup.config) w.setup.config = pick(s.configs, /^examples\/premium\/config\.json$/u);
@@ -121,10 +124,13 @@ async function wbLoadConfig(path, rerender = true, keep = false) {
   wbTouch();
   if (rerender) renderWorkbench();
 }
-// The run the helper reports, kept by plan: how each run this page saw ended (exit code, Core's summary).
+// The run the helper reports, kept by plan: how each run this page saw ended (exit code, Core's summary). Each answer
+// is also the helper's receipt for its child's execution, if Core named one (wbNoteReceipt, N9-B).
 function wbNoteRun(r) {
   const w = wbState();
+  w.runAt = Date.now();
   if (r && r.state === "exited" && r.planId) w.ends.set(r.planId, { batchId: r.batchId, out: r.out, exitCode: r.exitCode, result: r.result || null });
+  wbNoteReceipt(r);
 }
 // Re-reads the run, the progress file and the stop marker; redraws the live plates only when something moved.
 // One chain of ticks at a time: w.polling stays set from the first tick until a tick finds nothing to follow (the
@@ -166,7 +172,8 @@ async function wbTick(w) {
     if (wbSignature() !== before) wbWhenFree("live", wbLiveRedraw);
   }
 }
-const wbSignature = () => { const w = wbState(), L = w.live; return JSON.stringify([w.run && [w.run.state, w.run.exitCode, w.run.pid], L && [L.next, L.stop, L.exists], w.helper && w.helper.error]); };
+const wbSignature = () => { const w = wbState(), L = w.live, a = w.run && w.run.attribution;
+  return JSON.stringify([w.run && [w.run.state, w.run.exitCode, w.run.pid, w.run.invocationId], a && [a.status, Array.isArray(a.records) ? a.records.length : null], L && [L.next, L.stop, L.exists], w.helper && w.helper.error]); };
 // The progress the live plates follow: the selected plan's batch, in the output folder its command names.
 function wbFollow(plan) {
   const w = wbState();
@@ -689,32 +696,45 @@ function wbRunLine(plan, entry) {
   }
   if (!runOf) return null;
   const earlier = entry && entry.planId && runOf.planId && runOf.planId !== entry.planId ? t("wbRunEarlier") + " " : "";
-  if (runOf.state === "running") return el("p", { class: "wb-run-line small", role: "status", text: earlier + t("wbChildStarted", { p: runOf.pid }) });
+  if (runOf.state === "running") return el("div", { class: "wb-run-line small", role: "status" }, el("span", { text: earlier + t("wbChildStarted", { p: runOf.pid }) }), wbRunExec(runOf));
   const drift = /workbench\.plan_changed/u.test(runOf.stderr || "");
   if (runOf.exitCode === 0) {
     const res = runOf.result, reason = res && res.stopReason;
     const said = !res ? t("wbChildExit0") : reason === "operator_stop" ? t("wbChildStopped", { r: reason })
       : reason || res.status !== "complete" ? t("wbChildIncomplete", { s: reason || res.status || "—" }) : t("wbChildComplete");
-    return el("p", { class: "wb-run-line small ok", role: "status" }, el("span", { text: earlier + said }), " ", wbDossierAction(runOf));
+    return el("div", { class: "wb-run-line small ok", role: "status" }, el("span", { text: earlier + said }), wbRunExec(runOf), wbDossierAction(runOf));
   }
-  return el("p", { class: "wb-run-line wb-err small", role: "status", "data-tip": runOf.stderr || null },
-    earlier + (drift ? t("wbChildDrift") : t("wbChildFailed", { c: runOf.exitCode == null ? (runOf.signal || "—") : runOf.exitCode })));
+  return el("div", { class: "wb-run-line small", role: "status" },
+    el("span", { class: "wb-err", "data-tip": runOf.stderr || null, text: earlier + (drift ? t("wbChildDrift") : t("wbChildFailed", { c: runOf.exitCode == null ? (runOf.signal || "—") : runOf.exitCode })) }),
+    wbRunExec(runOf));
 }
-// Where the page's files of a run's batch come from: { ok, why: "miss" | "mixed", folders }.
-// - The folder: a progress file of the batch that names the newest invocation the helper read from
-//   <out>/progress/<batch>.jsonl. Invocation ids are random, so a folder of the same name, or an older output of a batch
-//   with the same id, does not pass.
+// Under the run line, the execution of that child as the helper's receipt names it (N9-A): its attribution in one line
+// and the way to it in the execution history. No invocation id is said as such, running (Core has not named it yet) or
+// ended (Core never registered one, or the channel that carries it broke); the page then names no execution for the
+// child at all, and never takes the newest one in the progress file for it.
+function wbRunExec(run) {
+  const w = wbState(), id = typeof run.invocationId === "string" && WB_INV.test(run.invocationId) ? run.invocationId : null;
+  if (!id) return el("span", { class: "wb-run-exec" + (run.state === "running" ? " faint" : " wb-err"), text: t(run.state === "running" ? "wbRunExecPending" : "wbRunExecMissing") });
+  const a = wbExecAttr(id);
+  return el("span", { class: "wb-run-exec" },
+    el("span", { text: t("wbRunExec", { i: id.slice(0, 8), a: wbExecSaid(a) }) + " " }),
+    el("button", { type: "button", class: "btn-quiet wb-exec-go", "aria-expanded": String(w.execSel === id),
+      onclick: () => { w.execSel = id; wbLiveRedraw(); wbExecFocus(); } }, t("wbExecGo")));
+}
+// Where the page's files of a run's batch come from: { ok, why: "miss" | "mixed" | "noreceipt", folders }.
+// - The folder: a progress file of the batch that names the execution the helper started (its receipt's invocationId,
+//   N9-A). Invocation ids are random, so a folder of the same name, or an older output of a batch with the same id,
+//   does not pass. Without a receipt there is no folder to look for: the newest execution in the progress file may be
+//   another one (a command line run of the same batch), so it is never taken in its place (N9-B).
 // - Every file of the batch the page read (records, batch files, report, progress files) comes from that folder (R06).
-// This places the files in the run's output folder; it does not prove they are this run's. The helper does not say which
-// invocation it started (N9, Codex's), so the newest invocation in that progress file may be another one, such as a
-// run of the same batch from the command line. Nothing opens, and nothing is called this run's result, on its strength.
+// This places the files in the run's output folder. It says nothing about which records the execution committed: that
+// is the helper's attribution alone (wbExecAttr), and the batch dossier stays the batch's, cumulative.
 const wbRootOf = p => { const m = /^((?:[^/]+\/)*)progress\/[^/]+\.jsonl$/u.exec(p || ""); return m ? m[1] : null; };
-function wbRunProof(out, batchId) {
-  const w = wbState(), L = w.live, miss = { ok: false, why: "miss", folders: [] };
-  if (!L || L.out !== out || L.batchId !== batchId || !L.state || !L.state.invocations.length) return miss;
-  const want = L.state.invocations[L.state.invocations.length - 1].id;
+function wbRunProof(out, batchId, invocationId) {
+  const w = wbState(), miss = { ok: false, why: "miss", folders: [] };
+  if (!invocationId) return { ok: false, why: "noreceipt", folders: [] };
   const mine = w.streams.filter(s => s.batchId === batchId);
-  const proof = mine.find(s => (s.state || (s.state = WB.readProgress(s.text, s.batchId))).invocations.some(i => i.id === want));
+  const proof = mine.find(s => (s.state || (s.state = WB.readProgress(s.text, s.batchId))).invocations.some(i => i.id === invocationId));
   if (!proof) return miss;
   const root = wbRootOf(proof.path), read = st.files && st.files.batchRoots ? st.files.batchRoots.get(batchId) : null;
   const folders = [...new Set([...mine.map(s => wbRootOf(s.path)), ...(read || [])])].map(x => (x === null ? "?" : x));
@@ -722,31 +742,34 @@ function wbRunProof(out, batchId) {
   return { ok: true, why: null, folders };
 }
 // After an offline run ended: the way to its batch's dossier, by hand only (final attribution check, after GPT's
-// review of R05-R07). The helper hands the page no files of a run (N1) and does not say which invocation it ran (N9),
-// and the dossier of a batch gathers every file of that batch id the page read, earlier or other invocations included.
-// So the run line says what the batch dossier is, says when the page's files of the batch are not from the run's output
-// folder or come from more than one folder, and offers the folder to read; it never opens the dossier by itself.
+// review of R05-R07). The helper hands the page no files of a run (N1), and the dossier of a batch gathers every file of
+// that batch id the page read, earlier and other executions included: it is the batch's cumulative dossier, never the
+// result of this execution, whose own records are listed only in the execution history (N9-B). So the run line says
+// what the batch dossier is, says when the page's files of the batch are not from the run's output folder or come from
+// more than one folder, and offers the folder to read; it never opens the dossier by itself.
 function wbDossierAction(run) {
   const w = wbState(), id = "premium/" + run.batchId, e = typeof catEntry === "function" ? catEntry(id) : null;
-  const loaded = !!(e && e.has.records), proof = loaded ? wbRunProof(run.out, run.batchId) : null;
+  const inv = typeof run.invocationId === "string" ? run.invocationId : null;
+  const loaded = !!(e && e.has.records), proof = loaded ? wbRunProof(run.out, run.batchId, inv) : null;
   const asked = w.loadMiss && w.loadMiss.out === run.out && w.loadMiss.batchId === run.batchId ? w.loadMiss : null;
   const where = proof ? (proof.ok ? null : proof) : asked;
-  const whereWord = where ? (where.why === "mixed" ? t("wbLoadMixed", { o: run.out, f: where.folders.map(folderWord).join(st.lang === "zh" ? "、" : ", ") }) : t("wbLoadMiss", { o: run.out })) : null;
+  const whereWord = !where ? null : where.why === "mixed" ? t("wbLoadMixed", { o: run.out, f: where.folders.map(folderWord).join(st.lang === "zh" ? "、" : ", ") })
+    : where.why === "noreceipt" ? t("wbLoadNoReceipt") : t("wbLoadMiss", { o: run.out });
   return el("span", { class: "wb-dossier-box" },
     loaded ? el("span", { class: "wb-batch-note", text: t("wbBatchNote", { b: run.batchId }) + " " }) : null,
     where ? el("span", { class: "wb-err wb-load-miss", text: whereWord + " " }) : null,
     loaded ? el("button", { type: "button", class: "btn-quiet wb-batch-dossier", onclick: () => openDossier(id, null, { from: "run", out: run.out, batchId: run.batchId }) }, t("wbBatchDossier")) : null,
     proof && proof.ok ? null : el("label", { class: "btn-quiet wb-dossier", for: "pick-folder", "data-tip": t("wbLoadOutTip", { o: run.out }),
-      onclick: () => { w.afterLoad = { id, out: run.out, batchId: run.batchId }; w.loadMiss = null; } }, t("wbLoadOut", { o: run.out })));
+      onclick: () => { w.afterLoad = { id, out: run.out, batchId: run.batchId, inv }; w.loadMiss = null; } }, t("wbLoadOut", { o: run.out })));
 }
-// Called once a folder asked for on the run line is read (app/02). Nothing opens: the run line is drawn again and says
-// what the folder holds for the run.
+// Called once a folder asked for on the run line or an execution is read (app/02). Nothing opens: the plates are drawn
+// again and say what the folder holds for the run.
 function wbAfterLoad(open) {
   const w = st.wb, want = w && w.afterLoad;
   if (!want) return;
   w.afterLoad = null;
   if (open) return;
-  const proof = wbRunProof(want.out, want.batchId);
+  const proof = wbRunProof(want.out, want.batchId, want.inv);
   w.loadMiss = proof.ok ? null : { ...want, why: proof.why || "miss", folders: proof.folders };
   wbLiveRedraw();
 }
@@ -970,7 +993,10 @@ function wbProgressPlate(plan, opts) {
       ...s.issues.map(i => el("li", null, el("span", { class: "wb-code", "data-tip": i.code }, code(i.code)), i.n ? el("span", { class: "faint small", text: wbDot + t("wbLinesN", { n: i.n, l: (i.lines || []).join(", ") }) }) : null)),
       ...s.invocations.filter(i => i.issues.length).map(i => el("li", null, el("span", { class: "mono small", text: i.id.slice(0, 8) }), wbDot, i.issues.map(code).join("、"))))));
   }
-  if (s && s.invocations.length) sec.append(wbInvocations(s));
+  // The batch's executions, each with what the helper's receipt says it committed, and the one opened (N9-B).
+  const ctx = { batchId: batch, out: stream && stream.live ? w.live.out : null, plan, n0, latest };
+  const rows = wbExecRows(s, ctx);
+  if (rows.length) sec.append(wbInvocations(s, rows, ctx), wbExecPanel(rows, s, ctx));
   sec.append(wbControls(plan, stream, s, running, o.entry !== undefined ? o : { ...o, entry: wbCurrent(), form: wbFormNow, replan: wbMakePlan, confirmHere: true }));
   sec.append(el("p", { class: "plate-foot", text: [t("wbFile"), stream ? stream.path : wbOutOf(plan) + "/progress/" + plan.batchId + ".jsonl"].join(" ") }));
   return sec;
@@ -1019,25 +1045,209 @@ function wbActiveFig(s) {
   if (!a || !a.runs.length) return fig(t("wbActive"), "—", null, { cls: "small-num na", tip: t("wbActiveTip") });
   return fig(t("wbActive"), (a.open ? "≥ " : "") + wbClock(a.totalMs), a.open ? t("wbActiveSubOpen", { n: a.open }) : t("wbActiveSub"), { cls: "small-num", tip: t("wbActiveTip") });
 }
-function wbInvocations(s) {
-  const body = el("tbody");
+// ---------- executions and their records (OBS-002 N9-B, on Codex's N9-A contract) ----------
+// Three levels, never folded into one another:
+// - the batch (an output folder and a batch id): everything Core keeps for it, cumulative over all its executions: its
+//   progress file, its ledger, the records and the batch dossier;
+// - an execution (an invocationId): one start of Core's executor on that batch, by the helper or from a command line;
+//   each resume is another;
+// - a task attempt (a runId): one original record an execution committed, at its position (logicalRunId); an
+//   authorized restart is a new attempt at the same position and names the one it replaces (restartOf).
+// Which records an execution committed is known only from the helper's receipt: GET /api/run gives invocationId and
+// attribution for the child the helper started last (tools/premium-dashboard/N9-A.zh-CN.md). Only attribution.status
+// "verified" confirms the records it lists; "unknown" lists none and is never read as zero, and a verified empty list
+// is a verified zero. An exit code, a score, a file written or exported, the newest execution in the progress file,
+// a time, a folder or a batch of the same id never stand in for it. The helper keeps only its current or last child
+// and nothing across a restart: an earlier execution's receipt this page kept is shown as this page's snapshot, with
+// its time, never as the ledger checked now.
+const WB_INV = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/u, WB_RUNID = /^run-[a-f0-9]{64}$/u;
+// A receipt is the helper's own answer about now only while the page keeps asking: the run state read in the last
+// 15 seconds, the helper reached, and its child that execution.
+const WB_LIVE_MS = 15000;
+// The attribution of one helper answer, read as the contract writes it: "verified" with its records, or "unknown" with
+// none. Anything else (no field, another status, an unknown that lists records, a record out of shape) is unknown, and
+// never a verified empty list.
+function wbAttribution(a) {
+  const unknown = { status: "unknown", records: [] };
+  if (!a || typeof a !== "object" || a.status !== "verified" || !Array.isArray(a.records)) return unknown;
+  const fine = x => !!x && WB_RUNID.test(x.runId) && WB_RUNID.test(x.logicalRunId) && (x.logicalRunId !== x.runId) === (x.restartOf !== undefined)
+    && (x.restartOf === undefined || (WB_RUNID.test(x.restartOf) && x.restartOf !== x.runId));
+  if (!a.records.every(fine)) return unknown;
+  return { status: "verified", records: a.records.map(x => ({ logicalRunId: x.logicalRunId, runId: x.runId, restartOf: x.restartOf || null })) };
+}
+// Each helper answer that names its child's execution is kept as that execution's receipt, the latest answer
+// replacing the one before (an attribution the helper can no longer verify replaces one it verified earlier).
+function wbNoteReceipt(r) {
+  const w = wbState();
+  if (!r || typeof r.invocationId !== "string" || !WB_INV.test(r.invocationId) || (r.state !== "running" && r.state !== "exited")) return;
+  w.receipts.set(r.invocationId, { id: r.invocationId, out: r.out, batchId: r.batchId, planId: r.planId || null, pid: r.pid, state: r.state,
+    exitCode: r.exitCode, signal: r.signal || null, stopReason: r.result ? r.result.stopReason || null : null, attribution: wbAttribution(r.attribution), at: Date.now() });
+}
+// An execution's attribution as the page may say it: key "verified" (the helper's answer now, the child exited),
+// "running" (now, the child still committing), "unknown" (now, not verified), "snapshot" / "snapshotUnknown" (this
+// page's earlier copy of an answer the helper no longer gives), or "none" (no receipt on this page). n: the records,
+// only where verified.
+function wbExecAttr(id) {
+  const w = wbState(), r = w.receipts.get(id);
+  if (!r) return { key: "none", r: null, n: null, live: false };
+  const live = !!(w.helper && !w.helper.error && w.run && w.run.invocationId === id && Date.now() - w.runAt < WB_LIVE_MS);
+  const ok = r.attribution.status === "verified", n = ok ? r.attribution.records.length : null;
+  if (!live) return { key: ok ? "snapshot" : "snapshotUnknown", r, n, live };
+  return { key: !ok ? "unknown" : r.state === "running" ? "running" : "verified", r, n, live };
+}
+const wbClockOf = ms => { try { return new Date(ms).toLocaleTimeString(st.lang === "zh" ? "zh-CN" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch { return "—"; } };
+// The attribution in the fewest words, for the table and the run line.
+const wbExecSaid = a => t("wbExecCell_" + a.key, { n: a.n == null ? "—" : fmtInt(a.n) });
+// The executions of the batch on the plate: those in its progress file, in their order, and, for the batch the helper
+// follows, any receipt of this folder and batch the progress file does not hold (its progress lost or not written).
+function wbExecRows(s, ctx) {
+  const w = wbState(), rows = s ? s.invocations.map((inv, i) => ({ id: inv.id, i: i + 1, inv })) : [];
+  if (ctx.out) for (const r of w.receipts.values()) if (r.out === ctx.out && r.batchId === ctx.batchId && !rows.some(x => x.id === r.id)) rows.push({ id: r.id, i: null, inv: null });
+  return rows;
+}
+function wbInvocations(s, rows, ctx) {
+  const w = wbState(), body = el("tbody");
   const times = WB.activeTime(s).runs;
-  s.invocations.forEach((inv, i) => {
-    const end = inv.terminal, took = times[i];
+  rows.forEach(row => {
+    const inv = row.inv, end = inv ? inv.terminal : null, took = inv ? times[row.i - 1] : null, a = wbExecAttr(row.id), open = w.execSel === row.id;
+    body.append(el("tr", { class: open ? "wb-inv-open" : null },
+      el("td", { class: "num", text: row.i ? String(row.i) : "—" }),
+      el("td", { class: "mono small", "data-tip": row.id, text: row.id.slice(0, 8) }),
+      el("td", { class: "small wb-nowrap", "data-tip": inv && inv.first ? inv.first.at : null, text: inv && inv.first ? whenShort(inv.first.at) : "—" }),
+      el("td", { class: "num small wb-nowrap", text: !took || took.ms == null ? "—" : took.open ? t("wbInvTookOpen", { d: wbClock(took.ms) }) : wbClock(took.ms) }),
+      el("td", { class: "num", text: inv && inv.start ? String(inv.start.jobsDone) : "—" }),
+      el("td", { class: "num", text: inv && inv.last ? String(inv.last.jobsDone) : "—" }),
+      el("td", { class: "small wb-nowrap" }, !inv ? el("span", { class: "faint", text: t("wbInvNoProgress") }) : end ? (end.event === "batch_end" ? t("wbEndComplete") : code(end.reason)) : el("span", { class: "faint", text: t("wbEndOpen") })),
+      el("td", { class: "small wb-nowrap wb-attr wb-attr-" + a.key, "data-tip": t("wbExecTip_" + a.key) }, wbExecSaid(a)),
+      el("td", { class: "small wb-err", text: inv ? inv.issues.map(code).join("、") : "" }),
+      el("td", { class: "wb-inv-act" }, el("button", { type: "button", class: "btn-quiet wb-exec-view", "aria-expanded": String(open), "aria-controls": "wb-exec-" + ctx.n0,
+        "aria-label": t(open ? "wbExecHideAria" : "wbExecViewAria", { i: row.i || "—", id: row.id.slice(0, 8) }),
+        onclick: () => { w.execSel = open ? null : row.id; wbLiveRedraw(); if (!open) wbExecFocus(); } }, t(open ? "wbExecHide" : "wbExecView")))));
+  });
+  const head = ["#", "wbInvId", "wbInvStart", "wbInvTook", "wbInvFrom", "wbInvTo", "wbInvEnd", "wbInvAttr", "wbInvIssues", ""];
+  return el("div", { class: "wb-inv-box" }, el("table", { class: "wb-inv" },
+    el("caption", { class: "wb-inv-cap small faint", text: t("wbInvCaption") }),
+    el("thead", null, el("tr", null, ...head.map(k => el("th", { scope: "col",
+      class: k === "wbInvFrom" || k === "wbInvTo" || k === "wbInvTook" || k === "#" ? "num" : null, "data-tip": k === "wbInvTook" ? t("wbInvTookTip") : k === "wbInvAttr" ? t("wbInvAttrTip") : null },
+      k === "#" || !k ? k : k === "wbInvTook" || k === "wbInvAttr" ? el("span", { class: "hint", text: t(k) }) : t(k))))), body));
+}
+// After a press of View: the opened execution's heading takes the focus, once it is drawn.
+function wbExecFocus() { setTimeout(() => { const h = document.querySelector(".wb-exec-title"); if (h) h.focus({ preventScroll: false }); }, 0); }
+// The folder the page read that holds this execution's progress: the folders of every loaded progress file of the
+// batch that names it. One folder: the record files read from it are the ones shown for its attempts. None or several:
+// none are, since a folder of a batch with the same id holds records of the same ids (Core derives them from the
+// batch, the card, the language, the tutor and the repeat).
+function wbExecRoot(id, batchId) {
+  const w = wbState();
+  const roots = [...new Set(w.streams.filter(x => x.batchId === batchId && (x.state || (x.state = WB.readProgress(x.text, x.batchId))).invocations.some(i => i.id === id)).map(x => wbRootOf(x.path)))];
+  return roots.length === 1 && roots[0] !== null ? { root: roots[0], roots } : { root: null, roots };
+}
+// The position a logical run id stands for, from any plan of the batch that lists it (the id is derived from the
+// position, so every such plan names the same one); null when no plan on the page lists it.
+function wbPositions(batchId, planId) {
+  const w = wbState(), map = new Map();
+  const plans = w.plans.filter(e => e.plan && e.plan.batchId === batchId).sort((a, b) => (b.planId === planId) - (a.planId === planId));
+  for (const e of plans) for (const j of e.plan.jobs) if (!map.has(j.runId)) map.set(j.runId, j);
+  return map;
+}
+const wbPosWord = j => [j.probeId || j.tutorId || "—", j.cardId, langShort(j.lang), "#" + j.repeatIndex].join(wbDot);
+// The opened execution: what it is, its attribution, its process and progress as far as they are known, what it
+// committed against what the batch holds in all, and its task attempts.
+function wbExecPanel(rows, s, ctx) {
+  const w = wbState(), row = rows.find(x => x.id === w.execSel);
+  const box = el("div", { class: "wb-exec-box", id: "wb-exec-" + ctx.n0 });
+  if (!row) return box;
+  const id = row.id, a = wbExecAttr(id), r = a.r, inv = row.inv, total = rows.filter(x => x.i).length;
+  const sec = el("section", { class: "wb-exec", "aria-labelledby": "wb-exec-title-" + ctx.n0 });
+  const title = row.i ? t("wbExecTitle", { i: row.i, n: total }) : t("wbExecTitleLost");
+  sec.append(el("header", { class: "wb-exec-head" },
+    el("p", { class: "wb-exec-path small faint" }, t("wbExecPath", { b: ctx.batchId || "—", o: ctx.out || (r ? r.out : null) || t("wbExecPathFile") })),
+    el("h3", { class: "wb-exec-title", id: "wb-exec-title-" + ctx.n0, tabindex: "-1" }, title, " ", el("span", { class: "mono faint", "data-tip": id, text: id.slice(0, 8) })),
+    el("button", { type: "button", class: "btn-quiet wb-exec-close", onclick: () => { w.execSel = null; wbLiveRedraw(); } }, t("wbExecHide"))));
+  // What is known of it, level by level: the receipt (attribution), the helper's process, the progress file.
+  const when = r ? wbClockOf(r.at) : null, out = r ? r.out : ctx.out;
+  const attrText = t("wbExecAttr_" + a.key + (a.n === 0 && (a.key === "verified" || a.key === "snapshot") ? "0" : ""), { n: a.n == null ? "—" : fmtInt(a.n), o: out || "—", t: when || "—" });
+  const proc = r ? t("wbExecProc", { p: r.planId ? r.planId.slice(0, 8) : "—", pid: r.pid == null ? "—" : r.pid,
+    s: r.state === "running" ? t("wbExecProcRunning") : t("wbExecProcExited", { c: r.exitCode == null ? (r.signal || "—") : r.exitCode }) + (r.stopReason ? wbDot + r.stopReason : "") }) : t("wbExecProcNone");
+  const times = inv ? WB.activeTime(s).runs[row.i - 1] : null;
+  const prog = !inv ? t("wbExecProgNone") : t("wbExecProg", { a: inv.start ? inv.start.jobsDone : "—", b: inv.last ? inv.last.jobsDone : "—",
+    d: !times || times.ms == null ? "—" : (times.open ? "≥ " : "") + wbClock(times.ms), e: inv.terminal ? (inv.terminal.event === "batch_end" ? t("wbEndComplete") : inv.terminal.reason) : t("wbEndOpen") });
+  sec.append(el("dl", { class: "wb-exec-facts" },
+    el("div", { class: "wb-exec-attr wb-attr-" + a.key }, el("dt", { text: t("wbExecK_attr") }), el("dd", null, el("strong", { text: wbExecSaid(a) }), " ", el("span", { text: attrText }))),
+    el("div", null, el("dt", { text: t("wbExecK_proc") }), el("dd", { text: proc })),
+    el("div", null, el("dt", { text: t("wbExecK_prog") }), el("dd", { text: prog }))));
+  // This execution against the batch, side by side and never added together.
+  const listed = a.n != null ? a.r.attribution.records : null, ids = listed ? new Set(listed.map(x => x.runId)) : null;
+  const where = wbExecRoot(id, ctx.batchId);
+  const recById = new Map((st.dataset ? st.dataset.runs : []).filter(x => x.batchId === ctx.batchId).map(x => [x.runId, x]));
+  const rootOf = runId => { const f = st.files && st.files.records ? st.files.records.get(runId) : null; return f ? f.root : null; };
+  const inRoot = where.root !== null ? [...recById.keys()].filter(k => rootOf(k) === where.root) : null;
+  const latest = s && s.latest;
+  const thisSub = a.n == null ? t("wbExecThisSub_" + (a.key === "none" ? "none" : "unknown")) : a.key.startsWith("snapshot") ? t("wbExecThisSubSnap", { t: when }) : t("wbExecThisSub");
+  const readSub = !recById.size ? t("wbExecReadNone") : t("wbExecReadSub");
+  const split = !recById.size ? null : inRoot === null ? t("wbExecReadNoRoot")
+    : !inRoot.length ? t("wbExecReadElsewhere", { f: folderWord(where.root), n: fmtInt(recById.size) })
+    : ids ? t("wbExecReadSplit", { f: folderWord(where.root), n: fmtInt(inRoot.length), k: fmtInt(inRoot.filter(k => ids.has(k)).length), m: fmtInt(inRoot.filter(k => !ids.has(k)).length) })
+      : t("wbExecReadRoot", { f: folderWord(where.root), n: fmtInt(inRoot.length) });
+  const entry = typeof catEntry === "function" ? catEntry("premium/" + ctx.batchId) : null;
+  sec.append(el("div", { class: "rates inst-rates wb-exec-vs" },
+    fig(t("wbExecThis"), a.n == null ? "—" : fmtInt(a.n), thisSub, { cls: "wb-exec-this" + (a.n == null ? " na" : ""), tip: t("wbExecThisTip") }),
+    fig(t("wbExecBatch"), latest ? [String(latest.jobsDone), el("small", { text: "/" + latest.jobsTotal })] : "—", t("wbExecBatchSub"), { cls: "wb-exec-batch" + (latest ? "" : " na"), tip: t("wbExecBatchTip") }),
+    fig(t("wbExecRead"), recById.size ? fmtInt(recById.size) : "—", readSub, { cls: "wb-exec-read" + (recById.size ? "" : " na"), tip: t("wbExecReadTip") })));
+  if (split) sec.append(el("p", { class: "small wb-exec-split", text: split }));
+  if (entry && entry.has.records) sec.append(el("p", { class: "small wb-exec-dossier" }, el("span", { class: "faint", text: t("wbExecDossierNote") + " " }),
+    el("button", { type: "button", class: "btn-quiet wb-exec-batch-dossier", onclick: () => openDossier(entry.id, null, { from: "exec", out, batchId: ctx.batchId, inv: id, i: row.i, said: wbExecSaid(a) }) }, t("wbExecDossier"))));
+  sec.append(wbExecAttempts(id, a, ctx, where, recById, rootOf, out));
+  box.append(sec);
+  return box;
+}
+// The task attempts an execution committed, as its receipt lists them (sorted by run id, as the helper gives them):
+// the position, the record, the attempt it restarts, and the record file the page read, only from the folder that
+// holds this execution's progress. Without a verified list there is no list: unknown is not zero.
+const WB_EXEC_ROWS = 12;
+function wbExecAttempts(id, a, ctx, where, recById, rootOf, out) {
+  const w = wbState(), box = el("div", { class: "wb-exec-runs" });
+  if (a.n == null) { box.append(el("p", { class: "small faint wb-exec-nolist", text: t("wbExecNoList_" + (a.key === "none" ? "none" : "unknown")) })); return box; }
+  const pos = wbPositions(ctx.batchId, a.r.planId), order = new Map([...pos.keys()].map((k, i) => [k, i]));
+  // In the plan's order of positions where a plan lists them (easier to read than the helper's order by run id),
+  // the rest after them by run id. Only the order changes: the list is the receipt's.
+  const at = x => (order.has(x.logicalRunId) ? order.get(x.logicalRunId) : Infinity);
+  const list = [...a.r.attribution.records].sort((x, y) => at(x) - at(y) || (x.runId < y.runId ? -1 : x.runId > y.runId ? 1 : 0));
+  box.append(el("h4", { class: "wb-exec-runs-title", text: t(a.key.startsWith("snapshot") ? "wbExecRunsSnap" : "wbExecRuns", { n: fmtInt(list.length), t: wbClockOf(a.r.at) }) }));
+  if (!list.length) { box.append(el("p", { class: "small faint", text: t("wbExecRunsZero") })); return box; }
+  // Where the record files come from, once for the list.
+  const multi = where.roots.length > 1;
+  if (where.root === null) box.append(el("p", { class: "small wb-exec-where" }, el("span", { class: multi ? "wb-err" : "faint",
+    text: (multi ? t("wbExecWhereMixed", { f: where.roots.map(x => folderWord(x)).join(st.lang === "zh" ? "、" : ", ") }) : t("wbExecWhereNone", { o: out || "—" })) + " " }),
+  el("label", { class: "btn-quiet wb-dossier wb-exec-load", for: "pick-folder", "data-tip": t("wbLoadOutTip", { o: out || "—" }),
+    onclick: () => { w.afterLoad = { id: "premium/" + ctx.batchId, out, batchId: ctx.batchId, inv: id }; w.loadMiss = null; } }, t("wbExecLoad", { o: out || "—" }))));
+  else box.append(el("p", { class: "small faint wb-exec-where", text: t("wbExecWhere", { f: folderWord(where.root) }) }));
+  const more = w.execAll === id;
+  const body = el("tbody");
+  list.slice(0, more ? list.length : WB_EXEC_ROWS).forEach((x, i) => {
+    const j = pos.get(x.logicalRunId), rec = recById.get(x.runId), from = rec ? rootOf(x.runId) : null;
+    let state = null;
+    if (where.root === null) { /* no record column */ }
+    else if (rec && from === where.root) {
+      const v = M.runView(rec, st.f.version, st.dataset.latestCard, st.dataset.supersededBy);
+      state = el("span", { class: "wb-exec-rec" }, mark(v), " ", el("button", { type: "button", class: "link-btn wb-exec-open", onclick: () => openRun(x.runId) }, t("wbExecOpen")));
+    } else if (rec) state = el("span", { class: "wb-err", text: t("wbExecRecAway", { f: folderWord(from) }) });
+    else state = el("span", { class: "wb-err", text: t("wbExecRecMissing", { f: folderWord(where.root) }) });
     body.append(el("tr", null,
       el("td", { class: "num", text: String(i + 1) }),
-      el("td", { class: "mono small", "data-tip": inv.id, text: inv.id.slice(0, 8) }),
-      el("td", { class: "small wb-nowrap", "data-tip": inv.first ? inv.first.at : null, text: inv.first ? whenShort(inv.first.at) : "—" }),
-      el("td", { class: "num small wb-nowrap", text: took.ms == null ? "—" : took.open ? t("wbInvTookOpen", { d: wbClock(took.ms) }) : wbClock(took.ms) }),
-      el("td", { class: "num", text: inv.start ? String(inv.start.jobsDone) : "—" }),
-      el("td", { class: "num", text: inv.last ? String(inv.last.jobsDone) : "—" }),
-      el("td", { class: "small wb-nowrap" }, end ? (end.event === "batch_end" ? t("wbEndComplete") : code(end.reason)) : el("span", { class: "faint", text: t("wbEndOpen") })),
-      el("td", { class: "small wb-err", text: inv.issues.map(code).join("、") })));
+      el("td", { class: "small wb-nowrap" }, j ? wbPosWord(j) : el("span", { class: "faint", "data-tip": x.logicalRunId, text: t("wbExecPosUnknown", { id: x.logicalRunId.slice(4, 12) }) })),
+      el("td", { class: "mono small", "data-tip": x.runId, text: x.runId.slice(4, 12) }),
+      el("td", { class: "mono small" + (x.restartOf ? "" : " faint"), "data-tip": x.restartOf, text: x.restartOf ? x.restartOf.slice(4, 12) : "—" }),
+      where.root === null ? null : el("td", { class: "small" }, state)));
   });
-  return el("div", { class: "wb-inv-box" }, el("table", { class: "wb-inv" },
-    el("thead", null, el("tr", null, ...["#", "wbInvId", "wbInvStart", "wbInvTook", "wbInvFrom", "wbInvTo", "wbInvEnd", "wbInvIssues"].map(k => el("th", { scope: "col",
-      class: k === "wbInvFrom" || k === "wbInvTo" || k === "wbInvTook" || k === "#" ? "num" : null, "data-tip": k === "wbInvTook" ? t("wbInvTookTip") : null },
-      k === "#" ? "#" : k === "wbInvTook" ? el("span", { class: "hint", text: t(k) }) : t(k))))), body));
+  const cols = ["#", "wbExecColPos", "wbExecColRun", "wbExecColRestart", ...(where.root === null ? [] : ["wbExecColRec"])];
+  box.append(el("div", { class: "wb-inv-box" }, el("table", { class: "wb-inv wb-exec-table" },
+    el("thead", null, el("tr", null, ...cols.map(k => el("th", { scope: "col", class: k === "#" ? "num" : null,
+      "data-tip": k === "wbExecColRestart" ? t("wbExecColRestartTip") : k === "wbExecColRec" ? t("wbExecColRecTip") : null },
+    k === "#" ? k : k === "wbExecColRestart" || k === "wbExecColRec" ? el("span", { class: "hint", text: t(k) }) : t(k))))), body)));
+  if (list.length > WB_EXEC_ROWS) box.append(el("button", { type: "button", class: "btn-quiet wb-exec-more", onclick: () => { w.execAll = more ? null : id; wbLiveRedraw(); } },
+    t(more ? "wbExecFewer" : "wbExecAll", { n: fmtInt(list.length) })));
+  return box;
 }
 // Start, stop between jobs, withdraw the stop; resuming is planning again. Offline replay runs only, through the helper,
 // and only a plan confirmed under the rule above; for anything else, and in a file page, the same steps as PowerShell

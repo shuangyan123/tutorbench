@@ -1543,6 +1543,43 @@ table.wb-calls td.num { white-space: nowrap; }
 .wb-resume-why { margin: 0; max-width: 78ch; }
 .wb-resume .wb-reread { justify-self: start; }
 .wb-marker { margin: 0; }
+/* Executions and their records (N9-B): the batch's executions in one table, one opened below it as a card in the
+   resume card's manner; this execution and the batch side by side, never added together. The attribution is said in
+   words and weight only: the ink for verified, quieter for not verified, faint for a snapshot or no receipt. */
+.wb-run-line { display: grid; gap: 4px; justify-items: start; margin: 0; }
+.wb-run-exec { display: block; }
+.wb-inv-cap { caption-side: top; text-align: left; padding: 0 0 8px; max-width: 76ch; }
+table.wb-inv tr.wb-inv-open td { background: var(--surface-2); }
+table.wb-inv td.wb-inv-act { padding-top: 3px; padding-bottom: 3px; text-align: right; }
+.wb-exec-view { padding: 3px 10px; font-size: 12.5px; }
+.wb-attr-verified, .wb-attr-running { color: var(--ink); }
+.wb-attr-verified { font-weight: 500; }
+.wb-attr-unknown { color: var(--ink-2); }
+.wb-attr-snapshot, .wb-attr-snapshotUnknown, .wb-attr-none { color: var(--ink-3); }
+.wb-exec-box:empty { display: none; }
+.wb-exec { display: grid; gap: 14px; padding: 14px 18px 16px; border-left: 2px solid var(--ink); background: var(--surface-2); max-width: 96ch; min-width: 0; }
+.wb-exec-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: baseline; }
+.wb-exec-path { margin: 0; grid-column: 1 / -1; overflow-wrap: anywhere; }
+.wb-exec-title { margin: 0; font-size: 15px; font-weight: 500; }
+.wb-exec-title .mono { font-size: 12.5px; font-weight: 400; margin-left: 6px; }
+.wb-exec-title:focus { outline: none; }
+.wb-exec-title:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.wb-exec-close { padding: 3px 10px; font-size: 12.5px; }
+.wb-exec-facts { margin: 0; display: grid; gap: 6px; font-size: 13.5px; }
+.wb-exec-facts > div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 12px; }
+.wb-exec-facts dt { color: var(--ink-3); }
+.wb-exec-facts dd { margin: 0; overflow-wrap: anywhere; max-width: 80ch; }
+.wb-exec-facts .wb-exec-attr dd strong { font-weight: 500; margin-right: 4px; }
+.wb-exec-vs { margin: 0; }
+.wb-exec-vs .rate-fig.wb-exec-this .rf-num { color: var(--ink); }
+.wb-exec-vs .rate-fig.wb-exec-batch .rf-num, .wb-exec-vs .rate-fig.wb-exec-read .rf-num { color: var(--ink-2); }
+.wb-exec-dossier { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.wb-exec-runs { display: grid; gap: 8px; min-width: 0; }
+.wb-exec-runs-title { margin: 0; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.wb-exec-where, .wb-exec-nolist { margin: 0; max-width: 80ch; }
+.wb-exec-rec { display: inline-flex; gap: 6px; align-items: baseline; white-space: nowrap; }
+.wb-exec-more { justify-self: start; padding: 4px 10px; font-size: 12.5px; }
+.wb-exec-split { margin: 0; max-width: 80ch; color: var(--ink-2); }
 .wb-manual { display: grid; gap: 10px; }
 .wb-manual > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); width: fit-content; }
 .wb-manual[open] > summary { margin-bottom: 10px; }

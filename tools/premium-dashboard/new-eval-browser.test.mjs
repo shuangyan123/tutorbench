@@ -302,6 +302,9 @@ test("no hover repeats what is visible, and every word the view uses exists in b
     ...["target", "mode", "kind", "config", "commit", "cards", "languages", "repeats", "tutors", "student", "judges", "alternates", "panels", "jobs", "runs", "options"].map(k => "wbResumeId_" + k),
     ...["plan_unknown", "plan_changed", "run_busy", "run_not_offline", "plan_unverified", "plan_path", "guard_missing", "run_out", "form_changed", "stop_stays", "stop_gone", "form_unstopped", "helper_unreachable",
       "materials_missing", "config_invalid", "config_exists", "workbench_plan_unverified"].map(c => "wbErr_" + c),
+    // The executions' attribution words, built from its state (N9-B).
+    ...["verified", "running", "unknown", "snapshot", "snapshotUnknown", "none"].flatMap(k => ["wbExecCell_" + k, "wbExecTip_" + k, "wbExecAttr_" + k]), "wbExecAttr_verified0", "wbExecAttr_snapshot0",
+    "wbExecThisSub_none", "wbExecThisSub_unknown", "wbExecNoList_none", "wbExecNoList_unknown",
     ...["purpose", "scope", "panel", "budget", "materials", "run"].map(g => "neGroup_" + g), ...["match", "differs", "original", "pending", "none"].map(c => "neSha_" + c),
     ...["batchId", "languages", "repeats", "budgetUsd", "reserveUsd", "hardCapUsd", "tutors", "purpose"].map(f => "neField_" + f)]) keys.add(k);
   const T = new Function(words.replace(/^"use strict";/mu, "") + "\nreturn T;")();
@@ -450,7 +453,11 @@ test("with the helper: Core's materials, a quick test planned, confirmed and sta
       const batch = e.batch;
       assert.match(await h.text("#wb-5 .wb-dossier"), new RegExp("^Open " + rel + " for the batch dossier$", "u"));
       await h.call(() => { document.querySelector("#wb-5 .wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
-      assert.deepEqual(await h.eval("st.wb.afterLoad"), { id: "premium/" + batch, out: rel, batchId: batch });
+      // N9-B: the folder check also carries the execution id from the helper's receipt (N9-A), so the proof after loading
+      // looks for that execution's progress, never for the newest one.
+      const inv = await h.eval("st.wb.run.invocationId");
+      assert.match(inv, /^[0-9a-f-]{36}$/u);
+      assert.deepEqual(await h.eval("st.wb.afterLoad"), { id: "premium/" + batch, out: rel, batchId: batch, inv });
       const name = rel.split("/").pop(), files = folderFiles(rel);
       assert.ok(files.some(f => /^[^/]+\/records\//u.test(f.path)) && files.some(f => f.path === name + "/batches/" + batch + ".json"));
       await loadFolder(h, files);
@@ -1233,7 +1240,9 @@ test("with the helper (attribution 1): even the folder holding the run's own pro
       await h.call(() => { document.querySelector("#wb-5 label.wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
       await loadFolder(h, folderFiles(one));
       await sleep(400);
-      assert.equal(await h.call((o, b) => wbRunProof(o, b).ok, one, batch), true, "the folder holds the progress the helper read");
+      // The folder is found by the execution the helper's receipt names (N9-A), not by the newest one in the progress file.
+      assert.equal(await h.call((o, b) => wbRunProof(o, b, st.wb.run.invocationId).ok, one, batch), true, "the folder holds the progress of the helper's execution");
+      assert.equal(await h.call((o, b) => wbRunProof(o, b, null).why, one, batch), "noreceipt", "no receipt, no folder");
       // ... and still nothing opens, and nothing is offered as this run's result: the batch dossier, said for what it is.
       assert.equal(await h.eval("st.view"), "new", "no dossier opens by itself");
       // The run line says how the child ran and stops there: it sends no one to a dossier for this run's results.
@@ -1243,7 +1252,8 @@ test("with the helper (attribution 1): even the folder holding the run's own pro
       assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-load-miss')"), false);
       assert.equal(await h.eval("!!document.querySelector('#wb-5 label.wb-dossier')"), false, "the folder is read: not asked for again");
       assert.equal(await h.text("#wb-5 button.wb-batch-dossier"), "View the batch dossier");
-      assert.match(await h.text("#wb-5 .wb-batch-note"), new RegExp("^The batch dossier gathers every file of batch " + batch + " the page has read, earlier or other invocations included; .*\\(N9\\), so the page cannot prove which of them came from this run\\.$", "u"));
+      // Since N9-B the batch dossier is said to be the batch's, cumulative; this execution's own records are in the history.
+      assert.match(await h.text("#wb-5 .wb-batch-note"), new RegExp("^The batch dossier is batch " + batch + " in all: every file of it the page has read, earlier and other executions included; the records this execution clearly committed are listed only in the execution history\\.$", "u"));
     });
   });
 });
@@ -1270,7 +1280,7 @@ test("with the helper (attribution 2): the batch dossier is opened by hand, even
       await h.until(id => st.view === "dossier" && !!st.dossier && st.dossier.id === id, "the batch dossier", 100, ["premium/" + batch]);
       const limits = () => h.eval("[...document.querySelectorAll('.dos-head .dos-limits li')].map(li => li.textContent)");
       const first = (await limits())[0];
-      assert.match(first, new RegExp("^Opened from a run: this is the dossier of batch " + batch + ", every file of it the page has read, not that run's result; until the helper names the invocation it ran \\(N9\\)", "u"));
+      assert.match(first, new RegExp("^Opened from a run: this is the cumulative dossier of batch " + batch + ", every file of it the page has read, not that run's result; the records that run's execution clearly committed are listed only in the workbench's execution history\\.$", "u"));
       assert.equal(await h.eval("document.querySelector('.dos-head .dos-limits li').className"), "lim-warn");
       // The same dossier opened another way is a batch dossier like any other, with no word about a run.
       await h.call(id => { openDossier(id); return true; }, "premium/" + batch);
