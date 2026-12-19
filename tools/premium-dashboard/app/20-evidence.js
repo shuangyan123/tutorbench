@@ -17,7 +17,7 @@
 // confirmation away, and picking the same conversations again does not bring them back. The full review pack
 // (app/06-checks.js) stays as it was, for review on this computer. Nothing is uploaded.
 "use strict";
-/* global DOS, M, WB_TOKEN, announce, fetch, awayEvidence, dossierLimits, dossierWarnings, el, fmtInt, goChapter, isEval, limitsList, openRun,
+/* global DOS, M, WB_TOKEN, announce, catEntry, fetch, awayEvidence, dossierLimits, dossierWarnings, el, fmtInt, goChapter, isEval, limitsList, openRun,
   plate, render, renderRunsOnly, saveFile, saveZip, st, t */
 /* exported caseToggle, contextPlate, evidencePlate, evState, isPicked, rcRevoke */
 
@@ -75,13 +75,15 @@ function caseToggle(r) {
 // tier on screen; open: files open in the preview; gen: a number that moves on whenever the picks change, the files
 // are loaded again or the research context changes or is lost; seen and confirmed: runId → { gen, sha } for a case
 // file the person opened, and confirmed after reading. Either counts only for the current gen and the same SHA-256.
+// rev moves on with gen and with every confirmation given or taken back; cancelled is why the last export stopped.
 function evState() {
-  if (!st.ev) st.ev = { tier: "summary", open: new Set(), gen: 1, data: null, seen: new Map(), confirmed: new Map() };
+  if (!st.ev) st.ev = { tier: "summary", open: new Set(), gen: 1, rev: 1, data: null, seen: new Map(), confirmed: new Map(), cancelled: null };
   return st.ev;
 }
 function evRevoke() {
   const s = evState();
   s.gen++;
+  s.rev++;
   s.seen.clear();
   s.confirmed.clear();
 }
@@ -94,7 +96,9 @@ function rcState() {
   if (!st.rc) st.rc = { state: WB_TOKEN ? "idle" : "offline", value: null, text: null, sha256: null, readAt: null, error: null, problems: [], req: 0 };
   return st.rc;
 }
-const rcLive = () => rcState().state === "ok" && !!rcState().value;
+// A context is held once read and checked; a re-read in flight (an export or a download asking again) keeps it on
+// screen until the answer comes, and a failed answer takes it away with everything made from it.
+const rcLive = () => !!rcState().value && (rcState().state === "ok" || rcState().state === "loading");
 // The context this page holds goes, with every download made from it and every case confirmation.
 function rcRevoke(code) {
   const rc = rcState();
@@ -131,7 +135,8 @@ async function rcLoad() {
       }
     }
   } catch { error = "helper_unreachable"; }
-  if (req !== rc.req) return rcLive();
+  // A newer read or a revoke took over: true only once a read has finished with a context, never while one is in flight.
+  if (req !== rc.req) return rc.state === "ok" && !!rc.value;
   if (error) {
     rc.value = null; rc.text = null; rc.sha256 = null; rc.readAt = null; rc.error = error; rc.problems = problems;
     rc.state = error === "schema" || error === "invalid_json" ? "invalid" : "failed";
@@ -255,9 +260,10 @@ function evRedraw(selector) {
   const n = selector ? document.querySelector(selector) : null;
   if (n) n.focus({ preventScroll: true });
 }
-// The SHA-256 the person confirmed for each picked case, in pick order, counted only for the current gen and file.
-function evBuild(e, tier) {
-  const F = evFacts(e, new Date().toISOString());
+// The pack for this entry and tier, built at the given export time. For a case pack the SHA-256 the person confirmed
+// for each picked case, in pick order, counts only for the current gen and file.
+function evBuild(e, tier, at) {
+  const F = evFacts(e, at);
   const ctx = rcLive() ? { value: rcState().value, sha256: rcState().sha256 } : null;
   const first = EV.pack(F, tier, ctx, []);
   if (tier !== "case" || !first.preview) return { F, b: first };
@@ -276,38 +282,76 @@ function evidencePlate(e) {
   sec.append(el("div", { class: "tabs ev-tiers", role: "group", "aria-label": t("evTierLabel") }, EV.TIERS.map(k => el("button", { type: "button", class: "tab", "data-tier": k,
     "aria-pressed": k === tier ? "true" : "false", onclick: () => { s.tier = k; evRedraw('.ev-tiers [data-tier="' + k + '"]'); } }, t("evTier_" + k)))));
   sec.append(el("p", { class: "ev-what", text: t("evTierWhat_" + tier) }));
-  const { F, b, shaOf } = evBuild(e, tier);
-  evBuilt = { batchId: e.batchId, tier, b };
+  // A redraw with nothing changed keeps the export time, so the preview (and its SHA-256) stays the bytes to save.
+  const prev = evBuilt, rc = rcState().sha256;
+  const same = !!prev && prev.id === e.id && prev.tier === tier && prev.data === st.dataset && prev.gen === s.gen && prev.rc === rc;
+  const at = same ? prev.at : new Date().toISOString();
+  const { F, b, shaOf } = evBuild(e, tier, at);
+  // What the export button will save, with what it was built from, to be checked again just before saving.
+  evBuilt = { id: e.id, batchId: e.batchId, tier, at, data: st.dataset, gen: s.gen, rev: s.rev, rc, b };
   sec.append(sourceLine(b));
   if (tier === "case") sec.append(casesBlock(e, F, b, shaOf));
   sec.append(b.preview ? previewBlock(b, F) : blockedBlock(b));
   const why = b.blockers.map(x => t("evBlock_" + x)).join(st.lang === "zh" ? "" : " ");
   sec.append(el("div", { class: "row dx-acts ev-acts" },
-    el("button", { type: "button", class: "btn-quiet", id: "ev-export", disabled: !b.ready, "aria-describedby": b.ready ? null : "ev-why", onclick: () => evSave() }, t("evExport_" + tier) + " ↓"),
+    el("button", { type: "button", class: "btn-quiet", id: "ev-export", disabled: !b.ready || evSaving, "aria-describedby": b.ready ? null : "ev-why", onclick: () => evSave() }, t("evExport_" + tier) + " ↓"),
     b.ready ? null : el("span", { class: "small muted ev-why", id: "ev-why", text: why })));
+  if (s.cancelled) sec.append(el("p", { class: "small ev-cancelled", role: "status", text: t("evCancelled", { why: t("evWhy_" + s.cancelled) }) }));
   sec.append(limitsList([
-    { level: "note", text: t("evRuleSource") }, { level: "note", text: t("evRuleOut") }, { level: "note", text: t("evRuleSame") },
+    { level: "note", text: t("evRuleRegistry") }, { level: "note", text: t("evRuleOut") }, { level: "note", text: t("evRuleSame") },
     tier === "case" ? { level: "note", text: t("evRuleCases") } : null].filter(Boolean)));
   return sec;
 }
-// Where the pack's source stands: verified against the research context, or not, with the reasons as fixed words.
+// Whether the materials match the research context's registry, with the reasons as fixed words when they do not. A
+// match is never called a verified source: the batch's own authorization waits for Codex's contract.
 function sourceLine(b) {
   const rc = rcState();
-  if (b.source) return el("p", { class: "ev-source ev-ok" }, el("strong", { text: t("evSourceOk") }), " · ",
-    el("span", { text: t("evSourceWhat", { v: EV.CONTEXT.version, p: b.source.profile, s: t("rcVis_" + b.source.visibility) }) }));
+  if (b.match) return el("p", { class: "ev-source ev-ok" }, el("strong", { text: t("evRegOk") }), " · ",
+    el("span", { text: t("evRegWhat", { v: EV.CONTEXT.version, p: b.match.profile, s: t("rcVis_" + b.match.visibility) }) }), " · ",
+    el("span", { class: "ev-auth", text: t("evRegAuth") }));
   const reasons = b.failures.map(code => t("evSrc_" + code));
-  return el("div", { class: "ev-source ev-no" }, el("p", null, el("strong", { text: t("evSourceNo") }), " ", el("span", { text: rc.state === "offline" ? t("evSourceOffline") : "" })),
+  return el("div", { class: "ev-source ev-no" }, el("p", null, el("strong", { text: t("evRegNo") }), " ", el("span", { text: rc.state === "offline" ? t("evRegOffline") : "" })),
     el("ul", { class: "small ev-reasons" }, reasons.map(x => el("li", { text: x }))),
-    rc.state !== "offline" && !rcLive() ? el("p", { class: "small" }, el("button", { type: "button", class: "link-btn", onclick: () => { const n = document.getElementById("dos-context"); if (n) n.scrollIntoView({ block: "start" }); } }, t("evSourceGo") + " ↓")) : null);
+    rc.state !== "offline" && !rcLive() ? el("p", { class: "small" }, el("button", { type: "button", class: "link-btn", onclick: () => { const n = document.getElementById("dos-context"); if (n) n.scrollIntoView({ block: "start" }); } }, t("evRegGo") + " ↓")) : null);
 }
+// Why a pack built before an await may no longer be saved, or null. Anything the person or the page changed in the
+// meantime counts: the files, the dossier, chapter or tier on screen, the research context, the picks (gen), a
+// confirmation given or taken back (rev); last, the pack is built again from what the page holds now, at the same
+// export time, and must be the same bytes.
+function evStale(x) {
+  const s = evState(), e = catEntry(x.id);
+  if (st.dataset !== x.data || s.data !== x.data) return "data";
+  if (!e || s.tier !== x.tier || st.view !== "dossier" || !st.dossier || st.dossier.id !== x.id || st.dossier.ch !== "export") return "view";
+  if (!rcLive() || rcState().sha256 !== x.rc) return "context";
+  if (s.gen !== x.gen) return "gen";
+  if (s.rev !== x.rev) return "confirm";
+  const now = evBuild(e, x.tier, x.at).b;
+  if (!now.ready || now.sha256 !== x.b.sha256) return "content";
+  return null;
+}
+let evSaving = false;
 async function evSave() {
-  const x = evBuilt;
-  if (!x || !x.b.ready) return;
-  // The context is read again before anything is saved: lost, failed or changed, and nothing is.
-  const before = rcState().sha256, ok = await rcLoad();
-  if (!ok || rcState().sha256 !== before) { announce(t("rcGone")); render(); return; }
-  saveZip(x.b.zip, x.b.name);
-  announce(t("evSaved", { f: x.b.name }));
+  const x = evBuilt, s = evState();
+  if (!x || !x.b.ready || evSaving) return;
+  evSaving = true;
+  s.cancelled = null;
+  const btn = document.getElementById("ev-export");
+  if (btn) btn.disabled = true;
+  try {
+    // The context is read again before anything is saved: lost, failed or changed, and nothing is.
+    const before = rcState().sha256, ok = await rcLoad();
+    if (!ok || rcState().sha256 !== before) { announce(t("rcGone")); render(); return; }
+    // While it was read the page may have changed under the pack: checked again here, after the await and right
+    // before saving; any change cancels this export (R06).
+    const why = evStale(x);
+    if (why) { s.cancelled = why; announce(t("evCancelled", { why: t("evWhy_" + why) })); render(); return; }
+    saveZip(x.b.zip, x.b.name);
+    announce(t("evSaved", { f: x.b.name }));
+  } finally {
+    evSaving = false;
+    const n = document.getElementById("ev-export");
+    if (n && evBuilt && evBuilt.b.ready) n.disabled = false;
+  }
 }
 // The picked conversations of this batch, each with its review state, and the way to pick more.
 function casesBlock(e, F, b, shaOf) {
@@ -365,6 +409,7 @@ function previewBlock(b, F) {
       body.push(el("label", { class: "ev-confirm" }, el("input", { type: "checkbox", class: "ev-confirm-box", "data-case": String(f.caseIndex), checked: on, disabled: !read,
         onchange: ev => {
           if (ev.target.checked) s.confirmed.set(c.runId, { gen: s.gen, sha: f.sha256 }); else s.confirmed.delete(c.runId);
+          s.rev++;
           evRedraw('.ev-confirm-box[data-case="' + f.caseIndex + '"]');
         } }), " ", t("evConfirm")));
     }

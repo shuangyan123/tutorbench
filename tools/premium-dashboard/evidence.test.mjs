@@ -1,5 +1,5 @@
 // Tests for the evidence packs to share and the research context (evidence.js, OBS-002 B6-B on Codex's B6-A): the
-// research context checked against the bundled schema, the source verified against it, every field typed, the privacy
+// research context checked against the bundled schema, the materials matched against its registry, every field typed, the privacy
 // scan, and what each tier holds and refuses, with counter-examples for each guard. The research context is Codex's
 // committed synthetic example; the batch, records and facts are made by hand to match it; the keys, paths, addresses
 // and numbers below are made up to look like leaks. None of them is real.
@@ -139,16 +139,16 @@ test("research context counter-examples: an extra or missing key, any value off 
   assert.deepEqual(echoes(E.validateContext(leaky), [...MAIL_BITS, "SYNTHETIC"]), []);
 });
 
-// ---------- the source, verified (R01) ----------
-test("source: a batch the research context registers is verified, and the registry it gives is the profile's", () => {
-  const v = E.verifySource(source(), CTX);
+// ---------- the materials, matched against the registry (R01, R06) ----------
+test("registry: a batch whose materials the research context registers matches, and the registry it gives is the profile's", () => {
+  const v = E.matchRegistry(source(), CTX);
   assert.deepEqual([v.ok, v.failures], [true, []]);
   assert.deepEqual(v.reg, { protocol: "premium.offline-replay", profile: PROFILE.materials.profile, visibility: "synthetic", suite: PROFILE.suite, claimLimits: CTX.claimLimits,
     judgeConfig: PROFILE.scoring.judgeConfig, languages: ["en", "zh-CN"], judges: ["j1", "j2", "j3", "alternate1", "alternate2"], subjects: [SUBJECT], cases: [CASE] });
 });
 
-test("source counter-examples (R01): each unregistered material, kind or record is refused by its own code; no context, no source", () => {
-  const fail = (edit, ctx = CTX) => { const s = source(); edit(s, s.batch, s.records); return E.verifySource(s, ctx).failures; };
+test("registry counter-examples (R01): each unregistered material, kind or record is refused by its own code; no context, no source", () => {
+  const fail = (edit, ctx = CTX) => { const s = source(); edit(s, s.batch, s.records); return E.matchRegistry(s, ctx).failures; };
   assert.deepEqual(fail(() => {}, null), ["context"]);
   assert.deepEqual(fail(() => {}, { ...CTX, extra: true }), ["context"], "an answer the schema refuses is no context");
   assert.deepEqual(fail(s => { s.batch = null; }), ["no-batch"]);
@@ -189,9 +189,9 @@ test("source: a profile that is neither synthetic nor public is never authorised
   schema.properties.profiles.const = ctx.profiles;
   globalThis.ObservatoryResearchContextSchema = schema;
   try {
-    assert.deepEqual(E.verifySource(source(), ctx).failures, ["visibility"]);
+    assert.deepEqual(E.matchRegistry(source(), ctx).failures, ["visibility"]);
     const b = E.pack(facts(), "summary", { value: ctx, sha256: "sha256:" + "3".repeat(64) }, []);
-    assert.deepEqual([b.ready, b.preview, b.blockers, b.zip], [false, false, ["source"], null]);
+    assert.deepEqual([b.ready, b.preview, b.blockers, b.zip], [false, false, ["registry"], null]);
   } finally { globalThis.ObservatoryResearchContextSchema = keep; }
 });
 
@@ -200,12 +200,12 @@ test("a clean privacy scan is not permission (R01): an unregistered batch with n
   assert.deepEqual(E.scanFiles([{ path: "x.json", json: F.cases }]), [], "nothing to find");
   for (const tier of E.TIERS) {
     const b = packOf(F, tier, [0, 1].map(() => "sha256:" + "5".repeat(64)));
-    assert.deepEqual([b.ready, b.preview, b.blockers, b.failures, b.zip, b.source], [false, false, ["source"], ["profile"], null, null], tier);
+    assert.deepEqual([b.ready, b.preview, b.blockers, b.failures, b.zip, b.match], [false, false, ["registry"], ["profile"], null, null], tier);
     assert.ok(b.files.every(f => f.data === undefined), "no file's data");
   }
   // And no research context at all: the same.
   const b = E.pack(facts(), "summary", null, []);
-  assert.deepEqual([b.preview, b.blockers, b.failures], [false, ["source"], ["context"]]);
+  assert.deepEqual([b.preview, b.blockers, b.failures], [false, ["registry"], ["context"]]);
 });
 
 // ---------- what each tier holds (R02) ----------
@@ -261,7 +261,12 @@ test("free text never leaves (R01): no batch id, run id, label, purpose, prompt 
   const m = JSON.parse(b2.files.find(f => f.path === "manifest.json").data);
   assert.deepEqual([m.schema, m.schemaVersion, m.tier, m.checks.types, m.checks.privacy.hits, m.checks.review], ["tutorbench.observatory-evidence-pack", 2, "case",
     { version: E.TYPES_VERSION, failures: 0 }, 0, { picked: 2, confirmed: 2, by: "hand", basis: "sha256-of-the-case-file-read" }]);
-  assert.deepEqual(m.source, { verified: true, batch: "record-file", ledger: "not-read", folderNames: "not-exported", originalBytes: false, runFiles: false });
+  assert.deepEqual(m.source, { registryMatch: true, batchAuthorization: "not-checked", batch: "record-file", ledger: "not-read", folderNames: "not-exported", originalBytes: false, runFiles: false });
+  // R06: a registry match is never called a verified source; the batch's authorization is said not to be checked.
+  const S = JSON.parse(b2.files.find(f => f.path === "summary.json").data);
+  assert.deepEqual([S.source.registryMatch, S.source.batchAuthorization], [true, "not-checked"]);
+  for (const f of b2.files.filter(x => ["readme", "summary", "manifest"].includes(x.role))) assert.ok(!/\bverified\b|已核实|来源已/u.test(f.data.replace(/unverified/gu, "")), f.path + " never says verified");
+  assert.ok(readme.includes("Batch authorization / 批次授权: not checked"));
   assert.deepEqual(m.excludedByDesign, E.EXCLUDED);
 });
 
@@ -308,7 +313,7 @@ test("type counter-examples (R01): a value off its type or the registry blocks t
   assert.deepEqual(out, [{ path: "summary.json", where: "/findings", rule: "unknown-field" }]);
   // Files the tier does not list, or missing ones, block too.
   const files = [{ path: "summary.json", spec: E.SPEC.summary, json: {} }, { path: "records.csv", rows: [] }];
-  const f = E.checkFiles(files, "summary", E.verifySource(source(), CTX).reg, 0);
+  const f = E.checkFiles(files, "summary", E.matchRegistry(source(), CTX).reg, 0);
   assert.ok(f.some(x => x.where === "name" && x.rule === "unknown-file" && x.path === "*"));
 });
 

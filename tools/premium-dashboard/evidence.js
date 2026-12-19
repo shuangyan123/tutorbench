@@ -9,14 +9,16 @@
 //   analysis  + the aggregate diagnostic matrix (subject × case × language), reliability and what was not done;
 //             never a row per record
 //   case      + the conversations a person picked by hand, role and text only, each confirmed after reading it
-// Before anything is built the source is verified against the research context the local helper served (Core's
-// registry): the batch and every record must be an offline replay of a registered synthetic or public profile, with
-// registered cases, subjects, student, judges and judge prompts. Nothing else may leave this computer, and a clean
-// privacy scan never stands in for that. Every file is then rebuilt from allowed fields, every field checked against
-// its type (registered values from the context, counts, rates, fixed words), the file set checked against the tier's
-// list, and only then scanned. An unverified source, an unknown field, a wrong type, a scan that fails or any hit
-// blocks the whole pack: nothing is previewed, nothing is saved, and the diagnosis names files, places and rules,
-// never the content. Nothing here reads files, goes on the network, scores or rescores.
+// Before anything is built the materials are matched against the registry of the research context the local helper
+// served (Core's): the batch and every record must be an offline replay of a registered synthetic or public profile,
+// with registered cases, subjects, student, judges and judge prompts. Nothing else may leave this computer, and a clean
+// privacy scan never stands in for that. A registry match is not an authorization of the batch: that needs Codex's
+// batch authorization contract, which this version does not have, so packs say "not checked" and never "verified".
+// Every file is then rebuilt from allowed fields, every field checked against its type (registered values from the
+// context, counts, rates, fixed words), the file set checked against the tier's list, and only then scanned. A
+// registry mismatch, an unknown field, a wrong type, a scan that fails or any hit blocks the whole pack: nothing is
+// previewed, nothing is saved, and the diagnosis names files, places and rules, never the content. Nothing here reads
+// files, goes on the network, scores or rescores.
 (function (root) {
   "use strict";
   const SCHEMA = "tutorbench.observatory-evidence-pack", SCHEMA_VERSION = 2, RULES_VERSION = 2, TYPES_VERSION = 1;
@@ -66,11 +68,12 @@
     return JSON.stringify(Object.fromEntries(keys.map(k => [k, value[k]])), null, 2) + "\n";
   }
 
-  // ---------- the source, verified against the context ----------
+  // ---------- the materials, matched against the context's registry ----------
   // A batch may be shared only when the context registers what it was made from. Failures are codes, never values.
+  // A match says the materials are registered, not that the batch is authorized to leave (B6-INTERFACES §3).
   const sameMember = (x, list) => !!x && list.some(m => m.id === x.id && m.version === x.pinnedVersion);
   const sameList = (xs, list) => Array.isArray(xs) && xs.length === list.length && xs.every((x, i) => x && x.id === list[i].id && x.pinnedVersion === list[i].version);
-  function verifySource(src, context) {
+  function matchRegistry(src, context) {
     const fail = new Set(), add = code => fail.add(code);
     const done = reg => ({ ok: !fail.size, failures: [...fail], reg: fail.size ? null : reg });
     if (!context || !validateContext(context).ok) { add("context"); return done(null); }
@@ -211,7 +214,7 @@
 
   // ---------- field types ----------
   // A spec is a scalar type's name, or { n } nullable, { arr, max } array, { obj } object with exactly these keys,
-  // { en } one of these values, { eq } this JSON value, { reg } a value the verified source's registry holds.
+  // { en } one of these values, { eq } this JSON value, { reg } a value the matched registry holds.
   // A finding is { path, where, rule }; where is built from the spec's own keys and array positions, never from the
   // value or from a key the spec does not know (that is reported at its parent as unknown-field).
   const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u;
@@ -290,7 +293,7 @@
   const SPEC = {
     summary: obj({
       tier: en(...TIERS), exportedAt: "iso", context: CONTEXT_REF,
-      source: obj({ verified: eq(true), batch: eq("record-file"), ledger: eq("not-read"), mode: eq("offline_replay"), kind: eq("evaluation") }),
+      source: obj({ registryMatch: eq(true), batchAuthorization: eq("not-checked"), batch: eq("record-file"), ledger: eq("not-read"), mode: eq("offline_replay"), kind: eq("evaluation") }),
       dossier: obj({ status: nul("code"), stopped: "bool", eligibility: ELIGIBILITY }),
       judgeConfig: obj({ counted: nul(reg("judgeConfig")), inBatch: arr(reg("judgeConfig"), 20) }),
       denominator: obj({ ...counts("records", "scored", "good", "flawed", "fail", "needsReview", "scoringIncomplete", "error", "studentInvalid", "otherVersion", "superseded", "calibration"), planned: nul("count") }),
@@ -355,7 +358,7 @@
   };
   const RULES_TEXT = [
     "This pack is for sharing beyond the computer it was made on. It holds only what its tier lists; the full review pack (tutorbench.observatory-review-pack) stays on that computer and is never cut down to make this one.",
-    "Its source was verified against the research context the local helper served (Core's registry): an offline replay of a registered synthetic or public profile. A clean privacy scan never stands in for that.",
+    "Its materials matched the registry of the research context the local helper served (Core's): an offline replay of a registered synthetic or public profile. That is not an authorization of the batch, which this version does not check; a clean privacy scan never stands in for either.",
     "Every file was rebuilt from allowed fields, every field checked against its type and the registry, and every file, key, value and the file list scanned before saving. Any failure or hit blocks the whole pack.",
     "Evidence eligibility is copied as the dossier states it; nothing here makes a record more eligible than its protocol says. The claim limits are the research context's own.",
     "The denominator is whole: every record of the batch is counted in exactly one state. Abstentions (needs review), errors, another judge configuration, superseded and calibration records are never counted as scored.",
@@ -365,7 +368,7 @@
   ];
   SPEC.manifest = obj({
     schema: eq(SCHEMA), schemaVersion: eq(SCHEMA_VERSION), tier: en(...TIERS), tiers: arr(en(...TIERS), 3), exportedAt: "iso", context: CONTEXT_REF,
-    source: obj({ verified: eq(true), batch: eq("record-file"), ledger: eq("not-read"), folderNames: eq("not-exported"), originalBytes: eq(false), runFiles: eq(false) }),
+    source: obj({ registryMatch: eq(true), batchAuthorization: eq("not-checked"), batch: eq("record-file"), ledger: eq("not-read"), folderNames: eq("not-exported"), originalBytes: eq(false), runFiles: eq(false) }),
     checks: obj({ types: obj({ version: eq(TYPES_VERSION), failures: eq(0) }),
       privacy: obj({ rulesVersion: eq(RULES_VERSION), rules: eq(null), filesScanned: "count", hits: eq(0) }),
       review: nul(obj({ picked: "count", confirmed: "count", by: eq("hand"), basis: eq("sha256-of-the-case-file-read") })) }),
@@ -396,7 +399,7 @@
     const d = F.denominator;
     return {
       tier, exportedAt: F.exportedAt, context: contextRef(R, F.contextSha256),
-      source: { verified: true, batch: "record-file", ledger: "not-read", mode: "offline_replay", kind: "evaluation" },
+      source: { registryMatch: true, batchAuthorization: "not-checked", batch: "record-file", ledger: "not-read", mode: "offline_replay", kind: "evaluation" },
       dossier: { status: F.dossier.status, stopped: !!F.dossier.stopped, eligibility: pick(F.dossier.eligibility, ["value", "rule"]) },
       judgeConfig: { counted: F.judges.counted, inBatch: F.judges.inBatch.slice() },
       denominator: pick(d, ["records", "scored", "good", "flawed", "fail", "needsReview", "scoringIncomplete", "error", "studentInvalid", "otherVersion", "superseded", "calibration", "planned"]),
@@ -451,7 +454,8 @@
     const lines = [
       "TutorBench Observatory · evidence pack / 证据包 · " + tierWord,
       "Built / 生成: " + S.exportedAt,
-      "Source / 来源: verified against research context " + c.schemaVersion + " (profile " + c.profile + ", " + c.visibility + ", " + c.protocol + ") / 已对照研究上下文 " + c.schemaVersion + " 核实（材料组 " + c.profile + "，" + c.visibility + "，" + c.protocol + "）",
+      "Materials / 材料: match the registry of research context " + c.schemaVersion + " (profile " + c.profile + ", " + c.visibility + ", " + c.protocol + ") / 与研究上下文 " + c.schemaVersion + " 的登记相符（材料组 " + c.profile + "，" + c.visibility + "，" + c.protocol + "）",
+      "Batch authorization / 批次授权: not checked; there is no contract for it yet / 未核对，尚无对应契约",
       "Eligibility / 证据资格: " + el[0] + " / " + el[1],
       "For sharing beyond this computer. Built in the browser; nothing was uploaded. / 用于外发。在浏览器里生成，没有上传。",
       "",
@@ -514,23 +518,24 @@
   // The pack. F is what the page read (app/20-evidence.js, evFacts), context the research context this page holds
   // (validated, with the SHA-256 of its download), reviewed the SHA-256 each picked case's file had when the person
   // confirmed it after reading (only confirmations made for the current picks, data and context).
-  // Returns { tier, ready, preview, blockers, failures, findings, hits, files, zip, name, bytes, sha256, source }:
-  //   blockers  source (failures: codes), build, type (findings), scan, privacy (hits), no-cases, review
-  //   preview   false whenever the source is unverified or a build, type, scan or privacy failure stops it; then
-  //             files carry names and roles only, never their data, and there is no zip.
-  //   source    the registered protocol, profile and visibility once the source is verified, else null.
+  // Returns { tier, ready, preview, blockers, failures, findings, hits, files, zip, name, bytes, sha256, match }:
+  //   blockers  registry (failures: codes), build, type (findings), scan, privacy (hits), no-cases, review
+  //   preview   false whenever the materials do not match the registry or a build, type, scan or privacy failure
+  //             stops it; then files carry names and roles only, never their data, and there is no zip.
+  //   match     the registered protocol, profile and visibility the materials matched, else null. Never a batch
+  //             authorization.
   function pack(F, tier, context, reviewed) {
     const P = root.PremiumReviewPack;
     if (!TIERS.includes(tier)) throw new Error("unknown tier " + tier);
     const nCases = tier === "case" && F && Array.isArray(F.cases) ? F.cases.length : 0;
     const names = tierPaths(tier, nCases).concat(["manifest.json", "SHA256SUMS.txt"]).map(path => ({ path, role: roleOf(path) }));
-    let source = null;
+    let match = null;
     const stop = (blocker, extra) => ({ tier, ready: false, preview: false, blockers: [blocker], failures: [], findings: [], hits: [], files: names, zip: null,
-      name: "evidence-" + tier + ".zip", bytes: 0, sha256: null, source, ...extra });
-    const src = verifySource(F && F.source, context && context.value);
-    if (!src.ok) return stop("source", { failures: src.failures });
+      name: "evidence-" + tier + ".zip", bytes: 0, sha256: null, match, ...extra });
+    const src = matchRegistry(F && F.source, context && context.value);
+    if (!src.ok) return stop("registry", { failures: src.failures });
     const R = src.reg;
-    source = { protocol: R.protocol, profile: R.profile, visibility: R.visibility };
+    match = { protocol: R.protocol, profile: R.profile, visibility: R.visibility };
     let files;
     try {
       files = buildFiles({ ...F, contextSha256: context.sha256 }, tier, R);
@@ -546,7 +551,7 @@
       const confirmed = tier === "case" ? files.filter(f => f.role === "case" && reviewed && reviewed[f.caseIndex] === sha(f)).length : 0;
       const manifest = {
         schema: SCHEMA, schemaVersion: SCHEMA_VERSION, tier, tiers: TIERS.slice(0, TIERS.indexOf(tier) + 1), exportedAt: F.exportedAt, context: contextRef(R, context.sha256),
-        source: { verified: true, batch: "record-file", ledger: "not-read", folderNames: "not-exported", originalBytes: false, runFiles: false },
+        source: { registryMatch: true, batchAuthorization: "not-checked", batch: "record-file", ledger: "not-read", folderNames: "not-exported", originalBytes: false, runFiles: false },
         checks: { types: { version: TYPES_VERSION, failures: 0 }, privacy: { rulesVersion: RULES_VERSION, rules: RULE_LIST, filesScanned: files.length + 2, hits: 0 },
           review: tier === "case" ? { picked: nCases, confirmed, by: "hand", basis: "sha256-of-the-case-file-read" } : null },
         excludedByDesign: EXCLUDED.slice(),
@@ -566,7 +571,7 @@
       const blockers = [tier === "case" && !nCases ? "no-cases" : null, tier === "case" && confirmed < nCases ? "review" : null].filter(Boolean);
       const folder = "evidence-" + tier + "/";
       const zip = P.zip(all.map(f => ({ path: folder + f.path, data: f.data })), F.exportedAt);
-      return { tier, ready: !blockers.length, preview: true, blockers, failures: [], findings: [], hits: [], name: "evidence-" + tier + ".zip", folder, source,
+      return { tier, ready: !blockers.length, preview: true, blockers, failures: [], findings: [], hits: [], name: "evidence-" + tier + ".zip", folder, match,
         files: all.map(f => ({ path: f.path, role: f.role, data: f.data, bytes: P.bytesOf(f.data).length, sha256: sha(f), ...(f.caseIndex !== undefined ? { caseIndex: f.caseIndex } : {}) })),
         zip, bytes: zip.length, sha256: P.sha256(zip) };
     } catch { return stop("scan"); }
@@ -577,5 +582,5 @@
   }
 
   root.ObservatoryEvidence = { SCHEMA, SCHEMA_VERSION, RULES_VERSION, TYPES_VERSION, TIERS, CONTEXT, RULES, FIELD, CELL_COLUMNS, EXCLUDED, LIMITS, SPEC,
-    jsonEqual, validateContext, contextText, verifySource, scanString, scanFiles, idChecksum, checkValue, tierPaths, buildFiles, checkFiles, pack };
+    jsonEqual, validateContext, contextText, matchRegistry, scanString, scanFiles, idChecksum, checkValue, tierPaths, buildFiles, checkFiles, pack };
 })(globalThis);
