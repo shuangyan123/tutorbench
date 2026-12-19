@@ -1,0 +1,100 @@
+{
+  "id": "RESEARCH-008",
+  "type": "research",
+  "shelves": [
+    "eval"
+  ],
+  "issued": "2026-12-19",
+  "since": "2026-12-19",
+  "title": {
+    "en": "Does the criterion match the task?",
+    "zh": "评价标准与任务要求一致吗？"
+  },
+  "line": {
+    "en": "RTSA Pilot · Two mathematics tasks, six paired comparisons",
+    "zh": "RTSA Pilot · 两道数学题，六组配对"
+  },
+  "status": {
+    "research": {
+      "value": "concluded",
+      "note": {
+        "en": "The internal pilot is closed with partial findings.",
+        "zh": "内部试点结项，研究结论为部分支持。"
+      }
+    },
+    "evidence": {
+      "value": "exploratory",
+      "basis": [
+        "synthetic",
+        "independent"
+      ],
+      "note": {
+        "en": "One independent AI review with disclosed prior context. No human expert review.",
+        "zh": "附一次独立 AI 复核，已披露先验接触，未经人类专家复核。"
+      }
+    },
+    "engineering": {
+      "value": "none"
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "We held each task and reply fixed and varied one criterion. One restriction excluded a mathematically valid check. Another criterion lost a constraint on giving the answer. These observations concern wording and do not establish how a judge or the full system would score the replies.",
+    "zh": "固定任务和回复，只改变一条标准。一项方法限制排除了数学上有效的验算，另一条标准遗漏了不直接给答案的要求。两项观察只涉及局部条文，不能推断真实评审或完整系统如何评分。"
+  },
+  "sections": [
+    {
+      "id": "limits",
+      "title": {
+        "en": "Limits",
+        "zh": "解释边界"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "The teaching fit of the midpoint explanation remains uncertain. Two fixed examples remain CANNOT_CHECK. Neither wording control showed an actual conflict in these materials. The review grid contains 24 dependent cells.",
+            "zh": "中点验算的教学适切性仍有疑问。两组固定见证保留 CANNOT_CHECK。两组措辞对照在本次材料中均未发现实际语义冲突。复核表的 24 格相互关联。"
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "kind": "internal",
+      "label": {
+        "en": "Frozen materials, offline records, blind AI review and closure decision",
+        "zh": "冻结材料、离线记录、匿名 AI 复核与结项裁决"
+      }
+    },
+    {
+      "kind": "external",
+      "label": {
+        "en": "MIRA-MINT, v1, sections 5.2–5.4 and 8",
+        "zh": "MIRA-MINT 第一版，第 5.2–5.4 节及第 8 节"
+      },
+      "ref": "https://arxiv.org/html/2612.29149v1"
+    }
+  ],
+  "related": [
+    "RESEARCH-001",
+    "RESEARCH-007"
+  ],
+  "gaps": [],
+  "revisions": [
+    {
+      "date": "2026-12-19",
+      "event": "drafted",
+      "note": {
+        "en": "Internal candidate only. No publication approval.",
+        "zh": "仅作内部归档候选，未获发布授权。"
+      }
+    }
+  ],
+  "publication": {
+    "public": false
+  }
+}
