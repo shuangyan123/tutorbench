@@ -1,27 +1,29 @@
-// Evidence packs to share (OBS-002 B6-B, Phase A proposal P-7) and the research context (P-4, Codex's B6-A contract):
-// the pure part behind app/20-evidence.js.
+// Evidence packs to share (OBS-002 B6-B, Phase A proposal P-7), the research context (P-4, Codex's B6-A contract) and
+// the batch authorization (Codex's B6-R05 contract): the pure part behind app/20-evidence.js.
 //
 // The full review pack (app/06-checks.js, exportPack; schema tutorbench.observatory-review-pack) holds a batch's own
 // files byte for byte, for review on this computer. Nothing here changes it, cuts it down or passes it on as a source.
 // The packs here are for sharing beyond this computer, in three tiers, each holding the one before it (B6-A table):
-//   summary   the conclusion as the dossier reads it, the evidence eligibility as stated and the whole denominator,
-//             keeping CANNOT_CHECK, partial coverage, abstentions and errors
+//   summary   the conclusion as the batch's own records give it, the evidence eligibility as stated and the whole
+//             denominator, keeping partial coverage, abstentions and errors
 //   analysis  + the aggregate diagnostic matrix (subject × case × language), reliability and what was not done;
 //             never a row per record
 //   case      + the conversations a person picked by hand, role and text only, each confirmed after reading it
-// Before anything is built the materials are matched against the registry of the research context the local helper
-// served (Core's): the batch and every record must be an offline replay of a registered synthetic or public profile,
-// with registered cases, subjects, student, judges and judge prompts. Nothing else may leave this computer, and a clean
-// privacy scan never stands in for that. A registry match is not an authorization of the batch: that needs Codex's
-// batch authorization contract, which this version does not have, so packs say "not checked" and never "verified".
-// Every file is then rebuilt from allowed fields, every field checked against its type (registered values from the
-// context, counts, rates, fixed words), the file set checked against the tier's list, and only then scanned. A
-// registry mismatch, an unknown field, a wrong type, a scan that fails or any hit blocks the whole pack: nothing is
-// previewed, nothing is saved, and the diagnosis names files, places and rules, never the content. Nothing here reads
-// files, goes on the network, scores or rescores.
+// A pack is made from one frozen snapshot: the batch object and every raw record of the batch, as read (B6-R05). Its
+// fingerprint, sha256 of JSON.stringify([batch, records in runId order]), is what the local Core authorizes; every
+// figure and every case text comes from that snapshot alone, never from reports, reviews, gates, other batches or the
+// page's other state. Before anything is built the materials are matched against the registry of the research context
+// the local helper served (Core's), and then the pack needs an authorization answer for exactly this snapshot, checked
+// key by key here, whose tier reaches the pack's. A clean privacy scan never stands in for either. Every file is then
+// rebuilt from allowed fields, every field checked against its type (registered values from the context, counts,
+// rates, fixed words), the file set checked against the tier's list, and only then scanned. A registry mismatch, a
+// missing or foreign authorization, an unknown field, a wrong type, a scan that fails or any hit blocks the whole
+// pack: nothing is previewed, nothing is saved, and the diagnosis names files, places and rules, never the content.
+// The authorization answer itself and the fingerprint never go into a pack. Nothing here reads files, goes on the
+// network, scores or rescores.
 (function (root) {
   "use strict";
-  const SCHEMA = "tutorbench.observatory-evidence-pack", SCHEMA_VERSION = 2, RULES_VERSION = 2, TYPES_VERSION = 1;
+  const SCHEMA = "tutorbench.observatory-evidence-pack", SCHEMA_VERSION = 3, RULES_VERSION = 2, TYPES_VERSION = 2;
   const TIERS = ["summary", "analysis", "case"];
   const holds = (tier, part) => TIERS.indexOf(tier) >= TIERS.indexOf(part);
   const own = (o, k) => !!o && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, k);
@@ -124,6 +126,69 @@
       judgeConfig: p.scoring.judgeConfig, languages: batch.languages.slice(), judges: panel,
       subjects: p.subjects.map(x => ({ id: x.id, version: x.version })), cases: p.cases.map(x => ({ id: x.id, version: x.version })),
     });
+  }
+
+  // ---------- the batch authorization (B6-R05) ----------
+  // The local helper's POST /api/evidence-authorization, a read-only check by the local Core of the ledger, the batch's
+  // bindings, the records' ownership, the published files and the pinned materials, for one snapshot of a whole batch.
+  const AUTH = { schema: "tutorbench.evidence-authorization", version: "0.1", path: "/api/evidence-authorization",
+    keys: ["schema", "schemaVersion", "status", "code", "maxTier", "profile", "visibility", "sourceSha256"],
+    denied: ["ledger_unverified", "material_unverified", "record_unverified", "source_mismatch"], errors: ["evidence_request", "evidence_missing"] };
+  const SHA_REF = /^sha256:[0-9a-f]{64}$/u;
+  // An output root as the request carries it: relative to the checkout, under runs/, each folder a Core id (letters,
+  // digits, dot, underscore, dash; no trailing dot; no reserved Windows name), at most 1000 characters. Nothing is
+  // guessed from it or made of it: the person names it, or picks a folder the workbench planned this batch in.
+  const OUT_PART = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/u, OUT_RESERVED = /\.$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/iu;
+  const outOk = out => typeof out === "string" && out.startsWith("runs/") && out.length <= 1000 && out.split("/").every(x => OUT_PART.test(x) && !OUT_RESERVED.test(x));
+  // The fingerprint of a snapshot { batch, records }: the batch object and every record, keys in the order read,
+  // records in runId order (code units), as UTF-8 JSON. "sha256:" + 64 hex.
+  function snapshotSha(src) {
+    const P = root.PremiumReviewPack;
+    if (!src || !isObj(src.batch) || !Array.isArray(src.records)) throw new Error("no snapshot");
+    const ordered = [...src.records].sort((a, b) => (a.runId < b.runId ? -1 : a.runId > b.runId ? 1 : 0));
+    return "sha256:" + P.sha256(P.bytesOf(JSON.stringify([src.batch, ordered])));
+  }
+  // The request body for a snapshot, or null when the output root or the snapshot cannot be sent as the contract asks.
+  function authRequest(out, src) {
+    if (!outOk(out) || !src || !isObj(src.batch) || typeof src.batch.batchId !== "string" || !src.batch.batchId) return null;
+    return { out, batchId: src.batch.batchId, sourceSha256: snapshotSha(src) };
+  }
+  // An answer read strictly against the request it answers and the registry match: the eight keys and no other, schema
+  // and string version 0.1; authorized only with code verified, a known tier, the matched profile and visibility, and
+  // the request's own fingerprint; denied only with a known code and every other field null. Anything else is invalid,
+  // and an invalid answer counts as a failure, never as a refusal or a grant.
+  // Returns { ok: true, status, code, maxTier } or { ok: false, rule }.
+  function validateAuthorization(value, request, reg) {
+    const no = rule => ({ ok: false, rule });
+    if (!isObj(value)) return no("not-an-object");
+    const keys = Object.keys(value);
+    if (keys.length !== AUTH.keys.length || !AUTH.keys.every(k => own(value, k))) return no("keys");
+    if (value.schema !== AUTH.schema || value.schemaVersion !== AUTH.version) return no("schema-version");
+    if (value.status === "authorized") {
+      if (value.code !== "verified") return no("code");
+      if (!TIERS.includes(value.maxTier)) return no("tier");
+      if (!reg || value.profile !== reg.profile || value.visibility !== reg.visibility) return no("registry");
+      if (!request || typeof value.sourceSha256 !== "string" || !SHA_REF.test(value.sourceSha256) || value.sourceSha256 !== request.sourceSha256) return no("fingerprint");
+      return { ok: true, status: "authorized", code: "verified", maxTier: value.maxTier };
+    }
+    if (value.status === "denied") {
+      if (!AUTH.denied.includes(value.code)) return no("code");
+      if (value.maxTier !== null || value.profile !== null || value.visibility !== null || value.sourceSha256 !== null) return no("denied-fields");
+      return { ok: true, status: "denied", code: value.code, maxTier: null };
+    }
+    return no("status");
+  }
+  // Whether an authorization the page holds lets this pack be built: granted for the very snapshot the pack is made
+  // from (its fingerprint computed again here), for the registry matched now, and for a tier at least the pack's.
+  // auth: { status, maxTier, sourceSha256, profile, visibility }, as the page kept it after validateAuthorization.
+  function authorizationFor(src, auth, tier, reg) {
+    if (!auth || auth.status !== "authorized") return "none";
+    let sha;
+    try { sha = snapshotSha(src); } catch { return "snapshot"; }
+    if (auth.sourceSha256 !== sha) return "fingerprint";
+    if (!reg || auth.profile !== reg.profile || auth.visibility !== reg.visibility) return "registry";
+    if (!TIERS.includes(auth.maxTier) || TIERS.indexOf(tier) > TIERS.indexOf(auth.maxTier)) return "tier";
+    return null;
   }
 
   // ---------- the privacy scan ----------
@@ -293,12 +358,13 @@
   const SPEC = {
     summary: obj({
       tier: en(...TIERS), exportedAt: "iso", context: CONTEXT_REF,
-      source: obj({ registryMatch: eq(true), batchAuthorization: eq("not-checked"), batch: eq("record-file"), ledger: eq("not-read"), mode: eq("offline_replay"), kind: eq("evaluation") }),
+      source: obj({ registryMatch: eq(true), batchAuthorization: eq("authorized-by-local-core"), snapshot: eq("whole-batch-and-all-records"), ledger: eq("checked-by-local-core"),
+        mode: eq("offline_replay"), kind: eq("evaluation") }),
       dossier: obj({ status: nul("code"), stopped: "bool", eligibility: ELIGIBILITY }),
       judgeConfig: obj({ counted: nul(reg("judgeConfig")), inBatch: arr(reg("judgeConfig"), 20) }),
       denominator: obj({ ...counts("records", "scored", "good", "flawed", "fail", "needsReview", "scoringIncomplete", "error", "studentInvalid", "otherVersion", "superseded", "calibration"), planned: nul("count") }),
-      preserve: obj({ cannotCheck: "bool", partialCoverage: nul("bool"), abstentions: "count", errors: "count", judgeErrors: "count" }),
-      checks: obj({ machine: en("PASS", "FAIL", "CANNOT_CHECK", "none"), review: en("done", "elsewhere", "not"), reviewStatus: nul("word") }),
+      preserve: obj({ partialCoverage: nul("bool"), abstentions: "count", errors: "count", judgeErrors: "count" }),
+      checks: obj({ machine: eq("not-included"), review: eq("not-included") }),
       reach: obj({ subjects: "count", cases: "count", languages: arr(reg("language"), 20), repeats: nul("count") }),
       conclusion: obj({ read: en("subjects", "no-records", "calibration", "purpose-unknown", "undecidable"),
         subjects: arr(obj({ subject: reg("subject"), ...counts("scored", "good", "flawed", "fail", "needsReview"), passRate: nul("rate"), passRange: nul(obj({ lo: "rate", hi: "rate" })) }), 1000) }),
@@ -315,11 +381,9 @@
           pairs: arr(obj({ a: reg("judge"), b: reg("judge"), runs: "count",
             items: obj({ ...Object.fromEntries(AGREEMENT_ITEMS.map(k => [k, KAPPA])), helpLevel: obj({ n: "count", agree: "count", observed: nul("rate"), rho: nul("stat") }) }) }), 200) }),
         split: obj({ runsWith: "count", total: "count" }), judgeErrors: "count",
-        calibration: obj({ state: en("self", "unset"), related: "count" }), probeSet: "bool",
-        review: obj({ state: en("done", "elsewhere", "not"), status: nul("word") }),
-        gates: arr(obj({ kind: nul("word"), scope: nul("word"), verdict: nul("word"), elsewhere: "bool" }), 100),
         coverage: obj({ records: "count", planned: nul("count"), scored: "count", unscorable: "count", superseded: "count" }),
-        notRun: arr(en("judge-agreement", "content-review", "gate", "calibration-link", "probe-set"), 5),
+        notRun: arr(en("judge-agreement"), 1),
+        notIncluded: eq(["machine-check", "content-review", "gate", "calibration", "probe-set"]),
       }),
     }),
     cell: obj({ subject: reg("subject"), case: reg("case"), language: reg("language"),
@@ -329,8 +393,7 @@
       selection: obj({ by: eq("hand"), position: "count", of: "count" }),
       eligibility: ELIGIBILITY,
       denominator: obj({ batchRecords: "count", scored: "count", judgeConfig: nul(reg("judgeConfig")) }),
-      attribution: obj({ batch: eq("record-file"), ledger: eq("not-read"), execution: en("unverified", "receipt-snapshot"),
-        basis: en("no-receipt", "receipt-without-this-record", "receipt"), readAt: nul("iso") }),
+      attribution: obj({ batch: eq("checked-by-local-core"), execution: eq("not-included") }),
       case: reg("case"), language: reg("language"), subject: reg("subject"),
       transcript: arr(obj({ role: en("student", "tutor"), text: "text" }), 400),
     }),
@@ -339,7 +402,8 @@
   SPEC.analysis.obj.matrix.obj.columns = eq(CELL_COLUMNS);
   // What no shared pack holds, whatever its tier (the full review pack, which stays on this computer, has them).
   const EXCLUDED = ["folder-names-and-paths", "original-files", "batch-id-and-run-ids", "free-text", "prompts", "raw-requests-and-responses", "hidden-reasoning",
-    "judge-ballots", "reviewer-identity", "record-index", "discarded-attempts", "unpicked-conversations", "run-files", "research-context"];
+    "judge-ballots", "reviewer-identity", "record-index", "discarded-attempts", "unpicked-conversations", "run-files", "research-context",
+    "outside-authorization", "authorization-answer", "times-from-the-ledger"];
   const EXCLUDED_WORDS = {
     "folder-names-and-paths": ["the opened folders' names and every file path", "打开的文件夹名和所有文件路径"],
     "original-files": ["original files (records, batch file, reports, reviews, gates, index lines)", "原始文件（记录、批次文件、报告、复核、关口、索引行）"],
@@ -355,20 +419,27 @@
     "unpicked-conversations": ["conversation text, except the conversations picked and confirmed by hand for a case pack", "对话正文（案例包里手选并逐段确认的除外）"],
     "run-files": ["run files of any kind", "任何运行文件"],
     "research-context": ["the research context, which is downloaded on its own", "研究上下文（单独下载）"],
+    "outside-authorization": ["what the batch authorization does not cover: machine-check reports, content reviews, gates, calibration reports, probe sets, other batches and execution receipts",
+      "批次授权不覆盖的内容：机器检查报告、内容复核、关口、校准报告、探针集、其他批次和执行回执"],
+    "authorization-answer": ["the local Core's authorization answer and the snapshot's fingerprint", "本机 Core 的授权答复和快照指纹"],
+    "times-from-the-ledger": ["times written in the batch and records (when it was made, when each call was made)", "批次和记录里写的时间（创建时间、每次调用时间）"],
   };
   const RULES_TEXT = [
     "This pack is for sharing beyond the computer it was made on. It holds only what its tier lists; the full review pack (tutorbench.observatory-review-pack) stays on that computer and is never cut down to make this one.",
-    "Its materials matched the registry of the research context the local helper served (Core's): an offline replay of a registered synthetic or public profile. That is not an authorization of the batch, which this version does not check; a clean privacy scan never stands in for either.",
+    "Its materials matched the registry of the research context the local helper served (Core's): an offline replay of a registered synthetic or public profile. A clean privacy scan never stands in for that.",
+    "Before it was built and again before it was saved, the local Core checked the whole batch and every one of its records (ledger, bindings, ownership, published files, pinned materials, an offline replay) and authorized this tier for exactly that snapshot. This checks the content on that computer; it does not prove who made it, and it cannot stand against a replaced Core or page. The authorization answer is not in this pack.",
+    "Every figure and every case text comes from that one snapshot. Reports, content reviews, gates, calibration reports, probe sets, other batches and receipts are outside the authorization and are not included; a check that is not included is not a check that passed.",
     "Every file was rebuilt from allowed fields, every field checked against its type and the registry, and every file, key, value and the file list scanned before saving. Any failure or hit blocks the whole pack.",
     "Evidence eligibility is copied as the dossier states it; nothing here makes a record more eligible than its protocol says. The claim limits are the research context's own.",
     "The denominator is whole: every record of the batch is counted in exactly one state. Abstentions (needs review), errors, another judge configuration, superseded and calibration records are never counted as scored.",
     "Cases were picked by hand and each was confirmed after reading it. They are not a sample, and no rate may be computed from them.",
-    "Execution attribution is unverified unless the page held a helper receipt naming the record; a receipt is a copy read at the time given, not a ledger check made when this pack was built.",
+    "Each case belongs to the batch by the local Core's check of the ledger; which execution produced it is not included.",
     "Nothing was uploaded; the page built this pack in the browser.",
   ];
   SPEC.manifest = obj({
     schema: eq(SCHEMA), schemaVersion: eq(SCHEMA_VERSION), tier: en(...TIERS), tiers: arr(en(...TIERS), 3), exportedAt: "iso", context: CONTEXT_REF,
-    source: obj({ registryMatch: eq(true), batchAuthorization: eq("not-checked"), batch: eq("record-file"), ledger: eq("not-read"), folderNames: eq("not-exported"), originalBytes: eq(false), runFiles: eq(false) }),
+    source: obj({ registryMatch: eq(true), batchAuthorization: eq("authorized-by-local-core"), snapshot: eq("whole-batch-and-all-records"), ledger: eq("checked-by-local-core"),
+      authorizationIncluded: eq(false), folderNames: eq("not-exported"), originalBytes: eq(false), runFiles: eq(false) }),
     checks: obj({ types: obj({ version: eq(TYPES_VERSION), failures: eq(0) }),
       privacy: obj({ rulesVersion: eq(RULES_VERSION), rules: eq(null), filesScanned: "count", hits: eq(0) }),
       review: nul(obj({ picked: "count", confirmed: "count", by: eq("hand"), basis: eq("sha256-of-the-case-file-read") })) }),
@@ -399,13 +470,13 @@
     const d = F.denominator;
     return {
       tier, exportedAt: F.exportedAt, context: contextRef(R, F.contextSha256),
-      source: { registryMatch: true, batchAuthorization: "not-checked", batch: "record-file", ledger: "not-read", mode: "offline_replay", kind: "evaluation" },
+      source: { registryMatch: true, batchAuthorization: "authorized-by-local-core", snapshot: "whole-batch-and-all-records", ledger: "checked-by-local-core", mode: "offline_replay", kind: "evaluation" },
       dossier: { status: F.dossier.status, stopped: !!F.dossier.stopped, eligibility: pick(F.dossier.eligibility, ["value", "rule"]) },
       judgeConfig: { counted: F.judges.counted, inBatch: F.judges.inBatch.slice() },
       denominator: pick(d, ["records", "scored", "good", "flawed", "fail", "needsReview", "scoringIncomplete", "error", "studentInvalid", "otherVersion", "superseded", "calibration", "planned"]),
-      preserve: { cannotCheck: F.machine === "CANNOT_CHECK", partialCoverage: d.planned == null ? null : d.records - d.superseded < d.planned,
+      preserve: { partialCoverage: d.planned == null ? null : d.records - d.superseded < d.planned,
         abstentions: d.needsReview, errors: d.error + d.studentInvalid, judgeErrors: F.judgeErrors },
-      checks: { machine: F.machine || "none", review: F.review.state, reviewStatus: F.review.status },
+      checks: { machine: "not-included", review: "not-included" },
       reach: pick(F.reach, ["subjects", "cases", "languages", "repeats"]),
       conclusion: { read: F.conclusion.read, subjects: F.conclusion.subjects.map(x => ({ subject: subj(x.subject), ...pick(x, ["scored", "good", "flawed", "fail", "needsReview", "passRate"]),
         passRange: x.passRange ? pick(x.passRange, ["lo", "hi"]) : null })) },
@@ -425,21 +496,19 @@
           pairs: R.agreement.pairs.map(p => ({ a: p.a, b: p.b, runs: p.runs, items: Object.fromEntries([...AGREEMENT_ITEMS, "helpLevel"].map(k =>
             [k, pick(p.items[k], k === "helpLevel" ? ["n", "agree", "observed", "rho"] : ["n", "agree", "observed", "chance", "kappa"])])) })) },
         split: pick(R.split, ["runsWith", "total"]), judgeErrors: R.judgeErrors,
-        calibration: pick(R.calibration, ["state", "related"]), probeSet: !!R.probeSet,
-        review: pick(R.review, ["state", "status"]), gates: R.gates.map(g => pick(g, ["kind", "scope", "verdict", "elsewhere"])),
         coverage: pick(R.coverage, ["records", "planned", "scored", "unscorable", "superseded"]), notRun: R.notRun.slice(),
+        notIncluded: ["machine-check", "content-review", "gate", "calibration", "probe-set"],
       },
     };
   }
   const cellRow = c => ({ subject: subj(c.subject), case: c.case ? { id: c.case.id, version: c.case.version } : null, language: c.language,
     ...pick(c, ["records", "scored", "good", "flawed", "fail", "needs_review", "unscorable", "other_version", "superseded", "calibration"]) });
   function caseOf(F, c, i) {
-    const a = c.attribution || {};
     return {
       tier: "case", selection: { by: "hand", position: i + 1, of: F.cases.length },
       eligibility: pick(F.dossier.eligibility, ["value", "rule"]),
       denominator: { batchRecords: F.denominator.records, scored: F.denominator.scored, judgeConfig: F.judges.counted },
-      attribution: { batch: "record-file", ledger: "not-read", execution: a.execution, basis: a.basis, readAt: a.readAt ?? null },
+      attribution: { batch: "checked-by-local-core", execution: "not-included" },
       case: c.case ? { id: c.case.id, version: c.case.version } : null, language: c.language, subject: subj(c.subject),
       transcript: c.transcript.map(m => ({ role: m.role, text: m.text })),
     };
@@ -455,7 +524,7 @@
       "TutorBench Observatory · evidence pack / 证据包 · " + tierWord,
       "Built / 生成: " + S.exportedAt,
       "Materials / 材料: match the registry of research context " + c.schemaVersion + " (profile " + c.profile + ", " + c.visibility + ", " + c.protocol + ") / 与研究上下文 " + c.schemaVersion + " 的登记相符（材料组 " + c.profile + "，" + c.visibility + "，" + c.protocol + "）",
-      "Batch authorization / 批次授权: not checked; there is no contract for it yet / 未核对，尚无对应契约",
+      "Batch authorization / 批次授权: the local Core checked the whole batch and every record, before building and again before saving, and authorized this tier for that snapshot; not a proof of authorship; the answer is not included / 生成前和保存前，本机 Core 都核验了整批及全部记录，并为这份快照授权到这一级；不证明作者身份；授权答复不在包内",
       "Eligibility / 证据资格: " + el[0] + " / " + el[1],
       "For sharing beyond this computer. Built in the browser; nothing was uploaded. / 用于外发。在浏览器里生成，没有上传。",
       "",
@@ -480,10 +549,10 @@
         + " · errors / 错误 " + (d.error + d.studentInvalid) + " · other judge configuration / 其他评审配置 " + d.otherVersion
         + " · superseded / 被替代 " + d.superseded + " · calibration / 校准 " + d.calibration,
       "- planned / 计划: " + (d.planned == null ? "not stated / 未写明" : d.planned) + (S.preserve.partialCoverage ? " · PARTIAL COVERAGE / 覆盖不足" : ""),
-      "- machine check / 机器检查: " + S.checks.machine + (S.preserve.cannotCheck ? " (CANNOT_CHECK kept / 保留无法检查)" : ""));
+      "- machine check, content review, gates / 机器检查、内容复核、关口: not included, outside the batch authorization; not a pass / 未放入，不在批次授权范围内；不等于通过");
     if (tier === "case") lines.push("", "Cases / 案例",
       "- Picked by hand, not a sample: never compute a rate from them. / 手选，不是样本：不能拿来算比例。",
-      "- Attribution: the batch is the one the record file names; the page does not read the ledger, and an execution is \"unverified\" unless the page held a helper receipt naming the record. / 归属：批次是记录文件写的那个；页面不读账本；除非页面持有点名这段记录的助手回执，执行归属一律「未核实」。");
+      "- Attribution: each case belongs to the batch by the local Core's check of the ledger; which execution produced it is not included. / 归属：每段案例属于这一批次，由本机 Core 核对账本得出；由哪次执行产生不放入。");
     lines.push("", "Not included / 没有放进来", ...EXCLUDED.map(k => "- " + EXCLUDED_WORDS[k][0] + " / " + EXCLUDED_WORDS[k][1]),
       "", "Limits / 限制", ...S.limits.map(x => "- " + fill(LIMITS[x.key][0], x) + " / " + fill(LIMITS[x.key][1], x)),
       "- A SHA-256 sum shows a file has not changed since this export. It is not a signature. / 哈希只说明导出后没变，不是签名。", "");
@@ -515,27 +584,33 @@
     language: r.language, records: r.records, scored: r.scored, good: r.good, flawed: r.flawed, fail: r.fail, needs_review: r.needs_review, unscorable: r.unscorable,
     other_version: r.other_version, superseded: r.superseded, calibration: r.calibration })));
 
-  // The pack. F is what the page read (app/20-evidence.js, evFacts), context the research context this page holds
-  // (validated, with the SHA-256 of its download), reviewed the SHA-256 each picked case's file had when the person
-  // confirmed it after reading (only confirmations made for the current picks, data and context).
-  // Returns { tier, ready, preview, blockers, failures, findings, hits, files, zip, name, bytes, sha256, match }:
-  //   blockers  registry (failures: codes), build, type (findings), scan, privacy (hits), no-cases, review
-  //   preview   false whenever the materials do not match the registry or a build, type, scan or privacy failure
-  //             stops it; then files carry names and roles only, never their data, and there is no zip.
-  //   match     the registered protocol, profile and visibility the materials matched, else null. Never a batch
-  //             authorization.
-  function pack(F, tier, context, reviewed) {
+  // The pack. F is what the page derived from one snapshot (app/20-evidence.js, evFacts; F.source is that snapshot),
+  // context the research context this page holds (validated, with the SHA-256 of its download), reviewed the SHA-256
+  // each picked case's file had when the person confirmed it after reading (only confirmations made for the current
+  // picks, data and context), auth the authorization the page holds for this generation (validateAuthorization's
+  // reading of the answer, with the answer's sourceSha256, profile and visibility).
+  // Returns { tier, ready, preview, blockers, failures, findings, hits, files, zip, name, bytes, sha256, match, grant }:
+  //   blockers  registry (failures: codes), authorization (grant: none, snapshot, fingerprint, registry,
+  //             tier), build, type (findings), scan, privacy (hits), no-cases, review
+  //   preview   false whenever the materials do not match the registry, the authorization does not hold for this
+  //             snapshot and tier, or a build, type, scan or privacy failure stops it; then files carry names and
+  //             roles only, never their data, and there is no zip.
+  //   match     the registered protocol, profile and visibility the materials matched, else null.
+  // Nothing is built from F before the registry match and the authorization both hold.
+  function pack(F, tier, context, reviewed, auth) {
     const P = root.PremiumReviewPack;
     if (!TIERS.includes(tier)) throw new Error("unknown tier " + tier);
     const nCases = tier === "case" && F && Array.isArray(F.cases) ? F.cases.length : 0;
     const names = tierPaths(tier, nCases).concat(["manifest.json", "SHA256SUMS.txt"]).map(path => ({ path, role: roleOf(path) }));
     let match = null;
     const stop = (blocker, extra) => ({ tier, ready: false, preview: false, blockers: [blocker], failures: [], findings: [], hits: [], files: names, zip: null,
-      name: "evidence-" + tier + ".zip", bytes: 0, sha256: null, match, ...extra });
+      name: "evidence-" + tier + ".zip", bytes: 0, sha256: null, match, grant: null, ...extra });
     const src = matchRegistry(F && F.source, context && context.value);
     if (!src.ok) return stop("registry", { failures: src.failures });
     const R = src.reg;
     match = { protocol: R.protocol, profile: R.profile, visibility: R.visibility };
+    const refused = authorizationFor(F.source, auth, tier, R);
+    if (refused) return stop("authorization", { grant: refused });
     let files;
     try {
       files = buildFiles({ ...F, contextSha256: context.sha256 }, tier, R);
@@ -551,7 +626,8 @@
       const confirmed = tier === "case" ? files.filter(f => f.role === "case" && reviewed && reviewed[f.caseIndex] === sha(f)).length : 0;
       const manifest = {
         schema: SCHEMA, schemaVersion: SCHEMA_VERSION, tier, tiers: TIERS.slice(0, TIERS.indexOf(tier) + 1), exportedAt: F.exportedAt, context: contextRef(R, context.sha256),
-        source: { registryMatch: true, batchAuthorization: "not-checked", batch: "record-file", ledger: "not-read", folderNames: "not-exported", originalBytes: false, runFiles: false },
+        source: { registryMatch: true, batchAuthorization: "authorized-by-local-core", snapshot: "whole-batch-and-all-records", ledger: "checked-by-local-core",
+          authorizationIncluded: false, folderNames: "not-exported", originalBytes: false, runFiles: false },
         checks: { types: { version: TYPES_VERSION, failures: 0 }, privacy: { rulesVersion: RULES_VERSION, rules: RULE_LIST, filesScanned: files.length + 2, hits: 0 },
           review: tier === "case" ? { picked: nCases, confirmed, by: "hand", basis: "sha256-of-the-case-file-read" } : null },
         excludedByDesign: EXCLUDED.slice(),
@@ -571,7 +647,7 @@
       const blockers = [tier === "case" && !nCases ? "no-cases" : null, tier === "case" && confirmed < nCases ? "review" : null].filter(Boolean);
       const folder = "evidence-" + tier + "/";
       const zip = P.zip(all.map(f => ({ path: folder + f.path, data: f.data })), F.exportedAt);
-      return { tier, ready: !blockers.length, preview: true, blockers, failures: [], findings: [], hits: [], name: "evidence-" + tier + ".zip", folder, match,
+      return { tier, ready: !blockers.length, preview: true, blockers, failures: [], findings: [], hits: [], name: "evidence-" + tier + ".zip", folder, match, grant: null,
         files: all.map(f => ({ path: f.path, role: f.role, data: f.data, bytes: P.bytesOf(f.data).length, sha256: sha(f), ...(f.caseIndex !== undefined ? { caseIndex: f.caseIndex } : {}) })),
         zip, bytes: zip.length, sha256: P.sha256(zip) };
     } catch { return stop("scan"); }
@@ -581,6 +657,16 @@
       : path === "manifest.json" ? "manifest" : path === "SHA256SUMS.txt" ? "sums" : "case";
   }
 
-  root.ObservatoryEvidence = { SCHEMA, SCHEMA_VERSION, RULES_VERSION, TYPES_VERSION, TIERS, CONTEXT, RULES, FIELD, CELL_COLUMNS, EXCLUDED, LIMITS, SPEC,
-    jsonEqual, validateContext, contextText, matchRegistry, scanString, scanFiles, idChecksum, checkValue, tierPaths, buildFiles, checkFiles, pack };
+  // What the page shows in place of a pack it may not build yet (no snapshot, no output root, no authorization): the
+  // tier's file names and roles, and the blocker, built from nothing the batch holds.
+  function notBuilt(tier, nCases, blocker, extra) {
+    if (!TIERS.includes(tier)) throw new Error("unknown tier " + tier);
+    const files = tierPaths(tier, tier === "case" ? nCases : 0).concat(["manifest.json", "SHA256SUMS.txt"]).map(path => ({ path, role: roleOf(path) }));
+    return { tier, ready: false, preview: false, blockers: [blocker], failures: [], findings: [], hits: [], files, zip: null, name: "evidence-" + tier + ".zip", bytes: 0, sha256: null,
+      match: null, grant: null, ...extra };
+  }
+
+  root.ObservatoryEvidence = { SCHEMA, SCHEMA_VERSION, RULES_VERSION, TYPES_VERSION, TIERS, CONTEXT, AUTH, RULES, FIELD, CELL_COLUMNS, EXCLUDED, LIMITS, SPEC,
+    jsonEqual, validateContext, contextText, matchRegistry, outOk, snapshotSha, authRequest, validateAuthorization, authorizationFor, scanString, scanFiles, idChecksum,
+    checkValue, tierPaths, buildFiles, checkFiles, pack, notBuilt };
 })(globalThis);

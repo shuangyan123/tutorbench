@@ -1,31 +1,37 @@
-// The evidence packs to share and the research context in a real browser (OBS-002 B6-B on Codex's B6-A). Chrome or
-// Chromium over CDP (the transport of the other Observatory browser tests), synthetic data only: the page's own sample,
-// and offline replays of the repository's synthetic example run by Core, through the local helper's workbench or Core's
-// CLI. The leaks put in on purpose (an e-mail address, a phone number, a private path) are made up.
+// The evidence packs to share, the research context and the batch authorization in a real browser (OBS-002 B6-B on
+// Codex's B6-A and B6-R05). Chrome or Chromium over CDP (the transport of the other Observatory browser tests),
+// synthetic data only: the page's own sample, and offline replays of the repository's synthetic example run by Core,
+// through the local helper's workbench or Core's CLI. The leaks put in on purpose (an e-mail address, a phone number,
+// a private path) are made up.
 //
 // From file:// (no helper):
 // - Chapter VII holds the packs to share, the full review pack as it was, and the research context. With no helper
-//   there is no research context, so no material matches a registry: no tier is built, previewed or saved, and nothing falls
-//   back to the example. Picks still work; the full review pack still holds what it held.
+//   the source is not verified: no tier is built, previewed or saved, no authorization is asked for, and nothing
+//   falls back to the example. Picks still work; the full review pack still holds what it held.
 // - Both languages, every word there, no key shown, no sideways scroll from 320 px.
 // With the helper and Core (needs `npm run build`):
 // - The research context is read from GET /api/research-context with no query, checked against the bundled schema,
 //   shown as text and downloaded as research-context.v0.1.json, byte for byte Codex's example. A real offline replay
-//   run in the workbench matches its registry and every tier is built, previewed and saved; nothing free-written
-//   (batch id, folder, labels, prompts, run ids) reaches a pack, and the analysis holds no row per record (R02).
+//   run in the workbench is authorized by Core (POST /api/evidence-authorization with only the output folder the
+//   person picks, the batch id and the snapshot's fingerprint) before each generation and again before each download;
+//   every tier is built from that snapshot, previewed and saved; nothing free-written reaches a pack (R02, B6-R05).
 // - Each picked conversation is confirmed after opening and reading it, for that file; changing the picks, picking
-//   the same ones again, loading the files again and a changed conversation text each take confirmations away (R03).
-// - A leak in a picked conversation, a field off its type and a material Core does not register each block the
-//   whole pack, previewing nothing and never repeating what was found (R01, R04).
-// - A helper whose Core is not built (context_missing), whose materials drift (context_blocked) or that is gone
-//   takes the old download with it, and the evidence packs with it (B6-A: no fallback).
-// - The export waits for the research context to be read again; a change of tier, picks, confirmations, conversation
-//   text, files or helper meanwhile cancels it, and only the bytes shown, unchanged, are ever saved (R06).
+//   the same ones again and loading the files again each take confirmations away (R03).
+// - No output folder, a bad one or one Core cannot find; a forged record; a record copied in two folders; materials
+//   Core does not register (never asked); a record changed on disk after the authorization (the download asks again
+//   and is refused); answers off the contract (extra key, number version, another fingerprint, a lower tier, a denial
+//   with values, errors, not JSON) and an answer that never comes: each leaves nothing built, previewed or saved.
+// - A helper whose Core is not built (context_missing), whose authorization is not built (evidence_missing), whose
+//   materials drift (context_blocked) or that is gone takes the old download and the packs with it (no fallback).
+// - The export waits for the research context and then the authorization to be read again; a change of tier, picks,
+//   confirmations, output folder, conversation text, files or helper during either cancels it, an answer to an older
+//   request never stands for a newer one, and only the bytes shown, unchanged, are ever saved (R06, extended).
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global document, File, setTimeout, window, Event, evBuilt, evState, exportPack, goChapter, loadFiles, openDossier, openRun, relayout, render, st, T, togglePick */
+/* global document, File, setTimeout, window, Event, evBuilt, evRecheck, evSnapshot, evState, exportPack, goChapter, loadFiles, openDossier, openRun, relayout, render, st, T, togglePick */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -62,12 +68,13 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
   try {
     const page = await openPage(browser);
     await page.viewport(width, height);
-    const external = [], errors = [], asked = [];
+    const external = [], errors = [], asked = [], authAsked = [];
     const local = u => /^(file|data|blob):/u.test(u) || (origin && u.startsWith(origin));
     browser.waitFor(m => {
       if (m.method === "Network.requestWillBeSent") {
         if (!local(m.params.request.url)) external.push(m.params.request.url);
         if (/\/api\/research-context/u.test(m.params.request.url)) asked.push(m.params.request.url);
+        if (/\/api\/evidence-authorization/u.test(m.params.request.url)) authAsked.push({ url: m.params.request.url, method: m.params.request.method, body: m.params.request.postData ?? null });
       }
       return false;
     }, "requests", 600000).promise.catch(() => {});
@@ -81,7 +88,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
     for (let i = 0; i < 100 && !(await page.evaluate("document.readyState === 'complete' && typeof st === 'object'").catch(() => false)); i++) await sleep(100);
     await sleep(100);
     const h = {
-      page, errors, asked,
+      page, errors, asked, authAsked,
       eval: expr => page.evaluate(expr),
       call: (fn, ...args) => page.call(fn, ...args),
       open: (id, ch) => page.call((i, c) => { openDossier(i, c); return true; }, id, ch ?? null),
@@ -110,20 +117,34 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
         await sleep(150);
       },
       tier: async k => { await h.click(`.ev-tiers [data-tier="${k}"]`); },
+      // The output folder, typed as a person would (the field's change event).
+      out: async v => {
+        await page.call(x => { const n = document.getElementById("ev-out"); n.value = x; n.dispatchEvent(new Event("change", { bubbles: true })); return true; }, v);
+        await sleep(100);
+      },
+      // The local Core's answer for the generation on screen, once it is in (or the reason none was asked for).
+      settled: async label => {
+        await h.until("!document.querySelector('#dos-share .ev-auth[data-state=\"checking\"]') && (!st.ev || !st.ev.auth || !st.ev.auth.want)", label || "the authorization's answer", 120);
+        await sleep(100);
+        return h.shown();
+      },
       // The pack on screen: where its source stands, its files, what stopped it, the picked conversations and the
       // confirmation boxes, and whether it may be saved, with the reason when not.
       shown: () => page.call(() => {
         const txt = n => (n ? n.textContent.replace(/\s+/gu, " ").trim() : null);
-        const src = document.querySelector("#dos-share .ev-source");
+        const src = document.querySelector("#dos-share .ev-source"), auth = document.querySelector("#dos-share .ev-auth");
         return {
           source: txt(src), matched: !!src && src.classList.contains("ev-ok"), reasons: [...document.querySelectorAll("#dos-share .ev-reasons li")].map(txt),
+          registry: !!document.querySelector("#dos-share .ev-reg"), auth: auth ? auth.dataset.state : null, code: auth ? auth.dataset.code || null : null, authText: txt(auth),
+          out: (document.getElementById("ev-out") || {}).value ?? null, outHint: txt(document.getElementById("ev-out-hint")),
+          planned: [...document.querySelectorAll("#dos-share .ev-out-planned button")].map(txt),
           note: txt(document.querySelector("#dos-share .ev-scan strong")),
           files: [...document.querySelectorAll("#dos-share .ev-file")].map(d => d.dataset.path),
           rows: [...document.querySelectorAll("#dos-share table.ev-hits tbody tr")].map(r => [...r.children].map(txt)),
           disabled: document.getElementById("ev-export").disabled, why: txt(document.getElementById("ev-why")) || "",
           cases: [...document.querySelectorAll("#dos-share table.ev-cases tbody tr")].map(r => ({ run: r.dataset.run, reviewed: r.querySelector("[data-reviewed]").dataset.reviewed === "true" })),
           boxes: [...document.querySelectorAll("#dos-share .ev-confirm-box")].map(b => ({ i: Number(b.dataset.case), disabled: b.disabled, checked: b.checked })),
-          blockers: evBuilt && evBuilt.b.blockers, preview: evBuilt && evBuilt.b.preview, sha: evBuilt && evBuilt.b.sha256,
+          blockers: evBuilt ? evBuilt.b.blockers : null, preview: evBuilt ? evBuilt.b.preview : false, sha: evBuilt ? evBuilt.b.sha256 : null,
           shareText: txt(document.getElementById("dos-share")),
         };
       }),
@@ -163,13 +184,22 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
     assert.deepEqual(external, [], "no request leaves the page");
     assert.deepEqual(errors, [], "no script error");
     assert.deepEqual(asked.filter(u => u.includes("?")), [], "the research context is asked for with no query");
+    // The authorization is asked for by POST with no query, and with only the output folder, the batch id and the
+    // snapshot's fingerprint (B6-R05): no tier, text, path or answer of the page goes with it.
+    for (const r of authAsked) {
+      assert.deepEqual([r.method, r.url.includes("?")], ["POST", false]);
+      const body = JSON.parse(r.body);
+      assert.deepEqual(Object.keys(body), ["out", "batchId", "sourceSha256"]);
+      assert.match(body.out, /^runs\//u);
+      assert.match(body.sourceSha256, /^sha256:[0-9a-f]{64}$/u);
+    }
   } finally {
     await browser.close();
   }
 }
 
 // ---------- from file:// ----------
-test("from file://: no helper, so no research context and no registry match; no tier is built, previewed or saved, and nothing falls back to the example", async () => {
+test("from file://: no helper, so the source is not verified; no tier is built, previewed or saved, no authorization is asked for, and nothing falls back to the example", async () => {
   await withPage({}, async h => {
     await h.sample();
     await h.open(PILOT, "export");
@@ -180,15 +210,15 @@ test("from file://: no helper, so no research context and no registry match; no 
       await h.tier(tier);
       const s = await h.shown();
       assert.equal(s.matched, false, tier);
-      assert.match(s.source, /^The materials do not match the registry or cannot be checked, so nothing leaves: no files built, previewed or exported\. The research context comes only from the local helper; file pages and the website demo never fall back to the example\./u);
-      assert.deepEqual([s.reasons, s.files, s.preview, s.blockers, s.disabled, s.why], [["No valid research context has been read."], [], false, ["registry"], true, "The materials do not match the registry: not exportable."], tier);
-      assert.equal(s.note, "The materials do not match the registry: no file is built.");
+      assert.equal(s.source, "Source not verified: nothing is built, previewed or exported. There is no local helper here, so neither the research context nor the batch can be checked; file pages and the website demo never fall back to the example.");
+      assert.deepEqual([s.registry, s.auth, s.files, s.preview, s.blockers, s.disabled, s.why], [false, null, [], false, null, true, "Source not verified: not exportable."], tier);
+      assert.equal(s.note, "Source not verified: no file is built.");
       assert.equal(await h.save(), null, "a disabled export saves nothing");
     }
     // The research context: only from the helper, so neither read nor download is offered here.
     assert.equal(await h.eval("document.querySelector('#dos-context .rc-state').textContent"), "Read only from the local helper; there is none here");
     assert.deepEqual(await h.eval("[!!document.getElementById('rc-read'), !!document.getElementById('rc-download'), !!document.querySelector('#dos-context .rc-file')]"), [false, false, false]);
-    assert.deepEqual(h.asked, [], "the page asks no helper for it");
+    assert.deepEqual([h.asked, h.authAsked], [[], []], "the page asks no helper for either");
     // Picking still works; a picked conversation is listed, not confirmed, and still not saved.
     const first = await h.call(id => { const r = st.dataset.runs.find(x => x.batchId === id); openRun(r.runId); return r.runId; }, BATCH);
     await h.click("#case-toggle");
@@ -196,7 +226,10 @@ test("from file://: no helper, so no research context and no registry match; no 
     await h.click("#drawer-close");
     await h.call(() => { evState().tier = "case"; goChapter("export"); return true; });
     const s = await h.shown();
-    assert.deepEqual([s.cases, s.boxes, s.disabled], [[{ run: first, reviewed: false }], [], true]);
+    // Nothing is read from the conversations before an authorization: only how many are picked.
+    assert.deepEqual([s.cases, s.boxes, s.disabled], [[], [], true]);
+    assert.equal(await h.eval("document.querySelector('#dos-share .ev-cases-block h3').textContent"), "Picked conversations 1");
+    assert.ok(first);
     // The full review pack holds what it held: the batch's own files, prompts and conversations, for this computer.
     const full = await h.fullPack(BATCH);
     const rec = [...full.keys()].find(k => k.endsWith("/records/" + first + ".json"));
@@ -223,23 +256,25 @@ test("both languages: every word there, no key shown, no hover repeating what is
   }
 });
 // Every tier of a dossier's chapter VII at five widths, all files open: sideways scroll, words shown as keys, hovers
-// that repeat what is on screen.
+// that repeat what is on screen. Each tier waits for its authorization (with a helper) before it is measured.
 async function overflow(h, id, lang) {
   const found = [];
-  for (const width of [320, 390, 768, 1024, 1440]) {
-    await h.page.viewport(width, 900);
-    await sleep(150);
-    for (const tier of ["summary", "analysis", "case"]) {
-      const r = await h.call((d, k) => {
+  for (const tier of ["summary", "analysis", "case"]) {
+    await h.call((d, k) => { evState().tier = k; openDossier(d, "export"); return true; }, id, tier);
+    await h.settled(tier + " settled");
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await h.page.viewport(width, 900);
+      await sleep(150);
+      const r = await h.call(d => {
         // relayout: what the page's resize handler does, run now rather than at its next frame (as the dossier tests do).
-        evState().tier = k; openDossier(d, "export"); relayout();
+        openDossier(d, "export"); relayout();
         for (const x of document.querySelectorAll(".ev-file")) x.open = true;
         const keys = new Set(Object.keys(T.en).filter(x => /^(ev|rc|case)[A-Z_]/u.test(x)));
         const shownKeys = [...document.querySelectorAll("#dossier *")].filter(n => n.children.length === 0 && keys.has(n.textContent.trim())).map(n => n.textContent);
         const sq = x => (x || "").replace(/\s+/g, " ").trim().toLowerCase();
         const repeats = [...document.querySelectorAll("#dos-share [data-tip], #dos-context [data-tip]")].filter(n => sq(n.textContent).includes(sq(n.getAttribute("data-tip")))).map(n => n.getAttribute("data-tip"));
         return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, shownKeys, repeats };
-      }, id, tier);
+      }, id);
       if (r.over > 0) found.push(`${lang} ${width}px ${tier}: ${r.over}px`);
       if (r.shownKeys.length) found.push(`${lang} ${tier}: keys ${r.shownKeys.join(",")}`);
       if (r.repeats.length) found.push(`${lang} ${tier}: hover repeats ${r.repeats.join(",")}`);
@@ -305,7 +340,7 @@ function cleanWorkbench(rel, saved) {
   if (existsSync(join(repo, "runs/workbench")) && !readdirSync(join(repo, "runs/workbench")).length) rmSync(join(repo, "runs/workbench"), { recursive: true, force: true });
 }
 
-test("with the helper and Core: the research context is checked, previewed and downloaded as Core made it; a real replay's tiers match the registry, are saved free of free text, and each case confirmed for the file read (R02, R03)", { timeout: 300000 }, async t => {
+test("with the helper and Core: the research context is checked and downloaded as Core made it; a real replay is authorized by Core for the folder the person picks, before each generation and each download, and every tier is built from that snapshot, saved free of free text, each case confirmed for the file read (R02, R03, B6-R05)", { timeout: 300000 }, async t => {
   if (!built()) { t.skip("needs npm run build"); return; }
   const helper = await startHelper(), rel = "runs/evidence-browser-a-" + process.pid, saved = new Set();
   try {
@@ -323,22 +358,42 @@ test("with the helper and Core: the research context is checked, previewed and d
       assert.equal(await h.eval("document.querySelector('#dos-context .rc-pre').textContent"), CTX_TEXT);
       const ctx = await h.catchSave("#rc-download");
       assert.deepEqual([ctx.name, ctx.type, ctx.data === CTX_TEXT], ["research-context.v0.1.json", "application/json;charset=utf-8", true]);
-      // Every tier of the real replay: matched, previewed and saved; nothing free-written reaches a pack.
-      const runIds = await h.call(id => st.dataset.runs.filter(r => r.batchId === id).map(r => r.runId), batch);
+      // The opened folder is called "out": nothing is guessed from it. The workbench planned this batch in one folder,
+      // offered for the person to pick; until then the source is not verified and nothing is asked.
+      let s = await h.shown();
+      assert.deepEqual([s.out, s.planned, s.blockers, s.disabled, h.authAsked.length], ["", [out], null, true, 0]);
+      assert.equal(s.source, "Source not verified: nothing is built, previewed or exported. Name the output folder first: the local Core checks only in the folder you name.");
+      await h.click("#dos-share .ev-out-planned button");
+      s = await h.settled();
+      assert.deepEqual([s.out, s.auth, s.blockers, s.disabled], [out, "authorized", [], false]);
+      assert.equal(s.source, "Materials match the registry · profile synthetic-tiles registered in research context 0.1 (synthetic)The local Core checked the whole batch and every record and authorized up to “Cases”");
+      assert.equal(h.authAsked.length, 1, "asked once for this generation");
+      const body = JSON.parse(h.authAsked[0].body), snap = await h.call(b => { const x = evSnapshot(b); return x.ok ? x.sha : null; }, batch);
+      assert.deepEqual(body, { out, batchId: batch, sourceSha256: snap });
+      // The fingerprint is the contract's, of the files as Core published them (batch file and records in runId order).
+      const onDisk = JSON.parse(readFileSync(join(repo, out, "batches", batch + ".json"), "utf8"));
+      const recs = readdirSync(join(repo, out, "records")).map(f => JSON.parse(readFileSync(join(repo, out, "records", f), "utf8"))).sort((a, b) => (a.runId < b.runId ? -1 : 1));
+      assert.equal(snap, "sha256:" + createHash("sha256").update(JSON.stringify([onDisk, recs])).digest("hex"));
+      // Every tier of the real replay: authorized, previewed and saved; each download asks Core again first.
+      const runIds = recs.map(r => r.runId);
       assert.equal(runIds.length, 2);
-      const label = await h.call(id => st.dataset.runs.find(r => r.batchId === id).tutor.label, batch);
+      const label = recs[0].tutor.label;
       for (const tier of ["summary", "analysis"]) {
         await h.tier(tier);
-        const s = await h.shown();
-        assert.equal(s.source, "Materials match the registry · profile synthetic-tiles registered in research context 0.1 (synthetic) · batch authorization not checked (waits for Codex's contract)");
-        assert.deepEqual([s.preview, s.blockers, s.disabled, s.note], [true, [], false, "Registry match, field types and privacy scan all pass"]);
+        s = await h.settled();
+        assert.deepEqual([s.auth, s.preview, s.blockers, s.disabled, s.note], ["authorized", true, [], false, "Registry match, batch authorization, field types and privacy scan all pass"]);
+        const before = h.authAsked.length;
         const got = await h.save();
+        assert.equal(h.authAsked.length, before + 1, tier + ": asked again right before the download");
         assert.equal(got.sha, s.sha, "the bytes saved are the bytes previewed");
         assert.equal(got.name, "evidence-" + tier + ".zip");
         const all = [...got.files.values()].join("\n");
-        for (const x of [batch, out, rel, label, ...runIds, "mock-host", "systemPrompt"]) assert.ok(!all.includes(x), tier + " holds " + x);
+        for (const x of [batch, out, rel, label, ...runIds, "mock-host", "systemPrompt", snap.slice(7), "evidence-authorization", "sourceSha256", onDisk.createdAt]) assert.ok(!all.includes(x), tier + " holds " + x);
         const m = JSON.parse(got.files.get("evidence-" + tier + "/manifest.json"));
-        assert.deepEqual([m.context.sha256, m.context.profile, m.source.registryMatch, m.source.batchAuthorization, m.checks.privacy.hits], [CTX_SHA, "synthetic-tiles", true, "not-checked", 0]);
+        assert.deepEqual([m.schemaVersion, m.context.sha256, m.context.profile, m.source.registryMatch, m.source.batchAuthorization, m.source.ledger, m.source.authorizationIncluded, m.checks.privacy.hits],
+          [3, CTX_SHA, "synthetic-tiles", true, "authorized-by-local-core", "checked-by-local-core", false, 0]);
+        const sum = JSON.parse(got.files.get("evidence-" + tier + "/summary.json"));
+        assert.deepEqual([sum.denominator.records, sum.denominator.planned, sum.checks], [2, onDisk.planned, { machine: "not-included", review: "not-included" }], "figures from the snapshot");
         if (tier === "analysis") {
           assert.deepEqual([...got.files.keys()].map(k => k.slice(18)), ["README.txt", "summary.json", "analysis.json", "cells.csv", "manifest.json", "SHA256SUMS.txt"]);
           assert.equal(got.files.get("evidence-analysis/cells.csv").trim().split("\r\n").length, 3, "subject × case × language, two languages");
@@ -351,8 +406,8 @@ test("with the helper and Core: the research context is checked, previewed and d
       await h.call(id => { togglePick(st.dataset.runs.find(r => r.runId === id).batchId, id); return true; }, runIds[1]);
       await h.open("premium/" + batch, "export");
       await h.tier("case");
-      let s = await h.shown();
-      assert.deepEqual([s.preview, s.blockers, s.why, s.cases.map(c => c.reviewed)], [true, ["review"], "Open, read and confirm every conversation first.", [false, false]]);
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.preview, s.blockers, s.why, s.cases.map(c => c.reviewed)], ["authorized", true, ["review"], "Open, read and confirm every conversation first.", [false, false]]);
       assert.deepEqual(s.boxes.map(b => b.disabled), [true, true], "nothing to confirm before reading it");
       await h.click('#dos-share .ev-file[data-path="cases/01.json"] > summary');
       assert.deepEqual((await h.shown()).boxes.map(b => b.disabled), [false, true]);
@@ -366,39 +421,43 @@ test("with the helper and Core: the research context is checked, previewed and d
       const got = await h.save();
       assert.equal(got.sha, s.sha);
       const c1 = JSON.parse(got.files.get("evidence-case/cases/01.json"));
-      const rec = await h.call(id => { const r = st.dataset.runs.find(x => x.runId === id); return r.attempts.at(-1).transcript.map(m => ({ role: m.role, text: m.text })); }, runIds[0]);
-      assert.deepEqual(c1.transcript, rec, "role and text, all of the kept conversation");
-      // The helper's receipt for the run lists these records: a copy read at a stated time, not a check made at export.
-      assert.deepEqual([c1.attribution.execution, c1.attribution.basis, typeof c1.attribution.readAt], ["receipt-snapshot", "receipt", "string"]);
+      const rec = recs.find(r => r.runId === runIds[0]).attempts.at(-1).transcript.map(m => ({ role: m.role, text: m.text }));
+      assert.deepEqual(c1.transcript, rec, "role and text of the last attempt, as Core published it");
+      // The batch a case belongs to is Core's check of the ledger; the execution is not included.
+      assert.deepEqual(c1.attribution, { batch: "checked-by-local-core", execution: "not-included" });
       assert.deepEqual(JSON.parse(got.files.get("evidence-case/manifest.json")).checks.review, { picked: 2, confirmed: 2, by: "hand", basis: "sha256-of-the-case-file-read" });
       assert.ok(![...got.files.values()].join("\n").includes(runIds[0]));
       // R03: a change of picks takes every confirmation away, and picking the same ones again does not bring it back.
       await h.click('#dos-share table.ev-cases tbody tr:nth-child(2) .ev-unpick');
       await h.call(id => { togglePick(st.dataset.runs.find(r => r.runId === id).batchId, id); render(); return true; }, runIds[1]);
-      s = await h.shown();
+      s = await h.settled();
       assert.deepEqual([s.cases.map(c => c.run), s.cases.map(c => c.reviewed), s.blockers, s.disabled], [runIds, [false, false], ["review"], true]);
       assert.equal(await h.save(), null);
-      // Confirmed again; the files loaded again: gone again.
+      // Confirmed again; the files loaded again: gone again, and Core asked again for the new data.
       await h.confirm(1); await h.confirm(2);
       assert.deepEqual((await h.shown()).blockers, []);
+      const asked = h.authAsked.length;
       await loadFolder(h, folderFiles(join(repo, out), "out"), "out");
       await h.open("premium/" + batch, "export");
-      s = await h.shown();
-      assert.deepEqual([s.cases.map(c => c.reviewed), s.blockers], [[false, false], ["review"]]);
-      // Confirmed again; one conversation's text changes in the page: that one's confirmation is for other bytes.
-      await h.confirm(1); await h.confirm(2);
-      await h.call(id => { const r = st.dataset.runs.find(x => x.runId === id); r.attempts.at(-1).transcript.find(m => m.role === "tutor").text += " (edited)"; render(); return true; }, runIds[1]);
-      s = await h.shown();
-      assert.deepEqual([s.cases.map(c => c.reviewed), s.blockers], [[true, false], ["review"]]);
-      // Nothing scrolls sideways, in either language, with a matched pack's preview and cases open.
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.cases.map(c => c.reviewed), s.blockers], ["authorized", [false, false], ["review"]]);
+      assert.ok(h.authAsked.length > asked);
+      // Nothing scrolls sideways, in either language, with an authorized pack's preview and cases open.
       const found = await overflow(h, "premium/" + batch, "en");
       await h.eval("document.getElementById('lang-toggle').click(); true");
       await sleep(150);
       found.push(...await overflow(h, "premium/" + batch, "zh"));
       assert.deepEqual(found, []);
+      await h.eval("document.getElementById('lang-toggle').click(); true");
+      // One conversation's text changes in the page: the snapshot is no longer the ledger's, and Core refuses it.
+      await h.confirm(1); await h.confirm(2);
+      await h.call(id => { const r = st.dataset.runs.find(x => x.runId === id); r.attempts.at(-1).transcript.find(m => m.role === "tutor").text += " (edited)"; render(); return true; }, runIds[1]);
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.code, s.preview, s.files, s.cases, s.disabled], ["denied", "source_mismatch", false, [], [], true]);
+      assert.equal(s.authText, "Source not verified: the local Core did not authorize it, the page's snapshot differs from the ledger (source_mismatch). Nothing is built, previewed or exported. Check again");
+      assert.ok(!s.shareText.includes("(edited)"), "nothing of the text is shown");
       // The helper goes away: the download and the packs go with it; nothing falls back.
       await helper.wb.close();
-      await h.eval("document.getElementById('lang-toggle').click(); true");
       await h.open("premium/" + batch, "export");
       assert.equal(await h.catchSave("#rc-download"), null, "nothing downloaded");
       await h.until("st.rc.state === 'failed'", "the context gone");
@@ -417,77 +476,179 @@ test("with the helper and Core: the research context is checked, previewed and d
   }
 });
 
-test("with the helper and Core (R01, R04): a leak in a picked conversation, a field off its type and a material Core does not register each block the whole pack; nothing is previewed or repeated", { timeout: 300000 }, async t => {
+// A checkout of its own for the helper: the reviewed synthetic materials copied in, and Core's modules (research
+// context, authorization) linked from this repository's build, each only when asked for. Its runs/ holds the CLI's
+// replays, so Core can authorize them there and nothing is written into this repository.
+function tempCheckout(tag, { context = true, authorization = true } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "evidence-browser-" + tag + "-"));
+  cpSync(join(repo, "examples/premium"), join(root, "examples/premium"), { recursive: true });
+  mkdirSync(join(root, "docs"), { recursive: true });
+  cpSync(join(repo, "docs/evaluation-spec.v0.1.schema.json"), join(root, "docs/evaluation-spec.v0.1.schema.json"));
+  if (context) linkCore(root, "research-context.js");
+  if (authorization) linkCore(root, "evidence-authorization.js");
+  return root;
+}
+// Checks again by hand: the page's own button when it shows one, else what it does.
+const recheck = async h => ((await h.eval("!!document.querySelector('#dos-share .ev-recheck')")) ? h.click("#dos-share .ev-recheck") : h.call(() => { evRecheck(); return true; }));
+function linkCore(root, name) {
+  const module = join(root, "dist/src/premium", name);
+  mkdirSync(dirname(module), { recursive: true });
+  writeFileSync(module, "export * from " + JSON.stringify(pathToFileURL(join(repo, "dist/src/premium", name)).href) + ";\n");
+}
+
+test("with the helper and Core (B6-R05, R01, R04): no folder, a bad or unknown one, a forged record, two copies, unregistered materials, a record changed on disk after the authorization, answers off the contract and an answer that never comes: nothing is built, previewed or saved", { timeout: 300000 }, async t => {
   if (!built()) { t.skip("needs npm run build"); return; }
-  const dir = mkdtempSync(join(tmpdir(), "evidence-browser-b-")), helper = await startHelper();
+  const root = tempCheckout("b"), helper = await startHelper(root);
   try {
-    const batch = cliRun(join(dir, "runs")), files = folderFiles(join(dir, "runs"), "runs");
+    const out = "runs/quick", batch = cliRun(join(root, out)), files = folderFiles(join(root, out), "quick");
     await withPage({ url: helper.url, origin: helper.origin }, async h => {
-      // A leak in one conversation's text: the case pack that picks it is blocked whole, the summary is not.
+      await loadFolder(h, files, "quick");
+      const runs = await h.call(b => st.dataset.runs.filter(r => r.batchId === b).map(r => r.runId).sort(), batch);
+      await h.call((b, ids) => { for (const id of ids) togglePick(b, id); return true; }, batch, runs);
+      await h.open("premium/" + batch, "export");
+      await h.until("st.rc && st.rc.state === 'ok'", "the research context");
+      // No folder named, then one that is not a safe path under runs/: not verified, and nothing is asked.
+      let s = await h.shown();
+      assert.deepEqual([s.blockers, s.disabled, s.planned, h.authAsked.length], [null, true, [], 0], "a CLI run: no workbench plan to offer");
+      await h.out("runs/../" + out);
+      s = await h.shown();
+      assert.equal(s.source, "Source not verified: nothing is built, previewed or exported. The output folder is not a safe path under runs/.");
+      assert.equal(s.outHint, "Not a safe path under runs/: each folder only letters, digits, dot, underscore and dash, not ending in a dot.");
+      await h.out("D:\\example\\runs\\quick");
+      assert.equal((await h.shown()).outHint, "Not a safe path under runs/: each folder only letters, digits, dot, underscore and dash, not ending in a dot.");
+      assert.equal(h.authAsked.length, 0);
+      // A folder Core does not find: refused (ledger_unverified), nothing built.
+      await h.out("runs/elsewhere");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.code, s.preview, s.files, s.disabled], ["denied", "ledger_unverified", false, [], true]);
+      // The right one: authorized; the case pack is read and confirmed.
+      await h.out(out);
+      await h.tier("case");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.blockers], ["authorized", ["review"]]);
+      await h.confirm(1); await h.confirm(2);
+      assert.deepEqual((await h.shown()).blockers, []);
+      // A stale authorization: one record changed on disk after it was granted. The download asks again and is refused
+      // (record_unverified); nothing is saved, and the confirmations and the authorization go.
+      const recFile = join(root, out, "records", runs[0] + ".json"), original = readFileSync(recFile, "utf8");
+      const forged = JSON.parse(original);
+      forged.attempts.at(-1).transcript.find(m => m.role === "student").text += " (forged)";
+      writeFileSync(recFile, JSON.stringify(forged) + "\n");
+      assert.equal(await h.save(), null, "nothing saved");
+      s = await h.shown();
+      assert.deepEqual([s.auth, s.code, s.preview, s.cases, s.disabled], ["denied", "record_unverified", false, [], true]);
+      assert.equal(await h.eval("evState().cancelled"), "denied");
+      assert.equal(await h.eval("document.querySelector('#dos-share .ev-cancelled').textContent"), "Export cancelled: the local Core did not authorize it right before the download, and the confirmations are void. Look at the new preview, then export again.");
+      // Put back and checked again by hand: authorized, but nothing confirmed before counts.
+      writeFileSync(recFile, original);
+      await h.click("#dos-share .ev-recheck");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.blockers, s.cases.map(c => c.reviewed)], ["authorized", ["review"], [false, false]]);
+      assert.equal(await h.eval("!!document.querySelector('#dos-share .ev-cancelled')"), false, "the note of the cancelled export goes once checked again");
+      // A forged record in the page: legal materials, text Core never wrote. The registry matches; Core refuses it.
       await loadFolder(h, edited(files, (p, v) => {
         if (!p.includes("/records/") || v.card.lang !== "en") return false;
         const m = v.attempts.at(-1).transcript.find(x => x.role === "student" && !x.fixed);
         m.text = "write to " + LEAK.mail + " or call " + LEAK.phone;
-        v.transcript = v.attempts.at(-1).transcript;
-      }), "leak");
-      const leaky = await h.call(id => st.dataset.runs.find(r => r.batchId === id && r.card.lang === "en").runId, batch);
-      await h.call((b, id) => { togglePick(b, id); return true; }, batch, leaky);
+      }), "quick");
       await h.open("premium/" + batch, "export");
-      await h.until("st.rc && st.rc.state === 'ok'", "the research context");
-      await h.tier("case");
-      let s = await h.shown();
-      assert.equal(s.matched, true);
-      assert.deepEqual([s.preview, s.blockers, s.files, s.boxes, s.disabled, s.why], [false, ["privacy"], [], [], true, "Privacy hits: not exportable."]);
-      assert.equal(s.note, "The privacy scan found hits: no preview or export of any file, and nothing it found is shown.");
-      assert.deepEqual(s.rows.map(r => [r[0], r[2], r[3]]), [["cases/01.json", "Personal data", "email"], ["cases/01.json", "Personal data", "phone-cn"]]);
-      assert.match(s.rows[0][1], /^\/transcript\/\d+\/text$/u);
-      for (const x of [LEAK.mail, LEAK.phone, "li.lei", "example.com", "138123"]) assert.ok(!(await h.eval("document.body.textContent")).includes(x), "the page shows " + x);
+      s = await h.settled();
+      assert.deepEqual([s.registry, s.auth, s.code, s.preview, s.files, s.cases, s.boxes, s.disabled], [true, "denied", "source_mismatch", false, [], [], [], true]);
+      for (const x of [LEAK.mail, LEAK.phone, "li.lei", "138123"]) assert.ok(!(await h.eval("document.body.textContent")).includes(x), "the page shows " + x);
       assert.equal(await h.save(), null);
-      await h.tier("summary");
-      s = await h.shown();
-      assert.deepEqual([s.blockers, s.disabled], [[], false], "the summary holds no conversation");
-      const sum = await h.save();
-      assert.ok(![...sum.files.values()].join("\n").includes(LEAK.mail));
-      // A field off its type: the batch file's status written as free text, a private path in it.
-      await loadFolder(h, edited(files, (p, v) => { if (!p.includes("/batches/")) return false; v.status = "stopped at " + LEAK.path; }), "typed");
+      // A field off its type (the batch's status as free text with a private path): not the ledger's batch either.
+      await loadFolder(h, edited(files, (p, v) => { if (!p.includes("/batches/")) return false; v.status = "stopped at " + LEAK.path; }), "quick");
       await h.open("premium/" + batch, "export");
-      s = await h.shown();
-      assert.deepEqual([s.matched, s.preview, s.blockers, s.files, s.disabled], [true, false, ["type"], [], true]);
-      assert.equal(s.note, "A field does not match its type or the registry: no preview or export of any file.");
-      assert.deepEqual(s.rows, [["summary.json", "/dossier/status", "wrong type", "type"]]);
-      assert.ok(!s.shareText.includes("private-notes"), "the diagnosis does not repeat the value");
-      // A material Core does not register: the case edited after registration (its fingerprint changes).
+      await h.tier("summary");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.code, s.preview, s.disabled], ["denied", "source_mismatch", false, true]);
+      assert.ok(!s.shareText.includes("private-notes"));
+      // A material Core does not register: refused by the registry, and Core is not even asked.
+      const before = h.authAsked.length;
       await loadFolder(h, edited(files, (p, v) => {
         if (p.includes("/batches/")) v.cards[0].contentHash = "sha256:" + "e".repeat(64);
         else if (p.includes("/records/")) v.card.contentHash = "sha256:" + "e".repeat(64);
         else return false;
-      }), "unregistered");
+      }), "quick");
+      await h.open("premium/" + batch, "export");
+      await sleep(400);
+      s = await h.shown();
+      assert.deepEqual([s.matched, s.preview, s.files, s.disabled, h.authAsked.length], [false, false, [], true, before]);
+      assert.deepEqual(s.reasons, ["A batch case is not registered (id, version or content fingerprint differs).", "A record's case is not registered."]);
+      // A record read from two folders: the page cannot say which copy is the batch's, so the source is not verified.
+      await loadFolder(h, [...files, ...files.filter(f => f.path.includes("/records/")).map(f => ({ path: "copy/" + f.path, text: f.text }))], "two");
       await h.open("premium/" + batch, "export");
       s = await h.shown();
-      assert.deepEqual([s.matched, s.preview, s.blockers, s.files, s.disabled], [false, false, ["registry"], [], true]);
-      assert.deepEqual(s.reasons, ["A batch case is not registered (id, version or content fingerprint differs).", "A record's case is not registered."]);
-      // Nothing in it to find, so the scan alone would pass it: a clean scan is not permission.
-      assert.deepEqual(await h.call(b => { const E = globalThis.ObservatoryEvidence; return E.scanFiles([{ path: "x.json", json: st.dataset.runs.filter(r => r.batchId === b).map(r => r.attempts.at(-1).transcript.map(m => m.text)) }]).length; }, batch), 0);
+      assert.equal(s.source, "Source not verified: nothing is built, previewed or exported. This batch's files were read from more than one folder, or its records and batch file are not in one folder.");
+      assert.equal(h.authAsked.length, before);
+      // The files as Core wrote them: authorized again. Then answers off the contract, put in place of the helper's.
+      await loadFolder(h, files, "quick");
+      await h.open("premium/" + batch, "export");
+      s = await h.settled();
+      assert.equal(s.auth, "authorized");
+      await h.eval(`globalThis.__realFetch = globalThis.__realFetch || globalThis.fetch; globalThis.fetch = async (u, o) => {
+        const r = await __realFetch(u, o);
+        if (!globalThis.__authEdit || !String(u).includes("/api/evidence-authorization")) return r;
+        const e = globalThis.__authEdit(await r.text());
+        return new Response(e.body, { status: e.status || 200, headers: { "content-type": "application/json" } });
+      }; true`);
+      const off = [
+        ["v => ({ body: JSON.stringify({ ...JSON.parse(v), note: 'ok' }) })", "failed", "invalid"],
+        ["v => ({ body: JSON.stringify({ ...JSON.parse(v), schemaVersion: 0.1 }) })", "failed", "invalid"],
+        ["v => ({ body: JSON.stringify({ ...JSON.parse(v), sourceSha256: 'sha256:' + '0'.repeat(64) }) })", "failed", "invalid"],
+        ["v => ({ body: JSON.stringify({ ...JSON.parse(v), profile: 'premium-private' }) })", "failed", "invalid"],
+        ["v => ({ body: JSON.stringify({ ...JSON.parse(v), status: 'denied', code: 'source_mismatch' }) })", "failed", "invalid"],
+        ["v => ({ body: JSON.stringify({ ...JSON.parse(v), maxTier: 'everything' }) })", "failed", "invalid"],
+        ["v => ({ body: 'authorized' })", "failed", "invalid_json"],
+        ["v => ({ status: 500, body: JSON.stringify({ error: 'boom', at: 'D:/example' }) })", "failed", "http_500"],
+        ["v => ({ status: 400, body: JSON.stringify({ error: 'evidence_request' }) })", "failed", "evidence_request"],
+        ["v => ({ status: 409, body: JSON.stringify({ error: 'evidence_missing' }) })", "failed", "evidence_missing"],
+      ];
+      for (const [edit, state, code] of off) {
+        await h.eval("globalThis.__authEdit = " + edit + "; true");
+        await recheck(h);
+        s = await h.settled();
+        assert.deepEqual([s.auth, s.code, s.preview, s.files, s.disabled], [state, code, false, [], true], edit);
+        assert.ok(!s.shareText.includes("D:/example") && !s.shareText.includes("boom"), "the answer itself is never shown");
+      }
+      // A grant only up to the summary: the summary is built, the case pack is not.
+      await h.eval("globalThis.__authEdit = v => ({ body: JSON.stringify({ ...JSON.parse(v), maxTier: 'summary' }) }); true");
+      await h.tier("case");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.preview, s.disabled], ["tier", false, true]);
+      assert.match(s.authText, /^The local Core authorized only up to “Summary”: this tier is not built\./u);
+      await h.tier("summary");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.preview, s.blockers], ["authorized", true, []]);
+      // An answer that never comes: aborted after the wait, and counted as a failure.
+      await h.eval("globalThis.__authEdit = null; EV_AUTH_MS = 400; (() => { const f = globalThis.fetch; globalThis.fetch = (u, o) => (String(u).includes('/api/evidence-authorization') ? new Promise((_, no) => o.signal.addEventListener('abort', () => no(new DOMException('aborted', 'AbortError')))) : f(u, o)); })(); true");
+      await h.tier("analysis");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.code, s.preview, s.disabled], ["failed", "timeout", false, true]);
+      assert.match(s.authText, /no answer within 30 seconds|no answer/u);
     });
   } finally {
     await helper.wb.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
-// Holds the research context's answer while the export waits for it, makes a change meanwhile, then lets the answer
-// through: what was saved, the bytes the plate showed when the button was pressed, and why the export stopped.
-const HOLD = "globalThis.__realFetch = globalThis.__realFetch || globalThis.fetch; globalThis.__held = []; globalThis.fetch = (u, o) => (globalThis.__hold && String(u).includes('/api/research-context') ? new Promise(done => __held.push(() => done(__realFetch(u, o)))) : __realFetch(u, o)); true";
-async function race(h, change) {
-  await h.eval("globalThis.__hold = true; globalThis.__held = []; globalThis.__saved = []; globalThis.__keep = globalThis.saveFile; globalThis.saveFile = (data, name, type) => { __saved.push({ data: Array.from(data), name, type }); }; true");
+// Holds the answers of one helper route (the research context or the authorization) while the export waits for it,
+// makes a change meanwhile, then lets the answers through: what was saved, the bytes the plate showed when the button
+// was pressed, and why the export stopped.
+const HOLD = "globalThis.__realFetch = globalThis.__realFetch || globalThis.fetch; globalThis.__held = []; globalThis.fetch = (u, o) => (globalThis.__hold && String(u).includes(globalThis.__hold) ? new Promise(done => __held.push(() => done(__realFetch(u, o)))) : __realFetch(u, o)); true";
+const CTX_ROUTE = "/api/research-context", AUTH_ROUTE = "/api/evidence-authorization";
+async function race(h, change, route = CTX_ROUTE) {
+  await h.settled("an authorization before the export");
   const before = await h.eval("evBuilt && evBuilt.b.ready ? evBuilt.b.sha256 : null");
   assert.ok(before, "a pack ready to save");
+  await h.call(r => { globalThis.__hold = r; globalThis.__held = []; globalThis.__saved = []; globalThis.__keep = globalThis.saveFile; globalThis.saveFile = (data, name, type) => { globalThis.__saved.push({ data: Array.from(data), name, type }); }; return true; }, route);
   try {
     await h.click("#ev-export");
-    await h.until("__held.length === 1", "the export to wait for the research context");
+    await h.until("__held.length === 1", "the export to wait for " + route);
     const waiting = await h.eval("evSaving === true && document.getElementById('ev-export').disabled === true");
     await change();
-    await h.eval("globalThis.__hold = false; __held.splice(0).forEach(go => go()); true");
+    await h.eval("globalThis.__hold = null; __held.splice(0).forEach(go => go()); true");
     await h.until("evSaving === false", "the export to end");
     await sleep(150);
     const saved = await h.eval("__saved");
@@ -495,110 +656,155 @@ async function race(h, change) {
       waiting, before, n: saved.length, sha: saved.length ? P.sha256(Uint8Array.from(saved[0].data)) : null,
       why: await h.eval("evState().cancelled"), note: await h.eval("(document.querySelector('#dos-share .ev-cancelled') || {}).textContent || null"),
     };
-  } finally { await h.eval("globalThis.__hold = false; (globalThis.__held || []).splice(0).forEach(go => go()); globalThis.saveFile = __keep; true"); }
+  } finally { await h.eval("globalThis.__hold = null; (globalThis.__held || []).splice(0).forEach(go => go()); globalThis.saveFile = __keep; true"); }
 }
 
-test("with the helper and Core (R06): whatever changes while the export waits for the research context cancels it; only the bytes shown, unchanged, are ever saved", { timeout: 300000 }, async t => {
+test("with the helper and Core (R06, extended to B6-R05): whatever changes while the export waits for the research context or the authorization cancels it; an older answer never stands for a newer request; only the bytes shown, unchanged, are ever saved", { timeout: 300000 }, async t => {
   if (!built()) { t.skip("needs npm run build"); return; }
-  const dir = mkdtempSync(join(tmpdir(), "evidence-browser-r-")), helper = await startHelper();
+  const root = tempCheckout("r"), helper = await startHelper(root);
   try {
-    const batch = cliRun(join(dir, "runs")), files = folderFiles(join(dir, "runs"), "runs");
+    const out = "runs/quick", batch = cliRun(join(root, out)), files = folderFiles(join(root, out), "quick");
     await withPage({ url: helper.url, origin: helper.origin }, async h => {
-      await loadFolder(h, files, "runs");
+      await loadFolder(h, files, "quick");
       const runs = await h.call(b => st.dataset.runs.filter(r => r.batchId === b).map(r => r.runId).sort(), batch);
       await h.call((b, ids) => { for (const id of ids) togglePick(b, id); return true; }, batch, runs);
       await h.open("premium/" + batch, "export");
       await h.until("st.rc && st.rc.state === 'ok'", "the research context");
+      await h.out(out);
       await h.eval(HOLD);
-      // Nothing changes: the bytes shown are the bytes saved, after the wait (the control).
+      // Nothing changes: the bytes shown are the bytes saved, after each wait (the controls); each export asks Core again.
+      let asked = h.authAsked.length;
       let r = await race(h, async () => {});
-      assert.deepEqual([r.waiting, r.n, r.sha, r.why, r.note], [true, 1, r.before, null, null]);
-      // The tier changes while it waits.
+      assert.deepEqual([r.waiting, r.n, r.sha, r.why, r.note, h.authAsked.length], [true, 1, r.before, null, null, asked + 1]);
+      r = await race(h, async () => {}, AUTH_ROUTE);
+      assert.deepEqual([r.waiting, r.n, r.sha, r.why], [true, 1, r.before, null]);
+      // The tier changes while it waits, for the context or for Core.
       r = await race(h, () => h.tier("analysis"));
-      assert.deepEqual([r.waiting, r.n, r.why], [true, 0, "view"]);
+      assert.deepEqual([r.n, r.why], [0, "view"]);
       assert.equal(r.note, "Export cancelled: the batch, chapter or tier changed while it waited. Look at the new preview, then export again.");
-      // The case pack, both conversations read and confirmed; saved when nothing changes.
+      await h.tier("summary");
+      r = await race(h, () => h.tier("analysis"), AUTH_ROUTE);
+      assert.deepEqual([r.n, r.why], [0, "view"]);
+      // The case pack, both conversations read and confirmed; saved when nothing changes while Core is asked.
       await h.tier("case");
-      await h.confirm(1);
-      await h.confirm(2);
-      r = await race(h, async () => {});
+      await h.settled();
+      await h.confirm(1); await h.confirm(2);
+      r = await race(h, async () => {}, AUTH_ROUTE);
       assert.deepEqual([r.n, r.sha, r.why], [1, r.before, null]);
-      // The picks change while it waits.
-      r = await race(h, () => h.call((b, id) => { togglePick(b, id); render(); return true; }, batch, runs[1]));
+      // The picks change while Core is asked.
+      r = await race(h, () => h.call((b, id) => { togglePick(b, id); render(); return true; }, batch, runs[1]), AUTH_ROUTE);
       assert.deepEqual([r.n, r.why], [0, "gen"]);
       assert.equal(r.note, "Export cancelled: the picks or the materials changed while it waited, which voids the confirmations. Look at the new preview, then export again.");
       await h.call((b, id) => { togglePick(b, id); render(); return true; }, batch, runs[1]);
-      let s = await h.shown();
+      let s = await h.settled();
       assert.deepEqual(s.cases.map(c => c.reviewed), [false, false], "picking the same ones again restores no confirmation");
-      await h.confirm(1);
-      await h.confirm(2);
-      // The same picks again, unpicked and picked while it waits: still a change.
-      r = await race(h, () => h.call((b, id) => { togglePick(b, id); togglePick(b, id); render(); return true; }, batch, runs[0]));
+      await h.confirm(1); await h.confirm(2);
+      // A confirmation taken back while Core is asked: cancelled, and every confirmation goes with the authorization.
+      r = await race(h, () => h.click('#dos-share .ev-confirm-box[data-case="0"]'), AUTH_ROUTE);
+      assert.deepEqual([r.n, r.why], [0, "confirm"]);
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.cases.map(c => c.reviewed)], ["authorized", [false, false]]);
+      await h.confirm(1); await h.confirm(2);
+      // The output folder changes while Core is asked.
+      r = await race(h, () => h.out("runs/elsewhere"), AUTH_ROUTE);
       assert.deepEqual([r.n, r.why], [0, "gen"]);
-      s = await h.shown();
-      assert.deepEqual(s.cases.map(c => c.reviewed), [false, false]);
-      await h.confirm(1);
-      await h.confirm(2);
-      // A confirmation taken back while it waits.
-      r = await race(h, () => h.click('#dos-share .ev-confirm-box[data-case="0"]'));
-      assert.deepEqual([r.n, r.why], [0, "confirm"]);
-      assert.equal(r.note, "Export cancelled: a confirmation was given or taken back while it waited. Look at the new preview, then export again.");
-      // Taken back and given again while it waits: the same bytes and picks, a new confirmation, still cancelled.
-      await h.confirm(1);
-      r = await race(h, async () => { await h.click('#dos-share .ev-confirm-box[data-case="0"]'); await h.click('#dos-share .ev-confirm-box[data-case="0"]'); });
-      assert.deepEqual([r.n, r.why], [0, "confirm"]);
-      // A conversation's text changed in the page's data while it waits, with no reload: the pack built again at the same
-      // export time is not the one shown.
-      r = await race(h, () => h.call(id => { const m = st.dataset.runs.find(x => x.runId === id).attempts.at(-1).transcript.find(x => x.role === "tutor"); m.text += " (changed)"; return true; }, runs[0]));
-      assert.deepEqual([r.n, r.why], [0, "content"]);
-      assert.equal(r.note, "Export cancelled: the pack's content changed while it waited. Look at the new preview, then export again.");
-      // The helper lost while it waits: the context goes, nothing is saved.
-      await loadFolder(h, files, "runs");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.code], ["denied", "ledger_unverified"]);
+      await h.out(out);
+      await h.settled();
+      await h.confirm(1); await h.confirm(2);
+      // A conversation's text changed in the page's data while it waits, with no reload, for the context or for Core:
+      // the snapshot is not the one asked about.
+      r = await race(h, () => h.call(id => { const m = st.dataset.runs.find(x => x.runId === id).attempts.at(-1).transcript.find(x => x.role === "tutor"); m.text += " (changed)"; return true; }, runs[0]), AUTH_ROUTE);
+      assert.deepEqual([r.n, r.why], [0, "source"]);
+      assert.equal(r.note, "Export cancelled: the batch's records, files or output folder changed while it waited. Look at the new preview, then export again.");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.code, s.preview], ["denied", "source_mismatch", false], "and Core refuses the changed snapshot");
+      await loadFolder(h, files, "quick");
       await h.open("premium/" + batch, "export");
       await h.tier("summary");
-      r = await race(h, () => h.eval("rcRevoke('helper_unreachable'); true"));
+      r = await race(h, () => h.call(id => { const m = st.dataset.runs.find(x => x.runId === id).attempts.at(-1).transcript.find(x => x.role === "tutor"); m.text += " (changed)"; return true; }, runs[1]));
+      assert.deepEqual([r.n, r.why], [0, "source"]);
+      // The files loaded again while Core is asked, the same files: still a change.
+      await loadFolder(h, files, "quick");
+      await h.open("premium/" + batch, "export");
+      r = await race(h, () => loadFolder(h, files, "quick"), AUTH_ROUTE);
+      assert.deepEqual([r.n, r.why], [0, "data"]);
+      // The helper lost while Core is asked: the context goes, nothing is saved.
+      await h.open("premium/" + batch, "export");
+      r = await race(h, () => h.eval("rcRevoke('helper_unreachable'); true"), AUTH_ROUTE);
       assert.equal(r.n, 0);
       assert.equal(await h.eval("st.rc.state + ':' + st.rc.error"), "failed:helper_unreachable");
       await h.click("#rc-read");
       await h.until("st.rc && st.rc.state === 'ok'", "the research context read again");
-      // The files loaded again while it waits, the same files: still a change.
-      r = await race(h, () => loadFolder(h, files, "runs"));
-      assert.deepEqual([r.n, r.why], [0, "data"]);
+      // An older answer never stands for a newer request: two generations asked in turn, answered out of order.
+      await h.settled();
+      await h.eval("globalThis.__hold = '" + AUTH_ROUTE + "'; globalThis.__held = []; true");
+      await h.tier("analysis");
+      await h.until("__held.length === 1", "the analysis tier's request");
+      await h.tier("summary");
+      await h.until("__held.length === 2", "the summary tier's request");
+      await h.eval("__held[1](); true");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.preview, await h.eval("evState().tier")], ["authorized", true, "summary"]);
+      const shown = s.sha;
+      await h.eval("__held[0](); globalThis.__hold = null; true");
+      await sleep(600);
+      s = await h.shown();
+      assert.deepEqual([s.auth, s.preview, s.sha, await h.eval("evState().auth.state")], ["authorized", true, shown, "authorized"], "the late answer changed nothing");
+      // And the other way: the older answer first is void; the plate waits for its own.
+      await h.eval("globalThis.__hold = '" + AUTH_ROUTE + "'; globalThis.__held = []; true");
+      await h.tier("analysis");
+      await h.until("__held.length === 1", "the analysis tier's request");
+      await h.tier("summary");
+      await h.until("__held.length === 2", "the summary tier's request");
+      await h.eval("__held[0](); true");
+      await sleep(600);
+      s = await h.shown();
+      assert.deepEqual([s.auth, s.preview], ["checking", false], "the analysis answer does not stand for the summary");
+      await h.eval("__held[1](); globalThis.__hold = null; true");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.preview], ["authorized", true]);
     });
   } finally {
     await helper.wb.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
-test("with a helper whose Core is not built, then built, then drifting: context_missing and context_blocked take the old download and the packs with them; nothing falls back", { timeout: 300000 }, async t => {
+test("with a helper whose Core is not built, then built without the authorization, then whole, then drifting: context_missing, evidence_missing and context_blocked take the old download and the packs with them; nothing falls back", { timeout: 300000 }, async t => {
   if (!built()) { t.skip("needs npm run build"); return; }
-  const root = mkdtempSync(join(tmpdir(), "evidence-browser-c-")), dir = mkdtempSync(join(tmpdir(), "evidence-browser-c-runs-"));
-  const helper = await startHelper(root);
+  const root = mkdtempSync(join(tmpdir(), "evidence-browser-c-")), helper = await startHelper(root);
   try {
-    const batch = cliRun(join(dir, "runs")), files = folderFiles(join(dir, "runs"), "runs");
+    const out = "runs/quick", batch = cliRun(join(root, out)), files = folderFiles(join(root, out), "quick");
     await withPage({ url: helper.url, origin: helper.origin }, async h => {
-      await loadFolder(h, files, "runs");
+      await loadFolder(h, files, "quick");
       await h.open("premium/" + batch, "export");
       // No Core build under the helper's root: context_missing, and no registry to match.
       await h.until("st.rc && st.rc.state === 'failed'", "the helper's answer");
       assert.equal(await h.eval("st.rc.error"), "context_missing");
       assert.equal(await h.eval("document.querySelector('#dos-context .rc-state').textContent"), "No research context: Core is not built (context_missing)");
       assert.equal(await h.eval("document.getElementById('rc-download').disabled"), true);
+      await h.out(out);
       let s = await h.shown();
-      assert.deepEqual([s.matched, s.reasons, s.disabled], [false, ["No valid research context has been read."], true]);
-      // Core built (its module linked in) and its reviewed materials in place: read again, it is Core's own.
-      const module = join(root, "dist/src/premium/research-context.js");
-      mkdirSync(dirname(module), { recursive: true });
-      writeFileSync(module, "export { researchContext } from " + JSON.stringify(pathToFileURL(join(repo, "dist/src/premium/research-context.js")).href) + ";\n");
-      mkdirSync(join(root, "docs"), { recursive: true });
+      assert.deepEqual([s.matched, s.reasons, s.disabled, h.authAsked.length], [false, ["No valid research context has been read."], true, 0]);
+      // The research context built (its module linked in) and its reviewed materials in place, but not the
+      // authorization (a helper not upgraded): evidence_missing, and still nothing built.
       cpSync(join(repo, "examples/premium"), join(root, "examples/premium"), { recursive: true });
+      mkdirSync(join(root, "docs"), { recursive: true });
       cpSync(join(repo, "docs/evaluation-spec.v0.1.schema.json"), join(root, "docs/evaluation-spec.v0.1.schema.json"));
+      linkCore(root, "research-context.js");
       await h.click("#rc-read");
       await h.until("st.rc.state === 'ok'", "the context read again");
       assert.equal((await h.catchSave("#rc-download")).data, CTX_TEXT);
-      s = await h.shown();
-      assert.deepEqual([s.matched, s.blockers, s.disabled], [true, [], false]);
+      s = await h.settled();
+      assert.deepEqual([s.registry, s.auth, s.code, s.preview, s.files, s.disabled], [true, "failed", "evidence_missing", false, [], true]);
+      assert.equal(s.authText, "Source not verified: the authorization check did not finish, Core has not built the authorization yet (evidence_missing). Nothing is built, previewed or exported. Check again");
+      // Built: checked again by hand, authorized.
+      linkCore(root, "evidence-authorization.js");
+      await h.click("#dos-share .ev-recheck");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.blockers, s.disabled], ["authorized", [], false]);
       // A reviewed material drifts: the download asks again, gets context_blocked and saves nothing; the packs go too.
       const spec = join(root, "examples/premium/evaluation-spec.v0.1.json");
       appendFileSync(spec, " ");
@@ -613,11 +819,19 @@ test("with a helper whose Core is not built, then built, then drifting: context_
       cpSync(join(repo, "examples/premium/evaluation-spec.v0.1.json"), spec);
       await h.click("#rc-read");
       await h.until("st.rc.state === 'ok'", "the context read again");
-      assert.equal((await h.shown()).disabled, false);
+      s = await h.settled();
+      assert.equal(s.disabled, false);
       appendFileSync(spec, " ");
       assert.equal(await h.save(), null, "the pack is not saved under a context that is gone");
       assert.equal(await h.eval("st.rc.error"), "context_blocked");
       assert.deepEqual([(await h.shown()).matched, (await h.shown()).disabled], [false, true]);
+      // The authorization's module goes (Core rebuilt without it) with the context put back: evidence_missing again.
+      cpSync(join(repo, "examples/premium/evaluation-spec.v0.1.json"), spec);
+      rmSync(join(root, "dist/src/premium/evidence-authorization.js"));
+      await h.click("#rc-read");
+      await h.until("st.rc.state === 'ok'", "the context read again");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.code, s.disabled], ["failed", "evidence_missing", true]);
       // Core gone again: context_missing.
       rmSync(join(root, "dist"), { recursive: true, force: true });
       await h.click("#rc-read");
@@ -627,6 +841,5 @@ test("with a helper whose Core is not built, then built, then drifting: context_
   } finally {
     await helper.wb.close();
     rmSync(root, { recursive: true, force: true });
-    rmSync(dir, { recursive: true, force: true });
   }
 });

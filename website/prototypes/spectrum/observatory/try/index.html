@@ -2112,6 +2112,22 @@ table.ev-hits th, table.ev-hits td { overflow-wrap: anywhere; }
 .ev-source.ev-no strong { color: var(--crit-ink); }
 .ev-source.ev-no strong::before { content: "◆ "; font-size: 10px; color: var(--crit); }
 .ev-reasons { margin: 4px 0 6px; padding-left: 18px; }
+/* B6-R05: the registry line and the local Core's authorization beneath it; the output folder the authorization is asked for. */
+.ev-source .ev-reg strong, .ev-source.ev-no .ev-reg strong { color: var(--ink); }
+.ev-source .ev-reg strong::before, .ev-source.ev-no .ev-reg strong::before { content: "◇ "; font-size: 10px; color: var(--ink-3); }
+.ev-source .ev-auth { margin-top: 3px; color: var(--ink-2); }
+.ev-source .ev-auth-checking strong { font-weight: 500; color: var(--ink-2); }
+.ev-source .ev-auth-checking strong::before { content: "○ "; font-size: 10px; color: var(--ink-3); }
+.ev-out { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 12px; max-width: 90ch; }
+.ev-out-label { color: var(--ink-2); }
+.ev-out input[type="text"] { flex: 1 1 16em; min-width: 0; max-width: 32em; font: inherit; font-size: 13px; color: var(--ink); background: var(--sheet);
+  border: 1px solid var(--rule-strong); border-radius: 5px; padding: 4px 8px; }
+.ev-out input.mono { font-family: var(--mono); font-size: 12.5px; }
+.ev-out input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.ev-out input::placeholder { color: var(--ink-3); }
+.ev-out input[aria-invalid="true"] { border-color: var(--crit); }
+.ev-out #ev-out-hint, .ev-out-planned { flex-basis: 100%; }
+.ev-out-bad { color: var(--crit-ink); }
 .ev-reasons li { margin: 1px 0; }
 .ev-unpick { padding: 2px 8px; font-size: 13px; white-space: nowrap; }
 table.ev-cases td:not(:first-child), table.ev-cases th:not(:first-child) { white-space: nowrap; }

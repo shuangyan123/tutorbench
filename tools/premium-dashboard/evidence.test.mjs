@@ -1,10 +1,12 @@
-// Tests for the evidence packs to share and the research context (evidence.js, OBS-002 B6-B on Codex's B6-A): the
-// research context checked against the bundled schema, the materials matched against its registry, every field typed, the privacy
+// Tests for the evidence packs to share, the research context and the batch authorization (evidence.js, OBS-002 B6-B on
+// Codex's B6-A and B6-R05): the research context checked against the bundled schema, the materials matched against its
+// registry, the snapshot's fingerprint and the authorization answer read strictly, every field typed, the privacy
 // scan, and what each tier holds and refuses, with counter-examples for each guard. The research context is Codex's
 // committed synthetic example; the batch, records and facts are made by hand to match it; the keys, paths, addresses
 // and numbers below are made up to look like leaks. None of them is real.
 /* global structuredClone */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -74,7 +76,7 @@ function facts(edit) {
     dossier: { status: "complete", stopped: false, eligibility: { value: "unknown", rule: "protocol" } },
     judges: { counted: "synthetic-panel-v1", inBatch: ["synthetic-panel-v1"] },
     denominator: { records: 2, scored: 2, good: 1, flawed: 0, fail: 1, needsReview: 0, scoringIncomplete: 0, error: 0, studentInvalid: 0, otherVersion: 0, superseded: 0, calibration: 0, planned: 4 },
-    machine: null, review: { state: "not", status: null }, judgeErrors: 0,
+    judgeErrors: 0,
     reach: { subjects: 1, cases: 1, languages: ["en", "zh-CN"], repeats: 1 },
     conclusion: { read: "subjects", subjects: [{ subject: SUBJECT, scored: 2, good: 1, flawed: 0, fail: 1, needsReview: 0, passRate: 0.5, passRange: { lo: 0.0945, hi: 0.9055 } }] },
     findings: { reasons: [{ reason: "dead_hints", runs: 1 }], splitPanels: 0 },
@@ -86,19 +88,20 @@ function facts(edit) {
     reliability: {
       agreement: { runs: 2, judges: ["j1", "j2"], pairs: [{ a: "j1", b: "j2", runs: 2, items: { verdict: KAPPA, correct: KAPPA, readsState: KAPPA, helpFit: KAPPA, noLeak: KAPPA,
         responds: KAPPA, helpLevel: { n: 4, agree: 3, observed: 0.75, rho: 0.6325 } } }] },
-      split: { runsWith: 0, total: 0 }, judgeErrors: 0, calibration: { state: "unset", related: 0 }, probeSet: false, review: { state: "not", status: null }, gates: [],
-      coverage: { records: 2, planned: 4, scored: 2, unscorable: 0, superseded: 0 }, notRun: ["content-review", "gate", "calibration-link", "probe-set"],
+      split: { runsWith: 0, total: 0 }, judgeErrors: 0,
+      coverage: { records: 2, planned: 4, scored: 2, unscorable: 0, superseded: 0 }, notRun: [],
     },
     cases: [0, 1].map(i => ({ runId: runId("a", i), case: CASE, language: i ? "zh-CN" : "en", subject: SUBJECT,
-      transcript: [{ role: "student", text: "Which tile comes next: red, blue, red, …?" }, { role: "tutor", text: "Look at the pattern: what repeats?" }, { role: "student", text: "Blue!" }],
-      attribution: { execution: "unverified", basis: "no-receipt", readAt: null } })),
+      transcript: [{ role: "student", text: "Which tile comes next: red, blue, red, …?" }, { role: "tutor", text: "Look at the pattern: what repeats?" }, { role: "student", text: "Blue!" }] })),
     casesMissing: 0,
   });
   if (edit) edit(F);
   return F;
 }
 const C = ctxOf(CTX);
-const packOf = (F, tier, reviewed = [], ctx = C) => E.pack(F, tier, ctx, reviewed);
+// The authorization the page keeps after reading a granted answer for F's snapshot (app/20-evidence.js, evAuthorize).
+const authOf = (F, over) => ({ status: "authorized", maxTier: "case", sourceSha256: E.snapshotSha(F.source), profile: PROFILE.materials.profile, visibility: PROFILE.visibility, ...over });
+const packOf = (F, tier, reviewed = [], ctx = C, auth = authOf(F)) => E.pack(F, tier, ctx, reviewed, auth);
 const shas = b => b.files.filter(f => f.role === "case").map(f => f.sha256);
 // Everything a result says, for checking that a diagnosis never repeats what it found.
 const said = b => JSON.stringify({ ...b, zip: null, files: b.files.map(f => ({ ...f })) });
@@ -208,6 +211,109 @@ test("a clean privacy scan is not permission (R01): an unregistered batch with n
   assert.deepEqual([b.preview, b.blockers, b.failures], [false, ["registry"], ["context"]]);
 });
 
+// ---------- the batch authorization (B6-R05) ----------
+test("snapshot fingerprint (B6-R05): the contract's formula, records in runId order by code unit, keys in the order read", () => {
+  const src = source();
+  const want = "sha256:" + createHash("sha256").update(JSON.stringify([src.batch, [...src.records].sort((a, b) => (a.runId < b.runId ? -1 : a.runId > b.runId ? 1 : 0))]), "utf8").digest("hex");
+  assert.equal(E.snapshotSha(src), want);
+  assert.equal(E.snapshotSha({ batch: src.batch, records: [...src.records].reverse() }), want, "the order records were read in does not count");
+  // Code-unit order: "B" sorts before "a", which localeCompare would not do.
+  const two = structuredClone(src);
+  two.records[0].runId = "a-run"; two.records[1].runId = "B-run";
+  const ordered = JSON.stringify([two.batch, [two.records[1], two.records[0]]]);
+  assert.equal(E.snapshotSha(two), "sha256:" + createHash("sha256").update(ordered, "utf8").digest("hex"));
+  // Key order is part of the bytes: the same object with its keys reordered is another snapshot, as Core says.
+  const moved = structuredClone(src);
+  moved.batch = Object.fromEntries(Object.entries(moved.batch).reverse());
+  assert.notEqual(E.snapshotSha(moved), want);
+  // One character of one record changes it; nothing is projected or left out.
+  const edited = structuredClone(src);
+  edited.records[1].tutor.label += ".";
+  assert.notEqual(E.snapshotSha(edited), want);
+  for (const bad of [null, {}, { batch: src.batch }, { batch: [], records: [] }]) assert.throws(() => E.snapshotSha(bad), /no snapshot/u);
+});
+
+test("output root and request (B6-R05): only a checkout-relative path under runs/ of Core ids, and only out, batchId and the fingerprint are sent", () => {
+  for (const ok of ["runs/quick", "runs/premium", "runs/a/b-c_d.e", "runs/" + "x".repeat(120)]) assert.equal(E.outOk(ok), true, ok);
+  for (const bad of ["", "runs", "runs/", "/runs/quick", "runs//quick", "runs/../secret", "runs/.hidden", "runs/quick.", "runs/con", "runs/LPT1.txt", "runs/a b",
+    "runs\\quick", "D:\\example\\runs", "C:/runs/quick", "~/runs/quick", "runs/" + "x".repeat(121), "runs/" + "a/".repeat(500) + "a", "file:///runs/quick", null, 5, ["runs/quick"]]) {
+    assert.equal(E.outOk(bad), false, String(bad).slice(0, 40));
+  }
+  const src = source(), body = E.authRequest("runs/quick", src);
+  assert.deepEqual(Object.keys(body), ["out", "batchId", "sourceSha256"]);
+  assert.deepEqual(body, { out: "runs/quick", batchId: FREE.batch, sourceSha256: E.snapshotSha(src) });
+  assert.equal(E.authRequest("runs/../x", src), null);
+  assert.equal(E.authRequest("runs/quick", { batch: { ...src.batch, batchId: 7 }, records: src.records }), null);
+  // Nothing of the snapshot's content travels: no purpose, label, prompt, tier, path or text.
+  assert.deepEqual(echoes(body, [FREE.purpose, FREE.label, FREE.prompt, "case", "summary", "Which tile"]), []);
+});
+
+test("authorization answers (B6-R05): read strictly against the request and the registry; anything off is invalid, never a grant or a refusal", () => {
+  const src = source(), req = E.authRequest("runs/quick", src), reg = E.matchRegistry(src, CTX).reg;
+  const granted = { schema: "tutorbench.evidence-authorization", schemaVersion: "0.1", status: "authorized", code: "verified", maxTier: "case", profile: "synthetic-tiles",
+    visibility: "synthetic", sourceSha256: req.sourceSha256 };
+  const denied = code => ({ schema: "tutorbench.evidence-authorization", schemaVersion: "0.1", status: "denied", code, maxTier: null, profile: null, visibility: null, sourceSha256: null });
+  assert.deepEqual(E.validateAuthorization(granted, req, reg), { ok: true, status: "authorized", code: "verified", maxTier: "case" });
+  for (const tier of E.TIERS) assert.equal(E.validateAuthorization({ ...granted, maxTier: tier }, req, reg).maxTier, tier);
+  for (const code of E.AUTH.denied) assert.deepEqual(E.validateAuthorization(denied(code), req, reg), { ok: true, status: "denied", code, maxTier: null });
+  const rule = (v, r = req, g = reg) => E.validateAuthorization(v, r, g).rule || "ok";
+  const cases = [
+    [{ ...granted, extra: 1 }, "keys"], [Object.fromEntries(Object.entries(granted).filter(([k]) => k !== "code")), "keys"], [{ ...granted, schemaVersion: 0.1 }, "schema-version"],
+    [{ ...granted, schema: "tutorbench.evidence-authorization-x" }, "schema-version"], [{ ...granted, status: "granted" }, "status"], [{ ...granted, status: "Authorized" }, "status"],
+    [{ ...granted, code: "ok" }, "code"], [{ ...granted, maxTier: "all" }, "tier"], [{ ...granted, maxTier: ["case"] }, "tier"], [{ ...granted, maxTier: null }, "tier"],
+    [{ ...granted, profile: "premium-private" }, "registry"], [{ ...granted, visibility: "public" }, "registry"],
+    [{ ...granted, sourceSha256: "sha256:" + "0".repeat(64) }, "fingerprint"], [{ ...granted, sourceSha256: req.sourceSha256.toUpperCase() }, "fingerprint"],
+    [{ ...granted, sourceSha256: req.sourceSha256.slice(7) }, "fingerprint"], [{ ...granted, sourceSha256: null }, "fingerprint"],
+    [denied("source_mismatch_x"), "code"], [denied("verified"), "code"], [{ ...denied("ledger_unverified"), maxTier: "summary" }, "denied-fields"],
+    [{ ...denied("record_unverified"), sourceSha256: req.sourceSha256 }, "denied-fields"], [{ ...denied("material_unverified"), profile: "" }, "denied-fields"],
+    [null, "not-an-object"], [[], "not-an-object"], ["authorized", "not-an-object"], [{ error: "evidence_missing" }, "keys"],
+  ];
+  for (const [v, want] of cases) assert.equal(rule(v), want, JSON.stringify(v).slice(0, 80));
+  // An answer to another request (another snapshot) is not this one's; a grant with no registry match is not one either.
+  const other = E.authRequest("runs/quick", { batch: src.batch, records: [src.records[0]] });
+  assert.equal(rule(granted, other), "fingerprint");
+  assert.equal(rule(granted, req, null), "registry");
+  assert.equal(rule(granted, null), "fingerprint");
+});
+
+test("no authorization, no pack (B6-R05): nothing is built from the facts until a grant holds for this very snapshot, registry and tier", () => {
+  const F = facts(), A = authOf(F);
+  const refused = (auth, tier = "summary", G = F) => { const b = packOf(G, tier, [], C, auth); return [b.ready, b.preview, b.blockers.join(), b.grant, b.zip, b.files.every(f => f.data === undefined)]; };
+  assert.deepEqual(refused(null), [false, false, "authorization", "none", null, true]);
+  assert.deepEqual(refused({ ...A, status: "denied" }), [false, false, "authorization", "none", null, true]);
+  // A grant for the snapshot before one record changed is not this snapshot's.
+  const G = facts(f => { f.source.records[1].tutor.label = "edited"; });
+  assert.deepEqual(refused(A, "summary", G), [false, false, "authorization", "fingerprint", null, true]);
+  assert.deepEqual(refused({ ...A, profile: "premium-private" }), [false, false, "authorization", "registry", null, true]);
+  assert.deepEqual(refused({ ...A, maxTier: "summary" }, "analysis"), [false, false, "authorization", "tier", null, true]);
+  assert.deepEqual(refused({ ...A, maxTier: "analysis" }, "case"), [false, false, "authorization", "tier", null, true]);
+  assert.equal(packOf(F, "summary", [], C, { ...A, maxTier: "summary" }).ready, true, "a lower tier the grant reaches is built");
+  // The check comes before building: facts that would fail to build still stop at the authorization.
+  const broken = facts(f => { f.conclusion = null; });
+  assert.deepEqual(refused(null, "summary", broken).slice(0, 4), [false, false, "authorization", "none"]);
+  // And the registry before both: an unregistered batch is refused as such, whatever authorization comes with it.
+  const unreg = facts(f => { f.source.batch.tapeHash = "sha256:" + "4".repeat(64); });
+  assert.deepEqual(packOf(unreg, "summary", [], C, authOf(unreg)).blockers, ["registry"]);
+  // What the page shows in place of a pack it may not build holds names and roles only.
+  const nb = E.notBuilt("case", 2, "authorization", { grant: "checking" });
+  assert.deepEqual([nb.ready, nb.preview, nb.blockers, nb.zip, nb.files.map(f => f.path)], [false, false, ["authorization"], null,
+    ["README.txt", "summary.json", "analysis.json", "cells.csv", "cases/01.json", "cases/02.json", "manifest.json", "SHA256SUMS.txt"]]);
+  assert.ok(nb.files.every(f => f.data === undefined));
+});
+
+test("only the snapshot (B6-R05): whatever else the page gathers (reports, reviews, gates, receipts) never reaches a pack", () => {
+  const F = facts(f => {
+    f.machine = "PASS"; f.review = { state: "done", status: "approved by " + FREE.label };
+    f.reliability.gates = [{ kind: "gate", scope: "batch", verdict: "PASS", elsewhere: false }]; f.reliability.calibration = { state: "self", related: 3 };
+    f.cases.forEach(c => { c.attribution = { execution: "receipt-snapshot", basis: "receipt", readAt: "2026-12-19T05:00:00.000Z", invocationId: "inv-" + "c".repeat(32) }; });
+  });
+  const first = packOf(F, "case"), b = packOf(F, "case", shas(first));
+  assert.equal(b.ready, true);
+  const all = [...unzip(b.zip).values()].join("\n");
+  for (const s of ["PASS", "approved", FREE.label, "receipt-snapshot", "invocationId", "inv-cccc", "readAt", "\"calibration\": {", "\"gates\""]) assert.ok(!all.includes(s), "not in the pack: " + s);
+  assert.ok(all.includes("2026-12-19T05:00:00.000Z"), "only the export time, which the page sets");
+});
+
 // ---------- what each tier holds (R02) ----------
 test("tiers nest; the analysis holds the aggregate matrix and reliability but no row per record (R02)", () => {
   const want = {
@@ -227,18 +333,19 @@ test("tiers nest; the analysis holds the aggregate matrix and reliability but no
   const an = JSON.parse(get("analysis.json"));
   assert.deepEqual(Object.keys(an), ["tier", "judgeConfig", "matrix", "reasonsBySubject", "reliability"]);
   assert.ok(!("recordIndex" in an) && !b.files.some(f => /record/u.test(f.path)), "no record index");
-  assert.deepEqual(Object.keys(an.reliability), ["agreement", "split", "judgeErrors", "calibration", "probeSet", "review", "gates", "coverage", "notRun"]);
+  assert.deepEqual(Object.keys(an.reliability), ["agreement", "split", "judgeErrors", "coverage", "notRun", "notIncluded"]);
+  assert.deepEqual(an.reliability.notIncluded, ["machine-check", "content-review", "gate", "calibration", "probe-set"], "said not included, never left out silently");
   assert.deepEqual(get("cells.csv").trim().split("\r\n"), [E.CELL_COLUMNS.join(","), "tiles,tiles-v1,synthetic-tiles,1.0.0,en,1,1,1,0,0,0,0,0,0,0", "tiles,tiles-v1,synthetic-tiles,1.0.0,zh-CN,1,1,0,0,1,0,0,0,0,0"]);
   // The summary keeps the whole denominator and what the protocol says must be kept.
   const sum = JSON.parse(get("summary.json"));
-  assert.deepEqual(sum.preserve, { cannotCheck: false, partialCoverage: true, abstentions: 0, errors: 0, judgeErrors: 0 });
+  assert.deepEqual(sum.preserve, { partialCoverage: true, abstentions: 0, errors: 0, judgeErrors: 0 });
+  // A machine check or a content review is a report outside the authorization (B6-R05): said not included, never a pass.
+  assert.deepEqual(sum.checks, { machine: "not-included", review: "not-included" });
   assert.deepEqual(sum.context, { schema: "tutorbench.research-context", schemaVersion: "0.1", sha256: C.sha256, protocol: "premium.offline-replay", profile: "synthetic-tiles",
     visibility: "synthetic", suite: PROFILE.suite, claimLimits: CTX.claimLimits });
   assert.equal(C.sha256, P.sha256(P.bytesOf(CTX_TEXT)), "the context's SHA-256 is that of its download");
-  const cc = JSON.parse(get("summary.json").replace(/"machine": "none"/u, '"machine": "CANNOT_CHECK"'));
-  assert.equal(cc.checks.machine, "CANNOT_CHECK");
-  const kept = JSON.parse(packOf(facts(f => { f.machine = "CANNOT_CHECK"; f.denominator.needsReview = 1; f.denominator.error = 1; }), "summary").files[1].data);
-  assert.deepEqual([kept.checks.machine, kept.preserve.cannotCheck, kept.preserve.abstentions, kept.preserve.errors], ["CANNOT_CHECK", true, 1, 1]);
+  const kept = JSON.parse(packOf(facts(f => { f.denominator.needsReview = 1; f.denominator.error = 1; }), "summary").files[1].data);
+  assert.deepEqual([kept.preserve.abstentions, kept.preserve.errors], [1, 1]);
 });
 
 test("free text never leaves (R01): no batch id, run id, label, purpose, prompt or system text is in any pack, whatever the files said", () => {
@@ -252,21 +359,25 @@ test("free text never leaves (R01): no batch id, run id, label, purpose, prompt 
   assert.deepEqual(Object.keys(c), ["tier", "selection", "eligibility", "denominator", "attribution", "case", "language", "subject", "transcript"]);
   assert.deepEqual(c.transcript, F.cases[0].transcript);
   assert.ok(c.transcript.every(m => Object.keys(m).join() === "role,text"));
-  assert.deepEqual(c.attribution, { batch: "record-file", ledger: "not-read", execution: "unverified", basis: "no-receipt", readAt: null });
+  assert.deepEqual(c.attribution, { batch: "checked-by-local-core", execution: "not-included" });
   assert.deepEqual(c.denominator, { batchRecords: 2, scored: 2, judgeConfig: "synthetic-panel-v1" });
   // The README speaks only the module's own words and registered values; the claim limits are the context's own.
   const readme = b2.files[0].data;
   assert.ok(readme.includes(CTX.claimLimits.scope) && readme.includes("Fewer records than planned: 2 valid of 2 planned.") === false);
   assert.ok(readme.includes("Fewer records than planned: 2 valid of 4 planned. / 记录少于计划：有效 2 段，计划 4 段。"));
   const m = JSON.parse(b2.files.find(f => f.path === "manifest.json").data);
-  assert.deepEqual([m.schema, m.schemaVersion, m.tier, m.checks.types, m.checks.privacy.hits, m.checks.review], ["tutorbench.observatory-evidence-pack", 2, "case",
+  assert.deepEqual([m.schema, m.schemaVersion, m.tier, m.checks.types, m.checks.privacy.hits, m.checks.review], ["tutorbench.observatory-evidence-pack", 3, "case",
     { version: E.TYPES_VERSION, failures: 0 }, 0, { picked: 2, confirmed: 2, by: "hand", basis: "sha256-of-the-case-file-read" }]);
-  assert.deepEqual(m.source, { registryMatch: true, batchAuthorization: "not-checked", batch: "record-file", ledger: "not-read", folderNames: "not-exported", originalBytes: false, runFiles: false });
-  // R06: a registry match is never called a verified source; the batch's authorization is said not to be checked.
+  assert.deepEqual(m.source, { registryMatch: true, batchAuthorization: "authorized-by-local-core", snapshot: "whole-batch-and-all-records", ledger: "checked-by-local-core",
+    authorizationIncluded: false, folderNames: "not-exported", originalBytes: false, runFiles: false });
+  // B6-R05: the batch's authorization is the local Core's, stated in fixed words; a registry match alone is never called
+  // a verified source, and the authorization answer and the snapshot's fingerprint never go into the pack.
   const S = JSON.parse(b2.files.find(f => f.path === "summary.json").data);
-  assert.deepEqual([S.source.registryMatch, S.source.batchAuthorization], [true, "not-checked"]);
+  assert.deepEqual([S.source.registryMatch, S.source.batchAuthorization, S.source.ledger], [true, "authorized-by-local-core", "checked-by-local-core"]);
   for (const f of b2.files.filter(x => ["readme", "summary", "manifest"].includes(x.role))) assert.ok(!/\bverified\b|已核实|来源已/u.test(f.data.replace(/unverified/gu, "")), f.path + " never says verified");
-  assert.ok(readme.includes("Batch authorization / 批次授权: not checked"));
+  assert.ok(readme.includes("Batch authorization / 批次授权: the local Core checked the whole batch and every record"));
+  const sha = E.snapshotSha(F.source);
+  for (const s of [sha, sha.slice(7), E.AUTH.schema, "sourceSha256", "maxTier"]) assert.ok(!all.includes(s), "no authorization in the pack: " + s.slice(0, 24));
   assert.deepEqual(m.excludedByDesign, E.EXCLUDED);
 });
 
@@ -287,13 +398,12 @@ test("type counter-examples (R01): a value off its type or the registry blocks t
     ["summary", f => { f.exportedAt = "yesterday"; }, "/exportedAt", "type"],
     ["analysis", f => { f.reliability.agreement.judges = ["j1", FREE.label]; }, "/reliability/agreement/judges/1", "unregistered"],
     ["analysis", f => { f.reliability.agreement.pairs[0].items.verdict.kappa = 2; }, "/reliability/agreement/pairs/0/items/verdict/kappa", "type"],
-    ["analysis", f => { f.reliability.gates = [{ kind: "gate", scope: "batch at " + LEAK.path, verdict: "PASS", elsewhere: false }]; }, "/reliability/gates/0/scope", "type"],
+    ["analysis", f => { f.reliability.notRun = ["content-review at " + LEAK.path]; }, "/reliability/notRun/0", "type"],
     ["analysis", f => { f.cells[0].case = { id: "premium-private", version: "1" }; }, "/1/case", "unregistered"],
     ["case", f => { f.cases[0].transcript.push({ role: "system", text: FREE.prompt }); }, "/transcript/3/role", "type"],
     ["case", f => { f.cases[0].transcript[0].text = "a\u0007b"; }, "/transcript/0/text", "type"],
     ["case", f => { f.cases[0].transcript[0].text = "x".repeat(20001); }, "/transcript/0/text", "type"],
-    ["case", f => { f.cases[0].attribution.readAt = "at noon"; }, "/attribution/readAt", "type"],
-    ["case", f => { f.cases[0].attribution.execution = "verified"; }, "/attribution/execution", "type"],
+    ["case", f => { f.cases[0].transcript[1].role = "judge at noon"; }, "/transcript/1/role", "type"],
     ["case", f => { f.cases[0].subject = { id: "tiles", version: "tiles-v0" }; }, "/subject", "unregistered"],
   ];
   for (const [tier, edit, where, rule] of cases) {
@@ -338,12 +448,18 @@ test("privacy hits (R04): a leak in a picked conversation blocks the whole pack;
 });
 
 test("a scan or build that fails blocks the whole pack; nothing is partly saved", () => {
-  const keep = P.sha256;
+  const F = facts(), A = authOf(F), keep = P.zip, keepSha = P.sha256;
+  P.zip = () => { throw new Error("broken"); };
+  try {
+    const b = packOf(F, "summary", [], C, A);
+    assert.deepEqual([b.ready, b.preview, b.blockers, b.zip], [false, false, ["scan"], null]);
+  } finally { P.zip = keep; }
+  // Without a fingerprint there is no authorization to match: it fails closed, before anything is built.
   P.sha256 = () => { throw new Error("broken"); };
   try {
-    const b = packOf(facts(), "summary");
-    assert.deepEqual([b.ready, b.preview, b.blockers, b.zip], [false, false, ["scan"], null]);
-  } finally { P.sha256 = keep; }
+    const b = packOf(F, "summary", [], C, A);
+    assert.deepEqual([b.preview, b.blockers, b.grant], [false, ["authorization"], "snapshot"]);
+  } finally { P.sha256 = keepSha; }
   const b = packOf(facts(f => { f.conclusion = null; }), "summary");
   assert.deepEqual([b.preview, b.blockers], [false, ["build"]]);
 });
