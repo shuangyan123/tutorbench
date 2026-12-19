@@ -155,6 +155,13 @@ export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }
   }
 
   const api = {
+    async "GET /api/research-context"(_, query) {
+      if (query.size) return [400, { error: "context_request" }];
+      const core = await contract("research-context.js");
+      if (typeof core?.researchContext !== "function") return [409, { error: "context_missing" }];
+      try { return core.researchContext(root); }
+      catch { return [409, { error: "context_blocked" }]; }
+    },
     "POST /api/check-spec": body => spec(body, false),
     "POST /api/compile-spec": body => spec(body, true),
     async "GET /api/version"() {

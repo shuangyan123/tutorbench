@@ -33,15 +33,20 @@ function items<T>(read: Reader<T>): Reader<T[]> {
     return rows.length ? rows : invalid(f);
   };
 }
+export const specCapabilities = {
+  protocol: "premium.offline-replay", languages: ["en", "zh-CN"], maxPositions: 100000,
+  criteria: "premium.default",
+} as const;
+
 const reader = shape({
   schema: choices("tutorbench.evaluation-spec"), schemaVersion: choices("0.1"),
-  protocol: choices("premium.offline-replay"), batchId: id, question: str,
+  protocol: choices(specCapabilities.protocol), batchId: id, question: str,
   materials: shape({ profile: id, configSha256: pin, tapeSha256: pin, lockSha256: pin,
     judgePrompts: (v, f) => v === "fixture" ? v : pin(v, f) }),
   cases: items(shape({ id, version: id, contentHash: pin })),
-  languages: (v, f) => unique(items(choices("en", "zh-CN"))(v, f), f),
+  languages: (v, f) => unique(items(choices(...specCapabilities.languages))(v, f), f),
   repeats: positive, subjects: items(shape({ id, version: str })),
-  scoring: shape({ criteria: choices("premium.default"), judgeConfig: id, rulesVersion: id }),
+  scoring: shape({ criteria: choices(specCapabilities.criteria), judgeConfig: id, rulesVersion: id }),
   budget: shape({ usd: money, reserveUsd: money, hardCapUsd: money }),
 });
 
@@ -76,7 +81,7 @@ export function readSpec(source: string) {
     if (b.usd <= 0) invalid(".budget.usd");
     if (b.reserveUsd > b.usd) invalid(".budget.reserveUsd");
     if (b.hardCapUsd < b.usd) invalid(".budget.hardCapUsd");
-    if (spec.cases.length * spec.languages.length * spec.subjects.length * spec.repeats > 100000)
+    if (spec.cases.length * spec.languages.length * spec.subjects.length * spec.repeats > specCapabilities.maxPositions)
       invalid(".repeats");
     return spec;
   } catch (error) {

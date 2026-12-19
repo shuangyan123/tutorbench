@@ -382,6 +382,10 @@ test("spec import through Helper, bound plan, single use and offline progress", 
   const confirmed = await plan();
   assert.equal(confirmed.canRun, true);
   assert.deepEqual(await ok("POST", "/api/check-spec", body), checked);
+  const context = await ok("GET", "/api/research-context");
+  assert.deepEqual(context, JSON.parse(readFileSync(join(repo, "examples/premium/research-context.v0.1.json"), "utf8")));
+  assert.deepEqual(await call("GET", "/api/research-context?profile=private"), { status: 400, v: { error: "context_request" } });
+  assert.equal((await call("POST", "/api/research-context", body)).status, 404);
   const launch = { ...form, planId: confirmed.planId };
   let run = await ok("POST", "/api/run", launch);
   assert.equal((await call("POST", "/api/run", launch)).status, 404);
@@ -394,4 +398,18 @@ test("spec import through Helper, bound plan, single use and offline progress", 
   assert.equal(run.invocationId, W.readProgress(progress.text, spec.batchId).latest.invocationId);
   assert.deepEqual(run.attribution, { status: "verified", records: [{ logicalRunId: record.runId, runId: record.runId }] });
   assert.equal((await plan()).plan.counts.complete, 1);
+});
+
+test("context never falls back to samples or echoes failures when Core or materials are missing", async t => {
+  const root = mkdtempSync(join(tmpdir(), "context-helper-"));
+  const wb = createWorkbench({ root });
+  t.after(async () => { await wb.close(); rmSync(root, { recursive: true, force: true }); });
+  const { call } = helperRequests(wb, Number(new URL(await wb.listen()).port));
+  const get = () => call("GET", "/api/research-context");
+  assert.deepEqual(await get(), { status: 409, v: { error: "context_missing" } });
+  const module = join(root, "dist/src/premium/research-context.js");
+  mkdirSync(dirname(module), { recursive: true });
+  const core = pathToFileURL(join(repo, "dist/src/premium/research-context.js")).href;
+  writeFileSync(module, 'export { researchContext } from ' + JSON.stringify(core));
+  assert.deepEqual(await get(), { status: 409, v: { error: "context_blocked" } });
 });
