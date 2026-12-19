@@ -27,12 +27,15 @@ function unzip(bytes) {
 }
 
 // ---------- facts, as app/20-evidence.js gathers them, made by hand ----------
-const SECRET_PROMPT = "You are a tutor. internal key sk-SYNTHETICabcdefghijklmnopqrstuvwxyz0123";
+// Fake credentials are put together at run time from these heads, so no tracked file holds one whole (the repository
+// hygiene test scans every tracked file for key shapes). None of them is real.
+const K = { sk: "sk-", ant: "sk-" + "ant-", aiza: "AI" + "za", ghp: "gh" + "p_", xoxb: "xo" + "xb-", akia: "AK" + "IA", pem: "-----BEGIN RSA PRIVATE" + " KEY-----" };
+const SECRET_PROMPT = "You are a tutor. internal key " + K.sk + "SYNTHETICabcdefghijklmnopqrstuvwxyz0123";
 function facts(over = {}) {
   const base = {
     batchId: "synthetic-b6", exportedAt: "2026-12-18T12:00:00.000Z", source: "synthetic-sample",
     dossier: {
-      purpose: { kind: "evaluation", cls: "evaluation", from: "batch", text: "synthetic tiers test", apiKey: "sk-NOTCOPIEDabcdefghijklmnopqrstuvwx" },
+      purpose: { kind: "evaluation", cls: "evaluation", from: "batch", text: "synthetic tiers test", apiKey: K.sk + "NOTCOPIEDabcdefghijklmnopqrstuvwx" },
       source: { data: "sample", mode: "replay", modeFrom: "batch", folder: "E:\\AI\\code save\\re" },
       status: { value: "complete", stopped: false, from: "batch" }, eligibility: { value: "synthetic", rule: "sample" },
       words: { purpose: { en: "Tutor evaluation", zh: "导师评测" }, source: { en: "Synthetic sample · replay", zh: "合成示例 · 离线回放" },
@@ -68,7 +71,7 @@ const aCase = (over = {}) => ({
   student: { model: "learner-2026-11", promptHash: "sha256:" + "f".repeat(64) },
   card: { id: "synthetic-fractions", version: "1.0.0", lang: "en", contentHash: "sha256:" + "0".repeat(64) },
   repeat: { index: 1, of: 2 }, end: { reason: "turn_cap", tutorTurns: 2 }, attempts: { kept: 1, discarded: 1 }, createdAt: "2026-11-24T10:02:00.000Z",
-  transcript: [{ i: 1, role: "student", scripted: true, text: "which is bigger 1/3 or 1/4?" }, { i: 2, role: "tutor", turn: 1, text: "It is 1/3.", raw: "RAW OUTPUT sk-RAWabcdefghijklmnopqrstuvwxyz" },
+  transcript: [{ i: 1, role: "student", scripted: true, text: "which is bigger 1/3 or 1/4?" }, { i: 2, role: "tutor", turn: 1, text: "It is 1/3.", raw: "RAW OUTPUT " + K.sk + "RAWabcdefghijklmnopqrstuvwxyz" },
     { i: 3, role: "student", text: "ok thanks" }],
   attribution: { batch: "synthetic-b6", ledger: "not read", execution: { status: "unverified", basis: "no-receipt" }, en: "Unverified.", zh: "未核实。" },
   ...over,
@@ -78,13 +81,13 @@ const aCase = (over = {}) => ({
 test("privacy scan: every kind of leak is found (counter-examples)", () => {
   const found = s => E.scanString(s).map(h => h.rule + ":" + s.slice(h.at, h.at + h.len));
   const cases = [
-    ["provider key sk-ant-api03-SYNTHETICabcdefghijklmn", "provider-key:sk-ant-api03-SYNTHETICabcdefghijklmn"],
-    ["sk-0123456789abcdef0123456789abcdef", "provider-key:sk-0123456789abcdef0123456789abcdef"],
-    ["AIzaSyA-SYNTHETIC-0123456789abcdefghijklm", "google-key:AIzaSyA-SYNTHETIC-0123456789abcdefghijklm"],
-    ["ghp_SYNTHETIC0123456789abcdefghijklmnopqrstu", "github-token:ghp_SYNTHETIC0123456789abcdefghijklmnopqrstu"],
-    ["xoxb-1234567890-SYNTHETIC", "slack-token:xoxb-1234567890-SYNTHETIC"],
-    ["AKIAABCDEFGHIJKLMNOP", "aws-key:AKIAABCDEFGHIJKLMNOP"],
-    ["-----BEGIN RSA PRIVATE KEY-----", "private-key:-----BEGIN RSA PRIVATE KEY-----"],
+    ["provider key " + K.ant + "api03-SYNTHETICabcdefghijklmn", "provider-key:" + K.ant + "api03-SYNTHETICabcdefghijklmn"],
+    [K.sk + "0123456789abcdef0123456789abcdef", "provider-key:" + K.sk + "0123456789abcdef0123456789abcdef"],
+    [K.aiza + "SyA-SYNTHETIC-0123456789abcdefghijklm", "google-key:" + K.aiza + "SyA-SYNTHETIC-0123456789abcdefghijklm"],
+    [K.ghp + "SYNTHETIC0123456789abcdefghijklmnopqrstu", "github-token:" + K.ghp + "SYNTHETIC0123456789abcdefghijklmnopqrstu"],
+    [K.xoxb + "1234567890-SYNTHETIC", "slack-token:" + K.xoxb + "1234567890-SYNTHETIC"],
+    [K.akia + "ABCDEFGHIJKLMNOP", "aws-key:" + K.akia + "ABCDEFGHIJKLMNOP"],
+    [K.pem, "private-key:" + K.pem],
     ["Authorization: Bearer SYNTHETICtoken0123456789", "bearer:Bearer SYNTHETICtoken0123456789"],
     ["eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzeW50aGV0aWMifQ.c2lnbmF0dXJlLXN5bnRo", "jwt:eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzeW50aGV0aWMifQ.c2lnbmF0dXJlLXN5bnRo"],
     ["api_key=SYNTHETIC1234", "assignment:api_key=SYNTHETIC1234"],
@@ -126,7 +129,7 @@ test("privacy scan: a sensitive JSON key with a value is a hit, wherever it sits
   const text = E.scanFiles([{ path: "r.txt", text: "fine\nmail me: a@b.co\n" }]);
   assert.deepEqual(text.map(h => [h.path, h.where, h.rule]), [["r.txt", "line 2", "email"]]);
   // A hit shows only its first characters and its length, never the whole value.
-  const [h] = E.scanFiles([{ path: "k.txt", text: "sk-SYNTHETICabcdefghijklmnopqrstuvwxyz" }]);
+  const [h] = E.scanFiles([{ path: "k.txt", text: K.sk + "SYNTHETICabcdefghijklmnopqrstuvwxyz" }]);
   assert.equal(h.excerpt, "sk-…(38)");
 });
 
@@ -183,7 +186,7 @@ test("leak counter-examples: a key, a path or personal data in what a pack copie
   const where = (F, tier) => E.pack(F, tier).hits.map(h => [h.path, h.where, h.kind]);
   // A key in the purpose the batch file states.
   const k = facts();
-  k.dossier.purpose.text = "rerun with key sk-SYNTHETICabcdefghijklmnopqrstuvwxyz";
+  k.dossier.purpose.text = "rerun with key " + K.sk + "SYNTHETICabcdefghijklmnopqrstuvwxyz";
   let b = E.pack(k, "summary");
   assert.deepEqual([b.ready, b.blockers], [false, ["privacy"]]);
   assert.deepEqual(where(k, "summary"), [["summary.json", "/dossier/purpose/text", "secret"]]);

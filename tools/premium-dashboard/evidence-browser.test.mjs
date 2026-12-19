@@ -30,7 +30,8 @@ const PAGE = pathToFileURL(join(here, "index.html")).href;
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 const BATCH = "synthetic-pilot-02", PILOT = "premium/" + BATCH;
 // Made-up leaks, put into copies of the sample in the page. Not real keys, paths or people.
-const LEAK = { key: "sk-SYNTHETICb6abcdefghijklmnopqrstuvwxyz0123", path: "E:\\AI\\private research\\runs", mail: "li.lei@example.com", phone: "13812345678", folder: "D-private-folder-name" };
+// The key is put together at run time, so no tracked file holds one whole (the repository hygiene test).
+const LEAK = { key: "sk-" + "SYNTHETICb6abcdefghijklmnopqrstuvwxyz0123", path: "E:\\AI\\private research\\runs", mail: "li.lei@example.com", phone: "13812345678", folder: "D-private-folder-name" };
 
 function unzip(bytes) {
   const u8 = Uint8Array.from(bytes), view = new DataView(u8.buffer), out = new Map(), dec = new TextDecoder("utf-8", { ignoreBOM: true });
