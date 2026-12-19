@@ -39,6 +39,9 @@ function unzip(bytes) {
 // hygiene test scans every tracked file for key shapes). None of them is real.
 const K = { sk: "sk-", ant: "sk-" + "ant-", aiza: "AI" + "za", ghp: "gh" + "p_", xoxb: "xo" + "xb-", akia: "AK" + "IA", pem: "-----BEGIN RSA PRIVATE" + " KEY-----" };
 const LEAK = { key: K.sk + "SYNTHETICabcdefghijklmnopqrstuvwxyz0123", path: "D:\\example\\private-notes\\runs", mail: "li.lei@example.com", phone: "13812345678" };
+// Pieces of the made-up address that must never be echoed: the head an excerpt would show, and the domain.
+const MAIL_BITS = [LEAK.mail.slice(0, 4), LEAK.mail.slice(LEAK.mail.indexOf("@") + 1)];
+const echoes = (v, bits) => { const s = JSON.stringify(v); return bits.filter(b => s.includes(b)); };
 const FREE = { purpose: "rerun for class 3 at " + LEAK.path, label: "Mr Zhang's tutor", batch: "b6-unit-batch", prompt: "You are a tutor. internal key " + LEAK.key };
 
 // ---------- a batch and its records, made to match the registered profile ----------
@@ -133,7 +136,7 @@ test("research context counter-examples: an extra or missing key, any value off 
   assert.throws(() => E.contextText(edit(v => { v.extra = 1; })), /not valid/u);
   // A problem names a schema key and a rule, never a value from the answer.
   const leaky = edit(v => { v.profiles[0].visibility = LEAK.mail; v[LEAK.key] = LEAK.path; });
-  assert.ok(!JSON.stringify(E.validateContext(leaky)).includes("example.com") && !JSON.stringify(E.validateContext(leaky)).includes("SYNTHETIC"));
+  assert.deepEqual(echoes(E.validateContext(leaky), [...MAIL_BITS, "SYNTHETIC"]), []);
 });
 
 // ---------- the source, verified (R01) ----------
@@ -425,7 +428,7 @@ test("privacy scan: a sensitive JSON key with a value is a hit, wherever it sits
   assert.deepEqual(text.map(h => [h.path, h.where, h.rule]), [["r.txt", "line 2", "email"]]);
   const keyed = E.scanFiles([{ path: "k.json", json: { [LEAK.mail]: { note: "call " + LEAK.phone } } }]);
   assert.deepEqual(keyed.map(h => [h.where, h.rule]), [["/* (key)", "email"], ["/*/note", "phone-cn"]]);
-  assert.ok(!JSON.stringify(keyed).includes("example.com") && !JSON.stringify(keyed).includes(LEAK.phone));
+  assert.deepEqual(echoes(keyed, [...MAIL_BITS, LEAK.phone]), []);
 });
 
 test("id check digit: only a valid 18-digit id reads as one", () => {
