@@ -2098,12 +2098,31 @@ table.ev-hits th, table.ev-hits td { overflow-wrap: anywhere; }
 .ev-acts { align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .ev-acts button[disabled] { opacity: .45; cursor: default; }
 .ev-acts button[disabled]:hover { border-color: transparent; color: var(--ink-2); }
-.ev-permit { display: flex; gap: 6px; align-items: baseline; max-width: 80ch; margin-top: 10px; font-size: 13.5px; }
-.ev-permit input { flex: none; }
+.ev-confirm { display: flex; gap: 6px; align-items: baseline; max-width: 80ch; margin: -2px 0 12px; font-size: 13.5px; }
+.ev-confirm input { flex: none; }
+.ev-confirm:has(input[disabled]) { color: var(--ink-3); }
+.ev-case-state { color: var(--ink-3); }
+.ev-source { margin: 0 0 14px; max-width: 90ch; font-size: 13.5px; color: var(--ink-2); }
+.ev-source p { margin: 0; }
+.ev-source strong { font-weight: 600; color: var(--ink); }
+.ev-source.ev-ok strong::before { content: "◇ "; font-size: 10px; color: var(--ink-3); }
+.ev-source.ev-no strong { color: var(--crit-ink); }
+.ev-source.ev-no strong::before { content: "◆ "; font-size: 10px; color: var(--crit); }
+.ev-reasons { margin: 4px 0 6px; padding-left: 18px; }
+.ev-reasons li { margin: 1px 0; }
 .ev-unpick { padding: 2px 8px; font-size: 13px; white-space: nowrap; }
 table.ev-cases td:not(:first-child), table.ev-cases th:not(:first-child) { white-space: nowrap; }
-.rc-wait { color: var(--ink); }
-.rc-wait::before { content: "◇ "; color: var(--ink-3); }
+/* A picked conversation's name breaks only between its parts, never inside a case id. */
+.ev-case-name span { white-space: nowrap; }
+.ev-case-name { text-align: left; }
+@media (max-width: 560px) { table.ev-cases :is(th, td):not(:first-child) { padding-inline: 6px; white-space: normal; } table.ev-cases .ev-unpick { padding-inline: 4px; } }
+.rc-state { color: var(--ink); }
+.rc-state::before { content: "◇ "; color: var(--ink-3); }
+.rc-state.rc-failed, .rc-state.rc-invalid { color: var(--crit-ink); }
+.rc-state.rc-failed::before, .rc-state.rc-invalid::before { content: "◆ "; color: var(--crit); }
+.rc-acts { align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.rc-acts button[disabled] { opacity: .45; cursor: default; }
+.rc-file { max-width: 110ch; margin-bottom: 10px; }
 .case-mark { color: var(--accent); }
 .case-toggle[aria-pressed="true"] { color: var(--accent); }
 
@@ -2251,6 +2270,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <script src="workbench.js"></script>
 <script src="locate.js"></script>
 <script src="dossier.js"></script>
+<script src="research-context-schema.js"></script>
 <script src="evidence.js"></script>
 <script src="app/01-words.js"></script>
 <script src="app/02-core.js"></script>

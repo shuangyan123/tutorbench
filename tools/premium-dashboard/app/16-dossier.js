@@ -195,7 +195,7 @@ function warningsLine(W) {
 // counted but never named.
 function dossierLimits(e, share) {
   const out = [];
-  const add = (level, key, vars) => out.push({ level, key, text: t(key, vars) });
+  const add = (level, key, vars) => out.push({ level, key, text: t(key, vars), vars: vars || {} });
   const list = xs => (share ? t("evNoFolderNames") : xs.join(st.lang === "zh" ? "、" : ", "));
   // Opened from a run or an execution: the batch's cumulative dossier, not the result of one execution, whose own
   // records are listed only in the workbench's execution history (N9-B).

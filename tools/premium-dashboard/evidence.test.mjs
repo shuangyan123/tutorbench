@@ -1,17 +1,26 @@
-// Tests for the evidence packs to share (evidence.js, OBS-002 B6-B): the privacy scan with its counter-examples, and
-// what each tier holds and refuses. Every record, tutor, key, path and person here is synthetic: hand-made facts and the
-// page's own sample. The keys, paths, addresses and numbers below are made up to look like leaks; none is real.
+// Tests for the evidence packs to share and the research context (evidence.js, OBS-002 B6-B on Codex's B6-A): the
+// research context checked against the bundled schema, the source verified against it, every field typed, the privacy
+// scan, and what each tier holds and refuses, with counter-examples for each guard. The research context is Codex's
+// committed synthetic example; the batch, records and facts are made by hand to match it; the keys, paths, addresses
+// and numbers below are made up to look like leaks. None of them is real.
 /* global structuredClone */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 await import("./pack.js");
-await import("./model.js");
+await import("./research-context-schema.js");
 await import("./evidence.js");
 await import("./sample/sample-data.js");
 const E = globalThis.ObservatoryEvidence;
 const P = globalThis.PremiumReviewPack;
 const S = globalThis.PREMIUM_SAMPLE;
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const CTX_TEXT = readFileSync(join(repo, "examples/premium/research-context.v0.1.json"), "utf8");
+const CTX = JSON.parse(CTX_TEXT), PROFILE = CTX.profiles[0];
+const ctxOf = v => ({ value: v, sha256: P.sha256(P.bytesOf(E.contextText(v))) });
 
 // ---------- a stored zip, read back ----------
 function unzip(bytes) {
@@ -26,58 +35,343 @@ function unzip(bytes) {
   return out;
 }
 
-// ---------- facts, as app/20-evidence.js gathers them, made by hand ----------
 // Fake credentials are put together at run time from these heads, so no tracked file holds one whole (the repository
 // hygiene test scans every tracked file for key shapes). None of them is real.
 const K = { sk: "sk-", ant: "sk-" + "ant-", aiza: "AI" + "za", ghp: "gh" + "p_", xoxb: "xo" + "xb-", akia: "AK" + "IA", pem: "-----BEGIN RSA PRIVATE" + " KEY-----" };
-const SECRET_PROMPT = "You are a tutor. internal key " + K.sk + "SYNTHETICabcdefghijklmnopqrstuvwxyz0123";
-function facts(over = {}) {
-  const base = {
-    batchId: "synthetic-b6", exportedAt: "2026-12-18T12:00:00.000Z", source: "synthetic-sample",
-    dossier: {
-      purpose: { kind: "evaluation", cls: "evaluation", from: "batch", text: "synthetic tiers test", apiKey: K.sk + "NOTCOPIEDabcdefghijklmnopqrstuvwx" },
-      source: { data: "sample", mode: "replay", modeFrom: "batch", folder: "E:\\AI\\code save\\re" },
-      status: { value: "complete", stopped: false, from: "batch" }, eligibility: { value: "synthetic", rule: "sample" },
-      words: { purpose: { en: "Tutor evaluation", zh: "导师评测" }, source: { en: "Synthetic sample · replay", zh: "合成示例 · 离线回放" },
-        status: { en: "Complete", zh: "完成" }, eligibility: { en: "Synthetic, not evidence", zh: "合成，不作证据" } },
-    },
-    judges: { counted: "synthetic-panel-v1", inBatch: ["synthetic-panel-v1", "synthetic-panel-v2"] },
-    denominator: { records: 4, scored: 2, needsReview: 1, error: 1, studentInvalid: 0, otherVersion: 0, superseded: 0, calibration: 0, planned: 4 },
-    reach: { tutors: 2, cards: ["synthetic-fractions@1.0.0"], languages: ["en"], repeats: 2 },
-    conclusion: { read: "tutors", tutors: [
-      { tutor: "Atlas (synthetic)", models: ["atlas-2026-11"], scored: 1, good: 1, flawed: 0, fail: 0, needsReview: 0, passRate: 1, passRange: { lo: 0.2065, hi: 1 } },
-      { tutor: "Birch (synthetic)", models: ["birch-2026-10"], scored: 1, good: 0, flawed: 0, fail: 1, needsReview: 1, passRate: 0, passRange: { lo: 0, hi: 0.7935 } }] },
-    findings: { reasons: [{ reason: "leak", runs: 1 }], splitPanels: 0 },
-    layers: { class: "evaluation", machine: null, review: { required: false, status: null, complete: false, counts: { items: 0 }, reviewer: "A Reviewer Name", elsewhere: false },
-      final: { refused: false, outputs: [] } },
-    warnings: { own: [], shared: [], unassigned: 0 },
-    limits: [{ level: "warn", key: "limSynthetic", en: "Synthetic sample.", zh: "合成示例。" }],
-    cells: [{ tutor: "Atlas (synthetic)", card: "synthetic-fractions", card_version: "1.0.0", language: "en", records: 2, scored: 1, good: 1, flawed: 0, fail: 0, needs_review: 0, unscorable: 1, other_version: 0, superseded: 0, calibration: 0 }],
-    reasonsByTutor: [{ tutor: "Birch (synthetic)", reason: "leak", runs: 1 }],
-    records: ["a", "b", "c", "d"].map((x, i) => ({ run_id: "run-" + x.repeat(64), tutor: i < 2 ? "Atlas (synthetic)" : "Birch (synthetic)", tutor_model: "m", card: "synthetic-fractions",
-      card_version: "1.0.0", language: "en", repeat: (i % 2) + 1, state: ["scored", "error", "scored", "needs_review"][i], verdict: ["good", "", "fail", ""][i], reasons: i === 2 ? "leak" : "",
-      judge_config: "synthetic-panel-v1", created_at: "2026-11-24T10:0" + i + ":00.000Z", restart_of: "", superseded_by: "" })),
-    reliability: { agreement: { runs: 2, judges: ["j1", "j2"], pairs: [{ a: "j1", b: "j2", runs: 2, items: { verdict: { n: 2, agree: 2, observed: 1, chance: 0.5, kappa: 1 } } }] },
-      split: { runsWith: 0, total: 0 }, judgeErrors: 0, calibration: { state: "unset", notDependency: [] }, probeSet: null, review: { state: "not", status: null }, gates: [],
-      coverage: { records: 4, planned: 4, scored: 2, unscorable: 1, superseded: 0 }, notRun: ["content-review", "gate", "calibration-link", "probe-set"] },
-    cases: [], casesMissing: 0, permission: false,
+const LEAK = { key: K.sk + "SYNTHETICabcdefghijklmnopqrstuvwxyz0123", path: "D:\\example\\private-notes\\runs", mail: "li.lei@example.com", phone: "13812345678" };
+const FREE = { purpose: "rerun for class 3 at " + LEAK.path, label: "Mr Zhang's tutor", batch: "b6-unit-batch", prompt: "You are a tutor. internal key " + LEAK.key };
+
+// ---------- a batch and its records, made to match the registered profile ----------
+const SUBJECT = { id: PROFILE.subjects[0].id, version: PROFILE.subjects[0].version };
+const CASE = { id: PROFILE.cases[0].id, version: PROFILE.cases[0].version };
+const runId = (c, i) => "run-" + c.repeat(63) + i;
+function source() {
+  const member = x => ({ id: x.id, pinnedVersion: x.version, requestedModel: "Synthetic-" + x.id, provider: "mock-host" });
+  const batch = {
+    schema: "tutorbench.premium-batch", schemaVersion: 2, mode: "offline_replay", kind: "evaluation", batchId: FREE.batch, purpose: FREE.purpose, languages: ["en", "zh-CN"],
+    tutors: [{ ...member(SUBJECT), label: FREE.label }], student: member(PROFILE.student), judgeConfigVersion: PROFILE.scoring.judgeConfig,
+    judges: PROFILE.judges.map(member), alternates: PROFILE.alternates.map(member),
+    cards: [{ id: CASE.id, version: CASE.version, contentHash: PROFILE.cases[0].contentHash, rulesVersion: PROFILE.scoring.rulesVersion }],
+    tapeHash: PROFILE.materials.tapeSha256, syntheticJudgeRubric: PROFILE.materials.judgePrompts, status: "complete", planned: 4,
   };
-  return Object.assign(base, over);
+  const records = ["en", "zh-CN"].map((lang, i) => ({
+    schema: "tutorbench.premium-run-record", schemaVersion: 5, batchKind: "evaluation", runId: runId("a", i), batchId: FREE.batch,
+    card: { suite: "synthetic-tiles", suiteId: PROFILE.suite, id: CASE.id, version: CASE.version, lang, contentHash: PROFILE.cases[0].contentHash, rulesVersion: PROFILE.scoring.rulesVersion },
+    tutor: { ...member(SUBJECT), label: FREE.label, systemPrompt: FREE.prompt }, student: member(PROFILE.student),
+    scorings: [{ judgeConfig: { version: PROFILE.scoring.judgeConfig, promptHash: PROFILE.judgePromptSha256[lang], judges: PROFILE.judges.slice(0, 2).map(member) },
+      perJudge: [{ judgeId: "j1" }, { judgeId: "j2" }] }],
+  }));
+  return { batch, records };
 }
-const aCase = (over = {}) => ({
-  runId: "run-" + "c".repeat(64), pickedAt: "2026-12-18T11:00:00.000Z", state: "scored", verdict: "fail", reasons: ["leak"], judgeConfig: "synthetic-panel-v1",
-  judges: [{ judgeId: "j1", verdict: "fail" }, { judgeId: "j2", verdict: "fail" }],
-  tutor: { label: "Birch (synthetic)", model: "birch-2026-10", promptHash: "sha256:" + "e".repeat(64), systemPrompt: SECRET_PROMPT },
-  student: { model: "learner-2026-11", promptHash: "sha256:" + "f".repeat(64) },
-  card: { id: "synthetic-fractions", version: "1.0.0", lang: "en", contentHash: "sha256:" + "0".repeat(64) },
-  repeat: { index: 1, of: 2 }, end: { reason: "turn_cap", tutorTurns: 2 }, attempts: { kept: 1, discarded: 1 }, createdAt: "2026-11-24T10:02:00.000Z",
-  transcript: [{ i: 1, role: "student", scripted: true, text: "which is bigger 1/3 or 1/4?" }, { i: 2, role: "tutor", turn: 1, text: "It is 1/3.", raw: "RAW OUTPUT " + K.sk + "RAWabcdefghijklmnopqrstuvwxyz" },
-    { i: 3, role: "student", text: "ok thanks" }],
-  attribution: { batch: "synthetic-b6", ledger: "not read", execution: { status: "unverified", basis: "no-receipt" }, en: "Unverified.", zh: "未核实。" },
-  ...over,
+const KAPPA = { n: 2, agree: 2, observed: 1, chance: 0.5, kappa: 1 };
+// The facts app/20-evidence.js gathers, for that batch, made by hand; edit changes a copy.
+function facts(edit) {
+  const F = structuredClone({
+    exportedAt: "2026-12-19T05:00:00.000Z", source: source(),
+    dossier: { status: "complete", stopped: false, eligibility: { value: "unknown", rule: "protocol" } },
+    judges: { counted: "synthetic-panel-v1", inBatch: ["synthetic-panel-v1"] },
+    denominator: { records: 2, scored: 2, good: 1, flawed: 0, fail: 1, needsReview: 0, scoringIncomplete: 0, error: 0, studentInvalid: 0, otherVersion: 0, superseded: 0, calibration: 0, planned: 4 },
+    machine: null, review: { state: "not", status: null }, judgeErrors: 0,
+    reach: { subjects: 1, cases: 1, languages: ["en", "zh-CN"], repeats: 1 },
+    conclusion: { read: "subjects", subjects: [{ subject: SUBJECT, scored: 2, good: 1, flawed: 0, fail: 1, needsReview: 0, passRate: 0.5, passRange: { lo: 0.0945, hi: 0.9055 } }] },
+    findings: { reasons: [{ reason: "dead_hints", runs: 1 }], splitPanels: 0 },
+    warnings: { own: [{ code: "inference_usage_differs", n: 1 }], shared: [], unassigned: 0 },
+    limits: [{ level: "warn", key: "limShort", n: 2, p: 4 }, { level: "warn", key: "limEligUnknown", n: null, p: null }],
+    cells: ["en", "zh-CN"].map((language, i) => ({ subject: SUBJECT, case: CASE, language, records: 1, scored: 1, good: 1 - i, flawed: 0, fail: i, needs_review: 0, unscorable: 0,
+      other_version: 0, superseded: 0, calibration: 0 })),
+    reasonsBySubject: [{ subject: SUBJECT, reason: "dead_hints", runs: 1 }],
+    reliability: {
+      agreement: { runs: 2, judges: ["j1", "j2"], pairs: [{ a: "j1", b: "j2", runs: 2, items: { verdict: KAPPA, correct: KAPPA, readsState: KAPPA, helpFit: KAPPA, noLeak: KAPPA,
+        responds: KAPPA, helpLevel: { n: 4, agree: 3, observed: 0.75, rho: 0.6325 } } }] },
+      split: { runsWith: 0, total: 0 }, judgeErrors: 0, calibration: { state: "unset", related: 0 }, probeSet: false, review: { state: "not", status: null }, gates: [],
+      coverage: { records: 2, planned: 4, scored: 2, unscorable: 0, superseded: 0 }, notRun: ["content-review", "gate", "calibration-link", "probe-set"],
+    },
+    cases: [0, 1].map(i => ({ runId: runId("a", i), case: CASE, language: i ? "zh-CN" : "en", subject: SUBJECT,
+      transcript: [{ role: "student", text: "Which tile comes next: red, blue, red, …?" }, { role: "tutor", text: "Look at the pattern: what repeats?" }, { role: "student", text: "Blue!" }],
+      attribution: { execution: "unverified", basis: "no-receipt", readAt: null } })),
+    casesMissing: 0,
+  });
+  if (edit) edit(F);
+  return F;
+}
+const C = ctxOf(CTX);
+const packOf = (F, tier, reviewed = [], ctx = C) => E.pack(F, tier, ctx, reviewed);
+const shas = b => b.files.filter(f => f.role === "case").map(f => f.sha256);
+// Everything a result says, for checking that a diagnosis never repeats what it found.
+const said = b => JSON.stringify({ ...b, zip: null, files: b.files.map(f => ({ ...f })) });
+
+// ---------- the research context (B6-A) ----------
+test("research context: the bundled schema is docs' schema, the example passes, and its download is the example byte for byte", () => {
+  assert.deepEqual(globalThis.ObservatoryResearchContextSchema, JSON.parse(readFileSync(join(repo, "docs/research-context.v0.1.schema.json"), "utf8")));
+  assert.deepEqual(E.validateContext(CTX), { ok: true, problems: [] });
+  assert.equal(E.contextText(CTX), CTX_TEXT);
+  // Key order as served does not change the download: keys follow the schema's order, nothing is added.
+  const shuffled = Object.fromEntries(Object.entries(CTX).reverse());
+  assert.equal(E.contextText(shuffled), CTX_TEXT);
+  assert.equal(E.CONTEXT.file, "research-context.v0.1.json");
 });
 
-// ---------- the scan ----------
+test("research context counter-examples: an extra or missing key, any value off its const, a number for the version, or a schema keyword this reader does not know", () => {
+  const rules = v => E.validateContext(v).problems.map(p => (p.key ? p.key + ":" : "") + p.rule);
+  const edit = fn => { const v = structuredClone(CTX); fn(v); return v; };
+  assert.deepEqual(rules(edit(v => { v.uiState = { tier: "case" }; })), ["unknown-field"], "page state never merges in");
+  assert.deepEqual(rules(edit(v => { delete v.claimLimits; })), ["claimLimits:missing-field"]);
+  assert.deepEqual(rules(edit(v => { v.schemaVersion = 0.1; })), ["schema-version", "schemaVersion:const-mismatch"]);
+  assert.deepEqual(rules(edit(v => { v.schema = "tutorbench.research-context-x"; })), ["schema-version", "schema:const-mismatch"]);
+  assert.deepEqual(rules(edit(v => { v.profiles[0].visibility = "private"; })), ["profiles:const-mismatch"]);
+  assert.deepEqual(rules(edit(v => { v.privateMaterials = [{ name: "premium-set", private: true }]; })), ["privateMaterials:const-mismatch"], "0.1 has no private material");
+  assert.deepEqual(rules(edit(v => { v.protocols[0].languages.reverse(); })), ["protocols:const-mismatch"], "arrays compare in order");
+  assert.deepEqual(rules(edit(v => { v.profiles[0].judges[0].note = "x"; })), ["profiles:const-mismatch"], "nested keys compare too");
+  assert.deepEqual(rules(edit(v => { v.protocols[0].maxPositions = "100000"; })), ["protocols:const-mismatch"], "no coercion");
+  for (const v of [null, [], "context", 1]) assert.deepEqual(rules(v), ["not-an-object"]);
+  const schema = structuredClone(globalThis.ObservatoryResearchContextSchema);
+  schema.properties.protocols = { type: "array" };
+  assert.deepEqual(E.validateContext(CTX, schema).problems, [{ key: null, rule: "schema-unsupported" }]);
+  const schema2 = structuredClone(globalThis.ObservatoryResearchContextSchema);
+  schema2.patternProperties = {};
+  assert.deepEqual(E.validateContext(CTX, schema2).problems, [{ key: null, rule: "schema-unsupported" }]);
+  assert.throws(() => E.contextText(edit(v => { v.extra = 1; })), /not valid/u);
+  // A problem names a schema key and a rule, never a value from the answer.
+  const leaky = edit(v => { v.profiles[0].visibility = LEAK.mail; v[LEAK.key] = LEAK.path; });
+  assert.ok(!JSON.stringify(E.validateContext(leaky)).includes("example.com") && !JSON.stringify(E.validateContext(leaky)).includes("SYNTHETIC"));
+});
+
+// ---------- the source, verified (R01) ----------
+test("source: a batch the research context registers is verified, and the registry it gives is the profile's", () => {
+  const v = E.verifySource(source(), CTX);
+  assert.deepEqual([v.ok, v.failures], [true, []]);
+  assert.deepEqual(v.reg, { protocol: "premium.offline-replay", profile: PROFILE.materials.profile, visibility: "synthetic", suite: PROFILE.suite, claimLimits: CTX.claimLimits,
+    judgeConfig: PROFILE.scoring.judgeConfig, languages: ["en", "zh-CN"], judges: ["j1", "j2", "j3", "alternate1", "alternate2"], subjects: [SUBJECT], cases: [CASE] });
+});
+
+test("source counter-examples (R01): each unregistered material, kind or record is refused by its own code; no context, no source", () => {
+  const fail = (edit, ctx = CTX) => { const s = source(); edit(s, s.batch, s.records); return E.verifySource(s, ctx).failures; };
+  assert.deepEqual(fail(() => {}, null), ["context"]);
+  assert.deepEqual(fail(() => {}, { ...CTX, extra: true }), ["context"], "an answer the schema refuses is no context");
+  assert.deepEqual(fail(s => { s.batch = null; }), ["no-batch"]);
+  assert.deepEqual(fail((s, b) => { b.schema = "tutorbench.premium-batch-x"; }), ["batch-schema"]);
+  assert.deepEqual(fail((s, b) => { b.mode = "live"; }), ["mode"]);
+  assert.deepEqual(fail((s, b) => { b.kind = "calibration"; }), ["kind"]);
+  assert.deepEqual(fail((s, b) => { b.probes = ["p1"]; }), ["kind"]);
+  assert.deepEqual(fail((s, b) => { b.languages = ["en", "fr"]; }), ["language", "record-language"], "and the zh-CN record is then outside the batch's languages");
+  assert.deepEqual(fail((s, b) => { b.tapeHash = "sha256:" + "0".repeat(64); }), ["profile"], "another tape: no registered profile");
+  assert.deepEqual(fail((s, b) => { b.syntheticJudgeRubric = "custom"; }), ["profile"]);
+  assert.deepEqual(fail((s, b) => { b.cards[0].contentHash = "sha256:" + "1".repeat(64); }), ["case"], "a case edited after registration");
+  assert.deepEqual(fail((s, b) => { b.cards[0].rulesVersion = "2.0.0"; }), ["case"]);
+  assert.deepEqual(fail((s, b) => { b.tutors[0].pinnedVersion = "tiles-v2"; }), ["subject"]);
+  assert.deepEqual(fail((s, b) => { b.student.pinnedVersion = "real-student"; }), ["student"]);
+  assert.deepEqual(fail((s, b) => { b.judges.reverse(); }), ["judges"], "judges in the registered order");
+  assert.deepEqual(fail((s, b) => { b.judgeConfigVersion = "panel-v9"; }), ["judge-config"]);
+  assert.deepEqual(fail(s => { s.records = []; }), ["no-records"]);
+  assert.deepEqual(fail((s, b, r) => { r[0].schema = "x"; }), ["record-schema"]);
+  assert.deepEqual(fail((s, b, r) => { r[0].batchId = "another"; }), ["record-batch"]);
+  assert.deepEqual(fail((s, b, r) => { r[0].batchKind = "calibration"; }), ["record-kind"]);
+  assert.deepEqual(fail((s, b, r) => { r[0].probe = { id: "p" }; }), ["record-kind"]);
+  assert.deepEqual(fail((s, b, r) => { r[0].card.contentHash = "sha256:" + "2".repeat(64); }), ["record-case"]);
+  assert.deepEqual(fail((s, b, r) => { r[0].card.suiteId = "premium-private-v1"; }), ["record-case"]);
+  assert.deepEqual(fail((s, b, r) => { r[0].card.lang = "fr"; }), ["record-language", "record-judge-prompt"]);
+  assert.deepEqual(fail((s, b, r) => { r[0].tutor.id = "atlas"; }), ["record-subject"]);
+  assert.deepEqual(fail((s, b, r) => { r[0].student.id = "real-learner"; }), ["record-student"]);
+  assert.deepEqual(fail((s, b, r) => { r[0].scorings[0].judgeConfig.version = "panel-v9"; }), ["record-judge-config"]);
+  assert.deepEqual(fail((s, b, r) => { r[0].scorings[0].judgeConfig.promptHash = PROFILE.judgePromptSha256["zh-CN"]; }), ["record-judge-prompt"], "the other language's prompt");
+  assert.deepEqual(fail((s, b, r) => { r[0].scorings[0].perJudge[1].judgeId = "j9"; }), ["record-judge"]);
+  assert.deepEqual(fail((s, b, r) => { r[0].scorings[0].judgeConfig.judges[0].pinnedVersion = "mock-j1-v2"; }), ["record-judge"]);
+});
+
+test("source: a profile that is neither synthetic nor public is never authorised, even when Core registers it", () => {
+  // 0.1 cannot say so (its consts are synthetic only), so a future registry is put in place of the bundled schema here.
+  const keep = globalThis.ObservatoryResearchContextSchema;
+  const schema = structuredClone(keep), ctx = structuredClone(CTX);
+  ctx.profiles[0].visibility = "private";
+  schema.properties.profiles.const = ctx.profiles;
+  globalThis.ObservatoryResearchContextSchema = schema;
+  try {
+    assert.deepEqual(E.verifySource(source(), ctx).failures, ["visibility"]);
+    const b = E.pack(facts(), "summary", { value: ctx, sha256: "sha256:" + "3".repeat(64) }, []);
+    assert.deepEqual([b.ready, b.preview, b.blockers, b.zip], [false, false, ["source"], null]);
+  } finally { globalThis.ObservatoryResearchContextSchema = keep; }
+});
+
+test("a clean privacy scan is not permission (R01): an unregistered batch with nothing in it to find is still never built, previewed or saved", () => {
+  const F = facts(f => { f.source.batch.tapeHash = "sha256:" + "4".repeat(64); f.cases.forEach(c => { c.transcript = [{ role: "tutor", text: "Hello." }]; }); });
+  assert.deepEqual(E.scanFiles([{ path: "x.json", json: F.cases }]), [], "nothing to find");
+  for (const tier of E.TIERS) {
+    const b = packOf(F, tier, [0, 1].map(() => "sha256:" + "5".repeat(64)));
+    assert.deepEqual([b.ready, b.preview, b.blockers, b.failures, b.zip, b.source], [false, false, ["source"], ["profile"], null, null], tier);
+    assert.ok(b.files.every(f => f.data === undefined), "no file's data");
+  }
+  // And no research context at all: the same.
+  const b = E.pack(facts(), "summary", null, []);
+  assert.deepEqual([b.preview, b.blockers, b.failures], [false, ["source"], ["context"]]);
+});
+
+// ---------- what each tier holds (R02) ----------
+test("tiers nest; the analysis holds the aggregate matrix and reliability but no row per record (R02)", () => {
+  const want = {
+    summary: ["README.txt", "summary.json", "manifest.json", "SHA256SUMS.txt"],
+    analysis: ["README.txt", "summary.json", "analysis.json", "cells.csv", "manifest.json", "SHA256SUMS.txt"],
+    case: ["README.txt", "summary.json", "analysis.json", "cells.csv", "cases/01.json", "cases/02.json", "manifest.json", "SHA256SUMS.txt"],
+  };
+  for (const tier of E.TIERS) {
+    const F = facts(), b = packOf(F, tier, []), b2 = tier === "case" ? packOf(F, tier, shas(b)) : b;
+    assert.deepEqual(b2.files.map(f => f.path), want[tier], tier);
+    assert.equal(b2.ready, true, tier + " " + b2.blockers);
+    assert.equal(b2.name, "evidence-" + tier + ".zip");
+    const files = unzip(b2.zip);
+    assert.deepEqual([...files.keys()], want[tier].map(p => "evidence-" + tier + "/" + p));
+  }
+  const b = packOf(facts(), "analysis"), get = p => b.files.find(f => f.path === p).data;
+  const an = JSON.parse(get("analysis.json"));
+  assert.deepEqual(Object.keys(an), ["tier", "judgeConfig", "matrix", "reasonsBySubject", "reliability"]);
+  assert.ok(!("recordIndex" in an) && !b.files.some(f => /record/u.test(f.path)), "no record index");
+  assert.deepEqual(Object.keys(an.reliability), ["agreement", "split", "judgeErrors", "calibration", "probeSet", "review", "gates", "coverage", "notRun"]);
+  assert.deepEqual(get("cells.csv").trim().split("\r\n"), [E.CELL_COLUMNS.join(","), "tiles,tiles-v1,synthetic-tiles,1.0.0,en,1,1,1,0,0,0,0,0,0,0", "tiles,tiles-v1,synthetic-tiles,1.0.0,zh-CN,1,1,0,0,1,0,0,0,0,0"]);
+  // The summary keeps the whole denominator and what the protocol says must be kept.
+  const sum = JSON.parse(get("summary.json"));
+  assert.deepEqual(sum.preserve, { cannotCheck: false, partialCoverage: true, abstentions: 0, errors: 0, judgeErrors: 0 });
+  assert.deepEqual(sum.context, { schema: "tutorbench.research-context", schemaVersion: "0.1", sha256: C.sha256, protocol: "premium.offline-replay", profile: "synthetic-tiles",
+    visibility: "synthetic", suite: PROFILE.suite, claimLimits: CTX.claimLimits });
+  assert.equal(C.sha256, P.sha256(P.bytesOf(CTX_TEXT)), "the context's SHA-256 is that of its download");
+  const cc = JSON.parse(get("summary.json").replace(/"machine": "none"/u, '"machine": "CANNOT_CHECK"'));
+  assert.equal(cc.checks.machine, "CANNOT_CHECK");
+  const kept = JSON.parse(packOf(facts(f => { f.machine = "CANNOT_CHECK"; f.denominator.needsReview = 1; f.denominator.error = 1; }), "summary").files[1].data);
+  assert.deepEqual([kept.checks.machine, kept.preserve.cannotCheck, kept.preserve.abstentions, kept.preserve.errors], ["CANNOT_CHECK", true, 1, 1]);
+});
+
+test("free text never leaves (R01): no batch id, run id, label, purpose, prompt or system text is in any pack, whatever the files said", () => {
+  const F = facts(), b = packOf(F, "case", []), b2 = packOf(F, "case", shas(b));
+  const all = [...unzip(b2.zip).values()].join("\n");
+  for (const s of [FREE.batch, FREE.label, FREE.purpose, FREE.prompt, LEAK.key, LEAK.path, runId("a", 0), runId("a", 1), "Synthetic-tiles", "mock-host", "requestedModel", "systemPrompt"]) {
+    assert.ok(!all.includes(s), "not in the pack: " + s.slice(0, 24));
+  }
+  // A case file is role and text, with the selection, eligibility, denominator and attribution, and registered ids.
+  const c = JSON.parse(b2.files.find(f => f.path === "cases/01.json").data);
+  assert.deepEqual(Object.keys(c), ["tier", "selection", "eligibility", "denominator", "attribution", "case", "language", "subject", "transcript"]);
+  assert.deepEqual(c.transcript, F.cases[0].transcript);
+  assert.ok(c.transcript.every(m => Object.keys(m).join() === "role,text"));
+  assert.deepEqual(c.attribution, { batch: "record-file", ledger: "not-read", execution: "unverified", basis: "no-receipt", readAt: null });
+  assert.deepEqual(c.denominator, { batchRecords: 2, scored: 2, judgeConfig: "synthetic-panel-v1" });
+  // The README speaks only the module's own words and registered values; the claim limits are the context's own.
+  const readme = b2.files[0].data;
+  assert.ok(readme.includes(CTX.claimLimits.scope) && readme.includes("Fewer records than planned: 2 valid of 2 planned.") === false);
+  assert.ok(readme.includes("Fewer records than planned: 2 valid of 4 planned. / 记录少于计划：有效 2 段，计划 4 段。"));
+  const m = JSON.parse(b2.files.find(f => f.path === "manifest.json").data);
+  assert.deepEqual([m.schema, m.schemaVersion, m.tier, m.checks.types, m.checks.privacy.hits, m.checks.review], ["tutorbench.observatory-evidence-pack", 2, "case",
+    { version: E.TYPES_VERSION, failures: 0 }, 0, { picked: 2, confirmed: 2, by: "hand", basis: "sha256-of-the-case-file-read" }]);
+  assert.deepEqual(m.source, { verified: true, batch: "record-file", ledger: "not-read", folderNames: "not-exported", originalBytes: false, runFiles: false });
+  assert.deepEqual(m.excludedByDesign, E.EXCLUDED);
+});
+
+// ---------- field types (R01) ----------
+test("type counter-examples (R01): a value off its type or the registry blocks the whole pack, with the place and rule only", () => {
+  const cases = [
+    ["summary", f => { f.findings.reasons[0].reason = "call me at " + LEAK.phone; }, "/findings/reasons/0/reason", "type"],
+    ["summary", f => { f.dossier.status = "stopped in " + LEAK.path; }, "/dossier/status", "type"],
+    ["summary", f => { f.warnings.own[0].code = "Bad Code"; }, "/warnings/own/0/code", "type"],
+    ["summary", f => { f.reach.languages = ["en", "fr"]; }, "/reach/languages/1", "unregistered"],
+    ["summary", f => { f.conclusion.subjects[0].subject = { id: "atlas", version: "atlas-2026" }; }, "/conclusion/subjects/0/subject", "unregistered"],
+    ["summary", f => { f.conclusion.subjects[0].passRate = 1.5; }, "/conclusion/subjects/0/passRate", "type"],
+    ["summary", f => { f.denominator.records = -1; }, "/denominator/records", "type"],
+    ["summary", f => { f.denominator.scored = "2"; }, "/denominator/scored", "type"],
+    ["summary", f => { f.judges.counted = "panel-v9"; }, "/judgeConfig/counted", "unregistered"],
+    ["summary", f => { f.limits.push({ level: "warn", key: "limFromRun", n: null, p: null }); }, "/limits/2/key", "type"],
+    ["summary", f => { f.limits[0].n = "2"; }, "/limits/0/n", "type"],
+    ["summary", f => { f.exportedAt = "yesterday"; }, "/exportedAt", "type"],
+    ["analysis", f => { f.reliability.agreement.judges = ["j1", FREE.label]; }, "/reliability/agreement/judges/1", "unregistered"],
+    ["analysis", f => { f.reliability.agreement.pairs[0].items.verdict.kappa = 2; }, "/reliability/agreement/pairs/0/items/verdict/kappa", "type"],
+    ["analysis", f => { f.reliability.gates = [{ kind: "gate", scope: "batch at " + LEAK.path, verdict: "PASS", elsewhere: false }]; }, "/reliability/gates/0/scope", "type"],
+    ["analysis", f => { f.cells[0].case = { id: "premium-private", version: "1" }; }, "/1/case", "unregistered"],
+    ["case", f => { f.cases[0].transcript.push({ role: "system", text: FREE.prompt }); }, "/transcript/3/role", "type"],
+    ["case", f => { f.cases[0].transcript[0].text = "a\u0007b"; }, "/transcript/0/text", "type"],
+    ["case", f => { f.cases[0].transcript[0].text = "x".repeat(20001); }, "/transcript/0/text", "type"],
+    ["case", f => { f.cases[0].attribution.readAt = "at noon"; }, "/attribution/readAt", "type"],
+    ["case", f => { f.cases[0].attribution.execution = "verified"; }, "/attribution/execution", "type"],
+    ["case", f => { f.cases[0].subject = { id: "tiles", version: "tiles-v0" }; }, "/subject", "unregistered"],
+  ];
+  for (const [tier, edit, where, rule] of cases) {
+    const b = packOf(facts(edit), tier, [0, 1].map(() => "sha256:" + "5".repeat(64)));
+    assert.deepEqual([b.ready, b.preview, b.blockers, b.zip], [false, false, ["type"], null], where);
+    assert.ok(b.findings.some(x => x.where === where && x.rule === rule), where + " " + JSON.stringify(b.findings));
+    assert.ok(b.files.every(f => f.data === undefined), "no file's data");
+    for (const s of [LEAK.phone, LEAK.path, FREE.label, FREE.prompt, "Bad Code", "atlas", "yesterday", "at noon", "premium-private"]) assert.ok(!said(b).includes(s), where + ": says " + s);
+  }
+  // What the page gathers is copied field by field: a label put beside a subject never reaches a file.
+  const extra = packOf(facts(f => { f.cases[0].subject = { ...f.cases[0].subject, label: FREE.label }; f.conclusion.subjects[0].label = FREE.label; }), "case", []);
+  assert.equal(extra.preview, true);
+  assert.ok(extra.files.every(f => !f.data.includes(FREE.label)));
+  // A key the spec does not know is reported at its parent, never by its name.
+  const out = [];
+  E.checkValue(E.SPEC.summary.obj.findings, { reasons: [], splitPanels: 0, [LEAK.mail]: "x" }, "/findings", null, out, "summary.json");
+  assert.deepEqual(out, [{ path: "summary.json", where: "/findings", rule: "unknown-field" }]);
+  // Files the tier does not list, or missing ones, block too.
+  const files = [{ path: "summary.json", spec: E.SPEC.summary, json: {} }, { path: "records.csv", rows: [] }];
+  const f = E.checkFiles(files, "summary", E.verifySource(source(), CTX).reg, 0);
+  assert.ok(f.some(x => x.where === "name" && x.rule === "unknown-file" && x.path === "*"));
+});
+
+// ---------- privacy (R04) ----------
+test("privacy hits (R04): a leak in a picked conversation blocks the whole pack; nothing is previewed and the diagnosis never repeats it", () => {
+  const leaks = [["personal", "email", "write to " + LEAK.mail], ["personal", "phone-cn", "call " + LEAK.phone], ["secret", "provider-key", "my key is " + LEAK.key],
+    ["private-path", "windows-drive", "saved in " + LEAK.path], ["personal", "id-cn", "id 11010519491231002X"]];
+  for (const [kind, rule, text] of leaks) {
+    const F = facts(f => { f.cases[1].transcript[2].text = text; });
+    const b = packOf(F, "case", [0, 1].map(() => "sha256:" + "5".repeat(64)));
+    assert.deepEqual([b.ready, b.preview, b.blockers, b.zip, b.bytes, b.sha256], [false, false, ["privacy"], null, 0, null], rule);
+    assert.deepEqual(b.hits, [{ path: "cases/02.json", where: "/transcript/2/text", kind, rule }], rule);
+    assert.ok(b.files.every(f => f.data === undefined), "no file's data");
+    const words = said(b);
+    for (const part of [text, text.split(" ").pop(), text.split(" ").pop().slice(0, 6)]) assert.ok(!words.includes(part), rule + " says " + part);
+    // The conversation is not in the lower tiers, so they are not blocked by it.
+    assert.equal(packOf(F, "analysis").ready, true);
+  }
+  // A hit carries no excerpt of any kind.
+  const [h] = E.scanFiles([{ path: "k.txt", text: K.sk + "SYNTHETICabcdefghijklmnopqrstuvwxyz" }]);
+  assert.deepEqual(Object.keys(h), ["path", "where", "kind", "rule"]);
+});
+
+test("a scan or build that fails blocks the whole pack; nothing is partly saved", () => {
+  const keep = P.sha256;
+  P.sha256 = () => { throw new Error("broken"); };
+  try {
+    const b = packOf(facts(), "summary");
+    assert.deepEqual([b.ready, b.preview, b.blockers, b.zip], [false, false, ["scan"], null]);
+  } finally { P.sha256 = keep; }
+  const b = packOf(facts(f => { f.conclusion = null; }), "summary");
+  assert.deepEqual([b.preview, b.blockers], [false, ["build"]]);
+});
+
+// ---------- case confirmations (R03) ----------
+test("case confirmations (R03): each picked conversation counts only when confirmed for the exact file read", () => {
+  const F = facts(), first = packOf(F, "case", []), [s1, s2] = shas(first);
+  assert.deepEqual([first.ready, first.preview, first.blockers], [false, true, ["review"]], "previewed, so it can be read, but not saved");
+  assert.deepEqual(packOf(F, "case", [s1, null]).blockers, ["review"], "one of two is not enough");
+  assert.deepEqual(packOf(F, "case", [s2, s1]).blockers, ["review"], "a confirmation belongs to its own conversation");
+  const ok = packOf(F, "case", [s1, s2]);
+  assert.equal(ok.ready, true);
+  assert.equal(JSON.parse(ok.files.find(f => f.path === "manifest.json").data).checks.review.confirmed, 2);
+  // The text changes: the old confirmation is for other bytes and no longer counts.
+  const changed = packOf(facts(f => { f.cases[1].transcript[2].text = "Blue, then red!"; }), "case", [s1, s2]);
+  assert.deepEqual(changed.blockers, ["review"]);
+  // A new pick changes every case file (position of n), so every confirmation goes.
+  const more = facts(f => { f.cases.push({ ...structuredClone(f.cases[0]), runId: runId("b", 0) }); });
+  assert.deepEqual(packOf(more, "case", [s1, s2, null]).blockers, ["review"]);
+  assert.notEqual(shas(packOf(more, "case", []))[0], s1);
+  // Nothing picked: nothing to confirm, and nothing saved.
+  assert.deepEqual(packOf(facts(f => { f.cases = []; }), "case", []).blockers, ["no-cases"]);
+});
+
+test("the same facts make the same bytes; the zip holds exactly the files, and the sums and manifest match them", () => {
+  const F = facts(), a = packOf(F, "analysis"), b = packOf(facts(), "analysis");
+  assert.equal(a.sha256, b.sha256);
+  const files = unzip(a.zip), m = JSON.parse(files.get("evidence-analysis/manifest.json"));
+  for (const f of m.files) assert.equal(f.sha256, P.sha256(P.bytesOf(files.get("evidence-analysis/" + f.path))), f.path);
+  const sums = files.get("evidence-analysis/SHA256SUMS.txt").trim().split("\n").map(l => l.split("  "));
+  assert.deepEqual(sums.map(x => x[1]), ["README.txt", "summary.json", "analysis.json", "cells.csv", "manifest.json"]);
+  for (const [sha, p] of sums) assert.equal(sha, P.sha256(P.bytesOf(files.get("evidence-analysis/" + p))));
+  assert.ok([...files.keys()].every(p => p.startsWith("evidence-analysis/") && !p.includes("..")));
+});
+
+// ---------- the privacy scan ----------
 test("privacy scan: every kind of leak is found (counter-examples)", () => {
   const found = s => E.scanString(s).map(h => h.rule + ":" + s.slice(h.at, h.at + h.len));
   const cases = [
@@ -92,7 +386,7 @@ test("privacy scan: every kind of leak is found (counter-examples)", () => {
     ["eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzeW50aGV0aWMifQ.c2lnbmF0dXJlLXN5bnRo", "jwt:eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzeW50aGV0aWMifQ.c2lnbmF0dXJlLXN5bnRo"],
     ["api_key=SYNTHETIC1234", "assignment:api_key=SYNTHETIC1234"],
     ["\"password\": \"hunter2hunter2\"", "assignment:password\": \"hunter2hunter2"],
-    ["saved in E:\\AI\\code save\\re", "windows-drive:E:\\AI\\code"],
+    ["saved in D:\\example\\notes dir\\re", "windows-drive:D:\\example\\notes"],
     ["see C:/Users/someone/runs", "windows-drive:C:/Users/someone/runs"],
     ["\\\\fileserver\\share\\runs", "unc:\\\\fileserver\\share\\runs"],
     ["/home/someone/tutorbench/runs", "home:/home/someone/tutorbench/runs"],
@@ -106,7 +400,6 @@ test("privacy scan: every kind of leak is found (counter-examples)", () => {
     ["id 11010519491231002X", "id-cn:11010519491231002X"],
   ];
   for (const [text, want] of cases) assert.deepEqual(found(text), [want], text);
-  // A token given as a header value is found whatever names it.
   assert.deepEqual(found("x-api-key: SYNTHETIC0123456789"), ["assignment:x-api-key: SYNTHETIC0123456789"]);
 });
 
@@ -121,115 +414,21 @@ test("privacy scan: hashes, run ids, times, links, numbers and ordinary text are
   const noisy = [];
   for (const r of S.records) for (const a of r.attempts || []) for (const m of a.transcript || []) if (E.scanString(m.text).length) noisy.push(r.runId + " " + m.i);
   assert.deepEqual(noisy, []);
+  // Nor does Codex's research context.
+  assert.deepEqual(E.scanFiles([{ path: E.CONTEXT.file, json: CTX }]), []);
 });
 
-test("privacy scan: a sensitive JSON key with a value is a hit, wherever it sits; empty ones are not", () => {
+test("privacy scan: a sensitive JSON key with a value is a hit, wherever it sits; a key that is itself a leak is never named", () => {
   const hits = E.scanFiles([{ path: "x.json", json: { a: { email: "x" }, list: [{ studentName: "Li" }], token: "", phone: null, outputTokens: 5, "a/b": { password: "p" } } }]);
-  assert.deepEqual(hits.map(h => [h.where, h.kind]), [["/a/email", "field"], ["/list/0/studentName", "field"], ["/a~1b/password", "field"]]);
+  assert.deepEqual(hits.map(h => [h.where, h.kind]), [["/a/email", "field"], ["/list/0/studentName", "field"], ["/*/password", "field"]]);
   const text = E.scanFiles([{ path: "r.txt", text: "fine\nmail me: a@b.co\n" }]);
   assert.deepEqual(text.map(h => [h.path, h.where, h.rule]), [["r.txt", "line 2", "email"]]);
-  // A hit shows only its first characters and its length, never the whole value.
-  const [h] = E.scanFiles([{ path: "k.txt", text: K.sk + "SYNTHETICabcdefghijklmnopqrstuvwxyz" }]);
-  assert.equal(h.excerpt, "sk-…(38)");
+  const keyed = E.scanFiles([{ path: "k.json", json: { [LEAK.mail]: { note: "call " + LEAK.phone } } }]);
+  assert.deepEqual(keyed.map(h => [h.where, h.rule]), [["/* (key)", "email"], ["/*/note", "phone-cn"]]);
+  assert.ok(!JSON.stringify(keyed).includes("example.com") && !JSON.stringify(keyed).includes(LEAK.phone));
 });
 
 test("id check digit: only a valid 18-digit id reads as one", () => {
   assert.equal(E.idChecksum("11010519491231002X"), true);
   assert.equal(E.idChecksum("110105194912310021"), false);
-});
-
-// ---------- the tiers ----------
-test("tiers nest: summary, then analysis, then cases; each holds only its files", () => {
-  const F = facts({ cases: [aCase()], permission: true });
-  const names = tier => E.pack(F, tier).files.map(f => f.path);
-  assert.deepEqual(names("summary"), ["README.txt", "summary.json", "manifest.json", "SHA256SUMS.txt"]);
-  assert.deepEqual(names("analysis"), ["README.txt", "summary.json", "analysis.json", "cells.csv", "records.csv", "manifest.json", "SHA256SUMS.txt"]);
-  assert.deepEqual(names("case"), ["README.txt", "summary.json", "analysis.json", "cells.csv", "records.csv", "cases/01-run-cccccccccccc.json", "cases.csv", "manifest.json", "SHA256SUMS.txt"]);
-  for (const tier of E.TIERS) {
-    const b = E.pack(F, tier), all = b.files.map(f => f.data).join("\n");
-    assert.deepEqual([b.ready, b.hits, b.blockers], [true, [], []], tier);
-    // Never the prompt text, the raw output, a field not named, the reviewer or the folder.
-    for (const bad of ["You are a tutor", "sk-SYNTHETIC", "RAW OUTPUT", "sk-NOTCOPIED", "A Reviewer Name", "code save", "systemPrompt", "\"raw\"", "\"folder\""]) assert.ok(!all.includes(bad), tier + ": " + bad);
-    // Conversation text only in a case pack.
-    assert.equal(all.includes("It is 1/3."), tier === "case", tier);
-    const m = JSON.parse(b.files.find(f => f.path === "manifest.json").data);
-    assert.deepEqual([m.schema, m.schemaVersion, m.tier, m.tiers.at(-1), m.privacy.hits, m.source.folderName], ["tutorbench.observatory-evidence-pack", 1, tier, tier, 0, "not exported"]);
-  }
-});
-
-test("a case pack: only picked conversations, with eligibility, the whole denominator and its attribution", () => {
-  const F = facts({ cases: [aCase(), aCase({ runId: "run-" + "d".repeat(64), verdict: "good", reasons: [] })], casesMissing: 1, permission: true });
-  const b = E.pack(F, "case"), files = new Map(b.files.map(f => [f.path, f.data]));
-  const c = JSON.parse(files.get("cases/02-run-dddddddddddd.json"));
-  assert.deepEqual(c.selection, { by: "hand", position: 2, of: 2, pickedAt: "2026-11-24T10:02:00.000Z".replace("2026-11-24T10:02", "2026-12-18T11:00") });
-  assert.deepEqual([c.eligibility.value, c.eligibility.rule, c.eligibility.en], ["synthetic", "sample", "Synthetic, not evidence"]);
-  assert.deepEqual([c.denominator.batchRecords, c.denominator.scored, c.denominator.judgeConfig], [4, 2, "synthetic-panel-v1"]);
-  assert.match(c.denominator.en, /^Picked by hand: case 2 of 2 picked from the batch's 4 records \(2 scored under synthetic-panel-v1\)\. Not a sample/u);
-  assert.deepEqual(c.attribution.execution, { status: "unverified", basis: "no-receipt" });
-  assert.equal(c.attribution.ledger, "not read");
-  assert.deepEqual(c.record.transcript[0], { i: 1, role: "student", scripted: true, text: "which is bigger 1/3 or 1/4?" });
-  assert.equal(c.record.tutor.systemPrompt, undefined);
-  const m = JSON.parse(files.get("manifest.json"));
-  assert.deepEqual(m.cases, { picked: 2, selection: "by hand", permission: "confirmed in the page before saving", pickedNotLoaded: 1 });
-  assert.equal(files.get("cases.csv").trim().split("\r\n").length, 3);
-});
-
-test("a case pack is not saved without picked conversations or the person's confirmation", () => {
-  assert.deepEqual(E.pack(facts(), "case").blockers, ["no-cases", "permission"]);
-  assert.deepEqual(E.pack(facts({ cases: [aCase()] }), "case").blockers, ["permission"]);
-  assert.equal(E.pack(facts({ cases: [aCase()], permission: true }), "case").ready, true);
-  // Summary and analysis need neither.
-  assert.equal(E.pack(facts(), "summary").ready, true);
-});
-
-test("leak counter-examples: a key, a path or personal data in what a pack copies stops it, and says where", () => {
-  const where = (F, tier) => E.pack(F, tier).hits.map(h => [h.path, h.where, h.kind]);
-  // A key in the purpose the batch file states.
-  const k = facts();
-  k.dossier.purpose.text = "rerun with key " + K.sk + "SYNTHETICabcdefghijklmnopqrstuvwxyz";
-  let b = E.pack(k, "summary");
-  assert.deepEqual([b.ready, b.blockers], [false, ["privacy"]]);
-  assert.deepEqual(where(k, "summary"), [["summary.json", "/dossier/purpose/text", "secret"]]);
-  // A private path in a tutor's label reaches every file that names the tutor.
-  const p = facts();
-  p.conclusion.tutors[0].tutor = "E:\\AI\\code save\\re tutor";
-  p.records[0].tutor = p.conclusion.tutors[0].tutor;
-  assert.deepEqual(where(p, "analysis"), [["summary.json", "/conclusion/tutors/0/tutor", "private-path"], ["records.csv", "line 2", "private-path"]]);
-  // Personal data in a picked conversation: only the case file holds the text.
-  const c = facts({ cases: [aCase({ transcript: [{ i: 1, role: "student", text: "my number is 13812345678, email li.lei@example.com" }] })], permission: true });
-  b = E.pack(c, "case");
-  assert.deepEqual(b.blockers, ["privacy"]);
-  assert.deepEqual(b.hits.map(h => [h.path, h.where, h.rule]), [["cases/01-run-cccccccccccc.json", "/record/transcript/0/text", "phone-cn"],
-    ["cases/01-run-cccccccccccc.json", "/record/transcript/0/text", "email"]]);
-  // The page never shows the whole value of a hit.
-  for (const h of b.hits) assert.ok(!h.excerpt.includes("13812345678") && !h.excerpt.includes("li.lei@example.com"), h.excerpt);
-  // A limit that names folders is a hit too (the page passes limits with folder names left out).
-  const l = facts({ limits: [{ level: "warn", key: "limFolders", en: "read from 2 folders (/home/someone/runs, D:\\runs)", zh: "读自 2 个文件夹" }] });
-  assert.deepEqual(where(l, "summary").map(x => x[0] + " " + x[2]), ["README.txt private-path", "README.txt private-path", "summary.json private-path", "summary.json private-path"]);
-});
-
-test("the same facts make the same bytes; the zip holds exactly the files, and the sums and manifest match them", () => {
-  const F = facts({ cases: [aCase()], permission: true });
-  const a = E.pack(F, "case"), b = E.pack(structuredClone(F), "case");
-  assert.equal(a.sha256, b.sha256);
-  assert.equal(a.name, "evidence-case-synthetic-b6.zip");
-  const z = unzip(a.zip);
-  assert.deepEqual([...z.keys()], a.files.map(f => "evidence-case-synthetic-b6/" + f.path));
-  for (const f of a.files) assert.equal(z.get(a.folder + f.path), f.data);
-  const sums = z.get(a.folder + "SHA256SUMS.txt").trim().split("\n").map(l => l.split("  "));
-  assert.deepEqual(sums.map(x => x[1]), a.files.filter(f => f.path !== "SHA256SUMS.txt").map(f => f.path));
-  for (const [h, path] of sums) assert.equal(h, P.sha256(P.bytesOf(z.get(a.folder + path))), path);
-  const m = JSON.parse(z.get(a.folder + "manifest.json"));
-  for (const f of m.files) assert.equal(f.sha256, P.sha256(P.bytesOf(z.get(a.folder + f.path))), f.path);
-  // The README says what is left out and that nothing was uploaded, in both languages.
-  const readme = z.get(a.folder + "README.txt");
-  assert.match(readme, /nothing was uploaded\. \/ 用于外发。在浏览器里生成，没有上传。/u);
-  assert.match(readme, /Picked by hand, not a sample: never compute a rate from them\. \/ 手选，不是样本：不能拿来算比例。/u);
-});
-
-test("a batch id with odd characters never makes a path outside the pack's folder", () => {
-  const b = E.pack(facts({ batchId: "../../etc/x y" }), "summary");
-  assert.equal(b.folder, "evidence-summary-.._.._etc_x_y/");
-  const evil = E.pack(facts({ cases: [aCase({ runId: "../../x" })], permission: true }), "case");
-  assert.ok(evil.files.some(f => f.path === "cases/01-.._.._x.json"));
 });
