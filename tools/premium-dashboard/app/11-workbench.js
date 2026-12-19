@@ -1,9 +1,9 @@
-// Observatory, part 11 of 20: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
+// Observatory, part 11 of 21: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
 // stop it between jobs and resume it.
-// index.html loads app/00 to app/20 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/21 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort, mark, neRefresh, openDossier, openRun, openSettings, pip, render, renderNewLive, renderRailFoot, renderStatus, roman, spGate, st, t, techDetails,
+/* global $, M, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort, mark, neRefresh, openDossier, openRun, openSettings, pip, rcRevoke, render, renderNewLive, renderRailFoot, renderStatus, roman, spGate, st, t, techDetails,
   verAfterHello, verSync, whenShort */
 /* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
@@ -88,7 +88,11 @@ function wbHeartbeat() {
     w.beat = null;
     if (!document.hidden) {
       const before = look(w.helper.hello, w.helper.error), neverReached = !w.helper.hello, commit = w.helper.hello ? w.helper.hello.commit || null : null;
-      try { w.helper.hello = await wbApi("GET", "/api/hello"); w.helper.error = null; } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
+      try { w.helper.hello = await wbApi("GET", "/api/hello"); w.helper.error = null; } catch (e) {
+        w.helper.error = e.code || "helper_unreachable";
+        // A helper that cannot be reached takes the research context it served with it (B6-A: no old download).
+        rcRevoke(w.helper.error);
+      }
       if (look(w.helper.hello, w.helper.error) !== before) {
         if (neverReached && w.helper.hello) { w.beat = setTimeout(beat, WB_BEAT_MS); workbenchConnect(); return; }
         if (WB_VIEWS.has(st.view)) wbAlert(); else { renderRailFoot(); renderStatus(); }

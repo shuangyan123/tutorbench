@@ -155,11 +155,24 @@ export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }
   }
 
   const api = {
+    async "GET /api/research-context"(_, query) {
+      if (query.size) return [400, { error: "context_request" }];
+      const core = await contract("research-context.js");
+      if (typeof core?.researchContext !== "function") return [409, { error: "context_missing" }];
+      try { return core.researchContext(root); }
+      catch { return [409, { error: "context_blocked" }]; }
+    },
     "POST /api/check-spec": body => spec(body, false),
     "POST /api/compile-spec": body => spec(body, true),
     async "GET /api/version"() {
       const snapshot = await version();
       return { ...snapshot, runCommit: child && child.exitCode === undefined ? child.runCommit : null };
+    },
+    async "POST /api/evidence-authorization"(body, query) {
+      if (query.size) return [400, { error: "evidence_request" }];
+      const core = await contract("evidence-authorization.js");
+      if (typeof core?.evidenceAuthorization !== "function") return [409, { error: "evidence_missing" }];
+      return core.evidenceAuthorization(root, body) ?? [400, { error: "evidence_request" }];
     },
     async "GET /api/hello"() {
       return { root, cli: existsSync(cli), plan: !!(await contract("plan-contract.js")), progress: !!(await contract("progress.js")),

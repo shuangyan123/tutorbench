@@ -8,7 +8,7 @@ import type { RunRecord } from "./runner.js";
 
 export const exists = (path: string) => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
 
-function openLedger(root: string) {
+export function openLedger(root: string) {
   const file = join(root, ".premium.sqlite");
   // WAL 即便只读也可能创建 -shm。只接受 Store 默认的回滚日志格式。
   if (["-journal", "-wal", "-shm"].some(suffix => exists(file + suffix))) throw new Error();

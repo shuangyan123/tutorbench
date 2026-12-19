@@ -1,8 +1,8 @@
-// Observatory, part 9 of 20: The run drawer and the tooltip.
-// index.html loads app/00 to app/20 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 9 of 21: The run drawer and the tooltip.
+// index.html loads app/00 to app/21 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, HEAD, M, SPH, SPW, SP_ROOM, clear, clsOf, code, colon, copyLink, drawSpecimen, drawStudent, el, fmtInt,
+/* global $, HEAD, M, SPH, SPW, SP_ROOM, caseToggle, clear, clsOf, code, colon, copyLink, drawSpecimen, drawStudent, el, fmtInt,
   fpText, inferenceText, kindOf, mark, maxTurnsOf, noteUi, partsView, pcheck, pip, promptName, secs, shaHex,
   shortCommit, shortHash, smallTable, specimenData, specimenTip, st, studentData, studentTip, svg, t, tOr, textBox,
   timelineSection, usd, verdictMark, when, whenShort, whoOf, closeNav */
@@ -60,7 +60,7 @@ function openRun(runId, keepFocus, focus) {
       M.isCalibrationKind(r.batchKind) && r.student ? el("span", { class: "mono muted" }, [t("id_student") + " " + (r.student.requestedModel || "—"),
         inferenceText(M.studentProfile(r, d.batches.find(b => b.batchId === r.batchId)), true), r.code && r.code.gitCommit ? "runner " + shortCommit(r.code.gitCommit) : null].filter(Boolean).join(" · ")) : null,
       el("span", { class: "mono muted" }, t("runId") + " " + r.runId)),
-    el("div", { class: "drawer-actions" }, el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink")),
+    el("div", { class: "drawer-actions" }, caseToggle(r), el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink")),
       el("button", { type: "button", onclick: closeDrawer, id: "drawer-close" }, t("close")))));
 
   // 当前评分只锚定最终对话，避免从之前作废的尝试中定位同号回合。
