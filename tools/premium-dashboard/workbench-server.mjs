@@ -161,6 +161,12 @@ export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }
       const snapshot = await version();
       return { ...snapshot, runCommit: child && child.exitCode === undefined ? child.runCommit : null };
     },
+    async "POST /api/evidence-authorization"(body, query) {
+      if (query.size) return [400, { error: "evidence_request" }];
+      const core = await contract("evidence-authorization.js");
+      if (typeof core?.evidenceAuthorization !== "function") return [409, { error: "evidence_missing" }];
+      return core.evidenceAuthorization(root, body) ?? [400, { error: "evidence_request" }];
+    },
     async "GET /api/hello"() {
       return { root, cli: existsSync(cli), plan: !!(await contract("plan-contract.js")), progress: !!(await contract("progress.js")),
         node: process.version, platform: process.platform, commit: gitHead(root), version: packageVersion(root), run: runState() };

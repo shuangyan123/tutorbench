@@ -5,6 +5,7 @@
 // tested. Materials are synthetic (examples/premium) and sit in a folder whose name has a space and CJK characters.
 /* global URL, setTimeout */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { Agent, request } from "node:http";
@@ -391,6 +392,19 @@ test("spec import through Helper, bound plan, single use and offline progress", 
   assert.ok(progress.text.includes('"schemaVersion":1'));
   const record = JSON.parse(readFileSync(join(repo, out, "records", confirmed.plan.jobs[0].runId + ".json"), "utf8"));
   assert.equal(record.batchId, spec.batchId);
+  const route = "/api/evidence-authorization";
+  const batch = JSON.parse(readFileSync(join(repo, out, "batches", spec.batchId + ".json"), "utf8"));
+  const digest = () => "sha256:" + createHash("sha256").update(JSON.stringify([batch, [record]])).digest("hex");
+  const requestBody = { out, batchId: spec.batchId, sourceSha256: digest() };
+  assert.deepEqual(await ok("POST", route, requestBody), {
+    schema: "tutorbench.evidence-authorization", schemaVersion: "0.1", status: "authorized",
+    code: "verified", maxTier: "case", profile: "synthetic-tiles", visibility: "synthetic", sourceSha256: digest(),
+  });
+  record.attempts[0].transcript[0].text = "synthetic substituted dialogue";
+  const denied = await ok("POST", route, { ...requestBody, sourceSha256: digest() });
+  assert.deepEqual([denied.status, denied.code, denied.maxTier], ["denied", "source_mismatch", null]);
+  for (const r of [await call("POST", route + "?extra=1", requestBody), await call("POST", route, { ...requestBody, record })])
+    assert.deepEqual(r, { status: 400, v: { error: "evidence_request" } });
   assert.equal(run.invocationId, W.readProgress(progress.text, spec.batchId).latest.invocationId);
   assert.deepEqual(run.attribution, { status: "verified", records: [{ logicalRunId: record.runId, runId: record.runId }] });
   assert.equal((await plan()).plan.counts.complete, 1);
