@@ -1,0 +1,460 @@
+// Compare (OBS-002 B7-B, app/21-compare.js) on Codex's B7-A contract (M.compareControls), in a real browser: Chrome or
+// Chromium over CDP, the transport of the other Observatory browser tests.
+//
+// - Order: what is compared (pickers, swap, both sides, the setups as recorded with the contract's marks) before the
+//   contract's status and its three lists, the results with both denominators, and the case-by-case reader.
+// - The status is the contract's alone: the synthetic sample's pair reads as unknown conditions (its tutor reasoning mode
+//   was never recorded, and the page says so without filling anything in); the demonstration as single variable; the
+//   five statuses and an unreadable answer each show as the contract gives them, a null difference never as zero.
+// - The sides keep every run: failed and unscored runs, repeats, whatever the overview's filters say.
+// - Results: the whole and the common scored denominators side by side, as the contract counts them; the unmatched
+//   cases by the contract's status, each run a click from the drawer.
+// - Two lanes: each side's run in a case picked on its own (never paired by position or repeat), lined up by message
+//   number, with verdicts, reasons, failure evidence and judges; both picks in the address; the drawer from a lane; on a
+//   narrow screen A comes whole, then B.
+// - The synthetic single-variable demonstration, labelled synthetic, opened from the sample and on the website's copy.
+// - Nothing asks the helper about a comparison, on a file page or the helper's own.
+// - 1080p, 2K and 4K desktops and a phone, both languages: no sideways scroll, lanes side by side only when wide, the
+//   messages kept to a reading measure on the widest screens.
+//
+// Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
+/* global applyHash, catalogueNow, cmpSideList, document, Event, M, CX, PREMIUM_SAMPLE, getComputedStyle, load, loadSampleScripts, location, render, st, window, setTimeout */
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
+import { writeDemo } from "./demo-page.mjs";
+import { createWorkbench } from "./workbench-server.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = resolve(here, "../..");
+const PAGE = pathToFileURL(join(here, "index.html")).href;
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+
+async function withPage({ width = 1920, height = 1080, lang = "en", url = PAGE, origin = null } = {}, run) {
+  const browser = await launchBrowser(findBrowser());
+  try {
+    const page = await openPage(browser);
+    await page.viewport(width, height);
+    const external = [], errors = [];
+    const local = u => /^(file|data|blob):/u.test(u) || (origin && u.startsWith(origin));
+    browser.waitFor(m => { if (m.method === "Network.requestWillBeSent" && !local(m.params.request.url)) external.push(m.params.request.url); return false; }, "requests", 600000).promise.catch(() => {});
+    browser.waitFor(m => {
+      if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+      return false;
+    }, "errors", 600000).promise.catch(() => {});
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem("premium-dashboard-lang", ${JSON.stringify(lang)}); } catch {}` });
+    // Every call the page makes, in order (the helper's own ones included).
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+      window.__calls = [];
+      const real = window.fetch;
+      window.fetch = (u, o) => { window.__calls.push(((o && o.method) || "GET") + " " + String(u).split("?")[0]); return real(u, o); };
+    })()` });
+    await page.send("Page.navigate", { url });
+    for (let i = 0; i < 100 && !(await page.evaluate("document.readyState === 'complete' && typeof st === 'object'")); i++) await sleep(100);
+    await sleep(100);
+    const h = {
+      page,
+      eval: expr => page.evaluate(expr),
+      call: (fn, ...args) => page.call(fn, ...args),
+      until: async (fn, label, args = [], tries = 100) => {
+        for (let i = 0; i < tries; i++) { if (await page.call(fn, ...args)) return; await sleep(100); }
+        assert.fail("waited for " + label);
+      },
+      calls: () => page.call(() => window.__calls.slice()),
+      // The sample, as the sample (synthetic) or as if read from a runs folder.
+      sample: async () => { await page.evaluate("document.getElementById('load-sample').click(); true"); await h.until(() => !!st.dataset, "the sample"); },
+      asFolder: async () => {
+        await page.call(() => loadSampleScripts().then(() => true));
+        await page.call(() => { const s = PREMIUM_SAMPLE; load({ records: s.records, batches: s.batches, reports: s.reports || [] }, { kind: "folder", name: "runs", folders: 1 }); return true; });
+      },
+      compare: async () => { await page.call(() => { st.view = "compare"; render(); return true; }); await sleep(150); },
+      // The sides the picker offers, found by what the records hold.
+      key: (field, value, batches) => page.call((f, v, b) => {
+        const g = cmpSideList().find(x => x.setup[f] === v && (b == null || x.batches.join() === b));
+        return g ? g.key : null;
+      }, field, value, batches ?? null),
+      // The contract's answer for the pair on screen, computed here the way the page does.
+      result: () => page.call(() => {
+        const list = cmpSideList(), A = list.find(g => g.key === st.cmpA), B = list.find(g => g.key === st.cmpB);
+        return M.compareControls(A.views, B.views, CX.evidenceOf(catalogueNow().entries));
+      }),
+      demo: async () => {
+        await page.call(() => { document.querySelector("#compare .cmp-demo button").click(); return true; });
+        await h.until(() => !!st.source && st.source.demo === "compare" && !!document.querySelector("#compare .cmp-core"), "the demonstration");
+      },
+      pick: (side, key) => page.call((s, k) => { const sel = document.getElementById("cmp-" + s); sel.value = k; sel.dispatchEvent(new Event("change")); return sel.value === k; }, side, key),
+      // What the compare plate shows, top to bottom.
+      shown: () => page.call(() => {
+        const box = document.getElementById("compare"), q = s => box.querySelector(s), all = s => [...box.querySelectorAll(s)];
+        const order = ["#cmp-a", ".cmp-sides", ".cmp-settings", ".cmp-core", ".cmp-dims", ".cmp-heads", "table.cmp-den", ".cmp-cover", ".spread.cmp"].map(s => q(s));
+        const pos = order.map(n => (n ? n.getBoundingClientRect().top + window.scrollY : null));
+        const dims = cls => all(".cmp-dims .dim." + cls).map(n => n.getAttribute("data-dim"));
+        return {
+          steps: all(".cmp-step h3").map(n => n.textContent), pos,
+          demo: q(".cmp-demo") ? { text: q(".cmp-demo").textContent, on: q(".cmp-demo").classList.contains("on") } : null,
+          status: q(".cmp-core") && q(".cmp-core").getAttribute("data-status"), title: q(".core-title") && q(".core-title").textContent,
+          why: q(".core-why") && q(".core-why").textContent, changes: dims("change"), unknown: dims("unknown"), conflicts: dims("conflict"),
+          caveat: q(".cmp-caveat") && q(".cmp-caveat").textContent, elig: q(".cmp-elig") && q(".cmp-elig").textContent,
+          read: q(".cmp-read") && [q(".cmp-read").className, q(".cmp-read").textContent],
+          marks: all(".cmp-settings .drow:not(.head)").map(r => [r.className.replace("drow", "").trim(), r.lastChild.textContent]),
+          delta: q(".cmp-delta") && [q(".cmp-delta").className, q(".cmp-delta").textContent, q(".cmp-delta").getAttribute("data-null")],
+          rates: all(".cmp-head .cmp-rate").map(n => n.textContent),
+          den: all("table.cmp-den tbody tr").map(r => [...r.children].map(c => c.textContent)),
+          counts: q(".cmp-counts") && q(".cmp-counts").textContent,
+          others: all(".cmp-only").map(n => [n.getAttribute("data-status"), n.querySelectorAll("li").length]),
+          rows: all(".spread.cmp .srow[data-cell-status]").map(n => [n.querySelector(".cell-pick").getAttribute("data-cell"), n.getAttribute("data-cell-status"), n.querySelector(".delta").textContent]),
+          overall: q(".spread.cmp .srow.overall .delta") && q(".spread.cmp .srow.overall .delta").textContent,
+          drops: !!q(".drop-bar"),
+        };
+      }),
+    };
+    await run(h);
+    assert.deepEqual(external, [], "no request leaves the page");
+    assert.deepEqual(errors, [], "no script error");
+  } finally {
+    await browser.close();
+  }
+}
+const noCompareCall = calls => calls.filter(c => /compare/iu.test(c));
+const LABEL = { single: { en: "Single variable", zh: "单变量对照" }, zero: { en: "No variable changed", zh: "零变量" }, multiple: { en: "Multiple variables", zh: "多变量" },
+  unknown: { en: "Unknown conditions", zh: "条件未知" }, incomparable: { en: "Incomparable", zh: "不可比" } };
+const DESC = { en: /^Descriptive comparison only\./u, zh: /^只能进行描述性比较。/u };
+// The denominators as the plate shows them: [whole A, whole B, common A, common B] by row label.
+const den = (s, label) => s.den.find(r => r[0] === label).slice(1);
+const want4 = (r, key) => [r.a[key], r.b[key], r.matched.a[key], r.matched.b[key]].map(String);
+
+test("the sample's pair: conditions first, the contract says unknown conditions, the tutor's reasoning mode stays unknown, no difference", async () => {
+  for (const lang of ["en", "zh"]) {
+    await withPage({ lang }, async h => {
+      await h.sample();
+      await h.compare();
+      const s = await h.shown(), r = await h.result();
+      assert.deepEqual(s.steps.map(x => x.match(/^[IV]+/u)[0]), ["I", "II", "III", "IV"]);
+      assert.ok(s.pos.every(p => p != null), "every part is on screen");
+      assert.deepEqual(s.pos, [...s.pos].sort((a, b) => a - b), "conditions, then the status, then the results");
+      assert.equal(await h.call(() => st.cmpA === cmpSideList().find(g => g.batches.join() === "synthetic-prompt-08" && g.setup.tutor === "Atlas · coach (synthetic)").key), true);
+      assert.ok(s.demo && !s.demo.on, "the sample says what it is and offers the demonstration");
+      assert.match(s.demo.text, lang === "en" ? /did not record the tutor's reasoning mode.*Unknown conditions/u : /导师推理模式等条件没有记下.*条件未知/u);
+      assert.equal(r.status, "unknown");
+      assert.equal(s.status, "unknown");
+      assert.equal(s.title, LABEL.unknown[lang]);
+      assert.deepEqual([s.changes, s.unknown, s.conflicts], [r.changes, r.unknown, r.conflicts]);
+      assert.ok(s.unknown.includes("tutorInference"));
+      assert.match(s.caveat, lang === "en" ? /^Tutor reasoning mode not recorded: .*No default is filled in/u : /^导师推理模式未记录：.*不补默认值/u);
+      // The settings table marks what the contract says, never the page's own comparison.
+      const marks = Object.fromEntries(s.marks);
+      assert.ok(s.marks.some(([c, w]) => c === "is-change" && w === (lang === "en" ? "confirmed change" : "已确认差异")));
+      assert.equal(s.marks.filter(([c]) => c === "is-unknown").length, 2, "both reasoning modes");
+      assert.ok(marks["is-label"]);
+      assert.match(s.read[0], /\bdesc\b/u);
+      assert.match(s.read[1], DESC[lang]);
+      assert.match(s.elig, lang === "en" ? /A Synthetic, not evidence · B Synthetic, not evidence.*no research eligibility and no causal reading/u : /A 合成，不作证据 · B 合成，不作证据.*不授予科研资格，也不作因果解释/u);
+      // No difference anywhere, and never a zero in its place.
+      assert.equal(s.delta[2], "unknown");
+      assert.match(s.delta[1], lang === "en" ? /^—Unknown conditions: the contract gives no difference \(not 0\)$/u : /^—条件未知：契约不给差值（不是 0）$/u);
+      assert.equal(s.overall, "—");
+      assert.ok(s.rows.every(x => x[2] === "—"));
+      assert.equal(s.drops, false, "no 'B lower' filter without a difference");
+      assert.ok(!/[+−±]\d/u.test(s.overall + s.rows.map(x => x[2]).join("")));
+      assert.deepEqual(den(s, lang === "en" ? "Runs" : "对话"), want4(r, "total"));
+      assert.deepEqual(noCompareCall(await h.calls()), []);
+    });
+  }
+});
+
+test("the demonstration: single variable by the contract, synthetic and said so, opened from the sample and left again", async () => {
+  for (const lang of ["en", "zh"]) {
+    await withPage({ lang }, async h => {
+      await h.sample();
+      await h.compare();
+      await h.demo();
+      const s = await h.shown(), r = await h.result();
+      assert.deepEqual([r.status, r.changes, r.unknown, r.conflicts, r.researchEligible, r.causal], ["single", ["tutorPrompt"], [], [], false, false]);
+      assert.equal(s.status, "single");
+      assert.equal(s.title, LABEL.single[lang]);
+      assert.deepEqual([s.changes, s.unknown, s.conflicts], [["tutorPrompt"], [], []]);
+      assert.equal(s.caveat, null, "every condition is stated, the reasoning mode included");
+      assert.ok(s.demo.on);
+      assert.match(s.demo.text, lang === "en" ? /synthetic data.*built by a script.*not written by the runner.*no research finding/u : /合成数据.*记录由脚本构造.*不是 Runner 产出.*不是科研结论/u);
+      assert.match(await h.eval("document.getElementById('source').textContent"), lang === "en" ? /^Synthetic comparison demo · 22 conversations · 2 batches/u : /^合成对照演示 · 22 段对话 · 2 个批次/u);
+      assert.match(s.read[0], /\bsingle\b/u);
+      assert.match(s.read[1], lang === "en" ? /no causal effect and no formal research finding/u : /不是因果效应，也不是正式科研结论/u);
+      assert.equal(s.delta[2], null);
+      assert.match(s.delta[1], lang === "en" ? /^\+10points · B against Asingle variable, descriptive, not causal$/u : /^\+10个百分点 · B 比 A单变量对照，描述性，非因果$/u);
+      assert.equal(s.overall, "+10");
+      assert.deepEqual(s.rates, ["90%", "100%"]);
+      assert.ok(s.drops);
+      // One case only B ran: its row says so and has no difference.
+      assert.deepEqual(s.rows.filter(x => x[1] !== "matched"), [["synthetic-loops@1.0.0/zh-CN", "only_b", "—"]]);
+      assert.deepEqual(s.others, [["only_b", 1]]);
+      assert.equal(s.counts, lang === "en" ? "Scored on both sides 5 · B only 1" : "双侧均有评分 5 · 仅 B 侧有记录 1");
+      for (const [label, key] of lang === "en" ? [["Runs", "total"], ["Scored", "scored"], ["· Fail", "fail"], ["Error", "error"]] : [["对话", "total"], ["已评分", "scored"], ["· 不合格", "fail"], ["出错", "error"]]) {
+        assert.deepEqual(den(s, label), want4(r, key), label);
+      }
+      assert.deepEqual(den(s, lang === "en" ? "Repeats (extra runs of a case)" : "重复运行（同一单元多出的运行）"), [String(r.a.repeats), String(r.b.repeats), "—", "—"]);
+      // Back to the full sample: the sample's own pair, unknown again.
+      await h.call(() => { document.querySelector("#compare .cmp-demo button").click(); return true; });
+      await h.until(() => !!st.source && st.source.kind === "sample" && !st.source.demo && !!document.querySelector("#compare .cmp-core"), "the sample again");
+      assert.equal((await h.shown()).status, "unknown");
+      assert.deepEqual(noCompareCall(await h.calls()), []);
+    });
+  }
+});
+
+test("each status as the contract gives it, and an answer the page cannot read shows nothing of it", async () => {
+  for (const lang of ["en", "zh"]) {
+    await withPage({ lang }, async h => {
+      await h.sample();
+      await h.compare();
+      // A real incomparable pair: a setup scored under another judge configuration than the one counted.
+      const ka = await h.key("tutorModel", "atlas-2026-10"), kb = await h.call(() => cmpSideList().find(g => g.setup.judgeConfig === "synthetic-panel-v2").key);
+      assert.ok(ka && kb);
+      await h.pick("a", ka);
+      await h.pick("b", kb);
+      let s = await h.shown(), r = await h.result();
+      assert.equal(r.status, "incomparable");
+      assert.equal(s.status, "incomparable");
+      assert.equal(s.title, LABEL.incomparable[lang]);
+      assert.deepEqual(s.conflicts, r.conflicts);
+      assert.ok(s.conflicts.includes("population"));
+      assert.match(s.read[1], DESC[lang]);
+      assert.equal(s.delta[2], "incomparable");
+      assert.match(s.delta[1], lang === "en" ? /\(not 0\)/u : /（不是 0）/u);
+      assert.ok(s.rows.every(x => x[2] === "—"));
+      // Zero and multiple, as the contract would answer them for the demonstration's pair.
+      await h.demo();
+      const as = (patch) => h.call(p => {
+        const real = M.compareControls;
+        M.compareControls = (...args) => { const x = real(...args); Object.assign(x, p.top); if (p.delta !== undefined) x.matched.delta = p.delta; return x; };
+        try { render(); } finally { M.compareControls = real; }
+        return true;
+      }, patch);
+      await as({ top: { status: "zero", changes: [] } });
+      s = await h.shown();
+      assert.deepEqual([s.status, s.title, s.changes], ["zero", LABEL.zero[lang], []]);
+      assert.match(s.read[1], DESC[lang]);
+      assert.match(s.delta[1], lang === "en" ? /nothing changed, variation only/u : /零变量，只是波动/u);
+      await as({ top: { status: "multiple", changes: ["tutorModel", "tutorPrompt"] } });
+      s = await h.shown();
+      assert.deepEqual([s.status, s.title, s.changes], ["multiple", LABEL.multiple[lang], ["tutorModel", "tutorPrompt"]]);
+      assert.match(s.read[1], DESC[lang]);
+      assert.match(s.why, lang === "en" ? /^2 confirmed changes: Tutor model, Tutor strategy/u : /^已确认的差异有 2 项：导师模型、导师策略/u);
+      assert.match(s.delta[1], lang === "en" ? /descriptive difference/u : /描述性差值/u);
+      // Unknown with the difference the contract withholds: no number, and not zero.
+      await as({ top: { status: "unknown", unknown: ["tutorInference"] }, delta: null });
+      s = await h.shown();
+      assert.deepEqual([s.status, s.unknown, s.delta[2]], ["unknown", ["tutorInference"], "unknown"]);
+      assert.ok(s.caveat);
+      // A status its own lists contradict, or a difference beside an unknown: unreadable, and nothing of it shows.
+      for (const bad of [{ top: { status: "single", changes: ["tutorModel", "tutorPrompt"] } }, { top: { status: "unknown", unknown: ["tutorInference"] } }, { top: { researchEligible: true } }]) {
+        await as(bad);
+        s = await h.shown();
+        assert.equal(s.status, "invalid", JSON.stringify(bad));
+        assert.equal(s.title, lang === "en" ? "Comparison result unreadable" : "对照结果无法读取");
+        assert.deepEqual([s.rates, s.den, s.rows, s.steps.length], [[], [], [], 2]);
+        assert.match(s.read[1], DESC[lang]);
+      }
+    });
+  }
+});
+
+test("sides keep every run: failed and unscored runs with their setup, whatever the overview's filters", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    await h.compare();
+    const ka = await h.key("tutor", "Dune (synthetic)", "synthetic-pilot-02,synthetic-smoke-04"), kb = await h.key("tutor", "Dune (synthetic)", "synthetic-student-07");
+    assert.ok(ka && kb);
+    await h.pick("a", ka);
+    await h.pick("b", kb);
+    const s = await h.shown(), r = await h.result();
+    assert.equal(r.a.total, 18);
+    assert.equal(r.a.error + r.a.studentInvalid, 3);
+    assert.deepEqual(den(s, "Error"), want4(r, "error"));
+    assert.deepEqual(den(s, "Invalid student"), want4(r, "studentInvalid"));
+    assert.deepEqual(den(s, "No scoring"), [String(r.a.missingScoring), String(r.b.missingScoring), "—", "—"]);
+    assert.match(await h.eval("document.querySelector('.cmp-side.a').textContent"), /Holds 3 runs with no judge configuration/u);
+    assert.match(await h.eval("document.querySelector('#cmp-a').selectedOptions[0].textContent"), /18 runs/u);
+    // The overview's filters narrow nothing here.
+    await h.call(() => { st.f.lang = "en"; st.f.batch = "synthetic-pilot-02"; st.f.cards = "latest"; render(); return true; });
+    await sleep(100);
+    assert.deepEqual((await h.result()).a.total, 18);
+    assert.deepEqual(den(await h.shown(), "Runs"), want4(r, "total"));
+    // The restart's superseded runs are left to their successors and counted on the side.
+    const restart = await h.call(() => cmpSideList().find(g => g.batches.includes("synthetic-restart-06")).key);
+    await h.pick("a", restart);
+    assert.match(await h.eval("document.querySelector('.cmp-side.a').textContent"), /1 run a restart took over is not counted; its successor is/u);
+    // The contract is never handed the run its successor replaced: no side the picker offers holds it.
+    assert.equal(await h.call(() => cmpSideList().flatMap(g => g.views).filter(v => v.state === "superseded").length), 0);
+    assert.equal(await h.call(() => cmpSideList().some(g => g.views.some(v => !!st.dataset.supersededBy[v.record.runId]))), false);
+    const rr = await h.result();
+    assert.equal(rr.a.superseded, 0);
+    assert.ok(!rr.conflicts.includes("population") || rr.b.superseded + rr.b.otherVersion > 0);
+  });
+});
+
+test("unmatched cases by the contract's status, each run a click from the drawer", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    await h.compare();
+    const ka = await h.key("tutorModel", "birch-2026-09"), kb = await h.key("tutorModel", "birch-2026-10");
+    await h.pick("a", ka);
+    await h.pick("b", kb);
+    const s = await h.shown(), r = await h.result();
+    const want = r.cells.filter(c => c.status !== "matched");
+    assert.ok(want.length > 0);
+    assert.deepEqual(s.others, [...new Set(want.map(c => c.status))].map(st0 => [st0, want.filter(c => c.status === st0).length]));
+    assert.deepEqual(s.rows.map(x => [x[0], x[1]]), r.cells.map(c => [c.cell, c.status]));
+    for (const label of ["Runs", "Scored", "· Good", "· Flawed", "Needs review"]) {
+      const key = { Runs: "total", Scored: "scored", "· Good": "good", "· Flawed": "flawed", "Needs review": "needsReview" }[label];
+      assert.deepEqual(den(s, label), want4(r, key), label);
+    }
+    assert.deepEqual(den(s, "Case–language pairs"), [r.cells.filter(c => c.a.total).length, r.cells.filter(c => c.b.total).length, r.matched.cells, r.matched.cells].map(String));
+    const first = await h.call(() => { const b = document.querySelector(".cmp-only .pair-run"); b.click(); return true; });
+    assert.ok(first);
+    await sleep(150);
+    assert.equal(await h.eval("document.getElementById('drawer').hidden"), false);
+    const cell = want[0].cell;
+    assert.equal(await h.eval("M.cellKey(M.runView(st.dataset.runs.find(x => x.runId === openRunId)))"), cell);
+  });
+});
+
+test("two lanes: each side's run picked on its own, both in the address, lined up by message, the drawer from a lane, stacked when narrow", async () => {
+  for (const [width, lang] of [[1920, "en"], [700, "zh"]]) {
+    await withPage({ width, lang }, async h => {
+      await h.sample();
+      await h.compare();
+      await h.demo();
+      const cell = "synthetic-fractions@1.0.0/en";
+      await h.call(c => { document.querySelector(`.cell-pick[data-cell="${c}"]`).click(); return true; }, cell);
+      await sleep(150);
+      const lanes = () => h.call(() => {
+        const g = document.querySelector("#compare .lanes");
+        if (!g) return null;
+        const kids = [...g.children], r = n => n.getBoundingClientRect();
+        const head = s => g.querySelector(".lane-head." + s);
+        return { n: kids.length, cols: getComputedStyle(g).gridTemplateColumns.split(" ").length,
+          heads: ["a", "b"].map(s => [Math.round(r(head(s)).top), Math.round(r(head(s)).left)]),
+          lastA: Math.round(Math.max(...kids.filter(k => k.classList.contains("a")).map(k => r(k).bottom))),
+          tabs: ["a", "b"].map(s => [...head(s).querySelectorAll(".lane-runs .tab")].map(b => [b.getAttribute("data-run"), b.getAttribute("aria-pressed")])),
+          open: ["a", "b"].map(s => head(s).querySelector(".lane-open").getAttribute("data-tip")) };
+      });
+      const want = await h.call(c => {
+        const list = cmpSideList(), A = list.find(g => g.key === st.cmpA), B = list.find(g => g.key === st.cmpB);
+        return { a: CX.runsIn(A.views, c).map(v => v.record.runId), b: CX.runsIn(B.views, c).map(v => v.record.runId) };
+      }, cell);
+      const rows = (ra, rb) => h.call((x, y) => {
+        const lines = id => M.attemptsOf(st.dataset.runs.find(r => r.runId === id)).at(-1).lines;
+        return CX.laneRows(lines(x), lines(y)).length;
+      }, ra, rb);
+      let l = await lanes();
+      assert.ok(l, "the lanes open under the case");
+      assert.deepEqual(l.tabs.map(t => t.map(x => x[0])), [want.a, want.b], "every run of each side, in the order made");
+      assert.deepEqual(l.open, [want.a[0], want.b[0]]);
+      assert.equal(l.n, 4 + 2 * (await rows(want.a[0], want.b[0])));
+      // B's second run beside A's first: A stays where it was.
+      await h.call(() => { document.querySelectorAll("#compare .lane-head.b .lane-runs .tab")[1].click(); return true; });
+      await sleep(150);
+      l = await lanes();
+      assert.deepEqual(l.open, [want.a[0], want.b[1]]);
+      assert.deepEqual(l.tabs[1].map(x => x[1]), ["false", "true"]);
+      assert.equal(l.n, 4 + 2 * (await rows(want.a[0], want.b[1])));
+      const p = await h.call(() => M.decodeViewState(location.hash).params);
+      assert.deepEqual([p.cell, p.ra, p.rb], [cell, want.a[0], want.b[1]]);
+      // The address brings both picks back.
+      await h.call(() => { const hash = location.hash; st.cmpRun = null; st.cmpCell = null; applyHash(hash); render(); return true; });
+      await sleep(150);
+      assert.deepEqual((await lanes()).open, [want.a[0], want.b[1]]);
+      const [ha, hb] = l.heads;
+      if (width >= 900) {
+        assert.equal(l.cols, 2);
+        assert.equal(ha[0], hb[0], "side by side");
+        assert.ok(hb[1] > ha[1]);
+      } else {
+        assert.equal(l.cols, 1);
+        assert.ok(hb[0] >= l.lastA, "A whole, then B");
+      }
+      // The drawer opens from a lane on that side's run.
+      await h.call(() => { document.querySelector("#compare .lane.b .lane-open").click(); return true; });
+      await sleep(150);
+      assert.equal(await h.eval("openRunId"), want.b[1]);
+      await h.eval("closeDrawer(); true");
+      // A case only B ran: A's lane says so, B's shows its run.
+      await h.call(() => { document.querySelector('.cell-pick[data-cell="synthetic-loops@1.0.0/zh-CN"]').click(); return true; });
+      await sleep(150);
+      assert.match(await h.eval("document.querySelector('#compare .lane-head.a').textContent"), lang === "en" ? /This side has no run of this case/u : /这一侧没有这个案例的记录/u);
+      assert.ok(await h.eval("!!document.querySelector('#compare .lane-head.b .lane-open')"));
+      assert.equal(await h.eval("document.documentElement.scrollWidth <= window.innerWidth"), true, "no sideways scroll");
+    });
+  }
+});
+
+test("nothing asks the helper about a comparison: a folder on a file page, and the helper's own page", async () => {
+  await withPage({}, async h => {
+    await h.asFolder();
+    await h.compare();
+    const s = await h.shown();
+    assert.equal(s.demo, null, "no synthetic banner outside the sample");
+    assert.ok(Object.keys(LABEL).includes(s.status));
+    assert.equal(s.status, (await h.result()).status);
+  });
+  const wb = createWorkbench({ root: repo });
+  const url = await wb.listen();
+  try {
+    await withPage({ url, origin: url.replace(/\/$/u, "") }, async h => {
+      await h.until(() => !!(st.wb && st.wb.helper && st.wb.helper.hello), "the helper");
+      await h.asFolder();
+      await h.compare();
+      await h.pick("a", await h.key("tutorModel", "birch-2026-09"));
+      await h.pick("b", await h.key("tutorModel", "birch-2026-10"));
+      const s = await h.shown();
+      assert.equal(s.status, (await h.result()).status);
+      assert.deepEqual(noCompareCall(await h.calls()), [], "no comparison request");
+    });
+  } finally { await wb.close(); }
+});
+
+test("the website's demo copy: the sample, then the demonstration from its own copy, and nothing called", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "observatory-compare-demo-"));
+  try {
+    writeDemo(dir, { csp: "default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'" });
+    for (const lang of ["zh", "en"]) {
+      await withPage({ lang, url: pathToFileURL(join(dir, "index.html")).href + "#compare" }, async h => {
+        await h.until(() => !!st.dataset, "the demo's sample");
+        await h.compare();
+        assert.equal((await h.shown()).status, "unknown");
+        await h.demo();
+        assert.equal((await h.shown()).status, "single");
+        assert.ok(await h.eval("[...document.scripts].some(s => s.src.endsWith('/sample/compare-demo.js') && s.src.startsWith(" + JSON.stringify(pathToFileURL(dir).href) + "))"));
+        assert.deepEqual((await h.calls()).filter(c => !c.startsWith("GET sample/")), [], "nothing but its samples");
+      });
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("1080p, 2K, 4K and a phone, both languages: no sideways scroll, a case open", async () => {
+  for (const [width, height] of [[1920, 1080], [2560, 1440], [3840, 2160], [390, 844]]) {
+    for (const lang of ["en", "zh"]) {
+      await withPage({ width, height, lang }, async h => {
+        await h.sample();
+        await h.compare();
+        await h.demo();
+        await h.call(() => { document.querySelector("#compare .cell-pick").click(); return true; });
+        await sleep(150);
+        const r = await h.call(() => {
+          const box = document.getElementById("compare"), lanes = box.querySelector(".lanes");
+          const wide = [...box.querySelectorAll("*")].filter(n => n.getBoundingClientRect().right > window.innerWidth + 1 && !n.closest(".scroll-x")).map(n => n.className || n.tagName).slice(0, 5);
+          return { over: document.documentElement.scrollWidth - window.innerWidth, wide, cols: lanes ? getComputedStyle(lanes).gridTemplateColumns.split(" ").length : 0,
+            measure: Math.max(...[...box.querySelectorAll(".lanes .lane-line .text")].map(n => n.getBoundingClientRect().width)) };
+        });
+        assert.ok(r.over <= 0, `${width} ${lang}: no sideways scroll (${r.wide.join(", ")})`);
+        assert.deepEqual(r.wide, []);
+        assert.equal(r.cols, width >= 900 ? 2 : 1);
+        assert.ok(r.measure > 0 && r.measure <= 1100, `a reading measure for the messages, also on a 4K screen (${r.measure})`);
+      });
+    }
+  }
+});

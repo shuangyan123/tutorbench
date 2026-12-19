@@ -503,11 +503,153 @@
     const scoredCells = list => new Set(list.filter(v => v.state === "scored").map(cell));
     const ca = scoredCells(a), cb = scoredCells(b);
     const common = new Set([...ca].filter(k => cb.has(k)));
-    const sa = summarize(a.filter(v => common.has(cell(v)))), sb = summarize(b.filter(v => common.has(cell(v))));
-    const delta = sa.passRate != null && sb.passRate != null ? sb.passRate - sa.passRate : null;
+    const { a: sa, b: sb, delta } = matchedRates(a, b, common);
     const clear = delta != null && (sb.passRange.lo > sa.passRange.hi || sb.passRange.hi < sa.passRange.lo);
     const byCell = [...common].sort().map(k => ({ cell: k, a: summarize(a.filter(v => cell(v) === k)), b: summarize(b.filter(v => cell(v) === k)) }));
     return { diff, changes, nameOnly, mixed, cells: common.size, a: sa, b: sb, delta, clear, byCell };
+  }
+
+  function matchedRates(a, b, common) {
+    const sa = summarize(a.filter(v => common.has(cellKey(v)))), sb = summarize(b.filter(v => common.has(cellKey(v))));
+    const delta = sa.passRate != null && sb.passRate != null ? sb.passRate - sa.passRate : null;
+    return { a: sa, b: sb, delta };
+  }
+
+  // B7-A 独立于旧概览的宽松比较。只输出维度名和聚合，不回传提示或调用明细。
+  const CONTROL_STATUS = {
+    single: { "zh-CN": "单变量对照", en: "Single variable" },
+    zero: { "zh-CN": "零变量", en: "No variable changed" },
+    multiple: { "zh-CN": "多变量", en: "Multiple variables" },
+    unknown: { "zh-CN": "条件未知", en: "Unknown conditions" },
+    incomparable: { "zh-CN": "不可比", en: "Incomparable" },
+  };
+  const recorded = x => typeof x === "string" && !!x.trim() && x !== "unknown";
+  const fingerprint = x => typeof x === "string" && /^sha256:[0-9a-f]{64}$/.test(x);
+  function controlModel(model) {
+    const route = [model?.developer, model?.provider, model?.requestedModel, model?.pinnedVersion, model?.resolvedModel];
+    return route.every(recorded) ? JSON.stringify(route) : null;
+  }
+
+  function controlPanel(config) {
+    const panel = config?.judges;
+    if (!Array.isArray(panel) || panel.length !== 3 || new Set(panel.map(j => j?.id)).size !== 3 ||
+        !panel.every(j => recorded(j?.id) && controlModel(j))) return null;
+    const models = panel.map(j => JSON.stringify([j.id, controlModel(j)])).sort();
+    if (has(config, "parametersSha256") ? !fingerprint(config.parametersSha256) : !Number.isFinite(config.temperature)) return null;
+    return JSON.stringify([models, config.parametersSha256, config.temperature]);
+  }
+
+  function knownCell(c) {
+    return recorded(c.id) && recorded(c.version) && ["en", "zh-CN"].includes(c.lang);
+  }
+
+  function controlSettings(v) {
+    const r = v.record, setup = setupOf(v), fields = {};
+    for (const role of ["tutor", "student"]) {
+      const side = r[role], p = side?.params, mode = inferenceOf(side);
+      fields[role + "Model"] = controlModel(side);
+      // reasoningEffort 有时也写在 params 内，不能计作两个变化。
+      const { reasoningEffort, ...params } = p || {};
+      const tempKnown = params.temperature === null || Number.isFinite(params.temperature) ||
+        (side?.studentInference && !has(side.studentInference, "temperature") && !has(params, "temperature"));
+      fields[role + "Params"] = tempKnown && Number.isSafeInteger(params.maxOutputTokens) && params.maxOutputTokens > 0
+        ? canonical(params) : null;
+      fields[role + "Inference"] = ((mode.thinking === "disabled" && mode.effort === "none") ||
+        (mode.thinking === "enabled" && ["low", "medium", "high", "max"].includes(mode.effort))) &&
+        (!side.studentInference || (mode.temperature === params.temperature && mode.maxOutputTokens === params.maxOutputTokens)) &&
+        (!has(p || {}, "reasoningEffort") || reasoningEffort === mode.effort) ? setup[role + "Inference"] : null;
+    }
+    fields.rules = recorded(setup.rules) ? setup.rules : null;
+    fields.runner = recorded(r.code?.runnerVersion) ? r.code.runnerVersion : null;
+    fields.responseFormat = r.schemaVersion === 5 && !has(r.student, "responseFormat") ? "legacy" : recorded(r.student?.responseFormat?.type) ? r.student.responseFormat.type : null;
+    fields.protocol = r.schemaVersion === 5 && !has(r.card, "protocolHash") && !has(r.card, "protocolVersion")
+      ? "legacy" : fingerprint(r.card.protocolHash) && recorded(r.card.protocolVersion)
+        ? JSON.stringify([r.card.protocolVersion, r.card.protocolHash]) : null;
+    fields.judgeConfig = recorded(setup.judgeConfig) ? setup.judgeConfig : null;
+    fields.panel = controlPanel(v.scoring?.judgeConfig);
+    return fields;
+  }
+
+  function controlSummary(views, evidence) {
+    const values = views.map(v => evidence.get(v.record.batchId));
+    let repeats = 0;
+    for (const group of groupBy(views, cellKey).values()) {
+      const ids = new Set(group.map(v => v.record.runId).filter(recorded));
+      repeats += Math.max(0, ids.size - 1);
+    }
+    return { ...summarize(views), repeats, missingScoring: views.filter(v => !v.scoring).length,
+      evidence: [...new Set(values.map(x => ["synthetic", "excluded"].includes(x) ? x : "unknown"))].sort() };
+  }
+
+  function compareControls(a, b, evidence = new Map()) {
+    const changes = new Set(), unknown = new Set(), conflicts = new Set();
+    const all = [...a, ...b], ids = new Set(), hashes = new Map(), badCards = new Set();
+    const variables = new Set(["tutorModel", "tutorParams", "tutorInference", "studentModel", "studentParams", "studentInference", "tutorPrompt"]);
+    // 先检查侧内一致性。缺项不参与相等判断，也不能掩盖已知冲突。
+    function check(part, left, right) {
+      const unique = list => {
+        if (list.includes(null)) unknown.add(part);
+        const values = new Set(list.filter(x => x !== null));
+        if (values.size > 1) conflicts.add(part);
+        return values;
+      };
+      const x = unique(left), y = unique(right);
+      if (x.size === 1 && y.size === 1 && !y.has([...x][0])) {
+        (variables.has(part) ? changes : conflicts).add(part);
+      }
+    }
+    for (const v of all) {
+      const r = v.record, t = r.tutor, c = r.card;
+      if (!recorded(r.runId)) unknown.add("runId");
+      else if (ids.has(r.runId)) conflicts.add("runId");
+      ids.add(r.runId);
+      if (v.calibration || v.supersededBy || v.state === "other_version" || r.probe) conflicts.add("population");
+      if (r.batchKind !== "evaluation" || !recorded(r.batchId) || ![5, 6].includes(r.schemaVersion)) unknown.add("record");
+      if (!knownCell(c)) unknown.add("cell");
+      if (!fingerprint(c.contentHash)) unknown.add("contentHash");
+      else {
+        const key = JSON.stringify([c.id, c.version]);
+        if ((hashes.has(key) && hashes.get(key) !== c.contentHash) || (has(c, "hash") && c.hash !== c.contentHash)) {
+          conflicts.add("contentHash");
+          badCards.add(key);
+        }
+        hashes.set(key, c.contentHash);
+      }
+      if (!fingerprint(t?.tutorPromptHash) && !(t?.tutorPromptHash === null && t.tutorPromptId === null && t.tutorPromptVersion === null)) unknown.add("strategy");
+    }
+    const left = a.map(controlSettings), right = b.map(controlSettings);
+    for (const part of Object.keys(left[0] || right[0] || {})) check(part, left.map(s => s[part]), right.map(s => s[part]));
+
+    const ga = groupBy(a, cellKey), gb = groupBy(b, cellKey);
+    const common = new Set();
+    const cells = [...new Set([...ga.keys(), ...gb.keys()])].sort().map(cell => {
+      const x = ga.get(cell) || [], y = gb.get(cell) || [], rows = [...x, ...y];
+      const keys = new Set(rows.map(({ record: { card: c } }) => JSON.stringify([c.id, c.version, c.lang, c.contentHash])));
+      const invalid = rows.some(({ record: { card: c } }) => !fingerprint(c.contentHash) || !knownCell(c));
+      const prompts = {
+        tutorPrompt: v => v.record.tutor?.promptHash, studentPrompt: v => v.record.student?.promptHash,
+        judgePrompt: v => v.scoring?.judgeConfig?.promptHash,
+      };
+      for (const [part, read] of Object.entries(prompts)) {
+        const values = list => list.map(v => fingerprint(read(v)) ? read(v) : null);
+        check(part, values(x), values(y));
+      }
+      const sa = controlSummary(x, evidence), sb = controlSummary(y, evidence);
+      const mismatch = rows.some(({ record: { card: c } }) => badCards.has(JSON.stringify([c.id, c.version])));
+      const status = mismatch ? "conflict" : invalid ? "unknown" : keys.size > 1 ? "conflict" : !x.length ? "only_b" : !y.length ? "only_a"
+        : !sa.scored || !sb.scored ? "unscored" : "matched";
+      if (status === "conflict") conflicts.add("cell");
+      if (status === "matched") common.add(cell);
+      return { cell, status, a: sa, b: sb };
+    });
+    if (!a.length || !b.length || (!common.size && !cells.some(c => c.status === "unknown"))) conflicts.add("noCommonScore");
+    const status = conflicts.size ? "incomparable" : unknown.size ? "unknown" :
+      changes.size === 0 ? "zero" : changes.size === 1 ? "single" : "multiple";
+    const { a: sa, b: sb, delta } = matchedRates(a, b, common);
+    return { version: 1, status, changes: [...changes].sort(), unknown: [...unknown].sort(), conflicts: [...conflicts].sort(),
+      a: controlSummary(a, evidence), b: controlSummary(b, evidence), cells,
+      matched: { cells: common.size, a: sa, b: sb, delta: conflicts.size || unknown.size ? null : delta },
+      researchEligible: false, causal: false };
   }
 
   const tutorTurn = (record, turn) => (record.transcript || []).find(m => m.role === "tutor" && m.turn === turn) || null;
@@ -707,10 +849,10 @@
   // d and ch name a dossier and its chapter; system, purpose, model, status, from and to are the catalogue's filters
   // (OBS-002 B-2). The keys before them keep their places, so every older link reads as it did.
   // A dossier's address names the dossier and its chapter first (OBS-002 B-2); no other view writes those two keys, so
-  // every other address keeps its order.
+  // every other address keeps its order. ra and rb are the runs read side by side in an open compare case, one per side (OBS-002 B7-B).
   const VIEW_KEYS = ["d", "ch", "batch", "judges", "lang", "cards", "tutor", "card", "state", "q", "disagree", "spot", "transport", "ftutor", "fcard", "fversion", "fcardv", "axis",
     "a", "b", "cell", "drop", "ca", "cb", "ccell", "cdrop", "calib", "sel", "probe", "psel", "calls", "run", "attempt", "msg",
-    "system", "purpose", "model", "status", "from", "to", "by", "mode", "tier"];
+    "system", "purpose", "model", "status", "from", "to", "by", "mode", "tier", "ra", "rb"];
   function encodeViewState(view, params) {
     const q = new URLSearchParams();
     for (const k of VIEW_KEYS) {
@@ -1669,7 +1811,7 @@
     return out;
   }
 
-  const api = { parseJsonl, compareVersions, isRunRecord, isBatchFile, buildDataset, currentScoring, runView, teachingEvidence, majorityTurnChecks, summarize, wilson, versionKey, tutorVersions, latestVersions, versionTrend, SETUP_PARTS, setupOf, setups, compareSetups, failureEvidence,
+  const api = { parseJsonl, compareVersions, isRunRecord, isBatchFile, buildDataset, currentScoring, runView, teachingEvidence, majorityTurnChecks, summarize, wilson, versionKey, tutorVersions, latestVersions, versionTrend, SETUP_PARTS, setupOf, setups, compareSetups, compareControls, CONTROL_STATUS, failureEvidence,
     studentChecks, disagreementSummary, costs, tutorEconomy, economyOf, batchInfo, groupBy, itemOf, VERDICTS, ITEMS, NOT_EVALUATION,
     SCHEMA_VERSIONS, isReport, isExpectations, unwrapJson, parseStudentReply, attemptsOf, restartCause, ruleFamily, RULE_FAMILY, transportOf, cacheOf, identityOf,
     parseCheckerLine, reportRun, calibrationOf, calibrationBatches, batchHistory, REVIEW_COLUMNS, reviewIndex,
