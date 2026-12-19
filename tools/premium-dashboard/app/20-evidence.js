@@ -5,8 +5,9 @@
 //
 // The research context comes only from the local helper's GET /api/research-context. The page checks the answer
 // against its bundled schema (research-context-schema.js), shows it as text and lets the person download it; when the
-// helper fails, answers an error or something the schema does not allow, the old download is gone with it. Nothing
-// falls back to the example, a cache, a folder scan or earlier runs.
+// helper fails, answers an error or something the schema does not allow, or does not answer in time (the read is then
+// cancelled), the old download is gone with it. Nothing falls back to the example, a cache, a folder scan or earlier
+// runs.
 //
 // Three tiers of evidence pack, each built in this tab (evidence.js makes and checks the files): a summary, an
 // analysis, and a case pack with the conversations picked here by hand. Each is made from one frozen snapshot of the
@@ -109,18 +110,39 @@ const holdsFor = (m, runId, sha) => { const x = evState()[m].get(runId); return 
 
 // ---------- the research context (B6-A) ----------
 // state: offline (no local helper: file:// or the website), idle, loading, ok, failed (the helper's fixed error code,
-// or http_<status>, or helper_unreachable), invalid (an answer the bundled schema does not allow: rule codes only).
+// or http_<status>, timeout or helper_unreachable), invalid (an answer the bundled schema does not allow: rule codes
+// only). req numbers the reads (an answer whose number is no longer the last counts for nothing); ctl is the read in
+// flight, aborted when a newer read or a revoke takes over.
 function rcState() {
-  if (!st.rc) st.rc = { state: WB_TOKEN ? "idle" : "offline", value: null, text: null, sha256: null, readAt: null, error: null, problems: [], req: 0 };
+  if (!st.rc) st.rc = { state: WB_TOKEN ? "idle" : "offline", value: null, text: null, sha256: null, readAt: null, error: null, problems: [], req: 0, ctl: null };
   return st.rc;
 }
 // A context is held once read and checked; a re-read in flight (an export or a download asking again) keeps it on
 // screen until the answer comes, and a failed answer takes it away with everything made from it.
 const rcLive = () => !!rcState().value && (rcState().state === "ok" || rcState().state === "loading");
-// The context this page holds goes, with every download made from it and every case confirmation.
+// One request to the local helper, bounded: after ms the request is aborted and the wait ends, whether or not the
+// browser stops it, so an answer that comes later is never read. Resolves { status, text }, or { fail }: timeout,
+// aborted (a newer request or a revoke took over) or helper_unreachable.
+async function helperAsk(path, init, ms, ctl) {
+  let timer = null, late = false;
+  const bound = new Promise(done => { timer = setTimeout(() => { late = true; try { ctl.abort(); } catch { /* already done */ } done({ fail: "timeout" }); }, ms); });
+  const work = (async () => {
+    try {
+      const r = await fetch(path, { ...init, signal: ctl.signal });
+      return { status: r.status, text: await r.text() };
+    } catch { return { fail: late ? "timeout" : ctl.signal.aborted ? "aborted" : "helper_unreachable" }; }
+  })();
+  try { return await Promise.race([work, bound]); } finally { clearTimeout(timer); }
+}
+// How long the research context is awaited before the read is cancelled and counted as failed (timeout). A let only
+// so the browser tests can shorten it.
+let RC_MS = 30000;
+// The context this page holds goes, with every download made from it and every case confirmation. A read in flight is
+// aborted, and its answer, if it still comes, counts for nothing.
 function rcRevoke(code) {
   const rc = rcState();
   if (rc.state === "offline") return;
+  if (rc.ctl) { try { rc.ctl.abort(); } catch { /* already done */ } rc.ctl = null; }
   const had = rc.value || rc.state === "loading";
   rc.value = null; rc.text = null; rc.sha256 = null; rc.readAt = null;
   rc.state = "failed"; rc.error = code || "helper_unreachable"; rc.problems = [];
@@ -130,29 +152,32 @@ function rcRevoke(code) {
 function rcRedraw() {
   if (st.view === "dossier" && st.dossier && st.dossier.ch === "export") render();
 }
-// Reads the context afresh. Resolves true when the page holds a valid context afterwards. A new SHA-256 or any failure
-// takes every case confirmation away; the same context read again keeps them.
+// Reads the context afresh, waiting at most RC_MS. Resolves true when the page holds a valid context afterwards. A new
+// SHA-256 or any failure, a timeout included, takes the context, the authorization, the packs and every case
+// confirmation away and draws the plates again (the read button works again); the same context read again keeps them.
+// A newer read aborts this one, and an answer that comes after the timeout is never read.
 async function rcLoad() {
   const rc = rcState();
   if (rc.state === "offline") return false;
-  const req = ++rc.req, before = rc.sha256;
+  if (rc.ctl) { try { rc.ctl.abort(); } catch { /* already done */ } }
+  const req = ++rc.req, before = rc.sha256, ctl = new AbortController();
+  rc.ctl = ctl;
   rc.state = "loading";
   let value = null, error = null, problems = [];
-  try {
-    const r = await fetch("/api/research-context", { method: "GET", cache: "no-store", headers: { "x-observatory-token": WB_TOKEN } });
-    const text = await r.text();
-    if (!r.ok) {
-      let code = null;
-      try { code = JSON.parse(text).error; } catch { /* not JSON: the status speaks */ }
-      error = EV.CONTEXT.errors.includes(code) ? code : "http_" + r.status;
-    } else {
-      try { value = JSON.parse(text); } catch { error = "invalid_json"; }
-      if (!error) {
-        const v = EV.validateContext(value);
-        if (!v.ok) { problems = v.problems; error = "schema"; value = null; }
-      }
+  const got = await helperAsk("/api/research-context", { method: "GET", cache: "no-store", headers: { "x-observatory-token": WB_TOKEN } }, RC_MS, ctl);
+  if (rc.ctl === ctl) rc.ctl = null;
+  if (got.fail) error = got.fail === "timeout" ? "timeout" : "helper_unreachable";
+  else if (got.status < 200 || got.status > 299) {
+    let code = null;
+    try { code = JSON.parse(got.text).error; } catch { /* not JSON: the status speaks */ }
+    error = EV.CONTEXT.errors.includes(code) ? code : "http_" + got.status;
+  } else {
+    try { value = JSON.parse(got.text); } catch { error = "invalid_json"; }
+    if (!error) {
+      const v = EV.validateContext(value);
+      if (!v.ok) { problems = v.problems; error = "schema"; value = null; }
     }
-  } catch { error = "helper_unreachable"; }
+  }
   // A newer read or a revoke took over: true only once a read has finished with a context, never while one is in flight.
   if (req !== rc.req) return rc.state === "ok" && !!rc.value;
   if (error) {
@@ -160,6 +185,7 @@ async function rcLoad() {
     rc.state = error === "schema" || error === "invalid_json" ? "invalid" : "failed";
     evRevoke();
     evBuilt = null;
+    rcRedraw();
     return false;
   }
   rc.value = value;
@@ -332,22 +358,19 @@ function evAuthRevoke() {
 }
 // A generation: what the pack would be made of and for. Anything in it changing makes the authorization not this one's.
 const evGenKey = (e, tier, out, snap) => JSON.stringify([e.id, tier, out, evState().gen, rcState().sha256, snap.sha]);
-// One request. Resolves { ok: true, value } with the parsed 200 answer, or { ok: false, code }: the helper's fixed
-// error (evidence_request, evidence_missing), http_<status>, timeout, helper_unreachable or invalid_json. The raw
-// answer is never shown.
+// One request, waiting at most EV_AUTH_MS. Resolves { ok: true, value } with the parsed 200 answer, or { ok: false,
+// code }: the helper's fixed error (evidence_request, evidence_missing), http_<status>, timeout, helper_unreachable
+// or invalid_json. The raw answer is never shown.
 async function evAsk(body, ctl) {
-  let r, text;
-  try {
-    r = await fetch(EV.AUTH.path, { method: "POST", cache: "no-store", signal: ctl.signal,
-      headers: { "x-observatory-token": WB_TOKEN, "content-type": "application/json" }, body: JSON.stringify(body) });
-    text = await r.text();
-  } catch { return { ok: false, code: ctl.signal.aborted ? "timeout" : "helper_unreachable" }; }
-  if (r.status !== 200) {
+  const got = await helperAsk(EV.AUTH.path, { method: "POST", cache: "no-store",
+    headers: { "x-observatory-token": WB_TOKEN, "content-type": "application/json" }, body: JSON.stringify(body) }, EV_AUTH_MS, ctl);
+  if (got.fail) return { ok: false, code: got.fail === "helper_unreachable" ? "helper_unreachable" : "timeout" };
+  if (got.status !== 200) {
     let code = null;
-    try { const v = JSON.parse(text); if (v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 1) code = v.error; } catch { /* the status speaks */ }
-    return { ok: false, code: EV.AUTH.errors.includes(code) ? code : "http_" + r.status };
+    try { const v = JSON.parse(got.text); if (v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 1) code = v.error; } catch { /* the status speaks */ }
+    return { ok: false, code: EV.AUTH.errors.includes(code) ? code : "http_" + got.status };
   }
-  try { return { ok: true, value: JSON.parse(text) }; } catch { return { ok: false, code: "invalid_json" }; }
+  try { return { ok: true, value: JSON.parse(got.text) }; } catch { return { ok: false, code: "invalid_json" }; }
 }
 // The whole check for one generation, as the contract orders it: the research context read again, the snapshot taken
 // again (the generation must be the one asked for), the registry matched (no request on a mismatch), the request, and
@@ -368,9 +391,8 @@ async function evAuthorize(e, tier, out, key, req) {
   if (!body) return { kind: "failed", code: "request" };
   const ctl = new AbortController();
   a.ctl = ctl;
-  const timer = setTimeout(() => ctl.abort(), EV_AUTH_MS);
   let got;
-  try { got = await evAsk(body, ctl); } finally { clearTimeout(timer); if (a.ctl === ctl) a.ctl = null; }
+  try { got = await evAsk(body, ctl); } finally { if (a.ctl === ctl) a.ctl = null; }
   if (!same()) return { kind: "void" };
   const now = evSnapshot(e.batchId);
   if (!now.ok || now.sha !== body.sourceSha256 || evGenKey(e, tier, out, now) !== key || !rcLive()) return { kind: "void" };

@@ -28,7 +28,7 @@
 //   request never stands for a newer one, and only the bytes shown, unchanged, are ever saved (R06, extended).
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global document, File, setTimeout, window, Event, evBuilt, evRecheck, evSnapshot, evState, exportPack, goChapter, loadFiles, openDossier, openRun, relayout, render, st, T, togglePick */
+/* global document, File, setTimeout, window, Event, evAuth, evBuilt, evRecheck, evSaving, evSnapshot, evState, exportPack, goChapter, loadFiles, openDossier, openRun, relayout, render, st, T, togglePick */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -837,6 +837,102 @@ test("with a helper whose Core is not built, then built without the authorizatio
       await h.click("#rc-read");
       await h.until("st.rc.state === 'failed' && st.rc.error === 'context_missing'", "context_missing again");
       assert.ok(h.asked.length >= 6, "each read asked the helper");
+    });
+  } finally {
+    await helper.wb.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// A research context that never answers, and whose answer can still be let through later: the page's fetch for the
+// route ignores the abort (so only the page's own bounded wait can end it), counts the aborts, and keeps the real
+// request to release after the page has given up.
+const HANG = "globalThis.__realFetch = globalThis.__realFetch || globalThis.fetch; globalThis.__late = []; globalThis.__aborted = 0; globalThis.__hang = false; globalThis.fetch = (u, o) => { if (globalThis.__hang && String(u).includes('" + CTX_ROUTE + "')) { if (o && o.signal) o.signal.addEventListener('abort', () => { __aborted++; }); return new Promise(done => __late.push(() => done(__realFetch(u, { ...o, signal: undefined })))); } return __realFetch(u, o); }; true";
+// What the page holds once a read was given up: no context, no authorization, no pack, no confirmation, nothing to
+// export, and the read button working again.
+const gaveUp = h => h.call(() => ({ state: st.rc.state, error: st.rc.error, value: st.rc.value === null, sha: st.rc.sha256, auth: evAuth().state, built: evBuilt === null,
+  confirmed: evState().confirmed.size, seen: evState().seen.size, saving: evSaving, exportOff: document.getElementById("ev-export").disabled,
+  readOn: !document.getElementById("rc-read").disabled, ctx: document.querySelector("#dos-context .rc-state").textContent }));
+const GAVE_UP = { state: "failed", error: "timeout", value: true, sha: null, auth: "none", built: true, confirmed: 0, seen: 0, saving: false, exportOff: true, readOn: true,
+  ctx: "No research context: the helper did not answer within 30 seconds; this read was cancelled (timeout)" };
+// The late answer let through after the page gave up: read by nobody, nothing comes back.
+async function lateAnswer(h) {
+  const asked = h.authAsked.length;
+  await h.eval("__hang = false; __late.splice(0).forEach(go => go()); true");
+  await sleep(800);
+  assert.deepEqual(await gaveUp(h), GAVE_UP, "the late answer is never read");
+  assert.equal(h.authAsked.length, asked, "and nothing is asked because of it");
+}
+
+test("with the helper and Core: a research context that never answers is given up after a bounded wait, at the first read, before a generation and before a download; the context, authorization, preview and confirmations go, the page works again, and the late answer is never read", { timeout: 300000 }, async t => {
+  if (!built()) { t.skip("needs npm run build"); return; }
+  const root = tempCheckout("t"), helper = await startHelper(root);
+  try {
+    const out = "runs/quick", batch = cliRun(join(root, out)), files = folderFiles(join(root, out), "quick");
+    await withPage({ url: helper.url, origin: helper.origin }, async h => {
+      await h.eval(HANG);
+      await h.eval("RC_MS = 600; true");
+      await loadFolder(h, files, "quick");
+      const runs = await h.call(b => st.dataset.runs.filter(r => r.batchId === b).map(r => r.runId).sort(), batch);
+      await h.call((b, ids) => { for (const id of ids) togglePick(b, id); return true; }, batch, runs);
+      // The first read: no answer. Given up after the wait, the request aborted; nothing built or asked.
+      await h.eval("__hang = true; true");
+      await h.open("premium/" + batch, "export");
+      await h.until("st.rc && st.rc.state === 'loading'", "the first read");
+      await h.until("st.rc.state !== 'loading'", "the first read to be given up", 40);
+      assert.deepEqual(await gaveUp(h), GAVE_UP);
+      assert.equal(await h.eval("__aborted"), 1, "the request is aborted");
+      await h.out(out);
+      let s = await h.shown();
+      assert.deepEqual([s.matched, s.preview, s.disabled, h.authAsked.length], [false, false, true, 0]);
+      await lateAnswer(h);
+      // Read again by hand: the page works again.
+      await h.click("#rc-read");
+      await h.until("st.rc.state === 'ok'", "the context read again");
+      await h.tier("case");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.blockers], ["authorized", ["review"]]);
+      await h.confirm(1); await h.confirm(2);
+      assert.deepEqual((await h.shown()).blockers, []);
+      // Before a generation (another tier asks again): the read never answers. The context goes, and with it the
+      // authorization, the preview and both confirmations; no authorization is asked.
+      const asked = h.authAsked.length;
+      await h.eval("__aborted = 0; __hang = true; true");
+      await h.tier("analysis");
+      await h.until("st.rc.state === 'loading'", "the read before the generation");
+      assert.equal(await h.eval("!!document.querySelector('#dos-share .ev-auth[data-state=\"checking\"]')"), true, "the plate waits for it");
+      await h.until("st.rc.state !== 'loading'", "the read before the generation to be given up", 40);
+      assert.deepEqual(await gaveUp(h), GAVE_UP);
+      s = await h.shown();
+      assert.deepEqual([s.matched, s.auth, s.preview, s.files.length, s.disabled, h.authAsked.length, await h.eval("__aborted")], [false, null, false, 0, true, asked, 1]);
+      await lateAnswer(h);
+      await h.click("#rc-read");
+      await h.until("st.rc.state === 'ok'", "the context read again");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.preview], ["authorized", true]);
+      await h.tier("case");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.blockers, s.cases.map(c => c.reviewed)], ["authorized", ["review"], [false, false]], "no confirmation comes back");
+      // Before a download: the export waits (button off), the read never answers; the export is cancelled, nothing is
+      // saved, and everything goes with the context. The page works again.
+      await h.confirm(1); await h.confirm(2);
+      assert.deepEqual((await h.shown()).blockers, []);
+      await h.eval("__aborted = 0; __hang = true; globalThis.__saved = []; globalThis.__keep = globalThis.saveFile; globalThis.saveFile = d => { __saved.push(d); }; true");
+      try {
+        const n = h.authAsked.length;
+        await h.click("#ev-export");
+        assert.equal(await h.eval("evSaving === true && document.getElementById('ev-export').disabled === true && st.rc.state === 'loading'"), true, "the export waits for the read");
+        await h.until("evSaving === false", "the export to be given up", 40);
+        assert.deepEqual(await gaveUp(h), GAVE_UP);
+        assert.deepEqual([await h.eval("__saved.length"), await h.eval("evState().cancelled"), h.authAsked.length, await h.eval("__aborted")], [0, "context", n, 1]);
+        assert.equal(await h.eval("document.querySelector('#dos-share .ev-cancelled').textContent"), "Export cancelled: the research context changed or could not be read while it waited. Look at the new preview, then export again.");
+        await lateAnswer(h);
+        assert.equal(await h.eval("__saved.length"), 0, "nothing saved by the late answer either");
+      } finally { await h.eval("globalThis.saveFile = __keep; true"); }
+      await h.click("#rc-read");
+      await h.until("st.rc.state === 'ok'", "the context read again");
+      s = await h.settled();
+      assert.deepEqual([s.auth, s.blockers, s.cases.map(c => c.reviewed)], ["authorized", ["review"], [false, false]], "no confirmation comes back");
     });
   } finally {
     await helper.wb.close();
