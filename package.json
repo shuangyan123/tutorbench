@@ -120,7 +120,7 @@
   "devDependencies": {
     "@auth0/auth0-spa-js": "2.31.0",
     "@eslint/js": "^10.0.1",
-    "@google/genai": "3.7.0",
+    "@google/genai": "3.10.0",
     "@types/node": "^24.19.5",
     "eslint": "^10.17.0",
     "openai": "7.71.0",
