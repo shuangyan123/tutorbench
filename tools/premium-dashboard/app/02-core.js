@@ -3,7 +3,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global CODES, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
-  readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare,
+  readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare, cmpSideList,
   renderInstruments, renderOps, renderProbes, renderQuota, renderQuotaAlert, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrument, tutorKeys, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
@@ -38,8 +38,9 @@ const st = {
   runFilter: { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }, limit: 100,
   view: initialView(), showFilters: false, calib: null, calibSel: null, callsOpen: null, drawerAttempt: null, files: null, probe: null, probeSel: null,
   // Compare: the cell opened under each comparison and which cells are shown (all, or only where B is lower); for the
-  // setups, the repeat read side by side in the open cell and the local Core's verdict on the pair (app/21-compare.js).
-  cmpCell: null, cmpDrop: "all", ccCell: null, ccDrop: "all", cmpRep: null, cmpCore: null,
+  // setups, each side's run read side by side in the open case ({ a, b } run ids, picked apart) and whether the
+  // comparison demonstration's script is on its way (app/21-compare.js).
+  cmpCell: null, cmpDrop: "all", ccCell: null, ccDrop: "all", cmpRun: null, cmpDemoLoading: false,
   // A link that names more than a view waits here until a dataset that has what it names is loaded.
   pendingHash: initialHash(),
   // Quota: the files read (ledger rows, snapshots), synthetic receipts for the sample, the clock, and the worked-out view.
@@ -177,7 +178,7 @@ function resetNav() {
   st.f = { batch: "all", version: versions.length ? versions[0] : null, lang: "all", cards: "latest", tutor: "all", card: "all" };
   st.runFilter = { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false };
   st.limit = 100; st.calibSel = null; st.callsOpen = null; st.probeSel = null; st.valueAxis = null; st.qAllChecks = false;
-  st.cmpCell = null; st.cmpDrop = "all"; st.ccCell = null; st.ccDrop = "all"; st.cmpRep = null; st.cmpCore = null;
+  st.cmpCell = null; st.cmpDrop = "all"; st.ccCell = null; st.ccDrop = "all"; st.cmpRun = null;
 }
 // The sample's scripts, added as script elements (the page's policy allows its own scripts and nothing else), once.
 let sampleScripts = null;
@@ -564,7 +565,7 @@ function renderPage() {
     if (show.trends) renderTrend(ev, versions, keys);
     if (show.attention) renderAttention(ev);
   }
-  if (show.compare) renderCompare(vs.filter(isEval));
+  if (show.compare) renderCompare();
   if (show["calib-compare"]) renderCalibCompare();
   if (show.runs) renderRuns(vs);
   if (show.ops) renderOps(vs);
@@ -678,7 +679,8 @@ function hashState() {
   if (st.view === "runs") runParamsOut(p);
   if (st.view === "overview" && st.valueAxis === "time") p.axis = "time";
   if (st.view === "compare") {
-    if (st.cmpA && st.cmpB) Object.assign(p, { a: M.shortKey(st.cmpA), b: M.shortKey(st.cmpB), cell: st.cmpCell, rep: st.cmpCell ? st.cmpRep : null });
+    if (st.cmpA && st.cmpB) Object.assign(p, { a: M.shortKey(st.cmpA), b: M.shortKey(st.cmpB), cell: st.cmpCell,
+      ra: st.cmpCell && st.cmpRun ? st.cmpRun.a : null, rb: st.cmpCell && st.cmpRun ? st.cmpRun.b : null });
     if (st.cmpDrop !== "all") p.drop = st.cmpDrop;
     if (st.ccA && st.ccB) Object.assign(p, { ca: st.ccA, cb: st.ccB, ccell: st.ccCell });
     if (st.ccDrop !== "all") p.cdrop = st.ccDrop;
@@ -743,14 +745,14 @@ function applyHash(hash) {
   complete = runParams(p) && complete;
   if (p.axis === "time") st.valueAxis = "time";
   if (p.a || p.b) {
-    const list = M.setups(views().filter(isEval)).filter(g => g.views.some(v => v.state === "scored"));
+    const list = cmpSideList();
     const find = h => { const g = list.find(x => M.shortKey(x.key) === h); return g ? g.key : null; };
     const ka = find(p.a), kb = find(p.b);
     pick(p.a, !!ka, () => { st.cmpA = ka; });
     pick(p.b, !!kb, () => { st.cmpB = kb; });
   }
   if (p.cell) st.cmpCell = p.cell;
-  if (p.cell && int(p.rep) != null) st.cmpRep = int(p.rep);
+  if (p.cell && (p.ra || p.rb)) st.cmpRun = { a: p.ra || null, b: p.rb || null };
   if (has(DROPS, p.drop)) st.cmpDrop = p.drop;
   const calIds = M.calibrationBatches(d).map(b => b.batchId);
   pick(p.ca, calIds.includes(p.ca), () => { st.ccA = p.ca; });

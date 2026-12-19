@@ -185,7 +185,7 @@ function renderStatus() {
   else if (d) {
     const vars = { runs: d.runs.length, batches: d.batches.length, name: st.source.name || "", f: st.source.folders || 1 };
     kind = st.source.kind === "sample" ? "sample" : "folder";
-    text = kind === "sample" ? t("sourceSample", vars) : folderLine(d, vars);
+    text = kind === "sample" ? t(st.source.demo === "compare" ? "sourceCompareDemo" : "sourceSample", vars) : folderLine(d, vars);
   }
   // The words are on screen; a hover gives them in full only when the bar has cut them (see fitStatus).
   box.append(el("span", { class: "st-src " + kind }, el("span", { text })));

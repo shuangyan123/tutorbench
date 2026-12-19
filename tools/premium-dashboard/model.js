@@ -849,10 +849,10 @@
   // d and ch name a dossier and its chapter; system, purpose, model, status, from and to are the catalogue's filters
   // (OBS-002 B-2). The keys before them keep their places, so every older link reads as it did.
   // A dossier's address names the dossier and its chapter first (OBS-002 B-2); no other view writes those two keys, so
-  // every other address keeps its order. rep is the repeat read side by side in an open compare cell (OBS-002 B7-B).
+  // every other address keeps its order. ra and rb are the runs read side by side in an open compare case, one per side (OBS-002 B7-B).
   const VIEW_KEYS = ["d", "ch", "batch", "judges", "lang", "cards", "tutor", "card", "state", "q", "disagree", "spot", "transport", "ftutor", "fcard", "fversion", "fcardv", "axis",
     "a", "b", "cell", "drop", "ca", "cb", "ccell", "cdrop", "calib", "sel", "probe", "psel", "calls", "run", "attempt", "msg",
-    "system", "purpose", "model", "status", "from", "to", "by", "mode", "tier", "rep"];
+    "system", "purpose", "model", "status", "from", "to", "by", "mode", "tier", "ra", "rb"];
   function encodeViewState(view, params) {
     const q = new URLSearchParams();
     for (const k of VIEW_KEYS) {

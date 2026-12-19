@@ -1,123 +1,134 @@
-// The comparison of two setups (OBS-002 B7-B, Phase A design §11 B-7): the pure part behind app/21-compare.js.
+// The comparison of two setups (OBS-002 B7-B, Phase A design §11 B-7): the page's pure part behind app/21-compare.js.
 //
-// Whether a comparison reads as the effect of one change is the local Core's to say, from its ledger and the registered
-// values (Codex's B7-A, not here yet; the page's needs are in B7-INTERFACES.zh-CN.md). Its four states are
-// single_variable, multi_variable, unknown and incomparable. This module only holds a verdict the page was given in a
-// fixed form, checked field by field, and says how the page reads it: as one change's difference only when the verdict
-// is single_variable, otherwise descriptively, and without a difference at all when it is incomparable. It never makes
-// a verdict from the records, and a page that holds none reads descriptively.
+// Whether a comparison is single-variable, zero, multiple, unknown or incomparable is Codex's B7-A contract alone
+// (M.compareControls in model.js, B7-A.zh-CN.md): the page passes each side's complete views and shows what comes back.
+// It never classifies a comparison itself, never uses the older compareSetups' changes or clear for it, and never grants
+// research eligibility or a causal reading (the contract keeps researchEligible and causal false whatever the status).
 //
-// The rest is counting what the page has loaded, which the page labels as its own description: one side as the Core
-// would name it (one batch, one tutor id), the cells (card version × language) both sides scored and those only one
-// side has, the runs of a cell paired by repeat, and two conversations lined up message by message. Nothing here reads
-// files, goes on the network, scores or rescores.
+// What is here: the contract's labels in the page's language (the contract writes zh-CN, the page says zh), a strict
+// reading of the contract's answer before anything of it is shown, how the page may read the numbers, the sides the
+// person picks from (the contract's setups, with each setup's runs that were never scored kept in it), the evidence
+// eligibility the dossier already states for each batch, and two conversations' messages lined up by their numbers. Runs
+// are never paired by position or repeat: each side's run in a case is picked on its own. Nothing here reads files, goes
+// on the network, scores or rescores.
 (function (root) {
   "use strict";
-  const STATUSES = ["single_variable", "multi_variable", "unknown", "incomparable"];
-  const FACTOR_STATES = ["same", "differs", "unknown"];
-  // Why a comparison has no verdict from the Core on this page: the synthetic sample (no Core ran on it), no local
-  // helper (a file page, the website), a side that is not one batch and one tutor, no comparison contract in the helper
-  // yet, or a request that failed or came back outside the contract.
-  const NONE = ["sample", "no-helper", "side-mixed", "no-contract", "failed"];
-  const own = (o, k) => !!o && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, k);
+  const M = () => root.PremiumDashboardModel;
+  const STATUSES = ["single", "zero", "multiple", "unknown", "incomparable"];
+  const CELL_STATUSES = ["matched", "only_a", "only_b", "unscored", "unknown", "conflict"];
+  // The contract's words for a case's status (B7-A.zh-CN.md, the cell.status table), as it writes them.
+  const CELL_LABELS = {
+    matched: { "zh-CN": "双侧均有评分", en: "Scored on both sides" },
+    only_a: { "zh-CN": "仅 A 侧有记录", en: "A only" },
+    only_b: { "zh-CN": "仅 B 侧有记录", en: "B only" },
+    unscored: { "zh-CN": "至少一侧无可用评分", en: "Missing score on either side" },
+    unknown: { "zh-CN": "案例条件未知", en: "Unknown case identity" },
+    conflict: { "zh-CN": "案例身份冲突", en: "Conflicting case identity" },
+  };
+  const ELIGIBILITY = ["synthetic", "excluded", "unknown"];
   const isObj = o => !!o && typeof o === "object" && !Array.isArray(o);
-  const CODE = /^[a-z][a-z0-9_]{0,63}$/u, FACTOR_ID = /^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/u;
-  // A registered value as the Core names it: a model id, a prompt id and version or a fingerprint, a configuration's
-  // version. Short, one line, no control characters.
-  // eslint-disable-next-line no-control-regex
-  const valueOk = v => v === null || (typeof v === "string" && v.length > 0 && v.length <= 200 && !/[\u0000-\u001f\u007f]/u.test(v));
   const count = n => Number.isSafeInteger(n) && n >= 0;
+  const names = xs => Array.isArray(xs) && xs.every(x => typeof x === "string" && x.length > 0 && x.length <= 64) && new Set(xs).size === xs.length;
 
-  // A verdict as the page holds it, read strictly: { status, code, factors: [{ id, state, a, b }], varied: [id],
-  // matching: { common, onlyA, onlyB } (counts) or null }. These keys and no other; varied is exactly the factors that
-  // differ, in their order; single_variable has exactly one and no factor left unknown, multi_variable two or more.
-  // Returns { ok: true, value } (a fresh copy) or { ok: false, rule }.
-  const VERDICT_KEYS = ["status", "code", "factors", "varied", "matching"];
-  function checkVerdict(v) {
+  // The page's language as the contract names it: zh is zh-CN, en is en.
+  const apiLang = lang => (lang === "zh" ? "zh-CN" : "en");
+  const statusLabel = (status, lang) => (M().CONTROL_STATUS[status] || {})[apiLang(lang)] || null;
+  const cellLabel = (status, lang) => (CELL_LABELS[status] || {})[apiLang(lang)] || null;
+
+  // The contract's answer, read strictly before the page shows any of it. Returns { ok: true } or { ok: false, rule }.
+  // The status must be the one its own lists give (conflicts first, then unknowns, then the number of confirmed
+  // changes), no difference may stand once anything is unknown or conflicting, the matched cells must be the cases
+  // marked matched, and research eligibility and causation stay false.
+  const SIDE_COUNTS = ["total", "scored", "good", "flawed", "fail", "needsReview", "error", "studentInvalid", "superseded", "otherVersion", "repeats", "missingScoring"];
+  const sideOk = s => isObj(s) && SIDE_COUNTS.every(k => count(s[k])) && s.good + s.flawed + s.fail === s.scored && s.scored <= s.total &&
+    Array.isArray(s.evidence) && s.evidence.every(x => ELIGIBILITY.includes(x));
+  const rateOk = s => isObj(s) && count(s.total) && count(s.scored) && s.scored <= s.total;
+  function checkResult(r) {
     const no = rule => ({ ok: false, rule });
-    if (!isObj(v)) return no("shape");
-    const keys = Object.keys(v);
-    if (keys.length !== VERDICT_KEYS.length || VERDICT_KEYS.some(k => !own(v, k))) return no("keys");
-    if (!STATUSES.includes(v.status)) return no("status");
-    if (typeof v.code !== "string" || !CODE.test(v.code)) return no("code");
-    if (!Array.isArray(v.factors) || v.factors.length > 64) return no("factors");
-    const ids = new Set(), factors = [];
-    for (const f of v.factors) {
-      if (!isObj(f) || Object.keys(f).length !== 4 || !["id", "state", "a", "b"].every(k => own(f, k))) return no("factor");
-      if (typeof f.id !== "string" || !FACTOR_ID.test(f.id) || ids.has(f.id)) return no("factor-id");
-      if (!FACTOR_STATES.includes(f.state) || !valueOk(f.a) || !valueOk(f.b)) return no("factor-value");
-      ids.add(f.id);
-      factors.push({ id: f.id, state: f.state, a: f.a, b: f.b });
+    if (!isObj(r) || r.version !== 1) return no("version");
+    if (!STATUSES.includes(r.status)) return no("status");
+    if (!names(r.changes) || !names(r.unknown) || !names(r.conflicts)) return no("lists");
+    const expect = r.conflicts.length ? "incomparable" : r.unknown.length ? "unknown" : r.changes.length === 0 ? "zero" : r.changes.length === 1 ? "single" : "multiple";
+    if (r.status !== expect) return no("status-lists");
+    if (r.researchEligible !== false || r.causal !== false) return no("eligibility");
+    if (!sideOk(r.a) || !sideOk(r.b)) return no("sides");
+    if (!Array.isArray(r.cells)) return no("cells");
+    const seen = new Set();
+    for (const c of r.cells) {
+      if (!isObj(c) || typeof c.cell !== "string" || !c.cell || seen.has(c.cell) || !CELL_STATUSES.includes(c.status) || !sideOk(c.a) || !sideOk(c.b)) return no("cell");
+      seen.add(c.cell);
     }
-    const differs = factors.filter(f => f.state === "differs").map(f => f.id);
-    if (!Array.isArray(v.varied) || v.varied.length !== differs.length || v.varied.some((x, i) => x !== differs[i])) return no("varied");
-    if (v.status === "single_variable" && (differs.length !== 1 || factors.some(f => f.state === "unknown"))) return no("single");
-    if (v.status === "multi_variable" && differs.length < 2) return no("multi");
-    let matching = null;
-    if (v.matching !== null) {
-      const m = v.matching;
-      if (!isObj(m) || Object.keys(m).length !== 3 || !["common", "onlyA", "onlyB"].every(k => own(m, k) && count(m[k]))) return no("matching");
-      matching = { common: m.common, onlyA: m.onlyA, onlyB: m.onlyB };
+    const m = r.matched;
+    if (!isObj(m) || !count(m.cells) || m.cells !== r.cells.filter(c => c.status === "matched").length || !rateOk(m.a) || !rateOk(m.b)) return no("matched");
+    if (m.delta !== null && !(Number.isFinite(m.delta) && m.delta >= -1 && m.delta <= 1)) return no("delta");
+    if (m.delta !== null && (r.status === "unknown" || r.status === "incomparable" || !m.cells)) return no("delta-state");
+    return { ok: true };
+  }
+
+  // How the page reads a checked answer: "single" (one confirmed change; the difference describes these runs, it is no
+  // effect estimate and no research evidence), "zero" (nothing recorded changed), "descriptive" (more than one change,
+  // or conditions not all recorded: a descriptive comparison only) and "none" (incomparable, or an answer the page could
+  // not use: no difference at all).
+  function reading(r, check) {
+    if (!r || !check || !check.ok) return "none";
+    return r.status === "single" ? "single" : r.status === "zero" ? "zero" : r.status === "incomparable" ? "none" : "descriptive";
+  }
+
+  // The sides to pick from: the contract's setups (M.setups), with a setup's runs that have no judge configuration (an
+  // error or a run never scored, which the setup key sets apart) put back with the one setup whose recorded settings
+  // they share in every other part. Where no setup or more than one shares them, they stay a setup of their own and say
+  // so. Each side keeps every run it holds: failed, unscored and repeated runs are never filtered out here.
+  function sides(views) {
+    const list = M().setups(views).map(g => ({ ...g, views: g.views.slice(), attached: 0, ambiguous: 0 }));
+    const parts = M().SETUP_PARTS.filter(p => p !== "judgeConfig");
+    const sig = s => parts.map(p => String(s[p])).join("\u0001");
+    const homes = list.filter(g => g.setup.judgeConfig !== null);
+    const gone = new Set();
+    for (const g of list) {
+      if (g.setup.judgeConfig !== null) continue;
+      const fit = homes.filter(h => sig(h.setup) === sig(g.setup));
+      if (fit.length !== 1) { g.ambiguous = fit.length; continue; }
+      const h = fit[0];
+      h.views.push(...g.views);
+      h.attached += g.views.length;
+      h.batches = [...new Set([...h.batches, ...g.batches])].sort();
+      if (g.firstAt < h.firstAt) h.firstAt = g.firstAt;
+      if (g.lastAt > h.lastAt) h.lastAt = g.lastAt;
+      gone.add(g);
     }
-    return { ok: true, value: { status: v.status, code: v.code, factors, varied: differs.slice(), matching } };
+    return list.filter(g => !gone.has(g));
   }
 
-  // How the page reads a comparison: "effect" (the difference reads as the one varied factor's, on these runs) only for
-  // a held single_variable verdict; "none" (no difference shown, each side's own result only) for incomparable;
-  // "descriptive" for everything else, a page without a verdict included.
-  function reading(core) {
-    if (!core || core.kind !== "verdict" || !core.value) return "descriptive";
-    return core.value.status === "single_variable" ? "effect" : core.value.status === "incomparable" ? "none" : "descriptive";
+  // Each Premium batch's evidence eligibility as its dossier states it (the catalogue's entries): the contract's third
+  // argument. Other systems' entries are left out.
+  function evidenceOf(entries) {
+    return new Map((entries || []).filter(e => e && e.system === "premium" && typeof e.batchId === "string" && e.eligibility)
+      .map(e => [e.batchId, e.eligibility.value]));
   }
 
-  // One side as the Core would be asked about it: one batch and one tutor id (the id the run ids are made from, not the
-  // label shown). Returns { ok: true, batchId, tutorId } or { ok: false, why: "empty" | "batches" | "tutors", n }.
-  function sideArm(views) {
-    if (!Array.isArray(views) || !views.length) return { ok: false, why: "empty", n: 0 };
-    const batches = [...new Set(views.map(v => v.record.batchId))];
-    if (batches.length !== 1) return { ok: false, why: "batches", n: batches.length };
-    const tutors = [...new Set(views.map(v => v.record.tutor && v.record.tutor.id))];
-    if (tutors.length !== 1 || typeof tutors[0] !== "string" || !tutors[0]) return { ok: false, why: "tutors", n: tutors.length };
-    return { ok: true, batchId: batches[0], tutorId: tutors[0] };
+  // The runs a restart took over whose newest successor is on this side: the dataset's supersededBy map, followed to its
+  // end. They are not in the side (the contract counts a superseded run as another population); the page says how many.
+  function replacedOn(views, superseded) {
+    const ids = new Set(views.map(v => v.record.runId));
+    const next = new Map(superseded.map(v => [v.record.runId, v.supersededBy]));
+    return superseded.filter(v => {
+      let id = v.supersededBy;
+      for (let i = 0; i < 64 && next.has(id); i++) id = next.get(id);
+      return ids.has(id);
+    }).length;
   }
 
-  // What each side holds, counted by the page: the cells both sides scored (the comparison's base, as compareSetups
-  // matches them), and for each side the cells outside that base, each with its runs and whether the other side ran it
-  // at all (it may have, with nothing scored). With every run of the side summarized, and the runs in the base.
-  function coverage(a, b) {
-    const M = root.PremiumDashboardModel;
-    const cell = M.cellKey;
-    const scored = list => new Set(list.filter(v => v.state === "scored").map(cell));
-    const all = list => new Set(list.map(cell));
-    const sa = scored(a), sb = scored(b), xa = all(a), xb = all(b);
-    const common = [...sa].filter(k => sb.has(k)).sort();
-    const inBase = new Set(common);
-    const outside = (list, other) => [...all(list)].filter(k => !inBase.has(k)).sort().map(k => ({ cell: k, views: list.filter(v => cell(v) === k), otherRan: other.has(k) }));
-    return { common, onlyA: outside(a, xb), onlyB: outside(b, xa),
-      allA: M.summarize(a), allB: M.summarize(b), baseA: M.summarize(a.filter(v => inBase.has(cell(v)))), baseB: M.summarize(b.filter(v => inBase.has(cell(v)))) };
-  }
-
-  // The runs of one cell on both sides, paired by repeat (1 with 1, 2 with 2). A run that a restart took over stands
-  // aside for its successor; it pairs only when its repeat has no other run. Rows in repeat order, a side without that
-  // repeat null.
-  function repeatPairs(a, b) {
-    const pick = list => {
-      const by = new Map();
-      for (const v of list) {
-        const i = v.record.repeat && Number.isSafeInteger(v.record.repeat.index) ? v.record.repeat.index : null;
-        if (i == null) continue;
-        const was = by.get(i);
-        if (!was || (was.state === "superseded" && v.state !== "superseded") || (was.state === v.state && String(v.record.createdAt || "") > String(was.record.createdAt || ""))) by.set(i, v);
-      }
-      return by;
-    };
-    const pa = pick(a), pb = pick(b);
-    return [...new Set([...pa.keys(), ...pb.keys()])].sort((x, y) => x - y).map(index => ({ index, a: pa.get(index) || null, b: pb.get(index) || null }));
+  // One side's runs in one case, every one kept, in the order they were made (then by run id): a list to pick from,
+  // never a pairing with the other side.
+  function runsIn(views, cell) {
+    return views.filter(v => M().cellKey(v) === cell)
+      .sort((x, y) => String(x.record.createdAt || "").localeCompare(String(y.record.createdAt || "")) || x.record.runId.localeCompare(y.record.runId));
   }
 
   // Two conversations' lines side by side: student message n beside student message n, tutor turn t beside tutor turn
-  // t, in conversation order (a student message before the tutor's reply of the same number). A probe's fixed prefix is
-  // left out. Rows [{ key, a, b }], a side without the line null.
+  // t, in conversation order (a student message before the tutor's reply of the same number). It lines up two runs the
+  // person picked, one per side; it does not pair runs. A probe's fixed prefix is left out. Rows [{ key, a, b }], a side
+  // without the line null.
   function laneRows(aLines, bLines) {
     const keyOf = l => (l.role === "student" ? { k: "s" + l.n, n: l.n, r: 0 } : l.role === "tutor" ? { k: "t" + l.turn, n: l.turn, r: 1 } : null);
     const rows = new Map();
@@ -134,5 +145,5 @@
     return [...rows.values()].sort((x, y) => x.n - y.n || x.r - y.r).map(({ key, a, b }) => ({ key, a, b }));
   }
 
-  root.ObservatoryCompare = { STATUSES, FACTOR_STATES, NONE, checkVerdict, reading, sideArm, coverage, repeatPairs, laneRows };
+  root.ObservatoryCompare = { STATUSES, CELL_STATUSES, CELL_LABELS, apiLang, statusLabel, cellLabel, checkResult, reading, sides, evidenceOf, replacedOn, runsIn, laneRows };
 })(globalThis);

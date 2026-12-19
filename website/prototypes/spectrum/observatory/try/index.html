@@ -506,7 +506,7 @@ html[data-rail="drawer"] .ver-cmd .wb-copy { margin-left: -10px; }
 .cmp-verdict.unsure .tdelta .d { color: var(--ink-3); }
 .spread.cmp .srow.overall .card { font-weight: 600; }
 .spread.cmp .mk.b { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
-/* Compare (OBS-002 B7-B): four steps; the local Core's verdict or why there is none; both sides' results; two lanes. */
+/* Compare (OBS-002 B7-B): four steps; the B7-A contract's status and lists; both sides' results and denominators; two lanes. */
 .cmp-demo { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; justify-content: space-between; padding: 12px 16px; border: 1px dashed var(--rule-strong); border-radius: 6px; background: var(--surface-2); font-size: 14px; color: var(--ink-2); }
 .cmp-demo p { margin: 0; max-width: 96ch; text-wrap: pretty; }
 .cmp-demo strong { color: var(--ink); font-weight: 600; }
@@ -525,25 +525,37 @@ h4.cmp-sub { margin: 0; font-size: 13.5px; font-weight: 600; }
 .cmp-warn { color: var(--crit-ink); }
 .cmp-core { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 4px 14px; align-items: start; }
 .core-mark { width: 16px; height: 16px; margin-top: 26px; border-radius: 50%; border: 1.5px solid var(--ink); box-sizing: border-box; }
-.cmp-core[data-status="single_variable"] .core-mark { background: var(--ink); }
-.cmp-core[data-status="multi_variable"] .core-mark { background: linear-gradient(90deg, var(--ink) 50%, transparent 50%); }
+.cmp-core[data-status="single"] .core-mark { background: var(--ink); }
+.cmp-core[data-status="zero"] .core-mark { background: radial-gradient(circle, var(--ink) 0 2.5px, transparent 3px); }
+.cmp-core[data-status="multiple"] .core-mark { background: linear-gradient(90deg, var(--ink) 50%, transparent 50%); }
 .cmp-core[data-status="unknown"] .core-mark { border-style: dashed; }
 .cmp-core[data-status="incomparable"] .core-mark { background: linear-gradient(135deg, transparent 44%, var(--ink) 44%, var(--ink) 56%, transparent 56%); }
-.cmp-core[data-status="none"] .core-mark { border: 1.5px dotted var(--ink-3); }
+.cmp-core[data-status="invalid"] .core-mark { border: 1.5px dotted var(--crit-ink); }
 .core-body { display: grid; gap: 4px; justify-items: start; min-width: 0; }
 .core-body p { margin: 0; }
 .core-kicker { font-size: 12px; letter-spacing: .08em; color: var(--ink-3); }
 .core-title { font-family: var(--display); font-size: 25px; line-height: 1.2; color: var(--ink); text-wrap: balance; }
-.cmp-core[data-status="none"] .core-title { color: var(--ink-2); }
+.cmp-core[data-status="invalid"] .core-title { color: var(--crit-ink); }
 .core-why { font-size: 14px; color: var(--ink-2); max-width: 76ch; text-wrap: pretty; }
-.core-staged { margin-top: 6px !important; font-size: 12.5px; padding: 2px 10px; border: 1px dashed var(--accent); border-radius: 3px; color: var(--ink-2); }
-.cmp-factors .drow { grid-template-columns: minmax(8em, 12em) minmax(0, 1fr) minmax(0, 1fr) minmax(4em, auto); }
-.cmp-factors .dstate { color: var(--ink-3); }
-.cmp-factors .drow.differs .dstate { color: var(--ink); }
+.cmp-settings .drow { grid-template-columns: minmax(8em, 14em) minmax(0, 1fr) minmax(0, 1fr) minmax(7em, auto); }
+.cmp-settings .dstate { font-size: 13px; color: var(--ink-3); }
+.cmp-settings .drow.is-change .dstate { color: var(--ink); font-weight: 600; }
+.cmp-settings .drow.is-change .dval { color: var(--ink); }
+.cmp-settings .drow.is-unknown .dstate { color: var(--ink-2); font-style: italic; }
+.cmp-settings .drow.is-conflict .dstate { color: var(--crit-ink); font-weight: 600; }
+.cmp-dims { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; font-size: 14px; }
+.cmp-dims dt { color: var(--ink-2); }
+.cmp-dims dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
+.cmp-dims .dim { padding: 1px 9px; border: 1px solid var(--rule-strong); border-radius: 3px; font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
+.cmp-dims .dim.change { border-color: var(--ink); font-weight: 600; }
+.cmp-dims .dim.unknown { border-style: dashed; color: var(--ink-2); }
+.cmp-dims .dim.conflict { border-color: var(--crit-ink); color: var(--crit-ink); }
+.cmp-caveat { margin: 0; max-width: 92ch; padding-left: 12px; border-left: 1px dashed var(--rule-strong); font-size: 13.5px; color: var(--ink-2); text-wrap: pretty; }
+.cmp-elig { margin: 0; max-width: 110ch; text-wrap: pretty; }
 .cmp-read { margin: 0; max-width: 92ch; padding: 10px 16px; font-size: 14.5px; text-wrap: pretty; }
 .cmp-read.desc { border-left: 3px solid var(--serious); background: var(--surface-2); }
 .cmp-read.desc strong { color: var(--ink); }
-.cmp-read.effect { border-left: 3px solid var(--accent); }
+.cmp-read.single { border-left: 3px solid var(--accent); }
 .cmp-heads { display: grid; grid-template-columns: minmax(0, 1fr) minmax(12em, auto) minmax(0, 1fr); grid-template-areas: "a d b"; gap: 14px 32px; align-items: end; padding: 4px 0 18px; border-bottom: 1px solid var(--rule); }
 .cmp-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; min-width: 0; }
 .cmp-head.a { grid-area: a; }
@@ -552,10 +564,19 @@ h4.cmp-sub { margin: 0; font-size: 13.5px; font-weight: 600; }
 .cmp-rate { font-family: var(--display); font-size: 46px; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
 .cmp-heads > .cmp-delta { grid-area: d; justify-self: center; align-self: center; text-align: center; max-width: 24ch; }
 .cmp-delta.tdelta { justify-items: center; text-align: center; max-width: none; }
+.cmp-delta.none { display: grid; gap: 4px; justify-items: center; }
+.cmp-delta.none .d { font-family: var(--display); font-size: 34px; line-height: 1; color: var(--ink-3); }
+.cmp-delta.none .u { font-size: 13px; color: var(--ink-2); text-wrap: balance; }
 .cmp-res-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px 56px; align-items: start; }
 table.cmp-den th[scope="row"] { font-weight: 400; color: var(--ink-2); text-align: left; }
 table.cmp-den tr.strong > * { color: var(--ink); font-weight: 600; }
 table.cmp-den .num { text-align: right; }
+table.cmp-den th.grp { text-align: center; font-weight: 500; color: var(--ink-2); }
+table.cmp-den .gap { padding-left: 28px; border-left: 1px solid var(--rule); }
+.cmp-heads-note { margin: 0; max-width: 92ch; }
+.cell-st { margin-left: 8px; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.cmp-counts .cell-st { margin-left: 0; font-size: 13px; color: var(--ink-2); }
+.cell-st.st-conflict, .cell-st.st-unknown { color: var(--crit-ink); }
 .cmp-cover { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .cmp-cover p { margin: 0; }
 .cmp-onlys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; }
@@ -573,7 +594,10 @@ table.cmp-den .num { text-align: right; }
 .lanes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
 .lanes .lane { min-width: 0; padding-left: 14px; border-left: 1px solid var(--rule-strong); }
 .lanes .lane.b { border-left: 2px solid var(--ink); }
-.lane-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding-bottom: 10px; }
+.lane-head { display: grid; gap: 8px; align-content: start; padding-bottom: 10px; }
+.lane-title { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; min-width: 0; }
+.lane-runs { flex-wrap: wrap; }
+.lanes-note { flex: 1 1 24em; }
 .lane-open { margin-left: auto; padding: 2px 8px; font-size: 13px; }
 .lane-facts { display: grid; gap: 8px; align-content: start; padding-bottom: 14px; border-bottom: 1px solid var(--rule-strong); }
 .lane-facts p { margin: 0; overflow-wrap: anywhere; }
@@ -1220,7 +1244,9 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
   .cmp-delta, .cmp-delta.tdelta { justify-self: start; justify-items: start; text-align: left; }
   .cmp-rate { font-size: 36px; }
   .core-title { font-size: 21px; }
-  .cmp-factors .drow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .cmp-settings .drow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .cmp-settings .drow > .dpart { grid-column: 1 / -1; }
+  .cmp-dims { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .rates.agree { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rates.agree .rf-num { font-size: 30px; }
   table.ja-table, table.ja-table tbody { display: block; }

@@ -1,136 +1,225 @@
-// Tests for the comparison of two setups (compare.js, OBS-002 B7-B): the verdict form read strictly, how the page reads
-// each state (one change's difference only for a single_variable verdict, none at all for incomparable, descriptive
-// otherwise and without a verdict), one side as the Core would name it, what each side covers and what did not match,
-// runs paired by repeat and two conversations lined up message by message. Records are the synthetic sample's.
-/* global structuredClone */
+// Tests for the page's side of the comparison of two setups (compare.js, OBS-002 B7-B) on Codex's B7-A contract
+// (M.compareControls): the contract's words in the page's language, its answer read strictly, how the page reads each
+// status, the sides (failed and unscored runs kept with their setup), the evidence eligibility handed to the contract,
+// runs a restart took over, one side's runs in a case (never paired with the other side's), two conversations lined up
+// by message number, and the synthetic single-variable demonstration. Records are the synthetic sample's and the
+// demonstration's.
+/* global structuredClone, URL */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { DEMO_BATCHES, DEMO_FILE, buildDemo, demoText } from "./sample/generate-compare-demo.mjs";
 
 await import("./model.js");
 await import("./compare.js");
 await import("./sample/sample-data.js");
+await import("./sample/compare-demo.js");
 const M = globalThis.PremiumDashboardModel;
 const C = globalThis.ObservatoryCompare;
-const S = globalThis.PREMIUM_SAMPLE;
-const d = M.buildDataset({ records: S.records, batches: S.batches, reports: S.reports || [] });
-const views = d.runs.map(r => M.runView(r, null, d.latestCard, d.supersededBy)).filter(v => !v.calibration);
-const setups = M.setups(views).filter(g => g.views.some(v => v.state === "scored"));
-const setup = (batches, tutor) => setups.find(g => g.batches.join() === batches && g.setup.tutor === tutor);
-const PROMPT_A = setup("synthetic-prompt-08", "Atlas · coach (synthetic)"), PROMPT_B = setup("synthetic-prompt-09", "Atlas · coach (synthetic)");
-const BIRCH_A = setups.find(g => g.setup.tutorModel === "birch-2026-09"), BIRCH_B = setups.find(g => g.setup.tutorModel === "birch-2026-10");
+const S = globalThis.PREMIUM_SAMPLE, DEMO = globalThis.PREMIUM_COMPARE_DEMO;
+const viewsOf = data => {
+  const d = M.buildDataset({ records: data.records, batches: data.batches });
+  const version = d.judgeVersions[0];
+  return d.runs.map(r => M.runView(r, version, d.latestCard, d.supersededBy));
+};
+const pool = vs => vs.filter(v => !M.NOT_EVALUATION.includes(v.state));
+const sampleViews = viewsOf(S), demoViews = viewsOf(DEMO);
+const sampleSides = C.sides(pool(sampleViews)), demoSides = C.sides(pool(demoViews));
+const side = (list, batch, tutor) => list.find(g => g.batches.join() === batch && (!tutor || g.setup.tutor === tutor));
+const COACH = "Atlas · coach (synthetic)";
+const SYNTH = ids => new Map(ids.map(id => [id, "synthetic"]));
+const demoResult = () => M.compareControls(side(demoSides, DEMO_BATCHES.a).views, side(demoSides, DEMO_BATCHES.b).views, SYNTH(Object.values(DEMO_BATCHES)));
 
-const verdict = over => ({
-  status: "single_variable", code: "verified",
-  factors: [{ id: "tutorModel", state: "same", a: "atlas-2026-11", b: "atlas-2026-11" }, { id: "tutorPrompt", state: "differs", a: "synthetic-coach 1.0.0", b: "synthetic-coach 1.1.0" }],
-  varied: ["tutorPrompt"], matching: { common: 6, onlyA: 0, onlyB: 0 }, ...over,
+test("the contract's words: five statuses from the model, six case statuses as B7-A writes them, zh read as zh-CN", () => {
+  const doc = readFileSync(new URL("./B7-A.zh-CN.md", import.meta.url), "utf8");
+  // Two tables: the statuses, then (after its own header) the case statuses.
+  const at = doc.indexOf("| cell.status |");
+  assert.ok(at > 0);
+  const table = text => Object.fromEntries([...text.matchAll(/^\| (\w+) \| ([^|]+) \| ([^|]+) \|$/gmu)].filter(m => m[1] !== "status")
+    .map(m => [m[1], { "zh-CN": m[2].trim(), en: m[3].trim() }]));
+  assert.deepEqual(table(doc.slice(at)), C.CELL_LABELS);
+  assert.deepEqual(table(doc.slice(0, at)), M.CONTROL_STATUS);
+  assert.deepEqual(Object.keys(M.CONTROL_STATUS).sort(), [...C.STATUSES].sort());
+  assert.equal(C.apiLang("zh"), "zh-CN");
+  assert.equal(C.apiLang("en"), "en");
+  assert.equal(C.statusLabel("single", "zh"), "单变量对照");
+  assert.equal(C.statusLabel("single", "en"), "Single variable");
+  assert.equal(C.statusLabel("incomparable", "zh"), M.CONTROL_STATUS.incomparable["zh-CN"]);
+  assert.equal(C.cellLabel("only_b", "zh"), "仅 B 侧有记录");
+  assert.equal(C.cellLabel("unscored", "en"), "Missing score on either side");
+  assert.equal(C.statusLabel("single_variable", "zh"), null);
+  assert.equal(C.cellLabel("paired", "en"), null);
 });
 
-test("the sample holds the demonstration pair and a model change", () => {
-  assert.ok(PROMPT_A && PROMPT_B && BIRCH_A && BIRCH_B);
-  assert.deepEqual(M.compareSetups(PROMPT_A.views, PROMPT_B.views).diff.map(x => x.part), ["tutorPrompt"]);
+test("the synthetic sample's pair is unknown: the tutor's reasoning mode was never recorded, and nothing fills it in", () => {
+  const A = side(sampleSides, "synthetic-prompt-08", COACH), B = side(sampleSides, "synthetic-prompt-09", COACH);
+  assert.ok(A && B);
+  const r = M.compareControls(A.views, B.views, SYNTH(["synthetic-prompt-08", "synthetic-prompt-09"]));
+  assert.deepEqual(C.checkResult(r), { ok: true });
+  assert.equal(r.status, "unknown");
+  assert.ok(r.unknown.includes("tutorInference"));
+  assert.deepEqual(r.changes, ["tutorPrompt"]);
+  assert.equal(r.matched.delta, null);
+  assert.equal(C.reading(r, C.checkResult(r)), "descriptive");
+  // The older compareSetups finds one difference here; the contract still says unknown, and the page goes by the contract.
+  assert.equal(M.compareSetups(A.views, B.views).changes, 1);
+  // The records themselves still hold no tutor reasoning mode.
+  for (const v of [...A.views, ...B.views]) assert.ok(!("thinking" in v.record.tutor) && !("reasoningEffort" in v.record.tutor));
 });
 
-test("a verdict is read strictly: four states, these keys only, varied exactly the factors that differ", () => {
-  const ok = C.checkVerdict(verdict());
-  assert.equal(ok.ok, true);
-  assert.deepEqual(ok.value.varied, ["tutorPrompt"]);
-  // A fresh copy: changing the input afterwards changes nothing held.
-  const input = verdict(), held = C.checkVerdict(input).value;
-  input.factors[1].b = "changed";
-  assert.equal(held.factors[1].b, "synthetic-coach 1.1.0");
-  for (const status of ["multi_variable", "unknown", "incomparable"]) assert.equal(C.checkVerdict(verdict({ status, code: "x", factors: [], varied: [], matching: null })).ok, status !== "multi_variable", status);
-  const multi = verdict({ status: "multi_variable", factors: [...verdict().factors, { id: "judgeConfig", state: "differs", a: "v1", b: "v2" }], varied: ["tutorPrompt", "judgeConfig"] });
-  assert.equal(C.checkVerdict(multi).ok, true);
-  const bad = [
-    [null, "shape"], [[], "shape"], [verdict({ extra: 1 }), "keys"], [(() => { const v = verdict(); delete v.matching; return v; })(), "keys"],
-    [verdict({ status: "single" }), "status"], [verdict({ status: "SINGLE_VARIABLE" }), "status"],
-    [verdict({ code: "Verified" }), "code"], [verdict({ code: "" }), "code"], [verdict({ code: 1 }), "code"],
-    [verdict({ factors: {} }), "factors"],
-    [verdict({ factors: [{ id: "tutorPrompt", state: "differs", a: "x" }], varied: ["tutorPrompt"] }), "factor"],
-    [verdict({ factors: [{ id: "tutorPrompt", state: "differs", a: "x", b: "y", note: "z" }], varied: ["tutorPrompt"] }), "factor"],
-    [verdict({ factors: [{ id: "1x", state: "differs", a: "x", b: "y" }], varied: ["1x"] }), "factor-id"],
-    [verdict({ factors: [{ id: "p", state: "differs", a: "x", b: "y" }, { id: "p", state: "same", a: "x", b: "x" }], varied: ["p"] }), "factor-id"],
-    [verdict({ factors: [{ id: "p", state: "changed", a: "x", b: "y" }], varied: [] }), "factor-value"],
-    [verdict({ factors: [{ id: "p", state: "differs", a: "line\nbreak", b: "y" }], varied: ["p"] }), "factor-value"],
-    [verdict({ factors: [{ id: "p", state: "differs", a: "", b: "y" }], varied: ["p"] }), "factor-value"],
-    [verdict({ factors: [{ id: "p", state: "differs", a: 3, b: "y" }], varied: ["p"] }), "factor-value"],
-    [verdict({ factors: [{ id: "p", state: "differs", a: "x".repeat(201), b: "y" }], varied: ["p"] }), "factor-value"],
-    [verdict({ varied: [] }), "varied"], [verdict({ varied: ["tutorModel"] }), "varied"], [verdict({ varied: "tutorPrompt" }), "varied"],
-    // single_variable needs exactly one difference and nothing left unknown; multi_variable two or more.
-    [verdict({ factors: [{ id: "a", state: "same", a: "x", b: "x" }], varied: [] }), "single"],
-    [verdict({ factors: [...verdict().factors, { id: "rules", state: "unknown", a: null, b: null }] }), "single"],
-    [verdict({ status: "multi_variable" }), "multi"],
-    [verdict({ matching: { common: 6, onlyA: 0 } }), "matching"], [verdict({ matching: { common: -1, onlyA: 0, onlyB: 0 } }), "matching"],
-    [verdict({ matching: { common: 1.5, onlyA: 0, onlyB: 0 } }), "matching"], [verdict({ matching: { common: "6", onlyA: 0, onlyB: 0 } }), "matching"],
-  ];
-  for (const [v, rule] of bad) assert.deepEqual(C.checkVerdict(v), { ok: false, rule }, JSON.stringify(v));
-});
-
-test("only a held single_variable verdict reads as one change's difference; incomparable gives none", () => {
-  assert.equal(C.reading(null), "descriptive");
-  for (const why of C.NONE) assert.equal(C.reading({ kind: "none", why }), "descriptive", why);
-  const held = status => ({ kind: "verdict", value: { ...verdict(), status } });
-  assert.equal(C.reading(held("single_variable")), "effect");
-  assert.equal(C.reading(held("multi_variable")), "descriptive");
-  assert.equal(C.reading(held("unknown")), "descriptive");
-  assert.equal(C.reading(held("incomparable")), "none");
-  // A page's own count of differences is never a verdict.
-  assert.equal(C.reading({ kind: "none", why: "no-contract", changes: 1 }), "descriptive");
-  assert.equal(C.reading({ kind: "verdict", value: null }), "descriptive");
-});
-
-test("a side is one tutor in one batch, else it says why", () => {
-  assert.deepEqual(C.sideArm(PROMPT_A.views), { ok: true, batchId: "synthetic-prompt-08", tutorId: PROMPT_A.views[0].record.tutor.id });
-  const many = setups.find(g => g.batches.length > 1);
-  assert.deepEqual(C.sideArm(many.views), { ok: false, why: "batches", n: many.batches.length });
-  const twoTutors = [...PROMPT_A.views, ...views.filter(v => v.record.batchId === "synthetic-prompt-08" && v.record.tutor.id !== PROMPT_A.views[0].record.tutor.id)];
-  assert.equal(C.sideArm(twoTutors).why, "tutors");
-  const noId = PROMPT_A.views.map(v => ({ ...v, record: { ...v.record, tutor: { ...v.record.tutor, id: "" } } }));
-  assert.equal(C.sideArm(noId).why, "tutors");
-  assert.deepEqual(C.sideArm([]), { ok: false, why: "empty", n: 0 });
-});
-
-test("coverage: the base both sides scored, and each side's cells outside it", () => {
-  const c = C.coverage(BIRCH_A.views, BIRCH_B.views);
-  const cmp = M.compareSetups(BIRCH_A.views, BIRCH_B.views);
-  assert.equal(c.common.length, cmp.cells);
-  assert.deepEqual(c.baseA, cmp.a);
-  assert.deepEqual(c.baseB, cmp.b);
-  assert.deepEqual(c.allA, M.summarize(BIRCH_A.views));
-  assert.equal(c.onlyA.length, 0);
-  assert.ok(c.onlyB.length > 0);
-  for (const x of c.onlyB) {
-    assert.ok(!c.common.includes(x.cell));
-    assert.equal(x.otherRan, false);
-    assert.ok(x.views.every(v => M.cellKey(v) === x.cell));
+test("the demonstration: single-variable by the contract, synthetic end to end, generated from the sample without rescoring", () => {
+  const r = demoResult();
+  assert.deepEqual(C.checkResult(r), { ok: true });
+  assert.equal(r.status, "single");
+  assert.deepEqual([r.changes, r.unknown, r.conflicts], [["tutorPrompt"], [], []]);
+  assert.equal(r.researchEligible, false);
+  assert.equal(r.causal, false);
+  assert.deepEqual([r.a.evidence, r.b.evidence], [["synthetic"], ["synthetic"]]);
+  assert.equal(C.reading(r, C.checkResult(r)), "single");
+  // One case only B ran: it stays out of the common denominator and is listed on its own.
+  assert.deepEqual(r.cells.filter(c => c.status !== "matched").map(c => [c.cell, c.status]), [["synthetic-loops@1.0.0/zh-CN", "only_b"]]);
+  assert.equal(r.matched.cells, 5);
+  assert.equal(r.a.total, 10);
+  assert.equal(r.b.total, 12);
+  assert.equal(r.matched.b.total, 10);
+  assert.ok(Math.abs(r.matched.delta - (r.matched.b.passRate - r.matched.a.passRate)) < 1e-12);
+  // The committed file is the generator's output, and the generator leaves the sample as it was.
+  const before = structuredClone(S.records.slice(0, 50));
+  assert.equal(readFileSync(DEMO_FILE, "utf8"), demoText(buildDemo()));
+  assert.deepEqual(S.records.slice(0, 50), before);
+  // New identities; the sample's conversations and verdicts unchanged; every batch says it is synthetic.
+  const sampleIds = new Set(S.records.map(x => x.runId)), sampleBatches = new Set(S.batches.map(b => b.batchId));
+  assert.ok(DEMO.records.every(x => !sampleIds.has(x.runId) && !sampleBatches.has(x.batchId)));
+  assert.equal(DEMO.source, "synthetic");
+  assert.ok(DEMO.batches.every(b => /Synthetic/u.test(b.purpose)));
+  // Each demonstration record is one sample record under a new id, with the same conversation and the same scores.
+  const coach = S.records.filter(x => ["synthetic-prompt-08", "synthetic-prompt-09"].includes(x.batchId) && x.tutor.id === "atlas-coach");
+  const idOf = (sideKey, src) => "run-" + createHash("sha256").update("compare-demo/" + sideKey + "/" + src.runId).digest("hex");
+  const from = new Map(coach.map(x => [idOf(x.batchId === "synthetic-prompt-08" ? "a" : "b", x), x]));
+  for (const x of DEMO.records) {
+    const src = from.get(x.runId);
+    assert.ok(src, x.runId);
+    assert.deepEqual([x.transcript, x.scorings.map(s => s.merged), x.scorings.map(s => s.perJudge)], [src.transcript, src.scorings.map(s => s.merged), src.scorings.map(s => s.perJudge)]);
+    assert.deepEqual([x.card.id, x.card.version, x.card.lang, x.card.contentHash, x.repeat], [src.card.id, src.card.version, src.card.lang, src.card.contentHash, src.repeat]);
   }
-  // Every run of each side is either in the base or in its own unmatched list, never both, never lost.
-  const inBase = v => c.common.includes(M.cellKey(v));
-  assert.equal(BIRCH_B.views.filter(inBase).length + c.onlyB.reduce((n, x) => n + x.views.length, 0), BIRCH_B.views.length);
-  // A cell the other side ran with nothing scored is not matched, and says the other side ran it.
-  const unscored = BIRCH_A.views.map(v => (M.cellKey(v) === c.common[0] ? { ...v, state: "needs_review" } : v));
-  const c2 = C.coverage(unscored, BIRCH_B.views);
-  const hit = c2.onlyB.find(x => x.cell === c.common[0]);
-  assert.ok(hit && hit.otherRan);
-  assert.ok(c2.onlyA.some(x => x.cell === c.common[0] && x.otherRan));
+  assert.equal(DEMO.records.length, coach.length - 2);
 });
 
-test("runs pair by repeat; a restarted run stands aside for its successor", () => {
-  const cell = M.cellKey(PROMPT_A.views[0]);
-  const a = PROMPT_A.views.filter(v => M.cellKey(v) === cell), b = PROMPT_B.views.filter(v => M.cellKey(v) === cell);
-  const rows = C.repeatPairs(a, b);
-  assert.deepEqual(rows.map(r => r.index), [1, 2]);
-  for (const r of rows) { assert.equal(r.a.record.repeat.index, r.index); assert.equal(r.b.record.repeat.index, r.index); }
-  // One side without repeat 2: that place is null.
-  assert.equal(C.repeatPairs(a, b.filter(v => v.record.repeat.index === 1))[1].b, null);
-  // A superseded run and its successor with the same repeat: the successor pairs, in either order.
-  const old = { ...a[0], state: "superseded", record: { ...a[0].record, runId: "old", createdAt: "2026-01-01T00:00:00Z" } };
-  const now = { ...a[0], state: "scored", record: { ...a[0].record, runId: "new", createdAt: "2025-01-01T00:00:00Z" } };
-  assert.equal(C.repeatPairs([old, now], [])[0].a.record.runId, "new");
-  assert.equal(C.repeatPairs([now, old], [])[0].a.record.runId, "new");
-  assert.equal(C.repeatPairs([old], [])[0].a.record.runId, "old");
-  // A run without a repeat index is left out rather than guessed into a pair.
-  assert.deepEqual(C.repeatPairs([{ ...a[0], record: { ...a[0].record, repeat: {} } }], []), []);
+test("an answer is read strictly before the page shows any of it", () => {
+  const good = demoResult();
+  const bad = [
+    [r => { r.version = 2; }, "version"], [r => { r.status = "single_variable"; }, "status"],
+    [r => { r.changes = "tutorPrompt"; }, "lists"], [r => { r.unknown = ["x", "x"]; }, "lists"], [r => { r.conflicts = [""]; }, "lists"],
+    // The status must be the one its lists give: conflicts first, then unknowns, then the number of changes.
+    [r => { r.changes = ["tutorPrompt", "tutorModel"]; }, "status-lists"], [r => { r.unknown = ["tutorInference"]; }, "status-lists"],
+    [r => { r.conflicts = ["cell"]; r.status = "unknown"; }, "status-lists"], [r => { r.status = "zero"; }, "status-lists"],
+    [r => { r.researchEligible = true; }, "eligibility"], [r => { r.causal = true; }, "eligibility"], [r => { delete r.causal; }, "eligibility"],
+    [r => { r.a.total = -1; }, "sides"], [r => { r.b.good += 1; }, "sides"], [r => { r.a.evidence = ["eligible"]; }, "sides"], [r => { delete r.b.repeats; }, "sides"],
+    [r => { r.cells = {}; }, "cells"], [r => { r.cells[1].status = "paired"; }, "cell"], [r => { r.cells[1].cell = r.cells[0].cell; }, "cell"],
+    [r => { r.cells[0].a.scored = 99; }, "cell"],
+    [r => { r.matched.cells = 6; }, "matched"], [r => { r.cells.find(c => c.status === "only_b").status = "matched"; }, "matched"], [r => { r.matched.a = null; }, "matched"],
+    [r => { r.matched.delta = 2; }, "delta"], [r => { r.matched.delta = Number.NaN; }, "delta"], [r => { r.matched.delta = "0.1"; }, "delta"],
+    // A difference never stands once anything is unknown or conflicting, or with no common case.
+    [r => { r.status = "unknown"; r.unknown = ["tutorInference"]; }, "delta-state"],
+    [r => { r.status = "incomparable"; r.conflicts = ["population"]; }, "delta-state"],
+  ];
+  for (const [edit, rule] of bad) {
+    const r = structuredClone(good);
+    edit(r);
+    assert.deepEqual(C.checkResult(r), { ok: false, rule }, String(edit));
+    assert.equal(C.reading(r, C.checkResult(r)), "none", String(edit));
+  }
+  assert.deepEqual(C.checkResult(null), { ok: false, rule: "version" });
+  // With the difference withheld, unknown and incomparable answers read.
+  const unknown = structuredClone(good);
+  Object.assign(unknown, { status: "unknown", unknown: ["tutorInference"] });
+  unknown.matched.delta = null;
+  assert.deepEqual(C.checkResult(unknown), { ok: true });
+});
+
+test("how the page reads each status: one confirmed change, nothing changed, descriptive, or no difference at all", () => {
+  const base = demoResult(), ok = { ok: true };
+  const as = (status, lists) => ({ ...structuredClone(base), status, ...lists });
+  assert.equal(C.reading(as("single", {}), ok), "single");
+  assert.equal(C.reading(as("zero", { changes: [] }), ok), "zero");
+  assert.equal(C.reading(as("multiple", { changes: ["a", "b"] }), ok), "descriptive");
+  assert.equal(C.reading(as("unknown", { unknown: ["x"] }), ok), "descriptive");
+  assert.equal(C.reading(as("incomparable", { conflicts: ["x"] }), ok), "none");
+  assert.equal(C.reading(base, { ok: false, rule: "x" }), "none");
+  assert.equal(C.reading(null, ok), "none");
+});
+
+test("sides keep every run: errors and unscored runs go back to the one setup that shares their settings, never filtered out", () => {
+  const all = pool(sampleViews);
+  const noJudge = M.setups(all).filter(g => g.setup.judgeConfig === null);
+  assert.ok(noJudge.length >= 1);
+  const dune = side(sampleSides, "synthetic-pilot-02,synthetic-smoke-04", "Dune (synthetic)");
+  assert.ok(dune, "the Dune setup takes its errors in, smoke-04's included");
+  assert.equal(dune.attached, 3);
+  assert.equal(dune.views.length, 18);
+  assert.ok(!sampleSides.some(g => g.setup.judgeConfig === null));
+  // Every evaluation run is in exactly one side.
+  const ids = sampleSides.flatMap(g => g.views.map(v => v.record.runId));
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(ids.length, all.length);
+  // The contract then counts them: errors and invalid students in the whole denominator, none in the common one.
+  const student7 = side(sampleSides, "synthetic-student-07", "Dune (synthetic)");
+  const r = M.compareControls(dune.views, student7.views, new Map());
+  assert.equal(r.a.total, 18);
+  assert.equal(r.a.error + r.a.studentInvalid, 3);
+  assert.equal(r.a.missingScoring, 3);
+  assert.equal(r.status, "unknown");
+  assert.equal(r.matched.delta, null);
+  // Where two setups share the settings (two judge configurations), the runs stand apart and say how many.
+  const twin = structuredClone(dune.views.find(v => v.scoring).record);
+  twin.runId = "run-twin";
+  twin.scorings.at(-1).judgeConfig.version = "synthetic-panel-v9";
+  const extra = M.runView(twin, null, null, {});
+  const split = C.sides([...M.setups(all).flatMap(g => g.views).map(v => M.runView(v.record, null, null, {})), extra]);
+  const apart = split.find(g => g.setup.judgeConfig === null && g.setup.tutor === "Dune (synthetic)");
+  assert.ok(apart);
+  assert.equal(apart.ambiguous, 2);
+  assert.equal(apart.views.length, 3);
+});
+
+test("the evidence eligibility handed to the contract is the dossiers' own, Premium batches only", () => {
+  const map = C.evidenceOf([
+    { system: "premium", batchId: "b1", eligibility: { value: "synthetic" } },
+    { system: "premium", batchId: "b2", eligibility: { value: "excluded" } },
+    { system: "premium", batchId: "b3", eligibility: { value: "unknown" } },
+    { system: "tutor-eval", batchId: "b4", eligibility: { value: "synthetic" } },
+    { system: "premium", batchId: null, eligibility: { value: "synthetic" } }, null,
+  ]);
+  assert.deepEqual([...map], [["b1", "synthetic"], ["b2", "excluded"], ["b3", "unknown"]]);
+  assert.deepEqual(C.evidenceOf(undefined).size, 0);
+});
+
+test("runs a restart took over are counted by their newest successor on the side", () => {
+  const superseded = sampleViews.filter(v => v.state === "superseded");
+  assert.ok(superseded.length >= 1);
+  const home = sampleSides.find(g => g.views.some(v => superseded.some(x => x.supersededBy === v.record.runId)));
+  assert.ok(home);
+  assert.equal(C.replacedOn(home.views, superseded), superseded.length);
+  assert.equal(C.replacedOn([], superseded), 0);
+  // A chain: a → b → c, with only c on the side.
+  const v = (runId, supersededBy) => ({ record: { runId }, supersededBy, state: supersededBy ? "superseded" : "scored" });
+  assert.equal(C.replacedOn([v("c")], [v("a", "b"), v("b", "c")]), 2);
+  assert.equal(C.replacedOn([v("b")], [v("a", "b"), v("b", "c")]), 0);
+});
+
+test("one side's runs in a case: every run, in the order made, never paired with the other side's", () => {
+  const dune = side(sampleSides, "synthetic-pilot-02,synthetic-smoke-04", "Dune (synthetic)");
+  for (const cell of new Set(dune.views.map(M.cellKey))) {
+    const runs = C.runsIn(dune.views, cell);
+    assert.equal(runs.length, dune.views.filter(v => M.cellKey(v) === cell).length);
+    for (let i = 1; i < runs.length; i++) assert.ok(String(runs[i - 1].record.createdAt) <= String(runs[i].record.createdAt));
+  }
+  const errored = dune.views.find(v => v.state === "error");
+  assert.ok(C.runsIn(dune.views, M.cellKey(errored)).includes(errored));
+  // The order is the runs' own, whatever order the views come in.
+  const cell = M.cellKey(dune.views[0]);
+  assert.deepEqual(C.runsIn([...dune.views].reverse(), cell), C.runsIn(dune.views, cell));
 });
 
 test("two conversations line up message by message; a fixed prefix is left out", () => {
@@ -138,14 +227,19 @@ test("two conversations line up message by message; a fixed prefix is left out",
   const rows = C.laneRows([s(1, "a1"), tt(1, "A1"), s(2, "a2"), tt(2, "A2"), s(3, "a3")], [s(1, "b1"), tt(1, "B1"), s(2, "b2")]);
   assert.deepEqual(rows.map(r => r.key), ["s1", "t1", "s2", "t2", "s3"]);
   assert.deepEqual(rows.map(r => [r.a && r.a.text, r.b && r.b.text]), [["a1", "b1"], ["A1", "B1"], ["a2", "b2"], ["A2", null], ["a3", null]]);
-  // The longer side may be B; the order is the conversation's, whichever side has the line.
   assert.deepEqual(C.laneRows([s(1, "a1")], [s(1, "b1"), tt(1, "B1")]).map(r => r.key), ["s1", "t1"]);
   // A probe's fixed prefix never takes a place; lines without a number are left out, never guessed.
   assert.deepEqual(C.laneRows([{ ...tt(1, "P"), prefix: true }, s(1, "a1")], [s(1, "b1"), { role: "tutor", text: "?" }, { role: "system", n: 1 }]).map(r => r.key), ["s1"]);
-  // The sample's transcripts, as attemptsOf gives them.
-  const lines = g => M.attemptsOf(g.views[0].record).at(-1).lines;
-  const real = C.laneRows(lines(BIRCH_A), lines(BIRCH_B));
-  assert.ok(real.length >= Math.max(lines(BIRCH_A).length, lines(BIRCH_B).length) - 1);
+  const lines = v => M.attemptsOf(v.record).at(-1).lines;
+  const [a, b] = [side(demoSides, DEMO_BATCHES.a).views[0], side(demoSides, DEMO_BATCHES.b).views[0]];
+  const real = C.laneRows(lines(a), lines(b));
   assert.ok(real.every(r => r.a || r.b));
-  assert.equal(structuredClone(real[0]).key, "s1");
+});
+
+test("an open case's two runs travel in the address, one per side", () => {
+  assert.ok(M.VIEW_KEYS.includes("ra") && M.VIEW_KEYS.includes("rb") && !M.VIEW_KEYS.includes("rep"));
+  const hash = M.encodeViewState("compare", { a: "k1", b: "k2", cell: "c@1/en", ra: "run-a", rb: "run-b" });
+  const back = M.decodeViewState(hash);
+  assert.equal(back.view, "compare");
+  assert.deepEqual([back.params.ra, back.params.rb, back.params.cell], ["run-a", "run-b", "c@1/en"]);
 });

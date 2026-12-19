@@ -7,7 +7,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import vm from "node:vm";
-import { DEMO_CSP, DEMO_SAMPLES, demoHtml, pageScripts, writeDemo, writeDemoFiles } from "./demo-page.mjs";
+import { DEMO_CSP, DEMO_ON_REQUEST, DEMO_SAMPLES, demoHtml, pageScripts, writeDemo, writeDemoFiles } from "./demo-page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 await import("./model.js");
@@ -45,6 +45,10 @@ test("writeDemo copies the page's scripts and the synthetic samples, unchanged, 
   // The sample files the page loads in demo mode (app/02-core.js) are the ones copied.
   const core = readFileSync(join(here, "app/02-core.js"), "utf8");
   assert.deepEqual(JSON.parse(/const DEMO_SAMPLE_FILES = (\[[^\]]+\]);/u.exec(core)[1]), DEMO_SAMPLES);
+  // The comparison demonstration is loaded only when asked for (app/21-compare.js), from the file copied beside the page.
+  const compare = readFileSync(join(here, "app/21-compare.js"), "utf8");
+  assert.deepEqual([JSON.parse(/const CMP_DEMO_FILE = ("[^"]+");/u.exec(compare)[1])], DEMO_ON_REQUEST);
+  for (const f of DEMO_ON_REQUEST) assert.ok(written.includes(f), f);
   // Byte for byte the files here.
   for (const f of written.filter(f => f !== "index.html")) assert.equal(readFileSync(join(out, f), "utf8"), readFileSync(join(here, f), "utf8"), f);
   // The website build copies the same files without the page (it makes its own).
@@ -66,7 +70,7 @@ test("the sample the demo opens on: synthetic, at most 500 KB compressed, with s
   assert.ok(new Set(d.records.filter(r => r.batchKind === "evaluation").map(r => r.tutor.label + "/" + r.tutor.id)).size >= 2);
   // Nothing in it points at anyone's computer or account.
   assert.doesNotMatch(text.toString("utf8"), /[A-Z]:\\\\|\/home\/|\/Users\/|@gmail|sk-[A-Za-z0-9]{10}/u);
-  for (const f of DEMO_SAMPLES.slice(1)) assert.doesNotMatch(readFileSync(join(here, f), "utf8"), /[A-Z]:\\\\(?!runs)|\/home\/|\/Users\/|@gmail|sk-[A-Za-z0-9]{10}/u, f);
+  for (const f of [...DEMO_SAMPLES.slice(1), ...DEMO_ON_REQUEST]) assert.doesNotMatch(readFileSync(join(here, f), "utf8"), /[A-Z]:\\\\(?!runs)|\/home\/|\/Users\/|@gmail|sk-[A-Za-z0-9]{10}/u, f);
 });
 
 // Safari before 16.4 (iOS 16.3 and older) cannot parse a regular expression with a look-behind: one such pattern stops
