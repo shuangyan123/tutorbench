@@ -1577,3 +1577,126 @@ test("4B: a review pack lists every card the batch covers; card stays the single
   const two = M.buildDataset({ records: [record({ runId: "a" }), record({ runId: "b", card: { version: "1.1.0", contentHash: "sha256:b", lang: "zh-CN" } }), record({ runId: "c" })], batches: [batch] });
   assert.deepEqual(M.batchCards(two, "b1").map(x => [x.version, x.records, x.languages]), [["1.0.0", 2, ["en"]], ["1.1.0", 1, ["zh-CN"]]]);
 });
+
+// B7-A 可执行合成示例。显式提供推理模式，历史记录不能据此补值。
+const digest = digit => "sha256:" + digit.repeat(64);
+function control(runId, edit = () => {}) {
+  const model = id => ({ id, developer: "lab", provider: "host", requestedModel: id, pinnedVersion: id, resolvedModel: id });
+  const side = id => ({ ...model(id), params: { temperature: 0, maxOutputTokens: 512 },
+    thinking: "disabled", reasoningEffort: "none", promptHash: digest("a") });
+  const r = record({ runId, card: { rulesVersion: "rules1", contentHash: digest("1") },
+    tutor: { ...side("t"), tutorPromptHash: null, tutorPromptId: null, tutorPromptVersion: null }, student: side("s") });
+  Object.assign(r, { schemaVersion: 5, batchKind: "evaluation", code: { runnerVersion: "0.1.0" } });
+  Object.assign(r.scorings[0].judgeConfig, { promptHash: digest("2"), judges: ["j1", "j2", "j3"].map(model), temperature: 0 });
+  edit(r);
+  return M.runView(r);
+}
+
+test("B7-A: labels and registration metadata alone are not interventions", () => {
+  const a = control("a"), b = control("b", r => {
+    Object.assign(r.tutor, { label: "Renamed", id: "alias", tutorPromptId: "alias", tutorPromptVersion: "v2", tutorPromptHash: digest("3") });
+    r.scorings[0].judgeConfig.judges.reverse();
+  });
+  const groups = M.setups([a, b]);
+  assert.equal(groups.length, 2);
+  assert.equal(M.compareControls(groups[0].views, groups[1].views).status, "zero");
+  for (const status of ["single", "zero", "multiple", "unknown", "incomparable"]) {
+    for (const lang of ["zh-CN", "en"]) assert.ok(M.CONTROL_STATUS[status][lang]);
+  }
+});
+
+test("B7-A: one dimension never licenses research or causation", () => {
+  const a = control("a"), b = control("b", r => {
+    Object.assign(r.tutor, { tutorPromptId: "strategy", tutorPromptVersion: "1", tutorPromptHash: digest("3"), promptHash: digest("4") });
+  });
+  const result = M.compareControls([a], [b], new Map([["b1", "synthetic"]]));
+  assert.equal(result.status, "single");
+  assert.deepEqual(result.changes, ["tutorPrompt"]);
+  assert.deepEqual(result.a.evidence, ["synthetic"]);
+  assert.equal(result.researchEligible, false);
+  assert.equal(result.causal, false);
+  assert.deepEqual(M.compareControls([a], [b]).b.evidence, ["unknown"]);
+  assert.deepEqual(M.compareControls([a], [b], new Map([["b1", "excluded"]])).a.evidence, ["excluded"]);
+  const multi = M.compareControls([a], [control("c", r => {
+    r.tutor.provider = "other";
+    r.tutor.params.temperature = 1;
+    r.student.resolvedModel = "new";
+    r.student.params.maxOutputTokens++;
+    r.student.thinking = "enabled";
+    r.student.reasoningEffort = "high";
+  })]);
+  assert.equal(multi.status, "multiple");
+  assert.deepEqual(multi.changes, ["studentInference", "studentModel", "studentParams", "tutorModel", "tutorParams"]);
+});
+
+test("B7-A: absent on both sides is unknown, including fallback identities", () => {
+  for (const edit of [
+    r => delete r.tutor.resolvedModel, r => delete r.student.provider, r => delete r.tutor.thinking,
+    r => delete r.student.reasoningEffort, r => delete r.student.params.temperature, r => delete r.tutor.tutorPromptHash,
+    r => delete r.card.contentHash, r => delete r.card.lang, r => delete r.card.rulesVersion,
+    r => delete r.scorings[0].judgeConfig.promptHash, r => delete r.scorings[0].judgeConfig.judges,
+  ]) {
+    const result = M.compareControls([control("a", edit)], [control("b", edit)]);
+    assert.equal(result.status, "unknown", String(edit));
+    assert.equal(result.matched.delta, null);
+  }
+});
+
+test("B7-A: incompatible contracts, populations, reused ids and mixed sides block comparisons", () => {
+  const a = control("a");
+  for (const edit of [
+    r => r.card.contentHash = digest("5"), r => r.card.lang = "zh-CN", r => r.card.version = "2",
+    r => r.card.rulesVersion = "changed", r => r.student.promptHash = digest("6"),
+    r => r.scorings[0].judgeConfig.version = V2, r => r.scorings[0].judgeConfig.temperature = 1,
+    r => r.scorings[0].judgeConfig.judges[0].resolvedModel = "new", r => r.scorings[0].judgeConfig.promptHash = digest("9"),
+    r => r.runId = "a", r => r.batchKind = "calibration",
+  ]) {
+    const result = M.compareControls([a], [control("b", edit)]);
+    assert.equal(result.status, "incomparable", String(edit));
+    assert.equal(result.matched.delta, null);
+  }
+  assert.equal(M.compareControls([a, control("a2", r => r.tutor.provider = "other")], [control("b")]).status, "incomparable");
+  assert.equal(M.compareControls([], []).status, "incomparable");
+});
+
+test("B7-A: match by content and language, preserve repeats, failures and both denominators", () => {
+  const a = [control("1"), control("2", r => r.scorings[0].merged.verdict = "fail"), control("3", r => r.card.id = "left")];
+  const b = [control("4", r => r.card.id = "right"), control("5")];
+  const result = M.compareControls(a, b);
+  assert.deepEqual(result, M.compareControls([...a].reverse(), [...b].reverse()));
+  assert.deepEqual(result.cells.map(x => x.status), ["matched", "only_a", "only_b"]);
+  assert.equal(result.a.scored, 3);
+  assert.equal(result.matched.a.scored, 2);
+  assert.equal(result.matched.a.fail, 1);
+  assert.equal(result.matched.b.scored, 1);
+  assert.equal(result.matched.delta, 0.5);
+  const incomplete = M.compareControls(a, [...b, control("6", r => { r.status = "error"; r.scorings = []; }),
+    control("7", r => { r.card.id = "left"; r.scorings = []; }), control("8", r => r.scorings[0].pending.push("review"))]);
+  assert.equal(incomplete.status, "unknown");
+  assert.equal(incomplete.b.total, 5);
+  assert.equal(incomplete.b.missingScoring, 2);
+  assert.equal(incomplete.b.needsReview, 2);
+  assert.equal(incomplete.matched.b.error, 1);
+  assert.equal(incomplete.matched.b.scored, 1);
+  assert.equal(incomplete.cells[1].status, "unscored");
+});
+
+test("B7-A: v6 protocol, explicit repeats, supersession and incomplete inference", () => {
+  function protocol(r) {
+    r.schemaVersion = 6;
+    Object.assign(r.card, { protocolVersion: "1", protocolHash: digest("7") });
+    r.student.responseFormat = { type: "json_object" };
+    r.student.studentInference = { ...r.student.params, thinking: "disabled", reasoningEffort: "none" };
+  }
+  const a = control("a", protocol), b = control("b", protocol);
+  const c = control("c", protocol);
+  const result = M.compareControls([a, c], [b]);
+  assert.equal(result.status, "zero");
+  assert.equal(result.a.repeats, 1);
+  assert.equal(result.cells[0].b.repeats, 0);
+  assert.equal(M.compareControls([M.runView(a.record, V1, null, { a: "c" })], [b]).status, "incomparable");
+  b.record.student.studentInference.maxOutputTokens++;
+  assert.equal(M.compareControls([a], [b]).status, "unknown");
+  b.record.card.protocolHash = digest("8");
+  assert.equal(M.compareControls([a], [b]).status, "incomparable");
+});
