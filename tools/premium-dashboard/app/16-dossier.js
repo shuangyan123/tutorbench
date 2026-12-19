@@ -1,4 +1,4 @@
-// Observatory, part 16 of 20: The research dossier (OBS-002 B-2). One evaluation in seven chapters, I Conclusion to
+// Observatory, part 16 of 21: The research dossier (OBS-002 B-2). One evaluation in seven chapters, I Conclusion to
 // VII Export, built from what its files hold and drawn mostly by the views that already exist (the tutors plate, the
 // card spread, the conversation list, Run checks, the calibration and probe plates, the other evaluations' plates),
 // read for this one evaluation only. The chapters are listed in the rail under Evaluations; the dashes at the right
@@ -7,10 +7,10 @@
 // Scope: a dossier reads its own batch and nothing else. Filters, list tabs and picks are kept per dossier, apart from
 // the views outside any dossier and from every other dossier, so nothing chosen in one shows up in another.
 // A chapter with nothing to show says what is missing and why; it never fills in, guesses or scores.
-// index.html loads app/00 to app/20 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/21 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DOS, IN, M, announce, catApplyHash, catDims, catEntry, closeDrawer, code, el, exportPack, evalPlate, findingsList, fmtInt, folderWord, foreignFolders,
+/* global $, DOS, IN, M, announce, catApplyHash, catDims, catEntry, closeDrawer, code, contextPlate, el, evidencePlate, evState, exportPack, evalPlate, findingsList, fmtInt, folderWord, foreignFolders,
   healthPlate, headlineOf, hint, judgeAgreementBlock, p1Plate, plateHead, purposeWord, render, resetNav, runParams, runParamsOut, scaleWord, st, statusWord,
   systemWord, t, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, when, whenShort */
 /* exported DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
@@ -94,7 +94,8 @@ const dossierMemoKey = () => (st.view === "dossier" && st.dossier ? "dossier|" +
 // the batch file is loaded and of that kind (those plates fall back to another batch otherwise).
 function chapterPlan(e) {
   const ch = st.dossier.ch;
-  if (e.system !== "premium") return { lead: [instChapter], secs: [] };
+  // Chapter VII of any dossier ends with the research context pack, which belongs to the checkout, not to the batch.
+  if (e.system !== "premium") return { lead: ch === "export" ? [instChapter, contextPlate] : [instChapter], secs: [] };
   const d = st.dataset, id = e.batchId, recs = e.has.records;
   const probe = recs && M.probeBatches(d).some(b => b.batchId === id);
   const calib = recs && !probe && M.calibrationBatches(d).some(b => b.batchId === id);
@@ -107,7 +108,8 @@ function chapterPlan(e) {
     case "evidence": return { lead: recs ? [] : [emptyPlate], secs: recs ? ["runs"] : [] };
     case "reliability": return { lead: [reliabilityPlate], secs: recs && (calib || probe) ? ["calib-review", "calib-int"] : [] };
     case "execution": return { lead: [executionPlate], secs: [...(ops ? ["ops"] : []), ...(recs && (calib || probe) ? ["calib-usage"] : [])] };
-    default: return { lead: [exportPlate], secs: [] };
+    // VII: the packs to share by tier (OBS-002 B6-B), the full review pack for this computer as it was, the context pack.
+    default: return { lead: [evidencePlate, exportPlate, contextPlate], secs: [] };
   }
 }
 // The show map for renderPage: the dossier's own containers, and the existing plates its chapter uses.
@@ -188,14 +190,16 @@ function warningsLine(W) {
   if (n) out.push(t(W.own.length || W.shared.length ? "drWarningsPlus" : n === 1 ? "drWarningsUnassignedOne" : "drWarningsUnassigned", { n }));
   return { state: W.own.length || W.shared.length ? "issue" : W.unassigned.length ? "unknown" : "done", text: out.filter(Boolean).join(st.lang === "zh" ? "；" : "; ") || t("drWarningsNone") };
 }
-// What limits what this dossier can say, in order of weight. Shown on every chapter, never folded away.
-function dossierLimits(e) {
+// What limits what this dossier can say, in order of weight. Shown on every chapter, never folded away. share: the
+// limits as a pack to share states them (app/20-evidence.js): without how the dossier was opened, and with folders
+// counted but never named.
+function dossierLimits(e, share) {
   const out = [];
-  const add = (level, key, vars) => out.push({ level, text: t(key, vars) });
-  const list = xs => xs.join(st.lang === "zh" ? "、" : ", ");
+  const add = (level, key, vars) => out.push({ level, key, text: t(key, vars) });
+  const list = xs => (share ? t("evNoFolderNames") : xs.join(st.lang === "zh" ? "、" : ", "));
   // Opened from a run or an execution: the batch's cumulative dossier, not the result of one execution, whose own
   // records are listed only in the workbench's execution history (N9-B).
-  const from = st.dossierFrom && st.dossierFrom.id === e.id ? st.dossierFrom : null;
+  const from = !share && st.dossierFrom && st.dossierFrom.id === e.id ? st.dossierFrom : null;
   // The execution's attribution is read when the dossier is drawn, never carried over from the workbench: here the page
   // asks the helper nothing, so a receipt is this page's snapshot with the time it was read (R01).
   if (from && from.from === "exec") add("warn", "limFromExec", { b: e.batchId, i: from.i || "—", id: String(from.inv || "").slice(0, 8), a: deExecSaid(from.inv) });
@@ -508,7 +512,7 @@ function exportPlate(e) {
   sec.append(el("div", { class: "row dx-acts" }, el("button", { type: "button", class: "btn-quiet", onclick: () => exportPack(id) }, t("exportPack") + " ↓")));
   sec.append(limitsList([
     st.source.kind === "sample" ? { level: "warn", text: t("dxSynthetic") } : { level: "note", text: t("dxOriginal") },
-    { level: "note", text: t("dxNotYet") }]));
+    { level: "note", text: t("dxLocalOnly") }]));
   return sec;
 }
 
@@ -575,6 +579,7 @@ function dossierHash(p) {
   if (st.f.version && st.f.version !== versions[0]) p.judges = st.f.version;
   if (st.dossier.ch === "evidence") runParamsOut(p);
   if (st.dossier.ch === "execution" && st.callsOpen && st.callsOpen !== e.batchId) p.calls = st.callsOpen;
+  if (st.dossier.ch === "export" && evState().tier !== "summary") p.tier = evState().tier;
   // A pick on a calibration or probe plate, only where the chapter shows that plate.
   const shown = chapterPlan(e).secs;
   if (st.calibSel && st.calibSel.batchId === e.batchId && shown.some(x => x.startsWith("calib"))) { const sel = { ...st.calibSel }; delete sel.batchId; p.sel = JSON.stringify(sel); }
@@ -594,6 +599,7 @@ function dossierApplyHash(p) {
   if (p.judges != null) { if (versions.includes(p.judges)) st.f.version = p.judges; else complete = false; }
   complete = runParams(p) && complete;
   if (p.calls && p.calls === e.batchId) st.callsOpen = p.calls;
+  if (p.tier && globalThis.ObservatoryEvidence.TIERS.includes(p.tier)) evState().tier = p.tier;
   if (p.sel) { try { const sel = JSON.parse(p.sel); if (sel && typeof sel === "object" && !Array.isArray(sel) && typeof sel.plate === "string") st.calibSel = { ...sel, batchId: e.batchId }; } catch { /* not a selection */ } }
   if (p.psel) st.probeSel = p.psel;
   return complete;

@@ -2079,6 +2079,33 @@ table.dr-table .dr-elsewhere .dr-state, table.dx-table .dx-away { color: var(--i
 .de-list dt { color: var(--ink-3); }
 .de-list dd { margin: 0; overflow-wrap: anywhere; }
 .dx-acts { margin: 0; }
+/* Chapter VII's packs to share (OBS-002 B6-B): the tier, what it holds, the picked conversations, and a preview of every
+   file with the privacy scan's verdict before anything is saved. */
+.ev-tiers { margin: 2px 0 10px; }
+.ev-what { margin: 0 0 14px; max-width: 80ch; color: var(--ink-2); }
+.ev-cases-block, .ev-preview { gap: 8px; margin: 0 0 16px; }
+.ev-cases-block h3, .ev-preview h3 { margin: 0; }
+.ev-scan { margin: 4px 0 10px; font-size: 13.5px; color: var(--ink-2); }
+.ev-scan strong { font-weight: 600; color: var(--ink); }
+.ev-scan.ev-hit strong { color: var(--crit-ink); }
+.ev-scan.ev-hit strong::before { content: "◆ "; font-size: 10px; color: var(--crit); }
+table.ev-hits { margin-bottom: 10px; }
+table.ev-hits th, table.ev-hits td { overflow-wrap: anywhere; }
+.ev-files { display: grid; gap: 2px; max-width: 110ch; }
+.ev-file > summary { cursor: pointer; padding: 3px 0; font-size: 13px; }
+.ev-file > summary .mono { color: var(--ink); }
+.ev-pre { margin: 4px 0 10px; max-height: 360px; overflow: auto; font: 11.5px/1.55 var(--mono); color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--rule); border-radius: 5px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ev-acts { align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ev-acts button[disabled] { opacity: .45; cursor: default; }
+.ev-acts button[disabled]:hover { border-color: transparent; color: var(--ink-2); }
+.ev-permit { display: flex; gap: 6px; align-items: baseline; max-width: 80ch; margin-top: 10px; font-size: 13.5px; }
+.ev-permit input { flex: none; }
+.ev-unpick { padding: 2px 8px; font-size: 13px; white-space: nowrap; }
+table.ev-cases td:not(:first-child), table.ev-cases th:not(:first-child) { white-space: nowrap; }
+.rc-wait { color: var(--ink); }
+.rc-wait::before { content: "◇ "; color: var(--ink-3); }
+.case-mark { color: var(--accent); }
+.case-toggle[aria-pressed="true"] { color: var(--accent); }
 
 /* The open dossier's chapters in the rail: a second level under Evaluations, set in and smaller than the views. */
 .rail-item.rail-parent .ico { color: var(--accent); }
@@ -2100,7 +2127,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 @media (max-height: 820px) { .rail-ch { padding-top: 2px; padding-bottom: 2px; } }
 
 /* The site's page around the tool (build-observatory.mjs): a slim bar back to Teachometry, and the tool's dark theme left
-   out (the site is light only). The language button goes to the other language's address (app/20-wiring.js). The bar
+   out (the site is light only). The language button goes to the other language's address (app/21-wiring.js). The bar
    has a fixed height above the tool's frame, so the tool's rail, as tall as the window less the bar, fits it at the top
    of the page and nothing moves when the scripts run. */
 :root { --site-h: 52px; }
@@ -2224,6 +2251,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <script src="workbench.js"></script>
 <script src="locate.js"></script>
 <script src="dossier.js"></script>
+<script src="evidence.js"></script>
 <script src="app/01-words.js"></script>
 <script src="app/02-core.js"></script>
 <script src="app/03-quota-view.js"></script>
@@ -2243,6 +2271,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <script src="app/17-desk.js"></script>
 <script src="app/18-new-eval.js"></script>
 <script src="app/19-spec-import.js"></script>
-<script src="app/20-wiring.js"></script>
+<script src="app/20-evidence.js"></script>
+<script src="app/21-wiring.js"></script>
 </body>
 </html>

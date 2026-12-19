@@ -1,8 +1,8 @@
-// Observatory, part 5 of 20: Local notes, the drawer's time line and the All conversations list with its search.
-// index.html loads app/00 to app/20 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 5 of 21: Local notes, the drawer's time line and the All conversations list with its search.
+// index.html loads app/00 to app/21 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, clear, code, colon, el, fmtInt, isSpot, kindOf, langShort, mark, openRun, openRunId, renderRail,
+/* global $, M, clear, code, colon, el, fmtInt, isPicked, isSpot, kindOf, langShort, mark, openRun, openRunId, renderRail,
   saveFile, secs, spotText, st, syncHash, t, tOr, usd, views, whenShort, whoOf, whyText */
 /* exported noteUi, textBox, timelineSection */
 
@@ -239,7 +239,8 @@ function renderRuns(vs) {
     const noteN = notesOf(r.runId).length;
     body.append(el("tr", { tabindex: "0", class: hit ? "has-hit" : null, onclick: open, onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } },
       el("td", { class: "verdict" }, mark(v), why ? el("div", { class: "why", text: why }) : null,
-        noteN ? el("div", { class: "note-count", text: "✎ " + t("notesN", { n: noteN }) }) : null),
+        noteN ? el("div", { class: "note-count", text: "✎ " + t("notesN", { n: noteN }) }) : null,
+        isPicked(r.batchId, r.runId) ? el("div", { class: "note-count case-mark", text: "✓ " + t("caseMark") }) : null),
       el("td", { class: "who", text: whoOf(r) }),
       el("td", null, el("span", { text: r.card.id }), v.olderCard ? el("span", { class: "older", text: "v" + r.card.version + " · " + t("olderCard") }) : null),
       el("td", { text: langShort(r.card.lang) + " #" + r.repeat.index }),
