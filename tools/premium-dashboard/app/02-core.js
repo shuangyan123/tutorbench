@@ -1,5 +1,5 @@
-// Observatory, part 2 of 21: State, DOM helpers, folder loading, the main render and the address (links).
-// index.html loads app/00 to app/21 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 2 of 22: State, DOM helpers, folder loading, the main render and the address (links).
+// index.html loads app/00 to app/22 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global CODES, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
@@ -37,8 +37,9 @@ const st = {
   f: { batch: "all", version: null, lang: "all", cards: "latest", tutor: "all", card: "all" },
   runFilter: { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }, limit: 100,
   view: initialView(), showFilters: false, calib: null, calibSel: null, callsOpen: null, drawerAttempt: null, files: null, probe: null, probeSel: null,
-  // Compare: the cell opened under each comparison and which cells are shown (all, or only where B is lower).
-  cmpCell: null, cmpDrop: "all", ccCell: null, ccDrop: "all",
+  // Compare: the cell opened under each comparison and which cells are shown (all, or only where B is lower); for the
+  // setups, the repeat read side by side in the open cell and the local Core's verdict on the pair (app/21-compare.js).
+  cmpCell: null, cmpDrop: "all", ccCell: null, ccDrop: "all", cmpRep: null, cmpCore: null,
   // A link that names more than a view waits here until a dataset that has what it names is loaded.
   pendingHash: initialHash(),
   // Quota: the files read (ledger rows, snapshots), synthetic receipts for the sample, the clock, and the worked-out view.
@@ -176,7 +177,7 @@ function resetNav() {
   st.f = { batch: "all", version: versions.length ? versions[0] : null, lang: "all", cards: "latest", tutor: "all", card: "all" };
   st.runFilter = { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false };
   st.limit = 100; st.calibSel = null; st.callsOpen = null; st.probeSel = null; st.valueAxis = null; st.qAllChecks = false;
-  st.cmpCell = null; st.cmpDrop = "all"; st.ccCell = null; st.ccDrop = "all";
+  st.cmpCell = null; st.cmpDrop = "all"; st.ccCell = null; st.ccDrop = "all"; st.cmpRep = null; st.cmpCore = null;
 }
 // The sample's scripts, added as script elements (the page's policy allows its own scripts and nothing else), once.
 let sampleScripts = null;
@@ -677,7 +678,7 @@ function hashState() {
   if (st.view === "runs") runParamsOut(p);
   if (st.view === "overview" && st.valueAxis === "time") p.axis = "time";
   if (st.view === "compare") {
-    if (st.cmpA && st.cmpB) Object.assign(p, { a: M.shortKey(st.cmpA), b: M.shortKey(st.cmpB), cell: st.cmpCell });
+    if (st.cmpA && st.cmpB) Object.assign(p, { a: M.shortKey(st.cmpA), b: M.shortKey(st.cmpB), cell: st.cmpCell, rep: st.cmpCell ? st.cmpRep : null });
     if (st.cmpDrop !== "all") p.drop = st.cmpDrop;
     if (st.ccA && st.ccB) Object.assign(p, { ca: st.ccA, cb: st.ccB, ccell: st.ccCell });
     if (st.ccDrop !== "all") p.cdrop = st.ccDrop;
@@ -749,6 +750,7 @@ function applyHash(hash) {
     pick(p.b, !!kb, () => { st.cmpB = kb; });
   }
   if (p.cell) st.cmpCell = p.cell;
+  if (p.cell && int(p.rep) != null) st.cmpRep = int(p.rep);
   if (has(DROPS, p.drop)) st.cmpDrop = p.drop;
   const calIds = M.calibrationBatches(d).map(b => b.batchId);
   pick(p.ca, calIds.includes(p.ca), () => { st.ccA = p.ca; });

@@ -1,5 +1,5 @@
-// Observatory, part 5 of 21: Local notes, the drawer's time line and the All conversations list with its search.
-// index.html loads app/00 to app/21 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 5 of 22: Local notes, the drawer's time line and the All conversations list with its search.
+// index.html loads app/00 to app/22 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, M, clear, code, colon, el, fmtInt, isPicked, isSpot, kindOf, langShort, mark, openRun, openRunId, renderRail,

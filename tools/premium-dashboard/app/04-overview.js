@@ -1,11 +1,11 @@
-// Observatory, part 4 of 21: The Overview plates I to V and the work done after layout (marks placed by value).
-// index.html loads app/00 to app/21 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 4 of 22: The Overview plates I to V and the work done after layout (marks placed by value).
+// index.html loads app/00 to app/22 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DROPS, M, WB_TOKEN, cardsOf, clear, code, el, isEval, kindLabel, kindOf, langShort, loadSample, mark, openRun, pip, select,
+/* global $, DROPS, M, WB_TOKEN, cardsOf, clear, code, el, isEval, kindLabel, kindOf, langShort, loadSample, openRun, pip,
   goChapter, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText */
-/* exported h3, renderAttention, renderBoard, renderCompare, renderSpread, renderStart, renderTrend, renderValue, spotText,
-  tutorKeys, tutorRows */
+/* exported cellPick, dropTabs, focusCell, h3, pairRow, partInText, promptName, renderAttention, renderBoard, renderSpread, renderStart, renderTrend, renderValue,
+  spotText, tutorKeys, tutorRows */
 
 // ---------- Start: the ways in, when nothing is loaded ----------
 // The synthetic sample (fetched only when asked for), a runs folder, and a run of one's own: the command that starts the
@@ -396,8 +396,7 @@ function renderTrend(vs, versions, keys) {
   box.append(grid);
 }
 
-// Compare: two setups side by side. What differs comes first, because a result only means something when exactly one
-// thing changed. Runs are matched on the card versions and languages both sides scored (see M.compareSetups).
+// Compare (app/21-compare.js) and the calibration comparison (app/07) share what follows.
 // A setup part's name inside a sentence: lower case in English ("mixes more than one tutor prompt").
 const partInText = part => (st.lang === "zh" ? t("part_" + part) : t("part_" + part).toLowerCase());
 const shortHash = x => String(x).replace(/sha256:([0-9a-f]{8})[0-9a-f]+/g, "$1");
@@ -406,105 +405,6 @@ function promptName(hash) {
   if (!hash || hash === "null") return null;
   const p = ((st.dataset && st.dataset.tutorPrompts) || []).find(x => x.hash === hash);
   return (p && p.id ? p.id + " " + (p.version || "") + " · " : "") + shortHash(hash);
-}
-function partValue(part, value) {
-  if (part === "tutorPrompt" && (value === "null" || value == null)) return t("promptFromCard");
-  if (part === "tutorPrompt") return promptName(value);
-  if (/Inference$/.test(part)) { try { const n = M.inferenceName(JSON.parse(value)); return n == null ? "—" : n === "on" ? t("infOnUnknown") : t("infName", { n }); } catch { return value; } }
-  if (/Params$/.test(part)) { try { const o = JSON.parse(value); return o ? Object.entries(o).map(([k, v]) => k + "=" + v).join(", ") : "—"; } catch { return value; } }
-  return value === "null" || value == null ? "—" : shortHash(value);
-}
-function renderCompare(vs) {
-  const box = $("compare");
-  box.append(plateHead("", "compare-title", t("compareTitle"), null, t("compareNote")));
-  const list = M.setups(vs).filter(g => g.views.some(v => v.state === "scored"));
-  if (list.length < 2) { box.append(el("p", { class: "empty-note", text: t("cmpNone") })); return; }
-  const keys = list.map(g => g.key);
-  if (!keys.includes(st.cmpA) || !keys.includes(st.cmpB)) {
-    // Default: the tutor with the most setups, its previous setup against its newest; else the first two.
-    const byTutor = M.groupBy(list, g => g.setup.tutor);
-    const most = [...byTutor.values()].sort((a, b) => b.length - a.length)[0];
-    [st.cmpA, st.cmpB] = most.length > 1 ? [most[most.length - 2].key, most[most.length - 1].key] : [keys[0], keys[1]];
-  }
-  const option = g => [g.key, t("setupOption", { t: g.setup.tutor, m: g.setup.tutorModel + (g.setup.tutorPrompt ? " · " + promptName(g.setup.tutorPrompt) : ""), s: g.setup.studentModel || "—", n: g.views.filter(v => v.state === "scored").length,
-    d: whenShort(g.firstAt).split(/[ ,]/)[0] + (g.firstAt.slice(0, 10) !== g.lastAt.slice(0, 10) ? "–" + whenShort(g.lastAt).split(/[ ,]/)[0] : "") })];
-  const rerender = () => { clear(box); renderCompare(vs); relayout(); };
-  box.append(el("div", { class: "pickers" },
-    el("div", { class: "picker a" }, select("cmp-a", t("sideA"), st.cmpA, list.map(option), v => { st.cmpA = v; rerender(); })),
-    el("button", { type: "button", class: "btn-quiet swap", "aria-label": t("swap"), "data-tip": t("swap"), onclick: () => { [st.cmpA, st.cmpB] = [st.cmpB, st.cmpA]; rerender(); } }, "⇄"),
-    el("div", { class: "picker b" }, select("cmp-b", t("sideB"), st.cmpB, list.map(option), v => { st.cmpB = v; rerender(); }))));
-  const A = list.find(g => g.key === st.cmpA), B = list.find(g => g.key === st.cmpB);
-  const c = M.compareSetups(A.views, B.views);
-
-  // What differs: every part, the differing ones first and in ink, the same ones quiet.
-  const differs = new Set(c.diff.map(d => d.part));
-  const rows = [...M.SETUP_PARTS].sort((x, y) => (differs.has(y) ? 1 : 0) - (differs.has(x) ? 1 : 0)).map(part => {
-    const a = partValue(part, String(M.setupOf(A.views[0])[part])), b = partValue(part, String(M.setupOf(B.views[0])[part]));
-    const nameOnly = c.diff.some(x => x.part === part && x.nameOnly);
-    return el("div", { class: "drow" + (differs.has(part) ? " differs" : "") + (nameOnly ? " name-only" : ""), role: "row" },
-      el("span", { class: "dpart", role: "rowheader", text: t("part_" + part) }),
-      el("span", { class: "dval mono", role: "cell", text: a }),
-      el("span", { class: "dval mono", role: "cell", text: differs.has(part) ? b : t("partSame") }));
-  });
-  box.append(el("div", { class: "block" }, el("h3", { text: t("diffTitle") }),
-    el("div", { class: "dtable", role: "table" }, el("div", { class: "drow head", role: "row" }, el("span", { role: "columnheader" }), el("span", { role: "columnheader", text: "A" }), el("span", { role: "columnheader", text: "B" })), rows)));
-
-  // The verdict.
-  const names = c.diff.filter(d => !d.nameOnly && !(d.part === "tutorModel" && differs.has("tutor"))).map(d => t("part_" + d.part)).join(st.lang === "zh" ? "、" : ", ");
-  const notes = [];
-  if (!c.diff.length) notes.push(t("cmpSame"));
-  else if (!c.changes) notes.push(t("cmpSameNamed"));
-  else if (c.changes === 1) notes.push(t("cmpOne", { p: names }));
-  else notes.push(t("cmpMany", { n: c.changes, p: names }));
-  if (c.nameOnly && c.changes) notes.push(t("cmpNameOnly"));
-  for (const m of c.mixed) notes.push(t("cmpMixed", { s: m.side.toUpperCase(), p: partInText(m.part) }));
-  if (c.diff.length && !c.cells) notes.push(t("cmpNoCells"));
-  const d = c.delta, sign = d == null ? "" : d > 0 ? "+" : d < 0 ? "−" : "±";
-  const verdict = el("div", { class: "cmp-verdict" + (c.changes > 1 || c.mixed.length ? " unsure" : "") },
-    c.changes && c.cells ? el("div", { class: "tdelta" + (c.clear && c.changes === 1 && !c.mixed.length ? (d < 0 ? " down" : " up") : "") },
-      el("span", { class: "d", text: d == null ? "—" : sign + Math.abs(Math.round(d * 100)) }),
-      el("span", { class: "u" }, t("cmpBvsA"), el("br"), c.clear ? t("sigClear") : t("sigNoise"))) : null,
-    el("div", { class: "cmp-notes" }, notes.map(n => el("p", { text: n }))));
-  box.append(verdict);
-  if (!c.changes || !c.cells) return;
-
-  // Overall and per card–language: A and B as letters on a 0–100% track, joined by a hairline.
-  const chart = el("div", { class: "spread cmp", role: "table", "aria-label": t("cmpCells", { n: c.cells }) });
-  chart.append(el("div", { class: "srow axis-row", role: "row" }, el("span", { role: "columnheader" }),
-    el("div", { class: "track axis", role: "columnheader" }, [0, 25, 50, 75, 100].map(x => el("span", { style: "left:" + x + "%", text: x + (x === 100 ? "%" : "") }))),
-    el("span", { class: "delta", role: "columnheader", text: "B − A" })));
-  const row = (label, sa, sb, strong, cell) => {
-    const track = el("div", { class: "track", role: "cell", style: "--stack:" + (sa.passRate != null && sb.passRate != null && Math.round(sa.passRate * 50) === Math.round(sb.passRate * 50) ? 2 : 1) });
-    if (sa.passRate != null && sb.passRate != null) track.append(el("i", { class: "range", style: `left:${Math.min(sa.passRate, sb.passRate) * 100}%;width:${Math.abs(sb.passRate - sa.passRate) * 100}%` }));
-    const same = sa.passRate != null && sb.passRate != null && Math.round(sa.passRate * 50) === Math.round(sb.passRate * 50);
-    [["A", sa, 0], ["B", sb, same ? 1 : 0]].forEach(([k, s, stack]) => {
-      if (s.passRate == null) return;
-      const tip = k + " · " + label + " · " + t("cellTip", { p: s.good + s.flawed, n: s.scored }) + " · " + ciText(s);
-      track.append(el("span", { class: "mk " + k.toLowerCase(), style: `left:${s.passRate * 100}%;--k:${stack}`, "data-v": s.passRate, "data-tip": tip, "aria-label": tip, tabindex: "0" }, k));
-    });
-    const dd = sa.passRate != null && sb.passRate != null ? Math.round((sb.passRate - sa.passRate) * 100) : null;
-    return el("div", { class: "srow" + (strong ? " overall" : "") + (cell && st.cmpCell === cell ? " open" : ""), role: "row" },
-      cell ? el("span", { class: "card", role: "rowheader" }, cellPick(label, cell, st.cmpCell === cell, () => { st.cmpCell = st.cmpCell === cell ? null : cell; rerender(); focusCell(box, cell); }))
-        : el("span", { class: "card", role: "rowheader", text: label }), track,
-      el("span", { class: "delta num", role: "cell", text: dd == null ? "—" : (dd > 0 ? "+" : dd < 0 ? "−" : "±") + Math.abs(dd) }));
-  };
-  // Every cell, or only those where B is below A, worst first. A cell opens both sides' conversations beneath it.
-  const rate = (x, side) => x[side].passRate;
-  const shown = st.cmpDrop === "all" ? c.byCell : M.regressions(c.byCell, rate, DROPS[st.cmpDrop]).map(x => x.row);
-  if (st.cmpCell && !shown.some(x => x.cell === st.cmpCell)) st.cmpCell = null;
-  chart.append(row(t("cmpOverall"), c.a, c.b, true));
-  for (const x of shown) {
-    const [id, lang] = x.cell.split("/");
-    chart.append(row(id.replace(/@.*/, "") + " · " + langShort(lang), x.a, x.b, false, x.cell));
-    if (st.cmpCell !== x.cell) continue;
-    const side = g => g.views.filter(v => M.cellKey(v) === x.cell).sort(byCard).map(v => el("li", null,
-      el("button", { type: "button", class: "btn-quiet run-link pair-run", onclick: () => openRun(v.record.runId) }, mark(v), el("span", { class: "faint", text: "#" + v.record.repeat.index })),
-      whyText(v) ? el("span", { class: "small muted", text: whyText(v) }) : null));
-    chart.append(pairRow([["A", side(A)], ["B", side(B)]], () => { st.cmpCell = null; rerender(); focusCell(box, x.cell); }));
-  }
-  if (!shown.length) chart.append(el("div", { class: "srow empty", role: "row" }, el("span", { class: "empty-note", role: "cell", text: t("dropNone") })));
-  box.append(dropTabs(st.cmpDrop, c.byCell, rate, k => { st.cmpDrop = k; rerender(); }),
-    el("div", { class: "spread-box" }, chart), el("p", { class: "plate-foot", text: t("cmpCells", { n: c.cells }) }));
 }
 // Which cells a comparison lists: all, or only those where B is lower than A (by any amount, 10 or 20 points), with
 // how many each choice keeps.

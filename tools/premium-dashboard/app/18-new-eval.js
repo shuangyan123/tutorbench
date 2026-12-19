@@ -1,4 +1,4 @@
-// Observatory, part 18 of 21: New evaluation (OBS-002 B4-A). Two ways to set up the same thing: a quick test (one
+// Observatory, part 18 of 22: New evaluation (OBS-002 B4-A). Two ways to set up the same thing: a quick test (one
 // tutor, one card, one language, a few repeats, exploratory only) and a full evaluation (every setting the premium
 // config and Core's plan options carry). Both write the same kind of config, ask the same helper for the same Core
 // plan, and hand the run to the same machinery as the workbench (app/11): its plan, money and progress plates draw
@@ -19,7 +19,7 @@
 // to run. Confirming and starting follow the workbench's one rule (app/11, "one plan, one confirmation, one start").
 // A third way in, a spec written elsewhere and imported (OBS-002 B5-B), is app/19's: this file draws its tabs, hands it
 // the view and lends it Plate IV.
-// index.html loads app/00 to app/21 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/22 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DEMO, M, WB, crypto, WB_CAL_FIELDS, clear, el, ident, render, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd, wbConfirm,

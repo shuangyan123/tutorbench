@@ -1,4 +1,4 @@
-// Observatory, part 19 of 21: New evaluation, the third way in (OBS-002 B5-B, on Codex's B5-A contract, #490): an
+// Observatory, part 19 of 22: New evaluation, the third way in (OBS-002 B5-B, on Codex's B5-A contract, #490): an
 // evaluation spec written elsewhere (tutorbench.evaluation-spec 0.1, docs/evaluation-spec.v0.1.schema.json), imported
 // as JSON from a file or pasted, shown as its fields, checked by Core (POST /api/check-spec), corrected by a person in
 // its own text, checked again, and compiled by Core (POST /api/compile-spec: the source kept byte for byte with its
@@ -13,7 +13,7 @@
 // compile, the plan and every confirmation stand for an earlier text. A plan is confirmed only when Core's plan holds to
 // the compiled config's fingerprint and to the cases the spec names (id, version, content hash). Nothing here is
 // research evidence eligibility or permission to run; runs are offline replays a person starts on Plate V.
-// index.html loads app/00 to app/21 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/22 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DEMO, T, TextDecoder, clear, el, getComputedStyle, neConfirmPlate, neModes, neTouch, pip, render, st, svg, t, wbApi, wbBusy, wbConfirmed, wbErrorWord,
