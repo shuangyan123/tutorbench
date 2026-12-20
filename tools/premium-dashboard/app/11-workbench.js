@@ -1,6 +1,6 @@
-// Observatory, part 11 of 23: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
+// Observatory, part 11 of 24: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
 // stop it between jobs and resume it.
-// index.html loads app/00 to app/23 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, M, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort, mark, neRefresh, openDossier, openRun, openSettings, pip, preOfAnswer, rcRevoke, render, renderNewLive, renderRailFoot, renderStatus, roman, rrRevoke, rrWatch, spGate, st, t, techDetails,

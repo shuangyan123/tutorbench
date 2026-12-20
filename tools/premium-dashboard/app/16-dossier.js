@@ -1,4 +1,4 @@
-// Observatory, part 16 of 23: The research dossier (OBS-002 B-2). One evaluation in seven chapters, I Conclusion to
+// Observatory, part 16 of 24: The research dossier (OBS-002 B-2). One evaluation in seven chapters, I Conclusion to
 // VII Export, built from what its files hold and drawn mostly by the views that already exist (the tutors plate, the
 // card spread, the conversation list, Run checks, the calibration and probe plates, the other evaluations' plates),
 // read for this one evaluation only. The chapters are listed in the rail under Evaluations; the dashes at the right
@@ -7,7 +7,7 @@
 // Scope: a dossier reads its own batch and nothing else. Filters, list tabs and picks are kept per dossier, apart from
 // the views outside any dossier and from every other dossier, so nothing chosen in one shows up in another.
 // A chapter with nothing to show says what is missing and why; it never fills in, guesses or scores.
-// index.html loads app/00 to app/23 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DOS, IN, M, announce, calibPlate, calibRow, catApplyHash, catDims, catEntry, closeDrawer, code, contextPlate, el, evidencePlate, evState, exportPack, evalPlate, findingsList, fmtInt, folderWord, foreignFolders,

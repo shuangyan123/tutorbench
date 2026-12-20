@@ -1,4 +1,4 @@
-// Observatory, part 18 of 23: New evaluation (OBS-002 B4-A). Two ways to set up the same thing: a quick test (one
+// Observatory, part 18 of 24: New evaluation (OBS-002 B4-A). Two ways to set up the same thing: a quick test (one
 // tutor, one card, one language, a few repeats, exploratory only) and a full evaluation (every setting the premium
 // config and Core's plan options carry). Both write the same kind of config, ask the same helper for the same Core
 // plan, and hand the run to the same machinery as the workbench (app/11): its plan, money and progress plates draw
@@ -19,12 +19,12 @@
 // to run. Confirming and starting follow the workbench's one rule (app/11, "one plan, one confirmation, one start").
 // A third way in, a spec written elsewhere and imported (OBS-002 B5-B), is app/19's: this file draws its tabs, hands it
 // the view and lends it Plate IV.
-// index.html loads app/00 to app/23 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, M, WB, crypto, WB_CAL_FIELDS, clear, el, ident, preBlock, render, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd, wbConfirm,
+/* global $, DEMO, M, PR, WB, crypto, WB_CAL_FIELDS, clear, el, ident, preBlock, render, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd, wbConfirm,
   wbConfirmed, wbErrorWord, wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState,
-  wbTakePlan, wbTouch, wbUsd, workbenchAvailable */
+  wbTakePlan, wbTouch, wbUsd, workbenchAvailable, neProto, prChooser, prLive, prSwitch, renderProto */
 /* exported neApplyHash, neConfirmPlate, neHash, neModes, neRefresh, neTouch, newAvailable, renderNew, renderNewLive */
 
 const NE_MODES = ["quick", "full", "import"];
@@ -39,9 +39,13 @@ const newAvailable = () => workbenchAvailable();
 // ---------- state ----------
 function neState() {
   if (!st.ne) {
-    let mode = "quick";
-    try { const h = M.decodeViewState(location.hash); if (h.view === "new" && NE_MODES.includes(h.params.mode)) mode = h.params.mode; } catch { /* no address */ }
-    st.ne = { mode, reads: new Map(), mats: { configs: new Map(), cards: new Map(), error: null }, extra: { configs: [], cards: [] }, sha: new Map(), shaWait: new Set(),
+    let mode = "quick", proto = "premium";
+    try {
+      const h = M.decodeViewState(location.hash);
+      if (h.view === "new" && NE_MODES.includes(h.params.mode)) mode = h.params.mode;
+      if (h.view === "new" && PR.IDS.includes(h.params.proto)) proto = h.params.proto;
+    } catch { /* no address */ }
+    st.ne = { mode, proto, reads: new Map(), mats: { configs: new Map(), cards: new Map(), error: null }, extra: { configs: [], cards: [] }, sha: new Map(), shaWait: new Set(),
       listed: false, quick: null, full: null };
   }
   return st.ne;
@@ -355,6 +359,8 @@ function renderNew() {
   if (!box) return;
   // Data on its way: the view is drawn once it is here, not twice.
   if (!newAvailable()) { clear(box); return; }
+  // A protocol without a formal contract (TutorEval until B9-A) is drawn as app/23's prototype, which reads nothing.
+  if (neProto() !== "premium") { clear(box); renderProto(box); return; }
   // An imported spec has its own Plate I (app/19); plates II to V are these.
   if (neState().mode === "import") { clear(box); renderSpec(box); wbAlert(); return; }
   const w = wbState();
@@ -372,7 +378,7 @@ function renderNew() {
 function neRender() {
   // Core's word on the quick test's or full evaluation's materials may come while the spec view is open: it has
   // nothing of theirs on screen (and its text keeps its caret).
-  if (st.view !== "new" || !$("new-eval") || neState().mode === "import") return;
+  if (st.view !== "new" || !$("new-eval") || neState().mode === "import" || neProto() !== "premium") return;
   if (wbHeld.down) { wbHeld.pending.set("ne", neRender); return; }
   const a = document.activeElement, id = a && a.id && $("new-eval").contains(a) ? a.id : null;
   const y = window.scrollY;
@@ -381,6 +387,7 @@ function neRender() {
   window.scrollTo(0, y);
 }
 function neRefresh() {
+  if (st.view === "new" && neProto() !== "premium") { prLive(); return; }
   if (st.view === "new" && neState().mode === "import") { spRefresh(); return; }
   if (st.view !== "new" || !$("ne-sum")) return;
   if (wbHeld.down) { wbHeld.pending.set("ne-refresh", neRefresh); return; }
@@ -393,7 +400,7 @@ function neRefresh() {
 // Plates II to V: Core's plan, its calls and money, the confirmation, and the run. Redrawn by the workbench's polling.
 function renderNewLive() {
   const live = $("ne-live");
-  if (!live) return;
+  if (!live) { if (neProto() !== "premium") prLive(); return; }
   if (neState().mode === "import") { renderSpecLive(); return; }
   const d = neNow(), w = wbState(), found = nePlanFor(d);
   const entry = found ? found.entry : null, plan = entry ? entry.plan : null;
@@ -424,7 +431,7 @@ function neModes() {
   }
   const w = wbState(), imp = ne.mode === "import";
   const where = DEMO ? t(imp ? "spWhereDemo" : "neWhereDemo") : w.helper ? null : t(imp ? "spWhereFile" : "neWhereFile");
-  return el("div", { class: "ne-top" }, box, where ? el("p", { class: "ne-where small", text: where }) : null);
+  return el("div", { class: "ne-top" }, prChooser(), box, where ? el("p", { class: "ne-where small", text: where }) : null);
 }
 // The way in, switched by its buttons or by the address (typed, a link, back and forward) under one rule (R02): a
 // switch that changes it withdraws every confirmation (a plan is confirmed where it was made); naming the same way in
@@ -871,5 +878,6 @@ function neConfirmPlate(d, found, opts) {
 }
 
 // ---------- the address ----------
-function neHash(p) { const ne = st.ne; if (ne && ne.mode !== "quick") p.mode = ne.mode; return p; }
-function neApplyHash(p) { neSwitch(NE_MODES.includes(p.mode) ? p.mode : "quick"); return true; }
+function neHash(p) { const ne = st.ne; if (ne && ne.mode !== "quick") p.mode = ne.mode; if (ne && ne.proto && ne.proto !== "premium") p.proto = ne.proto; return p; }
+// The protocol (B9-B) and the way in, each under the same rule: naming the same again changes nothing.
+function neApplyHash(p) { neSwitch(NE_MODES.includes(p.mode) ? p.mode : "quick"); prSwitch(p.proto); return true; }
