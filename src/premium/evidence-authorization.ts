@@ -96,10 +96,43 @@ function originals(db: DatabaseSync, batchId: string) {
   return records;
 }
 
+// 仅登记已核对的 N9 到 R03 前提交。批次绑定已校验完整 gitCommit，不能按记录缺字段选择旧格式。
+const preComparisonCommits = new Set([
+  "0d31d0cf88ef12e43317549676940e283bd1d8ed",
+  "0e11eeb11ea86523eaaaea0df938c9f7f87e0860",
+  "0e3d6fe56b87c29e65f8225aeea93c589fca31f0",
+  "103cb74b343b469f2cdd072260c77fd4f5ae473e",
+  "2c4f1238f0dc0d545a788ade06d233f21f7fee74",
+  "315910e8ff2e5f1b8d938592ce2de802bfd47a78",
+  "3460253847039634cd535d71a409f8c00a867bf7",
+  "3d30f6ac3766ef4bdec9dc5ffbdb50d75f4d8e88",
+  "3fcf8b3a6ef80affb789244903eb9b4887e26f64",
+  "4b1d951d22d5347772d8e439c88dc68a66262798",
+  "4e0b896c089948b3cd3d7518941866eaffd5bbc7",
+  "63f748c82e5515619b3c77b387639b68f24f79d8",
+  "72547ac33bbfe52c28e0358d6f04705f3427d48b",
+  "811f334118d56b473bc4ad7279f97d7484b6f4d2",
+  "819548a1b50c88d07ba348ad3067d434682b82d6",
+  "8785da8e3e33d21767a0dc8a03bfe7ad73596e29",
+  "8c05a96812b549e143ecc1dce12e1928022d95d5",
+  "a23faea95caf104b3b1e4c834445b504eb926bba",
+  "a325dfeb2e50cbf6d58d501aa9407bbb5e1c4c37",
+  "a4fd6a84c9de1567a65472b92fcd95781b128b10",
+  "b07c673a000e70377a4aa953f089e3d804f7fc45",
+  "bf6c2fbbceaf6672519dfa8706da5b4467f43c04",
+  "c108cbecca5257bda153a8326511f0ab4d01d4a9",
+  "cbde69d01c66d4627b82b4fee772d2d4bad95c95",
+  "e0d25aebab40a1f4dc606faf9b4377d5663a971b",
+  "ef274eec57506ddb4f9f3fe3c4b90a7f91998bf1",
+  "f9c7d0c76e9838a5dc594accb40598e11806fdf6",
+  "fd680368db6a9a2290e96da7bc6ae5b5bed07621",
+]);
+
 function verifyReplay(out: string, batch: Record<string, unknown>, records: Map<string, RunRecord>,
   { inputs, tape, manifest }: ReturnType<typeof materials>) {
   check(records.size === manifest.planned);
   const { config } = inputs;
+  const legacy = preComparisonCommits.has(inputs.gitCommit);
   let spent = 0;
   for (const job of jobs(inputs)) {
     const record = records.get(job.runId);
@@ -109,6 +142,9 @@ function verifyReplay(out: string, batch: Record<string, unknown>, records: Map<
     const expected = runJob(config, job, session, inputs.gitCommit, timestamp(record.createdAt));
     // 调用时刻来自原始账本。其余字段（包括失败尝试、嵌套评分和对话）必须由回放逐字复现。
     for (const [i, call] of expected.calls.entries()) call.calledAt = timestamp(record.calls[i]?.calledAt);
+    // 只调整内存中的预期序列化。新旧格式整批互斥，原件、发布文件及请求指纹始终逐字核验。
+    check(Object.hasOwn(record, "comparison") === !legacy);
+    if (legacy) Reflect.deleteProperty(expected, "comparison");
     check(safeJson(expected) === safeJson(record));
     published(out, "records/" + job.runId + ".json", record);
     const cost = totals([record]).spentUsd;
