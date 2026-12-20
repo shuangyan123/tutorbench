@@ -51,7 +51,7 @@ const reader = shape({
 });
 
 // JSON.parse 已验证语法，但会覆盖重名键。只扫描字符串与对象边界，按解码后的键判重。
-function rejectDuplicates(source: string) {
+export function rejectDuplicates(source: string) {
   const stack: Set<string>[] = [];
   for (const match of source.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?|[{}]/gu)) {
     if (match[0] === "{") stack.push(new Set());

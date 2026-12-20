@@ -179,6 +179,7 @@ test("plan, run, stop between jobs, withdraw, resume and plan again, through the
   assert.equal(again.plan.status, "ready");
   assert.equal(again.plan.counts.complete, 160);
   assert.equal(again.plan.budget.withinBudget, true);
+  assert.equal(again.preflight.checks.budget, "pass");
   // Nothing is left to call, and the amounts are still the price table's for a replay: the page keeps its replay note.
   assert.equal(again.plan.callUpperBound.length, 0);
   assert.equal(W.budgetLine(again.plan).simulated, true);
@@ -358,6 +359,22 @@ test("spec import through Helper, bound plan, single use and offline progress", 
   const first = await plan();
   assert.equal(first.canRun, true, JSON.stringify(first));
   assert.equal(first.plan.configSha256, a.configSha256);
+  assert.deepEqual(first.preflight, { schemaVersion: "0.1", checks: {
+    plan: "warning", materials: "pass", modelPins: "pass", casePins: "pass", budget: "unknown",
+    authorization: "pass", comparison: "unknown", qualification: "unknown",
+  } });
+  const research = JSON.parse(readFileSync(join(dir, "research-record.v0.1.json"), "utf8"));
+  research.question = spec.question;
+  const link = research.batches[0];
+  Object.assign(link, { batchId: spec.batchId, sourceSha256: compiled.sourceSha256 });
+  const endpoint = "/api/research-record";
+  const inspect = () => ok("POST", endpoint, { source: JSON.stringify(research), out });
+  assert.deepEqual((await inspect()).batches, [
+    { batchId: spec.batchId, spec: "verified", batch: "unknown", calibration: "unlinked" },
+  ]);
+  for (const bad of [{ source: JSON.stringify(research), out, planId: first.planId },
+    { source: JSON.stringify(research), out: "../outside" }, { source: "{}", out }])
+    assert.deepEqual(await call("POST", endpoint, bad), { status: 400, v: { error: "research_request" } });
   assert.deepEqual(await compile(), compiled);
   assert.equal((await call("POST", "/api/run", { planId: first.planId, ...form })).status, 404);
   const wider = { ...form, options: form.options.filter(([k]) => k !== "card-id") };
@@ -365,7 +382,10 @@ test("spec import through Helper, bound plan, single use and offline progress", 
   for (const path of [join(repo, a.sourcePath), join(repo, a.provenancePath), join(dir, "tape.json")]) {
     const bytes = readFileSync(path, "utf8");
     writeFileSync(path, bytes + " ");
-    assert.equal((await plan()).canRun, false, path);
+    const changed = await plan();
+    assert.equal(changed.canRun, false, path);
+    assert.equal(changed.preflight.checks.authorization, "blocked");
+    assert.equal((await inspect()).batches[0].spec, "unknown");
     writeFileSync(path, bytes);
   }
   const beforeDrift = await plan();
@@ -387,6 +407,7 @@ test("spec import through Helper, bound plan, single use and offline progress", 
   assert.deepEqual(context, JSON.parse(readFileSync(join(repo, "examples/premium/research-context.v0.1.json"), "utf8")));
   assert.deepEqual(await call("GET", "/api/research-context?profile=private"), { status: 400, v: { error: "context_request" } });
   assert.equal((await call("POST", "/api/research-context", body)).status, 404);
+  assert.equal((await inspect()).qualification, "unknown");
   const launch = { ...form, planId: confirmed.planId };
   let run = await ok("POST", "/api/run", launch);
   assert.equal((await call("POST", "/api/run", launch)).status, 404);
@@ -412,6 +433,48 @@ test("spec import through Helper, bound plan, single use and offline progress", 
   assert.equal(run.invocationId, W.readProgress(progress.text, spec.batchId).latest.invocationId);
   assert.deepEqual(run.attribution, { status: "verified", records: [{ logicalRunId: record.runId, runId: record.runId }] });
   assert.equal((await plan()).plan.counts.complete, 1);
+  assert.equal((await inspect()).batches[0].batch, "verified");
+
+  // 真正运行独立校准，批次同材料也不能自动建立依赖。
+  const cfg = JSON.parse(readFileSync(join(repo, a.configPath), "utf8"));
+  const calId = spec.batchId + "-cal";
+  const calPath = "runs/workbench/profiles/" + spec.materials.profile + "/cal.json";
+  const cal = { target: "calibrate", options: [["config", calPath], ...form.options.slice(1)] };
+  writeFileSync(join(repo, calPath), JSON.stringify({ ...cfg, batchId: calId, kind: "calibration", budgetUsd: 0, reserveUsd: 0 }));
+  const stopped = await ok("POST", "/api/plan", cal);
+  assert.equal(stopped.preflight.checks.budget, "blocked");
+  assert.equal(stopped.preflight.checks.authorization, "blocked");
+  writeFileSync(join(repo, calPath), JSON.stringify({ ...cfg, batchId: calId, kind: "calibration" }));
+  const planned = await ok("POST", "/api/plan", cal);
+  assert.equal(planned.preflight.checks.authorization, "pass", JSON.stringify(planned));
+  let child = await ok("POST", "/api/run", { ...cal, planId: planned.planId });
+  for (let n = 0; child.state === "running" && n < 200; n++) { await sleep(50); child = await ok("GET", "/api/run"); }
+  assert.equal(child.exitCode, 0, child.stderr);
+  assert.equal((await inspect()).batches[0].calibration, "unlinked");
+  const calFile = join(repo, out, "batches", calId + ".json");
+  const bytes = readFileSync(calFile);
+  const sha = data => "sha256:" + createHash("sha256").update(data).digest("hex");
+  link.calibration = { batchId: calId, batchSha256: sha(bytes) };
+  assert.equal((await inspect()).batches[0].calibration, "verified");
+  assert.deepEqual(readFileSync(calFile), bytes);
+  const other = { ...spec, batchId: spec.batchId + "-other", languages: ["zh-CN"] };
+  const second = await ok("POST", "/api/compile-spec", { source: JSON.stringify(other) });
+  t.after(() => rmSync(dirname(join(repo, second.artifact.configPath)), { recursive: true, force: true }));
+  research.design = "paired";
+  research.batches.push({ ...link, batchId: other.batchId, sourceSha256: second.sourceSha256 });
+  assert.deepEqual((await inspect()).batches.map(b => [b.spec, b.batch, b.calibration]), [
+    ["verified", "verified", "verified"], ["verified", "unknown", "mismatch"],
+  ]);
+  research.design = "single";
+  research.batches.pop();
+  link.calibration.batchSha256 = sha("wrong");
+  assert.equal((await inspect()).batches[0].calibration, "mismatch");
+  const replaced = JSON.stringify({ ...JSON.parse(bytes), languages: ["zh-CN"] });
+  writeFileSync(calFile, replaced);
+  link.calibration.batchSha256 = sha(replaced);
+  assert.equal((await inspect()).batches[0].calibration, "mismatch");
+  research.question += "?";
+  assert.equal((await inspect()).batches[0].spec, "mismatch");
 });
 
 test("context never falls back to samples or echoes failures when Core or materials are missing", async t => {
