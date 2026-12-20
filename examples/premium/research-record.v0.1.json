@@ -1,0 +1,14 @@
+{
+  "schema": "tutorbench.research-record",
+  "schemaVersion": "0.1",
+  "evaluationId": "eval-18326ccd9770406491ec3937f7ee169c",
+  "question": "How does the synthetic tutor respond on the tiles card?",
+  "design": "single",
+  "batches": [
+    {
+      "batchId": "spec-tiles",
+      "sourceSha256": "sha256:ad482276b47757d6f4ac9898bed249bff76a6ff7f9abb9898144bc654afdefb0",
+      "calibration": null
+    }
+  ]
+}

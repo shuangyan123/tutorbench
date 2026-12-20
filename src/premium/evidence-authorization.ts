@@ -75,7 +75,7 @@ function published(root: string, path: string, value: unknown) {
 }
 
 // 一次只读事务内核对原始提交和归属。不把独立重评拼接为原始回放。
-function originals(db: DatabaseSync, batchId: string) {
+export function originals(db: DatabaseSync, batchId: string) {
   const size = db.prepare("SELECT sum(length(CAST(body AS BLOB))) AS bytes FROM originals WHERE batch=?").get(batchId);
   check(size && typeof size.bytes === "number" && size.bytes > 0 && size.bytes <= maxRecordBytes);
   const rows = db.prepare(`SELECT o.id,o.body,m.logical,i.batch AS owner FROM originals o
