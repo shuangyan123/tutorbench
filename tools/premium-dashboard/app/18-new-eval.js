@@ -1,4 +1,4 @@
-// Observatory, part 18 of 22: New evaluation (OBS-002 B4-A). Two ways to set up the same thing: a quick test (one
+// Observatory, part 18 of 23: New evaluation (OBS-002 B4-A). Two ways to set up the same thing: a quick test (one
 // tutor, one card, one language, a few repeats, exploratory only) and a full evaluation (every setting the premium
 // config and Core's plan options carry). Both write the same kind of config, ask the same helper for the same Core
 // plan, and hand the run to the same machinery as the workbench (app/11): its plan, money and progress plates draw
@@ -19,10 +19,10 @@
 // to run. Confirming and starting follow the workbench's one rule (app/11, "one plan, one confirmation, one start").
 // A third way in, a spec written elsewhere and imported (OBS-002 B5-B), is app/19's: this file draws its tabs, hands it
 // the view and lends it Plate IV.
-// index.html loads app/00 to app/22 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/23 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, M, WB, crypto, WB_CAL_FIELDS, clear, el, ident, render, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd, wbConfirm,
+/* global $, DEMO, M, WB, crypto, WB_CAL_FIELDS, clear, el, ident, preBlock, render, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd, wbConfirm,
   wbConfirmed, wbErrorWord, wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState,
   wbTakePlan, wbTouch, wbUsd, workbenchAvailable */
 /* exported neApplyHash, neConfirmPlate, neHash, neModes, neRefresh, neTouch, newAvailable, renderNew, renderNewLive */
@@ -842,7 +842,9 @@ function neConfirmPlate(d, found, opts) {
       el(full ? "label" : "span", { class: "ne-rev-k", for: full ? id : null, text: label }),
       el("div", { class: "ne-rev-v" }, ...lines.map(x => el("span", { text: x })))));
   }
-  sec.append(list);
+  // Core's pre-run checks for this plan (B8-A preflight, P-8, app/22): before the lines to tick, shown as Core says
+  // them and never a permission: the confirmation and the start stay with canRun, wbGate and /api/run.
+  sec.append(preBlock(entry), list);
   const act = el("div", { class: "wb-actions ne-confirm-row" });
   if (!found.current) act.append(el("span", { class: "small faint", text: o.stale || t("neHoldStale") }));
   else if (blocked) act.append(el("span", { class: "small wb-err", text: t("neBlocked") }));

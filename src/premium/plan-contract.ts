@@ -32,6 +32,25 @@ const read = shape({
 });
 export type PremiumPlan = ReturnType<typeof read>;
 
+// 仅投影 Helper 本次计划。未检查的未来费用、科研资格和双侧对照不能升级为通过。
+export function preflight(plan: PremiumPlan | null, runnable: boolean) {
+  const blocked = plan?.status === "blocked";
+  const materialFailure = plan?.blockers.some(b => ["config", "materials", "batch", "tape"].includes(b.stage) ||
+    b.code === "version_drift");
+  const budgetFailure = plan?.budget.withinBudget === false || plan?.blockers.some(b => /budget|unknown_cost/u.test(b.code));
+  const pinFailure = plan?.blockers.some(b => b.code === "pinnedVersion");
+  return { schemaVersion: "0.1", checks: {
+    plan: !plan ? "unknown" : blocked ? "blocked" : plan.warnings.length || plan.unchecked.length ? "warning" : "pass",
+    materials: materialFailure ? "blocked" : !plan || blocked || plan.ledger.status === "unavailable" ? "unknown" : "pass",
+    modelPins: pinFailure ? "blocked" : !plan?.student || blocked ? "unknown" : "pass",
+    casePins: !plan?.cards.length ? "unknown" : materialFailure ? "blocked" : "pass",
+    budget: budgetFailure ? "blocked" : plan?.budget.withinBudget === true ? "pass" : "unknown",
+    authorization: runnable && plan?.mode === "offline_replay" && !blocked &&
+      !plan.command.executionRequiresAuthorization ? "pass" : "blocked",
+    comparison: "unknown", qualification: "unknown",
+  } } as const;
+}
+
 export function isPremiumPlan(value: unknown): value is PremiumPlan {
   try {
     const p = read(value, "plan");

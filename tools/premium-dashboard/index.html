@@ -2183,13 +2183,58 @@ table.dr-table .dr-state { color: var(--ink-2); }
 table.dr-table .dr-not .dr-state { color: var(--ink-3); }
 table.dr-table .dr-issue .dr-state { color: var(--crit-ink); }
 /* Cannot tell (a problem no reader could place) and not established (no calibration a file states) are not "done". */
-table.dr-table .dr-unknown .dr-state { color: var(--ink); }
-table.dr-table .dr-unknown .dr-state::before { content: "◆ "; font-size: 10px; color: var(--warn-edge); }
+table.dr-table .dr-unknown .dr-state, table.dr-table .dr-unattributed .dr-state { color: var(--ink); }
+table.dr-table .dr-unknown .dr-state::before, table.dr-table .dr-unattributed .dr-state::before { content: "◆ "; font-size: 10px; color: var(--warn-edge); }
 table.dr-table .dr-unset .dr-state { color: var(--ink-3); }
 /* A review or gate output read only from a folder the batch's own files are not in: shown as written, never as done. */
 table.dr-table .dr-elsewhere .dr-state, table.dx-table .dx-away { color: var(--ink); }
 :is(table.dr-table .dr-elsewhere .dr-state, table.dx-table .dx-away, .away-note)::before { content: "◆ "; font-size: 10px; color: var(--warn-edge); }
 .away-note { color: var(--ink); }
+/* OBS-002 B8-B on B8-A (app/22-study.js): the study record is the person's file, imported and checked by Core in
+   chapter I. Core's three words per batch (spec, ledger batch, calibration link) sit in their own columns; "matches" and
+   "link checked" read as quiet ink, never as a pass mark, and a link checked in chapter V's table is not "done".
+   "Not given by the contract" is said in words. Each batch row stands alone: no group rows, no totals. */
+table.dr-table .dr-verified .dr-state { color: var(--ink-2); }
+.sy-state.sy-offline, .sy-state.sy-idle { color: var(--ink-2); }
+.sy-state.sy-failed, .sy-state.sy-invalid { color: var(--crit-ink); }
+.sy-state.sy-failed::before, .sy-state.sy-invalid::before { content: "◆ "; color: var(--crit); }
+.sy-import { display: grid; gap: 10px; max-width: 1000px; min-width: 0; margin: 0 0 14px; padding: 12px 14px; border-left: 2px solid var(--rule-strong); background: var(--surface-2); }
+.sy-import p { margin: 0; }
+.sy-from { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; font-size: 13.5px; min-width: 0; overflow-wrap: anywhere; }
+.sy-paste summary { cursor: pointer; font-size: 13.5px; color: var(--ink-2); }
+.sy-paste[open] summary { margin-bottom: 8px; }
+.sy-paste-text { display: block; width: 100%; max-width: 100%; box-sizing: border-box; min-height: 7em; font-size: 12.5px; resize: vertical; }
+.sy-outrow { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; min-width: 0; }
+.sy-out-k { font-size: 13.5px; color: var(--ink-2); }
+.sy-out { font-size: 13px; min-width: 0; width: 22ch; max-width: 100%; }
+.sy-record { display: grid; gap: 12px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--rule); min-width: 0; }
+.sy-record p { margin: 0; }
+.sy-question { font-family: var(--display); font-style: italic; font-size: 16px; color: var(--ink); }
+.sy-batches { display: grid; gap: 8px; min-width: 0; }
+.sy-batches h3 { margin: 0; }
+table.sy-table .link-btn, .sy-list .link-btn { font-family: var(--mono); font-size: 12.5px; letter-spacing: 0; }
+table.sy-table tr.sy-here th[scope="row"] { font-weight: 600; }
+table.sy-table .sy-den { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: normal; max-width: 40ch; }
+table.sy-table .sy-w { white-space: nowrap; }
+.sy-w-verified, .sy-w-unlinked { color: var(--ink-2); }
+.sy-w-mismatch { color: var(--crit-ink); }
+.sy-w-mismatch::before { content: "◆ "; font-size: 10px; color: var(--crit); }
+.sy-w-unknown { color: var(--ink); }
+.sy-w-unknown::before { content: "◆ "; font-size: 10px; color: var(--warn-edge); }
+.sy-w-none, .sy-notgiven { color: var(--ink-3); }
+.sy-attr-ok { color: var(--ink-2); }
+.sy-ledger-of { margin: 0; max-width: 72ch; }
+.sy-notgiven::before { content: "◇ "; }
+/* Plate IV's pre-run checks: Core's preflight for this plan above the lines to tick, shown only. A missing or unreadable
+   preflight is unknown in plain words, never drawn as a pass; a blocked check takes the serious edge. */
+.ne-pre { display: grid; gap: 8px; max-width: 1000px; min-width: 0; margin: 0 0 14px; padding: 12px 14px; border-left: 2px solid var(--rule-strong); background: var(--surface-2); }
+.ne-pre p { margin: 0; }
+.ne-pre.ne-pre-blocked { border-left-color: var(--serious); }
+.ne-pre.ne-pre-warning, .ne-pre.ne-pre-unknown { border-left-color: var(--warn-edge); }
+.ne-pre-state { color: var(--ink-2); }
+.ne-pre-s-blocked { color: var(--crit-ink); }
+.ne-pre-s-blocked::before { content: "◆ "; font-size: 10px; color: var(--crit); }
+.ne-pre-s-warning::before, .ne-pre-s-unknown::before { content: "◆ "; font-size: 10px; color: var(--warn-edge); }
 .purp-unknown { color: var(--ink-3); }
 .de-list { margin: 0; display: grid; gap: 6px; max-width: 110ch; font-size: 13.5px; }
 .de-list > div { display: grid; grid-template-columns: minmax(8em, 12em) minmax(0, 1fr); gap: 14px; align-items: baseline; }
@@ -2391,6 +2436,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <script src="research-context-schema.js"></script>
 <script src="evidence.js"></script>
 <script src="compare.js"></script>
+<script src="study.js"></script>
 <script src="app/01-words.js"></script>
 <script src="app/02-core.js"></script>
 <script src="app/03-quota-view.js"></script>
@@ -2412,6 +2458,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <script src="app/19-spec-import.js"></script>
 <script src="app/20-evidence.js"></script>
 <script src="app/21-compare.js"></script>
-<script src="app/22-wiring.js"></script>
+<script src="app/22-study.js"></script>
+<script src="app/23-wiring.js"></script>
 </body>
 </html>

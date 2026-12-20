@@ -83,11 +83,13 @@ function prepare(root: string, source: string, sourceSha256: string) {
   if (assets.length === 1) options.push(["card-id", assets[0]!.card.id]);
   options.push(["tape", tape]);
   if (m.judgePrompts !== "fixture") options.push(["judge-prompts", prompts]);
+  let execution;
   try {
     const values: Options = { out: "runs/premium", cards: join(root, cards), tape: join(root, tape),
       ...(m.judgePrompts === "fixture" ? {} : { "judge-prompts": join(root, prompts) }) };
     // 本步不读 Git、账本或时钟。实际提交身份由后续 plan 获取。
     const inputs = readInputs("run", values, config, assets, () => "0".repeat(40), true);
+    execution = inputs.execution;
     if (inputs.execution.tapeHash !== m.tapeSha256 || (inputs.judgeHash ?? "fixture") !== m.judgePrompts)
       throw new SpecError("drift", "/materials");
     const bindings = new Map<string, string>();
@@ -103,7 +105,7 @@ function prepare(root: string, source: string, sourceSha256: string) {
   }
   const configSha256 = configHash(configText);
   const provenance = json({ schemaVersion: 1, sourceSha256, configSha256, materials: m, options });
-  return { folder, configText, provenance, artifact: { configPath, sourcePath, provenancePath, configSha256, target: "run", options } };
+  return { execution, folder, configText, provenance, artifact: { configPath, sourcePath, provenancePath, configSha256, target: "run", options } };
 }
 
 function store(root: string, source: string, prepared: ReturnType<typeof prepare>, write: boolean) {
@@ -115,6 +117,15 @@ function store(root: string, source: string, prepared: ReturnType<typeof prepare
       writeFileSync(join(root, path), content, { flag: "wx", mode: 0o600 });
     if (text(root, path, Buffer.byteLength(content)) !== content) invalid("spec.storage");
   }
+}
+
+export function compiledInputs(root: string, pin: string) {
+  if (!/^sha256:[a-f0-9]{64}$/u.test(pin)) invalid("spec.pin");
+  const source = text(root, output + pin.slice(7) + "/source.json", 256 * 1024);
+  if (hash(source) !== pin) invalid("spec.pin");
+  const prepared = prepare(root, source, pin);
+  store(root, source, prepared, false);
+  return prepared.execution;
 }
 
 export function evaluationSpec(root: string, source: string, compile: boolean) {

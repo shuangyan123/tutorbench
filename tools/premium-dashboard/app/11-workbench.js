@@ -1,9 +1,9 @@
-// Observatory, part 11 of 22: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
+// Observatory, part 11 of 23: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
 // stop it between jobs and resume it.
-// index.html loads app/00 to app/22 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/23 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort, mark, neRefresh, openDossier, openRun, openSettings, pip, rcRevoke, render, renderNewLive, renderRailFoot, renderStatus, roman, spGate, st, t, techDetails,
+/* global $, M, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort, mark, neRefresh, openDossier, openRun, openSettings, pip, preOfAnswer, rcRevoke, render, renderNewLive, renderRailFoot, renderStatus, roman, rrRevoke, rrWatch, spGate, st, t, techDetails,
   verAfterHello, verSync, whenShort */
 /* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
@@ -90,9 +90,13 @@ function wbHeartbeat() {
       const before = look(w.helper.hello, w.helper.error), neverReached = !w.helper.hello, commit = w.helper.hello ? w.helper.hello.commit || null : null;
       try { w.helper.hello = await wbApi("GET", "/api/hello"); w.helper.error = null; } catch (e) {
         w.helper.error = e.code || "helper_unreachable";
-        // A helper that cannot be reached takes the research context it served with it (B6-A: no old download).
+        // A helper that cannot be reached takes the research context it served with it (B6-A: no old download), and
+        // Core's answer to the study record (B8-A).
         rcRevoke(w.helper.error);
+        rrRevoke(w.helper.error);
       }
+      // A study record answer held while a plan or a run changed, or held too long, is checked again (B8-A).
+      rrWatch();
       if (look(w.helper.hello, w.helper.error) !== before) {
         if (neverReached && w.helper.hello) { w.beat = setTimeout(beat, WB_BEAT_MS); workbenchConnect(); return; }
         if (WB_VIEWS.has(st.view)) wbAlert(); else { renderRailFoot(); renderStatus(); }
@@ -645,7 +649,9 @@ function wbTakePlan(ans, path, extra) {
   const resumeOf = w.resumeWant ? w.resumeWant.from : undefined;
   w.resumeWant = null;
   const entry = { path, plan: read.plan, source: "helper", coreVerified: r.coreVerified === true ? true : r.coreVerified, canRun: r.canRun === true, planId: r.planId || null,
-    at: new Date().toISOString(), gen: ans.gen, form: ans.form, confirm: null, ticks: null, used: false, ...extra, ...(resumeOf ? { resumeOf } : {}) };
+    at: new Date().toISOString(), gen: ans.gen, form: ans.form, confirm: null, ticks: null, used: false,
+    // Core's pre-run checks for this very plan (B8-A, P-8, app/22): shown on Plate IV, never a gate of their own.
+    pre: preOfAnswer(r), ...extra, ...(resumeOf ? { resumeOf } : {}) };
   w.plans.push(entry);
   if (r.coreVerified !== true) { w.error = r.coreVerified === false ? "workbench_plan_core_refused" : "workbench_plan_unverified"; w.errorDetail = null; }
   return entry;

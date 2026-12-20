@@ -1,6 +1,6 @@
-// Observatory, part 20 of 22: Evidence packs to share (OBS-002 B6-B, Phase A proposals P-7 and P-4), in chapter VII
+// Observatory, part 20 of 23: Evidence packs to share (OBS-002 B6-B, Phase A proposals P-7 and P-4), in chapter VII
 // of a batch's dossier, the conversations a person picks for a case pack, and the research context (Codex's B6-A).
-// index.html loads app/00 to app/22 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/23 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 //
 // The research context comes only from the local helper's GET /api/research-context. The page checks the answer

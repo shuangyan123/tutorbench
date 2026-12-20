@@ -155,6 +155,15 @@ export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }
   }
 
   const api = {
+    async "POST /api/research-record"(body, query) {
+      const out = inside(root, body.out);
+      if (query.size || !out || Object.keys(body).length !== 2 || typeof body.source !== "string")
+        return [400, { error: "research_request" }];
+      const core = await contract("research-record.js");
+      if (!core?.researchRecord) return [409, { error: "research_missing" }];
+      try { return core.researchRecord(root, out, body.source) ?? [400, { error: "research_request" }]; }
+      catch { return [409, { error: "research_unavailable" }]; }
+    },
     async "GET /api/research-context"(_, query) {
       if (query.size) return [400, { error: "context_request" }];
       const core = await contract("research-context.js");
@@ -284,6 +293,7 @@ export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }
         typeof confirmation === "string" && /^sha256:[a-f0-9]{64}$/u.test(confirmation);
       if (planId) current = { planId, plan, form: body, confirmation, canRun, paths, generation };
       return { exitCode: r.code, result, stderr: quiet(r.err), plan, coreVerified, readError: read?.error ?? null, planId, canRun,
+        preflight: pc?.preflight?.(coreVerified ? plan : null, canRun && (!child || child.exitCode !== undefined) && existsSync(guard)) ?? null,
         planArgv: argv.slice(0, -2) };
     },
     async "POST /api/run"(body) {
