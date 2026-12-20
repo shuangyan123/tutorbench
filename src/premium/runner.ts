@@ -2,6 +2,7 @@ import { hash, type Asset } from "./cards.js";
 import type { Probe } from "./plan.js";
 import { dialogue } from "./dialogue.js";
 import { type Config, type Tutor, type Session, inferenceUsage, sumUsd, usage } from "./provider.js";
+import { replayIdentity } from "./replay-receipt.js";
 import { scoring } from "./scoring.js";
 import type { Lang } from "./schema.js";
 import { prepareTutor } from "./tutor.js";
@@ -20,6 +21,20 @@ export function runJob(config: Config, job: Job, session: Session, gitCommit: st
     [scoring(config, tutor, asset, lang, conversation, session, "s1", createdAt, privateRubric)];
   const resolved = (role: "student" | "tutor") => session.calls.slice().reverse().find(c => c.role === role && c.resolvedModel)?.resolvedModel ?? null;
   const { card } = asset;
+  // 回放没有模型推理。请求参数与实际执行分列，绝不把未指定解释成 disabled。
+  const trackHash = replayIdentity(session.calls);
+  const requested = config.studentInference;
+  const tutorSettings = new Set(session.calls.filter(c => c.role === "tutor").map(c => {
+    const p = c.pilotParameters;
+    return p && "reasoningSetting" in p ? p.reasoningSetting : null;
+  }));
+  const [setting] = tutorSettings;
+  const comparison = calibration ? {} : { comparison: {
+    version: 1 as const, trackHash, actual: trackHash ? "offline_replay" as const : "unknown" as const,
+    tutorRequested: tutorSettings.size === 1 && setting ? { reasoningSetting: setting } : null,
+    studentRequested: requested ? { thinking: requested.thinking, effort: requested.reasoningEffort } :
+      studentRequest ? { thinking: studentRequest.thinking.type, effort: null } : null,
+  } };
   const suite = /^(.*)-v(\d+(?:\.\d+)*)$/u.exec(card.suite);
   return { ...(job.restartOf ? { restartOf: job.restartOf } : {}), schema: "tutorbench.premium-run-record", schemaVersion: studentRequest ? 6 : 5, ...(job.probe ? { probe } : {}), batchKind: config.kind ?? "evaluation", runId, batchId: config.batchId, createdAt,
     status: reason === "error" || reason === "student_invalid" ? reason : calibration ? "unscored" : scorings[0]?.merged?.verdict ? "scored" : "needs_review",
@@ -30,7 +45,7 @@ export function runJob(config: Config, job: Job, session: Session, gitCommit: st
       tutorPromptHash: prompt?.hash ?? null, params: request.params },
     student: { ...config.student, resolvedModel: resolved("student"), ...studentRequestOptions(config.studentInference, asset.protocol),
       ...(studentRequest ? { responseFormat: studentRequest.responseFormat, thinking: config.studentInference?.thinking ?? studentRequest.thinking.type } : {}), promptHash: hash(studentPrompt(asset, lang)) },
-    repeat: { index: repeatIndex, of: config.repeats }, ...conversation, calls: session.calls, usage: usage(session.calls, config.prices), ...(config.studentInference ? { inferenceUsage: inferenceUsage(session.calls.filter(c => c.role === "student")) } : {}), scorings };
+    ...comparison, repeat: { index: repeatIndex, of: config.repeats }, ...conversation, calls: session.calls, usage: usage(session.calls, config.prices), ...(config.studentInference ? { inferenceUsage: inferenceUsage(session.calls.filter(c => c.role === "student")) } : {}), scorings };
 }
 // 探针只有重放来源；索引保留原导师列的可选值。
 type ProbeTutor = { id: string; provider: "replay"; label?: undefined; resolvedModel?: undefined; pinnedVersion?: undefined;

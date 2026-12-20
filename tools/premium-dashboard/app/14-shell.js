@@ -1,9 +1,9 @@
-// Observatory, part 14 of 21: The frame around the views (OBS-002 B-1, refined in B-1R): the rail of views in groups,
+// Observatory, part 14 of 22: The frame around the views (OBS-002 B-1, refined in B-1R): the rail of views in groups,
 // the page bar with the view's name and the data that is open, the drawer that holds the rail on phones, back to the
 // top, where each view was scrolled to, the page's own contents at the right edge, and Settings with the environment
 // the page runs in. render() (app/02-core.js) draws the view, then calls renderShell with the scroll position read
 // before anything on the page changed.
-// index.html loads app/00 to app/21 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/22 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, AbortController, DEMO, DOS, M, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
@@ -185,7 +185,7 @@ function renderStatus() {
   else if (d) {
     const vars = { runs: d.runs.length, batches: d.batches.length, name: st.source.name || "", f: st.source.folders || 1 };
     kind = st.source.kind === "sample" ? "sample" : "folder";
-    text = kind === "sample" ? t("sourceSample", vars) : folderLine(d, vars);
+    text = kind === "sample" ? t(st.source.demo === "compare" ? "sourceCompareDemo" : "sourceSample", vars) : folderLine(d, vars);
   }
   // The words are on screen; a hover gives them in full only when the bar has cut them (see fitStatus).
   box.append(el("span", { class: "st-src " + kind }, el("span", { text })));

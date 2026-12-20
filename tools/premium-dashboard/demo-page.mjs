@@ -4,9 +4,10 @@
 // the page loads the sample by itself after its first paint (index.html loads no sample statically, and this checks it),
 // the page asks not to be indexed, and its policy forbids every connection (connect-src 'none'), so a file opened there
 // cannot be sent anywhere.
-// writeDemoFiles() copies what that page loads into a folder: its scripts and the three synthetic samples, unchanged. The
-// website build calls it for /observatory/try/ (src/cli/website-build.ts), whose page the site makes from demoHtml()
-// (website/prototypes/spectrum/tools/build-observatory.mjs); writeDemo() also writes this folder's own demo page.
+// writeDemoFiles() copies what that page loads into a folder: its scripts, the three synthetic samples and the synthetic
+// comparison demonstration it loads on request, unchanged. The website build calls it for /observatory/try/
+// (src/cli/website-build.ts), whose page the site makes from demoHtml() (website/prototypes/spectrum/tools/
+// build-observatory.mjs); writeDemo() also writes this folder's own demo page.
 // The helper, the tests and the quota sample are not copied.
 // Usage: node tools/premium-dashboard/demo-page.mjs --out <dir>
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -18,6 +19,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const DEMO_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'";
 /** The samples demo mode loads after the first paint (DEMO_SAMPLE_FILES in app/02-core.js): all synthetic. */
 export const DEMO_SAMPLES = ["sample/sample-data.js", "sample/instruments-sample.js", "sample/workbench-sample.js"];
+/** Synthetic data the page loads only when asked: the comparison demonstration (CMP_DEMO_FILE in app/21-compare.js). */
+export const DEMO_ON_REQUEST = ["sample/compare-demo.js"];
 // index.html is this folder's own file, one script element per line: the sample lines are dropped as lines.
 const isSampleLine = line => line.startsWith('<script src="sample/') && line.endsWith('"></script>');
 const CSP_TAG = /<meta http-equiv="Content-Security-Policy" content="[^"]*">/u;
@@ -51,7 +54,7 @@ export function writeDemoFiles(outDir) {
   const appFiles = readdirSync(join(here, "app")).filter(f => f.endsWith(".js")).map(f => "app/" + f);
   const missing = appFiles.filter(f => !files.includes(f));
   if (missing.length) throw new Error("app scripts index.html does not load: " + missing.join(", "));
-  const all = [...files, ...DEMO_SAMPLES];
+  const all = [...files, ...DEMO_SAMPLES, ...DEMO_ON_REQUEST];
   for (const f of all) {
     mkdirSync(dirname(join(outDir, f)), { recursive: true });
     copyFileSync(join(here, f), join(outDir, f));
