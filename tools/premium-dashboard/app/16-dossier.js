@@ -1,4 +1,4 @@
-// Observatory, part 16 of 22: The research dossier (OBS-002 B-2). One evaluation in seven chapters, I Conclusion to
+// Observatory, part 16 of 23: The research dossier (OBS-002 B-2). One evaluation in seven chapters, I Conclusion to
 // VII Export, built from what its files hold and drawn mostly by the views that already exist (the tutors plate, the
 // card spread, the conversation list, Run checks, the calibration and probe plates, the other evaluations' plates),
 // read for this one evaluation only. The chapters are listed in the rail under Evaluations; the dashes at the right
@@ -7,12 +7,12 @@
 // Scope: a dossier reads its own batch and nothing else. Filters, list tabs and picks are kept per dossier, apart from
 // the views outside any dossier and from every other dossier, so nothing chosen in one shows up in another.
 // A chapter with nothing to show says what is missing and why; it never fills in, guesses or scores.
-// index.html loads app/00 to app/22 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/23 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DOS, IN, M, announce, catApplyHash, catDims, catEntry, closeDrawer, code, contextPlate, el, evidencePlate, evState, exportPack, evalPlate, findingsList, fmtInt, folderWord, foreignFolders,
+/* global $, DOS, IN, M, announce, calibPlate, calibRow, catApplyHash, catDims, catEntry, closeDrawer, code, contextPlate, el, evidencePlate, evState, exportPack, evalPlate, findingsList, fmtInt, folderWord, foreignFolders,
   healthPlate, headlineOf, hint, judgeAgreementBlock, p1Plate, plateHead, purposeWord, render, resetNav, runParams, runParamsOut, scaleWord, st, statusWord,
-  systemWord, t, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, when, whenShort */
+  specPlate, studyHeadLine, studyPlate, systemWord, t, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, when, whenShort */
 /* exported DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
   openDossier, renderDossier, scopeReset, useScope */
 
@@ -102,11 +102,13 @@ function chapterPlan(e) {
   const ops = e.has.batchFile;
   switch (ch) {
     // An unknown purpose gets no tutor board: its records are counted, not read as a tutor evaluation (R01).
-    case "conclusion": return { lead: [conclusionPlate], secs: !recs ? [] : probe ? ["probe"] : calib ? ["calib"] : e.purpose.cls === "unknown" ? [] : ["board"] };
-    case "protocol": return { lead: [protocolPlate], secs: [] };
+    // I opens with the research question and the study record Core verified (B8-B, P-5); II ends with the spec source;
+    // V adds the student calibration dependency and its boundary (P-6).
+    case "conclusion": return { lead: [studyPlate, conclusionPlate], secs: !recs ? [] : probe ? ["probe"] : calib ? ["calib"] : e.purpose.cls === "unknown" ? [] : ["board"] };
+    case "protocol": return { lead: [protocolPlate, specPlate], secs: [] };
     case "diagnostics": return { lead: recs ? [] : [emptyPlate], secs: !recs ? [] : probe ? ["probe-detail"] : calib ? ["calib-groups", "calib-rewrites", "calib-dev"] : ["cards", "value", "attention"] };
     case "evidence": return { lead: recs ? [] : [emptyPlate], secs: recs ? ["runs"] : [] };
-    case "reliability": return { lead: [reliabilityPlate], secs: recs && (calib || probe) ? ["calib-review", "calib-int"] : [] };
+    case "reliability": return { lead: [reliabilityPlate, calibPlate], secs: recs && (calib || probe) ? ["calib-review", "calib-int"] : [] };
     case "execution": return { lead: [executionPlate], secs: [...(ops ? ["ops"] : []), ...(recs && (calib || probe) ? ["calib-usage"] : [])] };
     // VII: the packs to share by tier (OBS-002 B6-B), the full review pack for this computer as it was, the context pack.
     default: return { lead: [evidencePlate, exportPlate, contextPlate], secs: [] };
@@ -168,7 +170,7 @@ function dossierHead(e) {
     e.path ? el("p", { class: "dos-path mono faint small", text: e.path }) : null,
     dl,
     el("p", { class: "dos-facts small" }, el("span", { text: facts.join(" · ") }), who ? [" · ", who] : null, judges),
-    relationsLine(e), limitsList(dossierLimits(e)));
+    studyHeadLine(e), relationsLine(e), limitsList(dossierLimits(e)));
 }
 function relationsLine(e) {
   if (!e.relations.length) return null;
@@ -403,7 +405,7 @@ function reliabilityPlate(e, vs) {
   const ev = vs.filter(v => !M.NOT_EVALUATION.includes(v.state) && v.state !== "other_version");
   const ja = M.judgeAgreement(vs), sum = M.disagreementSummary(ev);
   const invalid = vs.reduce((n, v) => n + v.judgeErrors.length, 0);
-  const warns = warningsLine(dossierWarnings(e)), link = DOS.calibrationLink(e);
+  const warns = warningsLine(dossierWarnings(e)), calib = calibRow(e);
   // A review or gate output read only from another folder is named with its folder and never counted as done here.
   const away = awayEvidence(e.batchId), review = away.review, list = xs => xs.map(folderWord).join(st.lang === "zh" ? "、" : ", ");
   const gateWord = g => [g.kind, g.scope, g.verdict].filter(Boolean).join(" ");
@@ -415,9 +417,8 @@ function reliabilityPlate(e, vs) {
     ["drAgreement", pairs.length ? "done" : "not", pairs.length ? t("drAgreementDone", { n: ja.runs, p: pairs.length }) : t("drAgreementNot")],
     ["drSplit", ev.length ? "done" : "not", ev.length ? t("drSplitLine", { r: sum.runsWith, n: sum.total }) : t("drNothing"), sum.runsWith ? { disagree: true } : null],
     ["drInvalid", vs.length ? "done" : "not", t("drInvalidLine", { n: invalid })],
-    // Only a dependency a file states; the same series or a prior batch is not one (R03, P-6).
-    ["drCalib", link.state, link.state === "self" ? t("drCalibSelf")
-      : [t("drCalibUnset"), link.notDependency.length ? t("drCalibNotThese", { l: link.notDependency.map(r => r.value).join(", ") }) : null].filter(Boolean).join(st.lang === "zh" ? "" : " ")],
+    // Only a dependency Core verified (B8-B, P-6, app/22); the same series or a prior batch is not one (R03).
+    ["drCalib", calib[0], calib[1]],
     ["drProbe", e.relations.some(r => r.kind === "probe-set") ? "linked" : "not", e.relations.some(r => r.kind === "probe-set") ? t("drProbeSet", { v: e.relations.find(r => r.kind === "probe-set").value }) : t("drProbeNot")],
     ["drReview", review ? (away.reviewAway ? "elsewhere" : "done") : "not", review ? (away.reviewAway ? t("drElsewhere", { w: t("drReviewLine", { s: code(review.status) }), f: list(away.reviewAway) })
       : t("drReviewLine", { s: code(review.status) })) : t("drReviewNot")],

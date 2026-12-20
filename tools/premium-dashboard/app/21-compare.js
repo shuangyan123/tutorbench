@@ -1,8 +1,8 @@
-// Observatory, part 21 of 22: Compare (OBS-002 B7-B, Phase A design §11 B-7). Two setups: first what is compared and
+// Observatory, part 21 of 23: Compare (OBS-002 B7-B, Phase A design §11 B-7). Two setups: first what is compared and
 // what the records hold for each, then the comparison's status by Codex's B7-A contract (confirmed changes, unknown and
 // conflicting conditions), then both sides' results with the whole and the common denominators and the cases that did
 // not match, and case by case the two sides' conversations and judges side by side.
-// index.html loads app/00 to app/22 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/23 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 //
 // The status is M.compareControls(a, b, evidence) alone (model.js, B7-A.zh-CN.md): the page gives it each side's

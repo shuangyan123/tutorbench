@@ -1,8 +1,8 @@
-// Observatory, part 15 of 22: The evaluation catalogue (OBS-002 B-2). Every batch, TutorEval result, Tutor Health report
+// Observatory, part 15 of 23: The evaluation catalogue (OBS-002 B-2). Every batch, TutorEval result, Tutor Health report
 // and P1 audit the open data holds, as one list to find an evaluation in and open its dossier (app/16-dossier.js).
 // One catalogue does not make one measure: each row keeps its own system, unit and evidence standing, no figure is
 // added across systems, and rows are related only where a file records the relation (dossier.js).
-// index.html loads app/00 to app/22 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/23 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, M, WB, clear, code, el, fmtInt, hint, openDossier, secRebuild, st, syncHash, t, tOr, when */

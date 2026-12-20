@@ -418,7 +418,8 @@ test("the section rail follows a chapter's plates, and opening a dossier and its
     assert.ok(total < 0.05, "shifted " + total);
     const sec = await h.eval("[document.getElementById('secnav').hidden, SEC.list.map(x => x.no.split(' ').pop())]");
     assert.equal(sec[0], false, "the section rail is shown on a long chapter");
-    assert.deepEqual(sec[1], ["I.1", "I.2"], "one dash per plate, numbered by chapter");
+    // Chapter I: the research question and study record (OBS-002 B8-B), the conclusion, the tutors' board.
+    assert.deepEqual(sec[1], ["I.1", "I.2", "I.3"], "one dash per plate, numbered by chapter");
     assert.match(await h.eval("location.hash"), /^#dossier\?d=premium%2Fsynthetic-pilot-02$/u, "the section rail leaves the address alone");
   });
 });

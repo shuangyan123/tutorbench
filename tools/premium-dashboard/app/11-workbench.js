@@ -1,9 +1,9 @@
-// Observatory, part 11 of 22: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
+// Observatory, part 11 of 23: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
 // stop it between jobs and resume it.
-// index.html loads app/00 to app/22 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/23 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort, mark, neRefresh, openDossier, openRun, openSettings, pip, rcRevoke, render, renderNewLive, renderRailFoot, renderStatus, roman, spGate, st, t, techDetails,
+/* global $, M, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort, mark, neRefresh, openDossier, openRun, openSettings, pip, preHold, rcRevoke, render, renderNewLive, renderRailFoot, renderStatus, roman, spGate, st, t, techDetails,
   verAfterHello, verSync, whenShort */
 /* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
@@ -557,6 +557,9 @@ function wbGate(entry) {
   // A plan made from an imported spec (OBS-002 B5-B, app/19): never for an earlier text, never of another batch.
   const spec = spGate(entry);
   if (spec) return spec;
+  // Core's pre-run checks for this plan saying block (B8-B, P-8, app/22): no confirmation, no start.
+  const pre = preHold(entry);
+  if (pre) return pre;
   if (wbUnheld(entry).length) return "unheld";
   if (wbDiffers(entry).length) return "differs";
   if (entry.gen !== w.formGen) return "changed";

@@ -2190,6 +2190,37 @@ table.dr-table .dr-unset .dr-state { color: var(--ink-3); }
 table.dr-table .dr-elsewhere .dr-state, table.dx-table .dx-away { color: var(--ink); }
 :is(table.dr-table .dr-elsewhere .dr-state, table.dx-table .dx-away, .away-note)::before { content: "◆ "; font-size: 10px; color: var(--warn-edge); }
 .away-note { color: var(--ink); }
+/* OBS-002 B8-B (app/22-study.js): a calibration dependency Core verified reads as done; a record stating none reads as not
+   made, never as calibrated. The study record, its batches by scoring protocol, the spec source and the calibration
+   boundary use the dossier's own lists and tables; a protocol group is a quiet heading row, never a sum. */
+table.dr-table .dr-verified .dr-state { color: var(--ink-2); }
+table.dr-table .dr-none .dr-state { color: var(--ink-3); }
+.sy-state.sy-unwired, .sy-state.sy-offline, .sy-state.sy-idle { color: var(--ink-2); }
+.sy-state.sy-failed, .sy-state.sy-invalid { color: var(--crit-ink); }
+.sy-state.sy-failed::before, .sy-state.sy-invalid::before { content: "◆ "; color: var(--crit); }
+.sy-record, .sy-dep { display: grid; gap: 12px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--rule); min-width: 0; }
+.sy-dep h3 { margin: 0; }
+.sy-dep h3 .link-btn, table.sy-table .link-btn { font-family: var(--mono); font-size: 12.5px; letter-spacing: 0; }
+.sy-question { font-family: var(--display); font-style: italic; font-size: 16px; color: var(--ink); }
+.sy-batches { display: grid; gap: 8px; min-width: 0; }
+.sy-batches h3 { margin: 0; }
+table.sy-table tr.sy-group th { padding-top: 14px; font-size: 12px; font-weight: 500; letter-spacing: .02em; color: var(--ink-2); text-align: left; border-bottom: 1px solid var(--rule-strong); white-space: normal; }
+table.sy-table tr.sy-group-unknown th::before { content: "◆ "; font-size: 10px; color: var(--warn-edge); }
+table.sy-table tr.sy-here th[scope="row"] { font-weight: 600; }
+table.sy-table .sy-den { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: normal; max-width: 44ch; }
+.sy-head .sy-head-q { font-family: var(--display); font-style: italic; color: var(--ink-2); }
+.sy-spec-mismatch, .sy-spec-missing, .sy-b-not_covered { color: var(--crit-ink); }
+.sy-spec-unknown, .sy-b-unknown, .sy-b-partial { color: var(--ink); }
+.sy-spec-unknown::before, .sy-b-unknown::before, .sy-b-partial::before { content: "◆ "; font-size: 10px; color: var(--warn-edge); }
+/* Plate IV's pre-run checks: Core's result for this plan above the lines to tick. Not connected, absent or unknown is said
+   in plain words and never drawn as a pass; a block is the serious edge the authorization note uses. */
+.ne-pre { display: grid; gap: 8px; max-width: 1000px; min-width: 0; margin: 0 0 14px; padding: 12px 14px; border-left: 2px solid var(--rule-strong); background: var(--surface-2); }
+.ne-pre p { margin: 0; }
+.ne-pre.ne-pre-block { border-left-color: var(--serious); }
+.ne-pre.ne-pre-warn, .ne-pre.ne-pre-unknown { border-left-color: var(--warn-edge); }
+.ne-pre-state { color: var(--ink-2); }
+.ne-pre-s-block { color: var(--crit-ink); }
+.ne-pre-s-warn::before, .ne-pre-s-unknown::before { content: "◆ "; font-size: 10px; color: var(--warn-edge); }
 .purp-unknown { color: var(--ink-3); }
 .de-list { margin: 0; display: grid; gap: 6px; max-width: 110ch; font-size: 13.5px; }
 .de-list > div { display: grid; grid-template-columns: minmax(8em, 12em) minmax(0, 1fr); gap: 14px; align-items: baseline; }
@@ -2391,6 +2422,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <script src="research-context-schema.js"></script>
 <script src="evidence.js"></script>
 <script src="compare.js"></script>
+<script src="study.js"></script>
 <script src="app/01-words.js"></script>
 <script src="app/02-core.js"></script>
 <script src="app/03-quota-view.js"></script>
@@ -2412,6 +2444,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <script src="app/19-spec-import.js"></script>
 <script src="app/20-evidence.js"></script>
 <script src="app/21-compare.js"></script>
-<script src="app/22-wiring.js"></script>
+<script src="app/22-study.js"></script>
+<script src="app/23-wiring.js"></script>
 </body>
 </html>
