@@ -1,6 +1,8 @@
 import { MockNotDispatched, type Provider, type Reply } from "./provider.js";
 import { id, integer, invalid, nullable, obj, optional, shape, str } from "./schema.js";
 import type { Job } from "./runner.js";
+import { hash } from "./cards.js";
+import { markReplay } from "./replay-receipt.js";
 
 // Golden replay consumes frames in call order, including rejected replies.
 const frame = shape({ text: str, resolvedModel: optional(str), system_fingerprint: optional(nullable(str)), finishReason: id, latencyMs: integer,
@@ -12,6 +14,7 @@ export function replayTracks(tape: unknown, job: Job) {
 export function replayProvider(tape: unknown, job: Job, tutorByTurn = false): Provider {
   const tracks = replayTracks(tape, job);
   const cursors = new Map<string, number>();
+  const track = tutorByTurn ? null : hash(JSON.stringify(tracks));
   return request => {
     const key = request.model.id;
     const frames = tracks[key];
@@ -22,6 +25,8 @@ export function replayProvider(tape: unknown, job: Job, tutorByTurn = false): Pr
     if (value === "mock_not_dispatched") throw new MockNotDispatched();
     if (value == null) return invalid("tape.exhausted/provider_error");
     const reply = frame(value, "tape.frame");
-    return { ...reply, system_fingerprint: reply.system_fingerprint ?? null, returnedModel: reply.resolvedModel ?? null, resolvedModel: reply.resolvedModel ?? request.model.pinnedVersion } satisfies Reply;
+    const result = { ...reply, system_fingerprint: reply.system_fingerprint ?? null, returnedModel: reply.resolvedModel ?? null, resolvedModel: reply.resolvedModel ?? request.model.pinnedVersion } satisfies Reply;
+    if (track) markReplay(request, result, track);
+    return result;
   };
 }

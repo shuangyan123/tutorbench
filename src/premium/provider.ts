@@ -1,6 +1,7 @@
 import { observedFormat, type ObservedFormat } from "./student.js";
 import { EvaluationTransport, evaluationTransportV1, transportDisposition, transportRecoveryDelay } from "./evaluation-transport.js";
 import { hash } from "./cards.js";
+import { observeReplay } from "./replay-receipt.js";
 import { executionConfigVersion, lockedModel } from "./pq01-execution.js";
 import { judgeBilledOutputBound, judgeParameters, judgeRequestReceipt } from "./pq01-judge-contract.js";
 import { studentRequestParametersHash } from "./student-http.js";
@@ -354,7 +355,11 @@ export class Session {
     const returnedDrift = () => (req.role !== "tutor" || this.provider.pilot === true) && call.returnedModel !== null && call.returnedModel !== req.model.pinnedVersion;
     const started = Date.now();
     let reply: Reply;
-    try { reply = this.provider(structuredClone(req)); }
+    try {
+      const request = structuredClone(req);
+      reply = this.provider(request);
+      observeReplay(call, request, reply);
+    }
     catch (error) {
       if (req.studentInference || this.provider.pilot && req.role !== "student") call.latencyMs = Date.now() - started;
       call.error = error instanceof TransportError ? error.code : "provider_error";
