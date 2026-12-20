@@ -2183,8 +2183,8 @@ table.dr-table .dr-state { color: var(--ink-2); }
 table.dr-table .dr-not .dr-state { color: var(--ink-3); }
 table.dr-table .dr-issue .dr-state { color: var(--crit-ink); }
 /* Cannot tell (a problem no reader could place) and not established (no calibration a file states) are not "done". */
-table.dr-table .dr-unknown .dr-state { color: var(--ink); }
-table.dr-table .dr-unknown .dr-state::before { content: "◆ "; font-size: 10px; color: var(--warn-edge); }
+table.dr-table .dr-unknown .dr-state, table.dr-table .dr-unattributed .dr-state { color: var(--ink); }
+table.dr-table .dr-unknown .dr-state::before, table.dr-table .dr-unattributed .dr-state::before { content: "◆ "; font-size: 10px; color: var(--warn-edge); }
 table.dr-table .dr-unset .dr-state { color: var(--ink-3); }
 /* A review or gate output read only from a folder the batch's own files are not in: shown as written, never as done. */
 table.dr-table .dr-elsewhere .dr-state, table.dx-table .dx-away { color: var(--ink); }
@@ -2222,6 +2222,8 @@ table.sy-table .sy-w { white-space: nowrap; }
 .sy-w-unknown { color: var(--ink); }
 .sy-w-unknown::before { content: "◆ "; font-size: 10px; color: var(--warn-edge); }
 .sy-w-none, .sy-notgiven { color: var(--ink-3); }
+.sy-attr-ok { color: var(--ink-2); }
+.sy-ledger-of { margin: 0; max-width: 72ch; }
 .sy-notgiven::before { content: "◇ "; }
 /* Plate IV's pre-run checks: Core's preflight for this plan above the lines to tick, shown only. A missing or unreadable
    preflight is unknown in plain words, never drawn as a pass; a blocked check takes the serious edge. */

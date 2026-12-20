@@ -11,6 +11,11 @@
 //   the record's order. Spec, ledger batch and calibration link stay three words in three columns; qualification is
 //   always unknown; what the contract does not give (protocol groups, a compiled config fingerprint, calibration
 //   quality, coverage) is said to be not given.
+// - Core's answer is about the batches in the ledger at the root named on the page, never about the dossier the page
+//   loaded (R01, GPT's final B8 review). Chapters II and V and the reliability row give it to the dossier only when the
+//   page proves the two are one batch (a receipt of an execution the helper started in that root, whose progress is in
+//   the one folder the dossier's files come from); otherwise "this dossier's attribution not verified". A folder of the
+//   same name, another folder's batch of the same id and two folders loaded together never get ledger A's "verified".
 // - Chapters II and V and the reliability row read only that held answer; "link checked" is never a calibration
 //   passed; the same series or a prior batch is never a dependency.
 // - Plate IV shows Core's preflight as it is (missing or not in the contract's form: unknown), and the gate stays
@@ -216,7 +221,8 @@ test("file page, both languages: the record is read as written and never checked
     assert.equal(facts["Research question (as written)"], "How does the synthetic tutor respond on the tiles card?");
     assert.equal(facts.evaluationId, "eval-18326ccd9770406491ec3937f7ee169c");
     assert.equal(facts["Research eligibility"], "unknown (Core does not decide it here)");
-    assert.equal(facts["This dossier's batch"], "the record does not list batch " + id);
+    assert.equal(facts["In the record, by this batch id"], "the record does not list batch " + id);
+    assert.equal(facts["This dossier's attribution"], undefined, "no attribution line for a batch the record does not list");
     assert.match(await h.text("#dos-study .dos-limits"), /gives no protocol key/u);
     assert.equal(await h.eval("document.getElementById('rr-check').disabled"), true);
     assert.deepEqual(await h.call(() => window.__spy.calls.filter(c => c[0].includes("/api/")).length), 0, "no request at all");
@@ -323,17 +329,50 @@ function folderFiles(dir, as) {
   walk(dir, as + "/");
   return files;
 }
-const loadFolder = async (h, dir, name) => {
-  await h.call(async (list, n) => { const fs = list.map(x => { const f = new File([x.text], x.path.split("/").pop()); f.fullPath = x.path; return f; }); await loadFiles(fs, n); return true; }, folderFiles(dir, name), name);
+// Folders picked together under one parent (each [dir, path under the parent]), as one folder pick hands them over.
+const loadFolders = async (h, dirs, name) => {
+  await h.call(async (list, n) => { const fs = list.map(x => { const f = new File([x.text], x.path.split("/").pop()); f.fullPath = x.path; return f; }); await loadFiles(fs, n); return true; }, dirs.flatMap(([d, as]) => folderFiles(d, as)), name);
   await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading", "the folder read");
 };
+const loadFolder = (h, dir, name) => loadFolders(h, [[dir, name]], name);
+// The dossier's attribution as chapter I, II and V and the reliability row say it, for a batch the record lists.
+const attrOf = async (h, name) => {
+  await h.open("premium/" + name, "conclusion");
+  const one = Object.fromEntries(await listOf(h, "#sy-record"))["This dossier's attribution"], row = (await table(h)).find(r => r[1].startsWith(name + " · "));
+  await h.open("premium/" + name, "protocol");
+  const two = await listOf(h, "#dos-spec"), twoText = await h.text("#dos-spec");
+  await h.open("premium/" + name, "reliability");
+  const cal = await calRow(h), five = await listOf(h, "#dos-calib-dep"), fiveText = await h.text("#dos-calib-dep");
+  return { one, row, two, twoText, cal, five, fiveText };
+};
+// Ledger A's checks given to nothing on this page: chapter I keeps them as the ledger's, chapters II and V and the
+// reliability row say the dossier's attribution is not verified, and why.
+async function notThisDossier(h, name, out, why) {
+  const a = await attrOf(h, name);
+  assert.equal(a.one, "this dossier's attribution not verified · " + why, "chapter I");
+  assert.equal(a.row[1], name + " · same id as this dossier · attribution not verified");
+  assert.deepEqual(a.two, [["This dossier's attribution", "this dossier's attribution not verified · " + why],
+    ["Checks in the ledger", "Core's spec and ledger checks of the record's batch with this id (ledger " + out + ") are shown in chapter I only; they are not a spec source checked for this dossier."]], "chapter II");
+  assert.doesNotMatch(a.twoText, /spec matches|ledger matches|Spec text fingerprint/u);
+  assert.deepEqual([a.cal.cls, a.cal.state], ["dr-unattributed", "attribution not verified"], "the reliability row");
+  assert.equal(a.cal.what, "This dossier's attribution is not verified: the study record lists a batch with id " + name + ", and Core checked that batch in ledger " + out + "; " + why + ". The ledger's checks are shown in chapter I only; this dossier cannot be taken as calibrated.");
+  const v = Object.fromEntries(a.five);
+  assert.deepEqual([v["This dossier's attribution"], v["Link check (Core)"], v["Calibration quality verdict"], v["Research eligibility"]],
+    ["this dossier's attribution not verified · " + why, "not checked for this dossier (attribution not verified)", "not given by the contract", "unknown (Core does not decide it here)"], "chapter V");
+  assert.doesNotMatch(a.fiveText, /link checked · |Declared calibration batch/u);
+  return a;
+}
+const WHY_NONE = o => "this page knows no execution of this batch the helper started in ledger " + o + "; a folder of the same name or the same batch id proves nothing";
+const WHY_MISS = o => "this page knows an execution of this batch the helper started in ledger " + o + ", but its files of the batch do not all come from the one folder holding that progress";
+const WHY_FOLDERS = "this page holds the batch from 2 folders and cannot tell them apart";
+const PROVEN = o => new RegExp("^proven: the progress of execution [0-9a-f]{8}…, which the helper started in ledger " + o.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&") + ", is in the one folder all of this batch's files on this page come from$", "u");
 const ready = "!!(st.wb && st.wb.helper && st.wb.helper.hello)";
 const idle = h => h.until("!st.wb.busy", "the helper call to end", 300);
 // Codex's preflight for this spec planned as it is (workbench-e2e): Core's words, read as they are.
 const PRE = { plan: "warning", materials: "pass", modelPins: "pass", casePins: "pass", budget: "unknown", authorization: "pass", comparison: "unknown", qualification: "unknown" };
 const preRows = h => h.call(() => [...document.querySelectorAll("#ne-pre tbody tr")].map(tr => [tr.getAttribute("data-check"), tr.children[0].textContent, tr.children[1].textContent]));
 
-test("with the helper (joint): Plate IV shows Core's preflight as given and never as a permission; the record imported in chapter I is checked by Core with spec, ledger batch and calibration link apart; a new ledger root, a run and a new text each check again", { timeout: 600000 }, async t => {
+test("with the helper (joint): Plate IV shows Core's preflight as given and never as a permission; the record imported in chapter I is checked by Core with spec, ledger batch and calibration link apart; a new ledger root, a run and a new text each check again; the answer reaches the dossier only with the run's proof, never for another folder of the same batch id or two folders together", { timeout: 600000 }, async t => {
   await withHelper(t, "ok", async env => {
     const { url, origin, name, out, spec } = env;
     await withPage({ url: url + "#new?mode=import", origin }, async h => {
@@ -394,6 +433,10 @@ test("with the helper (joint): Plate IV shows Core's preflight as given and neve
       assert.equal(s.state, "ok");
       assert.equal(s.answer.recordSha256, sha256(record), "Core's fingerprint is the page's");
       assert.deepEqual(coreCols(await table(h)), [["spec matches", "cannot check", "none declared"]], "spec matches while this root holds no such batch: two separate checks");
+      // The run this page started wrote another root: Core's answer is that root's, never this dossier's.
+      assert.equal((await table(h))[0][1], name + " · same id as this dossier · attribution not verified");
+      assert.equal(Object.fromEntries(await listOf(h, "#sy-record"))["This dossier's attribution"], "this dossier's attribution not verified · " + WHY_NONE("runs/premium"));
+      assert.equal(await h.text("#dos-study .sy-ledger-of"), "Core's three columns are about the batches in ledger runs/premium, not the dossier this page loaded; whether they are the same batch is under \"This dossier's attribution\" above.");
       // The ledger the run wrote: the old answer goes, and Core is asked again for that root.
       await h.fill("#rr-out", out, "change");
       await settled(h);
@@ -405,13 +448,18 @@ test("with the helper (joint): Plate IV shows Core's preflight as given and neve
       assert.match(rows[0][6], /^scored \d+ of 1 · judge configuration /u, "the page's own count of this batch alone");
       assert.match(await h.text("#rr-state"), /^Core answered · .+ · checked again: the ledger root changed$/u);
       const facts = Object.fromEntries(await listOf(h, "#sy-record"));
-      assert.deepEqual([facts["Research question (as written)"], facts.Design, facts.evaluationId, facts["Research eligibility"], facts["This dossier's batch"]],
-        [QUESTION, "single batch", EVAL, "unknown (Core does not decide it here)", "batch 1 of 1 in the record · single"]);
+      assert.deepEqual([facts["Research question (as written)"], facts.Design, facts.evaluationId, facts["Research eligibility"], facts["In the record, by this batch id"]],
+        [QUESTION, "single batch", EVAL, "unknown (Core does not decide it here)", "batch 1 of 1 · single"]);
+      // The execution this page saw the helper start in that root, its progress in the one folder the dossier comes from.
+      assert.match(facts["This dossier's attribution"], PROVEN(out));
       assert.match(facts["Record fingerprint"], new RegExp("^" + sha256(record).slice(7, 19) + "… · the same in Core's answer$", "u"));
       assert.match(await h.text("#dos-study .dos-limits"), /None says a calibration is good or grants research eligibility.*gives no protocol key.*never in an evidence pack/u);
       // II: the spec check and the ledger batch check, each its own line; what the contract does not give, said so.
       await h.open("premium/" + name, "protocol");
-      assert.deepEqual(await listOf(h, "#dos-spec"), [
+      const two = await listOf(h, "#dos-spec");
+      assert.deepEqual(two[0][0], "This dossier's attribution");
+      assert.match(two[0][1], PROVEN(out));
+      assert.deepEqual(two.slice(1), [
         ["Spec text fingerprint (as declared)", compiled.sourceSha256.slice(7, 19) + "…"],
         ["Spec check (Core)", "spec matches · the compiled materials exist, and their batch id and research question match the record"],
         ["Compiled config fingerprint", "not given by the contract"],
@@ -447,11 +495,31 @@ test("with the helper (joint): Plate IV shows Core's preflight as given and neve
       assert.equal(v["Declared calibration batch (as written)"], made.calId + " · " + made.calSha.slice(7, 19) + "…");
       assert.match(v["Link check (Core)"], /^link checked · only that the link check passed/u);
       assert.deepEqual([v["Calibration quality verdict"], v["Coverage, item by item"], v["Research eligibility"]], ["not given by the contract", "not given by the contract", "unknown (Core does not decide it here)"]);
+      assert.match(v["This dossier's attribution"], PROVEN(out));
       assert.match(await h.text("#dos-calib-dep .dos-limits"), /complete offline ordinary calibration.*No conversation is replayed.*never derives a calibration dependency from a series/u);
-      // The calibration batch's own dossier: itself, and named by the record only as the declared calibration.
+      // With the proof, Core's other words reach this dossier as they are: a pin that is not the calibration's bytes
+      // is a problem, a question changed by one character is a spec that does not match.
+      await h.open("premium/" + name, "conclusion");
+      await paste(h, recordOf([{ batchId: name, sourceSha256: compiled.sourceSha256, calibration: { batchId: made.calId, batchSha256: sha256("not the batch file") } }]));
+      await h.open("premium/" + name, "reliability");
+      row = await calRow(h);
+      assert.deepEqual([row.cls, row.state], ["dr-issue", "problem"]);
+      assert.match(row.what, new RegExp("^The calibration batch " + made.calId + " the study record declares does not match", "u"));
+      await h.open("premium/" + name, "conclusion");
+      await paste(h, recordOf([{ batchId: name, sourceSha256: compiled.sourceSha256, calibration: null }], { question: QUESTION + "?" }));
+      await h.open("premium/" + name, "protocol");
+      const spec2 = Object.fromEntries(await listOf(h, "#dos-spec"));
+      assert.match(spec2["Spec check (Core)"], /^spec does not match · the compiled materials' batch id or research question differs/u);
+      assert.match(spec2["Ledger batch check (a separate check)"], /^cannot check · no ledger evidence/u);
+      await h.open("premium/" + name, "conclusion");
+      await paste(h, linked);
+      // The calibration batch's own dossier: itself, and named by the record only as the declared calibration. A run
+      // this page did not see start: its attribution is not verified either.
       await loadFolder(h, join(repo, out), name);
       await h.open("premium/" + made.calId, "conclusion");
-      assert.equal(Object.fromEntries(await listOf(h, "#sy-record"))["This dossier's batch"], "the record declares this batch as the calibration of batch 1");
+      const calFacts = Object.fromEntries(await listOf(h, "#sy-record"));
+      assert.equal(calFacts["In the record, by this batch id"], "the calibration declared for batch 1");
+      assert.equal(calFacts["This dossier's attribution"], "this dossier's attribution not verified · " + WHY_NONE(out));
       await h.open("premium/" + made.calId, "reliability");
       assert.equal((await calRow(h)).state, "this batch");
       assert.equal(await h.has("#dos-calib-dep"), false);
@@ -462,6 +530,39 @@ test("with the helper (joint): Plate IV shows Core's preflight as given and neve
       assert.match(await h.text("#rr-state"), /^Core 已答复 · /u);
       await h.open("premium/" + name, "reliability");
       assert.equal((await calRow(h)).what, "Core 核对了与校准批次 " + made.calId + " 的关联。这只是关联核验，不代表校准质量合格，也不代表科研资格成立。");
+      // R01 (GPT's final B8 review): ledger A stays checked and held; the page then loads another folder's batch of the
+      // same id (B, run from other materials into a twin root, picked under the same folder name), then A and B
+      // together. A's "verified" is never given to B, nor to the two read together; A alone gets it back.
+      const runs = (await calls(h, RR)).length;
+      await prepare(env, { run: false, twin: true });
+      await h.until(k => window.__spy.calls.filter(c => c[0] === "POST /api/research-record").length > k && st.rr.state === "ok", "the check after the twin's run", 300, [runs]);
+      const heldA = (await rr(h)).answer;
+      assert.deepEqual([heldA.batches[0].spec, heldA.batches[0].batch, heldA.batches[0].calibration], ["verified", "verified", "verified"], "ledger A, checked again after the twin's run");
+      await loadFolder(h, join(repo, out + "-twin"), name);
+      await h.open("premium/" + name, "conclusion");
+      assert.equal(Object.fromEntries(await listOf(h, "#sy-record"))["当前档案归属"], "当前档案归属未核验 · 本页知道助手在账本 " + out + " 为该批次启动的执行，但本页的该批次文件并非全部来自含其进度的那一个目录");
+      assert.equal((await table(h))[0][1], name + " · 与本档案同名 · 归属未核验");
+      await h.open("premium/" + name, "reliability");
+      assert.deepEqual([(await calRow(h)).cls, (await calRow(h)).state], ["dr-unattributed", "当前档案归属未核验"]);
+      assert.match((await calRow(h)).what, new RegExp("^当前档案归属未核验：研究记录列出同名批次 " + name + "，Core 核验的是账本 " + out + " 中的该批次", "u"));
+      assert.doesNotMatch(await h.text("#dos-calib-dep"), /关联已核验/u);
+      await h.lang("en");
+      const b = await notThisDossier(h, name, out, WHY_MISS(out));
+      assert.deepEqual(coreCols([b.row]), [["spec matches", "ledger matches", "link checked"]], "chapter I keeps ledger A's checks, as the ledger's");
+      assert.match(b.row[6], /^scored \d+ of 2 · /u, "the page's count is B's own folder (two repeats), never ledger A's");
+      assert.deepEqual((await rr(h)).answer, heldA, "ledger A's answer unchanged and still held");
+      // A and B picked together: two folders hold the batch, so neither is this dossier's proof.
+      await loadFolders(h, [[join(repo, out), "both/a"], [join(repo, out + "-twin"), "both/b"]], "both");
+      const both = await notThisDossier(h, name, out, WHY_FOLDERS);
+      assert.equal(both.row[6], "this page loaded the same batch id from 2 folders and cannot tell which is meant, so it counts nothing");
+      assert.deepEqual(coreCols([both.row]), [["spec matches", "ledger matches", "link checked"]]);
+      // A alone again: proven again, and the link is this dossier's once more.
+      await loadFolder(h, join(repo, out), name);
+      const again = await attrOf(h, name);
+      assert.match(again.one, PROVEN(out));
+      assert.equal(again.row[1], name + " · this dossier");
+      assert.deepEqual([again.cal.cls, again.cal.state], ["dr-verified", "link checked"]);
+      assert.deepEqual((await rr(h)).answer, heldA);
       // The page wrote nothing: its POSTs are the import, the plans, the config read, one start and the record checks.
       const writes = [...new Set(await posts(h))].sort();
       assert.deepEqual(writes, ["POST /api/check-spec", "POST /api/compile-spec", "POST /api/plan", "POST /api/read-config", "POST /api/research-record", "POST /api/run"], "read-config is the workbench reading the config, a read");
@@ -469,7 +570,7 @@ test("with the helper (joint): Plate IV shows Core's preflight as given and neve
   });
 });
 
-test("with the helper (joint, wrong attribution and drift): a pin that is not the calibration's bytes, a calibration of another scope, a changed question, a batch of the same id in another folder, a record that does not name the batch, material changed after the compile and Core's refusals", { timeout: 600000 }, async t => {
+test("with the helper (joint, wrong attribution and drift): ledger A's checks never given to a dossier the page cannot prove is A (A's folder without a receipt, another folder's batch of the same id, both folders together), a pin that is not the calibration's bytes, a calibration of another scope, a changed question, a batch of the same id in another folder, a record that does not name the batch, material changed after the compile and Core's refusals", { timeout: 600000 }, async t => {
   await withHelper(t, "attr", async env => {
     const { url, origin, name, out, profile } = env;
     const made = await prepare(env, { twin: true, cal: true, other: true });
@@ -481,13 +582,28 @@ test("with the helper (joint, wrong attribution and drift): a pin that is not th
       const mine = (calibration = { batchId: made.calId, batchSha256: made.calSha }) => ({ batchId: name, sourceSha256: made.c.sourceSha256, calibration });
       await paste(h, recordOf([mine()]));
       assert.deepEqual(coreCols(await table(h)), [["spec matches", "ledger matches", "link checked"]], "the baseline");
-      // A pin that is not the calibration batch's bytes.
+      // R01: the runs were started before this page opened, so it holds no receipt of them. The folder it loaded is
+      // ledger A's, by name and by batch id, and that proves nothing: Core's "verified" stays the ledger's (chapter I)
+      // and never becomes this dossier's.
+      await notThisDossier(h, name, out, WHY_NONE(out));
+      // Another folder's batch of the same id (B, other materials), picked under the same folder name, then A and B
+      // together: ledger A's answer is unchanged, and neither is given it.
+      const heldA = (await rr(h)).answer;
+      await loadFolder(h, join(repo, out + "-twin"), name);
+      const b = await notThisDossier(h, name, out, WHY_NONE(out));
+      assert.deepEqual(coreCols([b.row]), [["spec matches", "ledger matches", "link checked"]], "ledger A's checks, as the ledger's");
+      assert.match(b.row[6], /^scored \d+ of 2 · /u, "B's own count");
+      await loadFolders(h, [[join(repo, out), "both/a"], [join(repo, out + "-twin"), "both/b"]], "both");
+      await notThisDossier(h, name, out, WHY_FOLDERS);
+      assert.deepEqual((await rr(h)).answer, heldA, "ledger A's answer unchanged");
+      await loadFolder(h, join(repo, out), name);
+      await h.open("premium/" + name, "conclusion");
+      // A pin that is not the calibration batch's bytes: Core's word for the ledger, and still not this dossier's.
       await paste(h, recordOf([mine({ batchId: made.calId, batchSha256: sha256("not the batch file") })]));
       assert.deepEqual(coreCols(await table(h)), [["spec matches", "ledger matches", "link fails"]]);
       await h.open("premium/" + name, "reliability");
       let row = await calRow(h);
-      assert.deepEqual([row.cls, row.state], ["dr-issue", "problem"]);
-      assert.match(row.what, new RegExp("^The calibration batch " + made.calId + " the study record declares does not match", "u"));
+      assert.deepEqual([row.cls, row.state], ["dr-unattributed", "attribution not verified"]);
       // A pair: the second batch is a spec in Chinese only, so the same calibration is out of its scope; nothing of
       // the second batch is in this page's folder, so it is counted nowhere and added to nothing.
       await h.open("premium/" + name, "conclusion");
@@ -501,13 +617,11 @@ test("with the helper (joint, wrong attribution and drift): a pin that is not th
       await paste(h, recordOf([mine()], { question: QUESTION + "?" }));
       assert.deepEqual(coreCols(await table(h)), [["spec does not match", "cannot check", "cannot check"]]);
       await h.open("premium/" + name, "protocol");
-      const spec = Object.fromEntries(await listOf(h, "#dos-spec"));
-      assert.match(spec["Spec check (Core)"], /^spec does not match · the compiled materials' batch id or research question differs/u);
-      assert.match(spec["Ledger batch check (a separate check)"], /^cannot check · no ledger evidence/u);
+      assert.doesNotMatch(await h.text("#dos-spec"), /spec does not match|spec matches/u, "chapter II gives no word of Core's to an unproven dossier");
       // A record that does not name this batch: nothing about this batch is claimed anywhere.
       await h.open("premium/" + name, "conclusion");
       await paste(h, recordOf([{ batchId: made.otherId, sourceSha256: made.other.sourceSha256, calibration: null }]));
-      assert.equal(Object.fromEntries(await listOf(h, "#sy-record"))["This dossier's batch"], "the record does not list batch " + name);
+      assert.equal(Object.fromEntries(await listOf(h, "#sy-record"))["In the record, by this batch id"], "the record does not list batch " + name);
       await h.open("premium/" + name, "reliability");
       row = await calRow(h);
       assert.deepEqual([row.cls, row.state], ["dr-unset", "not established"]);

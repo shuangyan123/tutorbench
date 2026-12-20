@@ -10,8 +10,13 @@
 // the record only to show what it says and to hold Core's answer to it. It never infers a record, a calibration
 // dependency, a scoring protocol or an eligibility from batch ids, folders, times, a calibration series, prior
 // batches or fingerprints, and never adds, averages or sets side by side denominators or scores across batches.
+//
+// Core's answer is about the batches in the ledger at the root the page names (out), never about the dossier the page
+// loaded (R01, GPT's final B8 review). Chapter I shows the answer as the ledger's. Chapters II and V and the reliability
+// row give it to this dossier only when the page proves the two are one batch (syAttr); otherwise they say the
+// dossier's attribution is not verified. A batch id, a folder of the same name or a spec that matches is never proof.
 "use strict";
-/* global $, AbortController, DOS, M, TextDecoder, WB_TOKEN, catEntry, el, fmtInt, helperAsk, limitsList, openDossier, plate, render, st, t, wbSha, when */
+/* global $, AbortController, DOS, M, TextDecoder, WB_TOKEN, catEntry, el, fmtInt, helperAsk, limitsList, openDossier, plate, render, st, t, wbRunProof, wbSha, when */
 /* exported calibPlate, calibRow, preBlock, preOfAnswer, rrRevoke, rrWatch, specPlate, studyPlate */
 
 const SY = globalThis.ObservatoryStudy;
@@ -243,6 +248,7 @@ function rrImport(rr) {
 function syRecord(e, record, h) {
   const a = h ? h.answer : null, here = record.batches.findIndex(b => b.batchId === e.batchId);
   const asCal = record.batches.map((b, i) => (b.calibration && b.calibration.batchId === e.batchId ? i + 1 : null)).filter(Boolean);
+  const attr = h && (here >= 0 || asCal.length) ? syAttr(e, h) : null;
   const box = el("div", { class: "sy-record", id: "sy-record" });
   box.append(el("p", { class: "small faint sy-asread", text: t(h ? "syAsCore" : "syAsRead") }));
   box.append(syRows([
@@ -253,8 +259,9 @@ function syRecord(e, record, h) {
     [t("syQualification"), el("span", { class: "sy-w sy-w-unknown", text: t("syQualificationUnknown") })],
     [t("syThis"), here >= 0 ? t("syNamed", { i: here + 1, n: record.batches.length, p: syPlaceWord(record.design, here) })
       : asCal.length ? t("syNamedAsCal", { l: asCal.join(", ") }) : t("syNotNamed", { b: e.batchId || "—" })],
+    attr ? [t("syAttrK"), syAttrWord(attr, h)] : null,
   ]));
-  box.append(syBatches(e, record, a));
+  box.append(syBatches(e, record, a, h, attr));
   return box;
 }
 function syPlaceWord(design, at) {
@@ -263,7 +270,7 @@ function syPlaceWord(design, at) {
 }
 // The record's batches in its own order. Each row stands alone: its own Core words, and this page's own count of that
 // batch alone. No total, no average, no common axis: the contract gives no scoring-protocol key to group by.
-function syBatches(e, record, a) {
+function syBatches(e, record, a, h, attr) {
   const cols = ["syColNo", "syColBatch", "syColPlace", "syColSpec", "syColLedger", "syColCal", "syColDen"];
   const body = el("tbody", null, record.batches.map((b, i) => {
     const core = a ? a.batches[i] : null, id = "premium/" + b.batchId, mine = e.batchId === b.batchId, there = !mine && catEntry(id);
@@ -272,7 +279,7 @@ function syBatches(e, record, a) {
     const cal = b.calibration && b.calibration.batchId ? el("span", { class: "small faint" }, " · ", el("span", { class: "mono", text: b.calibration.batchId })) : null;
     return el("tr", { class: "sy-batch" + (mine ? " sy-here" : "") },
       el("td", { class: "num", text: String(i + 1) }),
-      el("th", { scope: "row" }, name, mine ? el("span", { class: "faint small", text: " · " + t("syHere") }) : null),
+      el("th", { scope: "row" }, name, mine ? el("span", { class: "faint small", text: " · " + t(attr && attr.ok ? "syHere" : "syHereSame") }) : null),
       el("td", { text: syPlaceWord(record.design, i) }),
       el("td", null, syWord("Spec", core && core.spec)),
       el("td", null, syWord("Batch", core && core.batch)),
@@ -280,6 +287,7 @@ function syBatches(e, record, a) {
       el("td", { class: "sy-den", text: syDenWord(b.batchId) }));
   }));
   return el("div", { class: "sy-batches" }, el("h3", { text: t("syBatches", { n: record.batches.length }) }),
+    h ? el("p", { class: "small faint sy-ledger-of", text: t("syLedgerOf", { o: h.out }) }) : null,
     el("div", { class: "scroll-x" }, el("table", { class: "aligned dr-table sy-table", id: "sy-table" },
       el("thead", null, el("tr", null, cols.map(k => el("th", { scope: "col", text: t(k) })))), body)));
 }
@@ -295,12 +303,42 @@ function syDenWord(batchId) {
   const all = DOS.premiumConclusion(runs.map(r => M.runView(r, version, d.latestCard, d.supersededBy)), M).all;
   return t("syDen", { s: fmtInt(all.scored), n: fmtInt(all.total), v: version || "—" });
 }
-// This dossier's batch in the held answer, or why there is none: { why: offline|none|notNamed, … } or { at, mine, core }.
+// The batch of this dossier's id in the held answer, or why there is none: { why: none|notNamed } or
+// { at, mine, core, h, attr }. Found by id, it is the record's batch in the ledger Core checked; attr says whether it
+// is also this dossier.
 function syThis(e) {
   const h = rrHeld();
   if (!h) return { why: "none" };
-  return SY.batchOf(h.record, h.answer, e.batchId) || { why: "notNamed" };
+  const x = SY.batchOf(h.record, h.answer, e.batchId);
+  return x ? { ...x, h, attr: syAttr(e, h) } : { why: "notNamed" };
 }
+// Whether the dossier the page loaded is the batch Core checked in the ledger at the held root (R01): { ok: true, inv }
+// or { ok: false, why: sample | folders | miss | none, n }.
+// The page reads the folders the person picks and never learns where one lies in the checkout, so a batch id, a folder
+// name or a spec that matches proves nothing. The one proof it has is B4's and N9's attribution of a run's folder: a
+// receipt of an execution the helper started (invocation id, out, batch id, app/11) whose out is the root Core checked,
+// and whose progress file is in the one folder every file of this batch on the page comes from (wbRunProof). Invocation
+// ids are random, so another folder of the same batch id does not pass, and a page holding the batch from two folders
+// does not either. No such receipt on this page (another page started the run, a command line did, the page was
+// reloaded): not verified.
+function syAttr(e, h) {
+  if (!st.source || st.source.kind === "sample") return { ok: false, why: "sample" };
+  const roots = st.files && st.files.batchRoots ? st.files.batchRoots.get(e.batchId) : null;
+  if (roots && roots.size > 1) return { ok: false, why: "folders", n: roots.size };
+  const w = st.wb, mine = w && w.receipts ? [...w.receipts.values()].filter(r => r.batchId === e.batchId && typeof r.out === "string" && r.out === h.out) : [];
+  if (!mine.length) return { ok: false, why: "none" };
+  const hit = mine.find(r => wbRunProof(r.out, r.batchId, r.id).ok);
+  return hit ? { ok: true, inv: hit.id } : { ok: false, why: "miss" };
+}
+// The attribution in words: proven, with the execution and the root, or "not verified" and why.
+function syAttrWord(attr, h) {
+  if (attr.ok) return el("span", { class: "sy-attr sy-attr-ok", text: t("syAttrOk", { x: attr.inv.slice(0, 8), o: h.out }) });
+  return el("span", { class: "sy-attr sy-attr-no" }, el("span", { class: "sy-w sy-w-unknown", text: t("syAttrNo") }),
+    el("span", { class: "small faint", text: " · " + syAttrWhy(attr, h) }));
+}
+const syAttrWhy = (attr, h) => t("syAttrWhy_" + attr.why, { n: attr.n || 0, o: h.out });
+// Chapters II and V when the dossier's attribution is not verified: no word of Core's is given to this dossier.
+const syAttrRows = (x, see) => [[t("syAttrK"), syAttrWord(x.attr, x.h)], [t("syAttrLedger"), el("span", { class: "small", text: t(see, { o: x.h.out }) })]];
 
 // ---------- chapter II: the spec the batch was compiled from ----------
 function specPlate(e) {
@@ -308,8 +346,11 @@ function specPlate(e) {
   const x = syThis(e);
   if (x.why) {
     sec.append(el("p", { class: "small sy-none", text: x.why === "none" ? t("syNoRecord") : t("syNotNamed", { b: e.batchId || "—" }) }));
+  } else if (!x.attr.ok) {
+    sec.append(syRows(syAttrRows(x, "syAttrSeeSpec")));
   } else {
     sec.append(syRows([
+      [t("syAttrK"), syAttrWord(x.attr, x.h)],
       [t("sySpecSource"), syHash(x.mine.sourceSha256)],
       [t("sySpecCheck"), el("span", null, syWord("Spec", x.core.spec), el("span", { class: "small faint", text: " · " + t("sySpecMeans_" + x.core.spec) }))],
       [t("sySpecConfig"), syNotGiven()],
@@ -322,8 +363,9 @@ function specPlate(e) {
 
 // ---------- chapter V: the student calibration link ----------
 // The calibration row of the reliability table: [state, what]. A calibration batch is itself; otherwise only Core's
-// answer to a held record moves the row from "not established", and "verified" is a link checked, never a calibration
-// passed. The same series or a prior batch is never a dependency.
+// answer to a held record moves the row from "not established", and only once the page proves this dossier is the
+// batch Core checked (syAttr): till then it is "attribution not verified", whatever Core said of the ledger's batch.
+// "verified" is a link checked, never a calibration passed. The same series or a prior batch is never a dependency.
 function calibRow(e) {
   const link = DOS.calibrationLink(e);
   if (link.state === "self") return ["self", t("drCalibSelf")];
@@ -331,6 +373,7 @@ function calibRow(e) {
   const join = xs => xs.filter(Boolean).join(st.lang === "zh" ? "" : " ");
   const x = syThis(e);
   if (x.why) return ["unset", join([t(x.why === "none" ? "drCalibNoRecord" : "drCalibNotNamed"), not])];
+  if (!x.attr.ok) return ["unattributed", join([t("drCalibAttr", { b: e.batchId, o: x.h.out, r: syAttrWhy(x.attr, x.h) }), not])];
   const c = x.core.calibration, cal = x.mine.calibration ? x.mine.calibration.batchId : null;
   if (c === "unlinked") return ["unset", join([t("drCalibUnlinked"), not])];
   if (c === "verified") return ["verified", join([t("drCalibLinked", { c: cal }), not])];
@@ -341,9 +384,17 @@ function calibPlate(e) {
   const sec = plate("calib-dep", t("syCalTitle"), t("syCalAbout"));
   const x = syThis(e);
   if (x.why) sec.append(el("p", { class: "small sy-none", text: x.why === "none" ? t("syNoRecord") : t("syNotNamed", { b: e.batchId || "—" }) }));
-  else {
+  else if (!x.attr.ok) {
+    sec.append(syRows([...syAttrRows(x, "syAttrSeeCal"),
+      [t("syCalLink"), el("span", { class: "sy-w sy-w-unknown", text: t("syCalNotHere") })],
+      [t("syCalQuality"), syNotGiven()],
+      [t("syCalCoverage"), syNotGiven()],
+      [t("syQualification"), el("span", { class: "sy-w sy-w-unknown", text: t("syQualificationUnknown") })],
+    ]));
+  } else {
     const c = x.core.calibration, cal = x.mine.calibration, there = cal && catEntry("premium/" + cal.batchId);
     sec.append(syRows([
+      [t("syAttrK"), syAttrWord(x.attr, x.h)],
       [t("syCalDecl"), cal ? el("span", null, there ? el("button", { type: "button", class: "link-btn mono", onclick: () => openDossier("premium/" + cal.batchId, "conclusion") }, cal.batchId)
         : el("span", { class: "mono", text: cal.batchId }), el("span", { class: "faint", text: " · " }), syHash(cal.batchSha256)) : t("syCalNone")],
       [t("syCalLink"), el("span", null, syWord("Cal", c), el("span", { class: "small faint", text: " · " + t("syCalMeans_" + c) }))],
