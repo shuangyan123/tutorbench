@@ -26,7 +26,7 @@ test("record contract binds B5 example, distinct ordered arms and explicit calib
       { calibration: { calibrationSeries: "same" } }, { invocationId: "legacy" }]
       .map(change => ({ batches: [{ ...link, ...change }] })),
   ]) assert.throws(() => readResearchRecord(JSON.stringify({ ...record, ...bad })));
-  assert.throws(() => readResearchRecord(source.replace("{", '{"question":"duplicate",')));
+  assert.throws(() => readResearchRecord('{"question":"duplicate",' + source.slice(1)));
 });
 
 test("no plan cannot yield authorization or positive evidence", () => {
