@@ -6,7 +6,11 @@
 // - The status is the contract's alone: the synthetic sample's pair reads as unknown conditions (its tutor reasoning mode
 //   was never recorded, and the page says so without filling anything in); the demonstration as single variable; the
 //   five statuses and an unreadable answer each show as the contract gives them, a null difference never as zero.
-// - The sides keep every run: failed and unscored runs, repeats, whatever the overview's filters say.
+// - The sides are the contract's (M.controlSides): every run once, one batch to a side, a run it cannot place on its own
+//   and labelled so (unassigned, or several possible homes), a run it proves joined to its one home; whatever the
+//   overview's filters say.
+// - The runner's own synthetic records (native-controls.mjs): zero, single, multiple and unknown by batch id; where the
+//   runs came from (recorded replay, unknown, older records); what ran apart from what was requested.
 // - Results: the whole and the common scored denominators side by side, as the contract counts them; the unmatched
 //   cases by the contract's status, each run a click from the drawer.
 // - Two lanes: each side's run in a case picked on its own (never paired by position or repeat), lined up by message
@@ -18,7 +22,7 @@
 //   messages kept to a reading measure on the widest screens.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global applyHash, catalogueNow, cmpSideList, document, Event, M, CX, PREMIUM_SAMPLE, getComputedStyle, load, loadSampleScripts, location, render, st, window, setTimeout */
+/* global applyHash, catalogueNow, cmpSideList, document, Event, M, CX, PREMIUM_SAMPLE, getComputedStyle, load, loadSampleScripts, location, render, st, structuredClone, window, setTimeout */
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,6 +31,7 @@ import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
 import { writeDemo } from "./demo-page.mjs";
+import { NATIVE_BATCH, NATIVE_EXPECT, nativeControls } from "./native-controls.mjs";
 import { createWorkbench } from "./workbench-server.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -99,6 +104,11 @@ async function withPage({ width = 1920, height = 1080, lang = "en", url = PAGE, 
           status: q(".cmp-core") && q(".cmp-core").getAttribute("data-status"), title: q(".core-title") && q(".core-title").textContent,
           why: q(".core-why") && q(".core-why").textContent, changes: dims("change"), unknown: dims("unknown"), conflicts: dims("conflict"),
           caveat: q(".cmp-caveat") && q(".cmp-caveat").textContent, elig: q(".cmp-elig") && q(".cmp-elig").textContent,
+          exec: all(".cmp-side dd.cmp-exec").map(n => [n.getAttribute("data-exec"), n.textContent]),
+          groups: all(".cmp-side dd.cmp-group").map(n => [n.getAttribute("data-group"), n.textContent]),
+          replay: q(".cmp-replay") && q(".cmp-replay").textContent,
+          parts: Object.fromEntries(all(".cmp-settings .drow[data-part]").map(r => [r.getAttribute("data-part"), [...r.children].slice(1).map(c => c.textContent).concat(r.className.replace("drow", "").trim())])),
+          options: all("#cmp-a option").map(o => o.textContent),
           read: q(".cmp-read") && [q(".cmp-read").className, q(".cmp-read").textContent],
           marks: all(".cmp-settings .drow:not(.head)").map(r => [r.className.replace("drow", "").trim(), r.lastChild.textContent]),
           delta: q(".cmp-delta") && [q(".cmp-delta").className, q(".cmp-delta").textContent, q(".cmp-delta").getAttribute("data-null")],
@@ -144,7 +154,10 @@ test("the sample's pair: conditions first, the contract says unknown conditions,
       assert.equal(s.title, LABEL.unknown[lang]);
       assert.deepEqual([s.changes, s.unknown, s.conflicts], [r.changes, r.unknown, r.conflicts]);
       assert.ok(s.unknown.includes("tutorInference"));
-      assert.match(s.caveat, lang === "en" ? /^Tutor reasoning mode not recorded: .*No default is filled in/u : /^导师推理模式未记录：.*不补默认值/u);
+      assert.match(s.caveat, lang === "en" ? /^Tutor reasoning mode cannot be proven: .*No default is filled in/u : /^导师推理模式无法证明：.*不补默认值/u);
+      // The sample's records predate record.comparison: their execution source says so, and no replay is claimed.
+      assert.deepEqual(s.exec, [["unrecorded", lang === "en" ? "Not recorded (older records)" : "未记录（旧记录）"], ["unrecorded", lang === "en" ? "Not recorded (older records)" : "未记录（旧记录）"]]);
+      assert.equal(s.replay, null);
       // The settings table marks what the contract says, never the page's own comparison.
       const marks = Object.fromEntries(s.marks);
       assert.ok(s.marks.some(([c, w]) => c === "is-change" && w === (lang === "en" ? "confirmed change" : "已确认差异")));
@@ -322,38 +335,180 @@ test("an answer whose numbers do not hold together is unreadable, and none of it
   }
 });
 
-test("sides keep every run: failed and unscored runs with their setup, whatever the overview's filters", async () => {
-  await withPage({}, async h => {
-    await h.sample();
-    await h.compare();
-    const ka = await h.key("tutor", "Dune (synthetic)", "synthetic-pilot-02,synthetic-smoke-04"), kb = await h.key("tutor", "Dune (synthetic)", "synthetic-student-07");
-    assert.ok(ka && kb);
-    await h.pick("a", ka);
-    await h.pick("b", kb);
-    const s = await h.shown(), r = await h.result();
-    assert.equal(r.a.total, 18);
-    assert.equal(r.a.error + r.a.studentInvalid, 3);
-    assert.deepEqual(den(s, "Error"), want4(r, "error"));
-    assert.deepEqual(den(s, "Invalid student"), want4(r, "studentInvalid"));
-    assert.deepEqual(den(s, "No scoring"), [String(r.a.missingScoring), String(r.b.missingScoring), "—", "—"]);
-    assert.match(await h.eval("document.querySelector('.cmp-side.a').textContent"), /Holds 3 runs with no judge configuration/u);
-    assert.match(await h.eval("document.querySelector('#cmp-a').selectedOptions[0].textContent"), /18 runs/u);
-    // The overview's filters narrow nothing here.
-    await h.call(() => { st.f.lang = "en"; st.f.batch = "synthetic-pilot-02"; st.f.cards = "latest"; render(); return true; });
-    await sleep(100);
-    assert.deepEqual((await h.result()).a.total, 18);
-    assert.deepEqual(den(await h.shown(), "Runs"), want4(r, "total"));
-    // The restart's superseded runs are left to their successors and counted on the side.
-    const restart = await h.call(() => cmpSideList().find(g => g.batches.includes("synthetic-restart-06")).key);
-    await h.pick("a", restart);
-    assert.match(await h.eval("document.querySelector('.cmp-side.a').textContent"), /1 run a restart took over is not counted; its successor is/u);
-    // The contract is never handed the run its successor replaced: no side the picker offers holds it.
-    assert.equal(await h.call(() => cmpSideList().flatMap(g => g.views).filter(v => v.state === "superseded").length), 0);
-    assert.equal(await h.call(() => cmpSideList().some(g => g.views.some(v => !!st.dataset.supersededBy[v.record.runId]))), false);
-    const rr = await h.result();
-    assert.equal(rr.a.superseded, 0);
-    assert.ok(!rr.conflicts.includes("population") || rr.b.superseded + rr.b.otherVersion > 0);
-  });
+test("sides keep every run: the contract's grouping, a run it cannot place on its own and labelled so, whatever the overview's filters", async () => {
+  for (const lang of ["en", "zh"]) {
+    await withPage({ lang }, async h => {
+      await h.sample();
+      await h.compare();
+      // Every evaluation run is in exactly one side the picker offers, one batch to a side.
+      const census = await h.call(() => {
+        const list = cmpSideList(), ids = list.flatMap(g => g.views.map(v => v.record.runId));
+        const pool = st.dataset.runs.map(r => M.runView(r, st.f.version, st.dataset.latestCard, st.dataset.supersededBy)).filter(v => !M.NOT_EVALUATION.includes(v.state));
+        return { sides: list.length, options: document.querySelectorAll("#cmp-a option").length, ids: ids.length, unique: new Set(ids).size, pool: pool.length,
+          same: JSON.stringify([...ids].sort()) === JSON.stringify(pool.map(v => v.record.runId).sort()), oneBatch: list.every(g => g.batches.length === 1),
+          alone: list.filter(g => CX.grouping(g) === "unassigned").length };
+      });
+      assert.equal(census.options, census.sides);
+      assert.equal(census.ids, census.pool);
+      assert.equal(census.unique, census.ids);
+      assert.ok(census.same && census.oneBatch);
+      assert.equal(census.alone, 3, "Dune's two errors and its invalid student stand alone");
+      // A run the contract cannot place: its own side, its run id, "Unassigned", and its error counted as it is.
+      const lone = await h.call(() => cmpSideList().find(g => CX.grouping(g) === "unassigned" && g.views[0].state === "error").key);
+      const kb = await h.key("tutor", "Dune (synthetic)", "synthetic-student-07");
+      await h.pick("a", lone);
+      await h.pick("b", kb);
+      const s = await h.shown(), r = await h.result();
+      assert.equal(r.a.total, 1);
+      assert.equal(r.a.error, 1);
+      assert.deepEqual(den(s, lang === "en" ? "Error" : "出错"), want4(r, "error"));
+      assert.deepEqual(den(s, lang === "en" ? "No scoring" : "没有评分对象"), [String(r.a.missingScoring), String(r.b.missingScoring), "—", "—"]);
+      assert.deepEqual(s.groups[0], ["unassigned", lang === "en" ? "Unassigned" : "归属未确认"]);
+      assert.deepEqual(s.groups[1], ["setup", lang === "en" ? "One setup (judge configuration recorded)" : "同一套配置（均有评审配置）"]);
+      const card = await h.eval("document.querySelector('.cmp-side.a').textContent"), runId = await h.call(k => cmpSideList().find(g => g.key === k).views[0].record.runId, lone);
+      assert.ok(card.includes(runId), "the lone run's id is on its card");
+      assert.match(card, lang === "en" ? /the contract cannot prove which setup it belongs to, so it stands alone/u : /契约无法证明它属于哪套配置，所以单独保留/u);
+      const option = await h.eval("document.querySelector('#cmp-a').selectedOptions[0].textContent");
+      assert.ok(option.startsWith("synthetic-smoke-04 · Dune (synthetic) · "), option);
+      assert.match(option, lang === "en" ? / · 1 run · .* · run run-[0-9a-f]{12} · Unassigned$/u : / · 1 段 · .* · 运行 run-[0-9a-f]{12} · 归属未确认$/u);
+      // The page never parses a side's key: an option names its batch, tutor, provider and model.
+      assert.ok(s.options.every(o => /^synthetic-[a-z0-9-]+ · .+ · .+ \/ .+ · /u.test(o)), s.options.join("\n"));
+      if (lang === "zh") return;
+      // Read as a runs folder, the default pair is two setups, never a run the contract kept on its own.
+      await h.call(() => { st.cmpA = st.cmpB = null; return true; });
+      await h.asFolder();
+      await h.compare();
+      assert.deepEqual(await h.call(() => [st.cmpA, st.cmpB].map(k => CX.grouping(cmpSideList().find(g => g.key === k)))), ["setup", "setup"]);
+      // The overview's filters narrow nothing here.
+      const dune = await h.call(() => cmpSideList().filter(g => g.batches[0] === "synthetic-pilot-02" && g.setup.tutor === "Dune (synthetic)").sort((x, y) => y.views.length - x.views.length)[0].key);
+      await h.pick("a", dune);
+      const r2 = await h.result();
+      assert.equal(r2.a.total, 12);
+      await h.call(() => { st.f.lang = "en"; st.f.batch = "synthetic-pilot-02"; st.f.cards = "latest"; render(); return true; });
+      await sleep(100);
+      assert.deepEqual((await h.result()).a.total, 12);
+      assert.deepEqual(den(await h.shown(), "Runs"), want4(r2, "total"));
+      // The restart's superseded runs are left to their successors and counted on the side.
+      const restart = await h.call(() => cmpSideList().find(g => g.batches.includes("synthetic-restart-06")).key);
+      await h.pick("a", restart);
+      assert.match(await h.eval("document.querySelector('.cmp-side.a').textContent"), /1 run a restart took over is not counted; its successor is/u);
+      // The contract is never handed the run its successor replaced: no side the picker offers holds it.
+      assert.equal(await h.call(() => cmpSideList().flatMap(g => g.views).filter(v => v.state === "superseded").length), 0);
+      assert.equal(await h.call(() => cmpSideList().some(g => g.views.some(v => !!st.dataset.supersededBy[v.record.runId]))), false);
+      const rr = await h.result();
+      assert.equal(rr.a.superseded, 0);
+      assert.ok(!rr.conflicts.includes("population") || rr.b.superseded + rr.b.otherVersion > 0);
+    });
+  }
+});
+
+// Joint check with the runner's own records (B7-A R01/R03, native-controls.mjs): five control batches the runner made
+// offline from the repository's synthetic example, loaded as a runs folder. Each pair is picked by its batch id.
+test("the runner's own records: each status by batch, where the runs came from, what ran apart from what was requested", async () => {
+  const data = await nativeControls();
+  for (const lang of ["en", "zh"]) {
+    await withPage({ lang }, async h => {
+      await h.call(d => { load({ records: d.records, batches: d.batches, reports: [] }, { kind: "folder", name: "runs", folders: 1 }); return true; }, data);
+      await h.until(() => !!st.dataset, "the runner's records");
+      await h.compare();
+      const keyOf = id => h.call(b => { const g = cmpSideList().find(x => x.batches[0] === b); return g ? g.key : null; }, NATIVE_BATCH(id));
+      const ka = await keyOf("a");
+      const REPLAY = lang === "en" ? "Recorded replay (no model inference)" : "离线回放（录制轨道，未执行模型推理）";
+      const UNKNOWN = lang === "en" ? "Actual mode unknown" : "实际模式未知";
+      const inferred = what => (lang === "en" ? "Actual: " + what.en + " · Requested: not recorded" : "实际：" + what.zh + " · 请求：未记录");
+      const RAN = { en: "recorded replay", zh: "离线回放" }, NOT_KNOWN = { en: "unknown", zh: "未知" };
+      for (const [id, want] of Object.entries(NATIVE_EXPECT)) {
+        await h.pick("a", ka);
+        await h.pick("b", await keyOf(id));
+        const s = await h.shown(), r = await h.result();
+        assert.equal(r.status, want.status, id);
+        assert.equal(s.status, want.status, id);
+        assert.equal(s.title, LABEL[want.status][lang]);
+        assert.deepEqual([s.changes, s.unknown, s.conflicts], [r.changes, r.unknown, r.conflicts]);
+        assert.deepEqual(s.groups.map(g => g[0]), ["setup", "setup"]);
+        assert.equal(den(s, lang === "en" ? "Runs" : "对话")[0], "2");
+        // Where the runs came from, as each record says.
+        assert.deepEqual(s.exec[0], ["offline_replay", REPLAY]);
+        assert.deepEqual(s.exec[1], id === "e" ? ["unknown", UNKNOWN] : ["offline_replay", REPLAY]);
+        // The reasoning modes: what ran, apart from what was requested; never a requested setting shown as what ran.
+        assert.equal(s.parts.tutorInference[0], inferred(RAN));
+        assert.equal(s.parts.studentInference[0], inferred(RAN));
+        assert.equal(s.parts.tutorInference[1], inferred(id === "e" ? NOT_KNOWN : RAN));
+        assert.ok(!/disabled|none|关闭/u.test(s.parts.tutorInference.join(" ")), "a replay is not reasoning turned off");
+        // A replay is said to be one, on the side(s) it is.
+        assert.match(s.replay, lang === "en" ? (id === "e" ? /^Recorded replay: A's conversations/u : /^Recorded replay: both sides' conversations/u)
+          : (id === "e" ? /^离线回放：A 侧的对话/u : /^离线回放：两侧的对话/u));
+        assert.match(s.replay, lang === "en" ? /cannot be read as a real model's effect/u : /不能解释为真实模型的效果/u);
+        if (id === "e") {
+          assert.deepEqual(s.unknown, ["replayTrack", "studentInference", "tutorInference"]);
+          assert.match(s.parts.execution.at(-1), /is-unknown/u, "the execution row carries the contract's replayTrack unknown");
+          assert.equal(s.delta[2], "unknown");
+          assert.ok(s.caveat);
+        } else {
+          assert.equal(s.parts.execution.at(-1), "", "the contract marks nothing about where these ran");
+          assert.match(s.delta[0], /tdelta/u);
+          assert.match(s.delta[1], /^±0/u, "the same recorded track, the same result");
+        }
+        if (id === "c") assert.match(s.read[1], lang === "en" ? /Tutor strategy \(system prompt as sent\)/u : /导师策略（实际系统提示）/u);
+        assert.ok(s.options.some(o => o.startsWith(NATIVE_BATCH(id) + " · ") && o.includes(" · mock-host / tiles-v1")), s.options.join("\n"));
+      }
+      // Swapped: the replay note follows the side.
+      await h.pick("a", await keyOf("e"));
+      await h.pick("b", ka);
+      assert.match((await h.shown()).replay, lang === "en" ? /^Recorded replay: B's conversations/u : /^离线回放：B 侧的对话/u);
+      // Old records beside the runner's: the contract's "execution" unknown, marked on the execution row.
+      await h.call(() => loadSampleScripts().then(() => true));
+      await h.call(d => { const s = PREMIUM_SAMPLE; load({ records: [...s.records, ...d.records], batches: [...s.batches, ...d.batches], reports: [] }, { kind: "folder", name: "runs", folders: 1 }); return true; }, data);
+      await h.compare();
+      await h.pick("a", await keyOf("a"));
+      await h.pick("b", await h.key("tutor", "Atlas · coach (synthetic)", "synthetic-prompt-08"));
+      const m = await h.shown();
+      assert.ok(m.unknown.includes("execution"));
+      assert.match(m.parts.execution.at(-1), /is-unknown/u);
+      assert.deepEqual(m.exec.map(x => x[0]), ["offline_replay", "unrecorded"]);
+      assert.notEqual(m.status, "single");
+      assert.ok(m.delta[1].startsWith("—"));
+      assert.deepEqual(noCompareCall(await h.calls()), []);
+    });
+  }
+});
+
+// The contract's grouping on the runner's records, made to need it: a run with no scoring joins the one setup proven its
+// home, and stands alone when two setups could be its home.
+test("the runner's own records: a run assigned to its one proven home, and one with several possible homes kept apart", async () => {
+  const data = await nativeControls();
+  const base = data.records.filter(r => r.batchId === NATIVE_BATCH("a")), rest = data.records.filter(r => r.batchId !== NATIVE_BATCH("a"));
+  const clone = (r, runId, edit) => { const x = structuredClone(r); x.runId = runId; edit(x); return x; };
+  const failure = clone(base[0], "run-native-failure", x => { x.status = "error"; x.scorings = []; });
+  const twin = clone(base[0], "run-native-twin", x => { x.scorings.at(-1).judgeConfig.version = "synthetic-panel-v9"; });
+  for (const lang of ["en", "zh"]) {
+    await withPage({ lang }, async h => {
+      const open = async records => {
+        await h.call(() => { st.cmpA = st.cmpB = null; return true; });
+        await h.call(d => { load({ records: d.records, batches: d.batches, reports: [] }, { kind: "folder", name: "runs", folders: 1 }); return true; }, { records, batches: data.batches });
+        await h.compare();
+      };
+      await open([...base, failure, ...rest]);
+      const home = await h.call(() => cmpSideList().find(g => g.batches[0] === "control-a").key);
+      await h.pick("a", home);
+      await h.pick("b", await h.call(() => cmpSideList().find(g => g.batches[0] === "control-b").key));
+      const s = await h.shown(), r = await h.result();
+      assert.deepEqual(s.groups[0], ["assigned", lang === "en" ? "Assigned to setup" : "已确认归组"]);
+      assert.equal(r.a.total, 3);
+      assert.equal(r.a.missingScoring, 1);
+      assert.match(await h.eval("document.querySelector('.cmp-side.a').textContent"), lang === "en" ? /Holds 1 run with no scoring that the contract proved belongs here/u : /含 1 段没有评分对象的对话。契约核实/u);
+      await open([...base, twin, failure, ...rest]);
+      // The default pair is two setups, never the run kept apart (it sorts last among its tutor's sides).
+      assert.deepEqual(await h.call(() => [st.cmpA, st.cmpB].map(k => CX.grouping(cmpSideList().find(g => g.key === k)))), ["setup", "setup"]);
+      const apart = await h.call(() => cmpSideList().find(g => CX.grouping(g) === "ambiguous").key);
+      await h.pick("a", apart);
+      const t = await h.shown();
+      assert.deepEqual(t.groups[0], ["ambiguous", lang === "en" ? "Multiple possible setups" : "多个可能配置"]);
+      assert.match(await h.eval("document.querySelector('#cmp-a').selectedOptions[0].textContent"), lang === "en" ? / · 1 run · .* · run run-native-failu · Multiple possible setups$/u : / · 1 段 · .* · 运行 run-native-failu · 多个可能配置$/u);
+      assert.match(await h.eval("document.querySelector('.cmp-side.a').textContent"), lang === "en" ? /2 setups could be its home; the contract does not guess/u : /有 2 套配置都可能是它的归属；契约不猜/u);
+      assert.deepEqual((await h.result()).a.total, 1);
+    });
+  }
 });
 
 test("unmatched cases by the contract's status, each run a click from the drawer", async () => {

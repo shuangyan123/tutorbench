@@ -39,6 +39,8 @@ const signed = d => (d > 0 ? "+" : d < 0 ? "−" : "±") + Math.abs(Math.round(d
 const dimName = id => tOr("cmpDim_" + id, tOr("part_" + id, id));
 const dayOf = iso => { try { return new Date(iso).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric" }); } catch { return String(iso).slice(0, 10); } };
 const daySpan = g => dayOf(g.firstAt) + (g.firstAt.slice(0, 10) !== g.lastAt.slice(0, 10) ? "–" + dayOf(g.lastAt) : "");
+// A run id short enough for a list: "run-" and its first 12 characters after it.
+const cmpRunId = id => String(id).replace(/^(run-)?(.{12}).*$/u, "$1$2");
 const cmpIsDemo = () => !!st.source && st.source.demo === "compare";
 const cellLabel = cell => { const [id, lang] = cell.split("/"); return id.replace(/@.*/, "") + " · " + langShort(lang); };
 // With the card's version, where cells of several versions can stand in one list.
@@ -54,7 +56,8 @@ function cmpViews() {
 }
 
 // The sides to pick from: every evaluation run (calibration runs are compared in app/07; a run a restart took over is
-// counted by its successor), in the contract's setups (compare.js).
+// counted by its successor), in the contract's own sides (M.controlSides, B7-A R01): one batch each, a run with no
+// scoring joined to a setup only where the contract proves its one home, and kept on its own otherwise.
 const cmpSideList = () => CX.sides(cmpViews().filter(v => !M.NOT_EVALUATION.includes(v.state)));
 
 // The demonstration: its script is added once, on request, then opened as its own synthetic data on this plate.
@@ -111,18 +114,26 @@ function renderCompare() {
   if (!keys.includes(st.cmpA) || !keys.includes(st.cmpB)) {
     // Default: the demonstration's pair, or the sample's; else the tutor with the most setups, its previous setup
     // against its newest; else the first two.
-    const one = (id, tutor) => list.find(g => g.batches.length === 1 && g.batches[0] === id && (!tutor || g.setup.tutor === tutor));
+    // A run the contract kept on its own is never the default side.
+    const solid = list.filter(g => !["unassigned", "ambiguous"].includes(CX.grouping(g)));
+    const one = (id, tutor) => solid.find(g => g.batches.length === 1 && g.batches[0] === id && (!tutor || g.setup.tutor === tutor));
     const pair = cmpIsDemo() ? CMP_DEMO_PAIR : st.source.kind === "sample" ? CMP_SAMPLE_PAIR : null;
     const a = pair && one(pair.a, pair.tutor), b = pair && one(pair.b, pair.tutor);
     if (a && b) [st.cmpA, st.cmpB] = [a.key, b.key];
     else {
-      const byTutor = M.groupBy(list, g => g.setup.tutor);
+      const byTutor = M.groupBy(solid.length > 1 ? solid : list, g => g.setup.tutor);
       const most = [...byTutor.values()].sort((x, y) => y.length - x.length)[0];
       [st.cmpA, st.cmpB] = most.length > 1 ? [most[most.length - 2].key, most[most.length - 1].key] : [keys[0], keys[1]];
     }
   }
-  const option = g => [g.key, t("setupOption", { t: g.setup.tutor, m: g.setup.tutorModel + (g.setup.tutorPrompt ? " · " + promptName(g.setup.tutorPrompt) : ""), s: g.setup.studentModel || "—", n: g.views.length,
-    d: daySpan(g) }) + (g.setup.judgeConfig === null ? " · " + t("cmpNoJudgeShort") : "")];
+  // Each choice names its batch, tutor, provider and model (and prompt), student, runs and dates; a run the contract kept
+  // apart also names its run and why it stands alone.
+  const option = g => {
+    const tu = g.views[0].record.tutor || {}, how = CX.grouping(g);
+    return [g.key, t(g.views.length === 1 ? "cmpOptionOne" : "cmpOption", { b: g.batches.join(", "), t: g.setup.tutor, p: tu.provider || "—", m: g.setup.tutorModel + (g.setup.tutorPrompt ? " · " + promptName(g.setup.tutorPrompt) : ""),
+      s: g.setup.studentModel || "—", n: g.views.length, d: daySpan(g) }) +
+      (how === "unassigned" || how === "ambiguous" ? t("cmpOptionRun", { r: cmpRunId(g.views[0].record.runId), g: t("cmpGroup_" + how) }) : "")];
+  };
   const rerender = () => { clear(box); renderCompare(); relayout(); };
   const A = list.find(g => g.key === st.cmpA), B = list.find(g => g.key === st.cmpB);
 
@@ -138,7 +149,7 @@ function renderCompare() {
   box.append(cmpSides(A, B, chk.ok ? res : null, replaced), cmpSettings(A, B, chk.ok ? res : null));
 
   // II. The comparison's status, as the contract gives it: confirmed changes, unknown and conflicting conditions.
-  box.append(cmpStep("II", t("cmpStepStatus")), cmpStatus(res, chk, read));
+  box.append(cmpStep("II", t("cmpStepStatus")), cmpStatus(res, chk, read, A, B));
   // Nothing more is shown from an answer the page could not read.
   if (!chk.ok) return;
 
@@ -155,16 +166,21 @@ function renderCompare() {
 function cmpSides(A, B, res, replaced) {
   const card = (g, s, sum) => {
     const ids = [...new Set(g.views.map(v => v.record.tutor && v.record.tutor.id).filter(Boolean))].sort();
-    const n = CX.replacedOn(g.views, replaced);
+    const n = CX.replacedOn(g.views, replaced), how = CX.grouping(g), tu = g.views[0].record.tutor || {}, ex = CX.execution(g.views);
+    const lone = how === "unassigned" || how === "ambiguous";
     const notes = [];
-    if (g.attached) notes.push(t(g.attached === 1 ? "cmpSideAttachedOne" : "cmpSideAttached", { n: g.attached }));
-    if (g.setup.judgeConfig === null) notes.push(t(g.ambiguous ? "cmpSideAmbiguous" : "cmpSideNoJudge", { n: g.ambiguous }));
+    if (how === "assigned") notes.push(t(g.attached === 1 ? "cmpGroupWhy_assignedOne" : "cmpGroupWhy_assigned", { n: g.attached }));
+    if (lone) notes.push(t("cmpGroupWhy_" + how, { n: g.ambiguous }));
     if (n) notes.push(t(n === 1 ? "cmpSideReplacedOne" : "cmpSideReplaced", { n }));
     return el("div", { class: "cmp-side " + s.toLowerCase() },
       el("div", { class: "cmp-side-head" }, el("span", { class: "mk-label " + s.toLowerCase(), text: s }), el("strong", { text: g.setup.tutor })),
       el("dl", { class: "kv cmp-kv" },
         el("dt", { text: g.batches.length > 1 ? t("cmpSideBatches", { n: g.batches.length }) : t("cmpSideBatch") }), el("dd", { class: "mono", text: g.batches.join(", ") }),
         el("dt", { text: t("cmpSideTutorId") }), el("dd", { class: "mono", text: ids.join(", ") || "—" }),
+        el("dt", { text: t("cmpSideProvider") }), el("dd", { class: "mono", text: (tu.provider || "—") + " / " + g.setup.tutorModel }),
+        lone ? [el("dt", { text: t("cmpSideRunId") }), el("dd", { class: "mono", text: g.views[0].record.runId })] : null,
+        el("dt", { text: t("cmpGroup") }), el("dd", { class: "cmp-group", "data-group": how, text: t("cmpGroup_" + how) }),
+        el("dt", { text: t("cmpExec") }), el("dd", { class: "cmp-exec", "data-exec": ex.actual.join(" "), text: listJoin(ex.actual.map(x => t("cmpExec_" + x))) }),
         el("dt", { text: t("cmpSideRuns") }), el("dd", { text: t("cmpSideRunsV", { n: sum.total, s: sum.scored }) }),
         el("dt", { text: t("cmpSideWhen") }), el("dd", { text: daySpan(g) }),
         el("dt", { text: t("cmpSideElig") }), el("dd", { text: sum.evidence ? listJoin(sum.evidence.map(x => t("elig_" + x))) : "—" })),
@@ -176,22 +192,33 @@ function cmpSides(A, B, res, replaced) {
 // What the records hold for each side, part by part. The mark beside a part is the contract's (a confirmed change,
 // unknown, a conflict), never the page's own comparison of the values; a tutor's name is no condition.
 function cmpSettings(A, B, res) {
-  const classOf = part => {
-    if (part === "tutor") return ["label", t("cmpMark_label")];
+  const classOf = parts => {
+    if (parts[0] === "tutor") return ["label", t("cmpMark_label")];
     if (!res) return [null, ""];
-    if (res.conflicts.includes(part)) return ["conflict", t("cmpMark_conflict")];
-    if (res.unknown.includes(part)) return ["unknown", t("cmpMark_unknown")];
-    if (res.changes.includes(part)) return ["change", t("cmpMark_change")];
-    return [null, ""];
+    const kind = ["conflicts", "unknown", "changes"].find(k => parts.some(p => res[k].includes(p)));
+    return kind ? [{ conflicts: "conflict", unknown: "unknown", changes: "change" }[kind], t("cmpMark_" + { conflicts: "conflict", unknown: "unknown", changes: "change" }[kind])] : [null, ""];
   };
-  const rows = M.SETUP_PARTS.map(part => {
-    const [cls, word] = classOf(part);
-    return el("div", { class: "drow" + (cls ? " is-" + cls : ""), role: "row" },
+  // A reasoning mode in records that say where they came from (B7-A R03) is shown as what ran and, apart, what was
+  // requested; in older records, as recorded.
+  const ex = { a: CX.execution(A.views), b: CX.execution(B.views) };
+  const value = (part, g, x) => {
+    const role = part === "tutorInference" ? "tutor" : part === "studentInference" ? "student" : null;
+    if (!role || x.actual.includes("unrecorded")) return partValue(part, String(g.setup[part]));
+    const req = x[role + "Requested"].map(r => (r == null ? t("cmpReqNone") : r));
+    return t("cmpInfReplay", { a: listJoin(x.actual.map(k => t("cmpActual_" + k))), r: listJoin(req) });
+  };
+  const row = (part, a, b, marks = [part]) => {
+    const [cls, word] = classOf(marks);
+    return el("div", { class: "drow" + (cls ? " is-" + cls : ""), role: "row", "data-part": part },
       el("span", { class: "dpart", role: "rowheader", text: dimName(part) }),
-      el("span", { class: "dval mono", role: "cell", text: partValue(part, String(A.setup[part])) }),
-      el("span", { class: "dval mono", role: "cell", text: partValue(part, String(B.setup[part])) }),
+      el("span", { class: "dval mono", role: "cell", text: a }),
+      el("span", { class: "dval mono", role: "cell", text: b }),
       el("span", { class: "dstate", role: "cell", text: word }));
-  });
+  };
+  const rows = M.SETUP_PARTS.map(part => row(part, value(part, A, ex.a), value(part, B, ex.b)));
+  // Where the runs came from. Its mark is the contract's: "execution" (records that say where they came from mixed with
+  // older ones) or "replayTrack" (the recorded tracks of a case unknown or different).
+  rows.push(row("execution", listJoin(ex.a.actual.map(k => t("cmpExec_" + k))), listJoin(ex.b.actual.map(k => t("cmpExec_" + k))), ["execution", "replayTrack"]));
   return el("div", { class: "block" }, el("h4", { class: "cmp-sub", text: t("diffTitle") }), el("p", { class: "small muted", text: t("cmpDiffNote") }),
     el("div", { class: "dtable cmp-settings", role: "table" },
       el("div", { class: "drow head", role: "row" }, el("span", { role: "columnheader" }), el("span", { role: "columnheader", text: "A" }), el("span", { role: "columnheader", text: "B" }),
@@ -199,7 +226,7 @@ function cmpSettings(A, B, res) {
 }
 
 // The contract's status, its three lists, the evidence eligibility, and how the numbers below may be read.
-function cmpStatus(res, chk, read) {
+function cmpStatus(res, chk, read, A, B) {
   if (!chk.ok) return el("div", { class: "block cmp-core-block" },
     el("div", { class: "cmp-core", "data-status": "invalid" }, el("span", { class: "core-mark", "aria-hidden": "true" }),
       el("div", { class: "core-body" }, el("p", { class: "core-kicker", text: t("cmpCoreKicker") }), el("p", { class: "core-title", text: t("cmpInvalid") }),
@@ -222,9 +249,18 @@ function cmpStatus(res, chk, read) {
         el("p", { class: "core-why", text: why }))),
     el("dl", { class: "cmp-dims" }, dims("cmpDimChanges", res.changes, "change"), dims("cmpDimUnknown", res.unknown, "unknown"), dims("cmpDimConflicts", res.conflicts, "conflict")),
     res.unknown.includes("tutorInference") ? el("p", { class: "cmp-caveat", text: t("cmpTutorInferenceUnknown") }) : null,
+    replayNote(A, B),
     el("p", { class: "small muted cmp-elig", text: t("cmpElig", { a: elig(res.a), b: elig(res.b) }) }),
     read === "single" ? el("p", { class: "cmp-read single", role: "note" }, t("cmpReadSingle", { p: dimName(res.changes[0]) }))
       : el("p", { class: "cmp-read desc", role: "note" }, el("strong", { text: t("cmpReadDesc") }), " ", t("cmpReadDescWhy_" + s)));
+}
+
+// Which side's conversations were replayed from a recorded tape (B7-A R03): a replay is not reasoning turned off, a
+// requested setting is not what ran, and no difference between replays is a real model's effect.
+function replayNote(A, B) {
+  const on = g => CX.execution(g.views).actual.includes("offline_replay");
+  const a = on(A), b = on(B);
+  return a || b ? el("p", { class: "cmp-replay", role: "note", text: t("cmpReplayNote", { s: t("cmpReplay_" + (a && b ? "both" : a ? "a" : "b")) }) }) : null;
 }
 
 // Both sides' results: the pass rates on the cases both sides scored and the contract's difference (or why it gives

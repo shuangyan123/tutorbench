@@ -1,6 +1,7 @@
 // Tests for the page's side of the comparison of two setups (compare.js, OBS-002 B7-B) on Codex's B7-A contract
 // (M.compareControls): the contract's words in the page's language, its answer read strictly, how the page reads each
-// status, the sides (failed and unscored runs kept with their setup), the evidence eligibility handed to the contract,
+// status, the sides (the contract's M.controlSides: each run once, a run with no scoring joined only to its one proven
+// home), the runner's own synthetic records (native-controls.mjs), the evidence eligibility handed to the contract,
 // runs a restart took over, one side's runs in a case (never paired with the other side's), two conversations lined up
 // by message number, and the synthetic single-variable demonstration. Records are the synthetic sample's and the
 // demonstration's.
@@ -10,6 +11,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { DEMO_BATCHES, DEMO_FILE, buildDemo, demoText } from "./sample/generate-compare-demo.mjs";
+import { NATIVE_BATCH, NATIVE_EXPECT, nativeControls } from "./native-controls.mjs";
 
 await import("./model.js");
 await import("./compare.js");
@@ -244,37 +246,130 @@ test("how the page reads each status: one confirmed change, nothing changed, des
   assert.equal(C.reading(null, ok), "none");
 });
 
-test("sides keep every run: errors and unscored runs go back to the one setup that shares their settings, never filtered out", () => {
+// The sides are the contract's (M.controlSides, B7-A R01): one batch each, a run with no scoring joined to a setup
+// only where the contract proves its one home. The sample's records are older (schema 3) and prove no home, so their
+// errors and invalid students each stand alone, kept and counted, never dropped and never joined across batches.
+test("sides keep every run: the contract's own grouping, each run once, the sample's errors on their own", () => {
   const all = pool(sampleViews);
-  const noJudge = M.setups(all).filter(g => g.setup.judgeConfig === null);
-  assert.ok(noJudge.length >= 1);
-  const dune = side(sampleSides, "synthetic-pilot-02,synthetic-smoke-04", "Dune (synthetic)");
-  assert.ok(dune, "the Dune setup takes its errors in, smoke-04's included");
-  assert.equal(dune.attached, 3);
-  assert.equal(dune.views.length, 18);
-  assert.ok(!sampleSides.some(g => g.setup.judgeConfig === null));
-  // Every evaluation run is in exactly one side.
+  // Every evaluation run is in exactly one side: the same set of run ids, and as many.
   const ids = sampleSides.flatMap(g => g.views.map(v => v.record.runId));
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(ids.length, all.length);
-  // The contract then counts them: errors and invalid students in the whole denominator, none in the common one.
-  const student7 = side(sampleSides, "synthetic-student-07", "Dune (synthetic)");
-  const r = M.compareControls(dune.views, student7.views, new Map());
-  assert.equal(r.a.total, 18);
-  assert.equal(r.a.error + r.a.studentInvalid, 3);
-  assert.equal(r.a.missingScoring, 3);
-  assert.equal(r.status, "unknown");
+  assert.deepEqual([...ids].sort(), all.map(v => v.record.runId).sort());
+  assert.deepEqual(sampleSides, M.controlSides(all), "the page's sides are the contract's, untouched");
+  // One batch to a side.
+  for (const g of sampleSides) {
+    assert.equal(g.batches.length, 1);
+    assert.ok(g.views.every(v => v.record.batchId === g.batches[0]));
+  }
+  // The runs with no judge configuration (Dune's errors and its invalid student) each stand alone.
+  const noJudge = all.filter(v => M.setupOf(v).judgeConfig === null);
+  assert.equal(noJudge.length, 3);
+  const alone = sampleSides.filter(g => C.grouping(g) === "unassigned");
+  assert.equal(alone.length, 3);
+  assert.deepEqual(alone.map(g => g.views[0].record.runId).sort(), noJudge.map(v => v.record.runId).sort());
+  assert.ok(alone.every(g => g.views.length === 1 && g.attached === 0 && g.setup.tutor === "Dune (synthetic)"));
+  assert.deepEqual(alone.map(g => g.views[0].state).sort(), ["error", "error", "student_invalid"]);
+  assert.deepEqual(alone.map(g => g.batches[0]).sort(), ["synthetic-pilot-02", "synthetic-smoke-04", "synthetic-smoke-04"]);
+  assert.ok(!sampleSides.some(g => ["assigned", "ambiguous"].includes(C.grouping(g))));
+  assert.ok(sampleSides.filter(g => !alone.includes(g)).every(g => C.grouping(g) === "setup"));
+  // The contract then counts a run that stands alone as it is: in the whole denominator, never in the common one.
+  const error = alone.find(g => g.views[0].state === "error"), student7 = side(sampleSides, "synthetic-student-07", "Dune (synthetic)");
+  const r = M.compareControls(error.views, student7.views, new Map());
+  assert.deepEqual(C.checkResult(r), { ok: true });
+  assert.equal(r.a.total, 1);
+  assert.equal(r.a.error, 1);
+  assert.equal(r.a.missingScoring, 1);
+  assert.equal(r.matched.cells, 0);
   assert.equal(r.matched.delta, null);
-  // Where two setups share the settings (two judge configurations), the runs stand apart and say how many.
-  const twin = structuredClone(dune.views.find(v => v.scoring).record);
-  twin.runId = "run-twin";
-  twin.scorings.at(-1).judgeConfig.version = "synthetic-panel-v9";
-  const extra = M.runView(twin, null, null, {});
-  const split = C.sides([...M.setups(all).flatMap(g => g.views).map(v => M.runView(v.record, null, null, {})), extra]);
-  const apart = split.find(g => g.setup.judgeConfig === null && g.setup.tutor === "Dune (synthetic)");
+  // Where the records came from: the sample predates record.comparison.
+  assert.ok(sampleSides.every(g => C.execution(g.views).actual.join() === "unrecorded"));
+  assert.equal(C.grouping(null), null);
+});
+
+// Joint check with the runner's own records (B7-A R01/R03): five control batches made offline by the runner from the
+// repository's synthetic example (native-controls.mjs), each pair against control-a picked by its batch id.
+test("the runner's own synthetic records: zero, single, multiple and unknown against control-a, by batch id", async () => {
+  const data = await nativeControls();
+  assert.equal(data.batches.length, 5);
+  assert.equal(data.records.length, 10);
+  assert.ok(data.batches.every(b => b.mode === "offline_replay"));
+  const views = pool(viewsOf(data)), sides = C.sides(views);
+  assert.deepEqual([...sides.map(g => g.batches[0])].sort(), ["a", "b", "c", "d", "e"].map(NATIVE_BATCH));
+  assert.ok(sides.every(g => g.views.length === 2 && C.grouping(g) === "setup"));
+  const of = (list, id) => list.find(g => g.batches[0] === NATIVE_BATCH(id));
+  const ev = SYNTH(data.batches.map(b => b.batchId));
+  for (const [id, want] of Object.entries(NATIVE_EXPECT)) {
+    const r = M.compareControls(of(sides, "a").views, of(sides, id).views, ev);
+    assert.equal(r.status, want.status, id);
+    assert.deepEqual(r.changes, want.changes, id);
+    assert.deepEqual(C.checkResult(r), { ok: true }, id);
+    assert.equal(r.matched.cells, 2, id);
+    assert.equal(r.researchEligible, false);
+    assert.equal(r.causal, false);
+    assert.equal(C.reading(r, C.checkResult(r)), { zero: "zero", single: "single" }[want.status] || "descriptive", id);
+    if (id === "e") {
+      // What ran cannot be said: the replay track and both roles' reasoning stay unknown, no difference is given.
+      assert.deepEqual(r.unknown, ["replayTrack", "studentInference", "tutorInference"]);
+      assert.equal(r.matched.delta, null);
+    } else {
+      assert.deepEqual(r.unknown, []);
+      assert.equal(typeof r.matched.delta, "number");
+    }
+    // Swapped, the same answer from the other side.
+    const back = M.compareControls(of(sides, id).views, of(sides, "a").views, ev);
+    assert.equal(back.status, want.status);
+    assert.deepEqual(C.checkResult(back), { ok: true });
+  }
+  // Where the runs came from, as each record says, apart from what was requested (nothing, here).
+  for (const id of "abcd") assert.deepEqual(C.execution(of(sides, id).views), { actual: ["offline_replay"], tutorRequested: [null], studentRequested: [null] });
+  assert.deepEqual(C.execution(of(sides, "e").views), { actual: ["unknown"], tutorRequested: [null], studentRequested: [null] });
+  // The views' order changes nothing: the sides are found by batch, never by position.
+  const again = C.sides([...views].reverse());
+  for (const id of "abcde") assert.deepEqual(of(again, id).views.map(v => v.record.runId).sort(), of(sides, id).views.map(v => v.record.runId).sort());
+  // Old records beside new ones: the contract marks the execution source unknown, and gives no difference.
+  const mixed = M.compareControls(of(sides, "a").views, side(sampleSides, "synthetic-prompt-08", COACH).views, ev);
+  assert.ok(mixed.unknown.includes("execution"));
+  assert.deepEqual(C.checkResult(mixed), { ok: true });
+  assert.equal(mixed.matched.delta, null);
+});
+
+// The contract's grouping on runner-made records: a run with no scoring joins the one setup proven its home (assigned),
+// stands alone when nothing proves a home (unassigned), and stands alone when two setups could be (ambiguous). Every run
+// is kept once, whatever the order.
+test("the runner's own records: assigned, unassigned and ambiguous runs, every run kept once", async () => {
+  const data = await nativeControls();
+  const base = data.records.filter(r => r.batchId === NATIVE_BATCH("a"));
+  const clone = (r, runId, edit) => { const x = structuredClone(r); x.runId = runId; edit(x); return x; };
+  const unscored = x => { x.status = "error"; x.scorings = []; };
+  const sidesOf = records => {
+    const d = M.buildDataset({ records, batches: data.batches });
+    const views = pool(d.runs.map(r => M.runView(r, null, d.latestCard, d.supersededBy)));
+    const list = C.sides(views);
+    const ids = list.flatMap(g => g.views.map(v => v.record.runId));
+    assert.equal(new Set(ids).size, ids.length);
+    assert.deepEqual([...ids].sort(), views.map(v => v.record.runId).sort());
+    assert.deepEqual(list.map(g => g.key).sort(), C.sides([...views].reverse()).map(g => g.key).sort());
+    return list;
+  };
+  const failure = clone(base[0], "run-native-failure", unscored);
+  const assigned = sidesOf([...base, failure]);
+  assert.equal(assigned.length, 1);
+  assert.equal(C.grouping(assigned[0]), "assigned");
+  assert.equal(assigned[0].attached, 1);
+  assert.equal(M.compareControls(assigned[0].views, base.map(r => M.runView(r, null, null, {}))).a.missingScoring, 1);
+  const orphan = clone(base[0], "run-native-orphan", x => { unscored(x); x.tutor.provider = "other-host"; });
+  const unassigned = sidesOf([...base, orphan]);
+  assert.equal(unassigned.length, 2);
+  const lone = unassigned.find(g => C.grouping(g) === "unassigned");
+  assert.deepEqual(lone.views.map(v => v.record.runId), ["run-native-orphan"]);
+  assert.equal(C.grouping(unassigned.find(g => g !== lone)), "setup");
+  const twin = clone(base[0], "run-native-twin", x => { x.scorings.at(-1).judgeConfig.version = "synthetic-panel-v9"; });
+  const ambiguous = sidesOf([...base, twin, failure]);
+  const apart = ambiguous.find(g => C.grouping(g) === "ambiguous");
   assert.ok(apart);
   assert.equal(apart.ambiguous, 2);
-  assert.equal(apart.views.length, 3);
+  assert.deepEqual(apart.views.map(v => v.record.runId), ["run-native-failure"]);
 });
 
 test("the evidence eligibility handed to the contract is the dossiers' own, Premium batches only", () => {
@@ -303,14 +398,16 @@ test("runs a restart took over are counted by their newest successor on the side
 });
 
 test("one side's runs in a case: every run, in the order made, never paired with the other side's", () => {
-  const dune = side(sampleSides, "synthetic-pilot-02,synthetic-smoke-04", "Dune (synthetic)");
+  const dune = sampleSides.filter(g => g.batches[0] === "synthetic-pilot-02" && g.setup.tutor === "Dune (synthetic)").sort((x, y) => y.views.length - x.views.length)[0];
+  assert.equal(dune.views.length, 12);
   for (const cell of new Set(dune.views.map(M.cellKey))) {
     const runs = C.runsIn(dune.views, cell);
     assert.equal(runs.length, dune.views.filter(v => M.cellKey(v) === cell).length);
     for (let i = 1; i < runs.length; i++) assert.ok(String(runs[i - 1].record.createdAt) <= String(runs[i].record.createdAt));
   }
-  const errored = dune.views.find(v => v.state === "error");
-  assert.ok(C.runsIn(dune.views, M.cellKey(errored)).includes(errored));
+  // A run that stands alone is its side's only run in its case.
+  const alone = sampleSides.find(g => C.grouping(g) === "unassigned" && g.views[0].state === "error"), errored = alone.views[0];
+  assert.deepEqual(C.runsIn(alone.views, M.cellKey(errored)), [errored]);
   // The order is the runs' own, whatever order the views come in.
   const cell = M.cellKey(dune.views[0]);
   assert.deepEqual(C.runsIn([...dune.views].reverse(), cell), C.runsIn(dune.views, cell));

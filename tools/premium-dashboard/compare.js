@@ -7,7 +7,7 @@
 //
 // What is here: the contract's labels in the page's language (the contract writes zh-CN, the page says zh), a strict
 // reading of the contract's answer before anything of it is shown, how the page may read the numbers, the sides the
-// person picks from (the contract's setups, with each setup's runs that were never scored kept in it), the evidence
+// person picks from (the contract's own, M.controlSides), how each came to be and where its runs came from, the evidence
 // eligibility the dossier already states for each batch, and two conversations' messages lined up by their numbers. Runs
 // are never paired by position or repeat: each side's run in a case is picked on its own. Nothing here reads files, goes
 // on the network, scores or rescores.
@@ -134,29 +134,41 @@
     return r.status === "single" ? "single" : r.status === "zero" ? "zero" : r.status === "incomparable" ? "none" : "descriptive";
   }
 
-  // The sides to pick from: the contract's setups (M.setups), with a setup's runs that have no judge configuration (an
-  // error or a run never scored, which the setup key sets apart) put back with the one setup whose recorded settings
-  // they share in every other part. Where no setup or more than one shares them, they stay a setup of their own and say
-  // so. Each side keeps every run it holds: failed, unscored and repeated runs are never filtered out here.
+  // The sides to pick from are the contract's own (B7-A R01, M.controlSides): groups by batch, each run in exactly one.
+  // A run with no scoring joins a group only where the contract proves where it belongs (attached, "Assigned to setup");
+  // otherwise it stands alone ("Unassigned"), and ambiguous counts the groups it could belong to ("Multiple possible
+  // setups"). The page adds no grouping of its own, and a group's key is only an identifier.
   function sides(views) {
-    const list = M().setups(views).map(g => ({ ...g, views: g.views.slice(), attached: 0, ambiguous: 0 }));
-    const parts = M().SETUP_PARTS.filter(p => p !== "judgeConfig");
-    const sig = s => parts.map(p => String(s[p])).join("\u0001");
-    const homes = list.filter(g => g.setup.judgeConfig !== null);
-    const gone = new Set();
-    for (const g of list) {
-      if (g.setup.judgeConfig !== null) continue;
-      const fit = homes.filter(h => sig(h.setup) === sig(g.setup));
-      if (fit.length !== 1) { g.ambiguous = fit.length; continue; }
-      const h = fit[0];
-      h.views.push(...g.views);
-      h.attached += g.views.length;
-      h.batches = [...new Set([...h.batches, ...g.batches])].sort();
-      if (g.firstAt < h.firstAt) h.firstAt = g.firstAt;
-      if (g.lastAt > h.lastAt) h.lastAt = g.lastAt;
-      gone.add(g);
+    return M().controlSides(views);
+  }
+
+  // How a group came to be, read from the contract's fields: a group of scored runs (setup), one that took in runs with
+  // no scoring (assigned), or a run with no judge configuration that the contract kept apart (unassigned, or ambiguous
+  // when more than one group could be its home). The key is never read.
+  function grouping(g) {
+    if (!g || !g.setup) return null;
+    const jc = g.setup.judgeConfig;
+    // The contract's own test for a recorded value: only runs without one are kept apart.
+    if (!(typeof jc === "string" && jc.trim() && jc !== "unknown")) return g.ambiguous > 1 ? "ambiguous" : "unassigned";
+    return g.attached > 0 ? "assigned" : "setup";
+  }
+
+  // Where a group's conversations came from, as the records say (B7-A R03, record.comparison v1): "offline_replay" (both
+  // roles replayed from the recorded tape, no model inference), "unknown" (the record says it cannot tell), or
+  // "unrecorded" (an older record without the field). What was requested is a separate thing (requested): it never
+  // stands for what ran. The page only shows these; the contract decides what they mean for the comparison.
+  function execution(views) {
+    const actual = new Set(), tutor = new Set(), student = new Set();
+    for (const v of views || []) {
+      const c = v.record && v.record.comparison;
+      if (!c || typeof c !== "object") { actual.add("unrecorded"); continue; }
+      actual.add(c.version === 1 && c.actual === "offline_replay" ? "offline_replay" : "unknown");
+      const tr = c.tutorRequested, sr = c.studentRequested;
+      tutor.add(tr && typeof tr === "object" && typeof tr.reasoningSetting === "string" ? tr.reasoningSetting : null);
+      student.add(sr && typeof sr === "object" ? [sr.thinking, sr.effort].filter(x => typeof x === "string").join(" · ") || null : null);
     }
-    return list.filter(g => !gone.has(g));
+    const list = set => [...set].sort((x, y) => String(x).localeCompare(String(y)));
+    return { actual: list(actual), tutorRequested: list(tutor), studentRequested: list(student) };
   }
 
   // Each Premium batch's evidence eligibility as its dossier states it (the catalogue's entries): the contract's third
@@ -205,5 +217,5 @@
     return [...rows.values()].sort((x, y) => x.n - y.n || x.r - y.r).map(({ key, a, b }) => ({ key, a, b }));
   }
 
-  root.ObservatoryCompare = { STATUSES, CELL_STATUSES, CELL_LABELS, apiLang, statusLabel, cellLabel, checkResult, reading, sides, evidenceOf, replacedOn, runsIn, laneRows };
+  root.ObservatoryCompare = { STATUSES, CELL_STATUSES, CELL_LABELS, apiLang, statusLabel, cellLabel, checkResult, reading, sides, grouping, execution, evidenceOf, replacedOn, runsIn, laneRows };
 })(globalThis);
