@@ -373,7 +373,7 @@ function preBlock(entry) {
   const n = SY.preCounts(v), worst = n.blocked ? "blocked" : n.unknown ? "unknown" : n.warning ? "warning" : "pass";
   box.classList.add("ne-pre-" + worst);
   box.append(el("p", { class: "ne-pre-overall small", id: "ne-pre-counts" }, SY.PRE.map((s, i) => [i ? el("span", { class: "faint", text: " · " }) : null,
-    el("span", { class: "ne-pre-s ne-pre-s-" + s, text: t("syPre_" + s) + " " + n[s] })]).flat()));
+    el("span", { class: n[s] ? "ne-pre-s ne-pre-s-" + s : "faint", text: t("syPre_" + s) + " " + n[s] })]).flat()));
   if (v.missing.length) box.append(el("p", { class: "small ne-pre-missing", text: t("syPreMissing", { l: v.missing.map(k => t("syPreCheck_" + k)).join(", ") }) }));
   box.append(el("div", { class: "scroll-x" }, el("table", { class: "aligned dr-table ne-pre-table" },
     el("thead", null, el("tr", null, ["syPreColCheck", "syPreColState"].map(k => el("th", { scope: "col", text: t(k) })))),
