@@ -4,6 +4,18 @@
 
 本文是页面一侧的**提议**，不是契约：写清页面需要什么、拿到之后怎么显示、什么情况下撤销。路径、键名、状态名以 Codex 的正式契约为准；契约到了以后，页面按它改，本文随之标为「已被 B9-A 取代」，与 B7、B8 的做法相同。
 
+> **对照 Codex 的 B9-A 草案（Draft #502，`4a31531`，2026-12-20 15:19Z，标注「待 GPT 验收，勿合并」）。** 本文写成时草案刚到，页面还没有按它接入。两者不同之处，以 B9-A 为准；接入时原型按下面几点改：
+>
+> 1. 路径：`POST /api/tutor-eval/plan`、`/run`、`/progress`、`/stop`，不带查询参数、不许多余字段；不是在 `/api/plan` 里加 `protocol`。
+> 2. 材料：没有语料清单接口；`file` 是 `artifacts/` 下的普通文件名，计划时由 Core 校验（`material_invalid`）。原型的「冻结回应语料」下拉框改成文件名输入。
+> 3. 选择：`caseIds`、`limit`、`attempt`（必填，正整数）；部分覆盖的语料允许，但选中的案例要有完整的 `1..runsPerCase`。没有 `--full`，也没有报告语言；原型的这两行去掉，加「第几次尝试」。
+> 4. 输出：固定为 `runs/tutor-eval/<planHash>/result.json`，同一计划不覆盖（`output_exists`），要重跑就把 `attempt` 加一。没有续评、没有 unstop、没有预算、没有模型。
+> 5. 执行：`{planId, planHash, confirm: true}`，`planId` 一次性；进度 `state` 为 `running` / `stopping` / `stopped` / `completed` / `failed`，带 `completed`、`total`、`resultSha256`；按 `completed` 读计划 `tasks` 的已处理前缀；停止只在任务边界生效。
+> 6. 评审：`judge: null`；每个任务有 `requiresJudge`；需要评审的任务 `status=error`、`overallScore=null`，页面不当 0、不推总分。
+> 7. 归属：只认当前助手最近一次执行；助手重启后归属未知。只有 `completed` 且账本与结果复核通过，结果文件才可认领。
+> 8. 错误：400 `request`；404 `plan_unknown` / `invocation_unknown`；409 `material_invalid` / `plan_changed` / `output_exists` / `run_busy` / `integrity` / `core_missing`；500 `storage`。
+> 9. 草案没有写 hello 里怎样表明 TutorEval 可用；页面接入时需要 Codex 说明（或以 `core_missing` 判断）。
+
 在契约到达之前，新评测里的 TutorEval 是一张带标注的交互原型（`app/23-protocols.js`）：不读取文件，不向助手或 Core 发请求，不生成计划，没有确认和启动；凡是契约要说的事，都写「契约未提供」。
 
 ## 1. 分工与总规则
