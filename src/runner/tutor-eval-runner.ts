@@ -61,6 +61,8 @@ export interface RunTutorEvalOptions {
   readonly reusedCaseResults?: ReadonlyMap<string, TutorEvalCaseRunResult>;
   /** Internal telemetry callback; it is never persisted in a result artifact. */
   readonly onJudgeCall?: () => void;
+  /** 仅在任务完成后报告身份，拒绝时中止整次运行，不发布部分结果。 */
+  readonly onCaseRun?: (caseId: string, runIndex: number) => Promise<void>;
 }
 
 export interface TutorEvalTutorOptions {
@@ -446,6 +448,7 @@ export async function runTutorEval(
         scoring,
         options.onJudgeCall,
       ));
+      if (options.onCaseRun) await options.onCaseRun(tutorEvalCase.id, runIndex);
     }
   }
   const aggregates = caseResults

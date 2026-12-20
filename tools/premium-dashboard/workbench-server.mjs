@@ -17,8 +17,10 @@
 //   * Starts only offline replay runs from a plan this process made and Core's isPremiumPlan accepted, with no blocker
 //     and no authorization requirement. Anything live or paid goes through the existing PowerShell launcher.
 //   * Reads and writes only inside the checkout: the progress file, the stop marker, and edited configs under
-//     runs/workbench/configs/. Plans go to a private temporary folder.
+//     runs/workbench/configs/. Premium plans go to a private temporary folder.
+//   * TutorEval uses in-process RecordedTutor only, reading artifacts/*.json and writing runs/tutor-eval/.
 // Core decides everything else: what a plan contains, whether it is blocked, how a run behaves and when it stops.
+import { tutorEvalApi } from "./tutor-eval-server.mjs";
 import { spawn } from "node:child_process";
 import { versionReader } from "./workbench-version.mjs";
 import { randomBytes, createHash } from "node:crypto";
@@ -154,7 +156,9 @@ export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }
     catch { return [409, { error: "spec_storage" }]; }
   }
 
+  const tutorEval = tutorEvalApi(root, () => child && child.exitCode === undefined);
   const api = {
+    ...tutorEval.routes,
     async "POST /api/research-record"(body, query) {
       const out = inside(root, body.out);
       if (query.size || !out || Object.keys(body).length !== 2 || typeof body.source !== "string")
@@ -310,7 +314,7 @@ export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }
         return [409, { error: "run_not_offline" }];
       const [pc, ledger] = await Promise.all([contract("plan-contract.js"), contract("plan-ledger.js")]);
       if (!pc || pc.isPremiumPlan?.(entry.plan) !== true) return [409, { error: "plan_unverified" }];
-      if (entry.generation !== planCount || (child && child.exitCode === undefined)) return [409, { error: "run_busy" }];
+      if (tutorEval.busy() || entry.generation !== planCount || (child && child.exitCode === undefined)) return [409, { error: "run_busy" }];
       if (entry.form.options.some(([k, v]) => v && entry.paths.includes(k) && !inside(root, v)))
         return [409, { error: "plan_path" }];
       if (!existsSync(guard)) return [409, { error: "guard_missing" }];
@@ -437,6 +441,7 @@ export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }
     // removes the scratch folder and closes every connection, idle or not. Calling it twice is calling it once.
     // Resolves to { interrupted: the batch of a run it stopped, or null; scratchRemoved }.
     close: () => closing || (closing = (async () => {
+      await tutorEval.close();
       const running = child && child.exitCode === undefined ? child : null;
       const exits = [...planning, ...(running ? [running.p] : [])].map(p => new Promise(done => { p.once("close", done); p.kill(); }));
       if (exits.length) await Promise.race([Promise.all(exits), new Promise(done => setTimeout(done, 3000))]);
