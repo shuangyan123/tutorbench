@@ -543,6 +543,25 @@
     return recorded(c.id) && recorded(c.version) && ["en", "zh-CN"].includes(c.lang);
   }
 
+  // 旧合成样例有显式模式。新 Runner 的请求值不能代替实际模式。
+  function controlInference(r, role, explicit) {
+    if (!has(r, "comparison")) return explicit;
+    const c = r.comparison;
+    if (c?.version !== 1 || c.actual !== "offline_replay" || !fingerprint(c.trackHash)) return null;
+    const request = c[role + "Requested"];
+    if (request === null) {
+      const mode = inferenceOf(r[role]);
+      return mode.thinking !== null || mode.effort !== null || r[role]?.studentInference ? null : "offline_replay";
+    }
+    if (role === "student" && r.schemaVersion === 6 && !r.student?.studentInference &&
+        request?.thinking === "disabled" && request.effort === null && r.student?.thinking === request.thinking) {
+      return "offline_replay:protocol-disabled";
+    }
+    if (role !== "student" || !explicit || !r.student.studentInference ||
+        explicit !== JSON.stringify({ thinking: request?.thinking, effort: request?.effort })) return null;
+    return "offline_replay:" + explicit;
+  }
+
   function controlSettings(v) {
     const r = v.record, setup = setupOf(v), fields = {};
     for (const role of ["tutor", "student"]) {
@@ -554,10 +573,11 @@
         (side?.studentInference && !has(side.studentInference, "temperature") && !has(params, "temperature"));
       fields[role + "Params"] = tempKnown && Number.isSafeInteger(params.maxOutputTokens) && params.maxOutputTokens > 0
         ? canonical(params) : null;
-      fields[role + "Inference"] = ((mode.thinking === "disabled" && mode.effort === "none") ||
+      const explicit = ((mode.thinking === "disabled" && mode.effort === "none") ||
         (mode.thinking === "enabled" && ["low", "medium", "high", "max"].includes(mode.effort))) &&
         (!side.studentInference || (mode.temperature === params.temperature && mode.maxOutputTokens === params.maxOutputTokens)) &&
         (!has(p || {}, "reasoningEffort") || reasoningEffort === mode.effort) ? setup[role + "Inference"] : null;
+      fields[role + "Inference"] = controlInference(r, role, explicit);
     }
     fields.rules = recorded(setup.rules) ? setup.rules : null;
     fields.runner = recorded(r.code?.runnerVersion) ? r.code.runnerVersion : null;
@@ -568,6 +588,60 @@
     fields.judgeConfig = recorded(setup.judgeConfig) ? setup.judgeConfig : null;
     fields.panel = controlPanel(v.scoring?.judgeConfig);
     return fields;
+  }
+
+  // R01: 评审缺席时，只接受同批、同一案例语言、完整身份和请求均有记录的唯一归属。
+  function attachmentKey(v, fields) {
+    const r = v.record, c = r.card, t = r.tutor;
+    const conditions = { ...fields };
+    delete conditions.judgeConfig;
+    delete conditions.panel;
+    if (r.batchKind !== "evaluation" || v.supersededBy || v.calibration || r.probe ||
+        ![5, 6].includes(r.schemaVersion) || ![r.runId, r.batchId, t?.id, r.student?.id].every(recorded) ||
+        !knownCell(c) || !fingerprint(c.contentHash) || (has(c, "hash") && c.hash !== c.contentHash) ||
+        !fingerprint(t.promptHash) || !fingerprint(r.student.promptHash) || Object.values(conditions).includes(null) ||
+        !(fingerprint(t.tutorPromptHash) || (t.tutorPromptHash === null && t.tutorPromptId === null && t.tutorPromptVersion === null))) return null;
+    return JSON.stringify([r.batchId, t.id, r.student.id, c.id, c.version, c.lang, c.contentHash,
+      t.promptHash, r.student.promptHash, t.tutorPromptHash, conditions, r.comparison?.trackHash]);
+  }
+
+  function controlSides(views) {
+    const groups = new Map(), candidates = new Map(), pending = [], uncertain = new Set();
+    const ordered = views.slice().sort((a, b) => {
+      const x = String(a.record.runId), y = String(b.record.runId);
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+    for (const v of ordered) {
+      const fields = controlSettings(v), proof = attachmentKey(v, fields);
+      if (proof && v.scoring && (!fields.judgeConfig || !fields.panel || !fingerprint(v.scoring.judgeConfig?.promptHash))) uncertain.add(proof);
+      if (!fields.judgeConfig) { pending.push({ v, proof }); continue; }
+      const key = JSON.stringify(["setup", v.record.batchId, v.record.tutor?.id, v.record.student?.id, setupKey(v), fields,
+        fields.tutorModel && fields.studentModel ? null : v.record.runId]);
+      if (!groups.has(key)) groups.set(key, { key, setup: setupOf(v), views: [], attached: 0, ambiguous: 0 });
+      const group = groups.get(key);
+      group.views.push(v);
+      if (proof && fields.panel && fingerprint(v.scoring.judgeConfig.promptHash)) {
+        if (!candidates.has(proof)) candidates.set(proof, new Set());
+        candidates.get(proof).add(group);
+      }
+    }
+    for (const { v, proof } of pending) {
+      const matches = candidates.get(proof);
+      if (!v.scoring && !uncertain.has(proof) && matches?.size === 1) {
+        const [home] = matches;
+        home.views.push(v);
+        home.attached++;
+      } else {
+        const identity = ["unassigned", v.record.batchId, v.record.runId];
+        let key = JSON.stringify(identity), duplicate = 0;
+        while (groups.has(key)) key = JSON.stringify([...identity, ++duplicate]);
+        groups.set(key, { key, setup: setupOf(v), views: [v], attached: 0, ambiguous: matches?.size > 1 ? matches.size : 0 });
+      }
+    }
+    return [...groups.values()].map(g => {
+      const times = g.views.map(v => String(v.record.createdAt || "")).sort();
+      return { ...g, firstAt: times[0], lastAt: times.at(-1), batches: [g.views[0].record.batchId] };
+    });
   }
 
   function controlSummary(views, evidence) {
@@ -618,6 +692,7 @@
       if (!fingerprint(t?.tutorPromptHash) && !(t?.tutorPromptHash === null && t.tutorPromptId === null && t.tutorPromptVersion === null)) unknown.add("strategy");
     }
     const left = a.map(controlSettings), right = b.map(controlSettings);
+    if (all.some(v => has(v.record, "comparison")) && all.some(v => !has(v.record, "comparison"))) unknown.add("execution");
     for (const part of Object.keys(left[0] || right[0] || {})) check(part, left.map(s => s[part]), right.map(s => s[part]));
 
     const ga = groupBy(a, cellKey), gb = groupBy(b, cellKey);
@@ -629,6 +704,7 @@
       const prompts = {
         tutorPrompt: v => v.record.tutor?.promptHash, studentPrompt: v => v.record.student?.promptHash,
         judgePrompt: v => v.scoring?.judgeConfig?.promptHash,
+        ...(rows.some(v => has(v.record, "comparison")) ? { replayTrack: v => v.record.comparison?.trackHash } : {}),
       };
       for (const [part, read] of Object.entries(prompts)) {
         const values = list => list.map(v => fingerprint(read(v)) ? read(v) : null);
@@ -1811,7 +1887,7 @@
     return out;
   }
 
-  const api = { parseJsonl, compareVersions, isRunRecord, isBatchFile, buildDataset, currentScoring, runView, teachingEvidence, majorityTurnChecks, summarize, wilson, versionKey, tutorVersions, latestVersions, versionTrend, SETUP_PARTS, setupOf, setups, compareSetups, compareControls, CONTROL_STATUS, failureEvidence,
+  const api = { parseJsonl, compareVersions, isRunRecord, isBatchFile, buildDataset, currentScoring, runView, teachingEvidence, majorityTurnChecks, summarize, wilson, versionKey, tutorVersions, latestVersions, versionTrend, SETUP_PARTS, setupOf, setups, compareSetups, controlSides, compareControls, CONTROL_STATUS, failureEvidence,
     studentChecks, disagreementSummary, costs, tutorEconomy, economyOf, batchInfo, groupBy, itemOf, VERDICTS, ITEMS, NOT_EVALUATION,
     SCHEMA_VERSIONS, isReport, isExpectations, unwrapJson, parseStudentReply, attemptsOf, restartCause, ruleFamily, RULE_FAMILY, transportOf, cacheOf, identityOf,
     parseCheckerLine, reportRun, calibrationOf, calibrationBatches, batchHistory, REVIEW_COLUMNS, reviewIndex,

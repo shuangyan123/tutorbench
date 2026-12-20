@@ -1700,3 +1700,55 @@ test("B7-A: v6 protocol, explicit repeats, supersession and incomplete inference
   b.record.card.protocolHash = digest("8");
   assert.equal(M.compareControls([a], [b]).status, "incomparable");
 });
+
+test("B7 R01: no-score attribution needs a unique proven home and preserves the missing ballot", () => {
+  const home = control("home");
+  const error = (id, edit = () => {}) => control(id, r => {
+    r.status = "error";
+    r.scorings = [];
+    edit(r);
+  });
+  const failure = error("failure");
+  const [group] = M.controlSides([failure, home]);
+  assert.equal(group.attached, 1);
+  assert.deepEqual(group.views, [home, failure]);
+  assert.equal(failure.scoring, null);
+  assert.equal(M.setupOf(failure).judgeConfig, null);
+  const result = M.compareControls(group.views, [control("other")]);
+  assert.equal(result.a.error, 1);
+  assert.equal(result.a.missingScoring, 1);
+  assert.equal(result.status, "unknown");
+  const twin = control("twin", r => r.scorings[0].judgeConfig.version = V2);
+  const split = M.controlSides([twin, failure, home]);
+  assert.equal(split.length, 3);
+  assert.equal(split.find(g => g.setup.judgeConfig === null).ambiguous, 2);
+  const foreign = control("foreign", r => r.tutor.provider = "other");
+  const routed = M.controlSides([foreign, failure, home]);
+  assert.equal(routed.length, 2);
+  assert.deepEqual(routed.find(g => g.attached).views, [home, failure]);
+  const missing = [
+    r => r.tutor.provider = "other", r => r.student.provider = "other", r => r.tutor.developer = "other",
+    r => delete r.tutor.resolvedModel, r => delete r.tutor.pinnedVersion, r => delete r.student.requestedModel,
+    r => delete r.tutor.thinking, r => delete r.tutor.params.temperature, r => r.batchId = "other",
+    r => r.card.lang = "zh-CN", r => r.card.contentHash = digest("9"), r => delete r.tutor.promptHash,
+  ].map((edit, i) => error("missing-" + i, edit));
+  const views = [home, ...missing, error("orphan", r => delete r.tutor.resolvedModel)];
+  const sides = M.controlSides(views);
+  assert.deepEqual(sides, M.controlSides([...views].reverse()));
+  assert.equal(sides.length, views.length);
+  assert.deepEqual(sides.flatMap(g => g.views.map(v => v.record.runId)).sort(), views.map(v => v.record.runId).sort());
+  assert.ok(sides.every(g => !g.attached && g.views.length === 1));
+});
+
+test("B7 R03: requested, partial and historical modes cannot prove actual execution", () => {
+  const modes = (id, comparison) => control(id, r => { r.comparison = comparison; });
+  const requested = { version: 1, actual: "unknown", trackHash: null, tutorRequested: { reasoningSetting: "high" }, studentRequested: null };
+  const pair = M.compareControls([modes("a", requested)], [modes("b", requested)]);
+  assert.equal(pair.status, "unknown");
+  assert.ok(pair.unknown.includes("tutorInference"));
+  const partial = { ...requested, actual: "offline_replay", trackHash: digest("a") };
+  assert.equal(M.compareControls([modes("a", partial)], [modes("b", partial)]).status, "unknown");
+  assert.equal(M.compareControls([control("a")], [modes("b", requested)]).status, "unknown");
+  const missing = id => control(id, r => { delete r.tutor.thinking; delete r.tutor.reasoningEffort; });
+  assert.equal(M.compareControls([missing("a")], [missing("b")]).status, "unknown");
+});
