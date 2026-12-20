@@ -106,8 +106,20 @@ test("the demonstration: single-variable by the contract, synthetic end to end, 
   assert.equal(DEMO.records.length, coach.length - 2);
 });
 
+// Recompute a summary's rates and 95% range from its counts, as the contract does: an edit to the counts then stays
+// self-consistent, so only the rule it is aimed at can catch it.
+const recount = x => {
+  const k = x.good + x.flawed;
+  Object.assign(x, x.scored ? { passRate: k / x.scored, passRange: M.wilson(k, x.scored), goodRate: x.good / x.scored, failRate: x.fail / x.scored }
+    : { passRate: null, passRange: null, goodRate: null, failRate: null });
+  return x;
+};
+const SUMMARY_KEYS = ["total", "scored", "good", "flawed", "fail", "needsReview", "scoringIncomplete", "otherVersion", "error", "studentInvalid", "calibration", "superseded", "passRate", "passRange", "goodRate", "failRate"];
+const only = (o, keys) => Object.fromEntries(keys.map(k => [k, structuredClone(o[k])]));
+
 test("an answer is read strictly before the page shows any of it", () => {
   const good = demoResult();
+  const cellOf = (r, status) => r.cells.find(c => c.status === status);
   const bad = [
     [r => { r.version = 2; }, "version"], [r => { r.status = "single_variable"; }, "status"],
     [r => { r.changes = "tutorPrompt"; }, "lists"], [r => { r.unknown = ["x", "x"]; }, "lists"], [r => { r.conflicts = [""]; }, "lists"],
@@ -115,12 +127,44 @@ test("an answer is read strictly before the page shows any of it", () => {
     [r => { r.changes = ["tutorPrompt", "tutorModel"]; }, "status-lists"], [r => { r.unknown = ["tutorInference"]; }, "status-lists"],
     [r => { r.conflicts = ["cell"]; r.status = "unknown"; }, "status-lists"], [r => { r.status = "zero"; }, "status-lists"],
     [r => { r.researchEligible = true; }, "eligibility"], [r => { r.causal = true; }, "eligibility"], [r => { delete r.causal; }, "eligibility"],
-    [r => { r.a.total = -1; }, "sides"], [r => { r.b.good += 1; }, "sides"], [r => { r.a.evidence = ["eligible"]; }, "sides"], [r => { delete r.b.repeats; }, "sides"],
+    [r => { r.extra = 1; }, "fields"], [r => { delete r.cells; }, "fields"],
+    // A side's whole: its fields, whole counts that add up, eligibility as allowed.
+    [r => { r.a.total = -1; }, "a/counts"], [r => { r.b.good += 1; }, "b/counts"], [r => { r.b.total += 1; }, "b/counts"],
+    [r => { r.a.scoringIncomplete = 1; }, "a/counts"], [r => { r.a.evidence = ["eligible"]; }, "a/evidence"], [r => { r.a.evidence = []; }, "a/evidence"],
+    [r => { delete r.b.repeats; }, "b/fields"], [r => { r.a.reviewed = 0; }, "a/fields"], [r => { r.b.missingScoring = 1; }, "b/repeats"],
+    // Pass rates out of range, off their counts, or where nothing was scored.
+    [r => { r.a.passRate = 1.5; }, "a/rates"], [r => { r.a.passRate = 0.95; }, "a/rates"], [r => { r.a.passRate = "0.9"; }, "a/rates"],
+    [r => { r.b.goodRate = -0.1; }, "b/rates"], [r => { r.b.failRate = null; }, "b/rates"], [r => { r.cells[0].b.passRate = null; }, "cells.b/rates"],
+    [r => { cellOf(r, "only_b").a.passRate = 0; }, "cells.a/rates"], [r => { r.matched.b.passRate = 1.5; }, "matched.b/rates"],
+    // 95% ranges that are not the Wilson range of the counts, or do not hold the rate.
+    [r => { r.a.passRange = { lo: 0, hi: 1 }; }, "a/range"], [r => { r.a.passRange.lo = r.a.passRange.hi + 0.01; }, "a/range"],
+    [r => { r.b.passRange = null; }, "b/range"], [r => { r.b.passRange.mid = 0.5; }, "b/range"], [r => { r.matched.a.passRange = { lo: 0.95, hi: 0.99 }; }, "matched.a/range"],
+    [r => { cellOf(r, "only_b").a.passRange = { lo: 0, hi: 0 }; }, "cells.a/range"],
+    // The cases: well formed, in order, each status the one its two sides give.
     [r => { r.cells = {}; }, "cells"], [r => { r.cells[1].status = "paired"; }, "cell"], [r => { r.cells[1].cell = r.cells[0].cell; }, "cell"],
-    [r => { r.cells[0].a.scored = 99; }, "cell"],
-    [r => { r.matched.cells = 6; }, "matched"], [r => { r.cells.find(c => c.status === "only_b").status = "matched"; }, "matched"], [r => { r.matched.a = null; }, "matched"],
+    [r => { [r.cells[0], r.cells[1]] = [r.cells[1], r.cells[0]]; }, "cell"], [r => { r.cells[0].note = ""; }, "cell"],
+    [r => { r.cells[0].a.scored = 99; }, "cells.a/counts"], [r => { delete r.cells[0].b.evidence; }, "cells.b/fields"],
+    [r => { cellOf(r, "only_b").status = "only_a"; }, "cell-status"], [r => { cellOf(r, "only_b").status = "matched"; }, "cell-status"],
+    [r => { cellOf(r, "matched").status = "unscored"; }, "cell-status"],
+    // Every whole count is the sum of its cases' (an edit that keeps each summary sound on its own).
+    [r => { recount(Object.assign(r.a, { total: r.a.total + 1, scored: r.a.scored + 1, good: r.a.good + 1 })); }, "cells-sum"],
+    [r => { r.a.total += 1; r.a.needsReview += 1; }, "cells-sum"],
+    [r => { const c = r.cells[0].b; recount(Object.assign(c, { total: c.total + 1, scored: c.scored + 1, fail: c.fail + 1 })); }, "cells-sum"],
+    [r => { r.cells[0].a.evidence = ["excluded"]; }, "cells-sum"], [r => { r.b.repeats -= 1; }, "cells-sum"],
+    // The case statuses agree with the lists.
+    [r => { cellOf(r, "matched").status = "conflict"; }, "cell-lists"],
+    // The common scored cases: present, counted, each count the sum of the matched cases'.
+    [r => { r.matched.cells = 6; }, "matched"], [r => { delete r.matched.delta; }, "matched"], [r => { r.matched.a = null; }, "matched.a/fields"],
+    [r => { delete r.matched.a.needsReview; }, "matched.a/fields"], [r => { delete r.matched.b.passRange; }, "matched.b/fields"],
+    [r => { r.matched.a.repeats = 0; }, "matched.a/fields"],
+    [r => { r.matched.b = only(r.b, SUMMARY_KEYS); }, "matched-sum"],
+    [r => { r.matched.a.total += 1; r.matched.a.error += 1; }, "matched-sum"],
+    [r => { recount(Object.assign(r.matched.b, { scored: r.matched.b.scored - 1, good: r.matched.b.good - 1, needsReview: r.matched.b.needsReview + 1 })); }, "matched-sum"],
+    // The difference: a number in -1..1, and exactly B's common pass rate less A's.
     [r => { r.matched.delta = 2; }, "delta"], [r => { r.matched.delta = Number.NaN; }, "delta"], [r => { r.matched.delta = "0.1"; }, "delta"],
-    // A difference never stands once anything is unknown or conflicting, or with no common case.
+    [r => { r.matched.delta = 0.3; }, "delta-value"], [r => { r.matched.delta = -r.matched.delta; }, "delta-value"], [r => { r.matched.delta = null; }, "delta-value"],
+    [r => { r.matched.delta = 0; }, "delta-value"],
+    // A difference never stands once anything is unknown or conflicting.
     [r => { r.status = "unknown"; r.unknown = ["tutorInference"]; }, "delta-state"],
     [r => { r.status = "incomparable"; r.conflicts = ["population"]; }, "delta-state"],
   ];
@@ -131,11 +175,61 @@ test("an answer is read strictly before the page shows any of it", () => {
     assert.equal(C.reading(r, C.checkResult(r)), "none", String(edit));
   }
   assert.deepEqual(C.checkResult(null), { ok: false, rule: "version" });
+  // The case statuses and the lists, on answers that have no common case or unknown cases.
+  const A = side(sampleSides, "synthetic-prompt-08", COACH).views, B = side(sampleSides, "synthetic-prompt-09", COACH).views;
+  const batch = id => sampleViews.filter(v => v.record.batchId === id);
+  const apart = M.compareControls(batch("synthetic-restart-06"), batch("synthetic-pilot-01"), new Map()), hashless = M.compareControls(A, B.map(v => ({ ...v, record: { ...v.record, card: { ...v.record.card, contentHash: "x" } } })), new Map());
+  assert.ok(apart.conflicts.includes("noCommonScore") && apart.conflicts.length > 1 && C.checkResult(apart).ok);
+  assert.ok(hashless.cells.some(c => c.status === "unknown") && hashless.unknown.includes("contentHash") && C.checkResult(hashless).ok);
+  const lists = [
+    [apart, r => { r.conflicts = r.conflicts.filter(x => x !== "noCommonScore"); }],
+    [good, r => { Object.assign(r, { status: "incomparable", conflicts: ["noCommonScore"] }); r.matched.delta = null; }],
+    [hashless, r => { r.unknown = r.unknown.filter(x => x !== "contentHash" && x !== "cell"); }],
+  ];
+  for (const [base, edit] of lists) {
+    const r = structuredClone(base);
+    edit(r);
+    assert.deepEqual(C.checkResult(r), { ok: false, rule: "cell-lists" }, String(edit));
+  }
+  // The recount helper leaves a sound answer sound.
+  const same = structuredClone(good);
+  for (const x of [same.a, same.b, same.matched.a, same.matched.b, ...same.cells.flatMap(c => [c.a, c.b])]) recount(x);
+  assert.deepEqual(C.checkResult(same), { ok: true });
   // With the difference withheld, unknown and incomparable answers read.
   const unknown = structuredClone(good);
   Object.assign(unknown, { status: "unknown", unknown: ["tutorInference"] });
   unknown.matched.delta = null;
   assert.deepEqual(C.checkResult(unknown), { ok: true });
+});
+
+// The strict reading turns away nothing the contract itself gives: every pair of sides in the sample under each judge
+// configuration, the demonstration both ways, and answers with an empty side, superseded or calibration runs, unknown
+// and conflicting case identities and a run on both sides.
+test("every answer the contract gives for these data reads: no sound answer is turned away", () => {
+  const d = M.buildDataset({ records: S.records, batches: S.batches, index: M.parseJsonl(S.index) });
+  let n = 0;
+  const reads = (a, b, label) => {
+    const r = M.compareControls(a, b, SYNTH(["synthetic-prompt-08"]));
+    assert.deepEqual(C.checkResult(r), { ok: true }, label + " " + r.status);
+    n++;
+  };
+  for (const version of d.judgeVersions) {
+    const all = d.runs.map(r => M.runView(r, version, d.latestCard, d.supersededBy)), ev = pool(all);
+    const list = C.sides(ev), batch = id => all.filter(v => v.record.batchId === id);
+    for (const x of list) for (const y of list) if (x !== y) reads(x.views, y.views, version);
+    reads(ev.slice(0, 5), [], "empty B");
+    reads([], ev.slice(0, 5), "empty A");
+    reads(ev, ev.slice(), "every run on both sides");
+    reads(batch("synthetic-restart-06"), batch("synthetic-pilot-01"), "superseded");
+    reads(all.filter(v => v.state === "calibration").slice(0, 6), batch("synthetic-pilot-01"), "calibration");
+    const card = (v, c) => ({ ...v, record: { ...v.record, card: { ...v.record.card, ...c } } });
+    reads(batch("synthetic-prompt-08"), batch("synthetic-prompt-09").map(v => card(v, { contentHash: "x" })), "unknown cases");
+    reads(batch("synthetic-prompt-08"), batch("synthetic-prompt-09").map((v, i) => (i ? v : card(v, { contentHash: "sha256:" + "a".repeat(64) }))), "conflicting case");
+  }
+  const A = side(demoSides, DEMO_BATCHES.a).views, B = side(demoSides, DEMO_BATCHES.b).views;
+  reads(A, B, "demo");
+  reads(B, A, "demo swapped");
+  assert.ok(n >= 230, String(n));
 });
 
 test("how the page reads each status: one confirmed change, nothing changed, descriptive, or no difference at all", () => {

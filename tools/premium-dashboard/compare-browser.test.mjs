@@ -262,6 +262,66 @@ test("each status as the contract gives it, and an answer the page cannot read s
   }
 });
 
+// R02: an answer whose numbers do not hold together (a pass rate off its counts, a 95% range that is not the counts'
+// Wilson range, a common-case summary missing a field, a whole that is not the sum of its cases, a difference that is
+// not B less A, a case's counts not in the whole) is unreadable, and none of its numbers reaches the screen: no rates,
+// no difference, no denominators, no cases, no marks in the settings, and the side cards show the page's own count of
+// the runs it holds, never the answer's.
+test("an answer whose numbers do not hold together is unreadable, and none of its numbers is shown", async () => {
+  const CASES = [
+    { rule: "matched.b/rates", ops: [["set", ["matched", "b", "passRate"], 1.5]], never: [/150/u] },
+    { rule: "a/range", ops: [["set", ["a", "passRange"], { lo: 0.95, hi: 0.99 }]], never: [/95%/u, /99%/u] },
+    { rule: "matched.a/fields", ops: [["del", ["matched", "a", "needsReview"]]], never: [] },
+    { rule: "cells-sum", ops: [["add", ["a", "total"], 1], ["add", ["a", "needsReview"], 1]], never: [/\b11, \d+ scored/u, /11 段，/u] },
+    { rule: "delta-value", ops: [["set", ["matched", "delta"], 0.3]], never: [/\+30/u, /\+10/u] },
+    { rule: "cells-sum", ops: [["add", ["cells:matched", "a", "total"], 1], ["add", ["cells:matched", "a", "scored"], 1], ["add", ["cells:matched", "a", "good"], 1], ["recount", ["cells:matched", "a"]]], never: [] },
+    { rule: "cell-status", ops: [["set", ["cells:only_b", "status"], "matched"]], never: [] },
+  ];
+  for (const lang of ["en", "zh"]) {
+    await withPage({ lang }, async h => {
+      await h.sample();
+      await h.compare();
+      await h.demo();
+      const sound = await h.shown();
+      assert.equal(sound.status, "single");
+      for (const c of CASES) {
+        await h.call(ops => {
+          const at = (r, path) => path.reduce((t, k) => (k.startsWith("cells:") ? t.cells.find(x => x.status === k.slice(6)) : t[k]), r);
+          const recount = x => { const k = x.good + x.flawed; Object.assign(x, { passRate: k / x.scored, passRange: M.wilson(k, x.scored), goodRate: x.good / x.scored, failRate: x.fail / x.scored }); };
+          const real = M.compareControls;
+          M.compareControls = (...args) => {
+            const r = real(...args);
+            for (const [op, path, v] of ops) {
+              const t = at(r, path.slice(0, -1)), k = path[path.length - 1];
+              if (op === "set") t[k] = v; else if (op === "add") t[k] += v; else if (op === "del") delete t[k]; else recount(at(r, path));
+            }
+            return r;
+          };
+          try { st.cmpCell = null; render(); } finally { M.compareControls = real; }
+          return true;
+        }, c.ops);
+        const s = await h.shown(), label = JSON.stringify(c.ops);
+        assert.equal(s.status, "invalid", label);
+        assert.equal(s.title, lang === "en" ? "Comparison result unreadable" : "对照结果无法读取", label);
+        assert.ok(s.why.includes(c.rule), label + " " + s.why);
+        assert.deepEqual([s.steps.length, s.rates, s.den, s.rows, s.delta, s.counts, s.others, s.overall, s.caveat, s.elig], [2, [], [], [], null, null, [], null, null, null], label);
+        assert.match(s.read[1], DESC[lang]);
+        assert.ok(s.marks.every(([cls]) => cls === "" || cls === "is-label"), label + " " + JSON.stringify(s.marks));
+        assert.deepEqual([s.changes, s.unknown, s.conflicts], [[], [], []], label);
+        // The side cards count the runs the page holds (10 and 12), not the answer's.
+        const cards = await h.eval("[...document.querySelectorAll('#compare .cmp-side')].map(n => n.textContent)");
+        assert.match(cards[0], lang === "en" ? /10, 10 scored/u : /10 段，10 段已评分/u, label);
+        assert.match(cards[1], lang === "en" ? /12, 12 scored/u : /12 段，12 段已评分/u, label);
+        const text = await h.eval("document.getElementById('compare').textContent");
+        for (const re of c.never) assert.doesNotMatch(text, re, label);
+      }
+      // A sound answer draws again.
+      await h.call(() => { render(); return true; });
+      assert.equal((await h.shown()).status, "single");
+    });
+  }
+});
+
 test("sides keep every run: failed and unscored runs with their setup, whatever the overview's filters", async () => {
   await withPage({}, async h => {
     await h.sample();

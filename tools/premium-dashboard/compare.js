@@ -36,13 +36,52 @@
   const cellLabel = (status, lang) => (CELL_LABELS[status] || {})[apiLang(lang)] || null;
 
   // The contract's answer, read strictly before the page shows any of it. Returns { ok: true } or { ok: false, rule }.
-  // The status must be the one its own lists give (conflicts first, then unknowns, then the number of confirmed
-  // changes), no difference may stand once anything is unknown or conflicting, the matched cells must be the cases
-  // marked matched, and research eligibility and causation stay false.
-  const SIDE_COUNTS = ["total", "scored", "good", "flawed", "fail", "needsReview", "error", "studentInvalid", "superseded", "otherVersion", "repeats", "missingScoring"];
-  const sideOk = s => isObj(s) && SIDE_COUNTS.every(k => count(s[k])) && s.good + s.flawed + s.fail === s.scored && s.scored <= s.total &&
-    Array.isArray(s.evidence) && s.evidence.every(x => ELIGIBILITY.includes(x));
-  const rateOk = s => isObj(s) && count(s.total) && count(s.scored) && s.scored <= s.total;
+  //
+  // The answer's own form: version 1, a known status, the three lists of dimension names, and the status the lists give
+  // (conflicts first, then unknowns, then the number of confirmed changes); research eligibility and causation false.
+  //
+  // Every count and rate, wherever it stands (each side's whole, each case's two sides, the common scored cases), is the
+  // contract's summarize and nothing else: exactly its fields; whole non-negative counts; good + flawed + fail = scored;
+  // every state counted once, so the states add up to the total; the pass, good and fail rates and the 95% Wilson range
+  // (M.wilson) recomputed from those counts, or all null when nothing was scored. A side's and a case's whole also
+  // carry repeats, runs with no scoring and the evidence eligibility, each within what the counts allow.
+  //
+  // And it must hold together: the cases in order, each case's status the one its two sides give (A only: runs on A
+  // alone; matched: scored runs on both; …), every whole count the sum of the cases', the common scored cases' counts the
+  // sum of the matched cases', the case statuses agreeing with the lists (a conflicting case is a "cell" conflict, an
+  // unknown one an unknown cell or content hash, no common scored case "noCommonScore"), and the difference exactly B's
+  // pass rate less A's on the common cases, or null when anything is unknown or conflicting. An answer that fails any
+  // of this is shown as unreadable, and none of its numbers is drawn.
+  const COUNTS = ["total", "scored", "good", "flawed", "fail", "needsReview", "scoringIncomplete", "otherVersion", "error", "studentInvalid", "calibration", "superseded"];
+  const STATES = ["scored", "needsReview", "otherVersion", "error", "studentInvalid", "calibration", "superseded"];
+  const SUMMARY = [...COUNTS, "passRate", "passRange", "goodRate", "failRate"];
+  const CONTROL = [...SUMMARY, "repeats", "missingScoring", "evidence"];
+  const RESULT = ["version", "status", "changes", "unknown", "conflicts", "a", "b", "cells", "matched", "researchEligible", "causal"];
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const exactly = (o, keys) => isObj(o) && Object.keys(o).length === keys.length && keys.every(k => has(o, k));
+  const near = (x, y) => typeof x === "number" && Number.isFinite(x) && Math.abs(x - y) <= 1e-9;
+  const sorted = xs => xs.every((x, i) => i === 0 || xs[i - 1] < x);
+  // What is wrong with one summary, or null: "fields", "counts", "rates", "range", "repeats" or "evidence".
+  function summaryFault(s, keys) {
+    if (!exactly(s, keys)) return "fields";
+    if (!COUNTS.every(k => count(s[k])) || s.good + s.flawed + s.fail !== s.scored || s.scoringIncomplete > s.needsReview ||
+      STATES.reduce((n, k) => n + s[k], 0) !== s.total) return "counts";
+    if (!s.scored) {
+      if (s.passRate !== null || s.goodRate !== null || s.failRate !== null) return "rates";
+      if (s.passRange !== null) return "range";
+    } else {
+      if (!near(s.passRate, (s.good + s.flawed) / s.scored) || !near(s.goodRate, s.good / s.scored) || !near(s.failRate, s.fail / s.scored)) return "rates";
+      const w = M().wilson(s.good + s.flawed, s.scored), g = s.passRange;
+      if (!exactly(g, ["lo", "hi"]) || !near(g.lo, w.lo) || !near(g.hi, w.hi) || g.lo > s.passRate || g.hi < s.passRate) return "range";
+    }
+    if (keys === CONTROL) {
+      if (!count(s.repeats) || !count(s.missingScoring) || s.repeats > Math.max(0, s.total - 1) || s.missingScoring > s.total - s.scored) return "repeats";
+      if (!Array.isArray(s.evidence) || !s.evidence.every(x => ELIGIBILITY.includes(x)) || !sorted(s.evidence) || (s.total > 0) !== (s.evidence.length > 0)) return "evidence";
+    }
+    return null;
+  }
+  // The sum of one count over some cases' one side.
+  const sumOf = (cells, side, k) => cells.reduce((n, c) => n + c[side][k], 0);
   function checkResult(r) {
     const no = rule => ({ ok: false, rule });
     if (!isObj(r) || r.version !== 1) return no("version");
@@ -51,17 +90,38 @@
     const expect = r.conflicts.length ? "incomparable" : r.unknown.length ? "unknown" : r.changes.length === 0 ? "zero" : r.changes.length === 1 ? "single" : "multiple";
     if (r.status !== expect) return no("status-lists");
     if (r.researchEligible !== false || r.causal !== false) return no("eligibility");
-    if (!sideOk(r.a) || !sideOk(r.b)) return no("sides");
+    if (!exactly(r, RESULT)) return no("fields");
+    for (const side of ["a", "b"]) { const f = summaryFault(r[side], CONTROL); if (f) return no(side + "/" + f); }
+    // The cases: each one well formed, in order, its status the one its two sides give.
     if (!Array.isArray(r.cells)) return no("cells");
-    const seen = new Set();
-    for (const c of r.cells) {
-      if (!isObj(c) || typeof c.cell !== "string" || !c.cell || seen.has(c.cell) || !CELL_STATUSES.includes(c.status) || !sideOk(c.a) || !sideOk(c.b)) return no("cell");
-      seen.add(c.cell);
+    for (let i = 0; i < r.cells.length; i++) {
+      const c = r.cells[i];
+      if (!exactly(c, ["cell", "status", "a", "b"]) || typeof c.cell !== "string" || !c.cell || (i > 0 && !(r.cells[i - 1].cell < c.cell)) || !CELL_STATUSES.includes(c.status)) return no("cell");
+      for (const side of ["a", "b"]) { const f = summaryFault(c[side], CONTROL); if (f) return no("cells." + side + "/" + f); }
+      const { a, b } = c;
+      const fits = { only_a: a.total > 0 && b.total === 0, only_b: a.total === 0 && b.total > 0, matched: a.scored > 0 && b.scored > 0,
+        unscored: a.total > 0 && b.total > 0 && (a.scored === 0 || b.scored === 0), unknown: a.total + b.total > 0, conflict: a.total + b.total > 0 };
+      if (!fits[c.status]) return no("cell-status");
     }
+    // Every whole count is the sum of its cases'; the eligibility, theirs together.
+    for (const side of ["a", "b"]) {
+      if (![...COUNTS, "repeats", "missingScoring"].every(k => sumOf(r.cells, side, k) === r[side][k])) return no("cells-sum");
+      if ([...new Set(r.cells.flatMap(c => c[side].evidence))].sort().join() !== r[side].evidence.join()) return no("cells-sum");
+    }
+    // The case statuses agree with the lists.
+    const some = st => r.cells.some(c => c.status === st), matched = r.cells.filter(c => c.status === "matched");
+    const noCommon = !r.a.total || !r.b.total || (!matched.length && !some("unknown"));
+    if (some("conflict") !== r.conflicts.includes("cell") || (some("unknown") && !r.unknown.includes("cell") && !r.unknown.includes("contentHash")) ||
+      noCommon !== r.conflicts.includes("noCommonScore")) return no("cell-lists");
+    // The common scored cases: their count, their two summaries, each count the sum of the matched cases'.
     const m = r.matched;
-    if (!isObj(m) || !count(m.cells) || m.cells !== r.cells.filter(c => c.status === "matched").length || !rateOk(m.a) || !rateOk(m.b)) return no("matched");
-    if (m.delta !== null && !(Number.isFinite(m.delta) && m.delta >= -1 && m.delta <= 1)) return no("delta");
-    if (m.delta !== null && (r.status === "unknown" || r.status === "incomparable" || !m.cells)) return no("delta-state");
+    if (!exactly(m, ["cells", "a", "b", "delta"]) || !count(m.cells) || m.cells !== matched.length) return no("matched");
+    for (const side of ["a", "b"]) { const f = summaryFault(m[side], SUMMARY); if (f) return no("matched." + side + "/" + f); }
+    if (!["a", "b"].every(side => COUNTS.every(k => sumOf(matched, side, k) === m[side][k]))) return no("matched-sum");
+    // The difference: a number in -1..1, null once anything is unknown or conflicting, else exactly B less A.
+    if (m.delta !== null && !(typeof m.delta === "number" && Number.isFinite(m.delta) && m.delta >= -1 && m.delta <= 1)) return no("delta");
+    if (r.status === "unknown" || r.status === "incomparable") return m.delta === null ? { ok: true } : no("delta-state");
+    if (!m.cells || !near(m.delta, m.b.passRate - m.a.passRate)) return no("delta-value");
     return { ok: true };
   }
 
