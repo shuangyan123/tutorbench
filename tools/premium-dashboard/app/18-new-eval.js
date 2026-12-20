@@ -842,8 +842,8 @@ function neConfirmPlate(d, found, opts) {
       el(full ? "label" : "span", { class: "ne-rev-k", for: full ? id : null, text: label }),
       el("div", { class: "ne-rev-v" }, ...lines.map(x => el("span", { text: x })))));
   }
-  // Core's pre-run checks for this plan (B8-B, P-8, app/22): before the lines to tick, never read as a pass unless Core
-  // says pass, and a block holds the confirmation (wbGate).
+  // Core's pre-run checks for this plan (B8-A preflight, P-8, app/22): before the lines to tick, shown as Core says
+  // them and never a permission: the confirmation and the start stay with canRun, wbGate and /api/run.
   sec.append(preBlock(entry), list);
   const act = el("div", { class: "wb-actions ne-confirm-row" });
   if (!found.current) act.append(el("span", { class: "small faint", text: o.stale || t("neHoldStale") }));

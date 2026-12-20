@@ -12,7 +12,7 @@
 "use strict";
 /* global $, DOS, IN, M, announce, calibPlate, calibRow, catApplyHash, catDims, catEntry, closeDrawer, code, contextPlate, el, evidencePlate, evState, exportPack, evalPlate, findingsList, fmtInt, folderWord, foreignFolders,
   healthPlate, headlineOf, hint, judgeAgreementBlock, p1Plate, plateHead, purposeWord, render, resetNav, runParams, runParamsOut, scaleWord, st, statusWord,
-  specPlate, studyHeadLine, studyPlate, systemWord, t, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, when, whenShort */
+  specPlate, studyPlate, systemWord, t, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, when, whenShort */
 /* exported DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
   openDossier, renderDossier, scopeReset, useScope */
 
@@ -102,8 +102,8 @@ function chapterPlan(e) {
   const ops = e.has.batchFile;
   switch (ch) {
     // An unknown purpose gets no tutor board: its records are counted, not read as a tutor evaluation (R01).
-    // I opens with the research question and the study record Core verified (B8-B, P-5); II ends with the spec source;
-    // V adds the student calibration dependency and its boundary (P-6).
+    // I opens with the study record, imported here and checked by Core (B8-B on B8-A, P-5); II ends with Core's spec
+    // check; V adds the student calibration link and its boundary (P-6).
     case "conclusion": return { lead: [studyPlate, conclusionPlate], secs: !recs ? [] : probe ? ["probe"] : calib ? ["calib"] : e.purpose.cls === "unknown" ? [] : ["board"] };
     case "protocol": return { lead: [protocolPlate, specPlate], secs: [] };
     case "diagnostics": return { lead: recs ? [] : [emptyPlate], secs: !recs ? [] : probe ? ["probe-detail"] : calib ? ["calib-groups", "calib-rewrites", "calib-dev"] : ["cards", "value", "attention"] };
@@ -170,7 +170,7 @@ function dossierHead(e) {
     e.path ? el("p", { class: "dos-path mono faint small", text: e.path }) : null,
     dl,
     el("p", { class: "dos-facts small" }, el("span", { text: facts.join(" · ") }), who ? [" · ", who] : null, judges),
-    studyHeadLine(e), relationsLine(e), limitsList(dossierLimits(e)));
+    relationsLine(e), limitsList(dossierLimits(e)));
 }
 function relationsLine(e) {
   if (!e.relations.length) return null;
@@ -417,7 +417,7 @@ function reliabilityPlate(e, vs) {
     ["drAgreement", pairs.length ? "done" : "not", pairs.length ? t("drAgreementDone", { n: ja.runs, p: pairs.length }) : t("drAgreementNot")],
     ["drSplit", ev.length ? "done" : "not", ev.length ? t("drSplitLine", { r: sum.runsWith, n: sum.total }) : t("drNothing"), sum.runsWith ? { disagree: true } : null],
     ["drInvalid", vs.length ? "done" : "not", t("drInvalidLine", { n: invalid })],
-    // Only a dependency Core verified (B8-B, P-6, app/22); the same series or a prior batch is not one (R03).
+    // Only a link Core checked for a held study record (B8-A, P-6, app/22); the same series or a prior batch is not one (R03).
     ["drCalib", calib[0], calib[1]],
     ["drProbe", e.relations.some(r => r.kind === "probe-set") ? "linked" : "not", e.relations.some(r => r.kind === "probe-set") ? t("drProbeSet", { v: e.relations.find(r => r.kind === "probe-set").value }) : t("drProbeNot")],
     ["drReview", review ? (away.reviewAway ? "elsewhere" : "done") : "not", review ? (away.reviewAway ? t("drElsewhere", { w: t("drReviewLine", { s: code(review.status) }), f: list(away.reviewAway) })
