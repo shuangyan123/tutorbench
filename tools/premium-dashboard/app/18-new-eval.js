@@ -359,7 +359,7 @@ function renderNew() {
   if (!box) return;
   // Data on its way: the view is drawn once it is here, not twice.
   if (!newAvailable()) { clear(box); return; }
-  // A protocol without a formal contract (TutorEval until B9-A) is drawn as app/23's prototype, which reads nothing.
+  // TutorEval (B9-A) has its own five plates, drawn by app/23.
   if (neProto() !== "premium") { clear(box); renderProto(box); return; }
   // An imported spec has its own Plate I (app/19); plates II to V are these.
   if (neState().mode === "import") { clear(box); renderSpec(box); wbAlert(); return; }

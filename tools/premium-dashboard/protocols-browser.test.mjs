@@ -1,12 +1,13 @@
-// Evaluation protocols in the new evaluation, in a real browser (OBS-002 B9-B, app/23-protocols.js): Chrome or Chromium
-// over CDP, synthetic material only (the page's own sample from file://, the website's demo copy, and the page served
-// by the local helper over this checkout). No model is called and no paid API is reached.
+// Evaluation protocols in the new evaluation, in a real browser (OBS-002 B9-B on Codex's B9-A, app/23-protocols.js):
+// Chrome or Chromium over CDP, synthetic material only (the page's own sample from file://, the website's demo copy,
+// and the page served by the local helper over this checkout). No model is called and no paid API is reached.
 //
 // - The protocol is chosen at the head of the new evaluation: no new rail entry, Premium's three ways in unchanged, and
 //   a table that says how each protocol counts (its own unit, denominators, scores, states and eligibility).
-// - TutorEval, with no contract yet, is a labelled interaction prototype: no request leaves the page when it is chosen
-//   or used (with the helper behind the page, only the page's own background poll goes on), nothing in it says a state
-//   was checked, every fact a contract would give says "no contract yet", and it has no plan, confirm or start control.
+// - Without the local helper (the file:// page, the website's demo) TutorEval's form can be read and filled in, but
+//   nothing is asked of anyone, there is no plan, confirmation or start, and no run state is drawn.
+// - With the helper, choosing TutorEval and filling in its form asks nothing until the person asks for a plan (only the
+//   page's own background poll goes on). The joint runs with the helper and Core are tutoreval-browser.test.mjs.
 // - The address names the protocol; a switch withdraws every confirmation; Premium's setup survives the trip.
 // - No sideways scroll from 320 to 3840 px, both protocols, both languages; no hover repeats what is visible.
 //
@@ -92,18 +93,19 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
   }
 }
 
-// What the prototype holds: its controls, what they can do, and what it says.
-const protoFacts = () => {
+// What TutorEval's view holds without the helper: its controls, what they can do, and what it says.
+const teFacts = () => {
   const box = document.getElementById("new-eval");
-  const buttons = [...box.querySelectorAll("button")].filter(b => !b.closest("#wb-alert")).map(b => (b.classList.contains("pr-opt") ? "pr-opt:" + b.dataset.proto : b.className));
+  const buttons = [...box.querySelectorAll("button")].filter(b => !b.closest("#wb-alert")).map(b => (b.classList.contains("pr-opt") ? "pr-opt:" + b.dataset.proto : b.id + (b.disabled ? ":off" : "")));
   const inputs = [...box.querySelectorAll("input, select, textarea")].map(n => [n.id, n.type, n.disabled]);
-  const lists = [...box.querySelectorAll(".tp-list")].map(tb => [tb.id, [...tb.querySelectorAll("tbody td")].map(td => td.textContent.trim())]);
-  const plates = [...box.querySelectorAll(".tp-plate")].map(s => [s.id, s.querySelector(".tp-tag") ? s.querySelector(".tp-tag").textContent : null]);
+  const plates = [...box.querySelectorAll(".te-plate")].map(s => s.id);
   return {
-    buttons, inputs, lists, plates, banner: (document.getElementById("tp-banner") || {}).textContent || null,
+    buttons, inputs, plates, need: (box.querySelector(".te-need") || {}).textContent || null,
     premium: ["ne-1", "ne-live", "ne-sum", "ne-make", "wb-2", "wb-3", "wb-4", "wb-5", "sp-sum", "ne-pre"].filter(id => document.getElementById(id)),
-    marks: box.querySelectorAll(".ne-pre-s, .sy-state, .dr-state, .wb-cmd").length,
+    live: !!document.getElementById("te-live") && document.getElementById("te-live").children.length,
+    marks: box.querySelectorAll(".ne-pre-s, .sy-state, .dr-state, .wb-cmd, [data-state]").length,
     text: box.textContent.replace(/\s+/gu, " "),
+    plate: ((document.getElementById("te-1") || {}).textContent || "").replace(/\s+/gu, " "),
   };
 };
 
@@ -120,11 +122,11 @@ test("the protocol is chosen inside the new evaluation: no new rail entry, Premi
     assert.deepEqual(await h.eval("[...document.querySelectorAll('#pr-choose .pr-opt')].map(b => [b.dataset.proto, b.getAttribute('aria-pressed')])"), [["premium", "true"], ["tutoreval", "false"]]);
     assert.equal(await h.text("#pr-choose-k"), "Evaluation protocol");
     assert.match(await h.text('.pr-opt[data-proto="premium"]'), /Premium set.*Multi-turn conversations · counted in conversations.*On Core's contracts/u);
-    assert.match(await h.text('.pr-opt[data-proto="tutoreval"]'), /TutorEval.*Single-turn responses · counted in case runs.*Interaction prototype · awaiting the B9-A contract/u);
+    assert.match(await h.text('.pr-opt[data-proto="tutoreval"]'), /TutorEval.*Single-turn responses · counted in case runs.*On the B9-A contract · offline replay in the local helper/u);
     // Premium's three ways in, its Plate I and its live plates, as before.
     assert.deepEqual(await h.eval("[...document.querySelectorAll('.ne-mode')].map(b => [b.dataset.mode, b.getAttribute('aria-pressed')])"), [["quick", "true"], ["full", "false"], ["import", "false"]]);
     assert.equal(await h.eval("!!document.getElementById('ne-1') && !!document.getElementById('ne-live') && !!document.getElementById('wb-2')"), true);
-    assert.equal(await h.eval("!!document.getElementById('tp-banner')"), false);
+    assert.equal(await h.eval("!!document.getElementById('te-1')"), false);
     // How each protocol counts: closed at first, one column each, every aspect in both.
     assert.equal(await h.eval("document.getElementById('pr-table').open"), false);
     await h.click("#pr-table > summary");
@@ -137,9 +139,11 @@ test("the protocol is chosen inside the new evaluation: no new rail entry, Premi
     assert.match(tx, /never converted, never added, never put on one axis/u);
     assert.match(tx, /one multi-turn conversation/u);
     assert.match(tx, /one case run \(one run of one case; the corpus sets how many runs each case has\)/u);
-    assert.match(tx, /the score is unavailable, never 0/u);
+    assert.match(tx, /the score is empty \(unscored\), never 0, and the page works out no overall score/u);
     assert.match(tx, /B4-CORE · B5-A · N9-A · B6-A · B6-R05 · B7-A · B8-A/u);
-    assert.match(await h.text('#pr-table tr[data-row="run"] td[data-proto="tutoreval"]'), /^no contract yet/u);
+    assert.match(await h.text('#pr-table tr[data-row="run"] td[data-proto="tutoreval"]'), /^running · stopping · stopped · completed · failed \(B9-A's progress\); completed is not a pass$/u);
+    assert.equal(await h.text('#pr-table tr[data-row="contract"] td[data-proto="tutoreval"]'), "B9-A");
+    assert.match(await h.text('#pr-table tr[data-row="elig"] td[data-proto="tutoreval"]'), /^no eligibility rule/u);
     assert.match(tx, /Sources: Premium set: tools\/premium-dashboard\/B4-CORE\.zh-CN\.md/u);
     // Its open state lasts through a redraw.
     await h.click('.ne-mode[data-mode="full"]');
@@ -147,7 +151,7 @@ test("the protocol is chosen inside the new evaluation: no new rail entry, Premi
   });
 });
 
-test("TutorEval is a labelled prototype: it reads nothing, asks nothing, says nothing was checked and offers no way to run", async () => {
+test("without the helper, TutorEval shows Plate I with every field off: nothing is asked, planned, confirmed or started", async () => {
   for (const lang of ["en", "zh"]) {
     await withPage({ lang }, async h => {
       await h.sample();
@@ -157,43 +161,24 @@ test("TutorEval is a labelled prototype: it reads nothing, asks nothing, says no
       await h.click('.pr-opt[data-proto="tutoreval"]');
       assert.equal(await h.eval("location.hash"), "#new?proto=tutoreval");
       assert.deepEqual(await h.eval("[...document.querySelectorAll('#pr-choose .pr-opt')].map(b => b.getAttribute('aria-pressed'))"), ["false", "true"]);
-      const f = await h.call(protoFacts);
-      // Labelled as a prototype, everywhere.
-      assert.match(f.banner, lang === "en" ? /Interaction prototype · cannot run.*no formal contract yet \(Codex's B9-A is awaited\).*nothing is read, nothing is asked of the local helper or Core, no plan is made, and nothing can be confirmed or started/u
-        : /交互原型 · 不可执行.*还没有正式契约（等待 Codex 的 B9-A）.*不读取任何文件，不向本机助手或 Core 发请求，不生成计划，也不能确认或启动/u);
-      assert.deepEqual(f.plates.map(p => p[0]), ["tp-1", "tp-2", "tp-3", "tp-4", "tp-5"]);
-      for (const [, tag] of f.plates) assert.equal(tag, lang === "en" ? "Prototype · not wired" : "原型 · 未接入");
-      assert.equal(await h.text(".tp-mode .ne-mode-name"), lang === "en" ? "Replay frozen responses" : "重放冻结回应");
-      // None of Premium's plates, plan, confirmation, run, command or pre-run check; no state mark of Core's.
+      const f = await h.call(teFacts);
+      assert.match(f.need, lang === "en" ? /TutorEval is planned and run only through the local helper: in the checkout run npm run build, then npm run observatory/u
+        : /TutorEval 只能经本机助手计划和执行：在仓库里先运行 npm run build，再运行 npm run observatory/u);
+      // Plate I only: no plan, confirmation, run or result plate, no state of any run, none of Premium's plates.
+      assert.deepEqual(f.plates, ["te-1"]);
+      assert.equal(f.live, 0);
       assert.deepEqual(f.premium, []);
       assert.equal(f.marks, 0);
-      // The only buttons choose the protocol; the few controls change the drawing only, and the corpus list is shut.
-      assert.deepEqual(f.buttons, ["pr-opt:premium", "pr-opt:tutoreval"]);
-      assert.deepEqual(f.inputs, [["tp-corpus", "select-one", true], ...["all_available", "explicit_cases", "available_limit", "explicit_cases_limit"].map(v => ["tp-select-" + v, "radio", false]),
-        ["tp-full", "checkbox", false], ["tp-locale-en", "radio", false], ["tp-locale-zh-CN", "radio", false]]);
-      // Every fact a contract would give says so, never blank, never 0, never a state.
-      const none = lang === "en" ? "No contract yet" : "契约未提供";
-      assert.deepEqual(f.lists.map(([id, cells]) => [id, cells.length, cells.every(c => c === none)]), [["tp-plan", 7, true], ["tp-calls", 3, true], ["tp-checks", 8, true], ["tp-run", 5, true]]);
-      assert.equal(await h.text('#tp-sum dd:nth-of-type(4)'), none, "size: no contract yet");
-      assert.doesNotMatch(f.text, lang === "en" ? /\bverified\b|✓|\$0\b|\b0 calls\b/u : /已核验|核验通过|✓|\$0\b|0 次调用/u);
-      assert.match(f.text, lang === "en" ? /There is no “Make the plan” here/u : /这里没有「生成计划」/u);
-      assert.match(f.text, lang === "en" ? /There is no confirmation box and no start button here/u : /这里没有确认框，也没有启动按钮/u);
-      // The choices change the drawing and nothing else.
-      await h.click("#tp-select-explicit_cases_limit");
-      assert.equal(await h.eval("!!document.querySelector('#tp-1 [data-row=cases]') && !!document.getElementById('tp-limit')"), true);
-      await h.fill("#tp-limit", "3");
-      await h.click("#tp-full");
-      await h.click("#tp-locale-zh-CN");
-      const sum = await h.text("#tp-sum");
-      assert.match(sum, lang === "en" ? /Named cases, then the first n \(n = 3\)/u : /指定后再取前 n 个（n = 3）/u);
-      assert.match(sum, lang === "en" ? /Complete corpus\s*required/u : /完整语料\s*要求/u);
-      assert.match(sum, /zh-CN/u);
-      assert.equal(await h.eval("location.hash"), "#new?proto=tutoreval", "the prototype's choices stay out of the address");
-      await h.click("#tp-select-all_available");
-      assert.equal(await h.eval("!!document.getElementById('tp-limit')"), false);
+      assert.equal(await h.text(".te-mode .ne-mode-name"), lang === "en" ? "Replay frozen responses" : "重放冻结回应");
+      // The only buttons choose the protocol; the list button and every field are off.
+      assert.deepEqual(f.buttons, ["pr-opt:premium", "pr-opt:tutoreval", "te-list:off"]);
+      assert.deepEqual(f.inputs, [["te-file", "text", true], ...["all", "cases", "limit", "casesLimit"].map(v => ["te-way-" + v, "radio", true]), ["te-attempt", "number", true]]);
+      assert.equal(await h.eval("!!document.getElementById('te-make') || !!document.getElementById('te-confirm') || !!document.getElementById('te-start')"), false);
+      assert.doesNotMatch(f.plate, lang === "en" ? /\bverified\b|✓|\$0\b|\bcompleted\b/u : /已核验|核验通过|✓|\$0\b|执行完成/u);
+      assert.match(f.text, lang === "en" ? /Not configured \(contract v1 offers none\)/u : /未配置（契约 v1 不提供）/u);
       await sleep(300);
-      assert.deepEqual(h.requests.slice(before), [], "no request of any kind while TutorEval is chosen and used");
-      // A spec dropped on the view is not the import's: the prototype reads nothing.
+      assert.deepEqual(h.requests.slice(before), [], "no request of any kind while TutorEval is chosen");
+      // A spec dropped on the view is not the import's.
       await h.eval("st.ne.mode = 'import'; true");
       assert.equal(await h.call(() => spOwnsDrop()), false);
       await h.eval("st.ne.mode = 'quick'; true");
@@ -205,7 +190,7 @@ test("the address names the protocol, a switch withdraws every confirmation, and
   await withPage({}, async h => {
     await h.sample();
     await h.eval("location.hash = '#new?proto=tutoreval'; true");
-    await h.until(() => !!document.getElementById("tp-banner"), "a link opens the prototype");
+    await h.until(() => !!document.getElementById("te-1"), "a link opens TutorEval");
     assert.equal(await h.call(() => neProto()), "tutoreval");
     // Back to Premium, then its full evaluation, with a confirmation held on a plan.
     await h.click('.pr-opt[data-proto="premium"]');
@@ -219,7 +204,7 @@ test("the address names the protocol, a switch withdraws every confirmation, and
     assert.deepEqual(await h.call(() => { const w = wbState(); return [w.plans.every(p => p.confirm === null), w.formGen]; }), [true, gen + 1], "the switch withdrew the confirmation");
     // A link to Premium's full evaluation (the address is replaced, never stacked) returns to it, its batch as it was.
     await h.eval("location.hash = '#new?mode=full'; true");
-    await h.until(() => !document.getElementById("tp-banner") && !!document.getElementById("ne-1"), "back to Premium");
+    await h.until(() => !document.getElementById("te-1") && !!document.getElementById("ne-1"), "back to Premium");
     assert.equal(await h.eval("location.hash"), "#new?mode=full");
     assert.equal(await h.eval("document.querySelector('.ne-mode[aria-pressed=true]').dataset.mode"), "full");
     assert.equal(await h.call(() => neNow().batchId), batch);
@@ -237,7 +222,7 @@ test("the address names the protocol, a switch withdraws every confirmation, and
   });
 });
 
-test("the website's demo copy shows the same choice and the same prototype, and asks for nothing", async () => {
+test("the website's demo copy shows the same choice and TutorEval's form, says it cannot run there, and asks for nothing", async () => {
   const dir = mkdtempSync(join(tmpdir(), "protocols-demo-"));
   try {
     writeDemo(dir);
@@ -247,9 +232,10 @@ test("the website's demo copy shows the same choice and the same prototype, and 
       await sleep(300);
       const before = h.requests.length;
       await h.click('.pr-opt[data-proto="tutoreval"]');
-      const f = await h.call(protoFacts);
-      assert.ok(f.banner, "the prototype");
-      assert.deepEqual(f.buttons, ["pr-opt:premium", "pr-opt:tutoreval"]);
+      const f = await h.call(teFacts);
+      assert.match(f.need, /The website's sample has no local helper: this only shows how TutorEval is planned and run\. Nothing can be planned, confirmed or started here, and there is no run state/u);
+      assert.deepEqual(f.buttons, ["pr-opt:premium", "pr-opt:tutoreval", "te-list:off"]);
+      assert.deepEqual(f.plates, ["te-1"]);
       assert.deepEqual(f.premium, []);
       await sleep(300);
       assert.deepEqual(h.requests.slice(before), []);
@@ -259,7 +245,7 @@ test("the website's demo copy shows the same choice and the same prototype, and 
   }
 });
 
-test("with the helper behind the page, the prototype adds no request: only the page's own background poll goes on", async t => {
+test("with the helper behind the page, choosing and filling in TutorEval asks nothing until a plan is asked for", async t => {
   if (!existsSync(join(repo, "dist/src/premium/plan-contract.js"))) { t.skip("needs npm run build"); return; }
   const { createWorkbench } = await import("./workbench-server.mjs");
   const wb = createWorkbench({ root: repo });
@@ -272,9 +258,10 @@ test("with the helper behind the page, the prototype adds no request: only the p
       await sleep(1500);
       const before = h.requests.length;
       await h.click('.pr-opt[data-proto="tutoreval"]');
-      await h.click("#tp-select-available_limit");
-      await h.fill("#tp-limit", "2");
-      await h.click("#tp-locale-zh-CN");
+      await h.fill("#te-file", "not-asked-for.json");
+      await h.click("#te-way-limit");
+      await h.fill("#te-limit", "2");
+      await h.fill("#te-attempt", "3");
       // Long enough for the poll (2.5 s) to come round at least once.
       await sleep(3500);
       const after = h.requests.slice(before).map(r => [r.method, r.url.slice(origin.length).replace(/\?.*$/u, "")]);
@@ -283,8 +270,9 @@ test("with the helper behind the page, the prototype adds no request: only the p
       // The recorder sees the page's helper calls: Premium's own read of the materials came before the switch.
       assert.ok(h.requests.slice(0, before).some(r => r.method === "POST" && r.url === origin + "/api/materials"), "the helper's calls are recorded");
       assert.ok(await h.eval("!!wbState().helper"), "the helper is still followed");
-      assert.equal(await h.eval("!!document.getElementById('tp-banner') && !document.getElementById('ne-live')"), true);
-      assert.equal(await h.eval("document.getElementById('tp-running').hidden"), true, "no Premium run in progress");
+      assert.equal(await h.eval("!!document.getElementById('te-1') && !document.getElementById('ne-live')"), true);
+      assert.equal(await h.eval("document.getElementById('te-make').disabled"), false, "a plan can be asked for");
+      assert.equal(await h.eval("st.te.plan"), null, "but none was");
     });
   } finally {
     await wb.close();
@@ -300,7 +288,7 @@ test("no width from 320 to 3840 px scrolls sideways for either protocol, and no 
       for (const proto of ["premium", "tutoreval"]) {
         await h.click(`.pr-opt[data-proto="${proto}"]`);
         await h.eval("document.getElementById('pr-table').open = true; true");
-        if (proto === "tutoreval") { await h.click("#tp-select-explicit_cases_limit"); }
+        if (proto === "tutoreval") { await h.eval("st.te.form.way = 'casesLimit'; st.te.form.caseIds = ['fraction-misconception-001']; render(); true"); await sleep(150); }
         for (const [width, height] of [[3840, 2160], [2560, 1440], [1920, 1080], [1440, 900], [1366, 768], [1024, 768], [720, 900], [390, 844], [320, 640]]) {
           await h.page.viewport(width, height);
           await sleep(180);
@@ -308,14 +296,14 @@ test("no width from 320 to 3840 px scrolls sideways for either protocol, and no 
             const out = { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, cards: null, beside: null };
             const cards = [...document.querySelectorAll(".pr-opt")].map(n => n.getBoundingClientRect());
             out.cards = cards.length === 2 && cards[1].top === cards[0].top ? "row" : "stack";
-            const f = document.querySelector("#tp-1 .ne-form"), s = document.getElementById("tp-sum");
+            const f = document.querySelector("#te-1 .ne-form"), s = document.getElementById("te-sum");
             if (f && s) out.beside = s.getBoundingClientRect().left >= f.getBoundingClientRect().right;
             return out;
           });
           if (r.over > 0) found.push(`${lang} ${proto} ${width}px: ${r.over}px sideways`);
           if (width >= 1024 && r.cards !== "row") found.push(`${lang} ${proto} ${width}px: protocol cards not side by side`);
           if (width <= 390 && r.cards !== "stack") found.push(`${lang} ${proto} ${width}px: protocol cards squeezed side by side`);
-          if (proto === "tutoreval" && width >= 1366 && r.beside !== true) found.push(`${lang} ${width}px: prototype summary not beside the form`);
+          if (proto === "tutoreval" && width >= 1366 && r.beside !== true) found.push(`${lang} ${width}px: TutorEval's summary not beside the form`);
         }
         await h.page.viewport(1440, 900);
         await sleep(150);
@@ -327,7 +315,7 @@ test("no width from 320 to 3840 px scrolls sideways for either protocol, and no 
         const h1 = sq(document.getElementById("view-title").textContent);
         for (const x of document.querySelectorAll("#new-eval h2, #new-eval h3")) if (sq(x.textContent) === h1) out.push("heading " + h1);
         // A word missing from the list shows as its key.
-        for (const x of document.querySelectorAll("#new-eval *")) if (!x.children.length && /^(pr|tp)[A-Z]\w*$/u.test(x.textContent.trim())) out.push("key " + x.textContent.trim());
+        for (const x of document.querySelectorAll("#new-eval *")) if (!x.children.length && /^(pr|te)[A-Z]\w*$/u.test(x.textContent.trim())) out.push("key " + x.textContent.trim());
         return out;
       });
       assert.deepEqual(bad, [], lang);

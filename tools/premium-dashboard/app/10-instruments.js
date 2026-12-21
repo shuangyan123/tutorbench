@@ -289,7 +289,9 @@ function evalPlate(x, n, nums) {
     [t("eStarted"), x.startedAt ? when(x.startedAt) : null],
     [t("hScoring"), shortIdentity(x.scoringIdentity), "mono", x.scoringIdentity],
     report ? [t("eHealth"), plateLink(nums.get(report))] : null,
-    [t("instFile"), x.path, "mono"]]));
+    [t("instFile"), x.path, "mono"],
+    // A result this page's own TutorEval run produced and claimed by its bytes (B9-B, app/23).
+    x.attest ? [t("teAttest"), t("teAttestV", { i: x.attest.invocationId, h: x.attest.planHash.slice(0, 12) + "…", a: x.attest.attempt }), null, x.attest.resultSha256] : null]));
   // A failure-signal rate as the CLI prints it: n/a while any case run's evidence is unavailable, with the three counts.
   const rateFig = (label, s, fallback) => {
     const r = s ? s.rate : fallback;

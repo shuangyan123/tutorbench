@@ -1,0 +1,220 @@
+// The page's reader of Codex's B9-A contract (tutoreval.js, OBS-002 B9-B) against the real helper routes and Core
+// (tutor-eval-server.mjs over dist, in process): every answer the helper gives reads, and every way an answer, a
+// ledger, a plan file or a result can be wrong is refused. Synthetic corpus only, written under artifacts/ and removed
+// after; no model is called.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { URLSearchParams } from "node:url";
+import "./instruments.js";
+import "./tutoreval.js";
+
+const TE = globalThis.ObservatoryTutorEval, IN = globalThis.ObservatoryInstruments;
+const root = join(import.meta.dirname, "../..");
+const built = existsSync(join(root, "dist/src/runner/tutor-eval-offline.js"));
+const clone = v => JSON.parse(JSON.stringify(v));
+
+test("the plan request has only the keys its way needs, and a form the contract refuses is never sent", () => {
+  const base = { file: "demo.json", caseIds: ["b", "a"], limit: 2, attempt: 1 };
+  assert.deepEqual(TE.requestOf({ ...base, way: "all" }).body, { file: "demo.json", attempt: 1 });
+  assert.deepEqual(TE.requestOf({ ...base, way: "cases" }).body, { file: "demo.json", caseIds: ["b", "a"], attempt: 1 });
+  assert.deepEqual(TE.requestOf({ ...base, way: "limit" }).body, { file: "demo.json", limit: 2, attempt: 1 });
+  assert.deepEqual(Object.keys(TE.requestOf({ ...base, way: "casesLimit" }).body), ["file", "caseIds", "limit", "attempt"]);
+  const rule = f => TE.requestOf(f).rule;
+  for (const file of ["", "../x.json", "a/b.json", ".x.json", "x.jsonl", "x .json", "中.json"]) assert.equal(rule({ ...base, way: "all", file }), "file", file);
+  assert.equal(rule({ ...base, way: "cases", caseIds: [] }), "caseIds");
+  assert.equal(rule({ ...base, way: "cases", caseIds: ["a", ""] }), "caseIds");
+  assert.equal(rule({ ...base, way: "cases", caseIds: ["a", "a"] }), "caseIdsTwice");
+  for (const limit of [0, -1, 1.5, NaN, "2"]) assert.equal(rule({ ...base, way: "limit", limit }), "limit");
+  for (const attempt of [0, 2.5, NaN, null]) assert.equal(rule({ ...base, way: "all", attempt }), "attempt");
+  assert.equal(rule({ ...base, way: "resume" }), "way");
+  assert.deepEqual(TE.parseCaseIds(" a, b\nc，d  e "), ["a", "b", "c", "d", "e"]);
+});
+
+test("errors are named only as the contract or the helper names them, at their status", () => {
+  assert.deepEqual(TE.readError("run", 409, '{"error":"output_exists"}'), { code: "output_exists", known: true });
+  assert.deepEqual(TE.readError("run", 404, '{"error":"plan_unknown"}'), { code: "plan_unknown", known: true });
+  assert.deepEqual(TE.readError("progress", 409, '{"error":"integrity"}'), { code: "integrity", known: true });
+  assert.deepEqual(TE.readError("plan", 404, '{"error":"not_found"}'), { code: "not_found", known: true });
+  assert.deepEqual(TE.readError("run", 500, '{"error":"output_exists"}'), { code: "http_500", known: false }, "a code at another status");
+  assert.deepEqual(TE.readError("progress", 409, '{"error":"run_busy"}'), { code: "http_409", known: false }, "another call's code");
+  assert.deepEqual(TE.readError("run", 409, '{"error":"run_busy","detail":"x"}'), { code: "http_409", known: false }, "extra keys");
+  assert.deepEqual(TE.readError("run", 502, "<html>"), { code: "http_502", known: false });
+});
+
+// A synthetic corpus of the dataset's first cases, two runs each; the helper routes over it.
+async function withHelper(t, run) {
+  if (!built) { t.skip("needs npm run build"); return; }
+  const { deriveTutorResponseId } = await import("../../dist/src/corpus/identity.js");
+  const { loadTutorEvalDataset } = await import("../../dist/src/datasets/index.js");
+  const { tutorEvalApi } = await import("./tutor-eval-server.mjs");
+  const dataset = await loadTutorEvalDataset();
+  const ids = dataset.cases.slice(0, 3).map(c => c.id);
+  const file = "tutoreval-page-" + randomUUID().slice(0, 8) + ".json", source = join(root, "artifacts", file);
+  const base = { schemaVersion: 1, corpusId: "observatory-synthetic", corpusVersion: "1", datasetId: dataset.id, datasetVersion: dataset.version, coverage: "partial", runsPerCase: 2,
+    tutor: { provider: "review_workspace", model: "synthetic", promptVersion: "1" }, createdAt: "2026-12-21T00:00:00.000Z", provenance: "review_workspace" };
+  const responses = ids.flatMap(caseId => [1, 2].map(runIndex => {
+    const caseVersion = dataset.cases.find(c => c.id === caseId).version;
+    return { schemaVersion: 1, responseId: deriveTutorResponseId({ ...base, caseId, caseVersion, runIndex }), caseId, caseVersion, runIndex, responseText: "Synthetic.", provenance: base.provenance };
+  }));
+  mkdirSync(dirname(source), { recursive: true });
+  writeFileSync(source, JSON.stringify({ ...base, responses }));
+  const api = tutorEvalApi(root, () => false), outputs = new Set();
+  const call = async (op, body) => { const r = await api.routes["POST /api/tutor-eval/" + op](body, new URLSearchParams()); return Array.isArray(r) ? { status: r[0], body: r[1] } : { status: 200, body: r }; };
+  try {
+    await run({ file, ids, call, outputs });
+  } finally {
+    await api.close();
+    rmSync(source, { force: true });
+    for (const d of outputs) rmSync(d, { recursive: true, force: true });
+  }
+}
+
+test("the helper's plans read for all four ways, and the page's own plan hash is Core's", async t => {
+  await withHelper(t, async ({ file, ids, call }) => {
+    const forms = { all: {}, cases: { caseIds: [ids[2], ids[0]] }, limit: { limit: 2 }, casesLimit: { caseIds: [ids[2], ids[1]], limit: 1 } };
+    for (const [way, extra] of Object.entries(forms)) {
+      const req = TE.requestOf({ file, way, attempt: 3, ...extra });
+      assert.ok(req.ok, way);
+      const got = await call("plan", req.body);
+      assert.equal(got.status, 200, way);
+      const r = TE.readPlan(clone(got.body), req.body);
+      assert.ok(r.ok, way + " " + r.rule);
+      assert.equal(r.plan.selection.mode, TE.MODE_OF[way]);
+      assert.equal(await TE.planHashOf(r.plan), r.plan.planHash, way + ": the page's hash is Core's");
+      assert.equal(TE.planCounts(r.plan).judge, r.plan.tasks.length, "every task of this dataset needs a Judge");
+      // Sorted by id, then the first N.
+      if (way === "casesLimit") assert.deepEqual(r.plan.selection.selectedCaseIds, [[ids[2], ids[1]].sort()[0]]);
+    }
+  });
+});
+
+test("a plan answer out of contract is refused, field by field", async t => {
+  await withHelper(t, async ({ file, ids, call }) => {
+    const body = TE.requestOf({ file, way: "cases", caseIds: [ids[0], ids[1]], attempt: 1 }).body;
+    const good = (await call("plan", body)).body;
+    const bad = (rule, change, b = body) => { const v = clone(good); change(v); const r = TE.readPlan(v, b); assert.equal(r.ok, false, rule); assert.equal(r.rule, rule, rule); };
+    bad("keys", v => { v.extra = 1; });
+    bad("planId", v => { v.planId = "P"; });
+    bad("planKeys", v => { v.plan.model = "x"; });
+    bad("planKeys", v => { const { attempt, ...rest } = v.plan; v.plan = { attempt, ...rest }; });
+    bad("protocol", v => { v.plan.protocol = "premium"; });
+    bad("attempt", v => { v.plan.attempt = 2; });
+    bad("file", v => { v.plan.file = "other.json"; });
+    bad("corpusId", v => { v.plan.corpusId = ""; });
+    bad("materialSha", v => { v.plan.corpusSha256 = "abc"; });
+    bad("scoring", v => { delete v.plan.scoring.casePassThreshold; });
+    bad("judge", v => { v.plan.judge = { model: "x" }; });
+    bad("runsPerCase", v => { v.plan.runsPerCase = 0; });
+    bad("selectionMode", v => { v.plan.selection.mode = "all_available"; });
+    bad("selectionRequested", v => { v.plan.selection.requestedCaseIds.reverse(); });
+    bad("selectionLimit", v => { v.plan.selection.limit = 5; });
+    bad("selectionIds", v => { v.plan.selection.selectedCaseIds.push(v.plan.selection.selectedCaseIds[0]); });
+    bad("selectionOutside", v => { v.plan.selection.selectedCaseIds[0] = ids[2]; });
+    bad("tasks", v => { v.plan.tasks.pop(); });
+    bad("tasks", v => { v.plan.selection.selectedResponseCount = 3; });
+    bad("taskKeys", v => { v.plan.tasks[0].score = 0; });
+    bad("taskOrder", v => { [v.plan.tasks[0], v.plan.tasks[1]] = [v.plan.tasks[1], v.plan.tasks[0]]; });
+    bad("taskFields", v => { v.plan.tasks[0].requiresJudge = "yes"; });
+    bad("taskCase", v => { v.plan.tasks[1].requiresJudge = false; });
+    bad("taskResponses", v => { v.plan.tasks[1].responseId = v.plan.tasks[0].responseId; });
+    bad("planHash", v => { v.plan.planHash = "H"; });
+    bad("output", v => { v.plan.output = "runs/tutor-eval/other/result.json"; });
+    // A hash that is well formed but not the plan's: the page's own hash tells.
+    const v = clone(good);
+    v.plan.planHash = "0".repeat(64); v.plan.output = "runs/tutor-eval/" + v.plan.planHash + "/result.json";
+    assert.ok(TE.readPlan(v, body).ok);
+    assert.notEqual(await TE.planHashOf(v.plan), v.plan.planHash);
+    const w = clone(good);
+    w.plan.tasks[0].requiresJudge = false; w.plan.tasks[1].requiresJudge = false;
+    assert.ok(TE.readPlan(w, body).ok, "a changed field keeps the shape");
+    assert.notEqual(await TE.planHashOf(w.plan), w.plan.planHash, "but not the hash");
+  });
+});
+
+test("a run's answers, ledger, plan file and result read as the contract says, and every tampering is refused", async t => {
+  await withHelper(t, async ({ file, call, outputs }) => {
+    const body = TE.requestOf({ file, way: "all", attempt: 1 }).body;
+    const { planId, plan } = (await call("plan", body)).body;
+    outputs.add(join(root, "runs/tutor-eval", plan.planHash));
+    const started = (await call("run", { planId, planHash: plan.planHash, confirm: true })).body;
+    assert.ok(TE.readStart(clone(started), plan).ok);
+    assert.equal(TE.readStart({ ...started, completed: 1 }, plan).rule, "start");
+    assert.equal(TE.readStart({ ...started, state: "completed" }, plan).ok, false);
+    assert.equal(TE.readStart({ ...started, planHash: "0".repeat(64) }, plan).rule, "planHash");
+    assert.equal(TE.readStart({ ...started, total: 99 }, plan).rule, "counts");
+    assert.equal(TE.readStart({ ...started, invocationId: "I" }, plan).rule, "invocationId");
+    const held = { planHash: plan.planHash, invocationId: started.invocationId, total: plan.tasks.length };
+    let prev = started, seen = [started.state];
+    for (let i = 0; i < 200 && prev.state === "running"; i++) {
+      await sleep(5);
+      const p = (await call("progress", { protocol: TE.PROTOCOL, planHash: plan.planHash, invocationId: started.invocationId })).body;
+      const r = TE.readProgress(clone(p), held, prev);
+      assert.ok(r.ok, r.rule);
+      prev = p; seen.push(p.state);
+    }
+    assert.equal(prev.state, "completed");
+    const final = prev;
+    // Progress that moves back, or names another run, is refused.
+    const bad = (rule, p, before = final) => assert.equal(TE.readProgress(p, held, before).rule, rule, rule);
+    bad("backwards", { ...final, state: "running", resultSha256: null });
+    bad("backwards", { ...started, completed: 0 }, { ...started, completed: 2 });
+    bad("backwards", { ...started, state: "running" }, { ...started, state: "stopping" });
+    bad("resultSha256", { ...final, resultSha256: "f".repeat(64) });
+    bad("resultSha256", { ...final, state: "stopped" }, null);
+    bad("resultSha256", { ...final, resultSha256: null }, null);
+    bad("resultSha256", { ...final, resultSha256: final.resultSha256.toUpperCase() }, null);
+    bad("counts", { ...final, completed: final.total - 1 }, null);
+    bad("counts", { ...started, completed: final.total + 1 }, null);
+    bad("invocationId", { ...final, invocationId: randomUUID() });
+    bad("planHash", { ...final, planHash: "0".repeat(64) });
+    bad("protocol", { ...final, schemaVersion: 2 });
+    bad("state", { ...started, state: "paused" }, null);
+    bad("keys", { ...final, reason: "x" });
+    assert.ok(TE.readProgress({ ...started, state: "stopping", completed: 2 }, held, { ...started, completed: 2 }).ok, "stopping from running");
+    assert.ok(TE.readProgress({ ...final }, held, { ...started, state: "stopping", completed: 6 }).ok, "completed after a stop was asked");
+    // The files.
+    const dir = join(root, "runs/tutor-eval", plan.planHash);
+    const ledger = readFileSync(join(dir, "ledger.jsonl"), "utf8"), planText = readFileSync(join(dir, "plan.json"), "utf8"), bytes = readFileSync(join(dir, "result.json"));
+    assert.ok(TE.readLedger(ledger, final).ok);
+    assert.ok(TE.readPlanFile(planText, plan).ok);
+    assert.equal(await TE.sha256Hex(new Uint8Array(bytes)), final.resultSha256, "the bytes hash to the receipt");
+    const lines = ledger.trimEnd().split("\n");
+    const L = (rule, text) => assert.equal(TE.readLedger(text, final).rule, rule, rule);
+    L("ledgerEnd", ledger.trimEnd());
+    L("ledgerLine", "x\n" + ledger);
+    L("ledgerLast", lines.slice(0, -1).join("\n") + "\n");
+    L("ledgerSteps", [lines[0], ...lines.slice(2)].join("\n") + "\n");
+    L("ledgerSteps", lines.slice(1).join("\n") + "\n");
+    L("ledgerLine", [lines[0].replace('{"protocol"', '{"schemaVersion":1,"protocol"').replace(',"schemaVersion":1', ""), ...lines.slice(1)].join("\n") + "\n");
+    L("ledger_invocationId", lines.map(l => l.replace(final.invocationId, randomUUID())).join("\n") + "\n");
+    assert.equal(TE.readPlanFile(planText + " ", plan).rule, "planFile");
+    assert.equal(TE.readPlanFile(JSON.stringify({ ...plan, attempt: 2 }), plan).rule, "planFile");
+    // The result: this invocation's, of this plan, unscored where a Judge is needed.
+    const value = JSON.parse(bytes.toString("utf8"));
+    const ok = TE.readResult(clone(value), plan, final, IN.kindOf);
+    assert.ok(ok.ok, ok.rule);
+    assert.deepEqual(ok.counts, { passed: 0, failed: 0, error: plan.tasks.length });
+    assert.equal(value.evaluation.overallScore, null);
+    const R = (rule, change) => { const v = clone(value); change(v); assert.equal(TE.readResult(v, plan, final, IN.kindOf).rule, rule, rule); };
+    R("kind", v => { delete v.evaluation; });
+    R("corpusId", v => { v.corpusId = "other"; });
+    R("selection", v => { v.evaluationSelection.limit = 1; });
+    R("scoring", v => { v.scoring.casePassThreshold = 0.5; });
+    R("runId", v => { v.evaluation.runId = randomUUID(); });
+    R("judge", v => { v.evaluation.judge = { provider: "x", model: "y" }; });
+    R("dataset", v => { v.evaluation.datasetVersion = "0"; });
+    R("evaluatorVersion", v => { v.evaluation.evaluatorVersion = "0"; });
+    R("scoringIdentity", v => { v.evaluation.scoringProvenance.identity = "x"; });
+    R("shape", v => { v.evaluation.runsPerCase = 1; });
+    R("caseRuns", v => { v.evaluation.caseResults.pop(); });
+    R("caseOrder", v => { const c = v.evaluation.caseResults; [c[0], c[1]] = [c[1], c[0]]; });
+    R("unscored", v => { v.evaluation.caseResults[0].overallScore = 0; });
+    R("unscored", v => { Object.assign(v.evaluation.caseResults[0], { status: "failed" }); v.evaluation.errorCount--; v.evaluation.failedCount++; });
+    R("unscored", v => { v.evaluation.caseResults[0].diagnostics = []; });
+    R("counts", v => { v.evaluation.errorCount = 0; });
+  });
+});
