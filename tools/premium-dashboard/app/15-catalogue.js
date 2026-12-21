@@ -49,7 +49,7 @@ function purposeWord(e) {
   return [base, gate, split].filter(Boolean).join(" · ");
 }
 function sourceWord(e) {
-  const data = e.source.data === "sample" ? t("srcKindSample") : e.source.data ? t("srcKindFolder") : null;
+  const data = e.source.data === "sample" ? t("srcKindSample") : e.source.data === "te-run" ? t("srcKindTeRun") : e.source.data ? t("srcKindFolder") : null;
   const mode = e.source.mode ? t("mode_" + e.source.mode) === "mode_" + e.source.mode ? code(e.source.mode) : t("mode_" + e.source.mode) : null;
   return { data, mode };
 }
@@ -57,6 +57,7 @@ function statusWord(e) {
   const s = e.status;
   if (!s.value) return null;
   if (s.from === "progress") return t("stProgress_" + s.value);
+  if (s.from === "te-run") return t("stTeRun_" + s.value);
   if (s.value === "planned") return t("stPlanned");
   // A P1 audit's status in words (as the instruments view says it); its code stays a hover on the catalogue line.
   if (e.system === "p1-audit") return tOr("p1s_" + s.value, s.value);

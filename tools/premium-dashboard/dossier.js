@@ -141,11 +141,15 @@
       const elig = synthetic ? { value: "synthetic", rule: "sample" } : null;
       if (x.kind === "tutor-eval") {
         const who = uniq([x.tutor && x.tutor.label]), models = uniq([x.tutor && x.tutor.model, x.judge && x.judge.model]);
+        // A result this page's own TutorEval run wrote and the page claimed by its bytes (OBS-002 B9-B): its source is
+        // that run (offline replay in the local helper, B9-A), whatever the page loaded before; completed, by the
+        // helper's progress; eligibility as the protocol sets it (none), never the sample's.
+        const run = x.attest || null;
         return { ...base, title: x.runId, runId: x.runId, who, models, at: x.startedAt,
           purpose: { kind: "tutor-eval", cls: null, text: null, from: "file" },
-          source: { data: opts.sourceKind || null, mode: null, modeFrom: null, tape: false, corpus: x.corpus ? x.corpus.id || null : null },
-          status: { value: null, stopped: false, errors: x.counts.error, from: null },
-          eligibility: elig || { value: "unknown", rule: "protocol" },
+          source: { data: run ? "te-run" : opts.sourceKind || null, mode: run ? "offline_replay" : null, modeFrom: run ? "te-run" : null, tape: false, corpus: x.corpus ? x.corpus.id || null : null },
+          status: { value: run ? "completed" : null, stopped: false, errors: x.counts.error, from: run ? "te-run" : null },
+          eligibility: run ? { value: "unknown", rule: "protocol" } : elig || { value: "unknown", rule: "protocol" },
           scale: { n: x.caseRunCount, unit: UNITS["tutor-eval"], planned: null },
           relations: (derived.get(x) || []).map(id => ({ kind: "derived", value: id, targets: [id] })),
           search: norm([x.runId, x.path, x.dataset && x.dataset.id, ...who, ...models].join(" ")) };

@@ -284,6 +284,11 @@ test("a run: one confirmed start, its progress, completion, the result claimed b
     const dossier = await h.eval("document.getElementById('main').textContent.replace(/\\s+/g, ' ')");
     assert.match(dossier, new RegExp("Run receipt\\s*This page's TutorEval run " + run.invocationId + " · plan " + run.planHash.slice(0, 12) + "… · attempt 1", "u"));
     assert.doesNotMatch(dossier, /Overall\s*0\.00/u);
+    // Its source is this page's run, not the synthetic sample loaded before it; its eligibility the protocol's, never "synthetic".
+    assert.match(dossier, /Source and execution\s*This page's TutorEval run · Offline replay\s*from the local helper's progress of this page's run \(B9-A\)/u);
+    assert.match(dossier, /Execution state\s*Completed \(not a pass\)/u);
+    assert.match(dossier, /Evidence eligibility\s*Not set, per protocol/u);
+    assert.doesNotMatch(dossier, /Synthetic, not evidence|the figures are no real model's/u);
     assert.equal(await h.eval("!!document.querySelector('#ev-export, #ev-out, [id^=ev-gen]')"), false, "no evidence pack for a TutorEval result");
   });
 });
