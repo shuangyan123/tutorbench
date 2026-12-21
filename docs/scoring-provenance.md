@@ -27,7 +27,17 @@ category and overall aggregates are `null`. Available case-level scores and
 confirmed failure signals remain usable; partial Health scores cannot turn an
 incomplete Release Gate into PASS.
 
-Historical v1 results without provenance retain their original parsing bounds.
+Historical v1 results without provenance retain their numeric parsing bounds.
+G13 checks whether a run score has any possible contributor. Only case runs
+with a non-null overall score contribute, and a numeric run category needs
+a contributor with that category scored. With no contributors, all run
+aggregates must be null, even for empty or all-error inputs. Evaluators
+0.3a.1 through 0.3a.6 also suppress all run aggregates on any error.
+The first v1 runner (a4eecaf1) aggregated the scored subset. The any-error
+rule (da2f26a1) predates the version field (2f25bc33), so absent or unknown
+versions retain mixed-run compatibility. Independent abstention checks still
+apply. Missing rows alone do not imply an error in legacy imports.
+See the [G13 integration matrix](../tools/premium-dashboard/B9-G13.zh-CN.md).
 Successful parsing does **not** establish default scoring or valid aggregates.
 Health can retain supported normalized rubric evidence, but missing scoring
 identity prevents a new Release Gate PASS. New Health comparisons require
@@ -45,6 +55,7 @@ Corpus resume checks both the wrapper's explicit scoring configuration and
 authored inputs before reusing completed cases. A historical wrapper with a
 recorded configuration can have its case arithmetic verified while its
 unverifiable stored run aggregate is ignored and recomputed for the new run.
+Structural contradictions fail during import, before this recomputation.
 A wrapper with no scoring configuration cannot be resumed. No historical file
 is rewritten or given an assumed default configuration.
 
