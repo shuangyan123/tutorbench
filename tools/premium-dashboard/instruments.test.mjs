@@ -133,12 +133,13 @@ test("a broken file is named and not drawn; nothing is repaired", () => {
   const e4 = file("p1-audit-synthetic-stopped.json");
   e4.observedMetrics["J1.panelRecall"] = { count: 5, observedDenominator: 4 };
   assert.match(readErr(e4).detail, /observedMetrics\.J1\.panelRecall/u);
-  // Stated counts that differ from the case runs held are reported as they are.
+  // Stated counts that differ from the case runs held refuse the file, as Core's validator does (B9 R02): never read
+  // with a warning, never recounted.
   const e5 = file("health-steady/evaluation.json");
   e5.passedCount = 13;
-  const x = readOk(e5);
-  assert.equal(x.counts.passed, 11);
-  assert.deepEqual(x.warnings, [{ code: "instrument_count_mismatch", detail: "passedCount 13 ≠ 11" }]);
+  assert.equal(readErr(e5, "runs/a.json").detail, "runs/a.json: tutor-eval · caseRunCount 13 ≠ passed + failed + error 15 (not the shape Core's result contract gives it)");
+  e5.failedCount = 0;
+  assert.equal(readErr(e5, "runs/a.json").detail, "runs/a.json: tutor-eval · passedCount 13 ≠ 11 passed case runs held (its case runs do not hold together by Core's rules)");
 });
 
 test("text decoding: UTF-8 with and without a BOM, and UTF-16 as Windows PowerShell 5.1 writes it", () => {
@@ -368,7 +369,7 @@ test("B9 R01: scores read only when they follow Core's scoring rules; the page a
   for (const x of [0, 92]) {
     const v = structuredClone(runs.noJudge);
     v.overallScore = x;
-    assert.equal(I.scoringRule(v), "overallScore");
+    assert.deepEqual(I.resultRule(v), { kind: "scores", at: "overallScore" });
     assert.equal(readErr(v, "runs/r.json").detail, "runs/r.json: tutor-eval · overallScore (scores do not follow Core's scoring rules)");
     assert.equal(readErr(corpusOf(v), "runs/c.json").detail, "runs/c.json: tutor-eval-corpus · evaluation.overallScore (scores do not follow Core's scoring rules)");
   }
@@ -378,4 +379,138 @@ test("B9 R01: scores read only when they follow Core's scoring rules; the page a
   assert.ok(I.read(kept, "k.json").item);
   assert.equal((await I.readFile(kept, "k.json")).error.detail, "k.json: tutor-eval · scoringProvenance.identity (not the identity of its own scoring configuration)");
   assert.equal(await I.scoringIdentityOf(runs.deterministic.scoringProvenance.config), runs.deterministic.scoringProvenance.identity);
+});
+
+// ---------- B9 R02: the case runs must hold together by Core's rules ----------
+// Core is the oracle again (isTutorEvalRunResult with hasConsistentRunEvidence, and parseTutorResponseCorpusEvaluationResult
+// for a corpus result). Whole case-run records moved, repeated, dropped, added and renumbered, with the stated counts
+// kept in step or left as they were; then every field, one at a time, given another value or taken away. The page must
+// read exactly what Core reads, on Core's own results, on results without a scoring provenance and on corpus results.
+const COUNT_OF = { passed: "passedCount", failed: "failedCount", error: "errorCount" };
+function runChanges(v0) {
+  const out = [], m = (name, f) => out.push([name, f]);
+  const E = v => v.evaluation ?? v, L = E(v0).caseResults.length;
+  const step = (e, i, d) => { e[COUNT_OF[e.caseResults[i].status]] += d; };
+  for (let a = 0; a < L; a++) for (let b = 0; b < L; b++) if (a !== b) {
+    // GPT's change, from every record onto every other: counts kept in step, and (a few) as stated.
+    m("record " + a + " copied onto " + b + ", counts in step", v => { const e = E(v); step(e, b, -1); e.caseResults[b] = structuredClone(e.caseResults[a]); step(e, b, 1); });
+    if (a < 3 && b < 3) m("record " + a + " copied onto " + b, v => { const e = E(v); e.caseResults[b] = structuredClone(e.caseResults[a]); });
+  }
+  for (const i of new Set([0, L >> 1, L - 1])) {
+    m("record " + i + " twice, counts in step", v => { const e = E(v); e.caseResults.push(structuredClone(e.caseResults[i])); e.caseRunCount++; step(e, i, 1); });
+    m("record " + i + " twice", v => { const e = E(v); e.caseResults.push(structuredClone(e.caseResults[i])); });
+    m("record " + i + " dropped, counts in step", v => { const e = E(v); step(e, i, -1); e.caseResults.splice(i, 1); e.caseRunCount--; });
+    m("record " + i + " dropped", v => { E(v).caseResults.splice(i, 1); });
+    for (const r of [0, 2, 3, 99]) m("record " + i + " runIndex " + r, v => { E(v).caseResults[i].runIndex = r; });
+    m("record " + i + " runIndex + 1", v => { E(v).caseResults[i].runIndex++; });
+    m("record " + i + " caseVersion", v => { E(v).caseResults[i].caseVersion += ".1"; });
+    m("record " + i + " caseId", v => { E(v).caseResults[i].caseId = "synthetic-other"; });
+    m("record " + i + " caseId, Judge result too", v => { const c = E(v).caseResults[i]; c.caseId = "synthetic-other"; if (c.rawJudgeResult) c.rawJudgeResult.caseId = "synthetic-other"; });
+    m("record " + i + " as the next case", v => { const e = E(v), c = e.caseResults[i], d = e.caseResults[(i + 1) % L]; c.caseId = d.caseId; c.caseVersion = d.caseVersion; if (c.rawJudgeResult) c.rawJudgeResult.caseId = d.caseId; });
+    m("record " + i + " moved last", v => { const e = E(v); e.caseResults.push(...e.caseResults.splice(i, 1)); });
+  }
+  for (const k of ["caseCount", "runsPerCase", "caseRunCount", "passedCount", "failedCount", "errorCount"]) for (const d of [-1, 1]) m(k + (d > 0 ? " + 1" : " - 1"), v => { E(v)[k] += d; });
+  m("caseCount 0", v => { E(v).caseCount = 0; });
+  m("runsPerCase 1", v => { E(v).runsPerCase = 1; });
+  m("records reversed", v => { E(v).caseResults.reverse(); });
+  m("every runIndex 1", v => { E(v).caseResults.forEach(c => { c.runIndex = 1; }); });
+  m("no records, counts 0", v => { const e = E(v); e.caseResults = []; e.caseRunCount = e.passedCount = e.failedCount = e.errorCount = 0; });
+  return out;
+}
+const FIELD_VALUES = [undefined, null, "", " ", "x", -1, 0, 0.5, 1, 2, 99, [], {}, true];
+function fieldChanges(v0) {
+  const out = [];
+  const walk = (v, at) => {
+    if (at.length) for (const x of FIELD_VALUES) out.push([at.join(".") + " = " + JSON.stringify(x), at, x]);
+    if (Array.isArray(v)) for (const i of new Set([0, v.length - 1])) { if (i >= 0) walk(v[i], [...at, i]); }
+    else if (isObj(v)) for (const k of Object.keys(v)) walk(v[k], [...at, k]);
+  };
+  const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+  walk(v0, []);
+  return out.map(([name, at, x]) => [name, v => {
+    let q = v;
+    for (const k of at.slice(0, -1)) q = q[k];
+    const k = at.at(-1);
+    if (x !== undefined) q[k] = structuredClone(x);
+    else if (Array.isArray(q)) q.splice(k, 1);
+    else delete q[k];
+  }]);
+}
+
+test("B9 R02: one record per case and run, run numbers in range, one version per case, counts the records' own: the page reads what Core reads", async t => {
+  const { isTutorEvalRunResult } = await fromDist("contracts/tutor-eval-result-validation.js");
+  const { parseTutorResponseCorpusEvaluationResult } = await fromDist("contracts/tutor-response-corpus-evaluation-validation.js");
+  const core = v => { if (I.kindOf(v) !== "tutor-eval-corpus") return isTutorEvalRunResult(v); try { parseTutorResponseCorpusEvaluationResult(v); return true; } catch { return false; } };
+  const page = async v => { const r = await I.readFile(v, "x.json"); return r ? (r.item ? "read" : r.error.detail) : "not one"; };
+  // GPT's counter-example, exactly: the sample's steady result, ps-explicit-help-request's record over ps-underhelping's.
+  const steady = file("health-steady/evaluation.json");
+  const a = steady.caseResults.findIndex(c => c.caseId === "ps-explicit-help-request"), b = steady.caseResults.findIndex(c => c.caseId === "ps-underhelping");
+  assert.deepEqual([a, b, steady.caseResults[a].status, steady.caseResults[b].status], [0, 12, "passed", "passed"]);
+  const gpt = structuredClone(steady);
+  gpt.caseResults[b] = structuredClone(gpt.caseResults[a]);
+  assert.equal(gpt.overallScore, steady.overallScore);
+  assert.equal(isTutorEvalRunResult(gpt), false, "Core refuses it");
+  const why = "caseResults[12] repeats caseResults[0]: case ps-explicit-help-request, run 1 (its case runs do not hold together by Core's rules)";
+  assert.equal(await page(gpt), "x.json: tutor-eval · " + why);
+  assert.equal(readErr(gpt, "runs/e.json").detail, "runs/e.json: tutor-eval · " + why, "read() and readFile() alike: the bundled sample's reader too");
+  assert.equal(await page(corpusOf(gpt)), "x.json: tutor-eval-corpus · evaluation." + why);
+  assert.deepEqual(I.resultRule(gpt), { kind: "runs", at: "caseResults[12] repeats caseResults[0]: case ps-explicit-help-request, run 1" });
+  // Each of Core's run rules, named.
+  const named = (change, kind, at) => { const v = file("health-steady/evaluation.json"); change(v); assert.equal(isTutorEvalRunResult(v), false, at); assert.deepEqual(I.resultRule(v), { kind, at }); };
+  named(v => { v.caseResults[3].runIndex = 2; }, "runs", "caseResults[3].runIndex 2 > runsPerCase 1");
+  named(v => { v.runsPerCase = 2; v.caseResults[3].runIndex = 3; }, "runs", "caseResults[3].runIndex 3 > runsPerCase 2");
+  named(v => { v.runsPerCase = 2; v.caseResults[3] = { ...structuredClone(v.caseResults[2]), runIndex: 2, caseVersion: "9.9.9" }; v.passedCount--; v.failedCount++; }, "runs", "caseResults[3].caseVersion ≠ caseResults[2].caseVersion");
+  named(v => { v.passedCount--; v.failedCount++; }, "runs", "passedCount 10 ≠ 11 passed case runs held");
+  named(v => { v.caseRunCount++; v.errorCount++; }, "result", "caseRunCount 14 ≠ 13 case runs held");
+  named(v => { v.caseCount = 12; }, "runs", "caseResults 13 > caseCount × runsPerCase 12");
+  named(v => { v.runsPerCase = 2; v.caseCount = 7; }, "runs", "caseCount 7 < 13 cases held");
+  named(v => { v.failureSignalMetrics.criticalFailures.knownAbsentCount--; v.failureSignalMetrics.criticalFailures.unavailableCount++; }, "signals", "failureSignalMetrics.criticalFailures");
+  // And each case run's own evidence, on results whose other layers cannot tell (no provenance to work scores out
+  // again, no failure-signal metrics): recorded answer leakage left unflagged, a Judge's failure lowered, a rubric
+  // listed twice with two results, a case version that is not a string.
+  const bare = path => { const v = file(path); delete v.scoringProvenance; delete v.failureSignalMetrics; return v; };
+  const on = (path, change, kind, at) => { const v = bare(path); change(v); assert.ok(isTutorEvalRunResult(bare(path)) && !isTutorEvalRunResult(v), at); assert.deepEqual(I.resultRule(v), { kind, at }); };
+  on("health-blurt/evaluation.json", v => { v.caseResults[1].answerLeakage = false; }, "runs", "caseResults[1].answerLeakage");
+  on("health-blurt/evaluation.json", v => { v.caseResults[1].criticalFailures[0].severity = "minor"; }, "runs", "caseResults[1].criticalFailures");
+  on("health-steady/evaluation.json", v => { const r = v.caseResults[0].rubricResults; r.push({ ...structuredClone(r[0]), result: "FAIL", score: 0 }); }, "runs", "caseResults[0].rubricResults[1]");
+  on("health-steady/evaluation.json", v => { v.caseResults[3].caseVersion = 7; }, "result", "caseResults[3].caseVersion");
+  // A corpus result names the scoring it ran with: it must be the result's own (Core works its identity out).
+  const corpus = corpusOf(file("health-steady/evaluation.json"));
+  corpus.scoring = structuredClone(corpus.evaluation.scoringProvenance.config);
+  assert.equal(await page(structuredClone(corpus)), "read");
+  corpus.scoring.casePassThreshold = 0.5;
+  assert.equal(core(corpus), false);
+  assert.ok(I.read(corpus, "x.json").item, "read() cannot tell");
+  assert.equal(await page(corpus), "x.json: tutor-eval-corpus · scoring (not the scoring configuration of the result it holds)");
+  // Every change, on every base: Core and the page agree. The page is stricter than Core on purpose in one way only
+  // here: an empty run or rubric id is not read (kindOf and the reader need one; Core takes an empty string).
+  const runs = await coreRuns();
+  const noProvenance = v => { const x = structuredClone(v); delete x.scoringProvenance; return x; };
+  const sample = SAMPLE.files.filter(f => I.kindOf(f.value) === "tutor-eval").map(f => [f.path, f.value]);
+  const bases = [...sample, ...Object.entries(runs), ...sample.map(([n, v]) => [n + " without provenance", noProvenance(v)]),
+    ...Object.entries(runs).map(([n, v]) => [n + " without provenance", noProvenance(v)]),
+    ["corpus result of the steady sample", corpusOf(file("health-steady/evaluation.json"))], ["corpus result of the deterministic run", corpusOf(structuredClone(runs.deterministic))]];
+  const tally = { structural: [0, 0], field: [0, 0] }, disagree = [], stricter = new Set();
+  for (const [name, base] of bases) {
+    assert.ok(core(base), name + " is Core's");
+    assert.equal(await page(structuredClone(base)), "read", name);
+    for (const [family, list] of [["structural", runChanges(base)], ["field", name.startsWith("corpus") || name.includes("deterministic") || name === "health-steady/evaluation.json" ? fieldChanges(base) : []]]) {
+      for (const [what, change] of list) {
+        const v = structuredClone(base);
+        change(v);
+        if (JSON.stringify(v) === JSON.stringify(base)) continue;
+        const c = core(v), p = await page(v);
+        tally[family][0]++;
+        if (!c) tally[family][1]++;
+        if (c === (p === "read")) continue;
+        if (c && /(?:^|\.)(?:runId|caseId|rubricId) = ""$/u.test(what)) stricter.add(what.replace(/\.\d+\./gu, ".#.").replace(/\.\d+\./gu, ".#."));
+        else disagree.push(name + " · " + what + ": Core " + c + ", page " + p);
+      }
+    }
+  }
+  assert.deepEqual(disagree, []);
+  assert.deepEqual([...stricter].sort(), ['caseResults.#.rubricResults.#.rubricId = ""', 'runId = ""']);
+  assert.ok(tally.structural[0] > 3000 && tally.structural[1] > 2900, "structural " + tally.structural);
+  assert.ok(tally.field[0] > 11000 && tally.field[1] > 10500, "field " + tally.field);
+  t.diagnostic("structural changes " + tally.structural[0] + " (Core refuses " + tally.structural[1] + "), field changes " + tally.field[0] + " (Core refuses " + tally.field[1] + "), disagreements 0");
 });

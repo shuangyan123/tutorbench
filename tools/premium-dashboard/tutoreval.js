@@ -18,9 +18,12 @@
 //   invocation's (runId), of this plan's corpus, dataset, scoring, selection and tasks. A file name is never evidence.
 // - A task that needs a Judge is unscored while no Judge is configured (judge null): its status is error and its score
 //   null, never 0, and nothing derives an overall score. Completion is not a pass.
-// - Its scores must follow from its own rubric results by Core's scoring rules and the plan's scoring configuration
-//   (ObservatoryInstruments.scoringRule, B9 R01): each case's category scores, overall score, gate and pass, and the
-//   run's, which stay null while any case is in error. A result that disagrees anywhere is refused, never corrected.
+// - It must be a result Core's own validator reads (ObservatoryInstruments.resultRule and corpusRule, B9 R01 and R02):
+//   one record per task, counts that are the records' own, failure signals Core works out from them, and scores that
+//   follow from its own rubric results by Core's scoring rules and the plan's scoring configuration (each case's
+//   category scores, overall score, gate and pass, and the run's, which stay null while any case is in error). A
+//   result opened from a folder is read by the same rules (readFile), so nothing claimed here would be refused there.
+//   A result that disagrees anywhere is refused, never corrected.
 // - Facts the contract does not give (the tutor's model, money, coverage, a reason for a failure) are not made up.
 (function (root) {
   "use strict";
@@ -208,8 +211,9 @@
   // plan.json: the confirmed plan, byte for byte as the helper wrote it.
   const readPlanFile = (text, plan) => (text === JSON.stringify(plan) ? { ok: true } : no("planFile"));
   // result.json, already parsed, against the plan and the completed progress. IN: ObservatoryInstruments (kindOf, and
-  // scoringRule, Core's scoring rules mirrored: every case's scores and the run's own must follow from the rubric
-  // results by the plan's scoring; a run with a case in error has no overall or category score, never 0).
+  // resultRule and corpusRule, Core's validators mirrored: the result's shape, its case runs and counts, its failure
+  // signals, and its scores, which must follow from the rubric results by the plan's scoring; a run with a case in error
+  // has no overall or category score, never 0).
   function readResult(value, plan, final, IN) {
     if (IN.kindOf(value) !== "tutor-eval-corpus" || value.schemaVersion !== 1) return no("kind");
     for (const k of ["corpusId", "corpusVersion", "datasetId", "datasetVersion"]) if (value[k] !== plan[k]) return no(k);
@@ -236,9 +240,12 @@
         c.diagnostics[0].code === "judge_unavailable")) return no("unscored");
     }
     if (e.passedCount !== by.passed || e.failedCount !== by.failed || e.errorCount !== by.error) return no("counts");
-    // The scores, case by case and for the run, by Core's scoring rules (B9 R01): a contradiction is never claimed.
-    const rule = IN.scoringRule(e);
-    if (rule !== null) return no("scores · " + rule);
+    // The result as Core's validator reads it, case runs, counts, signals and scores (B9 R01, R02), and the corpus
+    // result's own fields: the same rules a folder is read by. A contradiction is never claimed.
+    const rule = IN.resultRule(e);
+    if (rule !== null) return no(rule.kind + " · " + rule.at);
+    const corpus = IN.corpusRule(value);
+    if (corpus !== null) return no("corpus · " + corpus);
     return { ok: true, counts: by };
   }
 

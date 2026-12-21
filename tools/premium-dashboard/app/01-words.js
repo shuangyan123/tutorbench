@@ -731,12 +731,12 @@ Object.assign(T.en, {
   famTip_J8: "The transfer outcome is acceptable; whether the student earns credit agrees with the reference",
 });
 Object.assign(CODES.zh, {
-  instrument_invalid: "其他评测文件的结构或分数不符合它的契约，没有画", instrument_count_mismatch: "其他评测文件里写的计数和它自己的明细对不上",
+  instrument_invalid: "其他评测文件的结构、记录、计数或分数不符合它的契约，没有画", instrument_count_mismatch: "其他评测文件里写的计数和它自己的明细对不上",
   instrument_pair_mismatch: "Health 报告和同一 runId 的评测数据集或评分身份不一致，没有配对",
   insufficient_information: "评审信息不足", transport_stop: "传输出错停止",
 });
 Object.assign(CODES.en, {
-  instrument_invalid: "an other-evaluation file does not hold to its contract (its shape or its scores); not drawn", instrument_count_mismatch: "an other-evaluation file states counts that differ from its own detail",
+  instrument_invalid: "an other-evaluation file does not hold to its contract (its shape, records, counts or scores); not drawn", instrument_count_mismatch: "an other-evaluation file states counts that differ from its own detail",
   instrument_pair_mismatch: "a Health report and the evaluation with its runId differ in dataset or scoring identity; not paired",
   insufficient_information: "judge had too little information", transport_stop: "stopped by a transport error",
 });
@@ -2651,7 +2651,7 @@ Object.assign(T.zh, {
   teResultLead: "本机助手报告结果写在 {o}result.json，指纹 {s}。浏览器不能自己读本机文件：请选取这个文件夹（或其中的 result.json、plan.json、ledger.jsonl 三个文件）。文件名只用来找文件，认领只看字节。",
   tePickFolder: "选取执行文件夹…", tePickFiles: "选取三个文件…",
   teCheck_files: "三个文件齐全", teCheck_bytes: "result.json 的字节指纹等于回执", teCheck_plan: "plan.json 就是确认过的计划",
-  teCheck_ledger: "账本完整，止于这次执行完成", teCheck_content: "结果属于这次执行、这份计划；分数按 Core 的评分规则自洽，未评分任务保持未评分", teCheck_helper: "本机助手再次复查这次执行",
+  teCheck_ledger: "账本完整，止于这次执行完成", teCheck_content: "结果属于这次执行、这份计划；按 Core 的结果契约自洽（每个任务一条记录，计数即记录数，分数按评分规则），未评分任务保持未评分", teCheck_helper: "本机助手再次复查这次执行",
   teCheckState_ok: "一致", teCheckState_bad: "不一致", teCheckState_wait: "核对中", teCheckState_skip: "未进行",
   teRefused: "没有认领这份结果：以上有一项不一致。页面不读取它的分数；目录留在本机，可以查验或从零重新执行。",
   teCaseRuns: "案例运行", teCaseRunsSub: "计分单位：案例运行",
@@ -2799,7 +2799,7 @@ Object.assign(T.en, {
   teResultLead: "The local helper says the result is {o}result.json, hash {s}. The browser cannot read local files by itself: pick that folder (or its three files result.json, plan.json and ledger.jsonl). Names only find the files; the bytes decide.",
   tePickFolder: "Pick the run's folder…", tePickFiles: "Pick the three files…",
   teCheck_files: "All three files are there", teCheck_bytes: "result.json's bytes hash to the receipt", teCheck_plan: "plan.json is the confirmed plan",
-  teCheck_ledger: "The ledger is whole and ends in this run's completion", teCheck_content: "The result is this run's, of this plan; its scores follow Core's scoring rules, unscored tasks stay unscored", teCheck_helper: "The local helper checks this run again",
+  teCheck_ledger: "The ledger is whole and ends in this run's completion", teCheck_content: "The result is this run's, of this plan, and holds to Core's result contract (one record per task, counts that are its records', scores by the scoring rules); unscored tasks stay unscored", teCheck_helper: "The local helper checks this run again",
   teCheckState_ok: "agrees", teCheckState_bad: "does not agree", teCheckState_wait: "checking", teCheckState_skip: "not reached",
   teRefused: "This result is not claimed: one line above does not agree. The page reads none of its scores; the folder stays on this machine to inspect, or run again from zero.",
   teCaseRuns: "Case runs", teCaseRunsSub: "scoring unit: case run",

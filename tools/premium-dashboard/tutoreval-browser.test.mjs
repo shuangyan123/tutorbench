@@ -15,6 +15,10 @@
 //   answer never read, the start never retried), answers out of contract, the helper losing the run or its files.
 // - B9 R01: a result whose scores do not follow Core's scoring rules, even with a receipt that names its bytes: never
 //   claimed, and refused by the folder import too, so it reaches neither the catalogue nor a dossier.
+// - B9 R02: a result whose case runs do not hold together by Core's rules (GPT's record copied over another, a case
+//   and run twice, a run number past runsPerCase, counts that are not the records', failure signals Core would not
+//   count): never claimed, never read from a folder, never in the catalogue or a dossier; the folder's legal results
+//   beside them read as before.
 //
 // The helper's task boundary yields with node:timers/promises setImmediate; tests that need a run to last swap it in
 // this process for a short timer (module.syncBuiltinESMExports), so the helper's and Core's code are the shipped code.
@@ -33,6 +37,8 @@ import { fileURLToPath } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
+await import("./sample/instruments-sample.js");
+const SAMPLE = globalThis.OBSERVATORY_INSTRUMENTS_SAMPLE;
 const repo = resolve(here, "../..");
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 const built = () => existsSync(join(repo, "dist/src/runner/tutor-eval-offline.js"));
@@ -528,7 +534,7 @@ test("B9 R01: scores that do not follow Core's rules: not claimed even when the 
         ["ninety-two", v => { v.evaluation.overallScore = 92; }, "scores · overallScore"],
         ["category", v => { v.evaluation.categoryScores.diagnosis = 0; }, "scores · categoryScores.diagnosis"],
         ["case-category", v => { v.evaluation.caseResults[0].categoryScores.diagnosis = 0; }, "scores · caseResults[0].categoryScores"],
-        ["case-passed", v => { v.evaluation.caseResults[0].passed = true; }, "scores · caseResults[0].passed"],
+        ["case-passed", v => { v.evaluation.caseResults[0].passed = true; }, "runs · caseResults[0].passed"],
         ["config", v => { v.evaluation.scoringProvenance.config.casePassThreshold = 0.5; }, "scoringConfig"],
         // The old format, with no scoring provenance: nothing to check its scores against, so never this run's result.
         ["legacy", v => { delete v.evaluation.scoringProvenance; v.evaluation.overallScore = 92; }, "scoringIdentity"],
@@ -555,7 +561,7 @@ test("B9 R01: scores that do not follow Core's rules: not claimed even when the 
           te: [...catalogueNow().byId.values()].filter(e => e.system === "tutor-eval").map(e => e.id), warned: st.inst.warnings.map(w => w.code) }));
       };
       for (const [name, at] of [["zero", "evaluation.overallScore (scores do not follow Core's scoring rules)"], ["ninety-two", "evaluation.overallScore (scores do not follow Core's scoring rules)"],
-        ["case-passed", "evaluation.caseResults[0].passed (scores do not follow Core's scoring rules)"],
+        ["case-passed", "evaluation.caseResults[0].passed (its case runs do not hold together by Core's rules)"],
         ["config", "evaluation.scoringProvenance.identity (not the identity of its own scoring configuration)"]]) {
         const got = await open(forged[name].folder);
         assert.deepEqual(got.invalid, [name + "/result.json: tutor-eval-corpus · " + at], name);
@@ -586,6 +592,104 @@ test("B9 R01: scores that do not follow Core's rules: not claimed even when the 
         await sleep(300);
         assert.doesNotMatch(await main(), /not checked against Core/u, "a result with its provenance is checked: " + ch);
       }
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
+test("B9 R02: case runs that do not hold together by Core's rules: not claimed with a receipt naming the bytes, not read from a folder, in no catalogue or dossier", async t => {
+  await withHelper(t, {}, async ({ h, file, dir, outputs }) => {
+    await setForm(h, { file, way: "all" });
+    await makePlan(h);
+    await confirm(h);
+    const run = await start(h, outputs);
+    await until(h, "completed");
+    const A = dir(run.planHash), base = mkdtempSync(join(tmpdir(), "te-r02-"));
+    const census = () => ({ te: [...catalogueNow().byId.values()].filter(e => e.system === "tutor-eval").length, claimed: st.inst ? st.inst.order.filter(x => x.attest).length : 0 });
+    const open = async folder => {
+      await h.call(() => { st.intake = null; return true; });
+      const { result } = await h.page.send("Runtime.evaluate", { expression: "document.getElementById('pick-folder')" });
+      await h.page.send("DOM.setFileInputFiles", { objectId: result.objectId, files: [folder] });
+      await h.until(() => !!st.intake && !st.reading, "the folder read");
+      return h.call(() => ({ invalid: st.intake.files.filter(f => f.cls === "invalid").map(f => f.detail),
+        te: [...catalogueNow().byId.values()].filter(e => e.system === "tutor-eval").map(e => e.id), warned: st.inst.warnings.map(w => w.code) }));
+    };
+    try {
+      const original = JSON.parse(readFileSync(join(A, "result.json"), "utf8")), e0 = original.evaluation;
+      assert.deepEqual([e0.runsPerCase, e0.caseCount, e0.caseRunCount], [2, 4, 8]);
+      assert.deepEqual(e0.caseResults.slice(0, 2).map(c => [c.caseId === e0.caseResults[0].caseId, c.runIndex]), [[true, 1], [true, 2]]);
+      const final = await h.call(() => st.te.run.progress);
+      const ledger = readFileSync(join(A, "ledger.jsonl"), "utf8").trimEnd().split("\n");
+      const before = await h.call(census);
+      // The receipt (the completed progress and the ledger's last line) names these very bytes and the plan file is the
+      // run's: only the content can tell.
+      const forged = {};
+      const forge = (name, change) => {
+        const v = structuredClone(original);
+        change(v.evaluation, v);
+        const text = JSON.stringify(v), sha = createHash("sha256").update(text).digest("hex"), folder = join(base, name);
+        mkdirSync(folder);
+        writeFileSync(join(folder, "result.json"), text);
+        copyFileSync(join(A, "plan.json"), join(folder, "plan.json"));
+        writeFileSync(join(folder, "ledger.jsonl"), [...ledger.slice(0, -1), JSON.stringify({ ...final, resultSha256: sha })].join("\n") + "\n");
+        return (forged[name] = { folder, sha });
+      };
+      const id0 = e0.caseResults[0].caseId, step = (e, c, d) => { e[{ passed: "passedCount", failed: "failedCount", error: "errorCount" }[c.status]] += d; };
+      const cases = [
+        // GPT's change: one whole record copied over another, every count and score as it was.
+        ["copied", e => { e.caseResults[1] = structuredClone(e.caseResults[0]); }, "caseOrder",
+          "evaluation.caseResults[1] repeats caseResults[0]: case " + id0 + ", run 1 (its case runs do not hold together by Core's rules)"],
+        // A case and run twice, the counts kept in step with the records.
+        ["twice", e => { e.caseResults.push(structuredClone(e.caseResults[0])); e.caseRunCount++; step(e, e.caseResults[0], 1); }, "caseRuns",
+          "evaluation.caseResults 9 > caseCount × runsPerCase 8 (its case runs do not hold together by Core's rules)"],
+        ["run-number", e => { e.caseResults[1].runIndex = 3; }, "caseOrder",
+          "evaluation.caseResults[1].runIndex 3 > runsPerCase 2 (its case runs do not hold together by Core's rules)"],
+        ["counts", e => { e.errorCount--; e.failedCount++; }, "counts",
+          "evaluation.failedCount 1 ≠ 0 failed case runs held (its case runs do not hold together by Core's rules)"],
+        ["signals", e => { const m = e.failureSignalMetrics.criticalFailures; m.unavailableCount--; m.knownAbsentCount++; }, "signals · failureSignalMetrics.criticalFailures",
+          "evaluation.failureSignalMetrics.criticalFailures (not the failure signals Core works out from its case runs)"],
+      ];
+      const asked = h.calls("progress").length;
+      for (const [name, change, rule] of cases) {
+        const f = forge(name, change);
+        await h.call(sha => { st.te.run.progress = { ...st.te.run.progress, resultSha256: sha }; return true; }, f.sha);
+        assert.deepEqual(await h.pick(files(f.folder)), { state: "refused", checks: ["bytes:ok", "plan:ok", "ledger:ok", "content:bad"] }, name);
+        assert.equal(await h.eval("st.te.result.checks.at(-1).note"), rule, name);
+        assert.match(await h.text("te-5"), /not claimed: one line above does not agree/u, name);
+        assert.deepEqual(await h.call(census), before, name + ": nothing claimed, nothing catalogued");
+      }
+      assert.equal(h.calls("progress").length, asked, "each refused before the helper is asked about it");
+      // The run's own receipt and files are claimed as they are.
+      await h.call(p => { st.te.run.progress = p; return true; }, final);
+      assert.deepEqual(await h.pick(files(A)), { state: "ok", checks: ["bytes:ok", "plan:ok", "ledger:ok", "content:ok", "helper:ok"] });
+      assert.deepEqual(await h.call(census), { te: before.te + 1, claimed: 1 });
+      // The same files opened as a folder: the same rules, so none of them is read; no catalogue entry, no dossier.
+      for (const [name, , , detail] of cases) {
+        const got = await open(forged[name].folder);
+        assert.deepEqual(got.invalid, [name + "/result.json: tutor-eval-corpus · " + detail], name);
+        assert.deepEqual([got.te, got.warned], [[], ["instrument_invalid"]], name + ": no catalogue entry, so no dossier, and no count warning to read past");
+      }
+      // GPT's counter-example exactly, on Core's own synthetic result (the sample's steady run): ps-explicit-help-request's
+      // record over ps-underhelping's, every score unchanged. Opened beside the untouched result and one whose counts are
+      // not its records' (formerly read with a warning): only the untouched one reads, and its dossier opens.
+      const steady = SAMPLE.files.find(f => f.path === "health-steady/evaluation.json").value;
+      const gpt = structuredClone(steady), counts = structuredClone(steady);
+      gpt.caseResults[12] = structuredClone(gpt.caseResults[0]);
+      counts.passedCount--; counts.failedCount++;
+      const S = join(base, "sample");
+      for (const [sub, v] of [["steady", steady], ["steady-gpt", gpt], ["steady-counts", counts]]) { mkdirSync(join(S, sub), { recursive: true }); writeFileSync(join(S, sub, "evaluation.json"), JSON.stringify(v, null, 2)); }
+      const got = await open(S);
+      assert.deepEqual(got.invalid.sort(), [
+        "sample/steady-counts/evaluation.json: tutor-eval · passedCount 10 ≠ 11 passed case runs held (its case runs do not hold together by Core's rules)",
+        "sample/steady-gpt/evaluation.json: tutor-eval · caseResults[12] repeats caseResults[0]: case ps-explicit-help-request, run 1 (its case runs do not hold together by Core's rules)",
+      ]);
+      assert.equal(got.te.length, 1, "one catalogue entry: the untouched result's");
+      assert.match(got.te[0], /steady\/evaluation\.json$/u);
+      assert.doesNotMatch(got.te[0], /steady-(gpt|counts)/u);
+      assert.deepEqual(got.warned, ["instrument_invalid", "instrument_invalid"]);
+      await h.call(i => { openDossier(i); return true; }, got.te[0]);
+      await h.until(i => st.view === "dossier" && st.dossier.id === i, "its dossier", 100, [got.te[0]]);
     } finally {
       rmSync(base, { recursive: true, force: true });
     }

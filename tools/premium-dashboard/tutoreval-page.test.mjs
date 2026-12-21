@@ -228,21 +228,63 @@ test("a run's answers, ledger, plan file and result read as the contract says, a
     R("scores · caseResults[0].categoryScores", v => { v.evaluation.caseResults[0].categoryScores.correctness = 1; });
     R("scores · caseResults[0].categoryScores", v => { v.evaluation.caseResults[0].categoryScores.correctness = null; });
     R("scores · caseResults[0].categoryScores", v => { v.evaluation.caseResults[0].categoryScores.diagnosis = 0; });
-    R("scores · caseResults[0].passed", v => { v.evaluation.caseResults[0].passed = true; });
+    R("runs · caseResults[0].passed", v => { v.evaluation.caseResults[0].passed = true; });
     R("scores · caseResults[0].qualityGate", v => { v.evaluation.caseResults[0].qualityGate = "FAIL"; });
-    R("scores · caseResults[0].criticalFailures", v => { v.evaluation.caseResults[0].criticalFailures = [{ type: "charm", severity: "major", evidence: "" }]; });
-    R("scores · caseResults[0].rubricResults[" + fail + "].score", v => { v.evaluation.caseResults[0].rubricResults[fail].score = 1; });
+    R("result · caseResults[0].criticalFailures", v => { v.evaluation.caseResults[0].criticalFailures = [{ type: "charm", severity: "major", evidence: "" }]; });
+    R("result · caseResults[0].rubricResults[" + fail + "]", v => { v.evaluation.caseResults[0].rubricResults[fail].score = 1; });
     R("scores · caseResults[0].categoryScores", v => { Object.assign(v.evaluation.caseResults[0].rubricResults[fail], { result: "PASS", score: 1 }); });
     R("scores · caseResults[0].rubricResults", v => { v.evaluation.caseResults[0].rubricResults[fail].weight += 1; });
-    R("scores · caseResults[0].rawJudgeResult", v => { v.evaluation.caseResults[0].rawJudgeResult = { caseId: c0.caseId, rubricResults: [], criticalFailures: [], factualErrors: [] }; });
+    R("result · caseResults[0].rawJudgeResult", v => { v.evaluation.caseResults[0].rawJudgeResult = { caseId: c0.caseId, rubricResults: [], criticalFailures: [], factualErrors: [] }; });
+    R("runs · caseResults[0].rawJudgeResult", v => { v.evaluation.caseResults[0].rawJudgeResult = { schemaVersion: 1, caseId: c0.caseId, rubricResults: [], criticalFailures: [], factualErrors: [], insufficientInformation: false }; });
     R("scores · caseResults[0].caseVersion", v => { v.evaluation.scoringProvenance.cases[0].caseVersion = "0"; });
-    R("scores · scoringProvenance", v => { v.evaluation.scoringProvenance.cases[0].rubrics[0].behavior = "optional"; });
+    R("result · scoringProvenance", v => { v.evaluation.scoringProvenance.cases[0].rubrics[0].behavior = "optional"; });
     R("scores · scoringProvenance.cases", v => { v.evaluation.scoringProvenance.cases.pop(); });
     R("scoringConfig", v => { v.evaluation.scoringProvenance.config.casePassThreshold = 0.5; });
     // A malformed result is named, never thrown on.
-    R("scores · caseResults[0].rubricResults", v => { v.evaluation.caseResults[0].rubricResults = null; });
-    R("scores · caseResults[0].rubricResults", v => { v.evaluation.caseResults[0].rubricResults[0] = null; });
-    R("scores · caseResults[0].rubricResults", v => { v.evaluation.caseResults[0].rubricResults[0].result = "MAYBE"; });
+    R("result · caseResults[0].rubricResults", v => { v.evaluation.caseResults[0].rubricResults = null; });
+    R("result · caseResults[0].rubricResults[0]", v => { v.evaluation.caseResults[0].rubricResults[0] = null; });
+    R("result · caseResults[0].rubricResults[0]", v => { v.evaluation.caseResults[0].rubricResults[0].result = "MAYBE"; });
+    // B9 R02: GPT's change (one record copied over another) never gets past the plan's own tasks; the rest of Core's
+    // result contract holds here as it does for a folder: shape, counted signals, the corpus result's own fields.
+    R("caseOrder", v => { const c = v.evaluation.caseResults; c[1] = clone(c[0]); });
+    assert.ok(value.evaluation.failureSignalMetrics, "Core's result counts its failure signals");
+    R("signals · failureSignalMetrics.criticalFailures", v => { const m = v.evaluation.failureSignalMetrics.criticalFailures; m.unavailableCount--; m.knownAbsentCount++; });
+    R("signals · failureSignalMetrics", v => { v.evaluation.failureSignalMetrics.note = "x"; });
+    R("result · criticalFailureRate", v => { v.evaluation.criticalFailureRate = 2; });
+    R("result · tutor", v => { v.evaluation.tutor.model = " "; });
+    R("result · caseResults[0].latencyMs", v => { v.evaluation.caseResults[0].latencyMs = "fast"; });
+    R("result · caseResults[0].diagnostics", v => { v.evaluation.caseResults[0].diagnostics[0].message = null; });
+    R("corpus · coverage", v => { v.coverage = "most"; });
+    R("corpus · missingCaseCount", v => { v.missingCaseCount = -1; });
+    R("corpus · tutor", v => { v.tutor.seed = 1.5; });
+    R("corpus · keys", v => { v.note = "x"; });
+    // One set of rules: whatever a folder would refuse, the claim refuses too, before it asks the helper anything; the
+    // claim adds only what ties the result to this run and plan. Every field of the result, one change at a time.
+    assert.ok((await IN.readFile(clone(value), plan.output)).item, "the run's own result reads from a folder");
+    const walk = (x, at, out) => {
+      if (at.length) for (const y of [undefined, null, "", "x", -1, 0, 1, 2, [], {}, true]) out.push([at, y]);
+      if (Array.isArray(x)) { for (const i of new Set([0, x.length - 1])) if (i >= 0) walk(x[i], [...at, i], out); }
+      else if (x && typeof x === "object") for (const k of Object.keys(x)) walk(x[k], [...at, k], out);
+      return out;
+    };
+    let changes = 0, claimed = 0, both = 0;
+    const tied = new Set(["kind", "corpusId", "corpusVersion", "datasetId", "datasetVersion", "selection", "scoring", "runId", "judge", "dataset", "evaluatorVersion",
+      "scoringIdentity", "scoringConfig", "shape", "caseRuns", "caseOrder", "caseStatus", "unscored", "counts"]);
+    for (const [at, y] of walk(value, [], [])) {
+      const v = clone(value);
+      let q = v;
+      for (const k of at.slice(0, -1)) q = q[k];
+      if (y !== undefined) q[at.at(-1)] = clone(y); else if (Array.isArray(q)) q.splice(at.at(-1), 1); else delete q[at.at(-1)];
+      if (JSON.stringify(v) === JSON.stringify(value)) continue;
+      changes++;
+      const claim = TE.readResult(v, plan, final, IN), folder = !!(await IN.readFile(clone(v), plan.output))?.item;
+      if (claim.ok) claimed++;
+      if (claim.ok && !folder) assert.fail(at.join(".") + " = " + JSON.stringify(y) + ": claimed, yet a folder refuses it");
+      if (!claim.ok && !tied.has(claim.rule)) assert.ok(!folder, at.join(".") + ": refused by " + claim.rule + ", yet a folder reads it");
+      if (!claim.ok && !folder) both++;
+    }
+    t.diagnostic("claim vs folder: " + changes + " changes, " + claimed + " still claimed, " + both + " refused by both");
+    assert.ok(changes > 1500 && both > 1000, changes + " " + both);
   });
 });
 
@@ -282,7 +324,7 @@ test("B9 R01: a result scored by deterministic rules alone is claimed with Core'
     assert.equal(read.item.overallScore, evaluation.overallScore);
     assert.deepEqual(read.item.categoryScores, evaluation.categoryScores);
     const R = (rule, change) => { const v = clone(scored); change(v); assert.equal(TE.readResult(v, detPlan, final, IN).rule, rule, rule); };
-    const k = evaluation.caseResults.findIndex(c => c.status === "passed"), at = "scores · caseResults[" + k + "]";
+    const k = evaluation.caseResults.findIndex(c => c.status === "passed"), at = "scores · caseResults[" + k + "]", run = "runs · caseResults[" + k + "]";
     assert.ok(k >= 0, "a passed case run");
     R("scores · overallScore", v => { v.evaluation.overallScore += 0.0001; });
     R("scores · overallScore", v => { v.evaluation.overallScore = null; });
@@ -290,9 +332,9 @@ test("B9 R01: a result scored by deterministic rules alone is claimed with Core'
     const cat = Object.keys(evaluation.categoryScores).find(c => evaluation.categoryScores[c] !== null);
     R("scores · categoryScores." + cat, v => { v.evaluation.categoryScores[cat] = null; });
     R(at + ".overallScore", v => { v.evaluation.caseResults[k].overallScore = 0; });
-    R(at + ".passed", v => { v.evaluation.caseResults[k].passed = false; });
+    R(run + ".passed", v => { v.evaluation.caseResults[k].passed = false; });
     R(at + ".passed", v => { Object.assign(v.evaluation.caseResults[k], { status: "failed", passed: false }); v.evaluation.passedCount--; v.evaluation.failedCount++; });
-    R(at + ".status", v => { v.evaluation.caseResults[k].qualityGate = "FAIL"; });
-    R(at + ".overallScore", v => { Object.assign(v.evaluation.caseResults[k], { status: "error", passed: false }); v.evaluation.passedCount--; v.evaluation.errorCount++; });
+    R(run + ".status", v => { v.evaluation.caseResults[k].qualityGate = "FAIL"; });
+    R(run + ".overallScore", v => { Object.assign(v.evaluation.caseResults[k], { status: "error", passed: false }); v.evaluation.passedCount--; v.evaluation.errorCount++; });
   });
 });
