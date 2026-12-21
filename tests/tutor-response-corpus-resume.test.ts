@@ -6,6 +6,7 @@ import {
   BenchmarkConfigurationError,
   TUTOR_EVAL_CATEGORIES,
   parseTutorResponseCorpus,
+  parseTutorResponseCorpusEvaluationResult,
   parseTutorEvalJudgeResult,
   type TutorEvalCaseRunResult,
   type TutorEvalDataset,
@@ -519,6 +520,19 @@ test("duplicate or conflicting case-run identities fail closed", async () => {
     { ...first, status: "failed" as const, passed: false },
   ]);
   await assertResumeFailsClosed(fixture, duplicate);
+});
+
+test("G13: reject a contradictory legacy wrapper before resume can replace its aggregates", async () => {
+  const fixture = await makeFixture(false);
+  const previous = await runTutorResponseCorpus({ corpus: fixture.corpus, dataset: fixture.dataset,
+    judge: makeJudge({ count: 0 }) });
+  const errors = replaceCaseResults(previous, previous.evaluation.caseResults.map(errorCaseRun));
+  delete (errors.evaluation as unknown as Record<string, unknown>).scoringProvenance;
+  assert.doesNotThrow(() => parseTutorResponseCorpusEvaluationResult(errors));
+  const forged = { ...errors, evaluation: { ...errors.evaluation, overallScore: 92 } };
+  assert.throws(() => parseTutorResponseCorpusEvaluationResult(forged),
+    (error: unknown) => error instanceof BenchmarkConfigurationError && error.code === "tutor_eval_result_invalid");
+  await assertResumeFailsClosed(fixture, forged);
 });
 
 test("resume recomputes aggregates from canonical case-run order", async () => {

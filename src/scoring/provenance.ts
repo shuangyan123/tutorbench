@@ -49,10 +49,23 @@ export function isTutorEvalScoringProvenance(value: unknown): value is TutorEval
   } catch { return false; }
 }
 
-/** Internal arithmetic consistency only; available authored sources must be checked separately. */
+// #2 仅聚合有总分的案例，#8 起任一 error 阻断批次评分，#20 才开始记录版本。
+// 未知版本不能倒推执行规则。仅核对分数是否有来源，不用当前配置重算旧分数。
+const errorBlockingEvaluators = new Set(["0.3a.1", "0.3a.2", "0.3a.3", "0.3a.4", "0.3a.5", "0.3a.6"]);
+
+function hasSupportedLegacyAggregates(result: TutorEvalRunResult): boolean {
+  const blocked = result.evaluatorVersion !== undefined && errorBlockingEvaluators.has(result.evaluatorVersion) &&
+    result.caseResults.some((item) => item.status === "error");
+  const contributors = blocked ? [] : result.caseResults.filter((item) => item.overallScore !== null);
+  if (result.overallScore !== null && contributors.length === 0) return false;
+  return TUTOR_EVAL_CATEGORIES.every((category) => result.categoryScores[category] === null ||
+    contributors.some((item) => item.categoryScores[category] !== null));
+}
+
+/** Internal consistency only; available authored sources must be checked separately. */
 export function hasValidTutorEvalScoringEvidence(result: TutorEvalRunResult): boolean {
   const source = result.scoringProvenance;
-  if (source === undefined) return true; // 历史 v1 不假定默认配置，不凭读取成功认证聚合。
+  if (source === undefined) return hasSupportedLegacyAggregates(result);
   if (!isTutorEvalScoringProvenance(source) || source.cases.length !== result.caseCount) return false;
   for (const item of result.caseResults) {
     const authored = source.cases.find((candidate) => candidate.caseId === item.caseId && candidate.caseVersion === item.caseVersion);

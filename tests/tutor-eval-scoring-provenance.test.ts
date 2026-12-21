@@ -28,6 +28,65 @@ function legacy(result: TutorEvalRunResult): TutorEvalRunResult {
   return copy;
 }
 
+test("G13: no Judge leaves deterministic case evidence but no legacy run aggregate", async () => {
+  const suite = await insufficientInformationSuite({ mixed: true });
+  const { evaluation } = await runTutorHealthEvaluation({
+    suite, tutor: { id: "synthetic", respond: async () => ({ text: "Synthetic response." }) },
+  });
+  const old = legacy(evaluation);
+  assert.equal(old.caseResults[0]!.diagnostics?.[0]?.code, "judge_unavailable");
+  assert.equal(old.caseResults[0]!.categoryScores.correctness, 1);
+  assert.equal(old.errorCount, old.caseRunCount);
+  for (const evaluatorVersion of [old.evaluatorVersion, undefined, "unknown"]) {
+    const input = { ...old, evaluatorVersion };
+    const before = JSON.stringify(input);
+    assert.equal(isTutorEvalRunResult(input), true);
+    for (const overallScore of [0, 92, -0.25]) {
+      assert.equal(isTutorEvalRunResult({ ...input, overallScore }), false);
+    }
+    for (const category of Object.keys(input.categoryScores)) {
+      assert.equal(isTutorEvalRunResult({ ...input, categoryScores: { ...input.categoryScores, [category]: 0 } }), false);
+    }
+    assert.equal(JSON.stringify(input), before);
+  }
+  assert.throws(() => buildTutorHealthReport({ suite, evaluation: { ...old, overallScore: 92 } }),
+    (error: unknown) => error instanceof BenchmarkConfigurationError && error.code === "tutor_eval_result_invalid");
+});
+
+test("G13: a mixed legacy run can predate the any-error rule", async () => {
+  const old = legacy(await runTutorEval({ dataset, runsPerCase: 2,
+    tutor: { id: "synthetic", respond: async input => {
+      if (input.runIndex === 2) throw new Error("synthetic adapter failure");
+      return { text: "Synthetic response." };
+    } },
+  }));
+  assert.equal(old.errorCount, 1);
+  assert.equal(isTutorEvalRunResult(old), true);
+  const scored = old.caseResults[0]!;
+  const mixed = { ...old, overallScore: scored.overallScore, categoryScores: scored.categoryScores };
+  for (const evaluatorVersion of ["0.3a.1", "0.3a.2", "0.3a.3", "0.3a.4", "0.3a.5", "0.3a.6"]) {
+    assert.equal(isTutorEvalRunResult({ ...old, evaluatorVersion, overallScore: 0 }), false);
+    assert.equal(isTutorEvalRunResult({ ...old, evaluatorVersion, categoryScores: scored.categoryScores }), false);
+  }
+  for (const evaluatorVersion of [undefined, "unknown"]) {
+    assert.equal(isTutorEvalRunResult({ ...mixed, evaluatorVersion }), true);
+    assert.equal(isTutorEvalRunResult({ ...mixed, evaluatorVersion,
+      categoryScores: { ...mixed.categoryScores, diagnosis: 0 } }), false);
+  }
+});
+
+test("G13: legacy partial coverage is not a scoring configuration", async () => {
+  const old = legacy(await run());
+  delete (old as unknown as Record<string, unknown>).failureSignalMetrics;
+  const partial = { ...old, runsPerCase: 2 };
+  assert.equal(isTutorEvalRunResult(partial), true);
+  const empty = { ...partial, caseResults: [], caseRunCount: 0, passedCount: 0,
+    overallScore: null, categoryScores: { ...old.categoryScores, correctness: null } };
+  assert.equal(isTutorEvalRunResult(empty), true);
+  assert.equal(isTutorEvalRunResult({ ...empty, overallScore: 0 }), false);
+  assert.equal(isTutorEvalRunResult({ ...partial, scoringProvenance: null }), false);
+});
+
 test("new runner records canonical scoring identity without changing normalized rubric scores", async () => {
   const result = await run();
   assert.ok(Reflect.get(result, "scoringProvenance"));
