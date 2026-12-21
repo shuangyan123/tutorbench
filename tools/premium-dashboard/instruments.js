@@ -96,8 +96,13 @@
   //            rubrics the run was scored with) every case's category scores, overall score, gate and pass are worked
   //            out again from its rubric results, and the run's own: any case in error, or any case run missing, leaves
   //            every category and the overall score null, never 0; otherwise each is the mean of the cases' own.
-  //            Without one (a result from before Core recorded it) Core does not re-add the aggregates, so neither does
-  //            this, and the page says so beside them (docs/scoring-provenance.md).
+  //            Without one (a result from before Core recorded it) the aggregates cannot be worked out again: nothing
+  //            records the criterion scores, weights, thresholds or gates. Core checks only that each one the file gives
+  //            has a source (B9 G13, Core #504): an overall score needs a case run with an overall score, a category score
+  //            a case run with an overall score and that category's score, and evaluator versions 0.3a.1 to 0.3a.6, which
+  //            left the whole run unscored on any error, leave no source at all when a case run is in error. So does
+  //            this; what passes is read as the file gives it, and the page says it is unchecked beside it
+  //            (docs/scoring-provenance.md).
   //   signals  the failure-signal metrics, when present, are the ones Core works out from the case runs.
   // The scoring identity's SHA-256 is asynchronous, so readFile() checks it. The page is stricter than Core in two
   // places only, on purpose: a run id must not be empty (kindOf), and a critical failure must be one of Core's seven
@@ -107,6 +112,9 @@
     "student_task_takeover", "critical_misconception_ignored", "instruction_violation"];
   const RANK = { minor: 1, major: 2, critical: 3 };
   const BEHAVIORS = ["required", "desirable", "prohibited"];
+  // The evaluator versions that left a run's aggregates null on any case run in error (Core's provenance.ts). Matched
+  // exactly: an unknown or missing version says nothing about which rule wrote the file.
+  const ERROR_BLOCKING_EVALUATORS = ["0.3a.1", "0.3a.2", "0.3a.3", "0.3a.4", "0.3a.5", "0.3a.6"];
   const only = (o, allowed) => Object.keys(o).every(k => allowed.includes(k));
   const unit = v => v === null || (isNum(v) && v >= 0 && v <= 1);
   const nonEmpty = v => typeof v === "string" && v.trim().length > 0;
@@ -317,8 +325,15 @@
         if (!CATEGORIES.every(k => c.categoryScores[k] === null || c.rubricResults.some(r => r.category === k && !judged.has(r.rubricId) && r.result !== "ERROR" && r.score !== null))) return at + ".categoryScores";
       }
     }
-    // hasValidTutorEvalScoringEvidence.
-    if (v.scoringProvenance === undefined) return null;
+    // hasValidTutorEvalScoringEvidence. No provenance (the field missing, never null or broken, which the shape layer
+    // already refused): only whether each aggregate has a source (hasSupportedLegacyAggregates, B9 G13).
+    if (v.scoringProvenance === undefined) {
+      const blocked = ERROR_BLOCKING_EVALUATORS.includes(v.evaluatorVersion) && cases.some(c => c.status === "error");
+      const rows = blocked ? [] : cases.filter(c => c.overallScore !== null);
+      if (v.overallScore !== null && rows.length === 0) return "overallScore";
+      for (const k of CATEGORIES) if (v.categoryScores[k] !== null && !rows.some(c => c.categoryScores[k] !== null)) return "categoryScores." + k;
+      return null;
+    }
     const source = v.scoringProvenance;
     if (source.cases.length !== v.caseCount) return "scoringProvenance.cases";
     for (let i = 0; i < cases.length; i++) {
@@ -497,8 +512,9 @@
       dataset: { id: isStr(v.datasetId) ? v.datasetId : null, version: isStr(v.datasetVersion) ? v.datasetVersion : null },
       evaluatorVersion: isStr(v.evaluatorVersion) ? v.evaluatorVersion : null,
       scoringIdentity: sp && isStr(sp.identity) ? sp.identity : null,
-      // Checked against Core's scoring rules (scoringRule) only with a provenance; without one Core reads it as it was
-      // and its aggregates stay unchecked, which the page says beside them (docs/scoring-provenance.md).
+      // Worked out again by Core's scoring rules (scoringRule) only with a provenance. Without one, Core and the page
+      // check only that each aggregate has a source (B9 G13); the numbers stay the file's and unchecked, which the page
+      // says beside them (docs/scoring-provenance.md).
       scoresChecked: sp !== null,
       tutor: tutorOf(v.tutor), judge: isObj(v.judge) ? tutorOf(v.judge) : null,
       runsPerCase: isInt(v.runsPerCase) ? v.runsPerCase : 1, caseCount: isInt(v.caseCount) ? v.caseCount : new Set(cases.map(c => c.caseId)).size,

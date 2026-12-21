@@ -336,5 +336,12 @@ test("B9 R01: a result scored by deterministic rules alone is claimed with Core'
     R(at + ".passed", v => { Object.assign(v.evaluation.caseResults[k], { status: "failed", passed: false }); v.evaluation.passedCount--; v.evaluation.failedCount++; });
     R(run + ".status", v => { v.evaluation.caseResults[k].qualityGate = "FAIL"; });
     R(run + ".overallScore", v => { Object.assign(v.evaluation.caseResults[k], { status: "error", passed: false }); v.evaluation.passedCount--; v.evaluation.errorCount++; });
+    // B9 G13: the same result in the old format (no scoring provenance) has a source for every score, so a folder reads
+    // it, its numbers the file's and unchecked; the claim never takes it, having no scoring identity to match the plan's.
+    const old = clone(scored);
+    delete old.evaluation.scoringProvenance;
+    assert.equal(TE.readResult(clone(old), detPlan, final, IN).rule, "scoringIdentity");
+    const oldRead = await IN.readFile(clone(old), plan.output);
+    assert.deepEqual([oldRead.item.scoresChecked, oldRead.item.overallScore], [false, evaluation.overallScore]);
   });
 });

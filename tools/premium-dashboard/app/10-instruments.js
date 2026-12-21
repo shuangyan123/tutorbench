@@ -307,7 +307,9 @@ function evalPlate(x, n, nums) {
   sec.append(el("div", { class: "rates inst-rates" },
     fig(t("eOverall"), score2(x.overallScore), x.overallScore == null && x.counts.error ? t("eOverallNa", { n: x.counts.error }) : !x.scoresChecked && x.overallScore != null ? t("eScoresUnchecked") : null,
       { cls: x.overallScore == null ? "na" : null }),
-    fig(t("eRuns"), [String(x.counts.passed), el("small", { text: "/" + x.caseRunCount })], t("eCounts", { p: x.counts.passed, f: x.counts.failed, e: x.counts.error })),
+    // Fewer case runs held than planned (caseCount × runsPerCase): said beside the counts, never filled in (B9 G13).
+    fig(t("eRuns"), [String(x.counts.passed), el("small", { text: "/" + x.caseRunCount })], [t("eCounts", { p: x.counts.passed, f: x.counts.failed, e: x.counts.error }),
+      x.caseRunCount < x.caseCount * x.runsPerCase ? t("eRunsMissing", { n: x.caseCount * x.runsPerCase, m: x.caseCount * x.runsPerCase - x.caseRunCount }) : null].filter(Boolean).join(dot)),
     rateFig(t("eCritical"), x.signals ? x.signals.critical : null, x.rates.critical),
     rateFig(t("eLeak"), x.signals ? x.signals.leakage : null, x.rates.leakage)));
   sec.append(el("div", { class: "legend" },
@@ -333,7 +335,8 @@ function evalPlate(x, n, nums) {
     ...cats.map(cat => el("span", { class: "ecell num", role: "cell", "data-tip": t("cat_" + cat), text: score2(x.categoryScores[cat]) })),
     el("span", { class: "ecell", role: "cell" }), el("span", { class: "ecell", role: "cell" })));
   sec.append(el("div", { class: "egrid-box" }, grid));
-  // No scoring provenance (B9 R01): the aggregates are the file's, and nothing could check them against Core's rules.
+  // No scoring provenance (B9 R01, G13): the aggregates are the file's; Core and the page checked only that each has a
+  // source, never worked them out again.
   if (!x.scoresChecked) sec.append(el("p", { class: "h-separate small e-unchecked", text: t("eScoresUncheckedNote") }));
   // Case runs in error: the status leads; the raw qualityGate stays readable with what it does not say. Case runs whose
   // reading is the same (score, passed, raw gate, why) share one entry that names each of them.

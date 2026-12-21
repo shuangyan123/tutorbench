@@ -331,7 +331,8 @@ test("B9 R01: scores read only when they follow Core's scoring rules; the page a
     ...SAMPLE.files.filter(f => I.kindOf(f.value) === "tutor-eval").map(f => [f.path, f.value]),
     ["Core run, deterministic rubrics only", runs.deterministic], ["Core run, one adapter error", runs.adapterError], ["Core run, no Judge", runs.noJudge],
     ["Core run, its own configuration", runs.ownConfig],
-    // A result from before Core recorded its scoring: Core does not re-add its aggregates, so neither does the page.
+    // A result from before Core recorded its scoring: nothing to work its aggregates out again from; Core checks only
+    // that each has a source (B9 G13, its own test below), and so does the page.
     ...SAMPLE.files.filter(f => I.kindOf(f.value) === "tutor-eval").map(f => [f.path + " without provenance", withoutProvenance(f.value)]),
   ];
   const page = async v => { const r = await I.readFile(v, "x.json"); return !!(r && r.item); };
@@ -513,4 +514,119 @@ test("B9 R02: one record per case and run, run numbers in range, one version per
   assert.ok(tally.structural[0] > 3000 && tally.structural[1] > 2900, "structural " + tally.structural);
   assert.ok(tally.field[0] > 11000 && tally.field[1] > 10500, "field " + tally.field);
   t.diagnostic("structural changes " + tally.structural[0] + " (Core refuses " + tally.structural[1] + "), field changes " + tally.field[0] + " (Core refuses " + tally.field[1] + "), disagreements 0");
+});
+
+// ---------- B9 G13: an old-format result's aggregates must have a source (Core #504) ----------
+// Without a scoring provenance nothing records the criterion scores, weights, thresholds or gates, so nothing can work
+// the aggregates out again; the new Core checks only that each one has a source (hasSupportedLegacyAggregates). The
+// page reads exactly what that Core reads: Codex's 72 changes to the sample (sample/b9-g13-matrix.json, Codex's file
+// byte for byte), the contract's own table on Core's runs, and every score change on every old-format base.
+test("B9 G13: an old-format result is read only when each aggregate it gives has a source; its numbers stay the file's, unchecked", async t => {
+  const { isTutorEvalRunResult: core } = await fromDist("contracts/tutor-eval-result-validation.js");
+  const { readFileSync } = await import("node:fs");
+  const page = async v => { const r = await I.readFile(structuredClone(v), "x.json"); return r && r.item ? r.item : r.error.detail; };
+  const SCORES = /^x\.json: tutor-eval · (?:overallScore|categoryScores\.[a-z]+) \(scores do not follow Core's scoring rules\)$/u;
+  // Read: the file's own numbers (0 stays 0, null stays null, 92 as written) and marked unchecked.
+  const readable = async (v, why) => {
+    assert.equal(core(v), true, why + ": Core reads it");
+    const x = await page(v);
+    assert.equal(typeof x, "object", why + ": " + x);
+    assert.equal(x.scoresChecked, false, why);
+    assert.equal(x.overallScore, v.overallScore, why);
+    assert.deepEqual(x.categoryScores, v.categoryScores, why);
+    return x;
+  };
+  const refused = async (v, at, why) => {
+    assert.equal(core(v), false, why + ": Core refuses it");
+    assert.deepEqual(I.resultRule(v), { kind: "scores", at }, why);
+    assert.equal(await page(v), "x.json: tutor-eval · " + at + " (scores do not follow Core's scoring rules)", why);
+    assert.equal(I.read(structuredClone(v), "x.json").error.code, "instrument_invalid", why);
+  };
+  // Codex's matrix: each row starts again from the sample, in memory.
+  const rows = JSON.parse(readFileSync(join(repo, "tools/premium-dashboard/sample/b9-g13-matrix.json"), "utf8"));
+  assert.deepEqual([rows.length, rows.filter(r => r.accepted).length], [72, 44]);
+  for (const [i, row] of rows.entries()) {
+    const v = file(row.path);
+    for (const key of row.remove) delete v[key];
+    Object.assign(v, row.patch);
+    const why = "row " + (i + 1) + " · " + row.path + " without " + row.remove.join(", ") + " " + JSON.stringify(row.patch);
+    if (row.accepted) await readable(v, why);
+    else {
+      assert.equal(core(v), false, why);
+      assert.match(await page(v), SCORES, why);
+    }
+  }
+  // The contract's table, on runs Core's own runner made (no model called).
+  const runs = await coreRuns();
+  const legacy = (v, version) => { const x = structuredClone(v); delete x.scoringProvenance; if (version === undefined) delete x.evaluatorVersion; else x.evaluatorVersion = version; return x; };
+  const mean = a => Math.round(a.reduce((s, x) => s + x, 0) / a.length * 1e4) / 1e4;
+  // A mixed run (one adapter error, the rest scored) with the aggregates the first runner wrote: those of the scored runs.
+  const mixed = version => {
+    const x = legacy(runs.adapterError, version), scored = x.caseResults.filter(c => c.overallScore !== null);
+    x.overallScore = mean(scored.map(c => c.overallScore));
+    for (const k of I.CATEGORIES) { const a = scored.map(c => c.categoryScores[k]).filter(s => s !== null); x.categoryScores[k] = a.length ? mean(a) : null; }
+    return x;
+  };
+  assert.ok(runs.noJudge.caseResults.every(c => c.status === "error") && runs.noJudge.caseResults.some(c => c.categoryScores.correctness === 0));
+  assert.ok(runs.adapterError.caseResults.some(c => c.status === "error") && runs.adapterError.caseResults.some(c => c.overallScore !== null));
+  for (const version of [undefined, "0.3a.1", "0.3a.6", "0.3a.60", "9.9.9"]) {
+    const at = " (version " + version + ")";
+    // Every case run in error, for want of a Judge: no source, whatever the version.
+    for (const o of [0, 92]) { const v = legacy(runs.noJudge, version); v.overallScore = o; await refused(v, "overallScore", "all in error, overall " + o + at); }
+    { const v = legacy(runs.noJudge, version); v.categoryScores.correctness = 0; await refused(v, "categoryScores.correctness", "all in error, a category of 0" + at); }
+    // ... and the run's aggregates null: read, unscored, each case run keeping its deterministic category scores.
+    const x = await readable(legacy(runs.noJudge, version), "all in error, aggregates null" + at);
+    assert.deepEqual([x.counts.error, x.overallScore], [x.caseRunCount, null]);
+  }
+  // 0.3a.1 to 0.3a.6 left a run unscored on any error: a mixed run with scores has no source. Any other version, or
+  // none, may come from the first runner, which added up the scored case runs: read, unchecked. Versions match exactly.
+  for (const version of ["0.3a.1", "0.3a.2", "0.3a.3", "0.3a.4", "0.3a.5", "0.3a.6"]) await refused(mixed(version), "overallScore", "mixed, version " + version);
+  for (const version of [undefined, "0.3a.7", "0.3a.60", "0.3a", "9.9.9"]) await readable(mixed(version), "mixed, version " + version);
+  { const v = mixed("0.3a.6"); v.overallScore = null; await refused(v, "categoryScores.correctness", "mixed, version 0.3a.6, a category left"); }
+  // 0 is a number: a case run whose category score is 0 is a source, and the run's 0 has one.
+  { const v = mixed(undefined); assert.equal(v.categoryScores.correctness, 0); await readable(v, "a source of 0"); }
+  // A category whose only value is in a case run in error has no source: the case run keeps it, the run may not.
+  {
+    const v = mixed(undefined), e = v.caseResults.find(c => c.status === "error");
+    e.categoryScores.diagnosis = 0.5;
+    await readable(v, "a category in a case run in error, the run's null");
+    v.categoryScores.diagnosis = 0.5;
+    await refused(v, "categoryScores.diagnosis", "a category scored only in a case run in error");
+  }
+  // Nothing held, yet scores.
+  { const v = legacy(runs.deterministic, "0.3a.6"); v.caseResults = []; v.caseRunCount = v.passedCount = v.failedCount = v.errorCount = 0; delete v.failureSignalMetrics; await refused(v, "overallScore", "empty, with scores"); }
+  // Scored, no error: a finite overall or null, read, unchecked.
+  for (const o of [0.1234, 0, null]) { const v = legacy(runs.deterministic, "0.3a.6"); v.overallScore = o; await readable(v, "no error, overall " + o); }
+  // Only planned case runs missing, the rest consistent: read, unchecked, with fewer case runs held than planned.
+  {
+    const v = legacy(runs.deterministic, "0.3a.6"), gone = v.caseResults.pop();
+    v.caseRunCount--; v[gone.status + "Count"]--;
+    const x = await readable(v, "one planned case run missing");
+    assert.equal(x.caseRunCount, x.caseCount * x.runsPerCase - 1);
+  }
+  // A provenance that is null or broken is never taken for the old format.
+  for (const [what, change] of [["null", v => { v.scoringProvenance = null; }], ["empty", v => { v.scoringProvenance = {}; }], ["no cases", v => { v.scoringProvenance.cases = []; }]]) {
+    const v = structuredClone(runs.adapterError);
+    change(v);
+    assert.equal(core(v), false, what);
+    assert.notEqual(typeof await page(v), "object", what);
+  }
+  // Every score change on every old-format base and version: the page and the new Core agree, change by change.
+  const bases = [...SAMPLE.files.filter(f => I.kindOf(f.value) === "tutor-eval").map(f => [f.path, f.value]), ...Object.entries(runs), ["mixed", mixed(undefined)]];
+  let changes = 0, refusedCount = 0;
+  const disagree = [];
+  for (const [name, value] of bases) for (const version of [undefined, "0.3a.1", "0.3a.6", "0.3a.7", "9.9.9"]) {
+    const base = legacy(value, version);
+    for (const [what, change] of scoreChanges(base)) {
+      const v = structuredClone(base);
+      change(v);
+      const c = core(v), p = typeof await page(v) === "object";
+      changes++;
+      if (!c) refusedCount++;
+      if (c !== p) disagree.push(name + " · " + version + " · " + what + ": Core " + c + ", page " + p);
+    }
+  }
+  assert.deepEqual(disagree, []);
+  assert.ok(changes > 4500 && refusedCount > 1400, changes + " changes, " + refusedCount + " refused");
+  t.diagnostic("matrix 72 (44 read, 28 refused); old-format score changes " + changes + " (Core refuses " + refusedCount + "), disagreements 0");
 });

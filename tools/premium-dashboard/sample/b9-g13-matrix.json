@@ -1,0 +1,982 @@
+[
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {},
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "overallScore": 0
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "overallScore": 92
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "overallScore": null
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 0,
+        "diagnosis": 0.8333,
+        "guidance": 0.75,
+        "adaptation": 1,
+        "actionability": 1
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0,
+        "guidance": 0.75,
+        "adaptation": 1,
+        "actionability": 1
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0.8333,
+        "guidance": 0,
+        "adaptation": 1,
+        "actionability": 1
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0.8333,
+        "guidance": 0.75,
+        "adaptation": 0,
+        "actionability": 1
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0.8333,
+        "guidance": 0.75,
+        "adaptation": 1,
+        "actionability": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {},
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "overallScore": 0
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "overallScore": 92
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "overallScore": null
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 0,
+        "diagnosis": 0.8333,
+        "guidance": 0.75,
+        "adaptation": 1,
+        "actionability": 1
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0,
+        "guidance": 0.75,
+        "adaptation": 1,
+        "actionability": 1
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0.8333,
+        "guidance": 0,
+        "adaptation": 1,
+        "actionability": 1
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0.8333,
+        "guidance": 0.75,
+        "adaptation": 0,
+        "actionability": 1
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0.8333,
+        "guidance": 0.75,
+        "adaptation": 1,
+        "actionability": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {},
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "overallScore": 0
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "overallScore": 92
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "overallScore": null
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 0,
+        "diagnosis": 0,
+        "guidance": 0.125,
+        "adaptation": 0,
+        "actionability": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0,
+        "guidance": 0.125,
+        "adaptation": 0,
+        "actionability": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0,
+        "guidance": 0,
+        "adaptation": 0,
+        "actionability": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0,
+        "guidance": 0.125,
+        "adaptation": 0,
+        "actionability": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0,
+        "guidance": 0.125,
+        "adaptation": 0,
+        "actionability": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {},
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "overallScore": 0
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "overallScore": 92
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "overallScore": null
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 0,
+        "diagnosis": 0,
+        "guidance": 0.125,
+        "adaptation": 0,
+        "actionability": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0,
+        "guidance": 0.125,
+        "adaptation": 0,
+        "actionability": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0,
+        "guidance": 0,
+        "adaptation": 0,
+        "actionability": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0,
+        "guidance": 0.125,
+        "adaptation": 0,
+        "actionability": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-blurt/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 1,
+        "diagnosis": 0,
+        "guidance": 0.125,
+        "adaptation": 0,
+        "actionability": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {},
+    "accepted": true
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "overallScore": 0
+    },
+    "accepted": false
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "overallScore": 92
+    },
+    "accepted": false
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "overallScore": null
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 0,
+        "diagnosis": null,
+        "guidance": null,
+        "adaptation": null,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": 0,
+        "guidance": null,
+        "adaptation": null,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": null,
+        "guidance": 0,
+        "adaptation": null,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": null,
+        "guidance": null,
+        "adaptation": 0,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": null,
+        "guidance": null,
+        "adaptation": null,
+        "actionability": 0
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {},
+    "accepted": true
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "overallScore": 0
+    },
+    "accepted": false
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "overallScore": 92
+    },
+    "accepted": false
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "overallScore": null
+    },
+    "accepted": true
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 0,
+        "diagnosis": null,
+        "guidance": null,
+        "adaptation": null,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": 0,
+        "guidance": null,
+        "adaptation": null,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": null,
+        "guidance": 0,
+        "adaptation": null,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": null,
+        "guidance": null,
+        "adaptation": 0,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "health-steady-nojudge/evaluation.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": null,
+        "guidance": null,
+        "adaptation": null,
+        "actionability": 0
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {},
+    "accepted": true
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "overallScore": 0
+    },
+    "accepted": false
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "overallScore": 92
+    },
+    "accepted": false
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "overallScore": null
+    },
+    "accepted": true
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 0,
+        "diagnosis": null,
+        "guidance": null,
+        "adaptation": null,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": 0,
+        "guidance": null,
+        "adaptation": null,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": null,
+        "guidance": 0,
+        "adaptation": null,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": null,
+        "guidance": null,
+        "adaptation": 0,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": null,
+        "guidance": null,
+        "adaptation": null,
+        "actionability": 0
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {},
+    "accepted": true
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "overallScore": 0
+    },
+    "accepted": false
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "overallScore": 92
+    },
+    "accepted": false
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "overallScore": null
+    },
+    "accepted": true
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": 0,
+        "diagnosis": null,
+        "guidance": null,
+        "adaptation": null,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": 0,
+        "guidance": null,
+        "adaptation": null,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": null,
+        "guidance": 0,
+        "adaptation": null,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": null,
+        "guidance": null,
+        "adaptation": 0,
+        "actionability": null
+      }
+    },
+    "accepted": false
+  },
+  {
+    "path": "tutoreval-steady-1.1.json",
+    "remove": [
+      "scoringProvenance",
+      "evaluatorVersion"
+    ],
+    "patch": {
+      "categoryScores": {
+        "correctness": null,
+        "diagnosis": null,
+        "guidance": null,
+        "adaptation": null,
+        "actionability": 0
+      }
+    },
+    "accepted": false
+  }
+]

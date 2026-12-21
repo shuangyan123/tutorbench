@@ -19,6 +19,10 @@
 //   and run twice, a run number past runsPerCase, counts that are not the records', failure signals Core would not
 //   count): never claimed, never read from a folder, never in the catalogue or a dossier; the folder's legal results
 //   beside them read as before.
+// - B9 G13: a result in the old format (no scoring provenance) whose overall or category score has no source (every
+//   case run in error, or an evaluator version that left a run with an error unscored): never claimed, never read
+//   from a folder; a legal one reads with its own numbers, said to be unchecked, and Codex's 72 changes to the sample
+//   read exactly as the new Core reads them.
 //
 // The helper's task boundary yields with node:timers/promises setImmediate; tests that need a run to last swap it in
 // this process for a short timer (module.syncBuiltinESMExports), so the helper's and Core's code are the shipped code.
@@ -536,8 +540,9 @@ test("B9 R01: scores that do not follow Core's rules: not claimed even when the 
         ["case-category", v => { v.evaluation.caseResults[0].categoryScores.diagnosis = 0; }, "scores · caseResults[0].categoryScores"],
         ["case-passed", v => { v.evaluation.caseResults[0].passed = true; }, "runs · caseResults[0].passed"],
         ["config", v => { v.evaluation.scoringProvenance.config.casePassThreshold = 0.5; }, "scoringConfig"],
-        // The old format, with no scoring provenance: nothing to check its scores against, so never this run's result.
+        // The old format, with no scoring provenance: never this run's result, whether its scores have a source or not.
         ["legacy", v => { delete v.evaluation.scoringProvenance; v.evaluation.overallScore = 92; }, "scoringIdentity"],
+        ["legacy-legal", v => { delete v.evaluation.scoringProvenance; }, "scoringIdentity"],
       ]) {
         const f = forged[name] = forge(name, change);
         await h.call(sha => { st.te.run.progress = { ...st.te.run.progress, resultSha256: sha }; return true; }, f.sha);
@@ -562,7 +567,9 @@ test("B9 R01: scores that do not follow Core's rules: not claimed even when the 
       };
       for (const [name, at] of [["zero", "evaluation.overallScore (scores do not follow Core's scoring rules)"], ["ninety-two", "evaluation.overallScore (scores do not follow Core's scoring rules)"],
         ["case-passed", "evaluation.caseResults[0].passed (its case runs do not hold together by Core's rules)"],
-        ["config", "evaluation.scoringProvenance.identity (not the identity of its own scoring configuration)"]]) {
+        ["config", "evaluation.scoringProvenance.identity (not the identity of its own scoring configuration)"],
+        // B9 G13: in the old format too, every case run in error leaves an overall score of 92 without a source.
+        ["legacy", "evaluation.overallScore (scores do not follow Core's scoring rules)"]]) {
         const got = await open(forged[name].folder);
         assert.deepEqual(got.invalid, [name + "/result.json: tutor-eval-corpus · " + at], name);
         assert.deepEqual(got.te, [], name + ": no catalogue entry, so no dossier");
@@ -571,19 +578,16 @@ test("B9 R01: scores that do not follow Core's rules: not claimed even when the 
       const own = await open(A);
       assert.deepEqual(own.invalid, []);
       assert.deepEqual(own.te, ["tutoreval/" + run.invocationId + "@" + run.planHash + "/result.json"]);
-      // A result in the old format (no scoring provenance) is read as Core reads it, its aggregates as the file gives
-      // them, and said to be unchecked wherever they show: the index, the dossier's lead and the plate.
-      const legacy = await open(forged.legacy.folder);
-      assert.deepEqual([legacy.invalid, legacy.te], [[], ["tutoreval/" + run.invocationId + "@legacy/result.json"]]);
-      await h.call(i => { openDossier(i); return true; }, legacy.te[0]);
+      // The same result in the old format, its aggregates null as Core wrote them, is read as Core reads it and said to
+      // be unchecked on the plate (a legal old-format result with scores: the B9 G13 test below).
+      const legacy = await open(forged["legacy-legal"].folder);
+      assert.deepEqual([legacy.invalid, legacy.te], [[], ["tutoreval/" + run.invocationId + "@legacy-legal/result.json"]]);
+      await h.call(i => { openDossier(i, "diagnostics"); return true; }, legacy.te[0]);
       await h.until(() => st.view === "dossier", "the dossier");
       await sleep(300);
       const main = () => h.eval("document.getElementById('main').textContent.replace(/\\s+/g, ' ')");
-      assert.match(await main(), /overall 92\.00 · not checked against Core/u);
-      await h.call(i => { openDossier(i, "diagnostics"); return true; }, legacy.te[0]);
-      await sleep(300);
       const plate = await main();
-      assert.match(plate, /Overall\s*92\.00\s*no scoring provenance; not checked against Core/u);
+      assert.match(plate, /Overall\s*n\/a\s*errors 2, so no overall score/u);
       assert.match(plate, /This result records no scoring provenance \(the format from before Core recorded it\)/u);
       assert.deepEqual((await open(A)).te, own.te);
       for (const ch of ["conclusion", "diagnostics"]) {
@@ -690,6 +694,138 @@ test("B9 R02: case runs that do not hold together by Core's rules: not claimed w
       assert.deepEqual(got.warned, ["instrument_invalid", "instrument_invalid"]);
       await h.call(i => { openDossier(i); return true; }, got.te[0]);
       await h.until(i => st.view === "dossier" && st.dossier.id === i, "its dossier", 100, [got.te[0]]);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
+// B9 G13 (Core #504): a result in the old format (no scoring provenance) is read only when each aggregate it gives has
+// a source; it is never claimed, and what reads stays the file's numbers, said to be unchecked.
+const MATRIX = JSON.parse(readFileSync(join(here, "sample/b9-g13-matrix.json"), "utf8"));
+async function oldFormatRuns() {
+  const { loadTutorEvalDataset } = await import("../../dist/src/datasets/index.js");
+  const { runTutorEval } = await import("../../dist/src/runner/tutor-eval-runner.js");
+  const ds = await loadTutorEvalDataset();
+  const det = r => (r.evaluationType ?? (r.evaluatorId === undefined ? "judge" : "deterministic")) === "deterministic";
+  const cases = ds.cases.map(c => ({ ...c, evaluatorOnly: { ...c.evaluatorOnly, rubrics: c.evaluatorOnly.rubrics.filter(det) } })).filter(c => c.evaluatorOnly.rubrics.length > 0).slice(0, 3);
+  const texts = ["What do you think the first step is? Try it and tell me.", "The answer is 42.", "Let's look at your work together. Which part feels unsure?"];
+  let n = 0;
+  const tutor = { id: "synthetic-tutor", descriptor: { provider: "synthetic", model: "synthetic", promptVersion: "1" },
+    respond: async () => { if (n === 2) { n++; throw new Error("synthetic adapter failure"); } return { text: texts[n++ % texts.length] }; } };
+  // Core's own run, one case run in error; then as the first runner wrote it: no provenance, no version, the
+  // aggregates those of the scored case runs.
+  const run = await runTutorEval({ dataset: { ...ds, cases }, tutor, runsPerCase: 2, runId: "synthetic-old-format", now: () => new Date("2026-12-21T00:00:00Z") });
+  const mean = a => Math.round(a.reduce((x, y) => x + y, 0) / a.length * 1e4) / 1e4;
+  const aggregate = v => {
+    const scored = v.caseResults.filter(c => c.overallScore !== null);
+    v.overallScore = mean(scored.map(c => c.overallScore));
+    for (const k of Object.keys(v.categoryScores)) { const a = scored.map(c => c.categoryScores[k]).filter(x => x !== null); v.categoryScores[k] = a.length ? mean(a) : null; }
+    return v;
+  };
+  const mixed = structuredClone(run);
+  delete mixed.scoringProvenance;
+  delete mixed.evaluatorVersion;
+  aggregate(mixed);
+  const blocking = { ...structuredClone(mixed), evaluatorVersion: "0.3a.6" };
+  const short = structuredClone(mixed), gone = short.caseResults.pop();
+  short.caseRunCount--;
+  short[gone.status + "Count"]--;
+  return { run, mixed, blocking, short: aggregate(short) };
+}
+
+test("B9 G13: old-format scores without a source are not read, a legal old-format result is read unchecked, and Codex's 72 changes read as Core reads them", async t => {
+  await withHelper(t, {}, async ({ h, file, dir, outputs }) => {
+    await setForm(h, { file, way: "limit", limit: 1 });
+    await makePlan(h);
+    await confirm(h);
+    const run = await start(h, outputs);
+    await until(h, "completed");
+    const A = dir(run.planHash), base = mkdtempSync(join(tmpdir(), "te-g13-"));
+    const census = () => ({ te: [...catalogueNow().byId.values()].filter(e => e.system === "tutor-eval").length, claimed: st.inst ? st.inst.order.filter(x => x.attest).length : 0 });
+    const open = async folder => {
+      await h.call(() => { st.intake = null; return true; });
+      const { result } = await h.page.send("Runtime.evaluate", { expression: "document.getElementById('pick-folder')" });
+      await h.page.send("DOM.setFileInputFiles", { objectId: result.objectId, files: [folder] });
+      await h.until(() => !!st.intake && !st.reading, "the folder read", 300);
+      return h.call(() => ({ invalid: st.intake.files.filter(f => f.cls === "invalid").map(f => f.detail),
+        te: [...catalogueNow().byId.values()].filter(e => e.system === "tutor-eval").map(e => e.id), warned: st.inst.warnings.map(w => w.code) }));
+    };
+    const main = () => h.eval("document.getElementById('main').textContent.replace(/\\s+/g, ' ')");
+    const SCORES = "(scores do not follow Core's scoring rules)";
+    try {
+      const { isTutorEvalRunResult: core } = await import("../../dist/src/contracts/tutor-eval-result-validation.js");
+      const original = JSON.parse(readFileSync(join(A, "result.json"), "utf8"));
+      assert.ok(original.evaluation.judge === null && original.evaluation.caseResults.every(c => c.status === "error"));
+      const final = await h.call(() => st.te.run.progress);
+      const ledger = readFileSync(join(A, "ledger.jsonl"), "utf8").trimEnd().split("\n");
+      const before = await h.call(census);
+      // The helper's own run, no Judge, every case run in error, in the old format with an overall score of 0 or 92,
+      // with or without a version, and a receipt naming its bytes: never claimed, and refused from a folder.
+      const forged = [];
+      for (const [name, overall, version] of [["zero", 0, undefined], ["ninety-two", 92, undefined], ["ninety-two-0.3a.6", 92, "0.3a.6"], ["zero-9.9.9", 0, "9.9.9"]]) {
+        const v = structuredClone(original), e = v.evaluation;
+        delete e.scoringProvenance;
+        if (version === undefined) delete e.evaluatorVersion; else e.evaluatorVersion = version;
+        e.overallScore = overall;
+        assert.equal(core(e), false, name + ": Core refuses it");
+        const text = JSON.stringify(v), sha = createHash("sha256").update(text).digest("hex"), folder = join(base, "forged", name);
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(join(folder, "result.json"), text);
+        copyFileSync(join(A, "plan.json"), join(folder, "plan.json"));
+        writeFileSync(join(folder, "ledger.jsonl"), [...ledger.slice(0, -1), JSON.stringify({ ...final, resultSha256: sha })].join("\n") + "\n");
+        await h.call(x => { st.te.run.progress = { ...st.te.run.progress, resultSha256: x }; return true; }, sha);
+        assert.deepEqual(await h.pick(files(folder)), { state: "refused", checks: ["bytes:ok", "plan:ok", "ledger:ok", "content:bad"] }, name);
+        // The first line that does not agree: the version, unless it is the run's own; then the missing provenance.
+        assert.equal(await h.eval("st.te.result.checks.at(-1).note"), version === original.evaluation.evaluatorVersion ? "scoringIdentity" : "evaluatorVersion", name);
+        assert.deepEqual(await h.call(census), before, name + ": nothing claimed, nothing catalogued");
+        forged.push(name);
+      }
+      const all = await open(join(base, "forged"));
+      assert.deepEqual(all.invalid.sort(), forged.map(n => "forged/" + n + "/result.json: tutor-eval-corpus · evaluation.overallScore " + SCORES).sort());
+      assert.deepEqual([all.te, all.warned], [[], forged.map(() => "instrument_invalid")], "no catalogue entry, so no dossier");
+      // Old-format results Core's own runner made: a mixed run as the first runner added it up (read, unchecked), the
+      // same under 0.3a.6 (which left any run with an error unscored: refused), and one planned case run missing (read,
+      // with the case runs it lacks said beside the counts).
+      const old = await oldFormatRuns(), O = join(base, "old");
+      assert.ok(core(old.mixed) && !core(old.blocking) && core(old.short));
+      assert.ok(old.mixed.overallScore !== null && old.mixed.caseResults.some(c => c.status === "error"));
+      for (const [sub, v] of [["mixed", old.mixed], ["mixed-0.3a.6", old.blocking], ["mixed-short", old.short]]) { mkdirSync(join(O, sub), { recursive: true }); writeFileSync(join(O, sub, "evaluation.json"), JSON.stringify(v, null, 2)); }
+      const got = await open(O);
+      assert.deepEqual(got.invalid, ["old/mixed-0.3a.6/evaluation.json: tutor-eval · overallScore " + SCORES]);
+      assert.deepEqual(got.te.sort(), ["tutoreval/synthetic-old-format@old/mixed-short/evaluation.json", "tutoreval/synthetic-old-format@old/mixed/evaluation.json"].sort());
+      const mixedId = got.te.find(i => i.endsWith("old/mixed/evaluation.json")), shortId = got.te.find(i => i.includes("mixed-short"));
+      await h.call(i => { openDossier(i); return true; }, mixedId);
+      await h.until(i => st.view === "dossier" && st.dossier.id === i, "its dossier", 100, [mixedId]);
+      await sleep(300);
+      assert.match(await main(), new RegExp("overall " + old.mixed.overallScore.toFixed(2).replace(".", "\\.") + " · not checked against Core", "u"));
+      await h.call(i => { openDossier(i, "diagnostics"); return true; }, mixedId);
+      await sleep(300);
+      const plate = await main();
+      assert.match(plate, new RegExp("Overall\\s*" + old.mixed.overallScore.toFixed(2).replace(".", "\\.") + "\\s*no scoring provenance; not checked against Core", "u"));
+      assert.match(plate, /Core and this page check only that each comes from case runs that have scores; neither can work them out again by the scoring rules, so they stay unchecked\./u);
+      assert.doesNotMatch(plate, /planned, \d+ missing/u, "every planned case run is held");
+      await h.call(i => { openDossier(i, "diagnostics"); return true; }, shortId);
+      await h.until(i => st.view === "dossier" && st.dossier.id === i, "its dossier", 100, [shortId]);
+      await sleep(300);
+      assert.match(await main(), /6 planned, 1 missing/u);
+      // Codex's 72 changes to the sample, each a file of its own in one folder: the 44 Core reads are catalogued, the
+      // 28 it refuses are named, and they are the matrix's own.
+      const M = join(base, "matrix");
+      MATRIX.forEach((row, i) => {
+        const v = structuredClone(SAMPLE.files.find(f => f.path === row.path).value);
+        for (const key of row.remove) delete v[key];
+        Object.assign(v, row.patch);
+        assert.equal(core(v), row.accepted, "row " + (i + 1));
+        mkdirSync(join(M, "row-" + String(i + 1).padStart(2, "0")), { recursive: true });
+        writeFileSync(join(M, "row-" + String(i + 1).padStart(2, "0"), "evaluation.json"), JSON.stringify(v, null, 2));
+      });
+      const m = await open(M);
+      const rowOf = s => Number(/row-(\d+)/u.exec(s)[1]);
+      assert.deepEqual(m.invalid.map(rowOf).sort((a, b) => a - b), MATRIX.flatMap((r, i) => (r.accepted ? [] : [i + 1])));
+      for (const d of m.invalid) assert.match(d, /^matrix\/row-\d\d\/evaluation\.json: tutor-eval · (?:overallScore|categoryScores\.[a-z]+) \(scores do not follow Core's scoring rules\)$/u);
+      assert.deepEqual(m.te.map(rowOf).sort((a, b) => a - b), MATRIX.flatMap((r, i) => (r.accepted ? [i + 1] : [])));
+      assert.equal(m.warned.length, 28);
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
