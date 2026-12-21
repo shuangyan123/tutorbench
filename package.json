@@ -123,12 +123,12 @@
     "@google/genai": "3.7.0",
     "@types/node": "^24.19.5",
     "eslint": "^10.17.0",
-    "openai": "7.71.0",
+    "openai": "7.77.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0"
   },
   "peerDependencies": {
-    "openai": "7.71.0"
+    "openai": "7.77.0"
   },
   "peerDependenciesMeta": {
     "openai": {
