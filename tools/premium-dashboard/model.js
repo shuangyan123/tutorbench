@@ -928,7 +928,7 @@
   // every other address keeps its order. ra and rb are the runs read side by side in an open compare case, one per side (OBS-002 B7-B).
   const VIEW_KEYS = ["d", "ch", "batch", "judges", "lang", "cards", "tutor", "card", "state", "q", "disagree", "spot", "transport", "ftutor", "fcard", "fversion", "fcardv", "axis",
     "a", "b", "cell", "drop", "ca", "cb", "ccell", "cdrop", "calib", "sel", "probe", "psel", "calls", "run", "attempt", "msg",
-    "system", "purpose", "model", "status", "from", "to", "by", "mode", "tier", "ra", "rb"];
+    "system", "purpose", "model", "status", "from", "to", "by", "mode", "tier", "ra", "rb", "proto"];
   function encodeViewState(view, params) {
     const q = new URLSearchParams();
     for (const k of VIEW_KEYS) {

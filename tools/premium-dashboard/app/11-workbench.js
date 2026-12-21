@@ -1,9 +1,9 @@
-// Observatory, part 11 of 23: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
+// Observatory, part 11 of 24: Workbench: set up a premium run, read its plan and cost bounds, follow its progress,
 // stop it between jobs and resume it.
-// index.html loads app/00 to app/23 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort, mark, neRefresh, openDossier, openRun, openSettings, pip, preOfAnswer, rcRevoke, render, renderNewLive, renderRailFoot, renderStatus, roman, rrRevoke, rrWatch, spGate, st, t, techDetails,
+/* global $, M, catEntry, teActive, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort, mark, neRefresh, openDossier, openRun, openSettings, pip, preOfAnswer, rcRevoke, render, renderNewLive, renderRailFoot, renderStatus, roman, rrRevoke, rrWatch, spGate, st, t, techDetails,
   verAfterHello, verSync, whenShort */
 /* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
@@ -552,6 +552,8 @@ function wbGate(entry) {
   const w = wbState();
   if (!entry || !w.helper || entry.source !== "helper") return "file";
   if (entry.used) return "used";
+  // One run at a time per helper (B9-A): a TutorEval run this page follows holds Premium's start until it ends.
+  if (teActive()) return "te_busy";
   if (entry.coreVerified !== true) return "unverified";
   if (entry.canRun !== true) return "cannot";
   // A plan asked for to continue a stopped run continues that run or nothing (the final close of UX-02): the same

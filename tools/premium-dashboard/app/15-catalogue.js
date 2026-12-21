@@ -1,8 +1,8 @@
-// Observatory, part 15 of 23: The evaluation catalogue (OBS-002 B-2). Every batch, TutorEval result, Tutor Health report
+// Observatory, part 15 of 24: The evaluation catalogue (OBS-002 B-2). Every batch, TutorEval result, Tutor Health report
 // and P1 audit the open data holds, as one list to find an evaluation in and open its dossier (app/16-dossier.js).
 // One catalogue does not make one measure: each row keeps its own system, unit and evidence standing, no figure is
 // added across systems, and rows are related only where a file records the relation (dossier.js).
-// index.html loads app/00 to app/23 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, M, WB, clear, code, el, fmtInt, hint, openDossier, secRebuild, st, syncHash, t, tOr, when */
@@ -49,7 +49,7 @@ function purposeWord(e) {
   return [base, gate, split].filter(Boolean).join(" · ");
 }
 function sourceWord(e) {
-  const data = e.source.data === "sample" ? t("srcKindSample") : e.source.data ? t("srcKindFolder") : null;
+  const data = e.source.data === "sample" ? t("srcKindSample") : e.source.data === "te-run" ? t("srcKindTeRun") : e.source.data ? t("srcKindFolder") : null;
   const mode = e.source.mode ? t("mode_" + e.source.mode) === "mode_" + e.source.mode ? code(e.source.mode) : t("mode_" + e.source.mode) : null;
   return { data, mode };
 }
@@ -57,6 +57,7 @@ function statusWord(e) {
   const s = e.status;
   if (!s.value) return null;
   if (s.from === "progress") return t("stProgress_" + s.value);
+  if (s.from === "te-run") return t("stTeRun_" + s.value);
   if (s.value === "planned") return t("stPlanned");
   // A P1 audit's status in words (as the instruments view says it); its code stays a hover on the catalogue line.
   if (e.system === "p1-audit") return tOr("p1s_" + s.value, s.value);

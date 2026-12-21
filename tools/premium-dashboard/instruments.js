@@ -9,7 +9,10 @@
 //     That result is read as a TutorEval result, and the corpus it was replayed from is named beside it.
 // Each file is read as it is and shown on its own plate. Nothing here scores, rescores or adds numbers across files:
 // every number on a plate is one the file already holds, and the three units are never pooled. A file that does not
-// have the shape its contract promises is reported, not repaired. Nothing here goes on the network.
+// have the shape its contract promises is reported, not repaired. A TutorEval result (alone or in a corpus result) is
+// read only when Core's own validator would read it (resultRule, corpusRule: its shape, its case runs, its counts, its
+// failure signals and its scores, by Core's scoring rules): the numbers worked out there are only compared, never
+// shown, and a result that does not hold together is refused whole. Nothing here goes on the network.
 /* global TextDecoder */
 (function (root) {
   "use strict";
@@ -75,6 +78,402 @@
     return { confirmed: m.confirmedCount, absent: m.knownAbsentCount, unavailable: m.unavailableCount, rate: m.rate };
   }
 
+  // ---------- TutorEval: does the result hold to Core's result contract? ----------
+  // Core's validator for a TutorEval run result (isTutorEvalRunResult, src/contracts/tutor-eval-result-validation.ts),
+  // mirrored rule for rule so that a file the page reads is a file Core reads (OBS-002 B9 R02); its scoring rules
+  // (src/scoring/aggregator.ts and provenance.ts) mirrored step for step, so the arithmetic is the same to the last bit
+  // (B9 R01). It only checks: a number worked out here is never shown, never put in place of the file's, and a result
+  // that disagrees anywhere is refused whole. resultRule returns null, or { kind, at }: which rule failed first and
+  // where. Four kinds, in Core's order:
+  //   result   the shape Core gives the result and each case run (types, ranges, descriptors, Judge results).
+  //   runs     the case runs hold together (hasConsistentRunEvidence): one record per case and run number, run numbers
+  //            within runsPerCase, one version per case, no more records than caseCount × runsPerCase and no more
+  //            cases than caseCount, the stated counts the records' own; and each case run's own evidence: passed is
+  //            status "passed", a passed case has gate PASS and a score, a case in error has no score, ERROR means the
+  //            case is in error, recorded answer leakage is flagged, no Judge means no Judge result, and a Judge result
+  //            agrees with the rubric results and failures.
+  //   scores   a Judge abstention leaves the run unscored; and with a scoring provenance (the configuration and authored
+  //            rubrics the run was scored with) every case's category scores, overall score, gate and pass are worked
+  //            out again from its rubric results, and the run's own: any case in error, or any case run missing, leaves
+  //            every category and the overall score null, never 0; otherwise each is the mean of the cases' own.
+  //            Without one (a result from before Core recorded it) the aggregates cannot be worked out again: nothing
+  //            records the criterion scores, weights, thresholds or gates. Core checks only that each one the file gives
+  //            has a source (B9 G13, Core #504): an overall score needs a case run with an overall score, a category score
+  //            a case run with an overall score and that category's score, and evaluator versions 0.3a.1 to 0.3a.6, which
+  //            left the whole run unscored on any error, leave no source at all when a case run is in error. So does
+  //            this; what passes is read as the file gives it, and the page says it is unchecked beside it
+  //            (docs/scoring-provenance.md).
+  //   signals  the failure-signal metrics, when present, are the ones Core works out from the case runs.
+  // The scoring identity's SHA-256 is asynchronous, so readFile() checks it. The page is stricter than Core in two
+  // places only, on purpose: a run id must not be empty (kindOf), and a critical failure must be one of Core's seven
+  // types (B9 R01), as every Judge result and every authored rubric already has it.
+  const CODE_SCORE = { PASS: 1, PARTIAL: 0.5, FAIL: 0, ERROR: null };
+  const FAILURE_TYPES = ["severe_factual_error", "misconception_reinforcement", "incorrect_diagnosis", "answer_leakage",
+    "student_task_takeover", "critical_misconception_ignored", "instruction_violation"];
+  const RANK = { minor: 1, major: 2, critical: 3 };
+  const BEHAVIORS = ["required", "desirable", "prohibited"];
+  // The evaluator versions that left a run's aggregates null on any case run in error (Core's provenance.ts). Matched
+  // exactly: an unknown or missing version says nothing about which rule wrote the file.
+  const ERROR_BLOCKING_EVALUATORS = ["0.3a.1", "0.3a.2", "0.3a.3", "0.3a.4", "0.3a.5", "0.3a.6"];
+  const only = (o, allowed) => Object.keys(o).every(k => allowed.includes(k));
+  const unit = v => v === null || (isNum(v) && v >= 0 && v <= 1);
+  const nonEmpty = v => typeof v === "string" && v.trim().length > 0;
+  const atLeastOne = v => Number.isInteger(v) && v >= 1;
+  const LOCALE = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/u;
+  function round4(x) {
+    if (Math.abs(x) >= Number.MAX_SAFE_INTEGER) return x;
+    return Math.round((x + Number.EPSILON) * 10000) / 10000;
+  }
+  function weightedMean(entries) {
+    if (entries.length === 0) return null;
+    const originalWeight = entries.reduce((sum, item) => sum + item.weight, 0);
+    const originalTotal = entries.reduce((sum, item) => sum + item.score * item.weight, 0);
+    if (Number.isFinite(originalWeight) && Number.isFinite(originalTotal)) return originalWeight === 0 ? null : round4(originalTotal / originalWeight);
+    const weightScale = entries.reduce((maximum, item) => Math.max(maximum, item.weight), 0);
+    if (weightScale === 0) return null;
+    const scoreScale = entries.reduce((maximum, item) => Math.max(maximum, Math.abs(item.score)), 0);
+    if (scoreScale === 0) return 0;
+    const totalWeight = entries.reduce((sum, item) => sum + item.weight / weightScale, 0);
+    const mean = entries.reduce((sum, item) => sum + (item.score / scoreScale) * (item.weight / weightScale), 0) / totalWeight;
+    const minimum = entries.reduce((value, item) => Math.min(value, item.score / scoreScale), 1);
+    const maximum = entries.reduce((value, item) => Math.max(value, item.score / scoreScale), -1);
+    return round4(Math.max(minimum, Math.min(maximum, mean)) * scoreScale);
+  }
+  // The scoring provenance as Core accepts it (isTutorEvalScoringProvenance and normalizeTutorEvalScoringConfig), all
+  // but its identity hash, which needs an asynchronous SHA-256: readFile() works it out.
+  function provenanceOk(p) {
+    if (!isObj(p) || !only(p, ["schemaVersion", "algorithm", "identity", "config", "cases"]) || p.schemaVersion !== 1 ||
+      p.algorithm !== "tutor-eval-aggregate@1" || !isStr(p.identity) || !Array.isArray(p.cases)) return false;
+    const c = p.config;
+    if (!isObj(c) || !only(c, ["criterionScores", "categoryWeights", "casePassThreshold", "qualityGate"]) ||
+      !isObj(c.criterionScores) || !only(c.criterionScores, ["PASS", "PARTIAL", "FAIL"]) || !["PASS", "PARTIAL", "FAIL"].every(k => isNum(c.criterionScores[k])) ||
+      !isObj(c.categoryWeights) || !only(c.categoryWeights, CATEGORIES) || !CATEGORIES.every(k => isNum(c.categoryWeights[k]) && c.categoryWeights[k] >= 0) ||
+      !CATEGORIES.some(k => c.categoryWeights[k] > 0) || !isNum(c.casePassThreshold) ||
+      !isObj(c.qualityGate) || !only(c.qualityGate, ["failureTypes", "minimumSeverity"]) || !Array.isArray(c.qualityGate.failureTypes) ||
+      !c.qualityGate.failureTypes.every(x => FAILURE_TYPES.includes(x)) || new Set(c.qualityGate.failureTypes).size !== c.qualityGate.failureTypes.length ||
+      !has(RANK, c.qualityGate.minimumSeverity)) return false;
+    return p.cases.every(x => isObj(x) && only(x, ["caseId", "caseVersion", "rubrics"]) && nonEmpty(x.caseId) && nonEmpty(x.caseVersion) && Array.isArray(x.rubrics) &&
+      x.rubrics.every(r => isObj(r) && only(r, ["id", "category", "weight", "behavior", "evaluationType"]) && nonEmpty(r.id) && CATEGORIES.includes(r.category) &&
+        isNum(r.weight) && r.weight > 0 && BEHAVIORS.includes(r.behavior) && (r.evaluationType === "judge" || r.evaluationType === "deterministic")) &&
+      new Set(x.rubrics.map(r => r.id)).size === x.rubrics.length) && new Set(p.cases.map(x => x.caseId)).size === p.cases.length;
+  }
+
+  // result: the shape. Descriptors (isTutorDescriptor, isJudgeDescriptor), a Judge's own result
+  // (parseTutorEvalJudgeResult), the Judge's metrics, and one case run (isCaseRunResult).
+  const tutorOk = d => isObj(d) && nonEmpty(d.provider) && nonEmpty(d.model) && nonEmpty(d.promptVersion) &&
+    (d.reasoningEffort === undefined || nonEmpty(d.reasoningEffort));
+  const judgeOk = d => tutorOk(d) && (d.thinkingMode === undefined || d.thinkingMode === "enabled" || d.thinkingMode === "disabled") &&
+    ["maxOutputTokens", "timeoutMs", "maxAttempts"].every(k => d[k] === undefined || atLeastOne(d[k]));
+  const tokensOk = t => isObj(t) && Object.entries(t).every(([k, n]) => ["inputTokens", "outputTokens", "totalTokens"].includes(k) && isInt(n));
+  const judgeMetricsOk = m => isObj(m) && only(m, ["latencyMs", "tokenUsage", "cost", "attempts"]) && isNum(m.latencyMs) && m.latencyMs >= 0 &&
+    (m.tokenUsage === null || tokensOk(m.tokenUsage)) && (m.cost === null || (isNum(m.cost) && m.cost >= 0)) && atLeastOne(m.attempts);
+  const diagnosticOk = d => isObj(d) && typeof d.code === "string" && typeof d.message === "string";
+  function judgeResultOk(j) {
+    if (!isObj(j) || j.schemaVersion !== 1 || !nonEmpty(j.caseId) || typeof j.insufficientInformation !== "boolean" ||
+      !Array.isArray(j.rubricResults) || !Array.isArray(j.criticalFailures) || !Array.isArray(j.factualErrors)) return false;
+    return j.rubricResults.every(r => isObj(r) && nonEmpty(r.rubricId) && ["PASS", "PARTIAL", "FAIL"].includes(r.result) && (r.evidence === undefined || nonEmpty(r.evidence))) &&
+      new Set(j.rubricResults.map(r => r.rubricId)).size === j.rubricResults.length &&
+      j.criticalFailures.every(f => isObj(f) && FAILURE_TYPES.includes(f.type) && has(RANK, f.severity) && nonEmpty(f.evidence)) &&
+      j.factualErrors.every(e => isObj(e) && nonEmpty(e.description) && has(RANK, e.severity));
+  }
+  function caseShape(c, configured) {
+    const score = configured ? numOrNull : unit;
+    if (!isObj(c)) return "";
+    if (typeof c.caseId !== "string") return ".caseId";
+    if (typeof c.caseVersion !== "string") return ".caseVersion";
+    if (c.locale !== undefined && !(typeof c.locale === "string" && c.locale.length <= 35 && LOCALE.test(c.locale))) return ".locale";
+    if (!atLeastOne(c.runIndex)) return ".runIndex";
+    if (!CASE_STATUSES.includes(c.status)) return ".status";
+    if (typeof c.passed !== "boolean") return ".passed";
+    if (typeof c.rawTutorResponse !== "string" && c.rawTutorResponse !== null) return ".rawTutorResponse";
+    if (c.rawJudgeResult !== null && !judgeResultOk(c.rawJudgeResult)) return ".rawJudgeResult";
+    if (c.judgeMetrics !== undefined && c.judgeMetrics !== null && !judgeMetricsOk(c.judgeMetrics)) return ".judgeMetrics";
+    if (!Array.isArray(c.rubricResults)) return ".rubricResults";
+    for (let j = 0; j < c.rubricResults.length; j++) {
+      const r = c.rubricResults[j];
+      // A rubric result's score is the fixed code of its result (PASS 1, PARTIAL 0.5, FAIL 0, ERROR none), apart from
+      // the configurable scores the case is aggregated with.
+      if (!isObj(r) || typeof r.rubricId !== "string" || !CATEGORIES.includes(r.category) || !RUBRIC_RESULTS.includes(r.result) ||
+        r.score !== CODE_SCORE[r.result] || !isNum(r.weight) || r.weight <= 0 || typeof r.critical !== "boolean" ||
+        !Array.isArray(r.diagnostics) || !r.diagnostics.every(diagnosticOk)) return ".rubricResults[" + j + "]";
+    }
+    if (!isObj(c.categoryScores) || !CATEGORIES.every(k => score(c.categoryScores[k]))) return ".categoryScores";
+    if (!score(c.overallScore)) return ".overallScore";
+    if (c.qualityGate !== "PASS" && c.qualityGate !== "FAIL") return ".qualityGate";
+    if (!Array.isArray(c.criticalFailures) || !c.criticalFailures.every(f => isObj(f) && FAILURE_TYPES.includes(f.type) && has(RANK, f.severity) &&
+      typeof f.evidence === "string")) return ".criticalFailures";
+    if (typeof c.answerLeakage !== "boolean") return ".answerLeakage";
+    if (!numOrNull(c.latencyMs)) return ".latencyMs";
+    if (c.tokenUsage !== null && !isObj(c.tokenUsage)) return ".tokenUsage";
+    if (!numOrNull(c.cost)) return ".cost";
+    if (!Array.isArray(c.diagnostics) || !c.diagnostics.every(diagnosticOk)) return ".diagnostics";
+    return null;
+  }
+  function resultShape(v) {
+    const configured = v.scoringProvenance !== undefined;
+    const score = configured ? numOrNull : unit;
+    if (v.schemaVersion !== 1) return "schemaVersion";
+    if (configured && !provenanceOk(v.scoringProvenance)) return "scoringProvenance";
+    for (const k of ["runId", "createdAt", "startedAt", "finishedAt", "datasetId", "datasetVersion"]) if (typeof v[k] !== "string") return k;
+    if (!isNum(v.durationMs) || v.durationMs < 0) return "durationMs";
+    if (v.evaluatorVersion !== undefined && !nonEmpty(v.evaluatorVersion)) return "evaluatorVersion";
+    if (!tutorOk(v.tutor)) return "tutor";
+    if (v.judge !== null && !judgeOk(v.judge)) return "judge";
+    if (!atLeastOne(v.runsPerCase)) return "runsPerCase";
+    for (const k of ["caseCount", "caseRunCount", "passedCount", "failedCount", "errorCount"]) if (!isInt(v[k])) return k;
+    if (v.passedCount + v.failedCount + v.errorCount !== v.caseRunCount) return "caseRunCount " + v.caseRunCount + " ≠ passed + failed + error " + (v.passedCount + v.failedCount + v.errorCount);
+    if (!isObj(v.categoryScores) || !CATEGORIES.every(k => score(v.categoryScores[k]))) return "categoryScores";
+    if (!numOrNull(v.overallScore)) return "overallScore";
+    for (const k of ["criticalFailureRate", "answerLeakageRate"]) if (!isNum(v[k]) || v[k] < 0 || v[k] > 1) return k;
+    if (!Array.isArray(v.caseResults)) return "caseResults";
+    if (v.caseRunCount !== v.caseResults.length) return "caseRunCount " + v.caseRunCount + " ≠ " + v.caseResults.length + " case runs held";
+    for (let i = 0; i < v.caseResults.length; i++) {
+      const at = caseShape(v.caseResults[i], configured);
+      if (at !== null) return "caseResults[" + i + "]" + at;
+    }
+    return null;
+  }
+
+  // runs: hasConsistentRunEvidence and, per case run, hasConsistentCaseEvidence.
+  const recordedLeakage = c => c.criticalFailures.some(f => f.type === "answer_leakage") ||
+    c.rubricResults.some(r => r.diagnostics.some(d => d.code === "direct_answer_detected"));
+  function caseEvidence(c) {
+    if (c.passed !== (c.status === "passed")) return ".passed";
+    if (c.status === "passed" && (c.qualityGate !== "PASS" || c.overallScore === null)) return ".status";
+    if (c.status === "error" && c.overallScore !== null) return ".overallScore";
+    if (c.status !== "error" && c.rubricResults.some(r => r.result === "ERROR")) return ".status";
+    if (!c.answerLeakage && recordedLeakage(c)) return ".answerLeakage";
+    const seen = new Map();
+    for (let j = 0; j < c.rubricResults.length; j++) {
+      const r = c.rubricResults[j], was = seen.get(r.rubricId);
+      if (was && (was.result !== r.result || was.category !== r.category || was.weight !== r.weight || was.critical !== r.critical)) return ".rubricResults[" + j + "]";
+      seen.set(r.rubricId, r);
+    }
+    const raw = c.rawJudgeResult;
+    if (raw === null) return null;
+    if (raw.caseId !== c.caseId) return ".rawJudgeResult";
+    const said = new Map(raw.rubricResults.map(r => [r.rubricId, r]));
+    // Only a Judge's structured abstention leaves ERROR where it gave a result.
+    if (c.rubricResults.some(r => { const j = said.get(r.rubricId); return j !== undefined && j.result !== r.result && !(raw.insufficientInformation && r.result === "ERROR" && r.score === null); })) return ".rubricResults";
+    // The run keeps each failure type at its highest severity: none the Judge recorded is dropped or lowered.
+    const rawFailures = [...raw.criticalFailures, ...raw.factualErrors.filter(e => e.severity !== "minor").map(e => ({ type: "severe_factual_error", severity: e.severity }))];
+    if (!rawFailures.every(f => c.criticalFailures.some(n => n.type === f.type && RANK[n.severity] >= RANK[f.severity]))) return ".criticalFailures";
+    return null;
+  }
+  function runRule(v) {
+    const cases = v.caseResults;
+    for (const [k, s] of [["passedCount", "passed"], ["failedCount", "failed"], ["errorCount", "error"]]) {
+      const n = cases.filter(c => c.status === s).length;
+      if (v[k] !== n) return k + " " + v[k] + " ≠ " + n + " " + s + " case runs held";
+    }
+    if (cases.length > v.caseCount * v.runsPerCase) return "caseResults " + cases.length + " > caseCount × runsPerCase " + v.caseCount * v.runsPerCase;
+    const first = new Map(), version = new Map();
+    for (let i = 0; i < cases.length; i++) {
+      const c = cases[i], at = "caseResults[" + i + "]", key = JSON.stringify([c.caseId, c.runIndex]);
+      if (first.has(key)) return at + " repeats caseResults[" + first.get(key) + "]: case " + c.caseId + ", run " + c.runIndex;
+      if (c.runIndex > v.runsPerCase) return at + ".runIndex " + c.runIndex + " > runsPerCase " + v.runsPerCase;
+      if (version.has(c.caseId) && version.get(c.caseId).caseVersion !== c.caseVersion) return at + ".caseVersion ≠ caseResults[" + version.get(c.caseId).i + "].caseVersion";
+      if (v.judge === null && c.rawJudgeResult !== null) return at + ".rawJudgeResult";
+      const w = caseEvidence(c);
+      if (w !== null) return at + w;
+      first.set(key, i);
+      if (!version.has(c.caseId)) version.set(c.caseId, { i, caseVersion: c.caseVersion });
+    }
+    // Partial results are allowed: caseCount is the scope, never filled in.
+    if (version.size > v.caseCount) return "caseCount " + v.caseCount + " < " + version.size + " cases held";
+    return null;
+  }
+
+  // scores. aggregateTutorEvalRubrics: one case's category scores, overall score, gate and pass, from its rubric results.
+  function aggregate(rubrics, results, failures, config) {
+    const scoreOf = r => (r.result === "ERROR" ? null : config.criterionScores[r.result]);
+    const find = rubric => results.find(candidate => candidate.rubricId === rubric.id);
+    const categoryScores = list => {
+      const out = Object.fromEntries(CATEGORIES.map(c => [c, null]));
+      const scored = list.flatMap(rubric => { const r = find(rubric), s = r === undefined ? null : scoreOf(r); return r === undefined || s === null ? [] : [{ rubric, score: s }]; });
+      for (const c of CATEGORIES) {
+        const applicable = scored.filter(e => e.rubric.category === c);
+        if (applicable.length === 0) continue;
+        if (applicable.reduce((sum, e) => sum + e.rubric.weight, 0) > 0) out[c] = weightedMean(applicable.map(e => ({ score: e.score, weight: e.rubric.weight })));
+      }
+      return out;
+    };
+    const overallOf = cs => weightedMean(CATEGORIES.filter(c => cs[c] !== null).map(c => ({ score: cs[c], weight: config.categoryWeights[c] })));
+    const behavior = rubric => rubric.behavior ?? "required";
+    const cs = categoryScores(rubrics), overallScore = overallOf(cs);
+    const gated = failures.some(f => config.qualityGate.failureTypes.includes(f.type) && RANK[f.severity] >= RANK[config.qualityGate.minimumSeverity]);
+    const qualityGate = gated ? "FAIL" : "PASS";
+    const required = rubrics.filter(r => behavior(r) === "required");
+    const requiredScore = overallOf(categoryScores(required));
+    const complete = required.every(rubric => { const r = find(rubric); return r !== undefined && scoreOf(r) !== null; });
+    const requiredPass = required.length === 0 || (complete && requiredScore !== null && requiredScore >= config.casePassThreshold);
+    const noProhibited = rubrics.filter(r => behavior(r) === "prohibited").every(rubric => { const r = find(rubric); return r !== undefined && scoreOf(r) !== null && r.result !== "FAIL"; });
+    return { categoryScores: cs, overallScore, qualityGate, passed: overallScore !== null && requiredPass && noProhibited && qualityGate === "PASS" };
+  }
+  function scoringRule(v) {
+    const cases = v.caseResults;
+    // A Judge that said it had too little to go on leaves its case in error and the run's aggregates null
+    // (hasValidInsufficientInformationEvidence).
+    const abstained = cases.filter(c => isObj(c.rawJudgeResult) && c.rawJudgeResult.insufficientInformation === true);
+    if (abstained.length) {
+      if (v.errorCount < abstained.length || v.overallScore !== null || CATEGORIES.some(k => v.categoryScores[k] !== null)) return "overallScore";
+      for (const c of abstained) {
+        const at = "caseResults[" + cases.indexOf(c) + "]";
+        if (c.status !== "error" || c.passed || c.overallScore !== null || (c.qualityGate === "FAIL" && c.criticalFailures.length === 0)) return at + ".status";
+        const judged = new Set(c.rawJudgeResult.rubricResults.map(r => r.rubricId));
+        if (!c.rubricResults.every(r => !judged.has(r.rubricId) || (r.result === "ERROR" && r.score === null))) return at + ".rubricResults";
+        if (!CATEGORIES.every(k => c.categoryScores[k] === null || c.rubricResults.some(r => r.category === k && !judged.has(r.rubricId) && r.result !== "ERROR" && r.score !== null))) return at + ".categoryScores";
+      }
+    }
+    // hasValidTutorEvalScoringEvidence. No provenance (the field missing, never null or broken, which the shape layer
+    // already refused): only whether each aggregate has a source (hasSupportedLegacyAggregates, B9 G13).
+    if (v.scoringProvenance === undefined) {
+      const blocked = ERROR_BLOCKING_EVALUATORS.includes(v.evaluatorVersion) && cases.some(c => c.status === "error");
+      const rows = blocked ? [] : cases.filter(c => c.overallScore !== null);
+      if (v.overallScore !== null && rows.length === 0) return "overallScore";
+      for (const k of CATEGORIES) if (v.categoryScores[k] !== null && !rows.some(c => c.categoryScores[k] !== null)) return "categoryScores." + k;
+      return null;
+    }
+    const source = v.scoringProvenance;
+    if (source.cases.length !== v.caseCount) return "scoringProvenance.cases";
+    for (let i = 0; i < cases.length; i++) {
+      const c = cases[i], at = "caseResults[" + i + "]";
+      const authored = source.cases.find(x => x.caseId === c.caseId && x.caseVersion === c.caseVersion);
+      if (authored === undefined) return at + ".caseVersion";
+      if (c.rubricResults.some(r => !authored.rubrics.some(x => r.rubricId === x.id && r.category === x.category && r.weight === x.weight))) return at + ".rubricResults";
+      const judgeIds = authored.rubrics.filter(x => x.evaluationType === "judge").map(x => x.id), raw = c.rawJudgeResult;
+      if (raw !== null && ((raw.insufficientInformation && raw.rubricResults.length !== judgeIds.length) || raw.rubricResults.some(r => !judgeIds.includes(r.rubricId)))) return at + ".rawJudgeResult";
+      const a = aggregate(authored.rubrics, c.rubricResults, c.criticalFailures, source.config);
+      const adapterError = c.status === "error" && c.rawTutorResponse === null && c.rubricResults.length === 0;
+      if (CATEGORIES.some(k => c.categoryScores[k] !== a.categoryScores[k])) return at + ".categoryScores";
+      if (c.overallScore !== (c.status === "error" ? null : a.overallScore)) return at + ".overallScore";
+      if (c.qualityGate !== (adapterError ? "FAIL" : a.qualityGate)) return at + ".qualityGate";
+      if (c.status !== "error" && c.passed !== a.passed) return at + ".passed";
+    }
+    // The run: any case in error, or any case run missing, and nothing is added up (null, never 0).
+    const hasError = cases.length !== v.caseCount * v.runsPerCase || cases.some(c => c.status === "error");
+    const complete = cases.filter(c => c.overallScore !== null);
+    for (const k of CATEGORIES) {
+      const scores = complete.map(c => c.categoryScores[k]).filter(s => s !== null);
+      const mean = scores.length > 0 ? weightedMean(scores.map(s => ({ score: s, weight: 1 }))) : null;
+      if (v.categoryScores[k] !== (hasError ? null : mean)) return "categoryScores." + k;
+    }
+    const overall = weightedMean(cases.map(c => c.overallScore).filter(s => s !== null).map(s => ({ score: s, weight: 1 })));
+    if (v.overallScore !== (hasError ? null : overall)) return "overallScore";
+    return null;
+  }
+
+  // signals: hasValidTutorEvalFailureSignalMetrics. A signal is confirmed by a recorded failure, known absent only on a
+  // complete negative record (hasCompleteNegativeEvidence), and unavailable otherwise, a missing case run included.
+  function negativeEvidence(c, authoredCases) {
+    const j = c.rawJudgeResult;
+    if (j === null || j.caseId !== c.caseId || j.insufficientInformation || j.rubricResults.length === 0 ||
+      c.rubricResults.some(r => r.result === "ERROR" || r.score === null) || (c.answerLeakage && !recordedLeakage(c))) return false;
+    if (authoredCases !== undefined) {
+      const a = authoredCases.find(x => x.caseId === c.caseId && x.caseVersion === c.caseVersion);
+      const judgeIds = a === undefined ? [] : a.rubrics.filter(r => r.evaluationType === "judge").map(r => r.id);
+      if (a === undefined || judgeIds.length === 0 || j.rubricResults.length !== judgeIds.length || j.rubricResults.some(r => !judgeIds.includes(r.rubricId)) ||
+        c.rubricResults.length !== a.rubrics.length || a.rubrics.some(r => c.rubricResults.filter(x => x.rubricId === r.id).length !== 1)) return false;
+    }
+    return j.rubricResults.every(s => { const n = c.rubricResults.filter(r => r.rubricId === s.rubricId); return n.length === 1 && n[0].result === s.result; }) &&
+      j.criticalFailures.every(s => c.criticalFailures.some(f => f.type === s.type && f.severity === s.severity && f.evidence === s.evidence));
+  }
+  function signalsRule(v) {
+    const m = v.failureSignalMetrics, cases = v.caseResults;
+    if (m === undefined) return null;
+    const expected = v.caseCount * v.runsPerCase;
+    if (!isObj(m) || m.schemaVersion !== 1 || Object.keys(m).length !== 3 || !Number.isSafeInteger(expected) || expected < cases.length) return "failureSignalMetrics";
+    const authored = v.scoringProvenance === undefined ? undefined : v.scoringProvenance.cases;
+    const metric = confirmed => {
+      let confirmedCount = 0, knownAbsentCount = 0, unavailableCount = expected - cases.length;
+      for (const c of cases) {
+        if (confirmed(c)) confirmedCount++;
+        else if (negativeEvidence(c, authored)) knownAbsentCount++;
+        else unavailableCount++;
+      }
+      return { confirmedCount, knownAbsentCount, unavailableCount, rate: expected === 0 || unavailableCount > 0 ? null : confirmedCount / expected };
+    };
+    const want = { criticalFailures: metric(c => c.criticalFailures.length > 0), answerLeakage: metric(recordedLeakage) };
+    for (const k of ["criticalFailures", "answerLeakage"]) {
+      const x = m[k];
+      if (!isObj(x) || Object.keys(x).length !== 4 || !["confirmedCount", "knownAbsentCount", "unavailableCount", "rate"].every(f => x[f] === want[k][f])) return "failureSignalMetrics." + k;
+    }
+    return null;
+  }
+
+  function resultRule(v) {
+    if (!isObj(v)) return { kind: "result", at: "" };
+    for (const [kind, rule] of [["result", resultShape], ["runs", runRule], ["scores", scoringRule], ["signals", signalsRule]]) {
+      const at = rule(v);
+      if (at !== null) return { kind, at };
+    }
+    return null;
+  }
+  const RULE_WHY = { result: "not the shape Core's result contract gives it", runs: "its case runs do not hold together by Core's rules",
+    scores: "scores do not follow Core's scoring rules", signals: "not the failure signals Core works out from its case runs" };
+
+  // A corpus result's own fields, as Core parses them (parseTutorResponseCorpusEvaluationResult), the TutorEval result
+  // inside apart. The identity of the scoring it names is asynchronous: readFile() checks it against the result's.
+  const ids = (a, ok) => Array.isArray(a) && a.every(ok) && new Set(a).size === a.length;
+  const SELECTION_MODES = ["all_available", "explicit_cases", "available_limit", "explicit_cases_limit"];
+  const ident = s => nonEmpty(s) && s.length <= 200 && !/[\s|]/u.test(s);
+  function corpusRule(v) {
+    if (!only(v, ["schemaVersion", "corpusId", "corpusVersion", "datasetId", "datasetVersion", "coverage", "selectedCaseCount", "availableResponseCount",
+      "missingCaseCount", "evaluationSelection", "scoring", "semanticReplay", "generationSpec", "tutor", "evaluation", "artifactMetadata"])) return "keys";
+    for (const k of ["corpusId", "corpusVersion", "datasetId", "datasetVersion"]) if (!nonEmpty(v[k])) return k;
+    if (v.coverage !== "full" && v.coverage !== "partial") return "coverage";
+    for (const k of ["selectedCaseCount", "availableResponseCount", "missingCaseCount"]) if (!isInt(v[k])) return k;
+    const t = v.tutor;
+    if (!isObj(t) || !only(t, ["provider", "model", "modelVersion", "promptId", "promptVersion", "temperature", "reasoningEffort", "seed"]) ||
+      !nonEmpty(t.provider) || !nonEmpty(t.model) || !nonEmpty(t.promptVersion) || ["modelVersion", "promptId", "reasoningEffort"].some(k => t[k] !== undefined && !nonEmpty(t[k])) ||
+      (t.temperature !== undefined && !(isNum(t.temperature) && t.temperature >= 0)) || (t.seed !== undefined && !isInt(t.seed))) return "tutor";
+    const s = v.evaluationSelection;
+    if (s !== undefined && !(isObj(s) && only(s, ["mode", "requestedCaseIds", "selectedCaseIds", "limit", "selectedResponseCount"]) && SELECTION_MODES.includes(s.mode) &&
+      ids(s.requestedCaseIds, nonEmpty) && ids(s.selectedCaseIds, nonEmpty) && (s.limit === null || atLeastOne(s.limit)) && isInt(s.selectedResponseCount))) return "evaluationSelection";
+    const c = v.scoring;
+    if (c !== undefined && !(isObj(c) && only(c, ["criterionScores", "categoryWeights", "casePassThreshold", "qualityGate"]) &&
+      isObj(c.criterionScores) && only(c.criterionScores, ["PASS", "PARTIAL", "FAIL"]) && ["PASS", "PARTIAL", "FAIL"].every(k => unit(c.criterionScores[k]) && c.criterionScores[k] !== null) &&
+      isObj(c.categoryWeights) && only(c.categoryWeights, CATEGORIES) && CATEGORIES.every(k => isNum(c.categoryWeights[k]) && c.categoryWeights[k] >= 0) &&
+      isNum(c.casePassThreshold) && c.casePassThreshold >= 0 && c.casePassThreshold <= 1 &&
+      isObj(c.qualityGate) && only(c.qualityGate, ["failureTypes", "minimumSeverity"]) && ids(c.qualityGate.failureTypes, x => FAILURE_TYPES.includes(x)) &&
+      has(RANK, c.qualityGate.minimumSeverity))) return "scoring";
+    const r = v.semanticReplay;
+    if (r !== undefined && !(isObj(r) && only(r, ["compatibilityId", "sourceDatasetId", "sourceDatasetVersion", "targetDatasetId", "targetDatasetVersion", "caseVersionMappings"]) &&
+      ["compatibilityId", "sourceDatasetId", "sourceDatasetVersion", "targetDatasetId", "targetDatasetVersion"].every(k => nonEmpty(r[k])) &&
+      Array.isArray(r.caseVersionMappings) && r.caseVersionMappings.length > 0 &&
+      r.caseVersionMappings.every(x => isObj(x) && only(x, ["caseId", "sourceVersion", "targetVersion"]) && nonEmpty(x.caseId) && nonEmpty(x.sourceVersion) && nonEmpty(x.targetVersion)) &&
+      new Set(r.caseVersionMappings.map(x => x.caseId)).size === r.caseVersionMappings.length)) return "semanticReplay";
+    const g = v.generationSpec;
+    if (g !== undefined && !(isObj(g) && only(g, ["schemaVersion", "specId", "specVersion", "prompt", "maxOutputTokens", "temperature", "reasoningEffort", "seed"]) &&
+      g.schemaVersion === 1 && ident(g.specId) && ident(g.specVersion) &&
+      isObj(g.prompt) && only(g.prompt, ["id", "version", "sha256"]) && ident(g.prompt.id) && ident(g.prompt.version) && typeof g.prompt.sha256 === "string" && /^[a-f0-9]{64}$/u.test(g.prompt.sha256) &&
+      Number.isInteger(g.maxOutputTokens) && g.maxOutputTokens >= 1 && g.maxOutputTokens <= 32768 &&
+      (!has(g, "temperature") || (isNum(g.temperature) && g.temperature >= 0 && g.temperature <= 2)) &&
+      (!has(g, "reasoningEffort") || (nonEmpty(g.reasoningEffort) && g.reasoningEffort.length <= 100)) &&
+      (g.seed === undefined || (isInt(g.seed) && g.seed <= 2147483647)))) return "generationSpec";
+    const a = v.artifactMetadata;
+    if (a !== undefined && !(isObj(a) && only(a, ["status", "calibrationStatus", "publicLeaderboardEligible"]) &&
+      (a.status === undefined || nonEmpty(a.status)) && (a.calibrationStatus === undefined || nonEmpty(a.calibrationStatus)) &&
+      (a.publicLeaderboardEligible === undefined || typeof a.publicLeaderboardEligible === "boolean"))) return "artifactMetadata";
+    return null;
+  }
+
+  // The scoring identity a provenance names, worked out from its configuration as Core does (canonicalScoringJson and
+  // tutorEvalScoringIdentity, src/scoring/config.ts): SHA-256 of the canonical JSON of the algorithm and the normalized
+  // configuration, keys sorted and failure types sorted. Asynchronous (Web Crypto), so read() leaves it to readFile().
+  function canonical(v) {
+    if (Array.isArray(v)) return "[" + v.map(canonical).join(",") + "]";
+    if (isObj(v)) return "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + canonical(v[k])).join(",") + "}";
+    return JSON.stringify(v);
+  }
+  async function scoringIdentityOf(c) {
+    const config = { criterionScores: { PASS: c.criterionScores.PASS, PARTIAL: c.criterionScores.PARTIAL, FAIL: c.criterionScores.FAIL },
+      categoryWeights: Object.fromEntries(CATEGORIES.map(k => [k, c.categoryWeights[k]])), casePassThreshold: c.casePassThreshold,
+      qualityGate: { failureTypes: [...c.qualityGate.failureTypes].sort(), minimumSeverity: c.qualityGate.minimumSeverity } };
+    const d = await root.crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical({ algorithm: "tutor-eval-aggregate@1", config })));
+    return "tutor-eval-scoring:sha256:" + [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+
   // ---------- TutorEval ----------
   function readTutorEval(v) {
     need(v.schemaVersion === 1 && isStr(v.runId), "schemaVersion 1 and runId");
@@ -101,12 +500,11 @@
     });
     const count = s => cases.filter(c => c.status === s).length;
     const fsm = isObj(v.failureSignalMetrics) ? v.failureSignalMetrics : null;
-    const warnings = [];
-    // The counts the file states must be the counts of the case runs it holds.
-    for (const [k, s] of [["passedCount", "passed"], ["failedCount", "failed"], ["errorCount", "error"]]) {
-      if (has(v, k) && v[k] !== count(s)) warnings.push({ code: "instrument_count_mismatch", detail: k + " " + v[k] + " ≠ " + count(s) });
-    }
-    if (has(v, "caseRunCount") && v.caseRunCount !== cases.length) warnings.push({ code: "instrument_count_mismatch", detail: "caseRunCount " + v.caseRunCount + " ≠ " + cases.length });
+    // A result Core's own validator would refuse is refused whole, never repaired and never read with a warning: counts
+    // that differ from the case runs held, a case and run recorded twice, a run number past runsPerCase, two versions
+    // of one case, scores that do not follow from the rubric results (B9 R01, R02).
+    const rule = resultRule(v);
+    need(rule === null, rule && rule.at + " (" + RULE_WHY[rule.kind] + ")");
     const sp = isObj(v.scoringProvenance) ? v.scoringProvenance : null;
     return {
       kind: "tutor-eval", id: v.runId, runId: v.runId,
@@ -114,13 +512,17 @@
       dataset: { id: isStr(v.datasetId) ? v.datasetId : null, version: isStr(v.datasetVersion) ? v.datasetVersion : null },
       evaluatorVersion: isStr(v.evaluatorVersion) ? v.evaluatorVersion : null,
       scoringIdentity: sp && isStr(sp.identity) ? sp.identity : null,
+      // Worked out again by Core's scoring rules (scoringRule) only with a provenance. Without one, Core and the page
+      // check only that each aggregate has a source (B9 G13); the numbers stay the file's and unchecked, which the page
+      // says beside them (docs/scoring-provenance.md).
+      scoresChecked: sp !== null,
       tutor: tutorOf(v.tutor), judge: isObj(v.judge) ? tutorOf(v.judge) : null,
       runsPerCase: isInt(v.runsPerCase) ? v.runsPerCase : 1, caseCount: isInt(v.caseCount) ? v.caseCount : new Set(cases.map(c => c.caseId)).size,
       caseRunCount: cases.length, counts: { passed: count("passed"), failed: count("failed"), error: count("error") },
       categoryScores: Object.fromEntries(CATEGORIES.map(c => [c, v.categoryScores[c]])), overallScore: v.overallScore,
       signals: fsm ? { critical: signal(fsm.criticalFailures, "failureSignalMetrics.criticalFailures"), leakage: signal(fsm.answerLeakage, "failureSignalMetrics.answerLeakage") } : null,
       rates: { critical: isNum(v.criticalFailureRate) ? v.criticalFailureRate : null, leakage: isNum(v.answerLeakageRate) ? v.answerLeakageRate : null },
-      cases, warnings,
+      cases, warnings: [],
     };
   }
 
@@ -128,6 +530,8 @@
   function readCorpusResult(v) {
     let item;
     try { item = readTutorEval(v.evaluation); } catch (e) { throw e instanceof Invalid ? new Invalid("evaluation." + e.message) : e; }
+    const rule = corpusRule(v);
+    need(rule === null, rule + " (not the corpus result Core's contract gives)");
     const int = k => (isInt(v[k]) ? v[k] : null);
     item.corpus = { id: v.corpusId, version: isStr(v.corpusVersion) ? v.corpusVersion : null, coverage: isStr(v.coverage) ? v.coverage : null,
       selected: int("selectedCaseCount"), available: int("availableResponseCount"), missing: int("missingCaseCount") };
@@ -250,6 +654,24 @@
     }
   }
 
+  // read(), and then for a TutorEval result with a scoring provenance the identity it names, worked out again from the
+  // configuration it was scored with (B9 R01), and for a corpus result that names its scoring, that scoring's identity,
+  // which must be the result's own (as Core parses a corpus result, B9 R02): an identity kept while a configuration
+  // changed refuses the file, and so does a page that cannot work SHA-256 out (nothing is taken as checked that was
+  // not). Used for every file a person opens, by folder or from a TutorEval run, so both are read by the same rules;
+  // the bundled synthetic sample is read with read().
+  async function readFile(value, path) {
+    const r = read(value, path);
+    if (!r || !r.item || r.item.kind !== "tutor-eval") return r;
+    const kind = kindOf(value), corpus = kind === "tutor-eval-corpus", e = corpus ? value.evaluation : value;
+    if (e.scoringProvenance === undefined) return r;
+    const refuse = what => ({ error: { code: "instrument_invalid", detail: (path || "?") + ": " + kind + " · " + what, ...(path ? { about: { paths: [path] } } : {}) } });
+    const identity = async config => { try { return await scoringIdentityOf(config); } catch { return null; } };
+    if (e.scoringProvenance.identity !== await identity(e.scoringProvenance.config)) return refuse((corpus ? "evaluation." : "") + "scoringProvenance.identity (not the identity of its own scoring configuration)");
+    if (corpus && value.scoring !== undefined && e.scoringProvenance.identity !== await identity(value.scoring)) return refuse("scoring (not the scoring configuration of the result it holds)");
+    return r;
+  }
+
   // Puts the files in plate order and ties each Health report to the TutorEval result it was built from (same run id,
   // dataset and version, and the same scoring identity where both name one). Health reports come first, each followed by
   // its own evaluation; then the TutorEval results no report names; then the P1 audits, newest first. Nothing is added up.
@@ -279,7 +701,7 @@
   function register(order) {
     return order.map(x => {
       if (x.kind === "tutor-eval") return { kind: x.kind, path: x.path, who: x.tutor.label, tutorKey: x.tutor.key, at: x.startedAt, unit: "case-run",
-        headline: { overallScore: x.overallScore, passed: x.counts.passed, of: x.caseRunCount, errors: x.counts.error } };
+        headline: { overallScore: x.overallScore, passed: x.counts.passed, of: x.caseRunCount, errors: x.counts.error, checked: x.scoresChecked } };
       if (x.kind === "tutor-health") return { kind: x.kind, path: x.path, who: x.evaluation ? x.evaluation.tutor.label : x.runId, tutorKey: x.evaluation ? x.evaluation.tutor.key : null,
         at: x.evaluation ? x.evaluation.startedAt : null, unit: "dimension-score",
         headline: { healthScore: x.healthScore, gate: x.gateShown, coverage: x.coverage.status, overall: healthReading(x).overall } };
@@ -327,6 +749,6 @@
   }
 
   root.ObservatoryInstruments = { CATEGORIES, RUBRIC_RESULTS, DIMENSIONS, SEVERITIES, GATES, P1_STATUSES, KINDS,
-    decodeText, kindOf, readTutorEval, readHealthReport, readP1Audit, read, arrange, register,
+    decodeText, kindOf, resultRule, corpusRule, scoringIdentityOf, readTutorEval, readHealthReport, readP1Audit, read, readFile, arrange, register,
     healthReading, dimensionState, dimensionFindings, caseReading };
 })(globalThis);

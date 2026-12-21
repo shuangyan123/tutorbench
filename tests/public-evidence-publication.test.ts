@@ -10,6 +10,7 @@ import {
   collectTutorEvidence,
 } from "../src/collection/index.js";
 import {
+  TUTOR_EVAL_CATEGORIES,
   TUTOR_EVAL_DATASET_ID,
   TUTOR_EVAL_DATASET_VERSION,
   type TutorResponseCorpus,
@@ -165,6 +166,17 @@ async function copyMutation(
     approvalPath: fixture.approvalPath,
     outputDirectory: join(directory, "publication"),
   };
+}
+
+// G13 先拒绝保留旧批次分的矛盾输入。另造结构合法的错误批次，继续验证发布门禁。
+async function errorBatchMutation(mutate: (evaluation: Record<string, unknown>) => void) {
+  await assertBuildRejects(await copyMutation(undefined, mutate), "publication_source_invalid");
+  return copyMutation(undefined, (evaluation) => {
+    mutate(evaluation);
+    const run = evaluationRun(evaluation);
+    run.overallScore = null;
+    run.categoryScores = Object.fromEntries(TUTOR_EVAL_CATEGORIES.map((category) => [category, null]));
+  });
 }
 
 function evaluationRun(value: Record<string, unknown>): Record<string, unknown> {
@@ -396,7 +408,7 @@ test("rejects old evaluator versions, execution errors, and unresolved scores", 
   });
   await assertBuildRejects(oldEvaluatorPaths, "publication_evaluator_version_mismatch");
 
-  const errorPaths = await copyMutation(undefined, (evaluation) => {
+  const errorPaths = await errorBatchMutation((evaluation) => {
     const run = evaluationRun(evaluation);
     const results = evaluationCaseResults(evaluation);
     const first = results[0];
@@ -486,7 +498,7 @@ test("rejects changed response text and source hash reuse", async () => {
 });
 
 test("rejects unresolved rubric results and leaderboard approval", async () => {
-  const paths = await copyMutation(undefined, (evaluation) => {
+  const paths = await errorBatchMutation((evaluation) => {
     const run = evaluation.evaluation as Record<string, unknown>;
     delete run.failureSignalMetrics;
     const results = run.caseResults as Record<string, unknown>[];

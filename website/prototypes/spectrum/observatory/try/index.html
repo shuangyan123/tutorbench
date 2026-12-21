@@ -1739,6 +1739,75 @@ table.wb-inv td.wb-inv-act { padding-top: 3px; padding-bottom: 3px; text-align: 
 .ne-mode-line { font-size: 12.5px; color: var(--ink-3); }
 .ne-mode:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ne-where { margin: 0; color: var(--ink-2); max-width: 86ch; }
+/* Evaluation protocols (OBS-002 B9-B on B9-A, app/23-protocols.js): the choice of protocol above the ways in, how each
+   counts, and TutorEval's five plates (te-*), which reuse the new evaluation's form, review and plate styles. */
+.pr-choose { display: grid; gap: 8px; min-width: 0; padding-bottom: 6px; }
+.pr-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr)); gap: 10px; max-width: 880px; min-width: 0; }
+.pr-opt { display: grid; gap: 3px; align-content: start; text-align: left; padding: 11px 15px 12px; background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: 2px; color: var(--ink-2); cursor: pointer; min-width: 0; }
+.pr-opt:hover { border-color: var(--ink-3); background: var(--hover); }
+.pr-opt[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); color: var(--ink); background: var(--sheet); }
+.pr-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pr-opt-name { font-family: var(--display); font-size: 17px; line-height: 1.25; color: var(--ink); }
+.pr-opt-line { font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+.pr-opt-state { font-size: 11.5px; color: var(--ink-3); overflow-wrap: anywhere; }
+.pr-opt-state::before { content: "\25CF\00A0"; font-size: 8px; vertical-align: 1px; color: var(--ink-2); }
+.pr-how { max-width: 1120px; min-width: 0; }
+.pr-how > summary { cursor: pointer; color: var(--ink-2); width: fit-content; max-width: 100%; }
+.pr-how > summary:hover { color: var(--ink); }
+.pr-how[open] > summary { margin-bottom: 8px; }
+.pr-how-note { margin: 0 0 6px; color: var(--ink-2); max-width: 90ch; }
+.pr-how-table { min-width: min(100%, 860px); }
+.pr-how-table thead th:not(:first-child) { font-family: var(--display); font-size: 14px; color: var(--ink); width: 42%; }
+.pr-how-table tbody th { white-space: nowrap; color: var(--ink-2); vertical-align: top; }
+.pr-how-table td { vertical-align: top; min-width: 15em; }
+.pr-how-table tbody tr + tr :is(th, td) { border-top: 1px solid var(--rule); }
+.pr-how-src { margin: 8px 0 0; overflow-wrap: anywhere; }
+.pr-how-src code { font-size: 11.5px; }
+.te-modes .te-mode { cursor: default; color: var(--ink); border-bottom-color: var(--ink); }
+.te-need { margin: 0 0 14px; max-width: 88ch; color: var(--ink-2); padding: 9px 14px; background: var(--surface-2); text-wrap: pretty; }
+.te-file { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; width: min(100%, 44em); min-width: 0; }
+.te-file input[type="text"] { flex: 1 1 14em; width: auto; }
+.te-prefix { color: var(--ink-3); }
+.te-note, .te-avail { margin: 8px 0 0; max-width: 88ch; overflow-wrap: anywhere; }
+.te-avail { color: var(--ink-2); }
+.te-cases { display: grid; gap: 10px; width: min(100%, 44em); min-width: 0; }
+.te-cases-text { font: 12.5px/1.6 var(--mono); color: var(--ink); background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: 5px; padding: 6px 8px; width: 100%; min-width: 0; resize: vertical; }
+.te-cases-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.te-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19em), 1fr)); gap: 4px 14px; max-height: 15em; overflow: auto; padding: 6px 2px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.te-pick-one { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
+.te-pick-one input { margin: 0; accent-color: var(--ink); transform: translateY(1px); }
+.te-pick-one.off { opacity: .5; cursor: default; }
+.te-notgiven { margin: 4px 0 0; color: var(--ink-2); max-width: 92ch; }
+.te-tasks summary, .te-history summary { cursor: pointer; color: var(--ink-2); }
+.te-task-table { min-width: min(100%, 720px); }
+.te-task-table tbody tr + tr td { border-top: 1px dotted var(--rule-strong); }
+.te-task-table td.te-unscored { color: var(--ink-2); }
+.te-plate .rate-fig.na .rf-num { color: var(--ink-2); }
+.te-bar { margin: 4px 0 2px; max-width: 1080px; }
+.te-last, .te-state-line { margin: 6px 0 0; max-width: 92ch; overflow-wrap: anywhere; }
+.te-plate[data-state="failed"] .te-state-line, .te-plate[data-state="unknown"] .te-state-line, .te-plate[data-state="gone"] .te-state-line,
+.te-plate[data-state="integrity"] .te-state-line, .te-plate[data-state="abnormal"] .te-state-line, .te-plate[data-state="refused"] .te-state-line { color: var(--crit-ink); }
+.te-rerun { display: grid; gap: 8px; margin-top: 18px; padding: 12px 18px 14px; max-width: 880px; border-left: 3px solid var(--ink); background: var(--surface-2); }
+.te-rerun .ne-sub { margin: 0; }
+.te-rerun-list { margin: 0; padding-left: 1.2em; display: grid; gap: 3px; max-width: 84ch; }
+.te-history { margin-top: 16px; }
+.te-history ul { margin: 8px 0 0; padding-left: 1.2em; display: grid; gap: 3px; }
+.te-history code { font-size: 11.5px; overflow-wrap: anywhere; }
+.te-lead { margin: 0 0 12px; max-width: 92ch; color: var(--ink-2); overflow-wrap: anywhere; }
+.te-pickers { margin-bottom: 12px; }
+.te-pick-btn { cursor: pointer; }
+.te-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.te-pick-btn:has(+ .te-file-input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.te-checks { margin: 0 0 12px; padding-left: 1.4em; display: grid; gap: 4px; max-width: 880px; }
+.te-check { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; border-bottom: 1px dotted var(--rule-strong); padding: 3px 0; min-width: 0; }
+.te-check-k { color: var(--ink); overflow-wrap: anywhere; }
+.te-check-v { color: var(--ink-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.te-check.te-ok .te-check-v::before { content: "\2713\00A0"; color: var(--ink); }
+.te-check.te-bad .te-check-v { color: var(--crit-ink); }
+.te-check.te-bad .te-check-v::before { content: "\2715\00A0"; }
+.te-check.te-skip .te-check-v, .te-check.te-wait .te-check-v { color: var(--ink-3); }
+.te-notpass { margin: 8px 0 12px; max-width: 92ch; color: var(--ink-2); }
+.ne-sum.te-sum .wb-actions { margin-top: 14px; }
 .ne-plate { container-type: inline-size; }
 .ne-setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px 56px; align-items: start; min-width: 0; }
 @container (min-width: 980px) {
@@ -2332,7 +2401,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 @media (max-height: 820px) { .rail-ch { padding-top: 2px; padding-bottom: 2px; } }
 
 /* The site's page around the tool (build-observatory.mjs): a slim bar back to Teachometry, and the tool's dark theme left
-   out (the site is light only). The language button goes to the other language's address (app/23-wiring.js). The bar
+   out (the site is light only). The language button goes to the other language's address (app/24-wiring.js). The bar
    has a fixed height above the tool's frame, so the tool's rail, as tall as the window less the bar, fits it at the top
    of the page and nothing moves when the scripts run. */
 :root { --site-h: 52px; }
@@ -2460,6 +2529,8 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <script src="evidence.js"></script>
 <script src="compare.js"></script>
 <script src="study.js"></script>
+<script src="protocols.js"></script>
+<script src="tutoreval.js"></script>
 <script src="app/01-words.js"></script>
 <script src="app/02-core.js"></script>
 <script src="app/03-quota-view.js"></script>
@@ -2482,6 +2553,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <script src="app/20-evidence.js"></script>
 <script src="app/21-compare.js"></script>
 <script src="app/22-study.js"></script>
-<script src="app/23-wiring.js"></script>
+<script src="app/23-protocols.js"></script>
+<script src="app/24-wiring.js"></script>
 </body>
 </html>

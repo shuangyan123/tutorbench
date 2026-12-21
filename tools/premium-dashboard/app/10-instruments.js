@@ -1,9 +1,9 @@
-// Observatory, part 10 of 23: Other evaluations: one read-only plate per TutorEval result, Tutor Health report and P1 audit.
-// index.html loads app/00 to app/23 in order as classic scripts (file:// pages cannot load modules).
+// Observatory, part 10 of 24: Other evaluations: one read-only plate per TutorEval result, Tutor Health report and P1 audit.
+// index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, clear, code, el, newTip, openDossier, pip, st, svg, t, when, whenShort */
-/* exported techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrument */
+/* exported techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrumentFile */
 
 // ---------- Other evaluations ----------
 // Each file is drawn on its own plate in its own unit: a TutorEval case run, a Health dimension score, a P1 judge
@@ -42,10 +42,16 @@ async function readInstrumentFile(f, path, found, errors, bad) {
   if (!IN || !/\.json$/iu.test(path) || f.size > MAX_INSTRUMENT_BYTES) return false;
   let v;
   try { v = JSON.parse(IN.decodeText(await f.arrayBuffer())); } catch { if (bad) bad(); return false; }
-  return takeInstrument(v, path, found, errors);
+  return takeInstrumentFile(v, path, found, errors);
 }
 function takeInstrument(v, path, found, errors) {
-  const r = IN ? IN.read(v, path) : null;
+  return took(IN ? IN.read(v, path) : null, found, errors);
+}
+// A file a person opened: its scoring identity is worked out again too (B9 R01), which takes Web Crypto.
+async function takeInstrumentFile(v, path, found, errors) {
+  return took(IN ? await IN.readFile(v, path) : null, found, errors);
+}
+function took(r, found, errors) {
   if (!r) return false;
   if (r.item) found.push(r.item); else errors.push(r.error);
   return true;
@@ -147,7 +153,8 @@ function headlineOf(row) {
     const lead = h.overall === "determined" ? t("hOverallShort", { s: score }) : t("hUndeterminedShort") + dot + t("hAssessedScoreShort", { s: score });
     return [gatePip(h.gate), el("span", { text: lead + dot + t("gate_" + h.gate) + dot + t("cov_" + h.coverage) })];
   }
-  if (row.kind === "tutor-eval") return [el("span", { text: [t("instOverallShort", { s: score2(h.overallScore) }), t("instPassedOf", { p: h.passed, n: h.of }), h.errors ? t("instErrorsN", { n: h.errors }) : null].filter(Boolean).join(dot) })];
+  if (row.kind === "tutor-eval") return [el("span", { text: [t("instOverallShort", { s: score2(h.overallScore) }), h.checked === false && h.overallScore != null ? t("instUnchecked") : null,
+    t("instPassedOf", { p: h.passed, n: h.of }), h.errors ? t("instErrorsN", { n: h.errors }) : null].filter(Boolean).join(dot) })];
   return [p1Pip(h.status), el("span", { text: t("p1s_" + h.status) + dot + t("instPositionsOf", { a: h.attempted, n: h.of }) })];
 }
 function instIndex(inst) {
@@ -289,15 +296,20 @@ function evalPlate(x, n, nums) {
     [t("eStarted"), x.startedAt ? when(x.startedAt) : null],
     [t("hScoring"), shortIdentity(x.scoringIdentity), "mono", x.scoringIdentity],
     report ? [t("eHealth"), plateLink(nums.get(report))] : null,
-    [t("instFile"), x.path, "mono"]]));
+    [t("instFile"), x.path, "mono"],
+    // A result this page's own TutorEval run produced and claimed by its bytes (B9-B, app/23).
+    x.attest ? [t("teAttest"), t("teAttestV", { i: x.attest.invocationId, h: x.attest.planHash.slice(0, 12) + "…", a: x.attest.attempt }), null, x.attest.resultSha256] : null]));
   // A failure-signal rate as the CLI prints it: n/a while any case run's evidence is unavailable, with the three counts.
   const rateFig = (label, s, fallback) => {
     const r = s ? s.rate : fallback;
     return fig(label, rate2(r), s ? t("eSignal", { c: s.confirmed, a: s.absent, u: s.unavailable }) : null, { cls: r == null ? "na" : s && s.confirmed ? "over" : null });
   };
   sec.append(el("div", { class: "rates inst-rates" },
-    fig(t("eOverall"), score2(x.overallScore), x.overallScore == null && x.counts.error ? t("eOverallNa", { n: x.counts.error }) : null, { cls: x.overallScore == null ? "na" : null }),
-    fig(t("eRuns"), [String(x.counts.passed), el("small", { text: "/" + x.caseRunCount })], t("eCounts", { p: x.counts.passed, f: x.counts.failed, e: x.counts.error })),
+    fig(t("eOverall"), score2(x.overallScore), x.overallScore == null && x.counts.error ? t("eOverallNa", { n: x.counts.error }) : !x.scoresChecked && x.overallScore != null ? t("eScoresUnchecked") : null,
+      { cls: x.overallScore == null ? "na" : null }),
+    // Fewer case runs held than planned (caseCount × runsPerCase): said beside the counts, never filled in (B9 G13).
+    fig(t("eRuns"), [String(x.counts.passed), el("small", { text: "/" + x.caseRunCount })], [t("eCounts", { p: x.counts.passed, f: x.counts.failed, e: x.counts.error }),
+      x.caseRunCount < x.caseCount * x.runsPerCase ? t("eRunsMissing", { n: x.caseCount * x.runsPerCase, m: x.caseCount * x.runsPerCase - x.caseRunCount }) : null].filter(Boolean).join(dot)),
     rateFig(t("eCritical"), x.signals ? x.signals.critical : null, x.rates.critical),
     rateFig(t("eLeak"), x.signals ? x.signals.leakage : null, x.rates.leakage)));
   sec.append(el("div", { class: "legend" },
@@ -323,6 +335,9 @@ function evalPlate(x, n, nums) {
     ...cats.map(cat => el("span", { class: "ecell num", role: "cell", "data-tip": t("cat_" + cat), text: score2(x.categoryScores[cat]) })),
     el("span", { class: "ecell", role: "cell" }), el("span", { class: "ecell", role: "cell" })));
   sec.append(el("div", { class: "egrid-box" }, grid));
+  // No scoring provenance (B9 R01, G13): the aggregates are the file's; Core and the page checked only that each has a
+  // source, never worked them out again.
+  if (!x.scoresChecked) sec.append(el("p", { class: "h-separate small e-unchecked", text: t("eScoresUncheckedNote") }));
   // Case runs in error: the status leads; the raw qualityGate stays readable with what it does not say. Case runs whose
   // reading is the same (score, passed, raw gate, why) share one entry that names each of them.
   const errs = x.cases.filter(c => c.status === "error");

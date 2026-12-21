@@ -1,8 +1,8 @@
-// Observatory, part 22 of 23: Study records, student calibration links and pre-run checks (OBS-002 B8-B on Codex's
+// Observatory, part 22 of 24: Study records, student calibration links and pre-run checks (OBS-002 B8-B on Codex's
 // B8-A contract, B8-A.zh-CN.md; Phase A design §10, P-5, P-6 and P-8), inside the existing dossier and new evaluation:
 // chapter I's study record (the person's own file, imported here and checked by Core), chapter II's spec check,
 // chapter V's student calibration link and Plate IV's pre-run checks.
-// index.html loads app/00 to app/23 in order as classic scripts (file:// pages cannot load modules).
+// index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 //
 // Every relation shown here is Core's answer from POST /api/research-record through the local helper, read strictly
