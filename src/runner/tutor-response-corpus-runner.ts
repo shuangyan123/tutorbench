@@ -41,6 +41,8 @@ export interface RunTutorResponseCorpusOptions {
   readonly resumeEvaluation?: TutorResponseCorpusEvaluationResult;
   readonly onResume?: (telemetry: TutorResponseCorpusResumeTelemetry) => void;
   readonly onJudgeCall?: () => void;
+  /** 仅在任务完成后报告身份，拒绝时中止整次运行，不发布部分结果。 */
+  readonly onCaseRun?: RunTutorEvalOptions["onCaseRun"];
   readonly runId?: string;
   readonly now?: () => Date;
   readonly scoring?: RunTutorEvalOptions["scoring"];
@@ -201,6 +203,7 @@ export async function runTutorResponseCorpus(
     dataset: selected,
     tutor,
     tutorDescriptor: tutorDescriptor(options.corpus),
+    ...(options.onCaseRun === undefined ? {} : { onCaseRun: options.onCaseRun }),
     runsPerCase: options.corpus.runsPerCase,
     runId: options.runId ?? `tutor-corpus-${options.corpus.corpusId}`,
     ...(options.now === undefined ? {} : { now: options.now }),

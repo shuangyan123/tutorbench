@@ -4,6 +4,7 @@
 // are the page's own PowerShell lines, run in Windows PowerShell 5.1, so the quoting a person copies is the quoting
 // tested. Materials are synthetic (examples/premium) and sit in a folder whose name has a space and CJK characters.
 /* global URL, setTimeout */
+import "./tutor-eval.test.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
