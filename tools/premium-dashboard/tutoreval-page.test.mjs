@@ -195,11 +195,11 @@ test("a run's answers, ledger, plan file and result read as the contract says, a
     assert.equal(TE.readPlanFile(JSON.stringify({ ...plan, attempt: 2 }), plan).rule, "planFile");
     // The result: this invocation's, of this plan, unscored where a Judge is needed.
     const value = JSON.parse(bytes.toString("utf8"));
-    const ok = TE.readResult(clone(value), plan, final, IN.kindOf);
+    const ok = TE.readResult(clone(value), plan, final, IN);
     assert.ok(ok.ok, ok.rule);
     assert.deepEqual(ok.counts, { passed: 0, failed: 0, error: plan.tasks.length });
     assert.equal(value.evaluation.overallScore, null);
-    const R = (rule, change) => { const v = clone(value); change(v); assert.equal(TE.readResult(v, plan, final, IN.kindOf).rule, rule, rule); };
+    const R = (rule, change) => { const v = clone(value); change(v); assert.equal(TE.readResult(v, plan, final, IN).rule, rule, rule); };
     R("kind", v => { delete v.evaluation; });
     R("corpusId", v => { v.corpusId = "other"; });
     R("selection", v => { v.evaluationSelection.limit = 1; });
@@ -216,5 +216,83 @@ test("a run's answers, ledger, plan file and result read as the contract says, a
     R("unscored", v => { Object.assign(v.evaluation.caseResults[0], { status: "failed" }); v.evaluation.errorCount--; v.evaluation.failedCount++; });
     R("unscored", v => { v.evaluation.caseResults[0].diagnostics = []; });
     R("counts", v => { v.evaluation.errorCount = 0; });
+    // B9 R01: scores that do not follow Core's scoring rules from the result's own rubric results (GPT's counter-examples
+    // first: every task unscored for want of a Judge, yet an overall score of 0 or 92). Never claimed.
+    const c0 = value.evaluation.caseResults[0];
+    assert.equal(c0.categoryScores.correctness, 0, "a deterministic FAIL scores 0 in its category, while the case is in error");
+    const fail = c0.rubricResults.findIndex(r => r.result === "FAIL");
+    R("scores · overallScore", v => { v.evaluation.overallScore = 0; });
+    R("scores · overallScore", v => { v.evaluation.overallScore = 92; });
+    R("scores · categoryScores.correctness", v => { v.evaluation.categoryScores.correctness = 0; });
+    R("scores · categoryScores.guidance", v => { v.evaluation.categoryScores.guidance = 1; });
+    R("scores · caseResults[0].categoryScores", v => { v.evaluation.caseResults[0].categoryScores.correctness = 1; });
+    R("scores · caseResults[0].categoryScores", v => { v.evaluation.caseResults[0].categoryScores.correctness = null; });
+    R("scores · caseResults[0].categoryScores", v => { v.evaluation.caseResults[0].categoryScores.diagnosis = 0; });
+    R("scores · caseResults[0].passed", v => { v.evaluation.caseResults[0].passed = true; });
+    R("scores · caseResults[0].qualityGate", v => { v.evaluation.caseResults[0].qualityGate = "FAIL"; });
+    R("scores · caseResults[0].criticalFailures", v => { v.evaluation.caseResults[0].criticalFailures = [{ type: "charm", severity: "major", evidence: "" }]; });
+    R("scores · caseResults[0].rubricResults[" + fail + "].score", v => { v.evaluation.caseResults[0].rubricResults[fail].score = 1; });
+    R("scores · caseResults[0].categoryScores", v => { Object.assign(v.evaluation.caseResults[0].rubricResults[fail], { result: "PASS", score: 1 }); });
+    R("scores · caseResults[0].rubricResults", v => { v.evaluation.caseResults[0].rubricResults[fail].weight += 1; });
+    R("scores · caseResults[0].rawJudgeResult", v => { v.evaluation.caseResults[0].rawJudgeResult = { caseId: c0.caseId, rubricResults: [], criticalFailures: [], factualErrors: [] }; });
+    R("scores · caseResults[0].caseVersion", v => { v.evaluation.scoringProvenance.cases[0].caseVersion = "0"; });
+    R("scores · scoringProvenance", v => { v.evaluation.scoringProvenance.cases[0].rubrics[0].behavior = "optional"; });
+    R("scores · scoringProvenance.cases", v => { v.evaluation.scoringProvenance.cases.pop(); });
+    R("scoringConfig", v => { v.evaluation.scoringProvenance.config.casePassThreshold = 0.5; });
+    // A malformed result is named, never thrown on.
+    R("scores · caseResults[0].rubricResults", v => { v.evaluation.caseResults[0].rubricResults = null; });
+    R("scores · caseResults[0].rubricResults", v => { v.evaluation.caseResults[0].rubricResults[0] = null; });
+    R("scores · caseResults[0].rubricResults", v => { v.evaluation.caseResults[0].rubricResults[0].result = "MAYBE"; });
+  });
+});
+
+test("B9 R01: a result scored by deterministic rules alone is claimed with Core's own numbers; one number off, it is not", async t => {
+  await withHelper(t, async ({ file, call, outputs }) => {
+    const { planId, plan } = (await call("plan", TE.requestOf({ file, way: "all", attempt: 1 }).body)).body;
+    outputs.add(join(root, "runs/tutor-eval", plan.planHash));
+    const started = (await call("run", { planId, planHash: plan.planHash, confirm: true })).body;
+    let final = started;
+    for (let i = 0; i < 200 && final.state === "running"; i++) {
+      await sleep(5);
+      final = (await call("progress", { protocol: TE.PROTOCOL, planHash: plan.planHash, invocationId: started.invocationId })).body;
+    }
+    assert.equal(final.state, "completed");
+    const value = JSON.parse(readFileSync(join(root, "runs/tutor-eval", plan.planHash, "result.json"), "utf8"));
+    // Core scores the same case runs by their deterministic rubrics alone, with no Judge, under the plan's scoring: what
+    // a result looks like when no task needs a Judge. The helper's dataset has none such today, so Core's runner makes it.
+    const { loadTutorEvalDataset } = await import("../../dist/src/datasets/index.js");
+    const { runTutorEval } = await import("../../dist/src/runner/tutor-eval-runner.js");
+    const { isTutorEvalRunResult } = await import("../../dist/src/contracts/tutor-eval-result-validation.js");
+    const dataset = await loadTutorEvalDataset();
+    const det = r => (r.evaluationType ?? (r.evaluatorId === undefined ? "judge" : "deterministic")) === "deterministic";
+    const cases = dataset.cases.filter(c => plan.selection.selectedCaseIds.includes(c.id)).map(c => ({ ...c, evaluatorOnly: { ...c.evaluatorOnly, rubrics: c.evaluatorOnly.rubrics.filter(det) } }));
+    const texts = ["What do you think the first step is? Try it and tell me.", "The answer is 2.", "Which part of your work feels unsure?"];
+    let n = 0;
+    const tutor = { id: "synthetic-tutor", descriptor: { provider: "synthetic", model: "synthetic", promptVersion: "1" }, respond: async () => ({ text: texts[n++ % texts.length] }) };
+    const evaluation = await runTutorEval({ dataset: { ...dataset, cases }, tutor, runsPerCase: plan.runsPerCase, runId: final.invocationId, scoring: plan.scoring, now: () => new Date("2026-12-21T00:00:00Z") });
+    assert.ok(isTutorEvalRunResult(evaluation), "Core's own");
+    assert.equal(evaluation.errorCount, 0);
+    assert.equal(typeof evaluation.overallScore, "number");
+    const scored = { ...clone(value), evaluation: clone(evaluation) };
+    const detPlan = { ...plan, tasks: plan.tasks.map(x => ({ ...x, requiresJudge: false })) };
+    const ok = TE.readResult(clone(scored), detPlan, final, IN);
+    assert.ok(ok.ok, ok.rule);
+    assert.deepEqual(ok.counts, { passed: evaluation.passedCount, failed: evaluation.failedCount, error: 0 });
+    const read = await IN.readFile(clone(scored), plan.output);
+    assert.equal(read.item.overallScore, evaluation.overallScore);
+    assert.deepEqual(read.item.categoryScores, evaluation.categoryScores);
+    const R = (rule, change) => { const v = clone(scored); change(v); assert.equal(TE.readResult(v, detPlan, final, IN).rule, rule, rule); };
+    const k = evaluation.caseResults.findIndex(c => c.status === "passed"), at = "scores · caseResults[" + k + "]";
+    assert.ok(k >= 0, "a passed case run");
+    R("scores · overallScore", v => { v.evaluation.overallScore += 0.0001; });
+    R("scores · overallScore", v => { v.evaluation.overallScore = null; });
+    R("scores · overallScore", v => { v.evaluation.overallScore = 92; });
+    const cat = Object.keys(evaluation.categoryScores).find(c => evaluation.categoryScores[c] !== null);
+    R("scores · categoryScores." + cat, v => { v.evaluation.categoryScores[cat] = null; });
+    R(at + ".overallScore", v => { v.evaluation.caseResults[k].overallScore = 0; });
+    R(at + ".passed", v => { v.evaluation.caseResults[k].passed = false; });
+    R(at + ".passed", v => { Object.assign(v.evaluation.caseResults[k], { status: "failed", passed: false }); v.evaluation.passedCount--; v.evaluation.failedCount++; });
+    R(at + ".status", v => { v.evaluation.caseResults[k].qualityGate = "FAIL"; });
+    R(at + ".overallScore", v => { Object.assign(v.evaluation.caseResults[k], { status: "error", passed: false }); v.evaluation.passedCount--; v.evaluation.errorCount++; });
   });
 });

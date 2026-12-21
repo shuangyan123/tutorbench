@@ -13,15 +13,17 @@
 //   withdrawn by any change.
 // - A result tampered with or of another run, a ledger or plan file changed, a request that times out (its late
 //   answer never read, the start never retried), answers out of contract, the helper losing the run or its files.
+// - B9 R01: a result whose scores do not follow Core's scoring rules, even with a receipt that names its bytes: never
+//   claimed, and refused by the folder import too, so it reaches neither the catalogue nor a dossier.
 //
 // The helper's task boundary yields with node:timers/promises setImmediate; tests that need a run to last swap it in
 // this process for a short timer (module.syncBuiltinESMExports), so the helper's and Core's code are the shipped code.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH) and `npm run build`. Run by the
 // quality CI job.
-/* global document, Event, Response, catalogueNow, fetch, neProto, setTimeout, st, teRedraw, teStart, wbGate, wbState, window, workbenchConnect */
+/* global document, Event, Response, catalogueNow, openDossier, structuredClone, fetch, neProto, setTimeout, st, teRedraw, teStart, wbGate, wbState, window, workbenchConnect */
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
@@ -487,6 +489,105 @@ test("a result tampered with, of another run, with a changed ledger or plan file
       assert.deepEqual(await h.pick([join(copy, "both-z")], "te-folder"), claimed);
     } finally {
       rmSync(copy, { recursive: true, force: true });
+    }
+  });
+});
+
+test("B9 R01: scores that do not follow Core's rules: not claimed even when the receipt names the bytes, not catalogued from a folder", async t => {
+  await withHelper(t, {}, async ({ h, file, dir, outputs }) => {
+    await setForm(h, { file, way: "limit", limit: 1 });
+    await makePlan(h);
+    await confirm(h);
+    const run = await start(h, outputs);
+    await until(h, "completed");
+    const A = dir(run.planHash), base = mkdtempSync(join(tmpdir(), "te-r01-"));
+    const census = () => ({ te: [...catalogueNow().byId.values()].filter(e => e.system === "tutor-eval").length, claimed: st.inst ? st.inst.order.filter(x => x.attest).length : 0 });
+    try {
+      const original = JSON.parse(readFileSync(join(A, "result.json"), "utf8"));
+      assert.equal(original.evaluation.overallScore, null);
+      assert.ok(original.evaluation.caseResults.every(c => c.status === "error" && c.diagnostics[0].code === "judge_unavailable"));
+      const final = await h.call(() => st.te.run.progress);
+      const ledger = readFileSync(join(A, "ledger.jsonl"), "utf8").trimEnd().split("\n");
+      assert.equal(ledger.at(-1), JSON.stringify(final), "the ledger ends in the receipt");
+      const before = await h.call(census);
+      // As if Core itself had written a result that contradicts its own scoring: the receipt (the completed progress and
+      // the ledger's last line) names these very bytes and the plan file is the run's, so only the content can tell.
+      const forge = (name, change) => {
+        const v = structuredClone(original);
+        change(v);
+        const text = JSON.stringify(v), sha = createHash("sha256").update(text).digest("hex"), folder = join(base, name);
+        mkdirSync(folder);
+        writeFileSync(join(folder, "result.json"), text);
+        copyFileSync(join(A, "plan.json"), join(folder, "plan.json"));
+        writeFileSync(join(folder, "ledger.jsonl"), [...ledger.slice(0, -1), JSON.stringify({ ...final, resultSha256: sha })].join("\n") + "\n");
+        return { folder, sha };
+      };
+      const forged = {};
+      for (const [name, change, rule] of [
+        ["zero", v => { v.evaluation.overallScore = 0; }, "scores · overallScore"],
+        ["ninety-two", v => { v.evaluation.overallScore = 92; }, "scores · overallScore"],
+        ["category", v => { v.evaluation.categoryScores.diagnosis = 0; }, "scores · categoryScores.diagnosis"],
+        ["case-category", v => { v.evaluation.caseResults[0].categoryScores.diagnosis = 0; }, "scores · caseResults[0].categoryScores"],
+        ["case-passed", v => { v.evaluation.caseResults[0].passed = true; }, "scores · caseResults[0].passed"],
+        ["config", v => { v.evaluation.scoringProvenance.config.casePassThreshold = 0.5; }, "scoringConfig"],
+        // The old format, with no scoring provenance: nothing to check its scores against, so never this run's result.
+        ["legacy", v => { delete v.evaluation.scoringProvenance; v.evaluation.overallScore = 92; }, "scoringIdentity"],
+      ]) {
+        const f = forged[name] = forge(name, change);
+        await h.call(sha => { st.te.run.progress = { ...st.te.run.progress, resultSha256: sha }; return true; }, f.sha);
+        assert.deepEqual(await h.pick(files(f.folder)), { state: "refused", checks: ["bytes:ok", "plan:ok", "ledger:ok", "content:bad"] }, name);
+        assert.equal(await h.eval("st.te.result.checks.at(-1).note"), rule, name);
+        assert.match(await h.text("te-5"), /not claimed: one line above does not agree/u, name);
+        assert.deepEqual(await h.call(census), before, name + ": nothing claimed, nothing catalogued");
+      }
+      // The run's own receipt and files: the null result, unscored for want of a Judge, is claimed as it is.
+      await h.call(p => { st.te.run.progress = p; return true; }, final);
+      assert.deepEqual(await h.pick(files(A)), { state: "ok", checks: ["bytes:ok", "plan:ok", "ledger:ok", "content:ok", "helper:ok"] });
+      assert.deepEqual(await h.call(census), { te: before.te + 1, claimed: 1 });
+      // The same files opened as a folder, the way any result is: a contradiction is named and not drawn, so there is no
+      // catalogue entry and no dossier for it; the run's own folder reads.
+      const open = async folder => {
+        await h.call(() => { st.intake = null; return true; });
+        const { result } = await h.page.send("Runtime.evaluate", { expression: "document.getElementById('pick-folder')" });
+        await h.page.send("DOM.setFileInputFiles", { objectId: result.objectId, files: [folder] });
+        await h.until(() => !!st.intake && !st.reading, "the folder read");
+        return h.call(() => ({ invalid: st.intake.files.filter(f => f.cls === "invalid").map(f => f.detail),
+          te: [...catalogueNow().byId.values()].filter(e => e.system === "tutor-eval").map(e => e.id), warned: st.inst.warnings.map(w => w.code) }));
+      };
+      for (const [name, at] of [["zero", "evaluation.overallScore (scores do not follow Core's scoring rules)"], ["ninety-two", "evaluation.overallScore (scores do not follow Core's scoring rules)"],
+        ["case-passed", "evaluation.caseResults[0].passed (scores do not follow Core's scoring rules)"],
+        ["config", "evaluation.scoringProvenance.identity (not the identity of its own scoring configuration)"]]) {
+        const got = await open(forged[name].folder);
+        assert.deepEqual(got.invalid, [name + "/result.json: tutor-eval-corpus · " + at], name);
+        assert.deepEqual(got.te, [], name + ": no catalogue entry, so no dossier");
+        assert.deepEqual(got.warned, ["instrument_invalid"], name);
+      }
+      const own = await open(A);
+      assert.deepEqual(own.invalid, []);
+      assert.deepEqual(own.te, ["tutoreval/" + run.invocationId + "@" + run.planHash + "/result.json"]);
+      // A result in the old format (no scoring provenance) is read as Core reads it, its aggregates as the file gives
+      // them, and said to be unchecked wherever they show: the index, the dossier's lead and the plate.
+      const legacy = await open(forged.legacy.folder);
+      assert.deepEqual([legacy.invalid, legacy.te], [[], ["tutoreval/" + run.invocationId + "@legacy/result.json"]]);
+      await h.call(i => { openDossier(i); return true; }, legacy.te[0]);
+      await h.until(() => st.view === "dossier", "the dossier");
+      await sleep(300);
+      const main = () => h.eval("document.getElementById('main').textContent.replace(/\\s+/g, ' ')");
+      assert.match(await main(), /overall 92\.00 · not checked against Core/u);
+      await h.call(i => { openDossier(i, "diagnostics"); return true; }, legacy.te[0]);
+      await sleep(300);
+      const plate = await main();
+      assert.match(plate, /Overall\s*92\.00\s*no scoring provenance; not checked against Core/u);
+      assert.match(plate, /This result records no scoring provenance \(the format from before Core recorded it\)/u);
+      assert.deepEqual((await open(A)).te, own.te);
+      for (const ch of ["conclusion", "diagnostics"]) {
+        await h.call((i, c) => { openDossier(i, c); return true; }, own.te[0], ch);
+        await h.until(i => st.view === "dossier" && st.dossier.id === i, "its dossier", 100, [own.te[0]]);
+        await sleep(300);
+        assert.doesNotMatch(await main(), /not checked against Core/u, "a result with its provenance is checked: " + ch);
+      }
+    } finally {
+      rmSync(base, { recursive: true, force: true });
     }
   });
 });

@@ -18,6 +18,9 @@
 //   invocation's (runId), of this plan's corpus, dataset, scoring, selection and tasks. A file name is never evidence.
 // - A task that needs a Judge is unscored while no Judge is configured (judge null): its status is error and its score
 //   null, never 0, and nothing derives an overall score. Completion is not a pass.
+// - Its scores must follow from its own rubric results by Core's scoring rules and the plan's scoring configuration
+//   (ObservatoryInstruments.scoringRule, B9 R01): each case's category scores, overall score, gate and pass, and the
+//   run's, which stay null while any case is in error. A result that disagrees anywhere is refused, never corrected.
 // - Facts the contract does not give (the tutor's model, money, coverage, a reason for a failure) are not made up.
 (function (root) {
   "use strict";
@@ -204,9 +207,11 @@
   }
   // plan.json: the confirmed plan, byte for byte as the helper wrote it.
   const readPlanFile = (text, plan) => (text === JSON.stringify(plan) ? { ok: true } : no("planFile"));
-  // result.json, already parsed, against the plan and the completed progress. kindOf: ObservatoryInstruments.kindOf.
-  function readResult(value, plan, final, kindOf) {
-    if (kindOf(value) !== "tutor-eval-corpus" || value.schemaVersion !== 1) return no("kind");
+  // result.json, already parsed, against the plan and the completed progress. IN: ObservatoryInstruments (kindOf, and
+  // scoringRule, Core's scoring rules mirrored: every case's scores and the run's own must follow from the rubric
+  // results by the plan's scoring; a run with a case in error has no overall or category score, never 0).
+  function readResult(value, plan, final, IN) {
+    if (IN.kindOf(value) !== "tutor-eval-corpus" || value.schemaVersion !== 1) return no("kind");
     for (const k of ["corpusId", "corpusVersion", "datasetId", "datasetVersion"]) if (value[k] !== plan[k]) return no(k);
     if (!same(value.evaluationSelection, plan.selection)) return no("selection");
     if (!same(value.scoring, plan.scoring)) return no("scoring");
@@ -216,6 +221,7 @@
     if (e.datasetId !== plan.datasetId || e.datasetVersion !== plan.datasetVersion) return no("dataset");
     if (e.evaluatorVersion !== plan.evaluatorVersion) return no("evaluatorVersion");
     if (!isObj(e.scoringProvenance) || e.scoringProvenance.identity !== plan.scoringIdentity) return no("scoringIdentity");
+    if (!same(e.scoringProvenance.config, plan.scoring)) return no("scoringConfig");
     if (e.runsPerCase !== plan.runsPerCase || e.caseCount !== plan.selection.selectedCaseIds.length) return no("shape");
     const cases = e.caseResults;
     if (!Array.isArray(cases) || cases.length !== plan.tasks.length || e.caseRunCount !== cases.length) return no("caseRuns");
@@ -230,6 +236,9 @@
         c.diagnostics[0].code === "judge_unavailable")) return no("unscored");
     }
     if (e.passedCount !== by.passed || e.failedCount !== by.failed || e.errorCount !== by.error) return no("counts");
+    // The scores, case by case and for the run, by Core's scoring rules (B9 R01): a contradiction is never claimed.
+    const rule = IN.scoringRule(e);
+    if (rule !== null) return no("scores · " + rule);
     return { ok: true, counts: by };
   }
 

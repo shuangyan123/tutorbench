@@ -284,7 +284,7 @@ async function teReadFiles(files) {
   checks.push({ k: "ledger", ok: true, note: String(lr.lines) });
   let value;
   try { value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(rb)); } catch { stopAt("content", "json"); return; }
-  const cr = TE.readResult(value, plan, final, IN.kindOf);
+  const cr = TE.readResult(value, plan, final, IN);
   if (!cr.ok) { stopAt("content", cr.rule); return; }
   checks.push({ k: "content", ok: true });
   // The helper checks the ledger and the result of this invocation again (B9-A): only completed, with the same result.
@@ -297,7 +297,9 @@ async function teReadFiles(files) {
   }
   if (!now) { stopAt("helper", got.fail || (got.status !== 200 ? TE.readError("progress", got.status, got.text).code : "abnormal")); return; }
   checks.push({ k: "helper", ok: true });
-  const read = IN.read(value, plan.output);
+  // Read as any opened file is, its scoring identity worked out again from its configuration (B9 R01).
+  const read = await IN.readFile(value, plan.output);
+  if (req !== te.readReq || te.run !== run) return;
   if (!read || !read.item) { stopAt("content", "instrument"); return; }
   const item = read.item;
   item.attest = { invocationId: run.invocationId, planHash: run.planHash, attempt: run.attempt, file: run.file, resultSha256: final.resultSha256, unscored: plan.tasks.filter(x => x.requiresJudge).length };

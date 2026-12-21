@@ -259,3 +259,123 @@ test("the Chinese and English explanations carry the same placeholders", async (
     assert.deepEqual(vars(T.zh[k]), vars(T.en[k]), k);
   }
 });
+
+// ---------- B9 R01: the scores must follow Core's own scoring rules ----------
+// Core is the oracle: its own validator (isTutorEvalRunResult, with hasValidTutorEvalScoringEvidence) and its own runner
+// (runTutorEval, with a synthetic tutor and no Judge, so no model is called). Every change to a score, a pass, a gate,
+// a rubric result or the scoring configuration is read by the page and by Core; the two must agree, case by case.
+const DET_TEXTS = ["What do you think the first step is? Try it and tell me.", "The answer is 42.", "Let's look at your work together. Which part feels unsure?"];
+async function coreRuns() {
+  const { loadTutorEvalDataset } = await fromDist("datasets/index.js");
+  const { runTutorEval } = await fromDist("runner/tutor-eval-runner.js");
+  const ds = await loadTutorEvalDataset();
+  const det = r => (r.evaluationType ?? (r.evaluatorId === undefined ? "judge" : "deterministic")) === "deterministic";
+  // The dataset's deterministic rubrics alone: every case run is scored without a Judge.
+  const detCases = ds.cases.map(c => ({ ...c, evaluatorOnly: { ...c.evaluatorOnly, rubrics: c.evaluatorOnly.rubrics.filter(det) } })).filter(c => c.evaluatorOnly.rubrics.length > 0);
+  const tutor = (fail = -1) => { let n = 0; return { id: "synthetic-tutor", descriptor: { provider: "synthetic", model: "synthetic", promptVersion: "1" },
+    respond: async () => { if (n === fail) { n++; throw new Error("synthetic adapter failure"); } return { text: DET_TEXTS[n++ % DET_TEXTS.length] }; } }; };
+  const now = () => new Date("2026-12-21T00:00:00Z");
+  // A configuration of its own and rubrics that exercise it: correctness weighs 3, the pass threshold is 0.6, critical
+  // failures are minor (recorded, not gated), a prohibited rubric that fails, and a case scored in two categories.
+  const { DEFAULT_TUTOR_EVAL_SCORING_CONFIG: D } = await fromDist("scoring/aggregator.js");
+  const leak = ds.cases.find(c => c.id === "fraction-misconception-001").evaluatorOnly.rubrics.find(r => r.id === "fraction-no-leak-001");
+  const own = detCases.filter(c => !c.id.endsWith("zh-CN")).map(c => {
+    const rubrics = c.evaluatorOnly.rubrics.map(r => (r.criticalFailure ? { ...r, criticalFailure: { ...r.criticalFailure, severity: "minor" } } : r));
+    if (c.id === "correct-answer-wrong-reasoning-001") rubrics.push({ ...leak, id: "synthetic-second-category-no-leak", behavior: "desirable", criticalFailure: { type: "answer_leakage", severity: "minor" } });
+    return { ...c, evaluatorOnly: { ...c.evaluatorOnly, rubrics } };
+  });
+  const leaky = { id: "synthetic-tutor", descriptor: { provider: "synthetic", model: "synthetic", promptVersion: "1" }, n: 0,
+    respond: async () => ({ text: ["So the answer is 7/12, and x = 4, which makes 12.", "What do you think the first step is?", "It is 12. Which part feels unsure?"][leaky.n++ % 3] }) };
+  const scoring = { ...D, categoryWeights: { ...D.categoryWeights, correctness: 3 }, casePassThreshold: 0.6 };
+  return {
+    ownConfig: await runTutorEval({ dataset: { ...ds, cases: own }, tutor: leaky, runsPerCase: 3, runId: "synthetic-own-config", scoring, now }),
+    deterministic: await runTutorEval({ dataset: { ...ds, cases: detCases }, tutor: tutor(), runsPerCase: 2, runId: "synthetic-deterministic", now }),
+    adapterError: await runTutorEval({ dataset: { ...ds, cases: detCases.slice(0, 3) }, tutor: tutor(2), runsPerCase: 2, runId: "synthetic-adapter-error", now }),
+    noJudge: await runTutorEval({ dataset: { ...ds, cases: ds.cases.slice(0, 4) }, tutor: tutor(), runsPerCase: 2, runId: "synthetic-no-judge", now }),
+  };
+}
+function scoreChanges(v) {
+  const out = [], m = (name, f) => out.push([name, f]);
+  for (const x of [0, 92, null, (v.overallScore ?? 0.5) + 0.0001]) m("overallScore=" + x, e => { e.overallScore = x; });
+  for (const k of I.CATEGORIES) for (const x of [0, null, 1, 92]) m("categoryScores." + k + "=" + x, e => { e.categoryScores[k] = x; });
+  const counts = { passed: "passedCount", failed: "failedCount", error: "errorCount" };
+  for (const i of new Set([0, Math.floor(v.caseResults.length / 2), v.caseResults.length - 1])) {
+    const c = v.caseResults[i], at = "caseResults[" + i + "]";
+    for (const x of [0, null, 1, (c.overallScore ?? 0.5) + 0.0001]) m(at + ".overallScore=" + x, e => { e.caseResults[i].overallScore = x; });
+    for (const k of I.CATEGORIES) for (const x of [0, null, 1]) m(at + ".categoryScores." + k + "=" + x, e => { e.caseResults[i].categoryScores[k] = x; });
+    m(at + ".passed flipped", e => { e.caseResults[i].passed = !e.caseResults[i].passed; });
+    m(at + ".qualityGate flipped", e => { const q = e.caseResults[i]; q.qualityGate = q.qualityGate === "PASS" ? "FAIL" : "PASS"; });
+    c.rubricResults.forEach((r, j) => {
+      m(at + ".rubricResults[" + j + "].score", e => { const q = e.caseResults[i].rubricResults[j]; q.score = q.score === 1 ? 0 : 1; });
+      m(at + ".rubricResults[" + j + "].weight", e => { e.caseResults[i].rubricResults[j].weight *= 2; });
+      if (r.result === "PASS" || r.result === "FAIL") m(at + ".rubricResults[" + j + "] PASS/FAIL", e => { const q = e.caseResults[i].rubricResults[j]; q.result = q.result === "PASS" ? "FAIL" : "PASS"; q.score = q.result === "PASS" ? 1 : 0; });
+    });
+    // A status changed with the run's counts kept in step, so only the scores' meaning can tell.
+    for (const s of ["passed", "failed", "error"]) if (s !== c.status) m(at + ".status=" + s, e => { const q = e.caseResults[i]; e[counts[q.status]]--; e[counts[s]]++; q.status = s; q.passed = s === "passed"; });
+  }
+  if (v.scoringProvenance) {
+    // The configuration changed, its identity kept: only working the identity out again can tell.
+    m("config.casePassThreshold", e => { e.scoringProvenance.config.casePassThreshold = 0.99; });
+    m("config.criterionScores.PARTIAL", e => { e.scoringProvenance.config.criterionScores.PARTIAL = 0.4; });
+    m("config.categoryWeights.guidance", e => { e.scoringProvenance.config.categoryWeights.guidance = 3; });
+  }
+  return out;
+}
+
+test("B9 R01: scores read only when they follow Core's scoring rules; the page and Core's own validator agree on every change", async () => {
+  const { isTutorEvalRunResult } = await fromDist("contracts/tutor-eval-result-validation.js");
+  const runs = await coreRuns();
+  const withoutProvenance = v => { const x = structuredClone(v); delete x.scoringProvenance; return x; };
+  const bases = [
+    ...SAMPLE.files.filter(f => I.kindOf(f.value) === "tutor-eval").map(f => [f.path, f.value]),
+    ["Core run, deterministic rubrics only", runs.deterministic], ["Core run, one adapter error", runs.adapterError], ["Core run, no Judge", runs.noJudge],
+    ["Core run, its own configuration", runs.ownConfig],
+    // A result from before Core recorded its scoring: Core does not re-add its aggregates, so neither does the page.
+    ...SAMPLE.files.filter(f => I.kindOf(f.value) === "tutor-eval").map(f => [f.path + " without provenance", withoutProvenance(f.value)]),
+  ];
+  const page = async v => { const r = await I.readFile(v, "x.json"); return !!(r && r.item); };
+  let changes = 0, refused = 0;
+  const disagree = [];
+  for (const [name, base] of bases) {
+    assert.ok(isTutorEvalRunResult(base), name + " is Core's");
+    assert.ok(await page(structuredClone(base)), name + " reads");
+    for (const [what, change] of scoreChanges(base)) {
+      const v = structuredClone(base);
+      change(v);
+      if (JSON.stringify(v) === JSON.stringify(base)) continue;
+      const core = isTutorEvalRunResult(v), ours = await page(v);
+      changes++;
+      if (!core) refused++;
+      if (core !== ours) disagree.push(name + " · " + what + ": Core " + core + ", page " + ours);
+    }
+  }
+  assert.deepEqual(disagree, []);
+  assert.ok(changes > 950 && refused > 750, changes + " changes, " + refused + " refused");
+  // The own-configuration run uses what it was made to use: weights, a minor failure left open, a prohibited FAIL.
+  const own = runs.ownConfig.caseResults;
+  assert.ok(own.some(c => c.categoryScores.correctness === 1 && c.categoryScores.guidance === 0 && c.overallScore === 0.75), "correctness weighs 3");
+  assert.ok(own.some(c => c.criticalFailures.some(f => f.severity === "minor") && c.qualityGate === "PASS" && !c.passed), "minor: recorded, not gated; prohibited FAIL: not passed");
+  // The legal ones read with their own numbers: a scored run by deterministic rules alone, and a run whose null stays null.
+  const d = readOk(structuredClone(runs.deterministic));
+  assert.ok(runs.deterministic.errorCount === 0 && runs.deterministic.passedCount > 0 && runs.deterministic.failedCount > 0);
+  assert.equal(d.overallScore, runs.deterministic.overallScore);
+  assert.deepEqual(d.categoryScores, runs.deterministic.categoryScores);
+  const n = readOk(structuredClone(runs.noJudge));
+  assert.equal(n.overallScore, null);
+  assert.ok(Object.values(n.categoryScores).every(x => x === null));
+  assert.ok(runs.noJudge.caseResults.every(c => c.status === "error" && c.overallScore === null && c.diagnostics[0].code === "judge_unavailable"));
+  // GPT's counter-examples: every case unscored for want of a Judge, yet an overall score of 0 or 92. Refused, named.
+  for (const x of [0, 92]) {
+    const v = structuredClone(runs.noJudge);
+    v.overallScore = x;
+    assert.equal(I.scoringRule(v), "overallScore");
+    assert.equal(readErr(v, "runs/r.json").detail, "runs/r.json: tutor-eval · overallScore (scores do not follow Core's scoring rules)");
+    assert.equal(readErr(corpusOf(v), "runs/c.json").detail, "runs/c.json: tutor-eval-corpus · evaluation.overallScore (scores do not follow Core's scoring rules)");
+  }
+  // A configuration changed under a kept identity: read() cannot tell, readFile() works the identity out and refuses.
+  const kept = structuredClone(runs.deterministic);
+  kept.scoringProvenance.config.casePassThreshold = 0.5;
+  assert.ok(I.read(kept, "k.json").item);
+  assert.equal((await I.readFile(kept, "k.json")).error.detail, "k.json: tutor-eval · scoringProvenance.identity (not the identity of its own scoring configuration)");
+  assert.equal(await I.scoringIdentityOf(runs.deterministic.scoringProvenance.config), runs.deterministic.scoringProvenance.identity);
+});

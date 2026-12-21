@@ -3,7 +3,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, clear, code, el, newTip, openDossier, pip, st, svg, t, when, whenShort */
-/* exported techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrument */
+/* exported techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrumentFile */
 
 // ---------- Other evaluations ----------
 // Each file is drawn on its own plate in its own unit: a TutorEval case run, a Health dimension score, a P1 judge
@@ -42,10 +42,16 @@ async function readInstrumentFile(f, path, found, errors, bad) {
   if (!IN || !/\.json$/iu.test(path) || f.size > MAX_INSTRUMENT_BYTES) return false;
   let v;
   try { v = JSON.parse(IN.decodeText(await f.arrayBuffer())); } catch { if (bad) bad(); return false; }
-  return takeInstrument(v, path, found, errors);
+  return takeInstrumentFile(v, path, found, errors);
 }
 function takeInstrument(v, path, found, errors) {
-  const r = IN ? IN.read(v, path) : null;
+  return took(IN ? IN.read(v, path) : null, found, errors);
+}
+// A file a person opened: its scoring identity is worked out again too (B9 R01), which takes Web Crypto.
+async function takeInstrumentFile(v, path, found, errors) {
+  return took(IN ? await IN.readFile(v, path) : null, found, errors);
+}
+function took(r, found, errors) {
   if (!r) return false;
   if (r.item) found.push(r.item); else errors.push(r.error);
   return true;
@@ -147,7 +153,8 @@ function headlineOf(row) {
     const lead = h.overall === "determined" ? t("hOverallShort", { s: score }) : t("hUndeterminedShort") + dot + t("hAssessedScoreShort", { s: score });
     return [gatePip(h.gate), el("span", { text: lead + dot + t("gate_" + h.gate) + dot + t("cov_" + h.coverage) })];
   }
-  if (row.kind === "tutor-eval") return [el("span", { text: [t("instOverallShort", { s: score2(h.overallScore) }), t("instPassedOf", { p: h.passed, n: h.of }), h.errors ? t("instErrorsN", { n: h.errors }) : null].filter(Boolean).join(dot) })];
+  if (row.kind === "tutor-eval") return [el("span", { text: [t("instOverallShort", { s: score2(h.overallScore) }), h.checked === false && h.overallScore != null ? t("instUnchecked") : null,
+    t("instPassedOf", { p: h.passed, n: h.of }), h.errors ? t("instErrorsN", { n: h.errors }) : null].filter(Boolean).join(dot) })];
   return [p1Pip(h.status), el("span", { text: t("p1s_" + h.status) + dot + t("instPositionsOf", { a: h.attempted, n: h.of }) })];
 }
 function instIndex(inst) {
@@ -298,7 +305,8 @@ function evalPlate(x, n, nums) {
     return fig(label, rate2(r), s ? t("eSignal", { c: s.confirmed, a: s.absent, u: s.unavailable }) : null, { cls: r == null ? "na" : s && s.confirmed ? "over" : null });
   };
   sec.append(el("div", { class: "rates inst-rates" },
-    fig(t("eOverall"), score2(x.overallScore), x.overallScore == null && x.counts.error ? t("eOverallNa", { n: x.counts.error }) : null, { cls: x.overallScore == null ? "na" : null }),
+    fig(t("eOverall"), score2(x.overallScore), x.overallScore == null && x.counts.error ? t("eOverallNa", { n: x.counts.error }) : !x.scoresChecked && x.overallScore != null ? t("eScoresUnchecked") : null,
+      { cls: x.overallScore == null ? "na" : null }),
     fig(t("eRuns"), [String(x.counts.passed), el("small", { text: "/" + x.caseRunCount })], t("eCounts", { p: x.counts.passed, f: x.counts.failed, e: x.counts.error })),
     rateFig(t("eCritical"), x.signals ? x.signals.critical : null, x.rates.critical),
     rateFig(t("eLeak"), x.signals ? x.signals.leakage : null, x.rates.leakage)));
@@ -325,6 +333,8 @@ function evalPlate(x, n, nums) {
     ...cats.map(cat => el("span", { class: "ecell num", role: "cell", "data-tip": t("cat_" + cat), text: score2(x.categoryScores[cat]) })),
     el("span", { class: "ecell", role: "cell" }), el("span", { class: "ecell", role: "cell" })));
   sec.append(el("div", { class: "egrid-box" }, grid));
+  // No scoring provenance (B9 R01): the aggregates are the file's, and nothing could check them against Core's rules.
+  if (!x.scoresChecked) sec.append(el("p", { class: "h-separate small e-unchecked", text: t("eScoresUncheckedNote") }));
   // Case runs in error: the status leads; the raw qualityGate stays readable with what it does not say. Case runs whose
   // reading is the same (score, passed, raw gate, why) share one entry that names each of them.
   const errs = x.cases.filter(c => c.status === "error");
