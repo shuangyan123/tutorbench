@@ -8,7 +8,7 @@
   --lead-shadow: rgba(38, 47, 120, .36);
   --ob-sheet: #fcfcfe;
   --ob-rule: #e2e6ef;
-  --ob-red: #b3292a;          /* the tool's red, for what failed */
+  --ob-red: #a82425;          /* for what failed: the tool's red, a shade darker, because it also sets small words */
 }
 
 .ob a svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -140,17 +140,20 @@
 :root[data-lang="zh"] .ob-end h2 { font-weight: 600; font-size: clamp(28px, 3.6vw, 56px); line-height: 1.28; letter-spacing: 0; }
 
 @media (max-width: 960px) {
-  .ob-open-g, .ob-read-g, .ob-private, .ob-local, .ob-limits { grid-template-columns: minmax(0, 1fr); }
-  .ob-one { margin-top: 26px; }
+  .ob-read-g, .ob-private, .ob-local, .ob-limits { grid-template-columns: minmax(0, 1fr); }
+  .ob-open-g { gap: 0 24px; }
+  .ob-big { grid-template-columns: 84px minmax(0, 1fr); }
   .ob-drawing { height: 320px; }
+  /* a row's name goes above it: the longest row needs the whole width */
+  .ob-plate1 > ol > li { grid-template-columns: minmax(0, 1fr); padding-top: 14px; }
+  .ob-plate1 > ol > li > p { padding-bottom: 0; }
 }
 @media (max-width: 760px) {
-  .ob-one { min-height: 0; }
+  .ob-open-g { grid-template-columns: minmax(0, 1fr); }
+  .ob-one { margin-top: 26px; min-height: 0; }
   .ob-one svg { height: 200px; }
   .ob-big { grid-template-columns: 84px minmax(0, 1fr); height: auto; }
   /* the rows wrap, and the conversation opens under the row that was touched */
-  .ob-plate1 > ol > li { grid-template-columns: minmax(0, 1fr); padding-top: 14px; }
-  .ob-plate1 > ol > li > p { padding-bottom: 0; }
   .ob-field { flex-wrap: wrap; row-gap: 4px; }
   .ob-field button { flex: 0 0 calc(100% / 13); max-width: none; height: 62px; border-bottom: 1px solid rgba(67, 74, 99, .3); }
   .ob-plate1 > ol > li { border-bottom: 0; }

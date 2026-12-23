@@ -77,7 +77,7 @@
 .rn-pkg p { margin: 0 0 8px; font: 400 16px/1.5 var(--f-ui); color: var(--ink-2); }
 .rn-pkg pre { font-size: 14px; padding-bottom: 18px; }
 .rn-channel { margin: clamp(22px, 3vw, 34px) 0 0; padding-top: 18px; border-top: var(--rule-3); font: 400 14px/1.7 var(--f-ui); color: var(--ink-3); max-width: 44em; }
-.rn-channel .text-link { margin-left: 6px; padding-bottom: 2px; font-size: 14px; color: var(--ink); }
+.rn-channel .text-link { padding-bottom: 2px; font-size: 14px; color: var(--ink); }
 
 /* ---- what can you run now: a three-column ledger */
 .rn-cap { display: grid; grid-template-columns: minmax(240px, 5fr) minmax(0, 8fr); gap: clamp(28px, 6vw, 100px); align-items: start; padding-block: clamp(56px, 7vw, 120px); }

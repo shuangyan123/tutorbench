@@ -443,7 +443,8 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll("main img"), function (im) {
       if (im.closest("[data-still], .ax-ring, .ax-dig, .stage") || (im.getAttribute("width") || 0) < 200 || /\.svg/.test(im.src)) return;
-      if (im.getBoundingClientRect().top < edge) { if (!im.complete) develop(im); return; }
+      // a picture that only looks in at the foot of the first screen is there from the start as well
+      if (im.getBoundingClientRect().top < window.innerHeight) { if (!im.complete) develop(im); return; }
       im.setAttribute("data-dev", "");
       shows.observe(im);
     });

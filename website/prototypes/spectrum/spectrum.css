@@ -565,6 +565,7 @@ img[data-dev="in"] { animation: develop 1.25s cubic-bezier(.35, .1, .25, 1) both
   .run-btn { padding: 0 12px; }
   .hero { min-height: max(100vh, 600px); min-height: max(100svh, 600px); }
   .cta { height: 44px; padding: 0 16px; font-size: 14px; }
+  .cta-line { padding: 0; }
   .strip { grid-template-columns: 1fr 1fr; }
 }
 

@@ -156,8 +156,15 @@ async function readTo(selector) {
   const el = document.querySelector(selector);
   if (!el) return null;
   scrollTo({ top: Math.round(el.getBoundingClientRect().top + scrollY - 100), behavior: "instant" });
-  await new Promise((done) => setTimeout(done, 200));
-  return Math.round(el.getBoundingClientRect().top);
+  // a large title rises into its place as it comes into view: read where it stands once that is over
+  let last = null;
+  for (let i = 0; i < 30; i += 1) {
+    await new Promise((done) => setTimeout(done, 200));
+    const top = Math.round(el.getBoundingClientRect().top);
+    if (top === last && el.getAnimations().length === 0) break;
+    last = top;
+  }
+  return last;
 }
 
 /** Where a heading sits once the page has stopped moving. */
