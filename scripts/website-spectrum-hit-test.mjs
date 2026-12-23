@@ -352,6 +352,14 @@ async function locate(selector, index) {
   return { href: el.href, x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 
+/** Brings the first of these to the middle of the window; twice, because parts of a long page take their real height only near it. */
+async function bringToMiddle(selector) {
+  for (let i = 0; i < 2; i += 1) {
+    [...document.querySelectorAll(selector)].find((x) => x.getBoundingClientRect().width > 0)?.scrollIntoView({ block: "center", behavior: "instant" });
+    await new Promise((done) => setTimeout(done, 200));
+  }
+}
+
 export async function runSpectrumHitTest(directory, executable = findBrowser()) {
   let browser, server;
   const failures = [];
@@ -370,10 +378,9 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       if (zoom !== 1) await page.call(scaleText, zoom);
       await page.settled();
     };
-    // clicks the first of these on the page, brought to the middle of the window first (twice: parts of a long page
-    // take their real height only when they come near the window)
+    // clicks the first of these on the page
     const press = async (selector) => {
-      await page.evaluate(`(async () => { for (let i = 0; i < 2; i += 1) { [...document.querySelectorAll(${JSON.stringify(selector)})].find((x) => x.getBoundingClientRect().width > 0)?.scrollIntoView({ block: "center", behavior: "instant" }); await new Promise((done) => setTimeout(done, 200)); } })()`);
+      await page.call(bringToMiddle, selector);
       const point = await page.call(locate, selector, 0);
       if (!point) return false;
       await page.click(point.x, point.y);
