@@ -131,22 +131,29 @@
       });
       edges.forEach(function (e) { e.path.setAttribute("class", n && (e.from === id || e.to === id) ? "on" : ""); });
     }
-    function choose(id) {
-      if (chosen) nodes[chosen].el.removeAttribute("aria-pressed");
-      chosen = id;
+    // the lines of one point, and the sentence that says what they mean
+    function show(id) {
       light(id);
       say.hidden = !id;
       if (!id) return;
-      nodes[id].el.setAttribute("aria-pressed", "true");
       say.textContent = "";
       var b = document.createElement("b");
       b.textContent = words($(".kn-t", nodes[id].el));
       say.appendChild(b);
       say.appendChild(document.createTextNode(sentence(id)));
     }
+    function choose(id) {
+      if (chosen) nodes[chosen].el.removeAttribute("aria-pressed");
+      chosen = id;
+      if (id) nodes[id].el.setAttribute("aria-pressed", "true");
+      show(id);
+    }
     Object.keys(nodes).forEach(function (id) {
       var el = nodes[id].el;
       el.addEventListener("click", function () { choose(chosen === id ? null : id); });
+      // a mouse passing over shows a point; a click keeps it
+      el.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") show(id); });
+      el.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") show(chosen); });
     });
     graph.addEventListener("keydown", function (e) { if (e.key === "Escape" && chosen) choose(null); });
     choose(graph.getAttribute("data-first"));
