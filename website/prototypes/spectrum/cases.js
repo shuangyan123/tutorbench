@@ -1,206 +1,293 @@
-/* global document, history, location, URLSearchParams, setTimeout */
-// Case library: search, eight filter groups, sort, cards or compact rows, twelve to a page, all
-// mirrored in the query string. Ported from the live site's case explorer (src/site.js) so the
-// prototype keeps every function; text follows the language toggle.
+/* global document, window, history, location, URLSearchParams, setTimeout, matchMedia, IntersectionObserver */
+// Case library. The filters are one sentence: each underlined word opens its options, and the
+// options say how many cases would be left. Everything a reader chooses is kept in the address
+// (the keys and values are the ones earlier versions of the page used), and the list grows
+// at its end instead of being cut into pages.
 (function () {
   "use strict";
   var form = document.getElementById("case-filters");
   if (!form) return;
   var root = document.documentElement;
-  var fields = Array.prototype.slice.call(form.querySelectorAll("input[data-case-filter]"));
-  var cards = Array.prototype.slice.call(document.querySelectorAll("[data-case-item]"));
+  var all = function (sel, el) { return Array.prototype.slice.call((el || document).querySelectorAll(sel)); };
+  var fields = all("input[data-case-filter]", form);
+  var cards = all("[data-case-item]");
   var search = document.querySelector("[data-case-search]");
   var sort = document.querySelector("[data-case-sort]");
   var results = document.querySelector("[data-case-results]");
-  var grid = results && results.querySelector(".cx-grid");
-  var pager = document.querySelector("[data-case-pagination]");
-  var views = Array.prototype.slice.call(document.querySelectorAll("[data-case-view]"));
-  var toggle = document.querySelector("[data-case-filter-toggle]");
-  var panel = document.querySelector("[data-case-filter-panel]");
-  var activeCount = document.querySelector("[data-case-active-filter-count]");
-  var summary = document.querySelector("[data-case-filter-summary]");
+  var grid = results.querySelector(".cx-grid");
+  var more = document.querySelector("[data-case-pagination]");
+  var next = document.querySelector("[data-case-next]");
+  var views = all("[data-case-view]");
   var count = document.getElementById("case-result-count");
   var empty = document.getElementById("case-filter-empty");
   var scope = document.querySelector("[data-case-scope]");
-  var scopeText = scope && scope.querySelector("[data-case-scope-text]");
-  var scopeSwitch = scope && scope.querySelector("[data-case-scope-switch]");
-  var size = Number(results && results.getAttribute("data-page-size")) || 12;
-  var KEYS = ["subject", "learnerLevel", "taskDifficulty", "pedagogicalDifficulty", "capability", "studentState", "locale", "disclosurePolicy"];
-  var page = 1;
+  var scopeSwitch = document.querySelector("[data-case-scope-switch]");
+  var restart = document.querySelector("[data-case-reset]");
+  var said = JSON.parse(form.getAttribute("data-case-words"));
+  var size = Number(results.getAttribute("data-page-size")) || 12;
+  // each filter key, and the attribute of a card that answers it
+  var KEYS = { subject: "caseSubject", learnerLevel: "caseLearnerLevel", taskDifficulty: "caseTaskDifficulty", pedagogicalDifficulty: "casePedagogicalDifficulty",
+    capability: "caseCapabilities", studentState: "caseStudentState", locale: "caseLocale", disclosurePolicy: "caseDisclosurePolicy" };
+  var NAMES = Object.keys(KEYS);
+  var page = 1, hits = [], shown = [];
   var zh = function () { return root.getAttribute("data-lang") === "zh"; };
+  var say = function (en, cn) { return zh() ? cn : en; };
+  var calm = function () { return root.getAttribute("data-motion") === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches; };
   // Half the cases are Chinese, half English: the library opens on the reader's language
   // ("auto", kept out of the address) and one button shows every language.
   var own = function () { return zh() ? "zh-CN" : "en"; };
   var autoLocale = false;
-  function setLocale(code) {
-    var group = fields.filter(function (f) { return f.getAttribute("data-case-filter") === "locale"; });
-    var known = group.some(function (f) { return !f.hasAttribute("data-case-filter-all") && f.value === code; });
-    group.forEach(function (f) { f.checked = f.hasAttribute("data-case-filter-all") ? !known : known && f.value === code; });
-  }
 
+  function group(key, whole) {
+    return fields.filter(function (f) { return f.getAttribute("data-case-filter") === key && (whole === undefined || f.hasAttribute("data-case-filter-all") === whole); });
+  }
+  function choose(key, list) {
+    var some = false;
+    group(key, false).forEach(function (f) { f.checked = list.indexOf(f.value) !== -1; some = some || f.checked; });
+    group(key, true).forEach(function (f) { f.checked = !some; });
+  }
   function values() {
     var v = {};
-    KEYS.forEach(function (k) { v[k] = []; });
-    fields.forEach(function (f) { var k = f.getAttribute("data-case-filter"); if (k && f.checked && f.value) v[k].push(f.value); });
+    NAMES.forEach(function (k) { v[k] = group(k, false).filter(function (f) { return f.checked; }).map(function (f) { return f.value; }); });
     return v;
   }
-  function query() { return search ? search.value.trim().toLowerCase() : ""; }
-  function has(list, x) { return list.indexOf(x) !== -1; }
-  function matches(c, v, q) {
-    var d = c.dataset, caps = (d.caseCapabilities || "").split(" ");
-    return (!q || (d.caseSearchText || "").toLowerCase().indexOf(q) !== -1) &&
-      (!v.locale.length || has(v.locale, d.caseLocale || "")) &&
-      (!v.subject.length || has(v.subject, d.caseSubject || "")) &&
-      (!v.learnerLevel.length || has(v.learnerLevel, d.caseLearnerLevel || "")) &&
-      (!v.taskDifficulty.length || has(v.taskDifficulty, d.caseTaskDifficulty || "")) &&
-      (!v.pedagogicalDifficulty.length || has(v.pedagogicalDifficulty, d.casePedagogicalDifficulty || "")) &&
-      (!v.capability.length || v.capability.some(function (x) { return has(caps, x); })) &&
-      (!v.studentState.length || has(v.studentState, d.caseStudentState || "")) &&
-      (!v.disclosurePolicy.length || has(v.disclosurePolicy, d.caseDisclosurePolicy || ""));
+  function query() { return search.value.trim().toLowerCase(); }
+  function matches(card, v, q, but) {
+    if (q && (card.dataset.caseSearchText || "").toLowerCase().indexOf(q) === -1) return false;
+    return NAMES.every(function (k) {
+      if (k === but || !v[k].length) return true;
+      var has = (card.dataset[KEYS[k]] || "").split(" ");
+      return v[k].some(function (x) { return has.indexOf(x) !== -1; });
+    });
   }
-  function currentView() {
-    var on = views.filter(function (b) { return b.getAttribute("aria-pressed") === "true"; })[0];
-    return on && on.getAttribute("data-case-view") === "compact" ? "compact" : "cards";
-  }
+  function view() { return results.getAttribute("data-view") === "compact" ? "compact" : "cards"; }
+
   function syncUrl(v, q) {
     var p = new URLSearchParams(location.search);
-    KEYS.concat(["q", "sort", "view", "page"]).forEach(function (k) { p.delete(k); });
-    KEYS.forEach(function (k) { if (k !== "locale" || !autoLocale) v[k].forEach(function (x) { p.append(k, x); }); });
+    NAMES.concat(["q", "sort", "view", "page"]).forEach(function (k) { p.delete(k); });
+    NAMES.forEach(function (k) { if (k !== "locale" || !autoLocale) v[k].forEach(function (x) { p.append(k, x); }); });
     if (!autoLocale && !v.locale.length) p.set("locale", "all");
     if (q) p.set("q", q);
-    if (sort && sort.value !== "case-id-asc") p.set("sort", sort.value);
-    if (currentView() === "compact") p.set("view", "compact");
+    if (sort.value !== "case-id-asc") p.set("sort", sort.value);
+    if (view() === "compact") p.set("view", "compact");
     if (page > 1) p.set("page", String(page));
     var s = p.toString();
     try { history.replaceState(history.state, "", location.pathname + (s ? "?" + s : "") + location.hash); } catch { /* sandboxed viewers */ }
   }
-  var last = { start: 0, end: 0, total: 0, active: 0 };
-  function words() {
-    if (count) {
-      var t = count.getAttribute(zh() ? "data-tpl-zh" : "data-tpl-en") || "{count}";
-      count.textContent = t.split("{start}").join(last.start).split("{end}").join(last.end).split("{count}").join(last.total);
-    }
-    if (summary) summary.textContent = last.active === 0 ? (zh() ? "全部案例" : "All cases") : zh() ? last.active + " 个已启用筛选条件" : last.active + " active " + (last.active === 1 ? "filter" : "filters");
-    if (search) search.placeholder = search.getAttribute(zh() ? "data-ph-zh" : "data-ph-en") || "";
-    if (sort) Array.prototype.forEach.call(sort.options, function (o) { o.textContent = o.getAttribute(zh() ? "data-zh" : "data-en"); });
-    if (scope) {
-      var loc = values().locale, one = loc.length === 1 ? loc[0] : "";
-      var name = function (c) { return zh() ? (c === "zh-CN" ? "中文" : "英文") : c === "zh-CN" ? "Chinese" : "English"; };
-      scopeText.textContent = one ? (zh() ? "仅显示" + name(one) + "案例" : name(one) + " cases only") : zh() ? "全部语言" : "All languages";
-      scopeSwitch.textContent = one ? (zh() ? "显示全部 " + cards.length + " 个" : "Show all " + cards.length) : zh() ? "只看" + name(own()) + "案例" : name(own()) + " cases only";
-      scope.hidden = false;
-    }
+
+  // ---- the sentence, its options and the line under it
+  function phrase(key, list) {
+    var at = zh() ? 1 : 0, w = said[key];
+    if (!list.length) return w.any[at];
+    var name = function (x) { return w.said[x][at]; };
+    if (list.length === 1) return name(list[0]);
+    if (list.length === 2) return name(list[0]) + say(" or ", "或") + name(list[1]);
+    return name(list[0]) + say(" or " + (list.length - 1) + " others", "等 " + list.length + " 种");
   }
-  function pages(total) {
-    if (!pager) return;
-    pager.textContent = "";
-    var n = Math.ceil(total / size);
-    if (n <= 1) return;
-    function add(label, target, disabled, current) {
-      var b = document.createElement("button");
-      b.type = "button"; b.className = "cx-page"; b.textContent = label; b.disabled = disabled;
-      if (current) b.setAttribute("aria-current", "page");
-      b.addEventListener("click", function () { page = target; update(); var top = document.getElementById("case-library"); if (top) top.scrollIntoView({ block: "start" }); });
-      pager.appendChild(b);
-    }
-    add(zh() ? "上一页" : "Previous", Math.max(1, page - 1), page === 1, false);
-    var nums = [1, n, page - 1, page, page + 1].filter(function (x, i, a) { return x >= 1 && x <= n && a.indexOf(x) === i; }).sort(function (a, b) { return a - b; });
-    var prev = 0;
-    nums.forEach(function (x) {
-      if (prev && x - prev > 1) { var s = document.createElement("span"); s.className = "cx-gap"; s.textContent = "…"; pager.appendChild(s); }
-      add(String(x), x, false, x === page); prev = x;
+  function words(v, q) {
+    all("[data-case-word]", form).forEach(function (b) {
+      var key = b.getAttribute("data-case-word");
+      b.textContent = phrase(key, v[key]);
+      b.toggleAttribute("data-chosen", v[key].length > 0 && !(key === "locale" && autoLocale));
     });
-    add(zh() ? "下一页" : "Next", Math.min(n, page + 1), page === n, false);
+    // how many cases each option would leave, given everything else the reader has chosen
+    NAMES.forEach(function (k) {
+      var pool = cards.filter(function (c) { return matches(c, v, q, k); });
+      group(k).forEach(function (f) {
+        var whole = f.hasAttribute("data-case-filter-all");
+        var n = whole ? pool.length : pool.filter(function (c) { return (c.dataset[KEYS[k]] || "").split(" ").indexOf(f.value) !== -1; }).length;
+        f.parentNode.querySelector("small").textContent = n;
+        f.disabled = !whole && n === 0 && !f.checked;
+      });
+    });
+    var t = count.getAttribute(zh() ? "data-tpl-zh" : "data-tpl-en") || "{count}";
+    count.textContent = !hits.length ? say("0 cases", "0 个案例") : t.split("{start}").join(1).split("{end}").join(shown.length).split("{count}").join(hits.length);
+    var one = v.locale.length === 1;
+    scopeSwitch.textContent = one ? say("Show both languages", "两种语言都看") : say(own() === "en" ? "Only cases in English" : "Only cases in Chinese", "只看中文案例");
+    scope.hidden = false;
+    restart.hidden = !(q || sort.value !== "case-id-asc" || NAMES.some(function (k) { return k !== "locale" && v[k].length; }));
+    search.placeholder = search.getAttribute(zh() ? "data-ph-zh" : "data-ph-en") || "";
+    all("option", sort).forEach(function (o) { o.textContent = o.getAttribute(zh() ? "data-zh" : "data-en"); });
+    var left = Math.min(size, hits.length - shown.length);
+    more.hidden = left <= 0;
+    next.textContent = say("Show " + left + " more", "再看 " + left + " 个");
   }
+
   function order() {
-    if (!grid) return;
-    var s = sort ? sort.value : "case-id-asc";
-    var id = function (c) { return c.dataset.caseId || ""; };
-    // keep the array in display order too, so pages are cut from the sorted list
-    cards = cards.slice().sort(function (a, b) {
+    var by = sort.value, id = function (c) { return c.dataset.caseId || ""; };
+    cards.sort(function (a, b) {
       var r = id(a).localeCompare(id(b), "en", { numeric: true });
-      if (s === "case-id-desc") r *= -1;
-      if (s === "subject") r = (a.dataset.caseSubject || "").localeCompare(b.dataset.caseSubject || "", "en");
-      if (s === "learner-level") r = (a.dataset.caseLearnerLevel || "").localeCompare(b.dataset.caseLearnerLevel || "", "en");
-      if (s === "task-difficulty") r = Number(a.dataset.caseTaskDifficulty || 0) - Number(b.dataset.caseTaskDifficulty || 0);
+      if (by === "case-id-desc") r *= -1;
+      if (by === "subject") r = a.dataset.caseSubject.localeCompare(b.dataset.caseSubject, "en");
+      if (by === "learner-level") r = a.dataset.caseLearnerLevel.localeCompare(b.dataset.caseLearnerLevel, "en");
+      if (by === "task-difficulty") r = Number(a.dataset.caseTaskDifficulty) - Number(b.dataset.caseTaskDifficulty);
       return r || id(a).localeCompare(id(b), "en", { numeric: true });
     });
-    cards.forEach(function (c) { grid.appendChild(c); });
   }
-  function update(noUrl) {
-    var v = values(), q = query();
-    var hit = cards.filter(function (c) { return matches(c, v, q); });
-    var n = Math.max(1, Math.ceil(hit.length / size));
-    page = Math.min(page, n);
-    var first = (page - 1) * size, shown = hit.slice(first, first + size);
-    cards.forEach(function (c) { c.hidden = shown.indexOf(c) === -1; });
-    last.total = hit.length; last.start = hit.length ? first + 1 : 0; last.end = hit.length ? Math.min(first + size, hit.length) : 0;
-    last.active = KEYS.reduce(function (t, k) { return t + v[k].length; }, 0) + (q ? 1 : 0);
-    if (activeCount) activeCount.textContent = String(last.active);
-    if (empty) empty.hidden = hit.length !== 0;
-    if (grid) grid.hidden = hit.length === 0;
-    words(); pages(hit.length);
-    if (!noUrl) syncUrl(v, q);
-  }
-  function clear(k) { fields.forEach(function (f) { if (f.getAttribute("data-case-filter") === k) f.checked = f.hasAttribute("data-case-filter-all"); }); }
-  function groupOf(f, all) { return fields.filter(function (x) { return x.getAttribute("data-case-filter") === f.getAttribute("data-case-filter") && x.hasAttribute("data-case-filter-all") === all; }); }
 
-  // restore from the query string
+  // ---- a change is seen: cards that stay glide to their new places, the others fade out and in
+  var moving = [];
+  function settle() { moving.forEach(function (m) { m.cancel(); }); moving = []; all(".cx-gone", grid).forEach(function (g) { g.remove(); }); }
+  function play(el, frames, options) { var a = el.animate(frames, options); moving.push(a); return a; }
+  function near(r) { return r.bottom > -200 && r.top < window.innerHeight + 200; }
+  function lay(glide) {
+    settle();
+    glide = glide && !calm() && typeof grid.animate === "function";
+    var before = new Map(), box = grid.getBoundingClientRect();
+    if (glide) shown.forEach(function (c) { var r = c.getBoundingClientRect(); if (r.height && near(r)) before.set(c, r); });
+    shown = hits.slice(0, page * size);
+    cards.forEach(function (c) { c.hidden = shown.indexOf(c) === -1; grid.appendChild(c); });
+    grid.hidden = hits.length === 0;
+    empty.hidden = hits.length !== 0;
+    if (!glide || grid.hidden) return;
+    before.forEach(function (r, c) {
+      if (!c.hidden) return;
+      var ghost = c.cloneNode(true);
+      ghost.className += " cx-gone"; ghost.hidden = false; ghost.setAttribute("aria-hidden", "true"); ghost.inert = true;
+      ["data-case-item", "id"].forEach(function (a) { ghost.removeAttribute(a); });
+      ghost.style.cssText = "left:" + (r.left - box.left) + "px;top:" + (r.top - box.top) + "px;width:" + r.width + "px;height:" + r.height + "px";
+      grid.appendChild(ghost);
+      play(ghost, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "ease-out", fill: "forwards" }).onfinish = function () { ghost.remove(); };
+    });
+    shown.forEach(function (c) {
+      var r = c.getBoundingClientRect(), was = before.get(c);
+      if (!near(r)) return;
+      if (was) {
+        if (was.left !== r.left || was.top !== r.top) play(c, [{ transform: "translate(" + (was.left - r.left) + "px," + (was.top - r.top) + "px)" }, { transform: "none" }], { duration: 520, easing: "cubic-bezier(.2,.7,.2,1)" });
+      } else play(c, [{ opacity: 0 }, { opacity: 1 }], { duration: 380, delay: 140, easing: "ease-out", fill: "backwards" });
+    });
+  }
+  function update(options) {
+    var o = options || {}, v = values(), q = query();
+    hits = cards.filter(function (c) { return matches(c, v, q); });
+    page = Math.min(page, Math.max(1, Math.ceil(hits.length / size)));
+    lay(o.glide);
+    words(v, q);
+    if (!o.quiet) syncUrl(v, q);
+  }
+  function changed() { page = 1; update({ glide: true }); }
+
+  // ---- restore from the address
   var p = new URLSearchParams(location.search);
-  KEYS.forEach(function (k) {
-    var vs = p.getAll(k); if (!vs.length) return;
-    fields.forEach(function (f) { if (f.getAttribute("data-case-filter") === k) f.checked = !f.hasAttribute("data-case-filter-all") && vs.indexOf(f.value) !== -1; });
+  NAMES.forEach(function (k) { choose(k, p.getAll(k)); });
+  if (!p.getAll("locale").length) { autoLocale = true; choose("locale", [own()]); }
+  search.value = p.get("q") || "";
+  if (all("option", sort).some(function (o) { return o.value === p.get("sort"); })) sort.value = p.get("sort");
+  function look(to) {
+    results.setAttribute("data-view", to);
+    views.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-case-view") === to)); });
+  }
+  look(p.get("view") === "compact" ? "compact" : "cards");
+  page = Math.max(1, Math.floor(Number(p.get("page"))) || 1);
+
+  // ---- a word opens its options under itself (from the foot of the screen on a phone)
+  var opened = null;
+  function shut(back) {
+    if (!opened) return;
+    var was = opened; opened = null;
+    was.panel.hidden = true; form.removeAttribute("data-open");
+    was.word.setAttribute("aria-expanded", "false");
+    if (back) was.word.focus({ preventScroll: true });
+  }
+  function place() {
+    if (!opened) return;
+    var home = form.getBoundingClientRect(), w = opened.word.getClientRects(), r = w[w.length - 1], wide = opened.panel.offsetWidth;
+    opened.panel.style.left = Math.max(0, Math.min(r.left - home.left - 20, home.width - wide)) + "px";
+    opened.panel.style.top = r.bottom - home.top + 12 + "px";
+  }
+  function open(word) {
+    var key = word.getAttribute("data-case-word"), same = opened && opened.word === word;
+    shut(same);
+    if (same) return;
+    opened = { word: word, panel: document.getElementById("case-words-" + key) };
+    opened.panel.hidden = false; form.setAttribute("data-open", key);
+    word.setAttribute("aria-expanded", "true");
+    place();
+    var first = opened.panel.querySelector("input:checked") || opened.panel.querySelector("input");
+    first.focus({ preventScroll: true });
+  }
+  all("[data-case-word]", form).forEach(function (b) { 
+    b.addEventListener("click", function () { open(b); });
+    b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(b); } });
   });
-  KEYS.forEach(function (k) {
-    var group = fields.filter(function (f) { return f.getAttribute("data-case-filter") === k; });
-    var any = group.some(function (f) { return !f.hasAttribute("data-case-filter-all") && f.checked; });
-    group.forEach(function (f) { if (f.hasAttribute("data-case-filter-all")) f.checked = !any; });
+  all("[data-case-words-done]", form).forEach(function (b) { b.addEventListener("click", function () { shut(true); }); });
+  form.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && opened) { e.preventDefault(); shut(true); }
+    if (e.key === "Enter" && e.target.matches("input[data-case-filter]")) { e.preventDefault(); e.target.click(); shut(true); }
+    // in a list of options the up and down keys walk the list
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && e.target.matches("input[data-case-filter]")) {
+      var list = all("input:enabled", opened.panel), i = list.indexOf(e.target) + (e.key === "ArrowDown" ? 1 : -1);
+      e.preventDefault(); if (list[i]) list[i].focus();
+    }
   });
-  if (!p.getAll("locale").length) { autoLocale = true; setLocale(own()); }
-  if (search) search.value = p.get("q") || "";
-  if (sort && p.get("sort") && Array.prototype.some.call(sort.options, function (o) { return o.value === p.get("sort"); })) sort.value = p.get("sort");
-  if (p.get("view") === "compact") { views.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-case-view") === "compact")); }); if (results) results.setAttribute("data-view", "compact"); }
-  page = Math.max(1, Number(p.get("page")) || 1);
+  document.addEventListener("pointerdown", function (e) {
+    if (opened && !opened.panel.contains(e.target) && !(e.target.closest && e.target.closest("[data-case-word]"))) shut(false);
+  });
+  document.addEventListener("focusin", function (e) {
+    if (opened && !opened.panel.contains(e.target) && e.target !== opened.word) shut(false);
+  });
+  window.addEventListener("resize", place);
 
   fields.forEach(function (f) {
     f.addEventListener("change", function () {
-      var all = f.hasAttribute("data-case-filter-all");
-      if (f.getAttribute("data-case-filter") === "locale") autoLocale = false;
-      if (all && f.checked) clear(f.getAttribute("data-case-filter"));
-      if (!all && f.checked) groupOf(f, true).forEach(function (x) { x.checked = false; });
-      if (!all && !f.checked && !groupOf(f, false).some(function (x) { return x.checked; })) groupOf(f, true).forEach(function (x) { x.checked = true; });
-      if (all && !f.checked && !groupOf(f, false).some(function (x) { return x.checked; })) f.checked = true;
-      page = 1; update();
+      var key = f.getAttribute("data-case-filter");
+      if (key === "locale") autoLocale = false;
+      choose(key, f.hasAttribute("data-case-filter-all") ? [] : group(key, false).filter(function (x) { return x.checked; }).map(function (x) { return x.value; }));
+      changed(); place();
     });
   });
-  Array.prototype.forEach.call(form.querySelectorAll("[data-case-filter-clear]"), function (b) {
-    b.addEventListener("click", function () { clear(b.getAttribute("data-case-filter-clear")); page = 1; update(); });
-  });
-  if (search) search.addEventListener("input", function () { page = 1; update(); });
-  if (sort) sort.addEventListener("change", function () { order(); page = 1; update(); });
+  search.addEventListener("input", changed);
+  sort.addEventListener("change", function () { order(); changed(); });
   form.addEventListener("submit", function (e) { e.preventDefault(); });
-  if (scopeSwitch) scopeSwitch.addEventListener("click", function () {
-    autoLocale = false; setLocale(values().locale.length === 1 ? null : own()); page = 1; update();
-  });
+  scopeSwitch.addEventListener("click", function () { autoLocale = false; choose("locale", values().locale.length === 1 ? [] : [own()]); changed(); });
+  // "Start over" goes back to how the library opens: the reader's own language, nothing else chosen
   form.addEventListener("reset", function () {
-    autoLocale = false;
-    setTimeout(function () { if (search) search.value = ""; if (sort) sort.value = "case-id-asc"; page = 1; order(); update(); }, 0);
+    setTimeout(function () {
+      NAMES.forEach(function (k) { choose(k, []); });
+      autoLocale = true; choose("locale", [own()]); search.value = ""; sort.value = "case-id-asc"; order(); changed();
+      all("[data-case-word]", form).filter(function (b) { return b.offsetParent; })[0].focus({ preventScroll: true });
+    }, 0);
   });
-  views.forEach(function (b) {
+  views.forEach(function (b) { b.addEventListener("click", function () { look(b.getAttribute("data-case-view")); update(); }); });
+
+  // ---- the list grows when its end comes into view; the button does the same by hand
+  function grow(byHand) {
+    var from = shown.length;
+    if (from >= hits.length) return;
+    page += 1; update({ glide: true });
+    if (byHand) shown[from].querySelector("a").focus({ preventScroll: true });
+  }
+  next.addEventListener("click", function (e) { grow(e.detail === 0); });
+  if (window.IntersectionObserver) {
+    var scrolled = false;
+    window.addEventListener("scroll", function () { scrolled = true; }, { passive: true, once: true });
+    new IntersectionObserver(function (entries) {
+      if (scrolled && entries[0].isIntersecting && document.activeElement !== next) grow(false);
+    }, { rootMargin: "0px 0px 120px" }).observe(more);
+  }
+
+  // ---- "Draw one at random": a card comes up out of the drawer in the picture
+  var drawn = document.querySelector("[data-case-drawn]"), before = null;
+  all("[data-case-draw]").forEach(function (b) {
     b.addEventListener("click", function () {
-      views.forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-      if (results) results.setAttribute("data-view", b.getAttribute("data-case-view") === "compact" ? "compact" : "cards");
-      update();
+      var from = (hits.length ? hits : cards).filter(function (c) { return c !== before; });
+      if (!from.length) from = hits;
+      before = from[Math.floor(Math.random() * from.length)];
+      var card = before.querySelector("a").cloneNode(true);
+      drawn.textContent = ""; drawn.appendChild(card);
+      if (!calm() && card.animate) card.animate([{ transform: "translateY(104%)" }, { transform: "translateY(-3%)", offset: 0.75 }, { transform: "none" }], { duration: 760, easing: "cubic-bezier(.2,.7,.2,1)" });
+      var r = drawn.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) drawn.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" });
     });
   });
-  if (toggle && panel) toggle.addEventListener("click", function () {
-    var open = panel.getAttribute("data-open") === "true";
-    panel.setAttribute("data-open", String(!open)); toggle.setAttribute("aria-expanded", String(!open));
-  });
+
   document.addEventListener("langchange", function () {
-    if (autoLocale) { setLocale(own()); page = 1; update(); } else { words(); pages(last.total); }
+    shut(false);
+    if (autoLocale) { choose("locale", [own()]); page = 1; }
+    drawn.textContent = "";
+    update();
   });
 
   order();
-  update(true);
+  update({ quiet: true });
 })();

@@ -538,6 +538,10 @@ export interface SearchRecord {
   /** Headings: the text, or [text, id] when the heading can be linked to. */
   readonly h: readonly (string | readonly [string, string])[];
   readonly x: string;
+  /** How the page opens: its first full sentence of running text (a case opens with the learner's words). */
+  readonly o?: string;
+  /** The page's own picture, when it has one (an essay's cover), from the site root. */
+  readonly i?: string;
 }
 export const SEARCH_FILE = (language: "en" | "zh"): string => `search-${language}.json`;
 /** Running text kept per page: enough for every essay's argument, small enough to load in one go. */
@@ -574,7 +578,7 @@ function dropNonText(html: string): string {
   let previous: string;
   do {
     previous = text;
-    text = text.replace(/<(script|style|svg|template|noscript|form)\b[\s\S]*?<\/\1\s*>/giu, " ");
+    text = text.replace(/<(script|style|svg|template|noscript|form|button)\b[\s\S]*?<\/\1\s*>/giu, " ");
   } while (text !== previous);
   return text;
 }
@@ -593,6 +597,25 @@ function plainText(html: string): string {
     .replace(/\uE000+/gu, " ")
     .trim();
 }
+/** Small lines above and beside the text (section, date, version, figure captions, the share row, a case's list of capabilities) are not its running text. */
+const APART = /<(p|figcaption|nav|ul)\b[^>]*\bclass="[^"]*(?:cf-caps|kicker|essay-meta|essay-nav|cf-top|ax-where|ax-dates|ax-kick|ax-cap|dc-status|visually-hidden|sr-only)[^"]*"[^>]*>[\s\S]*?<\/\1>/giu;
+/** The lines a page is built to open with, before its first ordinary paragraph. */
+const OPENING_CLASS = /\b(?:essay-dek|ax-finding|ax-stand|ct-ask|ch-first)\b/u;
+/** How a page opens: its standfirst, else its first whole-sentence paragraph; undefined for the cover and the docs index. */
+function openingOf(main: string, route: string): string | undefined {
+  const quote = /<blockquote class="cf-q[^"]*"[^>]*>([\s\S]*?)<\/blockquote>/u.exec(main)?.[1];
+  if (quote !== undefined) return plainText(quote);
+  if (route === "" || /^docs\//u.test(route)) return undefined;
+  const paragraphs = [...main.matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/giu)].map((match) => ({ opens: OPENING_CLASS.test(match[1] ?? ""), text: plainText(match[2] ?? "") }));
+  // an essay's standfirst is already its summary: it opens with the first paragraph of its text
+  const essay = /^blog\/[^/]+\/$/u.test(route);
+  const running = ({ opens, text }: { opens: boolean; text: string }): boolean => !opens && /[.!?。！？”]$/u.test(text) && text.length >= (/\p{Script=Han}/u.test(text) ? 24 : 60);
+  const text = ((essay ? undefined : paragraphs.find((paragraph) => paragraph.opens)) ?? paragraphs.find(running))?.text;
+  if (text === undefined || text.length <= 260) return text;
+  const cut = text.slice(0, 260);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("。"), cut.lastIndexOf("？"));
+  return end > 60 ? cut.slice(0, end + 1) : `${cut.trimEnd()}…`;
+}
 /** The search entry for a published page, or undefined for a page search engines are told to skip. */
 export function searchRecord(html: string, output: string): SearchRecord | undefined {
   if (/<meta name="robots" content="[^"]*noindex/u.test(html)) return undefined;
@@ -602,7 +625,13 @@ export function searchRecord(html: string, output: string): SearchRecord | undef
   const caseRoute = /^data\/cases\/([^/]+)\/$/u.exec(route);
   if (caseRoute !== null && /-zh-cn$/iu.test(caseRoute[1] ?? "") !== zh) return undefined;
   const section = SEARCH_SECTIONS.find(([pattern]) => pattern.test(route));
-  const main = dropNonText(/<main\b[^>]*>([\s\S]*?)<\/main>/u.exec(html)?.[1] ?? "");
+  const whole = /<main\b[^>]*>([\s\S]*?)<\/main>/u.exec(html)?.[1] ?? "";
+  const main = dropNonText(whole).replace(APART, " ");
+  // a case is also found by the capabilities it tests; they go last, so that no excerpt starts with a list
+  const caps = /<ul class="cf-caps"[^>]*>([\s\S]*?)<\/ul>/u.exec(whole)?.[1];
+  const capabilities = caps === undefined ? "" : ` ${plainText(caps.replace(/<\/li>/gu, " · </li>")).replace(/λ\d\s*/gu, "").replace(/[\s·]+$/u, "")}`;
+  const opening = openingOf(main, route);
+  const cover = /^blog\/[^/]+\/$/u.test(route) ? /assets\/journal\/([\w-]+?)(?:-440)?\.webp/u.exec(whole)?.[1] : undefined;
   const title = plainText(/<title>([\s\S]*?)<\/title>/u.exec(html)?.[1] ?? "").replace(/\s+—\s+Teachometry$/u, "");
   return {
     u: cleanPage(output),
@@ -618,7 +647,9 @@ export function searchRecord(html: string, output: string): SearchRecord | undef
       })
       .filter((heading) => (typeof heading === "string" ? heading : heading[0]).length > 0)
       .slice(0, 30),
-    x: plainText(main).slice(0, SEARCH_TEXT_MAX),
+    x: `${plainText(main).slice(0, SEARCH_TEXT_MAX)}${capabilities}`,
+    ...(opening === undefined ? {} : { o: opening }),
+    ...(cover === undefined ? {} : { i: `assets/journal/${cover}-440.webp` }),
   };
 }
 
@@ -714,7 +745,7 @@ export function chinesePhrases(text: string): string[] {
 }
 /** Titles, and the lines set in display type like titles (the same list as in spectrum.css). */
 const ZH_DISPLAY = /<(h[1-4]|p|b|blockquote|span|li|dt|strong)\b([^>]*)>/giu;
-const ZH_DISPLAY_CLASS = /\sclass="(?:[^"]*\s)?(?:cf-q|ax-finding|jx-say|jx-title|jx-ex|essay-dek|ab-quote|pull|ax-pull|ch-first|pp-line|wk-price|d-turn|m-deck|qd-q|ls-name|mr-said|t|zh-keep)(?=[\s"])/u;
+const ZH_DISPLAY_CLASS = /\sclass="(?:[^"]*\s)?(?:cf-q|cx-msg|ax-finding|jx-say|jx-title|jx-ex|essay-dek|ab-quote|pull|ax-pull|ch-first|pp-line|wk-price|d-turn|m-deck|qd-q|ls-name|mr-said|t|zh-keep)(?=[\s"])/u;
 /** Where the element that opens just before `from` ends: elements of its own kind inside it are passed over. */
 function closeOf(html: string, tag: string, from: number): number {
   const token = new RegExp(`<(/?)${tag}\\b[^>]*>`, "giu");

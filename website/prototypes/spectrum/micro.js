@@ -1,50 +1,127 @@
-/* global HTMLButtonElement, HTMLFieldSetElement, HTMLFormElement, HTMLInputElement, HTMLElement, document */
-// Micro-Review: one choice, then the analysis. A port of the live site's micro-review.js. The answer
-// never leaves the page: the form is never submitted, nothing goes into the URL, storage or network.
-// One change for the two-language page: the status line carries both languages, so the reader
-// hears the one they are reading.
+/* global document, window, matchMedia, requestAnimationFrame, HTMLElement */
+// Micro-Review: judge a reply, then read the case for every choice while the marks a teacher would
+// leave are drawn on the reply itself. The answer never leaves the page: the forms are never
+// submitted and nothing goes into the address, storage or the network.
+(function () {
+  "use strict";
+  var talks = Array.prototype.slice.call(document.querySelectorAll("[data-review]"));
+  if (!talks.length) return;
+  var root = document.documentElement, NS = "http://www.w3.org/2000/svg", KEYS = ["suitable", "problem", "unsure"];
+  var calm = function () { return root.getAttribute("data-motion") === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches; };
+  var all = function (sel, el) { return Array.prototype.slice.call(el.querySelectorAll(sel)); };
+  var current = function () { return talks.filter(function (t) { return !t.hidden; })[0]; };
+  var formOf = function (t) { return t.querySelector("[data-review-form]"); };
 
-(() => {
-  const form = document.querySelector("[data-micro-review-form]");
-  const result = document.querySelector("[data-micro-review-result]");
-  const status = document.querySelector("[data-micro-review-status]");
-  const unavailable = document.querySelector("[data-micro-review-unavailable]");
-  const message = document.querySelector("[data-micro-review-complete-message]");
-  const heading = result?.querySelector("h2");
-  const fieldset = form?.querySelector("fieldset");
-  const submit = form?.querySelector('button[type="submit"]');
-  if (
-    !(form instanceof HTMLFormElement) ||
-    !(result instanceof HTMLElement) ||
-    !(status instanceof HTMLElement) ||
-    !(message instanceof HTMLElement) ||
-    !(heading instanceof HTMLElement) ||
-    !(fieldset instanceof HTMLFieldSetElement) ||
-    !(submit instanceof HTMLButtonElement)
-  ) return;
+  // ---- the pencil: a stroke is a filled shape that swells and thins, drawn along its own middle line
+  function random(seed) { var s = seed; return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
+  function stroke(points, width, rnd) {
+    var left = [], right = [], n = points.length;
+    points.forEach(function (p, i) {
+      var a = points[Math.max(0, i - 1)], b = points[Math.min(n - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      var t = i / (n - 1), w = width * (0.35 + 0.65 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.92)), 0.6)) * (0.8 + rnd() * 0.4) / 2;
+      left.push([p[0] - (b[1] - a[1]) / d * w, p[1] + (b[0] - a[0]) / d * w]);
+      right.unshift([p[0] + (b[1] - a[1]) / d * w, p[1] - (b[0] - a[0]) / d * w]);
+    });
+    return "M" + left.concat(right).map(function (q) { return q[0].toFixed(1) + " " + q[1].toFixed(1); }).join("L") + "Z";
+  }
+  function along(kind, r, rnd) {
+    var pts = [], i, n, x, y;
+    if (kind === "ring") {
+      // once around and a little further, never quite closing where it began
+      n = 64; var cx = r.x + r.w / 2, cy = r.y + r.h / 2, rx = r.w / 2 + 9, ry = r.h / 2 + 4;
+      for (i = 0; i <= n; i += 1) { var a = -2.5 + (Math.PI * 2 + 0.5) * i / n, out = 1 + 0.05 * i / n; pts.push([cx + Math.cos(a) * rx * out, cy + Math.sin(a) * ry * out + Math.sin(a * 3) * 0.7]); }
+      return pts;
+    }
+    y = r.y + r.h + (kind === "wave" ? 2 : 1); n = Math.max(12, Math.round(r.w / (kind === "wave" ? 3 : 9)));
+    var tilt = (rnd() - 0.5) * 3, bow = (rnd() - 0.5) * 3;
+    for (i = 0; i <= n; i += 1) {
+      var t = i / n; x = r.x - 2 + (r.w + 4) * t;
+      pts.push([x, y + tilt * (t - 0.5) + bow * Math.sin(Math.PI * t) + (kind === "wave" ? Math.sin(x / 3.4) * 2.1 : (rnd() - 0.5) * 0.5)]);
+    }
+    return pts;
+  }
+  function el(name, attrs) { var e = document.createElementNS(NS, name); Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); }); return e; }
+  function draw(talk, fresh) {
+    var paper = talk.querySelector(".mr-paper"), notes = talk.querySelector("[data-notes]"), old = paper.querySelector(".mr-pencil");
+    if (old) old.remove();
+    var box = paper.getBoundingClientRect(), svg = el("svg", { class: "mr-pencil", "aria-hidden": "true", width: box.width, height: box.height });
+    var wait = 0, floor = 0, side = window.getComputedStyle(notes).position === "absolute";
+    all("[data-note]", notes).forEach(function (note, k) {
+      var kind = note.getAttribute("data-kind"), rnd = random(97 + k * 31);
+      var mark = all('[data-mark="' + note.getAttribute("data-note") + '"]', paper).filter(function (m) { return m.getClientRects().length; })[0];
+      if (!mark) return;
+      var rects = Array.prototype.map.call(mark.getClientRects(), function (r) { return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height }; }).filter(function (r) { return r.w > 6; });
+      if (kind === "ring" && rects.length > 1) kind = "line";   // a ring cannot go around words on two lines
+      rects.forEach(function (r) {
+        var pts = along(kind, r, rnd), id = "mr-ink-" + talk.getAttribute("data-review") + "-" + k + "-" + Math.round(r.y);
+        var line = "M" + pts.map(function (q) { return q[0].toFixed(1) + " " + q[1].toFixed(1); }).join("L");
+        var mask = el("mask", { id: id, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: box.width, height: box.height });
+        var hand = el("path", { d: line, pathLength: 1, class: "mr-hand" }), time = kind === "ring" ? 620 : Math.min(620, 180 + r.w * 0.9);
+        hand.style.animationDuration = time + "ms"; hand.style.animationDelay = wait + "ms";
+        if (!fresh || calm()) { hand.style.animation = "none"; hand.style.strokeDashoffset = 0; }
+        mask.appendChild(hand); svg.appendChild(mask);
+        svg.appendChild(el("path", { d: stroke(pts, kind === "ring" ? 2.6 : 3, rnd), mask: "url(#" + id + ")", class: "mr-ink" }));
+        wait += time + 60;
+      });
+      // the note stands in the margin beside its mark; two close marks push the second one down
+      if (side) { floor = Math.max(floor, rects[0].y - 2); note.style.top = floor + "px"; floor += note.offsetHeight + 10; } else note.style.top = "";
+      note.style.animationDelay = fresh && !calm() ? wait - 160 + "ms" : "0ms";
+    });
+    paper.appendChild(svg);
+  }
 
-  let completed = false;
-  form.addEventListener("submit", (event) => {
-    // keep the answer out of the URL, the network and any formal review storage
-    event.preventDefault();
-    if (completed) return;
-    const selected = form.querySelector('input[name="judgment"]:checked');
-    if (
-      !(selected instanceof HTMLInputElement) ||
-      !["suitable", "problem", "unsure"].includes(selected.value) ||
-      !form.reportValidity()
-    ) return;
+  // ---- a judgment
+  function show(talk) {
+    var form = formOf(talk), picked = form.querySelector("input:checked");
+    all(".mr-opt", form).forEach(function (o) {
+      var on = o.querySelector("input") === picked;
+      o.toggleAttribute("data-on", on);
+      o.querySelector("[data-why]").hidden = !on;
+    });
+  }
+  function judge(talk) {
+    var form = formOf(talk), picked = form.querySelector("input:checked");
+    if (talk.hasAttribute("data-judged") || !picked) return;
+    talk.setAttribute("data-judged", "");
+    picked.closest(".mr-opt").setAttribute("data-mine", "");
+    form.querySelector('input[value="' + talk.getAttribute("data-ours") + '"]').closest(".mr-opt").setAttribute("data-ours", "");
+    form.querySelector(".mr-go").hidden = true;
+    form.querySelector("[data-review-status]").innerHTML = document.querySelector("[data-review-done-message]").innerHTML;
+    talk.querySelector("[data-notes]").hidden = false;
+    talk.querySelector("[data-review-after]").hidden = false;
+    show(talk);
+    picked.focus({ preventScroll: true });
+    requestAnimationFrame(function () { draw(talk, true); });
+  }
+  talks.forEach(function (talk, i) {
+    var form = formOf(talk);
+    form.addEventListener("submit", function (e) { e.preventDefault(); judge(talk); });
+    form.addEventListener("change", function () { if (talk.hasAttribute("data-judged")) show(talk); });
+    form.hidden = false;
+    var next = talk.querySelector("[data-review-next]");
+    if (next) next.addEventListener("click", function () {
+      talk.hidden = true; talks[i + 1].hidden = false;
+      window.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" });
+      talks[i + 1].querySelector("h2").focus({ preventScroll: true });
+    });
+  });
+  var notice = document.querySelector("[data-review-unavailable]");
+  if (notice) notice.hidden = true;
 
-    completed = true;
-    form.dataset.chosen = selected.value;
-    fieldset.disabled = true;
-    submit.hidden = true;
-    status.innerHTML = message.innerHTML;
-    result.hidden = false;
-    heading.focus();
+  // A, B and C choose while the reader is at the exercise (nothing else holds the focus)
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    var talk = current(), at = document.activeElement, i = "abc".indexOf(e.key.toLowerCase());
+    if (e.key.length !== 1 || i === -1 || !(at instanceof HTMLElement) || !(at === document.body || talk.contains(at))) return;
+    if (window.scrollY > talk.offsetTop + talk.offsetHeight) return;
+    var input = formOf(talk).querySelector('input[value="' + KEYS[i] + '"]');
+    e.preventDefault(); input.checked = true; input.focus({ preventScroll: true });
+    if (talk.hasAttribute("data-judged")) show(talk);
   });
 
-  // open the form only once the handler is bound; without script the static notice stays
-  form.hidden = false;
-  if (unavailable instanceof HTMLElement) unavailable.hidden = true;
+  function again() { var t = current(); if (t.hasAttribute("data-judged")) draw(t, false); }
+  var width = 0;
+  if (window.ResizeObserver) new window.ResizeObserver(function (list) { var w = Math.round(list[0].contentRect.width); if (width && w !== width) again(); width = w; }).observe(document.getElementById("main"));
+  document.addEventListener("langchange", function () { requestAnimationFrame(again); });
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", again);
 })();

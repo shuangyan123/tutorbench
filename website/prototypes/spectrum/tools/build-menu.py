@@ -27,6 +27,9 @@ PICS = {
     "community": ("community/glasses.webp", .5, .5, 1.0),
     "work": ("work/measure.webp", .5, .5, 1.0),
     "contact": ("about/letterbox.webp", .5, .3, 1.0),
+    # beside the home page's contents (home.js), where the menu has no picture of its own
+    "tabs": ("tabs-tall.webp", .5, .62, 1.0),
+    "bench": ("bench-wide.webp", .8, .5, 1.0),
 }
 
 

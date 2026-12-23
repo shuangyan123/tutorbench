@@ -25,6 +25,8 @@
 //   - Chinese titles break between words, not inside one, at eight widths from 360 to 1920 px;
 //   - without scripts the cover still shows its title, buttons and picture, the run page shows all
 //     five ways to run, and no control that only a script could answer is left standing;
+//   - choosing a word in the case library's sentence filters the list and the address, a Micro-Review
+//     judgment opens its own reason only, and a mistyped address is offered the page it meant;
 //   - printed pages drop the screen's controls (bar, copy, "#", search, the Archive's side column).
 // Scenarios cover 320/390/1024/1100/1440 px, English and /zh-cn/, and 200% text (every element's
 // computed font size doubled).
@@ -548,7 +550,7 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
         await page.goto(origin + language + path);
         await new Promise((done) => setTimeout(done, 2200));   // the cover's opening animation; a page without scripts has no timers of its own
         const shown = await page.call(shownProbe, wanted);
-        const idle = await page.call(shownProbe, ["[data-search-open]", "[data-menu-toggle]", "[data-lang-toggle]", "[data-copy]", "[data-copy-run]", "[data-copy-code]", "input[data-doc-search]", "[data-case-filter-toggle]", "#case-filters", ".hero-hint"]);
+        const idle = await page.call(shownProbe, ["[data-search-open]", "[data-menu-toggle]", "[data-lang-toggle]", "[data-copy]", "[data-copy-run]", "[data-copy-code]", "input[data-doc-search]", "[data-case-filter-toggle]", "#case-filters", ".hero-hint", ".ask", ".cx-controls", "[data-case-draw]", ".shelf-nav", ".atlas-read"]);
         checks += 1;
         wanted.filter((selector) => !shown.includes(selector)).forEach((selector) => failures.push(`without scripts ${language}${path}: ${selector} does not show`));
         idle.forEach((selector) => failures.push(`without scripts ${language}${path}: ${selector} shows, and does nothing`));
@@ -583,6 +585,41 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       checks += 1;
       if (!kept) failures.push(`address ${url}: the ${label} did not open as asked`);
       if (!address) failures.push(`address ${url}: the filters fell out of the address`);
+    }
+    // What a reader says, the page does: a word of the case library's sentence filters the list, a judgment in the
+    // Micro-Review opens its own reason, and a missing page guesses the address that was meant.
+    await page.viewport(1440, 900);
+    const press = async (selector) => {
+      const point = await page.call(locate, selector, 0);
+      if (!point) return false;
+      await page.click(point.x, point.y);
+      await page.settled();
+      return true;
+    };
+    for (const home of ["", "/zh-cn"]) {
+      await visit(`${origin}${home}/data/cases/`, 1);
+      await page.call(caseScope);   // brings the list into view and waits until it stays put
+      const chosen = await press('[data-case-word="subject"]') && await press('#case-words-subject label:has(input[value="mathematics"])');
+      const listed = await page.evaluate(`[...document.querySelectorAll("[data-case-item]")].filter((card) => !card.hidden).map((card) => card.dataset.caseSubject)`);
+      const address = await page.evaluate("new URLSearchParams(location.search).get('subject')");
+      checks += 1;
+      if (!chosen || listed.length === 0 || listed.some((subject) => subject !== "mathematics") || address !== "mathematics") failures.push(`case sentence ${home}/data/cases/: choosing mathematics lists ${[...new Set(listed)].join(", ") || "nothing"} (address: ${address})`);
+      await visit(`${origin}${home}/micro-review/`, 1);
+      const judged = await press('.mr-opt:has(input[value="problem"]) label') && await press("[data-review-form] [type=submit]");
+      const reasons = await page.evaluate(`[...document.querySelectorAll("[data-why]")].filter((reason) => reason.getClientRects().length > 0).map((reason) => reason.dataset.why)`);
+      checks += 1;
+      if (!judged || reasons.length !== 1 || reasons[0] !== "problem") failures.push(`micro-review ${home}: judging "problem" shows the reasons ${reasons.join(", ") || "(none)"}`);
+      // the host answers a missing address with the 404 page; this server has no such rule, so the page is written there by hand
+      await visit(`${origin}${home}/404.html`, 1);
+      await page.evaluate(`fetch(location.pathname).then((r) => r.text()).then((html) => new Promise((done) => {
+        history.replaceState(null, "", "${home}/metodology/");
+        addEventListener("load", () => setTimeout(done, 400), { once: true });
+        document.open(); document.write(html); document.close();
+        setTimeout(done, 2500);
+      }))`);
+      const guesses = await page.evaluate(`[...document.querySelectorAll("[data-nf-read] a")].map((link) => new URL(link.href).pathname)`);
+      checks += 1;
+      if (!guesses.some((path) => path.endsWith("/methodology/"))) failures.push(`missing page ${home}/metodology/: guesses ${guesses.join(", ") || "nothing"}, not /methodology/`);
     }
     // Print: the controls are for the screen only.
     await page.send("Emulation.setEmulatedMedia", { media: "print" });

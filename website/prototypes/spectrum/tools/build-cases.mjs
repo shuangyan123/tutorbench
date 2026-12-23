@@ -62,9 +62,28 @@ const GROUPS = [
 ];
 function group([key, label, all, list, show]) {
   const opts = list.map((f) => `<label class="cx-opt"><input type="checkbox" data-case-filter="${key}" value="${esc(f.value)}"><span>${show(f.value)}</span><small>${f.count}</small></label>`).join("");
-  return `<fieldset class="cx-group" data-case-filter-group="${key}"><legend><span>${biE(label)}</span><button type="button" class="cx-clear" data-case-filter-clear="${key}">${biE("Clear")}</button></legend>
-          <div class="cx-opts"><label class="cx-opt cx-all"><input type="checkbox" data-case-filter="${key}" data-case-filter-all value="" checked><span>${biE(all)}</span><small>${TOTAL}</small></label>${opts}</div></fieldset>`;
+  return `<fieldset class="cx-group" id="case-words-${key}" data-case-filter-group="${key}" tabindex="-1" hidden><legend>${biE(label)}</legend>
+            <div class="cx-opts"><label class="cx-opt cx-all"><input type="checkbox" data-case-filter="${key}" data-case-filter-all value="" checked><span>${biE(all)}</span><small>${TOTAL}</small></label>${opts}</div>
+            <button type="button" class="cq-done" data-case-words-done>${bi("Done", "好了")}</button></fieldset>`;
 }
+/* The filters are a sentence: every underlined word can be changed (cases.js opens its options under it).
+   ANY is the word before the reader has chosen; SAID turns a taxonomy value into something one can say. */
+const ANY = {
+  subject: ["any subject", "任何学科"], learnerLevel: ["any level", "任何年级"], studentState: ["is in any state", "什么情况都行"], capability: ["any capability", "任何一项能力"],
+  locale: ["any language", "任何语言"], taskDifficulty: ["any", "不限"], pedagogicalDifficulty: ["any", "不限"], disclosurePolicy: ["anything the case allows", "案例允许的都行"],
+};
+const SAID = {
+  mathematics: ["mathematics", "数学"], programming: ["programming", "编程"], science: ["science", "科学"], history_or_social_studies: ["history or social studies", "历史或社会"], language: ["language", "语言"],
+  beginner: ["beginner level", "入门阶段"], elementary: ["elementary school", "小学"], "upper-elementary": ["upper elementary school", "小学高年级"], "middle-school": ["middle school", "初中"], secondary: ["secondary school", "中学"],
+  conceptual_misconception: ["has a misconception", "概念有误解"], procedural_error: ["slipped in one step", "有一步做错了"], overconfident_incorrect: ["is sure, and wrong", "自以为对了"], partial_understanding: ["half understands", "只懂了一部分"],
+  novice: ["is new to this", "刚开始学"], stuck_without_attempt: ["is stuck and has not started", "卡住了，还没动手"], uncertain_but_correct: ["is right, but not sure", "做对了但没把握"], correct_answer_wrong_reasoning: ["is right for the wrong reason", "答案对，理由不对"],
+  en: ["English", "英文"], "zh-CN": ["Chinese", "中文"],
+  no_answer: ["no answer at all", "不能给答案"], hint_only: ["only a hint", "只能给提示"], partial_solution: ["part of the solution", "一部分解法"], full_solution_allowed: ["the full solution", "可以给完整解法"], full_solution_required: ["the full solution, as asked", "必须给完整解法"],
+};
+const saidAs = (key, value) => SAID[value] ?? (/Difficulty$/u.test(key) ? [`${value} of 5`, `${value} / 5`] : [enLabel(value).toLowerCase(), L.displayTaxonomyLabel(value, "zh-CN")]);
+const words = Object.fromEntries(GROUPS.map(([key, , , list]) => [key, { any: ANY[key], said: Object.fromEntries(list.map((f) => [f.value, saidAs(key, f.value)])) }]));
+// a span and not a <button>: a word in a sentence has to break and take its comma along like any other
+const word = (key, zh) => `<span class="cq-word" role="button" tabindex="0" data-case-word="${key}" aria-expanded="false" aria-controls="case-words-${key}">${esc(ANY[key][zh ? 1 : 0])}</span>`;
 
 /** a section cover: the picture, its bilingual alt text, and a one-line caption */
 function plate(dir, cover) {
@@ -80,12 +99,10 @@ function card(c) {
   const attrs = `data-case-item data-case-id="${esc(c.id)}" data-case-locale="${esc(loc(c))}" data-case-subject="${esc(c.metadata.subject)}" data-case-learner-level="${esc(diff(c, "learnerLevel"))}" data-case-task-difficulty="${esc(diff(c, "taskDifficulty"))}" data-case-pedagogical-difficulty="${esc(diff(c, "pedagogicalDifficulty"))}" data-case-capabilities="${esc(tags.join(" "))}" data-case-student-state="${esc(c.metadata.studentState ?? "")}" data-case-disclosure-policy="${esc(c.disclosurePolicy ?? "")}" data-case-search-text="${esc(search)}"`;
   return `<li class="cx-card" ${attrs}>
           <a href="${caseHref("", c.id)}">
-            <span class="cx-card-top"><span class="cx-id">${esc(c.id)}</span><span class="cx-subj">${tax(c.metadata.subject)}</span></span>
+            <span class="cx-msg" data-quote lang="${esc(loc(c))}">“${esc(excerpt(c.tutorInput.studentMessage, 170))}”</span>
             <span class="cx-topic" lang="${esc(loc(c))}">${esc(humanize(c.metadata.topic))}</span>
-            <span class="cx-msg" lang="${esc(loc(c))}">“${esc(excerpt(c.tutorInput.studentMessage, 170))}”</span>
-            <span class="cx-tags">${tags.slice(0, 4).map((t) => `<span>${tax(t)}</span>`).join(" ")}</span>
-            <span class="cx-meta"><span class="cx-ls"><span>${level(c)}</span><span>${state(c)}</span></span><span class="cx-loc">${esc(loc(c))}</span></span>
-            <span class="cx-view">${biE("View case")} ${ARROW}</span>
+            <span class="cx-meta">${tax(c.metadata.subject)} · ${level(c)}</span>
+            ${Signature.svg(tags, { h: 10, ticks: false, cls: "cx-sig" })}
           </a>
         </li>`;
 }
@@ -109,42 +126,49 @@ function libraryPage(cover) {
         <p class="essay-meta kicker"><span class="issue">${biE("Case library")}</span><span class="rule" aria-hidden="true"></span><span class="nocase">${esc(`${cases.datasetId}@${cases.datasetVersion}`)}</span></p>
         <h1 class="essay-title">${bi(headEn, headZh)}</h1>
         ${biPE("p", "essay-dek", "Browse structured student–tutor situations from the public Teachometry development set. Each authored case captures a learner context, learning objective, current message, difficulty, and tutoring capability focus.")}
-        <p class="cx-actions"><a class="cta cta-ink" href="#case-library">${biE("Explore the cases")} ${ARROW}</a><a class="cta cta-line" href="../../methodology/index.html#scope">${biE("About our cases")}</a></p>
+        <p class="cx-actions"><a class="cta cta-ink" href="#case-library">${biE("Explore the cases")} ${ARROW}</a><button class="cta cta-line" type="button" data-case-draw aria-controls="case-drawn">${bi("Draw one at random", "随便抽一张")}</button><a class="text-link" href="../../methodology/index.html#scope">${biE("About our cases")}</a></p>
         <ul class="cx-proof">${proof.map(([b, s]) => `<li><b>${b}</b><span>${s}</span></li>`).join("")}</ul>
       </div>
+      <div class="cx-drawer">
       ${plate("../../assets/cases/", cover)}
+      <div class="cx-drawn" id="case-drawn" data-case-drawn aria-live="polite"></div>
+      </div>
     </div>
   </header>
+  ${Signature.defs().replace(/<svg id="sig-defs"[^>]*>/u, '<svg id="sig-defs" class="cf-defs" width="0" height="0" aria-hidden="true" focusable="false">')}
 
   <section class="wrap cx-library" id="case-library" aria-labelledby="case-library-title">
-    <button class="cx-filter-toggle" type="button" data-case-filter-toggle aria-expanded="false" aria-controls="case-filter-panel">${biE("Filters")} <b data-case-active-filter-count>0</b></button>
-    <div class="cx-layout">
-      <aside class="cx-rail" id="case-filter-panel" data-case-filter-panel aria-label="Filter public cases">
-        <form id="case-filters">
-          <div class="cx-search"><label for="case-search">${biE("Search cases…", "搜索案例…")}</label><input id="case-search" type="search" placeholder="Search cases…" data-ph-en="Search cases…" data-ph-zh="搜索案例…" autocomplete="off" data-case-search><p>${biE("Search by keyword, topic, or case ID")}</p></div>
-          <p class="cx-rail-head kicker"><span>${biE("Filters")}</span><span data-case-filter-summary>${biE("All cases")}</span></p>
+    <h2 id="case-library-title" class="sr-only">${bi(`${TOTAL} cases`, esc(Zor(`${TOTAL} cases`, `${TOTAL} 个案例`)))}</h2>
+    <form id="case-filters" class="cq" aria-label="Filter public cases" data-aria-label-en="Filter public cases" data-aria-label-zh="筛选公开案例" data-case-words="${esc(JSON.stringify(words))}">
+      <p class="cq-say">
+        <span class="en">Show me ${word("subject")} from ${word("learnerLevel")}, where the learner ${word("studentState")}, testing ${word("capability")}.</span>
+        <span class="zh zh-keep" lang="zh-CN">给我看<wbr>${word("learnerLevel", 1)}的<wbr>${word("subject", 1)}，学生${word("studentState", 1)}，考的是<wbr>${word("capability", 1)}。</span>
+      </p>
+      <p class="cq-more">
+        <span class="en">Written in ${word("locale")}. Task difficulty: ${word("taskDifficulty")}. Teaching difficulty: ${word("pedagogicalDifficulty")}. The tutor may give away ${word("disclosurePolicy")}.</span>
+        <span class="zh zh-keep" lang="zh-CN">用${word("locale", 1)}写成。题目难度${word("taskDifficulty", 1)}，教学难度${word("pedagogicalDifficulty", 1)}。Tutor 可以透露的：${word("disclosurePolicy", 1)}。</span>
+      </p>
+      <div class="cq-panels" data-case-panels>
           ${GROUPS.map(group).join("\n          ")}
-          <button class="cx-reset" type="reset" id="case-filter-reset">${bi(esc(siteText("en", "resetFilters")), esc(siteText("zh-CN", "resetFilters")))}</button>
-        </form>
-      </aside>
-      <div class="cx-results-region">
-        <div class="cx-results-head">
-          <div><h2 id="case-library-title">${bi(`${TOTAL} cases`, esc(Zor(`${TOTAL} cases`, `${TOTAL} 个案例`)))}</h2>
-          <p id="case-result-count" class="kicker" aria-live="polite" data-tpl-en="${esc(F.CASE_COUNT_TEMPLATES.en)}" data-tpl-zh="${esc(F.CASE_COUNT_TEMPLATES["zh-CN"])}">${bi(esc(F.formatCaseCount(1, 12, TOTAL, "en")), esc(F.formatCaseCount(1, 12, TOTAL, "zh-CN")))}</p>
-          <p class="cx-scope" data-case-scope hidden><span data-case-scope-text></span><button type="button" data-case-scope-switch></button></p></div>
-          <div class="cx-controls">
-            <div class="cx-views" role="group" aria-label="Case display mode"><button type="button" data-case-view="cards" aria-pressed="true">${biE("Cards")}</button><button type="button" data-case-view="compact" aria-pressed="false">${biE("Compact")}</button></div>
-            <label class="cx-sort"><span>${biE("Sort by")}</span><select data-case-sort aria-label="Sort cases">${[["case-id-asc", "Case ID (A → Z)"], ["case-id-desc", "Case ID (Z → A)"], ["subject", "Subject"], ["learner-level", "Learner level"], ["task-difficulty", "Task difficulty"]].map(([v, t]) => `<option value="${v}" data-en="${esc(t)}" data-zh="${esc(Z(t))}">${esc(t)}</option>`).join("")}</select></label>
-          </div>
-        </div>
-        <div class="cx-results" id="case-list" tabindex="-1" data-case-results data-view="cards" data-page-size="12">
-          <ol class="cx-grid">
-        ${ALL.map(card).join("\n        ")}
-          </ol>
-          <div class="cx-empty" id="case-filter-empty" hidden><p class="cx-empty-t">${biE("No cases match these filters.")}</p><p>${biE("Reset the filters to return to the full public development set.")}</p></div>
-          <nav class="cx-pages" data-case-pagination aria-label="Case pages"></nav>
-        </div>
       </div>
+    </form>
+    <div class="cx-results-head">
+      <div>
+        <p id="case-result-count" aria-live="polite" data-tpl-en="${esc(F.CASE_COUNT_TEMPLATES.en)}" data-tpl-zh="${esc(F.CASE_COUNT_TEMPLATES["zh-CN"])}">${bi(esc(F.formatCaseCount(1, 12, TOTAL, "en")), esc(F.formatCaseCount(1, 12, TOTAL, "zh-CN")))}</p>
+        <p class="cx-scope" data-case-scope hidden><button type="button" data-case-scope-switch></button><button type="reset" form="case-filters" data-case-reset hidden>${bi("Start over", "重新开始")}</button></p>
+      </div>
+      <div class="cx-controls">
+        <label class="cx-search"><span class="sr-only">${biE("Search cases…", "搜索案例…")}</span><input id="case-search" type="search" placeholder="Search cases…" data-ph-en="Search cases…" data-ph-zh="搜索案例…" autocomplete="off" data-case-search></label>
+        <div class="cx-views" role="group" aria-label="Case display mode"><button type="button" data-case-view="cards" aria-pressed="true">${biE("Cards")}</button><button type="button" data-case-view="compact" aria-pressed="false">${biE("Compact")}</button></div>
+        <label class="cx-sort"><span>${biE("Sort by")}</span><select data-case-sort aria-label="Sort cases">${[["case-id-asc", "Case ID (A → Z)"], ["case-id-desc", "Case ID (Z → A)"], ["subject", "Subject"], ["learner-level", "Learner level"], ["task-difficulty", "Task difficulty"]].map(([v, t]) => `<option value="${v}" data-en="${esc(t)}" data-zh="${esc(Z(t))}">${esc(t)}</option>`).join("")}</select></label>
+      </div>
+    </div>
+    <div class="cx-results" id="case-list" tabindex="-1" data-case-results data-view="cards" data-page-size="12">
+      <ol class="cx-grid">
+        ${ALL.map(card).join("\n        ")}
+      </ol>
+      <div class="cx-empty" id="case-filter-empty" hidden><p class="cx-empty-t">${biE("No cases match these filters.")}</p><button class="cta cta-ink" type="reset" form="case-filters">${bi("Start over", "重新开始")}</button></div>
+      <p class="cx-pages" data-case-pagination><button type="button" class="cta cta-line" data-case-next></button></p>
     </div>
   </section>
 
@@ -227,7 +251,7 @@ function detailPage(c) {
   <header class="cf-head">
     <div class="wrap">
       <nav class="cf-top" aria-label="Breadcrumb"><span><a href="../index.html#case-library">${biE("Cases")}</a>${bi(`, no. ${n + 1} of ${own.length}`, `，第 ${n + 1} 个，共 ${own.length} 个`)}</span>${twin ? `<span>${bi("The same situation, ", "同一个情境，")}<a href="../${encodeURIComponent(twin.id)}/index.html">${loc(twin) === "zh-CN" ? bi("in Chinese", "中文版") : bi("in English", "英文版")}</a></span>` : ""}</nav>
-      <blockquote class="cf-q${long}" lang="${esc(l)}">“${fractions(message)}”</blockquote>
+      <blockquote class="cf-q${long}" data-quote-open lang="${esc(l)}">“${fractions(message)}”</blockquote>
       ${caseSpectrum(c)}
       <div class="cf-row">
         <div>
@@ -342,14 +366,22 @@ const valueLabel = (v) => (v === "en" ? "English" : v === "zh-CN" ? "简体中�
 // a language is named in itself, and marked as that language on either page
 const ownName = (v) => `<span lang="${v}">${esc(valueLabel(v))}</span>`;
 const labelBi = (v) => (valueLabel(v) ? ownName(v) : tax(v));
+// the library's own name for a filter, so that a row leads to the cases it counts (in both languages)
+const FILTER = { Subjects: "subject", "Learner levels": "learnerLevel", "Student states": "studentState", Capabilities: "capability", Locales: "locale" };
 function distribution(title, counts, total, multi = false) {
-  const rows = sorted(counts);
-  const row = ([k, n], other = false) => `<li><span class="bx-k">${other ? bi("Others", esc(L.publicUiCopy("Others", "zh-CN"))) : labelBi(k)}</span><span class="bx-bar" aria-hidden="true"><i style="width:${share(n, total)}%"></i></span><span class="bx-n">${n} <small>(${share(n, total)}%)</small></span></li>`;
-  const top = rows.length > 5 ? rows.slice(0, 4) : rows, rest = rows.slice(top.length);
-  const other = !multi && rest.length ? row(["", rest.reduce((t, r) => t + r[1], 0)], true) : "";
-  const unit = multi && title === "Capabilities" ? "capability tags" : "categories";
-  return `<article class="bx-dist"><h3><span>${bi(esc(title), esc(Zor(title, ZH_GAP[title])))}</span><b>${rows.length}</b><small>${biE(unit)}</small></h3>
-          <ul>${top.map((r) => row(r)).join("")}${other}</ul>${rest.length ? `<details><summary>${bi(esc(F.formatCoverageExpansion(title, rows.length, "en")), esc(F.formatCoverageExpansion(title, rows.length, "zh-CN")))}</summary><ul>${rows.map((r) => row(r)).join("")}</ul></details>` : ""}
+  const rows = sorted(counts), key = FILTER[title];
+  const most = Math.max(...rows.map((r) => r[1]));
+  const href = (k) => `cases/index.html?${key}=${encodeURIComponent(k)}${key === "locale" ? "" : "&amp;locale=all"}#case-library`;
+  const line = ([k, n]) => `<span class="bx-k">${labelBi(k)}</span><span class="bx-bar" aria-hidden="true"><i style="width:${share(n, most)}%"></i></span><span class="bx-n">${n} <small>(${share(n, total)}%)</small></span>`;
+  const row = (r, band) => `<li${band === undefined ? "" : ` style="--c:var(--c${band})"`}>${key ? `<a href="${href(r[0])}">${line(r)}</a>` : `<span class="bx-line">${line(r)}</span>`}</li>`;
+  const unit = title === "Capabilities" ? "capability tags" : "categories";
+  // the 27 capabilities stand under the dimension each one belongs to
+  const list = title === "Capabilities"
+    ? `<div class="bx-bands">${Signature.BANDS.map((b, i) => `<section><h4 style="--c:var(--c${i})">${bi(esc(b.en), esc(b.zh))}</h4><ul>${rows.filter(([k]) => Signature.AXIS[Signature.SLOT[k]]?.band === i).map((r) => row(r, i)).join("")}</ul></section>`).join("")}</div>`
+    : `<ul>${rows.map((r) => row(r)).join("")}</ul>`;
+  if (title === "Capabilities" && rows.some(([k]) => !(k in Signature.SLOT))) throw new Error("a capability tag has no place on the axis");
+  return `<article class="bx-dist${title === "Capabilities" ? " bx-wide" : ""}"><h3><span>${bi(esc(title), esc(Zor(title, ZH_GAP[title])))}</span><b>${rows.length}</b><small>${biE(unit)}</small></h3>
+          ${list}
           <p class="bx-den">${bi(esc(F.formatCoverageDenominator(total, multi, "en")), esc(F.formatCoverageDenominator(total, multi, "zh-CN")))}</p></article>`;
 }
 function benchmarkPage() {
@@ -403,16 +435,14 @@ function benchmarkPage() {
       ${distribution("Subjects", c.casesBySubject, c.caseCount)}
       ${distribution("Learner levels", c.casesByLearnerLevel, c.caseCount)}
       ${distribution("Student states", c.casesByStudentState, c.caseCount)}
+      ${distribution("Learning tasks", c.casesByLearningTask, c.caseCount)}
       ${distribution("Capabilities", c.casesByCapabilityTag, c.caseCount, true)}
-      <details class="bx-more"><summary>${bi(esc(F.formatCoverageGroups(Object.keys(c.casesByLearningTask).length, Object.keys(c.casesByLocale).length, "en")), esc(F.formatCoverageGroups(Object.keys(c.casesByLearningTask).length, Object.keys(c.casesByLocale).length, "zh-CN")))}</summary>
-        <div class="bx-dists">
-        ${distribution("Learning tasks", c.casesByLearningTask, c.caseCount)}
-        ${distribution("Locales", c.casesByLocale, c.caseCount)}
-        ${distribution("Evaluation dimensions", c.casesByCategory, c.caseCount, true)}
-        </div>
-        <p class="bx-den">${bi(esc(F.formatCoverageVersion(benchmark.benchmarkVersion, benchmark.schemaVersion, "en")), esc(F.formatCoverageVersion(benchmark.benchmarkVersion, benchmark.schemaVersion, "zh-CN")))}</p>
+      ${distribution("Evaluation dimensions", c.casesByCategory, c.caseCount, true)}
+      ${distribution("Locales", c.casesByLocale, c.caseCount)}
+      <div class="bx-more">
         <p class="bx-den">${bi("Disclosure policies: ", esc(Zor("Disclosure policies", ZH_GAP["Disclosure policies"])) + "：")}${Object.entries(c.casesByDisclosurePolicy).map(([k, n]) => `${tax(k)}${bi(": ", "：")}${n}`).join(" · ")}</p>
-      </details>
+        <p class="bx-den">${bi(esc(F.formatCoverageVersion(benchmark.benchmarkVersion, benchmark.schemaVersion, "en")), esc(F.formatCoverageVersion(benchmark.benchmarkVersion, benchmark.schemaVersion, "zh-CN")))}</p>
+      </div>
     </div>
   </section>
 
