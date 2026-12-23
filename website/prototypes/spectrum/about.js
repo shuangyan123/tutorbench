@@ -154,11 +154,11 @@
     }).join("\n\n");
   }
   function fit(f) { if (!grows) { f.style.height = "auto"; f.style.height = f.scrollHeight + "px"; } }
+  var bare = go.map(function (link) { return link.getAttribute("href"); });   // the address and the subject
   function write() {
-    go.forEach(function (link) {
+    go.forEach(function (link, n) {
       var text = body(link.classList.contains("zh") ? "zh" : "en");
-      if (!link.hasAttribute("data-bare")) link.setAttribute("data-bare", link.getAttribute("href"));
-      link.setAttribute("href", link.getAttribute("data-bare") + (text ? "&body=" + encodeURIComponent(text) : ""));
+      link.setAttribute("href", bare[n] + (text ? "&body=" + encodeURIComponent(text) : ""));
     });
   }
   function hints() { fields.forEach(function (f) { f.setAttribute("placeholder", f.getAttribute(zh() ? "data-ph-zh" : "data-ph-en")); }); }

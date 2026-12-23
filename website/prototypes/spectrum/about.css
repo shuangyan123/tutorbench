@@ -191,7 +191,7 @@
 .cm-end { padding-block: clamp(56px, 8vw, 128px); }
 .cm-end > .wrap { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 26px clamp(28px, 5vw, 80px); align-items: end; }
 .cm-end h2 { font: var(--serif-w, 500) clamp(44px, 8.4vw, 138px)/.94 var(--f-display); letter-spacing: -.024em; }
-:root[data-lang="zh"] .cm-end h2 { font-size: clamp(36px, 6vw, 98px); line-height: 1.16; letter-spacing: 0; }
+:root[data-lang="zh"] .cm-end h2 { font-size: clamp(36px, 6vw, 92px); line-height: 1.16; letter-spacing: 0; }
 .cm-end p:not(.cx-actions) { font: 400 18px/1.6 var(--f-text); color: var(--ink-2); }
 @media (max-width: 1100px) { .cm-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 40px; } }
 @media (max-width: 860px) {

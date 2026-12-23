@@ -237,10 +237,11 @@
 :root[data-lang="zh"] .rs-guide dd { font-size: 16px; line-height: 1.8; }
 :root[data-lang="zh"] .rs-close h2 { font-family: "Zhuque Fangsong", "Noto Serif SC", serif; font-style: normal; font-weight: 400; font-size: clamp(30px, 4.4vw, 70px); line-height: 1.32; letter-spacing: 0; }
 :root[data-lang="zh"] .rs-close p { font-size: 18px; line-height: 1.8; }
-:root[data-lang="zh"] .md-title { font-weight: 600; font-size: var(--d6); line-height: 1.2; letter-spacing: 0; }
+:root[data-lang="zh"] .md-title { font-weight: 600; font-size: min(var(--d6), 70px); line-height: 1.2; letter-spacing: 0; }
 :root[data-lang="zh"] .md-label h2 { font-weight: 600; font-size: 20px; line-height: 1.45; }
 :root[data-lang="zh"] :is(.md-label ul, .md-label p, .md-fields dt) { font-style: normal; font-size: 16px; line-height: 1.7; }
-:root[data-lang="zh"] .tr-open .rs-title { font-size: var(--d5); line-height: 1.24; }
+.tr-open-t { container-type: inline-size; }
+:root[data-lang="zh"] .tr-open .rs-title { max-width: none; font-size: min(var(--d5), 12cqw); line-height: 1.24; }   /* its longer line is eight characters */
 :root[data-lang="zh"] :is(.tr-chain b, .tr-form h3) { font-weight: 600; font-size: 18px; line-height: 1.4; }
 :root[data-lang="zh"] .tr-chain p { line-height: 1.7; }
 :root[data-lang="zh"] .tr-form header { font-style: normal; font-size: 14px; }
