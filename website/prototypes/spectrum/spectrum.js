@@ -126,11 +126,96 @@
     // on a phone or tablet the open menu holds the page still: a swipe scrolls the menu, never the
     // page under it, so closing it returns the reader to the same place
     var narrow = window.matchMedia ? window.matchMedia("(max-width: 1099px)") : null;
+    /* the picture beside the lists: the cover of the section pointed at, with a line about it */
+    var MENU = {
+      contents: ["Kaleidoscope No. 01, this issue’s cover.", "万花筒 01 号，本期封面。"],
+      methodology: ["Four steel blocks wrung into one length.", "四块钢制量块，研合成一段长度。"],
+      cases: ["Forty-eight cards, one drawer.", "四十八张卡，一个抽屉。"],
+      results: ["Sealed until the evidence is ready.", "证据齐备之前，封存。"],
+      archive: ["Cores are drilled once and kept.", "岩芯只钻一次，永久保存。"],
+      essays: ["Stepping stones: how small should a step be?", "汀步：一步该有多小？"],
+      run: ["Same cases. Different Tutors. Comparable evidence.", "相同案例。不同 Tutor。可比较的证据。"],
+      observatory: ["Synthetic sample, not a result from any model.", "合成示例，不是任何模型的结果。"],
+      docs: ["A map of the files, not a replacement.", "是文件的地图，不是替代。"],
+      "micro-review": ["The pointer rests: no judgment yet.", "指针停在原位：还没有判断。"],
+      benchmark: ["A survey mark: every reading refers to it.", "一枚测量标志：每次读数都以它为准。"],
+      about: ["An answer is not teaching.", "答案不等于教学。"],
+      charter: ["Dated and signed. Every change is a new, dated revision.", "注明日期并署名。每次修改都是一份新的、有日期的修订。"],
+      community: ["Different perspectives. Stronger evidence.", "不同视角，更有力的证据。"],
+      work: ["Made to measure: cut to the product in front of it.", "量体裁衣：按眼前的产品来裁。"],
+      contact: ["Put it through the slot.", "投进这个口就行。"]
+    };
+    var figure = menu.querySelector("[data-menu-pic]");
+    var grid = menu.querySelector(".menu-grid");
+    var logo = document.querySelector(".wordmark img");
+    var base = logo ? logo.src.replace(/logo\/[^/]*$/, "") : "assets/";   // the site's assets folder, from any page
+    var wide = window.matchMedia ? window.matchMedia("(min-width: 1100px)") : null;
+    var shown = null;
+    function picture(key) { return base + (key === "charter" ? "logo/teachometry-seal.svg" : "menu/" + key + ".webp"); }
+    function show(key) {
+      if (!figure || !MENU[key] || key === shown || !wide || !wide.matches) return;
+      shown = key;
+      var stage = figure.querySelector(".menu-pic-stage"), line = figure.querySelector("p");
+      if (!stage) {
+        figure.innerHTML = '<div class="menu-pic-stage"></div><p></p>';
+        stage = figure.firstChild; line = figure.lastChild;
+      }
+      var im = new window.Image();
+      im.alt = "";
+      im.src = picture(key);
+      var place = function () {
+        if (shown !== key) return;   // the reader has pointed at something else since
+        stage.appendChild(im);
+        line.textContent = MENU[key][lang() === "zh" ? 1 : 0];
+        while (stage.children.length > 2) stage.removeChild(stage.firstChild);
+      };
+      if (im.decode) im.decode().then(place, place); else im.onload = place;
+    }
+    var warmed = false;
+    function warm() {   // fetch the other covers while the menu is open, so pointing at a link shows its cover at once
+      if (warmed || !wide || !wide.matches || navigator.connection && navigator.connection.saveData) return;
+      warmed = true;
+      setTimeout(function () { if (!menu.hidden) links().forEach(function (a) { var k = a.getAttribute("data-pic"); if (MENU[k]) new window.Image().src = picture(k); }); else warmed = false; }, 250);
+    }
+    function links() { return Array.prototype.slice.call(menu.querySelectorAll(".menu-col a[href]")); }
+    function resting() { var a = menu.querySelector('a[aria-current="page"][data-pic]'); return a ? a.getAttribute("data-pic") : "contents"; }
+    function point(a) {
+      links().forEach(function (l) { l.toggleAttribute("data-on", l === a); });
+      if (grid) grid.toggleAttribute("data-pointing", !!a);
+      if (a) show(a.getAttribute("data-pic"));
+    }
+    menu.addEventListener("pointerover", function (e) { if (e.pointerType !== "touch") { var a = e.target.closest(".menu-col a"); if (a) point(a); } });
+    if (grid) grid.addEventListener("pointerleave", function () { point(null); });
+    menu.addEventListener("focusin", function (e) { var a = e.target.closest(".menu-col a"); if (a && a.matches(":focus-visible")) point(a); });
+    /* arrows move through the lists as they stand on the page, Home and End go to the ends, and a letter
+       goes to the next name that starts with it */
+    menu.addEventListener("keydown", function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      var all = links(), at = all.indexOf(document.activeElement), to = null;
+      if (at < 0) return;
+      var cols = Array.prototype.slice.call(menu.querySelectorAll(".menu-col")).map(function (c) { return Array.prototype.slice.call(c.querySelectorAll("a[href]")); });
+      var c = 0; cols.forEach(function (list, i) { if (list.indexOf(all[at]) >= 0) c = i; });
+      if (e.key === "ArrowDown") to = all[(at + 1) % all.length];
+      else if (e.key === "ArrowUp") to = all[(at + all.length - 1) % all.length];
+      else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        var side = cols[(c + (e.key === "ArrowRight" ? 1 : cols.length - 1)) % cols.length];
+        to = side[Math.min(cols[c].indexOf(all[at]), side.length - 1)];
+      }
+      else if (e.key === "Home") to = all[0];
+      else if (e.key === "End") to = all[all.length - 1];
+      else if (e.key.length === 1 && /\S/.test(e.key)) {
+        for (var i = 1; i <= all.length && !to; i++) {
+          var a = all[(at + i) % all.length], b = a.querySelector("b");
+          if (b && (b.innerText || b.textContent).trim().toLowerCase().indexOf(e.key.toLowerCase()) === 0) to = a;
+        }
+      }
+      if (to) { e.preventDefault(); to.focus(); }
+    });
     function set(open, focusBack) {
       menu.hidden = !open;
       btn.setAttribute("aria-expanded", open ? "true" : "false");
       document.documentElement.classList.toggle("menu-open", open && !!narrow && narrow.matches);
-      if (open) { var first = menu.querySelector("a"); if (first) first.focus({ preventScroll: true }); }
+      if (open) { point(null); show(resting()); warm(); var first = menu.querySelector("a"); if (first) first.focus({ preventScroll: true }); }
       else if (focusBack) btn.focus({ preventScroll: true });
     }
     btn.addEventListener("click", function () { set(menu.hidden); });
@@ -406,8 +491,9 @@
       return sub + '<li class="a-row"><span class="a-lab"><span class="a-no">' + String(r.i + 1).padStart(2, "0") + '</span><span class="a-t">' + esc(topic(v.topic)) + "</span></span>" +
         '<span class="a-sig" role="img" aria-label="' + esc((zh ? "图版 " : "Plate ") + (r.i + 1) + "：" + capList(s.caps)) + '">' + SIG.svg(s.caps, { h: 16 }) + "</span></li>";
     }).join("");
+    // the summed row is the keyboard's way in: one stop, and the arrow keys move from line to line
     var sum = '<li class="a-row a-sum"><span class="a-lab"><span class="a-no">Σ</span><span class="a-t">' + (zh ? "全部 48 个案例" : "All 48 cases") + "</span></span>" +
-      '<span class="a-sig" role="img" aria-label="' + (zh ? "所有案例叠加后的光谱：线越粗，测这项能力的案例越多" : "Summed spectrum of all cases: the thicker the line, the more cases measure that capability") + '">' + SIG.svg(null, { h: 30, weights: weights, ticks: false, cls: "sig-sum" }) + "</span></li>";
+      '<span class="a-sig" data-atlas-sum role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="' + SIG.AXIS.length + '" aria-valuenow="1" aria-label="' + (zh ? "所有案例叠加后的光谱：线越粗，测这项能力的案例越多。用左右方向键逐条查看" : "Summed spectrum of all cases: the thicker the line, the more cases measure that capability. Use the left and right arrow keys to read line by line") + '">' + SIG.svg(null, { h: 30, weights: weights, ticks: false, cls: "sig-sum" }) + "</span></li>";
     atlas.querySelector("[data-atlas-body]").innerHTML = head + '<ol class="atlas-rows">' + body + sum + '</ol><i class="a-cursor" aria-hidden="true"></i>';
     atlasRead(-1);
   }
@@ -423,16 +509,35 @@
       (zh ? n + " / 48 个案例" : n + " of 48 cases");
     atlas.setAttribute("data-hover", "");
   }
-  if (atlas) atlas.addEventListener("pointermove", function (e) {
-    var svg = e.target.closest && e.target.closest(".a-sig");
-    var bodyEl = atlas.querySelector("[data-atlas-body]");
-    var cur = atlas.querySelector(".a-cursor");
-    if (!svg || !cur) { atlasRead(-1); return; }
+  // the hairline through every row, at one capability's place, and the line that names it
+  function atlasAt(slot, svg) {
+    var bodyEl = atlas.querySelector("[data-atlas-body]"), cur = atlas.querySelector(".a-cursor");
     var r = svg.getBoundingClientRect(), br = bodyEl.getBoundingClientRect();
-    var slot = Math.max(0, Math.min(SIG.AXIS.length - 1, Math.floor((e.clientX - r.left) / r.width * SIG.AXIS.length)));
     cur.style.left = (r.left - br.left + (slot + 0.5) * r.width / SIG.AXIS.length) + "px";
     cur.style.top = "0px";
     atlasRead(slot);
+  }
+  if (atlas) atlas.addEventListener("pointermove", function (e) {
+    var svg = e.target.closest && e.target.closest(".a-sig");
+    if (!svg || !atlas.querySelector(".a-cursor")) { atlasRead(-1); return; }
+    var r = svg.getBoundingClientRect();
+    atlasAt(Math.max(0, Math.min(SIG.AXIS.length - 1, Math.floor((e.clientX - r.left) / r.width * SIG.AXIS.length))), svg);
+  });
+  var atlasSlot = 0;
+  function atlasStep(sum, slot) {
+    atlasSlot = Math.max(0, Math.min(SIG.AXIS.length - 1, slot));
+    var a = SIG.AXIS[atlasSlot], n = atlasCounts[a.cap] || 0;
+    sum.setAttribute("aria-valuenow", atlasSlot + 1);
+    sum.setAttribute("aria-valuetext", SIG.name(a.cap, lang()) + (lang() === "zh" ? "，" + n + " 个案例" : ", " + n + " cases"));
+    atlasAt(atlasSlot, sum);
+  }
+  if (atlas) atlas.addEventListener("focusin", function (e) { if (e.target.matches("[data-atlas-sum]:focus-visible")) atlasStep(e.target, atlasSlot); });
+  if (atlas) atlas.addEventListener("focusout", function () { atlasRead(-1); });
+  if (atlas) atlas.addEventListener("keydown", function (e) {
+    if (!e.target.matches("[data-atlas-sum]")) return;
+    var to = { ArrowRight: atlasSlot + 1, ArrowUp: atlasSlot + 1, ArrowLeft: atlasSlot - 1, ArrowDown: atlasSlot - 1, Home: 0, End: SIG.AXIS.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault(); atlasStep(e.target, to);
   });
   if (atlas) atlas.addEventListener("pointerleave", function () { atlasRead(-1); });
 
@@ -495,19 +600,23 @@
   }
   spy(sectionLinks(document.querySelectorAll(".essay-toc a[href*='#']")));
 
-  // 7b the Charter: a narrow index of its eight articles at the right edge, the one being read marked
+  // 7b the Charter: a narrow index of its sections at the right edge, the one being read marked; the
+  //    closing sections carry no numeral and show a dot (the mission opens the text and needs no mark)
   (function () {
     var body = document.querySelector(".ch-body");
     var secs = body ? body.querySelectorAll(".ch-sec[id]") : [];
     var links = [];
     Array.prototype.forEach.call(secs, function (sec) {
       var num = sec.querySelector(".ch-num");
-      if (!num) return;
+      if (!num && !links.length) return;
       var t = sec.querySelector(".ch-t " + (zhPage() ? ".zh" : ".en")) || sec.querySelector(".ch-t");
       var a = document.createElement("a");
       a.href = "#" + sec.id;
-      a.textContent = num.textContent.trim().replace(/\.$/, "");
-      if (t) a.setAttribute("aria-label", a.textContent + " · " + t.textContent.trim());
+      a.textContent = num ? num.textContent.trim().replace(/\.$/, "") : "·";
+      if (t) {
+        a.setAttribute("data-name", t.textContent.trim());
+        a.setAttribute("aria-label", (num ? a.textContent + " · " : "") + t.textContent.trim());
+      }
       links.push(a);
     });
     if (links.length < 2) return;
@@ -622,7 +731,7 @@
   // 7e an essay's section headings offer their own link: "#" copies it; so do an Archive record's
   // sections (a folded part is linked by its fold); the Charter has its own chapter anchors
   (function () {
-    var heads = document.querySelectorAll("article.essay-text h2[id], main.ax h2.s[id], details.ax-part[id] > summary > h3");
+    var heads = document.querySelectorAll("article.essay-text h2[id], main.ax h2.s[id]");
     var made = [];
     // the link's name says which section it copies: "Copy the link to “Why does learning change the brain?”"
     function name(h) {
@@ -649,6 +758,21 @@
       });
       title.appendChild(document.createTextNode(" "));
       title.appendChild(a);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("details.ax-part[id] > .in"), function (body) {
+      var part = body.parentNode, h = part.querySelector("summary h3"), p = document.createElement("p"), a = document.createElement("a");
+      if (!h) return;
+      p.className = "ax-part-link"; a.href = "#" + part.id;
+      var rest = function () { a.textContent = lang() === "zh" ? "复制这一节的链接" : "Copy the link to this part"; };
+      rest();
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        try { history.replaceState(null, "", "#" + part.id); } catch { /* the address bar is optional */ }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(function () { a.textContent = lang() === "zh" ? "已复制" : "Copied"; setTimeout(rest, 1600); }, function () { /* the address now holds the link */ });
+      });
+      document.addEventListener("langchange", rest);
+      p.appendChild(a); body.appendChild(p);
+      made.push([a, h]);
     });
     function names() { made.forEach(function (m) { m[0].setAttribute("aria-label", name(m[1])); }); }
     names();

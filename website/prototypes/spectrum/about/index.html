@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="../spectrum.css">
 <link rel="stylesheet" href="../journal.css">
 <link rel="stylesheet" href="../about.css">
+<noscript><link rel="stylesheet" href="../noscript.css"></noscript>
 <script>
   // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
   // the site's fonts are fetched right after that first paint, so a slow connection never waits for
@@ -128,6 +129,32 @@
     if (location.hash === "#beads") root.classList.add("beads");
   })();
 </script>
+<script>
+  // Turning to an essay (spectrum.css, "turning a page"): the cover on the essay's page grows out of the
+  // small picture that led to it, and goes back into it on the way back.
+  (function () {
+    if (!("onpagereveal" in window) || !window.navigation) return;
+    function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
+    function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
+    function picture(url) {
+      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover]");
+      for (var i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return all[i];
+      return /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+    }
+    function turn(event, url) {
+      var t = event.viewTransition;
+      if (!t) return;
+      if (document.documentElement.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      var cover = url && picture(url), bar = document.querySelector(".bar");
+      if (!cover || !bar) return;
+      cover.style.viewTransitionName = "cover"; bar.style.viewTransitionName = "bar";
+      var done = function () { cover.style.viewTransitionName = bar.style.viewTransitionName = ""; };
+      t.finished.then(done, done);
+    }
+    addEventListener("pageswap", function (e) { turn(e, e.activation && e.activation.entry && e.activation.entry.url); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url); });
+  })();
+</script>
 </head>
 <body>
 <a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
@@ -147,56 +174,53 @@
     <button class="search-btn" type="button" data-search-open aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6"/><path d="m10.2 10.2 3.9 3.9"/></svg><span class="sr-only"><span class="en">Search</span><span class="zh" lang="zh-CN">搜索</span></span></button>
     <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
     <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN: switch to Chinese" data-aria-label-en="中 / EN: switch to Chinese" data-aria-label-zh="中 / EN：切换到英文">
-      <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+      <span class="lang-opt" data-opt="zh"><svg viewBox="0 0 1000 1000" aria-hidden="true"><path d="M93 212H907V697H809V305H187V702H93ZM142 549H865V642H142ZM448 36H547V963H448Z"/></svg></span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
     </button>
     <a class="run-btn" href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
   </div>
   <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
     <div class="wrap menu-grid">
       <div class="menu-col">
-        <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
-        <a href="../index.html#contents"><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></a>
-        <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
-        <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
-        <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
-        <a href="../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
-        <a href="../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <p class="menu-h"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../index.html#contents" data-pic="contents"><b><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></b></a>
+        <a href="../methodology/index.html" data-pic="methodology"><b><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></b> <small><span class="en">how a reply is read</span><span class="zh" lang="zh-CN">怎样读一段回复</span></small></a>
+        <a href="../data/cases/index.html" data-pic="cases"><b><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></b> <small><span class="en">24 situations</span><span class="zh" lang="zh-CN">24 个情境</span></small></a>
+        <a href="../leaderboard/index.html" data-pic="results"><b><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></b> <small><span class="en">scores and their evidence</span><span class="zh" lang="zh-CN">分数和证据</span></small></a>
+        <a href="../archive/index.html" data-pic="archive"><b><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></b> <small><span class="en">the research record</span><span class="zh" lang="zh-CN">研究的原始记录</span></small></a>
+        <a href="../blog/index.html" data-pic="essays"><b><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></b> <small><span class="en">open hypotheses</span><span class="zh" lang="zh-CN">还在检验的假设</span></small></a>
       </div>
       <div class="menu-col">
-        <p class="kicker"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
-        <a href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
-        <a href="../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
-        <a href="../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
-        <a href="../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+        <p class="menu-h"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../run/index.html" data-pic="run"><b><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></b> <small><span class="en">five ways</span><span class="zh" lang="zh-CN">五种方式</span></small></a>
+        <a href="../observatory/index.html" data-pic="observatory"><b><span class="en">Observatory</span><span class="zh" lang="zh-CN">观测台</span></b> <small><span class="en">read a run</span><span class="zh" lang="zh-CN">逐步看一次运行</span></small></a>
+        <a href="../docs/index.html" data-pic="docs"><b><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></b></a>
+        <a href="../micro-review/index.html" data-pic="micro-review"><b><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></b> <small><span class="en">60 seconds</span><span class="zh" lang="zh-CN">60 秒</span></small></a>
+        <a href="../data/index.html" data-pic="benchmark"><b><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></b> <small><span class="en">the dataset</span><span class="zh" lang="zh-CN">数据集</span></small></a>
       </div>
       <div class="menu-col">
-        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
-        <a href="../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
-        <a href="../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
-        <a href="../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
-        <a href="../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
-        <a href="../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
-        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><span>GitHub</span></a>
+        <p class="menu-h"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../about/index.html" data-pic="about"><b><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></b></a>
+        <a href="../charter/index.html" data-pic="charter"><b><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></b> <small><span class="en">eight articles</span><span class="zh" lang="zh-CN">八条</span></small></a>
+        <a href="../community/index.html" data-pic="community"><b><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></b></a>
+        <a href="../work-with-us/index.html" data-pic="work"><b><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></b></a>
+        <a href="../contact/index.html" data-pic="contact"><b><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></b></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><b><span>GitHub</span></b></a>
       </div>
+      <figure class="menu-pic" data-menu-pic aria-hidden="true"></figure>
     </div>
   </nav>
 </header>
 
 <main id="main" class="ab">
-  <header class="essay-head ab-head">
-    <div class="wrap">
-      <p class="essay-meta kicker"><span class="issue"><span class="en">About Teachometry</span><span class="zh" lang="zh-CN">关于 Teachometry</span></span><span class="rule" aria-hidden="true"></span><span><span class="en">Open measurement infrastructure for AI tutoring</span><span class="zh" lang="zh-CN">面向 AI 教学的开放测量基础设施</span></span></p>
-      <div class="ab-head-grid">
-        <h1 class="essay-title" id="about-title"><span class="en">A model can know the answer <em>without being a good tutor.</em></span><span class="zh" lang="zh-CN">模型可以<wbr>知道答案<wbr><em>却未必是<wbr>好的&nbsp;Tutor。</em></span></h1>
-        <div>
-          <p class="en ab-lede">Teachometry is open measurement infrastructure for AI tutoring. We evaluate observable tutoring behavior in structured cases—not just whether the answer is right.</p><p class="zh ab-lede" lang="zh-CN">Teachometry 是面向 AI 教学的开放测量基础设施。我们在结构化案例中评估可观察的教学行为，而不只是检查答案是否正确。</p>
-          <p class="cx-actions"><a class="cta cta-ink" href="../methodology/index.html"><span class="en">Read our approach</span><span class="zh" lang="zh-CN">了解我们的方法</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a><a class="cta cta-line" href="../data/index.html"><span class="en">Explore the benchmark</span><span class="zh" lang="zh-CN">探索基准</span></a></p>
-        </div>
-      </div>
-      <figure class="ab-plate">
-        <img fetchpriority="high" src="../assets/about/press.webp" srcset="../assets/about/press-900.webp 900w, ../assets/about/press.webp 1600w, ../assets/about/press-2x.webp 3200w" sizes="(max-width: 1360px) 92vw, 1240px" alt="One line of lead type, ANSWERS ≠ TEACHING, set in a steel composing stick, its faces inked in five colors. In front lies the proof pulled from it, the colors blending across the line; behind, a brayer rests on a glass slab rolled out with the same five inks." width="1600" height="960" data-alt-en="One line of lead type, ANSWERS ≠ TEACHING, set in a steel composing stick, its faces inked in five colors. In front lies the proof pulled from it, the colors blending across the line; behind, a brayer rests on a glass slab rolled out with the same five inks." data-alt-zh="一行铅字 ANSWERS ≠ TEACHING 排在钢制排字手托里，字面上着五种颜色的墨。前面是从这行字拓下的样张，颜色沿着一行字渐次相融；后面，墨辊停在玻璃墨台上，墨台上滚开的是同样的五种墨。">
-        <figcaption class="kicker"><span><b><span class="en">Cover</span><span class="zh" lang="zh-CN">封面</span></b> · <span class="en">Five inks on one roller, blending across the line as the five dimensions do across one reply.</span><span class="zh" lang="zh-CN">五种墨在同一根墨辊上，沿着一行字彼此相融，正如五个维度在同一条回复里交织。</span></span></figcaption>
-      </figure>
+  <header class="ab-head">
+    <h1 class="essay-title" id="about-title"><span class="en">A model can know <br>the answer <em>without being <br>a good tutor.</em></span><span class="zh" lang="zh-CN">模型可以<wbr>知道答案<wbr><em>却未必是<wbr>好的&nbsp;Tutor。</em></span></h1>
+    <figure class="ab-plate">
+      <img fetchpriority="high" src="../assets/about/press.webp" srcset="../assets/about/press-900.webp 900w, ../assets/about/press.webp 1600w, ../assets/about/press-2x.webp 3200w" sizes="(max-width: 860px) 150vw, 100vw" alt="One line of lead type, ANSWERS ≠ TEACHING, set in a steel composing stick, its faces inked in five colors. In front lies the proof pulled from it, the colors blending across the line; behind, a brayer rests on a glass slab rolled out with the same five inks." width="1600" height="960" data-alt-en="One line of lead type, ANSWERS ≠ TEACHING, set in a steel composing stick, its faces inked in five colors. In front lies the proof pulled from it, the colors blending across the line; behind, a brayer rests on a glass slab rolled out with the same five inks." data-alt-zh="一行铅字 ANSWERS ≠ TEACHING 排在钢制排字手托里，字面上着五种颜色的墨。前面是从这行字拓下的样张，颜色沿着一行字渐次相融；后面，墨辊停在玻璃墨台上，墨台上滚开的是同样的五种墨。">
+      <figcaption><span class="en">Five inks on one roller, blending across the line as the five dimensions do across one reply.</span><span class="zh" lang="zh-CN">五种墨在同一根墨辊上，沿着一行字彼此相融，正如五个维度在同一条回复里交织。</span></figcaption>
+    </figure>
+    <div class="ab-say">
+      <p class="en">Teachometry is open measurement infrastructure for AI tutoring. We evaluate observable tutoring behavior in structured cases—not just whether the answer is right.</p><p class="zh" lang="zh-CN">Teachometry 是面向 AI 教学的开放测量基础设施。我们在结构化案例中评估可观察的教学行为，而不只是检查答案是否正确。</p>
+      <p><a href="../methodology/index.html"><span class="en">Read our approach</span><span class="zh" lang="zh-CN">了解我们的方法</span></a><a href="../data/index.html"><span class="en">Explore the benchmark</span><span class="zh" lang="zh-CN">探索基准</span></a></p>
     </div>
   </header>
 
@@ -228,16 +252,16 @@
     </div>
     <div>
       <h2 class="jx-h2" id="about-boundary-title"><span class="en">We measure tutors.<br>We don’t build the tutor.</span><span class="zh" lang="zh-CN">我们测量 Tutor。<br>我们不构建 Tutor。</span></h2>
-      <p class="jx-p"><span class="en">Teachometry's TutorBench engine evaluates a <code>TutorUnderTest</code> through a provider-neutral adapter boundary. Provider-specific behavior enters at the edge; the engine’s cases, contracts, evaluators, and reports remain independent.</span><span class="zh" lang="zh-CN">Teachometry 的 TutorBench 引擎评估一个 <code>TutorUnderTest</code> ，通过独立于服务提供方的适配器边界接入。服务提供方特定行为只在边缘进入；引擎的案例、契约、评估器和报告保持独立。</span></p>
+      <p class="en jx-p">TutorBench tests a tutor from the outside: it sends a case and reads the reply, whoever made the tutor. What is particular to one provider stays at the edge (in the code, a <code>TutorUnderTest</code>). The cases, contracts, evaluators and reports are the same for everyone.</p><p class="zh jx-p" lang="zh-CN">TutorBench 从外面测试一位 Tutor：把案例发过去，再读它的回复，不管它是谁做的。跟某一家服务商有关的部分只留在接口处（代码里叫 <code>TutorUnderTest</code>），案例、契约、评估器和报告对所有人都一样。</p>
       <figure class="ab-flow">
         <div class="ab-flow-row">
           <div class="ab-out"><p><span class="en">Outside our scope</span><span class="zh" lang="zh-CN">不在我们的范围内</span></p><ul><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span><span class="en">Chat application</span><span class="zh" lang="zh-CN">聊天应用</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span><span class="en">Prompt playground</span><span class="zh" lang="zh-CN">Prompt 试验场</span></span></li></ul></div>
           <div class="ab-core">
-            <div class="ab-node"><strong><code>TutorUnderTest</code></strong><small><span class="en">provider adapter boundary</span><span class="zh" lang="zh-CN">服务提供方适配器边界</span></small></div>
+            <div class="ab-node"><strong><span class="en">The tutor being tested</span><span class="zh" lang="zh-CN">被测的 Tutor</span></strong><small><span class="en">reached through one adapter</span><span class="zh" lang="zh-CN">通过同一个接口接入</span></small></div>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
             <div class="ab-node"><strong>Teachometry <span class="en">evaluation</span><span class="zh" lang="zh-CN">评测</span></strong><small><span class="en">cases · rubrics · reports</span><span class="zh" lang="zh-CN">案例 · 评分标准 · 报告</span></small></div>
           </div>
-          <div class="ab-out"><p><span class="en">Outside our scope</span><span class="zh" lang="zh-CN">不在我们的范围内</span></p><ul><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span><span class="en">Model fine-tuning</span><span class="zh" lang="zh-CN">模型微调</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span><span class="en">Admin dashboard</span><span class="zh" lang="zh-CN">管理后台</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span><span class="en">Review Workspace module</span><span class="zh" lang="zh-CN">Review Workspace 模块</span></span></li></ul></div>
+          <div class="ab-out"><p><span class="en">Outside our scope</span><span class="zh" lang="zh-CN">不在我们的范围内</span></p><ul><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span><span class="en">Model fine-tuning</span><span class="zh" lang="zh-CN">模型微调</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span><span class="en">Admin dashboard</span><span class="zh" lang="zh-CN">管理后台</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span><span class="en">Review Workspace module</span><span class="zh" lang="zh-CN">评审后台</span></span></li></ul></div>
         </div>
         <figcaption><span class="en">Same cases. Clear criteria. Reproducible evaluation.</span><span class="zh" lang="zh-CN">相同案例，清晰标准，可复现评测。</span></figcaption>
       </figure>
@@ -338,12 +362,12 @@
       <p class="ab-side-note"><span class="en">Plain answers<br><em>to fair questions.</em></span><span class="zh" lang="zh-CN">直接回答<br><em>常被问到的问题。</em></span></p>
     </div>
     <div class="ab-faq">
-      <article><h3><span class="en">What is Teachometry?</span><span class="zh" lang="zh-CN">Teachometry 是<wbr>什么？</span></h3><p class="en">Teachometry builds open instruments for measuring teaching quality. Its first instrument, TutorBench, evaluates how an AI tutor teaches: what it does with a learner in a structured case, not only whether its final answer is right.</p><p class="zh" lang="zh-CN">Teachometry 为教学质量造公开的测量仪器。第一件仪器 TutorBench 用来评测 AI Tutor 怎么教：在结构化的案例里，它对学习者做了什么，而不只是最后的答案对不对。</p></article>
-      <article><h3><span class="en">What does TutorBench measure?</span><span class="zh" lang="zh-CN">TutorBench 测<wbr>什么？</span></h3><p class="en">Five dimensions, kept separate: correctness, diagnosis, guidance, adaptation and actionability. Each finding stays tied to a case, a dimension and the evidence in the tutor’s reply.</p><p class="zh" lang="zh-CN">5 个维度，分开评：正确性、诊断、引导、适应和可执行性。每一条发现都对应具体的案例、维度，以及 Tutor 回复里的证据。</p></article>
-      <article><h3><span class="en">Is it related to Scale AI’s TutorBench?</span><span class="zh" lang="zh-CN">它<wbr>和 Scale AI 的 TutorBench 有<wbr>关系<wbr>吗？</span></h3><p class="en">No. Teachometry’s TutorBench is an independent project. It is not affiliated with Scale AI’s separately named TutorBench dataset.</p><p class="zh" lang="zh-CN">没有。Teachometry 的 TutorBench 是独立项目，与 Scale AI 另行发布的同名 TutorBench 数据集没有关联。</p></article>
-      <article><h3><span class="en">Are there results or rankings yet?</span><span class="zh" lang="zh-CN">现在<wbr>有<wbr>评测<wbr>结果<wbr>或<wbr>排名<wbr>了<wbr>吗？</span></h3><p class="en">Not yet. TutorBench is in Developer Preview: the cases and the method are public, but no calibrated public run has been published, so the results table is empty on purpose.</p><p class="zh" lang="zh-CN">还没有。TutorBench 目前是开发者预览版：案例和方法都已公开，但还没有发布经过校准的公开评测，所以结果表是有意留空的。</p></article>
-      <article><h3><span class="en">What is in the public case set?</span><span class="zh" lang="zh-CN">公开<wbr>案例集<wbr>里<wbr>有<wbr>什么？</span></h3><p class="en">48 cases across 5 subjects: 24 learning situations, each written in English and in Simplified Chinese, released under <span class="ab-nobr">CC BY 4.0</span> and downloadable as JSON. Each case is written from the learner’s side: what they say, what they believe and what they are trying to do.</p><p class="zh" lang="zh-CN">48 个案例，覆盖 5 个学科：24 个学习情境，每个都有英文版和简体中文版，以 <span class="ab-nobr">CC BY 4.0</span> 许可发布，可以下载 JSON。每个案例都站在学习者一边来写：说了什么、相信什么、想做到什么。</p></article>
-      <article><h3><span class="en">Can I run it myself?</span><span class="zh" lang="zh-CN">我<wbr>可以<wbr>自己<wbr>运行<wbr>吗？</span></h3><p class="en">Yes. The software is open source under <span class="ab-nobr">Apache-2.0</span>. The Quickstart runs four fixed cases with deterministic checks and needs no API key. After that you can connect your own tutor.</p><p class="zh" lang="zh-CN">可以。软件以 <span class="ab-nobr">Apache-2.0</span> 开源。Quickstart 用 4 个固定案例做确定性检查，不需要 API Key。之后可以接入你自己的 Tutor。</p></article>
+      <article><h3><span class="en">What is Teachometry?</span><span class="zh" lang="zh-CN">Teachometry 是什么？</span></h3><p class="en">Teachometry builds open instruments for measuring teaching quality. Its first instrument, TutorBench, evaluates how an AI tutor teaches: what it does with a learner in a structured case, not only whether its final answer is right.</p><p class="zh" lang="zh-CN">Teachometry 为教学质量造公开的测量仪器。第一件仪器 TutorBench 用来评测 AI Tutor 怎么教：在结构化的案例里，它对学习者做了什么，而不只是最后的答案对不对。</p></article>
+      <article><h3><span class="en">What does TutorBench measure?</span><span class="zh" lang="zh-CN">TutorBench 测什么？</span></h3><p class="en">Five dimensions, kept separate: correctness, diagnosis, guidance, adaptation and actionability. Each finding stays tied to a case, a dimension and the evidence in the tutor’s reply.</p><p class="zh" lang="zh-CN">5 个维度，分开评：正确性、诊断、引导、适应和可执行性。每一条发现都对应具体的案例、维度，以及 Tutor 回复里的证据。</p></article>
+      <article><h3><span class="en">Is it related to Scale AI’s TutorBench?</span><span class="zh" lang="zh-CN">它和 Scale AI 的 TutorBench 有关系吗？</span></h3><p class="en">No. Teachometry’s TutorBench is an independent project. It is not affiliated with Scale AI’s separately named TutorBench dataset.</p><p class="zh" lang="zh-CN">没有。Teachometry 的 TutorBench 是独立项目，与 Scale AI 另行发布的同名 TutorBench 数据集没有关联。</p></article>
+      <article><h3><span class="en">Are there results or rankings yet?</span><span class="zh" lang="zh-CN">现在有评测结果或排名了吗？</span></h3><p class="en">Not yet. TutorBench is in Developer Preview: the cases and the method are public, but no calibrated public run has been published, so the results table is empty on purpose.</p><p class="zh" lang="zh-CN">还没有。TutorBench 目前是开发者预览版：案例和方法都已公开，但还没有发布经过校准的公开评测，所以结果表是有意留空的。</p></article>
+      <article><h3><span class="en">What is in the public case set?</span><span class="zh" lang="zh-CN">公开案例集里有什么？</span></h3><p class="en">48 cases across 5 subjects: 24 learning situations, each written in English and in Simplified Chinese, released under <span class="ab-nobr">CC BY 4.0</span> and downloadable as JSON. Each case is written from the learner’s side: what they say, what they believe and what they are trying to do.</p><p class="zh" lang="zh-CN">48 个案例，覆盖 5 个学科：24 个学习情境，每个都有英文版和简体中文版，以 <span class="ab-nobr">CC BY 4.0</span> 许可发布，可以下载 JSON。每个案例都站在学习者一边来写：说了什么、相信什么、想做到什么。</p></article>
+      <article><h3><span class="en">Can I run it myself?</span><span class="zh" lang="zh-CN">我可以自己运行吗？</span></h3><p class="en">Yes. The software is open source under <span class="ab-nobr">Apache-2.0</span>. The Quickstart runs four fixed cases with deterministic checks and needs no API key. After that you can connect your own tutor.</p><p class="zh" lang="zh-CN">可以。软件以 <span class="ab-nobr">Apache-2.0</span> 开源。Quickstart 用 4 个固定案例做确定性检查，不需要 API Key。之后可以接入你自己的 Tutor。</p></article>
     </div>
   </section>
 
@@ -358,14 +382,11 @@
 
 <footer class="foot" id="colophon">
   <div class="wrap">
+    <p class="foot-mast"><span><span class="en">Vol. 0, No. 1</span><span class="zh" lang="zh-CN">第 0 卷第 1 期</span></span><span><span class="en">Open instruments for teaching quality</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器</span></span><span>2026</span></p>
+    <p class="foot-word"><img src="../assets/logo/teachometry-signature.svg" alt="Teachometry" width="1070" height="298" loading="lazy" decoding="async"></p>
     <div class="foot-grid">
-      <div class="foot-brand">
-        <p class="foot-word"><img src="../assets/logo/teachometry-signature.svg" alt="Teachometry" width="300" height="84" loading="lazy" decoding="async"></p>
-        <p><span class="en">Open instruments for teaching quality.</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器。</span></p>
-        <p class="tb-line"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
-      </div>
       <nav aria-label="Footer">
-        <p class="kicker"><span class="en">Product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <p class="foot-h"><span class="en">The product</span><span class="zh" lang="zh-CN">产品</span></p>
         <a href="../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
         <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
         <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
@@ -374,7 +395,7 @@
         <a href="../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
       </nav>
       <nav aria-label="Resources">
-        <p class="kicker"><span class="en">Resources</span><span class="zh" lang="zh-CN">资源</span></p>
+        <p class="foot-h"><span class="en">To read</span><span class="zh" lang="zh-CN">阅读</span></p>
         <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
         <a href="../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
         <a href="../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
@@ -383,7 +404,7 @@
         <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
       </nav>
       <nav aria-label="Project">
-        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <p class="foot-h"><span class="en">The project</span><span class="zh" lang="zh-CN">项目</span></p>
         <a href="../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
         <a href="../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
         <a href="../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
@@ -391,13 +412,17 @@
         <a href="../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
         <a href="../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
       </nav>
-      <div class="colophon">
-        <p class="kicker"><span class="en">Colophon</span><span class="zh" lang="zh-CN">版权页</span></p>
-        <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
-      </div>
+      <figure class="foot-code">
+        <img src="../assets/cases/spectrum.svg" width="270" height="62" loading="lazy" decoding="async" alt="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-en="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-zh="全部公开案例叠加后的光谱：线越粗，测这项能力的案例越多。">
+        <figcaption><span><span class="en">48 cases</span><span class="zh" lang="zh-CN">48 个案例</span></span><span><span class="en">27 capabilities</span><span class="zh" lang="zh-CN">27 项能力</span></span></figcaption>
+      </figure>
     </div>
-    <img class="foot-seal" src="../assets/logo/teachometry-seal.svg" alt="" width="204" height="204" loading="lazy" decoding="async">
-    <div class="foot-legal"><p>© 2026 Teachometry · <span class="en">Developer Preview · Software Apache-2.0 · Content CC&nbsp;BY&nbsp;4.0</span><span class="zh" lang="zh-CN">开发者预览 · 软件 Apache-2.0 · 内容 CC&nbsp;BY&nbsp;4.0</span></p><a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a></div>
+    <div class="foot-legal">
+      <p><span class="en">© 2026 Teachometry. Developer Preview. Software Apache-2.0, content CC&nbsp;BY&nbsp;4.0.</span><span class="zh" lang="zh-CN">© 2026 Teachometry，开发者预览。软件 Apache-2.0，内容 CC&nbsp;BY&nbsp;4.0。</span></p>
+      <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
+      <p class="tb-line"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      <a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a>
+    </div>
   </div>
 </footer>
 

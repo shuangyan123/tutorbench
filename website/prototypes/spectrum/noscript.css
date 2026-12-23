@@ -1,0 +1,24 @@
+/* Teachometry · Spectrum: the page when its scripts do not run (linked from <noscript> in every head).
+   Everything a reader can read or follow stays; what only a script could answer is taken away, and
+   what a script would open one at a time is laid out whole. */
+.menu-btn, .search-btn, .lang, .h-link, .ax-part-link, .cite-copy, .ax-deep-side,
+[data-copy], [data-copy-run], [data-copy-form], [data-copy-code], [data-copy-text], [data-copy-from],
+.hero-hint, .seq-read, .scope-cap,
+.cx-rail, .cx-controls, .dc-controls, .b-tools, .ax-filter, [data-subjects], [data-run-form],
+[data-atlas], [data-play] { display: none !important; }
+
+/* the cover: one still of the kaleidoscope, and no scroll set aside for turning it */
+.hero[data-hero] { height: auto; }
+.hero-stage { position: relative; }
+.masthead { margin-top: 0; }
+.seq.seq-still { opacity: 1; }
+@media (max-aspect-ratio: 9/10) { .seq-still { left: 50%; top: 34%; width: 92vw; height: 92vw; transform: translate(-50%, -50%); } }
+[data-reveal] { transform: none; }
+
+/* the five ways to run, one after another */
+.rn-panel[hidden] { display: block; }
+.rn-panel + .rn-panel { margin-top: 64px; }
+
+/* the contact address is a button only so that a click can copy it: without scripts it is a line of type */
+.ct-mail button[data-copy-text] { display: block !important; cursor: text; user-select: text; }
+#contact-copy { display: none; }

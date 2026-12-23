@@ -48,6 +48,8 @@ function section(e, z) {
     }
     return biP("p", i === 0 ? "ch-first" : "", esc(block.text), esc(other.text));
   }).join("\n        ");
+  // under the thesis a short text stands in two columns, seen whole; a long one stays in one, so nobody scrolls back up
+  const rest = e.blocks.slice(1).reduce((n, b) => n + (b.kind === "list" ? b.items.join("").length : b.text.length), 0);
   const numeral = e.numeral === undefined ? "" : `<span class="ch-num">${e.numeral}<span class="visually-hidden">. </span></span>`;
   return `<section class="ch-sec${e.numeral === undefined ? " ch-sec-plain" : ""}" id="${id}" aria-labelledby="${id}-title">
       <div class="ch-rail">
@@ -55,7 +57,7 @@ function section(e, z) {
         <p class="zh ch-sub" lang="en">${esc(z.englishTitle)}</p>
         <a class="ch-anchor" href="#${id}" data-aria-label-en="${esc(`Link to this section: ${e.title}`)}" data-aria-label-zh="${esc(`本节链接：${z.title}`)}" aria-label="${esc(`Link to this section: ${e.title}`)}">§</a>
       </div>
-      <div class="ch-text prose">
+      <div class="ch-text prose${rest <= 760 ? " ch-two" : ""}">
         ${blocks}
       </div>
     </section>`;
@@ -92,7 +94,7 @@ const LANGUAGES = bi("Drafted in Chinese. The English and Chinese texts are equa
 const approvals = en.revisions.filter((r) => r.version === undefined);
 const facts = approved
   ? [
-    [bi("Approved", "批准"), `${time(approvals.at(-1).date)} <a href="#history">${bi("Revision history", "修订历史")}</a>`],
+    [bi("Approved", "批准于"), `${time(approvals.at(-1).date)} <a href="#history">${bi("Revision history", "修订历史")}</a>`],
     ...(approvals.length > 1 ? [[bi("Last revised", "最近修订"), time(en.date)]] : []),
     [bi("Languages", "语言"), `${LANGUAGES} <a class="nw" href="#note-languages">${bi("About the editions", "关于两版")}</a>`],
   ]
@@ -102,17 +104,16 @@ const facts = approved
     [bi("Languages", "语言"), `${LANGUAGES} <a class="nw" href="#note-languages">${bi("About the editions", "关于两版")}</a>`],
   ];
 const kicker = approved
-  ? `<span>${bi(`Approved ${esc(dateEn(approvals.at(-1).date))}`, `${esc(dateZh(approvals.at(-1).date))}批准`)}</span>`
+  ? ""
   : `<span>${bi(esc(status[0]), esc(status[1]))}</span>`;
 
 const body = `<main id="main" class="ch">
   <header class="ch-head">
     <div class="wrap">
-      <p class="essay-meta kicker"><span class="issue">${bi("Charter", "宪章")}</span><span class="rule" aria-hidden="true"></span>${kicker}</p>
-      <h1 class="ch-title" id="charter-title">${bi(esc(en.title).replace(/ Charter$/u, " <em>Charter</em>"), esc(zh.title).replace(/ 宪章$/u, " <em>宪章</em>"))}</h1>
+${approved ? "" : `      <p class="essay-meta kicker"><span class="issue">${bi("Charter", "宪章")}</span><span class="rule" aria-hidden="true"></span>${kicker}</p>\n`}      <h1 class="ch-title" id="charter-title">${bi(esc(en.title).replace(/ Charter$/u, " <em>Charter</em>"), esc(zh.title).replace(/ 宪章$/u, " <em>宪章</em>"))}</h1>
       <p class="zh ch-alt" lang="en">${esc(zh.alternateTitle)}</p>
       <dl class="ch-ledger${facts.length === 4 ? "" : ` ch-ledger-${facts.length}`}">
-        ${facts.map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`).join("\n        ")}
+        ${facts.map(([term, value]) => `<div><dt>${term}</dt> <dd>${value}</dd></div>`).join("\n        ")}
       </dl>
     </div>
   </header>

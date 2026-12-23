@@ -81,10 +81,11 @@ cover, re-render with `node website/prototypes/spectrum/tools/build-share-cards.
 Fonts and speed. The site serves its own fonts (`fonts.css`, `assets/fonts/`, all SIL OFL): the
 same Google Fonts files, limited to the weights the pages use and cut to the characters they contain
 (the Chinese faces hold only the ~1,100 characters on the pages). Each Chinese face is split into
-three files that `unicode-range` picks from: `-core` (the few Chinese characters English pages show,
-such as the "中" of the language switch, about 10 KB), `-base` (Latin and punctuation) and the large
-file with the other Chinese characters, so an English page no longer fetches a whole Chinese face
-for one character. `tools/build-fonts.py` rebuilds them; `tests/spectrum-site.test.ts` fails when a
+three files that `unicode-range` picks from: `-core` (the few Chinese characters English pages show),
+`-base` (Latin and punctuation) and the large file with the other Chinese characters, so an English
+page no longer fetches a whole Chinese face for one character. The English cover's two Chinese lines
+have small faces of their own (`-cover`), and the "中" of the language switch is a drawing.
+`tools/build-fonts.py` rebuilds them (versions pinned in `tools/requirements.txt`); `tests/spectrum-site.test.ts` fails when a
 page gains a Chinese character the fonts lack. On a
 first visit the page paints in the reader's own fonts and `fonts.css` is switched on right after the
 first paint (the head script in `index.html`); once the fonts are cached, later pages load them up
@@ -124,6 +125,27 @@ Boundaries kept: no model scores, rankings or model names; the tutoring exchange
 constructed example (the same one used by Micro-Review) and the five-dimension reading
 is labelled as illustrative, not a TutorBench score. Teachometry uses its own wordmark, signature
 and seal (`assets/logo/`); the TutorBench mark stays separate.
+
+## Shared by every page (December 2026)
+
+- **Light.** `<body data-light="…">` picks the chapter's own light (`assets/light/`): method, cases,
+  results, essays, micro, archive and observatory. The home page and the pages about us keep
+  `assets/atmos.webp`.
+- **Menu.** Pointing at a link (or reaching it with the keyboard) shows that page's picture beside
+  the list: `assets/menu/`, cut from the covers by `tools/build-menu.py`.
+- **Chinese titles** break between words, never inside one: the build (`breakChineseTitles` in
+  `src/cli/spectrum-site.ts`) puts a `<wbr>` between words and the styles keep the rest together. A
+  new kind of large title goes in both lists, the one there and the `keep-all` rule in `spectrum.css`.
+- **Without scripts** `noscript.css` lays out what a script would open (the five ways to run, the
+  cover's still) and takes away what only a script could answer. A new control that needs a script
+  goes in its list.
+- **Case spectra** in generated pages are drawn by `tools/signature-svg.mjs`, the same drawing as
+  `signature.js`, so they are there before any script runs.
+- **Next page.** The build adds speculation rules that fetch a page of the site when its link is
+  pointed at; their hash is in the content security policy. The sitemap lists each page's pictures
+  (`src/cli/sitemap-images.ts`).
+- `scripts/website-spectrum-hit-test.mjs` checks all of this in a real browser: no text in the colour
+  of its ground, no title broken inside a word, and a page without scripts that still works.
 
 ## The Journal (`blog/`)
 

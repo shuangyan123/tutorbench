@@ -212,7 +212,8 @@ test.after(async () => {
 test("the published Charter pages show every paragraph of their edition, under stable anchors", async () => {
   const { en, zh } = await editions();
   for (const [file, edition, locale] of [["charter/index.html", en, "en"], ["zh-cn/charter/index.html", zh, "zh-CN"]] as const) {
-    const html = await page(spectrum, file);
+    // Chinese display lines carry <wbr> between words (breakChineseTitles): a place to break, not text
+    const html = (await page(spectrum, file)).replaceAll("<wbr>", "");
     assert.match(html, new RegExp(`<html lang="${locale}"`, "u"), file);
     for (const text of charterTexts(edition)) assert.ok(html.includes(shown(text)), `${file} does not show: ${text.slice(0, 50)}`);
     for (const section of edition.sections) {

@@ -42,22 +42,30 @@
 .hero-copy, .hero-hint, .seq-read { transition: opacity .3s linear; }
 .hero-copy, .hero-hint { opacity: calc(1 - var(--p, 0) * 13.5) !important; }  /* gone after the same ~27vh of scroll as before the cover grew */
 .hero-hint { z-index: 2; }
-.hero[data-narrow] .seq-read { display: none; }
-/* phones and tall windows: a shorter turn (about 1.4 screens), so the masthead arrives before the reader wonders */
-.hero[data-narrow] { height: 240vh; }
-.hero[data-narrow] .hero-copy, .hero[data-narrow] .hero-hint { opacity: calc(1 - var(--p, 0) * 5.2) !important; }  /* the same ~27vh fade over the shorter turn */
+/* phones and tall windows (cover.js asks the same query when it places the eyepiece): a shorter turn
+   (about 1.4 screens), so the masthead arrives before the reader wonders */
+@media (max-aspect-ratio: 9/10) {
+  .hero[data-hero] { height: 240vh; }
+  .hero[data-hero] .seq-read { display: none; }
+  .hero[data-hero] .hero-copy, .hero[data-hero] .hero-hint { opacity: calc(1 - var(--p, 0) * 5.2) !important; }  /* the same ~27vh fade over the shorter turn */
+}
 .hero-copy {
   position: absolute; z-index: 2; left: max(var(--gutter), env(safe-area-inset-left, 0px)); bottom: clamp(56px, 9vh, 96px); width: min(calc(100% - 2 * var(--gutter)), 640px); border-radius: 22px; padding: clamp(22px, 2.6vw, 36px);
   display: grid; gap: 16px;
 }
-.hero:not([data-narrow]) .hero-copy { width: clamp(430px, 36vw, 520px); }
-.hero[data-narrow] .display { font-size: clamp(38px, 11vw, 56px); }
-.hero[data-narrow] .hero-copy { bottom: 64px; }
-.hero[data-narrow] .hero-corner { display: none; }
-.hero[data-narrow] .hero-hint { right: auto; left: max(var(--gutter), env(safe-area-inset-left, 0px)); bottom: 18px; }
+.hero[data-hero] .hero-copy { width: clamp(430px, 36vw, 520px); }
+@media (max-aspect-ratio: 9/10) {
+  .hero[data-hero] .hero-copy { width: min(calc(100% - 2 * var(--gutter)), 640px); bottom: 64px; }
+  .hero[data-hero] .display { font-size: clamp(38px, 11vw, 56px); }
+  .hero[data-hero] .hero-corner { display: none; }
+  .hero[data-hero] .hero-hint { right: auto; left: max(var(--gutter), env(safe-area-inset-left, 0px)); bottom: 18px; }
+}
 .hero-q { display: grid; gap: 4px; font-size: 11px; line-height: 1.4; letter-spacing: .06em; text-transform: none; color: var(--ink-3); }
 .hero-q span[lang="zh-CN"] { font-family: var(--f-ui); letter-spacing: .04em; }
 .hero-alt { font-family: var(--f-text); font-style: italic; font-size: clamp(17px, 1.5vw, 22px); color: var(--ink-2); margin-top: -4px; }
+/* the English cover's two Chinese lines have small files of their own (tools/build-fonts.py) */
+:root[data-lang="en"] .hero-q [lang="zh-CN"] { font-family: "Noto Sans SC Cover", "PingFang SC", "Microsoft YaHei", sans-serif; }
+:root[data-lang="en"] .hero-alt [lang="zh-CN"] { font-family: "Noto Serif SC Cover", "Songti SC", "SimSun", serif; }
 .hero-alt [lang="zh-CN"] { font-family: "Noto Serif SC", serif; font-style: normal; }
 :root[data-lang="zh"] .hero-alt .zh { font-family: "Newsreader", "Newsreader Fallback", serif; }
 .cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
@@ -117,6 +125,8 @@
 .np-gloss { text-align: center; font-family: var(--f-text); font-size: clamp(13px, 1.05vw, 15px); color: var(--ink-2); padding-block: 2px 10px; text-wrap: balance; }
 .np-gloss b { font-weight: 600; color: var(--ink); letter-spacing: .01em; }
 .np-gloss i { font-family: var(--f-mono); font-style: normal; font-size: .86em; letter-spacing: .02em; margin-inline: .3em; }
+.np-gloss a { border-bottom: 1px solid var(--hair-2); margin-left: .5em; padding-block: 4px; }
+.np-gloss a:hover { border-color: currentColor; }
 .np-gloss abbr { text-decoration: none; font-style: italic; margin-right: .25em; }
 :root[data-lang="zh"] .np-gloss { font-size: clamp(13px, 1vw, 14.5px); }
 .mast-grid { margin-top: clamp(40px, 5vw, 72px); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 5vw, 88px); align-items: start; }
@@ -301,13 +311,48 @@
 .pq-mark i:nth-child(4) { --bead: var(--bead3); }
 .pq-mark i:nth-child(5) { --bead: var(--bead4); }
 
-/* ---------------------------------------------------------------- §6 essays */
-.essays-all { margin-top: 22px; }
-.e-meta { display: flex; gap: 14px; font: 400 11px/1.4 var(--f-mono); letter-spacing: .08em; color: var(--ink-3); text-transform: uppercase; }
-.e-dek { font-family: var(--f-text); font-size: 16.5px; line-height: 1.55; color: var(--ink-2); max-width: 36em; }
+/* ---------------------------------------------------------------- §6 essays
+   The four newest, each under its own cover: the lead essay wide, the others beside it. */
+.essays { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.62fr) repeat(3, minmax(0, 1fr)); gap: clamp(20px, 2vw, 28px); margin-top: 14px; }
+.essays a { display: grid; gap: 7px; align-content: start; }
+.essays img { width: 100%; height: clamp(230px, 22vw, 340px); object-fit: cover; margin-bottom: 10px; transition: filter .5s; }
+.essays li:nth-child(1) img { object-position: 50% 62%; }
+.essays li:nth-child(4) img { object-position: 50% 58%; }
+.e-meta { font: italic 400 15px/1.4 var(--f-text); color: var(--ink-3); }
+.essays h3 { font-family: var(--f-display); font-weight: 400; font-size: clamp(22px, 1.75vw, 27px); line-height: 1.06; }
+.essays li:first-child h3 { font-size: clamp(32px, 3vw, 46px); line-height: 1; }
+.essays h3 > span { text-decoration: underline 1px transparent; text-underline-offset: .16em; transition: text-decoration-color .25s; }
+.e-dek { font-family: var(--f-text); font-size: 17px; line-height: 1.55; color: var(--ink-2); max-width: 30em; }
+.essays li:not(:first-child) .e-dek { display: none; }
+@media (hover: hover) { .essays a:hover h3 > span { text-decoration-color: currentColor; } .essays a:hover img { filter: brightness(1.06); } }
+:root[data-lang="zh"] .e-meta { font-size: 14px; }
+:root[data-lang="zh"] .essays h3 { font-weight: 600; font-size: clamp(17px, 1.35vw, 20px); line-height: 1.45; }
+:root[data-lang="zh"] .essays li:first-child h3 { font-size: clamp(25px, 2.2vw, 33px); line-height: 1.3; }
 :root[data-lang="zh"] .e-dek { font-size: 15.5px; line-height: 1.85; }
-.review-note { font-family: var(--f-text) !important; font-style: italic; color: var(--ink-3) !important; border-top: 1px solid var(--hair); padding-top: 10px; }
-:root[data-lang="zh"] .review-note { font-style: normal; }
+/* the way on, and a minute's judgment for whoever would rather try than read */
+.essays-all { margin-top: 22px; }
+.review { align-self: start; margin-top: 22px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px clamp(24px, 3vw, 48px); padding-top: 18px; border-top: 1px solid var(--ink); }
+.review > * { grid-column: 1; }
+.review h3 { font-family: var(--f-display); font-weight: 400; font-size: clamp(28px, 2.6vw, 40px); line-height: 1.06; }
+.review h3 em { font-style: italic; }
+:root[data-lang="zh"] .review h3 { font-weight: 600; font-size: clamp(22px, 1.8vw, 27px); line-height: 1.4; }
+.review p:not(.kicker) { font: 400 17px/1.55 var(--f-text); color: var(--ink-2); }
+.review :is(p:not(.kicker, .review-note), .text-link) { grid-column: 2; }
+.review p:not(.kicker, .review-note) { grid-row: 1 / 3; }
+.review .text-link { grid-row: 3; }
+.review .review-note { grid-row: 3; font-style: italic; font-size: 15.5px; color: var(--ink-3); }
+:root[data-lang="zh"] .review p:not(.kicker) { font-size: 15.5px; line-height: 1.85; font-style: normal; }
+@media (max-width: 960px) { .essays { grid-template-columns: repeat(2, minmax(0, 1fr)); } .essays img { height: 46vw; } }
+@media (max-width: 640px) {
+  /* the lead essay under its cover, the other three as rows with a small one */
+  .essays { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .essays img { height: 74vw; }
+  .essays li:not(:first-child) a { grid-template-columns: 34vw minmax(0, 1fr); column-gap: 16px; }
+  .essays li:not(:first-child) img { grid-row: 1 / 3; height: 34vw; margin: 0; }
+  .essays li:not(:first-child) .e-meta { align-self: end; }
+  .review { grid-template-columns: minmax(0, 1fr); }
+  .review > *, .review > :is(p, .text-link, .review-note):not(.kicker) { grid-column: 1; grid-row: auto; }
+}
 
 /* ---------------------------------------------------------------- notes */
 .notes-body { display: grid; gap: 18px; border-top: 3px double var(--ink); padding-top: 22px; }
@@ -345,7 +390,7 @@
   .hero-copy > *, .hero-corner, .hero-hint { animation: none; opacity: 1; transform: none; }
   .hero-copy { animation: none; visibility: visible; }
   [data-reveal] { transform: none; transition: none; }
-  .hero, .hero[data-narrow] { height: auto; }
+  .hero, .hero[data-hero] { height: auto; }
   .hero-hint { display: none; }
   .masthead { margin-top: 0; }
 }
@@ -354,15 +399,11 @@
 :root[data-motion="reduce"] .hero-copy > *, :root[data-motion="reduce"] .hero-corner, :root[data-motion="reduce"] .hero-hint { animation: none; opacity: 1; transform: none; }
 :root[data-motion="reduce"] .hero-copy { animation: none; visibility: visible; }
 :root[data-motion="reduce"] [data-reveal] { transform: none; transition: none; }
-:root[data-motion="reduce"] .hero, :root[data-motion="reduce"] .hero[data-narrow] { height: auto; }
+:root[data-motion="reduce"] .hero, :root[data-motion="reduce"] .hero[data-hero] { height: auto; }
 :root[data-motion="reduce"] .hero-hint { display: none; }
 :root[data-motion="reduce"] .masthead { margin-top: 0; }
 
 /* ---------------------------------------------------------------- spectral signature (signature.js) */
-.sig { display: block; width: 100%; height: 34px; border-radius: 3px; background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px rgba(14, 15, 20, .06); }
-.sig-cont { opacity: .2; }
-.sig-halo { opacity: .5; }
-.sig-tick { fill: rgba(14, 15, 20, .28); }
 .spec .sig { height: 34px; }
 .atlas-k { margin: 0; }
 .atlas-body { position: relative; --lab: clamp(150px, 18vw, 230px); }

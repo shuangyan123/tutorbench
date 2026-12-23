@@ -820,5 +820,21 @@ export function renderAboutPage(
     <section class="about-open" aria-labelledby="about-open-title"><div class="shell about-open-layout"><div class="about-open-intro"><p class="eyebrow">Open by design</p><h2 id="about-open-title">A shared resource<br>for the AI tutoring community.</h2><p>Teachometry is developed in the open, with separate boundaries for software, authored benchmark content, and the TutorBench name and brand assets.</p></div><div class="about-resource-grid">${renderAboutResource("Licensing scope", "Read the boundaries", `${licenseRoot}/docs/licensing.md`, "document")}${renderAboutResource("Software license", "Apache-2.0", `${licenseRoot}/LICENSE`, "code")}${renderAboutResource("Benchmark content", "CC BY 4.0", `${licenseRoot}/LICENSES/CC-BY-4.0.txt`, "bookmark")}${renderAboutResource("TutorBench Brand Policy", "Usage guidelines", `${licenseRoot}/LICENSES/BRAND-POLICY.md`, "shield")}${renderAboutResource("Contributing", "Get involved", `${licenseRoot}/CONTRIBUTING.md`, "user")}${renderAboutResource("Security", "Report an issue", `${licenseRoot}/SECURITY.md`, "shield")}${renderAboutResource("GitHub", "View repository", SITE_GITHUB_URL, "github")}</div></div></section>
     ${renderTeachometryFooter(artifacts)}`,
   );
-  return { ...about, faq: siteFaq(benchmark, uiLocale) };
+  return {
+    ...about,
+    faq: siteFaq(benchmark, uiLocale),
+    seo: {
+      ...about.seo,
+      video: {
+        name: uiLocale === "zh-CN" ? "请继续提问" : "Keep asking",
+        description: uiLocale === "zh-CN"
+          ? "一部 42 秒的无声短片：一颗蒲公英种子飘起、落在水面，字幕每一句都出自 Teachometry 写给学习者的信。"
+          : "A 42-second silent film: one dandelion seed lets go, drifts and touches still water. Every subtitle is a line of Teachometry's letter to learners.",
+        file: "/assets/about/vision.mp4",
+        poster: "/assets/about/vision-poster.webp",
+        seconds: 42,
+        uploadDate: "2026-12-04",
+      },
+    },
+  };
 }

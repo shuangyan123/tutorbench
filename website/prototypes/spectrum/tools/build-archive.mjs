@@ -116,11 +116,13 @@ const AXIS_HINTS = {
   engineering: ["Did it change the software?", "它改动了软件吗？"],
   standing: ["Does it bind us?", "它对我们有约束力吗？"],
 };
+/** the axis's name; pressed, it says what the axis asks (a mouse resting on it shows the same) */
+const why = (axis, name, more = "") => `<details class="ax-why"><summary${hint(axis)}>${name}</summary><p>${bi(...AXIS_HINTS[axis].map(esc))}${more}</p></details>`;
 const hint = (axis) => {
   const [en, zh] = AXIS_HINTS[axis];
   return ` class="ax-hint" title="${esc(en)}" data-title-en="${esc(en)}" data-title-zh="${esc(zh)}"`;
 };
-function statusDl(r, k, { compact = false } = {}) {
+function statusDl(r, k, { compact = false, from } = {}) {
   const s = r.status;
   const small = (parts) => (parts.length === 0 ? "" : `<small>${parts.join(" · ")}</small>`);
   // a date in a status note is prose ("merged December 4, 2026"); only table columns keep 2026-12-04
@@ -133,7 +135,7 @@ function statusDl(r, k, { compact = false } = {}) {
     ["engineering", bi("Engineering", "工程状态"), `${k.V(label(A.ENGINEERING_STATUS, s.engineering.value))}${compact ? "" : small(note(s.engineering))}`],
     ["standing", bi("Standing", "规范地位"), `${k.V(label(A.STANDING, s.standing.value))}${compact ? "" : small(note(s.standing))}`],
   ];
-  return `<dl class="ax-status">${cells.map(([axis, t, d]) => `<div><dt><span${hint(axis)}>${t}</span></dt><dd>${d}</dd></div>`).join("")}</dl>`;
+  return `<dl class="ax-status">${cells.map(([axis, t, d]) => `<div><dt>${why(axis, t, axis === "standing" ? ` <a href="${link(from, A.ARCHIVE_PAGES.principles)}">${bi("Every principle, and where it is written", "看看有哪些原则，写在哪里")}</a>` : "")}</dt><dd>${d}</dd></div>`).join("")}</dl>`;
 }
 const evidenceShort = (r) => {
   const s = r.status.evidence;
@@ -208,6 +210,13 @@ function addPage(path, { copy, body, current = "archive" }) {
   pages.push({ path, html });
 }
 
+// every record has its own picture: one of 24 drill cores (render/archive_parts.py `specimen`), chosen
+// from the record's own number so it never changes as records are added, and so that the first records
+// of each kind all differ
+const PICTURES = 24;
+const PIC_FROM = { research: 0, question: 8, thought: 18 };
+const postcardOf = (r) => pad((Number(r.id.slice(-3)) * 7 + PIC_FROM[r.type]) % PICTURES);
+
 const kicker = (issue, ...rest) => `<p class="ax-kick"><span class="issue">${issue}</span><span class="rule" aria-hidden="true"></span>${rest.map((x) => `<span>${x}</span>`).join("")}</p>`;
 const EMPTY = () => `<p class="ax-empty">${bi("No record is public yet. Each record appears here once the founder approves it.", "目前还没有公开的档案。每条档案经创始人批准后才会出现在这里。")}</p>`;
 const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...archive.strata.flatMap((s) => s.events.map((e) => e.date))].sort().at(-1);
@@ -231,16 +240,9 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
   const TYPES = Object.keys(A.ARCHIVE_RECORD_TYPES);
   const bays = Object.entries(A.ARCHIVE_SHELVES).map(([key, s]) => ({ key, s, on: records.filter((r) => r.shelves[0] === key).sort((a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type) || a.id.localeCompare(b.id)) })).filter((b) => b.on.length > 0);
   const onShelf = bays.flatMap((b) => b.on.map((r) => ({ r, s: b.s })));
-  // every card shows its own picture: one of 24 drill cores (render/archive_parts.py `specimen`), chosen
-  // from the record's own number so it never changes as records are added, and so that the first records
-  // of each kind all differ
-  const PICTURES = 24;
-  const PIC_FROM = { research: 0, question: 8, thought: 18 };
   const postcard = (r, s, i) => {
-    const n = Number(r.id.slice(-3));
     const [y, m, d] = r.issued.split("-");
-    const pic = String((n * 7 + PIC_FROM[r.type]) % PICTURES).padStart(2, "0");
-    return `<li class="ax-pc k-${r.type} p-${pic}" style="--i:${i}"><a href="${recordHref(from, r.id)}" data-id="${r.id}"><span class="ax-pc-name">${r.id} ${k.I(r.title)}</span><span class="ax-pc-back" aria-hidden="true"><span class="ax-pc-msg"><span class="ax-pc-id">${r.id}</span><span class="ax-pc-t">${k.I(r.title)}</span></span><span class="ax-pc-to"><span>${k.V(A.ARCHIVE_RECORD_TYPES[r.type].label)}</span><span>${k.V(s.label)}</span></span><span class="ax-pc-pm">${y}<br>${m}·${d}</span></span></a></li>`;
+    return `<li class="ax-pc k-${r.type} p-${postcardOf(r)}" style="--i:${i}"><a href="${recordHref(from, r.id)}" data-id="${r.id}"><span class="ax-pc-name">${r.id} ${k.I(r.title)}</span><span class="ax-pc-back" aria-hidden="true"><span class="ax-pc-msg"><span class="ax-pc-id">${r.id}</span><span class="ax-pc-t">${k.I(r.title)}</span></span><span class="ax-pc-to"><span>${k.V(A.ARCHIVE_RECORD_TYPES[r.type].label)}</span><span>${k.V(s.label)}</span></span><span class="ax-pc-pm">${y}<br>${m}·${d}</span></span></a></li>`;
   };
   const card = ({ r, s }) => `<article class="ax-card" data-for="${r.id}" hidden><p class="k"><span class="id">${r.id}</span><span>${k.V(A.ARCHIVE_RECORD_TYPES[r.type].label)}</span><span>${k.V(s.label)}</span>${stamp(r)}</p><h3><a href="${recordHref(from, r.id)}">${k.I(r.title)}</a></h3><p class="w">${k.I(r.line)}</p><a class="ax-more" href="${recordHref(from, r.id)}">${bi("Read the record", "阅读这条档案")} →</a></article>`;
   // the shelves as an index in large type beside the ring: the shelf of the card in front is marked
@@ -311,7 +313,7 @@ ${feature === undefined ? "" : `
       <span class="id">${feature.id}</span>${stamp(feature)}
       <h3>${k.I(feature.title)}</h3>
       ${feature.abstract ? k.P("p", "", feature.abstract) : ""}
-      ${statusDl(feature, k, { compact: true })}
+      ${statusDl(feature, k, { compact: true, from })}
       <p style="margin-top:18px"><a class="ax-more" href="${recordHref(from, feature.id)}">${bi("Read the record", "阅读这条档案")} →</a></p>
     </div>
     ${featureFig ? blocks([featureFig], k, { table: 0, figure: 0 }, from) : ""}
@@ -526,6 +528,19 @@ function partMeta(list, top) {
   return { en: cap(en.join(" · ")), zh: zh.join(" · ") };
 }
 
+/** how a record opens: what it is and when, its title, its finding where it has one, and its own postcard */
+function opening(r, k, { from, kind, dates, finding = "" }) {
+  return `<div class="ax-own-grid">
+    <div>
+      <p class="ax-where"><a href="${link(from, A.ARCHIVE_PAGES.home)}">${k.V(kind.label)}</a><span class="id">${r.id}</span>${r.shelves.map((x) => `<span>${k.V(A.ARCHIVE_SHELVES[x].label)}</span>`).join("")}</p>
+      <h1 class="ax-rec-title${finding ? " is-small" : ""}">${k.I(r.title)}${stamp(r)}</h1>
+      ${finding}
+      <p class="ax-dates">${dates.join(bi(". ", "，"))}${bi(".", "。")}</p>
+    </div>
+    <span class="ax-own p-${postcardOf(r)}" aria-hidden="true"></span>
+  </div>`;
+}
+
 function layered(r, k, { from, counter, rel, missing, sourceLi, kind, dates, url }) {
   const s = r.surface;
   const figs = r.sections.flatMap((x) => x.blocks).filter((b) => b.kind === "figure");
@@ -586,11 +601,8 @@ function layered(r, k, { from, counter, rel, missing, sourceLi, kind, dates, url
   return `<main id="main" class="ax ax-two">
 ${PREVIEW_BANNER}
 <header class="ax-rec-head ax-sf wrap">
-  ${kicker(`<a href="${link(from, A.ARCHIVE_PAGES.home)}">${k.V(kind.label)}</a>`, `<span class="id">${r.id}</span>`, r.shelves.map((x) => k.V(A.ARCHIVE_SHELVES[x].label)).join(" · "))}
-  <h1 class="ax-rec-title">${k.I(r.title)}${stamp(r)}</h1>
-  ${biP("p", "ax-finding", esc(s.finding.en), esc(s.finding.zh))}
-  <p class="ax-dates">${dates.join(" · ")}</p>
-  ${statusDl(r, k)}
+  ${opening(r, k, { from, kind, dates, finding: biP("p", "ax-finding", esc(s.finding.en), esc(s.finding.zh)) })}
+  ${statusDl(r, k, { from })}
   ${fig}
   ${reach}
   <div class="ax-verify"><p>${facts.map(([en, zh]) => `<span>${bi(en, zh)}</span>`).join("")}</p><a class="ax-open" href="#evidence">${bi("Open the evidence", "展开证据")}<span aria-hidden="true">↓</span></a></div>
@@ -655,10 +667,8 @@ for (const r of withPages) {
   const body = r.surface ? layered(r, k, { from, counter, rel, missing, sourceLi, kind, dates, url }) : `<main id="main" class="ax">
 ${PREVIEW_BANNER}
 <header class="ax-rec-head wrap">
-  ${kicker(`<a href="${link(from, A.ARCHIVE_PAGES.home)}">${k.V(kind.label)}</a>`, `<span class="id">${r.id}</span>`, r.shelves.map((s) => k.V(A.ARCHIVE_SHELVES[s].label)).join(" · "))}
-  <h1 class="ax-rec-title">${k.I(r.title)}${stamp(r)}</h1>
-  <p class="ax-dates">${dates.join(" · ")}</p>
-  ${statusDl(r, k)}
+  ${opening(r, k, { from, kind, dates })}
+  ${statusDl(r, k, { from })}
 </header>
 <div class="wrap ax-layout">
   <nav class="ax-toc" data-aria-label-en="On this record" data-aria-label-zh="本条目录" aria-label="On this record"><h2>${bi("On this record", "本条目录")}</h2><ol>${toc.map(([id, t], i) => `<li><a href="#${id}"><span>${pad(i + 1)}</span><span>${t}</span></a></li>`).join("")}</ol></nav>

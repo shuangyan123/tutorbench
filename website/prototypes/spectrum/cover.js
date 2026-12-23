@@ -166,13 +166,13 @@
     return { a: bmps[a], b: bmps[b], f: b === a ? 0 : (x - a) / (b - a) };
   }
 
-  var dpr = 1, narrow = false, CX = 0, CY = 0, D = 0;
+  var dpr = 1, CX = 0, CY = 0, D = 0;
+  var tall = window.matchMedia("(max-aspect-ratio: 9/10)");   // the same question home.css asks for the copy's place and size
   var copy = hero.querySelector(".hero-copy");
   // Place the eyepiece: right of the cover copy on wide screens, above it on narrow ones.
   function layout() {
     var w = stage.clientWidth, h = stage.clientHeight, bar = 60, g = Math.max(16, Math.min(56, w * 0.04));
-    narrow = w / h < 0.9;
-    if (narrow) {
+    if (tall.matches) {
       D = Math.min(w - 2 * g, h * 0.5); CX = w / 2; CY = bar + 12 + D / 2;
     } else {
       var cr = copy ? copy.getBoundingClientRect().right - stage.getBoundingClientRect().left : w * 0.38;
@@ -188,7 +188,6 @@
   // the canvas covers only the eyepiece (placed by CSS from --cx, --cy and --d, like its rim)
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    hero.toggleAttribute("data-narrow", stage.clientWidth / stage.clientHeight < 0.9);   // sets the copy's width first
     layout();
     var px = Math.max(1, Math.round(D * dpr));
     if (canvas.width !== px) { canvas.width = px; canvas.height = px; }

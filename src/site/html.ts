@@ -61,6 +61,8 @@ export interface SitePageSeo {
   readonly partOf?: { readonly name: string; readonly route: string };
   /** A collection page's entries, published as a CollectionPage with an ItemList. */
   readonly items?: readonly { readonly name: string; readonly route: string; readonly description?: string }[];
+  /** A film the page plays, published as a VideoObject. Paths are site paths. */
+  readonly video?: { readonly name: string; readonly description: string; readonly file: string; readonly poster: string; readonly seconds: number; readonly uploadDate: string };
   readonly noIndex?: boolean;
 }
 
@@ -328,6 +330,21 @@ function structuredDataForPage(
         numberOfItems: page.seo.items.length,
         itemListElement: page.seo.items.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, url: absoluteSiteUrl(siteUrl, publicRoute(item.route)) })),
       },
+    });
+  }
+  if (page.seo?.video !== undefined) {
+    const { video } = page.seo;
+    graph.push({
+      "@context": "https://schema.org",
+      "@type": "VideoObject",
+      name: video.name,
+      description: video.description,
+      contentUrl: absoluteSiteUrl(siteUrl, video.file),
+      thumbnailUrl: absoluteSiteUrl(siteUrl, video.poster),
+      duration: `PT${video.seconds}S`,
+      uploadDate: video.uploadDate,
+      isPartOf: canonicalUrl,
+      publisher: { "@type": "Organization", name: "Teachometry", url: absoluteSiteUrl(siteUrl, publicRoute("/")) },
     });
   }
   if (page.faq !== undefined && page.faq.length > 0) {

@@ -44,8 +44,7 @@
   /* Shared gradients, defined once per page (a gradient inside a hidden svg would not paint).
      Lines are drawn the way a spectrograph records them: a bright core that falls off to the
      sides and feathers out at both ends, over a soft continuous spectrum. */
-  function defs() {
-    if (typeof document === "undefined" || document.getElementById("sig-defs")) return;
+  function defsMarkup() {
     var d = ['<svg id="sig-defs" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false"><defs>'];
     // continuum across the whole axis, hue stops at each band's centre
     d.push('<linearGradient id="sig-cont" x1="0" x2="1" y1="0" y2="0">');
@@ -70,7 +69,11 @@
         '<stop offset="1" style="stop-color:var(--s' + bi + ')" stop-opacity="0"/></linearGradient>');
     });
     d.push("</defs></svg>");
-    document.body.insertAdjacentHTML("afterbegin", d.join(""));
+    return d.join("");
+  }
+  function defs() {
+    if (typeof document === "undefined" || document.getElementById("sig-defs")) return;
+    document.body.insertAdjacentHTML("afterbegin", defsMarkup());
   }
 
   /* svg(caps, { h, weights, ticks, cls })
@@ -114,5 +117,5 @@
     return Object.keys(seen).map(Number).sort();
   }
 
-  window.Signature = { BANDS: BANDS, AXIS: AXIS, SLOT: SLOT, svg: svg, bands: bands, name: name };
+  window.Signature = { BANDS: BANDS, AXIS: AXIS, SLOT: SLOT, svg: svg, defs: defsMarkup, bands: bands, name: name };
 })();

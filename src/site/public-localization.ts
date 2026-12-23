@@ -13,7 +13,7 @@ const TAXONOMY_ZH_CN: Readonly<Record<string, string>> = {
   mathematics: "数学",
   programming: "编程",
   science: "科学",
-  history_or_social_studies: "历史或社会研究",
+  history_or_social_studies: "历史与社会",
   language: "语言",
   beginner: "入门",
   elementary: "小学",

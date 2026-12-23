@@ -11,7 +11,7 @@ import { renderTeachometryFooter } from "./home.js";
 export function renderContactPage(artifacts: PublicBenchmarkArtifacts): SitePage {
   return {
     title: "Contact — Teachometry",
-    description: "Contact Teachometry about TutorBench, collaboration, research, or project questions.",
+    description: "Contact Teachometry about TutorBench, research or working together: email for longer notes, GitHub issues for reproducible bugs, X for short questions.",
     route: "/contact/",
     content: `<div class="contact-page-content">
       <section class="contact-hero" aria-labelledby="contact-title">

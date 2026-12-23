@@ -28,9 +28,6 @@ const DASH = "—";
 const both = (fn) => bi(esc(fn("en")), esc(fn("zh-CN")));
 /** the live zh, or ours where the live site leaves an English label untranslated */
 const G = (en, zh) => biE(en, Zor(en, zh));
-// an attribute, or an option's text, in both languages: the build keeps the page's own (spectrum-site.ts)
-const attr2 = (name, en, zh = Z(en)) => `${name}="${esc(en)}" data-${name}-en="${esc(en)}" data-${name}-zh="${esc(zh)}"`;
-const option = (en, zh = Z(en)) => `<option data-text-en="${esc(en)}" data-text-zh="${esc(zh)}">${esc(en)}</option>`;
 const tax = (v) => bi(esc(L.displayTaxonomyLabel(v, "en")), esc(L.displayTaxonomyLabel(v, "zh-CN")));
 const evidence = (k) => both((l) => L.publicEvidenceCopy(k, l));
 const notice = (n) => both((l) => L.publicArtifactNotice(n, l));
@@ -101,6 +98,8 @@ function contract() {
   const caps = Object.keys(benchmark.coverage.casesByCapabilityTag).slice(0, 3);
   const ops = ["cost", "latencyMs", "tokens"].filter((f) => benchmark.dimensions.operational.includes(f));
   const trace = ["Provider snapshot", "Model version", "Benchmark version", "Prompt version", "Dataset cohort", "GenerationSpecId", "Execution identity"];
+  // a reader sees what the field is; its name in the artifact stands behind it
+  const NAMED = { GenerationSpecId: `${bi("Generation settings", "生成设置")} <code>generationSpecId</code>` };
   const row = (k, v = DASH) => `<li><span>${k}</span><b>${v}</b></li>`;
   const panel = (t, rows, note = "") => `<section><h4 class="kicker">${biE(t)}</h4><ul>${rows}</ul>${note}</section>`;
   return `<article class="rs-contract" aria-label="Future public model result contract">
@@ -110,7 +109,7 @@ function contract() {
           ${panel("Subject breakdown", subjects.map((s) => row(tax(s))).join(""))}
           ${panel("Capability breakdown", caps.map((s) => row(tax(s))).join(""))}
           ${panel("Efficiency", ops.map((f) => row(fl(FIELD, f))).join(""))}
-          ${panel("Metadata & traceability", trace.map((t) => row(G(t, t), t === "Benchmark version" ? esc(benchmark.benchmarkVersion) : t === "Dataset cohort" ? `<code>${esc(COHORT)}</code>` : DASH)).join(""),
+          ${panel("Metadata & traceability", trace.map((t) => row(NAMED[t] ?? G(t, t), t === "Benchmark version" ? esc(benchmark.benchmarkVersion) : t === "Dataset cohort" ? `<code>${esc(COHORT)}</code>` : DASH)).join(""),
             `<p class="rs-note">${models.fields.includes("generationSpecId") ? biE("Generation identity and execution fields remain part of the future public contract.") : biE("Additional traceability fields will follow the public artifact contract.")}</p>`)}
         </div>
       </article>`;
@@ -180,8 +179,8 @@ function resultsPage(cover) {
 
   <section class="wrap jx-close rs-close">
     <p class="kicker">${biE("Our commitment")}</p>
-    <h2 class="jx-h2">${bi("No ranking without evidence.<br><em>No score without context.</em>", `${esc(Z("No ranking without evidence."))}<br><em>${esc(Z("No score without context."))}</em>`)}</h2>
-    ${biPE("p", "jx-p", "We are building an open, transparent, and community-driven benchmark for AI tutoring. Thank you for your interest and support.")}
+    <h2 class="jx-h2">${bi("When results come, <br><em>so does everything behind them.</em>", "结果发布的那天，<br><em>背后的东西一起公开。</em>")}</h2>
+    ${biP("p", "jx-p", "The cases, the prompts, every trial and the evaluator’s evidence, for anyone to check.", "案例、提示词、每一次评测记录和评估器的证据，谁都可以核对。")}
     <p class="jx-links"><a href="../methodology/index.html#status">${biE("Follow our progress")}</a><a href="../models/index.html">${biE("Models")}</a><a href="../data/trials/index.html">${G("Trials", "评测记录")}</a><a href="${GITHUB}" rel="noreferrer">${biE("View on GitHub")}</a></p>
   </section>
 </main>`;
@@ -212,80 +211,46 @@ function modelsPage() {
     ["Judge-vs-human validation", benchmark.calibration.judgeVsHumanValidation === "not_completed" ? "Not completed" : benchmark.calibration.judgeVsHumanValidation, biE("No validation claim is made.")],
     ["Statistical validation", benchmark.calibration.statisticalValidation === "not_completed" ? "Not completed" : benchmark.calibration.statisticalValidation, biE("No statistical validation claim is made.")],
   ];
-  const principles = [["Evidence-first", "Profiles are derived from structured, versioned artifacts."], ["Traceable", "Keep the model, cohort, generation identity, and trials attached."], ["Not a ranking", "A profile is an evidence record, not a claim of superiority."]];
+  // the opening says that nothing is here: the day a profile exists, the page needs its list back
+  if (n > 0) throw new Error("public model profiles exist: the models page has to list them");
+  const label = [
+    ["Which model, from whom, and which version.", "哪个模型，谁做的，哪一个版本。"],
+    ["Its overall score, and the five dimensions behind it.", "总分，以及总分背后的五个维度。"],
+    ["How often it made a serious mistake, or gave the answer away.", "它多常犯严重的错，多常把答案直接说出来。"],
+    ["The dataset, the prompt and every trial it ran.", "用的数据集、提示词和每一次运行。"],
+  ];
+  const fields = [["Identity", r.identity], ["Evaluation evidence", r.evaluation], ["Traceability", r.traceability]];
   const body = `<main id="main">
-  <header class="essay-head md-head">
+  <header class="md-open">
     <div class="wrap">
-      <div class="essay-grid"><div>
-        <nav class="cd-crumbs kicker" aria-label="Breadcrumb"><a href="../leaderboard/index.html">${biE("Results")}</a><span aria-hidden="true">›</span><span aria-current="page">${biE("Models")}</span></nav>
-        <h1 class="essay-title">${bi("A transparent catalog<br>of <em>model evidence</em><br>for AI tutoring.", "面向 AI 教学的<br>透明<em>模型<br>证据目录</em>。")}</h1>
-        ${biPE("p", "essay-dek", "Public model profiles will be derived from versioned benchmark result artifacts. Each profile keeps model identity, execution context, benchmark cohort, and traceable evidence attached.")}
-        <p class="cx-actions"><a class="cta cta-ink" href="#profile-contract">${biE("See the profile contract")} ${ARROW}</a><a class="cta cta-line" href="../methodology/index.html">${biE("Read the methodology")}</a></p>
-        <p class="md-boundary">${notice(models.notice)} ${evidence("profileBoundary")}</p>
+      <nav class="cf-top" aria-label="Breadcrumb"><span><a href="../leaderboard/index.html">${biE("Results")}</a>${bi(", the models", "，模型")}</span><span>${notice(models.notice)}</span></nav>
+      <div class="md-stage">
+        <h1 class="md-title">${bi("Nothing<br> under<br> the glass<br> <em>yet.</em>", "玻璃罩里<br><em>还空着。</em>")}</h1>
+        <img class="md-glass" src="../assets/results/${MODELS_COVER.file}" alt="${esc(MODELS_COVER.alt[0])}" width="900" height="1100" data-alt-en="${esc(MODELS_COVER.alt[0])}" data-alt-zh="${esc(MODELS_COVER.alt[1])}" fetchpriority="high">
+        <section class="md-label" id="profile-contract" aria-labelledby="contract-title">
+          <h2 id="contract-title">${bi("When a model arrives, its label will say", "模型到来的那天，标签上会写")}</h2>
+          <ul>${label.map(([en, zh]) => `<li>${bi(en, zh)}</li>`).join("")}</ul>
+          <p>${evidence("profileBoundary")}</p>
+        </section>
       </div>
-      ${plate("../assets/results/", MODELS_COVER)}
-      </div>
-      <aside class="md-rail" aria-label="Model evidence principles">
-        <p class="md-motto">${bi("Identity.<br>Context.<br><em>Evidence.</em>", `${esc(Z("Identity."))}<br>${esc(Z("Context."))}<br><em>${esc(Z("Evidence."))}</em>`)}</p>
-        <ol>${principles.map(([t, d]) => `<li><b>${biE(t)}</b><span>${biE(d)}</span></li>`).join("")}</ol>
-      </aside>
     </div>
   </header>
 
-  <section class="wrap md-tools" aria-label="Public model registry controls">
-    <div class="md-toolbar">
-      <span class="kicker">${biE("Filter models")}</span>
-      <select disabled ${attr2("aria-label", "Provider filter")}>${option("All providers")}</select>
-      <select disabled ${attr2("aria-label", "Model type filter")}>${option("All model types")}</select>
-      <select disabled ${attr2("aria-label", "Evidence status filter")}>${option("Evidence status")}</select>
-      <input type="search" disabled ${attr2("placeholder", "Search models…")} ${attr2("aria-label", "Search models")}>
-    </div>
-    <p class="md-tools-note">${both((l) => F.formatPublicCount(n, "publicModels", l))} · ${bi("Filters become available when public model profiles exist.", "有公开模型档案后开放筛选")}</p>
-  </section>
-
-  <section class="wrap md-registry" aria-labelledby="registry-title">
-    <div class="md-registry-head"><div><p class="kicker">${biE("Model registry")}</p><h2 id="registry-title" class="jx-h2">${biE("Model identity and evidence")}</h2></div><p class="kicker md-count">${both((l) => F.formatPublicCount(n, "publicProfiles", l))}</p></div>
-    <div class="md-registry-body">
-      <div class="md-empty">
-        <p class="kicker">${biE("No public profiles")}</p>
-        <h3>${biE("No public model profiles yet.")}</h3>
-        <p>${biE(models.notice)}</p>
-        <p>${biE("A profile will appear only when model identity, snapshot/version, benchmark cohort, generation identity, and traceable trial records are available in a public artifact.")}</p>
-        <a class="text-link" href="../leaderboard/index.html">${biE("View Results status")} ${ARROW}</a>
-      </div>
-      <article id="profile-contract" class="md-contract" aria-labelledby="contract-title">
-        <header><p class="kicker">${biE("Future profile contract")}</p><h3 id="contract-title">${biE("What a public model profile must carry")}</h3><p>${biE("Schema labels show the evidence boundary. Dashes are placeholders, not model results.")}</p></header>
-        <dl class="md-context">${schemaRows([["benchmarkVersion", esc(benchmark.benchmarkVersion), biE("Registry context only; no model run is implied.")], ["datasetVersion", `<code>${esc(COHORT)}</code>`, biE("The cohort a future public artifact must identify.")]])}</dl>
-        <div class="md-panels">
-          ${schemaPanel("Identity", "Identity is only publishable when it resolves to a versioned artifact.", r.identity.map((f) => [f]))}
-          ${schemaPanel("Evaluation evidence", "Scores appear only when valid result records and their evaluation context are public.", r.evaluation.map((f) => [f]))}
-          ${schemaPanel("Traceability", "Generation and trial identity keep a profile auditable and comparable.", r.traceability.map((f) => [f]))}
-        </div>
-        <p class="rs-note">${biE("Future strengths and weaknesses may be derived from stored category metrics, failure rates, and verified result evidence—not from a free-form post-hoc AI summary.")}</p>
-      </article>
-    </div>
-  </section>
-
   <section class="wrap rs-sec rs-two md-interp" aria-labelledby="approach-title">
     <article>
-      <p class="kicker">${biE("Our approach")}</p>
       <h2 id="approach-title" class="jx-h2">${bi("Comparable evidence,<br><em>not claims.</em>", `${esc(Z("Comparable evidence,"))}<br><em>${esc(Z("not claims."))}</em>`)}</h2>
       <p class="jx-p">${evidence("profileInterpretation")}</p>
-      <a class="text-link" href="../methodology/index.html#scope">${biE("Read the methodology")} ${ARROW}</a>
+      <p class="jx-links"><a href="../methodology/index.html#scope">${biE("Read the methodology")}</a><a href="../leaderboard/index.html">${bi("See the results page", "查看结果页")}</a></p>
     </article>
     <article>
-      <p class="kicker">${biE("Current model-publication status")}</p>
-      <h2 class="jx-h2">${biE("Evidence before conclusions.")}</h2>
-      ${biPE("p", "jx-p", "There are no calibrated public model runs or public profiles yet. The registry stays empty until the publication boundary is met.")}
+      <h2 class="mx-h">${bi("Where publication stands", "发布进行到哪一步")}</h2>
       <dl class="md-status">${status.map(([k, v, note]) => `<div><dt>${biE(k)}</dt><dd><b>${v === null ? both((l) => F.formatPublicCount(n, "available", l)) : biE(v)}</b><small>${note}</small></dd></div>`).join("")}</dl>
+      <details class="cf-file">
+        <summary><h2>${bi("Every field on that label", "标签上的每一个字段")}</h2><span>${bi("the names the public files use", "公开文件里使用的名字")}</span></summary>
+        <dl class="md-fields">${fields.map(([t, list]) => `<div><dt>${biE(t)}</dt><dd>${list.map((f) => `<span data-schema-field="${f}">${fl(MODEL_FIELD, f)}</span>`).join("")}</dd></div>`).join("")}</dl>
+        <p class="jx-links"><a href="profile/index.html">${G("Model profile contract", "模型档案契约")}</a></p>
+      </details>
     </article>
-  </section>
-
-  <section class="wrap jx-close">
-    <p class="kicker">${biE("Looking ahead")}</p>
-    <h2 class="jx-h2">${biE("Better evidence before more conclusions.")}</h2>
-    ${biPE("p", "jx-p", "The registry will grow only from public, versioned artifacts that satisfy the project’s publication and traceability boundaries.")}
-    <p class="jx-links"><a href="${GITHUB}" rel="noreferrer">${biE("View on GitHub")}</a><a href="../leaderboard/index.html">${biE("View Results status")}</a><a href="profile/index.html">${G("Model profile contract", "模型档案契约")}</a></p>
   </section>
 </main>`;
   return frame({ prefix: "../", title: "Models — Teachometry", titleZh: `${Z("Models")} — Teachometry`, description: "A transparent registry for model identity, benchmark context, and traceable public evidence.", body, current: "results", css: ["journal.css", "results.css"] });
@@ -304,7 +269,7 @@ function profilePage() {
         <p class="essay-meta kicker"><span class="issue">${biE("Model profile contract")}</span><span class="rule" aria-hidden="true"></span><span class="nocase">/models/[modelId]/</span></p>
         <h1 class="essay-title">${biE("No model selected")}</h1>
         ${biPE("p", "essay-dek", "This route is reserved for future public result artifacts. No model identity, score, strength, weakness, or trial is inferred until a real versioned artifact resolves the route.")}
-        <p class="cx-actions"><a class="cta cta-ink" href="../index.html#profile-contract">${biE("View the profile contract")} ${ARROW}</a><a class="cta cta-line" href="../../leaderboard/index.html">${biE("View Results status")}</a></p>
+        <p class="cx-actions"><a class="cta cta-ink" href="../index.html#profile-contract">${biE("View the profile contract")} ${ARROW}</a><a class="cta cta-line" href="../../leaderboard/index.html">${bi("See the results page", "查看结果页")}</a></p>
       </div>
       <aside class="md-card"><p class="kicker">${biE("No public model dossier")}</p><p>${biE(models.notice)}</p></aside>
     </div>
@@ -332,9 +297,9 @@ function profilePage() {
 
   <section class="wrap jx-close">
     <p class="kicker">${biE("Looking ahead")}</p>
-    <h2 class="jx-h2">${biE("Better evidence before more conclusions.")}</h2>
+    <h2 class="jx-h2">${bi("A model gets a page once its runs are public.", "运行结果公开了，模型才有自己的一页。")}</h2>
     ${biPE("p", "jx-p", "The registry will grow only from public, versioned artifacts that satisfy the project’s publication and traceability boundaries.")}
-    <p class="jx-links"><a href="${GITHUB}" rel="noreferrer">${biE("View on GitHub")}</a><a href="../../methodology/index.html">${biE("Read the methodology")}</a><a href="../../leaderboard/index.html">${biE("View Results status")}</a></p>
+    <p class="jx-links"><a href="${GITHUB}" rel="noreferrer">${biE("View on GitHub")}</a><a href="../../methodology/index.html">${biE("Read the methodology")}</a><a href="../../leaderboard/index.html">${bi("See the results page", "查看结果页")}</a></p>
   </section>
 </main>`;
   return frame({ prefix: "../../", title: "Model Detail — Teachometry", titleZh: `${Zor("Model Detail", "模型档案")} — Teachometry`, description: "Reserved evidence dossier route for future public model result artifacts.", body, current: "results", css: ["journal.css", "results.css"] });
@@ -406,7 +371,7 @@ function trialsPage() {
     <p class="kicker">${biE("Traceability chain")}</p>
     <h2 id="trace-title" class="jx-h2">${biE("From benchmark to evidence.")}</h2>
     ${biPE("p", "jx-p", "Trials remain separate from model profiles and leaderboard eligibility. A future record will link these stages without implying a ranking or teaching-effectiveness claim.")}
-    <ol class="tr-chain">${chain.map((s) => `<li><b>${G(s, s === "Trial" ? "评测记录" : s)}</b><small>${biE("Future public evidence")}</small></li>`).join("")}</ol>
+    <ol class="tr-chain">${chain.map((s) => `<li><b>${G(s, s === "Trial" ? "评测记录" : s)}</b></li>`).join("")}</ol>
     <aside class="callout boundary tr-rel"><p>${bi(`<b>Keep the surfaces distinct.</b> <a href="../../models/index.html">Models</a> describe published model identity; <a href="../../leaderboard/index.html">Results</a> show rankings only when publication criteria are satisfied; this page is the individual audit ledger.`, `<b>${esc(Z("Keep the surfaces distinct."))}</b> <a href="../../models/index.html">${esc(Z("Models"))}</a>${esc(Zor("describe published model identity;", "描述已发布的模型身份；"))}<a href="../../leaderboard/index.html">${esc(Z("Results"))}</a>${esc(Zor("show rankings only when publication criteria are satisfied; this page is the individual audit ledger.", "只在满足发布标准时展示排名；本页是逐条的审计台账。"))}`)}</p></aside>
   </section>
 

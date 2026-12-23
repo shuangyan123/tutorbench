@@ -1116,7 +1116,7 @@ test("static website build emits the public artifact files and route shell", asy
     assert.match(communityHtml, /Applications not open yet/);
     assert.match(communityHtml, /Public intake is not open/);
     assert.match(communityHtml, /Real Community Review campaign/);
-    assert.match(communityHtml, /P5 human calibration/);
+    assert.match(communityHtml, /Human calibration/);
     assert.match(communityHtml, /What we expect to ask when applications open/);
     assert.match(communityHtml, /One contact email for a future invitation/);
     assert.match(communityHtml, /Preferred review language/);
@@ -1156,13 +1156,13 @@ test("community page is emitted as static Chinese content under /zh-cn", async (
     assert.match(communityHtml, /更强的评测系统/);
     assert.match(communityHtml, /需要共同完成/);
     assert.match(communityHtml, /参与申请暂未开放/);
-    assert.match(communityHtml, /公开 intake 尚未开放/);
+    assert.match(communityHtml, /公开报名尚未开放/);
     assert.match(communityHtml, /真实 Community Review/);
-    assert.match(communityHtml, /P5 人工校准/);
+    assert.match(communityHtml, /人工校准/);
     assert.match(communityHtml, /开放申请后预计会询问什么/);
     assert.match(communityHtml, /用于未来邀请的一个联系邮箱/);
     assert.match(communityHtml, /可选的相关经验概述/);
-    assert.match(communityHtml, /没有申请表、候补名单或 reviewer 登录入口/);
+    assert.match(communityHtml, /没有申请表、候补名单或评审登录入口/);
     assert.match(communityHtml, /Agreement|一致性/);
     assert.match(communityHtml, /data-ui-text="communityHeroTitle"/);
     assert.match(communityHtml, /data-ui-text-en="A stronger evaluation system"/);

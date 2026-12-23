@@ -171,7 +171,7 @@ test("LC-07: all current taxonomy values have Chinese display labels without cha
     for (const value of Object.keys(group)) assert.ok(zhData.includes(displayTaxonomyLabel(value, "zh-CN")), value);
   }
   assert.match(main(await html("/zh-cn/")), /初中 · 数学/u);
-  assert.match(main(await html("/zh-cn/leaderboard/")), /历史或社会研究/u);
+  assert.match(main(await html("/zh-cn/leaderboard/")), /历史与社会/u);
   assert.match(main(await html("/data/")), />Mathematics</u);
   const filters = (markup: string): readonly string[] => [...markup.matchAll(/<input\b[^>]*data-case-filter="[^"]+"[^>]*value="[^"]*"[^>]*>/gu)]
     .map((match) => match[0]).sort();
