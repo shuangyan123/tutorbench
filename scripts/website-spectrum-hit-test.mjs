@@ -18,7 +18,8 @@
 //   - the bar's search button opens the search, typed words list pages, and Enter opens the first;
 //   - reading pages hold 200% text at 640 and 1280 px too, and a reload keeps the reader's place;
 //   - versions, file names and units never show in capitals; the home legend and the Archive's
-//     unchosen shelves keep their contrast; an open phone menu holds the page still;
+//     unchosen shelves keep their contrast, and so do the labels on pill buttons; an open phone
+//     menu holds the page still;
 //   - filters in the address (Archive register and questions, docs) open the same list;
 //   - printed pages drop the screen's controls (bar, copy, "#", search, the Archive's side column).
 // Scenarios cover 320/390/1024/1100/1440 px, English and /zh-cn/, and 200% text (every element's
@@ -439,7 +440,8 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       problems.forEach((problem) => failures.push(`capitals ${path}: ${problem}`));
     }
     // Faint type still reads: the home legend's names (small text, 4.5:1) and the Archive's unchosen shelves (large, 3:1).
-    for (const [path, selector, minimum] of [["/", ".proof-scale li b", 4.5], ["/zh-cn/", ".proof-scale li b", 4.5], ["/archive/", ".ax-idx button", 3], ["/zh-cn/archive/", ".ax-idx button", 3]]) {
+    // A dark pill's label stays light, also when the pill is a <button>, not a link (Micro-Review's only button once went black on black).
+    for (const [path, selector, minimum] of [["/micro-review/", ".cta-ink > span", 4.5], ["/zh-cn/micro-review/", ".cta-ink > span", 4.5], ["/404.html", ".cta > span", 4.5], ["/", ".proof-scale li b", 4.5], ["/zh-cn/", ".proof-scale li b", 4.5], ["/archive/", ".ax-idx button", 3], ["/zh-cn/archive/", ".ax-idx button", 3]]) {
       await visit(origin + path, 1);
       await page.evaluate("document.documentElement.classList.add('sec-all')");
       const { count, problems } = await page.call(contrastProbe, selector, minimum);

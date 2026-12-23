@@ -663,7 +663,7 @@ pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) tr
   .essay-body { clear: both; }
 }
 
-button.cta { color: inherit; cursor: pointer; }
+button.cta { cursor: pointer; }   /* its colour comes from .cta-ink / .cta-line: a colour set here outranks them (an ink label on the ink pill) */
 /* a citation and its Copy button (Archive records, essays, cases) */
 .cite-copy { display: inline-flex; align-items: center; min-height: 28px; margin-top: 10px; padding: 0 12px; border: 1px solid var(--hair-2); border-radius: 999px; background: rgba(255, 255, 255, .45); font: 500 12.5px/1 var(--f-ui); color: var(--ink); cursor: pointer; }
 .cite-copy:hover { border-color: var(--ink); }
