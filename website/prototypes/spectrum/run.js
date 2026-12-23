@@ -1,4 +1,4 @@
-/* global document, window, navigator, location, URLSearchParams */
+/* global document, window, navigator, location, URLSearchParams, CustomEvent */
 // Run and Docs pages of the Spectrum prototype. A port of the live site.js handlers (run console tabs
 // and copy buttons; docs search, category filters and the reference count), made bilingual: labels
 // and status lines carry both languages, and attributes swap with the language toggle.
@@ -30,12 +30,15 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(function () { done(true); }, fallback);
     else fallback();
   }
-  function copyFrom(button, value) {
+  // the words that were copied light up where they stand (spectrum.js, "copied")
+  function lit(what) { Array.prototype.forEach.call(what, function (el) { document.dispatchEvent(new CustomEvent("copied", { detail: el })); }); }
+  function copyFrom(button, value, from) {
     var labels = button.querySelectorAll("[data-copy-label]");
     if (!button.said) button.said = [labels[0].textContent, labels[1].textContent];
     var active = document.activeElement === button;
     write(value, function (ok) {
       if (active) button.focus({ preventScroll: true });
+      if (ok) lit(from);
       labels[0].textContent = ok ? "Copied" : "Copy failed";
       labels[1].textContent = ok ? "已复制" : "复制失败";
       var said = document.querySelector("[data-run-said]");
@@ -85,7 +88,8 @@
       b.addEventListener("click", function () {
         var all = b.getAttribute("data-copy-run") === "all";
         var from = b.closest(all ? "[data-run-panel]" : "li");
-        copyFrom(b, Array.prototype.map.call(from.querySelectorAll(all ? "ol pre code" : "pre code"), typed).join("\n"));
+        var code = from.querySelectorAll(all ? "ol pre code" : "pre code");
+        copyFrom(b, Array.prototype.map.call(code, typed).join("\n"), code);
       });
     });
   }
@@ -99,7 +103,7 @@
       var lang = zh() ? "data-zh" : "data-en";
       copyFrom(record, [zh() ? "TutorBench 运行记录" : "TutorBench run record"].concat(Array.prototype.map.call(form.querySelectorAll("input"), function (box) {
         return "- [" + (box.checked ? "x" : " ") + "] " + box.getAttribute(lang) + (zh() ? "：" : ": ");
-      })).join("\n") + "\n");
+      })).join("\n") + "\n", form.querySelectorAll("label"));
     });
   }
 
@@ -111,7 +115,7 @@
       var term = button.closest(".term");
       var code = term && term.querySelector("pre code");
       if (!code) return;
-      var done = function (ok) { say(ok ? "Copied" : "Copy failed", ok ? "已复制" : "复制失败"); window.setTimeout(function () { say("Copy", "复制"); }, 1800); };
+      var done = function (ok) { if (ok) lit([code]); say(ok ? "Copied" : "Copy failed", ok ? "已复制" : "复制失败"); window.setTimeout(function () { say("Copy", "复制"); }, 1800); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code.textContent || "").then(function () { done(true); }, function () { done(false); });
       else done(false);
     });

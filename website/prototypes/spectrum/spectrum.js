@@ -1,6 +1,7 @@
 /* global window, document, navigator, history, location, performance, requestAnimationFrame, setTimeout, IntersectionObserver, URL, CustomEvent, clearTimeout */
 /* Teachometry · Spectrum — prototype interactions.
-   1) 语言切换  2) 顶栏状态  3) 封面见 cover.js  4) 分光滚动叙事  5) 图版架  5b) 光谱签名与图 4  6) 进场与复制 */
+   1) 语言切换  2) 顶栏状态  3) 封面见 cover.js  4) 分光滚动叙事  5) 图版架  5b) 光谱签名与图 4  6) 进场与复制
+   The full-screen view of a figure is in viewer.js. */
 (function () {
   "use strict";
 
@@ -231,9 +232,10 @@
   })();
 
   /* ------------------------------------------------------------ 0b' the bar folds when it is full
-     Under 1100px the bar's links live only in the menu (spectrum.css). Wider than that they can still
-     run out of room, when the reader sets a larger text size; then they fold into the menu too,
-     instead of pushing Run off the screen. */
+     Under 1100px the bar's links live only in the menu (spectrum.css). Wider than that they stand in the
+     middle of the window while there is room on both sides, then in the middle of what the name and the
+     buttons leave (data-snug); and when even that is full, as with a larger text size, they fold into
+     the menu too, instead of pushing Run off the screen. */
   (function () {
     var bar = document.querySelector("[data-bar]");
     var nav = bar && bar.querySelector(".nav");
@@ -242,11 +244,13 @@
     if (!nav || !mark || !end || !window.ResizeObserver) return;
     function fit() {
       bar.removeAttribute("data-fold");
+      bar.removeAttribute("data-snug");
       if (window.getComputedStyle(nav).display === "none") return;
       var cs = window.getComputedStyle(bar);
       var room = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      var side = Math.max(mark.getBoundingClientRect().width, end.getBoundingClientRect().width) + 24;
-      if (nav.scrollWidth + 2 * side > room) bar.setAttribute("data-fold", "");
+      var a = mark.getBoundingClientRect().width + 32, b = end.getBoundingClientRect().width + 32;
+      if (nav.scrollWidth + 2 * Math.max(a, b) <= room) return;
+      bar.setAttribute(nav.scrollWidth + a + b <= room ? "data-snug" : "data-fold", "");
     }
     var ro = new window.ResizeObserver(fit);
     ro.observe(bar);
@@ -348,32 +352,156 @@
   toggleLabel();
   langListeners.push(toggleLabel);
 
-  /* ------------------------------------------------------------ 2 bar */
+  /* ------------------------------------------------------------ 2 bar
+     Reading down, the bar steps aside once the first screen is behind; the first scroll back up brings
+     it in again, and so does the keyboard reaching one of its links. */
   var bar = document.querySelector("[data-bar]");
+  var wasAt = window.scrollY, ran = 0;
+  function barHeld() {
+    return reduced() || !!bar.querySelector('[aria-expanded="true"]') || !!bar.querySelector(":focus-visible");
+  }
   function updateBar() {
     if (!bar) return;
-    if (window.scrollY > 24) bar.setAttribute("data-scrolled", ""); else bar.removeAttribute("data-scrolled");
+    var y = Math.min(Math.max(0, window.scrollY), Math.max(0, root.scrollHeight - window.innerHeight)), by = y - wasAt;
+    wasAt = y;
+    if (y > 24) bar.setAttribute("data-scrolled", ""); else bar.removeAttribute("data-scrolled");
+    ran = by * ran < 0 ? by : ran + by;   // how far the page has gone this way without turning back
+    if (y < window.innerHeight * 0.6 || ran < -24 || barHeld()) root.removeAttribute("data-bar-away");
+    else if (ran > 90) root.setAttribute("data-bar-away", "");
   }
+  if (bar) bar.addEventListener("focusin", function () { ran = 0; if (bar.querySelector(":focus-visible")) root.removeAttribute("data-bar-away"); });
+  // the short line under the section you are in goes to the link pointed at, and back when you leave
+  (function () {
+    var nav = bar && bar.querySelector(".nav"), here = nav && nav.querySelector('a[aria-current="page"]');
+    if (!here) return;
+    function to(a) {
+      var h = here.getBoundingClientRect(), r = a.getBoundingClientRect();
+      here.style.setProperty("--to", Math.round(r.left + r.width / 2 - h.left - h.width / 2) + "px");
+    }
+    function over(e) { var a = e.target.closest("a"); if (a && nav.contains(a) && e.pointerType !== "touch") to(a); }
+    nav.addEventListener("pointerover", over);
+    nav.addEventListener("focusin", over);
+    nav.addEventListener("pointerleave", function () { to(here); });
+    nav.addEventListener("focusout", function (e) { if (!nav.contains(e.relatedTarget)) to(here); });
+  })();
 
   /* ------------------------------------------------------------ 3 cover: see cover.js (Blender frames) */
 
   /* ------------------------------------------------------------ 4–5 the home page's own sections: see home.js */
 
-  /* ------------------------------------------------------------ 6 reveal + copy */
+  /* ------------------------------------------------------------ 6 reveal + copy
+     What comes into view arrives once: a large title rises line by line, a picture comes up like a print
+     in a tray, a drawn figure (data-reveal) starts drawing. The text never moves. What the first screen
+     shows is there from the start, and nothing waits when the reader asks for less motion. */
   var reveals = document.querySelectorAll("[data-reveal], .rail");
   if ("IntersectionObserver" in window && !reduced()) {
     var io = new IntersectionObserver(function (ents) {
       ents.forEach(function (en) { if (en.isIntersecting) { en.target.setAttribute("data-in", ""); io.unobserve(en.target); } });
     }, { rootMargin: "0px 0px -12% 0px" });
     Array.prototype.forEach.call(reveals, function (el) { io.observe(el); });
+    arrive();
   } else {
     Array.prototype.forEach.call(reveals, function (el) { el.setAttribute("data-in", ""); });
   }
+  function arrive() {
+    var edge = window.innerHeight * 0.92, canRise = !!(document.body.animate && window.CSS && window.CSS.supports("mask-clip", "no-clip"));
+    var shows = new IntersectionObserver(function (ents) {
+      ents.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        shows.unobserve(en.target);
+        if (en.target.tagName === "IMG") develop(en.target); else rise(en.target);
+      });
+    }, { rootMargin: "0px 0px -9% 0px" });
+    Array.prototype.forEach.call(document.querySelectorAll("main h2"), function (h) {
+      if (!canRise || h.closest("dialog, [data-still]") || parseFloat(window.getComputedStyle(h).fontSize) < 29) return;
+      var r = h.getBoundingClientRect();
+      if (r.top < edge || !r.height && r.top <= 0) return;
+      h.setAttribute("data-rise", "");
+      shows.observe(h);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("main img"), function (im) {
+      if (im.closest("[data-still], .ax-ring, .ax-dig, .stage") || (im.getAttribute("width") || 0) < 200 || /\.svg/.test(im.src)) return;
+      if (im.getBoundingClientRect().top < edge) { if (!im.complete) develop(im); return; }
+      im.setAttribute("data-dev", "");
+      shows.observe(im);
+    });
+  }
+  // a picture develops when it is both in view and here; until then its stand-in shows (data-soft)
+  function develop(im) {
+    var go = function () {
+      im.setAttribute("data-dev", "in");
+      im.addEventListener("animationend", function () { im.removeAttribute("data-dev"); }, { once: true });
+    };
+    if (im.complete) go();
+    else { im.addEventListener("load", go, { once: true }); im.addEventListener("error", function () { im.removeAttribute("data-dev"); }, { once: true }); }
+  }
+  // Each line of a title comes up out of its own line, the lower ones a moment later. The words stay one
+  // piece of text: the title moves as a whole, and a mask with a band for every line opens as it goes.
+  function rise(h) {
+    var range = document.createRange(), at = h.getBoundingClientRect(), lines = [], far = 0;
+    range.selectNodeContents(h);
+    Array.prototype.forEach.call(range.getClientRects(), function (r) {   // the lines as they are set, whatever their sizes
+      if (r.width < 2 || r.height < 6) return;
+      var row = lines.filter(function (w) { return Math.min(w.b, r.bottom) - Math.max(w.t, r.top) > Math.min(r.height, w.b - w.t) * 0.55; })[0];
+      if (row) { row.t = Math.min(row.t, r.top); row.b = Math.max(row.b, r.bottom); } else if (r.height < at.height * 1.6) lines.push({ t: r.top, b: r.bottom });
+    });
+    h.removeAttribute("data-rise");
+    if (!lines.length || lines.length > 9) return;
+    lines.sort(function (a, b) { return a.t - b.t; });
+    lines.forEach(function (w) { w.t -= at.top; w.b -= at.top; far = Math.max(far, (w.b - w.t) * 0.9); });
+    var LONG = 900, LATER = 95, all = LONG + LATER * (lines.length - 1), STEPS = 24, frames = [], s;
+    var out = function (t) { t = Math.min(1, Math.max(0, t)); return 1 - Math.pow(1 - t, 4); };
+    var bands = function (fn) { return lines.map(fn).join(", "); };
+    var steps = function (ms) {
+      return {
+        transform: "translateY(" + (far * (1 - out(ms / LONG))).toFixed(2) + "px)",
+        maskSize: bands(function (w, k) { return "calc(100% + 1em) " + (out((ms - k * LATER) / LONG) * (w.b - w.t + 4)).toFixed(2) + "px"; }),
+      };
+    };
+    for (s = 0; s <= STEPS; s++) frames.push(steps(all * s / STEPS));
+    h.style.maskImage = bands(function () { return "linear-gradient(#000, #000)"; });
+    h.style.maskRepeat = "no-repeat";
+    h.style.maskClip = "no-clip";
+    h.style.maskPosition = bands(function (w) { return "-.5em " + (w.t - 2).toFixed(2) + "px"; });
+    var clear = function () { h.style.maskImage = h.style.maskRepeat = h.style.maskClip = h.style.maskPosition = ""; if (!h.getAttribute("style")) h.removeAttribute("style"); };
+    h.animate(frames, { duration: all }).finished.then(clear, clear);
+  }
+
+  // Copied words light up where they stand: every copy button says so with a "copied" event that names
+  // the element or the range that was copied.
+  document.addEventListener("copied", function (e) {
+    var of = e.detail, range = of;
+    if (!of || !document.body.animate) return;
+    if (of.nodeType) { range = document.createRange(); range.selectNodeContents(of); }
+    var box = (of.nodeType ? of : of.startContainer.parentElement).closest("pre, .tbl-wrap"), clip = box && box.getBoundingClientRect();
+    var rows = [];
+    Array.prototype.forEach.call(range.getClientRects(), function (r) {
+      var l = clip ? Math.max(r.left, clip.left) : r.left, x = clip ? Math.min(r.right, clip.right) : r.right;
+      if (x - l < 1 || r.height < 6 || r.height > 160) return;
+      var row = rows.filter(function (w) { return Math.min(w.b, r.bottom) - Math.max(w.t, r.top) > Math.min(r.height, w.b - w.t) * 0.5; })[0];
+      if (row) { row.l = Math.min(row.l, l); row.r = Math.max(row.r, x); row.t = Math.min(row.t, r.top); row.b = Math.max(row.b, r.bottom); }
+      else rows.push({ l: l, r: x, t: r.top, b: r.bottom });
+    });
+    var layer = document.createElement("div");
+    layer.className = "copied";
+    layer.setAttribute("aria-hidden", "true");
+    rows.slice(0, 60).forEach(function (w, i) {
+      var m = document.createElement("i");
+      m.style.cssText = "left:" + (w.l + window.scrollX - 3) + "px;top:" + (w.t + window.scrollY) + "px;width:" + (w.r - w.l + 6) + "px;height:" + (w.b - w.t) + "px";
+      layer.appendChild(m);
+      if (!reduced()) m.animate([{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 260, delay: Math.min(i, 12) * 28, easing: "cubic-bezier(.3, .1, .2, 1)", fill: "backwards" });
+    });
+    document.body.appendChild(layer);
+    layer.animate([{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], { duration: 1500, easing: "ease-out" }).onfinish = function () { layer.remove(); };
+  });
+  function copied(what) { document.dispatchEvent(new CustomEvent("copied", { detail: what })); }
+
   var copyBtn = document.querySelector("[data-copy]");
   if (copyBtn) copyBtn.addEventListener("click", function () {
     var code = document.querySelector("[data-term] code");
     var text = code ? code.textContent.split("\n").filter(function (l) { return l.trim().indexOf("#") !== 0; }).join("\n") : "";
     var done = function () {
+      if (code) copied(code);
       var en = copyBtn.querySelector(".en"), zh = copyBtn.querySelector(".zh");
       if (en) en.textContent = "Copied"; if (zh) zh.textContent = "已复制";
       setTimeout(function () { if (en) en.textContent = "Copy"; if (zh) zh.textContent = "复制"; }, 1800);
@@ -571,7 +699,7 @@
         e.stopPropagation();
         try { history.replaceState(null, "", "#" + id); } catch { /* the address bar is optional */ }
         var url = location.href;
-        var done = function () { a.setAttribute("data-copied", ""); a.textContent = "✓"; setTimeout(function () { a.removeAttribute("data-copied"); a.textContent = "#"; }, 1600); };
+        var done = function () { copied(h); a.setAttribute("data-copied", ""); a.textContent = "✓"; setTimeout(function () { a.removeAttribute("data-copied"); a.textContent = "#"; }, 1600); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { /* the address now holds the link */ });
       });
       title.appendChild(document.createTextNode(" "));
@@ -586,7 +714,7 @@
       a.addEventListener("click", function (e) {
         e.preventDefault();
         try { history.replaceState(null, "", "#" + part.id); } catch { /* the address bar is optional */ }
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(function () { a.textContent = lang() === "zh" ? "已复制" : "Copied"; setTimeout(rest, 1600); }, function () { /* the address now holds the link */ });
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(function () { copied(h); a.textContent = lang() === "zh" ? "已复制" : "Copied"; setTimeout(rest, 1600); }, function () { /* the address now holds the link */ });
       });
       document.addEventListener("langchange", rest);
       p.appendChild(a); body.appendChild(p);
@@ -607,6 +735,7 @@
       var shown = from.cloneNode(true);
       Array.prototype.forEach.call(shown.querySelectorAll(lang() === "zh" ? ".en" : ".zh"), function (n) { n.remove(); });
       navigator.clipboard.writeText(shown.textContent.replace(/\s+/g, " ").trim()).then(function () {
+        copied(from);
         say("Copied", "已复制");
         setTimeout(function () { say("Copy", "复制"); }, 1800);
       }, function () { say("Copy failed", "复制失败"); });
@@ -624,6 +753,29 @@
       e.preventDefault();
       box.focus();
       box.select();
+    });
+  })();
+
+  // 7g ← and → turn to the previous and the next essay, case or record, as the links at its foot do;
+  //    the links show the key. A box, list or control that uses the arrows itself keeps them.
+  (function () {
+    var links = { ArrowLeft: document.querySelector('[data-turn="prev"], .essay-nav a.prev'), ArrowRight: document.querySelector('[data-turn="next"], .essay-nav a.next') };
+    if (!links.ArrowLeft && !links.ArrowRight) return;
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) Object.keys(links).forEach(function (key) {
+      var at = links[key] && links[key].querySelector(".kicker, .nx-k"), cap = document.createElement("kbd");
+      if (!at) return;
+      cap.textContent = key === "ArrowLeft" ? "←" : "→";
+      cap.setAttribute("aria-hidden", "true");
+      at.insertBefore(cap, key === "ArrowLeft" ? at.firstChild : null);
+    });
+    document.addEventListener("keydown", function (e) {
+      var a = links[e.key], t = e.target;
+      if (!a || e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (document.querySelector("dialog[open]") || bar && bar.querySelector('[aria-expanded="true"]')) return;
+      if (t && t !== document.body && t !== root && (t.isContentEditable || t.closest("input, textarea, select, audio, video, [role=slider], [role=tablist], [role=radiogroup], [tabindex='0'], .ax-ring"))) return;
+      if (window.visualViewport && window.visualViewport.scale > 1.01) return;   // zoomed in: the arrows move the view
+      e.preventDefault();
+      a.click();
     });
   })();
 

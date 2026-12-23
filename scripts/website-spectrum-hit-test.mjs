@@ -27,6 +27,9 @@
 //     five ways to run, and no control that only a script could answer is left standing;
 //   - choosing a word in the case library's sentence filters the list and the address, a Micro-Review
 //     judgment opens its own reason only, and a mistyped address is offered the page it meant;
+//   - reading down puts the bar away and the first scroll up brings it back; a figure opens full screen, its
+//     neighbours follow on the arrow keys and Escape puts it back; ← and → open the previous and the next page;
+//     and a link to lines of code opens them in place in an Archive record;
 //   - printed pages drop the screen's controls (bar, copy, "#", search, the Archive's side column).
 // Scenarios cover 320/390/1024/1100/1440 px, English and /zh-cn/, and 200% text (every element's
 // computed font size doubled).
@@ -367,6 +370,16 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       if (zoom !== 1) await page.call(scaleText, zoom);
       await page.settled();
     };
+    // clicks the first of these on the page, brought to the middle of the window first (twice: parts of a long page
+    // take their real height only when they come near the window)
+    const press = async (selector) => {
+      await page.evaluate(`(async () => { for (let i = 0; i < 2; i += 1) { [...document.querySelectorAll(${JSON.stringify(selector)})].find((x) => x.getBoundingClientRect().width > 0)?.scrollIntoView({ block: "center", behavior: "instant" }); await new Promise((done) => setTimeout(done, 200)); } })()`);
+      const point = await page.call(locate, selector, 0);
+      if (!point) return false;
+      await page.click(point.x, point.y);
+      await page.settled();
+      return true;
+    };
     for (const width of [320, 390, 1024, 1100, 1440]) {
       await page.viewport(width, 800);
       for (const path of ["/", "/methodology/", "/data/cases/", "/blog/", "/zh-cn/", "/zh-cn/blog/"]) {
@@ -561,7 +574,9 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
     await page.viewport(390, 800);
     for (const path of ["/about/", "/zh-cn/blog/"]) {
       await visit(origin + path, 1);
-      await page.evaluate("new Promise((done) => setTimeout(done, 300)).then(() => scrollTo({ top: 600, behavior: 'instant' }))");
+      await page.evaluate("new Promise((done) => setTimeout(done, 300)).then(() => scrollTo({ top: 640, behavior: 'instant' }))");
+      // the bar steps aside on the way down: a reader scrolls up a little to reach the menu
+      await page.evaluate("new Promise((done) => setTimeout(done, 300)).then(() => scrollTo({ top: 600, behavior: 'instant' })).then(() => new Promise((done) => setTimeout(done, 600)))");
       const button = await page.call(openMenu);
       await page.click(button.x, button.y);
       await page.settled();
@@ -589,13 +604,6 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
     // What a reader says, the page does: a word of the case library's sentence filters the list, a judgment in the
     // Micro-Review opens its own reason, and a missing page guesses the address that was meant.
     await page.viewport(1440, 900);
-    const press = async (selector) => {
-      const point = await page.call(locate, selector, 0);
-      if (!point) return false;
-      await page.click(point.x, point.y);
-      await page.settled();
-      return true;
-    };
     for (const home of ["", "/zh-cn"]) {
       await visit(`${origin}${home}/data/cases/`, 1);
       await page.call(caseScope);   // brings the list into view and waits until it stays put
@@ -620,6 +628,54 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       const guesses = await page.evaluate(`[...document.querySelectorAll("[data-nf-read] a")].map((link) => new URL(link.href).pathname)`);
       checks += 1;
       if (!guesses.some((path) => path.endsWith("/methodology/"))) failures.push(`missing page ${home}/metodology/: guesses ${guesses.join(", ") || "nothing"}, not /methodology/`);
+    }
+    // Reading aids: the bar steps aside on the way down, a figure opens full screen, the arrow keys turn the page.
+    await page.viewport(1440, 900);
+    const key = async (name, code) => {
+      await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: name, code: name, windowsVirtualKeyCode: code });
+      await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: name, code: name, windowsVirtualKeyCode: code });
+    };
+    const rest = (ms) => page.evaluate(`new Promise((done) => setTimeout(done, ${ms}))`);
+    const travel = (by) => page.evaluate(`(async () => { document.documentElement.style.scrollBehavior = "auto"; for (let i = 0; i < 12; i += 1) { scrollBy(0, ${by}); await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 16))); } await new Promise((done) => setTimeout(done, 600)); return Math.round(document.querySelector(".bar").getBoundingClientRect().bottom); })()`);
+    for (const [path, next, previous] of [["/blog/arrogance-is-not-what-you-need/", "/blog/why-learning-resources-fail-to-reach-learners/", "/blog/after-you-have-beaten-everyone/"], ["/zh-cn/data/cases/fraction-misconception-001/", undefined, undefined], ["/archive/research-003/", "/archive/research-004/", "/archive/research-001/"]]) {
+      await visit(origin + path, 1);
+      const away = await travel(110);
+      const back = await travel(-6);
+      checks += 2;
+      if (away > 2) failures.push(`bar ${path}: still ${away}px tall after reading down`);
+      if (back < 40) failures.push(`bar ${path}: not back after scrolling up (${back}px)`);
+      const link = (kind) => page.evaluate(`new URL(document.querySelector('[data-turn="${kind}"], .essay-nav a.${kind}').href).pathname`);
+      const expected = [next ?? await link("next"), previous ?? await link("prev")];
+      const landed = [];
+      for (const [name, code] of [["ArrowRight", 39], ["ArrowLeft", 37]]) {
+        await visit(origin + path, 1);
+        landed.push(new URL(await page.navigation(() => key(name, code))).pathname);
+      }
+      checks += 2;
+      if (landed.join(" ") !== expected.join(" ")) failures.push(`arrow keys ${path}: opened ${landed.join(" and ")}, not ${expected.join(" and ")}`);
+    }
+    for (const home of ["", "/zh-cn"]) {
+      await visit(`${origin}${home}/methodology/`, 1);
+      const opened = await press("main figure img[data-view]");
+      await rest(700);
+      const sheet = () => page.evaluate(`(() => { const d = document.querySelector("dialog.vw"), i = d && d.querySelector("img"), r = i && i.getBoundingClientRect(); return { open: !!d && d.open, n: d ? d.querySelector(".vw-n").textContent : "", inside: !!r && r.width > 300 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; })()`);
+      const first = await sheet();
+      await key("ArrowRight", 39);
+      await rest(500);
+      const second = await sheet();
+      await key("Escape", 27);
+      await rest(600);
+      const closed = await page.evaluate(`!document.querySelector("dialog[open]") && document.activeElement.className === "vw-open" && ![...document.querySelectorAll("main figure img")].some((i) => i.style.visibility === "hidden")`);
+      checks += 3;
+      if (!opened || !first.open || !first.inside) failures.push(`figure ${home}/methodology/: it did not open inside the window`);
+      if (first.n === second.n || !second.inside) failures.push(`figure ${home}/methodology/: → stayed on ${second.n || "nothing"}`);
+      if (!closed) failures.push(`figure ${home}/methodology/: Escape did not put it back`);
+      await visit(`${origin}${home}/archive/research-001/`, 1);
+      await page.evaluate(`document.querySelectorAll("main details").forEach((part) => { part.open = true; })`);
+      await rest(900);   // the parts unfold
+      const lines = await press(".ax-pins a.ax-pinned") ? (await rest(900), await page.evaluate(`document.querySelectorAll(".ax-code .row").length`)) : 0;
+      checks += 1;
+      if (!(lines > 0) || await page.evaluate("location.pathname") !== `${home}/archive/research-001/`) failures.push(`code ${home}/archive/research-001/: a pinned link did not open its lines in place`);
     }
     // Print: the controls are for the screen only.
     await page.send("Emulation.setEmulatedMedia", { media: "print" });

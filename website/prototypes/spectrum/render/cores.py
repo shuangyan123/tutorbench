@@ -1,13 +1,19 @@
 # Teachometry Archive, cover concept for direction A: a core store.
 # Drill cores are cut once and kept; later readings add labels, nobody repaints the rock.
-# usage: bvenv/bin/python cores.py OUT.png W H SPP [preview]
+# usage: [COVER=wide|tall] bvenv/bin/python cores.py OUT.png W H SPP [preview]
 # The pencil labels use Kalam (SIL OFL, Google Fonts); point HAND_FONT at its Regular .ttf.
-# Output: assets/archive/cores.webp (2000 x 1000, WebP q 82), the Archive's cover.
+# Outputs: assets/archive/cores.webp (2000 x 1000, WebP q 82), the first cover, now the share card and the
+# stamps' picture; and with COVER the same boxes for a cover that fills the first screen, where the floor
+# runs out into the page's own light and leaves room for the title:
+#   COVER=wide  3840 2160 96  cores-wide-2x.webp (q 88) and cores-wide.webp at half size (q 82)
+#   COVER=tall  1290 2150 96  cores-tall.webp (q 84), for a screen held upright
+# finished with 1.2 levels of luminance grain (seed 1).
 import bpy, bmesh, math, os, random, sys
 from mathutils import Vector
 
 OUT, W, H, SPP = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
 PREVIEW = len(sys.argv) > 5
+COVER = os.environ.get("COVER", "")   # "", "wide" or "tall"
 HAND = os.environ.get("HAND_FONT", "Kalam-Regular.ttf")
 random.seed(11)
 
@@ -181,7 +187,7 @@ floor_m, fnt, fb = node_mat("floor")
 fv = coords(fnt, 1.0)
 fn = fnt.nodes.new("ShaderNodeTexNoise"); fn.inputs["Scale"].default_value = 3.0; fn.inputs["Detail"].default_value = 10
 fnt.links.new(fv, fn.inputs["Vector"])
-fr = ramp(fnt, [(0.3, (0.50, 0.53, 0.60)), (0.7, (0.60, 0.63, 0.70))])
+fr = ramp(fnt, [(0.3, (0.50, 0.545, 0.69)), (0.7, (0.60, 0.645, 0.79))] if COVER else [(0.3, (0.50, 0.53, 0.60)), (0.7, (0.60, 0.63, 0.70))])
 fnt.links.new(fn.outputs["Fac"], fr.inputs["Fac"]); fnt.links.new(fr.outputs["Color"], fb.inputs["Base Color"])
 fb.inputs["Roughness"].default_value = 0.66
 STONES = [stone_mat(k) for k in ("silt", "granite", "basalt", "sand")]
@@ -240,7 +246,7 @@ core_box((0.06, 0.44, 0.0), 0.015, pine_old, STONES2, ["BOX 2", "4.18 – 8.31 m
 core_box((-0.05, 0.40, 0.0715), -0.02, pine_old, STONES, ["BOX 3", "8.31 – 12.4 m", ""], 8.31, fill=True)
 
 # floor
-bpy.ops.mesh.primitive_plane_add(size=8, location=(0, 0, 0)); fl = bpy.context.active_object; fl.data.materials.append(floor_m)
+bpy.ops.mesh.primitive_plane_add(size=60 if COVER else 8, location=(0, 0, 0)); fl = bpy.context.active_object; fl.data.materials.append(floor_m)
 
 # ---------- light: a long high north window on the left, a pale bounce on the right
 wl = bpy.data.lights.new("window", "AREA"); wl.shape = "RECTANGLE"; wl.size = 3.2; wl.size_y = 0.9
@@ -255,6 +261,29 @@ world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.62, 0.66,
 world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.16
 sc.world = world
 
+# ---------- a cover's floor: past the boxes it fades into the page's light, a pale periwinkle with a pink glow at
+# the top left. The camera alone sees the haze, so it lights nothing.
+def haze(nt):
+    tc = nt.nodes.new("ShaderNodeTexCoord"); d = nt.nodes.new("ShaderNodeVectorMath"); d.operation = "DISTANCE"
+    d.inputs[1].default_value = (0.04, 1.05, 0); nt.links.new(tc.outputs["Window"], d.inputs[0])
+    r = ramp(nt, [(0.0, (0.98, 0.76, 0.90)), (0.55, (0.62, 0.74, 1.06)), (1.0, (0.62, 0.74, 1.06))]); r.color_ramp.interpolation = "EASE"
+    nt.links.new(d.outputs["Value"], r.inputs["Fac"])
+    e = nt.nodes.new("ShaderNodeEmission"); nt.links.new(r.outputs["Color"], e.inputs["Color"]); e.inputs["Strength"].default_value = 1.3
+    return e
+if COVER:
+    far = haze(fnt)
+    geo = fnt.nodes.new("ShaderNodeNewGeometry"); dist = fnt.nodes.new("ShaderNodeVectorMath"); dist.operation = "DISTANCE"; dist.inputs[1].default_value = (0.35, 0.05, 0)
+    fnt.links.new(geo.outputs["Position"], dist.inputs[0])
+    fade = fnt.nodes.new("ShaderNodeMapRange"); fade.interpolation_type = "SMOOTHSTEP"; fade.inputs["From Min"].default_value = 0.7; fade.inputs["From Max"].default_value = 2.0
+    fnt.links.new(dist.outputs["Value"], fade.inputs["Value"])
+    ray = fnt.nodes.new("ShaderNodeLightPath"); seen = fnt.nodes.new("ShaderNodeMath"); seen.operation = "MULTIPLY"
+    fnt.links.new(fade.outputs["Result"], seen.inputs[0]); fnt.links.new(ray.outputs["Is Camera Ray"], seen.inputs[1])
+    mix = fnt.nodes.new("ShaderNodeMixShader"); fnt.links.new(seen.outputs[0], mix.inputs["Fac"]); fnt.links.new(fb.outputs[0], mix.inputs[1]); fnt.links.new(far.outputs[0], mix.inputs[2])
+    fnt.links.new(mix.outputs[0], fnt.nodes["Material Output"].inputs["Surface"])
+    wnt = world.node_tree; sky = haze(wnt); wray = wnt.nodes.new("ShaderNodeLightPath"); wmix = wnt.nodes.new("ShaderNodeMixShader")
+    wnt.links.new(wray.outputs["Is Camera Ray"], wmix.inputs["Fac"]); wnt.links.new(wnt.nodes["Background"].outputs[0], wmix.inputs[1])
+    wnt.links.new(sky.outputs[0], wmix.inputs[2]); wnt.links.new(wmix.outputs[0], wnt.nodes["World Output"].inputs["Surface"])
+
 # ---------- camera
 cd = bpy.data.cameras.new("cam"); cd.lens = 58
 cd.dof.use_dof = True; cd.dof.aperture_fstop = 3.2
@@ -264,6 +293,8 @@ target = Vector((-0.10, 0.22, -0.085))
 cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
 foc = link(bpy.data.objects.new("focus", None)); foc.location = (0.42, -0.02, 0.04)
 cd.dof.focus_object = foc
+if COVER == "wide": cd.lens, cd.shift_x = 38, -0.25
+if COVER == "tall": cd.lens, cd.shift_x, cd.shift_y = 46, 0.03, 0.24
 
 sc.render.filepath = OUT
 sc.render.image_settings.file_format = "PNG"

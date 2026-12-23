@@ -77,7 +77,7 @@ ${foot}
 
 <script src="${prefix}spectrum.js"></script>
 <script src="${prefix}search.js"></script>
-${scripts.map((js) => `<script src="${prefix}${js}"></script>\n`).join("")}<script>
+${/<figure[^>]*>(?:(?!<\/figure>)[\s\S])*?<img/.test(body) ? `<script src="${prefix}viewer.js"></script>\n` : ""}${scripts.map((js) => `<script src="${prefix}${js}"></script>\n`).join("")}<script>
   // bilingual alt text and tab title follow the language toggle
   (function () {
     var T = { en: ${JSON.stringify(title)}, zh: ${JSON.stringify(titleZh)} };

@@ -3,8 +3,8 @@
 #   card-*.png       the written sides: card-*-bare.webp
 #   specimen-NN.png  printed on card-blank.png's face (multiplied, so the paper's grain and light stay) as each
 #                    card's picture side: card-pic-NN-bare.webp
-#   layer-*.png      straight conversion
-#   marker.png       lifted towards white: the ash bed must read paler than every rock, chalk included
+#   strip-N.png      a rock face as wide as the page, for the strata: layer-N-wide.webp, 1920 x 606
+# and the register's thumbnails, card-pic-NN-s.webp, from the upright cards already in ASSET_DIR (card-pic-NN-tall.webp)
 #
 # usage: python3 archive_webp.py OUT_DIR ASSET_DIR      (Pillow, numpy)
 import glob, json, os, sys
@@ -50,9 +50,10 @@ if os.path.exists(blank_p):
         a[y0:y0 + ph, x0:x0 + pw, :3] = np.clip(np.asarray(pic, np.float32) * grain * 0.97, 0, 255).astype(np.uint8)
         save(bare(a), f"card-pic-{k}-bare.webp", 86)
 
-for p in sorted(glob.glob(os.path.join(OUT, "layer-*.png"))):
-    save(np.array(Image.open(p).convert("RGBA")), os.path.basename(p)[:-4] + ".webp", 80)
+for p in sorted(glob.glob(os.path.join(OUT, "strip-*.png"))):
+    im = Image.open(p).convert("RGBA").resize((1920, 606), Image.LANCZOS)
+    im.save(os.path.join(ASSETS, f"layer-{os.path.basename(p)[6:-4]}-wide.webp"), quality=78, alpha_quality=88, method=6)
 
-mk = np.array(Image.open(os.path.join(OUT, "marker.png")).convert("RGBA")).astype(np.float32)
-mk[..., :3] = 255 - (255 - mk[..., :3]) * 0.55                  # ~153 -> ~199, texture kept
-save(mk.astype(np.uint8), "marker.webp", 80)
+for p in sorted(glob.glob(os.path.join(ASSETS, "card-pic-*-tall.webp"))):
+    im = Image.open(p).convert("RGBA")
+    im.crop(im.getchannel("A").getbbox()).convert("RGB").resize((72, 101), Image.LANCZOS).save(p.replace("-tall", "-s"), quality=80, method=6)

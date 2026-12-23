@@ -221,7 +221,7 @@ body { --between: clamp(104px, 12vw, 184px); --within: clamp(44px, 5vw, 76px); }
 @property --sky { syntax: "<color>"; inherits: true; initial-value: rgba(255, 255, 255, 0); }
 @property --sx { syntax: "<percentage>"; inherits: true; initial-value: 12%; }
 @property --sy { syntax: "<percentage>"; inherits: true; initial-value: 30%; }
-body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 1; transform: none; animation: none;
   background: radial-gradient(70vmax 62vmax at var(--sx) var(--sy), var(--sun), transparent), linear-gradient(var(--sky), transparent 140%);
   transition: --sun 1.8s ease, --sky 1.8s ease, --sx 2.2s cubic-bezier(.3, 0, .2, 1), --sy 2.2s cubic-bezier(.3, 0, .2, 1); }
 body[data-hour="2"]::after { --sun: rgba(255, 255, 255, .5); --sx: 22%; --sy: 6%; }
@@ -582,9 +582,6 @@ body[data-hour="7"]::after { --sun: rgba(255, 206, 196, .6); --sky: rgba(110, 11
 /* ---------------------------------------------------------------- notes */
 .notes-body { display: grid; gap: 18px; border-top: 3px double var(--ink); padding-top: 22px; }
 
-/* ---------------------------------------------------------------- reveal */
-[data-reveal] { transform: translateY(18px); transition: transform 1s cubic-bezier(.2, .7, .2, 1); }
-[data-reveal][data-in] { transform: none; }
 @media (max-width: 960px) {
   .c-l, .c-m, .c-s, .c-ms { grid-column: 1; }
   .sec-l { grid-row: auto; }
@@ -634,7 +631,6 @@ body[data-hour="7"]::after { --sun: rgba(255, 206, 196, .6); --sky: rgba(110, 11
 @media (prefers-reduced-motion: reduce) {
   .hero-copy > *, .hero-hint { animation: none; opacity: 1; transform: none; }
   .hero-copy { animation: none; visibility: visible; }
-  [data-reveal] { transform: none; transition: none; }
   .hero, .hero[data-hero] { height: auto; }
   .hero-hint, .hero-lines { display: none; }
   body::after, .toc-pic, .spec, .pick > span, .judge-opts button, .dot::before, .a-row .sig { transition: none; }
@@ -645,7 +641,6 @@ body[data-hour="7"]::after { --sun: rgba(255, 206, 196, .6); --sky: rgba(110, 11
 /* ---------------------------------------------------------------- reduced motion */
 :root[data-motion="reduce"] .hero-copy > *, :root[data-motion="reduce"] .hero-hint { animation: none; opacity: 1; transform: none; }
 :root[data-motion="reduce"] .hero-copy { animation: none; visibility: visible; }
-:root[data-motion="reduce"] [data-reveal] { transform: none; transition: none; }
 :root[data-motion="reduce"] .hero, :root[data-motion="reduce"] .hero[data-hero] { height: auto; }
 :root[data-motion="reduce"] :is(.hero-hint, .hero-lines) { display: none; }
 :root[data-motion="reduce"] :is(.toc-pic, .spec, .pick > span, .judge-opts button, .dot::before, .a-row .sig), :root[data-motion="reduce"] body::after { transition: none; }

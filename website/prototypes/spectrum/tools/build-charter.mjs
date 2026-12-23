@@ -38,6 +38,21 @@ const status = [en.revisions[0].status, zh.revisions[0].status];
 const approved = isCharterApproved(en);
 const time = (iso) => `<time datetime="${esc(iso)}">${bi(esc(dateEn(iso)), esc(dateZh(iso)))}</time>`;
 
+// the sentences the Archive's principles quote each have an anchor, and are lit when a reader arrives by
+// it (archive/principles.json; charter.css .ch-q:target); the text itself is not changed
+const QUOTES = JSON.parse(readFileSync(join(REPO, "archive/principles.json"), "utf8")).principles.filter((p) => p.standing === "charter" && p.quote);
+const found = new Set();
+const withQuotes = (text, lang) => {
+  // the principle's quotation marks and its closing stop are its own, and its apostrophes are curly
+  const wordsOf = (p) => p.quote[lang].replace(/^“|[.。]?”$/gu, "").replaceAll("’", "'");
+  const p = QUOTES.find((q) => text.replaceAll("’", "'").includes(wordsOf(q)));
+  if (!p) return esc(text);
+  const at = text.replaceAll("’", "'").indexOf(wordsOf(p));
+  const end = at + wordsOf(p).length;
+  found.add(`${p.id} ${lang}`);
+  return `${esc(text.slice(0, at))}<span class="ch-q" id="q-${p.id}${lang === "zh" ? "-zh" : ""}">${esc(text.slice(at, end))}</span>${esc(text.slice(end))}`;
+};
+
 /** one section: the margin (numeral, title, anchor) and the text */
 function section(e, z) {
   const id = e.id;
@@ -46,7 +61,7 @@ function section(e, z) {
     if (block.kind === "list") {
       return `<ul class="ch-list">${block.items.map((item, j) => `<li>${bi(esc(item), esc(other.items[j]))}</li>`).join("")}</ul>`;
     }
-    return biP("p", i === 0 ? "ch-first" : "", esc(block.text), esc(other.text));
+    return biP("p", i === 0 ? "ch-first" : "", withQuotes(block.text, "en"), withQuotes(other.text, "zh"));
   }).join("\n        ");
   // under the thesis a short text stands in two columns, seen whole; a long one stays in one, so nobody scrolls back up
   const rest = e.blocks.slice(1).reduce((n, b) => n + (b.kind === "list" ? b.items.join("").length : b.text.length), 0);
@@ -177,6 +192,7 @@ ${approved ? "" : `      <p class="essay-meta kicker"><span class="issue">${bi("
   </section>
 </main>`;
 
+if (found.size !== QUOTES.length * 2) throw new Error(`archive/principles.json quotes a sentence the Charter does not hold: found ${[...found].join(", ")}`);
 const out = join(PROTO, "charter/index.html");
 mkdirSync(join(out, ".."), { recursive: true });
 writeFileSync(out, frame({ prefix: "../", title: CHARTER_PAGE.title, titleZh: zh.title, description: CHARTER_PAGE.description, body, current: "charter", css: ["journal.css", "charter.css"] }));

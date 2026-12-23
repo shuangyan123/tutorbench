@@ -171,9 +171,10 @@ function rewriteUrls(html: string, context: PageContext): string {
 }
 
 function rewriteAttributes(html: string, context: PageContext): string {
-  // data-poster-m: the phone poster that about.js swaps in for the film
+  // data-poster-m: the phone poster that about.js swaps in for the film; data-code and data-loupe: the lines
+  // of code and the large cover picture that archive.js fetches
   return html
-    .replace(/(\s(?:href|src|poster|data-poster-m))="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${mapUrl(value, context)}"`)
+    .replace(/(\s(?:href|src|poster|data-poster-m|data-code|data-loupe))="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${mapUrl(value, context)}"`)
     .replace(/(\ssrcset)="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${value
       .split(",")
       .map((candidate) => {
@@ -181,6 +182,23 @@ function rewriteAttributes(html: string, context: PageContext): string {
         return [mapUrl(url, context), ...descriptor].join(" ");
       })
       .join(", ")}"`);
+}
+
+/**
+ * Gives a page's pictures a blurred stand-in to show while they are on their way: the picture itself at 20
+ * pixels wide, from tools/placeholders.json (tools/build-placeholders.py), as a background of the image.
+ * Pictures without one (small, drawn or cut out) stay as they are.
+ */
+export function withPlaceholders(html: string, source: string, placeholders: Readonly<Record<string, string>>): string {
+  return html.replace(/<img\b(?:"[^"]*"|[^">])*>/gu, (tag) => {
+    const src = /\ssrc="([^"]+)"/u.exec(tag)?.[1];
+    const soft = src === undefined ? undefined : placeholders[posix.normalize(posix.join(posix.dirname(source), src))];
+    if (soft === undefined) return tag;
+    const value = `--soft:url(data:image/webp;base64,${soft})`;
+    return /\sstyle="/u.test(tag)
+      ? tag.replace(/\sstyle="([^"]*)"/u, (_match, style: string) => ` data-soft style="${style.replace(/;?\s*$/u, "")};${value}"`)
+      : tag.replace(/^<img/u, `<img data-soft style="${value}"`);
+  });
 }
 
 const VOID_ELEMENTS: ReadonlySet<string> = new Set([
@@ -809,6 +827,7 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
       if (!files.includes(image)) throw new Error(`Share card ${image} is missing: run tools/build-share-cards.mjs.`);
     }
   }
+  const placeholders = JSON.parse(await readFile(join(prototypeRoot, "tools/placeholders.json"), "utf8")) as Record<string, string>;
   const written = new Set<string>();
   const write = async (output: string, content: string): Promise<void> => {
     if (written.has(output)) throw new Error(`Spectrum site writes ${output} twice.`);
@@ -849,7 +868,7 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
 
   const search: Record<"en" | "zh", SearchRecord[]> = { en: [], zh: [] };
   for (const source of pages) {
-    const html = await readFile(join(prototypeRoot, source), "utf8");
+    const html = withPlaceholders(await readFile(join(prototypeRoot, source), "utf8"), source, placeholders);
     for (const target of PAGE_ALIASES[source] ?? [source]) {
       for (const zh of [false, true]) {
         const output = zh ? `${ZH_PREFIX}${target}` : target;

@@ -1,4 +1,4 @@
-/* global document, navigator, window, location */
+/* global document, navigator, window, location, CustomEvent */
 // Teachometry · Journal: "Share" at the end of an essay's byline strip. It opens a short list: copy
 // the link, post it on X, or hand it to the device's own share sheet where the browser has one (most
 // phones, Safari, Chrome and Edge on desktop). Nothing loads from another site and nothing is
@@ -77,6 +77,7 @@
   function announce(el) { if (said) said.textContent = el ? words(el) : ""; }
   function copied() {
     setOpen(false, true);
+    document.dispatchEvent(new CustomEvent("copied", { detail: toggle }));
     toggle.setAttribute("data-state", "done");
     announce(toggle.querySelector(".share-done"));
     window.clearTimeout(reset);

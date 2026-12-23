@@ -130,31 +130,63 @@
   })();
 </script>
 <script>
-  // Turning to an essay (spectrum.css, "turning a page"): the cover on the essay's page grows out of the
-  // small picture that led to it, and goes back into it on the way back.
+  // Turning a page (spectrum.css, "turning a page"). The bar stays where it is and the page under it
+  // changes. A picture that was pressed grows into the picture of the page it opens, and goes back into
+  // its place on the way back. The next and the previous essay, case or record turn over like a leaf.
   (function () {
     if (!("onpagereveal" in window) || !window.navigation) return;
+    var root = document.documentElement, KEY = "teachometry-leaf";
     function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
     function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
-    function picture(url) {
-      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
-      for (var i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return all[i];
-      // a case's page: its own headline, on the way in and on the way back to the list
-      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return seen(document.querySelector("[data-quote-open]"));
-      return /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+    // the link at the foot of a page that leads to the next one or the one before
+    function leaf(url) {
+      var to = path(url), links = document.querySelectorAll("[data-turn], .essay-nav a.next, .essay-nav a.prev"), i, a;
+      for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
+      return "";
     }
-    function turn(event, url) {
-      var t = event.viewTransition;
+    // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
+    function shelved(to) {
+      var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
+      if (!pic || path(a.href) !== to || !seen(a)) return null;
+      el = document.createElement("span");
+      el.className = "ax-lift " + pic[0];
+      el.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px";
+      document.body.appendChild(el);
+      return el;
+    }
+    // the picture two pages share, as [element, name]
+    function picture(url, arriving, back) {
+      var to = path(url), archive = /\/archive\//.test(to), own = document.querySelector(".ax-own"), all, i, el;
+      if (archive && own && arriving && !back) return [seen(own), "card"];
+      all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
+      for (i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return [all[i], archive ? "card" : all[i].hasAttribute("data-cover") ? "cover" : "quote"];
+      if (archive) return [own ? seen(own) : shelved(to), "card"];
+      // a case's page: its own headline, on the way in and on the way back to the list
+      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return [seen(document.querySelector("[data-quote-open]")), "quote"];
+      el = /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+      return [el, "cover"];
+    }
+    function turn(event, url, arriving, back) {
+      var t = event.viewTransition, way = "", named = [], shared;
       if (!t) return;
-      if (document.documentElement.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
-      var cover = url && picture(url), bar = document.querySelector(".bar");
-      if (!cover || !bar) return;
-      cover.style.viewTransitionName = cover.hasAttribute("data-cover") || cover.closest("[data-cover-open]") ? "cover" : "quote"; bar.style.viewTransitionName = "bar";
-      var done = function () { cover.style.viewTransitionName = bar.style.viewTransitionName = ""; };
+      if (root.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      // which way the leaf turns is read on the page being left and handed to the page that opens
+      try {
+        if (arriving) { way = sessionStorage.getItem(KEY) || ""; sessionStorage.removeItem(KEY); }
+        else { way = url ? leaf(url) : ""; if (way) sessionStorage.setItem(KEY, way); else sessionStorage.removeItem(KEY); }
+      } catch (e) { way = ""; }
+      function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
+      name(document.querySelector(".bar"), "bar");
+      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
+      var done = function () {
+        root.removeAttribute("data-leaf");
+        named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
+      };
       t.finished.then(done, done);
     }
-    addEventListener("pageswap", function (e) { turn(e, e.activation && e.activation.entry && e.activation.entry.url); });
-    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url); });
+    addEventListener("pageswap", function (e) { var a = e.activation; turn(e, a && a.entry && a.entry.url, false, a && a.navigationType === "traverse"); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url, true, a && a.navigationType === "traverse"); });
   })();
 </script>
 </head>
@@ -319,6 +351,7 @@
 
 <script src="../../spectrum.js"></script>
 <script src="../../search.js"></script>
+<script src="../../viewer.js"></script>
 <script>
   // bilingual alt text and tab title follow the language toggle
   (function () {

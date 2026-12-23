@@ -7,6 +7,8 @@
 #   specimen  the pictures for the cards' picture sides: a drill core of one of the twelve rocks lying on
 #           a pale sheet, whole or broken (specimen-00..23.png); needs layer-*.png in OUT_DIR first
 #   layer   twelve faces of sedimentary rock, one per month, oldest first; the page descends through them
+#   strip   the same rocks as long faces (ARCHIVE_EV=-0.92, 48 spp), for the layers that run the page's width;
+#           saved as assets/archive/parts/layer-N-wide.webp, 1920 px wide
 #   marker  the thin pale bed that marks the turn of a year
 #
 # usage: bvenv/bin/python archive_parts.py OUT_DIR SPP TEX_DIR [part ...]
@@ -504,9 +506,9 @@ def rock_mat(spec, seed, Hm):
     return m
 
 
-def layer_render(spec, seed, path, w, h):
+def layer_render(spec, seed, path, w, h, Wm=1.0):
     fresh(w, h)
-    Wm, Hm = 1.0, h / w
+    Hm = Wm * h / w
     bpy.ops.mesh.primitive_plane_add(size=1)
     ob = bpy.context.active_object      # the cut face, facing the camera
     ob.scale = (Wm, Hm, 1); ob.rotation_euler = (math.radians(90), 0, 0)
@@ -524,6 +526,15 @@ def layer_render(spec, seed, path, w, h):
 
 def layer(k):
     layer_render(LAYERS[k], 11.0 + k * 3.7, os.path.join(OUT, f"layer-{k}.png"), int(os.environ.get("ARCHIVE_LW", LW)), int(os.environ.get("ARCHIVE_LW", LW)) * LH // LW)
+
+
+def strip(k):
+    """the same rock as a long face, for a layer that runs the width of the page: 1.9 m of it, 60 cm deep"""
+    w = int(os.environ.get("ARCHIVE_LW", "2400"))
+    *rest, ex = LAYERS[k]
+    name, tiles, much = ex["photo"]
+    spec = (*rest, {**ex, "photo": (name, tiles * 0.6, much)})   # the photograph repeats less often along so long a face
+    layer_render(spec, 11.0 + k * 3.7, os.path.join(OUT, f"strip-{k}.png"), w, round(w * 0.6 / 1.9), Wm=1.9)
 
 
 def marker():
@@ -661,5 +672,8 @@ for part in PARTS:
     elif part == "layer":
         for k in [int(x) for x in os.environ.get("ARCHIVE_ONLY", "").split(",") if x] or range(len(LAYERS)):
             layer(k)
+    elif part == "strip":
+        for k in [int(x) for x in os.environ.get("ARCHIVE_ONLY", "").split(",") if x] or range(len(LAYERS)):
+            strip(k)
     elif part == "marker":
         marker()

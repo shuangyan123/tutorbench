@@ -7,7 +7,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join, posix } from "node:path";
 import { buildWebsite } from "../src/cli/website-build.js";
-import { journalFeed, keepLanguage, localizeMarkup, minifyCss, searchRecord, shareCardCover, shareCardFor, withAlternateLocale, withShareImage } from "../src/cli/spectrum-site.js";
+import { journalFeed, keepLanguage, localizeMarkup, minifyCss, searchRecord, shareCardCover, shareCardFor, withAlternateLocale, withPlaceholders, withShareImage } from "../src/cli/spectrum-site.js";
 import { arroganceSectionId, beyondWinningSectionId, journalEssaySectionId, learningAccessSectionId } from "../src/cli/blog-series.js";
 import { INDEXNOW_KEY, INDEXNOW_KEY_FILE } from "../src/cli/indexnow.js";
 import { siteFaq } from "../src/site/faq.js";
@@ -338,7 +338,7 @@ test("every link and asset in every page resolves inside the published site", as
   let checked = 0;
   for (const file of files) {
     const html = (await page(file)).replace(/(<script\b[^>]*>)[\s\S]*?<\/script[^>]*>/giu, "$1</script>");
-    const urls = [...html.matchAll(/\s(?:href|src)="([^"]*)"/gu)].map((match) => match[1] ?? "");
+    const urls = [...html.matchAll(/\s(?:href|src|poster|data-poster-m|data-code|data-loupe)="([^"]*)"/gu)].map((match) => match[1] ?? "");
     for (const srcset of html.matchAll(/\ssrcset="([^"]*)"/gu)) {
       urls.push(...(srcset[1] ?? "").split(",").map((candidate) => candidate.trim().split(/\s+/u)[0] ?? ""));
     }
@@ -696,6 +696,21 @@ test("each published page holds one language; only the 404 pages keep both", asy
   assert.doesNotMatch(unmarkedText(home), /[一-鿿]/u, "Chinese text left on the English home page");
   assert.match(chineseHome, /<html[^>]*\slang="zh-CN"/u);
   assert.match(home, /<html[^>]*\slang="en"/u);
+});
+
+test("a picture on its way shows a blurred stand-in of itself", async () => {
+  const soft = { "assets/a.webp": "QUJD", "assets/b.webp": "REVG" };
+  assert.equal(withPlaceholders('<img src="../assets/a.webp" alt="1 > 0" width="900">', "blog/index.html", soft), '<img data-soft style="--soft:url(data:image/webp;base64,QUJD)" src="../assets/a.webp" alt="1 > 0" width="900">');
+  assert.equal(withPlaceholders('<img src="assets/b.webp" style="object-position:50% 46%;">', "index.html", soft), '<img src="assets/b.webp" data-soft style="object-position:50% 46%;--soft:url(data:image/webp;base64,REVG)">');
+  const other = '<img src="assets/c.webp" alt=""><img src="https://example.org/assets/a.webp">';
+  assert.equal(withPlaceholders(other, "index.html", soft), other);
+  // each stand-in belongs to a picture that is still there, and stays tiny: they are written into the pages
+  const kept = JSON.parse(await readFile(join(PROTOTYPE, "tools/placeholders.json"), "utf8")) as Record<string, string>;
+  assert.ok(Object.keys(kept).length > 30);
+  for (const [name, data] of Object.entries(kept)) {
+    assert.ok((await stat(join(PROTOTYPE, name))).isFile(), `${name}: run website/prototypes/spectrum/tools/build-placeholders.py`);
+    assert.ok(data.length < 420, `${name}: ${data.length} characters`);
+  }
 });
 
 test("keepLanguage drops the other language's elements and nothing else", () => {

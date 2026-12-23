@@ -448,6 +448,11 @@ export function archivePinnedLines(ref: ArchiveRef): readonly [number, number] |
   return [first, match[2] === undefined ? first : Number(match[2])];
 }
 
+/** Lines that hold what only an evaluator may see: the site never carries a copy of them, a link leads to the repository. */
+export function archiveEvaluatorSide(lines: readonly string[]): boolean {
+  return lines.some((line) => /evaluatorOnly|evaluatorReferenceState|groundTruth|knownMisconception|hiddenReasoning/iu.test(line));
+}
+
 /** A link's label may hold `code` and *emphasis*, never another link. */
 function renderLabel(label: string): string {
   return parseArchiveInline(label.replaceAll("[", "&#91;")).map((run) => {

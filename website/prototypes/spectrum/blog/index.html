@@ -129,31 +129,63 @@
   })();
 </script>
 <script>
-  // Turning to an essay (spectrum.css, "turning a page"): the cover on the essay's page grows out of the
-  // small picture that led to it, and goes back into it on the way back.
+  // Turning a page (spectrum.css, "turning a page"). The bar stays where it is and the page under it
+  // changes. A picture that was pressed grows into the picture of the page it opens, and goes back into
+  // its place on the way back. The next and the previous essay, case or record turn over like a leaf.
   (function () {
     if (!("onpagereveal" in window) || !window.navigation) return;
+    var root = document.documentElement, KEY = "teachometry-leaf";
     function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
     function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
-    function picture(url) {
-      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
-      for (var i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return all[i];
-      // a case's page: its own headline, on the way in and on the way back to the list
-      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return seen(document.querySelector("[data-quote-open]"));
-      return /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+    // the link at the foot of a page that leads to the next one or the one before
+    function leaf(url) {
+      var to = path(url), links = document.querySelectorAll("[data-turn], .essay-nav a.next, .essay-nav a.prev"), i, a;
+      for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
+      return "";
     }
-    function turn(event, url) {
-      var t = event.viewTransition;
+    // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
+    function shelved(to) {
+      var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
+      if (!pic || path(a.href) !== to || !seen(a)) return null;
+      el = document.createElement("span");
+      el.className = "ax-lift " + pic[0];
+      el.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px";
+      document.body.appendChild(el);
+      return el;
+    }
+    // the picture two pages share, as [element, name]
+    function picture(url, arriving, back) {
+      var to = path(url), archive = /\/archive\//.test(to), own = document.querySelector(".ax-own"), all, i, el;
+      if (archive && own && arriving && !back) return [seen(own), "card"];
+      all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
+      for (i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return [all[i], archive ? "card" : all[i].hasAttribute("data-cover") ? "cover" : "quote"];
+      if (archive) return [own ? seen(own) : shelved(to), "card"];
+      // a case's page: its own headline, on the way in and on the way back to the list
+      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return [seen(document.querySelector("[data-quote-open]")), "quote"];
+      el = /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+      return [el, "cover"];
+    }
+    function turn(event, url, arriving, back) {
+      var t = event.viewTransition, way = "", named = [], shared;
       if (!t) return;
-      if (document.documentElement.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
-      var cover = url && picture(url), bar = document.querySelector(".bar");
-      if (!cover || !bar) return;
-      cover.style.viewTransitionName = cover.hasAttribute("data-cover") || cover.closest("[data-cover-open]") ? "cover" : "quote"; bar.style.viewTransitionName = "bar";
-      var done = function () { cover.style.viewTransitionName = bar.style.viewTransitionName = ""; };
+      if (root.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      // which way the leaf turns is read on the page being left and handed to the page that opens
+      try {
+        if (arriving) { way = sessionStorage.getItem(KEY) || ""; sessionStorage.removeItem(KEY); }
+        else { way = url ? leaf(url) : ""; if (way) sessionStorage.setItem(KEY, way); else sessionStorage.removeItem(KEY); }
+      } catch (e) { way = ""; }
+      function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
+      name(document.querySelector(".bar"), "bar");
+      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
+      var done = function () {
+        root.removeAttribute("data-leaf");
+        named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
+      };
       t.finished.then(done, done);
     }
-    addEventListener("pageswap", function (e) { turn(e, e.activation && e.activation.entry && e.activation.entry.url); });
-    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url); });
+    addEventListener("pageswap", function (e) { var a = e.activation; turn(e, a && a.entry && a.entry.url, false, a && a.navigationType === "traverse"); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url, true, a && a.navigationType === "traverse"); });
   })();
 </script>
 </head>
@@ -228,7 +260,7 @@
     </div>
     <p class="visually-hidden" role="status" data-subject-said></p>
     <ol class="jx-list" data-essays>
-      <li class="jx-entry p1" data-subject="learning">
+      <li class="jx-entry p1" data-subject="learning" data-slug="minimal-cognitive-steps">
         <a href="minimal-cognitive-steps/index.html">
           <span class="jx-pic"><img data-cover src="../assets/journal/stones.webp" srcset="../assets/journal/stones-440.webp 440w, ../assets/journal/stones.webp 900w" sizes="(max-width: 620px) 100vw, 56vw" alt="" width="900" height="1100" style="object-position:50% 72%" fetchpriority="high"></span>
           <span class="jx-copy">
@@ -238,7 +270,7 @@
           </span>
         </a>
       </li>
-      <li class="jx-entry p2" data-subject="measuring">
+      <li class="jx-entry p2" data-subject="measuring" data-slug="measuring-cognitive-limits">
         <a href="measuring-cognitive-limits/index.html">
           <span class="jx-pic"><img data-cover src="../assets/journal/vine.webp" srcset="../assets/journal/vine-440.webp 440w, ../assets/journal/vine.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 32%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
@@ -248,7 +280,7 @@
           </span>
         </a>
       </li>
-      <li class="jx-entry p3" data-subject="future">
+      <li class="jx-entry p3" data-subject="future" data-slug="direct-knowledge-acquisition">
         <a href="direct-knowledge-acquisition/index.html">
           <span class="jx-pic"><img data-cover src="../assets/journal/musicbox.webp" srcset="../assets/journal/musicbox-440.webp 440w, ../assets/journal/musicbox.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 42%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
@@ -258,7 +290,7 @@
           </span>
         </a>
       </li>
-      <li class="jx-entry p4" data-subject="future">
+      <li class="jx-entry p4" data-subject="future" data-slug="why-learn-when-ai-is-smarter">
         <a href="why-learn-when-ai-is-smarter/index.html">
           <span class="jx-pic"><img data-cover src="../assets/journal/lens.webp" srcset="../assets/journal/lens-440.webp 440w, ../assets/journal/lens.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 44%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
@@ -268,7 +300,7 @@
           </span>
         </a>
       </li>
-      <li class="jx-entry p5" data-subject="future">
+      <li class="jx-entry p5" data-subject="future" data-slug="why-technological-progress-makes-us-fear">
         <a href="why-technological-progress-makes-us-fear/index.html">
           <span class="jx-pic"><img data-cover src="../assets/journal/timeclock.webp" srcset="../assets/journal/timeclock-440.webp 440w, ../assets/journal/timeclock.webp 900w" sizes="(max-width: 960px) 94vw, 60vw" alt="" width="900" height="1100" style="object-position:50% 42%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
@@ -278,7 +310,7 @@
           </span>
         </a>
       </li>
-      <li class="jx-entry p6" data-subject="measuring">
+      <li class="jx-entry p6" data-subject="measuring" data-slug="seeking-truth-or-proving-ourselves-right">
         <a href="seeking-truth-or-proving-ourselves-right/index.html">
           <span class="jx-pic"><img data-cover src="../assets/journal/compass.webp" srcset="../assets/journal/compass-440.webp 440w, ../assets/journal/compass.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 54%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
@@ -288,7 +320,7 @@
           </span>
         </a>
       </li>
-      <li class="jx-entry p7" data-subject="measuring">
+      <li class="jx-entry p7" data-subject="measuring" data-slug="after-you-have-beaten-everyone">
         <a href="after-you-have-beaten-everyone/index.html">
           <span class="jx-pic"><img data-cover src="../assets/journal/podium.webp" srcset="../assets/journal/podium-440.webp 440w, ../assets/journal/podium.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 60%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
@@ -298,7 +330,7 @@
           </span>
         </a>
       </li>
-      <li class="jx-entry p8" data-subject="learning">
+      <li class="jx-entry p8" data-subject="learning" data-slug="arrogance-is-not-what-you-need">
         <a href="arrogance-is-not-what-you-need/index.html">
           <span class="jx-pic"><img data-cover src="../assets/journal/piano.webp" srcset="../assets/journal/piano-440.webp 440w, ../assets/journal/piano.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 38%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
@@ -308,7 +340,7 @@
           </span>
         </a>
       </li>
-      <li class="jx-entry p9" data-subject="learning">
+      <li class="jx-entry p9" data-subject="learning" data-slug="why-learning-resources-fail-to-reach-learners">
         <a href="why-learning-resources-fail-to-reach-learners/index.html">
           <span class="jx-pic"><img data-cover src="../assets/journal/ladder.webp" srcset="../assets/journal/ladder-440.webp 440w, ../assets/journal/ladder.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 46%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
@@ -318,7 +350,7 @@
           </span>
         </a>
       </li>
-      <li class="jx-entry p10" data-subject="learning">
+      <li class="jx-entry p10" data-subject="learning" data-slug="when-learning-starts-to-feel-like-failure">
         <a href="when-learning-starts-to-feel-like-failure/index.html">
           <span class="jx-say"><span class="en">The first promise of AI education may be a place where saying “I do not understand” carries almost no social cost.</span><span class="zh" lang="zh-CN">AI 教育最早能够兑现的承诺，也许是创造一个说“我不懂”几乎没有社会成本的地方。</span></span>
           <span class="jx-pic"><img data-cover src="../assets/journal/eraser.webp" srcset="../assets/journal/eraser-440.webp 440w, ../assets/journal/eraser.webp 900w" sizes="(max-width: 960px) 94vw, 60vw" alt="" width="900" height="1100" style="object-position:50% 62%" loading="lazy" decoding="async"></span>
@@ -329,7 +361,7 @@
           </span>
         </a>
       </li>
-      <li class="jx-entry p11" data-subject="teaching">
+      <li class="jx-entry p11" data-subject="teaching" data-slug="the-classroom-does-not-need-30-robots">
         <a href="the-classroom-does-not-need-30-robots/index.html">
           <span class="jx-pic"><img data-cover src="../assets/journal/hooks.webp" srcset="../assets/journal/hooks-440.webp 440w, ../assets/journal/hooks.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 28%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
@@ -339,7 +371,7 @@
           </span>
         </a>
       </li>
-      <li class="jx-entry p12" data-subject="teaching">
+      <li class="jx-entry p12" data-subject="teaching" data-slug="why-teaching-does-not-scale">
         <a href="why-teaching-does-not-scale/index.html">
           <span class="jx-pic"><img data-cover src="../assets/journal/hourglass.webp" srcset="../assets/journal/hourglass-440.webp 440w, ../assets/journal/hourglass.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 48%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
@@ -349,7 +381,7 @@
           </span>
         </a>
       </li>
-      <li class="jx-entry p13" data-subject="teaching">
+      <li class="jx-entry p13" data-subject="teaching" data-slug="teaching-and-supervision-are-different-jobs">
         <a href="teaching-and-supervision-are-different-jobs/index.html">
           <span class="jx-pic"><img data-cover src="../assets/journal/chalk.webp" srcset="../assets/journal/chalk-440.webp 440w, ../assets/journal/chalk.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 64%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">

@@ -8,6 +8,8 @@ import { promisify } from "node:util";
 import { buildWebsite } from "../src/cli/website-build.js";
 import {
   ARCHIVE_PAGES,
+  archiveEvaluatorSide,
+  archivePinnedLines,
   archivePlainText,
   archiveRecordPath,
   archiveReferences,
@@ -217,12 +219,12 @@ test("a figure's sharper copy holds twice the pixels of the file the record name
 test("every sharper copy on the site holds twice its picture's pixels, and the pages showing that picture offer it", async () => {
   const assets = join(spectrumSource, "assets");
   const sharp = (await readdir(assets, { recursive: true })).filter((name) => /-2x\.webp$/u.test(name)).map((name) => name.replaceAll("\\", "/"));
-  for (const name of ["about/press-2x.webp", "method/price-tag-2x.webp", "archive/cores-2x.webp"]) assert.ok(sharp.includes(name), name);
+  for (const name of ["about/press-2x.webp", "method/price-tag-2x.webp", "archive/cores-wide-2x.webp"]) assert.ok(sharp.includes(name), name);
   for (const name of sharp) {
     const [w, h] = webpSize(await readFile(join(assets, name.replace(/-2x\.webp$/u, ".webp"))));
     assert.deepEqual(webpSize(await readFile(join(assets, name))), [w * 2, h * 2], name);
   }
-  const offered: readonly (readonly [string, string])[] = [["about/index.html", "about/press"], ["methodology/index.html", "method/price-tag"], ["archive/index.html", "archive/cores"]];
+  const offered: readonly (readonly [string, string])[] = [["about/index.html", "about/press"], ["methodology/index.html", "method/price-tag"], ["archive/index.html", "archive/cores-wide"]];
   for (const [page, picture] of offered) {
     const html = await readFile(join(spectrumSource, page), "utf8");
     assert.match(html, new RegExp(`srcset="[^"]*${picture.replace("/", "\\/")}-2x\\.webp (2x|3200w)`, "u"), page);
@@ -250,6 +252,32 @@ test("a link pinned to a commit names a file that existed there, with the lines 
     if (lines !== null) {
       const last = Number(lines[2] ?? lines[1]);
       assert.ok(text.split("\n").length >= last, `${ref.path} at ${ref.commit.slice(0, 7)} has fewer than ${last} lines`);
+    }
+  }
+});
+
+test("the lines of code a record opens in place are the lines at that commit", async (t) => {
+  const folder = join(spectrumSource, "assets/archive/code");
+  const published = publicArchive(archive);
+  for (const record of published.records) {
+    const pinned = archiveReferences({ ...published, records: [record], principles: [], strata: [] }).flatMap((ref) => (ref.kind === "repo" && archivePinnedLines(ref) !== undefined ? [ref] : []));
+    if (pinned.length === 0) continue;
+    const text = await readFile(join(folder, `${record.id.toLowerCase()}.json`), "utf8");
+    assert.doesNotMatch(text, /evaluatorOnly|evaluatorReferenceState|groundTruth/iu, `${record.id}: lines from the evaluator's side stay in the repository`);
+    const kept = JSON.parse(text) as Record<string, { path: string; commit: string; from: number; lines: string[] }>;
+    const linked = new Set(pinned.map((ref) => ref.url));
+    assert.ok(Object.keys(kept).every((url) => linked.has(url)), `${record.id}: run website/prototypes/spectrum/tools/archive-code.mjs`);
+    for (const ref of pinned) {
+      const range = archivePinnedLines(ref);
+      if (ref.commit === undefined || range === undefined) continue;
+      const place = kept[ref.url];
+      assert.equal(place?.path ?? ref.path, ref.path);
+      assert.equal(place?.from ?? range[0], range[0]);
+      const source = await run("git", ["show", `${ref.commit}:${ref.path}`], { cwd: repository, maxBuffer: 64 * 1024 * 1024 }).then((result) => result.stdout, () => undefined);
+      const lines = source?.split("\n").slice(range[0] - 1, range[1]);
+      if (lines === undefined) t.diagnostic(`not compared in a shallow clone: ${ref.commit.slice(0, 7)}:${ref.path}`);
+      else if (place === undefined) assert.ok(archiveEvaluatorSide(lines), `${ref.url} does not open in place: run website/prototypes/spectrum/tools/archive-code.mjs`);
+      else assert.deepEqual(place.lines, lines, ref.url);
     }
   }
 });

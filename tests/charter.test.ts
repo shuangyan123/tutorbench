@@ -213,7 +213,14 @@ test("the published Charter pages show every paragraph of their edition, under s
   const { en, zh } = await editions();
   for (const [file, edition, locale] of [["charter/index.html", en, "en"], ["zh-cn/charter/index.html", zh, "zh-CN"]] as const) {
     // Chinese display lines carry <wbr> between words (breakChineseTitles): a place to break, not text
-    const html = (await page(spectrum, file)).replaceAll("<wbr>", "");
+    const source = (await page(spectrum, file)).replaceAll("<wbr>", "");
+    // the sentences the Archive's principles quote carry an anchor of their own (ch-q): a place to land, not text
+    const QUOTED = /<span class="ch-q" id="(q-[\w-]+)">([^<]+)<\/span>/gu;
+    const principles = await page(spectrum, file.replace("charter/", "archive/principles/"));
+    const quoted = [...source.matchAll(QUOTED)].map((match) => match[1] ?? "");
+    assert.ok(quoted.length > 0, `${file}: no quoted sentence has an anchor`);
+    for (const id of quoted) assert.ok(principles.includes(`charter/#${id}"`), `${file}: no principle links #${id}`);
+    const html = source.replace(QUOTED, "$2");
     assert.match(html, new RegExp(`<html lang="${locale}"`, "u"), file);
     for (const text of charterTexts(edition)) assert.ok(html.includes(shown(text)), `${file} does not show: ${text.slice(0, 50)}`);
     for (const section of edition.sections) {

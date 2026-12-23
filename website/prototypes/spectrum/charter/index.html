@@ -130,31 +130,63 @@
   })();
 </script>
 <script>
-  // Turning to an essay (spectrum.css, "turning a page"): the cover on the essay's page grows out of the
-  // small picture that led to it, and goes back into it on the way back.
+  // Turning a page (spectrum.css, "turning a page"). The bar stays where it is and the page under it
+  // changes. A picture that was pressed grows into the picture of the page it opens, and goes back into
+  // its place on the way back. The next and the previous essay, case or record turn over like a leaf.
   (function () {
     if (!("onpagereveal" in window) || !window.navigation) return;
+    var root = document.documentElement, KEY = "teachometry-leaf";
     function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
     function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
-    function picture(url) {
-      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
-      for (var i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return all[i];
-      // a case's page: its own headline, on the way in and on the way back to the list
-      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return seen(document.querySelector("[data-quote-open]"));
-      return /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+    // the link at the foot of a page that leads to the next one or the one before
+    function leaf(url) {
+      var to = path(url), links = document.querySelectorAll("[data-turn], .essay-nav a.next, .essay-nav a.prev"), i, a;
+      for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
+      return "";
     }
-    function turn(event, url) {
-      var t = event.viewTransition;
+    // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
+    function shelved(to) {
+      var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
+      if (!pic || path(a.href) !== to || !seen(a)) return null;
+      el = document.createElement("span");
+      el.className = "ax-lift " + pic[0];
+      el.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px";
+      document.body.appendChild(el);
+      return el;
+    }
+    // the picture two pages share, as [element, name]
+    function picture(url, arriving, back) {
+      var to = path(url), archive = /\/archive\//.test(to), own = document.querySelector(".ax-own"), all, i, el;
+      if (archive && own && arriving && !back) return [seen(own), "card"];
+      all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
+      for (i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return [all[i], archive ? "card" : all[i].hasAttribute("data-cover") ? "cover" : "quote"];
+      if (archive) return [own ? seen(own) : shelved(to), "card"];
+      // a case's page: its own headline, on the way in and on the way back to the list
+      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return [seen(document.querySelector("[data-quote-open]")), "quote"];
+      el = /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+      return [el, "cover"];
+    }
+    function turn(event, url, arriving, back) {
+      var t = event.viewTransition, way = "", named = [], shared;
       if (!t) return;
-      if (document.documentElement.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
-      var cover = url && picture(url), bar = document.querySelector(".bar");
-      if (!cover || !bar) return;
-      cover.style.viewTransitionName = cover.hasAttribute("data-cover") || cover.closest("[data-cover-open]") ? "cover" : "quote"; bar.style.viewTransitionName = "bar";
-      var done = function () { cover.style.viewTransitionName = bar.style.viewTransitionName = ""; };
+      if (root.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      // which way the leaf turns is read on the page being left and handed to the page that opens
+      try {
+        if (arriving) { way = sessionStorage.getItem(KEY) || ""; sessionStorage.removeItem(KEY); }
+        else { way = url ? leaf(url) : ""; if (way) sessionStorage.setItem(KEY, way); else sessionStorage.removeItem(KEY); }
+      } catch (e) { way = ""; }
+      function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
+      name(document.querySelector(".bar"), "bar");
+      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
+      var done = function () {
+        root.removeAttribute("data-leaf");
+        named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
+      };
       t.finished.then(done, done);
     }
-    addEventListener("pageswap", function (e) { turn(e, e.activation && e.activation.entry && e.activation.entry.url); });
-    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url); });
+    addEventListener("pageswap", function (e) { var a = e.activation; turn(e, a && a.entry && a.entry.url, false, a && a.navigationType === "traverse"); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url, true, a && a.navigationType === "traverse"); });
   })();
 </script>
 </head>
@@ -282,7 +314,7 @@
         <p class="en">We pay particular attention to learners whose foundational knowledge is weak, those who have long faced difficulties in learning, and those who lack high-quality educational resources.</p><p class="zh" lang="zh-CN">我们尤其关注知识基础薄弱、长期面临学习困难及缺少优质教育资源的学习者。</p>
         <p class="en">The value of educational technology should be judged not only by how much it can help high-achieving learners accomplish, but also by how much progress it can help people make when effective education would otherwise be difficult for them to obtain.</p><p class="zh" lang="zh-CN">判断教育技术的价值，不应只看它能够帮助优秀的学习者取得多大的成就，还应看它能够帮助原本难以获得有效教育的人取得多大的进步。</p>
         <p class="en">A learner's current level of knowledge, difficulties in understanding, and pace of learning should not be a reason to look down on them or to set limits in advance on how far they can develop.</p><p class="zh" lang="zh-CN">学习者当前的知识水平、理解困难和学习速度，不应成为轻视他们或预先限制其发展可能性的理由。</p>
-        <p class="en">Education should strive to understand learners, rather than requiring all learners to adapt to a single mode of education.</p><p class="zh" lang="zh-CN">教育应努力理解学习者，而不是要求所有学习者适应同一种教育方式。</p>
+        <p class="en"><span class="ch-q" id="q-empathy-in-education">Education should strive to understand learners, rather than requiring all learners to adapt to a single mode of education</span>.</p><p class="zh" lang="zh-CN"><span class="ch-q" id="q-empathy-in-education-zh">教育应努力理解学习者，而不是要求所有学习者适应同一种教育方式</span>。</p>
       </div>
     </section>
     <section class="ch-sec" id="global" aria-labelledby="global-title">
@@ -307,14 +339,14 @@
         <a class="ch-anchor" href="#integrity" data-aria-label-en="Link to this section: Scientific Integrity" data-aria-label-zh="本节链接：科学诚信" aria-label="Link to this section: Scientific Integrity">§</a>
       </div>
       <div class="ch-text prose">
-        <p class="en ch-first">Evidence should take precedence over authority, and actual results over theoretical prestige.</p><p class="zh ch-first" lang="zh-CN">证据应当优先于权威，实际成果应当优先于理论声望。</p>
+        <p class="en ch-first"><span class="ch-q" id="q-evidence-before-authority">Evidence should take precedence over authority, and actual results over theoretical prestige</span>.</p><p class="zh ch-first" lang="zh-CN"><span class="ch-q" id="q-evidence-before-authority-zh">证据应当优先于权威，实际成果应当优先于理论声望</span>。</p>
         <p class="en">Teachometry does not accept research conclusions unconditionally merely because they come from a particular country, government, renowned institution, commercial organization, or academic authority.</p><p class="zh" lang="zh-CN">Teachometry 不因研究成果来自某个国家、政府、知名机构、商业组织或学术权威，而无条件接受其结论。</p>
         <p class="en">Likewise, Teachometry's own research should not gain special standing because of the organization's reputation or the identity of its founder.</p><p class="zh" lang="zh-CN">同样，Teachometry 自身的研究成果也不应因组织声誉或创始人的身份而获得特殊地位。</p>
         <p class="en">We welcome different theories, research methods, and educational viewpoints, but we do not judge their value by who wins or loses a debate.</p><p class="zh" lang="zh-CN">我们欢迎不同理论、研究方法和教育观点，但不以争论的胜负作为判断其价值的依据。</p>
         <p class="en">We care more about what these theories can explain, what problems they can solve, and what practical help they can bring to learners.</p><p class="zh" lang="zh-CN">我们更关心这些理论能够解释什么、解决什么问题，以及能够为学习者带来怎样的实际帮助。</p>
         <p class="en">We should actively seek out counterexamples and test our judgments through experiment, observation, and independent verification.</p><p class="zh" lang="zh-CN">我们应主动寻找反例，通过实验、观察和独立验证检验我们的判断。</p>
         <p class="en">When evidence is insufficient, we should acknowledge uncertainty, make explicit what the evaluation covers, and allow judgment to be suspended.</p><p class="zh" lang="zh-CN">当证据不足时，应承认不确定性，明确评测覆盖范围，并允许暂缓判断。</p>
-        <p class="en">Teaching behavior, knowledge mastery, transfer of learning, and long-term learning outcomes are distinct objects of study. No public conclusion may go beyond what its evidence can support.</p><p class="zh" lang="zh-CN">教学行为、知识掌握、能力迁移与长期学习效果属于不同的研究对象。任何公开结论都不得超越其证据所能支持的范围。</p>
+        <p class="en"><span class="ch-q" id="q-task-success-is-not-learning">Teaching behavior, knowledge mastery, transfer of learning, and long-term learning outcomes are distinct objects of study</span>. No public conclusion may go beyond what its evidence can support.</p><p class="zh" lang="zh-CN"><span class="ch-q" id="q-task-success-is-not-learning-zh">教学行为、知识掌握、能力迁移与长期学习效果属于不同的研究对象</span>。任何公开结论都不得超越其证据所能支持的范围。</p>
       </div>
     </section>
     <section class="ch-sec" id="openness" aria-labelledby="openness-title">
@@ -361,7 +393,7 @@
       <div class="ch-text prose">
         <p class="en ch-first">Teachometry will continue to develop independently and will take an active part in legitimate and fair competition.</p><p class="zh ch-first" lang="zh-CN">Teachometry 将保持独立发展，并积极参与合理、公平的竞争。</p>
         <p class="en">We respect what other organizations have achieved, and we are willing to study, absorb, and improve upon any method of real value, whether it comes from a partner or a competitor.</p><p class="zh" lang="zh-CN">我们尊重其他组织取得的成果，也愿意研究、吸收和改进任何具有实际价值的方法，无论这些方法来自合作伙伴还是竞争对手。</p>
-        <p class="en">We should not duplicate work that already exists and has been validated merely to prove our own distinctiveness, nor should we stop our own exploration because another organization has taken the lead.</p><p class="zh" lang="zh-CN">我们不应为了证明自身的独特性而重复建设已经存在且得到验证的成果，也不应因为其他组织取得领先而停止自身的探索。</p>
+        <p class="en"><span class="ch-q" id="q-reuse-before-reinvention">We should not duplicate work that already exists and has been validated merely to prove our own distinctiveness</span>, nor should we stop our own exploration because another organization has taken the lead.</p><p class="zh" lang="zh-CN"><span class="ch-q" id="q-reuse-before-reinvention-zh">我们不应为了证明自身的独特性而重复建设已经存在且得到验证的成果</span>，也不应因为其他组织取得领先而停止自身的探索。</p>
         <p class="en">We will keep pursuing technological progress, research innovation, and higher standards of educational quality.</p><p class="zh" lang="zh-CN">我们将持续追求技术进步、研究创新与更高的教育质量标准。</p>
         <p class="en">The point of competition is not to defeat any particular organization, but to push ourselves and the whole sector toward ever greater progress.</p><p class="zh" lang="zh-CN">竞争的意义不在于击败某一个特定组织，而在于推动我们和整个行业不断取得更大的进步。</p>
         <p class="en">Teachometry's success should ultimately be measured by the real contribution it makes to the field of education, not merely by market share, organizational size, or competitive ranking.</p><p class="zh" lang="zh-CN">Teachometry 的成功，最终应通过它为教育领域带来的实际贡献来衡量，而不仅是市场份额、组织规模或竞争排名。</p>
@@ -374,7 +406,7 @@
         <a class="ch-anchor" href="#accountability" data-aria-label-en="Link to this section: Accountability and Self-Correction" data-aria-label-zh="本节链接：问责与自我纠错" aria-label="Link to this section: Accountability and Self-Correction">§</a>
       </div>
       <div class="ch-text prose">
-        <p class="en ch-first">Teachometry's evaluators must themselves be evaluated.</p><p class="zh ch-first" lang="zh-CN">Teachometry 的评测者也必须接受评测。</p>
+        <p class="en ch-first"><span class="ch-q" id="q-evaluate-the-evaluator">Teachometry's evaluators must themselves be evaluated</span>.</p><p class="zh ch-first" lang="zh-CN"><span class="ch-q" id="q-evaluate-the-evaluator-zh">Teachometry 的评测者也必须接受评测</span>。</p>
         <p class="en">Our datasets, scoring criteria, reference answers, automated verifiers, AI judges, and human review mechanisms may all contain errors or biases.</p><p class="zh" lang="zh-CN">我们的数据集、评分标准、参考答案、自动化验证器、AI 评审器及人类评审机制，都可能存在错误或偏差。</p>
         <p class="en">We welcome evidence-based criticism, counterexamples, independent replication, and differing research views.</p><p class="zh" lang="zh-CN">我们欢迎基于证据的批评、反例、独立复现与不同研究观点。</p>
         <p class="en">We do not judge the value of criticism by the critic's identity or standpoint, and we do not let endless debate take the place of actual verification.</p><p class="zh" lang="zh-CN">我们不以批评者的身份或立场判断其意见的价值，也不以无休止的争论替代实际验证。</p>
