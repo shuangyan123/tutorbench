@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="../spectrum.css">
 <link rel="stylesheet" href="../journal.css">
 <link rel="stylesheet" href="../archive.css">
+<noscript><link rel="stylesheet" href="../noscript.css"></noscript>
 <script>
   // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
   // the site's fonts are fetched right after that first paint, so a slow connection never waits for
@@ -128,8 +129,34 @@
     if (location.hash === "#beads") root.classList.add("beads");
   })();
 </script>
+<script>
+  // Turning to an essay (spectrum.css, "turning a page"): the cover on the essay's page grows out of the
+  // small picture that led to it, and goes back into it on the way back.
+  (function () {
+    if (!("onpagereveal" in window) || !window.navigation) return;
+    function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
+    function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
+    function picture(url) {
+      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover]");
+      for (var i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return all[i];
+      return /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+    }
+    function turn(event, url) {
+      var t = event.viewTransition;
+      if (!t) return;
+      if (document.documentElement.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      var cover = url && picture(url), bar = document.querySelector(".bar");
+      if (!cover || !bar) return;
+      cover.style.viewTransitionName = "cover"; bar.style.viewTransitionName = "bar";
+      var done = function () { cover.style.viewTransitionName = bar.style.viewTransitionName = ""; };
+      t.finished.then(done, done);
+    }
+    addEventListener("pageswap", function (e) { turn(e, e.activation && e.activation.entry && e.activation.entry.url); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url); });
+  })();
+</script>
 </head>
-<body>
+<body data-light="archive">
 <a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
 
 <header class="bar" data-bar>
@@ -147,37 +174,39 @@
     <button class="search-btn" type="button" data-search-open aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6"/><path d="m10.2 10.2 3.9 3.9"/></svg><span class="sr-only"><span class="en">Search</span><span class="zh" lang="zh-CN">搜索</span></span></button>
     <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
     <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN: switch to Chinese" data-aria-label-en="中 / EN: switch to Chinese" data-aria-label-zh="中 / EN：切换到英文">
-      <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+      <span class="lang-opt" data-opt="zh"><svg viewBox="0 0 1000 1000" aria-hidden="true"><path d="M93 212H907V697H809V305H187V702H93ZM142 549H865V642H142ZM448 36H547V963H448Z"/></svg></span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
     </button>
     <a class="run-btn" href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
   </div>
   <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
     <div class="wrap menu-grid">
       <div class="menu-col">
-        <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
-        <a href="../index.html#contents"><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></a>
-        <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
-        <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
-        <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
-        <a href="../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
-        <a href="../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <p class="menu-h"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../index.html#contents" data-pic="contents"><b><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></b></a>
+        <a href="../methodology/index.html" data-pic="methodology"><b><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></b> <small><span class="en">how a reply is read</span><span class="zh" lang="zh-CN">怎样读一段回复</span></small></a>
+        <a href="../data/cases/index.html" data-pic="cases"><b><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></b> <small><span class="en">24 situations</span><span class="zh" lang="zh-CN">24 个情境</span></small></a>
+        <a href="../leaderboard/index.html" data-pic="results"><b><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></b> <small><span class="en">scores and their evidence</span><span class="zh" lang="zh-CN">分数和证据</span></small></a>
+        <a href="../archive/index.html" data-pic="archive"><b><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></b> <small><span class="en">the research record</span><span class="zh" lang="zh-CN">研究的原始记录</span></small></a>
+        <a href="../blog/index.html" data-pic="essays"><b><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></b> <small><span class="en">open hypotheses</span><span class="zh" lang="zh-CN">还在检验的假设</span></small></a>
       </div>
       <div class="menu-col">
-        <p class="kicker"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
-        <a href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
-        <a href="../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
-        <a href="../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
-        <a href="../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+        <p class="menu-h"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../run/index.html" data-pic="run"><b><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></b> <small><span class="en">five ways</span><span class="zh" lang="zh-CN">五种方式</span></small></a>
+        <a href="../observatory/index.html" data-pic="observatory"><b><span class="en">Observatory</span><span class="zh" lang="zh-CN">观测台</span></b> <small><span class="en">read a run</span><span class="zh" lang="zh-CN">逐步看一次运行</span></small></a>
+        <a href="../docs/index.html" data-pic="docs"><b><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></b></a>
+        <a href="../micro-review/index.html" data-pic="micro-review"><b><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></b> <small><span class="en">60 seconds</span><span class="zh" lang="zh-CN">60 秒</span></small></a>
+        <a href="../data/index.html" data-pic="benchmark"><b><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></b> <small><span class="en">the dataset</span><span class="zh" lang="zh-CN">数据集</span></small></a>
       </div>
       <div class="menu-col">
-        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
-        <a href="../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
-        <a href="../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
-        <a href="../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
-        <a href="../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
-        <a href="../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
-        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><span>GitHub</span></a>
+        <p class="menu-h"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../about/index.html" data-pic="about"><b><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></b></a>
+        <a href="../charter/index.html" data-pic="charter"><b><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></b> <small><span class="en">eight articles</span><span class="zh" lang="zh-CN">八条</span></small></a>
+        <a href="../community/index.html" data-pic="community"><b><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></b></a>
+        <a href="../work-with-us/index.html" data-pic="work"><b><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></b></a>
+        <a href="../contact/index.html" data-pic="contact"><b><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></b></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><b><span>GitHub</span></b></a>
       </div>
+      <figure class="menu-pic" data-menu-pic aria-hidden="true"></figure>
     </div>
   </nav>
 </header>
@@ -202,7 +231,7 @@
       <span class="id">RESEARCH-006</span>
       <h3><span class="en">Learning features in ChatGPT, Gemini and Claude</span><span class="zh" lang="zh-CN">ChatGPT、Gemini 与 Claude 的学习功能</span></h3>
       <p class="en">ChatGPT’s Study Mode, Gemini’s Guided Learning and Claude’s learn skill are features aimed at learning. This study did not assess what they were designed to do; it looked at what their replies visibly do on the page. The same scripted student asked six conditions, each product’s normal mode and its learning feature, for help on five public TutorBench maths cases, one session per cell: 30 sessions and 78 replies, collected from December 8 to 10, 2026, and closed. Each reply was coded for what it did, above all whether it left the student a usable maths question. The conditions differ widely, from 0 to 7 usable checks in 13 replies, and the student actually answered only 7 times in all. Under every code the two Claude conditions, with the learn skill removed and installed, differ by at most one reply, and the skill visibly loaded in the first reply of only 2 of its 5 sessions. With one run per cell these numbers describe this batch of sessions only: they do not rank the products, measure learning, or identify what any feature causes. The coding was AI-assisted and reviewed by the founder; the two methodology reviews came from AI of tested vendors and are not peer review.</p><p class="zh" lang="zh-CN">ChatGPT 的 Study Mode、Gemini 的 Guided Learning 和 Claude 的 learn 技能都是面向学习的功能。本研究不评估它们的设计意图，只看回复在页面上做了什么。同一位脚本化的“学生”，在 5 个 TutorBench 公开数学案例里分别向 6 种条件（每个产品的普通模式与它的学习功能）求助，每格一个会话：共 30 个会话、78 条回复，采集于 2026 年 12 月 8 日至 10 日，已关闭。每条回复都按它做了什么来编码，最重要的是有没有给学生留下一个可用的数学问题。各条件差异很大，13 条回复中可用检查从 0 到 7 条不等；学生实际作答一共只有 7 次。在所有口径下，Claude 已移除与已装 learn 两个条件之间最多相差 1 条；已装 learn 的 5 个会话中，只有 2 个在第一条回复里可见地加载了这个技能。每格只跑一次，这些数字只描述这一批会话：不能给产品排名，不测量学习效果，也不能识别任何功能的因果作用。编码由 AI 辅助完成，经创始人复核；两份方法学复核出自被测厂商的 AI，不是同行评审。</p>
-      <dl class="ax-status"><div><dt><span class="ax-hint" title="Is the question being worked on?" data-title-en="Is the question being worked on?" data-title-zh="这个问题有人在研究吗？"><span class="en">Research</span><span class="zh" lang="zh-CN">研究进度</span></span></dt><dd><span class="open"><span class="en">Open</span><span class="zh" lang="zh-CN">仍开放</span></span></dd></div><div><dt><span class="ax-hint" title="What can the evidence establish?" data-title-en="What can the evidence establish?" data-title-zh="证据能支持到哪一步？"><span class="en">Evidence</span><span class="zh" lang="zh-CN">证据状态</span></span></dt><dd><span class="en">Exploratory observation</span><span class="zh" lang="zh-CN">探索性观察</span><small><span class="en">real model replies, maintainer review</span><span class="zh" lang="zh-CN">真实模型回复、维护者复核</span></small></dd></div><div><dt><span class="ax-hint" title="Did it change the software?" data-title-en="Did it change the software?" data-title-zh="它改动了软件吗？"><span class="en">Engineering</span><span class="zh" lang="zh-CN">工程状态</span></span></dt><dd><span class="en">No change</span><span class="zh" lang="zh-CN">无改动</span></dd></div><div><dt><span class="ax-hint" title="Does it bind us?" data-title-en="Does it bind us?" data-title-zh="它对我们有约束力吗？"><span class="en">Standing</span><span class="zh" lang="zh-CN">规范地位</span></span></dt><dd><span class="en">None</span><span class="zh" lang="zh-CN">无</span></dd></div></dl>
+      <dl class="ax-status"><div><dt><details class="ax-why"><summary class="ax-hint" title="Is the question being worked on?" data-title-en="Is the question being worked on?" data-title-zh="这个问题有人在研究吗？"><span class="en">Research</span><span class="zh" lang="zh-CN">研究进度</span></summary><p><span class="en">Is the question being worked on?</span><span class="zh" lang="zh-CN">这个问题有人在研究吗？</span></p></details></dt><dd><span class="open"><span class="en">Open</span><span class="zh" lang="zh-CN">仍开放</span></span></dd></div><div><dt><details class="ax-why"><summary class="ax-hint" title="What can the evidence establish?" data-title-en="What can the evidence establish?" data-title-zh="证据能支持到哪一步？"><span class="en">Evidence</span><span class="zh" lang="zh-CN">证据状态</span></summary><p><span class="en">What can the evidence establish?</span><span class="zh" lang="zh-CN">证据能支持到哪一步？</span></p></details></dt><dd><span class="en">Exploratory observation</span><span class="zh" lang="zh-CN">探索性观察</span><small><span class="en">real model replies, maintainer review</span><span class="zh" lang="zh-CN">真实模型回复、维护者复核</span></small></dd></div><div><dt><details class="ax-why"><summary class="ax-hint" title="Did it change the software?" data-title-en="Did it change the software?" data-title-zh="它改动了软件吗？"><span class="en">Engineering</span><span class="zh" lang="zh-CN">工程状态</span></summary><p><span class="en">Did it change the software?</span><span class="zh" lang="zh-CN">它改动了软件吗？</span></p></details></dt><dd><span class="en">No change</span><span class="zh" lang="zh-CN">无改动</span></dd></div><div><dt><details class="ax-why"><summary class="ax-hint" title="Does it bind us?" data-title-en="Does it bind us?" data-title-zh="它对我们有约束力吗？"><span class="en">Standing</span><span class="zh" lang="zh-CN">规范地位</span></summary><p><span class="en">Does it bind us?</span><span class="zh" lang="zh-CN">它对我们有约束力吗？</span> <a href="principles/index.html"><span class="en">Every principle, and where it is written</span><span class="zh" lang="zh-CN">看看有哪些原则，写在哪里</span></a></p></details></dt><dd><span class="en">None</span><span class="zh" lang="zh-CN">无</span></dd></div></dl>
       <p style="margin-top:18px"><a class="ax-more" href="research-006/index.html"><span class="en">Read the record</span><span class="zh" lang="zh-CN">阅读这条档案</span> →</a></p>
     </div>
     <div class="ax-bound"><div><h3><span class="en">This record supports</span><span class="zh" lang="zh-CN">这条档案能支持</span></h3><ul><li class="en">In this batch, how often each condition’s replies left the student a concrete or usable maths question, under five codes.</li><li class="zh" lang="zh-CN">在这一批会话中，各条件的回复在五种口径下给学生留下具体或可用数学问题的次数。</li><li class="en">That the scripted student actually answered only 7 times in 78 replies.</li><li class="zh" lang="zh-CN">脚本学生在 78 条回复之后实际作答只有 7 次。</li><li class="en">That under every code Claude with and without the learn skill differ by at most one reply.</li><li class="zh" lang="zh-CN">在所有口径下，Claude 装与不装 learn 技能之间最多相差 1 条回复。</li><li class="en">Specific visible behaviours in the five cases, each checkable against its screenshot.</li><li class="zh" lang="zh-CN">五个案例中的具体可见行为，每条都可以对照截图核对。</li></ul></div><div><h3><span class="en">It does not support</span><span class="zh" lang="zh-CN">它不能支持</span></h3><ul><li class="en">A ranking of the products, or their overall teaching ability.</li><li class="zh" lang="zh-CN">产品排名，或产品的综合教学能力。</li><li class="en">Any learning outcome: there were no real students.</li><li class="zh" lang="zh-CN">任何学习效果：没有真实学生。</li><li class="en">What Study Mode, Guided Learning or the learn skill causes, apart from run order, date, account state and single-run variation.</li><li class="zh" lang="zh-CN">Study Mode、Guided Learning 或 learn 技能本身的作用，与运行顺序、日期、账号状态和单次波动分不开。</li><li class="en">How the products behave today, on other tasks or in other languages.</li><li class="zh" lang="zh-CN">产品今天、在其他任务或其他语言上的表现。</li><li class="en">Which model actually ran behind the interface.</li><li class="zh" lang="zh-CN">界面背后实际运行的是哪个模型。</li><li class="en">A TutorBench score: the cases’ criteria were read by hand, and the evaluator was not run.</li><li class="zh" lang="zh-CN">TutorBench 分数：案例判据由人工阅读，评价器没有运行。</li></ul></div></div>
@@ -252,14 +281,11 @@
 
 <footer class="foot" id="colophon">
   <div class="wrap">
+    <p class="foot-mast"><span><span class="en">Vol. 0, No. 1</span><span class="zh" lang="zh-CN">第 0 卷第 1 期</span></span><span><span class="en">Open instruments for teaching quality</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器</span></span><span>2026</span></p>
+    <p class="foot-word"><img src="../assets/logo/teachometry-signature.svg" alt="Teachometry" width="1070" height="298" loading="lazy" decoding="async"></p>
     <div class="foot-grid">
-      <div class="foot-brand">
-        <p class="foot-word"><img src="../assets/logo/teachometry-signature.svg" alt="Teachometry" width="300" height="84" loading="lazy" decoding="async"></p>
-        <p><span class="en">Open instruments for teaching quality.</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器。</span></p>
-        <p class="tb-line"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
-      </div>
       <nav aria-label="Footer">
-        <p class="kicker"><span class="en">Product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <p class="foot-h"><span class="en">The product</span><span class="zh" lang="zh-CN">产品</span></p>
         <a href="../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
         <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
         <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
@@ -268,7 +294,7 @@
         <a href="../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
       </nav>
       <nav aria-label="Resources">
-        <p class="kicker"><span class="en">Resources</span><span class="zh" lang="zh-CN">资源</span></p>
+        <p class="foot-h"><span class="en">To read</span><span class="zh" lang="zh-CN">阅读</span></p>
         <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
         <a href="../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
         <a href="../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
@@ -277,7 +303,7 @@
         <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
       </nav>
       <nav aria-label="Project">
-        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <p class="foot-h"><span class="en">The project</span><span class="zh" lang="zh-CN">项目</span></p>
         <a href="../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
         <a href="../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
         <a href="../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
@@ -285,13 +311,17 @@
         <a href="../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
         <a href="../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
       </nav>
-      <div class="colophon">
-        <p class="kicker"><span class="en">Colophon</span><span class="zh" lang="zh-CN">版权页</span></p>
-        <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
-      </div>
+      <figure class="foot-code">
+        <img src="../assets/cases/spectrum.svg" width="270" height="62" loading="lazy" decoding="async" alt="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-en="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-zh="全部公开案例叠加后的光谱：线越粗，测这项能力的案例越多。">
+        <figcaption><span><span class="en">48 cases</span><span class="zh" lang="zh-CN">48 个案例</span></span><span><span class="en">27 capabilities</span><span class="zh" lang="zh-CN">27 项能力</span></span></figcaption>
+      </figure>
     </div>
-    <img class="foot-seal" src="../assets/logo/teachometry-seal.svg" alt="" width="204" height="204" loading="lazy" decoding="async">
-    <div class="foot-legal"><p>© 2026 Teachometry · <span class="en">Developer Preview · Software Apache-2.0 · Content CC&nbsp;BY&nbsp;4.0</span><span class="zh" lang="zh-CN">开发者预览 · 软件 Apache-2.0 · 内容 CC&nbsp;BY&nbsp;4.0</span></p><a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a></div>
+    <div class="foot-legal">
+      <p><span class="en">© 2026 Teachometry. Developer Preview. Software Apache-2.0, content CC&nbsp;BY&nbsp;4.0.</span><span class="zh" lang="zh-CN">© 2026 Teachometry，开发者预览。软件 Apache-2.0，内容 CC&nbsp;BY&nbsp;4.0。</span></p>
+      <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
+      <p class="tb-line"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      <a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a>
+    </div>
   </div>
 </footer>
 

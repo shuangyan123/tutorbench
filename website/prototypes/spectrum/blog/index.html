@@ -16,6 +16,7 @@
 <noscript><link rel="stylesheet" href="../fonts.css"></noscript>
 <link rel="stylesheet" href="../spectrum.css">
 <link rel="stylesheet" href="../journal.css">
+<noscript><link rel="stylesheet" href="../noscript.css"></noscript>
 <script>
   // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
   // the site's fonts are fetched right after that first paint, so a slow connection never waits for
@@ -127,8 +128,34 @@
     if (location.hash === "#beads") root.classList.add("beads");
   })();
 </script>
+<script>
+  // Turning to an essay (spectrum.css, "turning a page"): the cover on the essay's page grows out of the
+  // small picture that led to it, and goes back into it on the way back.
+  (function () {
+    if (!("onpagereveal" in window) || !window.navigation) return;
+    function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
+    function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
+    function picture(url) {
+      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover]");
+      for (var i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return all[i];
+      return /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+    }
+    function turn(event, url) {
+      var t = event.viewTransition;
+      if (!t) return;
+      if (document.documentElement.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      var cover = url && picture(url), bar = document.querySelector(".bar");
+      if (!cover || !bar) return;
+      cover.style.viewTransitionName = "cover"; bar.style.viewTransitionName = "bar";
+      var done = function () { cover.style.viewTransitionName = bar.style.viewTransitionName = ""; };
+      t.finished.then(done, done);
+    }
+    addEventListener("pageswap", function (e) { turn(e, e.activation && e.activation.entry && e.activation.entry.url); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url); });
+  })();
+</script>
 </head>
-<body>
+<body data-light="essays">
 <a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
 
 <header class="bar" data-bar>
@@ -146,203 +173,187 @@
     <button class="search-btn" type="button" data-search-open aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6"/><path d="m10.2 10.2 3.9 3.9"/></svg><span class="sr-only"><span class="en">Search</span><span class="zh" lang="zh-CN">搜索</span></span></button>
     <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
     <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN: switch to Chinese" data-aria-label-en="中 / EN: switch to Chinese" data-aria-label-zh="中 / EN：切换到英文">
-      <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+      <span class="lang-opt" data-opt="zh"><svg viewBox="0 0 1000 1000" aria-hidden="true"><path d="M93 212H907V697H809V305H187V702H93ZM142 549H865V642H142ZM448 36H547V963H448Z"/></svg></span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
     </button>
     <a class="run-btn" href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
   </div>
   <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
     <div class="wrap menu-grid">
       <div class="menu-col">
-        <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
-        <a href="../index.html#contents"><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></a>
-        <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
-        <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
-        <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
-        <a href="../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
-        <a href="../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <p class="menu-h"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../index.html#contents" data-pic="contents"><b><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></b></a>
+        <a href="../methodology/index.html" data-pic="methodology"><b><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></b> <small><span class="en">how a reply is read</span><span class="zh" lang="zh-CN">怎样读一段回复</span></small></a>
+        <a href="../data/cases/index.html" data-pic="cases"><b><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></b> <small><span class="en">24 situations</span><span class="zh" lang="zh-CN">24 个情境</span></small></a>
+        <a href="../leaderboard/index.html" data-pic="results"><b><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></b> <small><span class="en">scores and their evidence</span><span class="zh" lang="zh-CN">分数和证据</span></small></a>
+        <a href="../archive/index.html" data-pic="archive"><b><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></b> <small><span class="en">the research record</span><span class="zh" lang="zh-CN">研究的原始记录</span></small></a>
+        <a href="../blog/index.html" data-pic="essays"><b><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></b> <small><span class="en">open hypotheses</span><span class="zh" lang="zh-CN">还在检验的假设</span></small></a>
       </div>
       <div class="menu-col">
-        <p class="kicker"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
-        <a href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
-        <a href="../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
-        <a href="../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
-        <a href="../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+        <p class="menu-h"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../run/index.html" data-pic="run"><b><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></b> <small><span class="en">five ways</span><span class="zh" lang="zh-CN">五种方式</span></small></a>
+        <a href="../observatory/index.html" data-pic="observatory"><b><span class="en">Observatory</span><span class="zh" lang="zh-CN">观测台</span></b> <small><span class="en">read a run</span><span class="zh" lang="zh-CN">逐步看一次运行</span></small></a>
+        <a href="../docs/index.html" data-pic="docs"><b><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></b></a>
+        <a href="../micro-review/index.html" data-pic="micro-review"><b><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></b> <small><span class="en">60 seconds</span><span class="zh" lang="zh-CN">60 秒</span></small></a>
+        <a href="../data/index.html" data-pic="benchmark"><b><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></b> <small><span class="en">the dataset</span><span class="zh" lang="zh-CN">数据集</span></small></a>
       </div>
       <div class="menu-col">
-        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
-        <a href="../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
-        <a href="../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
-        <a href="../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
-        <a href="../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
-        <a href="../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
-        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><span>GitHub</span></a>
+        <p class="menu-h"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../about/index.html" data-pic="about"><b><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></b></a>
+        <a href="../charter/index.html" data-pic="charter"><b><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></b> <small><span class="en">eight articles</span><span class="zh" lang="zh-CN">八条</span></small></a>
+        <a href="../community/index.html" data-pic="community"><b><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></b></a>
+        <a href="../work-with-us/index.html" data-pic="work"><b><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></b></a>
+        <a href="../contact/index.html" data-pic="contact"><b><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></b></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><b><span>GitHub</span></b></a>
       </div>
+      <figure class="menu-pic" data-menu-pic aria-hidden="true"></figure>
     </div>
   </nav>
 </header>
 
 <main id="main">
   <header class="wrap jx-head">
-    <p class="kicker essay-meta"><span class="issue"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></span><span class="rule" aria-hidden="true"></span><span><span class="en">13 essays</span><span class="zh" lang="zh-CN">13 篇札记</span></span></p>
     <h1 class="essay-title"><span class="en">Ideas that should become <em>testable questions.</em></span><span class="zh" lang="zh-CN">应当变成<wbr><em>可检验问题的想法。</em></span></h1>
     <p class="en essay-dek">The benchmark should stay evidence-first. These essays make the underlying hypotheses explicit: what teaching is, what AI might change, and what would have to be measured before stronger claims are justified.</p><p class="zh essay-dek" lang="zh-CN">基准应当坚持证据优先。札记则用来把背后的假设说清楚：什么是教学，AI 可能改变什么，以及在提出更强主张之前必须测量什么。</p>
   </header>
 
-  <section class="wrap jx-contents" aria-label="Essays">
-    <ol class="jx-list">
-      <li class="jx-entry jx-feature">
+  <section class="wrap jx-contents" aria-label="Essays" data-aria-label-en="Essays" data-aria-label-zh="札记">
+    <div class="jx-subjects" role="group" aria-label="Show essays about" data-aria-label-en="Show essays about" data-aria-label-zh="按主题看" data-subjects>
+      <button type="button" data-subject="" aria-pressed="true"><span class="en">Every essay</span><span class="zh" lang="zh-CN">全部</span><small>13</small></button>
+      <button type="button" data-subject="learning" aria-pressed="false"><span class="en">Learning</span><span class="zh" lang="zh-CN">学习</span><small>4</small></button>
+      <button type="button" data-subject="teaching" aria-pressed="false"><span class="en">Teaching</span><span class="zh" lang="zh-CN">教学</span><small>3</small></button>
+      <button type="button" data-subject="measuring" aria-pressed="false"><span class="en">Measuring</span><span class="zh" lang="zh-CN">测量</span><small>3</small></button>
+      <button type="button" data-subject="future" aria-pressed="false"><span class="en">The future</span><span class="zh" lang="zh-CN">未来</span><small>3</small></button>
+    </div>
+    <p class="visually-hidden" role="status" data-subject-said></p>
+    <ol class="jx-list" data-essays>
+      <li class="jx-entry p1" data-subject="learning">
         <a href="minimal-cognitive-steps/index.html">
-          <span class="jx-no" aria-hidden="true">01</span>
-          <img src="../assets/journal/stones.webp" srcset="../assets/journal/stones-440.webp 440w, ../assets/journal/stones.webp 900w" sizes="(max-width: 620px) min(420px, 100vw), 380px" alt="" width="900" height="1100" fetchpriority="high">
+          <span class="jx-pic"><img data-cover src="../assets/journal/stones.webp" srcset="../assets/journal/stones-440.webp 440w, ../assets/journal/stones.webp 900w" sizes="(max-width: 620px) 100vw, 56vw" alt="" width="900" height="1100" style="object-position:50% 72%" fetchpriority="high"></span>
           <span class="jx-copy">
-            <span class="kicker"><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span> · <time datetime="2026-11-30"><span class="en">November 30, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 30 日</span></time> · <span class="nw"><span class="en">about 7 min</span><span class="zh" lang="zh-CN">约 7 分钟</span></span></span>
+            <span class="jx-when"><time datetime="2026-11-30"><span class="en">November 30, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 30 日</span></time><span class="en">, 7 min</span><span class="zh" lang="zh-CN">，7 分钟</span></span>
             <span class="jx-title"><span class="en">Where Did the Last Student Go?</span><span class="zh" lang="zh-CN">最后一名哪里去了？</span></span>
             <span class="jx-ex"><span class="en">If we accept that human cognition and a human lifetime are both limited, what can education still do for a person?</span><span class="zh" lang="zh-CN">在承认人的认知能力和生命时间都有限的前提下，教育还能为一个人做些什么？</span></span>
-            <span class="jx-read"><span class="en">Read the essay</span><span class="zh" lang="zh-CN">阅读文章</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
           </span>
         </a>
       </li>
-      <li class="jx-entry">
+      <li class="jx-entry p2" data-subject="measuring">
         <a href="measuring-cognitive-limits/index.html">
-          <span class="jx-no" aria-hidden="true">02</span>
-          <img src="../assets/journal/vine.webp" srcset="../assets/journal/vine-440.webp 440w, ../assets/journal/vine.webp 900w" sizes="(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw" alt="" width="900" height="1100" loading="lazy" decoding="async">
+          <span class="jx-pic"><img data-cover src="../assets/journal/vine.webp" srcset="../assets/journal/vine-440.webp 440w, ../assets/journal/vine.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 32%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
-            <span class="kicker"><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span> · <time datetime="2026-11-30"><span class="en">November 30, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 30 日</span></time> · <span class="nw"><span class="en">about 5 min</span><span class="zh" lang="zh-CN">约 6 分钟</span></span></span>
+            <span class="jx-when"><time datetime="2026-11-30"><span class="en">November 30, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 30 日</span></time><span class="en">, 5 min</span><span class="zh" lang="zh-CN">，6 分钟</span></span>
             <span class="jx-title"><span class="en">Can We Measure the Limits of Human Cognition?</span><span class="zh" lang="zh-CN">人类的认知极限能否被测量？</span></span>
             <span class="jx-ex"><span class="en">When a student makes no progress for a long time, has teaching not yet found the right step, or has the brain reached its limit?</span><span class="zh" lang="zh-CN">一个学生长期没有进步，是教学还没有找到适合他的阶梯，还是大脑已经到了边界？</span></span>
-            <span class="jx-read"><span class="en">Read the essay</span><span class="zh" lang="zh-CN">阅读文章</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
           </span>
         </a>
       </li>
-      <li class="jx-entry">
+      <li class="jx-entry p3" data-subject="future">
         <a href="direct-knowledge-acquisition/index.html">
-          <span class="jx-no" aria-hidden="true">03</span>
-          <img src="../assets/journal/musicbox.webp" srcset="../assets/journal/musicbox-440.webp 440w, ../assets/journal/musicbox.webp 900w" sizes="(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw" alt="" width="900" height="1100" loading="lazy" decoding="async">
+          <span class="jx-pic"><img data-cover src="../assets/journal/musicbox.webp" srcset="../assets/journal/musicbox-440.webp 440w, ../assets/journal/musicbox.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 42%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
-            <span class="kicker"><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span> · <time datetime="2026-11-30"><span class="en">November 30, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 30 日</span></time> · <span class="nw"><span class="en">about 8 min</span><span class="zh" lang="zh-CN">约 8 分钟</span></span></span>
+            <span class="jx-when"><time datetime="2026-11-30"><span class="en">November 30, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 30 日</span></time><span class="en">, 8 min</span><span class="zh" lang="zh-CN">，8 分钟</span></span>
             <span class="jx-title"><span class="en">What If Knowledge Could Be Written Directly into the Brain?</span><span class="zh" lang="zh-CN">如果知识可以直接写入大脑</span></span>
             <span class="jx-ex"><span class="en">If we recorded every change in a brain as it came to understand something, could another person reach the same understanding without repeating the learning?</span><span class="zh" lang="zh-CN">如果完整记录一个人学会某项知识时大脑的全部变化，另一个人能否不必重复学习，就获得同样的理解？</span></span>
-            <span class="jx-read"><span class="en">Read the essay</span><span class="zh" lang="zh-CN">阅读文章</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
           </span>
         </a>
       </li>
-      <li class="jx-entry">
+      <li class="jx-entry p4" data-subject="future">
         <a href="why-learn-when-ai-is-smarter/index.html">
-          <span class="jx-no" aria-hidden="true">04</span>
-          <img src="../assets/journal/lens.webp" srcset="../assets/journal/lens-440.webp 440w, ../assets/journal/lens.webp 900w" sizes="(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw" alt="" width="900" height="1100" loading="lazy" decoding="async">
+          <span class="jx-pic"><img data-cover src="../assets/journal/lens.webp" srcset="../assets/journal/lens-440.webp 440w, ../assets/journal/lens.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 44%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
-            <span class="kicker"><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span> · <time datetime="2026-11-28"><span class="en">November 28, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 28 日</span></time> · <span class="nw"><span class="en">about 5 min</span><span class="zh" lang="zh-CN">约 6 分钟</span></span></span>
+            <span class="jx-when"><time datetime="2026-11-28"><span class="en">November 28, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 28 日</span></time><span class="en">, 5 min</span><span class="zh" lang="zh-CN">，6 分钟</span></span>
             <span class="jx-title"><span class="en">Why Learn When AI Is Smarter Than Us?</span><span class="zh" lang="zh-CN">当 AI 比人类更聪明，学习还有什么意义？</span></span>
             <span class="jx-ex"><span class="en">Even if AI one day surpasses us at every kind of intellectual work, is learning still worth anything?</span><span class="zh" lang="zh-CN">即使 AI 在所有智力活动中都超过人类，学习是否仍然具有价值？</span></span>
-            <span class="jx-read"><span class="en">Read the essay</span><span class="zh" lang="zh-CN">阅读文章</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
           </span>
         </a>
       </li>
-      <li class="jx-entry">
+      <li class="jx-entry p5" data-subject="future">
         <a href="why-technological-progress-makes-us-fear/index.html">
-          <span class="jx-no" aria-hidden="true">05</span>
-          <img src="../assets/journal/timeclock.webp" srcset="../assets/journal/timeclock-440.webp 440w, ../assets/journal/timeclock.webp 900w" sizes="(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw" alt="" width="900" height="1100" loading="lazy" decoding="async">
+          <span class="jx-pic"><img data-cover src="../assets/journal/timeclock.webp" srcset="../assets/journal/timeclock-440.webp 440w, ../assets/journal/timeclock.webp 900w" sizes="(max-width: 960px) 94vw, 60vw" alt="" width="900" height="1100" style="object-position:50% 42%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
-            <span class="kicker"><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span> · <time datetime="2026-11-28"><span class="en">November 28, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 28 日</span></time> · <span class="nw"><span class="en">about 6 min</span><span class="zh" lang="zh-CN">约 7 分钟</span></span></span>
+            <span class="jx-when"><time datetime="2026-11-28"><span class="en">November 28, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 28 日</span></time><span class="en">, 6 min</span><span class="zh" lang="zh-CN">，7 分钟</span></span>
             <span class="jx-title"><span class="en">Why Does Technological Progress Make Us Fear the Future?</span><span class="zh" lang="zh-CN">为什么技术越进步，人们反而越害怕未来？</span></span>
             <span class="jx-ex"><span class="en">The technology can be the same, and the lives that follow from it entirely different.</span><span class="zh" lang="zh-CN">技术能力是相同的，社会结果却可能完全不同。</span></span>
-            <span class="jx-read"><span class="en">Read the essay</span><span class="zh" lang="zh-CN">阅读文章</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
           </span>
         </a>
       </li>
-      <li class="jx-entry">
+      <li class="jx-entry p6" data-subject="measuring">
         <a href="seeking-truth-or-proving-ourselves-right/index.html">
-          <span class="jx-no" aria-hidden="true">06</span>
-          <img src="../assets/journal/compass.webp" srcset="../assets/journal/compass-440.webp 440w, ../assets/journal/compass.webp 900w" sizes="(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw" alt="" width="900" height="1100" loading="lazy" decoding="async">
+          <span class="jx-pic"><img data-cover src="../assets/journal/compass.webp" srcset="../assets/journal/compass-440.webp 440w, ../assets/journal/compass.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 54%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
-            <span class="kicker"><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span> · <time datetime="2026-11-28"><span class="en">November 28, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 28 日</span></time> · <span class="nw"><span class="en">about 7 min</span><span class="zh" lang="zh-CN">约 8 分钟</span></span></span>
+            <span class="jx-when"><time datetime="2026-11-28"><span class="en">November 28, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 28 日</span></time><span class="en">, 7 min</span><span class="zh" lang="zh-CN">，8 分钟</span></span>
             <span class="jx-title"><span class="en">Are We Seeking Truth, or Trying to Prove Ourselves Right?</span><span class="zh" lang="zh-CN">我们是在追求真理，还是在证明自己正确？</span></span>
             <span class="jx-ex"><span class="en">Is being contradicted a chance to learn something, or a contest we have to win?</span><span class="zh" lang="zh-CN">一次反驳，是获取新认识的机会，还是一场必须赢下的竞争？</span></span>
-            <span class="jx-read"><span class="en">Read the essay</span><span class="zh" lang="zh-CN">阅读文章</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
           </span>
         </a>
       </li>
-      <li class="jx-entry">
+      <li class="jx-entry p7" data-subject="measuring">
         <a href="after-you-have-beaten-everyone/index.html">
-          <span class="jx-no" aria-hidden="true">07</span>
-          <img src="../assets/journal/podium.webp" srcset="../assets/journal/podium-440.webp 440w, ../assets/journal/podium.webp 900w" sizes="(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw" alt="" width="900" height="1100" loading="lazy" decoding="async">
+          <span class="jx-pic"><img data-cover src="../assets/journal/podium.webp" srcset="../assets/journal/podium-440.webp 440w, ../assets/journal/podium.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 60%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
-            <span class="kicker"><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span> · <time datetime="2026-11-11"><span class="en">November 11, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 11 日</span></time> · <span class="nw"><span class="en">about 16 min</span><span class="zh" lang="zh-CN">约 16 分钟</span></span></span>
+            <span class="jx-when"><time datetime="2026-11-11"><span class="en">November 11, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 11 日</span></time><span class="en">, 16 min</span><span class="zh" lang="zh-CN">，16 分钟</span></span>
             <span class="jx-title"><span class="en">After You’ve Beaten Everyone, Then What?</span><span class="zh" lang="zh-CN">当你赢过所有人之后呢？</span></span>
             <span class="jx-ex"><span class="en">Education should teach more than how to beat other people.</span><span class="zh" lang="zh-CN">教育不应该只教人如何赢过别人。</span></span>
-            <span class="jx-read"><span class="en">Read the essay</span><span class="zh" lang="zh-CN">阅读文章</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
           </span>
         </a>
       </li>
-      <li class="jx-entry">
+      <li class="jx-entry p8" data-subject="learning">
         <a href="arrogance-is-not-what-you-need/index.html">
-          <span class="jx-no" aria-hidden="true">08</span>
-          <img src="../assets/journal/piano.webp" srcset="../assets/journal/piano-440.webp 440w, ../assets/journal/piano.webp 900w" sizes="(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw" alt="" width="900" height="1100" loading="lazy" decoding="async">
+          <span class="jx-pic"><img data-cover src="../assets/journal/piano.webp" srcset="../assets/journal/piano-440.webp 440w, ../assets/journal/piano.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 38%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
-            <span class="kicker"><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span> · <time datetime="2026-11-06"><span class="en">November 6, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 6 日</span></time> · <span class="nw"><span class="en">about 17 min</span><span class="zh" lang="zh-CN">约 16 分钟</span></span></span>
+            <span class="jx-when"><time datetime="2026-11-06"><span class="en">November 6, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 6 日</span></time><span class="en">, 17 min</span><span class="zh" lang="zh-CN">，16 分钟</span></span>
             <span class="jx-title"><span class="en">Arrogance Is Not What You Need</span><span class="zh" lang="zh-CN">傲慢是你所不需要的</span></span>
             <span class="jx-ex"><span class="en">When a student cannot learn something, what is it that should change?</span><span class="zh" lang="zh-CN">当一个学生学不会，该被改变的是什么？</span></span>
-            <span class="jx-read"><span class="en">Read the essay</span><span class="zh" lang="zh-CN">阅读文章</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
           </span>
         </a>
       </li>
-      <li class="jx-entry">
+      <li class="jx-entry p9" data-subject="learning">
         <a href="why-learning-resources-fail-to-reach-learners/index.html">
-          <span class="jx-no" aria-hidden="true">09</span>
-          <img src="../assets/journal/ladder.webp" srcset="../assets/journal/ladder-440.webp 440w, ../assets/journal/ladder.webp 900w" sizes="(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw" alt="" width="900" height="1100" loading="lazy" decoding="async">
+          <span class="jx-pic"><img data-cover src="../assets/journal/ladder.webp" srcset="../assets/journal/ladder-440.webp 440w, ../assets/journal/ladder.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 46%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
-            <span class="kicker"><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span> · <time datetime="2026-11-03"><span class="en">November 3, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 3 日</span></time> · <span class="nw"><span class="en">about 9 min</span><span class="zh" lang="zh-CN">约 11 分钟</span></span></span>
+            <span class="jx-when"><time datetime="2026-11-03"><span class="en">November 3, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 3 日</span></time><span class="en">, 9 min</span><span class="zh" lang="zh-CN">，11 分钟</span></span>
             <span class="jx-title"><span class="en">Why Good Learning Resources Fail to Reach the People Who Need Them</span><span class="zh" lang="zh-CN">为什么优质教育资源没有抵达需要它的人？</span></span>
             <span class="jx-ex"><span class="en">We have created extraordinary educational resources. Why does finding them, obtaining them, and learning from them still depend so heavily on who you know and where you study?</span><span class="zh" lang="zh-CN">人类已经积累了大量优秀课程、教材与研究成果。为什么找到它们、获得它们，并真正学会其中的知识，仍然如此依赖一个人的学校和信息环境？</span></span>
-            <span class="jx-read"><span class="en">Read the essay</span><span class="zh" lang="zh-CN">阅读文章</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
           </span>
         </a>
       </li>
-      <li class="jx-entry">
+      <li class="jx-entry p10" data-subject="learning">
         <a href="when-learning-starts-to-feel-like-failure/index.html">
-          <span class="jx-no" aria-hidden="true">10</span>
-          <img src="../assets/journal/eraser.webp" srcset="../assets/journal/eraser-440.webp 440w, ../assets/journal/eraser.webp 900w" sizes="(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw" alt="" width="900" height="1100" loading="lazy" decoding="async">
+          <span class="jx-say"><span class="en">The first promise of AI education may be a place where saying “I do not understand” carries almost no social cost.</span><span class="zh" lang="zh-CN">AI 教育最早能够兑现的承诺，也许是创造一个说“我不懂”几乎没有社会成本的地方。</span></span>
+          <span class="jx-pic"><img data-cover src="../assets/journal/eraser.webp" srcset="../assets/journal/eraser-440.webp 440w, ../assets/journal/eraser.webp 900w" sizes="(max-width: 960px) 94vw, 60vw" alt="" width="900" height="1100" style="object-position:50% 62%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
-            <span class="kicker"><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span> · <time datetime="2026-09-30"><span class="en">September 30, 2026</span><span class="zh" lang="zh-CN">2026 年 9 月 30 日</span></time> · <span class="nw"><span class="en">about 6 min</span><span class="zh" lang="zh-CN">约 6 分钟</span></span></span>
+            <span class="jx-when"><time datetime="2026-09-30"><span class="en">September 30, 2026</span><span class="zh" lang="zh-CN">2026 年 9 月 30 日</span></time><span class="en">, 6 min</span><span class="zh" lang="zh-CN">，6 分钟</span></span>
             <span class="jx-title"><span class="en">When Learning Starts to Feel Like Failure</span><span class="zh" lang="zh-CN">当学习开始让人感到失败</span></span>
             <span class="jx-ex"><span class="en">Students do not always stop caring because they lack ambition. Sometimes learning has become a repeated experience of confusion, exposure, and failure.</span><span class="zh" lang="zh-CN">学生停止在乎，并不总是因为缺乏上进心。有时候，学习已经变成了反复经历困惑、暴露和失败。</span></span>
-            <span class="jx-read"><span class="en">Read the essay</span><span class="zh" lang="zh-CN">阅读文章</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
           </span>
         </a>
       </li>
-      <li class="jx-entry">
+      <li class="jx-entry p11" data-subject="teaching">
         <a href="the-classroom-does-not-need-30-robots/index.html">
-          <span class="jx-no" aria-hidden="true">11</span>
-          <img src="../assets/journal/hooks.webp" srcset="../assets/journal/hooks-440.webp 440w, ../assets/journal/hooks.webp 900w" sizes="(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw" alt="" width="900" height="1100" loading="lazy" decoding="async">
+          <span class="jx-pic"><img data-cover src="../assets/journal/hooks.webp" srcset="../assets/journal/hooks-440.webp 440w, ../assets/journal/hooks.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 28%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
-            <span class="kicker"><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span> · <time datetime="2026-09-28"><span class="en">September 28, 2026</span><span class="zh" lang="zh-CN">2026 年 9 月 28 日</span></time> · <span class="nw"><span class="en">about 7 min</span><span class="zh" lang="zh-CN">约 7 分钟</span></span></span>
+            <span class="jx-when"><time datetime="2026-09-28"><span class="en">September 28, 2026</span><span class="zh" lang="zh-CN">2026 年 9 月 28 日</span></time><span class="en">, 7 min</span><span class="zh" lang="zh-CN">，7 分钟</span></span>
             <span class="jx-title"><span class="en">The Classroom Does Not Need 30 Robots</span><span class="zh" lang="zh-CN">课堂不需要 30 个机器人</span></span>
             <span class="jx-ex"><span class="en">The future classroom may not need a robot teacher. It may need a private Tutor channel at every desk and a learning surface that can preserve how understanding develops.</span><span class="zh" lang="zh-CN">未来课堂可能不需要一个机器人老师，而需要每张课桌都有一条私人的 Tutor 通道，以及一个能够保留“理解如何形成”的学习表面。</span></span>
-            <span class="jx-read"><span class="en">Read the essay</span><span class="zh" lang="zh-CN">阅读文章</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
           </span>
         </a>
       </li>
-      <li class="jx-entry">
+      <li class="jx-entry p12" data-subject="teaching">
         <a href="why-teaching-does-not-scale/index.html">
-          <span class="jx-no" aria-hidden="true">12</span>
-          <img src="../assets/journal/hourglass.webp" srcset="../assets/journal/hourglass-440.webp 440w, ../assets/journal/hourglass.webp 900w" sizes="(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw" alt="" width="900" height="1100" loading="lazy" decoding="async">
+          <span class="jx-pic"><img data-cover src="../assets/journal/hourglass.webp" srcset="../assets/journal/hourglass-440.webp 440w, ../assets/journal/hourglass.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 48%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
-            <span class="kicker"><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span> · <time datetime="2026-09-17"><span class="en">September 17, 2026</span><span class="zh" lang="zh-CN">2026 年 9 月 17 日</span></time> · <span class="nw"><span class="en">about 2 min</span><span class="zh" lang="zh-CN">约 2 分钟</span></span></span>
+            <span class="jx-when"><time datetime="2026-09-17"><span class="en">September 17, 2026</span><span class="zh" lang="zh-CN">2026 年 9 月 17 日</span></time><span class="en">, 2 min</span><span class="zh" lang="zh-CN">，2 分钟</span></span>
             <span class="jx-title"><span class="en">Why Teaching Does Not Scale</span><span class="zh" lang="zh-CN">为什么教学难以扩展</span></span>
             <span class="jx-ex"><span class="en">The fundamental constraint in education is not access to information. It is access to sustained, individualized teaching attention.</span><span class="zh" lang="zh-CN">教育最根本的约束不是信息获取，而是持续、个性化教学注意力的获取。</span></span>
-            <span class="jx-read"><span class="en">Read the essay</span><span class="zh" lang="zh-CN">阅读文章</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
           </span>
         </a>
       </li>
-      <li class="jx-entry">
+      <li class="jx-entry p13" data-subject="teaching">
         <a href="teaching-and-supervision-are-different-jobs/index.html">
-          <span class="jx-no" aria-hidden="true">13</span>
-          <img src="../assets/journal/chalk.webp" srcset="../assets/journal/chalk-440.webp 440w, ../assets/journal/chalk.webp 900w" sizes="(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw" alt="" width="900" height="1100" loading="lazy" decoding="async">
+          <span class="jx-pic"><img data-cover src="../assets/journal/chalk.webp" srcset="../assets/journal/chalk-440.webp 440w, ../assets/journal/chalk.webp 900w" sizes="(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw" alt="" width="900" height="1100" style="object-position:50% 64%" loading="lazy" decoding="async"></span>
           <span class="jx-copy">
-            <span class="kicker"><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span> · <time datetime="2026-09-17"><span class="en">September 17, 2026</span><span class="zh" lang="zh-CN">2026 年 9 月 17 日</span></time> · <span class="nw"><span class="en">about 3 min</span><span class="zh" lang="zh-CN">约 3 分钟</span></span></span>
+            <span class="jx-when"><time datetime="2026-09-17"><span class="en">September 17, 2026</span><span class="zh" lang="zh-CN">2026 年 9 月 17 日</span></time><span class="en">, 3 min</span><span class="zh" lang="zh-CN">，3 分钟</span></span>
             <span class="jx-title"><span class="en">Teaching and Supervision Are Different Jobs</span><span class="zh" lang="zh-CN">教学与监督是两份不同的工作</span></span>
             <span class="jx-ex"><span class="en">A teacher's job bundles instruction with authority, supervision, safety, social coordination, and responsibility. AI may be able to unbundle those functions.</span><span class="zh" lang="zh-CN">教师的工作把教学、权威、监督、安全、社会协调与责任绑定在一起。AI 也许能够把这些职能拆开。</span></span>
-            <span class="jx-read"><span class="en">Read the essay</span><span class="zh" lang="zh-CN">阅读文章</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
           </span>
         </a>
       </li>
@@ -355,11 +366,10 @@
       <h2 class="jx-h2"><span class="en">Questions before conclusions.</span><span class="zh" lang="zh-CN">先提出问题，再形成结论。</span></h2>
       <p class="en jx-p">The essays are a place for the ideas behind the benchmark: perspectives on teaching, AI, education, and measurement that should eventually become testable.</p><p class="zh jx-p" lang="zh-CN">札记承载基准背后的想法：关于教学、AI、教育与测量的观点，而这些观点最终都应当变得可检验。</p>
     </div>
-    <aside class="callout boundary">
-      <p class="kicker"><span class="en">Editorial boundary</span><span class="zh" lang="zh-CN">编辑边界</span></p>
-      <h3><span class="en">Hypotheses are not benchmark results.</span><span class="zh" lang="zh-CN">假设不是基准结果。</span></h3>
+    <aside class="jx-aside">
+      <h2><span class="en">Hypotheses are not benchmark results.</span><span class="zh" lang="zh-CN">假设不是基准结果。</span></h2>
       <p class="en">These essays describe a long-run research direction. They do not establish that current AI systems have demonstrated:</p><p class="zh" lang="zh-CN">这些文章描述长期研究方向，并不证明当前 AI 系统已经展示出以下能力：</p>
-      <ul class="jx-not"><li><span class="en">long-term learning gains</span><span class="zh" lang="zh-CN">长期学习增益</span></li><li><span class="en">retention or transfer</span><span class="zh" lang="zh-CN">知识留存或迁移</span></li><li><span class="en">autonomous K–12 teaching</span><span class="zh" lang="zh-CN">自主 K12 教学</span></li><li><span class="en">workforce replacement</span><span class="zh" lang="zh-CN">替代教师劳动力</span></li><li><span class="en">real classroom effectiveness</span><span class="zh" lang="zh-CN">真实课堂有效性</span></li></ul>
+      <ul><li><span class="en">long-term learning gains</span><span class="zh" lang="zh-CN">长期学习增益</span></li><li><span class="en">retention or transfer</span><span class="zh" lang="zh-CN">知识留存或迁移</span></li><li><span class="en">autonomous K–12 teaching</span><span class="zh" lang="zh-CN">自主 K12 教学</span></li><li><span class="en">workforce replacement</span><span class="zh" lang="zh-CN">替代教师劳动力</span></li><li><span class="en">real classroom effectiveness</span><span class="zh" lang="zh-CN">真实课堂有效性</span></li></ul>
       <p class="en">Those remain empirical questions. The benchmark keeps observable tutoring evidence separate from these broader claims.</p><p class="zh" lang="zh-CN">这些仍然是经验问题。基准会把可观察教学证据与这些更宽泛的主张保持分离。</p>
     </aside>
   </section>
@@ -374,14 +384,11 @@
 
 <footer class="foot" id="colophon">
   <div class="wrap">
+    <p class="foot-mast"><span><span class="en">Vol. 0, No. 1</span><span class="zh" lang="zh-CN">第 0 卷第 1 期</span></span><span><span class="en">Open instruments for teaching quality</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器</span></span><span>2026</span></p>
+    <p class="foot-word"><img src="../assets/logo/teachometry-signature.svg" alt="Teachometry" width="1070" height="298" loading="lazy" decoding="async"></p>
     <div class="foot-grid">
-      <div class="foot-brand">
-        <p class="foot-word"><img src="../assets/logo/teachometry-signature.svg" alt="Teachometry" width="300" height="84" loading="lazy" decoding="async"></p>
-        <p><span class="en">Open instruments for teaching quality.</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器。</span></p>
-        <p class="tb-line"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
-      </div>
       <nav aria-label="Footer">
-        <p class="kicker"><span class="en">Product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <p class="foot-h"><span class="en">The product</span><span class="zh" lang="zh-CN">产品</span></p>
         <a href="../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
         <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
         <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
@@ -390,7 +397,7 @@
         <a href="../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
       </nav>
       <nav aria-label="Resources">
-        <p class="kicker"><span class="en">Resources</span><span class="zh" lang="zh-CN">资源</span></p>
+        <p class="foot-h"><span class="en">To read</span><span class="zh" lang="zh-CN">阅读</span></p>
         <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
         <a href="../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
         <a href="../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
@@ -399,7 +406,7 @@
         <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
       </nav>
       <nav aria-label="Project">
-        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <p class="foot-h"><span class="en">The project</span><span class="zh" lang="zh-CN">项目</span></p>
         <a href="../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
         <a href="../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
         <a href="../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
@@ -407,18 +414,23 @@
         <a href="../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
         <a href="../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
       </nav>
-      <div class="colophon">
-        <p class="kicker"><span class="en">Colophon</span><span class="zh" lang="zh-CN">版权页</span></p>
-        <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
-      </div>
+      <figure class="foot-code">
+        <img src="../assets/cases/spectrum.svg" width="270" height="62" loading="lazy" decoding="async" alt="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-en="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-zh="全部公开案例叠加后的光谱：线越粗，测这项能力的案例越多。">
+        <figcaption><span><span class="en">48 cases</span><span class="zh" lang="zh-CN">48 个案例</span></span><span><span class="en">27 capabilities</span><span class="zh" lang="zh-CN">27 项能力</span></span></figcaption>
+      </figure>
     </div>
-    <img class="foot-seal" src="../assets/logo/teachometry-seal.svg" alt="" width="204" height="204" loading="lazy" decoding="async">
-    <div class="foot-legal"><p>© 2026 Teachometry · <span class="en">Developer Preview · Software Apache-2.0 · Content CC&nbsp;BY&nbsp;4.0</span><span class="zh" lang="zh-CN">开发者预览 · 软件 Apache-2.0 · 内容 CC&nbsp;BY&nbsp;4.0</span></p><a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a></div>
+    <div class="foot-legal">
+      <p><span class="en">© 2026 Teachometry. Developer Preview. Software Apache-2.0, content CC&nbsp;BY&nbsp;4.0.</span><span class="zh" lang="zh-CN">© 2026 Teachometry，开发者预览。软件 Apache-2.0，内容 CC&nbsp;BY&nbsp;4.0。</span></p>
+      <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
+      <p class="tb-line"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      <a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a>
+    </div>
   </div>
 </footer>
 
 <script src="../spectrum.js"></script>
 <script src="../search.js"></script>
+<script src="../essays.js"></script>
 <script>
   // bilingual alt text and tab title follow the language toggle
   (function () {

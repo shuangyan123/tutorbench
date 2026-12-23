@@ -489,6 +489,43 @@ function withPostingImage(line: string, images: readonly string[]): string {
 }
 
 /**
+ * The essays page's list as structured data (a CollectionPage with an ItemList), read from the list the
+ * page shows, so the two cannot differ. Only a build that knows the site's address has a canonical link
+ * to number the entries under.
+ */
+export function essayListData(html: string, head: string, zh: boolean): string | undefined {
+  const canonical = /<link rel="canonical" href="([^"]+)">/u.exec(head)?.[1];
+  if (canonical === undefined) return undefined;
+  const entries = [...html.matchAll(/<li class="jx-entry[^>]*>\s*<a href="([^"]+)">([\s\S]*?)<\/li>/gu)].map((entry) => {
+    const title = /<span class="jx-title"><span class="en">([\s\S]*?)<\/span><span class="zh"[^>]*>([\s\S]*?)<\/span><\/span>/u.exec(entry[2] ?? "")?.[zh ? 2 : 1];
+    if (title === undefined) throw new Error(`The essays page lists ${entry[1]} without a title.`);
+    return { name: plainText(title), url: new URL((entry[1] ?? "").replace(/index\.html$/u, ""), canonical).href };
+  });
+  if (entries.length === 0) throw new Error("The essays page lists no essays.");
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: zh ? "札记" : "Essays",
+    url: canonical,
+    inLanguage: zh ? "zh-Hans" : "en",
+    mainEntity: { "@type": "ItemList", numberOfItems: entries.length, itemListElement: entries.map((entry, index) => ({ "@type": "ListItem", position: index + 1, ...entry })) },
+  };
+  return `${JSON_LD_OPEN}${JSON.stringify(data).replaceAll("<", "\\u003c")}${JSON_LD_CLOSE}`;
+}
+
+/**
+ * Pages of this site are fetched while the pointer rests on their link, so a click opens them at once
+ * (speculation rules: Chrome, Edge and Safari; other browsers ignore the block). Only the page itself is
+ * fetched ahead, never run; files and the other addresses of a filtered list are left alone. The rules
+ * are an inline block, allowed by its hash like the page's scripts (security-policy.ts).
+ */
+export function prefetchRules(basePath: string | undefined): string {
+  const root = `${(basePath ?? "").replace(/\/$/u, "")}/`;
+  const rules = { prefetch: [{ where: { and: [{ href_matches: `${root}*/` }, { not: { selector_matches: "[rel~=nofollow], [download]" } }] }, eagerness: "moderate" }] };
+  return `<script type="speculationrules">${JSON.stringify(rules)}</script>`;
+}
+
+/**
  * One page in the site search: its address below the site root, title, section, description,
  * headings and running text. The search (search.js) loads the file of the reader's language the
  * first time it opens, so the pages carry nothing extra; no outside service is involved.
@@ -600,8 +637,8 @@ function renderPage(html: string, context: PageContext, head: string): string {
   // The 404 page answers at any address, so it switches language in place (browser language or the
   // reader's saved choice) instead of sending the reader to the other language's 404.
   const root = context.absolute
-    ? `<html lang="${context.zh ? "zh-CN" : "en"}" data-lang="${language}">`
-    : `<html lang="${context.zh ? "zh-CN" : "en"}" data-lang="${language}" data-route-lang="${language}" data-route-depth="${depth}">`;
+    ? `<html lang="${context.zh ? "zh-CN" : "en"}" data-lang="${language}" data-display="didone" data-serif="cormorant">`
+    : `<html lang="${context.zh ? "zh-CN" : "en"}" data-lang="${language}" data-route-lang="${language}" data-route-depth="${depth}" data-display="didone" data-serif="cormorant">`;
   if (!/<html lang="en" data-lang="en">/u.test(html)) throw new Error(`Spectrum page ${context.source} has an unexpected <html> tag.`);
   // the 404 page answers in either language at one address, so it keeps both
   const body = context.absolute ? html : keepLanguage(html, language, context.source);
@@ -618,7 +655,7 @@ function renderPage(html: string, context: PageContext, head: string): string {
   const typeset = !context.zh && !VERBATIM_PAGES.test(context.output);
   return page
     .split(/(<script\b[^>]*>[\s\S]*?<\/script[^>]*>)/iu)
-    .map((part, index) => index % 2 === 1 ? part : typeset ? curlApostrophes(localizeMarkup(part, language)) : localizeMarkup(part, language))
+    .map((part, index) => index % 2 === 1 ? part : typeset ? curlApostrophes(localizeMarkup(part, language)) : context.zh ? breakChineseTitles(closeChineseStops(localizeMarkup(part, language))) : localizeMarkup(part, language))
     .join("");
 }
 
@@ -633,6 +670,83 @@ const VERBATIM_PAGES = /^(?:charter|data\/cases)\//u;
 export function curlApostrophes(html: string): string {
   return html.replace(/(<(head|code|pre|kbd|samp|textarea|style|svg)\b[\s\S]*?<\/\2>)|(<[^>]*>)|([^<]+)/giu, (match, _skip, _tag, _markup, text: string | undefined) =>
     text === undefined ? match : text.replace(/(\p{L})(?:'|&#39;|&#x27;|&apos;)(?=\p{L})/gu, "$1\u2019"));
+}
+
+/**
+ * Chinese display type breaks between words, not inside them. Browsers break Chinese between any two
+ * characters, which is right for running text and wrong for a title: 「能帮／助学生」. A published
+ * Chinese page therefore carries a <wbr> at each place a title may break, and the stylesheet
+ * (spectrum.css, "titles break between words") keeps everything else in them together.
+ */
+const ZH_WORDS = new Intl.Segmenter("zh", { granularity: "word" });
+/** Words the dictionary splits, or phrases that read as one. */
+const ZH_WHOLE = ["开发者", "预览版", "预览", "密钥", "判据", "评分", "观测台", "没问题", "听起来", "微评审", "档案馆", "方法论", "证据链", "评审", "札记", "量规", "可复现", "起草", "第一步", "每一次", "解析器", "成年人", "更高的",
+  "评测", "案例集", "所有人", "机器人", "写入", "脚尖", "问责", "纠错", "真值", "构建", "稀缺", "可替代", "可感知", "可检验", "改动", "复用", "协调者", "练习本", "哪一步",
+  "校园卡", "非常规", "下一节", "用工", "自主性", "可理解", "哪里去了", "这道题", "同一个", "另一个", "每一座", "一份"];
+/** One-character words that lean on the word before them, and on the word after them. */
+const ZH_LEANS_BACK = /^[的了着过们吗呢吧地得者性化里上下中时后前台馆版页条个次种篇项份位名]$/u;
+const ZH_LEANS_ON = /(?:^|[^\p{Script=Han}])[不没未无也都就才还很最更只再把被让给从在向对和与或为是有能会要可一每各这那当却我你他她它需用由以按请先再将正本该第两三四五六七八九十越别太够真去做想猜替]$/u;
+const HAN = /\p{Script=Han}/u;
+export function chinesePhrases(text: string): string[] {
+  const breaks = new Set<number>();
+  const words = [...ZH_WORDS.segment(text)];
+  for (let i = 1; i < words.length; i += 1) {
+    const before = words[i - 1]?.segment ?? "";
+    const after = words[i]?.segment ?? "";
+    // only between two Chinese characters: punctuation and spaces keep their own rules
+    if (!HAN.test(before.at(-1) ?? "") || !HAN.test(after[0] ?? "")) continue;
+    if (ZH_LEANS_BACK.test(after) || ZH_LEANS_ON.test(before)) continue;
+    breaks.add(words[i]?.index ?? 0);
+  }
+  for (const whole of ZH_WHOLE) {
+    for (let at = text.indexOf(whole); at !== -1; at = text.indexOf(whole, at + 1)) {
+      for (let i = at + 1; i < at + whole.length; i += 1) breaks.delete(i);
+    }
+  }
+  const parts: string[] = [];
+  let from = 0;
+  for (const at of [...breaks].sort((a, b) => a - b)) {
+    parts.push(text.slice(from, at));
+    from = at;
+  }
+  parts.push(text.slice(from));
+  return parts;
+}
+/** Titles, and the lines set in display type like titles (the same list as in spectrum.css). */
+const ZH_DISPLAY = /<(h[1-4]|p|b|blockquote|span|li|dt|strong)\b([^>]*)>/giu;
+const ZH_DISPLAY_CLASS = /\sclass="(?:[^"]*\s)?(?:cf-q|ax-finding|jx-say|jx-title|jx-ex|essay-dek|ab-quote|pull|ax-pull|ch-first|pp-line|wk-price|d-turn|m-deck|qd-q|ls-name|mr-said|t|zh-keep)(?=[\s"])/u;
+/** Where the element that opens just before `from` ends: elements of its own kind inside it are passed over. */
+function closeOf(html: string, tag: string, from: number): number {
+  const token = new RegExp(`<(/?)${tag}\\b[^>]*>`, "giu");
+  token.lastIndex = from;
+  let depth = 1;
+  for (let match = token.exec(html); match !== null; match = token.exec(html)) {
+    depth += match[1] === "/" ? -1 : 1;
+    if (depth === 0) return match.index;
+  }
+  return -1;
+}
+/** A Chinese full stop already carries its own half blank: the space the sources leave before the next inline piece goes. */
+export function closeChineseStops(html: string): string {
+  return html.replace(/([。？！](?:<\/(?:span|em|b|strong|i|a)>)+)[ \t]+(?=<(?:span|em|b|strong|i|a)\b)/gu, "$1");
+}
+export function breakChineseTitles(html: string): string {
+  let out = "";
+  let kept = 0;
+  for (const match of html.matchAll(ZH_DISPLAY)) {
+    const [open, tag = "", attributes = ""] = match;
+    const start = match.index + open.length;
+    if (match.index < kept) continue;
+    if (!/^h[1-4]$/iu.test(tag) && !ZH_DISPLAY_CLASS.test(attributes)) continue;
+    const end = closeOf(html, tag, start);
+    // a title whose breaks were marked by hand keeps them
+    if (end === -1 || html.slice(start, end).includes("<wbr>")) continue;
+    out += html.slice(kept, start);
+    out += html.slice(start, end).replace(/(<(?:svg|code|script)\b[\s\S]*?<\/(?:svg|code|script)>)|(<[^>]*>)|([^<]+)/giu, (piece, _skip, _tag, text: string | undefined) =>
+      text === undefined ? piece : chinesePhrases(text).join("<wbr>"));
+    kept = end;
+  }
+  return out + html.slice(kept);
 }
 
 function redirectPage(target: string, output: string, zh: boolean, canonical?: string): string {
@@ -720,7 +834,8 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
         const cardLanguage = content ?? (zh ? "zh" : "en");
         const shared = withShareImage(content === undefined ? own : withContentLocale(own, content), `assets/share/${card}-${cardLanguage}.jpg`, basePath, shareCardCover(cards, card, cardLanguage === "zh"), cardAlts.get(`${card}-${cardLanguage}`));
         const feed = feeds.get(zh);
-        const head = feed === undefined ? shared : `${shared}\n${feed}`;
+        const essays = source === "blog/index.html" ? essayListData(html, shared, zh) : undefined;
+        const head = [shared, feed, essays, source === NOT_FOUND ? undefined : prefetchRules(basePath)].filter((part) => part !== undefined).join("\n");
         const rendered = renderPage(html, context, head);
         await write(output, rendered);
         const record = context.absolute || target !== source ? undefined : searchRecord(rendered, output);

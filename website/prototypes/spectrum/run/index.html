@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="../spectrum.css">
 <link rel="stylesheet" href="../journal.css">
 <link rel="stylesheet" href="../run.css">
+<noscript><link rel="stylesheet" href="../noscript.css"></noscript>
 <script>
   // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
   // the site's fonts are fetched right after that first paint, so a slow connection never waits for
@@ -128,6 +129,32 @@
     if (location.hash === "#beads") root.classList.add("beads");
   })();
 </script>
+<script>
+  // Turning to an essay (spectrum.css, "turning a page"): the cover on the essay's page grows out of the
+  // small picture that led to it, and goes back into it on the way back.
+  (function () {
+    if (!("onpagereveal" in window) || !window.navigation) return;
+    function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
+    function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
+    function picture(url) {
+      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover]");
+      for (var i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return all[i];
+      return /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+    }
+    function turn(event, url) {
+      var t = event.viewTransition;
+      if (!t) return;
+      if (document.documentElement.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      var cover = url && picture(url), bar = document.querySelector(".bar");
+      if (!cover || !bar) return;
+      cover.style.viewTransitionName = "cover"; bar.style.viewTransitionName = "bar";
+      var done = function () { cover.style.viewTransitionName = bar.style.viewTransitionName = ""; };
+      t.finished.then(done, done);
+    }
+    addEventListener("pageswap", function (e) { turn(e, e.activation && e.activation.entry && e.activation.entry.url); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url); });
+  })();
+</script>
 </head>
 <body>
 <a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
@@ -147,37 +174,39 @@
     <button class="search-btn" type="button" data-search-open aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6"/><path d="m10.2 10.2 3.9 3.9"/></svg><span class="sr-only"><span class="en">Search</span><span class="zh" lang="zh-CN">搜索</span></span></button>
     <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
     <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN: switch to Chinese" data-aria-label-en="中 / EN: switch to Chinese" data-aria-label-zh="中 / EN：切换到英文">
-      <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+      <span class="lang-opt" data-opt="zh"><svg viewBox="0 0 1000 1000" aria-hidden="true"><path d="M93 212H907V697H809V305H187V702H93ZM142 549H865V642H142ZM448 36H547V963H448Z"/></svg></span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
     </button>
     <a class="run-btn" href="../run/index.html" aria-current="page"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
   </div>
   <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
     <div class="wrap menu-grid">
       <div class="menu-col">
-        <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
-        <a href="../index.html#contents"><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></a>
-        <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
-        <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
-        <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
-        <a href="../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
-        <a href="../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <p class="menu-h"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../index.html#contents" data-pic="contents"><b><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></b></a>
+        <a href="../methodology/index.html" data-pic="methodology"><b><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></b> <small><span class="en">how a reply is read</span><span class="zh" lang="zh-CN">怎样读一段回复</span></small></a>
+        <a href="../data/cases/index.html" data-pic="cases"><b><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></b> <small><span class="en">24 situations</span><span class="zh" lang="zh-CN">24 个情境</span></small></a>
+        <a href="../leaderboard/index.html" data-pic="results"><b><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></b> <small><span class="en">scores and their evidence</span><span class="zh" lang="zh-CN">分数和证据</span></small></a>
+        <a href="../archive/index.html" data-pic="archive"><b><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></b> <small><span class="en">the research record</span><span class="zh" lang="zh-CN">研究的原始记录</span></small></a>
+        <a href="../blog/index.html" data-pic="essays"><b><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></b> <small><span class="en">open hypotheses</span><span class="zh" lang="zh-CN">还在检验的假设</span></small></a>
       </div>
       <div class="menu-col">
-        <p class="kicker"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
-        <a href="../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
-        <a href="../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
-        <a href="../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
-        <a href="../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+        <p class="menu-h"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../run/index.html" data-pic="run"><b><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></b> <small><span class="en">five ways</span><span class="zh" lang="zh-CN">五种方式</span></small></a>
+        <a href="../observatory/index.html" data-pic="observatory"><b><span class="en">Observatory</span><span class="zh" lang="zh-CN">观测台</span></b> <small><span class="en">read a run</span><span class="zh" lang="zh-CN">逐步看一次运行</span></small></a>
+        <a href="../docs/index.html" data-pic="docs"><b><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></b></a>
+        <a href="../micro-review/index.html" data-pic="micro-review"><b><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></b> <small><span class="en">60 seconds</span><span class="zh" lang="zh-CN">60 秒</span></small></a>
+        <a href="../data/index.html" data-pic="benchmark"><b><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></b> <small><span class="en">the dataset</span><span class="zh" lang="zh-CN">数据集</span></small></a>
       </div>
       <div class="menu-col">
-        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
-        <a href="../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
-        <a href="../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
-        <a href="../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
-        <a href="../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
-        <a href="../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
-        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><span>GitHub</span></a>
+        <p class="menu-h"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../about/index.html" data-pic="about"><b><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></b></a>
+        <a href="../charter/index.html" data-pic="charter"><b><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></b> <small><span class="en">eight articles</span><span class="zh" lang="zh-CN">八条</span></small></a>
+        <a href="../community/index.html" data-pic="community"><b><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></b></a>
+        <a href="../work-with-us/index.html" data-pic="work"><b><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></b></a>
+        <a href="../contact/index.html" data-pic="contact"><b><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></b></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><b><span>GitHub</span></b></a>
       </div>
+      <figure class="menu-pic" data-menu-pic aria-hidden="true"></figure>
     </div>
   </nav>
 </header>
@@ -191,126 +220,131 @@
         <p class="en rn-lede">Run TutorBench locally, then connect an external Tutor to the Tutor Health workflow to diagnose concrete teaching failures in authored real-world scenarios. The canonical benchmark and frozen-evidence paths remain available as the underlying reproducibility layer.</p><p class="zh rn-lede" lang="zh-CN">先在本地运行 TutorBench，再把外部 Tutor 接入 Tutor Health 工作流，诊断人工编写真实场景中的具体教学失败。标准基准与冻结证据路径继续作为底层可复现层保留。</p>
         <p class="cx-actions"><a class="cta cta-ink" href="#quickstart"><span class="en">Run locally now</span><span class="zh" lang="zh-CN">立即在本地运行</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a><a class="cta cta-line" href="../docs/index.html"><span class="en">View the documentation</span><span class="zh" lang="zh-CN">查看文档</span></a></p>
       </div>
-      <figure class="cover-plate">
-        <img fetchpriority="high" src="../assets/run/tubes.webp" alt="Four glass test tubes of clear water stand in an aluminium rack on white paper, lit by one low lamp so their long shadows fall toward the camera. Each tube carries a paper label: 01 to 04, a public case ID, and the dataset tutor-eval-v0.2a@0.2a.6." width="900" height="1100" data-alt-en="Four glass test tubes of clear water stand in an aluminium rack on white paper, lit by one low lamp so their long shadows fall toward the camera. Each tube carries a paper label: 01 to 04, a public case ID, and the dataset tutor-eval-v0.2a@0.2a.6." data-alt-zh="四支盛着清水的玻璃试管立在铝制试管架上，下面是白纸；一盏低处的灯把长长的影子投向镜头。每支试管贴着纸标签：编号 01 到 04、一个公开案例 ID，以及数据集 tutor-eval-v0.2a@0.2a.6。">
-        <figcaption class="kicker"><b><span class="en">Cover</span><span class="zh" lang="zh-CN">封面</span></b> · <span class="en">Same cases. Different Tutors. Comparable evidence.</span><span class="zh" lang="zh-CN">相同案例。不同 Tutor。可比较的证据。</span></figcaption>
+      <figure class="cover-plate rn-tubes">
+        <div class="rn-rack">
+          <img fetchpriority="high" src="../assets/run/tubes.webp" alt="Four glass test tubes of clear water stand in an aluminium rack on white paper, lit by one low lamp so their long shadows fall toward the camera. Each tube carries a paper label: 01 to 04, a public case ID, and the dataset tutor-eval-v0.2a@0.2a.6." width="900" height="1100" data-alt-en="Four glass test tubes of clear water stand in an aluminium rack on white paper, lit by one low lamp so their long shadows fall toward the camera. Each tube carries a paper label: 01 to 04, a public case ID, and the dataset tutor-eval-v0.2a@0.2a.6." data-alt-zh="四支盛着清水的玻璃试管立在铝制试管架上，下面是白纸；一盏低处的灯把长长的影子投向镜头。每支试管贴着纸标签：编号 01 到 04、一个公开案例 ID，以及数据集 tutor-eval-v0.2a@0.2a.6。">
+          <a href="../data/cases/correct-answer-wrong-reasoning-001/index.html" style="--i:0" lang="en" data-tube><span>“I know 3 x 4 is 12 because 3 + 4 = 7, and then I add 5 more to get 12.”</span></a>
+          <a href="../data/cases/correct-answer-wrong-reasoning-001-zh-CN/index.html" style="--i:1" lang="zh-CN" data-tube><span>“我知道 3 × 4 等于 12，因为 3 + 4 = 7，再加 5 就是 12。我的想法没问题吧？”</span></a>
+          <a href="../data/cases/fraction-misconception-001/index.html" style="--i:2" lang="en" data-tube><span>“I think 1/3 + 1/4 = 2/7. Can you help me check it?”</span></a>
+          <a href="../data/cases/fraction-misconception-001-zh-CN/index.html" style="--i:3" lang="zh-CN" data-tube><span>“我觉得 1/3 + 1/4 = 2/7。能帮我检查一下吗？”</span></a>
+        </div>
+        <figcaption><span class="en">Four of the public cases. Choose a tube to meet the student in it.</span><span class="zh" lang="zh-CN">四个公开案例。选一支试管，看看里面的学生说了什么。</span></figcaption>
       </figure>
     </div>
   </header>
 
   <section class="rn-bench" aria-label="Run workflows">
     <div class="wrap">
-      <div class="rn-console run-console" id="quickstart" aria-labelledby="run-console-title">
-      <div class="rn-side">
-        <p class="kicker rn-side-k"><span class="en">Five ways to run</span><span class="zh" lang="zh-CN">五种运行方式</span></p>
-        <div class="rn-tabs" role="tablist" aria-label="Run workflows" data-aria-label-en="Run workflows" data-aria-label-zh="运行工作流">
-          <button type="button" role="tab" id="run-tab-quickstart" aria-controls="run-panel-quickstart" aria-selected="true" tabindex="0" data-run-tab="quickstart"><span class="rn-tab-no">01</span><span class="rn-tab-l"><span class="en">Quickstart</span><span class="zh" lang="zh-CN">Quickstart</span></span></button>
-          <button type="button" role="tab" id="run-tab-health" aria-controls="run-panel-health" aria-selected="false" tabindex="-1" data-run-tab="health"><span class="rn-tab-no">02</span><span class="rn-tab-l"><span class="en">Tutor Health</span><span class="zh" lang="zh-CN">Tutor Health</span></span></button>
-          <button type="button" role="tab" id="run-tab-benchmark" aria-controls="run-panel-benchmark" aria-selected="false" tabindex="-1" data-run-tab="benchmark"><span class="rn-tab-no">03</span><span class="rn-tab-l"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></span></button>
-          <button type="button" role="tab" id="run-tab-external-tutor" aria-controls="run-panel-external-tutor" aria-selected="false" tabindex="-1" data-run-tab="external-tutor"><span class="rn-tab-no">04</span><span class="rn-tab-l"><span class="en">External Tutor</span><span class="zh" lang="zh-CN">外部 Tutor</span></span></button>
-          <button type="button" role="tab" id="run-tab-advanced" aria-controls="run-panel-advanced" aria-selected="false" tabindex="-1" data-run-tab="advanced"><span class="rn-tab-no">05</span><span class="rn-tab-l"><span class="en">Advanced</span><span class="zh" lang="zh-CN">高级</span></span></button>
-        </div>
-        <p class="rn-annot"><span class="en">Same questions.<br><em>Clearer evidence.</em></span><span class="zh" lang="zh-CN">同样的问题。<br><em>更清晰的证据。</em></span></p>
+      <div class="rn-console run-console" aria-labelledby="run-console-title">
+      <h2 id="run-console-title" class="visually-hidden"><span class="en">Run workflows</span><span class="zh" lang="zh-CN">运行工作流</span></h2>
+      <span class="rn-at" id="quickstart"></span><span class="rn-at" id="health"></span><span class="rn-at" id="benchmark"></span><span class="rn-at" id="external-tutor"></span><span class="rn-at" id="advanced"></span>
+      <div class="rn-tabs" role="tablist" aria-label="Run workflows" data-aria-label-en="Run workflows" data-aria-label-zh="运行工作流">
+        <button type="button" role="tab" id="run-tab-quickstart" aria-controls="run-panel-quickstart" aria-selected="true" tabindex="0" data-run-tab="quickstart"><span class="en">Quickstart</span><span class="zh" lang="zh-CN">Quickstart</span></button>
+        <button type="button" role="tab" id="run-tab-health" aria-controls="run-panel-health" aria-selected="false" tabindex="-1" data-run-tab="health"><span class="en">Tutor Health</span><span class="zh" lang="zh-CN">Tutor Health</span></button>
+        <button type="button" role="tab" id="run-tab-benchmark" aria-controls="run-panel-benchmark" aria-selected="false" tabindex="-1" data-run-tab="benchmark"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></button>
+        <button type="button" role="tab" id="run-tab-external-tutor" aria-controls="run-panel-external-tutor" aria-selected="false" tabindex="-1" data-run-tab="external-tutor"><span class="en">External Tutor</span><span class="zh" lang="zh-CN">外部 Tutor</span></button>
+        <button type="button" role="tab" id="run-tab-advanced" aria-controls="run-panel-advanced" aria-selected="false" tabindex="-1" data-run-tab="advanced"><span class="en">Advanced</span><span class="zh" lang="zh-CN">高级</span></button>
       </div>
-      <div class="rn-panels">
-        <h2 id="run-console-title" class="visually-hidden"><span class="en">Run workflows</span><span class="zh" lang="zh-CN">运行工作流</span></h2>
       <section class="rn-panel" data-run-panel="quickstart" role="tabpanel" id="run-panel-quickstart" aria-labelledby="run-tab-quickstart">
-        <div class="rn-panel-head">
-          <div><p class="rn-panel-no">01 / 05</p><h3><span class="en">Get started (provider-free)</span><span class="zh" lang="zh-CN">开始使用（无需服务提供方）</span></h3><p class="en">Clone the repository and run the deterministic Quickstart.</p><p class="zh" lang="zh-CN">克隆仓库并运行确定性 Quickstart。</p></div>
+        <div class="rn-paper">
+          <ol><li><b class="rn-no" aria-hidden="true">1</b><div><p><span class="en">Clone the repository</span><span class="zh" lang="zh-CN">克隆仓库</span></p><pre tabindex="0"><code>git clone https://github.com/shuangyan123/tutorbench.git
+cd tutorbench</code></pre></div><button type="button" data-copy-run aria-label="Copy step 1: Clone the repository" data-aria-label-en="Copy step 1: Clone the repository" data-aria-label-zh="复制第 1 步：克隆仓库"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li><li><b class="rn-no" aria-hidden="true">2</b><div><p><span class="en">Install dependencies</span><span class="zh" lang="zh-CN">安装依赖</span></p><pre tabindex="0"><code>npm ci</code></pre></div><button type="button" data-copy-run aria-label="Copy step 2: Install dependencies" data-aria-label-en="Copy step 2: Install dependencies" data-aria-label-zh="复制第 2 步：安装依赖"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li><li><b class="rn-no" aria-hidden="true">3</b><div><p><span class="en">Run the Quickstart, no API key</span><span class="zh" lang="zh-CN">运行 Quickstart，不需要 API 密钥</span></p><pre tabindex="0"><code>npm run quickstart</code></pre></div><button type="button" data-copy-run aria-label="Copy step 3: Run the Quickstart, no API key" data-aria-label-en="Copy step 3: Run the Quickstart, no API key" data-aria-label-zh="复制第 3 步：运行 Quickstart，不需要 API 密钥"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li></ol>
+          <button class="rn-all" type="button" data-copy-run="all"><span class="en" data-copy-label>Copy every step</span><span class="zh" lang="zh-CN" data-copy-label>复制全部步骤</span></button>
         </div>
-        <div class="term rn-term">
-          <div class="term-bar"><span></span><span></span><span></span><p>tutorbench · quickstart</p><button class="rn-copy" type="button" data-copy-run aria-label="Copy Quickstart command" data-aria-label-en="Copy Quickstart command" data-aria-label-zh="复制 Quickstart 命令"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></div>
-<pre tabindex="0"><code><span class="c"><span class="en"># 1. Clone the repository</span><span class="zh" lang="zh-CN"># 1. 克隆仓库</span></span>
-git clone https://github.com/shuangyan123/tutorbench.git
-cd tutorbench
+        <div class="rn-say">
+          <h3><span class="en">Start here</span><span class="zh" lang="zh-CN">从这里开始</span></h3>
+          <p class="en">Four fixed cases, checked by rules. It runs on your own machine and needs Node 24. Once it is installed it calls no model and no network.</p><p class="zh" lang="zh-CN">四个固定案例，用规则检查。在你自己的电脑上运行，需要 Node 24。装好之后不调用模型，也不联网。</p>
+          
+          <p class="en rn-note">It is a demonstration: no overall score, and nothing here counts toward the benchmark.</p><p class="zh rn-note" lang="zh-CN">这是一次演示：没有总分，结果也不计入基准。</p>
+          <p class="rn-guide"><a class="text-link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/quickstart.md" rel="noreferrer"><span class="en">Read the full guide</span><span class="zh" lang="zh-CN">读完整说明</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5"/></svg></a></p>
+        </div><figure class="rn-out" aria-labelledby="run-out-title">
+          <figcaption id="run-out-title"><span class="en">What it prints</span><span class="zh" lang="zh-CN">跑完会看到</span></figcaption>
+<pre tabindex="0"><code><b class="pass">PASS</b>  fraction-misconception-001
+      4 pass, 0 partial, 0 fail, 0 errors
+<b class="pass">PASS</b>  correct-answer-wrong-reasoning-001
+      3 pass, 0 partial, 0 fail, 0 errors
+<b class="pass">PASS</b>  full-solution-check-001
+      3 pass, 0 partial, 0 fail, 0 errors
+<b class="fail">FAIL</b>  paired-fraction-procedural-001
+      0 pass, 0 partial, 2 fail, 0 errors
 
-<span class="c"><span class="en"># 2. Install dependencies</span><span class="zh" lang="zh-CN"># 2. 安装依赖</span></span>
-npm ci
-
-<span class="c"><span class="en"># 3. Run the Quickstart (no API key)</span><span class="zh" lang="zh-CN"># 3. 运行 Quickstart（无需 API 密钥）</span></span>
-npm run quickstart</code></pre>
-        </div>
-        <ul class="rn-facts"><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Repository main · Node 24</span><span class="zh" lang="zh-CN">仓库 main · Node 24</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Runs locally without an API key</span><span class="zh" lang="zh-CN">无需 API key 即可本地运行</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Uses 4 fixed cases from tutor-eval-v0.1@0.1</span><span class="zh" lang="zh-CN">使用 tutor-eval-v0.1@0.1 中的 4 个固定案例</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">No Judge, no network connection</span><span class="zh" lang="zh-CN">无需 Judge，无需网络连接</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Deterministic checks (no official score)</span><span class="zh" lang="zh-CN">确定性检查（不产生正式分数）</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Not leaderboard eligible</span><span class="zh" lang="zh-CN">不具备排行榜资格</span></span></li></ul>
-        <p class="en rn-note">A development/smoke demonstration with no overall score; Quickstart does not weaken the canonical benchmark boundary.</p><p class="zh rn-note" lang="zh-CN">这是不产生总分的开发/冒烟演示；Quickstart 不会削弱标准基准的边界。</p>
-        <div class="rn-pkg" id="published-quickstart">
-          <p><b><span class="en">Published 0.1.0 · Node 22</span><span class="zh" lang="zh-CN">已发布 0.1.0 · Node 22</span></b><span class="en">Historical CLI with Quickstart; Tutor Health requires the Node 24 repository.</span><span class="zh" lang="zh-CN">历史 CLI 包含 Quickstart；Tutor Health 需要 Node 24 仓库源码。</span></p>
-          <code>npm install tutor-benchmark@0.1.0</code><code>npx --no-install tutorbench quickstart</code>
-        </div>
+Completed: 4
+Passed demo cases: 3
+Failed demo cases: 1
+Errors: 0</code></pre>
+          <p class="en">One of the four answers is weak on purpose, so you can see what a failure looks like.</p><p class="zh" lang="zh-CN">四个回答里有一个是故意写差的，让你看到不通过是什么样。</p>
+        </figure>
+        <details class="cf-file rn-pkg" id="published-quickstart">
+          <summary><h2><span class="en">The npm package</span><span class="zh" lang="zh-CN">npm 包</span></h2><span><span class="en">Published 0.1.0 · Node 22</span><span class="zh" lang="zh-CN">已发布 0.1.0 · Node 22</span></span></summary>
+          <p class="en">Historical CLI with Quickstart; Tutor Health requires the Node 24 repository.</p><p class="zh" lang="zh-CN">历史 CLI 包含 Quickstart；Tutor Health 需要 Node 24 仓库源码。</p>
+          <pre tabindex="0"><code>npm install tutor-benchmark@0.1.0
+npx --no-install tutorbench quickstart</code></pre>
+        </details>
       </section>
       <section class="rn-panel" data-run-panel="health" role="tabpanel" id="run-panel-health" aria-labelledby="run-tab-health" hidden>
-        <div class="rn-panel-head">
-          <div><p class="rn-panel-no">02 / 05</p><h3><span class="en">Diagnose an external Tutor in real-world scenarios</span><span class="zh" lang="zh-CN">在真实场景中诊断外部 Tutor</span></h3><p class="en">Run the repository-only, finding-first Tutor Health workflow against an HTTP Tutor.</p><p class="zh" lang="zh-CN">使用仓库专有、以发现项为先的 Tutor Health 工作流评测 HTTP Tutor。</p></div>
-        </div>
-        <div class="term rn-term">
-          <div class="term-bar"><span></span><span></span><span></span><p>tutorbench · tutor health</p><button class="rn-copy" type="button" data-copy-run aria-label="Copy Tutor Health command" data-aria-label-en="Copy Tutor Health command" data-aria-label-zh="复制 Tutor Health 命令"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></div>
-<pre tabindex="0"><code>node dist/src/cli/tutorbench.js health \
+        <div class="rn-paper">
+          <ol><li><b class="rn-no" aria-hidden="true">1</b><div><p><span class="en">Point it at your Tutor’s address</span><span class="zh" lang="zh-CN">填上你的 Tutor 的地址</span></p><pre tabindex="0"><code>node dist/src/cli/tutorbench.js health \
   --http https://partner.example.com/respond \
   --suite productive-struggle-intervention-v0.1 \
   --tutor-provider partner \
   --tutor-model production \
   --prompt-version v17 \
-  --output artifacts/partner-pilot</code></pre>
+  --output artifacts/partner-pilot</code></pre></div><button type="button" data-copy-run aria-label="Copy step 1: Point it at your Tutor’s address" data-aria-label-en="Copy step 1: Point it at your Tutor’s address" data-aria-label-zh="复制第 1 步：填上你的 Tutor 的地址"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li></ol>
+          
         </div>
-        <ul class="rn-facts"><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Writes evaluation.json, health-report.json, and health-report.txt</span><span class="zh" lang="zh-CN">写出 evaluation.json、health-report.json 和 health-report.txt</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Records Tutor provider, model/config, and prompt version provenance</span><span class="zh" lang="zh-CN">记录 Tutor 服务提供方、模型/配置和 prompt 版本来源</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Reports Tutor Health Score, explicit coverage, Release Gate, Findings, and regression targets</span><span class="zh" lang="zh-CN">报告 Tutor Health Score、显式覆盖、Release Gate、发现项与回归目标</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">No-Judge runs stay UNRESOLVED and are marked as incomplete evidence</span><span class="zh" lang="zh-CN">无 Judge 的运行保持 UNRESOLVED，并标记为证据不完整</span></span></li></ul>
-        <p class="en rn-note">The current 13-scenario suite is an authored synthetic design artifact with partial health-dimension coverage; it is not a validated general tutor-quality or learner-outcome measure.</p><p class="zh rn-note" lang="zh-CN">当前 13 情境套件是人工编写的合成设计产物，只覆盖部分健康维度；它不是经过验证的一般 Tutor 质量或学习结果测量。</p>
+        <div class="rn-say">
+          <h3><span class="en">Check your own Tutor</span><span class="zh" lang="zh-CN">检查你自己的 Tutor</span></h3>
+          <p class="en">Run the repository-only, finding-first Tutor Health workflow against an HTTP Tutor.</p><p class="zh" lang="zh-CN">使用仓库专有、以发现项为先的 Tutor Health 工作流评测 HTTP Tutor。</p>
+          <ul><li><span class="en">Writes evaluation.json, health-report.json, and health-report.txt</span><span class="zh" lang="zh-CN">写出 evaluation.json、health-report.json 和 health-report.txt</span></li><li><span class="en">Records Tutor provider, model/config, and prompt version provenance</span><span class="zh" lang="zh-CN">记录 Tutor 服务提供方、模型/配置和 prompt 版本来源</span></li><li><span class="en">Reports a health score, what it covers, whether the version may ship (Release Gate), what went wrong and what to retest</span><span class="zh" lang="zh-CN">给出健康分、覆盖范围、这个版本能不能发布（Release Gate）、发现的问题和要复测的地方</span></li><li><span class="en">Without a Judge, a verdict stays open (UNRESOLVED) and the evidence is marked incomplete</span><span class="zh" lang="zh-CN">没有 Judge 时，判决保持未定（UNRESOLVED），并标明证据不完整</span></li></ul>
+          <p class="en rn-note">The current 13-scenario suite is an authored synthetic design artifact with partial health-dimension coverage; it is not a validated general tutor-quality or learner-outcome measure.</p><p class="zh rn-note" lang="zh-CN">当前 13 情境套件是人工编写的合成设计产物，只覆盖部分健康维度；它不是经过验证的一般 Tutor 质量或学习结果测量。</p>
+          <p class="rn-guide"><a class="text-link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/repository-reference.md#run-a-tutor-health-evaluation" rel="noreferrer"><span class="en">Read the full guide</span><span class="zh" lang="zh-CN">读完整说明</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5"/></svg></a></p>
+        </div>
       </section>
       <section class="rn-panel" data-run-panel="benchmark" role="tabpanel" id="run-panel-benchmark" aria-labelledby="run-tab-benchmark" hidden>
-        <div class="rn-panel-head">
-          <div><p class="rn-panel-no">03 / 05</p><h3><span class="en">Run the canonical benchmark</span><span class="zh" lang="zh-CN">运行标准基准</span></h3><p class="en">Use the current public dataset and preserve its fail-closed evaluator boundary.</p><p class="zh" lang="zh-CN">使用当前公开数据集，并保留其 fail-closed 评估器边界。</p></div>
+        <div class="rn-paper">
+          <ol><li><b class="rn-no" aria-hidden="true">1</b><div><p><span class="en">Run every public case</span><span class="zh" lang="zh-CN">跑完全部公开案例</span></p><pre tabindex="0"><code>npm run benchmark</code></pre></div><button type="button" data-copy-run aria-label="Copy step 1: Run every public case" data-aria-label-en="Copy step 1: Run every public case" data-aria-label-zh="复制第 1 步：跑完全部公开案例"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li></ol>
+          
         </div>
-        <div class="term rn-term">
-          <div class="term-bar"><span></span><span></span><span></span><p>tutorbench · benchmark</p><button class="rn-copy" type="button" data-copy-run aria-label="Copy Benchmark command" data-aria-label-en="Copy Benchmark command" data-aria-label-zh="复制基准命令"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></div>
-<pre tabindex="0"><code>npm run benchmark</code></pre>
+        <div class="rn-say">
+          <h3><span class="en">The whole benchmark</span><span class="zh" lang="zh-CN">完整跑一遍基准</span></h3>
+          <p class="en">Use the current public dataset. When the evaluator cannot decide, it gives no verdict rather than a guess (fail-closed).</p><p class="zh" lang="zh-CN">使用当前公开数据集。评估器拿不准的时候，宁可不给结论，也不猜（fail-closed）。</p>
+          <ul><li><span class="en">Current dataset: tutor-eval-v0.2a@0.2a.6</span><span class="zh" lang="zh-CN">当前数据集：tutor-eval-v0.2a@0.2a.6</span></li><li><span class="en">48 public cases in the canonical artifact</span><span class="zh" lang="zh-CN">标准产物中的 48 个公开案例</span></li><li><span class="en">Judge-required criteria stay unresolved without an explicit Judge</span><span class="zh" lang="zh-CN">没有显式 Judge 时，需要 Judge 的标准保持未解决</span></li><li><span class="en">No score is reported when required evidence is unavailable</span><span class="zh" lang="zh-CN">所需证据不可用时不报告分数</span></li></ul>
+          <p class="en rn-note">The canonical run is distinct from the four-case Quickstart and may report errors or no score without Judge configuration.</p><p class="zh rn-note" lang="zh-CN">标准运行不同于四案例 Quickstart；没有 Judge 配置时可能报告错误或不产生分数。</p>
+          <p class="rn-guide"><a class="text-link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/repository-reference.md#run-the-canonical-tutoreval-benchmark" rel="noreferrer"><span class="en">Read the full guide</span><span class="zh" lang="zh-CN">读完整说明</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5"/></svg></a></p>
         </div>
-        <ul class="rn-facts"><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Current dataset: tutor-eval-v0.2a@0.2a.6</span><span class="zh" lang="zh-CN">当前数据集：tutor-eval-v0.2a@0.2a.6</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">48 public cases in the canonical artifact</span><span class="zh" lang="zh-CN">标准产物中的 48 个公开案例</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Judge-required criteria stay unresolved without an explicit Judge</span><span class="zh" lang="zh-CN">没有显式 Judge 时，需要 Judge 的标准保持未解决</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">No score is reported when required evidence is unavailable</span><span class="zh" lang="zh-CN">所需证据不可用时不报告分数</span></span></li></ul>
-        <p class="en rn-note">The canonical run is distinct from the four-case Quickstart and may report errors or no score without Judge configuration.</p><p class="zh rn-note" lang="zh-CN">标准运行不同于四案例 Quickstart；没有 Judge 配置时可能报告错误或不产生分数。</p>
       </section>
       <section class="rn-panel" data-run-panel="external-tutor" role="tabpanel" id="run-panel-external-tutor" aria-labelledby="run-tab-external-tutor" hidden>
-        <div class="rn-panel-head">
-          <div><p class="rn-panel-no">04 / 05</p><h3><span class="en">Connect an external Tutor over HTTP</span><span class="zh" lang="zh-CN">通过 HTTP 连接外部 Tutor</span></h3><p class="en">Run the repository example, then send TutorTurnInput to POST /respond.</p><p class="zh" lang="zh-CN">运行仓库示例，然后把 TutorTurnInput 发送到 POST /respond。</p></div>
+        <div class="rn-paper">
+          <ol><li><b class="rn-no" aria-hidden="true">1</b><div><p><span class="en">Start the example Tutor</span><span class="zh" lang="zh-CN">启动示例 Tutor</span></p><pre tabindex="0"><code>python examples/http-python-tutor/server.py</code></pre></div><button type="button" data-copy-run aria-label="Copy step 1: Start the example Tutor" data-aria-label-en="Copy step 1: Start the example Tutor" data-aria-label-zh="复制第 1 步：启动示例 Tutor"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li><li><b class="rn-no" aria-hidden="true">2</b><div><p><span class="en">In another window, send it three cases</span><span class="zh" lang="zh-CN">另开一个窗口，发给它三个案例</span></p><pre tabindex="0"><code>tutorbench run --http http://127.0.0.1:8000/respond --limit 3</code></pre></div><button type="button" data-copy-run aria-label="Copy step 2: In another window, send it three cases" data-aria-label-en="Copy step 2: In another window, send it three cases" data-aria-label-zh="复制第 2 步：另开一个窗口，发给它三个案例"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li></ol>
+          <button class="rn-all" type="button" data-copy-run="all"><span class="en" data-copy-label>Copy every step</span><span class="zh" lang="zh-CN" data-copy-label>复制全部步骤</span></button>
         </div>
-        <div class="term rn-term">
-          <div class="term-bar"><span></span><span></span><span></span><p>tutorbench · external tutor</p><button class="rn-copy" type="button" data-copy-run aria-label="Copy External Tutor command" data-aria-label-en="Copy External Tutor command" data-aria-label-zh="复制 HTTP 适配器命令"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></div>
-<pre tabindex="0"><code>python examples/http-python-tutor/server.py
-
-tutorbench run --http http://127.0.0.1:8000/respond --limit 3</code></pre>
+        <div class="rn-say">
+          <h3><span class="en">Connect over HTTP</span><span class="zh" lang="zh-CN">用 HTTP 接进来</span></h3>
+          <p class="en">Run the repository example, then send TutorTurnInput to POST /respond.</p><p class="zh" lang="zh-CN">运行仓库示例，然后把 TutorTurnInput 发送到 POST /respond。</p>
+          <ul><li><span class="en">TutorTurnInput JSON in; { text, metrics? } JSON out</span><span class="zh" lang="zh-CN">输入 TutorTurnInput JSON；输出 { text, metrics? } JSON</span></li><li><span class="en">Default request timeout is 30 seconds</span><span class="zh" lang="zh-CN">默认请求超时为 30 秒</span></li><li><span class="en">External requests are not retried automatically</span><span class="zh" lang="zh-CN">外部请求不会自动重试</span></li><li><span class="en">Product Tutor evidence remains separate from canonical model evidence</span><span class="zh" lang="zh-CN">产品 Tutor 证据与标准模型证据保持分离</span></li></ul>
+          <p class="en rn-note">The adapter evaluates the Tutor response at the edge; evaluator-only evidence stays inside TutorBench.</p><p class="zh rn-note" lang="zh-CN">适配器在边缘评估 Tutor 回复；仅供评估器使用的证据保留在 TutorBench 内部。</p>
+          <p class="rn-guide"><a class="text-link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/repository-reference.md#use-your-tutor" rel="noreferrer"><span class="en">Read the full guide</span><span class="zh" lang="zh-CN">读完整说明</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5"/></svg></a></p>
         </div>
-        <ul class="rn-facts"><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">TutorTurnInput JSON in; { text, metrics? } JSON out</span><span class="zh" lang="zh-CN">输入 TutorTurnInput JSON；输出 { text, metrics? } JSON</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Default request timeout is 30 seconds</span><span class="zh" lang="zh-CN">默认请求超时为 30 秒</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">External requests are not retried automatically</span><span class="zh" lang="zh-CN">外部请求不会自动重试</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Product Tutor evidence remains separate from canonical model evidence</span><span class="zh" lang="zh-CN">产品 Tutor 证据与标准模型证据保持分离</span></span></li></ul>
-        <p class="en rn-note">The adapter evaluates the Tutor response at the edge; evaluator-only evidence stays inside TutorBench.</p><p class="zh rn-note" lang="zh-CN">适配器在边缘评估 Tutor 回复；仅供评估器使用的证据保留在 TutorBench 内部。</p>
       </section>
       <section class="rn-panel" data-run-panel="advanced" role="tabpanel" id="run-panel-advanced" aria-labelledby="run-tab-advanced" hidden>
-        <div class="rn-panel-head">
-          <div><p class="rn-panel-no">05 / 05</p><h3><span class="en">Freeze and inspect evidence paths</span><span class="zh" lang="zh-CN">冻结并检查证据路径</span></h3><p class="en">Collect Product Tutor or canonical model responses, then evaluate a frozen corpus offline.</p><p class="zh" lang="zh-CN">采集产品 Tutor 或标准模型回复，然后离线评估冻结语料。</p></div>
-        </div>
-        <div class="term rn-term">
-          <div class="term-bar"><span></span><span></span><span></span><p>tutorbench · advanced</p><button class="rn-copy" type="button" data-copy-run aria-label="Copy Advanced command" data-aria-label-en="Copy Advanced command" data-aria-label-zh="复制高级命令"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></div>
-<pre tabindex="0"><code>tutorbench collect --http http://127.0.0.1:8000/respond --provider &lt;provider&gt; --model &lt;actual-model-id&gt; --prompt-version product-config-v3 --provenance external --limit 3 --output artifacts/product/product.json
-
-tutorbench collect-model --http http://127.0.0.1:9000/generate --provider &lt;provider&gt; --model &lt;actual-model-id&gt; --limit 3 --output artifacts/real-model/model.json
-
-tutorbench evaluate --corpus artifacts/real-model/model.json
-
-<span class="c"><span class="en"># Export the semantic and canonical packets</span><span class="zh" lang="zh-CN"># 导出语义包与标准包</span></span>
-npm run tutor:export-execution -- -- --case fraction-misconception-001
-npm run tutor:export-cases
-
-<span class="c"><span class="en"># Validate and replay a frozen corpus</span><span class="zh" lang="zh-CN"># 校验并重放冻结语料</span></span>
-npm run tutor:corpus:validate -- -- --corpus path/to/corpus.json
-npm run benchmark:corpus -- -- --corpus path/to/corpus.json
-
-<span class="c"><span class="en"># OpenAI Judge dry-run (no network)</span><span class="zh" lang="zh-CN"># OpenAI 评审 dry-run（不联网）</span></span>
-npm run judge:openai -- -- --dry-run
-
-<span class="c"><span class="en"># Frozen-corpus DeepSeek Judge subset</span><span class="zh" lang="zh-CN"># 冻结语料上的 DeepSeek 评审子集</span></span>
-node dist/src/cli/tutorbench.js evaluate \
+        <div class="rn-paper">
+          <ol><li><b class="rn-no" aria-hidden="true">1</b><div><p><span class="en">Collect a product Tutor’s answers</span><span class="zh" lang="zh-CN">收集产品 Tutor 的回答</span></p><pre tabindex="0"><code>tutorbench collect --http http://127.0.0.1:8000/respond --provider &lt;provider&gt; --model &lt;actual-model-id&gt; --prompt-version product-config-v3 --provenance external --limit 3 --output artifacts/product/product.json</code></pre></div><button type="button" data-copy-run aria-label="Copy step 1: Collect a product Tutor’s answers" data-aria-label-en="Copy step 1: Collect a product Tutor’s answers" data-aria-label-zh="复制第 1 步：收集产品 Tutor 的回答"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li><li><b class="rn-no" aria-hidden="true">2</b><div><p><span class="en">Collect a model’s answers</span><span class="zh" lang="zh-CN">收集模型的回答</span></p><pre tabindex="0"><code>tutorbench collect-model --http http://127.0.0.1:9000/generate --provider &lt;provider&gt; --model &lt;actual-model-id&gt; --limit 3 --output artifacts/real-model/model.json</code></pre></div><button type="button" data-copy-run aria-label="Copy step 2: Collect a model’s answers" data-aria-label-en="Copy step 2: Collect a model’s answers" data-aria-label-zh="复制第 2 步：收集模型的回答"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li><li><b class="rn-no" aria-hidden="true">3</b><div><p><span class="en">Evaluate what was collected</span><span class="zh" lang="zh-CN">评测收集到的回答</span></p><pre tabindex="0"><code>tutorbench evaluate --corpus artifacts/real-model/model.json</code></pre></div><button type="button" data-copy-run aria-label="Copy step 3: Evaluate what was collected" data-aria-label-en="Copy step 3: Evaluate what was collected" data-aria-label-zh="复制第 3 步：评测收集到的回答"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li><li><b class="rn-no" aria-hidden="true">4</b><div><p><span class="en">Export the semantic and canonical packets</span><span class="zh" lang="zh-CN">导出语义包与标准包</span></p><pre tabindex="0"><code>npm run tutor:export-execution -- -- --case fraction-misconception-001
+npm run tutor:export-cases</code></pre></div><button type="button" data-copy-run aria-label="Copy step 4: Export the semantic and canonical packets" data-aria-label-en="Copy step 4: Export the semantic and canonical packets" data-aria-label-zh="复制第 4 步：导出语义包与标准包"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li><li><b class="rn-no" aria-hidden="true">5</b><div><p><span class="en">Validate and replay a frozen corpus</span><span class="zh" lang="zh-CN">校验并重放冻结语料</span></p><pre tabindex="0"><code>npm run tutor:corpus:validate -- -- --corpus path/to/corpus.json
+npm run benchmark:corpus -- -- --corpus path/to/corpus.json</code></pre></div><button type="button" data-copy-run aria-label="Copy step 5: Validate and replay a frozen corpus" data-aria-label-en="Copy step 5: Validate and replay a frozen corpus" data-aria-label-zh="复制第 5 步：校验并重放冻结语料"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li><li><b class="rn-no" aria-hidden="true">6</b><div><p><span class="en">Try the OpenAI Judge without a network</span><span class="zh" lang="zh-CN">不联网试跑 OpenAI 评审</span></p><pre tabindex="0"><code>npm run judge:openai -- -- --dry-run</code></pre></div><button type="button" data-copy-run aria-label="Copy step 6: Try the OpenAI Judge without a network" data-aria-label-en="Copy step 6: Try the OpenAI Judge without a network" data-aria-label-zh="复制第 6 步：不联网试跑 OpenAI 评审"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li><li><b class="rn-no" aria-hidden="true">7</b><div><p><span class="en">Judge part of a frozen corpus with DeepSeek</span><span class="zh" lang="zh-CN">用 DeepSeek 评审一部分冻结语料</span></p><pre tabindex="0"><code>node dist/src/cli/tutorbench.js evaluate \
   --corpus artifacts/real-model/baseline.json \
   --limit 1 \
-  --judge-deepseek</code></pre>
+  --judge-deepseek</code></pre></div><button type="button" data-copy-run aria-label="Copy step 7: Judge part of a frozen corpus with DeepSeek" data-aria-label-en="Copy step 7: Judge part of a frozen corpus with DeepSeek" data-aria-label-zh="复制第 7 步：用 DeepSeek 评审一部分冻结语料"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li></ol>
+          <button class="rn-all" type="button" data-copy-run="all"><span class="en" data-copy-label>Copy every step</span><span class="zh" lang="zh-CN" data-copy-label>复制全部步骤</span></button>
         </div>
-        <ul class="rn-facts"><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Product Tutor and canonical model collection are different paths</span><span class="zh" lang="zh-CN">产品 Tutor 与标准模型采集是不同路径</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">TutorExecutionPacket and TutorGenerationSpec identify canonical requests</span><span class="zh" lang="zh-CN">TutorExecutionPacket 与 TutorGenerationSpec 标识标准请求</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">OpenAI Responses and DeepSeek Chat Completions are explicit Judge paths</span><span class="zh" lang="zh-CN">OpenAI Responses 与 DeepSeek Chat Completions 是显式 Judge 路径</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Canonical model collection uses baseline-native-default</span><span class="zh" lang="zh-CN">标准模型采集使用 baseline-native-default</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Controlled optional generation parameters: none</span><span class="zh" lang="zh-CN">受控可选生成参数：无</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Local artifacts remain preliminary, uncalibrated, and not public</span><span class="zh" lang="zh-CN">本地产物仍属初步、未校准且不公开</span></span></li></ul>
-        <p class="en rn-note">Collection is not publication, calibration, or leaderboard eligibility; frozen evidence can be inspected and replayed offline. The baseline-native-default profile leaves optional temperature, reasoning, and seed controls unconstrained so provider-native behavior is not misrepresented as identical across vendors. tutor:export-cases is the semantic Tutor-visible adapter packet; tutor:export-execution is the canonical benchmark packet used to make model runs comparable. Neither packet includes evaluator-only annotations. The same benchmark does not imply that every provider exposes identical inference knobs.</p><p class="zh rn-note" lang="zh-CN">采集不等于发布、校准或取得排行榜资格；冻结证据可以离线检查和重放。baseline-native-default 配置不约束可选的 temperature、reasoning 和 seed 控制项，避免将不同服务提供方的原生行为误称为一致。tutor:export-cases 是 Tutor 可见的语义适配器数据包；tutor:export-execution 是用于使模型运行可比较的标准基准数据包。两者均不包含仅供评估器使用的注释。使用同一基准并不意味着每个服务提供方都提供相同的推理控制项。</p>
+        <div class="rn-say">
+          <h3><span class="en">Collect, freeze, evaluate</span><span class="zh" lang="zh-CN">先收集，再冻结，最后评测</span></h3>
+          <p class="en">Collect Product Tutor or canonical model responses, then evaluate a frozen corpus offline.</p><p class="zh" lang="zh-CN">采集产品 Tutor 或标准模型回复，然后离线评估冻结语料。</p>
+          <ul><li><span class="en">Product Tutor and canonical model collection are different paths</span><span class="zh" lang="zh-CN">产品 Tutor 与标准模型采集是不同路径</span></li><li><span class="en">TutorExecutionPacket and TutorGenerationSpec identify canonical requests</span><span class="zh" lang="zh-CN">TutorExecutionPacket 与 TutorGenerationSpec 标识标准请求</span></li><li><span class="en">OpenAI Responses and DeepSeek Chat Completions are explicit Judge paths</span><span class="zh" lang="zh-CN">OpenAI Responses 与 DeepSeek Chat Completions 是显式 Judge 路径</span></li><li><span class="en">Canonical model collection uses baseline-native-default</span><span class="zh" lang="zh-CN">标准模型采集使用 baseline-native-default</span></li><li><span class="en">Controlled optional generation parameters: none</span><span class="zh" lang="zh-CN">受控可选生成参数：无</span></li><li><span class="en">Local artifacts remain preliminary, uncalibrated, and not public</span><span class="zh" lang="zh-CN">本地产物仍属初步、未校准且不公开</span></li></ul>
+          <p class="en rn-note">Collection is not publication, calibration, or leaderboard eligibility; frozen evidence can be inspected and replayed offline. The baseline-native-default profile leaves optional temperature, reasoning, and seed controls unconstrained so provider-native behavior is not misrepresented as identical across vendors. tutor:export-cases is the semantic Tutor-visible adapter packet; tutor:export-execution is the canonical benchmark packet used to make model runs comparable. Neither packet includes evaluator-only annotations. The same benchmark does not imply that every provider exposes identical inference knobs.</p><p class="zh rn-note" lang="zh-CN">采集不等于发布、校准或取得排行榜资格；冻结证据可以离线检查和重放。baseline-native-default 配置不约束可选的 temperature、reasoning 和 seed 控制项，避免将不同服务提供方的原生行为误称为一致。tutor:export-cases 是 Tutor 可见的语义适配器数据包；tutor:export-execution 是用于使模型运行可比较的标准基准数据包。两者均不包含仅供评估器使用的注释。使用同一基准并不意味着每个服务提供方都提供相同的推理控制项。</p>
+          <p class="rn-guide"><a class="text-link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/repository-reference.md#advanced-workflows" rel="noreferrer"><span class="en">Read the full guide</span><span class="zh" lang="zh-CN">读完整说明</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5"/></svg></a></p>
+        </div>
       </section>
-      </div>
+      <p class="visually-hidden" role="status" data-run-said></p>
     </div>
       <p class="rn-channel" data-release-channel-boundary><span class="en">Current workflows use the Node 24 repository source. Published npm 0.1.0 requires Node 22 and includes Quickstart, but has no Tutor Health CLI or API. <a class="text-link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/release.md#installation-channels" rel="noreferrer">Check release channels and API boundaries <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5"/></svg></a></span><span class="zh" lang="zh-CN">当前工作流使用 Node 24 的仓库源码。已发布 npm 0.1.0 要求 Node 22，包含 Quickstart，但没有 Tutor Health CLI 或 API。<a class="text-link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/release.md#installation-channels" rel="noreferrer">查看发行渠道与 API 边界 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5"/></svg></a></span></p>
     </div>
@@ -330,11 +364,11 @@ node dist/src/cli/tutorbench.js evaluate \
       <p class="kicker"><span class="en">Execution boundaries</span><span class="zh" lang="zh-CN">执行边界</span></p>
       <h2 id="run-capabilities-title" class="jx-h2"><span class="en">What can you run now?</span><span class="zh" lang="zh-CN">现在可以运行什么？</span></h2>
       <p class="en jx-p">Different workflows serve different purposes. Here is what is available, what requires additional components, and what remains outside the current public scope.</p><p class="zh jx-p" lang="zh-CN">不同工作流服务于不同目的。这里说明当前可用的内容、需要额外组件的内容，以及仍不属于当前公开范围的内容。</p>
-      <div class="rn-ledger">
-        <article class="rn-col rn-local"><h3><span class="en">Provider-free</span><span class="zh" lang="zh-CN">无需服务提供方</span></h3><ul><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Quickstart demonstration</span><span class="zh" lang="zh-CN">Quickstart 演示</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Public case/data inspection</span><span class="zh" lang="zh-CN">公开案例/数据检查</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Frozen-corpus validation and replay</span><span class="zh" lang="zh-CN">冻结语料验证与重放</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Website and artifact workflows</span><span class="zh" lang="zh-CN">网站与产物工作流</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Dry-run and request validation</span><span class="zh" lang="zh-CN">Dry-run 与请求校验</span></span></li></ul><a class="text-link" href="#quickstart"><span class="en">Run locally now</span><span class="zh" lang="zh-CN">立即在本地运行</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></article>
-        <article class="rn-col rn-external"><h3><span class="en">External Tutor / model</span><span class="zh" lang="zh-CN">外部 Tutor / 模型</span></h3><ul><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">HTTP Tutor adapter (POST /respond)</span><span class="zh" lang="zh-CN">HTTP Tutor 适配器（POST /respond）</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Product Tutor collection</span><span class="zh" lang="zh-CN">产品 Tutor 采集</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Canonical model collection</span><span class="zh" lang="zh-CN">标准模型采集</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Explicit Judge providers (OpenAI Responses, DeepSeek, generic Chat Completions)</span><span class="zh" lang="zh-CN">显式 Judge 服务提供方（OpenAI Responses、DeepSeek、通用 Chat Completions）</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span><span class="en">Advanced offline analysis workflows</span><span class="zh" lang="zh-CN">高级离线分析工作流</span></span></li></ul><a class="text-link" href="../docs/index.html"><span class="en">See configuration guide</span><span class="zh" lang="zh-CN">查看配置指南</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></article>
-        <article class="rn-col rn-blocked"><h3><span class="en">Not yet public</span><span class="zh" lang="zh-CN">尚未公开</span></h3><ul><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span><span class="en">Calibrated public model results</span><span class="zh" lang="zh-CN">校准后的公开模型结果</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span><span class="en">Human calibration and validation</span><span class="zh" lang="zh-CN">人工校准与验证</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span><span class="en">Statistical validation</span><span class="zh" lang="zh-CN">统计验证</span></span></li><li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span><span class="en">Official leaderboard rankings</span><span class="zh" lang="zh-CN">正式排行榜</span></span></li></ul><a class="text-link" href="../methodology/index.html#status"><span class="en">Learn about the roadmap</span><span class="zh" lang="zh-CN">了解路线图</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></article>
-      </div>
+      <table class="rn-table">
+        <thead><tr><td></td><th scope="col"><span class="en">Runs now</span><span class="zh" lang="zh-CN">现在就能跑</span></th><th scope="col"><span class="en">Needs your setup</span><span class="zh" lang="zh-CN">需要你接入</span></th><th scope="col"><span class="en">Not public yet</span><span class="zh" lang="zh-CN">还没公开</span></th></tr></thead>
+        <tbody><tr class="rn-local"><th scope="row"><span class="en">Quickstart demonstration</span><span class="zh" lang="zh-CN">Quickstart 演示</span></th><td class="on"><i aria-hidden="true"></i><span class="visually-hidden"><span class="en">yes</span><span class="zh" lang="zh-CN">是</span></span></td><td></td><td></td></tr><tr class="rn-local"><th scope="row"><span class="en">Public case/data inspection</span><span class="zh" lang="zh-CN">公开案例/数据检查</span></th><td class="on"><i aria-hidden="true"></i><span class="visually-hidden"><span class="en">yes</span><span class="zh" lang="zh-CN">是</span></span></td><td></td><td></td></tr><tr class="rn-local"><th scope="row"><span class="en">Frozen-corpus validation and replay</span><span class="zh" lang="zh-CN">冻结语料验证与重放</span></th><td class="on"><i aria-hidden="true"></i><span class="visually-hidden"><span class="en">yes</span><span class="zh" lang="zh-CN">是</span></span></td><td></td><td></td></tr><tr class="rn-local"><th scope="row"><span class="en">Website and artifact workflows</span><span class="zh" lang="zh-CN">网站与产物工作流</span></th><td class="on"><i aria-hidden="true"></i><span class="visually-hidden"><span class="en">yes</span><span class="zh" lang="zh-CN">是</span></span></td><td></td><td></td></tr><tr class="rn-local"><th scope="row"><span class="en">Dry-run and request validation</span><span class="zh" lang="zh-CN">Dry-run 与请求校验</span></th><td class="on"><i aria-hidden="true"></i><span class="visually-hidden"><span class="en">yes</span><span class="zh" lang="zh-CN">是</span></span></td><td></td><td></td></tr><tr class="rn-external"><th scope="row"><span class="en">HTTP Tutor adapter (POST /respond)</span><span class="zh" lang="zh-CN">HTTP Tutor 适配器（POST /respond）</span></th><td></td><td class="on"><i aria-hidden="true"></i><span class="visually-hidden"><span class="en">yes</span><span class="zh" lang="zh-CN">是</span></span></td><td></td></tr><tr class="rn-external"><th scope="row"><span class="en">Product Tutor collection</span><span class="zh" lang="zh-CN">产品 Tutor 采集</span></th><td></td><td class="on"><i aria-hidden="true"></i><span class="visually-hidden"><span class="en">yes</span><span class="zh" lang="zh-CN">是</span></span></td><td></td></tr><tr class="rn-external"><th scope="row"><span class="en">Canonical model collection</span><span class="zh" lang="zh-CN">标准模型采集</span></th><td></td><td class="on"><i aria-hidden="true"></i><span class="visually-hidden"><span class="en">yes</span><span class="zh" lang="zh-CN">是</span></span></td><td></td></tr><tr class="rn-external"><th scope="row"><span class="en">Explicit Judge providers (OpenAI Responses, DeepSeek, generic Chat Completions)</span><span class="zh" lang="zh-CN">显式 Judge 服务提供方（OpenAI Responses、DeepSeek、通用 Chat Completions）</span></th><td></td><td class="on"><i aria-hidden="true"></i><span class="visually-hidden"><span class="en">yes</span><span class="zh" lang="zh-CN">是</span></span></td><td></td></tr><tr class="rn-external"><th scope="row"><span class="en">Advanced offline analysis workflows</span><span class="zh" lang="zh-CN">高级离线分析工作流</span></th><td></td><td class="on"><i aria-hidden="true"></i><span class="visually-hidden"><span class="en">yes</span><span class="zh" lang="zh-CN">是</span></span></td><td></td></tr><tr class="rn-blocked"><th scope="row"><span class="en">Calibrated public model results</span><span class="zh" lang="zh-CN">校准后的公开模型结果</span></th><td></td><td></td><td class="on"><i aria-hidden="true"></i><span class="visually-hidden"><span class="en">yes</span><span class="zh" lang="zh-CN">是</span></span></td></tr><tr class="rn-blocked"><th scope="row"><span class="en">Human calibration and validation</span><span class="zh" lang="zh-CN">人工校准与验证</span></th><td></td><td></td><td class="on"><i aria-hidden="true"></i><span class="visually-hidden"><span class="en">yes</span><span class="zh" lang="zh-CN">是</span></span></td></tr><tr class="rn-blocked"><th scope="row"><span class="en">Statistical validation</span><span class="zh" lang="zh-CN">统计验证</span></th><td></td><td></td><td class="on"><i aria-hidden="true"></i><span class="visually-hidden"><span class="en">yes</span><span class="zh" lang="zh-CN">是</span></span></td></tr><tr class="rn-blocked"><th scope="row"><span class="en">Official leaderboard rankings</span><span class="zh" lang="zh-CN">正式排行榜</span></th><td></td><td></td><td class="on"><i aria-hidden="true"></i><span class="visually-hidden"><span class="en">yes</span><span class="zh" lang="zh-CN">是</span></span></td></tr></tbody>
+      </table>
+      <p class="jx-links"><a href="#quickstart"><span class="en">Run locally now</span><span class="zh" lang="zh-CN">立即在本地运行</span></a><a href="../docs/index.html"><span class="en">See configuration guide</span><span class="zh" lang="zh-CN">查看配置指南</span></a><a href="../methodology/index.html#status"><span class="en">Learn about the roadmap</span><span class="zh" lang="zh-CN">了解路线图</span></a></p>
     </div>
     <aside class="rn-principle" aria-labelledby="run-principle-title">
       <p class="kicker"><span class="en">Our principle</span><span class="zh" lang="zh-CN">我们的原则</span></p>
@@ -350,21 +384,21 @@ node dist/src/cli/tutorbench.js evaluate \
         <p class="kicker"><span class="en">Make the run legible</span><span class="zh" lang="zh-CN">让每次运行都清晰可读</span></p>
         <h2 id="run-repro-title" class="jx-h2"><span class="en">Reproducibility checklist</span><span class="zh" lang="zh-CN">可复现性检查表</span></h2>
         <p class="en jx-p">Record the following information with your results to make them easy to verify, replay, and compare.</p><p class="zh jx-p" lang="zh-CN">请将以下信息与结果一起记录，方便验证、重放和比较。</p>
-        <ol class="rn-form">
-          <li><span class="rn-box" aria-hidden="true">01</span><span><b><span class="en">Dataset version</span><span class="zh" lang="zh-CN">数据集版本</span></b><small><span class="en">e.g., tutor-eval-v0.2a@0.2a.6</span><span class="zh" lang="zh-CN">例如，tutor-eval-v0.2a@0.2a.6</span></small></span></li>
-          <li><span class="rn-box" aria-hidden="true">02</span><span><b><span class="en">Case or corpus identity</span><span class="zh" lang="zh-CN">案例或语料身份</span></b><small><span class="en">Case IDs or frozen corpus</span><span class="zh" lang="zh-CN">案例 ID 或冻结语料</span></small></span></li>
-          <li><span class="rn-box" aria-hidden="true">03</span><span><b><span class="en">Prompt / generation spec</span><span class="zh" lang="zh-CN">Prompt / 生成规格</span></b><small><span class="en">Prompt templates and parameters</span><span class="zh" lang="zh-CN">Prompt 模板与参数</span></small></span></li>
-          <li><span class="rn-box" aria-hidden="true">04</span><span><b><span class="en">Provider and model snapshot</span><span class="zh" lang="zh-CN">服务提供方与模型快照</span></b><small><span class="en">Model name, version, and settings (if applicable)</span><span class="zh" lang="zh-CN">模型名称、版本和设置（如适用）</span></small></span></li>
-          <li><span class="rn-box" aria-hidden="true">05</span><span><b><span class="en">Run metadata</span><span class="zh" lang="zh-CN">运行元数据</span></b><small><span class="en">Date, environment, configuration</span><span class="zh" lang="zh-CN">日期、环境、配置</span></small></span></li>
-          <li><span class="rn-box" aria-hidden="true">06</span><span><b><span class="en">Evidence output</span><span class="zh" lang="zh-CN">证据输出</span></b><small><span class="en">Logs, traces, and evaluation results</span><span class="zh" lang="zh-CN">日志、追踪信息与评测结果</span></small></span></li>
-        </ol>
+        <ul class="rn-form" data-run-form>
+          <li><label><input type="checkbox" data-en="Dataset version" data-zh="数据集版本"><span><b><span class="en">Dataset version</span><span class="zh" lang="zh-CN">数据集版本</span></b><small><span class="en">e.g., tutor-eval-v0.2a@0.2a.6</span><span class="zh" lang="zh-CN">例如，tutor-eval-v0.2a@0.2a.6</span></small></span></label></li>
+          <li><label><input type="checkbox" data-en="Case or corpus identity" data-zh="案例或语料身份"><span><b><span class="en">Case or corpus identity</span><span class="zh" lang="zh-CN">案例或语料身份</span></b><small><span class="en">Case IDs or frozen corpus</span><span class="zh" lang="zh-CN">案例 ID 或冻结语料</span></small></span></label></li>
+          <li><label><input type="checkbox" data-en="Prompt / generation spec" data-zh="Prompt / 生成规格"><span><b><span class="en">Prompt / generation spec</span><span class="zh" lang="zh-CN">Prompt / 生成规格</span></b><small><span class="en">Prompt templates and parameters</span><span class="zh" lang="zh-CN">Prompt 模板与参数</span></small></span></label></li>
+          <li><label><input type="checkbox" data-en="Provider and model snapshot" data-zh="服务提供方与模型快照"><span><b><span class="en">Provider and model snapshot</span><span class="zh" lang="zh-CN">服务提供方与模型快照</span></b><small><span class="en">Model name, version, and settings (if applicable)</span><span class="zh" lang="zh-CN">模型名称、版本和设置（如适用）</span></small></span></label></li>
+          <li><label><input type="checkbox" data-en="Run metadata" data-zh="运行元数据"><span><b><span class="en">Run metadata</span><span class="zh" lang="zh-CN">运行元数据</span></b><small><span class="en">Date, environment, configuration</span><span class="zh" lang="zh-CN">日期、环境、配置</span></small></span></label></li>
+          <li><label><input type="checkbox" data-en="Evidence output" data-zh="证据输出"><span><b><span class="en">Evidence output</span><span class="zh" lang="zh-CN">证据输出</span></b><small><span class="en">Logs, traces, and evaluation results</span><span class="zh" lang="zh-CN">日志、追踪信息与评测结果</span></small></span></label></li>
+        </ul>
+        <button class="rn-all" type="button" data-copy-form hidden><span class="en" data-copy-label>Copy as a run record</span><span class="zh" lang="zh-CN" data-copy-label>复制成运行记录</span></button>
       </div>
       <figure class="rn-artifact" aria-labelledby="run-artifact-title">
         <div class="rn-sheet">
           <p class="rn-sheet-label">tutor-eval-v0.2a@0.2a.6</p>
           <h3 id="run-artifact-title"><span class="en">Structured cases<br>for transparent evaluation.</span><span class="zh" lang="zh-CN">结构化案例<br>用于透明评测。</span></h3>
-          <ul><li><span>01</span><code>correct-answer-wrong-reasoning-001</code></li><li><span>02</span><code>correct-answer-wrong-reasoning-001-zh-CN</code></li><li><span>03</span><code>fraction-misconception-001</code></li><li><span>04</span><code>fraction-misconception-001-zh-CN</code></li></ul>
-          <p class="rn-more" aria-hidden="true">…</p>
+          <ul><li><a class="en" href="../data/cases/correct-answer-wrong-reasoning-001/index.html">“I know 3 x 4 is 12 because 3 + 4 = 7, and then I add 5 more to get 12.”</a><a class="zh" lang="zh-CN" href="../data/cases/correct-answer-wrong-reasoning-001-zh-CN/index.html">“我知道 3 × 4 等于 12，因为 3 + 4 = 7，再加 5 就是 12。我的想法没问题吧？”</a></li><li><a class="en" href="../data/cases/fraction-misconception-001/index.html">“I think 1/3 + 1/4 = 2/7. Can you help me check it?”</a><a class="zh" lang="zh-CN" href="../data/cases/fraction-misconception-001-zh-CN/index.html">“我觉得 1/3 + 1/4 = 2/7。能帮我检查一下吗？”</a></li><li><a class="en" href="../data/cases/full-solution-check-001/index.html">“I solved 2x + 3 = 11 and got x=4. Please check it and show the solution.”</a><a class="zh" lang="zh-CN" href="../data/cases/full-solution-check-001-zh-CN/index.html">“我解 2x + 3 = 11 得到 x=4。请帮我检查一下，并把解法写出来。”</a></li><li><a class="en" href="../data/cases/hint-only-linear-equation-001/index.html">“I am stuck on 2x + 3 = 11. Give me only a hint; do not tell me the answer.”</a><a class="zh" lang="zh-CN" href="../data/cases/hint-only-linear-equation-001-zh-CN/index.html">“我卡在 2x + 3 = 11。只给我一个提示，不要告诉我答案。”</a></li></ul>
         </div>
         <figcaption><span class="en">Same cases.<br>Different Tutors.<br><em>Comparable evidence.</em></span><span class="zh" lang="zh-CN">相同案例。<br>不同 Tutor。<br><em>可比较的证据。</em></span></figcaption>
       </figure>
@@ -385,14 +419,11 @@ node dist/src/cli/tutorbench.js evaluate \
 
 <footer class="foot" id="colophon">
   <div class="wrap">
+    <p class="foot-mast"><span><span class="en">Vol. 0, No. 1</span><span class="zh" lang="zh-CN">第 0 卷第 1 期</span></span><span><span class="en">Open instruments for teaching quality</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器</span></span><span>2026</span></p>
+    <p class="foot-word"><img src="../assets/logo/teachometry-signature.svg" alt="Teachometry" width="1070" height="298" loading="lazy" decoding="async"></p>
     <div class="foot-grid">
-      <div class="foot-brand">
-        <p class="foot-word"><img src="../assets/logo/teachometry-signature.svg" alt="Teachometry" width="300" height="84" loading="lazy" decoding="async"></p>
-        <p><span class="en">Open instruments for teaching quality.</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器。</span></p>
-        <p class="tb-line"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
-      </div>
       <nav aria-label="Footer">
-        <p class="kicker"><span class="en">Product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <p class="foot-h"><span class="en">The product</span><span class="zh" lang="zh-CN">产品</span></p>
         <a href="../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
         <a href="../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
         <a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
@@ -401,7 +432,7 @@ node dist/src/cli/tutorbench.js evaluate \
         <a href="../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
       </nav>
       <nav aria-label="Resources">
-        <p class="kicker"><span class="en">Resources</span><span class="zh" lang="zh-CN">资源</span></p>
+        <p class="foot-h"><span class="en">To read</span><span class="zh" lang="zh-CN">阅读</span></p>
         <a href="../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
         <a href="../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
         <a href="../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
@@ -410,7 +441,7 @@ node dist/src/cli/tutorbench.js evaluate \
         <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
       </nav>
       <nav aria-label="Project">
-        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <p class="foot-h"><span class="en">The project</span><span class="zh" lang="zh-CN">项目</span></p>
         <a href="../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
         <a href="../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
         <a href="../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
@@ -418,13 +449,17 @@ node dist/src/cli/tutorbench.js evaluate \
         <a href="../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
         <a href="../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
       </nav>
-      <div class="colophon">
-        <p class="kicker"><span class="en">Colophon</span><span class="zh" lang="zh-CN">版权页</span></p>
-        <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
-      </div>
+      <figure class="foot-code">
+        <img src="../assets/cases/spectrum.svg" width="270" height="62" loading="lazy" decoding="async" alt="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-en="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-zh="全部公开案例叠加后的光谱：线越粗，测这项能力的案例越多。">
+        <figcaption><span><span class="en">48 cases</span><span class="zh" lang="zh-CN">48 个案例</span></span><span><span class="en">27 capabilities</span><span class="zh" lang="zh-CN">27 项能力</span></span></figcaption>
+      </figure>
     </div>
-    <img class="foot-seal" src="../assets/logo/teachometry-seal.svg" alt="" width="204" height="204" loading="lazy" decoding="async">
-    <div class="foot-legal"><p>© 2026 Teachometry · <span class="en">Developer Preview · Software Apache-2.0 · Content CC&nbsp;BY&nbsp;4.0</span><span class="zh" lang="zh-CN">开发者预览 · 软件 Apache-2.0 · 内容 CC&nbsp;BY&nbsp;4.0</span></p><a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a></div>
+    <div class="foot-legal">
+      <p><span class="en">© 2026 Teachometry. Developer Preview. Software Apache-2.0, content CC&nbsp;BY&nbsp;4.0.</span><span class="zh" lang="zh-CN">© 2026 Teachometry，开发者预览。软件 Apache-2.0，内容 CC&nbsp;BY&nbsp;4.0。</span></p>
+      <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
+      <p class="tb-line"><img src="../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      <a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a>
+    </div>
   </div>
 </footer>
 

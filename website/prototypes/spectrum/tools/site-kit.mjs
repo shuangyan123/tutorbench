@@ -45,7 +45,10 @@ function rel(html, prefix) {
 // homepage anchors that now have a page of their own
 const PAGES = { essays: ["blog/index.html", "journal"], dispersion: ["methodology/index.html", "method"], plates: ["data/cases/index.html", "cases"], results: ["leaderboard/index.html", "results"], reproduce: ["run/index.html", "run"] };
 
-export function frame({ prefix, title, titleZh, description, body, current, css = [], scripts = [] }) {
+// the section whose light a page is in (assets/light/, spectrum.css); the others are in the house light
+const LIGHT = { method: "method", charter: "method", cases: "cases", results: "results", journal: "essays", micro: "micro", archive: "archive", observatory: "observatory" };
+
+export function frame({ prefix, title, titleZh, description, body, current, css = [], scripts = [], skips = "" }) {
   let head = INDEX.slice(0, INDEX.indexOf("</head>"));
   // home.css holds the homepage's own sections; inner pages never load it
   head = head.replace('\n<link rel="stylesheet" href="home.css">', "").replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
@@ -63,8 +66,8 @@ export function frame({ prefix, title, titleZh, description, body, current, css 
   // the bar's "In this issue" is the issue's (the home page's) table on every page, never this page's contents
   bar = bar.replace(`<a class="run-btn" href="${prefix}index.html#reproduce">`, `<a class="run-btn" href="${prefix}run/index.html"${current === "run" ? ' aria-current="page"' : ""}>`);
   return `${head}</head>
-<body>
-<a class="skip" href="#main">${bi("Skip to content", "跳到正文")}</a>
+<body${LIGHT[current] ? ` data-light="${LIGHT[current]}"` : ""}>
+<a class="skip" href="#main">${bi("Skip to content", "跳到正文")}</a>${skips}
 
 ${bar}
 

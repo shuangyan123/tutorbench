@@ -19,22 +19,8 @@ const { siteText } = await fromRepo("dist/src/site/i18n.js");
 const { SITE_CONTACT_EMAIL, SITE_X_URL, SITE_GITHUB_URL } = await fromRepo("dist/src/site/html.js");
 const { siteFaq } = await fromRepo("dist/src/site/faq.js");
 
-// Chinese questions break only between words; balanced lines would otherwise split 结果 across two
-const zhSeg = new Intl.Segmenter("zh-CN", { granularity: "word" });
-// words the segmenter splits but a reader does not
-const ZH_KEEP = ["评测", "案例集"];
 // licence names stay on one line ("Apache-" / "2.0" reads as two things)
 const unbroken = (text) => esc(text).replace(/Apache-2\.0|CC BY 4\.0/gu, (name) => `<span class="ab-nobr">${name}</span>`);
-function zhHeading(text) {
-  const cuts = []; let at = 0;
-  for (const { segment } of zhSeg.segment(text)) { at += segment.length; cuts.push(at); }
-  const inside = (c) => ZH_KEEP.some((w) => { for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + 1)) if (c > i && c < i + w.length) return true; return false; });
-  // spaces already allow a break, and a line never starts with closing punctuation
-  const noCut = (c) => c >= text.length || /\s/u.test(text[c - 1] ?? "") || /[\s？。，、：！]/u.test(text[c] ?? "") || inside(c);
-  let out = ""; let from = 0;
-  for (const c of cuts) if (!noCut(c)) { out += `${esc(text.slice(from, c))}<wbr>`; from = c; }
-  return out + esc(text.slice(from));
-}
 const benchmark = JSON.parse(readFileSync(join(REPO, "website/dist/public-data/benchmark.json"), "utf8"));
 const models = JSON.parse(readFileSync(join(REPO, "website/dist/public-data/models.json"), "utf8"));
 const PKG = JSON.parse(readFileSync(join(REPO, "package.json"), "utf8")).version;
@@ -179,20 +165,15 @@ function aboutPage() {
   const faqZh = siteFaq(benchmark, "zh-CN");
   const faqPairs = siteFaq(benchmark, "en").map((entry, i) => [entry, faqZh[i]]);
   const body = `<main id="main" class="ab">
-  <header class="essay-head ab-head">
-    <div class="wrap">
-      <p class="essay-meta kicker"><span class="issue">${biE("About Teachometry")}</span><span class="rule" aria-hidden="true"></span><span>${bi("Open measurement infrastructure for AI tutoring", "面向 AI 教学的开放测量基础设施")}</span></p>
-      <div class="ab-head-grid">
-        <h1 class="essay-title" id="about-title">${bi(`A model can know the answer <em>without being a good tutor.</em>`, `模型可以<wbr>知道答案<wbr><em>${esc(Z("without being"))}<wbr>${esc(Z("a good tutor.")).replace(" ", "&nbsp;")}</em>`)}</h1>
-        <div>
-          ${biPE("p", "ab-lede", "Teachometry is open measurement infrastructure for AI tutoring. We evaluate observable tutoring behavior in structured cases—not just whether the answer is right.")}
-          <p class="cx-actions"><a class="cta cta-ink" href="../methodology/index.html">${biE("Read our approach")} ${ARROW}</a><a class="cta cta-line" href="../data/index.html">${biE("Explore the benchmark")}</a></p>
-        </div>
-      </div>
-      <figure class="ab-plate">
-        <img fetchpriority="high" src="../assets/about/press.webp" srcset="../assets/about/press-900.webp 900w, ../assets/about/press.webp 1600w, ../assets/about/press-2x.webp 3200w" sizes="(max-width: 1360px) 92vw, 1240px" alt="${esc(ABOUT_COVER[0])}" width="1600" height="960" data-alt-en="${esc(ABOUT_COVER[0])}" data-alt-zh="${esc(ABOUT_COVER[1])}">
-        <figcaption class="kicker"><span><b>${bi("Cover", "封面")}</b> · ${bi(`Five inks on one roller, blending across the line as the five dimensions do across one reply.`, `五种墨在同一根墨辊上，沿着一行字彼此相融，正如五个维度在同一条回复里交织。`)}</span></figcaption>
-      </figure>
+  <header class="ab-head">
+    <h1 class="essay-title" id="about-title">${bi(`A model can know <br>the answer <em>without being <br>a good tutor.</em>`, `模型可以<wbr>知道答案<wbr><em>${esc(Z("without being"))}<wbr>${esc(Z("a good tutor.")).replace(" ", "&nbsp;")}</em>`)}</h1>
+    <figure class="ab-plate">
+      <img fetchpriority="high" src="../assets/about/press.webp" srcset="../assets/about/press-900.webp 900w, ../assets/about/press.webp 1600w, ../assets/about/press-2x.webp 3200w" sizes="(max-width: 860px) 150vw, 100vw" alt="${esc(ABOUT_COVER[0])}" width="1600" height="960" data-alt-en="${esc(ABOUT_COVER[0])}" data-alt-zh="${esc(ABOUT_COVER[1])}">
+      <figcaption>${bi("Five inks on one roller, blending across the line as the five dimensions do across one reply.", "五种墨在同一根墨辊上，沿着一行字彼此相融，正如五个维度在同一条回复里交织。")}</figcaption>
+    </figure>
+    <div class="ab-say">
+      ${biPE("p", "", "Teachometry is open measurement infrastructure for AI tutoring. We evaluate observable tutoring behavior in structured cases—not just whether the answer is right.")}
+      <p><a href="../methodology/index.html">${biE("Read our approach")}</a><a href="../data/index.html">${biE("Explore the benchmark")}</a></p>
     </div>
   </header>
 
@@ -220,12 +201,12 @@ function aboutPage() {
     </div>
     <div>
       <h2 class="jx-h2" id="about-boundary-title">${bi("We measure tutors.<br>We don’t build the tutor.", `${esc(Z("We measure tutors."))}<br>${esc(Z("We don’t build the tutor."))}`)}</h2>
-      <p class="jx-p">${bi(`Teachometry's TutorBench engine evaluates a <code>TutorUnderTest</code> through a provider-neutral adapter boundary. Provider-specific behavior enters at the edge; the engine’s cases, contracts, evaluators, and reports remain independent.`, `${esc(Z("Teachometry's TutorBench engine evaluates a"))} <code>TutorUnderTest</code> ${esc(Z("through a provider-neutral adapter boundary. Provider-specific behavior enters at the edge; the engine’s cases, contracts, evaluators, and reports remain independent."))}`)}</p>
+      ${biP("p", "jx-p", "TutorBench tests a tutor from the outside: it sends a case and reads the reply, whoever made the tutor. What is particular to one provider stays at the edge (in the code, a <code>TutorUnderTest</code>). The cases, contracts, evaluators and reports are the same for everyone.", "TutorBench 从外面测试一位 Tutor：把案例发过去，再读它的回复，不管它是谁做的。跟某一家服务商有关的部分只留在接口处（代码里叫 <code>TutorUnderTest</code>），案例、契约、评估器和报告对所有人都一样。")}
       <figure class="ab-flow">
         <div class="ab-flow-row">
           ${boundaryList(["Chat application", "Prompt playground"])}
           <div class="ab-core">
-            <div class="ab-node"><strong><code>TutorUnderTest</code></strong><small>${biE("provider adapter boundary")}</small></div>
+            <div class="ab-node"><strong>${bi("The tutor being tested", "被测的 Tutor")}</strong><small>${bi("reached through one adapter", "通过同一个接口接入")}</small></div>
             ${ARROW}
             <div class="ab-node"><strong>Teachometry ${biE("evaluation")}</strong><small>${biE("cases · rubrics · reports")}</small></div>
           </div>
@@ -281,7 +262,7 @@ function aboutPage() {
       <p class="ab-side-note">${bi("Plain answers<br><em>to fair questions.</em>", "直接回答<br><em>常被问到的问题。</em>")}</p>
     </div>
     <div class="ab-faq">
-      ${faqPairs.map(([en, zh]) => `<article><h3>${bi(esc(en.question), zhHeading(zh.question))}</h3>${biP("p", "", unbroken(en.answer), unbroken(zh.answer))}</article>`).join("\n      ")}
+      ${faqPairs.map(([en, zh]) => `<article><h3>${bi(esc(en.question), unbroken(zh.question))}</h3>${biP("p", "", unbroken(en.answer), unbroken(zh.answer))}</article>`).join("\n      ")}
     </div>
   </section>
 
@@ -360,25 +341,9 @@ function communityPage() {
       <h2 class="jx-h2" id="community-tasks-title">${T("communityWhatTitle")}</h2>
       ${TP("p", "jx-p", "communityWhatCopy")}
       <div class="cm-tasks">
-        ${tasks.map(([t, c], i) => `<article><span class="n">0${i + 1}</span><h3>${T(t)}</h3>${TP("p", "", c)}<span class="cm-tag">${T("communityFutureTaskLabel")}</span></article>`).join("\n        ")}
+        ${tasks.map(([t, c], i) => `<article><span class="n">0${i + 1}</span><h3>${T(t)}</h3>${TP("p", "", c)}</article>`).join("\n        ")}
       </div>
-    </div>
-  </section>
-
-  <section class="wrap ab-row" aria-labelledby="community-application-title">
-    <div>
-      <p class="kicker">${T("communityApplicationEyebrow")}</p>
-    </div>
-    <div class="ab-head-grid cm-app">
-      <div>
-        <h2 class="jx-h2" id="community-application-title">${T("communityApplicationTitle")}</h2>
-        ${TP("p", "jx-p", "communityApplicationCopy")}
-      </div>
-      <div class="cm-contract">
-        <div class="cm-contract-top"><span class="kicker">${T("communityApplicationContractLabel")}</span><code>community-review-application</code></div>
-        <ul>${contract.map((k) => `<li>${T(k)}</li>`).join("")}</ul>
-        ${TP("p", "cm-closed", "communityApplicationClosedNotice")}
-      </div>
+      ${biP("p", "jx-out", 'You can do a short version of it now: read one reply, judge it, see the evidence. Nothing is saved. <a href="../micro-review/index.html">Open Micro-Review</a>', '现在就能试一个缩小版：读一段回复，作出判断，再看证据。什么都不保存。<a href="../micro-review/index.html">打开微评审</a>')}
     </div>
   </section>
 
@@ -392,6 +357,23 @@ function communityPage() {
       <ol class="cm-steps">
         ${steps.map(([t, n], i) => `<li><span class="n">${i + 1}</span><h3>${T(t)}</h3>${TP("p", "", n)}</li>`).join("\n        ")}
       </ol>
+    </div>
+  </section>
+
+  <section class="wrap ab-row" aria-labelledby="community-application-title">
+    <div>
+      <p class="kicker">${T("communityApplicationEyebrow")}</p>
+    </div>
+    <div class="cm-app">
+      <div>
+        <h2 class="jx-h2" id="community-application-title">${T("communityApplicationTitle")}</h2>
+        ${TP("p", "jx-p", "communityApplicationCopy")}
+      </div>
+      <div class="cm-contract">
+        <div class="cm-contract-top"><span class="kicker">${T("communityApplicationContractLabel")}</span><code>community-review-application</code></div>
+        <ul>${contract.map((k) => `<li>${T(k)}</li>`).join("")}</ul>
+        ${TP("p", "cm-closed", "communityApplicationClosedNotice")}
+      </div>
     </div>
   </section>
 
@@ -473,51 +455,35 @@ const copyButton = (target) => `<button class="ct-copy" type="button" data-copy-
 const GITHUB_PRIVACY = "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement";
 
 function contactPage() {
-  const CH = [
-    ["Email", "Project & collaboration", "For collaboration, research discussion, partnership questions, or longer-form project feedback.",
-      `<span class="v" id="contact-email">${esc(SITE_CONTACT_EMAIL)}</span>${copyButton("contact-email")}`,
-      `<p class="ct-work">${biE("Planning a project with us?")} <a class="text-link" href="../work-with-us/index.html">${biE("See how we work together")} ${ARROW}</a></p>`],
-    ["X", "Updates & short messages", "Follow project updates or send a short public message on X.",
-      `<a class="v" href="${esc(SITE_X_URL)}" rel="noreferrer">@1Shuangyan36877</a>`],
-    ["GitHub", "Issues & implementation", "Use GitHub issues for reproducible bugs, implementation questions, or repository-specific proposals.",
-      `<a class="v" href="${GITHUB}/issues" rel="noreferrer">${bi("Project support", Zor("Project support", "项目支持"))}</a>`],
-  ];
+  // the address is the title: a button as wide as the page that copies it, with the mail link under it
+  // for a reader who has a mail app, and the address in data-copy-text for one who has no clipboard
+  const [name, host] = SITE_CONTACT_EMAIL.split("@");
   const body = `<main id="main" class="ct">
-  <header class="essay-head">
-    <div class="wrap">
-      <p class="essay-meta kicker"><span class="issue">${biE("Contact")}</span><span class="rule" aria-hidden="true"></span><span>${run(["Open project.", "Clear channels."])}</span></p>
-      <div class="ab-head-grid ct-head-grid">
-        <div>
-          <h1 class="essay-title" id="contact-title">${bi(`Questions, collaboration, <em>or project feedback.</em>`, `${esc(Z("Questions, collaboration,"))}<em>${esc(Z("or project feedback."))}</em>`)}</h1>
-          ${biP("p", "ab-lede", "Teachometry is an open project around measurable AI tutoring behavior. Use these public channels for project questions, research discussion, collaboration, or feedback.", "Teachometry 是一个围绕可测量 AI 教学行为开展的开放项目。你可以通过这些公开渠道交流项目问题、研究讨论、合作事项或反馈。")}
-        </div>
-        <section class="ct-channels" aria-labelledby="contact-channels-title">
-          <h2 class="kicker" id="contact-channels-title">${biE("Public channels")}</h2>
-          ${CH.map(([k, h, p, v, more = ""]) => `<article class="ct-ch"><p class="kicker">${k === "X" || k === "GitHub" ? k : biE(k)}</p><div class="ct-addr">${v}</div><div class="ct-what"><h3>${biE(h)}</h3>${biPE("p", "", p)}${more}</div></article>`).join("\n          ")}
-        </section>
-      </div>
+  <header class="wrap ct-head">
+    ${biP("p", "ct-ask", "Questions, collaboration, or project feedback.", "想提问、合作，或者说说你的看法，都写到这里。")}
+    <h1 class="ct-mail" id="contact-title"><button type="button" id="contact-email" data-copy-text="${esc(SITE_CONTACT_EMAIL)}" aria-controls="contact-email" aria-describedby="contact-copy" data-says="contact-copy" data-state="idle" data-idle-en="Click the address to copy it." data-idle-zh="点一下地址就能复制。" data-done-en="Copied." data-done-zh="已复制。" data-select-en="Selected. Press Ctrl+C." data-select-zh="已选中，请按 Ctrl+C。"><span>${esc(name)}</span><em>@</em><wbr><span>${esc(host)}</span></button></h1>
+    <div class="ct-under">
+      <p><span id="contact-copy">${bi("Click the address to copy it.", "点一下地址就能复制。")}</span> <a href="mailto:${esc(SITE_CONTACT_EMAIL)}">${bi("Open it in your mail app", "用邮件应用打开")}</a></p>
+      ${biP("p", "", "Not monitored as a crisis, safeguarding, or emergency service.", "这里不受理危机、人身安全或紧急求助。")}
     </div>
   </header>
 
-  <section class="wrap ct-bound ct-privacy" id="privacy" aria-labelledby="contact-privacy-title">
-    <div>
-      <p class="kicker">${bi("Privacy", "隐私")}</p>
-      <h2 class="jx-h2" id="contact-privacy-title">${bi("No cookies,<br><em>no tracking.</em>", "不设 cookie，<br><em>也不追踪你。</em>")}</h2>
-    </div>
-    <div class="ct-privacy-text">
+  <div class="wrap ct-ways">
+    <section aria-labelledby="contact-work-title">
+      <h2 id="contact-work-title">${bi("Planning a project?", "打算做一个项目？")}</h2>
+      ${biP("p", "", 'Tell us what it does, who learns with it, and what you want answered. <a href="../work-with-us/index.html">How we work together</a>', '告诉我们它做什么、谁在用它学习、你想弄清楚什么。<a href="../work-with-us/index.html">我们怎么合作</a>')}
+    </section>
+    <section aria-labelledby="contact-broken-title">
+      <h2 id="contact-broken-title">${bi("Something broken?", "哪里出了问题？")}</h2>
+      ${biP("p", "", `Open an issue on <a href="${GITHUB}/issues" rel="noreferrer">GitHub</a>, for a bug you can reproduce or a question about the code. Short messages also reach us on <a href="${esc(SITE_X_URL)}" rel="noreferrer">X</a>.`, `能复现的错误和代码问题，请到 <a href="${GITHUB}/issues" rel="noreferrer">GitHub</a> 提一个 issue。简短的消息也可以发到 <a href="${esc(SITE_X_URL)}" rel="noreferrer">X</a>。`)}
+    </section>
+    <section id="privacy" aria-labelledby="contact-privacy-title">
+      <h2 id="contact-privacy-title">${bi("No cookies, no tracking.", "不设 cookie，也不追踪你。")}</h2>
       ${biP("p", "", `No analytics, ads or third-party scripts. Settings such as your language stay on your own device. The site is hosted on GitHub Pages, which logs IP addresses for security (<a href="${GITHUB_PRIVACY}" rel="noreferrer">GitHub’s privacy statement</a>).`, `没有统计、广告和第三方脚本。语言等设置只存在你自己的设备上。网站托管在 GitHub Pages，GitHub 会出于安全记录 IP 地址（<a href="${GITHUB_PRIVACY}" rel="noreferrer">隐私声明</a>）。`)}
-    </div>
-  </section>
-
-  <section class="wrap ct-bound" aria-labelledby="contact-boundary-title">
-    <div>
-      <p class="kicker">${biE("Project boundary")}</p>
-      <h2 class="jx-h2" id="contact-boundary-title">${bi("Public project contact,<br><em>not emergency support.</em>", `${esc(Z("Public project contact,"))}<br><em>${esc(Z("not emergency support."))}</em>`)}</h2>
-    </div>
-    ${biPE("p", "", "These channels are for TutorBench and Teachometry project communication. They are not monitored as a crisis, safeguarding, or emergency service.")}
-  </section>
+    </section>
+  </div>
 </main>`;
-  return frame({ prefix: "../", title: "Contact — Teachometry", titleZh: Z("Contact — Teachometry"), description: "Contact Teachometry about TutorBench, collaboration, research, or project questions.", body, current: "contact", css: ["journal.css", "about.css"], scripts: ["about.js"] });
+  return frame({ prefix: "../", title: "Contact — Teachometry", titleZh: Z("Contact — Teachometry"), description: "Contact Teachometry about TutorBench, research or working together: email for longer notes, GitHub issues for reproducible bugs, X for short questions.", body, current: "contact", css: ["journal.css", "about.css"], scripts: ["about.js"] });
 }
 
 /* ------------------------------------------------------------------ Work with us */
@@ -533,19 +499,21 @@ const mailButton = (cls, label) => [["en", W.hero.mailSubject, label], ["zh", Z(
 function workPage() {
   const two = (n) => String(n).padStart(2, "0");
   const body = `<main id="main" class="wk">
-  <header class="essay-head wk-head">
-    <div class="wrap essay-grid wk-grid">
-      <div>
-        <p class="essay-meta kicker"><span class="issue">${WE(W.nav)}</span><span class="rule" aria-hidden="true"></span><span>${WE(W.hero.line)}</span></p>
-        <h1 class="essay-title" id="work-title">${bi(`${esc(W.hero.titleLead)} <em>${esc(W.hero.titleAccent)}</em>`, `${esc(Z(W.hero.titleLead))}${/[A-Za-z]$/.test(Z(W.hero.titleLead)) ? " " : ""}<em>${esc(Z(W.hero.titleAccent))}</em>`)}</h1>
-        ${WP("p", "ab-lede", W.hero.lede)}
-        <p class="cx-actions">${mailButton("cta cta-ink", W.hero.primary)}<a class="cta cta-line" href="#how">${WE(W.hero.secondary)}</a></p>
-        <div class="wk-mail"><p class="kicker">${WE(W.hero.mailLabel)}</p><div class="ct-addr"><span class="v" id="work-email-top">${esc(SITE_CONTACT_EMAIL)}</span>${copyButton("work-email-top")}</div></div>
-      </div>
-      <figure class="cover-plate wk-plate">
-        <img src="../assets/work/measure.webp" alt="${esc(W.cover.alt)}" width="900" height="1100" data-alt-en="${esc(W.cover.alt)}" data-alt-zh="${esc(Z(W.cover.alt))}">
-        <figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${WE(W.cover.caption)}</figcaption>
+  <header class="wk-head">
+    <div class="wk-stage">
+      <figure class="wk-plate">
+        <img src="../assets/work/measure.webp" alt="${esc(W.cover.alt)}" width="900" height="1100" fetchpriority="high" data-alt-en="${esc(W.cover.alt)}" data-alt-zh="${esc(Z(W.cover.alt))}">
       </figure>
+      <div class="wrap">
+        <h1 class="wk-title" id="work-title">${bi(`${esc(W.hero.titleLead).replace(" your ", ' <span class="nw">your ').replace(/$/u, "</span>")} <em>${esc(W.hero.titleAccent)}</em>`, `${esc(Z(W.hero.titleLead))}${/[A-Za-z]$/.test(Z(W.hero.titleLead)) ? " " : ""}<em>${esc(Z(W.hero.titleAccent))}</em>`)}</h1>
+        <p class="wk-fee"><a href="#independence">${WE(W.independence.titleLead)}${bi(" ", "")}${WE(W.independence.titleAccent)}</a></p>
+        <p class="cx-actions">${mailButton("cta cta-ink", W.hero.primary)}</p>
+        <p class="wk-cap">${WE(W.cover.caption)}</p>
+      </div>
+    </div>
+    <div class="wrap wk-intro">
+      ${WP("p", "wk-lede", W.hero.lede)}
+      <div class="wk-mail"><p class="kicker">${WE(W.hero.mailLabel)}</p><div class="ct-addr"><span class="v" id="work-email-top">${esc(SITE_CONTACT_EMAIL)}</span>${copyButton("work-email-top")}</div></div>
     </div>
   </header>
 
@@ -589,7 +557,7 @@ function workPage() {
       ${WP("p", "jx-p", W.how.intro)}
     </div>
     <ol class="wk-steps">
-      ${W.how.steps.map(([name, p], i) => `<li><span class="n">${two(i + 1)}</span><h3><span class="en">${esc(name)}</span><span class="zh" lang="zh-CN">${esc(Z(name))}<small lang="en" aria-hidden="true">${esc(name)}</small></span></h3>${WP("p", "", p)}</li>`).join("\n      ")}
+      ${W.how.steps.map(([name, p], i) => `<li><span class="n">${two(i + 1)}</span><h3><span class="en">${esc(name)}</span><span class="zh" lang="zh-CN">${esc(Z(name))}</span></h3>${WP("p", "", p)}</li>`).join("\n      ")}
     </ol>
     <div class="wk-terms">
       <div>

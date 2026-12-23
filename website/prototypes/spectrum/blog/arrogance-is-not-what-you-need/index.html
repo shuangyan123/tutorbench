@@ -16,6 +16,7 @@
 <noscript><link rel="stylesheet" href="../../fonts.css"></noscript>
 <link rel="stylesheet" href="../../spectrum.css">
 <link rel="stylesheet" href="../../journal.css">
+<noscript><link rel="stylesheet" href="../../noscript.css"></noscript>
 <script>
   // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
   // the site's fonts are fetched right after that first paint, so a slow connection never waits for
@@ -127,8 +128,34 @@
     if (location.hash === "#beads") root.classList.add("beads");
   })();
 </script>
+<script>
+  // Turning to an essay (spectrum.css, "turning a page"): the cover on the essay's page grows out of the
+  // small picture that led to it, and goes back into it on the way back.
+  (function () {
+    if (!("onpagereveal" in window) || !window.navigation) return;
+    function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
+    function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
+    function picture(url) {
+      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover]");
+      for (var i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return all[i];
+      return /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+    }
+    function turn(event, url) {
+      var t = event.viewTransition;
+      if (!t) return;
+      if (document.documentElement.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      var cover = url && picture(url), bar = document.querySelector(".bar");
+      if (!cover || !bar) return;
+      cover.style.viewTransitionName = "cover"; bar.style.viewTransitionName = "bar";
+      var done = function () { cover.style.viewTransitionName = bar.style.viewTransitionName = ""; };
+      t.finished.then(done, done);
+    }
+    addEventListener("pageswap", function (e) { turn(e, e.activation && e.activation.entry && e.activation.entry.url); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url); });
+  })();
+</script>
 </head>
-<body>
+<body data-light="essays">
 <a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
 
 <header class="bar" data-bar>
@@ -146,50 +173,52 @@
     <button class="search-btn" type="button" data-search-open aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6"/><path d="m10.2 10.2 3.9 3.9"/></svg><span class="sr-only"><span class="en">Search</span><span class="zh" lang="zh-CN">搜索</span></span></button>
     <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
     <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN: switch to Chinese" data-aria-label-en="中 / EN: switch to Chinese" data-aria-label-zh="中 / EN：切换到英文">
-      <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+      <span class="lang-opt" data-opt="zh"><svg viewBox="0 0 1000 1000" aria-hidden="true"><path d="M93 212H907V697H809V305H187V702H93ZM142 549H865V642H142ZM448 36H547V963H448Z"/></svg></span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
     </button>
     <a class="run-btn" href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
   </div>
   <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
     <div class="wrap menu-grid">
       <div class="menu-col">
-        <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
-        <a href="../../index.html#contents"><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></a>
-        <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
-        <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
-        <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
-        <a href="../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
-        <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <p class="menu-h"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../../index.html#contents" data-pic="contents"><b><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></b></a>
+        <a href="../../methodology/index.html" data-pic="methodology"><b><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></b> <small><span class="en">how a reply is read</span><span class="zh" lang="zh-CN">怎样读一段回复</span></small></a>
+        <a href="../../data/cases/index.html" data-pic="cases"><b><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></b> <small><span class="en">24 situations</span><span class="zh" lang="zh-CN">24 个情境</span></small></a>
+        <a href="../../leaderboard/index.html" data-pic="results"><b><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></b> <small><span class="en">scores and their evidence</span><span class="zh" lang="zh-CN">分数和证据</span></small></a>
+        <a href="../../archive/index.html" data-pic="archive"><b><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></b> <small><span class="en">the research record</span><span class="zh" lang="zh-CN">研究的原始记录</span></small></a>
+        <a href="../../blog/index.html" data-pic="essays"><b><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></b> <small><span class="en">open hypotheses</span><span class="zh" lang="zh-CN">还在检验的假设</span></small></a>
       </div>
       <div class="menu-col">
-        <p class="kicker"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
-        <a href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
-        <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
-        <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
-        <a href="../../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+        <p class="menu-h"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../../run/index.html" data-pic="run"><b><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></b> <small><span class="en">five ways</span><span class="zh" lang="zh-CN">五种方式</span></small></a>
+        <a href="../../observatory/index.html" data-pic="observatory"><b><span class="en">Observatory</span><span class="zh" lang="zh-CN">观测台</span></b> <small><span class="en">read a run</span><span class="zh" lang="zh-CN">逐步看一次运行</span></small></a>
+        <a href="../../docs/index.html" data-pic="docs"><b><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></b></a>
+        <a href="../../micro-review/index.html" data-pic="micro-review"><b><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></b> <small><span class="en">60 seconds</span><span class="zh" lang="zh-CN">60 秒</span></small></a>
+        <a href="../../data/index.html" data-pic="benchmark"><b><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></b> <small><span class="en">the dataset</span><span class="zh" lang="zh-CN">数据集</span></small></a>
       </div>
       <div class="menu-col">
-        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
-        <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
-        <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
-        <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
-        <a href="../../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
-        <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
-        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><span>GitHub</span></a>
+        <p class="menu-h"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html" data-pic="about"><b><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></b></a>
+        <a href="../../charter/index.html" data-pic="charter"><b><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></b> <small><span class="en">eight articles</span><span class="zh" lang="zh-CN">八条</span></small></a>
+        <a href="../../community/index.html" data-pic="community"><b><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></b></a>
+        <a href="../../work-with-us/index.html" data-pic="work"><b><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></b></a>
+        <a href="../../contact/index.html" data-pic="contact"><b><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></b></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><b><span>GitHub</span></b></a>
       </div>
+      <figure class="menu-pic" data-menu-pic aria-hidden="true"></figure>
     </div>
   </nav>
 </header>
 
-<main id="main">
+<main id="main" class="es">
   <header class="essay-head">
-    <div class="wrap essay-grid">
+    <div class="essay-grid">
       <div>
-        <p class="essay-meta kicker"><a class="issue" href="../index.html"><span class="en">Essay 8 of 13</span><span class="zh" lang="zh-CN">第 8 篇札记，共 13 篇</span></a><span class="rule" aria-hidden="true"></span><span><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span></span><time datetime="2026-11-06"><span class="en">November 6, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 6 日</span></time></p>
-        <h1 class="essay-title is-essay"><span class="en">Arrogance Is Not What You Need</span><span class="zh" lang="zh-CN">傲慢<wbr>是<wbr>你<wbr>所<wbr>不需要<wbr>的</span></h1>
+        <p class="cf-top"><span><a href="../index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a><span class="en">, 8 of 13</span><span class="zh" lang="zh-CN">，第 8 篇，共 13 篇</span></span><time datetime="2026-11-06"><span class="en">November 6, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 6 日</span></time></p>
+        <h1 class="essay-title is-essay" style="--en:6.6;--zh:6"><span class="en">Arrogance Is Not What You Need</span><span class="zh" lang="zh-CN">傲慢是你所不需要的</span></h1>
         <p class="en essay-dek">When a student cannot learn something, what is it that should change?</p><p class="zh essay-dek" lang="zh-CN">当一个学生学不会，该被改变的是什么？</p>
         <div class="essay-by">
-          <p class="essay-byline kicker"><span>Teachometry</span><span><span class="en">8 sections · <span class="nw">about 17 min</span></span><span class="zh" lang="zh-CN">8 节 · <span class="nw">约 16 分钟</span></span></span></p>
+          <p class="essay-byline kicker"><span><a href="../../about/index.html">Teachometry</a></span><span><span class="en">8 sections · <span class="nw">about 17 min</span></span><span class="zh" lang="zh-CN">8 节 · <span class="nw">约 16 分钟</span></span></span></p>
           <div class="essay-share" data-share hidden>
             <button type="button" class="share-btn kicker" data-share-toggle aria-expanded="false" aria-controls="share-list"><svg class="share-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.9 2.9 0 0 0 4.1 0l2.2-2.2a2.9 2.9 0 0 0-4.1-4.1l-.9.9"/><path d="M9.4 6.6a2.9 2.9 0 0 0-4.1 0L3.1 8.8a2.9 2.9 0 0 0 4.1 4.1l.9-.9"/></svg><span class="share-idle"><span class="en">Share</span><span class="zh" lang="zh-CN">分享</span></span><span class="share-done"><span class="en">Link copied</span><span class="zh" lang="zh-CN">链接已复制</span></span></button>
             <div class="share-list" id="share-list" data-share-list role="group" aria-label="Share this essay" data-aria-label-en="Share this essay" data-aria-label-zh="分享这篇文章" hidden>
@@ -202,9 +231,9 @@
           </div>
         </div>
       </div>
-      <figure class="cover-plate">
-        <img src="../../assets/journal/piano.webp" alt="An upright piano with its lid closed over the keys and an open score on the music desk, in soft daylight through a sheer curtain." width="900" height="1100" fetchpriority="high" data-alt-en="An upright piano with its lid closed over the keys and an open score on the music desk, in soft daylight through a sheer curtain." data-alt-zh="一架立式钢琴，琴盖合在琴键上，谱架上摊着一份打开的乐谱，薄纱窗帘透进柔和的日光。">
-        <figcaption class="kicker"><b><span class="en">Cover</span><span class="zh" lang="zh-CN">封面</span></b> · <span class="en">The tune is on the page. Through the closed lid, only knocks.</span><span class="zh" lang="zh-CN">旋律写在谱上；隔着合上的琴盖，只剩敲击声。</span></figcaption>
+      <figure class="cover-plate" data-cover-open>
+        <img src="../../assets/journal/piano.webp" alt="An upright piano with its lid closed over the keys and an open score on the music desk, in soft daylight through a sheer curtain." width="900" height="1100" fetchpriority="high" style="object-position:50% 38%" data-alt-en="An upright piano with its lid closed over the keys and an open score on the music desk, in soft daylight through a sheer curtain." data-alt-zh="一架立式钢琴，琴盖合在琴键上，谱架上摊着一份打开的乐谱，薄纱窗帘透进柔和的日光。">
+        <figcaption><span class="en">The tune is on the page. Through the closed lid, only knocks.</span><span class="zh" lang="zh-CN">旋律写在谱上；隔着合上的琴盖，只剩敲击声。</span></figcaption>
       </figure>
     </div>
   </header>
@@ -232,7 +261,7 @@
         <p class="en">That is exactly where the problem lies. Why do we take what comes easily to us and assume it should come just as naturally to everyone else?</p><p class="zh" lang="zh-CN">问题恰恰出在这里：为什么我们会把自己做得轻松的事，当成别人理所当然也该做到的事？</p>
         <p class="en">Go one step further. A student keeps failing to learn a certain kind of thing. The teacher tries a few times, then decides the student isn’t bright enough, has no talent, isn’t worth any more effort. Is that the student’s failure, or a limit of education?</p><p class="zh" lang="zh-CN">再往前一步：如果一个学生始终学不会某类知识，老师试过几次之后，就认定他不够聪明、没有天赋、不值得再花力气，这是学生的失败，还是教育的局限？</p>
         <p class="en">I want to start from that one sentence, “this is easy.” Behind it is more than one teacher’s blind spot. It is tied to how we rank people, how we define “excellent,” and where education, including today’s AI education, is really trying to take people.</p><p class="zh" lang="zh-CN">我想从“这很简单”这句话说起。它背后不只是一个老师的盲点，还连着我们怎样给人排序、怎样定义“优秀”，以及教育（包括今天的 AI 教育）究竟想把人带到哪里去。</p>
-        <h2 id="easy-is-how-it-looks-from-the-finish-line"><span class="no">§1</span><span><span class="en">“Easy” is how it looks from the finish line</span><span class="zh" lang="zh-CN">“<wbr>简单<wbr>”<wbr>，<wbr>是<wbr>站在<wbr>终点<wbr>往<wbr>回<wbr>看</span></span></h2>
+        <h2 id="easy-is-how-it-looks-from-the-finish-line"><span class="no">§1</span><span><span class="en">“Easy” is how it looks from the finish line</span><span class="zh" lang="zh-CN">“简单”，是站在终点往回看</span></span></h2>
         <p class="en">In 1990, Elizabeth Newton, a graduate student in psychology at Stanford, ran a small experiment. One person tapped out a well-known song with a finger on a table; another person listened to the rhythm and tried to name the song. The tappers guessed that listeners would get about half of them. In fact the listeners got almost none: fewer than three in a hundred<a class="fn" href="#source-1" aria-label="Source 1">1</a>.</p><p class="zh" lang="zh-CN">1990 年，斯坦福大学的心理学研究生 Elizabeth Newton 做过一个小实验：一个人用手指在桌上敲出一首大家都熟悉的歌，另一个人只听节奏，猜是哪首歌。敲的人估计，对方大概能猜中一半。结果听的人几乎全猜不出来，猜中的还不到百分之三<a class="fn" href="#source-1" aria-label="资料 1">1</a>。</p>
         <p class="en">The tapper hears the melody the whole time. The listener hears a string of knocks.</p><p class="zh" lang="zh-CN">敲的人脑子里一直响着旋律，听的人只听见一串咚咚声。</p>
         <figure class="fig" id="fig1">
@@ -259,7 +288,7 @@
         <p class="en">To an adult this is about as “easy” as a question gets. But the answer is not a random guess: 25 is bigger than 3, so 0.25 must be bigger than 0.3. The student is probably reading the digits after the decimal point as a whole number, and has not yet really understood what “tenths” and “hundredths” mean.</p><p class="zh" lang="zh-CN">在大人看来，这几乎是最“简单”的那类题。可他的答案不是乱猜的：25 比 3 大，所以 0.25 比 0.3 大。他很可能把小数点后面的数字当成了一个整数来比较，还没有真正理解“十分之几”“百分之几”是什么意思。</p>
         <p class="en">The answer is wrong, but the thinking has its own logic. A teacher who only repeats “compare the tenths first” may never reach the real problem.</p><p class="zh" lang="zh-CN">他的答案错了，但思路有自己的逻辑。如果老师只是一遍遍重复“比小数要先比十分位”，可能永远碰不到真正的问题。</p>
         <p class="en">So I think a good teacher needs a particular ability: not only to get from the question to the right answer, but to work backwards from a student’s wrong answer to how the student might have been thinking.</p><p class="zh" lang="zh-CN">所以我觉得，好老师需要一种特别的能力：不只是从题目推出正确答案，还要能从学生的错误答案，倒推出他可能是怎么想的。</p>
-        <h2 id="try-to-become-that-student"><span class="no">§2</span><span><span class="en">Try to become that student</span><span class="zh" lang="zh-CN">试着<wbr>成为<wbr>那个<wbr>学生</span></span></h2>
+        <h2 id="try-to-become-that-student"><span class="no">§2</span><span><span class="en">Try to become that student</span><span class="zh" lang="zh-CN">试着成为那个学生</span></span></h2>
         <p class="en">We often say teachers should understand students, care about them, have empathy. The understanding I mean goes much deeper than comfort.</p><p class="zh" lang="zh-CN">我们常说老师要理解学生、关心学生、有同理心。但我说的理解，比一般意义上的安慰要深得多。</p>
         <p class="en">It asks the teacher to go back, as far as possible, to the state of knowledge the student is in: to set aside for a while the ideas they have mastered and the student has not, and to start from what the student already knows, working out again how the student would understand the problem. It almost asks the teacher, while thinking, to become that student.</p><p class="zh" lang="zh-CN">它要求老师尽量回到学生所处的知识状态：暂时放下那些自己已经掌握、而学生还没有的概念，从学生已有的经验出发，重新推一遍他会怎么理解这个问题。几乎是要求老师在思考的时候，变成那个学生。</p>
         <p class="en">Of course, no one can have another person’s whole experience, and a teacher should not decide from a single mistake that they know exactly what a student is thinking. So this understanding is not mind reading. It is a cycle of guessing, checking and guessing again.</p><p class="zh" lang="zh-CN">当然，没有人能真正拥有另一个人的全部体验，老师也不该凭一次错误，就笃定自己知道学生在想什么。所以这种理解不是读心术，而是一个猜测、检验、再修正的过程。</p>
@@ -277,7 +306,7 @@
         <p class="en">To a teacher, “you can’t even do something this simple?” may be a passing remark. To a student who has failed again and again, it confirms the old thought once more:</p><p class="zh" lang="zh-CN">对老师来说，“这么简单都不会”可能只是随口一句；可对一个反复失败的学生，它会又一次确认那个念头：</p>
         <p class="en said">“I’m just someone who can’t learn.”</p><p class="zh said" lang="zh-CN">“我就是学不会的人。”</p>
         <p class="en">Empathy in teaching is not feeling sorry for a student. It is seeing how their gaps in knowledge, their feelings and their past experiences together shape how they are learning right now. And it has to end in action: however gentle the manner, if it cannot see where the student is stuck, it is not effective teaching.</p><p class="zh" lang="zh-CN">教学里的共情，不是替学生难过，而是看清他的知识障碍、情绪和过去的经历，怎样一起影响了此刻的学习。它最后还得落到行动上：态度再温柔，认不出学生卡在哪里，也算不上有效的教学。</p>
-        <h2 id="from-cant-solve-this-to-cant-be-taught"><span class="no">§3</span><span><span class="en">From “can’t solve this” to “can’t be taught”</span><span class="zh" lang="zh-CN">从<wbr>“<wbr>这<wbr>道<wbr>题<wbr>不会<wbr>”<wbr>到<wbr>“<wbr>这个<wbr>人<wbr>不行<wbr>”</span></span></h2>
+        <h2 id="from-cant-solve-this-to-cant-be-taught"><span class="no">§3</span><span><span class="en">From “can’t solve this” to “can’t be taught”</span><span class="zh" lang="zh-CN">从“这道题不会”到“这个人不行”</span></span></h2>
         <p class="en">One of the things education should be most wary of is turning one piece of learning into a judgment of the whole person.</p><p class="zh" lang="zh-CN">教育里最该警惕的事情之一，是把一次学习表现，变成对一个人的整体评价。</p>
         <p class="en">A student fails to follow a problem a few times in a row, and we start to think they are slow. Their marks stay low for a long time, and we decide they lack the ability to learn. In the end some people reach for innate intelligence or the structure of the brain to explain it, and then lose patience with a clear conscience.</p><p class="zh" lang="zh-CN">一个学生连着几次听不懂某道题，我们开始觉得他反应慢；他长期成绩差，我们又觉得他没有学习能力；到最后，甚至有人搬出先天智力、大脑结构来解释，然后心安理得地失去耐心。</p>
         <figure class="fig" id="fig3">
@@ -293,7 +322,7 @@
         <p class="en">When a way of teaching keeps failing, the first things to look at are the method, the starting point it assumed, the learning environment and the support around it, not a verdict that the student is hopeless. Above all, a teacher should not turn “I haven’t understood this student” into “this student is no good.”</p><p class="zh" lang="zh-CN">一种教法反复失败时，该先回头看的是方法本身、预设的起点、学习环境和支持条件，而不是直接认定学生没希望。尤其要避免的，是老师把“我没能理解他”，说成“他太差”。</p>
         <p class="en">Good teachers have limits too. Complex difficulties may need other teachers, special education professionals, families and schools working together. A professional limit should lead to better support, not to humiliating the student.</p><p class="zh" lang="zh-CN">好老师也有能力边界。遇到复杂的困难，可能需要其他老师、特殊教育专业人员、家庭和学校一起介入。专业的边界应该把人引向更合适的支持，而不是变成对学生的羞辱。</p>
         <p class="en">But a more basic question is hidden here. Why is someone who does badly in mathematics, in languages or in some other theoretical subject so easily seen as “not clever,” even “not good enough”? When did we start treating performance in one subject as a verdict on the whole person?</p><p class="zh" lang="zh-CN">不过这里还藏着一个更根本的问题：为什么一个人数学、语文或者某种理论学习不好，就那么容易被看成“不够聪明”，甚至“不够优秀”？我们是从什么时候开始，把一门学科里的表现，当成对整个人的判决的？</p>
-        <h2 id="where-we-learned-that-leap"><span class="no">§4</span><span><span class="en">Where we learned that leap</span><span class="zh" lang="zh-CN">这种<wbr>跳跃<wbr>，<wbr>是<wbr>从<wbr>哪里<wbr>学<wbr>来<wbr>的</span></span></h2>
+        <h2 id="where-we-learned-that-leap"><span class="no">§4</span><span><span class="en">Where we learned that leap</span><span class="zh" lang="zh-CN">这种跳跃，是从哪里学来的</span></span></h2>
         <p class="en">Part of the answer, I think, lies in how we hand out opportunities.</p><p class="zh" lang="zh-CN">我想，答案有一部分藏在我们分配机会的方式里。</p>
         <p class="en">In China we keep speaking of educating the whole person: morally, intellectually, physically, aesthetically and through work. But when the important places in further education are actually handed out, what decides is usually a handful of exam subjects and a score that can be counted.</p><p class="zh" lang="zh-CN">我们一直说全面发展，说德智体美劳。可到了真正分配重要升学机会的时候，起决定作用的往往还是少数几门考试科目和可以量化的分数。</p>
         <p class="en">So a contradiction appears. Our ideals of education accept that human abilities are many; the selection system makes everyone compete on a few concentrated measures. When one measure directly decides university admission, educational resources and future opportunities, students, families and schools naturally arrange their time around it.</p><p class="zh" lang="zh-CN">于是出现了一种矛盾：教育理念承认人的能力是多样的，选拔机制却让所有人在相对集中的几项指标上竞争。当一项指标直接决定大学录取、教育资源和未来机会时，学生、家庭和学校自然会围着它安排时间。</p>
@@ -304,14 +333,14 @@
         <p class="en">Some of the people who scored well all the way through slowly develop a sense of superiority: if I can do it and others can’t, it must be because they didn’t try hard enough or aren’t clever enough. They may not notice that people’s foundations, family circumstances, surroundings, chances to practice and individual abilities were never the same to begin with.</p><p class="zh" lang="zh-CN">一路考得好的人，有一部分会慢慢形成一种优越感：既然我做得到，别人做不到，那一定是别人不够努力、不够聪明。他们未必意识到，每个人的知识基础、家庭条件、成长环境、训练机会和个体能力，本来就不一样。</p>
         <p class="en">Personal effort deserves respect. But people who succeed cannot use their own story as the ruler for everyone else.</p><p class="zh" lang="zh-CN">个人的努力值得尊重。但成功的人，不能把自己的经历直接当成衡量所有人的尺子。</p>
         <p class="en">Especially in teaching, an advantage in knowledge should not become a sense of personal superiority. Knowing more does not make someone more deserving of respect than a person who knows less.</p><p class="zh" lang="zh-CN">尤其是在教育关系里，知识上的优势不该变成人格上的优越感。一个人知道得更多，并不意味着他比知道得少的人更值得尊重。</p>
-        <h2 id="the-exam-is-not-the-enemy"><span class="no">§5</span><span><span class="en">The exam is not the enemy</span><span class="zh" lang="zh-CN">但<wbr>考试<wbr>本身<wbr>不是<wbr>敌人</span></span></h2>
+        <h2 id="the-exam-is-not-the-enemy"><span class="no">§5</span><span><span class="en">The exam is not the enemy</span><span class="zh" lang="zh-CN">但考试本身不是敌人</span></span></h2>
         <p class="en">It would be easy, at this point, to conclude that exams should be abolished. I don’t think so.</p><p class="zh" lang="zh-CN">说到这里，很容易得出“考试应该废除”的结论。我不这么想。</p>
         <p class="en">Exams have a fairness that should not be ignored. Compared with selection that rests entirely on family background, connections, recommendations or impressions, a public syllabus and public marking give people from different backgrounds a relatively transparent chance to compete. Select by portfolios, all-round assessments, community work or interviews instead, and you face differences in family resources, subjective judgment and unequal opportunity all the same.</p><p class="zh" lang="zh-CN">考试有它不能忽视的公平价值。和完全依靠出身、人脉、推荐或主观印象的选拔相比，公开的考试内容和评分标准，至少给了不同背景的人一个相对透明的竞争机会。换成艺术作品、综合素质、社会实践或面试来选拔，同样要面对家庭资源差异、评价主观和机会不均的问题。</p>
         <p class="en">The trouble with exams is not that they have no value. It is that we ask them to carry more than they can. An exam can help decide how some educational opportunities are shared out. It should not, for that reason, define all of a person’s abilities and worth.</p><p class="zh" lang="zh-CN">考试的问题不在于它没有价值，而在于我们让它承担了超出它能力的任务。它可以帮助决定某些教育机会怎么分配，但不该因此定义一个人全部的能力和价值。</p>
         <p class="en">So what needs to change is not only the set of measures. Society needs to offer more paths with real room to grow, and one round of selection should lock in less of a person’s long-term chances.</p><p class="zh" lang="zh-CN">所以要改变的，不只是换一套评价指标，而是让社会提供更多真正有发展空间的路，同时减少一次选拔对一个人长期机会的锁定。</p>
         <p class="en">Theoretical study, art, sport, vocational skills, engineering practice: none of these should be what is left over after “the score wasn’t high enough.” Each deserves good teaching and resources, room to grow and the respect it is due. Missing the university you hoped for at one point in life does not mean you can never study again, change direction or find another chance.</p><p class="zh" lang="zh-CN">理论学习、艺术创造、体育、职业技能、工程实践，不该只是“分数不够”之后的分流结果。它们都应该有高质量的教育资源、合理的成长空间和应有的社会尊重。一个人某个阶段没进理想的大学，也不意味着他以后不能重新学习、换个方向、等到新的机会。</p>
         <p class="en">The aim of education should not be to fix people in a rank as early as possible, but to widen, as far as it can, the choices they will be able to make.</p><p class="zh" lang="zh-CN">教育的目标，不该是尽早把人固定在某个等级里，而是尽可能扩大他将来能做的选择。</p>
-        <h2 id="ask-a-different-question-what-do-you-want-to-make"><span class="no">§6</span><span><span class="en">Ask a different question: what do you want to make?</span><span class="zh" lang="zh-CN">换<wbr>一个<wbr>问题<wbr>：<wbr>你<wbr>想做<wbr>什么<wbr>？</span></span></h2>
+        <h2 id="ask-a-different-question-what-do-you-want-to-make"><span class="no">§6</span><span><span class="en">Ask a different question: what do you want to make?</span><span class="zh" lang="zh-CN">换一个问题：你想做什么？</span></span></h2>
         <p class="en">So suppose we have honestly tried different ways of teaching, understood the student’s difficulties and given reasonable support, and they still struggle to meet some theoretical standard. What then?</p><p class="zh" lang="zh-CN">那么，假如我们已经认真试过不同的教法，了解了学生的困难，也给了合理的支持，他还是很难达到某种理论学习的要求，接下来呢？</p>
         <p class="en">Do we keep them drilling until they scrape past the common bar? Or, having confirmed they have “no strengths,” treat them as one of education’s failures?</p><p class="zh" lang="zh-CN">只能让他继续重复训练，直到勉强够上统一标准？或者确认他“没有优势”之后，把他当成教育里的失败者？</p>
         <p class="en">I think that is the moment to change the question itself. Not only “why can’t they learn this,” but also: apart from what the exam requires, what do they like? What are they curious about? What do they want to do, to make, to experience?</p><p class="zh" lang="zh-CN">我觉得这时候，该换的是问题本身。不只问“他为什么学不会这个”，也问：除了考试要求的知识，他还喜欢什么？对什么好奇？想做什么、造什么、体验什么？</p>
@@ -326,7 +355,7 @@
         <p class="en">That doesn’t guarantee they will come to love all of mathematics, and interest is no substitute for sustained practice. But the meaning of learning has changed: knowledge is no longer only something for passing an exam. It can also be the power to make something you imagined.</p><p class="zh" lang="zh-CN">这不保证他会因此爱上所有数学，兴趣也替代不了持续的训练。但学习的意义已经变了：知识不再只是用来通过一场考试的东西，也可以是实现自己想象的能力。</p>
         <p class="en">On motivation, self-determination theory stresses three basic psychological needs: autonomy, competence and relatedness. A 2024 systematic review and meta-analysis of more than thirty studies found that educational interventions based on the theory raised students’ sense of autonomy and competence and had partly positive effects on intrinsic motivation, but showed no significant overall effect on relatedness, and results varied widely between studies<a class="fn" href="#source-3" aria-label="Source 3">3</a>. Another meta-analysis, covering more than six hundred student samples, found that teacher behavior supporting these three needs goes together with better performance, engagement and well-being; most of those data are correlational, though, and cannot show cause and effect<a class="fn" href="#source-4" aria-label="Source 4">4</a>. So the research does not prove that interest-led learning is always more effective.</p><p class="zh" lang="zh-CN">关于学习动机，自我决定理论强调三种基本的心理需要：自主、胜任和归属。2024 年一项汇总了三十多项研究的系统综述与元分析发现，基于这一理论的教育干预能提升学生的自主感和胜任感，对内在动机也有部分积极效果；但对归属感没有显著的总体影响，各研究之间的结果差异也很大<a class="fn" href="#source-3" aria-label="资料 3">3</a>。另一项汇总了六百多个学生样本的元分析发现，老师支持这三种需要的做法，和更好的成绩、投入与幸福感相关；不过这些数据大多是相关性的，说明不了因果<a class="fn" href="#source-4" aria-label="资料 4">4</a>。所以，研究并不能证明“兴趣导向的学习一定更有效”。</p>
         <p class="en">Nor do I hope for learning without difficulty. I hope students get the chance to see why a particular difficulty is worth overcoming.</p><p class="zh" lang="zh-CN">我想追求的，也不是让学习没有困难，而是让学生有机会明白：这个困难，为什么值得自己去克服。</p>
-        <h2 id="ai-tutors-can-learn-arrogance-too"><span class="no">§7</span><span><span class="en">AI tutors can learn arrogance too</span><span class="zh" lang="zh-CN">AI<wbr> <wbr>老师<wbr>也<wbr>可能<wbr>学会<wbr>傲慢</span></span></h2>
+        <h2 id="ai-tutors-can-learn-arrogance-too"><span class="no">§7</span><span><span class="en">AI tutors can learn arrogance too</span><span class="zh" lang="zh-CN">AI 老师也可能学会傲慢</span></span></h2>
         <p class="en">All of this has made me think again about AI in education.</p><p class="zh" lang="zh-CN">这些问题，也让我重新思考 AI 教育。</p>
         <p class="en">Using AI to help students understand concepts, find their mistakes, practice question types and raise their marks meets real and important needs. But if AI education ends up with only one goal, getting students into higher-ranked schools, it may only make the existing selection machine run faster, without touching what we actually care about.</p><p class="zh" lang="zh-CN">用 AI 帮学生理解概念、找出错误、练习题型、提高成绩，这些需求真实而重要。但如果 AI 教育最后只剩下一个目标，就是把学生送进排名更高的学校，那它可能只是让原有的选拔体系转得更快，碰不到我们真正关心的问题。</p>
         <p class="en">There is something more worrying still: AI can learn the same arrogance.</p><p class="zh" lang="zh-CN">还有一件更值得担心的事：AI 也可能学会同样的傲慢。</p>
@@ -340,7 +369,7 @@
         <p class="en">None of this means AI can already understand a person fully, still less that it can replace teachers, peers, families and real experience of the world. The deeper a system reaches into an individual’s learning, the more carefully it must handle misjudgement, privacy, autonomy and educational responsibility.</p><p class="zh" lang="zh-CN">但这不意味着 AI 已经能完整理解一个人，更不意味着它能取代老师、同伴、家庭和真实的社会经验。越是深入个人学习状态的系统，越要小心对待误判、隐私、自主权和教育责任。</p>
         <p class="en">If an AI labels a student “not a math person” too early, and then keeps narrowing their contact with mathematics on that basis, it has only repeated, more precisely, the labeling that worries us most in traditional education.</p><p class="zh" lang="zh-CN">如果 AI 过早把一个学生标记为“不适合数学”，再据此不断缩小他接触数学的机会，那它只是用更精细的方式，重复了传统教育里最让人担心的标签化。</p>
         <p class="en">Personalized education should widen what people can become, not use their past performance to fix their future in advance.</p><p class="zh" lang="zh-CN">个性化教育应该扩大人的可能性，而不是根据过去的表现，提前限定一个人的未来。</p>
-        <h2 id="what-counts-as-a-successful-education"><span class="no">§8</span><span><span class="en">What counts as a successful education</span><span class="zh" lang="zh-CN">什么<wbr>才算<wbr>教育<wbr>成功</span></span></h2>
+        <h2 id="what-counts-as-a-successful-education"><span class="no">§8</span><span><span class="en">What counts as a successful education</span><span class="zh" lang="zh-CN">什么才算教育成功</span></span></h2>
         <p class="en">Suppose a student studies for many years and still does not meet the requirements of a certain exam, but slowly works out what they love, gains a craft worth treasuring, can make things they care about, and is able to keep learning new things. Has their education failed?</p><p class="zh" lang="zh-CN">如果一个学生学了很多年，还是没达到某场考试的要求，但他慢慢弄清了自己喜欢什么，有了一门值得珍惜的手艺，能做出自己喜欢的东西，也有能力继续学新东西，他的教育失败了吗？</p>
         <p class="en">Suppose another student has excellent marks but never understands other people’s difficulties, looks down on those with lower marks, and even loses their curiosity about the world. Can we call their education a complete success on the strength of their scores alone?</p><p class="zh" lang="zh-CN">如果另一个学生成绩非常好，却始终理解不了别人的困难，把成绩差的人看得低自己一等，甚至对世界失去了好奇，我们能只凭分数，说他的教育完全成功吗？</p>
         <p class="en">No new scoring system can answer these questions. They are about how we understand a person’s growth.</p><p class="zh" lang="zh-CN">这些问题没法靠一套新的评分系统回答。它们关乎我们怎样理解一个人的成长。</p>
@@ -364,6 +393,7 @@
           <ol class="notes-list"><li id="source-1"><span><a href="https://www.proquest.com/docview/303855973" rel="noopener"><span class="en">Newton (1990), Stanford University doctoral dissertation: The rocky road from actions to intentions (the song-tapping study)</span><span class="zh" lang="zh-CN">Newton（1990），斯坦福大学博士论文：The rocky road from actions to intentions（“敲歌”实验）</span></a></span></li><li id="source-2"><span><a href="https://doi.org/10.3102/00028312040004905" rel="noopener"><span class="en">Nathan &amp; Petrosino (2003), American Educational Research Journal: Expert blind spot among preservice teachers</span><span class="zh" lang="zh-CN">Nathan &amp; Petrosino（2003），《美国教育研究期刊》：Expert blind spot among preservice teachers</span></a></span></li><li id="source-3"><span><a href="https://doi.org/10.1016/j.lmot.2024.102015" rel="noopener"><span class="en">Wang, Wang, Wang, Wind &amp; Gill (2024), Learning and Motivation: a systematic review and meta-analysis of self-determination-theory-based interventions in education</span><span class="zh" lang="zh-CN">Wang 等（2024），Learning and Motivation：基于自我决定理论的教育干预：系统综述与元分析</span></a></span></li><li id="source-4"><span><a href="https://doi.org/10.1177/01461672231225364" rel="noopener"><span class="en">Howard, Slemp &amp; Wang (2025), Personality and Social Psychology Bulletin: need support and need thwarting in student populations, a meta-analysis</span><span class="zh" lang="zh-CN">Howard、Slemp &amp; Wang（2025），Personality and Social Psychology Bulletin：学生群体中的需要支持与需要阻碍：元分析</span></a></span></li><li id="source-5"><span><a href="https://doi.org/10.1073/pnas.2422633122" rel="noopener"><span class="en">Bastani et al. (2025), PNAS: Generative AI without guardrails can harm learning</span><span class="zh" lang="zh-CN">Bastani 等（2025），PNAS：Generative AI without guardrails can harm learning</span></a></span></li></ol>
         </section>
       </div>
+      
       <div class="essay-cite">
         <p class="kicker"><span class="en">Cite this essay</span><span class="zh" lang="zh-CN">引用本文</span></p>
         <p id="cite-text"><span class="en">Teachometry. “Arrogance Is Not What You Need.” Teachometry Essays, November 6, 2026. https://teachometry.com/blog/arrogance-is-not-what-you-need/</span><span class="zh" lang="zh-CN">Teachometry。《傲慢是你所不需要的》。Teachometry 札记，2026 年 11 月 6 日。https://teachometry.com/zh-cn/blog/arrogance-is-not-what-you-need/</span></p>
@@ -393,33 +423,30 @@
   <section class="wrap issue-row" aria-labelledby="issue-h">
     <p class="kicker" id="issue-h"><span class="en">Essays · 13 in all</span><span class="zh" lang="zh-CN">札记 · 共 13 篇</span></p>
     <ol class="issue-cards">
-      <li><a href="../minimal-cognitive-steps/index.html"><img src="../../assets/journal/stones-440.webp" srcset="../../assets/journal/stones-440.webp 440w, ../../assets/journal/stones.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 1</span><span class="zh" lang="zh-CN">第 1 篇</span></span><span class="t"><span class="en">Where Did the Last Student Go?</span><span class="zh" lang="zh-CN">最后一名哪里去了？</span></span></a></li>
-      <li><a href="../measuring-cognitive-limits/index.html"><img src="../../assets/journal/vine-440.webp" srcset="../../assets/journal/vine-440.webp 440w, ../../assets/journal/vine.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 2</span><span class="zh" lang="zh-CN">第 2 篇</span></span><span class="t"><span class="en">Can We Measure the Limits of Human Cognition?</span><span class="zh" lang="zh-CN">人类的认知极限能否被测量？</span></span></a></li>
-      <li><a href="../direct-knowledge-acquisition/index.html"><img src="../../assets/journal/musicbox-440.webp" srcset="../../assets/journal/musicbox-440.webp 440w, ../../assets/journal/musicbox.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 3</span><span class="zh" lang="zh-CN">第 3 篇</span></span><span class="t"><span class="en">What If Knowledge Could Be Written Directly into the Brain?</span><span class="zh" lang="zh-CN">如果知识可以直接写入大脑</span></span></a></li>
-      <li><a href="../why-learn-when-ai-is-smarter/index.html"><img src="../../assets/journal/lens-440.webp" srcset="../../assets/journal/lens-440.webp 440w, ../../assets/journal/lens.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 4</span><span class="zh" lang="zh-CN">第 4 篇</span></span><span class="t"><span class="en">Why Learn When AI Is Smarter Than Us?</span><span class="zh" lang="zh-CN">当 AI 比人类更聪明，学习还有什么意义？</span></span></a></li>
-      <li><a href="../why-technological-progress-makes-us-fear/index.html"><img src="../../assets/journal/timeclock-440.webp" srcset="../../assets/journal/timeclock-440.webp 440w, ../../assets/journal/timeclock.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 5</span><span class="zh" lang="zh-CN">第 5 篇</span></span><span class="t"><span class="en">Why Does Technological Progress Make Us Fear the Future?</span><span class="zh" lang="zh-CN">为什么技术越进步，人们反而越害怕未来？</span></span></a></li>
-      <li><a href="../seeking-truth-or-proving-ourselves-right/index.html"><img src="../../assets/journal/compass-440.webp" srcset="../../assets/journal/compass-440.webp 440w, ../../assets/journal/compass.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 6</span><span class="zh" lang="zh-CN">第 6 篇</span></span><span class="t"><span class="en">Are We Seeking Truth, or Trying to Prove Ourselves Right?</span><span class="zh" lang="zh-CN">我们是在追求真理，还是在证明自己正确？</span></span></a></li>
-      <li><a href="../after-you-have-beaten-everyone/index.html"><img src="../../assets/journal/podium-440.webp" srcset="../../assets/journal/podium-440.webp 440w, ../../assets/journal/podium.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 7</span><span class="zh" lang="zh-CN">第 7 篇</span></span><span class="t"><span class="en">After You’ve Beaten Everyone, Then What?</span><span class="zh" lang="zh-CN">当你赢过所有人之后呢？</span></span></a></li>
-      <li aria-current="page"><a href="../arrogance-is-not-what-you-need/index.html"><img src="../../assets/journal/piano-440.webp" srcset="../../assets/journal/piano-440.webp 440w, ../../assets/journal/piano.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 8 · reading</span><span class="zh" lang="zh-CN">第 8 篇 · 正在读</span></span><span class="t"><span class="en">Arrogance Is Not What You Need</span><span class="zh" lang="zh-CN">傲慢是你所不需要的</span></span></a></li>
-      <li><a href="../why-learning-resources-fail-to-reach-learners/index.html"><img src="../../assets/journal/ladder-440.webp" srcset="../../assets/journal/ladder-440.webp 440w, ../../assets/journal/ladder.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 9</span><span class="zh" lang="zh-CN">第 9 篇</span></span><span class="t"><span class="en">Why Good Learning Resources Fail to Reach the People Who Need Them</span><span class="zh" lang="zh-CN">为什么优质教育资源没有抵达需要它的人？</span></span></a></li>
-      <li><a href="../when-learning-starts-to-feel-like-failure/index.html"><img src="../../assets/journal/eraser-440.webp" srcset="../../assets/journal/eraser-440.webp 440w, ../../assets/journal/eraser.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 10</span><span class="zh" lang="zh-CN">第 10 篇</span></span><span class="t"><span class="en">When Learning Starts to Feel Like Failure</span><span class="zh" lang="zh-CN">当学习开始让人感到失败</span></span></a></li>
-      <li><a href="../the-classroom-does-not-need-30-robots/index.html"><img src="../../assets/journal/hooks-440.webp" srcset="../../assets/journal/hooks-440.webp 440w, ../../assets/journal/hooks.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 11</span><span class="zh" lang="zh-CN">第 11 篇</span></span><span class="t"><span class="en">The Classroom Does Not Need 30 Robots</span><span class="zh" lang="zh-CN">课堂不需要 30 个机器人</span></span></a></li>
-      <li><a href="../why-teaching-does-not-scale/index.html"><img src="../../assets/journal/hourglass-440.webp" srcset="../../assets/journal/hourglass-440.webp 440w, ../../assets/journal/hourglass.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 12</span><span class="zh" lang="zh-CN">第 12 篇</span></span><span class="t"><span class="en">Why Teaching Does Not Scale</span><span class="zh" lang="zh-CN">为什么教学难以扩展</span></span></a></li>
-      <li><a href="../teaching-and-supervision-are-different-jobs/index.html"><img src="../../assets/journal/chalk-440.webp" srcset="../../assets/journal/chalk-440.webp 440w, ../../assets/journal/chalk.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 13</span><span class="zh" lang="zh-CN">第 13 篇</span></span><span class="t"><span class="en">Teaching and Supervision Are Different Jobs</span><span class="zh" lang="zh-CN">教学与监督是两份不同的工作</span></span></a></li>
+      <li><a href="../minimal-cognitive-steps/index.html"><img data-cover src="../../assets/journal/stones-440.webp" srcset="../../assets/journal/stones-440.webp 440w, ../../assets/journal/stones.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 1</span><span class="zh" lang="zh-CN">第 1 篇</span></span><span class="t"><span class="en">Where Did the Last Student Go?</span><span class="zh" lang="zh-CN">最后一名哪里去了？</span></span></a></li>
+      <li><a href="../measuring-cognitive-limits/index.html"><img data-cover src="../../assets/journal/vine-440.webp" srcset="../../assets/journal/vine-440.webp 440w, ../../assets/journal/vine.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 2</span><span class="zh" lang="zh-CN">第 2 篇</span></span><span class="t"><span class="en">Can We Measure the Limits of Human Cognition?</span><span class="zh" lang="zh-CN">人类的认知极限能否被测量？</span></span></a></li>
+      <li><a href="../direct-knowledge-acquisition/index.html"><img data-cover src="../../assets/journal/musicbox-440.webp" srcset="../../assets/journal/musicbox-440.webp 440w, ../../assets/journal/musicbox.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 3</span><span class="zh" lang="zh-CN">第 3 篇</span></span><span class="t"><span class="en">What If Knowledge Could Be Written Directly into the Brain?</span><span class="zh" lang="zh-CN">如果知识可以直接写入大脑</span></span></a></li>
+      <li><a href="../why-learn-when-ai-is-smarter/index.html"><img data-cover src="../../assets/journal/lens-440.webp" srcset="../../assets/journal/lens-440.webp 440w, ../../assets/journal/lens.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 4</span><span class="zh" lang="zh-CN">第 4 篇</span></span><span class="t"><span class="en">Why Learn When AI Is Smarter Than Us?</span><span class="zh" lang="zh-CN">当 AI 比人类更聪明，学习还有什么意义？</span></span></a></li>
+      <li><a href="../why-technological-progress-makes-us-fear/index.html"><img data-cover src="../../assets/journal/timeclock-440.webp" srcset="../../assets/journal/timeclock-440.webp 440w, ../../assets/journal/timeclock.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 5</span><span class="zh" lang="zh-CN">第 5 篇</span></span><span class="t"><span class="en">Why Does Technological Progress Make Us Fear the Future?</span><span class="zh" lang="zh-CN">为什么技术越进步，人们反而越害怕未来？</span></span></a></li>
+      <li><a href="../seeking-truth-or-proving-ourselves-right/index.html"><img data-cover src="../../assets/journal/compass-440.webp" srcset="../../assets/journal/compass-440.webp 440w, ../../assets/journal/compass.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 6</span><span class="zh" lang="zh-CN">第 6 篇</span></span><span class="t"><span class="en">Are We Seeking Truth, or Trying to Prove Ourselves Right?</span><span class="zh" lang="zh-CN">我们是在追求真理，还是在证明自己正确？</span></span></a></li>
+      <li><a href="../after-you-have-beaten-everyone/index.html"><img data-cover src="../../assets/journal/podium-440.webp" srcset="../../assets/journal/podium-440.webp 440w, ../../assets/journal/podium.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 7</span><span class="zh" lang="zh-CN">第 7 篇</span></span><span class="t"><span class="en">After You’ve Beaten Everyone, Then What?</span><span class="zh" lang="zh-CN">当你赢过所有人之后呢？</span></span></a></li>
+      <li aria-current="page"><a href="../arrogance-is-not-what-you-need/index.html"><img data-cover src="../../assets/journal/piano-440.webp" srcset="../../assets/journal/piano-440.webp 440w, ../../assets/journal/piano.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 8 · reading</span><span class="zh" lang="zh-CN">第 8 篇 · 正在读</span></span><span class="t"><span class="en">Arrogance Is Not What You Need</span><span class="zh" lang="zh-CN">傲慢是你所不需要的</span></span></a></li>
+      <li><a href="../why-learning-resources-fail-to-reach-learners/index.html"><img data-cover src="../../assets/journal/ladder-440.webp" srcset="../../assets/journal/ladder-440.webp 440w, ../../assets/journal/ladder.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 9</span><span class="zh" lang="zh-CN">第 9 篇</span></span><span class="t"><span class="en">Why Good Learning Resources Fail to Reach the People Who Need Them</span><span class="zh" lang="zh-CN">为什么优质教育资源没有抵达需要它的人？</span></span></a></li>
+      <li><a href="../when-learning-starts-to-feel-like-failure/index.html"><img data-cover src="../../assets/journal/eraser-440.webp" srcset="../../assets/journal/eraser-440.webp 440w, ../../assets/journal/eraser.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 10</span><span class="zh" lang="zh-CN">第 10 篇</span></span><span class="t"><span class="en">When Learning Starts to Feel Like Failure</span><span class="zh" lang="zh-CN">当学习开始让人感到失败</span></span></a></li>
+      <li><a href="../the-classroom-does-not-need-30-robots/index.html"><img data-cover src="../../assets/journal/hooks-440.webp" srcset="../../assets/journal/hooks-440.webp 440w, ../../assets/journal/hooks.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 11</span><span class="zh" lang="zh-CN">第 11 篇</span></span><span class="t"><span class="en">The Classroom Does Not Need 30 Robots</span><span class="zh" lang="zh-CN">课堂不需要 30 个机器人</span></span></a></li>
+      <li><a href="../why-teaching-does-not-scale/index.html"><img data-cover src="../../assets/journal/hourglass-440.webp" srcset="../../assets/journal/hourglass-440.webp 440w, ../../assets/journal/hourglass.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 12</span><span class="zh" lang="zh-CN">第 12 篇</span></span><span class="t"><span class="en">Why Teaching Does Not Scale</span><span class="zh" lang="zh-CN">为什么教学难以扩展</span></span></a></li>
+      <li><a href="../teaching-and-supervision-are-different-jobs/index.html"><img data-cover src="../../assets/journal/chalk-440.webp" srcset="../../assets/journal/chalk-440.webp 440w, ../../assets/journal/chalk.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 13</span><span class="zh" lang="zh-CN">第 13 篇</span></span><span class="t"><span class="en">Teaching and Supervision Are Different Jobs</span><span class="zh" lang="zh-CN">教学与监督是两份不同的工作</span></span></a></li>
     </ol>
   </section>
 </main>
 
 <footer class="foot" id="colophon">
   <div class="wrap">
+    <p class="foot-mast"><span><span class="en">Vol. 0, No. 1</span><span class="zh" lang="zh-CN">第 0 卷第 1 期</span></span><span><span class="en">Open instruments for teaching quality</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器</span></span><span>2026</span></p>
+    <p class="foot-word"><img src="../../assets/logo/teachometry-signature.svg" alt="Teachometry" width="1070" height="298" loading="lazy" decoding="async"></p>
     <div class="foot-grid">
-      <div class="foot-brand">
-        <p class="foot-word"><img src="../../assets/logo/teachometry-signature.svg" alt="Teachometry" width="300" height="84" loading="lazy" decoding="async"></p>
-        <p><span class="en">Open instruments for teaching quality.</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器。</span></p>
-        <p class="tb-line"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
-      </div>
       <nav aria-label="Footer">
-        <p class="kicker"><span class="en">Product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <p class="foot-h"><span class="en">The product</span><span class="zh" lang="zh-CN">产品</span></p>
         <a href="../../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
         <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
         <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
@@ -428,7 +455,7 @@
         <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
       </nav>
       <nav aria-label="Resources">
-        <p class="kicker"><span class="en">Resources</span><span class="zh" lang="zh-CN">资源</span></p>
+        <p class="foot-h"><span class="en">To read</span><span class="zh" lang="zh-CN">阅读</span></p>
         <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
         <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
         <a href="../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
@@ -437,7 +464,7 @@
         <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
       </nav>
       <nav aria-label="Project">
-        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <p class="foot-h"><span class="en">The project</span><span class="zh" lang="zh-CN">项目</span></p>
         <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
         <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
         <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
@@ -445,13 +472,17 @@
         <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
         <a href="../../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
       </nav>
-      <div class="colophon">
-        <p class="kicker"><span class="en">Colophon</span><span class="zh" lang="zh-CN">版权页</span></p>
-        <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
-      </div>
+      <figure class="foot-code">
+        <img src="../../assets/cases/spectrum.svg" width="270" height="62" loading="lazy" decoding="async" alt="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-en="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-zh="全部公开案例叠加后的光谱：线越粗，测这项能力的案例越多。">
+        <figcaption><span><span class="en">48 cases</span><span class="zh" lang="zh-CN">48 个案例</span></span><span><span class="en">27 capabilities</span><span class="zh" lang="zh-CN">27 项能力</span></span></figcaption>
+      </figure>
     </div>
-    <img class="foot-seal" src="../../assets/logo/teachometry-seal.svg" alt="" width="204" height="204" loading="lazy" decoding="async">
-    <div class="foot-legal"><p>© 2026 Teachometry · <span class="en">Developer Preview · Software Apache-2.0 · Content CC&nbsp;BY&nbsp;4.0</span><span class="zh" lang="zh-CN">开发者预览 · 软件 Apache-2.0 · 内容 CC&nbsp;BY&nbsp;4.0</span></p><a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a></div>
+    <div class="foot-legal">
+      <p><span class="en">© 2026 Teachometry. Developer Preview. Software Apache-2.0, content CC&nbsp;BY&nbsp;4.0.</span><span class="zh" lang="zh-CN">© 2026 Teachometry，开发者预览。软件 Apache-2.0，内容 CC&nbsp;BY&nbsp;4.0。</span></p>
+      <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
+      <p class="tb-line"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      <a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a>
+    </div>
   </div>
 </footer>
 

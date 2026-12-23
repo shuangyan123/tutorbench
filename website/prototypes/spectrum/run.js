@@ -1,4 +1,4 @@
-/* global document, window, navigator, IntersectionObserver, location, URLSearchParams */
+/* global document, window, navigator, location, URLSearchParams */
 // Run and Docs pages of the Spectrum prototype. A port of the live site.js handlers (run console tabs
 // and copy buttons; docs search, category filters and the reference count), made bilingual: labels
 // and status lines carry both languages, and attributes swap with the language toggle.
@@ -18,63 +18,88 @@
   applyAttrs();
   document.addEventListener("langchange", applyAttrs);
 
-  /* ---- run console: tabs (arrow keys, Home, End) and copy */
+  /** copy a text and say so: on the button, and to a screen reader */
+  function write(value, done) {
+    var fallback = function () {
+      var area = document.createElement("textarea"), ok;
+      area.value = value; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
+      document.body.appendChild(area); area.select();
+      try { ok = document.execCommand("copy"); } catch { ok = false; }
+      area.remove(); done(ok);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(function () { done(true); }, fallback);
+    else fallback();
+  }
+  function copyFrom(button, value) {
+    var labels = button.querySelectorAll("[data-copy-label]");
+    if (!button.said) button.said = [labels[0].textContent, labels[1].textContent];
+    var active = document.activeElement === button;
+    write(value, function (ok) {
+      if (active) button.focus({ preventScroll: true });
+      labels[0].textContent = ok ? "Copied" : "Copy failed";
+      labels[1].textContent = ok ? "已复制" : "复制失败";
+      var said = document.querySelector("[data-run-said]");
+      if (said) said.textContent = labels[zh() ? 1 : 0].textContent;
+      window.clearTimeout(button.back);
+      button.back = window.setTimeout(function () {
+        labels[0].textContent = button.said[0]; labels[1].textContent = button.said[1];
+        if (said) said.textContent = "";
+      }, 1800);
+    });
+  }
+
+  /* ---- run console: tabs (arrow keys, Home, End) with an address each, and a copy button on every step */
   var consoleEl = document.querySelector(".run-console");
   if (consoleEl) {
     var tabs = Array.prototype.slice.call(consoleEl.querySelectorAll("[data-run-tab]"));
     var panels = Array.prototype.slice.call(consoleEl.querySelectorAll("[data-run-panel]"));
-    var select = function (id, focus) {
+    var idOf = function (tab) { return tab.getAttribute("data-run-tab"); };
+    var select = function (id, focus, keep) {
       tabs.forEach(function (tab) {
-        var on = tab.getAttribute("data-run-tab") === id;
+        var on = idOf(tab) === id;
         tab.setAttribute("aria-selected", String(on));
         tab.tabIndex = on ? 0 : -1;
         if (on && focus) tab.focus();
       });
       panels.forEach(function (p) { p.hidden = p.getAttribute("data-run-panel") !== id; });
+      if (!keep) window.history.replaceState(window.history.state, "", "#" + id);
     };
     tabs.forEach(function (tab, i) {
-      tab.addEventListener("click", function () { select(tab.getAttribute("data-run-tab"), false); });
+      tab.addEventListener("click", function () { select(idOf(tab), false); });
       tab.addEventListener("keydown", function (e) {
         var n = e.key === "ArrowRight" || e.key === "ArrowDown" ? (i + 1) % tabs.length
           : e.key === "ArrowLeft" || e.key === "ArrowUp" ? (i + tabs.length - 1) % tabs.length
             : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
-        if (n !== null) { e.preventDefault(); select(tabs[n].getAttribute("data-run-tab"), true); }
+        if (n !== null) { e.preventDefault(); select(idOf(tabs[n]), true); }
       });
     });
+    var fromAddress = function () {
+      var id = location.hash.slice(1);
+      if (tabs.some(function (t) { return idOf(t) === id; })) select(id, false, true);
+    };
+    fromAddress();
+    window.addEventListener("hashchange", fromAddress);
 
-    var setLabels = function (button, en, zhText, ariaEn, ariaZh) {
-      var labels = button.querySelectorAll("[data-copy-label]");
-      if (labels[0]) labels[0].textContent = en;
-      if (labels[1]) labels[1].textContent = zhText;
-      button.setAttribute("data-aria-label-en", ariaEn);
-      button.setAttribute("data-aria-label-zh", ariaZh);
-      button.setAttribute("aria-label", zh() ? ariaZh : ariaEn);
-    };
-    var copy = function (button) {
-      var panel = button.closest("[data-run-panel]");
-      var code = panel && panel.querySelector("pre code");
-      if (!code) return;
-      // comment lines carry both languages; copy only the one on screen
-      var shown = code.cloneNode(true);
-      Array.prototype.forEach.call(shown.querySelectorAll(zh() ? ".en" : ".zh"), function (n) { n.remove(); });
-      var value = shown.textContent || "";
-      var done = function (ok) {
-        setLabels(button, ok ? "Copied" : "Copy failed", ok ? "已复制" : "复制失败", ok ? "Command copied" : "Copy failed", ok ? "命令已复制" : "复制失败");
-        window.setTimeout(function () { setLabels(button, "Copy", "复制", "Copy active command", "复制当前命令"); }, 1800);
-      };
-      var fallback = function () {
-        var area = document.createElement("textarea"), ok;
-        area.value = value; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
-        document.body.appendChild(area); area.select();
-        try { ok = document.execCommand("copy"); } catch { ok = false; }
-        area.remove(); done(ok);
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(value).then(function () { done(true); }, fallback);
-      } else fallback();
-    };
+    var typed = function (el) { return el.textContent.trim(); };
     Array.prototype.forEach.call(consoleEl.querySelectorAll("[data-copy-run]"), function (b) {
-      b.addEventListener("click", function () { copy(b); });
+      b.addEventListener("click", function () {
+        var all = b.getAttribute("data-copy-run") === "all";
+        var from = b.closest(all ? "[data-run-panel]" : "li");
+        copyFrom(b, Array.prototype.map.call(from.querySelectorAll(all ? "ol pre code" : "pre code"), typed).join("\n"));
+      });
+    });
+  }
+
+  /* ---- the checklist: ticked by hand, copied as a run record to paste next to the results */
+  var form = document.querySelector("[data-run-form]");
+  var record = document.querySelector("[data-copy-form]");
+  if (form && record) {
+    record.hidden = false;
+    record.addEventListener("click", function () {
+      var lang = zh() ? "data-zh" : "data-en";
+      copyFrom(record, [zh() ? "TutorBench 运行记录" : "TutorBench run record"].concat(Array.prototype.map.call(form.querySelectorAll("input"), function (box) {
+        return "- [" + (box.checked ? "x" : " ") + "] " + box.getAttribute(lang) + (zh() ? "：" : ": ");
+      })).join("\n") + "\n");
     });
   }
 
@@ -102,6 +127,23 @@
     var status = docs.querySelector("[data-doc-status]");
     var empty = docs.querySelector("[data-doc-empty]");
     var active = "all";
+    // the index: pointing at an entry, or reaching it with Tab, opens the line about it; one is always open in
+    // each group, so the page keeps its height (run.css does this only with a mouse; on touch all lines show)
+    var open = function (group, li) {
+      if (group.open === li) return;
+      if (group.open) group.open.classList.remove("is-open");
+      li.classList.add("is-open"); group.open = li;
+    };
+    var groups = Array.prototype.map.call(docs.querySelectorAll(".dc-g"), function (el) {
+      var group = { el: el, items: Array.prototype.slice.call(el.querySelectorAll("li")), open: null };
+      group.items.forEach(function (li) {
+        li.addEventListener("pointerenter", function (e) { if (e.pointerType !== "touch") open(group, li); });
+        li.addEventListener("focusin", function () { open(group, li); });
+      });
+      return group;
+    });
+    var sheet = docs.querySelector(".dc-groups");
+    if (sheet) sheet.classList.add("is-live");
     var fill = function (tpl, visible) { return tpl.split("{visible}").join(String(visible)).split("{count}").join(String(entries.length)); };
     var update = function () {
       var q = field.value.trim().toLowerCase(), visible = 0;
@@ -118,6 +160,11 @@
         if (en) en.textContent = fill(status.getAttribute("data-tpl-" + k + "-en"), visible);
         if (zh) zh.textContent = fill(status.getAttribute("data-tpl-" + k + "-zh"), visible);
       }
+      groups.forEach(function (group) {
+        var shown = group.items.filter(function (li) { return !li.hidden; });
+        group.el.hidden = shown.length === 0;
+        if (shown.length) open(group, shown.indexOf(group.open) === -1 ? shown[0] : group.open);
+      });
       if (empty) empty.hidden = visible !== 0;
       if (clear) clear.hidden = q.length === 0;
       // the address keeps the category and the search, so a reload or a shared link shows the same list
@@ -149,15 +196,5 @@
     });
     if (asked.get("q")) field.value = asked.get("q");
     update();
-
-    // on this page: mark the section being read
-    var links = Array.prototype.slice.call(docs.querySelectorAll(".dc-toc nav a"));
-    if (links.length && "IntersectionObserver" in window) {
-      var mark = function (id) { links.forEach(function (a) { if (a.getAttribute("href") === "#" + id) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }); };
-      var io = new IntersectionObserver(function (items) {
-        items.forEach(function (it) { if (it.isIntersecting) mark(it.target.id); });
-      }, { rootMargin: "-30% 0px -60% 0px" });
-      links.forEach(function (a) { var s = document.getElementById(a.getAttribute("href").slice(1)); if (s) io.observe(s); });
-    }
   }
 })();

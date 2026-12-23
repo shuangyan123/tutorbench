@@ -31,7 +31,7 @@ connection waited many seconds for any text. The site now serves the same famili
 
 Run it again whenever pages gain new characters (tests/spectrum-site.test.ts fails until you do):
 
-    pip install fonttools brotli
+    pip install -r website/prototypes/spectrum/tools/requirements.txt
     python3 website/prototypes/spectrum/tools/build-fonts.py
 
 Source fonts are downloaded once into ~/.cache/teachometry-fonts (or $FONT_CACHE).
@@ -94,6 +94,10 @@ FACES = [
     ("Noto Serif SC", "notoserifsc/NotoSerifSC[wght].ttf", "noto-serif-sc", "normal", {"wght": (400, 700)}, "all"),
     ("Noto Sans SC", "notosanssc/NotoSansSC[wght].ttf", "noto-sans-sc", "normal", {"wght": (400, 500)}, "all"),
     ("Zhuque Fangsong", ZHUQUE, "zhuque-fangsong", "normal", {}, "roles"),
+    # the two Chinese lines on the English cover, alone: their comma and full stop used to bring the
+    # whole punctuation files of both faces (about 135 KB) to every English reader of the home page
+    ("Noto Serif SC Cover", "notoserifsc/NotoSerifSC[wght].ttf", "noto-serif-sc-cover", "normal", {"wght": 400}, "cover"),
+    ("Noto Sans SC Cover", "notosanssc/NotoSansSC[wght].ttf", "noto-sans-sc-cover", "normal", {"wght": 400}, "cover"),
 ]
 
 
@@ -156,6 +160,41 @@ def english_text() -> str:
     return "".join(text)
 
 
+class CoverText(HTMLParser):
+    """The Chinese a page shows while it is in English: what is marked lang="zh-CN" and is not a .zh
+    twin (the English home page's cover carries two such lines)."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.open, self.text = [], []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in EnglishText.VOID:
+            return
+        values = dict(attrs)
+        self.open.append((tag, values.get("lang") == "zh-CN", "zh" in (values.get("class") or "").split()))
+
+    def handle_endtag(self, tag):
+        for index in range(len(self.open) - 1, -1, -1):
+            if self.open[index][0] == tag:
+                del self.open[index:]
+                return
+
+    def handle_data(self, data):
+        if any(entry[1] for entry in self.open) and not any(entry[2] for entry in self.open):
+            self.text.append(data)
+
+
+def cover_text() -> set:
+    parser = CoverText()
+    with open(os.path.join(PROTO, "index.html"), encoding="utf8") as handle:
+        parser.feed(handle.read())
+    found = {ord(c) for c in "".join(parser.text) if ord(c) >= CJK_START}
+    if not found:
+        sys.exit("index.html: the cover's Chinese lines are gone, so its two small faces can go too")
+    return found
+
+
 class ChineseText(EnglishText):
     """What a page shows in Chinese: everything outside .en elements, and the Chinese text of its
     attributes (alt, labels, the data-*-zh strings the scripts swap in)."""
@@ -196,12 +235,15 @@ def chinese_pages() -> dict:
 
 class RoleText(HTMLParser):
     """The Chinese text a page sets in Zhuque Fangsong, the italic layer of the Chinese pages: emphasis
-    inside headings and display lines, an essay's title, pull quotes and an Archive record's finding.
-    The same places as the "Chinese italic layer" rule in spectrum.css: keep the two alike."""
+    inside headings and display lines, an essay's title, pull quotes and an Archive record's finding
+    (the "Chinese italic layer" rule in spectrum.css), and what students say and ask: a case's question,
+    the evidence matrix's line, the run page's tubes, the two display lines of the essays page and the
+    ways into the documentation (the other "Zhuque Fangsong" rules). Keep this list and those rules alike."""
 
     VOID = EnglishText.VOID
     LINES = {"pp-line", "md-motto"}
-    BLOCKS = {"pull", "ax-pull", "ax-finding"}
+    BLOCKS = {"pull", "ax-pull", "ax-finding", "cf-q", "jx-say", "mx-t"}   # mx-t: the matrix prints these in .mx-read
+    INSIDE = {"jx-aside": "h2", "rn-rack": "span", "dc-ways": "b"}   # a class, and the element in it
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -214,8 +256,9 @@ class RoleText(HTMLParser):
         hidden = tag in ("head", "script", "style", "template") or "en" in classes
         display = tag in ("h1", "h2", "h3") or bool(classes & self.LINES)
         role = ((tag in ("em", "i", "mark") and any(entry[2] for entry in self.open))
-                or {"essay-title", "is-essay"} <= classes or bool(classes & self.BLOCKS))
-        self.open.append((tag, hidden, display, role))
+                or {"essay-title", "is-essay"} <= classes or bool(classes & self.BLOCKS)
+                or any(self.INSIDE.get(name) == tag for entry in self.open for name in entry[4]))
+        self.open.append((tag, hidden, display, role, classes))
 
     def handle_endtag(self, tag):
         for index in range(len(self.open) - 1, -1, -1):
@@ -390,6 +433,9 @@ def main() -> None:
             fetched = sorted(sum(size for part, size in zip(got, sizes) if part & used_here) for used_here in roles.values() if used_here)
             print(f"{family}: a page with an italic layer fetches {fetched[len(fetched) // 2] // 1024} KiB (median, at most "
                   f"{fetched[-1] // 1024}) of {sum(sizes) // 1024} KiB in {len(files)} files", file=sys.stderr)
+            continue
+        if chars == "cover":
+            rule(name, build_face(source(path), axes, cover_text(), os.path.join(OUT, name + ".woff2")))
             continue
         if chars == "latin":
             wanted = LATIN | {cp for cp in used if cp < CJK_START}

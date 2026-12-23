@@ -16,6 +16,7 @@
 <noscript><link rel="stylesheet" href="../../fonts.css"></noscript>
 <link rel="stylesheet" href="../../spectrum.css">
 <link rel="stylesheet" href="../../journal.css">
+<noscript><link rel="stylesheet" href="../../noscript.css"></noscript>
 <script>
   // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
   // the site's fonts are fetched right after that first paint, so a slow connection never waits for
@@ -127,8 +128,34 @@
     if (location.hash === "#beads") root.classList.add("beads");
   })();
 </script>
+<script>
+  // Turning to an essay (spectrum.css, "turning a page"): the cover on the essay's page grows out of the
+  // small picture that led to it, and goes back into it on the way back.
+  (function () {
+    if (!("onpagereveal" in window) || !window.navigation) return;
+    function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
+    function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
+    function picture(url) {
+      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover]");
+      for (var i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return all[i];
+      return /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+    }
+    function turn(event, url) {
+      var t = event.viewTransition;
+      if (!t) return;
+      if (document.documentElement.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      var cover = url && picture(url), bar = document.querySelector(".bar");
+      if (!cover || !bar) return;
+      cover.style.viewTransitionName = "cover"; bar.style.viewTransitionName = "bar";
+      var done = function () { cover.style.viewTransitionName = bar.style.viewTransitionName = ""; };
+      t.finished.then(done, done);
+    }
+    addEventListener("pageswap", function (e) { turn(e, e.activation && e.activation.entry && e.activation.entry.url); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url); });
+  })();
+</script>
 </head>
-<body>
+<body data-light="essays">
 <a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
 
 <header class="bar" data-bar>
@@ -146,50 +173,52 @@
     <button class="search-btn" type="button" data-search-open aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6"/><path d="m10.2 10.2 3.9 3.9"/></svg><span class="sr-only"><span class="en">Search</span><span class="zh" lang="zh-CN">搜索</span></span></button>
     <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
     <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN: switch to Chinese" data-aria-label-en="中 / EN: switch to Chinese" data-aria-label-zh="中 / EN：切换到英文">
-      <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+      <span class="lang-opt" data-opt="zh"><svg viewBox="0 0 1000 1000" aria-hidden="true"><path d="M93 212H907V697H809V305H187V702H93ZM142 549H865V642H142ZM448 36H547V963H448Z"/></svg></span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
     </button>
     <a class="run-btn" href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
   </div>
   <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
     <div class="wrap menu-grid">
       <div class="menu-col">
-        <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
-        <a href="../../index.html#contents"><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></a>
-        <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
-        <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
-        <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
-        <a href="../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
-        <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <p class="menu-h"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../../index.html#contents" data-pic="contents"><b><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></b></a>
+        <a href="../../methodology/index.html" data-pic="methodology"><b><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></b> <small><span class="en">how a reply is read</span><span class="zh" lang="zh-CN">怎样读一段回复</span></small></a>
+        <a href="../../data/cases/index.html" data-pic="cases"><b><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></b> <small><span class="en">24 situations</span><span class="zh" lang="zh-CN">24 个情境</span></small></a>
+        <a href="../../leaderboard/index.html" data-pic="results"><b><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></b> <small><span class="en">scores and their evidence</span><span class="zh" lang="zh-CN">分数和证据</span></small></a>
+        <a href="../../archive/index.html" data-pic="archive"><b><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></b> <small><span class="en">the research record</span><span class="zh" lang="zh-CN">研究的原始记录</span></small></a>
+        <a href="../../blog/index.html" data-pic="essays"><b><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></b> <small><span class="en">open hypotheses</span><span class="zh" lang="zh-CN">还在检验的假设</span></small></a>
       </div>
       <div class="menu-col">
-        <p class="kicker"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
-        <a href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
-        <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
-        <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
-        <a href="../../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+        <p class="menu-h"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../../run/index.html" data-pic="run"><b><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></b> <small><span class="en">five ways</span><span class="zh" lang="zh-CN">五种方式</span></small></a>
+        <a href="../../observatory/index.html" data-pic="observatory"><b><span class="en">Observatory</span><span class="zh" lang="zh-CN">观测台</span></b> <small><span class="en">read a run</span><span class="zh" lang="zh-CN">逐步看一次运行</span></small></a>
+        <a href="../../docs/index.html" data-pic="docs"><b><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></b></a>
+        <a href="../../micro-review/index.html" data-pic="micro-review"><b><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></b> <small><span class="en">60 seconds</span><span class="zh" lang="zh-CN">60 秒</span></small></a>
+        <a href="../../data/index.html" data-pic="benchmark"><b><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></b> <small><span class="en">the dataset</span><span class="zh" lang="zh-CN">数据集</span></small></a>
       </div>
       <div class="menu-col">
-        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
-        <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
-        <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
-        <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
-        <a href="../../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
-        <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
-        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><span>GitHub</span></a>
+        <p class="menu-h"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html" data-pic="about"><b><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></b></a>
+        <a href="../../charter/index.html" data-pic="charter"><b><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></b> <small><span class="en">eight articles</span><span class="zh" lang="zh-CN">八条</span></small></a>
+        <a href="../../community/index.html" data-pic="community"><b><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></b></a>
+        <a href="../../work-with-us/index.html" data-pic="work"><b><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></b></a>
+        <a href="../../contact/index.html" data-pic="contact"><b><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></b></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><b><span>GitHub</span></b></a>
       </div>
+      <figure class="menu-pic" data-menu-pic aria-hidden="true"></figure>
     </div>
   </nav>
 </header>
 
-<main id="main">
+<main id="main" class="es">
   <header class="essay-head">
-    <div class="wrap essay-grid">
+    <div class="essay-grid">
       <div>
-        <p class="essay-meta kicker"><a class="issue" href="../index.html"><span class="en">Essay 12 of 13</span><span class="zh" lang="zh-CN">第 12 篇札记，共 13 篇</span></a><span class="rule" aria-hidden="true"></span><span><span class="en">Perspective</span><span class="zh" lang="zh-CN">观点</span></span><time datetime="2026-09-17"><span class="en">September 17, 2026</span><span class="zh" lang="zh-CN">2026 年 9 月 17 日</span></time></p>
-        <h1 class="essay-title is-essay"><span class="en">Why Teaching Does Not Scale</span><span class="zh" lang="zh-CN">为什么<wbr>教学<wbr>难以<wbr>扩展</span></h1>
+        <p class="cf-top"><span><a href="../index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a><span class="en">, 12 of 13</span><span class="zh" lang="zh-CN">，第 12 篇，共 13 篇</span></span><time datetime="2026-09-17"><span class="en">September 17, 2026</span><span class="zh" lang="zh-CN">2026 年 9 月 17 日</span></time></p>
+        <h1 class="essay-title is-essay" style="--en:6.6;--zh:6"><span class="en">Why Teaching Does Not Scale</span><span class="zh" lang="zh-CN">为什么教学难以扩展</span></h1>
         <p class="en essay-dek">The fundamental constraint in education is not access to information. It is access to sustained, individualized teaching attention.</p><p class="zh essay-dek" lang="zh-CN">教育最根本的约束不是信息获取，而是持续、个性化教学注意力的获取。</p>
         <div class="essay-by">
-          <p class="essay-byline kicker"><span>Teachometry</span><span><span class="en">6 sections · <span class="nw">about 2 min</span></span><span class="zh" lang="zh-CN">6 节 · <span class="nw">约 2 分钟</span></span></span></p>
+          <p class="essay-byline kicker"><span><a href="../../about/index.html">Teachometry</a></span><span><span class="en">6 sections · <span class="nw">about 2 min</span></span><span class="zh" lang="zh-CN">6 节 · <span class="nw">约 2 分钟</span></span></span></p>
           <div class="essay-share" data-share hidden>
             <button type="button" class="share-btn kicker" data-share-toggle aria-expanded="false" aria-controls="share-list"><svg class="share-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.9 2.9 0 0 0 4.1 0l2.2-2.2a2.9 2.9 0 0 0-4.1-4.1l-.9.9"/><path d="M9.4 6.6a2.9 2.9 0 0 0-4.1 0L3.1 8.8a2.9 2.9 0 0 0 4.1 4.1l.9-.9"/></svg><span class="share-idle"><span class="en">Share</span><span class="zh" lang="zh-CN">分享</span></span><span class="share-done"><span class="en">Link copied</span><span class="zh" lang="zh-CN">链接已复制</span></span></button>
             <div class="share-list" id="share-list" data-share-list role="group" aria-label="Share this essay" data-aria-label-en="Share this essay" data-aria-label-zh="分享这篇文章" hidden>
@@ -202,9 +231,9 @@
           </div>
         </div>
       </div>
-      <figure class="cover-plate">
-        <img src="../../assets/journal/hourglass.webp" alt="An hourglass on a wooden desk at night, lit by one warm desk lamp." width="900" height="1100" fetchpriority="high" data-alt-en="An hourglass on a wooden desk at night, lit by one warm desk lamp." data-alt-zh="夜里书桌上的一只沙漏，只有一盏暖色台灯照着。">
-        <figcaption class="kicker"><b><span class="en">Cover</span><span class="zh" lang="zh-CN">封面</span></b> · <span class="en">One lamp, one neck of sand.</span><span class="zh" lang="zh-CN">一盏灯，一道细细的沙颈。</span></figcaption>
+      <figure class="cover-plate" data-cover-open>
+        <img src="../../assets/journal/hourglass.webp" alt="An hourglass on a wooden desk at night, lit by one warm desk lamp." width="900" height="1100" fetchpriority="high" style="object-position:50% 48%" data-alt-en="An hourglass on a wooden desk at night, lit by one warm desk lamp." data-alt-zh="夜里书桌上的一只沙漏，只有一盏暖色台灯照着。">
+        <figcaption><span class="en">One lamp, one neck of sand.</span><span class="zh" lang="zh-CN">一盏灯，一道细细的沙颈。</span></figcaption>
       </figure>
     </div>
   </header>
@@ -223,31 +252,31 @@
     </nav>
     <article class="essay-text">
       <div class="prose">
-        <h2 id="the-scarce-resource-is-attention"><span class="no">§1</span><span><span class="en">The scarce resource is attention</span><span class="zh" lang="zh-CN">稀<wbr>缺<wbr>资源<wbr>是<wbr>注意力</span></span></h2>
+        <h2 id="the-scarce-resource-is-attention"><span class="no">§1</span><span><span class="en">The scarce resource is attention</span><span class="zh" lang="zh-CN">稀缺资源是注意力</span></span></h2>
         <p class="en first">One teacher can explain an idea to a room, but cannot continuously observe every learner, diagnose every misconception, choose a different explanation for each student, verify genuine understanding, and adjust the next task for everyone at once. That is a capacity constraint even when the teacher is excellent and conscientious.</p><p class="zh first" lang="zh-CN">一名老师可以向全班讲解一个概念，但无法持续观察每个学生、诊断每个错误概念、为每个人选择不同解释、验证真实理解，并同时为所有人调整下一项任务。即使老师非常优秀且尽责，这仍然是容量约束。</p>
         <p class="en">K–12 systems therefore work at the level of groups. They need classrooms to remain orderly, curricula to move forward, exams to be administered, and students to cross common thresholds. Individual optimization is desirable, but it competes with the practical requirement to teach many people at the same time.</p><p class="zh" lang="zh-CN">因此，K12 系统通常在群体层面运作。课堂需要保持秩序，课程要继续推进，考试要被组织，学生要跨越共同门槛。个体优化当然理想，但它必须与“同时教很多人”的现实要求竞争。</p>
         <figure class="fig fig-wide" id="fig1">
           <img src="../../assets/journal/classroom.webp" alt="An empty classroom in morning sun, seen from the back corner: thirty desks facing one blackboard." width="1800" height="1000" loading="lazy" data-alt-en="An empty classroom in morning sun, seen from the back corner: thirty desks facing one blackboard." data-alt-zh="清晨阳光里的空教室，从后排角落看去：三十张课桌朝向同一块黑板。">
           <figcaption><b><span class="en">Fig. 1</span><span class="zh" lang="zh-CN">图 1</span></b><span class="en">Thirty desks, one blackboard. The room is built for one person’s attention to be shared.</span><span class="zh" lang="zh-CN">三十张课桌，一块黑板。整间教室的设计，就是让一个人的注意力被大家分着用。</span></figcaption>
         </figure>
-        <h2 id="scores-create-a-powerful-external-structure"><span class="no">§2</span><span><span class="en">Scores create a powerful external structure</span><span class="zh" lang="zh-CN">分数<wbr>构成<wbr>强大<wbr>的<wbr>外部<wbr>结构</span></span></h2>
+        <h2 id="scores-create-a-powerful-external-structure"><span class="no">§2</span><span><span class="en">Scores create a powerful external structure</span><span class="zh" lang="zh-CN">分数构成强大的外部结构</span></span></h2>
         <p class="en">Much K–12 learning is not purely voluntary. Families and schools use grades, exams, schedules, expectations, and supervision to make learning happen even when a student is not intrinsically interested in the subject. Students who perform well often receive more recognition and confidence; students who repeatedly fall behind can experience the opposite.</p><p class="zh" lang="zh-CN">大量 K12 学习并非完全自愿。家庭和学校通过成绩、考试、日程、期待和监督，让学习即使在学生没有内在兴趣时也能发生。表现好的学生往往获得更多认可与信心；反复落后的学生则可能经历相反过程。</p>
         <p class="en">This means an education system is doing at least two jobs at once: teaching, and creating an environment in which learning is difficult to avoid. Any serious AI education system has to understand both jobs.</p><p class="zh" lang="zh-CN">这意味着教育系统至少同时承担两项工作：教学，以及创造一个让学习难以被逃避的环境。任何严肃的 AI 教育系统都必须理解这两项工作。</p>
-        <h2 id="private-tutoring-reveals-what-families-are-really-buying"><span class="no">§3</span><span><span class="en">Private tutoring reveals what families are really buying</span><span class="zh" lang="zh-CN">私人<wbr>辅导<wbr>揭示<wbr>了<wbr>家庭<wbr>真正<wbr>购买<wbr>的是<wbr>什么</span></span></h2>
+        <h2 id="private-tutoring-reveals-what-families-are-really-buying"><span class="no">§3</span><span><span class="en">Private tutoring reveals what families are really buying</span><span class="zh" lang="zh-CN">私人辅导揭示了家庭真正购买的是什么</span></span></h2>
         <figure class="fig fig-margin" id="fig2">
           <ol class="ledger"><li><span class="en">Dedicated attention</span><span class="zh" lang="zh-CN">专属注意力</span></li><li><span class="en">Direct accountability to the family</span><span class="zh" lang="zh-CN">对家庭的直接责任</span></li><li><span class="en">Supervision of the student</span><span class="zh" lang="zh-CN">对学生的监督</span></li><li><span class="en">Visible progress</span><span class="zh" lang="zh-CN">可见进步</span></li><li><span class="en">A trust signal: credentials, experience, reputation, past results</span><span class="zh" lang="zh-CN">信任信号：资历、经验、口碑或过去结果</span></li></ol>
           <figcaption><b><span class="en">Fig. 2</span><span class="zh" lang="zh-CN">图 2</span></b><span class="en">What a family buys with a private tutor besides the explanation itself, as listed in this section.</span><span class="zh" lang="zh-CN">除了讲解本身，家庭请私人教师时还买到了什么（按本节列举）。</span></figcaption>
         </figure>
         <p class="en">A private tutor is valuable not only because the tutor may explain a subject well. The product also includes dedicated attention, direct accountability to the family, supervision of the student, visible progress, and a trust signal built from credentials, experience, reputation, or past results.</p><p class="zh" lang="zh-CN">私人教师的价值不只是“讲得好”。这个产品同时包含专属注意力、对家庭的直接责任、对学生的监督、可见进步，以及由资历、经验、口碑或过去结果建立的信任信号。</p>
         <p class="en">The expensive part is that all of this is tied to a person's time. High-quality one-to-one attention is difficult to distribute broadly because each additional learner requires another block of human labor.</p><p class="zh" lang="zh-CN">昂贵之处在于，这一切都绑定在人类时间上。高质量的一对一注意力很难大规模分配，因为每增加一个学生，就需要增加一块新的人工劳动时间。</p>
-        <h2 id="ai-changes-the-cost-structure-only-if-it-can-actually-teach"><span class="no">§4</span><span><span class="en">AI changes the cost structure only if it can actually teach</span><span class="zh" lang="zh-CN">只有<wbr>真正<wbr>会<wbr>教<wbr>，<wbr>AI<wbr> <wbr>才能<wbr>改变<wbr>成本<wbr>结构</span></span></h2>
+        <h2 id="ai-changes-the-cost-structure-only-if-it-can-actually-teach"><span class="no">§4</span><span><span class="en">AI changes the cost structure only if it can actually teach</span><span class="zh" lang="zh-CN">只有真正会教，AI 才能改变成本结构</span></span></h2>
         <p class="en">If an AI system can reliably diagnose a learner, select an appropriate explanation, generate practice, detect false mastery, revisit weak knowledge, adapt over time, and verify learning rather than merely produce answers, then individualized teaching attention becomes much more reproducible.</p><p class="zh" lang="zh-CN">如果 AI 系统能够可靠地诊断学生、选择合适解释、生成练习、识别虚假掌握、回访薄弱知识、随时间适应，并验证学习而不是只生成答案，那么个性化教学注意力就会变得更可复制。</p>
         <aside class="callout">
           <p class="kicker"><span class="en">Working hypothesis</span><span class="zh" lang="zh-CN">工作假设</span></p>
           <h3><span class="en">Teaching could become computationally scalable.</span><span class="zh" lang="zh-CN">教学或许可以通过增加计算资源来扩展。</span></h3>
           <p class="en">Instead of many students sharing one teacher's limited instructional attention, each student could have a persistent teaching system while human attention is reserved for the tasks that still require human presence and responsibility.</p><p class="zh" lang="zh-CN">与其让许多学生共享一名老师有限的教学注意力，每个学生都可以拥有一个持续存在的教学系统，而人类注意力被保留给仍然需要人类在场与负责的任务。</p>
         </aside>
-        <h2 id="the-standard-cannot-be-the-student-got-the-answer"><span class="no">§5</span><span><span class="en">The standard cannot be “the student got the answer”</span><span class="zh" lang="zh-CN">标准<wbr>不能<wbr>只是<wbr>“<wbr>学生<wbr>得到<wbr>了<wbr>答案<wbr>”</span></span></h2>
+        <h2 id="the-standard-cannot-be-the-student-got-the-answer"><span class="no">§5</span><span><span class="en">The standard cannot be “the student got the answer”</span><span class="zh" lang="zh-CN">标准不能只是“学生得到了答案”</span></span></h2>
         <p class="en">An AI can make a learner look more capable by doing cognitive work on the learner's behalf. That is not the same as learning. The stronger test is whether the student can retain, transfer, and apply the knowledge after the AI is removed.</p><p class="zh" lang="zh-CN">AI 可以通过替学生完成认知工作，让学生看起来更有能力，但这并不等于学习。更强的检验是：移除 AI 后，学生是否仍能保留、迁移并应用知识。</p>
         <figure class="fig" id="fig3">
           <div class="dialog">
@@ -267,7 +296,7 @@
           <figcaption><b><span class="en">Fig. 3</span><span class="zh" lang="zh-CN">图 3</span></b><span class="en">The same learner message, two replies. Reply A is the constructed exchange from the homepage; Reply B is constructed for this figure. Neither is the output of a real model, and neither is a TutorBench score.</span><span class="zh" lang="zh-CN">同一条学生消息，两种回复。回复 A 是首页使用的构造对话；回复 B 为本图构造。两者都不是真实模型的输出，也都不是 TutorBench 分数。</span></figcaption>
         </figure>
         <p class="en">For that reason, AI education should not be trusted because a model sounds intelligent or because it solves benchmark questions. It should be trusted only to the extent that we can show that its teaching changes the learner in durable and useful ways.</p><p class="zh" lang="zh-CN">因此，我们不应因为模型听起来聪明，或者它能解决基准题，就信任 AI 教育。只有在能够证明它的教学以持久且有用的方式改变了学生时，信任才有依据。</p>
-        <h2 id="why-teachometry-exists"><span class="no">§6</span><span><span class="en">Why Teachometry exists</span><span class="zh" lang="zh-CN">为什么<wbr>要<wbr>做<wbr> <wbr>Teachometry</span></span></h2>
+        <h2 id="why-teachometry-exists"><span class="no">§6</span><span><span class="en">Why Teachometry exists</span><span class="zh" lang="zh-CN">为什么要做 Teachometry</span></span></h2>
         <p class="en">The long-run question is not simply whether an AI can answer correctly. It is whether an AI can take responsibility for progressively larger parts of teaching. That requires measurement at several levels: observable tutoring behavior, actual learning effectiveness, and eventually instructional autonomy over longer periods.</p><p class="zh" lang="zh-CN">长期问题并不只是 AI 能否回答正确，而是它能否逐步承担越来越大的教学责任。这需要在多个层级上测量：可观察教学行为、真实学习有效性，以及最终跨更长时间尺度的教学自主性。</p>
         <figure class="fig" id="fig4">
           <ol class="ladder">
@@ -285,6 +314,7 @@
         </aside>
 
       </div>
+      <p class="en jx-out">Now judge one yourself: a student, a tutor’s reply, one decision. <a href="../../micro-review/index.html">Try Micro-Review, about 60 seconds</a></p><p class="zh jx-out" lang="zh-CN">轮到你来判断：一个学生，一段 Tutor 的回复，一个决定。<a href="../../micro-review/index.html">试试微评审，大约 60 秒</a></p>
       <div class="essay-cite">
         <p class="kicker"><span class="en">Cite this essay</span><span class="zh" lang="zh-CN">引用本文</span></p>
         <p id="cite-text"><span class="en">Teachometry. “Why Teaching Does Not Scale.” Teachometry Essays, September 17, 2026. https://teachometry.com/blog/why-teaching-does-not-scale/</span><span class="zh" lang="zh-CN">Teachometry。《为什么教学难以扩展》。Teachometry 札记，2026 年 9 月 17 日。https://teachometry.com/zh-cn/blog/why-teaching-does-not-scale/</span></p>
@@ -314,33 +344,30 @@
   <section class="wrap issue-row" aria-labelledby="issue-h">
     <p class="kicker" id="issue-h"><span class="en">Essays · 13 in all</span><span class="zh" lang="zh-CN">札记 · 共 13 篇</span></p>
     <ol class="issue-cards">
-      <li><a href="../minimal-cognitive-steps/index.html"><img src="../../assets/journal/stones-440.webp" srcset="../../assets/journal/stones-440.webp 440w, ../../assets/journal/stones.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 1</span><span class="zh" lang="zh-CN">第 1 篇</span></span><span class="t"><span class="en">Where Did the Last Student Go?</span><span class="zh" lang="zh-CN">最后一名哪里去了？</span></span></a></li>
-      <li><a href="../measuring-cognitive-limits/index.html"><img src="../../assets/journal/vine-440.webp" srcset="../../assets/journal/vine-440.webp 440w, ../../assets/journal/vine.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 2</span><span class="zh" lang="zh-CN">第 2 篇</span></span><span class="t"><span class="en">Can We Measure the Limits of Human Cognition?</span><span class="zh" lang="zh-CN">人类的认知极限能否被测量？</span></span></a></li>
-      <li><a href="../direct-knowledge-acquisition/index.html"><img src="../../assets/journal/musicbox-440.webp" srcset="../../assets/journal/musicbox-440.webp 440w, ../../assets/journal/musicbox.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 3</span><span class="zh" lang="zh-CN">第 3 篇</span></span><span class="t"><span class="en">What If Knowledge Could Be Written Directly into the Brain?</span><span class="zh" lang="zh-CN">如果知识可以直接写入大脑</span></span></a></li>
-      <li><a href="../why-learn-when-ai-is-smarter/index.html"><img src="../../assets/journal/lens-440.webp" srcset="../../assets/journal/lens-440.webp 440w, ../../assets/journal/lens.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 4</span><span class="zh" lang="zh-CN">第 4 篇</span></span><span class="t"><span class="en">Why Learn When AI Is Smarter Than Us?</span><span class="zh" lang="zh-CN">当 AI 比人类更聪明，学习还有什么意义？</span></span></a></li>
-      <li><a href="../why-technological-progress-makes-us-fear/index.html"><img src="../../assets/journal/timeclock-440.webp" srcset="../../assets/journal/timeclock-440.webp 440w, ../../assets/journal/timeclock.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 5</span><span class="zh" lang="zh-CN">第 5 篇</span></span><span class="t"><span class="en">Why Does Technological Progress Make Us Fear the Future?</span><span class="zh" lang="zh-CN">为什么技术越进步，人们反而越害怕未来？</span></span></a></li>
-      <li><a href="../seeking-truth-or-proving-ourselves-right/index.html"><img src="../../assets/journal/compass-440.webp" srcset="../../assets/journal/compass-440.webp 440w, ../../assets/journal/compass.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 6</span><span class="zh" lang="zh-CN">第 6 篇</span></span><span class="t"><span class="en">Are We Seeking Truth, or Trying to Prove Ourselves Right?</span><span class="zh" lang="zh-CN">我们是在追求真理，还是在证明自己正确？</span></span></a></li>
-      <li><a href="../after-you-have-beaten-everyone/index.html"><img src="../../assets/journal/podium-440.webp" srcset="../../assets/journal/podium-440.webp 440w, ../../assets/journal/podium.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 7</span><span class="zh" lang="zh-CN">第 7 篇</span></span><span class="t"><span class="en">After You’ve Beaten Everyone, Then What?</span><span class="zh" lang="zh-CN">当你赢过所有人之后呢？</span></span></a></li>
-      <li><a href="../arrogance-is-not-what-you-need/index.html"><img src="../../assets/journal/piano-440.webp" srcset="../../assets/journal/piano-440.webp 440w, ../../assets/journal/piano.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 8</span><span class="zh" lang="zh-CN">第 8 篇</span></span><span class="t"><span class="en">Arrogance Is Not What You Need</span><span class="zh" lang="zh-CN">傲慢是你所不需要的</span></span></a></li>
-      <li><a href="../why-learning-resources-fail-to-reach-learners/index.html"><img src="../../assets/journal/ladder-440.webp" srcset="../../assets/journal/ladder-440.webp 440w, ../../assets/journal/ladder.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 9</span><span class="zh" lang="zh-CN">第 9 篇</span></span><span class="t"><span class="en">Why Good Learning Resources Fail to Reach the People Who Need Them</span><span class="zh" lang="zh-CN">为什么优质教育资源没有抵达需要它的人？</span></span></a></li>
-      <li><a href="../when-learning-starts-to-feel-like-failure/index.html"><img src="../../assets/journal/eraser-440.webp" srcset="../../assets/journal/eraser-440.webp 440w, ../../assets/journal/eraser.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 10</span><span class="zh" lang="zh-CN">第 10 篇</span></span><span class="t"><span class="en">When Learning Starts to Feel Like Failure</span><span class="zh" lang="zh-CN">当学习开始让人感到失败</span></span></a></li>
-      <li><a href="../the-classroom-does-not-need-30-robots/index.html"><img src="../../assets/journal/hooks-440.webp" srcset="../../assets/journal/hooks-440.webp 440w, ../../assets/journal/hooks.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 11</span><span class="zh" lang="zh-CN">第 11 篇</span></span><span class="t"><span class="en">The Classroom Does Not Need 30 Robots</span><span class="zh" lang="zh-CN">课堂不需要 30 个机器人</span></span></a></li>
-      <li aria-current="page"><a href="../why-teaching-does-not-scale/index.html"><img src="../../assets/journal/hourglass-440.webp" srcset="../../assets/journal/hourglass-440.webp 440w, ../../assets/journal/hourglass.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 12 · reading</span><span class="zh" lang="zh-CN">第 12 篇 · 正在读</span></span><span class="t"><span class="en">Why Teaching Does Not Scale</span><span class="zh" lang="zh-CN">为什么教学难以扩展</span></span></a></li>
-      <li><a href="../teaching-and-supervision-are-different-jobs/index.html"><img src="../../assets/journal/chalk-440.webp" srcset="../../assets/journal/chalk-440.webp 440w, ../../assets/journal/chalk.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 13</span><span class="zh" lang="zh-CN">第 13 篇</span></span><span class="t"><span class="en">Teaching and Supervision Are Different Jobs</span><span class="zh" lang="zh-CN">教学与监督是两份不同的工作</span></span></a></li>
+      <li><a href="../minimal-cognitive-steps/index.html"><img data-cover src="../../assets/journal/stones-440.webp" srcset="../../assets/journal/stones-440.webp 440w, ../../assets/journal/stones.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 1</span><span class="zh" lang="zh-CN">第 1 篇</span></span><span class="t"><span class="en">Where Did the Last Student Go?</span><span class="zh" lang="zh-CN">最后一名哪里去了？</span></span></a></li>
+      <li><a href="../measuring-cognitive-limits/index.html"><img data-cover src="../../assets/journal/vine-440.webp" srcset="../../assets/journal/vine-440.webp 440w, ../../assets/journal/vine.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 2</span><span class="zh" lang="zh-CN">第 2 篇</span></span><span class="t"><span class="en">Can We Measure the Limits of Human Cognition?</span><span class="zh" lang="zh-CN">人类的认知极限能否被测量？</span></span></a></li>
+      <li><a href="../direct-knowledge-acquisition/index.html"><img data-cover src="../../assets/journal/musicbox-440.webp" srcset="../../assets/journal/musicbox-440.webp 440w, ../../assets/journal/musicbox.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 3</span><span class="zh" lang="zh-CN">第 3 篇</span></span><span class="t"><span class="en">What If Knowledge Could Be Written Directly into the Brain?</span><span class="zh" lang="zh-CN">如果知识可以直接写入大脑</span></span></a></li>
+      <li><a href="../why-learn-when-ai-is-smarter/index.html"><img data-cover src="../../assets/journal/lens-440.webp" srcset="../../assets/journal/lens-440.webp 440w, ../../assets/journal/lens.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 4</span><span class="zh" lang="zh-CN">第 4 篇</span></span><span class="t"><span class="en">Why Learn When AI Is Smarter Than Us?</span><span class="zh" lang="zh-CN">当 AI 比人类更聪明，学习还有什么意义？</span></span></a></li>
+      <li><a href="../why-technological-progress-makes-us-fear/index.html"><img data-cover src="../../assets/journal/timeclock-440.webp" srcset="../../assets/journal/timeclock-440.webp 440w, ../../assets/journal/timeclock.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 5</span><span class="zh" lang="zh-CN">第 5 篇</span></span><span class="t"><span class="en">Why Does Technological Progress Make Us Fear the Future?</span><span class="zh" lang="zh-CN">为什么技术越进步，人们反而越害怕未来？</span></span></a></li>
+      <li><a href="../seeking-truth-or-proving-ourselves-right/index.html"><img data-cover src="../../assets/journal/compass-440.webp" srcset="../../assets/journal/compass-440.webp 440w, ../../assets/journal/compass.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 6</span><span class="zh" lang="zh-CN">第 6 篇</span></span><span class="t"><span class="en">Are We Seeking Truth, or Trying to Prove Ourselves Right?</span><span class="zh" lang="zh-CN">我们是在追求真理，还是在证明自己正确？</span></span></a></li>
+      <li><a href="../after-you-have-beaten-everyone/index.html"><img data-cover src="../../assets/journal/podium-440.webp" srcset="../../assets/journal/podium-440.webp 440w, ../../assets/journal/podium.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 7</span><span class="zh" lang="zh-CN">第 7 篇</span></span><span class="t"><span class="en">After You’ve Beaten Everyone, Then What?</span><span class="zh" lang="zh-CN">当你赢过所有人之后呢？</span></span></a></li>
+      <li><a href="../arrogance-is-not-what-you-need/index.html"><img data-cover src="../../assets/journal/piano-440.webp" srcset="../../assets/journal/piano-440.webp 440w, ../../assets/journal/piano.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 8</span><span class="zh" lang="zh-CN">第 8 篇</span></span><span class="t"><span class="en">Arrogance Is Not What You Need</span><span class="zh" lang="zh-CN">傲慢是你所不需要的</span></span></a></li>
+      <li><a href="../why-learning-resources-fail-to-reach-learners/index.html"><img data-cover src="../../assets/journal/ladder-440.webp" srcset="../../assets/journal/ladder-440.webp 440w, ../../assets/journal/ladder.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 9</span><span class="zh" lang="zh-CN">第 9 篇</span></span><span class="t"><span class="en">Why Good Learning Resources Fail to Reach the People Who Need Them</span><span class="zh" lang="zh-CN">为什么优质教育资源没有抵达需要它的人？</span></span></a></li>
+      <li><a href="../when-learning-starts-to-feel-like-failure/index.html"><img data-cover src="../../assets/journal/eraser-440.webp" srcset="../../assets/journal/eraser-440.webp 440w, ../../assets/journal/eraser.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 10</span><span class="zh" lang="zh-CN">第 10 篇</span></span><span class="t"><span class="en">When Learning Starts to Feel Like Failure</span><span class="zh" lang="zh-CN">当学习开始让人感到失败</span></span></a></li>
+      <li><a href="../the-classroom-does-not-need-30-robots/index.html"><img data-cover src="../../assets/journal/hooks-440.webp" srcset="../../assets/journal/hooks-440.webp 440w, ../../assets/journal/hooks.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 11</span><span class="zh" lang="zh-CN">第 11 篇</span></span><span class="t"><span class="en">The Classroom Does Not Need 30 Robots</span><span class="zh" lang="zh-CN">课堂不需要 30 个机器人</span></span></a></li>
+      <li aria-current="page"><a href="../why-teaching-does-not-scale/index.html"><img data-cover src="../../assets/journal/hourglass-440.webp" srcset="../../assets/journal/hourglass-440.webp 440w, ../../assets/journal/hourglass.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 12 · reading</span><span class="zh" lang="zh-CN">第 12 篇 · 正在读</span></span><span class="t"><span class="en">Why Teaching Does Not Scale</span><span class="zh" lang="zh-CN">为什么教学难以扩展</span></span></a></li>
+      <li><a href="../teaching-and-supervision-are-different-jobs/index.html"><img data-cover src="../../assets/journal/chalk-440.webp" srcset="../../assets/journal/chalk-440.webp 440w, ../../assets/journal/chalk.webp 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker"><span class="en">Essay 13</span><span class="zh" lang="zh-CN">第 13 篇</span></span><span class="t"><span class="en">Teaching and Supervision Are Different Jobs</span><span class="zh" lang="zh-CN">教学与监督是两份不同的工作</span></span></a></li>
     </ol>
   </section>
 </main>
 
 <footer class="foot" id="colophon">
   <div class="wrap">
+    <p class="foot-mast"><span><span class="en">Vol. 0, No. 1</span><span class="zh" lang="zh-CN">第 0 卷第 1 期</span></span><span><span class="en">Open instruments for teaching quality</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器</span></span><span>2026</span></p>
+    <p class="foot-word"><img src="../../assets/logo/teachometry-signature.svg" alt="Teachometry" width="1070" height="298" loading="lazy" decoding="async"></p>
     <div class="foot-grid">
-      <div class="foot-brand">
-        <p class="foot-word"><img src="../../assets/logo/teachometry-signature.svg" alt="Teachometry" width="300" height="84" loading="lazy" decoding="async"></p>
-        <p><span class="en">Open instruments for teaching quality.</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器。</span></p>
-        <p class="tb-line"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
-      </div>
       <nav aria-label="Footer">
-        <p class="kicker"><span class="en">Product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <p class="foot-h"><span class="en">The product</span><span class="zh" lang="zh-CN">产品</span></p>
         <a href="../../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
         <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
         <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
@@ -349,7 +376,7 @@
         <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
       </nav>
       <nav aria-label="Resources">
-        <p class="kicker"><span class="en">Resources</span><span class="zh" lang="zh-CN">资源</span></p>
+        <p class="foot-h"><span class="en">To read</span><span class="zh" lang="zh-CN">阅读</span></p>
         <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
         <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
         <a href="../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
@@ -358,7 +385,7 @@
         <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
       </nav>
       <nav aria-label="Project">
-        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <p class="foot-h"><span class="en">The project</span><span class="zh" lang="zh-CN">项目</span></p>
         <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
         <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
         <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
@@ -366,13 +393,17 @@
         <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
         <a href="../../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
       </nav>
-      <div class="colophon">
-        <p class="kicker"><span class="en">Colophon</span><span class="zh" lang="zh-CN">版权页</span></p>
-        <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
-      </div>
+      <figure class="foot-code">
+        <img src="../../assets/cases/spectrum.svg" width="270" height="62" loading="lazy" decoding="async" alt="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-en="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-zh="全部公开案例叠加后的光谱：线越粗，测这项能力的案例越多。">
+        <figcaption><span><span class="en">48 cases</span><span class="zh" lang="zh-CN">48 个案例</span></span><span><span class="en">27 capabilities</span><span class="zh" lang="zh-CN">27 项能力</span></span></figcaption>
+      </figure>
     </div>
-    <img class="foot-seal" src="../../assets/logo/teachometry-seal.svg" alt="" width="204" height="204" loading="lazy" decoding="async">
-    <div class="foot-legal"><p>© 2026 Teachometry · <span class="en">Developer Preview · Software Apache-2.0 · Content CC&nbsp;BY&nbsp;4.0</span><span class="zh" lang="zh-CN">开发者预览 · 软件 Apache-2.0 · 内容 CC&nbsp;BY&nbsp;4.0</span></p><a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a></div>
+    <div class="foot-legal">
+      <p><span class="en">© 2026 Teachometry. Developer Preview. Software Apache-2.0, content CC&nbsp;BY&nbsp;4.0.</span><span class="zh" lang="zh-CN">© 2026 Teachometry，开发者预览。软件 Apache-2.0，内容 CC&nbsp;BY&nbsp;4.0。</span></p>
+      <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
+      <p class="tb-line"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      <a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a>
+    </div>
   </div>
 </footer>
 

@@ -8,8 +8,9 @@ import { createHash } from "node:crypto";
 
 // as in the HTML parser, a script ends at the first "</script" followed by a space, "/" or ">", whatever comes after it
 const SCRIPT_ELEMENT = /<script\b([^>]*)>([\s\S]*?)<\/script(?=[\s/>])[^>]*>/giu;
-// a <script> runs only with no type, a JavaScript type or "module": any other type (JSON-LD) is a data block
-const RUNNABLE_TYPE = /^(?:module|(?:text|application)\/(?:java|ecma)script)$/iu;
+// a <script> runs only with no type, a JavaScript type or "module"; the browser asks the policy about a block of
+// speculation rules too. Any other type (JSON-LD) is a data block
+const RUNNABLE_TYPE = /^(?:module|speculationrules|(?:text|application)\/(?:java|ecma)script)$/iu;
 const CHARSET = /<meta charset="utf-8">/giu;
 
 /** The sha256 source expressions of the page's inline scripts, in page order, without repeats. */

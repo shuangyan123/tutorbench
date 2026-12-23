@@ -29,6 +29,7 @@ a.issue:hover { color: var(--lead-deep); }
 .essay-title {
   font-family: var(--f-display); font-weight: var(--serif-w, 500); letter-spacing: var(--serif-ls, -.015em);
   font-size: clamp(44px, 7.4vw, 108px); line-height: .96; margin: 0; text-wrap: balance; color: var(--ink);
+  overflow-wrap: break-word;
 }
 .essay-dek { font-family: var(--f-display); font-style: italic; font-size: clamp(21px, 2vw, 28px); line-height: 1.3; color: var(--ink-2); max-width: 30em; margin: 26px 0 0; text-wrap: pretty; }
 .essay-byline { margin-top: 30px; display: flex; gap: 22px; flex-wrap: wrap; }
@@ -94,6 +95,27 @@ a.issue:hover { color: var(--lead-deep); }
 .cover-plate figcaption { margin-top: 12px; line-height: 1.5; }
 .cover-plate figcaption b { color: var(--lead); font-weight: 500; }
 
+/* the line above a page: where it sits in the site, in words */
+.cf-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; font: italic 400 18px/1.4 var(--f-text); color: var(--ink-2); }
+.cf-top a { display: inline-block; padding-top: 4px; margin-top: -4px; border-bottom: 1px solid var(--hair-2); }
+.cf-top a:hover { color: var(--lead); border-color: currentColor; }
+:root[data-lang="zh"] .cf-top { font-size: 16px; font-style: normal; }
+@media (max-width: 860px) { .cf-top { font-size: 16px; } }
+/* a small heading inside a section */
+.mx-h { margin: 0 0 14px; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(26px, 2.4vw, 34px); line-height: 1.1; }
+:root[data-lang="zh"] .mx-h { font-weight: 600; font-size: 24px; }
+/* what only some readers need, folded under a rule */
+.cf-file { border-top: 1px solid var(--ink); border-bottom: 1px solid var(--hair-2); }
+.cf-file summary { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; padding: 16px 34px 16px 0; cursor: pointer; list-style: none; }
+.cf-file summary::-webkit-details-marker { display: none; }
+.cf-file summary h2 { margin: 0; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: 26px; line-height: 1.1; }
+.cf-file summary > span { font: 400 14px/1.5 var(--f-ui); color: var(--ink-3); overflow-wrap: anywhere; }
+.cf-file summary code { font-family: var(--f-mono); font-size: 13px; }
+.cf-file summary::after { content: "+"; position: absolute; right: 2px; top: 17px; font: 400 24px/1 var(--f-display); color: var(--ink-2); }
+.cf-file[open] summary::after { content: "−"; }
+:root[data-lang="zh"] .cf-file summary h2 { font-weight: 600; font-size: 21px; }
+@media print { .cf-file:not([open]) { display: block; } }
+
 .essay-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: clamp(24px, 6vw, 96px); padding-block: clamp(24px, 4vw, 56px) clamp(56px, 8vw, 120px); border-top: 1px solid var(--ink); }
 .essay-toc { position: sticky; top: calc(var(--bar-h) + 28px); align-self: start; }
 .essay-toc ol { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 2px; counter-reset: s; }
@@ -103,7 +125,8 @@ a.issue:hover { color: var(--lead-deep); }
 .essay-toc a:hover { color: var(--lead-deep); }
 
 .essay-text { min-width: 0; }
-.essay-text .prose { max-width: 34em; }
+.essay-text .prose { max-width: 31.5em; }   /* about 76 letters to a line; 34 characters in Chinese */
+:root[data-lang="zh"] .essay-text .prose { max-width: 34em; }
 .essay-text .prose > p { margin: 0 0 1.05em; }
 .essay-text .prose > p.first.en::first-letter {
   float: left; font-family: var(--f-display); font-size: 4.4em; line-height: .78; padding: .06em .1em 0 0; color: var(--lead);
@@ -114,7 +137,7 @@ a.issue:hover { color: var(--lead-deep); }
 
 .pull { margin: 2em 0; padding: 0 0 0 26px; border-left: 2px solid var(--lead); font-family: var(--f-display); font-style: italic; font-size: clamp(26px, 2.6vw, 36px); line-height: 1.22; color: var(--ink); max-width: 22em; text-wrap: balance; }
 
-.callout { margin: 2.2em 0; padding: 26px 28px; max-width: 34em; border-radius: 4px; background: rgba(255, 255, 255, .34); border: 1px solid var(--lead-soft); box-shadow: 0 18px 40px -26px var(--lead-shadow); }
+.callout { margin: 2.2em 0; padding: 26px 28px; max-width: 32em; border-radius: 4px; background: rgba(255, 255, 255, .34); border: 1px solid var(--lead-soft); box-shadow: 0 18px 40px -26px var(--lead-shadow); }
 .callout h3 { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(24px, 2.2vw, 30px); line-height: 1.15; margin: 8px 0 10px; color: var(--lead-deep); }
 .callout p { margin: 0; font-family: var(--f-text); font-size: 17px; line-height: 1.55; color: var(--ink-2); }
 .callout .kicker { color: var(--lead); }
@@ -270,39 +293,96 @@ a.issue:hover { color: var(--lead-deep); }
 .essay-nav .prev, .essay-nav .next { display: grid; gap: 4px; }
 
 /* ---- the Journal contents page */
-.jx-head { padding-block: calc(var(--bar-h) + clamp(40px, 7vw, 96px)) clamp(28px, 4vw, 56px); }
+.jx-head { padding-block: calc(var(--bar-h) + clamp(36px, 4.4vw, 64px)) clamp(24px, 2.6vw, 36px); }
 .jx-head .essay-title em { font-style: italic; }
 :root[data-lang="zh"] .jx-head .essay-title em { font-style: normal; }
 .jx-head .essay-dek { max-width: 36em; }
 .jx-contents { padding-bottom: clamp(48px, 7vw, 96px); }
-.jx-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(28px, 4vw, 56px) clamp(18px, 2.4vw, 36px); border-top: 1px solid var(--ink); padding-top: clamp(24px, 3vw, 40px); }
-.jx-entry a { display: grid; gap: 14px; color: var(--ink); }
-.jx-entry img { width: 100%; height: auto; aspect-ratio: 9 / 11; object-fit: cover; border-radius: 3px; box-shadow: 0 26px 50px -30px rgba(14, 15, 20, .6); transition: transform .35s ease; }
-@media (hover: hover) { .jx-entry a:hover img { transform: translateY(-4px); } }
-.jx-no { font-family: var(--f-mono); font-size: 12px; letter-spacing: .12em; color: var(--lead); }
-.jx-copy { display: grid; gap: 10px; }
-.jx-title { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(24px, 2.2vw, 32px); line-height: 1.08; text-wrap: balance; }
+/* the subjects: words in a row, the one in hand in italics (essays.js) */
+.jx-subjects { display: flex; flex-wrap: wrap; gap: 2px clamp(22px, 3vw, 44px); margin-bottom: clamp(24px, 3vw, 44px); border-top: 4px double var(--ink); border-bottom: 1px solid var(--ink); padding-block: 6px; }
+.jx-subjects[hidden] { display: none; }
+.jx-subjects button { padding: 9px 0 10px; border: 0; background: none; cursor: pointer; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(22px, 1.9vw, 27px); line-height: 1; color: var(--ink-3); transition: color .2s; }
+.jx-subjects button small { margin-left: 6px; font: 400 13px/1 var(--f-ui); font-variant-numeric: lining-nums; }
+.jx-subjects button:hover { color: var(--ink); }
+.jx-subjects button[aria-pressed="true"] { color: var(--lead); font-style: italic; }
+.jx-subjects button[aria-pressed="true"] small { font-style: normal; }
+.jx-subjects button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* the list: thirteen places on twelve columns, one large picture to every two or three small ones */
+.jx-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(56px, 7.2vw, 104px) clamp(18px, 2.2vw, 32px); }
+.jx-entry[hidden] { display: none; }
+.jx-entry { grid-column: span 3; }
+.jx-entry a { display: grid; gap: 16px; color: var(--ink); }
+/* nothing moves under the pointer: the picture comes a little closer, and the other essays step back */
+.jx-pic { display: block; overflow: hidden; }
+.jx-pic img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 11; object-fit: cover; transition: transform .6s cubic-bezier(.2, .6, .2, 1); }
+.jx-entry { transition: opacity .3s; }
+@media (hover: hover) {
+  .jx-entry a:hover img { transform: scale(1.035); }
+  .jx-list:has(a:hover) .jx-entry:not(:hover) { opacity: .5; }
+}
+.jx-copy { display: grid; gap: 10px; align-content: start; }
+.jx-when { font: italic 400 16px/1.4 var(--f-text); color: var(--ink-3); }
+.jx-title { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(24px, 2.1vw, 30px); line-height: 1.06; text-wrap: balance; }
 .jx-ex { font-family: var(--f-text); font-size: 16.5px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
-.jx-read { display: inline-flex; align-items: center; gap: 8px; font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--lead); }
-.jx-read svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; transition: transform .25s ease; }
-@media (hover: hover) { .jx-entry a:hover .jx-read svg { transform: translateX(3px); } }
-/* the first essay is the feature: wide, cover beside the copy */
-.jx-feature { grid-column: 1 / -1; }
-.jx-feature a { grid-template-columns: auto minmax(0, 380px) minmax(0, 1fr); align-items: end; gap: clamp(18px, 3vw, 48px); }
-.jx-feature .jx-no { align-self: start; font-size: 13px; }
-.jx-feature .jx-title { font-size: clamp(36px, 4.6vw, 68px); line-height: .98; }
-.jx-feature .jx-ex { font-size: clamp(18px, 1.5vw, 21px); max-width: 28em; }
-:root[data-lang="zh"] .jx-feature .jx-title { font-size: clamp(30px, 3.6vw, 52px); line-height: 1.25; }
+.jx-say { grid-column: 1 / -1; font-family: var(--f-display); font-style: italic; font-weight: var(--serif-w, 500); font-size: clamp(34px, 5vw, 76px); line-height: 1.02; letter-spacing: -.015em; text-wrap: balance; max-width: 15em; padding-bottom: clamp(20px, 3vw, 44px); }
+:is(.p1, .p2, .p5, .p9, .p10) .jx-ex { font-size: clamp(17px, 1.35vw, 19.5px); }
+.p1 { grid-column: 1 / -1; }
+.p1 a { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(28px, 4vw, 56px); align-items: end; }
+.p1 .jx-pic { margin-left: calc(-1 * max(var(--gutter), (100vw - var(--maxw)) / 2 + var(--gutter))); height: clamp(420px, 44vw, 820px); }
+.p1 .jx-pic img { height: 100%; aspect-ratio: auto; }
+.p1 .jx-copy { gap: 18px; padding-bottom: 6px; }
+.p1 .jx-title { font-size: clamp(44px, 5.8vw, 96px); line-height: .94; }
+:is(.p2, .p9) .jx-title { font-size: clamp(32px, 3.4vw, 52px); line-height: 1; }
+.p2 { grid-column: 1 / 6; }
+.p3 { grid-column: 7 / 10; margin-top: 150px; }
+.p4 { grid-column: 10 / 13; }
+.p5 { grid-column: 1 / 9; }
+.p5 a { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); gap: 32px; align-items: end; }
+.p5 img { aspect-ratio: 5 / 4; }
+.p5 .jx-title { font-size: clamp(28px, 2.7vw, 40px); }
+.p6 { grid-column: 10 / 13; }
+.p7 { grid-column: 1 / 4; align-self: end; }
+.p8 { grid-column: 5 / 8; align-self: end; }
+.p9 { grid-column: 8 / 13; }
+.p10 { grid-column: 1 / -1; border-top: 1px solid var(--ink); padding-top: clamp(28px, 3.4vw, 48px); }
+.p10 a { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 0 32px; align-items: end; }
+.p10 img { aspect-ratio: 16 / 9; }
+.p10 .jx-title { font-size: clamp(30px, 3vw, 46px); line-height: 1; }
+.p11 { grid-column: 1 / 5; }
+.p12 { grid-column: 6 / 9; margin-top: 90px; }
+.p13 { grid-column: 10 / 13; }
+/* one subject: the same essays in an even row, each picture the same size */
+.is-some .jx-entry { grid-column: span 4; margin-top: 0; padding-top: 0; border-top: 0; align-self: start; }
+.is-some .jx-entry a { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.is-some .jx-pic { margin: 0; height: auto; }
+.is-some .jx-pic img { height: auto; aspect-ratio: 9 / 11; }
+.is-some .jx-title { font-size: clamp(26px, 2.5vw, 36px); line-height: 1.04; }
+.is-some .jx-copy { gap: 10px; }
+.is-some .jx-say { display: none; }
+:root[data-lang="zh"] .jx-subjects button { font-weight: 600; font-size: clamp(18px, 1.5vw, 21px); }
+:root[data-lang="zh"] .jx-when { font-style: normal; font-size: 14.5px; }
+:root[data-lang="zh"] .jx-title { font-size: clamp(20px, 1.6vw, 23px); line-height: 1.4; }
+:root[data-lang="zh"] :is(.p2, .p9, .p10) .jx-title { font-size: clamp(24px, 2.4vw, 36px); line-height: 1.3; }
+:root[data-lang="zh"] .p5 .jx-title { font-size: clamp(22px, 2vw, 30px); }
+:root[data-lang="zh"] .p1 .jx-title { font-size: clamp(34px, 4.2vw, 68px); line-height: 1.22; }
+:root[data-lang="zh"] .is-some .jx-title { font-size: clamp(21px, 1.8vw, 26px); line-height: 1.38; }
+:root[data-lang="zh"] .jx-say { font-family: "Zhuque Fangsong", "Noto Serif SC", serif; font-style: normal; font-weight: 400; font-size: clamp(27px, 3.7vw, 56px); line-height: 1.35; letter-spacing: 0; }
+
+/* what the essays do not claim, said in the margin in the size of a remark */
+.jx-aside { border-top: 1px solid var(--ink); padding-top: 18px; }
+.jx-aside h2 { margin: 0 0 16px; font-family: var(--f-display); font-style: italic; font-weight: var(--serif-w, 500); font-size: clamp(30px, 3.2vw, 48px); line-height: 1.04; color: var(--lead-deep); text-wrap: balance; }
+.jx-aside p { margin: 0; font: 400 17px/1.55 var(--f-text); color: var(--ink-2); max-width: 32em; }
+.jx-aside ul { list-style: none; margin: 10px 0 14px; padding: 0; }
+.jx-aside li { padding: 7px 0; border-bottom: 1px solid var(--hair-2); font: italic 400 18px/1.4 var(--f-text); color: var(--ink); }
+:root[data-lang="zh"] .jx-aside h2 { font-family: "Zhuque Fangsong", "Noto Serif SC", serif; font-style: normal; font-weight: 400; font-size: clamp(25px, 2.5vw, 38px); line-height: 1.35; }
+:root[data-lang="zh"] .jx-aside li { font-style: normal; font-size: 16.5px; }
 
 .jx-premise { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 80px); align-items: start; padding-block: clamp(32px, 5vw, 64px); border-top: 1px solid var(--ink); }
-.jx-premise .callout { margin: 0; }
 .jx-h2 { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(32px, 3.6vw, 54px); line-height: 1.04; margin: 12px 0 16px; text-wrap: balance; }
 .jx-h2 em { font-style: italic; }
 :root[data-lang="zh"] .jx-h2 { font-weight: 600; font-size: clamp(26px, 2.8vw, 40px); line-height: 1.3; }
 :root[data-lang="zh"] .jx-h2 em { font-style: normal; }
 .jx-p { font-family: var(--f-text); font-size: 18px; line-height: 1.6; color: var(--ink-2); max-width: 32em; }
-.jx-not { list-style: none; margin: 12px 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.jx-not li { padding: 4px 11px; border: 1px dashed var(--hair-2); border-radius: 999px; font-family: var(--f-ui); font-size: 13.5px; color: var(--ink-2); }
 .jx-close { padding-block: clamp(32px, 5vw, 64px) clamp(56px, 8vw, 110px); border-top: 1px solid var(--ink); }
 .jx-links { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 22px; }
 .jx-links a { font-family: var(--f-mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--lead); border-bottom: 1px solid currentColor; padding-bottom: 3px; }
@@ -310,17 +390,47 @@ a.issue:hover { color: var(--lead-deep); }
 
 @media (max-width: 960px) {
   .jx-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .jx-feature a { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); }
-  .jx-feature .jx-no { display: none; }
+  .jx-entry, .is-some .jx-entry { grid-column: span 1; margin-top: 0; align-self: start; }
+  :is(.p1, .p5, .p10) { grid-column: 1 / -1; }
+  .p1 .jx-pic { height: auto; }
+  .p1 .jx-pic img { aspect-ratio: 9 / 10; }
   .jx-premise { grid-template-columns: 1fr; }
 }
+/* a phone: the large ones fill the page, the others are a line each with a small picture */
 @media (max-width: 620px) {
-  .jx-list { grid-template-columns: 1fr; }
-  .jx-feature a { grid-template-columns: 1fr; }
-  /* a phone shows each cover as a 4:3 crop, so the list is not a screen and more per essay */
-  .jx-entry img { max-width: 420px; aspect-ratio: 4 / 3; object-position: 50% 45%; }
+  .jx-list { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+  .jx-entry, .is-some .jx-entry { grid-column: 1; }
+  .jx-entry a, .is-some .jx-entry a { grid-template-columns: 34% minmax(0, 1fr); gap: 18px; align-items: start; }
+  .jx-entry:not(.p1, .p5, .p10) .jx-ex, .is-some .jx-ex { display: none; }
+  .jx-list:not(.is-some) :is(.p1, .p5, .p10) a { grid-template-columns: minmax(0, 1fr); }
+  .p1 .jx-pic { margin-inline: calc(-1 * var(--gutter)); }
+  .p1 .jx-pic img { aspect-ratio: 1; }
+  .is-some .jx-pic { margin-inline: 0; }
+  :is(.p2, .p9) .jx-title, .is-some .jx-title { font-size: 25px; line-height: 1.06; }
+  :root[data-lang="zh"] :is(.p2, .p9) .jx-title, :root[data-lang="zh"] .is-some .jx-title { font-size: 20px; line-height: 1.4; }
 }
-@media (prefers-reduced-motion: reduce) { .jx-entry img, .jx-read svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .jx-entry, .jx-pic img { transition: none; } .jx-entry a:hover img { transform: none; } }
+
+/* ---- an essay opens on its cover: half the window is the picture, the title takes the other half */
+.es .essay-head { padding: 0; }
+.es .essay-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; align-items: stretch; min-height: min(100svh, 68vw); }
+.es .cover-plate { order: -1; position: relative; justify-self: stretch; width: auto; max-width: none; }
+.es .cover-plate img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0; box-shadow: none; }
+.es .cover-plate figcaption { position: absolute; left: calc(100% + clamp(28px, 4.4vw, 80px)); bottom: clamp(24px, 3vw, 44px); width: min(27em, 40vw); margin: 0; font: italic 400 16px/1.45 var(--f-text); color: var(--ink-3); }
+.es .essay-grid > div { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: calc(var(--bar-h) + 32px) max(var(--gutter), (100vw - 1680px) / 2) 120px clamp(28px, 4.4vw, 80px); }
+.es .cf-top { margin: 0 0 clamp(20px, 2.4vw, 36px); }
+.es .essay-title { font-size: clamp(44px, calc(var(--en) * 1vw), calc(var(--en) * 17px)); line-height: .95; }
+:root[data-lang="zh"] .es .essay-title { font-size: clamp(36px, calc(var(--zh) * 1vw), calc(var(--zh) * 17px)); line-height: 1.2; }
+:root[data-lang="zh"] .es .cover-plate figcaption { font-style: normal; font-size: 14.5px; }
+@media (max-width: 860px) {
+  .es .essay-grid { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .es .cover-plate { height: 54svh; min-height: 300px; }
+  .es .cover-plate figcaption { display: none; }
+  .es .essay-grid > div { padding: 24px var(--gutter) 28px; }
+  .es .cf-top { margin-bottom: 14px; }
+  .es .essay-title { font-size: clamp(38px, calc(var(--en) * 2vw), 92px); }
+  :root[data-lang="zh"] .es .essay-title { font-size: clamp(31px, calc(var(--zh) * 1.7vw), 76px); }
+}
 
 /* Chinese prose is justified; headings, figures and asides are not */
 .essay-text .prose h2, .essay-text .prose figure, .essay-text .prose aside, .essay-text .prose blockquote { text-align: left; }
@@ -366,10 +476,6 @@ a.issue:hover { color: var(--lead-deep); }
 .essay-text .sources .notes-list a { color: var(--ink-2); text-decoration: none; }
 .essay-text .sources .notes-list a:hover { color: var(--lead-deep); border-bottom-color: currentColor; }
 .essay-text .prose strong { font-weight: 600; color: var(--ink); }
-/* Chinese headings: break between words only */
-/* Chinese titles break only where the source marks a word boundary (<wbr> or a space); a run too long for its
-   column still wraps rather than spilling over the column beside it */
-:root[data-lang="zh"] .essay-title .zh, :root[data-lang="zh"] .essay-text h2 .zh { word-break: keep-all; overflow-wrap: anywhere; }
 :root[data-lang="zh"] .ratio .rt-frac, :root[data-lang="zh"] .studies .s-name { font-weight: 600; font-size: 19px; line-height: 1.5; }
 :root[data-lang="zh"] .studies .s-v, :root[data-lang="zh"] .rt-log li { line-height: 1.7; }
 :root[data-lang="zh"] .essay-text .sources .src-h { font-weight: 500; font-size: 12px; line-height: 1.4; letter-spacing: .08em; }
@@ -716,3 +822,10 @@ a.issue:hover { color: var(--lead-deep); }
 .essay-cite { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--hair); }
 .essay-cite .kicker { margin: 0 0 8px; }
 .essay-cite #cite-text { margin: 0; font: 400 14px/1.55 var(--f-ui); color: var(--ink-2); overflow-wrap: anywhere; }
+
+/* one line at the end of a section that leads out of it: said in the text face, the link underlined */
+.jx-out { margin: 28px 0 0; max-width: 40em; font: italic 400 clamp(18px, 1.35vw, 21px)/1.5 var(--f-text); color: var(--ink-2); text-wrap: pretty; }
+.jx-out a { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .28em; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+.jx-out a:hover { text-decoration-color: currentColor; }
+:root[data-lang="zh"] .jx-out { font-style: normal; line-height: 1.75; }
+.essay-text > .jx-out { margin: 44px 0 0; }

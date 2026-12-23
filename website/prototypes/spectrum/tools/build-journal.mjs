@@ -537,20 +537,8 @@ function prose(text, zh = false) {
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(zh ? /〔资料 ?(\d+)〕/g : /\s?\[(\d+)\]/g, (m, n) => `<a class="fn" href="#source-${n}" aria-label="${zh ? `资料 ${n}` : `Source ${n}`}">${n}</a>`);
 }
-// Chinese headings break only between words (a long one otherwise splits a word across lines)
-const seg = new Intl.Segmenter("zh-CN", { granularity: "word" });
-// words the segmenter splits but a reader does not: no line break inside these
-const ZH_KEEP = ["所有人"];
-function zhWordCuts(text) {
-  const cuts = []; let at = 0;
-  for (const { segment } of seg.segment(text)) { at += segment.length; cuts.push(at); }
-  const inside = (c) => ZH_KEEP.some((w) => { for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + 1)) if (c > i && c < i + w.length) return true; return false; });
-  const words = []; let from = 0;
-  for (const c of cuts) if (!inside(c)) { words.push(text.slice(from, c)); from = c; }
-  return words;
-}
-const zhHead = (en) => zhWordCuts(Z(en)).map(esc).join("<wbr>");
-const biH = (en) => bi(esc(en), zhHead(en));
+// where a Chinese title may break is decided once for every page, when it is published (breakChineseTitles)
+const biH = (en) => biE(en);
 function sources(list) {
   return `<section class="sources" aria-labelledby="sources">
           <h2 id="sources" class="src-h">${biE("Sources and further reading", "资料来源与延伸阅读")}</h2>
@@ -624,21 +612,21 @@ function essayPage(p, idx) {
   const prev = BLOG_POSTS[idx - 1], next = BLOG_POSTS[idx + 1];
   const navLink = (q, dir) => q ? `<a class="${dir}" href="../${slug(q)}/index.html"><span class="kicker">${dir === "prev" ? bi("Previous essay", "上一篇") : bi("Next essay", "下一篇")}</span><span class="t">${biE(q.title)}</span></a>` : "<span></span>";
 
-  const main = `<main id="main">
+  const main = `<main id="main" class="es">
   <header class="essay-head">
-    <div class="wrap essay-grid">
+    <div class="essay-grid">
       <div>
-        <p class="essay-meta kicker"><a class="issue" href="../index.html">${bi(`Essay ${idx + 1} of ${n}`, `第 ${idx + 1} 篇札记，共 ${n} 篇`)}</a><span class="rule" aria-hidden="true"></span><span>${biE(p.category)}</span><time datetime="${DATE_ISO[p.publishedDate]}">${biE(p.publishedDate)}</time></p>
-        <h1 class="essay-title is-essay">${biH(p.title)}</h1>
+        <p class="cf-top"><span><a href="../index.html">${biE("Essays")}</a>${bi(`, ${idx + 1} of ${n}`, `，第 ${idx + 1} 篇，共 ${n} 篇`)}</span><time datetime="${DATE_ISO[p.publishedDate]}">${biE(p.publishedDate)}</time></p>
+        <h1 class="essay-title is-essay" style="--en:${titleSize(p.title.length, [30, 46, 60], [6.6, 5.5, 4.6, 4])};--zh:${titleSize(zhWords(Z(p.title)), [10, 16, 22], [6, 5, 4.2, 3.6])}">${biH(p.title)}</h1>
         ${biP("p", "essay-dek", esc(p.excerpt), esc(Z(p.excerpt)))}
         <div class="essay-by">
-          <p class="essay-byline kicker"><span>Teachometry</span><span>${bi(`${p.sections.length} sections · <span class="nw">about ${rt.en} min</span>`, `${p.sections.length} 节 · <span class="nw">约 ${rt.zh} 分钟</span>`)}</span></p>
+          <p class="essay-byline kicker"><span><a href="../../about/index.html">Teachometry</a></span><span>${bi(`${p.sections.length} sections · <span class="nw">about ${rt.en} min</span>`, `${p.sections.length} 节 · <span class="nw">约 ${rt.zh} 分钟</span>`)}</span></p>
           ${shareControl()}
         </div>
       </div>
-      <figure class="cover-plate">
-        <img src="../../assets/journal/${cover.img}" alt="${esc(cover.alt[0])}" width="900" height="1100" fetchpriority="high" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}">
-        <figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(esc(cover.cap[0]), esc(cover.cap[1]))}</figcaption>
+      <figure class="cover-plate" data-cover-open>
+        <img src="../../assets/journal/${cover.img}" alt="${esc(cover.alt[0])}" width="900" height="1100" fetchpriority="high" style="object-position:50% ${FOCUS[cover.img] ?? 50}%" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}">
+        <figcaption>${bi(esc(cover.cap[0]), esc(cover.cap[1]))}</figcaption>
       </figure>
     </div>
   </header>
@@ -656,6 +644,7 @@ ${body.filter(Boolean).join("\n")}
         ${callout({ label: "Evidence boundary", body: p.evidenceBoundary }, " boundary")}
 ${p.sources ? "        " + sources(p.sources) : ""}
       </div>
+      ${SUBJECT[s] === "teaching" ? biP("p", "jx-out", 'Now judge one yourself: a student, a tutor’s reply, one decision. <a href="../../micro-review/index.html">Try Micro-Review, about 60 seconds</a>', '轮到你来判断：一个学生，一段 Tutor 的回复，一个决定。<a href="../../micro-review/index.html">试试微评审，大约 60 秒</a>') : ""}
       <div class="essay-cite">
         <p class="kicker">${bi("Cite this essay", "引用本文")}</p>
         <p id="cite-text">${bi(esc(`Teachometry. “${p.title}${/[?!.]$/u.test(p.title) ? "" : "."}” Teachometry Essays, ${p.publishedDate}. https://teachometry.com/blog/${s}/`), esc(`Teachometry。《${Z(p.title)}》。Teachometry 札记，${Z(p.publishedDate)}。https://teachometry.com/zh-cn/blog/${s}/`))}</p>
@@ -678,6 +667,11 @@ ${issueRow(idx, "../")}
   return frame({ prefix: "../../", title: `${p.title} — Teachometry`, titleZh: `${Z(p.title)} — Teachometry`, description: p.description, body: main, current: "journal", css: ["journal.css"], scripts: ["share.js"] });
 }
 
+// where the subject of each cover sits (per cent from the top), for the crops that are wider than the picture
+const FOCUS = { "chalk.webp": 64, "compass.webp": 54, "eraser.webp": 62, "hooks.webp": 28, "hourglass.webp": 48, "ladder.webp": 46, "lens.webp": 44, "musicbox.webp": 42, "piano.webp": 38, "podium.webp": 60, "stones.webp": 72, "timeclock.webp": 42, "vine.webp": 32 };
+/** the size a title is set at, in hundredths of the window's width: the longer it is, the smaller */
+const titleSize = (length, steps, sizes) => sizes[steps.filter((n) => length > n).length];
+
 // a cover's 440px-wide copy, for the small plates (the row of all essays, the contents list)
 const thumb = (img) => img.replace(/\.webp$/u, "-440.webp");
 
@@ -685,38 +679,56 @@ function issueRow(current, base) {
   return `  <section class="wrap issue-row" aria-labelledby="issue-h">
     <p class="kicker" id="issue-h">${bi(`Essays · ${BLOG_POSTS.length} in all`, `札记 · 共 ${BLOG_POSTS.length} 篇`)}</p>
     <ol class="issue-cards">
-${BLOG_POSTS.map((q, i) => `      <li${i === current ? ' aria-current="page"' : ""}><a href="${base}${slug(q)}/index.html"><img src="${base}../assets/journal/${thumb(COVERS[slug(q)].img)}" srcset="${base}../assets/journal/${thumb(COVERS[slug(q)].img)} 440w, ${base}../assets/journal/${COVERS[slug(q)].img} 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker">${bi(`Essay ${i + 1}${i === current ? " · reading" : ""}`, `第 ${i + 1} 篇${i === current ? " · 正在读" : ""}`)}</span><span class="t">${biE(q.title)}</span></a></li>`).join("\n")}
+${BLOG_POSTS.map((q, i) => `      <li${i === current ? ' aria-current="page"' : ""}><a href="${base}${slug(q)}/index.html"><img data-cover src="${base}../assets/journal/${thumb(COVERS[slug(q)].img)}" srcset="${base}../assets/journal/${thumb(COVERS[slug(q)].img)} 440w, ${base}../assets/journal/${COVERS[slug(q)].img} 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker">${bi(`Essay ${i + 1}${i === current ? " · reading" : ""}`, `第 ${i + 1} 篇${i === current ? " · 正在读" : ""}`)}</span><span class="t">${biE(q.title)}</span></a></li>`).join("\n")}
     </ol>
   </section>`;
 }
 
 // ---------------------------------------------------------------- contents page
+// what each essay is about, for the row of subjects above the list
+const SUBJECTS = [["learning", "Learning", "学习"], ["teaching", "Teaching", "教学"], ["measuring", "Measuring", "测量"], ["future", "The future", "未来"]];
+const SUBJECT = {
+  [MS.slug]: "learning", [CL.slug]: "measuring", [DK.slug]: "future", [WL.slug]: "future", [TF.slug]: "future", [ST.slug]: "measuring",
+  [slug(beyondWinning)]: "measuring", [slug(arrogance)]: "learning", [slug(learningAccess)]: "learning",
+  "when-learning-starts-to-feel-like-failure": "learning", "the-classroom-does-not-need-30-robots": "teaching",
+  "why-teaching-does-not-scale": "teaching", "teaching-and-supervision-are-different-jobs": "teaching",
+};
+// the list is laid out like a magazine's contents, in thirteen places of different sizes; a longer list
+// starts again from the second. The tenth place opens on a line from its own essay.
+const PLACES = 13, WIDE = new Set([1, 5, 10]);
+const placeOf = (i) => (i < PLACES ? i + 1 : ((i - PLACES) % (PLACES - 1)) + 2);
 function contentsPage() {
-  const entry = (q, i, feature) => {
-    const rt = readingTime(q), c = COVERS[slug(q)];
-    return `      <li class="jx-entry${feature ? " jx-feature" : ""}">
-        <a href="${slug(q)}/index.html">
-          <span class="jx-no" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
-          <img src="../assets/journal/${c.img}" srcset="../assets/journal/${thumb(c.img)} 440w, ../assets/journal/${c.img} 900w" sizes="${feature ? "(max-width: 620px) min(420px, 100vw), 380px" : "(max-width: 620px) min(420px, 100vw), (max-width: 960px) 45vw, 30vw"}" alt="" width="900" height="1100"${feature ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}>
+  const entry = (q, i) => {
+    const rt = readingTime(q), c = COVERS[slug(q)], place = placeOf(i), first = i === 0;
+    const subject = SUBJECT[slug(q)];
+    if (!subject) throw new Error(`journal: no subject for ${slug(q)}`);
+    const say = place === 10 ? `\n          <span class="jx-say">${biE(q.pullQuote)}</span>` : "";
+    const sizes = first ? "(max-width: 620px) 100vw, 56vw" : WIDE.has(place) ? "(max-width: 960px) 94vw, 60vw" : "(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw";
+    return `      <li class="jx-entry p${place}" data-subject="${subject}">
+        <a href="${slug(q)}/index.html">${say}
+          <span class="jx-pic"><img data-cover src="../assets/journal/${c.img}" srcset="../assets/journal/${thumb(c.img)} 440w, ../assets/journal/${c.img} 900w" sizes="${sizes}" alt="" width="900" height="1100" style="object-position:50% ${FOCUS[c.img] ?? 50}%"${first ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}></span>
           <span class="jx-copy">
-            <span class="kicker">${biE(q.category)} · <time datetime="${DATE_ISO[q.publishedDate]}">${biE(q.publishedDate)}</time> · <span class="nw">${bi(`about ${rt.en} min`, `约 ${rt.zh} 分钟`)}</span></span>
+            <span class="jx-when"><time datetime="${DATE_ISO[q.publishedDate]}">${biE(q.publishedDate)}</time>${bi(`, ${rt.en} min`, `，${rt.zh} 分钟`)}</span>
             <span class="jx-title">${biE(q.title)}</span>
             <span class="jx-ex">${biE(q.excerpt)}</span>
-            <span class="jx-read">${biE("Read the essay")} <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
           </span>
         </a>
       </li>`;
   };
   const main = `<main id="main">
   <header class="wrap jx-head">
-    <p class="kicker essay-meta"><span class="issue">${biE("Essays")}</span><span class="rule" aria-hidden="true"></span><span>${bi(`${BLOG_POSTS.length} essays`, `${BLOG_POSTS.length} 篇札记`)}</span></p>
     <h1 class="essay-title">${bi(`${esc("Ideas that should become")} <em>${esc("testable questions.")}</em>`, `${esc(Z("Ideas that should become"))}<wbr><em>${esc(Z("testable questions."))}</em>`)}</h1>
     ${biP("p", "essay-dek", esc("The benchmark should stay evidence-first. These essays make the underlying hypotheses explicit: what teaching is, what AI might change, and what would have to be measured before stronger claims are justified."), esc(Z("The benchmark should stay evidence-first. These essays make the underlying hypotheses explicit: what teaching is, what AI might change, and what would have to be measured before stronger claims are justified.")))}
   </header>
 
-  <section class="wrap jx-contents" aria-label="Essays">
-    <ol class="jx-list">
-${BLOG_POSTS.map((q, i) => entry(q, i, i === 0)).join("\n")}
+  <section class="wrap jx-contents" aria-label="Essays" data-aria-label-en="Essays" data-aria-label-zh="札记">
+    <div class="jx-subjects" role="group" aria-label="Show essays about" data-aria-label-en="Show essays about" data-aria-label-zh="按主题看" data-subjects>
+      <button type="button" data-subject="" aria-pressed="true">${bi("Every essay", "全部")}<small>${BLOG_POSTS.length}</small></button>
+      ${SUBJECTS.map(([k, en, zh]) => `<button type="button" data-subject="${k}" aria-pressed="false">${bi(en, zh)}<small>${BLOG_POSTS.filter((q) => SUBJECT[slug(q)] === k).length}</small></button>`).join("\n      ")}
+    </div>
+    <p class="visually-hidden" role="status" data-subject-said></p>
+    <ol class="jx-list" data-essays>
+${BLOG_POSTS.map(entry).join("\n")}
     </ol>
   </section>
 
@@ -726,11 +738,10 @@ ${BLOG_POSTS.map((q, i) => entry(q, i, i === 0)).join("\n")}
       <h2 class="jx-h2">${biE("Questions before conclusions.")}</h2>
       ${biP("p", "jx-p", esc("The essays are a place for the ideas behind the benchmark: perspectives on teaching, AI, education, and measurement that should eventually become testable."), esc(Z("The essays are a place for the ideas behind the benchmark: perspectives on teaching, AI, education, and measurement that should eventually become testable.")))}
     </div>
-    <aside class="callout boundary">
-      <p class="kicker">${biE("Editorial boundary")}</p>
-      <h3>${biE("Hypotheses are not benchmark results.")}</h3>
+    <aside class="jx-aside">
+      <h2>${biE("Hypotheses are not benchmark results.")}</h2>
       ${biP("p", "", esc("These essays describe a long-run research direction. They do not establish that current AI systems have demonstrated:"), esc(Z("These essays describe a long-run research direction. They do not establish that current AI systems have demonstrated:")))}
-      <ul class="jx-not">${["long-term learning gains", "retention or transfer", "autonomous K–12 teaching", "workforce replacement", "real classroom effectiveness"].map((x) => `<li>${biE(x)}</li>`).join("")}</ul>
+      <ul>${["long-term learning gains", "retention or transfer", "autonomous K–12 teaching", "workforce replacement", "real classroom effectiveness"].map((x) => `<li>${biE(x)}</li>`).join("")}</ul>
       ${biP("p", "", esc("Those remain empirical questions. The benchmark keeps observable tutoring evidence separate from these broader claims."), esc(Z("Those remain empirical questions. The benchmark keeps observable tutoring evidence separate from these broader claims.")))}
     </aside>
   </section>
@@ -742,7 +753,7 @@ ${BLOG_POSTS.map((q, i) => entry(q, i, i === 0)).join("\n")}
     <p class="jx-links"><a href="../index.html#dispersion">${biE("How we measure")}</a><a href="../index.html#plates">${biE("Explore the benchmark")}</a></p>
   </section>
 </main>`;
-  return frame({ prefix: "../", title: "Essays — Teachometry", titleZh: "札记 — Teachometry", description: "Long-form notes on AI teaching, measurement, instructional autonomy, and the future structure of education.", body: main, current: "journal", css: ["journal.css"] });
+  return frame({ prefix: "../", title: "Essays — Teachometry", titleZh: "札记 — Teachometry", description: "Long-form notes on AI teaching, measurement, instructional autonomy, and the future structure of education.", body: main, current: "journal", css: ["journal.css"], scripts: ["essays.js"] });
 }
 
 // ---------------------------------------------------------------- write

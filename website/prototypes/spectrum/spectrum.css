@@ -4,15 +4,19 @@
    单一明亮主题（刻意不做暗色版）。 */
 
 /* Metric-matched stand-ins for the web fonts: until a web font arrives, its line is set in a local
-   face (Georgia, Times New Roman, Arial, Courier New) scaled to the same width and line height, so
+   face (Georgia, Times New Roman, Arial, Courier New, or the free faces of the same widths that Linux
+   carries in their place) scaled to the same width and line height, so
    the text does not reflow when the font swaps in. Values from the fonts' own metrics (capsize
-   method: size-adjust from the average letter width, ascent/descent from the font's vertical metrics). */
-@font-face { font-family: "Newsreader Fallback"; src: local("Georgia"); size-adjust: 91.75%; ascent-override: 80.11%; descent-override: 28.88%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
-@font-face { font-family: "Cormorant Garamond Fallback"; src: local("Times New Roman"); size-adjust: 96.98%; ascent-override: 95.27%; descent-override: 29.59%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
-@font-face { font-family: "Instrument Serif Fallback"; src: local("Times New Roman"); size-adjust: 83.94%; ascent-override: 117.94%; descent-override: 36.93%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
-@font-face { font-family: "Bodoni Moda Fallback"; src: local("Times New Roman"); size-adjust: 114.22%; ascent-override: 98.50%; descent-override: 35.02%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
-@font-face { font-family: "Geist Fallback"; src: local("Arial"); size-adjust: 104.76%; ascent-override: 95.94%; descent-override: 28.16%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
-@font-face { font-family: "Geist Mono Fallback"; src: local("Courier New"); size-adjust: 99.98%; ascent-override: 100.52%; descent-override: 29.50%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
+   method: size-adjust from the average letter width, ascent/descent from the font's vertical metrics).
+   The two italics are much narrower than their romans, so each has a stand-in of its own. */
+@font-face { font-family: "Newsreader Fallback"; src: local("Georgia"), local("Gelasio"); size-adjust: 91.75%; ascent-override: 80.11%; descent-override: 28.88%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
+@font-face { font-family: "Cormorant Garamond Fallback"; src: local("Times New Roman"), local("Liberation Serif"); size-adjust: 96.98%; ascent-override: 95.27%; descent-override: 29.59%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
+@font-face { font-family: "Newsreader Fallback"; font-style: italic; src: local("Georgia Italic"), local("Gelasio Italic"); size-adjust: 84.10%; ascent-override: 87.40%; descent-override: 31.51%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
+@font-face { font-family: "Cormorant Garamond Fallback"; font-style: italic; src: local("Times New Roman Italic"), local("Liberation Serif Italic"); size-adjust: 87.90%; ascent-override: 105.12%; descent-override: 32.65%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
+@font-face { font-family: "Instrument Serif Fallback"; src: local("Times New Roman"), local("Liberation Serif"); size-adjust: 83.94%; ascent-override: 117.94%; descent-override: 36.93%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
+@font-face { font-family: "Bodoni Moda Fallback"; src: local("Times New Roman"), local("Liberation Serif"); size-adjust: 114.22%; ascent-override: 98.50%; descent-override: 35.02%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
+@font-face { font-family: "Geist Fallback"; src: local("Arial"), local("Liberation Sans"); size-adjust: 104.76%; ascent-override: 95.94%; descent-override: 28.16%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
+@font-face { font-family: "Geist Mono Fallback"; src: local("Courier New"), local("Liberation Mono"); size-adjust: 99.98%; ascent-override: 100.52%; descent-override: 29.50%; line-gap-override: 0%; unicode-range: U+0000-024F, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF; }
 :root {
   --bg: #ccd6ec;          /* 雾蓝紫（参考 Noomo），与 TutorBench 蓝紫标同族 */
   --bg-2: #c3cee8;
@@ -23,7 +27,8 @@
   --glow-2: rgba(255, 232, 214, .5);
   /* the page's light: soft glows bleeding into the periwinkle, fixed to the window so the issue
      scrolls over it (tools/build-atmos.py). Opaque sheets use the same layer, so they stay one surface. */
-  --atmos: url(assets/atmos.webp) center / cover no-repeat fixed, var(--bg);
+  --light: url(assets/atmos.webp);
+  --atmos: var(--light) center / cover no-repeat fixed, var(--bg);
   --ink: #0e0f14;
   --ink-2: #2f3340;
   --ink-3: #4a5062;
@@ -99,7 +104,17 @@ body {
 }
 /* a fixed layer rather than background-attachment: fixed, which phones ignore */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: url(assets/atmos.webp) center / cover no-repeat; }
+  background: var(--light) center / cover no-repeat; }
+/* each section stands in its own light: the same hour, with that section's gem in the glows. The body
+   says which (site-kit.mjs), and sheets that lie over the page (--atmos) take the same light. */
+body[data-light] { --atmos: var(--light) center / cover no-repeat fixed, var(--bg); }
+body[data-light="method"] { --light: url(assets/light/method.webp); }
+body[data-light="cases"] { --light: url(assets/light/cases.webp); }
+body[data-light="results"] { --light: url(assets/light/results.webp); }
+body[data-light="essays"] { --light: url(assets/light/essays.webp); }
+body[data-light="micro"] { --light: url(assets/light/micro.webp); }
+body[data-light="archive"] { --light: url(assets/light/archive.webp); }
+body[data-light="observatory"] { --light: url(assets/light/observatory.webp); }
 img, svg { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; }
@@ -113,17 +128,18 @@ p, li, dd, blockquote, figcaption { text-wrap-style: pretty; }
    hold a picture, and the Archive's own pages, keep their own marks */
 a[href^="http"]:not(:has(svg, img)):not(.share-item)::after { content: "\00a0↗"; font: 400 .8em/1 var(--f-ui); letter-spacing: 0; text-transform: none; }
 .ax a[href^="http"]::after { content: none; }
-/* selected text: ink on a pale violet, not the system's bright blue */
-::selection { background: #b4bde6; color: var(--ink); }
+/* selected text: ink on a pale tint of the section's own color, not the system's bright blue */
+::selection { background: #b4bde6; background: color-mix(in srgb, var(--lead, var(--c3)) 30%, #eef1fa); color: var(--ink); }
 /* a tap shows the site's own pressed state instead of the system's grey flash */
 html { -webkit-tap-highlight-color: transparent; }
 @media (hover: none) { a:active, button:active, summary:active { opacity: .66; } }
 :root[data-lang="en"] .zh { display: none !important; }
 :root[data-lang="zh"] .en { display: none !important; }
 
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .wrap { width: 100%; max-width: var(--maxw); margin-inline: auto; padding-left: max(var(--gutter), env(safe-area-inset-left, 0px)); padding-right: max(var(--gutter), env(safe-area-inset-right, 0px)); }
-.skip { position: absolute; left: 12px; top: -60px; z-index: 50; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 4px; }
-.skip:focus { top: 12px; }
+.skip { position: absolute; left: 12px; top: 12px; transform: translateY(calc(-100% - 24px)); z-index: 50; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 4px; }
+.skip:focus { transform: none; }
 
 /* ---------------------------------------------------------------- shared type */
 .mono, .kicker, .hero-q, .hero-corner, .hero-hint, .strip, .rh, .r-num, .sec-no + .kicker {
@@ -177,6 +193,7 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 .nav .nav-work::before { content: ""; position: absolute; left: calc(-.5 * (var(--nav-gap) + var(--work-gap)) - .5px); top: 50%; width: 1px; height: 14px; transform: translateY(-50%); background: var(--hair-2); }
 .bar-end { justify-self: end; display: flex; align-items: center; gap: 10px; }
 .lang { background: rgba(255, 255, 255, .4); border: 1px solid var(--hair-2); border-radius: 999px; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font: 500 12.5px/1 var(--f-ui); cursor: pointer; }
+.lang-opt svg { display: block; width: 1em; height: 1em; fill: currentColor; }   /* 中, drawn: one character would fetch a Chinese font on every English page */
 .lang-opt { opacity: .62; }   /* the other language stays readable (4.5:1) */
 .lang-sep { opacity: .3; }
 :root[data-lang="zh"] .lang-opt[data-opt="zh"], :root[data-lang="en"] .lang-opt[data-opt="en"] { opacity: 1; }
@@ -194,16 +211,49 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
   border-bottom: 1px solid var(--ink); box-shadow: 0 40px 60px -40px rgba(14, 15, 20, .35); padding-block: clamp(20px, 3vw, 36px) clamp(28px, 4vw, 48px); }
 .menu[hidden] { display: none; }
 html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: none; }
-.menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px clamp(24px, 4vw, 56px); }
+.menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px clamp(24px, 3.2vw, 44px); }
 .menu-col { display: grid; align-content: start; min-width: 0; }
-.menu-col .kicker { margin: 0 0 8px; }
-.menu-col a { display: block; padding: 9px 0 8px; border-bottom: 1px solid var(--hair-2); font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(22px, 2.1vw, 30px); line-height: 1.1; color: var(--ink); transition: padding .2s, color .2s; }
-.menu-col a:first-of-type { border-top: 1px solid var(--ink); }
-.menu-col a > span { display: inline-block; transition: transform .2s; }
-@media (hover: hover) { .menu-col a:hover > span { transform: translateX(6px); } }
-.menu-col a[aria-current="page"] { font-style: italic; }
-.menu-col a[aria-current="page"]::after { content: " ·"; color: var(--ink-3); }
-@media (max-width: 720px) { .menu-grid { grid-template-columns: minmax(0, 1fr); } .menu-col a { font-size: 22px; } }
+.menu-h, .foot-h { font: italic 400 17px/1.3 var(--f-text); color: var(--ink-2); }
+:root[data-lang="zh"] :is(.menu-h, .foot-h) { font-size: 15px; }
+.menu-h { margin: 0 0 10px; padding-bottom: 9px; border-bottom: 1px solid var(--ink); }
+/* a link: its name large, and beside it what is there */
+.menu-col a { --l: var(--ink); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding: 6px 0; color: var(--ink); transition: color .2s; }
+.menu-col a b { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(22px, 2vw, 29px); line-height: 1.12; }
+.menu-col a small { font: italic 400 15px/1.2 var(--f-text); color: var(--ink-3); }
+:root[data-lang="zh"] .menu-col a b { font-size: clamp(20px, 1.7vw, 24px); line-height: 1.32; }
+:root[data-lang="zh"] .menu-col a small { font-size: 13.5px; }
+.menu-col a[data-pic="methodology"], .menu-col a[data-pic="charter"] { --l: var(--c4); }
+.menu-col a:is([data-pic="cases"], [data-pic="benchmark"]) { --l: var(--c2); }
+.menu-col a[data-pic="results"] { --l: var(--c0); }
+.menu-col a[data-pic="essays"] { --l: var(--c3); }
+.menu-col a[data-pic="micro-review"] { --l: var(--c1); }
+.menu-col a[data-pic="archive"] { --l: #5b4535; }
+.menu-col a[data-pic="observatory"] { --l: #3a46a0; }
+.menu-col a:is([data-pic="run"], [data-pic="docs"]) { --l: #1c5f66; }
+.menu-col a[aria-current="page"] b { font-style: italic; }
+/* the one pointed at takes its section's color; the rest step back */
+.menu-col a[data-on] { color: var(--l); }
+.menu-col a[data-on] b { font-style: italic; }
+.menu-grid[data-pointing] .menu-col a:not([data-on]) { color: rgba(14, 15, 20, .6); }
+/* and its cover comes up beside the lists, over the last one */
+.menu-pic { display: none; }
+@media (min-width: 1100px) {
+  .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) 300px; }
+  .menu-pic { display: grid; align-content: start; gap: 10px; }
+  .menu-pic-stage { position: relative; aspect-ratio: 300 / 342; overflow: hidden; background: rgba(255, 255, 255, .28); }
+  .menu-pic-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: menu-pic .4s ease both; }
+  .menu-pic-stage img[src$=".svg"] { object-fit: contain; padding: 46px; background: #d5ddef; }
+  .menu-pic p { font: italic 400 15.5px/1.4 var(--f-text); color: var(--ink-2); min-height: 2.8em; }
+  :root[data-lang="zh"] .menu-pic p { font-size: 14px; }
+}
+@keyframes menu-pic { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .menu-pic-stage img { animation: none; } }
+:root[data-motion="reduce"] .menu-pic-stage img { animation: none; }
+@media (max-width: 720px) {
+  .menu-grid { grid-template-columns: minmax(0, 1fr); }
+  .menu-col a { justify-content: space-between; padding: 7px 0; }
+  .menu-col a small { text-align: right; }
+}
 @media (max-width: 400px) { .menu-btn { padding: 0 10px; gap: 7px; } .bar-end { gap: 6px; } .lang { padding: 0 9px; } .run-btn { padding: 0 10px 0 12px; } }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
@@ -230,6 +280,8 @@ html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: non
 .srch-close { margin-bottom: 12px; height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--hair-2); background: rgba(255, 255, 255, .4); font: 500 12.5px/1 var(--f-ui); color: var(--ink); cursor: pointer; }
 .srch-close:focus-visible, .srch-list a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .srch-status { margin: 12px 0 0; color: var(--ink-3); }
+.srch .kicker { font: italic 400 16px/1.4 var(--f-text); letter-spacing: 0; text-transform: none; }
+:root[data-lang="zh"] .srch .kicker { font-style: normal; font-size: 14.5px; }
 .srch-list { list-style: none; margin: 14px 0 0; padding: 0; }
 .srch-list a { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; overflow-wrap: anywhere; padding: 14px 0 15px; border-bottom: 1px solid var(--hair-2); color: var(--ink); }
 .srch-list li:first-child a { border-top: 1px solid var(--hair-2); }
@@ -272,7 +324,6 @@ html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: non
 :root[data-lang="zh"] .strip { font-family: var(--f-mono), var(--f-ui); letter-spacing: .08em; font-size: 11.5px; }
 .strip > :last-child { text-align: right; }
 .wordmark img { height: 24px; width: auto; }
-.foot-word img { width: min(300px, 100%); height: auto; }   /* the signature, as the footer's sign-off */
 .abstract { border-top: 1px solid var(--ink); padding-top: 14px; display: grid; gap: 10px; }
 
 /* ---------------------------------------------------------------- article sections */
@@ -393,21 +444,6 @@ html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: non
 .carry li::before { content: counter(c, lower-roman) "."; font-family: var(--f-text); font-style: italic; color: var(--ink-3); }
 .carry li b { font-weight: 600; color: var(--ink); }
 
-/* ---------------------------------------------------------------- §6 essays */
-.essays { border-top: 1px solid var(--ink); }
-.essays a { display: grid; gap: 8px; padding: 22px 0 24px; border-bottom: 1px solid var(--hair); }
-/* on hover the entry slides in by transform, which moves no other line on the page */
-.essays a > * { transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
-@media (hover: hover) { .essays a:hover > * { transform: translateX(10px); } }
-.essays h3 { font-family: var(--f-display); font-weight: 400; font-size: clamp(26px, 2.4vw, 36px); line-height: 1.05; }
-:root[data-lang="zh"] .essays h3 { font-weight: 600; font-size: clamp(20px, 1.7vw, 25px); line-height: 1.45; }
-.review { align-self: start; display: grid; gap: 14px; padding: 20px 20px 22px; background: var(--card); border: 1px solid var(--hair-2); position: sticky; top: calc(var(--bar-h) + 28px); }
-.review::before { content: none; }
-.review h3 { font-family: var(--f-display); font-weight: 400; font-size: 26px; line-height: 1.1; }
-.review h3 em { font-style: italic; }
-:root[data-lang="zh"] .review h3 { font-weight: 600; font-size: 19px; line-height: 1.5; }
-:root[data-lang="zh"] .review h3 em { font-style: normal; }
-.review p { font-size: 13.5px; line-height: 1.55; color: var(--ink-2); }
 .text-link { display: inline-flex; align-items: center; gap: 8px; font: 500 14px/1 var(--f-ui); border-bottom: 1px solid var(--ink); padding-bottom: 6px; justify-self: start; }
 
 /* ---------------------------------------------------------------- §7 reproduce */
@@ -432,27 +468,29 @@ html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: non
 .notes-list li > * { grid-column: 2; }   /* every part of a note sits in the text column, after the number */
 .notes-list a { border-bottom: 1px solid var(--hair-2); word-break: break-word; justify-self: start; }
 
-/* ---------------------------------------------------------------- footer / colophon */
-.foot { border-top: 1px solid var(--ink); padding-block: 40px 36px; }
-.foot .wrap { position: relative; }
-/* the engraved seal, stamped at the foot of the colophon like a press mark */
-.foot-seal { position: absolute; right: max(var(--gutter), env(safe-area-inset-right, 0px)); bottom: -6px; width: 112px; height: auto; transform: rotate(-9deg); opacity: .78; mix-blend-mode: multiply; pointer-events: none; }
-/* the legal line's rule stops short of the seal, instead of running through it */
-.foot-legal::before { content: ""; position: absolute; top: 0; left: 0; right: 136px; border-top: 1px solid var(--hair-2); }
-@media (max-width: 760px) { .foot-seal { position: static; display: block; width: 92px; margin: 28px 0 6px auto; } .foot-legal { padding-right: 0; } .foot-legal::before { right: 0; } }
-.foot-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 32px; font-size: 14px; }
-.foot-word { font-family: "Instrument Serif", "Instrument Serif Fallback", serif; font-size: 44px; line-height: 1; letter-spacing: -.02em; color: var(--ink); }
-.foot-grid nav, .colophon { display: grid; gap: 10px; align-content: start; }
+/* ---------------------------------------------------------------- footer / colophon
+   The issue's back cover: a masthead line, the signature across the whole measure, the lists, the
+   barcode (the summed spectrum of the public cases, drawn by tools/build-cases.mjs) and the small print. */
+.foot { padding-block: clamp(40px, 6vw, 84px) 34px; }
+.foot-mast { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0 20px; align-items: baseline; border-top: 4px double var(--ink); border-bottom: 1px solid var(--ink); padding-block: 13px; font: italic 400 17px/1.3 var(--f-text); color: var(--ink-2); }
+.foot-mast > :last-child { text-align: right; }
+:root[data-lang="zh"] .foot-mast { font-size: 15px; }
+.foot-word { margin-block: clamp(20px, 2.6vw, 34px) clamp(16px, 2vw, 26px); }
+.foot-word img { width: 100%; height: auto; }   /* the signature, as the footer's sign-off */
+.foot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(230px, 1.18fr); gap: 32px clamp(24px, 3vw, 40px); border-top: 1px solid var(--hair-2); padding-top: 22px; }
+.foot-grid nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px 20px; align-content: start; font: 400 14.5px/1.5 var(--f-ui); }
+.foot-h { grid-column: 1 / -1; color: var(--ink); margin-bottom: 4px; }
 /* 2px of padding taken back by the margin: the rows stay where they are, the links are 24px tall to tap */
-.foot-grid nav a { color: var(--ink-2); padding-block: 2px; margin-block: -2px; }
-.foot-grid nav a:hover { color: var(--ink); }
-.foot-brand { display: grid; gap: 12px; align-content: start; color: var(--ink-2); }
-.foot-brand p:nth-child(2) { font-family: var(--f-text); font-size: 18px; color: var(--ink); }
-.colophon p:last-child { font-family: var(--f-text); font-size: 14px; line-height: 1.6; color: var(--ink-2); }
-.tb-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; }
-.tb-line b { font-weight: 500; color: var(--ink); }
-.foot-legal { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-top: 40px; padding: 16px 136px 0 0; font: 400 11.5px/1.6 var(--f-mono); color: var(--ink-3); letter-spacing: .03em; }
-:root[data-lang="zh"] .foot-legal p { word-break: keep-all; }   /* break at the spaces between the items, not inside a word */
+.foot-grid nav a { color: var(--ink-2); padding-block: 2px; margin-block: -2px; justify-self: start; }
+.foot-grid nav a:hover { color: var(--ink); text-decoration: underline 1px; text-underline-offset: 4px; }
+.foot-code { justify-self: end; align-self: start; width: 100%; max-width: 300px; background: #f4f6fc; padding: 14px 16px 11px; }
+.foot-code img { width: 100%; height: 62px; }
+.foot-code figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin-top: 9px; font: 400 12px/1.4 var(--f-mono); color: var(--ink-2); }
+:root[data-lang="zh"] .foot-code figcaption { font-family: var(--f-mono), var(--f-ui); }
+.foot-legal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 32px; align-items: baseline; margin-top: 30px; font: 400 13px/1.6 var(--f-ui); color: var(--ink-3); }
+.foot-legal > :nth-child(2n) { justify-self: end; text-align: right; }
+.tb-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.tb-line b { font-weight: 500; color: var(--ink-2); }
 .foot-top { display: inline-flex; align-items: center; gap: 6px; padding-block: 6px; margin-block: -6px; color: var(--ink-2); white-space: nowrap; }
 .foot-top:hover { color: var(--ink); }
 .foot-top svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -474,22 +512,22 @@ html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: non
   .page { grid-template-columns: minmax(0, 1fr); }
   .rail { grid-template-columns: minmax(0, 1fr); border-bottom: 0; }
   .rail::after { top: 0; left: -2px; width: 3px; height: 100%; width: 1px; left: -1px; background: var(--ink); transform-origin: top; transform: scaleY(var(--beam, 0)); }
-  .review { position: relative; top: auto; }
   .notes-list { columns: 1; }
   .foot-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .foot-brand, .colophon { grid-column: 1 / -1; }
+  .foot-code { grid-column: 1 / -1; justify-self: start; }
+  .foot-legal { grid-template-columns: minmax(0, 1fr); }
+  .foot-legal > :nth-child(2n) { justify-self: start; text-align: left; }
 }
-/* phones: the footer fits about one screen. The three link lists stand side by side, the signature is
-   smaller, and the seal is stamped beside it instead of on a line of its own. */
+/* phones: the signature still runs the whole width; each list is two columns of links big enough to tap */
 @media (max-width: 640px) {
-  .foot { padding-block: 32px 28px; }
-  .foot-grid { gap: 24px 14px; font-size: 13.5px; }
-  .foot-grid nav { gap: 8px; }
-  .foot-brand { gap: 8px; padding-right: 92px; }
-  .foot-word img { width: 190px; }
-  .foot-brand p:nth-child(2) { font-size: 16px; }
-  .foot-seal { position: absolute; top: -8px; right: max(var(--gutter), env(safe-area-inset-right, 0px)); width: 78px; margin: 0; }
-  .foot-legal { margin-top: 28px; }
+  .foot { padding-block: 40px 28px; }
+  .foot-mast { grid-template-columns: 1fr auto; font-size: 15px; }
+  .foot-mast > :nth-child(2) { display: none; }
+  .foot-grid { grid-template-columns: minmax(0, 1fr); gap: 22px; padding-top: 18px; }
+  .foot-grid nav { font-size: 16px; gap: 1px 20px; }
+  .foot-grid nav a { padding-block: 5px; margin-block: 0; }
+  .foot-code { max-width: none; }
+  .foot-legal { margin-top: 22px; }
 }
 @media (max-width: 640px) {
   :root { --bar-h: 56px; }
@@ -509,14 +547,18 @@ html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: non
   html { scroll-behavior: auto; }
   [data-reveal] { transform: none; transition: none; }
   .rail::after { --beam: 1; transition: none; }
-  .hero, .hero[data-narrow] { height: auto; }
+  .hero, .hero[data-hero] { height: auto; }
 }
 :root[data-motion="reduce"] [data-reveal] { transform: none; transition: none; }
 :root[data-motion="reduce"] .rail::after { --beam: 1; transition: none; }
 :root[data-motion="reduce"] { scroll-behavior: auto; }
-:root[data-motion="reduce"] .hero, :root[data-motion="reduce"] .hero[data-narrow] { height: auto; }
+:root[data-motion="reduce"] .hero, :root[data-motion="reduce"] .hero[data-hero] { height: auto; }
 
 /* ---------------------------------------------------------------- spectral signature (signature.js) */
+.sig { display: block; width: 100%; height: 34px; border-radius: 3px; background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px rgba(14, 15, 20, .06); }
+.sig-cont { opacity: .2; }
+.sig-halo { opacity: .5; }
+.sig-tick { fill: rgba(14, 15, 20, .28); }
 
 /* Fig. 4 — atlas of signatures */
 .atlas { margin-block: clamp(18px, 2.4vw, 34px); }
@@ -561,9 +603,16 @@ html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: non
 :root[data-display="didone"][data-serif="bodoni"] .pq p { font-variation-settings: "opsz" 28; }
 :root[data-display="didone"] .display mark, :root[data-display="didone"] .display em, :root[data-display="didone"] .h2 em, :root[data-display="didone"] .pp-line em {
   font-family: var(--f-serif), serif; font-style: italic; font-weight: var(--serif-w); letter-spacing: -.02em; }
-:root[data-display="didone"] .wordmark, :root[data-display="didone"] .foot-word { font-family: var(--f-serif), serif; font-optical-sizing: auto; font-weight: var(--serif-w); letter-spacing: -.02em; }
+:root[data-display="didone"] .wordmark { font-family: var(--f-serif), serif; font-optical-sizing: auto; font-weight: var(--serif-w); letter-spacing: -.02em; }
 :root[data-display="didone"][data-lang="zh"] .display, :root[data-display="didone"][data-lang="zh"] .h2, :root[data-display="didone"][data-lang="zh"] .pp-line {
   font-family: "Noto Serif SC", "Songti SC", serif; font-weight: 600; letter-spacing: 0; }
+
+/* titles break between words: the published Chinese pages mark the places (breakChineseTitles in
+   src/cli/spectrum-site.ts), and nothing else in a title breaks unless a piece is longer than its line */
+html[data-route-lang="zh"] :is(h1, h2, h3, h4, .cf-q, .ax-finding, .jx-say, .jx-title, .jx-ex, .essay-dek, .ab-quote, .pull, .ax-pull, .ch-first, .pp-line, .qd-q, .ls-name, .mr-said, .wk-price, .d-turn, .m-deck, .t, .zh-keep) { word-break: keep-all; overflow-wrap: anywhere; }
+/* where nobody typed a space between Chinese and Latin, the browser leaves the usual quarter gap; an opening
+   quotation mark or bracket at the start of a line loses its blank half, so the left edge stays straight */
+:root[data-lang="zh"] body { text-autospace: normal; text-spacing-trim: trim-start; }
 
 /* Chinese italic layer. Chinese has no italic, and a slant on Chinese is the browser faking one, so on
    Chinese pages nothing fakes a slant (a real italic in an English line still shows). Where an English line
@@ -618,7 +667,7 @@ pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) tr
 .fn-pop[hidden] { display: none; }
 .fn-pop b { display: block; margin-bottom: 4px; font: 500 11px/1 var(--f-mono); letter-spacing: .08em; color: var(--lead, var(--c3)); }
 .fn-pop a { color: var(--ink); border-bottom: 1px solid var(--hair-2); }
-.fn-back, .essay-text .sources .notes-list a.fn-back { display: inline-block; padding: 2px 4px; border: 0; font-family: var(--f-mono); font-size: .9em; line-height: 1; color: var(--ink-3); }
+.fn-back, .essay-text .sources .notes-list a.fn-back { display: inline-block; min-width: 24px; box-sizing: border-box; padding: 6px 4px; margin-block: -4px; text-align: center; border: 0; font-family: var(--f-mono); font-size: .9em; line-height: 1; color: var(--ink-3); }
 .fn-back:hover { color: var(--ink); }
 /* a section's own link, beside its heading */
 /* the "#" follows its heading's size but never under 12 px, and is a 24 × 24 target */
@@ -635,7 +684,14 @@ pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) tr
   [aria-pressed="true"], [aria-current="page"], [aria-selected="true"] { text-decoration: underline 2px; text-underline-offset: 3px; }
   .lang-opt { opacity: 1; }
 }
-@media (hover: hover) { h2:hover > * > .h-link, h2:hover > .h-link, summary:hover h3 > .h-link { opacity: .7; } .h-link:hover { opacity: 1; color: var(--ink); } }
+/* a reader who asks for more contrast gets darker hairlines and secondary text, and solid sheets; one
+   who asks for less transparency gets the sheets solid too */
+@media (prefers-contrast: more) { :root { --ink-2: #14161d; --ink-3: #262a36; --hair: rgba(14, 15, 20, .5); --hair-2: rgba(14, 15, 20, .72); --lead-line: currentColor; } }
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .bar, .bar[data-scrolled], body .glass { background: #dbe3f2; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .cta-line, .lang, .menu-btn, .search-btn, .cite-copy, .srch-close { background: #eef2fa; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (hover: hover) { h2:hover > * > .h-link, h2:hover > .h-link { opacity: .7; } .h-link:hover { opacity: 1; color: var(--ink); } }
 @media (hover: none) { .h-link { opacity: .35; } }
 
 /* ---------------------------------------------------------------- print
@@ -644,7 +700,7 @@ pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) tr
 @media print {
   :root { --bg: #fff; --ink: #000; --ink-2: #111; --ink-3: #333; }
   html, body { background: #fff !important; color: #000; }
-  body::before, .bar, .menu, .skip, .foot-grid nav, .foot-seal, .foot-top, .essay-share, .essay-toc, .read-line,
+  body::before, .bar, .menu, .skip, .foot-grid, .foot-top, .essay-share, .essay-toc, .read-line,
   .ch-index, .essay-nav, .issue-row, [data-share], .cx-rail, .hero-hint { display: none !important; }
   main { padding-top: 0 !important; }
   * { box-shadow: none !important; text-shadow: none !important; }
@@ -652,7 +708,7 @@ pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) tr
   h1, h2, h3 { break-after: avoid; }
   figure, blockquote, tr, img { break-inside: avoid; }
   /* controls are for the screen: copy, "#", fold-all and search buttons, and the Archive's side column */
-  button, .h-link, .cite-copy, .ax-all, .ax-deep-side, .search-btn, [data-search-open] { display: none !important; }
+  button, .h-link, .ax-part-link, .cite-copy, .ax-all, .ax-deep-side, .search-btn, [data-search-open] { display: none !important; }
   .ax-deep-grid { display: block !important; }
   /* an essay starts on its first page: the cover shrinks beside the title instead of taking a page */
   .essay-head { min-height: 0 !important; padding-block: 0 12pt !important; }
@@ -668,3 +724,15 @@ button.cta { cursor: pointer; }   /* its colour comes from .cta-ink / .cta-line:
 .cite-copy { display: inline-flex; align-items: center; min-height: 28px; margin-top: 10px; padding: 0 12px; border: 1px solid var(--hair-2); border-radius: 999px; background: rgba(255, 255, 255, .45); font: 500 12.5px/1 var(--f-ui); color: var(--ink); cursor: pointer; }
 .cite-copy:hover { border-color: var(--ink); }
 .cite-copy:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- turning a page
+   Between two pages of the site the old one fades into the new one, and an essay's cover grows out of the
+   small picture that was pressed (the script in the head of index.html says which picture that is). */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+  ::view-transition-group(cover) { animation-duration: .56s; animation-timing-function: cubic-bezier(.32, .02, .12, 1); }
+  ::view-transition-image-pair(cover) { overflow: clip; }
+  ::view-transition-old(cover), ::view-transition-new(cover) { width: 100%; height: 100%; object-fit: cover; animation-duration: .3s; }
+  ::view-transition-group(bar) { z-index: 1; }
+}

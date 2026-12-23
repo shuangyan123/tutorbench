@@ -1,17 +1,19 @@
 /* global document, navigator, window */
-// Teachometry · Contact and Work with us: the copy button beside the email address. The address is
-// always shown as selectable text, because a mailto: link may do nothing in some viewers (or open the
-// system's "choose an app" dialog); the button only adds a copy. data-state drives the copy mark / tick.
+// Teachometry · copying the email address. On Work with us a button stands beside the address; on Contact
+// the address itself is the button and data-says names the line that answers. The address is always text
+// on the page, because a mailto: link may do nothing in some viewers (or open the system's "choose an
+// app" dialog). data-state drives the mark; only the answer is announced, not the return to idle.
 (function () {
   "use strict";
   var zh = function () { return document.documentElement.getAttribute("data-lang") === "zh"; };
   var apple = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
   Array.prototype.forEach.call(document.querySelectorAll("[data-copy-text]"), function (button) {
-    var label = button.querySelector("[data-copy-label]");
+    var label = button.querySelector("[data-copy-label]") || document.getElementById(button.getAttribute("data-says"));
     var text = button.getAttribute("data-copy-text");
     var reset = null;
     var say = function (state) {
       var words = button.getAttribute("data-" + state + "-" + (zh() ? "zh" : "en")) || "";
+      if (label) label.setAttribute("aria-live", state === "idle" ? "off" : "polite");
       if (label) label.textContent = apple ? words.replace("Ctrl+C", "⌘C") : words;
       button.setAttribute("data-state", state);
     };

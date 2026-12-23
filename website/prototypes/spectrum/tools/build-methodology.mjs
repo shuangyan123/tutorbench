@@ -290,7 +290,8 @@ const body = `
         ${h2(6)}
         <p class="m-deck">${bi(`${esc("Transparent enough to challenge.")}<br><em>${esc("Structured enough to reproduce.")}</em>`, `${esc(Z("Transparent enough to challenge."))}<br><em>${esc(Z("Structured enough to reproduce."))}</em>`)}</p>
         ${biPE("p", "", "Our methodology, rubrics, and benchmark data are openly available for inspection, feedback, and reuse. We invite the community to evaluate, critique, and build on this work.")}
-        <p class="m-links"><a href="${GITHUB}" rel="noreferrer">${biE("View on GitHub")} ${arrow}</a><a href="../index.html#plates">${biE("Explore the benchmark")} ${arrow}</a></p>`;
+        <p class="m-links"><a href="${GITHUB}" rel="noreferrer">${biE("View on GitHub")} ${arrow}</a><a href="../index.html#plates">${biE("Explore the benchmark")} ${arrow}</a></p>
+        ${biP("p", "jx-out", `Want this method pointed at your own tutor? <a href="../work-with-us/index.html">See how we work with teams.</a>`, `想用这套方法测你自己的 Tutor？<a href="../work-with-us/index.html">看看我们怎么和团队合作。</a>`)}`;
 
 const main = `<main id="main">
   <header class="essay-head">

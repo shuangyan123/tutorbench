@@ -13,7 +13,6 @@
 .ax .muted { color: var(--ink-3); }
 .ax .link { border-bottom: 1px solid var(--hair-2); transition: color .2s, border-color .2s; }
 .ax .link:hover { color: var(--lead); border-bottom-color: currentColor; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------------------------------------------------------------- page head */
 .ax-head { padding-block: calc(var(--bar-h) + clamp(40px, 8vw, 116px)) clamp(24px, 3vw, 44px); }
@@ -159,13 +158,13 @@
 .ax-pick { grid-row: 2; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 clamp(20px, 3vw, 44px); align-items: start; margin-top: 10px; border-top: 1px solid var(--hair-2); padding-top: 16px; }
 /* the index of shelves: large type, the shelf of the card in front marked by an arrow, the rest receding */
 .ax-idx { list-style: none; margin: 0; padding: 0; }
-.ax-idx button { display: block; width: 100%; padding: 1px 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(24px, 2.2vw, 34px); line-height: 1.14; text-wrap: balance; letter-spacing: -.015em; opacity: .5; transition: opacity .45s; }   /* the shelves not chosen still read at 3:1 (large type); the chosen one is full ink */
+.ax-idx button { display: block; width: 100%; padding: 1px 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(24px, 2.2vw, 34px); line-height: 1.14; text-wrap: balance; letter-spacing: -.015em; opacity: .68; transition: opacity .45s; }   /* the shelves not chosen still read at 3:1 (large type); the chosen one is full ink */
 :root[data-lang="zh"] .ax-idx button { font-weight: 600; font-size: clamp(21px, 1.95vw, 29px); line-height: 1.5; letter-spacing: 0; }
 .ax-idx button:hover { opacity: .72; }
 .ax-idx button[aria-pressed="true"] { opacity: 1; cursor: default; }
-.ax-idx .ar { display: inline-block; vertical-align: bottom; width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: width .5s cubic-bezier(.3, .7, .2, 1), opacity .35s; }
+.ax-idx .ar { font-family: var(--f-ui); display: inline-block; vertical-align: bottom; width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: width .5s cubic-bezier(.3, .7, .2, 1), opacity .35s; }
 .ax-idx [aria-pressed="true"] .ar { width: 1.2em; opacity: 1; }
-.ax-idx .n { display: inline-block; vertical-align: top; margin: .3em 0 0 .4em; font: 500 10.5px/1 var(--f-mono); letter-spacing: .08em; color: var(--ink-3); }
+.ax-idx .n { display: inline-block; vertical-align: top; margin: .3em 0 0 .4em; font: 500 10.5px/1 var(--f-mono); letter-spacing: .08em; color: inherit; }
 .ax-idx button:focus-visible { outline: 1.5px solid var(--lead); outline-offset: 3px; }
 .ax-pick .ax-steps { display: flex; align-items: center; gap: 12px; padding-top: 4px; }
 .ax-pick .ax-steps button { width: 38px; height: 38px; border: 1px solid var(--hair-2); border-radius: 50%; background: none; color: var(--ink); font: 400 16px/1 var(--f-ui); cursor: pointer; transition: border-color .2s, color .2s; }
@@ -196,7 +195,7 @@
 .ax-more:hover { color: var(--lead); border-color: var(--lead); }
 .ax-links { margin: 22px 0 0; display: flex; flex-wrap: wrap; gap: 14px 36px; }
 /* an axis says what it asks only on hover: a faint dotted underline, no icon */
-.ax-hint { text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; }
+.ax-hint { padding-block: 5px; margin-block: -5px; text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 
 /* registers: open questions, changes, crosswalk */
 .ax-reg { width: 100%; border-collapse: collapse; font: 400 15px/1.5 var(--f-ui); }
@@ -280,8 +279,31 @@
 .ax-rec-title { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(40px, 5.6vw, 84px); line-height: 1; letter-spacing: var(--serif-ls, -.015em); margin: 0 0 clamp(20px, 2.4vw, 32px); max-width: 13em; text-wrap: balance; }
 :root[data-lang="zh"] .ax-rec-title { font-weight: 600; font-size: clamp(32px, 4.2vw, 60px); line-height: 1.2; }
 .ax-rec-alt { margin: -10px 0 26px; font-family: var(--f-display); font-style: italic; font-size: 22px; color: var(--ink-3); }
-.ax-dates { margin: 0 0 18px; font: 400 14.5px/1.5 var(--f-ui); color: var(--ink-3); }   /* upright: the interface face has no true italic here */
-:root[data-lang="zh"] .ax-dates { font-style: normal; }
+.ax-dates { margin: 0; font: italic 400 17px/1.5 var(--f-text); color: var(--ink-3); }
+:root[data-lang="zh"] .ax-dates { font-style: normal; font-size: 15.5px; }
+/* a record opens on its finding, set largest, with its own postcard laid down beside it */
+.ax-own-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(230px, 25vw, 372px); gap: clamp(28px, 4.4vw, 72px); align-items: center; }
+.ax-where { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; margin: 0 0 clamp(18px, 2.2vw, 30px); font: italic 400 18px/1.4 var(--f-text); color: var(--ink-2); }
+.ax-where a { border-bottom: 1px solid var(--hair-2); padding-top: 4px; color: inherit; }
+.ax-where a:hover { color: var(--lead); border-color: currentColor; }
+.ax-where .id { font: 400 14px/1 var(--f-mono); color: var(--lead); }
+:root[data-lang="zh"] .ax-where { font-style: normal; font-size: 16px; }
+.ax-rec-title.is-small { font-size: clamp(26px, 2.4vw, 36px); line-height: 1.12; max-width: none; letter-spacing: 0; margin-bottom: clamp(16px, 2vw, 28px); }
+:root[data-lang="zh"] .ax-rec-title.is-small { font-size: clamp(21px, 1.9vw, 28px); line-height: 1.4; }
+.ax-own { display: block; aspect-ratio: 2 / 3; background: var(--pic) center / contain no-repeat; transform: rotate(3.2deg); filter: drop-shadow(0 26px 30px rgba(38, 40, 78, .34)) drop-shadow(0 3px 3px rgba(38, 40, 78, .2)); }
+.ax-rec-head .ax-status { margin-top: clamp(30px, 4vw, 60px); border-top: 4px double var(--ink); border-bottom: 0; }
+.ax-rec-head .ax-status > div { padding: 16px 18px 12px; border-left: 0; }
+.ax-rec-head .ax-status > div:first-child { padding-left: 0; }
+.ax-rec-head .ax-status dt { font: italic 400 16px/1.4 var(--f-text); letter-spacing: 0; text-transform: none; }
+.ax-rec-head .ax-status dd { margin-top: 2px; font: var(--serif-w, 500) clamp(23px, 1.95vw, 28px)/1.15 var(--f-display); }
+.ax-rec-head .ax-status dd small { margin-top: 6px; font: 400 15.5px/1.45 var(--f-text); }
+:root[data-lang="zh"] .ax-rec-head .ax-status dt { font-style: normal; font-size: 14.5px; font-family: var(--f-text); letter-spacing: 0; }
+:root[data-lang="zh"] .ax-rec-head .ax-status dd { font-weight: 600; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.4; }
+:root[data-lang="zh"] .ax-rec-head .ax-status dd small { font-size: 14.5px; line-height: 1.65; }
+/* a status word says what it asks, in place */
+.ax-why summary { display: inline; list-style: none; cursor: pointer; }
+.ax-why summary::-webkit-details-marker { display: none; }
+.ax-why p { margin: 4px 0 2px; font: 400 14.5px/1.45 var(--f-text); letter-spacing: 0; text-transform: none; color: var(--ink-2); }
 .ax-layout { display: grid; grid-template-columns: var(--ax-col) minmax(0, 1fr); gap: clamp(20px, 4vw, 72px); padding-top: clamp(32px, 4vw, 56px); }
 .ax-toc { position: sticky; top: calc(var(--bar-h) + 24px); align-self: start; }
 .ax-toc h2 { margin: 0 0 10px; font: 500 11.5px/1.4 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
@@ -300,6 +322,10 @@
 .ax-body p, .ax-body li { font: 400 17.5px/1.68 var(--f-text); color: var(--ink-2); }
 :root[data-lang="zh"] .ax-body p, :root[data-lang="zh"] .ax-body li { font-size: 16.5px; line-height: 1.95; }
 .ax-body p { margin: 0 0 16px; }
+/* a line of running text holds about 75 letters, or 38 Chinese characters; tables and figures keep the column */
+.ax-body :is(p, li, .ax-abs p) { max-width: 34em; }
+:root[data-lang="zh"] .ax-body :is(p, li, .ax-abs p) { max-width: 38em; }
+.ax-body p.ax-cite { max-width: none; }
 .ax-body ul.plain { padding-left: 0; margin: 0 0 18px; }
 .ax-body code { font: 400 .86em/1 var(--f-mono); background: var(--lead-soft); padding: 2px 5px; border-radius: 2px; overflow-wrap: anywhere; }
 .ax-body .ax-fig { margin: 26px 0 30px; }
@@ -357,7 +383,7 @@
 .ax-q dd { font: 400 15.5px/1.6 var(--f-ui); color: var(--ink-2); }
 .ax-q dd ul { margin: 0; padding-left: 1.05em; }
 .ax-q dd li { margin-bottom: 5px; }
-.ax-q .short { font: 400 16px/1.65 var(--f-text); color: var(--ink-2); margin: 0 0 10px; }
+.ax-q .short { max-width: 36em; font: 400 16px/1.65 var(--f-text); color: var(--ink-2); margin: 0 0 10px; }
 .ax-filter { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 22px; margin: 0 0 6px; font: 400 14px/1.4 var(--f-ui); color: var(--ink-3); }
 .ax-filter > span { padding-block: 6px; }   /* the label sits on the options' baseline */
 /* each option is at least 44 px wide to tap; the negative margin keeps the words where they were */
@@ -441,6 +467,12 @@ html:has(.b-tools) { scroll-padding-top: calc(var(--bar-h) + var(--tools-h, 0px)
   .b-tools .row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .b-tools .row > div:first-child { grid-column: 1 / -1; }
 }
+@media (max-width: 640px) {
+  /* the postcard lies in the corner, beside the line that says what the record is */
+  .ax-own-grid { display: block; position: relative; }
+  .ax-own { position: absolute; right: 6px; top: 2px; width: 29vw; }
+  .ax-where { flex-direction: column; justify-content: flex-end; min-height: 45vw; padding-right: 36vw; margin-bottom: 20px; }
+}
 @media (max-width: 680px) {
   .ax-sh, .ax-note { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .ax-month .lay { grid-template-columns: minmax(0, 1fr); gap: 8px; }
@@ -483,7 +515,7 @@ html:has(.b-tools) { scroll-padding-top: calc(var(--bar-h) + var(--tools-h, 0px)
   .b-reg td.d { order: 2; }
   .b-reg td.t { order: 3; flex: 1 1 100%; margin: 2px 0 4px; }
   .b-reg td.st { order: 4; font-size: 13px; color: var(--ink-2); }
-  .b-reg td.st + td.st::before { content: "·"; margin: 0 7px; color: var(--ink-3); }
+  .b-reg td.st:has(+ td.st)::after { content: "·"; margin: 0 7px; color: var(--ink-3); }   /* the dot ends a line, it never starts one */
   .b-reg tr.grp { padding: 0; border: 0; }
   .b-reg .grp td { flex: 1 1 100%; }
   }
@@ -530,8 +562,8 @@ ul.plain > li::before, .ax-bound li::before, .ax-q dd ul > li::before { content:
    picture, and how far its evidence reaches in three marks. Beneath it the whole record as written,
    every part folded and opened in place (build-archive.mjs `layered`). */
 .ax-two .ax-rec-head { padding-bottom: 0; }
-.ax-finding { max-width: 29em; margin: 0 0 clamp(18px, 2vw, 28px); font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: clamp(23px, 2.35vw, 34px); line-height: 1.28; color: var(--ink); text-wrap: pretty; }
-:root[data-lang="zh"] .ax-finding { font-style: normal; font-family: var(--f-text); font-weight: 500; font-size: clamp(19px, 1.7vw, 24px); line-height: 1.75; max-width: 31em; }
+.ax-finding { max-width: 11.4em; margin: 0 0 clamp(20px, 2.4vw, 34px); font-family: var(--f-display); font-style: italic; font-weight: var(--serif-w, 500); font-size: clamp(34px, 4.6vw, 76px); line-height: 1; letter-spacing: -.018em; color: var(--ink); text-wrap: balance; }
+:root[data-lang="zh"] .ax-finding { font-size: clamp(27px, 3.3vw, 54px); line-height: 1.34; max-width: 15em; }
 .ax-sf .ax-fig { margin-top: clamp(36px, 4.6vw, 68px); }
 .ax-sf .ax-fig figcaption { max-width: 60em; }
 /* the surface's picture as a detail: a plate with its caption beside it, as in a catalogue */
@@ -560,7 +592,7 @@ ul.plain > li::before, .ax-bound li::before, .ax-q dd ul > li::before { content:
 .ax-reach .see { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 12px 0 0; font: 400 13.5px/1.5 var(--f-ui); color: var(--ink-2); }
 .ax-reach .see .k { font: 500 10.5px/1.9 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
 :root[data-lang="zh"] .ax-reach .see .k { letter-spacing: .04em; font-size: 11.5px; font-family: var(--f-mono), var(--f-ui); }
-.ax-reach .see a { display: inline-flex; gap: 7px; align-items: baseline; border-bottom: 1px solid var(--hair-2); transition: color .2s, border-color .2s; }
+.ax-reach .see a { display: inline-flex; gap: 7px; align-items: baseline; padding-top: 5px; border-bottom: 1px solid var(--hair-2); transition: color .2s, border-color .2s; }
 .ax-reach .see .no { font: 500 11px/1 var(--f-mono); color: var(--lead); }
 .ax-reach .see a:hover { color: var(--lead); border-bottom-color: currentColor; }
 
@@ -614,6 +646,9 @@ ul.plain > li::before, .ax-bound li::before, .ax-q dd ul > li::before { content:
   .ax-part::details-content { block-size: 0; overflow-y: clip; transition: block-size .5s cubic-bezier(.22, .7, .2, 1), content-visibility .5s allow-discrete; }
   .ax-part[open]::details-content { block-size: auto; }
 }
+.ax-part-link { margin: 26px 0 0; }
+.ax-part-link a { display: inline-block; padding-block: 4px; font: 400 13.5px/1.4 var(--f-ui); color: var(--ink-3); border-bottom: 1px solid var(--hair-2); }
+.ax-part-link a:hover { color: var(--lead); border-bottom-color: currentColor; }
 .ax-figref { font: 400 14.5px/1.55 var(--f-ui) !important; color: var(--ink-3) !important; }
 .ax-figref a { color: var(--lead); border-bottom: 1px solid var(--lead-line); }
 .ax-citeblock { margin-top: clamp(44px, 5vw, 72px); }

@@ -21,6 +21,10 @@
 //     unchosen shelves keep their contrast, and so do the labels on pill buttons; an open phone
 //     menu holds the page still;
 //   - filters in the address (Archive register and questions, docs) open the same list;
+//   - on every kind of page, in both languages, no text has the colour of the ground it stands on;
+//   - Chinese titles break between words, not inside one, at eight widths from 360 to 1920 px;
+//   - without scripts the cover still shows its title, buttons and picture, the run page shows all
+//     five ways to run, and no control that only a script could answer is left standing;
 //   - printed pages drop the screen's controls (bar, copy, "#", search, the Archive's side column).
 // Scenarios cover 320/390/1024/1100/1440 px, English and /zh-cn/, and 200% text (every element's
 // computed font size doubled).
@@ -33,7 +37,7 @@ import { fileURLToPath } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "./website-browser.mjs";
 import { serve } from "./website-hit-test.mjs";
 
-/* global document, getComputedStyle, innerWidth, requestAnimationFrame, scrollTo, scrollY, location */
+/* global NodeFilter, document, getComputedStyle, innerWidth, requestAnimationFrame, scrollTo, scrollY, location */
 
 function scaleText(factor) {
   const all = [...document.querySelectorAll("body, body *")];
@@ -129,11 +133,11 @@ async function landAnchor(id) {
 }
 
 async function anchorPlace(id) {
-  // wait for the smooth scroll to stop
+  // wait for the smooth scroll to stop: three still looks in a row, since a busy machine can hold one frame for 100 ms
   let last = -1;
-  for (let i = 0; i < 60; i += 1) {
+  for (let i = 0, still = 0; i < 80 && still < 3; i += 1) {
     await new Promise((done) => setTimeout(done, 100));
-    if (Math.abs(scrollY - last) < 0.5) break;
+    still = Math.abs(scrollY - last) < 0.5 ? still + 1 : 0;
     last = scrollY;
   }
   const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
@@ -212,6 +216,71 @@ export function contrastProbe(selector, minimum) {
     if (ratio < minimum) problems.push(`"${el.textContent.trim().slice(0, 30)}" at ${ratio.toFixed(2)}:1`);
   }
   return { count, problems: problems.slice(0, 6) };
+}
+
+/** Text that has (nearly) the colour of the solid ground it stands on: a black label on a black pill. Text over pictures, gradients and glass is left to the eye. */
+export function sameColourProbe() {
+  const rgba = (value) => (value.match(/[\d.]+/gu) ?? []).map(Number);
+  const problems = new Set();
+  let count = 0;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement;
+    if (!node.data.trim() || !el || el.closest("script, style, noscript, svg, .visually-hidden, .skip")) continue;
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    let ground;
+    for (let n = el; n && !ground; n = n.parentElement) {
+      if (n.querySelector(":scope > :is(img, picture, video, canvas)")) break;   // the line is laid over a picture
+      const s = getComputedStyle(n);
+      const [r, g, b, a = 1] = rgba(s.backgroundColor);
+      if (s.backgroundImage !== "none" || (a > 0 && a < 0.99)) break;   // a picture, a gradient or a tint: not one flat colour
+      if (a >= 0.99) ground = [r, g, b];
+    }
+    if (!ground) continue;
+    count += 1;
+    const [r, g, b, a = 1] = rgba(getComputedStyle(el).color);
+    if (a > 0.5 && Math.max(Math.abs(r - ground[0]), Math.abs(g - ground[1]), Math.abs(b - ground[2])) < 24) problems.add(`"${node.data.trim().slice(0, 30)}" in <${el.tagName.toLowerCase()} class="${el.className}">`);
+  }
+  return { count, problems: [...problems].slice(0, 5) };
+}
+
+/** Chinese display lines (22px and up) that break inside a word: 「能帮／助学生」. */
+export function wordBreakProbe() {
+  const words = new Intl.Segmenter("zh", { granularity: "word" });
+  const problems = [];
+  let count = 0;
+  for (const el of document.querySelectorAll("main :is(h1, h2, h3, h4), main .cf-q, main .ax-finding, main .jx-title, main .t")) {
+    if (parseFloat(getComputedStyle(el).fontSize) < 22 || !el.checkVisibility()) continue;
+    count += 1;
+    const tops = [];
+    let text = "";
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (let i = 0; i < node.data.length; i += 1) {
+        const range = document.createRange();
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const box = range.getClientRects()[0];
+        text += node.data[i];
+        tops.push(box ? box.top + box.height / 2 : null);
+      }
+    }
+    const line = parseFloat(getComputedStyle(el).fontSize) * 0.7;
+    for (const { segment, index, isWordLike } of words.segment(text)) {
+      if (!isWordLike || !/^\p{Script=Han}{2,}$/u.test(segment)) continue;
+      const at = tops.slice(index, index + segment.length).filter((top) => top !== null);
+      if (at.length > 1 && Math.max(...at) - Math.min(...at) > line) problems.push(`「${text.slice(Math.max(0, index - 5), index + segment.length + 5).trim()}」 breaks inside ${segment}`);
+    }
+  }
+  return { count, problems: problems.slice(0, 5) };
+}
+
+/** Which of the selectors show something on the screen (used with scripts switched off). */
+export function shownProbe(selectors) {
+  return selectors.filter((selector) => [...document.querySelectorAll(selector)].some((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && Number(getComputedStyle(el).opacity) > 0.5;
+  }));
 }
 
 /** What a printed page keeps: controls that only work on screen should be gone. */
@@ -449,6 +518,43 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       if (count === 0) failures.push(`contrast ${path}: nothing matches ${selector}`);
       problems.forEach((problem) => failures.push(`contrast ${path} ${selector}: ${problem}`));
     }
+    // No text in the colour of its own ground, on every kind of page.
+    for (const path of ["/", "/about/", "/archive/", "/archive/all/", "/archive/research-001/", "/blog/", "/blog/why-teaching-does-not-scale/", "/charter/", "/community/", "/contact/", "/data/", "/data/cases/", "/data/cases/fraction-misconception-001/", "/data/heatmap/", "/data/trials/", "/docs/", "/leaderboard/", "/methodology/", "/micro-review/", "/models/", "/observatory/", "/run/", "/work-with-us/", "/404.html"]) {
+      for (const language of path === "/404.html" ? [""] : ["", "/zh-cn"]) {
+        await visit(origin + language + path, 1);
+        await page.evaluate("document.documentElement.classList.add('sec-all')");
+        const { problems } = await page.call(sameColourProbe);
+        checks += 1;
+        problems.forEach((problem) => failures.push(`same colour ${language}${path}: ${problem}`));
+      }
+    }
+    // Chinese titles break between words, however wide the window is.
+    for (const path of ["/", "/about/", "/archive/", "/archive/research-001/", "/blog/", "/blog/arrogance-is-not-what-you-need/", "/charter/", "/community/", "/contact/", "/data/", "/data/cases/fraction-misconception-001-zh-CN/", "/docs/", "/leaderboard/", "/methodology/", "/run/", "/work-with-us/"]) {
+      await visit(origin + "/zh-cn" + path, 1);
+      await page.evaluate("document.documentElement.classList.add('sec-all')");
+      for (const width of [360, 390, 430, 600, 820, 1024, 1440, 1920]) {
+        await page.viewport(width, 900);
+        const { count, problems } = await page.call(wordBreakProbe);
+        checks += 1;
+        if (count === 0) failures.push(`word breaks ${path} at ${width}px: no title found`);
+        problems.forEach((problem) => failures.push(`word breaks ${path} at ${width}px: ${problem}`));
+      }
+    }
+    // Scripts off (blocked, or lost on the way): the page still opens, and offers nothing it cannot do.
+    await page.viewport(1440, 900);
+    await page.setJavaScriptEnabled(false);
+    for (const [path, wanted] of [["/", ["#cover-title", ".hero-copy .cta-ink", ".hero-copy .cta-line", ".seq-still"]], ["/run/", ["h1", ...["quickstart", "health", "benchmark", "external-tutor", "advanced"].map((way) => `[data-run-panel="${way}"] pre`)]], ["/docs/", ["h1, h2", "[data-doc-entry]"]], ["/data/cases/", ["h1", "[data-case-item]"]], ["/contact/", ["#contact-email", ".ct-under a"]]]) {
+      for (const language of ["", "/zh-cn"]) {
+        await page.goto(origin + language + path);
+        await new Promise((done) => setTimeout(done, 2200));   // the cover's opening animation; a page without scripts has no timers of its own
+        const shown = await page.call(shownProbe, wanted);
+        const idle = await page.call(shownProbe, ["[data-search-open]", "[data-menu-toggle]", "[data-lang-toggle]", "[data-copy]", "[data-copy-run]", "[data-copy-code]", "input[data-doc-search]", "[data-case-filter-toggle]", "#case-filters", ".hero-hint"]);
+        checks += 1;
+        wanted.filter((selector) => !shown.includes(selector)).forEach((selector) => failures.push(`without scripts ${language}${path}: ${selector} does not show`));
+        idle.forEach((selector) => failures.push(`without scripts ${language}${path}: ${selector} shows, and does nothing`));
+      }
+    }
+    await page.setJavaScriptEnabled(true);
     // An open menu holds the page still on a phone: the wheel does not scroll what lies under it.
     await page.viewport(390, 800);
     for (const path of ["/about/", "/zh-cn/blog/"]) {
@@ -486,6 +592,9 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       checks += 1;
       left.forEach((problem) => failures.push(`print ${path}: ${problem} still shows`));
     }
+    await visit(origin + "/contact/", 1);
+    checks += 1;
+    if ((await page.call(shownProbe, ["#contact-email"])).length !== 1) failures.push("print /contact/: the address is missing from the paper");
     await page.send("Emulation.setEmulatedMedia", { media: "" });
     if (browser.failure) throw browser.failure;
   } catch (error) { errors.push(error); }
@@ -501,7 +610,10 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       } catch (error) { errors.push(error); }
     }
   }
-  if (errors.length) throw new AggregateError(errors, "Spectrum hit test or cleanup failed");
+  if (errors.length) {
+    failures.forEach((failure) => console.error(`  - ${failure}`));
+    throw new AggregateError(errors, "Spectrum hit test or cleanup failed");
+  }
   if (failures.length > 0) {
     console.error(`Spectrum hit test failed (${failures.length}):`);
     failures.forEach((failure) => console.error(`  - ${failure}`));

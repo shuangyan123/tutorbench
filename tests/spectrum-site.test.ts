@@ -119,7 +119,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
 
     const index = await page(`${locale}blog/index.html`);
     assert.ok(index.includes(`href="${slug}/"`), "new essay not linked on Journal index");
-    assert.ok(index.includes(locale ? "13 篇札记" : "13 essays"), "index count was not updated");
+    assert.ok(/(?:Every essay|全部)<\/span><small>13<\/small>/u.test(index), "index count was not updated");
 
     for (const [oldSlug, section] of old) {
       const oldRoute = `${locale}blog/${oldSlug}/`;
@@ -184,7 +184,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
       assert.ok(article.includes(`https://doi.org/${doi}`), `source link ${doi}`);
     }
     assert.ok(article.includes("assets/journal/podium.webp"), "cover plate");
-    assert.ok(article.includes(locale ? "第 7 篇札记，共 13 篇" : "Essay 7 of 13"), "essay number");
+    assert.ok(stripTags(article, "").includes(locale ? "札记，第 7 篇，共 13 篇" : "Essays, 7 of 13"), "essay number");
     const index = await page(`${locale}blog/index.html`);
     assert.ok(index.indexOf(`href="${winning}/"`) >= 0 && index.indexOf(`href="${winning}/"`) < index.indexOf(`href="${arrogance}/"`), "essays are listed newest first");
   }
@@ -224,7 +224,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
       for (const doi of essay.dois) assert.ok(article.includes(`https://doi.org/${doi}`), `${route}: source link ${doi}`);
       for (const link of essay.links) assert.ok(article.includes(`<a class="xref" href="${link}"`), `${route}: link ${link}`);
       assert.ok(article.includes(`assets/journal/${essay.cover}.webp`), "cover plate");
-      assert.ok(article.includes(locale ? `第 ${essay.n} 篇札记，共 13 篇` : `Essay ${essay.n} of 13`), "essay number");
+      assert.ok(stripTags(article, "").includes(locale ? `札记，第 ${essay.n} 篇，共 13 篇` : `Essays, ${essay.n} of 13`), "essay number");
     }
     const order = [learn, progress, truth, winning];
     const at = (html: string, needle: (slug: string) => string) => order.map((slug) => html.indexOf(needle(slug)));
@@ -271,7 +271,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
       for (const link of essay.links) assert.ok(article.includes(`<a class="xref" href="${link}"`), `${route}: link ${link}`);
       for (const figure of essay.figures) assert.ok(article.includes(`class="${figure}"`), `${route}: figure ${figure}`);
       assert.ok(article.includes(`assets/journal/${essay.cover}.webp`), "cover plate");
-      assert.ok(article.includes(locale ? `第 ${essay.n} 篇札记，共 13 篇` : `Essay ${essay.n} of 13`), "essay number");
+      assert.ok(stripTags(article, "").includes(locale ? `札记，第 ${essay.n} 篇，共 13 篇` : `Essays, ${essay.n} of 13`), "essay number");
       assert.ok(home.includes(`blog/${essay.slug}/`), `${route}: not on the home page`);
     }
     const order = [steps, limits, writing, learn];
@@ -306,7 +306,7 @@ test("each page keeps its route's title, description, robots and canonical metad
   assert.match(home, /<title>TutorBench by Teachometry — AI Tutor Evaluation<\/title>/u);
   assert.match(home, /<meta name="robots" content="index,follow/u);
   assert.match(home, /<link rel="canonical" href="https:\/\/example\.org\/tb\/">/u);
-  assert.match(home, /<html lang="en" data-lang="en" data-route-lang="en" data-route-depth="0">/u);
+  assert.match(home, /<html lang="en" data-lang="en" data-route-lang="en" data-route-depth="0" data-display="didone" data-serif="cormorant">/u);
   const docs = await page("docs/index.html");
   assert.match(docs, /<title>TutorBench Documentation — Teachometry<\/title>/u);
   assert.ok(docs.includes('<link rel="canonical" href="https://example.org/tb/docs/">'));
@@ -314,9 +314,9 @@ test("each page keeps its route's title, description, robots and canonical metad
   assert.match(zhDocs, /<title>TutorBench 文档 — Teachometry<\/title>/u);
   assert.ok(zhDocs.includes('<link rel="canonical" href="https://example.org/tb/zh-cn/docs/">'));
   const zhHome = await page("zh-cn/index.html");
-  assert.match(zhHome, /<html lang="zh-CN" data-lang="zh" data-route-lang="zh" data-route-depth="0">/u);
+  assert.match(zhHome, /<html lang="zh-CN" data-lang="zh" data-route-lang="zh" data-route-depth="0" data-display="didone" data-serif="cormorant">/u);
   assert.match(zhHome, /<link rel="canonical" href="https:\/\/example\.org\/tb\/zh-cn\/">/u);
-  assert.match(await page("zh-cn/data/cases/index.html"), /<html lang="zh-CN" data-lang="zh" data-route-lang="zh" data-route-depth="2">/u);
+  assert.match(await page("zh-cn/data/cases/index.html"), /<html lang="zh-CN" data-lang="zh" data-route-lang="zh" data-route-depth="2" data-display="didone" data-serif="cormorant">/u);
   // the model profile template is noindex, with its own title and description
   const profile = await page("models/profile/index.html");
   assert.match(profile, /<meta name="robots" content="noindex,follow">/u);
@@ -881,6 +881,17 @@ test("each indexed case page has a title of its own: the topic and the learner's
   assert.equal(titles.get("一元一次方程 · 未尝试便卡住 — Teachometry"), `${SITE_URL}/zh-cn/data/cases/hint-only-linear-equation-001-zh-CN/`);
 });
 
+test("the cases before and after a case are in the case's own language", async () => {
+  const files = (await htmlFiles(spectrum)).filter((name) => /^(?:zh-cn\/)?data\/cases\/[^/]+\/index\.html$/u.test(name));
+  assert.ok(files.length > 90);
+  for (const file of files) {
+    const nav = /<nav class="wrap essay-nav"[\s\S]*?<\/nav>/u.exec(await page(file))?.[0] ?? "";
+    const neighbours = [...nav.matchAll(/<a class="(?:prev|next)" href="[^"]*?([^/"]+)\/(?:index\.html)?"/gu)].map((match) => match[1] ?? "");
+    assert.ok(neighbours.length >= 1, `${file} names no case before or after it`);
+    for (const id of neighbours) assert.equal(/-zh-CN$/u.test(id), /-zh-CN\/index\.html$/u.test(file), `${file} leads to ${id}`);
+  }
+});
+
 test("every page carries a security policy that lets only its own scripts run", async () => {
   const files = await htmlFiles(spectrum);
   let inline = 0;
@@ -926,7 +937,7 @@ test("the home page shows the four newest essays, as its contents promise, and c
   for (const locale of ["", "zh-cn/"]) {
     const home = await page(`${locale}index.html`);
     const index = await page(`${locale}blog/index.html`);
-    const start = home.indexOf('<ul class="c-m essays">');
+    const start = home.indexOf('<ul class="essays">');
     const shown = [...home.slice(start, home.indexOf("</ul>", start)).matchAll(/<li><a href="blog\/([^/"]+)\//gu)].map((match) => match[1]);
     const all = [...new Set([...index.matchAll(/<a href="([a-z0-9-]+)\/"/gu)].map((match) => match[1]))];
     assert.equal(all.length, 13, `${locale}Journal index`);
@@ -1090,7 +1101,9 @@ test("every page asks to stay light, and the language button's name begins with 
       assert.match(html, /<meta name="color-scheme" content="only light">/u, file);
       const button = /<button class="lang"[^>]*aria-label="([^"]*)"[^>]*>([\s\S]*?)<\/button>/u.exec(html);
       if (button === null) continue;
-      const shown = stripTags(button[2] ?? "", "").replace(/\s+/gu, "");
+      // its 中 is a drawing (one character would fetch a Chinese font on every English page)
+      const shown = stripTags((button[2] ?? "").replace(/<svg\b[\s\S]*?<\/svg>/u, "中"), "").replace(/\s+/gu, "");
+      assert.match(shown, /^中\/EN$/u, file);
       assert.ok((button[1] ?? "").replace(/\s+/gu, "").startsWith(shown), `${file}: "${button[1]}" does not start with "${shown}"`);
     }
   }

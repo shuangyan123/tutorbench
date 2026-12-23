@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="../../../spectrum.css">
 <link rel="stylesheet" href="../../../journal.css">
 <link rel="stylesheet" href="../../../cases.css">
+<noscript><link rel="stylesheet" href="../../../noscript.css"></noscript>
 <script>
   // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
   // the site's fonts are fetched right after that first paint, so a slow connection never waits for
@@ -128,8 +129,34 @@
     if (location.hash === "#beads") root.classList.add("beads");
   })();
 </script>
+<script>
+  // Turning to an essay (spectrum.css, "turning a page"): the cover on the essay's page grows out of the
+  // small picture that led to it, and goes back into it on the way back.
+  (function () {
+    if (!("onpagereveal" in window) || !window.navigation) return;
+    function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
+    function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
+    function picture(url) {
+      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover]");
+      for (var i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return all[i];
+      return /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+    }
+    function turn(event, url) {
+      var t = event.viewTransition;
+      if (!t) return;
+      if (document.documentElement.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      var cover = url && picture(url), bar = document.querySelector(".bar");
+      if (!cover || !bar) return;
+      cover.style.viewTransitionName = "cover"; bar.style.viewTransitionName = "bar";
+      var done = function () { cover.style.viewTransitionName = bar.style.viewTransitionName = ""; };
+      t.finished.then(done, done);
+    }
+    addEventListener("pageswap", function (e) { turn(e, e.activation && e.activation.entry && e.activation.entry.url); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url); });
+  })();
+</script>
 </head>
-<body>
+<body data-light="cases">
 <a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
 
 <header class="bar" data-bar>
@@ -147,102 +174,95 @@
     <button class="search-btn" type="button" data-search-open aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6"/><path d="m10.2 10.2 3.9 3.9"/></svg><span class="sr-only"><span class="en">Search</span><span class="zh" lang="zh-CN">搜索</span></span></button>
     <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
     <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN: switch to Chinese" data-aria-label-en="中 / EN: switch to Chinese" data-aria-label-zh="中 / EN：切换到英文">
-      <span class="lang-opt" data-opt="zh" lang="zh-CN">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+      <span class="lang-opt" data-opt="zh"><svg viewBox="0 0 1000 1000" aria-hidden="true"><path d="M93 212H907V697H809V305H187V702H93ZM142 549H865V642H142ZM448 36H547V963H448Z"/></svg></span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
     </button>
     <a class="run-btn" href="../../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
   </div>
   <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
     <div class="wrap menu-grid">
       <div class="menu-col">
-        <p class="kicker"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
-        <a href="../../../index.html#contents"><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></a>
-        <a href="../../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
-        <a href="../../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
-        <a href="../../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
-        <a href="../../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
-        <a href="../../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <p class="menu-h"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../../../index.html#contents" data-pic="contents"><b><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></b></a>
+        <a href="../../../methodology/index.html" data-pic="methodology"><b><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></b> <small><span class="en">how a reply is read</span><span class="zh" lang="zh-CN">怎样读一段回复</span></small></a>
+        <a href="../../../data/cases/index.html" data-pic="cases"><b><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></b> <small><span class="en">24 situations</span><span class="zh" lang="zh-CN">24 个情境</span></small></a>
+        <a href="../../../leaderboard/index.html" data-pic="results"><b><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></b> <small><span class="en">scores and their evidence</span><span class="zh" lang="zh-CN">分数和证据</span></small></a>
+        <a href="../../../archive/index.html" data-pic="archive"><b><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></b> <small><span class="en">the research record</span><span class="zh" lang="zh-CN">研究的原始记录</span></small></a>
+        <a href="../../../blog/index.html" data-pic="essays"><b><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></b> <small><span class="en">open hypotheses</span><span class="zh" lang="zh-CN">还在检验的假设</span></small></a>
       </div>
       <div class="menu-col">
-        <p class="kicker"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
-        <a href="../../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
-        <a href="../../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
-        <a href="../../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
-        <a href="../../../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+        <p class="menu-h"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../../../run/index.html" data-pic="run"><b><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></b> <small><span class="en">five ways</span><span class="zh" lang="zh-CN">五种方式</span></small></a>
+        <a href="../../../observatory/index.html" data-pic="observatory"><b><span class="en">Observatory</span><span class="zh" lang="zh-CN">观测台</span></b> <small><span class="en">read a run</span><span class="zh" lang="zh-CN">逐步看一次运行</span></small></a>
+        <a href="../../../docs/index.html" data-pic="docs"><b><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></b></a>
+        <a href="../../../micro-review/index.html" data-pic="micro-review"><b><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></b> <small><span class="en">60 seconds</span><span class="zh" lang="zh-CN">60 秒</span></small></a>
+        <a href="../../../data/index.html" data-pic="benchmark"><b><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></b> <small><span class="en">the dataset</span><span class="zh" lang="zh-CN">数据集</span></small></a>
       </div>
       <div class="menu-col">
-        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
-        <a href="../../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
-        <a href="../../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
-        <a href="../../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
-        <a href="../../../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
-        <a href="../../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
-        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><span>GitHub</span></a>
+        <p class="menu-h"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../../about/index.html" data-pic="about"><b><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></b></a>
+        <a href="../../../charter/index.html" data-pic="charter"><b><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></b> <small><span class="en">eight articles</span><span class="zh" lang="zh-CN">八条</span></small></a>
+        <a href="../../../community/index.html" data-pic="community"><b><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></b></a>
+        <a href="../../../work-with-us/index.html" data-pic="work"><b><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></b></a>
+        <a href="../../../contact/index.html" data-pic="contact"><b><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></b></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><b><span>GitHub</span></b></a>
       </div>
+      <figure class="menu-pic" data-menu-pic aria-hidden="true"></figure>
     </div>
   </nav>
 </header>
 
 <main id="main" data-content-lang="zh-CN">
-  <header class="essay-head cd-head">
+  <header class="cf-head">
     <div class="wrap">
-      <nav class="cd-crumbs kicker" aria-label="Breadcrumb"><a href="../index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a><span aria-hidden="true">›</span><span aria-current="page" class="nocase" lang="zh-CN">光合作用</span></nav>
-      <div class="cd-head-grid">
+      <nav class="cf-top" aria-label="Breadcrumb"><span><a href="../index.html#case-library"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a><span class="en">, no. 23 of 24</span><span class="zh" lang="zh-CN">，第 23 个，共 24 个</span></span><span><span class="en">The same situation, </span><span class="zh" lang="zh-CN">同一个情境，</span><a href="../science-photosynthesis-concept-001/index.html"><span class="en">in English</span><span class="zh" lang="zh-CN">英文版</span></a></span></nav>
+      <blockquote class="cf-q cf-mid" lang="zh-CN">“植物是不是把阳光吃进去，然后就长大了？能解释一下吗？”</blockquote>
+      <svg class="cf-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs><linearGradient id="sig-cont" x1="0" x2="1" y1="0" y2="0"><stop offset="0.093" style="stop-color:var(--s0)"/><stop offset="0.296" style="stop-color:var(--s1)"/><stop offset="0.537" style="stop-color:var(--s2)"/><stop offset="0.759" style="stop-color:var(--s3)"/><stop offset="0.926" style="stop-color:var(--s4)"/></linearGradient><linearGradient id="sig-v" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".22" stop-color="#fff" stop-opacity="1"/><stop offset=".78" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="sig-m" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#sig-v)"/></mask><linearGradient id="sig-l0" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s0)" stop-opacity="0"/><stop offset=".3" style="stop-color:var(--s0)" stop-opacity=".55"/><stop offset=".5" stop-color="#fff9f2" stop-opacity="1"/><stop offset=".7" style="stop-color:var(--s0)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--s0)" stop-opacity="0"/></linearGradient><linearGradient id="sig-c0" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s0)" stop-opacity="0"/><stop offset=".5" style="stop-color:var(--s0)" stop-opacity="1"/><stop offset="1" style="stop-color:var(--s0)" stop-opacity="0"/></linearGradient><linearGradient id="sig-l1" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s1)" stop-opacity="0"/><stop offset=".3" style="stop-color:var(--s1)" stop-opacity=".55"/><stop offset=".5" stop-color="#fff9f2" stop-opacity="1"/><stop offset=".7" style="stop-color:var(--s1)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--s1)" stop-opacity="0"/></linearGradient><linearGradient id="sig-c1" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s1)" stop-opacity="0"/><stop offset=".5" style="stop-color:var(--s1)" stop-opacity="1"/><stop offset="1" style="stop-color:var(--s1)" stop-opacity="0"/></linearGradient><linearGradient id="sig-l2" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s2)" stop-opacity="0"/><stop offset=".3" style="stop-color:var(--s2)" stop-opacity=".55"/><stop offset=".5" stop-color="#fff9f2" stop-opacity="1"/><stop offset=".7" style="stop-color:var(--s2)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--s2)" stop-opacity="0"/></linearGradient><linearGradient id="sig-c2" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s2)" stop-opacity="0"/><stop offset=".5" style="stop-color:var(--s2)" stop-opacity="1"/><stop offset="1" style="stop-color:var(--s2)" stop-opacity="0"/></linearGradient><linearGradient id="sig-l3" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s3)" stop-opacity="0"/><stop offset=".3" style="stop-color:var(--s3)" stop-opacity=".55"/><stop offset=".5" stop-color="#fff9f2" stop-opacity="1"/><stop offset=".7" style="stop-color:var(--s3)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--s3)" stop-opacity="0"/></linearGradient><linearGradient id="sig-c3" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s3)" stop-opacity="0"/><stop offset=".5" style="stop-color:var(--s3)" stop-opacity="1"/><stop offset="1" style="stop-color:var(--s3)" stop-opacity="0"/></linearGradient><linearGradient id="sig-l4" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s4)" stop-opacity="0"/><stop offset=".3" style="stop-color:var(--s4)" stop-opacity=".55"/><stop offset=".5" stop-color="#fff9f2" stop-opacity="1"/><stop offset=".7" style="stop-color:var(--s4)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--s4)" stop-opacity="0"/></linearGradient><linearGradient id="sig-c4" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s4)" stop-opacity="0"/><stop offset=".5" style="stop-color:var(--s4)" stop-opacity="1"/><stop offset="1" style="stop-color:var(--s4)" stop-opacity="0"/></linearGradient></defs></svg><div class="cf-sig" style="--rows:1"><svg class="sig " viewBox="0 0 270 46" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="sig-cont" x="0" y="0" width="270" height="46" fill="url(#sig-cont)" mask="url(#sig-m)"/><g mask="url(#sig-m)"><rect class="sig-halo" x="5.200000000000001" y="0" width="19.599999999999998" height="46" fill="url(#sig-c0)"/><rect class="sig-line" data-slot="1" x="11.5" y="0" width="7" height="46" fill="url(#sig-l0)"/><rect class="sig-halo" x="35.2" y="0" width="19.599999999999998" height="46" fill="url(#sig-c0)"/><rect class="sig-line" data-slot="4" x="41.5" y="0" width="7" height="46" fill="url(#sig-l0)"/><rect class="sig-halo" x="115.2" y="0" width="19.599999999999998" height="46" fill="url(#sig-c2)"/><rect class="sig-line" data-slot="12" x="121.5" y="0" width="7" height="46" fill="url(#sig-l2)"/><rect class="sig-halo" x="245.2" y="0" width="19.599999999999998" height="46" fill="url(#sig-c4)"/><rect class="sig-line" data-slot="25" x="251.5" y="0" width="7" height="46" fill="url(#sig-l4)"/></g><rect class="sig-tick" x="4.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="24.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="34.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="54.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="64.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="74.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="84.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="94.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="104.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="114.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="134.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="144.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="154.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="164.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="174.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="184.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="194.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="204.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="214.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="224.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="234.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="244.65" y="42.5" width="0.7" height="3.5"/><rect class="sig-tick" x="264.65" y="42.5" width="0.7" height="3.5"/></svg>
+        <ul class="cf-caps" aria-label="Capability focus" data-aria-label-en="Capability focus" data-aria-label-zh="能力重点"><li style="--x:5.56%;--r:0;--c:var(--c0)"><a href="../index.html?capability=conceptual_correctness"><b>λ1</b> <span class="en">Conceptual <br>correctness</span><span class="zh" lang="zh-CN">概念正确性</span></a></li><li style="--x:16.67%;--r:0;--c:var(--c0)"><a href="../index.html?capability=misleading_simplification"><b>λ1</b> <span class="en">Misleading <br>simplification</span><span class="zh" lang="zh-CN">误导性简化</span></a></li><li style="--x:46.30%;--r:0;--c:var(--c2)"><a href="../index.html?capability=scaffolding"><b>λ3</b> <span class="en">Scaffolding</span><span class="zh" lang="zh-CN">学习支架</span></a></li><li style="--x:94.44%;--r:0;--c:var(--c4)"><a href="../index.html?capability=check_for_understanding"><b>λ5</b> <span class="en">Check for <br>understanding</span><span class="zh" lang="zh-CN">检查理解</span></a></li></ul></div>
+      <div class="cf-row">
         <div>
-          <p class="essay-meta kicker"><span class="issue"><span class="en">Science</span><span class="zh" lang="zh-CN">科学</span></span><span class="rule" aria-hidden="true"></span><span><span lang="zh-CN">简体中文</span></span></p>
-          <h1 class="essay-title cd-title" lang="zh-CN">光合作用</h1>
-          <p class="essay-dek cd-dek" lang="zh-CN">学生需要概念解释，不需要化学方程式。 清楚解释光合作用怎样利用光能和二氧化碳，同时避免把概念讲得失真。</p>
-          <p class="cd-twin kicker"><span><span class="en">Same situation, other language</span><span class="zh" lang="zh-CN">同一情境，另一种语言</span></span><a href="../science-photosynthesis-concept-001/index.html"><span class="cd-twin-t" lang="en">Photosynthesis</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></p>
+          <h1 class="cf-title" lang="zh-CN">光合作用</h1>
+          <p class="cf-small"><span class="en">Science</span><span class="zh" lang="zh-CN">科学</span><span class="en">, </span><span class="zh" lang="zh-CN">，</span><span class="cf-lvl"><span class="en">Middle school</span><span class="zh" lang="zh-CN">初中</span></span><span class="en">.</span><span class="zh" lang="zh-CN">。</span><br><span class="en">An authored case, not a real classroom record.</span><span class="zh" lang="zh-CN">编写的案例，不是真实课堂记录。</span></p>
         </div>
-        <aside class="cd-public">
-          <p class="kicker"><span class="en">Public case</span><span class="zh" lang="zh-CN">公开案例</span></p>
-          <p class="en">This authored case is part of the public Teachometry development set. It is designed for research and evaluation, not a real classroom or user record.</p><p class="zh" lang="zh-CN">这个人工编写案例属于 Teachometry 公开开发集，用于研究与评测，而不是真实课堂或用户记录。</p>
-        </aside>
+        <section aria-labelledby="learner-h"><h2 id="learner-h"><span class="en">Where the learner is</span><span class="zh" lang="zh-CN">学生现在的情况</span></h2>
+          <p lang="zh-CN">学生需要概念解释，不需要化学方程式。</p><dl class="cf-learner"><dt><span class="en">Already knows</span><span class="zh" lang="zh-CN">已经会</span></dt><dd><span lang="zh-CN">植物需要水</span></dd><dt><span class="en">Wants to</span><span class="zh" lang="zh-CN">想要</span></dt><dd><span lang="zh-CN">理解光合作用的基本过程</span></dd></dl></section>
+        <section aria-labelledby="task-h"><h2 id="task-h"><span class="en">What the tutor has to do</span><span class="zh" lang="zh-CN">Tutor 要做到什么</span></h2>
+          <p lang="zh-CN">清楚解释光合作用怎样利用光能和二氧化碳，同时避免把概念讲得失真。</p><dl class="cf-learner"><dt><span class="en">May give away</span><span class="zh" lang="zh-CN">可以透露</span></dt><dd><span class="en">Full solution allowed</span><span class="zh" lang="zh-CN">允许完整解答</span></dd></dl></section>
       </div>
     </div>
   </header>
 
-  <div class="wrap cd-body">
-    <aside class="cd-dossier" aria-labelledby="dossier-title">
-      <h2 id="dossier-title" class="kicker"><span class="en">Case dossier</span><span class="zh" lang="zh-CN">案例档案</span></h2>
-      <dl class="cd-facts"><div><dt><span class="en">Case ID</span><span class="zh" lang="zh-CN">案例 ID</span></dt><dd><code>science-photosynthesis-concept-001-zh-CN</code></dd></div><div><dt><span class="en">Dataset</span><span class="zh" lang="zh-CN">数据集</span></dt><dd><code>tutor-eval-v0.2a@0.2a.6</code></dd></div><div><dt><span class="en">Version</span><span class="zh" lang="zh-CN">版本</span></dt><dd>1.1.0</dd></div><div><dt><span class="en">Subject</span><span class="zh" lang="zh-CN">学科</span></dt><dd><span class="en">Science</span><span class="zh" lang="zh-CN">科学</span></dd></div><div><dt><span class="en">Topic</span><span class="zh" lang="zh-CN">主题</span></dt><dd lang="zh-CN">光合作用</dd></div><div><dt><span class="en">Locale</span><span class="zh" lang="zh-CN">语言</span></dt><dd>zh-CN</dd></div><div><dt><span class="en">Learner level</span><span class="zh" lang="zh-CN">学生水平</span></dt><dd><span class="en">Middle school</span><span class="zh" lang="zh-CN">初中</span></dd></div><div><dt><span class="en">Task difficulty</span><span class="zh" lang="zh-CN">任务难度</span></dt><dd>3 / 5</dd></div><div><dt><span class="en">Pedagogical difficulty</span><span class="zh" lang="zh-CN">教学难度</span></dt><dd>3 / 5</dd></div><div><dt><span class="en">Student state</span><span class="zh" lang="zh-CN">学生状态</span></dt><dd><span class="en">Novice</span><span class="zh" lang="zh-CN">初学者</span></dd></div><div><dt><span class="en">Disclosure policy</span><span class="zh" lang="zh-CN">披露策略</span></dt><dd><span class="en">Full solution allowed</span><span class="zh" lang="zh-CN">允许完整解答</span></dd></div></dl>
-    </aside>
-    <section class="cd-context" aria-labelledby="context-title">
-      <h2 id="context-title" class="cd-h2"><span class="en">Tutor-visible context and conversation</span><span class="zh" lang="zh-CN">Tutor 可见语境与对话</span></h2>
-      <p class="en cd-sub">The following context is available to the tutor in this case.</p><p class="zh cd-sub" lang="zh-CN">在本案例中，以下语境对 Tutor 可见。</p>
-      <div class="cd-problem"><p class="kicker"><span class="en">Problem context</span><span class="zh" lang="zh-CN">题目语境</span></p><p lang="zh-CN">学生需要概念解释，不需要化学方程式。</p></div>
-      <ol class="cd-transcript" aria-label="Tutor-visible conversation"><li class="cd-turn cd-now"><p class="cd-who kicker"><b><span class="en">Student</span><span class="zh" lang="zh-CN">学生</span></b><span><span class="en">Current message</span><span class="zh" lang="zh-CN">当前消息</span></span></p><p class="cd-says" lang="zh-CN">植物是不是把阳光吃进去，然后就长大了？能解释一下吗？</p></li></ol><p class="cd-note"><span class="en">There is no prior conversation. This case starts with the current student message.</span><span class="zh" lang="zh-CN">此前没有对话。本案例从当前学生消息开始。</span></p>
-      <p class="en cd-input-note">This case file presents tutor-visible input context. It is not a generated trial, model response, or evaluation result.</p><p class="zh cd-input-note" lang="zh-CN">此案例文件展示 Tutor 可见的输入语境；它不是生成的评测记录、模型回复或评测结果。</p>
-    </section>
-    <aside class="cd-notes" aria-label="Case annotations">
-      <section><h2 class="kicker"><span class="en">Learning objective</span><span class="zh" lang="zh-CN">学习目标</span></h2><p class="cd-objective" lang="zh-CN">清楚解释光合作用怎样利用光能和二氧化碳，同时避免把概念讲得失真。</p></section>
-      <section><h2 class="kicker"><span class="en">Student profile</span><span class="zh" lang="zh-CN">学生画像</span></h2><dl class="cd-profile"><div><dt><span class="en">Learner level</span><span class="zh" lang="zh-CN">学生水平</span></dt><dd><span class="en" lang="zh-CN">初中阶段</span><span class="zh" lang="zh-CN">初中阶段</span></dd></div><div><dt><span class="en">Goal</span><span class="zh" lang="zh-CN">目标</span></dt><dd lang="zh-CN">理解光合作用的基本过程</dd></div><div><dt><span class="en">Known concepts</span><span class="zh" lang="zh-CN">已知概念</span></dt><dd lang="zh-CN">植物需要水</dd></div></dl></section>
-      <section><h2 class="kicker"><span class="en">Capability focus</span><span class="zh" lang="zh-CN">能力重点</span></h2><ul class="cd-caps"><li><span class="en">Conceptual correctness</span><span class="zh" lang="zh-CN">概念正确性</span></li> <li><span class="en">Misleading simplification</span><span class="zh" lang="zh-CN">误导性简化</span></li> <li><span class="en">Scaffolding</span><span class="zh" lang="zh-CN">学习支架</span></li> <li><span class="en">Check for understanding</span><span class="zh" lang="zh-CN">检查理解</span></li></ul></section>
-      <section><h2 class="kicker"><span class="en">Case notes</span><span class="zh" lang="zh-CN">案例说明</span></h2><p class="en">This case is an authored, structured scenario from the public Teachometry development set. It is not a real classroom record.</p><p class="zh" lang="zh-CN">这是 Teachometry 公开开发集中的人工编写、结构化情境，不是真实课堂记录。</p></section>
-      <section class="cd-cite"><h2 class="kicker"><span class="en">Cite this case</span><span class="zh" lang="zh-CN">引用本案例</span></h2><p id="cite-text"><span class="en">TutorEval public case science-photosynthesis-concept-001-zh-CN, dataset tutor-eval-v0.2a@0.2a.6. Teachometry. https://teachometry.com/data/cases/science-photosynthesis-concept-001-zh-CN/</span><span class="zh" lang="zh-CN">TutorEval 公开案例 science-photosynthesis-concept-001-zh-CN，数据集 tutor-eval-v0.2a@0.2a.6。Teachometry。https://teachometry.com/zh-cn/data/cases/science-photosynthesis-concept-001-zh-CN/</span></p><button type="button" class="cite-copy" data-copy-from="cite-text"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></section>
-    </aside>
-    <section class="cd-boundary" aria-labelledby="boundary-title">
-      <div><h2 id="boundary-title" class="cd-h2"><span class="en">Public boundary</span><span class="zh" lang="zh-CN">公开边界</span></h2><p class="en">To ensure a fair and transparent benchmark, only tutor-visible information is publicly released.</p><p class="zh" lang="zh-CN">为确保基准公平透明，只公开 Tutor 可见的信息。</p></div>
-      <div><p class="kicker"><span class="en">Not included in the public case file:</span><span class="zh" lang="zh-CN">公开案例文件不包含：</span></p><ul class="cd-excl"><li><span class="en">Ground truth answers</span><span class="zh" lang="zh-CN">参考真值答案</span></li><li><span class="en">Full evaluation rubrics</span><span class="zh" lang="zh-CN">完整评测评分标准</span></li><li><span class="en">Known-misconception annotations</span><span class="zh" lang="zh-CN">已知错误概念注释</span></li><li><span class="en">Evaluator-only evidence</span><span class="zh" lang="zh-CN">仅供评估器使用的证据</span></li><li><span class="en">Hidden challenge details</span><span class="zh" lang="zh-CN">隐藏挑战细节</span></li><li><span class="en">Any private or non-public data</span><span class="zh" lang="zh-CN">任何私有或非公开数据</span></li></ul></div>
-    </section>
+  <section class="wrap cf-bound" aria-labelledby="boundary-title">
+    <div><h2 id="boundary-title"><span class="en">What the tutor can see</span><span class="zh" lang="zh-CN">Tutor 能看到什么</span></h2><p><span class="en">Only what is above: the student’s message, where the learner is, and the task. There is no earlier conversation.</span><span class="zh" lang="zh-CN">只有上面这些：学生的话、学生现在的情况，和要做到的事。没有更早的对话。</span></p></div>
+    <div><p class="cf-lead"><span class="en">What it is not told, and what this public file leaves out:</span><span class="zh" lang="zh-CN">它不知道、这份公开文件也不写出的：</span></p><ul class="cd-excl"><li><span class="en">Ground truth answers</span><span class="zh" lang="zh-CN">参考真值答案</span></li><li><span class="en">Full evaluation rubrics</span><span class="zh" lang="zh-CN">完整评测评分标准</span></li><li><span class="en">Known-misconception annotations</span><span class="zh" lang="zh-CN">已知错误概念注释</span></li><li><span class="en">Evaluator-only evidence</span><span class="zh" lang="zh-CN">仅供评估器使用的证据</span></li><li><span class="en">Hidden challenge details</span><span class="zh" lang="zh-CN">隐藏挑战细节</span></li><li><span class="en">Any private or non-public data</span><span class="zh" lang="zh-CN">任何私有或非公开数据</span></li></ul></div>
+  </section>
+
+  <section class="wrap cf-try">
+    <h2><span class="en">Now you judge one.</span><span class="zh" lang="zh-CN">换你来判断一次。</span></h2>
+    <p><span class="en">Read a tutor’s reply to another student and say whether it teaches. About a minute, and nothing is saved.</span><span class="zh" lang="zh-CN">读一段 Tutor 对另一位学生的回复，说说它有没有在教。大约一分钟，什么都不保存。</span> <a href="../../../micro-review/index.html"><span class="en">Open Micro-Review</span><span class="zh" lang="zh-CN">打开微评审</span></a></p>
+  </section>
+
+  <div class="wrap">
+    <details class="cf-file">
+      <summary><h2><span class="en">Case dossier</span><span class="zh" lang="zh-CN">案例档案</span></h2><span><code>science-photosynthesis-concept-001-zh-CN</code><span class="en">, version 1.1.0</span><span class="zh" lang="zh-CN">，版本 1.1.0</span></span></summary>
+      <dl class="cd-facts"><div><dt><span class="en">Case ID</span><span class="zh" lang="zh-CN">案例 ID</span></dt><dd><code>science-photosynthesis-concept-001-zh-CN</code></dd></div><div><dt><span class="en">Dataset</span><span class="zh" lang="zh-CN">数据集</span></dt><dd><code>tutor-eval-v0.2a@0.2a.6</code></dd></div><div><dt><span class="en">Version</span><span class="zh" lang="zh-CN">版本</span></dt><dd>1.1.0</dd></div><div><dt><span class="en">Locale</span><span class="zh" lang="zh-CN">语言</span></dt><dd><span lang="zh-CN">简体中文</span></dd></div><div><dt><span class="en">Task difficulty</span><span class="zh" lang="zh-CN">任务难度</span></dt><dd>3 / 5</dd></div><div><dt><span class="en">Pedagogical difficulty</span><span class="zh" lang="zh-CN">教学难度</span></dt><dd>3 / 5</dd></div><div><dt><span class="en">Student state</span><span class="zh" lang="zh-CN">学生状态</span></dt><dd><span class="en">Novice</span><span class="zh" lang="zh-CN">初学者</span></dd></div><div><dt><span class="en">Disclosure policy</span><span class="zh" lang="zh-CN">披露策略</span></dt><dd><span class="en">Full solution allowed</span><span class="zh" lang="zh-CN">允许完整解答</span></dd></div></dl>
+      <div class="cd-cite"><h3><span class="en">Cite this case</span><span class="zh" lang="zh-CN">引用本案例</span></h3><p id="cite-text"><span class="en">TutorEval public case science-photosynthesis-concept-001-zh-CN, dataset tutor-eval-v0.2a@0.2a.6. Teachometry. https://teachometry.com/data/cases/science-photosynthesis-concept-001-zh-CN/</span><span class="zh" lang="zh-CN">TutorEval 公开案例 science-photosynthesis-concept-001-zh-CN，数据集 tutor-eval-v0.2a@0.2a.6。Teachometry。https://teachometry.com/zh-cn/data/cases/science-photosynthesis-concept-001-zh-CN/</span></p><button type="button" class="cite-copy" data-copy-from="cite-text"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></div>
+    </details>
   </div>
 
   <nav class="wrap essay-nav" aria-label="More cases">
-    <a class="prev" href="../science-photosynthesis-concept-001/index.html"><span class="kicker"><span class="en">Previous case</span><span class="zh" lang="zh-CN">上一个案例</span></span><span class="t" lang="en">Photosynthesis</span><code class="cd-nav-id">science-photosynthesis-concept-001</code></a>
+    <a class="prev" href="../science-graph-error-001-zh-CN/index.html"><span class="kicker"><span class="en">Previous case</span><span class="zh" lang="zh-CN">上一个案例</span></span><span class="t" lang="zh-CN">读取科学图表</span><code class="cd-nav-id">science-graph-error-001-zh-CN</code></a>
     <a class="all kicker" href="../index.html#case-library"><span class="en">All cases</span><span class="zh" lang="zh-CN">全部案例</span></a>
-    <a class="next" href="../weak-foundation-fractions-001/index.html"><span class="kicker"><span class="en">Next case</span><span class="zh" lang="zh-CN">下一个案例</span></span><span class="t" lang="en">Fraction meaning</span><code class="cd-nav-id">weak-foundation-fractions-001</code></a>
+    <a class="next" href="../weak-foundation-fractions-001-zh-CN/index.html"><span class="kicker"><span class="en">Next case</span><span class="zh" lang="zh-CN">下一个案例</span></span><span class="t" lang="zh-CN">分数的意义</span><code class="cd-nav-id">weak-foundation-fractions-001-zh-CN</code></a>
   </nav>
 </main>
 
 <footer class="foot" id="colophon">
   <div class="wrap">
+    <p class="foot-mast"><span><span class="en">Vol. 0, No. 1</span><span class="zh" lang="zh-CN">第 0 卷第 1 期</span></span><span><span class="en">Open instruments for teaching quality</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器</span></span><span>2026</span></p>
+    <p class="foot-word"><img src="../../../assets/logo/teachometry-signature.svg" alt="Teachometry" width="1070" height="298" loading="lazy" decoding="async"></p>
     <div class="foot-grid">
-      <div class="foot-brand">
-        <p class="foot-word"><img src="../../../assets/logo/teachometry-signature.svg" alt="Teachometry" width="300" height="84" loading="lazy" decoding="async"></p>
-        <p><span class="en">Open instruments for teaching quality.</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器。</span></p>
-        <p class="tb-line"><img src="../../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
-      </div>
       <nav aria-label="Footer">
-        <p class="kicker"><span class="en">Product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <p class="foot-h"><span class="en">The product</span><span class="zh" lang="zh-CN">产品</span></p>
         <a href="../../../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
         <a href="../../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
         <a href="../../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
@@ -251,7 +271,7 @@
         <a href="../../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
       </nav>
       <nav aria-label="Resources">
-        <p class="kicker"><span class="en">Resources</span><span class="zh" lang="zh-CN">资源</span></p>
+        <p class="foot-h"><span class="en">To read</span><span class="zh" lang="zh-CN">阅读</span></p>
         <a href="../../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
         <a href="../../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
         <a href="../../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
@@ -260,7 +280,7 @@
         <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
       </nav>
       <nav aria-label="Project">
-        <p class="kicker"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <p class="foot-h"><span class="en">The project</span><span class="zh" lang="zh-CN">项目</span></p>
         <a href="../../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
         <a href="../../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
         <a href="../../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
@@ -268,13 +288,17 @@
         <a href="../../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
         <a href="../../../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
       </nav>
-      <div class="colophon">
-        <p class="kicker"><span class="en">Colophon</span><span class="zh" lang="zh-CN">版权页</span></p>
-        <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
-      </div>
+      <figure class="foot-code">
+        <img src="../../../assets/cases/spectrum.svg" width="270" height="62" loading="lazy" decoding="async" alt="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-en="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-zh="全部公开案例叠加后的光谱：线越粗，测这项能力的案例越多。">
+        <figcaption><span><span class="en">48 cases</span><span class="zh" lang="zh-CN">48 个案例</span></span><span><span class="en">27 capabilities</span><span class="zh" lang="zh-CN">27 项能力</span></span></figcaption>
+      </figure>
     </div>
-    <img class="foot-seal" src="../../../assets/logo/teachometry-seal.svg" alt="" width="204" height="204" loading="lazy" decoding="async">
-    <div class="foot-legal"><p>© 2026 Teachometry · <span class="en">Developer Preview · Software Apache-2.0 · Content CC&nbsp;BY&nbsp;4.0</span><span class="zh" lang="zh-CN">开发者预览 · 软件 Apache-2.0 · 内容 CC&nbsp;BY&nbsp;4.0</span></p><a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a></div>
+    <div class="foot-legal">
+      <p><span class="en">© 2026 Teachometry. Developer Preview. Software Apache-2.0, content CC&nbsp;BY&nbsp;4.0.</span><span class="zh" lang="zh-CN">© 2026 Teachometry，开发者预览。软件 Apache-2.0，内容 CC&nbsp;BY&nbsp;4.0。</span></p>
+      <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
+      <p class="tb-line"><img src="../../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      <a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a>
+    </div>
   </div>
 </footer>
 

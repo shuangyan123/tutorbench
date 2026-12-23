@@ -313,10 +313,12 @@ function caseSourceContent(cases: readonly TutorEvalPublicCase[], caseArtifact: 
  * share a topic (the conceptual and procedural cases of a counterfactual pair, a hint-only and a
  * full-solution case); the learner's state tells them apart in search results and tabs.
  */
-export function caseTitle(caseArtifact: TutorEvalPublicCase): string {
+export function caseTitle(caseArtifact: TutorEvalPublicCase, uiLocale: SiteLocale = caseLocale(caseArtifact)): string {
   const state = caseArtifact.metadata.studentState;
   const topic = humanize(caseArtifact.metadata.topic);
-  return `${state === undefined ? topic : `${topic} · ${displayTaxonomyLabel(state, caseLocale(caseArtifact))}`} — Teachometry`;
+  // a case shown among pages of the other language says so: its tab would else carry the same title in both
+  const other = caseLocale(caseArtifact) === uiLocale ? "" : uiLocale === "zh-CN" ? "（英文案例）" : " (case in Chinese)";
+  return `${state === undefined ? topic : `${topic} · ${displayTaxonomyLabel(state, caseLocale(caseArtifact))}`}${other} — Teachometry`;
 }
 
 function caseLocale(caseArtifact: TutorEvalPublicCase): SiteLocale {
@@ -351,7 +353,7 @@ export function renderCaseDetailPage(
     ["Disclosure policy", displayTaxonomyLabel(caseArtifact.disclosurePolicy ?? "Not specified", uiLocale), "shield"],
   ];
   const detail = page(
-    caseTitle(caseArtifact),
+    caseTitle(caseArtifact, uiLocale),
     formatCaseDescription(caseArtifact.tutorInput.learningObjective, uiLocale, caseArtifact.locale ?? "en"),
     `/data/cases/${encodeURIComponent(caseArtifact.id)}/`,
     `<div class="case-detail-main">
