@@ -219,11 +219,14 @@
   // purpose: when the reader stops, the chamber keeps turning for about a second, like a real one
   // let go of.
   var p = 0, shown = 0, last = 0, raf = 0;
+  // the hand's part of the turn, in frames: added to the scroll's, and turning back at either end
+  var hand = 0, held = null;
+  function fold(x) { var m = 2 * (N - 1); x = ((x % m) + m) % m; return x > N - 1 ? m - x : x; }
   function frame(now) {
     raf = 0;
     var dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; last = now;
-    var target = smooth(0, 0.86, p) * (N - 1);
-    shown = reduced() ? target : shown + (target - shown) * Math.min(1, dt * 3.2);
+    var target = fold(smooth(0, 0.86, p) * (N - 1) + hand);
+    shown = reduced() ? target : shown + (target - shown) * Math.min(1, dt * (held ? 14 : 3.2));
     if (Math.abs(target - shown) < 0.002) shown = target;
     var to = Math.round(target), from = Math.round(shown);
     if (to !== at[1] || from !== at[0]) { at = [from, to]; settle(); }
@@ -245,8 +248,41 @@
     var span = Math.max(1, r.height - stage.clientHeight);
     p = reduced() ? 0 : Math.min(1, Math.max(0, -r.top / span));
     hero.style.setProperty("--p", p.toFixed(3));
+    hero.toggleAttribute("data-turned", p > 0.1);
     kick();
   }
+  // Taking the glass: a drag across it turns the chamber as far as the hand goes, and letting go lets it
+  // run on a little. A finger moving up or down still scrolls the page (touch-action in home.css).
+  if (window.PointerEvent && !reduced() && !saveData) {
+    hero.setAttribute("data-hand", "");
+    canvas.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || reduced()) return;
+      intent();
+      held = { x: e.clientX, from: hand, v: 0, t: e.timeStamp, id: e.pointerId };
+      canvas.setPointerCapture(e.pointerId);
+      hero.setAttribute("data-hand", "held");
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      if (!held || e.pointerId !== held.id) return;
+      var next = held.from + (e.clientX - held.x) / Math.max(1, D) * 110, dt = Math.max(1, e.timeStamp - held.t);
+      held.v = 0.7 * held.v + 0.3 * (next - hand) / dt; held.t = e.timeStamp;
+      hand = next; kick();
+    });
+    var letGo = function (e) {
+      if (!held || e.pointerId !== held.id) return;
+      if (e.timeStamp - held.t < 90) hand += Math.max(-26, Math.min(26, held.v * 320));
+      held = null; hero.setAttribute("data-hand", ""); kick();
+    };
+    canvas.addEventListener("pointerup", letGo);
+    canvas.addEventListener("pointercancel", letGo);
+    // the light on the glass stands where the pointer is, as it does on a lens held in the hand
+    if (window.matchMedia("(hover: hover)").matches) stage.addEventListener("pointermove", function (e) {
+      var r = canvas.getBoundingClientRect();
+      stage.style.setProperty("--gx", Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100)).toFixed(1) + "%");
+      stage.style.setProperty("--gy", Math.max(0, Math.min(100, (e.clientY - r.top) / r.height * 100)).toFixed(1) + "%");
+    }, { passive: true });
+  }
+
   window.addEventListener("resize", resize);
   window.addEventListener("scroll", onScroll, { passive: true });
   resize();

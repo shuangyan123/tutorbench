@@ -3,6 +3,8 @@
 // its own) opens a sheet under the bar. The first time it opens it loads search-en.json or
 // search-zh.json, written at publish with every page's title, headings, description and text
 // (src/cli/spectrum-site.ts), and searches that in the reader's browser: no outside service.
+// Results stand in groups by the kind of page; the one pointed at shows its picture and how it opens.
+// On the missing page the same index guesses which pages the address may have meant.
 (function () {
   "use strict";
   var open = document.querySelector("[data-search-open]");
@@ -10,14 +12,23 @@
   var root = document.documentElement;
   var zh = function () { return root.getAttribute("data-lang") === "zh"; };
   var T = {
-    en: { label: "Search Teachometry", ph: "Search essays, cases, methods…", close: "Close", hint: "Titles, headings and text of every page", none: "Nothing matches “{q}”.", one: "1 page", many: "{n} pages", fail: "The search could not load. Try again in a moment.", keys: "Search (Ctrl K or /)", keysOwn: "Search (Ctrl K)", go: "Often visited" },
-    zh: { label: "搜索 Teachometry", ph: "搜索札记、案例、方法……", close: "关闭", hint: "全站每一页的标题、小标题和正文", none: "没有找到“{q}”。", one: "1 页", many: "{n} 页", fail: "搜索没能加载，请稍后再试。", keys: "搜索（Ctrl K 或 /）", keysOwn: "搜索（Ctrl K）", go: "常去的地方" },
+    en: { label: "Search Teachometry", ph: "Search essays, cases, methods…", close: "Close", hint: "Titles, headings and text of every page", none: "Nothing matches “{q}”. These are the places most readers go.", one: "1 page", many: "{n} pages", fail: "The search could not load. Try again in a moment.", keys: "Search (Ctrl K or /)", keysOwn: "Search (Ctrl K)", go: "Often visited" },
+    zh: { label: "搜索 Teachometry", ph: "搜索札记、案例、方法……", close: "关闭", hint: "全站每一页的标题、小标题和正文", none: "没有找到“{q}”。大家常去的是这几处。", one: "1 页", many: "{n} 页", fail: "搜索没能加载，请稍后再试。", keys: "搜索（Ctrl K 或 /）", keysOwn: "搜索（Ctrl K）", go: "常去的地方" },
   };
   // with nothing typed yet, the sheet offers the places most readers go
   var PLACES = [
-    ["methodology/", "Methodology", "方法论"], ["data/cases/", "Cases", "案例"], ["archive/", "Archive", "档案馆"],
-    ["blog/", "Essays", "札记"], ["run/", "Run", "运行"],
+    ["data/cases/", "Cases", "案例"], ["blog/", "Essays", "札记"], ["run/", "Run", "运行"],
+    ["methodology/", "Methodology", "方法论"], ["archive/", "Archive", "档案馆"], ["micro-review/", "Micro-Review", "微评审"],
   ];
+  // the menu's pictures, by where a page sits (an essay brings its own cover in the index)
+  var PICS = [[/^blog\//, "essays"], [/^data\/cases\//, "cases"], [/^data\/$/, "benchmark"], [/^(data|leaderboard|models)\//, "results"], [/^methodology\//, "methodology"], [/^archive\//, "archive"],
+    [/^run\//, "run"], [/^docs\//, "docs"], [/^micro-review\//, "micro-review"], [/^observatory\//, "observatory"], [/^work-with-us\//, "work"], [/^community\//, "community"], [/^contact\//, "contact"], [/^(about|charter|privacy)\//, "about"]];
+  function route(u) { return u.replace(/^zh-cn\//, ""); }
+  function picture(p) {
+    var name = "contents";
+    PICS.some(function (k) { if (k[0].test(route(p.u))) { name = k[1]; return true; } return false; });
+    return new URL(p.i || "assets/menu/" + name + ".webp", base()).pathname;
+  }
   var t = function () { return T[zh() ? "zh" : "en"]; };
   // the site root, from the manifest link every page carries (pages sit at different depths)
   var base = function () {
@@ -53,7 +64,7 @@
       var score = 0;
       for (var i = 0; i < ts.length; i++) {
         var w = ts[i], s = 0;
-        if (e.t.indexOf(w) !== -1) s += 12 + (e.t.indexOf(w) === 0 ? 4 : 0);
+        if (e.t.indexOf(w) !== -1) s += 40 + (e.t.indexOf(w) === 0 ? 8 : 0);   // a title that says it comes first
         if (e.h.indexOf(w) !== -1) s += 5;
         if (e.d.indexOf(w) !== -1) s += 3;
         s += count(e.x, w);
@@ -66,9 +77,12 @@
     return hits.slice(0, 24);
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  // the description when it holds a word (it says what the page is), else a stretch of the text
-  // around the first word found; every word marked
+  // the summary's first sentence when the title or the summary's opening holds the word (it says what
+  // the page is), else a stretch of the text around the first word found; every word marked
+  function first(s) { var m = /^.{24,}?(?:[.!?](?=\s)|[。！？])/.exec(s); return m ? m[0] : s; }
   function snippet(e, ts) {
+    var lead = first(e.p.d);
+    if (ts.some(function (w) { return e.t.indexOf(w) !== -1 || fold(lead).indexOf(w) !== -1; })) return paint(lead, fold(lead), ts);
     var src = e.p.d, low = e.d, at = -1, i;
     for (i = 0; i < ts.length && at === -1; i++) at = low.indexOf(ts[i]);
     if (at === -1) { src = e.p.x; low = e.x; for (i = 0; i < ts.length && at === -1; i++) at = low.indexOf(ts[i]); }
@@ -81,7 +95,10 @@
       while (from < at && src.charAt(from) === " ") from++;
     }
     while (from > 0 && from < at && /[\s:：,，.。;；、]/.test(src.charAt(from))) from++;
-    var piece = src.slice(from, to), lowPiece = low.slice(from, to), out = "", k = 0;
+    return (from > 0 ? "…" : "") + paint(src.slice(from, to), low.slice(from, to), ts) + (to < src.length ? "…" : "");
+  }
+  function paint(piece, lowPiece, ts) {
+    var out = "", k = 0;
     while (k < piece.length) {
       var best = -1, len = 0;
       for (var j = 0; j < ts.length; j++) { var p = lowPiece.indexOf(ts[j], k); if (p !== -1 && (best === -1 || p < best)) { best = p; len = ts[j].length; } }
@@ -89,18 +106,18 @@
       out += esc(piece.slice(k, best)) + "<mark>" + esc(piece.slice(best, best + len)) + "</mark>";
       k = best + len;
     }
-    return (from > 0 ? "…" : "") + out + (to < src.length ? "…" : "");
+    return out;
   }
 
-  var dlg, input, list, status, timer = 0;
+  var dlg, input, list, status, look, timer = 0;
   function build() {
     dlg = document.createElement("dialog");
     dlg.className = "srch";
     dlg.innerHTML = '<div class="srch-sheet wrap"><form class="srch-form" role="search" method="dialog">' +
       '<label class="srch-label kicker" for="srch-q"></label><div class="srch-row"><input id="srch-q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search">' +
-      '<button type="button" class="srch-close"></button></div></form><p class="srch-status kicker" aria-live="polite"></p><ol class="srch-list"></ol></div>';
+      '<button type="button" class="srch-close"></button></div></form><p class="srch-status kicker" aria-live="polite"></p><div class="srch-body"><ol class="srch-list"></ol><aside class="srch-look" aria-hidden="true"></aside></div></div>';
     document.body.appendChild(dlg);
-    input = dlg.querySelector("input"); list = dlg.querySelector(".srch-list"); status = dlg.querySelector(".srch-status");
+    input = dlg.querySelector("input"); list = dlg.querySelector(".srch-list"); status = dlg.querySelector(".srch-status"); look = dlg.querySelector(".srch-look");
     words();
     dlg.querySelector(".srch-close").addEventListener("click", function () { dlg.close(); });
     dlg.querySelector("form").addEventListener("submit", function (e) {
@@ -120,6 +137,10 @@
       e.preventDefault();
       links[Math.max(0, Math.min(links.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))].focus();
     });
+    // the result under the pointer, or holding the focus, shows itself beside the list
+    ["pointerover", "focusin"].forEach(function (type) {
+      list.addEventListener(type, function (e) { var a = e.target.closest && e.target.closest("a[data-hit]"); if (a) show1(a); });
+    });
     dlg.addEventListener("close", function () { open.setAttribute("aria-expanded", "false"); open.focus(); });
   }
   function words() {
@@ -131,14 +152,24 @@
     dlg.querySelector(".srch-close").textContent = w.close;
     if (!input.value) { status.textContent = w.hint; places(); }
   }
-  function places() {
+  function places(few) {
     var zhNow = zh(), b = base(), w = t();
     var lead = zhNow && root.hasAttribute("data-route-lang") ? "zh-cn/" : "";
+    shown = []; look.textContent = "";
+    dlg.removeAttribute("data-found");
     list.classList.add("srch-places");
     list.setAttribute("aria-label", w.go);
-    list.innerHTML = PLACES.map(function (p) {
-      return '<li><a href="' + esc(new URL(lead + p[0], b).pathname) + '"><b>' + esc(p[zhNow ? 2 : 1]) + "</b></a></li>";
+    list.innerHTML = PLACES.slice(0, few || PLACES.length).map(function (p) {
+      return '<li><a href="' + esc(new URL(lead + p[0], b).pathname) + '"><img src="' + esc(picture({ u: p[0] })) + '" alt="" width="600" height="684" decoding="async"><b>' + esc(p[zhNow ? 2 : 1]) + "</b></a></li>";
     }).join("");
+  }
+  var shown = [], pointed = null;
+  function show1(a) {
+    if (pointed === a) return;
+    if (pointed) pointed.removeAttribute("data-now");
+    pointed = a; a.setAttribute("data-now", "");
+    var p = shown[Number(a.getAttribute("data-hit"))].e.p, words2 = p.o || p.d;
+    look.innerHTML = '<div><img src="' + esc(picture(p)) + '" alt="" width="600" height="684" decoding="async"><p' + (/^data\/cases\/./.test(route(p.u)) ? ' class="srch-said"' : "") + ">" + esc(words2) + "</p></div>";
   }
   function keys() {
     var w = t();
@@ -151,17 +182,29 @@
     load(lang).then(function (pages) {
       if (input.value.trim() !== q) return;
       var hits = search(pages, q), ts = terms(q), b = base();
-      list.classList.remove("srch-places"); list.removeAttribute("aria-label");
       status.textContent = hits.length ? (hits.length === 1 ? w.one : w.many.replace("{n}", hits.length)) : w.none.replace("{q}", q);
-      list.innerHTML = hits.map(function (h) {
-        var p = h.e.p;
-        // words found in a heading but not in the title: go straight to that section
-        var to = "";
-        if (!ts.some(function (w2) { return h.e.t.indexOf(w2) !== -1; })) {
-          h.e.hs.some(function (hd) { if (hd[1] && ts.some(function (w2) { return hd[0].indexOf(w2) !== -1; })) { to = "#" + hd[1]; return true; } return false; });
-        }
-        return '<li><a href="' + esc(new URL(p.u, b).pathname + to) + '"><span class="srch-sec kicker">' + esc(p.s) + "</span><b>" + esc(p.t) + "</b><span class=\"srch-snip\">" + snippet(h.e, ts) + "</span></a></li>";
+      if (!hits.length) { places(3); return; }
+      list.classList.remove("srch-places"); list.removeAttribute("aria-label");
+      // groups stand in the order of their best page
+      var groups = [], at = {};
+      hits.forEach(function (h) { var k = h.e.p.s; if (!at[k]) { at[k] = []; groups.push([k, at[k]]); } at[k].push(h); });
+      shown = []; pointed = null;
+      dlg.setAttribute("data-found", "");
+      list.innerHTML = groups.map(function (g) {
+        var before = "";
+        return '<li class="srch-group"><h2>' + esc(g[0]) + " <small>" + g[1].length + "</small></h2><ol>" + g[1].map(function (h) {
+          var p = h.e.p, pic = picture(p), to = "", n = shown.push(h) - 1;
+          // words found in a heading but not in the title: go straight to that section
+          if (!ts.some(function (w2) { return h.e.t.indexOf(w2) !== -1; })) {
+            h.e.hs.some(function (hd) { if (hd[1] && ts.some(function (w2) { return hd[0].indexOf(w2) !== -1; })) { to = "#" + hd[1]; return true; } return false; });
+          }
+          // pages that share one picture show it once, on the first of them
+          var img = pic === before ? "" : '<img src="' + esc(pic) + '" alt="" width="600" height="684" decoding="async">';
+          before = pic;
+          return '<li><a data-hit="' + n + '" href="' + esc(new URL(p.u, b).pathname + to) + '">' + img + "<b>" + paint(p.t, fold(p.t), ts) + '</b><span class="srch-snip">' + snippet(h.e, ts) + "</span></a></li>";
+        }).join("") + "</ol></li>";
       }).join("");
+      show1(list.querySelector("a"));
     }, function () { status.textContent = w.fail; });
   }
   function show() {
@@ -173,16 +216,45 @@
     load(zh() ? "zh" : "en").catch(function () { /* said when a search runs */ });
   }
   open.addEventListener("click", show);
-  // "Search the site" on the missing-page sheet opens the search with the words of the address asked for
-  Array.prototype.forEach.call(document.querySelectorAll("[data-search-address]"), function (b) {
-    b.addEventListener("click", function () {
-      var last = decodeURIComponent(location.pathname).replace(/\/(index\.html)?$/, "").split("/").pop() || "";
-      show();
-      input.value = last.replace(/\.html?$/, "").replace(/[-_.+]+/g, " ").trim();
-      if (input.value) run();
+  // ---- the missing page: the address as it was typed, the pages it may have meant, a search box
+  function pairs(s) { var out = []; for (var i = 0; i < s.length - 1; i++) out.push(s.slice(i, i + 2)); return out; }
+  function alike(a, b) {
+    if (a === b) return 1;
+    var x = pairs(a), y = pairs(b), all = x.length + y.length, same = 0;
+    x.forEach(function (p) { var i = y.indexOf(p); if (i !== -1) { same += 2; y.splice(i, 1); } });
+    return all ? same / all : 0;
+  }
+  function plain(u) { return fold(u).replace(/^\/|\/$|index\.html$|\.html?$/g, "").replace(/^zh-cn\/?/, "").replace(/-zh-cn$/, "").replace(/\/$/, ""); }
+  var slip = document.querySelector("[data-nf]");
+  function guess() {
+    var box = slip.querySelector("[data-nf-q]");
+    box.placeholder = box.getAttribute(zh() ? "data-ph-zh" : "data-ph-en");
+    var typed = location.pathname, read = slip.querySelector("[data-nf-read]"), shownAs = typed;
+    try { shownAs = decodeURIComponent(typed); } catch { /* a broken escape stays as typed */ }
+    var want = plain(shownAs.slice(base().pathname.length - 1));
+    if (!want || want === "404") return;
+    slip.querySelector("[data-nf-address]").textContent = shownAs;
+    slip.querySelector("[data-nf-for]").hidden = false;
+    load(zh() ? "zh" : "en").then(function (pages) {
+      var end = function (s) { return s.split("/").pop(); };
+      var best = pages.map(function (e) {
+        var u = plain(e.p.u);
+        return { e: e, s: u ? Math.max(alike(end(want), end(u)) * 0.7 + alike(want, u) * 0.3, alike(want, u)) : 0 };
+      }).sort(function (a, b) { return b.s - a.s; }).slice(0, 3).filter(function (g) { return g.s > 0.3; });
+      if (!best.length) return;
+      read.innerHTML = best.map(function (g) { return '<li><a href="' + esc(new URL(g.e.p.u, base()).pathname) + '"><b>' + esc(g.e.p.t) + "</b> <small>" + esc(g.e.p.s) + "</small></a></li>"; }).join("");
+    }, function () { /* the three usual ways out stay */ });
+  }
+  if (slip) {
+    guess();
+    document.addEventListener("langchange", guess);
+    slip.querySelector("[data-nf-find]").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var q = e.target.querySelector("input").value;
+      show(); input.value = q; run();
     });
-  });
-  var ownBox = document.querySelector("input[type='search']");
+  }
+  var ownBox = document.querySelector("input[type='search']:not([data-nf-q])");
   // the index starts loading when a reader reaches for the button, so the first search is quick
   var warm = function () { load(zh() ? "zh" : "en").catch(function () { /* said when a search runs */ }); };
   open.addEventListener("pointerenter", warm);

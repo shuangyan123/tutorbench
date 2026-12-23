@@ -293,7 +293,8 @@
         var rest = a.pathname.slice(base.length);
         if (/\.[a-z0-9]+$/i.test(rest)) return;   // a file
         var plain = rest.replace(/^\/zh-cn(?=\/|$)/, "") || "/";
-        a.pathname = base + (zh ? "/zh-cn" + plain : plain);
+        // the attribute, not a.pathname: that would write the whole address, which the style sheet marks as leaving the site
+        a.setAttribute("href", base + (zh ? "/zh-cn" + plain : plain) + a.search + a.hash);
       });
     }
     relink();
@@ -356,190 +357,7 @@
 
   /* ------------------------------------------------------------ 3 cover: see cover.js (Blender frames) */
 
-  /* ------------------------------------------------------------ 4 dispersion (figure stays, readings scroll) */
-  var disp = document.querySelector("[data-disp]");
-  var dispWide = window.matchMedia("(min-width: 961px) and (min-height: 600px)");
-  var fig2 = disp ? disp.querySelector("[data-fig2]") : null;
-  var labels = disp ? disp.querySelectorAll(".proof-scale li") : [];
-  var readings = disp ? disp.querySelectorAll(".reading") : [];
-  function dispMode() {
-    if (!disp) return;
-    disp.setAttribute("data-mode", dispWide.matches ? "scrolly" : "static");
-    updateDisp();
-  }
-  function mark(list, idx) {
-    Array.prototype.forEach.call(list, function (el, i) {
-      if (i === idx) el.setAttribute("data-active", ""); else el.removeAttribute("data-active");
-      if (i < idx) el.setAttribute("data-lit", ""); else el.removeAttribute("data-lit");
-    });
-  }
-  function updateDisp() {
-    if (!disp) return;
-    if (disp.getAttribute("data-mode") !== "scrolly") { mark(labels, -1); mark(readings, -1); if (fig2) fig2.removeAttribute("data-active"); return; }
-    var line = window.innerHeight * .58, idx = 0;
-    Array.prototype.forEach.call(readings, function (el, i) { if (el.getBoundingClientRect().top < line) idx = i; });
-    mark(labels, idx); mark(readings, idx);
-    if (fig2) fig2.setAttribute("data-active", String(idx));
-  }
-
-  /* ------------------------------------------------------------ 5 specimen shelf */
-  var SUBJ = {
-    mathematics: ["Mathematics", "数学"], programming: ["Programming", "编程"], science: ["Science", "科学"],
-    history_or_social_studies: ["History & social studies", "历史与社会"], language: ["Language", "语言"]
-  };
-  var LEVEL = {
-    beginner: ["Beginner", "入门"], elementary: ["Elementary", "小学低年级"], "upper-elementary": ["Upper elementary", "小学高年级"],
-    "middle-school": ["Middle school", "初中"], secondary: ["Secondary", "高中"]
-  };
-  var STATE = {
-    conceptual_misconception: ["Conceptual misconception", "概念误解"], procedural_error: ["Procedural error", "步骤错误"],
-    overconfident_incorrect: ["Overconfident, incorrect", "自信但有错"], partial_understanding: ["Partial understanding", "部分理解"],
-    novice: ["Novice", "初学"], stuck_without_attempt: ["Stuck, no attempt yet", "卡住，尚未尝试"],
-    uncertain_but_correct: ["Correct but unsure", "做对了但不确定"], correct_answer_wrong_reasoning: ["Correct answer, wrong reasoning", "答案对，推理错"]
-  };
-  var T = {
-    all: ["All", "全部"], state: ["Learner state", "学生状态"], no: ["Plate", "图版"],
-    count: function (n, total) { return lang() === "zh" ? ("显示 " + n + " / " + total + " 个情境 · 每个都有中英两版，共 48 个案例") : ("Showing " + n + " of " + total + " situations · each in English and Chinese, 48 cases"); }
-  };
-  function L(pair) { return pair ? pair[lang() === "zh" ? 1 : 0] : ""; }
-  /* a topic as a title in sentence case ("multiplication as groups" → "Multiplication as groups"); Chinese has no case */
-  function topic(t) { t = String(t); return t.charAt(0).toUpperCase() + t.slice(1); }
-  var shelf = document.querySelector("[data-shelf]");
-  var filters = document.querySelector("[data-filters]");
-  var countEl = document.querySelector("[data-shelf-count]");
-  var current = "all";
-  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
-  function renderShelf() {
-    if (!shelf || !window.SPECIMENS) return;
-    var all = window.SPECIMENS;
-    var counts = {}; all.forEach(function (s) { counts[s.subject] = (counts[s.subject] || 0) + 1; });
-    var keys = Object.keys(SUBJ).filter(function (k) { return counts[k]; });
-    filters.setAttribute("aria-label", lang() === "zh" ? "按学科筛选" : "Filter by subject");
-    filters.innerHTML = ["all"].concat(keys).map(function (k) {
-      var label = k === "all" ? L(T.all) : L(SUBJ[k]);
-      var n = k === "all" ? all.length : counts[k];
-      return '<button type="button" class="chip" data-subj="' + k + '" aria-pressed="' + (k === current) + '">' + esc(label) + "<b>" + n + "</b></button>";
-    }).join("");
-    var list = all.filter(function (s) { return current === "all" || s.subject === current; });
-    var lk = lang() === "zh" ? "zh" : "en";
-    shelf.setAttribute("aria-label", lang() === "zh" ? "公开案例" : "Public cases");
-    shelf.innerHTML = list.map(function (s) {
-      var v = s[lk] || s.en;
-      var idx = all.indexOf(s) + 1;
-      return '<li class="spec">' +
-        '<p class="spec-meta"><span class="no">' + L(T.no) + " " + String(idx).padStart(2, "0") + "</span><span>" + esc(L(SUBJ[s.subject])) + " · " + esc(L(LEVEL[s.level]) || s.level) + "</span></p>" +
-        "<h3>" + esc(topic(v.topic)) + "</h3>" +
-        '<blockquote lang="' + (lk === "zh" ? "zh-CN" : "en") + '">' + esc(v.msg) + "</blockquote>" +
-        '<p class="spec-state">' + esc(L(T.state)) + " · <b>" + esc(L(STATE[s.state]) || s.state) + "</b></p>" +
-        sigBlock(s) +
-        "</li>";
-    }).join("");
-    if (countEl) countEl.textContent = T.count(list.length, all.length);
-  }
-  if (filters) filters.addEventListener("click", function (e) {
-    var b = e.target.closest("button[data-subj]"); if (!b) return;
-    current = b.getAttribute("data-subj"); renderShelf(); shelf.scrollTo({ left: 0, behavior: reduced() ? "auto" : "smooth" });
-  });
-  function shelfStep(dir) {
-    if (!shelf) return;
-    var card = shelf.querySelector(".spec"); var w = card ? card.getBoundingClientRect().width + 22 : 400;
-    shelf.scrollBy({ left: dir * w * (window.innerWidth > 900 ? 2 : 1), behavior: reduced() ? "auto" : "smooth" });
-  }
-  var prev = document.querySelector("[data-shelf-prev]"), next = document.querySelector("[data-shelf-next]");
-  if (prev) prev.addEventListener("click", function () { shelfStep(-1); });
-  if (next) next.addEventListener("click", function () { shelfStep(1); });
-  function navLabels() {
-    if (prev) prev.setAttribute("aria-label", lang() === "zh" ? "上一组" : "Previous");
-    if (next) next.setAttribute("aria-label", lang() === "zh" ? "下一组" : "Next");
-  }
-
-  /* ------------------------------------------------------------ 5b spectral signatures (signature.js) */
-  var SIG = window.Signature;
-  var LAMBDA = ["λ1", "λ2", "λ3", "λ4", "λ5"];
-  function capList(caps) {
-    return caps.map(function (c) { return SIG.name(c, lang()); }).join(lang() === "zh" ? "、" : ", ");
-  }
-  function sigBlock(s) {
-    if (!SIG || !s.caps) return "";
-    var zh = lang() === "zh";
-    var bs = SIG.bands(s.caps).map(function (b) { return '<b style="color:var(--c' + b + ')">' + LAMBDA[b] + "</b>"; }).join(" ");
-    var label = (zh ? "光谱签名：这道题测 " : "Spectral signature. This case measures ") + capList(s.caps) + (zh ? "。未评分。" : ". Not scored.");
-    return '<div class="spec-sig" role="img" aria-label="' + esc(label) + '">' + SIG.svg(s.caps, { h: 34 }) +
-      '<p class="sig-foot" aria-hidden="true"><span>' + bs + " · " + s.caps.length + (zh ? " 条谱线" : " lines") + "</span><em>" + (zh ? "未评分" : "not scored") + "</em></p></div>";
-  }
-
-  // Fig. 4 — the atlas: all 24 situations as line spectra, plus the summed spectrum of all 48 cases
-  var atlas = document.querySelector("[data-atlas]");
-  var atlasCounts = {};
-  function renderAtlas() {
-    if (!atlas || !SIG || !window.SPECIMENS) return;
-    var zh = lang() === "zh", all = window.SPECIMENS, lk = zh ? "zh" : "en";
-    atlasCounts = {};
-    all.forEach(function (s) { s.caps.forEach(function (c) { atlasCounts[c] = (atlasCounts[c] || 0) + 2; }); }); // each situation = 2 cases
-    var max = 0; Object.keys(atlasCounts).forEach(function (k) { max = Math.max(max, atlasCounts[k]); });
-    var weights = {}; Object.keys(atlasCounts).forEach(function (k) { weights[k] = atlasCounts[k] / max; });
-    var order = Object.keys(SUBJ);
-    var rows = all.map(function (s, i) { return { s: s, i: i }; }).sort(function (a, b) {
-      return (order.indexOf(a.s.subject) - order.indexOf(b.s.subject)) || (a.i - b.i);
-    });
-    var head = '<div class="atlas-head" aria-hidden="true"><span class="a-lab"></span><span class="a-bands">' +
-      SIG.BANDS.map(function (b, bi) { return '<span style="--n:' + b.caps.length + ";--c:var(--c" + bi + ");--bead:var(--bead" + bi + ')"><i></i><b>' + LAMBDA[bi] + "</b><em>" + (zh ? b.zh : b.en) + "</em></span>"; }).join("") + "</span></div>";
-    var last = "";
-    var body = rows.map(function (r) {
-      var s = r.s, v = s[lk] || s.en, sub = "";
-      if (s.subject !== last) { last = s.subject; sub = '<li class="a-sub" aria-hidden="true">' + esc(L(SUBJ[s.subject])) + "</li>"; }
-      return sub + '<li class="a-row"><span class="a-lab"><span class="a-no">' + String(r.i + 1).padStart(2, "0") + '</span><span class="a-t">' + esc(topic(v.topic)) + "</span></span>" +
-        '<span class="a-sig" role="img" aria-label="' + esc((zh ? "图版 " : "Plate ") + (r.i + 1) + "：" + capList(s.caps)) + '">' + SIG.svg(s.caps, { h: 16 }) + "</span></li>";
-    }).join("");
-    // the summed row is the keyboard's way in: one stop, and the arrow keys move from line to line
-    var sum = '<li class="a-row a-sum"><span class="a-lab"><span class="a-no">Σ</span><span class="a-t">' + (zh ? "全部 48 个案例" : "All 48 cases") + "</span></span>" +
-      '<span class="a-sig" data-atlas-sum role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="' + SIG.AXIS.length + '" aria-valuenow="1" aria-label="' + (zh ? "所有案例叠加后的光谱：线越粗，测这项能力的案例越多。用左右方向键逐条查看" : "Summed spectrum of all cases: the thicker the line, the more cases measure that capability. Use the left and right arrow keys to read line by line") + '">' + SIG.svg(null, { h: 30, weights: weights, ticks: false, cls: "sig-sum" }) + "</span></li>";
-    atlas.querySelector("[data-atlas-body]").innerHTML = head + '<ol class="atlas-rows">' + body + sum + '</ol><i class="a-cursor" aria-hidden="true"></i>';
-    atlasRead(-1);
-  }
-  function atlasRead(slot) {
-    var out = atlas.querySelector("[data-atlas-read]"); if (!out) return;
-    var zh = lang() === "zh";
-    if (slot < 0) {
-      out.innerHTML = zh ? "把指针移到谱线上，看它是哪一项能力。" : "Point at a line to see which capability it is.";
-      atlas.removeAttribute("data-hover"); return;
-    }
-    var a = SIG.AXIS[slot], b = SIG.BANDS[a.band], n = atlasCounts[a.cap] || 0;
-    out.innerHTML = '<b style="color:var(--c' + a.band + ')">' + LAMBDA[a.band] + " " + (zh ? b.zh : b.en) + "</b> · " + esc(SIG.name(a.cap, lang())) + " · " +
-      (zh ? n + " / 48 个案例" : n + " of 48 cases");
-    atlas.setAttribute("data-hover", "");
-  }
-  // the hairline through every row, at one capability's place, and the line that names it
-  function atlasAt(slot, svg) {
-    var bodyEl = atlas.querySelector("[data-atlas-body]"), cur = atlas.querySelector(".a-cursor");
-    var r = svg.getBoundingClientRect(), br = bodyEl.getBoundingClientRect();
-    cur.style.left = (r.left - br.left + (slot + 0.5) * r.width / SIG.AXIS.length) + "px";
-    cur.style.top = "0px";
-    atlasRead(slot);
-  }
-  if (atlas) atlas.addEventListener("pointermove", function (e) {
-    var svg = e.target.closest && e.target.closest(".a-sig");
-    if (!svg || !atlas.querySelector(".a-cursor")) { atlasRead(-1); return; }
-    var r = svg.getBoundingClientRect();
-    atlasAt(Math.max(0, Math.min(SIG.AXIS.length - 1, Math.floor((e.clientX - r.left) / r.width * SIG.AXIS.length))), svg);
-  });
-  var atlasSlot = 0;
-  function atlasStep(sum, slot) {
-    atlasSlot = Math.max(0, Math.min(SIG.AXIS.length - 1, slot));
-    var a = SIG.AXIS[atlasSlot], n = atlasCounts[a.cap] || 0;
-    sum.setAttribute("aria-valuenow", atlasSlot + 1);
-    sum.setAttribute("aria-valuetext", SIG.name(a.cap, lang()) + (lang() === "zh" ? "，" + n + " 个案例" : ", " + n + " cases"));
-    atlasAt(atlasSlot, sum);
-  }
-  if (atlas) atlas.addEventListener("focusin", function (e) { if (e.target.matches("[data-atlas-sum]:focus-visible")) atlasStep(e.target, atlasSlot); });
-  if (atlas) atlas.addEventListener("focusout", function () { atlasRead(-1); });
-  if (atlas) atlas.addEventListener("keydown", function (e) {
-    if (!e.target.matches("[data-atlas-sum]")) return;
-    var to = { ArrowRight: atlasSlot + 1, ArrowUp: atlasSlot + 1, ArrowLeft: atlasSlot - 1, ArrowDown: atlasSlot - 1, Home: 0, End: SIG.AXIS.length - 1 }[e.key];
-    if (to === undefined) return;
-    e.preventDefault(); atlasStep(e.target, to);
-  });
-  if (atlas) atlas.addEventListener("pointerleave", function () { atlasRead(-1); });
+  /* ------------------------------------------------------------ 4–5 the home page's own sections: see home.js */
 
   /* ------------------------------------------------------------ 6 reveal + copy */
   var reveals = document.querySelectorAll("[data-reveal], .rail");
@@ -822,15 +640,11 @@
   }
 
   /* ------------------------------------------------------------ wiring */
-  langListeners.push(renderShelf, renderAtlas, navLabels);
   var ticking = false;
   window.addEventListener("scroll", function () {
     if (ticking) return; ticking = true;
-    requestAnimationFrame(function () { ticking = false; updateBar(); updateDisp(); });
+    requestAnimationFrame(function () { ticking = false; updateBar(); });
   }, { passive: true });
-  window.addEventListener("resize", function () { dispMode(); updateBar(); });
-  if (dispWide.addEventListener) dispWide.addEventListener("change", dispMode);
-  if (reduceQuery.addEventListener) reduceQuery.addEventListener("change", dispMode);
-
-  renderShelf(); renderAtlas(); navLabels(); dispMode(); updateBar();
+  window.addEventListener("resize", updateBar);
+  updateBar();
 })();

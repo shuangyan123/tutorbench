@@ -136,8 +136,10 @@
     function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
     function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
     function picture(url) {
-      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover]");
+      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
       for (var i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return all[i];
+      // a case's page: its own headline, on the way in and on the way back to the list
+      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return seen(document.querySelector("[data-quote-open]"));
       return /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
     }
     function turn(event, url) {
@@ -146,7 +148,7 @@
       if (document.documentElement.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
       var cover = url && picture(url), bar = document.querySelector(".bar");
       if (!cover || !bar) return;
-      cover.style.viewTransitionName = "cover"; bar.style.viewTransitionName = "bar";
+      cover.style.viewTransitionName = cover.hasAttribute("data-cover") || cover.closest("[data-cover-open]") ? "cover" : "quote"; bar.style.viewTransitionName = "bar";
       var done = function () { cover.style.viewTransitionName = bar.style.viewTransitionName = ""; };
       t.finished.then(done, done);
     }

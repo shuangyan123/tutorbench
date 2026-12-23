@@ -4,8 +4,9 @@
 .menu-btn, .search-btn, .lang, .h-link, .ax-part-link, .cite-copy, .ax-deep-side,
 [data-copy], [data-copy-run], [data-copy-form], [data-copy-code], [data-copy-text], [data-copy-from],
 .hero-hint, .seq-read, .scope-cap,
-.cx-rail, .cx-controls, .dc-controls, .b-tools, .ax-filter, [data-subjects], [data-run-form],
-[data-atlas], [data-play] { display: none !important; }
+.cq, .cx-controls, .cx-pages, [data-case-draw], .ask, .pick input, .dots-by, [data-dot-read],
+.toc-pic, .hero-lines, .scope-gloss, .shelf-nav, .shelf-filters, .judge-opts, .dc-controls, .b-tools, .ax-filter, [data-subjects], [data-run-form],
+[data-atlas], [data-play], .nf-find { display: none !important; }
 
 /* the cover: one still of the kaleidoscope, and no scroll set aside for turning it */
 .hero[data-hero] { height: auto; }
@@ -14,6 +15,9 @@
 .seq.seq-still { opacity: 1; }
 @media (max-aspect-ratio: 9/10) { .seq-still { left: 50%; top: 34%; width: 92vw; height: 92vw; transform: translate(-50%, -50%); } }
 [data-reveal] { transform: none; }
+
+/* a reply to judge: the three readings of it, one after another */
+.judge-why p[hidden] { display: block; }
 
 /* the five ways to run, one after another */
 .rn-panel[hidden] { display: block; }

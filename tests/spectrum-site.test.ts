@@ -949,11 +949,11 @@ test("the home page shows the four newest essays, as its contents promise, and c
 
 test("the home page's tables can be scrolled from the keyboard and are named in the page's language", async () => {
   for (const [file, names] of [
-    ["index.html", ["Table 1: public cases by subject and language", "Table 2: public cases by learner level", "Table 3: public results on tutor-eval-v0.2a"]],
-    ["zh-cn/index.html", ["表 1：公开案例，按学科与语言统计", "表 2：公开案例，按学生水平统计", "表 3：tutor-eval-v0.2a 公开成绩"]],
+    ["index.html", ["Table 1: public results on tutor-eval-v0.2a"]],
+    ["zh-cn/index.html", ["表 1：tutor-eval-v0.2a 公开成绩"]],
   ] as const) {
     const wraps = [...(await page(file)).matchAll(/<div class="[^"]*\btbl-wrap\b[^"]*"[^>]*>/gu)].map((match) => match[0]);
-    assert.equal(wraps.length, 3, file);
+    assert.equal(wraps.length, names.length, file);
     wraps.forEach((wrap, index) => {
       assert.match(wrap, /\stabindex="0" role="region"/u, `${file}: ${wrap}`);
       assert.ok(wrap.includes(`aria-label="${names[index]}"`), `${file}: ${wrap}`);
@@ -1006,13 +1006,19 @@ test("no stylesheet forces capitals on every word, and every web font has a metr
 });
 
 test("each language's search holds its own pages only, and summaries start with the content", async () => {
-  const en = JSON.parse(await readFile(join(spectrum, "search-en.json"), "utf8")) as { pages: { u: string; d: string; h: (string | [string, string])[] }[] };
+  const en = JSON.parse(await readFile(join(spectrum, "search-en.json"), "utf8")) as { pages: { u: string; d: string; h: (string | [string, string])[]; o?: string; i?: string }[] };
   const zh = JSON.parse(await readFile(join(spectrum, "search-zh.json"), "utf8")) as typeof en;
   assert.deepEqual(en.pages.filter((p) => /-zh-CN\/$/u.test(p.u)).map((p) => p.u), []);
   assert.deepEqual(zh.pages.filter((p) => /data\/cases\/[^/]+\/$/u.test(p.u) && !/-zh-CN\/$/u.test(p.u)).map((p) => p.u), []);
   for (const record of [...en.pages, ...zh.pages]) assert.doesNotMatch(record.d, /^Public TutorEval case|^公开 TutorEval 案例/u, record.u);
   // a heading that can be linked to carries its id, so a hit opens the section, not the top of the page
   assert.ok(en.pages.some((p) => p.h.some((h) => Array.isArray(h) && h[1] !== "")));
+  // the preview beside the results: every essay has its cover, and every case and essay the words it opens with
+  for (const record of [...en.pages, ...zh.pages]) {
+    if (/^(?:zh-cn\/)?blog\/[^/]+\/$/u.test(record.u)) assert.ok(record.i, `${record.u} has no cover`);
+    if (/^(?:zh-cn\/)?(?:blog|data\/cases)\/[^/]+\/$/u.test(record.u)) assert.ok((record.o ?? "").length > 0, `${record.u} has no opening`);
+  }
+  assert.match(en.pages.find((p) => p.u === "data/cases/fraction-misconception-001/")?.o ?? "", /1\/3 \+ 1\/4 = 2\/7/u);
 });
 
 test("every indexed page has a title and description of a length a search result shows whole", async () => {

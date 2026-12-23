@@ -137,8 +137,10 @@
     function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
     function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
     function picture(url) {
-      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover]");
+      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
       for (var i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return all[i];
+      // a case's page: its own headline, on the way in and on the way back to the list
+      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return seen(document.querySelector("[data-quote-open]"));
       return /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
     }
     function turn(event, url) {
@@ -147,7 +149,7 @@
       if (document.documentElement.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
       var cover = url && picture(url), bar = document.querySelector(".bar");
       if (!cover || !bar) return;
-      cover.style.viewTransitionName = "cover"; bar.style.viewTransitionName = "bar";
+      cover.style.viewTransitionName = cover.hasAttribute("data-cover") || cover.closest("[data-cover-open]") ? "cover" : "quote"; bar.style.viewTransitionName = "bar";
       var done = function () { cover.style.viewTransitionName = bar.style.viewTransitionName = ""; };
       t.finished.then(done, done);
     }
@@ -213,19 +215,23 @@
 
 <main id="main" class="nf">
   <div class="wrap">
-    <article class="nf-slip" aria-labelledby="not-found-title">
-      <div class="nf-top kicker"><span><span class="en">Erratum</span><span class="zh" lang="zh-CN">勘误</span></span><span>Teachometry · <span class="en">Developer Preview</span><span class="zh" lang="zh-CN">开发者预览</span></span></div>
-      <span class="nf-num" aria-hidden="true">404</span>
-      <h1 id="not-found-title"><span class="visually-hidden">404 · </span><span class="en">This trail doesn’t lead to a public artifact.</span><span class="zh" lang="zh-CN">这条路径没有通向公开产物。</span></h1>
+    <article class="nf-slip" data-nf aria-labelledby="not-found-title">
+      <div class="nf-top"><span><span class="en">Erratum</span><span class="zh" lang="zh-CN">勘误</span></span><span>Teachometry</span></div>
+      <div class="nf-say"><span class="nf-num" aria-hidden="true">404</span>
+      <h1 id="not-found-title"><span class="visually-hidden">404 · </span><span class="en">There is no page at this address.</span><span class="zh" lang="zh-CN">这个地址没有对应的页面。</span></h1></div>
       <dl class="nf-err">
-        <dt><span class="en">Missing</span><span class="zh" lang="zh-CN">缺页</span></dt><dd><span class="en">The page you’re looking for isn’t part of the public Teachometry site.</span><span class="zh" lang="zh-CN">你正在寻找的页面不属于 Teachometry 的公开网站。</span></dd>
-        <dt><span class="en">Likely cause</span><span class="zh" lang="zh-CN">可能原因</span></dt><dd><span class="en">You might have followed an outdated link or typed the address incorrectly.</span><span class="zh" lang="zh-CN">你可能打开了过期链接，或输入了错误地址。</span></dd>
+        <div data-nf-for hidden><dt><span class="en">For</span><span class="zh" lang="zh-CN">误</span></dt><dd><s data-nf-address translate="no"></s></dd></div>
+        <div><dt><span class="en">Read</span><span class="zh" lang="zh-CN">正</span></dt><dd><ul class="nf-read" data-nf-read>
+          <li><a href="index.html"><b><span class="en">Return home</span><span class="zh" lang="zh-CN">返回首页</span></b></a></li>
+          <li><a href="data/cases/index.html"><b><span class="en">The case library</span><span class="zh" lang="zh-CN">案例库</span></b></a></li>
+          <li><a href="docs/index.html"><b><span class="en">Read the documentation</span><span class="zh" lang="zh-CN">阅读文档</span></b></a></li>
+        </ul></dd></div>
       </dl>
-      <nav class="nf-actions" aria-label="Helpful public routes" data-aria-label-en="Helpful public routes" data-aria-label-zh="有用的公开路径">
-        <a class="cta cta-ink" href="index.html"><span class="en">Return home</span><span class="zh" lang="zh-CN">返回首页</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
-        <a class="cta cta-line" href="data/index.html"><span class="en">Explore the benchmark</span><span class="zh" lang="zh-CN">探索基准</span></a>
-        <a class="cta cta-line" href="docs/index.html"><span class="en">Read the documentation</span><span class="zh" lang="zh-CN">阅读文档</span></a>
-      </nav>
+      <form class="nf-find" role="search" data-nf-find>
+        <label for="nf-q"><span class="en">Or look for it</span><span class="zh" lang="zh-CN">或者找一找</span></label>
+        <input id="nf-q" type="search" data-nf-q autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="a word from the page" data-ph-en="a word from the page" data-ph-zh="页面里的一个词">
+        <button class="cta cta-ink" type="submit"><span class="en">Search</span><span class="zh" lang="zh-CN">搜索</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
+      </form>
     </article>
   </div>
 </main>

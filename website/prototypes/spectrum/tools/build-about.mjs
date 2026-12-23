@@ -611,19 +611,23 @@ function workPage() {
 function notFoundPage() {
   const body = `<main id="main" class="nf">
   <div class="wrap">
-    <article class="nf-slip" aria-labelledby="not-found-title">
-      <div class="nf-top kicker"><span>${bi("Erratum", "勘误")}</span><span>Teachometry · ${bi("Developer Preview", Zor("Developer Preview", "开发者预览"))}</span></div>
-      <span class="nf-num" aria-hidden="true">404</span>
-      <h1 id="not-found-title"><span class="visually-hidden">404 · </span>${biE("This trail doesn’t lead to a public artifact.")}</h1>
+    <article class="nf-slip" data-nf aria-labelledby="not-found-title">
+      <div class="nf-top"><span>${bi("Erratum", "勘误")}</span><span>Teachometry</span></div>
+      <div class="nf-say"><span class="nf-num" aria-hidden="true">404</span>
+      <h1 id="not-found-title"><span class="visually-hidden">404 · </span>${bi("There is no page at this address.", "这个地址没有对应的页面。")}</h1></div>
       <dl class="nf-err">
-        <dt>${bi("Missing", "缺页")}</dt><dd>${biE("The page you’re looking for isn’t part of the public Teachometry site.")}</dd>
-        <dt>${bi("Likely cause", "可能原因")}</dt><dd>${biE("You might have followed an outdated link or typed the address incorrectly.")}</dd>
+        <div data-nf-for hidden><dt>${bi("For", "误")}</dt><dd><s data-nf-address translate="no"></s></dd></div>
+        <div><dt>${bi("Read", "正")}</dt><dd><ul class="nf-read" data-nf-read>
+          <li><a href="index.html"><b>${biE("Return home")}</b></a></li>
+          <li><a href="data/cases/index.html"><b>${bi("The case library", "案例库")}</b></a></li>
+          <li><a href="docs/index.html"><b>${biE("Read the documentation")}</b></a></li>
+        </ul></dd></div>
       </dl>
-      <nav class="nf-actions" ${attr2("aria-label", "Helpful public routes", "有用的公开路径")}>
-        <a class="cta cta-ink" href="index.html">${biE("Return home")} ${ARROW}</a>
-        <a class="cta cta-line" href="data/index.html">${biE("Explore the benchmark")}</a>
-        <a class="cta cta-line" href="docs/index.html">${biE("Read the documentation")}</a>
-      </nav>
+      <form class="nf-find" role="search" data-nf-find>
+        <label for="nf-q">${bi("Or look for it", "或者找一找")}</label>
+        <input id="nf-q" type="search" data-nf-q autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="a word from the page" data-ph-en="a word from the page" data-ph-zh="页面里的一个词">
+        <button class="cta cta-ink" type="submit">${bi("Search", "搜索")} ${ARROW}</button>
+      </form>
     </article>
   </div>
 </main>`;

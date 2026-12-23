@@ -94,6 +94,7 @@ FACES = [
     ("Noto Serif SC", "notoserifsc/NotoSerifSC[wght].ttf", "noto-serif-sc", "normal", {"wght": (400, 700)}, "all"),
     ("Noto Sans SC", "notosanssc/NotoSansSC[wght].ttf", "noto-sans-sc", "normal", {"wght": (400, 500)}, "all"),
     ("Zhuque Fangsong", ZHUQUE, "zhuque-fangsong", "normal", {}, "roles"),
+    ("Zhuque Fangsong Cards", ZHUQUE, "zhuque-fangsong-cards", "normal", {}, "cards"),
     # the two Chinese lines on the English cover, alone: their comma and full stop used to bring the
     # whole punctuation files of both faces (about 135 KB) to every English reader of the home page
     ("Noto Serif SC Cover", "notoserifsc/NotoSerifSC[wght].ttf", "noto-serif-sc-cover", "normal", {"wght": 400}, "cover"),
@@ -195,6 +196,17 @@ def cover_text() -> set:
     return found
 
 
+def cards_text() -> set:
+    """What the learners say on the case library's cards. The library shows every one of those lines at
+    once, so they get one file of their own instead of a piece of every case page's."""
+    with open(os.path.join(PROTO, "data/cases/index.html"), encoding="utf8") as handle:
+        said = re.findall(r'<span class="cx-msg"[^>]*lang="zh-CN">(.*?)</span>', handle.read(), re.S)
+    found = {ord(c) for c in html.unescape("".join(said)) if ord(c) >= CJK_START}
+    if not found:
+        sys.exit("data/cases/index.html: the cards' Chinese lines are gone, so their face can go too")
+    return found
+
+
 class ChineseText(EnglishText):
     """What a page shows in Chinese: everything outside .en elements, and the Chinese text of its
     attributes (alt, labels, the data-*-zh strings the scripts swap in)."""
@@ -242,7 +254,7 @@ class RoleText(HTMLParser):
 
     VOID = EnglishText.VOID
     LINES = {"pp-line", "md-motto"}
-    BLOCKS = {"pull", "ax-pull", "ax-finding", "cf-q", "jx-say", "mx-t"}   # mx-t: the matrix prints these in .mx-read
+    BLOCKS = {"pull", "ax-pull", "ax-finding", "cf-q", "jx-say", "mx-t", "mr-notes"}   # mx-t: the matrix prints these in .mx-read
     INSIDE = {"jx-aside": "h2", "rn-rack": "span", "dc-ways": "b"}   # a class, and the element in it
 
     def __init__(self) -> None:
@@ -434,8 +446,8 @@ def main() -> None:
             print(f"{family}: a page with an italic layer fetches {fetched[len(fetched) // 2] // 1024} KiB (median, at most "
                   f"{fetched[-1] // 1024}) of {sum(sizes) // 1024} KiB in {len(files)} files", file=sys.stderr)
             continue
-        if chars == "cover":
-            rule(name, build_face(source(path), axes, cover_text(), os.path.join(OUT, name + ".woff2")))
+        if chars in ("cover", "cards"):
+            rule(name, build_face(source(path), axes, cover_text() if chars == "cover" else cards_text(), os.path.join(OUT, name + ".woff2")))
             continue
         if chars == "latin":
             wanted = LATIN | {cp for cp in used if cp < CJK_START}
