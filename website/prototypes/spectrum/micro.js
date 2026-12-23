@@ -70,6 +70,61 @@
     paper.appendChild(svg);
   }
 
+  // ---- the selector's knob stands beside the three answers and turns to the one chosen. It is a second
+  // way to choose, for a hand that wants to turn something: the radio buttons stay the control
+  var FRAMES = 25, knobs = [], shots = [];                 // 5 degrees a frame, from six o'clock round to the right and up
+  function knob(form) {
+    var box = form.querySelector(".mr-options"), rows = all(".mr-opt", box), inputs = all("input", box);
+    var hub = document.createElement("div"), cv = document.createElement("canvas"), cx = cv.getContext("2d"), t = 0, want = 0, pace = 0, busy = false, grip = null;
+    hub.className = "mr-knob"; hub.setAttribute("aria-hidden", "true"); cv.width = cv.height = 420; hub.appendChild(cv); box.appendChild(hub);
+    function draw() {
+      var f = shots[Math.max(0, Math.min(FRAMES - 1, Math.round(t * (FRAMES - 1))))];
+      if (f && f.ok) { cx.clearRect(0, 0, 420, 420); cx.drawImage(f, 0, 0); hub.setAttribute("data-ready", ""); }
+    }
+    function middle() { var r = hub.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
+    // where the pointer must stand for a row, 0 to 1
+    function toward(row) { var c = middle(), r = row.getBoundingClientRect(); return Math.max(0, Math.min(1, (90 - Math.atan2(r.top + r.height / 2 - c[1], r.left + 22 - c[0]) * 180 / Math.PI) / 120)); }
+    function step() {
+      // a detent: it goes a little past and falls back into place
+      pace = (pace + (want - t) * .17) * .66; t += pace;
+      if (Math.abs(pace) < .0006 && Math.abs(want - t) < .001) { t = want; busy = false; } else requestAnimationFrame(step);
+      draw();
+    }
+    function turn() {
+      var k = inputs.findIndex(function (i) { return i.checked; });
+      want = k < 0 ? 0 : toward(rows[k]);
+      if (calm()) { t = want; draw(); } else if (!busy) { busy = true; requestAnimationFrame(step); }
+    }
+    function choose(k) { inputs[k].checked = true; turn(); }
+    function nearest(e) {
+      var c = middle(), at = (90 - Math.atan2(e.clientY - c[1], e.clientX - c[0]) * 180 / Math.PI) / 120, best = 0;
+      rows.forEach(function (r, k) { if (Math.abs(toward(r) - at) < Math.abs(toward(rows[best]) - at)) best = k; });
+      return best;
+    }
+    hub.addEventListener("pointerdown", function (e) { grip = { x: e.clientX, y: e.clientY, moved: false }; hub.setPointerCapture(e.pointerId); e.preventDefault(); });
+    hub.addEventListener("pointermove", function (e) {
+      if (!grip || (!grip.moved && Math.hypot(e.clientX - grip.x, e.clientY - grip.y) < 6)) return;
+      grip.moved = true; var k = nearest(e); if (!inputs[k].checked) choose(k);
+    });
+    hub.addEventListener("pointerup", function () {
+      if (grip && !grip.moved) { var k = inputs.findIndex(function (i) { return i.checked; }); choose((k + 1) % inputs.length); }   // a push turns it one place on
+      grip = null;
+    });
+    hub.addEventListener("pointercancel", function () { grip = null; });
+    form.addEventListener("change", turn);
+    knobs.push({ form: form, turn: turn, draw: draw });
+  }
+  function turned(form) { knobs.forEach(function (k) { if (k.form === form) k.turn(); }); }
+  function shoot() {
+    var order = [0, 12, 18, 24], i; for (i = 0; i < FRAMES; i += 1) if (order.indexOf(i) < 0) order.push(i);
+    (function next() {
+      if (!order.length) return;
+      var k = order.shift(), f = new window.Image(); shots[k] = f;
+      f.onload = function () { f.ok = true; knobs.forEach(function (n) { n.draw(); }); next(); }; f.onerror = next;
+      f.src = talks[0].getAttribute("data-knob").replace(/00\.webp$/, "") + (k < 10 ? "0" : "") + k + ".webp";
+    })();
+  }
+
   // ---- a judgment
   function show(talk) {
     var form = formOf(talk), picked = form.querySelector("input:checked");
@@ -97,7 +152,7 @@
     var form = formOf(talk);
     form.addEventListener("submit", function (e) { e.preventDefault(); judge(talk); });
     form.addEventListener("change", function () { if (talk.hasAttribute("data-judged")) show(talk); });
-    form.hidden = false;
+    form.hidden = false; knob(form);
     var next = talk.querySelector("[data-review-next]");
     if (next) next.addEventListener("click", function () {
       talk.hidden = true; talks[i + 1].hidden = false;
@@ -115,10 +170,11 @@
     if (e.key.length !== 1 || i === -1 || !(at instanceof HTMLElement) || !(at === document.body || talk.contains(at))) return;
     if (window.scrollY > talk.offsetTop + talk.offsetHeight) return;
     var input = formOf(talk).querySelector('input[value="' + KEYS[i] + '"]');
-    e.preventDefault(); input.checked = true; input.focus({ preventScroll: true });
+    e.preventDefault(); input.checked = true; input.focus({ preventScroll: true }); turned(formOf(talk));
     if (talk.hasAttribute("data-judged")) show(talk);
   });
 
+  if (document.readyState === "complete") shoot(); else window.addEventListener("load", shoot);
   function again() { var t = current(); if (t.hasAttribute("data-judged")) draw(t, false); }
   var width = 0;
   if (window.ResizeObserver) new window.ResizeObserver(function (list) { var w = Math.round(list[0].contentRect.width); if (width && w !== width) again(); width = w; }).observe(document.getElementById("main"));

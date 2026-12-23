@@ -20,7 +20,7 @@ PICS = {
     "essays": ("journal/stones.webp", .5, .6, 1.0),
     "run": ("run/tubes.webp", .5, .5, 1.0),
     "docs": ("run/tracing.webp", .30, .5, 1.0),
-    "observatory": ("observatory/atlas-en-2x.webp", .56, .86, 2.4),
+    "observatory": ("observatory/atlas-whole.webp", .56, .86, 2.4),
     "micro-review": ("micro/selector.webp", .5, .6, 1.0),
     "benchmark": ("cases/benchmark.webp", .5, .62, 1.0),
     "about": ("about/press-2x.webp", .47, .5, 1.0),

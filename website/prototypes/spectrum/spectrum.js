@@ -30,14 +30,32 @@
     for (var i = 0; i < list.length; i++) if (list[i].top > top + 1) return list[i].top;
     return root.scrollHeight;
   }
+  // closer than that: which block of text stands at the reading line, counted down the page (the two
+  // languages of a page are built from one list of blocks), and where on the screen its first line is
+  function blocks() { return document.querySelectorAll("main :is(h1, h2, h3, h4, p, li, blockquote, figure, tr, dt, dd)"); }
+  // a contents list or a caption that stays on the screen says nothing about the place
+  function stays(el) {
+    for (; el && el.tagName !== "MAIN"; el = el.parentElement) if (/sticky|fixed/.test(window.getComputedStyle(el).position)) return true;
+    return false;
+  }
   function readerPlace() {
-    var list = marks(), y = window.scrollY, at = null;
+    var list = marks(), y = window.scrollY, at = null, all = blocks(), line = window.innerHeight * .3, near = null, gap = 1e9;
+    Array.prototype.forEach.call(all, function (el, i) {
+      var r = el.getBoundingClientRect(), d = Math.abs(r.top - line);
+      if (r.height && d < gap && !stays(el)) { gap = d; near = { n: i, of: all.length, tag: el.tagName, dy: Math.round(r.top), says: el.textContent.trim().slice(0, 60) }; }
+    });
     list.forEach(function (m) { if (m.top <= y + 1) at = m; });
-    if (!at) return { id: "", f: y / Math.max(1, root.scrollHeight) };   // no marks: the same share of the page
-    return { id: at.id, f: (y - at.top) / Math.max(1, nextTop(list, at.top) - at.top) };
+    if (!at) return { id: "", f: y / Math.max(1, root.scrollHeight), near: near };   // no marks: the same share of the page
+    return { id: at.id, f: (y - at.top) / Math.max(1, nextTop(list, at.top) - at.top), near: near };
   }
   function placeY(place) {
-    var list = marks(), at = null;
+    var list = marks(), at = null, all = place.near ? blocks() : [], el = place.near && all[place.near.n];
+    // a case's card is there in both languages, and the page shows one of them: go to its twin
+    var id = el && el.hidden && el.getAttribute("data-case-id");
+    if (id) el = document.querySelector('[data-case-id="' + (/-zh-CN$/.test(id) ? id.slice(0, -6) : id + "-zh-CN") + '"]');
+    var same = place.near && place.near.says && Array.prototype.filter.call(all, function (b) { return b.tagName === place.near.tag && !b.hidden && b.textContent.trim().slice(0, 60) === place.near.says; });
+    if (same && same.length === 1) el = same[0];   // a reload: the block is known by its words, whatever a script has added above it
+    if (el && !el.hidden && (same && same.length === 1 || all.length === place.near.of && el.tagName === place.near.tag)) return Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY - place.near.dy));
     list.forEach(function (m) { if (m.id === place.id) at = m; });
     if (!at) return place.id ? 0 : Math.round(place.f * root.scrollHeight);
     return Math.max(0, Math.round(at.top + Math.min(1, Math.max(0, place.f)) * (nextTop(list, at.top) - at.top)));
@@ -223,6 +241,10 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !menu.hidden) set(false, true); });
     document.addEventListener("click", function (e) { if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) set(false); });
     menu.addEventListener("click", function (e) { if (e.target.closest("a")) set(false); });
+    // on a phone it stands at the foot of the screen: a stroke down puts it away
+    var from = null;
+    menu.addEventListener("touchstart", function (e) { from = menu.scrollTop < 1 && e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+    menu.addEventListener("touchmove", function (e) { if (from !== null && e.touches[0].clientY - from > 70 && window.matchMedia("(max-width: 720px)").matches) { from = null; set(false, true); } }, { passive: true });
     // Tab past the last link (or back before the first) closes the menu, so focus never moves on
     // to the page hidden under it
     menu.addEventListener("focusout", function (e) {
@@ -498,14 +520,15 @@
 
   var copyBtn = document.querySelector("[data-copy]");
   if (copyBtn) copyBtn.addEventListener("click", function () {
-    var code = document.querySelector("[data-term] code");
-    var text = code ? code.textContent.split("\n").filter(function (l) { return l.trim().indexOf("#") !== 0; }).join("\n") : "";
+    var codes = Array.prototype.slice.call(document.querySelectorAll("[data-term] code"));
+    var text = codes.map(function (c) { return c.textContent; }).join("\n");
+    var en = copyBtn.querySelector(".en"), zh = copyBtn.querySelector(".zh"), was = [en.textContent, zh.textContent];
     var done = function () {
-      if (code) copied(code);
-      var en = copyBtn.querySelector(".en"), zh = copyBtn.querySelector(".zh");
-      if (en) en.textContent = "Copied"; if (zh) zh.textContent = "已复制";
-      setTimeout(function () { if (en) en.textContent = "Copy"; if (zh) zh.textContent = "复制"; }, 1800);
+      codes.forEach(copied);
+      en.textContent = "Copied"; zh.textContent = "已复制";
+      setTimeout(function () { en.textContent = was[0]; zh.textContent = was[1]; }, 1800);
     };
+    if (was[0] === "Copied") return;
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done); else done();
   });
 
@@ -734,7 +757,8 @@
       if (!from || !navigator.clipboard || !navigator.clipboard.writeText) return;
       var shown = from.cloneNode(true);
       Array.prototype.forEach.call(shown.querySelectorAll(lang() === "zh" ? ".en" : ".zh"), function (n) { n.remove(); });
-      navigator.clipboard.writeText(shown.textContent.replace(/\s+/g, " ").trim()).then(function () {
+      // a citation is one line of text; a command keeps its lines
+      navigator.clipboard.writeText(from.tagName === "CODE" ? from.textContent : shown.textContent.replace(/\s+/g, " ").trim()).then(function () {
         copied(from);
         say("Copied", "已复制");
         setTimeout(function () { say("Copy", "复制"); }, 1800);

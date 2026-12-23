@@ -143,6 +143,8 @@
       for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
       return "";
     }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
     // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
     function shelved(to) {
       var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
@@ -176,10 +178,11 @@
       } catch (e) { way = ""; }
       function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
       name(document.querySelector(".bar"), "bar");
-      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
       else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
       var done = function () {
-        root.removeAttribute("data-leaf");
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
         named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
       };
       t.finished.then(done, done);
@@ -246,7 +249,7 @@
 
 <main id="main">
   <header class="wrap jx-head">
-    <h1 class="essay-title"><span class="en">Ideas that should become <em>testable questions.</em></span><span class="zh" lang="zh-CN">应当变成<wbr><em>可检验问题的想法。</em></span></h1>
+    <h1 class="essay-title"><span class="en">Ideas that should become testable questions.</span><span class="zh" lang="zh-CN">应当变成<wbr>可检验问题的想法。</span></h1>
     <p class="en essay-dek">The benchmark should stay evidence-first. These essays make the underlying hypotheses explicit: what teaching is, what AI might change, and what would have to be measured before stronger claims are justified.</p><p class="zh essay-dek" lang="zh-CN">基准应当坚持证据优先。札记则用来把背后的假设说清楚：什么是教学，AI 可能改变什么，以及在提出更强主张之前必须测量什么。</p>
   </header>
 
@@ -408,11 +411,10 @@
     </aside>
   </section>
 
-  <section class="wrap jx-close">
-    <p class="kicker"><span class="en">A working distinction</span><span class="zh" lang="zh-CN">一个工作性区分</span></p>
-    <h2 class="jx-h2"><span class="en">Make the idea clear. <em>Then make it measurable.</em></span><span class="zh" lang="zh-CN">先把想法说清楚。<em>再让它变得可测量。</em></span></h2>
-    <p class="en jx-p">The essays hold the hypotheses; Benchmark and Methodology hold the procedures and observable evidence. Keeping those surfaces distinct is part of the work.</p><p class="zh jx-p" lang="zh-CN">札记承载假设；基准页面和方法论页面承载流程与可观察证据。保持这些页面职责分离，本身就是工作的一部分。</p>
-    <p class="jx-links"><a href="../index.html#dispersion"><span class="en">How we measure</span><span class="zh" lang="zh-CN">我们如何测量</span></a><a href="../index.html#plates"><span class="en">Explore the benchmark</span><span class="zh" lang="zh-CN">探索基准</span></a></p>
+  <section class="wrap end end-c" aria-labelledby="essays-end">
+    <h2 id="essays-end"><span class="en">An essay can only ask.</span><span class="zh" lang="zh-CN">文章只能提问。</span></h2>
+    <p class="en">The questions we cannot answer yet are kept in the Archive. Each says what already exists, what is missing, and what would prove us wrong.</p><p class="zh" lang="zh-CN">还回答不了的问题，都收在档案馆里。每一条都写明已经有什么、还缺什么，以及什么结果会证明我们错了。</p>
+    <p class="cx-actions"><a class="cta cta-ink" href="../archive/questions/index.html"><span class="en">Read the open questions</span><span class="zh" lang="zh-CN">看看还没回答的问题</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></p>
   </section>
 </main>
 

@@ -110,9 +110,10 @@ blk.rotation_euler = (-LEAN * 0.6, 0, 0)
 
 # ---- the cabinet the drawer came out of: a grid of fronts, one slot open
 CAB_Y = 0.255
+WIDE = int(os.environ.get("WIDE", 2))   # fronts to each side of the open one
 dark, _ = mat("inside", (0.03, 0.022, 0.016), 0.8)
-box("carcass", (-0.41, CAB_Y + 0.014, -0.13), (0.41, 0.7, 0.42), dark, 0)
-for col in (-2, -1, 0, 1, 2):
+box("carcass", (-0.1 - WIDE * 0.155, CAB_Y + 0.014, -0.13), (0.1 + WIDE * 0.155, 0.7, 0.42), dark, 0)
+for col in range(-WIDE, WIDE + 1):
     for row in range(-1, 4):
         if col == 0 and row == 0: continue
         x0 = col * 0.155; z0 = -0.01 + row * 0.097
@@ -122,9 +123,9 @@ for col in (-2, -1, 0, 1, 2):
         bpy.ops.mesh.primitive_torus_add(major_radius=0.012, minor_radius=0.0026, location=(x0, CAB_Y - 0.008, z0 + 0.038), rotation=(math.radians(90), 0, 0))
         p = bpy.context.object; p.scale = (1, 0.55, 1); p.data.materials.append(brass)
 # the slot frame around the open drawer
-box("rail", (-0.41, CAB_Y, -0.022), (0.41, CAB_Y + 0.014, -0.012), OAK, 0.001)
+box("rail", (-0.1 - WIDE * 0.155, CAB_Y, -0.022), (0.1 + WIDE * 0.155, CAB_Y + 0.014, -0.012), OAK, 0.001)
 # the floor it stands on
-fl, _ = mat("floor", (0.32, 0.31, 0.3), 0.7)
+fl, _ = mat("floor", tuple(float(v) for v in os.environ.get("FLOOR", "0.32,0.31,0.3").split(",")), 0.7)
 bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0, -0.13)); bpy.context.object.data.materials.append(fl)
 # the room behind: a plaster wall, mostly out of the sun
 pl, _ = mat("plaster", (0.62, 0.62, 0.6), 0.9)

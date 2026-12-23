@@ -316,7 +316,7 @@ ${PREVIEW_BANNER}
   <picture><source media="(max-aspect-ratio: 9/10)" srcset="${at("cores-tall")}" width="1290" height="2150"><img class="ax-cv-pic" fetchpriority="high" src="${at("cores-wide")}" srcset="${at("cores-wide")} 1x, ${at("cores-wide-2x")} 2x" width="1920" height="1080" alt="${esc(COVER[0])}" data-alt-en="${esc(COVER[0])}" data-alt-zh="${esc(COVER[1])}"></picture>
   <div class="ax-cv-in wrap"><div class="ax-cv-copy">
     ${kicker(bi("Archive", "档案馆"), bi(`Updated ${esc(dateEn(updated))}`, `更新于 ${esc(dateZh(updated))}`))}
-    <h1 class="ax-title">${bi("What we know, what we don’t, <em>and how we check.</em>", "已知、未知，<br><em>以及我们<br>如何检验。</em>")}</h1>
+    <h1 class="ax-title">${bi("What we know, what we don’t, and how we check.", "已知、未知，<br>以及我们<br>如何检验。")}</h1>
     ${biP("p", "ax-stand", "Our research, open questions, methods and ideas in one place: where each came from, what evidence it rests on, what it changed, and what we revised along the way.", "Teachometry 的研究、开放问题、方法与思想集中在这里：每一条从哪里来，依据什么证据，改变了什么，以及后来我们修正了什么。")}
   </div></div>
 </header>
@@ -355,10 +355,13 @@ ${events.length === 0 ? "" : `
   <ol class="ax-log">${events.slice(0, 3).map(change).join("\n  ")}</ol>
   ${events.length <= 3 ? "" : `<details class="ax-log-more"><summary><span class="o">${bi(`${cap(numEn(events.length - 3))} earlier ${events.length === 4 ? "entry" : "entries"}`, `再看更早的${numZh(events.length - 3)}条`)}</span></summary><ol class="ax-log">${events.slice(3).map(change).join("\n  ")}</ol></details>`}
 </section>`}
-<section class="wrap">
-  <p class="ax-not">${bi("Not a roadmap, a list of results or a ranking of models. When a record is wrong, we add a dated revision and keep the old reading.", "不是路线图、成果清单或模型排行。档案出错时，我们追加一条带日期的修订，并保留原来的说法。")}</p>
+<section class="wrap end end-r" aria-labelledby="archive-end">
+  <h2 id="archive-end">${bi("When a record is wrong, we add a dated revision and keep the old reading.", "档案出错时，我们追加一条带日期的修订，并保留原来的说法。")}</h2>
+  <div>
+    ${biP("p", "", "This is not a roadmap, a list of results or a ranking of models.", "这里不是路线图、成果清单，也不是模型排行。")}
+    <p class="cx-actions"><a class="cta cta-ink" href="all/index.html">${bi(`All ${records.length} records, on one page`, `${records.length} 条档案，一页看完`)} <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></p>
+  </div>
 </section>
-<div class="ax-end"></div>
 </main>`;
   addPage(from, { copy: ARCHIVE_PAGE_COPY.home, body });
 }
@@ -382,7 +385,7 @@ ${PREVIEW_BANNER}
 <header class="wrap b-head">
   <div>
     ${kicker(`<a href="${link(from, A.ARCHIVE_PAGES.home)}">${bi("Archive", "档案馆")}</a>`, bi(`The register · ${n} ${n === 1 ? "record" : "records"}`, `总目 · ${n} 条`))}
-    <h1 class="ax-title">${bi("Every record, <em>on one page.</em>", "所有档案，<em>一页看完。</em>")}</h1>
+    <h1 class="ax-title">${bi("Every record, on one page.", "所有档案，一页看完。")}</h1>
   </div>
   ${biP("p", "ax-stand", "The whole catalog, with the statuses in columns. Search it, or narrow it by type and shelf. Each record keeps its number for good.", "完整目录，状态分栏列出。可以搜索，也可以按类型与书架筛选。每条档案的编号永久不变。")}
 </header>
@@ -432,7 +435,7 @@ ${PREVIEW_BANNER}
 ${PREVIEW_BANNER}
 <header class="ax-head wrap">
   ${kicker(`<a href="${link(from, A.ARCHIVE_PAGES.home)}">${bi("Archive", "档案馆")}</a>`, bi(qs.length === 0 ? "Open questions" : `${qs.length} open ${qs.length === 1 ? "question" : "questions"} · checked against the repository`, qs.length === 0 ? "开放问题" : `${qs.length} 个开放问题 · 已对照仓库核实`))}
-  <h1 class="ax-title">${bi("Questions we have <em>not yet answered.</em>", "我们<em>还没有回答</em>的问题。")}</h1>
+  <h1 class="ax-title">${bi("Questions we have not yet answered.", "我们还没有回答的问题。")}</h1>
   ${biP("p", "ax-stand", "Some are being studied, most are not. Each entry says what exists, what is missing, and what would prove us wrong. None is a promise to deliver.", "有的正在研究，多数还没有开始。每一条都写明已有什么、缺什么、什么结果会证明我们错了。任何一条都不是交付承诺。")}
 </header>
 <section class="wrap">
@@ -472,7 +475,7 @@ ${PREVIEW_BANNER}
 ${PREVIEW_BANNER}
 <header class="ax-head wrap">
   ${kicker(`<a href="${link(from, A.ARCHIVE_PAGES.home)}">${bi("Archive", "档案馆")}</a>`, bi("A crosswalk, not a new rulebook", "对照表，不是新规章"))}
-  <h1 class="ax-title">${bi(`${cap(numEn(ps.length))} principles, <em>and where they are written.</em>`, `${numZh(ps.length)}条原则，<em>以及它们写在哪里。</em>`)}</h1>
+  <h1 class="ax-title">${bi(`${cap(numEn(ps.length))} principles, and where they are written.`, `${numZh(ps.length)}条原则，以及它们写在哪里。`)}</h1>
   ${biP("p", "ax-stand", `${esc(tallyEn.join(", ").replace(/, ([^,]*)$/u, " and $1"))}. The Archive quotes; it does not rephrase, and it makes nothing a rule.`, `${esc(tallyZh.join("，"))}。档案馆只引用原文，不改写，也不因收录而把任何一条变成规则。`)}
 </header>
 <section class="wrap">

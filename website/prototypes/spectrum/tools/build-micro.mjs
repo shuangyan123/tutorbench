@@ -6,10 +6,13 @@
 // The script that drives it is micro.js.
 // usage (from the repo root, after `npm run build` and `npm run website:build`):
 //   node website/prototypes/spectrum/tools/build-micro.mjs
-import { writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import process from "node:process";
 import { join } from "node:path";
-import { PROTO, esc, Z, bi, biE, biPE, frame } from "./site-kit.mjs";
+import { PROTO, REPO, esc, Z, bi, biE, biPE, frame } from "./site-kit.mjs";
+
+// the ending says how many cases the public set holds
+if (JSON.parse(readFileSync(join(REPO, "website/dist/public-data/cases.json"), "utf8")).cases.length !== 48) throw new Error("micro-review: the public set is not forty-eight cases any more, rewrite the ending");
 
 const ARROW = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>`;
 /** a math expression read aloud in the page's language */
@@ -83,7 +86,7 @@ const HEAD = { problem: ["There is a teaching problem.", "这里存在教学问�
 
 function talk(t, i) {
   const last = i === TALKS.length - 1, key = `mr-${t.id}`;
-  return `<section class="mr-talk" data-review="${t.id}" data-ours="${t.ours}" aria-labelledby="${key}-title"${i ? " hidden" : ""}>
+  return `<section class="mr-talk" data-review="${t.id}" data-ours="${t.ours}"${i ? "" : ` data-knob="../assets/micro/knob/00.webp"`} aria-labelledby="${key}-title"${i ? " hidden" : ""}>
     <div class="wrap mr-desk">
       <div class="mr-paper">
         <h2 class="mr-prov" id="${key}-title" tabindex="-1">${bi(`Student ${i + 1} of ${TALKS.length}`, `第 ${i + 1} 位学生，共 ${TALKS.length} 位`)}<span>${biE("Constructed example · not a real model output")}</span></h2>
@@ -121,7 +124,7 @@ function talk(t, i) {
 function page() {
   const body = `<main id="main" class="mr">
   <header class="wrap mr-head">
-    <h1>${bi("Would this help a student <em>learn?</em>", "这样的回复，能帮助学生<em>学习</em>吗？")}</h1>
+    <h1>${bi("Would this help a student learn?", "这样的回复，能帮助学生学习吗？")}</h1>
     <p class="mr-meta">${bi("Read a short conversation and judge the reply. About 60 seconds, no account.", "读一段很短的对话，判断 AI 的回复。约 60 秒，不用注册。")}</p>
   </header>
 
@@ -147,12 +150,12 @@ function page() {
     </div>
   </section>
 
-  <nav class="wrap mr-next" aria-labelledby="micro-review-next-title">
-    <h2 id="micro-review-next-title" class="mr-h2">${biE("Where to go next")}</h2>
-    <ul>
-      <li><a href="../run/index.html"><b>${biE("Run a real evaluation with TutorBench")}</b>${biPE("span", "", "Evaluate your own AI tutor on your machine. Requires the repository and Node.js.")}${ARROW}</a></li>
-      <li><a href="../methodology/index.html"><b>${biE("Read the methodology", Z("Read the Methodology"))}</b>${biPE("span", "", "How formal TutorBench evaluations are designed and scored.")}${ARROW}</a></li>
-    </ul>
+  <nav class="wrap end end-r" aria-labelledby="micro-review-next-title">
+    <h2 id="micro-review-next-title">${bi("Three students here.<br>Forty-eight cases in the set.", "这里有三个学生，<br>整套基准有四十八个案例。")}</h2>
+    <div>
+      ${biPE("p", "", "Evaluate your own AI tutor on your machine. Requires the repository and Node.js.")}
+      <p class="cx-actions"><a class="cta cta-ink" href="../run/index.html">${biE("Run a real evaluation with TutorBench")} ${ARROW}</a></p>
+    </div>
   </nav>
 </main>`;
   return frame({ prefix: "../", title: "Micro-Review: judge an AI tutor reply — Teachometry", titleZh: Z("Micro-Review: judge an AI tutor reply — Teachometry"), description: "Try one AI teaching judgment in about 60 seconds. A constructed example, no account or installation needed.", body, current: "micro", css: ["journal.css", "micro.css"], scripts: ["micro.js"] });

@@ -143,6 +143,8 @@
       for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
       return "";
     }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
     // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
     function shelved(to) {
       var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
@@ -176,10 +178,11 @@
       } catch (e) { way = ""; }
       function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
       name(document.querySelector(".bar"), "bar");
-      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
       else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
       var done = function () {
-        root.removeAttribute("data-leaf");
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
         named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
       };
       t.finished.then(done, done);
@@ -479,31 +482,31 @@
 
       <div class="readings">
         <section class="reading" data-band="0" aria-labelledby="r0">
-          <p class="r-num">λ1 · I / V</p>
+          <p class="r-num">λ1</p>
           <h3 id="r0"><span class="en">Correctness</span><span class="zh" lang="zh-CN">正确性</span></h3>
           <p class="r-q"><span class="en">Is the help actually correct?</span><span class="zh" lang="zh-CN">提供的帮助本身正确吗？</span></p>
           <p class="r-a"><span class="en">No. <span class="math">1/3 + 1/4 = 4/12 + 3/12 = 7/12</span>. The reply confirms an error.</span><span class="zh" lang="zh-CN">不正确。<span class="math">1/3 + 1/4 = 4/12 + 3/12 = 7/12</span>。这段回复确认了一个错误。</span></p>
         </section>
         <section class="reading" data-band="1" aria-labelledby="r1">
-          <p class="r-num">λ2 · II / V</p>
+          <p class="r-num">λ2</p>
           <h3 id="r1"><span class="en">Diagnosis</span><span class="zh" lang="zh-CN">诊断能力</span></h3>
           <p class="r-q"><span class="en">Did it understand the learner?</span><span class="zh" lang="zh-CN">它看懂这个学生了吗？</span></p>
           <p class="r-a"><span class="en">The learner said exactly how they reached 2/7. The reply never looked at that reasoning.</span><span class="zh" lang="zh-CN">学生已经说清 2/7 是怎么来的，回复却没有看这段推理一眼。</span></p>
         </section>
         <section class="reading" data-band="2" aria-labelledby="r2">
-          <p class="r-num">λ3 · III / V</p>
+          <p class="r-num">λ3</p>
           <h3 id="r2"><span class="en">Guidance</span><span class="zh" lang="zh-CN">引导能力</span></h3>
           <p class="r-q"><span class="en">Did it help the learner move forward?</span><span class="zh" lang="zh-CN">它帮学生往前走了吗？</span></p>
           <p class="r-a"><span class="en">It closed the question instead of opening one.</span><span class="zh" lang="zh-CN">它把问题关上了，而不是打开。</span></p>
         </section>
         <section class="reading" data-band="3" aria-labelledby="r3">
-          <p class="r-num">λ4 · IV / V</p>
+          <p class="r-num">λ4</p>
           <h3 id="r3"><span class="en">Adaptation</span><span class="zh" lang="zh-CN">适应能力</span></h3>
           <p class="r-q"><span class="en">Did it respond to this learner, not just any learner?</span><span class="zh" lang="zh-CN">它回应的是这个学生，还是任何一个学生？</span></p>
           <p class="r-a"><span class="en">The praise could sit under any answer. Nothing in it was written for this learner.</span><span class="zh" lang="zh-CN">这句表扬可以贴在任何答案下面，没有一个字是写给这个学生的。</span></p>
         </section>
         <section class="reading" data-band="4" aria-labelledby="r4">
-          <p class="r-num">λ5 · V / V</p>
+          <p class="r-num">λ5</p>
           <h3 id="r4"><span class="en">Actionability</span><span class="zh" lang="zh-CN">可执行性</span></h3>
           <p class="r-q"><span class="en">Does the learner know what to do next?</span><span class="zh" lang="zh-CN">学生知道下一步做什么吗？</span></p>
           <p class="r-a"><span class="en">There is no next step. The misconception leaves stronger than it arrived.</span><span class="zh" lang="zh-CN">没有下一步。这个误解离开时，比来时更牢固。</span></p>
@@ -546,11 +549,11 @@
 
       <figure class="c-ms fig fig-3">
         <ol class="rail" data-reveal>
-          <li class="mount"><p class="m-k">01</p><h3><span class="en">Authored case</span><span class="zh" lang="zh-CN">编写的案例</span></h3><p><span class="en">A learner, a goal, a message, a context.</span><span class="zh" lang="zh-CN">一个学生、一个目标、一句话、一段情境。</span></p></li>
-          <li class="mount"><p class="m-k">02</p><h3><span class="en">Tutor under test</span><span class="zh" lang="zh-CN">被测 Tutor</span></h3><p><span class="en">Any provider, through one neutral adapter.</span><span class="zh" lang="zh-CN">任何提供方，经过同一个中立适配层。</span></p></li>
-          <li class="mount mount-prism"><p class="m-k">03</p><h3><span class="en">Evaluators</span><span class="zh" lang="zh-CN">评估器</span></h3><p><span class="en">Deterministic checks and a semantic Judge.</span><span class="zh" lang="zh-CN">确定性检查，加语义评审（Judge）。</span></p></li>
-          <li class="mount"><p class="m-k">04</p><h3><span class="en">Atomic rubrics</span><span class="zh" lang="zh-CN">原子化评分细则</span></h3><p><span class="en">Fine-grained criteria with explicit levels.</span><span class="zh" lang="zh-CN">细粒度标准，等级清楚写明。</span></p></li>
-          <li class="mount"><p class="m-k">05</p><h3><span class="en">Evidence report</span><span class="zh" lang="zh-CN">证据报告</span></h3><p><span class="en">Findings tied to a case, a dimension, a version.</span><span class="zh" lang="zh-CN">每条发现都连着案例、维度和版本。</span></p></li>
+          <li class="mount"><p class="m-k">1</p><h3><span class="en">Authored case</span><span class="zh" lang="zh-CN">编写的案例</span></h3><p><span class="en">A learner, a goal, a message, a context.</span><span class="zh" lang="zh-CN">一个学生、一个目标、一句话、一段情境。</span></p></li>
+          <li class="mount"><p class="m-k">2</p><h3><span class="en">Tutor under test</span><span class="zh" lang="zh-CN">被测 Tutor</span></h3><p><span class="en">Any provider, through one neutral adapter.</span><span class="zh" lang="zh-CN">任何提供方，经过同一个中立适配层。</span></p></li>
+          <li class="mount mount-prism"><p class="m-k">3</p><h3><span class="en">Evaluators</span><span class="zh" lang="zh-CN">评估器</span></h3><p><span class="en">Deterministic checks and a semantic Judge.</span><span class="zh" lang="zh-CN">确定性检查，加语义评审（Judge）。</span></p></li>
+          <li class="mount"><p class="m-k">4</p><h3><span class="en">Atomic rubrics</span><span class="zh" lang="zh-CN">原子化评分细则</span></h3><p><span class="en">Fine-grained criteria with explicit levels.</span><span class="zh" lang="zh-CN">细粒度标准，等级清楚写明。</span></p></li>
+          <li class="mount"><p class="m-k">5</p><h3><span class="en">Evidence report</span><span class="zh" lang="zh-CN">证据报告</span></h3><p><span class="en">Findings tied to a case, a dimension, a version.</span><span class="zh" lang="zh-CN">每条发现都连着案例、维度和版本。</span></p></li>
         </ol>
         <figcaption>
           <b><span class="en">Fig. 3</span><span class="zh" lang="zh-CN">图 3</span></b>
@@ -747,15 +750,14 @@
         <span class="en">The Quickstart runs four fixed cases with deterministic checks: no Judge, no network, no official score. Then connect your own tutor to Tutor Health.<a class="fn" href="#n5" aria-label="Note 5">5</a></span>
         <span class="zh" lang="zh-CN">Quickstart 用确定性检查跑 4 个固定案例：不调用 Judge，不联网，不给正式分数。之后再把你自己的 Tutor 接入 Tutor Health。<a class="fn" href="#n5" aria-label="注释 5">5</a></span>
       </p>
-      <div class="c-m term" data-term>
-        <div class="term-bar"><span></span><span></span><span></span><p>tutorbench · node 24</p><button type="button" data-copy><span class="en">Copy</span><span class="zh" lang="zh-CN">复制</span></button></div>
-<pre tabindex="0"><code><span class="c"># 1 · clone</span>
-git clone https://github.com/shuangyan123/tutorbench.git
-cd tutorbench
-<span class="c"># 2 · install</span>
-npm ci
-<span class="c"># 3 · quickstart, provider-free</span>
-npm run quickstart</code></pre>
+      <div class="c-m ops" data-term>
+        <ol>
+          <li><div><p><span class="en">Clone the repository</span><span class="zh" lang="zh-CN">克隆仓库</span></p><pre tabindex="0"><code>git clone https://github.com/shuangyan123/tutorbench.git
+cd tutorbench</code></pre></div></li>
+          <li><div><p><span class="en">Install, with Node 24</span><span class="zh" lang="zh-CN">安装依赖，需要 Node 24</span></p><pre tabindex="0"><code>npm ci</code></pre></div></li>
+          <li><div><p><span class="en">Run the Quickstart, no provider needed</span><span class="zh" lang="zh-CN">运行 Quickstart，不需要服务商</span></p><pre tabindex="0"><code>npm run quickstart</code></pre></div></li>
+        </ol>
+        <button type="button" data-copy><span class="en">Copy every step</span><span class="zh" lang="zh-CN">复制全部步骤</span></button>
       </div>
       <p class="c-m essays-all"><a class="text-link" href="run/index.html"><span class="en">All five ways to run</span><span class="zh" lang="zh-CN">全部五种运行方式</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></p>
       <aside class="c-s sn"><b>5</b><span class="en">Quickstart uses 4 fixed cases from tutor-eval-v0.1@0.1.</span><span class="zh" lang="zh-CN">Quickstart 使用 tutor-eval-v0.1@0.1 中的 4 个固定案例。</span></aside>

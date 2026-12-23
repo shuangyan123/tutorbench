@@ -144,6 +144,8 @@
       for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
       return "";
     }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
     // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
     function shelved(to) {
       var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
@@ -177,10 +179,11 @@
       } catch (e) { way = ""; }
       function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
       name(document.querySelector(".bar"), "bar");
-      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
       else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
       var done = function () {
-        root.removeAttribute("data-leaf");
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
         named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
       };
       t.finished.then(done, done);
@@ -246,11 +249,11 @@
 </header>
 
 <main id="main">
+  <nav class="ev-tabs" aria-label="Results and evidence" data-aria-label-en="Results and evidence" data-aria-label-zh="结果与证据"><ul class="wrap"><li><a href="../leaderboard/index.html"><b><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></b> <span><span class="en">not yet published</span><span class="zh" lang="zh-CN">尚未发布</span></span></a></li><li><a href="../models/index.html" aria-current="page"><b><span class="en">Models</span><span class="zh" lang="zh-CN">模型</span></b> <span>0</span></a></li><li><a href="../data/trials/index.html"><b><span class="en">Trials</span><span class="zh" lang="zh-CN">评测记录</span></b> <span>0</span></a></li><li><a href="../data/heatmap/index.html"><b><span class="en">Evidence Matrix</span><span class="zh" lang="zh-CN">证据矩阵</span></b> <span><span class="en">48 cases</span><span class="zh" lang="zh-CN">48 个案例</span></span></a></li></ul></nav>
   <header class="md-open">
     <div class="wrap">
-      <nav class="cf-top" aria-label="Breadcrumb"><span><a href="../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a><span class="en">, the models</span><span class="zh" lang="zh-CN">，模型</span></span><span><span class="en">No calibrated public model runs yet.</span><span class="zh" lang="zh-CN">目前尚无校准后的公开模型运行记录。</span></span></nav>
       <div class="md-stage">
-        <h1 class="md-title"><span class="en">Nothing<br> under<br> the glass<br> <em>yet.</em></span><span class="zh" lang="zh-CN">玻璃罩里<br><em>还空着。</em></span></h1>
+        <h1 class="md-title"><span class="en">Nothing<br> under<br> the glass<br> yet.</span><span class="zh" lang="zh-CN">玻璃罩里<br>还空着。</span></h1>
         <img class="md-glass" src="../assets/results/cloche.webp" alt="An empty glass display cloche on a slate base under a narrow museum spotlight. Inside stands only a brass specimen pin; a typed label beside it reads: Model evidence, a catalog entry awaiting its first public run." width="900" height="1100" data-alt-en="An empty glass display cloche on a slate base under a narrow museum spotlight. Inside stands only a brass specimen pin; a typed label beside it reads: Model evidence, a catalog entry awaiting its first public run." data-alt-zh="窄束展厅射灯下，石板底座上的一只空玻璃罩，里面只立着一根黄铜标本针；旁边的打字标签写着：Model evidence，目录条目，等待第一次公开运行。" fetchpriority="high">
         <section class="md-label" id="profile-contract" aria-labelledby="contract-title">
           <h2 id="contract-title"><span class="en">When a model arrives, its label will say</span><span class="zh" lang="zh-CN">模型到来的那天，标签上会写</span></h2>
@@ -263,7 +266,7 @@
 
   <section class="wrap rs-sec rs-two md-interp" aria-labelledby="approach-title">
     <article>
-      <h2 id="approach-title" class="jx-h2"><span class="en">Comparable evidence,<br><em>not claims.</em></span><span class="zh" lang="zh-CN">可比较的证据，<br><em>而不是空泛主张。</em></span></h2>
+      <h2 id="approach-title" class="jx-h2"><span class="en">Comparable evidence,<br>not claims.</span><span class="zh" lang="zh-CN">可比较的证据，<br>而不是空泛主张。</span></h2>
       <p class="jx-p"><span class="en">Future model profiles should be interpreted only within matched benchmark versions, dataset cohorts, generation conditions, and evaluation procedures. Teachometry measures observable tutoring behavior in structured authored cases—not long-term learning gains, retention, transfer, student satisfaction, or general classroom teaching effectiveness.</span><span class="zh" lang="zh-CN">未来模型档案只能在基准版本、数据集案例组、生成条件和评测程序相匹配的条件下解读。Teachometry 测量结构化、人工编写案例中的可观察教学行为，不衡量长期学习增益、知识留存、迁移、学生满意度或一般课堂教学有效性。</span></p>
       <p class="jx-links"><a href="../methodology/index.html#scope"><span class="en">Read the methodology</span><span class="zh" lang="zh-CN">阅读方法论</span></a><a href="../leaderboard/index.html"><span class="en">See the results page</span><span class="zh" lang="zh-CN">查看结果页</span></a></p>
     </article>
@@ -273,7 +276,6 @@
       <details class="cf-file">
         <summary><h2><span class="en">Every field on that label</span><span class="zh" lang="zh-CN">标签上的每一个字段</span></h2><span><span class="en">the names the public files use</span><span class="zh" lang="zh-CN">公开文件里使用的名字</span></span></summary>
         <dl class="md-fields"><div><dt><span class="en">Identity</span><span class="zh" lang="zh-CN">身份</span></dt><dd><span data-schema-field="model"><span class="en">Model</span><span class="zh" lang="zh-CN">模型</span></span><span data-schema-field="provider"><span class="en">Provider</span><span class="zh" lang="zh-CN">服务提供方</span></span><span data-schema-field="modelVersion"><span class="en">Snapshot / version</span><span class="zh" lang="zh-CN">快照 / 版本</span></span></dd></div><div><dt><span class="en">Evaluation evidence</span><span class="zh" lang="zh-CN">评测证据</span></dt><dd><span data-schema-field="overallTutorCapabilityScore"><span class="en">Overall</span><span class="zh" lang="zh-CN">总体</span></span><span data-schema-field="correctness"><span class="en">Correctness</span><span class="zh" lang="zh-CN">正确性</span></span><span data-schema-field="diagnosis"><span class="en">Diagnosis</span><span class="zh" lang="zh-CN">诊断能力</span></span><span data-schema-field="guidance"><span class="en">Guidance</span><span class="zh" lang="zh-CN">引导能力</span></span><span data-schema-field="adaptation"><span class="en">Adaptation</span><span class="zh" lang="zh-CN">适应能力</span></span><span data-schema-field="actionability"><span class="en">Actionability</span><span class="zh" lang="zh-CN">可执行性</span></span><span data-schema-field="criticalFailureRate"><span class="en">Critical-failure rate</span><span class="zh" lang="zh-CN">严重失败率</span></span><span data-schema-field="answerLeakageRate"><span class="en">Answer-leakage rate</span><span class="zh" lang="zh-CN">答案泄露率</span></span><span data-schema-field="latencyMs"><span class="en">Latency</span><span class="zh" lang="zh-CN">延迟</span></span><span data-schema-field="tokens"><span class="en">Tokens</span><span class="zh" lang="zh-CN">token 数</span></span><span data-schema-field="cost"><span class="en">Cost</span><span class="zh" lang="zh-CN">成本</span></span></dd></div><div><dt><span class="en">Traceability</span><span class="zh" lang="zh-CN">可追踪性</span></dt><dd><span data-schema-field="datasetVersion"><span class="en">Dataset cohort</span><span class="zh" lang="zh-CN">数据集案例组</span></span><span data-schema-field="generationSpecId"><span class="en">Generation spec ID</span><span class="zh" lang="zh-CN">生成规格 ID</span></span><span data-schema-field="generationSpecVersion"><span class="en">Generation spec version</span><span class="zh" lang="zh-CN">生成规格版本</span></span><span data-schema-field="promptVersion"><span class="en">Prompt version</span><span class="zh" lang="zh-CN">Prompt 版本</span></span><span data-schema-field="promptId"><span class="en">Prompt identity</span><span class="zh" lang="zh-CN">Prompt 身份</span></span><span data-schema-field="promptSha256"><span class="en">Prompt SHA-256</span><span class="zh" lang="zh-CN">Prompt SHA-256</span></span><span data-schema-field="maxOutputTokens"><span class="en">Max output tokens</span><span class="zh" lang="zh-CN">最大输出 token 数</span></span><span data-schema-field="runs"><span class="en">Trial runs</span><span class="zh" lang="zh-CN">评测运行次数</span></span></dd></div></dl>
-        <p class="jx-links"><a href="profile/index.html"><span class="en">Model profile contract</span><span class="zh" lang="zh-CN">模型档案契约</span></a></p>
       </details>
     </article>
   </section>

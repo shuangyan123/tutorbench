@@ -411,6 +411,8 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
         await page.settled();
         const shown = await page.evaluate("!document.querySelector('[data-menu]').hidden");
         if (!shown) { failures.push(`menu ${width}px ${path}: menu did not open`); break; }
+        // on a phone it rises from the bottom: the link is pressed once it stands still
+        await page.evaluate("Promise.all(document.querySelector('[data-menu]').getAnimations().map((a) => a.finished)).then(() => true)");
         const target = await page.call(locate, "[data-menu] a:not([href*='#']):not([href^='http'])", index);
         if (!target) continue;
         const landed = await page.navigation(() => page.click(target.x, target.y));
@@ -662,21 +664,26 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       if (landed.join(" ") !== expected.join(" ")) failures.push(`arrow keys ${path}: opened ${landed.join(" and ")}, not ${expected.join(" and ")}`);
     }
     for (const home of ["", "/zh-cn"]) {
-      await visit(`${origin}${home}/methodology/`, 1);
-      const opened = await press("main figure img[data-view]");
-      await rest(700);
-      const sheet = () => page.evaluate(`(() => { const d = document.querySelector("dialog.vw"), i = d && d.querySelector("img"), r = i && i.getBoundingClientRect(); return { open: !!d && d.open, n: d ? d.querySelector(".vw-n").textContent : "", inside: !!r && r.width > 300 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; })()`);
-      const first = await sheet();
-      await key("ArrowRight", 39);
-      await rest(500);
-      const second = await sheet();
-      await key("Escape", 27);
-      await rest(600);
-      const closed = await page.evaluate(`!document.querySelector("dialog[open]") && document.activeElement.className === "vw-open" && ![...document.querySelectorAll("main figure img")].some((i) => i.style.visibility === "hidden")`);
-      checks += 3;
-      if (!opened || !first.open || !first.inside) failures.push(`figure ${home}/methodology/: it did not open inside the window`);
-      if (first.n === second.n || !second.inside) failures.push(`figure ${home}/methodology/: → stayed on ${second.n || "nothing"}`);
-      if (!closed) failures.push(`figure ${home}/methodology/: Escape did not put it back`);
+      // a page with one picture (no arrows to press), and one with several
+      for (const path of ["/methodology/", "/observatory/"]) {
+        await visit(origin + home + path, 1);
+        const opened = await press("main figure img[data-view]");
+        await rest(700);
+        const sheet = () => page.evaluate(`(() => { const d = document.querySelector("dialog.vw"), i = d && d.querySelector("img"), r = i && i.getBoundingClientRect(); return { open: !!d && d.open, n: d ? d.querySelector(".vw-n").textContent : "", keys: !!d && !d.querySelector(".vw-keys").hidden, inside: !!r && r.width > 300 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; })()`);
+        const first = await sheet();
+        const several = !/ 1$/.test(first.n);
+        await key("ArrowRight", 39);
+        await rest(500);
+        const second = await sheet();
+        await key("Escape", 27);
+        await rest(600);
+        const closed = await page.evaluate(`!document.querySelector("dialog[open]") && document.activeElement.className === "vw-open" && ![...document.querySelectorAll("main figure img")].some((i) => i.style.visibility === "hidden")`);
+        checks += 4;
+        if (!opened || !first.open || !first.inside) failures.push(`figure ${home}${path}: it did not open inside the window`);
+        if (several !== path.startsWith("/observatory/") || first.keys !== several) failures.push(`figure ${home}${path}: ${first.n || "nothing"}, arrows ${first.keys ? "shown" : "hidden"}`);
+        if (several === (first.n === second.n) || !second.inside) failures.push(`figure ${home}${path}: → stayed on ${second.n || "nothing"}`);
+        if (!closed) failures.push(`figure ${home}${path}: Escape did not put it back`);
+      }
       await visit(`${origin}${home}/archive/research-001/`, 1);
       await page.evaluate(`document.querySelectorAll("main details").forEach((part) => { part.open = true; })`);
       await rest(900);   // the parts unfold

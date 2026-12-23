@@ -211,8 +211,10 @@ const COVERS = {
   },
 };
 
-const ledger = (items) => `<ol class="ledger">${items.map(([en, zh]) => `<li>${bi(esc(en), esc(zh))}</li>`).join("")}</ol>`;
+const ledger = (items) => `<ul class="ledger">${items.map(([en, zh]) => `<li>${bi(esc(en), esc(zh))}</li>`).join("")}</ul>`;
 const plate = (src, w, h, alt) => `<img src="../../assets/journal/${src}" alt="${esc(alt[0])}" width="${w}" height="${h}" loading="lazy" data-alt-en="${esc(alt[0])}" data-alt-zh="${esc(alt[1])}">`;
+// a plate the width of the window (render/plates.py)
+const fullPlate = (name, alt) => `<img src="../../assets/journal/${name}.webp" srcset="../../assets/journal/${name}-1200.webp 1200w, ../../assets/journal/${name}.webp 2400w" sizes="(max-width: 620px) 180vw, 100vw" alt="${esc(alt[0])}" width="2400" height="1000" loading="lazy" data-alt-en="${esc(alt[0])}" data-alt-zh="${esc(alt[1])}">`;
 
 // position keys: "before:S" (top of section S), "after:S.P" (after paragraph P of section S), "end:S"
 const FIGS = {
@@ -316,6 +318,12 @@ FIGS[LA.slug] = [
     cap: ["The three studies this section proposes, each with the result that would count against the idea it tests.", "本节提出的三项研究，以及会推翻各自设想的结果。"] },
 ];
 FIGS[AR.slug] = [
+  { at: "end:2", plate: "marks", focus: "12%",
+    alt: ["Short pencil marks up the painted edge of a door frame, a height in centimeters beside each; behind it, out of focus, a bright room with a window and a chair.", "刷了白漆的门框边上，一道道短短的铅笔印，旁边写着厘米数；后面是失了焦的明亮房间，有一扇窗和一把椅子。"],
+    cap: ["Pencil marks on a door frame. Each is a height on one day, not how tall someone will be.", "门框上的铅笔印。每一道是某一天的身高，不是一个人最后能长多高。"] },
+  { at: "after:5.9", plate: "city", focus: "30%",
+    alt: ["A small city folded from paper on a table in low sun, light falling through its cut-out windows; in the corner a wall still lies flat beside a knife, a pencil and loose paper panes.", "桌上一座用纸折成的小城，低低的阳光穿过一扇扇刻出来的窗；角落里还平放着一面没立起来的墙，旁边是刻刀、铅笔和切下来的小纸片。"],
+    cap: ["The city in someone’s head, partly built.", "一个人脑子里的城市，已经盖起来一部分。"] },
   { at: "after:0.1", body: `<div class="odds">
             <div class="od-col">
               ${biP("p", "od-k", "The tappers’ guess", "敲的人估计")}
@@ -349,6 +357,12 @@ FIGS[AR.slug] = [
 // a cell of the Korea table: the number, then its unit and note on a smaller line
 const tallyCell = (ven, vzh, uen, uzh) => `<td><span class="tl-v">${bi(esc(ven), esc(vzh))}</span>${uen ? `<span class="tl-u">${bi(esc(uen), esc(uzh))}</span>` : ""}</td>`;
 FIGS[BW.slug] = [
+  { at: "end:0", plate: "fence", focus: "40%",
+    alt: ["A tall board fence in the morning mist with the lights of a pitch behind it, and along its foot a row of wooden crates, all the same height, with nobody on them.", "晨雾里一道高高的木板围栏，后面是球场的灯光；栏脚下一溜木箱，全都一样高，上面没有人。"],
+    cap: ["One crate lifts one person above the fence. Once everyone has brought one, they are all level again.", "一只木箱能让一个人看过围栏。人人都搬来一只，大家又一样高了。"] },
+  { at: "after:3.5", plate: "maze", focus: "45%",
+    alt: ["A small hedge maze in the morning mist, seen from above; the path out of it leads straight to the entrance of a far larger one that runs on into the fog.", "从高处看晨雾里的一座小树篱迷宫；走出它的路，直接通向另一座大得多的迷宫的入口，那座迷宫一直伸进雾里。"],
+    cap: ["The way out of the small maze is the way into the larger one.", "走出小迷宫的路，就是走进大迷宫的路。"] },
   { at: "after:0.5", body: `<table class="tally">
             <thead><tr><th scope="col">${bi("South Korea, primary and secondary", "韩国中小学")}</th><th scope="col">2024</th><th scope="col">2025</th></tr></thead>
             <tbody>
@@ -398,7 +412,7 @@ FIGS[WL.slug] = [
             <p class="sn-obj">${biP("span", "sn-k", "In front of everyone", "每个人眼前")}${biP("span", "sn-v", "A tree", "一棵树")}</p>
             <div class="sn-more">
               ${biP("p", "sn-k", "What someone who knows biology may also see", "懂生物学的人，还可能看到")}
-              <ol class="sn-list">${liPairs([["Cells", "细胞"], ["Photosynthesis", "光合作用"], ["Its evolutionary history", "它的演化历史"], ["Its ties to the whole ecosystem", "它与整个生态系统的联系"]])}</ol>
+              <ul class="sn-list">${liPairs([["Cells", "细胞"], ["Photosynthesis", "光合作用"], ["Its evolutionary history", "它的演化历史"], ["Its ties to the whole ecosystem", "它与整个生态系统的联系"]])}</ul>
             </div>
           </div>`,
     cap: ["This section’s example. The tree is the same for everyone; the four things listed are what learning lets a person recognize in it.", "本节的例子。树对谁来说都是同一棵；列出的四样，是学习让人能从中认出的东西。"] },
@@ -577,6 +591,11 @@ function essayPage(p, idx) {
   const figs = FIGS[s] ?? [];
   let figNo = 0;
   const figAt = (key) => figs.filter((f) => f.at === key).map((f) => {
+    // a plate carries one line and no number: nothing in the text points to it
+    if (f.plate) return `        <figure class="fig fig-full"${f.focus ? ` style="--at: ${f.focus}"` : ""}>
+          ${fullPlate(f.plate, f.alt)}
+          <figcaption>${bi(esc(f.cap[0]), esc(f.cap[1]))}</figcaption>
+        </figure>`;
     figNo += 1;
     return `        <figure class="fig${f.cls ? " " + f.cls : ""}" id="fig${figNo}">
           ${f.body}
@@ -726,7 +745,7 @@ function contentsPage() {
   };
   const main = `<main id="main">
   <header class="wrap jx-head">
-    <h1 class="essay-title">${bi(`${esc("Ideas that should become")} <em>${esc("testable questions.")}</em>`, `${esc(Z("Ideas that should become"))}<wbr><em>${esc(Z("testable questions."))}</em>`)}</h1>
+    <h1 class="essay-title">${bi(`${esc("Ideas that should become")} ${esc("testable questions.")}`, `${esc(Z("Ideas that should become"))}<wbr>${esc(Z("testable questions."))}`)}</h1>
     ${biP("p", "essay-dek", esc("The benchmark should stay evidence-first. These essays make the underlying hypotheses explicit: what teaching is, what AI might change, and what would have to be measured before stronger claims are justified."), esc(Z("The benchmark should stay evidence-first. These essays make the underlying hypotheses explicit: what teaching is, what AI might change, and what would have to be measured before stronger claims are justified.")))}
   </header>
 
@@ -755,11 +774,10 @@ ${BLOG_POSTS.map(entry).join("\n")}
     </aside>
   </section>
 
-  <section class="wrap jx-close">
-    <p class="kicker">${biE("A working distinction")}</p>
-    <h2 class="jx-h2">${bi(`${esc("Make the idea clear.")} <em>${esc("Then make it measurable.")}</em>`, `${esc(Z("Make the idea clear."))}<em>${esc(Z("Then make it measurable."))}</em>`)}</h2>
-    ${biP("p", "jx-p", esc("The essays hold the hypotheses; Benchmark and Methodology hold the procedures and observable evidence. Keeping those surfaces distinct is part of the work."), esc(Z("The essays hold the hypotheses; Benchmark and Methodology hold the procedures and observable evidence. Keeping those surfaces distinct is part of the work.")))}
-    <p class="jx-links"><a href="../index.html#dispersion">${biE("How we measure")}</a><a href="../index.html#plates">${biE("Explore the benchmark")}</a></p>
+  <section class="wrap end end-c" aria-labelledby="essays-end">
+    <h2 id="essays-end">${bi("An essay can only ask.", "文章只能提问。")}</h2>
+    ${biP("p", "", "The questions we cannot answer yet are kept in the Archive. Each says what already exists, what is missing, and what would prove us wrong.", "还回答不了的问题，都收在档案馆里。每一条都写明已经有什么、还缺什么，以及什么结果会证明我们错了。")}
+    <p class="cx-actions"><a class="cta cta-ink" href="../archive/questions/index.html">${bi("Read the open questions", "看看还没回答的问题")} <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></p>
   </section>
 </main>`;
   return frame({ prefix: "../", title: "Essays — Teachometry", titleZh: "札记 — Teachometry", description: "Long-form notes on AI teaching, measurement, instructional autonomy, and the future structure of education.", body: main, current: "journal", css: ["journal.css"], scripts: ["essays.js"] });

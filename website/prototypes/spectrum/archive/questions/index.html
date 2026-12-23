@@ -144,6 +144,8 @@
       for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
       return "";
     }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
     // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
     function shelved(to) {
       var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
@@ -177,10 +179,11 @@
       } catch (e) { way = ""; }
       function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
       name(document.querySelector(".bar"), "bar");
-      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
       else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
       var done = function () {
-        root.removeAttribute("data-leaf");
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
         named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
       };
       t.finished.then(done, done);
@@ -249,7 +252,7 @@
 
 <header class="ax-head wrap">
   <p class="ax-kick"><span class="issue"><a href="../index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a></span><span class="rule" aria-hidden="true"></span><span><span class="en">13 open questions · checked against the repository</span><span class="zh" lang="zh-CN">13 个开放问题 · 已对照仓库核实</span></span></p>
-  <h1 class="ax-title"><span class="en">Questions we have <em>not yet answered.</em></span><span class="zh" lang="zh-CN">我们<em>还没有回答</em>的问题。</span></h1>
+  <h1 class="ax-title"><span class="en">Questions we have not yet answered.</span><span class="zh" lang="zh-CN">我们还没有回答的问题。</span></h1>
   <p class="en ax-stand">Some are being studied, most are not. Each entry says what exists, what is missing, and what would prove us wrong. None is a promise to deliver.</p><p class="zh ax-stand" lang="zh-CN">有的正在研究，多数还没有开始。每一条都写明已有什么、缺什么、什么结果会证明我们错了。任何一条都不是交付承诺。</p>
 </header>
 <section class="wrap">

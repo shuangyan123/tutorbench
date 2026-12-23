@@ -713,6 +713,7 @@ td.num, th.num { text-align: right; }
 .drawer-head { display: flex; gap: 12px; justify-content: space-between; align-items: start; }
 .drawer-head .ids { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .drawer-head button { flex: none; white-space: nowrap; }
+@media (max-width: 640px) { .drawer-head { flex-wrap: wrap; } .drawer-head .ids { order: 1; flex: 1 0 100%; } }   /* the buttons above, the run's name on the whole line */
 .scrim { position: fixed; inset: 0; background: rgba(15, 17, 23, .3); z-index: 19; }
 .section { display: grid; gap: 14px; }
 .section > h3 { font-size: 13px; font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--rule-strong); padding-bottom: 8px; }
@@ -2412,6 +2413,18 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 .site-back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .site-bar + .shell .rail { height: calc(100vh - var(--site-h)); height: calc(100dvh - var(--site-h)); }
 .site-bar + .shell .sheet { min-height: calc(100vh - var(--site-h)); }
+/* the first visit's three notes (observatory-guide.js) */
+.gd-note { position: fixed; z-index: 90; box-sizing: border-box; width: min(290px, calc(100vw - 24px)); padding: 14px 16px 12px; background: var(--ink); color: #fff; border-radius: 3px; box-shadow: 0 18px 40px -14px rgba(20, 24, 50, .55); }
+.gd-note p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; }
+.gd-note b { font-weight: 600; }
+.gd-note button { border: 0; border-bottom: 1px solid rgba(255, 255, 255, .5); background: none; padding: 4px 0 2px; color: #fff; font: inherit; font-size: 13.5px; cursor: pointer; }
+.gd-note button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.gd-lead { position: fixed; z-index: 89; width: 1px; background: var(--ink); }
+.gd-ring { position: fixed; z-index: 89; box-sizing: border-box; border: 1.5px solid var(--ink); border-radius: 4px; pointer-events: none; }
+.gd-round { border-radius: 50%; animation: gd-pulse 1.8s ease-out infinite; }
+@keyframes gd-pulse { from { box-shadow: 0 0 0 0 rgba(58, 70, 160, .5); } to { box-shadow: 0 0 0 16px rgba(58, 70, 160, 0); } }
+@media (prefers-reduced-motion: reduce) { .gd-round { animation: none; } }
+@media print { .gd-note, .gd-lead, .gd-ring { display: none; } }
 @media (max-width: 380px) { .site-bar img { height: 18px; } .site-back { font-size: 12.5px; } }
 </style>
 </head>
@@ -2555,5 +2568,6 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <script src="app/22-study.js"></script>
 <script src="app/23-protocols.js"></script>
 <script src="app/24-wiring.js"></script>
+<script src="../../observatory-guide.js"></script>
 </body>
 </html>

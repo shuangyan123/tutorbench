@@ -143,6 +143,8 @@
       for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
       return "";
     }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
     // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
     function shelved(to) {
       var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
@@ -176,10 +178,11 @@
       } catch (e) { way = ""; }
       function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
       name(document.querySelector(".bar"), "bar");
-      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
       else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
       var done = function () {
-        root.removeAttribute("data-leaf");
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
         named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
       };
       t.finished.then(done, done);
@@ -298,7 +301,7 @@
         <p class="en">This means an education system is doing at least two jobs at once: teaching, and creating an environment in which learning is difficult to avoid. Any serious AI education system has to understand both jobs.</p><p class="zh" lang="zh-CN">这意味着教育系统至少同时承担两项工作：教学，以及创造一个让学习难以被逃避的环境。任何严肃的 AI 教育系统都必须理解这两项工作。</p>
         <h2 id="private-tutoring-reveals-what-families-are-really-buying"><span class="no">§3</span><span><span class="en">Private tutoring reveals what families are really buying</span><span class="zh" lang="zh-CN">私人辅导揭示了家庭真正购买的是什么</span></span></h2>
         <figure class="fig fig-margin" id="fig2">
-          <ol class="ledger"><li><span class="en">Dedicated attention</span><span class="zh" lang="zh-CN">专属注意力</span></li><li><span class="en">Direct accountability to the family</span><span class="zh" lang="zh-CN">对家庭的直接责任</span></li><li><span class="en">Supervision of the student</span><span class="zh" lang="zh-CN">对学生的监督</span></li><li><span class="en">Visible progress</span><span class="zh" lang="zh-CN">可见进步</span></li><li><span class="en">A trust signal: credentials, experience, reputation, past results</span><span class="zh" lang="zh-CN">信任信号：资历、经验、口碑或过去结果</span></li></ol>
+          <ul class="ledger"><li><span class="en">Dedicated attention</span><span class="zh" lang="zh-CN">专属注意力</span></li><li><span class="en">Direct accountability to the family</span><span class="zh" lang="zh-CN">对家庭的直接责任</span></li><li><span class="en">Supervision of the student</span><span class="zh" lang="zh-CN">对学生的监督</span></li><li><span class="en">Visible progress</span><span class="zh" lang="zh-CN">可见进步</span></li><li><span class="en">A trust signal: credentials, experience, reputation, past results</span><span class="zh" lang="zh-CN">信任信号：资历、经验、口碑或过去结果</span></li></ul>
           <figcaption><b><span class="en">Fig. 2</span><span class="zh" lang="zh-CN">图 2</span></b><span class="en">What a family buys with a private tutor besides the explanation itself, as listed in this section.</span><span class="zh" lang="zh-CN">除了讲解本身，家庭请私人教师时还买到了什么（按本节列举）。</span></figcaption>
         </figure>
         <p class="en">A private tutor is valuable not only because the tutor may explain a subject well. The product also includes dedicated attention, direct accountability to the family, supervision of the student, visible progress, and a trust signal built from credentials, experience, reputation, or past results.</p><p class="zh" lang="zh-CN">私人教师的价值不只是“讲得好”。这个产品同时包含专属注意力、对家庭的直接责任、对学生的监督、可见进步，以及由资历、经验、口碑或过去结果建立的信任信号。</p>

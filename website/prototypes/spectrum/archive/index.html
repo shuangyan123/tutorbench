@@ -144,6 +144,8 @@
       for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
       return "";
     }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
     // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
     function shelved(to) {
       var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
@@ -177,10 +179,11 @@
       } catch (e) { way = ""; }
       function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
       name(document.querySelector(".bar"), "bar");
-      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
       else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
       var done = function () {
-        root.removeAttribute("data-leaf");
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
         named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
       };
       t.finished.then(done, done);
@@ -251,7 +254,7 @@
   <picture><source media="(max-aspect-ratio: 9/10)" srcset="../assets/archive/cores-tall.webp" width="1290" height="2150"><img class="ax-cv-pic" fetchpriority="high" src="../assets/archive/cores-wide.webp" srcset="../assets/archive/cores-wide.webp 1x, ../assets/archive/cores-wide-2x.webp 2x" width="1920" height="1080" alt="Three wooden core boxes of drilled rock on a pale floor; the near one is marked BOX 1, and its paper label reads 0.00–4.18 m, 2026 · 08 · 12" data-alt-en="Three wooden core boxes of drilled rock on a pale floor; the near one is marked BOX 1, and its paper label reads 0.00–4.18 m, 2026 · 08 · 12" data-alt-zh="浅色地面上放着三只木制岩芯箱，里面排着钻取的岩芯；近处一箱写着 BOX 1，纸标签上是 0.00–4.18 m 和 2026 · 08 · 12"></picture>
   <div class="ax-cv-in wrap"><div class="ax-cv-copy">
     <p class="ax-kick"><span class="issue"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></span><span class="rule" aria-hidden="true"></span><span><span class="en">Updated December 12, 2026</span><span class="zh" lang="zh-CN">更新于 2026 年 12 月 12 日</span></span></p>
-    <h1 class="ax-title"><span class="en">What we know, what we don’t, <em>and how we check.</em></span><span class="zh" lang="zh-CN">已知、未知，<br><em>以及我们<br>如何检验。</em></span></h1>
+    <h1 class="ax-title"><span class="en">What we know, what we don’t, and how we check.</span><span class="zh" lang="zh-CN">已知、未知，<br>以及我们<br>如何检验。</span></h1>
     <p class="en ax-stand">Our research, open questions, methods and ideas in one place: where each came from, what evidence it rests on, what it changed, and what we revised along the way.</p><p class="zh ax-stand" lang="zh-CN">Teachometry 的研究、开放问题、方法与思想集中在这里：每一条从哪里来，依据什么证据，改变了什么，以及后来我们修正了什么。</p>
   </div></div>
 </header>
@@ -313,10 +316,13 @@
   <li><time datetime="2026-12-07"><span class="en">December 7</span><span class="zh" lang="zh-CN">12 月 7 日</span></time><div><p class="what"><span class="say"><span class="en">A plain-language surface added above the evidence: the finding in one sentence, the record’s figure, and how far the evidence reaches, each row pointing to the section it restates.</span><span class="zh" lang="zh-CN">在证据上方补入白话的表层：一句话结论、本档案的图，以及证据覆盖到哪一步，每一行都指向它所转述的章节。</span></span></p><p class="who"><span class="en">Summary added</span><span class="zh" lang="zh-CN">补充摘要</span> · <a class="id" href="research-001/index.html">RESEARCH-001</a></p><details><summary><span class="en">The rest of the note</span><span class="zh" lang="zh-CN">说明的其余部分</span></summary><p class="en">Every evidence text, coverage reading, status and source is unchanged; the sections now open part by part.</p><p class="zh" lang="zh-CN">所有证据原文、覆盖结论、状态与来源均未改变；各章节改为逐部分展开。</p></details></div></li>
   <li><time datetime="2026-12-06"><span class="en">December 6</span><span class="zh" lang="zh-CN">12 月 6 日</span></time><div><p class="what"><span class="say"><span class="en">One outside study added (Li &amp; Johnson, 2026; its press release counted as the same study).</span><span class="zh" lang="zh-CN">补入一项外部研究（Li 与 Johnson，2026；其新闻稿计为同一研究）。</span></span></p><p class="who"><span class="en">New source added</span><span class="zh" lang="zh-CN">新增来源</span> · <a class="id" href="questions/index.html#question-006">QUESTION-006</a></p><details><summary><span class="en">The rest of the note</span><span class="zh" lang="zh-CN">说明的其余部分</span></summary><p class="en">Still no comparison of our own; the question’s status is unchanged.</p><p class="zh" lang="zh-CN">我们仍没有自己的比较；问题状态不变。</p></details></div></li></ol></details>
 </section>
-<section class="wrap">
-  <p class="ax-not"><span class="en">Not a roadmap, a list of results or a ranking of models. When a record is wrong, we add a dated revision and keep the old reading.</span><span class="zh" lang="zh-CN">不是路线图、成果清单或模型排行。档案出错时，我们追加一条带日期的修订，并保留原来的说法。</span></p>
+<section class="wrap end end-r" aria-labelledby="archive-end">
+  <h2 id="archive-end"><span class="en">When a record is wrong, we add a dated revision and keep the old reading.</span><span class="zh" lang="zh-CN">档案出错时，我们追加一条带日期的修订，并保留原来的说法。</span></h2>
+  <div>
+    <p class="en">This is not a roadmap, a list of results or a ranking of models.</p><p class="zh" lang="zh-CN">这里不是路线图、成果清单，也不是模型排行。</p>
+    <p class="cx-actions"><a class="cta cta-ink" href="all/index.html"><span class="en">All 19 records, on one page</span><span class="zh" lang="zh-CN">19 条档案，一页看完</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></p>
+  </div>
 </section>
-<div class="ax-end"></div>
 </main>
 
 <footer class="foot" id="colophon">

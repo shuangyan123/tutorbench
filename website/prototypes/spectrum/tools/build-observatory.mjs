@@ -11,18 +11,16 @@
 // copied here: the website build copies them from tools/premium-dashboard (src/cli/website-build.ts), and the site's
 // security policy for this page allows no connection at all (src/cli/security-policy.ts).
 //
-// The pictures (assets/observatory/) are the tool's own drawings of the synthetic sample, shot from the local page:
-//   node website/prototypes/spectrum/tools/build-observatory.mjs --capture
+// The pictures (assets/observatory/) are the tool's own drawings of the synthetic sample, shot from the published page:
+//   node website/prototypes/spectrum/tools/capture-observatory.mjs <address of the served website build>
 // usage (from the repo root, after `npm run build`):
 //   node website/prototypes/spectrum/tools/build-observatory.mjs [--check]
-/* global console, document, localStorage */
+/* global console */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import process from "node:process";
-import { pathToFileURL } from "node:url";
 import vm from "node:vm";
-import { PROTO, REPO, esc, Z, bi, biE, biPE, frame, fromRepo } from "./site-kit.mjs";
+import { PROTO, REPO, esc, Z, bi, biE, biP, biPE, frame, fromRepo, ops } from "./site-kit.mjs";
 
 const { OBSERVATORY: C, OBSERVATORY_README } = await fromRepo("dist/src/site/pages/observatory.js");
 const { pageHtml, withoutSampleScripts } = await fromRepo("tools/premium-dashboard/demo-page.mjs");
@@ -30,101 +28,126 @@ const TOOL = join(REPO, "tools", "premium-dashboard");
 
 const ARROW = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>`;
 const OUT_ARROW = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5"/></svg>`;
-const CHECK = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>`;
 const BACK = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"/></svg>`;
 /** a heading in two lines, the second in the section's ink (in Chinese the two run on) */
-const head2 = (lead, accent) => bi(`${esc(lead)}<br><em>${esc(accent)}</em>`, `${esc(Z(lead))}<wbr><em>${esc(Z(accent))}</em>`);
-/** the pictures' sizes at 1x (the -2x files are twice that); the atlas comes in each language, the specimen has no words */
-const PICTURE = { atlas: [986, 914], specimen: [121, 361] };
-const picture = (name, alt, cls, lazy) => ["en", "zh"].map((lang) => {
-  const file = `../assets/observatory/${name}-${lang}`;
-  const text = lang === "en" ? alt : Z(alt);
-  const [w, h] = PICTURE[name];
-  return `<img class="${lang}${cls ? ` ${cls}` : ""}"${lang === "zh" ? ' lang="zh-CN"' : ""} src="${file}.webp" srcset="${file}.webp 1x, ${file}-2x.webp 2x" width="${w}" height="${h}" alt="${esc(text)}"${lazy ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'}>`;
-}).join("");
+const head2 = (lead, accent) => bi(`${esc(lead)}<br>${esc(accent)}`, `${esc(Z(lead))}<wbr>${esc(Z(accent))}`);
+
+/* ---- Plate I: every conversation of the synthetic sample, drawn by the tool's own rule (drawSpecimen in
+   tools/premium-dashboard/app/04-overview.js). The data is captured by tools/capture-observatory.mjs. */
+const PLATE = JSON.parse(readFileSync(join(PROTO, "tools", "observatory-plate.json"), "utf8"));
+const KIND = { good: ["Good", "好"], flawed: ["Flawed", "有问题"], fail: ["Fail", "不合格"], needs_review: ["Needs a person", "还要人来看"] };
+const CARD = { fractions: ["Comparing fractions", "比较分数"], loops: ["A loop that starts at 0", "从 0 数起的循环"], shadows: ["Long evening shadows", "傍晚的影子"], tiles: ["The next tile", "下一块砖"] };
+const MOST = 15, STEP = 46 / MOST;            // the tool's own scale: no conversation here is longer than 15 turns
+const r1 = (v) => String(Math.round(v * 10) / 10);
+/** one specimen on a 20 by 60 box, its foot on the lower edge */
+function plant(d, whole) {
+  const top = 60 - d.n * STEP, cy = top - 4.6 - (d.left ? 3.4 : 0), k = 3.1;
+  const leaf = (i) => { const y = 60 - (i + 0.5) * STEP, level = d.h ? d.h[i] : null, len = level === null ? 1.6 : 1.4 + level * 2.5; return `M10 ${r1(y)}l${r1(i % 2 ? -len : len)} ${r1(-len * 0.45)}`; };
+  const all = Array.from({ length: d.n }, (_, i) => i), red = all.filter((i) => d.x.includes(i + 1));
+  const head = { good: `<circle cx="10" cy="${r1(cy)}" r="4"/>`, flawed: `<circle class="o" cx="10" cy="${r1(cy)}" r="3.6"/><path d="M10 ${r1(cy - 3.6)}a3.6 3.6 0 0 0 0 7.2z"/>`, fail: `<path class="x" d="M${10 - k} ${r1(cy - k)}l${2 * k} ${2 * k}m0 ${-2 * k}l${-2 * k} ${2 * k}"/>`, needs_review: `<circle class="d" cx="10" cy="${r1(cy)}" r="3.7"/>` }[d.k];
+  return `<svg viewBox="${whole ? `0 ${r1(top - 12.6)} 20 ${r1(72.6 - top)}` : "0 0 20 60"}" aria-hidden="true"><path d="M10 60V${r1(top)}${all.filter((i) => !red.includes(i)).map(leaf).join("")}"/>${red.length ? `<path class="x" d="${red.map(leaf).join("")}"/>` : ""}${head}</svg>`;
+}
+const RUNS = PLATE.rows.flatMap((row) => row.runs.map((d) => ({ ...d, who: row.name })));
+const WAITING = RUNS.filter((d) => d.k === "needs_review");
+// the conversation the page opens on, one in each language: the student asks to be told, and is
+const START = ["en", "zh"].map((lang) => RUNS.findIndex((d) => d.l === lang && d.c === "loops" && d.x.length && d.n === 2));
+if (START.includes(-1)) throw new Error("the sample no longer holds the conversation the page opens on");
+const plateRows = () => {
+  let at = -1;
+  return PLATE.rows.map((row) => `<li><p><b>${esc(row.rate)}<small>%</small></b><span>${esc(row.name.replace(" (synthetic)", ""))}</span></p><div class="ob-field" role="group" aria-label="${esc(row.name)}">${row.runs.map((d) => { at += 1; return `<button type="button" class="${d.k}" data-run="${at}" tabindex="-1" aria-label="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-en="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-zh="${KIND[d.k][1]}，${esc(CARD[d.c][1])}，${d.n} 轮">${plant(d)}</button>`; }).join("")}</div></li>`).join("\n          ");
+};
+
+const VIEW = ["overview", "calibration", "compare", "runs", "checks", "instruments", "workbench"];
+const viewPicture = (key, name) => ["en", "zh"].map((lang) => `<img class="${lang}"${lang === "zh" ? ' lang="zh-CN"' : ""} src="../assets/observatory/view-${key}-${lang}.webp" width="1611" height="1074" alt="${esc(lang === "en" ? `The view “${name}”, opened on the synthetic sample.` : `「${Z(name)}」视图，打开的是合成示例。`)}" loading="lazy" decoding="async">`).join("");
 
 /* ------------------------------------------------------------------ the page about it */
 
 function aboutPage() {
   const h = C.hero;
+  const PART = ["head", "stem", "leaf", "red"];
+  // the specimen of the key: a stem of seven turns, a red leaf at the fifth, a cross for a head
+  const key = { k: "fail", h: [1, 2, 1, 2, 3, 1, 1], x: [5], n: 7 }, gap = 46 / 7, turnY = (i) => 60 - (i + 0.5) * gap;
+  const keyLeaf = (i) => { const len = 1.4 + key.h[i] * 2.5; return `M10 ${r1(turnY(i))}l${r1(i % 2 ? -len : len)} ${r1(-len * 0.45)}`; };
+  const drawing = `<svg class="ob-drawing" viewBox="-2 1 24 61" role="img" aria-label="${esc(C.read.alt)}" data-aria-label-en="${esc(C.read.alt)}" data-aria-label-zh="${esc(Z(C.read.alt))}">
+        <path class="ground" d="M-2 60h24"/>
+        <g data-part="stem"><path d="M10 60V14"/>${key.h.map((_, i) => `<circle cx="10" cy="${r1(turnY(i))}" r=".55"/>`).join("")}</g>
+        <g data-part="leaf"><path d="${key.h.map((_, i) => (i === 4 ? "" : keyLeaf(i))).join("")}"/></g>
+        <g data-part="red" class="x"><path d="${keyLeaf(4)}"/></g>
+        <g data-part="head" class="x"><path d="M6.9 6.3l6.2 6.2m0-6.2l-6.2 6.2"/></g>
+      </svg>`;
   const body = `<main id="main" class="ob">
-  <header class="essay-head ob-head">
-    <div class="wrap ob-head-grid">
-      <div class="ob-head-text">
-        <p class="essay-meta kicker"><span class="issue">${biE(h.kicker)}</span><span class="rule" aria-hidden="true"></span><span class="nocase">${biE(h.meta)}</span></p>
-        <h1 class="essay-title" id="observatory-title">${bi(`${esc(h.titleLead)} <em>${esc(h.titleAccent)}</em>`, `${esc(Z(h.titleLead))}<wbr><em>${esc(Z(h.titleAccent))}</em>`)}</h1>
+  <header class="ob-open" data-plate>
+    <div class="wrap ob-open-g">
+      <div class="ob-open-t">
+        <h1 class="ob-title zh-keep" id="observatory-title">${bi(`${esc(h.titleLead)}<br>${esc(h.titleAccent)}`, `${esc(Z(h.titleLead))}<br>${esc(Z(h.titleAccent))}`)}</h1>
         ${biPE("p", "ob-lede", h.lede)}
-        <p class="cx-actions"><a class="cta cta-ink" href="try/index.html">${biE(h.primary)} ${ARROW}</a><a class="cta cta-line" href="#local">${biE(h.secondary)}</a></p>
+        <p class="cx-actions"><a class="cta cta-ink" href="try/index.html#overview">${biE(h.primary)} ${ARROW}</a><a class="text-link" href="#local">${biE(h.secondary)}</a></p>
       </div>
-      <figure class="ob-plate">
-        <div class="ob-sheet">${picture("atlas", h.alt)}</div>
-        <figcaption class="kicker"><b>${biE(h.plate)}</b> · ${biE(h.caption)}</figcaption>
+      <div class="ob-one" data-one aria-live="polite">${START.map((n, i) => `<div class="${["en", "zh"][i]} ob-big"${i ? ' lang="zh-CN"' : ""}>${plant(RUNS[n], true)}<div><p class="ob-who"><b>${KIND[RUNS[n].k][i]}</b> ${esc(CARD[RUNS[n].c][i])}</p><ol>${RUNS[n].t.map((t, k) => `<li${k % 2 ? ' class="tutor"' : ""}>${esc(PLATE.texts[t])}</li>`).join("")}</ol></div></div>`).join("")}</div>
+      <figure class="ob-plate1">
+        <ol>
+          ${plateRows()}
+        </ol>
+        <figcaption>${biE(h.caption)} ${bi("Point at a plant to hear its conversation.", "指到哪一株，就能看到它是哪一段对话。")}</figcaption>
       </figure>
     </div>
+    <script type="application/json" data-plate-data>${JSON.stringify({ kind: KIND, card: CARD, texts: PLATE.texts, runs: RUNS.map((d) => ({ k: d.k, c: d.c, l: d.l, n: d.n, x: d.x, w: d.who, t: d.t })) }).replaceAll("<", "\\u003c")}</script>
   </header>
 
-  <section class="wrap ob-sec ob-read" id="read" aria-labelledby="read-title">
-    <div class="ob-sec-l">
-      <p class="kicker">${biE(C.read.kicker)}</p>
-      <h2 id="read-title" class="jx-h2">${head2(C.read.titleLead, C.read.titleAccent)}</h2>
-      ${biPE("p", "jx-p", C.read.intro)}
-    </div>
-    <figure class="ob-key">
-      <div class="ob-sheet ob-key-sheet">
-        <img class="ob-specimen" src="../assets/observatory/specimen.webp" srcset="../assets/observatory/specimen.webp 1x, ../assets/observatory/specimen-2x.webp 2x" width="${PICTURE.specimen[0]}" height="${PICTURE.specimen[1]}" alt="${esc(C.read.alt)}" data-alt-en="${esc(C.read.alt)}" data-alt-zh="${esc(Z(C.read.alt))}" loading="lazy" decoding="async">
-        <dl class="ob-parts">${C.read.parts.map(([term, text], i) => `<div${i === 3 ? ' class="ob-red"' : ""}><dt>${biE(term)}</dt><dd>${biE(text)}</dd></div>`).join("")}</dl>
+  <section class="ob-read" id="read" aria-labelledby="read-title" data-key>
+    <div class="wrap ob-read-g">
+      <div class="ob-read-d">${drawing}</div>
+      <div>
+        <h2 id="read-title" class="jx-h2 zh-keep">${head2(C.read.titleLead, C.read.titleAccent)}</h2>
+        ${biPE("p", "jx-p", C.read.intro)}
+        <dl class="ob-parts">${C.read.parts.map(([term, text], i) => `<div data-for="${PART[i]}"${i === 3 ? ' class="ob-red"' : ""}><dt>${biE(term)}</dt><dd>${biE(text)}</dd></div>`).join("")}</dl>
       </div>
-    </figure>
+    </div>
   </section>
 
-  <section class="wrap ob-sec ob-views" id="views" aria-labelledby="views-title">
-    <div class="ob-sec-l">
-      <p class="kicker">${biE(C.views.kicker)}</p>
-      <h2 id="views-title" class="jx-h2">${head2(C.views.titleLead, C.views.titleAccent)}</h2>
+  <section class="ob-views" id="views" aria-labelledby="views-title">
+    <div class="wrap">
+      <h2 id="views-title" class="jx-h2 zh-keep">${head2(C.views.titleLead, C.views.titleAccent)}</h2>
+      <ol class="ob-view-list" data-views>${C.views.items.map(([name, text], i) => `<li${i ? "" : " data-on"}><h3><a href="try/index.html#${VIEW[i]}">${biE(name)}</a></h3>${biPE("p", "", text)}<figure>${viewPicture(VIEW[i], name)}</figure></li>`).join("\n      ")}</ol>
       <p class="ob-readme"><a class="text-link" href="${esc(OBSERVATORY_README)}" rel="noreferrer">${biE(C.local.readme)} ${OUT_ARROW}</a></p>
     </div>
-    <ol class="ob-view-list">${C.views.items.map(([name, text], i) => `<li><span class="ob-no">${String(i + 1).padStart(2, "0")}</span><b>${biE(name)}</b><span class="ob-view-text">${biE(text)}</span></li>`).join("")}</ol>
   </section>
 
-  <section class="ob-band" aria-labelledby="private-title">
-    <div class="wrap ob-private">
-      <p class="kicker">${biE(C.privacy.kicker)}</p>
-      <h2 id="private-title" class="ob-statement">${head2(C.privacy.titleLead, C.privacy.titleAccent)}</h2>
+  <section class="wrap ob-private" aria-labelledby="private-title">
+    <h2 id="private-title" class="ob-statement zh-keep">${head2(C.privacy.titleLead, C.privacy.titleAccent)}</h2>
+    <div>
       ${biPE("p", "jx-p", C.privacy.text)}
-      <p class="ob-policy"><span class="kicker">${biE(C.privacy.policy)}</span><code>connect-src 'none'</code></p>
+      <p class="ob-policy">${biE(C.privacy.policy)}<code>connect-src 'none'</code></p>
     </div>
   </section>
 
-  <section class="wrap ob-sec ob-local" id="local" aria-labelledby="local-title">
-    <div class="ob-sec-l">
-      <p class="kicker">${biE(C.local.kicker)}</p>
-      <h2 id="local-title" class="jx-h2">${head2(C.local.titleLead, C.local.titleAccent)}</h2>
+  <section class="wrap ob-local" id="local" aria-labelledby="local-title">
+    <div class="ob-local-t">
+      <h2 id="local-title" class="jx-h2 zh-keep">${head2(C.local.titleLead, C.local.titleAccent)}</h2>
       ${biPE("p", "jx-p", C.local.intro)}
+      <ul class="ob-facts">${C.local.facts.map((fact) => `<li>${biE(fact)}</li>`).join("")}</ul>
     </div>
-    <div class="ob-local-body">
-      <div class="term">
-        <div class="term-bar"><span></span><span></span><span></span><p>tutorbench · observatory</p></div>
-<pre tabindex="0"><code>${C.local.steps.map(([comment, lines]) => `<span class="c">${biE(comment)}</span>\n${lines.map(esc).join("\n")}`).join("\n\n")}</code></pre>
-      </div>
-      <ul class="ob-facts">${C.local.facts.map((fact) => `<li>${CHECK}<span>${biE(fact)}</span></li>`).join("")}</ul>
+    <div>
+      ${ops("ob", C.local.steps.map(([comment, lines]) => [bi(esc(comment.replace(/^# \d+\. /u, "")), esc(Z(comment).replace(/^# \d+\. ?/u, ""))), lines]))}
       ${biPE("p", "ob-note", C.local.note)}
     </div>
   </section>
 
-  <section class="wrap ob-sec ob-limits" aria-labelledby="limits-title">
-    <div class="ob-sec-l">
-      <p class="kicker">${biE(C.limits.kicker)}</p>
-      <h2 id="limits-title" class="jx-h2">${biE(C.limits.title)}</h2>
-    </div>
-    <ul class="ob-limit-list">${C.limits.items.map((item) => `<li>${biE(item)}</li>`).join("")}</ul>
+  <section class="wrap ob-limits" aria-labelledby="limits-title">
+    <h2 id="limits-title" class="jx-h2 zh-keep">${biE(C.limits.title)}</h2>
+    <ul>${C.limits.items.map((item) => `<li>${biE(item)}</li>`).join("")}</ul>
   </section>
 
-  <nav class="wrap ob-sec ob-next" aria-labelledby="next-title">
-    <div class="ob-sec-l"><p class="kicker">${biE(C.next.kicker)}</p><h2 id="next-title" class="jx-h2">${biE(C.next.title)}</h2></div>
-    <ul>${C.next.links.map(([name, route, text]) => `<li><a href="../${route.slice(1)}index.html"><b>${biE(name)}</b>${biE(text)}${ARROW}</a></li>`).join("")}</ul>
-  </nav>
+  <section class="ob-end" aria-labelledby="ob-end-title">
+    <div class="wrap">
+      <div class="ob-wait" aria-hidden="true">${WAITING.map((d) => plant(d)).join("")}</div>
+      <h2 id="ob-end-title" class="zh-keep">${bi(`${["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][WAITING.length] ?? WAITING.length} of these conversations still need a person.`, `这里还有 ${WAITING.length} 段对话，<wbr>要等人来看。`)}</h2>
+      ${biP("p", "", "The files cannot settle them. Someone has to read what was said and judge it. Try it on a reply of ours.", "文件判不了，得有人把话读完，再下判断。先拿我们的一段回复试试。")}
+      <p><a class="cta cta-ink" href="../micro-review/index.html">${bi("Judge a reply", "判断一段回复")} ${ARROW}</a></p>
+    </div>
+  </section>
 </main>`;
-  return frame({ prefix: "../", title: C.title, titleZh: Z(C.title), description: C.description, body, current: "observatory", css: ["journal.css", "observatory.css"] });
+  return frame({ prefix: "../", title: C.title, titleZh: Z(C.title), description: C.description, body, current: "observatory", css: ["journal.css", "observatory.css"], scripts: ["observatory.js"] });
 }
 
 /* ------------------------------------------------------------------ the tool itself */
@@ -160,6 +183,18 @@ const SITE_BAR_CSS = `
 .site-back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .site-bar + .shell .rail { height: calc(100vh - var(--site-h)); height: calc(100dvh - var(--site-h)); }
 .site-bar + .shell .sheet { min-height: calc(100vh - var(--site-h)); }
+/* the first visit's three notes (observatory-guide.js) */
+.gd-note { position: fixed; z-index: 90; box-sizing: border-box; width: min(290px, calc(100vw - 24px)); padding: 14px 16px 12px; background: var(--ink); color: #fff; border-radius: 3px; box-shadow: 0 18px 40px -14px rgba(20, 24, 50, .55); }
+.gd-note p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; }
+.gd-note b { font-weight: 600; }
+.gd-note button { border: 0; border-bottom: 1px solid rgba(255, 255, 255, .5); background: none; padding: 4px 0 2px; color: #fff; font: inherit; font-size: 13.5px; cursor: pointer; }
+.gd-note button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.gd-lead { position: fixed; z-index: 89; width: 1px; background: var(--ink); }
+.gd-ring { position: fixed; z-index: 89; box-sizing: border-box; border: 1.5px solid var(--ink); border-radius: 4px; pointer-events: none; }
+.gd-round { border-radius: 50%; animation: gd-pulse 1.8s ease-out infinite; }
+@keyframes gd-pulse { from { box-shadow: 0 0 0 0 rgba(58, 70, 160, .5); } to { box-shadow: 0 0 0 16px rgba(58, 70, 160, 0); } }
+@media (prefers-reduced-motion: reduce) { .gd-round { animation: none; } }
+@media print { .gd-note, .gd-lead, .gd-ring { display: none; } }
 @media (max-width: 380px) { .site-bar img { height: 18px; } .site-back { font-size: 12.5px; } }
 `;
 
@@ -224,51 +259,11 @@ ${LANGUAGE_SCRIPT}`);
 </header>
 <div class="shell" id="app">
 `);
+  swap("</body>", '<script src="../../observatory-guide.js"></script>\n</body>');
   return html;
 }
 
 /* ------------------------------------------------------------------ pictures */
-
-async function capture() {
-  const require = createRequire(import.meta.url);
-  let chromium;
-  try { ({ chromium } = require("playwright")); } catch { ({ chromium } = require(require.resolve("playwright", { paths: [process.cwd(), "/usr/lib/node_modules", "/usr/local/lib/node_modules"] }))); }
-  const sharp = await import("sharp").catch(() => null);
-  const out = join(PROTO, "assets", "observatory");
-  mkdirSync(out, { recursive: true });
-  const shots = [];
-  const browser = await chromium.launch();
-  for (const lang of ["en", "zh"]) for (const scale of [1, 2]) {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: scale });
-    await context.addInitScript((l) => { try { localStorage.setItem("premium-dashboard-lang", l); } catch { /* none */ } }, lang);
-    const page = await context.newPage();
-    await page.goto(`${pathToFileURL(join(TOOL, "index.html")).href}#overview`);
-    // the sample is fetched only when asked for, as a person would ask
-    await page.click("#load-sample");
-    await page.waitForFunction(() => document.querySelector("#board .key"));
-    // Plate I without its notes on mixed setups, inside the sheet's frame lines
-    await page.addStyleTag({ content: "#board .plate-warn, #board .warns, #board [class*='warn'] { display: none !important; }" });
-    await page.mouse.move(0, 0);
-    await page.waitForTimeout(300);
-    const box = await (await page.$("#board")).boundingBox();
-    const suffix = scale === 2 ? "-2x" : "";
-    shots.push([`atlas-${lang}${suffix}`, await page.screenshot({ fullPage: true, clip: { x: box.x + 10, y: box.y + 10, width: box.width - 20, height: box.height - 10 } })]);
-    if (lang === "en") {
-      // the key's specimen at four times its size (the drawing is vector; its lines keep their width)
-      await page.addStyleTag({ content: ".key-sp { width: 120px !important; height: 360px !important; border-bottom: 0 !important; }" });
-      await page.waitForTimeout(200);
-      const png = await (await page.$(".key-sp")).screenshot();
-      shots.push([`specimen${suffix}`, png]);
-    }
-    await context.close();
-  }
-  await browser.close();
-  for (const [name, png] of shots) {
-    const file = join(out, `${name}.webp`);
-    if (sharp) await sharp.default(png).webp({ lossless: true, effort: 6 }).toFile(file);
-    else { writeFileSync(join(out, `${name}.png`), png); console.log(`wrote ${name}.png: convert it to lossless WebP (${file})`); }
-  }
-}
 
 const pages = { "observatory/index.html": aboutPage(), "observatory/try/index.html": toolPage() };
 if (process.argv.includes("--check")) {
@@ -277,6 +272,5 @@ if (process.argv.includes("--check")) {
   if (stale.length) { console.error(`out of date: ${stale.join(", ")}; run node website/prototypes/spectrum/tools/build-observatory.mjs`); process.exit(1); }
   console.log("Observatory pages up to date");
 } else {
-  if (process.argv.includes("--capture")) await capture();
   for (const [rel, html] of Object.entries(pages)) { const f = join(PROTO, rel); mkdirSync(join(f, ".."), { recursive: true }); writeFileSync(f, html); }
 }

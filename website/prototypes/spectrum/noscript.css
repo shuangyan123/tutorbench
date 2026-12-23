@@ -5,8 +5,8 @@
 [data-copy], [data-copy-run], [data-copy-form], [data-copy-code], [data-copy-text], [data-copy-from],
 .hero-hint, .seq-read, .scope-cap,
 .cq, .cx-controls, .cx-pages, [data-case-draw], .ask, .pick input, .dots-by, [data-dot-read],
-.toc-pic, .hero-lines, .scope-gloss, .shelf-nav, .shelf-filters, .judge-opts, .dc-controls, .b-tools, .ax-filter, [data-subjects], [data-run-form],
-[data-atlas], [data-play], .nf-find { display: none !important; }
+.toc-pic, .hero-lines, .scope-gloss, .shelf-nav, .shelf-filters, .judge-opts, .dc-controls, .b-tools, .ax-filter, [data-subjects],
+[data-atlas], [data-play], [data-both], [data-show], [data-letter-copy], .ab-at, .ab-tap, .nf-find, .bx-hint, .rn-said, .wk-write textarea { display: none !important; }
 
 /* the cover: one still of the kaleidoscope, and no scroll set aside for turning it */
 .hero[data-hero] { height: auto; }

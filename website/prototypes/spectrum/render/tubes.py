@@ -53,10 +53,19 @@ outer = [(0.0, ZB)] + arc(R, ZB + R, 24, -math.pi / 2, 0)[1:] + [(R, ZT - 1.0), 
 # but invisible, and one interface keeps the shadow caustics solvable); an open glass shell above it
 ri = R - T
 tube_prof = outer + [(ri, ZT), (ri, LEVEL + 0.9)] + [(ri * s, LEVEL + 0.9 * s ** 8) for s in np.linspace(1, 0, 24)[1:]]
-XS = [-39, -13, 13, 39]
+# the Run page's opening is the same bench drawn long: COUNT=24 STEP=20.5, one tube for each situation of the
+# public set (the labels of its English cases). BOXES=file writes where each tube stands in the picture, in
+# percent of it, for the links the page lays over them.
+COUNT, STEP = int(env("COUNT", 4)), float(env("STEP", 26))
+XS = [(k - (COUNT - 1) / 2) * STEP for k in range(COUNT)]; LONG = STEP * (COUNT - 1) + 50
+# INK=0,1,2,11: the tubes whose water is coloured, the four cases the Quickstart runs
+inked, ip = principled("glass and coloured water", (0.98, 0.99, 1.0), 0.0, **{"Transmission Weight": 1.0, "IOR": 1.4})
+ab = inked.node_tree.nodes.new("ShaderNodeVolumeAbsorption"); ab.inputs["Color"].default_value = (*vec("INKC", "0.10,0.42,0.62"), 1); ab.inputs["Density"].default_value = float(env("INKD", 150))
+inked.node_tree.links.new(ab.outputs["Volume"], inked.node_tree.nodes["Material Output"].inputs["Volume"])
+INK = [int(v) for v in env("INK", "").split(",") if v]
 tubes = []
 for k, x in enumerate(XS):
-    t = revolve(f"tube{k}", tube_prof); t.location.x = x * MM; t.data.materials.append(glass); tubes.append(t)
+    t = revolve(f"tube{k}", tube_prof); t.location.x = x * MM; t.data.materials.append(inked if k in INK else glass); tubes.append(t)
     # the label: a paper strip on the side facing the camera, printed up the tube
     img = bpy.data.images.load(os.path.join(TEX, f"label{k}.png"))
     lm, lp = principled(f"label{k}", (1, 1, 1), 0.55)
@@ -87,13 +96,13 @@ def box(name, c, s):
     o.scale = tuple(v * MM for v in s); o.name = name
     bv = o.modifiers.new("b", "BEVEL"); bv.width = 0.5 * MM; bv.segments = 3
     o.data.materials.append(alu); return o
-box("base", (0, 0, 2), (128, 30, 4))
-top = box("top", (0, 0, 48), (128, 30, 4))
+box("base", (0, 0, 2), (LONG, 30, 4))
+top = box("top", (0, 0, 48), (LONG, 30, 4))
 for x in XS:
     bpy.ops.mesh.primitive_cylinder_add(radius=8.7 * MM, depth=10 * MM, location=(x * MM, 0, 48 * MM), vertices=96); hole = bpy.context.object; hole.hide_render = True; hole.hide_viewport = True
     bo = top.modifiers.new("hole", "BOOLEAN"); bo.object = hole; bo.operation = "DIFFERENCE"
     top.modifiers.move(len(top.modifiers) - 1, 0)
-for x in (-58, 58): box("post", (x, 0, 25), (8, 26, 42))  # inset from the plates so faces never coincide
+for x in [-LONG / 2 + 6, LONG / 2 - 6] + ([-STEP * 6, 0, STEP * 6] if COUNT > 12 else []): box("post", (x, 0, 25), (8, 26, 42))  # inset from the plates so faces never coincide
 
 # ---- pale paper sweeping up into the wall
 pm, pp = principled("paper", tuple(float(v) for v in env("PAPER", "0.5,0.56,0.7").split(",")), 0.85)
@@ -110,6 +119,10 @@ bpy.ops.object.light_add(type="SPOT", location=tuple(vec("LAMPPOS", "0.02,0.30,0
 lamp.data.energy = float(env("LAMP", 45)); lamp.data.spot_size = math.radians(float(env("CONE", 100))); lamp.data.spot_blend = 1.0
 lamp.data.shadow_soft_size = float(env("LAMPR", 0.002)); lamp.data.color = (1.0, 0.95, 0.88)
 lamp.rotation_mode = "QUATERNION"; lamp.rotation_quaternion = (Vector((0, -0.04, 0)) - lamp.location).to_track_quat("-Z", "Y")
+if COUNT > 12:   # a bench this long stands in the sun, low behind it, so every shadow falls the same way
+    sun = vec("SUNDIR", "0.34,0.72,0.74"); lamp.data.type = "SUN"; lamp = bpy.context.object
+    lamp.data.energy = float(env("SUN", 9)); lamp.data.angle = math.radians(float(env("SUNSOFT", 0.8))); lamp.data.color = (1.0, 0.95, 0.88)
+    lamp.rotation_quaternion = sun.to_track_quat("Z", "Y"); sweep.visible_shadow = False   # it shines in over the paper wall
 lamp.data.cycles.is_caustics_light = True
 for o in tubes: o.cycles.is_caustics_caster = True
 sweep.cycles.is_caustics_receiver = True
@@ -129,4 +142,12 @@ cy.blur_glossy = 0.0; cy.sample_clamp_indirect = 40
 sc.render.resolution_x = W; sc.render.resolution_y = H
 sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = float(env("EXPO", 0.0))
 sc.render.image_settings.file_format = "PNG"; sc.render.filepath = OUT
-bpy.ops.render.render(write_still=True)
+if env("BOXES", ""):
+    import json
+    from bpy_extras.object_utils import world_to_camera_view
+    bpy.context.view_layer.update(); out = []
+    for x in XS:
+        at = [world_to_camera_view(sc, cam, Vector(((x + dx) * MM, 0, z * MM))) for dx, z in ((-R, 48), (R, ZT))]
+        out.append([round(100 * v, 2) for v in (at[0].x, 1 - at[1].y, at[1].x - at[0].x, at[1].y - at[0].y)])   # left, top, width, height
+    json.dump(out, open(env("BOXES", ""), "w"))
+if not env("NORENDER", ""): bpy.ops.render.render(write_still=True)

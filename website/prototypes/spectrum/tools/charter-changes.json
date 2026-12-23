@@ -1,0 +1,64 @@
+{
+ "note": "Written by tools/charter-changes.mjs from the Charter's own history.",
+ "revisions": [
+  {
+   "version": "0.4.0",
+   "en": [
+    "Teachometry is committed to giving everyone who wants to learn the opportunity to receive an education that is high-quality, reliable, and suited to their own needs.",
+    "We believe that artificial intelligence has the potential to fundamentally improve access to education, as well as its quality and personalization, so that people can understand the world, explore the unknown, and develop their abilities more freely, and can enjoy learning itself.",
+    "Being able to answer questions is not the same as being able to teach, and being able to provide teaching services is not the same as genuinely fostering learning.",
+    "The ultimate value of education lies in the development of people, not in examinations, rankings, credentials, or economic output as ends in themselves.",
+    "We hope that everyone can explore the knowledge that interests them, whether to understand the world, to solve major scientific problems, to develop professional abilities, or simply because learning can bring joy.",
+    "We respect learners' right to choose their own learning goals.",
+    "We recognize the real learning needs that come with examinations, employment, and career development, but our long-term goal is that learning should no longer depend excessively on external pressure, so that more people can pursue knowledge of their own accord.",
+    "Teachometry is committed to lowering the cost of access to high-quality education, reducing unnecessary barriers to knowledge, and promoting the wider dissemination of educational resources, scientific research, and knowledge.",
+    "The value of educational technology should be judged not only by how much it can help high-achieving learners accomplish, but also by how much progress it can help people make when effective education would otherwise be difficult for them to obtain.",
+    "A learner's current level of knowledge, difficulties in understanding, and pace of learning should not be a reason to look down on them or to set limits in advance on how far they can develop.",
+    "We respect the differences among educational contexts, learning goals, and learners, and we study the education systems of different regions within an explicitly defined scope of applicability.",
+    "Our research may proceed region by region and stage by stage, but the underlying framework should not be bound by unnecessary geographic limitations.",
+    "Teachometry does not accept research conclusions unconditionally merely because they come from a particular country, government, renowned institution, commercial organization, or academic authority.",
+    "We welcome different theories, research methods, and educational viewpoints, but we do not judge their value by who wins or loses a debate.",
+    "When evidence is insufficient, we should acknowledge uncertainty, make explicit what the evaluation covers, and allow judgment to be suspended.",
+    "Teaching behavior, knowledge mastery, transfer of learning, and long-term learning outcomes are distinct objects of study.",
+    "Our public evaluation datasets, evaluation methods, scoring criteria, and test engine should, in principle, be open, so that third parties can independently inspect, run, reproduce, and improve our evaluation system.",
+    "We evaluate not only AI models but also AI education products as a whole, together with their actual teaching behavior.",
+    "We respect learners' privacy, the legal rights of all parties, commercial confidentiality, security requirements, and the integrity of held-out test sets.",
+    "Where material cannot be made public, we should state the reasonable grounds for this and, wherever possible, provide an appropriate alternative means of verification.",
+    "We will earn income by providing products, technical services, evaluation services, and research collaborations of real value, and through commercial sustainability we will support our long-term educational mission.",
+    "However, we should not actively create or intensify unnecessary education-related anxiety for commercial gain.",
+    "As the organization gradually builds stable operating capacity, we should progressively shift our strategic focus and resources toward long-term goals such as broader educational research, access to education, and self-directed learning.",
+    "No interest, whether of customers, investors, sponsors, model providers, partner institutions, or the founder, may become a reason to distort evaluation conclusions.",
+    "Interests and relationships that could affect research judgment or the independence of an evaluation should be appropriately disclosed and managed.",
+    "No commercial collaboration may become a reason to distort public evaluation conclusions or to conceal unfavorable findings that are well supported by evidence.",
+    "Open research should be reconciled with privacy protection, the legal rights of all parties, and the integrity of evaluation.",
+    "Where a major conflict of principles cannot be resolved directly, the relevant facts, the reasons for the decision, and the known risks should be recorded."
+   ],
+   "zh": [
+    "我们尊重学习者的隐私、各方的合法权利、商业保密、安全要求及保留测试集的完整性。",
+    "我们将通过提供具有实际价值的产品、技术服务、评测服务与研究合作获得收入，并以商业可持续性支持长期教育使命。",
+    "随着组织逐步建立稳定的运营能力，我们应逐步将战略重心与资源转向更广泛的教育研究、教育可及性及自主学习等长期目标。",
+    "可能影响研究判断或评测独立性的利益关系，应得到适当披露与管理。",
+    "任何商业合作均不得成为歪曲公共评测结论或掩盖有充分证据支持的不利发现的理由。",
+    "开放研究应与隐私保护、各方的合法权利及评测完整性相协调。"
+   ]
+  },
+  {
+   "version": "0.4.1",
+   "en": [
+    "The Charter may be revised in light of new knowledge, evidence, and the organization's development, but any major amendment must have a clear rationale, a revision record, and a traceable approval process."
+   ],
+   "zh": [
+    "宪章可以根据新的知识、证据与组织发展进行修订，但重大修改必须具有明确理由、修订记录及可追溯的批准过程。"
+   ]
+  },
+  {
+   "version": "2026-12-01",
+   "en": [
+    "This Charter sets out the organization-level fundamental principles that Teachometry establishes to guide its research, evaluation, product development, public communication, and commercial partnerships."
+   ],
+   "zh": [
+    "本宪章是 Teachometry 确立的组织级根本原则，指导其研究、评测、产品开发、公共传播及商业合作。"
+   ]
+  }
+ ]
+}

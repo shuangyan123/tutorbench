@@ -708,6 +708,7 @@ td.num, th.num { text-align: right; }
 .drawer-head { display: flex; gap: 12px; justify-content: space-between; align-items: start; }
 .drawer-head .ids { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .drawer-head button { flex: none; white-space: nowrap; }
+@media (max-width: 640px) { .drawer-head { flex-wrap: wrap; } .drawer-head .ids { order: 1; flex: 1 0 100%; } }   /* the buttons above, the run's name on the whole line */
 .scrim { position: fixed; inset: 0; background: rgba(15, 17, 23, .3); z-index: 19; }
 .section { display: grid; gap: 14px; }
 .section > h3 { font-size: 13px; font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--rule-strong); padding-bottom: 8px; }

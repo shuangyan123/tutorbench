@@ -10,7 +10,6 @@ import { join } from "node:path";
 import { PROTO, REPO, esc, Z, bi, biE, biP, biPE, frame } from "./site-kit.mjs";
 
 const benchmark = JSON.parse(readFileSync(join(REPO, "website/dist/public-data/benchmark.json"), "utf8"));
-const cases = JSON.parse(readFileSync(join(REPO, "website/dist/public-data/cases.json"), "utf8"));
 const GITHUB = "https://github.com/shuangyan123/tutorbench";
 
 // the five score dimensions, in the artifact's order; gem i is the homepage's marker for dimension i
@@ -113,11 +112,11 @@ if (!(STATUS[0][3] && STATUS[1][3] && !STATUS[2][3] && !STATUS[3][3] && !STATUS[
 // its title, one sentence set large. The title is also what the contents list shows on hover.
 const SECTIONS = [
   ["pipeline", biE("The evaluation pipeline"), biE("From a structured case to a benchmark result.")],
-  ["knowledge", bi("Why we evaluate this way", "为什么这样评测"), bi("We start from the mathematics, <em>not from a count of prompts.</em>", "我们从数学出发，<em>而不是从题目数量出发。</em>")],
-  ["dimensions", biE("Five evaluation dimensions"), bi(`${esc("Five complementary")} ${esc("lenses on tutoring")} <em>${esc("behavior.")}</em>`, `${esc(Z("Five complementary"))}${esc(Z("lenses on tutoring"))}<em>${esc(Z("behavior."))}</em>`)],
-  ["scope", biE("What we measure"), bi("Teaching we can observe, <em>not yet what a learner keeps.</em>", "看得见的教学行为，<em>还不是学生最后学会了多少。</em>")],
-  ["status", biE("Methodology status"), bi(`${esc("A research effort")} <em>${esc("in progress.")}</em>`, `${esc(Z("A research effort"))}<em>${esc(Z("in progress."))}</em>`)],
-  ["commitment", biE("Our commitment"), bi(`${esc("Transparent enough to challenge.")} <em>${esc("Structured enough to reproduce.")}</em>`, `${esc(Z("Transparent enough to challenge."))}<em>${esc(Z("Structured enough to reproduce."))}</em>`)],
+  ["knowledge", bi("Why we evaluate this way", "为什么这样评测"), bi("We start from the mathematics, not from a count of prompts.", "我们从数学出发，而不是从题目数量出发。")],
+  ["dimensions", biE("Five evaluation dimensions"), bi(`${esc("Five complementary")} ${esc("lenses on tutoring")} ${esc("behavior.")}`, `${esc(Z("Five complementary"))}${esc(Z("lenses on tutoring"))}${esc(Z("behavior."))}`)],
+  ["scope", biE("What we measure"), bi("Teaching we can observe, not yet what a learner keeps.", "看得见的教学行为，还不是学生最后学会了多少。")],
+  ["status", biE("Methodology status"), bi(`${esc("A research effort")} ${esc("in progress.")}`, `${esc(Z("A research effort"))}${esc(Z("in progress."))}`)],
+  ["commitment", biE("Our commitment"), bi(`${esc("Transparent enough to challenge.")} ${esc("Structured enough to reproduce.")}`, `${esc(Z("Transparent enough to challenge."))}${esc(Z("Structured enough to reproduce."))}`)],
 ];
 const h2 = (i) => `<h2 id="${SECTIONS[i][0]}" class="m-h"><span class="no">§${i + 1}<i aria-hidden="true"></i>${SECTIONS[i][1]}</span><span class="m-t">${SECTIONS[i][2]}</span></h2>`;
 let figNo = 0;
@@ -145,7 +144,7 @@ function knowledgeSection() {
   // turns the front one to the back
   const chain = `<ol class="kc" data-sheets>
             <li class="kc-node">
-              ${step("01", "Knowledge node", "知识节点")}
+              ${step("1", "Knowledge node", "知识节点")}
               <div class="kc-in">
               <div class="kc-l"><p class="kc-domain">${bi(esc(domain.label), esc(DOMAIN_ZH[domain.id]))}</p>
               <p class="kc-pair"><span class="kc-n">${bi(esc(nA.label), esc(nodeZh[nA.id]))}<code>${esc(nA.id)}</code></span>
@@ -158,7 +157,7 @@ function knowledgeSection() {
               </div>
             </li>
             <li class="kc-case">
-              ${step("02", "Teaching case", "教学案例")}
+              ${step("2", "Teaching case", "教学案例")}
               <div class="kc-in">
               <div class="kc-l"><p class="kc-domain"><code>${esc(EX_CASE)}</code></p>
               <blockquote class="kc-says zh-keep">${bi(esc(exSays), "一件商品原价 200，先涨 20%，再降 20%。我说它一定回到 200，因为两次变化抵消了。我会算 200 的 20%，那我的推理错在哪里？")}</blockquote></div>
@@ -175,7 +174,7 @@ function knowledgeSection() {
               </div>
             </li>
             <li class="kc-decision">
-              ${step("03", "Evaluation decision", "评测决策")}
+              ${step("3", "Evaluation decision", "评测决策")}
               <div class="kc-in">
               <div class="kc-l"><p class="kc-domain"><code>${esc(exDecision.expectedDecision)}</code></p>
               <p class="kc-verdict">${bi("Offer a conceptual hint.", "给出概念性提示。")}</p>
@@ -331,21 +330,22 @@ const body = `
 
         ${h2(5)}
         ${biPE("p", "", "Our methodology, rubrics, and benchmark data are openly available for inspection, feedback, and reuse. We invite the community to evaluate, critique, and build on this work.")}
-        <p class="m-links"><a href="${GITHUB}" rel="noreferrer">${biE("View on GitHub")} ${arrow}</a><a href="../index.html#plates">${biE("Explore the benchmark")} ${arrow}</a></p>
+        <p class="cx-actions"><a class="cta cta-ink" href="../data/index.html">${biE("Explore the benchmark")} ${arrow}</a><a class="cta cta-line" href="${GITHUB}" rel="noreferrer">${biE("View on GitHub")}</a></p>
         ${biP("p", "jx-out", `Want this method pointed at your own tutor? <a href="../work-with-us/index.html">See how we work with teams.</a>`, `想用这套方法测你自己的 Tutor？<a href="../work-with-us/index.html">看看我们怎么和团队合作。</a>`)}`;
 
 const main = `<main id="main">
-  <header class="essay-head">
-    <div class="wrap essay-grid">
-      <div>
-        <p class="essay-meta kicker"><span class="issue">${biE("Our methodology")}</span><span class="rule" aria-hidden="true"></span><span class="nocase">${esc(`${cases.datasetId}@${cases.datasetVersion}`)}</span></p>
-        <h1 class="essay-title">${bi(`${esc("How do you")} ${esc("measure")} <em>${esc("teaching?")}</em>`, `${esc(Z("How do you"))}${esc(Z("measure"))}<em>${esc(Z("teaching?"))}</em>`)}</h1>
-        ${biPE("p", "essay-dek", "Teachometry evaluates observable tutoring behavior in structured authored benchmark cases using transparent and reproducible evaluation procedures.")}
-      </div>
-      <figure class="cover-plate">
-        <img src="../assets/method/gauge-blocks.webp" fetchpriority="high" alt="Steel gauge blocks on a black granite surface plate; four of them are wrung together into one column." width="900" height="1100" data-alt-en="Steel gauge blocks on a black granite surface plate; four of them are wrung together into one column." data-alt-zh="黑色花岗岩平板上的钢制量块，其中四块研合成一根立柱。">
-        <figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(esc("Four steel blocks wrung into one length: 50 + 20 + 1.4 + 1.005 = 72.405 mm."), esc("四块钢制量块研合成一段长度：50 + 20 + 1.4 + 1.005 = 72.405 毫米。"))}</figcaption>
+  <header class="mo" data-mo>
+    <div class="mo-pin">
+      <figure class="mo-fig" data-scrub="../assets/method/wring/00.webp" data-frames="41" data-box=".63 .14 .19 .74" data-over=".95" data-track="[data-mo]">
+        <div class="mo-pic">
+          <picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/method/wrung.webp"><img src="../assets/method/wring.webp" fetchpriority="high" alt="Steel gauge blocks on a granite surface plate; the smaller ones come down one by one onto the 50 millimeter block." width="2400" height="1350" data-alt-en="Steel gauge blocks on a granite surface plate; the smaller ones come down one by one onto the 50 millimeter block." data-alt-zh="花岗岩平板上的钢制量块，小的一块接一块落到 50 毫米的那块上。"></picture>
+          <figcaption class="mo-sum"><span class="sr-only">50 + 20 + 1.4 + 1.005 = 72.405 mm. </span><span class="mo-terms" aria-hidden="true"><i>1<b>.005</b></i><i>1<b>.4</b></i><i>20<b></b></i><i>50<b></b></i><i class="mo-total">72<b>.405 mm</b></i></span>${bi("Four steel blocks wrung into one length. Each can be checked on its own.", "四块钢量块研合成一段长度，每一块都能单独检验。")}</figcaption>
+        </div>
       </figure>
+      <div class="wrap mo-t">
+        <h1 class="mo-title zh-keep">${bi(`${esc("How do you")}<br>${esc("measure")}<br><em>${esc("teaching?")}</em>`, `${esc(Z("How do you"))}${esc(Z("measure"))}<br><em>${esc(Z("teaching?"))}</em>`)}</h1>
+        ${biPE("p", "mo-dek", "Teachometry evaluates observable tutoring behavior in structured authored benchmark cases using transparent and reproducible evaluation procedures.")}
+      </div>
     </div>
   </header>
 
@@ -370,6 +370,6 @@ mkdirSync(join(PROTO, "methodology"), { recursive: true });
 writeFileSync(join(PROTO, "methodology", "index.html"), frame({
   prefix: "../", title: "Methodology · Teachometry", titleZh: `${Z("Methodology")} · Teachometry`,
   description: Z("How Teachometry evaluates observable tutoring behavior in structured authored benchmark cases using transparent and reproducible procedures.") && "How Teachometry evaluates observable tutoring behavior in structured authored benchmark cases using transparent and reproducible procedures.",
-  body: main, current: "method", css: ["journal.css", "method.css"], scripts: ["method.js", "essay.js"],
+  body: main, current: "method", css: ["journal.css", "method.css"], scripts: ["scrub.js", "method.js", "essay.js"],
 }));
 process.stdout.write(`methodology: ${dims.length} dimensions, ${STATUS.length} status rows\n`);

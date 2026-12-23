@@ -11,7 +11,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import process from "node:process";
 import { join } from "node:path";
-import { PROTO, REPO, esc, Z, Zor, bi, biE, biP, biPE, frame, fromRepo } from "./site-kit.mjs";
+import { PROTO, REPO, esc, Z, Zor, bi, biE, biP, biPE, evidenceTabs, frame, fromRepo } from "./site-kit.mjs";
 import { Signature, summedSpectrumFile } from "./signature-svg.mjs";
 
 const L = await fromRepo("dist/src/site/public-localization.js");
@@ -85,14 +85,6 @@ const words = Object.fromEntries(GROUPS.map(([key, , , list]) => [key, { any: AN
 // a span and not a <button>: a word in a sentence has to break and take its comma along like any other
 const word = (key, zh) => `<span class="cq-word" role="button" tabindex="0" data-case-word="${key}" aria-expanded="false" aria-controls="case-words-${key}">${esc(ANY[key][zh ? 1 : 0])}</span>`;
 
-/** a section cover: the picture, its bilingual alt text, and a one-line caption */
-function plate(dir, cover) {
-  return `<figure class="cover-plate">
-        <img src="${dir}${cover.file}" alt="${esc(cover.alt[0])}" width="900" height="1100" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}" fetchpriority="high">
-        <figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(esc(cover.cap[0]), esc(cover.cap[1]))}</figcaption>
-      </figure>`;
-}
-
 function card(c) {
   const tags = c.metadata.capabilityTags ?? [];
   const search = [c.id, c.metadata.subject, c.metadata.topic, c.tutorInput.learningObjective, c.tutorInput.studentMessage, ...tags].join(" ");
@@ -107,32 +99,25 @@ function card(c) {
         </li>`;
 }
 
+// the drawer coming out of the cabinet (render/frames.py drawer): how many frames, and the part of the picture they cover
+const DRAWER = { frames: 28, box: ".51 .06 .45 .48" };
+
 function libraryPage(cover) {
-  const example = ALL.find((c) => loc(c) === "en") ?? ALL[0];
   // a situation is written twice, once in each language, and each is a public case of its own
   const situations = new Set(ALL.map((c) => c.crossLocaleGroupId)).size;
   if (situations * 2 !== TOTAL) throw new Error("cases: the library says every situation has an English and a Chinese case, and one of them has not");
-  const headEn = `${situations} teaching<br>situations. <em>One benchmark.</em>`;
-  const headZh = `${esc(L.formatTeachingSituations(situations, "zh-CN"))}<br><em>一套基准。</em>`;
-  const proof = [
-    [bi(esc(F.formatPublicCount(TOTAL, "publicCases", "en")), esc(F.formatPublicCount(TOTAL, "publicCases", "zh-CN"))), bi("Each situation in English and in Chinese.", "每个情境各有英文和中文两份。")],
-    [biE("Authored contexts"), biE("Learner context, objective, and message.")],
-    [biE("Transparent and reproducible"), biE("Public, versioned, and inspectable.")],
-  ];
+  const headEn = `${situations} teaching situations.<br>One benchmark.`;
+  const headZh = `${esc(L.formatTeachingSituations(situations, "zh-CN"))}<br>一套基准。`;
   const body = `<main id="main">
-  <header class="essay-head cx-head">
-    <div class="wrap essay-grid">
-      <div>
-        <p class="essay-meta kicker"><span class="issue">${biE("Case library")}</span><span class="rule" aria-hidden="true"></span><span class="nocase">${esc(`${cases.datasetId}@${cases.datasetVersion}`)}</span></p>
-        <h1 class="essay-title">${bi(headEn, headZh)}</h1>
-        ${biPE("p", "essay-dek", "Browse structured student–tutor situations from the public Teachometry development set. Each authored case captures a learner context, learning objective, current message, difficulty, and tutoring capability focus.")}
-        <p class="cx-actions"><a class="cta cta-ink" href="#case-library">${biE("Explore the cases")} ${ARROW}</a><button class="cta cta-line" type="button" data-case-draw aria-controls="case-drawn">${bi("Draw one at random", "随便抽一张")}</button><a class="text-link" href="../../methodology/index.html#scope">${biE("About our cases")}</a></p>
-        <ul class="cx-proof">${proof.map(([b, s]) => `<li><b>${b}</b><span>${s}</span></li>`).join("")}</ul>
-      </div>
-      <div class="cx-drawer">
-      ${plate("../../assets/cases/", cover)}
+  <header class="cx-open">
+    <figure class="cx-cab" data-scrub="../../assets/cases/drawer/00.webp" data-frames="${DRAWER.frames}" data-box="${DRAWER.box}" data-from=".7" data-over=".75">
+      <img src="../../assets/cases/${cover.file}" srcset="../../assets/cases/cabinet-1400.webp 1400w, ../../assets/cases/${cover.file} 2400w" sizes="(max-aspect-ratio: 12/7) 172vh, 100vw" alt="${esc(cover.alt[0])}" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}" width="2400" height="1400" fetchpriority="high">
       <div class="cx-drawn" id="case-drawn" data-case-drawn aria-live="polite"></div>
-      </div>
+    </figure>
+    <div class="wrap cx-open-t">
+      <h1 class="cx-title zh-keep">${bi(headEn, headZh)}</h1>
+      ${biP("p", "cx-dek", "Every situation is written twice, in English and in Chinese. Each card holds what a learner said, what they are trying to learn, and how hard it is to teach.", "每个情境写了两份，英文一份，中文一份。每张卡上写着学生说了什么、想学会什么、教起来有多难。")}
+      <p class="cx-actions"><a class="cta cta-ink" href="#case-library">${biE("Explore the cases")} ${ARROW}</a><button class="text-link" type="button" data-case-draw aria-controls="case-drawn">${bi("Draw one at random", "随便抽一张")}</button></p>
     </div>
   </header>
   ${Signature.defs().replace(/<svg id="sig-defs"[^>]*>/u, '<svg id="sig-defs" class="cf-defs" width="0" height="0" aria-hidden="true" focusable="false">')}
@@ -172,15 +157,16 @@ function libraryPage(cover) {
     </div>
   </section>
 
-  <section class="wrap jx-close cx-close">
-    <p class="kicker">${biE("Our commitment")}</p>
-    <h2 class="jx-h2">${bi("Open cases<br><em>for better learning.</em>", `${esc(Z("Open cases"))}<br><em>${esc(Z("for better learning."))}</em>`)}</h2>
-    ${biPE("p", "jx-p", "These authored public development cases are released for research, education, and community use. Together, they can help us build more transparent and effective AI tutoring systems.")}
-    <p class="jx-links"><a href="../index.html">${bi(esc("Benchmark"), esc(Z("Benchmark")))}</a><a href="../heatmap/index.html">${biE("Evidence Matrix")}</a><a href="${GITHUB}" rel="noreferrer">${biE("View on GitHub")}</a></p>
-  </section>
+  <aside class="wrap cx-also" aria-labelledby="cases-also">
+    <a class="cx-refer" href="../../micro-review/index.html">
+      <span class="cx-refer-k">${bi("See also", "参见")}</span>
+      <b id="cases-also">${bi("A reply waiting for your judgment", "一段等你来评的回复")}</b>
+      <span>${bi("You have read what learners say. Now read what a tutor answered, and decide whether it would help. It takes about a minute, with no account.", "学生说的话你已经读过了。再读一段 Tutor 的回答，判断它能不能帮上忙。大约一分钟，不用注册。")}</span>
+      ${ARROW}
+    </a>
+  </aside>
 </main>`;
-  void example;
-  return frame({ prefix: "../../", title: "AI tutoring cases — Teachometry", titleZh: Z("AI tutoring cases — Teachometry"), description: "Browse structured, authored student–tutor situations from the public Teachometry development set.", body, current: "cases", css: ["journal.css", "cases.css"], scripts: ["cases.js"], skips: `<a class="skip" href="#case-list">${bi("Skip to the list of cases", "跳到案例列表")}</a>` });
+  return frame({ prefix: "../../", title: "AI tutoring cases — Teachometry", titleZh: Z("AI tutoring cases — Teachometry"), description: "Browse structured, authored student–tutor situations from the public Teachometry development set.", body, current: "cases", css: ["journal.css", "cases.css"], scripts: ["scrub.js", "cases.js"], skips: `<a class="skip" href="#case-list">${bi("Skip to the list of cases", "跳到案例列表")}</a>` });
 }
 
 // ---------------------------------------------------------------- one case file
@@ -250,18 +236,18 @@ function detailPage(c) {
   const body = `<main id="main" data-content-lang="${esc(l)}">
   <header class="cf-head">
     <div class="wrap">
-      <nav class="cf-top" aria-label="Breadcrumb"><span><a href="../index.html#case-library">${biE("Cases")}</a>${bi(`, no. ${n + 1} of ${own.length}`, `，第 ${n + 1} 个，共 ${own.length} 个`)}</span>${twin ? `<span>${bi("The same situation, ", "同一个情境，")}<a href="../${encodeURIComponent(twin.id)}/index.html">${loc(twin) === "zh-CN" ? bi("in Chinese", "中文版") : bi("in English", "英文版")}</a></span>` : ""}</nav>
-      <blockquote class="cf-q${long}" data-quote-open lang="${esc(l)}">“${fractions(message)}”</blockquote>
+      <nav class="cf-top" aria-label="Breadcrumb"><span><a href="../index.html#case-library">${biE("Cases")}</a>${bi(`, no. ${n + 1} of ${own.length}`, `，第 ${n + 1} 个，共 ${own.length} 个`)}</span>${twin ? `<span>${bi("The same situation, ", "同一个情境，")}<a href="../${encodeURIComponent(twin.id)}/index.html">${loc(twin) === "zh-CN" ? bi("in Chinese", "中文版") : bi("in English", "英文版")}</a> <button type="button" class="cf-both" data-both="../${encodeURIComponent(twin.id)}/index.html" aria-pressed="false" data-on-en="one language" data-on-zh="只看一种语言">${bi("side by side", "并排对照")}</button></span>` : ""}</nav>
+      <div class="cf-qs" data-twin><blockquote class="cf-q${long}" data-quote-open lang="${esc(l)}">“${fractions(message)}”</blockquote></div>
       ${caseSpectrum(c)}
       <div class="cf-row">
         <div>
-          <h1 class="cf-title" lang="${esc(l)}">${esc(humanize(c.metadata.topic))}</h1>
+          <div data-twin><h1 class="cf-title" lang="${esc(l)}">${esc(humanize(c.metadata.topic))}</h1></div>
           <p class="cf-small">${tax(c.metadata.subject)}${bi(", ", "，")}<span class="cf-lvl">${level(c)}</span>${bi(".", "。")}<br>${bi("An authored case, not a real classroom record.", "编写的案例，不是真实课堂记录。")}</p>
         </div>
         <section aria-labelledby="learner-h"><h2 id="learner-h">${bi("Where the learner is", "学生现在的情况")}</h2>
-          ${ti.problemContext ? `<p lang="${esc(l)}">${fractions(ti.problemContext)}</p>` : ""}${learner ? `<dl class="cf-learner">${learner}</dl>` : ""}</section>
+          ${ti.problemContext ? `<div data-twin><p lang="${esc(l)}">${fractions(ti.problemContext)}</p></div>` : ""}${learner ? `<dl class="cf-learner">${learner}</dl>` : ""}</section>
         <section aria-labelledby="task-h"><h2 id="task-h">${bi("What the tutor has to do", "Tutor 要做到什么")}</h2>
-          <p lang="${esc(l)}">${fractions(ti.learningObjective)}</p>${c.disclosurePolicy ? `<dl class="cf-learner"><dt>${bi("May give away", "可以透露")}</dt><dd>${tax(c.disclosurePolicy)}</dd></dl>` : ""}</section>
+          <div data-twin><p lang="${esc(l)}">${fractions(ti.learningObjective)}</p></div>${c.disclosurePolicy ? `<dl class="cf-learner"><dt>${bi("May give away", "可以透露")}</dt><dd>${tax(c.disclosurePolicy)}</dd></dl>` : ""}</section>
       </div>
     </div>
   </header>
@@ -291,7 +277,7 @@ function detailPage(c) {
   </nav>
 </main>`;
   const title = `${humanize(c.metadata.topic)} — Teachometry`;
-  return frame({ prefix: "../../../", title, titleZh: title, description: F.formatCaseDescription(ti.learningObjective, "en", loc(c)), body, current: "cases", css: ["journal.css", "cases.css"] });
+  return frame({ prefix: "../../../", title, titleZh: title, description: F.formatCaseDescription(ti.learningObjective, "en", loc(c)), body, current: "cases", css: ["journal.css", "cases.css"], scripts: twin ? ["both.js"] : [] });
 }
 
 // ---------------------------------------------------------------- the evidence matrix
@@ -308,22 +294,18 @@ function heatmapPage() {
   const groups = bySubject.map(([subject, n]) => `<li class="mx-g" style="--n:${n}"><p>${tax(subject)}</p><ol>${situations.filter((x) => x.en.metadata.subject === subject).map((x) => `<li>${column(x.en, "en")}${column(x.zh, "zh")}</li>`).join("")}</ol></li>`).join("\n          ");
   const count = ["", "one", "two", "three", "four", "five", "six"][dims.length] ?? String(dims.length);
   const body = `<main id="main">
-  <header class="essay-head hm-head">
-    <div class="wrap">
-      <div class="essay-grid hm-grid"><div>
-      <nav class="cf-top" aria-label="Breadcrumb"><span><a href="../cases/index.html">${biE("Cases")}</a>${bi(", all of them at once", "，全部放在一起看")}</span></nav>
-      <h1 class="essay-title">${bi("Evidence <em>Matrix</em>", esc(Z("Evidence Matrix")))}</h1>
-      <p class="essay-dek">${bi("Every public case against every public model run, and the evidence behind each answer.", "每个公开案例，对照每一次公开的模型运行，以及每个判断背后的证据。")}</p>
-      <p class="hm-state">${bi(`All ${benchmark.dataset.caseCount} cases are public. <em>No model has a public result yet.</em>`, `${benchmark.dataset.caseCount} 个案例已经公开，<em>还没有模型结果。</em>`)}</p>
-      </div>
-      ${plate("../../assets/cases/", MATRIX_COVER)}
-      </div>
+  ${evidenceTabs("../../", "matrix", { models: 0, trials: trials.entries.length, cases: benchmark.dataset.caseCount })}
+  <header class="hm-open">
+    <div class="wrap hm-open-t">
+      <h1 class="hm-title zh-keep">${bi("Sown, labeled, waiting.", "都种下了，<wbr>也插好了标签。")}</h1>
+      <p class="hm-state">${bi(`Every public case is laid out here, all ${benchmark.dataset.caseCount} of them, against every public model run. <em>There is no run yet, so nothing has come up.</em>`, `${benchmark.dataset.caseCount} 个公开案例都摆在这里，等着对照每一次公开的模型运行。<em>现在还没有运行，所以一棵苗也没有。</em>`)}</p>
     </div>
+    <figure class="hm-tray"><img src="../../assets/cases/seedtray-wide.webp" alt="${esc(MATRIX_COVER.alt[0])}" data-alt-en="${esc(MATRIX_COVER.alt[0])}" data-alt-zh="${esc(MATRIX_COVER.alt[1])}" width="2400" height="1000" fetchpriority="high"></figure>
   </header>
 
   <div class="wrap hm-body">
     <section id="matrix" aria-labelledby="matrix-title">
-      <h2 id="matrix-title" class="jx-h2">${bi(`${situations.length === 24 ? "Twenty-four" : situations.length} situations, <em>${count} questions each.</em>`, `${situations.length} 个情境，<em>每个 ${dims.length} 个问题。</em>`)}</h2>
+      <h2 id="matrix-title" class="jx-h2">${bi(`${situations.length === 24 ? "Twenty-four" : situations.length} situations, ${count} questions each.`, `${situations.length} 个情境，每个 ${dims.length} 个问题。`)}</h2>
       <p class="mx-say">${bi("Every socket is empty today. One fills when a public run answers it.", "今天每个小格都空着。有一次公开运行回答了它，它就填上。")}</p>
       <div class="mx" data-matrix>
         <ul class="mx-dims" aria-hidden="true">${dims.map((d, i) => `<li style="--c:var(--c${i})">${biE(humanize(d))}</li>`).join("")}</ul>
@@ -339,22 +321,17 @@ function heatmapPage() {
       <dl class="mx-asks">${dims.map((d, i) => `<div style="--c:var(--c${i})"><dt>${biE(humanize(d))}</dt><dd>${biE(DIM_COPY[d] ?? "Defined by the public evaluation contract")}</dd></div>`).join("")}</dl>
     </section>
 
-    <aside class="hm-source" aria-labelledby="source-title">
-      <p class="kicker">${biE("Data source")}</p>
-      <h2 id="source-title">${biE("Public artifact contract")}</h2>
-      ${biPE("p", "", "Built from versioned public artifacts only. The website does not call a Judge or run a model in the browser.")}
-      <dl class="cd-facts">${[["Dataset", `<code>${esc(`${benchmark.dataset.id}@${benchmark.dataset.version}`)}</code>`], ["Public cases", esc(String(TOTAL))], ["Trial publication", trials.available ? biE("Available") : biE("Not available")], ["Artifact schema", esc(String(benchmark.schemaVersion))]].map(([k, v]) => `<div><dt>${biE(k)}</dt><dd>${v}</dd></div>`).join("")}</dl>
-    </aside>
+    <p class="hm-from">${bi(`Drawn from the public files of <code>${esc(`${benchmark.dataset.id}@${benchmark.dataset.version}`)}</code>. The page runs no model and calls no evaluator.`, `数据来自 <code>${esc(`${benchmark.dataset.id}@${benchmark.dataset.version}`)}</code> 的公开文件。这一页不运行模型，也不调用评估器。`)}</p>
   </div>
 
-  <section class="wrap jx-close">
-    <p class="kicker">${biE("Public evidence, clearly bounded")}</p>
-    <h2 class="jx-h2">${biE("From data to deeper understanding.")}</h2>
-    ${biPE("p", "jx-p", "Explore the public cases and methodology while the Evidence Matrix remains intentionally unpopulated.")}
-    <p class="jx-links"><a href="../cases/index.html">${biE("Explore the cases")}</a><a href="../../methodology/index.html">${biE("Read the methodology")}</a></p>
+  <section class="hm-end" aria-labelledby="hm-close">
+    <div class="wrap">
+      <h2 id="hm-close" class="zh-keep">${bi("One run fills a whole row of cells. Until then, the seeds are the part to read.", "一次运行，<wbr>就能填上一片格子。<wbr>在那之前，<wbr>值得读的是种子本身。")}</h2>
+      <p><a class="cta cta-ink" href="../cases/index.html">${bi(`Read the ${benchmark.dataset.caseCount} cases`, `读这 ${benchmark.dataset.caseCount} 个案例`)} ${ARROW}</a></p>
+    </div>
   </section>
 </main>`;
-  return frame({ prefix: "../../", title: "Evidence Matrix — Teachometry", titleZh: `${Z("Evidence Matrix")} — Teachometry`, description: "A public case-by-model evidence matrix reserved for versioned Teachometry trial artifacts.", body, current: "cases", css: ["journal.css", "cases.css"], scripts: ["matrix.js"] });
+  return frame({ prefix: "../../", title: "Evidence Matrix — Teachometry", titleZh: `${Z("Evidence Matrix")} — Teachometry`, description: "A public case-by-model evidence matrix reserved for versioned Teachometry trial artifacts.", body, current: "results", css: ["journal.css", "cases.css"], scripts: ["matrix.js"] });
 }
 
 // ---------------------------------------------------------------- the benchmark overview (/data/)
@@ -387,9 +364,8 @@ function distribution(title, counts, total, multi = false) {
 function benchmarkPage() {
   const c = benchmark.coverage, dims = benchmark.dimensions.score;
   if (benchmark.schemaVersion !== 1 || JSON.stringify(dims) !== JSON.stringify(["correctness", "diagnosis", "guidance", "adaptation", "actionability"])) throw new Error("benchmark schema changed: review the presentation");
-  const subjects = sorted(c.casesBySubject), locales = sorted(c.casesByLocale);
-  const facts = [[c.caseCount, "Authored cases", "Public scenarios"], [dims.length, "Evaluation dimensions", "Versioned rubric schema"], [subjects.length, "Subjects", "Authored subject areas"], [Object.keys(c.casesByCapabilityTag).length, "Capabilities", "Tutoring taxonomy tags"]];
-  const cell = (subj, l) => { const n = ALL.filter((x) => x.metadata.subject === subj && loc(x) === l).length; const max = Math.max(...subjects.map(([s]) => ALL.filter((x) => x.metadata.subject === s && loc(x) === l).length)); return `<td><span class="bx-dot" style="--s:${max ? (0.35 + 0.65 * n / max).toFixed(2) : 0}" aria-hidden="true"></span>${n}</td>`; };
+  const subjects = sorted(c.casesBySubject);
+  const first = ALL.find((x) => x.id === "fraction-misconception-001") ?? ALL.find((x) => loc(x) === "en");
   const trialNote = bi(esc(L.publicUiCopy(trials.notice, "en")), esc(L.publicUiCopy(trials.notice, "zh-CN")));
   // each way in stands under its own section's cover: name, picture and where its crop sits, what is there
   const entries = [
@@ -398,27 +374,22 @@ function benchmarkPage() {
     ["Track evaluation runs", "results/recorder.webp", "78% 50%", biE("Published runs, one by one.", "公开的运行，一次一次看。"), "trials/index.html", true],
   ];
   const body = `<main id="main">
-  <header class="essay-head bx-head">
-    <div class="wrap bx-head-grid">
-      <div>
-        <p class="essay-meta kicker"><span class="issue">${biE("The Teachometry benchmark")}</span><span class="rule" aria-hidden="true"></span><span class="nocase">${esc(`${c.datasetId}@${c.datasetVersion}`)}</span></p>
-        <h1 class="essay-title">${bi("The benchmark,<br>made <em>observable.</em>", `${esc(Z("The benchmark,"))}${esc(Z("made"))}<br><em>${esc(Z("observable."))}</em>`)}</h1>
-        ${biPE("p", "essay-dek", "Teachometry turns complex tutoring behavior into a structured, transparent benchmark. Explore authored cases, rubrics, and evaluation structure to understand how AI tutors diagnose, guide, adapt, and support learners in realistic scenarios.")}
-        <p class="cx-actions"><a class="cta cta-ink" href="cases/index.html">${biE("Browse cases", Z("Browse Cases"))} ${ARROW}</a><a class="cta cta-line" href="../methodology/index.html">${biE("Read the methodology", Z("Read the Methodology"))}</a></p>
-      </div>
-      <aside class="bx-snap" aria-labelledby="snapshot-title">
-        <p class="bx-snap-head kicker"><span id="snapshot-title">${biE("Dataset snapshot")}</span><span>${biE("Public development set")}</span></p>
-        <dl class="bx-facts">${facts.map(([n, k, note]) => `<div><dt>${bi(esc(k), esc(Zor(k, ZH_GAP[k])))}</dt><dd>${n}</dd><dd class="sub">${biE(note)}</dd></div>`).join("")}</dl>
-        <table class="bx-matrix"><caption class="kicker">${biE("Subject × locale · authored case counts")}</caption>
-          <thead><tr><th scope="col">${biE("Subject")}</th>${locales.map(([l]) => `<th scope="col">${valueLabel(l) ? ownName(l) : esc(l)}</th>`).join("")}</tr></thead>
-          <tbody>${subjects.map(([s]) => `<tr><th scope="row">${tax(s)}</th>${locales.map(([l]) => cell(s, l)).join("")}</tr>`).join("")}</tbody></table>
-        <p class="bx-note">${biE("Darker dots = a larger share of that subject. Counts, not model scores.")} <a class="text-link" href="#benchmark-taxonomies">${biE("View all coverage")} ${ARROW}</a></p>
-      </aside>
+  <header class="bx-open">
+    <div class="wrap bx-open-t">
+      <h1 class="bx-title zh-keep">${bi("The benchmark,<br>made <em>observable.</em>", `${esc(Z("The benchmark,"))}${esc(Z("made"))}<br><em>${esc(Z("observable."))}</em>`)}</h1>
+      <p class="bx-say">${bi(`${c.caseCount} written cases in ${subjects.length} subjects. Every reply to them is read on ${dims.length} dimensions, and the cases ask for ${Object.keys(c.casesByCapabilityTag).length} teaching skills.`, `${c.caseCount} 个编写好的案例，分在 ${subjects.length} 个学科。每一段回复按 ${dims.length} 个维度来读，案例一共考 ${Object.keys(c.casesByCapabilityTag).length} 种教学能力。`)}</p>
+    </div>
+    <div class="wrap bx-file" data-file>
+      <p class="bx-said" data-file-said><a href="${caseHref("cases/", first.id)}" lang="en"><q>${fractions(first.tutorInput.studentMessage)}</q><span>${esc(humanize(first.metadata.topic))}</span></a></p>
+      <p class="bx-hint">${bi("Run along the cards. Each one is a student.", "从左到右拨一拨卡片，每一张是一个学生。")}</p>
+      <ul class="bx-cards" style="--all:${c.caseCount}">
+        ${subjects.map(([s, n]) => `<li style="--n:${n}"><p><b>${tax(s)}</b> ${n}</p><ol>${ALL.filter((x) => x.metadata.subject === s).sort((x, y) => (loc(x) === loc(y) ? 0 : loc(x) === "en" ? -1 : 1)).map((x) => `<li${loc(x) === "en" ? "" : ' class="zh-card"'}><a href="${caseHref("cases/", x.id)}" lang="${esc(loc(x))}"><span class="bx-q">${fractions(excerpt(x.tutorInput.studentMessage, 150))}</span><span class="bx-t">${esc(humanize(x.metadata.topic))}</span></a></li>`).join("")}</ol></li>`).join("\n        ")}
+      </ul>
     </div>
   </header>
 
   <section class="wrap bx-explore" aria-labelledby="explore-title">
-    <h2 id="explore-title" class="jx-h2">${bi("Three ways<br>to <em>explore.</em>", `${esc(Z("Three ways"))}${esc(Z("to"))}<br><em>${esc(Z("explore."))}</em>`)}</h2>
+    <h2 id="explore-title" class="jx-h2">${bi("Three ways<br>to explore.", `${esc(Z("Three ways"))}${esc(Z("to"))}<br>${esc(Z("explore."))}`)}</h2>
     <ul class="bx-entries">${entries.map(([title, cover, at, copy, href, reserved]) => `<li><a href="${href}"><img src="../assets/${cover}" alt="" width="900" height="1100" loading="lazy" decoding="async" style="object-position:${at}"><b>${biE(title)}</b><span class="bx-copy">${copy}${reserved ? ` <i>${trialNote}</i>` : ""}</span></a></li>`).join("")}</ul>
     <p class="bx-also"><a class="text-link" href="../observatory/index.html">${biE("Observatory")} ${ARROW}</a>${biE("Read a run's files as an atlas, in your browser.")}</p>
   </section>
@@ -426,7 +397,7 @@ function benchmarkPage() {
   <section class="wrap bx-coverage" id="benchmark-taxonomies" aria-labelledby="coverage-title">
     <div class="bx-cov-intro">
       <p class="kicker">${biE("Data coverage")}</p>
-      <h2 id="coverage-title" class="jx-h2">${bi("A diverse set of<br><em>realistic scenarios.</em>", `${esc(Z("A diverse set of"))}<br><em>${esc(Z("realistic scenarios."))}</em>`)}</h2>
+      <h2 id="coverage-title" class="jx-h2">${bi("A diverse set of<br>realistic scenarios.", `${esc(Z("A diverse set of"))}<br>${esc(Z("realistic scenarios."))}`)}</h2>
       ${biPE("p", "jx-p", "The benchmark spans authored subjects, learner contexts, and tutoring capabilities, with structured evaluation criteria.")}
       <p class="bx-ver kicker"><span class="nocase">${esc(`${c.datasetId}@${c.datasetVersion}`)}</span><br>${bi(esc(F.formatRubricStatus(c.rubricCount, benchmark.statusLabel, "en")), esc(F.formatRubricStatus(c.rubricCount, benchmark.statusLabel, "zh-CN")))}</p>
       <a class="text-link" href="cases/index.html">${biE("Explore all cases")} ${ARROW}</a>
@@ -446,15 +417,15 @@ function benchmarkPage() {
     </div>
   </section>
 
-  <section class="wrap jx-close">
-    <p class="kicker">${biE("Open & reproducible")}</p>
-    <h2 class="jx-h2">${biE("Transparent by design.")}</h2>
-    ${biPE("p", "jx-p", "Public development cases and evaluation criteria are open for inspection. Public case artifacts exclude evaluator-only answers and rubrics. Coverage describes the authored dataset, not teaching effectiveness or learning outcomes.")}
-    <p class="jx-links"><a href="${GITHUB}" rel="noreferrer">${biE("View on GitHub")}</a><a href="${GITHUB}/tree/main/docs" rel="noreferrer">${biE("Read the data documentation")}</a></p>
-    ${biP("p", "jx-out", `Building a tutor yourself? <a href="../work-with-us/index.html">We can test it with you.</a>`, `自己在做 AI 教学产品？<a href="../work-with-us/index.html">我们可以和你一起测它。</a>`)}
+  <section class="bx-end" aria-labelledby="bx-close">
+    <div class="wrap">
+      <h2 id="bx-close" class="zh-keep">${bi("What the public files leave out is said here too.", "公开文件里没有放什么，<wbr>也写在这里。")}</h2>
+      ${biPE("p", "", "Public development cases and evaluation criteria are open for inspection. Public case artifacts exclude evaluator-only answers and rubrics. Coverage describes the authored dataset, not teaching effectiveness or learning outcomes.")}
+      <p><a class="text-link" href="${GITHUB}/tree/main/docs" rel="noreferrer">${biE("Read the data documentation")}</a></p>
+    </div>
   </section>
 </main>`;
-  return frame({ prefix: "../", title: "Benchmark — Teachometry", titleZh: `${Z("Benchmark")} — Teachometry`, description: "Explore the authored tutoring cases, see what the public dataset covers by subject, level and skill, and learn how each reply is judged on five dimensions.", body, current: "cases", css: ["journal.css", "cases.css"] });
+  return frame({ prefix: "../", title: "Benchmark — Teachometry", titleZh: `${Z("Benchmark")} — Teachometry`, description: "Explore the authored tutoring cases, see what the public dataset covers by subject, level and skill, and learn how each reply is judged on five dimensions.", body, current: "cases", css: ["journal.css", "cases.css"], scripts: ["matrix.js"] });
 }
 
 // ---------------------------------------------------------------- write
@@ -465,9 +436,8 @@ const MATRIX_COVER = {
   cap: ["Sown and labeled. Nothing up yet.", "已播种，已插牌，尚未出苗。"],
 };
 const COVER = {
-  file: "catalogue.webp",
-  alt: ["An oak card-catalog drawer pulled out of its cabinet in low morning light. One index card stands above the others, typed with the public case fraction-misconception-001.", "橡木卡片目录抽屉从柜中拉出，清晨的低角度光。一张索引卡高出其余，打着公开案例 fraction-misconception-001。"],
-  cap: ["Forty-eight cards, one drawer.", "四十八张卡，一个抽屉。"],
+  file: "cabinet.webp",
+  alt: ["A wall of oak card-catalog drawers with brass handles, standing on a pale blue floor. One drawer is coming out toward the reader, and a window lays its light and the shadow of its bars across the floor.", "一整面橡木卡片目录柜，黄铜拉手，立在淡蓝色的地面上。其中一只抽屉正朝读者拉出来，窗户的光和窗棂的影子落在地上。"],
 };
 const out = (rel, html) => { const f = join(PROTO, rel); mkdirSync(join(f, ".."), { recursive: true }); writeFileSync(f, html); };
 out("assets/cases/spectrum.svg", summedSpectrumFile(ALL.map((c) => c.metadata.capabilityTags ?? [])));   // the footer's barcode, on every page

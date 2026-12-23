@@ -214,13 +214,24 @@ test("the published Charter pages show every paragraph of their edition, under s
   for (const [file, edition, locale] of [["charter/index.html", en, "en"], ["zh-cn/charter/index.html", zh, "zh-CN"]] as const) {
     // Chinese display lines carry <wbr> between words (breakChineseTitles): a place to break, not text
     const source = (await page(spectrum, file)).replaceAll("<wbr>", "");
+    // the sentences a revision wrote are marked, so the revision history can point at them: a mark, not text
+    const WROTE = /<span class="ch-was" data-wrote="([^"]+)" data-s="\d+">([^<]+)<\/span>/gu;
+    const versions = new Set(edition.revisions.map((revision) => revision.version ?? revision.date));
+    const said = charterTexts(edition).map(shown);
+    const wrote = [...source.matchAll(WROTE)];
+    assert.ok(wrote.length > 0, `${file}: no sentence is marked with its revision`);
+    for (const [, revision, words] of wrote) {
+      assert.ok(versions.has(revision ?? ""), `${file}: a mark names ${revision}, which is not in the history`);
+      assert.ok(said.some((text) => text.includes(words ?? "")), `${file}: a mark holds words the Charter does not: ${words?.slice(0, 50)}`);
+    }
+    const unmarked = source.replace(WROTE, "$2");
     // the sentences the Archive's principles quote carry an anchor of their own (ch-q): a place to land, not text
     const QUOTED = /<span class="ch-q" id="(q-[\w-]+)">([^<]+)<\/span>/gu;
     const principles = await page(spectrum, file.replace("charter/", "archive/principles/"));
-    const quoted = [...source.matchAll(QUOTED)].map((match) => match[1] ?? "");
+    const quoted = [...unmarked.matchAll(QUOTED)].map((match) => match[1] ?? "");
     assert.ok(quoted.length > 0, `${file}: no quoted sentence has an anchor`);
     for (const id of quoted) assert.ok(principles.includes(`charter/#${id}"`), `${file}: no principle links #${id}`);
-    const html = source.replace(QUOTED, "$2");
+    const html = unmarked.replace(QUOTED, "$2");
     assert.match(html, new RegExp(`<html lang="${locale}"`, "u"), file);
     for (const text of charterTexts(edition)) assert.ok(html.includes(shown(text)), `${file} does not show: ${text.slice(0, 50)}`);
     for (const section of edition.sections) {

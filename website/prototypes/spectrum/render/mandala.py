@@ -2,7 +2,7 @@
 # Two front-surface mirrors meet at ANGLE degrees along the tube axis (36 = five-fold rosette,
 # 30 = six-fold). The object chamber holds curated pieces: cathedral glass, dichroic glass,
 # millefiori slices, twisted cane, beads and cut crystals, backlit through opal glass.
-# usage: python mandala.py OUT.png [SIZE SAMPLES]   env: ANGLE, SEED, PAL (five|cool|warm), TURN (deg)
+# usage: python mandala.py OUT.png [SIZE SAMPLES]   env: ANGLE, SEED, PAL (five|cool|mist|sea|warm), TURN (deg)
 import bpy, bmesh, math, random, sys, os, addon_utils
 from mathutils import Vector
 
@@ -49,6 +49,8 @@ PALS = {
     "cool": [(0.35, 0.45, 1.0), (0.45, 0.2, 1.0), (1.0, 0.35, 0.55), (1.0, 0.62, 0.42), (0.6, 0.85, 1.0)],
     # misty: the page's periwinkle, lilac, rose, pale gold and ice, most of it pale
     "mist": [(0.55, 0.62, 1.0), (0.7, 0.55, 1.0), (1.0, 0.55, 0.68), (1.0, 0.82, 0.45), (0.7, 0.92, 1.0)],
+    # a second issue: sea glass, with one warm piece among the greens and blues
+    "sea": [(0.22, 0.80, 0.78), (0.06, 0.36, 0.72), (1.0, 0.78, 0.28), (1.0, 0.44, 0.34), (0.62, 0.94, 0.72)],
     "warm": [(1.0, 0.25, 0.12), (1.0, 0.62, 0.1), (0.95, 0.2, 0.45), (0.2, 0.35, 1.0), (0.9, 0.85, 0.3)],
 }
 P = PALS[PAL]

@@ -110,40 +110,82 @@ const FILM_ALT = [
   "A 42-second silent film in six shots: a dandelion clock backlit in violet-blue mist; one seed letting go; seeds drifting; a seed touching still water and sending out rings; the focus finding one seed's crown; the clock again, with a gap where seeds have left. Every line in it is from the letter below.",
   "一部 42 秒的无声短片，共六个镜头：雾蓝紫色里逆光的一朵蒲公英；一颗种子松开；许多种子在空中飘；一颗种子落在静水上，涟漪散开；焦点落到一颗种子的冠毛上；再回到那朵蒲公英，它少了一角。片中的每一句话都出自下面这封信。",
 ];
+/* the sentence of the letter each line of the film is cut from, in the order of FILM_CUES. While the film says
+   a line its sentence lights; the time after the sentence plays the film from there. The letter's own words
+   are untouched: a mark that is not found in it exactly once stops the build. */
+const SAID = [
+  ["We believe everyone deserves a chance at the best education.", "我们相信，每个人都应该有机会，享有最好的教育。"],
+  ["Not the most expensive. Not the most exclusive. The kind that begins where you are, and stays with you until you understand.", "不是最昂贵的，也不是最难进入的，而是从你所在的地方出发，一直陪你走到真正明白的那一种。"],
+  ["We hope for a future where that question is welcome.", "我们希望有这样一个未来：那个问题会被认真接住。"],
+  ["We hope for learning that runs on something quieter, and stronger: the wish to understand.", "我们期待另一种力量，更安静，也更持久，那就是想要弄明白的好奇。"],
+  ["to try making something that does not exist.", "去尝试做出世界上还没有的东西。"],
+  ["These are long hopes. We have not reached them, and we will not pretend that we have.", "这些是很长远的愿望。我们还没有抵达，也不会假装已经抵达。"],
+  ["So we are starting somewhere smaller, and more careful: learning to see clearly what good teaching looks like.", "所以，我们从更小、也更需要严谨的一步开始：先学会看清，什么是好的教学。"],
+  ["Until then, keep asking.", "在那之前，请继续提问。"],
+];
+const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+function said(text, lang) {
+  let html = esc(text);
+  SAID.forEach((pair, i) => {
+    const words = esc(pair[lang]);
+    if (!html.includes(words)) return;
+    const [from, to] = FILM_CUES[i];
+    const label = lang ? `从这一句开始播放短片，${clock(from)}` : `Play the film from this sentence, ${clock(from)}`;
+    html = html.replace(words, `<span class="ab-cue" data-cue="${i}" style="--said:${(to - from).toFixed(1)}s">${words}</span><button type="button" class="ab-at" data-at="${from}" aria-label="${label}">${clock(from)}</button>`);
+  });
+  return html;
+}
+{
+  const whole = (lang) => [...LETTER.open, ...LETTER.hopes.map((h) => h[2]), LETTER.honest, ...LETTER.close].map((x) => x[lang]);
+  for (const lang of [0, 1]) for (const pair of SAID) if (whole(lang).filter((x) => x.split(pair[lang]).length === 2).length !== 1) throw new Error(`The film's line is not in the letter once: ${pair[lang]}`);
+}
 const PLAY = `<svg viewBox="0 0 22 24" aria-hidden="true"><path d="M3 2v20l17-10z"/></svg>`;
 
+const PAUSE = `<svg viewBox="0 0 22 24" aria-hidden="true"><path d="M4 3h5v18H4zM13 3h5v18h-5z"/></svg>`;
+const FULL = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>`;
+
 function visionSection() {
-  const p = ([en, zh], cls = "") => `<p${cls ? ` class="${cls}"` : ""}>${bi(esc(en), esc(zh))}</p>`;
+  const p = ([en, zh], cls = "") => `<p${cls ? ` class="${cls}"` : ""}>${bi(said(en, 0), said(zh, 1))}</p>`;
   return `<section class="ab-vision" id="letter" aria-labelledby="about-letter-title">
-    <div class="wrap">
-      <div class="ab-vision-head">
-        <p class="kicker fount-k">${bi("A letter to learners", "致每一个正在学习的人")}</p>
-        <h2 class="ab-neq" id="about-letter-title">${bi("Keep <i>asking.</i>", "请继续<i>提问。</i>")}</h2>
-      </div>
-      <figure class="ab-reel" data-film data-cues="${esc(JSON.stringify(FILM_CUES))}">
+    <figure class="ab-reel" data-film data-cues="${esc(JSON.stringify(FILM_CUES))}">
+      <div class="ab-stage">
         <div class="ab-screen">
-          <video preload="none" playsinline poster="../assets/about/vision-poster.webp" data-poster-m="../assets/about/vision-poster-m.webp" width="1920" height="1080" aria-describedby="about-film-desc" ${attr2("aria-label", "Film: Keep asking", "短片：请继续提问")}>
+          <video controls preload="none" playsinline poster="../assets/about/vision-poster.webp" data-poster-m="../assets/about/vision-poster-m.webp" width="1920" height="1080" aria-describedby="about-film-desc" ${attr2("aria-label", "Film: Keep asking", "短片：请继续提问")}>
             <source src="../assets/about/vision.webm" type='video/webm; codecs="av01.0.08M.10"'>
             <source src="../assets/about/vision.mp4" type="video/mp4">
             <track kind="subtitles" srclang="en" label="English" src="../assets/about/vision.en.vtt">
             <track kind="subtitles" srclang="zh-CN" label="中文" src="../assets/about/vision.zh.vtt">
           </video>
           <p class="ab-sub" aria-hidden="true"></p>
-          <button type="button" class="ab-play" data-play ${attr2("aria-label", "Play the film (42 seconds, no sound)", "播放短片（42 秒，无声）")}><span>${PLAY}</span></button>
+          <button type="button" class="ab-tap" data-toggle tabindex="-1" aria-hidden="true"></button>
+          <button type="button" class="ab-shut" data-shut hidden ${attr2("aria-label", "Stop the film", "停止播放")}>${CROSS}</button>
         </div>
-        <figcaption class="kicker"><span><b>${bi("Film", "短片")}</b> · ${bi(`42 seconds, silent. Every line is from the letter below.`, `42 秒，无声。片中每一句都出自下面这封信。`)}</span><span class="visually-hidden" id="about-film-desc">${bi(esc(FILM_ALT[0]), esc(FILM_ALT[1]))}</span></figcaption>
-      </figure>
-      <div class="ab-letter" id="about-letter-body">
+      </div>
+      <div class="ab-over">
+        <p class="kicker">${bi("A letter to learners", "致每一个正在学习的人")}</p>
+        <h2 class="ab-ask" id="about-letter-title">${bi("Keep asking.", "请继续提问。")}</h2>
+        <button type="button" class="ab-play" data-play><span>${PLAY}</span><b>${bi("Play the film", "播放短片")}</b><small>${bi("42 seconds, silent", "42 秒，无声")}</small></button>
+      </div>
+      <div class="ab-ctl" hidden>
+        <button type="button" data-toggle ${attr2("aria-label", "Pause", "暂停")} data-pause-en="Pause" data-pause-zh="暂停" data-go-en="Play" data-go-zh="播放">${PLAY}${PAUSE}</button>
+        <input type="range" min="0" max="42" step="0.1" value="0" data-seek ${attr2("aria-label", "Place in the film", "播放位置")}>
+        <span data-clock aria-hidden="true">0:00</span>
+        <button type="button" data-full ${attr2("aria-label", "Full screen", "全屏")}>${FULL}</button>
+      </div>
+      <figcaption class="wrap">${bi("Every line of the film is from the letter below.", "片中每一句都出自下面这封信。")}<span class="visually-hidden" id="about-film-desc">${bi(esc(FILM_ALT[0]), esc(FILM_ALT[1]))}</span></figcaption>
+    </figure>
+    <div class="wrap">
+      <article class="ab-letter" id="about-letter-body" aria-labelledby="about-letter-title">
         ${p(LETTER.salutation, "ab-letter-salute")}
         ${LETTER.open.map((x) => p(x)).join("\n        ")}
         <ol class="ab-hopes">
-          ${LETTER.hopes.map(([n, h, t]) => `<li><span class="n">${bi(n[0], n[1])}</span><h3>${bi(esc(h[0]), esc(h[1]))}</h3>${p(t)}</li>`).join("\n          ")}
+          ${LETTER.hopes.map(([n, h, t]) => `<li><span class="n">${bi(n[0], n[1])}</span><h3>${bi(esc(h[0]), esc(h[1]))}</h3> ${p(t)}</li>`).join("\n          ")}
         </ol>
         ${p(LETTER.honest, "ab-letter-honest")}
         ${LETTER.close.map((x) => p(x)).join("\n        ")}
-        ${p(LETTER.sign, "ab-letter-sign")}
+        <p class="ab-letter-sign"><img src="../assets/logo/teachometry-signature.svg" width="1070" height="298" loading="lazy" alt="${esc(LETTER.sign[0])}"></p>
         <p class="ab-letter-ps">${bi(esc(LETTER.ps[0]).replace("ask us", `<a href="../contact/index.html">ask us</a>`), esc(LETTER.ps[1]).replace("欢迎来问我们", `<a href="../contact/index.html">欢迎来问我们</a>`))}</p>
-      </div>
+      </article>
     </div>
   </section>`;
 }
@@ -179,7 +221,6 @@ function aboutPage() {
 
   <section class="wrap ab-row ab-why" aria-labelledby="about-why-title">
     <div class="ab-why-head">
-      <p class="kicker">${biE("Why Teachometry exists")}</p>
       <h2 class="ab-neq" id="about-why-title">${bi("Answers <i>≠</i> Teaching.", `${esc(neqA)} <i>≠</i> ${esc(neqB)}`)}</h2>
     </div>
     <div class="ab-why-arg">
@@ -188,97 +229,61 @@ function aboutPage() {
     </div>
     <div>
       ${biPE("p", "ab-dims-intro", "The public benchmark keeps these questions separate, so each result remains tied to a case, a dimension, and its observable evidence.")}
-      <ol class="ab-dims" ${attr2("aria-label", "Canonical benchmark score dimensions", "标准基准评分维度")}>
-        ${dims.map(([label, desc], i) => `<li><span class="n">0${i + 1}</span><span><strong>${biE(label, Zor(label, DIM_ZH[label]))}</strong><small>${biE(desc)}</small></span><img class="gem" src="../assets/gems/gem-${i}.webp" alt="" width="96" height="96" loading="lazy"></li>`).join("\n        ")}
-      </ol>
+      <ul class="ab-dims" ${attr2("aria-label", "Canonical benchmark score dimensions", "标准基准评分维度")}>
+        ${dims.map(([label, desc], i) => `<li><span><strong>${biE(label, Zor(label, DIM_ZH[label]))}</strong><small>${biE(desc)}</small></span><img class="gem" src="../assets/gems/gem-${i}.webp" alt="" width="96" height="96" loading="lazy"></li>`).join("\n        ")}
+      </ul>
     </div>
   </section>
 
-  <section class="wrap ab-row" aria-labelledby="about-boundary-title">
-    <div>
-      <p class="kicker">${biE("Our position")}</p>
-      <p class="ab-side-note">${bi("Same cases.<br><em>Clear criteria.</em>", `${esc(Z("Same cases."))}<br><em>${esc(Zor("Clear criteria.", "清晰标准。"))}</em>`)}</p>
-    </div>
-    <div>
-      <h2 class="jx-h2" id="about-boundary-title">${bi("We measure tutors.<br>We don’t build the tutor.", `${esc(Z("We measure tutors."))}<br>${esc(Z("We don’t build the tutor."))}`)}</h2>
+  <section class="wrap ab-not" aria-labelledby="about-boundary-title">
+    <h2 id="about-boundary-title" class="zh-keep">${bi("We measure tutors.<br>We don’t build the tutor.", `${esc(Z("We measure tutors."))}<br>${esc(Z("We don’t build the tutor."))}`)}</h2>
+    <p class="ab-struck"><span class="visually-hidden">${bi("Outside our scope: ", "不在我们的范围内：")}</span><s>${bi("A chat application, a prompt playground, model fine-tuning, an admin dashboard, a review workspace.", "聊天应用、提示词试验场、模型微调、管理后台、评审后台。")}</s></p>
+    <div class="ab-not-say">
       ${biP("p", "jx-p", "TutorBench tests a tutor from the outside: it sends a case and reads the reply, whoever made the tutor. What is particular to one provider stays at the edge (in the code, a <code>TutorUnderTest</code>). The cases, contracts, evaluators and reports are the same for everyone.", "TutorBench 从外面测试一位 Tutor：把案例发过去，再读它的回复，不管它是谁做的。跟某一家服务商有关的部分只留在接口处（代码里叫 <code>TutorUnderTest</code>），案例、契约、评估器和报告对所有人都一样。")}
-      <figure class="ab-flow">
-        <div class="ab-flow-row">
-          ${boundaryList(["Chat application", "Prompt playground"])}
-          <div class="ab-core">
-            <div class="ab-node"><strong>${bi("The tutor being tested", "被测的 Tutor")}</strong><small>${bi("reached through one adapter", "通过同一个接口接入")}</small></div>
-            ${ARROW}
-            <div class="ab-node"><strong>Teachometry ${biE("evaluation")}</strong><small>${biE("cases · rubrics · reports")}</small></div>
-          </div>
-          ${boundaryList(["Model fine-tuning", "Admin dashboard", "Review Workspace module"])}
-        </div>
-        <figcaption>${biE("Same cases. Clear criteria. Reproducible evaluation.")}</figcaption>
-      </figure>
       <p class="cx-actions"><a class="text-link" href="${GITHUB}" rel="noreferrer">${biE("Inspect the repository")} ${OUT_ARROW}</a></p>
     </div>
   </section>
 
-  <section class="wrap ab-row" aria-labelledby="about-principles-title">
-    <div>
-      <p class="kicker" id="about-principles-title">${biE("What we believe")}</p>
-      <p class="ab-side-note">${bi("Open science<br><em>for better learning.</em>", "开放科学，<br><em>为了更好的学习。</em>")}</p>
-      <p class="cx-actions"><a class="text-link" href="../charter/index.html">${bi("Read the Teachometry Charter", "阅读 Teachometry 宪章")} ${ARROW}</a></p>
-    </div>
+  <section class="wrap ab-hold" aria-labelledby="about-principles-title">
+    <h2 class="kicker" id="about-principles-title">${biE("What we believe")}</h2>
     <div class="ab-principles">
-      ${PRINCIPLES.map(([h, p], i) => `<article><span class="n">0${i + 1}</span><h3>${run(h)}</h3>${biPE("p", "", p)}</article>`).join("\n      ")}
+      ${PRINCIPLES.map(([h, p]) => `<article><h3>${run(h)}</h3>${biPE("p", "", p)}</article>`).join("\n      ")}
     </div>
+    <p class="cx-actions"><a class="text-link" href="../charter/index.html">${bi("Read the Teachometry Charter", "阅读 Teachometry 宪章")} ${ARROW}</a></p>
   </section>
 
   ${visionSection()}
 
-  <section class="wrap ab-row" aria-labelledby="about-status-title">
-    <div>
-      <p class="kicker">${biE("Where we are now")}</p>
+  <div class="wrap ab-pair">
+    <section aria-labelledby="about-status-title">
       <h2 class="ab-status-h" id="about-status-title">${biE(benchmark.statusLabel)}</h2>
       ${biPE("p", "jx-p", "Teachometry is in active development. The public site packages approved development metadata and public cases; it does not publish private runs or claim completed calibration.")}
+      <dl class="ab-ledger">
+        ${LEDGER.map(([k, [en, zh], pending]) => `<div${pending ? ' class="pending"' : ""}><dt>${biE(k)}</dt><dd>${biE(en, zh)}</dd></div>`).join("\n        ")}
+      </dl>
       <p class="cx-actions"><a class="text-link" href="${repo("docs/release.md")}" rel="noreferrer">${biE("View current release notes")} ${OUT_ARROW}</a></p>
-    </div>
-    <dl class="ab-ledger">
-      ${LEDGER.map(([k, [en, zh], pending]) => `<div${pending ? ' class="pending"' : ""}><dt>${biE(k)}</dt><dd>${biE(en, zh)}</dd></div>`).join("\n      ")}
-    </dl>
-  </section>
-
-  <section class="wrap ab-row" aria-labelledby="about-open-title">
-    <div>
-      <p class="kicker">${biE("Open by design")}</p>
-    </div>
-    <div>
-      <h2 class="jx-h2" id="about-open-title">${run(["A shared resource", "for the AI tutoring community."])}</h2>
+    </section>
+    <section aria-labelledby="about-open-title">
+      <h2 class="ab-status-h" id="about-open-title">${biE("Open by design")}</h2>
       ${biPE("p", "jx-p", "Teachometry is developed in the open, with separate boundaries for software, authored benchmark content, and the TutorBench name and brand assets.")}
       <div class="ab-res">
         ${RESOURCES.map(([t, d, h]) => `<a href="${h}" rel="noreferrer"><strong>${biE(t, N(t))}</strong><small>${biE(d, N(d))}</small>${OUT_ARROW}</a>`).join("\n        ")}
       </div>
-    </div>
-  </section>
+    </section>
+  </div>
 
-  <section class="wrap ab-row" id="questions" aria-labelledby="about-faq-title">
-    <div>
-      <p class="kicker" id="about-faq-title">${bi("Questions, answered", "常见问题")}</p>
-      <p class="ab-side-note">${bi("Plain answers<br><em>to fair questions.</em>", "直接回答<br><em>常被问到的问题。</em>")}</p>
-    </div>
+  <section class="wrap ab-asked" id="questions" aria-labelledby="about-faq-title">
+    <h2 class="kicker" id="about-faq-title">${bi("Questions, answered", "常见问题")}</h2>
     <div class="ab-faq">
       ${faqPairs.map(([en, zh]) => `<article><h3>${bi(esc(en.question), unbroken(zh.question))}</h3>${biP("p", "", unbroken(en.answer), unbroken(zh.answer))}</article>`).join("\n      ")}
     </div>
-  </section>
-
-  <section class="jx-close" aria-labelledby="about-close-title">
-    <div class="wrap">
-      <p class="kicker fount-k">${bi("Write to us", "写信给我们")}</p>
-      <h2 id="about-close-title" class="jx-h2">${run(["Questions, collaboration,", "or project feedback."])}</h2>
-      <p class="cx-actions"><a class="cta cta-ink" href="../contact/index.html">${biE("Contact")} ${ARROW}</a><a class="cta cta-line" href="../community/index.html">${bi("Community", "社区")}</a></p>
+    <div class="ab-yours">
+      <h2 class="zh-keep">${bi("And your question?", "那么，你的问题呢？")}</h2>
+      <p><a class="cta cta-ink" href="../contact/index.html">${bi("Write to us", "写信给我们")} ${ARROW}</a><a class="text-link" href="../community/index.html">${bi("Community", "社区")} ${ARROW}</a></p>
     </div>
   </section>
 </main>`;
   return frame({ prefix: "../", title: "About Teachometry: measuring how AI teaches", titleZh: Z("About Teachometry: measuring how AI teaches"), description: "Teachometry measures observable AI tutoring behavior, not merely whether a model produces a correct answer.", body, current: "about", css: ["journal.css", "about.css"], scripts: ["about.js"] });
-}
-
-function boundaryList(items) {
-  return `<div class="ab-out"><p>${biE("Outside our scope")}</p><ul>${items.map((it) => `<li>${CROSS}<span>${biE(it)}</span></li>`).join("")}</ul></div>`;
 }
 
 /* ------------------------------------------------------------------ Community */
@@ -292,7 +297,6 @@ function communityPage() {
   const steps = [["communityStepApplication", "communityStepApplicationNote"], ["communityStepManualReview", "communityStepManualReviewNote"], ["communityStepInvitation", "communityStepInvitationNote"], ["communityStepConsent", "communityStepConsentNote"], ["communityStepQualification", "communityStepQualificationNote"], ["communityStepBlindReview", "communityStepBlindReviewNote"]];
   const tasks = [["communityEcosystemRead", "communityTaskRead"], ["communityEcosystemJudge", "communityTaskJudge"], ["communityEcosystemSubmit", "communityTaskSubmit"], ["communityEcosystemQualify", "communityTaskQualify"]];
   const available = [["../data/cases/index.html", "communityAvailableCases", "communityAvailableCasesCopy"], ["../methodology/index.html", "communityAvailableMethodology", "communityAvailableMethodologyCopy"], ["../data/index.html", "communityAvailableBenchmark", "communityAvailableBenchmarkCopy"], [GITHUB, "communityAvailableRepository", "communityAvailableRepositoryCopy"]];
-  const closed = [["communityStatusInfo", "communityStatusInfoValue", "communityStatusInfoValue", "open"], ["communityStatusIntake", "communityNotOpenApplicationsCopy", "communityStatusIntakeValue", "pending"], ["communityStatusCampaign", "communityNotOpenCampaignCopy", "communityStatusCampaignValue", "planned"], ["communityStatusCalibration", "communityNotOpenCalibrationCopy", "communityStatusCalibrationValue", "planned"]];
   const neq = [["communityEvidenceFirst", "communityEvidenceFirstCopy"], ["communityEvidenceAgreement", "communityEvidenceAgreementCopy"], ["communityEvidenceQualification", "communityEvidenceQualificationCopy"], ["communityEvidenceGold", "communityEvidenceGoldCopy"]];
   const principles = [["communityPrincipleEvidence", "communityPrincipleEvidenceCopy"], ["communityPrincipleMethods", "communityPrincipleMethodsCopy"], ["communityPrincipleContext", "communityPrincipleContextCopy"], ["communityPrinciplePerspectives", "communityPrinciplePerspectivesCopy"]];
   const neqTitle = (key) => {
@@ -300,143 +304,80 @@ function communityPage() {
     const mark = (s) => esc(s).replace(" ≠ ", " <i>≠</i> ");
     return bi(mark(en), mark(zh));
   };
-  const contract = ["communityApplicationContact", "communityApplicationLocale", "communityApplicationMotivation", "communityApplicationExperience", "communityApplicationAvailability"];
+  const [ghEn, ghZh] = ["en", "zh-CN"].map((l) => esc(siteText(l, "communityWatchGitHub").replace(" ↗", "")));
   const body = `<main id="main" class="cm">
-  <header class="essay-head cm-head">
-    <div class="wrap essay-grid">
-      <div>
-        <p class="essay-meta kicker"><span class="issue">${T("community")}</span><span class="rule" aria-hidden="true"></span><span>${T("communityEcosystemCenter")}</span></p>
-        <h1 class="essay-title" id="community-title">${T("communityHeroTitle")} <em>${T("communityHeroTitleAccent")}</em></h1>
-        ${TP("p", "ab-lede", "communityHeroDescription")}
-        <p class="cx-actions"><a class="cta cta-ink" href="#community-process">${T("communityHeroPrimary")} ${ARROW}</a><a class="cta cta-line" href="../methodology/index.html">${T("communityHeroSecondary")}</a></p>
-        <p class="cm-status" role="status"><strong>${T("communityParticipationClosed")}</strong><span>${T("communityHeroStatusDetail")}</span></p>
-      </div>
-      <figure class="cover-plate">
-        <img src="../assets/community/glasses.webp" alt="${esc(COMMUNITY_COVER[0])}" width="900" height="1100" data-alt-en="${esc(COMMUNITY_COVER[0])}" data-alt-zh="${esc(COMMUNITY_COVER[1])}">
-        <figcaption class="kicker"><b>${bi("Cover", "封面")}</b> · ${bi(`${esc(siteText("en", "communityEcosystemNoteOne"))} ${esc(siteText("en", "communityEcosystemNoteTwo"))}`, `${esc(siteText("zh-CN", "communityEcosystemNoteOne"))}${esc(siteText("zh-CN", "communityEcosystemNoteTwo"))}`)}</figcaption>
-      </figure>
+  <header class="cm-open">
+    <figure class="cm-pic"><img src="../assets/community/three-readers.webp" srcset="../assets/community/three-readers-1200.webp 1200w, ../assets/community/three-readers.webp 2400w" sizes="(max-width: 860px) 150vw, 100vw" alt="${esc(COMMUNITY_COVER[0])}" width="2400" height="1350" fetchpriority="high" data-alt-en="${esc(COMMUNITY_COVER[0])}" data-alt-zh="${esc(COMMUNITY_COVER[1])}"></figure>
+    <div class="wrap">
+      <h1 class="cm-title zh-keep" id="community-title">${bi(`${esc(siteText("en", "communityHeroTitle"))} ${esc(siteText("en", "communityHeroTitleAccent"))}`, `${esc(siteText("zh-CN", "communityHeroTitle"))}<wbr>${esc(siteText("zh-CN", "communityHeroTitleAccent"))}`)}</h1>
+      ${TP("p", "cm-dek", "communityHeroDescription")}
+      <p class="cx-actions"><a class="cta cta-ink" href="#community-process">${T("communityHeroPrimary")} ${ARROW}</a><a class="text-link" href="../methodology/index.html">${T("communityHeroSecondary")}</a></p>
+      <p class="cm-status" role="status"><strong>${T("communityParticipationClosed")}</strong><span>${T("communityHeroStatusDetail")}</span></p>
     </div>
   </header>
 
-  <section class="wrap ab-row" aria-labelledby="community-why-title">
-    <div>
-      <p class="kicker">${T("communityWhyEyebrow")}</p>
-      <p class="ab-side-note">${bi(`${esc(siteText("en", "communityEcosystemNoteOne"))}<br><em>${esc(siteText("en", "communityEcosystemNoteTwo"))}</em>`, `${esc(siteText("zh-CN", "communityEcosystemNoteOne"))}<br><em>${esc(siteText("zh-CN", "communityEcosystemNoteTwo"))}</em>`)}</p>
-    </div>
-    <div>
-      <h2 class="jx-h2" id="community-why-title">${T("communityWhyTitle")}</h2>
-      ${TP("p", "jx-p", "communityWhyCopy")}
-      <ul class="cm-obs">
-        ${["communityWhyDifficulty", "communityWhyNextStep", "communityWhyContext", "communityWhyTutor"].map((k) => `<li>${T(k)}</li>`).join("\n        ")}
-      </ul>
-      ${TP("p", "cm-note", "communityWhyEvidence")}
+  <section class="wrap cm-now" aria-labelledby="community-status-title">
+    <h2 class="cm-h" id="community-status-title">${T("communityStatusTitle")}</h2>
+    <ul class="cm-go" aria-label="${esc(siteText("en", "communityAvailableTitle"))}">
+      ${available.map(([h, l, c]) => `<li><a href="${h}"${h.startsWith("http") ? ' rel="noreferrer"' : ""}><strong>${T(l)}</strong><span>${T(c)}</span>${h.startsWith("http") ? OUT_ARROW : ARROW}</a></li>`).join("\n      ")}
+    </ul>
+    <p class="cm-shut">${T("communityStatusCopy")} ${bi("No dates are promised.", "不承诺具体日期。")}</p>
+  </section>
+
+  <section class="wrap cm-why" aria-labelledby="community-why-title">
+    <h2 class="cm-say" id="community-why-title">${T("communityWhyTitle")}</h2>
+    <div class="cm-two">
+      ${TP("p", "", "communityWhyCopy")}
+      ${TP("p", "", "communityWhyEvidence")}
     </div>
   </section>
 
-  <section class="wrap ab-row" aria-labelledby="community-tasks-title">
-    <div>
-      <p class="kicker">${T("communityWhatEyebrow")}</p>
-    </div>
-    <div>
-      <h2 class="jx-h2" id="community-tasks-title">${T("communityWhatTitle")}</h2>
-      ${TP("p", "jx-p", "communityWhatCopy")}
-      <div class="cm-tasks">
-        ${tasks.map(([t, c], i) => `<article><span class="n">0${i + 1}</span><h3>${T(t)}</h3>${TP("p", "", c)}</article>`).join("\n        ")}
-      </div>
-      ${biP("p", "jx-out", 'You can do a short version of it now: read one reply, judge it, see the evidence. Nothing is saved. <a href="../micro-review/index.html">Open Micro-Review</a>', '现在就能试一个缩小版：读一段回复，作出判断，再看证据。什么都不保存。<a href="../micro-review/index.html">打开微评审</a>')}
-    </div>
-  </section>
-
-  <section class="wrap ab-row" id="community-process" aria-labelledby="community-process-title">
-    <div>
-      <p class="kicker">${T("communityHowEyebrow")}</p>
-    </div>
-    <div>
-      <h2 class="jx-h2" id="community-process-title">${T("communityHowTitle")}</h2>
-      ${TP("p", "jx-p", "communityHowCopy")}
-      <ol class="cm-steps">
-        ${steps.map(([t, n], i) => `<li><span class="n">${i + 1}</span><h3>${T(t)}</h3>${TP("p", "", n)}</li>`).join("\n        ")}
-      </ol>
-    </div>
-  </section>
-
-  <section class="wrap ab-row" aria-labelledby="community-application-title">
-    <div>
-      <p class="kicker">${T("communityApplicationEyebrow")}</p>
-    </div>
-    <div class="cm-app">
+  <section class="wrap cm-how" id="community-process" aria-labelledby="community-process-title">
+    <header>
+      <h2 class="cm-h" id="community-process-title">${T("communityHowTitle")}</h2>
+      ${TP("p", "", "communityHowCopy")}
+    </header>
+    <ol class="cm-steps">
+      ${steps.map(([t, n], i) => `<li><span class="n">${i + 1}</span><h3>${T(t)}</h3>${TP("p", "", n)}</li>`).join("\n      ")}
+    </ol>
+    <div class="cm-work">
       <div>
-        <h2 class="jx-h2" id="community-application-title">${T("communityApplicationTitle")}</h2>
-        ${TP("p", "jx-p", "communityApplicationCopy")}
+        <h3>${T("communityWhatTitle")}</h3>
+        ${TP("p", "", "communityWhatCopy")}
+        <dl>
+          ${tasks.map(([t, c]) => `<div><dt>${T(t)}</dt><dd>${T(c)}</dd></div>`).join("\n          ")}
+        </dl>
       </div>
-      <div class="cm-contract">
-        <div class="cm-contract-top"><span class="kicker">${T("communityApplicationContractLabel")}</span><code>community-review-application</code></div>
-        <ul>${contract.map((k) => `<li>${T(k)}</li>`).join("")}</ul>
+      <div>
+        <h3 id="community-application-title">${T("communityApplicationTitle")}</h3>
+        ${TP("p", "", "communityApplicationCopy")}
         ${TP("p", "cm-closed", "communityApplicationClosedNotice")}
       </div>
     </div>
   </section>
 
-  <section class="wrap ab-row" aria-labelledby="community-status-title">
-    <div>
-      <p class="kicker">${T("communityStatusEyebrow")}</p>
-    </div>
-    <div>
-      <h2 class="jx-h2" id="community-status-title">${T("communityStatusTitle")}</h2>
-      ${TP("p", "jx-p", "communityStatusCopy")}
-      <div class="cm-ledgers">
-        <section class="cm-ledger" aria-labelledby="community-available-title">
-          <p class="kicker">${T("communityAvailableEyebrow")}</p>
-          <h3 id="community-available-title">${T("communityAvailableTitle")}</h3>
-          ${TP("p", "", "communityAvailableCopy")}
-          <div class="cm-ledger-rows">
-            ${available.map(([h, l, c]) => `<a class="cm-ledger-row" href="${h}"${h.startsWith("http") ? ' rel="noreferrer"' : ""}><strong>${T(l)}</strong><small>${T(c)}</small><span class="st st-open">${T("communityAvailableStatus")}</span></a>`).join("\n            ")}
-          </div>
-        </section>
-        <section class="cm-ledger" aria-labelledby="community-not-open-title">
-          <p class="kicker">${T("communityNotOpenEyebrow")}</p>
-          <h3 id="community-not-open-title">${T("communityNotOpenTitle")}</h3>
-          ${TP("p", "", "communityNotOpenCopy")}
-          <div class="cm-ledger-rows">
-            ${closed.map(([l, d, s, tone]) => `<div class="cm-ledger-row"><strong>${T(l)}</strong><small>${T(d)}</small><span class="st st-${tone}">${T(s)}</span></div>`).join("\n            ")}
-          </div>
-        </section>
-      </div>
+  <section class="wrap cm-limits" aria-labelledby="community-evidence-title">
+    <h2 class="cm-h" id="community-evidence-title">${T("communityEvidenceTitle")}</h2>
+    ${TP("p", "cm-lead", "communityEvidenceCopy")}
+    <div class="cm-neq">
+      ${neq.map(([t, c]) => `<article><h3>${neqTitle(t)}</h3>${TP("p", "", c)}</article>`).join("\n      ")}
     </div>
   </section>
 
-  <section class="wrap ab-row" aria-labelledby="community-evidence-title">
-    <div>
-      <p class="kicker">${T("communityEvidenceEyebrow")}</p>
-    </div>
-    <div>
-      <h2 class="jx-h2" id="community-evidence-title">${T("communityEvidenceTitle")}</h2>
-      ${TP("p", "jx-p", "communityEvidenceCopy")}
-      <div class="cm-neq">
-        ${neq.map(([t, c]) => `<article><h3>${neqTitle(t)}</h3>${TP("p", "", c)}</article>`).join("\n        ")}
-      </div>
+  <section class="wrap ab-hold cm-hold" aria-labelledby="community-principles-title">
+    <h2 class="kicker" id="community-principles-title">${T("communityPrinciplesTitle")}</h2>
+    <div class="ab-principles">
+      ${principles.map(([t, c]) => `<article><h3>${T(t)}</h3>${TP("p", "", c)}</article>`).join("\n      ")}
     </div>
   </section>
 
-  <section class="wrap ab-row" aria-labelledby="community-principles-title">
-    <div>
-      <p class="kicker">${T("communityPrinciplesEyebrow")}</p>
-    </div>
-    <div>
-      <h2 class="jx-h2" id="community-principles-title">${T("communityPrinciplesTitle")}</h2>
-      ${TP("p", "jx-p", "communityPrinciplesCopy")}
-      <div class="ab-principles">
-        ${principles.map(([t, c], i) => `<article><span class="n">0${i + 1}</span><h3>${T(t)}</h3>${TP("p", "", c)}</article>`).join("\n        ")}
-      </div>
-    </div>
-  </section>
-
-  <section class="jx-close" aria-labelledby="community-closing-title">
+  <section class="cm-end" aria-labelledby="community-closing-title">
     <div class="wrap">
-      <p class="kicker fount-k">${T("communityWatchEyebrow")}</p>
-      <h2 id="community-closing-title" class="jx-h2">${T("communityWatchTitle")}</h2>
-      ${TP("p", "jx-p", "communityWatchCopy")}
-      <p class="cx-actions"><a class="cta cta-ink" href="${GITHUB}" rel="noreferrer">${bi(esc(siteText("en", "communityWatchGitHub").replace(" ↗", "")), esc(siteText("zh-CN", "communityWatchGitHub").replace(" ↗", "")))} ${OUT_ARROW}</a><a class="cta cta-line" href="../data/index.html">${T("communityWatchHomepage")}</a><a class="text-link" href="../methodology/index.html">${T("communityWatchMethodology")} ${ARROW}</a></p>
+      <h2 id="community-closing-title" class="zh-keep">${bi(esc(siteText("en", "communityWatchTitle")), esc(siteText("zh-CN", "communityWatchTitle")).replace("，", "，<wbr>"))}</h2>
+      <div>
+        ${TP("p", "", "communityWatchCopy")}
+        <p class="cx-actions"><a class="cta cta-ink" href="${GITHUB}" rel="noreferrer">${bi(ghEn, ghZh)} ${OUT_ARROW}</a><a class="text-link" href="../micro-review/index.html">${bi("Try a short review now", "现在就试评一条")} ${ARROW}</a></p>
+      </div>
     </div>
   </section>
 </main>`;
@@ -496,8 +437,11 @@ const WP = (tag, cls, en) => biPE(tag, cls, en);
 const mailButton = (cls, label) => [["en", W.hero.mailSubject, label], ["zh", Z(W.hero.mailSubject), Z(label)]]
   .map(([lang, subject, text]) => `<a class="${cls} ${lang}"${lang === "zh" ? ' lang="zh-CN"' : ""} href="${esc(workWithUsMailto(subject))}">${esc(text)} ${ARROW}</a>`).join("");
 
+/* the four things a useful first email covers (WORK_WITH_US.discuss.checklist), as the beginnings of its
+   four sentences; about.js puts the answers into the email the button opens */
+const BLANKS = [["We are building", "我们在做"], ["We want to find out", "我们想知道"], ["Our time and budget:", "时间和预算："], ["Please keep in mind", "需要注意的是"]];
+
 function workPage() {
-  const two = (n) => String(n).padStart(2, "0");
   const body = `<main id="main" class="wk">
   <header class="wk-head">
     <div class="wk-stage">
@@ -505,7 +449,7 @@ function workPage() {
         <img src="../assets/work/measure.webp" alt="${esc(W.cover.alt)}" width="900" height="1100" fetchpriority="high" data-alt-en="${esc(W.cover.alt)}" data-alt-zh="${esc(Z(W.cover.alt))}">
       </figure>
       <div class="wrap">
-        <h1 class="wk-title" id="work-title">${bi(`${esc(W.hero.titleLead).replace(" your ", ' <span class="nw">your ').replace(/$/u, "</span>")} <em>${esc(W.hero.titleAccent)}</em>`, `${esc(Z(W.hero.titleLead))}${/[A-Za-z]$/.test(Z(W.hero.titleLead)) ? " " : ""}<em>${esc(Z(W.hero.titleAccent))}</em>`)}</h1>
+        <h1 class="wk-title" id="work-title">${bi(`${esc(W.hero.titleLead).replace(" your ", ' <span class="nw">your ').replace(/$/u, "</span>")} <span class="nw">${esc(W.hero.titleAccent)}</span>`, `${esc(Z(W.hero.titleLead))}${/[A-Za-z]$/.test(Z(W.hero.titleLead)) ? " " : ""}<em>${esc(Z(W.hero.titleAccent))}</em>`)}</h1>
         <p class="wk-fee"><a href="#independence">${WE(W.independence.titleLead)}${bi(" ", "")}${WE(W.independence.titleAccent)}</a></p>
         <p class="cx-actions">${mailButton("cta cta-ink", W.hero.primary)}</p>
         <p class="wk-cap">${WE(W.cover.caption)}</p>
@@ -517,51 +461,37 @@ function workPage() {
     </div>
   </header>
 
-  <section class="wrap ab-row" id="what" aria-labelledby="work-what-title">
-    <div>
-      <p class="kicker">${WE(W.what.kicker)}</p>
+  <section class="wrap wk-what" id="what" aria-labelledby="work-what-title">
+    <header class="wk-lead">
+      <h2 id="work-what-title">${WE(W.what.title)}</h2>
+      ${WP("p", "", W.what.intro)}
+    </header>
+    <article class="wk-core" aria-labelledby="work-core-title">
+      <header><h3 id="work-core-title">${WE(W.what.core.title)}</h3>${WP("p", "", W.what.core.audience)}</header>
+      <ul class="wk-core-list">
+        ${W.what.core.items.map(([t, p]) => `<li><h4>${WE(t)}</h4>${WP("p", "", p)}</li>`).join("\n        ")}
+      </ul>
+    </article>
+    <div class="wk-tiers">
+      <article aria-labelledby="work-advisory-title"><h3 id="work-advisory-title">${WE(W.what.advisory.title)}</h3>${WP("p", "", W.what.advisory.text)}</article>
+      <article aria-labelledby="work-engineering-title"><h3 id="work-engineering-title">${WE(W.what.engineering.title)}</h3>${WP("p", "", W.what.engineering.text)}</article>
     </div>
-    <div>
-      <h2 class="jx-h2" id="work-what-title">${WE(W.what.title)}</h2>
-      ${WP("p", "jx-p", W.what.intro)}
-      <article class="wk-core" aria-labelledby="work-core-title">
-        <header class="wk-tier-head">
-          <p class="kicker">${WE(W.what.core.label)}</p>
-          <h3 id="work-core-title">${WE(W.what.core.title)}</h3>
-          ${WP("p", "", W.what.core.audience)}
-        </header>
-        <ol class="wk-core-list">
-          ${W.what.core.items.map(([t, p], i) => `<li><span class="n">${two(i + 1)}</span><h4>${WE(t)}</h4>${WP("p", "", p)}</li>`).join("\n          ")}
-        </ol>
-      </article>
-      <article class="wk-tier" aria-labelledby="work-advisory-title">
-        <p class="kicker">${WE(W.what.advisory.label)}</p>
-        <h3 id="work-advisory-title">${WE(W.what.advisory.title)}</h3>
-        ${WP("p", "", W.what.advisory.text)}
-      </article>
-      <article class="wk-tier wk-aside" aria-labelledby="work-engineering-title">
-        <p class="kicker">${WE(W.what.engineering.label)}</p>
-        <h3 id="work-engineering-title">${WE(W.what.engineering.title)}</h3>
-        ${WP("p", "", W.what.engineering.text)}
-      </article>
-      ${WP("p", "ab-quote wk-open", W.what.open)}
-    </div>
+    ${WP("p", "wk-open", W.what.open)}
   </section>
 
-  <section class="wrap ab-row wk-how" id="how" aria-labelledby="work-how-title">
-    <div>
-      <p class="kicker">${WE(W.how.kicker)}</p>
+  <section class="wk-how" id="how" aria-labelledby="work-how-title">
+    <header class="wrap wk-lead">
+      <h2 id="work-how-title">${WE(W.how.title)}</h2>
+      ${WP("p", "", W.how.intro)}
+    </header>
+    <div class="wk-tape">
+      <ol class="wk-steps">
+        ${W.how.steps.map(([name, p]) => `<li><h3>${WE(name)}</h3>${WP("p", "", p)}</li>`).join("\n        ")}
+      </ol>
     </div>
-    <div>
-      <h2 class="jx-h2" id="work-how-title">${WE(W.how.title)}</h2>
-      ${WP("p", "jx-p", W.how.intro)}
-    </div>
-    <ol class="wk-steps">
-      ${W.how.steps.map(([name, p], i) => `<li><span class="n">${two(i + 1)}</span><h3><span class="en">${esc(name)}</span><span class="zh" lang="zh-CN">${esc(Z(name))}</span></h3>${WP("p", "", p)}</li>`).join("\n      ")}
-    </ol>
-    <div class="wk-terms">
+    <div class="wrap wk-terms">
       <div>
-        <p class="kicker">${WE(W.how.formsLabel)}</p>
+        <h3 class="kicker">${WE(W.how.formsLabel)}</h3>
         <dl class="ab-ledger wk-forms">
           ${W.how.forms.map(([k, v]) => `<div><dt>${WE(k)}</dt><dd>${WE(v)}</dd></div>`).join("\n          ")}
         </dl>
@@ -571,35 +501,25 @@ function workPage() {
     </div>
   </section>
 
-  <section class="wrap ab-row" id="independence" aria-labelledby="work-independence-title">
+  <section class="wrap wk-indep" id="independence" aria-labelledby="work-independence-title">
+    <h2 class="zh-keep" id="work-independence-title">${bi(`${esc(W.independence.titleLead)}<br>${esc(W.independence.titleAccent)}`, `${esc(Z(W.independence.titleLead))}<br>${esc(Z(W.independence.titleAccent))}`)}</h2>
     <div>
-      <p class="kicker">${WE(W.independence.kicker)}</p>
-    </div>
-    <div>
-      <h2 class="jx-h2" id="work-independence-title">${bi(`${esc(W.independence.titleLead)}<br><em>${esc(W.independence.titleAccent)}</em>`, `${esc(Z(W.independence.titleLead))}<br><em>${esc(Z(W.independence.titleAccent))}</em>`)}</h2>
-      ${WP("p", "jx-p", W.independence.intro)}
-      <ol class="wk-rules">
-        ${W.independence.items.map(([t, p], i) => `<li><span class="n">§ ${i + 1}</span><h3>${WE(t)}</h3>${WP("p", "", p)}</li>`).join("\n        ")}
-      </ol>
+      ${WP("p", "cm-lead", W.independence.intro)}
+      <ul class="wk-rules">
+        ${W.independence.items.map(([t, p]) => `<li><h3>${WE(t)}</h3>${WP("p", "", p)}</li>`).join("\n        ")}
+      </ul>
       <p class="cx-actions"><a class="text-link" href="../methodology/index.html">${WE(W.independence.link)} ${ARROW}</a></p>
     </div>
   </section>
 
-  <section class="jx-close wk-close" id="discuss" aria-labelledby="work-discuss-title">
-    <div class="wrap wk-close-grid">
-      <div>
-        <p class="kicker fount-k">${WE(W.discuss.kicker)}</p>
-        <h2 class="jx-h2" id="work-discuss-title">${WE(W.discuss.title)}</h2>
-        <div class="ct-addr wk-addr"><span class="v" id="work-email">${esc(SITE_CONTACT_EMAIL)}</span>${copyButton("work-email")}</div>
-        <p class="cx-actions">${mailButton("cta cta-ink", W.hero.primary)}<a class="text-link" href="../contact/index.html">${WE(W.discuss.other)} ${ARROW}</a></p>
-      </div>
-      <div class="wk-brief">
-        <p class="kicker">${WE(W.discuss.firstEmail)}</p>
-        <ul>
-          ${W.discuss.checklist.map((x) => `<li>${WE(x)}</li>`).join("\n          ")}
-        </ul>
-        ${WP("p", "wk-note", W.discuss.dataNote)}
-      </div>
+  <section class="wrap wk-write" id="discuss" aria-labelledby="work-discuss-title">
+    <h2 id="work-discuss-title">${WE(W.discuss.title)}</h2>
+    <div class="wk-blanks" data-letter data-to="${esc(SITE_CONTACT_EMAIL)}">
+      ${BLANKS.map(([en, zh], i) => `<p><label for="work-blank-${i}">${bi(esc(en), esc(zh))}</label><textarea id="work-blank-${i}" rows="1" maxlength="360" autocomplete="off" placeholder="${esc(W.discuss.checklist[i])}" data-ph-en="${esc(W.discuss.checklist[i])}" data-ph-zh="${esc(Z(W.discuss.checklist[i]))}"></textarea></p>`).join("\n      ")}
+    </div>
+    <div class="wk-send">
+      <p class="cx-actions">${mailButton("cta cta-ink", W.hero.primary).replace(/<a /gu, "<a data-letter-go ")}<button type="button" class="text-link" data-letter-copy data-done-en="Copied" data-done-zh="已复制">${bi("Copy the email", "复制这封信")}</button></p>
+      <p class="wk-note">${bi(`This page sends nothing: the button opens the email, already written, in your own mail app. Or write to <b>${esc(SITE_CONTACT_EMAIL)}</b>.`, `这一页不会发送任何内容：按钮会在你自己的邮箱里打开这封写好的信。也可以直接写到 <b>${esc(SITE_CONTACT_EMAIL)}</b>。`)} ${WE(W.discuss.dataNote)}</p>
     </div>
   </section>
 </main>`;

@@ -317,12 +317,13 @@ test("each page keeps its route's title, description, robots and canonical metad
   assert.match(zhHome, /<html lang="zh-CN" data-lang="zh" data-route-lang="zh" data-route-depth="0" data-display="didone" data-serif="cormorant">/u);
   assert.match(zhHome, /<link rel="canonical" href="https:\/\/example\.org\/tb\/zh-cn\/">/u);
   assert.match(await page("zh-cn/data/cases/index.html"), /<html lang="zh-CN" data-lang="zh" data-route-lang="zh" data-route-depth="2" data-display="didone" data-serif="cormorant">/u);
-  // the model profile template is noindex, with its own title and description
-  const profile = await page("models/profile/index.html");
-  assert.match(profile, /<meta name="robots" content="noindex,follow">/u);
-  assert.match(profile, /<title>Model profile contract — Teachometry<\/title>/u);
-  assert.doesNotMatch(profile.slice(0, profile.indexOf("</head>")), /\[modelId\]/u);
-  assert.match(await page("zh-cn/models/profile/index.html"), /<title>模型档案契约 — Teachometry<\/title>/u);
+  // there is no public model yet, so the profile's address leads to the models page
+  for (const [file, to] of [["models/profile/index.html", "models/"], ["zh-cn/models/profile/index.html", "zh-cn/models/"]] as const) {
+    const profile = await page(file);
+    assert.match(profile, /http-equiv="refresh" content="0; url=\.\.\/"/u, file);
+    assert.ok(profile.includes(`<link rel="canonical" href="https://example.org/tb/${to}">`), file);
+    assert.match(profile, /<meta name="robots" content="noindex/u, file);
+  }
 });
 
 test("template routes are not published, and the old preview path points home and names it", async () => {
@@ -338,7 +339,7 @@ test("every link and asset in every page resolves inside the published site", as
   let checked = 0;
   for (const file of files) {
     const html = (await page(file)).replace(/(<script\b[^>]*>)[\s\S]*?<\/script[^>]*>/giu, "$1</script>");
-    const urls = [...html.matchAll(/\s(?:href|src|poster|data-poster-m|data-code|data-loupe)="([^"]*)"/gu)].map((match) => match[1] ?? "");
+    const urls = [...html.matchAll(/\s(?:href|src|poster|data-poster-m|data-code|data-loupe|data-scrub|data-wax|data-knob|data-both)="([^"]*)"/gu)].map((match) => match[1] ?? "");
     for (const srcset of html.matchAll(/\ssrcset="([^"]*)"/gu)) {
       urls.push(...(srcset[1] ?? "").split(",").map((candidate) => candidate.trim().split(/\s+/u)[0] ?? ""));
     }
@@ -442,7 +443,7 @@ test("the Chinese italic layer is set in Zhuque Fangsong, which has every charac
   for (const char of ["，", "。", "？", "：", "（", "）"]) assert.match(fontFileFor(fonts, "Zhuque Fangsong", char.codePointAt(0) ?? 0) ?? "", /zhuque-fangsong-base\.woff2$/u, char);
   assert.equal(fontFileFor(fonts, "Zhuque Fangsong", "A".codePointAt(0) ?? 0), undefined, "Latin stays with the Noto face of the line");
   const site = await readFile(join(spectrum, "spectrum.css"), "utf8");
-  assert.match(site, /html:root\[data-lang="zh"\]\s*:is\(h1,\s*h2,\s*h3,\s*\.pp-line,\s*\.md-motto\)\s*:is\(em,\s*i,\s*mark\)/u);
+  assert.match(site, /html:root\[data-lang="zh"\]\s*:is\(h1,\s*h2,\s*h3,\s*\.pp-line\)\s*:is\(em,\s*i,\s*mark\)/u);
   assert.match(site, /font-family:\s*"Zhuque Fangsong",\s*"Noto Serif SC"/u);
   assert.match(site, /:root\[data-lang="zh"\]\s*\{\s*font-synthesis-style:\s*none;?\s*\}/u, "no faked slant on Chinese");
 });
@@ -531,7 +532,7 @@ test("the site search indexes every page a search engine may show, in each langu
     for (const route of ["", "blog/", language === "zh" ? "data/cases/fraction-misconception-001-zh-CN/" : "data/cases/fraction-misconception-001/", "charter/", "archive/"]) {
       assert.ok(routes.has(language === "zh" ? `zh-cn/${route}` : route), `${language}: ${route}`);
     }
-    assert.ok(!routes.has(language === "zh" ? "zh-cn/models/profile/" : "models/profile/"), "noindex pages stay out");
+    assert.ok(!routes.has(language === "zh" ? "zh-cn/models/profile/" : "models/profile/"), "an address that only leads on stays out");
   }
   // every page carries the button and the script
   for (const file of ["index.html", "blog/index.html", "zh-cn/data/cases/index.html", "archive/index.html", "404.html"]) {
@@ -571,7 +572,7 @@ test("every page shares its own section's preview card, in its own language", as
   assert.equal(await card("methodology/index.html"), "methodology-en.jpg");
   assert.equal(await card("zh-cn/blog/why-teaching-does-not-scale/index.html"), "essay-scale-zh.jpg");
   assert.equal(await card("data/cases/fraction-misconception-001/index.html"), "cases-en.jpg");
-  assert.equal(await card("zh-cn/models/profile/index.html"), "models-zh.jpg");
+  assert.equal(await card("zh-cn/models/index.html"), "models-zh.jpg");
   // a case shown on the other language's site is shared in its own language
   assert.equal(await card("data/cases/fraction-misconception-001-zh-CN/index.html"), "cases-zh.jpg");
   assert.equal(await card("zh-cn/data/cases/fraction-misconception-001/index.html"), "cases-en.jpg");
@@ -928,7 +929,8 @@ test("every page carries a security policy that lets only its own scripts run", 
     // each inline script is allowed by its own hash: nothing else inline, and no eval
     const expected = new Set<string>();
     for (const [, attributes = "", text = ""] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script(?=[\s/>])[^>]*>/giu)) {
-      if (/\ssrc=|type="application\/ld\+json"/iu.test(attributes)) continue;
+      // data blocks (structured data, a figure's own numbers) never run, so the policy does not name them
+      if (/\ssrc=|type="application\/(?:ld\+)?json"/iu.test(attributes)) continue;
       expected.add(`'sha256-${createHash("sha256").update(text).digest("base64")}'`);
     }
     inline += expected.size;
@@ -1151,19 +1153,22 @@ test("the Observatory: a page about it, and the tool itself on the synthetic sam
     assert.doesNotMatch(html, /prefers-color-scheme|data-theme="dark"/u, `${file}: the site is light only`);
     // the tool's own scripts, in its order, copied unchanged; the samples load after the first paint
     const scripts = scriptSources(html, file).map((src) => posix.normalize(posix.join(posix.dirname(file), src)));
+    // after them one script of the site: the first visit's three notes
+    assert.equal(scripts.pop(), "observatory-guide.js", file);
     assert.deepEqual(scripts, toolScripts.map((src) => `observatory/try/${src}`), file);
     for (const script of scripts) {
       assert.equal(await page(script), await readFile(join(tool, script.slice("observatory/try/".length)), "utf8"), script);
     }
   }
+  assert.doesNotMatch(await page("observatory-guide.js"), /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|import)\b/u, "the notes connect nowhere either");
   for (const sample of ["sample-data.js", "instruments-sample.js", "workbench-sample.js"]) {
     assert.equal(await page(`observatory/try/sample/${sample}`), await readFile(join(tool, "sample", sample), "utf8"), sample);
   }
   assert.ok(!(await isFile(join(spectrum, "observatory/try/sample/quota-sample.js"))), "no quota sample: it is about one person's balances");
   // the page about it is indexed and leads to the tool; the tool is not
   const about = await page("observatory/index.html");
-  assert.match(about, /<a class="cta cta-ink" href="try\/">/u);
-  assert.match(await page("zh-cn/observatory/index.html"), /<a class="cta cta-ink" href="try\/">/u);
+  assert.match(about, /<a class="cta cta-ink" href="try\/#overview">/u);
+  assert.match(await page("zh-cn/observatory/index.html"), /<a class="cta cta-ink" href="try\/#overview">/u);
   const search = JSON.parse(await page("search-en.json")) as { pages: { u: string }[] };
   assert.ok(search.pages.some((entry) => entry.u === "observatory/"));
   assert.ok(!search.pages.some((entry) => entry.u.startsWith("observatory/try")));

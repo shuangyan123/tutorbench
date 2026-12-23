@@ -52,7 +52,7 @@
   function offer() {
     var next = pictures.filter(function (im) {
       var r = im.getBoundingClientRect(), s;
-      if (r.width < 60 || r.height < 60) return false;
+      if (r.width < 60 || r.height < 60 || im.checkVisibility && !im.checkVisibility()) return false;   // nor one in a folded part
       s = size(im);
       return s.w * s.h > r.width * r.height * 1.3;
     });
@@ -75,6 +75,7 @@
   pictures.forEach(function (im) { ro.observe(im); if (!im.complete) im.addEventListener("load", offer, { once: true }); });
   window.addEventListener("resize", offer);
   document.addEventListener("langchange", offer);
+  document.addEventListener("toggle", offer, true);   // a part unfolds, and its pictures with it
 
   /* ---- the sheet */
   var sheet = null, stage, big, cap, count, at = -1, from = null, moving = false;
@@ -152,6 +153,7 @@
   }
   function close() {
     if (moving || !sheet.open) return;
+    from.dispatchEvent(new window.CustomEvent("viewer-back", { bubbles: true }));   // a page that shows one picture at a time brings this one forward
     var im = from, end = function () {
       moving = false;
       im.style.visibility = "";

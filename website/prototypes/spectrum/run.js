@@ -51,6 +51,31 @@
     });
   }
 
+  /* ---- the rack: pointing at a tube draws it out, and what its student says is set below the picture */
+  var rack = document.querySelector("[data-rack]");
+  if (rack) {
+    var tubes = Array.prototype.slice.call(rack.querySelectorAll(".rn-rack a")), said = rack.querySelector("[data-rack-said]"), drawn = null, along = false;
+    var draw = function (a) {
+      if (!a || a === drawn) return;
+      if (drawn) drawn.removeAttribute("data-on");
+      drawn = a; a.setAttribute("data-on", "");
+      said.querySelector("b").textContent = a.getAttribute("data-n");
+      var words = said.querySelector(a.lang === "zh-CN" ? "q .zh" : "q .en") || said.querySelector("q");
+      words.textContent = a.textContent;
+    };
+    var twin = function () { if (drawn) draw(tubes.filter(function (a) { return a.getAttribute("data-n") === drawn.getAttribute("data-n") && (a.lang === "zh-CN") === zh(); })[0]); };
+    var under = function (e) { return e.target.closest(".rn-rack a"); };
+    rack.addEventListener("pointerover", function (e) { if (e.pointerType === "mouse") draw(under(e)); });
+    rack.addEventListener("focusin", function (e) { draw(under(e)); });
+    // a finger: the first tap draws the tube and reads it, a second one opens the case
+    rack.addEventListener("click", function (e) {
+      var a = under(e);
+      if (a && window.matchMedia("(hover: none)").matches && along !== a) { e.preventDefault(); along = a; draw(a); }
+    });
+    document.addEventListener("langchange", twin);
+    draw(tubes.filter(function (a) { return a.offsetParent !== null; })[0]);
+  }
+
   /* ---- run console: tabs (arrow keys, Home, End) with an address each, and a copy button on every step */
   var consoleEl = document.querySelector(".run-console");
   if (consoleEl) {
@@ -112,8 +137,8 @@
     var labels = button.querySelectorAll("[data-copy-label]");
     var say = function (en, zhText) { if (labels[0]) labels[0].textContent = en; if (labels[1]) labels[1].textContent = zhText; };
     button.addEventListener("click", function () {
-      var term = button.closest(".term");
-      var code = term && term.querySelector("pre code");
+      var sheet = button.closest(".ops");
+      var code = sheet && sheet.querySelector("pre code");
       if (!code) return;
       var done = function (ok) { if (ok) lit([code]); say(ok ? "Copied" : "Copy failed", ok ? "已复制" : "复制失败"); window.setTimeout(function () { say("Copy", "复制"); }, 1800); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code.textContent || "").then(function () { done(true); }, function () { done(false); });

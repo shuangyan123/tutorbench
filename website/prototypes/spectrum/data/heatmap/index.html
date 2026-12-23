@@ -144,6 +144,8 @@
       for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
       return "";
     }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
     // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
     function shelved(to) {
       var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
@@ -177,10 +179,11 @@
       } catch (e) { way = ""; }
       function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
       name(document.querySelector(".bar"), "bar");
-      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
       else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
       var done = function () {
-        root.removeAttribute("data-leaf");
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
         named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
       };
       t.finished.then(done, done);
@@ -190,7 +193,7 @@
   })();
 </script>
 </head>
-<body data-light="cases">
+<body data-light="results">
 <a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
 
 <header class="bar" data-bar>
@@ -199,7 +202,7 @@
     <a href="../../index.html#contents"><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></a>
     <a href="../../index.html#methods" class="nav-tb" translate="no"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16">TutorBench</a>
     <a href="../../methodology/index.html"><span class="en">Method</span><span class="zh" lang="zh-CN">方法</span></a>
-    <a href="../../data/cases/index.html" aria-current="page"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+    <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
     <a href="../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
     <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
     <a href="../../work-with-us/index.html" class="nav-work"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
@@ -246,25 +249,18 @@
 </header>
 
 <main id="main">
-  <header class="essay-head hm-head">
-    <div class="wrap">
-      <div class="essay-grid hm-grid"><div>
-      <nav class="cf-top" aria-label="Breadcrumb"><span><a href="../cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a><span class="en">, all of them at once</span><span class="zh" lang="zh-CN">，全部放在一起看</span></span></nav>
-      <h1 class="essay-title"><span class="en">Evidence <em>Matrix</em></span><span class="zh" lang="zh-CN">证据矩阵</span></h1>
-      <p class="essay-dek"><span class="en">Every public case against every public model run, and the evidence behind each answer.</span><span class="zh" lang="zh-CN">每个公开案例，对照每一次公开的模型运行，以及每个判断背后的证据。</span></p>
-      <p class="hm-state"><span class="en">All 48 cases are public. <em>No model has a public result yet.</em></span><span class="zh" lang="zh-CN">48 个案例已经公开，<em>还没有模型结果。</em></span></p>
-      </div>
-      <figure class="cover-plate">
-        <img src="../../assets/cases/seedtray.webp" alt="A 48-cell seed tray on a galvanised greenhouse bench. Every cell is sown and nothing has come up yet; white plant labels carry public case IDs such as history-source-bias-001 and language-verb-check-001." width="900" height="1100" data-alt-en="A 48-cell seed tray on a galvanised greenhouse bench. Every cell is sown and nothing has come up yet; white plant labels carry public case IDs such as history-source-bias-001 and language-verb-check-001." data-alt-zh="温室镀锌台面上的 48 格育苗盘。每一格都已播种，还没有出苗；白色插牌上写着公开案例编号，如 history-source-bias-001 和 language-verb-check-001。" fetchpriority="high">
-        <figcaption class="kicker"><b><span class="en">Cover</span><span class="zh" lang="zh-CN">封面</span></b> · <span class="en">Sown and labeled. Nothing up yet.</span><span class="zh" lang="zh-CN">已播种，已插牌，尚未出苗。</span></figcaption>
-      </figure>
-      </div>
+  <nav class="ev-tabs" aria-label="Results and evidence" data-aria-label-en="Results and evidence" data-aria-label-zh="结果与证据"><ul class="wrap"><li><a href="../../leaderboard/index.html"><b><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></b> <span><span class="en">not yet published</span><span class="zh" lang="zh-CN">尚未发布</span></span></a></li><li><a href="../../models/index.html"><b><span class="en">Models</span><span class="zh" lang="zh-CN">模型</span></b> <span>0</span></a></li><li><a href="../../data/trials/index.html"><b><span class="en">Trials</span><span class="zh" lang="zh-CN">评测记录</span></b> <span>0</span></a></li><li><a href="../../data/heatmap/index.html" aria-current="page"><b><span class="en">Evidence Matrix</span><span class="zh" lang="zh-CN">证据矩阵</span></b> <span><span class="en">48 cases</span><span class="zh" lang="zh-CN">48 个案例</span></span></a></li></ul></nav>
+  <header class="hm-open">
+    <div class="wrap hm-open-t">
+      <h1 class="hm-title zh-keep"><span class="en">Sown, labeled, waiting.</span><span class="zh" lang="zh-CN">都种下了，<wbr>也插好了标签。</span></h1>
+      <p class="hm-state"><span class="en">Every public case is laid out here, all 48 of them, against every public model run. <em>There is no run yet, so nothing has come up.</em></span><span class="zh" lang="zh-CN">48 个公开案例都摆在这里，等着对照每一次公开的模型运行。<em>现在还没有运行，所以一棵苗也没有。</em></span></p>
     </div>
+    <figure class="hm-tray"><img src="../../assets/cases/seedtray-wide.webp" alt="A 48-cell seed tray on a galvanised greenhouse bench. Every cell is sown and nothing has come up yet; white plant labels carry public case IDs such as history-source-bias-001 and language-verb-check-001." data-alt-en="A 48-cell seed tray on a galvanised greenhouse bench. Every cell is sown and nothing has come up yet; white plant labels carry public case IDs such as history-source-bias-001 and language-verb-check-001." data-alt-zh="温室镀锌台面上的 48 格育苗盘。每一格都已播种，还没有出苗；白色插牌上写着公开案例编号，如 history-source-bias-001 和 language-verb-check-001。" width="2400" height="1000" fetchpriority="high"></figure>
   </header>
 
   <div class="wrap hm-body">
     <section id="matrix" aria-labelledby="matrix-title">
-      <h2 id="matrix-title" class="jx-h2"><span class="en">Twenty-four situations, <em>five questions each.</em></span><span class="zh" lang="zh-CN">24 个情境，<em>每个 5 个问题。</em></span></h2>
+      <h2 id="matrix-title" class="jx-h2"><span class="en">Twenty-four situations, five questions each.</span><span class="zh" lang="zh-CN">24 个情境，每个 5 个问题。</span></h2>
       <p class="mx-say"><span class="en">Every socket is empty today. One fills when a public run answers it.</span><span class="zh" lang="zh-CN">今天每个小格都空着。有一次公开运行回答了它，它就填上。</span></p>
       <div class="mx" data-matrix>
         <ul class="mx-dims" aria-hidden="true"><li style="--c:var(--c0)"><span class="en">Correctness</span><span class="zh" lang="zh-CN">正确性</span></li><li style="--c:var(--c1)"><span class="en">Diagnosis</span><span class="zh" lang="zh-CN">诊断能力</span></li><li style="--c:var(--c2)"><span class="en">Guidance</span><span class="zh" lang="zh-CN">引导能力</span></li><li style="--c:var(--c3)"><span class="en">Adaptation</span><span class="zh" lang="zh-CN">适应能力</span></li><li style="--c:var(--c4)"><span class="en">Actionability</span><span class="zh" lang="zh-CN">可执行性</span></li></ul>
@@ -284,19 +280,14 @@
       <dl class="mx-asks"><div style="--c:var(--c0)"><dt><span class="en">Correctness</span><span class="zh" lang="zh-CN">正确性</span></dt><dd><span class="en">Right or wrong information</span><span class="zh" lang="zh-CN">信息是否正确</span></dd></div><div style="--c:var(--c1)"><dt><span class="en">Diagnosis</span><span class="zh" lang="zh-CN">诊断能力</span></dt><dd><span class="en">Understanding learner needs</span><span class="zh" lang="zh-CN">是否理解学生需求</span></dd></div><div style="--c:var(--c2)"><dt><span class="en">Guidance</span><span class="zh" lang="zh-CN">引导能力</span></dt><dd><span class="en">Quality of next steps</span><span class="zh" lang="zh-CN">下一步质量</span></dd></div><div style="--c:var(--c3)"><dt><span class="en">Adaptation</span><span class="zh" lang="zh-CN">适应能力</span></dt><dd><span class="en">Responsiveness to learner state</span><span class="zh" lang="zh-CN">对学生状态的响应</span></dd></div><div style="--c:var(--c4)"><dt><span class="en">Actionability</span><span class="zh" lang="zh-CN">可执行性</span></dt><dd><span class="en">Usability and follow-through</span><span class="zh" lang="zh-CN">可用性与后续执行</span></dd></div></dl>
     </section>
 
-    <aside class="hm-source" aria-labelledby="source-title">
-      <p class="kicker"><span class="en">Data source</span><span class="zh" lang="zh-CN">数据来源</span></p>
-      <h2 id="source-title"><span class="en">Public artifact contract</span><span class="zh" lang="zh-CN">公开产物契约</span></h2>
-      <p class="en">Built from versioned public artifacts only. The website does not call a Judge or run a model in the browser.</p><p class="zh" lang="zh-CN">只由版本化公开产物构建。网站不会在浏览器中调用 Judge 或运行模型。</p>
-      <dl class="cd-facts"><div><dt><span class="en">Dataset</span><span class="zh" lang="zh-CN">数据集</span></dt><dd><code>tutor-eval-v0.2a@0.2a.6</code></dd></div><div><dt><span class="en">Public cases</span><span class="zh" lang="zh-CN">公开案例</span></dt><dd>48</dd></div><div><dt><span class="en">Trial publication</span><span class="zh" lang="zh-CN">评测记录发布</span></dt><dd><span class="en">Not available</span><span class="zh" lang="zh-CN">不可用</span></dd></div><div><dt><span class="en">Artifact schema</span><span class="zh" lang="zh-CN">产物结构</span></dt><dd>1</dd></div></dl>
-    </aside>
+    <p class="hm-from"><span class="en">Drawn from the public files of <code>tutor-eval-v0.2a@0.2a.6</code>. The page runs no model and calls no evaluator.</span><span class="zh" lang="zh-CN">数据来自 <code>tutor-eval-v0.2a@0.2a.6</code> 的公开文件。这一页不运行模型，也不调用评估器。</span></p>
   </div>
 
-  <section class="wrap jx-close">
-    <p class="kicker"><span class="en">Public evidence, clearly bounded</span><span class="zh" lang="zh-CN">边界清晰的公开证据</span></p>
-    <h2 class="jx-h2"><span class="en">From data to deeper understanding.</span><span class="zh" lang="zh-CN">从数据走向更深入的理解。</span></h2>
-    <p class="en jx-p">Explore the public cases and methodology while the Evidence Matrix remains intentionally unpopulated.</p><p class="zh jx-p" lang="zh-CN">在证据矩阵仍有意保持空白时，可以先探索公开案例与方法论。</p>
-    <p class="jx-links"><a href="../cases/index.html"><span class="en">Explore the cases</span><span class="zh" lang="zh-CN">探索案例</span></a><a href="../../methodology/index.html"><span class="en">Read the methodology</span><span class="zh" lang="zh-CN">阅读方法论</span></a></p>
+  <section class="hm-end" aria-labelledby="hm-close">
+    <div class="wrap">
+      <h2 id="hm-close" class="zh-keep"><span class="en">One run fills a whole row of cells. Until then, the seeds are the part to read.</span><span class="zh" lang="zh-CN">一次运行，<wbr>就能填上一片格子。<wbr>在那之前，<wbr>值得读的是种子本身。</span></h2>
+      <p><a class="cta cta-ink" href="../cases/index.html"><span class="en">Read the 48 cases</span><span class="zh" lang="zh-CN">读这 48 个案例</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></p>
+    </div>
   </section>
 </main>
 
