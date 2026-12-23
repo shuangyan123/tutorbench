@@ -130,31 +130,63 @@
   })();
 </script>
 <script>
-  // Turning to an essay (spectrum.css, "turning a page"): the cover on the essay's page grows out of the
-  // small picture that led to it, and goes back into it on the way back.
+  // Turning a page (spectrum.css, "turning a page"). The bar stays where it is and the page under it
+  // changes. A picture that was pressed grows into the picture of the page it opens, and goes back into
+  // its place on the way back. The next and the previous essay, case or record turn over like a leaf.
   (function () {
     if (!("onpagereveal" in window) || !window.navigation) return;
+    var root = document.documentElement, KEY = "teachometry-leaf";
     function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
     function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
-    function picture(url) {
-      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
-      for (var i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return all[i];
-      // a case's page: its own headline, on the way in and on the way back to the list
-      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return seen(document.querySelector("[data-quote-open]"));
-      return /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+    // the link at the foot of a page that leads to the next one or the one before
+    function leaf(url) {
+      var to = path(url), links = document.querySelectorAll("[data-turn], .essay-nav a.next, .essay-nav a.prev"), i, a;
+      for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
+      return "";
     }
-    function turn(event, url) {
-      var t = event.viewTransition;
+    // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
+    function shelved(to) {
+      var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
+      if (!pic || path(a.href) !== to || !seen(a)) return null;
+      el = document.createElement("span");
+      el.className = "ax-lift " + pic[0];
+      el.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px";
+      document.body.appendChild(el);
+      return el;
+    }
+    // the picture two pages share, as [element, name]
+    function picture(url, arriving, back) {
+      var to = path(url), archive = /\/archive\//.test(to), own = document.querySelector(".ax-own"), all, i, el;
+      if (archive && own && arriving && !back) return [seen(own), "card"];
+      all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
+      for (i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return [all[i], archive ? "card" : all[i].hasAttribute("data-cover") ? "cover" : "quote"];
+      if (archive) return [own ? seen(own) : shelved(to), "card"];
+      // a case's page: its own headline, on the way in and on the way back to the list
+      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return [seen(document.querySelector("[data-quote-open]")), "quote"];
+      el = /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+      return [el, "cover"];
+    }
+    function turn(event, url, arriving, back) {
+      var t = event.viewTransition, way = "", named = [], shared;
       if (!t) return;
-      if (document.documentElement.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
-      var cover = url && picture(url), bar = document.querySelector(".bar");
-      if (!cover || !bar) return;
-      cover.style.viewTransitionName = cover.hasAttribute("data-cover") || cover.closest("[data-cover-open]") ? "cover" : "quote"; bar.style.viewTransitionName = "bar";
-      var done = function () { cover.style.viewTransitionName = bar.style.viewTransitionName = ""; };
+      if (root.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      // which way the leaf turns is read on the page being left and handed to the page that opens
+      try {
+        if (arriving) { way = sessionStorage.getItem(KEY) || ""; sessionStorage.removeItem(KEY); }
+        else { way = url ? leaf(url) : ""; if (way) sessionStorage.setItem(KEY, way); else sessionStorage.removeItem(KEY); }
+      } catch (e) { way = ""; }
+      function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
+      name(document.querySelector(".bar"), "bar");
+      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
+      var done = function () {
+        root.removeAttribute("data-leaf");
+        named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
+      };
       t.finished.then(done, done);
     }
-    addEventListener("pageswap", function (e) { turn(e, e.activation && e.activation.entry && e.activation.entry.url); });
-    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url); });
+    addEventListener("pageswap", function (e) { var a = e.activation; turn(e, a && a.entry && a.entry.url, false, a && a.navigationType === "traverse"); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url, true, a && a.navigationType === "traverse"); });
   })();
 </script>
 </head>
@@ -221,18 +253,78 @@
   <p class="en ax-stand">Five are already Charter principles, four are repository rules and one is a candidate. The Archive quotes; it does not rephrase, and it makes nothing a rule.</p><p class="zh ax-stand" lang="zh-CN">五条已是宪章原则，四条是仓库规则，一条是候选。档案馆只引用原文，不改写，也不因收录而把任何一条变成规则。</p>
 </header>
 <section class="wrap">
-  <div class="ax-scroll" role="region" tabindex="0" data-aria-label-en="Principles" data-aria-label-zh="原则" aria-label="Principles"><table class="ax-reg ax-cross stack"><thead><tr><th scope="col"><span class="en">Principle</span><span class="zh" lang="zh-CN">原则</span></th><th scope="col"><span class="en">Standing and source</span><span class="zh" lang="zh-CN">地位与原文所在</span></th><th scope="col"><span class="en">In its own words</span><span class="zh" lang="zh-CN">原文</span></th></tr></thead><tbody>
-  <tr id="evidence-before-authority"><td class="t"><span class="en">Evidence before authority</span><span class="zh" lang="zh-CN">证据先于权威</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span><span class="en"><a class="link" href="../../charter/index.html#integrity">Charter IV</a></span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#integrity">宪章第四节</a></span></td><td><blockquote><span class="en">“Evidence should take precedence over authority, and actual results over theoretical prestige.”</span><span class="zh" lang="zh-CN">“证据应当优先于权威，实际成果应当优先于理论声望。”</span></blockquote></td></tr>
-  <tr id="evaluate-the-evaluator"><td class="t"><span class="en">Evaluate the evaluator</span><span class="zh" lang="zh-CN">评价者也要被评价</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span><span class="en"><a class="link" href="../../charter/index.html#accountability">Charter VIII</a>; built into the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/judge-candidate-comparison.md" rel="noopener">Judge comparison</a> and the Observatory’s judge agreement (<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/448" rel="noopener">#448</a>)</span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#accountability">宪章第八节</a>；已落实于<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/judge-candidate-comparison.md" rel="noopener">评审候选比较</a>与观测台的评审一致性（<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/448" rel="noopener">#448</a>）</span></td><td><blockquote><span class="en">“Teachometry’s evaluators must themselves be evaluated.”</span><span class="zh" lang="zh-CN">“Teachometry 的评测者也必须接受评测。”</span></blockquote></td></tr>
-  <tr id="reuse-before-reinvention"><td class="t"><span class="en">Reuse before reinvention</span><span class="zh" lang="zh-CN">先复用，后重建</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span><span class="en"><a class="link" href="../../charter/index.html#competition">Charter VII</a>; practised in the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-verify-baseline-stage-ii.md" rel="noopener">Math-Verify baseline</a></span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#competition">宪章第七节</a>；实践见 <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-verify-baseline-stage-ii.md" rel="noopener">Math-Verify 基线</a></span></td><td><blockquote><span class="en">“We should not duplicate work that already exists and has been validated merely to prove our own distinctiveness.”</span><span class="zh" lang="zh-CN">“我们不应为了证明自身的独特性而重复建设已经存在且得到验证的成果。”</span></blockquote></td></tr>
-  <tr id="empathy-in-education"><td class="t"><span class="en">Empathy in education</span><span class="zh" lang="zh-CN">教育中的共情</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span> · <span class="en">a value, not a scoring rule</span><span class="zh" lang="zh-CN">价值陈述，不是评分规则</span></span><span class="en"><a class="link" href="../../charter/index.html#accessibility">Charter II</a>; the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/pedagogical-principles/README.md" rel="noopener">principles registry</a> says it adds no criterion</span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#accessibility">宪章第二节</a>；<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/pedagogical-principles/README.md" rel="noopener">教学原则登记册</a>写明它不增加评分项</span></td><td><blockquote><span class="en">“Education should strive to understand learners, rather than requiring all learners to adapt to a single mode of education.”</span><span class="zh" lang="zh-CN">“教育应努力理解学习者，而不是要求所有学习者适应同一种教育方式。”</span></blockquote></td></tr>
-  <tr id="task-success-is-not-learning"><td class="t"><span class="en">Task success ≠ learning</span><span class="zh" lang="zh-CN">完成任务 ≠ 学会</span></td><td class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span> · <span class="en">also a repository rule</span><span class="zh" lang="zh-CN">同时是仓库规则</span></span><span class="en"><a class="link" href="../../charter/index.html#integrity">Charter IV</a>; the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">measurement claim specification</a></span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#integrity">宪章第四节</a>；<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">测量主张规范</a></span></td><td><blockquote><span class="en">“Teaching behavior, knowledge mastery, transfer of learning, and long-term learning outcomes are distinct objects of study.”</span><span class="zh" lang="zh-CN">“教学行为、知识掌握、能力迁移与长期学习效果属于不同的研究对象。”</span></blockquote></td></tr>
-  <tr id="missing-evidence-is-not-error"><td class="t"><span class="en">Missing evidence ≠ error</span><span class="zh" lang="zh-CN">缺乏证据 ≠ 存在错误</span></td><td class="where"><span class="lvl"><span class="en">Repository rule</span><span class="zh" lang="zh-CN">仓库规则</span></span><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/tutor-eval-insufficient-information.md" rel="noopener">TB-A02</a> and <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/statistics-evidence-semantics.md" rel="noopener">signal availability</a>: missing evidence is neither a failure nor proof of no failure; adopted in <a class="link" href="https://github.com/shuangyan123/tutorbench/pull/271" rel="noopener">#271</a></span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/tutor-eval-insufficient-information.md" rel="noopener">TB-A02</a> 与<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/statistics-evidence-semantics.md" rel="noopener">信号可用性</a>：缺证据既不算失败，也不能证明没有失败；由 <a class="link" href="https://github.com/shuangyan123/tutorbench/pull/271" rel="noopener">#271</a> 确立</span></td><td><blockquote><span class="en">“The flag itself never creates a teaching FAIL, critical failure or answer leak.”</span><span class="zh" lang="zh-CN">TB-A02：该标记本身从不产生教学 FAIL、关键失败或答案泄露。（原文为英文）</span></blockquote></td></tr>
-  <tr id="agreement-is-not-validity"><td class="t"><span class="en">Agreement ≠ validity</span><span class="zh" lang="zh-CN">一致 ≠ 有效</span></td><td class="where"><span class="lvl"><span class="en">Repository rule</span><span class="zh" lang="zh-CN">仓库规则</span> · <span class="en">and site copy</span><span class="zh" lang="zh-CN">并见于网站文案</span></span><span class="en"><a class="link" href="../../community/index.html">Community</a> (“Agreement ≠ correctness”); the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research-promotion-policy-v0.1.md" rel="noopener">promotion policy</a></span><span class="zh" lang="zh-CN"><a class="link" href="../../community/index.html">社区页</a>（“一致性 ≠ 正确性”）；<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research-promotion-policy-v0.1.md" rel="noopener">晋升政策</a></span></td><td><blockquote><span class="en">“Inter-reviewer agreement can indicate consistency; agreement alone does not prove a judgment is correct.”</span><span class="zh" lang="zh-CN">“评审者之间的一致性可以说明稳定程度，但一致性本身不能证明判断正确。”</span></blockquote></td></tr>
-  <tr id="rule-verdict-is-not-teaching-quality"><td class="t"><span class="en">Rule verdict ≠ teaching quality</span><span class="zh" lang="zh-CN">规则判决 ≠ 整体教学质量</span></td><td class="where"><span class="lvl"><span class="en">Repository rule</span><span class="zh" lang="zh-CN">仓库规则</span></span><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">Measurement claims</a>; shown apart in the Observatory since <a class="link" href="https://github.com/shuangyan123/tutorbench/pull/446" rel="noopener">#446</a></span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">测量主张规范</a>；观测台自 <a class="link" href="https://github.com/shuangyan123/tutorbench/pull/446" rel="noopener">#446</a> 起分开显示</span></td><td><blockquote><span class="en">“A <code>qualityGate</code> PASS is a benchmark decision under the current rule set.”</span><span class="zh" lang="zh-CN">“<code>qualityGate</code> PASS 是现行规则下的基准判定。”（原文为英文）</span></blockquote></td></tr>
-  <tr id="answer-is-not-reasoning"><td class="t"><span class="en">Answer ≠ reasoning</span><span class="zh" lang="zh-CN">答案正确 ≠ 推理正确</span></td><td class="where"><span class="lvl cand"><span class="en">Candidate</span><span class="zh" lang="zh-CN">候选</span> · <span class="en">practised in cases, never stated on its own</span><span class="zh" lang="zh-CN">体现在案例中，从未单独成文</span></span><span class="en">Case <code>correct-answer-wrong-reasoning-001</code>; the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-diagnostic-contrasts-v1.2.md" rel="noopener">diagnosis contrasts</a>. Not the same claim as the Charter’s “being able to answer questions is not the same as being able to teach”.</span><span class="zh" lang="zh-CN">案例 <code>correct-answer-wrong-reasoning-001</code>；<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-diagnostic-contrasts-v1.2.md" rel="noopener">作答对照</a>。它和宪章“会回答问题不等于会教学”不是同一个主张。</span></td><td><span class="muted"><span class="en">No single sentence to quote.</span><span class="zh" lang="zh-CN">没有可单独引用的原句。</span></span></td></tr>
-  <tr id="credentials-are-not-validated-competence"><td class="t"><span class="en">Credentials ≠ validated competence</span><span class="zh" lang="zh-CN">资历 ≠ 已验证的能力</span></td><td class="where"><span class="lvl"><span class="en">Repository rule</span><span class="zh" lang="zh-CN">仓库规则</span> · <span class="en">adopted by the founder on December 5, 2026</span><span class="zh" lang="zh-CN">创始人于 2026 年 12 月 5 日采纳</span></span><span class="en">Reviewer eligibility in the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/case-system-vnext-expert-review.md#reviewer-expertise-and-qualification" rel="noopener">vNext expert review protocol</a> and the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-diagnostic-contrasts-v1.2.md" rel="noopener">diagnosis contrasts 1.2.0</a>: background is screening information; qualification comes from calibration items. Closest earlier text: Community’s “Qualification ≠ calibration”.</span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/case-system-vnext-expert-review.md#reviewer-expertise-and-qualification" rel="noopener">vNext 专家评审协议</a>与<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-diagnostic-contrasts-v1.2.md" rel="noopener">作答对照 1.2.0</a>的审核者资格：背景只作筛选信息，资格由校准题确定。此前最接近的文字：社区页“资格验证 ≠ 校准”。</span></td><td><span class="muted"><span class="en">No single sentence to quote.</span><span class="zh" lang="zh-CN">没有可单独引用的原句。</span></span></td></tr>
-  </tbody></table></div>
+  <ol class="ax-prs">
+  <li class="ax-pr" id="evidence-before-authority">
+    <h2><span class="en"><span class="un">Evidence before authority</span></span><span class="zh" lang="zh-CN"><span class="un">证据先于权威</span></span></h2>
+    <div class="ax-pr-in">
+      <blockquote><span class="en"><a href="../../charter/index.html#q-evidence-before-authority">“Evidence should take precedence over authority, and actual results over theoretical prestige.”</a></span><span class="zh" lang="zh-CN"><a href="../../charter/index.html#q-evidence-before-authority-zh">“证据应当优先于权威，实际成果应当优先于理论声望。”</a></span></blockquote>
+      <p class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span><span class="en"><a class="link" href="../../charter/index.html#q-evidence-before-authority">Charter IV</a></span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#q-evidence-before-authority-zh">宪章第四节</a></span></p>
+    </div>
+  </li>
+  <li class="ax-pr" id="evaluate-the-evaluator">
+    <h2><span class="en"><span class="un">Evaluate the evaluator</span></span><span class="zh" lang="zh-CN"><span class="un">评价者也要被评价</span></span></h2>
+    <div class="ax-pr-in">
+      <blockquote><span class="en"><a href="../../charter/index.html#q-evaluate-the-evaluator">“Teachometry’s evaluators must themselves be evaluated.”</a></span><span class="zh" lang="zh-CN"><a href="../../charter/index.html#q-evaluate-the-evaluator-zh">“Teachometry 的评测者也必须接受评测。”</a></span></blockquote>
+      <p class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span><span class="en"><a class="link" href="../../charter/index.html#q-evaluate-the-evaluator">Charter VIII</a>; built into the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/judge-candidate-comparison.md" rel="noopener">Judge comparison</a> and the Observatory’s judge agreement (<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/448" rel="noopener">#448</a>)</span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#q-evaluate-the-evaluator-zh">宪章第八节</a>；已落实于<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/judge-candidate-comparison.md" rel="noopener">评审候选比较</a>与观测台的评审一致性（<a class="link" href="https://github.com/shuangyan123/tutorbench/pull/448" rel="noopener">#448</a>）</span></p>
+    </div>
+  </li>
+  <li class="ax-pr" id="reuse-before-reinvention">
+    <h2><span class="en"><span class="un">Reuse before reinvention</span></span><span class="zh" lang="zh-CN"><span class="un">先复用，后重建</span></span></h2>
+    <div class="ax-pr-in">
+      <blockquote><span class="en"><a href="../../charter/index.html#q-reuse-before-reinvention">“We should not duplicate work that already exists and has been validated merely to prove our own distinctiveness.”</a></span><span class="zh" lang="zh-CN"><a href="../../charter/index.html#q-reuse-before-reinvention-zh">“我们不应为了证明自身的独特性而重复建设已经存在且得到验证的成果。”</a></span></blockquote>
+      <p class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span></span><span class="en"><a class="link" href="../../charter/index.html#q-reuse-before-reinvention">Charter VII</a>; practised in the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-verify-baseline-stage-ii.md" rel="noopener">Math-Verify baseline</a></span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#q-reuse-before-reinvention-zh">宪章第七节</a>；实践见 <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-verify-baseline-stage-ii.md" rel="noopener">Math-Verify 基线</a></span></p>
+    </div>
+  </li>
+  <li class="ax-pr" id="empathy-in-education">
+    <h2><span class="en"><span class="un">Empathy in education</span></span><span class="zh" lang="zh-CN"><span class="un">教育中的共情</span></span></h2>
+    <div class="ax-pr-in">
+      <blockquote><span class="en"><a href="../../charter/index.html#q-empathy-in-education">“Education should strive to understand learners, rather than requiring all learners to adapt to a single mode of education.”</a></span><span class="zh" lang="zh-CN"><a href="../../charter/index.html#q-empathy-in-education-zh">“教育应努力理解学习者，而不是要求所有学习者适应同一种教育方式。”</a></span></blockquote>
+      <p class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span> · <span class="en">a value, not a scoring rule</span><span class="zh" lang="zh-CN">价值陈述，不是评分规则</span></span><span class="en"><a class="link" href="../../charter/index.html#q-empathy-in-education">Charter II</a>; the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/pedagogical-principles/README.md" rel="noopener">principles registry</a> says it adds no criterion</span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#q-empathy-in-education-zh">宪章第二节</a>；<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/pedagogical-principles/README.md" rel="noopener">教学原则登记册</a>写明它不增加评分项</span></p>
+    </div>
+  </li>
+  <li class="ax-pr" id="task-success-is-not-learning">
+    <h2><span class="en"><span class="un">Task success</span> <span class="ne">≠</span> <span class="un">learning</span></span><span class="zh" lang="zh-CN"><span class="un">完成任务</span> <span class="ne">≠</span> <span class="un">学会</span></span></h2>
+    <div class="ax-pr-in">
+      <blockquote><span class="en"><a href="../../charter/index.html#q-task-success-is-not-learning">“Teaching behavior, knowledge mastery, transfer of learning, and long-term learning outcomes are distinct objects of study.”</a></span><span class="zh" lang="zh-CN"><a href="../../charter/index.html#q-task-success-is-not-learning-zh">“教学行为、知识掌握、能力迁移与长期学习效果属于不同的研究对象。”</a></span></blockquote>
+      <p class="where"><span class="lvl"><span class="en">Charter principle (approved)</span><span class="zh" lang="zh-CN">宪章原则（已批准）</span> · <span class="en">also a repository rule</span><span class="zh" lang="zh-CN">同时是仓库规则</span></span><span class="en"><a class="link" href="../../charter/index.html#q-task-success-is-not-learning">Charter IV</a>; the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">measurement claim specification</a></span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#q-task-success-is-not-learning-zh">宪章第四节</a>；<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">测量主张规范</a></span></p>
+    </div>
+  </li>
+  <li class="ax-pr" id="missing-evidence-is-not-error">
+    <h2><span class="en"><span class="un">Missing evidence</span> <span class="ne">≠</span> <span class="un">error</span></span><span class="zh" lang="zh-CN"><span class="un">缺乏证据</span> <span class="ne">≠</span> <span class="un">存在错误</span></span></h2>
+    <div class="ax-pr-in">
+      <blockquote><span class="en">“The flag itself never creates a teaching FAIL, critical failure or answer leak.”</span><span class="zh" lang="zh-CN">TB-A02：该标记本身从不产生教学 FAIL、关键失败或答案泄露。（原文为英文）</span></blockquote>
+      <p class="where"><span class="lvl"><span class="en">Repository rule</span><span class="zh" lang="zh-CN">仓库规则</span></span><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/tutor-eval-insufficient-information.md" rel="noopener">TB-A02</a> and <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/statistics-evidence-semantics.md" rel="noopener">signal availability</a>: missing evidence is neither a failure nor proof of no failure; adopted in <a class="link" href="https://github.com/shuangyan123/tutorbench/pull/271" rel="noopener">#271</a></span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/tutor-eval-insufficient-information.md" rel="noopener">TB-A02</a> 与<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/statistics-evidence-semantics.md" rel="noopener">信号可用性</a>：缺证据既不算失败，也不能证明没有失败；由 <a class="link" href="https://github.com/shuangyan123/tutorbench/pull/271" rel="noopener">#271</a> 确立</span></p>
+    </div>
+  </li>
+  <li class="ax-pr" id="agreement-is-not-validity">
+    <h2><span class="en"><span class="un">Agreement</span> <span class="ne">≠</span> <span class="un">validity</span></span><span class="zh" lang="zh-CN"><span class="un">一致</span> <span class="ne">≠</span> <span class="un">有效</span></span></h2>
+    <div class="ax-pr-in">
+      <blockquote><span class="en">“Inter-reviewer agreement can indicate consistency; agreement alone does not prove a judgment is correct.”</span><span class="zh" lang="zh-CN">“评审者之间的一致性可以说明稳定程度，但一致性本身不能证明判断正确。”</span></blockquote>
+      <p class="where"><span class="lvl"><span class="en">Repository rule</span><span class="zh" lang="zh-CN">仓库规则</span> · <span class="en">and site copy</span><span class="zh" lang="zh-CN">并见于网站文案</span></span><span class="en"><a class="link" href="../../community/index.html">Community</a> (“Agreement ≠ correctness”); the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research-promotion-policy-v0.1.md" rel="noopener">promotion policy</a></span><span class="zh" lang="zh-CN"><a class="link" href="../../community/index.html">社区页</a>（“一致性 ≠ 正确性”）；<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research-promotion-policy-v0.1.md" rel="noopener">晋升政策</a></span></p>
+    </div>
+  </li>
+  <li class="ax-pr" id="rule-verdict-is-not-teaching-quality">
+    <h2><span class="en"><span class="un">Rule verdict</span> <span class="ne">≠</span> <span class="un">teaching quality</span></span><span class="zh" lang="zh-CN"><span class="un">规则判决</span> <span class="ne">≠</span> <span class="un">整体教学质量</span></span></h2>
+    <div class="ax-pr-in">
+      <blockquote><span class="en">“A <code>qualityGate</code> PASS is a benchmark decision under the current rule set.”</span><span class="zh" lang="zh-CN">“<code>qualityGate</code> PASS 是现行规则下的基准判定。”（原文为英文）</span></blockquote>
+      <p class="where"><span class="lvl"><span class="en">Repository rule</span><span class="zh" lang="zh-CN">仓库规则</span></span><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">Measurement claims</a>; shown apart in the Observatory since <a class="link" href="https://github.com/shuangyan123/tutorbench/pull/446" rel="noopener">#446</a></span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">测量主张规范</a>；观测台自 <a class="link" href="https://github.com/shuangyan123/tutorbench/pull/446" rel="noopener">#446</a> 起分开显示</span></p>
+    </div>
+  </li>
+  <li class="ax-pr" id="answer-is-not-reasoning">
+    <h2><span class="en"><span class="un">Answer</span> <span class="ne">≠</span> <span class="un">reasoning</span></span><span class="zh" lang="zh-CN"><span class="un">答案正确</span> <span class="ne">≠</span> <span class="un">推理正确</span></span></h2>
+    <div class="ax-pr-in">
+      <p class="where muted"><span class="en">No single sentence to quote.</span><span class="zh" lang="zh-CN">没有可单独引用的原句。</span></p>
+      <p class="where"><span class="lvl cand"><span class="en">Candidate</span><span class="zh" lang="zh-CN">候选</span> · <span class="en">practised in cases, never stated on its own</span><span class="zh" lang="zh-CN">体现在案例中，从未单独成文</span></span><span class="en">Case <code>correct-answer-wrong-reasoning-001</code>; the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-diagnostic-contrasts-v1.2.md" rel="noopener">diagnosis contrasts</a>. Not the same claim as the Charter’s “being able to answer questions is not the same as being able to teach”.</span><span class="zh" lang="zh-CN">案例 <code>correct-answer-wrong-reasoning-001</code>；<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-diagnostic-contrasts-v1.2.md" rel="noopener">作答对照</a>。它和宪章“会回答问题不等于会教学”不是同一个主张。</span></p>
+    </div>
+  </li>
+  <li class="ax-pr" id="credentials-are-not-validated-competence">
+    <h2><span class="en"><span class="un">Credentials</span> <span class="ne">≠</span> <span class="un">validated competence</span></span><span class="zh" lang="zh-CN"><span class="un">资历</span> <span class="ne">≠</span> <span class="un">已验证的能力</span></span></h2>
+    <div class="ax-pr-in">
+      <p class="where muted"><span class="en">No single sentence to quote.</span><span class="zh" lang="zh-CN">没有可单独引用的原句。</span></p>
+      <p class="where"><span class="lvl"><span class="en">Repository rule</span><span class="zh" lang="zh-CN">仓库规则</span> · <span class="en">adopted by the founder on December 5, 2026</span><span class="zh" lang="zh-CN">创始人于 2026 年 12 月 5 日采纳</span></span><span class="en">Reviewer eligibility in the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/case-system-vnext-expert-review.md#reviewer-expertise-and-qualification" rel="noopener">vNext expert review protocol</a> and the <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-diagnostic-contrasts-v1.2.md" rel="noopener">diagnosis contrasts 1.2.0</a>: background is screening information; qualification comes from calibration items. Closest earlier text: Community’s “Qualification ≠ calibration”.</span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/case-system-vnext-expert-review.md#reviewer-expertise-and-qualification" rel="noopener">vNext 专家评审协议</a>与<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/math-diagnostic-contrasts-v1.2.md" rel="noopener">作答对照 1.2.0</a>的审核者资格：背景只作筛选信息，资格由校准题确定。此前最接近的文字：社区页“资格验证 ≠ 校准”。</span></p>
+    </div>
+  </li>
+  </ol>
   <div class="ax-note"><h2><span class="en">Notes</span><span class="zh" lang="zh-CN">说明</span></h2><div>
     <p class="en">“Answer ≠ reasoning” and the Charter’s “being able to answer questions is not the same as being able to teach” are different claims; the site’s “Answers ≠ Teaching” is the second one.</p><p class="zh" lang="zh-CN">“答案正确 ≠ 推理正确”与宪章中“会回答问题不等于会教学”是两个不同的主张；网站上的“Answers ≠ Teaching”说的是后者。</p>
     <p class="en">Teaching principles under study keep their own registry and numbers (<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/pedagogical-principles/README.md" rel="noopener">P-001 to P-006</a>, all candidates). The Archive links to them and gives them no new numbers.</p><p class="zh" lang="zh-CN">正在研究的教学原则保留在自己的登记册中，沿用原编号（<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/pedagogical-principles/README.md" rel="noopener">P-001 至 P-006</a>，均为候选）。档案馆只链接，不重新编号。</p>

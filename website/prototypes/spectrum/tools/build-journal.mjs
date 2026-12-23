@@ -595,7 +595,9 @@ function essayPage(p, idx) {
     if (text.startsWith("- ")) return "        " + biP("ul", "prose-list", items(text, false), items(Z(text), true));
     const zh = Z(text), said = text.startsWith("> ");
     const cls = said ? "said" : first ? "first" : "";
-    return "        " + biP("p", cls, prose(said ? text.slice(2) : text), prose(said ? zh.slice(2) : zh, true));
+    // 一 set two lines high reads as a dash: a Chinese opening on it keeps its size
+    const flat = cls === "first" && zh.startsWith("一") ? "first is-flat" : cls;
+    return "        " + `<p class="en${cls ? ` ${cls}` : ""}">${prose(said ? text.slice(2) : text)}</p><p class="zh${flat ? ` ${flat}` : ""}" lang="zh-CN">${prose(said ? zh.slice(2) : zh, true)}</p>`;
   };
   (p.intro ?? []).forEach((text, k) => body.push(para(text, k === dropAt)));
   p.sections.forEach((sec, i) => {
@@ -609,15 +611,36 @@ function essayPage(p, idx) {
     if (sec.callout) body.push("        " + callout(sec.callout));
     body.push(figAt(`end:${i}`)); body.push(pull(`end:${i}`));
   });
-  const prev = BLOG_POSTS[idx - 1], next = BLOG_POSTS[idx + 1];
-  const navLink = (q, dir) => q ? `<a class="${dir}" href="../${slug(q)}/index.html"><span class="kicker">${dir === "prev" ? bi("Previous essay", "上一篇") : bi("Next essay", "下一篇")}</span><span class="t">${biE(q.title)}</span></a>` : "<span></span>";
+  // the end leads to one essay: the next one, opened on its own cover (after the last, the first again),
+  // and in small type the one before and one more on the same subject
+  const next = BLOG_POSTS[(idx + 1) % n], prev = BLOG_POSTS[idx - 1];
+  const kin = BLOG_POSTS.filter((q) => q !== p && q !== next && SUBJECT[slug(q)] === SUBJECT[s]);
+  const same = kin.find((q) => q !== prev) ?? kin[0];
+  const [, subjectEn, subjectZh] = SUBJECTS.find(([k]) => k === SUBJECT[s]);
+  const nc = COVERS[slug(next)], nrt = readingTime(next);
+  const ending = `<section class="nx" aria-label="Next essay" data-aria-label-en="Next essay" data-aria-label-zh="下一篇">
+    <a href="../${slug(next)}/index.html" data-turn="next">
+      <span class="nx-pic"><img src="../../assets/journal/${nc.img}" alt="" width="900" height="1100" loading="lazy" decoding="async" style="object-position:50% ${FOCUS[nc.img] ?? 50}%"></span>
+      <span class="nx-copy">
+        <span class="nx-k">${idx + 1 === n ? bi("Back to the newest essay", "回到最新的一篇") : bi("Next essay", "下一篇")}</span>
+        <span class="essay-title is-essay zh-keep" style="${titleStyle(next)}">${biH(next.title)}</span>
+        <span class="nx-dek">${biE(next.excerpt)}</span>
+        <span class="nx-when">${biE(next.publishedDate)}${bi(`, ${nrt.en} min`, `，${nrt.zh} 分钟`)}</span>
+      </span>
+    </a>
+  </section>
+  <nav class="wrap essay-nav nx-also" data-aria-label-en="Essays" data-aria-label-zh="札记" aria-label="Essays">
+    ${same ? `<a class="nx-same" href="../${slug(same)}/index.html"><img data-cover src="../../assets/journal/${thumb(COVERS[slug(same)].img)}" alt="" width="440" height="538" loading="lazy" decoding="async"><span><span class="kicker">${bi(`Also on ${subjectEn.toLowerCase()}`, `同样谈${subjectZh}`)}</span><span class="t">${biE(same.title)}</span></span></a>` : "<span></span>"}
+    ${prev ? `<a class="prev" data-turn="prev" href="../${slug(prev)}/index.html"><span class="kicker">${bi("Previous essay", "上一篇")}</span><span class="t">${biE(prev.title)}</span></a>` : "<span></span>"}
+    <a class="all kicker" href="../index.html">${biE("All essays", "全部札记")}</a>
+  </nav>`;
 
   const main = `<main id="main" class="es">
   <header class="essay-head">
     <div class="essay-grid">
       <div>
         <p class="cf-top"><span><a href="../index.html">${biE("Essays")}</a>${bi(`, ${idx + 1} of ${n}`, `，第 ${idx + 1} 篇，共 ${n} 篇`)}</span><time datetime="${DATE_ISO[p.publishedDate]}">${biE(p.publishedDate)}</time></p>
-        <h1 class="essay-title is-essay" style="--en:${titleSize(p.title.length, [30, 46, 60], [6.6, 5.5, 4.6, 4])};--zh:${titleSize(zhWords(Z(p.title)), [10, 16, 22], [6, 5, 4.2, 3.6])}">${biH(p.title)}</h1>
+        <h1 class="essay-title is-essay" style="${titleStyle(p)}">${biH(p.title)}</h1>
         ${biP("p", "essay-dek", esc(p.excerpt), esc(Z(p.excerpt)))}
         <div class="essay-by">
           <p class="essay-byline kicker"><span><a href="../../about/index.html">Teachometry</a></span><span>${bi(`${p.sections.length} sections · <span class="nw">about ${rt.en} min</span>`, `${p.sections.length} 节 · <span class="nw">约 ${rt.zh} 分钟</span>`)}</span></p>
@@ -656,33 +679,19 @@ ${p.sources ? "        " + sources(p.sources) : ""}
     </article>
   </div>
 
-  <nav class="wrap essay-nav" data-aria-label-en="Essays" data-aria-label-zh="札记" aria-label="Essays">
-    ${navLink(prev, "prev")}
-    <a class="all kicker" href="../index.html">${biE("All essays", "全部札记")}</a>
-    ${navLink(next, "next")}
-  </nav>
-
-${issueRow(idx, "../")}
+  ${ending}
 </main>`;
-  return frame({ prefix: "../../", title: `${p.title} — Teachometry`, titleZh: `${Z(p.title)} — Teachometry`, description: p.description, body: main, current: "journal", css: ["journal.css"], scripts: ["share.js"] });
+  return frame({ prefix: "../../", title: `${p.title} — Teachometry`, titleZh: `${Z(p.title)} — Teachometry`, description: p.description, body: main, current: "journal", css: ["journal.css"], scripts: ["share.js", "essay.js"] });
 }
 
 // where the subject of each cover sits (per cent from the top), for the crops that are wider than the picture
 const FOCUS = { "chalk.webp": 64, "compass.webp": 54, "eraser.webp": 62, "hooks.webp": 28, "hourglass.webp": 48, "ladder.webp": 46, "lens.webp": 44, "musicbox.webp": 42, "piano.webp": 38, "podium.webp": 60, "stones.webp": 72, "timeclock.webp": 42, "vine.webp": 32 };
 /** the size a title is set at, in hundredths of the window's width: the longer it is, the smaller */
 const titleSize = (length, steps, sizes) => sizes[steps.filter((n) => length > n).length];
+const titleStyle = (p) => `--en:${titleSize(p.title.length, [30, 46, 60], [6.6, 5.5, 4.6, 4])};--zh:${titleSize(zhWords(Z(p.title)), [10, 16, 22], [6, 5, 4.2, 3.6])}`;
 
-// a cover's 440px-wide copy, for the small plates (the row of all essays, the contents list)
+// a cover's 440px-wide copy, for the small plates (the contents list, the essay on the same subject)
 const thumb = (img) => img.replace(/\.webp$/u, "-440.webp");
-
-function issueRow(current, base) {
-  return `  <section class="wrap issue-row" aria-labelledby="issue-h">
-    <p class="kicker" id="issue-h">${bi(`Essays · ${BLOG_POSTS.length} in all`, `札记 · 共 ${BLOG_POSTS.length} 篇`)}</p>
-    <ol class="issue-cards">
-${BLOG_POSTS.map((q, i) => `      <li${i === current ? ' aria-current="page"' : ""}><a href="${base}${slug(q)}/index.html"><img data-cover src="${base}../assets/journal/${thumb(COVERS[slug(q)].img)}" srcset="${base}../assets/journal/${thumb(COVERS[slug(q)].img)} 440w, ${base}../assets/journal/${COVERS[slug(q)].img} 900w" sizes="(max-width: 760px) 45vw, (max-width: 1100px) 30vw, 220px" alt="" width="900" height="1100" loading="lazy" decoding="async"><span class="kicker">${bi(`Essay ${i + 1}${i === current ? " · reading" : ""}`, `第 ${i + 1} 篇${i === current ? " · 正在读" : ""}`)}</span><span class="t">${biE(q.title)}</span></a></li>`).join("\n")}
-    </ol>
-  </section>`;
-}
 
 // ---------------------------------------------------------------- contents page
 // what each essay is about, for the row of subjects above the list
@@ -704,7 +713,7 @@ function contentsPage() {
     if (!subject) throw new Error(`journal: no subject for ${slug(q)}`);
     const say = place === 10 ? `\n          <span class="jx-say">${biE(q.pullQuote)}</span>` : "";
     const sizes = first ? "(max-width: 620px) 100vw, 56vw" : WIDE.has(place) ? "(max-width: 960px) 94vw, 60vw" : "(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw";
-    return `      <li class="jx-entry p${place}" data-subject="${subject}">
+    return `      <li class="jx-entry p${place}" data-subject="${subject}" data-slug="${slug(q)}">
         <a href="${slug(q)}/index.html">${say}
           <span class="jx-pic"><img data-cover src="../assets/journal/${c.img}" srcset="../assets/journal/${thumb(c.img)} 440w, ../assets/journal/${c.img} 900w" sizes="${sizes}" alt="" width="900" height="1100" style="object-position:50% ${FOCUS[c.img] ?? 50}%"${first ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}></span>
           <span class="jx-copy">

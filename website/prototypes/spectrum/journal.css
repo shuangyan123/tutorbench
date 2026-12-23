@@ -202,20 +202,6 @@ a.issue:hover { color: var(--lead-deep); }
   .ladder li:nth-child(n) { margin-left: 0; }
 }
 
-/* ---- the issue: the essays, each with its own cover ---- */
-.issue-row { padding-block: 28px 72px; border-top: 1px solid var(--ink); }
-.issue-cards { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(14px, 2vw, 28px); }
-.issue-cards a { display: grid; gap: 8px; color: var(--ink); text-decoration: none; }
-.issue-cards img { width: 100%; height: auto; aspect-ratio: 9 / 11; object-fit: cover; border-radius: 3px; box-shadow: 0 22px 40px -28px rgba(14, 15, 20, .6); transition: transform .3s ease; }
-@media (hover: hover) { .issue-cards a:hover img { transform: translateY(-3px); } }
-.issue-cards .t { font-family: var(--f-display); font-size: clamp(18px, 1.6vw, 22px); line-height: 1.15; text-wrap: balance; }
-.issue-cards li[aria-current] .kicker { color: var(--lead); }
-.issue-cards li[aria-current] img { outline: 1px solid var(--lead); outline-offset: 4px; }
-@media (max-width: 1100px) { .issue-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 760px) { .issue-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 620px) { .issue-cards img { aspect-ratio: 4 / 3; object-position: 50% 45%; } .issue-cards .t { font-size: 17px; } }   /* small 4:3 plates on a phone */
-@media (prefers-reduced-motion: reduce) { .issue-cards img { transition: none; } }
-
 /* ---- 简体中文 */
 :root[data-lang="zh"] .essay-title { font-weight: 600; font-size: clamp(36px, 5.4vw, 80px); line-height: 1.16; letter-spacing: .01em; }
 :root[data-lang="zh"] .essay-dek { font-style: normal; font-size: clamp(18px, 1.6vw, 22px); line-height: 1.7; }
@@ -225,7 +211,7 @@ a.issue:hover { color: var(--lead-deep); }
 :root[data-lang="zh"] .callout p { line-height: 1.85; }
 :root[data-lang="zh"] .essay-toc a { font-size: 14px; line-height: 1.55; }
 :root[data-lang="zh"] .ladder .l-name, :root[data-lang="zh"] .steps .st-l { font-weight: 600; font-size: 18px; }
-:root[data-lang="zh"] .issue-cards .t, :root[data-lang="zh"] .essay-nav .t, :root[data-lang="zh"] .jx-title { font-weight: 600; line-height: 1.4; }
+:root[data-lang="zh"] .essay-nav .t, :root[data-lang="zh"] .jx-title { font-weight: 600; line-height: 1.4; }
 :root[data-lang="zh"] .fig figcaption, :root[data-lang="zh"] .d-says { line-height: 1.75; }
 
 /* ---- progressions from the essays: numbered steps on a rule */
@@ -436,8 +422,8 @@ a.issue:hover { color: var(--lead-deep); }
 .essay-text .prose h2, .essay-text .prose figure, .essay-text .prose aside, .essay-text .prose blockquote { text-align: left; }
 
 /* rules that sit inside the gutter, not across it */
-.essay-body, .essay-nav, .issue-row, .jx-premise, .jx-close { border-top: 0; position: relative; }
-.essay-body::before, .essay-nav::before, .issue-row::before, .jx-premise::before, .jx-close::before {
+.essay-body, .essay-nav, .jx-premise, .jx-close { border-top: 0; position: relative; }
+.essay-body::before, .essay-nav::before, .jx-premise::before, .jx-close::before {
   content: ""; position: absolute; top: 0; height: 1px; background: var(--ink);
   left: max(var(--gutter), env(safe-area-inset-left, 0px)); right: max(var(--gutter), env(safe-area-inset-right, 0px));
 }
@@ -829,3 +815,96 @@ a.issue:hover { color: var(--lead-deep); }
 .jx-out a:hover { text-decoration-color: currentColor; }
 :root[data-lang="zh"] .jx-out { font-style: normal; line-height: 1.75; }
 .essay-text > .jx-out { margin: 44px 0 0; }
+
+/* ================================================================ an essay, as it is read (essay.js) */
+
+/* a section opens on a large numeral with a wide space above it */
+.es .essay-text h2:not(.src-h) { display: block; margin: 3.1em 0 .62em; font-size: clamp(32px, 3.4vw, 46px); }
+.es .essay-text .prose > h2:first-child { margin-top: 0; }
+.es .essay-text h2 .no { display: block; margin: 0 0 .16em; font-family: "Cormorant Garamond", "Cormorant Garamond Fallback", serif; font-weight: 500; font-size: 1.9em; line-height: 1; letter-spacing: 0; color: var(--lead); }
+:root[data-lang="zh"] .es .essay-text h2:not(.src-h) { font-size: clamp(25px, 2.6vw, 35px); }
+:root[data-lang="zh"] .es .essay-text h2 .no { font-size: 2.3em; margin-bottom: .2em; }
+@media (max-width: 860px) { .es .essay-text h2:not(.src-h) { margin-top: 2.5em; } }
+
+/* the Chinese opening letter stands two lines high, in the text's own Songti */
+.es .essay-text .prose > p.first.zh:not(.is-flat)::first-letter { float: left; font-family: "Noto Serif SC", "Songti SC", serif; font-weight: 600; font-size: 2.86em; line-height: 1; padding: .02em .14em 0 0; color: var(--lead); }
+
+/* the contents list: a second line under a name, folded away until it has something to say */
+.toc-s { grid-column: 2; display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.2, .7, .2, 1); font-family: var(--f-ui); font-size: 12.5px; line-height: 1.5; color: var(--ink-3); }
+.toc-s > span { min-height: 0; overflow: hidden; }
+.essay-toc a[data-left] .toc-s { grid-template-rows: 1fr; }
+
+/* notes in the margin, beside the line that cites them; the same words stay in the list at the end.
+   essay.js sets data-margin while the margin is wide enough for them (larger text makes it narrower) */
+.sn { display: none; }
+@media (min-width: 1240px) {
+  .es .prose[data-margin] .sn { --w: min(236px, calc(100cqw - 100% - 48px)); display: block; float: right; clear: right; width: var(--w); margin: .35em calc(-48px - var(--w)) 18px 24px; padding: 0; font: 400 12.5px/1.5 var(--f-ui); letter-spacing: 0; text-align: left; text-indent: 0; color: var(--ink-3); user-select: none; -webkit-user-select: none; transition: color .2s; overflow-wrap: anywhere; }
+  .es .prose[data-margin] .sn b { display: inline-block; margin-right: 7px; font: 500 11px/1 var(--f-mono); color: var(--lead); }
+  .es .prose[data-margin] .sn a { color: inherit; text-decoration: none; }
+  .es .prose[data-margin] .sn a:hover { color: var(--lead-deep); text-decoration: underline; text-underline-offset: .25em; }
+  .es .prose[data-margin] .sn[data-on] { color: var(--ink); }
+}
+:root[data-lang="zh"] .es .prose[data-margin] .sn { line-height: 1.65; }
+
+/* someone who stopped part of the way */
+.essay-resume { display: inline-flex; align-items: center; min-height: 28px; font: 500 14px/1.3 var(--f-ui); color: var(--lead); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .3em; }
+.essay-resume:hover { color: var(--lead-deep); }
+.jx-pic { position: relative; }
+.jx-pic::after { content: ""; position: absolute; left: 0; bottom: 0; width: calc(100% * var(--read, 0)); height: 3px; background: var(--card); }
+.jx-read { margin-left: 12px; color: var(--lead); }
+.jx-read::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: .1em; }
+
+/* copy a sentence with where it comes from */
+.cp-pill { position: absolute; z-index: 30; min-height: 34px; padding: 0 15px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 500 13px/1 var(--f-ui); cursor: pointer; white-space: nowrap; box-shadow: 0 14px 28px -14px rgba(14, 15, 20, .7); }
+.cp-pill:focus-visible { outline: 2px solid var(--lead); outline-offset: 2px; }
+.cp-pill[hidden] { display: none; }
+
+/* a phone's contents: a button over the text, a sheet from below */
+.toc-btn { position: fixed; z-index: 25; left: 50%; bottom: max(18px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 500 14px/1 var(--f-ui); cursor: pointer; box-shadow: 0 16px 34px -14px rgba(14, 15, 20, .7); }
+.toc-btn[hidden] { display: none; }
+.toc-btn-no { font: 400 12.5px/1 var(--f-mono); opacity: .74; }
+.toc-btn:focus-visible { outline: 2px solid var(--lead); outline-offset: 3px; }
+.toc-sheet { width: 100%; max-width: none; max-height: min(78svh, 640px); margin: auto 0 0; padding: 22px max(var(--gutter), env(safe-area-inset-left, 0px)) max(26px, env(safe-area-inset-bottom, 0px)); border: 0; border-radius: 16px 16px 0 0; background: #e3e9f6; color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
+.toc-sheet::backdrop { background: rgba(20, 22, 34, .34); }
+.toc-sheet-h { margin: 0 0 8px; font: 500 15px/32px var(--f-ui); }
+.toc-sheet-x { position: absolute; right: max(var(--gutter), 16px); top: 20px; min-height: 36px; padding: 0 2px; border: 0; background: none; font: 500 14px/1 var(--f-ui); color: var(--lead); cursor: pointer; }
+.toc-sheet ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.toc-sheet li { counter-increment: s; border-top: 1px solid var(--hair); }
+.toc-sheet a { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: baseline; padding: 13px 0; font: 400 16.5px/1.35 var(--f-text); color: var(--ink-2); text-decoration: none; }
+.toc-sheet a::before { content: "§" counter(s); font: 400 12px/1 var(--f-mono); color: var(--lead); }
+.toc-sheet a[aria-current] { color: var(--ink); font-weight: 600; }
+html:has(.toc-sheet[open]) { overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .toc-sheet[open] { animation: sheet-in .34s cubic-bezier(.2, .8, .2, 1); }
+  .toc-sheet[open]::backdrop { animation: sheet-dim .3s ease; }
+  .toc-btn:not([hidden]) { animation: pill-in .3s ease; }
+}
+@keyframes sheet-in { from { transform: translateY(60%); } }
+@keyframes sheet-dim { from { opacity: 0; } }
+@keyframes pill-in { from { opacity: 0; transform: translate(-50%, 14px); } }
+
+/* the end of an essay is the next one, open on its cover: the same halves as its own first screen */
+.nx a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: min(88svh, 60vw); color: var(--ink); text-decoration: none; }
+.nx-pic { position: relative; overflow: hidden; }
+.nx-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s cubic-bezier(.2, .7, .2, 1); }
+.nx-copy { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; min-width: 0; padding: clamp(36px, 5vw, 90px) max(var(--gutter), (100vw - 1680px) / 2) clamp(36px, 5vw, 90px) clamp(28px, 4.4vw, 80px); }
+.nx-k { margin-bottom: clamp(16px, 2vw, 30px); font: 500 15px/1.4 var(--f-ui); color: var(--lead); }
+.nx .essay-title { display: block; margin: 0; }
+.nx-dek { margin-top: clamp(16px, 1.8vw, 28px); max-width: 26em; font: italic 400 clamp(18px, 1.5vw, 23px)/1.42 var(--f-text); color: var(--ink-2); text-wrap: pretty; }
+.nx-when { margin-top: 18px; font: 400 14px/1.5 var(--f-ui); color: var(--ink-3); }
+:root[data-lang="zh"] .nx-dek { font-style: normal; font-size: clamp(16.5px, 1.25vw, 19px); line-height: 1.8; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .nx a:hover .nx-pic img { transform: scale(1.025); } }
+.nx a:focus-visible { outline: 2px solid var(--ink); outline-offset: -6px; }
+.essay-nav.nx-also { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 28px clamp(28px, 5vw, 80px); padding-block: 34px 64px; }
+.essay-nav.nx-also::before { display: none; }
+.nx-same { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 20px; align-items: start; }
+.nx-same img { width: 86px; height: 104px; object-fit: cover; border-radius: 2px; box-shadow: 0 16px 26px -18px rgba(14, 15, 20, .6); }
+.nx-also .t { text-wrap: balance; }
+@media (max-width: 860px) {
+  .nx a { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .nx-pic { height: 58svh; min-height: 320px; }
+  .nx-copy { padding: 26px var(--gutter) 34px; }
+  .essay-nav.nx-also { grid-template-columns: minmax(0, 1fr); }
+}
+@media print { .nx, .toc-btn, .cp-pill, .essay-resume, .toc-s { display: none !important; } .es .essay-text .prose > p.first.zh::first-letter { color: inherit; } }
+@media (prefers-reduced-motion: reduce) { .nx-pic img, .toc-s, .sn { transition: none; } }

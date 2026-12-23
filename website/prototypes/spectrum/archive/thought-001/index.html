@@ -130,31 +130,63 @@
   })();
 </script>
 <script>
-  // Turning to an essay (spectrum.css, "turning a page"): the cover on the essay's page grows out of the
-  // small picture that led to it, and goes back into it on the way back.
+  // Turning a page (spectrum.css, "turning a page"). The bar stays where it is and the page under it
+  // changes. A picture that was pressed grows into the picture of the page it opens, and goes back into
+  // its place on the way back. The next and the previous essay, case or record turn over like a leaf.
   (function () {
     if (!("onpagereveal" in window) || !window.navigation) return;
+    var root = document.documentElement, KEY = "teachometry-leaf";
     function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
     function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
-    function picture(url) {
-      var to = path(url), all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
-      for (var i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return all[i];
-      // a case's page: its own headline, on the way in and on the way back to the list
-      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return seen(document.querySelector("[data-quote-open]"));
-      return /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+    // the link at the foot of a page that leads to the next one or the one before
+    function leaf(url) {
+      var to = path(url), links = document.querySelectorAll("[data-turn], .essay-nav a.next, .essay-nav a.prev"), i, a;
+      for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
+      return "";
     }
-    function turn(event, url) {
-      var t = event.viewTransition;
+    // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
+    function shelved(to) {
+      var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
+      if (!pic || path(a.href) !== to || !seen(a)) return null;
+      el = document.createElement("span");
+      el.className = "ax-lift " + pic[0];
+      el.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px";
+      document.body.appendChild(el);
+      return el;
+    }
+    // the picture two pages share, as [element, name]
+    function picture(url, arriving, back) {
+      var to = path(url), archive = /\/archive\//.test(to), own = document.querySelector(".ax-own"), all, i, el;
+      if (archive && own && arriving && !back) return [seen(own), "card"];
+      all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
+      for (i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return [all[i], archive ? "card" : all[i].hasAttribute("data-cover") ? "cover" : "quote"];
+      if (archive) return [own ? seen(own) : shelved(to), "card"];
+      // a case's page: its own headline, on the way in and on the way back to the list
+      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return [seen(document.querySelector("[data-quote-open]")), "quote"];
+      el = /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+      return [el, "cover"];
+    }
+    function turn(event, url, arriving, back) {
+      var t = event.viewTransition, way = "", named = [], shared;
       if (!t) return;
-      if (document.documentElement.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
-      var cover = url && picture(url), bar = document.querySelector(".bar");
-      if (!cover || !bar) return;
-      cover.style.viewTransitionName = cover.hasAttribute("data-cover") || cover.closest("[data-cover-open]") ? "cover" : "quote"; bar.style.viewTransitionName = "bar";
-      var done = function () { cover.style.viewTransitionName = bar.style.viewTransitionName = ""; };
+      if (root.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      // which way the leaf turns is read on the page being left and handed to the page that opens
+      try {
+        if (arriving) { way = sessionStorage.getItem(KEY) || ""; sessionStorage.removeItem(KEY); }
+        else { way = url ? leaf(url) : ""; if (way) sessionStorage.setItem(KEY, way); else sessionStorage.removeItem(KEY); }
+      } catch (e) { way = ""; }
+      function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
+      name(document.querySelector(".bar"), "bar");
+      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
+      var done = function () {
+        root.removeAttribute("data-leaf");
+        named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
+      };
       t.finished.then(done, done);
     }
-    addEventListener("pageswap", function (e) { turn(e, e.activation && e.activation.entry && e.activation.entry.url); });
-    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url); });
+    addEventListener("pageswap", function (e) { var a = e.activation; turn(e, a && a.entry && a.entry.url, false, a && a.navigationType === "traverse"); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url, true, a && a.navigationType === "traverse"); });
   })();
 </script>
 </head>
@@ -241,7 +273,10 @@
     <h2 class="s" id="test"><span class="n">03</span><span class="en">What would test it</span><span class="zh" lang="zh-CN">什么能检验它</span></h2>
     <p class="en">Uncued immediate, transfer and delayed checks on real learner work, across the three authored starting points the hypothesis record already fixes. None has been run; the record reserves them for real learners, not simulated ones.</p><p class="zh" lang="zh-CN">在假设记录已经固定的三个起点上，对真实学习者的作答做无提示的即时、迁移与延迟检查。这些都还没有做；假设记录明确把它们留给真实学习者，而不是模拟学生。</p>
     <h2 class="s" id="related"><span class="n">04</span><span class="en">Related records</span><span class="zh" lang="zh-CN">相关档案</span></h2>
-    <ul class="ax-rel"><li><a href="../questions/index.html#question-003"><span class="id">QUESTION-003</span><span class="t"><span class="en">Can a tutor reach the learner who is furthest behind?</span><span class="zh" lang="zh-CN">AI 导师能否帮到基础最薄弱的学生？</span></span></a></li></ul>
+    <div class="ax-net" style="--rows:2">
+      <div class="ax-net-me" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M50 50C78 50 78 50 100 50"/></svg><span class="ax-net-card p-01"></span></div>
+      <ul class="ax-rel"><li class="r" style="--row:1"><a href="../questions/index.html#question-003"><img src="../../assets/archive/parts/card-pic-05-s.webp" width="72" height="101" alt="" loading="lazy" decoding="async"><span><span class="id">QUESTION-003</span><span class="t"><span class="en">Can a tutor reach the learner who is furthest behind?</span><span class="zh" lang="zh-CN">AI 导师能否帮到基础最薄弱的学生？</span></span></span></a></li></ul>
+    </div>
 
     <h2 class="s" id="sources"><span class="n">05</span><span class="en">Sources</span><span class="zh" lang="zh-CN">来源</span></h2>
     <ul class="ax-srcs"><li><span class="k"><span class="en">Essay</span><span class="zh" lang="zh-CN">札记</span></span><span><span class="en"><a class="link" href="../../blog/when-learning-starts-to-feel-like-failure/index.html">When Learning Starts to Feel Like Failure</a> · September 30, 2026</span><span class="zh" lang="zh-CN"><a class="link" href="../../blog/when-learning-starts-to-feel-like-failure/index.html">当学习开始让人感到失败</a> · 2026 年 9 月 30 日</span></span></li><li><span class="k"><span class="en">Document</span><span class="zh" lang="zh-CN">文档</span></span><span><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/learner-starting-point-and-learning-cost-v0.1.md" rel="noopener">Learner starting points and avoidable learning cost v0.1</a> · November 2, 2026</span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/learner-starting-point-and-learning-cost-v0.1.md" rel="noopener">学习起点与可避免的学习成本 v0.1</a> · 2026 年 11 月 2 日</span></span></li><li><span class="k"><span class="en">Essay</span><span class="zh" lang="zh-CN">札记</span></span><span><span class="en"><a class="link" href="../../blog/arrogance-is-not-what-you-need/index.html">Arrogance Is Not What You Need</a> · November 6, 2026</span><span class="zh" lang="zh-CN"><a class="link" href="../../blog/arrogance-is-not-what-you-need/index.html">傲慢是你所不需要的</a> · 2026 年 11 月 6 日</span></span></li><li><span class="k"><span class="en">Document</span><span class="zh" lang="zh-CN">文档</span></span><span><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/pedagogical-principles/README.md#cross-cutting-prerequisite-accessibility-candidate-floor" rel="noopener">Pedagogical principles registry: prerequisite accessibility</a> · November 9, 2026</span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/research/pedagogical-principles/README.md#cross-cutting-prerequisite-accessibility-candidate-floor" rel="noopener">教学原则登记册：先修可及性</a> · 2026 年 11 月 9 日</span></span></li><li><span class="k"><span class="en">Essay</span><span class="zh" lang="zh-CN">札记</span></span><span><span class="en"><a class="link" href="../../blog/minimal-cognitive-steps/index.html">Where Did the Last Student Go?</a> · November 30, 2026</span><span class="zh" lang="zh-CN"><a class="link" href="../../blog/minimal-cognitive-steps/index.html">最后一名哪里去了？</a> · 2026 年 11 月 30 日</span></span></li><li><span class="k"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></span><span><span class="en"><a class="link" href="../../charter/index.html#accessibility">Charter II, Access to Education</a> · December 1, 2026</span><span class="zh" lang="zh-CN"><a class="link" href="../../charter/index.html#accessibility">宪章第二节 · 教育可及性</a> · 2026 年 12 月 1 日</span></span></li></ul>

@@ -52,6 +52,74 @@
     window.addEventListener("beforeprint", function () { Array.prototype.forEach.call(parts, function (d) { d.open = true; }); sync(); });
   }
 
+  // ------------------------------------------------------------ code: a link to lines of code opens them in place, as they were at the commit the record names; the way to GitHub stands beside them
+  var codeAt = document.querySelector("main[data-code]");
+  if (codeAt && window.fetch) (function () {
+    var held = null, count = 0;
+    function lines() {
+      held = held || window.fetch(codeAt.getAttribute("data-code")).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
+      return held;
+    }
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+    function sheet(a, pin) {
+      var last = pin.from + pin.lines.length - 1, z = zh();
+      var fig = el("figure", "ax-code"), cap = el("figcaption"), pre = el("pre"), code = el("code");
+      cap.appendChild(el("b", "", pin.path));
+      cap.appendChild(el("span", "", z ? "第 " + (last === pin.from ? last : pin.from + "–" + last) + " 行 · 提交 " + pin.commit : (last === pin.from ? "line " + last : "lines " + pin.from + "–" + last) + " · commit " + pin.commit));
+      var out = el("a", "", z ? "在 GitHub 上看" : "See it on GitHub");
+      out.href = a.href; out.rel = "noopener"; out.setAttribute("data-out", "");
+      cap.appendChild(out);
+      pin.lines.forEach(function (text, i) {
+        var row = el("span", "row");
+        row.appendChild(el("i", "", String(pin.from + i)));
+        row.appendChild(document.createTextNode(text + "\n"));
+        code.appendChild(row);
+      });
+      pre.tabIndex = 0;
+      pre.setAttribute("role", "region");
+      pre.setAttribute("aria-label", pin.path);
+      pre.appendChild(code);
+      fig.appendChild(cap); fig.appendChild(pre);
+      return fig;
+    }
+    // under the row of a table, at the end of a list's item, or after the paragraph
+    function place(a, fig) {
+      var row = a.closest("tr");
+      if (row) {
+        var wide = 0;
+        Array.prototype.forEach.call(row.cells, function (c) { wide += c.colSpan; });
+        var tr = el("tr", "ax-coderow"), td = el("td");
+        td.colSpan = wide; td.appendChild(fig); tr.appendChild(td);
+        row.parentNode.insertBefore(tr, row.nextSibling);
+        return tr;
+      }
+      var li = a.closest("li");
+      if (li) li.appendChild(fig);
+      else { var p = a.closest("p, blockquote, figcaption, dd") || a; p.parentNode.insertBefore(fig, p.nextSibling); }
+      return fig;
+    }
+    Array.prototype.forEach.call(codeAt.querySelectorAll("a[data-lines]"), function (a) {
+      a.classList.add("ax-pinned");
+      a.setAttribute("aria-expanded", "false");
+    });
+    codeAt.addEventListener("click", function (event) {
+      var a = event.target.closest && event.target.closest("a.ax-pinned");
+      if (!a || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      var open = a.axCode;
+      if (open) { open.remove(); a.axCode = null; a.setAttribute("aria-expanded", "false"); return; }
+      lines().then(function (all) {
+        var pin = all[a.href];
+        if (!pin) throw new Error("no lines");
+        if (a.axCode) return;
+        a.axCode = place(a, sheet(a, pin));
+        a.axCode.id = "code-" + (count += 1);
+        a.setAttribute("aria-controls", a.axCode.id);
+        a.setAttribute("aria-expanded", "true");
+      }).catch(function () { location.href = a.href; });
+    });
+  })();
+
   // ------------------------------------------------------------ status hovers follow the page language
   function hints() {
     var lang = zh() ? "zh" : "en";
@@ -67,6 +135,57 @@
 
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   var thisScript = document.currentScript;
+
+  // ------------------------------------------------------------ the cover: over the core boxes the pointer carries a loupe, so the pencil on their labels can be read
+  var cover = document.querySelector("[data-loupe]");
+  if (cover && window.matchMedia("(hover: hover) and (pointer: fine)").matches) (function () {
+    var pic = cover.querySelector("img");
+    // the outline of the three boxes in the picture, as fractions of its width and height (the floor holds nothing to read)
+    var BOXES = [[0.40, 0.235], [0.625, 0.21], [0.635, 0.12], [0.80, 0.10], [1.01, 0.18], [1.01, 0.79], [0.62, 0.945], [0.60, 0.80], [0.40, 0.32]];
+    var ZOOM = 2.5;
+    var lens = null, waiting = 0, last = null;
+    // how the picture lies in the stage (object-fit: cover, and its object-position)
+    function lie() {
+      var W = cover.clientWidth, H = cover.clientHeight, w = pic.naturalWidth || 16, h = pic.naturalHeight || 9;
+      var k = Math.max(W / w, H / h);
+      var at = window.getComputedStyle(pic).objectPosition.split(" ").map(parseFloat);
+      return { w: w * k, h: h * k, x: (W - w * k) * at[0] / 100, y: (H - h * k) * at[1] / 100 };
+    }
+    function inside(u, v) {
+      var on = false;
+      for (var i = 0, j = BOXES.length - 1; i < BOXES.length; j = i, i += 1) {
+        var a = BOXES[i], b = BOXES[j];
+        if ((a[1] > v) !== (b[1] > v) && u < (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1]) + a[0]) on = !on;
+      }
+      return on;
+    }
+    function draw() {
+      waiting = 0;
+      var box = cover.getBoundingClientRect(), x = last.x - box.left, y = last.y - box.top, p = lie();
+      var u = (x - p.x) / p.w, v = (y - p.y) / p.h;
+      var on = pic.naturalWidth > pic.naturalHeight && inside(u, v);
+      if (on && !lens) {
+        lens = document.createElement("span");
+        lens.className = "ax-loupe";
+        lens.setAttribute("aria-hidden", "true");
+        lens.style.backgroundImage = 'url("' + cover.getAttribute("data-loupe") + '")';
+        cover.appendChild(lens);
+      }
+      cover.classList.toggle("seek", on);
+      if (!lens) return;
+      lens.classList.toggle("on", on);
+      if (!on) return;
+      lens.style.transform = "translate(" + x.toFixed(1) + "px, " + y.toFixed(1) + "px)";
+      lens.style.backgroundSize = (p.w * ZOOM).toFixed(0) + "px " + (p.h * ZOOM).toFixed(0) + "px";
+      lens.style.backgroundPosition = (118 - u * p.w * ZOOM).toFixed(1) + "px " + (118 - v * p.h * ZOOM).toFixed(1) + "px";
+    }
+    cover.addEventListener("pointermove", function (event) {
+      if (event.pointerType !== "mouse") return;
+      last = { x: event.clientX, y: event.clientY };
+      if (!waiting) waiting = window.requestAnimationFrame(draw);
+    });
+    cover.addEventListener("pointerleave", function () { cover.classList.remove("seek"); if (lens) lens.classList.remove("on"); });
+  })();
 
   // ------------------------------------------------------------ the carousel: the postcards turn on an arc, one shelf in sight at a time; the card in front is chosen
   var ring = document.querySelector(".ax-ring");
@@ -86,6 +205,22 @@
     var play = pick.querySelector(".ax-play");
     var shelves = side ? Array.prototype.slice.call(side.querySelectorAll(".ax-idx button")) : [];   // the index of shelves
     var firsts = shelves.map(function (b) { return Number(b.getAttribute("data-first")); });
+    // under the cards, a scale with one mark for each of them, the shelves set a little apart: it is read
+    // like the depth marks on a core box, and dragged like a ruler
+    var scale = pick.querySelector("[data-scale]");
+    var marks = [], hand = null;
+    if (scale) {
+      scale.innerHTML = '<div class="track">' + pcs.map(function (_pc, i) { return '<i' + (i > 0 && firsts.indexOf(i) >= 0 ? ' class="gap"' : "") + "></i>"; }).join("") + '<b></b></div>';
+      marks = Array.prototype.slice.call(scale.querySelectorAll("i"));
+      hand = scale.querySelector("b");
+      scale.setAttribute("role", "slider");
+      scale.setAttribute("tabindex", "0");
+      scale.setAttribute("aria-valuemin", "1");
+      scale.setAttribute("aria-valuemax", String(pcs.length));
+      scale.setAttribute("data-aria-label-en", "Turn to a card");
+      scale.setAttribute("data-aria-label-zh", "转到哪一张");
+      scale.setAttribute("aria-label", zh() ? "转到哪一张" : "Turn to a card");
+    }
     var narrow = window.matchMedia("(max-width: 680px)");
     var N = pcs.length;
     var STEP = 26;     // degrees between two cards on the arc
@@ -122,6 +257,10 @@
       links[i].setAttribute("tabindex", "0");
       cards[id(i)].hidden = false;
       pos.textContent = (i + 1) + " / " + N;
+      if (scale) {
+        scale.setAttribute("aria-valuenow", String(i + 1));
+        scale.setAttribute("aria-valuetext", links[i].querySelector(".ax-pc-name").textContent.trim());
+      }
       var on = 0;
       firsts.forEach(function (f, k) { if (f <= i) on = k; });
       shelves.forEach(function (b, k) { b.setAttribute("aria-pressed", k === on ? "true" : "false"); });
@@ -146,7 +285,18 @@
         pc.classList.toggle("out", o < 0.01);
       });
     }
-    function setAngle(a) { angle = a; spin.style.setProperty("--a", (a + scrollA).toFixed(2) + "deg"); place(); }
+    // where card f (a fraction between two cards) stands on the scale, in px
+    function markAt(f) {
+      var i = Math.max(0, Math.min(N - 1, Math.floor(f))), j = Math.min(N - 1, i + 1);
+      return marks[i].offsetLeft + (marks[j].offsetLeft - marks[i].offsetLeft) * Math.min(1, Math.max(0, f - i));
+    }
+    function point() {
+      if (!scale) return;
+      var f = (((-(angle + scrollA) / STEP) % N) + N) % N;
+      hand.style.transform = "translateX(" + markAt(f > N - 0.5 ? 0 : f).toFixed(1) + "px)";
+      marks.forEach(function (m, i) { m.style.setProperty("--n", Math.max(0, 1 - Math.abs(i - f) / 3).toFixed(2)); });
+    }
+    function setAngle(a) { angle = a; spin.style.setProperty("--a", (a + scrollA).toFixed(2) + "deg"); place(); point(); }
     function frontOf(a) { return wrap(Math.round(-(a + scrollA) / STEP)); }
     function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
     function animateTo(a, ms) {
@@ -174,7 +324,7 @@
     // the arc's size follows its column: the card in front about 320 px tall on a wide screen, smaller
     // where the two cards either side would not fit; on a phone the outer ones go past the edges
     function size() {
-      place();
+      place(); point();
       var w = ring.clientWidth;
       var s = narrow.matches ? Math.max(0.62, Math.min(0.95, w / 420)) : Math.max(0.7, Math.min(1.2, w / 800));
       var R = 435 * s;
@@ -327,6 +477,30 @@
     ring.addEventListener("pointerup", release);
     ring.addEventListener("pointercancel", release);
 
+    // the scale: press or drag anywhere on it, or use the arrow keys
+    if (scale) {
+      var held2 = null;
+      var toMark = function (event) {
+        var x = event.clientX - scale.firstChild.getBoundingClientRect().left, best = 0, near = Infinity;
+        marks.forEach(function (m, i) { var d = Math.abs(m.offsetLeft - x); if (d < near) { near = d; best = i; } });
+        if (best !== current) turnTo(best, 420);
+      };
+      scale.addEventListener("pointerdown", function (event) {
+        if (event.button !== 0) return;
+        held2 = event.pointerId; stopAuto();
+        try { scale.setPointerCapture(held2); } catch { /* the pointer is gone */ }
+        scale.classList.add("drag");
+        toMark(event);
+      });
+      scale.addEventListener("pointermove", function (event) { if (event.pointerId === held2) toMark(event); });
+      ["pointerup", "pointercancel"].forEach(function (name) { scale.addEventListener(name, function () { held2 = null; scale.classList.remove("drag"); }); });
+      scale.addEventListener("keydown", function (event) {
+        var to = { ArrowLeft: current - 1, ArrowDown: current - 1, ArrowRight: current + 1, ArrowUp: current + 1, Home: 0, End: N - 1 }[event.key];
+        if (to === undefined) return;
+        event.preventDefault(); stopAuto(); turnTo(to, 420);
+      });
+    }
+
     // a click turns a card to the front; a click on the card in front opens it
     var pressed = false;
     ring.addEventListener("pointerdown", function () { pressed = true; }, true);
@@ -358,7 +532,21 @@
       window.clearTimeout(wheelEnd);
       wheelEnd = window.setTimeout(function () { turnTo(frontOf(angle), 500); }, 140);
     }, { passive: false });
-    shelves.forEach(function (b, k) { b.addEventListener("click", function () { stopAuto(); turnTo(firsts[k]); }); });
+    shelves.forEach(function (b, k) {
+      b.addEventListener("click", function () { stopAuto(); turnTo(firsts[k]); });
+      // pointed at, a shelf brings its own cards round, and they rise; its marks on the scale darken
+      var wait = 0;
+      function light(on) {
+        pcs.forEach(function (pc, i) { pc.classList.toggle("lit", on && shelfOf[i] === k); });
+        marks.forEach(function (m, i) { m.classList.toggle("lit", on && shelfOf[i] === k); });
+      }
+      b.addEventListener("pointerenter", function (event) {
+        if (event.pointerType !== "mouse") return;
+        light(true);
+        wait = window.setTimeout(function () { if (shelfOf[current] !== k) { stopAuto(); turnTo(firsts[k]); } }, 170);
+      });
+      b.addEventListener("pointerleave", function () { window.clearTimeout(wait); light(false); });
+    });
     prev.addEventListener("click", function () { stopAuto(); turnTo(current - 1); });
     next.addEventListener("click", function () { stopAuto(); turnTo(current + 1); });
 
@@ -388,20 +576,6 @@
     }
   })();
 
-  // ------------------------------------------------------------ the strata: each month has its own layer, level with it; the month at the middle of the screen is lit
-  var dig = document.querySelector(".ax-dig");
-  if (dig && "IntersectionObserver" in window) (function () {
-    var months = Array.prototype.slice.call(dig.querySelectorAll(".ax-month"));
-    if (!months.length) return;
-    function at(i) { months.forEach(function (m, n) { m.classList.toggle("on", n === i); }); }
-    var seen = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) { if (entry.isIntersecting) at(months.indexOf(entry.target)); });
-    }, { rootMargin: "-50% 0px -50% 0px" });
-    months.forEach(function (m) { seen.observe(m); });
-    dig.classList.add("live");
-    at(0);
-  })();
-
   // the address keeps a page's filters, so a reload or a shared link shows the same list (defaults stay out of it)
   function keepInAddress(values) {
     if (!window.history || !window.history.replaceState) return;
@@ -429,6 +603,26 @@
     button.addEventListener("click", function () { showShelf(button.getAttribute("data-shelf")); });
   });
   if (shelfButtons.length && asked.get("shelf") && shelfButtons.some(function (b) { return b.getAttribute("data-shelf") === asked.get("shelf"); })) showShelf(asked.get("shelf"));
+
+  // ------------------------------------------------------------ open questions: one open at a time. The line pressed stays where it is on the screen, whatever closes above it
+  var questions = Array.prototype.slice.call(document.querySelectorAll(".ax-q"));
+  function only(one) {
+    questions.forEach(function (q) {
+      if (q === one || !q.open) return;
+      q.classList.add("now");
+      q.open = false;
+      window.requestAnimationFrame(function () { window.requestAnimationFrame(function () { q.classList.remove("now"); }); });
+    });
+  }
+  questions.forEach(function (q) {
+    q.firstElementChild.addEventListener("click", function (event) {
+      if (q.open || (event.target.closest && event.target.closest("a"))) return;
+      var line = q.firstElementChild, top = line.getBoundingClientRect().top;
+      only(q);
+      var moved = line.getBoundingClientRect().top - top;
+      if (moved) window.scrollBy({ top: moved, behavior: "instant" });
+    });
+  });
 
   // ------------------------------------------------------------ the register: search, type, shelf, order
   var table = document.querySelector(".b-reg");
@@ -499,9 +693,25 @@
 
   // the toolbar stays on screen while the list scrolls under it: a row reached with Tab stops below it, not behind it
   var tools = document.querySelector(".b-tools");
+  var fullHeight = 0;
   function toolsHeight() {
     var held = tools && window.getComputedStyle(tools).position === "sticky";
     root.style.setProperty("--tools-h", held ? tools.offsetHeight + "px" : "0px");
+  }
+  // once the list scrolls under it, the toolbar folds to one line and gives the page the room back
+  if (tools && "IntersectionObserver" in window) {
+    var edge = document.createElement("div");
+    edge.style.height = "1px";
+    tools.parentNode.insertBefore(edge, tools);
+    new IntersectionObserver(function (entries) {
+      if (window.getComputedStyle(tools).position !== "sticky") { tools.classList.remove("tight"); return; }
+      var past = !entries[0].isIntersecting && entries[0].boundingClientRect.top < window.innerHeight / 2;
+      if (past === tools.classList.contains("tight")) return;
+      if (past) fullHeight = tools.offsetHeight;
+      tools.classList.toggle("tight", past);
+      tools.style.setProperty("--tools-give", past ? Math.max(0, fullHeight - tools.offsetHeight) + "px" : "0px");
+      toolsHeight();
+    }, { rootMargin: "-" + (Math.round(parseFloat(window.getComputedStyle(root).getPropertyValue("--bar-h")) || 60) + 2) + "px 0px 0px 0px" }).observe(edge);
   }
   toolsHeight();
   window.addEventListener("resize", toolsHeight);

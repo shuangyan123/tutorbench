@@ -1,4 +1,4 @@
-/* global document, navigator, window */
+/* global document, navigator, window, CustomEvent */
 // Teachometry · copying the email address. On Work with us a button stands beside the address; on Contact
 // the address itself is the button and data-says names the line that answers. The address is always text
 // on the page, because a mailto: link may do nothing in some viewers (or open the system's "choose an
@@ -27,6 +27,8 @@
     button.addEventListener("click", function () {
       var done = function (ok) {
         say(ok ? "done" : "select");
+        var mail = document.getElementById(button.getAttribute("aria-controls"));
+        if (ok && mail && mail !== button) document.dispatchEvent(new CustomEvent("copied", { detail: mail }));   // the address beside the button lights up (spectrum.js); Contact's marks itself
         window.clearTimeout(reset);
         reset = window.setTimeout(function () { say("idle"); }, 2200);
       };

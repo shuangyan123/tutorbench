@@ -64,7 +64,7 @@
 
   --gutter: max(16px, min(4vw, 56px));
   --maxw: 1320px;
-  --bar-h: 60px;
+  --bar-h: 60px; --bar-edge: var(--bar-h);   /* the bar, and where its lower edge stands: 0 while it is away */
   color-scheme: only light;   /* a light magazine: browsers that darken pages on their own (Android Chrome's auto dark) leave it as designed */
 }
 /* the earlier glass beads, kept for comparison: #beads */
@@ -115,6 +115,17 @@ body[data-light="essays"] { --light: url(assets/light/essays.webp); }
 body[data-light="micro"] { --light: url(assets/light/micro.webp); }
 body[data-light="archive"] { --light: url(assets/light/archive.webp); }
 body[data-light="observatory"] { --light: url(assets/light/observatory.webp); }
+/* the light turns as you read: over a page it goes round to the other side and warms, as it does over an
+   afternoon. The second layer is the same light from the other side; it rises with the scroll (a browser
+   without scroll timelines keeps the light where it is). The home page has its own hours (home.css). */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :where(:root:not([data-motion="reduce"])) body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0;
+      background: linear-gradient(200deg, rgba(255, 214, 200, .34), rgba(255, 214, 200, 0) 52%), var(--light) center / cover no-repeat; transform: scaleX(-1);
+      animation: light-round linear both; animation-timeline: scroll(root block); animation-range: 0 max(100%, 360vh); }
+  }
+}
+@keyframes light-round { to { opacity: 1; } }
 img, svg { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; }
@@ -180,13 +191,27 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
   padding-top: env(safe-area-inset-top, 0px);
   padding-left: max(var(--gutter), env(safe-area-inset-left, 0px)); padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-  border-bottom: 1px solid transparent; transition: background .4s, border-color .4s;
+  border-bottom: 1px solid transparent; transition: background .4s, border-color .4s, transform .36s cubic-bezier(.2, .7, .2, 1);
 }
+/* reading down, the bar steps aside; the first scroll back up brings it in again (spectrum.js §2). On an
+   essay its lower edge stays, with the line that shows how far the reader is. */
+:root[data-bar-away] { --bar-edge: 0px; }
+:root[data-bar-away] .bar { transform: translateY(-100%); }
+:root[data-bar-away] .bar:has(.read-line) { transform: translateY(calc(-100% + 1px)); }
 .bar, .bar[data-scrolled] { background: rgba(204, 214, 236, .78); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); border-bottom-color: var(--hair); }
 .wordmark { font-family: "Instrument Serif", "Instrument Serif Fallback", serif; font-size: 26px; letter-spacing: -.01em; line-height: 1; justify-self: start; }
 .nav { --nav-gap: clamp(14px, 2vw, 30px); display: flex; gap: var(--nav-gap); font-size: 13.5px; }
 .nav a { color: var(--ink-2); display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; transition: color .2s; }
 .nav a:hover { color: var(--ink); }
+/* a short line stands under the section you are in, and goes to the one pointed at (spectrum.js §2) */
+.nav a { position: relative; }
+.nav a::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 22px; height: 1.5px; margin-left: -11px; background: var(--ink); transform: scaleX(0); transition: transform .34s cubic-bezier(.3, .1, .1, 1); }
+.nav a:is(:hover, :focus-visible)::after { transform: none; }
+.nav a[aria-current="page"]::after { transform: translateX(var(--to, 0px)); }
+/* the line's own part in a page change, only at widths where the bar does not fold: a named box that
+   disappears after the page has opened would call the whole turn off */
+@media (min-width: 1200px) { .nav a[aria-current="page"]::after { view-transition-name: here; } }
+.nav:has(a[aria-current="page"]) a:not([aria-current="page"])::after { content: none; }
 /* Work with us: after the issue's own sections, set off by a hairline */
 .nav .nav-work { --work-gap: clamp(4px, .8vw, 12px); position: relative; margin-left: var(--work-gap); }
 /* midway between Essays and Work with us, whatever the gap */
@@ -441,12 +466,20 @@ html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: non
 .foot-top svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------------------------------------------------------------- reveal */
-[data-reveal] { transform: translateY(18px); transition: transform 1s cubic-bezier(.2, .7, .2, 1); }
-[data-reveal][data-in] { transform: none; }
+/* On the way down a page its large titles rise line by line out of their own lines, its pictures come up
+   like prints in a tray, and the text stands still (spectrum.js §6). A picture still on its way shows a
+   blurred stand-in of itself (data-soft, set by the site build from tools/placeholders.json). */
+[data-rise] { opacity: 0; }
+img[data-soft] { background: var(--soft) center / cover no-repeat; }
+img[data-dev] { filter: blur(6px) brightness(1.16) contrast(.5) saturate(.35); clip-path: inset(0); }
+img[data-dev="in"] { animation: develop 1.25s cubic-bezier(.35, .1, .25, 1) both; }
+@keyframes develop { to { filter: blur(0) brightness(1) contrast(1) saturate(1); } }
 
 /* ---------------------------------------------------------------- responsive */
 /* just above the width where the nav folds into the menu, its six links sit a little closer */
 @media (max-width: 1220px) { .nav { --nav-gap: 16px; } }
+.bar[data-snug] { grid-template-columns: auto 1fr auto; }
+.bar[data-snug] .nav { justify-self: center; }
 .bar[data-fold] { grid-template-columns: 1fr auto; }   /* the links don't fit: they are in the menu (spectrum.js) */
 .bar[data-fold] .nav { display: none; }
 @media (max-width: 1100px) {
@@ -487,11 +520,9 @@ html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: non
 /* ---------------------------------------------------------------- reduced motion */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  [data-reveal] { transform: none; transition: none; }
   .rail::after { --beam: 1; transition: none; }
   .hero, .hero[data-hero] { height: auto; }
 }
-:root[data-motion="reduce"] [data-reveal] { transform: none; transition: none; }
 :root[data-motion="reduce"] .rail::after { --beam: 1; transition: none; }
 :root[data-motion="reduce"] { scroll-behavior: auto; }
 :root[data-motion="reduce"] .hero, :root[data-motion="reduce"] .hero[data-hero] { height: auto; }
@@ -580,6 +611,13 @@ pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) tr
 .fn-pop a { color: var(--ink); border-bottom: 1px solid var(--hair-2); }
 .fn-back, .essay-text .sources .notes-list a.fn-back { display: inline-block; min-width: 24px; box-sizing: border-box; padding: 6px 4px; margin-block: -4px; text-align: center; border: 0; font-family: var(--f-mono); font-size: .9em; line-height: 1; color: var(--ink-3); }
 .fn-back:hover { color: var(--ink); }
+/* words that have just been copied light up where they stand (spectrum.js, "copied") */
+.copied { position: absolute; left: 0; top: 0; z-index: 30; pointer-events: none; mix-blend-mode: multiply; }
+.copied i { position: absolute; border-radius: 3px; background: color-mix(in srgb, var(--lead, var(--c3)) 20%, #fff); transform-origin: 0 50%; }
+/* the key that turns the page, beside the link it stands for */
+.essay-nav kbd, .nx kbd { display: inline-grid; place-items: center; min-width: 20px; height: 18px; margin-inline: 0 8px; padding: 0 4px; border: 1px solid var(--hair-2); border-radius: 4px; font: 500 11px/1 var(--f-ui); letter-spacing: 0; color: var(--ink-3); vertical-align: 1px; transition: color .2s, border-color .2s; }
+:is(.essay-nav .next, .nx) kbd { margin-inline: 8px 0; }
+a:hover :is(.kicker, .nx-k) kbd { color: var(--ink); border-color: currentColor; }
 /* a section's own link, beside its heading */
 /* the "#" follows its heading's size but never under 12 px, and is a 24 × 24 target */
 .h-link { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 0 2px; font: 400 max(.5em, 12px)/1 var(--f-mono); color: var(--ink-3); vertical-align: middle; opacity: 0; transition: opacity .2s; }
@@ -614,6 +652,9 @@ pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) tr
   body::before, .bar, .menu, .skip, .foot-grid, .foot-top, .essay-share, .essay-toc, .read-line,
   .ch-index, .essay-nav, .issue-row, [data-share], .cx-rail, .hero-hint { display: none !important; }
   main { padding-top: 0 !important; }
+  body::after, .copied, .essay-nav kbd, .nx kbd { display: none !important; }
+  [data-rise] { opacity: 1 !important; }
+  img[data-dev] { filter: none !important; animation: none !important; }
   * { box-shadow: none !important; text-shadow: none !important; }
   .essay-text a[href^="http"]::after, .ch-text a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .8em; overflow-wrap: anywhere; }
   h1, h2, h3 { break-after: avoid; }
@@ -636,9 +677,43 @@ button.cta { cursor: pointer; }   /* its colour comes from .cta-ink / .cta-line:
 .cite-copy:hover { border-color: var(--ink); }
 .cite-copy:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
+/* ---------------------------------------------------------------- a figure, full screen (viewer.js) */
+img[data-view] { cursor: zoom-in; }
+.vw-open { position: absolute; z-index: 1; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: rgba(240, 244, 252, .72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: var(--ink); cursor: zoom-in; opacity: 0; transform: scale(.86); transition: opacity .25s, transform .25s; }
+.vw-open[hidden] { display: none; }
+.vw-open svg, .vw button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+figure:hover > .vw-open, figure:hover .vw-open, .vw-open:focus-visible { opacity: 1; transform: none; }
+@media (hover: none) { .vw-open { opacity: .86; transform: none; } }
+.vw { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); overflow: hidden; overscroll-behavior: contain; }
+.vw[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.vw::backdrop { background: none; }
+.vw::before { content: ""; position: absolute; inset: 0; background: var(--light) center / cover no-repeat, var(--bg); animation: vw-in .4s ease both; }
+.vw.out::before { animation: vw-out .36s ease both; }
+.vw-foot, .vw-close { animation: vw-in .4s .16s ease both; }
+.vw.out :is(.vw-foot, .vw-close) { animation: vw-out .16s ease both; }
+@keyframes vw-in { from { opacity: 0; } }
+@keyframes vw-out { to { opacity: 0; } }
+.vw-stage { position: relative; display: grid; place-items: center; min-height: 0; padding: 22px 0 0; cursor: zoom-out; }
+.vw-stage[data-pan] { place-items: center start; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; cursor: default; scrollbar-width: none; }
+.vw-stage img { max-width: none; object-fit: contain; transform-origin: 0 0; box-shadow: 0 44px 70px -40px rgba(38, 40, 78, .5), 0 2px 6px rgba(38, 40, 78, .12); }
+.vw-foot { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 32px; align-items: center; min-height: 92px; padding: 16px max(var(--gutter), env(safe-area-inset-right, 0px)) max(18px, env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px)); }
+.vw-cap { max-width: 62em; font: 400 15px/1.5 var(--f-text); color: var(--ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.vw-cap b { font: 500 11px/1 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); margin-right: 10px; }
+:root[data-lang="zh"] .vw-cap { font-size: 14px; line-height: 1.75; }
+.vw-keys { display: flex; align-items: center; gap: 8px; }
+.vw-keys[hidden] { display: none; }
+.vw-n { margin-right: 10px; font: 400 14px/1 var(--f-ui); font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.vw button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--hair-2); border-radius: 50%; background: rgba(240, 244, 252, .6); cursor: pointer; transition: border-color .2s; }
+.vw button:hover { border-color: var(--ink); }
+.vw .vw-close { position: absolute; right: max(18px, env(safe-area-inset-right, 0px)); top: max(16px, env(safe-area-inset-top, 0px)); }
+@media (max-width: 700px) { .vw-foot { grid-template-columns: minmax(0, 1fr); padding-top: 14px; } .vw-keys { justify-self: end; } }
+@media (prefers-reduced-motion: reduce) { .vw::before, .vw-foot, .vw-close, .vw.out::before { animation: none; } }
+
 /* ---------------------------------------------------------------- turning a page
-   Between two pages of the site the old one fades into the new one, and an essay's cover grows out of the
-   small picture that was pressed (the script in the head of index.html says which picture that is). */
+   The bar stays put and the page under it changes. An essay's cover, a learner's words or a record's
+   postcard grows out of the small one that was pressed; the next and the previous essay, case or record
+   turn over like a leaf (the script in the head of index.html says which it is). */
+.ax-lift { position: fixed; background: var(--pic) center / contain no-repeat; pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
@@ -648,5 +723,23 @@ button.cta { cursor: pointer; }   /* its colour comes from .cta-ink / .cta-line:
   /* the same turn for a learner's words: from the card to the headline of the case's own page */
   ::view-transition-group(quote) { animation-duration: .5s; animation-timing-function: cubic-bezier(.32, .02, .12, 1); }
   ::view-transition-old(quote), ::view-transition-new(quote) { width: 100%; height: auto; animation-duration: .26s; }
-  ::view-transition-group(bar) { z-index: 1; }
+  /* a record's postcard, from the shelf, the register or a related record to the head of its page */
+  ::view-transition-group(card) { animation-duration: .74s; animation-timing-function: cubic-bezier(.36, .02, .14, 1); z-index: 1; }
+  ::view-transition-old(card), ::view-transition-new(card) { width: 100%; height: 100%; object-fit: contain; animation-duration: .34s; }
+  ::view-transition-group(bar) { z-index: 2; }
+  ::view-transition-old(bar) { display: none; }
+  ::view-transition-new(bar) { animation: none; }
+  /* the short line under the section you are in slides to the next one */
+  ::view-transition-group(here) { z-index: 3; animation-duration: .46s; animation-timing-function: cubic-bezier(.3, .1, .1, 1); }
+  /* a leaf: hinged on the left edge, over the page that opens or the page that is left */
+  :root[data-leaf]::view-transition-old(root), :root[data-leaf]::view-transition-new(root) {
+    mix-blend-mode: normal; transform-origin: 0 50%; backface-visibility: hidden; animation-duration: .8s; animation-timing-function: cubic-bezier(.46, .04, .2, 1); animation-fill-mode: both; }
+  :root[data-leaf="next"]::view-transition-old(root) { z-index: 1; animation-name: leaf-over; box-shadow: 0 0 70px rgba(38, 40, 78, .34); }
+  :root[data-leaf="next"]::view-transition-new(root) { animation-name: leaf-lit; }
+  :root[data-leaf="prev"]::view-transition-new(root) { z-index: 1; animation-name: leaf-back; box-shadow: 0 0 70px rgba(38, 40, 78, .34); }
+  :root[data-leaf="prev"]::view-transition-old(root) { animation-name: leaf-dim; }
 }
+@keyframes leaf-over { from { transform: perspective(3000px) rotateY(0); } 60% { filter: brightness(.94); } to { transform: perspective(3000px) rotateY(-92deg); filter: brightness(.82); } }
+@keyframes leaf-back { from { transform: perspective(3000px) rotateY(-92deg); filter: brightness(.82); } 40% { filter: brightness(.94); } to { transform: perspective(3000px) rotateY(0); } }
+@keyframes leaf-lit { from { filter: brightness(.86); } }
+@keyframes leaf-dim { to { filter: brightness(.86); } }

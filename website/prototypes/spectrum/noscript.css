@@ -14,7 +14,6 @@
 .masthead { margin-top: 0; }
 .seq.seq-still { opacity: 1; }
 @media (max-aspect-ratio: 9/10) { .seq-still { left: 50%; top: 34%; width: 92vw; height: 92vw; transform: translate(-50%, -50%); } }
-[data-reveal] { transform: none; }
 
 /* a reply to judge: the three readings of it, one after another */
 .judge-why p[hidden] { display: block; }
@@ -26,3 +25,7 @@
 /* the contact address is a button only so that a click can copy it: without scripts it is a line of type */
 .ct-mail button[data-copy-text] { display: block !important; cursor: text; user-select: text; }
 #contact-copy { display: none; }
+
+/* the methodology's line from a case to a result: drawn already */
+.flow .fl-line path:not(.fl-edge) { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; }
+.flow :is(.fl-s, .fl-end, .fl-g) { opacity: 1 !important; }

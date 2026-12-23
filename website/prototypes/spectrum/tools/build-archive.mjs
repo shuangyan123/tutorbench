@@ -217,6 +217,21 @@ const PICTURES = 24;
 const PIC_FROM = { research: 0, question: 8, thought: 18 };
 const postcardOf = (r) => pad((Number(r.id.slice(-3)) * 7 + PIC_FROM[r.type]) % PICTURES);
 
+/** the record's postcard, small: beside its row in the register, and in the graph of related records */
+const thumb = (from, r) => link(from, `assets/archive/parts/card-pic-${postcardOf(r)}-s.webp`);
+
+/** the records related to this one, as a small graph: its own card in the middle, theirs around it, a thread to each */
+function related(from, r, rel, k) {
+  const right = Math.ceil(rel.length / 2), left = rel.length - right;
+  // the rows are counted in halves, so that a side with one card fewer stands level with the gaps of the other
+  const seat = (i) => { const side = i % 2 === 0 ? "r" : "l"; const n = i >> 1; const half = 2 * n + (side === "l" ? right - left : 0); return { side, half, y: Number((((half + 1) / (2 * right)) * 100).toFixed(2)) }; };
+  const threads = rel.map((_x, i) => { const { side, y } = seat(i); const end = side === "r" ? 100 : 0; const bend = side === "r" ? 78 : 22; return `<path d="M50 50C${bend} 50 ${bend} ${y} ${end} ${y}"/>`; }).join("");
+  return `<div class="ax-net" style="--rows:${2 * right}">
+      <div class="ax-net-me" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${threads}</svg><span class="ax-net-card p-${postcardOf(r)}"></span></div>
+      <ul class="ax-rel">${rel.map((x, i) => { const { side, half } = seat(i); return `<li class="${side}" style="--row:${half + 1}"><a href="${recordHref(from, x.id)}"><img src="${thumb(from, x)}" width="72" height="101" alt="" loading="lazy" decoding="async"${x.type === "question" ? "" : " data-cover"}><span><span class="id">${x.id}</span><span class="t">${k.I(x.title)}</span></span></a></li>`; }).join("")}</ul>
+    </div>`;
+}
+
 const kicker = (issue, ...rest) => `<p class="ax-kick"><span class="issue">${issue}</span><span class="rule" aria-hidden="true"></span>${rest.map((x) => `<span>${x}</span>`).join("")}</p>`;
 const EMPTY = () => `<p class="ax-empty">${bi("No record is public yet. Each record appears here once the founder approves it.", "目前还没有公开的档案。每条档案经创始人批准后才会出现在这里。")}</p>`;
 const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...archive.strata.flatMap((s) => s.events.map((e) => e.date))].sort().at(-1);
@@ -229,8 +244,6 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
   // the newest research by what happened in it: drafting and publication are archive bookkeeping
   const lastWorked = (r) => worked(r).map((v) => v.date).sort().at(-1) ?? r.since ?? r.issued;
   const feature = byType("research").slice().sort((a, b) => lastWorked(b).localeCompare(lastWorked(a)) || a.id.localeCompare(b.id))[0];
-  const featureBlocks = feature?.sections.flatMap((s) => s.blocks) ?? [];
-  const featureFig = featureBlocks.find((b) => b.kind === "figure") ?? featureBlocks.find((b) => b.kind === "bounds");
   // the shelves as a carousel: every record is a picture postcard, and the cards stand in a ring that
   // turns, the picture sides facing out and the written sides (kind and shelf on the address lines, the
   // date it was issued inside the postmark) facing in, so the far side of the ring shows the backs. The
@@ -256,31 +269,23 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
   const step = (dir, en, zh, glyph) => `<button type="button" data-step="${dir}" aria-label="${en}" data-aria-label-en="${en}" data-aria-label-zh="${zh}">${glyph}</button>`;
   const ring = `<div class="ax-ring" style="--n:${onShelf.length}"><div class="ax-cam"><div class="ax-spin"><ul class="ax-pcs">${onShelf.map(({ r, s }, i) => postcard(r, s, i)).join("")}</ul></div></div></div>`;
   const steps = `<div class="ax-steps">${step(-1, "Previous card", "上一张", "←")}<span class="ax-pos" aria-hidden="true"></span>${step(1, "Next card", "下一张", "→")}<button type="button" class="ax-play" aria-label="Stop turning" data-aria-label-en="Stop turning" data-aria-label-zh="停止转动"><span aria-hidden="true"></span></button></div>`;
-  const shelf = onShelf.length === 0 ? `<p class="ax-empty">${bi("Nothing public on the shelves yet.", "书架上还没有公开的档案。")}</p>` : `<div class="ax-pin"><div class="ax-carousel"><div class="ax-side" hidden><ol class="ax-idx" aria-label="Shelves" data-aria-label-en="Shelves" data-aria-label-zh="书架">${index}</ol></div>${ring}<div class="ax-pick" hidden>${steps}<div class="ax-cards" aria-live="off">${onShelf.map(card).join("")}</div></div></div></div>`;
-  // the strata: one layer of rock a month, newest on top, as in the ground. Each month is a row: its
-  // layer of rock on the left, beside what happened that month on the right, so a layer always spans
-  // exactly its own month. A month keeps its rock: the oldest month is rock 0, and twelve rocks make a
-  // year without a repeat (render/archive_parts.py). A thin pale bed marks each turn of a year, and
-  // older years lie a shade darker, pressed under the ones above. On a phone each month opens on a
-  // band of its rock.
+  const shelf = onShelf.length === 0 ? `<p class="ax-empty">${bi("Nothing public on the shelves yet.", "书架上还没有公开的档案。")}</p>` : `<div class="ax-pin"><div class="ax-carousel"><div class="ax-side" hidden><ol class="ax-idx" aria-label="Shelves" data-aria-label-en="Shelves" data-aria-label-zh="书架">${index}</ol></div>${ring}<div class="ax-pick" hidden><div class="ax-scale" data-scale></div>${steps}<div class="ax-cards" aria-live="off">${onShelf.map(card).join("")}</div></div></div></div>`;
+  // the strata: one layer of rock a month, newest on top, as in the ground, each running the full width
+  // of the page. What happened that month is written on a paper label pinned in its layer, as a core is
+  // labeled in its box; pointed at, a layer is drawn out of the face like a core. A month keeps its
+  // rock: the oldest month is rock 0, and twelve rocks make a year without a repeat
+  // (render/archive_parts.py). Older years lie a shade darker, pressed under the ones above.
   const ROCKS = 12;
   const STRATA = archive.strata.map((s, i) => ({ s, rock: i % ROCKS })).reverse();
   const newest = Number(STRATA[0]?.s.month.slice(0, 4) ?? 0);
-  const yr = (s) => newest - Number(s.month.slice(0, 4));
-  const year = (k) => STRATA[k]?.s.month.slice(0, 4);
-  const strata = `<ol class="ax-dig">${STRATA.map(({ s, rock }, i) => {
-    // a month that begins an older year has the ash bed on top of it, carrying that year, and leaves
-    // the year off its own label
-    const opens = i > 0 && year(i - 1) !== year(i);
-    const bed = opens ? `<span class="ax-mk"><img src="${link(from, "assets/archive/parts/marker.webp")}" width="1000" height="170" alt="" loading="lazy" decoding="async"><span class="ax-lbl">${year(i)}</span></span>` : "";
-    const core = `<div class="ax-core" aria-hidden="true">${i === 0 ? `<p class="ax-surface">${bi("Surface · today", "地表 · 今天")}</p>` : ""}${bed}<img class="rock" src="${link(from, `assets/archive/parts/layer-${rock}.webp`)}" width="1000" height="920" alt="" loading="lazy" decoding="async"><span class="ax-lbl"><small${opens ? ' class="ax-blank"' : ""}>${year(i)}</small>${s.month.slice(5)}</span></div>`;
-    return `<li class="ax-month${opens ? " turn" : ""}" style="--yr:${yr(s)}">${core}<div class="lay"><div class="depth">${s.month.replace("-", " · ")}<span>${k.I(s.title)}</span></div><ol>${s.events.map((e) => {
+  const strata = `<ol class="ax-dig">${STRATA.map(({ s, rock }) => `<li class="ax-month" style="--yr:${newest - Number(s.month.slice(0, 4))}"><img class="rock" src="${link(from, `assets/archive/parts/layer-${rock}-wide.webp`)}" width="1920" height="606" alt="" loading="lazy" decoding="async"><div class="wrap">
+    <p class="ax-when"><span class="y">${s.month.slice(0, 4)}</span><span class="m">${s.month.slice(5)}</span></p>
+    <div class="lay"><h3>${k.I(s.title)}</h3><ol>${s.events.map((e) => {
     const ref = e.ref ? A.parseArchiveRef(e.ref) : undefined;
     const target = ref ? k.href(ref) : undefined;
     const tag = ref && "number" in ref ? `#${ref.number}` : "";
     return `<li><time datetime="${e.date}">${e.date.slice(5)}</time><span>${k.I(e.text)}${target ? ` <a class="src" href="${esc(target)}"${/^https?:/u.test(target) ? ' rel="noopener"' : ""}>${tag || "↗"}</a>` : ""}</span></li>`;
-  }).join("")}</ol></div></li>`;
-  }).join("")}</ol>`;
+  }).join("")}</ol></div></div></li>`).join("\n  ")}</ol>`;
   const questions = byType("question");
   const counts = Object.keys(A.ARCHIVE_RECORD_TYPES).map((t) => [t, byType(t).length]).filter(([, n]) => n > 0);
   const countEn = counts.map(([t, n]) => `${n} ${n === 1 ? A.ARCHIVE_RECORD_TYPES[t].label.en.toLowerCase() : A.ARCHIVE_RECORD_TYPES[t].plural.en.toLowerCase()}`).join(", ");
@@ -293,31 +298,37 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
     if (same) same.rs.push(r); else events.push({ key, v, rs: [r] });
   }
   events.splice(6);
+  // the first sentence of a revision's note, and whatever follows it
+  const firstOf = (text, end) => { const m = end.exec(text); return m ? [text.slice(0, m.index + m[0].trimEnd().length), text.slice(m.index + m[0].length)] : [text, ""]; };
+  const change = ({ rs, v }) => {
+    const en = firstOf(v.note.en, /(?<=[a-z0-9)”’`\]])\.\s+(?=[A-Z“])/u);
+    const zh = firstOf(v.note.zh, /。(?=.)/u);
+    const who = rs.length <= 3 ? rs.map((r) => `<a class="id" href="${recordHref(from, r.id)}">${r.id}</a>`).join(" ") : `<a href="${link(from, A.ARCHIVE_PAGES.all)}">${bi(`${rs.length} records`, `${rs.length} 条档案`)}</a>`;
+    const say = `<span class="say">${bi(k.R(en[0], "en"), k.R(zh[0], "zh"))}</span>`;
+    const more = en[1] || zh[1] ? `<details><summary>${bi("The rest of the note", "说明的其余部分")}</summary>${biP("p", "", k.R(en[1] || en[0], "en"), k.R(zh[1] || zh[0], "zh"))}</details>` : "";
+    return `<li><time datetime="${v.date}">${bi(esc(dateEn(v.date).replace(/, \d{4}$/u, "")), esc(dateZh(v.date).replace(/^\d{4} 年 /u, "")))}</time><div><p class="what">${say}</p><p class="who">${k.V(label(A.REVISION_EVENTS, v.event))} · ${who}</p>${more}</div></li>`;
+  };
+  const COVER = ["Three wooden core boxes of drilled rock on a pale floor; the near one is marked BOX 1, and its paper label reads 0.00–4.18 m, 2026 · 08 · 12", "浅色地面上放着三只木制岩芯箱，里面排着钻取的岩芯；近处一箱写着 BOX 1，纸标签上是 0.00–4.18 m 和 2026 · 08 · 12"];
+  const at = (name) => link(from, `assets/archive/${name}.webp`);
   const body = `<main id="main" class="ax">
 ${PREVIEW_BANNER}
-<header class="ax-head wrap">
-  ${kicker(bi("Archive", "档案馆"), bi(`Updated ${esc(dateEn(updated))}`, `更新于 ${esc(dateZh(updated))}`))}
-  <h1 class="ax-title">${bi("What we know, what we don’t, <em>and how we check.</em>", "已知、未知，<br><em>以及我们如何检验。</em>")}</h1>
-  ${biP("p", "ax-stand", "Our research, open questions, methods and ideas in one place: where each came from, what evidence it rests on, what it changed, and what we revised along the way.", "Teachometry 的研究、开放问题、方法与思想集中在这里：每一条从哪里来，依据什么证据，改变了什么，以及后来我们修正了什么。")}
-  <figure class="ax-cover">
-    <div class="plate"><img fetchpriority="high" src="${link(from, "assets/archive/cores.webp")}" srcset="${link(from, "assets/archive/cores.webp")} 1x, ${link(from, "assets/archive/cores-2x.webp")} 2x" width="2000" height="1000" alt="Wooden core boxes of drilled rock, labeled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-en="Wooden core boxes of drilled rock, labeled in pencil 0.00–4.18 m and 2026 · 08 · 12" data-alt-zh="木制岩芯箱里排着钻取的岩芯，铅笔标签写着 0.00–4.18 m 和 2026 · 08 · 12"></div>
-    <figcaption class="ax-cap"><b>${bi("Cover", "封面")}</b> · ${bi("Cores are drilled once and kept. Later readings add labels; nobody repaints the rock.", "岩芯只钻一次，永久保存。后来的判读只添标签，没有人重新粉刷岩石。")}</figcaption>
-  </figure>
+<header class="ax-cv" data-loupe="${at("cores-wide-2x")}">
+  <picture><source media="(max-aspect-ratio: 9/10)" srcset="${at("cores-tall")}" width="1290" height="2150"><img class="ax-cv-pic" fetchpriority="high" src="${at("cores-wide")}" srcset="${at("cores-wide")} 1x, ${at("cores-wide-2x")} 2x" width="1920" height="1080" alt="${esc(COVER[0])}" data-alt-en="${esc(COVER[0])}" data-alt-zh="${esc(COVER[1])}"></picture>
+  <div class="ax-cv-in wrap"><div class="ax-cv-copy">
+    ${kicker(bi("Archive", "档案馆"), bi(`Updated ${esc(dateEn(updated))}`, `更新于 ${esc(dateZh(updated))}`))}
+    <h1 class="ax-title">${bi("What we know, what we don’t, <em>and how we check.</em>", "已知、未知，<br><em>以及我们<br>如何检验。</em>")}</h1>
+    ${biP("p", "ax-stand", "Our research, open questions, methods and ideas in one place: where each came from, what evidence it rests on, what it changed, and what we revised along the way.", "Teachometry 的研究、开放问题、方法与思想集中在这里：每一条从哪里来，依据什么证据，改变了什么，以及后来我们修正了什么。")}
+  </div></div>
 </header>
+<p class="ax-cap ax-cv-cap wrap">${bi("Cores are drilled once and kept. Later readings add labels; nobody repaints the rock.", "岩芯只钻一次，永久保存。后来的判读只添标签，没有人重新粉刷岩石。")}</p>
 
 ${feature === undefined ? "" : `
-<section class="ax-sec wrap" aria-labelledby="bench">
-  ${sh("bench", bi("On the bench", "正在研读"), bi("The latest research record", "最近的研究档案"))}
-  <div class="ax-feature">
-    <div>
-      <span class="id">${feature.id}</span>${stamp(feature)}
-      <h3>${k.I(feature.title)}</h3>
-      ${feature.abstract ? k.P("p", "", feature.abstract) : ""}
-      ${statusDl(feature, k, { compact: true, from })}
-      <p style="margin-top:18px"><a class="ax-more" href="${recordHref(from, feature.id)}">${bi("Read the record", "阅读这条档案")} →</a></p>
-    </div>
-    ${featureFig ? blocks([featureFig], k, { table: 0, figure: 0 }, from) : ""}
-  </div>
+<section class="ax-sec ax-now wrap" aria-labelledby="bench">
+  <h2 class="ax-now-h" id="bench">${bi("On the bench", "正在研读")}<span>${bi("The latest research record", "最近的研究档案")}</span></h2>
+  <a class="ax-now-a" href="${recordHref(from, feature.id)}">
+    ${feature.surface ? k.P("p", "ax-now-say", feature.surface.finding) : k.P("p", "ax-now-say", feature.line)}
+    <span class="ax-now-of"><span class="id">${feature.id}</span>${stamp(feature)}<span class="t">${k.I(feature.title)}</span><span class="go">${bi("Read the record", "阅读这条档案")} <i aria-hidden="true">→</i></span></span>
+  </a>
 </section>`}
 
 <section class="ax-sec wrap" aria-labelledby="shelves">
@@ -328,22 +339,21 @@ ${feature === undefined ? "" : `
 ${questions.length === 0 ? "" : `
 <section class="ax-sec wrap" aria-labelledby="open">
   ${sh("open", bi("Open questions", "开放问题"), bi("Questions, not a roadmap", "是问题，不是路线图"), biP("p", "", "Listing a question promises nothing.", "列出一个问题，不代表承诺交付。"))}
-  ${region("Open questions", "开放问题", `<table class="ax-reg stack"><thead><tr><th scope="col">${bi("Record", "编号")}</th><th scope="col">${bi("Question", "问题")}</th><th scope="col">${bi("Where it stands", "现状")}</th></tr></thead><tbody>
-  ${questions.slice(0, 6).map((q) => `<tr><td class="id"><a href="${recordHref(from, q.id)}">${q.id}</a></td><td class="t"><a href="${recordHref(from, q.id)}">${k.I(q.title)}</a>${stamp(q)}</td><td>${k.I(q.line)}</td></tr>`).join("\n  ")}
-  </tbody></table>`)}
+  <ol class="ax-ask">
+  ${questions.slice(0, 6).map((q) => `<li><a href="${recordHref(from, q.id)}"><span class="id">${q.id.slice(-3)}</span><span class="t">${k.I(q.title)}</span><span class="st">${k.I(q.line)}</span></a>${stamp(q)}</li>`).join("\n  ")}
+  </ol>
   <p style="margin-top:18px"><a class="ax-more" href="${link(from, A.ARCHIVE_PAGES.questions)}">${bi(`All ${questions.length === 1 ? "open questions" : `${numEn(questions.length)} questions`}`, `全部${numZh(questions.length)}个问题`)} →</a></p>
 </section>`}
 
-<section class="ax-sec wrap" aria-labelledby="strata">
-  ${sh("strata", bi("Strata", "地层"), bi(`${cap(numEn(archive.strata.length))} months, newest at the top`, `${numZh(archive.strata.length)}个月，最新的在上`), biP("p", "", "Dated from merged pull requests.", "日期取自已合并的 PR。"))}
+<section class="ax-sec" aria-labelledby="strata">
+  <div class="wrap">${sh("strata", bi("Strata", "地层"), bi(`${cap(numEn(archive.strata.length))} months, newest at the top`, `${numZh(archive.strata.length)}个月，最新的在上`), biP("p", "", "Dated from merged pull requests.", "日期取自已合并的 PR。"))}</div>
   ${strata}
 </section>
 ${events.length === 0 ? "" : `
 <section class="ax-sec wrap" aria-labelledby="changes">
   ${sh("changes", bi("Latest entries", "最近变更"), bi("What changed, and why", "改了什么，为什么改"))}
-  ${region("Latest entries", "最近变更", `<table class="ax-reg stack"><thead><tr><th scope="col">${bi("Date", "日期")}</th><th scope="col">${bi("Record", "档案")}</th><th scope="col">${bi("Event", "事件")}</th><th scope="col">${bi("Note", "说明")}</th></tr></thead><tbody>
-    ${events.map(({ rs, v }) => `<tr><td class="d">${v.date}</td><td class="id">${rs.length <= 3 ? rs.map((r) => `<a href="${recordHref(from, r.id)}">${r.id}</a>`).join("<br>") : `<a href="${link(from, A.ARCHIVE_PAGES.all)}">${bi(`${rs.length} records`, `${rs.length} 条档案`)}</a>`}</td><td>${k.V(label(A.REVISION_EVENTS, v.event))}</td><td>${k.I(v.note)}</td></tr>`).join("\n    ")}
-  </tbody></table>`)}
+  <ol class="ax-log">${events.slice(0, 3).map(change).join("\n  ")}</ol>
+  ${events.length <= 3 ? "" : `<details class="ax-log-more"><summary><span class="o">${bi(`${cap(numEn(events.length - 3))} earlier ${events.length === 4 ? "entry" : "entries"}`, `再看更早的${numZh(events.length - 3)}条`)}</span></summary><ol class="ax-log">${events.slice(3).map(change).join("\n  ")}</ol></details>`}
 </section>`}
 <section class="wrap">
   <p class="ax-not">${bi("Not a roadmap, a list of results or a ranking of models. When a record is wrong, we add a dated revision and keep the old reading.", "不是路线图、成果清单或模型排行。档案出错时，我们追加一条带日期的修订，并保留原来的说法。")}</p>
@@ -363,7 +373,7 @@ ${events.length === 0 ? "" : `
     let g = "";
     if (r.type !== last) { last = r.type; g = `<tr class="grp" data-grp="${r.type}"><th colspan="6" scope="rowgroup">${G[r.type]}</th></tr>`; }
     const text = [r.id, r.title.en, r.title.zh, r.line.en, r.line.zh, ...(r.abstract ? [r.abstract.en, r.abstract.zh] : []), ...r.sources.flatMap((s) => [s.label.en, s.label.zh])].map(plain).join(" ").toLowerCase();
-    return `${g}<tr data-type="${r.type}" data-shelves="${r.shelves.join(" ")}" data-date="${lastRevised(r)}" data-text="${esc(text)}"><td class="id">${r.id}</td><td class="t"><a href="${recordHref(from, r.id)}">${k.I(r.title)}</a>${stamp(r)}<small>${k.I(r.line)}</small></td><td class="st">${k.V(label(A.RESEARCH_PROGRESS, r.status.research.value))}</td><td class="st">${evidenceShort(r)}</td><td class="st">${k.V(label(A.ENGINEERING_STATUS, r.status.engineering.value))}</td><td class="d">${lastRevised(r)}</td></tr>`;
+    return `${g}<tr data-type="${r.type}" data-shelves="${r.shelves.join(" ")}" data-date="${lastRevised(r)}" data-text="${esc(text)}"><td class="id"><span><a href="${recordHref(from, r.id)}" tabindex="-1" aria-hidden="true"><img src="${thumb(from, r)}" width="72" height="101" alt="" loading="lazy" decoding="async" data-cover></a>${r.id}</span></td><td class="t"><a href="${recordHref(from, r.id)}">${k.I(r.title)}</a>${stamp(r)}<small>${k.I(r.line)}</small></td><td class="st">${k.V(label(A.RESEARCH_PROGRESS, r.status.research.value))}</td><td class="st">${evidenceShort(r)}</td><td class="st">${k.V(label(A.ENGINEERING_STATUS, r.status.engineering.value))}</td><td class="d">${lastRevised(r)}</td></tr>`;
   }).join("\n  ");
   const option = (value, en, zh) => `<option value="${value}" data-text-en="${esc(en)}" data-text-zh="${esc(zh)}">${esc(en)}</option>`;
   const n = records.length;
@@ -411,8 +421,7 @@ ${PREVIEW_BANNER}
   const entry = (q) => {
     const fields = Object.entries(A.QUESTION_FIELDS).filter(([key]) => q.question?.[key] !== undefined);
     const rel = q.related.filter((id) => shown.has(id));
-    const full = fields.length === Object.keys(A.QUESTION_FIELDS).length;
-    return `<details class="ax-q" id="${q.id.toLowerCase()}" data-shelves="${q.shelves.join(" ")}"${full ? " open" : ""}><summary><span class="id">${q.id}</span><span class="t">${k.I(q.title)}${stamp(q)}</span><span class="stage">${k.I(q.line)}</span><span class="pm" aria-hidden="true">+</span></summary><div class="body"><div>${[
+    return `<details class="ax-q" id="${q.id.toLowerCase()}" data-shelves="${q.shelves.join(" ")}"><summary><span class="id">${q.id}</span><span class="t">${k.I(q.title)}${stamp(q)}</span><span class="stage">${k.I(q.line)}</span><span class="pm" aria-hidden="true">+</span></summary><div class="body"><div>${[
       q.abstract ? k.P("p", "short", q.abstract) : "",
       fields.length === 0 ? "" : `<dl>${fields.map(([key, t]) => `<dt>${k.V(t)}</dt><dd>${field(q.question[key])}</dd>`).join("")}</dl>`,
     ].filter(Boolean).map((part) => `\n    ${part}`).join("")}
@@ -445,6 +454,16 @@ ${PREVIEW_BANNER}
   const from = "archive/principles/index.html";
   const k = kit(from);
   const ps = archive.principles;
+  // "A ≠ B" is set as two halves and the sign between them; any other name is one half
+  const big = (name) => name.split(" ≠ ").map((half) => `<span class="un">${esc(half)}</span>`).join(' <span class="ne">≠</span> ');
+  // a principle quoted from the Charter opens the Charter at that very sentence, which is lit there
+  // (build-charter.mjs gives the sentence the anchor; the two languages stand on one page, so each has its own)
+  const sentence = (p, lang) => (p.standing === "charter" && p.quote ? `${link(from, "charter/")}#q-${p.id}${lang === "zh" ? "-zh" : ""}` : undefined);
+  const quoted = (p, lang) => (sentence(p, lang) ? `<a href="${sentence(p, lang)}">${k.R(p.quote[lang], lang)}</a>` : k.R(p.quote[lang], lang));
+  const where = (p) => {
+    const say = (lang) => { const html = k.R(p.where[lang], lang); return sentence(p, lang) ? html.replace(/href="[^"]*charter\/index\.html#[a-z]+"/u, `href="${sentence(p, lang)}"`) : html; };
+    return bi(say("en"), say("zh"));
+  };
   const by = (s) => ps.filter((p) => p.standing === s).length;
   const tally = [["charter", "already Charter principles", "已是宪章原则"], ["repository-rule", "repository rules", "是仓库规则"], ["candidate", "candidates", "是候选"], ["discussion", "under discussion", "仍在讨论"]].filter(([s]) => by(s) > 0);
   const tallyEn = tally.map(([s, en], i) => `${i === 0 ? cap(numEn(by(s))) : numEn(by(s))} ${by(s) === 1 && s === "candidate" ? "is a candidate" : `${by(s) === 1 ? "is" : "are"} ${by(s) === 1 && en.endsWith("s") && s !== "charter" ? en.replace(/s$/u, "").replace(/^repository rule$/u, "a repository rule") : en}`}`);
@@ -457,9 +476,15 @@ ${PREVIEW_BANNER}
   ${biP("p", "ax-stand", `${esc(tallyEn.join(", ").replace(/, ([^,]*)$/u, " and $1"))}. The Archive quotes; it does not rephrase, and it makes nothing a rule.`, `${esc(tallyZh.join("，"))}。档案馆只引用原文，不改写，也不因收录而把任何一条变成规则。`)}
 </header>
 <section class="wrap">
-  ${region("Principles", "原则", `<table class="ax-reg ax-cross stack"><thead><tr><th scope="col">${bi("Principle", "原则")}</th><th scope="col">${bi("Standing and source", "地位与原文所在")}</th><th scope="col">${bi("In its own words", "原文")}</th></tr></thead><tbody>
-  ${ps.map((p) => `<tr id="${esc(p.id)}"><td class="t">${k.I(p.name)}</td><td class="where"><span class="lvl${p.standing === "candidate" ? " cand" : ""}">${k.V(label(A.STANDING, p.standing))}${p.standingNote ? ` · ${k.I(p.standingNote)}` : ""}</span>${k.I(p.where)}</td><td>${p.quote ? `<blockquote>${k.I(p.quote)}</blockquote>` : `<span class="muted">${bi("No single sentence to quote.", "没有可单独引用的原句。")}</span>`}</td></tr>`).join("\n  ")}
-  </tbody></table>`)}
+  <ol class="ax-prs">
+  ${ps.map((p) => `<li class="ax-pr" id="${esc(p.id)}">
+    <h2>${bi(big(p.name.en), big(p.name.zh))}</h2>
+    <div class="ax-pr-in">
+      ${p.quote ? `<blockquote>${bi(quoted(p, "en"), quoted(p, "zh"))}</blockquote>` : `<p class="where muted">${bi("No single sentence to quote.", "没有可单独引用的原句。")}</p>`}
+      <p class="where"><span class="lvl${p.standing === "candidate" ? " cand" : ""}">${k.V(label(A.STANDING, p.standing))}${p.standingNote ? ` · ${k.I(p.standingNote)}` : ""}</span>${where(p)}</p>
+    </div>
+  </li>`).join("\n  ")}
+  </ol>
   <div class="ax-note"><h2>${bi("Notes", "说明")}</h2><div>
     ${biP("p", "", "“Answer ≠ reasoning” and the Charter’s “being able to answer questions is not the same as being able to teach” are different claims; the site’s “Answers ≠ Teaching” is the second one.", "“答案正确 ≠ 推理正确”与宪章中“会回答问题不等于会教学”是两个不同的主张；网站上的“Answers ≠ Teaching”说的是后者。")}
     ${k.P("p", "", { en: "Teaching principles under study keep their own registry and numbers ([P-001 to P-006](repo:docs/research/pedagogical-principles/README.md), all candidates). The Archive links to them and gives them no new numbers.", zh: "正在研究的教学原则保留在自己的登记册中，沿用原编号（[P-001 至 P-006](repo:docs/research/pedagogical-principles/README.md)，均为候选）。档案馆只链接，不重新编号。" })}
@@ -541,6 +566,13 @@ function opening(r, k, { from, kind, dates, finding = "" }) {
   </div>`;
 }
 
+/** where the lines of code this record links to are kept (tools/archive-code.mjs), for opening them in place */
+const codeFile = (r) => `assets/archive/code/${r.id.toLowerCase()}.json`;
+const codeOf = (from, r) => (existsSync(join(PROTO, codeFile(r))) ? ` data-code="${link(from, codeFile(r))}"` : "");
+/** marks the links whose lines are kept there; a link to anything else leads to the repository, as before */
+const linesInPlace = (r, html) => (!existsSync(join(PROTO, codeFile(r))) ? html
+  : Object.keys(JSON.parse(readFileSync(join(PROTO, codeFile(r)), "utf8"))).reduce((out, url) => out.replaceAll(`href="${esc(url)}"`, `href="${esc(url)}" data-lines`), html));
+
 function layered(r, k, { from, counter, rel, missing, sourceLi, kind, dates, url }) {
   const s = r.surface;
   const figs = r.sections.flatMap((x) => x.blocks).filter((b) => b.kind === "figure");
@@ -559,7 +591,7 @@ function layered(r, k, { from, counter, rel, missing, sourceLi, kind, dates, url
     ...r.sections.map((x) => ({ id: x.id, title: k.I(x.title), meta: partMeta(x.blocks, s.figure), inner: blocks(x.blocks, k, counter, from) })),
     ...(rel.length === 0 ? [] : [{
       id: "related", title: bi("Related records", "相关档案"), meta: { en: `${rel.length} records`, zh: `${rel.length} 条` },
-      inner: `<ul class="ax-rel">${rel.map((x) => `<li><a href="${recordHref(from, x.id)}"><span class="id">${x.id}</span><span class="t">${k.I(x.title)}</span></a></li>`).join("")}</ul>`,
+      inner: related(from, r, rel, k),
     }]),
     {
       id: "sources", title: bi("Sources", "来源"), meta: { en: `${r.sources.length} sources${internal ? `, ${internal} kept internally` : ""}`, zh: `${r.sources.length} 项${internal ? `，其中 ${internal} 项内部保存` : ""}` },
@@ -568,7 +600,7 @@ function layered(r, k, { from, counter, rel, missing, sourceLi, kind, dates, url
     },
     ...(pins.length === 0 ? [] : [{
       id: "code", title: bi("Code, line by line", "代码，逐行可查"), meta: { en: `${pins.length} places · commit ${commits.map((c) => c.slice(0, 7)).join(", ")}`, zh: `${pins.length} 处 · 提交 ${commits.map((c) => c.slice(0, 7)).join("、")}` },
-      inner: region("Code, line by line", "代码，逐行可查", `<table class="ax-num ax-pins"><caption><b>${bi("CODE", "代码")}</b>${bi(`Every place in the code this record links to, pinned to commit ${commitsHtml}. Each link opens the exact lines on GitHub at that commit, as they were read.`, `本档案链接到的每一处代码，固定在提交 ${commitsHtml}。每个链接都在 GitHub 上打开该提交中的具体行，与当时所读一致。`)}</caption><thead><tr><th scope="col">${bi("Lines", "行")}</th><th scope="col">${bi("Cited as", "引用为")}</th></tr></thead>${[...Map.groupBy(pins, (x) => x.ref.path)].map(([path, list]) => `<tbody><tr class="f"><th scope="rowgroup" colspan="2"><code>${esc(path)}</code></th></tr>${list.map((x) => `<tr><td class="ln">${span(x.lines)}</td><td>${bi(`<a class="link" href="${esc(x.ref.url)}" rel="noopener">${A.renderArchiveInline(x.label.en ?? x.label.zh, () => undefined)}</a>`, `<a class="link" href="${esc(x.ref.url)}" rel="noopener">${A.renderArchiveInline(x.label.zh ?? x.label.en, () => undefined)}</a>`)}</td></tr>`).join("")}</tbody>`).join("")}</table>`),
+      inner: region("Code, line by line", "代码，逐行可查", `<table class="ax-num ax-pins"><caption><b>${bi("CODE", "代码")}</b>${bi(`Every place in the code this record links to, pinned to commit ${commitsHtml}. Each opens the exact lines at that commit, as they were read.`, `本档案链接到的每一处代码，固定在提交 ${commitsHtml}。每一处都打开该提交中的具体行，与当时所读一致。`)}</caption><thead><tr><th scope="col">${bi("Lines", "行")}</th><th scope="col">${bi("Cited as", "引用为")}</th></tr></thead>${[...Map.groupBy(pins, (x) => x.ref.path)].map(([path, list]) => `<tbody><tr class="f"><th scope="rowgroup" colspan="2"><code>${esc(path)}</code></th></tr>${list.map((x) => `<tr><td class="ln">${span(x.lines)}</td><td>${bi(`<a class="link" href="${esc(x.ref.url)}" rel="noopener">${A.renderArchiveInline(x.label.en ?? x.label.zh, () => undefined)}</a>`, `<a class="link" href="${esc(x.ref.url)}" rel="noopener">${A.renderArchiveInline(x.label.zh ?? x.label.en, () => undefined)}</a>`)}</td></tr>`).join("")}</tbody>`).join("")}</table>`),
     }]),
     ...(missing.length === 0 ? [] : [{
       id: "missing", title: bi("Still missing", "尚缺材料"), meta: { en: `${missing.length} items`, zh: `${missing.length} 项` },
@@ -598,7 +630,7 @@ function layered(r, k, { from, counter, rel, missing, sourceLi, kind, dates, url
   const part = (x, i) => `<details class="ax-part" id="${x.id}"><summary><span class="no">${pad(i + 1)}</span><h3 class="t">${x.title}</h3><span class="m">${bi(esc(x.meta.en), esc(x.meta.zh))}</span><span class="pm" aria-hidden="true"></span></summary><div class="in">
     ${x.inner}
     </div></details>`;
-  return `<main id="main" class="ax ax-two">
+  return `<main id="main" class="ax ax-two"${codeOf(from, r)}>
 ${PREVIEW_BANNER}
 <header class="ax-rec-head ax-sf wrap">
   ${opening(r, k, { from, kind, dates, finding: biP("p", "ax-finding", esc(s.finding.en), esc(s.finding.zh)) })}
@@ -664,7 +696,7 @@ for (const r of withPages) {
     bi(`Numbered ${esc(dateEn(r.issued))}`, `${esc(dateZh(r.issued))}编号`),
     bi(`Last revised ${esc(dateEn(lastRevised(r)))}`, `最近修订 ${esc(dateZh(lastRevised(r)))}`),
   ];
-  const body = r.surface ? layered(r, k, { from, counter, rel, missing, sourceLi, kind, dates, url }) : `<main id="main" class="ax">
+  const body = r.surface ? layered(r, k, { from, counter, rel, missing, sourceLi, kind, dates, url }) : `<main id="main" class="ax"${codeOf(from, r)}>
 ${PREVIEW_BANNER}
 <header class="ax-rec-head wrap">
   ${opening(r, k, { from, kind, dates })}
@@ -677,7 +709,7 @@ ${PREVIEW_BANNER}
     ${r.sections.map((s) => `${h2(s.id, k.I(s.title))}
     ${blocks(s.blocks, k, counter, from)}`).join("\n\n    ")}
     ${rel.length === 0 ? "" : `${h2("related", bi("Related records", "相关档案"))}
-    <ul class="ax-rel">${rel.map((x) => `<li><a href="${recordHref(from, x.id)}"><span class="id">${x.id}</span><span class="t">${k.I(x.title)}</span></a></li>`).join("")}</ul>`}
+    ${related(from, r, rel, k)}`}
 
     ${h2("sources", bi("Sources", "来源"))}
     <ul class="ax-srcs">${r.sources.map(sourceLi).join("")}</ul>
@@ -705,7 +737,7 @@ ${PREVIEW_BANNER}
     ${step(next, "next")}
   </nav>
 `;
-  addPage(from, { copy: archiveRecordCopy(r), body: body.replace('<div class="ax-end"></div>', `${pager}<div class="ax-end"></div>`) });
+  addPage(from, { copy: archiveRecordCopy(r), body: linesInPlace(r, body.replace('<div class="ax-end"></div>', `${pager}<div class="ax-end"></div>`)) });
 }
 
 // ---------------------------------------------------------------------------------------------

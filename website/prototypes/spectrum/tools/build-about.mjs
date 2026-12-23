@@ -479,7 +479,7 @@ function contactPage() {
     </section>
     <section id="privacy" aria-labelledby="contact-privacy-title">
       <h2 id="contact-privacy-title">${bi("No cookies, no tracking.", "不设 cookie，也不追踪你。")}</h2>
-      ${biP("p", "", `No analytics, ads or third-party scripts. Settings such as your language stay on your own device. The site is hosted on GitHub Pages, which logs IP addresses for security (<a href="${GITHUB_PRIVACY}" rel="noreferrer">GitHub’s privacy statement</a>).`, `没有统计、广告和第三方脚本。语言等设置只存在你自己的设备上。网站托管在 GitHub Pages，GitHub 会出于安全记录 IP 地址（<a href="${GITHUB_PRIVACY}" rel="noreferrer">隐私声明</a>）。`)}
+      ${biP("p", "", `No analytics, ads or third-party scripts. Settings such as your language, and how far you have read an essay, stay on your own device. The site is hosted on GitHub Pages, which logs IP addresses for security (<a href="${GITHUB_PRIVACY}" rel="noreferrer">GitHub’s privacy statement</a>).`, `没有统计、广告和第三方脚本。语言等设置，还有每篇札记读到哪里，都只存在你自己的设备上。网站托管在 GitHub Pages，GitHub 会出于安全记录 IP 地址（<a href="${GITHUB_PRIVACY}" rel="noreferrer">隐私声明</a>）。`)}
     </section>
   </div>
 </main>`;

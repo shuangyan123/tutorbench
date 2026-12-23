@@ -22,12 +22,13 @@
 #   boxes, a key strip, peach and lavender glows, black cards and the camera's own dark reflection for
 #   contrast, and small hard lamps for sparkle and fire.
 # - Rendered large (576 px), trimmed to the stone and reduced in linear light to 96 px (gem-k.webp)
-#   and 192 px (gem-k-2x.webp, for the larger markers on high-density screens).
+#   and 192 px (gem-k-2x.webp, for the larger markers on high-density screens) and 320 px
+#   (gem-k-l.webp, the Methodology's rows, which show a stone at 160 px).
 #
 # needs: pip install bpy scipy pillow   (bpy brings numpy; Blender 5.x)
 # usage: python gems.py render OUT_DIR [SIZE SPP]      12 bins in 4 passes per stone -> OUT_DIR/<name>_p<g>.exr
 #        python gems.py combine OUT_DIR [EXPOSURE]     -> OUT_DIR/<name>.png (full size)
-#        python gems.py export OUT_DIR ASSETS_DIR      -> ASSETS_DIR/gem-<k>.webp, gem-<k>-2x.webp (domains: 96 px only)
+#        python gems.py export OUT_DIR ASSETS_DIR      -> ASSETS_DIR/gem-<k>.webp, -2x and -l (domains: 96 px only)
 #        GEMSET=domains python gems.py ...             the knowledge map's stones (domain-<id>.webp)
 # The site's files: render 576 256, combine 1 (the domain stones too), export into ../assets/gems.
 import math, os, sys, time
@@ -408,7 +409,7 @@ def export(out, assets):
         sq[sy0 + oy:sy1 + oy, sx0 + ox:sx1 + ox] = im[sy0:sy1, sx0:sx1]
         pm = np.concatenate([lin(sq[..., :3]) * sq[..., 3:], sq[..., 3:]], -1)
         name = f"domain-{st['name']}" if DOMAIN_SET else f"gem-{k}"
-        for size, suffix in ((96, ""),) if DOMAIN_SET else ((96, ""), (192, "-2x")):   # the map shows its stones small
+        for size, suffix in ((96, ""),) if DOMAIN_SET else ((96, ""), (192, "-2x"), (320, "-l")):   # the map shows its stones small
             r = np.stack([np.array(Image.fromarray(np.ascontiguousarray(pm[..., c]), "F").resize((size, size), Image.LANCZOS)) for c in range(4)], -1)
             al = np.clip(r[..., 3:], 0, 1); rgb = np.where(al > 1e-5, np.clip(r[..., :3], 0, None) / np.maximum(al, 1e-5), 0)
             px = np.concatenate([srgb(rgb), al], -1)

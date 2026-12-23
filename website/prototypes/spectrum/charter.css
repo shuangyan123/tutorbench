@@ -172,3 +172,11 @@
   .ch-index a:is(:hover, :focus-visible)::after { opacity: 1; visibility: visible; }
   :root[data-lang="zh"] .ch-index a::after { font-style: normal; font-size: 14.5px; }
 }
+
+/* a sentence a principle in the Archive quotes: arrived at by its own link, it is lit, and stays so while
+   the address names it (tools/build-charter.mjs withQuotes) */
+.ch-q { scroll-margin-top: 38vh; }
+.ch-q:target { background: linear-gradient(rgba(151, 128, 214, .26), rgba(151, 128, 214, .26)) 0 88% / 100% .62em no-repeat; -webkit-box-decoration-break: clone; box-decoration-break: clone; animation: ch-lit 1.4s cubic-bezier(.3, .7, .2, 1) .25s backwards; }
+@keyframes ch-lit { from { background-size: 0 .62em; } }
+@media (prefers-reduced-motion: reduce) { .ch-q:target { animation: none; } }
+@media (forced-colors: active) { .ch-q:target { outline: 1px solid Highlight; outline-offset: 3px; } }

@@ -1,6 +1,7 @@
 /* global document, window, location, URL */
 /* Teachometry · the essay contents. The row of subjects shows one subject's essays; the choice is kept in
-   the address, so it can be sent to someone or gone back to. */
+   the address, so it can be sent to someone or gone back to. An essay the reader has begun carries how far
+   they got, from a note essay.js keeps on this device and nowhere else. */
 (function () {
   "use strict";
   var row = document.querySelector("[data-subjects]");
@@ -29,5 +30,25 @@
       show(key, true);
     });
   });
+  // how far each essay was read
+  (function () {
+    var kept = {};
+    try { kept = JSON.parse(window.localStorage.getItem("teachometry-read") || "{}") || {}; } catch { /* storage is optional */ }
+    var marks = entries.map(function (li) {
+      var was = kept[li.getAttribute("data-slug")], when = li.querySelector(".jx-when");
+      if (!was || !(was.p >= 5) || !when) return null;
+      var m = document.createElement("span");
+      m.className = "jx-read";
+      when.appendChild(m);
+      li.querySelector(".jx-pic").style.setProperty("--read", Math.min(1, was.p / 100));
+      return [m, was.p];
+    }).filter(Boolean);
+    function say() {
+      var zh = root.getAttribute("data-lang") === "zh";
+      marks.forEach(function (m) { m[0].textContent = m[1] >= 97 ? (zh ? "读完了" : "Read") : (zh ? "读到 " + m[1] + "%" : "Read to " + m[1] + "%"); });
+    }
+    say();
+    document.addEventListener("langchange", say);
+  })();
   show(known(new URL(location.href).searchParams.get("subject") || ""), false);
 })();

@@ -136,6 +136,23 @@ and seal (`assets/logo/`); the TutorBench mark stays separate.
 - **Light.** `<body data-light="…">` picks the chapter's own light (`assets/light/`): method, cases,
   results, essays, micro, archive and observatory. The home page and the pages about us keep
   `assets/atmos.webp`.
+- **The light turns** as a page is read: the same light from the other side rises over it with the scroll
+  (`light-round`, a scroll timeline). The home page has its own hours (`home.css`).
+- **The bar** steps aside on the way down and comes back on the first scroll up or when the keyboard reaches
+  it (`data-bar-away`, `spectrum.js` §2). Anything sticky under it uses `--bar-edge`. A short line stands
+  under the section you are in and goes to the link pointed at.
+- **Turning a page.** Cross-document view transitions, decided by the script in the head of `index.html`: the
+  bar stays, a cover, a learner's words or a record's postcard grows out of the small one that was
+  pressed, and the next and the previous essay, case or record turn over like a leaf (`data-leaf`), by their links
+  or by ← and → (`spectrum.js` §7g). Browsers without them open the page as usual.
+- **Arriving.** On the way down, `h2` titles rise line by line (a mask with a band per line, so the text stays
+  one piece) and pictures come up like prints (`data-rise`, `data-dev`, `spectrum.js` §6); the text stands
+  still. A picture still on its way shows a blurred stand-in: run `tools/build-placeholders.py` after adding or
+  replacing one, and the site build writes them in (`withPlaceholders` in `src/cli/spectrum-site.ts`).
+- **Pictures full screen** (`viewer.js`, added by `site-kit.mjs` to pages with a picture in a figure): offered
+  only where the picture would come out clearly larger than on the page.
+- **Copying.** Whatever a button copies lights up where it stands: the script that copied it sends a `copied`
+  event with the element or the range (`spectrum.js` §6).
 - **Menu.** Pointing at a link (or reaching it with the keyboard) shows that page's picture beside
   the list: `assets/menu/`, cut from the covers by `tools/build-menu.py`.
 - **Chinese titles** break between words, never inside one: the build (`breakChineseTitles` in
@@ -178,6 +195,10 @@ covers, figures and captions are new, defined in the generator.
   plain web intent, opened only when pressed) and the device's own share sheet where the browser
   has one. It shares the page's canonical address in the page's language. No third-party script,
   no counter, no tracking; the control stays hidden without script.
+- Reading (`essay.js`): notes stand in the margin beside the line that cites them, the contents list says how
+  long the section still takes, a phone gets the contents as a sheet, a selected sentence can be copied
+  with its source, and the list of essays remembers how far each was read (in the browser only). The page ends
+  on the whole cover of the next essay.
 - `journal-sample.html` now redirects to the essay page it became.
 
 ## Methodology (`methodology/`)
@@ -191,6 +212,8 @@ live in `tools/site-kit.mjs`, which both generators use.
 - Section colour: amethyst `--lead` (`method.css`, loaded after `journal.css`).
 - Cover: `render/gauge_blocks.py` (etched markings from `render/gauge_labels.py`), steel gauge
   blocks on a black granite surface plate; the wrung column is 50 + 20 + 1.4 + 1.005 = 72.405 mm.
+- `method.js`: the map of ideas behind the cases answers to a click, and the five dimensions light up the
+  words of one constructed reply. The gems at 320 px (`gem-0..4-l.webp`) come from `render/gems.py`.
 - Figures are typographic: the five-stage pipeline, the five lenses with their gems, the evaluation
   architecture with the response boundary, what we measure and do not, and the status table.
 
@@ -359,12 +382,24 @@ to it. Approving a record: set `publication`, add a `published` revision, rebuil
 fonts (`tools/build-fonts.py`) and the route counts in `tests/blog-pages.test.ts` and
 `tests/public-website.test.ts`.
 
-- Direction A, "the core store", for the home page and the record pages: a cover (`assets/archive/
-  cores.webp`, Blender, `render/cores.py`: core boxes, pencil labels, the first box dated to the
-  first commit), the four statuses explained, the latest research record, the postcard shelf, open
-  questions, principles, strata newest first, latest entries. Direction B, "the register", for
-  `/archive/all/`: the whole catalogue first, searchable and filterable (`archive.js`), statuses in
-  columns. Smoky quartz (`#5b4535`) leads; ink hairlines, no pills, no cards.
+- Direction A, "the core store", for the home page and the record pages: a cover that fills the first
+  screen (`assets/archive/cores-wide.webp` with a `-2x` copy, `cores-tall.webp` for a screen held upright;
+  Blender, `render/cores.py` with `COVER=wide|tall`: core boxes, pencil labels, the first box dated to the
+  first commit; a mouse over the boxes carries a loupe that shows the 2x picture, `archive.js`), the newest
+  finding in large type, the postcard shelf, open questions, principles, strata newest first, and the
+  last changes, the first sentence of each with the rest folded. Direction B, "the register", for
+  `/archive/all/`: the whole catalogue first, searchable and filterable, statuses in columns, each row
+  with its postcard (`card-pic-NN-s.webp`); the toolbar folds to one line once the list runs under it.
+  Smoky quartz (`#5b4535`) leads; ink hairlines, no pills, no cards.
+- A record page: its postcard stands beside the title, and turns up there from the shelf or the register
+  (`Shared by every page`, turning a page). A link pinned to a commit opens the exact lines in place:
+  `tools/archive-code.mjs` keeps them in `assets/archive/code/<record>.json`, read from this repository's
+  history at that commit, so run it after adding such a link (`tests/archive.test.ts` compares them). Lines
+  from the evaluator's side of a case are never copied; their links lead to GitHub. The
+  records it names, and the ones that name it, stand round it as a small map (`.ax-net`).
+- The principles: each in display type, "A ≠ B" with its two sides set apart; the Charter's words link to
+  their own sentence (`charter/#q-…`, wrapped by `tools/build-charter.mjs`, which stops if the sentence
+  is no longer there). The open questions open one at a time, and the page stays where it is.
 - The shelf, a carousel: the postcards stand in a ring that turns about an upright axis, seen from a
   little above, like a rotary card file (`.ax-ring`, sized, turned and opened by `archive.js`).
   Picture sides face out and written sides face in (`card-<type>-bare.webp`: stamp, postmark with
@@ -384,17 +419,17 @@ fonts (`tools/build-fonts.py`) and the route counts in `tests/blog-pages.test.ts
   it is in view and nobody is using it; hover, focus or any use stops it, and the pause button stops it for
   good. Reduced motion: opened and still. Without the script the ring stands opened, all cards
   links. Every size in `archive.css` comes from `frames.json` at 1800 px/m.
-- The strata: one rock per month, twelve rocks (`layer-0..11.webp`), so a year never repeats one;
-  each month's row holds its own layer on the left, so a layer is always level with its month's
-  entries on the right and as tall as they are; the rock reaches up a little under the row above so
-  the layers' edges meet. Where the year changes, a thin pale ash bed (`marker.webp`) carries the
-  year, and each older year is a little darker (`--yr`). The month at the middle of the screen is
-  lit, the others are greyed. The column grows with the months; nothing has to be re-rendered.
+- A ruler under the shelf (`[data-scale]`, a slider) shows where the card in front stands among all of
+  them; it drags, and the arrow keys move it.
+- The strata: one rock per month, twelve rocks (`layer-0..11-wide.webp`), so a year never repeats one. Each
+  month is a rock face the width of the page with its entries on a sheet of paper pinned to it; a layer
+  reaches up under the torn edge of the one above, so no light shows between them, and each older year is a
+  little darker (`--yr`). The section grows with the months; nothing has to be re-rendered.
 - Rendering (repo docs only, never on a page): `render/archive_prep.py TEX_DIR` makes the stamps,
   print, postmark and rock detail maps from CC0 textures (Poly Haven rocks and white oak veneer,
   ambientCG Paper001; the list is in the script); `render/archive_parts.py OUT SPP TEX_DIR` renders
-  the written sides, a blank card, the layers, the marker and the 24 core pictures (from the layers,
-  so after them), framed against the oak ledge of the first shelf design (rendered too, no longer
+  the written sides, a blank card, the layers, the 24 core pictures (from the layers, so after them) and,
+  with `strip`, the wide rock faces, framed against the oak ledge of the first shelf design (rendered too, no longer
   used on the page); `render/archive_webp.py OUT assets/archive/parts` takes the cards out of their
   shadows, prints each picture on the blank card and writes the WebP files. The textures are not committed.
 - The four statuses (research, evidence with its basis, engineering, standing) always appear
