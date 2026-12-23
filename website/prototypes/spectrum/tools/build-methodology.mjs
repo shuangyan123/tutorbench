@@ -161,7 +161,7 @@ function knowledgeSection() {
               ${step("02", "Teaching case", "教学案例")}
               <div class="kc-in">
               <div class="kc-l"><p class="kc-domain"><code>${esc(EX_CASE)}</code></p>
-              <blockquote class="kc-says">${bi(esc(exSays), "一件商品原价 200，先涨 20%，再降 20%。我说它一定回到 200，因为两次变化抵消了。我会算 200 的 20%，那我的推理错在哪里？")}</blockquote></div>
+              <blockquote class="kc-says zh-keep">${bi(esc(exSays), "一件商品原价 200，先涨 20%，再降 20%。我说它一定回到 200，因为两次变化抵消了。我会算 200 的 20%，那我的推理错在哪里？")}</blockquote></div>
               <div class="kc-sides">
                 <div class="kc-tutor"><p class="kc-side">${bi("The tutor sees", "AI Tutor 看到")}</p><dl class="kc-dl">
                   <div><dt>${bi("Known concept", "已掌握的概念")}</dt><dd>${bi(esc(exCase.tutorVisibleContext.knownConcepts[0]), "求一个数的百分之几")}</dd></div>

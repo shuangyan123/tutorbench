@@ -623,7 +623,7 @@ function essayPage(p, idx) {
       <span class="nx-pic"><img src="../../assets/journal/${nc.img}" alt="" width="900" height="1100" loading="lazy" decoding="async" style="object-position:50% ${FOCUS[nc.img] ?? 50}%"></span>
       <span class="nx-copy">
         <span class="nx-k">${idx + 1 === n ? bi("Back to the newest essay", "回到最新的一篇") : bi("Next essay", "下一篇")}</span>
-        <span class="essay-title is-essay" style="${titleStyle(next)}">${biH(next.title)}</span>
+        <span class="essay-title is-essay zh-keep" style="${titleStyle(next)}">${biH(next.title)}</span>
         <span class="nx-dek">${biE(next.excerpt)}</span>
         <span class="nx-when">${biE(next.publishedDate)}${bi(`, ${nrt.en} min`, `，${nrt.zh} 分钟`)}</span>
       </span>
