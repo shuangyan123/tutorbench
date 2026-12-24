@@ -63,7 +63,7 @@
   // The home page lays out the sections below its cover only as they come near the screen
   // (spectrum.css), and until then each stands in at a guessed height, so a #anchor or a remembered
   // place lower down would land a screen or more away. Before going to one, lay them all out.
-  var lazySecs = document.querySelector(".hero ~ .sec");
+  var lazySecs = document.querySelector(":is(.hero, .k2) ~ .sec");
   function layOutAll() { if (lazySecs) root.classList.add("sec-all"); }
   function samePage(a) { return a.pathname.replace(/index\.html$/, "") === location.pathname.replace(/index\.html$/, ""); }
   if (lazySecs) {

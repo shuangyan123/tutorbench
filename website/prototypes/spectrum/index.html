@@ -16,6 +16,7 @@
 <noscript><link rel="stylesheet" href="fonts.css"></noscript>
 <link rel="stylesheet" href="spectrum.css">
 <link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="cover-two.css">
 <noscript><link rel="stylesheet" href="noscript.css"></noscript>
 <script>
   // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
@@ -246,53 +247,57 @@
 
 <main id="main">
 
-<!-- ============================================================ COVER · the work -->
-<section class="hero" id="top" aria-labelledby="cover-title" data-hero>
- <div class="hero-stage">
-  <div class="scope-ring" aria-hidden="true"></div>
-  <canvas class="seq" data-seq aria-hidden="true"></canvas>
-  <div class="scope-gloss" aria-hidden="true"></div>
-  <noscript><img class="seq seq-still" src="assets/cover/K_000.webp" width="1400" height="1400" alt=""></noscript>
+<!-- ============================================================ COVER · issue 2: a hint, or the answer? -->
+<section class="k2" id="top" aria-labelledby="cover-title" data-k2 data-look="hint">
+ <div class="k2-stage">
+  <canvas class="k2-cast" width="100" height="100" aria-hidden="true"></canvas>
+  <p class="k2-mast"><img src="assets/logo/teachometry-masthead-bead.svg" alt="Teachometry" width="1340" height="254"></p>
 
-  <div class="hero-copy glass">
-    <p class="hero-q">
-      <span>// <span lang="zh-CN">一段回复里，藏着五种光</span></span>
-      <span lang="en">// one tutoring reply holds five kinds of light</span>
-    </p>
-    <h1 id="cover-title" class="display">
-      <span class="en">Knowing the answer is not <mark>teaching.</mark></span>
-      <span class="zh" lang="zh-CN">会答题，<br><mark>不等于</mark>会教。</span>
+  <div class="k2-lens">
+    <img src="assets/scope/mist.webp" alt="" width="240" height="240" data-mist>
+    <canvas width="8" height="8" tabindex="0" role="img" aria-label="Kaleidoscope: drag it, or use the arrow keys, to turn the glass" data-aria-label-en="Kaleidoscope: drag it, or use the arrow keys, to turn the glass" data-aria-label-zh="万花筒：拖动它，或者用方向键，转动镜筒"></canvas>
+    <noscript><img src="assets/scope/still.webp" alt="" width="1600" height="1600"></noscript>
+  </div>
+
+  <div class="k2-side k2-l glass">
+    <p class="k2-no"><span class="en">Vol. 0, No. 2</span><span class="zh" lang="zh-CN">第 0 卷第 2 期</span></p>
+    <h1 id="cover-title" class="k2-title">
+      <span class="en">A <button type="button" data-pick="hint" aria-pressed="true">hint</button>,<br>or the <button type="button" data-pick="answer" aria-pressed="false">answer</button>?</span>
+      <span class="zh" lang="zh-CN">给<button type="button" data-pick="hint" aria-pressed="true">提示</button>，<br>还是给<button type="button" data-pick="answer" aria-pressed="false">答案</button>？</span>
     </h1>
-    <p class="hero-alt" aria-hidden="true">
-      <span class="en" lang="zh-CN">会答题，不等于会教。</span>
-      <span class="zh" lang="en">Knowing the answer is not teaching.</span>
+    <p class="k2-say" aria-live="polite">
+      <span data-say="hint"><span class="en">Three pieces of twelve are clear. The rest is yours to turn.</span><span class="zh" lang="zh-CN"><span class="nw">十二片里只亮三片。</span><span class="nw">其余的，</span><span class="nw">要你自己转出来。</span></span></span>
+      <span data-say="turn"><span class="en">Keep turning. The pattern is joining up.</span><span class="zh" lang="zh-CN"><span class="nw">再转一转，</span><span class="nw">图案正在连起来。</span></span></span>
+      <span data-say="own"><span class="en">All of it, and every piece turned by you.</span><span class="zh" lang="zh-CN"><span class="nw">整幅都亮了，</span><span class="nw">每一片都是你转开的。</span></span></span>
+      <span data-say="answer"><span class="en">There it is, all at once. How did it come together?</span><span class="zh" lang="zh-CN"><span class="nw">整幅都给你了。</span><span class="nw">可它是怎么连起来的？</span></span></span>
     </p>
-    <div class="cta-row">
-      <a class="cta cta-ink" href="#contents"><span class="en">Open the issue</span><span class="zh" lang="zh-CN">翻开这一期</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4"/></svg></a>
-      <a class="cta cta-line" href="#reproduce"><img src="assets/tutorbench-mark-small.svg" alt="" width="16" height="16"><span class="en">Run TutorBench</span><span class="zh" lang="zh-CN">运行 TutorBench</span></a>
-    </div>
+    <a class="cta cta-ink" href="#contents"><span class="en">Open the issue</span><span class="zh" lang="zh-CN">翻开这一期</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4"/></svg></a>
   </div>
 
-  <p class="seq-read glass-chip glass-keep" aria-hidden="true">
-    <span class="en">Cover · Vol. 0, No. 1</span><span class="zh" lang="zh-CN">封面 · 第 0 卷第 1 期</span>
-    <span class="sep">·</span><span class="en">Kaleidoscope No. 01</span><span class="zh" lang="zh-CN">万花筒 01 号</span>
-    <span class="sep">·</span><span><b data-seq-frame>001</b> / 120</span>
-  </p>
-
-  <!-- while the chamber turns: one line for each face of it (home.css shows them by --p) -->
-  <div class="hero-lines" aria-hidden="true">
-    <p class="pp-line" style="--in: .17; --out: .4"><span class="en">It sounds right.</span><span class="zh" lang="zh-CN">听起来没问题。</span></p>
-    <p class="pp-line" style="--in: .43; --out: .64"><span class="en">Turn it, and the <em>mistake</em> shows.</span><span class="zh" lang="zh-CN">转一下，<br><em>错就露出来了。</em></span></p>
-    <p class="pp-line" style="--in: .67; --out: .93"><span class="en">One reply. <em>Five questions.</em></span><span class="zh" lang="zh-CN">一段回复，<br><em>五个问题。</em></span></p>
+  <div class="k2-side k2-r">
+    <p class="k2-no"><span class="en"><span class="nw">Kaleidoscope No. 02,</span> <span class="nw">pattern <span data-number>000001</span></span></span><span class="zh" lang="zh-CN">万花筒 02 号，第 <span data-number>000001</span> 幅</span></p>
+    <p><span class="en">The same glass, and hardly two readers will ever see the same cover.</span><span class="zh" lang="zh-CN"><span class="nw">同样的玻璃，</span><span class="nw">几乎没有两位读者</span><span class="nw">看到同一幅封面。</span></span></p>
+    <div><button type="button" data-again><span class="en">Another</span><span class="zh" lang="zh-CN">换一幅</span></button><button type="button" data-keep><span class="en">Keep this one</span><span class="zh" lang="zh-CN">收下这一幅</span></button></div>
   </div>
 
-  <p class="scope-cap" aria-hidden="true">
-    <b><span class="en">On the cover</span><span class="zh" lang="zh-CN">本期封面</span></b>
-    <span class="en">Kaleidoscope No. 01. Scroll to turn it, or drag the glass.</span>
-    <span class="zh" lang="zh-CN">万花筒 01 号。向下滚动，或者按住镜片拖着转。</span>
-  </p>
-
-  <p class="hero-hint glass-chip" aria-hidden="true"><span class="en">Scroll or drag to turn the chamber</span><span class="zh" lang="zh-CN">滚动或拖动，转动镜筒</span></p>
+  <div class="k2-work">
+    <p class="k2-eq">3(<i>x</i> + 2) = 21</p>
+    <ol class="k2-steps">
+      <li><small><span class="en">First hint</span><span class="zh" lang="zh-CN">提示一</span></small><span class="en">Look at the 3 outside the bracket. What does it do to the number inside?</span><span class="zh" lang="zh-CN">先看括号外面的 3。它对括号里的数做了什么？</span></li>
+      <li><small><span class="en">Second hint</span><span class="zh" lang="zh-CN">提示二</span></small><span class="en">Undo it: divide both sides by 3. What must <span class="nw"><i>x</i> + 2</span> be?</span><span class="zh" lang="zh-CN">倒着做：两边都除以 3，<span class="nw"><i>x</i> + 2</span> 等于几？</span></li>
+      <li><small><span class="en">The last piece</span><span class="zh" lang="zh-CN">最后一片</span></small><span class="en">This one is yours.</span><span class="zh" lang="zh-CN">留给你。</span>
+        <form class="k2-try" data-try novalidate>
+          <label><span><i>x</i> =</span> <input name="x" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="x"></label>
+          <button type="submit"><span class="en">Check</span><span class="zh" lang="zh-CN">放进去试试</span></button>
+          <button type="button" data-tell><span class="en">Just tell me</span><span class="zh" lang="zh-CN">直接告诉我</span></button>
+        </form>
+        <p class="k2-said" data-said aria-live="polite"
+          data-right-en="Yes: 3 × (5 + 2) = 21. You cleared the last piece yourself." data-right-zh="对，3 × (5 + 2) = 21。最后一片是你自己转开的。"
+          data-wrong-en="Put {x} back in: {x} + 2 = {y}. Times 3, is that 21?" data-wrong-zh="把 {x} 放回去试试：{x} + 2 = {y}，再乘 3，是 21 吗？"
+          data-told-en="x = 5, and the pattern is whole. This piece, though, we turned for you." data-told-zh="x = 5，图案完整了。不过这一片，是我们替你转开的。"
+          data-none-en="Any number will do." data-none-zh="填一个数字就行。"></p></li>
+    </ol>
+  </div>
  </div>
 </section>
 
@@ -300,11 +305,10 @@
 <section class="masthead" id="contents" aria-labelledby="toc-title">
   <div class="wrap">
     <div class="strip strip-top">
-      <span><span class="en">Vol. 0 · No. 1</span><span class="zh" lang="zh-CN">第 0 卷 · 第 1 期</span></span>
+      <span><span class="en">Vol. 0 · No. 2</span><span class="zh" lang="zh-CN">第 0 卷 · 第 2 期</span></span>
       <span class="strip-mid"><span class="en">Working papers on the measurement of teaching</span><span class="zh" lang="zh-CN">教学测量工作论文</span></span>
       <span><span class="en">November 2026</span><span class="zh" lang="zh-CN">2026 年 11 月</span></span>
     </div>
-    <p class="nameplate" data-nameplate><img src="assets/logo/teachometry-masthead-bead.svg" alt="Teachometry" width="1340" height="247" loading="lazy" decoding="async"></p>
     <p class="np-gloss">
       <span class="en"><span class="nw"><b>teach·om·e·try</b> <i>/tiːˈtʃɒmɪtri/</i></span> <abbr title="noun">n.</abbr> the measurement of teaching. From <em>teach</em> + <em>-ometry</em>, as in geometry. <a class="nw" href="about/index.html">Who we are</a></span>
       <span class="zh" lang="zh-CN"><span class="nw"><b>teach·om·e·try</b> <i>/tiːˈtʃɒmɪtri/</i></span> <span class="nw">名词，教学测量。</span><span class="nw"><em>teach</em>（教）+ <em>-ometry</em>（测量）。</span><a class="nw" href="about/index.html">我们是谁</a></span>
@@ -836,6 +840,7 @@ cd tutorbench</code></pre></div></li>
 <script src="search.js"></script>
 <script src="viewer.js"></script>
 <script src="home.js"></script>
-<script src="cover.js"></script>
+<script src="scope.js"></script>
+<script src="cover-two.js"></script>
 </body>
 </html>
