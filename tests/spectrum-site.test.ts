@@ -556,6 +556,15 @@ test("published stylesheets are minified without changing strings or selectors",
   );
 });
 
+test("every picture a preview card is drawn from is still on the site", async () => {
+  // the cards are drawn by hand (tools/build-share-cards.mjs): a renamed picture would only show as an empty frame there
+  const source = "website/prototypes/spectrum";
+  const { cards } = JSON.parse(await readFile(join(source, "tools/share-cards.json"), "utf8")) as { cards: { id: string; source: string; art: { file?: string; files?: string[] } }[] };
+  for (const { id, source: page, art } of cards) {
+    for (const file of [page, ...(art.files ?? []), ...(art.file === undefined ? [] : ["en", "zh"].map((lang) => art.file!.replace("{lang}", lang)))]) assert.ok(await isFile(join(source, file)), `${id}: ${file}`);
+  }
+});
+
 test("every page shares its own section's preview card, in its own language", async () => {
   const card = async (page: string): Promise<string> => {
     const html = await readFile(join(spectrum, page), "utf8");

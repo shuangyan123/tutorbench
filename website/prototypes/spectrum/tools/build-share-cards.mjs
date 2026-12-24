@@ -6,7 +6,7 @@
 // card in window light (render/sharecard.py). They too are read from the case's page.
 // usage (from the repo root): node website/prototypes/spectrum/tools/build-share-cards.mjs [id ...]
 //   an id that ends in "*" stands for every card that starts so: case-*
-/* global document, NodeFilter */
+/* global document, Node, NodeFilter */
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdtempSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -31,7 +31,7 @@ function headline(source) {
   if (!match) throw new Error(`${source} has no <h1>`);
   // a hyphenated name (Math-Verify) never breaks at its hyphen
   const keep = (html) => html.split(/(<[^>]+>)/u).map((part, i) => (i % 2 === 1 ? part : part.replace(/[A-Za-z]+(?:-[A-Za-z]+)+/gu, '<span class="w">$&</span>'))).join("");
-  return keep(match[1].replace(/<mark>/g, "<em>").replace(/<\/mark>/g, "</em>").replace(/\s+/g, " ").trim());
+  return keep(match[1].replace(/<(\/?)button\b[^>]*>/gu, "<$1span>").replace(/<mark>/g, "<em>").replace(/<\/mark>/g, "</em>").replace(/\s+/g, " ").trim());
 }
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -166,7 +166,7 @@ function phrases(html, zh) {
     if (unit === "") continue;
     const last = out.at(-1);
     // closing marks and spaces go with what stands before them, opening marks with what follows
-    if (last !== undefined && (/^[\s，。、？！：；”’)\].,?!;:]/u.test(unit) || /[“‘(\[]$/u.test(last) || (!zh && !/\s$/u.test(last)))) out[out.length - 1] = last + unit;
+    if (last !== undefined && (/^[\s，。、？！：；”’)\].,?!;:]/u.test(unit) || /[“‘([]$/u.test(last) || (!zh && !/\s$/u.test(last)))) out[out.length - 1] = last + unit;
     else out.push(unit);
   }
   return out.map((unit) => `<span class="w">${unit.replace(/[\ue000-\ue0ff]/gu, (c) => frs[c.codePointAt(0) - 0xe000])}</span>`).join("");
@@ -268,7 +268,10 @@ try {
         // a Chinese headline never leaves a two-character tail on a line of its own (「检验。」):
         // the size goes down until the last line holds at least four characters
         const tail = () => {
-          const words = [...h1.querySelectorAll(".w")].filter((w) => w.getClientRects().length > 0);
+          const shown = [...h1.querySelectorAll(".w")].filter((w) => w.getClientRects().length > 0);
+          // a line the headline itself begins with <br> may be as short as it likes
+          const br = [...h1.querySelectorAll("br")].filter((b) => shown[0]?.parentElement.closest("[lang]")?.contains(b)).at(-1);
+          const words = br ? shown.filter((w) => br.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_FOLLOWING) : shown;
           const last = words.at(-1)?.getBoundingClientRect().top;
           if (words.every((w) => Math.abs(w.getBoundingClientRect().top - last) < 2)) return Infinity;
           return words.filter((w) => Math.abs(w.getBoundingClientRect().top - last) < 2).map((w) => w.textContent).join("").replace(/[\s。，、！？]/gu, "").length;
