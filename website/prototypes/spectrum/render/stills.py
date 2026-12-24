@@ -48,7 +48,6 @@ STILLS = {
     "seedtray-wide": ("seedtray", "{T}/seed", (3840, 1600), 128, "SUN=8 SUNDIR=0.7,0.45,0.5 SKY=0.4 SOFT=26 EXPO=0.4 CAM=-0.10,-0.40,0.20 TGT=0.0,0.02,0.035 LENS=46 FSTOP=14"),
     "rack": ("tubes", "{T}/tubes", (3840, 1687), 128, "INK=0,1,2,11 INKD=100 COUNT=24 STEP=20.5 SKY=0.55 SUN=7 SUNDIR=0.26,0.80,0.74 EXPO=0.35 FSTOP=16 CAM=0,-1.25,0.36 TGT=0,-0.04,0.066 LENS=85 FOCUS=0,-0.008,0.09"),
     # plates inside a page
-    "price-tag": ("pricetag", "{T}/tag", (2400, 1500), 192, ""),
     "classroom": ("classroom", "", (2430, 1350), 192, ""),
     "graphpaper": ("graphpaper", "{T}/graph.png {T}/graphite.png", (2430, 1350), 160, ""),
 }
@@ -59,9 +58,11 @@ MOVES = {
     "recorder-wide": ("drum", "{T}/rec", (2280, 2100), 192, "0 0 1", RECORDER, RECORDER_CAM),
     "wring": ("wring", "{T}/gauge", (3840, 2160), 96, "0 48 1", "", BLOCKS_CAM + " border=0.63,0.12,0.82,1.0"),
     "drawer": ("drawer", "{T}/cards", (3840, 2240), 96, "0 27 1", CABINET, CABINET_CAM + " border=0.51,0.46,0.96,0.94"),
-    "drum": ("drum", "{T}/rec", (2280, 2100), 96, "0 32 1", RECORDER, RECORDER_CAM + " border=0.48,0.28,0.88,0.74"),
+    "drum": ("drum", "{T}/rec", (2280, 2100), 96, "0 31 1", RECORDER, RECORDER_CAM + " border=0.48,0.28,0.88,0.74"),
     "knob": ("knob", "{T}/sel", (640, 640), 128, "0 24 1", KNOB, "n=24 cam=0,-0.10,0.19 tgt=0.002,-0.004,0 lens=85 focus=0,0,0.01"),
 }
+# the Archive's rock faces come from a script of their own, all of them in one run: (samples, env)
+STRIPS = (96, "ARCHIVE_LW=3840 ARCHIVE_EV=-0.92")
 GPU_ON = '''import bpy
 def on():
     """turns the NVIDIA card on for Cycles; stops rather than fall back to the processor"""
@@ -70,6 +71,9 @@ def on():
     if not any(d.use for d in p.devices): raise SystemExit("no OptiX device")
     return "GPU"
 '''
+
+
+ALL = [*STILLS, "strips", *MOVES]
 
 
 def on_the_card():
@@ -86,11 +90,18 @@ def on_the_card():
 
 def main():
     flags = [a for a in sys.argv[1:] if a.startswith("--")]; rest = [a for a in sys.argv[1:] if not a.startswith("--")]
-    if "--list" in flags: print("\n".join([*STILLS, *MOVES])); return
-    tex, out = (os.path.abspath(p).replace("\\", "/") for p in rest[:2]); names = rest[2:] or [*STILLS, *MOVES]
+    if "--list" in flags: print("\n".join(ALL)); return
+    tex, out = (os.path.abspath(p).replace("\\", "/") for p in rest[:2]); names = rest[2:] or ALL
     proof = "--proof" in flags; gpu = "--gpu" in flags; scripts = on_the_card() if gpu else HERE
     os.makedirs(out, exist_ok=True); failed = []
     for name in names:
+        if name == "strips":
+            spp, env = STRIPS; t = time.time(); env = dict(v.split("=", 1) for v in env.split())
+            if proof: spp, env["ARCHIVE_LW"] = 24, "768"
+            with open(os.path.join(out, "strips.log"), "w", encoding="utf8") as f:
+                code = subprocess.run([sys.executable, os.path.join(scripts, "archive_parts.py"), os.path.join(out, "strips"), str(spp), tex + "/rock", "strip"], stdout=f, stderr=subprocess.STDOUT, env={**os.environ, **env}).returncode
+            if code: failed.append(name)
+            print(f"strips  {time.time() - t:.0f} s{'  FAILED' if code else ''}", flush=True); continue
         still = name in STILLS
         script, before, (w, h), spp, *more = (STILLS if still else MOVES)[name]
         frames, env, options = ("", more[0], "") if still else more

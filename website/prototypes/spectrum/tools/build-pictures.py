@@ -1,0 +1,106 @@
+"""Turns the PNGs of render/stills.py into the WebPs the pages ask for, in every size they ask for.
+usage: python tools/build-pictures.py PNG_DIR [name ...]      (needs Pillow and numpy; no name: all that are there)
+The largest size of each (-2x, -4k, and the frames in a folder that ends in -l) is for 4K and high-density screens;
+srcset and scrub.js leave it out everywhere else. Then: tools/build-placeholders.py, build-menu.py, build-share-cards.mjs."""
+import os, sys
+import numpy as np
+from PIL import Image
+
+IN = os.path.abspath(sys.argv[1]); ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
+
+
+def photo(im, vignette=0.18, grain=1.6, lift=1.0):
+    """the light finish of render/photo_finish.py; the grain is finer than at 900 px, where it was 3"""
+    a = 255 * (np.asarray(im, np.float32) / 255) ** lift; h, w, _ = a.shape
+    yy, xx = np.mgrid[0:h, 0:w]; r = np.sqrt(((xx - w / 2) / (w / 2)) ** 2 + ((yy - h / 2) / (h / 2)) ** 2) / np.sqrt(2)
+    a *= (1 - vignette * r ** 2.2)[..., None]; a += np.random.default_rng(1).normal(0, grain, (h, w))[..., None]
+    return Image.fromarray(np.uint8(np.clip(a, 0, 255)))
+
+
+def steel(im):
+    """the gauge blocks a little cooler, as the page's own light"""
+    r, g, b = im.split(); return Image.merge("RGB", (r.point(lambda v: v * .90), g.point(lambda v: v * .945), b))
+
+
+def feather(im, px):
+    """soft edges, so the part that moves never shows where it begins"""
+    w, h = im.size; x = np.minimum(np.arange(w) + .5, w - np.arange(w) - .5) / px; y = np.minimum(np.arange(h) + .5, h - np.arange(h) - .5) / px
+    a = np.clip(np.minimum(y[:, None], x[None, :]), 0, 1); a = a * a * (3 - 2 * a)
+    im = im.convert("RGB"); im.putalpha(Image.fromarray((a * 255).astype(np.uint8))); return im
+
+
+same = lambda im: im
+COVER = [("-2x", 1980, 80), ("", 900, 86), ("-440", 440, 82)]
+WIDE = [("-4k", 3840, 82), ("", 2400, 86), ("-1200", 1200, 86)]
+# name: (asset, sizes, finish)
+STILLS = {
+    **{n: ("journal/" + n, COVER, same) for n in ("eraser", "hooks", "hourglass", "chalk", "ladder")},
+    **{n: ("journal/" + n, COVER, photo) for n in ("stones", "musicbox", "lens", "timeclock", "compass", "podium", "piano")},
+    "vine": ("journal/vine", COVER, lambda im: photo(im, lift=1.2)),
+    "measure": ("work/measure", COVER[:2], same),
+    "catalogue": ("cases/catalogue", [("-2x", 1350, 82), ("", 900, 86)], same),
+    "cloche": ("results/cloche", [("-2x", 1350, 82), ("", 900, 86)], same),
+    "tracing": ("run/tracing", [("-4k", 3840, 82), ("", 1600, 86), ("-900", 900, 84)], same),
+    **{n: ("journal/" + n, WIDE, same) for n in ("fence", "marks", "city", "maze")},
+    "three-readers": ("community/three-readers", WIDE, same),
+    "seedtray-wide": ("cases/seedtray-wide", WIDE, same),
+    "rack": ("run/rack", [("-4k", 3840, 82), ("", 2800, 84), ("-1600", 1600, 84)], same),
+    "classroom": ("journal/classroom", [("-2x", 2430, 82), ("", 1800, 84)], same),
+    "graphpaper": ("journal/graphpaper", [("-2x", 2430, 82), ("", 1800, 84)], same),
+}
+# a picture out of a folder of frames: name: (folder, frame, asset, sizes, finish)
+FRAMES = {
+    "cabinet": ("cabinet", 0, "cases/cabinet", [("-4k", 3840, 82), ("", 2400, 86), ("-1400", 1400, 84)], same),
+    "wring-still": ("wring-still", 0, "method/wring", [("-4k", 3840, 84), ("", 2400, 88)], steel),
+    "wrung": ("wring-still", 48, "method/wrung", [("-4k", 3840, 84), ("", 2400, 88)], steel),
+    "recorder-wide": ("recorder-wide", 0, "results/recorder-wide", [("-2x", 2280, 82), ("", 1520, 86)], same),
+}
+# the moving parts: name: (asset folder, how much smaller the ordinary set is, edge, finish)
+MOVES = {"wring": ("method/wring", 2400 / 3840, 26, steel), "drawer": ("cases/drawer", 2000 / 3840, 26, same), "drum": ("results/drum", 1520 / 2280, 24, same), "knob": ("micro/knob", None, 0, same)}
+
+
+def save(im, to, quality):
+    path = os.path.join(ASSETS, to + ".webp"); os.makedirs(os.path.dirname(path), exist_ok=True); im.save(path, quality=quality, method=6); return os.path.getsize(path)
+
+
+def still(job):
+    name, file, asset, sizes, finish = job; im = Image.open(file).convert("RGB"); said = []
+    for suffix, w, q in sizes:
+        small = im if w == im.width else im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
+        said.append(f"{small.width} {save(finish(small), asset + suffix, q) // 1024} KB")
+    return f"{name}: " + ", ".join(said)
+
+
+def frame(job):
+    file, asset, i, share, edge, finish = job; im = Image.open(file)
+    if share is None: return save(im, f"{asset}/{i:02d}", 86)            # the knob is cut out already
+    im = finish(im.convert("RGB")); half = im.resize((round(im.width * share), round(im.height * share)), Image.LANCZOS)
+    return save(feather(im, edge), f"{asset}-l/{i:02d}", 80) + save(feather(half, 16), f"{asset}/{i:02d}", 84)
+
+
+def strip(k):
+    im = Image.open(os.path.join(IN, "strips", f"strip-{k}.png")).convert("RGBA"); size = []
+    for suffix, w in (("-4k", 3840), ("", 1920)):
+        path = os.path.join(ASSETS, "archive", "parts", f"layer-{k}-wide{suffix}.webp")
+        im.resize((w, round(w * 606 / 1920)), Image.LANCZOS).save(path, quality=78, alpha_quality=88, method=6); size.append(f"{os.path.getsize(path) // 1024} KB")
+    return f"layer-{k}: " + ", ".join(size)
+
+
+def main():
+    asked = sys.argv[2:]; wanted = lambda n: not asked or n in asked; stills = []; frames = {}
+    for n, (asset, sizes, finish) in STILLS.items():
+        f = os.path.join(IN, n + ".png")
+        if wanted(n) and os.path.exists(f): stills.append((n, f, asset, sizes, finish))
+    for n, (folder, i, asset, sizes, finish) in FRAMES.items():
+        f = os.path.join(IN, folder, f"{i:03d}.png")
+        if wanted(n) and os.path.exists(f): stills.append((n, f, asset, sizes, finish))
+    for n, (asset, share, edge, finish) in MOVES.items():
+        d = os.path.join(IN, n)
+        if wanted(n) and os.path.isdir(d): frames[n] = [(os.path.join(d, f), asset, int(f[:3]), share, edge, finish) for f in sorted(os.listdir(d)) if f.endswith(".png") and f[:3].isdigit()]
+    strips = [k for k in range(12) if wanted("strips") and os.path.exists(os.path.join(IN, "strips", f"strip-{k}.png"))]
+    for job in stills: print(still(job), flush=True)
+    for n, jobs in frames.items(): print(f"{n}: {len(jobs)} frames, {sum(map(frame, jobs)) // 1024} KB", flush=True)
+    for k in strips: print(strip(k), flush=True)
+
+
+main()
