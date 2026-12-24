@@ -37,7 +37,7 @@
     if (!s.bar && (from.top < 80 || from.bottom > window.innerHeight - 170)) target.scrollIntoView({ block: "center" });
     (function place() {
       if (!note) return;
-      var r = target.getBoundingClientRect(), W = note.offsetWidth, H = note.offsetHeight, w = window.innerWidth, h = window.innerHeight, pad = s.round ? 7 : 5;
+      var r = target.getBoundingClientRect(), W = note.offsetWidth, H = note.offsetHeight, w = document.documentElement.clientWidth, h = window.innerHeight, pad = s.round ? 7 : 5;
       // a plant stands on the foot of its place: the ring goes around the plant, not around the air over it
       if (s.round) r = { left: r.left, right: r.right, width: r.width, bottom: r.bottom, top: Math.max(r.top, r.bottom - r.width * 1.9), height: Math.min(r.height, r.width * 1.9) };
       ring.style.cssText = "left:" + (r.left - pad) + "px;top:" + (r.top - pad) + "px;width:" + (r.width + pad * 2) + "px;height:" + (r.height + pad * 2) + "px";
@@ -47,7 +47,7 @@
         lead.style.cssText = "left:" + (r.right + pad) + "px;top:" + (r.top + r.height / 2) + "px;width:" + (40 - pad) + "px;height:1px";
       } else {
         var x = r.left + (s.round ? r.width / 2 : Math.min(40, r.width / 2)), below = r.bottom + 40 + H < h, y = below ? r.bottom + 34 : r.top - 34 - H;
-        note.style.left = Math.max(12, Math.min(w - W - 12, x - 34)) + "px"; note.style.top = y + "px";
+        note.style.left = Math.max(12, Math.min(w - W - 24, x - 34)) + "px"; note.style.top = y + "px";
         lead.style.cssText = "left:" + x + "px;top:" + (below ? r.bottom + pad : y + H) + "px;height:" + Math.max(0, below ? y - r.bottom - pad : r.top - pad - y - H) + "px";
       }
       var gone = !s.bar && r.bottom < 60 || r.top > h; [note, ring, lead].forEach(function (n) { n.style.visibility = gone ? "hidden" : ""; });
