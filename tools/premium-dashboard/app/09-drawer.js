@@ -211,7 +211,7 @@ function openRun(runId, keepFocus, focus, from) {
       cal && r.student ? el("p", { class: "mono" }, [t("id_student") + " " + (r.student.requestedModel || "—"),
         inferenceText(M.studentProfile(r, d.batches.find(b => b.batchId === r.batchId)), true), r.code && r.code.gitCommit ? "runner " + shortCommit(r.code.gitCommit) : null].filter(Boolean).join(" · ")) : null,
       el("p", { class: "mono" }, t("runId") + " " + r.runId)));
-  const line = svg("svg", { class: "room-line", "aria-hidden": "true" });
+  const line = svg("svg", { class: "room-line", "aria-hidden": "true", style: "opacity:0" });
   line.append(svg("path", { d: "M0 0" }), svg("circle", { r: 3 }));
   box.append(roomBar(r), el("div", { class: "room-body" }, plantCol, el("div", { class: "room-page" }, title, side, script, el("section", { class: "room-appendix", "aria-label": t("roomAppendix") }, el("h3", { class: "room-app-title", text: t("roomAppendix") }), more))), line);
 
