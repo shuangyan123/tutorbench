@@ -1,14 +1,15 @@
 // Observatory, the glass specimens (look/): one conversation drawn as one glass plant, from parts rendered in Blender
 // (look/specimen.webp; the script is look/render/specimen.py). The reading of a conversation is the plates' own and is not
 // decided here: one length of stem per tutor turn, a leaf as long as that turn's help level, a red leaf where the
-// answer leaked, and the head for the outcome (open flower, half-coloured flower, hanging red head, closed clear bud).
+// answer leaked, and the head for the outcome (open flower, half of it dry, dry and hanging, still in bud).
 // Shape carries the state as well as colour. A student who left leaves the head lying at the foot of the stem.
 "use strict";
 /* exported GLASS */
 const GLASS = (() => {
   const PPU = 320;   // pixels of the sheet per unit; one unit is one joint of the plant at full size
-  const PARTS = {"good": [0, 0, 640, 560, 320, 496], "good2": [652, 0, 640, 560, 320, 496], "good3": [1304, 0, 640, 560, 320, 496], "flawed": [0, 572, 640, 560, 320, 496], "flawed2": [652, 572, 640, 560, 320, 496], "bud": [1304, 572, 256, 432, 128, 368], "fail": [1572, 572, 432, 422, 96, 256], "fail2": [0, 1144, 432, 422, 96, 256], "leaf3r": [444, 1144, 474, 422, 26, 378], "leaf3rb": [930, 1144, 474, 422, 26, 378], "leak3r": [1416, 1144, 474, 422, 26, 378], "leaf3l": [0, 1578, 474, 422, 448, 378], "leaf3lb": [486, 1578, 474, 422, 448, 378], "leak3l": [972, 1578, 474, 422, 448, 378], "stem": [1458, 1578, 64, 320, 32, 320], "leaf2r": [1534, 1578, 339, 314, 26, 269], "leaf2rb": [0, 2012, 339, 314, 26, 269], "leak2r": [351, 2012, 339, 314, 26, 269], "leaf2l": [702, 2012, 339, 314, 314, 269], "leaf2lb": [1053, 2012, 339, 314, 314, 269], "leak2l": [1404, 2012, 339, 314, 314, 269], "fallen": [0, 2338, 429, 288, 198, 256], "fallenbud": [441, 2338, 429, 288, 198, 256], "leaf1r": [882, 2338, 237, 224, 26, 179], "leaf1rb": [1131, 2338, 237, 224, 26, 179], "leak1r": [1380, 2338, 237, 224, 26, 179], "leaf1l": [1629, 2338, 237, 224, 211, 179], "leaf1lb": [1878, 2338, 237, 224, 211, 179], "leak1l": [0, 2638, 237, 224, 211, 179], "leaf0r": [249, 2638, 141, 147, 26, 102], "leaf0rb": [402, 2638, 141, 147, 26, 102], "leak0r": [555, 2638, 141, 147, 26, 102], "leaf0l": [708, 2638, 141, 147, 115, 102], "leaf0lb": [861, 2638, 141, 147, 115, 102], "leak0l": [1014, 2638, 141, 147, 115, 102], "leafxr": [1167, 2638, 141, 147, 26, 102], "leafxl": [1320, 2638, 141, 147, 115, 102]};
+  const PARTS = {"good": [0, 0, 640, 560, 320, 496], "good2": [652, 0, 640, 560, 320, 496], "good3": [1304, 0, 640, 560, 320, 496], "good4": [0, 572, 640, 560, 320, 496], "flawed": [652, 572, 640, 560, 320, 496], "flawed2": [1304, 572, 640, 560, 320, 496], "bud": [0, 1144, 256, 432, 128, 368], "fail": [268, 1144, 432, 422, 96, 256], "fail2": [712, 1144, 432, 422, 96, 256], "leaf3r": [1156, 1144, 474, 422, 26, 378], "leaf3rb": [1642, 1144, 474, 422, 26, 378], "leak3r": [0, 1588, 474, 422, 26, 378], "leaf3l": [486, 1588, 474, 422, 448, 378], "leaf3lb": [972, 1588, 474, 422, 448, 378], "leak3l": [1458, 1588, 474, 422, 448, 378], "stem": [1944, 1588, 64, 320, 32, 320], "leaf2r": [0, 2022, 339, 314, 26, 269], "leaf2rb": [351, 2022, 339, 314, 26, 269], "leak2r": [702, 2022, 339, 314, 26, 269], "leaf2l": [1053, 2022, 339, 314, 314, 269], "leaf2lb": [1404, 2022, 339, 314, 314, 269], "leak2l": [1755, 2022, 339, 314, 314, 269], "fallen": [0, 2348, 429, 288, 198, 256], "fallenbud": [441, 2348, 429, 288, 198, 256], "leaf1r": [882, 2348, 237, 224, 26, 179], "leaf1rb": [1131, 2348, 237, 224, 26, 179], "leak1r": [1380, 2348, 237, 224, 26, 179], "leaf1l": [1629, 2348, 237, 224, 211, 179], "leaf1lb": [1878, 2348, 237, 224, 211, 179], "leak1l": [0, 2648, 237, 224, 211, 179], "leaf0r": [249, 2648, 141, 147, 26, 102], "leaf0rb": [402, 2648, 141, 147, 26, 102], "leak0r": [555, 2648, 141, 147, 26, 102], "leaf0l": [708, 2648, 141, 147, 115, 102], "leaf0lb": [861, 2648, 141, 147, 115, 102], "leak0l": [1014, 2648, 141, 147, 115, 102], "leafxr": [1167, 2648, 141, 147, 26, 102], "leafxl": [1320, 2648, 141, 147, 115, 102]};
   const CLEAR = false;   // see-through stems: stem and flower stalk fade into each other, or the join would show dark
+  const MIXED = true;    // sound flowers come in several colours, and the key says that the colour means nothing
   const TIPS = [[[.292, .185], [.290, .174]], [[.600, .370], [.593, .345]], [[.933, .524], [.916, .483]], [[1.362, .719], [1.328, .657]]];   // each kind of leaf, level 0 to 3
   const BASE = (() => { try { return new URL("./", document.currentScript.src).href; } catch { return "look/"; } })();
   const sheets = [];              // the sheet at full size, then halved again and again: a small plant stays clean
@@ -65,7 +66,7 @@ const GLASS = (() => {
     return at;
   }
   // Flowers and leaves come in a few kinds, so a row of plants is a row and not one plant printed many times.
-  const KINDS = { good: ["good", "good2", "good3"], flawed: ["flawed", "flawed2"], fail: ["fail", "fail2"], bud: ["bud"] };
+  const KINDS = Object.fromEntries(["good", "flawed", "fail", "bud"].map(k => [k, Object.keys(PARTS).filter(n => n.replace(/\d$/u, "") === k).sort()]));
   const pick = (list, seed, n) => list[Math.floor(((seed * 997 + n * .618) % 1) * list.length)];
   // The stem in one piece: a smooth line through the joints, a third stronger at the foot than under the flower. It is laid
   // in bands that end on whole pixels, so clear glass shows no seams.
@@ -133,5 +134,5 @@ const GLASS = (() => {
   }
   // Where the tip of a leaf stands from its joint, in units of k: a line that names a leaf starts there. j is the joint draw() gave back.
   const tip = (level, side, j) => { const [x, y] = (TIPS[level] || TIPS[0])[j.b ? 1 : 0], c = Math.cos(j.a), s = Math.sin(j.a), dx = side === "l" ? -x : x; return { x: dx * c + y * s, y: dx * s - y * c }; };
-  return { BASE, large, tip, whenReady, isReady: () => ready, draw, joints, shade, height, fit, seedOf, part };
+  return { BASE, MIXED, large, tip, whenReady, isReady: () => ready, draw, joints, shade, height, fit, seedOf, part };
 })();

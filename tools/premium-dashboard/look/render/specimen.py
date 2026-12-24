@@ -1,6 +1,7 @@
 """The parts of a flower specimen (stem, leaves, heads), rendered one by one; atlas.py puts them on the two sheets.
-usage: python specimen.py STYLE OUT PX_PER_UNIT SAMPLES [part ...]   (the sheet in use: KIND=iris, wax, 320, 30)
-KIND in the environment is the flower: iris, calla, bell (balloon flower), lily or poppy. STYLE is wax (a lifelike glass model, as in Harvard's Glass Flowers), glass (blown glass) or xray; the last two only for the poppy.
+usage: python specimen.py STYLE OUT PX_PER_UNIT SAMPLES [part ...]   (the sheet in use: KIND=island, wax, 320, 30)
+KIND in the environment is the flower: island (Iceland poppy, four colours), anemone, peony, smoke (a champagne and plum iris),
+iris, calla, bell (balloon flower), lily or poppy.  STYLE is wax (a lifelike glass model, as in Harvard's Glass Flowers), glass (blown glass) or xray; the last two only for the poppy.
 One unit is one length of stem, one tutor turn. The camera looks along +Y; x is right, z is up."""
 import bpy, sys, math, json, os, random
 import numpy as np
@@ -178,11 +179,12 @@ elif WAX:
         if kind == "clear": return waxy("p", [(0, (.62, .66, .80)), (.35, (.84, .86, .95)), (1, (.92, .93, .98))], 9, .22, .5, vcol=(.62, .66, .84))
         if kind == "red": return waxy("p", [(0, (.16, .01, .03)), (.3, (.50, .02, .035)), (1, (.76, .085, .08))], 9, .35, .5, vcol=(.26, .01, .03), bump=.007)
         return waxy("p", [(0, (.46, .40, .74)), (.14, (.24, .17, .62)), (.45, (.115, .16, .64)), (1, (.27, .38, .84))], 9, .34, .50, vcol=(.08, .07, .42), edge=(.36, .32, .82), bump=.007)
-    m_stem = lambda red=False: waxy("s", [(0, (.20, .30, .25)), (1, (.20, .30, .25))], 0, trans=.25, rough=.3)
+    GREEN = (.22, .31, .20) if KIND in ("island", "anemone", "peony", "smoke") else (.20, .30, .25)
+    m_stem = lambda red=False: waxy("s", [(0, GREEN), (1, GREEN)], 0, trans=.25, rough=.3)
     def m_leaf(red, clear=False):
         if clear: return waxy("l", [(0, (.62, .68, .74)), (1, (.80, .84, .90))], 0, trans=.5)
         if red: return waxy("l", [(0, (.30, .10, .09)), (.35, (.58, .07, .07)), (1, (.72, .13, .10))], 0, trans=.5)
-        return waxy("l", [(0, (.16, .26, .20)), (.5, (.19, .33, .29)), (1, (.30, .46, .42))], {"iris": 5, "calla": 4}.get(KIND, 0), .5, .5, vcol=(.11, .20, .18) if KIND == "iris" else (.34, .50, .44))
+        return waxy("l", [(0, (.17, .26, .15)), (.5, (.21, .33, .20)), (1, (.36, .47, .32))] if KIND in ("island", "anemone", "peony", "smoke") else [(0, (.16, .26, .20)), (.5, (.19, .33, .29)), (1, (.30, .46, .42))], {"iris": 5, "smoke": 5, "calla": 4}.get(KIND, 0), .5, .5, vcol=(.11, .20, .18) if KIND in ("iris", "smoke") else (.34, .50, .44))
 else:
     X = lambda name, c, d0, d1, nv=0, vk=.8, lo=.10: thin(name, [(0, c, d0), (1, c, d1)], 1.0, 0, 0, nv, vk, lo=lo)
     BLUE, GREY, CRIM, PALE = (.30, .33, .74), (.40, .50, .66), (.76, .20, .26), (.70, .74, .86)
@@ -193,7 +195,7 @@ else:
 # ---------- the parts
 TIP = {}
 def leaf(side, level, red=False, clear=False, var=0):
-    L = [.34, .72, 1.12, 1.66][level]; W = L * {"iris": .082, "calla": .15, "bell": .135}.get(KIND, .105 if GLASS else .12) + .030; plain = KIND in ("iris", "calla"); random.seed(level * 7 + var)
+    L = [.34, .72, 1.12, 1.66][level]; W = L * {"iris": .082, "smoke": .082, "calla": .15, "bell": .135}.get(KIND, .105 if GLASS else .12) + .030; plain = KIND in ("iris", "calla", "smoke"); random.seed(level * 7 + var)
     nu, nv = 60, 25; us = np.linspace(0, 1, nu); a0, a1 = [(58, 8), (60, 2), (62, -6), (66, -14)][level]; a0 += var * 6; a1 -= var * 10
     al = np.radians(a0 + (a1 - a0) * us ** 1.15); du = np.gradient(us) * L; cx = np.cumsum(np.cos(al) * du); cz = np.cumsum(np.sin(al) * du); cx -= cx[0]; cz -= cz[0]
     w = W * np.sin(math.pi * us ** .72) ** .85 * (1 - .25 * us) + .016 * (1 - us) ** 2; w[-1] = .0015; ro = np.radians(np.interp(us, [0, .35, 1], [62, 30, 48 if var == 0 else 14])); P = np.zeros((nu, nv, 3))
@@ -405,13 +407,70 @@ def wilt2(var=0):
     if KIND != "calla": ball((.575 * k, 0, .305), .068, m_stem(), (1, 1, .80))
     shut("red", Matrix.Translation((.575 * k, 0, .30)) @ Matrix.Rotation(math.radians(180 - 9 + var * 16), 4, "Y") @ Matrix.Rotation(math.radians(70 + var * 50), 4, "Z"), 1, 9 + var)
 def fallen2(clear=False):
-    z0 = .37 if KIND == "iris" else .27; M = Matrix.Translation((-.20, 0, z0)) @ Matrix.Rotation(math.radians(96), 4, "Y") @ Matrix.Rotation(math.radians(200), 4, "Z"); shut("clear" if clear else "red", M, 1, 12)
+    z0 = .37 if KIND in ("iris", "smoke", *SPEC) else .27; M = Matrix.Translation((-.20, 0, z0)) @ Matrix.Rotation(math.radians(96), 4, "Y") @ Matrix.Rotation(math.radians(200), 4, "Z"); shut("clear" if clear else "red", M, 1, 12)
     if KIND != "calla": ball((-.20, 0, z0), .066, m_stem(), (.8, 1, 1))
     tube([(-.18, 0, z0), (-.30, 0, z0 + .01), (-.42, 0, z0 - .07), (-.50, 0, .06)], [RS * .95] * 4, m_stem())
+
+# ---------- flowers known for their colour. A sound petal has the flower's colour, a spoilt one is dry: half the petals of
+# a flawed flower, all of a failed one, whose head hangs as well. Red is left to the leaf that gave the answer away.
+TONES = {
+    "apricot": [(0, (.82, .66, .16)), (.16, (.94, .60, .20)), (.55, (.93, .43, .20)), (1, (.98, .70, .48))],
+    "coral": [(0, (.86, .64, .20)), (.16, (.94, .50, .30)), (.55, (.90, .27, .26)), (1, (.97, .60, .54))],
+    "cream": [(0, (.80, .72, .16)), (.16, (.92, .80, .42)), (.55, (.94, .86, .68)), (1, (.98, .95, .88))],
+    "butter": [(0, (.76, .62, .10)), (.16, (.93, .66, .12)), (.55, (.96, .74, .23)), (1, (.985, .89, .58))],
+    "white": [(0, (.24, .18, .46)), (.10, (.42, .36, .62)), (.24, (.89, .87, .90)), (.6, (.97, .955, .935)), (1, (.99, .98, .965))],
+    "blush": [(0, (.86, .20, .18)), (.28, (.91, .27, .24)), (.66, (.95, .52, .45)), (1, (.995, .88, .83))],
+    "champagne": [(0, (.80, .52, .28)), (.35, (.88, .60, .40)), (1, (.96, .80, .64))],
+    "plum": [(0, (.86, .70, .38)), (.16, (.88, .54, .10)), (.27, (.84, .66, .60)), (.38, (.26, .035, .13)), (1, (.075, .008, .050))],
+    "dry": [(0, (.10, .035, .04)), (.35, (.20, .055, .065)), (.75, (.31, .115, .11)), (1, (.46, .25, .21))],
+    "shut": [(0, (.40, .50, .34)), (.35, (.70, .76, .62)), (1, (.92, .93, .88))]}
+VEIN = {"apricot": (.72, .20, .05), "coral": (.62, .07, .09), "cream": (.84, .70, .42), "butter": (.82, .46, .04), "white": (.74, .70, .74), "blush": (.84, .25, .24), "champagne": (.66, .36, .24), "plum": (.05, .004, .03), "dry": (.09, .025, .03), "shut": (.56, .64, .50)}
+def tone(n, nv=9, vk=.26, **k): return waxy("t", TONES[n], nv, .40 if n == "dry" else vk, .56, vcol=VEIN[n], bump=.010 if n == "dry" else k.pop("bump", .006), **k)
+SPEC = {   # colours of the open flower by kind of plant; rings of petals: count, length, half angle, rise at the foot, rise at the rim, turn, cup
+    "island": dict(tones=["apricot", "cream", "coral", "butter"], rings=[(3, .86, 64, 16, 6, 0, .08), (3, .76, 60, 40, 26, .5, .12)], ruf=.085, crimp=.0070, claw=.74, st=(80, .05, .22, .20), heart=((.44, .56, .26), .060, 1.2)),
+    "anemone": dict(tones=["white"], rings=[(5, .84, 43, 12, 6, 0, .10), (5, .74, 42, 32, 22, .5, .14)], ruf=.030, crimp=.0016, claw=.46, st=(84, .09, .27, .13), heart=((.018, .016, .060), .105, .85)),
+    "peony": dict(tones=["blush"], rings=[(5, .86, 50, 14, 34, 0, .16), (6, .80, 46, 38, 74, .3, .20), (6, .70, 42, 56, 96, .7, .22), (7, .56, 34, 62, 104, .2, .24), (5, .42, 32, 70, 104, .6, .24)], ruf=.050, crimp=.0030, claw=.50, st=(46, .04, .12, .30), heart=((.70, .62, .30), .05, 1.4))}
+def open2(state, var=0):
+    p = SPEC[KIND]; yaw, t, roll = [(0, 50, 0), (-20, 56, 23), (22, 46, 41), (8, 58, 70)][var % 4]; M = tilt(t if KIND != "peony" else t + 4, -yaw, roll, [(0, -.05, .66), (.05, -.05, .64), (-.05, -.05, .67), (.02, -.05, .64)][var % 4]); random.seed(50 + var)
+    good, dry = tone(p["tones"][var % len(p["tones"])]), tone("dry"); ps = []
+    for n, L, A, e0, e1, off, cup in p["rings"]:
+        for i in range(n):
+            a = (i + off) / n * 2 * math.pi + random.uniform(-.09, .09)
+            ps.append(place(petal(L * random.uniform(.94, 1.05), math.radians(A), e0 + random.uniform(-4, 4), e1 + random.uniform(-10, 6), cup, p["ruf"], 1.7 + .5 * (i % 3), i * 1.7 + var, p["crimp"], claw=p["claw"], notch=.05 * (i % 2)), a, M, .03))
+    for P, c in clear_half(ps, state == "half"): sheet("p", P, dry if c else good)
+    th = np.linspace(0, 2 * math.pi, 28, endpoint=False); cup = [[tuple(M @ Vector((q * math.cos(b), q * math.sin(b), z))) for b in th] for q in np.linspace(.004, (.17 if KIND == "island" else .34) if state != "half" else .20, 12) for z in (q * math.tan(math.radians(p["rings"][0][3] - 1)) - .012,)]
+    n0 = p["tones"][var % len(p["tones"])]; TONES["_"] = [(min(1, x / .42), c) for x, c in TONES[n0] if x < .42] + [(1, TONES[n0][-2][1])]; VEIN["_"] = VEIN[n0]; sheet("cup", cup, tone("_", 0), True)      # where the petals join: their own colour, so no daylight and no patch shows between them
+    n, r0, r1, h = p["st"]; dark = KIND == "anemone"
+    stamens(M, n, r0, r1, h, waxy("f", [(0, (.10, .09, .28)), (1, (.05, .05, .18))]) if dark else waxy("f", [(0, (.80, .78, .44)), (1, (.90, .84, .56))]), waxy("an", [(0, (.012, .012, .050)), (1, (.03, .03, .10))], rough=.35) if dark else GOLD(), tr=.0165)
+    c, q, sz = p["heart"]; ball(tuple(M @ Vector((0, 0, .06))), q, waxy("pi", [(0, c), (1, c)], rough=.3), (1, 1, sz))
+    e = M @ Vector((0, 0, -.02)); d = M.to_3x3() @ Vector((0, 0, 1)); b = e - d * .16
+    stalk([(0, 0, -.5), (0, 0, -.2), (0, 0, 0), (0, .02, .25), tuple(b), tuple(e)], [RS, RS, RS, RS * .95, RS * .95, RS * 1.1])
+def shut3(state, M, limp=0, seed=1):
+    random.seed(seed); m = tone("dry" if state == "red" else "shut"); full = {"peony": 1.0}.get(KIND, 0)
+    if limp: rings = [(3, .72, 70, 22, 88, 0, 0), (3, .66, 64, 34, 96, .5, 0)] if not full else [(4, .70, 60, 14, 92, 0, 0), (4, .66, 56, 26, 96, .5, 0), (3, .58, 50, 40, 98, .2, 0)]
+    else: rings = [(3, .58, 72, 22, 132, .1, 0), (2, .54, 86, 30, 134, .6, 0)] if not full else [(4, .52, 66, 4, 162, .1, 0), (3, .48, 76, 10, 160, .6, 0)]
+    for n, L, A, e0, e1, off, cup in rings:
+        for i in range(n): sheet("p", place(petal(L * (random.uniform(.84, 1.08) if limp else 1), math.radians(A), e0, e1 + (random.uniform(-14, 8) if limp else 0), cup, .050 if limp else .01, 1.9, i * 2 + seed, .0085 if limp else .002, claw=.72, bend=.5 if limp else .85), (i + off) / n * 2 * math.pi, M, .02), m)
+def smoke(state, var=0): return iris(state, var)
+_pal, _shut = pal, shut
+def pal(what, state):
+    if KIND != "smoke": return _pal(what, state)
+    return tone("dry" if state in ("clear", "red") else "plum" if what == "fall" else "champagne", 7, .34)
+def shut(state, M, limp=0, seed=1):
+    global KIND
+    if KIND in SPEC: return shut3(state, M, limp, seed)
+    if KIND != "smoke": return _shut(state, M, limp, seed)
+    keep = _pal; g = globals(); g["pal"] = lambda w, st: tone("dry" if st == "red" else "shut", 7); KIND = "iris"
+    try: _shut(state, M, limp, seed)
+    finally: KIND = "smoke"; g["pal"] = pal_smoke
+pal_smoke = pal
+NV["smoke"] = 7
+for k in SPEC: OPEN[k] = open2
+OPEN["smoke"] = smoke
 if KIND != "poppy": bud = bud2; wilt = wilt2; fallen = fallen2; bloom = lambda half_=False, var=0: OPEN[KIND]("half" if half_ else "full", var)
 PARTS = {"fallen": (lambda: fallen(), (-.62, -.10, .72, .80)), "fallenbud": (lambda: fallen(True), (-.62, -.10, .72, .80)), "stem": (stem_, (-.10, 0, .10, 1)), "bud": (bud, (-.40, -.2, .40, 1.15)),
          "fail": (lambda: wilt(0), (-.30, -.52, 1.05, .80)), "fail2": (lambda: wilt(1), (-.30, -.52, 1.05, .80))}
-for i in range(3): PARTS["good" + ("" if not i else str(i + 1))] = ((lambda v=i: bloom(False, v)), (-1.0, -.2, 1.0, 1.55))
+for i in range(4 if KIND == "island" else 3): PARTS["good" + ("" if not i else str(i + 1))] = ((lambda v=i: bloom(False, v)), (-1.0, -.2, 1.0, 1.55))
 for i in range(2): PARTS["flawed" + ("" if not i else str(i + 1))] = ((lambda v=i: bloom(True, v)), (-1.0, -.2, 1.0, 1.55))
 for lv in range(4):
     w, h = [.36, .66, .98, 1.40][lv], [.32, .56, .84, 1.18][lv]

@@ -128,7 +128,7 @@ function specimenKey() {
   };
   return el("figure", { class: "key" }, fig,
     el("dl", null,
-      el("div", null, el("dt", { text: t("keyHead") }), el("dd", { text: t("keyHeadIs") })),
+      el("div", null, el("dt", { text: t("keyHead") }), el("dd", { text: t(GLASS.MIXED ? "keyHeadMixed" : "keyHeadIs") })),
       el("div", { class: "crit" }, el("dt", { text: t("keyRed") }), el("dd", { text: t("keyRedIs") })),
       el("div", null, el("dt", { text: t("keyStem") }), el("dd", { text: t("keyStemIs") })),
       el("div", null, el("dt", { text: t("keyLeaf") }), el("dd", { text: t("keyLeafIs") }))),
