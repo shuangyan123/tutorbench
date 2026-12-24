@@ -103,7 +103,7 @@ def glasses(name, style, open_=True):
     hx = cx + LA + (1.0 if style == "wire" else 3.0); r = 0.7 if style == "wire" else 1.5
     for s in (-1, 1):
         if open_:   # out of the rim's side, back over whatever lies behind, and down on the table with the ear bend
-            pts = [(s * (hx - 2), -1.3, 4), (s * (hx + 0.6), -1.3, 4), (s * (hx + 1), 2.5, 4.4), (s * (hx + 2), 30, 7), (s * (hx + 4), 84, 11), (s * (hx + 4), 106, 10), (s * (hx + 3), 124, -6.8)]
+            pts = [(s * (hx - 2), -1.3, 4), (s * (hx + 0.6), -1.3, 4), (s * (hx + 1), 2.5, 4.4), (s * (hx + 2), 30, 7), (s * (hx + 4), 84, 11), (s * (hx + 4), 106, 10), (s * (hx + 3), 124, -5.0)]
         else:       # folded behind the lenses, one over the other, each from its own hinge
             zz = 2 if s < 0 else 5
             pts = [(s * (hx - (0.8 if style == "wire" else 2)), -1, zz), (s * (hx + 0.6), -1, zz), (s * (hx + 1), 5, zz), (s * (hx - 3), 9.5, zz), (s * (hx - 60), 10, zz), (s * (hx - 120), 9, zz), (s * (hx - 128), 6, zz)]
