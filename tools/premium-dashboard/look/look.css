@@ -590,7 +590,7 @@ table.wb-matrix { width: 100%; } table.wb-matrix th, table.wb-matrix td { font-s
 @container (min-width: 980px) { .ne-setup { grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr); gap: 30px clamp(44px, 5cqw, 120px); } .ne-sum { top: calc(var(--bar-h) + 22px); } }
 .ne-sum { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: clamp(24px, 2vw, 42px) clamp(22px, 2vw, 42px) clamp(26px, 2.2vw, 46px); border: 0; background: var(--grain), #fdfdfe; box-shadow: 0 0 0 1px rgba(30, 34, 60, .05), 0 1px 2px rgba(30, 34, 60, .12), 0 40px 56px -34px rgba(30, 34, 60, .42); }
 .ne-sum > .ne-sub:first-child { font-size: 27px; padding-bottom: 12px; border-bottom: 1px solid var(--ink); } .ne-sum-k { font: 400 19px/1.3 var(--display); color: var(--ink); }
-.ne-sum .mono { overflow-wrap: anywhere; } .ne-facts, .ne-changes { font-size: 15.5px; gap: 9px 22px; } .ne-sum .wb-cmd-v { background: var(--surface-2); } .ne-problems ul { font-size: 15.5px; }
+.ne-sum :is(dd, .mono) { overflow-wrap: anywhere; } .ne-facts, .ne-changes { font-size: 15.5px; gap: 9px 22px; } .ne-sum .wb-cmd-v { background: var(--surface-2); } .ne-problems ul { font-size: 15.5px; }
 .ne-review { max-width: none; } .ne-rev { padding-block: 14px; } .ne-rev-k { font-size: 15.5px; } .ne-rev-v { font-size: 16.5px; } .ne-rev-v > span + span { font-size: 15px; }
 
 /* ---------- a dossier: its title page with the cover beside it, then the chapter ---------- */
@@ -643,6 +643,8 @@ table.dr-table th[scope="row"], table.dp-table th[scope="row"], table.dx-table t
 @media (max-width: 1099px) { .start-pic { order: -1; margin: calc(-1 * var(--start-top, 24px)) calc(-1 * var(--pad-x)) 0; aspect-ratio: 1.9; overflow: hidden; } }
 @media (max-width: 700px) { .start-way { grid-template-columns: 2.2em minmax(0, 1fr); } .start-act { grid-column: 2; grid-row: auto; justify-self: start; padding-top: 12px; } .start-cmd { flex-wrap: wrap; } }
 
+html[data-rail="drawer"] .ver-cmd code { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; }
+
 /* ---------- quota ---------- */
 #quota-now-title { font-size: clamp(38px, 4.1vw, 92px); line-height: 1.06; letter-spacing: -.01em; }
 @media (min-width: 1100px) { .qrow { grid-template-columns: minmax(0, 15em) 6em minmax(0, 13em) minmax(0, 1fr); padding-block: 16px; } } .qname strong { font: 400 23px/1.2 var(--display); } .qname .faint, .qamt .age, .qnotes { font-size: 15px; }
@@ -651,7 +653,7 @@ table.dr-table th[scope="row"], table.dp-table th[scope="row"], table.dx-table t
 @container (max-width: 1200px) {
   table.batch-table th, table.batch-table td { padding-inline: 8px; } table.batch-table .dt-bar { padding: 0; } table.batch-table .dt-bar .hbar { display: none; }
 }
-.cat-wrap.fold table.cat-table .cat-elig { min-width: 9.5em; } .cat-wrap.fold-all table.cat-table .cat-elig { min-width: 6.5em; } .cat-wrap.fold-all table.cat-table .dt-when { white-space: nowrap; }
+.cat-wrap.fold table.cat-table .cat-elig { min-width: 9.5em; } .cat-wrap.fold-all table.cat-table .cat-elig { min-width: 6.5em; word-break: keep-all; } .cat-wrap.fold-all table.cat-table .dt-when { white-space: nowrap; }
 
 .bcalls-body { grid-template-columns: repeat(auto-fit, minmax(min(100%, 620px), 1fr)); gap: 34px 60px; }
 @media (max-width: 1500px) { table.mini.cmp-den :is(th, td) { padding-inline: 5px; } table.mini.cmp-den .gap { padding-left: 18px; } }
