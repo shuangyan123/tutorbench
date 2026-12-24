@@ -46,36 +46,29 @@ def box(name, lo, hi, m, bevel=0.0008):
     if bevel: bv = o.modifiers.new("b", "BEVEL"); bv.width = bevel; bv.segments = 2
     return o
 
-def turned(name, prof, at, m, seg=72, knurl=()):
-    """turned brass standing out from a front (towards -Y): prof is (radius, distance from the front) in metres;
-    the steps whose number is in knurl have a fine straight knurl"""
+def turned(name, prof, at, m, seg=96):
+    """turned brass standing out from a front (towards -Y): prof is (radius, distance from the front) in metres"""
     vs, fs = [], []
-    for k, (r, d) in enumerate(prof):
-        for i in range(seg):
-            q = r * (0.965 if k in knurl and i % 2 else 1.0); t = 2 * math.pi * i / seg
-            vs.append((q * math.cos(t), -d, q * math.sin(t)))
+    for r, d in prof:
+        for i in range(seg): t = 2 * math.pi * i / seg; vs.append((r * math.cos(t), -d, r * math.sin(t)))
     for k in range(len(prof) - 1):
         for i in range(seg): j = (i + 1) % seg; fs.append((k * seg + i, k * seg + j, (k + 1) * seg + j, (k + 1) * seg + i))
-    fs.append(tuple(range((len(prof) - 1) * seg, len(prof) * seg)))
     me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.update()
     o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); o.location = at; me.materials.append(m)
     bpy.context.view_layer.objects.active = o
     for q in bpy.context.selected_objects: q.select_set(False)
     o.select_set(True); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(28)); return o
 
-def hardware(x, y, z, m):
-    """what a card drawer has on its front, y being the wood: a round plate with an eye, the ring that hangs from the
-    eye and rests against the wood, and under it the knob that holds the rod through the cards"""
-    eye = z + 0.0395
-    turned("plate", [(0.0070, 0), (0.0070, 0.0009), (0.0064, 0.0014), (0.0040, 0.0015), (0.0034, 0.0020), (0.0030, 0.0046), (0.0022, 0.0053), (0, 0.0054)], (x, y, eye), m)
-    R, r = 0.0092, 0.00145
-    bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, major_segments=96, minor_segments=24)
+def pull(x, y, z, m):
+    """a ring pull, y being the wood and z the middle of its plate: a round plate with an eye, and the ring that hangs
+    from the eye and rests against the wood. Nothing else stands out of the front: the rod ends behind it"""
+    turned("plate", [(0.0078, 0), (0.0078, 0.0009), (0.0071, 0.0015), (0.0044, 0.0016), (0.0036, 0.0021), (0.0032, 0.0048), (0.0024, 0.0056), (0.00001, 0.0057)], (x, y, z), m)
+    R, r = 0.0108, 0.0016
+    bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, major_segments=120, minor_segments=28)
     ring = bpy.context.object; ring.name = "ring"; ring.data.materials.append(m); bpy.ops.object.shade_smooth()
-    out, rest = 0.0031, r + 0.0002                                           # it goes through the eye, and its foot lies on the wood
+    out, rest = 0.0033, r + 0.0002                                           # it goes through the eye, and its foot lies on the wood
     lean = math.asin((out - rest) / (2 * R)); ring.rotation_euler = (math.radians(90) + lean, 0, 0)
-    ring.location = (x, y - (out + rest) / 2, eye - 0.0006 - R * math.cos(lean))
-    turned("washer", [(0.0056, 0), (0.0056, 0.0006), (0.0050, 0.0010), (0, 0.0010)], (x, y, z + 0.006), m)
-    turned("rodknob", [(0.0034, 0.0009), (0.0034, 0.0016), (0.0042, 0.0020), (0.0042, 0.0052), (0.0036, 0.0060), (0.0012, 0.0064), (0, 0.0064)], (x, y, z + 0.006), m, knurl=(2, 3))
+    ring.location = (x, y - (out + rest) / 2, z - 0.0006 - R * math.cos(lean))
 
 def card_mat(path, rough=0.7):
     m = bpy.data.materials.new(os.path.basename(path)); m.use_nodes = True; t = m.node_tree
@@ -103,9 +96,9 @@ for lo, hi in (((-0.026, -0.0186, 0.05), (0.026, -0.0172, 0.0515)), ((-0.026, -0
 lab, _ = mat("label", (0.9, 0.89, 0.85), 0.8)
 bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -0.0175, 0.059), rotation=(math.radians(90), 0, 0))
 lc = bpy.context.object; lc.scale = (0.046, 0.014, 1)
-hardware(0, -0.016, 0.0, brass)
-# the rod, through every card
-bpy.ops.mesh.primitive_cylinder_add(radius=0.0021, depth=IL + 0.012, location=(0, IL / 2 - 0.006, 0.006), rotation=(math.radians(90), 0, 0))
+pull(0, -0.016, 0.036, brass)
+# the rod, through every card, from inside the front to the back
+bpy.ops.mesh.primitive_cylinder_add(radius=0.0021, depth=IL + 0.004, location=(0, IL / 2, 0.006), rotation=(math.radians(90), 0, 0))
 bpy.context.object.data.materials.append(brass)
 
 # ---- the cards: five guides, forty-eight cards, leaning back a little against the follower
@@ -148,7 +141,7 @@ for col in range(-WIDE, WIDE + 1):
         box(f"f{col}{row}", (x0 - 0.075, CAB_Y, z0), (x0 + 0.075, CAB_Y + 0.014, z0 + 0.093), OAK, 0.0015)
         box(f"h{col}{row}", (x0 - 0.026, CAB_Y - 0.0025, z0 + 0.06), (x0 + 0.026, CAB_Y, z0 + 0.078), brass, 0.0006)
         box(f"l{col}{row}", (x0 - 0.023, CAB_Y - 0.0013, z0 + 0.062), (x0 + 0.023, CAB_Y - 0.0007, z0 + 0.076), lab, 0)
-        hardware(x0, CAB_Y, z0 + 0.01, brass)
+        pull(x0, CAB_Y, z0 + 0.046, brass)
 # the slot frame around the open drawer
 box("rail", (-0.1 - WIDE * 0.155, CAB_Y, -0.022), (0.1 + WIDE * 0.155, CAB_Y + 0.014, -0.012), OAK, 0.001)
 # the floor it stands on

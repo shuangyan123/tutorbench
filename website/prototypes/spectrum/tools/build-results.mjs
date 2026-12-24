@@ -218,7 +218,7 @@ function modelsPage() {
     <div class="wrap">
       <div class="md-stage">
         <h1 class="md-title">${bi("Nothing<br> under<br> the glass<br> yet.", "玻璃罩里<br>还空着。")}</h1>
-        <img class="md-glass" src="../assets/results/${MODELS_COVER.file}" alt="${esc(MODELS_COVER.alt[0])}" width="900" height="1100" data-alt-en="${esc(MODELS_COVER.alt[0])}" data-alt-zh="${esc(MODELS_COVER.alt[1])}" fetchpriority="high">
+        <img class="md-glass" src="../assets/results/${MODELS_COVER.file}" srcset="../assets/results/cloche.webp 900w, ../assets/results/cloche-2x.webp 1350w" sizes="(max-width: 860px) 100vw, 560px" alt="${esc(MODELS_COVER.alt[0])}" width="900" height="1100" data-alt-en="${esc(MODELS_COVER.alt[0])}" data-alt-zh="${esc(MODELS_COVER.alt[1])}" fetchpriority="high">
         <section class="md-label" id="profile-contract" aria-labelledby="contract-title">
           <h2 id="contract-title">${bi("When a model arrives, its label will say", "模型到来的那天，标签上会写")}</h2>
           <ul>${label.map(([en, zh]) => `<li>${bi(en, zh)}</li>`).join("")}</ul>
@@ -304,8 +304,8 @@ function trialsPage() {
   const body = `<main id="main">
   ${evidenceTabs("../../", "trials", COUNTS)}
   <header class="tr-open">
-    <figure class="tr-pic" data-scrub="../../assets/results/drum/00.webp" data-frames="${DRUM.frames}" data-box="${DRUM.box}" data-over="1">
-      ${picture("../../assets/results/", TRIALS_COVER, 'width="1520" height="1400" fetchpriority="high"')}
+    <figure class="tr-pic" data-scrub="../../assets/results/drum/00.webp" data-scrub-l="../../assets/results/drum-l/00.webp" data-l="1520" data-frames="${DRUM.frames}" data-box="${DRUM.box}" data-over="1">
+      ${picture("../../assets/results/", TRIALS_COVER, 'srcset="../../assets/results/recorder-wide.webp 1520w, ../../assets/results/recorder-wide-2x.webp 2280w" sizes="(max-width: 860px) 120vw, 60vw" width="1520" height="1400" fetchpriority="high"')}
     </figure>
     <div class="tr-open-t">
       <h1 class="rs-title zh-keep">${bi("The pen is down. Nothing is written yet.", "笔已经落在纸上，<wbr>还什么都没写。")}</h1>

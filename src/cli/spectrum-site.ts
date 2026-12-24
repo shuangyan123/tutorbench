@@ -2,6 +2,7 @@ import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/pro
 import { dirname, join, posix } from "node:path";
 import { gzipSync } from "node:zlib";
 import ts from "typescript";
+import { cdata, essayBody, type EssayBody } from "./essay-feed.js";
 import { withSecurityPolicy } from "./security-policy.js";
 
 /**
@@ -164,7 +165,7 @@ function rewriteAttributes(html: string, context: PageContext): string {
   // of code and the large cover picture that archive.js fetches; data-scrub, data-wax and data-knob: the first
   // frame of a moving picture (scrub.js, results.js, micro.js), whose folder holds the others
   return html
-    .replace(/(\s(?:href|src|poster|data-poster-m|data-code|data-loupe|data-scrub|data-wax|data-knob|data-both))="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${mapUrl(value, context)}"`)
+    .replace(/(\s(?:href|src|poster|data-poster-m|data-code|data-loupe|data-scrub|data-scrub-l|data-wax|data-knob|data-both))="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${mapUrl(value, context)}"`)
     .replace(/(\ssrcset)="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${value
       .split(",")
       .map((candidate) => {
@@ -288,9 +289,10 @@ const metaContent = (head: string, attribute: string, name: string): string | un
 /**
  * The Journal as an RSS 2.0 feed, one per language, from the essays' own search metadata (title,
  * description, address, publication date). Without a site URL the pages have no absolute address,
- * so there is no feed. Dates are the essays' own: the feed does not change between builds.
+ * so there is no feed. Dates are the essays' own: the feed does not change between builds. `bodies` holds
+ * the essays themselves by their address, for a reader who reads them where the feed is read.
  */
-export function journalFeed(legacyPages: ReadonlyMap<string, string>, zh: boolean): { url: string; title: string; xml: string } | undefined {
+export function journalFeed(legacyPages: ReadonlyMap<string, string>, zh: boolean, bodies: ReadonlyMap<string, EssayBody> = new Map()): { url: string; title: string; xml: string } | undefined {
   const index = legacyPages.get(`${zh ? ZH_PREFIX : ""}blog/index.html`);
   const home = index === undefined ? undefined : metaContent(index, "property", "og:url");
   if (index === undefined || home === undefined) return undefined;
@@ -310,20 +312,22 @@ export function journalFeed(legacyPages: ReadonlyMap<string, string>, zh: boolea
   const title = zh ? "Teachometry 札记" : "Teachometry Essays";
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/">',
     "<channel>",
     `<title>${xml(title)}</title>`,
     `<link>${xml(home)}</link>`,
     `<description>${xml(metaContent(index, "name", "description") ?? title)}</description>`,
     `<language>${zh ? "zh-CN" : "en"}</language>`,
     `<atom:link href="${xml(url)}" rel="self" type="application/rss+xml"/>`,
-    ...items.map((item) => [
+    ...items.map((item) => ({ ...item, body: bodies.get(item.url) })).map((item) => [
       "<item>",
       `<title>${xml(item.title)}</title>`,
       `<link>${xml(item.url)}</link>`,
       `<guid isPermaLink="true">${xml(item.url)}</guid>`,
       `<pubDate>${new Date(`${item.published.slice(0, 10)}T00:00:00Z`).toUTCString()}</pubDate>`,
       `<description>${xml(item.description)}</description>`,
+      ...(item.body?.cover === undefined ? [] : [`<media:content url="${escapeAttribute(item.body.cover)}" medium="image"/>`]),
+      ...(item.body === undefined ? [] : [`<content:encoded>${cdata(item.body.html)}</content:encoded>`]),
       "</item>",
     ].join("\n")),
     "</channel>",
@@ -433,6 +437,16 @@ export function shareCardAlt(card: ShareCard & { readonly source?: string }, sou
   const fallback = CARD_ART[card.art?.kind ?? "plate"] ?? CARD_ART.plate;
   const picture = words === undefined || words === "" ? (zh ? fallback?.[1] : fallback?.[0]) ?? "" : plainText(words).replace(/\s+/gu, " ").trim();
   return zh ? `Teachometry 分享卡：“${headline}”，旁边是${picture.replace(/。$/u, "")}。` : `Teachometry card: “${headline}” beside ${picture.charAt(0).toLowerCase()}${picture.slice(1).replace(/\.$/u, "")}.`;
+}
+
+/** The page of a teaching situation in English; the Chinese one ends in -zh-CN and shares the same card. */
+const CASE_PAGE = /^data\/cases\/((?!.*-zh-CN\/)[^/]+)\/index\.html$/u;
+/** What a situation's card shows, from its own page: the student's words as they stand there. */
+export function caseCardAlt(casePage: string, zh: boolean): string | undefined {
+  const said = /<blockquote class="cf-q\b[^>]*>([\s\S]*?)<\/blockquote>/u.exec(casePage)?.[1];
+  if (said === undefined) return undefined;
+  const words = plainText(said).replace(/\s+/gu, " ").trim().replace(/^[“"]|[”"]$/gu, "");
+  return zh ? `Teachometry 分享卡：窗光里的一张资料卡，上面写着学生的话：“${words}”` : `Teachometry card: a file card in window light with the student’s words on it: “${words}”`;
 }
 
 export function shareCardFor(cards: readonly ShareCard[], englishOutput: string): string {
@@ -843,11 +857,25 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
   for (const zh of [false, true]) {
     const feed = journalFeed(legacyPages, zh);
     if (feed === undefined) continue;
-    await write(`${zh ? ZH_PREFIX : ""}${FEED_FILE}`, feed.xml);
     feeds.set(zh, `<link rel="alternate" type="application/rss+xml" title="${escapeAttribute(feed.title)}" href="${escapeAttribute(feed.url)}">`);
   }
 
+  // each teaching situation has a card of its own: the student's words on a library card
+  const caseCards: ShareCard[] = [];
   const cardAlts = new Map<string, string>();
+  for (const page of pages) {
+    const id = CASE_PAGE.exec(page)?.[1];
+    if (id === undefined) continue;
+    for (const language of ["en", "zh"] as const) {
+      const image = `assets/share/case-${id}-${language}.jpg`;
+      if (!files.includes(image)) throw new Error(`Share card ${image} is missing: run tools/build-share-cards.mjs 'case-*'.`);
+      const alt = caseCardAlt(await readFile(join(prototypeRoot, `data/cases/${id}${language === "zh" ? "-zh-CN" : ""}/index.html`), "utf8"), language === "zh");
+      if (alt === undefined) throw new Error(`The case ${id} has no student's words for its share card.`);
+      cardAlts.set(`case-${id}-${language}`, alt);
+    }
+    caseCards.push({ id: `case-${id}`, routes: [`data/cases/${id}/`, `data/cases/${id}-zh-CN/`] });
+  }
+  const allCards = [...cards, ...caseCards];
   for (const card of cards) {
     const sourceHtml = card.source === undefined ? undefined : await readFile(join(prototypeRoot, card.source), "utf8").catch(() => undefined);
     for (const language of ["en", "zh"] as const) {
@@ -856,6 +884,7 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
     }
   }
 
+  const bodies = new Map<string, EssayBody>();
   const search: Record<"en" | "zh", SearchRecord[]> = { en: [], zh: [] };
   for (const source of pages) {
     const html = withPlaceholders(await readFile(join(prototypeRoot, source), "utf8"), source, placeholders);
@@ -865,7 +894,7 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
         const legacy = legacyPages.get(output);
         if (legacy === undefined) throw new Error(`Spectrum page ${output} has no existing page to take metadata from.`);
         const context: PageContext = { source, output, zh, absolute: source === NOT_FOUND, pages, basePath };
-        const card = shareCardFor(cards, zh ? counterpart(output) : output);
+        const card = shareCardFor(allCards, zh ? counterpart(output) : output);
         const content = contentLanguage(html);
         const own = legacyHead(legacy, output);
         const cardLanguage = content ?? (zh ? "zh" : "en");
@@ -875,10 +904,17 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
         const head = [shared, feed, essays, source === NOT_FOUND ? undefined : prefetchRules(basePath)].filter((part) => part !== undefined).join("\n");
         const rendered = renderPage(html, context, head);
         await write(output, rendered);
+        const address = JOURNAL_ESSAY.test(output) ? metaContent(shared, "property", "og:url") : undefined;
+        const body = address === undefined ? undefined : essayBody(rendered, address, zh);
+        if (address !== undefined && body !== undefined) bodies.set(address, body);
         const record = context.absolute || target !== source ? undefined : searchRecord(rendered, output);
         if (record !== undefined) search[zh ? "zh" : "en"].push(record);
       }
     }
+  }
+  for (const zh of feeds.keys()) {
+    const feed = journalFeed(legacyPages, zh, bodies);
+    if (feed !== undefined) await write(`${zh ? ZH_PREFIX : ""}${FEED_FILE}`, feed.xml);
   }
   for (const language of ["en", "zh"] as const) {
     const records = search[language].sort((a, b) => a.u.localeCompare(b.u, "en"));

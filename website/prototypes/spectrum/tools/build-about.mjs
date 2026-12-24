@@ -345,7 +345,7 @@ function communityPage() {
   const [ghEn, ghZh] = ["en", "zh-CN"].map((l) => esc(siteText(l, "communityWatchGitHub").replace(" ↗", "")));
   const body = `<main id="main" class="cm">
   <header class="cm-open" data-glasses="${esc(JSON.stringify(GLASSES.pairs.map(([name]) => name)))}">
-    <figure class="cm-pic"><img src="../assets/community/three-readers.webp" srcset="../assets/community/three-readers-1200.webp 1200w, ../assets/community/three-readers.webp 2400w" sizes="(max-width: 860px) 150vw, 100vw" alt="${esc(COMMUNITY_COVER[0])}" width="2400" height="1350" fetchpriority="high" data-alt-en="${esc(COMMUNITY_COVER[0])}" data-alt-zh="${esc(COMMUNITY_COVER[1])}"></figure>
+    <figure class="cm-pic"><img src="../assets/community/three-readers.webp" srcset="../assets/community/three-readers-1200.webp 1200w, ../assets/community/three-readers.webp 2400w, ../assets/community/three-readers-4k.webp 3840w" sizes="(max-width: 860px) 150vw, 100vw" alt="${esc(COMMUNITY_COVER[0])}" width="2400" height="1350" fetchpriority="high" data-alt-en="${esc(COMMUNITY_COVER[0])}" data-alt-zh="${esc(COMMUNITY_COVER[1])}"></figure>
     <div class="wrap">
       <h1 class="cm-title zh-keep" id="community-title">${bi(`${esc(siteText("en", "communityHeroTitle"))} ${esc(siteText("en", "communityHeroTitleAccent"))}`, `${esc(siteText("zh-CN", "communityHeroTitle"))}<wbr>${esc(siteText("zh-CN", "communityHeroTitleAccent"))}`)}</h1>
       ${TP("p", "cm-dek", "communityHeroDescription")}
@@ -485,7 +485,7 @@ function workPage() {
   <header class="wk-head">
     <div class="wk-stage">
       <figure class="wk-plate">
-        <img src="../assets/work/measure.webp" alt="${esc(W.cover.alt)}" width="900" height="1100" fetchpriority="high" data-alt-en="${esc(W.cover.alt)}" data-alt-zh="${esc(Z(W.cover.alt))}">
+        <img src="../assets/work/measure.webp" srcset="../assets/work/measure.webp 900w, ../assets/work/measure-2x.webp 1980w" sizes="(max-width: 860px) 100vw, 54vw" alt="${esc(W.cover.alt)}" width="900" height="1100" fetchpriority="high" data-alt-en="${esc(W.cover.alt)}" data-alt-zh="${esc(Z(W.cover.alt))}">
       </figure>
       <div class="wrap">
         <h1 class="wk-title" id="work-title">${bi(`${esc(W.hero.titleLead).replace(" your ", ' <span class="nw">your ').replace(/$/u, "</span>")} <span class="nw">${esc(W.hero.titleAccent)}</span>`, `${esc(Z(W.hero.titleLead))}${/[A-Za-z]$/.test(Z(W.hero.titleLead)) ? " " : ""}<em>${esc(Z(W.hero.titleAccent))}</em>`)}</h1>

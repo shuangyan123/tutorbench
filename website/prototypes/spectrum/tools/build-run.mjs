@@ -196,7 +196,7 @@ function runPage() {
       </div>
     </div>
     <div class="rn-rack" tabindex="-1"><div>
-      <img fetchpriority="high" src="../assets/run/${COVER.file}.webp" srcset="../assets/run/${COVER.file}-1600.webp 1600w, ../assets/run/${COVER.file}.webp 2800w" sizes="(max-width: 860px) 1100px, 100vw" alt="${esc(COVER.alt[0])}" width="2800" height="1230" data-alt-en="${esc(COVER.alt[0])}" data-alt-zh="${esc(COVER.alt[1])}">
+      <img fetchpriority="high" src="../assets/run/${COVER.file}.webp" srcset="../assets/run/${COVER.file}-1600.webp 1600w, ../assets/run/${COVER.file}.webp 2800w, ../assets/run/${COVER.file}-4k.webp 3840w" sizes="(max-width: 860px) 1100px, 100vw" alt="${esc(COVER.alt[0])}" width="2800" height="1230" data-alt-en="${esc(COVER.alt[0])}" data-alt-zh="${esc(COVER.alt[1])}">
       ${RACK.flatMap((r, i) => [r.en, r.zh].map((c, k) => `<a class="${k ? "zh" : "en"}"${k ? ' lang="zh-CN"' : ""} href="${caseHref(c.id)}" style="--x:${TUBES[i][0]};--y:${TUBES[i][1]};--w:${TUBES[i][2]};--h:${TUBES[i][3]};--k:${TUBES[i][4]}" data-n="${i + 1}"><span>${esc(c.tutorInput.studentMessage)}</span></a>`)).join("\n      ")}
     </div></div>
     <p class="wrap rn-said" aria-hidden="true" data-rack-said><b>1</b><q>${bi(esc(RACK[0].en.tutorInput.studentMessage), esc(RACK[0].zh.tutorInput.studentMessage))}</q></p>
@@ -321,7 +321,7 @@ function docsPage() {
   const T = DOC_COUNT_TEMPLATES;
   const body = `<main id="main" class="dc docs-page">
   <header class="dc-head">
-    <figure class="dc-band"><img fetchpriority="high" src="../assets/run/tracing.webp" srcset="../assets/run/tracing-900.webp 900w, ../assets/run/tracing.webp 1600w" sizes="100vw" alt="A sheet of vellum over the printed TutorBench Quickstart. Pencil brackets mark its parts, numbered 1 to 3 down the margin, and a teal pencil rests across the page." data-alt-en="A sheet of vellum over the printed TutorBench Quickstart. Pencil brackets mark its parts, numbered 1 to 3 down the margin, and a teal pencil rests across the page." data-alt-zh="一张硫酸纸蒙在印好的 TutorBench Quickstart 上。铅笔括出它的几个部分，页边从上到下标着 1 到 3，一支青绿色铅笔横放在纸上。" width="1600" height="560"></figure>
+    <figure class="dc-band"><img fetchpriority="high" src="../assets/run/tracing.webp" srcset="../assets/run/tracing-900.webp 900w, ../assets/run/tracing.webp 1600w, ../assets/run/tracing-4k.webp 3840w" sizes="100vw" alt="A sheet of vellum over the printed TutorBench Quickstart. Pencil brackets mark its parts, numbered 1 to 3 down the margin, and a teal pencil rests across the page." data-alt-en="A sheet of vellum over the printed TutorBench Quickstart. Pencil brackets mark its parts, numbered 1 to 3 down the margin, and a teal pencil rests across the page." data-alt-zh="一张硫酸纸蒙在印好的 TutorBench Quickstart 上。铅笔括出它的几个部分，页边从上到下标着 1 到 3，一支青绿色铅笔横放在纸上。" width="1600" height="560"></figure>
     <div class="wrap dc-head-in">
       <p class="cf-top"><span>${biE("Documentation")}</span><span>${bi("Pencil on vellum over docs/quickstart.md: a map, not a replacement.", "铅笔在硫酸纸上描出 docs/quickstart.md：是地图，不是替代。")}</span></p>
       <h1 class="dc-title" id="docs-title">${bi("What do you want to do?", "你想做什么？")}</h1>

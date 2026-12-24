@@ -212,9 +212,10 @@ const COVERS = {
 };
 
 const ledger = (items) => `<ul class="ledger">${items.map(([en, zh]) => `<li>${bi(esc(en), esc(zh))}</li>`).join("")}</ul>`;
-const plate = (src, w, h, alt) => `<img src="../../assets/journal/${src}" alt="${esc(alt[0])}" width="${w}" height="${h}" loading="lazy" data-alt-en="${esc(alt[0])}" data-alt-zh="${esc(alt[1])}">`;
+// (each has a larger copy, -2x, for screens that show it wider than w pixels)
+const plate = (src, w, h, alt) => `<img src="../../assets/journal/${src}" srcset="../../assets/journal/${src} ${w}w, ../../assets/journal/${large(src)} ${Math.round(w * 1.35)}w" sizes="(max-width: 620px) 100vw, max(980px, 63vw)" alt="${esc(alt[0])}" width="${w}" height="${h}" loading="lazy" data-alt-en="${esc(alt[0])}" data-alt-zh="${esc(alt[1])}">`;
 // a plate the width of the window (render/plates.py)
-const fullPlate = (name, alt) => `<img src="../../assets/journal/${name}.webp" srcset="../../assets/journal/${name}-1200.webp 1200w, ../../assets/journal/${name}.webp 2400w" sizes="(max-width: 620px) 180vw, 100vw" alt="${esc(alt[0])}" width="2400" height="1000" loading="lazy" data-alt-en="${esc(alt[0])}" data-alt-zh="${esc(alt[1])}">`;
+const fullPlate = (name, alt) => `<img src="../../assets/journal/${name}.webp" srcset="../../assets/journal/${name}-1200.webp 1200w, ../../assets/journal/${name}.webp 2400w, ../../assets/journal/${name}-4k.webp 3840w" sizes="(max-width: 620px) 180vw, 100vw" alt="${esc(alt[0])}" width="2400" height="1000" loading="lazy" data-alt-en="${esc(alt[0])}" data-alt-zh="${esc(alt[1])}">`;
 
 // position keys: "before:S" (top of section S), "after:S.P" (after paragraph P of section S), "end:S"
 const FIGS = {
@@ -639,7 +640,7 @@ function essayPage(p, idx) {
   const nc = COVERS[slug(next)], nrt = readingTime(next);
   const ending = `<section class="nx" aria-label="Next essay" data-aria-label-en="Next essay" data-aria-label-zh="下一篇">
     <a href="../${slug(next)}/index.html" data-turn="next">
-      <span class="nx-pic"><img src="../../assets/journal/${nc.img}" alt="" width="900" height="1100" loading="lazy" decoding="async" style="object-position:50% ${FOCUS[nc.img] ?? 50}%"></span>
+      <span class="nx-pic"><img src="../../assets/journal/${nc.img}" srcset="${coverSet("../../", nc.img)}" sizes="(max-width: 860px) 100vw, 50vw" alt="" width="900" height="1100" loading="lazy" decoding="async" style="object-position:50% ${FOCUS[nc.img] ?? 50}%"></span>
       <span class="nx-copy">
         <span class="nx-k">${idx + 1 === n ? bi("Back to the newest essay", "回到最新的一篇") : bi("Next essay", "下一篇")}</span>
         <span class="essay-title is-essay zh-keep" style="${titleStyle(next)}">${biH(next.title)}</span>
@@ -667,7 +668,7 @@ function essayPage(p, idx) {
         </div>
       </div>
       <figure class="cover-plate" data-cover-open>
-        <img src="../../assets/journal/${cover.img}" alt="${esc(cover.alt[0])}" width="900" height="1100" fetchpriority="high" style="object-position:50% ${FOCUS[cover.img] ?? 50}%" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}">
+        <img src="../../assets/journal/${cover.img}" srcset="${coverSet("../../", cover.img)}" sizes="(max-width: 860px) 100vw, max(50vw, 82vh)" alt="${esc(cover.alt[0])}" width="900" height="1100" fetchpriority="high" style="object-position:50% ${FOCUS[cover.img] ?? 50}%" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}">
         <figcaption>${bi(esc(cover.cap[0]), esc(cover.cap[1]))}</figcaption>
       </figure>
     </div>
@@ -710,6 +711,9 @@ const titleSize = (length, steps, sizes) => sizes[steps.filter((n) => length > n
 const titleStyle = (p) => `--en:${titleSize(p.title.length, [30, 46, 60], [6.6, 5.5, 4.6, 4])};--zh:${titleSize(zhWords(Z(p.title)), [10, 16, 22], [6, 5, 4.2, 3.6])}`;
 
 // a cover's 440px-wide copy, for the small plates (the contents list, the essay on the same subject)
+// (declared with function: used by the figures above as well) the large copy, for 4K and high-density screens
+function large(img) { return img.replace(/\.webp$/u, "-2x.webp"); }
+function coverSet(up, img) { return `${up}assets/journal/${img} 900w, ${up}assets/journal/${large(img)} 1980w`; }
 const thumb = (img) => img.replace(/\.webp$/u, "-440.webp");
 
 // ---------------------------------------------------------------- contents page
@@ -734,7 +738,7 @@ function contentsPage() {
     const sizes = first ? "(max-width: 620px) 100vw, 56vw" : WIDE.has(place) ? "(max-width: 960px) 94vw, 60vw" : "(max-width: 620px) 38vw, (max-width: 960px) 45vw, 40vw";
     return `      <li class="jx-entry p${place}" data-subject="${subject}" data-slug="${slug(q)}">
         <a href="${slug(q)}/index.html">${say}
-          <span class="jx-pic"><img data-cover src="../assets/journal/${c.img}" srcset="../assets/journal/${thumb(c.img)} 440w, ../assets/journal/${c.img} 900w" sizes="${sizes}" alt="" width="900" height="1100" style="object-position:50% ${FOCUS[c.img] ?? 50}%"${first ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}></span>
+          <span class="jx-pic"><img data-cover src="../assets/journal/${c.img}" srcset="../assets/journal/${thumb(c.img)} 440w, ${coverSet("../", c.img)}" sizes="${sizes}" alt="" width="900" height="1100" style="object-position:50% ${FOCUS[c.img] ?? 50}%"${first ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}></span>
           <span class="jx-copy">
             <span class="jx-when"><time datetime="${DATE_ISO[q.publishedDate]}">${biE(q.publishedDate)}</time>${bi(`, ${rt.en} min`, `，${rt.zh} 分钟`)}</span>
             <span class="jx-title">${biE(q.title)}</span>

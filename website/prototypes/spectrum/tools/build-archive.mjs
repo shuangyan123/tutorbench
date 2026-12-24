@@ -278,7 +278,7 @@ const updated = [...records.flatMap((r) => r.revisions.map((v) => v.date)), ...a
   const ROCKS = 12;
   const STRATA = archive.strata.map((s, i) => ({ s, rock: i % ROCKS })).reverse();
   const newest = Number(STRATA[0]?.s.month.slice(0, 4) ?? 0);
-  const strata = `<ol class="ax-dig">${STRATA.map(({ s, rock }) => `<li class="ax-month" style="--yr:${newest - Number(s.month.slice(0, 4))}"><img class="rock" src="${link(from, `assets/archive/parts/layer-${rock}-wide.webp`)}" width="1920" height="606" alt="" loading="lazy" decoding="async"><div class="wrap">
+  const strata = `<ol class="ax-dig">${STRATA.map(({ s, rock }) => `<li class="ax-month" style="--yr:${newest - Number(s.month.slice(0, 4))}"><img class="rock" src="${link(from, `assets/archive/parts/layer-${rock}-wide.webp`)}" srcset="${link(from, `assets/archive/parts/layer-${rock}-wide.webp`)} 1920w, ${link(from, `assets/archive/parts/layer-${rock}-wide-4k.webp`)} 3840w" sizes="106vw" width="1920" height="606" alt="" loading="lazy" decoding="async"><div class="wrap">
     <p class="ax-when"><span class="y">${s.month.slice(0, 4)}</span><span class="m">${s.month.slice(5)}</span></p>
     <div class="lay"><h3>${k.I(s.title)}</h3><ol>${s.events.map((e) => {
     const ref = e.ref ? A.parseArchiveRef(e.ref) : undefined;

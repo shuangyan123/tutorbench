@@ -26,7 +26,7 @@
   document.addEventListener("langchange", function () { requestAnimationFrame(rise); });
 
   // ---- the light on the wax
-  var wax = env.querySelector("[data-wax]"), N = 16, frames = [], got = 0, cv, cx, now = 0, want = 0, busy = false, asked = false;
+  var wax = env.querySelector("[data-wax]"), N = 16, frames = [], got = 0, cv, cx, now = 0, want = 0, clock = 0, busy = false, asked = false;
   if (matchMedia("(prefers-reduced-motion: reduce)").matches || root.getAttribute("data-motion") === "reduce") return;
   function draw() {
     if (got < N) return;
@@ -35,7 +35,8 @@
     // the next lamp fades in over this one; "lighter" on weighted copies keeps the wax's own edge
     cx.globalCompositeOperation = "source-atop"; cx.globalAlpha = f; cx.drawImage(frames[(i + 1) % N], 0, 0, cv.width, cv.height);
   }
-  function step() { var d = want - now; if (Math.abs(d) < .001) { now = want; busy = false; } else { now += d * .12; requestAnimationFrame(step); } draw(); }
+  // by the clock, so that a fast screen does not hurry it
+  function step(time) { var d = want - now, dt = clock ? Math.min(.05, (time - clock) / 1000) : 1 / 60; clock = time; if (Math.abs(d) < .001) { now = want; busy = false; clock = 0; } else { now += d * (1 - Math.exp(-7.7 * dt)); requestAnimationFrame(step); } draw(); }
   function to(a) { want = now + ((a - now) % 1 + 1.5) % 1 - .5; if (!busy) { busy = true; requestAnimationFrame(step); } }
   function load(then) {
     if (asked) return; asked = true;

@@ -44,10 +44,10 @@
 .mo-terms { display: grid; justify-content: start; margin-bottom: 12px; font: 400 clamp(20px, 1.75cqw, 34px)/1.24 var(--f-display); font-variant-numeric: lining-nums tabular-nums; color: var(--ink); }
 .mo-terms i { display: grid; grid-template-columns: 2ch auto; justify-content: start; font-style: normal; text-align: right; opacity: calc(.26 + .74 * clamp(0, (var(--t, 1) - var(--at, -1)) * 12, 1)); }
 .mo-terms b { font-weight: inherit; text-align: left; }
-.mo-terms i:nth-child(1) { --at: .88; }
-.mo-terms i:nth-child(2) { --at: .62; }
-.mo-terms i:nth-child(3) { --at: .36; }
-.mo-terms .mo-total { --at: .91; border-top: 1px solid; margin-top: 5px; padding-top: 5px; }
+.mo-terms i:nth-child(1) { --at: .9; }
+.mo-terms i:nth-child(2) { --at: .583; }
+.mo-terms i:nth-child(3) { --at: .25; }
+.mo-terms .mo-total { --at: .915; border-top: 1px solid; margin-top: 5px; padding-top: 5px; }
 :root[data-lang="zh"] .mo-title { font-weight: 600; font-size: clamp(44px, min(6.6vw, 12vh), 116px); line-height: 1.16; letter-spacing: 0; }
 :root[data-lang="zh"] .mo-dek { font-size: clamp(15.5px, 1.1vw, 18px); line-height: 1.85; }
 :root[data-lang="zh"] .mo-sum { line-height: 1.75; }

@@ -339,7 +339,7 @@ test("every link and asset in every page resolves inside the published site", as
   let checked = 0;
   for (const file of files) {
     const html = (await page(file)).replace(/(<script\b[^>]*>)[\s\S]*?<\/script[^>]*>/giu, "$1</script>");
-    const urls = [...html.matchAll(/\s(?:href|src|poster|data-poster-m|data-code|data-loupe|data-scrub|data-wax|data-knob|data-both)="([^"]*)"/gu)].map((match) => match[1] ?? "");
+    const urls = [...html.matchAll(/\s(?:href|src|poster|data-poster-m|data-code|data-loupe|data-scrub|data-scrub-l|data-wax|data-knob|data-both)="([^"]*)"/gu)].map((match) => match[1] ?? "");
     for (const srcset of html.matchAll(/\ssrcset="([^"]*)"/gu)) {
       urls.push(...(srcset[1] ?? "").split(",").map((candidate) => candidate.trim().split(/\s+/u)[0] ?? ""));
     }
