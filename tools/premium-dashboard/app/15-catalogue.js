@@ -7,7 +7,8 @@
 "use strict";
 /* global $, GLASS, M, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, secRebuild, st, syncHash, t,
   tOr, when */
-/* exported DOS, catalogueNow, catEntry, catFresh, catHash, catApplyHash, catDims, catGrid, catWhen, eligWord, fitTable, fitTables, renderCatalogue, statusWord, systemWord, purposeWord, sourceWord, scaleWord */
+/* exported DOS, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, coverTaken,
+  eligWord, fitTable, fitTables, purposeWord, renderCatalogue, scaleWord, sourceWord, statusWord, systemWord, takeCover */
 
 const DOS = globalThis.ObservatoryDossier;
 const CAT_RECENT = 5;
@@ -238,7 +239,7 @@ const FIT = new Map();
 function fitTable(name, watch, wrap) {
   const fit = () => {
     if (!wrap.isConnected || !wrap.clientWidth) return;
-    const over = () => wrap.scrollWidth > wrap.clientWidth + 1;
+    const over = () => wrap.scrollWidth > wrap.clientWidth;
     wrap.classList.remove("fold", "fold-all");
     if (over()) { wrap.classList.add("fold"); if (over()) wrap.classList.add("fold-all"); }
   };

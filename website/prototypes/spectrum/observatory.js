@@ -1,4 +1,4 @@
-/* global document, window, matchMedia, GLASS, Path2D, ResizeObserver, requestAnimationFrame, cancelAnimationFrame */
+/* global document, window, matchMedia, getComputedStyle, GLASS, Path2D, ResizeObserver, requestAnimationFrame, cancelAnimationFrame */
 /* Teachometry · Observatory: the plants of Plate I answer to a pointer, a finger and the arrow keys, the key's
    four words light their part of the drawing, and each view's name shows its sheet. */
 (function () {

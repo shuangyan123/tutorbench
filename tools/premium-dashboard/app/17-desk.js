@@ -81,7 +81,7 @@ function deskPicture(D) {
 // the line does what its button does.
 function deskLine(x, words, onOpen, chapter) {
   const e = x.id ? catEntry(x.id) : null;
-  const li = el("li", { class: "desk-line lv-" + x.level },
+  const li = el("li", { class: "desk-line lv-" + x.level, "data-id": x.id, "data-kind": x.kind || null },
     el("button", { type: "button", class: "desk-what cat-open", "data-tip": words.tip || null, onclick: onOpen }, words.text),
     el("span", { class: "desk-who" }, el("span", { class: "mono", text: e ? e.title : t("deskWholeData") }), e ? el("span", { class: "desk-sys", text: systemWord(e) }) : null),
     el("span", { class: "desk-ch", "data-tip": t("deskChTip") }, chapter, el("span", { class: "desk-go", "aria-hidden": "true", text: "→" })),
@@ -119,7 +119,7 @@ function runningSection(D) {
   sec.append(el("ol", null, D.running.map(x => {
     const e = catEntry(x.id), open = () => deskOpen({ id: x.id, ch: "execution" });
     const done = x.done != null ? x.done : e.scale.n, total = x.total != null ? x.total : e.scale.planned;
-    const li = el("li", { class: "desk-run" },
+    const li = el("li", { class: "desk-run", "data-id": x.id },
       el("button", { type: "button", class: "cat-open", onclick: open }, el("span", { class: "mono", text: e.title })),
       el("span", { class: "num desk-done" }, el("strong", { text: fmtInt(done) }), total != null ? [" ", el("span", { class: "dt-of", text: "/ " + fmtInt(total) })] : null),
       total ? el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + Math.min(100, Math.round(done / total * 100)) + "%" })) : null,
@@ -138,7 +138,7 @@ function recentSection(D) {
   // Laid out as the catalogue lays a list out by time (DOS.desk has arranged them).
   sec.append(el("ol", null, D.recent.map(e => {
     const open = () => openDossier(e.id), s = statusWord(e);
-    const li = el("li", null, el("button", { type: "button", class: "cat-open", onclick: open }, el("span", { class: "mono", text: e.title })),
+    const li = el("li", { "data-id": e.id }, el("button", { type: "button", class: "cat-open", onclick: open }, el("span", { class: "mono", text: e.title })),
       el("span", { class: "desk-when num", "data-tip": e.at ? when(e.at) : null, text: e.at ? catWhen(e.at) : "—" }),
       el("span", { class: "desk-sub", text: [systemWord(e), scaleWord(e), s && s !== "—" ? s : null, eligWord(e)].filter(Boolean).join(" · ") }));
     li.addEventListener("click", ev => { if (ev.target.closest("button, a") || String(window.getSelection() || "")) return; open(); });

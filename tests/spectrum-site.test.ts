@@ -1194,10 +1194,18 @@ test("the Observatory: a page about it, and the tool itself on the synthetic sam
   for (const sample of ["sample-data.js", "instruments-sample.js", "workbench-sample.js"]) {
     assert.equal(await page(`observatory/try/sample/${sample}`), await readFile(join(tool, "sample", sample), "utf8"), sample);
   }
+  // the tool's look travels with it: its stylesheet and every picture and typeface that names, not the scripts that render them
+  const look = await readFile(join(tool, "look", "look.css"), "utf8");
+  assert.equal(await page("observatory/try/look/look.css"), look);
+  for (const [, address] of look.matchAll(/url\("?([^")]+)"?\)/gu)) {
+    if (!address!.startsWith("data:")) assert.ok(await isFile(join(spectrum, "observatory/try/look", address!)), address);
+  }
+  assert.ok(!(await isFile(join(spectrum, "observatory/try/look/render/specimen.py"))), "the render scripts stay in the repository");
   assert.ok(!(await isFile(join(spectrum, "observatory/try/sample/quota-sample.js"))), "no quota sample: it is about one person's balances");
   // the page about it is indexed and leads to the tool; the tool is not
   const about = await page("observatory/index.html");
   assert.match(about, /<a class="cta cta-ink" href="try\/#overview">/u);
+  assert.match(about, /<script src="try\/look\/glass\.js"/u, "it draws its plants with the tool's own flowers");
   assert.match(await page("zh-cn/observatory/index.html"), /<a class="cta cta-ink" href="try\/#overview">/u);
   const search = JSON.parse(await page("search-en.json")) as { pages: { u: string }[] };
   assert.ok(search.pages.some((entry) => entry.u === "observatory/"));

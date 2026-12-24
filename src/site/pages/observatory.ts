@@ -41,7 +41,7 @@ export const OBSERVATORY = {
     titleAccent: "one specimen.",
     intro: "Each specimen is drawn from the run record itself, so the same file always draws the same plant.",
     parts: [
-      ["Head", "The outcome by the rules, as a flower lives. A bud still needs a person and is not counted; the colour of a flower means nothing."],
+      ["Head", "The outcome by the rules, as a flower lives. A bud still needs a person and is not counted; the color of a flower means nothing."],
       ["Stem", "One node for each turn the tutor took."],
       ["Leaves", "How much help that turn gave, from 0 to 3."],
       ["Red leaf", "A turn that gave the answer away."],

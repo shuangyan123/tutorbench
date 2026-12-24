@@ -195,7 +195,7 @@ test("the rail folds and unfolds, keeps the choice, and folded gives the plates 
     await h.click("#rail-fold");
     assert.deepEqual(await state(), ["full", "full", "true"]);
     assert.ok(await h.eval("[...document.querySelectorAll('.rail-item')].every(b => !b.hasAttribute('data-tip'))"), "open, the names are on screen: no hover repeats them");
-    assert.equal(await h.eval("Math.round(document.getElementById('rail').getBoundingClientRect().width)"), 216);
+    assert.equal(await h.eval("Math.round(document.getElementById('rail').getBoundingClientRect().width)"), 232);
     // Each name fits on one line, in both languages.
     await h.sample();
     for (const lang of ["en", "zh"]) {
@@ -259,15 +259,17 @@ test("on a phone the rail is a drawer: it opens over an inert page, closes with 
   });
 });
 
-test("a conversation opens as a dialog: the page behind it is inert, and the focus comes back", async () => {
+test("a conversation opens as a dialog beside the rail: the page behind it is inert, the rail is not, and the focus comes back", async () => {
   await withPage({}, async h => {
     await h.sample();
     await h.click(railItem("runs"));
     await h.eval("document.querySelector('#runs table.runs tbody tr').focus(); true");
     await h.key("Enter");
-    assert.deepEqual(await h.eval("[document.getElementById('drawer').hidden, document.activeElement.id, document.getElementById('app').inert]"), [false, "drawer-close", true]);
+    assert.deepEqual(await h.eval("[document.getElementById('drawer').hidden, document.activeElement.id, document.getElementById('paper').inert]"), [false, "drawer-close", true]);
+    assert.deepEqual(await h.eval("[!!document.getElementById('rail').closest('[inert]'), document.getElementById('drawer').getBoundingClientRect().left >= document.getElementById('rail').getBoundingClientRect().right - 1]"),
+      [false, true], "the room leaves the rail in sight and in reach");
     await h.key("Escape");
-    assert.deepEqual(await h.eval("[document.getElementById('drawer').hidden, document.getElementById('app').inert, document.activeElement.tagName]"), [true, false, "TR"],
+    assert.deepEqual(await h.eval("[document.getElementById('drawer').hidden, document.getElementById('paper').inert, document.activeElement.tagName]"), [true, false, "TR"],
       "closed: the page is live again and the focus is back on the row");
   });
 });
@@ -382,11 +384,11 @@ test("data arriving, from the sample or a folder, moves nothing already on scree
 test("the website's demo copy, which loads its sample by itself, does not shift either", async () => {
   const dir = mkdtempSync(join(tmpdir(), "observatory-demo-"));
   try {
-    writeDemo(dir, { csp: "default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'" });
+    writeDemo(dir, { csp: "default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; font-src 'self' file:; connect-src 'none'; base-uri 'none'; form-action 'none'" });
     for (const [width, height] of [[1440, 900], [390, 844]]) for (const lang of ["zh", "en"]) {
       await withPage({ width, height, lang, probe: true, url: pathToFileURL(join(dir, "index.html")).href }, async h => {
         // A load opens on the desk (OBS-002 B-3): its last list is drawn once the sample is in.
-        await h.until("!!st.dataset && !!document.querySelector('#desk-recent .cat-table')", "the demo's sample");
+        await h.until("!!st.dataset && !!document.querySelector('#desk-recent li')", "the demo's sample");
         await sleep(500);
         const total = await h.eval("globalThis.__shifts.reduce((a, b) => a + b, 0)");
         assert.ok(total < 0.05, `demo ${lang} ${width}px: shifted ${total} while loading its sample`);
