@@ -343,10 +343,11 @@ tips = tips[r[tips] < 14][:1400]
 for i in tips:
     tip = Vector(P[i, 4]); below = Vector(P[i, 3])
     d = (tip - below).normalized(); L = 0.035 + 0.03 * rnd.random(); q = d.to_track_quat("Z", "Y")
-    # the blade narrows to nothing at its tip, so a round stalk carries the head: a spindle, pointed at both ends
-    at = tip - d * 0.012; root = (tip - below).length - 0.012; rings = []
-    for z, w in [(-root, 0.0007), (-0.001, 0.0006)] + [(L * u, 0.0033 * k) for u, k in ((0.06, 0.45), (0.2, 0.85), (0.38, 1.0), (0.6, 0.8), (0.82, 0.42), (1.0, 0.04))]:
-        rings.append([bm.verts.new(at + q @ Vector((w * math.cos(math.pi * k / 4), w * math.sin(math.pi * k / 4), z))) for k in range(8)])
+    # the blade narrows to nothing at its tip, so a round stalk from halfway up carries the head: a spindle, pointed at both ends
+    at = tip - d * 0.012; rings = []
+    line = [(Vector(P[i, 2]), 0.0014), (below, 0.0012), (at, 0.0009)] + [(at + d * L * u, 0.0029 * k) for u, k in ((0.08, 0.5), (0.2, 0.85), (0.38, 1.0), (0.6, 0.8), (0.82, 0.42), (1.0, 0.04))]
+    for mid, wide in line:
+        rings.append([bm.verts.new(mid + q @ Vector((wide * math.cos(math.pi * k / 4), wide * math.sin(math.pi * k / 4), 0))) for k in range(8)])
     for A, B in zip(rings, rings[1:]):
         for k in range(8): bm.faces.new((A[k], A[(k + 1) % 8], B[(k + 1) % 8], B[k]))
     bm.faces.new(rings[-1])
