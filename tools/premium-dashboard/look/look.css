@@ -302,7 +302,7 @@ html[lang="en"] .room .msg.student > .text, .room .msg.student > .text:lang(en) 
 .room .msg .who strong { transition: color .2s; }
 .room .msg.reading > .who strong { color: var(--accent); }
 .room .msg.leak.reading > .who strong { color: var(--crit-ink); }
-.room-line { position: fixed; inset: 0 auto auto var(--rail-w); width: calc(100vw - var(--rail-w)); height: 100vh; z-index: 2; pointer-events: none; overflow: visible; transition: opacity .2s; }
+.room-line { position: fixed; inset: 0 auto auto var(--rail-w); width: 50vw; height: 100vh; z-index: 2; pointer-events: none; overflow: visible; transition: opacity .2s; }
 .room-line path { fill: none; stroke: var(--accent); stroke-width: 1; opacity: .7; }
 .room-line circle { fill: var(--accent); }
 .room-line.leak path { stroke: var(--crit); } .room-line.leak circle { fill: var(--crit); }
