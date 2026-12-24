@@ -97,8 +97,8 @@ lab, _ = mat("label", (0.9, 0.89, 0.85), 0.8)
 bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -0.0175, 0.059), rotation=(math.radians(90), 0, 0))
 lc = bpy.context.object; lc.scale = (0.046, 0.014, 1)
 pull(0, -0.016, 0.036, brass)
-# the rod, through every card, from inside the front to the back
-bpy.ops.mesh.primitive_cylinder_add(radius=0.0021, depth=IL + 0.004, location=(0, IL / 2, 0.006), rotation=(math.radians(90), 0, 0))
+# the rod, through every card: both of its ends stay in the wood, the front one behind the front
+bpy.ops.mesh.primitive_cylinder_add(radius=0.0021, depth=IL - 0.002, location=(0, IL / 2 - 0.003, 0.006), rotation=(math.radians(90), 0, 0))
 bpy.context.object.data.materials.append(brass)
 
 # ---- the cards: five guides, forty-eight cards, leaning back a little against the follower
