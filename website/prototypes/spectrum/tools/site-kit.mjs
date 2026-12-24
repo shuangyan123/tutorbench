@@ -62,9 +62,9 @@ export function frame({ prefix, title, titleZh, description, body, current, css 
     bar = bar.replace(`<a href="${prefix}index.html#${anchor}">`, `<a href="${prefix}${page}"${current === key ? ' aria-current="page"' : ""}>`);
     foot = foot.replace(`<a href="${prefix}index.html#${anchor}">`, `<a href="${prefix}${page}">`);
   }
-  if (current === "work") bar = bar.replace(`<a href="${prefix}work-with-us/index.html" class="nav-work">`, `<a href="${prefix}work-with-us/index.html" class="nav-work" aria-current="page">`);
-  // the bar's "In this issue" is the issue's (the home page's) table on every page, never this page's contents
-  bar = bar.replace(`<a class="run-btn" href="${prefix}index.html#reproduce">`, `<a class="run-btn" href="${prefix}run/index.html"${current === "run" ? ' aria-current="page"' : ""}>`);
+  if (current === "work") bar = bar.replace(`<a href="${prefix}work-with-us/index.html" class="nav-work"`, `<a href="${prefix}work-with-us/index.html" class="nav-work" aria-current="page"`);
+  // the menu's "In this issue" is the issue's (the home page's) table on every page, never this page's contents
+  bar = bar.replace(`<a class="m-run" href="${prefix}index.html#reproduce"`, `<a class="m-run" href="${prefix}run/index.html"${current === "run" ? ' aria-current="page"' : ""}`);
   return `${head}</head>
 <body${LIGHT[current] ? ` data-light="${LIGHT[current]}"` : ""}>
 <a class="skip" href="#main">${bi("Skip to content", "跳到正文")}</a>${skips}

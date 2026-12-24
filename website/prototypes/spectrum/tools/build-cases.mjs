@@ -100,7 +100,7 @@ function card(c) {
 }
 
 // the drawer coming out of the cabinet (render/frames.py drawer): how many frames, and the part of the picture they cover
-const DRAWER = { frames: 28, box: ".51 .06 .45 .48" };
+const DRAWER = { frames: 28, box: ".51 0 .45 .54" };
 
 function libraryPage(cover) {
   // a situation is written twice, once in each language, and each is a public case of its own
@@ -110,8 +110,8 @@ function libraryPage(cover) {
   const headZh = `${esc(L.formatTeachingSituations(situations, "zh-CN"))}<br>一套基准。`;
   const body = `<main id="main">
   <header class="cx-open">
-    <figure class="cx-cab" data-scrub="../../assets/cases/drawer/00.webp" data-frames="${DRAWER.frames}" data-box="${DRAWER.box}" data-from=".7" data-over=".75">
-      <img src="../../assets/cases/${cover.file}" srcset="../../assets/cases/cabinet-1400.webp 1400w, ../../assets/cases/${cover.file} 2400w" sizes="(max-aspect-ratio: 12/7) 172vh, 100vw" alt="${esc(cover.alt[0])}" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}" width="2400" height="1400" fetchpriority="high">
+    <figure class="cx-cab" data-scrub="../../assets/cases/drawer/00.webp" data-scrub-l="../../assets/cases/drawer-l/00.webp" data-l="2400" data-frames="${DRAWER.frames}" data-box="${DRAWER.box}" data-plays="2.8">
+      <img src="../../assets/cases/${cover.file}" srcset="../../assets/cases/cabinet-1400.webp 1400w, ../../assets/cases/${cover.file} 2400w, ../../assets/cases/cabinet-4k.webp 3840w" sizes="(max-aspect-ratio: 12/7) 172vh, 100vw" alt="${esc(cover.alt[0])}" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}" width="2400" height="1400" fetchpriority="high">
       <div class="cx-drawn" id="case-drawn" data-case-drawn aria-live="polite"></div>
     </figure>
     <div class="wrap cx-open-t">
@@ -300,7 +300,7 @@ function heatmapPage() {
       <h1 class="hm-title zh-keep">${bi("Sown, labeled, waiting.", "都种下了，<wbr>也插好了标签。")}</h1>
       <p class="hm-state">${bi(`Every public case is laid out here, all ${benchmark.dataset.caseCount} of them, against every public model run. <em>There is no run yet, so nothing has come up.</em>`, `${benchmark.dataset.caseCount} 个公开案例都摆在这里，等着对照每一次公开的模型运行。<em>现在还没有运行，所以一棵苗也没有。</em>`)}</p>
     </div>
-    <figure class="hm-tray"><img src="../../assets/cases/seedtray-wide.webp" alt="${esc(MATRIX_COVER.alt[0])}" data-alt-en="${esc(MATRIX_COVER.alt[0])}" data-alt-zh="${esc(MATRIX_COVER.alt[1])}" width="2400" height="1000" fetchpriority="high"></figure>
+    <figure class="hm-tray"><img src="../../assets/cases/seedtray-wide.webp" srcset="../../assets/cases/seedtray-wide-1200.webp 1200w, ../../assets/cases/seedtray-wide.webp 2400w, ../../assets/cases/seedtray-wide-4k.webp 3840w" sizes="(max-width: 860px) 180vw, 111vw" alt="${esc(MATRIX_COVER.alt[0])}" data-alt-en="${esc(MATRIX_COVER.alt[0])}" data-alt-zh="${esc(MATRIX_COVER.alt[1])}" width="2400" height="1000" fetchpriority="high"></figure>
   </header>
 
   <div class="wrap hm-body">
@@ -390,7 +390,7 @@ function benchmarkPage() {
 
   <section class="wrap bx-explore" aria-labelledby="explore-title">
     <h2 id="explore-title" class="jx-h2">${bi("Three ways<br>to explore.", `${esc(Z("Three ways"))}${esc(Z("to"))}<br>${esc(Z("explore."))}`)}</h2>
-    <ul class="bx-entries">${entries.map(([title, cover, at, copy, href, reserved]) => `<li><a href="${href}"><img src="../assets/${cover}" alt="" width="900" height="1100" loading="lazy" decoding="async" style="object-position:${at}"><b>${biE(title)}</b><span class="bx-copy">${copy}${reserved ? ` <i>${trialNote}</i>` : ""}</span></a></li>`).join("")}</ul>
+    <ul class="bx-entries">${entries.map(([title, cover, at, copy, href, reserved]) => `<li><a href="${href}"><img src="../assets/${cover}"${cover === "cases/catalogue.webp" ? ' srcset="../assets/cases/catalogue.webp 900w, ../assets/cases/catalogue-2x.webp 1350w" sizes="(max-width: 860px) 100vw, 576px"' : ""} alt="" width="900" height="1100" loading="lazy" decoding="async" style="object-position:${at}"><b>${biE(title)}</b><span class="bx-copy">${copy}${reserved ? ` <i>${trialNote}</i>` : ""}</span></a></li>`).join("")}</ul>
     <p class="bx-also"><a class="text-link" href="../observatory/index.html">${biE("Observatory")} ${ARROW}</a>${biE("Read a run's files as an atlas, in your browser.")}</p>
   </section>
 

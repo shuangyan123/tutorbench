@@ -75,19 +75,21 @@
   var FRAMES = 25, knobs = [], shots = [];                 // 5 degrees a frame, from six o'clock round to the right and up
   function knob(form) {
     var box = form.querySelector(".mr-options"), rows = all(".mr-opt", box), inputs = all("input", box);
-    var hub = document.createElement("div"), cv = document.createElement("canvas"), cx = cv.getContext("2d"), t = 0, want = 0, pace = 0, busy = false, grip = null;
-    hub.className = "mr-knob"; hub.setAttribute("aria-hidden", "true"); cv.width = cv.height = 420; hub.appendChild(cv); box.appendChild(hub);
+    var hub = document.createElement("div"), cv = document.createElement("canvas"), cx = cv.getContext("2d"), t = 0, want = 0, pace = 0, clock = 0, busy = false, grip = null;
+    hub.className = "mr-knob"; hub.setAttribute("aria-hidden", "true"); cv.width = cv.height = 640; hub.appendChild(cv); box.appendChild(hub);
     function draw() {
       var f = shots[Math.max(0, Math.min(FRAMES - 1, Math.round(t * (FRAMES - 1))))];
-      if (f && f.ok) { cx.clearRect(0, 0, 420, 420); cx.drawImage(f, 0, 0); hub.setAttribute("data-ready", ""); }
+      if (f && f.ok) { cx.clearRect(0, 0, 640, 640); cx.drawImage(f, 0, 0, 640, 640); hub.setAttribute("data-ready", ""); }
     }
     function middle() { var r = hub.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
     // where the pointer must stand for a row, 0 to 1
     function toward(row) { var c = middle(), r = row.getBoundingClientRect(); return Math.max(0, Math.min(1, (90 - Math.atan2(r.top + r.height / 2 - c[1], r.left + 22 - c[0]) * 180 / Math.PI) / 120)); }
-    function step() {
-      // a detent: it goes a little past and falls back into place
-      pace = (pace + (want - t) * .17) * .66; t += pace;
-      if (Math.abs(pace) < .0006 && Math.abs(want - t) < .001) { t = want; busy = false; } else requestAnimationFrame(step);
+    function step(now) {
+      // a detent: it goes a little past and falls back into place. The numbers are for one sixtieth of a second,
+      // and h says how much of one has passed, so a 160 Hz screen turns it no faster
+      var h = clock ? Math.min(3, (now - clock) * .06) : 1; clock = now;
+      pace = (pace + (want - t) * .17 * h) * Math.pow(.66, h); t += pace * h;
+      if (Math.abs(pace) < .0006 && Math.abs(want - t) < .001) { t = want; busy = false; clock = 0; } else requestAnimationFrame(step);
       draw();
     }
     function turn() {

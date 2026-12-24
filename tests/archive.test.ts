@@ -216,18 +216,38 @@ test("a figure's sharper copy holds twice the pixels of the file the record name
   }
 });
 
-test("every sharper copy on the site holds twice its picture's pixels, and the pages showing that picture offer it", async () => {
+test("every sharper copy on the site is the same picture with clearly more pixels, and the pages say its true width", async () => {
   const assets = join(spectrumSource, "assets");
-  const sharp = (await readdir(assets, { recursive: true })).filter((name) => /-2x\.webp$/u.test(name)).map((name) => name.replaceAll("\\", "/"));
-  for (const name of ["about/press-2x.webp", "method/price-tag-2x.webp", "archive/cores-wide-2x.webp"]) assert.ok(sharp.includes(name), name);
+  const all = await readdir(spectrumSource, { recursive: true });
+  const sharp = all.map((name) => name.replaceAll("\\", "/")).filter((name) => /^assets\/.*-(?:2x|4k)\.webp$/u.test(name)).map((name) => name.slice("assets/".length));
+  for (const name of ["about/press-2x.webp", "method/price-tag-2x.webp", "archive/cores-wide-2x.webp", "journal/stones-2x.webp", "cases/cabinet-4k.webp"]) assert.ok(sharp.includes(name), name);
   for (const name of sharp) {
-    const [w, h] = webpSize(await readFile(join(assets, name.replace(/-2x\.webp$/u, ".webp"))));
-    assert.deepEqual(webpSize(await readFile(join(assets, name))), [w * 2, h * 2], name);
+    const [w, h] = webpSize(await readFile(join(assets, name.replace(/-(?:2x|4k)\.webp$/u, ".webp"))));
+    const [W, H] = webpSize(await readFile(join(assets, name)));
+    assert.ok(W >= w * 1.3, `${name}: ${W} px is hardly more than ${w}`);
+    assert.ok(Math.abs(H - (W * h) / w) <= 2, `${name}: ${W} x ${H} is not cut like ${w} x ${h}`);
   }
-  const offered: readonly (readonly [string, string])[] = [["about/index.html", "about/press"], ["methodology/index.html", "method/price-tag"], ["archive/index.html", "archive/cores-wide"]];
+  // a wrong width in srcset makes the browser pick a picture that is too small, or load one that is too large
+  let widths = 0;
+  for (const page of all.filter((name) => name.endsWith(".html"))) {
+    const html = await readFile(join(spectrumSource, page), "utf8");
+    for (const [tag] of html.matchAll(/<(?:img|source)\b[^>]*\ssrcset="[^"]*"[^>]*>/gu)) {
+      const src = /\ssrc="([^"]+)"/u.exec(tag)?.[1];
+      for (const candidate of /\ssrcset="([^"]*)"/u.exec(tag)![1]!.split(",")) {
+        const [file, size] = candidate.trim().split(/\s+/u);
+        if (!file?.endsWith(".webp") || size === undefined) continue;
+        const [W] = webpSize(await readFile(join(spectrumSource, page, "..", file)));
+        const named = size.endsWith("w") ? Number(size.slice(0, -1)) : Number(size.slice(0, -1)) * webpSize(await readFile(join(spectrumSource, page, "..", src!)))[0];
+        assert.equal(W, named, `${page}: ${candidate.trim()}`);
+        widths += 1;
+      }
+    }
+  }
+  assert.ok(widths > 100, String(widths));
+  const offered: readonly (readonly [string, string])[] = [["about/index.html", "about/press-2x"], ["methodology/index.html", "method/price-tag-2x"], ["archive/index.html", "archive/cores-wide-2x"], ["data/cases/index.html", "cases/cabinet-4k"], ["methodology/index.html", "method/wring-4k"]];
   for (const [page, picture] of offered) {
     const html = await readFile(join(spectrumSource, page), "utf8");
-    assert.match(html, new RegExp(`srcset="[^"]*${picture.replace("/", "\\/")}-2x\\.webp (2x|3200w)`, "u"), page);
+    assert.match(html, new RegExp(`srcset="[^"]*${picture.replace("/", "\\/")}\\.webp (?:2x|\\d{4}w)`, "u"), page);
   }
 });
 

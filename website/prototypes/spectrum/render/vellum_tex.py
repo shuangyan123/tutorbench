@@ -6,7 +6,7 @@ import sys, os, random, math, re
 from PIL import Image, ImageDraw, ImageFont
 
 SRC, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True)
-PX = 8; W, H = 210 * PX, 297 * PX
+PX = int(os.environ.get("PX", "8")); W, H = 210 * PX, 297 * PX   # pixels per millimetre: 16 for a frame 3840 px wide
 SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
 SERIF_B = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 MONO = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"

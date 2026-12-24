@@ -132,7 +132,7 @@
 .tr-open { display: grid; grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); align-items: stretch; }
 .tr-pic { position: relative; overflow: hidden; min-height: min(calc(100svh - var(--bar-h) - 56px), 62vw); }
 .tr-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.tr-open-t { align-self: center; padding: clamp(32px, 4vw, 64px) max(var(--gutter), (100vw - var(--maxw)) / 2 + var(--gutter)) clamp(32px, 4vw, 64px) clamp(28px, 4.4vw, 80px); }
+.tr-open-t { align-self: center; padding: clamp(32px, 4vw, 64px) max(var(--gutter), min((100vw - var(--maxw)) / 2 + var(--gutter), 42vw - 400px)) clamp(32px, 4vw, 64px) clamp(28px, 4.4vw, 80px); }
 .tr-open .rs-title { font-size: var(--d6); }
 /* seven stations on the recorder's own paper, which runs across the whole window */
 .tr-way { padding-top: clamp(64px, 8vw, 120px); }

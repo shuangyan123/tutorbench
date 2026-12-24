@@ -1,6 +1,7 @@
 // What the Observatory page shows of the tool itself, taken from the synthetic sample:
 //   tools/observatory-plate.json      Plate I as data: every specimen's outcome, help levels and conversation
-//   assets/observatory/view-*.png     one picture of each view, in both languages (turned into WebP by hand)
+//   assets/observatory/view-*.png     one picture of each view, in both languages, 2148 x 1432; turned into WebP by hand,
+//                                     at that size and at half of it (view-*-1074.webp)
 // Run after a change to the sample or to the tool's views, against a served website build:
 //   node website/prototypes/spectrum/tools/capture-observatory.mjs http://localhost:8771/
 /* global console, document, window, location, specimenData */
@@ -21,7 +22,7 @@ const out = join(PROTO, "assets", "observatory");
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
 for (const [lang, path] of [["en", ""], ["zh", "zh-cn/"]]) {
-  const context = await browser.newContext({ viewport: { width: 1360, height: 1000 }, deviceScaleFactor: 1.5, locale: lang === "zh" ? "zh-CN" : "en-US", reducedMotion: "reduce" });
+  const context = await browser.newContext({ viewport: { width: 1360, height: 1000 }, deviceScaleFactor: 2, locale: lang === "zh" ? "zh-CN" : "en-US", reducedMotion: "reduce" });
   await context.addInitScript(() => window.localStorage.setItem("teachometry-observatory-guide", "1"));   // without the first visit's pointer
   const page = await context.newPage();
   await page.goto(`${base}${path}observatory/try/#overview`);

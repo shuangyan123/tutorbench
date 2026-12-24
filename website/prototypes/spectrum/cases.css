@@ -13,7 +13,7 @@
 /* ids and versions keep their case inside uppercase kickers */
 
 /* ---- the library opens on the cabinet: the title lies on the floor in front of it, in the light of a
-   window, and a drawer comes out as the page is read (scrub.js) */
+   window, and a drawer comes out by itself as the page opens (scrub.js) */
 .cx-open { position: relative; height: 100vh; height: 100svh; min-height: 640px; max-height: 1280px; overflow: hidden; }
 .cx-cab { position: absolute; inset: 0; -webkit-mask: linear-gradient(#000 78%, transparent); mask: linear-gradient(#000 78%, transparent); }
 .cx-cab img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 0; }

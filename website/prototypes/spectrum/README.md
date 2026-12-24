@@ -33,7 +33,8 @@ The rules that follow from it:
 Search metadata names the script, not one region: `hreflang="zh-Hans"` (and `x-default` for the
 English page), `og:locale:alternate` for the other language. The Journal has an RSS feed per
 language (`blog/feed.xml`, `zh-cn/blog/feed.xml`), written by the build from the essays' own
-metadata and linked from the Journal's pages.
+metadata and linked from the Journal's pages. Each entry carries the whole essay and its cover
+(`src/cli/essay-feed.ts` takes the text from the finished page, with full addresses and no scripts).
 
 Privacy. The site sets no cookies and loads nothing from other hosts (no analytics, no fonts, no
 scripts), so it needs no consent banner. What it keeps in the reader's browser is three local notes
@@ -77,6 +78,14 @@ page's own headline in the site's type on the page light, beside its section's B
 cards and the routes each one covers are listed in `tools/share-cards.json`; the build adds
 `og:image` / `twitter:image` (large card) to every page from it. After changing a headline or a
 cover, re-render with `node website/prototypes/spectrum/tools/build-share-cards.mjs [id ...]`.
+Each teaching situation has a card of its own (`case-<id>`; `'case-*'` renders all of them): the student's words,
+read from the case's page, on a library card in window light (`render/sharecard.py`).
+
+Pictures. Every still and every moving picture is rendered once, at the size a 4K screen needs, and cut down from
+there: `render/stills.py` holds the settings of each published frame (`--gpu` for an NVIDIA card, `--proof` for a
+small one to compare with what is published), and `tools/build-pictures.py` writes the WebPs. A picture as wide as
+the window has a `-4k` copy (3840 px), a cover or a plate a `-2x` copy; `srcset` and `sizes` leave both to the
+screens that can show them, so give `sizes` the width the picture really has on the page.
 
 Fonts and speed. The site serves its own fonts (`fonts.css`, `assets/fonts/`, all SIL OFL): the
 same Google Fonts files, limited to the weights the pages use and cut to the characters they contain
@@ -146,7 +155,13 @@ and seal (`assets/logo/`); the TutorBench mark stays separate.
 - **Endings.** A page ends on its own last thought and one way on (`.end`, `.end-c`, `.end-r`).
 - **Pictures that move with the page** (`scrub.js`): a `[data-scrub]` canvas plays a folder of frames by the
   scroll, only over the part that changes; the still behind it is what a reader without scripts sees. The frames
-  come from `render/frames.py`.
+  come from `render/frames.py`. Movement goes by the clock, not by the frame, so a 160 Hz screen shows the same
+  movement as a 60 Hz one; do the same in any new animation. `data-rest` names the places where the picture may
+  stand still: a reader who stops between two of them sees it go on to the next, so nothing is left hanging in the
+  air. `data-plays` lets a picture on the first screen move once by itself, in so many seconds, where scrolling
+  would carry it out of sight first (the drawer of the case library). `data-scrub-l` is the same movement in larger frames, for a picture wider than `data-l` device pixels. The
+  frames are opaque and carry the still's own pixels at their edges (`seat()` in `tools/build-pictures.py`):
+  transparent edges leave a faint line in a plain sky.
 - **Two texts side by side** (`both.js`): `[data-both]` lays a second reading beside the first, and
   `[data-twin]` ties the lines that belong together.
 - **Command sheets** (`ops()` in `site-kit.mjs`, `.ops`): numbered steps, each with its own copy button.
@@ -158,7 +173,7 @@ and seal (`assets/logo/`); the TutorBench mark stays separate.
   `assets/atmos.webp`.
 - **The light turns** as a page is read: the same light from the other side rises over it with the scroll
   (`light-round`, a scroll timeline). The home page has its own hours (`home.css`).
-- **The bar** steps aside on the way down and comes back on the first scroll up or when the keyboard reaches
+- **The bar** holds four sections (Method, Cases, Archive, Essays); everything else is one press away in the menu. It steps aside on the way down and comes back on the first scroll up or when the keyboard reaches
   it (`data-bar-away`, `spectrum.js` §2). Anything sticky under it uses `--bar-edge`. A short line stands
   under the section you are in and goes to the link pointed at.
 - **Turning a page.** Cross-document view transitions, decided by the script in the head of `index.html`: the
@@ -237,6 +252,7 @@ live in `tools/site-kit.mjs`, which both generators use.
   blocks on a black granite surface plate; the wrung column is 50 + 20 + 1.4 + 1.005 = 72.405 mm.
 - The opening plays with the scroll: the blocks slide together and are wrung into one column
   (`render/gauge_blocks.py` through `render/frames.py`, `assets/method/wring/`), and the length is added up beside it.
+  One block lands at each third of the way, and at each of them the picture can rest.
 - `method.js`: the map of ideas behind the cases answers to a click, and the five dimensions light up the
   words of one constructed reply. The gems at 320 px (`gem-0..4-l.webp`) come from `render/gems.py`.
 - Figures are typographic: the five-stage pipeline, the five lenses with their gems, the evaluation
@@ -264,7 +280,8 @@ the site's own.
 - Rows of the coverage lists on `data/` lead to the library with that value chosen.
 - Cover: `render/catalogue.py` (card faces from `render/catalogue_cards.py`), a card-catalogue
   drawer with 48 cards and five subject guides; the raised card is fraction-misconception-001,
-  typed exactly as published.
+  typed exactly as published. The ring pull hangs from a plate on the front, and the rod that holds the cards ends
+  in the wood on both sides: nothing of it shows outside.
 - The homepage plates section links to the library.
 
 ## Results (`leaderboard/`, `models/`, `data/trials/`)
@@ -338,10 +355,12 @@ as selectable text with a copy button (`about.js`), since mailto links are unrel
   spectrum lives only in the covers (no multicolour bars or gradient rules, by the user's call).
 - About cover: `render/press.py` (textures and glyph advances from `render/press_tex.py`), one line
   of lead type, ANSWERS ≠ TEACHING (the live page's own headline), set in a composing stick and
-  inked split-fountain; its proof in front, the brayer and slab behind. 1600×960.
+  inked split-fountain; its proof in front, the brayer and slab behind.
 - Community cover: `render/perspectives.py` (card from `render/perspectives_tex.py`), three pairs of
   reading glasses on one printed review card for public case `correct-answer-wrong-reasoning-001`;
   the open pair magnifies the student's message, and the five dimension boxes stay empty. It fills the first screen.
+  Any of the three pairs can be picked up (`glasses.js`): the rest of the table goes out of focus, and the page says
+  what that reader sees in the same reply, with the boxes they would tick. An authored example, and marked as one.
 - About sets the pairs of beliefs, and Community the four things a review is not, as two columns that light up
   together; Work with us lets the reader fill in four blanks and puts them into the mail it opens. The
   letter to learners lies on its own sheet (`render/letterpaper.py`), and the tape under the four steps is
@@ -355,8 +374,8 @@ as selectable text with a copy button (`about.js`), since mailto links are unrel
   is a small aside; then the four steps (Discuss → Scope → Agreement → Delivery), the forms of
   engagement and the no-published-prices line, the independence rules (§ 1–4, Developer Preview kept)
   and the close: the address as selectable text with a copy button and a mail button whose subject
-  line is in the page's language. No form, no prices, no client names. It sits in the bar after
-  Essays, set off by a hairline (`.nav-work`), and the Contact email entry points to it.
+  line is in the page's language. No form, no prices, no client names. It stands in the first line of the
+  menu (`.nav-work`), and the Contact email entry points to it.
 - Work with us cover: `render/measure.py` (textures from `render/measure_tex.py`, pencil hand in
   Kalam Light, SIL OFL), "made to measure" (量体裁衣): a paper bodice pattern pinned to periwinkle
   wool, a tailor's tape across it, five glass-headed pins in the five dimension colours. 900×1100.

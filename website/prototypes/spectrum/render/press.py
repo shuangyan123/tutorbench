@@ -17,7 +17,7 @@ env = lambda k, d: os.environ.get(k, d)
 vec = lambda k, d: Vector([float(v) for v in env(k, d).split(",")])
 bpy.ops.wm.read_factory_settings(use_empty=True); addon_utils.enable("cycles", default_set=True)
 sc = bpy.context.scene; MM = 0.001
-FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
+FONT = os.environ.get("SERIF", "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf")
 LINE = "ANSWERS ≠ TEACHING"
 SPEC = [(242, 72, 42), (243, 154, 18), (19, 162, 94), (45, 92, 246), (123, 62, 242)]
 lin = lambda c: tuple(((v / 255 + 0.055) / 1.055) ** 2.4 for v in c)
