@@ -477,7 +477,7 @@ table.batch-table .dt-id > .mono, .bc-toggle > .mono { font: 400 20px/1.25 var(-
 td.ja .ja-v { font-size: 20px; } .ja-s { font-size: 13px; }
 .cols { max-width: none; }
 .batches-block { margin-top: 0; }
-@media (min-width: 1500px) {
+@media (min-width: 1800px) {
   html[data-view="checks"] #ops { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(44px, 3.6vw, 80px) clamp(48px, 4.4vw, 110px); }
   html[data-view="checks"] #ops > * { grid-column: 1 / -1; }
   html[data-view="checks"] #ops > .cols { grid-area: 2 / 1; } html[data-view="checks"] #ops > .agree-block { grid-area: 2 / 2; }

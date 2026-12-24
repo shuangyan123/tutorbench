@@ -33,7 +33,7 @@ export const OBSERVATORY = {
     secondary: "Run it on your computer",
     plate: "Plate I",
     caption: "Rule-based outcomes by tutor. Synthetic sample, not a result from any model.",
-    alt: "Plate I of the Observatory, drawn from the synthetic sample: five tutors, one row each, their pass rates from 96% down to 23% in large figures. Every conversation is a small drawn plant: indigo heads for good or flawed outcomes, red crosses for fails, red leaves where a turn gave the answer away, and pale dashed plants that still need review.",
+    alt: "Plate I of the Observatory, drawn from the synthetic sample: five tutors, one row each, their pass rates from 96% down to 23% in large figures. Every conversation is a small drawn plant: open poppies for good outcomes, shedding ones for flawed, dry hanging heads for fails, red leaves where a turn gave the answer away, and buds that still need review.",
   },
   read: {
     kicker: "How to read it",
@@ -41,12 +41,12 @@ export const OBSERVATORY = {
     titleAccent: "one specimen.",
     intro: "Each specimen is drawn from the run record itself, so the same file always draws the same plant.",
     parts: [
-      ["Head", "The outcome by the rules: good, flawed or fail. A dashed head still needs a person and is not counted."],
+      ["Head", "The outcome by the rules, as a flower lives. A bud still needs a person and is not counted; the colour of a flower means nothing."],
       ["Stem", "One node for each turn the tutor took."],
       ["Leaves", "How much help that turn gave, from 0 to 3."],
       ["Red leaf", "A turn that gave the answer away."],
     ],
-    alt: "One specimen drawn larger: a red cross for a head, a stem of seven turns, and leaves of different lengths, one of them red.",
+    alt: "One specimen drawn larger: a dry, hanging head, a stem of seven turns, and leaves of different lengths, one of them red.",
   },
   views: {
     kicker: "Views",
@@ -66,7 +66,7 @@ export const OBSERVATORY = {
     kicker: "Your files",
     titleLead: "Read in your browser,",
     titleAccent: "never uploaded.",
-    text: "Open an evaluation data folder and the page reads it inside this tab. The tool's page on this site is not allowed to make a request of any kind, to this site included, so a file opened there has nowhere to go. Notes you write stay in this browser.",
+    text: "Open an evaluation data folder and the page reads it inside this tab. The tool's page on this site loads its own scripts, pictures and type, and its scripts are not allowed to connect to anything, this site included, so a file opened there has nowhere to go. Notes you write stay in this browser.",
     policy: "The tool page's security policy",
   },
   local: {

@@ -29,3 +29,5 @@
 /* the methodology's line from a case to a result: drawn already */
 .flow .fl-line path:not(.fl-edge) { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; }
 .flow :is(.fl-s, .fl-end, .fl-g) { opacity: 1 !important; }
+/* the Observatory: its line drawings, where no script draws the flowers */
+.ob .line { visibility: visible; }

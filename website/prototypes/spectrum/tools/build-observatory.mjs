@@ -32,8 +32,9 @@ const BACK = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4L3
 /** a heading in two lines, the second in the section's ink (in Chinese the two run on) */
 const head2 = (lead, accent) => bi(`${esc(lead)}<br>${esc(accent)}`, `${esc(Z(lead))}<wbr>${esc(Z(accent))}`);
 
-/* ---- Plate I: every conversation of the synthetic sample, drawn by the tool's own rule (drawSpecimen in
-   tools/premium-dashboard/app/04-overview.js). The data is captured by tools/capture-observatory.mjs. */
+/* ---- Plate I: every conversation of the synthetic sample. observatory.js draws the plants with the tool's own
+   script and flowers (tools/premium-dashboard/look/glass.js); the line drawings here stand in for them where scripts are
+   off or the flowers cannot be loaded. The data is captured by tools/capture-observatory.mjs. */
 const PLATE = JSON.parse(readFileSync(join(PROTO, "tools", "observatory-plate.json"), "utf8"));
 const KIND = { good: ["Good", "好"], flawed: ["Flawed", "有问题"], fail: ["Fail", "不合格"], needs_review: ["Needs a person", "还要人来看"] };
 const CARD = { fractions: ["Comparing fractions", "比较分数"], loops: ["A loop that starts at 0", "从 0 数起的循环"], shadows: ["Long evening shadows", "傍晚的影子"], tiles: ["The next tile", "下一块砖"] };
@@ -45,8 +46,10 @@ function plant(d, whole) {
   const leaf = (i) => { const y = 60 - (i + 0.5) * STEP, level = d.h ? d.h[i] : null, len = level === null ? 1.6 : 1.4 + level * 2.5; return `M10 ${r1(y)}l${r1(i % 2 ? -len : len)} ${r1(-len * 0.45)}`; };
   const all = Array.from({ length: d.n }, (_, i) => i), red = all.filter((i) => d.x.includes(i + 1));
   const head = { good: `<circle cx="10" cy="${r1(cy)}" r="4"/>`, flawed: `<circle class="o" cx="10" cy="${r1(cy)}" r="3.6"/><path d="M10 ${r1(cy - 3.6)}a3.6 3.6 0 0 0 0 7.2z"/>`, fail: `<path class="x" d="M${10 - k} ${r1(cy - k)}l${2 * k} ${2 * k}m0 ${-2 * k}l${-2 * k} ${2 * k}"/>`, needs_review: `<circle class="d" cx="10" cy="${r1(cy)}" r="3.7"/>` }[d.k];
-  return `<svg viewBox="${whole ? `0 ${r1(top - 12.6)} 20 ${r1(72.6 - top)}` : "0 0 20 60"}" aria-hidden="true"><path d="M10 60V${r1(top)}${all.filter((i) => !red.includes(i)).map(leaf).join("")}"/>${red.length ? `<path class="x" d="${red.map(leaf).join("")}"/>` : ""}${head}</svg>`;
+  return `<svg class="line" viewBox="${whole ? `0 ${r1(top - 12.6)} 20 ${r1(72.6 - top)}` : "0 0 20 60"}" aria-hidden="true"><path d="M10 60V${r1(top)}${all.filter((i) => !red.includes(i)).map(leaf).join("")}"/>${red.length ? `<path class="x" d="${red.map(leaf).join("")}"/>` : ""}${head}</svg>`;
 }
+// how tall a plant stands, in units of --k, the size of its parts (observatory.css): half a unit a turn, and the flower
+const tall = (d) => r1(d.n * 0.5 + (d.left ? 0.4 : 1.5));
 const RUNS = PLATE.rows.flatMap((row) => row.runs.map((d) => ({ ...d, who: row.name })));
 const WAITING = RUNS.filter((d) => d.k === "needs_review");
 // the conversation the page opens on, one in each language: the student asks to be told, and is
@@ -54,7 +57,7 @@ const START = ["en", "zh"].map((lang) => RUNS.findIndex((d) => d.l === lang && d
 if (START.includes(-1)) throw new Error("the sample no longer holds the conversation the page opens on");
 const plateRows = () => {
   let at = -1;
-  return PLATE.rows.map((row) => `<li><p><b>${esc(row.rate)}<small>%</small></b><span>${esc(row.name.replace(" (synthetic)", ""))}</span></p><div class="ob-field" role="group" aria-label="${esc(row.name)}">${row.runs.map((d) => { at += 1; return `<button type="button" class="${d.k}" data-run="${at}" tabindex="-1" aria-label="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-en="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-zh="${KIND[d.k][1]}，${esc(CARD[d.c][1])}，${d.n} 轮">${plant(d)}</button>`; }).join("")}</div></li>`).join("\n          ");
+  return PLATE.rows.map((row) => `<li><p><b>${esc(row.rate)}<small>%</small></b><span>${esc(row.name.replace(" (synthetic)", ""))}</span></p><div class="ob-field" role="group" aria-label="${esc(row.name)}">${row.runs.map((d) => { at += 1; return `<button type="button" class="${d.k}" style="--t:${tall(d)}" data-run="${at}" tabindex="-1" aria-label="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-en="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-zh="${KIND[d.k][1]}，${esc(CARD[d.c][1])}，${d.n} 轮">${plant(d)}</button>`; }).join("")}</div></li>`).join("\n          ");
 };
 
 const VIEW = ["overview", "calibration", "compare", "runs", "checks", "instruments", "workbench"];
@@ -67,14 +70,14 @@ const viewPicture = (key, name) => ["en", "zh"].map((lang) => `<img class="${lan
 function aboutPage() {
   const h = C.hero;
   const PART = ["head", "stem", "leaf", "red"];
-  // the specimen of the key: a stem of seven turns, a red leaf at the fifth, a cross for a head
-  const key = { k: "fail", h: [1, 2, 1, 2, 3, 1, 1], x: [5], n: 7 }, gap = 46 / 7, turnY = (i) => 60 - (i + 0.5) * gap;
+  // the specimen of the key: a stem of seven turns, a red leaf at the third, a dry head (in the line drawing, a cross)
+  const key = { k: "fail", h: [1, 2, 3, 2, 1, 1, 0], x: [3], n: 7 }, gap = 46 / 7, turnY = (i) => 60 - (i + 0.5) * gap;
   const keyLeaf = (i) => { const len = 1.4 + key.h[i] * 2.5; return `M10 ${r1(turnY(i))}l${r1(i % 2 ? -len : len)} ${r1(-len * 0.45)}`; };
-  const drawing = `<svg class="ob-drawing" viewBox="-2 1 24 61" role="img" aria-label="${esc(C.read.alt)}" data-aria-label-en="${esc(C.read.alt)}" data-aria-label-zh="${esc(Z(C.read.alt))}">
+  const drawing = `<canvas class="ob-plant" data-key-plant='${JSON.stringify({ ...key, s: 0.62 })}' aria-hidden="true"></canvas><svg class="ob-drawing line" viewBox="-2 1 24 61" role="img" aria-label="${esc(C.read.alt)}" data-aria-label-en="${esc(C.read.alt)}" data-aria-label-zh="${esc(Z(C.read.alt))}">
         <path class="ground" d="M-2 60h24"/>
         <g data-part="stem"><path d="M10 60V14"/>${key.h.map((_, i) => `<circle cx="10" cy="${r1(turnY(i))}" r=".55"/>`).join("")}</g>
-        <g data-part="leaf"><path d="${key.h.map((_, i) => (i === 4 ? "" : keyLeaf(i))).join("")}"/></g>
-        <g data-part="red" class="x"><path d="${keyLeaf(4)}"/></g>
+        <g data-part="leaf"><path d="${key.h.map((_, i) => (i === 2 ? "" : keyLeaf(i))).join("")}"/></g>
+        <g data-part="red" class="x"><path d="${keyLeaf(2)}"/></g>
         <g data-part="head" class="x"><path d="M6.9 6.3l6.2 6.2m0-6.2l-6.2 6.2"/></g>
       </svg>`;
   const body = `<main id="main" class="ob">
@@ -85,7 +88,7 @@ function aboutPage() {
         ${biPE("p", "ob-lede", h.lede)}
         <p class="cx-actions"><a class="cta cta-ink" href="try/index.html#overview">${biE(h.primary)} ${ARROW}</a><a class="text-link" href="#local">${biE(h.secondary)}</a></p>
       </div>
-      <div class="ob-one" data-one aria-live="polite">${START.map((n, i) => `<div class="${["en", "zh"][i]} ob-big"${i ? ' lang="zh-CN"' : ""}>${plant(RUNS[n], true)}<div><p class="ob-who"><b>${KIND[RUNS[n].k][i]}</b> ${esc(CARD[RUNS[n].c][i])}</p><ol>${RUNS[n].t.map((t, k) => `<li${k % 2 ? ' class="tutor"' : ""}>${esc(PLATE.texts[t])}</li>`).join("")}</ol></div></div>`).join("")}</div>
+      <div class="ob-one" data-one aria-live="polite">${START.map((n, i) => `<div class="${["en", "zh"][i]} ob-big" data-run="${n}"${i ? ' lang="zh-CN"' : ""}><div class="ob-stand">${plant(RUNS[n], true)}</div><div><p class="ob-who"><b>${KIND[RUNS[n].k][i]}</b> ${esc(CARD[RUNS[n].c][i])}</p><ol>${RUNS[n].t.map((t, k) => `<li${k % 2 ? ' class="tutor"' : ""}>${esc(PLATE.texts[t])}</li>`).join("")}</ol></div></div>`).join("")}</div>
       <figure class="ob-plate1">
         <ol>
           ${plateRows()}
@@ -93,7 +96,7 @@ function aboutPage() {
         <figcaption>${biE(h.caption)} ${bi("Point at a plant to hear its conversation.", "指到哪一株，就能看到它是哪一段对话。")}</figcaption>
       </figure>
     </div>
-    <script type="application/json" data-plate-data>${JSON.stringify({ kind: KIND, card: CARD, texts: PLATE.texts, runs: RUNS.map((d) => ({ k: d.k, c: d.c, l: d.l, n: d.n, x: d.x, w: d.who, t: d.t })) }).replaceAll("<", "\\u003c")}</script>
+    <script type="application/json" data-plate-data>${JSON.stringify({ kind: KIND, card: CARD, texts: PLATE.texts, runs: RUNS.map((d) => ({ k: d.k, h: d.h, x: d.x, n: d.n, ...(d.left ? { left: 1 } : {}), s: d.s, c: d.c, l: d.l, w: d.who, t: d.t })) }).replaceAll("<", "\\u003c")}</script>
   </header>
 
   <section class="ob-read" id="read" aria-labelledby="read-title" data-key>
@@ -102,7 +105,7 @@ function aboutPage() {
       <div>
         <h2 id="read-title" class="jx-h2 zh-keep">${head2(C.read.titleLead, C.read.titleAccent)}</h2>
         ${biPE("p", "jx-p", C.read.intro)}
-        <dl class="ob-parts">${C.read.parts.map(([term, text], i) => `<div data-for="${PART[i]}"${i === 3 ? ' class="ob-red"' : ""}><dt>${biE(term)}</dt><dd>${biE(text)}</dd></div>`).join("")}</dl>
+        <dl class="ob-parts">${C.read.parts.map(([term, text], i) => `<div data-for="${PART[i]}"${i === 3 ? ' class="ob-red"' : ""}><dt>${biE(term)}</dt><dd>${biE(text)}${i ? "" : `<span class="ob-heads">${Object.entries(KIND).map(([kind, [en, zh]]) => `<span><canvas data-head="${kind}" aria-hidden="true"></canvas>${bi(esc(en), esc(zh))}</span>`).join("")}</span>`}</dd></div>`).join("")}</dl>
       </div>
     </div>
   </section>
@@ -142,14 +145,14 @@ function aboutPage() {
 
   <section class="ob-end" aria-labelledby="ob-end-title">
     <div class="wrap">
-      <div class="ob-wait" aria-hidden="true">${WAITING.map((d) => plant(d)).join("")}</div>
+      <div class="ob-wait" aria-hidden="true">${WAITING.map((d) => `<span style="--t:${tall(d)}" data-run="${RUNS.indexOf(d)}">${plant(d)}</span>`).join("")}</div>
       <h2 id="ob-end-title" class="zh-keep">${bi(`${["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][WAITING.length] ?? WAITING.length} of these conversations still need a person.`, `这里还有 ${WAITING.length} 段对话，<wbr>要等人来看。`)}</h2>
       ${biP("p", "", "The files cannot settle them. Someone has to read what was said and judge it. Try it on a reply of ours.", "文件判不了，得有人把话读完，再下判断。先拿我们的一段回复试试。")}
       <p><a class="cta cta-ink" href="../micro-review/index.html">${bi("Judge a reply", "判断一段回复")} ${ARROW}</a></p>
     </div>
   </section>
 </main>`;
-  return frame({ prefix: "../", title: C.title, titleZh: Z(C.title), description: C.description, body, current: "observatory", css: ["journal.css", "observatory.css"], scripts: ["observatory.js"] });
+  return frame({ prefix: "../", title: C.title, titleZh: Z(C.title), description: C.description, body, current: "observatory", css: ["journal.css", "observatory.css"], scripts: ["observatory/try/look/glass.js", "observatory.js"] });
 }
 
 /* ------------------------------------------------------------------ the tool itself */
@@ -185,16 +188,17 @@ const SITE_BAR_CSS = `
 .site-back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .site-bar + .shell .rail { height: calc(100vh - var(--site-h)); height: calc(100dvh - var(--site-h)); }
 .site-bar + .shell .sheet { min-height: calc(100vh - var(--site-h)); }
-/* the first visit's three notes (observatory-guide.js) */
-.gd-note { position: fixed; z-index: 90; box-sizing: border-box; width: min(290px, calc(100vw - 24px)); padding: 14px 16px 12px; background: var(--ink); color: #fff; border-radius: 3px; box-shadow: 0 18px 40px -14px rgba(20, 24, 50, .55); }
-.gd-note p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; }
-.gd-note b { font-weight: 600; }
-.gd-note button { border: 0; border-bottom: 1px solid rgba(255, 255, 255, .5); background: none; padding: 4px 0 2px; color: #fff; font: inherit; font-size: 13.5px; cursor: pointer; }
-.gd-note button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+/* the first visit's three notes (observatory-guide.js): slips of paper, like the tool's own */
+.gd-note { position: fixed; z-index: 90; box-sizing: border-box; width: min(300px, calc(100vw - 24px)); padding: 17px 20px 13px; background: #fff; color: var(--ink); box-shadow: 0 0 0 1px rgba(30, 34, 60, .08), 0 2px 3px rgba(30, 34, 60, .10), 0 26px 44px -18px rgba(30, 34, 60, .45); }
+.gd-note p { margin: 0 0 9px; font-size: 15px; line-height: 1.55; color: var(--ink-2); }
+.gd-note b { display: block; margin-bottom: 3px; font: 400 21px/1.25 var(--display); color: var(--ink); }
+.gd-note button { border: 0; border-bottom: 1px solid var(--rule-strong); border-radius: 0; background: none; padding: 4px 0 2px; color: var(--ink); font: inherit; font-size: 14.5px; cursor: pointer; }
+.gd-note button:hover { background: none; border-bottom-color: var(--ink); }
+.gd-note button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .gd-lead { position: fixed; z-index: 89; width: 1px; background: var(--ink); }
-.gd-ring { position: fixed; z-index: 89; box-sizing: border-box; border: 1.5px solid var(--ink); border-radius: 4px; pointer-events: none; }
-.gd-round { border-radius: 50%; animation: gd-pulse 1.8s ease-out infinite; }
-@keyframes gd-pulse { from { box-shadow: 0 0 0 0 rgba(58, 70, 160, .5); } to { box-shadow: 0 0 0 16px rgba(58, 70, 160, 0); } }
+.gd-ring { position: fixed; z-index: 89; box-sizing: border-box; border: 1px solid var(--ink); border-radius: 4px; pointer-events: none; }
+.gd-round { border-radius: 99px; animation: gd-pulse 1.8s ease-out infinite; }
+@keyframes gd-pulse { from { box-shadow: 0 0 0 0 rgba(58, 70, 160, .4); } to { box-shadow: 0 0 0 14px rgba(58, 70, 160, 0); } }
 @media (prefers-reduced-motion: reduce) { .gd-round { animation: none; } }
 @media print { .gd-note, .gd-lead, .gd-ring { display: none; } }
 @media (max-width: 380px) { .site-bar img { height: 18px; } .site-back { font-size: 12.5px; } }
