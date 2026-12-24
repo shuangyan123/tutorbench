@@ -353,6 +353,7 @@ a.v:hover { color: var(--lead); }
 .wk-how { padding-top: clamp(48px, 6vw, 96px); overflow: clip; }
 .wk-how::before { content: ""; display: block; width: min(100% - 2 * var(--gutter), var(--maxw) - 2 * var(--gutter)); margin: 0 auto clamp(48px, 6vw, 96px); border-top: var(--rule-2); }
 .wk-tape { --left: var(--edge); margin: clamp(26px, 3.4vw, 56px) 0 0 calc(var(--left) - 1.4%); padding-top: calc((100vw - var(--left)) * .105 + 6px); background: url(assets/work/tape.webp) no-repeat 0 0 / 100% auto; }
+@media (min-width: 2000px), (min-width: 1000px) and (min-resolution: 1.4dppx) { .wk-tape { background-image: url(assets/work/tape-4k.webp); } }
 .wk-steps { display: grid; grid-template-columns: repeat(4, 24.65%); padding-left: 1.4%; }
 .wk-steps li { padding: 14px clamp(16px, 2.4vw, 40px) 0 0; }
 .wk-steps h3 { margin: 0 0 10px; font: var(--serif-w, 500) clamp(30px, 3.4vw, 54px)/1 var(--f-display); }

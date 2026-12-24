@@ -386,7 +386,7 @@ as selectable text with a copy button (`about.js`), since mailto links are unrel
 - About sets the pairs of beliefs, and Community the four things a review is not, as two columns that light up
   together; Work with us lets the reader fill in four blanks and puts them into the mail it opens. The
   letter to learners lies on its own sheet (`render/letterpaper.py`), and the tape under the four steps is
-  `render/tape.py`.
+  `render/tape.py` (4608 px wide, packed by `render/tape_pack.py`).
 - Contact is typographic, set as a colophon; the 404 is an errata slip. Neither needs a picture,
   and neither repeats another section's idea.
 - The footer gains a Project column (About, Charter, Community, Micro-Review, Work with us, Contact).
