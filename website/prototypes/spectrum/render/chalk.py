@@ -39,14 +39,15 @@ bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -0.1, -0.02)); lip = bpy.co
 lip.scale = (4, 0.008, 0.035); lip.data.materials.append(al)
 dust, _ = mat("dust", (0.85, 0.86, 0.84), 0.95)
 for i in range(160):
-    bpy.ops.mesh.primitive_ico_sphere_add(radius=random.uniform(0.0007, 0.0018), subdivisions=3,
-                                          location=(random.gauss(0.05, 0.25), random.uniform(-0.09, -0.01), -0.027))
+    size = random.uniform(0.0007, 0.0018)                 # on the ledge, whose top is at -0.03
+    bpy.ops.mesh.primitive_ico_sphere_add(radius=size, subdivisions=3,
+                                          location=(random.gauss(0.05, 0.25), random.uniform(-0.09, -0.01), -0.03 + 0.8 * size))
     crumb = bpy.context.object.data; crumb.materials.append(dust)
     for v in crumb.vertices: v.co *= 1 + 0.55 * noise.noise(v.co * 900 + Vector((i, 0, 0)))      # no two crumbs alike
     for p in crumb.polygons: p.use_smooth = True
 
 # the chalk: one white stick, one end worn to a slant
-bpy.ops.mesh.primitive_cylinder_add(radius=0.0115, depth=0.082, vertices=192, location=(0.06, -0.05, -0.017), rotation=(0, math.radians(90), math.radians(12)))
+bpy.ops.mesh.primitive_cylinder_add(radius=0.0115, depth=0.082, vertices=192, location=(0.06, -0.05, -0.0186), rotation=(0, math.radians(90), math.radians(12)))
 ch = bpy.context.object; cm, cb = mat("chalk", (0.93, 0.93, 0.9), 0.95)
 cn = cm.node_tree; cz = cn.nodes.new("ShaderNodeTexNoise"); cz.inputs["Scale"].default_value = 400
 cbp = cn.nodes.new("ShaderNodeBump"); cbp.inputs["Strength"].default_value = 0.4
