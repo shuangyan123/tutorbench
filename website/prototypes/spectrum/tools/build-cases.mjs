@@ -110,7 +110,7 @@ function libraryPage(cover) {
   const headZh = `${esc(L.formatTeachingSituations(situations, "zh-CN"))}<br>一套基准。`;
   const body = `<main id="main">
   <header class="cx-open">
-    <figure class="cx-cab" data-scrub="../../assets/cases/drawer/00.webp" data-scrub-l="../../assets/cases/drawer-l/00.webp" data-l="2400" data-frames="${DRAWER.frames}" data-box="${DRAWER.box}" data-from=".7" data-over=".75">
+    <figure class="cx-cab" data-scrub="../../assets/cases/drawer/00.webp" data-scrub-l="../../assets/cases/drawer-l/00.webp" data-l="2400" data-frames="${DRAWER.frames}" data-box="${DRAWER.box}" data-plays="2.8">
       <img src="../../assets/cases/${cover.file}" srcset="../../assets/cases/cabinet-1400.webp 1400w, ../../assets/cases/${cover.file} 2400w, ../../assets/cases/cabinet-4k.webp 3840w" sizes="(max-aspect-ratio: 12/7) 172vh, 100vw" alt="${esc(cover.alt[0])}" data-alt-en="${esc(cover.alt[0])}" data-alt-zh="${esc(cover.alt[1])}" width="2400" height="1400" fetchpriority="high">
       <div class="cx-drawn" id="case-drawn" data-case-drawn aria-live="polite"></div>
     </figure>

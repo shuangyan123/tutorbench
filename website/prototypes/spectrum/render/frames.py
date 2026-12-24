@@ -52,11 +52,15 @@ def shadow_only(o):                         # the page itself is the ground: onl
     o.is_shadow_catcher = True
 
 def drawer():
-    """the drawer comes out of the cabinet"""
+    """the drawer comes out of the cabinet, then one card rises out of it"""
     base = {o: o.location.copy() for o in before["drawer"]}
     travel = num("travel", 0.235)           # how far in it starts, metres
+    # the raised card lies level with the others until the drawer is clear, or it would pass through the front above
+    card = next(o for o in base if o.type == "MESH" and o.data.materials and o.data.materials[0].name.startswith("featured"))
+    lift = float(os.environ.get("LIFT", 0.058)); up = Vector((0, math.sin(ns["LEAN"]) * lift, lift))
     def at(t):
         for o, p in base.items(): o.location = p + Vector((0, travel * (1 - ease(t)), 0))
+        card.location -= up * (1 - ease(clamp((t - num("rise", 0.33)) / 0.47)))
     return at
 
 def drum():

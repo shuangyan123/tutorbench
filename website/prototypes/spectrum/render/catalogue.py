@@ -74,7 +74,7 @@ def card_mat(path, rough=0.7):
     m = bpy.data.materials.new(os.path.basename(path)); m.use_nodes = True; t = m.node_tree
     pr = t.nodes["Principled BSDF"]; pr.inputs["Roughness"].default_value = rough
     pr.inputs["Subsurface Weight"].default_value = 0.08; pr.inputs["Subsurface Radius"].default_value = (0.002, 0.002, 0.002)
-    tx = t.nodes.new("ShaderNodeTexImage"); tx.image = bpy.data.images.load(path); tx.interpolation = "Cubic"
+    tx = t.nodes.new("ShaderNodeTexImage"); tx.image = bpy.data.images.load(path); tx.interpolation = "Cubic"; tx.extension = "EXTEND"      # not REPEAT: the tabs would come round again as a line along the top
     t.links.new(tx.outputs["Color"], pr.inputs["Base Color"]); t.links.new(tx.outputs["Alpha"], pr.inputs["Alpha"])
     return m
 
@@ -189,7 +189,7 @@ tr = cam.constraints.new("TRACK_TO"); tr.target = ct; tr.track_axis = "TRACK_NEG
 cd.dof.use_dof = True; cd.dof.focus_distance = (cam.location - Vector((0, y - 0.015, 0.09))).length; cd.dof.aperture_fstop = FSTOP
 
 sc.render.engine = "CYCLES"; cy = sc.cycles; cy.device = "CPU"; cy.samples = SPP; cy.use_denoising = True
-cy.max_bounces = 10; cy.sample_clamp_indirect = 10
+cy.max_bounces = 10; cy.sample_clamp_indirect = 10; cy.transparent_max_bounces = 32      # the guides are clear above their tabs, five behind each other
 sc.render.resolution_x = W; sc.render.resolution_y = H
 sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = EXPO
 sc.render.image_settings.file_format = "PNG"; sc.render.filepath = OUT
