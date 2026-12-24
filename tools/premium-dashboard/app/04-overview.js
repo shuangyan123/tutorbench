@@ -191,7 +191,7 @@ function paintField(f, grow) {
     const i = f.places.indexOf(pl), late = n > 1 ? i / (n - 1) * .45 : 0, gr = grow >= 1 ? 1 : Math.max(0, Math.min(1, (grow - late) / .55));
     if (gr <= 0) continue;
     const s = 1 + pl.p.lift * .34;
-    GLASS.draw(L.g, pl.p.d, { x: pl.x + 20, y: pl.y + up - 1, step: step * s, k: k * s, dpr: L.dpr, seed: pl.p.seed, lean: pl.p.lean, grow: 1 - (1 - gr) ** 2, head: 1.18, alpha: pl.pale ? .74 : 1 });
+    GLASS.draw(L.g, pl.p.d, { x: pl.x + 20, y: pl.y + up - 1, step: step * s, k: k * s, dpr: L.dpr, seed: pl.p.seed, lean: pl.p.lean, grow: 1 - (1 - gr) ** 2, head: 1.02, alpha: pl.pale ? .74 : 1 });
   }
   const O = GLASS.fit(c, w, h + up);
   GLASS.shade(O.g, layer, w, h + up, k * .42, k * .16, .34);

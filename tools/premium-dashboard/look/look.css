@@ -21,11 +21,12 @@
   --font: "Geist", system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Consolas, monospace;
   --light: url(light.webp);
+  --pearl: linear-gradient(105deg, rgba(240, 241, 243, .90), rgba(229, 230, 234, .80) 60%, rgba(233, 234, 238, .84));     /* the pale paper the flowers lie on */
   /* the grain of the website's paper, a quarter as strong: small type stands on it here */
   --grain: linear-gradient(rgba(249, 250, 253, .76), rgba(249, 250, 253, .76)), url(paper.webp);
   --lie: inset 1px 1px 0 rgba(255, 255, 255, .92), 0 1px 2px rgba(30, 34, 60, .15), 0 26px 44px -26px rgba(30, 34, 60, .42);
 }
-body { background: var(--light) center / cover no-repeat fixed, var(--ground); font-size: 16px; }
+body { background: linear-gradient(rgba(232, 234, 240, .44), rgba(232, 234, 240, .44)) fixed, var(--light) center / cover no-repeat fixed, var(--ground); font-size: 16px; }
 .mono { font-size: 14px; }
 .small { font-size: 14px; }
 
@@ -153,7 +154,7 @@ html[data-view="overview"] .sec { border-top: 0; align-content: start; }
 .plate-head .hint { text-decoration-color: transparent; }
 .plate-head .hint:hover, .plate-head .hint:focus-visible { text-decoration-color: var(--mark-3); }
 /* Plate I stands in the open light: glass needs something to glow against. */
-#board { position: relative; padding-block: clamp(24px, 2.4vw, 50px) 40px; gap: clamp(16px, 1.6vw, 34px); background: linear-gradient(rgba(249, 250, 253, .0) 72%, rgba(249, 250, 253, .9)), linear-gradient(105deg, rgba(249, 250, 253, .55), rgba(249, 250, 253, .12) 46%), var(--light) 60% 20% / cover no-repeat, #d5def1; }
+#board { position: relative; padding-block: clamp(24px, 2.4vw, 50px) 40px; gap: clamp(16px, 1.6vw, 34px); background: linear-gradient(rgba(249, 250, 253, .0) 72%, rgba(249, 250, 253, .9)), var(--pearl), var(--light) 60% 20% / cover no-repeat, #e8e9ed; }
 #board .plate-head { align-items: end; }
 #board .plate-head h2 { font-size: clamp(36px, 3.7vw, 84px); line-height: 1.05; letter-spacing: -.01em; }
 .key { grid-template-columns: auto auto auto; gap: 0 26px; align-items: end; font-size: 15px; }
@@ -280,7 +281,7 @@ canvas.flight { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
 .room-bar .drawer-actions { justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 6px; }
 .room-body { display: grid; grid-template-columns: clamp(300px, 25vw, 640px) minmax(0, 1fr); }
 .room.no-plant .room-body { grid-template-columns: minmax(0, 1fr); }
-.room-plant { position: sticky; top: 68px; height: calc(100vh - 68px); height: calc(100dvh - 68px); overflow: hidden; background: linear-gradient(100deg, rgba(249, 250, 253, .32), rgba(249, 250, 253, 0) 50%), linear-gradient(90deg, transparent 88%, rgba(249, 250, 253, .55)), var(--light) 30% 40% / cover, #d5def1; }
+.room-plant { position: sticky; top: 68px; height: calc(100vh - 68px); height: calc(100dvh - 68px); overflow: hidden; background: linear-gradient(90deg, transparent 88%, rgba(249, 250, 253, .55)), var(--pearl), var(--light) 30% 40% / cover, #e8e9ed; }
 .room.no-plant .room-plant { display: none; }
 .room-plant canvas { display: block; }
 .room-plant > svg.sp { position: absolute; left: 50%; bottom: 74px; translate: -50% 0; max-height: 70%; }
