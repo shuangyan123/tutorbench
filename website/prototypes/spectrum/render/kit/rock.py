@@ -9,7 +9,10 @@ get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers={"User-
 for name in ["worn_rock_natural_01", "rock_surface", "rock_boulder_dry", "rock_01", "dry_river_pebbles", "dark_rock", "rock_08", "rock_05", "seaside_rock", "marble_cliff_05"]:
     to = os.path.join(OUT, f"detail-{name}.png")
     if os.path.exists(to): continue
-    lum = Image.open(io.BytesIO(get(json.loads(get(f"https://api.polyhaven.com/files/{name}"))["Diffuse"]["2k"]["jpg"]["url"]))).convert("L"); w, h = lum.size
+    photo = get(json.loads(get(f"https://api.polyhaven.com/files/{name}"))["Diffuse"]["2k"]["jpg"]["url"])
+    if name == "dry_river_pebbles":                      # the one rock whose own colours show
+        with open(os.path.join(OUT, name + ".jpg"), "wb") as f: f.write(photo)
+    lum = Image.open(io.BytesIO(photo)).convert("L"); w, h = lum.size
     big = Image.new("L", (w * 3, h * 3))
     for i in range(3):
         for j in range(3): big.paste(lum, (i * w, j * h))

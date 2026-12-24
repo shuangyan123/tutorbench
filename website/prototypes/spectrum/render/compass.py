@@ -254,17 +254,17 @@ mred, _ = principled("magnet_red", (0.42, 0.04, 0.032), 0.46, **{"Coat Weight": 
 mstl, _ = principled("magnet_steel", (0.72, 0.72, 0.74), 0.24, **{"Metallic": 1.0})
 def magnet():
     # a U bent from a square bar: the bend, two straight arms, then the polished pole pieces
-    R0, T, D = 0.018, 0.011, 0.009       # centre radius of the bend, bar width, bar thickness
+    R0, T, D = 0.018, 0.011, 0.009; D0 = D       # centre radius of the bend, bar width, bar thickness
     path = []
-    for i in range(33):                  # the bend, round the back
-        th = math.pi / 2 + math.pi * i / 32
+    for i in range(129):                 # the bend, round the back
+        th = math.pi / 2 + math.pi * i / 128
         path.append((R0 * math.cos(th), R0 * math.sin(th), "r"))
     L = 0.038
     arms = []
     for sgn in (1, -1):
         arms.append([(0.0 + L * i / 10, sgn * R0, "r" if i < 8 else "s") for i in range(11)])
     out = []
-    def sweep(pts, closed=False):
+    def sweep(pts, T=T, D=D):
         v, f = [], []
         for k, (x, y, tag) in enumerate(pts):
             # tangent and normal in the plane
@@ -272,18 +272,17 @@ def magnet():
             tx, ty = x2 - x1, y2 - y1; n_ = math.hypot(tx, ty) or 1; tx, ty = tx / n_, ty / n_
             nx, ny = -ty, tx
             for (a_, b_) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-                v.append((x + nx * a_ * T / 2, y + ny * a_ * T / 2, D / 2 + b_ * D / 2))
+                v.append((x + nx * a_ * T / 2, y + ny * a_ * T / 2, D0 / 2 + b_ * D / 2))
         for k in range(len(pts) - 1):
             for e in range(4):
                 f.append((k * 4 + e, k * 4 + (e + 1) % 4, (k + 1) * 4 + (e + 1) % 4, (k + 1) * 4 + e))
         f.append((0, 3, 2, 1)); n = len(pts) - 1; f.append((n * 4, n * 4 + 1, n * 4 + 2, n * 4 + 3))
         return v, f
     parts = []
-    v, f = sweep([(x, y, t) for (x, y, t) in path]); parts.append(("bend", v, f, mred))
-    for idx, arm in enumerate(arms):
-        red_part = [p for p in arm if p[2] == "r"]; steel_part = [arm[7]] + [p for p in arm if p[2] == "s"]
-        v, f = sweep(red_part); parts.append((f"arm{idx}", v, f, mred))
-        v, f = sweep(steel_part); parts.append((f"pole{idx}", v, f, mstl))
+    red = [[p for p in arm if p[2] == "r"] for arm in arms]           # one painted bar from pole to pole
+    v, f = sweep(red[0][:0:-1] + path + red[1][1:]); parts.append(("bar", v, f, mred))
+    for idx, arm in enumerate(arms):                                  # the bare steel comes out from under the paint
+        v, f = sweep(arm[6:], T - 0.0004, D - 0.0004); parts.append((f"pole{idx}", v, f, mstl))
     objs = []
     for (nm, v, f, m) in parts:
         o = mesh_obj(nm, v, f, m, smooth=False)

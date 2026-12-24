@@ -71,7 +71,7 @@ box("back", (0, DEPTH + 0.01, TOP / 2), (6.0, 0.02, TOP), oak("backboard", (0.12
 for x in BAYS:
     box(f"upright{x}", (x, DEPTH / 2, TOP / 2), (0.035, DEPTH, TOP), case, 0.004)
 for z in SHELF_Z:
-    box(f"shelf{z:.2f}", (0, DEPTH / 2, z - 0.012), (5.6, DEPTH, 0.024), case_h, 0.003)
+    box(f"shelf{z:.2f}", (0, DEPTH / 2 + 0.002, z - 0.012), (5.6, DEPTH - 0.004, 0.024), case_h, 0.003)   # housed 4 mm behind the uprights
 box("cornice", (0, DEPTH / 2 - 0.02, TOP + 0.04), (5.7, DEPTH + 0.06, 0.08), case_h, 0.01)
 
 # the brass rail the ladder hangs from, on small standoffs

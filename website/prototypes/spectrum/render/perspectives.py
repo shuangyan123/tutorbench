@@ -67,7 +67,8 @@ gold_m, _ = principled("gold wire", (0.83, 0.66, 0.38), 0.22, **{"Metallic": 1.0
 tort = bpy.data.materials.new("tortoiseshell"); tort.use_nodes = True; N = tort.node_tree.nodes; Lk = tort.node_tree.links
 tp = N["Principled BSDF"]; tp.inputs["Roughness"].default_value = 0.18; tp.inputs["Coat Weight"].default_value = 0.9
 tp.inputs["Subsurface Weight"].default_value = 0.3; tp.inputs["Subsurface Radius"].default_value = (2.0, 1.0, 0.4)
-noi = N.new("ShaderNodeTexNoise"); noi.inputs["Scale"].default_value = 140.0; noi.inputs["Detail"].default_value = 6.0; noi.inputs["Distortion"].default_value = 3.0
+noi = N.new("ShaderNodeTexNoise"); noi.inputs["Scale"].default_value = 85.0; noi.inputs["Detail"].default_value = 3.0; noi.inputs["Distortion"].default_value = 1.6
+tco = N.new("ShaderNodeTexCoord"); Lk.new(tco.outputs["Object"], noi.inputs["Vector"])   # one size of fleck on every part
 ramp = N.new("ShaderNodeValToRGB"); ramp.color_ramp.elements[0].position = 0.42; ramp.color_ramp.elements[0].color = (0.04, 0.012, 0.004, 1)
 ramp.color_ramp.elements[1].position = 0.62; ramp.color_ramp.elements[1].color = (0.62, 0.3, 0.07, 1)
 Lk.new(noi.outputs["Fac"], ramp.inputs[0]); Lk.new(ramp.outputs[0], tp.inputs["Base Color"]); Lk.new(ramp.outputs[0], tp.inputs["Subsurface Radius"])
@@ -93,17 +94,19 @@ def glasses(name, style, open_=True):
         else:
             rim = revolve(f"{name}-rim", rounded_rect(LA - 0.6, LA + 2.5, -1.2, 3.8, c=0.9), seg=128)
         rim.data.materials.append(frame_m); rim.rotation_euler = (math.radians(90), 0, 0); rim.location = (s * cx * MM, 0, 0); rim.parent = root
-    hw = cx - LA - (0.6 if style == "wire" else 2.6)
+    # every bar ends inside the rim it is joined to: `into` is the x at which height z meets the middle of the rim
+    into = lambda z: cx - math.sqrt((LA + (0.5 if style == "wire" else 1.0)) ** 2 - z * z)
+    hw = into(8)
     tube(f"{name}-bridge", [(-hw, -1, 8), (-hw * 0.5, -1.5, 13), (hw * 0.5, -1.5, 13), (hw, -1, 8)], 0.8 if style == "wire" else 1.9, frame_m, root)
     if style == "wire":
-        tube(f"{name}-brow", [(-hw - 2, -1, 15), (0, -1.6, 16.5), (hw + 2, -1, 15)], 0.6, frame_m, root)
+        tube(f"{name}-brow", [(-into(15), -1, 15), (0, -1.6, 16.5), (into(15), -1, 15)], 0.6, frame_m, root)
     hx = cx + LA + (1.0 if style == "wire" else 3.0); r = 0.7 if style == "wire" else 1.5
     for s in (-1, 1):
-        if open_:   # temples back and down to the table, ear bends at the end
-            pts = [(s * hx, 0.5, 4), (s * (hx + 2), 30, 1), (s * (hx + 4), 100, -12), (s * (hx + 4), 118, -18), (s * (hx + 3), 128, -26)]
-        else:       # folded behind the lenses, one over the other
+        if open_:   # out of the rim's side, back over whatever lies behind, and down on the table with the ear bend
+            pts = [(s * (hx - 2), -1.3, 4), (s * (hx + 0.6), -1.3, 4), (s * (hx + 1), 2.5, 4.4), (s * (hx + 2), 30, 7), (s * (hx + 4), 84, 11), (s * (hx + 4), 106, 11), (s * (hx + 3), 124, -4.4)]
+        else:       # folded behind the lenses, one over the other, each from its own hinge
             zz = 2 if s < 0 else 5
-            pts = [(s * hx, 3, zz), (s * (hx - 8), 9, zz), (s * (hx - 60), 10, zz), (s * (hx - 120), 9, zz), (s * (hx - 128), 6, zz)]
+            pts = [(s * (hx - (0.8 if style == "wire" else 2)), -1, zz), (s * (hx + 0.6), -1, zz), (s * (hx + 1), 5, zz), (s * (hx - 3), 9.5, zz), (s * (hx - 60), 10, zz), (s * (hx - 120), 9, zz), (s * (hx - 128), 6, zz)]
         tube(f"{name}-temple", pts, r, frame_m, root)
     return root
 

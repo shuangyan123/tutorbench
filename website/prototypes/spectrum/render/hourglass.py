@@ -73,13 +73,15 @@ wn = mw.node_tree; wave = wn.nodes.new("ShaderNodeTexWave"); wave.inputs["Scale"
 ramp = wn.nodes.new("ShaderNodeValToRGB"); ramp.color_ramp.elements[0].color = (0.10, 0.045, 0.02, 1); ramp.color_ramp.elements[1].color = (0.26, 0.13, 0.06, 1)
 wn.links.new(wave.outputs[1], ramp.inputs[0]); wn.links.new(ramp.outputs[0], wb.inputs["Base Color"])
 for z in (-1.02, 1.02):
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.64, depth=0.09, location=(0, 0, z), vertices=96)
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.64, depth=0.09, location=(0, 0, z), vertices=256)
     c = bpy.context.object; c.data.materials.append(mw)
-    bev = c.modifiers.new("b", "BEVEL"); bev.width = 0.02; bev.segments = 4
+    bev = c.modifiers.new("b", "BEVEL"); bev.width = 0.02; bev.segments = 8; bev.limit_method = "ANGLE"
+    for p in c.data.polygons: p.use_smooth = True
+    c.modifiers.new("n", "WEIGHTED_NORMAL")
 for i in range(3):
     ang = 2 * math.pi * i / 3 + 0.5
-    prof = [(0.032 + 0.012 * math.sin(math.pi * (k / 20)) ** 2 * (1 + 0.6 * math.cos(6 * math.pi * k / 20)), -0.98 + 1.96 * k / 20) for k in range(21)]
-    p = lathe(prof, f"post{i}", 24); p.location = (0.57 * math.cos(ang), 0.57 * math.sin(ang), 0); p.data.materials.append(mw)
+    prof = [(0.032 + 0.012 * math.sin(math.pi * (k / 20)) ** 2 * (1 + 0.6 * math.cos(6 * math.pi * k / 20)), -0.98 + 1.96 * k / 20) for k in [j / 6 for j in range(121)]]
+    p = lathe(prof, f"post{i}", 96); p.location = (0.57 * math.cos(ang), 0.57 * math.sin(ang), 0); p.data.materials.append(mw)
 
 # desk and the dark room behind it
 md, db = mat("desk", **{"Roughness": 0.45, "Coat Weight": 0.25, "Coat Roughness": 0.2})

@@ -88,14 +88,17 @@ box("sideR", (IW / 2, -0.002, 0.0), (IW / 2 + 0.008, IL, SH), OAK2)
 box("back", (-IW / 2, IL - 0.008, 0.0), (IW / 2, IL, SH), OAK)
 box("front", (-0.076, -0.016, -0.01), (0.076, -0.002, 0.083), OAK, 0.0015)
 brass, _ = mat("brass", (0.78, 0.6, 0.32), 0.28, Metallic=1.0)
-# label holder and pull on the drawer front
-box("holder", (-0.026, -0.0172, 0.05), (0.026, -0.016, 0.068), brass, 0.0006)           # backplate
-for lo, hi in (((-0.026, -0.0186, 0.05), (0.026, -0.0172, 0.0515)), ((-0.026, -0.0186, 0.0665), (0.026, -0.0172, 0.068)),
-               ((-0.026, -0.0186, 0.05), (-0.0245, -0.0172, 0.068)), ((0.0245, -0.0186, 0.05), (0.026, -0.0172, 0.068))):
-    box("lip", lo, hi, brass, 0.0003)                                                     # the frame that holds the label
 lab, _ = mat("label", (0.9, 0.89, 0.85), 0.8)
-bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -0.0175, 0.059), rotation=(math.radians(90), 0, 0))
-lc = bpy.context.object; lc.scale = (0.046, 0.014, 1)
+def holder(x, y, z):
+    """a label holder on a front, y being the wood and z its foot: a plate, the frame around it, and the paper that lies in the frame"""
+    at = lambda *p: (x + p[0], y - p[1], z + p[2])
+    box("holder", at(-0.026, 0.0012, 0), at(0.026, 0, 0.018), brass, 0.0006)
+    for a, b in (((-0.026, 0), (0.026, 0.0015)), ((-0.026, 0.0165), (0.026, 0.018)), ((-0.026, 0), (-0.0245, 0.018)), ((0.0245, 0), (0.026, 0.018))):
+        box("lip", at(a[0], 0.0026, a[1]), at(b[0], 0.0012, b[1]), brass, 0.0003)
+    bpy.ops.mesh.primitive_plane_add(size=1, location=at(0, 0.0015, 0.009), rotation=(math.radians(90), 0, 0))
+    paper = bpy.context.object; paper.scale = (0.05, 0.016, 1); return paper
+# label and pull on the drawer front
+lc = holder(0, -0.016, 0.05); lc.scale = (0.046, 0.014, 1)
 pull(0, -0.016, 0.036, brass)
 # the rod, through every card: both of its ends stay in the wood, one behind the front, one in the follower
 bpy.ops.mesh.primitive_cylinder_add(radius=0.0021, depth=0.082, location=(0, 0.037, 0.006), rotation=(math.radians(90), 0, 0))
@@ -139,8 +142,7 @@ for col in range(-WIDE, WIDE + 1):
         if col == 0 and row == 0: continue
         x0 = col * 0.155; z0 = -0.01 + row * 0.097
         box(f"f{col}{row}", (x0 - 0.075, CAB_Y, z0), (x0 + 0.075, CAB_Y + 0.014, z0 + 0.093), OAK, 0.0015)
-        box(f"h{col}{row}", (x0 - 0.026, CAB_Y - 0.0025, z0 + 0.06), (x0 + 0.026, CAB_Y, z0 + 0.078), brass, 0.0006)
-        box(f"l{col}{row}", (x0 - 0.023, CAB_Y - 0.0013, z0 + 0.062), (x0 + 0.023, CAB_Y - 0.0007, z0 + 0.076), lab, 0)
+        holder(x0, CAB_Y, z0 + 0.06).data.materials.append(lab)
         pull(x0, CAB_Y, z0 + 0.046, brass)
 # the rail under the open drawer, set back in the gap between two rows of fronts
 box("rail", (-0.1 - WIDE * 0.155, CAB_Y + 0.003, -0.0135), (0.1 + WIDE * 0.155, CAB_Y + 0.014, -0.0105), OAK, 0.0005)
