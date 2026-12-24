@@ -237,7 +237,7 @@ function renderRuns(vs) {
     const open = () => openRun(r.runId, false, hit ? { attempt: hit.attempt, n: hit.role === "student" ? hit.n : null, turn: hit.role === "tutor" ? hit.turn : null } : null);
     const why = rf.spot && isSpot(v) ? spotText(v) : whyText(v);
     const noteN = notesOf(r.runId).length;
-    body.append(el("tr", { tabindex: "0", class: hit ? "has-hit" : null, onclick: open, onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } },
+    body.append(el("tr", { tabindex: "0", class: hit ? "has-hit" : null, "data-run": r.runId, onclick: open, onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } },
       el("td", { class: "verdict" }, mark(v), why ? el("div", { class: "why", text: why }) : null,
         noteN ? el("div", { class: "note-count", text: "✎ " + t("notesN", { n: noteN }) }) : null,
         isPicked(r.batchId, r.runId) ? el("div", { class: "note-count case-mark", text: "✓ " + t("caseMark") }) : null),

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TutorBench Observatory</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; font-src 'self' file:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <style>
 /* Observatory. One framed sheet on a misty ground, laid out like the plates of a statistical atlas.
    Plate I draws every conversation as a specimen (head = outcome, stem = tutor turns, leaves = help level,
@@ -2396,6 +2396,7 @@ html[data-rail="compact"] .rail-ch .no { font-size: 11px; }
 html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; width: auto; border-radius: 7px; }
 @media (max-height: 820px) { .rail-ch { padding-top: 2px; padding-bottom: 2px; } }
 </style>
+<link rel="stylesheet" href="look/look.css">
 </head>
 <body>
 <script src="app/00-boot.js"></script>
@@ -2478,7 +2479,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <button type="button" class="totop" id="totop"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15.5v-11M5.5 9L10 4.5 14.5 9"/></svg><span data-i18n="toTop">回到顶部</span></button>
 <div id="nav-scrim" class="nav-scrim" hidden></div>
 <div id="scrim" class="scrim" hidden></div>
-<aside id="drawer" class="drawer" hidden aria-modal="true" role="dialog" aria-labelledby="drawer-title"></aside>
+<aside id="drawer" class="drawer room" hidden role="dialog" aria-labelledby="drawer-title"></aside>
 <div id="find" class="find" hidden>
   <div class="find-box" role="dialog" aria-modal="true" aria-labelledby="find-open">
     <input type="search" id="find-input" class="find-input" autocomplete="off" spellcheck="false">
@@ -2509,6 +2510,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <script src="study.js"></script>
 <script src="protocols.js"></script>
 <script src="tutoreval.js"></script>
+<script src="look/glass.js"></script>
 <script src="app/01-words.js"></script>
 <script src="app/02-core.js"></script>
 <script src="app/03-quota-view.js"></script>

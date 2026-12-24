@@ -1142,6 +1142,9 @@ Object.assign(T.en, {
 Object.assign(T.zh, {
   viewCatalogue: "评测目录", railGroup_research: "研究档案",
   // the desk (OBS-002 B-3)
+  deskLead: "{n} 件事等你", deskLeadOne: "{n} 件事等你", deskLeadNone: "没有事在等你", deskGroup_crit: "停下了", deskGroup_warn: "要看一眼", deskGroup_info: "还没开始",
+  deskLight_morning: "清早的光", deskLight_day: "白天的光", deskLight_evening: "傍晚的光", deskLight_night: "夜里的灯", deskPile: "桌上 {n} 份卷宗，一件事一份", deskPileOne: "桌上 1 份卷宗，是等你的那件事",
+  roomBack: "回到{v}", roomPrev: "上一段", roomNext: "下一段", roomAt: "{i} / {n}", roomTeacher: "导师", roomStudent: "学生", roomAppendix: "附录", roomOk: "其余 {n} 项通过", roomAllOk: "{n} 项都通过", roomJump: "第 {n} 轮", roomMajorityNo: "多数判为否：{checks}",
   viewDesk: "案头", deskNeeds: "需要你", deskRunning: "正在执行", deskRecent: "最近",
   deskAsOf: "读取于 {t}", deskAsOfTip: "案头只看文件里写的状态，以读取文件的那一刻为准；之后的变化，要重新打开文件夹才会出现。",
   deskColEval: "评测", deskColWhat: "事项", deskColCh: "打开到", deskColBasis: "依据", deskColProgress: "进度", deskColDone: "已完成", deskColLast: "最后记录",
@@ -1416,6 +1419,9 @@ Object.assign(T.zh, {
 Object.assign(T.en, {
   viewCatalogue: "Evaluations", railGroup_research: "Research",
   // the desk (OBS-002 B-3)
+  deskLead: "{n} things wait for you", deskLeadOne: "{n} thing waits for you", deskLeadNone: "Nothing waits for you", deskGroup_crit: "Stopped", deskGroup_warn: "To look at", deskGroup_info: "Not started",
+  deskLight_morning: "Early light", deskLight_day: "Daylight", deskLight_evening: "Evening light", deskLight_night: "Lamplight", deskPile: "{n} dossiers on the desk, one for each thing that waits", deskPileOne: "One dossier on the desk: the thing that waits",
+  roomBack: "Back to {v}", roomPrev: "Previous", roomNext: "Next", roomAt: "{i} / {n}", roomTeacher: "Tutor", roomStudent: "Student", roomAppendix: "Appendix", roomOk: "{n} other checks pass", roomAllOk: "All {n} checks pass", roomJump: "Turn {n}", roomMajorityNo: "Majority says no: {checks}",
   viewDesk: "Desk", deskNeeds: "Needs you", deskRunning: "Running", deskRecent: "Recent",
   deskAsOf: "Read at {t}", deskAsOfTip: "The desk shows only what the files say, as of the moment they were read; later changes appear when the folder is opened again.",
   deskColEval: "Evaluation", deskColWhat: "What", deskColCh: "Opens at", deskColBasis: "Basis", deskColProgress: "Progress", deskColDone: "Done", deskColLast: "Last record",
