@@ -144,7 +144,8 @@
 .cm-open > .wrap { pointer-events: none; } .cm-open > .wrap > * { pointer-events: auto; }
 .gl-hint { margin: 20px 0 0; font: italic 400 18px/1.4 var(--f-text); color: #1f232d; }
 :root[data-lang="zh"] .gl-hint { font-style: normal; font-size: 16px; }
-.cm-open[data-worn] :is(.cm-title, .cm-dek, .cx-actions, .cm-status, .gl-hint) { display: none; }
+.cm-open[data-worn] :is(.cm-dek, .cx-actions, .cm-status, .gl-hint) { display: none; }
+.cm-open[data-worn] .cm-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }   /* still the page's name to a screen reader */
 .gl-read { width: min(560px, 44%); }
 .gl-read h2 { margin: 0 0 22px; font: var(--serif-w, 500) var(--d4)/1.06 var(--f-display); letter-spacing: -.01em; text-wrap: balance; }
 :root[data-lang="zh"] .gl-read h2 { font-size: var(--d3); line-height: 1.3; letter-spacing: 0; }

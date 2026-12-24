@@ -3,7 +3,7 @@
 # Warm late-afternoon sun through venetian blinds. The scarf is a cloth simulation dropped over its
 # peg, with a stockinette height map (knit_texture.py) for the stitches.
 # usage: python hooks.py KNIT_HEIGHT.png OUT.png [W H SPP]
-import math, sys, os, random
+import json, math, sys, os, random
 import bpy, bmesh, addon_utils
 from mathutils import Vector
 
@@ -95,12 +95,18 @@ sf = bpy.data.objects.new("scarf", me); sc.collection.objects.link(sf)
 pg = sf.vertex_groups.new(name="pin")
 pin_idx = [i * (NW + 1) + j for i in range(NL + 1) for j in range(NW + 1) if abs(i / NL - PIN) * LEN < 0.022]
 pg.add(pin_idx, 1.0, "REPLACE")
-cl = sf.modifiers.new("cloth", "CLOTH"); cs = cl.settings
-cs.quality = 10; cs.mass = 0.35; cs.air_damping = 2.5
-cs.tension_stiffness = 10; cs.compression_stiffness = 10; cs.shear_stiffness = 4; cs.bending_stiffness = 0.35
-cs.vertex_group_mass = "pin"
-cl.collision_settings.distance_min = 0.004; cl.collision_settings.use_self_collision = True; cl.collision_settings.self_distance_min = 0.004
-cl.point_cache.frame_start = 1; cl.point_cache.frame_end = 140
+# The cloth falls a little differently on every kind of computer, so the scarf of the published picture is kept:
+# its settled shape is read from hooks_settled.json. SETTLE=1 lets it fall again and writes the file anew.
+SETTLED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hooks_settled.json"); FALL = os.environ.get("SETTLE") == "1" or not os.path.exists(SETTLED)
+if FALL:
+    cl = sf.modifiers.new("cloth", "CLOTH"); cs = cl.settings
+    cs.quality = 10; cs.mass = 0.35; cs.air_damping = 2.5
+    cs.tension_stiffness = 10; cs.compression_stiffness = 10; cs.shear_stiffness = 4; cs.bending_stiffness = 0.35
+    cs.vertex_group_mass = "pin"
+    cl.collision_settings.distance_min = 0.004; cl.collision_settings.use_self_collision = True; cl.collision_settings.self_distance_min = 0.004
+    cl.point_cache.frame_start = 1; cl.point_cache.frame_end = 140
+else:
+    me.vertices.foreach_set("co", [c for p in json.load(open(SETTLED)) for c in p]); me.update()
 ctex = bpy.data.textures.new("lumps", "CLOUDS"); ctex.noise_scale = 0.09
 dp = sf.modifiers.new("lumps", "DISPLACE"); dp.texture = ctex; dp.strength = 0.012; dp.mid_level = 0.5; dp.texture_coords = "GLOBAL"
 so = sf.modifiers.new("t", "SOLIDIFY"); so.thickness = 0.007; so.offset = 0
@@ -121,14 +127,16 @@ kl.new(kmp.outputs[0], heather.inputs[0]); kl.new(heather.outputs[0], hr.inputs[
 kl.new(hr.outputs[0], mul.inputs[6]); kl.new(gap.outputs[0], mul.inputs[7]); kl.new(mul.outputs[2], kb.inputs["Base Color"])
 sf.data.materials.append(km)
 
-sc.frame_start, sc.frame_end = 1, 140
-for f in range(1, 141): sc.frame_set(f)
+if FALL:
+    sc.frame_start, sc.frame_end = 1, 140
+    for f in range(1, 141): sc.frame_set(f)
 
 # fringe: tassels of loose yarn continuing from both ends of the settled scarf
 dg = bpy.context.evaluated_depsgraph_get(); ev = sf.evaluated_get(dg)
 # read the cloth result (before solidify) from a copy with only the cloth modifier
 so.show_viewport = False; ss.show_viewport = False; dp.show_viewport = False; dg.update(); ev = sf.evaluated_get(dg)
 vs = [ev.matrix_world @ v.co for v in ev.data.vertices]
+if FALL: json.dump([[round(c, 6) for c in v] for v in vs], open(SETTLED, "w"), separators=(",", ":"))
 so.show_viewport = True; ss.show_viewport = True; dp.show_viewport = True
 yarn = bpy.data.materials.new("yarn"); yarn.use_nodes = True
 yb = yarn.node_tree.nodes["Principled BSDF"]; yb.inputs["Base Color"].default_value = (0.42, 0.23, 0.02, 1); yb.inputs["Roughness"].default_value = 1.0

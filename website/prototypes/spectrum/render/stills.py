@@ -85,6 +85,7 @@ def on_the_card():
     """a copy of the scripts that renders on the graphics card"""
     to = tempfile.mkdtemp(prefix="stills-")
     for f in os.listdir(HERE):
+        if f.endswith(".json"): shutil.copy(os.path.join(HERE, f), to)
         if not f.endswith(".py"): continue
         text = open(os.path.join(HERE, f), encoding="utf8").read()
         if f != "stills.py": text = text.replace('device = "CPU"', 'device = __import__("gpu_on").on()')
