@@ -148,8 +148,8 @@ The homepage is an issue: a cover, one question, its contents. Issue 2 asks "A h
   mirrors (`render/chamber.py`, `chamber_patterns.py`, packed by `chamber_pack.py` into `assets/scope/` and
   `scope-m/`) are folded into one 30° wedge in a WebGL2 shader. `cover-two.js` moves it: a hint clears three
   of twelve pieces, the answer clears all of them, and the equation below clears the rest hint by hint. It
-  times one small frame first: without a graphics card two still pictures of pattern 777 take its place
-  (`still.webp`, `whole.webp`), a slow card gets a smaller picture. `?k=NUMBER` shows one pattern again.
+  asks who draws and times one small frame first: without a graphics card two still pictures of pattern 777
+  take its place (`still.webp`, `whole.webp`), a slow card gets a smaller picture. `?k=NUMBER` shows one pattern again.
 - **Contents and body.** `issue-two.css`, `issue-two.js`. The answers to the contents' questions are printed
   upside down and turn round on a button. §1 is a model arch in four states (`render/arch.py`, plan by
   `arch_plan.py`; `arch.py OUT.png T W H SPP`, T from 0 to 3; `CHECK=1` proves that no block passes through
@@ -228,7 +228,9 @@ The homepage is an issue: a cover, one question, its contents. Issue 2 asks "A h
   `searchRecord` in `src/cli/spectrum-site.ts`. The 404 page uses the same index to guess which pages
   a mistyped address may have meant.
 - `scripts/website-spectrum-hit-test.mjs` checks all of this in a real browser: no text in the colour
-  of its ground, no title broken inside a word, and a page without scripts that still works.
+  of its ground, no title broken inside a word, and a page without scripts that still works. Its four
+  parts run side by side, each in a browser of its own; a new check goes into the part it belongs to and
+  sets its own window size.
 
 ## The Journal (`blog/`)
 

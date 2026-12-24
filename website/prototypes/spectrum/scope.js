@@ -74,7 +74,9 @@ void main() {
   window.kaleidoscope = function (canvas, opts) {
     var gl = null;
     try { gl = canvas.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" }); } catch { /* no WebGL here */ }
-    if (!gl) { opts.failed(); return; }
+    // a processor drawing in place of a graphics card would only hold the page up (?k=NUMBER asks for the glass anyway)
+    var info = gl && gl.getExtension("WEBGL_debug_renderer_info"), by = gl ? String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : "";
+    if (!gl || /SwiftShader|llvmpipe|softpipe|Basic Render/i.test(by) && !/[?&]k=\d/.test(window.location.search)) { opts.failed(); return; }
     var prog, U, size = 1024, textures = [], images = [];
     function shader(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
     function build() {

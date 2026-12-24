@@ -35,6 +35,8 @@
 // Scenarios cover 320/390/1024/1100/1440 px, English and /zh-cn/, and 200% text (every element's
 // computed font size doubled).
 //
+// The checks are four independent parts, each in a browser of its own, and run side by side.
+//
 // Usage: node scripts/website-spectrum-hit-test.mjs [--dir website/dist]
 // Browser: $CHROME_PATH, or google-chrome / chromium on PATH.
 
@@ -369,32 +371,12 @@ async function bringToMiddle(selector) {
 }
 
 export async function runSpectrumHitTest(directory, executable = findBrowser()) {
-  let browser, server;
+  let server, origin;
   const failures = [];
   const errors = [];
   let checks = 0;
-  try {
-    server = await serve(directory);
-    browser = await launchBrowser(executable);
-    const origin = `http://127.0.0.1:${server.address().port}`;
-    const page = await openPage(browser);
-    // Pin the browser language: a Chinese browser is sent from / to /zh-cn/ by design.
-    const { userAgent } = await browser.send("Browser.getVersion");
-    await page.send("Emulation.setUserAgentOverride", { userAgent, acceptLanguage: "en-US" });
-    const visit = async (url, zoom) => {
-      await page.goto(url);
-      if (zoom !== 1) await page.call(scaleText, zoom);
-      await page.settled();
-    };
-    // clicks the first of these on the page
-    const press = async (selector) => {
-      await page.call(bringToMiddle, selector);
-      const point = await page.call(locate, selector, 0);
-      if (!point) return false;
-      await page.click(point.x, point.y);
-      await page.settled();
-      return true;
-    };
+  // Part: the bar and what it opens, the case library, search, reloads.
+  const barAndLibrary = async ({ page, visit }) => {
     for (const width of [320, 390, 1024, 1100, 1440]) {
       await page.viewport(width, 800);
       for (const path of ["/", "/methodology/", "/data/cases/", "/blog/", "/zh-cn/", "/zh-cn/blog/"]) {
@@ -445,36 +427,6 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       const landed = await page.navigation(() => page.click(toggle.x, toggle.y));
       checks += 1;
       if (landed !== origin + to) failures.push(`language toggle on ${from} opened ${landed}`);
-    }
-    // Nothing reaches past the screen's edge, on every kind of page.
-    const kinds = ["/", "/about/", "/blog/", "/blog/arrogance-is-not-what-you-need/", "/methodology/", "/data/", "/data/cases/",
-      "/data/cases/fraction-misconception-001/", "/data/heatmap/", "/data/trials/", "/leaderboard/", "/models/", "/run/", "/docs/",
-      "/micro-review/", "/charter/", "/archive/", "/archive/all/", "/work-with-us/", "/contact/", "/404.html",
-      "/archive/research-001/", "/archive/research-003/", "/archive/questions/", "/archive/principles/", "/issues/", "/issues/1/",
-      "/zh-cn/", "/zh-cn/issues/", "/zh-cn/issues/1/", "/zh-cn/blog/minimal-cognitive-steps/", "/zh-cn/methodology/", "/zh-cn/data/cases/", "/zh-cn/charter/", "/zh-cn/archive/",
-      "/zh-cn/archive/research-001/"];
-    for (const width of [320, 390, 768, 1024]) {
-      await page.viewport(width, 800);
-      for (const path of kinds) {
-        await visit(origin + path, 1);
-        const { count, problems } = await page.call(overflowProbe);
-        checks += count > 0 ? 1 : 0;
-        problems.forEach((problem) => failures.push(`overflow ${width}px ${path}: ${problem}`));
-      }
-    }
-    // The homepage contents: a real click on each entry lands its section at the scroll padding.
-    for (const [width, height] of [[1440, 900], [390, 844]]) {
-      await page.viewport(width, height);
-      for (const home of ["/", "/zh-cn/", "/issues/1/"]) {
-        await visit(origin + home, 1);
-        for (const id of await page.call(contentsLinks)) {
-          const point = await page.call(landAnchor, id);
-          await page.click(point.x, point.y);
-          const { top, pad, hash } = await page.call(anchorPlace, id);
-          checks += 1;
-          if (hash !== `#${id}` || top === null || Math.abs(top - pad) > 4) failures.push(`contents ${width}px ${home}#${id}: section top at ${top}px, expected ${pad}px (hash ${hash})`);
-        }
-      }
     }
     // The case library: the page's own language first, every case one click away.
     await page.viewport(1440, 900);
@@ -534,14 +486,49 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       if (after === null || Math.abs(after - before) > 40) failures.push(`reload ${path}: ${heading} was at ${before}px, after the reload at ${after}px`);
     }
     // Version numbers, file names and units keep their case, even inside capitals labels.
+    await page.viewport(1440, 900);
     for (const path of ["/run/", "/docs/", "/data/heatmap/", "/data/trials/", "/micro-review/", "/leaderboard/", "/archive/research-001/"]) {
       await visit(origin + path, 1);
       const problems = await page.call(capsProbe);
       checks += 1;
       problems.forEach((problem) => failures.push(`capitals ${path}: ${problem}`));
     }
+  };
+  // Part: the edges of the screen, the contents of the homepage, faint type.
+  const edgesAndContents = async ({ page, visit }) => {
+    // Nothing reaches past the screen's edge, on every kind of page.
+    const kinds = ["/", "/about/", "/blog/", "/blog/arrogance-is-not-what-you-need/", "/methodology/", "/data/", "/data/cases/",
+      "/data/cases/fraction-misconception-001/", "/data/heatmap/", "/data/trials/", "/leaderboard/", "/models/", "/run/", "/docs/",
+      "/micro-review/", "/charter/", "/archive/", "/archive/all/", "/work-with-us/", "/contact/", "/404.html",
+      "/archive/research-001/", "/archive/research-003/", "/archive/questions/", "/archive/principles/", "/issues/", "/issues/1/",
+      "/zh-cn/", "/zh-cn/issues/", "/zh-cn/issues/1/", "/zh-cn/blog/minimal-cognitive-steps/", "/zh-cn/methodology/", "/zh-cn/data/cases/", "/zh-cn/charter/", "/zh-cn/archive/",
+      "/zh-cn/archive/research-001/"];
+    for (const width of [320, 390, 768, 1024]) {
+      await page.viewport(width, 800);
+      for (const path of kinds) {
+        await visit(origin + path, 1);
+        const { count, problems } = await page.call(overflowProbe);
+        checks += count > 0 ? 1 : 0;
+        problems.forEach((problem) => failures.push(`overflow ${width}px ${path}: ${problem}`));
+      }
+    }
+    // The homepage contents: a real click on each entry lands its section at the scroll padding.
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      await page.viewport(width, height);
+      for (const home of ["/", "/zh-cn/", "/issues/1/"]) {
+        await visit(origin + home, 1);
+        for (const id of await page.call(contentsLinks)) {
+          const point = await page.call(landAnchor, id);
+          await page.click(point.x, point.y);
+          const { top, pad, hash } = await page.call(anchorPlace, id);
+          checks += 1;
+          if (hash !== `#${id}` || top === null || Math.abs(top - pad) > 4) failures.push(`contents ${width}px ${home}#${id}: section top at ${top}px, expected ${pad}px (hash ${hash})`);
+        }
+      }
+    }
     // Faint type still reads: the home legend's names (small text, 4.5:1) and the Archive's unchosen shelves (large, 3:1).
     // A dark pill's label stays light, also when the pill is a <button>, not a link (Micro-Review's only button once went black on black).
+    await page.viewport(1440, 900);
     for (const [path, selector, minimum] of [["/micro-review/", ".cta-ink > span", 4.5], ["/zh-cn/micro-review/", ".cta-ink > span", 4.5], ["/404.html", ".cta > span", 4.5], ["/issues/1/", ".proof-scale li b", 4.5], ["/zh-cn/issues/1/", ".proof-scale li b", 4.5], ["/", ".who-col li a", 4.5], ["/zh-cn/", ".who-col li a", 4.5], ["/", ".key-slip li", 4.5], ["/zh-cn/", ".stop span", 4.5], ["/archive/", ".ax-idx button", 3], ["/zh-cn/archive/", ".ax-idx button", 3]]) {
       await visit(origin + path, 1);
       await page.evaluate("document.documentElement.classList.add('sec-all')");
@@ -550,7 +537,11 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       if (count === 0) failures.push(`contrast ${path}: nothing matches ${selector}`);
       problems.forEach((problem) => failures.push(`contrast ${path} ${selector}: ${problem}`));
     }
+  };
+  // Part: ink on its ground, Chinese titles, pages without scripts, an open menu, filters.
+  const groundAndNoScripts = async ({ page, visit }) => {
     // No text in the colour of its own ground, on every kind of page.
+    await page.viewport(1440, 900);
     for (const path of ["/", "/issues/", "/issues/1/", "/about/", "/archive/", "/archive/all/", "/archive/research-001/", "/blog/", "/blog/why-teaching-does-not-scale/", "/charter/", "/community/", "/contact/", "/data/", "/data/cases/", "/data/cases/fraction-misconception-001/", "/data/heatmap/", "/data/trials/", "/docs/", "/leaderboard/", "/methodology/", "/micro-review/", "/models/", "/observatory/", "/run/", "/work-with-us/", "/404.html"]) {
       for (const language of path === "/404.html" ? [""] : ["", "/zh-cn"]) {
         await visit(origin + language + path, 1);
@@ -618,6 +609,9 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       if (!kept) failures.push(`address ${url}: the ${label} did not open as asked`);
       if (!address) failures.push(`address ${url}: the filters fell out of the address`);
     }
+  };
+  // Part: what a reader presses and what answers, and the printed page.
+  const controls = async ({ page, visit, press }) => {
     // What a reader says, the page does: a word of the case library's sentence filters the list, a judgment in the
     // Micro-Review opens its own reason, and a missing page guesses the address that was meant.
     await page.viewport(1440, 900);
@@ -660,8 +654,10 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
         const states = [await state()];
         for (const stop of [4, 1]) {
           if (!await press(`.dial .stop:nth-of-type(${stop})`)) failures.push(`dial ${width}px ${home}: no stop ${stop}`);
-          await page.evaluate("new Promise((done) => setTimeout(done, 5200))");   // the blocks take their way
-          states.push(await state());
+          const there = [stop - 1, stop - 1, stop - 1, stop - 1].join(" ");
+          let now = await state();
+          for (let i = 0; i < 40 && now !== there; i += 1) { await page.evaluate("new Promise((done) => setTimeout(done, 200))"); now = await state(); }   // the blocks take their way
+          states.push(now);
         }
         checks += 1;
         if (states.join(", ") !== "1 1 1 1, 3 3 3 3, 0 0 0 0") failures.push(`dial ${width}px ${home}: ${states.join(", ")}`);
@@ -746,10 +742,45 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
     checks += 1;
     if ((await page.call(shownProbe, ["#contact-email"])).length !== 1) failures.push("print /contact/: the address is missing from the paper");
     await page.send("Emulation.setEmulatedMedia", { media: "" });
-    if (browser.failure) throw browser.failure;
+  };
+  // Each part has a browser of its own, so they run side by side: one after another they no longer fit in CI's five minutes.
+  const run = async (part) => {
+    let browser;
+    try {
+      browser = await launchBrowser(executable);
+      const page = await openPage(browser);
+      // Pin the browser language: a Chinese browser is sent from / to /zh-cn/ by design.
+      const { userAgent } = await browser.send("Browser.getVersion");
+      await page.send("Emulation.setUserAgentOverride", { userAgent, acceptLanguage: "en-US" });
+      const visit = async (url, zoom) => {
+        await page.goto(url);
+        if (zoom !== 1) await page.call(scaleText, zoom);
+        await page.settled();
+      };
+      // clicks the first of these on the page
+      const press = async (selector) => {
+        await page.call(bringToMiddle, selector);
+        const point = await page.call(locate, selector, 0);
+        if (!point) return false;
+        await page.click(point.x, point.y);
+        await page.settled();
+        return true;
+      };
+      const started = Date.now();
+      await part({ page, visit, press });
+      if (browser.failure) throw browser.failure;
+      console.log(`  ${part.name}: ${Math.round((Date.now() - started) / 1000)} s`);
+    } catch (error) { errors.push(error); }
+    finally {
+      try { await browser?.close(); } catch (error) { errors.push(error); }
+    }
+  };
+  try {
+    server = await serve(directory);
+    origin = `http://127.0.0.1:${server.address().port}`;
+    await Promise.all([barAndLibrary, edgesAndContents, groundAndNoScripts, controls].map(run));
   } catch (error) { errors.push(error); }
   finally {
-    try { await browser?.close(); } catch (error) { errors.push(error); }
     if (server) {
       server.closeAllConnections();
       try {
