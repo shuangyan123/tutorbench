@@ -200,15 +200,19 @@ const drawerQuery = () => ((st.view === "runs" || (st.view === "dossier" && st.d
 const textBox = text => el("div", { class: "text" }, marked(text, drawerQuery()));
 // The conversation as its plant, laid along the line: how many turns it took, how much help each gave, and how it ended.
 // On a narrower sheet the plants come smaller, so the columns after them stay in sight.
-const bedSize = () => { const s = innerWidth > 1700 ? 1 : innerWidth > 1400 || innerWidth <= 860 ? .74 : .56; return { w: 372 * s, h: Math.round(58 * s), k: 21 * s, step: 20 * s }; };
+const bedSize = () => { const s = innerWidth > 1700 ? 1 : innerWidth > 1400 || innerWidth <= 860 ? .74 : innerWidth > 1279 ? .56 : .42; return { w: 372 * s, h: Math.round(58 * s), k: 21 * s, step: 20 * s }; };
 function layPlant(v, beds) {
   const r = v.record, rr = M.isCalibrationKind(r.batchKind) ? M.reportRun(st.dataset, r.runId) : null;
   const d = M.isCalibrationKind(r.batchKind) ? studentData(r, rr ? rr.run : null) : specimenData(v);
   if (!d.n) return el("span", { class: "faint", text: "—" });
-  const c = el("canvas", { class: "bed", "aria-hidden": "true" }), size = bedSize(), step = Math.min(size.step, (size.w - size.k * 2.3) / d.n);
-  beds.push(() => GLASS.lay(c, d, { ...size, step, seed: GLASS.seedOf(r.runId) }));
+  const c = el("canvas", { class: "bed", "aria-hidden": "true" });
+  beds.push(size => GLASS.lay(c, d, { ...size, step: Math.min(size.step, (size.w - size.k * 2.3) / d.n), seed: GLASS.seedOf(r.runId) }));
   return c;
 }
+// Drawn when the flowers are there, and again when a window of another width asks for another size.
+let bedsDrawn = [], bedsWidth = 0;
+const drawBeds = () => { const size = bedSize(); bedsWidth = size.w; bedsDrawn.forEach(b => b(size)); };
+window.addEventListener("resize", () => { if (bedsWidth && bedSize().w !== bedsWidth) drawBeds(); });
 function renderRunsOnly() { clear($("runs")); renderRuns(views()); }
 function renderRuns(vs) {
   const box = $("runs"), rf = st.runFilter;
@@ -236,12 +240,20 @@ function renderRuns(vs) {
     el("label", null, el("input", { type: "checkbox", id: "only-disagree", checked: rf.disagree, onchange: e => { rf.disagree = e.target.checked; renderRunsOnly(); } }), t("onlyDisagree")),
     el("label", null, el("input", { type: "checkbox", id: "only-spot", checked: rf.spot, onchange: e => { rf.spot = e.target.checked; renderRunsOnly(); } }), t("onlySpot")),
     rf.transport || scoped.some(hasTransport) ? el("label", null, el("input", { type: "checkbox", id: "only-transport", checked: rf.transport, onchange: e => { rf.transport = e.target.checked; renderRunsOnly(); } }), t("onlyTransport")) : null));
-  list = list.slice().sort((a, b) => String(b.record.createdAt).localeCompare(String(a.record.createdAt)));
+  // Newest first. Where kinds are mixed the scored tutors come before the calibrations and the replaced runs, each kind under its name.
+  const partOf = v => 1 + M.NOT_EVALUATION.indexOf(v.state), parts = new Map();
+  for (const v of list) parts.set(partOf(v), (parts.get(partOf(v)) || 0) + 1);
+  list = list.slice().sort((a, b) => partOf(a) - partOf(b) || String(b.record.createdAt).localeCompare(String(a.record.createdAt)));
   if (!list.length) { box.append(el("p", { class: "empty-note", text: query.empty ? t("noData") : t("searchNone") })); return; }
   const head = [t("ruleVerdict"), t("colCourse"), t("colTutor"), t("colCard"), t("colLang"), t("colEnd"), t("colTime")], beds = [];
-  const body = el("tbody");
+  let body = null, part = -1;
+  const bodies = [];
   for (const v of list.slice(0, st.limit)) {
     const r = v.record;
+    if (partOf(v) !== part) {
+      part = partOf(v); bodies.push(body = el("tbody"));
+      if (parts.size > 1) bodies.splice(-1, 0, el("tbody", { class: "part-head" }, el("tr", null, el("th", { colspan: String(head.length), scope: "rowgroup" }, t(part ? M.NOT_EVALUATION[part - 1] : "cls_evaluation"), el("span", { class: "n", text: fmtInt(parts.get(part)) })))));
+    }
     // A search hit opens the drawer at the message it was found in.
     const hit = (hits.get(r.runId) || [])[0] || null;
     const open = () => openRun(r.runId, false, hit ? { attempt: hit.attempt, n: hit.role === "student" ? hit.n : null, turn: hit.role === "tutor" ? hit.turn : null } : null);
@@ -261,7 +273,8 @@ function renderRuns(vs) {
     if (hit) body.append(el("tr", { class: "hit-row", onclick: open, "aria-hidden": "true" }, el("td", { colspan: String(head.length) },
       el("div", { class: "hit" }, el("span", { class: "hit-where", text: hitWhere(hit, (hits.get(r.runId) || []).length) }), el("span", { class: "hit-text" }, marked(snippet(hit.text, query), query))))));
   }
-  box.append(el("div", { class: "scroll-x" }, el("table", { class: "runs" }, el("thead", null, el("tr", null, head.map((h, i) => (i === 1 ? hint(el("th", { class: "course", text: h }), t("colCourseTip")) : el("th", { text: h }))))), body)));
-  GLASS.whenReady(() => beds.forEach(b => b()));
+  box.append(el("div", { class: "scroll-x" }, el("table", { class: "runs" }, el("thead", null, el("tr", null, head.map((h, i) => (i === 1 ? hint(el("th", { class: "course", text: h }), t("colCourseTip")) : el("th", { text: h }))))), bodies)));
+  bedsDrawn = beds;
+  GLASS.whenReady(drawBeds);
   if (list.length > st.limit) box.append(el("button", { type: "button", class: "more", onclick: () => { st.limit += 100; renderRunsOnly(); } }, t("showMore", { n: Math.min(100, list.length - st.limit) })));
 }

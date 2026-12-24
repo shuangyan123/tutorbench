@@ -97,10 +97,10 @@ function aboutPage() {
         <ol>
           ${plateRows()}
         </ol>
-        <figcaption><span>${biE(h.caption)} ${bi("Point at a plant to hear its conversation.", "指到哪一株，就能看到它是哪一段对话。")}</span>${HEADS}</figcaption>
+        <figcaption><span>${biE(h.caption)} ${bi("Point at a plant to hear its conversation and see the same card in every row; press it to read the whole of it.", "指到一株，看它是哪一段对话，同一道题在各位导师那里也一起亮着；点开读完整段。")}</span>${HEADS}</figcaption>
       </figure>
     </div>
-    <script type="application/json" data-plate-data>${JSON.stringify({ kind: KIND, card: CARD, texts: PLATE.texts, runs: RUNS.map((d) => ({ k: d.k, h: d.h, x: d.x, n: d.n, ...(d.left ? { left: 1 } : {}), s: d.s, c: d.c, l: d.l, w: d.who, t: d.t })) }).replaceAll("<", "\\u003c")}</script>
+    <script type="application/json" data-plate-data>${JSON.stringify({ kind: KIND, card: CARD, texts: PLATE.texts, runs: RUNS.map((d) => ({ r: d.r, k: d.k, h: d.h, x: d.x, n: d.n, ...(d.left ? { left: 1 } : {}), s: d.s, c: d.c, l: d.l, w: d.who, t: d.t })) }).replaceAll("<", "\\u003c")}</script>
   </header>
 
   <section class="ob-read" id="read" aria-labelledby="read-title" data-key>

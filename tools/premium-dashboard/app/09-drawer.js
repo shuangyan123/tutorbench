@@ -3,10 +3,10 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, GLASS, M, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
-  kindOf, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, secs, shaHex, shortCommit, shortHash, smallTable,
+  kindOf, langName, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, secs, shaHex, shortCommit, shortHash, smallTable,
   specimenData, specimenTip, st, studentData, studentLeaf, studentTip, svg, t, tOr, textBox, timelineSection, usd,
   verdictMark, when, whenShort, whoOf */
-/* exported openRun */
+/* exported eventWords, openRun */
 
 // ---------- the reading room ----------
 // One conversation, opened over the paper (#drawer keeps its name): the rail stays in reach, the page behind it rests.
@@ -221,7 +221,7 @@ function openRun(runId, keepFocus, focus, from) {
   const title = el("header", { class: "room-title" },
     el("span", { class: "kicker", text: r.batchId + (cal ? " · " + t("cls_" + clsOf(d.batches.find(b => b.batchId === r.batchId) || { batchId: r.batchId, kind: r.batchKind })) : "") }),
     el("h2", { id: "drawer-title" }, el("span", { class: "room-card", text: r.card.id }), el("span", { class: "sr-only", text: " · " }), el("span", { class: "room-who", text: whoOf(r) })),
-    el("p", { class: "room-meta" }, r.card.lang + " · " + t("repeatOf", { i: r.repeat.index, n: r.repeat.of }) + " · " + when(r.createdAt)),
+    el("p", { class: "room-meta" }, langName(r.card.lang) + " · " + t("repeatOf", { i: r.repeat.index, n: r.repeat.of }) + " · " + when(r.createdAt)),
     el("details", { class: "techd", open: !!ROOM.tech, ontoggle: e => { ROOM.tech = e.currentTarget.open; box.classList.toggle("tech", ROOM.tech); } }, el("summary", { text: t("techDetails") }),
       el("p", { class: "mono" }, r.card.id + "@" + r.card.version + (v.olderCard ? " (" + t("olderCard") + ")" : "") + " · " + String(r.card.contentHash).slice(0, 19) + "…"),
       el("p", { class: "mono" }, r.probe ? t("probeTape") + " " + r.tutor.id + (r.tutor.provider ? " · " + r.tutor.provider : "")
@@ -381,7 +381,7 @@ function openRun(runId, keepFocus, focus, from) {
     el("dt", { text: t("softFlags") }), el("dd", { text: c.softFlags.length ? c.softFlags.map(code).join(", ") : t("none") }),
     el("dt", { text: t("rejected") }), el("dd", { text: c.rejected.length ? t("rejectedByRule", { n: c.rejected.length, list: ruleCounts(c.rejected) }) : t("none") }),
     el("dt", { text: t("attempts") }), el("dd", { text: (r.attempts || []).map(a => t("attemptN", { n: a.attempt, s: code(a.status) })).join(" · ") }),
-    el("dt", { text: t("notFired") }), el("dd", { text: c.behavioursNotFired.length ? c.behavioursNotFired.join(", ") : t("none") }),
+    el("dt", { text: t("notFired") }), el("dd", { text: c.behavioursNotFired.length ? c.behavioursNotFired.map(eventWords).join(st.lang === "zh" ? "、" : ", ") : t("none") }),
     el("dt", { text: t("missingMistakes") }), el("dd", { text: c.scriptedMistakesMissing.length ? c.scriptedMistakesMissing.join(", ") : t("none") }));
   more.append(el("div", { class: "section" }, el("h3", { text: t("studentChecks") }), kv));
 
@@ -497,8 +497,8 @@ function transcriptView(att, isLast, m, scored, ckLines, target) {
   wrap.append(msgs);
   return wrap;
 }
-// An event as words: "scripted_mistake:repeat_last" reads as "scripted mistake · repeat last"; its hover keeps the code.
-const eventWords = e => String(e).replace(/_/g, " ").replace(/:/g, " · ");
+// An event as words, its hover keeping the code. One the page has no word for (a card may name its own) is its code, spaced.
+const eventWords = e => { const kind = String(e).split(":")[0], word = code(kind); return word !== kind ? word : String(e).replace(/_/g, " ").replace(/:/g, " · "); };
 function studentLine(line, drafts, cks, att, target) {
   const s = line.state || {}, ck = line.checks || {};
   const out = el("div", { class: "msg student" + (line.prefix ? " prefix" : "") + (target != null && line.n === target ? " target" : ""), id: "smsg-" + line.n },
@@ -556,7 +556,7 @@ function callsTable(calls) {
     el("td", { class: "small muted", text: c.calledAt ? whenShort(c.calledAt) : "—" }))), "calls-table");
 }
 const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
-function fmtVote(x) { return typeof x === "boolean" ? (x ? t("yes") : t("no")) : x == null ? "—" : code(x); }
+function fmtVote(x) { return typeof x === "boolean" ? (x ? t("yes") : t("no")) : x == null ? "—" : M.VERDICTS.includes(x) ? t(x) : code(x); }
 
 // ---------- tooltip ----------
 const tip = $("tip");

@@ -92,7 +92,7 @@ test("a card result lists exactly the version chosen, and the link keeps it", as
     const count = v => h.eval(`st.dataset.runs.filter(r => r.card.id === 'synthetic-tiles' && r.card.version === '${v}').length`);
     const old = await count("0.9.0"), latest = await count("1.0.0");
     assert.ok(old > 0 && latest > 0 && latest <= 100, "the sample has both versions");
-    const rows = () => h.eval(`[...document.querySelectorAll('#runs table.runs tbody tr:not(.hit-row)')].map(tr => tr.querySelector('td.card').textContent)`);
+    const rows = () => h.eval(`[...document.querySelectorAll('#runs table.runs tbody tr[data-run]')].map(tr => tr.querySelector('td.card').textContent)`);
 
     await h.find("synthetic-tiles");
     assert.deepEqual(await h.eval(`[...document.querySelectorAll('#find-results .find-item .find-sub')].filter(x => x.closest('section').getAttribute('aria-label') === 'Cards').map(x => x.textContent.split(' · ')[0])`), ["v0.9.0", "v1.0.0"]);

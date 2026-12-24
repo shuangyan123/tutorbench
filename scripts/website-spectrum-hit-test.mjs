@@ -742,6 +742,22 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
         if (moved.length) failures.push(`observatory ${width}px ${path}: ${moved.length} moves, ${moved.slice(0, 3).join("; ")}`);
       }
     }
+    // Pointing at a plant keeps the same card lit in the other rows; a press opens that conversation in the tool.
+    for (const home of ["", "/zh-cn"]) {
+      await visit(`${origin}${home}/observatory/`, 1);
+      const plant = `.ob-field [data-run="30"]`, id = await page.evaluate(`JSON.parse(document.querySelector("[data-plate-data]").textContent).runs[30].r`);
+      const lit = await page.evaluate(`(async () => {
+        document.querySelector('${plant}').dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+        await new Promise((done) => setTimeout(done, 400));
+        const rows = [...document.querySelectorAll(".ob-plate1 li")].filter((row) => row.querySelector("[data-run]:not(.other)")).length;
+        return { rows, dim: document.querySelectorAll(".ob-field .other").length };
+      })()`);
+      checks += 2;
+      if (!(lit.rows > 2 && lit.dim > 20)) failures.push(`observatory ${home}/observatory/: the same card is lit in ${lit.rows} rows, ${lit.dim} plants step back`);
+      await press(plant);
+      const opened = await page.evaluate(`(async () => { for (let i = 0; i < 60 && document.getElementById("drawer")?.hidden !== false; i += 1) await new Promise((done) => setTimeout(done, 100)); return location.pathname + location.hash + " " + (document.getElementById("drawer")?.hidden === false); })()`);
+      if (opened !== `${home}/observatory/try/#overview?run=${id} true`) failures.push(`observatory ${home}/observatory/: a press on a plant opened ${opened}`);
+    }
     // Print: the controls are for the screen only.
     await page.send("Emulation.setEmulatedMedia", { media: "print" });
     for (const path of ["/blog/arrogance-is-not-what-you-need/", "/archive/research-001/", "/charter/", "/data/cases/fraction-misconception-001/"]) {

@@ -112,7 +112,7 @@ function calibRates(c) {
       el("div", { class: "ft" }, Object.entries(ft).sort((a, b) => Number(a[0]) - Number(b[0])).map(([n, x]) => el("span", { class: "ft-cell" },
         el("span", { class: "small faint", text: t("msgCol", { n }) }), el("span", { class: "ft-num", text: x.accepted + "/" + x.positions }))))) : null,
     fm ? el("div", null, el("span", { class: "rf-label", text: t("formats") }),
-      el("div", { class: "tags" }, Object.entries(fm).sort((a, b) => b[1] - a[1]).map(([k, n]) => el("span", { class: "tag" + (k === "json" ? "" : " soft"), text: k + " " + n })))) : null) : null;
+      el("div", { class: "tags" }, Object.entries(fm).sort((a, b) => b[1] - a[1]).map(([k, n]) => el("span", { class: "tag" + (k === "json" ? "" : " soft"), text: tOr("fmt_" + k, k) + " " + n })))) : null) : null;
   return el("div", { class: "rates-wrap" }, el("div", { class: "rates" },
     w ? fig(t("rateRewrite"), pctText(w.rate), t("rateRewriteSub", { x: w.extraRewrites, p: w.positions, m: pctText(w.max) }),
       w.pass === false ? "✕ " + t("overLimit") : w.pass === true ? "✓ " + t("withinLimit") : null, w.pass === false ? "over" : null) : null,
