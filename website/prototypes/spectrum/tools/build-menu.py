@@ -16,7 +16,7 @@ PICS = {
     "methodology": ("method/gauge-blocks.webp", .5, .55, 1.0),
     "cases": ("cases/catalogue.webp", .5, .6, 1.0),
     "results": ("results/sealed.webp", .5, .5, 1.0),
-    "archive": ("archive/parts/card-pic-07-tall.webp", .5, .47, 1.0),
+    "archive": ("archive/parts/card-pic-07-tall.webp", .49, .475, 1.32),
     "essays": ("journal/stones.webp", .5, .6, 1.0),
     "run": ("run/tubes.webp", .5, .5, 1.0),
     "docs": ("run/tracing.webp", .30, .5, 1.0),

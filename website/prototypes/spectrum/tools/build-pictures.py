@@ -22,11 +22,13 @@ def steel(im):
     r, g, b = im.split(); return Image.merge("RGB", (r.point(lambda v: v * .90), g.point(lambda v: v * .945), b))
 
 
-def feather(im, px):
-    """soft edges, so the part that moves never shows where it begins"""
-    w, h = im.size; x = np.minimum(np.arange(w) + .5, w - np.arange(w) - .5) / px; y = np.minimum(np.arange(h) + .5, h - np.arange(h) - .5) / px
-    a = np.clip(np.minimum(y[:, None], x[None, :]), 0, 1); a = a * a * (3 - 2 * a)
-    im = im.convert("RGB"); im.putalpha(Image.fromarray((a * 255).astype(np.uint8))); return im
+def seat(im, under, at, px):
+    """a frame set into the still it is drawn over: its edges are the still's own pixels. With transparent edges
+    the browser rounds every pixel there down by one step, which stands in a plain sky as a faint line"""
+    whole = Image.open(os.path.join(ASSETS, under + ".webp")).convert("RGB"); w, h = im.size; x, y = (round(whole.size[i] * at[i]) for i in (0, 1))
+    u = np.minimum(np.arange(w) + .5, w - np.arange(w) - .5) / px; v = np.minimum(np.arange(h) + .5, h - np.arange(h) - .5) / px
+    a = np.clip(np.minimum(v[:, None], u[None, :]), 0, 1); a = (a * a * (3 - 2 * a))[..., None]
+    return Image.fromarray(np.uint8(np.rint(np.asarray(im, np.float32) * a + np.asarray(whole.crop((x, y, x + w, y + h)), np.float32) * (1 - a))))
 
 
 same = lambda im: im
@@ -59,8 +61,13 @@ FRAMES = {
     "wrung": ("wring-still", 48, "method/wrung", [("-4k", 3840, 88), ("", 2400, 88)], steel),
     "recorder-wide": ("recorder-wide", 0, "results/recorder-wide", [("-2x", 2280, 90), ("", 1520, 86)], same),
 }
-# the moving parts: name: (asset folder, how much smaller the ordinary set is, edge, finish)
-MOVES = {"wring": ("method/wring", 2400 / 3840, 26, steel), "drawer": ("cases/drawer", 2000 / 3840, 26, same), "drum": ("results/drum", 1520 / 2280, 24, same), "knob": ("micro/knob", None, 0, same)}
+# the moving parts: name: (asset folder, how much smaller the ordinary set is, finish, the still they lie on, where: data-box). Convert the still first
+MOVES = {
+    "wring": ("method/wring", 2400 / 3840, steel, "method/wring-4k", (.63, 0)),
+    "drawer": ("cases/drawer", 2000 / 3840, same, "cases/cabinet-4k", (.51, .06)),
+    "drum": ("results/drum", 1520 / 2280, same, "results/recorder-wide-2x", (.48, .26)),
+    "knob": ("micro/knob", None, same, None, None),
+}
 
 
 def save(im, to, quality):
@@ -76,10 +83,10 @@ def still(job):
 
 
 def frame(job):
-    file, asset, i, share, edge, finish = job; im = Image.open(file)
+    file, asset, i, share, finish, under, at = job; im = Image.open(file)
     if share is None: return save(im, f"{asset}/{i:02d}", 86)            # the knob is cut out already
-    im = finish(im.convert("RGB")); half = im.resize((round(im.width * share), round(im.height * share)), Image.LANCZOS)
-    return save(feather(im, edge), f"{asset}-l/{i:02d}", 80) + save(feather(half, 16), f"{asset}/{i:02d}", 84)
+    im = seat(finish(im.convert("RGB")), under, at, 26); half = im.resize((round(im.width * share), round(im.height * share)), Image.LANCZOS)
+    return save(im, f"{asset}-l/{i:02d}", 82) + save(half, f"{asset}/{i:02d}", 86)
 
 
 def strip(k):
@@ -98,9 +105,9 @@ def main():
     for n, (folder, i, asset, sizes, finish) in FRAMES.items():
         f = os.path.join(IN, folder, f"{i:03d}.png")
         if wanted(n) and os.path.exists(f): stills.append((n, f, asset, sizes, finish))
-    for n, (asset, share, edge, finish) in MOVES.items():
+    for n, (asset, share, *rest) in MOVES.items():
         d = os.path.join(IN, n)
-        if wanted(n) and os.path.isdir(d): frames[n] = [(os.path.join(d, f), asset, int(f[:3]), share, edge, finish) for f in sorted(os.listdir(d)) if f.endswith(".png") and f[:3].isdigit()]
+        if wanted(n) and os.path.isdir(d): frames[n] = [(os.path.join(d, f), asset, int(f[:3]), share, *rest) for f in sorted(os.listdir(d)) if f.endswith(".png") and f[:3].isdigit()]
     strips = [k for k in range(12) if wanted("strips") and os.path.exists(os.path.join(IN, "strips", f"strip-{k}.png"))]
     for job in stills: print(still(job), flush=True)
     for n, jobs in frames.items(): print(f"{n}: {len(jobs)} frames, {sum(map(frame, jobs)) // 1024} KB", flush=True)
