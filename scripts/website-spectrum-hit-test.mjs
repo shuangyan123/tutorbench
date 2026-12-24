@@ -27,6 +27,7 @@
 //     five ways to run, and no control that only a script could answer is left standing;
 //   - choosing a word in the case library's sentence filters the list and the address, a Micro-Review
 //     judgment opens its own reason only, and a mistyped address is offered the page it meant;
+//   - each pair of glasses on the community cover answers a click where it lies;
 //   - reading down puts the bar away and the first scroll up brings it back; a figure opens full screen, its
 //     neighbours follow on the arrow keys and Escape puts it back; ← and → open the previous and the next page;
 //     and a link to lines of code opens them in place in an Archive record;
@@ -644,6 +645,20 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       const guesses = await page.evaluate(`[...document.querySelectorAll("[data-nf-read] a")].map((link) => new URL(link.href).pathname)`);
       checks += 1;
       if (!guesses.some((path) => path.endsWith("/methodology/"))) failures.push(`missing page ${home}/metodology/: guesses ${guesses.join(", ") || "nothing"}, not /methodology/`);
+    }
+    // Community: each of the three pairs of glasses on the cover can be picked up where it lies; no text stands in the way.
+    for (const [width, height] of [[390, 844], [820, 1080], [1440, 900]]) {
+      await page.viewport(width, height);
+      for (const path of ["/community/", "/zh-cn/community/"]) {
+        await visit(origin + path, 1);
+        for (const pair of [1, 2, 3]) {
+          await press(`.gl-pairs button:nth-child(${pair})`);
+          const worn = await page.evaluate("document.querySelector('[data-glasses]').getAttribute('data-worn')");
+          checks += 1;
+          if (worn !== String(pair - 1)) failures.push(`glasses ${width}px ${path}: a click on pair ${pair} picks up ${worn === null ? "nothing" : `pair ${Number(worn) + 1}`}`);
+          await page.evaluate("document.querySelector('[data-gl-down]').click()");
+        }
+      }
     }
     // Reading aids: the bar steps aside on the way down, a figure opens full screen, the arrow keys turn the page.
     await page.viewport(1440, 900);
