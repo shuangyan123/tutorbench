@@ -21,7 +21,7 @@
     ["methodology/", "Methodology", "方法论"], ["archive/", "Archive", "档案馆"], ["micro-review/", "Micro-Review", "微评审"],
   ];
   // the menu's pictures, by where a page sits (an essay brings its own cover in the index)
-  var PICS = [[/^blog\//, "essays"], [/^data\/cases\//, "cases"], [/^data\/$/, "benchmark"], [/^(data|leaderboard|models)\//, "results"], [/^methodology\//, "methodology"], [/^archive\//, "archive"],
+  var PICS = [[/^issues\/1\//, "contents-1"], [/^blog\//, "essays"], [/^data\/cases\//, "cases"], [/^data\/$/, "benchmark"], [/^(data|leaderboard|models)\//, "results"], [/^methodology\//, "methodology"], [/^archive\//, "archive"],
     [/^run\//, "run"], [/^docs\//, "docs"], [/^micro-review\//, "micro-review"], [/^observatory\//, "observatory"], [/^work-with-us\//, "work"], [/^community\//, "community"], [/^contact\//, "contact"], [/^(about|charter|privacy)\//, "about"]];
   function route(u) { return u.replace(/^zh-cn\//, ""); }
   function picture(p) {

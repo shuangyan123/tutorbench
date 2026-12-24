@@ -147,7 +147,8 @@
     var narrow = window.matchMedia ? window.matchMedia("(max-width: 1099px)") : null;
     /* the picture beside the lists: the cover of the section pointed at, with a line about it */
     var MENU = {
-      contents: ["Kaleidoscope No. 01, this issue’s cover.", "万花筒 01 号，本期封面。"],
+      contents: ["Kaleidoscope No. 02, this issue’s cover.", "万花筒 02 号，本期封面。"],
+      "contents-1": ["Kaleidoscope No. 01, the first issue’s cover.", "万花筒 01 号，第 1 期封面。"],
       methodology: ["Four steel blocks wrung into one length.", "四块钢制量块，研合成一段长度。"],
       cases: ["Forty-eight cards, one drawer.", "四十八张卡，一个抽屉。"],
       results: ["Sealed until the evidence is ready.", "证据齐备之前，封存。"],
