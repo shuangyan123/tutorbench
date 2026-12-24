@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from PIL import Image, ImageEnhance
+from scipy import ndimage as nd
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "arch")
 SEG = [28, 72, 44]                                       # frames between two states, the same numbers as issue-two.js
@@ -26,8 +27,20 @@ def table(g=.84, lift=(1.0, 1.005, 1.025)):
 LUT = table()
 
 
+def clear(im):
+    """in a few bevelled corners the light goes round between flat faces for ever and Cycles returns a black chip:
+    it takes the colour of the glass next to it"""
+    a = np.asarray(im).copy(); dark = nd.binary_dilation(a.max(axis=2) < 14, iterations=2); spots, n = nd.label(dark)
+    for sl in nd.find_objects(spots):
+        y, x = (slice(max(0, s.start - 12), s.stop + 12) for s in sl); part, m = a[y, x], dark[y, x]
+        near = nd.distance_transform_edt(m, return_distances=False, return_indices=True)
+        soft = np.stack([nd.gaussian_filter(part[..., c][tuple(near)].astype(np.float32), 2.5) for c in range(3)], axis=2)
+        part[m] = soft[m]
+    return Image.fromarray(a)
+
+
 def grade(path):
-    return ImageEnhance.Color(Image.open(path).convert("RGB").point(LUT)).enhance(1.12)
+    return ImageEnhance.Color(clear(Image.open(path).convert("RGB")).point(LUT)).enhance(1.12)
 
 
 def save(im, name, width, quality):

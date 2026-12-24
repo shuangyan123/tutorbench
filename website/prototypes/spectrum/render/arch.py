@@ -1,7 +1,7 @@
 # Issue 2, "How much should you give?": an architect's model of an arch. Nine blocks of cast glass, two piers,
 # a timber centring (the scaffold an arch is built over) and the plan it follows. How much of it the tutor
 # has put up is the time T: 0 the plan, 1 the centring, 2 six blocks laid, 3 the whole arch.
-# usage: python arch.py OUT.png T [W H SPP]     env EXPO, PLAN=plan.png, SCALE (percentage)
+# usage: python arch.py OUT.png T [W H SPP]     env GPU=1, EXPO, PLAN=plan.png, SCALE (percentage)
 import math, os, sys
 import bpy, addon_utils
 from mathutils import Vector, Euler, Quaternion, noise
@@ -205,7 +205,14 @@ cd = bpy.data.cameras.new("c"); cd.lens = E("LENS", 78); cam = bpy.data.objects.
 cam.location = (E("CX", -.10), E("CY", -1.55), E("CZ", .36)); look(cam, (E("AX", -.150), 0, E("AZ", .086)))
 cd.dof.use_dof = True; cd.dof.focus_distance = (cam.location - Vector((0, -.03, .1))).length; cd.dof.aperture_fstop = E("FSTOP", 9)
 
-sc.render.engine = "CYCLES"; cy = sc.cycles; cy.device = "CPU"; cy.samples = SPP; cy.use_denoising = True; cy.use_adaptive_sampling = True; cy.adaptive_threshold = E("NOISE", .03)
+def on_the_card():                                          # GPU=1: an NVIDIA card through OptiX
+    if not os.environ.get("GPU"): return False
+    p = bpy.context.preferences.addons["cycles"].preferences; p.compute_device_type = "OPTIX"; p.get_devices()
+    for d in p.devices: d.use = d.type == "OPTIX"
+    assert any(d.use for d in p.devices), "no OptiX card"; return True
+
+
+sc.render.engine = "CYCLES"; cy = sc.cycles; cy.device = "GPU" if on_the_card() else "CPU"; cy.samples = SPP; cy.use_denoising = True; cy.use_adaptive_sampling = True; cy.adaptive_threshold = E("NOISE", .03)
 cy.max_bounces = 14; cy.transmission_bounces = 14; cy.glossy_bounces = 6; cy.diffuse_bounces = 3; cy.transparent_max_bounces = 16; cy.sample_clamp_indirect = 6; cy.caustics_reflective = False; cy.caustics_refractive = False
 sc.render.resolution_x = W; sc.render.resolution_y = H; sc.render.use_persistent_data = True
 sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = E("EXPO", .1)
