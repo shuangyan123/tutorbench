@@ -59,7 +59,7 @@ MOVES = {
     "wring-still": ("wring", "{T}/gauge", (3840, 2160), 160, "0 48 48", "", BLOCKS_CAM),
     "recorder-wide": ("drum", "{T}/rec", (2280, 2100), 192, "0 0 1", RECORDER, RECORDER_CAM),
     "wring": ("wring", "{T}/gauge", (3840, 2160), 96, "0 48 1", "", BLOCKS_CAM + " border=0.63,0.12,0.82,1.0"),
-    "drawer": ("drawer", "{T}/cards", (3840, 2240), 96, "0 27 1", CABINET, CABINET_CAM + " border=0.51,0.46,0.96,0.94"),
+    "drawer": ("drawer", "{T}/cards", (3840, 2240), 96, "0 27 1", CABINET, CABINET_CAM + " border=0.51,0.46,0.96,1.0"),
     "drum": ("drum", "{T}/rec", (2280, 2100), 96, "0 31 1", RECORDER, RECORDER_CAM + " border=0.48,0.28,0.88,0.74"),
     "knob": ("knob", "{T}/sel", (640, 640), 128, "0 24 1", KNOB, "n=24 cam=0,-0.10,0.19 tgt=0.002,-0.004,0 lens=85 focus=0,0,0.01"),
 }

@@ -100,7 +100,7 @@ function card(c) {
 }
 
 // the drawer coming out of the cabinet (render/frames.py drawer): how many frames, and the part of the picture they cover
-const DRAWER = { frames: 28, box: ".51 .06 .45 .48" };
+const DRAWER = { frames: 28, box: ".51 0 .45 .54" };
 
 function libraryPage(cover) {
   // a situation is written twice, once in each language, and each is a public case of its own

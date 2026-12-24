@@ -117,6 +117,7 @@ def card(y, m, h=CH, lift=0.0, thick=0.00028, jitter=0.0):
     o.rotation_euler = (math.radians(90) - lean, 0, rnd.uniform(-0.004, 0.004))
     o.location = (rnd.uniform(-0.0006, 0.0006), y + math.sin(lean) * (h / 2 + lift), math.cos(lean) * (h / 2) + lift)
     sd = o.modifiers.new("s", "SOLIDIFY"); sd.thickness = thick; sd.offset = 0
+    sd.use_rim = h == CH                 # a guide is mostly see-through above its tab: its rim would stand there as two dark lines
     o.data.materials.append(m); return o
 GROUPS = [18, 6, 6, 10, 8]              # mathematics, history or social studies, language, programming, science
 y = float(os.environ.get("STACK", 0.03)); n = 0

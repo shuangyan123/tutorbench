@@ -31,6 +31,14 @@ def seat(im, under, at, px):
     return Image.fromarray(np.uint8(np.rint(np.asarray(im, np.float32) * a + np.asarray(whole.crop((x, y, x + w, y + h)), np.float32) * (1 - a))))
 
 
+def fade(im, share):
+    """a cut-out whose shadow runs on past the picture: it thins out before the edge instead of stopping there"""
+    a = np.asarray(im, np.float32).copy(); h, w, _ = a.shape; px = share * w
+    u = np.minimum(np.arange(w) + .5, w - np.arange(w) - .5) / px; v = np.minimum(np.arange(h) + .5, h - np.arange(h) - .5) / px
+    k = np.clip(np.minimum(v[:, None], u[None, :]), 0, 1); a[..., 3] *= k * k * (3 - 2 * k)
+    return Image.fromarray(np.uint8(np.rint(a)))
+
+
 same = lambda im: im
 plain = lambda im: photo(im, 0, 1.5) if im.width >= 1300 else im      # the large sizes with a trace of grain, which hides the steps in a soft gradient
 # soft gradients show the blocks of the compression below 90 or so, once each pixel is its own on the screen
@@ -64,7 +72,7 @@ FRAMES = {
 # the moving parts: name: (asset folder, how much smaller the ordinary set is, finish, the still they lie on, where: data-box). Convert the still first
 MOVES = {
     "wring": ("method/wring", 2400 / 3840, steel, "method/wring-4k", (.63, 0)),
-    "drawer": ("cases/drawer", 2000 / 3840, same, "cases/cabinet-4k", (.51, .06)),
+    "drawer": ("cases/drawer", 2000 / 3840, same, "cases/cabinet-4k", (.51, 0)),
     "drum": ("results/drum", 1520 / 2280, same, "results/recorder-wide-2x", (.48, .26)),
     "knob": ("micro/knob", None, same, None, None),
 }
@@ -84,7 +92,7 @@ def still(job):
 
 def frame(job):
     file, asset, i, share, finish, under, at = job; im = Image.open(file)
-    if share is None: return save(im, f"{asset}/{i:02d}", 86)            # the knob is cut out already
+    if share is None: return save(fade(im.convert("RGBA"), .178), f"{asset}/{i:02d}", 86)            # the knob is cut out already
     im = seat(finish(im.convert("RGB")), under, at, 26); half = im.resize((round(im.width * share), round(im.height * share)), Image.LANCZOS)
     return save(im, f"{asset}-l/{i:02d}", 82) + save(half, f"{asset}/{i:02d}", 86)
 
