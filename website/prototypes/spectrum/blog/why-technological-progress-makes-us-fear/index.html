@@ -143,6 +143,8 @@
       for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
       return "";
     }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
     // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
     function shelved(to) {
       var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
@@ -176,10 +178,11 @@
       } catch (e) { way = ""; }
       function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
       name(document.querySelector(".bar"), "bar");
-      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
       else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
       var done = function () {
-        root.removeAttribute("data-leaf");
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
         named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
       };
       t.finished.then(done, done);

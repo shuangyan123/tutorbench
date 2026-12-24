@@ -144,6 +144,8 @@
       for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
       return "";
     }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
     // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
     function shelved(to) {
       var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
@@ -177,10 +179,11 @@
       } catch (e) { way = ""; }
       function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
       name(document.querySelector(".bar"), "bar");
-      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
       else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
       var done = function () {
-        root.removeAttribute("data-leaf");
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
         named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
       };
       t.finished.then(done, done);
@@ -249,7 +252,7 @@
 
 <header class="ax-head wrap">
   <p class="ax-kick"><span class="issue"><a href="../index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a></span><span class="rule" aria-hidden="true"></span><span><span class="en">A crosswalk, not a new rulebook</span><span class="zh" lang="zh-CN">对照表，不是新规章</span></span></p>
-  <h1 class="ax-title"><span class="en">Ten principles, <em>and where they are written.</em></span><span class="zh" lang="zh-CN">十条原则，<em>以及它们写在哪里。</em></span></h1>
+  <h1 class="ax-title"><span class="en">Ten principles, and where they are written.</span><span class="zh" lang="zh-CN">十条原则，以及它们写在哪里。</span></h1>
   <p class="en ax-stand">Five are already Charter principles, four are repository rules and one is a candidate. The Archive quotes; it does not rephrase, and it makes nothing a rule.</p><p class="zh ax-stand" lang="zh-CN">五条已是宪章原则，四条是仓库规则，一条是候选。档案馆只引用原文，不改写，也不因收录而把任何一条变成规则。</p>
 </header>
 <section class="wrap">

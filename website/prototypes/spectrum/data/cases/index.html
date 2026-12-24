@@ -144,6 +144,8 @@
       for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
       return "";
     }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
     // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
     function shelved(to) {
       var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
@@ -177,10 +179,11 @@
       } catch (e) { way = ""; }
       function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
       name(document.querySelector(".bar"), "bar");
-      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
       else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
       var done = function () {
-        root.removeAttribute("data-leaf");
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
         named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
       };
       t.finished.then(done, done);
@@ -246,22 +249,15 @@
 </header>
 
 <main id="main">
-  <header class="essay-head cx-head">
-    <div class="wrap essay-grid">
-      <div>
-        <p class="essay-meta kicker"><span class="issue"><span class="en">Case library</span><span class="zh" lang="zh-CN">案例库</span></span><span class="rule" aria-hidden="true"></span><span class="nocase">tutor-eval-v0.2a@0.2a.6</span></p>
-        <h1 class="essay-title"><span class="en">24 teaching<br>situations. <em>One benchmark.</em></span><span class="zh" lang="zh-CN">24 个教学情境。<br><em>一套基准。</em></span></h1>
-        <p class="en essay-dek">Browse structured student–tutor situations from the public Teachometry development set. Each authored case captures a learner context, learning objective, current message, difficulty, and tutoring capability focus.</p><p class="zh essay-dek" lang="zh-CN">浏览公开开发集里的学生与 Tutor 情境。每个案例写明学生的处境、学习目标、当前这句话、难度，以及它考察的教学能力。</p>
-        <p class="cx-actions"><a class="cta cta-ink" href="#case-library"><span class="en">Explore the cases</span><span class="zh" lang="zh-CN">探索案例</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a><button class="cta cta-line" type="button" data-case-draw aria-controls="case-drawn"><span class="en">Draw one at random</span><span class="zh" lang="zh-CN">随便抽一张</span></button><a class="text-link" href="../../methodology/index.html#scope"><span class="en">About our cases</span><span class="zh" lang="zh-CN">关于案例</span></a></p>
-        <ul class="cx-proof"><li><b><span class="en">48 public cases</span><span class="zh" lang="zh-CN">48 个公开案例</span></b><span><span class="en">Each situation in English and in Chinese.</span><span class="zh" lang="zh-CN">每个情境各有英文和中文两份。</span></span></li><li><b><span class="en">Authored contexts</span><span class="zh" lang="zh-CN">人工编写的语境</span></b><span><span class="en">Learner context, objective, and message.</span><span class="zh" lang="zh-CN">学生语境、目标与消息。</span></span></li><li><b><span class="en">Transparent and reproducible</span><span class="zh" lang="zh-CN">透明且可复现</span></b><span><span class="en">Public, versioned, and inspectable.</span><span class="zh" lang="zh-CN">公开、版本化、可检查。</span></span></li></ul>
-      </div>
-      <div class="cx-drawer">
-      <figure class="cover-plate">
-        <img src="../../assets/cases/catalogue.webp" alt="An oak card-catalog drawer pulled out of its cabinet in low morning light. One index card stands above the others, typed with the public case fraction-misconception-001." width="900" height="1100" data-alt-en="An oak card-catalog drawer pulled out of its cabinet in low morning light. One index card stands above the others, typed with the public case fraction-misconception-001." data-alt-zh="橡木卡片目录抽屉从柜中拉出，清晨的低角度光。一张索引卡高出其余，打着公开案例 fraction-misconception-001。" fetchpriority="high">
-        <figcaption class="kicker"><b><span class="en">Cover</span><span class="zh" lang="zh-CN">封面</span></b> · <span class="en">Forty-eight cards, one drawer.</span><span class="zh" lang="zh-CN">四十八张卡，一个抽屉。</span></figcaption>
-      </figure>
+  <header class="cx-open">
+    <figure class="cx-cab" data-scrub="../../assets/cases/drawer/00.webp" data-frames="28" data-box=".51 .06 .45 .48" data-from=".7" data-over=".75">
+      <img src="../../assets/cases/cabinet.webp" srcset="../../assets/cases/cabinet-1400.webp 1400w, ../../assets/cases/cabinet.webp 2400w" sizes="(max-aspect-ratio: 12/7) 172vh, 100vw" alt="A wall of oak card-catalog drawers with brass handles, standing on a pale blue floor. One drawer is coming out toward the reader, and a window lays its light and the shadow of its bars across the floor." data-alt-en="A wall of oak card-catalog drawers with brass handles, standing on a pale blue floor. One drawer is coming out toward the reader, and a window lays its light and the shadow of its bars across the floor." data-alt-zh="一整面橡木卡片目录柜，黄铜拉手，立在淡蓝色的地面上。其中一只抽屉正朝读者拉出来，窗户的光和窗棂的影子落在地上。" width="2400" height="1400" fetchpriority="high">
       <div class="cx-drawn" id="case-drawn" data-case-drawn aria-live="polite"></div>
-      </div>
+    </figure>
+    <div class="wrap cx-open-t">
+      <h1 class="cx-title zh-keep"><span class="en">24 teaching situations.<br>One benchmark.</span><span class="zh" lang="zh-CN">24 个教学情境。<br>一套基准。</span></h1>
+      <p class="en cx-dek">Every situation is written twice, in English and in Chinese. Each card holds what a learner said, what they are trying to learn, and how hard it is to teach.</p><p class="zh cx-dek" lang="zh-CN">每个情境写了两份，英文一份，中文一份。每张卡上写着学生说了什么、想学会什么、教起来有多难。</p>
+      <p class="cx-actions"><a class="cta cta-ink" href="#case-library"><span class="en">Explore the cases</span><span class="zh" lang="zh-CN">探索案例</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a><button class="text-link" type="button" data-case-draw aria-controls="case-drawn"><span class="en">Draw one at random</span><span class="zh" lang="zh-CN">随便抽一张</span></button></p>
     </div>
   </header>
   <svg id="sig-defs" class="cf-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs><linearGradient id="sig-cont" x1="0" x2="1" y1="0" y2="0"><stop offset="0.093" style="stop-color:var(--s0)"/><stop offset="0.296" style="stop-color:var(--s1)"/><stop offset="0.537" style="stop-color:var(--s2)"/><stop offset="0.759" style="stop-color:var(--s3)"/><stop offset="0.926" style="stop-color:var(--s4)"/></linearGradient><linearGradient id="sig-v" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".22" stop-color="#fff" stop-opacity="1"/><stop offset=".78" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="sig-m" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#sig-v)"/></mask><linearGradient id="sig-l0" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s0)" stop-opacity="0"/><stop offset=".3" style="stop-color:var(--s0)" stop-opacity=".55"/><stop offset=".5" stop-color="#fff9f2" stop-opacity="1"/><stop offset=".7" style="stop-color:var(--s0)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--s0)" stop-opacity="0"/></linearGradient><linearGradient id="sig-c0" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s0)" stop-opacity="0"/><stop offset=".5" style="stop-color:var(--s0)" stop-opacity="1"/><stop offset="1" style="stop-color:var(--s0)" stop-opacity="0"/></linearGradient><linearGradient id="sig-l1" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s1)" stop-opacity="0"/><stop offset=".3" style="stop-color:var(--s1)" stop-opacity=".55"/><stop offset=".5" stop-color="#fff9f2" stop-opacity="1"/><stop offset=".7" style="stop-color:var(--s1)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--s1)" stop-opacity="0"/></linearGradient><linearGradient id="sig-c1" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s1)" stop-opacity="0"/><stop offset=".5" style="stop-color:var(--s1)" stop-opacity="1"/><stop offset="1" style="stop-color:var(--s1)" stop-opacity="0"/></linearGradient><linearGradient id="sig-l2" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s2)" stop-opacity="0"/><stop offset=".3" style="stop-color:var(--s2)" stop-opacity=".55"/><stop offset=".5" stop-color="#fff9f2" stop-opacity="1"/><stop offset=".7" style="stop-color:var(--s2)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--s2)" stop-opacity="0"/></linearGradient><linearGradient id="sig-c2" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s2)" stop-opacity="0"/><stop offset=".5" style="stop-color:var(--s2)" stop-opacity="1"/><stop offset="1" style="stop-color:var(--s2)" stop-opacity="0"/></linearGradient><linearGradient id="sig-l3" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s3)" stop-opacity="0"/><stop offset=".3" style="stop-color:var(--s3)" stop-opacity=".55"/><stop offset=".5" stop-color="#fff9f2" stop-opacity="1"/><stop offset=".7" style="stop-color:var(--s3)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--s3)" stop-opacity="0"/></linearGradient><linearGradient id="sig-c3" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s3)" stop-opacity="0"/><stop offset=".5" style="stop-color:var(--s3)" stop-opacity="1"/><stop offset="1" style="stop-color:var(--s3)" stop-opacity="0"/></linearGradient><linearGradient id="sig-l4" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s4)" stop-opacity="0"/><stop offset=".3" style="stop-color:var(--s4)" stop-opacity=".55"/><stop offset=".5" stop-color="#fff9f2" stop-opacity="1"/><stop offset=".7" style="stop-color:var(--s4)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--s4)" stop-opacity="0"/></linearGradient><linearGradient id="sig-c4" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--s4)" stop-opacity="0"/><stop offset=".5" style="stop-color:var(--s4)" stop-opacity="1"/><stop offset="1" style="stop-color:var(--s4)" stop-opacity="0"/></linearGradient></defs></svg>
@@ -707,12 +703,14 @@
     </div>
   </section>
 
-  <section class="wrap jx-close cx-close">
-    <p class="kicker"><span class="en">Our commitment</span><span class="zh" lang="zh-CN">我们的承诺</span></p>
-    <h2 class="jx-h2"><span class="en">Open cases<br><em>for better learning.</em></span><span class="zh" lang="zh-CN">开放案例<br><em>为了更好的学习。</em></span></h2>
-    <p class="en jx-p">These authored public development cases are released for research, education, and community use. Together, they can help us build more transparent and effective AI tutoring systems.</p><p class="zh jx-p" lang="zh-CN">这些人工编写的公开开发案例面向研究、教育和社区使用发布。它们可以帮助我们共同构建更透明、更有效的 AI 教学系统。</p>
-    <p class="jx-links"><a href="../index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a><a href="../heatmap/index.html"><span class="en">Evidence Matrix</span><span class="zh" lang="zh-CN">证据矩阵</span></a><a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><span class="en">View on GitHub</span><span class="zh" lang="zh-CN">在 GitHub 查看</span></a></p>
-  </section>
+  <aside class="wrap cx-also" aria-labelledby="cases-also">
+    <a class="cx-refer" href="../../micro-review/index.html">
+      <span class="cx-refer-k"><span class="en">See also</span><span class="zh" lang="zh-CN">参见</span></span>
+      <b id="cases-also"><span class="en">A reply waiting for your judgment</span><span class="zh" lang="zh-CN">一段等你来评的回复</span></b>
+      <span><span class="en">You have read what learners say. Now read what a tutor answered, and decide whether it would help. It takes about a minute, with no account.</span><span class="zh" lang="zh-CN">学生说的话你已经读过了。再读一段 Tutor 的回答，判断它能不能帮上忙。大约一分钟，不用注册。</span></span>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+    </a>
+  </aside>
 </main>
 
 <footer class="foot" id="colophon">
@@ -764,6 +762,7 @@
 <script src="../../spectrum.js"></script>
 <script src="../../search.js"></script>
 <script src="../../viewer.js"></script>
+<script src="../../scrub.js"></script>
 <script src="../../cases.js"></script>
 <script>
   // bilingual alt text and tab title follow the language toggle

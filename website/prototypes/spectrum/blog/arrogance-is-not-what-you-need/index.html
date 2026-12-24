@@ -143,6 +143,8 @@
       for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
       return "";
     }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
     // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
     function shelved(to) {
       var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
@@ -176,10 +178,11 @@
       } catch (e) { way = ""; }
       function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
       name(document.querySelector(".bar"), "bar");
-      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
       else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
       var done = function () {
-        root.removeAttribute("data-leaf");
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
         named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
       };
       t.finished.then(done, done);
@@ -356,6 +359,10 @@
         <p class="en">When a way of teaching keeps failing, the first things to look at are the method, the starting point it assumed, the learning environment and the support around it, not a verdict that the student is hopeless. Above all, a teacher should not turn “I haven’t understood this student” into “this student is no good.”</p><p class="zh" lang="zh-CN">一种教法反复失败时，该先回头看的是方法本身、预设的起点、学习环境和支持条件，而不是直接认定学生没希望。尤其要避免的，是老师把“我没能理解他”，说成“他太差”。</p>
         <p class="en">Good teachers have limits too. Complex difficulties may need other teachers, special education professionals, families and schools working together. A professional limit should lead to better support, not to humiliating the student.</p><p class="zh" lang="zh-CN">好老师也有能力边界。遇到复杂的困难，可能需要其他老师、特殊教育专业人员、家庭和学校一起介入。专业的边界应该把人引向更合适的支持，而不是变成对学生的羞辱。</p>
         <p class="en">But a more basic question is hidden here. Why is someone who does badly in mathematics, in languages or in some other theoretical subject so easily seen as “not clever,” even “not good enough”? When did we start treating performance in one subject as a verdict on the whole person?</p><p class="zh" lang="zh-CN">不过这里还藏着一个更根本的问题：为什么一个人数学、语文或者某种理论学习不好，就那么容易被看成“不够聪明”，甚至“不够优秀”？我们是从什么时候开始，把一门学科里的表现，当成对整个人的判决的？</p>
+        <figure class="fig fig-full" style="--at: 12%">
+          <img src="../../assets/journal/marks.webp" srcset="../../assets/journal/marks-1200.webp 1200w, ../../assets/journal/marks.webp 2400w" sizes="(max-width: 620px) 180vw, 100vw" alt="Short pencil marks up the painted edge of a door frame, a height in centimeters beside each; behind it, out of focus, a bright room with a window and a chair." width="2400" height="1000" loading="lazy" data-alt-en="Short pencil marks up the painted edge of a door frame, a height in centimeters beside each; behind it, out of focus, a bright room with a window and a chair." data-alt-zh="刷了白漆的门框边上，一道道短短的铅笔印，旁边写着厘米数；后面是失了焦的明亮房间，有一扇窗和一把椅子。">
+          <figcaption><span class="en">Pencil marks on a door frame. Each is a height on one day, not how tall someone will be.</span><span class="zh" lang="zh-CN">门框上的铅笔印。每一道是某一天的身高，不是一个人最后能长多高。</span></figcaption>
+        </figure>
         <h2 id="where-we-learned-that-leap"><span class="no">§4</span><span><span class="en">Where we learned that leap</span><span class="zh" lang="zh-CN">这种跳跃，是从哪里学来的</span></span></h2>
         <p class="en">Part of the answer, I think, lies in how we hand out opportunities.</p><p class="zh" lang="zh-CN">我想，答案有一部分藏在我们分配机会的方式里。</p>
         <p class="en">In China we keep speaking of educating the whole person: morally, intellectually, physically, aesthetically and through work. But when the important places in further education are actually handed out, what decides is usually a handful of exam subjects and a score that can be counted.</p><p class="zh" lang="zh-CN">我们一直说全面发展，说德智体美劳。可到了真正分配重要升学机会的时候，起决定作用的往往还是少数几门考试科目和可以量化的分数。</p>
@@ -385,6 +392,10 @@
         <p class="en">There is sense in this: beginners cannot know in advance what is worth learning, and public education has to provide a shared foundation. But if learning can only ever start from tasks set from outside, a person’s imagination and interests wait at the back of the queue for a very long time.</p><p class="zh" lang="zh-CN">这有它合理的一面：初学者不可能事先知道哪些知识值得学，公共教育也需要提供共同的基础。可如果学习永远只能从外部规定的任务开始，一个人的想象和兴趣就会长期排在后面。</p>
         <p class="en">I would really like to know what a child would say if we asked: “Forget exams, university and jobs for a moment. What would you most like to create?”</p><p class="zh" lang="zh-CN">我很想知道，如果我们问一个孩子：“先不想考试、大学和工作，你最想创造一个什么样的东西？”他会怎么回答。</p>
         <p class="en">Perhaps a world that doesn’t exist, a strange machine, a game, a dive into the deep sea, or a drawing of the city in their head. These wishes may have no economic value and may never become a job. But why must education first prove that an interest is “useful” before it lets someone take it seriously?</p><p class="zh" lang="zh-CN">也许是设计一个不存在的世界，造一台奇怪的机器，做一款游戏，去探索深海，或者把脑子里的城市画出来。这些愿望未必有经济价值，也不一定能变成职业。但教育为什么非得先证明一种兴趣“有用”，才允许一个人认真发展它？</p>
+        <figure class="fig fig-full" style="--at: 30%">
+          <img src="../../assets/journal/city.webp" srcset="../../assets/journal/city-1200.webp 1200w, ../../assets/journal/city.webp 2400w" sizes="(max-width: 620px) 180vw, 100vw" alt="A small city folded from paper on a table in low sun, light falling through its cut-out windows; in the corner a wall still lies flat beside a knife, a pencil and loose paper panes." width="2400" height="1000" loading="lazy" data-alt-en="A small city folded from paper on a table in low sun, light falling through its cut-out windows; in the corner a wall still lies flat beside a knife, a pencil and loose paper panes." data-alt-zh="桌上一座用纸折成的小城，低低的阳光穿过一扇扇刻出来的窗；角落里还平放着一面没立起来的墙，旁边是刻刀、铅笔和切下来的小纸片。">
+          <figcaption><span class="en">The city in someone’s head, partly built.</span><span class="zh" lang="zh-CN">一个人脑子里的城市，已经盖起来一部分。</span></figcaption>
+        </figure>
         <p class="en">Sometimes students are not unwilling to learn; they just can’t see what the material has to do with their lives, goals or wishes. A student who wants to make a game, and wants the characters to run and jump the way they imagine, may find that coordinates, functions and physics stop being tasks imposed from outside and become tools for building their idea.</p><p class="zh" lang="zh-CN">有时候，学生并不是不愿意学，而是看不出这些内容和自己的生活、目标、愿望有什么关系。一个想做游戏的学生，希望角色按自己设想的方式跑和跳，坐标系、函数和物理就可能从外部强加的任务，变成实现他想法的工具。</p>
         <p class="en">That doesn’t guarantee they will come to love all of mathematics, and interest is no substitute for sustained practice. But the meaning of learning has changed: knowledge is no longer only something for passing an exam. It can also be the power to make something you imagined.</p><p class="zh" lang="zh-CN">这不保证他会因此爱上所有数学，兴趣也替代不了持续的训练。但学习的意义已经变了：知识不再只是用来通过一场考试的东西，也可以是实现自己想象的能力。</p>
         <p class="en">On motivation, self-determination theory stresses three basic psychological needs: autonomy, competence and relatedness. A 2024 systematic review and meta-analysis of more than thirty studies found that educational interventions based on the theory raised students’ sense of autonomy and competence and had partly positive effects on intrinsic motivation, but showed no significant overall effect on relatedness, and results varied widely between studies<a class="fn" href="#source-3" aria-label="Source 3">3</a>. Another meta-analysis, covering more than six hundred student samples, found that teacher behavior supporting these three needs goes together with better performance, engagement and well-being; most of those data are correlational, though, and cannot show cause and effect<a class="fn" href="#source-4" aria-label="Source 4">4</a>. So the research does not prove that interest-led learning is always more effective.</p><p class="zh" lang="zh-CN">关于学习动机，自我决定理论强调三种基本的心理需要：自主、胜任和归属。2024 年一项汇总了三十多项研究的系统综述与元分析发现，基于这一理论的教育干预能提升学生的自主感和胜任感，对内在动机也有部分积极效果；但对归属感没有显著的总体影响，各研究之间的结果差异也很大<a class="fn" href="#source-3" aria-label="资料 3">3</a>。另一项汇总了六百多个学生样本的元分析发现，老师支持这三种需要的做法，和更好的成绩、投入与幸福感相关；不过这些数据大多是相关性的，说明不了因果<a class="fn" href="#source-4" aria-label="资料 4">4</a>。所以，研究并不能证明“兴趣导向的学习一定更有效”。</p>

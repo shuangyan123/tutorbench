@@ -144,6 +144,8 @@
       for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
       return "";
     }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
     // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
     function shelved(to) {
       var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
@@ -177,10 +179,11 @@
       } catch (e) { way = ""; }
       function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
       name(document.querySelector(".bar"), "bar");
-      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
       else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
       var done = function () {
-        root.removeAttribute("data-leaf");
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
         named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
       };
       t.finished.then(done, done);
@@ -247,11 +250,11 @@
 
 <main id="main" class="mr">
   <header class="wrap mr-head">
-    <h1><span class="en">Would this help a student <em>learn?</em></span><span class="zh" lang="zh-CN">这样的回复，能帮助学生<em>学习</em>吗？</span></h1>
+    <h1><span class="en">Would this help a student learn?</span><span class="zh" lang="zh-CN">这样的回复，能帮助学生学习吗？</span></h1>
     <p class="mr-meta"><span class="en">Read a short conversation and judge the reply. About 60 seconds, no account.</span><span class="zh" lang="zh-CN">读一段很短的对话，判断 AI 的回复。约 60 秒，不用注册。</span></p>
   </header>
 
-  <section class="mr-talk" data-review="fractions" data-ours="problem" aria-labelledby="mr-fractions-title">
+  <section class="mr-talk" data-review="fractions" data-ours="problem" data-knob="../assets/micro/knob/00.webp" aria-labelledby="mr-fractions-title">
     <div class="wrap mr-desk">
       <div class="mr-paper">
         <h2 class="mr-prov" id="mr-fractions-title" tabindex="-1"><span class="en">Student 1 of 3</span><span class="zh" lang="zh-CN">第 1 位学生，共 3 位</span><span><span class="en">Constructed example · not a real model output</span><span class="zh" lang="zh-CN">构造示例 · 并非真实模型输出</span></span></h2>
@@ -377,12 +380,12 @@
     </div>
   </section>
 
-  <nav class="wrap mr-next" aria-labelledby="micro-review-next-title">
-    <h2 id="micro-review-next-title" class="mr-h2"><span class="en">Where to go next</span><span class="zh" lang="zh-CN">接下来可以</span></h2>
-    <ul>
-      <li><a href="../run/index.html"><b><span class="en">Run a real evaluation with TutorBench</span><span class="zh" lang="zh-CN">使用 TutorBench 运行真实评测</span></b><span class="en">Evaluate your own AI tutor on your machine. Requires the repository and Node.js.</span><span class="zh" lang="zh-CN">在你自己的环境中评测 AI Tutor，需要仓库源码和 Node.js。</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></li>
-      <li><a href="../methodology/index.html"><b><span class="en">Read the methodology</span><span class="zh" lang="zh-CN">阅读方法论</span></b><span class="en">How formal TutorBench evaluations are designed and scored.</span><span class="zh" lang="zh-CN">了解正式的 TutorBench 评测如何设计与评分。</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></li>
-    </ul>
+  <nav class="wrap end end-r" aria-labelledby="micro-review-next-title">
+    <h2 id="micro-review-next-title"><span class="en">Three students here.<br>Forty-eight cases in the set.</span><span class="zh" lang="zh-CN">这里有三个学生，<br>整套基准有四十八个案例。</span></h2>
+    <div>
+      <p class="en">Evaluate your own AI tutor on your machine. Requires the repository and Node.js.</p><p class="zh" lang="zh-CN">在你自己的环境中评测 AI Tutor，需要仓库源码和 Node.js。</p>
+      <p class="cx-actions"><a class="cta cta-ink" href="../run/index.html"><span class="en">Run a real evaluation with TutorBench</span><span class="zh" lang="zh-CN">使用 TutorBench 运行真实评测</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></p>
+    </div>
   </nav>
 </main>
 

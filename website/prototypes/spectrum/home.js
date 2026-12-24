@@ -66,6 +66,19 @@
     none: { en: "nothing", zh: "没有问题", enWhy: "By ear, there is nothing to catch. Here is what the five bands find in the same three sentences.", zhWhy: "只听语气，确实挑不出毛病。下面看看这三句话在五条谱线上各是什么样。" }
   };
   var ask = $("[data-ask]"), found = $("[data-found]"), fig = $("[data-fig2]");
+  // the strips the gems turn with come when the figure is a screen away; until then each gem stands still
+  if (fig && "IntersectionObserver" in window && !(window.navigator.connection && window.navigator.connection.saveData)) {
+    var near = new IntersectionObserver(function (seen) {
+      if (!seen[0].isIntersecting) return;
+      near.disconnect();
+      var left = 5, got = function () { if (!--left) fig.classList.add("gems-on"); };
+      each(fig.querySelectorAll(".proof-scale li"), function (li) {
+        var im = new window.Image(), gem = window.getComputedStyle($("i", li)).backgroundImage.match(/url\("(.+gems\/gem-\d)\.webp"\)/);
+        im.onload = got; if (gem) im.src = gem[1] + "-turn.webp";
+      });
+    }, { rootMargin: "100% 0px" });
+    near.observe(fig);
+  }
   function choice() {
     var on = document.querySelector('.duo input[name^="worry"]:checked');
     return on ? on.value : null;

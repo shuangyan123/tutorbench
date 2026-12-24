@@ -143,6 +143,8 @@
       for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
       return "";
     }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
     // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
     function shelved(to) {
       var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
@@ -176,10 +178,11 @@
       } catch (e) { way = ""; }
       function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
       name(document.querySelector(".bar"), "bar");
-      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
       else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
       var done = function () {
-        root.removeAttribute("data-leaf");
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
         named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
       };
       t.finished.then(done, done);
@@ -347,7 +350,7 @@
             <p class="sn-obj"><span class="en sn-k">In front of everyone</span><span class="zh sn-k" lang="zh-CN">每个人眼前</span><span class="en sn-v">A tree</span><span class="zh sn-v" lang="zh-CN">一棵树</span></p>
             <div class="sn-more">
               <p class="en sn-k">What someone who knows biology may also see</p><p class="zh sn-k" lang="zh-CN">懂生物学的人，还可能看到</p>
-              <ol class="sn-list"><li><span class="en">Cells</span><span class="zh" lang="zh-CN">细胞</span></li><li><span class="en">Photosynthesis</span><span class="zh" lang="zh-CN">光合作用</span></li><li><span class="en">Its evolutionary history</span><span class="zh" lang="zh-CN">它的演化历史</span></li><li><span class="en">Its ties to the whole ecosystem</span><span class="zh" lang="zh-CN">它与整个生态系统的联系</span></li></ol>
+              <ul class="sn-list"><li><span class="en">Cells</span><span class="zh" lang="zh-CN">细胞</span></li><li><span class="en">Photosynthesis</span><span class="zh" lang="zh-CN">光合作用</span></li><li><span class="en">Its evolutionary history</span><span class="zh" lang="zh-CN">它的演化历史</span></li><li><span class="en">Its ties to the whole ecosystem</span><span class="zh" lang="zh-CN">它与整个生态系统的联系</span></li></ul>
             </div>
           </div>
           <figcaption><b><span class="en">Fig. 2</span><span class="zh" lang="zh-CN">图 2</span></b><span class="en">This section’s example. The tree is the same for everyone; the four things listed are what learning lets a person recognize in it.</span><span class="zh" lang="zh-CN">本节的例子。树对谁来说都是同一棵；列出的四样，是学习让人能从中认出的东西。</span></figcaption>

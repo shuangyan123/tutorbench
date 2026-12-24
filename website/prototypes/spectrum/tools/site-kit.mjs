@@ -93,3 +93,20 @@ ${/<figure[^>]*>(?:(?!<\/figure>)[\s\S])*?<img/.test(body) ? `<script src="${pre
 </html>
 `;
 }
+
+const COPY = `<span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span>`;
+/** commands as an operation sheet (spectrum.css, .ops): steps of [what to do, the lines to type] */
+export const ops = (id, steps) => `<div class="ops"><ol>${steps.map(([say, lines], i) => `<li><div><p>${say}</p><pre tabindex="0"><code id="${id}-${i + 1}">${lines.map(esc).join("\n")}</code></pre></div><button type="button" data-copy-from="${id}-${i + 1}" aria-label="Copy step ${i + 1}" data-aria-label-en="Copy step ${i + 1}" data-aria-label-zh="复制第 ${i + 1} 步">${COPY}</button></li>`).join("")}</ol></div>`;
+
+/** the four pages that hold public results, one row under the bar on each of them: the same place on every
+    page, so going from one to the next only moves the line under the name (journal.css, .ev-tabs) */
+export function evidenceTabs(prefix, current, counts) {
+  const tabs = [
+    ["results", "leaderboard/index.html", "Results", "结果", bi("not yet published", "尚未发布")],
+    ["models", "models/index.html", "Models", "模型", String(counts.models)],
+    ["trials", "data/trials/index.html", "Trials", "评测记录", String(counts.trials)],
+    ["matrix", "data/heatmap/index.html", "Evidence Matrix", "证据矩阵", bi(`${counts.cases} cases`, `${counts.cases} 个案例`)],
+  ];
+  if (counts.models + counts.trials > 0) throw new Error("public results exist: the first tab may no longer say “not yet published”");
+  return `<nav class="ev-tabs" aria-label="Results and evidence" data-aria-label-en="Results and evidence" data-aria-label-zh="结果与证据"><ul class="wrap">${tabs.map(([key, href, en, zh, note]) => `<li><a href="${prefix}${href}"${key === current ? ' aria-current="page"' : ""}><b>${bi(en, zh)}</b> <span>${note}</span></a></li>`).join("")}</ul></nav>`;
+}

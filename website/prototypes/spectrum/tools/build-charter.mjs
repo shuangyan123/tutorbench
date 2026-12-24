@@ -4,7 +4,8 @@
 // (src/site/charter.ts), after checking that the editions are aligned. Only the page's own labels
 // (contents, version, status and so on) are written below, in both languages.
 //
-// The page is a document, not an essay or a cover: no picture, no cards, no icons, no motion. A title
+// The page is a document, not an essay or a cover: no picture, no cards, no icons, no motion. Two controls
+// (both.js): the two languages side by side, and a revision's sentences marked in the text. A title
 // page with the document's facts, a table of contents, then one row per section: the numeral and title
 // in a margin that stays beside the text while it is read, the text in one comfortable column. The
 // closing lines, the Charter's notes, then the revision history.
@@ -42,15 +43,31 @@ const time = (iso) => `<time datetime="${esc(iso)}">${bi(esc(dateEn(iso)), esc(d
 // it (archive/principles.json; charter.css .ch-q:target); the text itself is not changed
 const QUOTES = JSON.parse(readFileSync(join(REPO, "archive/principles.json"), "utf8")).principles.filter((p) => p.standing === "charter" && p.quote);
 const found = new Set();
+// the sentences each revision wrote (tools/charter-changes.mjs): the revision history marks them in the text
+const CHANGES = JSON.parse(readFileSync(join(PROTO, "tools/charter-changes.json"), "utf8")).revisions;
+const marked = { en: new Set(), zh: new Set() };
+/** text[from, to), with every sentence a revision wrote in a span of its own */
+const withChanges = (text, lang, from, to) => {
+  const spans = CHANGES.flatMap((r) => r[lang].map((words, k) => ({ rev: r.version, k, words, at: text.indexOf(words) }))).filter((c) => c.at >= 0).sort((a, b) => a.at - b.at);
+  let html = "", at = from;
+  for (const c of spans) {
+    marked[lang].add(c.words);
+    const [a, b] = [Math.max(from, c.at), Math.min(to, c.at + c.words.length)];
+    if (a >= b) continue;
+    html += `${esc(text.slice(at, a))}<span class="ch-was" data-wrote="${esc(c.rev)}" data-s="${c.k}">${esc(text.slice(a, b))}</span>`;
+    at = b;
+  }
+  return html + esc(text.slice(at, to));
+};
 const withQuotes = (text, lang) => {
   // the principle's quotation marks and its closing stop are its own, and its apostrophes are curly
   const wordsOf = (p) => p.quote[lang].replace(/^“|[.。]?”$/gu, "").replaceAll("’", "'");
   const p = QUOTES.find((q) => text.replaceAll("’", "'").includes(wordsOf(q)));
-  if (!p) return esc(text);
+  if (!p) return withChanges(text, lang, 0, text.length);
   const at = text.replaceAll("’", "'").indexOf(wordsOf(p));
   const end = at + wordsOf(p).length;
   found.add(`${p.id} ${lang}`);
-  return `${esc(text.slice(0, at))}<span class="ch-q" id="q-${p.id}${lang === "zh" ? "-zh" : ""}">${esc(text.slice(at, end))}</span>${esc(text.slice(end))}`;
+  return `${withChanges(text, lang, 0, at)}<span class="ch-q" id="q-${p.id}${lang === "zh" ? "-zh" : ""}">${withChanges(text, lang, at, end)}</span>${withChanges(text, lang, end, text.length)}`;
 };
 
 /** one section: the margin (numeral, title, anchor) and the text */
@@ -59,7 +76,7 @@ function section(e, z) {
   const blocks = e.blocks.map((block, i) => {
     const other = z.blocks[i];
     if (block.kind === "list") {
-      return `<ul class="ch-list">${block.items.map((item, j) => `<li>${bi(esc(item), esc(other.items[j]))}</li>`).join("")}</ul>`;
+      return `<ul class="ch-list">${block.items.map((item, j) => `<li>${bi(withChanges(item, "en", 0, item.length), withChanges(other.items[j], "zh", 0, other.items[j].length))}</li>`).join("")}</ul>`;
     }
     return biP("p", i === 0 ? "ch-first" : "", withQuotes(block.text, "en"), withQuotes(other.text, "zh"));
   }).join("\n        ");
@@ -72,7 +89,7 @@ function section(e, z) {
         <p class="zh ch-sub" lang="en">${esc(z.englishTitle)}</p>
         <a class="ch-anchor" href="#${id}" data-aria-label-en="${esc(`Link to this section: ${e.title}`)}" data-aria-label-zh="${esc(`本节链接：${z.title}`)}" aria-label="${esc(`Link to this section: ${e.title}`)}">§</a>
       </div>
-      <div class="ch-text prose${rest <= 760 ? " ch-two" : ""}">
+      <div class="ch-text prose${rest <= 760 ? " ch-two" : ""}" data-twin>
         ${blocks}
       </div>
     </section>`;
@@ -90,9 +107,16 @@ const [closingEn, closingZh] = [en.closing.find((s) => !/[一-鿿]/u.test(s.join
 if (closingEn === undefined || closingZh === undefined) throw new Error("the closing needs an English and a Chinese stanza");
 const lines = (stanza) => stanza.map(esc).join("<br>");
 
+// each row of the history can point into the text: the sentences it wrote are lit, one after another
+const showChange = (r) => {
+  const c = CHANGES.find((x) => x.version === (r.version ?? r.date));
+  if (!c) return "";
+  const n = (count) => (count === 1 ? "1 sentence" : `${count} sentences`);
+  return ` <button type="button" class="ch-show" data-show="${esc(c.version)}" aria-pressed="false" data-of-en="${esc(dateEn(r.date))}" data-of-zh="${esc(dateZh(r.date))}">${bi(`Show in the text: ${n(c.en.length)}`, `在正文里标出：${c.zh.length} 句`)}</button>`;
+};
 const revisions = en.revisions.map((r, i) => {
   const rz = zh.revisions[i];
-  return `<tr><th scope="row">${r.version === undefined ? "—" : `v${esc(r.version)}`}</th><td>${time(r.date)}</td><td>${bi(esc(r.status), esc(rz.status))}</td><td>${bi(esc(r.change), esc(rz.change))}</td></tr>`;
+  return `<tr><th scope="row">${r.version === undefined ? "—" : `v${esc(r.version)}`}</th><td>${time(r.date)}</td><td>${bi(esc(r.status), esc(rz.status))}</td><td>${bi(esc(r.change), esc(rz.change))}${showChange(r)}</td></tr>`;
 }).join("\n            ");
 
 // the notes are part of the Charter's text: titles and words from the files, links as the files give them
@@ -125,11 +149,12 @@ const kicker = approved
 const body = `<main id="main" class="ch">
   <header class="ch-head">
     <div class="wrap">
-${approved ? "" : `      <p class="essay-meta kicker"><span class="issue">${bi("Charter", "宪章")}</span><span class="rule" aria-hidden="true"></span>${kicker}</p>\n`}      <h1 class="ch-title" id="charter-title">${bi(esc(en.title).replace(/ Charter$/u, " <em>Charter</em>"), esc(zh.title).replace(/ 宪章$/u, " <em>宪章</em>"))}</h1>
+${approved ? "" : `      <p class="essay-meta kicker"><span class="issue">${bi("Charter", "宪章")}</span><span class="rule" aria-hidden="true"></span>${kicker}</p>\n`}      <h1 class="ch-title" id="charter-title">${bi(esc(en.title), esc(zh.title).replace(/ 宪章$/u, ' <span class="ch-ln">宪章</span>'))}</h1>
       <p class="zh ch-alt" lang="en">${esc(zh.alternateTitle)}</p>
       <dl class="ch-ledger${facts.length === 4 ? "" : ` ch-ledger-${facts.length}`}">
         ${facts.map(([term, value]) => `<div><dt>${term}</dt> <dd>${value}</dd></div>`).join("\n        ")}
       </dl>
+      <p class="ch-both"><button type="button" class="text-link" data-both aria-pressed="false" data-on-en="Back to one language" data-on-zh="回到一种语言">${bi("Read English and Chinese side by side", "中英左右对照")}</button></p>
     </div>
   </header>
 
@@ -192,8 +217,9 @@ ${approved ? "" : `      <p class="essay-meta kicker"><span class="issue">${bi("
   </section>
 </main>`;
 
+for (const lang of ["en", "zh"]) for (const c of CHANGES) for (const words of c[lang]) if (!marked[lang].has(words)) throw new Error(`a revision wrote a sentence the Charter does not hold (run tools/charter-changes.mjs): ${words}`);
 if (found.size !== QUOTES.length * 2) throw new Error(`archive/principles.json quotes a sentence the Charter does not hold: found ${[...found].join(", ")}`);
 const out = join(PROTO, "charter/index.html");
 mkdirSync(join(out, ".."), { recursive: true });
-writeFileSync(out, frame({ prefix: "../", title: CHARTER_PAGE.title, titleZh: zh.title, description: CHARTER_PAGE.description, body, current: "charter", css: ["journal.css", "charter.css"] }));
+writeFileSync(out, frame({ prefix: "../", title: CHARTER_PAGE.title, titleZh: zh.title, description: CHARTER_PAGE.description, body, current: "charter", css: ["journal.css", "charter.css"], scripts: ["both.js"] }));
 process.stdout.write(`charter: ${approved ? `approved, ${en.date}` : `draft v${en.version}`}, ${en.sections.length} sections, ${en.notes.length} notes\n`);

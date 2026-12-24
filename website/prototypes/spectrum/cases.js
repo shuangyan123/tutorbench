@@ -275,7 +275,8 @@
       before = from[Math.floor(Math.random() * from.length)];
       var card = before.querySelector("a").cloneNode(true);
       drawn.textContent = ""; drawn.appendChild(card);
-      if (!calm() && card.animate) card.animate([{ transform: "translateY(104%)" }, { transform: "translateY(-3%)", offset: 0.75 }, { transform: "none" }], { duration: 760, easing: "cubic-bezier(.2,.7,.2,1)" });
+      drawn.parentNode.dispatchEvent(new window.CustomEvent("scrub-hold", { detail: 1 }));   // the drawer is open for it
+      if (!calm() && card.animate) card.animate([{ opacity: 0, transform: "translate(-34%, -92%) scale(.34)" }, { opacity: 1, transform: "translate(-30%, -96%) scale(.42)", offset: 0.25 }, { transform: "none" }], { duration: 1050, delay: 260, fill: "backwards", easing: "cubic-bezier(.3,.7,.2,1)" });
       var r = drawn.getBoundingClientRect();
       if (r.top < 0 || r.bottom > window.innerHeight) drawn.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" });
     });

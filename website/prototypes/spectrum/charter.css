@@ -25,23 +25,25 @@
   font-size: clamp(60px, 13vw, 220px); line-height: .82; margin: 0 auto; max-width: 5.4em; color: var(--ink);
   overflow-wrap: break-word;   /* only at 200% text, where one word is wider than the page */
 }
-.ch-title em { font-style: italic; display: block; }
 :root[data-lang="zh"] .ch-title { font-weight: 600; font-size: clamp(44px, 8.4vw, 144px); line-height: 1.1; letter-spacing: 0; max-width: 8em; }
-:root[data-lang="zh"] .ch-title em { font-style: normal; }
+.ch-title .ch-ln { display: block; }   /* a line of its own whatever the font: the page does not jump when the web font arrives */
 .ch-alt { margin: 22px 0 0; font-family: var(--ch-latin); font-style: italic; font-weight: 400; font-size: clamp(22px, 2.4vw, 36px); line-height: 1.2; color: var(--ink-3); }
 
 /* the document's facts, on one ruled line under the title */
-.ch-ledger { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 52px; margin: clamp(36px, 4.6vw, 68px) 0 0; padding: 15px 0 16px; border-top: 4px double var(--ink); border-bottom: 1px solid var(--ink); font: italic 400 18px/1.45 var(--f-text); color: var(--ink); }
+.ch-ledger { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 52px; margin: clamp(36px, 4.6vw, 68px) 0 0; padding: 15px 0 16px; border-top: var(--rule-1); border-bottom: var(--rule-2); font: italic 400 18px/1.45 var(--f-text); color: var(--ink); }
 .ch-ledger dt, .ch-ledger dd { display: inline; margin: 0; }
 .ch-ledger > div:last-child dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* "Languages": the sentence says so itself */
-.ch-ledger dd a { margin-left: 8px; color: var(--ink-3); border-bottom: 1px solid var(--hair-2); transition: color .2s, border-color .2s; }
+.ch-ledger dd a { margin-left: 8px; color: var(--ink-3); border-bottom: var(--rule-3); transition: color .2s, border-color .2s; }
 .ch-ledger dd a:hover { color: var(--lead); border-bottom-color: currentColor; }
 :root[data-lang="zh"] .ch-ledger { font-style: normal; font-size: 16px; line-height: 1.7; }
+:root[data-lang="zh"] .ch-ledger dd { word-break: keep-all; overflow-wrap: anywhere; }
+@media (max-width: 400px) { :root[data-lang="zh"] .ch-ledger { font-size: 15px; } }
+:root[data-lang="zh"] .ch-contents li { display: inline-block; }   /* a section keeps its number, its name and the stroke after it on one line */
 
 /* ------------------------------------------------------------------ contents: run on, as in an old title page */
 .ch-contents { padding-block: clamp(30px, 3.8vw, 56px) clamp(56px, 7vw, 104px); text-align: center; }
 .ch-contents h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.ch-contents ol { list-style: none; margin: 0 auto; padding: 0; max-width: 62em; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(20px, 1.8vw, 28px); line-height: 1.62; text-wrap: balance; }
+.ch-contents ol { list-style: none; margin: 0 auto; padding: 0; max-width: 62em; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: var(--d1); line-height: 1.62; text-wrap: balance; }
 .ch-contents li { display: inline; }
 .ch-contents li:not(:last-child)::after { content: "\00a0/ "; padding-inline: .1em .3em; color: rgba(14, 15, 20, .3); }
 .ch-contents a { color: var(--ink); transition: color .2s; }
@@ -54,12 +56,12 @@
 .ch-body { padding-bottom: clamp(24px, 3vw, 40px); }
 .ch-sec { display: grid; grid-template-columns: var(--ch-col) minmax(0, 1fr); gap: clamp(24px, 5vw, 80px); padding-block: clamp(40px, 5.4vw, 84px) clamp(32px, 4.4vw, 60px); }
 .ch-rail { min-width: 0; align-self: start; }
-.ch-h { margin: 0; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(27px, 2.5vw, 37px); line-height: 1.08; letter-spacing: var(--serif-ls, -.015em); text-wrap: balance; color: var(--ink); }
+.ch-h { margin: 0; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: var(--d3); line-height: 1.08; letter-spacing: var(--serif-ls, -.015em); text-wrap: balance; color: var(--ink); }
 .ch-h .ch-t { display: block; }
 .ch-num { display: block; margin: 0 0 14px; font-family: var(--ch-latin); font-weight: 400; font-size: clamp(56px, 5.6vw, 88px); line-height: .82; letter-spacing: -.01em; color: var(--lead); }
-:root[data-lang="zh"] .ch-h { font-weight: 600; font-size: clamp(22px, 1.95vw, 28px); line-height: 1.38; letter-spacing: .01em; }
-.ch-sub { margin: 8px 0 0; font-family: var(--ch-latin); font-style: italic; font-size: 19px; line-height: 1.25; color: var(--ink-3); }
-.ch-anchor { display: inline-block; min-width: 24px; margin: 14px 0 0; padding: 6px 10px 6px 0; font: 500 13px/1 var(--f-mono); color: var(--ink-3); opacity: .6; transition: opacity .2s, color .2s; }
+:root[data-lang="zh"] .ch-h { font-weight: 600; font-size: var(--d2); line-height: 1.38; letter-spacing: .01em; }
+.ch-sub { margin: 8px 0 0; font-family: var(--ch-latin); font-style: italic; font-size: 20px; line-height: 1.25; color: var(--ink-3); }
+.ch-anchor { display: inline-block; min-width: 24px; margin: 14px 0 0; padding: 6px 10px 6px 0; font: 500 14px/1 var(--f-mono); color: var(--ink-3); opacity: .6; transition: opacity .2s, color .2s; }
 .ch-anchor:hover, .ch-anchor:focus-visible { opacity: 1; color: var(--lead); }
 /* with a mouse the § appears only beside the section being read; on a touch screen it stays, faint */
 @media (hover: hover) { .ch-anchor { opacity: 0; } .ch-sec:hover .ch-anchor { opacity: .6; } .ch-sec .ch-anchor:hover, .ch-sec .ch-anchor:focus-visible { opacity: 1; } }
@@ -72,52 +74,51 @@
 .ch-text > :last-child { margin-bottom: 0; }
 /* each section opens on its thesis, in display type: read only these and the whole Charter has been read */
 .ch-text > p.ch-first { max-width: 19em; margin-bottom: clamp(18px, 2.2vw, 32px); font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(29px, 3.5vw, 54px); line-height: 1.05; letter-spacing: -.014em; text-align: start; text-wrap: pretty; color: var(--ink); }
-:root[data-lang="zh"] .ch-text > p.ch-first { max-width: 24em; font-family: var(--f-text); font-weight: 600; font-size: clamp(21px, 2.1vw, 32px); line-height: 1.58; letter-spacing: 0; }
+:root[data-lang="zh"] .ch-text > p.ch-first { max-width: 24em; font-family: var(--f-text); font-weight: 600; font-size: var(--d2); line-height: 1.58; letter-spacing: 0; }
 @media (min-width: 1061px) {
   .ch-two { columns: 2; column-gap: clamp(28px, 3.4vw, 52px); }
   .ch-two > .ch-first { column-span: all; }
   .ch-two > p:not(.ch-first) { break-inside: avoid; }
 }
-.ch-list { list-style: none; margin: .1em 0 1.15em; padding: 0; border-top: 1px solid var(--hair-2); text-align: start; }
-.ch-list li { padding: .62em 0 .66em; border-bottom: 1px solid var(--hair-2); }
+.ch-list { list-style: none; margin: .1em 0 1.15em; padding: 0; border-top: var(--rule-3); text-align: start; }
+.ch-list li { padding: .62em 0 .66em; border-bottom: var(--rule-3); }
 
 /* ------------------------------------------------------------------ closing */
-.ch-close { display: grid; grid-template-columns: var(--ch-col) minmax(0, 1fr); gap: 0 clamp(24px, 5vw, 80px); padding-block: clamp(48px, 7vw, 104px) clamp(40px, 6vw, 88px); border-top: 1px solid var(--ink); }
+.ch-close { display: grid; grid-template-columns: var(--ch-col) minmax(0, 1fr); gap: 0 clamp(24px, 5vw, 80px); padding-block: clamp(48px, 7vw, 104px) clamp(40px, 6vw, 88px); border-top: var(--rule-2); }
 .ch-motto { grid-column: 2; margin: 0; font-family: var(--f-display); font-style: italic; font-weight: 400; font-size: clamp(30px, 3.5vw, 52px); line-height: 1.14; letter-spacing: -.01em; color: var(--ink); }
-:root[data-lang="zh"] .ch-motto { font-style: normal; font-weight: 600; font-size: clamp(23px, 2.5vw, 36px); line-height: 1.55; letter-spacing: .02em; }
-:root[data-lang="zh"] .ch-motto.ch-motto-alt { margin-top: 26px; font-family: var(--ch-latin); font-style: italic; font-weight: 400; font-size: clamp(19px, 1.7vw, 24px); line-height: 1.35; letter-spacing: 0; color: var(--ink-3); }
+:root[data-lang="zh"] .ch-motto { font-style: normal; font-weight: 600; font-size: var(--d3); line-height: 1.55; letter-spacing: .02em; }
+:root[data-lang="zh"] .ch-motto.ch-motto-alt { margin-top: 26px; font-family: var(--ch-latin); font-style: italic; font-weight: 400; font-size: var(--d1); line-height: 1.35; letter-spacing: 0; color: var(--ink-3); }
 
 /* ------------------------------------------------------------------ the record */
 .ch-doc { display: grid; grid-template-columns: var(--ch-col) minmax(0, 1fr); gap: clamp(24px, 5vw, 80px); padding-block: clamp(40px, 5vw, 72px) clamp(64px, 9vw, 128px); border-top: 2px solid var(--ink); }
 .ch-doc .kicker { margin: 6px 0 14px; }
-.ch-doc .ch-h { font-size: clamp(24px, 2.1vw, 31px); }
-:root[data-lang="zh"] .ch-doc .ch-h { font-size: clamp(20px, 1.7vw, 24px); }
-.ch-doc-text { min-width: 0; max-width: 46em; font: 400 15.5px/1.6 var(--f-ui); color: var(--ink-2); }
+.ch-doc .ch-h { font-size: var(--d2); }
+:root[data-lang="zh"] .ch-doc .ch-h { font-size: var(--d1); }
+.ch-doc-text { min-width: 0; max-width: 46em; font: 400 16px/1.6 var(--f-ui); color: var(--ink-2); }
 .ch-doc-text > p { margin: 22px 0 0; max-width: 37em; text-wrap: pretty; }
 .ch-doc-next { border-top-width: 1px; }
 /* the notes: part of the Charter's text, set as a list of short articles */
-.ch-notes { margin: 0; border-top: 1px solid var(--ink); }
-.ch-note { padding: 16px 0 18px; border-bottom: 1px solid var(--hair-2); scroll-margin-top: calc(var(--bar-h) + 24px); }
-.ch-note dt { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(20px, 1.6vw, 23px); line-height: 1.2; letter-spacing: var(--serif-ls, -.01em); color: var(--ink); }
-:root[data-lang="zh"] .ch-note dt { font-weight: 600; font-size: 17px; line-height: 1.5; letter-spacing: .01em; }
+.ch-notes { margin: 0; border-top: var(--rule-2); }
+.ch-note { padding: 16px 0 18px; border-bottom: var(--rule-3); scroll-margin-top: calc(var(--bar-h) + 24px); }
+.ch-note dt { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: var(--d1); line-height: 1.2; letter-spacing: var(--serif-ls, -.01em); color: var(--ink); }
+:root[data-lang="zh"] .ch-note dt { font-weight: 600; font-size: 18px; line-height: 1.5; letter-spacing: .01em; }
 .ch-note dd { margin: 6px 0 0; max-width: 40em; font-size: 16px; line-height: 1.62; color: var(--ink-2); }
 :root[data-lang="zh"] .ch-note dd { line-height: 1.85; }
 .ch-note dd p { margin: 0; text-wrap: pretty; }
-.ch-note dd a, .ch-doc-text > p a { color: var(--ink); border-bottom: 1px solid var(--hair-2); transition: color .2s, border-color .2s; }
+.ch-note dd a, .ch-doc-text > p a { color: var(--ink); border-bottom: var(--rule-3); transition: color .2s, border-color .2s; }
 .ch-note dd a:hover { color: var(--lead); border-bottom-color: currentColor; }
 .ch-table { overflow-x: auto; }
 .ch-table:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 .ch-revs { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums lining-nums; }
-.ch-revs th, .ch-revs td { padding: 11px 16px 11px 0; text-align: left; vertical-align: baseline; border-bottom: 1px solid var(--hair); }
-.ch-revs thead th { font: 500 10.5px/1.2 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); padding-top: 10px; padding-bottom: 9px; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink); white-space: nowrap; }
-:root[data-lang="zh"] .ch-revs thead th { font-family: var(--f-mono), var(--f-ui); letter-spacing: .04em; font-size: 11.5px; }
-.ch-revs tbody th { font: 500 13px/1.5 var(--f-mono); color: var(--ink); white-space: nowrap; }
+.ch-revs th, .ch-revs td { padding: 11px 16px 11px 0; text-align: left; vertical-align: baseline; border-bottom: var(--rule-3); }
+.ch-revs thead th { font: var(--label); color: var(--ink-2); padding-top: 10px; padding-bottom: 9px; border-top: 2px solid var(--ink); border-bottom: var(--rule-2); white-space: nowrap; }
+.ch-revs tbody th { font: 500 14px/1.5 var(--f-mono); color: var(--ink); white-space: nowrap; }
 .ch-revs tbody td:nth-child(2), .ch-revs tbody td:nth-child(3) { white-space: nowrap; }
-.ch-revs tbody tr:last-child > * { border-bottom: 1px solid var(--ink); }
-.ch-src { list-style: none; margin: 30px 0 0; padding: 0; border-top: 1px solid var(--hair-2); }
-.ch-src a { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--hair-2); color: var(--ink); transition: color .2s; }
+.ch-revs tbody tr:last-child > * { border-bottom: var(--rule-2); }
+.ch-src { list-style: none; margin: 30px 0 0; padding: 0; border-top: var(--rule-3); }
+.ch-src a { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 0; border-bottom: var(--rule-3); color: var(--ink); transition: color .2s; }
 .ch-src a:hover { color: var(--lead); }
-.ch-src code { font: 400 13px/1.3 var(--f-mono); color: var(--ink-3); }
+.ch-src code { font: 400 14px/1.3 var(--f-mono); color: var(--ink-3); }
 .ch-src svg { margin-left: auto; }
 
 /* ------------------------------------------------------------------ the margin stays beside its text */
@@ -134,14 +135,14 @@
   .ch-text, .ch-doc-text { max-width: 40em; }
 }
 @media (max-width: 620px) {
-  .ch-ledger { font-size: 16.5px; }
+  .ch-ledger { font-size: 16px; }
   :root[data-lang="zh"] .ch-text { text-align: start; }
   /* the record as a register entry: version, date and status on one line, the change beneath */
   .ch-revs thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .ch-revs, .ch-revs tbody { display: block; }
   .ch-revs tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 12px 0 13px; border-top: 2px solid var(--ink); }
-  .ch-revs tbody tr + tr { border-top: 1px solid var(--hair); }
-  .ch-revs tbody tr:last-child { border-bottom: 1px solid var(--ink); }
+  .ch-revs tbody tr + tr { border-top: var(--rule-3); }
+  .ch-revs tbody tr:last-child { border-bottom: var(--rule-2); }
   .ch-revs tbody tr > * { display: block; padding: 0; border: 0; }
   .ch-revs tbody tr:last-child > * { border-bottom: 0; }
   .ch-revs tbody td:last-child { flex: 1 1 100%; margin-top: 4px; }
@@ -152,7 +153,7 @@
 
 /* phones: no small label under 11px (the desktop sizes stay as they are) */
 @media (max-width: 640px) {
-  .ch-revs thead th { font-size: 11px; }
+  .ch-revs thead th { font-size: 12px; }
 }
 
 /* ------------------------------------------------------------------ the reading index (spectrum.js §7b)
@@ -164,13 +165,13 @@
   .ch-index { display: block; position: fixed; z-index: 5; top: 50%; right: max(14px, env(safe-area-inset-right, 0px)); transform: translateY(-50%); }
   .ch-index[hidden] { display: none; }
   .ch-index ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-  .ch-index a { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 30px; min-height: 26px; padding: 0 6px; font: 500 11px/1 var(--f-mono); letter-spacing: .06em; color: var(--ink-3); }
+  .ch-index a { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 30px; min-height: 26px; padding: 0 6px; font: 500 12px/1 var(--f-mono); letter-spacing: .06em; color: var(--ink-3); }
   .ch-index a::before { content: ""; width: 0; height: 1px; background: var(--ink); }
   .ch-index a:hover, .ch-index a[aria-current] { color: var(--ink); }
   .ch-index a[aria-current]::before { width: 14px; }
   .ch-index a::after { content: attr(data-name); position: absolute; right: 100%; padding: 7px 12px 8px; white-space: nowrap; background: rgba(247, 248, 252, .94); font: italic 400 16px/1 var(--f-text); letter-spacing: 0; color: var(--ink); opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none; }
   .ch-index a:is(:hover, :focus-visible)::after { opacity: 1; visibility: visible; }
-  :root[data-lang="zh"] .ch-index a::after { font-style: normal; font-size: 14.5px; }
+  :root[data-lang="zh"] .ch-index a::after { font-style: normal; font-size: 14px; }
 }
 
 /* a sentence a principle in the Archive quotes: arrived at by its own link, it is lit, and stays so while
@@ -180,3 +181,29 @@
 @keyframes ch-lit { from { background-size: 0 .62em; } }
 @media (prefers-reduced-motion: reduce) { .ch-q:target { animation: none; } }
 @media (forced-colors: active) { .ch-q:target { outline: 1px solid Highlight; outline-offset: 3px; } }
+
+/* ------------------------------------------------------------------ the two languages side by side (both.js) */
+.ch-both { margin: 22px 0 0; }
+.ch-text.is-both { max-width: none; columns: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(24px, 3.4vw, 56px); align-items: start; }
+.ch-text.is-both > :not(.ch-first) { max-width: none; }
+.ch-text.is-both > p.ch-first { max-width: none; font-size: var(--d2); line-height: 1.16; }
+.ch-text.is-both > * { text-align: start; }
+.ch-text.is-both > .is-twin { color: var(--ink-2); }
+.ch-text.is-both > p.ch-first:lang(zh) { font-family: var(--f-text); font-weight: 600; font-size: var(--d1); line-height: 1.6; letter-spacing: 0; }
+.ch-text.is-both > p.ch-first:lang(en) { font-family: var(--ch-latin); font-weight: var(--serif-w, 500); font-size: var(--d2); line-height: 1.2; letter-spacing: -.012em; }
+.ch-text.is-both > .is-twin:lang(zh) { line-height: 1.8; }
+@media (max-width: 760px) { .ch-text.is-both { grid-template-columns: minmax(0, 1fr); } .ch-text.is-both > .is-twin { margin-bottom: 2em; padding-left: 14px; border-left: 1px solid var(--hair-2); } }
+
+/* a revision's sentences, lit in the text; the one the reader is at has a line under it */
+.ch-show { display: block; width: fit-content; padding: 3px 0; margin: 6px 0 4px; border: 0; border-bottom: 1px solid var(--lead); background: none; font: 500 14px/1.4 var(--f-ui); color: var(--lead); cursor: pointer; white-space: nowrap; }
+.ch-show[aria-pressed="true"] { background: rgba(255, 214, 198, .6); }
+.ch-was { transition: background-color .4s ease; }
+.ch-was.is-lit { background-color: rgba(255, 214, 198, .55); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding-block: .08em; border-radius: 2px; }
+.ch-was.is-at { background-color: rgba(255, 202, 182, .85); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+.ch-walk { position: fixed; z-index: 30; left: 50%; bottom: max(18px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 24px); padding: 6px 8px 6px 18px; border-radius: 26px; background: var(--paper); color: var(--ink); font: 400 14px/1.3 var(--f-ui); box-shadow: var(--float); }
+.ch-walk[hidden] { display: none; }
+.ch-walk b { min-width: 4.2em; margin-left: 10px; font: 500 14px/1 var(--f-mono); }
+.ch-walk button { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 16px; cursor: pointer; }
+.ch-walk button:hover { background: var(--lead-soft); }
+@media (forced-colors: active) { .ch-was.is-lit { background: Mark; color: MarkText; } }
+@media print { .ch-both, .ch-walk { display: none; } .ch-was.is-lit { background: none; } }

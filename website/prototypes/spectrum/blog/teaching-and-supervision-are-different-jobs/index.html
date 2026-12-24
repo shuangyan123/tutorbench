@@ -143,6 +143,8 @@
       for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
       return "";
     }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
     // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
     function shelved(to) {
       var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
@@ -176,10 +178,11 @@
       } catch (e) { way = ""; }
       function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
       name(document.querySelector(".bar"), "bar");
-      if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
       else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
       var done = function () {
-        root.removeAttribute("data-leaf");
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
         named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
       };
       t.finished.then(done, done);
@@ -288,7 +291,7 @@
       <div class="prose">
         <h2 id="todays-teacher-is-several-jobs-in-one"><span class="no">§1</span><span><span class="en">Today's teacher is several jobs in one</span><span class="zh" lang="zh-CN">今天的教师其实把多种工作合在一起</span></span></h2>
         <figure class="fig fig-margin" id="fig1">
-          <ol class="ledger"><li><span class="en">Explains content</span><span class="zh" lang="zh-CN">讲解内容</span></li><li><span class="en">Diagnoses mistakes</span><span class="zh" lang="zh-CN">诊断错误</span></li><li><span class="en">Prepares exercises</span><span class="zh" lang="zh-CN">准备练习</span></li><li><span class="en">Grades work</span><span class="zh" lang="zh-CN">批改作业</span></li><li><span class="en">Answers questions</span><span class="zh" lang="zh-CN">回答问题</span></li><li><span class="en">Motivates students</span><span class="zh" lang="zh-CN">激励学生</span></li><li><span class="en">Manages behavior</span><span class="zh" lang="zh-CN">管理行为</span></li><li><span class="en">Communicates with families</span><span class="zh" lang="zh-CN">与家庭沟通</span></li><li><span class="en">Is responsible for a room full of minors</span><span class="zh" lang="zh-CN">对一屋子的未成年人负责</span></li></ol>
+          <ul class="ledger"><li><span class="en">Explains content</span><span class="zh" lang="zh-CN">讲解内容</span></li><li><span class="en">Diagnoses mistakes</span><span class="zh" lang="zh-CN">诊断错误</span></li><li><span class="en">Prepares exercises</span><span class="zh" lang="zh-CN">准备练习</span></li><li><span class="en">Grades work</span><span class="zh" lang="zh-CN">批改作业</span></li><li><span class="en">Answers questions</span><span class="zh" lang="zh-CN">回答问题</span></li><li><span class="en">Motivates students</span><span class="zh" lang="zh-CN">激励学生</span></li><li><span class="en">Manages behavior</span><span class="zh" lang="zh-CN">管理行为</span></li><li><span class="en">Communicates with families</span><span class="zh" lang="zh-CN">与家庭沟通</span></li><li><span class="en">Is responsible for a room full of minors</span><span class="zh" lang="zh-CN">对一屋子的未成年人负责</span></li></ul>
           <figcaption><b><span class="en">Fig. 1</span><span class="zh" lang="zh-CN">图 1</span></b><span class="en">The bundle, as listed in this section: one adult, nine jobs.</span><span class="zh" lang="zh-CN">本节列出的“打包”：一个成年人，九项工作。</span></figcaption>
         </figure>
         <p class="en first">A classroom teacher explains content, diagnoses mistakes, prepares exercises, grades work, answers questions, motivates students, manages behavior, communicates with families, and remains responsible for a room full of minors. These functions are packaged together because historically the same adult had to be present to perform the teaching.</p><p class="zh first" lang="zh-CN">课堂教师要讲解内容、诊断错误、准备练习、批改作业、回答问题、激励学生、管理行为、与家庭沟通，还要对一屋子的未成年人负责。这些职能之所以被打包在一起，是因为历史上同一个成年人必须在场才能完成教学。</p>

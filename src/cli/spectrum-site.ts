@@ -24,29 +24,18 @@ export interface SpectrumSiteOptions {
 
 const ZH_PREFIX = "zh-cn/";
 const NOT_FOUND = "404.html";
-/** The model detail template has its own folder in the redesign; the public URL stays /models/[modelId]/. */
+/** A page published at more than one address. */
 const PAGE_ALIASES: Readonly<Record<string, readonly string[]>> = {};
 /** Existing routes without a page of their own in the redesign: they send the reader to the closest page. */
-const REDIRECTS: Readonly<Record<string, string>> = {};
+const REDIRECTS: Readonly<Record<string, string>> = {
+  // a profile of its own comes with the first public model; until then the models page is the whole story
+  "models/profile/index.html": "models/index.html",
+};
 /**
  * The old site's placeholder routes (/models/[modelId]/, /data/trials/[trialId]/) were templates, not
- * pages: the redesign does not publish them. The model profile template borrows their metadata with
- * its own title and description.
+ * pages: the redesign does not publish them.
  */
 const isPlaceholderRoute = (path: string): boolean => path.includes("[");
-const PROFILE_COPY = {
-  en: { title: "Model profile contract — Teachometry", description: "The contract a public model profile will follow: model identity, benchmark context and traceable evidence for every result. No public profiles yet." },
-  zh: { title: "模型档案契约 — Teachometry", description: "公开模型档案将遵循的契约：每个结果的模型身份、基准语境与可追溯证据。目前还没有公开档案。" },
-} as const;
-function withOwnCopy(head: string, copy: { readonly title: string; readonly description: string }): string {
-  const title = escapeAttribute(copy.title).replaceAll("<", "&lt;");
-  const description = escapeAttribute(copy.description);
-  return head
-    .replace(/<title>[^<]*<\/title>/u, `<title>${title}</title>`)
-    .replace(/<meta (property="og:title"|name="twitter:title") content="[^"]*">/gu, (_tag, key: string) => `<meta ${key} content="${title}">`)
-    .replace(/<meta (name="description"|property="og:description"|name="twitter:description") content="[^"]*">/gu, (_tag, key: string) => `<meta ${key} content="${description}">`)
-    .replaceAll("models/[modelId]/", "models/profile/");
-}
 
 export function isSpectrumSiteFile(relativePath: string): boolean {
   const [top] = relativePath.split("/");
@@ -172,9 +161,10 @@ function rewriteUrls(html: string, context: PageContext): string {
 
 function rewriteAttributes(html: string, context: PageContext): string {
   // data-poster-m: the phone poster that about.js swaps in for the film; data-code and data-loupe: the lines
-  // of code and the large cover picture that archive.js fetches
+  // of code and the large cover picture that archive.js fetches; data-scrub, data-wax and data-knob: the first
+  // frame of a moving picture (scrub.js, results.js, micro.js), whose folder holds the others
   return html
-    .replace(/(\s(?:href|src|poster|data-poster-m|data-code|data-loupe))="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${mapUrl(value, context)}"`)
+    .replace(/(\s(?:href|src|poster|data-poster-m|data-code|data-loupe|data-scrub|data-wax|data-knob|data-both))="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${mapUrl(value, context)}"`)
     .replace(/(\ssrcset)="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${value
       .split(",")
       .map((candidate) => {
@@ -872,15 +862,12 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
     for (const target of PAGE_ALIASES[source] ?? [source]) {
       for (const zh of [false, true]) {
         const output = zh ? `${ZH_PREFIX}${target}` : target;
-        // the redesign's own model template folder has no existing page: it borrows the
-        // /models/[modelId]/ metadata, which is already noindex
-        const legacyKey = target === "models/profile/index.html" ? output.replace("models/profile/", "models/[modelId]/") : output;
-        const legacy = legacyPages.get(legacyKey);
+        const legacy = legacyPages.get(output);
         if (legacy === undefined) throw new Error(`Spectrum page ${output} has no existing page to take metadata from.`);
         const context: PageContext = { source, output, zh, absolute: source === NOT_FOUND, pages, basePath };
         const card = shareCardFor(cards, zh ? counterpart(output) : output);
         const content = contentLanguage(html);
-        const own = target === "models/profile/index.html" ? withOwnCopy(legacyHead(legacy, legacyKey), PROFILE_COPY[zh ? "zh" : "en"]) : legacyHead(legacy, legacyKey);
+        const own = legacyHead(legacy, output);
         const cardLanguage = content ?? (zh ? "zh" : "en");
         const shared = withShareImage(content === undefined ? own : withContentLocale(own, content), `assets/share/${card}-${cardLanguage}.jpg`, basePath, shareCardCover(cards, card, cardLanguage === "zh"), cardAlts.get(`${card}-${cardLanguage}`));
         const feed = feeds.get(zh);

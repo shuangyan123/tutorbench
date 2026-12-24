@@ -30,6 +30,8 @@
 #        python gems.py combine OUT_DIR [EXPOSURE]     -> OUT_DIR/<name>.png (full size)
 #        python gems.py export OUT_DIR ASSETS_DIR      -> ASSETS_DIR/gem-<k>.webp, -2x and -l (domains: 96 px only)
 #        GEMSET=domains python gems.py ...             the knowledge map's stones (domain-<id>.webp)
+#        python gems.py turn OUT_DIR ASSETS_DIR [FRAMES SPP]   each stone going round once on its upright axis,
+#                                                      as a strip of frames (gem-<k>-turn.webp, 72 px each; 24 96)
 # The site's files: render 576 256, combine 1 (the domain stones too), export into ../assets/gems.
 import math, os, sys, time
 import numpy as np
@@ -333,8 +335,9 @@ def environment():
 
 
 # ---------------------------------------------------------------- render, combine, export
-def render(out, size, spp):
+def render(out, size, spp, turn=0):
     import bpy, addon_utils
+    from mathutils import Matrix, Vector
     os.makedirs(out, exist_ok=True)
     EW, EH, env = environment()
     for st in STONES:
@@ -368,14 +371,17 @@ def render(out, size, spp):
         sc.view_settings.view_transform = "Standard"
         ims = sc.render.image_settings; ims.file_format = "OPEN_EXR"; ims.color_depth = "32"; ims.color_mode = "RGBA"; ims.exr_codec = "ZIP"
         sig = st["sigma"](CENTRES)
-        for g in range(GROUPS):
-            sg = sig[3 * g:3 * g + 3]; dens = float(max(sg.max(), 1e-4))
-            gl.inputs["IOR"].default_value = float(ior(st["nd"], st["disp"], CENTRES[3 * g:3 * g + 3].mean()))
-            va.inputs["Color"].default_value = (*(1 - sg / dens), 1); va.inputs["Density"].default_value = dens
-            img.pixels.foreach_set(env(g).ravel())
-            sc.render.filepath = f"{out}/{st['name']}_p{g}.exr"
-            t = time.time(); bpy.ops.render.render(write_still=True)
-            print(f"{st['name']} pass {g}: {time.time() - t:.1f}s", flush=True)
+        for f in range(turn or 1):
+            if turn:   # round the axis that stands upright in the picture
+                o.matrix_world = Matrix.Rotation(2 * math.pi * f / turn, 4, Vector((0, math.cos(math.radians(26)), math.sin(math.radians(26))))) @ Matrix.Rotation(math.radians(-18), 4, "Z")
+            for g in range(GROUPS):
+                sg = sig[3 * g:3 * g + 3]; dens = float(max(sg.max(), 1e-4))
+                gl.inputs["IOR"].default_value = float(ior(st["nd"], st["disp"], CENTRES[3 * g:3 * g + 3].mean()))
+                va.inputs["Color"].default_value = (*(1 - sg / dens), 1); va.inputs["Density"].default_value = dens
+                img.pixels.foreach_set(env(g).ravel())
+                sc.render.filepath = f"{out}/{st['name']}{f'_f{f:02d}' if turn else ''}_p{g}.exr"
+                t = time.time(); bpy.ops.render.render(write_still=True)
+                print(f"{st['name']} pass {g}: {time.time() - t:.1f}s", flush=True)
 
 
 def combine(out, exposure):
@@ -392,6 +398,30 @@ def combine(out, exposure):
         px = np.concatenate([srgb(tonemap(rgb, exposure)), alpha[..., None]], -1)
         Image.fromarray((np.clip(px, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(f"{out}/{st['name']}.png")
         print(st["name"], "combined")
+
+
+def strip(out, assets, frames, size=72):
+    """the frames of a turn side by side, all cut and reduced like the first one"""
+    import bpy
+    from PIL import Image
+    def load(path):
+        im = bpy.data.images.load(path); w, h = im.size
+        a = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(a); bpy.data.images.remove(im)
+        return a.reshape(h, w, 4)[::-1]
+    for k, st in enumerate(STONES):
+        row = np.zeros((size, size * frames, 4), np.float32); side = None
+        for f in range(frames):
+            P = [load(f"{out}/{st['name']}_f{f:02d}_p{g}.exr") for g in range(GROUPS)]; alpha = P[0][..., 3:]
+            lit = tonemap((np.concatenate([p[..., :3] for p in P], -1) @ W) / np.maximum(alpha, 1e-4), 1.0) * alpha
+            if side is None:
+                ys, xs = np.where(alpha[..., 0] > 0.02); side = max(xs.max() - xs.min(), ys.max() - ys.min()) + 1
+                side = int(side / 0.97); cx, cy = (xs.max() + xs.min() + 1) // 2, (ys.max() + ys.min() + 1) // 2
+            pm = np.concatenate([lit, alpha], -1).astype(np.float32); pad = side; pm = np.pad(pm, ((pad, pad), (pad, pad), (0, 0)))
+            sq = pm[cy + pad - side // 2:cy + pad - side // 2 + side, cx + pad - side // 2:cx + pad - side // 2 + side]
+            row[:, f * size:(f + 1) * size] = np.stack([np.array(Image.fromarray(np.ascontiguousarray(sq[..., c]), "F").resize((size, size), Image.LANCZOS)) for c in range(4)], -1)
+        al = np.clip(row[..., 3:], 0, 1); rgb = np.where(al > 1e-5, np.clip(row[..., :3], 0, None) / np.maximum(al, 1e-5), 0)
+        Image.fromarray((np.clip(np.concatenate([srgb(rgb), al], -1), 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(f"{assets}/gem-{k}-turn.webp", quality=84, method=6)
+        print(st["name"], "turned")
 
 
 def export(out, assets):
@@ -420,6 +450,9 @@ def export(out, assets):
 if __name__ == "__main__":
     cmd, a = sys.argv[1], sys.argv[2:]
     if cmd == "render": render(os.path.abspath(a[0]), int(a[1]) if len(a) > 1 else 576, int(a[2]) if len(a) > 2 else 256)
+    elif cmd == "turn":
+        n = int(a[2]) if len(a) > 2 else 24; os.makedirs(a[0], exist_ok=True)
+        render(os.path.abspath(a[0]), 150, int(a[3]) if len(a) > 3 else 96, n); strip(os.path.abspath(a[0]), os.path.abspath(a[1]), n)
     elif cmd == "combine": combine(os.path.abspath(a[0]), float(a[1]) if len(a) > 1 else 1.0)
     elif cmd == "export": export(os.path.abspath(a[0]), os.path.abspath(a[1]))
     else: raise SystemExit(__doc__ or "usage: gems.py render|combine|export ...")

@@ -119,7 +119,7 @@ def site_text() -> str:
 
 class EnglishText(HTMLParser):
     """Collects the text a page shows in English: everything outside .zh elements (spectrum.css hides
-    those while the page is in English) and outside head, script, style and template."""
+    those while the page is in English), Chinese case cards, and head, script, style and template."""
 
     VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 
@@ -130,7 +130,10 @@ class EnglishText(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag in self.VOID:
             return
-        hides = tag in ("head", "script", "style", "template") or "zh" in (dict(attrs).get("class") or "").split()
+        values = dict(attrs)
+        # a link in Chinese is a card of a Chinese case (/data/): its words show when a reader reaches for it
+        card = tag == "a" and values.get("lang") == "zh-CN" and "cases/" in (values.get("href") or "")
+        hides = tag in ("head", "script", "style", "template") or card or "zh" in (values.get("class") or "").split()
         self.open.append((tag, hides))
         self.hidden += hides
 
@@ -254,7 +257,7 @@ class RoleText(HTMLParser):
 
     VOID = EnglishText.VOID
     LINES = {"pp-line", "md-motto"}
-    BLOCKS = {"pull", "ax-pull", "ax-finding", "cf-q", "jx-say", "mx-t", "mr-notes"}   # mx-t: the matrix prints these in .mx-read
+    BLOCKS = {"pull", "ax-pull", "ax-finding", "cf-q", "jx-say", "mx-t", "mr-notes", "ab-letter"}   # mx-t: the matrix prints these in .mx-read
     INSIDE = {"jx-aside": "h2", "rn-rack": "span", "dc-ways": "b"}   # a class, and the element in it
 
     def __init__(self) -> None:

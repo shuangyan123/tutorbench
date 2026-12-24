@@ -20,9 +20,11 @@ const GITHUB = "https://github.com/shuangyan123/tutorbench";
 const repo = (path) => `${GITHUB}/blob/main/${path}`;
 const DATASET = `${benchmark.dataset.id}@${benchmark.dataset.version}`;
 const ALL_CASES = cases.cases;
-const TUBES = ALL_CASES.slice(0, 4);   // the four the cover's labels name, in the order they stand
-/** four students, each in the page's language */
-const STUDENTS = ALL_CASES.filter((c) => (c.locale ?? "en") !== "zh-CN").slice(0, 4).map((en) => ({ en, zh: ALL_CASES.find((c) => (c.locale ?? "en") === "zh-CN" && c.crossLocaleGroupId === en.crossLocaleGroupId) }));
+/** the rack on the cover: one tube for each situation, with its English and its Chinese case; the coloured ones are the four the Quickstart runs */
+const RACK = ALL_CASES.filter((c) => (c.locale ?? "en") !== "zh-CN").map((en) => ({ en, zh: ALL_CASES.find((c) => (c.locale ?? "en") === "zh-CN" && c.crossLocaleGroupId === en.crossLocaleGroupId) }));
+/** where each tube stands in the picture, in percent of it: left, top, width, height (render/tubes.py BOXES=…) */
+const TUBES = JSON.parse(readFileSync(join(PROTO, "tools/run-tubes.json"), "utf8"));
+if (TUBES.length !== RACK.length || RACK.some((r) => !r.zh)) throw new Error(`run: the rack in the picture holds ${TUBES.length} tubes and the public set has ${RACK.length} situations: render it again`);
 const caseHref = (id) => `../data/cases/${encodeURIComponent(id)}/index.html`;
 
 const ARROW = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>`;
@@ -31,15 +33,13 @@ const CROSS = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7
 const SEARCH = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4L14 14"/></svg>`;
 /** a pair of strings for one attribute, swapped by run.js when the language changes */
 const attr2 = (name, en, zh = Z(en)) => `${name}="${esc(en)}" data-${name}-en="${esc(en)}" data-${name}-zh="${esc(zh)}"`;
-/** two live fragments shown as one phrase (the live page breaks them with <br>) */
-const lines = (parts, zhJoin = "") => bi(parts.map(esc).join("<br>"), parts.map((p) => esc(Z(p))).join(zhJoin || "<br>"));
 
 /* ------------------------------------------------------------------ Run */
 
 const COVER = {
-  file: "tubes.webp",
-  alt: [`Four glass test tubes of clear water stand in an aluminium rack on white paper, lit by one low lamp so their long shadows fall toward the camera. Each tube carries a paper label: 01 to 04, a public case ID, and the dataset ${DATASET}.`,
-    `四支盛着清水的玻璃试管立在铝制试管架上，下面是白纸；一盏低处的灯把长长的影子投向镜头。每支试管贴着纸标签：编号 01 到 04、一个公开案例 ID，以及数据集 ${DATASET}。`],
+  file: "rack",
+  alt: ["A long aluminium rack stands in low sunlight and holds twenty-four glass test tubes, one for each situation in the public set. Each has a paper label with its number and its subject. The water in four of them is blue. Their shadows fall toward the camera in long bars.",
+    "一排长长的铝制试管架立在低斜的阳光里，架上二十四支玻璃试管，公开案例里的每个情境一支。每支都贴着纸标签，写着编号和内容，其中四支里的水是蓝色的。影子一条条朝镜头落下来。"],
 };
 
 // each way to run is a sheet of steps: what the step does, then what to type (copied one step at a time)
@@ -165,11 +165,6 @@ function console_() {
     </div>`;
 }
 
-const STEPS = [
-  ["Install", "Choose Node 24 repository source or the historical Node 22 package."],
-  ["Run", "Start with Quickstart; Tutor Health requires the repository build."],
-  ["Inspect", "Inspect findings, evidence, coverage, and versioned artifacts before the next Tutor change."],
-];
 const CAPS = [
   ["local", "Provider-free", ["Quickstart demonstration", "Public case/data inspection", "Frozen-corpus validation and replay", "Website and artifact workflows", "Dry-run and request validation"], "Run locally now", "#quickstart", ["Runs now", "现在就能跑"]],
   ["external", "External Tutor / model", ["HTTP Tutor adapter (POST /respond)", "Product Tutor collection", "Canonical model collection", "Explicit Judge providers (OpenAI Responses, DeepSeek, generic Chat Completions)", "Advanced offline analysis workflows"], "See configuration guide", "../docs/index.html", ["Needs your setup", "需要你接入"]],
@@ -183,32 +178,28 @@ const CHECKLIST = [
   ["Run metadata", "Date, environment, configuration"],
   ["Evidence output", "Logs, traces, and evaluation results"],
 ];
-const NEXT_RUN = [
-  ["Observatory", "Read a run's files as an atlas, in your browser.", "../observatory/index.html"],
-  ["Documentation", "Setup, configuration, and usage guides.", "../docs/index.html"],
-  ["Methodology", "Learn how we evaluate tutoring behavior.", "../methodology/index.html"],
-  ["Results", "See benchmark results and analysis.", "../leaderboard/index.html"],
-  ["Cases", "Browse and explore the evaluation scenarios.", "../data/cases/index.html"],
+/** what a Tutor Health run writes, and what is in each file */
+const LEFT = [
+  ["evaluation.json", "every reply, and what was found in it", "每一段回复，以及从里面读出了什么"],
+  ["health-report.json", "the findings, and how much they cover", "发现的问题，以及它们覆盖了多少"],
+  ["health-report.txt", "the same report, for a person to read", "同一份报告，写给人看的"],
 ];
 
 function runPage() {
   const body = `<main id="main" class="rn">
-  <header class="essay-head rn-head">
-    <div class="wrap essay-grid">
+  <header class="rn-open" data-rack>
+    <div class="wrap rn-open-in">
+      <h1 id="run-title">${bi("Twenty-four students,<br>on your own machine.", "二十四个学生，<br>都在你的<wbr>电脑里。")}</h1>
       <div>
-        <p class="essay-meta kicker"><span class="issue">${biE("Run · Get started")}</span><span class="rule" aria-hidden="true"></span><span class="nocase">Node 24 · ${esc(DATASET)}</span></p>
-        <h1 class="essay-title" id="run-title">${bi("From research questions to <em>reproducible runs.</em>", `从研究问题<wbr>走向<wbr><em>${esc(Z("reproducible runs."))}</em>`)}</h1>
-        ${biPE("p", "rn-lede", "Run TutorBench locally, then connect an external Tutor to the Tutor Health workflow to diagnose concrete teaching failures in authored real-world scenarios. The canonical benchmark and frozen-evidence paths remain available as the underlying reproducibility layer.")}
+        ${biP("p", "rn-lede", "Clone the repository and the whole public set is yours to run. Start with the four blue tubes: they need no API key and call no model. Then connect your own tutor.", "把仓库克隆下来，整套公开案例就能在你的电脑上跑。先跑蓝色的那四支，不用 API 密钥，也不调用模型。然后接上你自己的 Tutor。")}
         <p class="cx-actions"><a class="cta cta-ink" href="#quickstart">${biE("Run locally now")} ${ARROW}</a><a class="cta cta-line" href="../docs/index.html">${biE("View the documentation")}</a></p>
       </div>
-      <figure class="cover-plate rn-tubes">
-        <div class="rn-rack">
-          <img fetchpriority="high" src="../assets/run/${COVER.file}" alt="${esc(COVER.alt[0])}" width="900" height="1100" data-alt-en="${esc(COVER.alt[0])}" data-alt-zh="${esc(COVER.alt[1])}">
-          ${TUBES.map((c, i) => `<a href="${caseHref(c.id)}" style="--i:${i}" lang="${(c.locale ?? "en") === "zh-CN" ? "zh-CN" : "en"}" data-tube><span>“${esc(c.tutorInput.studentMessage)}”</span></a>`).join("\n          ")}
-        </div>
-        <figcaption>${bi("Four of the public cases. Choose a tube to meet the student in it.", "四个公开案例。选一支试管，看看里面的学生说了什么。")}</figcaption>
-      </figure>
     </div>
+    <div class="rn-rack" tabindex="-1"><div>
+      <img fetchpriority="high" src="../assets/run/${COVER.file}.webp" srcset="../assets/run/${COVER.file}-1600.webp 1600w, ../assets/run/${COVER.file}.webp 2800w" sizes="(max-width: 860px) 1100px, 100vw" alt="${esc(COVER.alt[0])}" width="2800" height="1230" data-alt-en="${esc(COVER.alt[0])}" data-alt-zh="${esc(COVER.alt[1])}">
+      ${RACK.flatMap((r, i) => [r.en, r.zh].map((c, k) => `<a class="${k ? "zh" : "en"}"${k ? ' lang="zh-CN"' : ""} href="${caseHref(c.id)}" style="--x:${TUBES[i][0]};--y:${TUBES[i][1]};--w:${TUBES[i][2]};--h:${TUBES[i][3]};--k:${TUBES[i][4]}" data-n="${i + 1}"><span>${esc(c.tutorInput.studentMessage)}</span></a>`)).join("\n      ")}
+    </div></div>
+    <p class="wrap rn-said" aria-hidden="true" data-rack-said><b>1</b><q>${bi(esc(RACK[0].en.tutorInput.studentMessage), esc(RACK[0].zh.tutorInput.studentMessage))}</q></p>
   </header>
 
   <section class="rn-bench" aria-label="${esc("Run workflows")}">
@@ -218,59 +209,37 @@ function runPage() {
     </div>
   </section>
 
-  <section class="wrap rn-flow" aria-labelledby="run-flow-title">
-    <div class="rn-sec-l"><p class="kicker" id="run-flow-title">${biE("How to run")}</p><p class="rn-flow-note">${bi(`${esc("Traceable runs.")}<br><em>${esc("For better research.")}</em>`, `${esc(Z("Traceable runs."))}<br><em>${esc(Z("For better research."))}</em>`)}</p></div>
-    <ol class="rn-steps">
-      ${STEPS.map(([t, c], i) => `<li><span class="rn-step-n">${i + 1}</span><h3>${biE(t)}</h3>${biPE("p", "", c)}</li>`).join("\n      ")}
-    </ol>
-  </section>
-
   <section class="wrap rn-cap" id="run-capabilities" aria-labelledby="run-capabilities-title">
-    <div class="rn-cap-main">
-      <p class="kicker">${biE("Execution boundaries")}</p>
+    <div class="rn-cap-say">
       <h2 id="run-capabilities-title" class="jx-h2">${biE("What can you run now?")}</h2>
       ${biPE("p", "jx-p", "Different workflows serve different purposes. Here is what is available, what requires additional components, and what remains outside the current public scope.")}
+      <p class="jx-links">${CAPS.map(([, , , link, href]) => `<a href="${href}">${biE(link)}</a>`).join("")}</p>
+    </div>
       <table class="rn-table">
         <thead><tr><td></td>${CAPS.map(([, , , , , [en, zh]]) => `<th scope="col">${bi(en, zh)}</th>`).join("")}</tr></thead>
         <tbody>${CAPS.map(([tone, , items], col) => items.map((it) => `<tr class="rn-${tone}"><th scope="row">${biE(it)}</th>${CAPS.map((c, k) => (k === col ? `<td class="on"><i aria-hidden="true"></i><span class="visually-hidden">${bi("yes", "是")}</span></td>` : "<td></td>")).join("")}</tr>`).join("")).join("")}</tbody>
       </table>
-      <p class="jx-links">${CAPS.map(([, , , link, href]) => `<a href="${href}">${biE(link)}</a>`).join("")}</p>
-    </div>
-    <aside class="rn-principle" aria-labelledby="run-principle-title">
-      <p class="kicker">${biE("Our principle")}</p>
-      <blockquote id="run-principle-title">${bi("“Not just outputs, but evidence you can trust.”", esc(Z("“Not just outputs,") + Z("but evidence you") + Z("can trust.”")))}</blockquote>
-      ${biPE("p", "", "We design TutorBench so benchmark conditions, evaluator boundaries, and artifacts can be inspected and reproduced. When evidence is unavailable, the system should fail closed rather than silently invent a valid score.")}
-      <a class="text-link" href="../methodology/index.html">${biE("Read our methodology")} ${ARROW}</a>
-    </aside>
   </section>
 
-  <section class="rn-repro" aria-labelledby="run-repro-title">
-    <div class="wrap rn-repro-in">
+  <section class="wrap rn-repro-in" aria-labelledby="run-repro-title">
       <div class="rn-check">
-        <p class="kicker">${biE("Make the run legible")}</p>
-        <h2 id="run-repro-title" class="jx-h2">${biE("Reproducibility checklist")}</h2>
-        ${biPE("p", "jx-p", "Record the following information with your results to make them easy to verify, replay, and compare.")}
+        <div>
+          <h2 id="run-repro-title" class="jx-h2">${biE("Reproducibility checklist")}</h2>
+          ${biPE("p", "jx-p", "Record the following information with your results to make them easy to verify, replay, and compare.")}
+        </div>
         <ul class="rn-form" data-run-form>
           ${CHECKLIST.map(([t, d]) => `<li><label><input type="checkbox" data-en="${esc(t)}" data-zh="${esc(Z(t))}"><span><b>${biE(t)}</b><small>${pairOf(d)}</small></span></label></li>`).join("\n          ")}
         </ul>
         <button class="rn-all" type="button" data-copy-form hidden><span class="en" data-copy-label>Copy as a run record</span><span class="zh" lang="zh-CN" data-copy-label>复制成运行记录</span></button>
       </div>
-      <figure class="rn-artifact" aria-labelledby="run-artifact-title">
-        <div class="rn-sheet">
-          <p class="rn-sheet-label">${esc(DATASET)}</p>
-          <h3 id="run-artifact-title">${lines(["Structured cases", "for transparent evaluation."], "")}</h3>
-          <ul>${STUDENTS.map(({ en, zh }) => `<li><a class="en" href="${caseHref(en.id)}">“${esc(en.tutorInput.studentMessage)}”</a><a class="zh" lang="zh-CN" href="${caseHref(zh.id)}">“${esc(zh.tutorInput.studentMessage)}”</a></li>`).join("")}</ul>
-        </div>
-        <figcaption>${bi("Same cases.<br>Different Tutors.<br><em>Comparable evidence.</em>", `${esc(Z("Same cases."))}<br>${esc(Z("Different Tutors."))}<br><em>${esc(Z("Comparable evidence."))}</em>`)}</figcaption>
-      </figure>
-    </div>
   </section>
 
-  <nav class="wrap rn-next" aria-labelledby="run-next-title">
-    <div class="rn-sec-l"><p class="kicker">${biE("Go deeper")}</p><h2 id="run-next-title" class="jx-h2">${biE("Next steps")}</h2>${biPE("p", "rn-next-sub", "Explore related resources to go deeper.")}</div>
-    <ul>
-      ${NEXT_RUN.map(([t, s, h]) => `<li><a href="${h}"><b>${biE(t)}</b>${biPE("span", "", s)}${ARROW}</a></li>`).join("\n      ")}
-    </ul>
+  <nav class="wrap rn-end" aria-labelledby="run-next-title">
+    <h2 id="run-next-title">${bi("When it stops,<br>read what it left.", "跑完了，<br>读一读它留下的东西。")}</h2>
+    <div>
+      <ul>${LEFT.map(([f, en, zh]) => `<li><code>${f}</code>${biP("span", "", en, zh)}</li>`).join("")}</ul>
+      <p class="cx-actions"><a class="cta cta-ink" href="../observatory/index.html">${bi("Open them in the Observatory", "用观测台打开")} ${ARROW}</a></p>
+    </div>
   </nav>
 </main>`;
   return frame({ prefix: "../", title: "Run TutorBench locally — Teachometry", titleZh: Z("Run TutorBench locally — Teachometry"), description: "Run TutorBench locally, diagnose real-world tutoring behavior, and preserve reproducible evidence for retesting.", body, current: "run", css: ["journal.css", "run.css"], scripts: ["run.js"] });
@@ -314,7 +283,7 @@ const N = (s) => ZH_TITLE[s] ?? (KEEP.has(s) ? s : Z(s));
 const ext = (e) => (e ? ' rel="noreferrer"' : "");
 
 function codeBlock(label, rows) {
-  return `<div class="term dc-term"><div class="term-bar"><span></span><span></span><span></span><p>${esc(label)}</p><span class="dc-lang">bash</span><button class="rn-copy" type="button" data-copy-code ${attr2("aria-label", `Copy the ${label} commands`, `复制 ${label} 的命令`)}><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>${esc(Z("Copy"))}</span></button></div>
+  return `<div class="ops ops-one"><p>${esc(label)}</p><button type="button" data-copy-code ${attr2("aria-label", `Copy the ${label} commands`, `复制 ${label} 的命令`)}><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>${esc(Z("Copy"))}</span></button>
 <pre tabindex="0"><code>${rows.map(esc).join("\n")}</code></pre></div>`;
 }
 /** one line of the index: the name, a leader, whether it is a page here or a file in the repository, and a
