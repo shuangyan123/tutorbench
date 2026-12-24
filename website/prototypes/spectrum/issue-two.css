@@ -79,7 +79,7 @@
   /* all four replies share one cell, so the dial below never moves when the reply changes */
   .arch-talk { position: static; width: auto; display: grid; padding-top: 6px; }
   .arch-say { grid-area: 1 / 1; } .arch-say[hidden] { display: block; visibility: hidden; }
-  .arch-stage { height: min(62vw, 70vh); height: min(62vw, 70svh); }
+  .arch-stage { height: clamp(300px, calc(100vh - 340px), 62vw); height: clamp(300px, calc(100svh - 340px), 62vw); }
   .arch-stage :is(img, canvas) { object-position: 78% 60%; }
   .dial { margin-top: 18px; }
 }

@@ -47,7 +47,7 @@
     function load() {
       if (asked || lean || reduced()) return; asked = true;
       cv = document.createElement("canvas"); cv.setAttribute("aria-hidden", "true"); stage.appendChild(cv); cx = cv.getContext("2d"); measure();
-      var dir = base + "assets/arch/" + (stage.clientWidth * (window.devicePixelRatio || 1) > 1000 ? "f/" : "m/"), next = 0;
+      var dir = base + "assets/arch/" + (stage.clientWidth > 760 ? "f/" : "m/"), next = 0;
       function more() { if (next > TOTAL) return; var i = next++, f = new window.Image(); frames[i] = f; f.onload = function () { var ok = function () { f.ok = true; ready++; more(); }; if (f.decode) f.decode().then(ok, ok); else ok(); }; f.onerror = more; f.src = dir + ("00" + i).slice(-3) + ".webp"; }
       for (var k = 0; k < 6; k++) more();
       each([0, 1, 2, 3], function (i) { if (i !== at) { stills[i] = new window.Image(); stills[i].sizes = img.sizes; stills[i].srcset = set(i) + "-960.webp 960w, " + set(i) + ".webp 1920w, " + set(i) + "-4k.webp 3840w"; } });

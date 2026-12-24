@@ -1,0 +1,62 @@
+# The model arch for the page (issue 2, §1): one light grade over every render, then the four states in three
+# sizes and the frames between them in two.
+# usage: python render/arch_pack.py STILLS FRAMES        STILLS/s-0..3.png (3840 x 1824), FRAMES/f-<T x 10000>.png (1600 x 760)
+#        python render/arch_pack.py key COLOUR.png MASK.png   the keystone on the dial (ONLY=rgb and ONLY=mask of arch.py)
+import os
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+from PIL import Image, ImageEnhance
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "arch")
+SEG = [28, 72, 44]                                       # frames between two states, the same numbers as issue-two.js
+
+
+def table(g=.84, lift=(1.0, 1.005, 1.025)):
+    """a lighter middle, a touch more blue, and whites that roll off instead of clipping"""
+    out = []
+    for c in lift:
+        y = (np.arange(256) / 255) ** g * c
+        y = np.where(y > .92, .92 + .08 * (1 - np.exp(-(y - .92) / .08)), y)
+        out += list(np.clip(y * 255 + .5, 0, 255).astype(int))
+    return out
+
+
+LUT = table()
+
+
+def grade(path):
+    return ImageEnhance.Color(Image.open(path).convert("RGB").point(LUT)).enhance(1.12)
+
+
+def save(im, name, width, quality):
+    h = round(width * im.height / im.width)
+    (im if im.width == width else im.resize((width, h), Image.LANCZOS)).save(os.path.join(OUT, name), quality=quality, method=5)
+
+
+def still(src, i):
+    im = grade(os.path.join(src, f"s-{i}.png"))
+    save(im, f"arch-{i}-4k.webp", 3840, 82); save(im, f"arch-{i}.webp", 1920, 84); save(im, f"arch-{i}-960.webp", 960, 82)
+
+
+def frame(stills, frames, n):
+    k, i = n, 0
+    while i < 3 and k >= SEG[i]:
+        k -= SEG[i]; i += 1
+    path = os.path.join(stills, f"s-{i}.png") if k == 0 else os.path.join(frames, "f-%05d.png" % round((i + k / SEG[i]) * 10000))
+    im = grade(path)
+    save(im, f"f/{n:03d}.webp", 1600, 74); save(im, f"m/{n:03d}.webp", 900, 70)
+
+
+if __name__ == "__main__":
+    for d in ("", "f", "m"):
+        os.makedirs(os.path.join(OUT, d), exist_ok=True)
+    if sys.argv[1] == "key":
+        mask = Image.open(sys.argv[3]).getchannel("A"); key = grade(sys.argv[2]); key.putalpha(mask); key = key.crop(mask.getbbox())
+        key.resize((168, round(168 * key.height / key.width)), Image.LANCZOS).save(os.path.join(OUT, "key.webp"), quality=90)
+        sys.exit()
+    stills, frames = sys.argv[1:3]
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda i: still(stills, i), range(4)))
+        list(pool.map(lambda n: frame(stills, frames, n), range(sum(SEG) + 1)))

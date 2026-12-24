@@ -22,6 +22,10 @@
 :root[data-motion="reduce"] .is-disc img { transition: none; }
 
 /* the line above a past issue: which one it is, and the way back */
-.past { position: absolute; z-index: 30; left: 0; right: 0; top: calc(var(--bar-h, 60px) + 6px); padding: 6px var(--gutter); text-align: center; font: 400 14px/1.5 var(--f-ui); color: var(--ink-2); }
+.past { position: absolute; z-index: 30; left: 0; right: 0; top: calc(var(--bar-h, 60px) + 18px); padding: 6px var(--gutter); text-align: center; font: 400 14px/1.5 var(--f-ui); color: var(--ink-2); }
 .past a { color: var(--ink); text-decoration: underline 1px rgba(14, 15, 20, .4); text-underline-offset: 4px; white-space: nowrap; padding-block: 5px; }
+.past .ws { font-style: normal; }
 .past a:hover { text-decoration-color: currentColor; }
+/* below this width it would lie on the glass or on the frame counter: it takes a line of its own, and the cover starts under it */
+@media (max-width: 1100px) { .past { position: relative; top: auto; margin-top: var(--bar-h, 60px); margin-bottom: calc(-1 * var(--bar-h, 60px)); padding-block: 5px; } .past ~ main .hero-hint { translate: 0 -12px; } }
+@media (max-width: 480px) { .past { font-size: 13px; } .past .ws { display: none; } }
