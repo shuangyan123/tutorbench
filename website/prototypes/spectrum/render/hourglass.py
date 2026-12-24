@@ -15,7 +15,7 @@ def bulb_r(z):
     t = min(1.0, abs(z) / 0.97)
     return 0.055 + 0.47 * math.sin(math.pi * t) ** 0.75 if t < 1 else 0.2
 
-def lathe(profile, name, seg=72):
+def lathe(profile, name, seg=144):
     """profile: list of (r, z) from bottom to top; closes at both ends"""
     bm = bmesh.new(); rings = []
     for r, z in profile:
@@ -50,8 +50,9 @@ glass.data.materials.append(mg)
 
 # sand: a heap in the lower bulb, a funnel left in the upper one that runs down into the neck, and one thin falling thread
 inner = lambda z: bulb_r(z) - 0.03
-low = [(0.001, -0.95)] + [(inner(z), z) for z in [-0.95 + 0.02 * i for i in range(23)]] + [(0.16, -0.43), (0.06, -0.37), (0.001, -0.355)]
-up = [(0.001, -0.03), (0.005, -0.02), (inner(0), 0.0)] + [(inner(z), z) for z in [0.01, 0.025, 0.045] + [0.07 + 0.02 * i for i in range(20)]] + [(0.25, 0.47), (0.08, 0.40), (0.001, 0.37)]
+OUTWARD_IN = [0.46 - 0.02 * i for i in range(23)] + [0.008, 0.001]          # round slopes: a 4K screen shows every corner
+low = [(0.001, -0.95)] + [(inner(z), z) for z in [-0.95 + 0.02 * i for i in range(23)]] + [(q, -0.51 + 0.155 * math.exp(-(q / 0.2) ** 2)) for q in OUTWARD_IN]
+up = [(0.001, -0.03), (0.005, -0.02), (inner(0), 0.0)] + [(inner(z), z) for z in [0.01, 0.025, 0.045] + [0.07 + 0.02 * i for i in range(20)]] + [(q, 0.47 - 0.10 * math.exp(-(q / 0.11) ** 2) - 0.02 * (q / 0.495) ** 4) for q in OUTWARD_IN]
 ms, sb = mat("sand", **{"Base Color": (0.82, 0.54, 0.24, 1), "Roughness": 0.85})
 nt = ms.node_tree; nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 900
 bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.35
@@ -59,7 +60,12 @@ nt.links.new(nz.outputs[0], bump.inputs["Height"]); nt.links.new(bump.outputs[0]
 for prof, nm in ((low, "sand_low"), (up, "sand_up")):
     o = lathe(prof, nm); o.data.materials.append(ms)
 bpy.ops.mesh.primitive_cylinder_add(radius=0.005, depth=0.33, location=(0, 0, -0.185), vertices=12)   # from the neck to the top of the heap
-bpy.context.object.data.materials.append(ms)
+# the glass mirrors the thread as a small hook above the neck: a mirror ray passes the thread by
+th = ms.copy(); tt = th.node_tree; tl = tt.nodes.new("ShaderNodeLightPath"); past = tt.nodes.new("ShaderNodeMath"); past.operation = "GREATER_THAN"; past.inputs[1].default_value = 0.5
+tb = tt.nodes.new("ShaderNodeBsdfTransparent"); tm = tt.nodes.new("ShaderNodeMixShader")
+tt.links.new(tl.outputs["Glossy Depth"], past.inputs[0]); tt.links.new(past.outputs[0], tm.inputs[0]); tt.links.new(tt.nodes["Principled BSDF"].outputs[0], tm.inputs[1]); tt.links.new(tb.outputs[0], tm.inputs[2])
+tt.links.new(tm.outputs[0], tt.nodes["Material Output"].inputs["Surface"])
+bpy.context.object.data.materials.append(th)
 
 # walnut frame: two caps and three turned posts
 mw, wb = mat("walnut", **{"Roughness": 0.38, "Coat Weight": 0.4, "Coat Roughness": 0.15})
