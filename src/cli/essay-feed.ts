@@ -73,10 +73,12 @@ function reduce(html: string, page: string, zh: boolean): string {
     } else if (as !== undefined) {
       start = `<${as}>`;
     }
-    // the two parts of a table cell stand side by side on the page, not run together
-    if (as === undefined && tag === "span" && out.endsWith("</b>")) out += " ";
+    // what stands on its own line or in its own corner on the page (a figure's number, the second name in a
+    // table cell) would run into its neighbour here: a space keeps them apart
+    const inCell = open.some((element) => element.tag === "th" || element.tag === "td");
+    if (as === undefined && inCell && attributes.includes("class=") && !/\sclass="(?:en|zh|nw)"/u.test(attributes) && /[^\s>]$/u.test(out)) out += " ";
     out += start;
-    if (!VOID.has(tag)) open.push({ tag, close: as === undefined ? "" : `</${as}>` });
+    if (!VOID.has(tag)) open.push({ tag, close: as === undefined ? (tag === "b" ? " " : "") : `</${as}>` });
   }
   return out;
 }

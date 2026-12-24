@@ -396,8 +396,8 @@ test("Work with us: one way in by email, in each language, with its limits kept 
   assert.match(await page("work-with-us/index.html"), /See how your AI tutor/u);
   assert.match(await page("zh-cn/work-with-us/index.html"), /讨论合作项目/u);
   assert.match(await page("work-with-us/index.html"), /<link rel="alternate" hreflang="zh-Hans" href="https:\/\/example\.org\/tb\/zh-cn\/work-with-us\/">/u);
-  // every page's bar leads to it; Contact points there for project work
-  for (const file of ["index.html", "zh-cn/about/index.html", "data/cases/index.html"]) assert.match(await page(file), /<a href="[^"]*work-with-us\/" class="nav-work">/u, file);
+  // every page's menu leads to it first; Contact points there for project work
+  for (const file of ["index.html", "zh-cn/about/index.html", "data/cases/index.html"]) assert.match(await page(file), /<a href="[^"]*work-with-us\/" class="nav-work"[^>]*>/u, file);
   assert.match(await page("contact/index.html"), /href="\.\.\/work-with-us\/"/u);
 });
 
@@ -571,11 +571,17 @@ test("every page shares its own section's preview card, in its own language", as
   assert.equal(await card("zh-cn/index.html"), "home-zh.jpg");
   assert.equal(await card("methodology/index.html"), "methodology-en.jpg");
   assert.equal(await card("zh-cn/blog/why-teaching-does-not-scale/index.html"), "essay-scale-zh.jpg");
-  assert.equal(await card("data/cases/fraction-misconception-001/index.html"), "cases-en.jpg");
+  assert.equal(await card("data/cases/fraction-misconception-001/index.html"), "case-fraction-misconception-001-en.jpg");
+  assert.equal(await card("data/cases/index.html"), "cases-en.jpg");
   assert.equal(await card("zh-cn/models/index.html"), "models-zh.jpg");
   // a case shown on the other language's site is shared in its own language
-  assert.equal(await card("data/cases/fraction-misconception-001-zh-CN/index.html"), "cases-zh.jpg");
-  assert.equal(await card("zh-cn/data/cases/fraction-misconception-001/index.html"), "cases-en.jpg");
+  assert.equal(await card("data/cases/fraction-misconception-001-zh-CN/index.html"), "case-fraction-misconception-001-zh.jpg");
+  assert.equal(await card("zh-cn/data/cases/fraction-misconception-001/index.html"), "case-fraction-misconception-001-en.jpg");
+  // and the card's text alternative holds the student's words as the page has them
+  assert.match(await page("data/cases/fraction-misconception-001/index.html"), /<meta property="og:image:alt" content="Teachometry card: a file card [^"]*“I think 1\/3 \+ 1\/4 = 2\/7\. Can you help me check it\?”">/u);
+  for (const file of (await htmlFiles(spectrum)).filter((name) => /^data\/cases\/[^/]+\/index\.html$/u.test(name))) {
+    assert.equal(await card(file), `case-${file.split("/")[2]?.replace(/-zh-CN$/u, "")}-${file.includes("-zh-CN/") ? "zh" : "en"}.jpg`);
+  }
   assert.match(await page("zh-cn/data/cases/fraction-misconception-001/index.html"), /<meta property="og:locale" content="en_US">/u);
   assert.equal(await card("work-with-us/index.html"), "work-en.jpg");
   assert.equal(await card("zh-cn/work-with-us/index.html"), "work-zh.jpg");
@@ -791,6 +797,21 @@ test("the Journal has a feed in each language, announced by every page", async (
     const dates = [...feed.matchAll(/<pubDate>([^<]+)<\/pubDate>/gu)].map((match) => Date.parse(match[1] ?? ""));
     assert.ok(dates.every((date) => Number.isFinite(date)));
     assert.deepEqual(dates, [...dates].sort((a, b) => b - a), "newest essay first");
+    // each essay is there whole: its cover, its text and its sources, with nothing that only the page can do
+    const items = feed.split("<item>").slice(1);
+    assert.equal(items.length, links.length);
+    for (const item of items) {
+      const link = /<link>([^<]+)<\/link>/u.exec(item)?.[1] ?? "";
+      const cover = /<media:content url="([^"]+)" medium="image"\/>/u.exec(item)?.[1] ?? "";
+      assert.ok(cover.startsWith(`${SITE_URL}/assets/journal/`) && await isFile(join(spectrum, cover.slice(SITE_URL.length + 1))), `${link}: cover ${cover}`);
+      const text = /<content:encoded><!\[CDATA\[([\s\S]*?)\]\]><\/content:encoded>/u.exec(item)?.[1] ?? "";
+      assert.ok(text.length > (prefix === "" ? 4500 : 1800), `${link}: only ${text.length} characters of text`);
+      assert.doesNotMatch(text, /<(?:script|style|svg|button|input|span|div)\b|\s(?:class|style|on[a-z]+|data-[a-z-]+)=/u, link);
+      for (const [, url = ""] of text.matchAll(/\s(?:href|src)="([^"]*)"/gu)) assert.match(url, /^https?:\/\//u, `${link}: ${url}`);
+      const essay = await page(`${link.slice(SITE_URL.length + 1)}index.html`);
+      const paragraphs = [...essay.matchAll(/<h2 id="[^"]+">/gu)].length;
+      assert.ok([...text.matchAll(/<h2>/gu)].length >= paragraphs, `${link}: ${paragraphs} sections on the page`);
+    }
     for (const file of [`${prefix}index.html`, `${prefix}about/index.html`, `${prefix}blog/index.html`, `${prefix}blog/after-you-have-beaten-everyone/index.html`]) {
       assert.match(await page(file), new RegExp(`<link rel="alternate" type="application/rss\\+xml" title="[^"]+" href="${address.replaceAll(".", "\\.")}">`, "u"), file);
     }
