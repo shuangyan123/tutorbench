@@ -1,7 +1,7 @@
 """The rendered parts on two sheets: a large one for the reading room, a smaller one for the plates.
-usage: atlas.py PARTS_DIR STYLE PX_PER_UNIT OUT_PREFIX  (writes OUT_PREFIX-large.webp, OUT_PREFIX.webp and OUT_PREFIX.json,
+usage: KIND=shirley atlas.py PARTS_DIR STYLE PX_PER_UNIT OUT_PREFIX  (writes OUT_PREFIX-large.webp, OUT_PREFIX.webp and OUT_PREFIX.json,
 whose parts, ppu and tips go into look/glass.js)"""
-import json, sys
+import json, os, sys
 import numpy as np
 from PIL import Image
 
@@ -20,9 +20,11 @@ src, style, P, out = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
 j = json.load(open(src + "/parts.json")); man = j["parts"]; GAP = 12; ims = []
 for n, f in man.items():
     i = cut(Image.open(f"{src}/{n}.png"), style); a = np.asarray(i).copy(); h, w = a.shape[:2]
-    if n == "stem": a = np.repeat(np.median(a[int(h * .3):int(h * .8)], 0, keepdims=True), h, 0).astype(np.uint8)
+    if n == "stem" and os.environ.get("KIND") != "shirley": a = np.repeat(np.median(a[int(h * .3):int(h * .8)], 0, keepdims=True), h, 0).astype(np.uint8)
     if n[:4] in ("good", "flaw", "fail", "bud"):      # its own stalk starts at the joint, not below it
-        up = (f[3] * P - np.arange(h)) / P; x = np.abs(np.arange(w) / P + f[0]); ramp = np.clip((up + .10) / .20, 0, 1)[:, None]; a[..., 3] = np.where(x[None] < .09, a[..., 3] * ramp, a[..., 3])
+        up = (f[3] * P - np.arange(h)) / P; x = np.abs(np.arange(w) / P + f[0]); ramp = np.clip((up + .10) / .20, 0, 1)[:, None]
+        green = a[..., 1].astype(int) > a[..., 0]      # a limp petal may hang in front of the stalk, and stays whole
+        a[..., 3] = np.where((x[None] < .09) & green, a[..., 3] * ramp, a[..., 3])
     ims.append((n, Image.fromarray(a, "RGBA")))
 ims.sort(key=lambda x: -x[1].height); W, x, y, rh, pos = round(2180 * P / 320 / 4) * 4, 0, 0, 0, {}
 for n, i in ims:

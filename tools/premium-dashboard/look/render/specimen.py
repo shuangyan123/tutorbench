@@ -1,6 +1,7 @@
 """The parts of a flower specimen (stem, leaves, heads), rendered one by one; atlas.py puts them on the two sheets.
-usage: python specimen.py STYLE OUT PX_PER_UNIT SAMPLES [part ...]   (the sheet in use: KIND=island, wax, 320, 30)
-KIND in the environment is the flower: island (Iceland poppy, four colours), anemone, peony, smoke (a champagne and plum iris),
+usage: python specimen.py STYLE OUT PX_PER_UNIT SAMPLES [part ...]   (the sheet in use: KIND=peony, wax, 320, 24)
+KIND in the environment is the flower: peony or shirley (the corn poppy in four pale colours), which have leaves and stems
+of their own; or, tried before them with one plain leaf for all: island (Iceland poppy), anemone, smoke (a champagne and plum iris),
 iris, calla, bell (balloon flower), lily or poppy.  STYLE is wax (a lifelike glass model, as in Harvard's Glass Flowers), glass (blown glass) or xray; the last two only for the poppy.
 One unit is one length of stem, one tutor turn. The camera looks along +Y; x is right, z is up."""
 import bpy, sys, math, json, os, random
@@ -179,7 +180,7 @@ elif WAX:
         if kind == "clear": return waxy("p", [(0, (.62, .66, .80)), (.35, (.84, .86, .95)), (1, (.92, .93, .98))], 9, .22, .5, vcol=(.62, .66, .84))
         if kind == "red": return waxy("p", [(0, (.16, .01, .03)), (.3, (.50, .02, .035)), (1, (.76, .085, .08))], 9, .35, .5, vcol=(.26, .01, .03), bump=.007)
         return waxy("p", [(0, (.46, .40, .74)), (.14, (.24, .17, .62)), (.45, (.115, .16, .64)), (1, (.27, .38, .84))], 9, .34, .50, vcol=(.08, .07, .42), edge=(.36, .32, .82), bump=.007)
-    GREEN = (.22, .31, .20) if KIND in ("island", "anemone", "peony", "smoke") else (.20, .30, .25)
+    GREEN = {"shirley": (.25, .34, .19), "peony": (.27, .305, .17)}.get(KIND, (.22, .31, .20) if KIND in ("island", "anemone", "smoke") else (.20, .30, .25))
     m_stem = lambda red=False: waxy("s", [(0, GREEN), (1, GREEN)], 0, trans=.25, rough=.3)
     def m_leaf(red, clear=False):
         if clear: return waxy("l", [(0, (.62, .68, .74)), (1, (.80, .84, .90))], 0, trans=.5)
@@ -217,7 +218,7 @@ def leaf(side, level, red=False, clear=False, var=0):
     if GLASS and not clear: tube(rim(S)[::4], [.0042] * len(rim(S)[::4]), m_rim(LEAFRIM if not red else (.96, .46, .44)), 8, 3)
     TIP["leaf%d%s" % (level, "b" if var else "")] = [round(float(cx[-1] + .02), 3), round(float(cz[-1]), 3)]
 def stem_(): tube([(0, 0, -.6), (0, 0, 0), (0, 0, .5), (0, 0, 1), (0, 0, 1.6)], [.036 if not GLASS else .040] * 5, m_stem())
-RS = .036 if not GLASS else .040
+RS = .040 if GLASS else {"shirley": .027, "peony": .038}.get(KIND, .036)
 def stalk(pts, r=None): tube(pts, r or [RS] * len(pts), m_stem())
 def tilt(t, yaw, roll=0, at=(0, 0, .6)): return Matrix.Translation(at) @ Matrix.Rotation(math.radians(yaw), 4, "Z") @ Matrix.Rotation(math.radians(t), 4, "X") @ Matrix.Rotation(math.radians(roll), 4, "Z")
 
@@ -438,7 +439,7 @@ def open2(state, var=0):
             a = (i + off) / n * 2 * math.pi + random.uniform(-.09, .09)
             ps.append(place(petal(L * random.uniform(.94, 1.05), math.radians(A), e0 + random.uniform(-4, 4), e1 + random.uniform(-10, 6), cup, p["ruf"], 1.7 + .5 * (i % 3), i * 1.7 + var, p["crimp"], claw=p["claw"], notch=.05 * (i % 2)), a, M, .03))
     for P, c in clear_half(ps, state == "half"): sheet("p", P, dry if c else good)
-    th = np.linspace(0, 2 * math.pi, 28, endpoint=False); cup = [[tuple(M @ Vector((q * math.cos(b), q * math.sin(b), z))) for b in th] for q in np.linspace(.004, (.17 if KIND == "island" else .34) if state != "half" else .20, 12) for z in (q * math.tan(math.radians(p["rings"][0][3] - 1)) - .012,)]
+    th = np.linspace(0, 2 * math.pi, 28, endpoint=False); cup = [[tuple(M @ Vector((q * math.cos(b), q * math.sin(b), z))) for b in th] for q in np.linspace(.004, (.17 if KIND in ("island", "shirley") else .34) if state != "half" else .20, 12) for z in (q * math.tan(math.radians(p["rings"][0][3] - 1)) - .012,)]
     n0 = p["tones"][var % len(p["tones"])]; TONES["_"] = [(min(1, x / .42), c) for x, c in TONES[n0] if x < .42] + [(1, TONES[n0][-2][1])]; VEIN["_"] = VEIN[n0]; sheet("cup", cup, tone("_", 0), True)      # where the petals join: their own colour, so no daylight and no patch shows between them
     n, r0, r1, h = p["st"]; dark = KIND == "anemone"
     stamens(M, n, r0, r1, h, waxy("f", [(0, (.10, .09, .28)), (1, (.05, .05, .18))]) if dark else waxy("f", [(0, (.80, .78, .44)), (1, (.90, .84, .56))]), waxy("an", [(0, (.012, .012, .050)), (1, (.03, .03, .10))], rough=.35) if dark else GOLD(), tr=.0165)
@@ -468,16 +469,131 @@ NV["smoke"] = 7
 for k in SPEC: OPEN[k] = open2
 OPEN["smoke"] = smoke
 if KIND != "poppy": bud = bud2; wilt = wilt2; fallen = fallen2; bloom = lambda half_=False, var=0: OPEN[KIND]("half" if half_ else "full", var)
+
+# ---------- leaves and stems that belong to the flower. A corn poppy (Papaver rhoeas; the pale Shirley kinds) has cut, toothed
+# leaves by turns up a bristly stem; a peony has leaves of many lance-shaped leaflets on a smooth stem with some red in it.
+LEAVES = {"shirley": [(0, (.15, .235, .125)), (.4, (.215, .335, .185)), (1, (.33, .455, .27))], "peony": [(0, (.095, .185, .085)), (.5, (.125, .245, .11)), (1, (.20, .335, .16))]}
+def m_blade(red, clear=False):
+    if clear: return waxy("l", [(0, (.62, .68, .70)), (1, (.80, .84, .86))], 0, trans=.5)
+    if red: return waxy("l", [(0, (.34, .055, .055)), (.4, (.58, .065, .07)), (1, (.74, .14, .11))], 0, trans=.5, rough=.3)
+    return waxy("l", LEAVES[KIND], 0, trans=.42 if KIND == "shirley" else .34, rough=.42 if KIND == "shirley" else .24, gloss=1.36 if KIND == "shirley" else 1.5)
+def m_rib(red, clear=False):
+    if clear: return m_blade(False, True)
+    if red: return waxy("rb", [(0, (.46, .08, .08)), (1, (.74, .22, .18))], 0, trans=.4)
+    return waxy("rb", [(0, (.33, .42, .24)), (1, (.40, .52, .32))] if KIND == "shirley" else [(0, (.33, .25, .15)), (.5, (.27, .35, .17)), (1, (.30, .42, .22))], 0, trans=.4)
+unit = lambda x: x / (np.linalg.norm(x) + 1e-9)
+def blade(p, d, s, L, W, m, rib, teeth=0, amp=.5, curl=0., sweep=0., cup=.25, foot=.5, wide=.42, side=0, wav=.0, ph=0., q=None):
+    """one pointed blade from p along d; s is the way across it. teeth on each edge point forward; curl bends it back, sweep to the side"""
+    d, s = unit(d), unit(s - d * np.dot(s, unit(d))); q = unit(np.cross(d, s)) if q is None else q; nu = 22 + 12 * teeth; t = np.linspace(0, 1, nu); k = math.log(.5) / math.log(wide)
+    w = W * (np.sin(math.pi * t ** k) ** .9 + foot * (1 - t) ** 2); w[-1] = .0008; f = ((t * (teeth + .35)) % 1) * np.clip((1 - t) / .30, 0, 1) if teeth else t * 0; w = w * (1 - amp * .5 + amp * f) if teeth else w
+    C = p + np.outer(t * L, d) + np.outer(sweep * L * t ** 2, s) + np.outer(curl * L * t ** 2, q); vs = np.linspace(-1, 1, 13); P = np.zeros((nu, 13, 3)); T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); A = np.cross(np.cross(T, s[None]), T); A /= np.linalg.norm(A, axis=1, keepdims=True); B = np.cross(T, A)
+    for j, v in enumerate(vs):
+        P[:, j] = C + A * (v * w)[:, None] + B * (cup * w * v * v + wav * W * np.sin(t * 9 + v * 2.2 + ph) * abs(v))[:, None] + T * (abs(v) ** 2 * f * L / (teeth + 1) * .55 if teeth else 0 * t)[:, None]
+    sheet("b", P, m); lift = B * -.0025; r0 = min(.012, W * .16)
+    if rib: tube((C + lift)[::max(1, nu // 9)], np.linspace(r0, .0015, len(C[::max(1, nu // 9)])), rib, 8, 3)
+    if side and rib:
+        for i in range(3, nu - 5, max(2, nu // side)):
+            for e in (-1, 1):
+                i1 = min(nu - 1, i + int(nu * .15)); j1 = 6 + e * 5; tube([P[i, 6] - B[i] * .001, (P[i, 6] + P[i1, j1]) / 2 - B[i] * .002 + (P[(i + i1) // 2, 6 + e * 3] - (P[i, 6] + P[i1, j1]) / 2) * .8, P[i1, j1] - B[i] * .001], [r0 * .42, r0 * .32, .0008], rib, 6, 3)
+    return C, A, B
+def axis(level, var, fl):
+    """the line a leaf hangs on: the same for every flower, so the tips stay where look/glass.js looks for them"""
+    L = [.34, .72, 1.12, 1.66][level]; us = np.linspace(0, 1, 80); a0, a1 = [(58, 8), (60, 2), (62, -6), (66, -14)][level]; a0 += var * 6; a1 -= var * 10
+    al = np.radians(a0 + (a1 - a0) * us ** 1.15); du = np.gradient(us) * L; cx = np.cumsum(np.cos(al) * du); cz = np.cumsum(np.sin(al) * du); cx += .020 - cx[0]; cz -= cz[0]
+    C = np.stack([cx, 0 * cx, cz], -1); T = np.stack([np.cos(al), 0 * al, np.sin(al)], -1); n = np.stack([-np.sin(al), 0 * al, np.cos(al)], -1); ro = np.radians(np.interp(us, [0, .4, 1], fl))[:, None]
+    S = np.cos(ro) * n + np.sin(ro) * np.array([0, -1, 0.]); return L, us, C, T, S
+def leaf_cut(side, level, red, clear, var):
+    random.seed(level * 7 + var * 3 + 1); L, us, C, T, S = axis(level, var, [48, 26, 34] if not var else [40, 34, 12]); F = np.array([side, 1, 1.]); m, rb = m_blade(red, clear), m_rib(red, clear); at = lambda u: min(79, int(u * 79)); b = lambda p, d, s, *a, **k: blade(p * F, d * F, s * F, *a, **k)
+    pairs = [1, 3, 5, 6][level]; big = [.34, .34, .31, .27][level]; i0 = at(.66); w = .007 + .012 * L
+    P = np.stack([C + S * (v * (w * (1 - us ** 3 * .6) + .004))[:, None] for v in np.linspace(-1, 1, 7)], 1) * F; sheet("r", P[:at(.80)], m); tube((C * F)[::8], np.linspace(.013 if level else .009, .004, len(C[::8])), rb, 10, 3)
+    b(C[i0], C[-1] - C[i0], S[i0], np.linalg.norm(C[-1] - C[i0]), .062 * L, m, rb, teeth=[1, 2, 3, 3][level], amp=.62, foot=.25, wide=.44, curl=-.02)
+    for i in range(pairs):
+        u = .15 + .53 * (i / max(1, pairs - 1)) ** .92 if pairs > 1 else .40
+        for e in (1, -1):
+            v = min(.72, u + (.022 if e < 0 else 0) + random.uniform(-.008, .008)); j = at(v); prof = math.sin(math.pi * min(1, (v + .12) / 1.05) ** .85) ** .8; ln = L * big * prof * random.uniform(.90, 1.08) * (1 if e > 0 else .94); ph = math.radians((58 - 22 * v) + random.uniform(-5, 5))
+            b(C[j], T[j] * math.cos(ph) + S[j] * e * math.sin(ph), T[j], ln, ln * .122, m, rb, teeth=2 if ln < .22 else 3, amp=.66, foot=.75, wide=.44, curl=random.uniform(-.10, .06) * e, sweep=.13, cup=.3, wav=.12, ph=i)
+    if not clear: bristles([tuple(x) for x in (C * F)[::6]], .010, int(16 + 26 * L), .040, 5 + level, tm=rb)
+def leaf_lance(side, level, red, clear, var):
+    random.seed(level * 5 + var * 3 + 2); L, us, C, T, S = axis(level, var, [40, 22, 30] if not var else [34, 30, 8]); F = np.array([side, 1, 1.]); m, rb = m_blade(red, clear), m_rib(red, clear); at = lambda u: min(79, int(u * 79)); down = np.array([0, 0, -1.])
+    def leaflet(p, d, s, ln, k=1.0): return blade(p * F, d * F, s * F, ln, ln * .150 * k, m, rb, foot=.12, wide=.46, curl=random.uniform(-.07, .03), sweep=random.uniform(-.05, .05), cup=.34, side=[0, 7, 8, 8][level] if not clear else 0, wav=.10, ph=ln * 30)
+    way = lambda j, g: T[j] * math.cos(math.radians(g)) + S[j] * math.sin(math.radians(g))
+    def end(u): j = at(u); leaflet(C[j], C[-1] - C[j], S[j], np.linalg.norm(C[-1] - C[j]))
+    stop = [.22, .40, .52, .60][level]; tube((C * F)[:at(stop) + 1][::max(1, at(stop) // 6)] if level else [C[0] * F, C[at(.12)] * F, C[at(.24)] * F], [.017, .016, .015, .014, .013, .012, .012, .011][: len((C)[:at(stop) + 1][::max(1, at(stop) // 6)])] if level else [.012, .011, .010], rb, 10, 4); end(stop - .02)
+    if level == 1:
+        for e, g in ((1, 44), (-1, 40)): j = at(.37); leaflet(C[j], way(j, e * g), T[j], L * .50 * random.uniform(.94, 1.04))
+    if level >= 2:
+        j = at(stop - .02)
+        for e, g in ((1, 40), (-1, 37)): leaflet(C[j], way(j, e * g), T[j], L * (.36 if level == 2 else .30) * random.uniform(.94, 1.05))
+        j = at(.27 if level == 3 else .24)
+        for e, g in ((1, 50), (-1, 46)):
+            d = unit(way(j, e * g)); a = C[j] + d * L * .12 + down * L * .004; tube([C[j] * F, (C[j] + d * L * .06 + T[j] * .004) * F, a * F], [.012, .010, .009], rb, 8, 4); d2 = unit(d + T[j] * .20); s2 = unit(np.cross(np.cross(T[j], S[j]), d2)); leaflet(a, d2, s2, L * (.35 if level == 2 else .30))
+            for f in ((1, -1) if level == 3 else (-e,)): leaflet(a, d2 * math.cos(math.radians(46)) + s2 * f * math.sin(math.radians(46)), s2, L * (.25 if level == 2 else .215) * random.uniform(.94, 1.05))
+def bristles(pts, r, n, h, seed=1, tm=None, wrap=False):
+    """the stiff hairs that stand straight off a poppy's stem; with wrap they join end to end, for the tile the stem is laid from"""
+    if KIND != "shirley": return
+    random.seed(seed); P = np.array(pts, float); m = tm or waxy("h", [(0, (.42, .46, .30)), (1, (.74, .72, .58))], 0, trans=.6, rough=.5); seg = np.linalg.norm(np.diff(P, axis=0), axis=1); cum = np.concatenate([[0], np.cumsum(seg)])
+    for i in range(n):
+        x = (i + random.random()) / n * cum[-1]; k = min(len(seg) - 1, int(np.searchsorted(cum, x, "right") - 1)); c = P[k] + (P[k + 1] - P[k]) * ((x - cum[k]) / seg[k]); t = unit(P[k + 1] - P[k]); a = random.uniform(0, 2 * math.pi); u = unit(np.cross(t, [0, 1, .001])); v = np.cross(t, u); o = u * math.cos(a) + v * math.sin(a); ln = h * random.uniform(.6, 1.15)
+        for z in ((-1, 0, 1) if wrap else (0,)): q = c + np.array([0, 0, z]); tube([q + o * r * .8, q + o * (r + ln * .55) + t * ln * random.uniform(-.05, .10), q + o * (r + ln) + t * ln * random.uniform(-.1, .2)] if not wrap else [q + o * r * .8, q + o * (r + ln * .55) + t * ln * .03, q + o * (r + ln) + t * ln * .10], [.0026, .0019, .0007], m, 5, 2)
+if KIND in ("shirley", "peony"):
+    leaf = lambda side, level, red=False, clear=False, var=0: (leaf_cut if KIND == "shirley" else leaf_lance)(side, level, red, clear, var)
+    _stem, _stalk = stem_, stalk
+    def stem_(): tube([(0, 0, -.6), (0, 0, 0), (0, 0, .5), (0, 0, 1), (0, 0, 1.6)], [RS] * 5, m_stem()); bristles([(0, 0, 0), (0, 0, .5), (0, 0, 1)], RS, 66, .055, 3, wrap=True)
+    def stalk(pts, r=None): _stalk(pts, r); bristles([p for p in pts if p[2] >= -.21], RS, 46, .055, 8)
+
+# ---------- the life of a flower tells the outcome: open, shedding (some petals gone, the others limp and brown at the rim), dry
+# and hanging, or still shut. Colour is the plant's own and stays the same from open to shedding.
+TONES.update({"rose": [(0, (.88, .70, .50)), (.16, (.96, .66, .58)), (.55, (.93, .47, .50)), (1, (.985, .78, .77))], "ivory": [(0, (.80, .74, .36)), (.16, (.93, .85, .66)), (.55, (.955, .905, .84)), (1, (.99, .97, .94))], "dry": [(0, (.13, .06, .045)), (.35, (.25, .115, .085)), (.75, (.37, .195, .145)), (1, (.52, .33, .25))]}); VEIN.update({"rose": (.80, .22, .30), "ivory": (.84, .72, .56), "dry": (.12, .05, .035)})
+SPEC["shirley"] = {**SPEC["island"], "tones": ["apricot", "ivory", "coral", "rose"]}
+def faded(n):
+    mix = lambda a, b, f: tuple(x + (y - x) * f for x, y in zip(a, b)); S = TONES[n]; tan = (.66, .46, .32)
+    TONES["f" + n] = [(S[0][0], mix(S[0][1], tan, .3)), (.30, mix(S[1][1], tan, .22)), (.62, mix(S[2][1], tan, .22)), (.86, mix(S[3][1], tan, .52)), (.95, (.62, .40, .25)), (1, (.36, .20, .12))]; VEIN["f" + n] = mix(VEIN[n], (.40, .20, .10), .4); return tone("f" + n, vk=.55, bump=.013)
+def shed(var=0):
+    p = SPEC[KIND]; peony = KIND == "peony"; yaw, t, roll = [(-6, 63, 10), (-24, 66, 40), (20, 60, 75), (6, 68, 100)][var % 4]; at = [(.03, -.06, .60), (.09, -.06, .57), (-.08, -.06, .60), (.05, -.06, .56)][var % 4]; M = tilt(t, -yaw, roll, at); random.seed(70 + var); n0 = p["tones"][var % len(p["tones"])]; m = faded(n0); ps = []
+    R3 = np.array(M.to_3x3())
+    for ri, (n, L, A, e0, e1, off, cup) in enumerate(p["rings"]):
+        for i in range(n):
+            a = (i + off) / n * 2 * math.pi + random.uniform(-.12, .12); x = float((R3 @ np.array([math.cos(a), math.sin(a), 0]))[0]); limp = 1 - ri / len(p["rings"]) * (.9 if peony else .35)
+            ps.append((x * (1 if var % 2 == 0 else -1), place(petal(L * random.uniform(.88, 1.0), math.radians(A * .92), e0 - 6 * limp, e1 - 62 * limp + random.uniform(-16, 8), cup, p["ruf"] * 1.3, 1.9 + .5 * (i % 3), i * 1.7 + var, max(.006, p["crimp"] * 1.7), claw=p["claw"], notch=.10 * (i % 2), bend=1.5), a, M, .03), ri))
+    if peony: cut = sorted((q[0] for q in ps if q[2] < 2), reverse=True)[6]; ps = [q for q in ps if q[2] >= 2 or q[0] < cut]; cut = sorted((q[0] for q in ps if q[2] == 2), reverse=True)[2]; ps = [q for q in ps if q[2] != 2 or q[0] < cut]
+    else: ps = sorted(ps, key=lambda q: q[0])[:3]
+    for _, P, _r in ps: sheet("p", P, m)
+    n, r0, r1, h = p["st"]; stamens(M, int(n * .7), r0, r1 * 1.05, h * .92, waxy("f", [(0, (.62, .56, .32)), (1, (.72, .60, .38))]), waxy("an", [(0, (.46, .27, .10)), (1, (.60, .37, .15))], rough=.6), tr=.0150)
+    c, q, sz = p["heart"]; pod = waxy("pi", [(0, (.34, .45, .22)), (1, (.46, .56, .32))], rough=.35)
+    if not peony:
+        ball(tuple(M @ Vector((0, 0, .10))), .082, pod, (1, 1, 1.25)); o = M @ Vector((0, 0, .205)); d = M.to_3x3() @ Vector((0, 0, .022)); tube([tuple(o - d), tuple(o)], [.060, .080], pod, 20, 4)      # the seed pod with its flat lid, there once the petals go
+        for i in range(9): a = i / 9 * 2 * math.pi; tube([tuple(M @ Vector((0, 0, .212))), tuple(M @ Vector((.072 * math.cos(a), .072 * math.sin(a), .208)))], [.006, .005], waxy("ry", [(0, (.42, .24, .20)), (1, (.42, .24, .20))]), 6, 3)
+    ball(tuple(M @ Vector((0, 0, .0))), .062 if not peony else .10, m_stem(), (1, 1, .7))
+    e = M @ Vector((0, 0, -.02)); d = M.to_3x3() @ Vector((0, 0, 1)); b = e - d * .16; stalk([(0, 0, -.5), (0, 0, -.2), (0, 0, 0), (at[0] * .1, .02, .24), tuple(b), tuple(e)], [RS, RS, RS, RS * .95, RS * .92, RS * 1.05])
+def dropped(var=0):
+    """the petals that fell, lying on the ground"""
+    p = SPEC[KIND]; m = faded(p["tones"][var % len(p["tones"])]); random.seed(90 + var)
+    for k, (x, y, tw, lie, L) in enumerate(((-.34, .10, 205, 20, .46), (.33, -.05, -32, 24, .52)) if var % 2 == 0 else ((.36, .10, -28, 20, .46), (-.30, -.05, 212, 24, .52))):
+        P = petal(L, math.radians(54), -6, 26 + random.uniform(-6, 8), .20, .045, 2, var + k * 2, .006, claw=.40, bend=1.4); P[..., 0] -= L * .45; M = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(lie), 4, "X") @ Matrix.Rotation(math.radians(tw + random.uniform(-10, 10)), 4, "Z"); Q = P @ np.array(M.to_3x3()).T + np.array(M.translation); Q[..., 2] -= Q[..., 2].min() - .004; sheet("p", Q, m)
+if KIND in ("shirley", "peony"):
+    OPEN[KIND] = open2; _bloom = bloom
+    def bloom(half_=False, var=0): shed(var) if half_ else open2("full", var)
+    _bud = bud
+    def bud():
+        if KIND != "shirley": return _bud()
+        stalk([(0, 0, -.5), (0, 0, -.2), (0, 0, 0), (.004, 0, .2), (0, 0, .40)], [RS, RS, RS, RS * .92, RS * .95]); g = waxy("se", [(0, (.24, .33, .18)), (.6, (.30, .40, .23)), (1, (.40, .50, .32))], 5, .3, .3, rough=.4, vcol=(.18, .26, .13)); pk = tone("rose")
+        for i in range(2): sheet("p", place(spoon(.42, .150, 74, 104, .9, .46, -.25, bend=1.0), i * math.pi + .2, Matrix.Translation((0, 0, .40)), .014), pk)
+        for i in range(2): sheet("s", place(spoon(.47, .225, 44, 129, .62, .47, -.10, bend=.9), i * math.pi + .22, Matrix.Translation((0, 0, .385)), .022), g)
+        bristles([(0, 0, .50), (0, 0, .60), (0, 0, .69)], .100, 34, .085, 4)
+NH = 4 if KIND in ("island", "shirley") else 3; NF = {"shirley": 4, "peony": 3}.get(KIND, 2)
 PARTS = {"fallen": (lambda: fallen(), (-.62, -.10, .72, .80)), "fallenbud": (lambda: fallen(True), (-.62, -.10, .72, .80)), "stem": (stem_, (-.10, 0, .10, 1)), "bud": (bud, (-.40, -.2, .40, 1.15)),
          "fail": (lambda: wilt(0), (-.30, -.52, 1.05, .80)), "fail2": (lambda: wilt(1), (-.30, -.52, 1.05, .80))}
-for i in range(4 if KIND == "island" else 3): PARTS["good" + ("" if not i else str(i + 1))] = ((lambda v=i: bloom(False, v)), (-1.0, -.2, 1.0, 1.55))
-for i in range(2): PARTS["flawed" + ("" if not i else str(i + 1))] = ((lambda v=i: bloom(True, v)), (-1.0, -.2, 1.0, 1.55))
+for i in range(NH): PARTS["good" + ("" if not i else str(i + 1))] = ((lambda v=i: bloom(False, v)), (-1.0, -.2, 1.0, 1.55))
+for i in range(NF): PARTS["flawed" + ("" if not i else str(i + 1))] = ((lambda v=i: bloom(True, v)), (-1.0, -.2, 1.0, 1.55))
 for lv in range(4):
-    w, h = [.36, .66, .98, 1.40][lv], [.32, .56, .84, 1.18][lv]
+    w, h, y0 = [.36, .66, .98, 1.40][lv], [.32, .56, .84, 1.18][lv], -.14
+    if KIND in ("shirley", "peony"): w, h, y0 = [.40, .74, 1.08, 1.54][lv], [.38, .72, 1.02, 1.36][lv], [-.14, -.18, -.22, -.30][lv]
     for sd, nm in ((1, "r"), (-1, "l")):
-        fr = (-.08, -.14, w, h) if sd > 0 else (-w, -.14, .08, h)
+        fr = (-.08, y0, w, h) if sd > 0 else (-w, y0, .08, h)
         for var in (0, 1): PARTS[f"leaf{lv}{nm}" + ("b" if var else "")] = ((lambda s=sd, v=lv, q=var: leaf(s, v, False, False, q)), fr)
         PARTS[f"leak{lv}{nm}"] = ((lambda s=sd, v=lv: leaf(s, v, True)), fr)
+if KIND in ("shirley", "peony"):
+    for i in range(NF): PARTS["dropped" + ("" if not i else str(i + 1))] = ((lambda v=i: dropped(v)), (-.62, -.04, .62, .42))
 PARTS["leafxr"] = (lambda: leaf(1, 0, clear=True), (-.08, -.14, .36, .32)); PARTS["leafxl"] = (lambda: leaf(-1, 0, clear=True), (-.36, -.14, .08, .32))
 def main():
     man = {}
