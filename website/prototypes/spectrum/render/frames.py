@@ -69,17 +69,20 @@ def drum():
     return at
 
 def wring():
-    """gauge blocks: each one comes down onto the one below, turns square and holds"""
+    """gauge blocks: each one comes in from above the picture, is set down askew on the one below, then slides and turns
+    square, the way blocks are wrung. One at a time: at t = 0, 1/3, 2/3 and 1 nothing is in the air."""
     # the four of the column, in the order they are built: the cubes with a parented label
     col = [o for o in sc.objects if o.type == "MESH" and any(c.parent == o for c in sc.objects)][:4]
     home = [(o.location.copy(), o.rotation_euler.copy()) for o in col]
     along = Vector((math.cos(ns["R0"]), math.sin(ns["R0"]), 0))
-    gap = [0, 0.012, 0.030, 0.046]; slip = [0, 0.011, -0.013, 0.012]; twist = [0, 14, -18, 20]
+    lift = num("lift", 0.085); slip = [0, 0.010, -0.010, 0.010]; twist = [0, 16, -18, 18]
     def at(t):
-        for k in range(1, 4):               # one after another, each still moving when the next one starts
-            u = 1 - ease(clamp((t - (k - 1) * 0.26) / 0.44)); p, r = home[k]
-            col[k].location = p + Vector((0, 0, gap[k] * u)) + along * (slip[k] * u)
-            col[k].rotation_euler = (r.x, r.y, r.z + math.radians(twist[k] * u))
+        for k in range(1, 4):
+            u = clamp(t * 3 - (k - 1)); p, r = home[k]
+            down = (1 - clamp(u / 0.68)) ** 1.9; turn = 1 - ease(clamp((u - 0.60) / 0.40))
+            for o in (col[k], *col[k].children): o.hide_render = u <= 0       # waiting its turn, out of the picture
+            col[k].location = p + Vector((0, 0, lift * down)) + along * (slip[k] * turn)
+            col[k].rotation_euler = (r.x, r.y, r.z + math.radians(twist[k] * turn))
     return at
 
 def knob():

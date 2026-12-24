@@ -196,23 +196,23 @@
       warmed = true;
       setTimeout(function () { if (!menu.hidden) links().forEach(function (a) { var k = a.getAttribute("data-pic"); if (MENU[k]) new window.Image().src = picture(k); }); else warmed = false; }, 250);
     }
-    function links() { return Array.prototype.slice.call(menu.querySelectorAll(".menu-col a[href]")); }
+    function links() { return Array.prototype.slice.call(menu.querySelectorAll(".menu-first a[href], .menu-col a[href]")).filter(function (a) { return a.offsetParent !== null || menu.hidden; }); }
     function resting() { var a = menu.querySelector('a[aria-current="page"][data-pic]'); return a ? a.getAttribute("data-pic") : "contents"; }
     function point(a) {
       links().forEach(function (l) { l.toggleAttribute("data-on", l === a); });
       if (grid) grid.toggleAttribute("data-pointing", !!a);
       if (a) show(a.getAttribute("data-pic"));
     }
-    menu.addEventListener("pointerover", function (e) { if (e.pointerType !== "touch") { var a = e.target.closest(".menu-col a"); if (a) point(a); } });
+    menu.addEventListener("pointerover", function (e) { if (e.pointerType !== "touch") { var a = e.target.closest(".menu-grid a"); if (a) point(a); } });
     if (grid) grid.addEventListener("pointerleave", function () { point(null); });
-    menu.addEventListener("focusin", function (e) { var a = e.target.closest(".menu-col a"); if (a && a.matches(":focus-visible")) point(a); });
+    menu.addEventListener("focusin", function (e) { var a = e.target.closest(".menu-grid a"); if (a && a.matches(":focus-visible")) point(a); });
     /* arrows move through the lists as they stand on the page, Home and End go to the ends, and a letter
        goes to the next name that starts with it */
     menu.addEventListener("keydown", function (e) {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       var all = links(), at = all.indexOf(document.activeElement), to = null;
       if (at < 0) return;
-      var cols = Array.prototype.slice.call(menu.querySelectorAll(".menu-col")).map(function (c) { return Array.prototype.slice.call(c.querySelectorAll("a[href]")); });
+      var cols = Array.prototype.slice.call(menu.querySelectorAll(".menu-first, .menu-col")).map(function (c) { return Array.prototype.slice.call(c.querySelectorAll("a[href]")); });
       var c = 0; cols.forEach(function (list, i) { if (list.indexOf(all[at]) >= 0) c = i; });
       if (e.key === "ArrowDown") to = all[(at + 1) % all.length];
       else if (e.key === "ArrowUp") to = all[(at + all.length - 1) % all.length];
@@ -224,8 +224,8 @@
       else if (e.key === "End") to = all[all.length - 1];
       else if (e.key.length === 1 && /\S/.test(e.key)) {
         for (var i = 1; i <= all.length && !to; i++) {
-          var a = all[(at + i) % all.length], b = a.querySelector("b");
-          if (b && (b.innerText || b.textContent).trim().toLowerCase().indexOf(e.key.toLowerCase()) === 0) to = a;
+          var a = all[(at + i) % all.length], b = a.querySelector("b") || a;
+          if ((b.innerText || b.textContent).trim().toLowerCase().indexOf(e.key.toLowerCase()) === 0) to = a;
         }
       }
       if (to) { e.preventDefault(); to.focus(); }
@@ -234,7 +234,7 @@
       menu.hidden = !open;
       btn.setAttribute("aria-expanded", open ? "true" : "false");
       document.documentElement.classList.toggle("menu-open", open && !!narrow && narrow.matches);
-      if (open) { point(null); show(resting()); warm(); var first = menu.querySelector("a"); if (first) first.focus({ preventScroll: true }); }
+      if (open) { point(null); show(resting()); warm(); var first = links()[0]; if (first) first.focus({ preventScroll: true }); }
       else if (focusBack) btn.focus({ preventScroll: true });
     }
     btn.addEventListener("click", function () { set(menu.hidden); });
@@ -254,10 +254,10 @@
   })();
 
   /* ------------------------------------------------------------ 0b' the bar folds when it is full
-     Under 1100px the bar's links live only in the menu (spectrum.css). Wider than that they stand in the
+     On a phone the bar's links live only in the menu (spectrum.css). Wider than that they stand in the
      middle of the window while there is room on both sides, then in the middle of what the name and the
      buttons leave (data-snug); and when even that is full, as with a larger text size, they fold into
-     the menu too, instead of pushing Run off the screen. */
+     the menu too, instead of pushing the menu's own button off the screen. */
   (function () {
     var bar = document.querySelector("[data-bar]");
     var nav = bar && bar.querySelector(".nav");

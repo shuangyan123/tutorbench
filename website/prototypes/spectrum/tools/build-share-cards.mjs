@@ -2,9 +2,12 @@
 // into assets/share/<id>-en.jpg and <id>-zh.jpg. Each card is a small cover for its section: the
 // page's own headline set in the site's type on the page light, beside that section's Blender cover.
 // The headline is read from the page itself, so a card never disagrees with its page.
+// Each teaching situation has a card of its own (case-<id>): the student's words, written on a library
+// card in window light (render/sharecard.py). They too are read from the case's page.
 // usage (from the repo root): node website/prototypes/spectrum/tools/build-share-cards.mjs [id ...]
+//   an id that ends in "*" stands for every card that starts so: case-*
 /* global document, NodeFilter */
-import { mkdirSync, readFileSync, rmSync, writeFileSync, mkdtempSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdtempSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -114,14 +117,128 @@ ${art(card, lang)}
 </body></html>`;
 }
 
-const only = new Set(process.argv.slice(2));
+/* ---- a case's own card: the picture is render/sharecard.py, 1200x630, its card 900 px wide and turned 1.8 degrees */
+const RULE = 46.77;                          // the space between two printed lines
+const cases = readdirSync(join(PROTO, "data/cases"), { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.endsWith("-zh-CN")).map((d) => d.name).sort();
+function fileCardHtml(id, lang) {
+  const html = readFileSync(join(PROTO, `data/cases/${id}${lang === "zh" ? "-zh-CN" : ""}/index.html`), "utf8");
+  const take = (what, pattern) => { const m = pattern.exec(html); if (!m) throw new Error(`${id} (${lang}) has no ${what}`); return m[1].trim(); };
+  const said = take("student's words", /<blockquote class="cf-q\b[^>]*>([\s\S]*?)<\/blockquote>/u);
+  const topic = take("title", /<h1 class="cf-title"[^>]*>([\s\S]*?)<\/h1>/u);
+  const number = lang === "zh" ? take("number", /(第 \d+ 个，共 \d+ 个)/u) : take("number", /(no\. \d+ of \d+)/u);
+  const label = take("label", lang === "zh" ? /(编写的案例，不是真实课堂记录)。/u : /(An authored case, not a real classroom record)\./u);
+  return `<!doctype html><html lang="${lang === "zh" ? "zh-CN" : "en"}" data-lang="${lang}"><head><meta charset="utf-8">
+<link rel="stylesheet" href="${url("fonts.css")}">
+<style>
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1200px; height: 630px; overflow: hidden; }
+body { background: url(${url(`tools/sharecard-${lang}.webp`)}) 0 0 / 1200px 630px; }
+.card { position: absolute; left: 121.7px; top: 45.7px; width: 900px; height: 538.6px; transform: rotate(-1.8deg); color: #14151d; mix-blend-mode: multiply; -webkit-font-smoothing: antialiased; }
+.card > p { position: absolute; white-space: nowrap; line-height: 1; }
+.topic, .label { font-family: "Geist", "Noto Sans SC", sans-serif; font-size: 22px; color: #343a4c; }
+.topic { right: 54px; top: 45px; }
+.topic b { font-weight: 500; color: #14151d; }
+.mark { left: 54px; top: 34px; font-family: "Instrument Serif", serif; font-style: italic; font-size: 38px; letter-spacing: -.01em; }
+.label { left: 54px; bottom: 19px; font-size: 18px; }
+.url { right: 54px; bottom: 19px; font-family: "Geist", sans-serif; font-size: 18px; color: #343a4c; }
+.said { position: absolute; left: 54px; width: 800px; font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 500; letter-spacing: -.015em; text-indent: -.36em; white-space: nowrap; }
+[data-lang="zh"] .said { font-family: "Zhuque Fangsong", "Noto Serif SC", serif; font-style: normal; font-weight: 400; letter-spacing: 0; text-indent: -.5em; }
+.w { white-space: pre; }
+.fr { display: inline-grid; justify-items: center; vertical-align: middle; font-size: .56em; line-height: .92; font-variant-numeric: lining-nums; margin: -.5em .06em; text-indent: 0; letter-spacing: 0; }
+.fr i { font-style: inherit; padding: 0 .12em; }
+.fr i:first-child { border-bottom: .045em solid currentColor; padding-bottom: .1em; }
+.fr i:last-child { padding-top: .12em; }
+.fr s { position: absolute; opacity: 0; }
+</style></head><body><div class="card"><p class="mark">Teachometry</p><p class="topic"><b>${topic}</b>${lang === "zh" ? "，" : ", "}${number}</p><blockquote class="said">${phrases(said, lang === "zh")}</blockquote><p class="label">${label}</p><p class="url">teachometry.com</p></div></body></html>`;
+}
+/** the words that never break apart: a Chinese word, a sum with its signs, a fraction, each with the marks that follow it */
+function phrases(html, zh) {
+  const frs = [];
+  const text = html.replace(/<span class="fr">[\s\S]*?<\/span>/gu, (fr) => String.fromCodePoint(0xe000 + frs.push(fr) - 1));
+  const term = "(?:[\\ue000-\\ue0ff]|\\d+[a-z]?|\\b[a-z]\\b)";
+  const units = [];
+  let from = 0;
+  const split = (part) => (zh ? [...new Intl.Segmenter("zh", { granularity: "word" }).segment(part)].map((x) => x.segment) : part.split(/(?<=\s)/u));
+  for (const m of text.matchAll(new RegExp(`${term}(?:\\s?[+=×x]\\s?${term})+`, "gu"))) { units.push(...split(text.slice(from, m.index)), m[0]); from = m.index + m[0].length; }
+  units.push(...split(text.slice(from)));
+  const out = [];
+  for (const unit of units) {
+    if (unit === "") continue;
+    const last = out.at(-1);
+    // closing marks and spaces go with what stands before them, opening marks with what follows
+    if (last !== undefined && (/^[\s，。、？！：；”’)\].,?!;:]/u.test(unit) || /[“‘(\[]$/u.test(last) || (!zh && !/\s$/u.test(last)))) out[out.length - 1] = last + unit;
+    else out.push(unit);
+  }
+  return out.map((unit) => `<span class="w">${unit.replace(/[\ue000-\ue0ff]/gu, (c) => frs[c.codePointAt(0) - 0xe000])}</span>`).join("");
+}
+/** sets the words on the printed lines, as large as they go: a short question takes three lines' height a row, a long one two.
+ *  The rows are cut where the reader would pause, and none is left with a single word. */
+const writeOnTheLines = ({ rule, zh }) => {
+  const said = document.querySelector(".said"), wide = said.clientWidth;
+  const sizes = zh
+    ? [[104, 3, 2], [92, 3, 2], [80, 2, 4], [74, 2, 4], [68, 2, 4], [62, 2, 4]]
+    : [[124, 3, 2], [112, 3, 2], [92, 2, 4], [86, 2, 4], [80, 2, 4], [74, 2, 4]];
+  const words = [...said.querySelectorAll(".w")];
+  for (const [px, step, most] of sizes) {
+    said.style.fontSize = `${px}px`; said.style.lineHeight = `${step * rule}px`;
+    const w = words.map((x) => x.offsetWidth), hang = px * (zh ? 0.5 : 0.36);
+    const gap = words.map((x) => (/\s$/u.test(x.textContent) ? px * 0.2 : 0));     // the space after the last word of a row takes no room
+    const pause = words.map((x) => (/[。？！.?!]”?\s*$/u.test(x.textContent) ? 2 : /[，；,;]\s*$/u.test(x.textContent) ? 1 : 0));
+    let best;
+    const cut = (from, rows) => {
+      if (from === words.length) {
+        const wides = rows.map((r) => r.width), mean = wides.reduce((x, y) => x + y, 0) / rows.length;
+        const ragged = wides.reduce((x, y) => x + ((y - mean) / wide) ** 2, 0) / rows.length;
+        const breaks = rows.slice(0, -1).reduce((x, r) => x + [0.05, 0.012, 0][r.pause], 0);
+        const cost = ragged + breaks + (rows.length > 1 && Math.min(...wides) < wide * 0.3 ? 0.2 : 0) + rows.length * 0.045 + rows.slice(1).filter((r) => /^[了的地得吗呢吧值]/u.test(words[r.from].textContent)).length * 0.08;
+        if (best === undefined || cost < best.cost) best = { cost, rows };
+        return;
+      }
+      if (rows.length === most) return;
+      let width = 0;
+      for (let to = from; to < words.length; to += 1) {
+        width += w[to];
+        if (width - gap[to] > wide + (from === 0 ? hang : 0)) break;
+        cut(to + 1, [...rows, { from, to, width, pause: pause[to] }]);
+      }
+    };
+    cut(0, []);
+    if (best === undefined) continue;
+    for (const row of best.rows.slice(0, -1)) words[row.to].after(document.createElement("br"));
+    const lines = best.rows.length;
+    // the first row's printed line: the words stand in the middle of the eight lines under the red one
+    const first = Math.max(step, Math.round((9 - (lines - 1) * step) / 2));
+    // the baseline sits a little above its line
+    const probe = document.createElement("span"); probe.style.cssText = "display:inline-block;width:0;height:0"; said.prepend(probe);
+    const base = probe.offsetTop; probe.remove();
+    said.style.top = `${98.5 + first * rule - base - 5}px`;
+    return `${px}px, ${lines} line${lines > 1 ? "s" : ""}`;
+  }
+  throw new Error(`does not fit: ${said.textContent}`);
+};
+
+const asked = process.argv.slice(2);
+const wanted = (id) => asked.length === 0 || asked.some((a) => (a.endsWith("*") ? id.startsWith(a.slice(0, -1)) : a === id));
 const work = mkdtempSync(join(tmpdir(), "share-cards-"));
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
 try {
+  for (const id of cases) {
+    if (!wanted(`case-${id}`)) continue;
+    for (const lang of ["en", "zh"]) {
+      const file = join(work, `case-${id}-${lang}.html`);
+      writeFileSync(file, fileCardHtml(id, lang));
+      await page.goto(pathToFileURL(file).href, { waitUntil: "load" });
+      await page.evaluate(() => document.fonts.ready);
+      const size = await page.evaluate(writeOnTheLines, { rule: RULE, zh: lang === "zh" });
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: join(OUT, `case-${id}-${lang}.jpg`), type: "jpeg", quality: 82 });
+      process.stdout.write(`case-${id}-${lang}.jpg  ${size}\n`);
+    }
+  }
   for (const card of cards) {
-    if (only.size > 0 && !only.has(card.id)) continue;
+    if (!wanted(card.id)) continue;
     for (const lang of ["en", "zh"]) {
       const file = join(work, `${card.id}-${lang}.html`);
       writeFileSync(file, cardHtml(card, lang));

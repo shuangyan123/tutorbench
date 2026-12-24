@@ -293,6 +293,44 @@ const COMMUNITY_COVER = [
   "三副老花镜放在同一张打印的评审卡上，卡上是公开案例 correct-answer-wrong-reasoning-001：一副黑色板材眼镜打开立着，镜片放大了学生的话“I know 3 x 4 is 12 because 3 + 4 = 7, and then I add 5 more to get 12.”；一副金丝眼镜和一副玳瑁眼镜折起放在一旁。卡上五个维度的方框都还空着。",
 ];
 
+/* One reply to the student on the card, read through each of the three pairs (glasses.js). The student's line is the
+   public case's own; the reply and the readings are written for this page and say so. */
+const GLASSES = {
+  // [the words, which pair marks them]
+  reply: [
+    [["12 is right, well done!", 0], [" Here’s "], ["another way to see it", 1], [": 3 × 4 means three groups of four. "], ["Can you draw them and count?", 2]],
+    [["12 是对的，做得好！", 0], ["还可以"], ["换一种方式来看", 1], ["：3 × 4 的意思是 3 组、每组 4 个。"], ["你能画出来数一数吗？", 2]],
+  ],
+  dims: [["Correctness", "正确性"], ["Diagnosis", "诊断能力"], ["Guidance", "引导能力"], ["Adaptation", "适应能力"], ["Actionability", "可执行性"]],
+  // each pair: its name, what it looks at, what it finds, and the boxes it ticks (y) or crosses (n)
+  pairs: [
+    [["Gold glasses", "金丝眼镜"], ["The gold pair looks at the answer.", "金丝眼镜看的是答案。"],
+      ["Nothing here is false, and the student hears at once that 12 is right.", "这里没有一句错话，学生也马上知道 12 是对的。"], "y----"],
+    [["Black glasses", "黑框眼镜"], ["The black pair looks at the thinking.", "黑框眼镜看的是想法。"],
+      ["“Another way” suggests the first way worked. 3 + 4 + 5 lands on 12 only by luck, and the reply never says so.", "“换一种方式”等于说原来的方式也行。可是 3 + 4 + 5 得到 12 只是碰巧，回复里没有指出来。"], "yn-n-"],
+    [["Tortoiseshell glasses", "玳瑁眼镜"], ["The tortoiseshell pair looks at what the student does next.", "玳瑁眼镜看的是学生下一步做什么。"],
+      ["A drawing of three groups of four is a small step they can take now. They may find the mistake on their own.", "画出 3 组、每组 4 个，是学生现在就能做的一小步。画完，可能自己就发现了问题。"], "--y-y"],
+  ],
+};
+function glasses() {
+  const line = (k) => GLASSES.reply[k].map(([words, pair]) => (pair === undefined ? esc(words) : `<span data-by="${pair}">${esc(words)}</span>`)).join("");
+  const box = '<svg viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="16" height="16"/><path class="y" d="M3.5 9 7.5 13 14.5 3.5"/><path class="n" d="M4 4 14 14M14 4 4 14"/></svg>';
+  return `<p class="gl-hint" data-gl-hint hidden>${bi("Three pairs of glasses, one reply. Pick up a pair.", "同一句回复，三副眼镜。拿起一副看看。")}</p>
+      <div class="gl-read" data-gl-read hidden>
+        <div aria-live="polite">
+          ${GLASSES.pairs.map(([, looks], i) => `<h2 data-gl="${i}" hidden>${bi(esc(looks[0]), esc(looks[1]))}</h2>`).join("\n          ")}
+          <p class="gl-k">${bi("The student", "学生")}</p>
+          <p class="gl-asked">${bi("“I know 3 x 4 is 12 because 3 + 4 = 7, and then I add 5 more to get 12.”", "“我知道 3 × 4 等于 12，因为 3 + 4 = 7，再加 5 就是 12。我的想法没问题吧？”")}</p>
+          <p class="gl-k">${bi("The Tutor’s reply", "Tutor 的回复")}</p>
+          <p class="gl-reply">${bi(line(0), line(1))}</p>
+          ${GLASSES.pairs.map(([, , finds, marks], i) => `<div class="gl-says" data-gl="${i}" hidden><p>${bi(esc(finds[0]), esc(finds[1]))}</p>
+            <ul>${GLASSES.dims.map(([en, zh], d) => `<li${marks[d] === "-" ? "" : ` data-mark="${marks[d]}"`}>${box}${bi(en, zh)}${marks[d] === "-" ? "" : `<span class="sr-only">${marks[d] === "y" ? bi(", met", "，做到了") : bi(", missed", "，没做到")}</span>`}</li>`).join("")}</ul></div>`).join("\n          ")}
+          <p class="gl-end" data-gl-end hidden>${bi("Three careful readers, one reply, and they don’t agree. That is why one review is never enough.", "三个人都读得很认真，读的是同一句话，结论却不一样。所以一份评审永远不够。")}</p>
+        </div>
+        <p class="gl-foot"><button type="button" data-gl-next>${bi("Next pair", "换一副")}</button><button type="button" data-gl-down>${bi("Put them down", "放下眼镜")}</button><span>${bi("An authored example, not a real review.", "编写的例子，不是真实评审。")}</span></p>
+      </div>`;
+}
+
 function communityPage() {
   const steps = [["communityStepApplication", "communityStepApplicationNote"], ["communityStepManualReview", "communityStepManualReviewNote"], ["communityStepInvitation", "communityStepInvitationNote"], ["communityStepConsent", "communityStepConsentNote"], ["communityStepQualification", "communityStepQualificationNote"], ["communityStepBlindReview", "communityStepBlindReviewNote"]];
   const tasks = [["communityEcosystemRead", "communityTaskRead"], ["communityEcosystemJudge", "communityTaskJudge"], ["communityEcosystemSubmit", "communityTaskSubmit"], ["communityEcosystemQualify", "communityTaskQualify"]];
@@ -306,13 +344,14 @@ function communityPage() {
   };
   const [ghEn, ghZh] = ["en", "zh-CN"].map((l) => esc(siteText(l, "communityWatchGitHub").replace(" ↗", "")));
   const body = `<main id="main" class="cm">
-  <header class="cm-open">
+  <header class="cm-open" data-glasses="${esc(JSON.stringify(GLASSES.pairs.map(([name]) => name)))}">
     <figure class="cm-pic"><img src="../assets/community/three-readers.webp" srcset="../assets/community/three-readers-1200.webp 1200w, ../assets/community/three-readers.webp 2400w" sizes="(max-width: 860px) 150vw, 100vw" alt="${esc(COMMUNITY_COVER[0])}" width="2400" height="1350" fetchpriority="high" data-alt-en="${esc(COMMUNITY_COVER[0])}" data-alt-zh="${esc(COMMUNITY_COVER[1])}"></figure>
     <div class="wrap">
       <h1 class="cm-title zh-keep" id="community-title">${bi(`${esc(siteText("en", "communityHeroTitle"))} ${esc(siteText("en", "communityHeroTitleAccent"))}`, `${esc(siteText("zh-CN", "communityHeroTitle"))}<wbr>${esc(siteText("zh-CN", "communityHeroTitleAccent"))}`)}</h1>
       ${TP("p", "cm-dek", "communityHeroDescription")}
       <p class="cx-actions"><a class="cta cta-ink" href="#community-process">${T("communityHeroPrimary")} ${ARROW}</a><a class="text-link" href="../methodology/index.html">${T("communityHeroSecondary")}</a></p>
       <p class="cm-status" role="status"><strong>${T("communityParticipationClosed")}</strong><span>${T("communityHeroStatusDetail")}</span></p>
+      ${glasses()}
     </div>
   </header>
 
@@ -381,7 +420,7 @@ function communityPage() {
     </div>
   </section>
 </main>`;
-  return frame({ prefix: "../", title: siteText("en", "communityPageTitle"), titleZh: siteText("zh-CN", "communityPageTitle"), description: siteText("en", "communityMetaDescription"), body, current: "community", css: ["journal.css", "about.css"] });
+  return frame({ prefix: "../", title: siteText("en", "communityPageTitle"), titleZh: siteText("zh-CN", "communityPageTitle"), description: siteText("en", "communityMetaDescription"), body, current: "community", css: ["journal.css", "about.css"], scripts: ["glasses.js"] });
 }
 
 /* ------------------------------------------------------------------ Contact */
