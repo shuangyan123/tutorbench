@@ -38,6 +38,7 @@
 .k2[data-look="hint"] [data-say="hint"], .k2[data-look="turn"] [data-say="turn"], .k2[data-look="own"] [data-say="own"], .k2[data-look="answer"] [data-say="answer"] { display: inline; animation: k2-in .6s both; }
 @keyframes k2-in { from { opacity: 0; transform: translateY(6px); } }
 .k2-l .cta { margin-top: clamp(12px, 2svh, 24px); }
+.k2:not([data-on]) .k2-r .k2-no { visibility: hidden; }   /* no number before there is a pattern */
 .k2-r p { margin: 0 0 14px; font: 400 clamp(16px, 1.05vw, 21px)/1.6 var(--f-text); color: var(--ink-2); text-wrap: balance; }
 .k2-r .k2-no { font: 400 14px/1.4 var(--f-ui); }
 .k2-r button { all: unset; display: inline-flex; align-items: center; min-height: 32px; margin-left: 18px; cursor: pointer; font: 500 14px/1.4 var(--f-ui); color: var(--ink); text-decoration: underline 1px rgba(14, 15, 20, .4); text-underline-offset: 6px; }
