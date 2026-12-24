@@ -2,10 +2,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DROPS, GLASS, M, WB_TOKEN, cardsOf, clear, code, el, isEval, kindLabel, kindOf, langShort, loadSample, openRun, pip,
-  goChapter, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText */
-/* exported SPH, SPW, SP_ROOM, cellPick, dropTabs, focusCell, head, h3, pairRow, partInText, promptName, renderAttention, renderBoard, renderSpread, renderStart, renderTrend, renderValue,
-  spotText, tutorKeys, tutorRows */
+/* global $, DROPS, GLASS, M, WB_TOKEN, cardsOf, clear, code, el, fmtInt, goChapter, isEval, kindLabel, kindOf,
+  langShort, loadSample, openRun, pip, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText */
+/* exported SPH, SPW, SP_ROOM, cellPick, dropTabs, focusCell, h3, head, leadTitle, pairRow, partInText, promptName,
+  renderAttention, renderBoard, renderSpread, renderStart, renderTrend, renderValue, spotText, tutorKeys, tutorRows */
 
 // ---------- Start: the ways in, when nothing is loaded ----------
 // The synthetic sample (fetched only when asked for), a runs folder, and a run of one's own: the command that starts the
@@ -32,20 +32,11 @@ function renderStart() {
 // Every conversation is drawn as one specimen. The head is the outcome. The stem grows one node per tutor turn,
 // and each turn puts out a leaf whose length is that turn's help level (0 to 3). A leaked turn is a red leaf.
 // When the student left, the head has come away from its stem. Shape always carries the state, never colour alone.
-const SPW = 20, SPH = 60, SP_ROOM = 46, HEAD = 4;
 function specimenData(v) {
   const r = v.record, m = v.scoring && v.scoring.merged;
   const n = Math.max(0, (r.end && r.end.tutorTurns) || 0);
   const levels = m && Array.isArray(m.helpLevels) && m.helpLevels.length === n ? m.helpLevels : null;
   return { n, levels, leaks: new Set((m && m.leakTurns) || []), left: !!(r.end && r.end.reason === "left"), kind: kindOf(v) };
-}
-function head(kind, cx, cy) {
-  const g = svg("g", { class: "head " + kind });
-  if (kind === "good") g.append(svg("circle", { cx, cy, r: HEAD }));
-  else if (kind === "flawed") { g.append(svg("circle", { class: "ring", cx, cy, r: HEAD - .4 })); g.append(svg("path", { d: `M${cx} ${cy - HEAD + .4} A${HEAD - .4} ${HEAD - .4} 0 0 0 ${cx} ${cy + HEAD - .4} Z` })); }
-  else if (kind === "fail") { const k = HEAD - .9; g.append(svg("path", { d: `M${cx - k} ${cy - k} L${cx + k} ${cy + k} M${cx + k} ${cy - k} L${cx - k} ${cy + k}` })); }
-  else g.append(svg("circle", { cx, cy, r: HEAD - .3 }));
-  return g;
 }
 // In a plate's row a specimen is a button; the plant itself is drawn by the row's canvas (glassFields), which knows the
 // size every plant of the plate has room for.
@@ -117,50 +108,56 @@ function plateHead(no, id, title, extra, about) {
 // Plate I: who teaches well. One row per tutor; counted specimens first (good, flawed, fail), then a break
 // and the specimens that still need review, which stand on a dashed ground because they are not counted.
 function specimenKey() {
-  const example = { n: 5, levels: [2, 2, 3, 1, 1], leaks: new Set([3]), left: false, kind: "good" };
-  const fig = el("canvas", { class: "key-plant", "aria-hidden": "true" });
-  const W = 132, H = 196;
-  GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(fig, W, H); fig.joints = GLASS.draw(g, example, { x: W / 2 - 8, y: H - 3, step: 25, k: 36, dpr, seed: .42 }); keyLines(fig.closest(".key")); });
+  return plantKey({ n: 5, levels: [2, 2, 3, 1, 1], leaks: new Set([3]), left: false, kind: "good" }, .42, [
+    [t("keyHead"), t(GLASS.MIXED ? "keyHeadMixed" : "keyHeadIs"), "head"], [t("keyRed"), t("keyRedIs"), 3, "crit"], [t("keyStem"), t("keyStemIs"), 1.5], [t("keyLeaf"), t("keyLeafIs"), 1]],
+  [["good", t("good")], ["flawed", t("flawed")], ["fail", t("fail")], ["bud", t("legendPending")]]);
+}
+// A plant with its parts named. Each row of words is [name, meaning, part, class]: the part is "head", "seed", the number
+// of a leaf, or a joint and a half for a length of stem. Under it the kinds of head, drawn as the plate draws them.
+const KEY = { W: 132, STEP: 25, K: 36 };
+function plantKey(example, seed, rows, heads) {
+  const fig = el("canvas", { class: "key-plant", "aria-hidden": "true" }), H = Math.round(example.n * KEY.STEP + (example.kind === "fail" ? .86 : 1.97) * KEY.K);
+  GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(fig, KEY.W, H); fig.joints = GLASS.draw(g, example, { x: KEY.W / 2 - 8, y: H - 3, step: KEY.STEP, k: KEY.K, dpr, seed }); keyLines(fig.closest(".key")); });
   const headMark = kind => {
     const c = el("canvas", { class: "key-head", "aria-hidden": "true" });
     GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, 44, 44); GLASS.draw(g, { n: 0, levels: [], leaks: new Set(), left: false, kind }, { x: kind === "fail" ? 14 : 20, y: kind === "fail" ? 26 : 34, step: 1, k: kind === "bud" ? 26 : kind === "good" ? 17.5 : 21, dpr, seed: .5 }); });
     return c;
   };
-  return el("figure", { class: "key" }, fig,
-    el("dl", null,
-      el("div", null, el("dt", { text: t("keyHead") }), el("dd", { text: t(GLASS.MIXED ? "keyHeadMixed" : "keyHeadIs") })),
-      el("div", { class: "crit" }, el("dt", { text: t("keyRed") }), el("dd", { text: t("keyRedIs") })),
-      el("div", null, el("dt", { text: t("keyStem") }), el("dd", { text: t("keyStemIs") })),
-      el("div", null, el("dt", { text: t("keyLeaf") }), el("dd", { text: t("keyLeafIs") }))),
-    svg("svg", { class: "key-lines", "aria-hidden": "true" }),
-    el("div", { class: "heads" }, ["good", "flawed", "fail", "needs_review"].map(k => el("span", null, headMark(k === "needs_review" ? "bud" : k), k === "needs_review" ? t("legendPending") : t(k)))));
+  return el("figure", { class: "key" }, fig, el("dl", null, rows.map(([name, is, part, cls]) => el("div", { class: cls || null, "data-part": String(part) }, el("dt", { text: name }), el("dd", { text: is })))),
+    svg("svg", { class: "key-lines", "aria-hidden": "true" }), el("div", { class: "heads" }, heads.map(([kind, word]) => el("span", null, headMark(kind), word))));
 }
-// Each word of the key is tied to the part it names: the head, the red leaf, a length of stem, a leaf.
+// Each word of the key is tied to the part it names.
 function keyLines(key) {
   const fig = key && key.querySelector(".key-plant"), s = key && key.querySelector(".key-lines"), j = fig && fig.joints;
   if (!j || !key.isConnected || !fig.offsetWidth) return;
-  const o = key.getBoundingClientRect(), f = fig.getBoundingClientRect(), rows = [...key.querySelectorAll("dl > div")], k = 36;
-  const leaf = i => { const at = GLASS.tip({ 1: 2, 3: 3 }[i], "r", j[i]); return [(j[i - 1].x + j[i].x) / 2 + at.x * k + 3, (j[i - 1].y + j[i].y) / 2 + at.y * k]; };
-  const from = [[j[5].x + k * .62, j[5].y - k * .62], leaf(3), [(j[1].x + j[2].x) / 2 + 5, (j[1].y + j[2].y) / 2], leaf(1)];
+  const o = key.getBoundingClientRect(), f = fig.getBoundingClientRect(), k = KEY.K, top = j[j.length - 1], hang = f.height < (j.length - 1) * KEY.STEP + 1.5 * k;
+  const leaf = i => { const at = GLASS.tip(j[i].leaf === "pale" ? 0 : j[i].leaf || 0, "r", j[i]); return [(j[i - 1].x + j[i].x) / 2 + (i % 2 ? at.x * k + 3 : 4), (j[i - 1].y + j[i].y) / 2 + (i % 2 ? at.y * k : 0)]; };
   clear(s);
-  from.forEach(([x, y], i) => {
-    const dt = rows[i].firstChild.getBoundingClientRect(), x0 = f.left - o.left + x, y0 = f.top - o.top + y, x1 = dt.left - o.left - 10, y1 = dt.top - o.top + dt.height / 2;
-    s.append(svg("path", { class: i === 1 ? "crit" : null, d: `M${x0.toFixed(1)} ${y0.toFixed(1)} L${Math.max(x0 + 4, x1 - 24).toFixed(1)} ${y1.toFixed(1)} L${x1.toFixed(1)} ${y1.toFixed(1)}` }), svg("circle", { class: i === 1 ? "crit" : null, cx: x0.toFixed(1), cy: y0.toFixed(1), r: 1.8 }));
-  });
+  for (const row of key.querySelectorAll("dl > div")) {
+    const part = row.getAttribute("data-part"), n = Number(part), crit = row.classList.contains("crit"), dt = row.firstChild.getBoundingClientRect();
+    const [x, y] = part === "head" ? (hang ? [top.x + k * .76, top.y - k * .16] : [top.x + k * .62, top.y - k * .62]) : part === "seed" ? [j[0].x + 5, j[0].y - 2] : n % 1 ? [(j[Math.floor(n)].x + j[Math.ceil(n)].x) / 2 + 5, (j[Math.floor(n)].y + j[Math.ceil(n)].y) / 2] : leaf(n);
+    const x0 = f.left - o.left + x, y0 = f.top - o.top + y, x1 = dt.left - o.left - 10, y1 = dt.top - o.top + dt.height / 2;
+    s.append(svg("path", { class: crit ? "crit" : null, d: `M${x0.toFixed(1)} ${y0.toFixed(1)} L${Math.max(x0 + 4, x1 - 24).toFixed(1)} ${y1.toFixed(1)} L${x1.toFixed(1)} ${y1.toFixed(1)}` }), svg("circle", { class: crit ? "crit" : null, cx: x0.toFixed(1), cy: y0.toFixed(1), r: 1.8 }));
+  }
+}
+// What a view is about, as its first line in large type; a count in it (the \u0001 in the words) stands larger still.
+function leadTitle(id, key, n, cls) {
+  const [before, after] = t(key, n == null ? {} : { n: "\u0001" }).split("\u0001");
+  return el("h2", { id, class: "lead" + (cls ? " " + cls : "") }, before, after == null ? null : [el("span", { class: "lead-n", text: fmtInt(n) }), after]);
 }
 // ---------- the rows of glass ----------
 // One canvas per row, under its buttons. Every plant of a plate has the same scale (the row with the most conversations
 // decides how wide one may be), so heights compare across tutors: one joint is one turn everywhere. The rows grow once,
 // when the plate is first seen; after that only the plant under the pointer moves.
-const PLOT = { grown: new WeakSet(), once: false, anim: 0 };
+const PLOT = { once: new Set(), anim: 0 };
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function glassFields(root) {
-  for (const list of (root || document).querySelectorAll(".tutors.glass")) {
-    const fields = [...list.querySelectorAll(".field")];
+  for (const list of (root || document).querySelectorAll(".glass")) {
+    const fields = [...list.querySelectorAll(".field")], name = list.getAttribute("data-plot") || "tutors";
     const w = fields.length ? fields[0].clientWidth : 0;
     if (!w) continue;
     const most = Math.max(1, ...fields.map(f => f.querySelectorAll(".sp").length + (f.querySelector(".break") ? .6 : 0)));
-    const cw = Math.max(26, Math.min(76, Math.floor(w / most))), k = cw * .43, step = Math.max(8, k * .66);
+    const cw = Math.max(26, Math.min(Number(list.getAttribute("data-widest")) || 76, Math.floor(w / most))), k = cw * .43, step = Math.max(8, k * .66);
     list.style.setProperty("--cw", cw + "px");
     for (const f of fields) {
       const plants = [...f.querySelectorAll(".sp")];
@@ -169,8 +166,8 @@ function glassFields(root) {
       f.scale = { k, step };
     }
     for (const f of fields) placePlants(f);
-    if (!PLOT.once && !calm() && GLASS.isReady()) growFields(fields); else GLASS.whenReady(() => fields.forEach(f => paintField(f, 1)));
-    if (!PLOT.once) GLASS.whenReady(() => { if (!PLOT.once && !calm()) growFields(fields); });
+    if (!PLOT.once.has(name) && !calm() && GLASS.isReady()) growFields(fields, name); else GLASS.whenReady(() => fields.forEach(f => paintField(f, 1)));
+    if (!PLOT.once.has(name)) GLASS.whenReady(() => { if (!PLOT.once.has(name) && !calm()) growFields(fields, name); });
   }
 }
 // The places of the buttons, read once per layout: painting a frame asks the page for nothing.
@@ -197,8 +194,8 @@ function paintField(f, grow) {
   GLASS.shade(O.g, layer, w, h + up, k * .42, k * .16, .34);
   O.g.drawImage(layer, 0, 0, w, h + up);
 }
-function growFields(fields) {
-  PLOT.once = true;
+function growFields(fields, name) {
+  PLOT.once.add(name);
   const t0 = window.performance.now(), run = ++PLOT.anim;
   const tick = now => {
     if (run !== PLOT.anim || !fields[0].isConnected) return;
@@ -233,8 +230,8 @@ function plantTag(f, b) {
   const old = document.querySelector(".sp-tag");
   if (old) old.remove();
   if (!b) return;
-  const v = b.plant.v, r = v.record, m = v.scoring && v.scoring.merged, leaks = (m && m.leakTurns) || [];
-  const tag = el("div", { class: "sp-tag " + kindOf(v), "aria-hidden": "true" },
+  const v = b.plant.v, r = v && v.record, m = v && v.scoring && v.scoring.merged, leaks = (m && m.leakTurns) || [];
+  const tag = b.plant.tag ? b.plant.tag() : el("div", { class: "sp-tag " + kindOf(v), "aria-hidden": "true" },
     el("strong", { text: r.card.id }), el("span", { class: "sp-tag-sub", text: langShort(r.card.lang) + " #" + r.repeat.index + " · " + r.tutor.label }),
     el("span", { class: "sp-tag-state" }, pip(kindOf(v)), kindLabel(v)),
     el("span", { class: "sp-tag-sub", text: [t("turnsN", { n: r.end.tutorTurns }), code(r.end.reason)].join(" · ") }),

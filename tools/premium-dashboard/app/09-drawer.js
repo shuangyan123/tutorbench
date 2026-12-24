@@ -2,10 +2,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, GLASS, HEAD, M, SPH, SPW, SP_ROOM, caseToggle, clear, clsOf, code, colon, copyLink, drawStudent, el, fmtInt,
-  fpText, inferenceText, kindOf, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, secs, shaHex,
-  shortCommit, shortHash, smallTable, specimenData, specimenTip, st, studentData, studentTip, svg, t, tOr, textBox,
-  timelineSection, usd, verdictMark, when, whenShort, whoOf, closeNav */
+/* global $, GLASS, M, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
+  kindOf, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, secs, shaHex, shortCommit, shortHash, smallTable,
+  specimenData, specimenTip, st, studentData, studentLeaf, studentTip, svg, t, tOr, textBox, timelineSection, usd,
+  verdictMark, when, whenShort, whoOf */
 /* exported openRun */
 
 // ---------- the reading room ----------
@@ -25,7 +25,7 @@ function closeDrawer(e) {
   else if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
 }
 // The conversation's own plant on the plate behind the room, when that plate is on screen.
-const plateButton = id => { const b = id && !$("board").hidden ? $("board").querySelector('.field .sp[data-run="' + window.CSS.escape(id) + '"]') : null; return b && b.plant && b.closest(".field").scale ? b : null; };
+const plateButton = id => { const b = id && [...$("plates").querySelectorAll('.field .sp[data-run="' + window.CSS.escape(id) + '"]')].find(x => x.offsetParent); return b && b.plant && b.closest(".field").scale ? b : null; };
 // The conversations of the list the room was opened from, in that list's order: the arrows walk along them.
 function roomSeq(runId) {
   const ids = [...new Set([...$("plates").querySelectorAll("[data-run]")].filter(n => n.offsetParent).map(n => n.getAttribute("data-run")))];
@@ -107,11 +107,13 @@ function landPlant(p) {
   const tick = now => { if (ROOM.plant !== p) return; p.shade = Math.min(1, (now - t0) / 360); paintPlant(); if (p.shade < 1) window.requestAnimationFrame(tick); };
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { p.shade = 1; paintPlant(); } else window.requestAnimationFrame(tick);
 }
-// The turn being read is the last tutor turn whose first line stands above the middle of the window.
+// A joint of the plant is a tutor's turn or, in a calibration run, a student's message; both are ids of five letters and a number.
+const roomId = () => (ROOM.plant && ROOM.plant.d.student ? "smsg-" : "turn-");
+// The turn being read is the last one whose first line stands above the middle of the window.
 function readTurn() {
   const box = $("drawer"), p = ROOM.plant;
   if (box.hidden || !p) return;
-  const all = [...box.querySelectorAll(".room-script .msg[id^='turn-']")], mid = window.innerHeight * .52;
+  const all = [...box.querySelectorAll(".room-script .msg[id^='" + roomId() + "']")], mid = window.innerHeight * .52;
   let turn = 0;
   for (const m of all) if (m.getBoundingClientRect().top < mid) turn = Number(m.id.slice(5));
   if (all.length && box.scrollTop + box.clientHeight > box.scrollHeight - 4 && !turn) turn = Number(all.at(-1).id.slice(5));
@@ -146,13 +148,13 @@ function placeSide() {
 }
 // The line from the leaf to its words, as a plate in an atlas names the parts of a plant.
 function drawLine() {
-  const box = $("drawer"), s = box.querySelector(".room-line"), p = ROOM.plant, m = ROOM.turn ? $("turn-" + ROOM.turn) : null;
+  const box = $("drawer"), s = box.querySelector(".room-line"), p = ROOM.plant, m = ROOM.turn ? $(roomId() + ROOM.turn) : null;
   if (!s) return;
   const j = p && p.joints && p.joints[ROOM.turn], i = j && p.joints[ROOM.turn - 1], c = box.querySelector(".room-plant canvas");
   if (!m || !j || !c || !c.clientWidth || p.hidden || !box.querySelector(".room-script").contains(m)) { s.style.opacity = "0"; return; }
   const cr = c.getBoundingClientRect(), col = c.parentNode.getBoundingClientRect(), mr = m.getBoundingClientRect(), x = cr.left + (i.x + j.x) / 2, y = cr.top + (i.y + j.y) / 2;
-  const top = box.querySelector(".room-bar").getBoundingClientRect().bottom, wr = m.querySelector(".who strong").getBoundingClientRect(), my = Math.max(top + 14, Math.min(window.innerHeight - 14, wr.top + wr.height / 2)), o = box.getBoundingClientRect(), right = ROOM.turn % 2 === 1;
-  const tip = right ? GLASS.tip(p.d.levels ? p.d.levels[ROOM.turn - 1] : 0, "r", j) : { x: .12, y: 0 }, open = p.at.k * (1 + .14 * (p.near[ROOM.turn] || 0)), x0 = x + tip.x * open + 4, y0 = y + tip.y * open, bend = col.right - 26, x1 = mr.left - 16;
+  const top = box.querySelector(".room-bar").getBoundingClientRect().bottom, wr = m.querySelector(".who strong").getBoundingClientRect(), my = Math.max(top + 14, Math.min(window.innerHeight - 14, wr.top + wr.height / 2)), o = box.getBoundingClientRect(), right = ROOM.turn % 2 === 1 && j.leaf != null;
+  const tip = right ? GLASS.tip(j.leaf === "pale" ? 0 : j.leaf, "r", j) : { x: .12, y: 0 }, open = p.at.k * (1 + .14 * (p.near[ROOM.turn] || 0)), x0 = x + tip.x * open + 4, y0 = y + tip.y * open, bend = col.right - 26, x1 = mr.left - 16;
   s.style.opacity = mr.bottom < top + 24 ? "0" : "1";
   // From one turn to the next the line glides; within a turn it keeps to its words.
   const u = ROOM.from && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? Math.min(1, (window.performance.now() - ROOM.since) / 240) : 1, e = 1 - (1 - u) ** 3;
@@ -166,7 +168,7 @@ function drawLine() {
 function pointTurn(turn) { if (turn === ROOM.hand) return; ROOM.hand = turn; readTurn(); }
 $("drawer").addEventListener("pointermove", e => {
   if (e.pointerType === "touch" || (!e.movementX && !e.movementY) || e.target.closest(".room-plant")) return;
-  const m = e.target.closest(".room-script .msg[id^='turn-']");
+  const m = e.target.closest(".room-script .msg[id^='" + roomId() + "']");
   pointTurn(m ? Number(m.id.slice(5)) : 0);
 });
 $("drawer").addEventListener("pointerleave", () => pointTurn(0));
@@ -277,28 +279,16 @@ function openRun(runId, keepFocus, focus, from) {
   if (["error", "student_invalid", "superseded"].includes(v.state) || (v.calibration && r.status !== "unscored")) {
     for (const a of r.attempts || []) vb.append(el("div", { class: "small", text: t("attemptN", { n: a.attempt, s: code(a.status) }) + (a.reason ? " · " + a.reason.split(",").map(code).join(", ") : "") + (a.atStudentMessage ? " · " + t("msgN", { n: a.atStudentMessage }) : "") }));
   }
-  // The conversation's own specimen, large: each leaf is a tutor turn and jumps to it in the transcript.
-  let big = null;
-  if (cal) {
-    const sd = studentData(r, rr ? rr.run : null), maxN = Math.max(8, sd.n);
-    const y0 = Math.max(0, SPH - sd.n * (SP_ROOM / maxN) - 2 * HEAD - 5.5);
-    big = drawStudent(svg("svg", { class: "sp big student " + sd.kind, viewBox: `0 ${y0} ${SPW} ${SPH - y0}`, style: `height:${((SPH - y0) / SPW) * 64}px`, role: "img", "aria-label": studentTip(r, rr ? rr.run : null, sd) }), sd, maxN, true);
-    big.addEventListener("click", e => {
-      const g = e.target.closest("[data-msg]"), msg = g && $("smsg-" + g.getAttribute("data-msg"));
-      if (!msg) return;
-      msg.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-      msg.classList.remove("flash"); void msg.offsetWidth; msg.classList.add("flash");
-    });
-  }
-  const glass = !cal && r.end && r.end.tutorTurns > 0 ? specimenData(v) : null;
+  // The conversation's own plant, large: each leaf is a tutor turn (in a calibration run, a student's message) and leads to it.
+  const sd = cal ? studentData(r, rr ? rr.run : null) : null, glass = cal ? (sd.n ? sd : null) : r.end && r.end.tutorTurns > 0 ? specimenData(v) : null;
   if (glass) {
-    const c = el("canvas", { role: "img", "aria-label": specimenTip(v) });
+    const c = el("canvas", { role: "img", "aria-label": cal ? studentTip(r, rr ? rr.run : null, sd) : specimenTip(v) });
     // A leaf leads to its turn: the joint nearest to the pointer.
     const turnAt = e => { const p = ROOM.plant, y = e.clientY - c.getBoundingClientRect().top; if (!p || !p.at) return 0; const i = Math.ceil((p.at.y - y) / p.at.step); return i >= 1 && i <= glass.n ? i : 0; };
-    c.addEventListener("click", e => { const i = turnAt(e); if (i) jumpToTutorTurn(i); });
-    c.addEventListener("pointermove", e => { const i = turnAt(e); pointTurn(i); c.style.cursor = i ? "pointer" : ""; c.setAttribute("data-tip", i ? t("turnN", { n: i }) + (glass.levels ? " · " + t("level", { h: glass.levels[i - 1] }) : "") + (glass.leaks.has(i) ? " · " + code("leak") : "") : ""); });
+    c.addEventListener("click", e => { const i = turnAt(e); if (i) (cal ? jumpToMessage : jumpToTutorTurn)(i); });
+    c.addEventListener("pointermove", e => { const i = turnAt(e); pointTurn(i); c.style.cursor = i ? "pointer" : ""; c.setAttribute("data-tip", i && cal ? studentLeaf(sd, i) : i ? t("turnN", { n: i }) + (glass.levels ? " · " + t("level", { h: glass.levels[i - 1] }) : "") + (glass.leaks.has(i) ? " · " + code("leak") : "") : ""); });
     plantCol.append(c);
-  } else if (big) plantCol.append(big);
+  }
   plantCol.append(el("p", { class: "room-ground" }, r.end ? t("turnsN", { n: r.end.tutorTurns }) + " · " + code(r.end.reason) : ""));
   side.append(el("div", { class: "section" }, el("h3", { text: t(v.state === "scored" ? "ruleVerdict" : "verdictBox") }), vb));
   if (r.probe) side.append(probeSection(r));
@@ -335,10 +325,12 @@ function openRun(runId, keepFocus, focus, from) {
     tsec.querySelectorAll(".attempts .tab").forEach((b, k) => b.setAttribute("aria-pressed", k === i ? "true" : "false"));
     drawAttempt();
   }
-  function jumpToTutorTurn(turn) {
-    if (!scoredTurns.has(turn)) return;
+  function jumpToTutorTurn(turn) { if (scoredTurns.has(turn)) jumpTo("turn-" + turn); }
+  function jumpToMessage(n) { jumpTo("smsg-" + n); }
+  // The plant is the last attempt's, so a leaf leads into that one.
+  function jumpTo(id) {
     if (ai !== atts.length - 1) selectAttempt(atts.length - 1);
-    const msg = $("turn-" + turn);
+    const msg = $(id);
     if (!msg) return;
     msg.focus({ preventScroll: true });
     msg.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -405,7 +397,7 @@ function openRun(runId, keepFocus, focus, from) {
   if ((r.calls || []).length) more.append(el("div", { class: "section" }, el("details", { class: "calls" }, el("summary", { text: t("callsDetail", { n: r.calls.length }) }), callsTable(r.calls))));
 
   const reopened = keepFocus && !box.hidden;
-  box.hidden = false; box.className = "drawer room" + (glass || big ? "" : " no-plant") + (!reopened ? " opening" : from === "next" ? " next" : "") + (ROOM.tech ? " tech" : "");
+  box.hidden = false; box.className = "drawer room" + (glass ? "" : " no-plant") + (!reopened ? " opening" : from === "next" ? " next" : "") + (ROOM.tech ? " tech" : "");
   document.documentElement.classList.add("in-room");
   for (const id of BEHIND_DRAWER) $(id).inert = true;
   if (!reopened) { box.scrollTop = 0; $("drawer-close").focus({ preventScroll: true }); }

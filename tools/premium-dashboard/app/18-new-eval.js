@@ -22,9 +22,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, M, PR, WB, crypto, WB_CAL_FIELDS, clear, el, ident, preBlock, render, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd, wbConfirm,
-  wbConfirmed, wbErrorWord, wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState,
-  wbTakePlan, wbTouch, wbUsd, workbenchAvailable, neProto, prChooser, prLive, prSwitch, renderProto */
+/* global $, DEMO, M, PR, WB, WB_CAL_FIELDS, clear, crypto, el, ident, leadTitle, neProto, prChooser, prLive, prSwitch,
+  preBlock, render, renderProto, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd,
+  wbConfirm, wbConfirmed, wbErrorWord, wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate,
+  wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState, wbTakePlan, wbTouch, wbUsd, workbenchAvailable */
 /* exported neApplyHash, neConfirmPlate, neHash, neModes, neRefresh, neTouch, newAvailable, renderNew, renderNewLive */
 
 const NE_MODES = ["quick", "full", "import"];
@@ -431,7 +432,7 @@ function neModes() {
   }
   const w = wbState(), imp = ne.mode === "import";
   const where = DEMO ? t(imp ? "spWhereDemo" : "neWhereDemo") : w.helper ? null : t(imp ? "spWhereFile" : "neWhereFile");
-  return el("div", { class: "ne-top" }, prChooser(), box, where ? el("p", { class: "ne-where small", text: where }) : null);
+  return el("div", { class: "ne-top" }, leadTitle("ne-lead", "neLead"), prChooser(), box, where ? el("p", { class: "ne-where small", text: where }) : null);
 }
 // The way in, switched by its buttons or by the address (typed, a link, back and forward) under one rule (R02): a
 // switch that changes it withdraws every confirmation (a plan is confirmed where it was made); naming the same way in

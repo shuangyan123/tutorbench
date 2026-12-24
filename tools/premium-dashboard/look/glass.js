@@ -103,13 +103,17 @@ const GLASS = (() => {
     stem(g, at, k, dpr, soft);
     // a leaf for every turn, at the middle of its length of stem, right and left by turns
     for (let i = 1; i < at.length; i++) {
-      const p = at[i - 1], q = at[i], side = i % 2 ? "r" : "l", level = d.levels ? d.levels[i - 1] : null, leak = d.leaks.has(i);
+      const p = at[i - 1], q = at[i], side = i % 2 ? "r" : "l", level = d.levels ? d.levels[i - 1] : null, leak = d.leaks.has(i), pale = !leak && (level == null || !!(d.soft && d.soft.has(i)));
+      // level -1: this joint puts out no leaf of its own
+      if (level === -1 && !leak && !pale) continue;
       const open = Math.max(0, Math.min(1, (q.p * 1.4 - .4))), x = (p.x + q.x) / 2, y = (p.y + q.y) / 2;
-      q.b = !leak && level != null && pick([false, true], seed, i);
+      q.b = !leak && !pale && pick([false, true], seed, i);
       if (open <= 0) continue;
       const on = 1 + .14 * ((o.near && o.near[i]) || 0);
-      put(level == null ? "leafx" + side : (leak ? "leak" : "leaf") + level + side + (q.b ? "b" : ""), x, y, q.a + (side === "r" ? .5 : -.5) * (1 - open), open * on);
+      put(pale ? "leafx" + side : (leak ? "leak" : "leaf") + Math.max(0, level) + side + (q.b ? "b" : ""), x, y, q.a + (side === "r" ? .5 : -.5) * (1 - open), open * on * (pale && level != null ? 1.7 : 1));
+      q.leaf = pale ? "pale" : Math.max(0, level);
     }
+    for (let i = 0; i < (d.seeds || 0) && grow >= 1; i++) { g.save(); g.globalAlpha = soft; g.fillStyle = "#3a2b3c"; g.beginPath(); g.ellipse(o.x - k * (.34 + .17 * i), o.y - k * .045, k * .055, k * .042, .4, 0, Math.PI * 2); g.fill(); g.restore(); }
     const top = at[at.length - 1], full = Math.max(0, Math.min(1, (grow - .8) / .2)), ease = 1 - (1 - full) ** 3;
     if (ease > 0) {
       const kind = HEAD_OF[d.kind] || "bud", name = pick(KINDS[kind], o.face == null ? seed : 0, o.face || 0);
@@ -131,6 +135,18 @@ const GLASS = (() => {
     const s = small.getContext("2d"); s.imageSmoothingQuality = "high"; s.drawImage(layer, 0, 0, small.width, small.height);
     g.save(); g.globalAlpha = alpha; g.imageSmoothingQuality = "high"; g.drawImage(small, dx, dy, w, h); g.restore();
   }
+  // The same plant laid along a line of a list, its foot at the left: drawn upright on a sheet of its own, then turned.
+  let bed = null;
+  function lay(canvas, d, o) {
+    if (!ready) return;
+    const { g, dpr } = fit(canvas, o.w, o.h);
+    bed = bed || document.createElement("canvas"); bed.width = Math.round(o.h * dpr); bed.height = Math.round(o.w * dpr);
+    const b = bed.getContext("2d"); b.setTransform(dpr, 0, 0, dpr, 0, 0); b.imageSmoothingQuality = "high"; b.clearRect(0, 0, o.h, o.w);
+    draw(b, d, { x: o.h * .5, y: o.w - 6, step: o.step, k: o.k, dpr, seed: o.seed, lean: 0 });
+    g.save(); g.translate(o.w, 0); g.rotate(Math.PI / 2);
+    shade(g, bed, o.h, o.w, o.k * .14, -o.k * .2, .3, 5);
+    g.drawImage(bed, 0, 0, o.h, o.w); g.restore();
+  }
   // How tall a plant stands above its foot, in the same units as step and k.
   const height = (d, step, k) => d.n * step + (d.left ? .2 : HEAD_OF[d.kind] === "fail" ? .85 : 1.45) * k;
   // A canvas the size of its box, at the screen's own resolution.
@@ -142,5 +158,5 @@ const GLASS = (() => {
   }
   // Where the tip of a leaf stands from its joint, in units of k: a line that names a leaf starts there. j is the joint draw() gave back.
   const tip = (level, side, j) => { const [x, y] = (TIPS[level] || TIPS[0])[j.b ? 1 : 0], c = Math.cos(j.a), s = Math.sin(j.a), dx = side === "l" ? -x : x; return { x: dx * c + y * s, y: dx * s - y * c }; };
-  return { BASE, MIXED, large, tip, whenReady, isReady: () => ready, draw, joints, shade, height, fit, seedOf, part };
+  return { BASE, MIXED, large, tip, lay, whenReady, isReady: () => ready, draw, joints, shade, height, fit, seedOf, part };
 })();

@@ -20,8 +20,9 @@
 //   eligibility; its result joins the catalogue as a TutorEval result and never Premium's numbers, never an evidence pack.
 // - What the contract does not give (the tutor's model, money, coverage, why a run failed) is said not to be given.
 "use strict";
-/* global $, AbortController, DEMO, IN, T, TextDecoder, WB_TOKEN, WB_VIEWS, clear, collectInstruments, el, fig, helperAsk, ident, neState, neTouch, openDossier, render, roman, st, t, techDetails,
-  wbAlert, wbLiveRedraw, wbState */
+/* global $, AbortController, DEMO, IN, T, TextDecoder, WB_TOKEN, WB_VIEWS, clear, collectInstruments, el, fig,
+  helperAsk, ident, leadTitle, neState, neTouch, openDossier, render, roman, st, t, techDetails, wbAlert, wbLiveRedraw,
+  wbState */
 /* exported PR, neProto, prChooser, prLive, prSwitch, renderProto, teActive */
 
 const PR = globalThis.ObservatoryProtocols;
@@ -328,7 +329,7 @@ function teRedraw(all) {
 }
 function renderProto(box) {
   box.append(el("div", { id: "wb-alert", class: "wb-alert-box" }),
-    el("div", { class: "ne-top" }, prChooser(),
+    el("div", { class: "ne-top" }, leadTitle("ne-lead", "neLead"), prChooser(),
       el("div", { class: "ne-modes te-modes", role: "group", "aria-label": t("neModes") },
         el("span", { class: "ne-mode te-mode", "aria-current": "true" }, el("span", { class: "ne-mode-name", text: t("teWay") }), el("span", { class: "ne-mode-line", text: t("teWayLine") })))),
     tePlateOne(), el("div", { id: "te-live", class: "wb-live" }, ...teLivePlates()));

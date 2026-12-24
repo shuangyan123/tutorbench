@@ -2,9 +2,9 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DROPS, HEAD, M, SPH, SPW, SP_ROOM, T, cellPick, clear, clsOf, code, colon, newTip, dropTabs, el, exportPack, folderWord, foreignFolders,
-  fmtInt, focusCell, fpText, h3, head, langName, langShort, openRun, pairRow, pip, plateHead, relayout, render,
-  runButton, select, setView, shaHex, shortHash, shortRun, smallTable, st, svg, t, usd, whoOf */
+/* global $, DROPS, GLASS, M, T, cellPick, clear, clsOf, code, colon, dropTabs, el, exportPack, fmtInt, focusCell,
+  folderWord, foreignFolders, fpText, h3, langName, langShort, newTip, openRun, pairRow, pip, plantKey, plateHead,
+  relayout, render, runButton, select, setView, shaHex, shortHash, shortRun, smallTable, st, t, usd, whoOf, wireField */
 /* exported renderCalibCompare, renderCalibration */
 
 // ---------- Calibration ----------
@@ -120,9 +120,10 @@ function calibRates(c) {
     fig(t("rateSpend"), usd(m.spentUsd), t("rateSpendSub") + (m.batchStatus ? " · " + code(m.batchStatus) : ""), null)), extra);
 }
 
-// A student specimen: the stem grows one node per student message; each message the model wrote puts out a leaf that
-// grows with the times it was sent back. A red leaf is a hard deviation the checker found at that message, a dashed
-// one a soft deviation. The head is the checker's result. Dots by the root are discarded attempts.
+// A student's plant: the stem grows one joint per student message; each message the model wrote puts out a leaf that is
+// longer the more often it was sent back. A red leaf is a hard deviation the checker found at that message, a pale one a
+// soft deviation. The head is the checker's result: open, or dry and hanging; a bud was not checked. Seeds at the foot
+// are discarded attempts. The poppies are the plates' own (look/glass.js), read by the student's rules.
 function studentData(rec, check) {
   const atts = M.attemptsOf(rec), last = atts[atts.length - 1];
   const students = last.lines.filter(l => l.role === "student");
@@ -131,43 +132,37 @@ function studentData(rec, check) {
     for (const line of check.hard || []) { const p = M.parseCheckerLine(line); if (p.n != null) dev.set(p.n, "hard"); }
     for (const line of check.soft || []) { const p = M.parseCheckerLine(line); if (p.n != null && !dev.has(p.n)) dev.set(p.n, "soft"); }
   }
-  return { n: students.length, fixed: students.map(s => !!s.fixed || !!s.prefix), rewrites: students.map(s => (s.checks && s.checks.regenerated) || 0), dev,
+  const at = kind => new Set([...dev].filter(x => x[1] === kind).map(x => x[0])), rewrites = students.map(x => (x.checks && x.checks.regenerated) || 0);
+  return { n: students.length, student: true, rewrites, levels: students.map((x, i) => (x.fixed || x.prefix ? -1 : Math.min(3, rewrites[i]))), leaks: at("hard"), soft: at("soft"),
     seeds: atts.filter(a => a.status === "discarded").length, left: !!(rec.end && rec.end.reason === "left"), kind: check ? (check.pass ? "good" : "fail") : "calibration" };
 }
-function drawStudent(target, d, maxN, big) {
-  const step = SP_ROOM / Math.max(1, maxN), cx = SPW / 2, top = SPH - d.n * step;
-  target.append(svg("line", { class: "stem", x1: cx, x2: cx, y1: SPH, y2: top }));
-  for (let i = 1; i <= d.n; i++) {
-    const dev = d.dev.get(i), k = d.rewrites[i - 1] || 0;
-    if (d.fixed[i - 1] && !dev) continue;
-    const y = SPH - (i - .5) * step, side = i % 2 ? 1 : -1, len = 1.6 + k * 2.6 + (dev ? 1.2 : 0);
-    const leaf = svg("line", { class: "leaf" + (dev ? " " + dev : "") + (k || dev ? "" : " bud"), x1: cx, y1: y, x2: cx + side * len, y2: y - len * .45 });
-    if (!big) { target.append(leaf); continue; }
-    // In the drawer each leaf is a target that jumps to its message.
-    const g = svg("g", { class: "turn", "data-msg": i, "data-tip": t("msgN", { n: i }) + (k ? " · " + t("rewrites", { n: k }) : "") + (dev ? " · " + t("checkerAt") + " " + t(dev) : "") });
-    g.append(svg("rect", { class: "hit", x: 0, y: y - step / 2, width: SPW, height: step }), leaf);
-    target.append(g);
-  }
-  for (let s = 0; s < d.seeds; s++) target.append(svg("circle", { class: "seed", cx: cx - 3.4 - s * 2.6, cy: SPH - 1.2, r: 1 }));
-  target.append(head(d.kind, cx, top - HEAD - .6 - (d.left ? 3.4 : 0)));
-  return target;
-}
+// One message of it, in words: which, how often it was sent back, and what the checker found there.
+const studentLeaf = (d, i) => [t("msgN", { n: i }), d.rewrites[i - 1] ? t("rewrites", { n: d.rewrites[i - 1] }) : null, d.leaks.has(i) || d.soft.has(i) ? t("checkerAt") + " " + t(d.leaks.has(i) ? "hard" : "soft") : null].filter(Boolean).join(" · ");
 function studentTip(rec, check, d) {
   return [runLabel(rec), check ? t(check.pass ? "sHeadPass" : "sHeadFail") + " · " + t("machineRun", { h: check.hard.length, s: check.soft.length, x: check.extraRewrites }) : t("sHeadNone"),
     code(rec.end && rec.end.reason), d.seeds ? t("discarded", { n: d.seeds }) : null].filter(Boolean).join(" · ");
 }
-function studentSpecimen(rec, check, maxN) {
-  const d = studentData(rec, check);
-  return drawStudent(svg("svg", { class: "sp student " + d.kind, viewBox: `0 0 ${SPW} ${SPH}`, preserveAspectRatio: "xMidYMax meet", "data-run": rec.runId, "data-tip": studentTip(rec, check, d) }), d, maxN);
+function studentSpecimen(rec, check) {
+  const d = studentData(rec, check), b = el("button", { type: "button", class: "sp " + d.kind, tabindex: "-1", "data-run": rec.runId, "aria-label": studentTip(rec, check, d) });
+  const odd = [...d.leaks, ...d.soft].sort((x, y) => x - y);
+  b.plant = { d, v: null, seed: GLASS.seedOf(rec.runId), lift: 0, lean: 0, tag: () => el("div", { class: "sp-tag", "aria-hidden": "true" },
+    el("strong", { text: whoOf(rec) }), el("span", { class: "sp-tag-sub", text: langShort(rec.card.lang) + " #" + rec.repeat.index + " · " + rec.card.id }),
+    el("span", { class: "sp-tag-state" }, pip(d.kind), t(check ? (check.pass ? "sHeadPass" : "sHeadFail") : "sHeadNone")),
+    check ? el("span", { class: "sp-tag-sub", text: t("machineRun", { h: check.hard.length, s: check.soft.length, x: check.extraRewrites ?? "—" }) }) : null,
+    odd.map(i => el("span", { class: d.leaks.has(i) ? "sp-tag-leak" : "sp-tag-sub", text: studentLeaf(d, i) })),
+    d.seeds ? el("span", { class: "sp-tag-sub", text: t("discarded", { n: d.seeds }) }) : null) };
+  return b;
+}
+// A row of students: the plates' own field, with its canvas under the buttons.
+function studentField(runs, cls, label) {
+  const f = el("div", { class: "field " + cls, role: "group", "aria-label": label }, el("canvas", { class: "glass-row", "aria-hidden": "true" }), runs.map(x => studentSpecimen(x.record, x.check)));
+  wireField(f);
+  return f;
 }
 function studentKey() {
-  const ex = { n: 7, fixed: [true], rewrites: [0, 2, 0, 1, 0, 0, 0], dev: new Map([[4, "hard"], [6, "soft"]]), seeds: 1, left: false, kind: "fail" };
-  const fig = drawStudent(svg("svg", { class: "sp key-sp", viewBox: `0 0 ${SPW} ${SPH}`, "aria-hidden": "true" }), ex, 9);
-  const row = (k, v, cls) => el("div", { class: cls || null }, el("dt", { text: k }), el("dd", { text: v }));
-  return el("figure", { class: "key" }, fig,
-    el("dl", null, row(t("keyHead"), t("sKeyHeadIs")), row(t("keyStem"), t("sKeyStemIs")), row(t("keyLeaf"), t("sKeyLeafIs")), row(t("sKeyRed"), t("sKeyRedIs"), "crit"),
-      row(t("sKeyDash"), t("sKeyDashIs")), row(t("sKeySeed"), t("sKeySeedIs"))),
-    el("div", { class: "heads" }, [["good", "sHeadPass"], ["fail", "sHeadFail"], ["calibration", "sHeadNone"]].map(([k, l]) => el("span", null, pip(k), t(l)))));
+  return plantKey({ n: 6, student: true, levels: [2, 0, 3, 0, 0, 1], leaks: new Set([3]), soft: new Set([5]), seeds: 2, left: false, kind: "good" }, .42, [
+    [t("keyHead"), t("sKeyHeadIs"), "head"], [t("sKeyDash"), t("sKeyDashIs"), 5], [t("sKeyRed"), t("sKeyRedIs"), 3, "crit"], [t("keyStem"), t("sKeyStemIs"), 1.5], [t("keyLeaf"), t("sKeyLeafIs"), 1], [t("sKeySeed"), t("sKeySeedIs"), "seed"]],
+  [["good", t("sHeadPass")], ["fail", t("sHeadFail")], ["bud", t("sHeadNone")]]);
 }
 
 // Plate I: one row per scripted tutor, one column per language, one student specimen per adopted run.
@@ -175,17 +170,14 @@ function renderCalibGroups(c) {
   const box = $("calib-groups"), sup = st.dataset.supersededBy || {};
   box.append(plateHead("I", "calib-groups-title", t("plateGroups"), studentKey()));
   if (!c.groups.length) { box.append(el("p", { class: "empty-note", text: t(c.records.length ? "noData" : "noBatchRecords") })); return; }
-  const maxN = Math.max(8, ...c.adopted.map(r => (r.transcript || []).filter(l => l.role === "student").length));
-  const grid = el("div", { class: "cgrid", style: "--langs:" + c.langs.length, role: "table", "aria-labelledby": "calib-groups-title" });
+  const grid = el("div", { class: "cgrid glass", "data-plot": "students", "data-widest": "66", style: "--langs:" + c.langs.length, role: "table", "aria-labelledby": "calib-groups-title" });
   grid.append(el("div", { class: "crow head", role: "row" }, el("span", { role: "columnheader" }), c.langs.map(l => el("span", { role: "columnheader", text: langName(l) }))));
   for (const g of c.groups) {
     grid.append(el("div", { class: "crow" + (g.optional ? " optional" : ""), role: "row" },
       el("div", { class: "cwho", role: "rowheader" }, el("strong", { text: g.label }), g.purpose ? el("span", { class: "small muted cpurpose", text: g.purpose }) : null,
         g.optional ? el("span", { class: "small faint", text: t("optionalGroup") }) : null),
       g.cells.map(cell => {
-        const field = el("div", { class: "field cfield" });
-        for (const x of cell.runs) field.append(studentSpecimen(x.record, x.check, maxN));
-        field.addEventListener("click", e => { const n = e.target.closest("[data-run]"); if (n) openRun(n.getAttribute("data-run")); });
+        const field = studentField(cell.runs, "cfield", g.label + " · " + langName(cell.lang));
         const replaced = c.records.filter(r => sup[r.runId] && M.runKey(r) === g.key && r.card.lang === cell.lang).length;
         const gr = cell.group, after = afterReview(c, g.key, cell.lang);
         return el("div", { class: "ccell", role: "cell" },

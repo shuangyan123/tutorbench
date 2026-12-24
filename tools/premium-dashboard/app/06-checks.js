@@ -2,8 +2,8 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, allNotes, clsOf, code, covText, el, folderWord, foreignFolders, h3, hint, kappaText, latText, openRun, pct0, saveZip, shortHash,
-  st, sumText, t, usd, usdDiff, usdFine, whenShort */
+/* global $, M, allNotes, clsOf, code, covText, el, folderWord, foreignFolders, h3, hint, kappaText, latText, leadTitle,
+  openRun, pct0, saveZip, shortHash, st, sumText, t, usd, usdDiff, usdFine, whenShort */
 /* exported renderOps */
 
 // ---------- Run checks ----------
@@ -12,8 +12,9 @@ function renderOps(vs) {
   // In a dossier this plate is the batch's execution: its own row and calls only. How the judges agreed is in the
   // dossier's reliability chapter, so it is not drawn twice (OBS-002 B-2).
   const dossier = st.view === "dossier";
-  // The view's name is in the rail and the page bar: the heading stays for screen readers and the outline (OBS-002 B-1R).
-  box.append(el("header", { class: "sec-head sr-only" }, el("div", { class: "title" }, el("h2", { id: "ops-title", text: t("opsTitle") }))));
+  // In a dossier the chapter's own head says what this is: the heading stays for screen readers and the outline.
+  if (dossier) box.append(el("header", { class: "sec-head sr-only" }, el("div", { class: "title" }, el("h2", { id: "ops-title", text: t("opsTitle") }))));
+  else box.append(el("header", { class: "mast" }, leadTitle("ops-title", "opsLead")));
   const sum = M.disagreementSummary(vs.filter(v => v.state !== "other_version"));
   const invalid = {};
   for (const v of vs) for (const j of v.judgeErrors) invalid[j.judgeId] = (invalid[j.judgeId] || 0) + 1;

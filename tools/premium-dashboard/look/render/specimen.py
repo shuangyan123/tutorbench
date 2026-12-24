@@ -6,7 +6,7 @@ looks along +Y; x is right, z is up."""
 import bpy, sys, math, json, os, random
 import numpy as np
 from mathutils import Vector, Matrix
-OUT, PPU, SPP = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); ONLY = sys.argv[4:]; os.makedirs(OUT, exist_ok=True)
+OUT, PPU, SPP, ONLY = "", 0, 0, []     # set at the foot when this file is run; desk.py only borrows the shapes
 
 # ---------- scene
 def reset():
@@ -325,6 +325,8 @@ for lv, (w, h, y0) in enumerate(((.40, .38, -.14), (.74, .72, -.18), (1.08, 1.02
         fr = (-.08, y0, w, h) if sd > 0 else (-w, y0, .08, h)
         for var in (0, 1): PARTS[f"leaf{lv}{nm}" + ("b" if var else "")] = (lambda s=sd, v=lv, q=var: leaf(s, v, False, False, q), fr)
         PARTS[f"leak{lv}{nm}"] = (lambda s=sd, v=lv: leaf(s, v, True, False, 0), fr)
-for name, (build, frame) in PARTS.items():
-    if not ONLY or name in ONLY: shot(name, build, frame)
-json.dump({"parts": {n: f for n, (_, f) in PARTS.items()}, "tip": TIP}, open(os.path.join(OUT, "parts" + ("-" + ONLY[0] if ONLY else "") + ".json"), "w"))
+if __name__ == "__main__":
+    OUT, PPU, SPP = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); ONLY = sys.argv[4:]; os.makedirs(OUT, exist_ok=True)
+    for name, (build, frame) in PARTS.items():
+        if not ONLY or name in ONLY: shot(name, build, frame)
+    json.dump({"parts": {n: f for n, (_, f) in PARTS.items()}, "tip": TIP}, open(os.path.join(OUT, "parts" + ("-" + ONLY[0] if ONLY else "") + ".json"), "w"))

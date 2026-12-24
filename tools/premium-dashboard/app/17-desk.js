@@ -5,8 +5,8 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DOS, GLASS, M, catEntry, catWhen, catalogueNow, chapterName, clear, code, el, eligWord, fmtInt, goChapter, goWarnings, openDossier, render, scaleWord, setView,
-  st, statusWord, systemWord, t, tOr, when */
+/* global $, DOS, GLASS, M, catEntry, catWhen, catalogueNow, chapterName, clear, code, el, eligWord, fmtInt, goChapter,
+  goWarnings, leadTitle, openDossier, render, scaleWord, setView, st, statusWord, systemWord, t, tOr, when */
 /* exported deskNow, deskWaiting, renderDesk */
 
 const DESK_SHOWN = 12;
@@ -93,8 +93,7 @@ function needsSection(D, c) {
   const sec = el("section", { class: "sec desk-needs" + (n ? "" : " is-empty"), id: "desk-needs", "aria-labelledby": "desk-needs-title" });
   // When the files were read: the desk knows nothing later than that (the hover says so).
   const asOf = el("span", { class: "desk-asof", tabindex: "0", "data-tip": t("deskAsOfTip") }, t("deskAsOf", { t: st.loadedAt ? catWhen(new Date(st.loadedAt).toISOString()) : "—" }));
-  const [before, after] = t(n === 1 ? "deskLeadOne" : n ? "deskLead" : "deskLeadNone", { n: "\u0001" }).split("\u0001");
-  sec.append(el("header", { class: "desk-head" }, el("h2", { id: "desk-needs-title" }, before, after == null ? null : el("span", { class: "desk-n", text: fmtInt(n) }), after == null ? null : after), asOf));
+  sec.append(el("header", { class: "desk-head" }, leadTitle("desk-needs-title", n === 1 ? "deskLeadOne" : n ? "deskLead" : "deskLeadNone", n), asOf));
   if (!n) { sec.append(el("p", { class: "empty-note", text: t("deskNeedsNone") })); return sec; }
   const shown = c.all ? items : items.slice(0, DESK_SHOWN);
   for (const level of ["crit", "warn", "info"]) {

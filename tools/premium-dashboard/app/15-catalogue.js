@@ -5,7 +5,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, WB, clear, code, el, fmtInt, hint, openDossier, secRebuild, st, syncHash, t, tOr, when */
+/* global $, GLASS, M, WB, clear, code, el, fmtInt, hint, leadTitle, openDossier, secRebuild, st, syncHash, t, tOr, when */
 /* exported DOS, catalogueNow, catEntry, catFresh, catHash, catApplyHash, catDims, catGrid, catWhen, eligWord, fitTable, fitTables, renderCatalogue, statusWord, systemWord, purposeWord, sourceWord, scaleWord */
 
 const DOS = globalThis.ObservatoryDossier;
@@ -112,9 +112,9 @@ function catFinder(c, f, shown, total) {
   });
   const date = (id, key, label) => el("input", { type: "date", id, value: c[key], "aria-label": label, onchange: e => { c[key] = e.target.value; redraw(); } });
   const reset = el("button", { type: "button", class: "btn-quiet", onclick: () => { Object.assign(c, catFresh()); renderCatalogue(); $("cat-q").focus(); } }, t("catReset"));
-  const sec = el("section", { class: "sec cat-find", "aria-labelledby": "cat-find-title" },
-    el("h2", { class: "sr-only", id: "cat-find-title", text: t("catFindTitle") }),
-    el("div", { class: "cat-search" }, input, el("span", { class: "cat-count muted small", id: "cat-count", role: "status" })),
+  const sec = el("section", { class: "sec cat-find", "aria-labelledby": "cat-lead" },
+    el("header", { class: "mast" }, leadTitle("cat-lead", total === 1 ? "catLeadOne" : "catLead", total), el("p", { class: "mast-note", text: t("catRule") })),
+    el("div", { class: "cat-search", role: "search", "aria-label": t("catFindTitle") }, input, el("span", { class: "cat-count muted small", id: "cat-count", role: "status" })),
     el("div", { class: "filters cat-filters" },
       sel("cat-system", t("catSystem"), "system", f.system.map(s => [s, t("sys_" + s)])),
       sel("cat-purpose", t("catPurpose"), "purpose", f.purpose.map(p => [p, t("purpKey_" + p)])),
@@ -122,23 +122,24 @@ function catFinder(c, f, shown, total) {
       sel("cat-status", t("catStatus"), "status", f.status.map(s => [s, s === "unknown" ? t("catStatusUnknown") : s === "stopped" ? t("catStatusStopped") : s === "planned" ? t("stPlanned") : code(s)])),
       // The two ends of one range stay together when the line wraps.
       el("span", { class: "cat-dates", role: "group", "aria-label": t("catColWhen") }, el("span", { "aria-hidden": "true", text: t("catColWhen") }),
-        date("cat-from", "from", t("catFrom")), el("span", { class: "faint", "aria-hidden": "true", text: "–" }), date("cat-to", "to", t("catTo"))), reset),
-    el("p", { class: "cat-rule small faint", text: t("catRule") }));
+        date("cat-from", "from", t("catFrom")), el("span", { class: "faint", "aria-hidden": "true", text: "–" }), date("cat-to", "to", t("catTo"))), reset));
   setTimeout(catCount, 0);
   return sec;
   function catCount() { const n = $("cat-count"); if (n) n.textContent = t("catCount", { n: fmtInt(DOS.select(catalogueNow().entries, c).length), all: fmtInt(total) }); }
 }
-// The newest few, as spines on a shelf: one click opens the dossier. Shown only while nothing narrows the list.
+// The newest few stand in the drawer over the list, their covers in the cloth of their system (the label says which, too):
+// a cover rises to the hand, one click opens the dossier. Shown only while nothing narrows the list.
+const CLOTH = { premium: "ink", "tutor-eval": "mauve", "tutor-health": "rose", "p1-audit": "mist" };
 function catRecent(entries) {
   const sec = el("section", { class: "sec cat-recent", id: "cat-recent", "aria-labelledby": "cat-recent-title" },
     el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "cat-recent-title", text: t("catRecent") }))));
   sec.append(el("ol", { class: "cat-spines" }, entries.map(e => {
     const st0 = statusWord(e);
-    return el("li", null, el("button", { type: "button", class: "cat-spine", onclick: () => openDossier(e.id) },
-      el("span", { class: "cs-kicker", text: [systemWord(e), purposeWord(e)].filter(Boolean).join(" · ") }),
-      el("span", { class: "cs-id mono", text: e.title }),
-      el("span", { class: "cs-meta", text: [scaleWord(e), e.at ? catWhen(e.at) : null].filter(Boolean).join(" · ") }),
-      el("span", { class: "cs-state" + (e.status.stopped ? " stopped" : ""), text: [st0, eligWord(e)].filter(Boolean).join(" · ") })));
+    return el("li", null, el("button", { type: "button", class: "cat-spine", style: "--cover:url(" + GLASS.BASE + "cover-" + (CLOTH[e.system] || "pearl") + ".webp)", onclick: () => openDossier(e.id) },
+      el("span", { class: "cs-label" },
+        el("span", null, el("span", { class: "cs-kicker", text: [systemWord(e), purposeWord(e)].filter(Boolean).join(" · ") }), " ", el("span", { class: "cs-id", text: e.title })),
+        el("span", { class: "cs-foot" }, el("span", { class: "cs-meta", text: [scaleWord(e), e.at ? catWhen(e.at) : null].filter(Boolean).join(" · ") }), " ",
+          el("span", { class: "cs-state" + (e.status.stopped ? " stopped" : ""), text: [st0, eligWord(e)].filter(Boolean).join(" · ") })))));
   })));
   return sec;
 }
