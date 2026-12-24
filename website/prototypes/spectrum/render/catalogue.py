@@ -97,8 +97,8 @@ lab, _ = mat("label", (0.9, 0.89, 0.85), 0.8)
 bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -0.0175, 0.059), rotation=(math.radians(90), 0, 0))
 lc = bpy.context.object; lc.scale = (0.046, 0.014, 1)
 pull(0, -0.016, 0.036, brass)
-# the rod, through every card: both of its ends stay in the wood, the front one behind the front
-bpy.ops.mesh.primitive_cylinder_add(radius=0.0021, depth=IL - 0.002, location=(0, IL / 2 - 0.003, 0.006), rotation=(math.radians(90), 0, 0))
+# the rod, through every card: both of its ends stay in the wood, one behind the front, one in the follower
+bpy.ops.mesh.primitive_cylinder_add(radius=0.0021, depth=0.082, location=(0, 0.037, 0.006), rotation=(math.radians(90), 0, 0))
 bpy.context.object.data.materials.append(brass)
 
 # ---- the cards: five guides, forty-eight cards, leaning back a little against the follower
@@ -142,8 +142,8 @@ for col in range(-WIDE, WIDE + 1):
         box(f"h{col}{row}", (x0 - 0.026, CAB_Y - 0.0025, z0 + 0.06), (x0 + 0.026, CAB_Y, z0 + 0.078), brass, 0.0006)
         box(f"l{col}{row}", (x0 - 0.023, CAB_Y - 0.0013, z0 + 0.062), (x0 + 0.023, CAB_Y - 0.0007, z0 + 0.076), lab, 0)
         pull(x0, CAB_Y, z0 + 0.046, brass)
-# the slot frame around the open drawer
-box("rail", (-0.1 - WIDE * 0.155, CAB_Y, -0.022), (0.1 + WIDE * 0.155, CAB_Y + 0.014, -0.012), OAK, 0.001)
+# the rail under the open drawer, set back in the gap between two rows of fronts
+box("rail", (-0.1 - WIDE * 0.155, CAB_Y + 0.003, -0.0135), (0.1 + WIDE * 0.155, CAB_Y + 0.014, -0.0105), OAK, 0.0005)
 # the floor it stands on
 fl, _ = mat("floor", tuple(float(v) for v in os.environ.get("FLOOR", "0.32,0.31,0.3").split(",")), 0.7)
 bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0, -0.13)); bpy.context.object.data.materials.append(fl)

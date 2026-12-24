@@ -2,11 +2,11 @@
 usage: python tools/build-pictures.py PNG_DIR [name ...]      (needs Pillow and numpy; no name: all that are there)
 The largest size of each (-2x, -4k, and the frames in a folder that ends in -l) is for 4K and high-density screens;
 srcset and scrub.js leave it out everywhere else. Then: tools/build-placeholders.py, build-menu.py, build-share-cards.mjs."""
-import os, sys
+import os, subprocess, sys
 import numpy as np
 from PIL import Image
 
-IN = os.path.abspath(sys.argv[1]); ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
+HERE = os.path.dirname(os.path.abspath(__file__)); IN = os.path.abspath(sys.argv[1]); ASSETS = os.path.join(HERE, "..", "assets")
 
 
 def photo(im, vignette=0.18, grain=1.6, lift=1.0):
@@ -40,6 +40,7 @@ STILLS = {
     "measure": ("work/measure", COVER[:2], same),
     "catalogue": ("cases/catalogue", [("-2x", 1350, 82), ("", 900, 86)], same),
     "cloche": ("results/cloche", [("-2x", 1350, 82), ("", 900, 86)], same),
+    "press": ("about/press", [("-2x", 3840, 82), ("", 1600, 86), ("-900", 900, 86)], lambda im: photo(im, .08, 1.6, .92)),
     "tracing": ("run/tracing", [("-4k", 3840, 82), ("", 1600, 86), ("-900", 900, 84)], same),
     **{n: ("journal/" + n, WIDE, same) for n in ("fence", "marks", "city", "maze")},
     "three-readers": ("community/three-readers", WIDE, same),
@@ -101,6 +102,8 @@ def main():
     for job in stills: print(still(job), flush=True)
     for n, jobs in frames.items(): print(f"{n}: {len(jobs)} frames, {sum(map(frame, jobs)) // 1024} KB", flush=True)
     for k in strips: print(strip(k), flush=True)
+    if wanted("cards") and os.path.exists(os.path.join(IN, "cards", "card-blank.png")):     # the Archive's postcards
+        subprocess.run([sys.executable, os.path.join(HERE, "..", "render", "archive_webp.py"), os.path.join(IN, "cards"), os.path.join(ASSETS, "archive", "parts")], check=True)
 
 
 main()

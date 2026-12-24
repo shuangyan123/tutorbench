@@ -38,6 +38,7 @@ STILLS = {
     "measure": ("measure", "{T}/meas", COVER, 192, ""),
     "catalogue": ("catalogue", "{T}/cards", (1350, 1650), 192, ""),
     "cloche": ("cloche", "{T}/cloche", (1350, 1650), 256, ""),
+    "press": ("press", "{T}/press", (3840, 2304), 160, "SERIF={T}/fonts/DejaVuSerif-Bold.ttf KEYPOS=-0.35,0.35,0.15 KEY=12 STICKROT=-8 SLAB=0.13,0.15,0.0 BRAYER=0.115,0.14,0.0224 PROOF=0.03,-0.064,0.0003 FOCUS=0,0.025,0.02 CAM=0.03,-0.21,0.29 TGT=0.04,0.022,0 LENS=40"),
     # as wide as the window
     "tracing": ("vellum", "{T}/vellum", (3840, 1344), 160, "VEIL=0.72 CURL=3 PENCIL=0.05,0.0,0.0042 PENROT=160 KEY=4 FILL=1.5 SKY=0.2 CAM=0.03,-0.17,0.22 TGT=0.0,0.065,0 FOCUS=0,0.07,0"),
     "fence": ("plates", "fence", (3840, 1600), 128, ""),
@@ -61,8 +62,12 @@ MOVES = {
     "drum": ("drum", "{T}/rec", (2280, 2100), 96, "0 31 1", RECORDER, RECORDER_CAM + " border=0.48,0.28,0.88,0.74"),
     "knob": ("knob", "{T}/sel", (640, 640), 128, "0 24 1", KNOB, "n=24 cam=0,-0.10,0.19 tgt=0.002,-0.004,0 lens=85 focus=0,0,0.01"),
 }
-# the Archive's rock faces come from a script of their own, all of them in one run: (samples, env)
-STRIPS = (96, "ARCHIVE_LW=3840 ARCHIVE_EV=-0.92")
+# the Archive's rock faces and its postcards come from a script of their own, all of them in one run:
+# name: (parts, samples, env, env of a proof)
+ARCHIVE = {
+    "strips": ("strip", 96, "ARCHIVE_LW=3840 ARCHIVE_EV=-0.92", "ARCHIVE_LW=768"),
+    "cards": ("layer blank specimen", 128, "ARCHIVE_X=2 ARCHIVE_LW=2000", "ARCHIVE_X=1 ARCHIVE_LW=800"),
+}
 GPU_ON = '''import bpy
 def on():
     """turns the NVIDIA card on for Cycles; stops rather than fall back to the processor"""
@@ -73,7 +78,7 @@ def on():
 '''
 
 
-ALL = [*STILLS, "strips", *MOVES]
+ALL = [*STILLS, *ARCHIVE, *MOVES]
 
 
 def on_the_card():
@@ -95,13 +100,13 @@ def main():
     proof = "--proof" in flags; gpu = "--gpu" in flags; scripts = on_the_card() if gpu else HERE
     os.makedirs(out, exist_ok=True); failed = []
     for name in names:
-        if name == "strips":
-            spp, env = STRIPS; t = time.time(); env = dict(v.split("=", 1) for v in env.split())
-            if proof: spp, env["ARCHIVE_LW"] = 24, "768"
-            with open(os.path.join(out, "strips.log"), "w", encoding="utf8") as f:
-                code = subprocess.run([sys.executable, os.path.join(scripts, "archive_parts.py"), os.path.join(out, "strips"), str(spp), tex + "/rock", "strip"], stdout=f, stderr=subprocess.STDOUT, env={**os.environ, **env}).returncode
+        if name in ARCHIVE:
+            parts, spp, env, small = ARCHIVE[name]; t = time.time()
+            if proof: spp, env = 24, f"{env} {small}"
+            with open(os.path.join(out, name + ".log"), "w", encoding="utf8") as f:
+                code = subprocess.run([sys.executable, os.path.join(scripts, "archive_parts.py"), os.path.join(out, name), str(spp), tex + "/rock", *parts.split()], stdout=f, stderr=subprocess.STDOUT, env={**os.environ, **dict(v.split("=", 1) for v in env.split())}).returncode
             if code: failed.append(name)
-            print(f"strips  {time.time() - t:.0f} s{'  FAILED' if code else ''}", flush=True); continue
+            print(f"{name}  {time.time() - t:.0f} s{'  FAILED' if code else ''}", flush=True); continue
         still = name in STILLS
         script, before, (w, h), spp, *more = (STILLS if still else MOVES)[name]
         frames, env, options = ("", more[0], "") if still else more

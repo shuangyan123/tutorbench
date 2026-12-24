@@ -23,7 +23,8 @@ OUT, SPP, TEX = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 PARTS = sys.argv[4:] or ["ledge", "card", "blank", "layer", "marker", "specimen"]
 os.makedirs(OUT, exist_ok=True)
 
-PX = 1800               # CSS pixels per metre; pictures are rendered at twice that
+PX = 1800               # CSS pixels per metre; pictures are rendered at twice that,
+X = int(os.environ.get("ARCHIVE_X", "1"))   # or at ARCHIVE_X times twice that (2 for a 4K screen, with ARCHIVE_LW=2000 for the rock)
 CW, CH = 0.148, 0.105   # an A6 postcard
 FOOT = -0.0215          # the card's foot, just behind the ledge's lip
 LEAN = math.asin((-FOOT - 0.001) / CH)   # it leans back until its top all but touches the wall
@@ -98,7 +99,7 @@ def camera(frame):
     cam.location = c
     cam.rotation_euler = FWD.to_track_quat("-Z", "Y").to_euler()
     sc = bpy.context.scene
-    sc.render.resolution_x = round((u1 - u0) * PX * 2); sc.render.resolution_y = round((v1 - v0) * PX * 2)
+    sc.render.resolution_x = round((u1 - u0) * PX * 2 * X); sc.render.resolution_y = round((v1 - v0) * PX * 2 * X)
 
 
 def img(nt, name, cs="sRGB", proj="FLAT", ext="REPEAT"):
@@ -293,7 +294,7 @@ def frames():
     top_card = v(Vector((0, FOOT, 0)) + UP * CH)
     lip_top = v(Vector((0, -0.034, 0.011)))
     data = {
-        "px_per_m": PX, "ledge_bleed": BLEED * PX,
+        "px_per_m": PX, "scale": 2 * X, "ledge_bleed": BLEED * PX,
         "ledge": {"w": (lu1 - lu0) * PX, "h": (lv1 - lv0) * PX},
         "card_img": {"w": (cu1 - cu0) * PX, "h": (cv1 - cv0) * PX,
                      "top_above_ledge_top": (cv1 - lv1) * PX, "left_of_card_centre": -cu0 * PX},
@@ -547,7 +548,7 @@ def marker():
 # aslant; two runs side by side), each rock two different ways. The rock is the rendered layer itself,
 # wrapped round the core, so its beds run across it.
 SPECIMENS = 24
-PIC_W, PIC_H = 994, 684            # twice the picture's CSS size on the card (archive_webp.py PIC)
+PIC_W, PIC_H = 994 * X, 684 * X    # twice the picture's CSS size on the card (archive_webp.py PIC)
 SHEETS = ["#bcc6da", "#c6c1d3", "#bccac7", "#c9c9d1"]    # misty blue, lilac, sage, grey
 
 
