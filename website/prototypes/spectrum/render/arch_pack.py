@@ -1,6 +1,7 @@
 # The model arch for the page (issue 2, §1): one light grade over every render, then the four states in three
-# sizes and the frames between them in two.
-# usage: python render/arch_pack.py STILLS FRAMES        STILLS/s-0..3.png (3840 x 1824), FRAMES/f-<T x 10000>.png (1600 x 760)
+# sizes and the frames between them in three (u: 4K screens, f: most, m: phones).
+# usage: python render/arch_pack.py STILLS FRAMES        STILLS/s-0..3.png (3840 x 1824), FRAMES/f-<T x 10000>.png (the same size)
+#        FRAMES "-": the stills alone
 #        python render/arch_pack.py key COLOUR.png MASK.png   the keystone on the dial (ONLY=rgb and ONLY=mask of arch.py)
 import os
 import sys
@@ -50,7 +51,7 @@ def save(im, name, width, quality):
 
 def still(src, i):
     im = grade(os.path.join(src, f"s-{i}.png"))
-    save(im, f"arch-{i}-4k.webp", 3840, 82); save(im, f"arch-{i}.webp", 1920, 84); save(im, f"arch-{i}-960.webp", 960, 82)
+    save(im, f"arch-{i}-4k.webp", 3840, 88); save(im, f"arch-{i}.webp", 1920, 86); save(im, f"arch-{i}-960.webp", 960, 84)
 
 
 def frame(stills, frames, n):
@@ -59,11 +60,11 @@ def frame(stills, frames, n):
         k -= SEG[i]; i += 1
     path = os.path.join(stills, f"s-{i}.png") if k == 0 else os.path.join(frames, "f-%05d.png" % round((i + k / SEG[i]) * 10000))
     im = grade(path)
-    save(im, f"f/{n:03d}.webp", 1600, 74); save(im, f"m/{n:03d}.webp", 900, 70)
+    save(im, f"u/{n:03d}.webp", 3840, 76); save(im, f"f/{n:03d}.webp", 1920, 76); save(im, f"m/{n:03d}.webp", 900, 74)
 
 
 if __name__ == "__main__":
-    for d in ("", "f", "m"):
+    for d in ("", "u", "f", "m"):
         os.makedirs(os.path.join(OUT, d), exist_ok=True)
     if sys.argv[1] == "key":
         mask = Image.open(sys.argv[3]).getchannel("A"); key = grade(sys.argv[2]); key.putalpha(mask); key = key.crop(mask.getbbox())
@@ -72,4 +73,4 @@ if __name__ == "__main__":
     stills, frames = sys.argv[1:3]
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda i: still(stills, i), range(4)))
-        list(pool.map(lambda n: frame(stills, frames, n), range(sum(SEG) + 1)))
+        if frames != "-": list(pool.map(lambda n: frame(stills, frames, n), range(sum(SEG) + 1)))

@@ -153,8 +153,9 @@ The homepage is an issue: a cover, one question, its contents. Issue 2 asks "A h
 - **Contents and body.** `issue-two.css`, `issue-two.js`. The answers to the contents' questions are printed
   upside down and turn round on a button. §1 is a model arch in four states (`render/arch.py`, plan by
   `arch_plan.py`; `arch.py OUT.png T W H SPP`, T from 0 to 3; `CHECK=1` proves that no block passes through
-  anything on its way): `assets/arch/arch-0..3` are the states, `assets/arch/f/` and `m/` the frames between
-  them, played by the clock and only fetched when the figure is near. `render/arch_pack.py` makes them all
+  anything on its way): `assets/arch/arch-0..3` are the states, `assets/arch/u/`, `f/` and `m/` the frames
+  between them (4K screens, most screens, phones), played by the clock, fetched when the figure is near and
+  decoded a few at a time just ahead of the one on show. `render/arch_pack.py` makes them all
   from the renders. The learners' words come from the public cases, sorted by their disclosure policy.
 - **Back issues.** `issues/1/index.html` is the homepage of issue 1 as it was published, with its paths
   changed and one line above the cover; it is kept, not generated. The list is `tools/build-issues.mjs`.

@@ -32,40 +32,66 @@
     var stage = fig.querySelector("[data-arch-stage]"), img = stage.querySelector("img"), dial = fig.querySelector("[data-dial]");
     var inputs = dial.querySelectorAll("input"), says = fig.querySelectorAll("[data-say]"), cols = fig.querySelectorAll("[data-col]");
     var at = 1, T = 1, want = 1, cv = null, cx = null, frames = [], ready = 0, asked = false, raf = 0, last = 0, speed = 1, seen = false, stills = {};
-    var lean = window.navigator.connection && window.navigator.connection.saveData;
+    var cur = SEG[0], way = 1, busy = 0, close = true, begin = null, hands = 3, wide = 1920;    // the frame shown, where it is going, frames being decoded
+    var lean = (window.navigator.connection && window.navigator.connection.saveData) || !window.createImageBitmap || !window.fetch;
     function set(i) { return base + "assets/arch/arch-" + i; }
     function put(i) { img.srcset = set(i) + "-960.webp 960w, " + set(i) + ".webp 1920w, " + set(i) + "-4k.webp 3840w"; img.src = set(i) + ".webp"; }
     function index(t) { var i = Math.min(2, Math.floor(t)), n = 0; for (var k = 0; k < i; k++) n += SEG[k]; return Math.round(n + (t - i) * SEG[i]); }
-    function measure() { dial.style.setProperty("--dial-w", dial.clientWidth + "px"); if (cv) { var k = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.min(1920, Math.round(stage.clientWidth * k)); cv.height = Math.round(cv.width * stage.clientHeight / stage.clientWidth); } }
+    function measure() { dial.style.setProperty("--dial-w", dial.clientWidth + "px"); if (cv) { var k = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.min(wide, Math.round(stage.clientWidth * k)); cv.height = Math.round(cv.width * stage.clientHeight / stage.clientWidth); } }
+    // a whole move unpacked would fill a gigabyte: the files wait packed, and only the frames just ahead of the
+    // one on show are decoded, off the main thread, so a 160 Hz screen never waits for one
+    function wanted() {
+      var l = [], k; if (!close) return l;
+      if (raf || begin) { for (k = 0; k < 11; k++) l.push(cur + way * k); l.push(cur - way); } else for (l.push(cur), k = 1; k < 6; k++) l.push(cur + k, cur - k);
+      return l.filter(function (i) { return i >= 0 && i <= TOTAL; });
+    }
+    function pump() {
+      var l = wanted(); each(frames, function (f, i) { if (f && f.bmp && l.indexOf(i) < 0) { f.bmp.close(); f.bmp = null; } });
+      each(l, function (i) {
+        var f = frames[i]; if (busy >= hands || !f || !f.blob || f.bmp || f.busy) return; busy++; f.busy = true;
+        var done = function (b) { busy--; f.busy = false; if (b) { if (wanted().indexOf(i) < 0) b.close(); else f.bmp = b; } if (begin) begin(); pump(); };
+        window.createImageBitmap(f.blob).then(done, function () { f.blob = null; done(); });
+      });
+    }
     // the canvas shows the same part of the picture as the <img> under it (object-fit: cover at the same place)
     function draw(i) {
-      var f = frames[i]; for (var d = 1; !(f && f.ok) && d < 12; d++) f = frames[i - d] && frames[i - d].ok ? frames[i - d] : frames[i + d];
-      if (!(f && f.ok)) return false;
-      var W = cv.width, H = cv.height, r = f.naturalWidth / f.naturalHeight, w = Math.max(W, H * r), h = w / r, o = window.getComputedStyle(img).objectPosition.split(" ").map(parseFloat);
-      cx.drawImage(f, (W - w) * o[0] / 100, (H - h) * o[1] / 100, w, h); return true;
+      var f = frames[i]; for (var d = 1; !(f && f.bmp) && d < 12; d++) f = frames[i - d] && frames[i - d].bmp ? frames[i - d] : frames[i + d];
+      if (!(f && f.bmp)) return false;
+      var W = cv.width, H = cv.height, r = f.bmp.width / f.bmp.height, w = Math.max(W, H * r), h = w / r, o = window.getComputedStyle(img).objectPosition.split(" ").map(parseFloat);
+      cx.drawImage(f.bmp, (W - w) * o[0] / 100, (H - h) * o[1] / 100, w, h); return true;
     }
     function load() {
       if (asked || lean || reduced()) return; asked = true;
       cv = document.createElement("canvas"); cv.setAttribute("aria-hidden", "true"); stage.appendChild(cv); cx = cv.getContext("2d"); measure();
-      var dir = base + "assets/arch/" + (stage.clientWidth > 760 ? "f/" : "m/"), next = 0;
-      function more() { if (next > TOTAL) return; var i = next++, f = new window.Image(); frames[i] = f; f.onload = function () { var ok = function () { f.ok = true; ready++; more(); }; if (f.decode) f.decode().then(ok, ok); else ok(); }; f.onerror = more; f.src = dir + ("00" + i).slice(-3) + ".webp"; }
+      // three sizes: phones, most screens, and 4K screens on a computer with enough cores to unpack them in time
+      var cores = window.navigator.hardwareConcurrency || 4, four = stage.clientWidth * (window.devicePixelRatio || 1) > 2600 && cores > 7;
+      var dir = base + "assets/arch/" + (stage.clientWidth <= 760 ? "m/" : four ? "u/" : "f/"), next = 0; hands = four ? 6 : 3; wide = four ? 3840 : 1920; measure();
+      function more() {
+        if (next > TOTAL) return; var i = next++, f = frames[i] = {};
+        window.fetch(dir + ("00" + i).slice(-3) + ".webp").then(function (r) { if (!r.ok) throw new Error("frame"); return r.blob(); }).then(function (b) { f.blob = b; ready++; if (Math.abs(i - cur) < 12) pump(); more(); }).catch(more);
+      }
       for (var k = 0; k < 6; k++) more();
       each([0, 1, 2, 3], function (i) { if (i !== at) { stills[i] = new window.Image(); stills[i].sizes = img.sizes; stills[i].srcset = set(i) + "-960.webp 960w, " + set(i) + ".webp 1920w, " + set(i) + "-4k.webp 3840w"; } });
+      if ("IntersectionObserver" in window) new window.IntersectionObserver(function (s) { close = s[0].isIntersecting; pump(); }, { rootMargin: "60% 0px" }).observe(stage);
     }
     function rest() {                       // the full-size picture is in place before the moving one leaves
       put(at); var done = function () { if (T === want && !raf) fig.removeAttribute("data-moving"); };
       if (img.decode) img.decode().then(done, done); else img.onload = done;
     }
     function step(now) {
-      var dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60, way = want > T ? 1 : -1, s = Math.min(2, Math.max(0, way > 0 ? Math.floor(T + 1e-6) : Math.ceil(T - 1e-6) - 1)); last = now;
+      way = want > T ? 1 : -1;
+      var dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60, s = Math.min(2, Math.max(0, way > 0 ? Math.floor(T + 1e-6) : Math.ceil(T - 1e-6) - 1)); last = now;
       T += way * dt * speed / SEC[s]; if ((want - T) * way <= 0) T = want;
-      draw(index(T)); if (T !== want) raf = requestAnimationFrame(step); else { raf = 0; last = 0; rest(); }
+      var n = index(T); if (n !== cur) { cur = n; draw(n); pump(); }
+      if (T !== want) raf = requestAnimationFrame(step); else { raf = 0; last = 0; rest(); pump(); }
     }
     function go(i) {
       want = i; var far = Math.abs(want - T);
-      if (!cv || ready < TOTAL * .55 || reduced()) { T = want; put(i); fig.removeAttribute("data-moving"); return; }
+      if (!cv || ready < TOTAL * .55 || reduced()) { T = want; cur = index(T); begin = null; pump(); put(i); fig.removeAttribute("data-moving"); return; }
       speed = far > 1.2 ? 1 + (far - 1) * .55 : 1;
-      if (T !== want && !raf && draw(index(T))) { fig.setAttribute("data-moving", ""); raf = requestAnimationFrame(step); }
+      if (T === want || raf) return; way = want > T ? 1 : -1;
+      begin = function () { if (!frames[cur] || !frames[cur].bmp || !draw(cur)) return; begin = null; fig.setAttribute("data-moving", ""); raf = requestAnimationFrame(step); };
+      begin(); pump();
     }
     function choose(i, quiet) {
       at = i; fig.setAttribute("data-at", i); dial.style.setProperty("--at", i); inputs[i].checked = true;
@@ -84,7 +110,7 @@
     if ("IntersectionObserver" in window) {
       var a = new window.IntersectionObserver(function (s) { if (s[0].isIntersecting) { a.disconnect(); load(); } }, { rootMargin: "140% 0px" }); a.observe(stage);
       // the first time it is seen, the frame the hint stands for is set up before the reader's eyes
-      var b = new window.IntersectionObserver(function (s) { if (!s[0].isIntersecting || seen) return; seen = true; b.disconnect(); if (cv && at === 1 && !raf && ready > TOTAL * .55 && draw(0)) { T = 0; fig.setAttribute("data-moving", ""); window.setTimeout(function () { if (!raf) go(at); }, 260); } }, { threshold: .45 }); b.observe(stage);
+      var b = new window.IntersectionObserver(function (s) { if (!s[0].isIntersecting || seen) return; seen = true; b.disconnect(); if (!cv || at !== 1 || raf || ready < TOTAL * .55) return; T = 0; cur = 0; way = 1; begin = function () { if (!draw(0)) return; begin = null; fig.setAttribute("data-moving", ""); window.setTimeout(function () { if (!raf) go(at); }, 260); }; pump(); }, { threshold: .45 }); b.observe(stage);
     } else load();
   })();
 
