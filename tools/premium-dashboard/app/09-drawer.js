@@ -389,7 +389,7 @@ function openRun(runId, keepFocus, focus, from) {
   if ((r.calls || []).length) more.append(el("div", { class: "section" }, el("details", { class: "calls" }, el("summary", { text: t("callsDetail", { n: r.calls.length }) }), callsTable(r.calls))));
 
   const reopened = keepFocus && !box.hidden;
-  box.hidden = false; box.className = "drawer room" + (glass || big ? "" : " no-plant") + (reopened ? "" : " opening");
+  box.hidden = false; box.className = "drawer room" + (glass || big ? "" : " no-plant") + (!reopened ? " opening" : from === "next" ? " next" : "");
   document.documentElement.classList.add("in-room");
   for (const id of BEHIND_DRAWER) $(id).inert = true;
   if (!reopened) { box.scrollTop = 0; $("drawer-close").focus({ preventScroll: true }); }

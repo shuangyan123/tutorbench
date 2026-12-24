@@ -46,6 +46,7 @@ body { background: var(--light) center / cover no-repeat fixed, var(--ground); f
 .bar h1 { font-size: 30px; }
 .status, .st-chip { font-size: 14px; }
 .btn-primary, .bar button, .bar label { border-radius: 999px; padding-inline: 18px; }
+@media (max-width: 479px) { .bar .actions > button { padding-inline: 8px; } .bar .bar-menu { margin-left: -12px; padding-inline: 18px 0; } }
 .btn-quiet { border-radius: 999px; }
 .tip { background: var(--sheet); color: var(--ink); border: 1px solid var(--rule-strong); border-radius: 3px; font-size: 14px; line-height: 1.55; padding: 8px 13px; max-width: 380px; box-shadow: 0 18px 40px -16px rgba(30, 34, 60, .45); }
 /* What the view says first keeps to one line where there is room: the data's nature, the quota, the filters. */
@@ -230,11 +231,12 @@ html[data-view="overview"] .sec { border-top: 0; align-content: start; }
 
 /* ---------- one conversation ---------- */
 html.in-room { overflow: hidden; }
-.drawer.room { inset: 0 0 0 var(--rail-w); width: auto; z-index: 22; display: block; padding: 0; border: 0; background: var(--grain), var(--sheet); box-shadow: none; overflow-y: auto; scrollbar-width: thin; }
+.drawer.room { animation: none; inset: 0 0 0 var(--rail-w); width: auto; z-index: 22; display: block; padding: 0; border: 0; background: var(--grain), var(--sheet); box-shadow: none; overflow-y: auto; scrollbar-width: thin; }
 .drawer.room.opening { animation: room .2s ease-out both; }
 @keyframes room { from { opacity: 0; } }
 /* The paper covers the page first, then the words come up while the plant is on its way. */
 .room.opening :is(.room-title, .room-side, .room-script, .room-appendix) { animation: words .62s cubic-bezier(.2, .7, .2, 1) .16s both; }
+.room.next :is(.room-title, .room-side, .room-script, .room-appendix) { animation: words .42s cubic-bezier(.2, .7, .2, 1) both; }
 .room.opening .room-script { animation-delay: .24s; } .room.opening .room-side { animation-delay: .34s; } .room.opening .room-appendix { animation-delay: .42s; }
 @keyframes words { from { opacity: 0; transform: translateY(14px); } }
 canvas.flight { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
@@ -332,4 +334,4 @@ html[lang="en"] .room .msg.student > .text, .room .msg.student > .text:lang(en) 
   .room-body { grid-template-columns: minmax(0, 1fr); }
   .room-plant { position: relative; top: 0; height: 340px; }
 }
-@media (prefers-reduced-motion: reduce) { .desk-pic img, .drawer.room.opening, .room.opening :is(.room-title, .room-side, .room-script, .room-appendix), .sp-tag { animation: none; } .desk-line, .desk-go { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .desk-pic img, .drawer.room.opening, .room:is(.opening, .next) :is(.room-title, .room-side, .room-script, .room-appendix), .sp-tag { animation: none; } .desk-line, .desk-go { transition: none; } }
