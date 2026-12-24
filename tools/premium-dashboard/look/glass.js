@@ -107,7 +107,7 @@ const GLASS = (() => {
     return { g, dpr };
   }
   // Where the tip of a leaf stands from its joint, in units of k: a line that names a leaf starts there.
-  const TIPS = [[.33, .17], [.59, .28], [.94, .44], [1.29, .85]];
+  const TIPS = [[.262, .111], [.575, .303], [.878, .547], [1.256, .914]];
   const tip = (level, side, a) => { const [x, y] = TIPS[level] || TIPS[0], c = Math.cos(a), s = Math.sin(a), dx = side === "l" ? -x : x; return { x: dx * c + y * s, y: dx * s - y * c }; };
   return { BASE, large, tip, whenReady, isReady: () => ready, draw, joints, shade, height, fit, seedOf, part };
 })();

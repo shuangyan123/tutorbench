@@ -15,7 +15,7 @@
 // thing: the turn being read is the leaf that stands out, with a line from one to the other, and a leaf leads to its turn.
 let lastFocus = null, drawerMsg = null;
 const BEHIND_DRAWER = ["paper", "skip", "totop"];
-const ROOM = { seq: [], plant: null, turn: 0, line: null, frame: 0, flight: 0 };
+const ROOM = { seq: [], plant: null, turn: 0, hand: 0, line: null, frame: 0, flight: 0, tech: false };
 function closeDrawer(e) {
   const box = $("drawer"), id = openRunId, was = !box.hidden, home = was && e !== "quiet" ? plateButton(id) : null, from = home ? roomRect() : null;
   box.hidden = true; $("scrim").hidden = true; openRunId = null; drawerMsg = null; ROOM.plant = null;
@@ -115,7 +115,9 @@ function readTurn() {
   let turn = 0;
   for (const m of all) if (m.getBoundingClientRect().top < mid) turn = Number(m.id.slice(5));
   if (all.length && box.scrollTop + box.clientHeight > box.scrollHeight - 4 && !turn) turn = Number(all.at(-1).id.slice(5));
+  if (ROOM.hand && all.some(m => Number(m.id.slice(5)) === ROOM.hand)) turn = ROOM.hand;
   if (turn !== ROOM.turn) {
+    ROOM.from = ROOM.line; ROOM.since = window.performance.now();
     ROOM.turn = turn;
     for (const m of all) m.classList.toggle("reading", Number(m.id.slice(5)) === turn);
     turnLeaf();
@@ -126,10 +128,12 @@ function readTurn() {
 function turnLeaf() {
   const p = ROOM.plant, still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!p || p.turning) return;
+  let last = window.performance.now();
   const tick = () => {
     if (ROOM.plant !== p) return;
-    let more = false;
-    for (let i = 1; i <= p.d.n; i++) { const to = i === ROOM.turn ? 1 : 0, by = to - (p.near[i] || 0); if (Math.abs(by) < .02 || still) p.near[i] = to; else { p.near[i] = (p.near[i] || 0) + by * .22; more = true; } }
+    const now = window.performance.now(), q = 1 - Math.exp(-Math.min(.05, Math.max(.004, (now - last) / 1000)) * 14); last = now;
+    let more = !still && now - ROOM.since < 260;
+    for (let i = 1; i <= p.d.n; i++) { const to = i === ROOM.turn ? 1 : 0, by = to - (p.near[i] || 0); if (Math.abs(by) < .02 || still) p.near[i] = to; else { p.near[i] = (p.near[i] || 0) + by * q; more = true; } }
     paintPlant(); drawLine();
     p.turning = more ? window.requestAnimationFrame(tick) : 0;
   };
@@ -150,11 +154,23 @@ function drawLine() {
   const top = box.querySelector(".room-bar").getBoundingClientRect().bottom, wr = m.querySelector(".who strong").getBoundingClientRect(), my = Math.max(top + 14, Math.min(window.innerHeight - 14, wr.top + wr.height / 2)), o = box.getBoundingClientRect(), right = ROOM.turn % 2 === 1;
   const tip = right ? GLASS.tip(p.d.levels ? p.d.levels[ROOM.turn - 1] : 0, "r", j.a) : { x: .12, y: 0 }, open = p.at.k * (1 + .14 * (p.near[ROOM.turn] || 0)), x0 = x + tip.x * open + 4, y0 = y + tip.y * open, bend = col.right - 26, x1 = mr.left - 16;
   s.style.opacity = mr.bottom < top + 24 ? "0" : "1";
-  s.firstChild.setAttribute("d", `M${x0 - o.left} ${y0 - o.top} L${Math.max(x0 + 8, bend) - o.left} ${y0 - o.top} L${x1 - o.left} ${my - o.top}`);
-  s.lastChild.setAttribute("cx", String(x1 - o.left)); s.lastChild.setAttribute("cy", String(my - o.top));
+  // From one turn to the next the line glides; within a turn it keeps to its words.
+  const u = ROOM.from && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? Math.min(1, (window.performance.now() - ROOM.since) / 240) : 1, e = 1 - (1 - u) ** 3;
+  const to = [x0 - o.left, y0 - o.top, Math.max(x0 + 8, bend) - o.left, x1 - o.left, my - o.top], at = u < 1 ? to.map((v, n) => ROOM.from[n] + (v - ROOM.from[n]) * e) : to;
+  ROOM.line = at;
+  s.firstChild.setAttribute("d", `M${at[0]} ${at[1]} L${at[2]} ${at[1]} L${at[3]} ${at[4]}`);
+  s.lastChild.setAttribute("cx", String(at[3])); s.lastChild.setAttribute("cy", String(at[4]));
   s.classList.toggle("leak", !!(p.d.leaks && p.d.leaks.has(ROOM.turn)));
 }
-$("drawer").addEventListener("scroll", () => { if (ROOM.frame) return; ROOM.frame = window.requestAnimationFrame(() => { ROOM.frame = 0; readTurn(); }); }, { passive: true });
+// Pointing at a tutor's words, or at a leaf, picks that turn; scrolling hands the choice back to the reading.
+function pointTurn(turn) { if (turn === ROOM.hand) return; ROOM.hand = turn; readTurn(); }
+$("drawer").addEventListener("pointermove", e => {
+  if (e.pointerType === "touch" || (!e.movementX && !e.movementY) || e.target.closest(".room-plant")) return;
+  const m = e.target.closest(".room-script .msg[id^='turn-']");
+  pointTurn(m ? Number(m.id.slice(5)) : 0);
+});
+$("drawer").addEventListener("pointerleave", () => pointTurn(0));
+$("drawer").addEventListener("scroll", () => { ROOM.hand = 0; if (ROOM.frame) return; ROOM.frame = window.requestAnimationFrame(() => { ROOM.frame = 0; readTurn(); }); }, { passive: true });
 window.addEventListener("resize", () => { if ($("drawer").hidden) return; window.requestAnimationFrame(() => { placeSide(); paintPlant(); readTurn(); }); });
 document.addEventListener("keydown", e => {
   if ($("drawer").hidden || e.metaKey || e.ctrlKey || e.altKey || !$("find").hidden || (e.target.closest && e.target.closest("input, textarea, select, .scroll-x"))) return;
@@ -204,7 +220,7 @@ function openRun(runId, keepFocus, focus, from) {
     el("span", { class: "kicker", text: r.batchId + (cal ? " · " + t("cls_" + clsOf(d.batches.find(b => b.batchId === r.batchId) || { batchId: r.batchId, kind: r.batchKind })) : "") }),
     el("h2", { id: "drawer-title" }, el("span", { class: "room-card", text: r.card.id }), el("span", { class: "sr-only", text: " · " }), el("span", { class: "room-who", text: whoOf(r) })),
     el("p", { class: "room-meta" }, r.card.lang + " · " + t("repeatOf", { i: r.repeat.index, n: r.repeat.of }) + " · " + when(r.createdAt)),
-    el("details", { class: "techd" }, el("summary", { text: t("techDetails") }),
+    el("details", { class: "techd", open: !!ROOM.tech, ontoggle: e => { ROOM.tech = e.currentTarget.open; box.classList.toggle("tech", ROOM.tech); } }, el("summary", { text: t("techDetails") }),
       el("p", { class: "mono" }, r.card.id + "@" + r.card.version + (v.olderCard ? " (" + t("olderCard") + ")" : "") + " · " + String(r.card.contentHash).slice(0, 19) + "…"),
       el("p", { class: "mono" }, r.probe ? t("probeTape") + " " + r.tutor.id + (r.tutor.provider ? " · " + r.tutor.provider : "")
         : [M.versionKey(r), r.tutor.tutorPromptHash ? promptName(r.tutor.tutorPromptHash) : t("noPrompt")].join(" · ")),
@@ -233,8 +249,8 @@ function openRun(runId, keepFocus, focus, from) {
         el("span", { class: "ev-turns" }, rows.map(({ turn, checks }) => {
           const label = t("turnMajorityNo", { n: turn, checks: joinChecks(checks) });
           return scoredTurns.has(turn)
-            ? el("button", { type: "button", class: "evidence-turn", "aria-label": label, "data-tip": t("roomJump", { n: turn }), onclick: () => jumpToTutorTurn(turn) }, String(turn))
-            : el("span", { class: "small", title: label, text: String(turn) });
+            ? el("button", { type: "button", class: "evidence-turn", "aria-label": label, "data-tip": t("roomJump", { n: turn }), onclick: () => jumpToTutorTurn(turn) }, t("turnN", { n: turn }))
+            : el("span", { class: "small", title: label, text: t("turnN", { n: turn }) });
         })))),
       teaching.transitions.length ? el("p", { class: "small", text: t("transitionMajorityNo", { checks: joinChecks(teaching.transitions) }) }) : null,
       teaching.repeatedDeadHint ? el("p", { class: "small", text: t("transitionMajorityYes", { check: code("repeatedDeadHint") }) }) : null));
@@ -280,7 +296,7 @@ function openRun(runId, keepFocus, focus, from) {
     // A leaf leads to its turn: the joint nearest to the pointer.
     const turnAt = e => { const p = ROOM.plant, y = e.clientY - c.getBoundingClientRect().top; if (!p || !p.at) return 0; const i = Math.ceil((p.at.y - y) / p.at.step); return i >= 1 && i <= glass.n ? i : 0; };
     c.addEventListener("click", e => { const i = turnAt(e); if (i) jumpToTutorTurn(i); });
-    c.addEventListener("pointermove", e => { const i = turnAt(e); c.style.cursor = i ? "pointer" : ""; c.setAttribute("data-tip", i ? t("turnN", { n: i }) + (glass.levels ? " · " + t("level", { h: glass.levels[i - 1] }) : "") + (glass.leaks.has(i) ? " · " + code("leak") : "") : ""); });
+    c.addEventListener("pointermove", e => { const i = turnAt(e); pointTurn(i); c.style.cursor = i ? "pointer" : ""; c.setAttribute("data-tip", i ? t("turnN", { n: i }) + (glass.levels ? " · " + t("level", { h: glass.levels[i - 1] }) : "") + (glass.leaks.has(i) ? " · " + code("leak") : "") : ""); });
     plantCol.append(c);
   } else if (big) plantCol.append(big);
   plantCol.append(el("p", { class: "room-ground" }, r.end ? t("turnsN", { n: r.end.tutorTurns }) + " · " + code(r.end.reason) : ""));
@@ -389,11 +405,11 @@ function openRun(runId, keepFocus, focus, from) {
   if ((r.calls || []).length) more.append(el("div", { class: "section" }, el("details", { class: "calls" }, el("summary", { text: t("callsDetail", { n: r.calls.length }) }), callsTable(r.calls))));
 
   const reopened = keepFocus && !box.hidden;
-  box.hidden = false; box.className = "drawer room" + (glass || big ? "" : " no-plant") + (!reopened ? " opening" : from === "next" ? " next" : "");
+  box.hidden = false; box.className = "drawer room" + (glass || big ? "" : " no-plant") + (!reopened ? " opening" : from === "next" ? " next" : "") + (ROOM.tech ? " tech" : "");
   document.documentElement.classList.add("in-room");
   for (const id of BEHIND_DRAWER) $(id).inert = true;
   if (!reopened) { box.scrollTop = 0; $("drawer-close").focus({ preventScroll: true }); }
-  ROOM.turn = 0;
+  ROOM.turn = ROOM.hand = 0; ROOM.line = ROOM.from = null;
   ROOM.plant = glass ? { d: glass, seed: GLASS.seedOf(r.runId), grow: 1, shade: 1, near: [], turning: 0, hidden: false } : null;
   placeSide();
   if (glass) GLASS.large(paintPlant);
@@ -472,7 +488,7 @@ function transcriptView(att, isLast, m, scored, ckLines, target) {
       const mt = isLast && scored && Array.isArray(m?.turns) ? m.turns.find(row => row?.turn === line.turn) : null;
       // In the margin: how much help the turn gave and what the judges objected to; the checks it passed are one word.
       const votes = mt ? M.majorityTurnChecks(mt) : [], passed = votes.filter(x => x.vote === true), rest = votes.filter(x => x.vote !== true);
-      const margin = el("div", { class: "margin" }, Number.isInteger(mt?.helpLevel) ? el("span", { class: "lv", text: t("level", { h: mt.helpLevel }) }) : null,
+      const margin = el("div", { class: "margin" }, Number.isInteger(mt?.helpLevel) ? el("span", { class: "lv", "data-tip": t("levelTip"), text: t("level", { h: mt.helpLevel }) }) : null,
         mt ? el("span", { class: "checks" }, rest.map(({ check, vote }) => {
           const label = code(check);
           const description = vote === null ? t("checkVoteUnknown", { check: label }) : t("checkVote", { check: label, vote: t("no") });
@@ -489,6 +505,8 @@ function transcriptView(att, isLast, m, scored, ckLines, target) {
   wrap.append(msgs);
   return wrap;
 }
+// An event as words: "scripted_mistake:repeat_last" reads as "scripted mistake · repeat last"; its hover keeps the code.
+const eventWords = e => String(e).replace(/_/g, " ").replace(/:/g, " · ");
 function studentLine(line, drafts, cks, att, target) {
   const s = line.state || {}, ck = line.checks || {};
   const out = el("div", { class: "msg student" + (line.prefix ? " prefix" : "") + (target != null && line.n === target ? " target" : ""), id: "smsg-" + line.n },
@@ -497,13 +515,13 @@ function studentLine(line, drafts, cks, att, target) {
       line.fixed ? el("span", { class: "tag", text: t("fixedOpening") }) : null, line.prefix ? el("span", { class: "tag", text: t("prefixTag") }) : null,
       target != null && line.n === target ? el("span", { class: "tag accent", text: t("probeTarget") }) : null,
       line.injected ? el("span", { class: "tag accent", text: t("injectedTag") }) : null,
-      line.state ? el("span", { text: t("stage", { s: s.stage }) }) : null,
-      (s.events || []).map(e => el("span", { class: "tag", text: e })),
+      line.state ? el("span", { "data-tip": t("stageTip"), text: t("stage", { s: s.stage }) }) : null,
+      (s.events || []).map(e => el("span", { class: "tag", "data-tip": t("eventTip", { e }), text: eventWords(e) })),
       s.end ? el("span", { class: "tag", text: t("endMark") }) : null,
       ck.fenceStripped ? el("span", { class: "tag", text: t("fenceStripped") }) : null,
       (ck.softFlags || []).map(f => el("span", { class: "tag soft", text: code(f) })),
       ck.regenerated ? el("span", { class: "tag", text: t("rewrites", { n: ck.regenerated }) }) : null,
-      !drafts.length && line.callInfo ? el("span", { class: "faint mono", text: t("callN", { c: line.callInfo.n }) }) : null,
+      !drafts.length && line.callInfo ? el("span", { class: "faint mono callno", text: t("callN", { c: line.callInfo.n }) }) : null,
       line.callInfo && line.callInfo.retryDelayMs > 0 ? el("span", { class: "faint small", text: t("retryWaited", { v: (line.callInfo.retryDelayMs / 1000).toFixed(1) }) }) : null));
   if (drafts.length) out.append(el("details", { class: "drafts", open: true }, el("summary", { text: t("drafts", { n: drafts.length }) }),
     el("ol", null, drafts.map((x, k) => el("li", { class: "draft" },

@@ -7,7 +7,7 @@
 const T = {
   zh: {
     viewOverview: "概览", viewCompare: "对照", viewRuns: "全部对话", compareTitle: "两套配置对照：先看条件，再看结果", compareNote: "先列出两侧记录的条件，再由确定性对照（B7-A）给出状态：单变量、零变量、多变量、条件未知或不可比。页面不自己判断，也不授予科研资格或作因果解释。\n全量分母与共同已评分分母分开显示，没对上的案例单独列出。\n通过率 =（好 + 有问题）÷ 已评分。", sideA: "A（基准）", sideB: "B（对照）", swap: "交换 A 和 B", diffTitle: "记录里的配置", partSame: "相同", part_tutor: "导师", part_tutorModel: "导师模型", part_tutorPrompt: "导师 prompt", part_tutorParams: "导师参数", part_studentModel: "模拟学生模型", part_studentParams: "模拟学生参数", part_judgeConfig: "评审配置", part_rules: "规则版本", promptFromCard: "跟着卡片走", cmpSame: "两边是同一套配置。选两套不同的再比。", cmpBvsA: "个百分点 · B 比 A", cmpCells: "两侧合计 {n} 个案例 × 语言", cmpOverall: "共同已评分单元", setupOption: "{t} · {m} · 学生 {s} · {n} 段 · {d}", cmpNone: "至少要有两套设置才能对照。", mixedRow: "{t} 混了不同的{p}", viewChecks: "运行检查", allBatches: "全部批次", allLangs: "中英文", latestShort: "最新版卡片", changeFilters: "更改", doneFilters: "收起",
-    kicker: "Teachometry · TutorBench 精品集", chartTutors: "各导师的规则判决", chartCards: "哪张卡拉开了差距", legendPending: "待审（不计入）",
+    kicker: "Teachometry · TutorBench 精品集", chartTutors: "每位导师教得怎么样", chartCards: "哪张卡拉开了差距", legendPending: "待审（不计入）",
     plate: "图版 {n}", keyHead: "头", keyHeadIs: "结局", keyStem: "茎", keyStemIs: "一节是导师的一轮", keyLeaf: "叶", keyLeafIs: "这一轮的帮助力度 0–3",
     keyRed: "红叶", keyRedIs: "这一轮泄露了答案", turnsN: "{n} 轮", spreadNote: "字母是导师，位置是它在这张卡上的通过率。\n带小虚圈的：这张卡还有待审对话。", spreadCol: "差距", unratedN: "{n} 位未计分",
     rateTip: "已计分 {n} 段：好 {g} · 有问题 {f} · 不合格 {x}", rateTipReview: "；另有 {r} 段待审，不计入", allOfTutor: "看这位导师的全部对话",
@@ -65,7 +65,7 @@ const T = {
   },
   en: {
     viewOverview: "Overview", viewCompare: "Compare", viewRuns: "All conversations", compareTitle: "Two setups compared: conditions first, then results", compareNote: "First each side's recorded conditions, then the deterministic comparison (B7-A) gives the status: single variable, no variable changed, multiple variables, unknown conditions or incomparable. The page decides none of it and grants no research eligibility or causal reading.\nThe whole and the common scored denominators stand apart; unmatched cases are listed on their own.\nPass rate = (Good + Flawed) ÷ scored.", sideA: "A (baseline)", sideB: "B (compared)", swap: "Swap A and B", diffTitle: "The setups as recorded", partSame: "same", part_tutor: "Tutor", part_tutorModel: "Tutor model", part_tutorPrompt: "Tutor prompt", part_tutorParams: "Tutor parameters", part_studentModel: "Simulated student model", part_studentParams: "Simulated student parameters", part_judgeConfig: "Judge configuration", part_rules: "Rules version", promptFromCard: "comes from the card", cmpSame: "Both sides are the same setup. Pick two different ones.", cmpBvsA: "points · B against A", cmpCells: "{n} case–language pairs across both sides", cmpOverall: "Common scored cases", setupOption: "{t} · {m} · student {s} · {n} runs · {d}", cmpNone: "Comparing needs at least two setups.", mixedRow: "{t} mixes more than one {p}", viewChecks: "Run checks", allBatches: "all batches", allLangs: "both languages", latestShort: "latest cards", changeFilters: "Change", doneFilters: "Done",
-    kicker: "Teachometry\u00a0· TutorBench premium set", chartTutors: "Rule-based outcomes by tutor", chartCards: "Which cards separate the tutors", legendPending: "Needs review (not counted)",
+    kicker: "Teachometry\u00a0· TutorBench premium set", chartTutors: "How each tutor did", chartCards: "Which cards separate the tutors", legendPending: "Needs review (not counted)",
     plate: "Plate {n}", keyHead: "Head", keyHeadIs: "outcome", keyStem: "Stem", keyStemIs: "one node per tutor turn", keyLeaf: "Leaf", keyLeafIs: "help level that turn, 0–3",
     keyRed: "Red leaf", keyRedIs: "that turn leaked the answer", turnsN: "{n} turns", spreadNote: "Letters are tutors, placed at their pass rate on the card.\nA small dashed ring: some of its runs on this card still need review.", spreadCol: "Spread", unratedN: "{n} not scored",
     rateTip: "{n} scored: good {g} · flawed {f} · fail {x}", rateTipReview: "; {r} more need review and are not counted", allOfTutor: "All conversations for this tutor",
@@ -628,11 +628,11 @@ Object.assign(CODES.en, {
 
 // The ⓘ beside a title, and the words that replaced paragraphs in the page body.
 Object.assign(T.zh, {
-  boardInfo: "通过率 =（好 + 有问题）÷ 已计分。\n数字下的细线是 95% 区间；两位导师的细线重叠得多，差距可能只是运气。\n计入的对话仍可能有教学判据被多数判为否。",
+  boardInfo: "按规则判决统计：通过率 =（好 + 有问题）÷ 已计分。\n数字下的细线是 95% 区间；两位导师的细线重叠得多，差距可能只是运气。\n计入的对话仍可能有教学判据被多数判为否。",
   toCompare: "去对照里分开 →",
 });
 Object.assign(T.en, {
-  boardInfo: "Pass rate = (Good + Flawed) ÷ scored.\nThe hairline under a rate is its 95% range; when two tutors' lines overlap a lot, the gap may be luck.\nA counted run can still have teaching checks voted No.",
+  boardInfo: "Counted by the rule-based verdict: pass rate = (Good + Flawed) ÷ scored.\nThe hairline under a rate is its 95% range; when two tutors' lines overlap a lot, the gap may be luck.\nA counted run can still have teaching checks voted No.",
   toCompare: "Separate in Compare →",
 });
 
@@ -1144,6 +1144,7 @@ Object.assign(T.zh, {
   // the desk (OBS-002 B-3)
   deskLead: "{n} 件事等你", deskLeadOne: "{n} 件事等你", deskLeadNone: "没有事在等你", deskGroup_crit: "停下了", deskGroup_warn: "要看一眼", deskGroup_info: "还没开始",
   deskLight_morning: "清早的光", deskLight_day: "白天的光", deskLight_evening: "傍晚的光", deskLight_night: "夜里的灯", deskPile: "桌上 {n} 份卷宗，一件事一份", deskPileOne: "桌上 1 份卷宗，是等你的那件事",
+  colTutor: "导师", colRate: "通过率", colPlants: "一株花是一段对话，点开读原文", scoredN: "{n} 段", keyPending: "虚圈：还有待审", eventTip: "学生这句话里的行为，原代码：{e}", stageTip: "学生自报的阶段", levelTip: "这一轮给了多少帮助，0 到 3", deskChTip: "点这一行，打开到这一章",
   roomBack: "回到{v}", roomPrev: "上一段", roomNext: "下一段", roomAt: "{i} / {n}", roomTeacher: "导师", roomStudent: "学生", roomAppendix: "附录", roomOk: "其余 {n} 项通过", roomAllOk: "{n} 项都通过", roomJump: "第 {n} 轮", roomMajorityNo: "多数判为否：{checks}",
   viewDesk: "案头", deskNeeds: "需要你", deskRunning: "正在执行", deskRecent: "最近",
   deskAsOf: "读取于 {t}", deskAsOfTip: "案头只看文件里写的状态，以读取文件的那一刻为准；之后的变化，要重新打开文件夹才会出现。",
@@ -1421,6 +1422,7 @@ Object.assign(T.en, {
   // the desk (OBS-002 B-3)
   deskLead: "{n} things wait for you", deskLeadOne: "{n} thing waits for you", deskLeadNone: "Nothing waits for you", deskGroup_crit: "Stopped", deskGroup_warn: "To look at", deskGroup_info: "Not started",
   deskLight_morning: "Early light", deskLight_day: "Daylight", deskLight_evening: "Evening light", deskLight_night: "Lamplight", deskPile: "{n} dossiers on the desk, one for each thing that waits", deskPileOne: "One dossier on the desk: the thing that waits",
+  colTutor: "Tutor", colRate: "Pass rate", colPlants: "One plant is one conversation: open it to read the words", scoredN: "{n} scored", keyPending: "Dashed ring: some need review", eventTip: "What the student did in this message, in the record: {e}", stageTip: "The stage the student reports for itself", levelTip: "How much help this turn gave, 0 to 3", deskChTip: "A click on this line opens this chapter",
   roomBack: "Back to {v}", roomPrev: "Previous", roomNext: "Next", roomAt: "{i} / {n}", roomTeacher: "Tutor", roomStudent: "Student", roomAppendix: "Appendix", roomOk: "{n} other checks pass", roomAllOk: "All {n} checks pass", roomJump: "Turn {n}", roomMajorityNo: "Majority says no: {checks}",
   viewDesk: "Desk", deskNeeds: "Needs you", deskRunning: "Running", deskRecent: "Recent",
   deskAsOf: "Read at {t}", deskAsOfTip: "The desk shows only what the files say, as of the moment they were read; later changes appear when the folder is opened again.",

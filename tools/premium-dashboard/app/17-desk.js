@@ -83,7 +83,7 @@ function deskLine(x, words, onOpen, chapter) {
   const li = el("li", { class: "desk-line lv-" + x.level },
     el("button", { type: "button", class: "desk-what cat-open", "data-tip": words.tip || null, onclick: onOpen }, words.text),
     el("span", { class: "desk-who" }, el("span", { class: "mono", text: e ? e.title : t("deskWholeData") }), e ? el("span", { class: "desk-sys", text: systemWord(e) }) : null),
-    el("span", { class: "desk-ch" }, chapter, el("span", { class: "desk-go", "aria-hidden": "true", text: "→" })),
+    el("span", { class: "desk-ch", "data-tip": t("deskChTip") }, chapter, el("span", { class: "desk-go", "aria-hidden": "true", text: "→" })),
     el("span", { class: "desk-when num", "data-tip": x.at ? when(x.at) : null, text: x.at ? catWhen(x.at) : "" }));
   li.addEventListener("click", ev => { if (ev.target.closest("button, a") || String(window.getSelection() || "")) return; onOpen(); });
   return li;

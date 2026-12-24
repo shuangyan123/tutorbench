@@ -117,10 +117,10 @@ function plateHead(no, id, title, extra, about) {
 // Plate I: who teaches well. One row per tutor; counted specimens first (good, flawed, fail), then a break
 // and the specimens that still need review, which stand on a dashed ground because they are not counted.
 function specimenKey() {
-  const example = { n: 5, levels: [1, 2, 1, 3, 1], leaks: new Set([4]), left: false, kind: "good" };
+  const example = { n: 5, levels: [2, 2, 3, 1, 1], leaks: new Set([3]), left: false, kind: "good" };
   const fig = el("canvas", { class: "key-plant", "aria-hidden": "true" });
   const W = 132, H = 196;
-  GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(fig, W, H); GLASS.draw(g, example, { x: W / 2, y: H - 3, step: 25, k: 36, dpr, seed: .42 }); });
+  GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(fig, W, H); fig.joints = GLASS.draw(g, example, { x: W / 2 - 8, y: H - 3, step: 25, k: 36, dpr, seed: .42 }); keyLines(fig.closest(".key")); });
   const headMark = kind => {
     const c = el("canvas", { class: "key-head", "aria-hidden": "true" });
     GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, 44, 44); GLASS.draw(g, { n: 0, levels: [], leaks: new Set(), left: false, kind }, { x: kind === "fail" ? 14 : 22, y: kind === "fail" ? 26 : 35, step: 1, k: kind === "bud" ? 24 : 21, dpr, seed: .5 }); });
@@ -130,9 +130,23 @@ function specimenKey() {
     el("dl", null,
       el("div", null, el("dt", { text: t("keyHead") }), el("dd", { text: t("keyHeadIs") })),
       el("div", { class: "crit" }, el("dt", { text: t("keyRed") }), el("dd", { text: t("keyRedIs") })),
-      el("div", null, el("dt", { text: t("keyLeaf") }), el("dd", { text: t("keyLeafIs") })),
-      el("div", null, el("dt", { text: t("keyStem") }), el("dd", { text: t("keyStemIs") }))),
+      el("div", null, el("dt", { text: t("keyStem") }), el("dd", { text: t("keyStemIs") })),
+      el("div", null, el("dt", { text: t("keyLeaf") }), el("dd", { text: t("keyLeafIs") }))),
+    svg("svg", { class: "key-lines", "aria-hidden": "true" }),
     el("div", { class: "heads" }, ["good", "flawed", "fail", "needs_review"].map(k => el("span", null, headMark(k === "needs_review" ? "bud" : k), k === "needs_review" ? t("legendPending") : t(k)))));
+}
+// Each word of the key is tied to the part it names: the head, the red leaf, a length of stem, a leaf.
+function keyLines(key) {
+  const fig = key && key.querySelector(".key-plant"), s = key && key.querySelector(".key-lines"), j = fig && fig.joints;
+  if (!j || !key.isConnected || !fig.offsetWidth) return;
+  const o = key.getBoundingClientRect(), f = fig.getBoundingClientRect(), rows = [...key.querySelectorAll("dl > div")], k = 36;
+  const leaf = i => { const at = GLASS.tip({ 1: 2, 3: 3 }[i], "r", j[i].a); return [(j[i - 1].x + j[i].x) / 2 + at.x * k + 3, (j[i - 1].y + j[i].y) / 2 + at.y * k]; };
+  const from = [[j[5].x + k * .62, j[5].y - k * .62], leaf(3), [(j[1].x + j[2].x) / 2 + 5, (j[1].y + j[2].y) / 2], leaf(1)];
+  clear(s);
+  from.forEach(([x, y], i) => {
+    const dt = rows[i].firstChild.getBoundingClientRect(), x0 = f.left - o.left + x, y0 = f.top - o.top + y, x1 = dt.left - o.left - 10, y1 = dt.top - o.top + dt.height / 2;
+    s.append(svg("path", { class: i === 1 ? "crit" : null, d: `M${x0.toFixed(1)} ${y0.toFixed(1)} L${Math.max(x0 + 4, x1 - 24).toFixed(1)} ${y1.toFixed(1)} L${x1.toFixed(1)} ${y1.toFixed(1)}` }), svg("circle", { class: i === 1 ? "crit" : null, cx: x0.toFixed(1), cy: y0.toFixed(1), r: 1.8 }));
+  });
 }
 // ---------- the rows of glass ----------
 // One canvas per row, under its buttons. Every plant of a plate has the same scale (the row with the most conversations
@@ -257,7 +271,7 @@ function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
   const box = $("board");
   box.append(plateHead("I", "board-title", t("chartTutors"), specimenKey(), t("boardInfo") + (olderHidden ? "\n" + t("olderNote") : "")));
   if (!vs.length) { box.append(el("p", { class: "empty-note", text: emptyNote })); return; }
-  const list = el("div", { class: "tutors glass" });
+  const list = el("div", { class: "tutors glass" }, el("div", { class: "tutor-cols", "aria-hidden": "true" }, el("span", { text: t("colTutor") }), el("span", { text: t("colRate") }), el("span", { text: t("colPlants") })));
   for (const { tutor, group, g } of rows) {
     const counted = group.filter(v => v.state === "scored").sort((a, b) => VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict] || byCard(a, b));
     const pending = group.filter(v => v.state === "needs_review").sort(byCard);
@@ -268,10 +282,10 @@ function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
     if (counted.length && pending.length) field.append(el("span", { class: "break", "aria-hidden": "true" }));
     pending.forEach(v => field.append(specimen(v)));
     wireField(field);
-    list.append(el("div", { class: "tutor" },
+    list.append(el("div", { class: "tutor", "data-key": keys.get(tutor) || "?" },
       el("button", { type: "button", class: "who", onclick: () => showRuns({ focus: { tutor, version: latest.has(tutor) ? latest.get(tutor).key : null } }), "data-tip": t("allOfTutor") },
         el("span", { class: "tkey", text: keys.get(tutor) || "?" }),
-        el("span", { class: "name" }, el("strong", { text: tutor }), models.length ? el("span", { class: "faint mono", text: models.join(", ") }) : null)),
+        el("span", { class: "name" }, el("strong", { text: tutor }), el("span", { class: "sub" }, models.length ? el("span", { class: "faint mono", text: models.join(", ") }) : null, el("span", { class: "faint", text: t("scoredN", { n: g.scored }) })))),
       el("div", { class: "rate" + (g.passRate == null ? " none" : ""), "data-tip": summary + (g.passRange ? " · " + ciText(g) : "") },
         el("span", { class: "num" }, g.passRate == null ? t("noRate") : String(pct(g.passRate)), g.passRate == null ? null : el("small", { text: "%" })),
         ciBar(g)),
@@ -317,7 +331,7 @@ function renderSpread(vs, rows, keys, latest) {
       const { tutor, runs, s } = cell;
       const langs = ["zh-CN", "en"].map(l => { const ls = M.summarize(runs.filter(v => v.record.card.lang === l)); return ls.scored ? langShort(l) + " " + (ls.good + ls.flawed) + "/" + ls.scored : null; }).filter(Boolean);
       const tip = tutor + " · " + c.card + " · " + t("cellTip", { p: s.good + s.flawed, n: s.scored }) + " · " + ciText(s) + (langs.length > 1 ? "（" + langs.join("，") + "）" : "") + (s.needsReview ? " · " + t("cellReview", { r: s.needsReview }) : "");
-      track.append(el("button", { type: "button", class: "mk" + (s.needsReview ? " pending" : ""), style: `left:${s.passRate * 100}%;--k:${k}`, "data-v": s.passRate, "data-tip": tip, "aria-label": tip,
+      track.append(el("button", { type: "button", class: "mk" + (s.needsReview ? " pending" : ""), "data-key": keys.get(tutor) || "?", style: `left:${s.passRate * 100}%;--k:${k}`, "data-v": s.passRate, "data-tip": tip, "aria-label": tip,
         onclick: () => showRuns({ focus: { tutor, card: c.card, version: latest.has(tutor) ? latest.get(tutor).key : null } }) }, keys.get(tutor) || "?"));
     });
     const unrated = c.cells.filter(x => x.s.passRate == null);
@@ -326,7 +340,22 @@ function renderSpread(vs, rows, keys, latest) {
       track,
       el("span", { class: "delta num", role: "cell", text: c.spread >= 0 ? String(Math.round(c.spread * 100)) : "—" })));
   }
-  box.append(el("div", { class: "spread-box" }, chart));
+  // The letters, spelled out where they are read; one in hand picks out its tutor in every plate.
+  box.append(el("div", { class: "spread-box" }, chart, el("p", { class: "letters" }, [...tutors].sort((a, b) => (keys.get(a) || "?").localeCompare(keys.get(b) || "?")).map(x => el("span", { class: "letter", "data-key": keys.get(x) || "?" }, el("span", { class: "tkey", text: keys.get(x) || "?" }), x)),
+    cards.some(c => c.rated.some(x => x.s.needsReview)) ? el("span", { class: "letter-note" }, el("i", { "aria-hidden": "true" }), t("keyPending")) : null)));
+}
+
+// Pointing at a tutor anywhere on the plates (its letter, its row, its name) lets the others step back.
+let oneTutor = null;
+function pickTutor(key) {
+  if (key === oneTutor) return;
+  oneTutor = key;
+  $("plates").classList.toggle("one-tutor", !!key);
+  for (const n of $("plates").querySelectorAll("[data-key]")) n.classList.toggle("is-one", n.getAttribute("data-key") === key);
+}
+for (const [on, off] of [["pointerover", "pointerleave"], ["focusin", "focusout"]]) {
+  $("plates").addEventListener(on, e => { const n = e.target.closest("#cards [data-key], #value [data-key]"); pickTutor(n && (on === "pointerover" || n.matches(":focus-visible")) ? n.getAttribute("data-key") : null); });
+  $("plates").addEventListener(off, () => pickTutor(null));
 }
 
 // ---------- After layout ----------
@@ -335,6 +364,7 @@ function renderSpread(vs, rows, keys, latest) {
 // range) and their names take a side that covers nothing, and axis labels drop a row or thin out.
 function relayout() {
   glassFields(document);
+  document.querySelectorAll(".key").forEach(keyLines);
   stackTracks(document);
   document.querySelectorAll(".vplot").forEach(placeValue);
   document.querySelectorAll(".tx").forEach(rowLabels);
@@ -445,16 +475,16 @@ function renderValue(vs, rows, keys, latest) {
   const plot = el("div", { class: "vplot" });
   for (const y of [0, 25, 50, 75, 100]) plot.append(el("span", { class: "vgy", style: `bottom:${y}%`, "aria-hidden": "true" }, el("b", { text: y + (y === 100 ? "%" : "") })));
   for (const v of ticks) plot.append(el("span", { class: "vgx" + (xpos(v) > 92 ? " edge" : ""), style: `left:${xpos(v)}%`, "aria-hidden": "true" }, el("b", { text: tickText(mode, v) })));
-  plot.append(el("span", { class: "vcorner", text: t(mode === "cost" ? "cornerCost" : "cornerTime"), "aria-hidden": "true" }));
+  plot.append(el("span", { class: "vaxis", text: t("colRate"), "aria-hidden": "true" }), el("span", { class: "vcorner", text: t(mode === "cost" ? "cornerCost" : "cornerTime"), "aria-hidden": "true" }));
   plot.marks = [];
   for (const p of shown) {
     const tip = [p.tutor, t("cellTip", { p: p.g.good + p.g.flawed, n: p.g.scored }), ciText(p.g),
       t("valueTip", { c: usd(p.e.usdPerRun), n: p.e.priced, s: p.e.latencyMs == null ? "—" : secs(p.e.latencyMs) }) + (p.e.estimated ? t("valueEstimated", { k: p.e.estimated }) : "")].join(" · ");
-    const wh = p.g.passRange ? el("i", { class: "whisker", style: `left:${xpos(p.x)}%;bottom:${p.g.passRange.lo * 100}%;height:${(p.g.passRange.hi - p.g.passRange.lo) * 100}%`, "aria-hidden": "true" }) : null;
-    const mk = el("button", { type: "button", class: "vmk", style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, "data-tip": tip, "aria-label": tip,
+    const wh = p.g.passRange ? el("i", { class: "whisker", "data-key": keys.get(p.tutor) || "?", style: `left:${xpos(p.x)}%;bottom:${p.g.passRange.lo * 100}%;height:${(p.g.passRange.hi - p.g.passRange.lo) * 100}%`, "aria-hidden": "true" }) : null;
+    const mk = el("button", { type: "button", class: "vmk", "data-key": keys.get(p.tutor) || "?", style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, "data-tip": tip, "aria-label": tip,
       onclick: () => showRuns({ focus: { tutor: p.tutor, version: latest.has(p.tutor) ? latest.get(p.tutor).key : null } }) }, keys.get(p.tutor) || "?");
     // Direct label beside the mark; placeValue moves it to a side where it covers nothing.
-    const nm = el("span", { class: "vname" + (xpos(p.x) > 72 ? " left" : ""), style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, "aria-hidden": "true", text: p.tutor });
+    const nm = el("span", { class: "vname" + (xpos(p.x) > 72 ? " left" : ""), "data-key": keys.get(p.tutor) || "?", style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, "aria-hidden": "true", text: p.tutor });
     plot.append(...[wh, mk, nm].filter(Boolean));
     plot.marks.push({ mk, wh, nm, x: xpos(p.x), y: p.g.passRate * 100 });
   }
