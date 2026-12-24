@@ -281,7 +281,7 @@ canvas.flight { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
 .room-bar .drawer-actions { justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 6px; }
 .room-body { display: grid; grid-template-columns: clamp(300px, 25vw, 640px) minmax(0, 1fr); }
 .room.no-plant .room-body { grid-template-columns: minmax(0, 1fr); }
-.room-plant { position: sticky; top: 68px; height: calc(100vh - 68px); height: calc(100dvh - 68px); overflow: hidden; background: linear-gradient(90deg, transparent 88%, rgba(249, 250, 253, .55)), var(--pearl), var(--light) 30% 40% / cover, #e8e9ed; }
+.room-plant { position: sticky; top: 68px; height: calc(100vh - 68px); height: calc(100dvh - 68px); overflow: hidden; background: linear-gradient(90deg, transparent 88%, rgba(249, 250, 253, .55)), radial-gradient(120% 90% at 18% 12%, rgba(240, 242, 244, .92), rgba(222, 225, 229, .90) 62%, rgba(210, 214, 219, .92)), var(--light) 30% 40% / cover, #e8e9ed; }
 .room.no-plant .room-plant { display: none; }
 .room-plant canvas { display: block; }
 .room-plant > svg.sp { position: absolute; left: 50%; bottom: 74px; translate: -50% 0; max-height: 70%; }
