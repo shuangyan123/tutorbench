@@ -42,6 +42,7 @@ STILLS = {
     "measure": ("work/measure", COVER[:2], plain),
     "catalogue": ("cases/catalogue", [("-2x", 1350, 90), ("", 900, 86)], plain),
     "cloche": ("results/cloche", [("-2x", 1350, 90), ("", 900, 86)], plain),
+    "glasses": ("community/glasses", [("", 900, 86)], lambda im: photo(im, .1, 1.6, .9)),
     "press": ("about/press", [("-2x", 3840, 88), ("", 1600, 86), ("-900", 900, 86)], lambda im: photo(im, .08, 1.6, .92)),
     "tracing": ("run/tracing", [("-4k", 3840, 88), ("", 1600, 86), ("-900", 900, 84)], plain),
     **{n: ("journal/" + n, WIDE, plain) for n in ("fence", "marks", "city", "maze")},

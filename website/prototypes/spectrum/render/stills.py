@@ -38,6 +38,7 @@ STILLS = {
     "measure": ("measure", "{T}/meas", COVER, 192, ""),
     "catalogue": ("catalogue", "{T}/cards", (1350, 1650), 192, ""),
     "cloche": ("cloche", "{T}/cloche", (1350, 1650), 256, ""),
+    "glasses": ("perspectives", "{T}/persp", (900, 1100), 224, GLASSES + "CAM=0.0,-0.19,0.25 TGT=0.0,0.03,0.0 LENS=45"),     # the menu and the link previews
     "press": ("press", "{T}/press", (3840, 2304), 160, "SERIF={T}/fonts/DejaVuSerif-Bold.ttf KEYPOS=-0.35,0.35,0.15 KEY=12 STICKROT=-8 SLAB=0.13,0.15,0.0 BRAYER=0.115,0.14,0.0224 PROOF=0.03,-0.064,0.0003 FOCUS=0,0.025,0.02 CAM=0.03,-0.21,0.29 TGT=0.04,0.022,0 LENS=40"),
     # as wide as the window
     "tracing": ("vellum", "{T}/vellum", (3840, 1344), 160, "VEIL=0.72 CURL=3 PENCIL=0.05,0.0,0.0042 PENROT=160 KEY=4 FILL=1.5 SKY=0.2 CAM=0.03,-0.17,0.22 TGT=0.0,0.065,0 FOCUS=0,0.07,0"),
