@@ -1,13 +1,15 @@
 // Observatory, the glass specimens (look/): one conversation drawn as one glass plant, from parts rendered in Blender
 // (look/specimen.webp; the script is look/render/specimen.py). The reading of a conversation is the plates' own and is not
-// decided here: one joint of the stem per tutor turn, a leaf as long as that turn's help level, a red leaf where the
+// decided here: one length of stem per tutor turn, a leaf as long as that turn's help level, a red leaf where the
 // answer leaked, and the head for the outcome (open flower, half-coloured flower, hanging red head, closed clear bud).
 // Shape carries the state as well as colour. A student who left leaves the head lying at the foot of the stem.
 "use strict";
 /* exported GLASS */
 const GLASS = (() => {
   const PPU = 320;   // pixels of the sheet per unit; one unit is one joint of the plant at full size
-  const PARTS = {"good": [0, 0, 608, 544, 304, 480], "flawed": [620, 0, 608, 544, 304, 480], "leaf3r": [1240, 0, 550, 512, 38, 432], "leak3r": [0, 556, 550, 512, 38, 432], "leaf3l": [562, 556, 550, 512, 512, 432], "leak3l": [1124, 556, 550, 512, 512, 432], "bud": [1686, 556, 320, 432, 160, 368], "leaf2r": [0, 1080, 406, 416, 38, 336], "leak2r": [418, 1080, 406, 416, 38, 336], "leaf2l": [836, 1080, 406, 416, 368, 336], "leak2l": [1254, 1080, 406, 416, 368, 336], "fail": [1672, 1080, 448, 384, 112, 272], "stem": [0, 1508, 90, 320, 45, 320], "leaf1r": [102, 1508, 294, 320, 38, 240], "leak1r": [408, 1508, 294, 320, 38, 240], "leaf1l": [714, 1508, 294, 320, 256, 240], "leak1l": [1020, 1508, 294, 320, 256, 240], "leaf0r": [1326, 1508, 182, 224, 38, 144], "leak0r": [1520, 1508, 182, 224, 38, 144], "leaf0l": [1714, 1508, 182, 224, 144, 144], "leak0l": [1908, 1508, 182, 224, 144, 144], "leafxr": [0, 1840, 182, 224, 38, 144], "leafxl": [194, 1840, 182, 224, 144, 144], "node": [388, 1840, 90, 90, 45, 45]};
+  const PARTS = {"good": [0, 0, 640, 560, 320, 496], "good2": [652, 0, 640, 560, 320, 496], "good3": [1304, 0, 640, 560, 320, 496], "flawed": [0, 572, 640, 560, 320, 496], "flawed2": [652, 572, 640, 560, 320, 496], "bud": [1304, 572, 256, 432, 128, 368], "fail": [1572, 572, 432, 422, 96, 256], "fail2": [0, 1144, 432, 422, 96, 256], "leaf3r": [444, 1144, 474, 422, 26, 378], "leaf3rb": [930, 1144, 474, 422, 26, 378], "leak3r": [1416, 1144, 474, 422, 26, 378], "leaf3l": [0, 1578, 474, 422, 448, 378], "leaf3lb": [486, 1578, 474, 422, 448, 378], "leak3l": [972, 1578, 474, 422, 448, 378], "stem": [1458, 1578, 64, 320, 32, 320], "leaf2r": [1534, 1578, 339, 314, 26, 269], "leaf2rb": [0, 2012, 339, 314, 26, 269], "leak2r": [351, 2012, 339, 314, 26, 269], "leaf2l": [702, 2012, 339, 314, 314, 269], "leaf2lb": [1053, 2012, 339, 314, 314, 269], "leak2l": [1404, 2012, 339, 314, 314, 269], "fallen": [0, 2338, 429, 288, 198, 256], "fallenbud": [441, 2338, 429, 288, 198, 256], "leaf1r": [882, 2338, 237, 224, 26, 179], "leaf1rb": [1131, 2338, 237, 224, 26, 179], "leak1r": [1380, 2338, 237, 224, 26, 179], "leaf1l": [1629, 2338, 237, 224, 211, 179], "leaf1lb": [1878, 2338, 237, 224, 211, 179], "leak1l": [0, 2638, 237, 224, 211, 179], "leaf0r": [249, 2638, 141, 147, 26, 102], "leaf0rb": [402, 2638, 141, 147, 26, 102], "leak0r": [555, 2638, 141, 147, 26, 102], "leaf0l": [708, 2638, 141, 147, 115, 102], "leaf0lb": [861, 2638, 141, 147, 115, 102], "leak0l": [1014, 2638, 141, 147, 115, 102], "leafxr": [1167, 2638, 141, 147, 26, 102], "leafxl": [1320, 2638, 141, 147, 115, 102]};
+  const CLEAR = false;   // see-through stems: stem and flower stalk fade into each other, or the join would show dark
+  const TIPS = [[[.292, .185], [.290, .174]], [[.600, .370], [.593, .345]], [[.933, .524], [.916, .483]], [[1.362, .719], [1.328, .657]]];   // each kind of leaf, level 0 to 3
   const BASE = (() => { try { return new URL("./", document.currentScript.src).href; } catch { return "look/"; } })();
   const sheets = [];              // the sheet at full size, then halved again and again: a small plant stays clean
   let ready = false;
@@ -56,35 +58,58 @@ const GLASS = (() => {
     for (let i = 1; i <= d.n; i++) {
       const part_ = Math.max(0, Math.min(1, grown - (i - 1)));
       if (part_ <= 0) break;
-      const u = i / Math.max(4, d.n), a = lean * (.3 + 1.1 * u) + Math.sin(u * 3.1 + seed * 6.3) * .045;
+      const u = i / Math.max(4, d.n), a = lean * (.3 + 1.1 * u) + Math.sin(u * 3.1 + seed * 6.3) * .06;
       x += Math.sin(a) * o.step * part_; y -= Math.cos(a) * o.step * part_;
       at.push({ x, y, a, p: part_ });
     }
     return at;
   }
+  // Flowers and leaves come in a few kinds, so a row of plants is a row and not one plant printed many times.
+  const KINDS = { good: ["good", "good2", "good3"], flawed: ["flawed", "flawed2"], fail: ["fail", "fail2"], bud: ["bud"] };
+  const pick = (list, seed, n) => list[Math.floor(((seed * 997 + n * .618) % 1) * list.length)];
+  // The stem in one piece: a smooth line through the joints, a third stronger at the foot than under the flower. It is laid
+  // in bands that end on whole pixels, so clear glass shows no seams.
+  function stem(g, at, k, dpr, alpha) {
+    if (at.length < 2) return;
+    const foot = at[0], top = at[at.length - 1], rows = [], dir = i => (i === 0 ? at[1].a : i === at.length - 1 ? at[i].a : (at[i].a + at[i + 1].a) / 2);
+    for (let i = 1; i < at.length; i++) {
+      const p = at[i - 1], q = at[i], h = p.y - q.y, m = Math.tan(dir(i - 1)) * h, n = Math.tan(dir(i)) * h;
+      for (let j = i === 1 ? 0 : 1; j <= 6; j++) { const u = j / 6, v = u * u * (3 - 2 * u); rows.push([p.y - h * u, p.x + (q.x - p.x) * v + m * (u * (1 - u) ** 2) - n * (u * u * (1 - u))]); }
+    }
+    const over = .10 * k; rows.push([top.y - over, top.x + Math.tan(top.a) * over]);     // on under the flower's own stalk
+    const p = PARTS.stem, want = k * dpr / PPU, tall = Math.max(1, foot.y - top.y), band = Math.max(3, Math.round(5 * dpr)), end = Math.round((top.y - over) * dpr);
+    let sh = sheets[0], r = 0;
+    for (const x of sheets) if (x.s >= want * .92) sh = x;
+    const xAt = y => { while (r < rows.length - 2 && rows[r + 1][0] > y) r++; const [y0, x0] = rows[r], [y1, x1] = rows[r + 1] || rows[r]; return y0 === y1 ? x0 : x0 + (x1 - x0) * Math.max(0, Math.min(1, (y0 - y) / (y0 - y1))); };
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = alpha;
+    for (let b = Math.round(foot.y * dpr), t; b > end; b = t) {
+      const near = (b / dpr - top.y) < over * 1.2;
+      t = Math.max(b - (near ? 1 : band), end); if (near && CLEAR) g.globalAlpha = alpha * Math.max(0, Math.min(1, ((b / dpr - top.y) / over + 1) / 2));
+      const xb = xAt(b / dpr) * dpr, xt = xAt(t / dpr) * dpr, w = p[2] * k / PPU * dpr * (1 + .34 * Math.max(0, (b / dpr - top.y) / tall));
+      g.setTransform(1, 0, (xb - xt) / (b - t), 1, xt, t);
+      g.drawImage(sh.src, p[0] * sh.s, (p[1] + p[3] * .4) * sh.s, p[2] * sh.s, p[3] * .2 * sh.s, -w / 2, 0, w, b - t);
+    }
+    g.restore();
+  }
   function draw(g, d, o) {
     if (!ready) return null;
-    const at = joints(d, o), k = o.k, dpr = o.dpr || 1, grow = o.grow == null ? 1 : o.grow, soft = o.alpha == null ? 1 : o.alpha;
-    const put = (name, x, y, a, s, alpha) => { g.save(); g.globalAlpha = soft * (alpha == null ? 1 : alpha); g.translate(x, y); if (a) g.rotate(a); part(g, name, k * s, dpr); g.restore(); };
-    // the stem, joint by joint
-    for (let i = 1; i < at.length; i++) {
-      const p = at[i - 1], q = at[i], len = Math.hypot(q.x - p.x, q.y - p.y), a = Math.atan2(q.x - p.x, p.y - q.y);
-      g.save(); g.globalAlpha = soft; g.translate(p.x, p.y); g.rotate(a); g.scale(1, (len + .6 / dpr) / k); part(g, "stem", k, dpr); g.restore();
-    }
-    // a leaf for every turn, at the middle of its joint, right and left by turns
+    const at = joints(d, o), k = o.k, dpr = o.dpr || 1, grow = o.grow == null ? 1 : o.grow, soft = o.alpha == null ? 1 : o.alpha, seed = o.seed == null ? .5 : o.seed;
+    const put = (name, x, y, a, s) => { g.save(); g.globalAlpha = soft; g.translate(x, y); if (a) g.rotate(a); part(g, name, k * s, dpr); g.restore(); };
+    stem(g, at, k, dpr, soft);
+    // a leaf for every turn, at the middle of its length of stem, right and left by turns
     for (let i = 1; i < at.length; i++) {
       const p = at[i - 1], q = at[i], side = i % 2 ? "r" : "l", level = d.levels ? d.levels[i - 1] : null, leak = d.leaks.has(i);
       const open = Math.max(0, Math.min(1, (q.p * 1.4 - .4))), x = (p.x + q.x) / 2, y = (p.y + q.y) / 2;
+      q.b = !leak && level != null && pick([false, true], seed, i);
       if (open <= 0) continue;
       const on = 1 + .14 * ((o.near && o.near[i]) || 0);
-      put(level == null ? "leafx" + side : (leak ? "leak" : "leaf") + level + side, x, y, q.a + (side === "r" ? .5 : -.5) * (1 - open), open * on);
-      put("node", x, y, q.a, 1);
+      put(level == null ? "leafx" + side : (leak ? "leak" : "leaf") + level + side + (q.b ? "b" : ""), x, y, q.a + (side === "r" ? .5 : -.5) * (1 - open), open * on);
     }
     const top = at[at.length - 1], full = Math.max(0, Math.min(1, (grow - .8) / .2)), ease = 1 - (1 - full) ** 3;
     if (ease > 0) {
-      const name = HEAD_OF[d.kind] || "bud";
-      if (d.left) { put("node", top.x, top.y, 0, 1); g.save(); g.translate(o.x + k * .92, o.y - k * .30); g.rotate(1.9); g.globalAlpha = soft; g.beginPath(); g.rect(-9 * k, -9 * k, 18 * k, 8.94 * k); g.clip(); g.translate(0, k * .2); part(g, name, k * .92 * ease, dpr); g.restore(); }
-      else put(name, top.x, top.y, top.a * 1.2, o.head ? ease * o.head : ease);
+      const kind = HEAD_OF[d.kind] || "bud", name = pick(KINDS[kind], o.face == null ? seed : 0, o.face || 0);
+      if (d.left) put(kind === "bud" ? "fallenbud" : "fallen", o.x + k * .74, o.y - k * .03, 0, ease);
+      else put(name, top.x, top.y, top.a, o.head ? ease * o.head : ease);
     }
     return at;
   }
@@ -106,8 +131,7 @@ const GLASS = (() => {
     const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingQuality = "high"; g.clearRect(0, 0, w, h);
     return { g, dpr };
   }
-  // Where the tip of a leaf stands from its joint, in units of k: a line that names a leaf starts there.
-  const TIPS = [[.262, .111], [.575, .303], [.878, .547], [1.256, .914]];
-  const tip = (level, side, a) => { const [x, y] = TIPS[level] || TIPS[0], c = Math.cos(a), s = Math.sin(a), dx = side === "l" ? -x : x; return { x: dx * c + y * s, y: dx * s - y * c }; };
+  // Where the tip of a leaf stands from its joint, in units of k: a line that names a leaf starts there. j is the joint draw() gave back.
+  const tip = (level, side, j) => { const [x, y] = (TIPS[level] || TIPS[0])[j.b ? 1 : 0], c = Math.cos(j.a), s = Math.sin(j.a), dx = side === "l" ? -x : x; return { x: dx * c + y * s, y: dx * s - y * c }; };
   return { BASE, large, tip, whenReady, isReady: () => ready, draw, joints, shade, height, fit, seedOf, part };
 })();

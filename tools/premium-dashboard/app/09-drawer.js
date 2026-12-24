@@ -152,7 +152,7 @@ function drawLine() {
   if (!m || !j || !c || !c.clientWidth || p.hidden || !box.querySelector(".room-script").contains(m)) { s.style.opacity = "0"; return; }
   const cr = c.getBoundingClientRect(), col = c.parentNode.getBoundingClientRect(), mr = m.getBoundingClientRect(), x = cr.left + (i.x + j.x) / 2, y = cr.top + (i.y + j.y) / 2;
   const top = box.querySelector(".room-bar").getBoundingClientRect().bottom, wr = m.querySelector(".who strong").getBoundingClientRect(), my = Math.max(top + 14, Math.min(window.innerHeight - 14, wr.top + wr.height / 2)), o = box.getBoundingClientRect(), right = ROOM.turn % 2 === 1;
-  const tip = right ? GLASS.tip(p.d.levels ? p.d.levels[ROOM.turn - 1] : 0, "r", j.a) : { x: .12, y: 0 }, open = p.at.k * (1 + .14 * (p.near[ROOM.turn] || 0)), x0 = x + tip.x * open + 4, y0 = y + tip.y * open, bend = col.right - 26, x1 = mr.left - 16;
+  const tip = right ? GLASS.tip(p.d.levels ? p.d.levels[ROOM.turn - 1] : 0, "r", j) : { x: .12, y: 0 }, open = p.at.k * (1 + .14 * (p.near[ROOM.turn] || 0)), x0 = x + tip.x * open + 4, y0 = y + tip.y * open, bend = col.right - 26, x1 = mr.left - 16;
   s.style.opacity = mr.bottom < top + 24 ? "0" : "1";
   // From one turn to the next the line glides; within a turn it keeps to its words.
   const u = ROOM.from && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? Math.min(1, (window.performance.now() - ROOM.since) / 240) : 1, e = 1 - (1 - u) ** 3;

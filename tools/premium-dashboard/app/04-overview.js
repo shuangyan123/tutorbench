@@ -140,7 +140,7 @@ function keyLines(key) {
   const fig = key && key.querySelector(".key-plant"), s = key && key.querySelector(".key-lines"), j = fig && fig.joints;
   if (!j || !key.isConnected || !fig.offsetWidth) return;
   const o = key.getBoundingClientRect(), f = fig.getBoundingClientRect(), rows = [...key.querySelectorAll("dl > div")], k = 36;
-  const leaf = i => { const at = GLASS.tip({ 1: 2, 3: 3 }[i], "r", j[i].a); return [(j[i - 1].x + j[i].x) / 2 + at.x * k + 3, (j[i - 1].y + j[i].y) / 2 + at.y * k]; };
+  const leaf = i => { const at = GLASS.tip({ 1: 2, 3: 3 }[i], "r", j[i]); return [(j[i - 1].x + j[i].x) / 2 + at.x * k + 3, (j[i - 1].y + j[i].y) / 2 + at.y * k]; };
   const from = [[j[5].x + k * .62, j[5].y - k * .62], leaf(3), [(j[1].x + j[2].x) / 2 + 5, (j[1].y + j[2].y) / 2], leaf(1)];
   clear(s);
   from.forEach(([x, y], i) => {
@@ -191,7 +191,7 @@ function paintField(f, grow) {
     const i = f.places.indexOf(pl), late = n > 1 ? i / (n - 1) * .45 : 0, gr = grow >= 1 ? 1 : Math.max(0, Math.min(1, (grow - late) / .55));
     if (gr <= 0) continue;
     const s = 1 + pl.p.lift * .34;
-    GLASS.draw(L.g, pl.p.d, { x: pl.x + 20, y: pl.y + up - 1, step: step * s, k: k * s, dpr: L.dpr, seed: pl.p.seed, lean: pl.p.lean, grow: 1 - (1 - gr) ** 2, alpha: pl.pale ? .74 : 1 });
+    GLASS.draw(L.g, pl.p.d, { x: pl.x + 20, y: pl.y + up - 1, step: step * s, k: k * s, dpr: L.dpr, seed: pl.p.seed, lean: pl.p.lean, grow: 1 - (1 - gr) ** 2, head: 1.18, alpha: pl.pale ? .74 : 1 });
   }
   const O = GLASS.fit(c, w, h + up);
   GLASS.shade(O.g, layer, w, h + up, k * .42, k * .16, .34);
