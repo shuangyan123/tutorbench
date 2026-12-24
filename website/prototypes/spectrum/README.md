@@ -414,7 +414,9 @@ Its copy is `OBSERVATORY` in
   the views, what stays in the browser, how to run it on one's own computer, what it does not do,
   and where to go next. (`assets/observatory/atlas-close.webp`, the tool's own flowers near by, is the menu's and the share card's picture of it.) Section colour: the tool's own indigo ink (`--lead: #3a46a0`, `observatory.css`).
 - The page opens on Plate I as live drawings (`tools/observatory-plate.json`): point at a specimen and it says
-  how that conversation went. The flowers are the tool's own (`observatory/try/look/glass.js` and its parts sheet, drawn
+  how that conversation went. What the pointer passes over never moves the page: the conversation has a place of one height
+  (a long one is told with fewer messages), the views' names stay where they are, and on a phone the plant that was touched
+  stays under the finger; the hit test points at every one of them. The flowers are the tool's own (`observatory/try/look/glass.js` and its parts sheet, drawn
   on canvases by `observatory.js`); each also has a line drawing in the page, shown without scripts or if the sheet
   does not arrive. The pictures of the views and the plate's data are taken from the tool by
   `tools/capture-observatory.mjs`; run it after a change to the sample or to a view. On a first visit

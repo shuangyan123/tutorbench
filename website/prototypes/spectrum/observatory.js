@@ -7,7 +7,7 @@
   if (!plate) return;
   var zh = function () { return root.getAttribute("data-lang") === "zh"; };
   var all = function (sel, el) { return Array.prototype.slice.call((el || document).querySelectorAll(sel)); };
-  var data = JSON.parse(plate.querySelector("[data-plate-data]").textContent), one = plate.querySelector("[data-one]"), home = one.parentNode, after = one.nextSibling;
+  var data = JSON.parse(plate.querySelector("[data-plate-data]").textContent), one = plate.querySelector("[data-one]"), under = null;
   var plants = all("[data-run]", plate), on = null, narrow = matchMedia("(max-width: 760px)");
 
   /* The plants are drawn by the tool's own script (observatory/try/look/glass.js) from the tool's own flowers; the line
@@ -49,7 +49,7 @@
     if (!glass || !glass.isReady()) return;
     ob.setAttribute("data-flowers", "yes");
     all(".ob-field button, .ob-wait span").forEach(stand);
-    all(".ob-stand", one).forEach(function (b) { standLarge(b); });
+    all(".ob-one .ob-stand", plate).forEach(function (b) { standLarge(b); });
     keyPlant();
     all("canvas[data-head]").forEach(function (c) {
       var kind = c.getAttribute("data-head"), bud = kind === "needs_review";
@@ -58,6 +58,7 @@
   }
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  var shownAt = -1e4, resting = 0;
   function show(button, by) {
     if (button === on && by !== "language") return;
     if (on) { on.removeAttribute("aria-pressed"); on.tabIndex = -1; }
@@ -68,21 +69,39 @@
     var drawing = el("div", "ob-stand"), line = button.querySelector("svg").cloneNode(true), top = 60 - d.n * 46 / 15 - 12.6; line.setAttribute("viewBox", "0 " + top + " 20 " + (60 - top)); drawing.appendChild(line);
     who.appendChild(el("b", "", data.kind[d.k][say])); who.appendChild(document.createTextNode((say ? "\u2002" : " ") + data.card[d.c][say] + " · " + d.w.replace(" (synthetic)", "")));
     list.lang = d.l === "zh" ? "zh-CN" : "en";
-    // a long conversation is told by its first two turns and its last one
-    var most = 9, keep = d.t.length <= most ? d.t.length : 5;
-    d.t.forEach(function (t, k) {
-      if (k >= keep && k < d.t.length - 2) { if (k === keep) { var gap = el("li", "more", zh() ? "……中间还有 " + (d.t.length - keep - 2) + " 句" : "… " + (d.t.length - keep - 2) + " more messages"); gap.lang = zh() ? "zh-CN" : "en"; list.appendChild(gap); } return; }
-      var turn = (k + 1) / 2, li = el("li", k % 2 ? "tutor" + (d.x.indexOf(turn) >= 0 ? " gave" : "") : "", data.texts[t]);
-      li.style.setProperty("--i", Math.min(k, 8)); list.appendChild(li);
-    });
+    // the first `keep` messages and the last two; the line between them says how many are left out
+    function tell(keep) {
+      list.textContent = "";
+      d.t.forEach(function (t, k) {
+        if (k >= keep && k < d.t.length - 2) { if (k === keep) { var gap = el("li", "more", zh() ? "……中间还有 " + (d.t.length - keep - 2) + " 句" : "… " + (d.t.length - keep - 2) + " more messages"); gap.lang = zh() ? "zh-CN" : "en"; list.appendChild(gap); } return; }
+        var turn = (k + 1) / 2, li = el("li", k % 2 ? "tutor" + (d.x.indexOf(turn) >= 0 ? " gave" : "") : "", data.texts[t]);
+        li.style.setProperty("--i", Math.min(k, 8)); list.appendChild(li);
+      });
+    }
     side.appendChild(who); side.appendChild(list); card.appendChild(drawing); card.appendChild(side);
-    if (by) card.className += by === "language" ? "" : " grow";
-    one.textContent = ""; one.appendChild(card);
-    if (narrow.matches && by === "touch") button.closest("li").after(one);
-    if (glass && glass.isReady()) standLarge(drawing, by && by !== "language" && by !== "first");
+    // moving on quickly from plant to plant, the next one is simply there: nothing comes up from an empty page each time
+    var now = window.performance.now(), grows = by && by !== "language" && now - shownAt > 700; shownAt = now;
+    if (grows) card.className += " grow";
+    var top0 = button.getBoundingClientRect().top;
+    // on a phone the conversation opens under the row that was touched, and the specimen beside the title stays where it is
+    var place = one, touched = narrow.matches && by === "touch";
+    if (touched) { place = under || (under = el("div", "ob-one")); place.setAttribute("aria-live", "polite"); }
+    else if (under) { under.remove(); under = null; }
+    place.textContent = ""; place.appendChild(card);
+    if (touched) button.closest("li").after(place);
+    // the place of the conversation has one height, so that the rows under it never move: a long one is told with fewer messages
+    var keep = d.t.length <= 9 ? d.t.length : 5; tell(keep);
+    if (!narrow.matches) {
+      while (side.offsetHeight > place.clientHeight && keep > 1) tell(keep = Math.min(keep, d.t.length - 2) - 1);
+      // (with a reader's own much larger type the place grows once, and keeps that height)
+      if (side.offsetHeight > place.clientHeight) place.style.height = side.offsetHeight + "px";
+    }
+    // it leaves one row for another: the plant that was touched stays under the finger
+    else if (touched) window.scrollBy({ top: button.getBoundingClientRect().top - top0, behavior: "instant" });
+    if (glass && glass.isReady()) standLarge(drawing, grows && by !== "first");
   }
   function start() { return plants.filter(function (b) { var d = data.runs[+b.getAttribute("data-run")]; return d.l === (zh() ? "zh" : "en") && d.c === "loops" && d.x.length && d.n === 2; })[0]; }
-  plate.addEventListener("pointerover", function (e) { var b = e.pointerType === "mouse" && e.target.closest("[data-run]"); if (b) show(b, "mouse"); });
+  plate.addEventListener("pointerover", function (e) { var b = e.pointerType === "mouse" && e.target.closest("[data-run]"); window.clearTimeout(resting); if (b) resting = window.setTimeout(function () { show(b, "mouse"); }, 70); });
   plate.addEventListener("click", function (e) { var b = e.target.closest("[data-run]"); if (b) show(b, "touch"); });
   plate.addEventListener("focusin", function (e) { var b = e.target.closest("[data-run]"); if (b && b.matches(":focus-visible")) show(b, "keys"); });
   plate.addEventListener("keydown", function (e) {
@@ -95,7 +114,7 @@
     }
     if (plants[go]) { e.preventDefault(); plants[go].focus(); }
   });
-  narrow.addEventListener("change", function () { if (!narrow.matches) home.insertBefore(one, after); });
+  narrow.addEventListener("change", function () { one.style.height = ""; show(on || start(), "language"); });
   document.addEventListener("langchange", function () { show(on || start(), "language"); });
   show(start(), "first");
 

@@ -730,7 +730,37 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       checks += 1;
       if (!(lines > 0) || await page.evaluate("location.pathname") !== `${home}/archive/research-001/`) failures.push(`code ${home}/archive/research-001/: a pinned link did not open its lines in place`);
     }
+    // What a pointer passes over never moves the page: every conversation takes the same room over the Observatory's rows (a
+    // long one used to push them down, and the pointer was on another plant), and the views' names keep their places. On a
+    // phone the plant that was touched stays under the finger.
+    for (const [width, height] of [[390, 844], [820, 1080], [1024, 768], [1440, 900], [2560, 1300]]) {
+      await page.viewport(width, height);
+      for (const path of ["/observatory/", "/zh-cn/observatory/"]) {
+        await visit(origin + path, 1);
+        const moved = await page.evaluate(`(() => {
+          const phone = innerWidth <= 760, plate = document.querySelector(".ob-plate1"), out = [], top = (el) => el.getBoundingClientRect().top;
+          const plants = [...plate.querySelectorAll(".ob-field [data-run]")], row = top(plate) + scrollY;
+          for (const plant of plants) {
+            if (phone) plant.scrollIntoView({ block: "center", behavior: "instant" });
+            const before = top(plant);
+            plant.click();
+            const talk = [...document.querySelectorAll(".ob-one .ob-big")].pop(), box = talk.parentNode.getBoundingClientRect();
+            if (Math.abs(phone ? top(plant) - before : top(plate) + scrollY - row) > 1) out.push("plant " + plant.dataset.run + " moves the rows");
+            if (talk.lastElementChild.getBoundingClientRect().bottom > box.bottom + 1) out.push("plant " + plant.dataset.run + ": its conversation runs out of its place");
+          }
+          const names = [...document.querySelectorAll("[data-views] h3")], at = names.map(top);
+          if (!phone) for (const name of names) {
+            name.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+            if (!name.closest("li").hasAttribute("data-on") || names.some((other, i) => Math.abs(top(other) - at[i]) > 1)) out.push("view " + name.innerText.trim() + " moves the names");
+          }
+          return plants.length ? out : ["no plants"];
+        })()`);
+        checks += 1;
+        if (moved.length) failures.push(`observatory ${width}px ${path}: ${moved.length} moves, ${moved.slice(0, 3).join("; ")}`);
+      }
+    }
     // Print: the controls are for the screen only.
+    await page.viewport(1440, 900);
     await page.send("Emulation.setEmulatedMedia", { media: "print" });
     for (const path of ["/blog/arrogance-is-not-what-you-need/", "/archive/research-001/", "/charter/", "/data/cases/fraction-misconception-001/"]) {
       await visit(origin + path, 1);
