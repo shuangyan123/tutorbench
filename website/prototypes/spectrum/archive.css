@@ -129,30 +129,30 @@
 .ax-pc a { position: absolute; inset: 0; display: block; transform-style: preserve-3d; color: #2a2d3b; -webkit-user-drag: none; user-select: none; }
 .ax-pc a::before { content: ""; position: absolute; left: -11.5px; top: -20px; width: 216px; height: 324px; background: var(--pic) 0 0 / 100% 100% no-repeat; opacity: var(--o); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 /* the 24 picture sides (render/archive_parts.py specimen, printed by archive_webp.py), stood upright */
-.p-00 { --pic: url(assets/archive/parts/card-pic-00-tall.webp); }
-.p-01 { --pic: url(assets/archive/parts/card-pic-01-tall.webp); }
-.p-02 { --pic: url(assets/archive/parts/card-pic-02-tall.webp); }
-.p-03 { --pic: url(assets/archive/parts/card-pic-03-tall.webp); }
-.p-04 { --pic: url(assets/archive/parts/card-pic-04-tall.webp); }
-.p-05 { --pic: url(assets/archive/parts/card-pic-05-tall.webp); }
-.p-06 { --pic: url(assets/archive/parts/card-pic-06-tall.webp); }
-.p-07 { --pic: url(assets/archive/parts/card-pic-07-tall.webp); }
-.p-08 { --pic: url(assets/archive/parts/card-pic-08-tall.webp); }
-.p-09 { --pic: url(assets/archive/parts/card-pic-09-tall.webp); }
-.p-10 { --pic: url(assets/archive/parts/card-pic-10-tall.webp); }
-.p-11 { --pic: url(assets/archive/parts/card-pic-11-tall.webp); }
-.p-12 { --pic: url(assets/archive/parts/card-pic-12-tall.webp); }
-.p-13 { --pic: url(assets/archive/parts/card-pic-13-tall.webp); }
-.p-14 { --pic: url(assets/archive/parts/card-pic-14-tall.webp); }
-.p-15 { --pic: url(assets/archive/parts/card-pic-15-tall.webp); }
-.p-16 { --pic: url(assets/archive/parts/card-pic-16-tall.webp); }
-.p-17 { --pic: url(assets/archive/parts/card-pic-17-tall.webp); }
-.p-18 { --pic: url(assets/archive/parts/card-pic-18-tall.webp); }
-.p-19 { --pic: url(assets/archive/parts/card-pic-19-tall.webp); }
-.p-20 { --pic: url(assets/archive/parts/card-pic-20-tall.webp); }
-.p-21 { --pic: url(assets/archive/parts/card-pic-21-tall.webp); }
-.p-22 { --pic: url(assets/archive/parts/card-pic-22-tall.webp); }
-.p-23 { --pic: url(assets/archive/parts/card-pic-23-tall.webp); }
+.p-00 { --pic: url(assets/archive/parts/card-pic-00-tall.webp); --pic-l: url(assets/archive/parts/card-pic-00-tall-2x.webp); }
+.p-01 { --pic: url(assets/archive/parts/card-pic-01-tall.webp); --pic-l: url(assets/archive/parts/card-pic-01-tall-2x.webp); }
+.p-02 { --pic: url(assets/archive/parts/card-pic-02-tall.webp); --pic-l: url(assets/archive/parts/card-pic-02-tall-2x.webp); }
+.p-03 { --pic: url(assets/archive/parts/card-pic-03-tall.webp); --pic-l: url(assets/archive/parts/card-pic-03-tall-2x.webp); }
+.p-04 { --pic: url(assets/archive/parts/card-pic-04-tall.webp); --pic-l: url(assets/archive/parts/card-pic-04-tall-2x.webp); }
+.p-05 { --pic: url(assets/archive/parts/card-pic-05-tall.webp); --pic-l: url(assets/archive/parts/card-pic-05-tall-2x.webp); }
+.p-06 { --pic: url(assets/archive/parts/card-pic-06-tall.webp); --pic-l: url(assets/archive/parts/card-pic-06-tall-2x.webp); }
+.p-07 { --pic: url(assets/archive/parts/card-pic-07-tall.webp); --pic-l: url(assets/archive/parts/card-pic-07-tall-2x.webp); }
+.p-08 { --pic: url(assets/archive/parts/card-pic-08-tall.webp); --pic-l: url(assets/archive/parts/card-pic-08-tall-2x.webp); }
+.p-09 { --pic: url(assets/archive/parts/card-pic-09-tall.webp); --pic-l: url(assets/archive/parts/card-pic-09-tall-2x.webp); }
+.p-10 { --pic: url(assets/archive/parts/card-pic-10-tall.webp); --pic-l: url(assets/archive/parts/card-pic-10-tall-2x.webp); }
+.p-11 { --pic: url(assets/archive/parts/card-pic-11-tall.webp); --pic-l: url(assets/archive/parts/card-pic-11-tall-2x.webp); }
+.p-12 { --pic: url(assets/archive/parts/card-pic-12-tall.webp); --pic-l: url(assets/archive/parts/card-pic-12-tall-2x.webp); }
+.p-13 { --pic: url(assets/archive/parts/card-pic-13-tall.webp); --pic-l: url(assets/archive/parts/card-pic-13-tall-2x.webp); }
+.p-14 { --pic: url(assets/archive/parts/card-pic-14-tall.webp); --pic-l: url(assets/archive/parts/card-pic-14-tall-2x.webp); }
+.p-15 { --pic: url(assets/archive/parts/card-pic-15-tall.webp); --pic-l: url(assets/archive/parts/card-pic-15-tall-2x.webp); }
+.p-16 { --pic: url(assets/archive/parts/card-pic-16-tall.webp); --pic-l: url(assets/archive/parts/card-pic-16-tall-2x.webp); }
+.p-17 { --pic: url(assets/archive/parts/card-pic-17-tall.webp); --pic-l: url(assets/archive/parts/card-pic-17-tall-2x.webp); }
+.p-18 { --pic: url(assets/archive/parts/card-pic-18-tall.webp); --pic-l: url(assets/archive/parts/card-pic-18-tall-2x.webp); }
+.p-19 { --pic: url(assets/archive/parts/card-pic-19-tall.webp); --pic-l: url(assets/archive/parts/card-pic-19-tall-2x.webp); }
+.p-20 { --pic: url(assets/archive/parts/card-pic-20-tall.webp); --pic-l: url(assets/archive/parts/card-pic-20-tall-2x.webp); }
+.p-21 { --pic: url(assets/archive/parts/card-pic-21-tall.webp); --pic-l: url(assets/archive/parts/card-pic-21-tall-2x.webp); }
+.p-22 { --pic: url(assets/archive/parts/card-pic-22-tall.webp); --pic-l: url(assets/archive/parts/card-pic-22-tall-2x.webp); }
+.p-23 { --pic: url(assets/archive/parts/card-pic-23-tall.webp); --pic-l: url(assets/archive/parts/card-pic-23-tall-2x.webp); }
 /* the written side, as on an upright picture postcard: printed across the card, so it reads sideways */
 .ax-pc .ax-pc-back { position: absolute; left: -38.7px; top: 38.7px; width: 266.4px; height: 189px; opacity: var(--o); transform: rotateY(180deg) rotate(90deg); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 .ax-pc-back::before { content: ""; position: absolute; left: -19.8px; top: -16.56px; width: 324px; height: 216px; background: 0 0 / 100% 100% no-repeat; }
@@ -351,6 +351,7 @@
 .ax-rec-title.is-small { font-size: var(--d3); line-height: 1.12; max-width: none; letter-spacing: 0; margin-bottom: clamp(16px, 2vw, 28px); }
 :root[data-lang="zh"] .ax-rec-title.is-small { font-size: var(--d2); line-height: 1.4; }
 .ax-own { display: block; aspect-ratio: 2 / 3; background: var(--pic) center / contain no-repeat; transform: rotate(3.2deg); filter: drop-shadow(0 26px 30px rgba(38, 40, 78, .34)) drop-shadow(0 3px 3px rgba(38, 40, 78, .2)); }
+@media (min-width: 900px) and (min-resolution: 1.2dppx) { .ax-own { background-image: var(--pic-l); } }
 .ax-rec-head .ax-status { margin-top: clamp(30px, 4vw, 60px); border-top: var(--rule-1); border-bottom: 0; }
 .ax-rec-head .ax-status > div { padding: 16px 18px 12px; border-left: 0; }
 .ax-rec-head .ax-status > div:first-child { padding-left: 0; }

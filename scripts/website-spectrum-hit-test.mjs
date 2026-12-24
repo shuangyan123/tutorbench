@@ -64,7 +64,7 @@ export function barProbe() {
   };
   const bar = document.querySelector("header.bar");
   if (!bar) return { count: 0, problems: ["bar missing"] };
-  const controls = [...bar.querySelectorAll(".wordmark, .nav a, [data-search-open], [data-menu-toggle], [data-lang-toggle], .run-btn")].filter(visible);
+  const controls = [...bar.querySelectorAll(".wordmark, .nav a, [data-search-open], [data-menu-toggle], [data-lang-toggle]")].filter(visible);
   const problems = [];
   for (const el of controls) {
     for (const [name, x, y] of pointsOf(el.getBoundingClientRect())) {

@@ -210,7 +210,7 @@ function aboutPage() {
   <header class="ab-head">
     <h1 class="essay-title" id="about-title">${bi(`A model can know <br>the answer <em>without being <br>a good tutor.</em>`, `模型可以<wbr>知道答案<wbr><em>${esc(Z("without being"))}<wbr>${esc(Z("a good tutor.")).replace(" ", "&nbsp;")}</em>`)}</h1>
     <figure class="ab-plate">
-      <img fetchpriority="high" src="../assets/about/press.webp" srcset="../assets/about/press-900.webp 900w, ../assets/about/press.webp 1600w, ../assets/about/press-2x.webp 3200w" sizes="(max-width: 860px) 150vw, 100vw" alt="${esc(ABOUT_COVER[0])}" width="1600" height="960" data-alt-en="${esc(ABOUT_COVER[0])}" data-alt-zh="${esc(ABOUT_COVER[1])}">
+      <img fetchpriority="high" src="../assets/about/press.webp" srcset="../assets/about/press-900.webp 900w, ../assets/about/press.webp 1600w, ../assets/about/press-2x.webp 3840w" sizes="(max-width: 860px) 150vw, 100vw" alt="${esc(ABOUT_COVER[0])}" width="1600" height="960" data-alt-en="${esc(ABOUT_COVER[0])}" data-alt-zh="${esc(ABOUT_COVER[1])}">
       <figcaption>${bi("Five inks on one roller, blending across the line as the five dimensions do across one reply.", "五种墨在同一根墨辊上，沿着一行字彼此相融，正如五个维度在同一条回复里交织。")}</figcaption>
     </figure>
     <div class="ab-say">

@@ -58,7 +58,9 @@ const plateRows = () => {
 };
 
 const VIEW = ["overview", "calibration", "compare", "runs", "checks", "instruments", "workbench"];
-const viewPicture = (key, name) => ["en", "zh"].map((lang) => `<img class="${lang}"${lang === "zh" ? ' lang="zh-CN"' : ""} src="../assets/observatory/view-${key}-${lang}.webp" width="1611" height="1074" alt="${esc(lang === "en" ? `The view “${name}”, opened on the synthetic sample.` : `「${Z(name)}」视图，打开的是合成示例。`)}" loading="lazy" decoding="async">`).join("");
+// 63% of the column, and past its edge on a wide screen (observatory.css .ob-view-list); the whole of it on a phone
+const VIEW_SIZES = "(max-width: 700px) 92vw, (max-width: 1399px) 58vw, 57vw";
+const viewPicture = (key, name) => ["en", "zh"].map((lang) => `<img class="${lang}"${lang === "zh" ? ' lang="zh-CN"' : ""} src="../assets/observatory/view-${key}-${lang}.webp" srcset="../assets/observatory/view-${key}-${lang}-1074.webp 1074w, ../assets/observatory/view-${key}-${lang}.webp 2148w" sizes="${VIEW_SIZES}" width="2148" height="1432" alt="${esc(lang === "en" ? `The view “${name}”, opened on the synthetic sample.` : `「${Z(name)}」视图，打开的是合成示例。`)}" loading="lazy" decoding="async">`).join("");
 
 /* ------------------------------------------------------------------ the page about it */
 
