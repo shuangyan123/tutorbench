@@ -198,7 +198,7 @@
       setTimeout(function () { if (!menu.hidden) links().forEach(function (a) { var k = a.getAttribute("data-pic"); if (MENU[k]) new window.Image().src = picture(k); }); else warmed = false; }, 250);
     }
     function links() { return Array.prototype.slice.call(menu.querySelectorAll(".menu-first a[href], .menu-col a[href]")).filter(function (a) { return a.offsetParent !== null || menu.hidden; }); }
-    function resting() { var a = menu.querySelector('a[aria-current="page"][data-pic]'); return a ? a.getAttribute("data-pic") : "contents"; }
+    function resting() { var a = menu.querySelector('a[aria-current="page"][data-pic]') || menu.querySelector('a[data-pic^="contents"]'); return a ? a.getAttribute("data-pic") : "contents"; }
     function point(a) {
       links().forEach(function (l) { l.toggleAttribute("data-on", l === a); });
       if (grid) grid.toggleAttribute("data-pointing", !!a);
