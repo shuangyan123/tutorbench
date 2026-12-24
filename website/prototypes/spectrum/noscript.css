@@ -39,3 +39,10 @@
 .k2-cast, .k2-r div, .k2-try button, .k2-r .k2-no { display: none; }
 .k2-say span[data-say] { animation: none !important; }
 @media (max-aspect-ratio: 9/10) { .k2-lens { width: 126vw; height: 126vw; top: calc(var(--top) + var(--mast) + 40px); } .k2-l { bottom: auto; top: calc(var(--top) + var(--mast) + 126vw + 60px); } .k2-stage { padding-top: calc(var(--top) + var(--mast) + 126vw + 330px); } }
+/* issue 2 without scripts: the slip stays upside down, as print does, and the four replies stand one under the other */
+.key-bar button, .arch .dial { display: none; }
+.arch-say[hidden] { display: block; visibility: visible; } .arch-say + .arch-say { margin-top: 22px; }
+.arch-talk { position: static; display: block; width: auto; max-width: 46em; padding: 6px var(--gutter) 0; margin-inline: auto; }
+.arch-w { margin-top: 4px; }
+.who-col li a { color: var(--ink-2); } .who-col[data-col], .who-col[data-col] h3 { display: grid; } .who-col h3 { display: block !important; }
+@media (max-width: 760px) { .who-col[data-col] { display: block; margin-top: 28px; } }

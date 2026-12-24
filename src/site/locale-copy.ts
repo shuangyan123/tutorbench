@@ -1572,4 +1572,10 @@ export const SITE_ZH_CN_COPY: Readonly<Record<string, string>> = {
   "Observatory: synthetic sample — Teachometry": "观测台：合成示例 — Teachometry",
   "The Observatory in your browser, opened on a synthetic sample. Read-only: files you open are read in this tab and never uploaded.": "在浏览器里打开的观测台，载入的是合成示例。只读：你打开的文件只在这个标签页里读取，从不上传。",
   "About the Observatory": "关于观测台",
+  // Back issues (src/site/pages/issues.ts)
+  "Back issues — Teachometry": "往期 — Teachometry",
+  "Back issues": "往期",
+  "Every issue of Teachometry, kept as it was published. Each one has a cover of its own and asks one question.": "Teachometry 的每一期，都按出版时的样子留着。每一期有自己的封面，只问一件事。",
+  "Teachometry, Vol. 0 No. 1: Knowing the answer is not teaching": "Teachometry 第 0 卷第 1 期：会答题，不等于会教",
+  "The first issue of Teachometry, November 2026, kept as it was published: one tutoring reply, read five ways.": "Teachometry 第 1 期，2026 年 11 月，按出版时的样子留着：一段回复里，藏着五种光。",
 };

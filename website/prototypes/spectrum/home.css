@@ -157,7 +157,7 @@
 :root[data-lang="zh"] .standfirst { font-size: var(--d1); line-height: 1.85; }
 .abs-label { font: var(--label); }
 .abs-text { font-family: var(--f-text); font-size: 16px; line-height: 1.6; color: var(--ink-2); }
-:root[data-lang="zh"] .abs-text { font-size: 16px; line-height: 1.9; text-align: justify; }
+:root[data-lang="zh"] .abs-text { font-size: 16px; line-height: 1.9; text-align: justify; text-align-last: start; }
 .abs-kw { font-size: 14px; color: var(--ink-3); display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .abs-kw b { font-weight: 500; color: var(--ink); }
 .toc-title { font: var(--label); padding-bottom: 14px; border-bottom: var(--rule-2); }

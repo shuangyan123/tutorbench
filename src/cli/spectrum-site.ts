@@ -581,6 +581,7 @@ const SEARCH_SECTIONS: readonly (readonly [RegExp, string, string])[] = [
   [/^micro-review\//u, "Micro-Review", "微评审体验"],
   [/^work-with-us\//u, "Work with us", "合作与服务"],
   [/^(?:about|community|contact)\//u, "About", "关于"],
+  [/^issues\//u, "Back issues", "往期"],
 ];
 const BLOCK_TAG = /<\/?(?:p|li|h[1-6]|div|section|article|aside|header|footer|nav|figure|figcaption|blockquote|dt|dd|dl|td|th|tr|table|ol|ul|br|summary|details|main|button|label|form)\b[^>]*>/giu;
 const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };

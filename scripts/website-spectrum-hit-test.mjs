@@ -450,8 +450,8 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
     const kinds = ["/", "/about/", "/blog/", "/blog/arrogance-is-not-what-you-need/", "/methodology/", "/data/", "/data/cases/",
       "/data/cases/fraction-misconception-001/", "/data/heatmap/", "/data/trials/", "/leaderboard/", "/models/", "/run/", "/docs/",
       "/micro-review/", "/charter/", "/archive/", "/archive/all/", "/work-with-us/", "/contact/", "/404.html",
-      "/archive/research-001/", "/archive/research-003/", "/archive/questions/", "/archive/principles/",
-      "/zh-cn/", "/zh-cn/blog/minimal-cognitive-steps/", "/zh-cn/methodology/", "/zh-cn/data/cases/", "/zh-cn/charter/", "/zh-cn/archive/",
+      "/archive/research-001/", "/archive/research-003/", "/archive/questions/", "/archive/principles/", "/issues/", "/issues/1/",
+      "/zh-cn/", "/zh-cn/issues/", "/zh-cn/issues/1/", "/zh-cn/blog/minimal-cognitive-steps/", "/zh-cn/methodology/", "/zh-cn/data/cases/", "/zh-cn/charter/", "/zh-cn/archive/",
       "/zh-cn/archive/research-001/"];
     for (const width of [320, 390, 768, 1024]) {
       await page.viewport(width, 800);
@@ -465,7 +465,7 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
     // The homepage contents: a real click on each entry lands its section at the scroll padding.
     for (const [width, height] of [[1440, 900], [390, 844]]) {
       await page.viewport(width, height);
-      for (const home of ["/", "/zh-cn/"]) {
+      for (const home of ["/", "/zh-cn/", "/issues/1/"]) {
         await visit(origin + home, 1);
         for (const id of await page.call(contentsLinks)) {
           const point = await page.call(landAnchor, id);
@@ -524,7 +524,7 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
     }
     // A reload keeps the reader where they were (it used to jump back to the top).
     await page.viewport(1440, 900);
-    for (const [path, heading] of [["/blog/arrogance-is-not-what-you-need/", "article.essay-text h2[id]:nth-of-type(3)"], ["/", "#results"], ["/zh-cn/charter/", "#global-title"]]) {
+    for (const [path, heading] of [["/blog/arrogance-is-not-what-you-need/", "article.essay-text h2[id]:nth-of-type(3)"], ["/", "#after"], ["/issues/1/", "#results"], ["/zh-cn/charter/", "#global-title"]]) {
       await visit(origin + path, 1);
       const before = await page.call(readTo, heading);
       if (before === null) { failures.push(`reload ${path}: no ${heading}`); continue; }
@@ -542,7 +542,7 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
     }
     // Faint type still reads: the home legend's names (small text, 4.5:1) and the Archive's unchosen shelves (large, 3:1).
     // A dark pill's label stays light, also when the pill is a <button>, not a link (Micro-Review's only button once went black on black).
-    for (const [path, selector, minimum] of [["/micro-review/", ".cta-ink > span", 4.5], ["/zh-cn/micro-review/", ".cta-ink > span", 4.5], ["/404.html", ".cta > span", 4.5], ["/", ".proof-scale li b", 4.5], ["/zh-cn/", ".proof-scale li b", 4.5], ["/archive/", ".ax-idx button", 3], ["/zh-cn/archive/", ".ax-idx button", 3]]) {
+    for (const [path, selector, minimum] of [["/micro-review/", ".cta-ink > span", 4.5], ["/zh-cn/micro-review/", ".cta-ink > span", 4.5], ["/404.html", ".cta > span", 4.5], ["/issues/1/", ".proof-scale li b", 4.5], ["/zh-cn/issues/1/", ".proof-scale li b", 4.5], ["/", ".who-col li a", 4.5], ["/zh-cn/", ".who-col li a", 4.5], ["/", ".key-slip li", 4.5], ["/zh-cn/", ".stop span", 4.5], ["/archive/", ".ax-idx button", 3], ["/zh-cn/archive/", ".ax-idx button", 3]]) {
       await visit(origin + path, 1);
       await page.evaluate("document.documentElement.classList.add('sec-all')");
       const { count, problems } = await page.call(contrastProbe, selector, minimum);
@@ -551,7 +551,7 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       problems.forEach((problem) => failures.push(`contrast ${path} ${selector}: ${problem}`));
     }
     // No text in the colour of its own ground, on every kind of page.
-    for (const path of ["/", "/about/", "/archive/", "/archive/all/", "/archive/research-001/", "/blog/", "/blog/why-teaching-does-not-scale/", "/charter/", "/community/", "/contact/", "/data/", "/data/cases/", "/data/cases/fraction-misconception-001/", "/data/heatmap/", "/data/trials/", "/docs/", "/leaderboard/", "/methodology/", "/micro-review/", "/models/", "/observatory/", "/run/", "/work-with-us/", "/404.html"]) {
+    for (const path of ["/", "/issues/", "/issues/1/", "/about/", "/archive/", "/archive/all/", "/archive/research-001/", "/blog/", "/blog/why-teaching-does-not-scale/", "/charter/", "/community/", "/contact/", "/data/", "/data/cases/", "/data/cases/fraction-misconception-001/", "/data/heatmap/", "/data/trials/", "/docs/", "/leaderboard/", "/methodology/", "/micro-review/", "/models/", "/observatory/", "/run/", "/work-with-us/", "/404.html"]) {
       for (const language of path === "/404.html" ? [""] : ["", "/zh-cn"]) {
         await visit(origin + language + path, 1);
         await page.evaluate("document.documentElement.classList.add('sec-all')");
@@ -561,7 +561,7 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       }
     }
     // Chinese titles break between words, however wide the window is.
-    for (const path of ["/", "/about/", "/archive/", "/archive/research-001/", "/blog/", "/blog/arrogance-is-not-what-you-need/", "/charter/", "/community/", "/contact/", "/data/", "/data/cases/fraction-misconception-001-zh-CN/", "/docs/", "/leaderboard/", "/methodology/", "/run/", "/work-with-us/"]) {
+    for (const path of ["/", "/issues/", "/issues/1/", "/about/", "/archive/", "/archive/research-001/", "/blog/", "/blog/arrogance-is-not-what-you-need/", "/charter/", "/community/", "/contact/", "/data/", "/data/cases/fraction-misconception-001-zh-CN/", "/docs/", "/leaderboard/", "/methodology/", "/run/", "/work-with-us/"]) {
       await visit(origin + "/zh-cn" + path, 1);
       await page.evaluate("document.documentElement.classList.add('sec-all')");
       for (const width of [360, 390, 430, 600, 820, 1024, 1440, 1920]) {
@@ -575,12 +575,12 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
     // Scripts off (blocked, or lost on the way): the page still opens, and offers nothing it cannot do.
     await page.viewport(1440, 900);
     await page.setJavaScriptEnabled(false);
-    for (const [path, wanted] of [["/", ["#cover-title", ".hero-copy .cta-ink", ".hero-copy .cta-line", ".seq-still"]], ["/run/", ["h1", ...["quickstart", "health", "benchmark", "external-tutor", "advanced"].map((way) => `[data-run-panel="${way}"] pre`)]], ["/docs/", ["h1, h2", "[data-doc-entry]"]], ["/data/cases/", ["h1", "[data-case-item]"]], ["/contact/", ["#contact-email", ".ct-under a"]]]) {
+    for (const [path, wanted] of [["/", ["#cover-title", ".k2 .cta-ink", ".k2-lens img", ".key-slip li", ".arch-say[data-say='3']", ".who-col[data-col='3'] li"]], ["/issues/1/", ["#cover-title", ".hero-copy .cta-ink", ".hero-copy .cta-line", ".seq-still"]], ["/issues/", ["h1", ".is-row img"]], ["/run/", ["h1", ...["quickstart", "health", "benchmark", "external-tutor", "advanced"].map((way) => `[data-run-panel="${way}"] pre`)]], ["/docs/", ["h1, h2", "[data-doc-entry]"]], ["/data/cases/", ["h1", "[data-case-item]"]], ["/contact/", ["#contact-email", ".ct-under a"]]]) {
       for (const language of ["", "/zh-cn"]) {
         await page.goto(origin + language + path);
         await new Promise((done) => setTimeout(done, 2200));   // the cover's opening animation; a page without scripts has no timers of its own
         const shown = await page.call(shownProbe, wanted);
-        const idle = await page.call(shownProbe, ["[data-search-open]", "[data-menu-toggle]", "[data-lang-toggle]", "[data-copy]", "[data-copy-run]", "[data-copy-code]", "input[data-doc-search]", "[data-case-filter-toggle]", "#case-filters", ".hero-hint", ".ask", ".cx-controls", "[data-case-draw]", ".shelf-nav", ".atlas-read"]);
+        const idle = await page.call(shownProbe, ["[data-search-open]", "[data-menu-toggle]", "[data-lang-toggle]", "[data-copy]", "[data-copy-run]", "[data-copy-code]", "input[data-doc-search]", "[data-case-filter-toggle]", "#case-filters", ".hero-hint", "[data-key-turn]", ".dial", ".ask", ".cx-controls", "[data-case-draw]", ".shelf-nav", ".atlas-read"]);
         checks += 1;
         wanted.filter((selector) => !shown.includes(selector)).forEach((selector) => failures.push(`without scripts ${language}${path}: ${selector} does not show`));
         idle.forEach((selector) => failures.push(`without scripts ${language}${path}: ${selector} shows, and does nothing`));
@@ -645,6 +645,27 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       const guesses = await page.evaluate(`[...document.querySelectorAll("[data-nf-read] a")].map((link) => new URL(link.href).pathname)`);
       checks += 1;
       if (!guesses.some((path) => path.endsWith("/methodology/"))) failures.push(`missing page ${home}/metodology/: guesses ${guesses.join(", ") || "nothing"}, not /methodology/`);
+    }
+    // Issue 2: the slip with the answers turns over and back, and the dial changes the reply and the learners together.
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      await page.viewport(width, height);
+      for (const home of ["/", "/zh-cn/"]) {
+        await visit(origin + home, 1);
+        const slip = () => page.evaluate(`(() => { const k = document.querySelector("[data-key]"), m = new DOMMatrix(getComputedStyle(k.querySelector(".key-slip")).transform); return [k.querySelector("[data-key-turn]").getAttribute("aria-pressed"), Math.round(m.a)].join(" "); })()`);
+        const turns = [await slip()];
+        for (let i = 0; i < 2; i += 1) { await press("[data-key-turn]"); await page.evaluate("new Promise((done) => setTimeout(done, 950))"); turns.push(await slip()); }
+        checks += 1;
+        if (turns.join(", ") !== "false -1, true 1, false -1") failures.push(`answers ${width}px ${home}: ${turns.join(", ")}`);
+        const state = () => page.evaluate(`(() => { const seen = (s) => [...document.querySelectorAll(s)].map((e, i) => getComputedStyle(e).visibility === "visible" && e.getClientRects().length ? i : -1).filter((i) => i >= 0).join("+"); return [seen(".arch-say"), [...document.querySelectorAll("[data-col]")].findIndex((c) => c.hasAttribute("data-on")), document.querySelector("[data-dial] input:checked").value, document.querySelector("[data-arch-stage] img").src.match(/arch-(\\d)/)[1]].join(" "); })()`);
+        const states = [await state()];
+        for (const stop of [4, 1]) {
+          if (!await press(`.dial .stop:nth-of-type(${stop})`)) failures.push(`dial ${width}px ${home}: no stop ${stop}`);
+          await page.evaluate("new Promise((done) => setTimeout(done, 5200))");   // the blocks take their way
+          states.push(await state());
+        }
+        checks += 1;
+        if (states.join(", ") !== "1 1 1 1, 3 3 3 3, 0 0 0 0") failures.push(`dial ${width}px ${home}: ${states.join(", ")}`);
+      }
     }
     // Community: each of the three pairs of glasses on the cover can be picked up where it lies; no text stands in the way.
     for (const [width, height] of [[390, 844], [820, 1080], [1440, 900]]) {

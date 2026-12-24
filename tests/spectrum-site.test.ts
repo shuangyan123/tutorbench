@@ -990,14 +990,16 @@ test("the home page shows the four newest essays, as its contents promise, and c
     assert.equal(all.length, 13, `${locale}Journal index`);
     assert.deepEqual(shown, all.slice(0, 4), `${locale}home: the four newest essays, newest first`);
     assert.ok(home.includes(locale ? "全部 13 篇札记" : "All 13 essays"), `${locale}home: the link to the Journal counts every essay`);
-    assert.ok(home.includes(locale ? "四篇假设，和一次 60 秒评审。" : "Four hypotheses and a sixty-second review."), `${locale}home: contents line`);
+    // issue 2 asks the question in its contents and answers it upside down at their foot
+    assert.ok(home.includes(locale ? "很多。札记里写的都是假设，也都这么标着。" : "Plenty. The essays are hypotheses, and say so."), `${locale}home: contents line`);
+    assert.ok((await page(`${locale}issues/1/index.html`)).includes(locale ? "四篇假设，和一次 60 秒评审。" : "Four hypotheses and a sixty-second review."), `${locale}issue 1: contents line`);
   }
 });
 
-test("the home page's tables can be scrolled from the keyboard and are named in the page's language", async () => {
+test("the first issue's tables can be scrolled from the keyboard and are named in the page's language", async () => {
   for (const [file, names] of [
-    ["index.html", ["Table 1: public results on tutor-eval-v0.2a"]],
-    ["zh-cn/index.html", ["表 1：tutor-eval-v0.2a 公开成绩"]],
+    ["issues/1/index.html", ["Table 1: public results on tutor-eval-v0.2a"]],
+    ["zh-cn/issues/1/index.html", ["表 1：tutor-eval-v0.2a 公开成绩"]],
   ] as const) {
     const wraps = [...(await page(file)).matchAll(/<div class="[^"]*\btbl-wrap\b[^"]*"[^>]*>/gu)].map((match) => match[0]);
     assert.equal(wraps.length, names.length, file);
@@ -1006,6 +1008,8 @@ test("the home page's tables can be scrolled from the keyboard and are named in 
       assert.ok(wrap.includes(`aria-label="${names[index]}"`), `${file}: ${wrap}`);
     });
   }
+  // the home page prints no table of its own now; one that comes back needs the same wrapper
+  for (const file of ["index.html", "zh-cn/index.html"]) assert.doesNotMatch(await page(file), /<table\b/u, file);
 });
 
 test("links inside the About letter are underlined, not told apart by colour alone", async () => {

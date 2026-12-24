@@ -3,7 +3,7 @@
    hint: three wedges of twelve; the answer: all of it), turning the glass by hand opens it as far as the hand
    has gone, and the scroll opens it hint by hint while an equation is worked beside it. The last wedge
    clears when the reader finds x. Nothing moves unless the reader does something. */
-/* global window, document, requestAnimationFrame, performance, Image */
+/* global window, document, requestAnimationFrame, Image */
 (function () {
   "use strict";
   var hero = document.querySelector("[data-k2]");
@@ -21,6 +21,7 @@
   function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
   function ease(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 
+  var most = small ? 1400 : 2400;         // the widest picture this machine turns smoothly (measured once, below)
   var scope = null, p = 0, D0 = 0, D = 0, X = 0, Y = 0, dpr = 1;
   var number = 1, hand = 0, turned = 0, held = null, mine = false, solved = false;
   var look = "hint";                      // hint | turn | own | answer: how the cover's glass stands open
@@ -40,7 +41,7 @@
     var c = D * 1.75; cast.style.transform = "translate(" + (X - c / 2).toFixed(1) + "px," + (Y - c / 2).toFixed(1) + "px) scale(" + (c / 100).toFixed(4) + ")";
   }
   // the picture is as fine as the screen; while it is being scaled it keeps its size, and is redrawn sharp once it rests
-  function pixels() { return Math.round(clamp(D * dpr, 200, small ? 1400 : 2400)); }
+  function pixels() { return Math.round(clamp(D * dpr, 200, most)); }
   function sharpen() { sharp = 0; var w = pixels(); if (Math.abs(canvas.width - w) > 1) { canvas.width = w; canvas.height = w; } paint(); }
   var cctx = cast.getContext("2d");
   function paint() {
@@ -73,8 +74,9 @@
     if (busy || held) raf = requestAnimationFrame(frame); else last = 0;
     if (Math.abs(canvas.width - pixels()) > 1) { window.clearTimeout(sharp); sharp = window.setTimeout(sharpen, 160); }
   }
-  function kick() { if (!raf && scope) raf = requestAnimationFrame(frame); }
-  function rest() { now.fan = target(); place(); sharpen(); }     // without motion: straight to where it ends
+  function kick() { if (!scope) stand(); else if (!raf) raf = requestAnimationFrame(frame); }     // a still picture moves with the page too
+  function stand() { place(); hero.toggleAttribute("data-whole", solved || (p < .1 && (look === "answer" || look === "own"))); }
+  function rest() { if (!scope) { stand(); return; } now.fan = target(); place(); sharpen(); }     // without motion: straight to where it ends
 
   // ---------------------------------------------------------------- the scroll
   function onScroll() {
@@ -120,7 +122,7 @@
   all("[data-pick]").forEach(function (b) { b.addEventListener("click", function () { intro = 0; turned = 0; mine = false; setLook(b.getAttribute("data-pick")); if (!reduced()) vel += look === "answer" ? .5 : -.35; go(); }); });
   function label() { all("[data-number]").forEach(function (b) { b.textContent = ("00000" + number).slice(-6); }); }
   q("[data-again]").addEventListener("click", function () {
-    if (!scope) return; number = scope.best(5); label(); hand = 0; vel = reduced() ? 0 : 1.1; turned = 0; mine = false; if (look !== "answer") setLook("hint"); canvas.animate && !reduced() && canvas.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 700, easing: "ease-out" }); go();
+    if (!scope) return; number = scope.best(5); label(); hand = 0; vel = reduced() ? 0 : 1.1; turned = 0; mine = false; if (look !== "answer") setLook("hint"); if (!reduced() && canvas.animate) canvas.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 700, easing: "ease-out" }); go();
   });
   // the reader's own cover, to keep: the pattern as it stands, with the nameplate over it
   q("[data-keep]").addEventListener("click", function () {
@@ -150,11 +152,20 @@
   function resize() { dpr = Math.min(window.devicePixelRatio || 1, 2); D0 = 0; place(); if (scope) { sharpen(); onScroll(); } }
   window.addEventListener("resize", resize); window.addEventListener("scroll", onScroll, { passive: true });
   place(); onScroll();
+  // the glass cannot turn here: two pictures of one pattern, three pieces of it clear and all of it clear
+  function flat() {
+    var i = q("[data-mist]"), whole = new Image(); i.src = base + "assets/scope/still.webp"; whole.alt = ""; whole.className = "k2-whole"; whole.src = base + "assets/scope/whole.webp"; i.after(whole); hero.setAttribute("data-flat", ""); go();
+  }
   window.kaleidoscope(canvas, {
     dir: base + (small ? "assets/scope-m/" : "assets/scope/"), again: function () { paint(); },
-    failed: function () { var i = q("[data-mist]"); i.src = base + "assets/scope/still.webp"; hero.setAttribute("data-flat", ""); },
+    failed: flat,
     ready: function (s) {
-      scope = s; var m = /[?&]k=(\d{1,6})\b/.exec(window.location.search); number = m ? Math.max(1, +m[1]) : s.best(7); label();
+      var m = /[?&]k=(\d{1,6})\b/.exec(window.location.search);
+      if (!m) {                           // no graphics card: the picture stands still. A slow one: a smaller picture, turned smoothly
+        if (canvas.width = canvas.height = 300, s.cost(300) > 12) { flat(); return; }
+        var w = pixels(); canvas.width = canvas.height = w; var ms = s.cost(w); if (ms > 14) most = Math.max(700, Math.round(w * Math.sqrt(12 / ms)));
+      }
+      scope = s; number = m ? Math.max(1, +m[1]) : s.best(7); label();
       resize(); now.fan = reduced() ? target() : FULL; if (!reduced() && p < .02) intro = 2.6; paint(); hero.setAttribute("data-on", ""); go();
     }
   });

@@ -5,7 +5,7 @@
    of 30°, light is bent through the cut pieces the way it was in the render, and the colours multiply.
    So the pattern is never a film: nearly every turn, and every reader's, is one nobody has seen.
    The glass can be clear in a fan that opens from twelve o'clock; the rest is breathed on. */
-/* global window, document, Image */
+/* global window, performance, Image */
 (function () {
   "use strict";
   var VS = "#version 300 es\nin vec2 a;out vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}";
@@ -73,7 +73,7 @@ void main() {
   // opts: dir (where the pictures are), ready(scope), failed()
   window.kaleidoscope = function (canvas, opts) {
     var gl = null;
-    try { gl = canvas.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" }); } catch (e) { /* no WebGL here */ }
+    try { gl = canvas.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" }); } catch { /* no WebGL here */ }
     if (!gl) { opts.failed(); return; }
     var prog, U, size = 1024, textures = [], images = [];
     function shader(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
@@ -119,13 +119,19 @@ void main() {
       }
       return pick;
     }
+    // how long one frame of this width takes, in milliseconds: reading a pixel back waits until it is drawn
+    function cost(w) {
+      var one = new Uint8Array(4), at = 0, i;
+      for (i = 0; i < 3; i++) { if (i === 1) at = performance.now(); draw({ n: 7 + i, turn: i, fan: 7, light: [-.5, .8] }, w); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); }
+      return (performance.now() - at) / 2;
+    }
     var left = FILES.length, broken = false;
     FILES.forEach(function (f, i) {
       var im = new Image(); im.decoding = "async";
       im.src = opts.dir + f[1] + ".webp";
       im.decode().then(function () {        // decoded off the page's own thread, then handed to the graphics card
         images[i] = im; upload(im, i); if (i === 0) size = im.naturalWidth;
-        if (!--left && !broken) opts.ready({ draw: draw, best: best });
+        if (!--left && !broken) opts.ready({ draw: draw, best: best, cost: cost });
       }).catch(function () { if (!broken) { broken = true; opts.failed(); } });
     });
     canvas.addEventListener("webglcontextlost", function (e) { e.preventDefault(); });
