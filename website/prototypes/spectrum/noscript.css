@@ -46,3 +46,5 @@
 .arch-w { margin-top: 4px; }
 .who-col li a { color: var(--ink-2); } .who-col[data-col], .who-col[data-col] h3 { display: grid; } .who-col h3 { display: block !important; }
 @media (max-width: 760px) { .who-col[data-col] { display: block; margin-top: 28px; } }
+/* the Observatory: its line drawings, where no script draws the flowers */
+.ob .line { visibility: visible; }

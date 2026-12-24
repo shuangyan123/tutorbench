@@ -37,8 +37,9 @@ const W = globalThis.ObservatoryWorkbench;
 
 const ENV_ALLOW = ["PATH", "Path", "PATHEXT", "SystemRoot", "SYSTEMROOT", "windir", "WINDIR", "ComSpec", "COMSPEC", "HOME", "USERPROFILE",
   "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL", "TZ"];
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2" };
+const BINARY = new Set([".webp", ".woff2"]);
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const MAX_BODY = 1024 * 1024, MAX_CHUNK = 2 * 1024 * 1024, MAX_OUTPUT = 256 * 1024, PLAN_TIMEOUT_MS = 120000;
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "coverage", ".venv", "__pycache__"]);
 
@@ -425,6 +426,7 @@ export function createWorkbench({ root, port = 0, log = () => {}, versionFetch }
     const file = resolve(here, rel), fromHere = relative(here, file);
     // A Windows drive or share in the address resolves to an absolute path; relative() then returns it absolute.
     if (!type || rel.includes("\0") || isAbsolute(rel) || /^[a-zA-Z]:/u.test(rel) || fromHere.startsWith("..") || isAbsolute(fromHere) || !existsSync(file) || !statSync(file).isFile() || /\.(test|server)\b/u.test(rel)) return send(res, 404, "Not found", "text/plain; charset=utf-8");
+    if (BINARY.has(extname(rel).toLowerCase())) return send(res, 200, readFileSync(file), type);
     let text = readFileSync(file, "utf8");
     if (rel === "index.html") text = text.replace("<head>", '<head>\n<meta name="observatory-workbench" content="' + token + '">');
     return send(res, 200, text, type);

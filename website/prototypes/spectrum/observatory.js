@@ -1,4 +1,4 @@
-/* global document, matchMedia */
+/* global document, window, matchMedia, getComputedStyle, GLASS, Path2D, ResizeObserver, requestAnimationFrame, cancelAnimationFrame */
 /* Teachometry · Observatory: the plants of Plate I answer to a pointer, a finger and the arrow keys, the key's
    four words light their part of the drawing, and each view's name shows its sheet. */
 (function () {
@@ -10,15 +10,62 @@
   var data = JSON.parse(plate.querySelector("[data-plate-data]").textContent), one = plate.querySelector("[data-one]"), home = one.parentNode, after = one.nextSibling;
   var plants = all("[data-run]", plate), on = null, narrow = matchMedia("(max-width: 760px)");
 
+  /* The plants are drawn by the tool's own script (observatory/try/look/glass.js) from the tool's own flowers; the line
+     drawings in the page stand in for them where that cannot be loaded. */
+  var ob = document.querySelector(".ob"), glass = typeof GLASS === "undefined" ? null : GLASS, calm = matchMedia("(prefers-reduced-motion: reduce)"), sheet = document.createElement("canvas");
+  function plant(d) { return { n: d.n, kind: d.k, levels: d.h, leaks: new Set(d.x), left: !!d.left, seed: d.s }; }
+  /* one plant on one canvas of w by h: its foot at x, y; k is the size of its parts, step the length of one turn */
+  function paint(canvas, d, o) {
+    var size = Math.min(3, window.devicePixelRatio || 1) * (o.sharp || 1), W = Math.round(o.w * size), H = Math.round(o.h * size), out = canvas.getContext("2d"), g = sheet.getContext("2d");
+    canvas.width = sheet.width = W; canvas.height = sheet.height = H; canvas.style.width = o.w + "px"; canvas.style.height = o.h + "px";
+    g.setTransform(size, 0, 0, size, 0, 0); g.imageSmoothingQuality = "high";
+    var at = glass.draw(g, d, { x: o.x, y: o.y, step: o.step, k: o.k, dpr: size, seed: d.seed, grow: o.grow, alpha: d.kind === "needs_review" ? .8 : 1 });
+    out.setTransform(size, 0, 0, size, 0, 0);
+    if (o.over) o.over(out, at);
+    else { glass.shade(out, sheet, o.w, o.h, o.k * .42, o.k * .16, .3); out.drawImage(sheet, 0, 0, o.w, o.h); }
+  }
+  function canvasOf(box) { var c = box.querySelector("canvas"); if (!c) { c = document.createElement("canvas"); c.setAttribute("aria-hidden", "true"); box.appendChild(c); } return c; }
+  /* a small plant stands on the foot of its box and leans out of it on both sides */
+  function stand(box) {
+    var k = parseFloat(getComputedStyle(box).fontSize), w = box.offsetWidth + k * 3, h = box.offsetHeight + k;
+    if (!box.offsetWidth) return;
+    paint(canvasOf(box), plant(data.runs[+box.getAttribute("data-run")]), { w: w, h: h, x: w / 2, y: h - k * .5, step: k * .5, k: k, sharp: box.tagName === "BUTTON" ? 1.4 : 1 });
+  }
+  /* the large one beside the title fills its place, whatever its height, and grows up into it */
+  var growing = 0;
+  function standLarge(box, grow) {
+    var d = plant(data.runs[+box.parentNode.getAttribute("data-run")]), w = box.offsetWidth, h = box.offsetHeight, from = 0;
+    if (!w || !h) return;
+    var k = Math.min(w * .3, (h - 28) / (d.n * .5 + 1.6)), step = Math.min(k * 1.15, (h - 28 - k * 1.6) / d.n), c = canvasOf(box);
+    cancelAnimationFrame(growing);
+    (function frame(now) {
+      from = from || now || 0;
+      var u = grow && !calm.matches ? Math.min(1, ((now || from) - from) / 760) : 1;
+      paint(c, d, { w: w, h: h, x: w * .46, y: h - 14, step: step, k: k, grow: u === 1 ? 1 : 1 - Math.pow(1 - u, 2) });
+      if (u < 1) growing = requestAnimationFrame(frame);
+    })(grow ? window.performance.now() : 0);
+  }
+  function plantAll() {
+    if (!glass || !glass.isReady()) return;
+    ob.setAttribute("data-flowers", "yes");
+    all(".ob-field button, .ob-wait span").forEach(stand);
+    all(".ob-stand", one).forEach(function (b) { standLarge(b); });
+    keyPlant();
+    all("canvas[data-head]").forEach(function (c) {
+      var kind = c.getAttribute("data-head"), bud = kind === "needs_review";
+      paint(c, { n: 0, levels: [], leaks: new Set(), left: false, kind: kind, seed: .5 }, { w: 56, h: 52, x: kind === "fail" ? 18 : 24, y: kind === "fail" ? 28 : kind === "flawed" ? 34 : 38, step: 1, k: bud ? 27 : kind === "good" ? 18.5 : 20 });
+    });
+  }
+
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
   function show(button, by) {
     if (button === on && by !== "language") return;
     if (on) { on.removeAttribute("aria-pressed"); on.tabIndex = -1; }
     on = button; on.setAttribute("aria-pressed", "true"); on.tabIndex = 0;
     var d = data.runs[+button.getAttribute("data-run")], say = zh() ? 1 : 0, card = el("div", "ob-big"), side = el("div"), who = el("p", "ob-who"), list = el("ol");
-    card.setAttribute("data-k", d.k);
-    // large, a plant fills its place whatever its height: the box is cut to it
-    var drawing = button.querySelector("svg").cloneNode(true), top = 60 - d.n * 46 / 15 - 12.6; drawing.setAttribute("viewBox", "0 " + top + " 20 " + (60 - top));
+    card.setAttribute("data-k", d.k); card.setAttribute("data-run", button.getAttribute("data-run"));
+    // large, a plant fills its place whatever its height: the box of the line drawing is cut to it
+    var drawing = el("div", "ob-stand"), line = button.querySelector("svg").cloneNode(true), top = 60 - d.n * 46 / 15 - 12.6; line.setAttribute("viewBox", "0 " + top + " 20 " + (60 - top)); drawing.appendChild(line);
     who.appendChild(el("b", "", data.kind[d.k][say])); who.appendChild(document.createTextNode((say ? "\u2002" : " ") + data.card[d.c][say] + " · " + d.w.replace(" (synthetic)", "")));
     list.lang = d.l === "zh" ? "zh-CN" : "en";
     // a long conversation is told by its first two turns and its last one
@@ -32,6 +79,7 @@
     if (by) card.className += by === "language" ? "" : " grow";
     one.textContent = ""; one.appendChild(card);
     if (narrow.matches && by === "touch") button.closest("li").after(one);
+    if (glass && glass.isReady()) standLarge(drawing, by && by !== "language" && by !== "first");
   }
   function start() { return plants.filter(function (b) { var d = data.runs[+b.getAttribute("data-run")]; return d.l === (zh() ? "zh" : "en") && d.c === "loops" && d.x.length && d.n === 2; })[0]; }
   plate.addEventListener("pointerover", function (e) { var b = e.pointerType === "mouse" && e.target.closest("[data-run]"); if (b) show(b, "mouse"); });
@@ -52,10 +100,51 @@
   show(start(), "first");
 
   // the key: a word lights its part, and the part its word
-  var key = document.querySelector("[data-key]");
-  function light(e) { var at = e.target.closest("[data-for], [data-part]"); if (at) key.setAttribute("data-lit", at.getAttribute("data-for") || at.getAttribute("data-part")); else key.removeAttribute("data-lit"); }
-  key.addEventListener("pointerover", light); key.addEventListener("click", light);
-  key.addEventListener("pointerleave", function () { key.removeAttribute("data-lit"); });
+  var key = document.querySelector("[data-key]"), keyBox = key.querySelector("[data-key-plant]"), keyAt = null, lit = null, litFrom = 0, litting = 0;
+  function keyPlant() {
+    if (!glass || !glass.isReady() || !keyBox.parentNode.offsetWidth) return;
+    var raw = JSON.parse(keyBox.getAttribute("data-key-plant")), d = plant(raw), w = keyBox.parentNode.offsetWidth, h = parseFloat(getComputedStyle(keyBox.parentNode).height);
+    var k = Math.min(w * .26, (h - 40) / (d.n * .5 + 1.5)), step = Math.min(k * .8, (h - 40 - k * 1.4) / d.n), u = calm.matches || !lit ? 1 : Math.min(1, (window.performance.now() - litFrom) / 240);
+    paint(keyBox, d, { w: w, h: h, x: w * .44, y: h - 26, step: step, k: k, over: function (out, at) {
+      keyAt = { at: at, k: k, d: d };
+      out.globalAlpha = lit ? 1 - .8 * u : 1;
+      glass.shade(out, sheet, w, h, k * .42, k * .16, lit ? .3 * (1 - u) : .3); out.globalAlpha = lit ? 1 - .8 * u : 1; out.drawImage(sheet, 0, 0, w, h);
+      if (lit) { out.globalAlpha = 1; out.save(); out.clip(partOf(lit)); out.drawImage(sheet, 0, 0, w, h); out.restore(); }
+    } });
+    if (u < 1) { cancelAnimationFrame(litting); litting = requestAnimationFrame(keyPlant); }
+  }
+  // where a part of the key stands: the flower, the stem, the leaves, or the red one
+  function leafAt(i) { var a = keyAt.at[i - 1], b = keyAt.at[i], t = glass.tip(Math.max(0, keyAt.d.levels[i - 1]), i % 2 ? "r" : "l", b); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, dx: t.x * keyAt.k, dy: t.y * keyAt.k }; }
+  function partOf(name) {
+    var path = new Path2D(), at = keyAt.at, k = keyAt.k, top = at[at.length - 1];
+    if (name === "head") path.ellipse(top.x + k * .34, top.y - k * .36, k * .95, k * .98, 0, 0, Math.PI * 2);
+    else if (name === "stem") { at.forEach(function (p, i) { path[i ? "lineTo" : "moveTo"](p.x - k * .085, p.y); }); path.lineTo(top.x, top.y - k * .1); at.slice().reverse().forEach(function (p) { path.lineTo(p.x + k * .085, p.y); }); path.closePath(); }
+    else at.forEach(function (p, i) {
+      if (!i || keyAt.d.leaks.has(i) !== (name === "red")) return;
+      var l = leafAt(i), long = Math.hypot(l.dx, l.dy), leaf = new Path2D(); leaf.ellipse(l.x + l.dx * .54, l.y + l.dy * .54, long * .62, Math.max(k * .17, long * .3), Math.atan2(l.dy, l.dx), 0, Math.PI * 2); path.addPath(leaf);
+    });
+    return path;
+  }
+  function light(name) {
+    if (name === lit) return;
+    lit = name; litFrom = window.performance.now();
+    if (name) key.setAttribute("data-lit", name); else key.removeAttribute("data-lit");
+    keyPlant();
+  }
+  function lightWord(e) { var at = e.target.closest("[data-for], [data-part]"); if (at || e.target !== keyBox) light(at ? at.getAttribute("data-for") || at.getAttribute("data-part") : null); }
+  key.addEventListener("pointerover", lightWord); key.addEventListener("click", lightWord);
+  key.addEventListener("pointerleave", function () { light(null); });
+  keyBox.addEventListener("pointermove", function (e) {
+    if (!keyAt) return;
+    var box = keyBox.getBoundingClientRect(), g = keyBox.getContext("2d"), size = keyBox.width / box.width, x = (e.clientX - box.left) * size, y = (e.clientY - box.top) * size;
+    light(["red", "head", "leaf", "stem"].filter(function (name) { return g.isPointInPath(partOf(name), x, y); })[0] || null);
+  });
+
+  // the flowers, as soon as they are there, and again when the page changes its width
+  if (glass) { glass.whenReady(plantAll); window.setTimeout(function () { if (!glass.isReady()) ob.setAttribute("data-flowers", "no"); }, 6000); }
+  else ob.setAttribute("data-flowers", "no");
+  var width = 0, again = 0;
+  new ResizeObserver(function () { if (Math.abs(ob.offsetWidth - width) < 1) return; width = ob.offsetWidth; window.clearTimeout(again); again = window.setTimeout(plantAll, 120); }).observe(ob);
 
   // the views: one name at a time carries its line and its sheet
   var views = document.querySelector("[data-views]"), items = all("li", views);

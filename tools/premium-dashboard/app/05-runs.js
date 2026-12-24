@@ -2,8 +2,9 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, clear, code, colon, el, fmtInt, isPicked, isSpot, kindOf, langShort, mark, openRun, openRunId, renderRail,
-  saveFile, secs, spotText, st, syncHash, t, tOr, usd, views, whenShort, whoOf, whyText */
+/* global $, GLASS, M, clear, code, colon, el, fmtInt, hint, innerWidth, isPicked, isSpot, kindOf, langShort, leadTitle,
+  mark, openRun, openRunId, renderRail, saveFile, secs, specimenData, spotText, st, studentData, syncHash, t, tOr, usd,
+  views, whenShort, whoOf, whyText */
 /* exported noteUi, textBox, timelineSection */
 
 // ---------- notes ----------
@@ -197,6 +198,17 @@ function marked(text, query) {
 // The words of the list's search, marked in the drawer's transcript while the list is on screen.
 const drawerQuery = () => ((st.view === "runs" || (st.view === "dossier" && st.dossier && st.dossier.ch === "evidence")) && st.runFilter.q ? M.parseQuery(st.runFilter.q) : null);
 const textBox = text => el("div", { class: "text" }, marked(text, drawerQuery()));
+// The conversation as its plant, laid along the line: how many turns it took, how much help each gave, and how it ended.
+// On a narrower sheet the plants come smaller, so the columns after them stay in sight.
+const bedSize = () => { const s = innerWidth > 1700 ? 1 : innerWidth > 1400 || innerWidth <= 860 ? .74 : .56; return { w: 372 * s, h: Math.round(58 * s), k: 21 * s, step: 20 * s }; };
+function layPlant(v, beds) {
+  const r = v.record, rr = M.isCalibrationKind(r.batchKind) ? M.reportRun(st.dataset, r.runId) : null;
+  const d = M.isCalibrationKind(r.batchKind) ? studentData(r, rr ? rr.run : null) : specimenData(v);
+  if (!d.n) return el("span", { class: "faint", text: "—" });
+  const c = el("canvas", { class: "bed", "aria-hidden": "true" }), size = bedSize(), step = Math.min(size.step, (size.w - size.k * 2.3) / d.n);
+  beds.push(() => GLASS.lay(c, d, { ...size, step, seed: GLASS.seedOf(r.runId) }));
+  return c;
+}
 function renderRunsOnly() { clear($("runs")); renderRuns(views()); }
 function renderRuns(vs) {
   const box = $("runs"), rf = st.runFilter;
@@ -215,10 +227,8 @@ function renderRuns(vs) {
   const states = [["all", t("all")], ["scored", t("scored_state")], ["needs_review", t("needs_review")], ["unscorable", t("unscorable")], ["other_version", t("other_version")],
     ["superseded", t("superseded")], ["calibration", t("calibration")]].filter(([k]) => !M.NOT_EVALUATION.includes(k) || rf.state === k || scoped.some(v => v.state === k));
   let list = scoped.filter(v => inState(v, rf.state)).filter(v => !rf.disagree || v.disagreements.length).filter(v => !rf.spot || isSpot(v)).filter(v => !rf.transport || hasTransport(v));
-  // The view's name is in the rail and the page bar, and the count on the first tab: the plate's heading stays for screen
-  // readers and the outline only (OBS-002 B-1R).
-  box.append(el("header", { class: "sec-head sr-only" }, el("h2", { id: "runs-title" }, t("runsTitle"), el("span", { class: "count", text: " " + String(list.length) }))));
-  box.append(searchBar(rf), notesBar());
+  box.append(el("header", { class: "mast" }, leadTitle("runs-title", list.length === 1 ? "runsLeadOne" : "runsLead", list.length), notesBar()));
+  box.append(searchBar(rf));
   box.append(el("div", { class: "tabs", role: "group", "aria-label": t("colState") }, states.map(([k, label]) => el("button", { type: "button", class: "tab", "aria-pressed": rf.state === k ? "true" : "false",
     onclick: () => { rf.state = k; st.limit = 100; renderRunsOnly(); } }, label + " " + scoped.filter(v => inState(v, k)).length))));
   box.append(el("div", { class: "toggles" },
@@ -228,7 +238,7 @@ function renderRuns(vs) {
     rf.transport || scoped.some(hasTransport) ? el("label", null, el("input", { type: "checkbox", id: "only-transport", checked: rf.transport, onchange: e => { rf.transport = e.target.checked; renderRunsOnly(); } }), t("onlyTransport")) : null));
   list = list.slice().sort((a, b) => String(b.record.createdAt).localeCompare(String(a.record.createdAt)));
   if (!list.length) { box.append(el("p", { class: "empty-note", text: query.empty ? t("noData") : t("searchNone") })); return; }
-  const head = [t("ruleVerdict"), t("colTutor"), t("colCard"), t("colLang"), t("colEnd"), t("colTime")];
+  const head = [t("ruleVerdict"), t("colCourse"), t("colTutor"), t("colCard"), t("colLang"), t("colEnd"), t("colTime")], beds = [];
   const body = el("tbody");
   for (const v of list.slice(0, st.limit)) {
     const r = v.record;
@@ -237,19 +247,21 @@ function renderRuns(vs) {
     const open = () => openRun(r.runId, false, hit ? { attempt: hit.attempt, n: hit.role === "student" ? hit.n : null, turn: hit.role === "tutor" ? hit.turn : null } : null);
     const why = rf.spot && isSpot(v) ? spotText(v) : whyText(v);
     const noteN = notesOf(r.runId).length;
-    body.append(el("tr", { tabindex: "0", class: hit ? "has-hit" : null, onclick: open, onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } },
+    body.append(el("tr", { tabindex: "0", class: hit ? "has-hit" : null, "data-run": r.runId, onclick: open, onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } },
       el("td", { class: "verdict" }, mark(v), why ? el("div", { class: "why", text: why }) : null,
         noteN ? el("div", { class: "note-count", text: "✎ " + t("notesN", { n: noteN }) }) : null,
         isPicked(r.batchId, r.runId) ? el("div", { class: "note-count case-mark", text: "✓ " + t("caseMark") }) : null),
+      el("td", { class: "course" }, layPlant(v, beds)),
       el("td", { class: "who", text: whoOf(r) }),
-      el("td", null, el("span", { text: r.card.id }), v.olderCard ? el("span", { class: "older", text: "v" + r.card.version + " · " + t("olderCard") }) : null),
-      el("td", { text: langShort(r.card.lang) + " #" + r.repeat.index }),
-      el("td", { class: "muted", text: code(r.end.reason) }),
-      el("td", { class: "muted", "data-tip": r.createdAt || null, text: whenShort(r.createdAt) })));
+      el("td", { class: "card" }, el("span", { text: r.card.id }), v.olderCard ? el("span", { class: "older", text: "v" + r.card.version + " · " + t("olderCard") }) : null),
+      el("td", { class: "lang", text: langShort(r.card.lang) + " #" + r.repeat.index }),
+      el("td", { class: "muted end", text: code(r.end.reason) }),
+      el("td", { class: "muted when", "data-tip": r.createdAt || null, text: whenShort(r.createdAt) })));
     // Where the words were found, across the whole row; clicking it opens the conversation there too.
     if (hit) body.append(el("tr", { class: "hit-row", onclick: open, "aria-hidden": "true" }, el("td", { colspan: String(head.length) },
       el("div", { class: "hit" }, el("span", { class: "hit-where", text: hitWhere(hit, (hits.get(r.runId) || []).length) }), el("span", { class: "hit-text" }, marked(snippet(hit.text, query), query))))));
   }
-  box.append(el("div", { class: "scroll-x" }, el("table", { class: "runs" }, el("thead", null, el("tr", null, head.map(h => el("th", { text: h })))), body)));
+  box.append(el("div", { class: "scroll-x" }, el("table", { class: "runs" }, el("thead", null, el("tr", null, head.map((h, i) => (i === 1 ? hint(el("th", { class: "course", text: h }), t("colCourseTip")) : el("th", { text: h }))))), body)));
+  GLASS.whenReady(() => beds.forEach(b => b()));
   if (list.length > st.limit) box.append(el("button", { type: "button", class: "more", onclick: () => { st.limit += 100; renderRunsOnly(); } }, t("showMore", { n: Math.min(100, list.length - st.limit) })));
 }

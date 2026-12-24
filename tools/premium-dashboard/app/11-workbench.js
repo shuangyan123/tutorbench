@@ -3,8 +3,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, catEntry, teActive, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort, mark, neRefresh, openDossier, openRun, openSettings, pip, preOfAnswer, rcRevoke, render, renderNewLive, renderRailFoot, renderStatus, roman, rrRevoke, rrWatch, spGate, st, t, techDetails,
-  verAfterHello, verSync, whenShort */
+/* global $, M, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort,
+  leadTitle, mark, neRefresh, openDossier, openRun, openSettings, pip, preOfAnswer, rcRevoke, render, renderNewLive,
+  renderRailFoot, renderStatus, roman, rrRevoke, rrWatch, spGate, st, t, teActive, techDetails, verAfterHello, verSync,
+  whenShort */
 /* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
@@ -340,7 +342,7 @@ function renderWorkbench() {
   wbHoldRedraws(box);
   // The view's name is in the rail and the page bar, and the environment in Settings: the plates start at once, after
   // a line that appears only when something stops work (OBS-002 B-1R).
-  box.append(el("div", { id: "wb-alert", class: "wb-alert-box" }), wbSetup(), el("div", { id: "wb-live", class: "wb-live" }));
+  box.append(el("div", { id: "wb-alert", class: "wb-alert-box" }), el("div", { class: "wb-mast" }, leadTitle("wb-lead", "wbLead")), wbSetup(), el("div", { id: "wb-live", class: "wb-live" }));
   renderWorkbenchLive();
 }
 function renderWorkbenchLive() {

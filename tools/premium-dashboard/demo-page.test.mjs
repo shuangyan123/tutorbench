@@ -24,6 +24,7 @@ test("the demo page: demo mode, noindex, no connections at all, no sample loaded
   const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/u.exec(html)[1];
   assert.equal(csp, DEMO_CSP);
   assert.match(csp, /connect-src 'none'/u);
+  assert.match(csp, /img-src 'self' data:; font-src 'self'/u, "its pictures and its type come from beside the page");
   assert.doesNotMatch(csp, /file:|https?:|\*/u, "nothing beyond the page's own site");
   assert.doesNotMatch(html, /src="sample\//u);
   assert.doesNotMatch(html, /observatory-workbench/u, "no helper token");
@@ -33,7 +34,7 @@ test("the demo page: demo mode, noindex, no connections at all, no sample loaded
   assert.throws(() => demoHtml("<html><head></head></html>"), /Content-Security-Policy/u);
 });
 
-test("writeDemo copies the page's scripts and the synthetic samples, unchanged, and nothing else", t => {
+test("writeDemo copies the page's scripts, its look and the synthetic samples, unchanged, and nothing else", t => {
   const out = mkdtempSync(join(tmpdir(), "observatory-demo-"));
   t.after(() => rmSync(out, { recursive: true, force: true }));
   const r = writeDemo(out);
@@ -50,7 +51,12 @@ test("writeDemo copies the page's scripts and the synthetic samples, unchanged, 
   assert.deepEqual([JSON.parse(/const CMP_DEMO_FILE = ("[^"]+");/u.exec(compare)[1])], DEMO_ON_REQUEST);
   for (const f of DEMO_ON_REQUEST) assert.ok(written.includes(f), f);
   // Byte for byte the files here.
-  for (const f of written.filter(f => f !== "index.html")) assert.equal(readFileSync(join(out, f), "utf8"), readFileSync(join(here, f), "utf8"), f);
+  for (const f of written.filter(f => f !== "index.html")) assert.ok(readFileSync(join(out, f)).equals(readFileSync(join(here, f))), f);
+  // The look: every picture and typeface the stylesheet names, but not the scripts that render them.
+  const css = readFileSync(join(here, "look/look.css"), "utf8");
+  for (const [, url] of css.matchAll(/url\("?([^")]+)"?\)/gu)) if (!url.startsWith("data:")) assert.ok(written.includes("look/" + url), url);
+  for (const hour of ["morning", "day", "evening", "night"]) for (const pile of [0, 1, 11]) assert.ok(written.includes(`look/desk-${hour}-${pile}.webp`), `${hour} ${pile}`);
+  assert.ok(!written.some(f => f.startsWith("look/render/")), "the render scripts stay in the repository");
   // The website build copies the same files without the page (it makes its own).
   const site = mkdtempSync(join(tmpdir(), "observatory-site-"));
   t.after(() => rmSync(site, { recursive: true, force: true }));

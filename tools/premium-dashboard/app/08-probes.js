@@ -3,7 +3,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, M, afterReview, batchOption, calibLayers, ckLine, classStrip, clear, code, el, langName, openRun, pip,
-  plateHead, render, select, shortHash, st, studentSpecimen, t, tOr */
+  plateHead, render, select, shortHash, st, studentField, t, tOr */
 /* exported renderProbes */
 
 // ---------- Probes ----------
@@ -51,15 +51,14 @@ function renderProbeMatrix(box, pv) {
             g ? [el("span", { class: "n", text: String(g.passing) }), el("span", { class: "of", text: t("groupOf", { n: g.runs }) })] : el("span", { class: "of", text: t("groupNoReport", { n: x.runs.length }) }),
             g && !g.optional ? el("span", { class: "gmark" }, pip(g.pass ? "good" : "fail"), t(g.pass ? "groupPass" : "groupFail")) : null,
             after ? el("span", { class: "gmark after" + (after.pass ? "" : " fail"), "data-tip": t("afterReviewTip") }, t("afterReview", { p: after.passing, n: after.runs })) : null),
-          el("div", { class: "pfield" }, x.runs.map(r => studentSpecimen(r.record, r.check, Math.max(4, p.target || 4)))),
+          studentField(x.runs, "pfield", p.probeId + " · " + langName(l)),
           prefixChecks(x));
       }));
   });
   const others = pv.others.map(p => el("tr", { class: "prow off" }, el("th", { scope: "row" }, el("div", { class: "pwho" }, el("span", { class: "pname off" }, el("strong", { class: "mono", text: p.probeId }),
     p.gate ? el("span", { class: "tag", text: tOr("gate_" + p.gate, p.gate) }) : null), p.purpose ? el("span", { class: "small faint ppurpose", text: p.purpose }) : null)),
   el("td", { class: "small faint", colspan: String(pv.langs.length), text: t("notInBatch") })));
-  const table = el("table", { class: "ptable", "aria-labelledby": "probe-matrix-title" }, el("thead", null, head), el("tbody", null, rows, others));
-  table.addEventListener("click", e => { const n = e.target.closest("[data-run]"); if (n) openRun(n.getAttribute("data-run")); });
+  const table = el("table", { class: "ptable glass", "data-plot": "probes", "data-widest": "58", "aria-labelledby": "probe-matrix-title" }, el("thead", null, head), el("tbody", null, rows, others));
   box.append(el("div", { class: "scroll-x" }, table));
   function markSel() { table.querySelectorAll(".prow").forEach((tr, i) => { const p = pv.probes[i], on = !!p && p.probeId === st.probeSel; tr.classList.toggle("on", on); const b = tr.querySelector(".pname"); if (b && p) b.setAttribute("aria-pressed", on ? "true" : "false"); }); }
 }

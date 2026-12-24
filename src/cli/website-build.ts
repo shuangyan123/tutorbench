@@ -284,14 +284,14 @@ async function copySpectrumPreview(outputDirectory: string): Promise<void> {
 }
 
 // The Observatory's page on the site (/observatory/try/, made by tools/build-observatory.mjs from the tool's own
-// index.html) loads the tool's scripts and its synthetic samples. They are copied from tools/premium-dashboard at
+// index.html) loads the tool's scripts, its look and its synthetic samples. They are copied from tools/premium-dashboard at
 // build time, unchanged, so the site always serves the tool as it is in the repository; the Chinese page loads the
 // same files from this folder.
 async function installObservatoryFiles(directory: string): Promise<void> {
   const page = resolve(process.cwd(), "tools", "premium-dashboard", "demo-page.mjs");
   const tool = (await import(pathToFileURL(page).href)) as { writeDemoFiles: (outDir: string) => readonly string[] };
   for (const file of tool.writeDemoFiles(directory)) {
-    if (!file.endsWith(".js")) throw new Error(`Observatory file ${file} is not a script.`);
+    if (!/^(?!\/)(?!.*\.\.).+\.(?:js|css|webp|woff2|txt)$/u.test(file)) throw new Error(`Observatory file ${file} is not a script or part of its look.`);
   }
 }
 

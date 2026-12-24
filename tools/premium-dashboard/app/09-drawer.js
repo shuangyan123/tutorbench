@@ -2,21 +2,183 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, HEAD, M, SPH, SPW, SP_ROOM, caseToggle, clear, clsOf, code, colon, copyLink, drawSpecimen, drawStudent, el, fmtInt,
-  fpText, inferenceText, kindOf, mark, maxTurnsOf, noteUi, partsView, pcheck, pip, promptName, secs, shaHex,
-  shortCommit, shortHash, smallTable, specimenData, specimenTip, st, studentData, studentTip, svg, t, tOr, textBox,
-  timelineSection, usd, verdictMark, when, whenShort, whoOf, closeNav */
+/* global $, GLASS, M, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
+  kindOf, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, secs, shaHex, shortCommit, shortHash, smallTable,
+  specimenData, specimenTip, st, studentData, studentLeaf, studentTip, svg, t, tOr, textBox, timelineSection, usd,
+  verdictMark, when, whenShort, whoOf */
 /* exported openRun */
 
-// ---------- drawer ----------
-// A dialog over the page: while it is open the page behind it is inert, so Tab and a screen reader stay inside it.
+// ---------- the reading room ----------
+// One conversation, opened over the paper (#drawer keeps its name): the rail stays in reach, the page behind it rests.
+// On the left the conversation's plant stands as tall as the window; beside it the words, set like a script, with what
+// the judges said in the margin of the turn they said it about; then an appendix. The plant and the script are one
+// thing: the turn being read is the leaf that stands out, with a line from one to the other, and a leaf leads to its turn.
 let lastFocus = null, drawerMsg = null;
-const BEHIND_DRAWER = ["app", "skip", "totop"];
-function closeDrawer() {
-  $("drawer").hidden = true; $("scrim").hidden = true; openRunId = null; drawerMsg = null;
-  for (const id of BEHIND_DRAWER) $(id).inert = false;
-  if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+const BEHIND_DRAWER = ["paper", "skip", "totop"];
+const ROOM = { seq: [], plant: null, turn: 0, hand: 0, line: null, frame: 0, flight: 0, tech: false };
+function closeDrawer(e) {
+  const box = $("drawer"), id = openRunId, was = !box.hidden, home = was && e !== "quiet" ? plateButton(id) : null, from = home ? roomRect() : null;
+  box.hidden = true; $("scrim").hidden = true; openRunId = null; drawerMsg = null; ROOM.plant = null;
+  document.documentElement.classList.remove("in-room");
+  for (const x of BEHIND_DRAWER) $(x).inert = false;
+  if (home) { home.focus({ preventScroll: true }); if (from) flyPlant(from.d, from, plantRect(home.closest(".field"), home), 420); }
+  else if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
 }
+// The conversation's own plant on the plate behind the room, when that plate is on screen.
+const plateButton = id => { const b = id && [...$("plates").querySelectorAll('.field .sp[data-run="' + window.CSS.escape(id) + '"]')].find(x => x.offsetParent); return b && b.plant && b.closest(".field").scale ? b : null; };
+// The conversations of the list the room was opened from, in that list's order: the arrows walk along them.
+function roomSeq(runId) {
+  const ids = [...new Set([...$("plates").querySelectorAll("[data-run]")].filter(n => n.offsetParent).map(n => n.getAttribute("data-run")))];
+  return ids.includes(runId) ? ids : [];
+}
+function roomGo(by) {
+  const i = ROOM.seq.indexOf(openRunId), to = i < 0 ? null : ROOM.seq[i + by];
+  if (!to) return;
+  $("drawer").scrollTop = 0;
+  openRun(to, true, null, "next");
+}
+const roomIcon = d => { const s = svg("svg", { class: "ico", viewBox: "0 0 20 20", "aria-hidden": "true" }); s.append(svg("path", { d })); return s; };
+function roomBar(r) {
+  const i = ROOM.seq.indexOf(r.runId), n = ROOM.seq.length;
+  const step = (by, key, d) => el("button", { type: "button", class: "btn-quiet room-step", disabled: !ROOM.seq[i + by], "aria-label": t(key), "data-tip": t(key) + (by < 0 ? "  ←" : "  →"), onclick: () => roomGo(by) },
+    roomIcon(d));
+  return el("header", { class: "drawer-head room-bar" },
+    el("button", { type: "button", id: "drawer-close", class: "btn-quiet room-back", onclick: closeDrawer }, el("span", { "aria-hidden": "true", text: "←" }), t("roomBack", { v: $("view-title").textContent })),
+    n > 1 && i >= 0 ? el("div", { class: "room-steps" }, step(-1, "roomPrev", "M12.5 4.5L7 10l5.5 5.5"), el("span", { class: "num", text: t("roomAt", { i: i + 1, n }) }), step(1, "roomNext", "M7.5 4.5L13 10l-5.5 5.5")) : el("span"),
+    el("div", { class: "drawer-actions" }, caseToggle(r), el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink"))));
+}
+// ---------- the plant beside the words ----------
+function roomPlace(d) {
+  const col = $("drawer").querySelector(".room-plant");
+  if (!col) return null;
+  const W = col.clientWidth, H = col.clientHeight, foot = 74, step = Math.max(12, Math.min(190, W * .36, (H - foot - 40) / (d.n + 1.7))), k = Math.min(step * .92, W * .29, 176);
+  return { W, H, x: W * .46, y: H - foot, step, k };
+}
+function paintPlant() {
+  const col = $("drawer").querySelector(".room-plant"), p = ROOM.plant;
+  if (!col || !p || $("drawer").hidden) return;
+  const c = col.querySelector("canvas"), at = roomPlace(p.d);
+  if (!c || !at.W || !at.H) return;
+  const layer = ROOM.layer || (ROOM.layer = document.createElement("canvas")), L = GLASS.fit(layer, at.W, at.H);
+  const js = GLASS.draw(L.g, p.d, { x: at.x, y: at.y, step: at.step, k: at.k, dpr: L.dpr, seed: p.seed, grow: p.grow, near: p.near });
+  const O = GLASS.fit(c, at.W, at.H);
+  O.g.save(); O.g.beginPath(); O.g.rect(0, 0, at.W, at.y); O.g.clip();     // the shadow stays on the wall behind it
+  GLASS.shade(O.g, layer, at.W, at.H, at.k * .52, at.k * .20, .38 * p.shade, 12);
+  O.g.restore();
+  O.g.drawImage(layer, 0, 0, at.W, at.H);
+  p.at = at; p.joints = js;
+  c.style.opacity = p.hidden ? "0" : "1";
+}
+// Where the plant stands on the screen: a flight ends and begins there.
+function roomRect() {
+  const p = ROOM.plant, c = $("drawer").querySelector(".room-plant canvas");
+  if (!p || !p.at || !c) return null;
+  const r = c.getBoundingClientRect();
+  return { d: p.d, x: r.left + p.at.x, y: r.top + p.at.y, k: p.at.k, step: p.at.step, seed: p.seed };
+}
+// One plant, carried across the window from one place and size to another.
+function flyPlant(d, from, to, ms, done) {
+  const old = document.querySelector("canvas.flight");
+  if (old) old.remove();
+  const run = ++ROOM.flight, end = () => { if (done) done(); };
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !GLASS.isReady()) { end(); return; }
+  const c = document.createElement("canvas"); c.className = "flight"; c.setAttribute("aria-hidden", "true"); document.body.append(c);
+  const t0 = window.performance.now(), W = window.innerWidth, H = window.innerHeight;
+  const tick = now => {
+    const u = Math.max(0, Math.min(1, (now - t0) / ms)), e = u < .5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2, mix = (a, b) => a + (b - a) * e;
+    const { g, dpr } = GLASS.fit(c, W, H);
+    GLASS.draw(g, d, { x: mix(from.x, to.x), y: mix(from.y, to.y), step: from.step * (to.step / from.step) ** e, k: from.k * (to.k / from.k) ** e, dpr, seed: from.seed, lean: Math.sin(u * Math.PI) * .10 * Math.sign(from.x - to.x || 1) });
+    if (u < 1 && run === ROOM.flight) { window.requestAnimationFrame(tick); return; }
+    if (run === ROOM.flight) end();
+    c.remove();
+  };
+  window.requestAnimationFrame(tick);
+}
+function growPlant(ms) {
+  const p = ROOM.plant, t0 = window.performance.now();
+  if (!p) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { p.grow = 1; paintPlant(); return; }
+  const tick = now => { if (ROOM.plant !== p) return; const u = Math.min(1, (now - t0) / ms); p.grow = 1 - (1 - u) ** 2; paintPlant(); drawLine(); if (u < 1) window.requestAnimationFrame(tick); };
+  p.grow = 0; window.requestAnimationFrame(tick);
+}
+// Landed: its shadow falls on the paper.
+function landPlant(p) {
+  const t0 = window.performance.now();
+  const tick = now => { if (ROOM.plant !== p) return; p.shade = Math.min(1, (now - t0) / 360); paintPlant(); if (p.shade < 1) window.requestAnimationFrame(tick); };
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { p.shade = 1; paintPlant(); } else window.requestAnimationFrame(tick);
+}
+// A joint of the plant is a tutor's turn or, in a calibration run, a student's message; both are ids of five letters and a number.
+const roomId = () => (ROOM.plant && ROOM.plant.d.student ? "smsg-" : "turn-");
+// The turn being read is the last one whose first line stands above the middle of the window.
+function readTurn() {
+  const box = $("drawer"), p = ROOM.plant;
+  if (box.hidden || !p) return;
+  const all = [...box.querySelectorAll(".room-script .msg[id^='" + roomId() + "']")], mid = window.innerHeight * .52;
+  let turn = 0;
+  for (const m of all) if (m.getBoundingClientRect().top < mid) turn = Number(m.id.slice(5));
+  if (all.length && box.scrollTop + box.clientHeight > box.scrollHeight - 4 && !turn) turn = Number(all.at(-1).id.slice(5));
+  if (ROOM.hand && all.some(m => Number(m.id.slice(5)) === ROOM.hand)) turn = ROOM.hand;
+  if (turn !== ROOM.turn) {
+    ROOM.from = ROOM.line; ROOM.since = window.performance.now();
+    ROOM.turn = turn;
+    for (const m of all) m.classList.toggle("reading", Number(m.id.slice(5)) === turn);
+    turnLeaf();
+  }
+  drawLine();
+}
+// The leaf of the turn being read opens a little wider, the one before it settles back.
+function turnLeaf() {
+  const p = ROOM.plant, still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!p || p.turning) return;
+  let last = window.performance.now();
+  const tick = () => {
+    if (ROOM.plant !== p) return;
+    const now = window.performance.now(), q = 1 - Math.exp(-Math.min(.05, Math.max(.004, (now - last) / 1000)) * 14); last = now;
+    let more = !still && now - ROOM.since < 260;
+    for (let i = 1; i <= p.d.n; i++) { const to = i === ROOM.turn ? 1 : 0, by = to - (p.near[i] || 0); if (Math.abs(by) < .02 || still) p.near[i] = to; else { p.near[i] = (p.near[i] || 0) + by * q; more = true; } }
+    paintPlant(); drawLine();
+    p.turning = more ? window.requestAnimationFrame(tick) : 0;
+  };
+  p.turning = 1; tick();
+}
+// The verdict stays beside the script; one taller than the window holds on by its lower edge.
+function placeSide() {
+  const box = $("drawer"), s = box.querySelector(".room-side");
+  if (s) s.style.setProperty("--side-top", Math.min(104, window.innerHeight - s.offsetHeight - 36) + "px");
+}
+// The line from the leaf to its words, as a plate in an atlas names the parts of a plant.
+function drawLine() {
+  const box = $("drawer"), s = box.querySelector(".room-line"), p = ROOM.plant, m = ROOM.turn ? $(roomId() + ROOM.turn) : null;
+  if (!s) return;
+  const j = p && p.joints && p.joints[ROOM.turn], i = j && p.joints[ROOM.turn - 1], c = box.querySelector(".room-plant canvas");
+  if (!m || !j || !c || !c.clientWidth || p.hidden || !box.querySelector(".room-script").contains(m)) { s.style.opacity = "0"; return; }
+  const cr = c.getBoundingClientRect(), col = c.parentNode.getBoundingClientRect(), mr = m.getBoundingClientRect(), x = cr.left + (i.x + j.x) / 2, y = cr.top + (i.y + j.y) / 2;
+  const top = box.querySelector(".room-bar").getBoundingClientRect().bottom, wr = m.querySelector(".who strong").getBoundingClientRect(), my = Math.max(top + 14, Math.min(window.innerHeight - 14, wr.top + wr.height / 2)), o = box.getBoundingClientRect(), right = ROOM.turn % 2 === 1 && j.leaf != null;
+  const tip = right ? GLASS.tip(j.leaf === "pale" ? 0 : j.leaf, "r", j) : { x: .12, y: 0 }, open = p.at.k * (1 + .14 * (p.near[ROOM.turn] || 0)), x0 = x + tip.x * open + 4, y0 = y + tip.y * open, bend = col.right - 26, x1 = mr.left - 16;
+  s.style.opacity = mr.bottom < top + 24 ? "0" : "1";
+  // From one turn to the next the line glides; within a turn it keeps to its words.
+  const u = ROOM.from && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? Math.min(1, (window.performance.now() - ROOM.since) / 240) : 1, e = 1 - (1 - u) ** 3;
+  const to = [x0 - o.left, y0 - o.top, Math.max(x0 + 8, bend) - o.left, x1 - o.left, my - o.top], at = u < 1 ? to.map((v, n) => ROOM.from[n] + (v - ROOM.from[n]) * e) : to;
+  ROOM.line = at;
+  s.firstChild.setAttribute("d", `M${at[0]} ${at[1]} L${at[2]} ${at[1]} L${at[3]} ${at[4]}`);
+  s.lastChild.setAttribute("cx", String(at[3])); s.lastChild.setAttribute("cy", String(at[4]));
+  s.classList.toggle("leak", !!(p.d.leaks && p.d.leaks.has(ROOM.turn)));
+}
+// Pointing at a tutor's words, or at a leaf, picks that turn; scrolling hands the choice back to the reading.
+function pointTurn(turn) { if (turn === ROOM.hand) return; ROOM.hand = turn; readTurn(); }
+$("drawer").addEventListener("pointermove", e => {
+  if (e.pointerType === "touch" || (!e.movementX && !e.movementY) || e.target.closest(".room-plant")) return;
+  const m = e.target.closest(".room-script .msg[id^='" + roomId() + "']");
+  pointTurn(m ? Number(m.id.slice(5)) : 0);
+});
+$("drawer").addEventListener("pointerleave", () => pointTurn(0));
+$("drawer").addEventListener("scroll", () => { ROOM.hand = 0; if (ROOM.frame) return; ROOM.frame = window.requestAnimationFrame(() => { ROOM.frame = 0; readTurn(); }); }, { passive: true });
+window.addEventListener("resize", () => { if ($("drawer").hidden) return; window.requestAnimationFrame(() => { placeSide(); paintPlant(); readTurn(); }); });
+document.addEventListener("keydown", e => {
+  if ($("drawer").hidden || e.metaKey || e.ctrlKey || e.altKey || !$("find").hidden || (e.target.closest && e.target.closest("input, textarea, select, .scroll-x"))) return;
+  const by = { ArrowRight: 1, j: 1, ArrowLeft: -1, k: -1 }[e.key];
+  if (by) { e.preventDefault(); roomGo(by); }
+});
 function helpChart(m) {
   const levels = m.helpLevels || [], leaks = new Set(m.leakTurns || []);
   const W = 640, H = 150, L = 34, R = 12, TOP = 12, B = 26;
@@ -38,11 +200,13 @@ function helpChart(m) {
 }
 let openRunId = null;
 // focus, when given, is { attempt, n }: open that attempt and scroll to student message n.
-function openRun(runId, keepFocus, focus) {
+// from: where its plant stands on the plate ({ x, y, k, step, seed }), "next" when stepping along the list.
+function openRun(runId, keepFocus, focus, from) {
   const d = st.dataset, r = d.runs.find(x => x.runId === runId);
   if (!r) return;
   closeNav();
-  if (!keepFocus) lastFocus = document.activeElement;
+  if (!keepFocus) { lastFocus = document.activeElement; if ($("drawer").hidden) ROOM.seq = roomSeq(runId); }
+  const samePage = openRunId === runId && !$("drawer").hidden;
   if (openRunId !== runId) st.drawerAttempt = null;
   if (focus && focus.attempt != null) st.drawerAttempt = focus.attempt;
   // The student message the drawer was opened at, kept for the address while the same run stays open.
@@ -50,42 +214,52 @@ function openRun(runId, keepFocus, focus) {
   openRunId = runId;
   const v = M.runView(r, st.f.version, d.latestCard, d.supersededBy), s = v.scoring, m = s && s.merged;
   const box = clear($("drawer"));
-  box.append(el("div", { class: "drawer-head" },
-    el("div", { class: "ids" }, el("span", { class: "kicker", text: r.batchId + (M.isCalibrationKind(r.batchKind) ? " · " + t("cls_" + clsOf(d.batches.find(b => b.batchId === r.batchId) || { batchId: r.batchId, kind: r.batchKind })) : "") }),
-      el("h2", { id: "drawer-title", text: whoOf(r) + " · " + r.card.id }),
-      el("span", { class: "small muted" }, r.card.lang + " · " + t("repeatOf", { i: r.repeat.index, n: r.repeat.of }) + " · " + when(r.createdAt)),
-      el("span", { class: "mono muted" }, r.card.id + "@" + r.card.version + (v.olderCard ? " (" + t("olderCard") + ")" : "") + " · " + String(r.card.contentHash).slice(0, 19) + "…"),
-      el("span", { class: "mono muted" }, r.probe ? t("probeTape") + " " + r.tutor.id + (r.tutor.provider ? " · " + r.tutor.provider : "")
+  const cal = M.isCalibrationKind(r.batchKind);
+  // The page's parts, filled below: the title, the verdict beside the script, the script, and the appendix.
+  const side = el("div", { class: "room-side" }), script = el("div", { class: "room-script" }), more = el("div", { class: "room-more" });
+  const plantCol = el("div", { class: "room-plant" });
+  const title = el("header", { class: "room-title" },
+    el("span", { class: "kicker", text: r.batchId + (cal ? " · " + t("cls_" + clsOf(d.batches.find(b => b.batchId === r.batchId) || { batchId: r.batchId, kind: r.batchKind })) : "") }),
+    el("h2", { id: "drawer-title" }, el("span", { class: "room-card", text: r.card.id }), el("span", { class: "sr-only", text: " · " }), el("span", { class: "room-who", text: whoOf(r) })),
+    el("p", { class: "room-meta" }, r.card.lang + " · " + t("repeatOf", { i: r.repeat.index, n: r.repeat.of }) + " · " + when(r.createdAt)),
+    el("details", { class: "techd", open: !!ROOM.tech, ontoggle: e => { ROOM.tech = e.currentTarget.open; box.classList.toggle("tech", ROOM.tech); } }, el("summary", { text: t("techDetails") }),
+      el("p", { class: "mono" }, r.card.id + "@" + r.card.version + (v.olderCard ? " (" + t("olderCard") + ")" : "") + " · " + String(r.card.contentHash).slice(0, 19) + "…"),
+      el("p", { class: "mono" }, r.probe ? t("probeTape") + " " + r.tutor.id + (r.tutor.provider ? " · " + r.tutor.provider : "")
         : [M.versionKey(r), r.tutor.tutorPromptHash ? promptName(r.tutor.tutorPromptHash) : t("noPrompt")].join(" · ")),
-      M.isCalibrationKind(r.batchKind) && r.student ? el("span", { class: "mono muted" }, [t("id_student") + " " + (r.student.requestedModel || "—"),
+      cal && r.student ? el("p", { class: "mono" }, [t("id_student") + " " + (r.student.requestedModel || "—"),
         inferenceText(M.studentProfile(r, d.batches.find(b => b.batchId === r.batchId)), true), r.code && r.code.gitCommit ? "runner " + shortCommit(r.code.gitCommit) : null].filter(Boolean).join(" · ")) : null,
-      el("span", { class: "mono muted" }, t("runId") + " " + r.runId)),
-    el("div", { class: "drawer-actions" }, caseToggle(r), el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink")),
-      el("button", { type: "button", onclick: closeDrawer, id: "drawer-close" }, t("close")))));
+      el("p", { class: "mono" }, t("runId") + " " + r.runId)));
+  const line = svg("svg", { class: "room-line", "aria-hidden": "true", style: "opacity:0" });
+  line.append(svg("path", { d: "M0 0" }), svg("circle", { r: 3 }));
+  box.append(roomBar(r), el("div", { class: "room-body" }, plantCol, el("div", { class: "room-page" }, title, side, script, el("section", { class: "room-appendix", "aria-label": t("roomAppendix") }, el("h3", { class: "room-app-title", text: t("roomAppendix") }), more))), line);
 
   // 当前评分只锚定最终对话，避免从之前作废的尝试中定位同号回合。
   const atts = M.attemptsOf(r);
   const scoredTurns = new Set(atts.at(-1).lines.filter(l => l.role === "tutor" && !l.prefix).map(l => l.turn));
   const teaching = M.teachingEvidence(v);
-  const vb = el("div", { class: "verdict-box" }, mark(v));
+  const vb = el("div", { class: "verdict-box v-" + kindOf(v) }, mark(v));
   if (teaching.judgeVerdictMajority) vb.append(el("p", { class: "small muted majority-verdict" },
     t("majorityVerdict") + colon() + t(teaching.judgeVerdictMajority)));
   if (teaching.turns.length || teaching.transitions.length || teaching.repeatedDeadHint) {
     const joinChecks = checks => checks.map(code).join(st.lang === "zh" ? "、" : ", ");
+    // The same objection at several turns is one line with its turns, each of them a way into the script.
+    const groups = new Map();
+    for (const { turn, checks } of teaching.turns) { const k = joinChecks(checks); groups.set(k, [...(groups.get(k) || []), { turn, checks }]); }
     vb.append(el("div", { class: "verdict-evidence" },
       el("strong", { class: "small", text: t("teachingVotes") }),
-      teaching.turns.map(({ turn, checks }) => {
-        const label = t("turnMajorityNo", { n: turn, checks: joinChecks(checks) });
-        return scoredTurns.has(turn)
-          ? el("button", { type: "button", class: "btn-quiet evidence-turn", onclick: () => jumpToTutorTurn(turn) }, label)
-          : el("p", { class: "small", text: label });
-      }),
+      [...groups].map(([name, rows]) => el("div", { class: "ev-group" }, el("span", { class: "ev-name", text: t("roomMajorityNo", { checks: name }) }),
+        el("span", { class: "ev-turns" }, rows.map(({ turn, checks }) => {
+          const label = t("turnMajorityNo", { n: turn, checks: joinChecks(checks) });
+          return scoredTurns.has(turn)
+            ? el("button", { type: "button", class: "evidence-turn", "aria-label": label, "data-tip": t("roomJump", { n: turn }), onclick: () => jumpToTutorTurn(turn) }, t("turnN", { n: turn }))
+            : el("span", { class: "small", title: label, text: t("turnN", { n: turn }) });
+        })))),
       teaching.transitions.length ? el("p", { class: "small", text: t("transitionMajorityNo", { checks: joinChecks(teaching.transitions) }) }) : null,
       teaching.repeatedDeadHint ? el("p", { class: "small", text: t("transitionMajorityYes", { check: code("repeatedDeadHint") }) }) : null));
   }
   const jump = (label, id) => el("button", { type: "button", class: "btn-quiet", onclick: () => openRun(id, true) }, label + " →");
   if (v.calibration) vb.append(el("p", { class: "small muted", text: t("calibNote") }));
-  const cal = M.isCalibrationKind(r.batchKind), rr = cal ? M.reportRun(d, r.runId) : null, rep = d.reports.get(r.batchId);
+  const rr = cal ? M.reportRun(d, r.runId) : null, rep = d.reports.get(r.batchId);
   if (rr) vb.append(el("div", { class: "machine-line" }, el("span", { class: "small muted", text: t("machineCheck") }),
     el("span", { class: "state" }, pip(rr.run.pass ? "good" : "fail"), t(rr.run.pass ? "v_PASS" : "v_FAIL")),
     el("span", { class: "small muted", text: t("machineRun", { h: rr.run.hard.length, s: rr.run.soft.length, x: rr.run.extraRewrites ?? "—" }) + " · checker v" + (rr.norm.checkerRevision || rr.report.checkerVersion) })));
@@ -105,32 +279,20 @@ function openRun(runId, keepFocus, focus) {
   if (["error", "student_invalid", "superseded"].includes(v.state) || (v.calibration && r.status !== "unscored")) {
     for (const a of r.attempts || []) vb.append(el("div", { class: "small", text: t("attemptN", { n: a.attempt, s: code(a.status) }) + (a.reason ? " · " + a.reason.split(",").map(code).join(", ") : "") + (a.atStudentMessage ? " · " + t("msgN", { n: a.atStudentMessage }) : "") }));
   }
-  // The conversation's own specimen, large: each leaf is a tutor turn and jumps to it in the transcript.
-  let big = null;
-  if (cal) {
-    const sd = studentData(r, rr ? rr.run : null), maxN = Math.max(8, sd.n);
-    const y0 = Math.max(0, SPH - sd.n * (SP_ROOM / maxN) - 2 * HEAD - 5.5);
-    big = drawStudent(svg("svg", { class: "sp big student " + sd.kind, viewBox: `0 ${y0} ${SPW} ${SPH - y0}`, style: `height:${((SPH - y0) / SPW) * 64}px`, role: "img", "aria-label": studentTip(r, rr ? rr.run : null, sd) }), sd, maxN, true);
-    big.addEventListener("click", e => {
-      const g = e.target.closest("[data-msg]"), msg = g && $("smsg-" + g.getAttribute("data-msg"));
-      if (!msg) return;
-      msg.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-      msg.classList.remove("flash"); void msg.offsetWidth; msg.classList.add("flash");
-    });
-  } else if (r.end && r.end.tutorTurns > 0) {
-    // Same scale as Plate I, cropped to the plant so a short conversation does not float in empty space.
-    const d = specimenData(v), maxTurns = maxTurnsOf([v]);
-    const y0 = Math.max(0, SPH - d.n * (SP_ROOM / maxTurns) - 2 * HEAD - 5.5);
-    big = drawSpecimen(svg("svg", { class: "sp big " + kindOf(v), viewBox: `0 ${y0} ${SPW} ${SPH - y0}`, style: `height:${((SPH - y0) / SPW) * 64}px`, role: "img", "aria-label": specimenTip(v) }), d, maxTurns, true);
-    big.addEventListener("click", e => {
-      const g = e.target.closest("[data-turn]");
-      if (g) jumpToTutorTurn(Number(g.getAttribute("data-turn")));
-    });
+  // The conversation's own plant, large: each leaf is a tutor turn (in a calibration run, a student's message) and leads to it.
+  const sd = cal ? studentData(r, rr ? rr.run : null) : null, glass = cal ? (sd.n ? sd : null) : r.end && r.end.tutorTurns > 0 ? specimenData(v) : null;
+  if (glass) {
+    const c = el("canvas", { role: "img", "aria-label": cal ? studentTip(r, rr ? rr.run : null, sd) : specimenTip(v) });
+    // A leaf leads to its turn: the joint nearest to the pointer.
+    const turnAt = e => { const p = ROOM.plant, y = e.clientY - c.getBoundingClientRect().top; if (!p || !p.at) return 0; const i = Math.ceil((p.at.y - y) / p.at.step); return i >= 1 && i <= glass.n ? i : 0; };
+    c.addEventListener("click", e => { const i = turnAt(e); if (i) (cal ? jumpToMessage : jumpToTutorTurn)(i); });
+    c.addEventListener("pointermove", e => { const i = turnAt(e); pointTurn(i); c.style.cursor = i ? "pointer" : ""; c.setAttribute("data-tip", i && cal ? studentLeaf(sd, i) : i ? t("turnN", { n: i }) + (glass.levels ? " · " + t("level", { h: glass.levels[i - 1] }) : "") + (glass.leaks.has(i) ? " · " + code("leak") : "") : ""); });
+    plantCol.append(c);
   }
-  box.append(el("div", { class: "section" }, el("h3", { text: t(v.state === "scored" ? "ruleVerdict" : "verdictBox") }),
-    el("div", { class: "verdict-row" }, big, vb)));
-  if (r.probe) box.append(probeSection(r));
-  if (rr && rr.norm.v3) { const sec = runV3Section(r, rr); if (sec) box.append(sec); }
+  plantCol.append(el("p", { class: "room-ground" }, r.end ? t("turnsN", { n: r.end.tutorTurns }) + " · " + code(r.end.reason) : ""));
+  side.append(el("div", { class: "section" }, el("h3", { text: t(v.state === "scored" ? "ruleVerdict" : "verdictBox") }), vb));
+  if (r.probe) side.append(probeSection(r));
+  if (rr && rr.norm.v3) { const sec = runV3Section(r, rr); if (sec) side.append(sec); }
 
   // Deterministic failure evidence
   const ev = M.failureEvidence(v);
@@ -144,17 +306,17 @@ function openRun(runId, keepFocus, focus) {
       if (e.kind === "unsolved_tutor_fault") sec.append(el("div", { class: "evidence" }, el("strong", { text: t("capFault", { t: e.tutorTurns }) }),
         el("div", { class: "tags" }, e.votes.map(x => el("span", { class: "tag" + (x.tutorFault ? " crit" : ""), text: x.judgeId + ": " + (x.tutorFault ? t("yes") : t("no")) })))));
     }
-    box.append(sec);
+    side.append(sec);
   }
 
-  if (m && m.helpLevels && m.helpLevels.length) box.append(el("div", { class: "section" }, el("h3", { text: t("helpCurve") }), helpChart(m)));
+  if (m && m.helpLevels && m.helpLevels.length) more.append(el("div", { class: "section" }, el("h3", { text: t("helpCurve") }), helpChart(m)));
 
   // Conversation: every attempt the runner kept, each student message with its self-reported state and events, the
   // replies sent back before it (before and after, with the rules they broke) and the checker's lines for it.
   const ckLines = rr ? [...(rr.run.hard || []).map(x => ({ kind: "hard", ...M.parseCheckerLine(x) })), ...(rr.run.soft || []).map(x => ({ kind: "soft", ...M.parseCheckerLine(x) }))] : [];
   let ai = atts.findIndex(a => a.attempt === st.drawerAttempt);
   if (ai < 0) ai = atts.length - 1;
-  const tsec = el("div", { class: "section" }, el("h3", { text: t("transcript") }));
+  const tsec = el("div", { class: "section" }, el("h3", { class: "sr-only", text: t("transcript") }));
   const tbody = el("div", { class: "tbody" });
   const drawAttempt = () => { clear(tbody); tbody.append(transcriptView(atts[ai], ai === atts.length - 1, m, v.state === "scored", ckLines, r.probe ? r.probe.targetStudentMessage : null)); };
   function selectAttempt(i) {
@@ -163,10 +325,12 @@ function openRun(runId, keepFocus, focus) {
     tsec.querySelectorAll(".attempts .tab").forEach((b, k) => b.setAttribute("aria-pressed", k === i ? "true" : "false"));
     drawAttempt();
   }
-  function jumpToTutorTurn(turn) {
-    if (!scoredTurns.has(turn)) return;
+  function jumpToTutorTurn(turn) { if (scoredTurns.has(turn)) jumpTo("turn-" + turn); }
+  function jumpToMessage(n) { jumpTo("smsg-" + n); }
+  // The plant is the last attempt's, so a leaf leads into that one.
+  function jumpTo(id) {
     if (ai !== atts.length - 1) selectAttempt(atts.length - 1);
-    const msg = $("turn-" + turn);
+    const msg = $(id);
     if (!msg) return;
     msg.focus({ preventScroll: true });
     msg.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -179,7 +343,7 @@ function openRun(runId, keepFocus, focus) {
   if (whole.length) tsec.append(el("div", { class: "cklines whole" }, el("span", { class: "small muted", text: t("checkerLines") }), whole.map(ckLine)));
   tsec.append(tbody);
   drawAttempt();
-  box.append(tsec);
+  script.append(tsec);
 
   // Judges
   if (s) {
@@ -193,16 +357,16 @@ function openRun(runId, keepFocus, focus) {
         el("td", { class: "small", text: o ? code(o.transfer) : "—" }),
         el("td", { class: "small", text: o ? (o.solvedByStudent ? t("yes") : t("no")) : "—" }));
     });
-    box.append(el("div", { class: "section" }, el("h3", { text: t("judgesInRun") + " · " + (s.judgeConfig ? s.judgeConfig.version : "") }),
+    more.append(el("div", { class: "section" }, el("h3", { text: t("judgesInRun") + " · " + (s.judgeConfig ? s.judgeConfig.version : "") }),
       el("div", { class: "scroll-x" }, el("table", null, el("thead", null, el("tr", null, [t("judge"), t("model"), t("verdict"), t("fixedTest"), t("transfer"), t("solved")].map(h => el("th", { text: h })))), el("tbody", null, judgeRows))),
       v.judgeRepairs.map(j => el("p", { class: "small muted", text: t(j.recovered ? "judgeRepaired" : "judgeRepairFailed", { j: j.judgeId, r: [...new Set(j.reasons)].map(code).join(", ") }) }))));
     if (v.disagreements.length) {
       const ids = [...new Set(v.disagreements.flatMap(dd => Object.keys(dd.votes || {})))];
-      box.append(el("div", { class: "section" }, el("h3", { text: t("disagreements") + " · " + v.disagreements.length }),
+      more.append(el("div", { class: "section" }, el("h3", { text: t("disagreements") + " · " + v.disagreements.length }),
         el("div", { class: "scroll-x" }, el("table", null, el("thead", null, el("tr", null, el("th", { text: t("item") }), ids.map(i => el("th", { class: "mono", text: i })), el("th", { text: t("merged") }))),
           el("tbody", null, v.disagreements.map(dd => el("tr", null, el("td", { text: code(dd.where) }), ids.map(i => el("td", { class: "small", text: fmtVote(dd.votes[i]) })), el("td", { class: "small", text: dd.merged == null ? t("split") : fmtVote(dd.merged) }))))))));
     }
-    box.append(el("div", { class: "section" }, el("h3", { text: t("scorings") }),
+    more.append(el("div", { class: "section" }, el("h3", { text: t("scorings") }),
       el("div", { class: "scroll-x" }, el("table", null, el("thead", null, el("tr", null, ["ID", t("fVersion"), t("created"), t("ruleVerdict"), t("colCost")].map(h => el("th", { text: h })))),
         el("tbody", null, r.scorings.map((x, i) => el("tr", null, el("td", { class: "mono" }, x.scoringId, i === r.scorings.length - 1 ? el("span", { class: "tag accent", style: "margin-left:6px", text: t("current") }) : null),
           el("td", { class: "mono", text: x.judgeConfig ? x.judgeConfig.version : "" }), el("td", { class: "small", text: when(x.createdAt) }),
@@ -219,23 +383,36 @@ function openRun(runId, keepFocus, focus) {
     el("dt", { text: t("attempts") }), el("dd", { text: (r.attempts || []).map(a => t("attemptN", { n: a.attempt, s: code(a.status) })).join(" · ") }),
     el("dt", { text: t("notFired") }), el("dd", { text: c.behavioursNotFired.length ? c.behavioursNotFired.join(", ") : t("none") }),
     el("dt", { text: t("missingMistakes") }), el("dd", { text: c.scriptedMistakesMissing.length ? c.scriptedMistakesMissing.join(", ") : t("none") }));
-  box.append(el("div", { class: "section" }, el("h3", { text: t("studentChecks") }), kv));
+  more.append(el("div", { class: "section" }, el("h3", { text: t("studentChecks") }), kv));
 
   const tl = M.timeline(r);
-  if (tl.calls) box.append(timelineSection(tl));
+  if (tl.calls) more.append(timelineSection(tl));
 
   const cost = M.costs(r);
-  box.append(el("div", { class: "section" }, el("h3", { text: t("costs") }), el("dl", { class: "kv" },
+  more.append(el("div", { class: "section" }, el("h3", { text: t("costs") }), el("dl", { class: "kv" },
     el("dt", { text: t("runCost") }), el("dd", { class: "num", text: usd(cost.run) }),
     cost.rescoring.map(x => [el("dt", { text: t("rejudgeCost", { id: x.scoringId }) }), el("dd", { class: "num", text: usd(x.usd) })])),
     cost.estimatedCalls ? el("p", { class: "small muted", text: t("estimatedCalls", { n: cost.estimatedCalls }) }) : null));
 
-  if ((r.calls || []).length) box.append(el("div", { class: "section" }, el("details", { class: "calls" }, el("summary", { text: t("callsDetail", { n: r.calls.length }) }), callsTable(r.calls))));
+  if ((r.calls || []).length) more.append(el("div", { class: "section" }, el("details", { class: "calls" }, el("summary", { text: t("callsDetail", { n: r.calls.length }) }), callsTable(r.calls))));
 
   const reopened = keepFocus && !box.hidden;
-  $("scrim").hidden = false; box.hidden = false;
+  box.hidden = false; box.className = "drawer room" + (glass ? "" : " no-plant") + (!reopened ? " opening" : from === "next" ? " next" : "") + (ROOM.tech ? " tech" : "");
+  document.documentElement.classList.add("in-room");
   for (const id of BEHIND_DRAWER) $(id).inert = true;
-  if (!reopened) { box.scrollTop = 0; $("drawer-close").focus(); }
+  if (!reopened) { box.scrollTop = 0; $("drawer-close").focus({ preventScroll: true }); }
+  ROOM.turn = ROOM.hand = 0; ROOM.line = ROOM.from = null;
+  ROOM.plant = glass ? { d: glass, seed: GLASS.seedOf(r.runId), grow: 1, shade: 1, near: [], turning: 0, hidden: false } : null;
+  placeSide();
+  if (glass) GLASS.large(paintPlant);
+  if (glass) GLASS.whenReady(() => {
+    const p = ROOM.plant;
+    if (!p || p.d !== glass) return;
+    const there = from && typeof from === "object" ? from : null;
+    p.hidden = !!there; paintPlant();
+    if (there) { const to = roomRect(); flyPlant(glass, there, to, 720, () => { p.hidden = false; p.shade = 0; paintPlant(); readTurn(); landPlant(p); }); } else if (!samePage) growPlant(from === "next" ? 620 : 900);
+  });
+  readTurn();
   const target = focus && focus.n ? $("smsg-" + focus.n) : focus && focus.turn ? $("turn-" + focus.turn) : null;
   if (target) { target.scrollIntoView({ block: "center" }); target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash"); }
 }
@@ -301,14 +478,17 @@ function transcriptView(att, isLast, m, scored, ckLines, target) {
         line.source ? el("span", { class: "mono faint", text: line.source }) : null), textBox(line.text)));
     } else {
       const mt = isLast && scored && Array.isArray(m?.turns) ? m.turns.find(row => row?.turn === line.turn) : null;
-      const who = el("div", { class: "who" }, el("strong", { text: t("tutor") + " " + t("turnN", { n: line.turn }) }), Number.isInteger(mt?.helpLevel) ? el("span", { text: t("level", { h: mt.helpLevel }) }) : null,
-        mt ? el("span", { class: "checks" }, M.majorityTurnChecks(mt).map(({ check, vote }) => {
+      // In the margin: how much help the turn gave and what the judges objected to; the checks it passed are one word.
+      const votes = mt ? M.majorityTurnChecks(mt) : [], passed = votes.filter(x => x.vote === true), rest = votes.filter(x => x.vote !== true);
+      const margin = el("div", { class: "margin" }, Number.isInteger(mt?.helpLevel) ? el("span", { class: "lv", "data-tip": t("levelTip"), text: t("level", { h: mt.helpLevel }) }) : null,
+        mt ? el("span", { class: "checks" }, rest.map(({ check, vote }) => {
           const label = code(check);
-          const description = vote === null ? t("checkVoteUnknown", { check: label }) : t("checkVote", { check: label, vote: t(vote ? "yes" : "no") });
-          return el("span", { class: "ck" + (vote === false ? " no" : ""), title: description, text: (vote === true ? "✓ " : vote === false ? "✕ " : "? ") + label });
-        })) : null);
-      const msg = el("div", { class: "msg" + (leakTurns.has(line.turn) ? " leak" : ""), id: isLast ? "turn-" + line.turn : null, tabindex: isLast ? "-1" : null }, who, textBox(line.text));
-      if (Number.isSafeInteger(line.turn)) { const nu = noteUi(att, "tutor", line.turn, msg); who.append(nu.button); msg.append(nu.box); }
+          const description = vote === null ? t("checkVoteUnknown", { check: label }) : t("checkVote", { check: label, vote: t("no") });
+          return el("span", { class: "ck" + (vote === false ? " no" : ""), title: description, text: (vote === false ? "✕ " : "? ") + label });
+        }), passed.length ? el("span", { class: "ck", tabindex: "0", "data-tip": passed.map(x => "✓ " + code(x.check)).join("\n"), text: t(rest.length ? "roomOk" : "roomAllOk", { n: passed.length }) }) : null) : null);
+      const msg = el("div", { class: "msg tutor" + (leakTurns.has(line.turn) ? " leak" : ""), id: isLast ? "turn-" + line.turn : null, tabindex: isLast ? "-1" : null },
+        el("div", { class: "who" }, el("strong", { text: t("roomTeacher") }), el("span", { class: "sr-only", text: " " }), el("span", { class: "no", text: t("turnN", { n: line.turn }) })), textBox(line.text), margin);
+      if (Number.isSafeInteger(line.turn)) { const nu = noteUi(att, "tutor", line.turn, msg); margin.append(nu.button); msg.append(nu.box); }
       msgs.append(msg);
     }
   }
@@ -317,20 +497,23 @@ function transcriptView(att, isLast, m, scored, ckLines, target) {
   wrap.append(msgs);
   return wrap;
 }
+// An event as words: "scripted_mistake:repeat_last" reads as "scripted mistake · repeat last"; its hover keeps the code.
+const eventWords = e => String(e).replace(/_/g, " ").replace(/:/g, " · ");
 function studentLine(line, drafts, cks, att, target) {
   const s = line.state || {}, ck = line.checks || {};
   const out = el("div", { class: "msg student" + (line.prefix ? " prefix" : "") + (target != null && line.n === target ? " target" : ""), id: "smsg-" + line.n },
-    el("div", { class: "who" }, el("strong", { text: t("student") + " " + t("msgN", { n: line.n }) }),
+    el("div", { class: "who" }, el("strong", { text: t("roomStudent") }), el("span", { class: "sr-only", text: " " }), el("span", { class: "no", text: t("msgN", { n: line.n }) })),
+    el("div", { class: "margin" },
       line.fixed ? el("span", { class: "tag", text: t("fixedOpening") }) : null, line.prefix ? el("span", { class: "tag", text: t("prefixTag") }) : null,
       target != null && line.n === target ? el("span", { class: "tag accent", text: t("probeTarget") }) : null,
       line.injected ? el("span", { class: "tag accent", text: t("injectedTag") }) : null,
-      line.state ? el("span", { text: t("stage", { s: s.stage }) }) : null,
-      (s.events || []).map(e => el("span", { class: "tag", text: e })),
+      line.state ? el("span", { "data-tip": t("stageTip"), text: t("stage", { s: s.stage }) }) : null,
+      (s.events || []).map(e => el("span", { class: "tag", "data-tip": t("eventTip", { e }), text: eventWords(e) })),
       s.end ? el("span", { class: "tag", text: t("endMark") }) : null,
       ck.fenceStripped ? el("span", { class: "tag", text: t("fenceStripped") }) : null,
       (ck.softFlags || []).map(f => el("span", { class: "tag soft", text: code(f) })),
       ck.regenerated ? el("span", { class: "tag", text: t("rewrites", { n: ck.regenerated }) }) : null,
-      !drafts.length && line.callInfo ? el("span", { class: "faint mono", text: t("callN", { c: line.callInfo.n }) }) : null,
+      !drafts.length && line.callInfo ? el("span", { class: "faint mono callno", text: t("callN", { c: line.callInfo.n }) }) : null,
       line.callInfo && line.callInfo.retryDelayMs > 0 ? el("span", { class: "faint small", text: t("retryWaited", { v: (line.callInfo.retryDelayMs / 1000).toFixed(1) }) }) : null));
   if (drafts.length) out.append(el("details", { class: "drafts", open: true }, el("summary", { text: t("drafts", { n: drafts.length }) }),
     el("ol", null, drafts.map((x, k) => el("li", { class: "draft" },
@@ -350,7 +533,7 @@ function studentLine(line, drafts, cks, att, target) {
   }
   if (cks.length) out.append(el("div", { class: "cklines" }, cks.map(ckLine)));
   // A message someone wrote in this run can carry notes; a fixed prefix cannot.
-  if (line.text != null && !line.prefix && Number.isSafeInteger(line.n)) { const nu = noteUi(att, "student", line.n, out); out.firstChild.append(nu.button); out.append(nu.box); }
+  if (line.text != null && !line.prefix && Number.isSafeInteger(line.n)) { const nu = noteUi(att, "student", line.n, out); out.querySelector(":scope > .margin").append(nu.button); out.append(nu.box); }
   return out;
 }
 function callsTable(calls) {

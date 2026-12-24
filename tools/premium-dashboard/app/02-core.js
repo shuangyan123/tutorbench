@@ -489,6 +489,7 @@ function render() {
   renderShell(y);
 }
 function renderPage() {
+  document.documentElement.setAttribute("data-view", st.view);
   document.documentElement.lang = st.lang === "zh" ? "zh-CN" : "en";
   document.querySelectorAll("[data-i18n]").forEach(n => { n.textContent = t(n.getAttribute("data-i18n")); });
   $("lang-toggle").textContent = st.lang === "zh" ? "EN" : "中文";
@@ -653,6 +654,8 @@ function whyText(v) {
   return attemptReason(v.record);
 }
 function setView(view) {
+  // The rail stays in reach beside an open conversation: going to another view closes it.
+  if (!$("drawer").hidden) closeDrawer("quiet");
   st.view = view;
   render();
 }
