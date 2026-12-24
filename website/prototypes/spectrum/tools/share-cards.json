@@ -75,7 +75,7 @@
       "art": { "kind": "plate", "file": "assets/run/tubes.webp" } },
     { "id": "observatory", "routes": ["observatory/"], "source": "observatory/index.html", "lead": "indigo", "gems": [],
       "kicker": [["Observatory · TutorBench", "观测台 · TutorBench"], ["Synthetic sample", "合成示例"]],
-      "art": { "kind": "plate", "wide": true, "file": "assets/observatory/atlas-whole.webp", "position": "0% 50%" } },
+      "art": { "kind": "plate", "wide": true, "file": "assets/observatory/atlas-close.webp", "position": "100% 50%" } },
     { "id": "docs", "routes": ["docs/"], "source": "docs/index.html", "lead": "ink3", "gems": [],
       "kicker": [["Docs", "文档"], ["docs/quickstart.md", "docs/quickstart.md"]],
       "art": { "kind": "plate", "file": "assets/run/tracing.webp", "position": "38% 50%" } },

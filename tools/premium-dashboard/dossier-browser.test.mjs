@@ -108,8 +108,8 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, p
       h1: () => page.evaluate("document.getElementById('view-title').textContent"),
       lang: async l => { if (await page.evaluate("st.lang") !== l) { await page.evaluate("document.getElementById('lang-toggle').click(); true"); await sleep(150); } },
       // The conversations the evidence chapter lists now, and the batches they come from.
-      evidence: () => page.evaluate(`(() => { const n = document.querySelector("#runs-title .count");
-        return { count: n ? Number(n.textContent.trim()) : null, batches: [...new Set(views().map(v => v.record.batchId))] }; })()`),
+      evidence: () => page.evaluate(`(() => { const n = document.querySelector("#runs-title .lead-n");
+        return { count: n ? Number(n.textContent.replace(/\\D/gu, "")) : null, batches: [...new Set(views().map(v => v.record.batchId))] }; })()`),
     };
     await run(h);
     assert.deepEqual(external, [], "no request leaves the page");
@@ -672,12 +672,18 @@ test("the desk: a load opens on it, and every line opens its evaluation at the c
     assert.ok(D.needs.length >= 8, D.needs.length + " lines wait");
     assert.equal(await h.eval("document.querySelector('.rail-item[data-view=\"desk\"] .n').textContent"), String(D.needs.length + (D.unplaced ? 1 : 0)), "the rail counts what waits");
     for (const kind of ["stopped", "review", "calib-review", "errors"]) assert.ok(D.needs.some(x => x.kind === kind), kind);
-    await h.click("#desk-needs .more");
-    assert.equal(await h.eval("document.querySelectorAll('#desk-needs .desk-row').length"), D.needs.length + (D.unplaced ? 1 : 0), "all shown");
+    // Up to twelve lines are all there from the start; a longer list waits behind one button that says how many there are.
+    assert.equal(await h.eval("DESK_SHOWN"), 12);
+    assert.deepEqual(await h.eval(`(() => { const d = deskNow(), many = { ...d, needs: [...d.needs, ...d.needs] }, sec = needsSection(many, { all: false }), all = needsSection(many, { all: true });
+      const lines = s => s.querySelectorAll(".desk-line[data-id]").length; return [lines(sec), sec.querySelector(".more").textContent.includes(String(many.needs.length)), lines(all) === many.needs.length, all.querySelector(".more")]; })()`), [12, true, true, null]);
+    assert.ok(D.needs.length <= 12, "the sample's lines fit without that button");
+    assert.equal(await h.eval("document.querySelectorAll('#desk-needs .desk-line').length"), D.needs.length + (D.unplaced ? 1 : 0), "all shown");
+    // The desk's own order: what stopped or failed first, then what a person has to look at, then what can wait.
+    assert.deepEqual(await h.eval("[...document.querySelectorAll('#desk-needs .desk-line[data-id]')].map(n => n.dataset.kind + ' ' + n.dataset.id)"), D.needs.map(x => x.kind + " " + x.id));
     for (let i = 0; i < D.needs.length; i++) {
       const x = D.needs[i];
       // Every other line is opened by a click on the line itself, the rest by their button.
-      await h.click(i % 2 ? `#desk-needs .desk-row:nth-of-type(${i + 1}) .desk-what` : `#desk-needs .desk-row:nth-of-type(${i + 1}) .cat-open`);
+      await h.click(`#desk-needs .desk-line[data-kind="${x.kind}"][data-id="${x.id}"] ${i % 2 ? ".desk-who" : ".cat-open"}`);
       const at = await h.eval("[st.view, st.dossier && st.dossier.id, st.dossier && st.dossier.ch, document.getElementById('view-title').textContent]");
       assert.deepEqual(at.slice(0, 3), ["dossier", x.id, x.ch], x.kind + " " + x.id);
       assert.equal(at[3], await h.call(c => chapterName(c), x.ch), "the chapter is the page");
@@ -693,11 +699,11 @@ test("the desk: a load opens on it, and every line opens its evaluation at the c
     // The newest few open at the conclusion; the whole catalogue is one step away.
     assert.ok(D.recent.length > 0 && D.recent.length <= 5);
     // Laid out as the catalogue lays a list out by time (founder 2026-12-16).
-    assert.deepEqual(await h.eval("[...document.querySelectorAll('#desk-recent .cat-row')].map(r => r.dataset.id)"), D.recent, "in the desk's own order");
-    await h.click("#desk-recent .cat-row .cat-open");
+    assert.deepEqual(await h.eval("[...document.querySelectorAll('#desk-recent li')].map(r => r.dataset.id)"), D.recent, "in the desk's own order");
+    await h.click("#desk-recent li .cat-open");
     assert.deepEqual(await h.eval("[st.dossier.id, st.dossier.ch]"), [D.recent[0], "conclusion"]);
     await h.click('.rail-item[data-view="desk"]');
-    await h.click("#desk-recent .sec-head .link-btn");
+    await h.click("#desk-recent header .link-btn");
     assert.equal(await h.eval("st.view"), "catalogue");
     // A link names the desk as it names any view.
     await h.eval("location.hash = '#runs'; true");
@@ -730,16 +736,16 @@ test("the desk says running only as the files do: a batch file that says so, a p
     await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading && !!catEntry('premium/fx-open')", "the running folder");
     await h.lang("en");
     assert.equal(await h.eval("st.view"), "desk", "a folder opens on the desk too");
-    const lines = await h.eval("[...document.querySelectorAll('#desk-running .desk-row')].map(r => [r.querySelector('.cat-open').textContent, r.querySelector('.desk-what').textContent, r.querySelector('.desk-done').textContent.replace(/\\s+/gu, ' ').trim()])");
+    const lines = await h.eval("[...document.querySelectorAll('#desk-running .desk-run')].map(r => [r.querySelector('.cat-open').textContent, r.querySelector('.desk-sub').textContent.split(' · ')[0], r.querySelector('.desk-done').textContent.replace(/\\s+/gu, ' ').trim()])");
     assert.deepEqual(lines.map(l => l[0]).sort(), ["fx-open", "fx-running"]);
     const of = id => lines.find(l => l[0] === id);
     assert.equal(of("fx-running")[1], "the batch file says running");
     assert.equal(of("fx-running")[2], "2 / 8", "records against the batch file's plan");
     assert.equal(of("fx-open")[1], "no end in the progress file");
     assert.match(of("fx-open")[2], /^\d+ \/ 48$/u, "how far the progress file's last line says");
-    assert.match(await h.eval("document.querySelector('#desk-running .desk-what[data-tip]').getAttribute('data-tip')"), /cut off/u, "and that it may have been cut off");
+    assert.match(await h.eval("document.querySelector('#desk-running .desk-sub[data-tip]').getAttribute('data-tip')"), /cut off/u, "and that it may have been cut off");
     assert.match(await h.eval("document.querySelector('#desk-needs .desk-asof').textContent"), /^Read at /u, "as of when the files were read");
-    await h.click("#desk-running .desk-row:first-of-type .cat-open");
+    await h.click("#desk-running .desk-run:first-of-type .cat-open");
     assert.equal(await h.eval("st.dossier.ch"), "execution");
     // Records without a batch file: no state can be read, and the catalogue's state column says why.
     await h.click('.rail-item[data-view="catalogue"]');

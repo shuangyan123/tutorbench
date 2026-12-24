@@ -157,6 +157,24 @@ function headlineOf(row) {
     t("instPassedOf", { p: h.passed, n: h.of }), h.errors ? t("instErrorsN", { n: h.errors }) : null].filter(Boolean).join(dot) })];
   return [p1Pip(h.status), el("span", { text: t("p1s_" + h.status) + dot + t("instPositionsOf", { a: h.attempted, n: h.of }) })];
 }
+// Every kind of result on a ruler of its own: the graduations are that kind's unit (points out of 100, case runs, judge
+// positions) and the cursor stands at what the file says. Lengths on different rulers mean nothing beside each other.
+const RULERS = { "tutor-health": "steel", "tutor-eval": "clear", "p1-audit": "ink" };
+let rulersSet = false;
+function ruler(row) {
+  const h = row.headline, [at, of] = row.kind === "tutor-health" ? [h.healthScore, 100] : row.kind === "tutor-eval" ? [h.passed, h.of] : [h.attempted, h.of];
+  if (!Number.isInteger(of) || of < 1) return null;
+  // A longer mark every tenth of a hundred, else at the step that parts the ruler in four to eight.
+  const long = of === 100 ? 10 : of <= 24 ? 1 : [4, 5, 6, 8].map(n => of / n).find(Number.isInteger) || of, every = of > 200 ? long : 1;
+  let small = "", tall = "";
+  for (let i = 0; i <= of; i += every) if (i % long === 0 || i === of) tall += `M${i} 0V11`; else small += `M${i} 0V${of === 100 && i % 5 === 0 ? 8.4 : 6}`;
+  const mid = of === 100 ? 50 : of > 24 && Number.isInteger(of / 2) && (of / 2) % long === 0 ? of / 2 : null;
+  const marks = svg("svg", { viewBox: `0 0 ${of} 24`, preserveAspectRatio: "none" }); marks.append(svg("path", { d: small }), svg("path", { class: "long", d: tall }));
+  return el("div", { class: "ruler r-" + (RULERS[row.kind] || "steel") + (rulersSet ? "" : " fresh"), "aria-hidden": "true" }, el("div", { class: "r-scale" },
+    marks,
+    [0, mid, of].filter(x => x != null).map(x => el("span", { class: "r-no", style: "left:" + x / of * 100 + "%", text: String(x) })),
+    at == null ? null : el("i", { class: "r-cursor", style: "left:" + Math.max(0, Math.min(1, at / of)) * 100 + "%" })));
+}
 function instIndex(inst) {
   const sec = el("section", { class: "sec", "aria-labelledby": "inst-title" });
   sec.append(el("header", { class: "plate-head" }, el("div", { class: "title" },
@@ -165,11 +183,12 @@ function instIndex(inst) {
     el("td", { class: "inst-no" }, plateLink(i + 1)),
     el("td", null, el("span", { class: "inst-kind", text: t("kind_" + r.kind) }), el("span", { class: "inst-unit", text: t("unit_" + r.unit) })),
     el("td", { class: "inst-who" }, el("span", { text: r.who || "—" }), el("span", { class: "inst-path mono", text: r.path || "" })),
-    el("td", null, el("span", { class: "state inst-head" }, ...headlineOf(r))),
+    el("td", null, el("span", { class: "state inst-head" }, ...headlineOf(r)), ruler(r)),
     el("td", { class: "small muted inst-when", text: r.at ? whenShort(r.at) : "—" })));
   sec.append(el("div", { class: "inst-reg-box" }, el("table", { class: "inst-reg" },
     el("thead", null, el("tr", null, ...["instColPlate", "instColKind", "instColWho", "instColResult", "instColWhen"].map(k => el("th", { scope: "col", text: t(k) })))),
     el("tbody", null, ...rows))));
+  rulersSet = true;
   return sec;
 }
 

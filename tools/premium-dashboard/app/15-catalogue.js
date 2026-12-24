@@ -5,8 +5,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, WB, clear, code, el, fmtInt, hint, openDossier, secRebuild, st, syncHash, t, tOr, when */
-/* exported DOS, catalogueNow, catEntry, catFresh, catHash, catApplyHash, catDims, catGrid, catWhen, eligWord, fitTable, fitTables, renderCatalogue, statusWord, systemWord, purposeWord, sourceWord, scaleWord */
+/* global $, GLASS, M, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, secRebuild, st, syncHash, t,
+  tOr, when */
+/* exported DOS, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, coverTaken,
+  eligWord, fitTable, fitTables, purposeWord, renderCatalogue, scaleWord, sourceWord, statusWord, systemWord, takeCover */
 
 const DOS = globalThis.ObservatoryDossier;
 const CAT_RECENT = 5;
@@ -112,9 +114,9 @@ function catFinder(c, f, shown, total) {
   });
   const date = (id, key, label) => el("input", { type: "date", id, value: c[key], "aria-label": label, onchange: e => { c[key] = e.target.value; redraw(); } });
   const reset = el("button", { type: "button", class: "btn-quiet", onclick: () => { Object.assign(c, catFresh()); renderCatalogue(); $("cat-q").focus(); } }, t("catReset"));
-  const sec = el("section", { class: "sec cat-find", "aria-labelledby": "cat-find-title" },
-    el("h2", { class: "sr-only", id: "cat-find-title", text: t("catFindTitle") }),
-    el("div", { class: "cat-search" }, input, el("span", { class: "cat-count muted small", id: "cat-count", role: "status" })),
+  const sec = el("section", { class: "sec cat-find", "aria-labelledby": "cat-lead" },
+    el("header", { class: "mast" }, leadTitle("cat-lead", total === 1 ? "catLeadOne" : "catLead", total), el("p", { class: "mast-note", text: t("catRule") })),
+    el("div", { class: "cat-search", role: "search", "aria-label": t("catFindTitle") }, input, el("span", { class: "cat-count muted small", id: "cat-count", role: "status" })),
     el("div", { class: "filters cat-filters" },
       sel("cat-system", t("catSystem"), "system", f.system.map(s => [s, t("sys_" + s)])),
       sel("cat-purpose", t("catPurpose"), "purpose", f.purpose.map(p => [p, t("purpKey_" + p)])),
@@ -122,26 +124,49 @@ function catFinder(c, f, shown, total) {
       sel("cat-status", t("catStatus"), "status", f.status.map(s => [s, s === "unknown" ? t("catStatusUnknown") : s === "stopped" ? t("catStatusStopped") : s === "planned" ? t("stPlanned") : code(s)])),
       // The two ends of one range stay together when the line wraps.
       el("span", { class: "cat-dates", role: "group", "aria-label": t("catColWhen") }, el("span", { "aria-hidden": "true", text: t("catColWhen") }),
-        date("cat-from", "from", t("catFrom")), el("span", { class: "faint", "aria-hidden": "true", text: "–" }), date("cat-to", "to", t("catTo"))), reset),
-    el("p", { class: "cat-rule small faint", text: t("catRule") }));
+        date("cat-from", "from", t("catFrom")), el("span", { class: "faint", "aria-hidden": "true", text: "–" }), date("cat-to", "to", t("catTo"))), reset));
   setTimeout(catCount, 0);
   return sec;
   function catCount() { const n = $("cat-count"); if (n) n.textContent = t("catCount", { n: fmtInt(DOS.select(catalogueNow().entries, c).length), all: fmtInt(total) }); }
 }
-// The newest few, as spines on a shelf: one click opens the dossier. Shown only while nothing narrows the list.
+// The newest few stand in the drawer over the list, their covers in the cloth of their system (the label says which, too):
+// a cover rises to the hand, one click opens the dossier. Shown only while nothing narrows the list.
+const CLOTH = { premium: "ink", "tutor-eval": "mauve", "tutor-health": "rose", "p1-audit": "mist" };
 function catRecent(entries) {
   const sec = el("section", { class: "sec cat-recent", id: "cat-recent", "aria-labelledby": "cat-recent-title" },
     el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "cat-recent-title", text: t("catRecent") }))));
   sec.append(el("ol", { class: "cat-spines" }, entries.map(e => {
-    const st0 = statusWord(e);
-    return el("li", null, el("button", { type: "button", class: "cat-spine", onclick: () => openDossier(e.id) },
-      el("span", { class: "cs-kicker", text: [systemWord(e), purposeWord(e)].filter(Boolean).join(" · ") }),
-      el("span", { class: "cs-id mono", text: e.title }),
-      el("span", { class: "cs-meta", text: [scaleWord(e), e.at ? catWhen(e.at) : null].filter(Boolean).join(" · ") }),
-      el("span", { class: "cs-state" + (e.status.stopped ? " stopped" : ""), text: [st0, eligWord(e)].filter(Boolean).join(" · ") })));
+    const cover = dossierCover(e, "button", { type: "button", onclick: ev => { coverFlight = { id: e.id, r: ev.currentTarget.getBoundingClientRect() }; openDossier(e.id); } });
+    if (coverFlight && coverFlight.id === e.id) flyCover(cover, coverFlight.r);
+    return el("li", null, cover);
   })));
+  coverFlight = null;
   return sec;
 }
+// A dossier's front cover: the cloth of its system and, on the label, what it is, how much it holds and how it stands.
+function dossierCover(e, tag, attrs) {
+  return el(tag, { class: "cat-spine", style: "--cover:url(" + GLASS.BASE + "cover-" + (CLOTH[e.system] || "pearl") + ".webp)", ...attrs }, el("span", { class: "cs-label" },
+    el("span", null, el("span", { class: "cs-kicker", text: [systemWord(e), purposeWord(e)].filter(Boolean).join(" · ") }), " ", el("span", { class: "cs-id", text: e.title })),
+    el("span", { class: "cs-foot" }, el("span", { class: "cs-meta", text: [scaleWord(e), e.at ? catWhen(e.at) : null].filter(Boolean).join(" · ") }), " ",
+      el("span", { class: "cs-state" + (e.status.stopped ? " stopped" : ""), text: [statusWord(e), eligWord(e)].filter(Boolean).join(" · ") }))));
+}
+// The cover a hand took out of the drawer goes to the head of the dossier it opens, and back when the dossier is put away.
+let coverFlight = null;
+function flyCover(cover, from) {
+  if (calm() || !from || !from.width) return;
+  cover.style.visibility = "hidden";
+  window.requestAnimationFrame(() => {
+    const r = cover.getBoundingClientRect(), c = cover.cloneNode(true), end = () => { c.remove(); cover.style.visibility = ""; };
+    if (!r.width) { end(); return; }
+    // It stands behind the edge of what lies in front of it (the list, the chapter), so it slides in there, too.
+    const box = cover.closest(".cat-spines, .dos-head"), cut = box ? Math.max(0, r.bottom - box.getBoundingClientRect().bottom) : 0;
+    c.style.cssText += `;visibility:visible;position:fixed;z-index:50;margin:0;pointer-events:none;transition:none;transform-origin:0 0;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+    c.setAttribute("aria-hidden", "true"); document.body.append(c);
+    c.animate([{ transform: `translate(${from.left - r.left}px,${from.top - r.top}px) scale(${from.width / r.width})`, clipPath: "inset(-60px)" }, { clipPath: "inset(-60px -60px 0 -60px)", offset: .55 }, { transform: "none", clipPath: `inset(-60px -60px ${cut}px -60px)` }], { duration: 640, easing: "cubic-bezier(.3,.75,.2,1)" }).finished.then(end, end);
+  });
+}
+function takeCover(id, r) { coverFlight = r ? { id, r } : null; }
+function coverTaken(id) { const f = coverFlight; coverFlight = null; return f && f.id === id ? f.r : null; }
 // Every entry on shared columns (as the Run checks lists, B1R-UX-08): words left, figures right in tabular digits, an
 // empty cell where a value is missing. One line per entry (B2-UX-01): what belongs to one entry only (the purpose as
 // written, who, relations) waits in a second row that its chevron, or a click on the line, opens. Where the data came
@@ -214,7 +239,7 @@ const FIT = new Map();
 function fitTable(name, watch, wrap) {
   const fit = () => {
     if (!wrap.isConnected || !wrap.clientWidth) return;
-    const over = () => wrap.scrollWidth > wrap.clientWidth + 1;
+    const over = () => wrap.scrollWidth > wrap.clientWidth;
     wrap.classList.remove("fold", "fold-all");
     if (over()) { wrap.classList.add("fold"); if (over()) wrap.classList.add("fold-all"); }
   };

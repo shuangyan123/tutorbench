@@ -10,9 +10,11 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DOS, IN, M, announce, calibPlate, calibRow, catApplyHash, catDims, catEntry, closeDrawer, code, contextPlate, el, evidencePlate, evState, exportPack, evalPlate, findingsList, fmtInt, folderWord, foreignFolders,
-  healthPlate, headlineOf, hint, judgeAgreementBlock, p1Plate, plateHead, purposeWord, render, resetNav, runParams, runParamsOut, scaleWord, st, statusWord,
-  specPlate, studyPlate, systemWord, t, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, when, whenShort */
+/* global $, DOS, IN, M, announce, calibPlate, calibRow, catApplyHash, catDims, catEntry, closeDrawer, code,
+  contextPlate, coverTaken, dossierCover, el, evState, evalPlate, evidencePlate, exportPack, findingsList, flyCover,
+  fmtInt, folderWord, foreignFolders, headlineOf, healthPlate, hint, judgeAgreementBlock, p1Plate, plateHead,
+  purposeWord, render, resetNav, ruler, runParams, runParamsOut, scaleWord, specPlate, st, statusWord, studyPlate,
+  systemWord, t, takeCover, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, when, whenShort */
 /* exported DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
   openDossier, renderDossier, scopeReset, useScope */
 
@@ -161,16 +163,19 @@ function dossierHead(e) {
   const judges = versions.length > 1 ? el("label", { class: "dos-judges", for: "dos-judges" }, t("fVersion"),
     el("select", { id: "dos-judges", onchange: ev => { st.f.version = ev.target.value; render(); } },
       versions.map(v => { const o = el("option", { value: v, text: v }); if (v === st.f.version) o.selected = true; return o; }))) : null;
-  return el("header", { class: "dos-head" },
+  const cover = dossierCover(e, "div", { "aria-hidden": "true" });
+  cover.classList.add("dos-cover");
+  flyCover(cover, coverTaken(e.id));
+  return el("header", { class: "dos-head" }, el("div", { class: "dos-page" },
     el("div", { class: "dos-crumb" },
-      el("button", { type: "button", class: "link-btn dos-back", onclick: () => { st.view = "catalogue"; render(); } }, "← " + t("dosBack")),
+      el("button", { type: "button", class: "link-btn dos-back", onclick: () => { takeCover(e.id, cover.getBoundingClientRect()); st.view = "catalogue"; render(); } }, "← " + t("dosBack")),
       el("span", { class: "dos-kicker", text: [systemWord(e), purposeWord(e)].filter(Boolean).join(" · ") })),
     el("p", { class: "dos-title" }, e.title),
     e.purpose.text ? el("p", { class: "dos-purpose", text: "“" + e.purpose.text + "”" }) : null,
     e.path ? el("p", { class: "dos-path mono faint small", text: e.path }) : null,
     dl,
     el("p", { class: "dos-facts small" }, el("span", { text: facts.join(" · ") }), who ? [" · ", who] : null, judges),
-    relationsLine(e), limitsList(dossierLimits(e)));
+    relationsLine(e), limitsList(dossierLimits(e))), cover);
 }
 function relationsLine(e) {
   if (!e.relations.length) return null;
@@ -528,7 +533,7 @@ function instChapter(e) {
   const facts = (pairs) => el("dl", { class: "de-list" }, pairs.filter(p => p && p[1] != null && p[1] !== "").map(([k, v]) => el("div", null, el("dt", { text: k }), el("dd", null, v instanceof Node ? v : String(v)))));
   const see = el("button", { type: "button", class: "link-btn", onclick: () => goChapter("diagnostics") }, t("diSeePlate") + " →");
   if (ch === "conclusion") {
-    sec.append(el("p", { class: "dc-lead" }, el("span", { class: "state inst-head" }, ...headlineOf(row))));
+    sec.append(el("p", { class: "dc-lead" }, el("span", { class: "state inst-head" }, ...headlineOf(row))), ruler(row));
     if (x.kind === "tutor-health" && IN.healthReading(x).overall !== "determined") sec.append(el("p", { class: "dc-undecidable" }, el("strong", { text: t("dcUndecidable") }), " ", t("diHealthPartial", { a: x.coverage.assessed ?? "?", t: x.coverage.total ?? "?" })));
     sec.append(el("p", null, see));
     sec.append(limitsList([{ level: "note", text: t("diOwnUnits_" + x.kind) }, { level: "note", text: t("diNoSum") }, x.kind !== "p1-audit" ? { level: "note", text: t("dcNotLearning") } : null].filter(Boolean)));

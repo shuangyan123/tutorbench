@@ -388,14 +388,16 @@ Its copy is `OBSERVATORY` in
 
 - `observatory/` introduces the tool: Plate I on the first screen, then how to read a specimen,
   the views, what stays in the browser, how to run it on one's own computer, what it does not do,
-  and where to go next. (`assets/observatory/atlas-whole.webp` is the menu's picture of it.) Section colour: the tool's own indigo ink (`--lead: #3a46a0`, `observatory.css`).
+  and where to go next. (`assets/observatory/atlas-close.webp`, the tool's own flowers near by, is the menu's and the share card's picture of it.) Section colour: the tool's own indigo ink (`--lead: #3a46a0`, `observatory.css`).
 - The page opens on Plate I as live drawings (`tools/observatory-plate.json`): point at a specimen and it says
-  how that conversation went. The pictures of the views and the plate's data are taken from the tool by
+  how that conversation went. The flowers are the tool's own (`observatory/try/look/glass.js` and its parts sheet, drawn
+  on canvases by `observatory.js`); each also has a line drawing in the page, shown without scripts or if the sheet
+  does not arrive. The pictures of the views and the plate's data are taken from the tool by
   `tools/capture-observatory.mjs`; run it after a change to the sample or to a view. On a first visit
   `observatory-guide.js` points at three things in the tool, once.
 - `observatory/try/` is the tool itself in demo mode (`tools/premium-dashboard`, see its README):
-  its `index.html` with the site's bar, fonts, language rule and light-only colours; its scripts and
-  synthetic samples are copied byte for byte by the website build. `noindex`, left out of search and of
+  its `index.html` with the site's bar and language rule; its scripts, its look (`look/`: styles, pictures and
+  typefaces, without the render scripts) and its synthetic samples are copied byte for byte by the website build. `noindex`, left out of search and of
   the font subsets (`TOOL_PAGES` in `build-fonts.py`), and its policy is `connect-src 'none'`
   (`CLOSED_PAGES` in `src/cli/security-policy.ts`).
 - Not in the bar. Entries: the footer's Product column (after Run), Run's next steps, the Docs index

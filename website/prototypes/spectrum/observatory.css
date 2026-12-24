@@ -25,8 +25,13 @@
 .ob-lede { max-width: 30em; margin: clamp(16px, 2.4vh, 26px) 0 0; font: 400 clamp(16.5px, 1.22vw, 19px)/1.5 var(--f-text); color: var(--ink-2); text-wrap: pretty; }
 .ob-one { min-height: clamp(330px, 44vh, 460px); }
 .ob-big { display: grid; grid-template-columns: clamp(130px, 15.5vw, 260px) minmax(0, 1fr); gap: clamp(14px, 2vw, 34px); height: 100%; }
-.ob-one svg { align-self: end; justify-self: center; width: 100%; height: clamp(320px, 43vh, 450px); overflow: visible; }
-/* the plants: the tool's ink, one line weight at every size */
+.ob-stand { position: relative; align-self: end; width: 100%; height: clamp(320px, 43vh, 450px); }
+.ob-one svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* the plants are drawn on canvases by observatory.js, with the tool's own flowers. The line drawings under them show
+   where scripts are off (noscript.css) or the flowers cannot be loaded, in the tool's ink, one line weight at every size */
+.ob .line { visibility: hidden; } .ob-stand canvas { position: absolute; inset: 0 auto auto 0; }
+.ob[data-flowers="no"] .line { visibility: visible; }
+.ob[data-flowers="no"] canvas { display: none; }
 .ob :is(.ob-one, .ob-field, .ob-wait) svg { fill: none; stroke: #434a63; stroke-width: 1.4px; stroke-linecap: round; }
 .ob :is(.ob-one, .ob-field, .ob-wait) svg > * { vector-effect: non-scaling-stroke; }
 .ob :is(.ob-one, .ob-field, .ob-wait) svg .x { stroke: var(--ob-red); }
@@ -46,7 +51,7 @@
 .ob-one li.gave { color: var(--ob-red); }
 .ob-one li.more { font: 400 14px/1.4 var(--f-ui); color: var(--ink-3); }
 :root .ob-one :lang(zh-CN) li { font-style: normal; font-size: 16px; line-height: 1.6; }
-.ob-one .grow svg { animation: ob-grow .62s cubic-bezier(.35, .1, .25, 1) backwards; }
+.ob[data-flowers="no"] .ob-one .grow svg { animation: ob-grow .62s cubic-bezier(.35, .1, .25, 1) backwards; }
 @keyframes ob-grow { from { clip-path: inset(100% -20% -4% -20%); } to { clip-path: inset(-10% -20% -4% -20%); } }
 .ob-one .grow li { animation: ob-in .32s calc(var(--i) * 70ms + 60ms) backwards; }
 @keyframes ob-in { from { opacity: 0; } }
@@ -57,8 +62,12 @@
 .ob-plate1 > ol > li > p { display: flex; align-items: baseline; gap: 10px; margin: 0; padding-bottom: 7px; font: 400 14px/1.2 var(--f-ui); color: var(--ink-2); white-space: nowrap; }
 .ob-plate1 > ol > li > p b { min-width: 1.9em; font: 400 26px/1 var(--f-display); font-variant-numeric: lining-nums; color: var(--ink); }
 .ob-plate1 > ol > li > p small { font-size: .55em; color: var(--ink-3); }
-.ob-field { display: flex; }
-.ob-field button { flex: 1 1 0; max-width: 40px; min-width: 24px; height: clamp(46px, 7.2vh, 76px); padding: 0; border: 0; background: none; cursor: pointer; }
+/* --k, the size of a plant's parts, follows the place a plant has in the longest row (29 of them); --t is how many of them tall it stands */
+.ob-field { --k: calc((min(100vw, var(--maxw)) - 2 * var(--gutter) - 172px) / 29 * .43); display: flex; align-items: flex-end; padding-top: 12px; }
+.ob-field button { position: relative; flex: 1 1 0; max-width: 40px; min-width: 24px; height: calc(var(--k) * var(--t) + 4px); padding: 0; border: 0; background: none; font-size: var(--k); cursor: pointer; }
+.ob-field button:is(:hover, :focus-visible, [aria-pressed="true"]) { z-index: 1; }
+.ob-field canvas, .ob-wait canvas { position: absolute; left: 50%; bottom: calc(var(--k) * -.5); transform: translateX(-50%); transform-origin: 50% calc(100% - var(--k) * .5); transition: transform .22s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+.ob-field button:is(:hover, :focus-visible, [aria-pressed="true"]) canvas { transform: translateX(-50%) scale(1.42); }
 .ob-field svg { display: block; width: 100%; height: 100%; overflow: visible; transform-origin: 50% 100%; transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
 .ob-field button:is(:hover, :focus-visible, [aria-pressed="true"]) svg { transform: scale(1.42); stroke-width: 2px; }
 .ob-field button.needs_review svg { stroke: #7a8098; }
@@ -72,7 +81,11 @@
 .ob-read { margin-top: clamp(56px, 7.4vw, 110px); }
 .ob-read { position: relative; }
 .ob-read-g { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 5vw, 90px); align-items: end; padding-top: clamp(28px, 4vw, 60px); }
-.ob-drawing { display: block; width: 100%; height: min(66vh, 560px); fill: none; stroke: #434a63; stroke-width: .3; stroke-linecap: round; }
+.ob-read-d { position: relative; height: min(66vh, 560px); }
+.ob-plant { position: absolute; inset: 0; }
+.ob-heads { display: flex; flex-wrap: wrap; gap: 4px 26px; margin-top: 10px; }
+.ob-heads > span { display: inline-flex; align-items: center; gap: 4px; font: 400 15px/1.3 var(--f-ui); } .ob-heads canvas { width: 56px; height: 52px; }
+.ob-drawing { display: block; width: 100%; height: 100%; fill: none; stroke: #434a63; stroke-width: .3; stroke-linecap: round; }
 .ob-drawing .ground { stroke-width: .16; }
 .ob-drawing .x { stroke: var(--ob-red); }
 .ob-drawing circle { fill: #434a63; stroke: none; opacity: 0; transition: opacity .25s; }
@@ -81,7 +94,7 @@
 [data-lit="head"] [data-part="head"], [data-lit="stem"] [data-part="stem"], [data-lit="leaf"] [data-part="leaf"], [data-lit="red"] [data-part="red"] { opacity: 1 !important; stroke-width: .62; }
 [data-lit="stem"] .ob-drawing circle { opacity: 1; }
 .ob-parts { margin: clamp(18px, 2.4vw, 34px) 0 0; }
-.ob-parts > div { display: grid; grid-template-columns: 7.4em minmax(0, 1fr); gap: 4px 22px; align-items: baseline; padding: 15px 0 16px; border-top: var(--rule-3); cursor: default; transition: opacity .25s; }
+.ob-parts > div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 4px 22px; align-items: baseline; padding: 15px 0 16px; border-top: var(--rule-3); cursor: default; transition: opacity .25s; }
 .ob-parts dt { font: var(--serif-w, 500) var(--d3)/1.08 var(--f-display); font-size: var(--d3); color: var(--ink); }
 .ob-parts > div { font-size: 1rem; }
 .ob-parts dd { margin: 0; font: 400 18px/1.5 var(--f-text); color: var(--ink-2); }
@@ -132,8 +145,9 @@
 
 /* ---- the end: the plants without a head yet */
 .ob-end { margin-top: clamp(64px, 8.2vw, 120px); padding-bottom: clamp(30px, 4vw, 60px); }
-.ob-wait { display: flex; justify-content: space-between; align-items: end; border-bottom: var(--rule-2); margin-bottom: clamp(24px, 3vw, 44px); }
-.ob .ob-wait svg { flex: 1 1 0; min-width: 0; height: clamp(110px, 16vw, 250px); stroke: #7a8098; stroke-width: 1.8px; overflow: visible; }
+.ob-wait { --k: clamp(13px, 1.9vw, 30px); display: flex; justify-content: space-between; align-items: end; border-bottom: var(--rule-2); margin-bottom: clamp(24px, 3vw, 44px); font-size: var(--k); }
+.ob-wait > span { position: relative; flex: 1 1 0; min-width: 0; height: calc(var(--k) * var(--t) + 4px); }
+.ob .ob-wait svg { display: block; width: 100%; height: 100%; stroke: #7a8098; stroke-width: 1.8px; overflow: visible; }
 .ob-end h2 { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(34px, 4.6vw, 74px); line-height: 1.02; letter-spacing: -.016em; max-width: 15em; text-wrap: balance; }
 .ob-end p { max-width: 34em; margin: 16px 0 0; font: 400 clamp(17px, 1.3vw, 20px)/1.5 var(--f-text); color: var(--ink-2); }
 .ob-end p:last-child { margin-top: 26px; }
@@ -143,7 +157,8 @@
   .ob-read-g, .ob-private, .ob-local, .ob-limits { grid-template-columns: minmax(0, 1fr); }
   .ob-open-g { gap: 0 24px; }
   .ob-big { grid-template-columns: 84px minmax(0, 1fr); }
-  .ob-drawing { height: 320px; }
+  .ob-read-d { height: 340px; }
+  .ob-field { --k: calc((100vw - 2 * var(--gutter)) / 29 * .43); }
   /* a row's name goes above it: the longest row needs the whole width */
   .ob-plate1 > ol > li { grid-template-columns: minmax(0, 1fr); padding-top: 14px; }
   .ob-plate1 > ol > li > p { padding-bottom: 0; }
@@ -151,11 +166,11 @@
 @media (max-width: 760px) {
   .ob-open-g { grid-template-columns: minmax(0, 1fr); }
   .ob-one { margin-top: 26px; min-height: 0; }
-  .ob-one svg { height: 200px; }
+  .ob-stand { height: 200px; }
   .ob-big { grid-template-columns: 84px minmax(0, 1fr); height: auto; }
   /* the rows wrap, and the conversation opens under the row that was touched */
-  .ob-field { flex-wrap: wrap; row-gap: 4px; }
-  .ob-field button { flex: 0 0 calc(100% / 13); max-width: none; height: 62px; border-bottom: 1px solid rgba(67, 74, 99, .3); }
+  .ob-field { --k: calc((100vw - 2 * var(--gutter)) / 13 * .43); flex-wrap: wrap; row-gap: 12px; }
+  .ob-field button { flex: 0 0 calc(100% / 13); max-width: none; border-bottom: 1px solid rgba(67, 74, 99, .3); }
   .ob-plate1 > ol > li { border-bottom: 0; }
   .ob-field :not(.needs_review) + .needs_review { margin-left: 0; }
   .ob-plate1 .ob-one { padding: 18px 0 8px; border-bottom: var(--rule-2); }
@@ -166,6 +181,6 @@
   .ob-view-list li > p, .ob-view-list[data-live] li:not([data-on]) > p { display: block; }
   .ob-view-list h3 a, .ob-view-list li[data-on] h3 a { color: var(--ink); }
 }
-@media (prefers-reduced-motion: reduce) { .ob-one .grow :is(svg, li) { animation: none; } .ob-field svg, .ob-view-list figure { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ob-one .grow :is(svg, li) { animation: none; } .ob-field :is(svg, canvas), .ob-view-list figure { transition: none; } }
 @media (forced-colors: active) { .ob svg { stroke: CanvasText !important; } .ob circle:not(.d, .o) { fill: CanvasText !important; } }
 @media print { .ob-one { min-height: 0; } .ob-view-list { min-height: 0; } .ob-view-list figure { display: none; } .ob-plate1 { display: none; } }

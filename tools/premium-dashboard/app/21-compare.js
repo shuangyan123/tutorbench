@@ -12,8 +12,9 @@
 // repeat, and never grants research eligibility or a causal reading. Calibration and probe batches are compared in
 // app/07 (unchanged).
 "use strict";
-/* global $, M, PAGE_BASE, catalogueNow, cellPick, ciText, clear, code, collectInstruments, colon, dropTabs, DROPS, el, focusCell, langShort, load, loadSample,
-  mark, openRun, pct, plateHead, promptName, relayout, render, select, shortHash, st, t, textBox, tOr, verdictMark, whyText */
+/* global $, DROPS, M, PAGE_BASE, VERDICT_ORDER, byCard, catalogueNow, cellPick, ciText, clear, code,
+  collectInstruments, colon, dropTabs, el, focusCell, langShort, load, loadSample, mark, openRun, pct, plateHead,
+  promptName, relayout, render, select, shortHash, specimen, st, t, tOr, textBox, verdictMark, whyText, wireField */
 /* exported cmpOpenDemo, cmpSideList, renderCompare */
 
 const CX = globalThis.ObservatoryCompare;
@@ -267,10 +268,19 @@ function replayNote(A, B) {
 // none), the whole and the common denominators side by side, and the cases that did not match.
 function cmpResults(res, read, A, B) {
   const m = res.matched;
-  const head = (s, sum) => el("div", { class: "cmp-head " + s.toLowerCase() },
+  // The conversations a rate counts, as plants: the scored runs in the cases both sides scored, and only when they are
+  // as many as the contract counted.
+  const common = res.cells.filter(c => c.status === "matched");
+  const bed = (s, sum, g) => {
+    const vs = common.flatMap(c => CX.runsIn(g.views, c.cell)).filter(v => v.state === "scored").sort((x, y) => VERDICT_ORDER[x.verdict] - VERDICT_ORDER[y.verdict] || byCard(x, y));
+    if (!vs.length || vs.length !== sum.scored) return null;
+    const field = el("div", { class: "field", role: "group", "aria-label": s + " · " + t("cmpPassOf", { p: sum.good + sum.flawed, n: sum.scored }) }, el("canvas", { class: "glass-row", "aria-hidden": "true" }), vs.map(specimen));
+    wireField(field); return field;
+  };
+  const head = (s, sum, g) => el("div", { class: "cmp-head " + s.toLowerCase() },
     el("span", { class: "mk-label " + s.toLowerCase(), text: s }),
     el("span", { class: "cmp-rate", text: sum.passRate == null ? "—" : pct(sum.passRate) + "%" }),
-    el("span", { class: "small muted", text: sum.passRate == null ? t("cmpNoScored") : t("cmpPassOf", { p: sum.good + sum.flawed, n: sum.scored }) + " · " + ciText(sum) }));
+    el("span", { class: "small muted", text: sum.passRate == null ? t("cmpNoScored") : t("cmpPassOf", { p: sum.good + sum.flawed, n: sum.scored }) + " · " + ciText(sum) }), bed(s, sum, g));
   const nullWhy = res.status === "incomparable" ? "incomparable" : res.status === "unknown" ? "unknown" : !m.cells ? "cells" : "rates";
   const delta = m.delta == null
     ? el("div", { class: "cmp-delta none", "data-null": nullWhy }, el("span", { class: "d", text: "—" }), el("span", { class: "u", text: t("cmpDeltaNull_" + nullWhy) }))
@@ -302,7 +312,7 @@ function cmpResults(res, read, A, B) {
       el("span", { class: "faint", text: "#" + (v.record.repeat && v.record.repeat.index != null ? v.record.repeat.index : "—") })))) : null;
   const counts = CX.CELL_STATUSES.map(s => [s, res.cells.filter(c => c.status === s).length]).filter(([, n]) => n);
   return el("div", { class: "block cmp-results" },
-    el("div", { class: "cmp-heads" }, head("A", m.a), delta, head("B", m.b)),
+    el("div", { class: "cmp-heads glass", "data-plot": "cmp", "data-widest": "78" }, head("A", m.a, A), delta, head("B", m.b, B)),
     el("p", { class: "small muted cmp-heads-note", text: t(m.cells === 1 ? "cmpCommonNoteOne" : "cmpCommonNote", { n: m.cells }) }),
     el("div", { class: "cmp-res-cols" }, table,
       el("div", { class: "cmp-cover" }, el("h4", { class: "cmp-sub", text: t("cmpCoverTitle") }),
