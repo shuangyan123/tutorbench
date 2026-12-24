@@ -23,7 +23,7 @@
 .ob-open-g { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 0 clamp(28px, 4vw, 64px); }
 .ob-title { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(44px, 5.6vw, 92px); line-height: .96; letter-spacing: -.02em; }
 .ob-lede { max-width: 30em; margin: clamp(16px, 2.4vh, 26px) 0 0; font: 400 clamp(16.5px, 1.22vw, 19px)/1.5 var(--f-text); color: var(--ink-2); text-wrap: pretty; }
-.ob-one { min-height: clamp(330px, 44vh, 460px); }
+.ob-one { height: clamp(330px, 44vh, 460px); }   /* one height for every conversation: the rows under it never move */
 .ob-big { display: grid; grid-template-columns: clamp(130px, 15.5vw, 260px) minmax(0, 1fr); gap: clamp(14px, 2vw, 34px); height: 100%; }
 .ob-stand { position: relative; align-self: end; width: 100%; height: clamp(320px, 43vh, 450px); }
 .ob-one svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -41,7 +41,7 @@
 .ob :is(.ob-one, .ob-field, .ob-wait) circle.d { fill: none; stroke: var(--ink-3); stroke-dasharray: 3 3; }
 .ob :is(.ob-one) svg { stroke-width: 2px; }
 .ob-one svg .x { stroke-width: 3px; }
-.ob-one .ob-big > div { align-self: end; padding-bottom: 2px; }
+.ob-one .ob-big > div:last-child { align-self: start; }
 .ob-who { margin: 0 0 10px; font: 400 14px/1.4 var(--f-ui); color: var(--ink-3); }
 .ob-who b { font-weight: 600; color: var(--lead-deep); }
 .ob-one:has([data-k="fail"]) .ob-who b { color: var(--ob-red); }
@@ -72,7 +72,8 @@
 .ob-field button:is(:hover, :focus-visible, [aria-pressed="true"]) svg { transform: scale(1.42); stroke-width: 2px; }
 .ob-field button.needs_review svg { stroke: #7a8098; }
 .ob-field .needs_review:first-of-type, .ob-field :not(.needs_review) + .needs_review { margin-left: 14px; }
-.ob-plate1 figcaption { margin-top: 12px; font: italic 400 16px/1.45 var(--f-text); color: var(--ink-3); }
+.ob-cols { display: grid; grid-template-columns: 62px 110px minmax(0, 1fr); margin: 0 0 -6px; font: 400 14px/1.3 var(--f-ui); color: var(--ink-3); }
+.ob-plate1 figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 28px; margin-top: 12px; font: italic 400 16px/1.45 var(--f-text); color: var(--ink-3); }
 :root[data-lang="zh"] .ob-title { font-weight: 600; font-size: clamp(36px, 4.4vw, 70px); line-height: 1.18; letter-spacing: 0; }
 :root[data-lang="zh"] .ob-lede { font-size: clamp(16px, 1.1vw, 17.5px); line-height: 1.8; }
 :root[data-lang="zh"] .ob-plate1 figcaption { font-style: normal; font-size: 16px; }
@@ -85,6 +86,7 @@
 .ob-plant { position: absolute; inset: 0; }
 .ob-heads { display: flex; flex-wrap: wrap; gap: 4px 26px; margin-top: 10px; }
 .ob-heads > span { display: inline-flex; align-items: center; gap: 4px; font: 400 15px/1.3 var(--f-ui); } .ob-heads canvas { width: 56px; height: 52px; }
+.ob-plate1 .ob-heads { gap: 0 18px; margin: 0; font-style: normal; color: var(--ink-2); }
 .ob-drawing { display: block; width: 100%; height: 100%; fill: none; stroke: #434a63; stroke-width: .3; stroke-linecap: round; }
 .ob-drawing .ground { stroke-width: .16; }
 .ob-drawing .x { stroke: var(--ob-red); }
@@ -114,7 +116,14 @@
 .ob-view-list img { display: block; width: 100%; height: auto; }
 /* a large screen: the view runs on to the window's own margin, large enough to read */
 @media (min-width: 1400px) { .ob-view-list { --more: calc(50vw - 640px); min-height: calc((121px + 50vw) * .67); } .ob-view-list figure { width: calc(63% + var(--more)); right: calc(-1 * var(--more)); } }
-.ob-view-list[data-live] li:not([data-on]) > p { display: none; }
+/* the names stay where they are: the line of the one pointed at stands in one place under them, as high as the longest line needs */
+@media (min-width: 761px) {
+  .ob-view-list[data-live] { display: grid; grid-template-columns: 33% minmax(0, 1fr); grid-template-rows: repeat(7, auto) 1fr; }
+  .ob-view-list[data-live] li { display: contents; }
+  .ob-view-list[data-live] h3 { grid-column: 1; border-top: var(--rule-3); }
+  .ob-view-list[data-live] li > p { grid-area: 8 / 1; align-self: start; padding: 16px 1em 0 0; border-top: var(--rule-3); }
+  .ob-view-list[data-live] li:not([data-on]) > p { visibility: hidden; }
+}
 .ob-readme { margin: 26px 0 0; }
 .ob-readme .text-link { display: inline-flex; gap: 6px; align-items: center; }
 :root[data-lang="zh"] :is(.ob-parts dd, .ob-view-list li > p) { font-size: 16px; line-height: 1.75; }
@@ -161,11 +170,11 @@
   .ob-field { --k: calc((100vw - 2 * var(--gutter)) / 29 * .43); }
   /* a row's name goes above it: the longest row needs the whole width */
   .ob-plate1 > ol > li { grid-template-columns: minmax(0, 1fr); padding-top: 14px; }
-  .ob-plate1 > ol > li > p { padding-bottom: 0; }
+  .ob-plate1 > ol > li > p { padding-bottom: 0; } .ob-cols { grid-template-columns: 62px 1fr auto; margin-bottom: 0; }
 }
 @media (max-width: 760px) {
   .ob-open-g { grid-template-columns: minmax(0, 1fr); }
-  .ob-one { margin-top: 26px; min-height: 0; }
+  .ob-one { margin-top: 26px; height: auto; }
   .ob-stand { height: 200px; }
   .ob-big { grid-template-columns: 84px minmax(0, 1fr); height: auto; }
   /* the rows wrap, and the conversation opens under the row that was touched */
@@ -178,9 +187,8 @@
   .ob-view-list { min-height: 0; }
   .ob-view-list li { width: auto; }
   .ob-view-list figure { position: static; width: auto; margin: 0 0 22px; opacity: 1; visibility: visible; }
-  .ob-view-list li > p, .ob-view-list[data-live] li:not([data-on]) > p { display: block; }
   .ob-view-list h3 a, .ob-view-list li[data-on] h3 a { color: var(--ink); }
 }
 @media (prefers-reduced-motion: reduce) { .ob-one .grow :is(svg, li) { animation: none; } .ob-field :is(svg, canvas), .ob-view-list figure { transition: none; } }
 @media (forced-colors: active) { .ob svg { stroke: CanvasText !important; } .ob circle:not(.d, .o) { fill: CanvasText !important; } }
-@media print { .ob-one { min-height: 0; } .ob-view-list { min-height: 0; } .ob-view-list figure { display: none; } .ob-plate1 { display: none; } }
+@media print { .ob-one { height: auto; } .ob-view-list { min-height: 0; } .ob-view-list figure { display: none; } .ob-plate1 { display: none; } }

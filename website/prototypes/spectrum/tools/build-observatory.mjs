@@ -60,6 +60,9 @@ const plateRows = () => {
   return PLATE.rows.map((row) => `<li><p><b>${esc(row.rate)}<small>%</small></b><span>${esc(row.name.replace(" (synthetic)", ""))}</span></p><div class="ob-field" role="group" aria-label="${esc(row.name)}">${row.runs.map((d) => { at += 1; return `<button type="button" class="${d.k}" style="--t:${tall(d)}" data-run="${at}" tabindex="-1" aria-label="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-en="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-zh="${KIND[d.k][1]}，${esc(CARD[d.c][1])}，${d.n} 轮">${plant(d)}</button>`; }).join("")}</div></li>`).join("\n          ");
 };
 
+// the four ways a flower can stand, each with its word: under the plate, and again in the key
+const HEADS = `<span class="ob-heads">${Object.entries(KIND).map(([kind, [en, zh]]) => `<span><canvas data-head="${kind}" aria-hidden="true"></canvas>${bi(esc(en), esc(zh))}</span>`).join("")}</span>`;
+
 const VIEW = ["overview", "calibration", "compare", "runs", "checks", "instruments", "workbench"];
 // 63% of the column, and past its edge on a wide screen (observatory.css .ob-view-list); the whole of it on a phone
 const VIEW_SIZES = "(max-width: 700px) 92vw, (max-width: 1399px) 58vw, 57vw";
@@ -90,10 +93,11 @@ function aboutPage() {
       </div>
       <div class="ob-one" data-one aria-live="polite">${START.map((n, i) => `<div class="${["en", "zh"][i]} ob-big" data-run="${n}"${i ? ' lang="zh-CN"' : ""}><div class="ob-stand">${plant(RUNS[n], true)}</div><div><p class="ob-who"><b>${KIND[RUNS[n].k][i]}</b> ${esc(CARD[RUNS[n].c][i])}</p><ol>${RUNS[n].t.map((t, k) => `<li${k % 2 ? ' class="tutor"' : ""}>${esc(PLATE.texts[t])}</li>`).join("")}</ol></div></div>`).join("")}</div>
       <figure class="ob-plate1">
+        <p class="ob-cols"><span>${bi("Passed", "通过率")}</span><span>${bi("Tutor", "导师")}</span><span>${bi("One flower is one conversation", "一株花是一段对话")}</span></p>
         <ol>
           ${plateRows()}
         </ol>
-        <figcaption>${biE(h.caption)} ${bi("Point at a plant to hear its conversation.", "指到哪一株，就能看到它是哪一段对话。")}</figcaption>
+        <figcaption><span>${biE(h.caption)} ${bi("Point at a plant to hear its conversation.", "指到哪一株，就能看到它是哪一段对话。")}</span>${HEADS}</figcaption>
       </figure>
     </div>
     <script type="application/json" data-plate-data>${JSON.stringify({ kind: KIND, card: CARD, texts: PLATE.texts, runs: RUNS.map((d) => ({ k: d.k, h: d.h, x: d.x, n: d.n, ...(d.left ? { left: 1 } : {}), s: d.s, c: d.c, l: d.l, w: d.who, t: d.t })) }).replaceAll("<", "\\u003c")}</script>
@@ -105,7 +109,7 @@ function aboutPage() {
       <div>
         <h2 id="read-title" class="jx-h2 zh-keep">${head2(C.read.titleLead, C.read.titleAccent)}</h2>
         ${biPE("p", "jx-p", C.read.intro)}
-        <dl class="ob-parts">${C.read.parts.map(([term, text], i) => `<div data-for="${PART[i]}"${i === 3 ? ' class="ob-red"' : ""}><dt>${biE(term)}</dt><dd>${biE(text)}${i ? "" : `<span class="ob-heads">${Object.entries(KIND).map(([kind, [en, zh]]) => `<span><canvas data-head="${kind}" aria-hidden="true"></canvas>${bi(esc(en), esc(zh))}</span>`).join("")}</span>`}</dd></div>`).join("")}</dl>
+        <dl class="ob-parts">${C.read.parts.map(([term, text], i) => `<div data-for="${PART[i]}"${i === 3 ? ' class="ob-red"' : ""}><dt>${biE(term)}</dt><dd>${biE(text)}${i ? "" : HEADS}</dd></div>`).join("")}</dl>
       </div>
     </div>
   </section>
