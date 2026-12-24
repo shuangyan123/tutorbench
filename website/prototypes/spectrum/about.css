@@ -31,10 +31,10 @@
 /* the opening: the composing stick fills the width, coming up out of the page's light, and the title is set above it */
 .ab-head { position: relative; padding-top: calc(var(--bar-h) + clamp(28px, 3.2vw, 48px)); overflow: clip; }
 .ab-head .essay-title { position: relative; z-index: 2; margin-left: var(--edge); max-width: none; font-size: clamp(44px, 6.7vw, 124px); line-height: .93; letter-spacing: -.022em; }
-.ab-plate { position: relative; margin: clamp(-240px, -14.6vw, -80px) 0 0; }
-.ab-plate img { display: block; width: 100%; height: min(60vw, 1000px); object-fit: cover; object-position: 50% 70%; -webkit-mask-image: linear-gradient(transparent 0, #000 26%); mask-image: linear-gradient(transparent 0, #000 26%); }
-.ab-plate figcaption { position: absolute; right: max(var(--gutter), calc((100vw - 1680px) / 2)); bottom: 6%; width: min(17em, 15vw); font: italic 400 16px/1.45 var(--f-text); color: #2b2e36; }
-.ab-say { position: absolute; z-index: 2; right: max(var(--gutter), calc((100vw - 1680px) / 2)); bottom: min(25vw, 420px); width: min(23vw, 370px); }
+.ab-plate { position: relative; margin: clamp(-374px, -14.6vw, -80px) 0 0; }
+.ab-plate img { display: block; width: 100%; height: min(60vw, 1536px); object-fit: cover; object-position: 50% 0; -webkit-mask-image: linear-gradient(transparent 0, #000 26%); mask-image: linear-gradient(transparent 0, #000 26%); }
+.ab-plate figcaption { position: absolute; right: max(var(--gutter), min(6vw, calc((100vw - 1680px) / 2))); bottom: 6%; width: min(17em, 15vw); font: italic 400 16px/1.45 var(--f-text); color: #2b2e36; }
+.ab-say { position: absolute; z-index: 2; right: max(var(--gutter), min(6vw, calc((100vw - 1680px) / 2))); bottom: min(25vw, 640px); width: min(23vw, 370px); }
 .ab-say p { margin: 0; font: 400 clamp(16px, 1.32vw, 20px)/1.5 var(--f-text); color: #1c1f27; text-wrap: pretty; }
 .ab-say p + p { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; }
 .ab-say a { border-bottom: 1px solid currentColor; padding-top: 4px; }
@@ -128,9 +128,9 @@
 .cm-pic { position: absolute; inset: 0; margin: 0; }
 .cm-pic img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; -webkit-mask-image: linear-gradient(#000 74%, transparent); mask-image: linear-gradient(#000 74%, transparent); }
 .cm-open > .wrap { position: relative; padding-block: calc(var(--bar-h) + 28px) clamp(40px, 5vw, 72px); }
-.cm-title { max-width: 5.9em; font: var(--serif-w, 500) clamp(44px, 6.6vw, 100px)/.95 var(--f-display); letter-spacing: -.022em; }
-:root[data-lang="zh"] .cm-title { max-width: 7.3em; font-size: clamp(38px, 4.6vw, 70px); line-height: 1.14; letter-spacing: 0; }
-.cm-dek { max-width: 25em; margin: clamp(18px, 2vw, 30px) 0 0; font: 400 clamp(17px, 1.35vw, 20px)/1.5 var(--f-text); color: #1f232d; text-wrap: pretty; }
+.cm-title { max-width: 5.9em; font: var(--serif-w, 500) clamp(44px, 6.6vw, 80px)/.95 var(--f-display); letter-spacing: -.022em; }
+:root[data-lang="zh"] .cm-title { max-width: 7.3em; font-size: clamp(38px, 4.6vw, 62px); line-height: 1.14; letter-spacing: 0; }
+.cm-dek { max-width: 22em; margin: clamp(18px, 2vw, 30px) 0 0; font: 400 clamp(17px, 1.35vw, 20px)/1.5 var(--f-text); color: #1f232d; text-wrap: pretty; }
 :root[data-lang="zh"] .cm-dek { line-height: 1.8; }
 .cm-status { margin: 22px 0 0; font: 400 14px/1.5 var(--f-ui); color: #2b2f3a; }
 .cm-status strong { color: var(--ink); font-weight: 600; margin-right: .6em; }
