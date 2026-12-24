@@ -69,12 +69,13 @@ function renderDesk() {
 }
 const deskHour = () => { const h = new Date().getHours(); return h >= 5 && h < 10 ? "morning" : h >= 10 && h < 16 ? "day" : h >= 16 && h < 19 ? "evening" : "night"; };
 // The pictures there are (look/desk-<light>-<dossiers>.webp): the pile that is nearest to the count.
-const DESK_PILES = [11];
+const DESK_PILES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const deskPhoto = (pile, alt) => el("img", { src: GLASS.BASE + "desk-" + deskHour() + "-" + pile + ".webp", width: "1760", height: "1440", alt, decoding: "async" });
 function deskPicture(D) {
   const n = D.needs.length + (D.unplaced ? 1 : 0), pile = DESK_PILES.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
-  const hour = deskHour(), words = t(n === 1 ? "deskPileOne" : "deskPile", { n: fmtInt(n) });
-  return el("figure", { class: "desk-pic" }, el("img", { src: GLASS.BASE + "desk-" + hour + "-" + pile + ".webp", width: "1760", height: "1440", alt: n ? words : "", decoding: "async" }),
-    el("figcaption", null, el("span", { text: t("deskLight_" + hour) }), n && pile === n ? el("span", { text: words }) : null));
+  const words = t(n === 1 ? "deskPileOne" : "deskPile", { n: fmtInt(n) });
+  return el("figure", { class: "desk-pic" }, deskPhoto(pile, n ? words : ""),
+    el("figcaption", null, el("span", { text: t("deskLight_" + deskHour()) }), n && pile === n ? el("span", { text: words }) : null));
 }
 // One thing that waits: what it is in large type, which evaluation, the chapter it opens on, and when. A click anywhere on
 // the line does what its button does.

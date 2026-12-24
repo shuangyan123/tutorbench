@@ -78,9 +78,9 @@ function batchTable(rows) {
       el("td", { class: "dt-bar" }, el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + pctDone + "%" }))),
       el("td", { class: "num dt-done", text: String(b.done) }),
       el("td", { class: "dt-of", text: "/ " + (b.planned ?? "?") }),
-      el("td", { class: "num", text: usd(b.spentUsd) }),
-      el("td", { class: "num", text: usd(b.budgetUsd) }),
-      el("td", { class: "num" + (b.hardCapReached ? " stopped" : ""), text: usd(b.hardCapUsd) }));
+      el("td", { class: "num", "data-k": t("btSpent"), text: usd(b.spentUsd) }),
+      el("td", { class: "num", "data-k": t("btBudget"), text: usd(b.budgetUsd) }),
+      el("td", { class: "num" + (b.hardCapReached ? " stopped" : ""), "data-k": t("btCap"), text: usd(b.hardCapUsd) }));
     const notes = [
       b.hardCapReached ? el("span", { class: "stopped", text: "✕ " + t("hardCapReached") }) : null,
       b.alsoStopped ? el("span", { class: "stopped", text: "✕ " + t("alsoStopped", { r: code(b.alsoStopped) }) }) : null,

@@ -2,9 +2,9 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, GLASS, M, clear, code, colon, el, fmtInt, hint, isPicked, isSpot, kindOf, langShort, leadTitle, mark,
-  openRun, openRunId, renderRail, saveFile, secs, specimenData, spotText, st, studentData, syncHash, t, tOr, usd, views,
-  whenShort, whoOf, whyText */
+/* global $, GLASS, M, clear, code, colon, el, fmtInt, hint, innerWidth, isPicked, isSpot, kindOf, langShort, leadTitle,
+  mark, openRun, openRunId, renderRail, saveFile, secs, specimenData, spotText, st, studentData, syncHash, t, tOr, usd,
+  views, whenShort, whoOf, whyText */
 /* exported noteUi, textBox, timelineSection */
 
 // ---------- notes ----------
@@ -199,13 +199,14 @@ function marked(text, query) {
 const drawerQuery = () => ((st.view === "runs" || (st.view === "dossier" && st.dossier && st.dossier.ch === "evidence")) && st.runFilter.q ? M.parseQuery(st.runFilter.q) : null);
 const textBox = text => el("div", { class: "text" }, marked(text, drawerQuery()));
 // The conversation as its plant, laid along the line: how many turns it took, how much help each gave, and how it ended.
-const BED = { w: 372, h: 58, k: 21, step: 20 };
+// On a narrower sheet the plants come smaller, so the columns after them stay in sight.
+const bedSize = () => { const s = innerWidth > 1700 ? 1 : innerWidth > 1400 || innerWidth <= 860 ? .74 : .56; return { w: 372 * s, h: Math.round(58 * s), k: 21 * s, step: 20 * s }; };
 function layPlant(v, beds) {
   const r = v.record, rr = M.isCalibrationKind(r.batchKind) ? M.reportRun(st.dataset, r.runId) : null;
   const d = M.isCalibrationKind(r.batchKind) ? studentData(r, rr ? rr.run : null) : specimenData(v);
   if (!d.n) return el("span", { class: "faint", text: "—" });
-  const c = el("canvas", { class: "bed", "aria-hidden": "true" }), step = Math.min(BED.step, (BED.w - BED.k * 2.3) / d.n);
-  beds.push(() => GLASS.lay(c, d, { ...BED, step, seed: GLASS.seedOf(r.runId) }));
+  const c = el("canvas", { class: "bed", "aria-hidden": "true" }), size = bedSize(), step = Math.min(size.step, (size.w - size.k * 2.3) / d.n);
+  beds.push(() => GLASS.lay(c, d, { ...size, step, seed: GLASS.seedOf(r.runId) }));
   return c;
 }
 function renderRunsOnly() { clear($("runs")); renderRuns(views()); }
@@ -253,9 +254,9 @@ function renderRuns(vs) {
       el("td", { class: "course" }, layPlant(v, beds)),
       el("td", { class: "who", text: whoOf(r) }),
       el("td", { class: "card" }, el("span", { text: r.card.id }), v.olderCard ? el("span", { class: "older", text: "v" + r.card.version + " · " + t("olderCard") }) : null),
-      el("td", { text: langShort(r.card.lang) + " #" + r.repeat.index }),
-      el("td", { class: "muted", text: code(r.end.reason) }),
-      el("td", { class: "muted", "data-tip": r.createdAt || null, text: whenShort(r.createdAt) })));
+      el("td", { class: "lang", text: langShort(r.card.lang) + " #" + r.repeat.index }),
+      el("td", { class: "muted end", text: code(r.end.reason) }),
+      el("td", { class: "muted when", "data-tip": r.createdAt || null, text: whenShort(r.createdAt) })));
     // Where the words were found, across the whole row; clicking it opens the conversation there too.
     if (hit) body.append(el("tr", { class: "hit-row", onclick: open, "aria-hidden": "true" }, el("td", { colspan: String(head.length) },
       el("div", { class: "hit" }, el("span", { class: "hit-where", text: hitWhere(hit, (hits.get(r.runId) || []).length) }), el("span", { class: "hit-text" }, marked(snippet(hit.text, query), query))))));

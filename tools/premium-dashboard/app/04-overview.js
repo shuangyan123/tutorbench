@@ -2,8 +2,8 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DROPS, GLASS, M, WB_TOKEN, cardsOf, clear, code, el, fmtInt, goChapter, isEval, kindLabel, kindOf,
-  langShort, loadSample, openRun, pip, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText */
+/* global $, DROPS, GLASS, M, WB_TOKEN, cardsOf, clear, code, deskPhoto, el, fmtInt, goChapter, isEval, kindLabel,
+  kindOf, langShort, loadSample, openRun, pip, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText */
 /* exported SPH, SPW, SP_ROOM, cellPick, dropTabs, focusCell, h3, head, leadTitle, pairRow, partInText, promptName,
   renderAttention, renderBoard, renderSpread, renderStart, renderTrend, renderValue, spotText, tutorKeys, tutorRows */
 
@@ -14,7 +14,7 @@ const START_COMMAND = "npm run observatory";
 function renderStart() {
   const box = $("start");
   box.append(el("header", { class: "plate-head" }, el("div", { class: "title" },
-    el("h2", { id: "start-title", text: t("startTitle") }), el("p", { class: "lede", text: t("startNote") + " " + t("localOnly") }))));
+    el("h2", { id: "start-title", class: "lead", text: t("startTitle") }), el("p", { class: "lede" }, t("startNote"), " ", el("span", { text: t("localOnly") })))));
   const ways = [
     [t("startSampleK"), t("startSampleText"), el("button", { type: "button", class: "btn-quiet start-btn", disabled: st.sampleLoading === true, onclick: loadSample }, t("loadSample"))],
     [t("startFolderK"), t("startFolderText"), el("label", { class: "btn-primary", for: "pick-folder" }, t("openFolder"))],
@@ -26,6 +26,8 @@ function renderStart() {
   const romans = ["I", "II", "III"];
   box.append(el("ol", { class: "start-ways" }, ways.map(([k, text, act], i) => el("li", { class: "start-way" },
     el("span", { class: "start-no", "aria-hidden": "true", text: romans[i] }), el("h3", { text: k }), el("p", { text }), el("div", { class: "start-act" }, act)))));
+  // The desk with nothing on it yet, in the light of the reader's hour.
+  box.append(el("figure", { class: "start-pic", "aria-hidden": "true" }, deskPhoto(0, "")));
 }
 
 // ---------- Overview: the plates ----------
