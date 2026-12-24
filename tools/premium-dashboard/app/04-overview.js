@@ -123,7 +123,7 @@ function specimenKey() {
   GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(fig, W, H); fig.joints = GLASS.draw(g, example, { x: W / 2 - 8, y: H - 3, step: 25, k: 36, dpr, seed: .42 }); keyLines(fig.closest(".key")); });
   const headMark = kind => {
     const c = el("canvas", { class: "key-head", "aria-hidden": "true" });
-    GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, 44, 44); GLASS.draw(g, { n: 0, levels: [], leaks: new Set(), left: false, kind }, { x: kind === "fail" ? 14 : 22, y: kind === "fail" ? 26 : 35, step: 1, k: kind === "bud" ? 24 : 21, dpr, seed: .5 }); });
+    GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, 44, 44); GLASS.draw(g, { n: 0, levels: [], leaks: new Set(), left: false, kind }, { x: kind === "fail" ? 14 : 20, y: kind === "fail" ? 26 : 34, step: 1, k: kind === "bud" ? 26 : kind === "good" ? 17.5 : 21, dpr, seed: .5 }); });
     return c;
   };
   return el("figure", { class: "key" }, fig,
