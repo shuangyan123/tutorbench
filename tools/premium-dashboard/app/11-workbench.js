@@ -22,6 +22,15 @@ const WB_VIEWS = new Set(["workbench", "new"]);
 // The live plates of whichever of those views is on screen.
 // all: the new evaluation's summary too (its plan button follows the helper being busy).
 const wbLiveRedraw = all => (st.view === "new" ? (all ? neRefresh() : renderNewLive()) : renderWorkbenchLive());
+// The same redraw when it was the run that moved, not the person: a line that appears above the run's controls (progress
+// since the plan, a figure's second line) would push Stop away from the pointer, so the page is scrolled by as much.
+function wbRedrawInPlace() {
+  const top = () => { const row = document.querySelector(".wb-controls .wb-actions"); return row ? row.getBoundingClientRect().top : null; };
+  const before = top();
+  wbLiveRedraw();
+  const after = top();
+  if (before != null && after != null && before > 0 && before < window.innerHeight && Math.abs(after - before) >= 1) window.scrollBy({ top: after - before, behavior: "instant" });
+}
 const WB_TOKEN = (() => {
   try {
     const m = document.querySelector('meta[name="observatory-workbench"]');
@@ -179,7 +188,7 @@ async function wbTick(w) {
       L.state = L.reader.state();
       w.helper.error = null;
     } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
-    if (wbSignature() !== before) wbWhenFree("live", wbLiveRedraw);
+    if (wbSignature() !== before) wbWhenFree("live", wbRedrawInPlace);
   }
 }
 // The attribution as the page reads it (R02): an answer whose records change from valid to invalid at the same length
