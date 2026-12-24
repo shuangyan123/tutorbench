@@ -158,7 +158,9 @@ and seal (`assets/logo/`); the TutorBench mark stays separate.
   come from `render/frames.py`. Movement goes by the clock, not by the frame, so a 160 Hz screen shows the same
   movement as a 60 Hz one; do the same in any new animation. `data-rest` names the places where the picture may
   stand still: a reader who stops between two of them sees it go on to the next, so nothing is left hanging in the
-  air. `data-scrub-l` is the same movement in larger frames, for a picture wider than `data-l` device pixels.
+  air. `data-scrub-l` is the same movement in larger frames, for a picture wider than `data-l` device pixels. The
+  frames are opaque and carry the still's own pixels at their edges (`seat()` in `tools/build-pictures.py`):
+  transparent edges leave a faint line in a plain sky.
 - **Two texts side by side** (`both.js`): `[data-both]` lays a second reading beside the first, and
   `[data-twin]` ties the lines that belong together.
 - **Command sheets** (`ops()` in `site-kit.mjs`, `.ops`): numbered steps, each with its own copy button.
