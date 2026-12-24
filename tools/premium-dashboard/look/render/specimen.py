@@ -1,10 +1,11 @@
 """The parts of a flower specimen (stem, leaves, heads), rendered one by one; atlas.py puts them on the two sheets.
-usage: python specimen.py STYLE OUT PX_PER_UNIT SAMPLES [part ...]   (the sheet in use: wax, 320, 36)
-STYLE is wax (a lifelike glass model, as in Harvard's Glass Flowers), glass (blown glass) or xray.
+usage: python specimen.py STYLE OUT PX_PER_UNIT SAMPLES [part ...]   (the sheet in use: KIND=iris, wax, 320, 30)
+KIND in the environment is the flower: iris, calla, bell (balloon flower), lily or poppy. STYLE is wax (a lifelike glass model, as in Harvard's Glass Flowers), glass (blown glass) or xray; the last two only for the poppy.
 One unit is one length of stem, one tutor turn. The camera looks along +Y; x is right, z is up."""
 import bpy, sys, math, json, os, random
 import numpy as np
 from mathutils import Vector, Matrix
+KIND = os.environ.get("KIND", "poppy")
 STYLE, OUT, PPU, SPP = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); ONLY = sys.argv[5:]; os.makedirs(OUT, exist_ok=True)
 PAGE = (.840, .872, .945)
 lin = lambda c: tuple(((x + .055) / 1.055) ** 2.4 if x > .04045 else x / 12.92 for x in c)
@@ -90,16 +91,19 @@ def thin(name, stops, dens, veil=0.0, gloss=1.45, nv=0, vk=.0, rough=.03, lo=.16
         body = k.mix(.55, k.bsdf("ShaderNodeBsdfDiffuse", col), k.bsdf("ShaderNodeBsdfTranslucent", col)); sh = k.mix(k.math("MULTIPLY", d, veil, clamp=True), sh, body)
     if gloss: sh = k.mix(k.math("MINIMUM", k.fresnel(gloss), .30), sh, k.bsdf("ShaderNodeBsdfAnisotropic", (1, 1, 1), rough))
     return k.out(sh)
-def waxy(name, stops, nv=0, vk=.3, trans=.5, gloss=1.42, rough=.22, vcol=None, edge=None, bump=.004):
+def waxy(name, stops, nv=0, vk=.3, trans=.5, gloss=1.42, rough=.22, vcol=None, edge=None, bump=.004, other=None, at=0):
     """a lifelike petal or leaf: light goes a little way in and through, a thin shine on top"""
     k = N(name); u, v = k.uv(); col = k.ramp(u, stops); av = k.math("ABSOLUTE", v)
     def blend(a, b, f):
         q = k.n.new("ShaderNodeMix"); q.data_type = "RGBA"; k.l.new(f, q.inputs[0]); k.l.new(a, q.inputs[6])
         (k.l.new(b, q.inputs[7]) if not isinstance(b, tuple) else setattr(q.inputs[7], "default_value", (*b, 1))); return q.outputs[2]
+    if other:
+        o = k.n.new("ShaderNodeSeparateXYZ"); k.l.new(k.n.new("ShaderNodeTexCoord").outputs["Object"], o.inputs[0]); half = k.math("MULTIPLY", k.math("SUBTRACT", o.outputs[0], at - .07), 7, clamp=True); half = k.math("MULTIPLY", k.math("MULTIPLY", half, half), k.math("SUBTRACT", 3, k.math("MULTIPLY", half, 2)))
     ns = k.n.new("ShaderNodeTexNoise"); ns.inputs["Scale"].default_value = 5; k.l.new(k.n.new("ShaderNodeTexCoord").outputs["Object"], ns.inputs["Vector"])
     if edge: col = blend(col, edge, k.math("MULTIPLY", k.math("POWER", av, 3), .7))
     ve = veins(k, u, v, nv) if nv else None
     if nv and vcol: col = blend(col, vcol, k.math("MULTIPLY", ve, vk))
+    if other: col = blend(col, k.ramp(u, other), half)
     hs = k.n.new("ShaderNodeHueSaturation"); k.l.new(k.math("ADD", .82, k.math("MULTIPLY", ns.outputs[0], .36)), hs.inputs["Value"]); k.l.new(col, hs.inputs["Color"]); col = hs.outputs[0]
     a, b = k.bsdf("ShaderNodeBsdfDiffuse", col), k.bsdf("ShaderNodeBsdfTranslucent", col); g = k.bsdf("ShaderNodeBsdfAnisotropic", (1, 1, 1), rough)
     if nv:
@@ -178,7 +182,7 @@ elif WAX:
     def m_leaf(red, clear=False):
         if clear: return waxy("l", [(0, (.62, .68, .74)), (1, (.80, .84, .90))], 0, trans=.5)
         if red: return waxy("l", [(0, (.30, .10, .09)), (.35, (.58, .07, .07)), (1, (.72, .13, .10))], 0, trans=.5)
-        return waxy("l", [(0, (.16, .26, .20)), (.5, (.19, .33, .29)), (1, (.30, .46, .42))], 0, trans=.5)
+        return waxy("l", [(0, (.16, .26, .20)), (.5, (.19, .33, .29)), (1, (.30, .46, .42))], {"iris": 5, "calla": 4}.get(KIND, 0), .5, .5, vcol=(.11, .20, .18) if KIND == "iris" else (.34, .50, .44))
 else:
     X = lambda name, c, d0, d1, nv=0, vk=.8, lo=.10: thin(name, [(0, c, d0), (1, c, d1)], 1.0, 0, 0, nv, vk, lo=lo)
     BLUE, GREY, CRIM, PALE = (.30, .33, .74), (.40, .50, .66), (.76, .20, .26), (.70, .74, .86)
@@ -189,7 +193,7 @@ else:
 # ---------- the parts
 TIP = {}
 def leaf(side, level, red=False, clear=False, var=0):
-    L = [.34, .72, 1.12, 1.66][level]; W = L * (.105 if GLASS else .12) + .030; random.seed(level * 7 + var)
+    L = [.34, .72, 1.12, 1.66][level]; W = L * {"iris": .082, "calla": .15, "bell": .135}.get(KIND, .105 if GLASS else .12) + .030; plain = KIND in ("iris", "calla"); random.seed(level * 7 + var)
     nu, nv = 60, 25; us = np.linspace(0, 1, nu); a0, a1 = [(58, 8), (60, 2), (62, -6), (66, -14)][level]; a0 += var * 6; a1 -= var * 10
     al = np.radians(a0 + (a1 - a0) * us ** 1.15); du = np.gradient(us) * L; cx = np.cumsum(np.cos(al) * du); cz = np.cumsum(np.sin(al) * du); cx -= cx[0]; cz -= cz[0]
     w = W * np.sin(math.pi * us ** .72) ** .85 * (1 - .25 * us) + .016 * (1 - us) ** 2; w[-1] = .0015; ro = np.radians(np.interp(us, [0, .35, 1], [62, 30, 48 if var == 0 else 14])); P = np.zeros((nu, nv, 3))
@@ -203,7 +207,7 @@ def leaf(side, level, red=False, clear=False, var=0):
     rm = m if not WAX else waxy("rb", [(0, (.26, .38, .32) if not red else (.44, .07, .08)), (1, (.36, .52, .47) if not red else (.70, .2, .18))], 0, trans=.4)
     if GLASS: rm = thin("rb", [(0, (.34, .52, .66) if not red else (.72, .12, .16), .7), (1, (.60, .78, .86) if not red else (.95, .4, .4), .4)], .7, .2) if not clear else m
     tube(mid[::6], np.linspace(ribr, .003, len(mid[::6])), rm, 12, 3)
-    if not clear and not GLASS:       # side veins
+    if not clear and not GLASS and not plain:       # side veins
         sv = rm if WAX else X("sv", CRIM if red else GREY, .30, .10)
         for i in range(5, nu - 9, max(4, 10 - level * 2)):
             for d in (1, -1):
@@ -284,6 +288,127 @@ def fallen(clear=False):
         for n, L, A, e0, e1, off, cup in [(3, .70, 70, 24, 90, 0, .0), (3, .64, 64, 36, 97, .5, .0)]:
             for i in range(n): sheet("p", place(petal(L * random.uniform(.86, 1.06), math.radians(A), e0, e1 + random.uniform(-12, 8), cup, .045, 1.9, i * 2, .0045, claw=.72, bend=.5), (i + off) / n * 2 * math.pi, M, .02), m)
     ball((-.20, 0, .30), .068, m_stem(), (.8, 1, 1)); tube([(-.20, 0, .30), (-.30, 0, .30), (-.42, 0, .22), (-.50, 0, .06)], [RS * .95] * 4, m_stem())
+
+# ---------- other flowers, each with the same four states: open, half coloured, hanging, closed (and one that has fallen)
+def pal(what, state):
+    """colours of a petal by flower and state: full (blue-violet), clear (white), red"""
+    if state == "clear": return waxy("p", [(0, (.60, .66, .72)), (.3, (.84, .86, .95)), (1, (.93, .94, .99))], NV[KIND], .22, .5, vcol=(.60, .64, .84), rough=.3)
+    if state == "red": return waxy("p", [(0, (.20, .01, .03)), (.35, (.52, .02, .035)), (1, (.76, .085, .08))], NV[KIND], .32, .5, vcol=(.26, .01, .03), bump=.005)
+    ramp = {"fall": [(0, (.86, .74, .40)), (.16, (.88, .62, .12)), (.27, (.80, .78, .92)), (.38, (.17, .14, .64)), (1, (.050, .045, .37))],
+            "standard": [(0, (.50, .46, .84)), (.35, (.27, .31, .84)), (1, (.45, .51, .94))], "style": [(0, (.70, .66, .92)), (1, (.36, .38, .88))],
+            "bell": [(0, (.56, .52, .88)), (.22, (.19, .18, .72)), (.7, (.13, .17, .70)), (1, (.27, .33, .86))],
+            "lily": [(0, (.40, .52, .36)), (.12, (.78, .78, .92)), (.38, (.36, .36, .86)), (.8, (.17, .21, .74)), (1, (.34, .40, .88))]}[what]
+    return waxy("p", ramp, NV[KIND], .40, .52, vcol=(.07, .06, .44), edge=(.40, .40, .90) if what in ("fall", "lily") else None, bump=.005)
+NV = {"iris": 7, "calla": 9, "bell": 5, "lily": 3}
+GOLD = lambda: waxy("an", [(0, (.86, .52, .10)), (1, (.95, .66, .18))], rough=.4)
+CREAM = lambda: waxy("f", [(0, (.78, .80, .62)), (1, (.90, .90, .82))])
+
+def iris(state, var=0):
+    yaw, t = [(14, 17), (-24, 20), (44, 15)][var]; M = tilt(t, 0, yaw, [(0, 0, .66), (.03, 0, .66), (-.03, 0, .66)][var]); random.seed(20 + var); todo = []
+    for i in range(3):
+        a = i / 3 * 2 * math.pi - math.pi / 2
+        todo.append(("fall", place(spoon(.98 * random.uniform(.96, 1.04), .35, 52 + random.uniform(-4, 4), -112, -.16, .70, -.14, .25, i * 2 + var, bend=.80), a, M, .03)))
+        todo.append(("standard", place(spoon(.92 * random.uniform(.96, 1.04), .35, 54, 114 + random.uniform(-6, 6), .38, .62, -.12, .22, i * 3 + var, bend=.9), a + math.pi / 3, M, .03)))
+        todo.append(("style", place(spoon(.44, .105, 62, 4, -.30, .66, -.1, .1, i), a, M, .02)))
+    right = {i for i, (w, p) in enumerate(todo) if state == "half" and np.mean(p[..., 0]) > M.translation[0] + (.0 if w == "fall" else -.03)}; mats = {}
+    for i, (w, P) in enumerate(todo):
+        c = "clear" if i in right else "full"; m = mats.setdefault((w, c), pal(w, c)); sheet("p", P, m)
+        if w == "fall":         # the beard: a low golden brush along the middle
+            q = GOLD() if "g" not in mats else mats["g"]; mats["g"] = q; k = P.shape[1] // 2
+            for j in np.linspace(4, 17, 34): k = P.shape[1] // 2 + random.choice((-1, 0, 0, 1)); j = int(j); b = P[j, k]; up = np.cross(P[j + 1, k] - P[j, k], P[j, k + 1] - P[j, k]); up /= np.linalg.norm(up) + 1e-9; tube([tuple(b), tuple(b + up * random.uniform(.016, .030) + np.array([random.uniform(-.014, .014), 0, random.uniform(-.006, .010)]))], [.0075, .0045], q, 6, 2)
+    e = M @ Vector((0, 0, 0)); stalk([(0, 0, -.5), (0, 0, -.2), (0, 0, 0), (0, .01, .3), tuple(e)], [RS, RS, RS, RS * 1.05, RS * 1.5])
+    g = waxy("sp", [(0, (.22, .33, .27)), (.6, (.36, .46, .38)), (1, (.62, .62, .56))], 5, .3, vcol=(.16, .24, .2)); mm = Matrix.Translation((0, 0, .14))
+    for i in range(2): sheet("sp", place(spoon(.50, .085, 78, 92, .9, .42, .1), i * math.pi + .5, mm, .03), g)
+def iris_shut(state, M):
+    for n, L, W, e0, e1, off in [(3, .74, .20, 66, 104, 0), (3, .68, .17, 78, 100, .5)]:
+        for i in range(n): sheet("p", place(spoon(L, W, e0, e1, .75, .46, .08, .05, i), (i + off) / n * 2 * math.pi, M, .02), MAT)
+
+def spathe(L, e0, e1, M, m, tip=.62, low=.30, A=1.10, bend=3.0, roll=.05, wav=.0):
+    """the one sheet of a calla: a cone that opens into a lip, drawn out to a point on one side"""
+    nu, nv = 70, 121; us = 1 - (1 - np.linspace(0, 1, nu)) ** 1.3; ang = np.radians(e0 + (e1 - e0) * us ** bend); du = np.gradient(us); rr = np.cumsum(np.cos(ang) * du); zz = np.cumsum(np.sin(ang) * du); rr -= rr[0]; zz -= zz[0]
+    P = np.zeros((nu, nv, 3))
+    for j, v in enumerate(np.linspace(-1, 1, nv)):
+        out = 1 - low * abs(v) ** 1.6 + tip * math.exp(-(abs(v) / .13) ** 1.15) * .55; th = v * math.pi * A; q = us ** 2
+        lift = tip * .30 * math.exp(-(abs(v) / .20) ** 1.4) * us ** 3
+        r = (rr * (1 + (out - 1) * q) + roll * v * .25 * us) * L + .047 * (1 - us) ** 2 ; z = (zz * (1 + (out - 1) * q) + lift) * L + wav * L * us ** 4 * math.sin(3 * th)
+        P[:, j] = np.stack([r * math.cos(th), r * math.sin(th), z], -1)
+    Q = P @ np.array(M.to_3x3()).T + np.array(M.translation)
+    return sheet("sp", Q, m)
+def calla_mat(state, at=0):
+    st = {"full": [(0, (.20, .30, .25)), (.07, (.20, .30, .25)), (.20, (.16, .17, .42)), (.38, (.065, .05, .38)), (.72, (.15, .18, .68)), (1, (.46, .50, .92))], "half": [(0, (.20, .30, .25)), (.07, (.20, .30, .25)), (.20, (.16, .17, .42)), (.38, (.065, .05, .38)), (.72, (.15, .18, .68)), (1, (.46, .50, .92))], "clear": [(0, (.36, .46, .40)), (.25, (.78, .83, .86)), (1, (.94, .95, .99))], "red": [(0, (.18, .01, .03)), (.4, (.48, .02, .035)), (1, (.78, .10, .09))]}[state]
+    return waxy("p", st, 11, .18 if state != "clear" else .12, .55, other=[(0, (.36, .46, .40)), (.25, (.78, .83, .86)), (1, (.94, .95, .99))] if state == "half" else None, at=at, vcol=(.08, .06, .40) if state in ("full", "half") else (.62, .66, .82) if state == "clear" else (.26, .01, .03), rough=.26, bump=.002)
+def calla(state, var=0):
+    yaw, t, side = [(62, 34, .02), (118, 36, -.02), (78, 44, .0)][var]; M = tilt(t, 0, yaw, (side, 0, .28)); spathe(1.02, 81, -34, M, calla_mat(state, side))
+    top = [tuple(M @ Vector((.012 * k, 0, z))) for k, z in ((0, .10), (0, .3), (1, .5), (2, .66))]; tube(top, [.040, .046, .043, .030], waxy("spx", [(0, (.90, .62, .14)), (1, (.96, .76, .26))], rough=.5), 16, 6)
+    stalk([(0, 0, -.5), (0, 0, -.2), (0, 0, 0), (side * .4, 0, .15), tuple(M @ Vector((0, 0, .05)))], [RS, RS, RS, RS, RS])
+
+def bell_lobes(L, e0, e1, M, m, n=5, pt=.50, bend=1.3, half=None, puff=0, claw=.98, jag=0):
+    A = math.pi / n * 1.004; out = []
+    for i in range(n):
+        nu, nv = 48, 41; us = np.linspace(0, 1, nu); ang = np.radians(e0 + (e1 - e0) * us ** bend); du = np.gradient(us); rr = np.cumsum(np.cos(ang) * du); zz = np.cumsum(np.sin(ang) * du); rr -= rr[0]; zz -= zz[0]; P = np.zeros((nu, nv, 3)); j1 = random.uniform(-jag, jag)
+        for j, v in enumerate(np.linspace(-1, 1, nv)):
+            o = 1 - pt * abs(v) ** 1.25; k = 1 + (o - 1) * us ** 1.5; th = v * A * (1 - .10 * us ** 5 * (1 - abs(v))); r = (.05 + rr * k) * L; z = zz * k * L + (.05 * (1 - v * v) * us ** 2 * L) + j1 * us ** 2 * L
+            P[:, j] = np.stack([r * np.cos(th), r * np.sin(th), z], -1)
+        out.append(place(P, (i + .5) / n * 2 * math.pi, M))
+    for P, c in clear_half(out, half is not None): sheet("p", P, half if c else m)
+def bell(state, var=0):
+    yaw, t = [(10, 50), (-16, 56), (30, 44)][var]; M = tilt(t, [0, 16, -18][var], yaw, [(0, -.03, .56), (.04, -.03, .56), (-.04, -.03, .57)][var]); random.seed(30 + var)
+    bell_lobes(.95, 66, -8, M, pal("bell", "full"), half=pal("bell", "clear") if state == "half" else None)
+    cr, g = CREAM(), GOLD()
+    tube([tuple(M @ Vector((0, 0, z))) for z in (0, .15, .30)], [.022, .020, .017], cr, 10, 4)
+    for i in range(5):
+        a = i / 5 * 2 * math.pi + .3; tube([tuple(M @ Vector((0, 0, .29))), tuple(M @ Vector((.04 * math.cos(a), .04 * math.sin(a), .345))), tuple(M @ Vector((.09 * math.cos(a), .09 * math.sin(a), .35)))], [.013, .012, .007], cr, 8, 4)
+        b = a + .6; tube([tuple(M @ Vector((.02 * math.cos(b), .02 * math.sin(b), .02))), tuple(M @ Vector((.12 * math.cos(b), .12 * math.sin(b), .14))), tuple(M @ Vector((.17 * math.cos(b), .17 * math.sin(b), .15)))], [.010, .013, .009], g, 8, 4)
+    e = M @ Vector((0, 0, 0)); d = M.to_3x3() @ Vector((0, 0, 1)); stalk([(0, 0, -.5), (0, 0, -.2), (0, 0, 0), (0, .02, .2), tuple(e - d * .12), tuple(e)], [RS, RS, RS, RS * .95, RS * .95, RS * 1.6]); ball(tuple(e - d * .01), .075, m_stem())
+
+def lily(state, var=0):
+    yaw, t = [(8, 60), (-22, 64), (34, 56)][var]; M = tilt(t, [18, -20, 6][var], yaw, [(-.05, -.02, .54), (.05, -.02, .54), (0, -.02, .54)][var]); random.seed(40 + var); ps = []
+    for n, W, off, L in [(3, .150, 0, 1.06), (3, .205, .5, 1.02)]:
+        for i in range(n): ps.append(place(spoon(L * random.uniform(.96, 1.04), W, 76, -66 + random.uniform(-14, 14), .16, .60, .30, .10, i * 2 + var, bend=1.9), (i + off) / n * 2 * math.pi, M, .035))
+    f, c = pal("lily", "full"), pal("lily", "clear")
+    for P, k in clear_half(ps, state == "half"): sheet("p", P, c if k else f)
+    fil, an = waxy("f", [(0, (.70, .80, .60)), (1, (.86, .88, .86))]), waxy("a2", [(0, (.74, .34, .06)), (1, (.86, .46, .10))], rough=.5)
+    for i in range(6):
+        a = i / 6 * 2 * math.pi + .4; p = [M @ Vector((r * math.cos(a), r * math.sin(a), z)) for r, z in ((.03, .05), (.07, .40), (.18, .74))]; tube([tuple(q) for q in p], [.010, .009, .006], fil, 8, 5); d = np.array([-math.sin(a), math.cos(a), .2]) * .05; q = np.array(p[2]); w = np.array(M.to_3x3() @ Vector(d)); tube([tuple(q - w), tuple(q), tuple(q + w)], [.011, .017, .011], an, 8, 4)
+    tube([tuple(M @ Vector((0, 0, z))) for z in (.05, .45, .84)], [.015, .013, .011], fil, 8, 5); ball(tuple(M @ Vector((0, 0, .85))), .026, waxy("st", [(0, (.42, .30, .60)), (1, (.42, .30, .60))]))
+    e = M @ Vector((0, 0, 0)); d = M.to_3x3() @ Vector((0, 0, 1)); stalk([(0, 0, -.5), (0, 0, -.2), (0, 0, 0), (0, .02, .2), tuple(e - d * .10), tuple(e + d * .02)], [RS, RS, RS, RS * .95, RS * .95, RS * 1.5])
+
+OPEN = {"iris": iris, "calla": calla, "bell": bell, "lily": lily}
+MAT = None
+def shut(state, M, limp=0, seed=1):
+    """the flower closed (a bud), or closed and limp when it hangs or has fallen; M puts its base and axis"""
+    global MAT
+    random.seed(seed)
+    if KIND == "calla":
+        m = calla_mat(state)
+        if limp: spathe(.60, 76, 44, M, m, tip=.42, low=.26, A=1.22, bend=2.2, wav=.04)
+        else: spathe(.80, 54, 124, M, m, tip=.16, low=.06, A=1.45, bend=1.0, roll=.16)
+        return
+    MAT = m = pal("standard", state) if state != "clear" else pal("", "clear")
+    if KIND == "iris":
+        if not limp: iris_shut(state, M)
+        else:
+            for n, L, W, e0, e1, off in [(3, .74, .24, 42, 92, 0), (3, .66, .22, 62, 98, .5)]:
+                for i in range(n): sheet("p", place(spoon(L * random.uniform(.84, 1.08), W, e0, e1 + random.uniform(-16, 10), .34, .62, -.06, .20, i * 2), (i + off) / n * 2 * math.pi, M, .03), m)
+    elif KIND == "bell":
+        if limp: bell_lobes(.66, 30, 104, M, m, pt=.34, bend=.55, jag=.05)
+        else: bell_lobes(.66, 8, 176, M, m, pt=.10, bend=.95)      # the balloon it is named for
+    else:
+        for n, L, W, e0, e1, off in ([(3, .84, .14, 58, 84, 0), (3, .78, .17, 68, 92, .5)] if limp else [(3, .86, .125, 74, 97, 0), (3, .84, .115, 80, 96, .5)]):
+            for i in range(n): sheet("p", place(spoon(L * random.uniform(.9, 1.05) if limp else L, W, e0, e1 + (random.uniform(-18, 14) if limp else 0), .55, .52, .10, .10 if limp else 0, i * 2), (i + off) / n * 2 * math.pi, M, .025), m)
+def bud2():
+    stalk([(0, 0, -.5), (0, 0, -.2), (0, 0, 0), (0, 0, .2), (0, 0, .36)], [RS, RS, RS, RS * .95, RS]); 
+    if KIND != "calla": ball((0, 0, .365), .066, m_stem(), (1, 1, .85))
+    shut("clear", Matrix.Translation((0, 0, .34)))
+def wilt2(var=0):
+    k = [1, .86][var]; neck = [(0, 0, -.5), (0, 0, -.2), (0, 0, 0), (.02, 0, .28), (.13 * k, 0, .52), (.34 * k, 0, .60), (.52 * k, 0, .47), (.57 * k, 0, .30)]; stalk(neck, [RS, RS, RS, RS * .95, RS * .9, RS * .85, RS * .88, RS * .95])
+    if KIND != "calla": ball((.575 * k, 0, .305), .068, m_stem(), (1, 1, .80))
+    shut("red", Matrix.Translation((.575 * k, 0, .30)) @ Matrix.Rotation(math.radians(180 - 9 + var * 16), 4, "Y") @ Matrix.Rotation(math.radians(70 + var * 50), 4, "Z"), 1, 9 + var)
+def fallen2(clear=False):
+    z0 = .37 if KIND == "iris" else .27; M = Matrix.Translation((-.20, 0, z0)) @ Matrix.Rotation(math.radians(96), 4, "Y") @ Matrix.Rotation(math.radians(200), 4, "Z"); shut("clear" if clear else "red", M, 1, 12)
+    if KIND != "calla": ball((-.20, 0, z0), .066, m_stem(), (.8, 1, 1))
+    tube([(-.18, 0, z0), (-.30, 0, z0 + .01), (-.42, 0, z0 - .07), (-.50, 0, .06)], [RS * .95] * 4, m_stem())
+if KIND != "poppy": bud = bud2; wilt = wilt2; fallen = fallen2; bloom = lambda half_=False, var=0: OPEN[KIND]("half" if half_ else "full", var)
 PARTS = {"fallen": (lambda: fallen(), (-.62, -.10, .72, .80)), "fallenbud": (lambda: fallen(True), (-.62, -.10, .72, .80)), "stem": (stem_, (-.10, 0, .10, 1)), "bud": (bud, (-.40, -.2, .40, 1.15)),
          "fail": (lambda: wilt(0), (-.30, -.52, 1.05, .80)), "fail2": (lambda: wilt(1), (-.30, -.52, 1.05, .80))}
 for i in range(3): PARTS["good" + ("" if not i else str(i + 1))] = ((lambda v=i: bloom(False, v)), (-1.0, -.2, 1.0, 1.55))
