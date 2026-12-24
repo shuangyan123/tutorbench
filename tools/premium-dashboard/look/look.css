@@ -288,6 +288,7 @@ html[lang="en"] .room-ground { font-style: italic; }
 .room .msg > * { grid-column: 2; min-width: 0; }
 .room .msg > .who { grid-column: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; min-height: 0; padding: 0; gap: 1px; font-size: 14px; color: var(--ink-3); }
 .room .msg > .who strong { font: 400 19px/1.4 var(--display); color: var(--ink); text-decoration: none; }
+.room .margin .tag { overflow-wrap: anywhere; }
 .room .msg > .margin { grid-column: 3; grid-row: 1; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 14px; line-height: 1.5; color: var(--ink-3); }
 .room .msg > .text { grid-row: 1; font: clamp(18px, .42vw + 12px, 23px)/1.72 var(--read); max-width: 40em; }
 .room .msg.student > .text { font-family: var(--voice); color: var(--ink-2); }
