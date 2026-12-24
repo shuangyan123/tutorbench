@@ -30,31 +30,32 @@ def feather(im, px):
 
 
 same = lambda im: im
-COVER = [("-2x", 1980, 80), ("", 900, 86), ("-440", 440, 82)]
-WIDE = [("-4k", 3840, 82), ("", 2400, 86), ("-1200", 1200, 86)]
+# soft gradients show the blocks of the compression below 90 or so, once each pixel is its own on the screen
+COVER = [("-2x", 1980, 90), ("", 900, 88), ("-440", 440, 82)]
+WIDE = [("-4k", 3840, 88), ("", 2400, 88), ("-1200", 1200, 86)]
 # name: (asset, sizes, finish)
 STILLS = {
     **{n: ("journal/" + n, COVER, same) for n in ("eraser", "hooks", "hourglass", "chalk", "ladder")},
     **{n: ("journal/" + n, COVER, photo) for n in ("stones", "musicbox", "lens", "timeclock", "compass", "podium", "piano")},
     "vine": ("journal/vine", COVER, lambda im: photo(im, lift=1.2)),
     "measure": ("work/measure", COVER[:2], same),
-    "catalogue": ("cases/catalogue", [("-2x", 1350, 82), ("", 900, 86)], same),
-    "cloche": ("results/cloche", [("-2x", 1350, 82), ("", 900, 86)], same),
-    "press": ("about/press", [("-2x", 3840, 82), ("", 1600, 86), ("-900", 900, 86)], lambda im: photo(im, .08, 1.6, .92)),
-    "tracing": ("run/tracing", [("-4k", 3840, 82), ("", 1600, 86), ("-900", 900, 84)], same),
+    "catalogue": ("cases/catalogue", [("-2x", 1350, 90), ("", 900, 86)], same),
+    "cloche": ("results/cloche", [("-2x", 1350, 90), ("", 900, 86)], same),
+    "press": ("about/press", [("-2x", 3840, 88), ("", 1600, 86), ("-900", 900, 86)], lambda im: photo(im, .08, 1.6, .92)),
+    "tracing": ("run/tracing", [("-4k", 3840, 88), ("", 1600, 86), ("-900", 900, 84)], same),
     **{n: ("journal/" + n, WIDE, same) for n in ("fence", "marks", "city", "maze")},
     "three-readers": ("community/three-readers", WIDE, same),
     "seedtray-wide": ("cases/seedtray-wide", WIDE, same),
-    "rack": ("run/rack", [("-4k", 3840, 82), ("", 2800, 84), ("-1600", 1600, 84)], same),
-    "classroom": ("journal/classroom", [("-2x", 2430, 82), ("", 1800, 84)], same),
-    "graphpaper": ("journal/graphpaper", [("-2x", 2430, 82), ("", 1800, 84)], same),
+    "rack": ("run/rack", [("-4k", 3840, 88), ("", 2800, 84), ("-1600", 1600, 84)], same),
+    "classroom": ("journal/classroom", [("-2x", 2430, 90), ("", 1800, 84)], same),
+    "graphpaper": ("journal/graphpaper", [("-2x", 2430, 90), ("", 1800, 84)], same),
 }
 # a picture out of a folder of frames: name: (folder, frame, asset, sizes, finish)
 FRAMES = {
-    "cabinet": ("cabinet", 0, "cases/cabinet", [("-4k", 3840, 82), ("", 2400, 86), ("-1400", 1400, 84)], same),
-    "wring-still": ("wring-still", 0, "method/wring", [("-4k", 3840, 84), ("", 2400, 88)], steel),
-    "wrung": ("wring-still", 48, "method/wrung", [("-4k", 3840, 84), ("", 2400, 88)], steel),
-    "recorder-wide": ("recorder-wide", 0, "results/recorder-wide", [("-2x", 2280, 82), ("", 1520, 86)], same),
+    "cabinet": ("cabinet", 0, "cases/cabinet", [("-4k", 3840, 88), ("", 2400, 86), ("-1400", 1400, 84)], same),
+    "wring-still": ("wring-still", 0, "method/wring", [("-4k", 3840, 88), ("", 2400, 88)], steel),
+    "wrung": ("wring-still", 48, "method/wrung", [("-4k", 3840, 88), ("", 2400, 88)], steel),
+    "recorder-wide": ("recorder-wide", 0, "results/recorder-wide", [("-2x", 2280, 90), ("", 1520, 86)], same),
 }
 # the moving parts: name: (asset folder, how much smaller the ordinary set is, edge, finish)
 MOVES = {"wring": ("method/wring", 2400 / 3840, 26, steel), "drawer": ("cases/drawer", 2000 / 3840, 26, same), "drum": ("results/drum", 1520 / 2280, 24, same), "knob": ("micro/knob", None, 0, same)}

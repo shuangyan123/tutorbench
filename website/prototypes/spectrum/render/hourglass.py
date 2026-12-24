@@ -48,17 +48,17 @@ gt.links.new(lp.outputs["Is Shadow Ray"], mix.inputs[0]); gt.links.new(gbsdf.out
 gt.links.new(mix.outputs[0], gout.inputs["Surface"])
 glass.data.materials.append(mg)
 
-# sand: a heap in the lower bulb, a funnel left in the upper one, and one thin falling thread
+# sand: a heap in the lower bulb, a funnel left in the upper one that runs down into the neck, and one thin falling thread
 inner = lambda z: bulb_r(z) - 0.03
 low = [(0.001, -0.95)] + [(inner(z), z) for z in [-0.95 + 0.02 * i for i in range(23)]] + [(0.16, -0.43), (0.06, -0.37), (0.001, -0.355)]
-up = [(0.001, 0.07)] + [(inner(z), z) for z in [0.07 + 0.02 * i for i in range(20)]] + [(0.25, 0.47), (0.08, 0.40), (0.001, 0.37)]
+up = [(0.001, -0.03), (0.005, -0.02), (inner(0), 0.0)] + [(inner(z), z) for z in [0.01, 0.025, 0.045] + [0.07 + 0.02 * i for i in range(20)]] + [(0.25, 0.47), (0.08, 0.40), (0.001, 0.37)]
 ms, sb = mat("sand", **{"Base Color": (0.82, 0.54, 0.24, 1), "Roughness": 0.85})
 nt = ms.node_tree; nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 900
 bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.35
 nt.links.new(nz.outputs[0], bump.inputs["Height"]); nt.links.new(bump.outputs[0], sb.inputs["Normal"])
 for prof, nm in ((low, "sand_low"), (up, "sand_up")):
     o = lathe(prof, nm); o.data.materials.append(ms)
-bpy.ops.mesh.primitive_cylinder_add(radius=0.005, depth=0.42, location=(0, 0, -0.14), vertices=12)
+bpy.ops.mesh.primitive_cylinder_add(radius=0.005, depth=0.33, location=(0, 0, -0.185), vertices=12)   # from the neck to the top of the heap
 bpy.context.object.data.materials.append(ms)
 
 # walnut frame: two caps and three turned posts
