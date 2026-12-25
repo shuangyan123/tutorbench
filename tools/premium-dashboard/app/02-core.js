@@ -701,6 +701,7 @@ function hashState() {
   }
   if (st.view === "probes" && st.probe) Object.assign(p, { probe: st.probe, psel: st.probeSel });
   if (st.view === "checks" && st.callsOpen) p.calls = st.callsOpen;
+  if (st.view === "instruments" && st.instSel && st.inst && st.inst.order[st.instSel]) p.file = st.inst.order[st.instSel].path;
   if (openRunId) Object.assign(p, { run: openRunId, attempt: st.drawerAttempt, msg: drawerMsg });
   return p;
 }
@@ -756,6 +757,7 @@ function applyHash(hash) {
   complete = runParams(p) && complete;
   if (p.axis === "time") st.valueAxis = "time";
   if (view === "overview" && p.by === "card") st.boardBy = "card";
+  if (view === "instruments" && st.inst) pick(p.file, st.inst.order.some(x => x.path === p.file), () => { st.instSel = st.inst.order.findIndex(x => x.path === p.file); });
   if (p.a || p.b) {
     const list = cmpSideList();
     const find = h => { const g = list.find(x => M.shortKey(x.key) === h); return g ? g.key : null; };

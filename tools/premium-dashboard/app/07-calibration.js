@@ -25,20 +25,30 @@ function renderCalibration() {
     list.length > 1 && st.view !== "dossier" ? el("div", { class: "filters" }, select("calib-batch", t("calibBatch"), st.calib, list.map(b => [b.batchId, batchOption(b)]),
       v => { st.calib = v; st.calibSel = null; render(); })) : el("span", { class: "mono muted", text: st.calib })));
   const side = M.calibrationSide(d, c.batchId);
-  box.append(calibIdentity(side, comparePairFor(c.batchId)), classStrip(c.cls), calibLayers(c), el("div", { class: "calib-facts" }, calibCriteria(c), calibRates(c)));
+  box.append(calibIdentity(side, comparePairFor(c.batchId)), classStrip(c.cls, list, v => { st.calib = v; st.calibSel = null; if (st.view === "calibration") render(); else setView("calibration"); }), calibLayers(c), el("div", { class: "calib-facts" }, calibCriteria(c), calibRates(c)));
   renderCalibGroups(c); renderCalibRewrites(c); renderCalibDeviations(c); renderCalibReview(c); renderCalibIntegrity(c); renderCalibUsage(c, side);
 }
 // A batch in a picker: its id, what it is for and, when it has no report, that.
 const batchOption = b => { const p = batchProfile(b); return [b.batchId, t("cls_" + clsOf(b)), b.kind === "calibration-probe" && b.gate !== "diagnostic" ? (b.phase || (b.gate ? tOr("gate_" + b.gate, b.gate) : null)) : null,
   p && p.source !== "none" ? inferenceText(p, false) : null, st.dataset.reports.has(b.batchId) ? null : t("v_none")].filter(Boolean).join(" · "); };
-// What this batch is for, among the three. What each class may feed sits in its hover; the rule that keeps them
-// apart sits behind the title's ⓘ.
-function classStrip(cls) {
-  return el("div", { class: "cls-strip" },
-    el("ol", { class: "cls-list" }, ["diagnostic", "calibration", "evaluation"].map(k => el("li", { class: "cls cls-" + k + (k === cls ? " on" : ""), "aria-current": k === cls ? "true" : null,
-      tabindex: "0", "data-tip": t("clsNote_" + k) },
-      el("span", { class: "cls-name" }, t("cls_" + k), k === cls ? el("span", { class: "cls-here", text: t("clsHere") }) : null),
-      el("span", { class: "vh", text: t("clsNote_" + k) })))));
+// What this batch is for: the way a simulated student goes before it may stand in front of a tutor, as stepping stones in
+// raked sand (look/path-*.webp). The sun lies on the step of the batch on screen; another step opens the newest batch of its
+// kind, the last one the overview. The rule that keeps them apart sits behind the title's ⓘ.
+const WAY = ["diagnostic", "calibration", "evaluation"];
+let waySun = null;
+function classStrip(cls, list, go) {
+  const was = waySun && waySun !== cls ? waySun : cls, calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  waySun = cls;
+  const steps = WAY.map((k, i) => {
+    const to = k === cls ? null : k === "evaluation" ? { word: t("wayOverview"), go: () => setView("overview") } : (b => (b ? { word: t("wayBatch", { b: b.batchId }), go: () => go(b.batchId) } : null))((list || []).find(b => clsOf(b) === k));
+    const name = [t("cls_" + k), k === cls ? el("span", { class: "cls-here", text: t("clsHere") }) : null];
+    return el("li", { class: "way-step cls-" + k + (k === (calm ? cls : was) ? " on" : ""), "aria-current": k === cls ? "step" : null, style: "--at:" + i },
+      el("span", { class: "way-pic", "aria-hidden": "true" }, el("i", { class: "way-shade" }), el("i", { class: "way-sun" })),
+      to ? el("button", { type: "button", class: "way-name", "data-tip": to.word, onclick: to.go }, name) : el("span", { class: "way-name" + (k === cls ? "" : " none"), "data-tip": k === cls ? null : t("wayNone") }, name),
+      el("span", { class: "way-note", text: t("clsNote_" + k) }));
+  });
+  if (was !== cls && !calm) window.requestAnimationFrame(() => window.requestAnimationFrame(() => steps.forEach((s, i) => s.classList.toggle("on", WAY[i] === cls))));
+  return el("ol", { class: "way" }, steps);
 }
 // Three layers, never mixed: what the checker decided, what the reviewer decided, and the gate or final verdict written
 // from both. Each is copied from its own file; the page never turns one into another.
