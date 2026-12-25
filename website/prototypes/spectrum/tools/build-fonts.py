@@ -212,9 +212,7 @@ def cover_text() -> set:
     with open(os.path.join(PROTO, "index.html"), encoding="utf8") as handle:
         parser.feed(handle.read())
     found = {ord(c) for c in "".join(parser.text) if ord(c) >= CJK_START}
-    if not found:
-        sys.exit("index.html: the cover's Chinese lines are gone, so its two small faces can go too")
-    return found
+    return found   # none on the cover of issue 2, whose English page is all English
 
 
 def cards_text() -> set:
@@ -465,6 +463,8 @@ def main() -> None:
             fetched = sorted(sum(size for part, size in zip(got, sizes) if part & used_here) for used_here in roles.values() if used_here)
             print(f"{family}: a page with an italic layer fetches {fetched[len(fetched) // 2] // 1024} KiB (median, at most "
                   f"{fetched[-1] // 1024}) of {sum(sizes) // 1024} KiB in {len(files)} files", file=sys.stderr)
+            continue
+        if chars == "cover" and not cover_text():
             continue
         if chars in ("cover", "cards"):
             rule(name, build_face(source(path), axes, cover_text() if chars == "cover" else cards_text(), os.path.join(OUT, name + ".woff2")))

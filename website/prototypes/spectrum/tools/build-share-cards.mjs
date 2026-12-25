@@ -66,7 +66,7 @@ function cardHtml(card, lang) {
 html, body { width: 1200px; height: 630px; overflow: hidden; }
 body { position: relative; background: url(${url("assets/atmos.webp")}) 30% 40% / 1500px auto no-repeat, #ccd6ec; color: var(--ink); -webkit-font-smoothing: antialiased; }
 .copy { position: absolute; left: 72px; top: 64px; bottom: 56px; width: 600px; display: flex; flex-direction: column; }
-.home .copy { width: 560px; }
+.home .copy { width: 560px; } [data-lang="en"] .home .kicker { letter-spacing: .1em; gap: 14px; } .home .kicker .rule { flex: none; width: 30px; }
 .kicker { font-family: "Geist Mono", "Noto Sans SC", monospace; font-weight: 500; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 16px; white-space: nowrap; }
 [data-lang="zh"] .kicker { letter-spacing: .1em; font-size: 16px; }
 .kicker .lead { color: var(--lead); }

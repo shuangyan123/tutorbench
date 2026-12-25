@@ -29,5 +29,22 @@
 /* the methodology's line from a case to a result: drawn already */
 .flow .fl-line path:not(.fl-edge) { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; }
 .flow :is(.fl-s, .fl-end, .fl-g) { opacity: 1 !important; }
+/* the cover of issue 2: the still glass, and the equation under it with its hints in a list */
+.k2 { height: auto; }
+.k2-stage { position: relative; height: auto; padding-top: calc(var(--top) + var(--mast) + min(116svh, 60vw) + 8svh); }
+.k2-lens { left: 50%; top: calc(var(--top) + var(--mast) - 8px); translate: -50% 0; width: min(116svh, 60vw); height: min(116svh, 60vw); }
+.k2:not([data-gone]) .k2-work { position: static; visibility: visible; opacity: 1; transform: none; margin: 0 auto; padding: 0 var(--gutter) 12svh; }
+.k2-steps { min-height: 0; }
+.k2-steps li { position: static; opacity: 1; transform: none; margin-bottom: 18px; }
+.k2-cast, .k2-r div, .k2-try button, .k2-r .k2-no { display: none; }
+.k2-say span[data-say] { animation: none !important; }
+@media (max-aspect-ratio: 9/10) { .k2-lens { width: 126vw; height: 126vw; top: calc(var(--top) + var(--mast) + 40px); } .k2-l { bottom: auto; top: calc(var(--top) + var(--mast) + 126vw + 60px); } .k2-stage { padding-top: calc(var(--top) + var(--mast) + 126vw + 330px); } }
+/* issue 2 without scripts: the slip stays upside down, as print does, and the four replies stand one under the other */
+.key-bar button, .arch .dial { display: none; }
+.arch-say[hidden] { display: block; visibility: visible; } .arch-say + .arch-say { margin-top: 22px; }
+.arch-talk { position: static; display: block; width: auto; max-width: 46em; padding: 6px var(--gutter) 0; margin-inline: auto; }
+.arch-w { margin-top: 4px; }
+.who-col li a { color: var(--ink-2); } .who-col[data-col], .who-col[data-col] h3 { display: grid; } .who-col h3 { display: block !important; }
+@media (max-width: 760px) { .who-col[data-col] { display: block; margin-top: 28px; } }
 /* the Observatory: its line drawings, where no script draws the flowers */
 .ob .line { visibility: visible; }

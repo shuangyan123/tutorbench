@@ -2,6 +2,9 @@
   "about": "Link preview cards (Open Graph / Twitter), 1200x630, one per section page in English and Chinese. tools/build-share-cards.mjs renders them into assets/share/; src/cli/spectrum-site.ts reads this file to point every published page at its card. A route takes the card of its longest matching prefix; anything else takes the home card.",
   "cards": [
     { "id": "home", "routes": ["", "404.html"], "source": "index.html", "lead": "ink", "gems": [0, 1, 2, 3, 4],
+      "kicker": [["Vol. 0 · No. 2", "第 0 卷 · 第 2 期"], ["Kaleidoscope No. 02", "万花筒 02 号"]],
+      "art": { "kind": "disc", "file": "assets/scope/still.webp" } },
+    { "id": "issue-1", "routes": ["issues/"], "source": "issues/1/index.html", "lead": "ink", "gems": [0, 1, 2, 3, 4],
       "kicker": [["Vol. 0 · No. 1", "第 0 卷 · 第 1 期"], ["Kaleidoscope No. 01", "万花筒 01 号"]],
       "art": { "kind": "disc", "file": "assets/cover/K_060.webp" } },
     { "id": "journal", "routes": ["blog/"], "source": "blog/index.html", "lead": "c3", "gems": [3],

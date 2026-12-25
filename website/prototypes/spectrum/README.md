@@ -50,7 +50,7 @@ cd website/prototypes/spectrum && python3 -m http.server 8770
 ```
 
 Edition: light "research journal" in a periwinkle palette (reference: Noomo Agency). The
-first screen is a real two-mirror kaleidoscope rendered in Blender (Cycles): mirrors at 30°
+first screen of issue 1 (now `issues/1/`) is a real two-mirror kaleidoscope rendered in Blender (Cycles): mirrors at 30°
 over a chamber of cathedral and dichroic glass, millefiori slices, cut crystal and air bubbles
 in oil (`render/mandala.py`, palette "cool", seed 3). It opens on a still rosette inside a glass
 eyepiece rim that floats on the page light; scrolling plays `K_000`–`K_119` (1400×1400, alpha
@@ -169,6 +169,28 @@ constructed example (the same one used by Micro-Review) and the five-dimension r
 is labelled as illustrative, not a TutorBench score. Teachometry uses its own wordmark, signature
 and seal (`assets/logo/`); the TutorBench mark stays separate.
 
+## Issue 2 (`index.html`, December 2026) and the back issues (`issues/`)
+
+The homepage is an issue: a cover, one question, its contents. Issue 2 asks "A hint, or the answer?".
+
+- **Cover.** `scope.js` is a kaleidoscope the reader really turns: three layers of glass rendered without
+  mirrors (`render/chamber.py`, `chamber_patterns.py`, packed by `chamber_pack.py` into `assets/scope/` and
+  `scope-m/`) are folded into one 30° wedge in a WebGL2 shader. `cover-two.js` moves it: a hint clears three
+  of twelve pieces, the answer clears all of them, and the equation below clears the rest hint by hint. It
+  asks who draws and times one small frame first: without a graphics card two still pictures of pattern 777
+  take its place (`still.webp`, `whole.webp`), a slow card gets a smaller picture. `?k=NUMBER` shows one pattern again.
+- **Contents and body.** `issue-two.css`, `issue-two.js`. The answers to the contents' questions are printed
+  upside down and turn round on a button. §1 is a model arch in four states (`render/arch.py`, plan by
+  `arch_plan.py`; `arch.py OUT.png T W H SPP`, T from 0 to 3; `CHECK=1` proves that no block passes through
+  anything on its way): `assets/arch/arch-0..3` are the states, `assets/arch/u/`, `f/` and `m/` the frames
+  between them (4K screens, most screens, phones), played by the clock, fetched when the figure is near and
+  decoded a few at a time just ahead of the one on show. `render/arch_pack.py` makes them all
+  from the renders. The learners' words come from the public cases, sorted by their disclosure policy.
+- **Back issues.** `issues/1/index.html` is the homepage of issue 1 as it was published, with its paths
+  changed and one line above the cover; it is kept, not generated. The list is `tools/build-issues.mjs`.
+  When issue 3 comes, copy issue 2 the same way, add it to that script and to `src/site/pages/issues.ts`,
+  and change the number in the footer (`index.html`, then rerun the section generators).
+
 ## Shared by every page (December 2026)
 
 - **Type.** Fixed sizes are 12, 14, 16, 18, 20, 23, 26 or 32 px; titles use `--d1` to `--d7`. A small label is
@@ -235,7 +257,9 @@ and seal (`assets/logo/`); the TutorBench mark stays separate.
   `searchRecord` in `src/cli/spectrum-site.ts`. The 404 page uses the same index to guess which pages
   a mistyped address may have meant.
 - `scripts/website-spectrum-hit-test.mjs` checks all of this in a real browser: no text in the colour
-  of its ground, no title broken inside a word, and a page without scripts that still works.
+  of its ground, no title broken inside a word, and a page without scripts that still works. Its four
+  parts run side by side, each in a browser of its own; a new check goes into the part it belongs to and
+  sets its own window size.
 
 ## The Journal (`blog/`)
 
@@ -393,7 +417,7 @@ as selectable text with a copy button (`about.js`), since mailto links are unrel
 - About sets the pairs of beliefs, and Community the four things a review is not, as two columns that light up
   together; Work with us lets the reader fill in four blanks and puts them into the mail it opens. The
   letter to learners lies on its own sheet (`render/letterpaper.py`), and the tape under the four steps is
-  `render/tape.py`.
+  `render/tape.py` (4608 px wide, packed by `render/tape_pack.py`).
 - Contact is typographic, set as a colophon; the 404 is an errata slip. Neither needs a picture,
   and neither repeats another section's idea.
 - The footer gains a Project column (About, Charter, Community, Micro-Review, Work with us, Contact).

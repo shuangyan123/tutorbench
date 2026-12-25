@@ -183,11 +183,11 @@ function rewriteUrls(html: string, context: PageContext): string {
 }
 
 function rewriteAttributes(html: string, context: PageContext): string {
-  // data-poster-m: the phone poster that about.js swaps in for the film; data-code and data-loupe: the lines
+  // data-poster-m and -l: the posters about.js swaps in by the screen; data-code and data-loupe: the lines
   // of code and the large cover picture that archive.js fetches; data-scrub, data-wax and data-knob: the first
   // frame of a moving picture (scrub.js, results.js, micro.js), whose folder holds the others
   return html
-    .replace(/(\s(?:href|src|poster|data-poster-m|data-code|data-loupe|data-scrub|data-scrub-l|data-wax|data-knob|data-both))="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${mapUrl(value, context)}"`)
+    .replace(/(\s(?:href|src|poster|data-poster-m|data-poster-l|data-code|data-loupe|data-scrub|data-scrub-l|data-wax|data-knob|data-both))="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${mapUrl(value, context)}"`)
     .replace(/(\ssrcset)="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${value
       .split(",")
       .map((candidate) => {
@@ -610,6 +610,7 @@ const SEARCH_SECTIONS: readonly (readonly [RegExp, string, string])[] = [
   [/^micro-review\//u, "Micro-Review", "微评审体验"],
   [/^work-with-us\//u, "Work with us", "合作与服务"],
   [/^(?:about|community|contact)\//u, "About", "关于"],
+  [/^issues\//u, "Back issues", "往期"],
 ];
 const BLOCK_TAG = /<\/?(?:p|li|h[1-6]|div|section|article|aside|header|footer|nav|figure|figcaption|blockquote|dt|dd|dl|td|th|tr|table|ol|ul|br|summary|details|main|button|label|form)\b[^>]*>/giu;
 const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };
