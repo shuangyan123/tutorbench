@@ -4,7 +4,7 @@
 "use strict";
 /* global CODES, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare, cmpSideList,
-  renderInstruments, renderOps, renderProbes, renderQuota, renderQuotaAlert, renderRuns, renderSpread, renderTrend,
+  renderInstruments, renderOps, renderProbes, renderQuota, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrumentFile, tutorKeys, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
   neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad */
@@ -40,7 +40,7 @@ const st = {
   // Compare: the cell opened under each comparison and which cells are shown (all, or only where B is lower); for the
   // setups, each side's run read side by side in the open case ({ a, b } run ids, picked apart) and whether the
   // comparison demonstration's script is on its way (app/21-compare.js).
-  cmpCell: null, cmpDrop: "all", ccCell: null, ccDrop: "all", cmpRun: null, cmpDemoLoading: false,
+  cmpCell: null, cmpDrop: "all", ccCell: null, ccDrop: "all", cmpRun: null, cmpTab: "tutor", cmpDemoLoading: false,
   // A link that names more than a view waits here until a dataset that has what it names is loaded.
   pendingHash: initialHash(),
   // Quota: the files read (ledger rows, snapshots), synthetic receipts for the sample, the clock, and the worked-out view.
@@ -495,16 +495,15 @@ function renderPage() {
   $("lang-toggle").textContent = st.lang === "zh" ? "EN" : "中文";
   $("lang-toggle").setAttribute("aria-label", t("langSwitch"));
   $("pick-label").setAttribute("data-tip", t("openFolderTip"));
+  $("pick-more").setAttribute("aria-label", t("pickMore"));
   for (const id of ["load-sample", "rail-sample"]) $(id).disabled = st.sampleLoading === true;
   const d = st.dataset;
   const banner = $("banner");
-  const fromSample = !!d && st.source.kind === "sample";
-  // While data is on its way and nothing is open, the banner says so and keeps the place the data will take, so the
-  // data arrives below it without moving anything already on screen.
+  // While data is on its way and nothing is open, the banner says so. What the open data is (synthetic, or a folder's name)
+  // stands in the page bar, at every scroll position (renderStatus, app/14).
   const waiting = d ? null : st.reading ? t("readingFolder", { name: st.reading.name, n: fmtInt(st.reading.files) }) : st.sampleLoading === true ? t("demoLoading") : null;
-  banner.hidden = !(fromSample || (d && DEMO) || waiting);
-  banner.textContent = waiting || (fromSample ? t("sampleBanner") : "") + (DEMO ? (fromSample ? " · " : "") + (fromSample ? t("demoPrivate") : t("localOnly")) : "")
-    + (fromSample && st.pendingHash ? " " + t("linkWaiting") : "");
+  banner.hidden = !waiting;
+  banner.textContent = waiting || "";
   renderFindBox();
   renderIntake();
   renderWarnings();
@@ -512,9 +511,10 @@ function renderPage() {
   if (st.view === "calibration" && d && !hasCalib) st.view = "overview";
   if (st.view === "probes" && d && !hasProbes) st.view = "overview";
   if (st.view === "instruments" && d && !(st.inst && st.inst.order.length)) st.view = "overview";
-  if (st.view === "workbench" && !workbenchAvailable()) st.view = "overview";
-  // A link to the new evaluation waits for data on its way (the website's sample, a folder being read).
-  if (st.view === "new" && !newAvailable() && !(st.sampleLoading === true || st.reading)) st.view = "overview";
+  // A link to the workbench or to the new evaluation waits for data on its way (the website's sample, a folder being read).
+  const coming = st.sampleLoading === true || !!st.reading;
+  if (st.view === "workbench" && !workbenchAvailable() && !coming) st.view = "overview";
+  if (st.view === "new" && !newAvailable() && !coming) st.view = "overview";
   if (st.view === "quota" && DEMO) st.view = "overview";
   // The desk lists evaluations; data that holds none (a folder of quota files only) opens where its data is.
   if (st.view === "desk" && d && !catalogueNow().entries.length) st.view = st.q && st.q.hasData ? "quota" : "overview";
@@ -524,12 +524,14 @@ function renderPage() {
   if (d) useScope();
   const cv = st.view === "calibration", pv = st.view === "probes";
   const vs = d ? views() : [];
-  // Compare holds two comparisons: tutor setups, and calibration or probe batches. One that has nothing to compare
-  // steps aside when the other has something.
+  // Compare holds two comparisons: tutor setups, and calibration or probe batches, a tab each (cmpTabs, app/21). One that
+  // has nothing to compare steps aside when the other has something.
   const tutorCmp = !!d && M.setups(vs.filter(isEval)).filter(g => g.views.some(v => v.state === "scored")).length >= 2;
   const calibCmp = !!d && M.calibrationBatches(d).length >= 2;
+  st.cmpBoth = tutorCmp && calibCmp;
+  const cmpCalib = calibCmp && (!tutorCmp || st.cmpTab === "calib");
   const show = { board: st.view === "overview", cards: st.view === "overview", value: st.view === "overview", trends: st.view === "overview",
-    compare: st.view === "compare" && (tutorCmp || !calibCmp), "calib-compare": st.view === "compare" && calibCmp, attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks", calib: cv,
+    compare: st.view === "compare" && !cmpCalib, "calib-compare": st.view === "compare" && cmpCalib, attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks", calib: cv,
     "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv,
     "quota-now": st.view === "quota", "quota-where": st.view === "quota", "quota-check": st.view === "quota", instruments: st.view === "instruments",
     workbench: st.view === "workbench", new: st.view === "new", start: !d && st.view !== "workbench" && st.view !== "new" && st.sampleLoading !== true && !st.reading,
@@ -541,10 +543,9 @@ function renderPage() {
   for (const id of Object.keys(show)) { const box = $(id === "new" ? "new-eval" : id); clear(box); box.hidden = !show[id]; }
   renderRail(vs, show);
   renderContext(show);
-  renderQuotaAlert();
   const filters = clear($("filters"));
   filters.hidden = !(d && st.showFilters && !show.workbench && !show.new);
-  if (show.workbench) renderWorkbench();
+  if (show.workbench && workbenchAvailable()) renderWorkbench();
   if (show.new) renderNew();
   if (show.start) renderStart();
   if (!d) return;
@@ -619,10 +620,10 @@ function renderFilters() {
 function filterSummary() {
   const parts = [st.f.version || "—", st.f.batch === "all" ? t("allBatches") : st.f.batch, st.f.lang === "all" ? t("allLangs") : langName(st.f.lang),
     st.f.cards === "latest" ? t("latestShort") : t("allVersions")];
-  return el("div", { class: "fsum" }, el("span", { text: parts.join(" · ") }),
+  return el("div", { class: "fsum" }, el("span", null, el("span", { class: "fsum-v", text: parts[0] + " · " }), parts.slice(1).join(" · ")),
     el("button", { type: "button", class: "btn-quiet", "aria-expanded": st.showFilters ? "true" : "false", onclick: () => { st.showFilters = !st.showFilters; render(); } },
       st.showFilters ? t("doneFilters") : t("changeFilters")),
-    el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink")));
+    el("button", { type: "button", class: "btn-quiet fsum-copy", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink")));
 }
 
 // One mark per conversation. Shape and colour both carry the state.
@@ -687,6 +688,7 @@ function hashState() {
     if (st.cmpDrop !== "all") p.drop = st.cmpDrop;
     if (st.ccA && st.ccB) Object.assign(p, { ca: st.ccA, cb: st.ccB, ccell: st.ccCell });
     if (st.ccDrop !== "all") p.cdrop = st.ccDrop;
+    if (st.cmpBoth && st.cmpTab === "calib") p.tab = "calib";
   }
   if (st.view === "calibration" && st.calib) {
     p.calib = st.calib;
@@ -762,6 +764,7 @@ function applyHash(hash) {
   pick(p.cb, calIds.includes(p.cb), () => { st.ccB = p.cb; });
   if (p.ccell) st.ccCell = p.ccell;
   if (has(DROPS, p.cdrop)) st.ccDrop = p.cdrop;
+  st.cmpTab = p.tab === "calib" || (p.ccell && !p.cell) ? "calib" : "tutor";
   pick(p.calib, calIds.includes(p.calib), () => { st.calib = p.calib; });
   if (p.sel) {
     try { const sel = JSON.parse(p.sel); if (sel && typeof sel === "object" && !Array.isArray(sel) && typeof sel.plate === "string") st.calibSel = { ...sel, batchId: st.calib }; } catch { /* not a selection */ }

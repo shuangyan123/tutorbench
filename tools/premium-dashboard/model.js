@@ -926,9 +926,10 @@
   // (OBS-002 B-2). The keys before them keep their places, so every older link reads as it did.
   // A dossier's address names the dossier and its chapter first (OBS-002 B-2); no other view writes those two keys, so
   // every other address keeps its order. ra and rb are the runs read side by side in an open compare case, one per side (OBS-002 B7-B).
+  // tab is the comparison on screen where a folder holds two kinds; wall lays the list of conversations out as flowers.
   const VIEW_KEYS = ["d", "ch", "batch", "judges", "lang", "cards", "tutor", "card", "state", "q", "disagree", "spot", "transport", "ftutor", "fcard", "fversion", "fcardv", "axis",
     "a", "b", "cell", "drop", "ca", "cb", "ccell", "cdrop", "calib", "sel", "probe", "psel", "calls", "run", "attempt", "msg",
-    "system", "purpose", "model", "status", "from", "to", "by", "mode", "tier", "ra", "rb", "proto"];
+    "system", "purpose", "model", "status", "from", "to", "by", "mode", "tier", "ra", "rb", "proto", "tab", "wall"];
   function encodeViewState(view, params) {
     const q = new URLSearchParams();
     for (const k of VIEW_KEYS) {

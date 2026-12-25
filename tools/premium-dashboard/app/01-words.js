@@ -15,11 +15,10 @@ const T = {
     attentionTitle: "需要你看的", chartVersions: "换了版本，变好还是变差", versionsNote: "每格是一位导师的几个版本：点是通过率，竖线是 95% 区间。\n大数字是最新版比上一版，单位是百分点。", versionsNone: "每位导师都只有一个版本。", versionsBasis: "只比每个版本都跑过的 {n} 组卡片和语言", versionsNoBasis: "这些版本没有跑过同样的卡，没法比", vsPrev: "比上一版", sigClear: "超出误差范围", sigNoise: "在误差范围内，可能是运气", firstRun: "首次运行 {d}", olderNote: "只算每位导师的最新版本，旧版本见图版 IV。", chartValue: "值不值", axisCost: "每段花费", axisTime: "每次回复等待", valueAxis: "横轴", cornerCost: "↖ 更好，也更省", cornerTime: "↖ 更好，也更快", valueTip: "每段花费 {c}（中位数，{n} 段） · 每次回复 {s}（中位数）", valueEstimated: "，其中 {k} 段有按预留价估算的调用", valueNote: "只算导师自己的调用；学生和评审的花费在「运行检查」。\n花费按价格表估算，横轴是对数刻度。\n等待时间受网络影响，只作参考。不比 token：各家分词不同。", valueMissing: "{n} 位导师缺这项数据，没画。", valueNone: "还没有可画的数据。", sec: "{v} 秒", pts: "个百分点", askPending: "段待审，还没有结论", askSpot: "段已计分，建议抽查", onlySpot: "建议抽查",
     costLine: "按价格表估算共花费 {cost}，其中重新评审 {re}。", opsTitle: "运行检查", ties: "平票", topItems: "分歧最多的项：{list}",
     title: "观测台", openFolder: "打开 runs 文件夹", loadSample: "载入合成示例", dropHere: "松开鼠标，载入这个 runs 文件夹",
-    sourceSample: "合成示例 · {runs} 段对话 · {batches} 个批次", sourceFolder: "「{name}」· {runs} 段对话 · {batches} 个批次",
+    sourceSample: "合成示例，不是真实结果 · {runs} 段对话 · {batches} 个批次", sourceFolder: "「{name}」· {runs} 段对话 · {batches} 个批次",
     sourceNone: "还没有数据。打开 runs 文件夹，或把它拖进这个页面。",
-    sampleBanner: "合成数据，不是任何模型的真实结果",
     localOnly: "数据只在这个标签页里读取，不上传。",
-    demoLoading: "正在载入合成示例……", demoPrivate: "你打开的文件只在这个浏览器里读取，不上传",
+    demoLoading: "正在载入合成示例……",
     startTitle: "从这里开始", startNote: "观测台读 TutorBench 写下的文件，在浏览器里画成图版。任选一条路进来。",
     startSampleK: "看合成示例", startSampleText: "{runs} 段合成对话，每个视图都有东西可看。不是任何模型的真实结果。",
     startFolderK: "打开 runs 文件夹", startFolderText: "评测跑完留下的文件夹，也可以直接拖进这个页面。",
@@ -73,11 +72,10 @@ const T = {
     attentionTitle: "Needs you", chartVersions: "Did the new version get better", versionsNote: "Each panel is one tutor's versions: dots are pass rates, vertical lines their 95% ranges.\nThe big number is the newest version against the one before, in points.", versionsNone: "Every tutor has one version so far.", versionsBasis: "Compared only on the {n} card–language pairs every version ran", versionsNoBasis: "These versions never ran the same cards, so they cannot be compared", vsPrev: "vs the version before", sigClear: "outside the error range", sigNoise: "within the error range, may be luck", firstRun: "first run {d}", olderNote: "Only each tutor's newest version counts here; older ones are on Plate IV.", chartValue: "Is it worth it", axisCost: "Cost per conversation", axisTime: "Wait per reply", valueAxis: "Horizontal axis", cornerCost: "↖ better and cheaper", cornerTime: "↖ better and faster", valueTip: "{c} per conversation (median of {n}) · {s} per reply (median)", valueEstimated: "; {k} with calls charged at their reservation", valueNote: "Only the tutor's own calls; student and judge spend is under Run checks.\nCosts are price-table estimates on a log scale.\nWaits depend on the network, so read them as a guide. Tokens are not compared: each model counts them differently.", valueMissing: "{n} tutors lack this data and are not drawn.", valueNone: "Nothing to draw yet.", sec: "{v} s", pts: "points", askPending: "need review, no verdict yet", askSpot: "scored, worth a spot check", onlySpot: "Worth a spot check",
     costLine: "Price-table estimate: {cost}, of which rescoring {re}.", opsTitle: "Run checks", ties: "Ties", topItems: "Most splits: {list}",
     title: "Observatory", openFolder: "Open runs folder", loadSample: "Load synthetic sample", dropHere: "Drop to load this runs folder",
-    sourceSample: "Synthetic sample · {runs} conversations · {batches} batches", sourceFolder: "“{name}” · {runs} conversations · {batches} batches",
+    sourceSample: "Synthetic sample, not a real result · {runs} conversations · {batches} batches", sourceFolder: "“{name}” · {runs} conversations · {batches} batches",
     sourceNone: "No data yet. Open a runs folder, or drop it on this page.",
-    sampleBanner: "Synthetic data, not a real result from any model",
     localOnly: "Files are read in this tab and never uploaded.",
-    demoLoading: "Loading the synthetic sample…", demoPrivate: "files you open are read in this browser and never uploaded",
+    demoLoading: "Loading the synthetic sample…",
     startTitle: "Start here", startNote: "The Observatory reads the files TutorBench writes and draws them as plates in your browser. Pick a way in.",
     startSampleK: "Look at the synthetic sample", startSampleText: "{runs} synthetic conversations, something to read in every view. Not a real result from any model.",
     startFolderK: "Open a runs folder", startFolderText: "The folder an evaluation leaves behind; you can also drop it on this page.",
@@ -2833,4 +2831,16 @@ Object.assign(T.en, {
   teErr_abnormal: "The answer breaks the contract ({r}).", teErr_other: "Unexpected answer ({c}).",
   teAttest: "Run receipt", teAttestV: "This page's TutorEval run {i} · plan {h} · attempt {a} · result bytes, ledger and plan file agree; the local helper's check passed",
   wbGate_te_busy: "The local helper is running TutorEval: one run at a time per helper. Confirm and start once it ends.", wbGateShort_te_busy: "TutorEval running",
+});
+
+// ---------- the look, second round (2026-12): the frame, the desk, the plates ----------
+Object.assign(T.zh, {
+  cmpTab_tutor: "导师配置", cmpTab_calib: "校准批次",
+  qaMore: "，另有 {n} 条", qaShort: "额度提醒 {n}", pickMore: "其他打开方式",
+  dropDesk: "放到桌上", dropDeskNote: "可以一次放几个文件夹。只在这个标签页里读取，不上传。", dropSheet: "放下这一页", catMoreWords: "另有 {n} 个", calPrev: "上个月", calNext: "下个月", dropSheetNote: "只在这个标签页里读取，不上传。",
+});
+Object.assign(T.en, {
+  cmpTab_tutor: "Tutor setups", cmpTab_calib: "Calibration batches",
+  qaMore: ", {n} more", qaShort: "Quota {n}", pickMore: "Other ways to open data",
+  dropDesk: "Put it on the desk", dropDeskNote: "Several folders at once are fine. Read in this tab, never uploaded.", dropSheet: "Put the page down", catMoreWords: "{n} more", calPrev: "Previous month", calNext: "Next month", dropSheetNote: "Read in this tab, never uploaded.",
 });

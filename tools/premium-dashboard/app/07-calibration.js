@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DROPS, GLASS, M, T, cellPick, clear, clsOf, code, colon, dropTabs, el, exportPack, fmtInt, focusCell,
+/* global $, DROPS, GLASS, M, T, cellPick, clear, clsOf, cmpPickers, cmpTabs, code, colon, dropTabs, el, exportPack, fmtInt, focusCell,
   folderWord, foreignFolders, fpText, h3, langName, langShort, newTip, openRun, pairRow, pip, plantKey, plateHead,
   relayout, render, runButton, select, setView, shaHex, shortHash, shortRun, smallTable, st, t, usd, whoOf, wireField */
 /* exported renderCalibCompare, renderCalibration */
@@ -440,7 +440,7 @@ function calibIdentity(side, pair) {
       item("id_card", list("card", P.card), "mono", partsTip(P.card.filter(Boolean))),
       item("id_protocol", list("protocol", P.protocol), "mono", partsTip(P.protocol.filter(Boolean))),
       item("id_probeSet", list("probeSet", P.probeSet), "mono")),
-    pair ? el("button", { type: "button", class: "btn-quiet", onclick: () => { [st.ccA, st.ccB] = pair; setView("compare"); } }, t("idOpenCompare")) : null);
+    pair ? el("button", { type: "button", class: "btn-quiet", onclick: () => { [st.ccA, st.ccB] = pair; st.cmpTab = "calib"; setView("compare"); } }, t("idOpenCompare")) : null);
 }
 // The pair the calibration view's "compare" link opens: the default pair when this batch is in it, else this batch
 // against the newest other batch of its kind.
@@ -494,16 +494,13 @@ function renderCalibUsage(c, side) {
 // only: five repeats a cell decide nothing, and a diagnostic batch never stands in for a formal gate.
 function renderCalibCompare() {
   const d = st.dataset, box = $("calib-compare"), list = M.calibrationBatches(d);
-  box.append(plateHead("", "ccmp-title", t("ccmpTitle"), null, t("ccmpNote")));
+  box.append(plateHead("", "ccmp-title", t("ccmpTitle"), cmpTabs(), t("ccmpNote")));
   if (list.length < 2) { box.append(el("p", { class: "empty-note", text: t("ccmpNone") })); return; }
   const ids = list.map(b => b.batchId);
   if (!ids.includes(st.ccA) || !ids.includes(st.ccB)) [st.ccA, st.ccB] = M.defaultCalibrationPair(d) || [ids[1], ids[0]];
   const rerender = () => { clear(box); renderCalibCompare(); relayout(); };
   const opts = list.map(b => [b.batchId, batchOption(b)]);
-  box.append(el("div", { class: "pickers" },
-    el("div", { class: "picker a" }, select("ccmp-a", t("sideA"), st.ccA, opts, v => { st.ccA = v; rerender(); })),
-    el("button", { type: "button", class: "btn-quiet swap", "aria-label": t("swap"), "data-tip": t("swap"), onclick: () => { [st.ccA, st.ccB] = [st.ccB, st.ccA]; rerender(); } }, "⇄"),
-    el("div", { class: "picker b" }, select("ccmp-b", t("sideB"), st.ccB, opts, v => { st.ccB = v; rerender(); }))));
+  box.append(el("div", { class: "book cmp-book" }, cmpPickers("ccmp", opts, st.ccA, st.ccB, (a, b) => { st.ccA = a; st.ccB = b; rerender(); })));
   const cmp = M.calibrationCompare(d, st.ccA, st.ccB), A = cmp.a, B = cmp.b;
   if (cmp.diagnostic) box.append(el("p", { class: "ccmp-diag", role: "note" }, el("strong", { text: t("ccmpDiag") }), " " + t(A.cls === B.cls ? "ccmpClassesSame" : "ccmpClasses", { a: tOr("clsWord_" + A.cls, t("cls_" + A.cls)), b: tOr("clsWord_" + B.cls, t("cls_" + B.cls)) })));
 

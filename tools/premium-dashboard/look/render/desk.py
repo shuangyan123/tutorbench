@@ -1,7 +1,11 @@
 """The desk of the Observatory's first page: as many dossiers in the pile as things that wait, poppies in a glass, window light.
 usage: python desk.py OUT_DIR PILES HOURS W H SAMPLES      (in use: 0,1,2,3,4,5,6,7,8,9,10,11,12 morning,day,evening,night 1760 1440 32; needs bpy and numpy)
-Writes OUT_DIR/desk-<hour>-<pile>.png. The flowers are built once, so ask for several pictures in one run."""
-import bpy, sys, math, os, random, time
+Writes OUT_DIR/desk-<hour>-<pile>.png. The flowers are built once, so ask for several pictures in one run.
+With the word "pull" after the samples it draws, for every dossier, the part of the picture that changes when that dossier is drawn
+out of the pile towards the reader: OUT_DIR/pull-<hour>-<which, from the bottom>-<how many lie on it: 0, 1 or 2 for more>.png, and
+OUT_DIR/pull.json, where everything stands. PILES is then not read."""
+import bpy, json, sys, math, os, random, time
+from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector, Matrix
 import specimen as sp
 from goods import linen, mat, box
@@ -18,13 +22,16 @@ desk = mat("desk", (.60, .62, .74), .52, .35, 14, 0, (1, 14, 1), .0012); box(0, 
 page = mat("page", (.90, .91, .95), .8, .5, 60, 0, (1, 1, 60), .0006)
 cov = [linen(c) for c in [(.235, .235, .47), (.66, .69, .84), (.40, .33, .50), (.83, .83, .89), (.085, .080, .20), (.78, .57, .63), (.55, .50, .70)]]
 label = mat("label", (.93, .94, .97), .75, .3, 500)
-def pile(N):
-    """N dossiers, one on another, the same ones from the bottom whatever N is"""
+PULL = .036     # how far a dossier comes out
+def pile(N, out=None):
+    """N dossiers, one on another, the same ones from the bottom whatever N is; `out` is the one drawn out. Gives back where each one's corners stand."""
+    corners = []
     random.seed(21); z = 0; px, py = .075, -.030; order = [4, 1, 0, 3, 6, 2, 5, 4, 1, 0, 3, 6]
     for i in range(N):
         t = random.uniform(.006, .0125); r = math.radians(random.uniform(-5, 5) - 7); x, y = px + random.uniform(-.008, .008), py + random.uniform(-.007, .007); c = cov[order[i % 12]]
+        R = Matrix.Rotation(r, 3, "Z"); at = [[tuple(Vector((x, y, 0)) + R @ Vector((sx * .1075, sy * .145 - off, z + h))) for h in (0, t + .0044) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for off in (0, PULL)]; corners.append(at)
+        if i == out: d = R @ Vector((0, -PULL, 0)); x, y = x + d.x, y + d.y
         box(x, y, z, .215, .290, .0022, c, .0008, r, .007)
-        R = Matrix.Rotation(r, 3, "Z")
         for k in range(3):        # the sheets, three gatherings that do not quite agree
             q = R @ Vector((random.uniform(-.002, .003), random.uniform(-.003, .003), 0)); box(x + q.x, y + q.y, z + .0022 + t * k / 3, .204, .278, t / 3 - .0002, page, .0004, r + math.radians(random.uniform(-.5, .5)), .002)
         box(x, y, z + .0022 + t, .215, .290, .0022, c, .0008, r, .007)
@@ -33,6 +40,7 @@ def pile(N):
             q = R @ Vector((.113, random.choice([-.10, -.03, .04, .11]), 0)); box(x + q.x, y + q.y, z + .0022 + t * .5, .022, .040, .0008, label, .0003, r, .004)
         z += t + .0046
     if N: q = R @ Vector((0, .075, 0)); box(x + q.x, y + q.y, z - .0002, .105, .055, .0006, label, .0002, r, .003)
+    return corners
 # poppies in a glass of water: one open, one half turned away, one still a bud
 def pane(name, col, ior, rough=.02):
     """clear glass or water: the camera sees it bend the light, the sun passes through it"""
@@ -107,13 +115,36 @@ def light(HOUR):
 cam = bpy.data.cameras.new("c"); cam.lens = 62; cam.dof.use_dof = True; cam.dof.aperture_fstop = 7; c = bpy.data.objects.new("c", cam); C.objects.link(c); s.camera = c
 c.location = (.03, -1.0, .60); tgt = Vector((-.012, .030, .084)); c.rotation_euler = (tgt - c.location).to_track_quat("-Z", "Y").to_euler(); cam.dof.focus_distance = (Vector((.0, -.05, .08)) - c.location).length
 s.render.image_settings.file_format = "PNG"; os.makedirs(OUT, exist_ok=True)
+made = [None]
 def only(build, *a):
     """what build() adds to the scene, to be taken out again"""
-    b = set(bpy.data.objects); build(*a); return set(bpy.data.objects) - b
+    b = set(bpy.data.objects); made[0] = build(*a); return set(bpy.data.objects) - b
 def away(made):
     for o in made: bpy.data.objects.remove(o)
+def px(p):
+    """a point of the desk in the picture's own pixels, from its top left corner"""
+    q = world_to_camera_view(s, c, Vector(p)); return round(q.x * W, 1), round((1 - q.y) * H, 1)
+def pulled(hour):
+    bpy.context.view_layer.update(); spots = []
+    for i in range(12):
+        for above in range(3):
+            n = min(12, i + 1 + (4 if above == 2 else above))
+            if n - i - 1 < above: continue
+            books = only(pile, n, i); rest, moved = ([px(p) for p in at] for at in made[0][i])
+            # the part of the picture to draw: the front of the dossier where it now lies, its shadow; all of the topmost one
+            see = moved + rest if above == 0 else [*moved[:2], *moved[4:6], *rest[4:6]]
+            x0, x1, y0, y1 = max(0, min(p[0] for p in see) - 46), min(W, max(p[0] for p in see) + 46), max(0, min(p[1] for p in see) - 34), min(H, max(p[1] for p in see) + 92)
+            box_ = [math.floor(x0 / 2) * 2, math.floor(y0 / 2) * 2, math.ceil(x1 / 2) * 2, math.ceil(y1 / 2) * 2]
+            if above == 0: spots.append({"rest": rest, "out": moved, "box": []})
+            spots[i]["box"].append(box_); f = os.path.join(OUT, f"pull-{hour}-{i}-{above}.png")
+            if not os.path.exists(f):
+                s.render.use_border = s.render.use_crop_to_border = True; s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = box_[0] / W, box_[2] / W, 1 - box_[3] / H, 1 - box_[1] / H
+                t0 = time.time(); s.render.filepath = f; bpy.ops.render.render(write_still=True); print("done", hour, i, above, round(time.time() - t0, 1), flush=True)
+            away(books)
+    json.dump({"w": W, "h": H, "spots": spots}, open(os.path.join(OUT, "pull.json"), "w"))
 for hour in HOURS:
     lamps = only(light, hour)
+    if sys.argv[7:8] == ["pull"]: pulled(hour); away(lamps); continue
     for i, n in enumerate(PILES):
         if os.path.exists(os.path.join(OUT, f"desk-{hour}-{n}.png")): continue      # a run that was cut off goes on where it stopped
         # after the first picture only the part of the desk that a pile and its shadow can change (pack.py joins them)

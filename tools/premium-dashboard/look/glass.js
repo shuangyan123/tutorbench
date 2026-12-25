@@ -135,28 +135,35 @@ const GLASS = (() => {
     const s = small.getContext("2d"); s.imageSmoothingQuality = "high"; s.drawImage(layer, 0, 0, small.width, small.height);
     g.save(); g.globalAlpha = alpha; g.imageSmoothingQuality = "high"; g.drawImage(small, dx, dy, w, h); g.restore();
   }
-  // The same plant laid along a line of a list, its foot at the left: drawn upright on a sheet of its own, then turned.
+  // The same plant laid along a line of a list, its foot at the left: drawn upright on a sheet of its own, then turned. Its
+  // stem is bent back until the head hangs near the line's middle, and the sheet is as tall as leaves and petals need
+  // (o.spill above and below the line), so no flower is ever cut by the line it lies on.
   let bed = null;
   function lay(canvas, d, o) {
     if (!ready) return;
-    const { g, dpr } = fit(canvas, o.w, o.h);
-    bed = bed || document.createElement("canvas"); bed.width = Math.round(o.h * dpr); bed.height = Math.round(o.w * dpr);
-    const b = bed.getContext("2d"); b.setTransform(dpr, 0, 0, dpr, 0, 0); b.imageSmoothingQuality = "high"; b.clearRect(0, 0, o.h, o.w);
-    draw(b, d, { x: o.h * .5, y: o.w - 6, step: o.step, k: o.k, dpr, seed: o.seed, lean: 0 });
+    const spill = o.spill || 0, H = o.h + 2 * spill, { g, dpr } = fit(canvas, o.w, H), at = { x: 0, y: 0, step: o.step, k: o.k, seed: o.seed }, off = q => q[q.length - 1].x;
+    let lean = 0;
+    for (let i = 0; i < 5; i++) { const x = off(joints(d, { ...at, lean })), over = x - Math.max(-o.h * .07, Math.min(o.h * .07, x)); lean -= over / Math.max(1, d.n * o.step * .85); }
+    const xs = joints(d, { ...at, lean }).map(q => q.x), mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+    bed = bed || document.createElement("canvas"); bed.width = Math.round(H * dpr); bed.height = Math.round(o.w * dpr);
+    const b = bed.getContext("2d"); b.setTransform(dpr, 0, 0, dpr, 0, 0); b.imageSmoothingQuality = "high"; b.clearRect(0, 0, H, o.w);
+    draw(b, d, { x: H * .5 - mid, y: o.w - o.k * .8, step: o.step, k: o.k, dpr, seed: o.seed, lean });
     g.save(); g.translate(o.w, 0); g.rotate(Math.PI / 2);
-    shade(g, bed, o.h, o.w, o.k * .14, -o.k * .2, .3, 5);
-    g.drawImage(bed, 0, 0, o.h, o.w); g.restore();
+    shade(g, bed, H, o.w, o.k * .14, -o.k * .2, .3, 5);
+    g.drawImage(bed, 0, 0, H, o.w); g.restore();
   }
   // How tall a plant stands above its foot, in the same units as step and k.
   const height = (d, step, k) => d.n * step + (d.left ? .2 : HEAD_OF[d.kind] === "fail" ? .85 : 1.45) * k;
-  // A canvas the size of its box, at the screen's own resolution.
+  // A canvas the size of its box, at the screen's own resolution, or finer where it goes to a printer.
+  let finest = 1;
+  const press = on => { finest = on ? 3 : 1; };
   function fit(canvas, w, h) {
-    const dpr = Math.min(3, window.devicePixelRatio || 1), W = Math.round(w * dpr), H = Math.round(h * dpr);
+    const dpr = Math.min(3, Math.max(finest, window.devicePixelRatio || 1)), W = Math.round(w * dpr), H = Math.round(h * dpr);
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; canvas.style.width = w + "px"; canvas.style.height = h + "px"; }
     const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingQuality = "high"; g.clearRect(0, 0, w, h);
     return { g, dpr };
   }
   // Where the tip of a leaf stands from its joint, in units of k: a line that names a leaf starts there. j is the joint draw() gave back.
   const tip = (level, side, j) => { const [x, y] = (TIPS[level] || TIPS[0])[j.b ? 1 : 0], c = Math.cos(j.a), s = Math.sin(j.a), dx = side === "l" ? -x : x; return { x: dx * c + y * s, y: dx * s - y * c }; };
-  return { BASE, MIXED, large, tip, lay, whenReady, isReady: () => ready, draw, joints, shade, height, fit, seedOf, part };
+  return { BASE, MIXED, large, tip, lay, press, whenReady, isReady: () => ready, draw, joints, shade, height, fit, seedOf, part };
 })();

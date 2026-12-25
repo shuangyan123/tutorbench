@@ -7,7 +7,7 @@
 "use strict";
 /* global $, DOS, GLASS, M, catEntry, catWhen, catalogueNow, chapterName, clear, code, el, eligWord, fmtInt, goChapter,
   goWarnings, leadTitle, openDossier, render, scaleWord, setView, st, statusWord, systemWord, t, tOr, when */
-/* exported deskNow, deskWaiting, renderDesk */
+/* exported deskHour, deskNow, deskWaiting, renderDesk */
 
 const DESK_SHOWN = 12;
 // The rows of "needs you" shown before the rest are asked for.

@@ -14,8 +14,8 @@
 "use strict";
 /* global $, DROPS, M, PAGE_BASE, VERDICT_ORDER, byCard, catalogueNow, cellPick, ciText, clear, code,
   collectInstruments, colon, dropTabs, el, focusCell, langShort, load, loadSample, mark, openRun, pct, plateHead,
-  promptName, relayout, render, select, shortHash, specimen, st, t, tOr, textBox, verdictMark, whyText, wireField */
-/* exported cmpOpenDemo, cmpSideList, renderCompare */
+  promptName, relayout, render, select, shortHash, specimen, st, svg, t, tOr, textBox, verdictMark, whyText, wireField */
+/* exported cmpOpenDemo, cmpPickers, cmpSideList, cmpTabs, renderCompare */
 
 const CX = globalThis.ObservatoryCompare;
 // The synthetic sample's pair: one tutor with two versions of its teaching prompt. Its records predate the record
@@ -101,9 +101,31 @@ function cmpBanner() {
     st.cmpDemoLoading === "failed" ? el("span", { class: "small cmp-warn", text: t("cmpDemoFailed") }) : null);
 }
 
+// The two comparisons a folder can hold, a tab each; none where there is only one.
+function cmpTabs() {
+  if (!st.cmpBoth) return null;
+  return el("div", { class: "leaf-tabs", role: "group", "aria-label": t("viewCompare") }, ["tutor", "calib"].map(k => el("button", { type: "button", "data-tab": k, "aria-pressed": st.cmpTab === k ? "true" : "false",
+    onclick: () => { if (st.cmpTab === k) return; st.cmpTab = k; render(); const b = document.querySelector('#plates > :not([hidden]) .leaf-tabs [data-tab="' + k + '"]'); if (b) b.focus({ preventScroll: true }); } }, t("cmpTab_" + k))));
+}
+// What stands on the two pages, each named in full at the head of its own page, and the button in the fold that turns them round.
+function cmpPickers(id, options, a, b, choose) {
+  const swap = e => {
+    const at = $(id + "-a").closest(".sec");
+    choose(b, a, true);
+    // Pressed by keyboard, the focus stays on the button of the pages just drawn.
+    if (!e.detail) { const n = at.querySelector(".swap"); if (n) n.focus({ preventScroll: true }); }
+  };
+  const mark = svg("svg", { class: "ico", viewBox: "0 0 20 20", "aria-hidden": "true", focusable: "false" });
+  mark.append(svg("path", { d: "M4 7.4h11.2M12.2 4.4l3 3-3 3M16 12.6H4.8M7.8 9.6l-3 3 3 3" }));
+  return el("div", { class: "pickers" },
+    el("div", { class: "picker a" }, select(id + "-a", t("sideA"), a, options, v => choose(v, b, false))),
+    el("button", { type: "button", class: "swap", "aria-label": t("swap"), "data-tip": t("swap"), onclick: swap }, mark),
+    el("div", { class: "picker b" }, select(id + "-b", t("sideB"), b, options, v => choose(a, v, false))));
+}
+
 function renderCompare() {
   const box = $("compare");
-  box.append(plateHead("", "compare-title", t("compareTitle"), null, t("compareNote")));
+  box.append(plateHead("", "compare-title", t("compareTitle"), cmpTabs(), t("compareNote")));
   const banner = cmpBanner();
   if (banner) box.append(banner);
   const all = cmpViews();
@@ -139,15 +161,14 @@ function renderCompare() {
   const A = list.find(g => g.key === st.cmpA), B = list.find(g => g.key === st.cmpB);
 
   // I. What is compared: the two sides, picked and swapped here, and what the records hold for each.
-  box.append(cmpStep("I", t("cmpStepCond"), t("cmpScope", { v: st.f.version || "—" })), el("div", { class: "pickers" },
-    el("div", { class: "picker a" }, select("cmp-a", t("sideA"), st.cmpA, list.map(option), v => { st.cmpA = v; st.cmpCell = null; rerender(); })),
-    el("button", { type: "button", class: "btn-quiet swap", "aria-label": t("swap"), "data-tip": t("swap"), onclick: () => { [st.cmpA, st.cmpB] = [st.cmpB, st.cmpA]; st.cmpRun = null; rerender(); } }, "⇄"),
-    el("div", { class: "picker b" }, select("cmp-b", t("sideB"), st.cmpB, list.map(option), v => { st.cmpB = v; st.cmpCell = null; rerender(); }))));
+  const book = el("div", { class: "book cmp-book" }, cmpPickers("cmp", list.map(option), st.cmpA, st.cmpB, (a, b, swapped) => { if (!swapped) st.cmpCell = null; else st.cmpRun = null; st.cmpA = a; st.cmpB = b; rerender(); }));
+  box.append(cmpStep("I", t("cmpStepCond"), t("cmpScope", { v: st.f.version || "—" })), book);
   if (A === B) { box.append(el("p", { class: "empty-note", text: t("cmpSame") })); return; }
   // The contract, given each side's complete views and the evidence eligibility the dossiers state.
   const res = M.compareControls(A.views, B.views, CX.evidenceOf(catalogueNow().entries));
   const chk = CX.checkResult(res), read = CX.reading(res, chk);
-  box.append(cmpSides(A, B, chk.ok ? res : null, replaced), cmpSettings(A, B, chk.ok ? res : null));
+  book.append(cmpSides(A, B, chk.ok ? res : null, replaced));
+  box.append(cmpSettings(A, B, chk.ok ? res : null));
 
   // II. The comparison's status, as the contract gives it: confirmed changes, unknown and conflicting conditions.
   box.append(cmpStep("II", t("cmpStepStatus")), cmpStatus(res, chk, read, A, B));
@@ -312,7 +333,7 @@ function cmpResults(res, read, A, B) {
       el("span", { class: "faint", text: "#" + (v.record.repeat && v.record.repeat.index != null ? v.record.repeat.index : "—") })))) : null;
   const counts = CX.CELL_STATUSES.map(s => [s, res.cells.filter(c => c.status === s).length]).filter(([, n]) => n);
   return el("div", { class: "block cmp-results" },
-    el("div", { class: "cmp-heads glass", "data-plot": "cmp", "data-widest": "78" }, head("A", m.a, A), delta, head("B", m.b, B)),
+    el("div", { class: "book cmp-heads glass", "data-plot": "cmp", "data-widest": "78" }, head("A", m.a, A), delta, head("B", m.b, B)),
     el("p", { class: "small muted cmp-heads-note", text: t(m.cells === 1 ? "cmpCommonNoteOne" : "cmpCommonNote", { n: m.cells }) }),
     el("div", { class: "cmp-res-cols" }, table,
       el("div", { class: "cmp-cover" }, el("h4", { class: "cmp-sub", text: t("cmpCoverTitle") }),
@@ -327,24 +348,25 @@ function cmpResults(res, read, A, B) {
 // and the case is matched, and the case's status. An open case shows both sides' conversations side by side.
 function cmpCases(box, res, A, B, rerender) {
   const m = res.matched, delta = m.delta != null;
-  const chart = el("div", { class: "spread cmp", role: "table", "aria-label": t("cmpCells", { n: res.cells.length }) });
+  const chart = el("div", { class: "spread cmp glass", role: "table", "aria-label": t("cmpCells", { n: res.cells.length }), "data-plot": "cmp-cells", "data-widest": "58" });
   chart.append(el("div", { class: "srow axis-row", role: "row" }, el("span", { role: "columnheader" }),
-    el("div", { class: "track axis", role: "columnheader" }, [0, 25, 50, 75, 100].map(x => el("span", { style: "left:" + x + "%", text: x + (x === 100 ? "%" : "") }))),
+    el("span", { class: "bunch a", role: "columnheader" }, el("span", { class: "mk-label a", text: "A" }), el("span", { text: A.setup.tutor })),
+    el("span", { class: "bunch b", role: "columnheader" }, el("span", { class: "mk-label b", text: "B" }), el("span", { text: B.setup.tutor })),
     el("span", { class: "delta", role: "columnheader", text: delta ? "B − A" : "" })));
+  // One side of a case: its conversations as a small bunch beside the fold, and how many of the scored ones passed.
+  const bunch = (k, s, g, cell, label) => {
+    const vs = cell ? CX.runsIn(g.views, cell).slice().sort((x, y) => (VERDICT_ORDER[x.verdict] ?? 3) - (VERDICT_ORDER[y.verdict] ?? 3) || byCard(x, y)) : [];
+    const tip = s.scored ? k + " · " + label + " · " + t("cellTip", { p: s.good + s.flawed, n: s.scored }) + " · " + ciText(s) : null;
+    const field = vs.length ? el("div", { class: "field", role: "group", "aria-label": tip || k + " · " + label }, el("canvas", { class: "glass-row", "aria-hidden": "true" }), vs.map(specimen)) : null;
+    if (field) wireField(field);
+    return el("span", { class: "bunch " + k.toLowerCase(), role: "cell" }, field, el("span", { class: "of num", "data-tip": tip, tabindex: tip ? "0" : null }, s.scored ? [el("strong", { text: String(s.good + s.flawed) }), " / " + s.scored] : "—"));
+  };
   const row = (label, sa, sb, d, strong, c) => {
-    const same = sa.passRate != null && sb.passRate != null && Math.round(sa.passRate * 50) === Math.round(sb.passRate * 50);
-    const track = el("div", { class: "track", role: "cell", style: "--stack:" + (same ? 2 : 1) });
-    if (sa.passRate != null && sb.passRate != null) track.append(el("i", { class: "range", style: `left:${Math.min(sa.passRate, sb.passRate) * 100}%;width:${Math.abs(sb.passRate - sa.passRate) * 100}%` }));
-    [["A", sa, 0], ["B", sb, same ? 1 : 0]].forEach(([k, s, stack]) => {
-      if (s.passRate == null) return;
-      const tip = k + " · " + label + " · " + t("cellTip", { p: s.good + s.flawed, n: s.scored }) + " · " + ciText(s);
-      track.append(el("span", { class: "mk " + k.toLowerCase(), style: `left:${s.passRate * 100}%;--k:${stack}`, "data-v": s.passRate, "data-tip": tip, "aria-label": tip, tabindex: "0" }, k));
-    });
     const cell = c && c.cell;
     return el("div", { class: "srow" + (strong ? " overall" : "") + (cell && st.cmpCell === cell ? " open" : ""), role: "row", "data-cell-status": c ? c.status : null },
       cell ? el("span", { class: "card", role: "rowheader" }, cellPick(label, cell, st.cmpCell === cell, () => { st.cmpCell = st.cmpCell === cell ? null : cell; st.cmpRun = null; rerender(); focusCell(box, cell); }),
         c.status !== "matched" ? el("span", { class: "cell-st st-" + c.status, text: CX.cellLabel(c.status, st.lang) }) : null)
-        : el("span", { class: "card", role: "rowheader", text: label }), track,
+        : el("span", { class: "card", role: "rowheader", text: label }), bunch("A", sa, A, cell, label), bunch("B", sb, B, cell, label),
       el("span", { class: "delta num", role: "cell", text: d == null ? "—" : signed(d) }));
   };
   // With a difference, every case or only the matched ones where B is below A, worst first.

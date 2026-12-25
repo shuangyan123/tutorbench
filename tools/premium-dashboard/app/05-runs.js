@@ -199,14 +199,14 @@ function marked(text, query) {
 const drawerQuery = () => ((st.view === "runs" || (st.view === "dossier" && st.dossier && st.dossier.ch === "evidence")) && st.runFilter.q ? M.parseQuery(st.runFilter.q) : null);
 const textBox = text => el("div", { class: "text" }, marked(text, drawerQuery()));
 // The conversation as its plant, laid along the line: how many turns it took, how much help each gave, and how it ended.
-// On a narrower sheet the plants come smaller, so the columns after them stay in sight.
-const bedSize = () => { const s = innerWidth > 1700 ? 1 : innerWidth > 1400 || innerWidth <= 860 ? .74 : innerWidth > 1279 ? .56 : .42; return { w: 372 * s, h: Math.round(58 * s), k: 21 * s, step: 20 * s }; };
+// Its sheet reaches a little over the line's two rules (spill). On a narrower sheet the plants come smaller, so the columns after them stay in sight.
+const bedSize = () => { const s = innerWidth > 1700 ? 1 : innerWidth > 1400 || innerWidth <= 860 ? .74 : innerWidth > 1279 ? .56 : .42; return { w: 372 * s, h: Math.round(58 * s), k: 21 * s, step: 20 * s, spill: Math.round(9 * s) }; };
 function layPlant(v, beds) {
   const r = v.record, rr = M.isCalibrationKind(r.batchKind) ? M.reportRun(st.dataset, r.runId) : null;
   const d = M.isCalibrationKind(r.batchKind) ? studentData(r, rr ? rr.run : null) : specimenData(v);
   if (!d.n) return el("span", { class: "faint", text: "—" });
   const c = el("canvas", { class: "bed", "aria-hidden": "true" });
-  beds.push(size => GLASS.lay(c, d, { ...size, step: Math.min(size.step, (size.w - size.k * 2.3) / d.n), seed: GLASS.seedOf(r.runId) }));
+  beds.push(size => GLASS.lay(c, d, { ...size, step: Math.min(size.step, (size.w - size.k * 2.8) / d.n), seed: GLASS.seedOf(r.runId) }));
   return c;
 }
 // Drawn when the flowers are there, and again when a window of another width asks for another size.
