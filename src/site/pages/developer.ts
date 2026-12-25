@@ -828,11 +828,11 @@ export function renderAboutPage(
       video: {
         name: uiLocale === "zh-CN" ? "请继续提问" : "Keep asking",
         description: uiLocale === "zh-CN"
-          ? "一部 42 秒的无声短片：一颗蒲公英种子飘起、落在水面，字幕每一句都出自 Teachometry 写给学习者的信。"
-          : "A 42-second silent film: one dandelion seed lets go, drifts and touches still water. Every subtitle is a line of Teachometry's letter to learners.",
+          ? "一部 43 秒的无声短片：一颗蒲公英种子飘起、落在水面，字幕每一句都出自 Teachometry 写给学习者的信。"
+          : "A 43-second silent film: one dandelion seed lets go, drifts and touches still water. Every subtitle is a line of Teachometry's letter to learners.",
         file: "/assets/about/vision.mp4",
         poster: "/assets/about/vision-poster.webp",
-        seconds: 42,
+        seconds: 43,
         uploadDate: "2026-12-04",
       },
     },

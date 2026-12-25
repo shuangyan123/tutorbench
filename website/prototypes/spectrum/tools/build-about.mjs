@@ -75,7 +75,7 @@ const ABOUT_COVER = [
   `一行铅字 ANSWERS ≠ TEACHING 排在钢制排字手托里，字面上着五种颜色的墨。前面是从这行字拓下的样张，颜色沿着一行字渐次相融；后面，墨辊停在玻璃墨台上，墨台上滚开的是同样的五种墨。`,
 ];
 
-/* the vision: a 42 s film (render/film/) and the letter it is cut from. The film never plays on its own;
+/* the vision: a 43 s film (render/film/) and the letter it is cut from. The film never plays on its own;
    the subtitles are page text following the site language (and WebVTT tracks for fullscreen). */
 const FILM_CUES = JSON.parse(readFileSync(join(PROTO, "render/film/cues.json"), "utf8")); // [start, end, zh, en] seconds
 const LETTER = {
@@ -107,8 +107,8 @@ const LETTER = {
   ps: ["P.S. If this letter leaves you with a question, ask us. That is rather the point.", "附言：如果这封信让你想问点什么，欢迎来问我们。毕竟，这正是重点。"],
 };
 const FILM_ALT = [
-  "A 42-second silent film in six shots: a dandelion clock backlit in violet-blue mist; one seed letting go; seeds drifting; a seed touching still water and sending out rings; the focus finding one seed's crown; the clock again, with a gap where seeds have left. Every line in it is from the letter below.",
-  "一部 42 秒的无声短片，共六个镜头：雾蓝紫色里逆光的一朵蒲公英；一颗种子松开；许多种子在空中飘；一颗种子落在静水上，涟漪散开；焦点落到一颗种子的冠毛上；再回到那朵蒲公英，它少了一角。片中的每一句话都出自下面这封信。",
+  "A 43-second silent film in six shots: a dandelion clock backlit in violet-blue mist; one seed letting go; seeds drifting; a seed touching still water and sending out rings; the focus finding one seed's crown; the clock again, with a gap where seeds have left. Every line in it is from the letter below.",
+  "一部 43 秒的无声短片，共六个镜头：雾蓝紫色里逆光的一朵蒲公英；一颗种子松开；许多种子在空中飘；一颗种子落在静水上，涟漪散开；焦点落到一颗种子的冠毛上；再回到那朵蒲公英，它少了一角。片中的每一句话都出自下面这封信。",
 ];
 /* the sentence of the letter each line of the film is cut from, in the order of FILM_CUES. While the film says
    a line its sentence lights; the time after the sentence plays the film from there. The letter's own words
@@ -150,7 +150,7 @@ function visionSection() {
     <figure class="ab-reel" data-film data-cues="${esc(JSON.stringify(FILM_CUES))}">
       <div class="ab-stage">
         <div class="ab-screen">
-          <video controls preload="none" playsinline poster="../assets/about/vision-poster.webp" data-poster-m="../assets/about/vision-poster-m.webp" width="1920" height="1080" aria-describedby="about-film-desc" ${attr2("aria-label", "Film: Keep asking", "短片：请继续提问")}>
+          <video controls preload="none" playsinline poster="../assets/about/vision-poster.webp" data-poster-m="../assets/about/vision-poster-m.webp" data-poster-l="../assets/about/vision-poster-4k.webp" data-film-l="../assets/about/vision-4k.webm" data-film-l-type='video/webm; codecs="av01.0.12M.10"' width="1920" height="1080" aria-describedby="about-film-desc" ${attr2("aria-label", "Film: Keep asking", "短片：请继续提问")}>
             <source src="../assets/about/vision.webm" type='video/webm; codecs="av01.0.08M.10"'>
             <source src="../assets/about/vision.mp4" type="video/mp4">
             <track kind="subtitles" srclang="en" label="English" src="../assets/about/vision.en.vtt">
@@ -164,11 +164,11 @@ function visionSection() {
       <div class="ab-over">
         <p class="kicker">${bi("A letter to learners", "致每一个正在学习的人")}</p>
         <h2 class="ab-ask" id="about-letter-title">${bi("Keep asking.", "请继续提问。")}</h2>
-        <button type="button" class="ab-play" data-play><span>${PLAY}</span><b>${bi("Play the film", "播放短片")}</b><small>${bi("42 seconds, silent", "42 秒，无声")}</small></button>
+        <button type="button" class="ab-play" data-play><span>${PLAY}</span><b>${bi("Play the film", "播放短片")}</b><small>${bi("43 seconds, silent", "43 秒，无声")}</small></button>
       </div>
       <div class="ab-ctl" hidden>
         <button type="button" data-toggle ${attr2("aria-label", "Pause", "暂停")} data-pause-en="Pause" data-pause-zh="暂停" data-go-en="Play" data-go-zh="播放">${PLAY}${PAUSE}</button>
-        <input type="range" min="0" max="42" step="0.1" value="0" data-seek ${attr2("aria-label", "Place in the film", "播放位置")}>
+        <input type="range" min="0" max="43" step="0.1" value="0" data-seek ${attr2("aria-label", "Place in the film", "播放位置")}>
         <span data-clock aria-hidden="true">0:00</span>
         <button type="button" data-full ${attr2("aria-label", "Full screen", "全屏")}>${FULL}</button>
       </div>

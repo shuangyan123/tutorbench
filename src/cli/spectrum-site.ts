@@ -161,11 +161,11 @@ function rewriteUrls(html: string, context: PageContext): string {
 }
 
 function rewriteAttributes(html: string, context: PageContext): string {
-  // data-poster-m: the phone poster that about.js swaps in for the film; data-code and data-loupe: the lines
+  // data-poster-m, -l and data-film-l: the poster and the film about.js swaps in by the screen; data-code and data-loupe: the lines
   // of code and the large cover picture that archive.js fetches; data-scrub, data-wax and data-knob: the first
   // frame of a moving picture (scrub.js, results.js, micro.js), whose folder holds the others
   return html
-    .replace(/(\s(?:href|src|poster|data-poster-m|data-code|data-loupe|data-scrub|data-scrub-l|data-wax|data-knob|data-both))="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${mapUrl(value, context)}"`)
+    .replace(/(\s(?:href|src|poster|data-poster-m|data-poster-l|data-film-l|data-code|data-loupe|data-scrub|data-scrub-l|data-wax|data-knob|data-both))="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${mapUrl(value, context)}"`)
     .replace(/(\ssrcset)="([^"]*)"/gu, (_match, attribute: string, value: string) => `${attribute}="${value
       .split(",")
       .map((candidate) => {
