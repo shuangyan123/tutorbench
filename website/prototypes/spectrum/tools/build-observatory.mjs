@@ -150,7 +150,7 @@ function aboutPage() {
   <section class="ob-end" aria-labelledby="ob-end-title">
     <div class="wrap">
       <div class="ob-wait" aria-hidden="true">${WAITING.map((d) => `<span style="--t:${tall(d)}" data-run="${RUNS.indexOf(d)}">${plant(d)}</span>`).join("")}</div>
-      <h2 id="ob-end-title" class="zh-keep">${bi(`${["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][WAITING.length] ?? WAITING.length} of these conversations still need a person.`, `这里还有 ${WAITING.length} 段对话，<wbr>要等人来看。`)}</h2>
+      <h2 id="ob-end-title" class="zh-keep">${bi(`${["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][WAITING.length] ?? WAITING.length} of these conversations still need a person.`, `这里还有&nbsp;${WAITING.length}&nbsp;段对话，<wbr>要等人来看。`)}</h2>
       ${biP("p", "", "The files cannot settle them. Someone has to read what was said and judge it. Try it on a reply of ours.", "文件判不了，得有人把话读完，再下判断。先拿我们的一段回复试试。")}
       <p><a class="cta cta-ink" href="../micro-review/index.html">${bi("Judge a reply", "判断一段回复")} ${ARROW}</a></p>
     </div>

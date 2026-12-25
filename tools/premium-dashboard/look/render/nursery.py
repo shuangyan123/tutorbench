@@ -1,7 +1,7 @@
 """The workbench's nursery: loose earth where a run has not started, and flowers just opening where it has ended but its record
 is not read yet. The same light, scale and makers as the parts of specimen.py.
 usage: python nursery.py OUT PX_PER_UNIT SAMPLES [part ...]        renders the parts      (the sheet in use: 200, 48)
-       python nursery.py OUT PX_PER_UNIT sheet LOOK/nursery.webp   packs them, and prints the table for look/glass.js"""
+       python nursery.py OUT PX_PER_UNIT sheet LOOK/nursery.webp   packs them, and prints the table for look/nursery.js"""
 import math, os, random, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

@@ -81,7 +81,7 @@ for (const [lang, path] of [["en", ""], ["zh", "zh-cn/"]]) {
           const b = part.getBoundingClientRect(), style = window.getComputedStyle(part);
           if (!b.height || style.position === "fixed" || b.bottom <= foot) continue;
           const one = /^(?:TR|LI|BUTTON|CANVAS|SVG|P|H\d|PRE)$/iu.test(part.tagName) || !part.children.length;
-          if (b.top >= foot || one || (b.height < 420 && !part.querySelector("tr, li") && foot - b.top < b.height)) part.style.visibility = "hidden"; else whole(part);
+          if (b.top >= foot || one || (b.height < 420 && !part.querySelector("tr, li") && !part.closest(".cmp-sides") && foot - b.top < b.height)) part.style.visibility = "hidden"; else whole(part);
         }
       };
       whole(plates);
