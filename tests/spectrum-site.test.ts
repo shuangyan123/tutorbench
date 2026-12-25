@@ -1307,6 +1307,9 @@ test("each Chinese page fetches font files cut to its own characters", async () 
       const known = new Set(Object.values(plan.files).filter((entry) => entry.family === family).map((entry) => entry.weight));
       const listed = new Set([...css.matchAll(new RegExp(`font-family:"${family} Page";font-style:normal;font-weight:(\\d+)`, "gu"))].map((match) => Number(match[1])));
       assert.deepEqual([...listed].sort(), [...known].sort(), `${file}: ${family}`);
+      // Safari counts ch by the "0" of the first family, so each weight also names the shared file that has the digits
+      const digits = `${family.toLowerCase().replaceAll(" ", "-")}-base.woff2`;
+      for (const weight of known) assert.match(css, new RegExp(`font-family:"${family} Page";font-style:normal;font-weight:${weight};font-display:swap;src:url\\(\\.\\./assets/fonts/${digits}[^}]*unicode-range:U\\+0\\}`, "u"), `${file}: ${family} ${weight} has no digits to measure by`);
     }
   }
   assert.ok(whole <= pages.length / 10, `${whole} of ${pages.length} pages load the whole faces: run tools/measure-fonts.mjs and tools/build-fonts.py --pages (README, "Fonts and speed")`);
@@ -1320,6 +1323,7 @@ test("page fonts: a page's own files come first, and a page with a new character
   const css = [
     '@font-face{font-family: "Newsreader";src: url(assets/fonts/newsreader.woff2) format("woff2");unicode-range: U+0000-00FF}',
     '@font-face{font-family: "Noto Serif SC";src: url(assets/fonts/noto-serif-sc-core.woff2) format("woff2");unicode-range: U+4E2D}',
+    '@font-face{font-family: "Noto Serif SC";src: url(assets/fonts/noto-serif-sc-base.woff2) format("woff2");unicode-range: U+20-7E}',
     '@font-face{font-family: "Noto Serif SC";src: url(assets/fonts/noto-serif-sc-01.woff2) format("woff2");unicode-range: U+4E00-9FFF}',
   ].join("\n");
   const fonts = new PageFonts(css, {

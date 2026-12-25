@@ -100,13 +100,16 @@ export class PageFonts {
       return { file, ...entry };
     });
     const rule = (family: string, weight: number, file: string, range: string): string =>
-      `@font-face{font-family:"${pageFamily(family)}";font-style:normal;font-weight:${weight};font-display:swap;src:url(assets/fonts/pages/${file}.woff2) format("woff2");unicode-range:${range}}`;
+      `@font-face{font-family:"${pageFamily(family)}";font-style:normal;font-weight:${weight};font-display:swap;src:url(${file}) format("woff2");unicode-range:${range}}`;
     return [...new Set(own.map(({ family }) => family))].flatMap((family) => {
       const mine = own.filter((entry) => entry.family === family);
-      // a weight the page has not shown yet is listed too, with no character: the browser then goes on to the
-      // whole face for it, instead of taking the nearest weight of the page's files
-      const absent = [...(this.#weights.get(family) ?? [])].filter((weight) => !mine.some((entry) => entry.weight === weight)).sort((a, b) => a - b);
-      return [...mine.map((entry) => rule(family, entry.weight, entry.file, unicodeRange(entry.text))), ...absent.map((weight) => rule(family, weight, mine[0]?.file ?? "", "U+0"))];
+      const base = this.#shared.map((shared) => /url\((assets\/fonts\/[a-z-]+-base\.woff2)\)/u.exec(shared.includes(`"${family}"`) ? shared : "")?.[1]).find((file) => file !== undefined);
+      if (base === undefined) throw new Error(`fonts.css has no base file for ${family}.`);
+      // Every weight of the family also lists the shared file with the digits, for a character no page shows. Safari takes
+      // a stack's measures (the "0" that ch counts in) from the first family, whether or not that has the digits. And a
+      // weight the page has not shown sends the browser on to the whole face, not to the nearest weight of the page's files.
+      const weights = [...(this.#weights.get(family) ?? [])].sort((a, b) => a - b);
+      return [...mine.map((entry) => rule(family, entry.weight, `assets/fonts/pages/${entry.file}.woff2`, unicodeRange(entry.text))), ...weights.map((weight) => rule(family, weight, base, "U+0"))];
     });
   }
 }
