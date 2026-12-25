@@ -32,7 +32,7 @@
 .seq-read b { font-weight: 500; color: var(--ink); }
 .seq-read .sep { color: var(--ink-3); }
 :root[data-lang="zh"] .seq-read { font-family: var(--f-mono), var(--f-ui); letter-spacing: .04em; }
-.scope-cap { position: absolute; z-index: 2; left: max(var(--edge), env(safe-area-inset-left, 0px)); bottom: clamp(24px, 5vh, 56px);
+.scope-cap { position: absolute; z-index: 2; left: var(--line-x); bottom: clamp(24px, 5vh, 56px);
   max-width: min(400px, calc(100% - 2 * var(--gutter))); padding: 10px 0 0; border-top: var(--rule-2);
   font: 14px/1.5 var(--f-text); color: var(--ink-2);
   opacity: calc(clamp(0, (var(--p, 0) - .3) * 8, 1) - clamp(0, (var(--p, 0) - .9) * 12, 1)); }
@@ -52,16 +52,23 @@
   background: radial-gradient(38% 30% at var(--gx, 32%) var(--gy, 20%), rgba(255, 255, 255, .95), rgba(255, 255, 255, .28) 55%, transparent 100%),
     radial-gradient(60% 60% at calc(100% - var(--gx, 32%)) calc(100% - var(--gy, 20%)), rgba(24, 28, 70, .4), transparent 100%); }
 .hero[data-cover="on"] .scope-gloss { opacity: .75; }
+/* the lines beside the glass, and the caption below them, stand where the text of the page begins, or further left where the
+   glass needs the room (cover.js places it with --cx and --d): on a window of about 1600 × 1000 or more they would lie across
+   its rim. --line-w is the widest of the three lines in em; measure it again if their words change */
+.hero-stage { --line: clamp(40px, 4.8vw, 92px); --line-w: 5.95;
+  --line-x: max(var(--gutter), env(safe-area-inset-left, 0px), min(var(--edge), var(--cx, 62%) - var(--d, 70vh) / 2 - var(--line) * var(--line-w) - clamp(24px, 2.2vw, 56px))); }
+:root[data-lang="zh"] .hero-stage { --line: var(--d5); --line-w: 7; }
 /* while the chamber turns, a line for each face of it: --in and --out are places on the turn (--p) */
-.hero-lines p { position: absolute; z-index: 2; left: max(var(--edge), env(safe-area-inset-left, 0px)); top: 50%; width: min(34vw, 560px); pointer-events: none;
+.hero-lines p { position: absolute; z-index: 2; left: var(--line-x); top: 50%; width: min(34vw, 560px); pointer-events: none;
   --on: calc(clamp(0, (var(--p, 0) - var(--in)) * 22, 1) - clamp(0, (var(--p, 0) - var(--out)) * 22, 1));
   opacity: var(--on); transform: translateY(calc(-50% + (1 - var(--on)) * 26px)); }
-.hero-lines .pp-line { font-size: clamp(40px, 4.8vw, 92px); }
-:root[data-lang="zh"] .hero-lines .pp-line { font-size: var(--d5); line-height: 1.3; }
+.hero-lines .pp-line { font-size: var(--line); }
+:root[data-lang="zh"] .hero-lines .pp-line { font-size: var(--line); line-height: 1.3; }
 /* phones and tall windows (cover.js asks the same query when it places the eyepiece): a shorter turn
    (about 1.4 screens), so the masthead arrives before the reader wonders */
 @media (max-aspect-ratio: 9/10) {
   .hero[data-hero] { height: 240vh; }
+  .hero-stage { --line-x: max(var(--edge), env(safe-area-inset-left, 0px)); }
   .hero[data-hero] .seq-read { display: none; }
   .hero-lines p { top: auto; bottom: 15svh; width: calc(100% - 2 * var(--gutter)); transform: translateY(calc((1 - var(--on)) * 22px)); }
   .hero-lines .pp-line { font-size: clamp(38px, 11vw, 64px); }
