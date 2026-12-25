@@ -130,7 +130,8 @@ Checked with Lighthouse (mobile): 91–99 across the sections, 98 on the Chinese
   keep both, and run `tools/build-reels.py` after any change to the frames. The arch's frames for 4K
   screens stay a folder. The cover's reel is pressed hardest (about 36 dB against its folder, the others
   44 to 49), so when the glass stands still `cover.js` fetches the folder's own frames of that place and
-  fades them in: a picture the reader can look at is never a compressed copy.
+  fades them in: a picture the reader can look at is never a compressed copy. They are brought to size in a
+  worker (`picture` in `reel.js`), because on the page's own thread that holds up a turn for 30 ms.
 - **A page carries its stylesheets** (`withOwnStyles` in `src/cli/spectrum-site.ts`), so a first visit
   paints from the page alone. Only the fonts' sheet stays a file. Its scripts are named in its head
   (`withScriptsAhead`), or a page with a security policy of its own would fetch them one after another.

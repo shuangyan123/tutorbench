@@ -158,6 +158,7 @@
     way = 1;
     var folder = function () { reel = null; way = 2; STEP = stepFor(size); settle(); pump(); };
     import(BASE + "reel.js").then(function (m) {
+      if (window.Worker && window.createImageBitmap) picture = m.picture;
       return m.openReel({ dir: DIR, n: N, size: function () { return [size, size]; }, budget: BUDGET, changed: kick, refused: folder });
     }).then(function (r) { if (!r) { folder(); return; } reel = r; ask(); }).catch(folder);
   }
@@ -170,22 +171,23 @@
     reel.fetch(list);
   }
   // In motion the reel's frames are pressed hard, and a 4K screen gets the 1400px ones. Nobody sees that while the
-  // glass turns; as soon as the place it comes to rest at is known, the finest frames of that place are fetched, and
-  // they take over when it stands still.
-  var place = "", soon = 0, sharp = 0, fine = {}, called = {};
+  // glass turns; once the reader has stopped, the finest frames of the place it comes to rest at are fetched while it
+  // still eases there, and they take over when it stands still.
+  var place = "", goal = -1, soon = 0, sharp = 0, fine = {}, called = {}, picture = null;
   function fetchFine(k) {
     var px = pixels(0);
     if (!k || called[k] || fine[k] && fine[k].px === px) return;
     called[k] = true;
-    window.fetch(FINE + SEQ + pad(k) + ".webp").then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
-      .then(function (blob) { return toBitmap(blob, px, FINEST); })
+    var url = FINE + SEQ + pad(k) + ".webp";
+    (picture ? picture(url, px < FINEST ? px : 0) : window.fetch(url).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
+      .then(function (blob) { return toBitmap(blob, px, FINEST); }))
       .then(function (bm) { called[k] = false; if (fine[k]) drop(fine[k].bm); fine[k] = { bm: bm, px: px }; kick(); }, function () { called[k] = false; });
   }
   function finest(k) { return k ? fine[k] && fine[k].bm : bmps[0]; }
   function rest(x) {
     var lo = Math.floor(x), hi = x - lo > 0.02 ? lo + 1 : lo, now = (reel || large && way === 2) && hi ? lo + "-" + hi + "-" + pixels(0) : "";
-    if (now === place) return;
-    place = now; window.clearTimeout(soon);
+    if (now === place && x === goal) return;
+    place = now; goal = x; window.clearTimeout(soon);
     Object.keys(fine).forEach(function (k) { if (+k !== lo && +k !== hi) { drop(fine[k].bm); delete fine[k]; } });
     if (now) soon = window.setTimeout(function () { fetchFine(lo); if (hi !== lo) fetchFine(hi); }, 120);
   }

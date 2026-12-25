@@ -18,6 +18,21 @@ function canDecode() {
   return able;
 }
 
+// One picture, fetched, decoded and brought to size (w pixels wide and high, or its own size without w) in a worker of
+// its own: on the page's thread the sizing of a large one holds everything up for 30 ms, in the middle of a turn.
+var painter = null, waiting = {}, asks = 0;
+export function picture(url, w) {
+  return new Promise(function (resolve, reject) {
+    if (!painter) {
+      painter = new Worker(HERE + "reel-worker.js");
+      painter.onmessage = function (e) { var one = waiting[e.data.id]; delete waiting[e.data.id]; if (e.data.bitmap) one.resolve(e.data.bitmap); else one.reject(new Error("no picture")); };
+      painter.onerror = function () { painter = null; Object.keys(waiting).forEach(function (id) { waiting[id].reject(new Error("no worker")); }); waiting = {}; };
+    }
+    waiting[asks += 1] = { resolve: resolve, reject: reject };
+    painter.postMessage({ id: asks, picture: url, w: w });
+  });
+}
+
 /* dir      the folder, with its closing slash
    n        how many frames there are
    size     () => [width, height] in pixels the frames are drawn at, never larger than they are
