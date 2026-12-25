@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { articleHeadingId } from "../site/pages/blog.js";
 import { ARROGANCE_ESSAY } from "./arrogance-essay.js";
+import { ASKING_BACK_ESSAY } from "./asking-back-essay.js";
 import { BEYOND_WINNING_ESSAY } from "./beyond-winning-essay.js";
 import { COGNITIVE_LIMITS_ESSAY } from "./cognitive-limits-essay.js";
 import { DIRECT_KNOWLEDGE_ESSAY } from "./direct-knowledge-essay.js";
@@ -9,11 +10,13 @@ import { LEARNING_ACCESS_ESSAY } from "./learning-access-essay.js";
 import { MINIMAL_STEPS_ESSAY } from "./minimal-steps-essay.js";
 import { SEEKING_TRUTH_ESSAY } from "./seeking-truth-essay.js";
 import { TECH_FEAR_ESSAY } from "./tech-fear-essay.js";
+import { TELL_ME_THE_ANSWER_ESSAY } from "./tell-me-the-answer-essay.js";
 import { WHY_LEARN_ESSAY } from "./why-learn-essay.js";
 import { withSecurityPolicy } from "./security-policy.js";
 
 /**
- * The Journal essays written after the generated site's four: the three of 2026-11-30 ("Minimal Cognitive
+ * The Journal essays written after the generated site's four: the two of 2026-12-25 for issue 2 ("“Just Tell Me
+ * the Answer”", "Stop Answering Me with Questions"), the three of 2026-11-30 ("Minimal Cognitive
  * Steps", "Can We Measure the Limits of Human Cognition?", "What If Knowledge Could Be Written Directly into
  * the Brain?"), the three of 2026-11-28 ("Why Learn When AI Is
  * Smarter Than Us?", "Why Does Technological Progress Make Us Fear the Future?", "Are We Seeking Truth, or
@@ -21,7 +24,8 @@ import { withSecurityPolicy } from "./security-policy.js";
  * Need" and "Why Good Learning Resources Fail to Reach the People Who Need Them".
  *
  * Their pages are built like every other essay, by the Spectrum Journal generator
- * (website/prototypes/spectrum/tools/build-journal.mjs, from MINIMAL_STEPS_ESSAY, COGNITIVE_LIMITS_ESSAY,
+ * (website/prototypes/spectrum/tools/build-journal.mjs, from TELL_ME_THE_ANSWER_ESSAY,
+ * ASKING_BACK_ESSAY, MINIMAL_STEPS_ESSAY, COGNITIVE_LIMITS_ESSAY,
  * DIRECT_KNOWLEDGE_ESSAY, WHY_LEARN_ESSAY, TECH_FEAR_ESSAY, SEEKING_TRUTH_ESSAY, BEYOND_WINNING_ESSAY,
  * ARROGANCE_ESSAY and LEARNING_ACCESS_ESSAY).
  * The generated site has no page for them, so this module supplies the search and sharing metadata the
@@ -42,6 +46,8 @@ export const SEEKING_TRUTH_SLUG = SEEKING_TRUTH_ESSAY.slug;
 export const MINIMAL_STEPS_SLUG = MINIMAL_STEPS_ESSAY.slug;
 export const COGNITIVE_LIMITS_SLUG = COGNITIVE_LIMITS_ESSAY.slug;
 export const DIRECT_KNOWLEDGE_SLUG = DIRECT_KNOWLEDGE_ESSAY.slug;
+export const TELL_ME_THE_ANSWER_SLUG = TELL_ME_THE_ANSWER_ESSAY.slug;
+export const ASKING_BACK_SLUG = ASKING_BACK_ESSAY.slug;
 
 interface JournalEssay {
   slug: string;
@@ -66,6 +72,8 @@ function searchSummary(copy: { description: string; dek?: string }, own?: string
 
 /** Newest first. */
 const ESSAYS: readonly JournalEssay[] = [
+  { slug: TELL_ME_THE_ANSWER_SLUG, published: TELL_ME_THE_ANSWER_ESSAY.published, image: "assets/journal/pool.webp", en: TELL_ME_THE_ANSWER_ESSAY.en, zh: TELL_ME_THE_ANSWER_ESSAY.zh },
+  { slug: ASKING_BACK_SLUG, published: ASKING_BACK_ESSAY.published, image: "assets/journal/doorbells.webp", en: ASKING_BACK_ESSAY.en, zh: ASKING_BACK_ESSAY.zh },
   { slug: MINIMAL_STEPS_SLUG, published: MINIMAL_STEPS_ESSAY.published, image: "assets/journal/stones.webp", en: MINIMAL_STEPS_ESSAY.en, zh: MINIMAL_STEPS_ESSAY.zh,
     searchZh: "如果能找到一个人理解知识的起点，再一步步向上搭建，原本学不会的知识能否变得可以理解？本文讨论“最小认知阶梯”，并以最困难的学习者检验教学的可达性。" },
   { slug: COGNITIVE_LIMITS_SLUG, published: COGNITIVE_LIMITS_ESSAY.published, image: "assets/journal/vine.webp", en: COGNITIVE_LIMITS_ESSAY.en, zh: COGNITIVE_LIMITS_ESSAY.zh },
@@ -112,11 +120,12 @@ export function beyondWinningSectionId(n: number): string {
 }
 
 const SECTIONED: ReadonlyMap<string, { en: { sections: readonly { heading: string }[] } }> = new Map([
+  [TELL_ME_THE_ANSWER_SLUG, TELL_ME_THE_ANSWER_ESSAY], [ASKING_BACK_SLUG, ASKING_BACK_ESSAY],
   [MINIMAL_STEPS_SLUG, MINIMAL_STEPS_ESSAY], [COGNITIVE_LIMITS_SLUG, COGNITIVE_LIMITS_ESSAY], [DIRECT_KNOWLEDGE_SLUG, DIRECT_KNOWLEDGE_ESSAY],
   [WHY_LEARN_SLUG, WHY_LEARN_ESSAY], [TECH_FEAR_SLUG, TECH_FEAR_ESSAY], [SEEKING_TRUTH_SLUG, SEEKING_TRUTH_ESSAY],
 ]);
 
-/** The anchor of section `n` (1-based) of one of the essays of 2026-11-28 or 2026-11-30, by its slug. */
+/** The anchor of section `n` (1-based) of one of the essays since 2026-11-28, by its slug. */
 export function journalEssaySectionId(slug: string, n: number): string {
   const heading = SECTIONED.get(slug)?.en.sections[n - 1]?.heading;
   if (heading === undefined) throw new Error(`The essay ${slug} has no section ${n}`);

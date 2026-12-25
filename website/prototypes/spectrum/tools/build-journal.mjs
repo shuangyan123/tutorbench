@@ -23,6 +23,8 @@ const { SEEKING_TRUTH_ESSAY: ST } = await fromRepo("dist/src/cli/seeking-truth-e
 const { MINIMAL_STEPS_ESSAY: MS } = await fromRepo("dist/src/cli/minimal-steps-essay.js");
 const { COGNITIVE_LIMITS_ESSAY: CL } = await fromRepo("dist/src/cli/cognitive-limits-essay.js");
 const { DIRECT_KNOWLEDGE_ESSAY: DK } = await fromRepo("dist/src/cli/direct-knowledge-essay.js");
+const { TELL_ME_THE_ANSWER_ESSAY: TA } = await fromRepo("dist/src/cli/tell-me-the-answer-essay.js");
+const { ASKING_BACK_ESSAY: AB } = await fromRepo("dist/src/cli/asking-back-essay.js");
 const { SITE_ZH_CN_COPY } = await fromRepo("dist/src/site/locale-copy.js");
 
 // "Why Good Learning Resources Fail to Reach the People Who Need Them" (2026-11-03) is written as two
@@ -63,7 +65,7 @@ LA.en.sections.forEach((sec, i) => {
 const arrogance = {
   route: `/blog/${AR.slug}/`, category: "Perspective", publishedDate: "November 6, 2026",
   title: AR.en.title, excerpt: AR.en.dek, description: AR.en.description, evidenceBoundary: AR.en.boundary,
-  intro: AR.en.intro,
+  intro: AR.en.intro, pullQuote: "The answer is wrong, but the thinking has its own logic.",
   sections: AR.en.sections.map((sec) => ({ heading: sec.heading, paragraphs: sec.paragraphs })),
   sources: AR.sources,
 };
@@ -71,6 +73,9 @@ register(AR.en.title, AR.zh.title); register(AR.en.dek, AR.zh.dek); register(AR.
 register(AR.en.boundary, AR.zh.boundary); register("November 6, 2026", "2026 年 11 月 6 日");
 if (AR.zh.intro.length !== AR.en.intro.length) throw new Error("arrogance: the opening differs between languages");
 AR.en.intro.forEach((para, k) => register(para, AR.zh.intro[k]));
+// its line in the contents list, word for word from §1 of both versions
+register("The answer is wrong, but the thinking has its own logic.", "他的答案错了，但思路有自己的逻辑。");
+if (![AR.en, AR.zh].every((v, k) => v.sections[0].paragraphs.some((x) => x.startsWith(k === 0 ? arrogance.pullQuote : Z(arrogance.pullQuote))))) throw new Error("arrogance: the line in the contents list is not in the essay");
 AR.en.sections.forEach((sec, i) => {
   const zh = AR.zh.sections[i];
   if (zh === undefined || zh.paragraphs.length !== sec.paragraphs.length) throw new Error(`arrogance: section ${i + 1} differs between languages`);
@@ -128,9 +133,13 @@ const seekingTruth = parallelEssay(ST, "November 28, 2026", "2026 年 11 月 28 
 const minimalSteps = parallelEssay(MS, "November 30, 2026", "2026 年 11 月 30 日", "minimal cognitive steps");
 const cognitiveLimits = parallelEssay(CL, "November 30, 2026", "2026 年 11 月 30 日", "cognitive limits");
 const directKnowledge = parallelEssay(DK, "November 30, 2026", "2026 年 11 月 30 日", "direct knowledge");
+// Two written for the second issue, "a hint, or the answer" (2026-12-25; src/cli/tell-me-the-answer-essay.ts,
+// asking-back-essay.ts). They answer each other: when to give the answer, and when a question is one too many.
+const tellMeTheAnswer = parallelEssay(TA, "December 25, 2026", "2026 年 12 月 25 日", "tell me the answer");
+const askingBack = parallelEssay(AB, "December 25, 2026", "2026 年 12 月 25 日", "asking back");
 
 // newest first, as the Journal has always been ordered
-const BLOG_POSTS = [minimalSteps, cognitiveLimits, directKnowledge, whyLearn, techFear, seekingTruth, beyondWinning, arrogance, learningAccess, ...SITE_POSTS];
+const BLOG_POSTS = [tellMeTheAnswer, askingBack, minimalSteps, cognitiveLimits, directKnowledge, whyLearn, techFear, seekingTruth, beyondWinning, arrogance, learningAccess, ...SITE_POSTS];
 
 const slug = (p) => p.route.split("/").filter(Boolean).pop();
 const zhWords = (s) => s.replace(/\s/g, "").length;
@@ -140,10 +149,20 @@ function readingTime(p) {
   const zh = all.map((x) => zhWords(Z(x))).reduce((a, b) => a + b, 0);
   return { en: Math.max(1, Math.round(en / 230)), zh: Math.max(1, Math.round(zh / 420)) };
 }
-const DATE_ISO = { "November 30, 2026": "2026-11-30", "November 28, 2026": "2026-11-28", "November 11, 2026": "2026-11-11", "November 6, 2026": "2026-11-06", "November 3, 2026": "2026-11-03", "September 17, 2026": "2026-09-17", "September 28, 2026": "2026-09-28", "September 30, 2026": "2026-09-30" };
+const DATE_ISO = { "December 25, 2026": "2026-12-25", "November 30, 2026": "2026-11-30", "November 28, 2026": "2026-11-28", "November 11, 2026": "2026-11-11", "November 6, 2026": "2026-11-06", "November 3, 2026": "2026-11-03", "September 17, 2026": "2026-09-17", "September 28, 2026": "2026-09-28", "September 30, 2026": "2026-09-30" };
 
 // ---------------------------------------------------------------- covers and figures (design content)
 const COVERS = {
+  [TA.slug]: {
+    img: "pool.webp",
+    alt: ["The end of a swimming lane in high summer sun, seen from just above the water: a yellow kickboard floats a short way from the tiled wall, nets of light tremble on the pool floor, and leaf shadows lie on the warm stone edge.", "盛夏的阳光下，从水面上方看泳道的尽头：一块黄色的浮板漂在离池壁不远的地方，池底晃动着网一样的水光，叶影落在温热的石头池边。"],
+    cap: ["The wall is right there. How near that is depends on whether you can swim yet.", "池壁就在那儿。近不近，要看你会不会游。"],
+  },
+  [AB.slug]: {
+    img: "doorbells.webp",
+    alt: ["The brass bell panel of an old apartment house on a rose plaster wall, seen from below in late sun: two rows of ivory buttons, each beside a small framed card, and every card is blank.", "傍晚的斜阳里，从下往上看一栋老公寓的黄铜门铃面板，嵌在玫瑰色的灰泥墙上：两列象牙白的按钮，每个旁边都有一个小小的名牌框，里面全是空白的。"],
+    cap: ["Only one of these bells is the right one. Pressing them all in turn is not a way of asking.", "要找的门铃只有一个。挨个按一遍，不叫会问。"],
+  },
   [MS.slug]: {
     img: "stones.webp",
     alt: ["Stepping stones crossing a clear, shallow woodland stream in late-afternoon sun. Before the old mossy stones, nearest the bank, someone has set a smaller slab of new granite, so the first stride is short enough too.", "午后斜阳里，一串踏石横过林间清浅的溪水。在长满青苔的旧石头前、离岸最近的地方，有人新放了一块较小的花岗岩石板，让第一步也迈得过去。"],
@@ -529,6 +548,65 @@ FIGS[DK.slug] = [
           </div>`,
     cap: ["The two kinds of change this section separates, drawn on its own analogy: two models, one method. Copying the shared layer does not copy what sits on it. An illustration, not a model of the brain.", "本节区分的两类变化，画的是文中自己的比喻：两个模型，同一种训练方法。复制共同的那一层，并不能复制上面那一层。这是示意，不是大脑的模型。"] },
 ];
+// the same line of working, as four people see it: a part is lit (l), questioned (q) or barely there (d)
+const seen = (...parts) => parts.map(([t, c]) => `<span class="se-${c}">${t}</span>`).join(" ");
+const EQ = ["120", "÷", "0.8", "=", "150"];
+FIGS[TA.slug] = [
+  { at: "after:0.7", body: `<ol class="sees">
+            ${[["Halfway there", "写了一半", "nlnnn", "“So that’s why it’s divided.”", "“原来是要除回去。”", "Learned something", "学会了"],
+               ["Lost from the start", "从头就没懂", "nqqnn", "“Where does 0.8 come from? Why divide?”", "“0.8 从哪里来？为什么是除？”", "More confused than before", "更糊涂了"],
+               ["Fed up before starting", "还没开始就烦", "ddddd", "“That looks like a lot of thinking.”", "“要想很久。”", "Still doesn’t know whether they could have done it", "还是不知道自己会不会"],
+               ["Out of time", "来不及", "ddddl", "“Next.”", "“下一题。”", "Finished a little sooner", "早一点写完"]].map(([wen, wzh, how, ten, tzh, gen, gzh]) => `<li>${biP("span", "se-who", esc(wen), esc(wzh))}<span class="se-eq">${seen(...EQ.map((t, i) => [t, how[i]]))}</span>${biP("span", "se-say", esc(ten), esc(tzh))}${biP("span", "se-got", esc(gen), esc(gzh))}</li>`).join("")}
+          </ol>`,
+    cap: ["One line of answer, as each of the four students in this section sees it, and what each is left with. Their words are written for this figure.", "同一行答案，在本节四个学生眼里的样子，和他们各自最后得到的。他们说的话是为本图写的。"] },
+  { at: "after:4.3", body: `<div class="hours">
+            ${[["Half an hour", "半个小时", 25, "An hour and a half left to play", "还剩一个半小时可以玩"], ["Two hours", "两个小时", 100, "", ""]].map(([en, zh, w, len, lzh]) => `<div class="hr-row">
+              ${biP("p", "hr-k", esc(en), esc(zh))}
+              <div class="hr-line"><ol style="--w: ${w}%" aria-label="Eight problems" data-aria-label-en="Eight problems" data-aria-label-zh="八道题">${Array.from({ length: 8 }, (_, i) => `<li><span>${i + 1}</span></li>`).join("")}</ol>${len ? biP("span", "hr-left", esc(len), esc(lzh)) : ""}</div>
+            </div>`).join("\n            ")}
+            <div class="hr-axis" aria-hidden="true"><span>0</span><span>${bi("30 min", "30 分钟")}</span><span>${bi("1 h", "1 小时")}</span><span class="hr-90">${bi("1.5 h", "1.5 小时")}</span><span>${bi("2 h", "2 小时")}</span></div>
+          </div>`,
+    cap: ["The same eight problems, on the two students’ clocks from this section. Homework is set by the problem and paid for in time.", "同样八道题，放在本节两个学生各自的时间里。作业按题数布置，要用时间来还。"] },
+];
+// the sentence and the questions read closely in the figure are the essay's own
+const HEARD = {
+  en: ["To solve −2x < 6 I divide both sides by −2. Why does the less-than sign have to turn into a greater-than sign?", "nd what did you do in your first step?", "Why did you divide by −2?", "First, tell me: what does an inequality mean?", "So why do you think the sign changes?"],
+  zh: ["解 −2x < 6，两边除以 −2，为什么小于号要变成大于号？", "那你第一步做了什么？", "为什么要除以 −2 呢？", "你先说说，不等式是什么意思？", "那你觉得，符号为什么会变？"],
+};
+for (const [language, lines] of Object.entries(HEARD)) for (const line of lines) if (!AB[language].intro.some((x) => x.includes(line))) throw new Error(`asking back: the figure quotes a line that is not in the essay: ${line}`);
+// a point on the number line, from −6 to 6
+const onLine = (v) => `${(((v + 6) / 12) * 100).toFixed(2)}%`;
+FIGS[AB.slug] = [
+  { at: "after:0.2", body: `<div class="flip">
+            <div class="fl-line" role="img" aria-label="A number line. 3 and 5 on the right move to −3 and −5 on the left when multiplied by −1, so 5, the larger, becomes −5, the smaller." data-aria-label-en="A number line. 3 and 5 on the right move to −3 and −5 on the left when multiplied by −1, so 5, the larger, becomes −5, the smaller." data-aria-label-zh="一条数轴。右边的 3 和 5 乘以 −1，翻到左边的 −3 和 −5；原来较大的 5，变成了较小的 −5。">
+              <span class="fl-arc" style="--r: ${(5 / 12) * 100}%"></span><span class="fl-arc" style="--r: ${(3 / 12) * 100}%"></span>
+              <span class="fl-op">× (−1)</span>
+              ${[-5, -3, 0, 3, 5].map((v) => `<span class="fl-pt${v === 0 ? " fl-zero" : v < 0 ? " fl-new" : ""}" style="--x: ${onLine(v)}"><i></i><b>${v < 0 ? `−${-v}` : v}</b></span>`).join("")}
+            </div>
+            <p class="fl-say"><span class="fl-new">−5 &lt; −3</span><span class="fl-was">3 &lt; 5</span></p>
+            <p class="fl-note">${bi("Now −3 is the bigger one", "现在 −3 更大")}<span aria-hidden="true">·</span>${bi("Further right is bigger", "越往右越大")}</p>
+          </div>`,
+    cap: ["The question in this section, drawn. Turn both numbers round zero and their order turns with them.", "把本节的那个问题画出来：两个数一起绕着 0 翻过去，大小的顺序也跟着翻过来。"] },
+  { at: "after:2.1", body: `<div class="heard">
+            <p class="hd-q">${bi("“To solve −2x &lt; 6 I <u>divide both sides by −2</u><sup>1</sup>. <em>Why</em><sup>3</sup> does the <u>less-than sign have to turn into a greater-than sign</u><sup>2</sup>?”", "“解 −2x &lt; 6，<u>两边除以 −2</u><sup>1</sup>，<em>为什么</em><sup>3</sup><u>小于号要变成大于号</u><sup>2</sup>？”")}</p>
+            <ol class="hd-list">
+              ${[["Already said", "已经说了", "The first step", "第一步是什么", "“And what did you do in your first step?” “Why did you divide by −2?”", "“那你第一步做了什么？”“为什么要除以 −2 呢？”"],
+                 ["Already said", "已经说了", "What the signs mean, and that they change", "符号的意思，以及它会变", "“First, tell me: what does an inequality mean?”", "“你先说说，不等式是什么意思？”"],
+                 ["Missing", "缺的这一块", "Why", "为什么", "“So why do you think the sign changes?”", "“那你觉得，符号为什么会变？”"]].map(([ken, kzh, en, zh, qen, qzh], i) => `<li${i === 2 ? ' class="now"' : ""}>${biP("span", "hd-k", esc(ken), esc(kzh))}${biP("span", "hd-v", esc(en), esc(zh))}<span class="hd-a">${bi("The tutor asked:", "Tutor 问的是：")} ${bi(esc(qen), esc(qzh))}</span></li>`).join("")}
+            </ol>
+          </div>`,
+    cap: ["The student’s first sentence, read closely, beside the tutor’s four questions. Three ask for what the sentence already says; the last hands the student’s own question back.", "把学生的第一句话读细一点，再和 Tutor 的四个问题对照：三个问的是这句话里已经有的，最后一个把学生自己的问题又还给了他。"] },
+  { at: "after:3.6", body: `<div class="memo">
+            <ol>
+              ${[["Last month", "上个月", "Slips on the minus sign", "会在负号上出错", "Gets it right today", "今天做对了", "gone"],
+                 ["Two weeks ago", "两周前", "Says “got it” when sometimes they haven’t yet", "说“懂了”的时候，有时还没懂", "Try one problem before moving on", "先试一道，再往下走", ""],
+                 ["Last week", "上周", "An actual number helps more than the theorem", "举一个具体的数，比讲定理更管用", "Still true", "现在还是这样", "keep"],
+                 ["Yesterday", "昨天", "Clear about why the sign flips", "明白符号为什么会翻过来", "Wrong again. Tired? Look once more tomorrow", "又错了。是累了吗？明天再看一次", "gone"]].map(([den, dzh, en, zh, nen, nzh, cls]) => `<li${cls ? ` class="mm-${cls}"` : ""}>${biP("span", "mm-d", esc(den), esc(dzh))}${biP("span", "mm-v", esc(en), esc(zh))}${biP("span", "mm-n", esc(nen), esc(nzh))}</li>`).join("")}
+            </ol>
+            <p class="mm-label"><span class="mm-d">${bi("A label", "标签")}</span><span class="mm-v">${bi("“You’re just no good at negative numbers.”", "“你就是负数不行。”")}</span><span class="mm-n">${bi("No date. Nothing left to check", "没有日期，也不再核对")}</span></p>
+          </div>`,
+    cap: ["What a memory of clues could look like: each note has a date and is checked again. Constructed from this section’s examples, not the notes of a real tutor or student.", "一份“线索”式的记忆可以是什么样子：每一条都有日期，每一次都再核对。根据本节的例子构造，不是真实 Tutor 或学生的记录。"] },
+];
 // the pull quote goes after this section (skipped when it repeats the dek or a callout)
 const PULL_AFTER = { "when-learning-starts-to-feel-like-failure": "after:5.0", "the-classroom-does-not-need-30-robots": "end:0" };
 
@@ -586,6 +664,12 @@ const shareControl = (id = "share-list") => `<div class="essay-share" data-share
             </div>
             <span class="share-said" data-share-said role="status"></span>
           </div>`;
+
+/** a title as it stands inside the quotation marks of a reference: its own marks become single, and the full stop goes inside */
+const citedTitle = (t) => {
+  const own = /^“(.*)”$/u.exec(t), text = own ? own[1] : t, full = /[?!.]$/u.test(text) ? text : `${text}.`;
+  return own ? `‘${full}’` : full;
+};
 
 function essayPage(p, idx) {
   const s = slug(p), cover = COVERS[s], rt = readingTime(p), n = BLOG_POSTS.length;
@@ -660,7 +744,7 @@ function essayPage(p, idx) {
     <div class="essay-grid">
       <div>
         <p class="cf-top"><span><a href="../index.html">${biE("Essays")}</a>${bi(`, ${idx + 1} of ${n}`, `，第 ${idx + 1} 篇，共 ${n} 篇`)}</span><time datetime="${DATE_ISO[p.publishedDate]}">${biE(p.publishedDate)}</time></p>
-        <h1 class="essay-title is-essay" style="${titleStyle(p)}">${biH(p.title)}</h1>
+        <h1 class="essay-title is-essay${p.title.startsWith("“") ? " is-quoted" : ""}" style="${titleStyle(p)}">${biH(p.title)}</h1>
         ${biP("p", "essay-dek", esc(p.excerpt), esc(Z(p.excerpt)))}
         <div class="essay-by">
           <p class="essay-byline kicker"><span><a href="../../about/index.html">Teachometry</a></span><span>${bi(`${p.sections.length} sections · <span class="nw">about ${rt.en} min</span>`, `${p.sections.length} 节 · <span class="nw">约 ${rt.zh} 分钟</span>`)}</span></p>
@@ -690,7 +774,7 @@ ${p.sources ? "        " + sources(p.sources) : ""}
       ${SUBJECT[s] === "teaching" ? biP("p", "jx-out", 'Now judge one yourself: a student, a tutor’s reply, one decision. <a href="../../micro-review/index.html">Try Micro-Review, about 60 seconds</a>', '轮到你来判断：一个学生，一段 Tutor 的回复，一个决定。<a href="../../micro-review/index.html">试试微评审，大约 60 秒</a>') : ""}
       <div class="essay-cite">
         <p class="kicker">${bi("Cite this essay", "引用本文")}</p>
-        <p id="cite-text">${bi(esc(`Teachometry. “${p.title}${/[?!.]$/u.test(p.title) ? "" : "."}” Teachometry Essays, ${p.publishedDate}. https://teachometry.com/blog/${s}/`), esc(`Teachometry。《${Z(p.title)}》。Teachometry 札记，${Z(p.publishedDate)}。https://teachometry.com/zh-cn/blog/${s}/`))}</p>
+        <p id="cite-text">${bi(esc(`Teachometry. “${citedTitle(p.title)}” Teachometry Essays, ${p.publishedDate}. https://teachometry.com/blog/${s}/`), esc(`Teachometry。《${Z(p.title)}》。Teachometry 札记，${Z(p.publishedDate)}。https://teachometry.com/zh-cn/blog/${s}/`))}</p>
         <button type="button" class="cite-copy" data-copy-from="cite-text"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button>
       </div>
       <div class="essay-end-share">
@@ -705,7 +789,7 @@ ${p.sources ? "        " + sources(p.sources) : ""}
 }
 
 // where the subject of each cover sits (per cent from the top), for the crops that are wider than the picture
-const FOCUS = { "chalk.webp": 64, "compass.webp": 54, "eraser.webp": 62, "hooks.webp": 28, "hourglass.webp": 48, "ladder.webp": 46, "lens.webp": 44, "musicbox.webp": 42, "piano.webp": 38, "podium.webp": 60, "stones.webp": 72, "timeclock.webp": 42, "vine.webp": 32 };
+const FOCUS = { "chalk.webp": 64, "compass.webp": 54, "doorbells.webp": 56, "eraser.webp": 62, "hooks.webp": 28, "hourglass.webp": 48, "ladder.webp": 46, "lens.webp": 44, "musicbox.webp": 42, "piano.webp": 38, "podium.webp": 60, "pool.webp": 46, "stones.webp": 72, "timeclock.webp": 42, "vine.webp": 32 };
 /** the size a title is set at, in hundredths of the window's width: the longer it is, the smaller */
 const titleSize = (length, steps, sizes) => sizes[steps.filter((n) => length > n).length];
 const titleStyle = (p) => `--en:${titleSize(p.title.length, [30, 46, 60], [6.6, 5.5, 4.6, 4])};--zh:${titleSize(zhWords(Z(p.title)), [10, 16, 22], [6, 5, 4.2, 3.6])}`;
@@ -720,6 +804,7 @@ const thumb = (img) => img.replace(/\.webp$/u, "-440.webp");
 // what each essay is about, for the row of subjects above the list
 const SUBJECTS = [["learning", "Learning", "学习"], ["teaching", "Teaching", "教学"], ["measuring", "Measuring", "测量"], ["future", "The future", "未来"]];
 const SUBJECT = {
+  [TA.slug]: "learning", [AB.slug]: "teaching",
   [MS.slug]: "learning", [CL.slug]: "measuring", [DK.slug]: "future", [WL.slug]: "future", [TF.slug]: "future", [ST.slug]: "measuring",
   [slug(beyondWinning)]: "measuring", [slug(arrogance)]: "learning", [slug(learningAccess)]: "learning",
   "when-learning-starts-to-feel-like-failure": "learning", "the-classroom-does-not-need-30-robots": "teaching",
