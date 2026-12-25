@@ -154,7 +154,7 @@
   place(); onScroll();
   // the glass cannot turn here: two pictures of one pattern, three pieces of it clear and all of it clear
   function flat() {
-    var i = q("[data-mist]"), whole = new Image(); i.src = base + "assets/scope/still.webp"; whole.alt = ""; whole.className = "k2-whole"; whole.src = base + "assets/scope/whole.webp"; i.after(whole); hero.setAttribute("data-flat", ""); go();
+    var i = q("[data-mist]"), whole = new Image(), large = D * Math.min(window.devicePixelRatio || 1, 2) > 1700; i.src = base + (large ? "assets/scope/still-4k.webp" : "assets/scope/still.webp"); whole.alt = ""; whole.className = "k2-whole"; whole.src = base + (large ? "assets/scope/whole-4k.webp" : "assets/scope/whole.webp"); i.after(whole); hero.setAttribute("data-flat", ""); go();
   }
   // named in full, so that the build can give each file its version (src/cli/site-cache.ts)
   var GLASS = small

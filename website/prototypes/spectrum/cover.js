@@ -4,8 +4,8 @@
    by 15°, so the pattern slowly re-forms. The picture itself never spins, and nothing moves unless
    the reader scrolls; with reduced motion the still rosette stays.
    Frames: assets/cover/K_000–K_119.webp (1400×1400, transparent outside the eyepiece; a 1000px copy
-   in assets/cover-m/ for small screens), rendered by
-   render/render_k.sh (mandala.py, one wedge per frame, folded by render/fold.py). The first is the still
+   in assets/cover-m/ for small screens, an 1800px set in assets/cover-l/ for 4K screens at rest), rendered by
+   render/render_k.sh and render/cover4k.py (mandala.py, one wedge per frame, folded by render/fold.py). The first is the still
    the page opens on; the others come as a reel (reel.js), a seventh of their weight, and one by one only
    to a browser that cannot decode it. */
 /* global window, document, requestAnimationFrame, Image, setTimeout, URL */
@@ -24,7 +24,10 @@
   var small = Math.min(window.innerWidth, window.innerHeight * 1.25) <= 700;
   // frames sit next to this script, wherever the page itself lives (/ or /zh-cn/)
   var BASE = (document.currentScript && document.currentScript.src || "").replace(/[^/]*$/, "");
-  var DIR = BASE + (small ? "assets/cover-m/" : "assets/cover/");
+  // on a 4K screen the eyepiece is up to 1728 pixels wide (80% of the window's height)
+  var large = !small && Math.min(window.innerHeight * 0.8, window.innerWidth * 0.6) * Math.min(window.devicePixelRatio || 1, 2) > 1460;
+  var DIR = BASE + (small ? "assets/cover-m/" : "assets/cover/");   // the pictures in motion
+  var FINE = large ? BASE + "assets/cover-l/" : DIR;                // the first picture, and those at rest
 
   function reduced() {
     return root.getAttribute("data-motion") === "reduce" ||
@@ -43,7 +46,7 @@
   //   and the frames in between are blended;
   // - every frame near the reader's place, decoded as the scroll arrives there.
   var blobs = new Array(N), bmps = new Array(N), bmpSize = new Array(N), pending = new Array(N);
-  var SRC = small ? 1000 : 1400;  // the frames' own pixel size
+  var SRC = small ? 1000 : 1400, FINEST = large ? 1800 : SRC;   // the frames' own pixel size, in motion and at rest
   var size = 0;                   // the pixel size frames are decoded at: the eyepiece on screen
   var R = 8;                      // frames kept decoded on each side of the reader's place
   var STEP = 4;                   // the spacing of the frames kept for good
@@ -54,11 +57,11 @@
   function pic(k) { return k && reel ? reel.frames[k] : bmps[k]; }
   function ready(k) { return !!pic(k); }
   function kept(k) { return k % STEP === 0 || k === N - 1; }
-  function near(k) { return reel ? k === 0 || Math.abs(k - at[1]) <= 1 : kept(k) || Math.abs(k - at[0]) <= R || Math.abs(k - at[1]) <= R; }
+  function near(k) { return kept(k) || Math.abs(k - at[0]) <= R || Math.abs(k - at[1]) <= R; }
   function drop(bm) { if (bm && bm.close) bm.close(); }
-  function toBitmap(blob, px) {
+  function toBitmap(blob, px, whole) {
     if (window.createImageBitmap) {
-      var opts = px && px < SRC ? { resizeWidth: px, resizeHeight: px, resizeQuality: "high" } : undefined;
+      var opts = px && px < whole ? { resizeWidth: px, resizeHeight: px, resizeQuality: "high" } : undefined;
       return window.createImageBitmap(blob, opts).catch(function () { return window.createImageBitmap(blob); });
     }
     return new Promise(function (resolve, reject) {
@@ -68,10 +71,12 @@
       i.src = URL.createObjectURL(blob);
     });
   }
+  // the size a frame is decoded at: the first is also the picture the page opens on, as fine as the screen shows it
+  function pixels(k) { return k ? size : Math.min(FINEST, canvas.width); }
   function start(k) {
-    var px = size;
+    var px = pixels(k);
     pending[k] = true; decoding++;
-    toBitmap(blobs[k], px).then(function (bm) {
+    toBitmap(blobs[k], px, k ? SRC : FINEST).then(function (bm) {
       pending[k] = false; decoding--;
       if (!near(k)) drop(bm);
       else {
@@ -98,12 +103,12 @@
     for (d = 0; d < N; d++) { if (kept(at[1] + d)) add(at[1] + d); if (kept(at[1] - d)) add(at[1] - d); }
     for (var i = 0; i < order.length && decoding < WORKERS; i++) {
       j = order[i];
-      if (blobs[j] && near(j) && !pending[j] && (!bmps[j] || bmpSize[j] !== size)) start(j);
+      if (blobs[j] && !pending[j] && (!bmps[j] || bmpSize[j] !== pixels(j))) start(j);
     }
   }
   var got = 0;   // bytes of cover frames received so far
   function load(k) {
-    return window.fetch(DIR + SEQ + pad(k) + ".webp", { priority: "low" })
+    return window.fetch((k ? DIR : FINE) + SEQ + pad(k) + ".webp", { priority: "low" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
       .then(function (b) { blobs[k] = b; got += b.size; settle(); });
   }
@@ -153,6 +158,7 @@
     way = 1;
     var folder = function () { reel = null; way = 2; STEP = stepFor(size); settle(); pump(); };
     import(BASE + "reel.js").then(function (m) {
+      if (window.Worker && window.createImageBitmap) picture = m.picture;
       return m.openReel({ dir: DIR, n: N, size: function () { return [size, size]; }, budget: BUDGET, changed: kick, refused: folder });
     }).then(function (r) { if (!r) { folder(); return; } reel = r; ask(); }).catch(folder);
   }
@@ -164,18 +170,26 @@
     reel.seek(at[0], at[1]);
     reel.fetch(list);
   }
-  // The reel's frames are pressed harder than the folder's. In motion nobody sees it; once the glass stands still,
-  // the folder's own frames of that place are fetched and take over.
-  var place = "", still = 0, sharp = 0, called = [];
-  function fine(k) {
-    if (blobs[k]) settle();
-    else if (!called[k]) { called[k] = true; load(k).catch(function () { called[k] = false; }); }
+  // In motion the reel's frames are pressed hard, and a 4K screen gets the 1400px ones. Nobody sees that while the
+  // glass turns; once the reader has stopped, the finest frames of the place it comes to rest at are fetched while it
+  // still eases there, and they take over when it stands still.
+  var place = "", goal = -1, soon = 0, sharp = 0, fine = {}, called = {}, picture = null;
+  function fetchFine(k) {
+    var px = pixels(0);
+    if (!k || called[k] || fine[k] && fine[k].px === px) return;
+    called[k] = true;
+    var url = FINE + SEQ + pad(k) + ".webp";
+    (picture ? picture(url, px < FINEST ? px : 0) : window.fetch(url).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
+      .then(function (blob) { return toBitmap(blob, px, FINEST); }))
+      .then(function (bm) { called[k] = false; if (fine[k]) drop(fine[k].bm); fine[k] = { bm: bm, px: px }; kick(); }, function () { called[k] = false; });
   }
-  function rest(lo, hi) {
-    var now = lo < 0 ? "" : lo + "-" + hi;
-    if (now === place) return;
-    place = now; window.clearTimeout(still);
-    if (now) still = window.setTimeout(function () { fine(lo); if (hi !== lo) fine(hi); }, 150);
+  function finest(k) { return k ? fine[k] && fine[k].bm : bmps[0]; }
+  function rest(x) {
+    var lo = Math.floor(x), hi = x - lo > 0.02 ? lo + 1 : lo, now = (reel || large && way === 2) && hi ? lo + "-" + hi + "-" + pixels(0) : "";
+    if (now === place && x === goal) return;
+    place = now; goal = x; window.clearTimeout(soon);
+    Object.keys(fine).forEach(function (k) { if (+k !== lo && +k !== hi) { drop(fine[k].bm); delete fine[k]; } });
+    if (now) soon = window.setTimeout(function () { fetchFine(lo); if (hi !== lo) fetchFine(hi); }, 120);
   }
   function allow(n) { if (reduced() || saveData) return; limit = Math.max(limit, n); choose(); if (way === 2) pump(); else ask(); }
   var INTENT = ["wheel", "touchmove", "keydown", "scroll"];
@@ -247,7 +261,7 @@
       STEP = stepFor(size);
       settle();
       if (reel) reel.resize();
-    }
+    } else settle();
     kick();
   }
 
@@ -275,9 +289,8 @@
     if (Math.abs(target - shown) < 0.002) shown = target;
     var to = Math.round(target), from = Math.round(shown);
     if (to !== at[1] || from !== at[0]) { at = [from, to]; if (reel) reel.seek(from, to); else settle(); }
-    var lo = Math.floor(shown), f = shown - lo, hi = f > 0.02 ? lo + 1 : lo, calm = !!reel && hi > 0 && shown === target;
-    var own = calm && bmps[lo] && bmps[hi];
-    rest(calm ? lo : -1, hi);
+    rest(target);
+    var lo = Math.floor(shown), f = shown - lo, hi = f > 0.02 ? lo + 1 : lo, own = place && shown === target && finest(lo) && finest(hi);
     sharp = own ? Math.min(1, sharp + dt / 0.25) : 0;
     var s = sharp < 1 ? around(shown) : null;
     if (own && !s) sharp = 1;
@@ -290,7 +303,7 @@
         if (s.f > 0.02) draw1(s.b, s.f);
         if (s.solid && bmps[0]) { ctx.globalCompositeOperation = "destination-in"; draw1(bmps[0], 1); ctx.globalCompositeOperation = "source-over"; }
       }
-      if (sharp) { draw1(bmps[lo], sharp); if (hi !== lo) draw1(bmps[hi], sharp * f); }
+      if (sharp) { draw1(finest(lo), sharp); if (hi !== lo) draw1(finest(hi), sharp * f); }
     }
     if (readF) readF.textContent = pad(Math.round(shown) + 1);
     if (shown !== target || (sharp && sharp < 1)) raf = requestAnimationFrame(frame); else last = 0;

@@ -58,8 +58,15 @@ function decode(ask) {
   for (var i = 0; i <= last; i++) decoder.decode(new EncodedVideoChunk({ type: i ? "delta" : "key", timestamp: file.first + i, data: file.frames[i] }));
   decoder.flush().then(function () { now.fed = true; finish(now); }, refuse);
 }
+// a single picture, at the size it is drawn (picture() in reel.js); one that fails says so and the worker goes on
+function picture(ask) {
+  fetch(ask.picture).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
+    .then(function (blob) { return createImageBitmap(blob, ask.w ? { resizeWidth: ask.w, resizeHeight: ask.w, resizeQuality: "high" } : {}); })
+    .then(function (bitmap) { self.postMessage({ id: ask.id, bitmap: bitmap }, [bitmap]); }, function () { self.postMessage({ id: ask.id }); });
+}
 self.onmessage = function (e) {
   var ask = e.data;
+  if (ask.picture) { picture(ask); return; }
   if (ask.url) fetch(ask.url, { priority: "low" }).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then(function (buffer) {
     var file = files[ask.fetch] = open(buffer);
     per = per || file.frames.length;

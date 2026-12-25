@@ -13,7 +13,7 @@ const ISSUES = [
     img: `src="../assets/scope/still.webp" width="1600" height="1600"`, alt: ["The cover of No. 2: a kaleidoscope with one window wiped clear and the rest breathed over.", "第 2 期封面：万花筒只擦亮了一扇窗，其余蒙着水汽。"] },
   { no: 1, href: "1/index.html", title: ["Knowing the answer is not teaching.", "会答题，不等于会教"], date: ["November 2026", "2026 年 11 月"],
     ask: ["One tutoring reply, read five ways.", "一段回复里，藏着五种光。"],
-    img: `src="../assets/cover/K_060.webp" srcset="../assets/cover-m/K_060.webp 1000w, ../assets/cover/K_060.webp 1400w" sizes="(max-width: 760px) 88vw, 40vw" width="1400" height="1400"`, alt: ["The cover of No. 1: a kaleidoscope of violet, rose and blue glass.", "第 1 期封面：紫色、玫瑰色和蓝色玻璃拼成的万花筒。"] },
+    img: `src="../assets/cover/K_060.webp" srcset="../assets/cover-m/K_060.webp 1000w, ../assets/cover/K_060.webp 1400w, ../assets/cover-l/K_060.webp 1800w" sizes="(max-width: 760px) 88vw, 40vw" width="1400" height="1400"`, alt: ["The cover of No. 1: a kaleidoscope of violet, rose and blue glass.", "第 1 期封面：紫色、玫瑰色和蓝色玻璃拼成的万花筒。"] },
 ];
 const attr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 const one = ({ no, href, title, date, ask, img, alt }) => `

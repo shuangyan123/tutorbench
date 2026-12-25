@@ -58,7 +58,11 @@ outside the eyepiece), turning the chamber by 15° so the pattern re-forms. The 
 and nothing moves on its own. Each frame renders a single wedge without mirrors (`WEDGE=1`), and
 `render/fold.py` mirrors it into the rosette; two flat mirrors through the eye reflect exactly
 across their lines, so this matches the full mirror render at a fraction of the cost
-(`render/render_k.sh`, then `render/to_webp_k.py`). `cover.js` decodes each frame before using
+(`render/render_k.sh`, then `render/to_webp_k.py`). On a 4K screen the eyepiece is up to 1728 pixels
+wide: the picture the page opens on, and the glass whenever it stands still, come from the same 120
+frames at 1800×1800 (`assets/cover-l/`, rendered at 2160 on a graphics card with
+`render/cover4k.py`, about 11 seconds a frame on an RTX 4060). In motion such a screen gets the 1400
+pixel frames, because larger ones take too long to decode. `cover.js` decodes each frame before using
 it (every 4th frame first, then every 2nd, then the rest), eases towards the scroll position and
 blends neighbouring frames. On a slow connection (the browser reports 2g/3g, or the first pass came
 in under 500 KB a second) it stops after every 4th frame, a quarter of the weight, and keeps
@@ -126,7 +130,8 @@ Checked with Lighthouse (mobile): 91–99 across the sections, 98 on the Chinese
   keep both, and run `tools/build-reels.py` after any change to the frames. The arch's frames for 4K
   screens stay a folder. The cover's reel is pressed hardest (about 36 dB against its folder, the others
   44 to 49), so when the glass stands still `cover.js` fetches the folder's own frames of that place and
-  fades them in: a picture the reader can look at is never a compressed copy.
+  fades them in: a picture the reader can look at is never a compressed copy. They are brought to size in a
+  worker (`picture` in `reel.js`), because on the page's own thread that holds up a turn for 30 ms.
 - **A page carries its stylesheets** (`withOwnStyles` in `src/cli/spectrum-site.ts`), so a first visit
   paints from the page alone. Only the fonts' sheet stays a file. Its scripts are named in its head
   (`withScriptsAhead`), or a page with a security policy of its own would fetch them one after another.
@@ -151,7 +156,8 @@ a pull quote, notes and references, and a colophon.
 
 - `index.html` — page structure, bilingual copy (paired `.en` / `.zh` spans).
 - `spectrum.css` — design tokens (paper, ink, five spectral bands), journal grid and components.
-- `cover.js` — plays the rendered cover frames (`assets/cover/`, as reels or WebP, 1400×1400) on a 2D
+- `cover.js` — plays the rendered cover frames (`assets/cover/`, as reels or WebP, 1400×1400;
+  `cover-m/` for phones, `cover-l/` for 4K screens at rest) on a 2D
   canvas, decoded first and blended between neighbours. Scrolling turns the kaleidoscope, and so does
   dragging the glass. Reduced motion holds the opening still.
 - `home.js` and `home.css` — everything only the home page has: the contents' pictures, the choice in
@@ -186,7 +192,8 @@ The homepage is an issue: a cover, one question, its contents. Issue 2 asks "A h
   `scope-m/`) are folded into one 30° wedge in a WebGL2 shader. `cover-two.js` moves it: a hint clears three
   of twelve pieces, the answer clears all of them, and the equation below clears the rest hint by hint. It
   asks who draws and times one small frame first: without a graphics card two still pictures of pattern 777
-  take its place (`still.webp`, `whole.webp`), a slow card gets a smaller picture. `?k=NUMBER` shows one pattern again.
+  take its place (`still.webp`, `whole.webp`, and `-4k` copies for 4K screens), a slow card gets a smaller
+  picture. `?k=NUMBER` shows one pattern again.
 - **Contents and body.** `issue-two.css`, `issue-two.js`. The answers to the contents' questions are printed
   upside down and turn round on a button. §1 is a model arch in four states (`render/arch.py`, plan by
   `arch_plan.py`; `arch.py OUT.png T W H SPP`, T from 0 to 3; `CHECK=1` proves that no block passes through
