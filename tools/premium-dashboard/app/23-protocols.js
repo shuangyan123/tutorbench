@@ -50,7 +50,7 @@ function prChooser() {
     box.append(el("button", { type: "button", class: "pr-opt", "data-proto": p.id, "aria-pressed": on ? "true" : "false", onclick: () => prSet(p.id) },
       el("span", { class: "pr-opt-name", text: t("prName_" + p.id) }),
       el("span", { class: "pr-opt-line", text: t("prLine_" + p.id) }),
-      el("span", { class: "pr-opt-state", text: t("prFormal_" + p.id, { c: p.contractRef.join(", ") }) })));
+      el("span", { class: "pr-opt-state", text: t("prFormal_" + p.id) })));
   }
   return el("div", { class: "pr-choose" }, el("span", { class: "kicker", id: "pr-choose-k", text: t("prTitle") }), box, prTable());
 }

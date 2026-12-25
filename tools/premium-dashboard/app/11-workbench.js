@@ -3,7 +3,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort,
+/* global $, M, NURSERY, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort,
   leadTitle, mark, neRefresh, openDossier, openRun, openSettings, pip, preOfAnswer, rcRevoke, render, renderNewLive,
   renderRailFoot, renderStatus, roman, rrRevoke, rrWatch, spGate, st, t, teActive, techDetails, verAfterHello, verSync,
   whenShort */
@@ -37,7 +37,6 @@ const WB_TOKEN = (() => {
     return m && location.protocol === "http:" && /^(?:127\.0\.0\.1|localhost)$/u.test(location.hostname) && /^[a-f0-9]{48}$/u.test(m.content) ? m.content : null;
   } catch { return null; }
 })();
-const WB_MAX_TICKS = 2400;
 const WB_FIELDS = [["config", "wbConfig"], ["cards", "wbCards"], ["tape", "wbTape"], ["judge-prompts", "wbJudgePrompts"], ["card-id", "wbCardId"], ["out", "wbOut"]];
 // Calibration's own materials, all optional: Core decides which a calibration needs and says so in the plan.
 // live-student is left out on purpose: a hybrid plan needs the authorized launcher, never this page.
@@ -882,7 +881,8 @@ function wbPlanPlate(entry, opts) {
       el("ul", null, ...items.map(i => el("li", null, wbCode(i), el("span", { class: "faint small", text: wbDot + t("wbStage_" + i.stage) })))) ) : null);
     sec.append(el("div", { class: "wb-issue-grid" }, group("wbBlockers", plan.blockers, "block"), group("wbWarnings", plan.warnings, "warn"), group("wbUnchecked", plan.unchecked, "unchecked")));
   }
-  if (plan.jobs.length) sec.append(wbMatrix(plan));
+  // The bed of the plan's conversations stands once on the page: here until the run has begun, then with its progress.
+  if (plan.jobs.length) sec.append(done && wbBedFits(plan, st0.state) ? el("p", { class: "wb-see small" }, el("button", { type: "button", class: "btn-quiet", onclick: () => { const b = document.querySelector(".wb-progress-bed"); if (b) b.scrollIntoView({ behavior: "smooth", block: "center" }); } }, t("wbSeeBed", { n: plan.jobs.length }))) : wbMatrix(plan));
   const cmd = WB.runCommand(plan);
   sec.append(el("div", { class: "wb-cmds" },
     wbCmd(t("wbRunCmd"), o.hold ? null : cmd.powershell, { tip: t("wbRunCmdTip"),
@@ -896,15 +896,19 @@ function wbPlanPlate(entry, opts) {
     cmd.powershell || plan.status === "blocked" ? null : wbCmd("argv", JSON.stringify(cmd.argv))));
   return sec;
 }
-// Seats down, card and language across, one mark per repeat in the order the runner visits them.
-function wbMatrix(plan) {
-  const m = WB.planMatrix(plan);
-  const big = plan.jobs.length > WB_MAX_TICKS;
+// Seats down, card and language across, one place per repeat in the order the runner visits them. state gives a place's
+// state in the nursery (look/nursery.js), word what it is in words.
+const WB_BED_MOST = 720;
+const WB_PLAN_BED = { new: "empty", complete: "open", restart: "again", unknown: "unknown" };
+const WB_TICK_BED = { scored: "open", before: "open", unscored: "wait", needs_review: "wait", student_invalid: "left", error: "stop", running: "growing", pending: "empty" };
+function wbMatrix(plan, how) {
+  const m = WB.planMatrix(plan), h = how || { state: j => WB_PLAN_BED[j.state], word: j => t("wbJob_" + j.state), id: "plan" };
+  const big = plan.jobs.length > WB_BED_MOST;
   const box = el("div", { class: "wb-matrix-box" });
   const table = el("table", { class: "wb-matrix" });
   table.append(el("thead", null, el("tr", null, el("th", { scope: "col", class: "wb-seat", text: m.probe ? t("wbProbe") : t("wbTutor") }),
-    ...m.cols.map(c => el("th", { scope: "col" }, el("span", { class: "mono", text: c.cardId }), el("span", { class: "faint wb-col-lang", text: " " + c.lang }))))));
-  const body = el("tbody");
+    ...m.cols.map(c => el("th", { scope: "col" }, el("span", { class: "mono", text: c.cardId }), el("span", { class: "faint wb-col-lang", text: " " + langShort(c.lang) }))))));
+  const body = el("tbody"), counts = new Map();
   for (const seat of m.seats) {
     const tutor = plan.tutors.find(x => x.id === seat);
     body.append(el("tr", null, el("th", { scope: "row", class: "wb-seat" }, el("span", { class: "mono", text: seat }),
@@ -915,16 +919,23 @@ function wbMatrix(plan) {
           const k = s => jobs.filter(j => j.state === s).length;
           return el("td", { class: "small" }, WB.JOB_STATES.filter(s => k(s)).map(s => t("wbJob_" + s) + " " + k(s)).join(wbDot));
         }
-        return el("td", null, el("span", { class: "wb-marks" }, ...jobs.map(j => el("span", { class: "jm " + j.state,
-          "data-tip": ["#" + j.repeatIndex, t("wbJob_" + j.state), j.runId.slice(0, 16) + "…", j.restartOf ? t("wbRestartOf", { r: j.restartOf.slice(0, 16) + "…" }) : null].filter(Boolean).join(wbDot) }))));
+        return el("td", null, el("span", { class: "bed-row" }, ...jobs.map(j => {
+          const s = h.state(j), w = h.word(j);
+          if (!counts.has(w)) counts.set(w, { s, n: 0 });
+          counts.get(w).n++;
+          return el("span", { class: "bp", "data-k": j.runId, "data-s": s, role: "img", "aria-label": "#" + j.repeatIndex + " " + w,
+            "data-tip": ["#" + j.repeatIndex, w, j.runId.slice(0, 16) + "…", j.restartOf ? t("wbRestartOf", { r: j.restartOf.slice(0, 16) + "…" }) : null].filter(Boolean).join(wbDot) });
+        })));
       })));
   }
   table.append(body);
   box.append(table);
-  if (!big) box.append(el("div", { class: "legend small" }, ...WB.JOB_STATES.filter(s => plan.counts[s]).map(s => el("span", null, el("span", { class: "jm " + s }), t("wbJob_" + s) + " " + plan.counts[s]))));
+  if (!big) {
+    NURSERY.bed(box, h.id + "/" + plan.batchId);
+    box.append(el("div", { class: "bed-key" }, ...[...counts].map(([w, c]) => el("span", null, NURSERY.mark(c.s), w + " ", el("span", { class: "num", text: fmtInt(c.n) })))));
+  }
   return box;
 }
-
 // ---------- Plate III: calls and money ----------
 // In an all-replay plan every amount is the price table's estimate for calls nobody pays for; a second sub-line says so.
 const wbSimSub = (sub, simulated) => (simulated ? [sub, t("wbSimNote")] : sub);
@@ -1031,31 +1042,24 @@ function wbProgressPlate(plan, opts) {
   return sec;
 }
 const wbPhasePip = p => pip(p === "complete" ? "good" : p === "running" ? "flawed" : p === "stopped" ? "needs_review" : p === "none" ? "none" : "fail");
-// One tick per position the plan lists, in its order, coloured by the newest job_end the stream holds for it. Without
-// a plan for the same batch, a plain done/total run.
+// The bed as the progress file has it: every position of the plan in its place. Without a plan for the same batch, or with
+// too many positions to draw, a plain done/total bar.
+const wbBedFits = (plan, s) => !!(plan && plan.jobs.length && plan.jobs.length <= WB_BED_MOST && (!s || !s.latest || s.latest.jobsTotal === plan.jobs.length));
 function wbStrip(plan, s) {
-  const box = el("div", { class: "ppos" });
+  const box = el("div", { class: "ppos wb-pos" });
   const total = s && s.latest ? s.latest.jobsTotal : plan ? plan.counts.jobs : 0;
   if (!total) return box;
-  const usePlan = plan && plan.jobs.length && plan.jobs.length <= WB_MAX_TICKS && (!s || !s.latest || s.latest.jobsTotal === plan.jobs.length);
-  const strip = el("div", { class: "pstrip wb-strip", role: "img", "aria-label": t("wbStripAria", { d: s && s.latest ? s.latest.jobsDone : 0, n: total }) });
-  const counts = new Map();
-  const add = k => counts.set(k, (counts.get(k) || 0) + 1);
-  if (usePlan) {
-    for (const j of plan.jobs) {
-      const pos = s ? s.positions.get(j.runId) : null;
-      const k = pos ? (pos.running ? "running" : pos.status) : j.state === "complete" ? "before" : "pending";
-      add(k);
-      strip.append(el("span", { class: "ptick wb-" + k, "data-tip": [j.probeId || j.tutorId, j.cardId, j.lang, "#" + j.repeatIndex, t("wbTick_" + k)].join(wbDot) }));
-    }
+  const done = s && s.latest ? s.latest.jobsDone : 0;
+  if (wbBedFits(plan, s)) {
+    if (!s || !s.latest) return box;
+    const tick = j => { const pos = s.positions.get(j.runId); return pos ? (pos.running ? "running" : pos.status) : j.state === "complete" ? "before" : "pending"; };
+    const bed = wbMatrix(plan, { id: "run", state: j => WB_TICK_BED[tick(j)] || "unknown", word: j => t("wbTick_" + tick(j)) });
+    bed.classList.add("wb-progress-bed"); bed.setAttribute("role", "group"); bed.setAttribute("aria-label", t("wbStripAria", { d: done, n: total }));
+    box.append(bed);
   } else {
-    const done = s && s.latest ? s.latest.jobsDone : 0;
-    strip.classList.add("bar");
-    strip.append(el("span", { class: "wb-bar" }, el("span", { class: "wb-bar-done", style: "width:" + ((done / total) * 100).toFixed(2) + "%" })));
+    box.append(el("div", { class: "pstrip wb-strip bar", role: "img", "aria-label": t("wbStripAria", { d: done, n: total }) },
+      el("span", { class: "wb-bar" }, el("span", { class: "wb-bar-done", style: "width:" + ((done / total) * 100).toFixed(2) + "%" }))));
   }
-  box.append(strip);
-  if (usePlan) box.append(el("div", { class: "legend small" }, ...["scored", "unscored", "needs_review", "student_invalid", "error", "running", "before", "pending"].filter(k => counts.get(k))
-    .map(k => el("span", null, el("span", { class: "ptick wb-" + k }), t("wbTick_" + k) + " " + counts.get(k)))));
   return box;
 }
 // A duration to the second: 42 s, 3 min 05 s, 1 h 02 min.

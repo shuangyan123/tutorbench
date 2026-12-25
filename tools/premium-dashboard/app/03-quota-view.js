@@ -2,8 +2,8 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, clear, el, plateHead, render, setView, st, svg, t, tOr, when, whenShort */
-/* exported renderQuota, renderQuotaAlert */
+/* global $, colon, el, plateHead, render, setView, st, svg, t, tOr, when, whenShort */
+/* exported quotaChip, renderQuota */
 
 // ---------- Quota ----------
 // Three plates: what each provider has left (least first, with its water line), where the money went since each
@@ -18,12 +18,11 @@ const listText = xs => xs.join(st.lang === "zh" ? "、" : ", ");
 const pctWord = x => Math.max(0, Math.round(x * 100)) + "%";
 const qErr = e => tOr("qErr_" + e, e);
 
-// The banner over every view: a provider under 20%, prepaid credit about to expire, a reading gone stale.
-function renderQuotaAlert() {
-  const box = clear($("quota-alert"));
+// A provider under 20%, prepaid credit about to expire, a reading gone stale: the first in a few words in the page bar, on
+// every view, the others in its hover.
+function quotaChip() {
   const q = st.dataset ? st.q : null;
-  box.hidden = !(q && q.alerts.length);
-  if (box.hidden) return;
+  if (!q || !q.alerts.length) return null;
   const say = a => {
     const p = pname(a.provider);
     if (a.kind === "red" || a.kind === "warn") return t(a.kind === "red" ? "qaRed" : "qaWarn", { p, pct: a.pct == null ? "0%" : pctWord(a.pct), usd: money(a.estUsd) });
@@ -31,11 +30,10 @@ function renderQuotaAlert() {
     if (a.kind === "expired") return t("qaExpired", { p, date: dayText(a.expires) });
     return t("qaStale", { p, d: a.days });
   };
-  const sep = st.lang === "zh" ? "；" : "; ";
-  box.className = "qalert" + (q.alerts.some(a => a.kind === "red") ? " red" : "");
-  box.append(...[el("strong", { text: t("qaLead") }),
-    el("span", { class: "qalert-text" }, q.alerts.map((a, i) => el("span", { class: a.kind === "red" ? "red" : null, text: say(a) + (i < q.alerts.length - 1 ? sep : st.lang === "zh" ? "。" : ".") }))),
-    st.view !== "quota" ? el("button", { type: "button", class: "btn-quiet", onclick: () => { setView("quota"); window.scrollTo({ top: 0 }); }, text: t("qaOpen") }) : null].filter(Boolean));
+  const words = q.alerts.map(say), n = words.length;
+  return el("button", { type: "button", class: "st-chip stays quota" + (q.alerts.some(a => a.kind === "red") ? " red" : ""), "data-tip": n > 1 ? words.join("\n") : null,
+    "aria-label": [t("qaLead") + colon() + words[0], ...words.slice(1), t("qaOpen")].join(". "), onclick: () => { setView("quota"); window.scrollTo({ top: 0 }); } },
+  el("span", { class: "chip-l", text: words[0] + (n > 1 ? t("qaMore", { n: n - 1 }) : "") }), el("span", { class: "chip-m", text: words[0].replace(/\s*[（(].*$/u, "") }), el("span", { class: "chip-s", text: t("qaShort", { n }) }));
 }
 
 function renderQuota() {

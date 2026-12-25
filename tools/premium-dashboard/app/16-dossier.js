@@ -11,10 +11,10 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DOS, IN, M, announce, calibPlate, calibRow, catApplyHash, catDims, catEntry, closeDrawer, code,
-  contextPlate, coverTaken, dossierCover, el, evState, evalPlate, evidencePlate, exportPack, findingsList, flyCover,
+  contextPlate, dossierCover, el, evState, evalPlate, evidencePlate, exportPack, findingsList,
   fmtInt, folderWord, foreignFolders, headlineOf, healthPlate, hint, judgeAgreementBlock, p1Plate, plateHead,
   purposeWord, render, resetNav, ruler, runParams, runParamsOut, scaleWord, specPlate, st, statusWord, studyPlate,
-  systemWord, t, takeCover, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, when, whenShort */
+  spineMark, systemWord, t, takeCover, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, when, whenShort */
 /* exported DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
   openDossier, renderDossier, scopeReset, useScope */
 
@@ -104,9 +104,9 @@ function chapterPlan(e) {
   const ops = e.has.batchFile;
   switch (ch) {
     // An unknown purpose gets no tutor board: its records are counted, not read as a tutor evaluation (R01).
-    // I opens with the study record, imported here and checked by Core (B8-B on B8-A, P-5); II ends with Core's spec
-    // check; V adds the student calibration link and its boundary (P-6).
-    case "conclusion": return { lead: [studyPlate, conclusionPlate], secs: !recs ? [] : probe ? ["probe"] : calib ? ["calib"] : e.purpose.cls === "unknown" ? [] : ["board"] };
+    // I ends with the study record, imported here and checked by Core (B8-B on B8-A, P-5): the conclusion and the plants are
+    // read first; II ends with Core's spec check; V adds the student calibration link and its boundary (P-6).
+    case "conclusion": return { lead: [conclusionPlate], tail: [studyPlate], secs: !recs ? [] : probe ? ["probe"] : calib ? ["calib"] : e.purpose.cls === "unknown" ? [] : ["board"] };
     case "protocol": return { lead: [protocolPlate, specPlate], secs: [] };
     case "diagnostics": return { lead: recs ? [] : [emptyPlate], secs: !recs ? [] : probe ? ["probe-detail"] : calib ? ["calib-groups", "calib-rewrites", "calib-dev"] : ["cards", "value", "attention"] };
     case "evidence": return { lead: recs ? [] : [emptyPlate], secs: recs ? ["runs"] : [] };
@@ -132,6 +132,7 @@ function renderDossier(vs) {
   box.append(dossierHead(e));
   const plan = chapterPlan(e);
   for (const make of plan.lead) { const n = make(e, vs); if (n) box.append(n); }
+  for (const make of plan.tail || []) { const n = make(e, vs); if (n) $("dossier-foot").append(n); }
   renderFoot(e);
 }
 // Every plate of the chapter numbered by the chapter: III.1, III.2, … (the views' own numbers belong to the views).
@@ -146,7 +147,8 @@ function dossierNumbers() {
   }
 }
 
-// The dossier's header, the same on every chapter: what it is, its four dimensions, how much, and what limits it.
+// The dossier's header, the same on every chapter: what it is, its four dimensions, how much, and what limits it. The first
+// chapter has it whole, with the cover; from the second on it is a running head of the same words (look.css, .slim).
 function dossierHead(e) {
   const runs = e.batchId ? st.dataset.runs.filter(r => r.batchId === e.batchId) : [];
   const versions = DOS.batchJudgeVersions(runs);
@@ -163,18 +165,17 @@ function dossierHead(e) {
   const judges = versions.length > 1 ? el("label", { class: "dos-judges", for: "dos-judges" }, t("fVersion"),
     el("select", { id: "dos-judges", onchange: ev => { st.f.version = ev.target.value; render(); } },
       versions.map(v => { const o = el("option", { value: v, text: v }); if (v === st.f.version) o.selected = true; return o; }))) : null;
-  const cover = dossierCover(e, "div", { "aria-hidden": "true" });
-  cover.classList.add("dos-cover");
-  flyCover(cover, coverTaken(e.id));
-  return el("header", { class: "dos-head" }, el("div", { class: "dos-page" },
+  const slim = st.dossier.ch !== DOS.CHAPTERS[0], cover = slim ? null : dossierCover(e, "div", { "aria-hidden": "true" });
+  if (cover) cover.classList.add("dos-cover");
+  return el("header", { class: "dos-head" + (slim ? " slim" : "") }, el("div", { class: "dos-page" },
     el("div", { class: "dos-crumb" },
-      el("button", { type: "button", class: "link-btn dos-back", onclick: () => { takeCover(e.id, cover.getBoundingClientRect()); st.view = "catalogue"; render(); } }, "← " + t("dosBack")),
+      el("button", { type: "button", class: "link-btn dos-back", onclick: () => { if (cover) takeCover(e.id, cover.getBoundingClientRect()); st.view = "catalogue"; render(); } }, "← " + t("dosBack")),
       el("span", { class: "dos-kicker", text: [systemWord(e), purposeWord(e)].filter(Boolean).join(" · ") })),
-    el("p", { class: "dos-title" }, e.title),
+    el("p", { class: "dos-title" }, slim ? spineMark(e.system) : null, e.title),
     e.purpose.text ? el("p", { class: "dos-purpose", text: "“" + e.purpose.text + "”" }) : null,
     e.path ? el("p", { class: "dos-path mono faint small", text: e.path }) : null,
     dl,
-    el("p", { class: "dos-facts small" }, el("span", { text: facts.join(" · ") }), who ? [" · ", who] : null, judges),
+    el("p", { class: "dos-facts small" }, el("span", { text: facts.join(" · ") }), who ? [" ", who] : null, judges),
     relationsLine(e), limitsList(dossierLimits(e))), cover);
 }
 function relationsLine(e) {

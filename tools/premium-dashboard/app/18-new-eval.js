@@ -22,7 +22,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, M, PR, WB, WB_CAL_FIELDS, clear, crypto, el, ident, leadTitle, neProto, prChooser, prLive, prSwitch,
+/* global $, NURSERY, fmtInt, oneOf, langShort, DEMO, M, PR, WB, WB_CAL_FIELDS, clear, crypto, el, ident, leadTitle, neProto, prChooser, prLive, prSwitch,
   preBlock, render, renderProto, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd,
   wbConfirm, wbConfirmed, wbErrorWord, wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate,
   wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState, wbTakePlan, wbTouch, wbUsd, workbenchAvailable */
@@ -688,7 +688,8 @@ function neSummary(d) {
   const T = (d.tutors || []).length, L = (d.languages || []).length, R = d.repeats;
   const lock = neLock(d.cards), C = d.cardScope === "one" ? 1 : lock && lock.state === "ok" ? lock.cards.length : null;
   const size = d.target === "calibrate" ? t("neSizeCal") : C == null || !Number.isSafeInteger(R) ? t("neSizeOpen", { t: T, l: L, r: Number.isSafeInteger(R) ? R : "?" })
-    : t("neSize", { t: T, c: C, l: L, r: R, n: T * C * L * R });
+    : oneOf(t("neSize", { t: T, c: C, l: L, r: R, n: T * C * L * R }));
+  box.append(neBuds(d, lock));
   // Core's materials check says the structure is valid, and leaves fit (the plan's) and eligibility (unassessed) open.
   const ne = neState();
   const mats = w.helper ? (ne.mats.error ? wbErrorWord(ne.mats.error) : t("neMatsLine", { c: t("neCompat_" + (ne.mats.compatibility || "plan_required")), q: t("neQual_" + (ne.mats.qualification || "unassessed")) }))
@@ -730,6 +731,21 @@ function neSummary(d) {
     box.append(det);
   } else box.append(cmd);
   if (!w.helper) box.append(el("p", { class: "ne-note small", text: DEMO ? t("neSumDemo") : t("neSumFile") }));
+  return box;
+}
+// What this setup would run, one bud for each conversation, in a row for each tutor. Every change of the setup redraws the
+// summary; the nursery moves only the buds that came or went (look/nursery.js).
+const NE_BUDS_MOST = 240;
+function neBuds(d, lock) {
+  const cards = d.cardScope === "one" ? [d.cardId || "card"] : lock && lock.state === "ok" ? lock.cards.map(c => c.id || String(c)) : null;
+  const n = cards && Number.isSafeInteger(d.repeats) && d.repeats > 0 ? (d.tutors || []).length * cards.length * (d.languages || []).length * d.repeats : 0;
+  if (d.target === "calibrate" || !n) return null;
+  const box = el("figure", { class: "ne-buds" }, el("figcaption", null, el("strong", { class: "num", text: fmtInt(n) }), n === 1 && st.lang === "en" ? t("neBuds1") : t("neBudsN")));
+  if (n > NE_BUDS_MOST) return box;
+  const bed = el("div", { class: "ne-bed", "aria-hidden": "true" });
+  for (const tutor of d.tutors) bed.append(el("div", { class: "ne-bed-tutor" }, d.tutors.length > 1 ? el("span", { class: "mono small", text: tutor }) : null,
+    el("span", { class: "bed-row" }, ...cards.flatMap(c => d.languages.flatMap(l => Array.from({ length: d.repeats }, (_, i) => el("span", { class: "bp", "data-k": [tutor, c, l, i].join("|"), "data-s": "sown", "data-tip": [tutor, c, langShort(l), "#" + (i + 1)].join(" · ") })))))));
+  box.append(NURSERY.bed(bed, "new"));
   return box;
 }
 function neDownload(config, name) {

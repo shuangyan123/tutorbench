@@ -95,7 +95,9 @@ OBS-002 B-3: the first page after a folder or the sample is loaded, first in the
 - **Running**: a batch file that says running, a progress file with no end recorded (which may also have been cut off: the hover says so) or the run the local helper says it is running now, with the files' own done / planned figures.
 - **Recent**: the five newest entries that are not stopped, planned or running, in the catalogue's order by time, each with its system, size, state and eligibility; **All N evaluations →** opens the catalogue.
 
-The photograph (`look/desk-<light>-<pile>.webp`) shows one dossier in the pile for each thing that waits, up to twelve, in the light of the reader's own hour (early morning, day, evening, night); its caption gives the count when it is the pile's own. It says nothing the lists do not.
+The photograph (`look/desk-<light>-<pile>.webp`) shows one dossier in the pile for each thing that waits, up to twelve, in the light of the reader's own hour (early morning, day, evening, night); its caption gives the count when it is the pile's own. It says nothing the lists do not. Pointing at a line draws its dossier out of the pile (`look/pull/`), pointing at a dossier lights its line.
+
+A line can be marked as looked through: it steps back and one dossier leaves the pile. The mark is kept in this browser only (`SEEN`, `app/09-drawer.js`), as is the one a conversation gets from **Done, next one** at its end; neither changes a record or a count of what the files say.
 
 Nothing on the desk is a score, a rank or a sum across systems, and nothing is predicted. The quota reminder is not repeated here: it is at the top of every view. A folder with no evaluation in it opens on Quota when it has quota files, else on the Overview. The address is `#desk`.
 
@@ -552,7 +554,9 @@ The page reports instead of trusting:
 | `index.html` | Page and the styles that lay it out |
 | `look/look.css` | The look: type, color, space, the pictures and every movement. Loaded after the styles in `index.html`. See [The look](#the-look). |
 | `look/glass.js` | Draws a conversation as a flower on a canvas, from the parts sheet. It decides nothing about a conversation: `M` and the plates hand it what to draw. |
-| `look/*.webp`, `look/fonts/` | The rendered pictures (flower parts, desk photographs, covers, rulers, paper, light) and the typefaces, all served from beside the page. |
+| `look/motion.js` | The movements between pages: a view gives way to the next, a dossier's cover opens on its first chapter, a dropped folder is carried over the desk. The page is drawn at once and a press during a movement counts. |
+| `look/nursery.js` | The bed of a plan (workbench, new evaluation): loose earth for a place not run, leaves while it runs, a half open flower once it has ended. |
+| `look/*.webp`, `look/pull/`, `look/fonts/` | The rendered pictures (flower parts, desk photographs and the dossiers drawn out of the pile, covers and book cloth, rulers, stepping stones, paper, light, leaves' shadow) and the typefaces, all served from beside the page. |
 | `look/render/` | The scripts that render those pictures in Blender. Never loaded by the page and not copied to the website. |
 | `model.js` | Pure data model (no DOM). The page loads it as a script and the tests import it. |
 | `pack.js` | SHA-256, CRC-32, a stored zip writer and CSV for the review pack. Pure, no DOM; also imported by the tests. |
@@ -632,7 +636,9 @@ OBS-003 changed how the Observatory looks and moves, and nothing about how it re
 - **Everything is served from beside the page.** No picture or typeface comes from another server, the page works from `file://`, and scripts still may connect to nothing on the website. The page's policy names the page's own place for pictures and typefaces (`img-src`, `font-src`), nothing else. A flower's parts come as two sheets: `specimen.webp` for the plates, and `specimen-large.webp`, loaded only when a conversation is opened.
 - **When a picture is missing** the words stay: every plant is a button with its own name, every table says its state in words.
 - **Movement** runs on the clock, never per frame, so it takes the same time on a 60 Hz and a 160 Hz screen. With *reduce motion* set in the system nothing flies, grows or fades in.
-- **Light only.** Printing and narrow windows keep every word; tables become stacked entries below 860 px.
+- **A press is never lost.** While one view gives way to the next the browser hands every press to the page as a whole; `motion.js` ends the movement and passes the press on to what lies under the pointer.
+- **Light only.** Narrow windows keep every word; tables become stacked entries below 860 px.
+- **On paper** (`look.css`, "on paper") every plate starts a page under a running head, an open conversation prints whole without the page under it, and no row is cut in two. `app/14-shell.js` lays the plants out at the paper's width before the browser counts its sheets.
 - **Typefaces**: Cormorant Garamond, Newsreader, Geist, Geist Mono, Noto Serif SC and Zhuque Fangsong, all under the SIL Open Font License (`look/fonts/OFL.txt`). The Chinese faces hold the 3,755 common characters, the short words students answer with, and every character of the page's own words; a rarer one falls back to the system's face. Each is two files: the words of the page and its sample (0.42 MB for both faces), and the rest (`*-rest.woff2`, 1.6 MB), fetched only when a record shows one of its characters. `look/render/fonts.py` makes them and writes their two rules in `look.css`; run its `check` after new words on the page.
 
 To render again (Blender as a Python module, `pip install bpy pillow numpy`; no graphics card needed):
@@ -641,7 +647,11 @@ To render again (Blender as a Python module, `pip install bpy pillow numpy`; no 
 python look/render/specimen.py OUT 320 24 [part …]    # the flower's parts, about 6 minutes for all 44
 python look/render/atlas.py OUT 320 look/specimen     # packs them on two sheets, with the table for look/glass.js
 python look/render/desk.py OUT 0,1,…,12 morning,day,evening,night 1760 1440 32    # the desk, 1–2 minutes a picture; resumes
-python look/render/pack.py OUT look                   # the desk pictures as WebP
+python look/render/desk.py OUT 0 morning,day,evening,night 1760 1440 32 pull    # each dossier drawn out of the pile
+python look/render/nursery.py OUT 200 48              # earth and half open flowers; then: nursery.py OUT 200 sheet look/nursery.webp
+python look/render/leaves.py OUT 1000 562 64          # the shadow of leaves on the overview
+python look/render/path.py OUT WIDTH SAMPLES          # the stepping stones of Calibration; then: path.py OUT pack look
+python look/render/pack.py OUT look                   # the desk and dossier pictures as WebP
 ```
 
 `covers.py` and `rulers.py` make the catalogue's covers and the rulers of Other evaluations; `pack.py` turns their pictures into WebP too. `goods.py` holds the cloth, paper and slabs that `desk.py` and `covers.py` share.

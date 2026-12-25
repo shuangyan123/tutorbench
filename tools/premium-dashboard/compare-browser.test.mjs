@@ -168,7 +168,7 @@ test("the sample's pair: conditions first, the contract says unknown conditions,
       assert.match(s.elig, lang === "en" ? /A Synthetic, not evidence · B Synthetic, not evidence.*no research eligibility and no causal reading/u : /A 合成，不作证据 · B 合成，不作证据.*不授予科研资格，也不作因果解释/u);
       // No difference anywhere, and never a zero in its place.
       assert.equal(s.delta[2], "unknown");
-      assert.match(s.delta[1], lang === "en" ? /^—Unknown conditions: the contract gives no difference \(not 0\)$/u : /^—条件未知：契约不给差值（不是 0）$/u);
+      assert.match(s.delta[1], lang === "en" ? /^—Unknown conditions: no difference is given \(not 0\)$/u : /^—条件未知：不给差值（不是 0）$/u);
       assert.equal(s.overall, "—");
       assert.ok(s.rows.every(x => x[2] === "—"));
       assert.equal(s.drops, false, "no 'B lower' filter without a difference");

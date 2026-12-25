@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DROPS, GLASS, M, T, cellPick, clear, clsOf, code, colon, dropTabs, el, exportPack, fmtInt, focusCell,
+/* global techDetails, $, DROPS, GLASS, M, T, cellPick, clear, clsOf, cmpPickers, cmpTabs, code, colon, dropTabs, el, exportPack, fmtInt, focusCell,
   folderWord, foreignFolders, fpText, h3, langName, langShort, newTip, openRun, pairRow, pip, plantKey, plateHead,
   relayout, render, runButton, select, setView, shaHex, shortHash, shortRun, smallTable, st, t, usd, whoOf, wireField */
 /* exported renderCalibCompare, renderCalibration */
@@ -25,20 +25,30 @@ function renderCalibration() {
     list.length > 1 && st.view !== "dossier" ? el("div", { class: "filters" }, select("calib-batch", t("calibBatch"), st.calib, list.map(b => [b.batchId, batchOption(b)]),
       v => { st.calib = v; st.calibSel = null; render(); })) : el("span", { class: "mono muted", text: st.calib })));
   const side = M.calibrationSide(d, c.batchId);
-  box.append(calibIdentity(side, comparePairFor(c.batchId)), classStrip(c.cls), calibLayers(c), el("div", { class: "calib-facts" }, calibCriteria(c), calibRates(c)));
+  box.append(calibIdentity(side, comparePairFor(c.batchId)), classStrip(c.cls, list, v => { st.calib = v; st.calibSel = null; if (st.view === "calibration") render(); else setView("calibration"); }), calibLayers(c), el("div", { class: "calib-facts" }, calibCriteria(c), calibRates(c)));
   renderCalibGroups(c); renderCalibRewrites(c); renderCalibDeviations(c); renderCalibReview(c); renderCalibIntegrity(c); renderCalibUsage(c, side);
 }
 // A batch in a picker: its id, what it is for and, when it has no report, that.
 const batchOption = b => { const p = batchProfile(b); return [b.batchId, t("cls_" + clsOf(b)), b.kind === "calibration-probe" && b.gate !== "diagnostic" ? (b.phase || (b.gate ? tOr("gate_" + b.gate, b.gate) : null)) : null,
   p && p.source !== "none" ? inferenceText(p, false) : null, st.dataset.reports.has(b.batchId) ? null : t("v_none")].filter(Boolean).join(" · "); };
-// What this batch is for, among the three. What each class may feed sits in its hover; the rule that keeps them
-// apart sits behind the title's ⓘ.
-function classStrip(cls) {
-  return el("div", { class: "cls-strip" },
-    el("ol", { class: "cls-list" }, ["diagnostic", "calibration", "evaluation"].map(k => el("li", { class: "cls cls-" + k + (k === cls ? " on" : ""), "aria-current": k === cls ? "true" : null,
-      tabindex: "0", "data-tip": t("clsNote_" + k) },
-      el("span", { class: "cls-name" }, t("cls_" + k), k === cls ? el("span", { class: "cls-here", text: t("clsHere") }) : null),
-      el("span", { class: "vh", text: t("clsNote_" + k) })))));
+// What this batch is for: the way a simulated student goes before it may stand in front of a tutor, as stepping stones in
+// raked sand (look/path-*.webp). The sun lies on the step of the batch on screen; another step opens the newest batch of its
+// kind, the last one the overview. The rule that keeps them apart sits behind the title's ⓘ.
+const WAY = ["diagnostic", "calibration", "evaluation"];
+let waySun = null;
+function classStrip(cls, list, go) {
+  const was = waySun && waySun !== cls ? waySun : cls, calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  waySun = cls;
+  const steps = WAY.map((k, i) => {
+    const to = k === cls ? null : k === "evaluation" ? { word: t("wayOverview"), go: () => setView("overview") } : (b => (b ? { word: t("wayBatch", { b: b.batchId }), go: () => go(b.batchId) } : null))((list || []).find(b => clsOf(b) === k));
+    const name = [t("cls_" + k), k === cls ? el("span", { class: "cls-here", text: t("clsHere") }) : null];
+    return el("li", { class: "way-step cls-" + k + (k === (calm ? cls : was) ? " on" : ""), "aria-current": k === cls ? "step" : null, style: "--at:" + i },
+      el("span", { class: "way-pic", "aria-hidden": "true" }, el("i", { class: "way-shade" }), el("i", { class: "way-sun" })),
+      to ? el("button", { type: "button", class: "way-name", "data-tip": to.word, onclick: to.go }, name) : el("span", { class: "way-name" + (k === cls ? "" : " none"), "data-tip": k === cls ? null : t("wayNone") }, name),
+      el("span", { class: "way-note", text: t("clsNote_" + k) }));
+  });
+  if (was !== cls && !calm) window.requestAnimationFrame(() => window.requestAnimationFrame(() => steps.forEach((s, i) => s.classList.toggle("on", WAY[i] === cls))));
+  return el("ol", { class: "way" }, steps);
 }
 // Three layers, never mixed: what the checker decided, what the reviewer decided, and the gate or final verdict written
 // from both. Each is copied from its own file; the page never turns one into another.
@@ -433,14 +443,15 @@ function calibIdentity(side, pair) {
     el("div", { class: "ident", role: "list", "aria-label": t("id_student") },
       item("id_student", list("studentModel", P.studentModel) || t("notRecordedShort"), "mono"),
       item("id_returned", list("returnedModel", P.returnedModel), "mono"),
-      item("id_inference", inferenceText(side.profile, true), "strong", side.profile ? t("infSource_" + side.profile.source) : null),
+      item("id_inference", inferenceText(side.profile, true), "strong", side.profile ? t("infSource_" + side.profile.source) : null)),
+    techDetails("calib-id", el("div", { class: "ident", role: "list", "aria-label": t("techDetails") },
       item("id_fingerprint", list("fingerprint", P.fingerprint), "mono"),
       item("id_runner", list("runner", P.runner), "mono", partsTip(P.runner.filter(Boolean))),
       item("id_checker", list("checker", P.checker), "mono"),
       item("id_card", list("card", P.card), "mono", partsTip(P.card.filter(Boolean))),
       item("id_protocol", list("protocol", P.protocol), "mono", partsTip(P.protocol.filter(Boolean))),
-      item("id_probeSet", list("probeSet", P.probeSet), "mono")),
-    pair ? el("button", { type: "button", class: "btn-quiet", onclick: () => { [st.ccA, st.ccB] = pair; setView("compare"); } }, t("idOpenCompare")) : null);
+      item("id_probeSet", list("probeSet", P.probeSet), "mono"))),
+    pair ? el("button", { type: "button", class: "btn-quiet", onclick: () => { [st.ccA, st.ccB] = pair; st.cmpTab = "calib"; setView("compare"); } }, t("idOpenCompare")) : null);
 }
 // The pair the calibration view's "compare" link opens: the default pair when this batch is in it, else this batch
 // against the newest other batch of its kind.
@@ -494,16 +505,13 @@ function renderCalibUsage(c, side) {
 // only: five repeats a cell decide nothing, and a diagnostic batch never stands in for a formal gate.
 function renderCalibCompare() {
   const d = st.dataset, box = $("calib-compare"), list = M.calibrationBatches(d);
-  box.append(plateHead("", "ccmp-title", t("ccmpTitle"), null, t("ccmpNote")));
+  box.append(plateHead("", "ccmp-title", t("ccmpTitle"), cmpTabs(), t("ccmpNote")));
   if (list.length < 2) { box.append(el("p", { class: "empty-note", text: t("ccmpNone") })); return; }
   const ids = list.map(b => b.batchId);
   if (!ids.includes(st.ccA) || !ids.includes(st.ccB)) [st.ccA, st.ccB] = M.defaultCalibrationPair(d) || [ids[1], ids[0]];
   const rerender = () => { clear(box); renderCalibCompare(); relayout(); };
   const opts = list.map(b => [b.batchId, batchOption(b)]);
-  box.append(el("div", { class: "pickers" },
-    el("div", { class: "picker a" }, select("ccmp-a", t("sideA"), st.ccA, opts, v => { st.ccA = v; rerender(); })),
-    el("button", { type: "button", class: "btn-quiet swap", "aria-label": t("swap"), "data-tip": t("swap"), onclick: () => { [st.ccA, st.ccB] = [st.ccB, st.ccA]; rerender(); } }, "⇄"),
-    el("div", { class: "picker b" }, select("ccmp-b", t("sideB"), st.ccB, opts, v => { st.ccB = v; rerender(); }))));
+  box.append(el("div", { class: "book cmp-book" }, cmpPickers("ccmp", opts, st.ccA, st.ccB, (a, b) => { st.ccA = a; st.ccB = b; rerender(); })));
   const cmp = M.calibrationCompare(d, st.ccA, st.ccB), A = cmp.a, B = cmp.b;
   if (cmp.diagnostic) box.append(el("p", { class: "ccmp-diag", role: "note" }, el("strong", { text: t("ccmpDiag") }), " " + t(A.cls === B.cls ? "ccmpClassesSame" : "ccmpClasses", { a: tOr("clsWord_" + A.cls, t("cls_" + A.cls)), b: tOr("clsWord_" + B.cls, t("cls_" + B.cls)) })));
 

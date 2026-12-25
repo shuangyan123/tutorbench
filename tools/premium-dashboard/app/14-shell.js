@@ -6,9 +6,9 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, AbortController, DEMO, DOS, M, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
-  folderLine, goChapter, langName, railMode, relayout, setView, st, svg, t, wbApi, wbCopy, workbenchAvailable */
-/* exported announce, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, verAfterHello, verSync */
+/* global $, AbortController, DEMO, DOS, GLASS, M, MOTION, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
+  folderLine, goChapter, langName, quotaChip, railMode, relayout, setView, st, svg, t, wbApi, wbCopy, workbenchAvailable */
+/* exported announce, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
 
 // ---------- the rail ----------
 // The views, grouped by what a person is doing: running an evaluation, reading its results, checking the instruments
@@ -115,8 +115,10 @@ function railChapter(ch) {
   const drawer = navIsOpen();
   if (drawer) closeNav(true);
   if (st.dossier && ch === st.dossier.ch) { toTop(); return; }
-  goChapter(ch);
-  if (drawer) $("view-title").focus({ preventScroll: true });
+  MOTION.turn(() => {
+    goChapter(ch);
+    if (drawer) $("view-title").focus({ preventScroll: true });
+  });
 }
 // A count of five digits or more is written short (12K, 1.23万) so the 216 px rail keeps each name on one line; the
 // exact number is on the view itself.
@@ -138,10 +140,12 @@ function railGo(view) {
   const drawer = navIsOpen();
   if (drawer) closeNav(true);
   if (view === shellView()) { toTop(); return; }
-  setView(view === "start" ? "desk" : view);
-  const name = t(VIEW_WORD[shellView()]);
-  announce(t(SHELL.restored ? "viewRestored" : "viewNow", { v: name }));
-  if (drawer) $("view-title").focus({ preventScroll: true });
+  MOTION.turn(() => {
+    setView(view === "start" ? "desk" : view);
+    const name = t(VIEW_WORD[shellView()]);
+    announce(t(SHELL.restored ? "viewRestored" : "viewNow", { v: name }));
+    if (drawer) $("view-title").focus({ preventScroll: true });
+  });
 }
 function renderFold() {
   const folded = document.documentElement.getAttribute("data-rail") === "compact", b = $("rail-fold");
@@ -200,8 +204,11 @@ function renderStatus() {
   const kinds = d ? new Set(d.warnings.map(w => w.code)).size : 0;
   if (kinds) box.append(el("button", { type: "button", class: "st-chip trouble", "data-tip": t("statusProblemsTip"), onclick: goWarnings }, t(kinds === 1 ? "statusProblem1" : "statusProblems", { n: kinds })));
   if (st.pendingHash) box.append(el("span", { class: "st-chip", "data-tip": t("linkWaiting"), tabindex: "0" }, t("statusLink")));
+  const quota = quotaChip();
+  if (quota) box.append(quota);
   const filters = d ? activeFilters() : [];
   if (filters.length) box.append(el("button", { type: "button", class: "st-chip", "data-tip": t("statusFilteredTip", { f: filters.join(" · ") }), onclick: goFilters }, t("statusFiltered")));
+  document.documentElement.style.setProperty("--head-data", JSON.stringify(text));
   fitStatus();
 }
 // A full bar: the source keeps a few words and the less serious chips step aside whole (never cut, never focusable
@@ -209,9 +216,15 @@ function renderStatus() {
 function fitStatus() {
   const box = $("source"), src = box.querySelector(".st-src"), chips = [...box.querySelectorAll(".st-chip")];
   if (!src) return;
-  for (const c of chips) c.hidden = false;
+  for (const c of chips) { c.hidden = false; c.removeAttribute("data-say"); }
+  const full = () => box.scrollWidth > box.clientWidth + 1 || src.clientWidth < 96;
+  const quota = chips.find(c => c.classList.contains("quota"));
   const quiet = chips.filter(c => !c.classList.contains("trouble") && !c.classList.contains("stays"));
-  for (let i = quiet.length - 1; i >= 0 && (box.scrollWidth > box.clientWidth + 1 || src.clientWidth < 96); i--) quiet[i].hidden = true;
+  // The quota's alert has three lengths: it says less before anything is hidden, and is itself the last to go.
+  if (quota && full()) quota.setAttribute("data-say", "m");
+  for (let i = quiet.length - 1; i >= 0 && full(); i--) quiet[i].hidden = true;
+  if (quota && full()) quota.setAttribute("data-say", "s");
+  if (quota && full() && chips.some(c => c !== quota && !c.hidden)) quota.hidden = true;
   // Cut short, the source line keeps its full words as a hover; whole, it needs none.
   const words = src.firstChild;
   if (words && words.scrollWidth > words.clientWidth + 1) src.setAttribute("data-tip", words.textContent); else src.removeAttribute("data-tip");
@@ -228,8 +241,20 @@ function goFilters() {
   const b = $("context").querySelector("button[aria-expanded]");
   if (b) b.focus({ preventScroll: true });
 }
-// The line under the bar that says which filters the view reads, with the way to change them and to copy the link.
+// Which filters the view reads, with the way to change them and to copy the link: in the page bar where the window is
+// wide enough for it, else as the view's first line.
+const CONTEXT_WIDE = "(min-width: 1760px)";
+function placeContext() {
+  let wide = false;
+  try { wide = window.matchMedia(CONTEXT_WIDE).matches; } catch { /* an old browser: the line under the bar */ }
+  const box = $("context"), home = $(wide ? "bar-context" : "notes");
+  if (box.parentElement !== home) { if (wide) home.append(box); else home.insertBefore(box, $("filters")); }
+  notesShown();
+}
+function notesShown() { const notes = $("notes"); notes.hidden = ![...notes.children].some(c => !c.hidden); }
+try { window.matchMedia(CONTEXT_WIDE).addEventListener("change", placeContext); } catch { /* as above */ }
 function renderContext(show) {
+  placeContext();
   const box = clear($("context"));
   box.hidden = !st.dataset || !!show.workbench || !!show.new || !!show.catalogue || !!show.desk || st.view === "dossier";
   if (!box.hidden) box.append(filterSummary());
@@ -273,18 +298,29 @@ function renderShell(y) {
   SHELL.sig = scrollSig();
   $("view-title").textContent = name;
   document.title = name + (dos ? " · " + dos.title : "") + " · " + BASE_TITLE;
+  // The running heads of a printed page (look.css, "on paper").
+  document.documentElement.style.setProperty("--head-view", JSON.stringify(t("title") + " · " + name + (dos ? " · " + dos.title : "")));
   $("rail").setAttribute("aria-label", t("navLabel"));
   $("nav-close").setAttribute("aria-label", t("navClose"));
   renderStatus();
   renderRailFoot();
   renderFold();
-  const notes = $("notes");
-  notes.hidden = ![...notes.children].some(c => !c.hidden);
+  notesShown();
   onScrollNow();
   secRebuild();
 }
+// A printed page is laid out at its own width: the plants find their places again on it, and once more on the screen after.
+// The browser counts its sheets before it says so, on what stands there then. So the rows take the paper's width already when it
+// is about to print, or rows as tall as the screen's would leave blank sheets at the end.
+const toPaper = on => { if (document.documentElement.classList.toggle("to-paper", on) || !on) { GLASS.press(on); relayout(); } };
+window.addEventListener("beforeprint", () => toPaper(true));
+window.addEventListener("afterprint", () => toPaper(false));
+try { window.matchMedia("print").addEventListener("change", e => { document.documentElement.classList.remove("to-paper"); GLASS.press(e.matches); relayout(); }); } catch { /* an old browser prints what the screen shows */ }
+let scrollLast = 0;
 function onScrollNow() {
   const y = window.scrollY;
+  // Which way the page last went: a narrow window offers the way back to the top only on the way up (index.html, .totop).
+  if (Math.abs(y - scrollLast) > 2) { $("totop").classList.toggle("back", y < scrollLast); scrollLast = y; }
   $("bar").classList.toggle("scrolled", y > 0);
   $("totop").classList.toggle("on", y > window.innerHeight * 1.2);
   secOnScroll(y);
@@ -304,6 +340,28 @@ function announce(text) {
   const n = $("view-status");
   n.textContent = "";
   setTimeout(() => { n.textContent = text; }, 40);
+}
+
+// ---------- a slip of paper under a button ----------
+// Opened by its button, shut by a press anywhere else, by Escape, or by choosing something on it. fill, when what stands on
+// it is made anew each time (it then places the focus itself).
+function slip(button, panel, fill) {
+  const set = open => {
+    if (panel.hidden === !open) return;
+    panel.hidden = !open; button.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) { document.addEventListener("pointerdown", away, true); document.addEventListener("keydown", key, true); } else { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", key, true); }
+  };
+  const away = e => { if (!panel.contains(e.target) && !button.contains(e.target)) set(false); };
+  const key = e => { if (e.key !== "Escape") return; e.stopPropagation(); const inside = panel.contains(document.activeElement); set(false); if (inside) button.focus(); };
+  button.addEventListener("click", () => {
+    const open = panel.hidden;
+    set(open);
+    if (!open) return;
+    if (fill) { fill(); return; }
+    const first = panel.querySelector("button, input, select");
+    if (first) first.focus({ preventScroll: true });
+  });
+  return set;
 }
 
 // ---------- the drawer (phones) ----------
@@ -440,7 +498,10 @@ function secGo(i) {
   if (!s) return;
   const bar = $("bar").offsetHeight;
   const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-  const y = Math.max(0, Math.min(max, Math.round(s.node.getBoundingClientRect().top + window.scrollY - bar)));
+  // Where the plate stands at rest: a view that has just come up may still be rising (look.css, .turning).
+  let top = 0;
+  for (let n = s.node; n; n = n.offsetParent) top += n.offsetTop;
+  const y = Math.max(0, Math.min(max, Math.round(top - bar)));
   const far = Math.abs(y - window.scrollY) > window.innerHeight * 1.5;
   SEC.pin = { y, until: window.performance.now() + (far ? 120 : 1200), reached: Math.abs(y - window.scrollY) <= 2 };
   secSet(i);

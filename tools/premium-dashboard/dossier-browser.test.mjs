@@ -25,7 +25,7 @@ import { findBrowser, launchBrowser, openPage } from "../../scripts/website-brow
 const here = dirname(fileURLToPath(import.meta.url));
 const PAGE = pathToFileURL(join(here, "index.html")).href;
 const sleep = ms => new Promise(done => setTimeout(done, ms));
-const KEYS = { Tab: ["Tab", 9], Enter: ["Enter", 13, "\r"] };
+const KEYS = { Tab: ["Tab", 9], ArrowRight: ["ArrowRight", 39], Enter: ["Enter", 13, "\r"] };
 const CLS_PROBE = `globalThis.__shifts = [];
 try { new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) globalThis.__shifts.push(e.value); })
   .observe({ type: "layout-shift", buffered: true }); } catch {}`;
@@ -177,20 +177,34 @@ test("the catalogue finds an evaluation by batch id, filters on what the files s
     const files = await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)");
     assert.ok(files.length >= 1 && files.every(id => id.startsWith("health/")), files.join());
 
-    // Filters: each narrows to what its files state.
-    await h.eval("document.querySelector('.cat-filters .btn-quiet').click(); true");
-    for (const [sel, value] of [["cat-system", "tutor-eval"], ["cat-purpose", "calibration"], ["cat-status", "stopped"]]) {
-      await h.pick("#" + sel, value);
+    // Filters: each narrows to what its files state; a second press on a chosen word takes it back.
+    await h.eval("document.querySelector('.cat-reset').click(); true");
+    for (const [key, value] of [["system", "tutor-eval"], ["purpose", "calibration"], ["status", "stopped"]]) {
+      // a long list keeps its rarer words behind one more press
+      await h.call((q, v) => { const box = document.getElementById("cat-" + q), more = box.querySelector(".cw-more"); if (more && !box.querySelector(`[data-v="${v}"]`)) more.click(); return true; }, key, value);
+      await h.click(`#cat-${key} [data-v="${value}"]`);
       const ok = await h.call((q, v) => { const ids = [...document.querySelectorAll(".cat-row")].map(r => r.dataset.id);
-        const fits = e => (q === "cat-system" ? e.system === v : q === "cat-purpose" ? DOS.purposeKey(e) === v : DOS.statusKey(e) === v);
-        return ids.length > 0 && ids.every(id => fits(catEntry(id))); }, sel, value);
-      assert.ok(ok, `${sel} = ${value}`);
-      await h.eval("document.querySelector('.cat-filters .btn-quiet').click(); true");
+        const fits = e => (q === "system" ? e.system === v : q === "purpose" ? DOS.purposeKey(e) === v : DOS.statusKey(e) === v);
+        return ids.length > 0 && ids.every(id => fits(catEntry(id))) && ids.length === catalogueNow().entries.filter(fits).length; }, key, value);
+      assert.ok(ok, `${key} = ${value}`);
+      assert.equal(await h.eval("document.activeElement.dataset.v"), value, "the focus stays on the word");
+      await h.click(`#cat-${key} [data-v="${value}"]`);
+      assert.deepEqual(await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)"), all, `${key}: pressed again, everything is back`);
     }
-    await h.eval(`(s => { s.value = "2026-11-24"; s.dispatchEvent(new Event("change")); return true; })(document.getElementById("cat-from"))`);
-    await h.eval(`(s => { s.value = "2026-11-24"; s.dispatchEvent(new Event("change")); return true; })(document.getElementById("cat-to"))`);
-    assert.ok(await h.eval("[...document.querySelectorAll('.cat-row')].every(r => String(catEntry(r.dataset.id).at).startsWith('2026-11-24'))"));
-    await h.eval("document.querySelector('.cat-filters .btn-quiet').click(); true");
+    // The days: each end of the line opens a month to pick from, and the arrow keys move it day by day.
+    const DAY = "2026-11-24";
+    for (const end of ["from", "to"]) {
+      await h.click(`#cat-${end}-date`);
+      for (let i = 0; i < 24 && !(await h.eval(`!!document.querySelector('.cal:not([hidden]) [data-day="${DAY}"]')`)); i++) await h.eval(`document.querySelectorAll('.cal:not([hidden]) .cal-turn')[${end === "from" ? 1 : 0}].click(); true`);
+      await h.click(`.cal:not([hidden]) [data-day="${DAY}"]`);
+      assert.equal(await h.eval(`st.cat.${end}`), DAY);
+    }
+    const ofDay = await h.eval("[...document.querySelectorAll('.cat-row')].map(r => String(catEntry(r.dataset.id).at).slice(0, 10))");
+    assert.ok(ofDay.length > 0 && ofDay.every(d => d === DAY), ofDay.join());
+    await h.eval("document.getElementById('cat-to').focus(); true");
+    await h.key("ArrowRight");
+    assert.equal(await h.eval("st.cat.to"), "2026-11-25", "the arrow keys move an end by a day");
+    await h.eval("document.querySelector('.cat-reset').click(); true");
     assert.deepEqual(await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)"), all, "cleared: the same order as before");
     // The order survives a language switch and a reload of the same data.
     await h.lang("zh");
@@ -406,6 +420,7 @@ test("links to a dossier wait for their data, the back button works, each chapte
 
 test("the section rail follows a chapter's plates, and opening a dossier and its chapters moves nothing", async () => {
   await withPage({ probe: true }, async h => {
+    await h.click("#pick-more");
     await h.click("#load-sample");
     await h.until("!!st.dataset && st.source.kind === 'sample'", "the sample");
     await h.click('.rail-item[data-view="catalogue"]');
@@ -418,7 +433,7 @@ test("the section rail follows a chapter's plates, and opening a dossier and its
     assert.ok(total < 0.05, "shifted " + total);
     const sec = await h.eval("[document.getElementById('secnav').hidden, SEC.list.map(x => x.no.split(' ').pop())]");
     assert.equal(sec[0], false, "the section rail is shown on a long chapter");
-    // Chapter I: the research question and study record (OBS-002 B8-B), the conclusion, the tutors' board.
+    // Chapter I: the conclusion, the tutors' board, then the research question and study record (OBS-002 B8-B).
     assert.deepEqual(sec[1], ["I.1", "I.2", "I.3"], "one dash per plate, numbered by chapter");
     assert.match(await h.eval("location.hash"), /^#dossier\?d=premium%2Fsynthetic-pilot-02$/u, "the section rail leaves the address alone");
   });

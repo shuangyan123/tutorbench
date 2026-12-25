@@ -178,7 +178,8 @@ const calRow = h => h.call(() => {
 });
 // Rows of a plate's list: [term, value].
 const listOf = (h, sel) => h.call(q => [...document.querySelectorAll(q + " .sy-list > div")].map(d => [d.querySelector("dt").textContent.trim(), d.querySelector("dd").textContent.replace(/\s+/gu, " ").trim()]), sel);
-const plates = h => h.eval("[...document.querySelectorAll('#dossier > section.dos-plate')].map(s => s.id)");
+// The open chapter's plates in reading order (chapter I's own conclusion, the tutors' board, then the study record).
+const plates = h => h.eval("[...document.querySelectorAll('#plates section.sec')].filter(s => s.getClientRects().length).map(s => s.id)");
 
 test("file page, both languages: the record is read as written and never checked; nothing is asked, nothing reads as verified, and no preview data is left", { timeout: 180000 }, async () => {
   await withPage({}, async h => {
@@ -194,7 +195,7 @@ test("file page, both languages: the record is read as written and never checked
     for (const lang of ["en", "zh"]) {
       await h.lang(lang);
       await h.open("premium/" + id, "conclusion");
-      assert.deepEqual((await plates(h)).slice(0, 2), ["dos-study", "dos-conclusion"], "the study record first, then the batch's own conclusion");
+      assert.deepEqual(await plates(h), ["dos-conclusion", "board", "dos-study"], "the batch's own conclusion and board first, then the study record");
       assert.equal(await h.text("#rr-state"), lang === "zh" ? "离线：文件页不核验研究记录" : "Offline: a file page checks no study record");
       assert.equal(await h.eval("document.getElementById('rr-check').disabled"), true);
       assert.equal(await h.has("#sy-record"), false);
@@ -421,7 +422,7 @@ test("with the helper (joint): Plate IV shows Core's preflight as given and neve
       // The folder the run wrote, opened in the page; the batch's dossier, chapter I.
       await loadFolder(h, join(repo, out), name);
       await h.open("premium/" + name, "conclusion");
-      assert.deepEqual((await plates(h)).slice(0, 2), ["dos-study", "dos-conclusion"]);
+      assert.deepEqual(await plates(h), ["dos-conclusion", "board", "dos-study"]);
       assert.equal(await h.text("#rr-state"), "No study record imported");
       assert.equal(await h.eval("document.getElementById('rr-out').value"), "runs/premium");
       // The person's record for this batch, picked as a file: sent as read, with the ledger root on the page.

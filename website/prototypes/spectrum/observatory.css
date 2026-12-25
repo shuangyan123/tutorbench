@@ -77,14 +77,15 @@
 .ob-field .needs_review:first-of-type, .ob-field :not(.needs_review) + .needs_review { margin-left: 14px; }
 .ob-cols { display: grid; grid-template-columns: 62px 110px minmax(0, 1fr); margin: 0 0 -6px; font: 400 14px/1.3 var(--f-ui); color: var(--ink-3); }
 .ob-plate1 figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 28px; margin-top: 12px; font: italic 400 16px/1.45 var(--f-text); color: var(--ink-3); }
+.by-hand { display: none; } @media (hover: none), (max-width: 760px) { .by-hand { display: inline; } .by-mouse { display: none; } }
 :root[data-lang="zh"] .ob-title { font-weight: 600; font-size: clamp(36px, 4.4vw, 70px); line-height: 1.18; letter-spacing: 0; }
 :root[data-lang="zh"] .ob-lede { font-size: clamp(16px, 1.1vw, 17.5px); line-height: 1.8; }
 :root[data-lang="zh"] .ob-plate1 figcaption { font-style: normal; font-size: 16px; }
 
-/* a large screen: the bed runs past the page's column, and the flowers grow with it */
+/* the flowers of the bed grow with a large screen */
 @media (min-width: 1500px) {
-  .ob-open-g { --wide: min(100vw - 40px, 1850px); max-width: var(--wide); grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-  .ob-field { --k: calc((var(--wide) - 2 * var(--gutter) - 204px) / 29 * .43); }
+  .ob-open-g { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .ob-field { --k: calc((var(--maxw) - 2 * var(--gutter) - 204px) / 29 * .43); }
   .ob-plate1 > ol > li { grid-template-columns: 204px minmax(0, 1fr); } .ob-cols { grid-template-columns: 74px 130px minmax(0, 1fr); }
   .ob-plate1 > ol > li > p { font-size: 16px; } .ob-plate1 > ol > li > p b { font-size: 32px; }
   .ob-field button { max-width: 66px; }
@@ -116,27 +117,43 @@
 .ob-parts .ob-red dt { color: var(--ob-red); }
 [data-lit="head"] .ob-parts > :not([data-for="head"]), [data-lit="stem"] .ob-parts > :not([data-for="stem"]), [data-lit="leaf"] .ob-parts > :not([data-for="leaf"]), [data-lit="red"] .ob-parts > :not([data-for="red"]) { opacity: .42; }
 
-/* ---- the seven views: the name pointed at shows its own sheet */
+/* ---- the seven views: the sheets lie on each other beside their names, bound at the left edge. A name turns the page to
+   its own sheet (observatory.js), and a press on a sheet goes into that view */
 .ob-views { margin-top: clamp(64px, 8.2vw, 120px); }
-.ob-view-list { list-style: none; position: relative; margin: clamp(22px, 3vw, 40px) 0 0; padding: 0; min-height: clamp(480px, 47vw, 700px); }
-.ob-view-list li { width: 33%; border-top: var(--rule-3); }
+.ob-view-list { list-style: none; margin: clamp(22px, 3vw, 44px) 0 0; padding: 0; }
+.ob-view-list li { border-top: var(--rule-3); }
 .ob-view-list h3 { margin: 0; font: var(--serif-w, 500) 1em/1.1 var(--f-display); font-size: var(--d2); }
 .ob-view-list h3 a { display: block; padding: 13px 0 12px; color: var(--ink-3); text-decoration: none; transition: color .2s; }
 .ob-view-list li[data-on] h3 a { color: var(--lead); }
 .ob-view-list li > p { margin: 0; padding: 0 1em 18px 0; font: 400 16px/1.5 var(--f-text); color: var(--ink-2); }
-.ob-view-list figure { position: absolute; right: 0; top: 0; width: 63%; margin: 0; background: var(--ob-sheet); box-shadow: var(--lie); opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
-.ob-view-list li[data-on] figure { opacity: 1; visibility: visible; transition: opacity .35s; }
+.ob-view-list figure { position: relative; margin: 0; background: var(--ob-sheet); }
+.ob-view-list figure a { display: block; position: relative; text-decoration: none; }
 .ob-view-list img { display: block; width: 100%; height: auto; }
-/* a large screen: the view runs on to the window's own margin, large enough to read */
-@media (min-width: 1400px) { .ob-view-list { --more: calc(50vw - 640px); min-height: calc((121px + 50vw) * .67); } .ob-view-list figure { width: calc(63% + var(--more)); right: calc(-1 * var(--more)); } }
+:root[data-lang="en"] .ob-view-list img.zh, :root[data-lang="zh"] .ob-view-list img.en { display: none; }
+.ob-enter { position: absolute; right: 22px; bottom: 20px; display: inline-flex; gap: 9px; align-items: center; padding: 11px 18px 11px 20px; background: #fff; color: var(--ink); font: 500 16px/1.2 var(--f-ui); box-shadow: 0 0 0 1px rgba(38, 42, 78, .1), 0 14px 26px -12px rgba(38, 42, 78, .5); opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; }
+.ob-enter svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.ob-view-list figure:hover .ob-enter, .ob-view-list figure a:focus-visible .ob-enter { opacity: 1; transform: none; }
 /* the names stay where they are: the line of the one pointed at stands in one place under them, as high as the longest line needs */
 @media (min-width: 761px) {
-  .ob-view-list[data-live] { display: grid; grid-template-columns: 33% minmax(0, 1fr); grid-template-rows: repeat(7, auto) 1fr; }
-  .ob-view-list[data-live] li { display: contents; }
+  .ob-view-list:not([data-live]) li { display: grid; grid-template-columns: 28% minmax(0, 1fr); gap: 0 4%; padding-bottom: 28px; } .ob-view-list:not([data-live]) figure { grid-area: 1 / 2 / 4; }
+  .ob-view-list[data-live] { position: relative; display: grid; grid-template-columns: 26.5% minmax(0, 1fr); grid-template-rows: repeat(7, auto) 1fr; column-gap: clamp(26px, 3.6vw, 78px); }
+  .ob-view-list[data-live] li:not(.ob-leaf) { display: contents; }
   .ob-view-list[data-live] h3 { grid-column: 1; border-top: var(--rule-3); }
-  .ob-view-list[data-live] li > p { grid-area: 8 / 1; align-self: start; padding: 16px 1em 0 0; border-top: var(--rule-3); }
+  .ob-view-list[data-live] li > p { grid-area: 8 / 1; align-self: start; padding: 16px 0 0; border-top: var(--rule-3); }
   .ob-view-list[data-live] li:not([data-on]) > p { visibility: hidden; }
+  .ob-view-list[data-live] figure { grid-area: 1 / 2 / 9; align-self: start; visibility: hidden; }
+  /* the sheets under it show at the foot and at the right edge */
+  .ob-view-list[data-live] li[data-on] figure { visibility: visible; box-shadow: 1px 1px 0 #d3daea, 2.5px 2.5px 0 #fcfcfe, 3.5px 3.5px 0 #d3daea, 5px 5px 0 #fcfcfe, 6px 6px 0 #cfd7e8, 0 34px 60px -30px rgba(38, 42, 78, .55), 0 10px 24px -10px rgba(38, 42, 78, .25); }
+  .ob-view-list[data-live] li[data-wait] figure { visibility: hidden; } .ob-view-list[data-live] li[data-under] figure { visibility: visible; }
+  .ob-view-list[data-live] figure::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 7%; background: linear-gradient(90deg, rgba(38, 42, 78, .2), rgba(38, 42, 78, .07) 34%, transparent); pointer-events: none; }
 }
+/* the page that turns: a row of narrow strips, each hinged on the one before it, so that the paper bends */
+.ob-leaf { grid-area: 1 / 2 / 9; position: relative; z-index: 3; align-self: start; aspect-ratio: 4 / 3; border: 0 !important; perspective: 3600px; perspective-origin: 4% 46%; pointer-events: none; }
+.ob-leaf i { position: absolute; top: 0; left: 0; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; }
+.ob-leaf b { position: absolute; inset: 0 -.6px 0 0; backface-visibility: hidden; background-color: #fcfcfe; background-repeat: no-repeat; }
+.ob-leaf b + b { transform: rotateY(180deg); background: linear-gradient(90deg, #eef1f8, #f8f9fd); }
+.ob-leaf b::after { content: ""; position: absolute; inset: 0; background: #262a4e; opacity: var(--dark, 0); }
+.ob-cast { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(38, 42, 78, .34), rgba(38, 42, 78, .12) 46%, transparent 82%); transform-origin: 0 50%; }
 .ob-readme { margin: 26px 0 0; }
 .ob-readme .text-link { display: inline-flex; gap: 6px; align-items: center; }
 :root[data-lang="zh"] :is(.ob-parts dd, .ob-view-list li > p) { font-size: 16px; line-height: 1.75; }
@@ -175,6 +192,21 @@
 .ob-end p:last-child { margin-top: 26px; }
 :root[data-lang="zh"] .ob-end h2 { font-weight: 600; font-size: clamp(28px, 3.6vw, 56px); line-height: 1.28; letter-spacing: 0; }
 
+/* a large screen: the whole page, its bar and its foot are as wide as the bed, and what is on it grows along */
+@media (min-width: 1500px) {
+  :root { --maxw: min(100vw - 40px, 1850px); }
+  .ob .jx-h2 { font-size: clamp(54px, 3vw, 76px); } :root[data-lang="zh"] .ob .jx-h2 { font-size: clamp(40px, 2.4vw, 60px); }
+  .ob .jx-p, .ob-parts dd { font-size: clamp(18px, .84vw, 21px); } :root[data-lang="zh"] :is(.ob .jx-p, .ob-parts dd, .ob-view-list li > p) { font-size: clamp(16px, .74vw, 19px); }
+  .ob-read-g { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); align-items: center; }
+  .ob-read-d { height: min(86vh, 48vw, 1080px); }
+  .ob-parts > div { grid-template-columns: 7.4em minmax(0, 1fr); padding: 20px 0 22px; } .ob-parts dt { font-size: clamp(38px, 2.1vw, 52px); } :root[data-lang="zh"] .ob-parts dt { font-size: clamp(32px, 1.75vw, 44px); }
+  .ob-parts .ob-heads canvas { width: 78px; height: 72px; } .ob-parts .ob-heads { gap: 6px 30px; }
+  .ob-view-list h3 { font-size: clamp(31px, 1.7vw, 42px); } :root[data-lang="zh"] .ob-view-list h3 { font-size: clamp(28px, 1.45vw, 36px); } .ob-view-list h3 a { padding: 16px 0 15px; }
+  .ob-statement { font-size: clamp(100px, 5.6vw, 142px); } :root[data-lang="zh"] .ob-statement { font-size: clamp(74px, 4.2vw, 106px); }
+  .ob-facts li, .ob-note { font-size: 17.5px; } .ob-limits li { font-size: clamp(18px, .84vw, 21px); }
+  .ob-wait { --k: clamp(30px, 2.1vw, 52px); }
+}
+
 @media (max-width: 960px) {
   .ob-read-g, .ob-private, .ob-local, .ob-limits { grid-template-columns: minmax(0, 1fr); }
   .ob-open-g { gap: 0 24px; }
@@ -197,11 +229,13 @@
   .ob-field :not(.needs_review) + .needs_review { margin-left: 0; }
   .ob-plate1 .ob-one { padding: 18px 0 8px; border-bottom: var(--rule-2); }
   .ob-parts > div { grid-template-columns: minmax(0, 1fr); }
-  .ob-view-list { min-height: 0; }
-  .ob-view-list li { width: auto; }
-  .ob-view-list figure { position: static; width: auto; margin: 0 0 22px; opacity: 1; visibility: visible; }
+  .ob-view-list figure { margin: 0 0 22px; box-shadow: var(--lie); } .ob-enter { display: none; }
   .ob-view-list h3 a, .ob-view-list li[data-on] h3 a { color: var(--ink); }
 }
-@media (prefers-reduced-motion: reduce) { .ob-one .grow :is(svg, li) { animation: none; } .ob-field :is(svg, canvas), .ob-view-list figure { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ob-one .grow :is(svg, li) { animation: none; } .ob-field :is(svg, canvas), .ob-enter { transition: none; } }
 @media (forced-colors: active) { .ob svg { stroke: CanvasText !important; } .ob circle:not(.d, .o) { fill: CanvasText !important; } }
-@media print { .ob-one { height: auto; } .ob-view-list { min-height: 0; } .ob-view-list figure { display: none; } .ob-plate1 { display: none; } }
+@media print { .ob-one { height: auto; } .ob-view-list figure { display: none; } .ob-plate1 { display: none; } }
+
+/* into the tool: the plant or the sheet that was pressed goes to its place there, over the tool's paper */
+.ob-room { position: fixed; inset: 0; z-index: 200; overflow: hidden; background: #f9fafd; }
+.ob-room > * { position: absolute; left: 0; top: 0; display: block; }

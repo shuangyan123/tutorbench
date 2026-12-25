@@ -2,8 +2,8 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, afterReview, batchOption, calibLayers, ckLine, classStrip, clear, code, el, eventWords, langName, openRun, pip,
-  plateHead, render, select, shortHash, st, studentField, t, tOr */
+/* global $, M, afterReview, batchOption, calibLayers, ckLine, classStrip, clear, code, el, eventWords, langName, langShort, openRun, pip,
+  plateHead, render, select, setView, shortHash, st, studentField, t, tOr */
 /* exported renderProbes */
 
 // ---------- Probes ----------
@@ -21,8 +21,9 @@ function renderProbes() {
   box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "probe-title", text: t("probesTitle") })),
     list.length > 1 && st.view !== "dossier" ? el("div", { class: "filters" }, select("probe-batch", t("probeBatch"), st.probe, list.map(b => [b.batchId, batchOption(b)]),
       v => { st.probe = v; st.probeSel = null; render(); })) : el("span", { class: "mono muted", text: st.probe })));
-  box.append(classStrip(c.cls), calibLayers(c));
-  renderProbeMatrix(box, pv);
+  const left = el("div", { class: "probe-left" });
+  box.append(classStrip(c.cls, list, v => { st.probe = v; st.probeSel = null; if (st.view === "probes") render(); else setView("probes"); }), calibLayers(c), left);
+  renderProbeMatrix(left, pv);
   renderProbeDetail(pv);
 }
 // A check that is true, false or unknown, as a short mark with its full words in a tip.
@@ -40,7 +41,7 @@ function renderProbeMatrix(box, pv) {
   const rows = pv.probes.map(p => {
     const on = p.probeId === st.probeSel;
     return el("tr", { class: "prow" + (on ? " on" : "") },
-      el("th", { scope: "row" }, el("div", { class: "pwho" }, el("button", { type: "button", class: "pname", "aria-pressed": on ? "true" : "false", onclick: () => { st.probeSel = p.probeId; clear($("probe-detail")); renderProbeDetail(pv); markSel(); $("probe-detail").scrollIntoView({ block: "start" }); } },
+      el("th", { scope: "row" }, el("div", { class: "pwho" }, el("button", { type: "button", class: "pname", "aria-pressed": on ? "true" : "false", onclick: () => { st.probeSel = p.probeId; clear($("probe-detail")); renderProbeDetail(pv); markSel(); if ($("probe-detail").getBoundingClientRect().top > window.innerHeight * .7) $("probe-detail").scrollIntoView({ block: "start" }); } },
         el("strong", { class: "mono", text: p.probeId }), p.gate ? el("span", { class: "tag", text: tOr("gate_" + p.gate, p.gate) }) : null),
         p.purpose ? el("span", { class: "small muted ppurpose", text: p.purpose }) : null,
         p.target ? el("span", { class: "small faint", text: t("probeTarget") + " · " + t("targetN", { n: p.target }) }) : null)),
@@ -62,7 +63,8 @@ function renderProbeMatrix(box, pv) {
   box.append(el("div", { class: "scroll-x" }, table));
   function markSel() { table.querySelectorAll(".prow").forEach((tr, i) => { const p = pv.probes[i], on = !!p && p.probeId === st.probeSel; tr.classList.toggle("on", on); const b = tr.querySelector(".pname"); if (b && p) b.setAttribute("aria-pressed", on ? "true" : "false"); }); }
 }
-// Plate II: one probe in detail. The prefix lines up across languages; then each repeat's target message, zh beside en.
+// Plate II: one probe in detail, beside the table that chooses it: the fixed prefix, then one repeat's target message on a
+// single sheet, both languages on it.
 function renderProbeDetail(pv) {
   const box = $("probe-detail"), p = pv.probes.find(x => x.probeId === st.probeSel);
   if (!p) return;
@@ -70,10 +72,6 @@ function renderProbeDetail(pv) {
     el("dl", { class: "kv pmeta" }, [[t("probeMeta"), p.purpose], [t("probeTarget"), p.target ? t("targetN", { n: p.target }) : null], [t("probeTape"), p.tutorSource],
       [t("probeProtocol"), p.protocolVersion], [t("probeSet"), pv.set ? pv.set.probeSetVersion : (pv.calibration.batch || {}).probeSetVersion]].filter(x => x[1])
       .flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })]))));
-  // What the expectations ask of the target message, in each language.
-  const human = p.expectation && p.expectation.human;
-  if (human) box.append(el("div", { class: "pexpect", style: "--langs:" + pv.langs.length }, pv.langs.map(l => el("div", null,
-    el("span", { class: "small faint", text: t("probeExpect") + " · " + langName(l) }), el("p", { text: human[l] || "—" })))));
   // The fixed prefix, line by line, the languages side by side.
   const lens = pv.langs.map(l => p.langs[l].prefix.length), n = Math.max(0, ...lens);
   const pre = el("details", { class: "prefix" }, el("summary", null, el("span", { text: t("prefixTitle", { n }) }), pv.langs.map(l => el("span", { class: "small faint" }, langName(l) + " ", prefixChecks(p.langs[l])))));
@@ -91,33 +89,63 @@ function renderProbeDetail(pv) {
   }
   pre.append(grid);
   box.append(pre);
-  // The repeats: run i in one language beside run i in the other.
-  const reps = Math.max(0, ...pv.langs.map(l => p.langs[l].runs.length));
-  const rgrid = el("div", { class: "rgrid", style: "--langs:" + pv.langs.length });
-  rgrid.append(...pv.langs.map(l => el("div", { class: "rgh" }, el("strong", { text: langName(l) }))));
-  for (let i = 0; i < reps; i++) for (const l of pv.langs) {
-    const x = p.langs[l].runs[i];
-    rgrid.append(x ? targetCard(x, l) : el("div", { class: "tcard empty" }));
-  }
-  box.append(rgrid);
+  // The repeats at the left, each with how it ended in every language; the chosen one on the sheet.
+  const reps = Math.max(0, ...pv.langs.map(l => p.langs[l].runs.length)), human = p.expectation && p.expectation.human;
+  if (!reps) return;
+  if (!(st.probeRun < reps)) st.probeRun = 0;
+  const sheet = el("div", { class: "tsheet", style: "--langs:" + pv.langs.length, "aria-live": "polite" });
+  const show = i => {
+    st.probeRun = i;
+    clear(sheet).append(...pv.langs.map(l => targetSheet(p.langs[l].runs[i], l, human && human[l])));
+    for (const [n, b] of [...tries.children].entries()) b.setAttribute("aria-pressed", n === i ? "true" : "false");
+    if (st.probeShown !== p.probeId + i && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) for (const n of sheet.children) n.animate({ opacity: [0, 1], transform: ["translateY(7px)", "none"] }, { duration: 240, easing: "ease-out" });
+    st.probeShown = p.probeId + i;
+  };
+  const tries = el("div", { class: "tries", role: "group", "aria-label": t("probeTries") }, Array.from({ length: reps }, (_, i) => {
+    const xs = pv.langs.map(l => [l, p.langs[l].runs[i]]).filter(x => x[1]), odd = xs.some(([, x]) => oddParts(x));
+    return el("button", { type: "button", class: "try", onclick: () => show(i), "data-tip": odd ? t("tryOdd") : null },
+      el("span", { class: "try-n", text: t("repeatN", { n: xs.length ? xs[0][1].record.repeat.index : i + 1 }) }),
+      el("span", { class: "try-odd", "aria-label": odd ? t("tryOdd") : null, text: odd ? "≠" : "" }),
+      el("span", { class: "try-ends" }, xs.map(([l, x]) => el("span", null, pip(x.check ? (x.check.pass ? "good" : "fail") : "calibration"), langShort(l)))));
+  }));
+  tries.addEventListener("keydown", e => {
+    const to = { ArrowDown: 1, ArrowUp: -1 }[e.key], b = to && tries.children[st.probeRun + to];
+    if (b) { e.preventDefault(); show(st.probeRun + to); b.focus(); }
+  });
+  box.append(el("div", { class: "probe-read" }, tries, sheet));
+  show(st.probeRun);
 }
-// One run's target message as four parts. Dropped events are struck through; the runner's additions are marked.
-function targetCard(x, lang) {
-  const r = x.record, pt = x.parts, ck = x.check;
-  const head = el("div", { class: "tc-head" },
-    el("span", { class: "tc-lang small faint", text: langName(lang) }),
-    el("strong", { text: t("repeatN", { n: r.repeat.index }) }),
+// What the model returned, what it wrote and what was kept usually say the same. Where they do not, the sheet marks it:
+// what the runner added is underlined, a text that was changed stands under the one kept, a dropped event is struck.
+function partsOf(pt) {
+  const same = (a, b) => String(a ?? "").trim() === String(b ?? "").trim(), inj = pt.injected && pt.injected.text ? pt.injected.text : null, final = pt.final ?? "";
+  const added = inj && final.trimEnd().endsWith(inj.trim()) ? final.trimEnd().slice(0, -inj.trim().length) : null, own = added == null ? final : added;
+  let said;
+  try { said = JSON.parse(pt.raw).message; } catch { said = null; }
+  return { own: own.trimEnd(), inj, joined: added != null, model: pt.v6 && !same(own, pt.modelMessage) ? pt.modelMessage ?? "" : null, raw: pt.v6 && !same(said, pt.modelMessage) ? pt.raw ?? "" : null, dropped: pt.droppedEvents || [] };
+}
+const oddParts = x => { const q = x.parts && x.parts.v6 ? partsOf(x.parts) : null; return !!(q && (q.model != null || q.raw != null || q.dropped.length)) || x.rejected.length > 0 || !!x.discarded; };
+function targetSheet(x, lang, asked) {
+  if (!x) return el("div", { class: "tcard empty" });
+  const r = x.record, pt = x.parts, ck = x.check, q = pt ? partsOf(pt) : null;
+  const card = el("article", { class: "tcard" }, el("header", { class: "tc-head" }, el("strong", { text: langName(lang) }),
     ck ? el("span", { class: "state" }, pip(ck.pass ? "good" : "fail"), t(ck.pass ? "v_PASS" : "v_FAIL")) : el("span", { class: "small faint", text: t("sHeadNone") }),
-    pt && pt.format ? el("span", { class: "tag" + (pt.format === "json" ? "" : " soft"), text: t("formatTag", { f: tOr("fmt_" + pt.format, pt.format) }) }) : null,
-    x.rejected.length ? el("span", { class: "tag soft", "data-tip": x.rejected.map(rj => (rj.reasons || []).map(code).join(", ")).join(" · "), text: t("sentBackN", { n: x.rejected.length }) }) : null,
-    x.discarded ? el("span", { class: "tag", text: t("discarded", { n: x.discarded }) }) : null,
-    pt && pt.fenceStripped ? el("span", { class: "tag", text: t("fenceTag") }) : null,
-    el("button", { type: "button", class: "btn-quiet run-link", onclick: () => openRun(r.runId, false, x.n ? { n: x.n } : null) }, t("openRecord") + " →"));
-  const card = el("article", { class: "tcard" }, head);
-  if (ck && (ck.hard.length || ck.soft.length)) card.append(el("div", { class: "cklines" }, [...ck.hard.map(h => ckLine({ kind: "hard", ...M.parseCheckerLine(h) })), ...ck.soft.map(h => ckLine({ kind: "soft", ...M.parseCheckerLine(h) }))]));
+    el("button", { type: "button", class: "btn-quiet run-link", onclick: () => openRun(r.runId, false, x.n ? { n: x.n } : null) }, t("openRecord") + " →")));
+  if (asked) card.append(el("p", { class: "tc-asked" }, el("span", { class: "small faint", text: t("probeExpect") }), asked));
   if (!pt) { card.append(el("p", { class: "small faint", text: t("noData") })); return card; }
-  card.append(partsView(pt));
+  card.append(el("div", { class: "tc-text" }, el("p", { class: "text", text: q.own }), q.inj && q.joined ? el("p", { class: "text by-runner" }, el("span", { text: q.inj }), el("small", { text: t("byRunner") })) : null));
+  const evs = pt.state && pt.state.events || [], runner = new Set(pt.runnerEvents || []);
+  if (pt.state) card.append(el("p", { class: "tc-marks" }, el("span", { text: t("stage", { s: pt.state.stage }) }),
+    evs.map(e => el("span", { "data-tip": t("eventTip", { e }) }, eventWords(e), runner.has(e) ? el("small", { text: t("byRunnerMark") }) : null)),
+    q.dropped.map(e => el("span", { class: "struck", "data-tip": t("droppedTag", { e }) }, el("s", { text: eventWords(e) }), el("small", { text: t("droppedMark") }))), pt.state.end ? el("span", { text: t("endMark") }) : null));
+  const differ = [q.inj && !q.joined ? ["part_injected", q.inj] : null, q.model != null ? ["part_model", q.model] : null, q.raw != null ? ["part_raw", q.raw] : null].filter(Boolean);
+  for (const [k, text] of differ) card.append(el("div", { class: "tc-differ" }, el("span", { class: "small", text: t("differs") + " · " + t(k) }), el("p", { class: k === "part_raw" ? "raw mono" : "text", text })));
+  const odd = [pt.format && pt.format !== "json" ? t("formatTag", { f: tOr("fmt_" + pt.format, pt.format) }) : null, pt.fenceStripped ? t("fenceTag") : null,
+    x.rejected.length ? el("span", { class: "hint", tabindex: "0", "data-tip": x.rejected.map(rj => (rj.reasons || []).map(code).join(", ")).join(" · "), text: t("sentBackN", { n: x.rejected.length }) }) : null, x.discarded ? t("discarded", { n: x.discarded }) : null].filter(Boolean);
+  if (odd.length) card.append(el("p", { class: "tc-odd small" }, odd.map(o => (o instanceof Node ? o : el("span", { text: o })))));
+  if (ck && (ck.hard.length || ck.soft.length)) card.append(el("div", { class: "cklines" }, [...ck.hard.map(h => ckLine({ kind: "hard", ...M.parseCheckerLine(h) })), ...ck.soft.map(h => ckLine({ kind: "soft", ...M.parseCheckerLine(h) }))]));
   if (x.review.length) card.append(reviewBadges(x.review));
+  card.append(el("details", { class: "parts-box" }, el("summary", { text: t("partsAll") }), partsView(pt)));
   return card;
 }
 // The four parts of a model-written student message. A record before v6 has only the final text.

@@ -139,7 +139,7 @@ test("one rail entry, two ways in; a quick test asks for the few things it needs
     for (const v of ["learner", "DeepSeek-V4.1-Flash", "j1", "j2", "j3", "alternate1", "synthetic-panel-v1", "mock-prices-v1", "$2.00"]) assert.ok(fixed.includes(v), "fixed: " + v);
     assert.match(fixed, /neither changes nor replaces/u);
     // The summary counts positions as the page sees them and lists every change to the config, before and after.
-    assert.match(await h.text("#ne-sum .ne-facts"), /1 tutors × 1 cards × 1 languages × 1 = 1 positions/u);
+    assert.match(await h.text("#ne-sum .ne-facts"), /1 tutor × 1 card × 1 language × 1 = 1 position(?!s)/u);
     assert.deepEqual(await h.eval("[...document.querySelectorAll('#ne-sum .ne-changes dt')].map(n => n.textContent)"), ["Batch id", "Languages", "Repeats", "Tutors", "Purpose"]);
     // No helper behind a file page: no plan button, the command and the changed config instead; no plan of this setup.
     assert.equal(await h.eval("!!document.getElementById('ne-make')"), false);
@@ -151,7 +151,7 @@ test("one rail entry, two ways in; a quick test asks for the few things it needs
     await h.click("#ne-lang-zh-CN");
     await h.fill("#ne-repeats", "3");
     assert.deepEqual(await h.eval("[neNow().tutors, neNow().languages, neNow().repeats]"), [["tiles-b"], ["zh-CN"], 3]);
-    assert.match(await h.text("#ne-sum .ne-facts"), /1 tutors × 1 cards × 1 languages × 3 = 3 positions/u);
+    assert.match(await h.text("#ne-sum .ne-facts"), /1 tutor × 1 card × 1 language × 3 = 3 positions/u);
     // The page's own checks say what Core would refuse before it is asked.
     await h.fill("#ne-repeats", "0");
     assert.match(await h.text("#ne-sum .ne-problems"), /Repeats must be a whole number above 0/u);
@@ -583,7 +583,7 @@ test("with the helper: the workbench keeps the same rule: confirm, start once, s
       await h.until("st.wb.run && st.wb.run.state === 'running' && !!document.querySelector('#wb-4 .wb-stop')", "the run", 200);
       await h.until("!!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "a few jobs done", 300);
       await h.click("#wb-4 .wb-stop");
-      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped'", "the stop", 300);
+      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped' && !!document.querySelector('.wb-actions .wb-continue')", "the stop, as the page shows it", 300);
       const done = await h.eval("st.wb.live.state.latest.jobsDone");
       assert.ok(done >= 2 && done < 400, "stopped between jobs at " + done);
       // Resuming is a new plan and a new confirmation, reached in one press since UX-02: Continue the run asks Core for
@@ -850,8 +850,9 @@ test("with the helper (R03): a run in one folder is not the run, the progress or
       await h.until("!!document.getElementById('wb-plan-pick')", "the choice of plan");
       await h.pick("#wb-plan-pick", String(i));
       await h.until("!!document.querySelector('#wb-4 .wb-stop')", "folder one's stop");
-      // The first progress puts lines above the controls. Drawn once as before it was read, then read again from the
-      // start: Stop stays where it is on the screen, under the pointer.
+      // The first progress changes how tall what stands above the controls is (the bed of the plan gives way to the nursery
+      // below them). Drawn once as before it was read, then read again from the start: Stop stays where it is on the
+      // screen, under the pointer.
       const moved = await h.eval(`(async () => {
         const top = () => document.querySelector("#wb-4 .wb-stop").getBoundingClientRect().top, L = st.wb.live;
         L.reader = WB.progressReader(L.batchId);
@@ -863,7 +864,7 @@ test("with the helper (R03): a run in one folder is not the run, the progress or
         for (let i = 0; i < 400 && document.querySelector("#wb-4").offsetTop === plate; i += 1) await new Promise(done => setTimeout(done, 20));
         return { by: Math.abs(top() - before), grew: document.querySelector("#wb-4").offsetTop - plate };
       })()`);
-      assert.ok(moved.grew > 20 && moved.by <= 1, "Stop stays under the pointer while " + moved.grew + " px come in above: moved by " + moved.by);
+      assert.ok(Math.abs(moved.grew) > 20 && moved.by <= 1, "Stop stays under the pointer while what stands above grows by " + moved.grew + " px: moved by " + moved.by);
       await h.click("#wb-4 .wb-stop");
       await h.until("st.wb.run.state === 'exited'", "the stop", 300);
       assert.equal(existsSync(join(repo, one, "stop", batch)), true);
@@ -945,7 +946,7 @@ test("with the helper (R04): a quick test run to the end gives the next one a ne
       await h.click("#wb-5 .wb-start");
       await h.until("st.wb.run.state === 'running' && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "the run", 300);
       await h.click("#wb-5 .wb-stop");
-      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped'", "the stop", 300);
+      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped' && !!document.querySelector('.wb-actions .wb-continue')", "the stop, as the page shows it", 300);
       assert.match(await h.text("#wb-5 .wb-run-line"), /^Offline replay stopped between jobs \(exit code 0 · operator_stop\)/u);
       const done = await h.eval("st.wb.live.state.latest.jobsDone");
       await h.press("#wb-5 .wb-actions", /^Continue the run$/u);
@@ -1337,7 +1338,7 @@ test("with the helper (UX-02): after a stop, Continue the run asks Core for what
       await h.click("#wb-5 .wb-start");
       await h.until("st.wb.run.state === 'running' && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "the run", 300);
       await h.click("#wb-5 .wb-stop");
-      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped'", "the stop", 300);
+      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped' && !!document.querySelector('.wb-actions .wb-continue')", "the stop, as the page shows it", 300);
       const done = await h.eval("st.wb.live.state.latest.jobsDone");
       // Stopped: the way on is Continue the run, on the run's plate and on Plate II; no Plan again, no Withdraw stop.
       assert.equal(await h.text("#wb-5 .wb-actions .wb-continue"), "Continue the run");
@@ -1404,7 +1405,7 @@ test("with the helper (UX-02): Continue the run after the materials changed says
       await h.click("#wb-5 .wb-start");
       await h.until("st.wb.run.state === 'running' && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "the run", 300);
       await h.click("#wb-5 .wb-stop");
-      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped'", "the stop", 300);
+      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped' && !!document.querySelector('.wb-actions .wb-continue')", "the stop, as the page shows it", 300);
       const batch = await h.eval("st.wb.run.batchId");
       await h.eval(SPY);
       const nothingToStart = async what => {
@@ -1466,7 +1467,7 @@ async function stoppedQuick(h, saved, out, repeats) {
   await h.click("#wb-5 .wb-start");
   await h.until("st.wb.run.state === 'running' && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "the run", 300);
   await h.click("#wb-5 .wb-stop");
-  await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped'", "the stop", 300);
+  await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped' && !!document.querySelector('.wb-actions .wb-continue')", "the stop, as the page shows it", 300);
   return { batch, done: await h.eval("st.wb.live.state.latest.jobsDone") };
 }
 // A resume plan held by the gate: no button to confirm or start, and wbConfirm, a confirmation set by hand and

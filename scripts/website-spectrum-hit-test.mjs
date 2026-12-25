@@ -337,7 +337,8 @@ async function caseScope() {
 async function searchResults() {
   const dialog = document.querySelector("dialog.srch");
   for (let i = 0; i < 50; i += 1) {
-    const first = dialog?.querySelector(".srch-list a");
+    // What the search found, not the places the sheet offers before anything is typed.
+    const first = dialog?.querySelector(".srch-list a[data-hit]");
     if (first) return { open: dialog.open, count: dialog.querySelectorAll(".srch-list a").length, href: first.href };
     await new Promise((done) => setTimeout(done, 100));
   }
@@ -703,14 +704,18 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       if (landed.join(" ") !== expected.join(" ")) failures.push(`arrow keys ${path}: opened ${landed.join(" and ")}, not ${expected.join(" and ")}`);
     }
     for (const home of ["", "/zh-cn"]) {
-      // a page with one picture (no arrows to press), and one with several
-      for (const path of ["/methodology/", "/observatory/"]) {
-        await visit(origin + home + path, 1);
+      // a page with one picture (no arrows to press), and the same page with a second one put beside it before the viewer reads
+      // the page: no page of the site has several of them now, but the next one that has gets its arrows
+      for (const several of [false, true]) {
+        const path = "/methodology/" + (several ? " with two pictures" : "");
+        const put = several ? await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `new MutationObserver((_, watch) => { const fig = document.querySelector("main .fig-plate"), after = fig && fig.nextSibling;
+            if (after) { watch.disconnect(); fig.after(fig.cloneNode(true)); } }).observe(document, { childList: true, subtree: true });` }) : null;
+        await visit(origin + home + "/methodology/", 1);
+        if (put) await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: put.identifier });
         const opened = await press("main figure img[data-view]");
         await rest(700);
         const sheet = () => page.evaluate(`(() => { const d = document.querySelector("dialog.vw"), i = d && d.querySelector("img"), r = i && i.getBoundingClientRect(); return { open: !!d && d.open, n: d ? d.querySelector(".vw-n").textContent : "", keys: !!d && !d.querySelector(".vw-keys").hidden, inside: !!r && r.width > 300 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; })()`);
         const first = await sheet();
-        const several = !/ 1$/.test(first.n);
         await key("ArrowRight", 39);
         await rest(500);
         const second = await sheet();
@@ -719,7 +724,7 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
         const closed = await page.evaluate(`!document.querySelector("dialog[open]") && document.activeElement.className === "vw-open" && ![...document.querySelectorAll("main figure img")].some((i) => i.style.visibility === "hidden")`);
         checks += 4;
         if (!opened || !first.open || !first.inside) failures.push(`figure ${home}${path}: it did not open inside the window`);
-        if (several !== path.startsWith("/observatory/") || first.keys !== several) failures.push(`figure ${home}${path}: ${first.n || "nothing"}, arrows ${first.keys ? "shown" : "hidden"}`);
+        if (/ 1$/.test(first.n) === several || first.keys !== several) failures.push(`figure ${home}${path}: ${first.n || "nothing"}, arrows ${first.keys ? "shown" : "hidden"}`);
         if (several === (first.n === second.n) || !second.inside) failures.push(`figure ${home}${path}: → stayed on ${second.n || "nothing"}`);
         if (!closed) failures.push(`figure ${home}${path}: Escape did not put it back`);
       }
@@ -777,6 +782,18 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       await page.navigation(() => page.click(at.x, at.y));
       const opened = await page.evaluate(`(async () => { for (let i = 0; i < 60 && document.getElementById("drawer")?.hidden !== false; i += 1) await new Promise((done) => setTimeout(done, 100)); return location.pathname + location.hash + " " + (document.getElementById("drawer")?.hidden === false); })()`);
       if (opened !== `${home}/observatory/try/#overview?run=${id} true`) failures.push(`observatory ${home}/observatory/: a press on a plant opened ${opened}`);
+      // Pointing at a view's name turns to its sheet; a press on the sheet opens that view in the tool.
+      await visit(`${origin}${home}/observatory/`, 1);
+      await page.call(bringToMiddle, "[data-views] li:nth-child(3) h3");
+      await page.evaluate(`document.querySelector("[data-views] li:nth-child(3) h3").dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }))`);
+      await rest(1600);
+      const sheets = await page.evaluate(`[...document.querySelectorAll("[data-views] figure")].filter((f) => f.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && f.getBoundingClientRect().height > 100).length`);
+      const middle = await page.evaluate(`(() => { const r = document.querySelector("[data-views] li[data-on] figure a").getBoundingClientRect(), x = r.left + r.width / 2, y = Math.max(r.top, 0) + Math.min(r.height, innerHeight) / 3; return { x, y, own: document.elementFromPoint(x, y)?.closest("li")?.querySelector("h3 a").hash }; })()`);
+      await page.navigation(() => page.click(middle.x, middle.y));
+      const view = await page.evaluate("location.pathname + location.hash");
+      checks += 2;
+      if (sheets !== 1 || middle.own !== "#compare") failures.push(`observatory ${home}/observatory/: ${sheets} sheets are open, the one under the pointer is ${middle.own}`);
+      if (!view.startsWith(`${home}/observatory/try/#compare`)) failures.push(`observatory ${home}/observatory/: a press on the sheet opened ${view}`);
     }
     // Print: the controls are for the screen only.
     await page.viewport(1440, 900);

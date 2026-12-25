@@ -1,7 +1,8 @@
 // What the Observatory page shows of the tool itself, taken from the synthetic sample:
 //   tools/observatory-plate.json      Plate I as data: every specimen's outcome, help levels and conversation
-//   assets/observatory/view-*.png     one picture of each view, in both languages, 2148 x 1432; turned into WebP by hand,
-//                                     at that size and at half of it (view-*-1074.webp)
+//   assets/observatory/view-*.png     one picture of each view, in both languages, 2148 x 1611; turned into WebP by hand,
+//                                     at that size and at half of it (view-*-1074.webp). Nothing in it is cut off at the foot:
+//                                     what does not fit whole is left out
 //   assets/observatory/atlas-close.png the tool's own flowers near by, for the share card and the menu; also to WebP by hand
 // Run after a change to the sample or to the tool's views, against a served website build:
 //   node website/prototypes/spectrum/tools/capture-observatory.mjs http://localhost:8771/
@@ -19,6 +20,7 @@ let chromium;
 try { ({ chromium } = require("playwright")); } catch { ({ chromium } = require(require.resolve("playwright", { paths: [process.cwd(), "/usr/lib/node_modules", "/usr/local/lib/node_modules", "/opt/node-tools/node_modules"] }))); }
 
 const VIEWS = ["overview", "calibration", "compare", "runs", "checks", "instruments", "workbench"];
+const SHEET = { width: 1300, height: 975 };
 const out = join(PROTO, "assets", "observatory");
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
@@ -67,9 +69,26 @@ for (const [lang, path] of [["en", ""], ["zh", "zh-cn/"]]) {
   for (const view of VIEWS) {
     await page.evaluate((v) => { location.hash = `#${v}`; }, view);
     await page.waitForTimeout(1200);
-    // the view's own sheet, without the tool's rail and status lines
-    const at = await page.evaluate(() => { const r = document.getElementById("plates").getBoundingClientRect(); return { x: r.left, y: r.top }; });
-    await page.screenshot({ path: join(out, `view-${view}-${lang}.png`), clip: { ...at, width: 1300, height: 1300 / 1.5 } });
+    // the view's own sheet, without the tool's rail and status lines; the workbench from its bed, the part worth seeing
+    const at = await page.evaluate(({ view: name, sheet }) => {
+      for (const marks of document.querySelectorAll(".secnav, .to-top")) marks.style.visibility = "hidden";
+      const plates = document.getElementById("plates"), bed = name === "workbench" ? plates.querySelector(".nursery")?.closest(".sec") : null;
+      if (bed) window.scrollTo({ top: window.scrollY + bed.getBoundingClientRect().top - 180, behavior: "instant" });
+      const r = plates.getBoundingClientRect(), top = bed ? bed.getBoundingClientRect().top : r.top, foot = top + sheet.height - 26;
+      // a list or a table ends after its last whole row, a line of figures is there whole or not at all
+      const whole = (el) => {
+        for (const part of el.children) {
+          const b = part.getBoundingClientRect(), style = window.getComputedStyle(part);
+          if (!b.height || style.position === "fixed" || b.bottom <= foot) continue;
+          const one = /^(?:TR|LI|BUTTON|CANVAS|SVG|P|H\d|PRE)$/iu.test(part.tagName) || !part.children.length;
+          if (b.top >= foot || one || (b.height < 420 && !part.querySelector("tr, li") && !part.closest(".cmp-sides") && foot - b.top < b.height)) part.style.visibility = "hidden"; else whole(part);
+        }
+      };
+      whole(plates);
+      for (const row of plates.querySelectorAll(".calib-facts")) if (row.getBoundingClientRect().bottom > foot) row.style.visibility = "hidden";
+      return { x: r.left, y: top };
+    }, { view, sheet: SHEET });
+    await page.screenshot({ path: join(out, `view-${view}-${lang}.png`), clip: { ...at, ...SHEET } });
   }
   await context.close();
 }

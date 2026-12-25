@@ -157,7 +157,7 @@ const wbEnd = h => h.until("st.wb.run && st.wb.run.state === 'exited' && !!st.wb
 async function wbStopAt(h, k) {
   await h.until(n => st.wb.run && st.wb.run.state === "running" && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= n), "a few jobs done", 400, [k]);
   await h.click("#wb-4 .wb-stop");
-  await h.until("st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'stopped'", "the stop", 400);
+  await h.until("st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'stopped' && !!document.querySelector('.wb-actions .wb-continue')", "the stop, as the page shows it", 400);
 }
 async function wbResume(h) {
   await h.press("#wb-4 .wb-actions", /^(Continue the run|继续运行)$/u);

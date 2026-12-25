@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, clear, code, el, newTip, openDossier, pip, st, svg, t, when, whenShort */
+/* global $, clear, code, el, newTip, openDossier, pip, st, svg, syncHash, t, when, whenShort */
 /* exported techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrumentFile */
 
 // ---------- Other evaluations ----------
@@ -72,11 +72,13 @@ function instrumentsFromSample() {
 // ---------- shared pieces ----------
 const plateIdOf = n => "inst-" + n;
 function goPlate(n) {
+  pickInstrument(n - 1);
   const node = $(plateIdOf(n));
   // In a dossier the other file's plate is in its own dossier (OBS-002 B-2): a link to it opens that dossier there.
   if (!node && st.view === "dossier" && st.inst && st.inst.order[n - 1]) { openDossier(globalThis.ObservatoryDossier.instrumentId(st.inst.order[n - 1]), "diagnostics"); return; }
   if (!node) return;
-  node.scrollIntoView({ block: "start" });
+  const top = node.getBoundingClientRect().top;
+  if (top < 0 || top > window.innerHeight * .6) node.scrollIntoView({ block: "start" });
   const h = node.querySelector("h2");
   if (h) h.focus({ preventScroll: true });
 }
@@ -134,16 +136,29 @@ function scaleMark(value, top, tip) {
 }
 
 // ---------- the index ----------
+// The files at the left, each with its result on its own ruler; one of them at the right, read in full.
 function renderInstruments() {
   const box = clear($("instruments"));
   const inst = st.inst;
   if (!inst || !inst.order.length) return;
-  const nums = new Map(inst.order.map((x, i) => [x, i + 1]));
-  box.append(instIndex(inst, nums));
-  inst.order.forEach((x, i) => {
-    const n = i + 1;
-    box.append(x.kind === "tutor-health" ? healthPlate(x, n, nums) : x.kind === "tutor-eval" ? evalPlate(x, n, nums) : p1Plate(x, n));
-  });
+  if (!(st.instSel < inst.order.length)) st.instSel = 0;
+  box.append(el("header", { class: "sec inst-top" }, el("div", { class: "title" }, el("h2", { id: "inst-title", text: t("instTitle") }), el("p", { class: "lede", text: t("instLede") }))),
+    instIndex(inst), instPlate(inst, st.instSel));
+}
+function instPlate(inst, i) {
+  const x = inst.order[i], n = i + 1, nums = new Map(inst.order.map((y, k) => [y, k + 1]));
+  return x.kind === "tutor-health" ? healthPlate(x, n, nums) : x.kind === "tutor-eval" ? evalPlate(x, n, nums) : p1Plate(x, n);
+}
+function pickInstrument(i) {
+  const box = $("instruments"), old = box && box.querySelector(".inst-plate");
+  if (st.view !== "instruments" || !old || i === st.instSel || !st.inst.order[i]) return;
+  st.instSel = i;
+  const sec = instPlate(st.inst, i);
+  old.replaceWith(sec);
+  for (const [k, b] of [...box.querySelectorAll(".inst-item")].entries()) { if (k === i) { b.setAttribute("aria-current", "true"); const l = b.parentNode, a = b.offsetTop - l.offsetTop; if (a < l.scrollTop) l.scrollTop = a - 12; else if (a + b.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTop = a + b.offsetHeight - l.clientHeight + 24; } else b.removeAttribute("aria-current"); }
+  if (sec.getBoundingClientRect().top < 0) window.scrollTo({ top: window.scrollY + box.querySelector(".inst-list").parentNode.getBoundingClientRect().top + box.querySelector(".inst-top").offsetHeight - 90, behavior: "instant" });
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) sec.animate({ opacity: [0, 1], transform: ["translateX(10px)", "none"] }, { duration: 300, easing: "cubic-bezier(.2, .8, .2, 1)" });
+  syncHash();
 }
 function headlineOf(row) {
   const h = row.headline;
@@ -176,20 +191,17 @@ function ruler(row) {
     at == null ? null : el("i", { class: "r-cursor", style: "left:" + Math.max(0, Math.min(1, at / of)) * 100 + "%" })));
 }
 function instIndex(inst) {
-  const sec = el("section", { class: "sec", "aria-labelledby": "inst-title" });
-  sec.append(el("header", { class: "plate-head" }, el("div", { class: "title" },
-    el("h2", { id: "inst-title", text: t("instTitle") }), el("p", { class: "lede", text: t("instLede") }))));
-  const rows = inst.rows.map((r, i) => el("tr", null,
-    el("td", { class: "inst-no" }, plateLink(i + 1)),
-    el("td", null, el("span", { class: "inst-kind", text: t("kind_" + r.kind) }), el("span", { class: "inst-unit", text: t("unit_" + r.unit) })),
-    el("td", { class: "inst-who" }, el("span", { text: r.who || "—" }), el("span", { class: "inst-path mono", text: r.path || "" })),
-    el("td", null, el("span", { class: "state inst-head" }, ...headlineOf(r)), ruler(r)),
-    el("td", { class: "small muted inst-when", text: r.at ? whenShort(r.at) : "—" })));
-  sec.append(el("div", { class: "inst-reg-box" }, el("table", { class: "inst-reg" },
-    el("thead", null, el("tr", null, ...["instColPlate", "instColKind", "instColWho", "instColResult", "instColWhen"].map(k => el("th", { scope: "col", text: t(k) })))),
-    el("tbody", null, ...rows))));
+  const list = el("nav", { class: "inst-list", "aria-label": t("instList") }, inst.rows.map((r, i) => el("button", { type: "button", class: "inst-item", "aria-current": i === st.instSel ? "true" : null, onclick: () => pickThen(i) },
+    el("span", { class: "inst-kind", text: t("kind_" + r.kind) }), el("span", { class: "inst-when", text: r.at ? whenShort(r.at) : "—" }),
+    el("span", { class: "inst-who", text: r.who || "—" }), el("span", { class: "inst-path mono", text: r.path || "" }),
+    el("span", { class: "state inst-head" }, ...headlineOf(r)), ruler(r))));
+  const pickThen = i => { pickInstrument(i); const p = $(plateIdOf(i + 1)); if (p && p.getBoundingClientRect().top > window.innerHeight * .8) p.scrollIntoView({ block: "start" }); };
+  list.addEventListener("keydown", e => {
+    const to = { ArrowDown: 1, ArrowUp: -1 }[e.key], b = to && list.children[[...list.children].indexOf(document.activeElement) + to];
+    if (b) { e.preventDefault(); b.focus(); pickInstrument([...list.children].indexOf(b)); }
+  });
   rulersSet = true;
-  return sec;
+  return list;
 }
 
 // ---------- Tutor Health ----------
@@ -384,6 +396,7 @@ function evalPlate(x, n, nums) {
 const caseRowId = (n, caseId, runIndex) => plateIdOf(n) + "-case-" + String(caseId).replace(/[^a-zA-Z0-9_-]/gu, "_") + "-" + (runIndex || 1);
 // From a finding to the case run it came from, on the TutorEval plate: scrolled to and marked for a moment.
 function goCase(n, caseId, runIndex) {
+  pickInstrument(n - 1);
   const row = $(caseRowId(n, caseId, runIndex)) || $(caseRowId(n, caseId, 1));
   if (!row) { goPlate(n); return; }
   row.scrollIntoView({ block: "center" });

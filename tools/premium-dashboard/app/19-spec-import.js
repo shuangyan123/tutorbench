@@ -16,7 +16,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, T, TextDecoder, clear, el, getComputedStyle, neConfirmPlate, neModes, neProto, neTouch, pip, render, st, svg, t, wbApi, wbBusy, wbConfirmed, wbErrorWord,
+/* global $, DEMO, T, oneOf, TextDecoder, clear, el, getComputedStyle, neConfirmPlate, neModes, neProto, neTouch, pip, render, st, svg, t, wbApi, wbBusy, wbConfirmed, wbErrorWord,
   wbFollow, wbGate, wbGateWord, wbHead, wbHoldRedraws, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbState, wbTakePlan, wbUsd */
 /* exported renderSpec, renderSpecLive, spDropFile, spGate, spOwnsDrop, spRefresh */
 
@@ -477,7 +477,7 @@ function spRows(s) {
       ["v" + spJson(o(x, "version") ?? "—"), spPin(o(x, "contentHash")) || spJson(o(x, "contentHash") ?? "—")].join(" · "), typeof o(x, "contentHash") === "string" ? o(x, "contentHash") : null]) : cases],
       ["languages", "/languages", Array.isArray(langs) ? langs.map((v, i) => ["/languages/" + i, v === "en" ? "English" : v === "zh-CN" ? "中文" : spJson(v)]) : langs],
       ["repeats", "/repeats", R === undefined ? undefined : spJson(R)],
-      ["size", null, size == null ? undefined : t("spSize", { t: count(subjects), c: count(cases), l: count(langs), r: R, n: size })]],
+      ["size", null, size == null ? undefined : oneOf(t("spSize", { t: count(subjects), c: count(cases), l: count(langs), r: R, n: size }))]],
     scoring: [["criteria", "/scoring/criteria", o(sc, "criteria")], ["judgeConfig", "/scoring/judgeConfig", o(sc, "judgeConfig")], ["rulesVersion", "/scoring/rulesVersion", o(sc, "rulesVersion")]],
     budget: [["usd", "/budget/usd", usd(o(b, "usd"))], ["reserve", "/budget/reserveUsd", usd(o(b, "reserveUsd"))], ["hardCap", "/budget/hardCapUsd", usd(o(b, "hardCapUsd"))]],
   };

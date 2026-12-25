@@ -5,15 +5,16 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, GLASS, M, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, secRebuild, st, syncHash, t,
+/* global $, CSS, GLASS, M, MOTION, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, secRebuild, slip, st, svg, syncHash, t,
   tOr, when */
-/* exported DOS, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, coverTaken,
-  eligWord, fitTable, fitTables, purposeWord, renderCatalogue, scaleWord, sourceWord, statusWord, systemWord, takeCover */
+/* exported DOS, CLOTH, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, dossierCover,
+  eligWord, fitTable, fitTables, purposeWord, renderCatalogue, scaleWord, sourceWord, spineMark, statusWord, systemWord, takeCover */
 
 const DOS = globalThis.ObservatoryDossier;
-const CAT_RECENT = 5;
+const CAT_RECENT = 5, CAT_WORDS = 6;
 // open: the entries whose second row (purpose as written, tutors, relations) is shown; closed by default (B2-UX-01).
-const catFresh = () => ({ q: "", system: "all", purpose: "all", model: "all", status: "all", from: "", to: "", by: "time", limit: 100, open: new Set() });
+// wide: the lines of words shown whole.
+const catFresh = () => ({ q: "", system: "all", purpose: "all", model: "all", status: "all", from: "", to: "", by: "time", limit: 100, open: new Set(), wide: new Set() });
 
 // ---------- the catalogue of the open data ----------
 // Built once per load (and again when the workbench reads another plan or progress file), from the readers' own output:
@@ -96,38 +97,132 @@ function renderCatalogue() {
   fitTables();
 }
 const catNarrowed = c => !!c.q.trim() || ["system", "purpose", "model", "status"].some(k => c[k] !== "all") || !!c.from || !!c.to;
-// The search and the filters: only values the open data has, so no filter can be set to something that is not there.
+// The search, a line of words for each thing an evaluation can be told by, and the time as a line with two ends. Only
+// values the open data has are listed, so nothing can be asked for that is not there; a press on a word that is chosen
+// takes it back. The word of a system carries the cloth of its dossiers: the covers' key.
 function catFinder(c, f, shown, total) {
-  const redraw = () => { c.limit = 100; renderCatalogue(); };
-  const sel = (id, label, key, options) => el("label", { for: id }, label, el("select", { id, onchange: e => { c[key] = e.target.value; redraw(); } },
-    [["all", t("all")], ...options].map(([v, text]) => { const o = el("option", { value: v, text }); if (v === c[key]) o.selected = true; return o; })));
+  const redraw = focus => { c.limit = 100; renderCatalogue(); const n = focus && document.querySelector(focus); if (n) n.focus({ preventScroll: true }); };
+  const entries = catalogueNow().entries;
+  const words = (key, label, options, count) => {
+    if (options.length < 2 && c[key] === "all") return null;
+    const all = options.map(([v, text]) => ({ v, text, n: entries.filter(e => count(e, v)).length }));
+    // A long list shows the ones most evaluations have; the rest come out on a press (and the chosen one always shows).
+    const most = all.length > CAT_WORDS + 1 && !c.wide.has(key) ? new Set([...all].sort((a, b) => b.n - a.n).slice(0, CAT_WORDS).map(x => x.v)) : null;
+    const shown = all.filter(x => !most || most.has(x.v) || c[key] === x.v);
+    return el("div", { class: "cw", id: "cat-" + key, role: "group", "aria-label": label }, el("span", { class: "cw-name", "aria-hidden": "true", text: label }),
+      el("span", { class: "cw-list" }, [{ v: "all", text: t("all") }, ...shown].map(({ v, text, n }) => el("button", { type: "button", class: "cw-word", "data-v": v, "aria-pressed": String(c[key] === v),
+        onclick: () => { c[key] = c[key] === v ? "all" : v; redraw(`#cat-${key} [data-v="${CSS.escape(c[key])}"]`); } },
+      key === "system" && v !== "all" ? spineMark(v) : null, text, n == null ? null : el("small", { text: fmtInt(n) }))),
+      shown.length < all.length ? el("button", { type: "button", class: "cw-more", onclick: () => { c.wide.add(key); redraw(`#cat-${key} [data-v="all"]`); } }, t("catMoreWords", { n: all.length - shown.length })) : null));
+  };
   const input = el("input", { type: "search", id: "cat-q", value: c.q, autocomplete: "off", spellcheck: "false", placeholder: t("catSearchPh"), "aria-label": t("catSearch") });
-  // Typing narrows the list as it goes; the list below is redrawn, the box keeps its focus and caret.
-  // The newest few step aside while words narrow the list, and come back when the box is empty again.
-  input.addEventListener("input", () => {
-    c.q = input.value; c.limit = 100;
+  // What narrows the list as the hand goes (typing, a drag on the time line) redraws the list alone: the field keeps its
+  // focus and caret, the handle stays in the hand. The newest few step aside while anything narrows the list.
+  const narrow = () => {
+    c.limit = 100;
     const old = $("cat-list"), rec = $("cat-recent");
     if (old) { old.replaceWith(catTable(DOS.select(catalogueNow().entries, c), c, catNarrowed(c), total)); fitTables(); }
     if (rec && rec.hidden !== catNarrowed(c)) { rec.hidden = catNarrowed(c); secRebuild(); }
     catCount();
+    reset.hidden = !catNarrowed(c);
     syncHash();
-  });
-  const date = (id, key, label) => el("input", { type: "date", id, value: c[key], "aria-label": label, onchange: e => { c[key] = e.target.value; redraw(); } });
-  const reset = el("button", { type: "button", class: "btn-quiet", onclick: () => { Object.assign(c, catFresh()); renderCatalogue(); $("cat-q").focus(); } }, t("catReset"));
+  };
+  input.addEventListener("input", () => { c.q = input.value; narrow(); });
+  const reset = el("button", { type: "button", class: "btn-quiet cat-reset", hidden: !catNarrowed(c), onclick: () => { Object.assign(c, catFresh()); renderCatalogue(); $("cat-q").focus(); } }, t("catReset"));
+  // The other systems' purposes are their systems again: the line above already offers them.
+  const purposes = f.purpose.filter(p => !f.system.includes(p) || p === c.purpose);
   const sec = el("section", { class: "sec cat-find", "aria-labelledby": "cat-lead" },
     el("header", { class: "mast" }, leadTitle("cat-lead", total === 1 ? "catLeadOne" : "catLead", total), el("p", { class: "mast-note", text: t("catRule") })),
-    el("div", { class: "cat-search", role: "search", "aria-label": t("catFindTitle") }, input, el("span", { class: "cat-count muted small", id: "cat-count", role: "status" })),
-    el("div", { class: "filters cat-filters" },
-      sel("cat-system", t("catSystem"), "system", f.system.map(s => [s, t("sys_" + s)])),
-      sel("cat-purpose", t("catPurpose"), "purpose", f.purpose.map(p => [p, t("purpKey_" + p)])),
-      sel("cat-model", t("catModel"), "model", f.model.map(m => [m, m])),
-      sel("cat-status", t("catStatus"), "status", f.status.map(s => [s, s === "unknown" ? t("catStatusUnknown") : s === "stopped" ? t("catStatusStopped") : s === "planned" ? t("stPlanned") : code(s)])),
-      // The two ends of one range stay together when the line wraps.
-      el("span", { class: "cat-dates", role: "group", "aria-label": t("catColWhen") }, el("span", { "aria-hidden": "true", text: t("catColWhen") }),
-        date("cat-from", "from", t("catFrom")), el("span", { class: "faint", "aria-hidden": "true", text: "–" }), date("cat-to", "to", t("catTo"))), reset));
+    el("div", { class: "cat-seek" },
+      el("div", { class: "cat-search", role: "search", "aria-label": t("catFindTitle") }, input, el("span", { class: "cat-count muted small", id: "cat-count", role: "status" }), reset),
+      timeLine(c, entries, narrow)),
+    el("div", { class: "cat-words" },
+      words("system", t("catSystem"), f.system.map(s => [s, t("sys_" + s)]), (e, v) => e.system === v),
+      words("purpose", t("catPurpose"), purposes.map(p => [p, t("purpKey_" + p)]), (e, v) => DOS.purposeKey(e) === v),
+      words("status", t("catStatus"), f.status.map(s => [s, s === "unknown" ? t("catStatusUnknown") : s === "stopped" ? t("catStatusStopped") : s === "planned" ? t("stPlanned") : tOr("p1s_" + s, code(s))]), (e, v) => DOS.statusKey(e) === v),
+      words("model", t("catModel"), f.model.map(m => [m, m]), (e, v) => e.models.includes(v))));
   setTimeout(catCount, 0);
   return sec;
   function catCount() { const n = $("cat-count"); if (n) n.textContent = t("catCount", { n: fmtInt(DOS.select(catalogueNow().entries, c).length), all: fmtInt(total) }); }
+}
+// The narrow end of a system's dossiers, as it shows on a shelf.
+const spineMark = system => el("i", { class: "spine-mark", "aria-hidden": "true", style: "--cover:url(" + GLASS.BASE + "cover-" + (CLOTH[system] || "pearl") + ".webp)" });
+
+// ---------- the time line ----------
+// Every evaluation is a short stroke on its day; the two ends are drawn along the line, moved by the arrow keys a day at a
+// time, or set on the small calendar their dates open.
+const DAY = 86400000;
+const dayISO = ms => new Date(ms).toISOString().slice(0, 10), dayMs = iso => Date.parse(iso + "T00:00:00Z");
+const dayWord = iso => { try { return new Date(dayMs(iso)).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { timeZone: "UTC", month: "short", day: "numeric", year: iso.slice(0, 4) === String(new Date().getFullYear()) ? undefined : "numeric" }); } catch { return iso; } };
+function timeLine(c, entries, narrow) {
+  const days = entries.map(e => String(e.at || "").slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/u.test(d)).sort();
+  if (!days.length || days[0] === days[days.length - 1]) return null;
+  const first = dayMs(days[0]), last = dayMs(days[days.length - 1]), span = last - first, at = iso => (dayMs(iso) - first) / span * 100, marks = new Set(days);
+  const val = { get from() { return c.from && c.from > days[0] ? c.from : days[0]; }, get to() { return c.to && c.to < days[days.length - 1] ? c.to : days[days.length - 1]; } };
+  const track = el("div", { class: "span-track" }), run = el("i", { class: "span-run", "aria-hidden": "true" }), strokes = el("div", { class: "span-days", "aria-hidden": "true" });
+  for (const d of marks) strokes.append(el("i", { style: `left:${at(d).toFixed(2)}%;--n:${days.filter(x => x === d).length}`, "data-d": d }));
+  const set = (end, ms) => {
+    const lo = end === "to" ? dayMs(val.from) : first, hi = end === "from" ? dayMs(val.to) : last, iso = dayISO(Math.max(lo, Math.min(hi, Math.round(ms / DAY) * DAY)));
+    const next = iso === days[0] && end === "from" ? "" : iso === days[days.length - 1] && end === "to" ? "" : iso;
+    if (next === c[end]) return;
+    c[end] = next; show(); narrow();
+  };
+  const handle = end => el("button", { type: "button", class: "span-end", id: "cat-" + end, role: "slider", "aria-label": t(end === "from" ? "catFrom" : "catTo"), "aria-valuemin": "0", "aria-valuemax": String(span / DAY),
+    onkeydown: e => {
+      const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -7, PageUp: 7 }[e.key], far = e.key === "Home" ? first : e.key === "End" ? last : null;
+      if (by == null && far == null) return;
+      e.preventDefault(); set(end, far == null ? dayMs(val[end]) + by * DAY : far);
+    },
+    onpointerdown: e => {
+      if (e.button) return;
+      const b = e.currentTarget, box = track.getBoundingClientRect(), off = e.clientX - b.getBoundingClientRect().left - b.offsetWidth / 2;
+      b.setPointerCapture(e.pointerId); b.classList.add("held");
+      const move = ev => set(end, first + Math.max(0, Math.min(1, (ev.clientX - off - box.left) / box.width)) * span);
+      const done = () => { b.classList.remove("held"); b.removeEventListener("pointermove", move); };
+      b.addEventListener("pointermove", move); b.addEventListener("pointerup", done, { once: true }); b.addEventListener("pointercancel", done, { once: true });
+    } });
+  const ends = { from: handle("from"), to: handle("to") }, dates = {};
+  const dated = end => {
+    const b = el("button", { type: "button", class: "span-date", id: "cat-" + end + "-date", "aria-haspopup": "dialog", "aria-expanded": "false" }), panel = el("div", { class: "slip cal " + end, role: "dialog", hidden: true });
+    dates[end] = b;
+    const shut = slip(b, panel, () => calendar(panel, { value: val[end], marks, min: end === "to" ? val.from : days[0], max: end === "from" ? val.to : days[days.length - 1], label: t(end === "from" ? "catFrom" : "catTo"), pick: iso => { shut(false); set(end, dayMs(iso)); b.focus(); } }));
+    return el("span", { class: "span-at" }, b, panel);
+  };
+  function show() {
+    const a = at(val.from), b = at(val.to);
+    run.style.left = a + "%"; run.style.width = b - a + "%"; ends.from.style.left = a + "%"; ends.to.style.left = b + "%";
+    for (const end of ["from", "to"]) { ends[end].setAttribute("aria-valuenow", String((dayMs(val[end]) - first) / DAY)); ends[end].setAttribute("aria-valuetext", dayWord(val[end])); dates[end].textContent = dayWord(val[end]); }
+    for (const n of strokes.children) n.classList.toggle("out", n.dataset.d < val.from || n.dataset.d > val.to);
+  }
+  track.append(strokes, run, ends.from, ends.to);
+  const line = el("div", { class: "span-line", role: "group", "aria-label": t("catColWhen") }, dated("from"), track, dated("to"));
+  show();
+  return line;
+}
+// One month on a slip: the days that have an evaluation carry a dot, the arrow keys walk the days, Page keys the months.
+function calendar(panel, { value, marks, min, max, label, pick }) {
+  const draw = (iso, focus) => {
+    const month = iso.slice(0, 7), head = dayMs(month + "-01"), lead = (new Date(head).getUTCDay() + 6) % 7, lang = st.lang === "zh" ? "zh-CN" : "en-GB";
+    const word = (ms, o) => new Date(ms).toLocaleDateString(lang, { timeZone: "UTC", ...o }), step = n => { const d = new Date(head); d.setUTCMonth(d.getUTCMonth() + n); return dayISO(d.getTime()); };
+    const turn = (n, name, path) => el("button", { type: "button", class: "cal-turn", "aria-label": t(name), disabled: n < 0 ? month <= min.slice(0, 7) : month >= max.slice(0, 7), onclick: () => draw(step(n), false) },
+      (s => { s.append(svg("path", { d: path })); return s; })(svg("svg", { class: "ico", viewBox: "0 0 20 20", "aria-hidden": "true" })));
+    clear(panel).setAttribute("aria-label", label);
+    const grid = el("div", { class: "cal-days" }, [...Array(7).keys()].map(i => el("span", { class: "cal-wd", "aria-hidden": "true", text: word(Date.UTC(2024, 0, 1 + i), { weekday: "narrow" }) })));
+    for (let ms = head, i = 0; dayISO(ms).slice(0, 7) === month; ms += DAY, i++) {
+      const d = dayISO(ms), on = d === value;
+      grid.append(el("button", { type: "button", class: "cal-day" + (marks.has(d) ? " has" : ""), "data-day": d, disabled: d < min || d > max, "aria-pressed": String(on), tabindex: d === iso ? "0" : "-1", "aria-label": word(ms, { dateStyle: "long" }), style: i ? null : "grid-column-start:" + (lead + 1), onclick: () => pick(d) }, String(ms === head ? 1 : new Date(ms).getUTCDate())));
+    }
+    grid.addEventListener("keydown", e => {
+      const at = e.target.getAttribute("data-day"), by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], far = e.key === "PageUp" ? step(-1) : e.key === "PageDown" ? step(1) : null;
+      if (!at || (by == null && !far)) return;
+      e.preventDefault();
+      const to = far || dayISO(dayMs(at) + by * DAY), kept = to < min ? min : to > max ? max : to;
+      if (kept.slice(0, 7) === month) { const n = grid.querySelector(`[data-day="${kept}"]`); n.tabIndex = 0; e.target.tabIndex = -1; n.focus(); } else draw(kept, true);
+    });
+    panel.append(el("div", { class: "cal-head" }, turn(-1, "calPrev", "M12.5 5l-5 5 5 5"), el("strong", { text: word(head, { year: "numeric", month: "long" }) }), turn(1, "calNext", "M7.5 5l5 5-5 5")), grid);
+    if (focus) { const n = grid.querySelector('[tabindex="0"]'); if (n) n.focus({ preventScroll: true }); }
+  };
+  draw(value, true);
 }
 // The newest few stand in the drawer over the list, their covers in the cloth of their system (the label says which, too):
 // a cover rises to the hand, one click opens the dossier. Shown only while nothing narrows the list.
@@ -136,7 +231,7 @@ function catRecent(entries) {
   const sec = el("section", { class: "sec cat-recent", id: "cat-recent", "aria-labelledby": "cat-recent-title" },
     el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "cat-recent-title", text: t("catRecent") }))));
   sec.append(el("ol", { class: "cat-spines" }, entries.map(e => {
-    const cover = dossierCover(e, "button", { type: "button", onclick: ev => { coverFlight = { id: e.id, r: ev.currentTarget.getBoundingClientRect() }; openDossier(e.id); } });
+    const cover = dossierCover(e, "button", { type: "button", onclick: ev => openFromCover(e, ev.currentTarget) });
     if (coverFlight && coverFlight.id === e.id) flyCover(cover, coverFlight.r);
     return el("li", null, cover);
   })));
@@ -150,7 +245,19 @@ function dossierCover(e, tag, attrs) {
     el("span", { class: "cs-foot" }, el("span", { class: "cs-meta", text: [scaleWord(e), e.at ? catWhen(e.at) : null].filter(Boolean).join(" · ") }), " ",
       el("span", { class: "cs-state" + (e.status.stopped ? " stopped" : ""), text: [statusWord(e), eligWord(e)].filter(Boolean).join(" · ") }))));
 }
-// The cover a hand took out of the drawer goes to the head of the dossier it opens, and back when the dossier is put away.
+// The cover in the hand opens on the first chapter (look/motion.js). The dossier is drawn at once; only the board that
+// swings away over it takes its time. The board stands where the cover's board is in its picture (cover-*.webp, 900 px).
+function openFromCover(e, cover) {
+  const r = cover.getBoundingClientRect(), k = r.width / 900, h = 845 * k * 290 / 215 * .89, box = cover.closest(".cat-spines").getBoundingClientRect();
+  const from = { left: r.left + 27 * k, top: r.top + 94 * k, width: 845 * k, height: h }, label = cover.querySelector(".cs-label").cloneNode(true);
+  MOTION.openCover({ draw: () => openDossier(e.id), from, cloth: CLOTH[e.system] || "pearl", label, cut: Math.max(0, Math.min(100, (from.top + h - box.bottom) / h * 100)) });
+}
+// The same from a line of a list: the narrow spine turns its front to the reader.
+function openFromSpine(e, mark) {
+  const r = mark && mark.getBoundingClientRect();
+  if (r && r.width) MOTION.openCover({ draw: () => openDossier(e.id), from: r, cloth: CLOTH[e.system] || "pearl", label: dossierCover(e, "div").querySelector(".cs-label"), base: 330 }); else openDossier(e.id);
+}
+// The cover goes back into the drawer when the dossier is put away.
 let coverFlight = null;
 function flyCover(cover, from) {
   if (calm() || !from || !from.width) return;
@@ -159,14 +266,13 @@ function flyCover(cover, from) {
     const r = cover.getBoundingClientRect(), c = cover.cloneNode(true), end = () => { c.remove(); cover.style.visibility = ""; };
     if (!r.width) { end(); return; }
     // It stands behind the edge of what lies in front of it (the list, the chapter), so it slides in there, too.
-    const box = cover.closest(".cat-spines, .dos-head"), cut = box ? Math.max(0, r.bottom - box.getBoundingClientRect().bottom) : 0;
+    const box = cover.closest(".cat-spines"), cut = box ? Math.max(0, r.bottom - box.getBoundingClientRect().bottom) : 0;
     c.style.cssText += `;visibility:visible;position:fixed;z-index:50;margin:0;pointer-events:none;transition:none;transform-origin:0 0;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
     c.setAttribute("aria-hidden", "true"); document.body.append(c);
     c.animate([{ transform: `translate(${from.left - r.left}px,${from.top - r.top}px) scale(${from.width / r.width})`, clipPath: "inset(-60px)" }, { clipPath: "inset(-60px -60px 0 -60px)", offset: .55 }, { transform: "none", clipPath: `inset(-60px -60px ${cut}px -60px)` }], { duration: 640, easing: "cubic-bezier(.3,.75,.2,1)" }).finished.then(end, end);
   });
 }
 function takeCover(id, r) { coverFlight = r ? { id, r } : null; }
-function coverTaken(id) { const f = coverFlight; coverFlight = null; return f && f.id === id ? f.r : null; }
 // Every entry on shared columns (as the Run checks lists, B1R-UX-08): words left, figures right in tabular digits, an
 // empty cell where a value is missing. One line per entry (B2-UX-01): what belongs to one entry only (the purpose as
 // written, who, relations) waits in a second row that its chevron, or a click on the line, opens. Where the data came
@@ -280,7 +386,7 @@ function catRow(e, c, grouped) {
     // On a narrow paper the system column gives way and the system's name goes under the identifier instead, so the
     // first line of every cell still reads across.
     el("th", { scope: "row", class: "dt-id" },
-      el("span", { class: "cat-idline" }, toggle, el("button", { type: "button", class: "cat-open", onclick: () => openDossier(e.id) }, el("span", { class: "mono", text: e.title }))),
+      el("span", { class: "cat-idline" }, toggle, spineMark(e.system), el("button", { type: "button", class: "cat-open", onclick: ev => openFromSpine(e, ev.currentTarget.previousElementSibling) }, el("span", { class: "mono", text: e.title }))),
       grouped ? null : el("span", { class: "cat-sys-k", "aria-hidden": "true", text: systemWord(e) })),
     grouped ? null : el("td", { class: "cat-sys", text: systemWord(e) }),
     el("td", { class: "cat-purp" }, purpose ? el("span", { class: e.purpose.cls === "diagnostic" ? "tag cls-diagnostic" : e.purpose.cls === "calibration" ? "tag cls-calibration" : e.purpose.cls === "unknown" ? "purp-unknown" : null, text: purpose }) : faint()),

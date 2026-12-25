@@ -106,12 +106,16 @@ async function withPage({ width = 1280, height = 900, lang = "en", url = PAGE, p
   }
 }
 const railItem = v => `.rail-item[data-view="${v}"]`;
+// The page's own views are a few screens tall with the sample. A runs folder can make one far taller, so here each plate of
+// the calibration view stands on a tall sheet: over 13,000 px in all.
+const TALL = `document.styleSheets[0].insertRule('#calibration > section.sec, #plates section.sec { min-height: 2000px; }', 0); true`;
 
 test("on a page over 13,000 px the rail stays on screen: one click changes the view, coming back restores the place", async () => {
   await withPage({ width: 1024, height: 768 }, async h => {
     await h.sample();
+    await h.eval(TALL);
     const histLen = await h.eval("history.length");
-    await h.click(railItem("instruments"));
+    await h.click(railItem("calibration"));
     const height = await h.eval("document.documentElement.scrollHeight");
     assert.ok(height > 13000, "the page is " + height + " px tall");
     await h.eval("window.scrollTo(0, document.documentElement.scrollHeight); true");
@@ -126,10 +130,10 @@ test("on a page over 13,000 px the rail stays on screen: one click changes the v
       "one click: the other view, from its top");
     assert.equal(await h.eval("document.querySelector('.rail-item[aria-current=\"page\"]').getAttribute('data-view')"), "overview");
 
-    await h.click(railItem("instruments"));
+    await h.click(railItem("calibration"));
     assert.equal(await h.eval("window.scrollY"), bottom, "coming back: where it was");
     await sleep(100);
-    assert.match(await h.eval("document.getElementById('view-status').textContent"), /Other evaluations, back where you were/u);
+    assert.match(await h.eval("document.getElementById('view-status').textContent"), /Calibration, back where you were/u);
 
     await h.click("#totop");
     await h.until("window.scrollY === 0", "the top");
@@ -141,10 +145,10 @@ test("on a page over 13,000 px the rail stays on screen: one click changes the v
     const two = await h.eval("window.scrollY");
     await h.click(railItem("runs"));
     assert.equal(await h.eval("window.scrollY"), 0);
-    await h.click(railItem("instruments"));
+    await h.click(railItem("calibration"));
     assert.equal(await h.eval("window.scrollY"), two);
     // the open view's own name again: back to its top
-    await h.click(railItem("instruments"));
+    await h.click(railItem("calibration"));
     await h.until("window.scrollY === 0", "the top of the open view");
 
     // what a view shows changes (a filter): its kept place no longer applies
@@ -152,7 +156,7 @@ test("on a page over 13,000 px the rail stays on screen: one click changes the v
     await sleep(150);
     await h.click(railItem("runs"));
     await h.eval(`st.f.lang = "en"; render(); true`);
-    await h.click(railItem("instruments"));
+    await h.click(railItem("calibration"));
     assert.equal(await h.eval("window.scrollY"), 0, "a filter changed: from the top");
 
     // new data: every view starts at its top
@@ -161,7 +165,7 @@ test("on a page over 13,000 px the rail stays on screen: one click changes the v
     await h.click(railItem("runs"));
     await h.sample();
     assert.equal(await h.eval("window.scrollY"), 0);
-    await h.click(railItem("instruments"));
+    await h.click(railItem("calibration"));
     assert.equal(await h.eval("window.scrollY"), 0, "places kept for the earlier data are gone");
     assert.equal(await h.eval("history.length"), histLen, "changing views adds no history entry");
   });
@@ -299,6 +303,21 @@ test("quick find lands on a batch and on a run id from the bottom of any view", 
   });
 });
 
+// One view gives way to the next with a short movement, during which the browser hands every press to the page's root.
+test("a press while one view gives way to the next is not lost: it ends the movement and reaches what lies under it", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample();
+    const at = await h.eval(`["overview", "runs"].map(v => (b => [b.left + 40, b.top + b.height / 2])(document.querySelector('.rail-item[data-view="' + v + '"]').getBoundingClientRect()))`);
+    await h.page.click(...at[0]);
+    await sleep(40);
+    assert.deepEqual(await h.eval("[st.view, document.documentElement.classList.contains('turning')]"), ["overview", true], "the first press: the overview, still arriving");
+    await h.page.click(...at[1]);
+    await h.until("st.view === 'runs'", "the second press's view");
+    assert.equal(await h.eval("document.activeElement.getAttribute('data-view')"), "runs", "the focus is where the press was");
+    await h.until("!document.documentElement.classList.contains('turning')", "the view at rest");
+  });
+});
+
 test("a link waits for its data, and the back button still goes back through addresses", async () => {
   const batch = JSON.parse(readFileSync(join(here, "sample", "sample-data.js"), "utf8").replace(/^[^{]*/u, "").replace(/;\s*$/u, "")).batches[0].batchId;
   await withPage({ url: PAGE + "#runs?batch=" + encodeURIComponent(batch) }, async h => {
@@ -409,7 +428,7 @@ test("the bar keeps reading problems in sight at every width, ahead of the link 
       await h.eval(`st.dataset.warnings.push({ code: "unreadable_file", detail: "runs/records/x.json: synthetic" });
         st.pendingHash = "#runs?batch=not-in-the-sample"; st.f.lang = "en"; setView("instruments"); true`);
       const order = await h.eval(`[...document.querySelectorAll("#source > *")].map(n => n.className)`);
-      assert.deepEqual(order, ["st-src sample", "st-chip trouble", "st-chip", "st-chip"]);
+      assert.deepEqual(order, ["st-src sample", "st-chip trouble", "st-chip", "st-chip stays quota red", "st-chip"]);
       for (const [width, height] of [[1440, 900], [1280, 800], [1024, 768], [768, 1024], [390, 844], [320, 640]]) {
         await h.page.viewport(width, height);
         await sleep(250);
@@ -479,7 +498,8 @@ test("faint words keep a 4.5:1 contrast on the paper and on the ground, light an
 test("the section rail: one dash per plate, long jumps not animated, follows the scroll, keyboard, address untouched", async () => {
   await withPage({ width: 960, height: 768, lang: "en" }, async h => {
     await h.sample();
-    await h.click(railItem("instruments"));
+    await h.eval(TALL);
+    await h.click(railItem("calibration"));
     const height = await h.eval("document.documentElement.scrollHeight");
     assert.ok(height > 13000, "the page is " + height + " px tall");
     const plates = await h.eval("[...document.querySelectorAll('#plates section.sec')].filter(n => n.getClientRects().length && n.querySelector('h2')).length");
@@ -528,7 +548,7 @@ test("the section rail: one dash per plate, long jumps not animated, follows the
     // the view's kept place is where the jump left it
     const y = await h.eval("window.scrollY");
     await h.click(railItem("runs"));
-    await h.click(railItem("instruments"));
+    await h.click(railItem("calibration"));
     assert.ok(Math.abs((await h.eval("window.scrollY")) - y) <= 2, "coming back: where the jump left the page");
 
     // a view with one plate, or a short one, has no rail
@@ -537,7 +557,7 @@ test("the section rail: one dash per plate, long jumps not animated, follows the
     // too narrow for it
     await h.page.viewport(860, 900);
     await sleep(300);
-    await h.click(railItem("instruments"));
+    await h.click(railItem("calibration"));
     assert.equal(await h.eval("getComputedStyle(document.getElementById('secnav')).display"), "none");
   });
 });
@@ -549,6 +569,7 @@ test("the section rail glides a short way, and only when motion is welcome", asy
       if (reduce) await h.page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
       await h.sample();
       await h.click(railItem("overview"));
+      await h.until("!document.documentElement.classList.contains('turning')", "the view at rest");
       const pair = await h.eval(`(() => { const bar = document.getElementById("bar").offsetHeight, max = document.documentElement.scrollHeight - innerHeight;
         const at = i => Math.min(max, Math.round(SEC.list[i].node.getBoundingClientRect().top + scrollY - bar));
         for (let i = 1; i < SEC.list.length; i++) if (Math.abs(at(i) - at(i - 1)) < innerHeight && at(i) > at(i - 1) + 100) return [i - 1, i, at(i - 1), at(i)];

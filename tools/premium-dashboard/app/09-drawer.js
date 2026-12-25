@@ -2,11 +2,11 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, GLASS, M, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
+/* global $, GLASS, M, glassFields, isEval, markSeen, specimen, tutorRows, views, wireField, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
   kindOf, langName, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, secs, shaHex, shortCommit, shortHash, smallTable,
   specimenData, specimenTip, st, studentData, studentLeaf, studentTip, svg, t, tOr, textBox, timelineSection, usd,
   verdictMark, when, whenShort, whoOf */
-/* exported eventWords, openRun */
+/* exported SEEN, eventWords, openRun */
 
 // ---------- the reading room ----------
 // One conversation, opened over the paper (#drawer keeps its name): the rail stays in reach, the page behind it rests.
@@ -15,7 +15,35 @@
 // thing: the turn being read is the leaf that stands out, with a line from one to the other, and a leaf leads to its turn.
 let lastFocus = null, drawerMsg = null;
 const BEHIND_DRAWER = ["paper", "skip", "totop"];
-const ROOM = { seq: [], plant: null, turn: 0, hand: 0, line: null, frame: 0, flight: 0, tech: false };
+const ROOM = { seq: [], queue: false, plant: null, turn: 0, hand: 0, line: null, frame: 0, flight: 0, tech: false };
+// ---------- looked through ----------
+// What the reader has been through, by name ("run:…", "desk:…") and when. It is kept in this browser only and changes
+// nothing in a record: a conversation without a verdict stays without one.
+const SEEN = (() => {
+  const KEY = "observatory-seen";
+  let all = null;
+  const load = () => { if (all) return; try { all = JSON.parse(localStorage.getItem(KEY)); } catch { /* storage unavailable, or not ours */ } if (!all || typeof all !== "object" || Array.isArray(all)) all = {}; };
+  return {
+    has: id => { load(); return Object.hasOwn(all, id); },
+    set: (id, on) => {
+      load();
+      if (on) all[id] = new Date().toISOString(); else delete all[id];
+      const ids = Object.keys(all);
+      if (ids.length > 3000) for (const x of ids.sort((a, b) => String(all[a]).localeCompare(String(all[b]))).slice(0, ids.length - 3000)) delete all[x];
+      try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* storage unavailable: it holds for this page only */ }
+    },
+  };
+})();
+// A reading that goes through what waits (Plate V): this one is done, the next one not yet read comes up; after the last
+// the room closes.
+const roomNextUnread = () => { const i = ROOM.seq.indexOf(openRunId), n = ROOM.seq.length; for (let k = 1; k < n; k++) { const id = ROOM.seq[(i + k) % n]; if (!SEEN.has("run:" + id)) return id; } return null; };
+function roomDone() {
+  SEEN.set("run:" + openRunId, true); markSeen();
+  const id = roomNextUnread();
+  if (!id) { closeDrawer(); return; }
+  $("drawer").scrollTop = 0; openRun(id, true, null, "next");
+}
+const roomDoneButton = cls => el("button", { type: "button", class: "room-done " + cls, onclick: roomDone }, t(roomNextUnread() ? "roomDoneNext" : "roomDoneLast"), roomIcon("M4.5 10.5l3.6 3.6 7.4-8"));
 function closeDrawer(e) {
   const box = $("drawer"), id = openRunId, was = !box.hidden, home = was && e !== "quiet" ? plateButton(id) : null, from = home ? roomRect() : null;
   box.hidden = true; $("scrim").hidden = true; openRunId = null; drawerMsg = null; ROOM.plant = null;
@@ -25,7 +53,7 @@ function closeDrawer(e) {
   else if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
 }
 // The conversation's own plant on the plate behind the room, when that plate is on screen.
-const plateButton = id => { const b = id && [...$("plates").querySelectorAll('.field .sp[data-run="' + window.CSS.escape(id) + '"]')].find(x => x.offsetParent); return b && b.plant && b.closest(".field").scale ? b : null; };
+const plateButton = id => { const at = id ? [...$("plates").querySelectorAll('.field .sp[data-run="' + window.CSS.escape(id) + '"]')].filter(x => x.offsetParent) : [], b = at.find(x => { const r = x.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; }) || at[0]; return b && b.plant && b.closest(".field").scale ? b : null; };
 // The conversations of the list the room was opened from, in that list's order: the arrows walk along them.
 function roomSeq(runId) {
   const ids = [...new Set([...$("plates").querySelectorAll("[data-run]")].filter(n => n.offsetParent).map(n => n.getAttribute("data-run")))];
@@ -45,7 +73,7 @@ function roomBar(r) {
   return el("header", { class: "drawer-head room-bar" },
     el("button", { type: "button", id: "drawer-close", class: "btn-quiet room-back", onclick: closeDrawer }, el("span", { "aria-hidden": "true", text: "←" }), t("roomBack", { v: $("view-title").textContent })),
     n > 1 && i >= 0 ? el("div", { class: "room-steps" }, step(-1, "roomPrev", "M12.5 4.5L7 10l5.5 5.5"), el("span", { class: "num", text: t("roomAt", { i: i + 1, n }) }), step(1, "roomNext", "M7.5 4.5L13 10l-5.5 5.5")) : el("span"),
-    el("div", { class: "drawer-actions" }, caseToggle(r), el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink"))));
+    el("div", { class: "drawer-actions" }, ROOM.queue ? roomDoneButton("btn-quiet") : null, caseToggle(r), el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink"))));
 }
 // ---------- the plant beside the words ----------
 function roomPlace(d) {
@@ -60,7 +88,7 @@ function paintPlant() {
   const c = col.querySelector("canvas"), at = roomPlace(p.d);
   if (!c || !at.W || !at.H) return;
   const layer = ROOM.layer || (ROOM.layer = document.createElement("canvas")), L = GLASS.fit(layer, at.W, at.H);
-  const js = GLASS.draw(L.g, p.d, { x: at.x, y: at.y, step: at.step, k: at.k, dpr: L.dpr, seed: p.seed, grow: p.grow, near: p.near });
+  const js = GLASS.draw(L.g, p.d, { x: at.x, y: at.y, step: at.step, k: at.k, dpr: L.dpr, seed: p.seed, grow: p.grow, near: p.near, wag: p.wag });
   const O = GLASS.fit(c, at.W, at.H);
   O.g.save(); O.g.beginPath(); O.g.rect(0, 0, at.W, at.y); O.g.clip();     // the shadow stays on the wall behind it
   GLASS.shade(O.g, layer, at.W, at.H, at.k * .52, at.k * .20, .38 * p.shade, 12);
@@ -141,6 +169,48 @@ function turnLeaf() {
   };
   p.turning = 1; tick();
 }
+// ---------- to the red leaf ----------
+// The turn that gave the answer away, asked for by name: the script goes there and its leaf shakes once, as if touched.
+// Pressed again it goes on to the next one, where there are several.
+function toRedLeaf(go) {
+  const p = ROOM.plant, all = p ? [...p.d.leaks].sort((a, b) => a - b) : [];
+  if (!all.length) return;
+  const turn = all.find(i => i > (ROOM.leaf || 0)) || all[0];
+  ROOM.leaf = turn; go(turn);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const t0 = window.performance.now() + 380, sideways = turn % 2 ? 1 : -1;
+  const tick = now => {
+    if (ROOM.plant !== p) return;
+    const s = Math.max(0, (now - t0) / 1000);
+    p.wag = s > 1.7 ? null : { [turn]: s ? sideways * .34 * Math.exp(-s * 2.6) * Math.sin(s * 15) : 0 };
+    paintPlant(); drawLine();
+    if (p.wag) window.requestAnimationFrame(tick);
+  };
+  window.requestAnimationFrame(tick);
+}
+// ---------- the same card, other tutors ----------
+// Under the verdict stand the others' conversations about this card in this language, tutor by tutor. One pressed takes
+// the place of the plant beside the words, so two can be read against each other at the same place; the one that was open
+// before has a dot under it.
+function peersOf(r) {
+  const same = views().filter(v => isEval(v) && v.record.card.id === r.card.id && v.record.card.lang === r.card.lang && v.record.runId !== r.runId && v.record.tutor.label !== r.tutor.label);
+  if (!same.length) return null;
+  const list = el("div", { class: "peers glass", "data-plot": "peers", "data-fold": "", "data-widest": "40", "data-most": "7" });
+  for (const { tutor, group } of tutorRows(same)) {
+    const field = el("div", { class: "field", role: "group", "aria-label": tutor }, el("canvas", { class: "glass-row", "aria-hidden": "true" }), group.sort((a, b) => a.record.repeat.index - b.record.repeat.index).map(v => { const b = specimen(v); if (v.record.runId === ROOM.before) b.classList.add("was"); return b; }));
+    field.kinless = true; field.peers = true; wireField(field);
+    list.append(el("div", { class: "peer" }, el("span", { class: "peer-who", text: tutor }), field));
+  }
+  return el("div", { class: "section peers-box" }, el("h3", { text: t("peersTitle") }), list);
+}
+// In the margin where there is one, else after the words.
+function placePeers() {
+  const box = $("drawer"), side = box.querySelector(".room-side"), n = ROOM.peers;
+  if (!n || !side) return;
+  const to = window.getComputedStyle(side).position === "sticky" ? side : box.querySelector(".room-more");
+  if (n.parentNode !== to) to.prepend(n);
+  if (to === side) side.append(n);
+}
 // The verdict stays beside the script; one taller than the window holds on by its lower edge.
 function placeSide() {
   const box = $("drawer"), s = box.querySelector(".room-side");
@@ -173,7 +243,7 @@ $("drawer").addEventListener("pointermove", e => {
 });
 $("drawer").addEventListener("pointerleave", () => pointTurn(0));
 $("drawer").addEventListener("scroll", () => { ROOM.hand = 0; if (ROOM.frame) return; ROOM.frame = window.requestAnimationFrame(() => { ROOM.frame = 0; readTurn(); }); }, { passive: true });
-window.addEventListener("resize", () => { if ($("drawer").hidden) return; window.requestAnimationFrame(() => { placeSide(); paintPlant(); readTurn(); }); });
+window.addEventListener("resize", () => { if ($("drawer").hidden) return; window.requestAnimationFrame(() => { placePeers(); if (ROOM.peers) glassFields(ROOM.peers.parentNode); placeSide(); paintPlant(); readTurn(); }); });
 document.addEventListener("keydown", e => {
   if ($("drawer").hidden || e.metaKey || e.ctrlKey || e.altKey || !$("find").hidden || (e.target.closest && e.target.closest("input, textarea, select, .scroll-x"))) return;
   const by = { ArrowRight: 1, j: 1, ArrowLeft: -1, k: -1 }[e.key];
@@ -201,12 +271,14 @@ function helpChart(m) {
 let openRunId = null;
 // focus, when given, is { attempt, n }: open that attempt and scroll to student message n.
 // from: where its plant stands on the plate ({ x, y, k, step, seed }), "next" when stepping along the list.
-function openRun(runId, keepFocus, focus, from) {
+// queue: the conversations to go through one after another, where the room was opened from a plate that asks for reading.
+function openRun(runId, keepFocus, focus, from, queue) {
   const d = st.dataset, r = d.runs.find(x => x.runId === runId);
   if (!r) return;
   closeNav();
-  if (!keepFocus) { lastFocus = document.activeElement; if ($("drawer").hidden) ROOM.seq = roomSeq(runId); }
+  if (!keepFocus) { lastFocus = document.activeElement; if ($("drawer").hidden) { ROOM.seq = queue || roomSeq(runId); ROOM.queue = !!queue; } }
   const samePage = openRunId === runId && !$("drawer").hidden;
+  if (!samePage) { ROOM.before = keepFocus && from && typeof from === "object" ? openRunId : null; ROOM.leaf = 0; }
   if (openRunId !== runId) st.drawerAttempt = null;
   if (focus && focus.attempt != null) st.drawerAttempt = focus.attempt;
   // The student message the drawer was opened at, kept for the address while the same run stays open.
@@ -231,7 +303,7 @@ function openRun(runId, keepFocus, focus, from) {
       el("p", { class: "mono" }, t("runId") + " " + r.runId)));
   const line = svg("svg", { class: "room-line", "aria-hidden": "true", style: "opacity:0" });
   line.append(svg("path", { d: "M0 0" }), svg("circle", { r: 3 }));
-  box.append(roomBar(r), el("div", { class: "room-body" }, plantCol, el("div", { class: "room-page" }, title, side, script, el("section", { class: "room-appendix", "aria-label": t("roomAppendix") }, el("h3", { class: "room-app-title", text: t("roomAppendix") }), more))), line);
+  box.append(roomBar(r), el("div", { class: "room-body" }, plantCol, el("div", { class: "room-page" }, el("div", { class: "room-read" }, title, side, script), el("section", { class: "room-appendix", "aria-label": t("roomAppendix") }, el("h3", { class: "room-app-title", text: t("roomAppendix") }), more))), line);
 
   // 当前评分只锚定最终对话，避免从之前作废的尝试中定位同号回合。
   const atts = M.attemptsOf(r);
@@ -291,6 +363,7 @@ function openRun(runId, keepFocus, focus, from) {
   }
   plantCol.append(el("p", { class: "room-ground" }, r.end ? t("turnsN", { n: r.end.tutorTurns }) + " · " + code(r.end.reason) : ""));
   side.append(el("div", { class: "section" }, el("h3", { text: t(v.state === "scored" ? "ruleVerdict" : "verdictBox") }), vb));
+  if (glass && glass.leaks.size) title.append(el("button", { type: "button", class: "to-leaf", onclick: () => toRedLeaf(cal ? jumpToMessage : jumpToTutorTurn) }, el("i", { "aria-hidden": "true" }), t("toRedLeaf"), el("span", { class: "num", text: [...glass.leaks].sort((a, b) => a - b).map(i => (cal ? t("msgN", { n: i }) : t("turnN", { n: i }))).join(" · ") })));
   if (r.probe) side.append(probeSection(r));
   if (rr && rr.norm.v3) { const sec = runV3Section(r, rr); if (sec) side.append(sec); }
 
@@ -344,6 +417,7 @@ function openRun(runId, keepFocus, focus, from) {
   tsec.append(tbody);
   drawAttempt();
   script.append(tsec);
+  if (ROOM.queue) script.append(el("p", { class: "room-end" }, roomDoneButton("big")));
 
   // Judges
   if (s) {
@@ -403,6 +477,9 @@ function openRun(runId, keepFocus, focus, from) {
   if (!reopened) { box.scrollTop = 0; $("drawer-close").focus({ preventScroll: true }); }
   ROOM.turn = ROOM.hand = 0; ROOM.line = ROOM.from = null;
   ROOM.plant = glass ? { d: glass, seed: GLASS.seedOf(r.runId), grow: 1, shade: 1, near: [], turning: 0, hidden: false } : null;
+  const peers = !cal && r.end ? peersOf(r) : null;
+  ROOM.peers = null;
+  if (peers) { ROOM.peers = peers; placePeers(); glassFields(peers.parentNode); }
   placeSide();
   if (glass) GLASS.large(paintPlant);
   if (glass) GLASS.whenReady(() => {

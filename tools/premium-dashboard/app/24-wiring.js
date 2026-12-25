@@ -2,8 +2,8 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, M, VIEWS, WB_TOKEN, applyHash, closeDrawer, entriesToFiles, initialHash, loadFiles, loadSample, neApplyHash, openRun, openRunId,
-  otherLanguagePath, render, resetNav, scopeReset, spDropFile, spOwnsDrop, st, syncHash, t, tip, workbenchConnect */
+/* global $, DEMO, M, MOTION, VIEWS, WB_TOKEN, applyHash, closeDrawer, deskHour, entriesToFiles, initialHash, loadFiles, loadSample, neApplyHash, openRun, openRunId,
+  otherLanguagePath, render, resetNav, scopeReset, slip, spDropFile, spOwnsDrop, st, syncHash, t, tip, workbenchConnect */
 
 // ---------- wiring ----------
 $("pick-folder").addEventListener("change", e => {
@@ -13,7 +13,8 @@ $("pick-folder").addEventListener("change", e => {
   loadFiles(files, name);
   e.target.value = "";
 });
-$("load-sample").addEventListener("click", loadSample);
+const shutPick = slip($("pick-more"), $("pick-menu"));
+$("load-sample").addEventListener("click", () => { shutPick(false); loadSample(); });
 $("rail-sample").addEventListener("click", loadSample);
 $("lang-toggle").addEventListener("click", () => {
   const root = document.documentElement;
@@ -61,20 +62,28 @@ document.addEventListener("keydown", e => {
   if (!tip.hidden) { tip.hidden = true; return; }
   if (!$("drawer").hidden) closeDrawer();
 });
+// A folder dragged over the page is carried over the desk and put down on it (look/motion.js); the desk opens onto what
+// was read. #drop stays the words for a screen reader and for a browser that has no such movement.
 let dragDepth = 0;
 // While the new evaluation's spec way in is open (OBS-002 B5-B), a file dropped anywhere is read as the spec, and the
 // sheet says so; everywhere else a drop is runs folders, as before.
 document.addEventListener("dragenter", e => {
-  if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { dragDepth++; $("drop").textContent = t(spOwnsDrop() ? "spDropHere" : "dropHere"); $("drop").hidden = false; }
+  if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) {
+    dragDepth++;
+    if (dragDepth === 1 || $("drop").hidden) { const sheet = spOwnsDrop(); $("drop").textContent = t(sheet ? "spDropHere" : "dropHere"); $("drop").hidden = false; MOTION.lift({ hour: deskHour(), words: t(sheet ? "dropSheet" : "dropDesk"), note: t(sheet ? "dropSheetNote" : "dropDeskNote"), sheet }); }
+  }
 });
-document.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $("drop").hidden = true; });
-document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) { $("drop").hidden = true; MOTION.clearDesk(); } });
+document.addEventListener("dragover", e => { e.preventDefault(); MOTION.carry(e.clientX, e.clientY); });
 document.addEventListener("drop", async e => {
   e.preventDefault(); dragDepth = 0; $("drop").hidden = true;
-  if (spOwnsDrop()) { spDropFile([...(e.dataTransfer.files || [])]); return; }
-  const items = [...(e.dataTransfer.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
-  if (items.length) { const files = await entriesToFiles(items); loadFiles(files, items[0].name); }
-  else if (e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files], e.dataTransfer.files[0].name);
+  if (spOwnsDrop()) { MOTION.clearDesk(); spDropFile([...(e.dataTransfer.files || [])]); return; }
+  const items = [...(e.dataTransfer.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean), files = [...(e.dataTransfer.files || [])];
+  const down = MOTION.lower();
+  try {
+    if (items.length) await loadFiles(await entriesToFiles(items), items[0].name);
+    else if (files.length) await loadFiles(files, files[0].name);
+  } finally { const at = await down; MOTION.clearDesk(at); }
 });
 
 // Every copy of the page starts with nothing loaded, on the ways in (or, served by the local helper, on the workbench,

@@ -40,13 +40,13 @@
   function standLarge(box, grow) {
     var d = plant(data.runs[+box.parentNode.getAttribute("data-run")]), w = box.offsetWidth, h = box.offsetHeight, from = 0;
     if (!w || !h) return;
-    var k = Math.min(w * .3, (h - 28) / (d.n * .5 + 1.6)), step = Math.min(k * 1.15, (h - 28 - k * 1.6) / d.n), c = canvasOf(box), room = Math.round(k * .7);   // a long leaf reaches past the place
-    c.style.left = -room + "px";
+    var k = Math.min(w * .3, (h - 28) / (d.n * .5 + 1.6)), step = Math.min(k * 1.15, (h - 28 - k * 1.6) / d.n), c = canvasOf(box), wide = Math.round(k * .7);   // a long leaf reaches past the place
+    c.style.left = -wide + "px"; c.place = { x: w * .46 + wide, y: h - 14, k: k, step: step };
     cancelAnimationFrame(growing);
     (function frame(now) {
       from = from || now || 0;
       var u = grow && !calm.matches ? Math.min(1, ((now || from) - from) / 760) : 1;
-      paint(c, d, { w: w + 2 * room, h: h, x: w * .46 + room, y: h - 14, step: step, k: k, grow: u === 1 ? 1 : 1 - Math.pow(1 - u, 2) });
+      paint(c, d, { w: w + 2 * wide, h: h, x: w * .46 + wide, y: h - 14, step: step, k: k, grow: u === 1 ? 1 : 1 - Math.pow(1 - u, 2) });
       if (u < 1) growing = requestAnimationFrame(frame);
     })(grow ? window.performance.now() : 0);
   }
@@ -105,6 +105,11 @@
       });
     }
     var whole = el("p", "ob-whole"), link = el("a", "text-link", zh() ? "读完整段" : "Read the whole conversation"); link.href = address(button); whole.appendChild(link);
+    link.addEventListener("click", function (e) {
+      var c = drawing.querySelector("canvas"), r = c && c.getBoundingClientRect(), p = c && c.place;
+      if (plain(e) || !p) return;
+      e.preventDefault(); enterRun(link.href, +button.getAttribute("data-run"), { x: r.left + p.x, y: r.top + p.y, k: p.k, step: p.step }, c);
+    });
     side.appendChild(who); side.appendChild(list); side.appendChild(whole); card.appendChild(drawing); card.appendChild(side);
     // moving on quickly from plant to plant, the next one is simply there: nothing comes up from an empty page each time
     var now = window.performance.now(), grows = by && by !== "language" && now - shownAt > 700; shownAt = now;
@@ -131,12 +136,14 @@
   plate.addEventListener("pointerover", function (e) { var b = e.pointerType === "mouse" && e.target.closest("[data-run]"); window.clearTimeout(resting); if (b) resting = window.setTimeout(function () { show(b, "mouse"); }, 70); if (e.pointerType === "mouse") lightKin(b || null); });
   plate.addEventListener("pointerleave", function () { window.clearTimeout(resting); lightKin(null); });
   // with a mouse the conversation has been seen by pointing: a press opens the whole of it in the tool. A finger sees it first
-  plate.addEventListener("click", function (e) { var b = e.target.closest("[data-run]"); if (b && e.pointerType === "mouse" && !narrow.matches) window.location.href = address(b); else if (b) show(b, "touch"); });
+  plate.addEventListener("click", function (e) { var b = e.target.closest("[data-run]"); if (b && e.pointerType === "mouse" && !narrow.matches) enterRun(address(b), +b.getAttribute("data-run"), spotOf(b), b.querySelector("canvas")); else if (b) show(b, "touch"); });
+  // a plant of a row, half as large again under the pointer (observatory.css)
+  function spotOf(b) { var r = b.getBoundingClientRect(), k = parseFloat(getComputedStyle(b).fontSize) * 1.42; return { x: r.left + r.width / 2, y: r.bottom, k: k, step: k * .5 }; }
   plate.addEventListener("focusin", function (e) { var b = e.target.closest("[data-run]"); if (b && b.matches(":focus-visible")) { show(b, "keys"); lightKin(b); } });
   plate.addEventListener("focusout", function () { lightKin(null); });
   plate.addEventListener("keydown", function (e) {
     var b = e.target.closest("[data-run]"), k = plants.indexOf(b), go = { ArrowRight: k + 1, ArrowLeft: k - 1 }[e.key];
-    if (b && e.key === "Enter" && !narrow.matches) { e.preventDefault(); window.location.href = address(b); return; }
+    if (b && e.key === "Enter" && !narrow.matches) { e.preventDefault(); enterRun(address(b), +b.getAttribute("data-run"), spotOf(b), b.querySelector("canvas")); return; }
     if (!b || (e.key !== "ArrowUp" && e.key !== "ArrowDown" && go === undefined)) return;
     if (go === undefined) {                 // the plant of the row above or below that stands closest
       var x = b.getBoundingClientRect().left, rows = all(".ob-field", plate), next = rows[rows.indexOf(b.parentNode) + (e.key === "ArrowUp" ? -1 : 1)];
@@ -196,11 +203,111 @@
   var width = ob.offsetWidth, again = 0;
   new ResizeObserver(function () { if (Math.abs(ob.offsetWidth - width) < 1) return; width = ob.offsetWidth; window.clearTimeout(again); again = window.setTimeout(plantAll, 120); }).observe(ob);
 
-  // the views: one name at a time carries its line and its sheet
-  var views = document.querySelector("[data-views]"), items = all("li", views);
+  /* The views: a name lights at once, and the page turns to its sheet when the pointer stays on it. A leaf is twelve narrow
+     strips, each hinged on the one before; its free edge goes first, so that the paper bends. Towards the front of the list
+     the same leaf comes back. */
+  var views = document.querySelector("[data-views]"), items = all("li", views), page = 0, staying = 0, back = null;
+  function sheetOf(i) { return all("figure img", items[i]).filter(function (m) { return m.offsetWidth; })[0]; }
+  function name(i) { items.forEach(function (li, n) { li.toggleAttribute("data-on", n === i); }); }
+  function settle() { if (back) { var end = back; back = null; end(); } }
+  function turnTo(i) {
+    window.clearTimeout(staying);
+    if (i === page) return;
+    settle();
+    var from = page, on = Math.max(from, i) === i, under = sheetOf(from), over = sheetOf(i), leafOf = on ? under : over;
+    page = i;
+    views.style.setProperty("--at", i);
+    if (calm.matches || narrow.matches || !leafOf || !under || !over || !over.complete || !over.naturalWidth || !leafOf.animate) return;
+    var box = leafOf.getBoundingClientRect(), leaf = el("li", "ob-leaf"), cast = el("span", "ob-cast"), N = 12, T = 780, at = leaf, w = box.width / N, k, f;
+    leaf.setAttribute("aria-hidden", "true"); leaf.appendChild(cast);
+    var ease = function (u) { u = Math.max(0, Math.min(1, u)); return u < .5 ? 4 * u * u * u : 1 - Math.pow(2 - 2 * u, 3) / 2; };
+    // how far the strip k has turned at the moment u: the free edge is ahead of the spine
+    var angle = function (k, u) { return k < 0 ? 0 : -91 * ease(u * 1.34 - .34 * (1 - Math.pow(k / (N - 1), 1.3))); };
+    for (k = 0; k < N; k += 1) {
+      var strip = el("i"), front = el("b"), turns = [], dark = [];
+      strip.style.cssText = "width:" + w + "px;left:" + (k ? w : 0) + "px";
+      front.style.cssText = "background-image:url(\"" + leafOf.currentSrc + "\");background-size:" + box.width + "px " + box.height + "px;background-position:" + -k * w + "px 0";
+      for (f = 0; f <= 16; f += 1) { var u = f / 16, a = angle(k, u); turns.push({ transform: "rotateY(" + (a - angle(k - 1, u)) + "deg)" }); dark.push({ opacity: Math.min(.42, Math.abs(a) / 91 * .42) }); }
+      strip.appendChild(front); strip.appendChild(el("b")); at.appendChild(strip); at = strip;
+      var shade = el("span", "ob-shade"); front.appendChild(shade);
+      strip.animate(turns, { duration: T, direction: on ? "normal" : "reverse", fill: "both" });
+      shade.animate(dark, { duration: T, direction: on ? "normal" : "reverse", fill: "both" });
+    }
+    var fall = cast.animate([{ opacity: 0, transform: "scaleX(1)" }, { opacity: 1, transform: "scaleX(.9)", offset: .3 }, { opacity: .8, transform: "scaleX(.3)", offset: .8 }, { opacity: 0, transform: "scaleX(.05)" }], { duration: T, direction: on ? "normal" : "reverse", fill: "both" });
+    at = leaf.firstChild.nextSibling; at.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0, offset: .86 }, { opacity: 0 }], { duration: T, direction: on ? "normal" : "reverse", fill: "both" });
+    if (!on) { items[from].setAttribute("data-under", ""); items[i].setAttribute("data-wait", ""); }
+    views.appendChild(leaf);
+    function end() { leaf.remove(); if (!on) { items[from].removeAttribute("data-under"); items[i].removeAttribute("data-wait"); } }
+    if (!on) back = end;
+    fall.onfinish = function () { if (back === end) back = null; end(); };
+  }
   views.setAttribute("data-live", "");
-  function open(e) { var li = e.target.closest("li"); if (li && !li.hasAttribute("data-on")) items.forEach(function (i) { i.toggleAttribute("data-on", i === li); }); }
-  views.addEventListener("pointerover", function (e) { if (e.pointerType === "mouse" && e.target.closest("h3")) open(e); });
+  function open(e) { var i = items.indexOf(e.target.closest("li")); if (i >= 0) { name(i); turnTo(i); } }
+  views.addEventListener("pointerover", function (e) {
+    var i = e.pointerType === "mouse" && e.target.closest("h3") ? items.indexOf(e.target.closest("li")) : -1;
+    if (i < 0) return;
+    name(i); window.clearTimeout(staying); staying = window.setTimeout(function () { turnTo(i); }, 90);
+  });
   views.addEventListener("focusin", open);
-  views.addEventListener("viewer-back", open);   // full screen, the reader went on to another view (viewer.js)
+
+  /* Into the tool. The plant that was pressed grows from its place to the one it has beside its conversation there, over the
+     tool's own paper; a sheet opens out to the window. The tool's page starts on the same picture (tools/build-observatory.mjs,
+     "arrive") and goes on from it. Coming back, the plant returns to its row. */
+  var ARRIVAL = "teachometry-arrival", room = null, fetched = false;
+  function ahead() { if (fetched) return; fetched = true; var l = el("link"); l.rel = "prefetch"; l.href = ob.querySelector(".cta-ink").href.split("#")[0]; document.head.appendChild(l); }
+  plate.addEventListener("pointerover", ahead, { once: true }); views.addEventListener("pointerover", ahead, { once: true });
+  if (glass) plate.addEventListener("pointerover", function () { glass.large(function () {}); }, { once: true });
+  // the tool's rail: folded where the reader folded it, or where the window is narrow
+  function rail() { var kept = null; try { kept = window.localStorage.getItem("premium-dashboard-rail"); } catch { /* storage is optional */ } return kept === "compact" || (kept !== "full" && window.innerWidth <= 1199) ? 52 : 232; }
+  function placeThere(d) {
+    var W = Math.max(300, Math.min(640, window.innerWidth * .25)), H = window.innerHeight - 68, step = Math.max(12, Math.min(190, W * .36, (H - 114) / (d.n + 1.7)));
+    return { x: rail() + W * .46, y: window.innerHeight - 74, step: step, k: Math.min(step * .92, W * .29, 176) };
+  }
+  function eased(u) { return u < .5 ? 4 * u * u * u : 1 - Math.pow(2 - 2 * u, 3) / 2; }
+  function through(ms, draw, done) {
+    var t0 = window.performance.now();
+    requestAnimationFrame(function step(now) { var u = Math.max(0, Math.min(1, (now - t0) / ms)); draw(eased(u), u); if (u < 1) requestAnimationFrame(step); else done(); });
+  }
+  function go(href, kept) { try { kept.t = Date.now(); window.sessionStorage.setItem(ARRIVAL, JSON.stringify(kept)); } catch { /* the tool opens as it always did */ } window.location.href = href; }
+  // from: where the plant stands now; own: its canvas on the page
+  function enterRun(href, index, from, own) {
+    var d = plant(data.runs[index]);
+    if (room) return;
+    if (calm.matches || window.innerWidth < 900 || !glass || !glass.isReady() || !from) { window.location.href = href; return; }
+    var to = placeThere(d), c = el("canvas"), W = root.clientWidth, H = window.innerHeight, size = Math.min(2, window.devicePixelRatio || 1);
+    room = el("div", "ob-room"); room.setAttribute("aria-hidden", "true"); room.style.background = "none"; room.appendChild(c); document.body.appendChild(room);
+    c.width = W * size; c.height = H * size; c.style.width = W + "px"; c.style.height = H + "px";
+    var g = c.getContext("2d");
+    function draw(e, u) {
+      room.style.background = "rgba(249, 250, 253, " + Math.min(1, u * 1.7) + ")";
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.setTransform(size, 0, 0, size, 0, 0); g.imageSmoothingQuality = "high";
+      glass.draw(g, d, { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, step: from.step * Math.pow(to.step / from.step, e), k: from.k * Math.pow(to.k / from.k, e), dpr: size, seed: d.seed, lean: Math.sin(u * Math.PI) * .1 * (from.x > to.x ? 1 : -1) });
+    }
+    if (own) own.style.visibility = "hidden";
+    room.undo = function () { through(420, function (e, u) { draw(1 - e, 1 - u); }, function () { room.remove(); room = null; if (own) own.style.visibility = ""; }); };
+    through(560, draw, function () {
+      var cut = el("canvas"), x = Math.max(0, Math.floor(to.x - to.k * 2.3)), y = Math.max(0, Math.floor(to.y - to.step * (d.n + 1) - to.k * 1.5)), w = Math.min(W - x, Math.ceil(to.k * 4.6)), h = Math.ceil(to.y + to.k * .4) - y;
+      cut.width = w * size; cut.height = h * size; cut.getContext("2d").drawImage(c, -x * size, -y * size);
+      to.seed = d.seed;
+      go(href, { run: data.runs[index].r, at: to, src: cut.toDataURL("image/webp", .92), x: x, y: y, w: w, h: h });
+    });
+  }
+  function enterView(link) {
+    var picture = link && all("img", link).filter(function (m) { return m.offsetWidth; })[0], from = picture && picture.getBoundingClientRect(), copy;
+    if (room || !from || calm.matches || window.innerWidth < 900) return false;
+    var W = root.clientWidth, H = window.innerHeight, to = { x: rail(), y: 172, w: W - rail() }, ratio = from.height / from.width;
+    room = el("div", "ob-room"); room.setAttribute("aria-hidden", "true"); copy = el("img"); copy.src = picture.currentSrc; copy.style.cssText = "display:block;transform-origin:0 0;width:" + from.width + "px;height:" + from.height + "px;max-width:none"; room.appendChild(copy); document.body.appendChild(room);
+    function draw(e) {
+      var x = from.left + (to.x - from.left) * e, y = from.top + (to.y - from.top) * e, w = from.width + (to.w - from.width) * e, left = from.left * (1 - e), top = from.top * (1 - e), right = (W - from.right) * (1 - e), bottom = (H - from.bottom) * (1 - e);
+      copy.style.transform = "translate(" + x + "px," + y + "px) scale(" + w / from.width + ")"; room.style.clipPath = "inset(" + top + "px " + right + "px " + bottom + "px " + left + "px)";
+    }
+    room.style.visibility = "hidden"; draw(0);
+    room.undo = function () { through(420, function (e) { draw(1 - e); }, function () { room.remove(); room = null; }); };
+    function start() { room.style.visibility = ""; through(480, draw, function () { go(link.href, { src: picture.currentSrc, x: to.x, y: to.y, w: to.w, h: to.w * ratio }); }); }
+    copy.decode().then(start, start);
+    return true;
+  }
+  function plain(e) { return e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey; }
+  views.addEventListener("click", function (e) { var link = e.target.closest("a"); if (!link || plain(e)) return; if (enterView(all("figure a", link.closest("li"))[0])) e.preventDefault(); });
+  window.addEventListener("pageshow", function (e) { if (e.persisted && room) { try { window.sessionStorage.removeItem(ARRIVAL); } catch { /* nothing was kept */ } room.undo(); } });
 })();

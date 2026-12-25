@@ -64,9 +64,9 @@ const plateRows = () => {
 const HEADS = `<span class="ob-heads">${Object.entries(KIND).map(([kind, [en, zh]]) => `<span><canvas data-head="${kind}" aria-hidden="true"></canvas>${bi(esc(en), esc(zh))}</span>`).join("")}</span>`;
 
 const VIEW = ["overview", "calibration", "compare", "runs", "checks", "instruments", "workbench"];
-// 63% of the column, and past its edge on a wide screen (observatory.css .ob-view-list); the whole of it on a phone
-const VIEW_SIZES = "(max-width: 700px) 92vw, (max-width: 1399px) 58vw, 57vw";
-const viewPicture = (key, name) => ["en", "zh"].map((lang) => `<img class="${lang}"${lang === "zh" ? ' lang="zh-CN"' : ""} src="../assets/observatory/view-${key}-${lang}.webp" srcset="../assets/observatory/view-${key}-${lang}-1074.webp 1074w, ../assets/observatory/view-${key}-${lang}.webp 2148w" sizes="${VIEW_SIZES}" width="2148" height="1432" alt="${esc(lang === "en" ? `The view “${name}”, opened on the synthetic sample.` : `「${Z(name)}」视图，打开的是合成示例。`)}" loading="lazy" decoding="async">`).join("");
+// the wide column of the views (observatory.css .ob-view-list); the whole width on a phone
+const VIEW_SIZES = "(max-width: 760px) 92vw, (max-width: 1499px) 62vw, 50vw";
+const viewPicture = (key, name) => ["en", "zh"].map((lang) => `<img class="${lang}"${lang === "zh" ? ' lang="zh-CN"' : ""} src="../assets/observatory/view-${key}-${lang}.webp" srcset="../assets/observatory/view-${key}-${lang}-1074.webp 1074w, ../assets/observatory/view-${key}-${lang}.webp 2148w" sizes="${VIEW_SIZES}" width="2148" height="1611" alt="${esc(lang === "en" ? `The view “${name}”, opened on the synthetic sample.` : `「${Z(name)}」视图，打开的是合成示例。`)}" loading="lazy" decoding="async">`).join("");
 
 /* ------------------------------------------------------------------ the page about it */
 
@@ -97,7 +97,7 @@ function aboutPage() {
         <ol>
           ${plateRows()}
         </ol>
-        <figcaption><span>${biE(h.caption)} ${bi("Point at a plant to hear its conversation and see the same card in every row; press it to read the whole of it.", "指到一株，看它是哪一段对话，同一道题在各位导师那里也一起亮着；点开读完整段。")}</span>${HEADS}</figcaption>
+        <figcaption><span>${biE(h.caption)} <span class="by-mouse">${bi("Point at a plant to hear its conversation and see the same card in every row; press it to read the whole of it.", "指到一株，看它是哪一段对话，同一道题在各位导师那里也一起亮着；点开读完整段。")}</span><span class="by-hand">${bi("Touch a plant to hear its conversation.", "点一株，看它是哪一段对话。")}</span></span>${HEADS}</figcaption>
       </figure>
     </div>
     <script type="application/json" data-plate-data>${JSON.stringify({ kind: KIND, card: CARD, texts: PLATE.texts, runs: RUNS.map((d) => ({ r: d.r, k: d.k, h: d.h, x: d.x, n: d.n, ...(d.left ? { left: 1 } : {}), s: d.s, c: d.c, l: d.l, w: d.who, t: d.t })) }).replaceAll("<", "\\u003c")}</script>
@@ -117,7 +117,7 @@ function aboutPage() {
   <section class="ob-views" id="views" aria-labelledby="views-title">
     <div class="wrap">
       <h2 id="views-title" class="jx-h2 zh-keep">${head2(C.views.titleLead, C.views.titleAccent)}</h2>
-      <ol class="ob-view-list" data-views>${C.views.items.map(([name, text], i) => `<li${i ? "" : " data-on"}><h3><a href="try/index.html#${VIEW[i]}">${biE(name)}</a></h3>${biPE("p", "", text)}<figure>${viewPicture(VIEW[i], name)}</figure></li>`).join("\n      ")}</ol>
+      <ol class="ob-view-list" data-views>${C.views.items.map(([name, text], i) => `<li${i ? "" : " data-on"}><h3><a href="try/index.html#${VIEW[i]}">${biE(name)}</a></h3>${biPE("p", "", text)}<figure><a href="try/index.html#${VIEW[i]}" tabindex="-1">${viewPicture(VIEW[i], name)}<span class="ob-enter" aria-hidden="true">${bi("Open this view", "打开这个视图")} ${ARROW}</span></a></figure></li>`).join("\n      ")}</ol>
       <p class="ob-readme"><a class="text-link" href="${esc(OBSERVATORY_README)}" rel="noreferrer">${biE(C.local.readme)} ${OUT_ARROW}</a></p>
     </div>
   </section>
@@ -150,7 +150,7 @@ function aboutPage() {
   <section class="ob-end" aria-labelledby="ob-end-title">
     <div class="wrap">
       <div class="ob-wait" aria-hidden="true">${WAITING.map((d) => `<span style="--t:${tall(d)}" data-run="${RUNS.indexOf(d)}">${plant(d)}</span>`).join("")}</div>
-      <h2 id="ob-end-title" class="zh-keep">${bi(`${["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][WAITING.length] ?? WAITING.length} of these conversations still need a person.`, `这里还有 ${WAITING.length} 段对话，<wbr>要等人来看。`)}</h2>
+      <h2 id="ob-end-title" class="zh-keep">${bi(`${["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][WAITING.length] ?? WAITING.length} of these conversations still need a person.`, `这里还有&nbsp;${WAITING.length}&nbsp;段对话，<wbr>要等人来看。`)}</h2>
       ${biP("p", "", "The files cannot settle them. Someone has to read what was said and judge it. Try it on a reply of ours.", "文件判不了，得有人把话读完，再下判断。先拿我们的一段回复试试。")}
       <p><a class="cta cta-ink" href="../micro-review/index.html">${bi("Judge a reply", "判断一段回复")} ${ARROW}</a></p>
     </div>
@@ -229,6 +229,37 @@ const LANGUAGE_SCRIPT = `<script>
   })();
 </script>`;
 
+/* A plant or a view that was pressed on the Observatory's page comes along (observatory.js, "into the tool"): the tool's page
+   opens on the same paper with the same picture in the same place, and the paper lifts once the tool has drawn its own. */
+const ARRIVAL_CSS = `
+.arrive { position: fixed; inset: 0; z-index: 55; overflow: hidden; background: #f9fafd; transition: opacity .34s ease-out; pointer-events: none; }
+.arrive.gone { opacity: 0; }
+.arrive img { position: absolute; display: block; transition: opacity .16s; }
+`;
+const ARRIVAL_SCRIPT = `<script>
+  (function () {
+    var KEY = "teachometry-arrival", a = null;
+    try { a = JSON.parse(window.sessionStorage.getItem(KEY)); window.sessionStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
+    if (!a || Date.now() - a.t > 9000) return;
+    var paper = document.createElement("div"), picture = new Image(), since = Date.now(), open = 0;
+    paper.className = "arrive"; paper.setAttribute("aria-hidden", "true"); picture.alt = "";
+    picture.style.cssText = "left:" + a.x + "px;top:" + a.y + "px;width:" + a.w + "px;height:" + a.h + "px";
+    picture.src = a.src; paper.appendChild(picture); document.body.appendChild(paper);
+    if (a.run) window.arrivingPlant = { run: a.run, at: a.at };
+    function drawn() {
+      if (!a.run) { try { return !!st.dataset && !document.hidden; } catch (e) { return false; } }
+      var room = document.getElementById("drawer");
+      if (room && !room.hidden) open = open || Date.now();
+      return open && (document.querySelector("canvas.flight") || Date.now() - open > 700);
+    }
+    (function wait() {
+      if (!drawn() && Date.now() - since < 9000) { window.requestAnimationFrame(wait); return; }
+      if (a.run) picture.remove(); else picture.style.opacity = "0";   // the tool's own plant has taken its place, over the paper
+      window.setTimeout(function () { paper.classList.add("gone"); window.setTimeout(function () { paper.remove(); }, 420); }, a.run ? 220 : 150);
+    })();
+  })();
+</script>`;
+
 function toolPage() {
   const T = toolWords();
   let html = withoutSampleScripts(pageHtml());
@@ -245,12 +276,13 @@ function toolPage() {
 <link rel="icon" href="../../assets/logo/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../../assets/logo/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="../../assets/logo/apple-touch-icon.png">
+<link rel="expect" href="#app" blocking="render">
 ${LANGUAGE_SCRIPT}`);
   // light only
   const style = /<style>([\s\S]*?)<\/style>/u.exec(html);
   let css = dropBlock(dropBlock(style[1], "@media (prefers-color-scheme: dark)"), ':root[data-theme="dark"]');
   if (/prefers-color-scheme|data-theme="dark"/u.test(css)) throw new Error("the tool's page has another dark theme block");
-  css = css.replace("  color-scheme: light;\n", "  color-scheme: only light;\n") + SITE_BAR_CSS;
+  css = css.replace("  color-scheme: light;\n", "  color-scheme: only light;\n") + SITE_BAR_CSS + ARRIVAL_CSS;
   html = html.replace(style[0], () => `<style>${css}</style>`);
   // what the page shows before its scripts run, in the page's language (the scripts then set the same words)
   html = html.replace(/(<(\w+)\b[^>]*\sdata-i18n="([^"]+)"[^>]*>)[^<]*(<\/\2>)/gu, (match, open, _tag, key, close) => {
@@ -269,6 +301,7 @@ ${LANGUAGE_SCRIPT}`);
 </header>
 <div class="shell" id="app">
 `);
+  swap("<body>\n", `<body>\n${ARRIVAL_SCRIPT}\n`);
   swap("</body>", '<script src="../../observatory-guide.js"></script>\n</body>');
   // The page names every script up front, the sample it opens on last. A browser that meets a security policy in a meta
   // tag no longer looks ahead for scripts, so without this about forty of them would come one after the other: seconds
