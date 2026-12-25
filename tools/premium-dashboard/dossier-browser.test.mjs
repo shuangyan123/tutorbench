@@ -73,8 +73,9 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, p
           const n = document.querySelector(s);
           if (!n) return null;
           let b = n.getBoundingClientRect();
-          // Only what is off screen is scrolled to; the rail and the bar are always on screen.
-          if (b.top < 0 || b.bottom > window.innerHeight) { n.scrollIntoView({ block: "center" }); b = n.getBoundingClientRect(); }
+          // Only what is off screen or behind the bar is scrolled to; the rail and the bar are always on screen.
+          const top = n.closest("#rail, #bar") ? 0 : document.getElementById("bar").getBoundingClientRect().bottom;
+          if (b.top < top || b.bottom > window.innerHeight) { n.scrollIntoView({ block: "center" }); b = n.getBoundingClientRect(); }
           return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
         }, selector);
         assert.ok(r, "on the page: " + selector);
@@ -663,6 +664,8 @@ test("B2-UX-01: one line per evaluation on a wide paper, the second row on deman
       await h.click(`.cat-row[data-id="${id}"] .cat-open`);
       assert.deepEqual(await h.eval("[st.view, st.dossier.id, st.dossier.ch]"), ["dossier", id, "conclusion"]);
     }
+    // The last title is still opening its cover; the window changes its width once that is over, as a person's would.
+    await h.until("!document.documentElement.classList.contains('opening')", "the cover to have opened");
     // A narrow paper folds the table (the system goes under the identifier) instead of scrolling it.
     await h.page.viewport(960, 1080);
     await h.lang("en");

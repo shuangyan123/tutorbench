@@ -793,3 +793,17 @@ test("the overview's plants begin to grow at once, in every plot of the page", a
     assert.ok(drawn.every(Boolean), "every row is painted: " + JSON.stringify(drawn));
   });
 });
+
+test("a drawing that still has the width of a wider window does not widen the page", async () => {
+  await withPage({ width: 1920, height: 1080 }, async h => {
+    await h.sample();
+    // Held at the old width, as in the moment between the new layout and the next drawing.
+    for (const view of ["overview", "runs", "compare", "calibration", "workbench", "new"]) {
+      const over = await h.eval(`(async () => { setView("${view}"); await new Promise(r => setTimeout(r, 600));
+        const drawn = [...document.querySelectorAll("#main canvas")].filter(c => c.getClientRects().length && c.style.width);
+        for (const c of drawn) c.style.width = parseFloat(c.style.width) * 1.6 + "px";
+        return document.documentElement.scrollWidth - document.documentElement.clientWidth; })()`);
+      assert.ok(over <= 0, view + ": " + over + " px sideways");
+    }
+  });
+});
