@@ -34,6 +34,9 @@ function headline(source) {
   return keep(match[1].replace(/<(\/?)button\b[^>]*>/gu, "<$1span>").replace(/<mark>/g, "<em>").replace(/<\/mark>/g, "</em>").replace(/\s+/g, " ").trim());
 }
 
+/** a headline whose first character, after any opening tags, is a quotation mark */
+const QUOTED = /^(?:<[^>]*>|\s)*“/u;
+
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 /** a document's table of contents, read from its page (the Charter's card is set in type alone) */
@@ -57,6 +60,7 @@ function art(card, lang) {
 
 function cardHtml(card, lang) {
   const k = lang === "zh" ? 1 : 0;
+  const title = headline(card.source);
   const gems = card.gems.map((g) => `<img src="${url(`assets/gems/gem-${g}.webp`)}" alt="">`).join("");
   return `<!doctype html><html lang="${lang === "zh" ? "zh-CN" : "en"}" data-lang="${lang}"><head><meta charset="utf-8">
 <link rel="stylesheet" href="${url("fonts.css")}">
@@ -79,6 +83,9 @@ h1 { font-family: "Cormorant Garamond", "Noto Serif SC", serif; font-weight: 500
 h1 em { font-style: italic; }
 [data-lang="zh"] h1 { font-family: "Noto Serif SC", serif; font-weight: 600; letter-spacing: .01em; line-height: 1.22; }
 [data-lang="zh"] h1 em { font-style: normal; }
+/* a headline that is a quotation: its opening mark hangs in the margin, as on the essay's page */
+h1.said { text-indent: -.4em; }
+[data-lang="zh"] h1.said { text-indent: -.98em; }
 .w { white-space: nowrap; }
 [data-lang="zh"] .home h1 em, [data-lang="zh"] h1 em { font-weight: 600; }
 [data-lang="en"] .zh, [data-lang="zh"] .en { display: none; }
@@ -110,7 +117,7 @@ body:has(.postcard) .copy { width: 560px; }
 </style></head><body class="${card.id === "home" ? "home" : ""}">
 <div class="copy">
   <p class="kicker">${gems ? `<span class="gems">${gems}</span>` : ""}<span class="lead">${esc(card.kicker[0][k])}</span><span class="rule"></span><span>${esc(card.kicker[1][k]).replace(/(^|\s)(v\d+\.\d+\.\d+)\b/gu, '$1<span class="v">$2</span>')}</span></p>
-  <div class="title-box"><h1>${headline(card.source)}</h1></div>
+  <div class="title-box"><h1${QUOTED.test(title) ? ' class="said"' : ""}>${title}</h1></div>
   <div class="foot"><span class="mark">${card.id === "home" ? `<img src="${url("assets/logo/teachometry-masthead-bead.svg")}" alt="Teachometry">` : "Teachometry"}</span><span class="url">teachometry.com</span></div>
 </div>
 ${art(card, lang)}

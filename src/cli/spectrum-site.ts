@@ -778,7 +778,8 @@ const ZH_WORDS = new Intl.Segmenter("zh", { granularity: "word" });
 /** Words the dictionary splits, or phrases that read as one. */
 const ZH_WHOLE = ["开发者", "预览版", "预览", "密钥", "判据", "评分", "观测台", "没问题", "听起来", "微评审", "档案馆", "方法论", "证据链", "评审", "札记", "量规", "可复现", "起草", "第一步", "每一次", "解析器", "成年人", "更高的",
   "评测", "案例集", "所有人", "机器人", "写入", "脚尖", "问责", "纠错", "真值", "构建", "稀缺", "可替代", "可感知", "可检验", "改动", "复用", "协调者", "练习本", "哪一步",
-  "校园卡", "非常规", "下一节", "用工", "自主性", "可理解", "哪里去了", "这道题", "同一个", "另一个", "每一座", "一份"];
+  "校园卡", "非常规", "下一节", "用工", "自主性", "可理解", "哪里去了", "这道题", "同一个", "另一个", "每一座", "一份",
+  "花的是", "怕的是", "缺的是", "每多问", "就烦", "差一两步", "同一句话", "但思路", "小于号", "大于号", "除以"];
 /** One-character words that lean on the word before them, and on the word after them. */
 const ZH_LEANS_BACK = /^[的了着过们吗呢吧地得者性化里上下中时后前台馆版页条个次种篇项份位名]$/u;
 const ZH_LEANS_ON = /(?:^|[^\p{Script=Han}])[不没未无也都就才还很最更只再把被让给从在向对和与或为是有能会要可一每各这那当却我你他她它需用由以按请先再将正本该第两三四五六七八九十越别太够真去做想猜替]$/u;
@@ -810,7 +811,7 @@ export function chinesePhrases(text: string): string[] {
 }
 /** Titles, and the lines set in display type like titles (the same list as in spectrum.css). */
 const ZH_DISPLAY = /<(h[1-4]|p|b|blockquote|span|li|dt|strong)\b([^>]*)>/giu;
-const ZH_DISPLAY_CLASS = /\sclass="(?:[^"]*\s)?(?:cf-q|cx-msg|ax-finding|jx-say|jx-title|jx-ex|essay-dek|ab-quote|pull|ax-pull|ch-first|pp-line|wk-price|d-turn|m-deck|qd-q|ls-name|mr-said|t|zh-keep)(?=[\s"])/u;
+const ZH_DISPLAY_CLASS = /\sclass="(?:[^"]*\s)?(?:cf-q|cx-msg|ax-finding|jx-say|jx-title|jx-ex|essay-dek|ab-quote|pull|ax-pull|ch-first|pp-line|wk-price|d-turn|m-deck|qd-q|hd-q|ls-name|mr-said|t|zh-keep)(?=[\s"])/u;
 /** Where the element that opens just before `from` ends: elements of its own kind inside it are passed over. */
 function closeOf(html: string, tag: string, from: number): number {
   const token = new RegExp(`<(/?)${tag}\\b[^>]*>`, "giu");

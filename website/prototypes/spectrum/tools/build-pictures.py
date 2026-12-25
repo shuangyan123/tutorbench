@@ -47,7 +47,8 @@ WIDE = [("-4k", 3840, 88), ("", 2400, 88), ("-1200", 1200, 86)]
 # name: (asset, sizes, finish)
 STILLS = {
     **{n: ("journal/" + n, COVER, plain) for n in ("eraser", "hooks", "hourglass", "chalk", "ladder")},
-    **{n: ("journal/" + n, COVER, photo) for n in ("stones", "musicbox", "lens", "timeclock", "compass", "podium", "piano")},
+    **{n: ("journal/" + n, COVER, photo) for n in ("doorbells", "stones", "musicbox", "lens", "timeclock", "compass", "podium", "piano")},
+    "pool": ("journal/pool", COVER, lambda im: photo(im, .12, .5)),   # tiles and moving light: grain would not be seen, only weigh
     "vine": ("journal/vine", COVER, lambda im: photo(im, lift=1.2)),
     "measure": ("work/measure", COVER[:2], plain),
     "catalogue": ("cases/catalogue", [("-2x", 1350, 90), ("", 900, 86)], plain),

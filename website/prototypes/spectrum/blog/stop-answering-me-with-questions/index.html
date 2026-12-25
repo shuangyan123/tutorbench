@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ccd6ec">
+<title>Stop Answering Me with Questions — Teachometry</title>
+<meta name="description" content="Being asked back is not what hurts. What hurts is question after question that never reaches the piece you are missing, and why tutors ask them.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../assets/logo/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../assets/logo/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../../assets/logo/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="../../assets/logo/apple-touch-icon.png">
+<link rel="manifest" href="../../site.webmanifest">
+<link rel="stylesheet" href="../../fonts.css" media="print" data-fonts>
+<noscript><link rel="stylesheet" href="../../fonts.css"></noscript>
+<link rel="stylesheet" href="../../spectrum.css">
+<link rel="stylesheet" href="../../journal.css">
+<noscript><link rel="stylesheet" href="../../noscript.css"></noscript>
+<script>
+  // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
+  // the site's fonts are fetched right after that first paint, so a slow connection never waits for
+  // text. Once the fonts are cached the next pages ask for them up front, as an ordinary stylesheet.
+  (function () {
+    var link = document.querySelector("link[data-fonts]");
+    if (!link) return;
+    var KEY = "teachometry-fonts";
+    var done = false;
+    function use() {
+      if (done) return;
+      done = true;
+      link.media = "all";
+      if (!document.fonts || !document.fonts.ready) return;
+      var slow = false;
+      document.fonts.ready.then(function () {
+        if (slow) return;
+        try { window.localStorage.setItem(KEY, "1"); } catch (e) { /* storage is optional */ }
+      });
+      // A font that arrives late would change the text under a reader who is already reading. On a
+      // slow connection (a face still on its way two seconds after it was asked for) the faces that
+      // have not arrived are dropped for this page: the text keeps the reader's own font from
+      // first paint to last, and nothing is swapped late. The next page tries again.
+      var asked = [], since = [];
+      function faces() { var list = []; document.fonts.forEach(function (f) { list.push(f); }); return list; }
+      function plain(name) { return String(name).replace(/["']/g, "").trim(); }
+      // asked for and not here yet: Safari reports such a face as "error" until it arrives
+      // (a stand-in, "... Fallback", is a font of the reader's own: a system without it is not a slow connection)
+      function waiting(f) { return f.status === "loading" || f.status === "error"; }
+      var watch = window.setInterval(function () {
+        faces().forEach(function (f) { if (waiting(f) && !/ Fallback$/.test(plain(f.family)) && asked.indexOf(f) < 0) { asked.push(f); since.push(Date.now()); } });
+      }, 250);
+      window.setTimeout(function () {
+        window.clearInterval(watch);
+        var now = Date.now(), sheet = null;
+        try { sheet = link.sheet && link.sheet.cssRules ? link.sheet : null; } catch (e) { /* not readable */ }
+        var late = asked.some(function (f, i) { return waiting(f) && now - since[i] >= 2000; });
+        if (sheet && !late) return;
+        slow = true;
+        try { window.localStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
+        if (!sheet) { link.media = "print"; return; }   // not even the list of fonts has arrived
+        // the page's faces are listed in the order of the @font-face rules in fonts.css
+        var all = faces(), rules = sheet.cssRules, i;
+        if (all.length !== rules.length) return;
+        for (i = 0; i < rules.length; i++) if (!rules[i].style || plain(rules[i].style.getPropertyValue("font-family")) !== plain(all[i].family)) return;
+        for (i = rules.length - 1; i >= 0; i--) if (all[i].status !== "loaded") sheet.deleteRule(i);
+      }, 3400);
+    }
+    var cached = null;
+    try { cached = window.localStorage.getItem(KEY); } catch (e) { /* storage is optional */ }
+    var paint = window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
+      PerformanceObserver.supportedEntryTypes.indexOf("paint") >= 0;
+    if (cached || !paint || document.prerendering) { use(); return; }   // opened ahead of a click: there is no first paint to wait for
+    var observer = new PerformanceObserver(function (list) {
+      if (list.getEntriesByName("first-contentful-paint").length) { observer.disconnect(); use(); }
+    });
+    observer.observe({ type: "paint", buffered: true });
+    // a page opened in a background tab does not paint until it is shown
+    window.setTimeout(function () { if (document.visibilityState === "visible") use(); }, 3000);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") window.setTimeout(use, 3000); });
+  })();
+</script>
+<script>
+  // 在首帧前决定语言，避免闪烁。?lang=zh / ?lang=en 优先，其次浏览器语言。
+  (function () {
+    function otherLanguagePath(root) {
+      // published site: /…/page/ in English, /…/zh-cn/page/ in Chinese; data-route-depth is how many
+      // folders the page sits below the site root, so the other address is built from this URL alone
+      var depth = parseInt(root.getAttribute("data-route-depth") || "", 10);
+      var lang = root.getAttribute("data-route-lang");
+      if (isNaN(depth) || depth < 0 || (lang !== "en" && lang !== "zh")) return null;
+      var parts = location.pathname.replace(/[^/]*$/, "").split("/").filter(Boolean);
+      var cut = parts.length - depth - (lang === "zh" ? 1 : 0);
+      if (cut < 0 || (lang === "zh" && parts[cut] !== "zh-cn")) return null;
+      var rest = depth ? parts.slice(parts.length - depth) : [];
+      var path = parts.slice(0, cut).concat(lang === "en" ? ["zh-cn"] : [], rest);
+      return "/" + path.join("/") + (path.length ? "/" : "");
+    }
+
+    var root = document.documentElement;
+    // which language the reader wants: ?lang= first, then the choice they made on the toggle, then the browser
+    var q = new URLSearchParams(location.search).get("lang");
+    var saved = null;
+    try { saved = window.localStorage.getItem("teachometry-lang"); } catch (e) { /* storage is optional */ }
+    var browser = ((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase();
+    // the 404 page answers at any address: under /zh-cn/ it answers in Chinese
+    var lost = !root.getAttribute("data-route-lang") && /\/zh-cn(\/|$)/.test(location.pathname);
+    var wantZh = q ? q.indexOf("zh") === 0 : lost ? true : saved ? saved === "zh" : browser.indexOf("zh") === 0;
+    // the published site has one URL per language (/zh-cn/...): the build marks each page with
+    // data-route-lang and data-route-depth; a Chinese reader landing on an English URL is sent across
+    var fixed = root.getAttribute("data-route-lang");
+    var other = fixed === "en" && wantZh ? otherLanguagePath(root) : null;
+    // the reader keeps the place they were sent to: the #anchor and any ?query go across as well
+    if (other) location.replace(location.origin + other + location.search + location.hash);
+    var zh = fixed ? fixed === "zh" : wantZh;
+    root.setAttribute("data-lang", zh ? "zh" : "en");
+    root.lang = zh ? "zh-CN" : "en";
+    if (new URLSearchParams(location.search).get("motion") === "reduce") root.setAttribute("data-motion", "reduce");
+    // display face: high-contrast didone (stand-in for Kessler) by default; ?display=grotesk for the Swiss version
+    var qs = new URLSearchParams(location.search);
+    root.setAttribute("data-display", qs.get("display") === "grotesk" ? "grotesk" : "didone");
+    // serif for the display headings: cormorant (default, chosen 2026-10-23) / bodoni / instrument
+    // (?serif=… or #bodoni / #instrument, since the hosted preview passes only a plain hash)
+    function serif() {
+      var v = qs.get("serif") || location.hash.slice(1);
+      root.setAttribute("data-serif", /^(bodoni|instrument)$/.test(v) ? v : "cormorant");
+    }
+    serif();
+    window.addEventListener("hashchange", serif);
+    if (location.hash === "#beads") root.classList.add("beads");
+  })();
+</script>
+<script>
+  // Turning a page (spectrum.css, "turning a page"). The bar stays where it is and the page under it
+  // changes. A picture that was pressed grows into the picture of the page it opens, and goes back into
+  // its place on the way back. The next and the previous essay, case or record turn over like a leaf.
+  (function () {
+    if (!("onpagereveal" in window) || !window.navigation) return;
+    var root = document.documentElement, KEY = "teachometry-leaf";
+    function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
+    function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
+    // the link at the foot of a page that leads to the next one or the one before
+    function leaf(url) {
+      var to = path(url), links = document.querySelectorAll("[data-turn], .essay-nav a.next, .essay-nav a.prev"), i, a;
+      for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
+      return "";
+    }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
+    // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
+    function shelved(to) {
+      var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
+      if (!pic || path(a.href) !== to || !seen(a)) return null;
+      el = document.createElement("span");
+      el.className = "ax-lift " + pic[0];
+      el.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px";
+      document.body.appendChild(el);
+      return el;
+    }
+    // the picture two pages share, as [element, name]
+    function picture(url, arriving, back) {
+      var to = path(url), archive = /\/archive\//.test(to), own = document.querySelector(".ax-own"), all, i, el;
+      if (archive && own && arriving && !back) return [seen(own), "card"];
+      all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
+      for (i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return [all[i], archive ? "card" : all[i].hasAttribute("data-cover") ? "cover" : "quote"];
+      if (archive) return [own ? seen(own) : shelved(to), "card"];
+      // a case's page: its own headline, on the way in and on the way back to the list
+      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return [seen(document.querySelector("[data-quote-open]")), "quote"];
+      el = /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+      return [el, "cover"];
+    }
+    function turn(event, url, arriving, back) {
+      var t = event.viewTransition, way = "", named = [], shared;
+      if (!t) return;
+      if (root.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      // which way the leaf turns is read on the page being left and handed to the page that opens
+      try {
+        if (arriving) { way = sessionStorage.getItem(KEY) || ""; sessionStorage.removeItem(KEY); }
+        else { way = url ? leaf(url) : ""; if (way) sessionStorage.setItem(KEY, way); else sessionStorage.removeItem(KEY); }
+      } catch (e) { way = ""; }
+      function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
+      name(document.querySelector(".bar"), "bar");
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
+      var done = function () {
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
+        named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
+      };
+      t.finished.then(done, done);
+    }
+    addEventListener("pageswap", function (e) { var a = e.activation; turn(e, a && a.entry && a.entry.url, false, a && a.navigationType === "traverse"); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url, true, a && a.navigationType === "traverse"); });
+  })();
+</script>
+</head>
+<body data-light="essays">
+<a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
+
+<header class="bar" data-bar>
+  <a class="wordmark" href="../../index.html"><img src="../../assets/logo/teachometry-wordmark.svg" alt="Teachometry" width="460" height="106" fetchpriority="high"></a>
+  <nav class="nav" aria-label="Primary">
+    <a href="../../methodology/index.html"><span class="en">Method</span><span class="zh" lang="zh-CN">方法</span></a>
+    <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+    <a href="../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+    <a href="../../blog/index.html" aria-current="page"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+  </nav>
+  <div class="bar-end">
+    <button class="search-btn" type="button" data-search-open aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6"/><path d="m10.2 10.2 3.9 3.9"/></svg><span class="sr-only"><span class="en">Search</span><span class="zh" lang="zh-CN">搜索</span></span></button>
+    <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN: switch to Chinese" data-aria-label-en="中 / EN: switch to Chinese" data-aria-label-zh="中 / EN：切换到英文">
+      <span class="lang-opt" data-opt="zh"><svg viewBox="0 0 1000 1000" aria-hidden="true"><path d="M93 212H907V697H809V305H187V702H93ZM142 549H865V642H142ZM448 36H547V963H448Z"/></svg></span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+    </button>
+    <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
+  </div>
+  <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
+    <div class="wrap menu-grid">
+      <p class="menu-first"><a class="m-run" href="../../run/index.html" data-pic="run"><span class="en">Run it yourself</span><span class="zh" lang="zh-CN">自己运行</span></a><a href="../../index.html#methods" data-pic="benchmark" translate="no">TutorBench</a><a href="../../work-with-us/index.html" class="nav-work" data-pic="work"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a></p>
+      <div class="menu-col">
+        <p class="menu-h"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../../index.html#contents" data-pic="contents"><b><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></b></a>
+        <a href="../../methodology/index.html" data-pic="methodology"><b><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></b> <small><span class="en">how a reply is read</span><span class="zh" lang="zh-CN">怎样读一段回复</span></small></a>
+        <a href="../../data/cases/index.html" data-pic="cases"><b><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></b> <small><span class="en">24 situations</span><span class="zh" lang="zh-CN">24 个情境</span></small></a>
+        <a href="../../leaderboard/index.html" data-pic="results"><b><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></b> <small><span class="en">scores and their evidence</span><span class="zh" lang="zh-CN">分数和证据</span></small></a>
+        <a href="../../archive/index.html" data-pic="archive"><b><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></b> <small><span class="en">the research record</span><span class="zh" lang="zh-CN">研究的原始记录</span></small></a>
+        <a href="../../blog/index.html" data-pic="essays"><b><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></b> <small><span class="en">open hypotheses</span><span class="zh" lang="zh-CN">还在检验的假设</span></small></a>
+      </div>
+      <div class="menu-col">
+        <p class="menu-h"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../../run/index.html" data-pic="run"><b><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></b> <small><span class="en">five ways</span><span class="zh" lang="zh-CN">五种方式</span></small></a>
+        <a href="../../observatory/index.html" data-pic="observatory"><b><span class="en">Observatory</span><span class="zh" lang="zh-CN">观测台</span></b> <small><span class="en">read a run</span><span class="zh" lang="zh-CN">逐步看一次运行</span></small></a>
+        <a href="../../docs/index.html" data-pic="docs"><b><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></b></a>
+        <a href="../../micro-review/index.html" data-pic="micro-review"><b><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></b> <small><span class="en">60 seconds</span><span class="zh" lang="zh-CN">60 秒</span></small></a>
+        <a href="../../data/index.html" data-pic="benchmark"><b><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></b> <small><span class="en">the dataset</span><span class="zh" lang="zh-CN">数据集</span></small></a>
+      </div>
+      <div class="menu-col">
+        <p class="menu-h"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html" data-pic="about"><b><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></b></a>
+        <a href="../../charter/index.html" data-pic="charter"><b><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></b> <small><span class="en">eight articles</span><span class="zh" lang="zh-CN">八条</span></small></a>
+        <a href="../../community/index.html" data-pic="community"><b><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></b></a>
+        <a href="../../work-with-us/index.html" data-pic="work"><b><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></b></a>
+        <a href="../../contact/index.html" data-pic="contact"><b><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></b></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><b><span>GitHub</span></b></a>
+      </div>
+      <figure class="menu-pic" data-menu-pic aria-hidden="true"></figure>
+    </div>
+  </nav>
+</header>
+
+<main id="main" class="es">
+  <header class="essay-head">
+    <div class="essay-grid">
+      <div>
+        <p class="cf-top"><span><a href="../index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a><span class="en">, 2 of 15</span><span class="zh" lang="zh-CN">，第 2 篇，共 15 篇</span></span><time datetime="2026-12-25"><span class="en">December 25, 2026</span><span class="zh" lang="zh-CN">2026 年 12 月 25 日</span></time></p>
+        <h1 class="essay-title is-essay" style="--en:5.5;--zh:6"><span class="en">Stop Answering Me with Questions</span><span class="zh" lang="zh-CN">别再反问我了</span></h1>
+        <p class="en essay-dek">Whether a question is a good one depends on whether it touches the piece I am missing.</p><p class="zh essay-dek" lang="zh-CN">一个问题问得好不好，要看它有没有碰到我缺的那一块。</p>
+        <div class="essay-by">
+          <p class="essay-byline kicker"><span><a href="../../about/index.html">Teachometry</a></span><span><span class="en">6 sections · <span class="nw">about 7 min</span></span><span class="zh" lang="zh-CN">6 节 · <span class="nw">约 6 分钟</span></span></span></p>
+          <div class="essay-share" data-share hidden>
+            <button type="button" class="share-btn kicker" data-share-toggle aria-expanded="false" aria-controls="share-list"><svg class="share-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.9 2.9 0 0 0 4.1 0l2.2-2.2a2.9 2.9 0 0 0-4.1-4.1l-.9.9"/><path d="M9.4 6.6a2.9 2.9 0 0 0-4.1 0L3.1 8.8a2.9 2.9 0 0 0 4.1 4.1l.9-.9"/></svg><span class="share-idle"><span class="en">Share</span><span class="zh" lang="zh-CN">分享</span></span><span class="share-done"><span class="en">Link copied</span><span class="zh" lang="zh-CN">链接已复制</span></span></button>
+            <div class="share-list" id="share-list" data-share-list role="group" aria-label="Share this essay" data-aria-label-en="Share this essay" data-aria-label-zh="分享这篇文章" hidden>
+              <button type="button" class="share-item" data-share-copy data-state="idle"><span class="share-idle"><span class="en">Copy link</span><span class="zh" lang="zh-CN">复制链接</span></span><span class="share-fail"><span class="en">Copy it from here</span><span class="zh" lang="zh-CN">请在下面复制</span></span></button>
+              <input class="share-field" data-share-field type="text" readonly hidden aria-label="Link to this essay" data-aria-label-en="Link to this essay" data-aria-label-zh="这篇文章的链接">
+              <a class="share-item" data-share-x href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer" aria-label="Post on X (opens in a new tab)" data-aria-label-en="Post on X (opens in a new tab)" data-aria-label-zh="发到 X（在新标签页打开）"><span><span class="en">Post on X</span><span class="zh" lang="zh-CN">发到 X</span></span><svg class="share-out" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 8.5l5-5M4.5 3.5h4v4"/></svg></a>
+              <button type="button" class="share-item" data-share-native hidden><span><span class="en">More…</span><span class="zh" lang="zh-CN">更多…</span></span></button>
+            </div>
+            <span class="share-said" data-share-said role="status"></span>
+          </div>
+        </div>
+      </div>
+      <figure class="cover-plate" data-cover-open>
+        <img src="../../assets/journal/doorbells.webp" srcset="../../assets/journal/doorbells.webp 900w, ../../assets/journal/doorbells-2x.webp 1980w" sizes="(max-width: 860px) 100vw, max(50vw, 82vh)" alt="The brass bell panel of an old apartment house on a rose plaster wall, seen from below in late sun: two rows of ivory buttons, each beside a small framed card, and every card is blank." width="900" height="1100" fetchpriority="high" style="object-position:50% 56%" data-alt-en="The brass bell panel of an old apartment house on a rose plaster wall, seen from below in late sun: two rows of ivory buttons, each beside a small framed card, and every card is blank." data-alt-zh="傍晚的斜阳里，从下往上看一栋老公寓的黄铜门铃面板，嵌在玫瑰色的灰泥墙上：两列象牙白的按钮，每个旁边都有一个小小的名牌框，里面全是空白的。">
+        <figcaption><span class="en">Only one of these bells is the right one. Pressing them all in turn is not a way of asking.</span><span class="zh" lang="zh-CN">要找的门铃只有一个。挨个按一遍，不叫会问。</span></figcaption>
+      </figure>
+    </div>
+  </header>
+
+  <div class="wrap essay-body">
+    <nav class="essay-toc" aria-label="On this page">
+      <p class="kicker"><span class="en">On this page</span><span class="zh" lang="zh-CN">本页内容</span></p>
+      <ol>
+        <li><a href="#change-the-question-and-it-stops-hurting"><span class="en">Change the question and it stops hurting</span><span class="zh" lang="zh-CN">换一个问题，就不难受了</span></a></li>
+        <li><a href="#every-extra-question-is-paid-for-in-the-students-time"><span class="en">Every extra question is paid for in the student’s time</span><span class="zh" lang="zh-CN">每多问一句，花的是学生的时间</span></a></li>
+        <li><a href="#where-the-unnecessary-questions-come-from"><span class="en">Where the unnecessary questions come from</span><span class="zh" lang="zh-CN">多余的问题是怎么来的</span></a></li>
+        <li><a href="#at-a-first-meeting-nobody-can-guess-right"><span class="en">At a first meeting, nobody can guess right</span><span class="zh" lang="zh-CN">第一次见面，谁都猜不准</span></a></li>
+        <li><a href="#two-checks-before-you-ask"><span class="en">Two checks before you ask</span><span class="zh" lang="zh-CN">问之前，先过两关</span></a></li>
+        <li><a href="#when-you-cant-tell-give-one-small-step-first"><span class="en">When you can’t tell, give one small step first</span><span class="zh" lang="zh-CN">猜不准的时候，先给一小步</span></a></li>
+      </ol>
+    </nav>
+    <article class="essay-text">
+      <div class="prose">
+        <p class="en">A student asks a tutor:</p><p class="zh" lang="zh-CN">一个学生问 Tutor：</p>
+        <p class="en said">“To solve −2x &lt; 6 I divide both sides by −2. Why does the less-than sign have to turn into a greater-than sign?”</p><p class="zh said" lang="zh-CN">“解 −2x &lt; 6，两边除以 −2，为什么小于号要变成大于号？”</p>
+        <p class="en">The tutor says:</p><p class="zh" lang="zh-CN">Tutor 说：</p>
+        <p class="en said">“Good question! First, tell me: what does an inequality mean?”</p><p class="zh said" lang="zh-CN">“好问题！你先说说，不等式是什么意思？”</p>
+        <p class="en said">“It compares which is bigger.”</p><p class="zh said" lang="zh-CN">“就是比大小。”</p>
+        <p class="en said">“Very good. And what did you do in your first step?”</p><p class="zh said" lang="zh-CN">“很好。那你第一步做了什么？”</p>
+        <p class="en said">“Divided both sides by −2.”</p><p class="zh said" lang="zh-CN">“两边除以 −2。”</p>
+        <p class="en said">“Why did you divide by −2?”</p><p class="zh said" lang="zh-CN">“为什么要除以 −2 呢？”</p>
+        <p class="en said">“To get x on its own.”</p><p class="zh said" lang="zh-CN">“为了把 x 单独留下来。”</p>
+        <p class="en said">“Excellent! So why do you think the sign changes?”</p><p class="zh said" lang="zh-CN">“非常好！那你觉得，符号为什么会变？”</p>
+        <p class="en">But that is what they asked in the first place.</p><p class="zh" lang="zh-CN">可他一开始问的就是这个。</p>
+        <p class="en first">Four questions have gone by. They got the first three right, and everything they said was something they could already do. It took quite a while, and the one thing they wanted to know they still don’t know.</p><p class="zh first" lang="zh-CN">四个问题过去了，前三个他都答对了，答的全是自己早就会的东西。时间花了不少，他想知道的那一点，还是不知道。</p>
+        <p class="en">Being asked back like this would make me miserable. But I don’t think there is anything wrong with asking back in itself. <strong>What hurts is that after all those questions, the piece I am missing still hasn’t come.</strong></p><p class="zh" lang="zh-CN">被这样反问，我会很难受。但我不觉得反问本身有错。<strong>难受的是问了这么久，我缺的那一块还是没有来。</strong></p>
+        <h2 id="change-the-question-and-it-stops-hurting"><span class="no">§1</span><span><span class="en">Change the question and it stops hurting</span><span class="zh" lang="zh-CN">换一个问题，就不难受了</span></span></h2>
+        <p class="en">The same student and the same problem could also be asked this:</p><p class="zh" lang="zh-CN">同一个学生，同一道题，也可以这样问：</p>
+        <p class="en said">“3 is less than 5. Multiply both by −1 and you get −3 and −5. Which one is bigger now?”</p><p class="zh said" lang="zh-CN">“3 比 5 小。两边都乘 −1，变成 −3 和 −5，现在哪个大？”</p>
+        <p class="en">The student thinks for a moment: −3 is bigger. The order has flipped, and they have seen it for themselves. Dividing by −2 works the same way.</p><p class="zh" lang="zh-CN">学生想一下，−3 大。大小的顺序翻过来了，他自己就看见了。除以 −2 也是同一个道理。</p>
+        <figure class="fig" id="fig1">
+          <div class="flip">
+            <div class="fl-line" role="img" aria-label="A number line. 3 and 5 on the right move to −3 and −5 on the left when multiplied by −1, so 5, the larger, becomes −5, the smaller." data-aria-label-en="A number line. 3 and 5 on the right move to −3 and −5 on the left when multiplied by −1, so 5, the larger, becomes −5, the smaller." data-aria-label-zh="一条数轴。右边的 3 和 5 乘以 −1，翻到左边的 −3 和 −5；原来较大的 5，变成了较小的 −5。">
+              <span class="fl-arc" style="--r: 41.66666666666667%"></span><span class="fl-arc" style="--r: 25%"></span>
+              <span class="fl-op">× (−1)</span>
+              <span class="fl-pt fl-new" style="--x: 8.33%"><i></i><b>−5</b></span><span class="fl-pt fl-new" style="--x: 25.00%"><i></i><b>−3</b></span><span class="fl-pt fl-zero" style="--x: 50.00%"><i></i><b>0</b></span><span class="fl-pt" style="--x: 75.00%"><i></i><b>3</b></span><span class="fl-pt" style="--x: 91.67%"><i></i><b>5</b></span>
+            </div>
+            <p class="fl-say"><span class="fl-new">−5 &lt; −3</span><span class="fl-was">3 &lt; 5</span></p>
+            <p class="fl-note"><span class="en">Now −3 is the bigger one</span><span class="zh" lang="zh-CN">现在 −3 更大</span><span aria-hidden="true">·</span><span class="en">Further right is bigger</span><span class="zh" lang="zh-CN">越往右越大</span></p>
+          </div>
+          <figcaption><b><span class="en">Fig. 1</span><span class="zh" lang="zh-CN">图 1</span></b><span class="en">The question in this section, drawn. Turn both numbers round zero and their order turns with them.</span><span class="zh" lang="zh-CN">把本节的那个问题画出来：两个数一起绕着 0 翻过去，大小的顺序也跟着翻过来。</span></figcaption>
+        </figure>
+        <p class="en">This is also asking back, and it doesn’t give the answer away either, but it takes only one line. The earlier questions were all about what they could already do. This one asks about the place where they can’t.</p><p class="zh" lang="zh-CN">这也是反问，也没有把答案直接说出来，可它只用了一句。前面那几个问题，问的都是他已经会的；这个问题，问在他不会的地方。</p>
+        <p class="en">So there is not much point in arguing over whether a tutor should ask back at all. The better question is: is this one aimed at the piece they are missing?</p><p class="zh" lang="zh-CN">所以，争论“该不该反问”意义不大。更该问的是：这个问题，是冲着他缺的那一块去的吗？</p>
+        <h2 id="every-extra-question-is-paid-for-in-the-students-time"><span class="no">§2</span><span><span class="en">Every extra question is paid for in the student’s time</span><span class="zh" lang="zh-CN">每多问一句，花的是学生的时间</span></span></h2>
+        <p class="en">Asking back looks polite, as though the initiative had been handed to the student. But every question makes them stop, think, type out what they think, and wait for the next line.</p><p class="zh" lang="zh-CN">反问看起来很客气，好像把主动权交给了学生。但每一个问题，都要学生停下来想，把想法打成字，再等下一句。</p>
+        <p class="en">A set of college physics experiments published in 2007 compared going back and forth with a tutor against reading an explanation on your own. In one of them, the students who read were done in about an hour, while those who talked with a tutor needed two or three, mostly because they had so much to type. On the test at the end, no reliable difference showed between them<a class="fn" href="#source-1" aria-label="Source 1">1</a>.</p><p class="zh" lang="zh-CN">2007 年发表的一组大学物理实验，比较了和 Tutor 一问一答，与自己读讲解文字。其中一个实验里，读文字的学生大约一小时就学完了，和 Tutor 对话的学生要两三个小时，主要是因为要打很多字。最后测验，两边的成绩没有看出可靠的差别<a class="fn" href="#source-1" aria-label="资料 1">1</a>。</p>
+        <p class="en">The same set of experiments also found when dialogue really does have the edge: when beginners were studying material written for more advanced students. Then tutoring that went back and forth worked clearly better than reading alone.</p><p class="zh" lang="zh-CN">同一组实验也找到了对话真正占优势的时候：初学者去学写给更高水平学生的内容，这时候有来有回的辅导，效果明显好过自己读。</p>
+        <p class="en">Those systems are nearly twenty years old, and the results can’t simply be applied to today’s AI tutors. What I take from them is this: a conversation is worth the time when the student really lacks something it can supply. If it hasn’t found the gap, the extra time is wasted.</p><p class="zh" lang="zh-CN">那是近二十年前的系统，不能直接套到今天的 AI Tutor 上。我从里面读到的是：对话值得花时间，前提是学生真的缺它能补上的东西。没找准缺口，多花的时间就白花了。</p>
+        <h2 id="where-the-unnecessary-questions-come-from"><span class="no">§3</span><span><span class="en">Where the unnecessary questions come from</span><span class="zh" lang="zh-CN">多余的问题是怎么来的</span></span></h2>
+        <p class="en">I think the most common reason is a failure to predict the state the student is in.</p><p class="zh" lang="zh-CN">我觉得最常见的原因，是没有预测好学生的状态。</p>
+        <p class="en">The student at the beginning had already said a lot in that first sentence. They knew to divide by −2 and knew the sign had to change. They just didn’t know why. The tutor didn’t read any of that, so all it could do was start asking from the beginning.</p><p class="zh" lang="zh-CN">开头那个学生，第一句话里已经说了很多。他知道要除以 −2，也知道符号要变，只是不知道为什么。Tutor 没有读出这些，就只好从头问起。</p>
+        <figure class="fig" id="fig2">
+          <div class="heard">
+            <p class="hd-q"><span class="en">“To solve −2x &lt; 6 I <u>divide both sides by −2</u><sup>1</sup>. <em>Why</em><sup>3</sup> does the <u>less-than sign have to turn into a greater-than sign</u><sup>2</sup>?”</span><span class="zh" lang="zh-CN">“解 −2x &lt; 6，<u>两边除以 −2</u><sup>1</sup>，<em>为什么</em><sup>3</sup><u>小于号要变成大于号</u><sup>2</sup>？”</span></p>
+            <ol class="hd-list">
+              <li><span class="en hd-k">Already said</span><span class="zh hd-k" lang="zh-CN">已经说了</span><span class="en hd-v">The first step</span><span class="zh hd-v" lang="zh-CN">第一步是什么</span><span class="hd-a"><span class="en">The tutor asked:</span><span class="zh" lang="zh-CN">Tutor 问的是：</span> <span class="en">“And what did you do in your first step?” “Why did you divide by −2?”</span><span class="zh" lang="zh-CN">“那你第一步做了什么？”“为什么要除以 −2 呢？”</span></span></li><li><span class="en hd-k">Already said</span><span class="zh hd-k" lang="zh-CN">已经说了</span><span class="en hd-v">What the signs mean, and that they change</span><span class="zh hd-v" lang="zh-CN">符号的意思，以及它会变</span><span class="hd-a"><span class="en">The tutor asked:</span><span class="zh" lang="zh-CN">Tutor 问的是：</span> <span class="en">“First, tell me: what does an inequality mean?”</span><span class="zh" lang="zh-CN">“你先说说，不等式是什么意思？”</span></span></li><li class="now"><span class="en hd-k">Missing</span><span class="zh hd-k" lang="zh-CN">缺的这一块</span><span class="en hd-v">Why</span><span class="zh hd-v" lang="zh-CN">为什么</span><span class="hd-a"><span class="en">The tutor asked:</span><span class="zh" lang="zh-CN">Tutor 问的是：</span> <span class="en">“So why do you think the sign changes?”</span><span class="zh" lang="zh-CN">“那你觉得，符号为什么会变？”</span></span></li>
+            </ol>
+          </div>
+          <figcaption><b><span class="en">Fig. 2</span><span class="zh" lang="zh-CN">图 2</span></b><span class="en">The student’s first sentence, read closely, beside the tutor’s four questions. Three ask for what the sentence already says; the last hands the student’s own question back.</span><span class="zh" lang="zh-CN">把学生的第一句话读细一点，再和 Tutor 的四个问题对照：三个问的是这句话里已经有的，最后一个把学生自己的问题又还给了他。</span></figcaption>
+        </figure>
+        <p class="en">Reading a student really is hard, and people often do it badly too. In 2004, Chi and her colleagues went back over records of one-to-one tutoring and found that the tutors could judge whether students had grasped the correct knowledge. But when a student had an understanding of their own that was different, the tutors judged it very poorly<a class="fn" href="#source-2" aria-label="Source 2">2</a>.</p><p class="zh" lang="zh-CN">读懂一个学生确实很难，人也常常做不好。2004 年，Chi 和同事重新分析了一对一辅导的记录，发现辅导者能判断学生有没有掌握正确的知识；可当学生心里有一套自己的、不一样的理解时，他们判断得很差<a class="fn" href="#source-2" aria-label="资料 2">2</a>。</p>
+        <p class="en">Another reason lies in the rules. <a class="xref" href="../just-tell-me-the-answer/index.html">“Don’t just give the answer”</a> is a good rule, but it easily turns into “always reply with a question.” A tutor that follows it never lets anything slip, and the student comes away with nothing.</p><p class="zh" lang="zh-CN">还有一个原因出在规矩上。<a class="xref" href="../just-tell-me-the-answer/index.html">“不要直接给答案”</a>是一条好规矩，可它很容易变成“永远回一个问题”。照着做的 Tutor，每一句都没有说漏嘴，学生却什么也没有得到。</p>
+        <p class="en">This is something to watch for when judging a tutor as well. If all you check is whether it gave the answer away, those four questions would all count as good work.</p><p class="zh" lang="zh-CN">评价一个 Tutor 的时候，也要小心这一点。如果只检查它有没有说出答案，那四个问题就全都算好表现了。</p>
+        <h2 id="at-a-first-meeting-nobody-can-guess-right"><span class="no">§4</span><span><span class="en">At a first meeting, nobody can guess right</span><span class="zh" lang="zh-CN">第一次见面，谁都猜不准</span></span></h2>
+        <p class="en">To predict accurately what a student is missing, today’s few sentences are not enough.</p><p class="zh" lang="zh-CN">要预测准一个学生缺什么，光靠今天这几句话是不够的。</p>
+        <p class="en">The first time someone uses a tutor, all it has to go on is the little they have said today. From that little, it may be able to see where they are stuck on this problem, but not what this person is really missing. Were negative numbers never properly learned? Do they panic at the sight of symbols? Or do they keep tripping over the same kind of problem?</p><p class="zh" lang="zh-CN">一个人第一次用某个 Tutor，能给它的信息只有今天说的那一点点。凭这一点点，它也许看得出这道题卡在哪里，却看不出这个人到底缺什么：是负数没学扎实，是一看到符号就慌，还是总在同一类题上摔倒？</p>
+        <p class="en">So I think a good tutor needs a very good memory. What it has to remember is often the small details of a conversation: they slipped on a minus sign last month too; when they say “got it,” sometimes they haven’t yet; giving them an actual number works better than explaining the theorem. Only when these fragments are put together can it work out the state they are in now, and the piece they are missing.</p><p class="zh" lang="zh-CN">所以我觉得，好的 Tutor 需要非常好的记忆。它要记住的，常常是对话里的一些细枝末节：他上个月也在负号上错过；他说“懂了”的时候，有时其实还没懂；给他举一个具体的数，比讲定理更管用。这些碎片放在一起，才推得出他现在的状态，和他缺的那一块。</p>
+        <p class="en"><strong>The right direction is to become more accurate with use: to locate the state they are in at this moment, dynamically and precisely, rather than fixing them in one state.</strong></p><p class="zh" lang="zh-CN"><strong>正确的方向应该是越用越准：动态地、精准地定位他此刻的状态，而不是把他固定在一种状态里。</strong></p>
+        <p class="en">It is the same with teachers. A study published in 2018 analyzed data from US elementary schools and found that when students had the same teacher again in a later grade, their scores went up by a small but reliable amount<a class="fn" href="#source-3" aria-label="Source 3">3</a>. The paper is called “A teacher who knows me.” There may well be more than one reason, but the direction fits what I feel.</p><p class="zh" lang="zh-CN">老师也是这样。2018 年的一项研究分析了美国小学的数据，发现学生升上去以后再遇到同一位老师，成绩会有小幅但可靠的提高<a class="fn" href="#source-3" aria-label="资料 3">3</a>。论文的名字就叫“一位了解我的老师”。原因未必只有一个，但方向和我的感觉一致。</p>
+        <p class="en">Software started doing this a long time ago as well. One programming tutor from the 1990s watched students work through exercises and kept updating its estimate: have they learned this rule or not<a class="fn" href="#source-4" aria-label="Source 4">4</a>? What it kept track of then was the rules of one course. What has to be remembered today is a person.</p><p class="zh" lang="zh-CN">软件也很早就开始做这件事了。上世纪 90 年代的一种编程辅导软件，会一边看学生做题，一边更新自己的估计：这条规则，他学会了没有<a class="fn" href="#source-4" aria-label="资料 4">4</a>。那时记的是一门课里的一条条规则，今天要记的是一个人。</p>
+        <p class="en">The difficulty is that this state keeps changing. What they couldn’t do last month they may be able to do today. What was clear yesterday goes wrong again today because they are tired. So every conversation has to locate them afresh. What was written down before is a clue, not a conclusion. It has to be open to change at any time, and students have to be able to see it and correct it themselves.</p><p class="zh" lang="zh-CN">难就难在，这个状态一直在变。他上个月不会的，今天可能已经会了；昨天还很清楚的，今天累了，又会出错。所以每一次对话，都要重新定位一次。以前记下来的东西是线索，不是结论，要随时准备改，也要让学生自己看得到、改得了。</p>
+        <figure class="fig" id="fig3">
+          <div class="memo">
+            <ol>
+              <li class="mm-gone"><span class="en mm-d">Last month</span><span class="zh mm-d" lang="zh-CN">上个月</span><span class="en mm-v">Slips on the minus sign</span><span class="zh mm-v" lang="zh-CN">会在负号上出错</span><span class="en mm-n">Gets it right today</span><span class="zh mm-n" lang="zh-CN">今天做对了</span></li><li><span class="en mm-d">Two weeks ago</span><span class="zh mm-d" lang="zh-CN">两周前</span><span class="en mm-v">Says “got it” when sometimes they haven’t yet</span><span class="zh mm-v" lang="zh-CN">说“懂了”的时候，有时还没懂</span><span class="en mm-n">Try one problem before moving on</span><span class="zh mm-n" lang="zh-CN">先试一道，再往下走</span></li><li class="mm-keep"><span class="en mm-d">Last week</span><span class="zh mm-d" lang="zh-CN">上周</span><span class="en mm-v">An actual number helps more than the theorem</span><span class="zh mm-v" lang="zh-CN">举一个具体的数，比讲定理更管用</span><span class="en mm-n">Still true</span><span class="zh mm-n" lang="zh-CN">现在还是这样</span></li><li class="mm-gone"><span class="en mm-d">Yesterday</span><span class="zh mm-d" lang="zh-CN">昨天</span><span class="en mm-v">Clear about why the sign flips</span><span class="zh mm-v" lang="zh-CN">明白符号为什么会翻过来</span><span class="en mm-n">Wrong again. Tired? Look once more tomorrow</span><span class="zh mm-n" lang="zh-CN">又错了。是累了吗？明天再看一次</span></li>
+            </ol>
+            <p class="mm-label"><span class="mm-d"><span class="en">A label</span><span class="zh" lang="zh-CN">标签</span></span><span class="mm-v"><span class="en">“You’re just no good at negative numbers.”</span><span class="zh" lang="zh-CN">“你就是负数不行。”</span></span><span class="mm-n"><span class="en">No date. Nothing left to check</span><span class="zh" lang="zh-CN">没有日期，也不再核对</span></span></p>
+          </div>
+          <figcaption><b><span class="en">Fig. 3</span><span class="zh" lang="zh-CN">图 3</span></b><span class="en">What a memory of clues could look like: each note has a date and is checked again. Constructed from this section’s examples, not the notes of a real tutor or student.</span><span class="zh" lang="zh-CN">一份“线索”式的记忆可以是什么样子：每一条都有日期，每一次都再核对。根据本节的例子构造，不是真实 Tutor 或学生的记录。</span></figcaption>
+        </figure>
+        <p class="en">Once a state is fixed, memory turns into <a class="xref" href="../arrogance-is-not-what-you-need/index.html#from-cant-solve-this-to-cant-be-taught">a label</a>: “You’re just no good at negative numbers.”</p><p class="zh" lang="zh-CN">状态一旦被固定下来，记忆就变成了<a class="xref" href="../arrogance-is-not-what-you-need/index.html#from-cant-solve-this-to-cant-be-taught">一张标签</a>：“你就是负数不行。”</p>
+        <p class="en">If the tutor had a memory that was always being updated, those first three questions would not need asking. It would already know they can do the earlier steps, and could go straight to the piece about negative numbers.</p><p class="zh" lang="zh-CN">如果 Tutor 有一份随时更新的记忆，开头那三个问题就不用问了。它早就知道他会做前面的步骤，可以直接去碰负数那一块。</p>
+        <h2 id="two-checks-before-you-ask"><span class="no">§5</span><span><span class="en">Two checks before you ask</span><span class="zh" lang="zh-CN">问之前，先过两关</span></span></h2>
+        <p class="en">The method can be simple: before you ask, check two things.</p><p class="zh" lang="zh-CN">办法可以很简单，问之前先检查两件事。</p>
+        <p class="en"><strong>First, have they already told me?</strong> “What did you do in your first step?” The student had answered that in their very first sentence.</p><p class="zh" lang="zh-CN"><strong>第一，他是不是已经告诉我了？</strong> “你第一步做了什么？”这个问题，学生在第一句话里就答过了。</p>
+        <p class="en"><strong>Second, if they answer differently, will I do anything differently?</strong> If I am going to say the same thing whatever they reply, there is no need to ask. Just say it.</p><p class="zh" lang="zh-CN"><strong>第二，他答得不一样，我会不会做得不一样？</strong> 如果不管他怎么回答，我接下来要说的都是同一段话，那就不用问，直接说。</p>
+        <p class="en">The education scholar Dylan Wiliam describes a kind of classroom question he calls a hinge question, a question at the turning point: it is asked in the middle of a lesson, every student has to answer, and the teacher decides from the answers whether to move on or go back over it again<a class="fn" href="#source-5" aria-label="Source 5">5</a>. Questions like this are useful because the answer changes the next step.</p><p class="zh" lang="zh-CN">教育学者 Dylan Wiliam 讲过一种课堂提问，叫 hinge question，可以理解成“转折处的问题”：在一节课的中间问，每个学生都要回答，老师根据回答决定是往下讲，还是回头再讲一遍<a class="fn" href="#source-5" aria-label="资料 5">5</a>。这种问题有用，是因为答案会改变下一步。</p>
+        <p class="en">Look again at the question about 3 and 5. If they say “−3 is bigger,” we can go straight back to −2x &lt; 6. If they say “−5 is bigger,” they aren’t yet clear about the size of negative numbers, and we need to look at a number line first. Two answers lead to two different next steps. A question like that is worth asking.</p><p class="zh" lang="zh-CN">再看 3 和 5 的那个问题。他答“−3 大”，就可以马上回到 −2x &lt; 6。他答“−5 大”，说明负数的大小还没弄清，要先去看数轴。两种回答，通向两个不同的下一步。这样的问题值得问。</p>
+        <h2 id="when-you-cant-tell-give-one-small-step-first"><span class="no">§6</span><span><span class="en">When you can’t tell, give one small step first</span><span class="zh" lang="zh-CN">猜不准的时候，先给一小步</span></span></h2>
+        <p class="en">At a first meeting, or when there are no clues in its memory yet, a tutor really doesn’t know what the student is missing.</p><p class="zh" lang="zh-CN">第一次见面，或者记忆里还没有线索的时候，Tutor 是真的不知道学生缺什么。</p>
+        <p class="en">Of course it can ask then. But it is best to ask only one question, and to make it easy to answer:</p><p class="zh" lang="zh-CN">这时候当然可以问，但最好只问一个，而且要让他容易回答：</p>
+        <p class="en said">“Are you not sure what to divide by, or is it that you don’t see why the sign changes?”</p><p class="zh said" lang="zh-CN">“你是不确定该除以几，还是不明白符号为什么会变？”</p>
+        <p class="en">Or it can do the reverse: give one small step first, and see whether they can take it from there:</p><p class="zh" lang="zh-CN">也可以反过来，先给一小步，看他接不接得住：</p>
+        <p class="en said">“When you multiply or divide both sides by a negative number, the order flips. For example, 3 &lt; 5, but −3 &gt; −5.”</p><p class="zh said" lang="zh-CN">“两边乘或除以一个负数，大小的顺序会翻过来。比如 3 &lt; 5，可是 −3 &gt; −5。”</p>
+        <p class="en">If they say, “Oh, I get it,” let them try one, and if they can do it, move on. If they ask, “Why does it flip?”, the piece they are missing has come into view. Giving a small step is also a way of asking, and it is the tutor who gives first.</p><p class="zh" lang="zh-CN">如果他说“哦，懂了”，再让他试一道，会做就可以往下走。如果他问“为什么会翻过来”，他缺的那一块就露出来了。给一小步，也是一种提问，而且先付出的是 Tutor。</p>
+        <p class="en">A good question makes you feel that the other person has understood where you are stuck. Being asked like that doesn’t hurt at all.</p><p class="zh" lang="zh-CN">一个好问题会让人觉得，对方听懂了我卡在哪里。被这样问，一点也不难受。</p>
+        <aside class="callout boundary">
+          <p class="kicker"><span class="en">Evidence boundary</span><span class="zh" lang="zh-CN">证据边界</span></p>
+          
+          <p class="en">This is an opinion essay, not a TutorBench result. The conversations in it are examples written to make the point, not real replies from any product.</p><p class="zh" lang="zh-CN">本文是观点文章，不是 TutorBench 的评测结果。文中的对话是为了说明而写的例子，不是某个产品的真实回复。</p>
+        </aside>
+        <section class="sources" aria-labelledby="sources">
+          <h2 id="sources" class="src-h"><span class="en">Sources and further reading</span><span class="zh" lang="zh-CN">资料来源与延伸阅读</span></h2>
+          <ol class="notes-list"><li id="source-1"><span><a href="https://doi.org/10.1080/03640210709336984" rel="noopener"><span class="en">VanLehn, Graesser, Jackson, Jordan, Olney &amp; Rosé (2007), Cognitive Science 31(1), 3–62: When are tutorial dialogues more effective than reading?</span><span class="zh" lang="zh-CN">VanLehn、Graesser、Jackson、Jordan、Olney &amp; Rosé（2007），《认知科学》31(1)，3–62：When Are Tutorial Dialogues More Effective Than Reading?（辅导对话什么时候比阅读更有效？）</span></a></span></li><li id="source-2"><span><a href="https://doi.org/10.1207/s1532690xci2203_4" rel="noopener"><span class="en">Chi, Siler &amp; Jeong (2004), Cognition and Instruction 22(3), 363–387: Can tutors monitor students’ understanding accurately?</span><span class="zh" lang="zh-CN">Chi、Siler &amp; Jeong（2004），《认知与教学》22(3)，363–387：Can Tutors Monitor Students’ Understanding Accurately?（辅导者能准确掌握学生的理解吗？）</span></a></span></li><li id="source-3"><span><a href="https://doi.org/10.1016/j.econedurev.2018.03.004" rel="noopener"><span class="en">Hill &amp; Jones (2018), Economics of Education Review 64, 1–12: A teacher who knows me: The academic benefits of repeat student-teacher matches</span><span class="zh" lang="zh-CN">Hill &amp; Jones（2018），《教育经济学评论》64，1–12：A Teacher Who Knows Me（一位了解我的老师：再次遇到同一位老师的学业收益）</span></a></span></li><li id="source-4"><span><a href="https://doi.org/10.1007/BF01099821" rel="noopener"><span class="en">Corbett &amp; Anderson (1994), User Modeling and User-Adapted Interaction 4, 253–278: Knowledge tracing: Modeling the acquisition of procedural knowledge</span><span class="zh" lang="zh-CN">Corbett &amp; Anderson（1994），User Modeling and User-Adapted Interaction 4，253–278：Knowledge Tracing（知识追踪：为程序性知识的习得建模）</span></a></span></li><li id="source-5"><span><a href="https://ascd.org/el/articles/designing-great-hinge-questions" rel="noopener"><span class="en">Wiliam (2015), Educational Leadership 73(1): Designing great hinge questions</span><span class="zh" lang="zh-CN">Wiliam（2015），Educational Leadership 73(1)：Designing Great Hinge Questions（设计好的转折问题）</span></a></span></li></ol>
+        </section>
+      </div>
+      <p class="en jx-out">Now judge one yourself: a student, a tutor’s reply, one decision. <a href="../../micro-review/index.html">Try Micro-Review, about 60 seconds</a></p><p class="zh jx-out" lang="zh-CN">轮到你来判断：一个学生，一段 Tutor 的回复，一个决定。<a href="../../micro-review/index.html">试试微评审，大约 60 秒</a></p>
+      <div class="essay-cite">
+        <p class="kicker"><span class="en">Cite this essay</span><span class="zh" lang="zh-CN">引用本文</span></p>
+        <p id="cite-text"><span class="en">Teachometry. “Stop Answering Me with Questions.” Teachometry Essays, December 25, 2026. https://teachometry.com/blog/stop-answering-me-with-questions/</span><span class="zh" lang="zh-CN">Teachometry。《别再反问我了》。Teachometry 札记，2026 年 12 月 25 日。https://teachometry.com/zh-cn/blog/stop-answering-me-with-questions/</span></p>
+        <button type="button" class="cite-copy" data-copy-from="cite-text"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button>
+      </div>
+      <div class="essay-end-share">
+          <div class="essay-share" data-share hidden>
+            <button type="button" class="share-btn kicker" data-share-toggle aria-expanded="false" aria-controls="share-list-end"><svg class="share-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.9 2.9 0 0 0 4.1 0l2.2-2.2a2.9 2.9 0 0 0-4.1-4.1l-.9.9"/><path d="M9.4 6.6a2.9 2.9 0 0 0-4.1 0L3.1 8.8a2.9 2.9 0 0 0 4.1 4.1l.9-.9"/></svg><span class="share-idle"><span class="en">Share</span><span class="zh" lang="zh-CN">分享</span></span><span class="share-done"><span class="en">Link copied</span><span class="zh" lang="zh-CN">链接已复制</span></span></button>
+            <div class="share-list" id="share-list-end" data-share-list role="group" aria-label="Share this essay" data-aria-label-en="Share this essay" data-aria-label-zh="分享这篇文章" hidden>
+              <button type="button" class="share-item" data-share-copy data-state="idle"><span class="share-idle"><span class="en">Copy link</span><span class="zh" lang="zh-CN">复制链接</span></span><span class="share-fail"><span class="en">Copy it from here</span><span class="zh" lang="zh-CN">请在下面复制</span></span></button>
+              <input class="share-field" data-share-field type="text" readonly hidden aria-label="Link to this essay" data-aria-label-en="Link to this essay" data-aria-label-zh="这篇文章的链接">
+              <a class="share-item" data-share-x href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer" aria-label="Post on X (opens in a new tab)" data-aria-label-en="Post on X (opens in a new tab)" data-aria-label-zh="发到 X（在新标签页打开）"><span><span class="en">Post on X</span><span class="zh" lang="zh-CN">发到 X</span></span><svg class="share-out" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 8.5l5-5M4.5 3.5h4v4"/></svg></a>
+              <button type="button" class="share-item" data-share-native hidden><span><span class="en">More…</span><span class="zh" lang="zh-CN">更多…</span></span></button>
+            </div>
+            <span class="share-said" data-share-said role="status"></span>
+          </div>
+      </div>
+    </article>
+  </div>
+
+  <section class="nx" aria-label="Next essay" data-aria-label-en="Next essay" data-aria-label-zh="下一篇">
+    <a href="../minimal-cognitive-steps/index.html" data-turn="next">
+      <span class="nx-pic"><img src="../../assets/journal/stones.webp" srcset="../../assets/journal/stones.webp 900w, ../../assets/journal/stones-2x.webp 1980w" sizes="(max-width: 860px) 100vw, 50vw" alt="" width="900" height="1100" loading="lazy" decoding="async" style="object-position:50% 72%"></span>
+      <span class="nx-copy">
+        <span class="nx-k"><span class="en">Next essay</span><span class="zh" lang="zh-CN">下一篇</span></span>
+        <span class="essay-title is-essay zh-keep" style="--en:6.6;--zh:6"><span class="en">Where Did the Last Student Go?</span><span class="zh" lang="zh-CN">最后一名哪里去了？</span></span>
+        <span class="nx-dek"><span class="en">If we accept that human cognition and a human lifetime are both limited, what can education still do for a person?</span><span class="zh" lang="zh-CN">在承认人的认知能力和生命时间都有限的前提下，教育还能为一个人做些什么？</span></span>
+        <span class="nx-when"><span class="en">November 30, 2026</span><span class="zh" lang="zh-CN">2026 年 11 月 30 日</span><span class="en">, 7 min</span><span class="zh" lang="zh-CN">，7 分钟</span></span>
+      </span>
+    </a>
+  </section>
+  <nav class="wrap essay-nav nx-also" data-aria-label-en="Essays" data-aria-label-zh="札记" aria-label="Essays">
+    <a class="nx-same" href="../the-classroom-does-not-need-30-robots/index.html"><img data-cover src="../../assets/journal/hooks-440.webp" alt="" width="440" height="538" loading="lazy" decoding="async"><span><span class="kicker"><span class="en">Also on teaching</span><span class="zh" lang="zh-CN">同样谈教学</span></span><span class="t"><span class="en">The Classroom Does Not Need 30 Robots</span><span class="zh" lang="zh-CN">课堂不需要 30 个机器人</span></span></span></a>
+    <a class="prev" data-turn="prev" href="../just-tell-me-the-answer/index.html"><span class="kicker"><span class="en">Previous essay</span><span class="zh" lang="zh-CN">上一篇</span></span><span class="t"><span class="en">“Just Tell Me the Answer”</span><span class="zh" lang="zh-CN">“直接告诉我答案”</span></span></a>
+    <a class="all kicker" href="../index.html"><span class="en">All essays</span><span class="zh" lang="zh-CN">全部札记</span></a>
+  </nav>
+</main>
+
+<footer class="foot" id="colophon">
+  <div class="wrap">
+    <p class="foot-mast"><a href="../../issues/index.html"><span class="en">Vol. 0, No. 2</span><span class="zh" lang="zh-CN">第 0 卷第 2 期</span></a><span><span class="en">Open instruments for teaching quality</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器</span></span><span>2026</span></p>
+    <p class="foot-word"><img src="../../assets/logo/teachometry-signature.svg" alt="Teachometry" width="1070" height="298" loading="lazy" decoding="async"></p>
+    <div class="foot-grid">
+      <nav aria-label="Footer">
+        <p class="foot-h"><span class="en">The product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <a href="../../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+        <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+        <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../../observatory/index.html"><span class="en">Observatory</span><span class="zh" lang="zh-CN">观测台</span></a>
+        <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+      </nav>
+      <nav aria-label="Resources">
+        <p class="foot-h"><span class="en">To read</span><span class="zh" lang="zh-CN">阅读</span></p>
+        <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+        <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <a href="../../issues/index.html"><span class="en">Back issues</span><span class="zh" lang="zh-CN">往期</span></a>
+        <a class="en" href="../../blog/feed.xml">RSS</a><a class="zh" lang="zh-CN" href="../../zh-cn/blog/feed.xml">RSS</a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
+      </nav>
+      <nav aria-label="Project">
+        <p class="foot-h"><span class="en">The project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="../../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
+      </nav>
+      <figure class="foot-code">
+        <img src="../../assets/cases/spectrum.svg" width="270" height="62" loading="lazy" decoding="async" alt="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-en="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-zh="全部公开案例叠加后的光谱：线越粗，测这项能力的案例越多。">
+        <figcaption><span><span class="en">48 cases</span><span class="zh" lang="zh-CN">48 个案例</span></span><span><span class="en">27 capabilities</span><span class="zh" lang="zh-CN">27 项能力</span></span></figcaption>
+      </figure>
+    </div>
+    <div class="foot-legal">
+      <p><span class="en">© 2026 Teachometry. Developer Preview. Software Apache-2.0, content CC&nbsp;BY&nbsp;4.0.</span><span class="zh" lang="zh-CN">© 2026 Teachometry，开发者预览。软件 Apache-2.0，内容 CC&nbsp;BY&nbsp;4.0。</span></p>
+      <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
+      <p class="tb-line"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      <a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a>
+    </div>
+  </div>
+</footer>
+
+<script src="../../spectrum.js"></script>
+<script src="../../search.js"></script>
+<script src="../../viewer.js"></script>
+<script src="../../share.js"></script>
+<script src="../../essay.js"></script>
+<script>
+  // bilingual alt text and tab title follow the language toggle
+  (function () {
+    var T = { en: "Stop Answering Me with Questions — Teachometry", zh: "别再反问我了 — Teachometry" };
+    function apply() {
+      var zh = document.documentElement.getAttribute("data-lang") === "zh";
+      if (!document.documentElement.hasAttribute("data-route-lang")) document.title = zh ? T.zh : T.en;
+      Array.prototype.forEach.call(document.querySelectorAll("img[data-alt-en]"), function (im) { im.alt = im.getAttribute(zh ? "data-alt-zh" : "data-alt-en"); });
+    }
+    apply(); document.addEventListener("langchange", apply);
+  })();
+</script>
+</body>
+</html>

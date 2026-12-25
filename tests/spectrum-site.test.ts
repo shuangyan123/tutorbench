@@ -125,7 +125,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
 
     const index = await page(`${locale}blog/index.html`);
     assert.ok(index.includes(`href="${slug}/"`), "new essay not linked on Journal index");
-    assert.ok(/(?:Every essay|全部)<\/span><small>13<\/small>/u.test(index), "index count was not updated");
+    assert.ok(/(?:Every essay|全部)<\/span><small>15<\/small>/u.test(index), "index count was not updated");
 
     for (const [oldSlug, section] of old) {
       const oldRoute = `${locale}blog/${oldSlug}/`;
@@ -190,7 +190,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
       assert.ok(article.includes(`https://doi.org/${doi}`), `source link ${doi}`);
     }
     assert.ok(article.includes("assets/journal/podium.webp"), "cover plate");
-    assert.ok(stripTags(article, "").includes(locale ? "札记，第 7 篇，共 13 篇" : "Essays, 7 of 13"), "essay number");
+    assert.ok(stripTags(article, "").includes(locale ? "札记，第 9 篇，共 15 篇" : "Essays, 9 of 15"), "essay number");
     const index = await page(`${locale}blog/index.html`);
     assert.ok(index.indexOf(`href="${winning}/"`) >= 0 && index.indexOf(`href="${winning}/"`) < index.indexOf(`href="${arrogance}/"`), "essays are listed newest first");
   }
@@ -200,11 +200,11 @@ test("public data and discovery files are unchanged by the redesign", async () =
   const progress = "why-technological-progress-makes-us-fear";
   const truth = "seeking-truth-or-proving-ourselves-right";
   const trio = [
-    { slug: learn, card: "essay-learn", cover: "lens", n: 4, sections: 5, sources: 3, title: "Why Learn When AI Is Smarter Than Us?", zh: "当 AI 比人类更聪明，学习还有什么意义？",
+    { slug: learn, card: "essay-learn", cover: "lens", n: 6, sections: 5, sources: 3, title: "Why Learn When AI Is Smarter Than Us?", zh: "当 AI 比人类更聪明，学习还有什么意义？",
       dois: ["10.1037/0003-066X.55.1.68", "10.1207/s15326985ep4102_4"], links: [`../${progress}/`] },
-    { slug: progress, card: "essay-progress", cover: "timeclock", n: 5, sections: 6, sources: 5, title: "Why Does Technological Progress Make Us Fear the Future?", zh: "为什么技术越进步，人们反而越害怕未来？",
+    { slug: progress, card: "essay-progress", cover: "timeclock", n: 7, sections: 6, sources: 5, title: "Why Does Technological Progress Make Us Fear the Future?", zh: "为什么技术越进步，人们反而越害怕未来？",
       dois: ["10.1257/jep.33.2.3"], links: [] },
-    { slug: truth, card: "essay-truth", cover: "compass", n: 6, sections: 6, sources: 7, title: "Are We Seeking Truth, or Trying to Prove Ourselves Right?", zh: "我们是在追求真理，还是在证明自己正确？",
+    { slug: truth, card: "essay-truth", cover: "compass", n: 8, sections: 6, sources: 7, title: "Are We Seeking Truth, or Trying to Prove Ourselves Right?", zh: "我们是在追求真理，还是在证明自己正确？",
       dois: ["10.1037/0033-2909.108.3.480", "10.1017/S0140525X10000968"], links: [`../${progress}/#${journalEssaySectionId(progress, 4)}`, `../${learn}/`, `../${progress}/`] },
   ];
   for (const locale of ["", "zh-cn/"]) {
@@ -230,7 +230,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
       for (const doi of essay.dois) assert.ok(article.includes(`https://doi.org/${doi}`), `${route}: source link ${doi}`);
       for (const link of essay.links) assert.ok(article.includes(`<a class="xref" href="${link}"`), `${route}: link ${link}`);
       assert.ok(article.includes(`assets/journal/${essay.cover}.webp`), "cover plate");
-      assert.ok(stripTags(article, "").includes(locale ? `札记，第 ${essay.n} 篇，共 13 篇` : `Essays, ${essay.n} of 13`), "essay number");
+      assert.ok(stripTags(article, "").includes(locale ? `札记，第 ${essay.n} 篇，共 15 篇` : `Essays, ${essay.n} of 15`), "essay number");
     }
     const order = [learn, progress, truth, winning];
     const at = (html: string, needle: (slug: string) => string) => order.map((slug) => html.indexOf(needle(slug)));
@@ -245,16 +245,15 @@ test("public data and discovery files are unchanged by the redesign", async () =
   const limits = "measuring-cognitive-limits";
   const writing = "direct-knowledge-acquisition";
   const trio30 = [
-    { slug: steps, card: "essay-steps", cover: "stones", n: 1, sections: 5, sources: 7, title: "Where Did the Last Student Go?", zh: "最后一名哪里去了？",
+    { slug: steps, card: "essay-steps", cover: "stones", n: 3, sections: 5, sources: 7, title: "Where Did the Last Student Go?", zh: "最后一名哪里去了？",
       dois: ["10.1016/j.tics.2004.05.002", "10.1080/00461526809528968", "10.1007/s10648-019-09465-5", "10.2307/j.ctvjf9vz4.11"], links: [`../${arrogance}/#${arroganceSectionId(3)}`, `../${learn}/#${journalEssaySectionId(learn, 5)}`], figures: ["descent", "reframe", "budget"] },
-    { slug: limits, card: "essay-limits", cover: "vine", n: 2, sections: 6, sources: 7, title: "Can We Measure the Limits of Human Cognition?", zh: "人类的认知极限能否被测量？",
+    { slug: limits, card: "essay-limits", cover: "vine", n: 4, sections: 6, sources: 7, title: "Can We Measure the Limits of Human Cognition?", zh: "人类的认知极限能否被测量？",
       dois: ["10.1073/pnas.1222154110", "10.1038/ncomms9453", "10.1523/JNEUROSCI.1750-23.2024"], links: [`../${steps}/`], figures: ["instruments", "quad"] },
-    { slug: writing, card: "essay-writing", cover: "musicbox", n: 3, sections: 7, sources: 7, title: "What If Knowledge Could Be Written Directly into the Brain?", zh: "如果知识可以直接写入大脑",
+    { slug: writing, card: "essay-writing", cover: "musicbox", n: 5, sections: 7, sources: 7, title: "What If Knowledge Could Be Written Directly into the Brain?", zh: "如果知识可以直接写入大脑",
       dois: ["10.1523/ENEURO.0038-18.2018", "10.1523/ENEURO.0193-18.2018", "10.1038/s41593-019-0389-0", "10.1126/science.1212003"], links: [`../${steps}/`, `../${learn}/#${journalEssaySectionId(learn, 1)}`], figures: ["routes", "strata"] },
   ];
   for (const locale of ["", "zh-cn/"]) {
     const index = await page(`${locale}blog/index.html`);
-    const home = await page(`${locale}index.html`);
     for (const essay of trio30) {
       const route = `${locale}blog/${essay.slug}/`;
       assert.ok(await isFile(join(spectrum, route, "index.html")), route);
@@ -277,12 +276,57 @@ test("public data and discovery files are unchanged by the redesign", async () =
       for (const link of essay.links) assert.ok(article.includes(`<a class="xref" href="${link}"`), `${route}: link ${link}`);
       for (const figure of essay.figures) assert.ok(article.includes(`class="${figure}"`), `${route}: figure ${figure}`);
       assert.ok(article.includes(`assets/journal/${essay.cover}.webp`), "cover plate");
-      assert.ok(stripTags(article, "").includes(locale ? `札记，第 ${essay.n} 篇，共 13 篇` : `Essays, ${essay.n} of 13`), "essay number");
-      assert.ok(home.includes(`blog/${essay.slug}/`), `${route}: not on the home page`);
+      assert.ok(stripTags(article, "").includes(locale ? `札记，第 ${essay.n} 篇，共 15 篇` : `Essays, ${essay.n} of 15`), "essay number");
     }
-    const order = [steps, limits, writing, learn];
-    const at = (html: string, needle: (slug: string) => string) => order.map((slug) => html.indexOf(needle(slug)));
-    for (const [where, positions] of [["Journal index", at(index, (slug) => `href="${slug}/"`)], ["home page", at(home, (slug) => `blog/${slug}/`)]] as const) {
+    const positions = [steps, limits, writing, learn].map((slug) => index.indexOf(`href="${slug}/"`));
+    assert.ok(positions.every((position) => position >= 0), "Journal index: an essay is missing");
+    assert.deepEqual(positions, [...positions].sort((a, b) => a - b), "Journal index: the essays are in order");
+  }
+
+  // the two essays of the second issue (25 December 2026): the same checks, and their place at the head of the Journal and the home page
+  const answer = "just-tell-me-the-answer";
+  const asking = "stop-answering-me-with-questions";
+  const pair = [
+    { slug: answer, card: "essay-answer", cover: "pool", n: 1, sections: 7, sources: 5, title: "“Just Tell Me the Answer”", zh: "“直接告诉我答案”",
+      cite: ["Teachometry. “‘Just Tell Me the Answer.’” Teachometry Essays, December 25, 2026.", "Teachometry。《“直接告诉我答案”》。"],
+      dois: ["10.1186/s41235-017-0065-4", "10.1037/bul0000443", "10.1103/PhysRevSTPER.6.010104", "10.1016/j.jebo.2018.06.017"], links: [`../${asking}/#${journalEssaySectionId(asking, 5)}`], figures: ["sees", "hours"] },
+    { slug: asking, card: "essay-asking", cover: "doorbells", n: 2, sections: 6, sources: 5, title: "Stop Answering Me with Questions", zh: "别再反问我了",
+      cite: ["Teachometry. “Stop Answering Me with Questions.” Teachometry Essays, December 25, 2026.", "Teachometry。《别再反问我了》。"],
+      dois: ["10.1080/03640210709336984", "10.1207/s1532690xci2203_4", "10.1016/j.econedurev.2018.03.004", "10.1007/BF01099821"], links: [`../${answer}/`, `../${arrogance}/#${arroganceSectionId(3)}`], figures: ["flip", "heard", "memo"] },
+  ];
+  for (const locale of ["", "zh-cn/"]) {
+    const index = await page(`${locale}blog/index.html`);
+    const home = await page(`${locale}index.html`);
+    for (const essay of pair) {
+      const route = `${locale}blog/${essay.slug}/`;
+      assert.ok(await isFile(join(spectrum, route, "index.html")), route);
+      assert.ok(spectrumSitemap.includes(`<loc>${SITE_URL}/${route}</loc>`), route);
+      const article = await page(route + "index.html");
+      assert.match(article, /<meta name="robots" content="index,follow(?:,|")/u);
+      assert.match(article, /<meta property="article:published_time" content="2026-12-25">/u);
+      assert.ok(article.includes(locale ? essay.zh : essay.title), `${route}: title`);
+      assert.ok(article.includes(`id="${journalEssaySectionId(essay.slug, essay.sections)}"`), `${route}: all ${essay.sections} sections`);
+      assert.throws(() => journalEssaySectionId(essay.slug, essay.sections + 1));
+      for (const leftover of [/\*\*/u, /〔资料/u, /\]\(/u, /^- /mu, /<p[^>]*>(?:&gt;|>) /u]) assert.doesNotMatch(article, leftover, `${route}: markup left in the text`);
+      assert.ok(article.includes(`<link rel="canonical" href="${SITE_URL}/${route}">`), route);
+      assert.ok(article.includes(`<link rel="alternate" hreflang="zh-Hans" href="${SITE_URL}/zh-cn/blog/${essay.slug}/">`), route);
+      const head = article.slice(0, article.indexOf("</head>"));
+      assert.ok(head.includes(`assets/share/${essay.card}-${locale ? "zh" : "en"}.jpg`), `essay share card: ${route}`);
+      assert.ok(!head.includes(steps), `inherited prior essay metadata: ${route}`);
+      for (let n = 1; n <= essay.sources; n += 1) assert.ok(article.includes(`<a class="fn" href="#source-${n}"`), `${route}: source ${n} is cited`);
+      assert.ok(!article.includes(`id="source-${essay.sources + 1}"`), `${route}: no uncited source`);
+      for (const doi of essay.dois) assert.ok(article.includes(`https://doi.org/${doi}`), `${route}: source link ${doi}`);
+      for (const link of essay.links) assert.ok(article.includes(`<a class="xref" href="${link}"`), `${route}: link ${link}`);
+      for (const figure of essay.figures) assert.ok(article.includes(`class="${figure}"`), `${route}: figure ${figure}`);
+      assert.ok(article.includes(`assets/journal/${essay.cover}.webp`), "cover plate");
+      const text = stripTags(article, "");
+      assert.ok(text.includes(locale ? `札记，第 ${essay.n} 篇，共 15 篇` : `Essays, ${essay.n} of 15`), "essay number");
+      assert.ok(text.includes(essay.cite[locale ? 1 : 0]!), `${route}: reference`);
+      // the examples say that they are examples, and the essay says what it is not
+      assert.ok(text.includes(locale ? "本文是观点文章，不是 TutorBench 的评测结果。" : "This is an opinion essay, not a TutorBench result."), `${route}: evidence boundary`);
+    }
+    const order = [answer, asking, steps, limits];
+    for (const [where, positions] of [["Journal index", order.map((slug) => index.indexOf(`href="${slug}/"`))], ["home page", order.map((slug) => home.indexOf(`blog/${slug}/`))]] as const) {
       assert.ok(positions.every((position) => position >= 0), `${where}: an essay is missing`);
       assert.deepEqual(positions, [...positions].sort((a, b) => a - b), `${where}: the newest essays lead, in order`);
     }
@@ -996,9 +1040,9 @@ test("the home page shows the four newest essays, as its contents promise, and c
     const start = home.indexOf('<ul class="essays">');
     const shown = [...home.slice(start, home.indexOf("</ul>", start)).matchAll(/<li><a href="blog\/([^/"]+)\//gu)].map((match) => match[1]);
     const all = [...new Set([...index.matchAll(/<a href="([a-z0-9-]+)\/"/gu)].map((match) => match[1]))];
-    assert.equal(all.length, 13, `${locale}Journal index`);
+    assert.equal(all.length, 15, `${locale}Journal index`);
     assert.deepEqual(shown, all.slice(0, 4), `${locale}home: the four newest essays, newest first`);
-    assert.ok(home.includes(locale ? "全部 13 篇札记" : "All 13 essays"), `${locale}home: the link to the Journal counts every essay`);
+    assert.ok(home.includes(locale ? "全部 15 篇札记" : "All 15 essays"), `${locale}home: the link to the Journal counts every essay`);
     // issue 2 asks the question in its contents and answers it upside down at their foot
     assert.ok(home.includes(locale ? "很多。札记里写的都是假设，也都这么标着。" : "Plenty. The essays are hypotheses, and say so."), `${locale}home: contents line`);
     assert.ok((await page(`${locale}issues/1/index.html`)).includes(locale ? "四篇假设，和一次 60 秒评审。" : "Four hypotheses and a sixty-second review."), `${locale}issue 1: contents line`);

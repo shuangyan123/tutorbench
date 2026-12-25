@@ -21,6 +21,8 @@ KNOB = "KEYPOS=-0.16,0.15,0.17 KEYW=0.12 KEY=3 BACKPOS=-0.05,0.06,0.03 BACK=2.5 
 # name: (script, what stands before OUT, size, samples, env)
 STILLS = {
     # the essays' covers
+    "pool": ("pool", "", COVER, 96, "CN=5200"),
+    "doorbells": ("doorbells", "", COVER, 128, ""),
     "stones": ("stones", "", COVER, 160, "CAMX=0.5 CAMY=-0.7 CAMZ=0.7 LX=0.0 LY=1.8 FOCAL=45 FSTOP=1.4 SUNEL=12 WAVE=0.09 HAZE=0.14"),
     "eraser": ("eraser", "{T}/page.png", COVER, 160, ""),
     "hooks": ("hooks", "{T}/knit.png", COVER, 160, ""),

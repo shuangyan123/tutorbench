@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ccd6ec">
+<title>“Just Tell Me the Answer” — Teachometry</title>
+<meta name="description" content="Four students ask for the answer in the same words and need four different things. What an answer is worth depends on how far away you are.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../assets/logo/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../assets/logo/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../../assets/logo/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="../../assets/logo/apple-touch-icon.png">
+<link rel="manifest" href="../../site.webmanifest">
+<link rel="stylesheet" href="../../fonts.css" media="print" data-fonts>
+<noscript><link rel="stylesheet" href="../../fonts.css"></noscript>
+<link rel="stylesheet" href="../../spectrum.css">
+<link rel="stylesheet" href="../../journal.css">
+<noscript><link rel="stylesheet" href="../../noscript.css"></noscript>
+<script>
+  // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
+  // the site's fonts are fetched right after that first paint, so a slow connection never waits for
+  // text. Once the fonts are cached the next pages ask for them up front, as an ordinary stylesheet.
+  (function () {
+    var link = document.querySelector("link[data-fonts]");
+    if (!link) return;
+    var KEY = "teachometry-fonts";
+    var done = false;
+    function use() {
+      if (done) return;
+      done = true;
+      link.media = "all";
+      if (!document.fonts || !document.fonts.ready) return;
+      var slow = false;
+      document.fonts.ready.then(function () {
+        if (slow) return;
+        try { window.localStorage.setItem(KEY, "1"); } catch (e) { /* storage is optional */ }
+      });
+      // A font that arrives late would change the text under a reader who is already reading. On a
+      // slow connection (a face still on its way two seconds after it was asked for) the faces that
+      // have not arrived are dropped for this page: the text keeps the reader's own font from
+      // first paint to last, and nothing is swapped late. The next page tries again.
+      var asked = [], since = [];
+      function faces() { var list = []; document.fonts.forEach(function (f) { list.push(f); }); return list; }
+      function plain(name) { return String(name).replace(/["']/g, "").trim(); }
+      // asked for and not here yet: Safari reports such a face as "error" until it arrives
+      // (a stand-in, "... Fallback", is a font of the reader's own: a system without it is not a slow connection)
+      function waiting(f) { return f.status === "loading" || f.status === "error"; }
+      var watch = window.setInterval(function () {
+        faces().forEach(function (f) { if (waiting(f) && !/ Fallback$/.test(plain(f.family)) && asked.indexOf(f) < 0) { asked.push(f); since.push(Date.now()); } });
+      }, 250);
+      window.setTimeout(function () {
+        window.clearInterval(watch);
+        var now = Date.now(), sheet = null;
+        try { sheet = link.sheet && link.sheet.cssRules ? link.sheet : null; } catch (e) { /* not readable */ }
+        var late = asked.some(function (f, i) { return waiting(f) && now - since[i] >= 2000; });
+        if (sheet && !late) return;
+        slow = true;
+        try { window.localStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
+        if (!sheet) { link.media = "print"; return; }   // not even the list of fonts has arrived
+        // the page's faces are listed in the order of the @font-face rules in fonts.css
+        var all = faces(), rules = sheet.cssRules, i;
+        if (all.length !== rules.length) return;
+        for (i = 0; i < rules.length; i++) if (!rules[i].style || plain(rules[i].style.getPropertyValue("font-family")) !== plain(all[i].family)) return;
+        for (i = rules.length - 1; i >= 0; i--) if (all[i].status !== "loaded") sheet.deleteRule(i);
+      }, 3400);
+    }
+    var cached = null;
+    try { cached = window.localStorage.getItem(KEY); } catch (e) { /* storage is optional */ }
+    var paint = window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
+      PerformanceObserver.supportedEntryTypes.indexOf("paint") >= 0;
+    if (cached || !paint || document.prerendering) { use(); return; }   // opened ahead of a click: there is no first paint to wait for
+    var observer = new PerformanceObserver(function (list) {
+      if (list.getEntriesByName("first-contentful-paint").length) { observer.disconnect(); use(); }
+    });
+    observer.observe({ type: "paint", buffered: true });
+    // a page opened in a background tab does not paint until it is shown
+    window.setTimeout(function () { if (document.visibilityState === "visible") use(); }, 3000);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") window.setTimeout(use, 3000); });
+  })();
+</script>
+<script>
+  // 在首帧前决定语言，避免闪烁。?lang=zh / ?lang=en 优先，其次浏览器语言。
+  (function () {
+    function otherLanguagePath(root) {
+      // published site: /…/page/ in English, /…/zh-cn/page/ in Chinese; data-route-depth is how many
+      // folders the page sits below the site root, so the other address is built from this URL alone
+      var depth = parseInt(root.getAttribute("data-route-depth") || "", 10);
+      var lang = root.getAttribute("data-route-lang");
+      if (isNaN(depth) || depth < 0 || (lang !== "en" && lang !== "zh")) return null;
+      var parts = location.pathname.replace(/[^/]*$/, "").split("/").filter(Boolean);
+      var cut = parts.length - depth - (lang === "zh" ? 1 : 0);
+      if (cut < 0 || (lang === "zh" && parts[cut] !== "zh-cn")) return null;
+      var rest = depth ? parts.slice(parts.length - depth) : [];
+      var path = parts.slice(0, cut).concat(lang === "en" ? ["zh-cn"] : [], rest);
+      return "/" + path.join("/") + (path.length ? "/" : "");
+    }
+
+    var root = document.documentElement;
+    // which language the reader wants: ?lang= first, then the choice they made on the toggle, then the browser
+    var q = new URLSearchParams(location.search).get("lang");
+    var saved = null;
+    try { saved = window.localStorage.getItem("teachometry-lang"); } catch (e) { /* storage is optional */ }
+    var browser = ((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase();
+    // the 404 page answers at any address: under /zh-cn/ it answers in Chinese
+    var lost = !root.getAttribute("data-route-lang") && /\/zh-cn(\/|$)/.test(location.pathname);
+    var wantZh = q ? q.indexOf("zh") === 0 : lost ? true : saved ? saved === "zh" : browser.indexOf("zh") === 0;
+    // the published site has one URL per language (/zh-cn/...): the build marks each page with
+    // data-route-lang and data-route-depth; a Chinese reader landing on an English URL is sent across
+    var fixed = root.getAttribute("data-route-lang");
+    var other = fixed === "en" && wantZh ? otherLanguagePath(root) : null;
+    // the reader keeps the place they were sent to: the #anchor and any ?query go across as well
+    if (other) location.replace(location.origin + other + location.search + location.hash);
+    var zh = fixed ? fixed === "zh" : wantZh;
+    root.setAttribute("data-lang", zh ? "zh" : "en");
+    root.lang = zh ? "zh-CN" : "en";
+    if (new URLSearchParams(location.search).get("motion") === "reduce") root.setAttribute("data-motion", "reduce");
+    // display face: high-contrast didone (stand-in for Kessler) by default; ?display=grotesk for the Swiss version
+    var qs = new URLSearchParams(location.search);
+    root.setAttribute("data-display", qs.get("display") === "grotesk" ? "grotesk" : "didone");
+    // serif for the display headings: cormorant (default, chosen 2026-10-23) / bodoni / instrument
+    // (?serif=… or #bodoni / #instrument, since the hosted preview passes only a plain hash)
+    function serif() {
+      var v = qs.get("serif") || location.hash.slice(1);
+      root.setAttribute("data-serif", /^(bodoni|instrument)$/.test(v) ? v : "cormorant");
+    }
+    serif();
+    window.addEventListener("hashchange", serif);
+    if (location.hash === "#beads") root.classList.add("beads");
+  })();
+</script>
+<script>
+  // Turning a page (spectrum.css, "turning a page"). The bar stays where it is and the page under it
+  // changes. A picture that was pressed grows into the picture of the page it opens, and goes back into
+  // its place on the way back. The next and the previous essay, case or record turn over like a leaf.
+  (function () {
+    if (!("onpagereveal" in window) || !window.navigation) return;
+    var root = document.documentElement, KEY = "teachometry-leaf";
+    function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
+    function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
+    // the link at the foot of a page that leads to the next one or the one before
+    function leaf(url) {
+      var to = path(url), links = document.querySelectorAll("[data-turn], .essay-nav a.next, .essay-nav a.prev"), i, a;
+      for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
+      return "";
+    }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
+    // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
+    function shelved(to) {
+      var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
+      if (!pic || path(a.href) !== to || !seen(a)) return null;
+      el = document.createElement("span");
+      el.className = "ax-lift " + pic[0];
+      el.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px";
+      document.body.appendChild(el);
+      return el;
+    }
+    // the picture two pages share, as [element, name]
+    function picture(url, arriving, back) {
+      var to = path(url), archive = /\/archive\//.test(to), own = document.querySelector(".ax-own"), all, i, el;
+      if (archive && own && arriving && !back) return [seen(own), "card"];
+      all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
+      for (i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return [all[i], archive ? "card" : all[i].hasAttribute("data-cover") ? "cover" : "quote"];
+      if (archive) return [own ? seen(own) : shelved(to), "card"];
+      // a case's page: its own headline, on the way in and on the way back to the list
+      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return [seen(document.querySelector("[data-quote-open]")), "quote"];
+      el = /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+      return [el, "cover"];
+    }
+    function turn(event, url, arriving, back) {
+      var t = event.viewTransition, way = "", named = [], shared;
+      if (!t) return;
+      if (root.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      // which way the leaf turns is read on the page being left and handed to the page that opens
+      try {
+        if (arriving) { way = sessionStorage.getItem(KEY) || ""; sessionStorage.removeItem(KEY); }
+        else { way = url ? leaf(url) : ""; if (way) sessionStorage.setItem(KEY, way); else sessionStorage.removeItem(KEY); }
+      } catch (e) { way = ""; }
+      function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
+      name(document.querySelector(".bar"), "bar");
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
+      var done = function () {
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
+        named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
+      };
+      t.finished.then(done, done);
+    }
+    addEventListener("pageswap", function (e) { var a = e.activation; turn(e, a && a.entry && a.entry.url, false, a && a.navigationType === "traverse"); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url, true, a && a.navigationType === "traverse"); });
+  })();
+</script>
+</head>
+<body data-light="essays">
+<a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
+
+<header class="bar" data-bar>
+  <a class="wordmark" href="../../index.html"><img src="../../assets/logo/teachometry-wordmark.svg" alt="Teachometry" width="460" height="106" fetchpriority="high"></a>
+  <nav class="nav" aria-label="Primary">
+    <a href="../../methodology/index.html"><span class="en">Method</span><span class="zh" lang="zh-CN">方法</span></a>
+    <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+    <a href="../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+    <a href="../../blog/index.html" aria-current="page"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+  </nav>
+  <div class="bar-end">
+    <button class="search-btn" type="button" data-search-open aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6"/><path d="m10.2 10.2 3.9 3.9"/></svg><span class="sr-only"><span class="en">Search</span><span class="zh" lang="zh-CN">搜索</span></span></button>
+    <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN: switch to Chinese" data-aria-label-en="中 / EN: switch to Chinese" data-aria-label-zh="中 / EN：切换到英文">
+      <span class="lang-opt" data-opt="zh"><svg viewBox="0 0 1000 1000" aria-hidden="true"><path d="M93 212H907V697H809V305H187V702H93ZM142 549H865V642H142ZM448 36H547V963H448Z"/></svg></span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+    </button>
+    <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
+  </div>
+  <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
+    <div class="wrap menu-grid">
+      <p class="menu-first"><a class="m-run" href="../../run/index.html" data-pic="run"><span class="en">Run it yourself</span><span class="zh" lang="zh-CN">自己运行</span></a><a href="../../index.html#methods" data-pic="benchmark" translate="no">TutorBench</a><a href="../../work-with-us/index.html" class="nav-work" data-pic="work"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a></p>
+      <div class="menu-col">
+        <p class="menu-h"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../../index.html#contents" data-pic="contents"><b><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></b></a>
+        <a href="../../methodology/index.html" data-pic="methodology"><b><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></b> <small><span class="en">how a reply is read</span><span class="zh" lang="zh-CN">怎样读一段回复</span></small></a>
+        <a href="../../data/cases/index.html" data-pic="cases"><b><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></b> <small><span class="en">24 situations</span><span class="zh" lang="zh-CN">24 个情境</span></small></a>
+        <a href="../../leaderboard/index.html" data-pic="results"><b><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></b> <small><span class="en">scores and their evidence</span><span class="zh" lang="zh-CN">分数和证据</span></small></a>
+        <a href="../../archive/index.html" data-pic="archive"><b><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></b> <small><span class="en">the research record</span><span class="zh" lang="zh-CN">研究的原始记录</span></small></a>
+        <a href="../../blog/index.html" data-pic="essays"><b><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></b> <small><span class="en">open hypotheses</span><span class="zh" lang="zh-CN">还在检验的假设</span></small></a>
+      </div>
+      <div class="menu-col">
+        <p class="menu-h"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../../run/index.html" data-pic="run"><b><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></b> <small><span class="en">five ways</span><span class="zh" lang="zh-CN">五种方式</span></small></a>
+        <a href="../../observatory/index.html" data-pic="observatory"><b><span class="en">Observatory</span><span class="zh" lang="zh-CN">观测台</span></b> <small><span class="en">read a run</span><span class="zh" lang="zh-CN">逐步看一次运行</span></small></a>
+        <a href="../../docs/index.html" data-pic="docs"><b><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></b></a>
+        <a href="../../micro-review/index.html" data-pic="micro-review"><b><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></b> <small><span class="en">60 seconds</span><span class="zh" lang="zh-CN">60 秒</span></small></a>
+        <a href="../../data/index.html" data-pic="benchmark"><b><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></b> <small><span class="en">the dataset</span><span class="zh" lang="zh-CN">数据集</span></small></a>
+      </div>
+      <div class="menu-col">
+        <p class="menu-h"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html" data-pic="about"><b><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></b></a>
+        <a href="../../charter/index.html" data-pic="charter"><b><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></b> <small><span class="en">eight articles</span><span class="zh" lang="zh-CN">八条</span></small></a>
+        <a href="../../community/index.html" data-pic="community"><b><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></b></a>
+        <a href="../../work-with-us/index.html" data-pic="work"><b><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></b></a>
+        <a href="../../contact/index.html" data-pic="contact"><b><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></b></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><b><span>GitHub</span></b></a>
+      </div>
+      <figure class="menu-pic" data-menu-pic aria-hidden="true"></figure>
+    </div>
+  </nav>
+</header>
+
+<main id="main" class="es">
+  <header class="essay-head">
+    <div class="essay-grid">
+      <div>
+        <p class="cf-top"><span><a href="../index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a><span class="en">, 1 of 15</span><span class="zh" lang="zh-CN">，第 1 篇，共 15 篇</span></span><time datetime="2026-12-25"><span class="en">December 25, 2026</span><span class="zh" lang="zh-CN">2026 年 12 月 25 日</span></time></p>
+        <h1 class="essay-title is-essay is-quoted" style="--en:6.6;--zh:6"><span class="en">“Just Tell Me the Answer”</span><span class="zh" lang="zh-CN">“直接告诉我答案”</span></h1>
+        <p class="en essay-dek">Someone one step away and someone a hundred steps away say exactly the same thing.</p><p class="zh essay-dek" lang="zh-CN">差一步的人和差一百步的人，说的是同一句话。</p>
+        <div class="essay-by">
+          <p class="essay-byline kicker"><span><a href="../../about/index.html">Teachometry</a></span><span><span class="en">7 sections · <span class="nw">about 9 min</span></span><span class="zh" lang="zh-CN">7 节 · <span class="nw">约 7 分钟</span></span></span></p>
+          <div class="essay-share" data-share hidden>
+            <button type="button" class="share-btn kicker" data-share-toggle aria-expanded="false" aria-controls="share-list"><svg class="share-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.9 2.9 0 0 0 4.1 0l2.2-2.2a2.9 2.9 0 0 0-4.1-4.1l-.9.9"/><path d="M9.4 6.6a2.9 2.9 0 0 0-4.1 0L3.1 8.8a2.9 2.9 0 0 0 4.1 4.1l.9-.9"/></svg><span class="share-idle"><span class="en">Share</span><span class="zh" lang="zh-CN">分享</span></span><span class="share-done"><span class="en">Link copied</span><span class="zh" lang="zh-CN">链接已复制</span></span></button>
+            <div class="share-list" id="share-list" data-share-list role="group" aria-label="Share this essay" data-aria-label-en="Share this essay" data-aria-label-zh="分享这篇文章" hidden>
+              <button type="button" class="share-item" data-share-copy data-state="idle"><span class="share-idle"><span class="en">Copy link</span><span class="zh" lang="zh-CN">复制链接</span></span><span class="share-fail"><span class="en">Copy it from here</span><span class="zh" lang="zh-CN">请在下面复制</span></span></button>
+              <input class="share-field" data-share-field type="text" readonly hidden aria-label="Link to this essay" data-aria-label-en="Link to this essay" data-aria-label-zh="这篇文章的链接">
+              <a class="share-item" data-share-x href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer" aria-label="Post on X (opens in a new tab)" data-aria-label-en="Post on X (opens in a new tab)" data-aria-label-zh="发到 X（在新标签页打开）"><span><span class="en">Post on X</span><span class="zh" lang="zh-CN">发到 X</span></span><svg class="share-out" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 8.5l5-5M4.5 3.5h4v4"/></svg></a>
+              <button type="button" class="share-item" data-share-native hidden><span><span class="en">More…</span><span class="zh" lang="zh-CN">更多…</span></span></button>
+            </div>
+            <span class="share-said" data-share-said role="status"></span>
+          </div>
+        </div>
+      </div>
+      <figure class="cover-plate" data-cover-open>
+        <img src="../../assets/journal/pool.webp" srcset="../../assets/journal/pool.webp 900w, ../../assets/journal/pool-2x.webp 1980w" sizes="(max-width: 860px) 100vw, max(50vw, 82vh)" alt="The end of a swimming lane in high summer sun, seen from just above the water: a yellow kickboard floats a short way from the tiled wall, nets of light tremble on the pool floor, and leaf shadows lie on the warm stone edge." width="900" height="1100" fetchpriority="high" style="object-position:50% 46%" data-alt-en="The end of a swimming lane in high summer sun, seen from just above the water: a yellow kickboard floats a short way from the tiled wall, nets of light tremble on the pool floor, and leaf shadows lie on the warm stone edge." data-alt-zh="盛夏的阳光下，从水面上方看泳道的尽头：一块黄色的浮板漂在离池壁不远的地方，池底晃动着网一样的水光，叶影落在温热的石头池边。">
+        <figcaption><span class="en">The wall is right there. How near that is depends on whether you can swim yet.</span><span class="zh" lang="zh-CN">池壁就在那儿。近不近，要看你会不会游。</span></figcaption>
+      </figure>
+    </div>
+  </header>
+
+  <div class="wrap essay-body">
+    <nav class="essay-toc" aria-label="On this page">
+      <p class="kicker"><span class="en">On this page</span><span class="zh" lang="zh-CN">本页内容</span></p>
+      <ol>
+        <li><a href="#one-line-of-answer-four-people-reading-it"><span class="en">One line of answer, four people reading it</span><span class="zh" lang="zh-CN">同一行答案，四个人看</span></a></li>
+        <li><a href="#a-step-or-two-away-one-look-and-it-clicks"><span class="en">A step or two away: one look and it clicks</span><span class="zh" lang="zh-CN">差一两步：看一眼就懂</span></a></li>
+        <li><a href="#a-hundred-steps-away-the-answer-gives-too-little"><span class="en">A hundred steps away: the answer gives too little</span><span class="zh" lang="zh-CN">差一百步：答案反而给少了</span></a></li>
+        <li><a href="#fed-up-before-starting-afraid-of-how-long-it-will-take"><span class="en">Fed up before starting: afraid of how long it will take</span><span class="zh" lang="zh-CN">还没开始就烦：他怕的是要想很久</span></a></li>
+        <li><a href="#just-wanting-to-be-done-what-they-lack-is-time"><span class="en">Just wanting to be done: what they lack is time</span><span class="zh" lang="zh-CN">只想赶紧做完：他缺的是时间</span></a></li>
+        <li><a href="#give-a-push-but-the-right-amount-of-push"><span class="en">Give a push, but the right amount of push</span><span class="zh" lang="zh-CN">推一把，要推得适当</span></a></li>
+        <li><a href="#first-look-at-how-far-they-have-got"><span class="en">First look at how far they have got</span><span class="zh" lang="zh-CN">先看他写到了哪里</span></a></li>
+      </ol>
+    </nav>
+    <article class="essay-text">
+      <div class="prose">
+        <p class="en">When I was at school, I did my homework more slowly than other people.</p><p class="zh" lang="zh-CN">上学的时候，我写作业比别人慢。</p>
+        <p class="en first">The quick ones finished, and then they could play games and watch videos. I was still writing, and the more I watched them the more anxious I got. In the end I no longer wanted to do the homework at all. I just wanted to copy the answers.</p><p class="zh first" lang="zh-CN">别人做得快，做完就能去玩游戏、看视频。我还在写，越看越着急。急到后来，我不想做作业了，只想抄答案。</p>
+        <p class="en">Students today have one more way out. They can say to an AI tutor: “Just tell me the answer.”</p><p class="zh" lang="zh-CN">今天的学生多了一个办法。他们可以对 AI Tutor 说：“直接告诉我答案。”</p>
+        <p class="en">When adults hear that, their first reaction is usually no: give them the answer and they won’t learn anything.</p><p class="zh" lang="zh-CN">听到这句话，大人的第一反应往往是不能给，给了就学不到东西。</p>
+        <p class="en">My own experience is a little more complicated. Sometimes one look at the answer and it all makes sense. Sometimes the answer is right in front of you and you might as well not have looked. The difference is how far the person looking still is from it.</p><p class="zh" lang="zh-CN">我自己的体会要复杂一点。有时候看一眼答案，瞬间就懂了；有时候答案摆在面前，看了也等于没看。差别在于，看答案的人离它还有多远。</p>
+        <h2 id="one-line-of-answer-four-people-reading-it"><span class="no">§1</span><span><span class="en">One line of answer, four people reading it</span><span class="zh" lang="zh-CN">同一行答案，四个人看</span></span></h2>
+        <p class="en">Take a common kind of problem: a pair of shoes costs $120 after 20 percent off. What was the original price?</p><p class="zh" lang="zh-CN">拿一道常见的题来说：一双鞋打八折后卖 120 元，原价是多少？</p>
+        <p class="en">The answer is a single line: 120 ÷ 0.8 = 150 dollars.</p><p class="zh" lang="zh-CN">答案只有一行：120 ÷ 0.8 = 150（元）。</p>
+        <p class="en">Suppose four students all said, “Just tell me the answer.”</p><p class="zh" lang="zh-CN">假设有四个学生，都说了“直接告诉我答案”。</p>
+        <p class="en">The first is halfway there. They multiplied 120 by 0.8 and got 96, and that looked wrong: how could the original price be lower than the sale price? They see the division sign in that line and understand at once. It is the original price times 0.8 that makes 120, so you have to divide to get back.</p><p class="zh" lang="zh-CN">第一个已经写了一半。他用 120 乘 0.8，得到 96，又觉得不对：原价怎么会比打折后还便宜？他看到那一行里的除号，马上明白了。是原价乘 0.8 等于 120，所以要倒回去除。</p>
+        <p class="en">The second doesn’t know what “20 percent off” means. They look at the same line and all that comes up is new questions. Where does 0.8 come from? Why divide?</p><p class="zh" lang="zh-CN">第二个不知道“打八折”是什么意思。他看到同一行，冒出来的全是新问题：0.8 从哪里来？为什么是除？</p>
+        <p class="en">The third hasn’t written anything yet. They glanced at the problem, thought it looked a bit hard and would take a lot of thinking, and were already fed up. They read the answer and turn the page.</p><p class="zh" lang="zh-CN">第三个还没动笔。他扫了一眼，觉得这题有点难，要想很久，心里先烦了。他看完答案，就翻过去了。</p>
+        <p class="en">The fourth can actually do it. But there are six more problems to go, and everyone else has already gone off to play. They copy down 150 and move on to the next one.</p><p class="zh" lang="zh-CN">第四个其实会做。只是后面还有六道题，别人都已经去玩了。他把 150 抄下来，翻到下一题。</p>
+        <p class="en">All four said the same words and got the same answer. The first learned something, the second is more confused than before, the third still doesn’t know whether they could have done it, and the fourth just finished a little sooner.</p><p class="zh" lang="zh-CN">四个人说的话一样，拿到的答案也一样。第一个人学会了，第二个人更糊涂了，第三个人还是不知道自己会不会，第四个人只是早一点写完。</p>
+        <figure class="fig" id="fig1">
+          <ol class="sees">
+            <li><span class="en se-who">Halfway there</span><span class="zh se-who" lang="zh-CN">写了一半</span><span class="se-eq"><span class="se-n">120</span> <span class="se-l">÷</span> <span class="se-n">0.8</span> <span class="se-n">=</span> <span class="se-n">150</span></span><span class="en se-say">“So that’s why it’s divided.”</span><span class="zh se-say" lang="zh-CN">“原来是要除回去。”</span><span class="en se-got">Learned something</span><span class="zh se-got" lang="zh-CN">学会了</span></li><li><span class="en se-who">Lost from the start</span><span class="zh se-who" lang="zh-CN">从头就没懂</span><span class="se-eq"><span class="se-n">120</span> <span class="se-q">÷</span> <span class="se-q">0.8</span> <span class="se-n">=</span> <span class="se-n">150</span></span><span class="en se-say">“Where does 0.8 come from? Why divide?”</span><span class="zh se-say" lang="zh-CN">“0.8 从哪里来？为什么是除？”</span><span class="en se-got">More confused than before</span><span class="zh se-got" lang="zh-CN">更糊涂了</span></li><li><span class="en se-who">Fed up before starting</span><span class="zh se-who" lang="zh-CN">还没开始就烦</span><span class="se-eq"><span class="se-d">120</span> <span class="se-d">÷</span> <span class="se-d">0.8</span> <span class="se-d">=</span> <span class="se-d">150</span></span><span class="en se-say">“That looks like a lot of thinking.”</span><span class="zh se-say" lang="zh-CN">“要想很久。”</span><span class="en se-got">Still doesn’t know whether they could have done it</span><span class="zh se-got" lang="zh-CN">还是不知道自己会不会</span></li><li><span class="en se-who">Out of time</span><span class="zh se-who" lang="zh-CN">来不及</span><span class="se-eq"><span class="se-d">120</span> <span class="se-d">÷</span> <span class="se-d">0.8</span> <span class="se-d">=</span> <span class="se-l">150</span></span><span class="en se-say">“Next.”</span><span class="zh se-say" lang="zh-CN">“下一题。”</span><span class="en se-got">Finished a little sooner</span><span class="zh se-got" lang="zh-CN">早一点写完</span></li>
+          </ol>
+          <figcaption><b><span class="en">Fig. 1</span><span class="zh" lang="zh-CN">图 1</span></b><span class="en">One line of answer, as each of the four students in this section sees it, and what each is left with. Their words are written for this figure.</span><span class="zh" lang="zh-CN">同一行答案，在本节四个学生眼里的样子，和他们各自最后得到的。他们说的话是为本图写的。</span></figcaption>
+        </figure>
+        <h2 id="a-step-or-two-away-one-look-and-it-clicks"><span class="no">§2</span><span><span class="en">A step or two away: one look and it clicks</span><span class="zh" lang="zh-CN">差一两步：看一眼就懂</span></span></h2>
+        <p class="en">When you are only a step or two away, an answer really can make everything fall into place.</p><p class="zh" lang="zh-CN">只差一两步的时候，答案真的能让人一下子懂。</p>
+        <p class="en">That’s because you have already walked the rest of the way. You know what the problem is asking, you have tried one method, and you have seen that it doesn’t work. What the answer fills in is exactly the piece you were missing.</p><p class="zh" lang="zh-CN">因为前面的路他已经走过。他知道题目在问什么，试过一种办法，也看出那种办法不对。答案补上的，正好是他缺的那一块。</p>
+        <p class="en">People also most want to know the answer when they have almost got it. In an experiment published in 2017, 46 college students answered general-knowledge questions. When the answer felt as if it was on the tip of their tongue, they wanted to see it 44 percent of the time; when it didn’t, only 18 percent<a class="fn" href="#source-1" aria-label="Source 1">1</a>. To hold it back at that point is to shut the door at the very moment they most want to know.</p><p class="zh" lang="zh-CN">人在快要想出来的时候，也最想知道答案。2017 年的一项实验请 46 名大学生回答常识题。觉得答案就在嘴边的时候，他们想看答案的比例是 44%；没有这种感觉的时候，只有 18%<a class="fn" href="#source-1" aria-label="资料 1">1</a>。在这个时候硬拦着不给，等于在他最想知道的一刻把门关上。</p>
+        <p class="en">Still, the little while after you have looked matters too.</p><p class="zh" lang="zh-CN">不过，看完之后的那一小会儿也很要紧。</p>
+        <p class="en">One geometry tutoring program writes out the answer in its last hint. In 2008, researchers went through the records of students who had used it and found that those who spent longer thinking once they had seen the answer also tended to improve more<a class="fn" href="#source-2" aria-label="Source 2">2</a>. There were fewer than forty students in the study, the thinking time was estimated from logs of what they did, and all it can show is that the two went together, not that thinking a little longer makes anyone improve. But it is a reminder that looking at the answer isn’t always laziness. It also depends on whether they stop to think once they have seen it.</p><p class="zh" lang="zh-CN">有一种几何辅导软件，最后一级提示会把答案直接写出来。2008 年，几位研究者分析了学生使用它的记录，发现看到答案以后想得更久的学生，进步往往也更大<a class="fn" href="#source-2" aria-label="资料 2">2</a>。这项研究不到四十人，思考时间是从操作记录里估算的，它也只能说明两件事一起出现，不能证明多想一会儿就会进步。但它提醒我们，看答案不一定是偷懒，还要看他看完以后有没有停下来想。</p>
+        <p class="en">So for someone a step or two away, I’m in favor of simply giving it to them. Then ask them for one sentence: where were you stuck just now?</p><p class="zh" lang="zh-CN">所以，对差一两步的人，我赞成直接给。给完再请他说一句：刚才卡在哪里？</p>
+        <h2 id="a-hundred-steps-away-the-answer-gives-too-little"><span class="no">§3</span><span><span class="en">A hundred steps away: the answer gives too little</span><span class="zh" lang="zh-CN">差一百步：答案反而给少了</span></span></h2>
+        <p class="en">For someone who was lost from the very beginning, it is the other way round.</p><p class="zh" lang="zh-CN">一开始就完全不懂的人，情况正好反过来。</p>
+        <p class="en">We often say that handing over the answer gives too much. But for a student who never followed any of it, the answer gives far too little. <strong>What they are missing is the hundred steps before it, and you have given them only the last one.</strong></p><p class="zh" lang="zh-CN">我们常说，直接给答案是给得太多。可对一个从头就没听懂的学生，答案其实给得太少。<strong>他缺的是前面的一百步，你只给了他最后一步。</strong></p>
+        <p class="en">What makes it worse is that when they look at the answer and still don’t understand, they start to doubt themselves: I can’t even understand the answer. Am I hopeless?</p><p class="zh" lang="zh-CN">更难受的是，他看了答案还是不懂，就会怀疑自己：连答案都看不懂，我是不是没救了？</p>
+        <p class="en">This is the time to go back, to a place they can still follow. Twenty percent off means you pay eight tenths of the original price. A $100 pair of shoes with 20 percent off sells for $80. Now turn it round: if a pair sells for $80, how do you get back to 100?</p><p class="zh" lang="zh-CN">这时候该往回退，退到他还听得懂的地方。八折，就是原价的十分之八。一双 100 元的鞋打八折，卖 80 元。那么倒过来，卖 80 元的鞋，原价怎么算回 100？</p>
+        <p class="en">Only once they are here can they read the line “120 ÷ 0.8”. It is slower than copying out an answer, but this stretch of the road is just what they need.</p><p class="zh" lang="zh-CN">走到这里，“120 ÷ 0.8”那一行他才读得懂。这比抄一行答案慢，但他需要的就是这段路。</p>
+        <h2 id="fed-up-before-starting-afraid-of-how-long-it-will-take"><span class="no">§4</span><span><span class="en">Fed up before starting: afraid of how long it will take</span><span class="zh" lang="zh-CN">还没开始就烦：他怕的是要想很久</span></span></h2>
+        <p class="en">The first two students differ in how far they are from the answer. There is another situation that has little to do with distance: the problem looks a bit hard, you think of all the time it will take to work out, and you are fed up before you begin, so you simply don’t think about it.</p><p class="zh" lang="zh-CN">前面两种人，差别在离答案有多远。还有一种情况，和远近没什么关系：题目看上去有点难，一想到要花很长时间去想，人就先烦了，干脆不想了。</p>
+        <p class="en">I have felt that way too.</p><p class="zh" lang="zh-CN">我也有过这种感觉。</p>
+        <p class="en">Feeling fed up is normal. A review published in 2024 brought together 170 studies and found that the more mental effort a task takes, the more frustrated and stressed people tend to feel<a class="fn" href="#source-3" aria-label="Source 3">3</a>. So not wanting to think shouldn’t be put down to laziness straight away.</p><p class="zh" lang="zh-CN">觉得烦很正常。2024 年的一项综述汇总了 170 项研究，发现任务越费脑子，人往往越觉得烦躁、有压力<a class="fn" href="#source-3" aria-label="资料 3">3</a>。所以不想动脑，不能马上说成懒。</p>
+        <p class="en">But going straight to the answer at this point leaves behind a loss that is easy to miss: they never find out whether they could do it. Perhaps they were only one step away. Perhaps they were very far off. They haven’t tried, so not even they can say.</p><p class="zh" lang="zh-CN">可是这时候直接看答案，会留下一个不容易发现的损失：他始终不知道自己会不会。也许他只差一步，也许差得很远。他没有试过，连他自己也说不清。</p>
+        <p class="en">“Have another good think” doesn’t help, because what they are afraid of is precisely not knowing how long the thinking will take. It is better to make the thing they have to think about smaller:</p><p class="zh" lang="zh-CN">“你再好好想想”帮不上忙，因为他怕的就是不知道要想多久。不如把要想的事变小：</p>
+        <p class="en said">“You don’t have to finish it. Just look at one thing: is $120 the price before the discount, or after?”</p><p class="zh said" lang="zh-CN">“先不用做完。你只看一件事：120 元是打折前的价钱，还是打折后的？”</p>
+        <p class="en">That takes a few seconds to answer. By the time they have answered it, they have actually started.</p><p class="zh" lang="zh-CN">几秒钟就能答出来。答出来的时候，他其实已经开始做了。</p>
+        <p class="en">Or agree on it beforehand: two minutes of thinking, and if nothing comes, we look at the answer together. Once you know when you can stop, starting isn’t so hard.</p><p class="zh" lang="zh-CN">也可以先跟他说好，就想两分钟，想不出来就一起看答案。知道什么时候能停，开始就没那么难。</p>
+        <h2 id="just-wanting-to-be-done-what-they-lack-is-time"><span class="no">§5</span><span><span class="en">Just wanting to be done: what they lack is time</span><span class="zh" lang="zh-CN">只想赶紧做完：他缺的是时间</span></span></h2>
+        <p class="en">The last kind of student is the easiest to mistake for one with a character problem. I have been there myself.</p><p class="zh" lang="zh-CN">最后一种学生，最容易被当成品行问题。我自己也有过这样的时候。</p>
+        <p class="en">Researchers at MIT once analyzed the online homework for a college physics course to find out which problems had been copied. In their view the most direct cause of copying was time pressure: starting late, with the deadline close. Most students copied less than a tenth of their problems. The more someone copied the problems that had to be worked out in symbols, the worse they tended to do on similar problems in the exam. After the course was changed, copying fell from about 11 percent to under 3 percent<a class="fn" href="#source-4" aria-label="Source 4">4</a>.</p><p class="zh" lang="zh-CN">MIT 的几位研究者分析过大学物理课的网上作业，找出哪些题是抄的。他们认为，抄作业最直接的原因是时间压力：开始得晚，截止时间又快到了。大多数学生抄的题不到一成。抄需要推导计算的题越多，考试里同类题的成绩往往越差。后来课程做了调整，抄的比例从大约 11% 降到了 3% 以下<a class="fn" href="#source-4" aria-label="资料 4">4</a>。</p>
+        <p class="en">In my case it was because I was slow, which isn’t quite the same, but the anxiety is.</p><p class="zh" lang="zh-CN">我那时是因为做得慢，和他们不完全一样，可那种着急是一样的。</p>
+        <p class="en">Homework is handed out by the number of problems, but students pay for it in time. The same eight problems take one person half an hour and another two hours. The slow ones spend the most time, have the least left over, and have to watch the others play.</p><p class="zh" lang="zh-CN">作业按题数布置，学生却要按时间来还。同样八道题，有人半小时写完，有人要写两个小时。慢的人花的时间最多，剩下的时间最少，还要看着别人玩。</p>
+        <figure class="fig" id="fig2">
+          <div class="hours">
+            <div class="hr-row">
+              <p class="en hr-k">Half an hour</p><p class="zh hr-k" lang="zh-CN">半个小时</p>
+              <div class="hr-line"><ol style="--w: 25%" aria-label="Eight problems" data-aria-label-en="Eight problems" data-aria-label-zh="八道题"><li><span>1</span></li><li><span>2</span></li><li><span>3</span></li><li><span>4</span></li><li><span>5</span></li><li><span>6</span></li><li><span>7</span></li><li><span>8</span></li></ol><span class="en hr-left">An hour and a half left to play</span><span class="zh hr-left" lang="zh-CN">还剩一个半小时可以玩</span></div>
+            </div>
+            <div class="hr-row">
+              <p class="en hr-k">Two hours</p><p class="zh hr-k" lang="zh-CN">两个小时</p>
+              <div class="hr-line"><ol style="--w: 100%" aria-label="Eight problems" data-aria-label-en="Eight problems" data-aria-label-zh="八道题"><li><span>1</span></li><li><span>2</span></li><li><span>3</span></li><li><span>4</span></li><li><span>5</span></li><li><span>6</span></li><li><span>7</span></li><li><span>8</span></li></ol></div>
+            </div>
+            <div class="hr-axis" aria-hidden="true"><span>0</span><span><span class="en">30 min</span><span class="zh" lang="zh-CN">30 分钟</span></span><span><span class="en">1 h</span><span class="zh" lang="zh-CN">1 小时</span></span><span class="hr-90"><span class="en">1.5 h</span><span class="zh" lang="zh-CN">1.5 小时</span></span><span><span class="en">2 h</span><span class="zh" lang="zh-CN">2 小时</span></span></div>
+          </div>
+          <figcaption><b><span class="en">Fig. 2</span><span class="zh" lang="zh-CN">图 2</span></b><span class="en">The same eight problems, on the two students’ clocks from this section. Homework is set by the problem and paid for in time.</span><span class="zh" lang="zh-CN">同样八道题，放在本节两个学生各自的时间里。作业按题数布置，要用时间来还。</span></figcaption>
+        </figure>
+        <p class="en">Telling a student like this that “you don’t learn anything by copying” is not much use. They know. What helps more is getting some of the time back for them: of the six problems left, four are the same kind, so work one of them out properly and the rest will go quickly. The teacher who set the homework could also ask whether this student really needs to do all eight.</p><p class="zh" lang="zh-CN">对这样的学生讲“抄答案学不到东西”，用处不大，他自己也知道。更有用的是帮他把时间省出来：剩下的六道题里，有四道是同一种，先弄懂一道，后面就快了。布置作业的老师也可以想一想，他是不是真的需要做满八道。</p>
+        <h2 id="give-a-push-but-the-right-amount-of-push"><span class="no">§6</span><span><span class="en">Give a push, but the right amount of push</span><span class="zh" lang="zh-CN">推一把，要推得适当</span></span></h2>
+        <p class="en">Learning is a little painful most of the time. It takes longer than any kind of entertainment, and it comes with pressure from outside. But with no pressure at all, if you let me choose between studying and playing games or scrolling through videos, I would certainly choose to play.</p><p class="zh" lang="zh-CN">学习在大多数时候是有点痛苦的。和各种娱乐比，它更花时间，还带着外面来的压力。可要是一点压力都没有，让我在学习和玩游戏、刷视频之间选，我肯定选玩。</p>
+        <p class="en">So I think learning needs a suitable amount of force. It needs someone to keep an eye on it.</p><p class="zh" lang="zh-CN">所以我觉得，学习需要一股适当的力，需要有人监督。</p>
+        <p class="en">In an experiment published in 2018, students in an online statistics course set themselves a limit: how much time a day, at most, they would spend on distracting websites. Once they went over it, the software blocked those sites. Compared with a control group, these students spent about a quarter more time on the course and got better grades. For another group, who only received reminders, no effect was found<a class="fn" href="#source-5" aria-label="Source 5">5</a>. Everyone who took part was an adult who had volunteered, so this can’t simply be carried over to schoolchildren.</p><p class="zh" lang="zh-CN">2018 年发表的一项实验，请一门网络统计课的学生给自己定一个时限：每天最多花多少时间在分心的网站上。超过了，软件就把网站拦住。和对照组比，这些学生花在课程上的时间多了大约四分之一，成绩也更好。另一组只会收到提醒，没有看出效果<a class="fn" href="#source-5" aria-label="资料 5">5</a>。参加的都是自愿报名的成年人，不能直接套到中小学生身上。</p>
+        <p class="en">I think the reason is simple: a reminder is too weak. Without that one moment of being made to stop, people tune it out automatically. The group who only got reminders received 48 of them each, on average.</p><p class="zh" lang="zh-CN">我觉得原因很简单：提醒太弱了。没有强制的那一下，人会自动把它忽略掉。只收提醒的那一组，平均每人收到了 48 次。</p>
+        <p class="en">Being blocked is different. The software didn’t actually lock them out: write down a reason, and you could still open the sites one at a time. But with that one moment in the way, people at least pause.</p><p class="zh" lang="zh-CN">拦住就不一样。那个软件其实拦得不算死，写个理由，还是可以把网站一个一个打开。可有了这一下，人至少会停一停。</p>
+        <p class="en">The hard part is the word “suitable”. With nobody pushing, they may never start. Push too hard, with nothing but “hurry up and finish”, and they will go and copy. When I was anxious, copying was all I thought about.</p><p class="zh" lang="zh-CN">难的是“适当”两个字。没有人推，他可能一直不开始；推得太急，只催他快点做完，他就会去抄。我着急的时候，想的就是抄。</p>
+        <p class="en">So this force should go into getting them to start: when it’s time, sit down, and think for two minutes first. Once they have started, it should turn into help.</p><p class="zh" lang="zh-CN">所以这股力，应该用在让他开始上：到了时间就坐下来，先想两分钟。等他开始了，就该换成帮忙。</p>
+        <p class="en">An AI tutor is no match here for a person sitting beside you, because a student can close the window at any time. The watching-over part still depends on teachers and family, and on the promises students make to themselves.</p><p class="zh" lang="zh-CN">AI Tutor 在这件事上，比不过坐在旁边的人，因为学生随时可以把窗口关掉。监督的那一部分，还得靠老师和家人，也靠学生跟自己定下的约定。</p>
+        <h2 id="first-look-at-how-far-they-have-got"><span class="no">§7</span><span><span class="en">First look at how far they have got</span><span class="zh" lang="zh-CN">先看他写到了哪里</span></span></h2>
+        <p class="en">Back to the words at the beginning. When you hear “Just tell me the answer,” first work out which of these people is speaking.</p><p class="zh" lang="zh-CN">回到开头那句话。听到“直接告诉我答案”，先弄清楚说话的是哪一个人。</p>
+        <p class="en">The easiest way is to look at what they have already written. If there is nothing there, ask one thing: “How far have you got?”</p><p class="zh" lang="zh-CN">最省事的办法是看他已经写下的东西。如果什么都没写，就问一句：“你做到哪一步了？”</p>
+        <p class="en">If they say, “I got 96, but that’s not right,” give them the step they are missing.</p><p class="zh" lang="zh-CN">他说“我算出 96，可是不对”，就把差的那一步给他。</p>
+        <p class="en">If they say, “What does 20 percent off mean?”, start from 20 percent off.</p><p class="zh" lang="zh-CN">他说“八折是什么”，就从八折讲起。</p>
+        <p class="en">If they say, “I’m fed up just looking at it, I don’t want to think,” first give them <a class="xref" href="../stop-answering-me-with-questions/index.html#two-checks-before-you-ask">a small question</a> they can answer in a few seconds.</p><p class="zh" lang="zh-CN">他说“看着就烦，不想想了”，就先给他一个几秒钟能答的<a class="xref" href="../stop-answering-me-with-questions/index.html#two-checks-before-you-ask">小问题</a>。</p>
+        <p class="en">If they say, “I can do it, I’ve just run out of time,” help them pick out the one problem most worth doing.</p><p class="zh" lang="zh-CN">他说“我会，就是来不及了”，就陪他挑出最值得做的那一道。</p>
+        <p class="en">This goes for teachers and AI tutors alike. A tutor that only ever says “I can’t just tell you the answer” and a tutor that gives it to anyone who asks are making the same mistake: neither has looked at who is asking.</p><p class="zh" lang="zh-CN">老师和 AI Tutor 都是这样。一个永远只说“我不能直接告诉你答案”的 Tutor，和一个有问就给的 Tutor，犯的是同一个错：都没有看是谁在问。</p>
+        <p class="en">If I could go back to that time and someone were willing to help me, I would want them not to rush to take the answer away, and not to rush to hand it to me either. First take a look, and see how far I have got.</p><p class="zh" lang="zh-CN">如果回到那时候，有人愿意帮我，我希望他先别急着收走答案，也别急着递给我。先看一眼，我写到了哪里。</p>
+        <aside class="callout boundary">
+          <p class="kicker"><span class="en">Evidence boundary</span><span class="zh" lang="zh-CN">证据边界</span></p>
+          
+          <p class="en">This is an opinion essay, not a TutorBench result. The problem about the shoes and the four students are examples written to make the point.</p><p class="zh" lang="zh-CN">本文是观点文章，不是 TutorBench 的评测结果。鞋子那道题和四个学生，是为了说明而写的例子。</p>
+        </aside>
+        <section class="sources" aria-labelledby="sources">
+          <h2 id="sources" class="src-h"><span class="en">Sources and further reading</span><span class="zh" lang="zh-CN">资料来源与延伸阅读</span></h2>
+          <ol class="notes-list"><li id="source-1"><span><a href="https://doi.org/10.1186/s41235-017-0065-4" rel="noopener"><span class="en">Metcalfe, Schwartz &amp; Bloom (2017), Cognitive Research: Principles and Implications 2, 31: The tip-of-the-tongue state and curiosity</span><span class="zh" lang="zh-CN">Metcalfe、Schwartz &amp; Bloom（2017），Cognitive Research: Principles and Implications 2，31：The Tip-of-the-Tongue State and Curiosity（舌尖现象与好奇心）</span></a></span></li><li id="source-2"><span><a href="https://www.cmu.edu/dietrich/philosophy/docs/scheines/Shih_Koedinger_Scheines_2008_EDM.pdf" rel="noopener"><span class="en">Shih, Koedinger &amp; Scheines (2008), Educational Data Mining 2008: A response-time model for bottom-out hints as worked examples</span><span class="zh" lang="zh-CN">Shih、Koedinger &amp; Scheines（2008），Educational Data Mining 2008：A Response-Time Model for Bottom-Out Hints as Worked Examples（把最后一级提示当作例题：一个反应时间模型）</span></a></span></li><li id="source-3"><span><a href="https://doi.org/10.1037/bul0000443" rel="noopener"><span class="en">David, Vassena &amp; Bijleveld (2024), Psychological Bulletin 150(9), 1070–1093: The unpleasantness of thinking</span><span class="zh" lang="zh-CN">David、Vassena &amp; Bijleveld（2024），《心理学公报》150(9)，1070–1093：The Unpleasantness of Thinking（思考的不愉快）</span></a></span></li><li id="source-4"><span><a href="https://doi.org/10.1103/PhysRevSTPER.6.010104" rel="noopener"><span class="en">Palazzo, Lee, Warnakulasooriya &amp; Pritchard (2010), Physical Review Special Topics: Physics Education Research 6, 010104: Patterns, correlates, and reduction of homework copying</span><span class="zh" lang="zh-CN">Palazzo、Lee、Warnakulasooriya &amp; Pritchard（2010），Physical Review Special Topics: Physics Education Research 6，010104：Patterns, Correlates, and Reduction of Homework Copying（抄作业的规律、相关因素与减少办法）</span></a></span></li><li id="source-5"><span><a href="https://doi.org/10.1016/j.jebo.2018.06.017" rel="noopener"><span class="en">Patterson (2018), Journal of Economic Behavior &amp; Organization 153, 293–321: Can behavioral tools improve online student outcomes?</span><span class="zh" lang="zh-CN">Patterson（2018），Journal of Economic Behavior &amp; Organization 153，293–321：Can Behavioral Tools Improve Online Student Outcomes?（行为工具能改善网课学生的结果吗？）</span></a></span></li></ol>
+        </section>
+      </div>
+      
+      <div class="essay-cite">
+        <p class="kicker"><span class="en">Cite this essay</span><span class="zh" lang="zh-CN">引用本文</span></p>
+        <p id="cite-text"><span class="en">Teachometry. “‘Just Tell Me the Answer.’” Teachometry Essays, December 25, 2026. https://teachometry.com/blog/just-tell-me-the-answer/</span><span class="zh" lang="zh-CN">Teachometry。《“直接告诉我答案”》。Teachometry 札记，2026 年 12 月 25 日。https://teachometry.com/zh-cn/blog/just-tell-me-the-answer/</span></p>
+        <button type="button" class="cite-copy" data-copy-from="cite-text"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button>
+      </div>
+      <div class="essay-end-share">
+          <div class="essay-share" data-share hidden>
+            <button type="button" class="share-btn kicker" data-share-toggle aria-expanded="false" aria-controls="share-list-end"><svg class="share-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.9 2.9 0 0 0 4.1 0l2.2-2.2a2.9 2.9 0 0 0-4.1-4.1l-.9.9"/><path d="M9.4 6.6a2.9 2.9 0 0 0-4.1 0L3.1 8.8a2.9 2.9 0 0 0 4.1 4.1l.9-.9"/></svg><span class="share-idle"><span class="en">Share</span><span class="zh" lang="zh-CN">分享</span></span><span class="share-done"><span class="en">Link copied</span><span class="zh" lang="zh-CN">链接已复制</span></span></button>
+            <div class="share-list" id="share-list-end" data-share-list role="group" aria-label="Share this essay" data-aria-label-en="Share this essay" data-aria-label-zh="分享这篇文章" hidden>
+              <button type="button" class="share-item" data-share-copy data-state="idle"><span class="share-idle"><span class="en">Copy link</span><span class="zh" lang="zh-CN">复制链接</span></span><span class="share-fail"><span class="en">Copy it from here</span><span class="zh" lang="zh-CN">请在下面复制</span></span></button>
+              <input class="share-field" data-share-field type="text" readonly hidden aria-label="Link to this essay" data-aria-label-en="Link to this essay" data-aria-label-zh="这篇文章的链接">
+              <a class="share-item" data-share-x href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer" aria-label="Post on X (opens in a new tab)" data-aria-label-en="Post on X (opens in a new tab)" data-aria-label-zh="发到 X（在新标签页打开）"><span><span class="en">Post on X</span><span class="zh" lang="zh-CN">发到 X</span></span><svg class="share-out" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 8.5l5-5M4.5 3.5h4v4"/></svg></a>
+              <button type="button" class="share-item" data-share-native hidden><span><span class="en">More…</span><span class="zh" lang="zh-CN">更多…</span></span></button>
+            </div>
+            <span class="share-said" data-share-said role="status"></span>
+          </div>
+      </div>
+    </article>
+  </div>
+
+  <section class="nx" aria-label="Next essay" data-aria-label-en="Next essay" data-aria-label-zh="下一篇">
+    <a href="../stop-answering-me-with-questions/index.html" data-turn="next">
+      <span class="nx-pic"><img src="../../assets/journal/doorbells.webp" srcset="../../assets/journal/doorbells.webp 900w, ../../assets/journal/doorbells-2x.webp 1980w" sizes="(max-width: 860px) 100vw, 50vw" alt="" width="900" height="1100" loading="lazy" decoding="async" style="object-position:50% 56%"></span>
+      <span class="nx-copy">
+        <span class="nx-k"><span class="en">Next essay</span><span class="zh" lang="zh-CN">下一篇</span></span>
+        <span class="essay-title is-essay zh-keep" style="--en:5.5;--zh:6"><span class="en">Stop Answering Me with Questions</span><span class="zh" lang="zh-CN">别再反问我了</span></span>
+        <span class="nx-dek"><span class="en">Whether a question is a good one depends on whether it touches the piece I am missing.</span><span class="zh" lang="zh-CN">一个问题问得好不好，要看它有没有碰到我缺的那一块。</span></span>
+        <span class="nx-when"><span class="en">December 25, 2026</span><span class="zh" lang="zh-CN">2026 年 12 月 25 日</span><span class="en">, 7 min</span><span class="zh" lang="zh-CN">，6 分钟</span></span>
+      </span>
+    </a>
+  </section>
+  <nav class="wrap essay-nav nx-also" data-aria-label-en="Essays" data-aria-label-zh="札记" aria-label="Essays">
+    <a class="nx-same" href="../minimal-cognitive-steps/index.html"><img data-cover src="../../assets/journal/stones-440.webp" alt="" width="440" height="538" loading="lazy" decoding="async"><span><span class="kicker"><span class="en">Also on learning</span><span class="zh" lang="zh-CN">同样谈学习</span></span><span class="t"><span class="en">Where Did the Last Student Go?</span><span class="zh" lang="zh-CN">最后一名哪里去了？</span></span></span></a>
+    <span></span>
+    <a class="all kicker" href="../index.html"><span class="en">All essays</span><span class="zh" lang="zh-CN">全部札记</span></a>
+  </nav>
+</main>
+
+<footer class="foot" id="colophon">
+  <div class="wrap">
+    <p class="foot-mast"><a href="../../issues/index.html"><span class="en">Vol. 0, No. 2</span><span class="zh" lang="zh-CN">第 0 卷第 2 期</span></a><span><span class="en">Open instruments for teaching quality</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器</span></span><span>2026</span></p>
+    <p class="foot-word"><img src="../../assets/logo/teachometry-signature.svg" alt="Teachometry" width="1070" height="298" loading="lazy" decoding="async"></p>
+    <div class="foot-grid">
+      <nav aria-label="Footer">
+        <p class="foot-h"><span class="en">The product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <a href="../../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+        <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+        <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../../observatory/index.html"><span class="en">Observatory</span><span class="zh" lang="zh-CN">观测台</span></a>
+        <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+      </nav>
+      <nav aria-label="Resources">
+        <p class="foot-h"><span class="en">To read</span><span class="zh" lang="zh-CN">阅读</span></p>
+        <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+        <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <a href="../../issues/index.html"><span class="en">Back issues</span><span class="zh" lang="zh-CN">往期</span></a>
+        <a class="en" href="../../blog/feed.xml">RSS</a><a class="zh" lang="zh-CN" href="../../zh-cn/blog/feed.xml">RSS</a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
+      </nav>
+      <nav aria-label="Project">
+        <p class="foot-h"><span class="en">The project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="../../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
+      </nav>
+      <figure class="foot-code">
+        <img src="../../assets/cases/spectrum.svg" width="270" height="62" loading="lazy" decoding="async" alt="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-en="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-zh="全部公开案例叠加后的光谱：线越粗，测这项能力的案例越多。">
+        <figcaption><span><span class="en">48 cases</span><span class="zh" lang="zh-CN">48 个案例</span></span><span><span class="en">27 capabilities</span><span class="zh" lang="zh-CN">27 项能力</span></span></figcaption>
+      </figure>
+    </div>
+    <div class="foot-legal">
+      <p><span class="en">© 2026 Teachometry. Developer Preview. Software Apache-2.0, content CC&nbsp;BY&nbsp;4.0.</span><span class="zh" lang="zh-CN">© 2026 Teachometry，开发者预览。软件 Apache-2.0，内容 CC&nbsp;BY&nbsp;4.0。</span></p>
+      <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
+      <p class="tb-line"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      <a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a>
+    </div>
+  </div>
+</footer>
+
+<script src="../../spectrum.js"></script>
+<script src="../../search.js"></script>
+<script src="../../viewer.js"></script>
+<script src="../../share.js"></script>
+<script src="../../essay.js"></script>
+<script>
+  // bilingual alt text and tab title follow the language toggle
+  (function () {
+    var T = { en: "“Just Tell Me the Answer” — Teachometry", zh: "“直接告诉我答案” — Teachometry" };
+    function apply() {
+      var zh = document.documentElement.getAttribute("data-lang") === "zh";
+      if (!document.documentElement.hasAttribute("data-route-lang")) document.title = zh ? T.zh : T.en;
+      Array.prototype.forEach.call(document.querySelectorAll("img[data-alt-en]"), function (im) { im.alt = im.getAttribute(zh ? "data-alt-zh" : "data-alt-en"); });
+    }
+    apply(); document.addEventListener("langchange", apply);
+  })();
+</script>
+</body>
+</html>

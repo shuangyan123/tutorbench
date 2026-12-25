@@ -281,7 +281,8 @@ covers, figures and captions are new, defined in the generator.
 - Section colour: sapphire `--lead` (`journal.css`), used for the interface only.
 - Each essay has its own cover photograph, lit for its own scene, no props or lights shared:
   `render/eraser.py` (with `page_texture.py`), `render/hooks.py` (cloth-simulated scarf,
-  `knit_texture.py`), `render/hourglass.py`, `render/chalk.py`.
+  `knit_texture.py`), `render/hourglass.py`, `render/chalk.py`. The water light in `render/pool.py` is worked out
+  rather than painted: rays are bent through the same waves the camera sees and counted where they land.
 - The two longest essays have plates the width of the window between their sections (`plate:` in the
   generator, `.fig-full`, four scenes in `render/plates.py`): a line under each, and no number, since the
   text does not point to them.
