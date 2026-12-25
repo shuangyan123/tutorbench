@@ -1,12 +1,12 @@
 {
  "cover": {
   "frames": 120,
-  "per": 12,
+  "per": 8,
   "source": "62ac5cdf9fa7cbd8"
  },
  "cover-m": {
   "frames": 120,
-  "per": 12,
+  "per": 8,
   "source": "b2d42a4c39966c44"
  },
  "method/wring": {

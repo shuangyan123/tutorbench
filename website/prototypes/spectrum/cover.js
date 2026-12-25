@@ -6,7 +6,7 @@
    Frames: assets/cover/K_000–K_119.webp (1400×1400, transparent outside the eyepiece; a 1000px copy
    in assets/cover-m/ for small screens), rendered by
    render/render_k.sh (mandala.py, one wedge per frame, folded by render/fold.py). The first is the still
-   the page opens on; the others come as a reel (reel.js), a tenth of their weight, and one by one only
+   the page opens on; the others come as a reel (reel.js), a seventh of their weight, and one by one only
    to a browser that cannot decode it. */
 /* global window, document, requestAnimationFrame, Image, setTimeout, URL */
 (function () {

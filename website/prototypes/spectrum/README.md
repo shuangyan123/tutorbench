@@ -119,11 +119,14 @@ Checked with Lighthouse (mobile): 91–99 across the sections, 98 on the Chinese
 
 - **Moving pictures are reels** (`reel.js`, `reel-worker.js`, `tools/build-reels.py`). The cover's 120
   frames, the wring, the drawer, the drum and the arch are short AV1 files, a fifth to a tenth of the weight
-  of their folders of frames, decoded in a worker. A browser that cannot decode them, or gets their colors
-  wrong, plays the folder as before, so keep both, and run `tools/build-reels.py` after any change to the
-  frames. The arch's frames for 4K screens stay a folder. The cover's reel is pressed hardest (about 36 dB
-  against its folder, the others 44 to 49), so when the glass stands still `cover.js` fetches the folder's own
-  frames of that place and fades them in: a picture the reader can look at is never a compressed copy.
+  of their folders of frames, decoded in two workers. A file can only be decoded from its first frame, so
+  the cover's hold eight frames each and are kept decoded whole around the reader's place, and every frame
+  has four tiles a decoder can work on side by side: without these a slow turn at 4K size showed 40 of the
+  120 frames. A browser that cannot decode them, or gets their colors wrong, plays the folder as before, so
+  keep both, and run `tools/build-reels.py` after any change to the frames. The arch's frames for 4K
+  screens stay a folder. The cover's reel is pressed hardest (about 36 dB against its folder, the others
+  44 to 49), so when the glass stands still `cover.js` fetches the folder's own frames of that place and
+  fades them in: a picture the reader can look at is never a compressed copy.
 - **A page carries its stylesheets** (`withOwnStyles` in `src/cli/spectrum-site.ts`), so a first visit
   paints from the page alone. Only the fonts' sheet stays a file. Its scripts are named in its head
   (`withScriptsAhead`), or a page with a security policy of its own would fetch them one after another.

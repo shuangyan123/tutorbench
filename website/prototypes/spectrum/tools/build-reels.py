@@ -4,7 +4,7 @@
 A moving picture (the cover's kaleidoscope, scrub.js, results.js, micro.js) is a folder of numbered WebP frames.
 Neighboring frames are almost the same picture, and a folder of separate files pays for all of it every time: the
 cover weighed 17 MB, and each frame was a request of its own. A reel keeps only what changes from one frame to the
-next, in one file, about a tenth of the weight. reel.js decodes it (WebCodecs) and hands the frames to the page
+next, in one file or a few, a fifth to a tenth of the weight. reel.js decodes it (WebCodecs) and hands the frames to the page
 exactly as the folder would; a browser that cannot decode AV1 that way still gets the folder, so keep both.
 
 A reel is one or more IVF files (the plainest container there is: a header, then each frame's bytes behind their
@@ -35,8 +35,9 @@ ASSETS = os.path.normpath(os.path.join(HERE, "..", "assets"))
 RECORD = os.path.join(HERE, "reels.json")
 # folder, the frames in it, constant quality (lower is finer), frames in one file
 REELS = [
-    ("cover", "K_*.webp", 38, 12),
-    ("cover-m", "K_*.webp", 36, 12),
+    # decoded whole around the reader's place: short files keep that small
+    ("cover", "K_*.webp", 38, 8),
+    ("cover-m", "K_*.webp", 36, 8),
     ("method/wring", "[0-9][0-9].webp", 27, 49),
     ("method/wring-l", "[0-9][0-9].webp", 27, 49),
     ("cases/drawer", "[0-9][0-9].webp", 27, 28),
@@ -75,11 +76,12 @@ def means(rgb: np.ndarray) -> bytes:
 def encode(files: list, first: int, quality: int, out: str) -> None:
     width, height = Image.open(files[0]).size
     # full-range color with the page's own transfer curve: the browser has nothing to convert but the matrix
+    # four tiles a frame: a decoder works on them side by side, and a frame is there in under half the time
     encoder = subprocess.Popen(
         ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width + width % 2}x{height + height % 2}", "-r", "30", "-i", "-",
          "-vf", "scale=out_color_matrix=bt709:out_range=pc:flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp,format=yuv420p",
          "-color_range", "pc", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1",
-         "-c:v", "libsvtav1", "-preset", "4", "-crf", str(quality), "-g", str(len(files)), "-svtav1-params", "tune=1:scd=0:lp=2", "-f", "ivf", out],
+         "-c:v", "libsvtav1", "-preset", "4", "-crf", str(quality), "-g", str(len(files)), "-svtav1-params", "tune=1:scd=0:lp=2:tile-columns=1:tile-rows=1", "-f", "ivf", out],
         stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
     still = b""
     for path in files:
