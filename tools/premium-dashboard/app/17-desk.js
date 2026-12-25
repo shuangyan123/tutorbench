@@ -5,7 +5,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DOS, GLASS, M, catEntry, catWhen, catalogueNow, chapterName, clear, code, el, eligWord, fmtInt, goChapter,
+/* global $, DOS, GLASS, M, SEEN, calm, renderRail, svg, catEntry, catWhen, catalogueNow, chapterName, clear, code, colon, el, eligWord, fmtInt, goChapter,
   goWarnings, leadTitle, openDossier, render, scaleWord, setView, st, statusWord, systemWord, t, tOr, when */
 /* exported deskHour, deskNow, deskWaiting, renderDesk */
 
@@ -26,7 +26,10 @@ function deskNow() {
   return value;
 }
 // How many lines wait for a person: the desk's count in the rail (none when nothing waits).
-const deskWaiting = () => { const D = deskNow(), n = D.needs.length + (D.unplaced ? 1 : 0); return n || null; };
+const deskWaiting = () => { const D = deskNow(), n = [...D.needs, ...(D.unplaced ? [unplacedItem(D)] : [])].filter(x => !SEEN.has(seenKey(x))).length; return n || null; };
+// A line that was looked through is named by what it says, so one that says something new waits again.
+const unplacedItem = D => ({ id: null, level: "warn", at: null, kind: "unplaced", n: D.unplaced });
+const seenKey = x => "desk:" + [x.id, x.kind, x.at, x.n, x.of, x.state, x.value, x.reason].map(v => (v == null ? "" : String(v))).join("|");
 // Opens the evaluation at the chapter the line is about; conversations waiting for review open as that list.
 function deskOpen(item) {
   openDossier(item.id, item.ch);
@@ -65,17 +68,79 @@ function renderDesk() {
   if (!st.dataset) return;
   const c = st.desk || (st.desk = deskFresh());
   const D = deskNow();
-  box.append(needsSection(D, c), el("div", { class: "desk-side" }, deskPicture(D), runningSection(D), recentSection(D)));
+  box.append(needsSection(D, c), el("div", { class: "desk-side" }, deskPicture(deskWaiting() || 0), runningSection(D), recentSection(D)));
 }
 const deskHour = () => { const h = new Date().getHours(); return h >= 5 && h < 10 ? "morning" : h >= 10 && h < 16 ? "day" : h >= 16 && h < 19 ? "evening" : "night"; };
 // The pictures there are (look/desk-<light>-<dossiers>.webp): the pile that is nearest to the count.
 const DESK_PILES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const deskPhoto = (pile, alt) => el("img", { src: GLASS.BASE + "desk-" + deskHour() + "-" + pile + ".webp", width: "1760", height: "1440", alt, decoding: "async" });
-function deskPicture(D) {
-  const n = D.needs.length + (D.unplaced ? 1 : 0), pile = DESK_PILES.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
-  const words = t(n === 1 ? "deskPileOne" : "deskPile", { n: fmtInt(n) });
-  return el("figure", { class: "desk-pic" }, deskPhoto(pile, n ? words : ""),
+// Where the dossiers lie in those pictures (1760 x 1440), from the bottom: the front edge and the far corners of each, the
+// way it comes out, and the box of the picture of it drawn out (look/pull/, by look/render/desk.py "pull") with nothing,
+// one, or more lying on it.
+const PULL = [
+  [[765,1202,1413,1252,1416,1224,764,1174,1396,806,877,775],[-8,66],[[698,740,1466,1414],[698,1140,1466,1414],[698,1140,1466,1414]]],
+  [[756,1161,1404,1210,1408,1168,756,1120,1390,762,870,731],[-8,65],[[690,696,1458,1370],[690,1086,1458,1370],[690,1086,1458,1370]]],
+  [[771,1139,1428,1172,1431,1144,770,1110,1379,738,854,718],[-3,65],[[710,682,1486,1332],[710,1076,1486,1332],[710,1076,1486,1332]]],
+  [[766,1100,1424,1144,1428,1104,765,1061,1397,706,870,678],[-6,64],[[700,644,1480,1302],[700,1026,1480,1302],[700,1026,1480,1302]]],
+  [[696,1032,1343,1121,1346,1087,694,999,1426,695,902,639],[-23,61],[[614,604,1472,1278],[614,964,1394,1278],[614,964,1394,1278]]],
+  [[757,1028,1424,1066,1428,1027,756,990,1387,641,856,618],[-5,62],[[692,582,1482,1222],[692,954,1482,1222],[692,954,1482,1222]]],
+  [[798,999,1473,1027,1476,992,797,964,1405,611,870,594],[0,62],[[738,558,1534,1184],[738,930,1534,1184],[738,930,1534,1184]]],
+  [[714,941,1384,1013,1386,984,714,912,1429,605,893,560],[-18,60],[[638,526,1476,1168],[638,878,1434,1168],[638,878,1434,1168]]],
+  [[739,903,1409,976,1412,947,738,874,1455,576,919,530],[-18,58],[[662,496,1502,1130],[662,840,1458,1130],[662,840,1458,1130]]],
+  [[714,870,1383,953,1387,907,713,825,1461,543,922,492],[-23,57],[[632,456,1508,1106],[632,790,1434,1106],[632,790,1434,1106]]],
+  [[691,833,1368,913,1372,868,690,790,1443,509,900,460],[-23,57],[[608,426,1490,1066],[608,756,1420,1066]]],
+  [[748,810,1445,864,1449,823,747,769,1446,467,894,435],[-12,57],[[676,400,1496,1016]]],
+];
+function deskPicture(n) {
+  const pile = DESK_PILES.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a)), words = t(n === 1 ? "deskPileOne" : "deskPile", { n: fmtInt(n) });
+  // One dossier of the pile is one line of the list, the topmost the first: pointed at, either answers with the other.
+  const over = svg("svg", { class: "desk-over", viewBox: "0 0 1760 1440", "aria-hidden": "true" }), drawn = [];
+  for (let i = 0; i < pile; i++) {
+    const nth = pile - 1 - i, above = Math.min(2, nth), [p, [dx, dy], boxes] = PULL[i], [x0, y0, x1, y1] = boxes[above];
+    const pic = svg("image", { class: "desk-out", x: x0, y: y0, width: x1 - x0, height: y1 - y0, style: `--dx:${-dx * .8}px;--dy:${-dy * .8}px` });
+    pic.src = GLASS.BASE + "pull/" + deskHour() + "-" + i + "-" + above + ".webp";
+    const at = (a, b) => p[a] + "," + p[b], front = [at(0, 1), at(2, 3), at(4, 5)], hit = svg("polygon", { class: "desk-hit", points: [...front, ...(nth ? [] : [at(8, 9), at(10, 11)]), at(6, 7)].join(" ") });
+    const line = () => deskOpenLines()[nth];
+    hit.addEventListener("pointerenter", () => pullOut(nth)); hit.addEventListener("pointerleave", () => pullOut(null));
+    hit.addEventListener("click", () => { const li = line(); if (li) li.querySelector(".desk-what").click(); });
+    drawn.unshift(pic); over.append(pic, hit);
+  }
+  // The far ones first, so what lies on top is also on top here; every hit area lies over every picture.
+  over.append(...over.querySelectorAll(".desk-hit"));
+  over.drawn = drawn;
+  const fetchThem = () => { for (const pic of drawn) { const im = new window.Image(); im.onload = () => { pic.setAttribute("href", pic.src); }; im.src = pic.src; } };
+  if (pile && !window.matchMedia("(hover: none)").matches) (window.requestIdleCallback || (f => window.setTimeout(f, 900)))(fetchThem);
+  return el("figure", { class: "desk-pic" }, el("div", { class: "desk-frame" }, el("div", { class: "desk-full" }, deskPhoto(pile, n ? words : ""), over)),
     el("figcaption", null, el("span", { text: t("deskLight_" + deskHour()) }), n && pile === n ? el("span", { text: words }) : null));
+}
+const deskOpenLines = () => [...$("desk").querySelectorAll(".desk-needs .desk-line:not(.seen)")];
+// The nth line that waits and its dossier: it comes a little way out of the pile, and the line stands as if pointed at.
+function pullOut(nth) {
+  const over = $("desk").querySelector(".desk-over");
+  if (over) over.drawn.forEach((pic, i) => pic.classList.toggle("on", i === nth));
+  deskOpenLines().forEach((li, i) => li.classList.toggle("hot", i === nth));
+}
+// Looked through: the line steps back, and there is one dossier less on the desk. Pressed again it waits as before.
+function deskSeen(x, li) {
+  const key = seenKey(x), on = !SEEN.has(key), box = $("desk");
+  pullOut(null); SEEN.set(key, on); lineSeen(li, on);
+  const n = deskWaiting() || 0, old = box.querySelector(".desk-pic"), next = deskPicture(n), title = box.querySelector("#desk-needs-title");
+  title.replaceWith(leadTitle("desk-needs-title", n === 1 ? "deskLeadOne" : n ? "deskLead" : "deskLeadNone", n));
+  renderRail();
+  // The desk without it comes up over the desk with it.
+  const was = old.querySelector(".desk-full"), now = next.querySelector(".desk-full"), img = now.querySelector("img"), put = () => { if (old.isConnected) old.replaceWith(next); };
+  next.classList.add("still");
+  if (calm() || typeof was.animate !== "function") { put(); return; }
+  img.decode().catch(() => { /* shown as it comes */ }).then(() => {
+    if (!old.isConnected) return;
+    const over = img.cloneNode(); over.className = "desk-next"; was.append(over);
+    over.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 460, easing: "ease-in-out" }).finished.then(put, put);
+  });
+}
+function lineSeen(li, on) {
+  li.classList.toggle("seen", on); li.classList.remove("hot");
+  const b = li.querySelector(".desk-seen");
+  b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("data-tip", t(on ? "deskUnsee" : "deskSee"));
 }
 // One thing that waits: what it is in large type, which evaluation, the chapter it opens on, and when. A click anywhere on
 // the line does what its button does.
@@ -85,17 +150,23 @@ function deskLine(x, words, onOpen, chapter) {
     el("button", { type: "button", class: "desk-what cat-open", "data-tip": words.tip || null, onclick: onOpen }, words.text),
     el("span", { class: "desk-who" }, el("span", { class: "mono", text: e ? e.title : t("deskWholeData") }), e ? el("span", { class: "desk-sys", text: systemWord(e) }) : null),
     el("span", { class: "desk-ch", "data-tip": t("deskChTip") }, chapter, el("span", { class: "desk-go", "aria-hidden": "true", text: "→" })),
-    el("span", { class: "desk-when num", "data-tip": x.at ? when(x.at) : null, text: x.at ? catWhen(x.at) : "" }));
+    el("span", { class: "desk-when num", "data-tip": x.at ? when(x.at) : null, text: x.at ? catWhen(x.at) : "" }),
+    el("button", { type: "button", class: "desk-seen", "aria-label": t("deskSee") + colon() + words.text, onclick: () => deskSeen(x, li) }, tick()));
+  lineSeen(li, SEEN.has(seenKey(x)));
+  const mine = () => (li.classList.contains("seen") ? null : deskOpenLines().indexOf(li));
+  li.addEventListener("pointerenter", ev => { if (ev.pointerType !== "touch") pullOut(mine()); }); li.addEventListener("pointerleave", () => pullOut(null));
+  li.addEventListener("focusin", ev => { if (ev.target.matches(":focus-visible")) pullOut(mine()); }); li.addEventListener("focusout", () => pullOut(null));
   li.addEventListener("click", ev => { if (ev.target.closest("button, a") || String(window.getSelection() || "")) return; onOpen(); });
   return li;
 }
+const tick = () => { const s = svg("svg", { class: "ico", viewBox: "0 0 20 20", "aria-hidden": "true" }); s.append(svg("path", { d: "M4.8 10.4l3.5 3.5 7-7.8" })); return s; };
 function needsSection(D, c) {
-  const items = [...D.needs], n = items.length + (D.unplaced ? 1 : 0);
-  const sec = el("section", { class: "sec desk-needs" + (n ? "" : " is-empty"), id: "desk-needs", "aria-labelledby": "desk-needs-title" });
+  const items = [...D.needs], all = items.length + (D.unplaced ? 1 : 0), n = deskWaiting() || 0;
+  const sec = el("section", { class: "sec desk-needs" + (all ? "" : " is-empty"), id: "desk-needs", "aria-labelledby": "desk-needs-title" });
   // When the files were read: the desk knows nothing later than that (the hover says so).
   const asOf = el("span", { class: "desk-asof", tabindex: "0", "data-tip": t("deskAsOfTip") }, t("deskAsOf", { t: st.loadedAt ? catWhen(new Date(st.loadedAt).toISOString()) : "—" }));
   sec.append(el("header", { class: "desk-head" }, leadTitle("desk-needs-title", n === 1 ? "deskLeadOne" : n ? "deskLead" : "deskLeadNone", n), asOf));
-  if (!n) { sec.append(el("p", { class: "empty-note", text: t("deskNeedsNone") })); return sec; }
+  if (!all) { sec.append(el("p", { class: "empty-note", text: t("deskNeedsNone") })); return sec; }
   const shown = c.all ? items : items.slice(0, DESK_SHOWN);
   for (const level of ["crit", "warn", "info"]) {
     const rows = shown.filter(x => x.level === level).map(x => {
@@ -104,10 +175,10 @@ function needsSection(D, c) {
       return deskLine(x, x.kind === "stopped" ? { text: w.why, tip: w.tip } : w, () => deskOpen(x), chapterName(x.ch));
     });
     // Problems no reader could place: one line, opening the list of reading problems, never taken as "no problem".
-    if (level === "warn" && D.unplaced) rows.push(deskLine({ id: null, level: "warn", at: null }, { text: t(D.unplaced === 1 ? "needUnplacedOne" : "needUnplaced", { n: fmtInt(D.unplaced) }) }, goWarnings, t("deskSeeProblems")));
+    if (level === "warn" && D.unplaced) rows.push(deskLine(unplacedItem(D), { text: t(D.unplaced === 1 ? "needUnplacedOne" : "needUnplaced", { n: fmtInt(D.unplaced) }) }, goWarnings, t("deskSeeProblems")));
     if (!rows.length) continue;
-    const all = items.filter(x => x.level === level).length + (level === "warn" && D.unplaced ? 1 : 0);
-    sec.append(el("section", { class: "desk-group lv-" + level }, el("h3", null, el("span", { class: "desk-mark", "aria-hidden": "true", text: LEVEL_MARK[level] }), t("deskGroup_" + level), el("span", { class: "count", text: fmtInt(all) })), el("ol", null, rows)));
+    const ofLevel = items.filter(x => x.level === level).length + (level === "warn" && D.unplaced ? 1 : 0);
+    sec.append(el("section", { class: "desk-group lv-" + level }, el("h3", null, el("span", { class: "desk-mark", "aria-hidden": "true", text: LEVEL_MARK[level] }), t("deskGroup_" + level), el("span", { class: "count", text: fmtInt(ofLevel) })), el("ol", null, rows)));
   }
   if (items.length > shown.length) sec.append(el("button", { type: "button", class: "more", onclick: () => { c.all = true; render(); } }, t("deskShowAll", { n: fmtInt(items.length) })));
   return sec;

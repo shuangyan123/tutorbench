@@ -2,9 +2,9 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, GLASS, M, clear, code, colon, el, fmtInt, hint, innerWidth, isPicked, isSpot, kindOf, langShort, leadTitle,
-  mark, openRun, openRunId, renderRail, saveFile, secs, specimenData, spotText, st, studentData, syncHash, t, tOr, usd,
-  views, whenShort, whoOf, whyText */
+/* global $, GLASS, M, calm, clear, code, colon, el, fmtInt, glassFields, hint, innerWidth, isPicked, isSpot, kindOf, langShort,
+  leadTitle, mark, openRun, openRunId, renderRail, saveFile, secs, specimen, specimenData, spotText, st, studentData, studentSpecimen,
+  syncHash, t, tOr, usd, views, whenShort, whoOf, whyText, wireField */
 /* exported noteUi, textBox, timelineSection */
 
 // ---------- notes ----------
@@ -200,7 +200,7 @@ const drawerQuery = () => ((st.view === "runs" || (st.view === "dossier" && st.d
 const textBox = text => el("div", { class: "text" }, marked(text, drawerQuery()));
 // The conversation as its plant, laid along the line: how many turns it took, how much help each gave, and how it ended.
 // Its sheet reaches a little over the line's two rules (spill). On a narrower sheet the plants come smaller, so the columns after them stay in sight.
-const bedSize = () => { const s = innerWidth > 1700 ? 1 : innerWidth > 1400 || innerWidth <= 860 ? .74 : innerWidth > 1279 ? .56 : .42; return { w: 372 * s, h: Math.round(58 * s), k: 21 * s, step: 20 * s, spill: Math.round(9 * s) }; };
+const bedSize = () => { const s = innerWidth > 1400 || innerWidth <= 860 ? .74 : innerWidth > 1279 ? .56 : .42; return { w: 372 * s, h: Math.round(58 * s), k: 21 * s, step: 20 * s, spill: Math.round(9 * s) }; };
 function layPlant(v, beds) {
   const r = v.record, rr = M.isCalibrationKind(r.batchKind) ? M.reportRun(st.dataset, r.runId) : null;
   const d = M.isCalibrationKind(r.batchKind) ? studentData(r, rr ? rr.run : null) : specimenData(v);
@@ -213,7 +213,64 @@ function layPlant(v, beds) {
 let bedsDrawn = [], bedsWidth = 0;
 const drawBeds = () => { const size = bedSize(); bedsWidth = size.w; bedsDrawn.forEach(b => b(size)); };
 window.addEventListener("resize", () => { if (bedsWidth && bedSize().w !== bedsWidth) drawBeds(); });
-function renderRunsOnly() { clear($("runs")); renderRuns(views()); }
+function renderRunsOnly() { clear($("runs")); renderRuns(views()); if (st.wall) glassFields($("runs")); }
+// ---------- a look at the conversation pointed at ----------
+// Beside the list stands its plant, larger, and how it began: the first three things said in it. It follows the pointer
+// once that rests on a line, and the line the arrow keys are on. Where the paper is too narrow for a column of its own it
+// comes up over the end of the line instead (look.css, .peek).
+const PEEK = { run: null, timer: 0, anim: 0 };
+function peekAt(v, row, now) {
+  window.clearTimeout(PEEK.timer);
+  const pane = $("runs-peek");
+  if (!pane || (v && PEEK.run === v.record.runId && pane.classList.contains("on"))) return;
+  PEEK.timer = window.setTimeout(() => {
+    if (!pane.isConnected) return;
+    for (const x of $("runs").querySelectorAll("tr.peeked")) x.classList.remove("peeked");
+    if (!v) { pane.classList.remove("on"); return; }
+    if (row) row.classList.add("peeked");
+    drawPeek(pane, v, row);
+  }, now ? 0 : v ? 90 : 260);
+}
+function peekData(v) {
+  const r = v.record, rr = M.isCalibrationKind(r.batchKind) ? M.reportRun(st.dataset, r.runId) : null;
+  return M.isCalibrationKind(r.batchKind) ? studentData(r, rr ? rr.run : null) : specimenData(v);
+}
+function drawPeek(pane, v, row) {
+  const r = v.record, d = GLASS.fold(peekData(v)), seed = GLASS.seedOf(r.runId), said = M.attemptsOf(r).at(-1).lines.filter(l => typeof l.text === "string" && l.text.trim()).slice(0, 3);
+  const c = el("canvas", { "aria-hidden": "true" }), again = PEEK.run === r.runId;
+  PEEK.run = r.runId;
+  const open = () => openRun(r.runId, false, null, pane.stands ? { ...pane.stands(), seed } : null);
+  clear(pane).append(el("button", { type: "button", class: "peek-plant", tabindex: "-1", "aria-label": t("peekOpen"), onclick: open }, c),
+    el("div", { class: "peek-words" }, el("p", { class: "peek-what" }, mark(v), el("span", { class: "peek-turns" }, d.n ? t("turnsN", { n: r.end.tutorTurns }) : code(r.end.reason))),
+      said.map(l => el("div", { class: "peek-line by-" + l.role }, el("span", { class: "peek-who", text: t(l.role === "tutor" ? "roomTeacher" : "roomStudent") }), el("p", { text: l.text.trim() }))),
+      el("button", { type: "button", class: "btn-quiet peek-open", tabindex: "-1", onclick: open }, t("peekOpen") + " →")));
+  pane.classList.add("on");
+  if (row && window.getComputedStyle(pane).position === "fixed") { const q = row.getBoundingClientRect(); pane.style.top = Math.max(84, Math.min(window.innerHeight - pane.offsetHeight - 20, q.top + q.height / 2 - pane.offsetHeight / 2)) + "px"; } else pane.style.top = "";
+  const paint = grow => {
+    const W = c.parentNode.clientWidth, H = c.parentNode.clientHeight, k = Math.min(W * .30, H / (d.n * .72 + 2.1), 74), step = k * .72, x = W * .44, y = H - 6;
+    if (!W || !H) return;
+    const sheet = document.createElement("canvas"), L = GLASS.fit(sheet, W, H), O = GLASS.fit(c, W, H);
+    GLASS.draw(L.g, d, { x, y, step, k, dpr: L.dpr, seed, grow });
+    GLASS.shade(O.g, sheet, W, H, k * .42, k * .16, .34 * grow, 9); O.g.drawImage(sheet, 0, 0, W, H);
+    pane.stands = () => { const q = c.getBoundingClientRect(); return { x: q.left + x, y: q.top + y, k, step: step * d.n / Math.max(1, d.turns || d.n) }; };
+  };
+  const run = ++PEEK.anim, t0 = window.performance.now(), tick = at => { if (run !== PEEK.anim || !c.isConnected) return; const u = Math.min(1, (at - t0) / 420); paint(.35 + .65 * (1 - (1 - u) ** 3)); if (u < 1) window.requestAnimationFrame(tick); };
+  GLASS.large(() => { if (run === PEEK.anim && c.isConnected) paint(1); });
+  GLASS.whenReady(() => { if (again || calm()) paint(1); else window.requestAnimationFrame(tick); });
+}
+// ---------- the same conversations as a wall of flowers ----------
+// All of them on one screen: the plants are as large as the window lets them be. Pointed at, one says what it is.
+function flowerWall(list, parts, partOf) {
+  const wall = el("div", { class: "wall glass", "data-plot": "wall", "data-fold": "", "data-fit": "" });
+  for (const [part, n] of [...parts].sort((a, b) => a[0] - b[0])) {
+    const of = list.filter(v => partOf(v) === part), field = el("div", { class: "field", role: "group", "aria-label": t(part ? M.NOT_EVALUATION[part - 1] : "cls_evaluation") + " " + n }, el("canvas", { class: "glass-row", "aria-hidden": "true" }),
+      of.map(v => { const rr = M.isCalibrationKind(v.record.batchKind) ? M.reportRun(st.dataset, v.record.runId) : null; return M.isCalibrationKind(v.record.batchKind) ? studentSpecimen(v.record, rr ? rr.run : null) : specimen(v); }));
+    field.kinless = true; wireField(field);
+    if (parts.size > 1) wall.append(el("h3", { class: "wall-part" }, t(part ? M.NOT_EVALUATION[part - 1] : "cls_evaluation"), el("span", { class: "n", text: fmtInt(n) })));
+    wall.append(field);
+  }
+  return wall;
+}
 function renderRuns(vs) {
   const box = $("runs"), rf = st.runFilter;
   const inState = (v, k) => k === "all" || (k === "unscorable" ? ["error", "student_invalid"].includes(v.state) : v.state === k);
@@ -234,7 +291,9 @@ function renderRuns(vs) {
   box.append(el("header", { class: "mast" }, leadTitle("runs-title", list.length === 1 ? "runsLeadOne" : "runsLead", list.length), notesBar()));
   box.append(searchBar(rf));
   box.append(el("div", { class: "tabs", role: "group", "aria-label": t("colState") }, states.map(([k, label]) => el("button", { type: "button", class: "tab", "aria-pressed": rf.state === k ? "true" : "false",
-    onclick: () => { rf.state = k; st.limit = 100; renderRunsOnly(); } }, label + " " + scoped.filter(v => inState(v, k)).length))));
+    onclick: () => { rf.state = k; st.limit = 100; renderRunsOnly(); } }, label + " " + scoped.filter(v => inState(v, k)).length)),
+  el("div", { class: "seg runs-as", role: "group", "aria-label": t("runsAs") }, ["list", "wall"].map(k => el("button", { type: "button", class: "tab", "data-as": k, "aria-pressed": (st.wall ? "wall" : "list") === k ? "true" : "false",
+    onclick: () => { if (!!st.wall === (k === "wall")) return; st.wall = k === "wall"; renderRunsOnly(); syncHash(); const b = box.querySelector(`.runs-as [data-as="${k}"]`); if (b) b.focus({ preventScroll: true }); } }, t("runsAs_" + k))))));
   box.append(el("div", { class: "toggles" },
     rf.focus ? el("span", { class: "focus" }, t("focus", { f: [rf.focus.tutor, rf.focus.version, rf.focus.card ? rf.focus.card + (rf.focus.cardVersion ? " v" + rf.focus.cardVersion : "") : null].filter(Boolean).join(" · ") }), el("button", { type: "button", class: "btn-quiet", onclick: () => { rf.focus = null; renderRunsOnly(); renderRail(views()); } }, t("clearFocus"))) : null,
     el("label", null, el("input", { type: "checkbox", id: "only-disagree", checked: rf.disagree, onchange: e => { rf.disagree = e.target.checked; renderRunsOnly(); } }), t("onlyDisagree")),
@@ -245,6 +304,7 @@ function renderRuns(vs) {
   for (const v of list) parts.set(partOf(v), (parts.get(partOf(v)) || 0) + 1);
   list = list.slice().sort((a, b) => partOf(a) - partOf(b) || String(b.record.createdAt).localeCompare(String(a.record.createdAt)));
   if (!list.length) { box.append(el("p", { class: "empty-note", text: query.empty ? t("noData") : t("searchNone") })); return; }
+  if (st.wall) { bedsDrawn = []; box.append(flowerWall(list, parts, partOf)); return; }
   const head = [t("ruleVerdict"), t("colCourse"), t("colTutor"), t("colCard"), t("colLang"), t("colEnd"), t("colTime")], beds = [];
   let body = null, part = -1;
   const bodies = [];
@@ -259,7 +319,12 @@ function renderRuns(vs) {
     const open = () => openRun(r.runId, false, hit ? { attempt: hit.attempt, n: hit.role === "student" ? hit.n : null, turn: hit.role === "tutor" ? hit.turn : null } : null);
     const why = rf.spot && isSpot(v) ? spotText(v) : whyText(v);
     const noteN = notesOf(r.runId).length;
-    body.append(el("tr", { tabindex: "0", class: hit ? "has-hit" : null, "data-run": r.runId, onclick: open, onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } },
+    body.append(el("tr", { tabindex: "0", class: hit ? "has-hit" : null, "data-run": r.runId, onclick: open, onkeydown: e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); return; }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const all = [...box.querySelectorAll("tr[data-run]")], to = all[all.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)];
+      if (to) { e.preventDefault(); to.focus({ preventScroll: true }); to.scrollIntoView({ block: "nearest" }); }
+    }, onfocus: e => peekAt(v, e.currentTarget, true), onpointerenter: e => { if (e.pointerType !== "touch") peekAt(v, e.currentTarget); } },
       el("td", { class: "verdict" }, mark(v), why ? el("div", { class: "why", text: why }) : null,
         noteN ? el("div", { class: "note-count", text: "✎ " + t("notesN", { n: noteN }) }) : null,
         isPicked(r.batchId, r.runId) ? el("div", { class: "note-count case-mark", text: "✓ " + t("caseMark") }) : null),
@@ -273,7 +338,11 @@ function renderRuns(vs) {
     if (hit) body.append(el("tr", { class: "hit-row", onclick: open, "aria-hidden": "true" }, el("td", { colspan: String(head.length) },
       el("div", { class: "hit" }, el("span", { class: "hit-where", text: hitWhere(hit, (hits.get(r.runId) || []).length) }), el("span", { class: "hit-text" }, marked(snippet(hit.text, query), query))))));
   }
-  box.append(el("div", { class: "scroll-x" }, el("table", { class: "runs" }, el("thead", null, el("tr", null, head.map((h, i) => (i === 1 ? hint(el("th", { class: "course", text: h }), t("colCourseTip")) : el("th", { text: h }))))), bodies)));
+  const pane = el("aside", { class: "peek", id: "runs-peek", "aria-label": t("peekLabel") });
+  box.append(el("div", { class: "runs-body", onpointerleave: () => { if (window.getComputedStyle(pane).position === "fixed") peekAt(null); } }, el("div", { class: "scroll-x" }, el("table", { class: "runs" }, el("thead", null, el("tr", null, head.map((h, i) => (i === 1 ? hint(el("th", { class: "course", text: h }), t("colCourseTip")) : el("th", { text: h }))))), bodies)), pane));
+  // Where it has a column of its own it is never empty: the first line's conversation stands there to begin with.
+  PEEK.run = null;
+  if (window.getComputedStyle(pane).position === "sticky") peekAt(list[0], box.querySelector("tr[data-run]"), true);
   bedsDrawn = beds;
   GLASS.whenReady(drawBeds);
   if (list.length > st.limit) box.append(el("button", { type: "button", class: "more", onclick: () => { st.limit += 100; renderRunsOnly(); } }, t("showMore", { n: Math.min(100, list.length - st.limit) })));

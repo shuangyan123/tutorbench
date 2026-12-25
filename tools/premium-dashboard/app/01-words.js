@@ -2837,10 +2837,22 @@ Object.assign(T.en, {
 Object.assign(T.zh, {
   cmpTab_tutor: "导师配置", cmpTab_calib: "校准批次",
   qaMore: "，另有 {n} 条", qaShort: "额度提醒 {n}", pickMore: "其他打开方式",
+  chartByCard: "每道题教得怎么样", colCard: "题目", allOfCard: "看这道题的全部对话", boardBy: "怎样排列", boardBy_tutor: "按导师", boardBy_card: "按题目", sameTutor: "亮着的都是这位导师",
+  keyStemCut: "一节是一轮；断开处省了几轮，数字是总轮数",
+  askStart: "从第一段读起", askOn: "接着读", askAgain: "重新读一遍", askSeen: "读过 {i} / {n}", askAllSeen: "{n} 段都读过了", roomDoneNext: "读完了，下一段", roomDoneLast: "都读完了",
+  runsAs: "怎样看", runsAs_list: "列表", runsAs_wall: "花墙", peekOpen: "读全文", peekLabel: "指着的这一段",
+  toRedLeaf: "去看红叶", peersTitle: "同一道题，其他导师",
+  deskSee: "看过了", deskUnsee: "放回等你的里面",
   dropDesk: "放到桌上", dropDeskNote: "可以一次放几个文件夹。只在这个标签页里读取，不上传。", dropSheet: "放下这一页", catMoreWords: "另有 {n} 个", calPrev: "上个月", calNext: "下个月", dropSheetNote: "只在这个标签页里读取，不上传。",
 });
 Object.assign(T.en, {
   cmpTab_tutor: "Tutor setups", cmpTab_calib: "Calibration batches",
   qaMore: ", {n} more", qaShort: "Quota {n}", pickMore: "Other ways to open data",
+  chartByCard: "How each card went", colCard: "Card", allOfCard: "All conversations about this card", boardBy: "How the plants stand", boardBy_tutor: "By tutor", boardBy_card: "By card", sameTutor: "The lit ones are the same tutor",
+  keyStemCut: "one node per turn; a gap leaves some out, the number counts them all",
+  askStart: "Read from the first", askOn: "Read on", askAgain: "Read them again", askSeen: "{i} of {n} read", askAllSeen: "All {n} read", roomDoneNext: "Done, next one", roomDoneLast: "All read",
+  runsAs: "Show as", runsAs_list: "List", runsAs_wall: "Flowers", peekOpen: "Read it all", peekLabel: "The conversation pointed at",
+  toRedLeaf: "Go to the red leaf", peersTitle: "The same card, other tutors",
+  deskSee: "Looked through", deskUnsee: "Put it back with what waits",
   dropDesk: "Put it on the desk", dropDeskNote: "Several folders at once are fine. Read in this tab, never uploaded.", dropSheet: "Put the page down", catMoreWords: "{n} more", calPrev: "Previous month", calNext: "Next month", dropSheetNote: "Read in this tab, never uploaded.",
 });

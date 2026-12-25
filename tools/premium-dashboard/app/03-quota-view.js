@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, clear, colon, el, plateHead, render, setView, st, svg, t, tOr, when, whenShort */
+/* global $, colon, el, plateHead, render, setView, st, svg, t, tOr, when, whenShort */
 /* exported quotaChip, renderQuota */
 
 // ---------- Quota ----------

@@ -71,7 +71,7 @@ const GLASS = (() => {
   const pick = (list, seed, n) => list[Math.floor(((seed * 997 + n * .618) % 1) * list.length)];
   // The stem in one piece: a smooth line through the joints, a third stronger at the foot than under the flower. It is laid
   // in bands that end on whole pixels, so clear glass shows no seams; its picture is one length of stem that joins end to end.
-  function stem(g, at, k, dpr, alpha) {
+  function stem(g, at, k, dpr, alpha, gaps) {
     if (at.length < 2) return;
     const foot = at[0], top = at[at.length - 1], rows = [], dir = i => (i === 0 ? at[1].a : i === at.length - 1 ? at[i].a : (at[i].a + at[i + 1].a) / 2);
     for (let i = 1; i < at.length; i++) {
@@ -80,13 +80,15 @@ const GLASS = (() => {
     }
     const over = .10 * k; rows.push([top.y - over, top.x + Math.tan(top.a) * over]);     // on under the flower's own stalk
     const p = PARTS.stem, want = k * dpr / PPU, tall = Math.max(1, foot.y - top.y), band = Math.max(3, Math.round(5 * dpr)), end = Math.round((top.y - over) * dpr);
+    const open = (gaps || []).map(y => [Math.round((y - GAP * k) * dpr), Math.round((y + GAP * k) * dpr)]);     // from the foot up, whole pixels
     let sh = sheets[0], r = 0;
     for (const x of sheets) if (x.s >= want * .92) sh = x;
     const xAt = y => { while (r < rows.length - 2 && rows[r + 1][0] > y) r++; const [y0, x0] = rows[r], [y1, x1] = rows[r + 1] || rows[r]; return y0 === y1 ? x0 : x0 + (x1 - x0) * Math.max(0, Math.min(1, (y0 - y) / (y0 - y1))); };
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = alpha;
     for (let b = Math.round(foot.y * dpr), t; b > end; b = t) {
-      const near = (b / dpr - top.y) < over * 1.2;
-      t = Math.max(b - (near ? 1 : band), end); if (near && CLEAR) g.globalAlpha = alpha * Math.max(0, Math.min(1, ((b / dpr - top.y) / over + 1) / 2));
+      const near = (b / dpr - top.y) < over * 1.2, gap = open.find(q => b > q[0]);
+      if (gap && b <= gap[1]) { t = gap[0]; continue; }
+      t = Math.max(b - (near ? 1 : band), end); if (gap) t = Math.max(t, gap[1]); if (near && CLEAR) g.globalAlpha = alpha * Math.max(0, Math.min(1, ((b / dpr - top.y) / over + 1) / 2));
       const z = (foot.y - b / dpr) / k, whole = Math.floor(z + 1 / (k * dpr)), join = Math.round((foot.y - (whole + 1) * k) * dpr);
       if (join < b) t = Math.max(t, join);
       const u0 = Math.max(0, z - whole), u1 = Math.max(u0 + .004, Math.min(1, (foot.y - t / dpr) / k - whole));
@@ -96,11 +98,31 @@ const GLASS = (() => {
     }
     g.restore();
   }
+  // A row shows no more than MOST turns of a conversation: the first ones, the last, and every one that leaked. Where turns
+  // are left out the stem has a gap between two short strokes, as an axis has, with the number of all its turns beside it.
+  const MOST = 6, GAP = .11;
+  function fold(d) {
+    if (d.n <= MOST + 1) return d;
+    const keep = new Set([1, d.n, ...[...d.leaks].filter(i => i >= 1 && i <= d.n)]);
+    for (const i of [2, 3, d.n - 1, 4, 5, 6]) if (keep.size < MOST) keep.add(i);
+    const at = [...keep].sort((a, b) => a - b), here = set => new Set([...set || []].map(i => at.indexOf(i) + 1).filter(Boolean));
+    return { ...d, n: at.length, turns: d.n, levels: d.levels && at.map(i => d.levels[i - 1]), leaks: here(d.leaks), soft: d.soft && here(d.soft), cuts: at.map((x, i) => (at[i + 1] - x > 1 ? i + 1 : 0)).filter(Boolean) };
+  }
+  function breaks(g, cuts, d, k, soft) {
+    const w = .20 * k, h = GAP * k, side = d.cuts[0] % 2 ? -1 : 1, q = cuts[0];
+    g.save(); g.globalAlpha = soft * .8; g.strokeStyle = g.fillStyle = "#3b3f50"; g.lineWidth = 1.1; g.lineCap = "round"; g.beginPath();
+    for (const c of cuts) for (const s of [-1, 1]) { g.moveTo(c.x - w, c.y + s * h + w * .35); g.lineTo(c.x + w, c.y + s * h - w * .35); }
+    g.stroke(); g.globalAlpha = soft; g.font = "13px " + (face = face || window.getComputedStyle(document.body).fontFamily); g.textBaseline = "middle"; g.textAlign = side > 0 ? "left" : "right";
+    g.fillText(String(d.turns), q.x + side * (w + 4), q.y + .5); g.restore();
+  }
+  let face = "";
   function draw(g, d, o) {
     if (!ready) return null;
     const at = joints(d, o), k = o.k, dpr = o.dpr || 1, grow = o.grow == null ? 1 : o.grow, soft = o.alpha == null ? 1 : o.alpha, seed = o.seed == null ? .5 : o.seed;
     const put = (name, x, y, a, s) => { g.save(); g.globalAlpha = soft; g.translate(x, y); if (a) g.rotate(a); part(g, name, k * s, dpr); g.restore(); };
-    stem(g, at, k, dpr, soft);
+    const cuts = (d.cuts || []).filter(c => at.length > c + 1).map(c => at[c]);
+    stem(g, at, k, dpr, soft, cuts.length ? cuts.map(q => q.y).sort((a, b) => b - a) : null);
+    if (cuts.length) breaks(g, cuts, d, k, soft);
     // a leaf for every turn, at the middle of its length of stem, right and left by turns
     for (let i = 1; i < at.length; i++) {
       const p = at[i - 1], q = at[i], side = i % 2 ? "r" : "l", level = d.levels ? d.levels[i - 1] : null, leak = d.leaks.has(i), pale = !leak && (level == null || !!(d.soft && d.soft.has(i)));
@@ -110,7 +132,7 @@ const GLASS = (() => {
       q.b = !leak && !pale && pick([false, true], seed, i);
       if (open <= 0) continue;
       const on = 1 + .14 * ((o.near && o.near[i]) || 0);
-      put(pale ? "leafx" + side : (leak ? "leak" : "leaf") + Math.max(0, level) + side + (q.b ? "b" : ""), x, y, q.a + (side === "r" ? .5 : -.5) * (1 - open), open * on * (pale && level != null ? 1.7 : 1));
+      put(pale ? "leafx" + side : (leak ? "leak" : "leaf") + Math.max(0, level) + side + (q.b ? "b" : ""), x, y, q.a + (side === "r" ? .5 : -.5) * (1 - open) + ((o.wag && o.wag[i]) || 0), open * on * (pale && level != null ? 1.7 : 1));
       q.leaf = pale ? "pale" : Math.max(0, level);
     }
     for (let i = 0; i < (d.seeds || 0) && grow >= 1; i++) { g.save(); g.globalAlpha = soft; g.fillStyle = "#3a2b3c"; g.beginPath(); g.ellipse(o.x - k * (.34 + .17 * i), o.y - k * .045, k * .055, k * .042, .4, 0, Math.PI * 2); g.fill(); g.restore(); }
@@ -157,13 +179,14 @@ const GLASS = (() => {
   // A canvas the size of its box, at the screen's own resolution, or finer where it goes to a printer.
   let finest = 1;
   const press = on => { finest = on ? 3 : 1; };
+  const density = () => Math.min(3, Math.max(finest, window.devicePixelRatio || 1));
   function fit(canvas, w, h) {
-    const dpr = Math.min(3, Math.max(finest, window.devicePixelRatio || 1)), W = Math.round(w * dpr), H = Math.round(h * dpr);
+    const dpr = density(), W = Math.round(w * dpr), H = Math.round(h * dpr);
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; canvas.style.width = w + "px"; canvas.style.height = h + "px"; }
     const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingQuality = "high"; g.clearRect(0, 0, w, h);
     return { g, dpr };
   }
   // Where the tip of a leaf stands from its joint, in units of k: a line that names a leaf starts there. j is the joint draw() gave back.
   const tip = (level, side, j) => { const [x, y] = (TIPS[level] || TIPS[0])[j.b ? 1 : 0], c = Math.cos(j.a), s = Math.sin(j.a), dx = side === "l" ? -x : x; return { x: dx * c + y * s, y: dx * s - y * c }; };
-  return { BASE, MIXED, large, tip, lay, press, whenReady, isReady: () => ready, draw, joints, shade, height, fit, seedOf, part };
+  return { BASE, MIXED, density, fold, large, tip, lay, press, whenReady, isReady: () => ready, draw, joints, shade, height, fit, seedOf, part };
 })();

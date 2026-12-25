@@ -58,6 +58,10 @@ const st = {
   reading: null,
   // The catalogue's search and filters (app/15-catalogue.js), and the open dossier with its chapter (app/16-dossier.js).
   cat: null, dossier: null, dossierFrom: null,
+  // Plate I: how its plants stand (by tutor or by card), and the word of its key that is kept lit.
+  boardBy: "tutor", boardPick: null,
+  // All conversations as a list, or as a wall of flowers.
+  wall: false,
   // The desk's own state (which lines are open, whether every waiting item is shown), and when the open data was read.
   desk: null, loadedAt: null,
   // The new evaluation: which way in is open, its two setups, and what it read through the helper (app/18).
@@ -682,6 +686,7 @@ function hashState() {
   if (f.card !== "all") p.card = f.card;
   if (st.view === "runs") runParamsOut(p);
   if (st.view === "overview" && st.valueAxis === "time") p.axis = "time";
+  if (st.view === "overview" && st.boardBy === "card") p.by = "card";
   if (st.view === "compare") {
     if (st.cmpA && st.cmpB) Object.assign(p, { a: M.shortKey(st.cmpA), b: M.shortKey(st.cmpB), cell: st.cmpCell,
       ra: st.cmpCell && st.cmpRun ? st.cmpRun.a : null, rb: st.cmpCell && st.cmpRun ? st.cmpRun.b : null });
@@ -704,6 +709,7 @@ function hashState() {
 function runParamsOut(p) {
   const rf = st.runFilter;
   if (rf.state !== "all") p.state = rf.state;
+  if (st.wall) p.wall = true;
   if (rf.q) p.q = rf.q;
   Object.assign(p, { disagree: rf.disagree, spot: rf.spot, transport: rf.transport });
   if (rf.focus) Object.assign(p, { ftutor: rf.focus.tutor, fcard: rf.focus.card, fversion: rf.focus.version, fcardv: rf.focus.card ? rf.focus.cardVersion : null });
@@ -712,7 +718,7 @@ function runParams(p) {
   const rf = st.runFilter;
   let complete = true;
   if (p.state != null) { if (["scored", "needs_review", "unscorable", "other_version", "superseded", "calibration"].includes(p.state)) rf.state = p.state; else complete = false; }
-  rf.disagree = p.disagree === "1"; rf.spot = p.spot === "1"; rf.transport = p.transport === "1"; rf.q = p.q || "";
+  st.wall = p.wall === "1"; rf.disagree = p.disagree === "1"; rf.spot = p.spot === "1"; rf.transport = p.transport === "1"; rf.q = p.q || "";
   if (p.ftutor || p.fcard || p.fversion) rf.focus = { tutor: p.ftutor || null, card: p.fcard || null, version: p.fversion || null, cardVersion: (p.fcard && p.fcardv) || null };
   return complete;
 }
@@ -749,6 +755,7 @@ function applyHash(hash) {
   pick(p.card, d.runs.some(r => r.card.id === p.card), () => { f.card = p.card; });
   complete = runParams(p) && complete;
   if (p.axis === "time") st.valueAxis = "time";
+  if (view === "overview" && p.by === "card") st.boardBy = "card";
   if (p.a || p.b) {
     const list = cmpSideList();
     const find = h => { const g = list.find(x => M.shortKey(x.key) === h); return g ? g.key : null; };

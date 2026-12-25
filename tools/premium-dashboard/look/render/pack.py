@@ -1,10 +1,15 @@
 """Turns the renders of desk.py, covers.py and rulers.py into the pictures the page loads.
+The pictures of a dossier drawn out (pull-*, desk.py "pull") go to OUT_DIR/pull/, their edges melted into nothing.
 usage: python pack.py RENDERS_DIR OUT_DIR      (needs pillow)
 A desk picture that holds only the part a pile can change is laid over the empty desk of its hour, its edges melted in."""
 import os, re, sys
 from PIL import Image, ImageFilter
 SRC, OUT = sys.argv[1:3]
 for f in sorted(os.listdir(SRC)):
+    m = re.fullmatch(r"pull-(\w+-\d+-\d)\.png", f)
+    if m:
+        a = Image.open(os.path.join(SRC, f)).convert("RGB"); e = 26; soft = Image.new("L", a.size, 0); soft.paste(255, (e, e, a.width - e, a.height - e)); a.putalpha(soft.filter(ImageFilter.GaussianBlur(e / 2.6)))
+        os.makedirs(os.path.join(OUT, "pull"), exist_ok=True); a.save(os.path.join(OUT, "pull", m[1] + ".webp"), quality=80, method=6); continue
     m = re.fullmatch(r"(desk-(\w+)-(\d+)|(?:cover|board|rule)-\w+)\.png", f)
     if not m: continue
     a = Image.open(os.path.join(SRC, f)).convert("RGBA")
