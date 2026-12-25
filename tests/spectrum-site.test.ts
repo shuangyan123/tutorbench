@@ -339,7 +339,7 @@ test("every link and asset in every page resolves inside the published site", as
   let checked = 0;
   for (const file of files) {
     const html = (await page(file)).replace(/(<script\b[^>]*>)[\s\S]*?<\/script[^>]*>/giu, "$1</script>");
-    const urls = [...html.matchAll(/\s(?:href|src|poster|data-poster-m|data-poster-l|data-film-l|data-code|data-loupe|data-scrub|data-scrub-l|data-wax|data-knob|data-both)="([^"]*)"/gu)].map((match) => match[1] ?? "");
+    const urls = [...html.matchAll(/\s(?:href|src|poster|data-poster-m|data-poster-l|data-code|data-loupe|data-scrub|data-scrub-l|data-wax|data-knob|data-both)="([^"]*)"/gu)].map((match) => match[1] ?? "");
     for (const srcset of html.matchAll(/\ssrcset="([^"]*)"/gu)) {
       urls.push(...(srcset[1] ?? "").split(",").map((candidate) => candidate.trim().split(/\s+/u)[0] ?? ""));
     }
@@ -765,10 +765,11 @@ test("labels, placeholders and option text are written in the page's language", 
 
 test("the Chinese About page finds its film and posters for every screen, and the favicon exists", async () => {
   const about = await page("zh-cn/about/index.html");
-  for (const attribute of ["data-poster-m", "data-poster-l", "data-film-l"]) {
-    const file = new RegExp(`${attribute}="([^"]+)"`, "u").exec(about)?.[1];
-    assert.ok(file, `no ${attribute} on the Chinese About page`);
-    assert.ok(await isFile(join(spectrum, posix.join("zh-cn/about", file))), `${attribute} missing: ${file}`);
+  const large = /<source src="([^"]+)"[^>]* data-large>/u.exec(about)?.[1];
+  const posters = ["data-poster-m", "data-poster-l"].map((attribute) => new RegExp(`${attribute}="([^"]+)"`, "u").exec(about)?.[1]);
+  for (const file of [large, ...posters]) {
+    assert.ok(file, "the 4K film or a poster is not named on the Chinese About page");
+    assert.ok(await isFile(join(spectrum, posix.join("zh-cn/about", file))), `missing: ${file}`);
   }
   assert.ok(await isFile(join(spectrum, "favicon.ico")));
 });

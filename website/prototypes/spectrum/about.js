@@ -61,15 +61,15 @@
   var zh = function () { return document.documentElement.getAttribute("data-lang") === "zh"; };
   var small = window.matchMedia && window.matchMedia("(max-width: 700px)").matches;
   if (small && video.getAttribute("data-poster-m")) video.setAttribute("poster", video.getAttribute("data-poster-m"));
-  // a screen with more points than the film has gets the film at 3840 x 2160, if this machine plays that with ease
+  // a screen with more points than the film has gets the film at 3840 x 2160, if this machine plays that with ease:
+  // that file is the last of the video's sources, and moves to the front
   (function () {
-    var net = navigator.connection, can = navigator.mediaCapabilities, src = video.getAttribute("data-film-l"), type = video.getAttribute("data-film-l-type");
-    if (!src || net && net.saveData || stage.clientWidth * (window.devicePixelRatio || 1) < 2300) return;
+    var net = navigator.connection, can = navigator.mediaCapabilities, film = one("source[data-large]");
+    if (!film || net && net.saveData || stage.clientWidth * (window.devicePixelRatio || 1) < 2300) return;
     video.setAttribute("poster", video.getAttribute("data-poster-l"));
     if (!can || !can.decodingInfo) return;
-    can.decodingInfo({ type: "file", video: { contentType: type, width: 3840, height: 2160, bitrate: 3e6, framerate: 24 } }).then(function (is) {
+    can.decodingInfo({ type: "file", video: { contentType: film.type, width: 3840, height: 2160, bitrate: 3e6, framerate: 24 } }).then(function (is) {
       if (!is.supported || !is.smooth || !is.powerEfficient || !video.paused || video.currentTime) return;
-      var film = document.createElement("source"); film.src = src; film.type = type;
       video.insertBefore(film, video.firstChild); video.load();
     }, function () { /* the smaller film stays */ });
   })();

@@ -150,9 +150,10 @@ function visionSection() {
     <figure class="ab-reel" data-film data-cues="${esc(JSON.stringify(FILM_CUES))}">
       <div class="ab-stage">
         <div class="ab-screen">
-          <video controls preload="none" playsinline poster="../assets/about/vision-poster.webp" data-poster-m="../assets/about/vision-poster-m.webp" data-poster-l="../assets/about/vision-poster-4k.webp" data-film-l="../assets/about/vision-4k.webm" data-film-l-type='video/webm; codecs="av01.0.12M.10"' width="1920" height="1080" aria-describedby="about-film-desc" ${attr2("aria-label", "Film: Keep asking", "短片：请继续提问")}>
+          <video controls preload="none" playsinline poster="../assets/about/vision-poster.webp" data-poster-m="../assets/about/vision-poster-m.webp" data-poster-l="../assets/about/vision-poster-4k.webp" width="1920" height="1080" aria-describedby="about-film-desc" ${attr2("aria-label", "Film: Keep asking", "短片：请继续提问")}>
             <source src="../assets/about/vision.webm" type='video/webm; codecs="av01.0.08M.10"'>
             <source src="../assets/about/vision.mp4" type="video/mp4">
+            <source src="../assets/about/vision-4k.webm" type='video/webm; codecs="av01.0.12M.10"' data-large>
             <track kind="subtitles" srclang="en" label="English" src="../assets/about/vision.en.vtt">
             <track kind="subtitles" srclang="zh-CN" label="中文" src="../assets/about/vision.zh.vtt">
           </video>
