@@ -743,7 +743,7 @@ test("with the helper (joint, stop and resume): a compiled spec's run is stopped
       await h.click("#wb-5 .wb-start");
       await h.until("st.wb.run.state === 'running' && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "the run", 300);
       await h.click("#wb-5 .wb-stop");
-      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped'", "the stop", 300);
+      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'stopped' && !!document.querySelector('.wb-actions .wb-continue')", "the stop, as the page shows it", 300);
       const done = await h.eval("st.wb.live.state.latest.jobsDone");
       assert.ok(done < 300, "stopped before the end: " + done);
       assert.equal(existsSync(join(repo, out, "stop", name)), true, "the stop marker is there");
