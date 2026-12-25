@@ -771,7 +771,10 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       })()`);
       checks += 2;
       if (!(lit.rows > 2 && lit.dim > 20)) failures.push(`observatory ${home}/observatory/: the same card is lit in ${lit.rows} rows, ${lit.dim} plants step back`);
-      await press(plant);
+      // This press leaves the page, so it waits for the next page to load: a question still open on the page being left is lost with it.
+      await page.call(bringToMiddle, plant);
+      const at = await page.call(locate, plant, 0);
+      await page.navigation(() => page.click(at.x, at.y));
       const opened = await page.evaluate(`(async () => { for (let i = 0; i < 60 && document.getElementById("drawer")?.hidden !== false; i += 1) await new Promise((done) => setTimeout(done, 100)); return location.pathname + location.hash + " " + (document.getElementById("drawer")?.hidden === false); })()`);
       if (opened !== `${home}/observatory/try/#overview?run=${id} true`) failures.push(`observatory ${home}/observatory/: a press on a plant opened ${opened}`);
     }
