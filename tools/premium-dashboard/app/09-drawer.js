@@ -303,7 +303,7 @@ function openRun(runId, keepFocus, focus, from, queue) {
       el("p", { class: "mono" }, t("runId") + " " + r.runId)));
   const line = svg("svg", { class: "room-line", "aria-hidden": "true", style: "opacity:0" });
   line.append(svg("path", { d: "M0 0" }), svg("circle", { r: 3 }));
-  box.append(roomBar(r), el("div", { class: "room-body" }, plantCol, el("div", { class: "room-page" }, title, side, script, el("section", { class: "room-appendix", "aria-label": t("roomAppendix") }, el("h3", { class: "room-app-title", text: t("roomAppendix") }), more))), line);
+  box.append(roomBar(r), el("div", { class: "room-body" }, plantCol, el("div", { class: "room-page" }, el("div", { class: "room-read" }, title, side, script), el("section", { class: "room-appendix", "aria-label": t("roomAppendix") }, el("h3", { class: "room-app-title", text: t("roomAppendix") }), more))), line);
 
   // 当前评分只锚定最终对话，避免从之前作废的尝试中定位同号回合。
   const atts = M.attemptsOf(r);

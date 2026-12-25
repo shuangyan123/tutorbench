@@ -159,7 +159,7 @@ function timeLine(c, entries, narrow) {
   if (!days.length || days[0] === days[days.length - 1]) return null;
   const first = dayMs(days[0]), last = dayMs(days[days.length - 1]), span = last - first, at = iso => (dayMs(iso) - first) / span * 100, marks = new Set(days);
   const val = { get from() { return c.from && c.from > days[0] ? c.from : days[0]; }, get to() { return c.to && c.to < days[days.length - 1] ? c.to : days[days.length - 1]; } };
-  const track = el("div", { class: "tl-track" }), run = el("i", { class: "tl-run", "aria-hidden": "true" }), strokes = el("div", { class: "tl-days", "aria-hidden": "true" });
+  const track = el("div", { class: "span-track" }), run = el("i", { class: "span-run", "aria-hidden": "true" }), strokes = el("div", { class: "span-days", "aria-hidden": "true" });
   for (const d of marks) strokes.append(el("i", { style: `left:${at(d).toFixed(2)}%;--n:${days.filter(x => x === d).length}`, "data-d": d }));
   const set = (end, ms) => {
     const lo = end === "to" ? dayMs(val.from) : first, hi = end === "from" ? dayMs(val.to) : last, iso = dayISO(Math.max(lo, Math.min(hi, Math.round(ms / DAY) * DAY)));
@@ -167,7 +167,7 @@ function timeLine(c, entries, narrow) {
     if (next === c[end]) return;
     c[end] = next; show(); narrow();
   };
-  const handle = end => el("button", { type: "button", class: "tl-end", id: "cat-" + end, role: "slider", "aria-label": t(end === "from" ? "catFrom" : "catTo"), "aria-valuemin": "0", "aria-valuemax": String(span / DAY),
+  const handle = end => el("button", { type: "button", class: "span-end", id: "cat-" + end, role: "slider", "aria-label": t(end === "from" ? "catFrom" : "catTo"), "aria-valuemin": "0", "aria-valuemax": String(span / DAY),
     onkeydown: e => {
       const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -7, PageUp: 7 }[e.key], far = e.key === "Home" ? first : e.key === "End" ? last : null;
       if (by == null && far == null) return;
@@ -183,10 +183,10 @@ function timeLine(c, entries, narrow) {
     } });
   const ends = { from: handle("from"), to: handle("to") }, dates = {};
   const dated = end => {
-    const b = el("button", { type: "button", class: "tl-date", id: "cat-" + end + "-date", "aria-haspopup": "dialog", "aria-expanded": "false" }), panel = el("div", { class: "slip cal " + end, role: "dialog", hidden: true });
+    const b = el("button", { type: "button", class: "span-date", id: "cat-" + end + "-date", "aria-haspopup": "dialog", "aria-expanded": "false" }), panel = el("div", { class: "slip cal " + end, role: "dialog", hidden: true });
     dates[end] = b;
     const shut = slip(b, panel, () => calendar(panel, { value: val[end], marks, min: end === "to" ? val.from : days[0], max: end === "from" ? val.to : days[days.length - 1], label: t(end === "from" ? "catFrom" : "catTo"), pick: iso => { shut(false); set(end, dayMs(iso)); b.focus(); } }));
-    return el("span", { class: "tl-at" }, b, panel);
+    return el("span", { class: "span-at" }, b, panel);
   };
   function show() {
     const a = at(val.from), b = at(val.to);
@@ -195,7 +195,7 @@ function timeLine(c, entries, narrow) {
     for (const n of strokes.children) n.classList.toggle("out", n.dataset.d < val.from || n.dataset.d > val.to);
   }
   track.append(strokes, run, ends.from, ends.to);
-  const line = el("div", { class: "tl", role: "group", "aria-label": t("catColWhen") }, dated("from"), track, dated("to"));
+  const line = el("div", { class: "span-line", role: "group", "aria-label": t("catColWhen") }, dated("from"), track, dated("to"));
   show();
   return line;
 }

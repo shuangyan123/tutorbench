@@ -310,7 +310,12 @@ function renderShell(y) {
   secRebuild();
 }
 // A printed page is laid out at its own width: the plants find their places again on it, and once more on the screen after.
-try { window.matchMedia("print").addEventListener("change", e => { GLASS.press(e.matches); relayout(); }); } catch { /* an old browser prints what the screen shows */ }
+// The browser counts its sheets before it says so, on what stands there then. So the rows take the paper's width already when it
+// is about to print, or rows as tall as the screen's would leave blank sheets at the end.
+const toPaper = on => { if (document.documentElement.classList.toggle("to-paper", on) || !on) { GLASS.press(on); relayout(); } };
+window.addEventListener("beforeprint", () => toPaper(true));
+window.addEventListener("afterprint", () => toPaper(false));
+try { window.matchMedia("print").addEventListener("change", e => { document.documentElement.classList.remove("to-paper"); GLASS.press(e.matches); relayout(); }); } catch { /* an old browser prints what the screen shows */ }
 let scrollLast = 0;
 function onScrollNow() {
   const y = window.scrollY;
