@@ -1,0 +1,42 @@
+{
+ "cover": {
+  "frames": 120,
+  "per": 12,
+  "source": "62ac5cdf9fa7cbd8"
+ },
+ "cover-m": {
+  "frames": 120,
+  "per": 12,
+  "source": "b2d42a4c39966c44"
+ },
+ "method/wring": {
+  "frames": 49,
+  "per": 49,
+  "source": "b818fcd2a7d9fbb3"
+ },
+ "method/wring-l": {
+  "frames": 49,
+  "per": 49,
+  "source": "76d3de5a0d87cbc8"
+ },
+ "cases/drawer": {
+  "frames": 28,
+  "per": 28,
+  "source": "6ede49b2eb0aac52"
+ },
+ "cases/drawer-l": {
+  "frames": 28,
+  "per": 28,
+  "source": "fb9000595205db61"
+ },
+ "results/drum": {
+  "frames": 32,
+  "per": 32,
+  "source": "1218aa85bd018f28"
+ },
+ "results/drum-l": {
+  "frames": 32,
+  "per": 32,
+  "source": "c5f959c2eae21ce7"
+ }
+}

@@ -43,8 +43,8 @@ export function isSpectrumSiteFile(relativePath: string): boolean {
   // blender-venv is a local, gitignored render environment, never part of the site
   if (top === "render" || top === "tools" || top === "blender-venv") return false;
   if (relativePath === "README.md" || relativePath === "journal-sample.html") return false;
-  // only the K_ cover sequence is used; earlier cover renders stay in the repository
-  return !/^assets\/cover\/(?!K_)/.test(relativePath);
+  // only the K_ cover sequence and its reel are used; earlier cover renders stay in the repository
+  return !/^assets\/cover\/(?!K_|reel-)/.test(relativePath);
 }
 
 async function exists(path: string): Promise<boolean> {
