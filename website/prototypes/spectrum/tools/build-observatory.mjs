@@ -270,6 +270,14 @@ ${LANGUAGE_SCRIPT}`);
 <div class="shell" id="app">
 `);
   swap("</body>", '<script src="../../observatory-guide.js"></script>\n</body>');
+  // The page names every script up front, the sample it opens on last. A browser that meets a security policy in a meta
+  // tag no longer looks ahead for scripts, so without this about forty of them would come one after the other: seconds
+  // of empty paper on a first visit.
+  const scripts = [...html.matchAll(/<script src="([^"]+)"/gu)].map(([, src]) => `<link rel="preload" as="script" href="${src}">`);
+  const samples = /const DEMO_SAMPLE_FILES = (\[[^\]]+\]);/u.exec(readFileSync(join(TOOL, "app", "02-core.js"), "utf8"));
+  if (!samples) throw new Error("the tool no longer names the samples of its demonstration (app/02-core.js)");
+  scripts.push(...JSON.parse(samples[1]).map((src) => `<link rel="preload" as="script" fetchpriority="low" href="${src}">`));
+  swap(LANGUAGE_SCRIPT, `${scripts.join("\n")}\n${LANGUAGE_SCRIPT}`);
   return html;
 }
 
