@@ -217,16 +217,28 @@
   function name4(d, o) {
     var at = glass.joints(d, o), k = o.k, top = at[d.n], g = lines.parentNode.getBoundingClientRect(), box = keyBox.getBoundingClientRect(), dx = box.left - g.left, dy = box.top - g.top, beside = window.innerWidth > 960;
     var leaf = function (i, far) { var a = at[i - 1], b = at[i], t = glass.tip(d.levels[i - 1], i % 2 ? "r" : "l", b); return [(a.x + b.x) / 2 + t.x * k * far, (a.y + b.y) / 2 + t.y * k * far]; };
-    var from = { head: [top.x + k * .6, top.y - k * .28], stem: [(at[5].x + at[6].x) / 2 + k * .09, (at[5].y + at[6].y) / 2], leaf: leaf(5, .8), red: leaf(3, .97) };
-    var rows = beside ? null : { head: 0, stem: 1, leaf: 2, red: 3 }, made = "", ends = [];
+    var from = { head: [top.x + k * .6, top.y - k * .28], stem: [(at[5].x + at[6].x) / 2 + k * .02, (at[5].y + at[6].y) / 2], leaf: leaf(5, .8), red: leaf(3, .97) };
+    var rows = beside ? null : { head: 0, stem: 1, leaf: 2, red: 3 }, made = [], ends = [];
     ["head", "stem", "leaf", "red"].forEach(function (name) {
       var row = key.querySelector("[data-for=" + name + "] dt"), r = row.getBoundingClientRect(), x = from[name][0] + dx, y = from[name][1] + dy, tx, ty;
       if (beside) { tx = r.left - g.left - 16; ty = r.top - g.top + r.height / 2; } else { tx = dx + box.width * .8; ty = Math.max(y, rows[name] ? ends[rows[name] - 1] + 30 : 0); }
       ends.push(ty);
-      made += "<g data-l=\"" + name + "\"><circle cx=\"" + x.toFixed(1) + "\" cy=\"" + y.toFixed(1) + "\" r=\"2.3\"/><path pathLength=\"1\" d=\"M" + x.toFixed(1) + " " + y.toFixed(1) + "L" + (tx - (beside ? 54 : 22)).toFixed(1) + " " + ty.toFixed(1) + "H" + tx.toFixed(1) + "\"/>" + (beside ? "" : "<text x=\"" + (tx + 8).toFixed(1) + "\" y=\"" + (ty + 6).toFixed(1) + "\">" + (zh() ? row.querySelector(".zh") : row.querySelector(".en")).textContent + "</text>") + "</g>";
+      made.push({ name: name, dot: [x.toFixed(1), y.toFixed(1)], line: "M" + x.toFixed(1) + " " + y.toFixed(1) + "L" + (tx - (beside ? 54 : 22)).toFixed(1) + " " + ty.toFixed(1) + "H" + tx.toFixed(1),
+        word: beside ? null : [(tx + 8).toFixed(1), (ty + 6).toFixed(1), row.querySelector(zh() ? ".zh" : ".en").textContent] });
     });
-    if (made !== linesAt) { linesAt = made; lines.innerHTML = made; }
+    if (JSON.stringify(made) !== linesAt) { linesAt = JSON.stringify(made); lines.textContent = ""; made.forEach(drawLine); }
     reach();
+  }
+  function drawLine(m) {
+    var g = lines.appendChild(shape("g", { "data-l": m.name }));
+    g.appendChild(shape("circle", { cx: m.dot[0], cy: m.dot[1], r: 2.3 }));
+    g.appendChild(shape("path", { pathLength: 1, d: m.line }));
+    if (m.word) g.appendChild(shape("text", { x: m.word[0], y: m.word[1] })).textContent = m.word[2];
+  }
+  function shape(tag, at) {
+    var s = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(at).forEach(function (k) { s.setAttribute(k, at[k]); });
+    return s;
   }
   function reach() { Object.keys(ROWS).forEach(function (name) { key.querySelector("[data-for=" + name + "]").classList.toggle("there", grown >= ROWS[name]); lines.querySelector("[data-l=" + name + "]").classList.toggle("there", grown >= LINES[name]); }); }
   document.addEventListener("langchange", keyPlant);
