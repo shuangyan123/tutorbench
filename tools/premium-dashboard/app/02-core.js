@@ -171,10 +171,16 @@ function load(input, source) {
   }
   closeDrawer();
   render();
-  if (open) { openRun(open.runId, false, open.focus); syncHash(); }
+  if (open) { openRun(open.runId, false, open.focus, arriving(open.runId)); syncHash(); }
   // A dossier asked for before its run's output folder was open (after an offline run, app/11): opened once it is read,
   // and only when the folder read is that run's output (not a folder holding an older batch of the same id).
   wbAfterLoad(!!open);
+}
+// A page that leads here may have carried the conversation's plant along: where it stands on the screen (the website does).
+function arriving(runId) {
+  const a = globalThis.arrivingPlant;
+  globalThis.arrivingPlant = null;
+  return a && a.run === runId && [a.at.x, a.at.y, a.at.k, a.at.step].every(Number.isFinite) ? a.at : null;
 }
 // Filters, list tabs and picks as a freshly loaded dataset has them.
 function resetNav() {

@@ -547,7 +547,7 @@ table.runs .card .older { display: block; }
 .peek-line { display: grid; gap: 1px; } .peek-line p { margin: 0; font: 16px/1.5 var(--voice); color: var(--ink); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; } .peek-who { font-size: 13.5px; color: var(--ink-3); } .peek-line.by-tutor .peek-who { color: var(--accent); }
 tr.peeked td { background: var(--hover); }
 @media (hover: none), (max-width: 1000px) { .peek { display: none; } }
-@media (min-width: 1500px) and (hover: hover) {
+@media (min-width: 1900px) and (hover: hover) {
   .runs-body { display: grid; grid-template-columns: minmax(0, 1fr) clamp(330px, 23vw, 640px); gap: 0 clamp(28px, 2.6vw, 72px); align-items: start; }
   .peek { position: sticky; z-index: auto; top: 92px; right: auto; width: auto; padding: 4px 0 0; grid-template-columns: minmax(0, 1fr); gap: 18px; pointer-events: auto; transform: none; background: none; box-shadow: none; }
   .peek-plant { height: min(34vh, 460px); } .peek-line p { font-size: 18px; } .peek-words { gap: 14px; } .peek .peek-open { display: block; justify-self: start; padding-inline: 0; font-size: 16px; color: var(--ink); }
