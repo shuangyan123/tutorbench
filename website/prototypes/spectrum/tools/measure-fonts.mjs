@@ -1,3 +1,4 @@
+/* global console, process, URL, document, window, performance, setTimeout, getComputedStyle, Node, NodeFilter, Event, KeyboardEvent */
 // Which Chinese characters each published page shows, in which face and at which weight, asked of the browser itself.
 // tools/build-fonts.py --pages cuts the pages' own font files from it (see "Fonts and speed" in the README).
 //

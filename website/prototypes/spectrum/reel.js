@@ -1,4 +1,4 @@
-/* global window, Worker */
+/* global window, Worker, URL */
 /* Teachometry · a reel: the frames of a moving picture as one small video, handed out one by one (cover.js, scrub.js).
    The frames of a moving picture are nearly alike, and a folder of them carries everything they share again and again:
    the cover's weighed 17 MB. A reel (tools/build-reels.py) is about a tenth of that and one request. It is decoded in a
@@ -22,14 +22,15 @@ function canDecode() {
    budget   bytes of decoded frames that may stay for good
    changed  (k) => a frame has arrived; refused () => use the folder instead */
 export function openReel(opts) {
-  return canDecode().then(function (yes) { return yes ? new Reel(opts) : null; });
+  return canDecode().then(function (yes) { return yes ? reel(opts) : null; });
 }
-function Reel(opts) {
-  var self = this, n = opts.n;
-  this.frames = new Array(n);         // the decoded frames, an ImageBitmap each
-  this.step = 1;                      // the spacing of the frames that are kept for good
-  this.kept = n;                      // how many of those there are
-  this.there = 0;                     // how many frames are decoded now
+function reel(opts) {
+  var n = opts.n, self = {
+    frames: new Array(n),   // the decoded frames, an ImageBitmap each
+    step: 1,                // the spacing of the frames that are kept for good
+    kept: n,                // how many of those there are
+    there: 0                // how many frames are decoded now
+  };
   var sizes = new Array(n), w = 0, h = 0, W = 0, H = 0, per = 0, here = [], asked = [], queue = [], later = null, coming = 0, busy = false, dead = false, asleep = false;
   var at = [0, 0], R = 8, worker = new Worker(HERE + "reel-worker.js");
 
@@ -64,7 +65,7 @@ function Reel(opts) {
   };
 
   // ask for the files that hold these frames, in this order
-  this.fetch = function (list) {
+  self.fetch = function (list) {
     if (dead) return;
     if (!per) later = list;   // until the first file is here nobody knows how many frames one holds
     (per ? list : [0]).forEach(function (k) {
@@ -73,7 +74,7 @@ function Reel(opts) {
     });
     pump();
   };
-  this.resize = function () {
+  self.resize = function () {
     if (!W || dead) return;
     var to = opts.size(), nw = Math.max(1, Math.min(W, Math.round(to[0]))), nh = nw === W ? H : Math.max(1, Math.round(nw * H / W)), bytes = nw * nh * 4;
     if (nw === w) return;
@@ -85,12 +86,13 @@ function Reel(opts) {
     next();
   };
   // where the picture stands, and where it is going
-  this.seek = function (from, to) {
+  self.seek = function (from, to) {
     if (dead || !asleep && from === at[0] && to === at[1]) return;
     asleep = false; at = [from, to];
     if (self.step > 1) for (var k = 0; k < n; k++) if (self.frames[k] && !wanted(k)) drop(k);
     next();
   };
   // out of sight: the frames go, the files stay, and coming back takes only the decoding
-  this.sleep = function () { if (dead) return; asleep = true; for (var k = 0; k < n; k++) drop(k); if (!busy) worker.postMessage({ rest: true }); };
+  self.sleep = function () { if (dead) return; asleep = true; for (var k = 0; k < n; k++) drop(k); if (!busy) worker.postMessage({ rest: true }); };
+  return self;
 }

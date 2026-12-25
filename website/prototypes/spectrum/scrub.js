@@ -1,4 +1,4 @@
-/* global document, window, Image, requestAnimationFrame, matchMedia, devicePixelRatio, navigator, IntersectionObserver */
+/* global document, window, Image, requestAnimationFrame, matchMedia, devicePixelRatio, navigator, IntersectionObserver, URL */
 /* Teachometry · a picture that moves with the page. The published still is a figure's <img>; as the reader
    scrolls, the part of it that moves is drawn over it from numbered frames of the same scene
    (render/frames.py), which come as one small file (reel.js), or one by one to a browser that cannot decode it. Frame 0 is the still itself, so without scripts, with reduced motion or on a slow
