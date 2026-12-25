@@ -216,9 +216,15 @@ function renderStatus() {
 function fitStatus() {
   const box = $("source"), src = box.querySelector(".st-src"), chips = [...box.querySelectorAll(".st-chip")];
   if (!src) return;
-  for (const c of chips) c.hidden = false;
+  for (const c of chips) { c.hidden = false; c.removeAttribute("data-say"); }
+  const full = () => box.scrollWidth > box.clientWidth + 1 || src.clientWidth < 96;
+  const quota = chips.find(c => c.classList.contains("quota"));
   const quiet = chips.filter(c => !c.classList.contains("trouble") && !c.classList.contains("stays"));
-  for (let i = quiet.length - 1; i >= 0 && (box.scrollWidth > box.clientWidth + 1 || src.clientWidth < 96); i--) quiet[i].hidden = true;
+  // The quota's alert has three lengths: it says less before anything is hidden, and is itself the last to go.
+  if (quota && full()) quota.setAttribute("data-say", "m");
+  for (let i = quiet.length - 1; i >= 0 && full(); i--) quiet[i].hidden = true;
+  if (quota && full()) quota.setAttribute("data-say", "s");
+  if (quota && full() && chips.some(c => c !== quota && !c.hidden)) quota.hidden = true;
   // Cut short, the source line keeps its full words as a hover; whole, it needs none.
   const words = src.firstChild;
   if (words && words.scrollWidth > words.clientWidth + 1) src.setAttribute("data-tip", words.textContent); else src.removeAttribute("data-tip");

@@ -162,6 +162,7 @@ const toZh = h => h.call(() => { document.querySelector('#settings-body input[na
 
 test("opened as a file and as the website's demo, the page never asks for the version", async () => {
   await withPage({}, async h => {
+    await h.click("#pick-more");
     await h.click("#load-sample");
     await h.until(() => !!st.dataset, "the sample");
     await h.open();

@@ -44,13 +44,16 @@ const NURSERY = (() => {
   // ---------- a bed ----------
   // The page draws its places anew whenever a file or the helper says something new; the bed remembers what stood where, so
   // only what changed moves: a new place comes up, one that goes sinks back, the others walk to where they now belong.
-  const beds = new Map();
+  const beds = new Map(), sizes = new Map();
+  const spaced = (box, w, h) => { box.style.setProperty("--bw", w + "px"); box.style.setProperty("--bh", h + "px"); };
   const seen = typeof window.ResizeObserver === "function" ? new window.ResizeObserver(es => { for (const e of es) lay(e.target); }) : null;
   function bed(box, id) {
-    const c = document.createElement("canvas"); c.className = "bed-glass"; c.setAttribute("aria-hidden", "true"); box.prepend(c);
+    const c = document.createElement("canvas"); c.className = "bed-glass"; c.width = c.height = 0; c.setAttribute("aria-hidden", "true"); box.prepend(c);
     box.classList.add("nursery"); box.bed = { id, c, hand: null };
     box.addEventListener("pointermove", e => { if (e.pointerType === "touch") return; const b = e.target.closest(".bp"); if (b !== box.bed.hand) { box.bed.hand = b; run(box); } });
     box.addEventListener("pointerleave", () => { if (box.bed.hand) { box.bed.hand = null; run(box); } });
+    // As tall as the bed it takes the place of, from the start: a redraw never moves what stands under it.
+    if (sizes.has(id)) spaced(box, ...sizes.get(id));
     if (seen) seen.observe(box); else window.setTimeout(() => lay(box), 0);
     return box;
   }
@@ -59,7 +62,8 @@ const NURSERY = (() => {
     if (!box.clientWidth || !spots.length) { b.c.width = 0; return; }
     const css = window.getComputedStyle(box), rows = [...box.querySelectorAll(".bed-row")], few = Number(css.getPropertyValue("--bed-least")) || 26, wide = Number(css.getPropertyValue("--bed-most")) || 62;
     const w = Math.max(few, Math.min(wide, ...rows.map(r => Math.floor(r.clientWidth / Math.max(1, r.children.length)))));
-    if (b.w !== w) { b.w = w; box.style.setProperty("--bw", w + "px"); box.style.setProperty("--bh", Math.round(w * (spots.some(s => ["open", "wait", "growing", "left"].includes(s.dataset.s)) ? 1.98 : spots.some(s => s.dataset.s === "sown") ? 1.55 : .82)) + "px"); }
+    const h = Math.round(w * (spots.some(s => ["open", "wait", "growing", "left"].includes(s.dataset.s)) ? 1.98 : spots.some(s => s.dataset.s === "sown") ? 1.55 : .82));
+    if (b.w !== w || b.h !== h) { b.w = w; b.h = h; sizes.set(b.id, [w, h]); spaced(box, w, h); }
     const o = box.getBoundingClientRect(), was = beds.get(b.id), now = window.performance.now(), kept = new Map(), first = !was;
     let late = 0;
     b.at = spots.map((s, i) => {

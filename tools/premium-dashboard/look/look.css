@@ -65,7 +65,7 @@ select, .ne-inline { max-width: 100%; min-width: 0; }
 .bar-context { grid-area: context; min-width: 0; } .bar-context:empty { display: none; } .bar .fsum { flex-wrap: nowrap; white-space: nowrap; gap: 0 14px; } .bar .fsum button { padding: 6px 0; }
 @media (max-width: 1759px) { .bar-context { display: none; } }
 .st-chip.quota::before { background: var(--warn); } .st-chip.quota.red::before { background: var(--crit); } .st-chip.quota { color: var(--ink); }
-.chip-m, .chip-s { display: none; } @media (max-width: 1500px) { .chip-l { display: none; } .chip-m { display: inline; } } @media (max-width: 719px) { .chip-m { display: none; } .chip-s { display: inline; } }
+.chip-m, .chip-s, .st-chip:is([data-say="m"], [data-say="s"]) .chip-l { display: none; } .st-chip[data-say="m"] .chip-m, .st-chip[data-say="s"] .chip-s { display: inline; }
 @media (max-width: 560px) { .fsum-v, .fsum-copy { display: none !important; } .notes .fsum { gap: 0 14px; flex-wrap: nowrap; } }
 .pick { position: relative; display: inline-flex; }
 .bar .pick-more { padding: 0 11px 0 8px; margin-left: -1px; border-radius: 0 999px 999px 0; border-left: 1px solid rgba(255, 255, 255, .26); } .bar .pick #pick-label { border-radius: 999px 0 0 999px; padding-right: 14px; }

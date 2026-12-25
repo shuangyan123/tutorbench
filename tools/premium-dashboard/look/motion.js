@@ -16,11 +16,38 @@ const MOTION = (() => {
   function turn(draw) {
     if (still() || !document.startViewTransition || document.hidden) { draw(); return; }
     root.classList.add("turning");
-    const last = document.startViewTransition(() => { draw(); });
-    turning = last;
-    last.finished.catch(() => { /* cut short by the next one */ }).then(() => { if (turning === last) { turning = null; root.classList.remove("turning"); } });
+    const last = document.startViewTransition(() => { draw(); }), start = window.performance.now();
+    last.ready.catch(() => { /* cut short before it began */ });
+    turning = latest = last;
+    last.finished.catch(() => { /* cut short by the next one */ }).then(() => {
+      if (turning === last) turning = null;
+      // What rises on the new view (look.css, .turning) comes to rest by itself, also when a press has cut the picture short.
+      window.setTimeout(() => { if (latest === last) root.classList.remove("turning"); }, Math.max(0, RISE - (window.performance.now() - start)));
+    });
   }
+  const RISE = 600;
+  let latest = null;
   let turning = null;
+  // While the picture stands over the page the browser gives every press to the page's root: what is pictured takes no
+  // pointer. So a press ends the movement and goes to what lies under it. Only a first press does: the second one of a
+  // double press was meant for the view that has just left.
+  let cut = false;
+  document.addEventListener("pointerdown", () => { cut = turning !== null; if (turning) turning.skipTransition(); }, true);
+  document.addEventListener("click", e => {
+    if (!cut || e.target !== root || e.detail !== 1) return;
+    cut = false;
+    e.stopImmediatePropagation(); // the press is the one below, not also one beside everything (which would close a menu)
+    const { clientX, clientY, ctrlKey, metaKey, shiftKey, altKey } = e;
+    const reach = tries => {
+      const n = document.elementFromPoint(clientX, clientY);
+      if (n && n !== root) {
+        const holder = n.closest("a[href], button, input, select, textarea, summary, [tabindex]");
+        if (holder) holder.focus({ preventScroll: true });
+        n.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, view: window, detail: 1, clientX, clientY, ctrlKey, metaKey, shiftKey, altKey }));
+      } else if (tries) window.requestAnimationFrame(() => reach(tries - 1));
+    };
+    reach(6);
+  }, true);
 
   // ---------- a flat board laid onto four corners ----------
   // The matrix that takes a w x h rectangle at the origin to four points [x, y] (from the top left, clockwise).
@@ -43,8 +70,9 @@ const MOTION = (() => {
   function openCover(o) {
     if (still()) { o.draw(); return; }
     if (!document.startViewTransition || document.hidden) { o.draw(); swing(o); return; }
-    root.classList.add("opening");
+    root.classList.remove("turning"); root.classList.add("opening");
     const last = document.startViewTransition(() => { o.draw(); swing(o); });
+    last.ready.catch(() => { /* cut short before it began */ });
     turning = last;
     last.finished.catch(() => { /* cut short by the next one */ }).then(() => { if (turning === last) turning = null; root.classList.remove("opening"); });
   }

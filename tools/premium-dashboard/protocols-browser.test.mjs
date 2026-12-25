@@ -141,7 +141,7 @@ test("the protocol is chosen inside the new evaluation: no new rail entry, Premi
     assert.match(tx, /one case run \(one run of one case; the corpus sets how many runs each case has\)/u);
     assert.match(tx, /the score is empty \(unscored\), never 0, and the page works out no overall score/u);
     assert.match(tx, /B4-CORE · B5-A · N9-A · B6-A · B6-R05 · B7-A · B8-A/u);
-    assert.match(await h.text('#pr-table tr[data-row="run"] td[data-proto="tutoreval"]'), /^running · stopping · stopped · completed · failed \(B9-A's progress\); completed is not a pass$/u);
+    assert.match(await h.text('#pr-table tr[data-row="run"] td[data-proto="tutoreval"]'), /^running · stopping · stopped · completed · failed; completed is not a pass$/u);
     assert.equal(await h.text('#pr-table tr[data-row="contract"] td[data-proto="tutoreval"]'), "B9-A");
     assert.match(await h.text('#pr-table tr[data-row="elig"] td[data-proto="tutoreval"]'), /^no eligibility rule/u);
     assert.match(tx, /Sources: Premium set: tools\/premium-dashboard\/B4-CORE\.zh-CN\.md/u);
