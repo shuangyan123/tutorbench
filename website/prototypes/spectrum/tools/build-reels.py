@@ -43,6 +43,10 @@ REELS = [
     ("cases/drawer-l", "[0-9][0-9].webp", 27, 28),
     ("results/drum", "[0-9][0-9].webp", 27, 32),
     ("results/drum-l", "[0-9][0-9].webp", 27, 32),
+    # the arch plays by the clock, both ways and up to 60 frames a second, so in short files; the frames for 4K screens
+    # (arch/u) stay a folder: a processor needs longer for one of them as a video than the clock gives it
+    ("arch/f", "[0-9][0-9][0-9].webp", 34, 8),
+    ("arch/m", "[0-9][0-9][0-9].webp", 34, 12),
 ]
 AROUND = (205, 214, 236)   # what lies outside the eyepiece: the page's own light, so its edge costs nothing
 

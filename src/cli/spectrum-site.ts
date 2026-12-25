@@ -138,6 +138,19 @@ export function withOwnStyles(html: string, { output, absolute, basePath }: Pick
   return html.replace(OWN_SHEETS, () => css.join(""));
 }
 
+const OWN_SCRIPT = /<script src="([^"]+)">/gu;
+/**
+ * Names a page's scripts in its head. A browser looks ahead in a page for the files it will need, but not for scripts
+ * once a page brings its own security policy: it then finds each only after the one before has run, a round trip apiece.
+ * The Observatory's tool page has such lines already (tools/build-observatory.mjs). Low priority: the first screen's
+ * letters and pictures go first.
+ */
+export function withScriptsAhead(html: string): string {
+  if (html.includes('<link rel="preload" as="script"')) return html;
+  const lines = [...html.matchAll(OWN_SCRIPT)].map(([, src = ""]) => `<link rel="preload" as="script" fetchpriority="low" href="${src}">\n`);
+  return html.replace("</head>", () => `${lines.join("")}</head>`);
+}
+
 interface PageContext {
   /** the page's path in the prototype */
   readonly source: string;
@@ -944,7 +957,7 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
         const essays = source === "blog/index.html" ? essayListData(html, shared, zh) : undefined;
         const head = [shared, feed, essays, source === NOT_FOUND ? undefined : prefetchRules(basePath)].filter((part) => part !== undefined).join("\n");
         const whole = renderPage(html, context, head);
-        const rendered = withOwnStyles(context.absolute ? whole : fonts.apply(whole, output), context, sheets);
+        const rendered = withScriptsAhead(withOwnStyles(context.absolute ? whole : fonts.apply(whole, output), context, sheets));
         await write(output, rendered);
         const address = JOURNAL_ESSAY.test(output) ? metaContent(shared, "property", "og:url") : undefined;
         const body = address === undefined ? undefined : essayBody(rendered, address, zh);

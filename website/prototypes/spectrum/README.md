@@ -118,18 +118,21 @@ Checked with Lighthouse (mobile): 91–99 across the sections, 98 on the Chinese
       python3 website/prototypes/spectrum/tools/build-fonts.py --pages /tmp/font-usage.json
 
 - **Moving pictures are reels** (`reel.js`, `reel-worker.js`, `tools/build-reels.py`). The cover's 120
-  frames, the wring, the drawer and the drum are short AV1 files, about a tenth of the weight of their
-  folders of frames, decoded in a worker. A browser that cannot decode them, or gets their colors wrong,
-  plays the folder as before, so keep both, and run `tools/build-reels.py` after any change to the frames.
+  frames, the wring, the drawer, the drum and the arch are short AV1 files, a fifth to a tenth of the weight
+  of their folders of frames, decoded in a worker. A browser that cannot decode them, or gets their colors
+  wrong, plays the folder as before, so keep both, and run `tools/build-reels.py` after any change to the
+  frames. The arch's frames for 4K screens stay a folder.
 - **A page carries its stylesheets** (`withOwnStyles` in `src/cli/spectrum-site.ts`), so a first visit
-  paints from the page alone. Only the fonts' sheet stays a file.
+  paints from the page alone. Only the fonts' sheet stays a file. Its scripts are named in its head
+  (`withScriptsAhead`), or a page with a security policy of its own would fetch them one after another.
 - **Pages open ahead of the click** (speculation rules, `prefetchRules`). While a mouse rests on a link the
   page behind it is opened out of sight, typefaces and pictures included; on a touch screen only its text
   is fetched. A script that starts something of its own when a page opens (a sound, a one-time animation)
   has to wait for `prerenderingchange`, as `cover.js` and `spectrum.js` do.
 - **Files are kept between visits** (`src/cli/site-cache.ts`, `sw.js`). GitHub Pages lets a browser keep
   a file for ten minutes only. The build writes the first characters of each file's SHA-256 behind its
-  address (`?v=`), and `sw.js` keeps files so named; a page itself is always asked for, so a change to the
+  address (`?v=`), in pages, stylesheets and the names scripts give in full (`"assets/scope/back.webp"`),
+  and `sw.js` keeps files so named; a page itself is always asked for, so a change to the
   site is seen at once. In a local copy `spectrum.js` does not register it (no `data-route-lang`). To take
   it back, publish a `sw.js` that calls `self.registration.unregister()` and `caches.delete("teachometry")`;
   deleting the file is not enough.

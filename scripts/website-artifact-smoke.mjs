@@ -87,6 +87,7 @@ const requiredFiles = [
   "reel-worker.js",
   "assets/cover/reel-00.ivf",
   "assets/cover-m/reel-00.ivf",
+  "assets/arch/f/reel-00.ivf",
   "fonts-more.css",
   "fonts/latin.css",
   "fonts/zh-cn.css",

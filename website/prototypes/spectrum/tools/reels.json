@@ -38,5 +38,15 @@
   "frames": 32,
   "per": 32,
   "source": "c5f959c2eae21ce7"
+ },
+ "arch/f": {
+  "frames": 145,
+  "per": 8,
+  "source": "9877b1080c0a9e1c"
+ },
+ "arch/m": {
+  "frames": 145,
+  "per": 12,
+  "source": "3c6813c2eb9e7b65"
  }
 }

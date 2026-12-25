@@ -1204,7 +1204,8 @@ test("the Observatory: a page about it, and the tool itself on the synthetic sam
     }
     // named before the first of them, with the samples: the policy's meta tag stops the browser from looking ahead, and
     // forty scripts one after the other leave the paper empty for seconds
-    const named = [...html.slice(0, html.indexOf("<script src=")).matchAll(/<link rel="preload" as="script"(?: fetchpriority="low")? href="([^"]+)">/gu)]
+    const raw = await served(file);
+    const named = [...raw.slice(0, raw.indexOf("<script src=")).matchAll(/<link rel="preload" as="script"(?: fetchpriority="low")? href="([^"]+)">/gu)]
       .map(([, href]) => posix.normalize(posix.join(posix.dirname(file), href!)));
     assert.deepEqual(named, [...scripts, "observatory-guide.js", ...["sample-data", "instruments-sample", "workbench-sample"].map((name) => `observatory/try/sample/${name}.js`)], file);
   }
@@ -1265,6 +1266,15 @@ test("a page carries its own stylesheets; the fonts' sheet stays apart and is sw
     }
   }
   assert.doesNotMatch(await served("observatory/try/index.html"), /<style data-sheet>/u, "the tool's page keeps the tool's look as the tool has it");
+});
+
+test("a page names its scripts in its head, in their order, so that they come together", async () => {
+  for (const file of await htmlFiles(spectrum)) {
+    const html = await served(file);
+    if (!html.includes("</head>") || CLOSED_PAGES.test(file)) continue;
+    const ahead = [...html.matchAll(/<link rel="preload" as="script" fetchpriority="low" href="([^"]+)">/gu)].map((match) => match[1]);
+    assert.deepEqual(ahead, [...html.matchAll(/<script src="([^"]+)">/gu)].map((match) => match[1]), file);
+  }
 });
 
 test("each Chinese page fetches font files cut to its own characters", async () => {
@@ -1388,7 +1398,7 @@ test("each reel is made from the frames that are in its folder now", async () =>
   for (const [name, { frames, per, source }] of Object.entries(record)) {
     const folder = join(PROTOTYPE, "assets", name);
     const files = await readdir(folder);
-    const pictures = files.filter((file) => /^(?:K_\d+|\d\d)\.webp$/u.test(file)).sort();
+    const pictures = files.filter((file) => /^(?:K_\d+|\d{2,3})\.webp$/u.test(file)).sort();
     assert.equal(pictures.length, frames, name);
     const digest = createHash("sha256");
     for (const file of pictures) digest.update(await readFile(join(folder, file)));

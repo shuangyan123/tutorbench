@@ -8,7 +8,8 @@ import { CLOSED_PAGES } from "./security-policy.js";
 // characters of its content's SHA-256 as a version (?v=…), and sw.js keeps files so named until their version changes.
 // A page itself is never kept: it is asked for every time and says which versions it wants.
 //
-// Files that scripts name for themselves (frames, the menu's pictures) carry no version and load as they always did.
+// A script's files get theirs where the script names them in full ("assets/scope/back.webp"). Names that scripts put
+// together (frames, the menu's pictures) carry no version and load as they always did.
 
 const VERSION_LENGTH = 10;
 /** What is worth keeping, by extension; films are asked for in pieces, which a kept copy cannot answer. */
@@ -19,15 +20,20 @@ const KEPT = /\.(?:css|js|svg|png|jpe?g|webp|woff2)$/u;
  */
 const FIXED = /^(?:assets\/logo\/(?:favicon|apple-touch-icon)|assets\/gems\/gem-\d-turn|sw\.js$|observatory\/try\/|spectrum\/)/u;
 /** Addresses in markup. The first frames of moving pictures (data-scrub, data-wax, data-knob) are left alone: scripts read the folder from them. */
-const ATTRIBUTE = /(\s(?:src|href|poster|data-poster-m|data-loupe|data-both)=")([^"]*)(")/gu;
+const ATTRIBUTE = /(\s(?:src|href|poster|data-poster-m|data-poster-l|data-loupe|data-both)=")([^"]*)(")/gu;
 const SRCSET = /(\s(?:srcset|imagesrcset)=")([^"]*)(")/gu;
 const CSS_URL = /url\((["']?)([^"')]+)\1\)/gu;
+/** A file of the site that a script names in full, seen from the site's root. */
+const SCRIPT_NAME = /"(assets\/[\w./-]+\.[a-z0-9]+)"/gu;
 const VERSION = /\?v=[0-9a-f]{10}(?![0-9a-f])/gu;
 /** A page's own stylesheets, as withOwnStyles writes them (spectrum-site.ts). */
 const OWN_STYLES = /<style data-sheet>[\s\S]*?<\/style>\n?/gu;
 
+/** The scripts a page names ahead, as withScriptsAhead writes them (spectrum-site.ts). */
+const AHEAD = /<link rel="preload" as="script"[^>]*>\n?/gu;
+
 /** A page without what only says how its files are delivered, to see whether the page itself has changed (indexnow.ts). */
-export const withoutDelivery = (html: string): string => html.replace(VERSION, "").replace(OWN_STYLES, "");
+export const withoutDelivery = (html: string): string => html.replace(VERSION, "").replace(OWN_STYLES, "").replace(AHEAD, "");
 
 export async function versionSite(outputDirectory: string, basePath: string): Promise<void> {
   const files = (await readdir(outputDirectory, { recursive: true, withFileTypes: true }))
@@ -49,8 +55,15 @@ export async function versionSite(outputDirectory: string, basePath: string): Pr
 
   // the Observatory's tool travels as it is in the repository, its scripts and look unchanged (FIXED)
   const kept = files.filter((file) => KEPT.test(file) && !FIXED.test(file));
-  for (const file of kept) if (!file.endsWith(".css")) versions.set(file, versionOf(await readFile(join(outputDirectory, file))));
-  // a stylesheet names files itself, so its own version comes after theirs
+  for (const file of kept) if (!/\.(?:css|js)$/u.test(file)) versions.set(file, versionOf(await readFile(join(outputDirectory, file))));
+  // scripts and stylesheets name files themselves, so their own versions come after those
+  for (const file of kept) {
+    if (!file.endsWith(".js")) continue;
+    const before = await readFile(join(outputDirectory, file), "utf8");
+    const script = before.replace(SCRIPT_NAME, (_match, address: string) => `"${versioned(address, "index.html")}"`);
+    if (script !== before) await writeFile(join(outputDirectory, file), script, "utf8");
+    versions.set(file, versionOf(script));
+  }
   for (const file of kept) {
     if (!file.endsWith(".css")) continue;
     const css = inCss(await readFile(join(outputDirectory, file), "utf8"), file);
