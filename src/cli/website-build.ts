@@ -84,6 +84,7 @@ import {
   renderWhenLearningStartsToFeelLikeFailurePage,
   renderWhyTeachingDoesNotScalePage,
 } from "../site/pages/blog.js";
+import { versionSite } from "./site-cache.js";
 import { withSitemapImages } from "./sitemap-images.js";
 import { installSpectrumSite, isSpectrumSiteFile } from "./spectrum-site.js";
 import { journalEssayMetadataPages, publishJournalEssayRoutes } from "./blog-series.js";
@@ -566,6 +567,8 @@ export async function buildWebsite(options: BuildOptions = {}): Promise<number> 
       const sitemap = join(outputDirectory, "sitemap.xml");
       await writeFile(sitemap, await withSitemapImages(await readFile(sitemap, "utf8"), options.siteUrl, outputDirectory), "utf8");
     }
+    // last: every file is as it will be served
+    await versionSite(outputDirectory, normalizeSiteBasePath(options.basePath));
   }
 
   return routeCount;

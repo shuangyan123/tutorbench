@@ -73,7 +73,7 @@
       near.disconnect();
       var left = 5, got = function () { if (!--left) fig.classList.add("gems-on"); };
       each(fig.querySelectorAll(".proof-scale li"), function (li) {
-        var im = new window.Image(), gem = window.getComputedStyle($("i", li)).backgroundImage.match(/url\("(.+gems\/gem-\d)\.webp"\)/);
+        var im = new window.Image(), gem = window.getComputedStyle($("i", li)).backgroundImage.match(/url\("(.+gems\/gem-\d)\.webp(?:\?[^"]*)?"\)/);
         im.onload = got; if (gem) im.src = gem[1] + "-turn.webp";
       });
     }, { rootMargin: "100% 0px" });

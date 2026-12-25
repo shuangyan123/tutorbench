@@ -281,6 +281,13 @@
   var CROP_TALL = [23, 40, 377, 532];
   var PRINT = [0.042, 0.033, 0.948, 0.969];
   var images = {};
+  // the page's stylesheet names the same pictures, on the published site with a version (?v=…): the same address, so
+  // that nothing is fetched twice
+  var sheets = Array.prototype.map.call(document.querySelectorAll("style[data-sheet]"), function (el) { return el.textContent; }).join("");
+  function part(name) {
+    var own = new RegExp("[^\"'()]*assets/archive/parts/" + name.replace(/\./g, "\\.") + "\\?v=\\w+").exec(sheets);
+    return own ? new URL(own[0], document.baseURI).href : new URL("assets/archive/parts/" + name, here).href;
+  }
   function picture(name) {
     if (!images[name]) {
       images[name] = new Promise(function (done, fail) {
@@ -288,7 +295,7 @@
         img.decoding = "async";
         img.onload = function () { done(img); };
         img.onerror = fail;
-        img.src = new URL("assets/archive/parts/" + name, here).href;
+        img.src = part(name);
       });
     }
     return images[name];

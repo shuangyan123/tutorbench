@@ -172,7 +172,11 @@
     allow(Infinity);
   }
   INTENT.forEach(function (t) { window.addEventListener(t, intent, { passive: true }); });
-  window.addEventListener("load", function () { setTimeout(function () { allow(6); }, 1200); });
+  window.addEventListener("load", function () {
+    var warm = function () { setTimeout(function () { allow(6); }, 1200); };
+    // a page opened ahead of a click (speculation rules) waits for the click
+    if (document.prerendering) document.addEventListener("prerenderingchange", warm, { once: true }); else warm();
+  });
 
   // the nearest decoded frames on each side of a float index, looking no further than the spacing
   // of the frames kept for good: a frame from elsewhere in the turn is never shown in its place

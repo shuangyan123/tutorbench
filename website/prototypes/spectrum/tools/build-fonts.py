@@ -28,11 +28,24 @@ connection waited many seconds for any text. The site now serves the same famili
   the Chinese line turns to fangsong (spectrum.css, "Chinese italic layer"). Only those places use it,
   so its shards follow the text of those places (RoleText), and one more file holds every other
   character of the site, so a new emphasis still finds its glyph before the next rebuild.
+- Letters, figures and punctuation come in two files a face: what the site's text holds, and the rest of
+  the block (accents, other currencies), which a page fetches only when it shows one. Of the layout
+  tables only those the browser or the stylesheets turn on are kept (LAYOUT).
+- The shards above are the whole faces: a page that needs one character of a shard fetches forty, at every
+  weight. So a published page has files of its own as well (assets/fonts/pages/, --pages): exactly the
+  Chinese characters it shows at each weight, less the ones a fifth of the Chinese pages share, which are
+  in a shared file per weight. The build names them "... Page" and puts them in front of the whole faces
+  (src/cli/page-fonts.ts), and any character they lack still comes from the shards.
 
 Run it again whenever pages gain new characters (tests/spectrum-site.test.ts fails until you do):
 
     pip install -r website/prototypes/spectrum/tools/requirements.txt
     python3 website/prototypes/spectrum/tools/build-fonts.py
+
+and, to bring the pages' own files up to date with their text, after a build of the site:
+
+    node website/prototypes/spectrum/tools/measure-fonts.mjs website/dist /tmp/font-usage.json
+    python3 website/prototypes/spectrum/tools/build-fonts.py --pages /tmp/font-usage.json
 
 Source fonts are downloaded once into ~/.cache/teachometry-fonts (or $FONT_CACHE).
 """
@@ -40,6 +53,7 @@ import glob
 import hashlib
 import html
 import io
+import json
 import os
 import re
 import sys
@@ -66,6 +80,10 @@ LATIN = set(range(0x20, 0x7F)) | set(range(0xA0, 0x180)) | set(range(0x2000, 0x2
     0x131, 0x2BB, 0x2BC, 0x2C6, 0x2DA, 0x2DC, 0x20AC, 0x2122, 0x2190, 0x2191, 0x2192, 0x2193,
     0x2212, 0x2215, 0xFFFD,
 }
+# what the browser applies by itself, and the two kinds of figures the stylesheets ask for; small capitals,
+# swashes and stylistic sets are never asked for, and each would bring its alternate glyphs along.
+# halt and chws are how the browser tightens neighbouring Chinese punctuation ("）。")
+LAYOUT = ["ccmp", "locl", "rlig", "liga", "clig", "calt", "rclt", "rvrn", "kern", "mark", "mkmk", "lnum", "tnum", "halt", "chws", "vhal", "vchw"]
 CJK_START = 0x2E80
 CJK_BLOCKS = set(range(0x2E80, 0xA000)) | set(range(0xF900, 0xFB00)) | set(range(0xFE30, 0xFE50)) | set(range(0xFF00, 0xFFF0))
 
@@ -373,17 +391,16 @@ def ranges(codepoints) -> str:
     return ", ".join(f"U+{a:X}" if a == b else f"U+{a:X}-{b:X}" for a, b in out)
 
 
-def build_face(src: str, axes: dict, unicodes: set, dest: str, layout: bool = True) -> set:
+def build_face(src: str, axes: dict, unicodes: set, dest: str, layout: bool = True, flavor: str | None = "woff2") -> set:
     font = TTFont(src)
     options = subset.Options()
-    # keep ligatures, figures, small caps and the rest; a file of Chinese characters alone needs
-    # none (they are not shaped with their neighbours), and each feature would pull alternate
-    # glyphs (vertical, Japanese, Korean, traditional forms) into every one of the shards
-    options.layout_features = ["*"] if layout else []
-    # the Chinese shards keep only the basic English names: dozens of copies of every localized
-    # name would add a kilobyte to each file
-    options.name_IDs = ["*"] if layout else [0, 1, 2, 3, 4, 5, 6]
-    options.name_languages = ["*"] if layout else [0x409]
+    # a file of Chinese characters alone needs no layout tables (they are not shaped with their
+    # neighbours), and each feature would pull alternate glyphs (vertical, Japanese, Korean,
+    # traditional forms) into every one of the shards
+    options.layout_features = LAYOUT if layout else []
+    # the basic English names only: dozens of copies of every localized name would add a kilobyte to each file
+    options.name_IDs = [0, 1, 2, 3, 4, 5, 6]
+    options.name_languages = [0x409]
     options.notdef_outline = True
     options.drop_tables = []
     subsetter = subset.Subsetter(options)
@@ -391,7 +408,7 @@ def build_face(src: str, axes: dict, unicodes: set, dest: str, layout: bool = Tr
     subsetter.subset(font)
     if axes:
         font = instancer.instantiateVariableFont(font, axes)
-    font.flavor = "woff2"
+    font.flavor = flavor
     font.save(dest)
     return set(font.getBestCmap().keys())
 
@@ -453,9 +470,11 @@ def main() -> None:
             rule(name, build_face(source(path), axes, cover_text() if chars == "cover" else cards_text(), os.path.join(OUT, name + ".woff2")))
             continue
         if chars == "latin":
-            wanted = LATIN | {cp for cp in used if cp < CJK_START}
-            covered = build_face(source(path), axes, wanted, os.path.join(OUT, name + ".woff2"))
-            latin_covered.append(covered)
+            shown = {cp for cp in used if cp < CJK_START} | set(range(0x20, 0x7F)) | {0xA0}
+            covered = build_face(source(path), axes, shown, os.path.join(OUT, name + ".woff2"))
+            rest = build_face(source(path), axes, LATIN - shown, os.path.join(OUT, name + "-ext.woff2")) - covered
+            latin_covered.append(covered | rest)
+            rule(name + "-ext", rest)
             rule(name, covered)
             continue
         # Core: the Chinese characters the English pages show, and the symbols in English text that
@@ -467,7 +486,10 @@ def main() -> None:
         core_wanted = {cp for cp in english if stands_alone(cp) and (cp >= CJK_START or cp not in every_latin_face)}
         base_wanted = {cp for cp in wanted if cp not in core_wanted and not (cp >= CJK_START and stands_alone(cp))}
         core = build_face(source(path), axes, core_wanted, os.path.join(OUT, name + "-core.woff2"), layout=False) & core_wanted
-        base = build_face(source(path), axes, base_wanted, os.path.join(OUT, name + "-base.woff2")) & base_wanted
+        # the letters and punctuation the site's text holds, and apart from them the rest of the Latin blocks
+        rare = {cp for cp in base_wanted if cp not in used and cp > 0x7E}
+        base = build_face(source(path), axes, base_wanted - rare, os.path.join(OUT, name + "-base.woff2")) & base_wanted
+        ext = build_face(source(path), axes, rare, os.path.join(OUT, name + "-ext.woff2")) & rare
         files = shard(wanted - core - base, pages)
         got, sizes = [], []
         for index, chars in enumerate(files):
@@ -475,14 +497,15 @@ def main() -> None:
             got.append(build_face(source(path), axes, chars, os.path.join(OUT, file + ".woff2"), layout=False) & chars)
             sizes.append(os.path.getsize(os.path.join(OUT, file + ".woff2")))
         rest = set().union(*got)
-        missing = cjk - core - base - rest
+        missing = cjk - core - base - ext - rest
         if missing:
             print(f"{family} has no glyph for: {''.join(chr(c) for c in sorted(missing))}", file=sys.stderr)
         rule(name + "-core", core)
+        rule(name + "-ext", ext)
         rule(name + "-base", base)
         # the shared file claims the rest of the CJK blocks, so a character added later without a
         # rebuild falls back to the reader's system font in place instead of skipping the face
-        rule(name, (got[0] | CJK_BLOCKS) - core - base - set().union(*got[1:]))
+        rule(name, (got[0] | CJK_BLOCKS) - core - base - ext - set().union(*got[1:]))
         for index, chars in enumerate(got[1:], 1):
             rule(f"{name}-{index:02d}", chars)
         fetched = sorted(sum(size for chars, size in zip(got, sizes) if chars & shown) for shown in pages.values())
@@ -509,5 +532,69 @@ def main() -> None:
         handle.write("\n\n".join(f"===== {family} =====\n\n{text}" for _, family, text in licences) + "\n")
 
 
+PAGE_SHARE = 0.2   # a character on at least this share of the Chinese pages is in the shared file of its weight
+
+
+def build_pages(usage_file: str) -> None:
+    """The pages' own files, from what tools/measure-fonts.mjs saw each page show: one per page, face and
+    weight, and one per face and weight for what the pages share. Each weight is cut from the variable face
+    at that weight alone, which halves a character. tools/font-pages.json lists what each file holds and
+    which files each page has."""
+    with open(usage_file, encoding="utf8") as handle:
+        usage = json.load(handle)
+    out = os.path.join(OUT, "pages")
+    os.makedirs(out, exist_ok=True)
+    files, page_files = {}, {page: [] for page in usage}
+    for family, path, name, _, axes, chars in FACES:
+        if chars not in ("all", "roles"):
+            continue
+        limit = axes["wght"][1] if "wght" in axes else 400
+        shown = {}   # weight -> page -> characters; a heavier request than the face has gets its heaviest, as in fonts.css
+        for page, faces in usage.items():
+            for key, text in faces.items():
+                face, weight = key.split("|")
+                if face == family:
+                    shown.setdefault(min(int(weight), limit), {}).setdefault(page, set()).update(text)
+        for weight, pages in sorted(shown.items()):
+            chinese = [text for page, text in pages.items() if page.startswith("zh-cn/")]
+            shared = {c for c in set().union(*pages.values()) if sum(c in text for text in chinese) >= PAGE_SHARE * len(chinese)}
+            # the whole site at this weight first, then each page's cut from that small font
+            whole = os.path.join(CACHE, f"{name}-{weight}.ttf")
+            build_face(source(path), {"wght": weight} if axes else {}, {ord(c) for text in pages.values() for c in text}, whole, layout=False, flavor=None)
+            cuts = {page: [part for part in (shared if text & shared else set(), text - shared) if part] for page, text in pages.items()}
+            for part in {"".join(sorted(part)): part for parts in cuts.values() for part in parts}.values():
+                text = "".join(sorted(part))
+                file = f"{name}-{weight}-{hashlib.sha256(text.encode()).hexdigest()[:10]}"
+                files[file] = {"family": family, "weight": weight, "text": text}
+                if not os.path.exists(os.path.join(out, file + ".woff2")):
+                    if build_face(whole, {}, {ord(c) for c in part}, os.path.join(out, file + ".woff2"), layout=False) != {ord(c) for c in part}:
+                        sys.exit(f"{family} {weight} lacks some of {text}")
+                for page, parts in cuts.items():
+                    if part in parts:
+                        page_files[page].append(file)
+            os.remove(whole)
+    for old in glob.glob(os.path.join(out, "*.woff2")):
+        if os.path.basename(old)[:-6] not in files:
+            os.remove(old)
+    # characters a page shows in the reader's own font alone: no file is missing for them
+    system = {}
+    for page, faces in sorted(usage.items()):
+        only = set(faces.get("|0", "")) - {c for key, text in faces.items() if key != "|0" for c in text}
+        if only:
+            system[page] = "".join(sorted(only))
+    with open(os.path.join(PROTO, "tools", "font-pages.json"), "w", encoding="utf8") as handle:
+        json.dump({"files": dict(sorted(files.items())), "pages": {page: sorted(names) for page, names in sorted(page_files.items()) if names}, "system": system}, handle, ensure_ascii=False, indent=1)
+        handle.write("\n")
+    size = {file: os.path.getsize(os.path.join(out, file + ".woff2")) for file in files}
+    fetched = sorted(sum(size[file] for file in names) for page, names in page_files.items() if page.startswith("zh-cn/"))
+    print(f"{len(files)} files of the pages' own, {sum(size.values()) // 1024} KiB; a Chinese page fetches {fetched[len(fetched) // 2] // 1024} KiB "
+          f"of Chinese (median, at most {fetched[-1] // 1024})", file=sys.stderr)
+
+
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) == 3 and sys.argv[1] == "--pages":
+        build_pages(sys.argv[2])
+    elif len(sys.argv) == 1:
+        main()
+    else:
+        sys.exit("Usage: build-fonts.py [--pages <usage.json from measure-fonts.mjs>]")
