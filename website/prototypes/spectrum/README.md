@@ -121,7 +121,9 @@ Checked with Lighthouse (mobile): 91–99 across the sections, 98 on the Chinese
   frames, the wring, the drawer, the drum and the arch are short AV1 files, a fifth to a tenth of the weight
   of their folders of frames, decoded in a worker. A browser that cannot decode them, or gets their colors
   wrong, plays the folder as before, so keep both, and run `tools/build-reels.py` after any change to the
-  frames. The arch's frames for 4K screens stay a folder.
+  frames. The arch's frames for 4K screens stay a folder. The cover's reel is pressed hardest (about 36 dB
+  against its folder, the others 44 to 49), so when the glass stands still `cover.js` fetches the folder's own
+  frames of that place and fades them in: a picture the reader can look at is never a compressed copy.
 - **A page carries its stylesheets** (`withOwnStyles` in `src/cli/spectrum-site.ts`), so a first visit
   paints from the page alone. Only the fonts' sheet stays a file. Its scripts are named in its head
   (`withScriptsAhead`), or a page with a security policy of its own would fetch them one after another.

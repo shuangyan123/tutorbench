@@ -54,7 +54,7 @@
   function pic(k) { return k && reel ? reel.frames[k] : bmps[k]; }
   function ready(k) { return !!pic(k); }
   function kept(k) { return k % STEP === 0 || k === N - 1; }
-  function near(k) { return kept(k) || Math.abs(k - at[0]) <= R || Math.abs(k - at[1]) <= R; }
+  function near(k) { return reel ? k === 0 || Math.abs(k - at[1]) <= 1 : kept(k) || Math.abs(k - at[0]) <= R || Math.abs(k - at[1]) <= R; }
   function drop(bm) { if (bm && bm.close) bm.close(); }
   function toBitmap(blob, px) {
     if (window.createImageBitmap) {
@@ -98,7 +98,7 @@
     for (d = 0; d < N; d++) { if (kept(at[1] + d)) add(at[1] + d); if (kept(at[1] - d)) add(at[1] - d); }
     for (var i = 0; i < order.length && decoding < WORKERS; i++) {
       j = order[i];
-      if (blobs[j] && !pending[j] && (!bmps[j] || bmpSize[j] !== size)) start(j);
+      if (blobs[j] && near(j) && !pending[j] && (!bmps[j] || bmpSize[j] !== size)) start(j);
     }
   }
   var got = 0;   // bytes of cover frames received so far
@@ -163,6 +163,19 @@
     if (limit === Infinity) for (d = 0; d < N; d++) { if (at[1] + d < N) list.push(at[1] + d); if (at[1] - d >= 0) list.push(at[1] - d); }
     reel.seek(at[0], at[1]);
     reel.fetch(list);
+  }
+  // The reel's frames are pressed harder than the folder's. In motion nobody sees it; once the glass stands still,
+  // the folder's own frames of that place are fetched and take over.
+  var place = "", still = 0, sharp = 0, called = [];
+  function fine(k) {
+    if (blobs[k]) settle();
+    else if (!called[k]) { called[k] = true; load(k).catch(function () { called[k] = false; }); }
+  }
+  function rest(lo, hi) {
+    var now = lo < 0 ? "" : lo + "-" + hi;
+    if (now === place) return;
+    place = now; window.clearTimeout(still);
+    if (now) still = window.setTimeout(function () { fine(lo); if (hi !== lo) fine(hi); }, 150);
   }
   function allow(n) { if (reduced() || saveData) return; limit = Math.max(limit, n); choose(); if (way === 2) pump(); else ask(); }
   var INTENT = ["wheel", "touchmove", "keydown", "scroll"];
@@ -262,17 +275,25 @@
     if (Math.abs(target - shown) < 0.002) shown = target;
     var to = Math.round(target), from = Math.round(shown);
     if (to !== at[1] || from !== at[0]) { at = [from, to]; if (reel) reel.seek(from, to); else settle(); }
-    var s = around(shown);
-    if (s) {
+    var lo = Math.floor(shown), f = shown - lo, hi = f > 0.02 ? lo + 1 : lo, calm = !!reel && hi > 0 && shown === target;
+    var own = calm && bmps[lo] && bmps[hi];
+    rest(calm ? lo : -1, hi);
+    sharp = own ? Math.min(1, sharp + dt / 0.25) : 0;
+    var s = sharp < 1 ? around(shown) : null;
+    if (own && !s) sharp = 1;
+    if (s || sharp) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      draw1(s.a, 1);
-      if (s.f > 0.02) draw1(s.b, s.f);
-      if (s.solid && bmps[0]) { ctx.globalCompositeOperation = "destination-in"; draw1(bmps[0], 1); ctx.globalCompositeOperation = "source-over"; }
+      if (s) {
+        draw1(s.a, 1);
+        if (s.f > 0.02) draw1(s.b, s.f);
+        if (s.solid && bmps[0]) { ctx.globalCompositeOperation = "destination-in"; draw1(bmps[0], 1); ctx.globalCompositeOperation = "source-over"; }
+      }
+      if (sharp) { draw1(bmps[lo], sharp); if (hi !== lo) draw1(bmps[hi], sharp * f); }
     }
     if (readF) readF.textContent = pad(Math.round(shown) + 1);
-    if (shown !== target) raf = requestAnimationFrame(frame); else last = 0;
+    if (shown !== target || (sharp && sharp < 1)) raf = requestAnimationFrame(frame); else last = 0;
   }
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 
