@@ -9,7 +9,7 @@
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
   neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad */
 /* exported DEMO, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
-  when, whenShort, whoOf, whyText, runParams, runParamsOut */
+  oneOf, when, whenShort, whoOf, whyText, runParams, runParamsOut */
 
 const M = globalThis.PremiumDashboardModel;
 // Quick find and the import summary (locate.js).
@@ -114,6 +114,8 @@ const code = c => {
 const usd = x => (x == null ? "—" : "$" + (x < 1 ? x.toFixed(4) : x.toFixed(2)));
 const usdDiff = x => (x == null ? "—" : (x < 0 ? "−" : "+") + usd(Math.abs(x)));
 const when = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { dateStyle: "medium", timeStyle: "medium" }); } catch { return String(iso); } };
+// One of a thing: "1 tutor", where the line's words are written for several. Chinese has one form.
+const oneOf = text => (st.lang === "en" ? text.replace(/\b1 (tutor|card|case|language|position|conversation)s\b/gu, (_, w) => "1 " + w) : text);
 const whenShort = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch { return String(iso); } };
 
 // ---------- DOM helpers ----------

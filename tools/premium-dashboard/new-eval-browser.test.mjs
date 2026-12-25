@@ -139,7 +139,7 @@ test("one rail entry, two ways in; a quick test asks for the few things it needs
     for (const v of ["learner", "DeepSeek-V4.1-Flash", "j1", "j2", "j3", "alternate1", "synthetic-panel-v1", "mock-prices-v1", "$2.00"]) assert.ok(fixed.includes(v), "fixed: " + v);
     assert.match(fixed, /neither changes nor replaces/u);
     // The summary counts positions as the page sees them and lists every change to the config, before and after.
-    assert.match(await h.text("#ne-sum .ne-facts"), /1 tutors × 1 cards × 1 languages × 1 = 1 positions/u);
+    assert.match(await h.text("#ne-sum .ne-facts"), /1 tutor × 1 card × 1 language × 1 = 1 position(?!s)/u);
     assert.deepEqual(await h.eval("[...document.querySelectorAll('#ne-sum .ne-changes dt')].map(n => n.textContent)"), ["Batch id", "Languages", "Repeats", "Tutors", "Purpose"]);
     // No helper behind a file page: no plan button, the command and the changed config instead; no plan of this setup.
     assert.equal(await h.eval("!!document.getElementById('ne-make')"), false);
@@ -151,7 +151,7 @@ test("one rail entry, two ways in; a quick test asks for the few things it needs
     await h.click("#ne-lang-zh-CN");
     await h.fill("#ne-repeats", "3");
     assert.deepEqual(await h.eval("[neNow().tutors, neNow().languages, neNow().repeats]"), [["tiles-b"], ["zh-CN"], 3]);
-    assert.match(await h.text("#ne-sum .ne-facts"), /1 tutors × 1 cards × 1 languages × 3 = 3 positions/u);
+    assert.match(await h.text("#ne-sum .ne-facts"), /1 tutor × 1 card × 1 language × 3 = 3 positions/u);
     // The page's own checks say what Core would refuse before it is asked.
     await h.fill("#ne-repeats", "0");
     assert.match(await h.text("#ne-sum .ne-problems"), /Repeats must be a whole number above 0/u);

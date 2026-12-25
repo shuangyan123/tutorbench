@@ -122,7 +122,7 @@ test("the protocol is chosen inside the new evaluation: no new rail entry, Premi
     assert.deepEqual(await h.eval("[...document.querySelectorAll('#pr-choose .pr-opt')].map(b => [b.dataset.proto, b.getAttribute('aria-pressed')])"), [["premium", "true"], ["tutoreval", "false"]]);
     assert.equal(await h.text("#pr-choose-k"), "Evaluation protocol");
     assert.match(await h.text('.pr-opt[data-proto="premium"]'), /Premium set.*Multi-turn conversations · counted in conversations.*On Core's contracts/u);
-    assert.match(await h.text('.pr-opt[data-proto="tutoreval"]'), /TutorEval.*Single-turn responses · counted in case runs.*On the B9-A contract · offline replay in the local helper/u);
+    assert.match(await h.text('.pr-opt[data-proto="tutoreval"]'), /TutorEval.*Single-turn responses · counted in case runs.*On Core's contracts · offline replay in the local helper/u);
     // Premium's three ways in, its Plate I and its live plates, as before.
     assert.deepEqual(await h.eval("[...document.querySelectorAll('.ne-mode')].map(b => [b.dataset.mode, b.getAttribute('aria-pressed')])"), [["quick", "true"], ["full", "false"], ["import", "false"]]);
     assert.equal(await h.eval("!!document.getElementById('ne-1') && !!document.getElementById('ne-live') && !!document.getElementById('wb-2')"), true);

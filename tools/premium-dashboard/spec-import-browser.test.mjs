@@ -221,7 +221,7 @@ test("a third way in, no new rail entry: a 0.1 spec file is read byte for byte a
     const preview = await h.text("#sp-preview");
     for (const v of ["tutorbench.evaluation-spec · 0.1", "How does the synthetic tutor respond on the tiles card?", "spec-tiles", "Offline replay (premium.offline-replay)",
       "synthetic-tiles", "Core looks for this registration in examples/premium", "3750270b5bb4", "23db928fde49", "eab4e6e77278", "synthetic fixed scoring (fixture)",
-      "@ tiles-v1", "v1.0.0 · 83fab76b0c60", "English", "1 tutors × 1 cases × 1 languages × 1 = 1 positions", "premium.default", "synthetic-panel-v1", "$1.00", "$0.01", "$1.25"]) assert.ok(preview.includes(v), "preview: " + v);
+      "@ tiles-v1", "v1.0.0 · 83fab76b0c60", "English", "1 tutor × 1 case × 1 language × 1 = 1 position", "premium.default", "synthetic-panel-v1", "$1.00", "$0.01", "$1.25"]) assert.ok(preview.includes(v), "preview: " + v);
     // Each line names its place in the spec (a JSON Pointer), as Core's checks name theirs; a pin is shown short, whole on hover.
     assert.equal(await h.text('#sp-preview .sp-row[data-path="/materials/configSha256"] .sp-path'), "/materials/configSha256");
     assert.equal(await h.eval("document.querySelector('#sp-preview .sp-item[data-path=\"/materials/configSha256\"] [data-tip]').getAttribute('data-tip')"), JSON.parse(EXAMPLE).materials.configSha256);

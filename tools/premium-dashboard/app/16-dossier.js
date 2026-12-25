@@ -175,7 +175,7 @@ function dossierHead(e) {
     e.purpose.text ? el("p", { class: "dos-purpose", text: "“" + e.purpose.text + "”" }) : null,
     e.path ? el("p", { class: "dos-path mono faint small", text: e.path }) : null,
     dl,
-    el("p", { class: "dos-facts small" }, el("span", { text: facts.join(" · ") }), who ? [" · ", who] : null, judges),
+    el("p", { class: "dos-facts small" }, el("span", { text: facts.join(" · ") }), who ? [" ", who] : null, judges),
     relationsLine(e), limitsList(dossierLimits(e))), cover);
 }
 function relationsLine(e) {
