@@ -337,7 +337,8 @@ async function caseScope() {
 async function searchResults() {
   const dialog = document.querySelector("dialog.srch");
   for (let i = 0; i < 50; i += 1) {
-    const first = dialog?.querySelector(".srch-list a");
+    // What the search found, not the places the sheet offers before anything is typed.
+    const first = dialog?.querySelector(".srch-list a[data-hit]");
     if (first) return { open: dialog.open, count: dialog.querySelectorAll(".srch-list a").length, href: first.href };
     await new Promise((done) => setTimeout(done, 100));
   }
