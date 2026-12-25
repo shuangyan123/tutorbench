@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DROPS, GLASS, M, T, cellPick, clear, clsOf, cmpPickers, cmpTabs, code, colon, dropTabs, el, exportPack, fmtInt, focusCell,
+/* global techDetails, $, DROPS, GLASS, M, T, cellPick, clear, clsOf, cmpPickers, cmpTabs, code, colon, dropTabs, el, exportPack, fmtInt, focusCell,
   folderWord, foreignFolders, fpText, h3, langName, langShort, newTip, openRun, pairRow, pip, plantKey, plateHead,
   relayout, render, runButton, select, setView, shaHex, shortHash, shortRun, smallTable, st, t, usd, whoOf, wireField */
 /* exported renderCalibCompare, renderCalibration */
@@ -443,13 +443,14 @@ function calibIdentity(side, pair) {
     el("div", { class: "ident", role: "list", "aria-label": t("id_student") },
       item("id_student", list("studentModel", P.studentModel) || t("notRecordedShort"), "mono"),
       item("id_returned", list("returnedModel", P.returnedModel), "mono"),
-      item("id_inference", inferenceText(side.profile, true), "strong", side.profile ? t("infSource_" + side.profile.source) : null),
+      item("id_inference", inferenceText(side.profile, true), "strong", side.profile ? t("infSource_" + side.profile.source) : null)),
+    techDetails("calib-id", el("div", { class: "ident", role: "list", "aria-label": t("techDetails") },
       item("id_fingerprint", list("fingerprint", P.fingerprint), "mono"),
       item("id_runner", list("runner", P.runner), "mono", partsTip(P.runner.filter(Boolean))),
       item("id_checker", list("checker", P.checker), "mono"),
       item("id_card", list("card", P.card), "mono", partsTip(P.card.filter(Boolean))),
       item("id_protocol", list("protocol", P.protocol), "mono", partsTip(P.protocol.filter(Boolean))),
-      item("id_probeSet", list("probeSet", P.probeSet), "mono")),
+      item("id_probeSet", list("probeSet", P.probeSet), "mono"))),
     pair ? el("button", { type: "button", class: "btn-quiet", onclick: () => { [st.ccA, st.ccB] = pair; st.cmpTab = "calib"; setView("compare"); } }, t("idOpenCompare")) : null);
 }
 // The pair the calibration view's "compare" link opens: the default pair when this batch is in it, else this batch

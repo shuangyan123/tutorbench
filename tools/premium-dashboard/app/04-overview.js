@@ -175,7 +175,7 @@ function leadTitle(id, key, n, cls) {
 // (data-fold) shows a long conversation with a gap in its stem, so all its rows are equally tall. The rows grow once, when
 // the plate is first seen; after that a plant moves when it is pointed at, brushed, or reached by a breath of wind.
 const PLOT = { once: new Set(["peers"]), anim: 0, gust: null };
-const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce), print").matches;
 function glassFields(root) {
   for (const list of (root || document).querySelectorAll(".glass")) {
     const fields = [...list.querySelectorAll(".field")], name = list.getAttribute("data-plot") || "tutors";
@@ -184,7 +184,7 @@ function glassFields(root) {
     // On a phone a row is one line that slides sideways (look.css sets --slide), its plants large enough to touch.
     const slide = window.getComputedStyle(list).getPropertyValue("--slide").trim() === "1", folds = list.hasAttribute("data-fold");
     const most = Number(list.getAttribute("data-most")) || Math.max(1, ...fields.map(f => f.querySelectorAll(".sp").length + (f.querySelector(".break") ? .6 : 0)));
-    const cw = slide ? 40 : list.hasAttribute("data-fit") ? fitWall(list, fields, w) : Math.max(26, Math.min(Number(list.getAttribute("data-widest")) || 76, Math.floor(w / most))), k = cw * .43, step = Math.max(8, k * .66);
+    const cw = slide ? 40 : list.hasAttribute("data-fit") ? fitWall(list, fields, w) : Math.max(window.matchMedia("print").matches ? 12 : 26, Math.min(Number(list.getAttribute("data-widest")) || 76, Math.floor(w / most))), k = cw * .43, step = Math.max(8, k * .66);
     list.style.setProperty("--cw", cw + "px");
     const heights = fields.map(f => Math.max(k * 2.6, ...[...f.querySelectorAll(".sp")].map(b => { b.plant.shown = folds ? GLASS.fold(b.plant.d) : b.plant.d; return GLASS.height(b.plant.shown, step, k); })));
     fields.forEach((f, i) => {
@@ -208,10 +208,11 @@ function fitWall(list, fields, w) {
 // The places of the buttons, read once per layout: painting a frame asks the page for nothing. A row that slides holds its
 // canvas inside it (its own padding is the room around the plants); any other lets it stand out on every side.
 function placePlants(f) {
-  const box = f.getBoundingClientRect(), pad = f.slide ? 0 : 20, up = f.slide ? 0 : 44;
+  // On paper a canvas is not clear where nothing is drawn, so there it keeps to its own row.
+  const print = window.matchMedia("print").matches, box = f.getBoundingClientRect(), pad = f.slide || print ? 0 : 20, up = f.slide || print ? 0 : 44;
   f.places = [...f.querySelectorAll(".sp")].map(b => { const r = b.getBoundingClientRect(); return { b, p: b.plant, x: r.left - box.left + f.scrollLeft + r.width / 2, y: r.bottom - box.top, w: r.width, pale: b.classList.contains("needs_review") }; });
   f.left = box.left - f.scrollLeft; f.pad = pad; f.up = up;
-  f.size = { w: f.slide ? Math.max(f.clientWidth, ...f.places.map(p => p.x + p.w / 2 + 20)) : f.clientWidth + 40, h: f.clientHeight + up };
+  f.size = { w: f.slide ? Math.max(f.clientWidth, ...f.places.map(p => p.x + p.w / 2 + 20)) : f.clientWidth + 2 * pad, h: f.clientHeight + up };
 }
 // A plant at rest is drawn once and kept as a picture; only one that moves is drawn anew.
 function stillOf(p, { k, step }) {

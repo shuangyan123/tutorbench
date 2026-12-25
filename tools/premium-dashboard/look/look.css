@@ -552,6 +552,8 @@ tr.peeked td { background: var(--hover); }
   .peek { position: sticky; z-index: auto; top: 92px; right: auto; width: auto; padding: 4px 0 0; grid-template-columns: minmax(0, 1fr); gap: 18px; pointer-events: auto; transform: none; background: none; box-shadow: none; }
   .peek-plant { height: min(34vh, 460px); } .peek-line p { font-size: 18px; } .peek-words { gap: 14px; } .peek .peek-open { display: block; justify-self: start; padding-inline: 0; font-size: 16px; color: var(--ink); }
 }
+.ident-row > .techd { border-top: 0; padding-top: 0; flex-basis: 100%; order: 3; } .ident-row > .techd .ident { margin-top: 8px; }
+html[lang^="zh"] :is(table.qspend tr.qspecial :is(th, td), .sp-core, .cat-text, .dos-purpose, .sy-question, .bcalls-body q) { font-style: normal; }
 /* The same conversations as a wall of flowers. */
 .wall { display: grid; gap: 8px; } .wall .field { row-gap: 10px; } .wall-part { margin: 14px 0 0; font: 500 23px/1.2 var(--display); } .wall-part .n { margin-left: .5em; font: 400 15px/1 var(--font); color: var(--ink-3); }
 table.runs .course { width: 1%; } table.runs td.course { padding-block: 0; }
@@ -973,8 +975,20 @@ html.opening .mo-layer { view-transition-name: book; } .opening::view-transition
   .tutor, .srow, .bunch, .trend, .desk-line, .desk-recent li, .cmp-side, .cmp-head, .layer, .ask, tr, figure, .vbox, .msg, .drow { break-inside: avoid; }
   h2, h3, h4, thead, .plate-head, .sec-head, .cmp-step { break-after: avoid; }
   .plate-head h2, #board .plate-head h2, .lead { font-size: 26pt; }
-  .tutors.glass .tutor { padding-top: 10px; }
-  .desk { display: block; } .desk-pic { max-height: 62mm; overflow: hidden; } .desk-side > section { padding-inline: 0; } .cmp-res-cols { display: block; }
+  /* Plate I on one sheet: the names beside their rows as on a wide screen, the words over the plants' pictures. */
+  .board-light, .board-flight, .board-by, .peek, .runs-as, .desk-seen, .room-done, .to-leaf, .way-shade, .way-sun, .desk-drawn { display: none !important; }
+  ol.way { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 8mm; } .way-step { grid-column: auto !important; padding: 0 !important; min-height: 0; }
+  #board { padding-bottom: 0; } #board .key { zoom: .74; } #board .key .heads { grid-template-columns: repeat(4, auto); } #board .plate-head { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .tutors.glass .tutor { grid-template-columns: 196px 104px minmax(0, 1fr); grid-template-areas: "who rate field"; gap: 0 24px; align-items: end; padding-top: 6px; }
+  .tutors.glass .tutor .who { padding-bottom: 8px; align-items: start; } .tutors.glass .tutor .name { display: block; } .tutors.glass .tutor .name strong { font-size: 21px; } .tutors.glass .tutor .name .sub { flex-wrap: nowrap; font-size: 12px; } .tutors.glass .tutor .name .mono { font-size: 11.5px; }
+  .tutors.glass .tutor :is(.who, .rate) { position: relative; z-index: 2; }
+  .tutors.glass .tutor .rate { display: grid; gap: 4px; justify-items: stretch; padding-bottom: 10px; } .tutors.glass .tutor .rate .num { font-size: 54px; line-height: .8; text-align: right; } .tutors.glass .tutor .ci { width: 100%; }
+  .tutor-cols { display: grid; grid-template-columns: 196px 104px minmax(0, 1fr); gap: 0 24px; } .tutor-cols > :first-child { display: block; }
+  /* the desk: what waits, then its picture with what ran last */
+  .desk { display: block; } .desk > .sec { padding: 0 0 5mm; } .desk-side { break-before: page; } .desk-side > section { padding-inline: 0; } .desk-line { padding-block: 5px !important; }
+  .desk-pic { height: 96mm; max-height: none; } .cmp-res-cols { display: block; }
+  /* the other evaluations: their list, then the one that is open */
+  .inst { display: block; } .inst-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10mm; position: static; max-height: none; overflow: visible; } .inst-item { break-inside: avoid; box-shadow: none !important; background: none !important; } .inst > .inst-plate { break-before: page; }
   .book::before { box-shadow: 0 0 0 1px rgba(14, 15, 20, .12); }
 }
 @media (max-width: 700px) {
