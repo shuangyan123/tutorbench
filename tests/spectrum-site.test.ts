@@ -5,14 +5,17 @@ import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { runInNewContext } from "node:vm";
 import { join, posix } from "node:path";
 import { buildWebsite } from "../src/cli/website-build.js";
-import { journalFeed, keepLanguage, localizeMarkup, minifyCss, searchRecord, shareCardCover, shareCardFor, withAlternateLocale, withPlaceholders, withShareImage } from "../src/cli/spectrum-site.js";
+import { journalFeed, keepLanguage, localizeMarkup, minifyCss, prefetchRules, searchRecord, shareCardCover, shareCardFor, withAlternateLocale, withPlaceholders, withShareImage } from "../src/cli/spectrum-site.js";
 import { arroganceSectionId, beyondWinningSectionId, journalEssaySectionId, learningAccessSectionId } from "../src/cli/blog-series.js";
 import { INDEXNOW_KEY, INDEXNOW_KEY_FILE } from "../src/cli/indexnow.js";
 import { siteFaq } from "../src/site/faq.js";
 import { escapeHtml } from "../src/site/html.js";
 import { CLOSED_PAGES, contentSecurityPolicy, withSecurityPolicy } from "../src/cli/security-policy.js";
+import { PageFonts, withPageFamilies } from "../src/cli/page-fonts.js";
+import { withoutDelivery } from "../src/cli/site-cache.js";
 
 // The public site is the Spectrum redesign (website/prototypes/spectrum). It must keep every URL the
 // generated site had, in English and under /zh-cn/, keep the search metadata of each route, and every
@@ -42,7 +45,10 @@ async function isFile(path: string): Promise<boolean> {
   }
 }
 
-const page = (path: string): Promise<string> => readFile(join(spectrum, path), "utf8");
+/** A published file exactly as it is served. */
+const served = (path: string): Promise<string> => readFile(join(spectrum, path), "utf8");
+/** A published file without the versions of the files it names and the stylesheets written into it, which have tests of their own (from "a page carries its own stylesheets" on). */
+const page = async (path: string): Promise<string> => withoutDelivery(await served(path));
 
 test.before(async () => {
   root = await mkdtemp(join(tmpdir(), "tutorbench-spectrum-site-"));
@@ -338,7 +344,7 @@ test("every link and asset in every page resolves inside the published site", as
   const files = await htmlFiles(spectrum);
   let checked = 0;
   for (const file of files) {
-    const html = (await page(file)).replace(/(<script\b[^>]*>)[\s\S]*?<\/script[^>]*>/giu, "$1</script>");
+    const html = (await served(file)).replace(/(<script\b[^>]*>)[\s\S]*?<\/script[^>]*>/giu, "$1</script>");
     const urls = [...html.matchAll(/\s(?:href|src|poster|data-poster-m|data-code|data-loupe|data-scrub|data-scrub-l|data-wax|data-knob|data-both)="([^"]*)"/gu)].map((match) => match[1] ?? "");
     for (const srcset of html.matchAll(/\ssrcset="([^"]*)"/gu)) {
       urls.push(...(srcset[1] ?? "").split(",").map((candidate) => candidate.trim().split(/\s+/u)[0] ?? ""));
@@ -444,7 +450,7 @@ test("the Chinese italic layer is set in Zhuque Fangsong, which has every charac
   assert.equal(fontFileFor(fonts, "Zhuque Fangsong", "A".codePointAt(0) ?? 0), undefined, "Latin stays with the Noto face of the line");
   const site = await readFile(join(spectrum, "spectrum.css"), "utf8");
   assert.match(site, /html:root\[data-lang="zh"\]\s*:is\(h1,\s*h2,\s*h3,\s*\.pp-line\)\s*:is\(em,\s*i,\s*mark\)/u);
-  assert.match(site, /font-family:\s*"Zhuque Fangsong",\s*"Noto Serif SC"/u);
+  assert.match(site, /font-family:\s*"Zhuque Fangsong Page",\s*"Zhuque Fangsong",\s*"Noto Serif SC Page",\s*"Noto Serif SC"/u);
   assert.match(site, /:root\[data-lang="zh"\]\s*\{\s*font-synthesis-style:\s*none;?\s*\}/u, "no faked slant on Chinese");
 });
 
@@ -942,7 +948,7 @@ test("every page carries a security policy that lets only its own scripts run", 
   const files = await htmlFiles(spectrum);
   let inline = 0;
   for (const file of files) {
-    const html = await page(file);
+    const html = await served(file);
     // first thing after the character set, so it covers every script, style and image that follows
     const head = /^<!doctype html>\n<html [^>]*>\n<head>\n<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="([^"]+)">\n<meta name="referrer" content="strict-origin-when-cross-origin">\n/u.exec(html);
     assert.ok(head, `${file}: no security policy right after <meta charset>`);
@@ -1223,4 +1229,216 @@ test("the Observatory: a page about it, and the tool itself on the synthetic sam
 test("the committed Observatory pages are what the generator writes from the tool's own page", async () => {
   const { stdout } = await promisify(execFile)(process.execPath, [join(PROTOTYPE, "tools", "build-observatory.mjs"), "--check"], { cwd: process.cwd() });
   assert.match(stdout, /up to date/u);
+});
+
+// ------------------------------------------------------------ how the pages are delivered
+
+test("a page carries its own stylesheets; the fonts' sheet stays apart and is switched on after the first paint", async () => {
+  for (const file of ["index.html", "zh-cn/index.html", "methodology/index.html", "zh-cn/data/cases/index.html", "archive/index.html", "404.html", "zh-cn/404.html"]) {
+    const html = await served(file);
+    const source = await readFile(join(PROTOTYPE, file.replace(/^zh-cn\//u, "")), "utf8");
+    // one element for each sheet the source names, in its order: a rule left open in one cannot run on into the next
+    const named = [...source.matchAll(/^<link rel="stylesheet" href="([^"]+\.css)">$/gmu)].map((match) => posix.basename(match[1] ?? ""));
+    const own = [...html.matchAll(/<style data-sheet>([\s\S]*?)<\/style>/gu)].map((match) => match[1] ?? "");
+    assert.ok(named.length > 0 && !named.includes("fonts.css"), file);
+    assert.equal(own.length, named.length, file);
+    for (const [index, name] of named.entries()) {
+      const plain = (css: string): string => css.replace(/url\([^)]*\)/gu, "url()").trim();
+      assert.equal(plain(own[index] ?? ""), plain(await served(name)), `${file}: ${name}`);
+    }
+    // what is left as a file is only wanted later, or by a reader without scripts
+    const rest = html.replace(/<noscript>[\s\S]*?<\/noscript>/gu, "");
+    assert.deepEqual([...rest.matchAll(/<link rel="stylesheet"[^>]*>/gu)].filter((match) => !/media="print" data-fonts/u.test(match[0])), [], file);
+    // every picture a sheet names is found from the page, at whatever depth it stands
+    for (const [, address = ""] of own.join("").matchAll(/url\(["']?([^"')]+)["']?\)/gu)) {
+      if (/^(?:data:|#|%23)/u.test(address)) continue;
+      const path = address.replace(/\?.*$/u, "");
+      const target = path.startsWith("/") ? path.slice(BASE.length + 1) : posix.normalize(posix.join(posix.dirname(file), path));
+      assert.ok(await isFile(join(spectrum, target)), `${file}: ${address}`);
+    }
+  }
+  assert.doesNotMatch(await served("observatory/try/index.html"), /<style data-sheet>/u, "the tool's page keeps the tool's look as the tool has it");
+});
+
+test("each Chinese page fetches font files cut to its own characters", async () => {
+  const plan = JSON.parse(await readFile(join(PROTOTYPE, "tools", "font-pages.json"), "utf8")) as { files: Record<string, { family: string; weight: number; text: string }>; pages: Record<string, string[]>; system: Record<string, string> };
+  const pages = (await htmlFiles(spectrum)).filter((file) => file.startsWith("zh-cn/") && !CLOSED_PAGES.test(file));
+  const totals: number[] = [];
+  let whole = 0;
+  for (const file of pages) {
+    const html = await served(file);
+    if (html.includes('http-equiv="refresh"') || file.endsWith("404.html")) continue;
+    const link = /<link rel="stylesheet" href="([^"?]+)(?:\?v=[0-9a-f]{10})?" media="print" data-fonts(?: data-more="([^"?]+)[^"]*")?>/u.exec(html);
+    assert.ok(link, `${file}: no fonts`);
+    const sheet = posix.normalize(posix.join(posix.dirname(file), link[1] ?? ""));
+    // a page whose text is newer than its files asks for the whole faces, as every page did before
+    if (sheet === "fonts.css") { whole += 1; continue; }
+    assert.equal(posix.normalize(posix.join(posix.dirname(file), link[2] ?? "")), "fonts-more.css", `${file}: the whole faces follow for words that come up later`);
+    const css = await page(sheet);
+    assert.doesNotMatch(css, /\/noto-(?:serif|sans)-sc(?:-\d\d)?\.woff2/u, `${file}: a whole Chinese face in its first sheet`);
+    const files = plan.pages[file] ?? [];
+    let total = 0;
+    for (const name of files) {
+      assert.ok(css.includes(`../assets/fonts/pages/${name}.woff2`), `${file}: ${name} is not in ${sheet}`);
+      total += (await stat(join(spectrum, "assets/fonts/pages", `${name}.woff2`))).size;
+    }
+    totals.push(total / 1024);
+    // the browser takes the nearest weight of a family, whatever it holds: a weight this page does not show is named too, with no character
+    for (const family of new Set(files.map((name) => plan.files[name]?.family ?? ""))) {
+      const known = new Set(Object.values(plan.files).filter((entry) => entry.family === family).map((entry) => entry.weight));
+      const listed = new Set([...css.matchAll(new RegExp(`font-family:"${family} Page";font-style:normal;font-weight:(\\d+)`, "gu"))].map((match) => Number(match[1])));
+      assert.deepEqual([...listed].sort(), [...known].sort(), `${file}: ${family}`);
+    }
+  }
+  assert.ok(whole <= pages.length / 10, `${whole} of ${pages.length} pages load the whole faces: run tools/measure-fonts.mjs and tools/build-fonts.py --pages (README, "Fonts and speed")`);
+  const median = totals.sort((a, b) => a - b)[Math.floor(totals.length / 2)] ?? Infinity;
+  assert.ok(median < 180, `the median Chinese page fetches ${Math.round(median)} KiB of Chinese`);
+  assert.ok((totals.at(-1) ?? Infinity) < 340, `the heaviest fetches ${Math.round(totals.at(-1) ?? 0)} KiB`);
+});
+
+test("page fonts: a page's own files come first, and a page with a new character keeps the whole faces", () => {
+  assert.equal(withPageFamilies('a{font-family:"Newsreader","Noto Serif SC","Songti SC"}'), 'a{font-family:"Newsreader","Noto Serif SC Page", "Noto Serif SC","Songti SC"}');
+  const css = [
+    '@font-face{font-family: "Newsreader";src: url(assets/fonts/newsreader.woff2) format("woff2");unicode-range: U+0000-00FF}',
+    '@font-face{font-family: "Noto Serif SC";src: url(assets/fonts/noto-serif-sc-core.woff2) format("woff2");unicode-range: U+4E2D}',
+    '@font-face{font-family: "Noto Serif SC";src: url(assets/fonts/noto-serif-sc-01.woff2) format("woff2");unicode-range: U+4E00-9FFF}',
+  ].join("\n");
+  const fonts = new PageFonts(css, {
+    files: { "serif-400-a": { family: "Noto Serif SC", weight: 400, text: "一二教" }, "serif-600-b": { family: "Noto Serif SC", weight: 600, text: "学" } },
+    pages: { "zh-cn/a/index.html": ["serif-400-a"] },
+    system: { "zh-cn/a/index.html": "宁" },
+  });
+  const source = (text: string): string => `<head><link rel="stylesheet" href="../../fonts.css" media="print" data-fonts></head><p>${text}</p>`;
+  assert.equal(fonts.apply(source("教一，中宁"), "zh-cn/a/index.html"), source("教一，中宁").replace("../../fonts.css", "../../fonts/zh-cn.a.css").replace("data-fonts", 'data-fonts data-more="../../fonts-more.css"'));
+  const sheet = fonts.sheets.get("fonts/zh-cn.a.css") ?? "";
+  assert.match(sheet, /url\(\.\.\/assets\/fonts\/pages\/serif-400-a\.woff2\) format\("woff2"\);unicode-range:U\+4E00,U\+4E8C,U\+6559/u);
+  assert.match(sheet, /font-weight:600;[^}]*unicode-range:U\+0\}/u, "the weight the page does not show");
+  assert.match(sheet, /noto-serif-sc-core/u);
+  assert.doesNotMatch(sheet, /noto-serif-sc-01/u);
+  assert.match(fonts.sheets.get("fonts-more.css") ?? "", /noto-serif-sc-01/u);
+  assert.equal(fonts.apply(source("教育"), "zh-cn/a/index.html"), source("教育"), "育 is in none of the page's files");
+  assert.deepEqual(fonts.stale, ["zh-cn/a/index.html"]);
+  assert.match(fonts.apply(source("Teaching"), "b/index.html"), /href="\.\.\/fonts\/latin\.css" media="print" data-fonts>/u);
+});
+
+test("every file a page names carries the version of its content, so a kept copy is never out of date", async () => {
+  const versions = new Map<string, string>();
+  const versionOf = async (file: string): Promise<string> => {
+    const known = versions.get(file) ?? createHash("sha256").update(await readFile(join(spectrum, file))).digest("hex").slice(0, 10);
+    versions.set(file, known);
+    return known;
+  };
+  let checked = 0;
+  for (const file of await htmlFiles(spectrum)) {
+    if (CLOSED_PAGES.test(file) || file.startsWith("spectrum/")) continue;
+    const html = await served(file);
+    for (const [, address = "", version] of html.matchAll(/(?:\s(?:src|href|poster|srcset|imagesrcset|data-[a-z-]+)="|,\s*|url\(["']?)([^"'()\s,?]+\.(?:css|js|svg|png|jpe?g|webp|woff2))(?:\?v=([0-9a-f]+))?(?=["')\s])/gu)) {
+      if (/^[a-z]+:/iu.test(address)) continue;
+      const target = address.startsWith("/") ? address.slice(BASE.length + 1) : posix.normalize(posix.join(posix.dirname(file), address));
+      if (version === undefined) continue;
+      assert.equal(version, await versionOf(target), `${file}: ${address}`);
+      checked += 1;
+    }
+    // scripts, sheets and the pictures of an img always carry one; a film is asked for in pieces, which a kept copy cannot answer
+    for (const [tag, address = ""] of html.matchAll(/<(?:script|img|source|link rel="stylesheet")\b[^>]*?\s(?:src|href)="([^"]+)"[^>]*>/gu)) {
+      if (/^(?:https?:|data:)/u.test(address) || /gem-\d-turn|\/observatory\/try\/|try\/look\/|\.(?:webm|mp4)$/u.test(address)) continue;
+      assert.match(address, /\?v=[0-9a-f]{10}$/u, `${file}: ${tag.slice(0, 160)}`);
+    }
+    // the folder of a moving picture is read off its first frame, and the tab's icons keep one address for good
+    assert.doesNotMatch(html, /\sdata-(?:scrub|scrub-l|wax|knob)="[^"]*\?/u, file);
+    assert.doesNotMatch(html, /favicon[^"]*\?v=/u, file);
+  }
+  assert.ok(checked > 5000, `${checked} addresses checked`);
+  for (const sheet of ["spectrum.css", "home.css", "fonts.css", "fonts-more.css", "fonts/zh-cn.css"]) {
+    for (const [, address = "", version] of (await served(sheet)).matchAll(/url\(["']?([^"')?]+\.(?:webp|png|svg|jpe?g|woff2))(?:\?v=([0-9a-f]+))?["']?\)/gu)) {
+      if (/gem-\d-turn/u.test(address)) continue;   // home.js fetches these ahead under their plain names
+      assert.equal(version, await versionOf(posix.normalize(posix.join(posix.dirname(sheet), address))), `${sheet}: ${address}`);
+    }
+  }
+  // a picture has one address, in the page and in the sitemap
+  const sitemap = await served("sitemap.xml");
+  const listed = [...sitemap.matchAll(/<image:loc>https:\/\/example\.org\/tb\/([^<?]+)(?:\?v=([0-9a-f]+))?<\/image:loc>/gu)];
+  assert.ok(listed.length > 50);
+  for (const [, file = "", version] of listed) assert.equal(version, await versionOf(file), `sitemap: ${file}`);
+});
+
+test("links open ahead of the click: a page out of sight for a mouse, its text alone for a finger, the tool page never run", () => {
+  for (const [base, root] of [["/tb", "/tb/"], ["", "/"], [undefined, "/"]] as const) {
+    const block = /^<script type="speculationrules">(.*)<\/script>$/u.exec(prefetchRules(base));
+    const rules = JSON.parse(block?.[1] ?? "{}") as Record<string, { where: { and: Record<string, unknown>[] }; eagerness: string }[]>;
+    assert.deepEqual(Object.keys(rules), ["prefetch", "prerender"]);
+    const pages = [{ href_matches: [root, `${root}*/`] }, { not: { selector_matches: "[rel~=nofollow], [download]" } }];
+    // "moderate": only once the reader rests on a link or presses it
+    assert.deepEqual(rules["prefetch"], [{ where: { and: pages }, eagerness: "moderate" }]);
+    assert.deepEqual(rules["prerender"], [{ where: { and: [...pages, { selector_matches: "html[data-hover] a" }, { not: { href_matches: `${root}*observatory/try/` } }] }, eagerness: "moderate" }]);
+  }
+});
+
+test("each reel is made from the frames that are in its folder now", async () => {
+  // a browser that cannot play a reel shows the folder, so the two must be the same picture (tools/build-reels.py)
+  const record = JSON.parse(await readFile(join(PROTOTYPE, "tools", "reels.json"), "utf8")) as Record<string, { frames: number; per: number; source: string }>;
+  assert.ok(Object.keys(record).length >= 8);
+  for (const [name, { frames, per, source }] of Object.entries(record)) {
+    const folder = join(PROTOTYPE, "assets", name);
+    const files = await readdir(folder);
+    const pictures = files.filter((file) => /^(?:K_\d+|\d\d)\.webp$/u.test(file)).sort();
+    assert.equal(pictures.length, frames, name);
+    const digest = createHash("sha256");
+    for (const file of pictures) digest.update(await readFile(join(folder, file)));
+    assert.equal(digest.digest("hex").slice(0, 16), source, `${name}: run python3 website/prototypes/spectrum/tools/build-reels.py ${name}`);
+    const reels = files.filter((file) => file.endsWith(".ivf")).sort();
+    assert.deepEqual(reels, Array.from({ length: Math.ceil(frames / per) }, (_, index) => `reel-${String(index).padStart(2, "0")}.ivf`), name);
+    for (const [index, file] of reels.entries()) {
+      const head = await readFile(join(folder, file));
+      assert.equal(head.toString("latin1", 0, 4) + head.toString("latin1", 8, 12), "DKIFAV01", `${name}/${file}`);
+      assert.equal(head.readUInt32LE(24), Math.min(per, frames - index * per), `${name}/${file}: frames`);
+      assert.equal(head.readUInt32LE(28), index * per, `${name}/${file}: first frame`);
+      assert.ok(await isFile(join(spectrum, "assets", name, file)), `${name}/${file} is published`);
+    }
+  }
+});
+
+test("sw.js keeps versioned files only, checks what it keeps, and never answers a page", async () => {
+  const body = "body{}", version = createHash("sha256").update(body).digest("hex").slice(0, 10);
+  const store = new Map<string, Response>();
+  const cache = {
+    match: async (url: string) => store.get(url)?.clone(),
+    put: async (url: string, response: Response) => { store.set(url, response); },
+    delete: async (url: string, options?: { ignoreSearch?: boolean }) => {
+      const plain = (address: string): string => (options?.ignoreSearch ? address.replace(/\?.*$/u, "") : address);
+      return [...store.keys()].filter((key) => plain(key) === plain(url)).map((key) => store.delete(key)).length > 0;
+    },
+    keys: async () => [...store.keys()],
+  };
+  const listeners = new Map<string, (event: unknown) => void>();
+  const asked: string[] = [];
+  let answer = body;
+  const self = { addEventListener: (type: string, listener: (event: unknown) => void) => listeners.set(type, listener), skipWaiting: () => undefined, clients: { claim: async () => undefined } };
+  const fetchFile = async (request: Request): Promise<Response> => { asked.push(request.url); return new Response(answer); };
+  runInNewContext(await served("sw.js"), { self, caches: { open: async () => cache }, fetch: fetchFile, crypto: globalThis.crypto, URL, Uint8Array, Promise, location: { origin: "https://example.org" } });
+  assert.deepEqual([...listeners.keys()].sort(), ["activate", "fetch", "install"], "it takes no messages");
+
+  const ask = async (url: string, init: { method?: string; mode?: string; headers?: Record<string, string> } = {}): Promise<string | undefined> => {
+    let answered: Promise<Response> | undefined;
+    const waits: Promise<unknown>[] = [];
+    listeners.get("fetch")?.({ request: { url, method: init.method ?? "GET", mode: init.mode ?? "no-cors", headers: new Headers(init.headers) }, respondWith: (value: Promise<Response>) => { answered = value; }, waitUntil: (value: Promise<unknown>) => { waits.push(value); } });
+    const text = answered === undefined ? undefined : await (await answered).text();
+    await Promise.all(waits);
+    return text;
+  };
+  const file = `https://example.org/tb/a.css?v=${version}`;
+  assert.equal(await ask(file), body);
+  assert.equal(await ask(file), body);
+  assert.deepEqual(asked, [file], "the second time it is not asked for");
+  // pages, files without a version, other sites, pieces of a film: all left to the browser
+  for (const [url, init] of [["https://example.org/tb/", { mode: "navigate" }], [file, { mode: "navigate" }], ["https://example.org/tb/a.css", {}], ["https://example.org/tb/a.css?v=12", {}], [`https://elsewhere.example/a.css?v=${version}`, {}], [file, { method: "POST" }], [file, { headers: { range: "bytes=0-1" } }]] as const) {
+    assert.equal(await ask(url, init), undefined, `${url} ${JSON.stringify(init)}`);
+  }
+  // the version after it replaces it; a file that is not what its version says is handed on and not kept
+  answer = "body{color:red}";
+  const later = `https://example.org/tb/a.css?v=${createHash("sha256").update(answer).digest("hex").slice(0, 10)}`;
+  assert.equal(await ask("https://example.org/tb/a.css?v=0123456789"), answer);
+  assert.deepEqual([...store.keys()], [file]);
+  assert.equal(await ask(later), answer);
+  assert.deepEqual([...store.keys()], [later]);
 });

@@ -29,7 +29,11 @@
   function stand(box) {
     var k = parseFloat(getComputedStyle(box).fontSize), w = box.offsetWidth + k * 3, h = box.offsetHeight + k;
     if (!box.offsetWidth) return;
-    paint(canvasOf(box), plant(data.runs[+box.getAttribute("data-run")]), { w: w, h: h, x: w / 2, y: h - k * .5, step: k * .5, k: k, sharp: box.tagName === "BUTTON" ? 1.4 : 1 });
+    // a plant whose box is as it was is drawn already
+    var c = canvasOf(box), as = [w, h, k, window.devicePixelRatio, box.getAttribute("data-run")].join();
+    if (c.drawn === as) return;
+    c.drawn = as;
+    paint(c, plant(data.runs[+box.getAttribute("data-run")]), { w: w, h: h, x: w / 2, y: h - k * .5, step: k * .5, k: k, sharp: box.tagName === "BUTTON" ? 1.4 : 1 });
   }
   /* the large one beside the title fills its place, whatever its height, and grows up into it */
   var growing = 0;
@@ -46,16 +50,28 @@
       if (u < 1) growing = requestAnimationFrame(frame);
     })(grow ? window.performance.now() : 0);
   }
+  /* The large plant comes first. The others are drawn a few at a time the first time round, so that the page answers the
+     reader meanwhile, and the rows come into sight together; when the page changes its width all are drawn again at once. */
+  var planted = false, planting = 0;
   function plantAll() {
     if (!glass || !glass.isReady()) return;
+    var next = 0, jobs = [keyPlant];
     ob.setAttribute("data-flowers", "yes");
-    all(".ob-field button, .ob-wait span").forEach(stand);
     all(".ob-one .ob-stand", plate).forEach(function (b) { standLarge(b); });
-    keyPlant();
-    all("canvas[data-head]").forEach(function (c) {
+    all("canvas[data-head]").forEach(function (c) { jobs.push(function () {
       var kind = c.getAttribute("data-head"), bud = kind === "needs_review";
       paint(c, { n: 0, levels: [], leaks: new Set(), left: false, kind: kind, seed: .5 }, { w: 56, h: 52, x: kind === "fail" ? 18 : 24, y: kind === "fail" ? 28 : kind === "flawed" ? 34 : 38, step: 1, k: bud ? 27 : kind === "good" ? 18.5 : 20 });
-    });
+    }); });
+    all(".ob-field button, .ob-wait span").forEach(function (box) { jobs.push(function () { stand(box); }); });
+    window.clearTimeout(planting);
+    ob.classList.toggle("planting", !planted);
+    if (planted) { jobs.forEach(function (job) { job(); }); return; }
+    planted = true;
+    planting = window.setTimeout(function some() {
+      for (var from = window.performance.now(); next < jobs.length && window.performance.now() - from < 10; next++) jobs[next]();
+      if (next < jobs.length) planting = window.setTimeout(some, 0);
+      else ob.classList.remove("planting");
+    }, 0);
   }
 
   // where the tool opens this conversation
@@ -177,7 +193,7 @@
   // the flowers, as soon as they are there, and again when the page changes its width
   if (glass) { glass.whenReady(plantAll); window.setTimeout(function () { if (!glass.isReady()) ob.setAttribute("data-flowers", "no"); }, 6000); }
   else ob.setAttribute("data-flowers", "no");
-  var width = 0, again = 0;
+  var width = ob.offsetWidth, again = 0;
   new ResizeObserver(function () { if (Math.abs(ob.offsetWidth - width) < 1) return; width = ob.offsetWidth; window.clearTimeout(again); again = window.setTimeout(plantAll, 120); }).observe(ob);
 
   // the views: one name at a time carries its line and its sheet

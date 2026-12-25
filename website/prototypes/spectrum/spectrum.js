@@ -853,9 +853,10 @@
       navigator.serviceWorker.register(site + "sw.js").then(function () {
         if (had) return;
         navigator.serviceWorker.addEventListener("controllerchange", function () {
-          performance.getEntriesByType("resource").forEach(function (file) {
-            if (file.name.indexOf(site) === 0 && /\?v=/.test(file.name)) window.fetch(file.name, { cache: "force-cache", priority: "low" }).catch(function () { /* the next visit asks for it */ });
-          });
+          var files = performance.getEntriesByType("resource").map(function (file) { return file.name; }).filter(function (name) { return name.indexOf(site) === 0 && /\?v=/.test(name); });
+          (function next() {   // one after another: the reader may be scrolling
+            if (files.length) window.fetch(files.shift(), { cache: "force-cache", priority: "low" }).catch(function () { /* the next visit asks for it */ }).then(next);
+          })();
         }, { once: true });
       }).catch(function () { /* a browser that keeps nothing (a private window) loads the site as before */ });
     }
