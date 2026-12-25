@@ -524,8 +524,9 @@ body[data-hour="7"]::after { --sun: rgba(255, 206, 196, .6); --sky: rgba(110, 11
 .essays { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.62fr) repeat(3, minmax(0, 1fr)); gap: clamp(20px, 2vw, 28px); margin-top: 14px; }
 .essays a { display: grid; gap: 7px; align-content: start; }
 .essays img { width: 100%; height: clamp(230px, 22vw, 340px); object-fit: cover; margin-bottom: 10px; transition: filter .5s; }
-.essays li:nth-child(1) img { object-position: 50% 62%; }
-.essays li:nth-child(4) img { object-position: 50% 58%; }
+.essays img[src*="/pool."] { object-position: 50% 45%; }
+.essays img[src*="/stones."] { object-position: 50% 62%; }
+.essays img[src*="/lens."] { object-position: 50% 58%; }
 .e-meta { font: italic 400 16px/1.4 var(--f-text); color: var(--ink-3); }
 .essays h3 { font-family: var(--f-display); font-weight: 400; font-size: var(--d1); line-height: 1.06; }
 .essays li:first-child h3 { font-size: var(--d4); line-height: 1; }

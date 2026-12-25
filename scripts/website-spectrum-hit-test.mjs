@@ -501,7 +501,7 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       "/data/cases/fraction-misconception-001/", "/data/heatmap/", "/data/trials/", "/leaderboard/", "/models/", "/run/", "/docs/",
       "/micro-review/", "/charter/", "/archive/", "/archive/all/", "/work-with-us/", "/contact/", "/404.html",
       "/archive/research-001/", "/archive/research-003/", "/archive/questions/", "/archive/principles/", "/issues/", "/issues/1/",
-      "/zh-cn/", "/zh-cn/issues/", "/zh-cn/issues/1/", "/zh-cn/blog/minimal-cognitive-steps/", "/zh-cn/methodology/", "/zh-cn/data/cases/", "/zh-cn/charter/", "/zh-cn/archive/",
+      "/zh-cn/", "/zh-cn/issues/", "/zh-cn/issues/1/", "/zh-cn/blog/minimal-cognitive-steps/", "/blog/just-tell-me-the-answer/", "/zh-cn/blog/stop-answering-me-with-questions/", "/zh-cn/methodology/", "/zh-cn/data/cases/", "/zh-cn/charter/", "/zh-cn/archive/",
       "/zh-cn/archive/research-001/"];
     for (const width of [320, 390, 768, 1024]) {
       await page.viewport(width, 800);
@@ -542,7 +542,7 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
   const groundAndNoScripts = async ({ page, visit }) => {
     // No text in the colour of its own ground, on every kind of page.
     await page.viewport(1440, 900);
-    for (const path of ["/", "/issues/", "/issues/1/", "/about/", "/archive/", "/archive/all/", "/archive/research-001/", "/blog/", "/blog/why-teaching-does-not-scale/", "/charter/", "/community/", "/contact/", "/data/", "/data/cases/", "/data/cases/fraction-misconception-001/", "/data/heatmap/", "/data/trials/", "/docs/", "/leaderboard/", "/methodology/", "/micro-review/", "/models/", "/observatory/", "/run/", "/work-with-us/", "/404.html"]) {
+    for (const path of ["/", "/issues/", "/issues/1/", "/about/", "/archive/", "/archive/all/", "/archive/research-001/", "/blog/", "/blog/why-teaching-does-not-scale/", "/blog/just-tell-me-the-answer/", "/blog/stop-answering-me-with-questions/", "/charter/", "/community/", "/contact/", "/data/", "/data/cases/", "/data/cases/fraction-misconception-001/", "/data/heatmap/", "/data/trials/", "/docs/", "/leaderboard/", "/methodology/", "/micro-review/", "/models/", "/observatory/", "/run/", "/work-with-us/", "/404.html"]) {
       for (const language of path === "/404.html" ? [""] : ["", "/zh-cn"]) {
         await visit(origin + language + path, 1);
         await page.evaluate("document.documentElement.classList.add('sec-all')");
@@ -552,7 +552,7 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       }
     }
     // Chinese titles break between words, however wide the window is.
-    for (const path of ["/", "/issues/", "/issues/1/", "/about/", "/archive/", "/archive/research-001/", "/blog/", "/blog/arrogance-is-not-what-you-need/", "/charter/", "/community/", "/contact/", "/data/", "/data/cases/fraction-misconception-001-zh-CN/", "/docs/", "/leaderboard/", "/methodology/", "/run/", "/work-with-us/"]) {
+    for (const path of ["/", "/issues/", "/issues/1/", "/about/", "/archive/", "/archive/research-001/", "/blog/", "/blog/arrogance-is-not-what-you-need/", "/blog/just-tell-me-the-answer/", "/charter/", "/community/", "/contact/", "/data/", "/data/cases/fraction-misconception-001-zh-CN/", "/docs/", "/leaderboard/", "/methodology/", "/run/", "/work-with-us/"]) {
       await visit(origin + "/zh-cn" + path, 1);
       await page.evaluate("document.documentElement.classList.add('sec-all')");
       for (const width of [360, 390, 430, 600, 820, 1024, 1440, 1920]) {

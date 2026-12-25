@@ -606,7 +606,7 @@ img[data-dev="in"] { animation: develop 1.25s cubic-bezier(.35, .1, .25, 1) both
 
 /* titles break between words: the published Chinese pages mark the places (breakChineseTitles in
    src/cli/spectrum-site.ts), and nothing else in a title breaks unless a piece is longer than its line */
-html[data-route-lang="zh"] :is(h1, h2, h3, h4, .cf-q, .cx-msg, .ax-finding, .jx-say, .jx-title, .jx-ex, .essay-dek, .ab-quote, .pull, .ax-pull, .ch-first, .pp-line, .qd-q, .ls-name, .mr-said, .wk-price, .d-turn, .m-deck, .t, .zh-keep) { word-break: keep-all; overflow-wrap: anywhere; }
+html[data-route-lang="zh"] :is(h1, h2, h3, h4, .cf-q, .cx-msg, .ax-finding, .jx-say, .jx-title, .jx-ex, .essay-dek, .ab-quote, .pull, .ax-pull, .ch-first, .pp-line, .qd-q, .hd-q, .ls-name, .mr-said, .wk-price, .d-turn, .m-deck, .t, .zh-keep) { word-break: keep-all; overflow-wrap: anywhere; }
 /* where nobody typed a space between Chinese and Latin, the browser leaves the usual quarter gap; an opening
    quotation mark or bracket at the start of a line loses its blank half, so the left edge stays straight */
 :root[data-lang="zh"] body { text-autospace: normal; text-spacing-trim: trim-start; }
