@@ -10,13 +10,13 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DOS, IN, M, announce, calibPlate, calibRow, catApplyHash, catDims, catEntry, closeDrawer, code,
+/* global $, CLOTH, DOS, GLASS, IN, M, MOTION, announce, latelyOpened, calibPlate, calibRow, catApplyHash, catDims, catEntry, closeDrawer, code,
   contextPlate, dossierCover, el, evState, evalPlate, evidencePlate, exportPack, findingsList,
   fmtInt, folderWord, foreignFolders, headlineOf, healthPlate, hint, judgeAgreementBlock, p1Plate, plateHead,
   purposeWord, render, resetNav, ruler, runParams, runParamsOut, scaleWord, specPlate, st, statusWord, studyPlate,
   spineMark, systemWord, t, takeCover, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, when, whenShort */
 /* exported DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
-  openDossier, renderDossier, scopeReset, useScope */
+  openDossier, renderDossier, scopeReset, turnChapter, useScope */
 
 // The existing plates a dossier can show. renderPage (app/02-core.js) draws each one only when its chapter shows it.
 const DOSSIER_SECS = ["board", "cards", "value", "trends", "attention", "runs", "ops", "calib", "calib-groups", "calib-rewrites", "calib-dev",
@@ -26,7 +26,7 @@ const NONE_BATCH = "\u0000";
 // ---------- one scope per dossier ----------
 // What the views read besides the data: filters, the list's tabs and search, picks. The views outside any dossier keep
 // one set; each dossier keeps its own, made fresh from the dossier the first time it opens.
-const NAV_KEYS = ["f", "runFilter", "limit", "calib", "calibSel", "probe", "probeSel", "callsOpen", "valueAxis", "showFilters", "qAllChecks"];
+const NAV_KEYS = ["f", "runFilter", "limit", "calib", "calibSel", "probe", "probeSel", "callsOpen", "valueAxis", "qAllChecks"];
 const SCOPE = { key: "views", saved: new Map() };
 const scopeKeyNow = () => (st.view === "dossier" && st.dossier ? "d:" + st.dossier.id : "views");
 const navSnapshot = () => Object.fromEntries(NAV_KEYS.map(k => [k, st[k]]));
@@ -39,7 +39,7 @@ function dossierNav(e) {
     f: { batch: e && e.batchId ? e.batchId : NONE_BATCH, version: DOS.batchJudgeVersions(runs)[0] || null, lang: "all", cards: "all", tutor: "all", card: "all" },
     runFilter: { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }, limit: 100,
     calib: e ? e.batchId : null, calibSel: null, probe: e ? e.batchId : null, probeSel: null, callsOpen: e ? e.batchId : null,
-    valueAxis: null, showFilters: false, qAllChecks: false,
+    valueAxis: null, qAllChecks: false,
   };
 }
 // Called before anything reads the filters: when the place on screen changed scope, the old scope's state is kept and
@@ -76,6 +76,7 @@ function openDossier(id, ch, from) {
   st.view = "dossier";
   st.dossier = { id: e.id, ch: DOS.CHAPTERS.includes(ch) ? ch : "conclusion" };
   st.dossierFrom = from ? { ...from, id: e.id } : null;
+  latelyOpened(e.id);
   render();
   announce(t("dosOpened", { e: e.title, c: chapterName(st.dossier.ch) }));
   $("view-title").focus({ preventScroll: true });
@@ -87,6 +88,19 @@ function goChapter(ch) {
   render();
   announce(t("viewNow", { v: chapterName(ch) }));
 }
+// The same as a leaf of the dossier turned from its spine: forward it swings away, back it comes down again.
+function turnChapter(ch, after) {
+  if (!st.dossier || !DOS.CHAPTERS.includes(ch) || ch === st.dossier.ch) return;
+  MOTION.leaf(DOS.CHAPTERS.indexOf(ch) > DOS.CHAPTERS.indexOf(st.dossier.ch), () => { goChapter(ch); if (after) after(); });
+}
+// The arrow keys turn the chapters where nothing else on the page has a use for them.
+document.addEventListener("keydown", e => {
+  const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!by || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || st.view !== "dossier" || !st.dossier || !$("drawer").hidden || !$("find").hidden || !$("settings").hidden || !$("keys").hidden) return;
+  const at = e.target.closest ? e.target.closest("input, textarea, select, [contenteditable], [role=slider], [role=tab], [role=radio], [role=dialog], .scroll-x[tabindex]") : null;
+  const ch = at ? null : DOS.CHAPTERS[DOS.CHAPTERS.indexOf(st.dossier.ch) + by];
+  if (ch) { e.preventDefault(); turnChapter(ch); }
+});
 const chapterName = ch => DOS.ROMAN[DOS.CHAPTERS.indexOf(ch)] + " · " + t("ch_" + ch);
 // Each chapter of each dossier keeps its own scroll position (app/14-shell.js).
 const dossierMemoKey = () => (st.view === "dossier" && st.dossier ? "dossier|" + st.dossier.id + "|" + st.dossier.ch : null);
@@ -166,6 +180,9 @@ function dossierHead(e) {
     el("select", { id: "dos-judges", onchange: ev => { st.f.version = ev.target.value; render(); } },
       versions.map(v => { const o = el("option", { value: v, text: v }); if (v === st.f.version) o.selected = true; return o; }))) : null;
   const slim = st.dossier.ch !== DOS.CHAPTERS[0], cover = slim ? null : dossierCover(e, "div", { "aria-hidden": "true" });
+  // The dossier's seven chapters stick out at its side, a tab each; a press turns to that chapter.
+  const book = cover ? el("div", { class: "dos-book" }, el("nav", { class: "dos-tabs", "aria-label": t("dosChapters", { e: e.title }) }, DOS.chapterSupport(e).map(({ ch, no, level }, i) =>
+    el("button", { type: "button", class: "dos-tag" + (level === "none" ? " empty" : ""), "aria-current": i ? null : "true", onclick: () => turnChapter(ch) }, el("span", { class: "no", text: no }), t("ch_" + ch)))), cover) : null;
   if (cover) cover.classList.add("dos-cover");
   return el("header", { class: "dos-head" + (slim ? " slim" : "") }, el("div", { class: "dos-page" },
     el("div", { class: "dos-crumb" },
@@ -176,7 +193,7 @@ function dossierHead(e) {
     e.path ? el("p", { class: "dos-path mono faint small", text: e.path }) : null,
     dl,
     el("p", { class: "dos-facts small" }, el("span", { text: facts.join(" · ") }), who ? [" ", who] : null, judges),
-    relationsLine(e), limitsList(dossierLimits(e))), cover);
+    relationsLine(e), limitsList(dossierLimits(e))), book);
 }
 function relationsLine(e) {
   if (!e.relations.length) return null;
@@ -252,7 +269,7 @@ function renderFoot(e) {
   const step = (j, cls, arrowFirst) => {
     const ch = DOS.CHAPTERS[j];
     if (!ch) return el("span");
-    return el("button", { type: "button", class: "dos-step " + cls, onclick: () => goChapter(ch) },
+    return el("button", { type: "button", class: "dos-step " + cls, onclick: () => turnChapter(ch) },
       arrowFirst ? "← " : null, el("span", { class: "dos-step-k faint", text: t(cls === "prev" ? "dosPrev" : "dosNext") + " " }), chapterName(ch), arrowFirst ? null : " →");
   };
   foot.append(el("nav", { class: "dos-foot", "aria-label": t("dosChapters", { e: e.title }) }, step(i - 1, "prev", true), step(i + 1, "next", false)));
@@ -389,12 +406,21 @@ function protocolPlate(e, vs) {
   const differs = (a, c) => !!a && !!c && uniq(a).length > 0 && uniq(c).length > 0 && !sameSet(a, c);
   const cell = (v, diff) => el("td", { class: diff ? "dp-diff" : null }, v == null || v === "" ? faintDash() : el("span", { text: String(v) }),
     diff ? el("span", { class: "dp-mark", "data-tip": t("dpDiffers"), tabindex: "0", "aria-label": t("dpDiffers"), text: " ≠" }) : null);
-  const body = el("tbody", null, rows.map(([k, pv, bv, rv, tip, bc, rc]) => {
-    const th = el("th", { scope: "row", text: t(k) });
-    return el("tr", null, tip ? hint(th, t(tip)) : th, p ? cell(pv) : null, cell(bv), cell(rv, differs(bc, rc)));
-  }));
-  sec.append(el("div", { class: "scroll-x" }, el("table", { class: "aligned dp-table" },
-    el("thead", null, el("tr", null, el("th", { scope: "col", text: t("dpColItem") }), cols.map(c => el("th", { scope: "col", text: t(c) })))), body)));
+  // What differs stands open, large; what was carried out as planned is one sentence, and a press lays out all of it: a
+  // value that is the same on every side is written once, across the columns.
+  const line = ([k, pv, bv, rv, tip, bc, rc]) => {
+    const th = el("th", { scope: "row", text: t(k) }), one = !!bc && !!rc && !differs(bc, rc) && uniq(bc).length > 0 && uniq(rc).length > 0;
+    return el("tr", { class: one ? "dp-one" : null }, tip ? hint(th, t(tip)) : th, one ? el("td", { colspan: String(cols.length) }, el("span", { text: String(rv ?? bv) }), p && pv != null && pv !== "" && String(pv) !== String(bv) && String(pv) !== String(rv) ? el("span", { class: "faint", text: " · " + t("dpInPlan", { v: pv }) }) : null)
+      : [p ? cell(pv) : null, cell(bv), cell(rv, differs(bc, rc))]);
+  };
+  const table = (list, cls) => el("div", { class: "scroll-x" }, el("table", { class: "aligned dp-table" + cls },
+    el("thead", null, el("tr", null, el("th", { scope: "col", text: t("dpColItem") }), cols.map(c => el("th", { scope: "col", text: t(c) })))), el("tbody", null, list.map(line))));
+  const other = rows.filter(r => differs(r[5], r[6])), rest = rows.filter(r => !other.includes(r)), same = rest.filter(r => r[5] && r[6] && uniq(r[5]).length && uniq(r[6]).length);
+  if (b && recs.length) sec.append(el("p", { class: "dc-lead dp-lead", text: other.length ? t(other.length === 1 ? "dpLeadOne" : "dpLead", { n: other.length }) : t("dpLeadSame") }));
+  if (other.length) sec.append(table(other, " dp-other"));
+  if (b && recs.length) sec.append(el("details", { class: "dp-rest", open: st.dpOpen ? true : null, ontoggle: e2 => { st.dpOpen = e2.currentTarget.open; } }, el("summary", null, el("span", { text: t("dpRest", { n: same.length }) }), " ",
+    el("span", { class: "faint", text: same.map(r => t(r[0])).join(st.lang === "zh" ? "、" : ", ") })), table(rest, "")));
+  else sec.append(table(rest, ""));
   if (!b) sec.append(el("p", { class: "plate-warn", text: t("dpNoBatch") }));
   sec.append(el("p", { class: "small faint", text: t("dpRule") }));
   // Identifiers that change no reading: commit, tape, configuration hash, plan file.
@@ -432,7 +458,8 @@ function reliabilityPlate(e, vs) {
     ["drCoverage", e.has.records ? "done" : "not", e.has.records ? t("drCoverageLine", { n: a.total, p: e.scale.planned ?? "—", s: a.scored, x: a.error + a.studentInvalid, sup: a.superseded }) : t("drNothing")],
     ["drWarnings", warns.state, warns.text],
   ];
-  sec.append(el("div", { class: "scroll-x" }, el("table", { class: "aligned dr-table" },
+  // Laid out as an inspection sheet: what was done carries the stamp of its state, what was not has an empty ring.
+  sec.append(el("div", { class: "dr-sheet" }, el("table", { class: "aligned dr-table" },
     el("thead", null, el("tr", null, ["drColCheck", "drColState", "drColWhat"].map(k => el("th", { scope: "col", text: t(k) })), el("th", { scope: "col" }, el("span", { class: "sr-only", text: t("drColGo") })))),
     el("tbody", null, rows.map(([k, state, what, filter]) => el("tr", { class: "dr-" + state },
       hint(el("th", { scope: "row", text: t(k) }), t(k + "Tip")),
@@ -513,10 +540,12 @@ function exportPlate(e) {
     ["dxIndex", st.source.kind !== "sample" ? !!(st.files && st.files.indexes && st.files.indexes.size) : true, null],
     ["dxTables", true, t("dxTablesWhat")],
   ];
-  sec.append(el("div", { class: "scroll-x" }, el("table", { class: "aligned dx-table" },
+  sec.append(el("div", { class: "dx-folder" }, el("table", { class: "aligned dx-table" },
     el("thead", null, el("tr", null, ["dxColPart", "dxColState", "dxColNote"].map(k => el("th", { scope: "col", text: t(k) })))),
-    el("tbody", null, rows.map(([k, ok, note]) => el("tr", null, el("th", { scope: "row", text: t(k) }), yes(ok), el("td", { class: "small muted", text: note || "" })))))));
-  sec.append(el("div", { class: "row dx-acts" }, el("button", { type: "button", class: "btn-quiet", onclick: () => exportPack(id) }, t("exportPack") + " ↓")));
+    el("tbody", null, rows.map(([k, ok, note]) => el("tr", { class: ok === "away" ? "dx-else" : ok ? "dx-lies" : "dx-gone" }, el("th", { scope: "row", text: t(k) }), yes(ok), el("td", { class: "small muted", text: note || "" }))))),
+    // The folder's front, over the lower edge of what is in it: its label, and the button that takes a copy of it all.
+    el("div", { class: "dx-front", style: "--board:url(" + GLASS.BASE + "board-" + (CLOTH[e.system] || "pearl") + ".webp)" }, el("div", { class: "dx-label" }, el("span", { class: "cs-kicker", text: t("dxPack") }), el("span", { class: "dx-id", text: e.title }),
+      el("button", { type: "button", class: "btn-quiet", onclick: () => exportPack(id) }, t("exportPack") + " ↓")))));
   sec.append(limitsList([
     st.source.kind === "sample" ? { level: "warn", text: t("dxSynthetic") } : { level: "note", text: t("dxOriginal") },
     { level: "note", text: t("dxLocalOnly") }]));

@@ -98,9 +98,20 @@
 .ob-read-g { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 5vw, 90px); align-items: end; padding-top: clamp(28px, 4vw, 60px); }
 .ob-read-d { position: relative; height: min(66vh, 560px); }
 .ob-plant { position: absolute; inset: 0; }
-.ob-heads { display: flex; flex-wrap: wrap; gap: 4px 26px; margin-top: 10px; }
-.ob-heads > span { display: inline-flex; align-items: center; gap: 4px; font: 400 15px/1.3 var(--f-ui); } .ob-heads canvas { width: 56px; height: 52px; }
-.ob-plate1 .ob-heads { gap: 0 18px; margin: 0; font-style: normal; color: var(--ink-2); }
+.ob-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
+.ob-lines path { fill: none; stroke: var(--ink); stroke-width: 1; opacity: .55; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .6s cubic-bezier(.3, .1, .2, 1), opacity .25s; } .ob-lines circle { fill: var(--ink); opacity: 0; transition: opacity .25s; }
+.ob-lines text { font: 400 20px/1 var(--f-display); fill: var(--ink); opacity: 0; transition: opacity .3s .3s; } .ob-lines [data-l="red"] :is(path, circle, text) { stroke: var(--ob-red); } .ob-lines [data-l="red"] :is(circle, text) { fill: var(--ob-red); stroke: none; }
+.ob-lines .there path { stroke-dashoffset: 0; } .ob-lines .there circle { opacity: .75; } .ob-lines .there text { opacity: 1; }
+[data-lit="head"] .ob-lines [data-l]:not([data-l="head"]), [data-lit="stem"] .ob-lines [data-l]:not([data-l="stem"]), [data-lit="leaf"] .ob-lines [data-l]:not([data-l="leaf"]), [data-lit="red"] .ob-lines [data-l]:not([data-l="red"]) { opacity: .18; } .ob-lines [data-l] { transition: opacity .25s; }
+[data-growing] .ob-parts > div { opacity: .3; transition: opacity .6s; } [data-growing] .ob-parts > .there { opacity: 1; }
+.ob[data-flowers="no"] .ob-lines { display: none; } .ob[data-flowers="no"] [data-growing] .ob-parts > div { opacity: 1; }
+/* always one line of four, or two lines of two: never three and one */
+.ob-heads { display: grid; grid-template-columns: repeat(4, max-content); justify-content: space-between; gap: 4px 12px; max-width: 640px; margin-top: 10px; }
+.ob-heads > * { display: inline-flex; align-items: center; gap: 2px; font: 400 15px/1.3 var(--f-ui); white-space: nowrap; } .ob-heads canvas { width: 56px; height: 52px; margin-inline: -7px -4px; flex: none; }
+.ob-plate1 .ob-heads { gap: 0 20px; margin: 0; font-style: normal; color: var(--ink-2); }
+.ob-heads button { border: 0; padding: 0 8px 0 0; background: none; color: inherit; cursor: pointer; } .ob-heads button small { margin-left: 6px; font-size: 14px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ob-heads button > :lang(en), .ob-heads button > :lang(zh-CN), .ob-heads button > span { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .22s; } .ob-heads button:is(:hover, [aria-pressed="true"]) > span { background-size: 100% 1px; }
+.ob-heads button[aria-pressed="true"] { color: var(--ink); } .ob-heads button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .ob-drawing { display: block; width: 100%; height: 100%; fill: none; stroke: #434a63; stroke-width: .3; stroke-linecap: round; }
 .ob-drawing .ground { stroke-width: .16; }
 .ob-drawing .x { stroke: var(--ob-red); }
@@ -133,22 +144,29 @@
 .ob-enter { position: absolute; right: 22px; bottom: 20px; display: inline-flex; gap: 9px; align-items: center; padding: 11px 18px 11px 20px; background: #fff; color: var(--ink); font: 500 16px/1.2 var(--f-ui); box-shadow: 0 0 0 1px rgba(38, 42, 78, .1), 0 14px 26px -12px rgba(38, 42, 78, .5); opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; }
 .ob-enter svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .ob-view-list figure:hover .ob-enter, .ob-view-list figure a:focus-visible .ob-enter { opacity: 1; transform: none; }
-/* the names stay where they are: the line of the one pointed at stands in one place under them, as high as the longest line needs */
+/* the names stay where they are: each keeps the room for its own line, and the line of the one pointed at unfolds in it */
+.ob-nth { display: none; }
 @media (min-width: 761px) {
   .ob-view-list:not([data-live]) li { display: grid; grid-template-columns: 28% minmax(0, 1fr); gap: 0 4%; padding-bottom: 28px; } .ob-view-list:not([data-live]) figure { grid-area: 1 / 2 / 4; }
-  .ob-view-list[data-live] { position: relative; display: grid; grid-template-columns: 26.5% minmax(0, 1fr); grid-template-rows: repeat(7, auto) 1fr; column-gap: clamp(26px, 3.6vw, 78px); }
-  .ob-view-list[data-live] li:not(.ob-leaf) { display: contents; }
-  .ob-view-list[data-live] h3 { grid-column: 1; border-top: var(--rule-3); }
-  .ob-view-list[data-live] li > p { grid-area: 8 / 1; align-self: start; padding: 16px 0 0; border-top: var(--rule-3); }
-  .ob-view-list[data-live] li:not([data-on]) > p { visibility: hidden; }
-  .ob-view-list[data-live] figure { grid-area: 1 / 2 / 9; align-self: start; visibility: hidden; }
+  .ob-view-list[data-live] { position: relative; display: grid; grid-template-columns: 26.5% minmax(0, 1fr); column-gap: clamp(26px, 3.6vw, 78px); }
+  .ob-view-list[data-live] { grid-template-rows: repeat(7, auto); }
+  .ob-view-list[data-live] li:not(.ob-leaf) { grid-area: calc(var(--i) + 1) / 1; position: static; }
+  .ob-view-list[data-live] h3 a { padding: 12px 0 5px; }
+  .ob-view-list[data-live] li > p { padding: 0 0 14px; opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(-5px); transition: opacity .3s, clip-path .42s cubic-bezier(.2, .7, .2, 1), transform .42s cubic-bezier(.2, .7, .2, 1); }
+  .ob-view-list[data-live] li[data-on] > p { opacity: 1; clip-path: inset(0 0 -4px 0); transform: none; }
+  .ob-view-list[data-live] figure { position: absolute; top: 0; right: 0; width: var(--sheet-w); visibility: hidden; }
+  .ob-views > .wrap { container-type: inline-size; } .ob-view-list[data-live] { --sheet-w: calc(73.5cqw - clamp(26px, 3.6vw, 78px) * .735); min-height: calc(var(--sheet-w) * .75); }
   /* the sheets under it show at the foot and at the right edge */
   .ob-view-list[data-live] li[data-on] figure { visibility: visible; box-shadow: 1px 1px 0 #d3daea, 2.5px 2.5px 0 #fcfcfe, 3.5px 3.5px 0 #d3daea, 5px 5px 0 #fcfcfe, 6px 6px 0 #cfd7e8, 0 34px 60px -30px rgba(38, 42, 78, .55), 0 10px 24px -10px rgba(38, 42, 78, .25); }
   .ob-view-list[data-live] li[data-wait] figure { visibility: hidden; } .ob-view-list[data-live] li[data-under] figure { visibility: visible; }
   .ob-view-list[data-live] figure::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 7%; background: linear-gradient(90deg, rgba(38, 42, 78, .2), rgba(38, 42, 78, .07) 34%, transparent); pointer-events: none; }
 }
+/* a narrow column has no room for the lines: they stand under the sheet, all in one place */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .ob-view-list[data-live] { padding-bottom: 96px; box-sizing: content-box; } .ob-view-list[data-live] li > p { position: absolute; top: calc(var(--sheet-w) * .75 + 26px); right: 0; width: var(--sheet-w); padding: 0; }
+}
 /* the page that turns: a row of narrow strips, each hinged on the one before it, so that the paper bends */
-.ob-leaf { grid-area: 1 / 2 / 9; position: relative; z-index: 3; align-self: start; aspect-ratio: 4 / 3; border: 0 !important; perspective: 3600px; perspective-origin: 4% 46%; pointer-events: none; }
+.ob-leaf { position: absolute; top: 0; right: 0; width: var(--sheet-w); z-index: 3; aspect-ratio: 4 / 3; border: 0 !important; perspective: 3600px; perspective-origin: 4% 46%; pointer-events: none; }
 .ob-leaf i { position: absolute; top: 0; left: 0; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; }
 .ob-leaf b { position: absolute; inset: 0 -.6px 0 0; backface-visibility: hidden; background-color: #fcfcfe; background-repeat: no-repeat; }
 .ob-leaf b + b { transform: rotateY(180deg); background: linear-gradient(90deg, #eef1f8, #f8f9fd); }
@@ -173,19 +191,33 @@
 .ob-local::before, .ob-limits::before { content: ""; position: absolute; left: var(--gutter); right: var(--gutter); top: 0; border-top: var(--rule-2); }
 .ob-facts { list-style: none; margin: 20px 0 0; padding: 0; }
 .ob-facts li { padding: 9px 0; border-top: var(--rule-3); font: 400 16px/1.45 var(--f-ui); color: var(--ink-2); }
+/* a step that was done is ticked by hand where its number stood */
+.ob-local .ops li { grid-template-columns: 1.15em minmax(0, 1fr) auto auto; transition: background .3s; } .ops .ob-done { min-width: 5.2em; color: var(--ink-3); } .ops .ob-done { display: inline-flex; gap: 8px; align-items: center; justify-content: flex-end; border: 0; white-space: nowrap; } .ops .ob-done::before { content: ""; box-sizing: border-box; width: 14px; height: 14px; border: 1px solid currentColor; border-radius: 2px; transition: box-shadow .2s, background .2s; } .ops .ob-done:hover::before { background: var(--lead-soft); } .ops .ob-done[aria-pressed="true"]::before { background: var(--lead); border-color: var(--lead); box-shadow: inset 0 0 0 2px var(--paper); } .ops .ob-done:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.ob-local .ops li > * { transition: opacity .3s; } .ob-local .ops li.done > div { opacity: .5; } .ob-local .ops li.done .ob-done { color: var(--ink); }
+.ob-local .ops li.done::before { content: ""; align-self: start; width: 34px; height: 34px; margin: 2px 0 0 -4px; background: var(--lead); -webkit-mask: var(--tick) center / contain no-repeat; mask: var(--tick) center / contain no-repeat; animation: ob-tick .42s cubic-bezier(.3, .1, .2, 1); --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M4.2 18.6c2.6 1.9 5 4.9 6.9 8.7C14.6 19 20.6 11 30.6 4.6 22.4 12.4 16 21 12.4 31.2c-.6 1-1.9 1-2.4.1C8.1 27.3 5.9 23.5 3.2 20.3c-.8-1.3.1-2.3 1-1.7z'/%3E%3C/svg%3E"); }
+@keyframes ob-tick { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.ob-kept { margin: 16px 0 0; font: 400 17px/1.5 var(--f-text); color: var(--ink); } .ob-kept[hidden] { display: none; } .ob-kept::before { content: ""; display: inline-block; width: 26px; margin-right: 12px; border-top: 1px solid var(--lead); vertical-align: .3em; }
 .ob-note { margin: 18px 0 0; font: italic 400 16px/1.5 var(--f-text); color: var(--ink-3); max-width: 44em; }
 :root[data-lang="zh"] .ob-note { font-style: normal; font-size: 16px; }
 
 /* ---- read with care */
 .ob-limits { margin-top: clamp(56px, 7vw, 104px); padding-top: clamp(28px, 3.6vw, 52px); display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 18px clamp(28px, 5vw, 84px); }
-.ob-limits ul { list-style: none; margin: 0; padding: 0; }
+/* the three lines are the label of a pressed flower: the flower lies over its edge, held by a strip of paper */
+.ob-press { position: relative; padding: clamp(6px, 1vw, 18px) 0 clamp(20px, 2.4vw, 44px); }
+.ob-press ul { position: relative; list-style: none; margin: 0; padding: clamp(20px, 2.2vw, 40px) clamp(20px, 2.6vw, 48px); background: var(--paper); box-shadow: var(--lie); counter-reset: say; }
+.ob-press ul::before { content: ""; position: absolute; inset: 9px; border: 1px solid rgba(67, 74, 99, .38); outline: 1px solid rgba(67, 74, 99, .16); outline-offset: -4px; pointer-events: none; }
 .ob-limits li { padding: 14px 0; border-top: var(--rule-3); font: 400 18px/1.55 var(--f-text); color: var(--ink-2); }
 .ob-limits li:first-child { border-top: 0; padding-top: 4px; }
+.ob-press canvas { position: absolute; z-index: 1; right: 100%; top: 64%; translate: 13% -50%; rotate: 63deg; pointer-events: none; }
+.ob-strip { position: absolute; z-index: 2; right: calc(100% + clamp(90px, 9vw, 200px)); top: 64%; width: 22px; height: 76px; rotate: -21deg; background: linear-gradient(90deg, rgba(255, 255, 255, .5), transparent 30% 70%, rgba(30, 34, 60, .06)), #f1efec; box-shadow: 0 1px 2px rgba(30, 34, 60, .3); }
+.ob[data-flowers="no"] :is(.ob-strip, .ob-press canvas) { display: none; }
 
 /* ---- the end: the plants without a head yet */
 .ob-end { margin-top: clamp(64px, 8.2vw, 120px); padding-bottom: clamp(30px, 4vw, 60px); }
-.ob-wait { --k: clamp(13px, 1.9vw, 30px); display: flex; justify-content: space-between; align-items: end; border-bottom: var(--rule-2); margin-bottom: clamp(24px, 3vw, 44px); font-size: var(--k); }
-.ob-wait > span { position: relative; flex: 1 1 0; min-width: 0; height: calc(var(--k) * var(--t) + 4px); }
+.ob-wait { --k: clamp(13px, 1.9vw, 30px); display: flex; justify-content: space-between; align-items: end; border-bottom: var(--rule-2); margin-bottom: 14px; font-size: var(--k); }
+.ob-wait > a { position: relative; flex: 1 1 0; min-width: 0; height: calc(var(--k) * var(--t) + 4px); color: inherit; } .ob-wait > a::before { content: ""; position: absolute; inset: -14px 0 0; } .ob-wait > a:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.ob-wait > a:is(:hover, :focus-visible) canvas { transform: translateX(-50%) scale(1.12); } .ob-wait > .other :is(canvas, svg) { opacity: .28; }
+.ob-end .ob-wait-say { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; max-width: none; min-height: 3.1em; margin: 0 0 clamp(14px, 1.6vw, 28px); font: 400 16px/1.5 var(--f-ui); color: var(--ink-3); } .ob-wait-say q { font: 400 clamp(18px, 1.4vw, 26px)/1.5 var(--f-text); color: var(--ink); quotes: none; } .ob-wait-say .text-link:not(.by-hand) { display: none; }
 .ob .ob-wait svg { display: block; width: 100%; height: 100%; stroke: #7a8098; stroke-width: 1.8px; overflow: visible; }
 .ob-end h2 { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(34px, 4.6vw, 74px); line-height: 1.02; letter-spacing: -.016em; max-width: 15em; text-wrap: balance; }
 .ob-end p { max-width: 34em; margin: 16px 0 0; font: 400 clamp(17px, 1.3vw, 20px)/1.5 var(--f-text); color: var(--ink-2); }
@@ -207,11 +239,13 @@
   .ob-wait { --k: clamp(30px, 2.1vw, 52px); }
 }
 
+@media (min-width: 961px) and (max-width: 1499px) { .ob-read-g { align-items: center; } .ob-read-d { height: clamp(460px, 78vh, 700px); } }
 @media (max-width: 960px) {
   .ob-read-g, .ob-private, .ob-local, .ob-limits { grid-template-columns: minmax(0, 1fr); }
   .ob-open-g { gap: 0 24px; }
   .ob-big { grid-template-columns: 84px minmax(0, 1fr); }
-  .ob-read-d { height: 340px; }
+  .ob-read-d { height: 340px; } .ob-lines text { font-size: 21px; }
+  .ob-press { padding-top: 172px; } .ob-press canvas { right: auto; left: 48%; top: 84px; rotate: 74deg; translate: -50% -50%; } .ob-strip { right: auto; left: 32%; top: 62px; width: 15px; height: 50px; }
   .ob-field { --k: calc((100vw - 2 * var(--gutter)) / 29 * .43); }
   /* a row's name goes above it: the longest row needs the whole width */
   .ob-plate1 > ol > li { grid-template-columns: minmax(0, 1fr); padding-top: 14px; }
@@ -222,6 +256,12 @@
   .ob-one { margin-top: 26px; height: auto; }
   .ob-stand { height: 200px; }
   .ob-big { grid-template-columns: 84px minmax(0, 1fr); height: auto; }
+  /* the first plant stands at the right edge, up to the middle of the screen, and the words go round it (observatory.js) */
+  .ob-open { overflow-x: clip; } .ob-open-g { display: block; } .ob-plate1 { clear: both; padding-top: 22px; }
+  .ob-float { float: right; display: block; width: 228px; height: 360px; margin-right: calc(-.4 * var(--gutter)); shape-outside: polygon(26% 0, 100% 0, 100% 100%, 62% 100%, 52% 22%, 26% 18%); shape-margin: 12px; }
+  .ob-open .cx-actions { flex-direction: column; align-items: flex-start; }
+  .ob-open-g > .ob-one { position: relative; margin-top: 0; padding-top: 22px; } .ob-open-g > .ob-one .ob-big { display: block; } .ob-open-g > .ob-one ol { display: block; } .ob-open-g > .ob-one li { margin-bottom: 7px; }
+  .ob-open-g > .ob-one .ob-stand { position: absolute; right: calc(-.4 * var(--gutter)); bottom: 0; width: 168px; height: 470px; pointer-events: none; }
   /* the rows wrap, and the conversation opens under the row that was touched */
   .ob-field { --k: calc((100vw - 2 * var(--gutter)) / 13 * .43); flex-wrap: wrap; row-gap: 12px; }
   .ob-field button { flex: 0 0 calc(100% / 13); max-width: none; border-bottom: 1px solid rgba(67, 74, 99, .3); }
@@ -229,8 +269,15 @@
   .ob-field :not(.needs_review) + .needs_review { margin-left: 0; }
   .ob-plate1 .ob-one { padding: 18px 0 8px; border-bottom: var(--rule-2); }
   .ob-parts > div { grid-template-columns: minmax(0, 1fr); }
-  .ob-view-list figure { margin: 0 0 22px; box-shadow: var(--lie); } .ob-enter { display: none; }
-  .ob-view-list h3 a, .ob-view-list li[data-on] h3 a { color: var(--ink); }
+  /* the seven sheets are cards in one row, drawn along with a finger; the next one shows at the edge */
+  .ob-view-list { display: flex; gap: 14px; margin-inline: calc(-1 * var(--gutter)); padding: 4px var(--gutter) 34px; overflow: auto hidden; scroll-snap-type: x mandatory; scroll-padding-left: var(--gutter); scrollbar-width: none; overscroll-behavior-x: contain; }
+  .ob-view-list::-webkit-scrollbar { display: none; }
+  .ob-view-list li { position: relative; flex: 0 0 84%; display: flex; flex-direction: column; scroll-snap-align: start; border: 0; background: var(--ob-sheet); box-shadow: var(--lie); }
+  .ob-view-list figure { order: -1; border-bottom: 1px solid var(--ob-rule); } .ob-enter { display: none; } .ob-view-list li > :is(h3, p) { padding-inline: 18px; } .ob-view-list li > p { padding-bottom: 20px; }
+  .ob-view-list h3 a, .ob-view-list li[data-on] h3 a { color: var(--ink); } .ob-view-list h3 a::after { content: ""; position: absolute; inset: 0; }
+  .ob-nth { display: block; order: 1; margin-top: auto; padding: 0 18px 16px; font: 400 14px/1 var(--f-ui); color: var(--ink-3); text-align: right; }
+  .ob-local .ops li { grid-template-columns: 1.15em auto minmax(0, 1fr); } .ob-local .ops li > div { grid-column: 2 / -1; } .ob-local .ops li > button { grid-column: 2; } .ob-local .ops li > .ob-done { grid-column: 3; justify-self: end; }
+  .ob-heads { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 360px; } .ob-plate1 .ob-heads { margin-top: 8px; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .ob-one .grow :is(svg, li) { animation: none; } .ob-field :is(svg, canvas), .ob-enter { transition: none; } }
 @media (forced-colors: active) { .ob svg { stroke: CanvasText !important; } .ob circle:not(.d, .o) { fill: CanvasText !important; } }

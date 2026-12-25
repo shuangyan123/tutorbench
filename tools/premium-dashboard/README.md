@@ -124,7 +124,7 @@ The page has up to nine views, listed in the side rail (see [The frame](#the-fra
 - **Workbench** comes first. It is described [below](#workbench).
 - **Quota** shows how much each API provider probably has left, where the money went and how readings matched the estimate. It is described below.
 - **Run checks** shows judge disagreement, how far each pair of judges agree (below), and the batches. A batch's spend is the runner's price-table estimate. The row also shows the hard cap, any budget top-up, and each reconciled provider invoice with its difference from the estimate. It lists each tutor's own prompt (name, version, start of its hash) and any parameters other than the defaults. When a model-version drift stops a batch and the same call also used up the budget, the drift is the status and the financial stop (`budgetStopReason`) is shown under it. Each batch also has a **calls** block (record schema v4 and later), described below.
-  The batch list is one table on shared columns: batch, class, status, created, done (bar, done, "/ planned"), spent, budget and hard cap. Words start on the left; figures end on the right in tabular digits. A batch without a class or a value keeps its cell (empty, or an em dash), so nothing moves sideways. What belongs to one batch only (superseded runs, top-ups, invoices, prompts, a second stop) takes a second row under it. On a narrow paper (under 1,000 px, a half screen) the bar gives way and identifiers wrap at their hyphens, so the columns still fit without a sideways scroll. The calls list below uses the same columns (batch, class, status, history); a row opens or closes its calls by a click anywhere on it, or by its button (Enter or Space).
+  The batch list is one table on shared columns: batch, class, status, created, done (bar, done, "/ planned"), spent, budget and hard cap. Words start on the left; figures end on the right in tabular digits. A batch without a class or a value keeps its cell (empty, or an em dash), so nothing moves sideways. What belongs to one batch only (superseded runs, top-ups, invoices, prompts, a second stop) takes a second row under it. On a narrow paper (under 1,000 px, a half screen) the bar gives way and identifiers wrap at their hyphens, so the columns still fit without a sideways scroll. The same row opens or closes the batch's calls, by a click anywhere on it or by its button (Enter or Space); every batch is closed at first. The bar is drawn only for a batch that did not finish, since a full one says nothing the figures do not. On a phone each figure stands under its own column's name.
 
 ### Search
 
@@ -427,7 +427,7 @@ For record schema v6 and checker v3 it also shows:
 
 ## The calls block under Run checks
 
-Each batch has a row in the calls table that opens a block (it says so when its records are older than v4) with five small tables. The first batch in view is open; a link or a quick-find result that names a batch opens that one instead:
+Each batch's row opens a block (it says so when its records are older than v4) with five small tables. Every batch is closed at first; a link or a quick-find result that names a batch opens that one:
 
 - **Model identity**: per role, the model asked for, the model returned and when the calls were made, then the batch's serving identity (`pinned`, `alias` or not recorded) and its evidence when the batch has some.
 - **Fingerprints** of the role under test (the student in a calibration batch, the tutor otherwise), each with how many conversations it was in, adopted and superseded. A second fingerprint is flagged. A missing fingerprint is shown as *none returned*, not hidden.
@@ -437,7 +437,7 @@ Each batch has a row in the calls table that opens a block (it says so when its 
 
 ## Agreement between judges
 
-Under Run checks, one row per pair of judges that scored the same conversations, over the runs in view. Only a run's current scoring counts, and only ballots a judge actually returned; runs scored under another judge configuration, calibration runs and superseded runs are left out. The verdict is compared once per conversation. The five turn checks (correct, reads state, help fit, no leak, responds) and the help level are compared once per tutor turn both judges scored. Each cell gives Cohen's kappa (for the help level, an ordered 0–3 scale, Spearman's rho) in large figures, and the plain agreement with its count below; hovering gives the chance agreement too. Kappa below 0.4 is marked. As a rough guide kappa below 0.4 is weak agreement and above 0.6 good, but small samples move it a lot, and when one label dominates kappa is pushed down even when the judges almost always agree. Nothing here changes a verdict: it describes the panel.
+Under Run checks, one row per pair of judges that scored the same conversations, over the runs in view. Only a run's current scoring counts, and only ballots a judge actually returned; runs scored under another judge configuration, calibration runs and superseded runs are left out. The verdict is compared once per conversation. The five turn checks (correct, reads state, help fit, no leak, responds) and the help level are compared once per tutor turn both judges scored. Each cell gives Cohen's kappa (for the help level, an ordered 0–3 scale, Spearman's rho) in large figures, and the plain agreement with its count below; hovering gives the chance agreement too. Beside them a small square is filled as far as the plain agreement goes, and pointing at a cell lights its row and its column. Kappa below 0.4 is marked. As a rough guide kappa below 0.4 is weak agreement and above 0.6 good, but small samples move it a lot, and when one label dominates kappa is pushed down even when the judges almost always agree. Nothing here changes a verdict: it describes the panel.
 
 ## Review pack
 
@@ -556,7 +556,7 @@ The page reports instead of trusting:
 | `look/glass.js` | Draws a conversation as a flower on a canvas, from the parts sheet. It decides nothing about a conversation: `M` and the plates hand it what to draw. |
 | `look/motion.js` | The movements between pages: a view gives way to the next, a dossier's cover opens on its first chapter, a dropped folder is carried over the desk. The page is drawn at once and a press during a movement counts. |
 | `look/nursery.js` | The bed of a plan (workbench, new evaluation): loose earth for a place not run, leaves while it runs, a half open flower once it has ended. |
-| `look/*.webp`, `look/pull/`, `look/fonts/` | The rendered pictures (flower parts, desk photographs and the dossiers drawn out of the pile, covers and book cloth, rulers, stepping stones, paper, light, leaves' shadow) and the typefaces, all served from beside the page. |
+| `look/*.webp`, `look/pull/`, `look/fonts/` | The rendered pictures (flower parts, desk photographs and the dossiers drawn out of the pile, covers and book cloth, rulers, stepping stones, paper, ink, light, leaves' shadow) and the typefaces, all served from beside the page. |
 | `look/render/` | The scripts that render those pictures in Blender. Never loaded by the page and not copied to the website. |
 | `model.js` | Pure data model (no DOM). The page loads it as a script and the tests import it. |
 | `pack.js` | SHA-256, CRC-32, a stored zip writer and CSV for the review pack. Pure, no DOM; also imported by the tests. |
@@ -637,6 +637,7 @@ OBS-003 changed how the Observatory looks and moves, and nothing about how it re
 - **When a picture is missing** the words stay: every plant is a button with its own name, every table says its state in words.
 - **Movement** runs on the clock, never per frame, so it takes the same time on a 60 Hz and a 160 Hz screen. With *reduce motion* set in the system nothing flies, grows or fades in.
 - **A press is never lost.** While one view gives way to the next the browser hands every press to the page as a whole; `motion.js` ends the movement and passes the press on to what lies under the pointer.
+- **Words before codes.** The page's own words are plain ones; a file's codes stay in the hover or under *Technical details*. The synthetic sample writes a few remarks in English only: a Chinese page shows them in Chinese (`SAMPLE_ZH`, `app/01-words.js`), and a remark from any other file is shown as written.
 - **Light only.** Narrow windows keep every word; tables become stacked entries below 860 px.
 - **On paper** (`look.css`, "on paper") every plate starts a page under a running head, an open conversation prints whole without the page under it, and no row is cut in two. `app/14-shell.js` lays the plants out at the paper's width before the browser counts its sheets.
 - **Typefaces**: Cormorant Garamond, Newsreader, Geist, Geist Mono, Noto Serif SC and Zhuque Fangsong, all under the SIL Open Font License (`look/fonts/OFL.txt`). The Chinese faces hold the 3,755 common characters, the short words students answer with, and every character of the page's own words; a rarer one falls back to the system's face. Each is two files: the words of the page and its sample (0.42 MB for both faces), and the rest (`*-rest.woff2`, 1.6 MB), fetched only when a record shows one of its characters. `look/render/fonts.py` makes them and writes their two rules in `look.css`; run its `check` after new words on the page.
@@ -654,7 +655,7 @@ python look/render/path.py OUT WIDTH SAMPLES          # the stepping stones of C
 python look/render/pack.py OUT look                   # the desk and dossier pictures as WebP
 ```
 
-`covers.py` and `rulers.py` make the catalogue's covers and the rulers of Other evaluations; `pack.py` turns their pictures into WebP too. `goods.py` holds the cloth, paper and slabs that `desk.py` and `covers.py` share.
+`blots.py` and `ink.py` (numpy and pillow only) draw the ink of the counting plates and the worn ink of the stamps. `covers.py` and `rulers.py` make the catalogue's covers and the rulers of Other evaluations; `pack.py` turns their pictures into WebP too. `goods.py` holds the cloth, paper and slabs that `desk.py` and `covers.py` share.
 
 ## The synthetic sample
 

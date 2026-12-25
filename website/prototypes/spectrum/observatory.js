@@ -40,7 +40,9 @@
   function standLarge(box, grow) {
     var d = plant(data.runs[+box.parentNode.getAttribute("data-run")]), w = box.offsetWidth, h = box.offsetHeight, from = 0;
     if (!w || !h) return;
-    var k = Math.min(w * .3, (h - 28) / (d.n * .5 + 1.6)), step = Math.min(k * 1.15, (h - 28 - k * 1.6) / d.n), c = canvasOf(box), wide = Math.round(k * .7);   // a long leaf reaches past the place
+    var first = narrow.matches && one.contains(box);
+    if (first) h = roomFor(box, d, w);
+    var k = Math.min(w * .3, (h - 28) / (d.n * .5 + 1.6)), step = Math.min(k * (first ? 3.4 : 1.15), (h - 28 - k * 1.6) / d.n), c = canvasOf(box), wide = Math.round(k * .7);   // a long leaf reaches past the place
     c.style.left = -wide + "px"; c.place = { x: w * .46 + wide, y: h - 14, k: k, step: step };
     cancelAnimationFrame(growing);
     (function frame(now) {
@@ -49,6 +51,33 @@
       paint(c, d, { w: w + 2 * wide, h: h, x: w * .46 + wide, y: h - 14, step: step, k: k, grow: u === 1 ? 1 : 1 - Math.pow(1 - u, 2) });
       if (u < 1) growing = requestAnimationFrame(frame);
     })(grow ? window.performance.now() : 0);
+  }
+  /* On a phone the plant of the first screen stands at the right edge, from the foot of its conversation up to the middle of
+     the screen, and the words go round it: a float before them takes its outline (.ob-float). */
+  var float = plate.querySelector(".ob-float");
+  function roomFor(box, d, w) {
+    var h = 0, out = 60, above = 116, n;   // a long leaf reaches past the plant's place, up to this far; the flower stands above the words
+    box.style.height = "0";
+    for (n = 0; n < 5; n += 1) {
+      var was = h, at = float.getBoundingClientRect();
+      h = Math.max(300, Math.min(640, Math.round(one.getBoundingClientRect().bottom - at.top)));
+      if (Math.abs(h - was) < 2) break;
+      float.style.height = h + "px"; float.style.shapeOutside = outline(d, w, h + above, out, above);
+    }
+    float.style.height = h + "px"; box.style.height = h + above + "px";
+    return h + above;
+  }
+  // the left edge of the plant, line by line, as a shape for the words
+  function outline(d, w, h, out, above) {
+    var c = document.createElement("canvas"), k = Math.min(w * .3, (h - 28) / (d.n * .5 + 1.6)), W = w + out, points = [], y, x, i;
+    paint(c, d, { w: W, h: h, x: w * .46 + out, y: h - 14, k: k, step: Math.min(k * 3.4, (h - 28 - k * 1.6) / d.n), sharp: 1 / Math.min(3, window.devicePixelRatio || 1), over: function (g) { g.drawImage(sheet, 0, 0, W, h); } });
+    try { var px = c.getContext("2d").getImageData(0, 0, W, h).data; } catch { return ""; }
+    for (y = above; y < h; y += 6) {
+      var left = W;
+      for (i = y; i < Math.min(h, y + 6); i += 1) for (x = 0; x < left; x += 1) if (px[(i * W + x) * 4 + 3] > 90) { left = x; break; }
+      points.push(left + "px " + (y - above) + "px", left + "px " + (Math.min(h, y + 6) - above) + "px");
+    }
+    return "polygon(" + points.join(",") + "," + W + "px " + (h - above) + "px," + W + "px 0px)";
   }
   /* The large plant comes first. The others are drawn a few at a time the first time round, so that the page answers the
      reader meanwhile, and the rows come into sight together; when the page changes its width all are drawn again at once. */
@@ -62,7 +91,8 @@
       var kind = c.getAttribute("data-head"), bud = kind === "needs_review";
       paint(c, { n: 0, levels: [], leaks: new Set(), left: false, kind: kind, seed: .5 }, { w: 56, h: 52, x: kind === "fail" ? 18 : 24, y: kind === "fail" ? 28 : kind === "flawed" ? 34 : 38, step: 1, k: bud ? 27 : kind === "good" ? 18.5 : 20 });
     }); });
-    all(".ob-field button, .ob-wait span").forEach(function (box) { jobs.push(function () { stand(box); }); });
+    jobs.push(dry);
+    all(".ob-field button, .ob-wait a").forEach(function (box) { jobs.push(function () { stand(box); }); });
     window.clearTimeout(planting);
     ob.classList.toggle("planting", !planted);
     if (planted) { jobs.forEach(function (job) { job(); }); return; }
@@ -78,11 +108,19 @@
   function address(button) { return ob.querySelector(".cta-ink").href.split("#")[0] + "#overview?run=" + encodeURIComponent(data.runs[+button.getAttribute("data-run")].r); }
   // the same card in every row stays lit while a plant is pointed at, and the rest steps back
   var kinTimer = 0;
-  function lightKin(button) {
-    var card = button && data.runs[+button.getAttribute("data-run")].c;
+  var kinds = all("[data-kind]", plate), held = null;       // an ending that was pressed stays lit
+  function lightKin(button, kind) {
+    var card = button && data.runs[+button.getAttribute("data-run")].c, way = kind || (button ? null : held);
     window.clearTimeout(kinTimer);
-    kinTimer = window.setTimeout(function () { plants.forEach(function (b) { b.classList.toggle("other", !!card && data.runs[+b.getAttribute("data-run")].c !== card); }); }, button ? 150 : 120);
+    kinTimer = window.setTimeout(function () { plants.forEach(function (b) { var d = data.runs[+b.getAttribute("data-run")]; b.classList.toggle("other", way ? d.k !== way : !!card && d.c !== card); }); }, kind ? 60 : button ? 150 : 120);
   }
+  kinds.forEach(function (b) {
+    var kind = b.getAttribute("data-kind");
+    b.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") lightKin(null, kind); });
+    b.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") lightKin(null); });
+    b.addEventListener("focus", function () { if (b.matches(":focus-visible")) lightKin(null, kind); });
+    b.addEventListener("click", function () { held = held === kind ? null : kind; kinds.forEach(function (x) { x.setAttribute("aria-pressed", x.getAttribute("data-kind") === held ? "true" : "false"); }); lightKin(null); });
+  });
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
   var shownAt = -1e4, resting = 0;
   function show(button, by) {
@@ -133,7 +171,7 @@
     if (glass && glass.isReady()) standLarge(drawing, grows && by !== "first");
   }
   function start() { return plants.filter(function (b) { var d = data.runs[+b.getAttribute("data-run")]; return d.l === (zh() ? "zh" : "en") && d.c === "loops" && d.x.length && d.n === 2; })[0]; }
-  plate.addEventListener("pointerover", function (e) { var b = e.pointerType === "mouse" && e.target.closest("[data-run]"); window.clearTimeout(resting); if (b) resting = window.setTimeout(function () { show(b, "mouse"); }, 70); if (e.pointerType === "mouse") lightKin(b || null); });
+  plate.addEventListener("pointerover", function (e) { var b = e.pointerType === "mouse" && e.target.closest("[data-run]"); window.clearTimeout(resting); if (b) resting = window.setTimeout(function () { show(b, "mouse"); }, 70); if (e.pointerType === "mouse" && !e.target.closest("[data-kind]")) lightKin(b || null); });
   plate.addEventListener("pointerleave", function () { window.clearTimeout(resting); lightKin(null); });
   // with a mouse the conversation has been seen by pointing: a press opens the whole of it in the tool. A finger sees it first
   plate.addEventListener("click", function (e) { var b = e.target.closest("[data-run]"); if (b && e.pointerType === "mouse" && !narrow.matches) enterRun(address(b), +b.getAttribute("data-run"), spotOf(b), b.querySelector("canvas")); else if (b) show(b, "touch"); });
@@ -158,17 +196,55 @@
 
   // the key: a word lights its part, and the part its word
   var key = document.querySelector("[data-key]"), keyBox = key.querySelector("[data-key-plant]"), keyAt = null, lit = null, litFrom = 0, litting = 0;
+  // it grows turn by turn once it is on the screen; what has grown lights its word, and a line runs from the part to the word
+  var grown = 1, lines = key.querySelector(".ob-lines"), ROWS = { stem: .05, leaf: .2, red: .44, head: .9 }, LINES = { stem: .8, leaf: .68, red: .46, head: .92 };
   function keyPlant() {
     if (!glass || !glass.isReady() || !keyBox.parentNode.offsetWidth) return;
     var raw = JSON.parse(keyBox.getAttribute("data-key-plant")), d = plant(raw), w = keyBox.parentNode.offsetWidth, h = parseFloat(getComputedStyle(keyBox.parentNode).height);
     var k = Math.min(w * .26, (h - 40) / (d.n * .5 + 1.5)), step = Math.min(k * .8, (h - 40 - k * 1.4) / d.n), u = calm.matches || !lit ? 1 : Math.min(1, (window.performance.now() - litFrom) / 240);
-    paint(keyBox, d, { w: w, h: h, x: w * .44, y: h - 26, step: step, k: k, over: function (out, at) {
+    paint(keyBox, d, { w: w, h: h, x: w * .44, y: h - 26, step: step, k: k, grow: grown, over: function (out, at) {
       keyAt = { at: at, k: k, d: d };
       out.globalAlpha = lit ? 1 - .8 * u : 1;
       glass.shade(out, sheet, w, h, k * .42, k * .16, lit ? .3 * (1 - u) : .3); out.globalAlpha = lit ? 1 - .8 * u : 1; out.drawImage(sheet, 0, 0, w, h);
       if (lit) { out.globalAlpha = 1; out.save(); out.clip(partOf(lit)); out.drawImage(sheet, 0, 0, w, h); out.restore(); }
     } });
     if (u < 1) { cancelAnimationFrame(litting); litting = requestAnimationFrame(keyPlant); }
+    name4(d, { x: w * .44, y: h - 26, step: step, k: k, seed: d.seed });
+  }
+  /* The lines of the key, as on a botanical plate: each starts at its part and ends at its word. On one column the words of
+     the drawing stand beside it. */
+  var linesAt = "";
+  function name4(d, o) {
+    var at = glass.joints(d, o), k = o.k, top = at[d.n], g = lines.parentNode.getBoundingClientRect(), box = keyBox.getBoundingClientRect(), dx = box.left - g.left, dy = box.top - g.top, beside = window.innerWidth > 960;
+    var leaf = function (i, far) { var a = at[i - 1], b = at[i], t = glass.tip(d.levels[i - 1], i % 2 ? "r" : "l", b); return [(a.x + b.x) / 2 + t.x * k * far, (a.y + b.y) / 2 + t.y * k * far]; };
+    var from = { head: [top.x + k * .6, top.y - k * .28], stem: [(at[5].x + at[6].x) / 2 + k * .09, (at[5].y + at[6].y) / 2], leaf: leaf(5, .8), red: leaf(3, .97) };
+    var rows = beside ? null : { head: 0, stem: 1, leaf: 2, red: 3 }, made = "", ends = [];
+    ["head", "stem", "leaf", "red"].forEach(function (name) {
+      var row = key.querySelector("[data-for=" + name + "] dt"), r = row.getBoundingClientRect(), x = from[name][0] + dx, y = from[name][1] + dy, tx, ty;
+      if (beside) { tx = r.left - g.left - 16; ty = r.top - g.top + r.height / 2; } else { tx = dx + box.width * .8; ty = Math.max(y, rows[name] ? ends[rows[name] - 1] + 30 : 0); }
+      ends.push(ty);
+      made += "<g data-l=\"" + name + "\"><circle cx=\"" + x.toFixed(1) + "\" cy=\"" + y.toFixed(1) + "\" r=\"2.3\"/><path pathLength=\"1\" d=\"M" + x.toFixed(1) + " " + y.toFixed(1) + "L" + (tx - (beside ? 54 : 22)).toFixed(1) + " " + ty.toFixed(1) + "H" + tx.toFixed(1) + "\"/>" + (beside ? "" : "<text x=\"" + (tx + 8).toFixed(1) + "\" y=\"" + (ty + 6).toFixed(1) + "\">" + (zh() ? row.querySelector(".zh") : row.querySelector(".en")).textContent + "</text>") + "</g>";
+    });
+    if (made !== linesAt) { linesAt = made; lines.innerHTML = made; }
+    reach();
+  }
+  function reach() { Object.keys(ROWS).forEach(function (name) { key.querySelector("[data-for=" + name + "]").classList.toggle("there", grown >= ROWS[name]); lines.querySelector("[data-l=" + name + "]").classList.toggle("there", grown >= LINES[name]); }); }
+  document.addEventListener("langchange", keyPlant);
+  if (glass && !calm.matches && "IntersectionObserver" in window) {
+    grown = 0; key.setAttribute("data-growing", "");
+    new window.IntersectionObserver(function (seen, watch) {
+      if (!seen[seen.length - 1].isIntersecting) return;
+      watch.disconnect();
+      glass.whenReady(function () {
+        var from = window.performance.now(), last = 0;
+        requestAnimationFrame(function step(now) {
+          var u = Math.max(0, Math.min(1, (now - from) / 3400));
+          if (u < 1 && now - last < 15) { requestAnimationFrame(step); return; }
+          last = now; grown = u < .5 ? 1.5 * u - u * u : u; keyPlant();
+          if (u < 1) requestAnimationFrame(step); else window.setTimeout(function () { key.removeAttribute("data-growing"); }, 500);
+        });
+      });
+    }, { threshold: .45 }).observe(key.querySelector(".ob-read-d"));
   }
   // where a part of the key stands: the flower, the stem, the leaves, or the red one
   function leafAt(i) { var a = keyAt.at[i - 1], b = keyAt.at[i], t = glass.tip(Math.max(0, keyAt.d.levels[i - 1]), i % 2 ? "r" : "l", b); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, dx: t.x * keyAt.k, dy: t.y * keyAt.k }; }
@@ -183,7 +259,7 @@
     return path;
   }
   function light(name) {
-    if (name === lit) return;
+    if (name === lit || grown < 1) return;
     lit = name; litFrom = window.performance.now();
     if (name) key.setAttribute("data-lit", name); else key.removeAttribute("data-lit");
     keyPlant();
@@ -202,6 +278,59 @@
   else ob.setAttribute("data-flowers", "no");
   var width = ob.offsetWidth, again = 0;
   new ResizeObserver(function () { if (Math.abs(ob.offsetWidth - width) < 1) return; width = ob.offsetWidth; window.clearTimeout(again); again = window.setTimeout(plantAll, 120); }).observe(ob);
+
+  /* The plants that wait: each says which conversation it is, on one line under them; a press opens it in the tool */
+  var wait = ob.querySelector(".ob-wait"), say = ob.querySelector("[data-wait-say]"), quiet = say.innerHTML, said = null;
+  function tellWait(a) {
+    if (a === said) return;
+    said = a;
+    all("a", wait).forEach(function (x) { x.classList.toggle("other", !!a && x !== a); });
+    if (!a) { say.innerHTML = quiet; return; }
+    var d = data.runs[+a.getAttribute("data-run")], quote = el("q", "", data.texts[d.t[0]].replace(/\s+/g, " ")), what = el("span", "", a.getAttribute("aria-label")), link = el("a", "text-link by-hand", zh() ? "读完整段" : "Read the whole conversation");
+    quote.lang = d.l === "zh" ? "zh-CN" : "en"; link.href = a.href;
+    say.textContent = ""; say.appendChild(quote); say.appendChild(what); say.appendChild(link);
+  }
+  wait.addEventListener("pointerover", function (e) { var a = e.pointerType === "mouse" && e.target.closest("a"); if (a) tellWait(a); });
+  wait.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") tellWait(null); });
+  wait.addEventListener("focusin", function (e) { if (e.target.matches(":focus-visible")) tellWait(e.target); });
+  wait.addEventListener("focusout", function () { if (!touching) tellWait(null); });
+  var touching = false;
+  wait.addEventListener("click", function (e) {
+    var a = e.target.closest("a");
+    if (!a || plain(e)) return;
+    // a finger sees first which one it is; its second touch opens it
+    if (e.pointerType === "touch" && said !== a) { e.preventDefault(); touching = true; tellWait(a); return; }
+    if (e.pointerType === "mouse") { e.preventDefault(); enterRun(a.href, +a.getAttribute("data-run"), standOf(a), a.querySelector("canvas")); }
+  });
+  function standOf(a) { var r = a.getBoundingClientRect(), k = parseFloat(getComputedStyle(a).fontSize); return { x: r.left + r.width / 2, y: r.bottom, k: k, step: k * .5 }; }
+  document.addEventListener("langchange", function () { said = null; say.innerHTML = quiet; });
+
+  /* The label of "what the sample is not": a dried flower lies under it, held by a strip of paper */
+  function dry() {
+    var c = ob.querySelector("[data-dry]"), box = c.parentNode, w = narrow.matches || window.innerWidth < 961 ? Math.min(box.offsetWidth * .72, 420) : Math.min(box.offsetWidth * .5, 620), h = Math.max(box.offsetHeight + 60, w * .62), k = Math.min(w * .17, 96);
+    if (!glass || !w) return;
+    paint(c, { n: 5, levels: [2, 3, 1, 2, 0], leaks: new Set(), left: false, kind: "fail", seed: .72 }, { w: h * .9, h: w, x: h * .45, y: w - 12, step: Math.min(k * .78, (w - k * 1.6) / 5), k: k });
+  }
+
+  /* The steps: one that was done is ticked and stays ticked on the next visit; a line says where to go on */
+  var KEPT = "teachometry-observatory-steps", done = [], ticks = all("[data-step]", ob), kept = ob.querySelector("[data-kept]");
+  try { done = JSON.parse(window.localStorage.getItem(KEPT)) || []; } catch { /* storage is optional */ }
+  if (!Array.isArray(done)) done = [];
+  function tick(back) {
+    var next = ticks.findIndex(function (b, i) { return done.indexOf(i + 1) < 0; });
+    ticks.forEach(function (b, i) { var is = done.indexOf(i + 1) >= 0; b.setAttribute("aria-pressed", is ? "true" : "false"); b.closest("li").classList.toggle("done", is); b.closest("li").classList.toggle("next", done.length > 0 && i === next); });
+    kept.hidden = !back || !done.length;
+    if (!kept.hidden) kept.textContent = next < 0 ? (zh() ? "三步都做完了。" : "All three steps are done.") : zh() ? "上次做到第 " + next + " 步，从第 " + (next + 1) + " 步接着来。" : "Last time you did step " + next + ". Go on with step " + (next + 1) + ".";
+  }
+  ticks.forEach(function (b, i) { b.addEventListener("click", function () {
+    var n = i + 1, on = done.indexOf(n) < 0;
+    // a later step stands on the earlier ones
+    done = ticks.map(function (x, k) { return k + 1; }).filter(function (k) { return on ? k <= n || done.indexOf(k) >= 0 : k < n; });
+    try { if (done.length) window.localStorage.setItem(KEPT, JSON.stringify(done)); else window.localStorage.removeItem(KEPT); } catch { /* storage is optional */ }
+    tick(false);
+  }); });
+  tick(true);
+  document.addEventListener("langchange", function () { tick(!kept.hidden); });
 
   /* The views: a name lights at once, and the page turns to its sheet when the pointer stays on it. A leaf is twelve narrow
      strips, each hinged on the one before; its free edge goes first, so that the paper bends. Towards the front of the list

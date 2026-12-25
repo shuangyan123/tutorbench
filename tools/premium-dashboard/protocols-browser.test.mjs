@@ -175,7 +175,7 @@ test("without the helper, TutorEval shows Plate I with every field off: nothing 
       assert.deepEqual(f.inputs, [["te-file", "text", true], ...["all", "cases", "limit", "casesLimit"].map(v => ["te-way-" + v, "radio", true]), ["te-attempt", "number", true]]);
       assert.equal(await h.eval("!!document.getElementById('te-make') || !!document.getElementById('te-confirm') || !!document.getElementById('te-start')"), false);
       assert.doesNotMatch(f.plate, lang === "en" ? /\bverified\b|✓|\$0\b|\bcompleted\b/u : /已核验|核验通过|✓|\$0\b|执行完成/u);
-      assert.match(f.text, lang === "en" ? /Not configured \(contract v1 offers none\)/u : /未配置（契约 v1 不提供）/u);
+      assert.match(f.text, lang === "en" ? /Not configured \(contract v1 offers none\)/u : /未配置（目前的版本不提供）/u);
       await sleep(300);
       assert.deepEqual(h.requests.slice(before), [], "no request of any kind while TutorEval is chosen");
       // A spec dropped on the view is not the import's.

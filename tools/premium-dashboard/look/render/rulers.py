@@ -29,9 +29,7 @@ for name, make in BODY.items():
     if ONLY and name not in ONLY: continue
     s = scene(PX, W + .001, TALL); drill(box(0, 0, 0, W, D, H, make(), .0005, 0, .0022), W / 2 - .0085, .0032); shoot(s, name)
 if not ONLY or "cursor" in ONLY:
-    cw, ch = .0240, .0360; s = scene(round(PX * cw / W), cw, ch); st = metal("rail", (.62, .64, .70), .26)
-    box(0, 0, .0030, .0205, .0300, .0014, clear((.95, .96, 1), .02), .0004, 0, .0010)
-    for y in (-.0150, .0150): box(0, y, .0004, .0225, .0044, .0050, st, .0008, 0, .0012)
-    for sx in (-1, 1):
-        for y in (-.0150, .0150): bpy.ops.mesh.primitive_cylinder_add(radius=.0008, depth=.0008, location=(sx * .0086, y, .0055), vertices=24); bpy.context.object.data.materials.append(metal("pin", (.25, .26, .32), .3))
+    # One thick piece of clear glass, wider than the ruler, its rim polished round: it bends the light, not the figure under it.
+    cw, ch = .0240, .0360; s = scene(round(PX * cw / W), cw, ch)
+    box(0, 0, .0030, .0205, .0330, .0034, clear((.97, .98, 1), 0), .0013, 0, .0034)
     shoot(s, "cursor")

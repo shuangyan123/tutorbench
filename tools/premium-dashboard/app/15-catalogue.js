@@ -5,8 +5,8 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, CSS, GLASS, M, MOTION, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, secRebuild, slip, st, svg, syncHash, t,
-  tOr, when */
+/* global $, CSS, GLASS, M, MOTION, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, score2, secRebuild, slip, st, svg, syncHash, t,
+  tOr, usd, when */
 /* exported DOS, CLOTH, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, dossierCover,
   eligWord, fitTable, fitTables, purposeWord, renderCatalogue, scaleWord, sourceWord, spineMark, statusWord, systemWord, takeCover */
 
@@ -66,6 +66,8 @@ function statusWord(e) {
   if (e.system === "p1-audit") return tOr("p1s_" + s.value, s.value);
   return code(s.value);
 }
+// The state as it stands on a line or a label: one read from a progress file is said short (where from is the hover's word).
+const stateShort = e => (e.status.from === "progress" && e.status.value ? t("stProgressShort_" + e.status.value) : statusWord(e));
 const eligWord = e => t("elig_" + e.eligibility.value);
 const scaleWord = e => e.scale.n === 1 ? t("unitOne_" + e.scale.unit) : t("unitN_" + e.scale.unit, { n: fmtInt(e.scale.n) });
 
@@ -242,13 +244,13 @@ function catRecent(entries) {
 function dossierCover(e, tag, attrs) {
   return el(tag, { class: "cat-spine", style: "--cover:url(" + GLASS.BASE + "cover-" + (CLOTH[e.system] || "pearl") + ".webp)", ...attrs }, el("span", { class: "cs-label" },
     el("span", null, el("span", { class: "cs-kicker", text: [systemWord(e), purposeWord(e)].filter(Boolean).join(" · ") }), " ", el("span", { class: "cs-id", text: e.title })),
-    el("span", { class: "cs-foot" }, el("span", { class: "cs-meta", text: [scaleWord(e), e.at ? catWhen(e.at) : null].filter(Boolean).join(" · ") }), " ",
-      el("span", { class: "cs-state" + (e.status.stopped ? " stopped" : ""), text: [statusWord(e), eligWord(e)].filter(Boolean).join(" · ") }))));
+    el("span", { class: "cs-foot" }, el("span", { class: "cs-meta", text: [scaleWord(e), e.at ? catWhen(e.at).replace(/[,\s]+\d\d:\d\d$/u, "") : null].filter(Boolean).join(" · ") }), " ",
+      el("span", { class: "cs-state" + (e.status.stopped ? " stopped" : ""), text: [stateShort(e), eligWord(e)].filter(Boolean).join(" · ") }))));
 }
 // The cover in the hand opens on the first chapter (look/motion.js). The dossier is drawn at once; only the board that
 // swings away over it takes its time. The board stands where the cover's board is in its picture (cover-*.webp, 900 px).
 function openFromCover(e, cover) {
-  const r = cover.getBoundingClientRect(), k = r.width / 900, h = 845 * k * 290 / 215 * .89, box = cover.closest(".cat-spines").getBoundingClientRect();
+  const r = cover.getBoundingClientRect(), k = r.width / 900, h = 845 * k * 290 / 215 * .89, box = (cover.closest(".cat-spines") || cover).getBoundingClientRect();
   const from = { left: r.left + 27 * k, top: r.top + 94 * k, width: 845 * k, height: h }, label = cover.querySelector(".cs-label").cloneNode(true);
   MOTION.openCover({ draw: () => openDossier(e.id), from, cloth: CLOTH[e.system] || "pearl", label, cut: Math.max(0, Math.min(100, (from.top + h - box.bottom) / h * 100)) });
 }
@@ -307,11 +309,46 @@ function catTable(found, c, narrowed, total) {
   if (!list.length) { sec.append(el("p", { class: "empty-note", text: total ? t("catNone") : t("catEmpty") })); return sec; }
   const counts = new Map();
   for (const e of list) counts.set(e.system, (counts.get(e.system) || 0) + 1);
-  const grid = catGrid(shown, c, by === "system" ? { group: true, counts } : null);
-  sec.append(grid);
+  const grid = catGrid(shown, c, by === "system" ? { group: true, counts } : { months: true });
+  sec.append(grid, catBeside(sec, shown));
   if (list.length > c.limit) sec.append(el("button", { type: "button", class: "more", onclick: () => { c.limit += 100; renderCatalogue(); } }, t("showMore", { n: Math.min(100, list.length - c.limit) })));
   fitTable("catalogue", sec.firstChild, grid);
   return sec;
+}
+// The month a line stands in, as the reader's own day has it; the year only when it is not this one.
+const monthWord = mo => { try { return new Date(mo + "-15T00:00:00Z").toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { timeZone: "UTC", month: "short", year: mo.slice(0, 4) === String(new Date().getFullYear()) ? undefined : "numeric" }); } catch { return mo; } };
+// Beside a wide list lies the dossier the hand is on: its cover, and three figures from its own files. It changes in its
+// place, and nothing else on the page moves.
+function catFigures(e) {
+  if (e.system === "premium") {
+    const b = st.dataset.batches.find(x => x.batchId === e.batchId), spent = b ? M.batchInfo(b).spentUsd : null;
+    return [[fmtInt(e.scale.n), e.scale.planned != null && e.scale.planned !== e.scale.n ? t("pkTalksOf", { n: fmtInt(e.scale.planned) }) : t("pkTalks")], [e.who.length ? fmtInt(e.who.length) : "—", t(e.who.length === 1 ? "pkTutor" : "pkTutors")],
+      [typeof spent === "number" ? usd(spent) : "—", t("pkSpent")]];
+  }
+  const row = st.inst.rows[st.inst.order.findIndex(x => DOS.instrumentId(x) === e.id)], x = st.inst.order.find(it => DOS.instrumentId(it) === e.id), h = row && row.headline;
+  if (!h) return [];
+  if (e.system === "tutor-eval") return [[String(h.passed), t("pkPassed", { n: h.of })], [h.overallScore == null ? "—" : score2(h.overallScore), t("pkScore")], [String(h.errors || 0), t("pkErrors")]];
+  if (e.system === "tutor-health") return [[String(x.coverage.assessed ?? "—"), t("pkDims", { n: x.coverage.total ?? "?" })], [h.healthScore == null ? "—" : String(h.healthScore), t("pkHealth")], [x.coverage.caseRuns == null ? "—" : String(x.coverage.caseRuns), t("pkCaseRuns")]];
+  return [[String(h.attempted), t("pkPositions", { n: h.of })], [String(x.transcripts.published), t("pkPublished")], [x.ledger.usd == null ? "—" : "$" + x.ledger.usd, t("pkSpent")]];
+}
+function catBeside(sec, list) {
+  const side = el("aside", { class: "cat-side", "aria-hidden": "true" }), box = el("div", { class: "cat-lie" });
+  side.append(box);
+  let at = null, due = 0;
+  const lay = e => {
+    if (!e || at === e.id) return;
+    const first = at === null; at = e.id;
+    const leaf = el("div", { class: "cat-lying" }, dossierCover(e, "div", {}), el("dl", { class: "cat-figs" }, catFigures(e).map(([v, k]) => el("div", null, el("dd", { class: "num", text: v }), el("dt", { text: k })))));
+    leaf.firstChild.addEventListener("click", ev => openFromCover(e, ev.currentTarget));
+    const old = [...box.children]; box.append(leaf);
+    if (first || calm()) { old.forEach(n => n.remove()); return; }
+    leaf.animate([{ transform: "translateY(22px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" });
+    for (const n of old) n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: "forwards" }).finished.then(() => n.remove(), () => n.remove());
+  };
+  const on = ev => { const r = ev.target.closest && ev.target.closest(".cat-row"); if (!r) return; window.clearTimeout(due); due = window.setTimeout(() => { if (sec.isConnected) lay(catEntry(r.dataset.id)); }, ev.type === "focusin" ? 0 : 70); };
+  sec.addEventListener("pointerover", on); sec.addEventListener("focusin", on);
+  lay(list[0]);
+  return side;
 }
 // The entries on the shared columns (the catalogue's list, and the desk's newest few), in the order given. By time, the
 // last line of each day's set has a darker rule under it. Grouped (one system at a time, as DOS.arrange gives it), each
@@ -323,7 +360,7 @@ function catGrid(list, c, opt) {
   const head = el("thead", null, el("tr", null, th("catColEval", "dt-id"), group ? null : th("catColSystem", "cat-sys"), th("catColPurpose"), th("catColMode", null, "dimTip_mode"),
     th("catColStatus", null, "dimTip_status"), th("catColElig", null, "dimTip_elig"), th("catColScale", "num"), th("catColWhen", "num")));
   const body = [];
-  let sys = null;
+  let sys = null, month = null;
   for (const [i, e] of list.entries()) {
     if (group && e.system !== sys) {
       sys = e.system;
@@ -331,10 +368,13 @@ function catGrid(list, c, opt) {
         counts ? el("span", { class: "count", text: fmtInt(counts.get(sys) || 0) }) : null))));
     }
     const row = catRow(e, c, group);
+    // By time, the first line of a month has the month's name beside it, in the margin of the paper.
+    const mo = String(e.at || "").slice(0, 7);
+    if (opt && opt.months && mo !== month) { month = mo; if (mo) { row.classList.add("mo-first"); row.querySelector(".dt-id").prepend(el("span", { class: "cat-mo", "aria-hidden": "true", text: monthWord(mo) })); } }
     if (!group && i < list.length - 1 && DOS.dayOf(e.at) !== DOS.dayOf(list[i + 1].at)) row.classList.add("day-end");
     body.push(row);
   }
-  return el("div", { class: "scroll-x cat-wrap" + (group ? " grouped" : "") }, el("table", { class: "aligned cat-table" + (group ? " grouped" : "") }, head, ...body));
+  return el("div", { class: "scroll-x cat-wrap" + (group ? " grouped" : "") + (opt && opt.months ? " by-month" : "") }, el("table", { class: "aligned cat-table" + (group ? " grouped" : "") }, head, ...body));
 }
 // Every line whole while the paper has room for it. Else the table folds: the system's name goes under the identifier,
 // and purposes and eligibility may take two lines. Only if that is still too wide may identifiers, modes, states and
@@ -362,11 +402,12 @@ function fitTables() { for (const f of FIT.values()) f.fit(); }
 function modeCell(e) {
   const mode = sourceWord(e).mode;
   if (mode) return el("td", { class: "cat-mode", text: mode });
-  return el("td", { class: "cat-mode faint", "data-tip": e.system === "premium" ? t("modeNone") : t("modeNa"), text: e.system === "premium" ? t("catModeUnstated") : "—" });
+  return e.system === "premium" ? el("td", { class: "cat-mode faint", "data-tip": t("modeNone"), text: t("catModeUnstated") }) : el("td", { class: "cat-mode faint" }, el("span", { class: "sr-only", text: t("modeNa") }));
 }
 function catRow(e, c, grouped) {
   const status = statusWord(e), purpose = purposeWord(e);
-  const faint = () => el("span", { class: "faint", text: "—" });
+  // What a system's files do not have stays blank; a screen reader hears that there is none.
+  const none = () => el("span", { class: "sr-only", text: t("catNoneHere") });
   // The space stays outside the unbreakable "/ planned", so a narrow column can put it on a second line.
   const planned = e.scale.planned != null && e.scale.planned !== e.scale.n ? [" ", el("span", { class: "dt-of", text: "/ " + fmtInt(e.scale.planned) })] : null;
   const notes = catNotes(e), open = notes.length > 0 && c.open.has(e.id), bodyId = "cat-notes-" + e.id;
@@ -377,11 +418,11 @@ function catRow(e, c, grouped) {
     : el("span", { class: "cat-more none", "aria-hidden": "true" });
   // A records-only batch has no state to read: said in the state column, where the eye looks for it.
   // A state read from a progress file is said short; where it was read from is the hover (the dossier says it in full).
-  const short = e.status.from === "progress" && e.status.value ? t("stProgressShort_" + e.status.value) : null;
+  const short = e.status.from === "progress" && e.status.value ? stateShort(e) : null;
   const stateCell = status ? el("td", { class: "dt-status " + (e.status.stopped ? "stopped" : "muted"), "data-tip": short ? t("from_progress") : e.system === "p1-audit" ? e.status.value : null,
     text: (e.status.stopped ? "✕ " : "") + (short || status) })
     : e.system === "premium" && !e.has.batchFile ? el("td", { class: "dt-status cat-gap", "data-tip": t("catNoBatchTip"), text: t("catNoBatch") })
-      : el("td", { class: "dt-status faint", text: "—" });
+      : el("td", { class: "dt-status faint" }, none());
   const head = el("tr", { class: "cat-line" },
     // On a narrow paper the system column gives way and the system's name goes under the identifier instead, so the
     // first line of every cell still reads across.
@@ -389,7 +430,7 @@ function catRow(e, c, grouped) {
       el("span", { class: "cat-idline" }, toggle, spineMark(e.system), el("button", { type: "button", class: "cat-open", onclick: ev => openFromSpine(e, ev.currentTarget.previousElementSibling) }, el("span", { class: "mono", text: e.title }))),
       grouped ? null : el("span", { class: "cat-sys-k", "aria-hidden": "true", text: systemWord(e) })),
     grouped ? null : el("td", { class: "cat-sys", text: systemWord(e) }),
-    el("td", { class: "cat-purp" }, purpose ? el("span", { class: e.purpose.cls === "diagnostic" ? "tag cls-diagnostic" : e.purpose.cls === "calibration" ? "tag cls-calibration" : e.purpose.cls === "unknown" ? "purp-unknown" : null, text: purpose }) : faint()),
+    el("td", { class: "cat-purp" }, purpose ? el("span", { class: e.purpose.cls === "diagnostic" ? "tag cls-diagnostic" : e.purpose.cls === "calibration" ? "tag cls-calibration" : e.purpose.cls === "unknown" ? "purp-unknown" : null, text: purpose }) : none()),
     modeCell(e), stateCell,
     el("td", { class: "cat-elig elig-" + e.eligibility.value, text: eligWord(e) }),
     el("td", { class: "num cat-n" }, el("span", { text: scaleWord(e) }), planned),

@@ -131,7 +131,7 @@ test("the catalogue finds an evaluation by batch id, filters on what the files s
     const all = await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)");
     assert.equal(all.length, await h.eval("catalogueNow().entries.length"));
     assert.ok(all.length >= 25, all.length + " entries");
-    assert.equal(await h.eval("document.querySelectorAll('.cat-spine').length"), 5, "the newest five as spines");
+    assert.equal(await h.eval("document.querySelectorAll('.cat-recent .cat-spine').length"), 5, "the newest five as spines");
     // Laid out by time (founder 2026-12-16): newest day first, and what one day made is one set whose systems stand
     // together, each newest first; a darker rule closes each day's set. By system: each system under one head with its
     // count, and no system column.
@@ -168,7 +168,7 @@ test("the catalogue finds an evaluation by batch id, filters on what the files s
     assert.equal(await h.eval("document.activeElement.id"), "cat-q", "typing keeps the focus in the box");
     const hits = await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)");
     assert.deepEqual(hits, [PILOT]);
-    assert.equal(await h.eval("[...document.querySelectorAll('.cat-spine')].filter(n => n.getClientRects().length).length"), 0, "no spines while the list is narrowed");
+    assert.equal(await h.eval("[...document.querySelectorAll('.cat-recent .cat-spine')].filter(n => n.getClientRects().length).length"), 0, "no spines while the list is narrowed");
     assert.match(await h.eval("location.hash"), /^#catalogue\?q=pilot-02$/u);
 
     // A file name finds that file's dossier.

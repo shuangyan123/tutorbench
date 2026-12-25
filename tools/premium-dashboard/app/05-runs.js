@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, GLASS, M, calm, catWhen, clear, code, colon, el, fmtInt, glassFields, hint, innerWidth, isPicked, isSpot, kindOf, langShort,
+/* global $, GLASS, M, calm, catWhen, clear, code, colon, el, flowerMark, fmtInt, glassFields, hint, innerWidth, isPicked, isSpot, kindOf, langShort,
   leadTitle, mark, openRun, openRunId, renderRail, saveFile, secs, specimen, specimenData, spotText, st, studentData, studentSpecimen,
   syncHash, t, tOr, usd, views, whenShort, whoOf, whyText, wireField */
 /* exported noteUi, textBox, timelineSection */
@@ -157,23 +157,87 @@ const hasTransport = v => M.transportOf([v.record], null).some(x => x.error);
 // What the search's key:value parts read beyond the record itself.
 const runInfo = v => ({ state: [kindOf(v), v.state], reasons: [...(v.reasons || []), ...(v.pending || [])], hasNote: notesOf(v.record.runId).length > 0,
   disagree: v.disagreements.length > 0, transportError: hasTransport(v) });
-// The search box. The list re-renders as you type (after a short pause) and the caret stays where it was.
+// ---------- the search box ----------
+// What is searched is one text (rf.q, kept in the address). In it a tutor, a card or a batch written in quotes stands as a
+// word of its own before the box, how a conversation ended is the flower pressed under it, and the rest is what one types.
+const Q_WORD = /(^|\s)(tutor|card|batch):"([^"]+)"(?=\s|$)/giu, Q_KIND = /(^|\s)state:(good|flawed|fail|needs_review)(?=\s|$)/iu;
+function readQ(q) {
+  const words = new Map();
+  let kind = null, rest = String(q || "").replace(Q_WORD, (all, sp, key, value) => { words.set(key.toLowerCase(), value); return " "; });
+  rest = rest.replace(Q_KIND, (all, sp, k) => { kind = k.toLowerCase(); return " "; });
+  return { words, kind, rest: rest === String(q || "") ? rest : rest.replace(/\s+/gu, " ").replace(/^ /u, "") };
+}
+const writeQ = ({ words, kind, rest }) => [...[...words].map(([k, v]) => k + ':"' + v + '"'), kind ? "state:" + kind : null, rest || null].filter(Boolean).join(" ");
+// The list re-renders as you type (after a short pause) and the caret stays where it was; a word still being composed with
+// an input method is left alone until it is done.
 let searchTimer = null;
+const SUGGEST = { at: -1, list: [], shut: true };
+function runsAgain(focus) {
+  const box = $("run-search"), was = focus || document.activeElement === box, at = was && !focus ? box.selectionStart : null, shut = SUGGEST.shut;
+  renderRunsOnly();
+  SUGGEST.shut = shut;     // the box that went away lost the focus, not the reader
+  const next = $("run-search");
+  if (was && next) { next.focus({ preventScroll: true }); const to = at == null ? next.value.length : at; try { next.setSelectionRange(to, to); } catch { /* not a text field */ } drawSuggest(); }
+  syncHash();
+}
 function searchBar(rf) {
-  const input = el("input", { type: "search", id: "run-search", class: "search-input", value: rf.q, placeholder: t("searchPh"), "aria-label": t("searchLabel"),
-    "aria-describedby": "search-help", autocomplete: "off", spellcheck: "false",
-    oninput: e => {
-      rf.q = e.target.value; st.limit = 100;
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => {
-        const was = document.activeElement === $("run-search"), at = was ? $("run-search").selectionStart : null;
-        renderRunsOnly();
-        const next = $("run-search");
-        if (was && next) { next.focus({ preventScroll: true }); try { next.setSelectionRange(at, at); } catch { /* not a text field */ } }
-        syncHash();
-      }, 180);
+  const q = readQ(rf.q);
+  const typed = e => {
+    if (e.isComposing) return;
+    rf.q = writeQ({ ...readQ(rf.q), rest: e.target.value }); st.limit = 100; SUGGEST.shut = false; SUGGEST.at = -1; drawSuggest();
+    clearTimeout(searchTimer); searchTimer = setTimeout(runsAgain, 180);
+  };
+  const drop = key => { const now = readQ(rf.q); now.words.delete(key); rf.q = writeQ(now); st.limit = 100; runsAgain(true); };
+  const input = el("input", { type: "search", id: "run-search", class: "search-input", value: q.rest, placeholder: q.words.size ? "" : t("searchPh"), "aria-label": t("searchLabel"),
+    "aria-describedby": "search-help", autocomplete: "off", spellcheck: "false", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": "run-suggest",
+    oninput: typed, oncompositionend: e => typed({ target: e.target }), onfocus: () => drawSuggest(), onblur: () => { SUGGEST.shut = true; drawSuggest(); },
+    onkeydown: e => {
+      const n = SUGGEST.list.length;
+      if (e.isComposing) return;
+      if (n && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); SUGGEST.at = (SUGGEST.at + (e.key === "ArrowDown" ? 1 : SUGGEST.at < 0 ? 0 : -1) + n) % n; drawSuggest(); return; }
+      if (n && e.key === "Enter" && SUGGEST.at >= 0) { e.preventDefault(); takeWord(SUGGEST.list[SUGGEST.at]); return; }
+      if (n && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); SUGGEST.shut = true; drawSuggest(); return; }
+      if (e.key === "Backspace" && !e.target.value && q.words.size) { e.preventDefault(); drop([...q.words.keys()].at(-1)); }
     } });
-  return el("div", { class: "search" }, input, el("p", { id: "search-help", class: "small faint search-help", text: t("searchHelp") }));
+  return el("div", { class: "search" }, el("div", { class: "q-line" }, [...q.words].map(([key, value]) => el("span", { class: "q-word" }, el("span", { class: "q-key", text: t("q_" + key) }), el("span", { text: value }),
+    el("button", { type: "button", class: "q-drop", "aria-label": t("qDrop", { v: value }), onclick: () => drop(key) }, "×"))), input),
+  el("div", { class: "q-sheet", id: "run-sheet", hidden: true }, el("div", { id: "run-suggest", role: "listbox", "aria-label": t("qSuggest"), hidden: true }), el("p", { id: "search-help", class: "small search-help", text: t("searchHelp") })));
+}
+// The names in the open data that hold the word being typed: tutors, cards, batches, each with how many conversations it has.
+function suggestions() {
+  const box = $("run-search"), m = box && /(?:^|\s)(?:(tutor|card|batch):)?"?([^\s":]*)$/iu.exec(box.value);
+  if (!m || (!m[1] && !m[2]) || SUGGEST.shut) return [];
+  const only = m[1] ? m[1].toLowerCase() : null, part = m[2].toLowerCase(), vs = views(), out = [];
+  for (const [key, nameOf] of [["tutor", r => r.tutor.label], ["card", r => r.card.id], ["batch", r => r.batchId]]) {
+    if (only && only !== key) continue;
+    const n = new Map();
+    for (const v of vs) { const name = String(nameOf(v.record) || ""); if (name && name.toLowerCase().includes(part)) n.set(name, (n.get(name) || 0) + 1); }
+    const first = name => (name.toLowerCase().startsWith(part) ? 0 : 1);
+    out.push(...[...n].sort((a, b) => first(a[0]) - first(b[0]) || b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, only ? 12 : 5).map(([name, count]) => ({ key, name, count, part })));
+  }
+  return out;
+}
+function drawSuggest() {
+  const list = $("run-suggest"), box = $("run-search");
+  if (!list || !box) return;
+  const all = SUGGEST.list = suggestions();
+  if (SUGGEST.at >= all.length) SUGGEST.at = -1;
+  // With nothing typed yet the sheet says what else can be written; with names in it, only the names.
+  $("run-sheet").hidden = document.activeElement !== box || !(all.length || !st.runFilter.q); $("search-help").hidden = !!all.length;
+  clear(list); list.hidden = !all.length; box.setAttribute("aria-expanded", all.length ? "true" : "false");
+  all.forEach((x, i) => {
+    const from = x.name.toLowerCase().indexOf(x.part);
+    list.append(el("div", { role: "option", id: "q-opt-" + i, class: "q-opt" + (i && all[i - 1].key === x.key ? "" : " first"), "aria-selected": i === SUGGEST.at ? "true" : "false", onpointerdown: e => { e.preventDefault(); takeWord(x); } },
+      el("span", { class: "q-key", text: t("q_" + x.key) }), el("span", { class: "q-name" }, x.name.slice(0, from), el("b", { text: x.name.slice(from, from + x.part.length) }), x.name.slice(from + x.part.length)), el("span", { class: "q-n", text: t("qCount", { n: x.count }) })));
+  });
+  if (SUGGEST.at >= 0) { box.setAttribute("aria-activedescendant", "q-opt-" + SUGGEST.at); $("q-opt-" + SUGGEST.at).scrollIntoView({ block: "nearest" }); } else box.removeAttribute("aria-activedescendant");
+}
+// A name taken from the list: it stands before the box, and what was typed to find it goes.
+function takeWord(x) {
+  const rf = st.runFilter, now = readQ(rf.q);
+  clearTimeout(searchTimer);
+  now.words.set(x.key, x.name.replace(/"/gu, "")); now.rest = now.rest.replace(/(?:^|\s)(?:(?:tutor|card|batch):)?"?[^\s":]*$/iu, "");
+  rf.q = writeQ(now); st.limit = 100; SUGGEST.shut = true; SUGGEST.at = -1; runsAgain(true);
 }
 // Where a search hit was said: who, which message or turn, and whether it was a reply sent back.
 const hitWhere = (h, n) => (h.role === "student" ? t("student") + " " + t("msgN", { n: h.n }) : t("tutor") + " " + t("turnN", { n: h.turn }))
@@ -200,19 +264,28 @@ const drawerQuery = () => ((st.view === "runs" || (st.view === "dossier" && st.d
 const textBox = text => el("div", { class: "text" }, marked(text, drawerQuery()));
 // The conversation as its plant, laid along the line: how many turns it took, how much help each gave, and how it ended.
 // Its sheet reaches a little over the line's two rules (spill). On a narrower sheet the plants come smaller, so the columns after them stay in sight.
-const bedSize = () => { const s = innerWidth > 1600 || innerWidth <= 860 ? .74 : innerWidth > 1279 ? .56 : .42; return { w: 372 * s, h: Math.round(58 * s), k: 21 * s, step: 20 * s, spill: Math.round(9 * s) }; };
+const BEDS = [[2200, 336, 58, 27, 25.5], [1600, 300, 52, 24, 23], [1279, 250, 44, 19.5, 19], [860, 160, 30, 11.5, 11.5], [0, 275, 43, 15.5, 14.8]];     // from this width of window: the sheet, a leaf, a turn
+const bedSize = () => { if (innerWidth <= 560) return { up: true, w: 74, h: 88 }; const [, w, h, k, step] = BEDS.find(x => innerWidth > x[0]) || BEDS.at(-1); return { w, h, k, step, spill: Math.round(k * .4) }; };
 function layPlant(v, beds) {
   const r = v.record, rr = M.isCalibrationKind(r.batchKind) ? M.reportRun(st.dataset, r.runId) : null;
   const d = M.isCalibrationKind(r.batchKind) ? studentData(r, rr ? rr.run : null) : specimenData(v);
   if (!d.n) return el("span", { class: "faint", text: "—" });
   const c = el("canvas", { class: "bed", "aria-hidden": "true" });
-  beds.push(size => GLASS.lay(c, d, { ...size, step: Math.min(size.step, (size.w - size.k * 2.8) / d.n), seed: GLASS.seedOf(r.runId) }));
+  beds.push(size => (size.up ? standPlant(c, d, size, r) : GLASS.lay(c, d, { ...size, step: Math.min(size.step, (size.w - size.k * 2.8) / d.n), seed: GLASS.seedOf(r.runId) })));
   return c;
+}
+// On a phone it stands at the head of its two lines instead; a long one has a piece of its stem left out.
+function standPlant(c, d, { w, h }, r) {
+  const f = GLASS.fold(d), k = Math.min(17, h / (f.n * .62 + 1.9)), { g, dpr } = GLASS.fit(c, w, h);
+  GLASS.draw(g, f, { x: w * .46, y: h - 3, k, step: Math.min(k * .8, (h - 3 - k * 1.5) / f.n), dpr, seed: GLASS.seedOf(r.runId) });
 }
 // Drawn when the flowers are there, and again when a window of another width asks for another size.
 let bedsDrawn = [], bedsWidth = 0;
 const drawBeds = () => { const size = bedSize(); bedsWidth = size.w; bedsDrawn.forEach(b => b(size)); };
 window.addEventListener("resize", () => { if (bedsWidth && bedSize().w !== bedsWidth) drawBeds(); });
+// A day is written once: over its batch, or at the first line of it; after that the lines say the hour only.
+const runTime = (iso, how) => { const at = new Date(iso); return Number.isNaN(at.getTime()) ? "" : at.toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", how); };
+const runDay = iso => runTime(iso, { year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : "numeric", month: "short", day: "numeric" }) || "—", runClock = iso => runTime(iso, { hour: "2-digit", minute: "2-digit" });
 function renderRunsOnly() { clear($("runs")); renderRuns(views()); if (st.wall) glassFields($("runs")); }
 // ---------- a look at the conversation pointed at ----------
 // Beside the list stands its plant, larger, and how it began: the first three things said in it. It follows the pointer
@@ -275,8 +348,9 @@ function renderRuns(vs) {
   const box = $("runs"), rf = st.runFilter;
   const inState = (v, k) => k === "all" || (k === "unscorable" ? ["error", "student_invalid"].includes(v.state) : v.state === k);
   // The search box narrows everything below it, the state tabs' counts included; words also find where they were said.
-  const query = M.parseQuery(rf.q), hits = new Map();
-  const scoped = vs.filter(v => !rf.focus || ((!rf.focus.tutor || v.record.tutor.label === rf.focus.tutor) && (!rf.focus.card || v.record.card.id === rf.focus.card)
+  // How a conversation ended is asked for by its flower; the counts beside the flowers leave that one question out.
+  const asked = readQ(rf.q), query = M.parseQuery(writeQ({ ...asked, kind: null })), hits = new Map();
+  const found = vs.filter(v => !rf.focus || ((!rf.focus.tutor || v.record.tutor.label === rf.focus.tutor) && (!rf.focus.card || v.record.card.id === rf.focus.card)
     && (!rf.focus.cardVersion || v.record.card.version === rf.focus.cardVersion)
     && (!rf.focus.version || M.versionKey(v.record) === rf.focus.version))).filter(v => {
     if (query.empty) return true;
@@ -284,41 +358,55 @@ function renderRuns(vs) {
     if (m.ok && m.hits.length) hits.set(v.record.runId, m.hits);
     return m.ok;
   });
-  // Superseded and calibration tabs appear only when such runs are loaded.
-  const states = [["all", t("all")], ["scored", t("scored_state")], ["needs_review", t("needs_review")], ["unscorable", t("unscorable")], ["other_version", t("other_version")],
-    ["superseded", t("superseded")], ["calibration", t("calibration")]].filter(([k]) => !M.NOT_EVALUATION.includes(k) || rf.state === k || scoped.some(v => v.state === k));
+  const ends = v => v.state === "scored" || v.state === "needs_review" ? kindOf(v) : null;
+  const scoped = asked.kind ? found.filter(v => ends(v) === asked.kind) : found;
+  // The kinds that no loaded conversation has, and "scored" (the first three flowers together), show only while they are chosen.
+  const states = [["all", t("all")], ["scored", t("scored_state")], ["unscorable", t("unscorable")], ["other_version", t("other_version")], ["superseded", t("superseded")], ["calibration", t("calibration")]]
+    .filter(([k]) => k === "all" || rf.state === k || (k !== "scored" && found.some(v => inState(v, k))));
+  const kindOn = k => asked.kind === k || (k === "needs_review" && rf.state === "needs_review" && !asked.kind);
+  const choose = (state, kind) => { rf.state = state; rf.q = writeQ({ ...asked, kind }); st.limit = 100; renderRunsOnly(); syncHash(); const b = box.querySelector(kind ? `.by-end[data-kind="${kind}"]` : `.runs-states .tab[data-state="${state}"]`); if (b) b.focus({ preventScroll: true }); };
   let list = scoped.filter(v => inState(v, rf.state)).filter(v => !rf.disagree || v.disagreements.length).filter(v => !rf.spot || isSpot(v)).filter(v => !rf.transport || hasTransport(v));
   box.append(el("header", { class: "mast" }, leadTitle("runs-title", list.length === 1 ? "runsLeadOne" : "runsLead", list.length), notesBar()));
   box.append(searchBar(rf));
-  box.append(el("div", { class: "tabs", role: "group", "aria-label": t("colState") }, states.map(([k, label]) => el("button", { type: "button", class: "tab", "aria-pressed": rf.state === k ? "true" : "false",
-    onclick: () => { rf.state = k; st.limit = 100; renderRunsOnly(); } }, label + " " + scoped.filter(v => inState(v, k)).length)),
-  el("div", { class: "seg runs-as", role: "group", "aria-label": t("runsAs") }, ["list", "wall"].map(k => el("button", { type: "button", class: "tab", "data-as": k, "aria-pressed": (st.wall ? "wall" : "list") === k ? "true" : "false",
-    onclick: () => { if (!!st.wall === (k === "wall")) return; st.wall = k === "wall"; renderRunsOnly(); syncHash(); const b = box.querySelector(`.runs-as [data-as="${k}"]`); if (b) b.focus({ preventScroll: true }); } }, t("runsAs_" + k))))));
+  const tab = ([k, label]) => el("button", { type: "button", class: "tab", "data-state": k, "aria-pressed": rf.state === k && !asked.kind ? "true" : "false", onclick: () => choose(k, null) }, label + " ", el("span", { class: "n", text: fmtInt(found.filter(v => inState(v, k)).length) }));
+  box.append(el("div", { class: "tabs runs-states", role: "group", "aria-label": t("colState") }, tab(states[0]),
+  el("div", { class: "by-ends" }, ["good", "flawed", "fail", "needs_review"].map(k => { const n = found.filter(v => ends(v) === k).length; return el("button", { type: "button", class: "by-end", "data-kind": k, disabled: !n && !kindOn(k), "aria-pressed": kindOn(k) ? "true" : "false",
+    onclick: () => (kindOn(k) ? choose("all", null) : choose("all", k)) }, flowerMark(k === "needs_review" ? "bud" : k, "by-end-head", 40), el("span", { text: t(k) + " " }), el("span", { class: "n", text: fmtInt(n) })); })),
+  states.slice(1).map(tab)));
+  const ways = el("div", { class: "seg runs-as", role: "group", "aria-label": t("runsAs") }, ["list", "wall"].map(k => el("button", { type: "button", class: "tab", "data-as": k, "aria-pressed": (st.wall ? "wall" : "list") === k ? "true" : "false",
+    onclick: () => { if (!!st.wall === (k === "wall")) return; st.wall = k === "wall"; renderRunsOnly(); syncHash(); const b = box.querySelector(`.runs-as [data-as="${k}"]`); if (b) b.focus({ preventScroll: true }); } }, t("runsAs_" + k))));
   box.append(el("div", { class: "toggles" },
     rf.focus ? el("span", { class: "focus" }, t("focus", { f: [rf.focus.tutor, rf.focus.version, rf.focus.card ? rf.focus.card + (rf.focus.cardVersion ? " v" + rf.focus.cardVersion : "") : null].filter(Boolean).join(" · ") }), el("button", { type: "button", class: "btn-quiet", onclick: () => { rf.focus = null; renderRunsOnly(); renderRail(views()); } }, t("clearFocus"))) : null,
-    el("label", null, el("input", { type: "checkbox", id: "only-disagree", checked: rf.disagree, onchange: e => { rf.disagree = e.target.checked; renderRunsOnly(); } }), t("onlyDisagree")),
-    el("label", null, el("input", { type: "checkbox", id: "only-spot", checked: rf.spot, onchange: e => { rf.spot = e.target.checked; renderRunsOnly(); } }), t("onlySpot")),
-    rf.transport || scoped.some(hasTransport) ? el("label", null, el("input", { type: "checkbox", id: "only-transport", checked: rf.transport, onchange: e => { rf.transport = e.target.checked; renderRunsOnly(); } }), t("onlyTransport")) : null));
+    el("label", null, el("input", { type: "checkbox", id: "only-disagree", checked: rf.disagree, onchange: e => { rf.disagree = e.target.checked; renderRunsOnly(); } }), el("span", { text: t("onlyDisagree") })),
+    el("label", null, el("input", { type: "checkbox", id: "only-spot", checked: rf.spot, onchange: e => { rf.spot = e.target.checked; renderRunsOnly(); } }), el("span", { text: t("onlySpot") })),
+    rf.transport || scoped.some(hasTransport) ? el("label", null, el("input", { type: "checkbox", id: "only-transport", checked: rf.transport, onchange: e => { rf.transport = e.target.checked; renderRunsOnly(); } }), el("span", { text: t("onlyTransport") })) : null, ways));
   // Newest first. Where kinds are mixed the scored tutors come before the calibrations and the replaced runs, each kind under its name.
   const partOf = v => 1 + M.NOT_EVALUATION.indexOf(v.state), parts = new Map();
   for (const v of list) parts.set(partOf(v), (parts.get(partOf(v)) || 0) + 1);
-  list = list.slice().sort((a, b) => partOf(a) - partOf(b) || String(b.record.createdAt).localeCompare(String(a.record.createdAt)));
+  // Inside a kind, what one batch made stands together under its name, the batch with the newest conversation first.
+  const at = v => String(v.record.createdAt), groupOf = v => partOf(v) + "\n" + v.record.batchId, batches = new Map();
+  for (const v of list) { const g = batches.get(groupOf(v)) || { n: 0, from: at(v), to: at(v) }; g.n++; if (at(v) < g.from) g.from = at(v); if (at(v) > g.to) g.to = at(v); batches.set(groupOf(v), g); }
+  list = list.slice().sort((a, b) => partOf(a) - partOf(b) || batches.get(groupOf(b)).to.localeCompare(batches.get(groupOf(a)).to) || a.record.batchId.localeCompare(b.record.batchId) || at(b).localeCompare(at(a)));
   if (!list.length) { box.append(el("p", { class: "empty-note", text: query.empty ? t("noData") : t("searchNone") })); return; }
   if (st.wall) { bedsDrawn = []; box.append(flowerWall(list, parts, partOf)); return; }
   const head = [t("ruleVerdict"), t("colCourse"), t("colTutor"), t("colCard"), t("colLang"), t("colEnd"), t("colTime")], beds = [];
-  let body = null, part = -1;
+  let body = null, part = -1, group = "", day = "";
   const bodies = [];
   for (const v of list.slice(0, st.limit)) {
     const r = v.record;
-    if (partOf(v) !== part) {
+    if (groupOf(v) !== group) {
+      group = groupOf(v); day = "";
+      const newPart = partOf(v) !== part, g = batches.get(group);
       part = partOf(v); bodies.push(body = el("tbody"));
-      if (parts.size > 1) bodies.splice(-1, 0, el("tbody", { class: "part-head" }, el("tr", null, el("th", { colspan: String(head.length), scope: "rowgroup" }, t(part ? M.NOT_EVALUATION[part - 1] : "cls_evaluation"), el("span", { class: "n", text: fmtInt(parts.get(part)) })))));
+      if (batches.size > 1) bodies.splice(-1, 0, el("tbody", { class: "batch-head" }, el("tr", null, el("th", { colspan: String(head.length), scope: "rowgroup" }, el("span", { class: "batch-line" }, el("span", { class: "batch-name", text: r.batchId }), el("span", { class: "n", text: t("qCount", { n: g.n }) }), el("span", { class: "batch-when", text: runDay(g.from) === runDay(g.to) ? runDay(g.to) : runDay(g.from) + " – " + runDay(g.to) }))))));
+      if (parts.size > 1 && newPart) bodies.splice(batches.size > 1 ? -2 : -1, 0, el("tbody", { class: "part-head" }, el("tr", null, el("th", { colspan: String(head.length), scope: "rowgroup" }, t(part ? M.NOT_EVALUATION[part - 1] : "cls_evaluation"), el("span", { class: "n", text: fmtInt(parts.get(part)) })))));
     }
     // A search hit opens the drawer at the message it was found in.
     const hit = (hits.get(r.runId) || [])[0] || null;
     const open = () => openRun(r.runId, false, hit ? { attempt: hit.attempt, n: hit.role === "student" ? hit.n : null, turn: hit.role === "tutor" ? hit.turn : null } : null);
     const why = rf.spot && isSpot(v) ? spotText(v) : whyText(v);
-    const noteN = notesOf(r.runId).length;
+    const noteN = notesOf(r.runId).length, today = runDay(r.createdAt), sameDay = today === day || (batches.size > 1 && runDay(batches.get(group).from) === runDay(batches.get(group).to));
+    day = today;
     body.append(el("tr", { tabindex: "0", class: hit ? "has-hit" : null, "data-run": r.runId, onclick: open, onkeydown: e => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); return; }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -333,7 +421,7 @@ function renderRuns(vs) {
       el("td", { class: "card" }, el("span", { text: r.card.id }), v.olderCard ? el("span", { class: "older", text: "v" + r.card.version + " · " + t("olderCard") }) : null),
       el("td", { class: "lang", text: langShort(r.card.lang) + " #" + r.repeat.index }),
       el("td", { class: "muted end", text: code(r.end.reason) }),
-      el("td", { class: "muted when", "data-tip": r.createdAt || null, text: catWhen(r.createdAt) })));
+      el("td", { class: "muted when", "data-tip": sameDay ? catWhen(r.createdAt) : null }, sameDay ? null : el("span", { class: "when-day", text: today + " " }), runClock(r.createdAt))));
     // Where the words were found, across the whole row; clicking it opens the conversation there too.
     if (hit) body.append(el("tr", { class: "hit-row", onclick: open, "aria-hidden": "true" }, el("td", { colspan: String(head.length) },
       el("div", { class: "hit" }, el("span", { class: "hit-where", text: hitWhere(hit, (hits.get(r.runId) || []).length) }), el("span", { class: "hit-text" }, marked(snippet(hit.text, query), query))))));

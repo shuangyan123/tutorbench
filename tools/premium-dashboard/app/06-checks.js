@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, allNotes, clsOf, code, covText, el, folderWord, foreignFolders, h3, hint, kappaText, latText, leadTitle,
+/* global $, M, allNotes, clsOf, code, covText, crossLight, el, folderWord, foreignFolders, h3, hint, kappaText, latText, leadTitle,
   openRun, pct0, saveZip, shortHash, st, sumText, t, usd, usdDiff, usdFine, whenShort */
 /* exported renderOps */
 
@@ -36,23 +36,18 @@ function renderOps(vs) {
   const runCost = vs.reduce((n, v) => n + (M.costs(v.record).run || 0), 0);
   const reCost = vs.reduce((n, v) => n + M.costs(v.record).rescoring.reduce((m, x) => m + (x.usd || 0), 0), 0);
   const right = el("div", { class: "block batches-block" }, el("h3", { text: t("batchesTitle") }),
-    el("p", { class: "small muted", text: t("costLine", { cost: usd(runCost + reCost), re: usd(reCost) }) }),
+    el("p", { class: "small muted", text: t("costLine", { cost: usd(runCost + reCost), re: usd(reCost) }) + (dossier ? "" : " " + t("batchesOpen")) }),
     batchTable(rows));
   if (dossier) box.append(right);
   else { box.append(el("div", { class: "cols" }, left), right); box.append(judgeAgreementBlock(M.judgeAgreement(vs))); }
-  // The calls of each batch in view: who answered, fingerprints, cache, transport errors and recoveries.
-  const inView = rows.filter(b => st.f.batch === "all" || b.batchId === st.f.batch);
-  if (inView.length) box.append(el("div", { class: "block calls-block" }, el("h3", { text: t("callsTitle") }),
-    el("div", { class: "scroll-x" }, el("table", { class: "aligned bcalls-table" },
-      el("thead", null, el("tr", null, el("th", { scope: "col", text: t("batch") }), el("th", { scope: "col", text: t("batchClassCol") }),
-        el("th", { scope: "col", text: t("status") }), el("th", { scope: "col", text: t("callsHistory") }))),
-      inView.map((b, i) => batchCalls(b, st.callsOpen ? b.batchId === st.callsOpen : i === 0))))));
 }
 
 // ---------- Run checks: the batch list (OBS-002 B1R-UX-08) ----------
 // Every batch on the same columns: identifiers and words on the left, figures on the right in tabular digits. A batch
 // without a value keeps its cell (an em dash, or nothing for a class it has not got), so no other field moves sideways.
 // What belongs to one batch only (prompts, top-ups, invoices, stops) takes a second row under it, across the columns.
+// The batch's name opens a third: its calls (who answered, fingerprints, cache, transport errors, recoveries). All are
+// closed until asked for, by a press, or by a link that names one; a dossier's own batch stands open.
 const statusCell = s => {
   const stopped = s && s !== "complete" && s !== "running";
   return el("td", { class: "dt-status " + (!s ? "faint" : stopped ? "stopped" : "muted"), text: !s ? "—" : (stopped ? "✕ " : "") + code(s) });
@@ -70,18 +65,30 @@ function batchTable(rows) {
   const groups = rows.map(raw => {
     const b = M.batchInfo(raw);
     const pctDone = b.planned ? Math.min(100, Math.round(100 * b.done / b.planned)) : 0;
-    const main = el("tr", null,
-      el("th", { scope: "row", class: "dt-id" }, el("span", { class: "mono", text: b.batchId })),
+    const inView = st.f.batch === "all" || b.batchId === st.f.batch, open = inView && (st.callsOpen ? b.batchId === st.callsOpen : st.view === "dossier");
+    const bodyId = "calls-body-" + b.batchId, calls = inView ? el("tr", { class: "bc-body", id: bodyId, hidden: open ? null : true }, el("td", { colspan: String(BATCH_COLS) }, open ? batchCalls(raw) : null)) : null;
+    const toggle = inView ? el("button", { type: "button", class: "bc-toggle", "aria-expanded": open ? "true" : "false", "aria-controls": bodyId, "data-tip": t("callsTitle") }, el("span", { class: "bc-chev", "aria-hidden": "true" }), el("span", { class: "mono", text: b.batchId })) : null;
+    // What the row unfolds is built when it is first asked for; a click anywhere on the row does it, text can still be selected.
+    const flip = () => {
+      const on = toggle.getAttribute("aria-expanded") !== "true", cell = calls.firstChild;
+      if (on && !cell.firstChild) cell.append(batchCalls(raw));
+      toggle.setAttribute("aria-expanded", String(on)); calls.hidden = !on; group.classList.toggle("open", on);
+    };
+    const h = M.batchHistory(raw), restarts = st.dataset.runs.filter(r => r.batchId === raw.batchId && r.restartOf).length;
+    const main = el("tr", { class: inView ? "bc-head" : null, onclick: inView ? e => { if (e.target.closest("button") || String(window.getSelection() || "")) return; flip(); } : null },
+      el("th", { scope: "row", class: "dt-id" }, toggle || el("span", { class: "mono", text: b.batchId })),
       classCell(raw),
       statusCell(b.status),
       el("td", { class: "num dt-when", text: b.createdAt ? whenShort(b.createdAt) : "—" }),
-      el("td", { class: "dt-bar" }, el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + pctDone + "%" }))),
-      el("td", { class: "num dt-done", text: String(b.done) }),
+      // A bar says how far a batch got; one that did all it planned needs none.
+      el("td", { class: "dt-bar" }, pctDone < 100 ? el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + pctDone + "%" })) : null),
+      el("td", { class: "num dt-done", "data-k": t("progress"), "data-of": "/ " + (b.planned ?? "?"), text: String(b.done) }),
       el("td", { class: "dt-of", text: "/ " + (b.planned ?? "?") }),
       el("td", { class: "num", "data-k": t("btSpent"), text: usd(b.spentUsd) }),
       el("td", { class: "num", "data-k": t("btBudget"), text: usd(b.budgetUsd) }),
       el("td", { class: "num" + (b.hardCapReached ? " stopped" : ""), "data-k": t("btCap"), text: usd(b.hardCapUsd) }));
     const notes = [
+      h.earlierStop ? el("span", { text: t("earlierStop", { s: code(h.earlierStop), n: restarts }) }) : null,
       b.hardCapReached ? el("span", { class: "stopped", text: "✕ " + t("hardCapReached") }) : null,
       b.alsoStopped ? el("span", { class: "stopped", text: "✕ " + t("alsoStopped", { r: code(b.alsoStopped) }) }) : null,
       b.superseded ? el("span", { text: t("supersededRuns", { n: b.superseded }) }) : null,
@@ -90,14 +97,17 @@ function batchTable(rows) {
       ...b.tutorSetups.map(x => el("span", { "data-tip": x.prompt && x.prompt.hash ? x.prompt.hash : null,
         text: x.tutor + ": " + [x.prompt ? (x.prompt.id + " " + x.prompt.version + (x.prompt.hash ? " · " + shortHash(x.prompt.hash) : "")) : null,
           x.params ? Object.entries(x.params).map(([k, v]) => k + "=" + v).join(", ") : null].filter(Boolean).join(" · ") }))].filter(Boolean);
-    return el("tbody", { class: "dt-group" }, main,
-      notes.length ? el("tr", { class: "dt-notes" }, el("td", { colspan: String(BATCH_COLS) }, el("div", { class: "dt-notelist small faint" }, notes))) : null);
+    const group = el("tbody", { class: "dt-group" + (inView ? " bcalls" + (open ? " open" : "") : ""), id: inView ? "calls-" + raw.batchId : null }, main,
+      notes.length ? el("tr", { class: "dt-notes" }, el("td", { colspan: String(BATCH_COLS) }, el("div", { class: "dt-notelist small faint" }, notes))) : null, calls);
+    if (toggle) toggle.addEventListener("click", flip);
+    return group;
   });
-  return el("div", { class: "scroll-x" }, el("table", { class: "aligned batch-table" }, head, groups));
+  return el("div", { class: "scroll-x" }, el("table", { class: "aligned batch-table bcalls-table" }, head, groups));
 }
 
 // Each pair of judges, item by item: Cohen's kappa for the verdict and the five checks, Spearman's rho for the help level,
-// each with its plain agreement and count. Pairs that never scored the same conversation are left out.
+// each with its plain agreement and count in the hover. The deeper the square, the better the two agree; one that cannot
+// be worked out stays paper. Pairs that never scored the same conversation are left out.
 function judgeAgreementBlock(ja) {
   const block = el("div", { class: "block agree-block" }, h3(t("jaTitle"), t("jaNote")));
   const pairs = ja.pairs.filter(p => p.runs);
@@ -105,18 +115,20 @@ function judgeAgreementBlock(ja) {
   const label = k => (k === "verdict" ? t("agree_verdict") : code(k));
   const cell = (p, k) => {
     const x = p.items[k], name = p.a + " · " + p.b + " · " + label(k);
-    if (!x.n) return el("td", { class: "ja", "data-col": label(k) }, el("span", { class: "ja-v faint", text: "—" }));
+    if (!x.n) return el("td", { class: "ja", "data-col": label(k) }, el("span", { class: "ja-sq none" }));
     const rho = k === "helpLevel", v = rho ? x.rho : x.kappa;
     const tip = rho ? t("jaRhoTip", { p: name, r: kappaText(x.rho), a: x.agree, n: x.n, o: pct0(x.observed) })
       : t("jaKappaTip", { p: name, k: x.kappa == null ? t("agreeKappaNull") : kappaText(x.kappa), a: x.agree, n: x.n, o: pct0(x.observed), c: pct0(x.chance) });
-    return el("td", { class: "ja" + (v != null && v < 0.4 ? " weak" : ""), "data-col": label(k), "data-tip": tip, tabindex: "0", "aria-label": tip },
-      el("span", { class: "ja-v" + (v == null ? " na" : ""), text: v == null ? t("agreeKappaNull") : (rho ? "ρ " : "") + kappaText(v) }),
-      el("span", { class: "ja-s", text: pct0(x.observed) + " · " + x.n }));
+    const deep = v == null ? 0 : Math.max(0, Math.min(1, v));
+    return el("td", { class: "ja", "data-col": label(k), "data-tip": tip, tabindex: "0", "aria-label": tip },
+      el("span", { class: "ja-sq" + (v == null ? " none" : deep > .52 ? " deep" : ""), style: v == null ? null : `--deep:${Math.round(6 + 86 * deep)}%`, text: v == null ? "" : kappaText(v) }));
   };
-  block.append(el("div", { class: "scroll-x" }, el("table", { class: "ja-table" },
+  const grid = el("table", { class: "ja-table" },
     el("thead", null, el("tr", null, el("th", { text: t("jaPair") }), el("th", { class: "num", text: t("jaRuns") }), ja.items.map(k => el("th", { class: "num", text: label(k) })))),
     el("tbody", null, pairs.map(p => el("tr", null, el("th", { scope: "row", class: "mono", text: p.a + " · " + p.b }), el("td", { class: "num", "data-col": t("jaRuns"), text: String(p.runs) }),
-      ja.items.map(k => cell(p, k))))))));
+      ja.items.map(k => cell(p, k))))));
+  block.append(crossLight(el("div", { class: "scroll-x" }, grid), [...grid.querySelectorAll("tr")]),
+    el("p", { class: "ja-key small muted" }, el("span", { class: "ja-ramp", "aria-hidden": "true" }), t("jaKey")));
   return block;
 }
 
@@ -128,27 +140,10 @@ const fpText = v => (v === undefined ? t("notRecorded") : v === null ? t("fpNull
 const runButton = id => el("button", { type: "button", class: "btn-quiet mono run-link", onclick: () => openRun(id), "data-tip": id }, shortRun(id));
 const smallTable = (head, rows, cls) => el("div", { class: "scroll-x" }, el("table", { class: "mini" + (cls ? " " + cls : "") },
   head ? el("thead", null, el("tr", null, head.map(h => el("th", { class: h.num ? "num" : null, text: h.text || h })))) : null, el("tbody", null, rows)));
-function batchCalls(raw, open) {
+// What one batch's calls say, for the row its name unfolds.
+function batchCalls(raw) {
   const d = st.dataset, recs = d.runs.filter(r => r.batchId === raw.batchId);
-  const h = M.batchHistory(raw), id = M.identityOf(raw, recs, d.supersededBy), cache = M.cacheOf(raw, recs), tr = M.transportOf(recs, d.supersededBy);
-  const restarts = recs.filter(r => r.restartOf).length;
-  const history = [h.earlierStop ? t("earlierStop", { s: code(h.earlierStop), n: restarts }) : null,
-    ...h.topUps.map(x => t("topUp", { from: usd(x.from), to: usd(x.to) }))].filter(Boolean).join(" · ");
-  // One batch = one row group of the calls table: the row names the batch on the shared columns (OBS-002 B1R-UX-08) and
-  // opens or closes the row under it, which holds the calls. The button carries the state for keyboards and readers.
-  const bodyId = "calls-body-" + raw.batchId;
-  const toggle = el("button", { type: "button", class: "bc-toggle", "aria-expanded": open ? "true" : "false", "aria-controls": bodyId },
-    el("span", { class: "bc-chev", "aria-hidden": "true" }), el("span", { class: "mono", text: raw.batchId }));
-  const cell = el("td", { colspan: "4" });
-  const bodyRow = el("tr", { class: "bc-body", id: bodyId, hidden: open ? null : true }, cell);
-  const flip = () => { const on = toggle.getAttribute("aria-expanded") !== "true"; toggle.setAttribute("aria-expanded", String(on)); bodyRow.hidden = !on; group.classList.toggle("open", on); };
-  toggle.addEventListener("click", flip);
-  const headRow = el("tr", { class: "bc-head" }, el("th", { scope: "row", class: "dt-id" }, toggle), classCell(raw), statusCell(h.status),
-    el("td", { class: "small muted dt-hist", text: history }));
-  // A click anywhere on the row opens it, as the whole summary line did; text can still be selected.
-  headRow.addEventListener("click", e => { if (e.target.closest("button") || String(window.getSelection() || "")) return; flip(); });
-  const group = el("tbody", { class: "dt-group bcalls" + (open ? " open" : ""), id: "calls-" + raw.batchId }, headRow, bodyRow);
-  const box = cell;
+  const id = M.identityOf(raw, recs, d.supersededBy), cache = M.cacheOf(raw, recs), tr = M.transportOf(recs, d.supersededBy);
 
   // Who answered.
   const idRows = id.roles.map(g => el("tr", null, el("td", { text: t("role_" + g.role) }),
@@ -202,9 +197,8 @@ function batchCalls(raw, open) {
       uKv(t("cu_output"), sumText(u.output), covText(u.output, u.calls)), uKv(t("cu_reasoning"), sumText(u.reasoning), covText(u.reasoning, u.calls)),
       uKv(t("cu_visible"), sumText(u.visible), covText(u.visible, u.calls)), uKv(t("cu_truncated"), u.truncated.known ? String(u.truncated.total) : t("notMeasured"), covText(u.truncated, u.calls)),
       uKv(t("cu_usd"), usdFine(u.usd.total), covText(u.usd, u.calls)), uKv(t("cu_latency"), latText(u.latency.median), covText(u.latency, u.calls)), uKv(t("cu_p90"), latText(u.latency.p90))], "usage-table"));
-  box.append(el("div", { class: "bcalls-body" }, idBlock, fpBlock, cacheBlock, trBlock, useBlock,
-    el("div", { class: "bcalls-foot" }, el("button", { type: "button", class: "btn-quiet", "data-tip": t("exportNote"), onclick: () => exportPack(raw.batchId) }, t("exportPack") + " ↓"))));
-  return group;
+  return el("div", { class: "bcalls-body" }, idBlock, fpBlock, cacheBlock, trBlock, useBlock,
+    el("div", { class: "bcalls-foot" }, el("button", { type: "button", class: "btn-quiet", "data-tip": t("exportNote"), onclick: () => exportPack(raw.batchId) }, t("exportPack") + " ↓")));
 }
 
 // ---------- review pack ----------

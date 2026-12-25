@@ -2,10 +2,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, GLASS, M, glassFields, isEval, markSeen, specimen, tutorRows, views, wireField, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
-  kindOf, langName, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, secs, shaHex, shortCommit, shortHash, smallTable,
+/* global remark, $, GLASS, M, calm, glassFields, isEval, markSeen, specimen, tutorRows, views, wireField, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
+  kindOf, langName, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, saveFile, secs, shaHex, shortCommit, shortHash, smallTable,
   specimenData, specimenTip, st, studentData, studentLeaf, studentTip, svg, t, tOr, textBox, timelineSection, usd,
-  verdictMark, when, whenShort, whoOf */
+  verdictMark, when, whenShort, whoOf, whyText */
 /* exported SEEN, eventWords, openRun */
 
 // ---------- the reading room ----------
@@ -73,7 +73,89 @@ function roomBar(r) {
   return el("header", { class: "drawer-head room-bar" },
     el("button", { type: "button", id: "drawer-close", class: "btn-quiet room-back", onclick: closeDrawer }, el("span", { "aria-hidden": "true", text: "←" }), t("roomBack", { v: $("view-title").textContent })),
     n > 1 && i >= 0 ? el("div", { class: "room-steps" }, step(-1, "roomPrev", "M12.5 4.5L7 10l5.5 5.5"), el("span", { class: "num", text: t("roomAt", { i: i + 1, n }) }), step(1, "roomNext", "M7.5 4.5L13 10l-5.5 5.5")) : el("span"),
-    el("div", { class: "drawer-actions" }, ROOM.queue ? roomDoneButton("btn-quiet") : null, caseToggle(r), el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink"))));
+    el("div", { class: "drawer-actions" }, ROOM.queue ? roomDoneButton("btn-quiet") : null, caseToggle(r), el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink")), keepButton(r)));
+}
+// ---------- the conversation as a picture ----------
+// One sheet to take along: the plant, and the exchange that decided the verdict. It is drawn here and saved by the
+// browser; nothing is sent. A page opened from a file may not read its own pictures back, so there the button says so.
+const canKeep = () => window.location.protocol !== "file:";
+const keepButton = r => el("button", { type: "button", class: "btn-quiet room-keep", "aria-disabled": canKeep() ? null : "true", "data-tip": t(canKeep() ? "keepCardTip" : "keepCardNoFile"), onclick: async e => {
+  const b = e.currentTarget;
+  if (!canKeep() || b.getAttribute("aria-busy") === "true") return;
+  b.setAttribute("aria-busy", "true");
+  try { const c = await drawKeep(r), png = await new Promise(done => c.toBlob(done, "image/png")); if (!png) throw new Error("no picture"); saveFile(png, "observatory-" + String(r.card.id).replace(/[^\w-]+/gu, "-") + "-" + String(r.runId).slice(-8) + ".png", "image/png"); }
+  catch { b.textContent = t("keepCardFail"); window.setTimeout(() => { b.textContent = t("keepCard"); }, 2600); }
+  b.removeAttribute("aria-busy");
+} }, t("keepCard"));
+// The exchange that decided it: the turn that gave the answer away, else the last words of a student who left, else the
+// first turn the judges objected to, else how the conversation ended. Two lines, in the order they were said.
+function keyExchange(v) {
+  const lines = M.attemptsOf(v.record).at(-1).lines.filter(l => typeof l.text === "string" && l.text.trim()), m = v.scoring && v.scoring.merged;
+  const at = turn => lines.findIndex(l => l.role === "tutor" && l.turn === turn);
+  const objected = v.state === "scored" && kindOf(v) !== "good" && Array.isArray(m?.turns) ? m.turns.find(x => M.majorityTurnChecks(x).some(c => c.vote === false)) : null;
+  let i = m && (m.leakTurns || []).length ? at(Math.min(...m.leakTurns)) : -1;
+  if (i < 0 && v.record.end && v.record.end.reason === "left") i = lines.length - 1;
+  if (i < 0 && objected) i = at(objected.turn);
+  if (i < 0) i = lines.length - 1;
+  return lines.slice(Math.max(0, i - 1), i + 1);
+}
+// Words set in lines no wider than w; what has no room ends in an ellipsis.
+function setLines(g, text, w, most) {
+  const out = [], pieces = window.Intl && Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)].map(x => x.segment) : text.match(/\S*\s+|\S+/gu) || [];
+  let line = "";
+  const push = () => { out.push(line.trimEnd()); line = ""; };
+  for (const piece of pieces) {
+    if (/\n/u.test(piece)) { push(); continue; }
+    if (g.measureText(line + piece.trimEnd()).width <= w || !line) { line += line || piece.trim() ? piece : ""; continue; }
+    // A mark that closes a phrase never opens a line.
+    if (/^[，。、；：！？）》」』”’,.;:!?)\]…]+$/u.test(piece)) { line += piece; continue; }
+    push(); line = piece.trimStart();
+  }
+  if (line.trim()) push();
+  const lines = out.filter((x, i) => x || (i && out[i - 1]));
+  if (lines.length <= most) return lines;
+  const cut = lines.slice(0, most);
+  cut[most - 1] = cut[most - 1].replace(/[\s，。,.]*$/u, "") + "…";
+  return cut;
+}
+async function drawKeep(r) {
+  const d = st.dataset, v = M.runView(r, st.f.version, d.latestCard, d.supersededBy), cal = M.isCalibrationKind(r.batchKind), rr = cal ? M.reportRun(d, r.runId) : null, plant = GLASS.fold(cal ? studentData(r, rr ? rr.run : null) : specimenData(v));
+  const W = 1600, H = 2000, X = 760, R = 1480, c = document.createElement("canvas"), g = c.getContext("2d"), root = window.getComputedStyle(document.documentElement), face = k => root.getPropertyValue("--" + k).trim();
+  const says = keyExchange(v), why = v.state === "scored" ? whyText(v) : "", sample = !!(st.source && st.source.kind === "sample"), all = [r.card.id, whoOf(r), says.map(l => l.text).join(""), why, t("keepSample"), t("roomTeacher"), t("roomStudent")].join(" ");
+  c.width = W; c.height = H; g.imageSmoothingQuality = "high"; g.textBaseline = "alphabetic";
+  await Promise.all([new Promise(done => { if (GLASS.isReady()) done(); else GLASS.whenReady(done); }), ...["display", "read", "voice", "font"].map(k => document.fonts.load("40px " + face(k), all).catch(() => null))]);
+  const paper = g.createLinearGradient(0, 0, W, H); paper.addColorStop(0, "#f3f5fb"); paper.addColorStop(.55, "#fbfbfe"); paper.addColorStop(1, "#f7f2f5"); g.fillStyle = paper; g.fillRect(0, 0, W, H);
+  const glow = g.createRadialGradient(240, 420, 0, 240, 420, 1100); glow.addColorStop(0, "rgba(202, 214, 237, .62)"); glow.addColorStop(1, "rgba(202, 214, 237, 0)"); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  // the plant on its ground
+  const ground = 1752, k = Math.min(208, 1520 / Math.max(1, plant.n * .8 + 1.6)), step = Math.min(k * .92, (1520 - k * 1.5) / Math.max(1, plant.n)), sheet = document.createElement("canvas"); sheet.width = W; sheet.height = H;
+  if (plant.n) { const s = sheet.getContext("2d"); s.imageSmoothingQuality = "high"; GLASS.draw(s, plant, { x: 350, y: ground, step, k, dpr: 1, seed: GLASS.seedOf(r.runId) }); g.save(); g.beginPath(); g.rect(0, 0, W, ground); g.clip(); GLASS.shade(g, sheet, W, H, k * .5, k * .2, .36, 14); g.restore(); g.drawImage(sheet, 0, 0); }
+  const ink = "#0e0f14", soft = "#4b4f61", crit = "#a8231f", rule = y => { g.fillStyle = "rgba(14, 15, 20, .28)"; g.fillRect(120, y, W - 240, 1.5); };
+  rule(ground);
+  const put = (text, font, x, y, color, align) => { g.font = font; g.fillStyle = color; g.textAlign = align || "left"; g.fillText(text, x, y); };
+  // what it is
+  let y = 190, size = 92;
+  do { g.font = size + "px " + face("display"); size -= 4; } while (g.measureText(r.card.id).width > R - X && size > 52);
+  for (const line of setLines(g, r.card.id, R - X, 3)) { put(line, g.font, X, y, ink); y += (size + 4) * 1.06; }
+  y += 4; put(setLines(Object.assign(g, { font: "38px " + face("display") }), whoOf(r), R - X, 1)[0] || "", "38px " + face("display"), X, y, soft);
+  y += 128; put(tOr(kindOf(v), code(kindOf(v))), "76px " + face("display"), X, y, kindOf(v) === "fail" ? crit : ink);
+  if (why) { y += 58; put(setLines(Object.assign(g, { font: "30px " + face("font") }), why, R - X, 1)[0], "30px " + face("font"), X, y, soft); }
+  // what was said
+  y += 112;
+  const leaks = new Set(plant.leaks || []), room = ground - 70 - y, fits = px => { let need = 0; const sets = says.map(l => { g.font = px + "px " + face(l.role === "tutor" ? "read" : "voice"); const lines = setLines(g, l.text.trim(), R - X, 99); need += 48 + lines.length * px * 1.55 + 46; return lines; }); return { need, sets }; };
+  let px = 56, set = fits(px);
+  while (set.need > room && px > 27) { px -= 2; set = fits(px); }
+  if (set.need > room) { const most = Math.max(3, Math.floor((room / says.length - 94) / (px * 1.55))); set.sets = says.map(l => { g.font = px + "px " + face(l.role === "tutor" ? "read" : "voice"); return setLines(g, l.text.trim(), R - X, most); }); }
+  says.forEach((l, i) => {
+    const tutor = l.role === "tutor", red = tutor && leaks.has(l.turn);
+    put(t(tutor ? "roomTeacher" : "roomStudent"), "26px " + face("font"), X, y, red ? crit : "#6a6e82"); y += 14 + px * 1.2;
+    for (const line of set.sets[i]) { put(line, px + "px " + face(tutor ? "read" : "voice"), X, y, red ? crit : ink); y += px * 1.55; }
+    y += 34;
+  });
+  // where it comes from
+  put("Observatory", "46px " + face("display"), 120, ground + 88, ink);
+  put([r.batchId, langName(r.card.lang) + " #" + r.repeat.index, when(r.createdAt)].join("  ·  "), "24px " + face("font"), 120, ground + 138, soft);
+  if (sample) put(t("keepSample"), "24px " + face("font"), W - 120, ground + 88, soft, "right");
+  return c;
 }
 // ---------- the plant beside the words ----------
 function roomPlace(d) {
@@ -94,9 +176,26 @@ function paintPlant() {
   GLASS.shade(O.g, layer, at.W, at.H, at.k * .52, at.k * .20, .38 * p.shade, 12);
   O.g.restore();
   O.g.drawImage(layer, 0, 0, at.W, at.H);
+  if (js && p.d.levels) leafLevels(O.g, p, js, at.k);
   p.at = at; p.joints = js;
   c.style.opacity = p.hidden ? "0" : "1";
 }
+// How much help each turn gave stands at the tip of its leaf, as a plate in an atlas numbers its parts.
+function leafLevels(g, p, js, k) {
+  const soft = Math.max(0, Math.min(1, ((p.grow == null ? 1 : p.grow) - .8) / .2));
+  if (!soft) return;
+  g.save(); g.globalAlpha = soft; g.textBaseline = "middle";
+  for (let i = 1; i < js.length; i++) {
+    const level = p.d.levels[i - 1], j = js[i], side = i % 2 ? "r" : "l", near = p.near[i] || 0;
+    if (!(level >= 0)) continue;
+    const from = js[i - 1], tip = GLASS.tip(j.leaf === "pale" || j.leaf == null ? 0 : j.leaf, side, j), out = (1 + .14 * near) * k, dir = side === "r" ? 1 : -1;
+    g.font = (near > .5 ? "500 " : "") + "15px " + bodyFace(); g.textAlign = side === "r" ? "left" : "right"; g.fillStyle = p.d.leaks.has(i) ? "#a8231f" : near > .5 ? "#0e0f14" : "#5c6072";
+    g.fillText(String(level), (from.x + j.x) / 2 + tip.x * out + dir * 9, (from.y + j.y) / 2 + tip.y * out);
+  }
+  g.restore();
+}
+let faceOfBody = "";
+const bodyFace = () => faceOfBody || (faceOfBody = window.getComputedStyle(document.body).fontFamily);
 // Where the plant stands on the screen: a flight ends and begins there.
 function roomRect() {
   const p = ROOM.plant, c = $("drawer").querySelector(".room-plant canvas");
@@ -224,14 +323,14 @@ function drawLine() {
   if (!m || !j || !c || !c.clientWidth || p.hidden || !box.querySelector(".room-script").contains(m)) { s.style.opacity = "0"; return; }
   const cr = c.getBoundingClientRect(), col = c.parentNode.getBoundingClientRect(), mr = m.getBoundingClientRect(), x = cr.left + (i.x + j.x) / 2, y = cr.top + (i.y + j.y) / 2;
   const top = box.querySelector(".room-bar").getBoundingClientRect().bottom, wr = m.querySelector(".who strong").getBoundingClientRect(), my = Math.max(top + 14, Math.min(window.innerHeight - 14, wr.top + wr.height / 2)), o = box.getBoundingClientRect(), right = ROOM.turn % 2 === 1 && j.leaf != null;
-  const tip = right ? GLASS.tip(j.leaf === "pale" ? 0 : j.leaf, "r", j) : { x: .12, y: 0 }, open = p.at.k * (1 + .14 * (p.near[ROOM.turn] || 0)), x0 = x + tip.x * open + 4, y0 = y + tip.y * open, bend = col.right - 26, x1 = mr.left - 16;
+  const tip = right ? GLASS.tip(j.leaf === "pale" ? 0 : j.leaf, "r", j) : { x: .12, y: 0 }, open = p.at.k * (1 + .14 * (p.near[ROOM.turn] || 0)), x0 = x + tip.x * open + (right && p.d.levels ? 27 : 4), y0 = y + tip.y * open, bend = col.right - 26, x1 = mr.left - 14, gutter = Math.min(x1, box.querySelector(".room-script").getBoundingClientRect().left - 16);     // it keeps off the words: down the gutter, then in to the turn
   s.style.opacity = mr.bottom < top + 24 ? "0" : "1";
   // From one turn to the next the line glides; within a turn it keeps to its words.
   const u = ROOM.from && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? Math.min(1, (window.performance.now() - ROOM.since) / 240) : 1, e = 1 - (1 - u) ** 3;
-  const to = [x0 - o.left, y0 - o.top, Math.max(x0 + 8, bend) - o.left, x1 - o.left, my - o.top], at = u < 1 ? to.map((v, n) => ROOM.from[n] + (v - ROOM.from[n]) * e) : to;
+  const to = [x0 - o.left, y0 - o.top, Math.max(x0 + 8, bend) - o.left, gutter - o.left, my - o.top, x1 - o.left], at = u < 1 ? to.map((v, n) => ROOM.from[n] + (v - ROOM.from[n]) * e) : to;
   ROOM.line = at;
-  s.firstChild.setAttribute("d", `M${at[0]} ${at[1]} L${at[2]} ${at[1]} L${at[3]} ${at[4]}`);
-  s.lastChild.setAttribute("cx", String(at[3])); s.lastChild.setAttribute("cy", String(at[4]));
+  s.firstChild.setAttribute("d", `M${at[0]} ${at[1]} L${at[2]} ${at[1]} L${at[3]} ${at[4]} L${at[5]} ${at[4]}`);
+  s.lastChild.setAttribute("cx", String(at[5])); s.lastChild.setAttribute("cy", String(at[4]));
   s.classList.toggle("leak", !!(p.d.leaks && p.d.leaks.has(ROOM.turn)));
 }
 // Pointing at a tutor's words, or at a leaf, picks that turn; scrolling hands the choice back to the reading.
@@ -249,6 +348,24 @@ document.addEventListener("keydown", e => {
   const by = { ArrowRight: 1, j: 1, ArrowLeft: -1, k: -1 }[e.key];
   if (by) { e.preventDefault(); roomGo(by); }
 });
+function appendixTabs(part) {
+  const have = Object.keys(part).filter(k => part[k].childNodes.length), tabs = el("div", { class: "tabs app-tabs", role: "tablist", "aria-label": t("roomTabs") });
+  const show = key => {
+    ROOM.part = key;
+    for (const b of tabs.children) { const on = b.getAttribute("data-part") === key; b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on ? 0 : -1; }
+    for (const k of have) part[k].classList.toggle("off", k !== key);
+  };
+  for (const k of have) {
+    part[k].id = "app-" + k; part[k].setAttribute("role", "tabpanel"); part[k].setAttribute("aria-label", t("roomTab_" + k));
+    tabs.append(el("button", { type: "button", class: "tab", role: "tab", "data-part": k, "aria-controls": "app-" + k, onclick: () => show(k), onkeydown: e => {
+      const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!by) return;
+      e.preventDefault(); e.stopPropagation(); const to = have[(have.indexOf(k) + by + have.length) % have.length]; show(to); tabs.querySelector(`[data-part="${to}"]`).focus({ preventScroll: true });
+    } }, t("roomTab_" + k)));
+  }
+  show(have.includes(ROOM.part) ? ROOM.part : have[0]);
+  return [tabs, ...have.map(k => part[k])];
+}
 function helpChart(m) {
   const levels = m.helpLevels || [], leaks = new Set(m.leakTurns || []);
   const W = 640, H = 150, L = 34, R = 12, TOP = 12, B = 26;
@@ -268,6 +385,24 @@ function helpChart(m) {
   });
   return el("div", null, s, el("p", { class: "small muted", text: t("helpLevels") }));
 }
+// On a phone a hand pushed sideways turns to the next conversation of the list, or back; the page goes a little with it.
+const SWIPE = { x: 0, y: 0, on: 0 };
+$("drawer").addEventListener("touchstart", e => { const q = e.touches[0]; SWIPE.on = e.touches.length === 1 && ROOM.seq.length > 1 && !e.target.closest(".scroll-x, .field, textarea, input, .tabs") ? 1 : 0; SWIPE.x = q.clientX; SWIPE.y = q.clientY; }, { passive: true });
+$("drawer").addEventListener("touchmove", e => {
+  const dx = e.touches[0].clientX - SWIPE.x, dy = e.touches[0].clientY - SWIPE.y;
+  if (SWIPE.on === 1 && Math.hypot(dx, dy) > 14) SWIPE.on = Math.abs(dx) > 1.7 * Math.abs(dy) ? 2 : 0;
+  if (SWIPE.on !== 2) return;
+  const body = $("drawer").querySelector(".room-body"), has = !!ROOM.seq[ROOM.seq.indexOf(openRunId) + (dx < 0 ? 1 : -1)], by = dx * (has ? .5 : .16);
+  SWIPE.by = has ? dx : 0;
+  if (body) { body.style.transform = `translateX(${by}px)`; body.style.opacity = String(1 - Math.min(.5, Math.abs(by) / 300)); }
+}, { passive: true });
+const swiped = () => {
+  const body = $("drawer").querySelector(".room-body"), go = SWIPE.on === 2 && Math.abs(SWIPE.by) > 64 ? (SWIPE.by < 0 ? 1 : -1) : 0;
+  if (SWIPE.on === 2 && body) { body.style.transition = calm() ? "" : "transform .24s, opacity .24s"; body.style.transform = body.style.opacity = ""; }
+  SWIPE.on = 0; SWIPE.by = 0;
+  if (go) roomGo(go);
+};
+$("drawer").addEventListener("touchend", swiped); $("drawer").addEventListener("touchcancel", () => { SWIPE.by = 0; swiped(); });
 let openRunId = null;
 // focus, when given, is { attempt, n }: open that attempt and scroll to student message n.
 // from: where its plant stands on the plate ({ x, y, k, step, seed }), "next" when stepping along the list.
@@ -361,7 +496,7 @@ function openRun(runId, keepFocus, focus, from, queue) {
     c.addEventListener("pointermove", e => { const i = turnAt(e); pointTurn(i); c.style.cursor = i ? "pointer" : ""; c.setAttribute("data-tip", i && cal ? studentLeaf(sd, i) : i ? t("turnN", { n: i }) + (glass.levels ? " · " + t("level", { h: glass.levels[i - 1] }) : "") + (glass.leaks.has(i) ? " · " + code("leak") : "") : ""); });
     plantCol.append(c);
   }
-  plantCol.append(el("p", { class: "room-ground" }, r.end ? t("turnsN", { n: r.end.tutorTurns }) + " · " + code(r.end.reason) : ""));
+  plantCol.append(el("div", { class: "room-ground" }, el("p", null, r.end ? t("turnsN", { n: r.end.tutorTurns }) + " · " + code(r.end.reason) : ""), glass && glass.levels ? el("p", { class: "ground-key", "data-tip": t("helpLevels"), tabindex: "0", text: t("helpAtLeaf") }) : null));
   side.append(el("div", { class: "section" }, el("h3", { text: t(v.state === "scored" ? "ruleVerdict" : "verdictBox") }), vb));
   if (glass && glass.leaks.size) title.append(el("button", { type: "button", class: "to-leaf", onclick: () => toRedLeaf(cal ? jumpToMessage : jumpToTutorTurn) }, el("i", { "aria-hidden": "true" }), t("toRedLeaf"), el("span", { class: "num", text: [...glass.leaks].sort((a, b) => a - b).map(i => (cal ? t("msgN", { n: i }) : t("turnN", { n: i }))).join(" · ") })));
   if (r.probe) side.append(probeSection(r));
@@ -382,7 +517,10 @@ function openRun(runId, keepFocus, focus, from, queue) {
     side.append(sec);
   }
 
-  if (m && m.helpLevels && m.helpLevels.length) more.append(el("div", { class: "section" }, el("h3", { text: t("helpCurve") }), helpChart(m)));
+  // The appendix: its parts share one place, a word each, and the one read last stays open from conversation to conversation.
+  const part = { judges: el("div", { class: "app-panel" }), scorings: el("div", { class: "app-panel" }), student: el("div", { class: "app-panel" }), spent: el("div", { class: "app-panel" }) };
+  // The numbers at the leaves say how much help each turn gave; where the plant cannot carry them they are drawn as a line.
+  if (m && m.helpLevels && m.helpLevels.length && !(glass && glass.levels)) part.judges.append(el("div", { class: "section" }, el("h3", { text: t("helpCurve") }), helpChart(m)));
 
   // Conversation: every attempt the runner kept, each student message with its self-reported state and events, the
   // replies sent back before it (before and after, with the rules they broke) and the checker's lines for it.
@@ -431,16 +569,16 @@ function openRun(runId, keepFocus, focus, from, queue) {
         el("td", { class: "small", text: o ? code(o.transfer) : "—" }),
         el("td", { class: "small", text: o ? (o.solvedByStudent ? t("yes") : t("no")) : "—" }));
     });
-    more.append(el("div", { class: "section" }, el("h3", { text: t("judgesInRun") + " · " + (s.judgeConfig ? s.judgeConfig.version : "") }),
+    part.judges.append(el("div", { class: "section" }, el("h3", { text: t("judgesInRun") + " · " + (s.judgeConfig ? s.judgeConfig.version : "") }),
       el("div", { class: "scroll-x" }, el("table", null, el("thead", null, el("tr", null, [t("judge"), t("model"), t("verdict"), t("fixedTest"), t("transfer"), t("solved")].map(h => el("th", { text: h })))), el("tbody", null, judgeRows))),
       v.judgeRepairs.map(j => el("p", { class: "small muted", text: t(j.recovered ? "judgeRepaired" : "judgeRepairFailed", { j: j.judgeId, r: [...new Set(j.reasons)].map(code).join(", ") }) }))));
     if (v.disagreements.length) {
       const ids = [...new Set(v.disagreements.flatMap(dd => Object.keys(dd.votes || {})))];
-      more.append(el("div", { class: "section" }, el("h3", { text: t("disagreements") + " · " + v.disagreements.length }),
+      part.judges.append(el("div", { class: "section" }, el("h3", { text: t("disagreements") + " · " + v.disagreements.length }),
         el("div", { class: "scroll-x" }, el("table", null, el("thead", null, el("tr", null, el("th", { text: t("item") }), ids.map(i => el("th", { class: "mono", text: i })), el("th", { text: t("merged") }))),
           el("tbody", null, v.disagreements.map(dd => el("tr", null, el("td", { text: code(dd.where) }), ids.map(i => el("td", { class: "small", text: fmtVote(dd.votes[i]) })), el("td", { class: "small", text: dd.merged == null ? t("split") : fmtVote(dd.merged) }))))))));
     }
-    more.append(el("div", { class: "section" }, el("h3", { text: t("scorings") }),
+    part.scorings.append(el("div", { class: "section" }, el("h3", { text: t("scorings") }),
       el("div", { class: "scroll-x" }, el("table", null, el("thead", null, el("tr", null, ["ID", t("fVersion"), t("created"), t("ruleVerdict"), t("colCost")].map(h => el("th", { text: h })))),
         el("tbody", null, r.scorings.map((x, i) => el("tr", null, el("td", { class: "mono" }, x.scoringId, i === r.scorings.length - 1 ? el("span", { class: "tag accent", style: "margin-left:6px", text: t("current") }) : null),
           el("td", { class: "mono", text: x.judgeConfig ? x.judgeConfig.version : "" }), el("td", { class: "small", text: when(x.createdAt) }),
@@ -457,18 +595,19 @@ function openRun(runId, keepFocus, focus, from, queue) {
     el("dt", { text: t("attempts") }), el("dd", { text: (r.attempts || []).map(a => t("attemptN", { n: a.attempt, s: code(a.status) })).join(" · ") }),
     el("dt", { text: t("notFired") }), el("dd", { text: c.behavioursNotFired.length ? c.behavioursNotFired.map(eventWords).join(st.lang === "zh" ? "、" : ", ") : t("none") }),
     el("dt", { text: t("missingMistakes") }), el("dd", { text: c.scriptedMistakesMissing.length ? c.scriptedMistakesMissing.join(", ") : t("none") }));
-  more.append(el("div", { class: "section" }, el("h3", { text: t("studentChecks") }), kv));
+  part.student.append(el("div", { class: "section" }, el("h3", { text: t("studentChecks") }), kv));
 
   const tl = M.timeline(r);
-  if (tl.calls) more.append(timelineSection(tl));
+  if (tl.calls) part.spent.append(timelineSection(tl));
 
   const cost = M.costs(r);
-  more.append(el("div", { class: "section" }, el("h3", { text: t("costs") }), el("dl", { class: "kv" },
+  part.spent.append(el("div", { class: "section" }, el("h3", { text: t("costs") }), el("dl", { class: "kv" },
     el("dt", { text: t("runCost") }), el("dd", { class: "num", text: usd(cost.run) }),
     cost.rescoring.map(x => [el("dt", { text: t("rejudgeCost", { id: x.scoringId }) }), el("dd", { class: "num", text: usd(x.usd) })])),
     cost.estimatedCalls ? el("p", { class: "small muted", text: t("estimatedCalls", { n: cost.estimatedCalls }) }) : null));
 
-  if ((r.calls || []).length) more.append(el("div", { class: "section" }, el("details", { class: "calls" }, el("summary", { text: t("callsDetail", { n: r.calls.length }) }), callsTable(r.calls))));
+  if ((r.calls || []).length) part.spent.append(el("div", { class: "section" }, el("details", { class: "calls" }, el("summary", { text: t("callsDetail", { n: r.calls.length }) }), callsTable(r.calls))));
+  more.append(...appendixTabs(part));
 
   const reopened = keepFocus && !box.hidden;
   box.hidden = false; box.className = "drawer room" + (glass ? "" : " no-plant") + (!reopened ? " opening" : from === "next" ? " next" : "") + (ROOM.tech ? " tech" : "");
@@ -501,7 +640,7 @@ function probeSection(r) {
   const fileText = def && def.prefix && def.prefix[r.card.lang] ? JSON.stringify(def.prefix[r.card.lang]) : null;
   return el("div", { class: "section" }, el("h3", { text: t("probeInfo") }), el("dl", { class: "kv" },
     el("dt", { text: t("colProbe") }), el("dd", null, el("span", { class: "mono", text: pb.probeId }), def && def.gate ? [" ", el("span", { class: "tag", text: tOr("gate_" + def.gate, def.gate) })] : null),
-    def && def.purpose ? [el("dt", { text: t("probeMeta") }), el("dd", { text: def.purpose })] : null,
+    def && def.purpose ? [el("dt", { text: t("probeMeta") }), el("dd", { text: remark(def.purpose) })] : null,
     el("dt", { text: t("probeTarget") }), el("dd", { text: t("targetN", { n: pb.targetStudentMessage }) }),
     el("dt", { text: t("probeSet") }), el("dd", { class: "mono", text: pb.probeSetVersion }),
     el("dt", { text: t("probeTape") }), el("dd", { class: "mono", text: pb.tutorSource }),
@@ -524,7 +663,7 @@ function runV3Section(r, rr) {
       el("span", { class: "tag" + (i.effective === "fail" ? " crit" : i.effective === "pending" ? " soft" : ""), text: t("eff_" + i.effective) }),
       i.overridesMachine ? el("span", { class: "tag accent", text: t("overridesTag") }) : null, i.undecidedFail ? el("span", { class: "tag crit", text: t("undecidedFailTag") }) : null,
       i.messages.length ? el("span", { class: "small faint", text: i.messages.map(n => t("itemAt", { n })).join(" · ") }) : null),
-    i.question ? el("div", { class: "small muted", text: t("itemQuestion") + colon() + i.question }) : null,
+    i.question ? el("div", { class: "small muted", text: t("itemQuestion") + colon() + remark(i.question) }) : null,
     i.quote ? el("div", { class: "small" }, el("span", { class: "faint", text: t("itemQuote") + " " }), el("q", { text: i.quote })) : null,
     i.note ? el("div", { class: "small muted", text: t("itemNote") + colon() + i.note }) : null))) : null, kv.childNodes.length ? kv : null);
 }

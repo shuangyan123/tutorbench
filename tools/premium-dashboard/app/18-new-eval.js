@@ -22,7 +22,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, NURSERY, fmtInt, oneOf, langShort, DEMO, M, PR, WB, WB_CAL_FIELDS, clear, crypto, el, ident, leadTitle, neProto, prChooser, prLive, prSwitch,
+/* global $, fig, NURSERY, fmtInt, oneOf, langShort, DEMO, M, PR, WB, WB_CAL_FIELDS, clear, crypto, el, ident, leadTitle, neProto, prChooser, prLive, prSwitch,
   preBlock, render, renderProto, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd,
   wbConfirm, wbConfirmed, wbErrorWord, wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate,
   wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState, wbTakePlan, wbTouch, wbUsd, workbenchAvailable */
@@ -395,7 +395,7 @@ function neRefresh() {
   const d = neNow(), sum = $("ne-sum");
   sum.replaceWith(neSummary(d));
   const h2 = $("ne-1-title");
-  if (h2) h2.textContent = d.batchId || t("neNoConfig");
+  if (h2) neTitle(h2.closest(".title"), d);
   renderNewLive();
 }
 // Plates II to V: Core's plan, its calls and money, the confirmation, and the run. Redrawn by the workbench's polling.
@@ -461,10 +461,19 @@ function neToFull() {
 }
 
 // ---------- Plate I: the setup ----------
+// Large, who is tested on how many cards, as it stands in the form now; the batch's own number under it, small.
+function neTitle(box, d) {
+  const lock = neLock(d.cards), who = d.tutors || [], n = d.cardScope === "one" ? 1 : lock && lock.state === "ok" ? lock.cards.length : null;
+  const names = who.length > 3 ? t("neTestN", { n: who.length }) : who.join(st.lang === "zh" ? "、" : ", ");
+  box.querySelector("h2").textContent = !d.batchId ? t("neNoConfig") : d.target === "calibrate" ? t("neTestCal") : !who.length ? t("neTestNobody") : n == null ? t("neTest", { w: names }) : t(n === 1 ? "neTestOn1" : "neTestOn", { w: names, n });
+  const id = box.querySelector(".plate-id");
+  id.textContent = d.batchId || ""; id.hidden = !d.batchId;
+}
 function nePlateOne(d) {
   const sec = el("section", { class: "sec wb-plate ne-plate", id: "ne-1", "aria-labelledby": "ne-1-title" });
-  sec.append(wbHead(1, d.mode === "quick" ? "neKind_quick" : "neKind_full", d.batchId || t("neNoConfig")));
+  sec.append(wbHead(1, d.mode === "quick" ? "neKind_quick" : "neKind_full", t("neNoConfig"), null, "—"));
   sec.querySelector("h2").id = "ne-1-title";
+  neTitle(sec.querySelector(".title"), d);
   const r = neConfig(d.config);
   const form = el("div", { class: "ne-form" });
   form.append(neConfigRow(d, r));
@@ -590,7 +599,9 @@ function neFixed(c, d, withBudget) {
   const who = m => (m ? el("span", { class: "ne-who" }, el("span", { class: "mono", text: m.id }), el("span", { class: "faint", text: m.provider + "/" + m.model + " @" + m.version })) : "—");
   const judges = el("div", { class: "ne-whos" }, ...c.judges.map(who), ...c.alternates.map(j => el("span", { class: "ne-alt" }, who(j), el("span", { class: "faint small", text: t("neAlternate") }))));
   // In a full evaluation the group heading above names these already.
-  const box = el("div", { class: "ne-fixed-box" }, d.mode === "quick" ? el("h3", { class: "ne-sub", text: t("neFixedQuick") }) : null,
+  const quick = d.mode === "quick", ne = neState();
+  const box = el(quick ? "details" : "div", { class: "ne-fixed-box", open: quick && ne.fixedOpen ? true : null, ontoggle: quick ? e => { ne.fixedOpen = e.currentTarget.open; } : null }, quick ? el("summary", null, el("span", { class: "ne-sub", text: t("neFixedQuick") }),
+    el("span", { class: "faint", text: t("neFixedLine", { s: c.student ? c.student.model : "—", j: c.judges.length, b: wbUsd(c.budgetUsd) }) })) : null,
     neRow("student", t("neStudent"), who(c.student)),
     neRow("panel", t("nePanel"), judges, { tip: t("nePanelTip") }),
     neRow("contract", t("neContract"), el("span", { class: "mono", text: c.judgeConfigVersion || "—" }), { tip: t("neContractTip") }),
@@ -689,23 +700,30 @@ function neSummary(d) {
   const lock = neLock(d.cards), C = d.cardScope === "one" ? 1 : lock && lock.state === "ok" ? lock.cards.length : null;
   const size = d.target === "calibrate" ? t("neSizeCal") : C == null || !Number.isSafeInteger(R) ? t("neSizeOpen", { t: T, l: L, r: Number.isSafeInteger(R) ? R : "?" })
     : oneOf(t("neSize", { t: T, c: C, l: L, r: R, n: T * C * L * R }));
-  box.append(neBuds(d, lock));
+  const buds = neBuds(d, lock);
+  // Three figures say it all: how many conversations, where the money stops, whether a plan can be made of it. What stands
+  // behind them is folded into one line.
+  box.append(el("div", { class: "ne-three" }, buds ? null : fig(t("neThreeSize"), "—", null, { cls: "na" }), buds,
+    el("div", { class: "ne-two" }, fig(t("neThreeMoney"), wbUsd(b.edited.config.budgetUsd), t("neThreeReplay"), { cls: "small-num", tip: t("wbBudgetTip") }),
+      fig(t("neThreeGo"), t(problems.length ? "neThreeNo" : "neThreeYes"), problems.length ? t(problems.length === 1 ? "neThreeLeft1" : "neThreeLeft", { n: problems.length }) : null, { cls: "word" }))));
   // Core's materials check says the structure is valid, and leaves fit (the plan's) and eligibility (unassessed) open.
   const ne = neState();
   const mats = w.helper ? (ne.mats.error ? wbErrorWord(ne.mats.error) : t("neMatsLine", { c: t("neCompat_" + (ne.mats.compatibility || "plan_required")), q: t("neQual_" + (ne.mats.qualification || "unassessed")) }))
     : t("neMatsPage");
   const facts = [[t("neSumSize"), size, t("neSizeTip")], [t("neEligibility"), t(d.mode === "quick" ? "neEligQuickShort" : "neEligFullShort")], [t("neRunMode"), t("wbMode_offline_replay")],
     [t("neSumMaterials"), mats, t("neMatsTip")]];
-  box.append(el("dl", { class: "ne-facts" }, ...facts.flatMap(([k, v, tip]) => [el("dt", { class: tip ? "hint" : null, text: k, "data-tip": tip || null, tabindex: tip ? "0" : null }), el("dd", { text: v })])));
+  const more = el("details", { class: "ne-more", open: ne.moreOpen ? true : null }, el("summary", { text: [b.changed.length ? t("neChangedN", { n: b.changed.length }) : t("neChangedNone"), t(d.mode === "quick" ? "neEligQuickShort" : "neEligFullShort")].join(" · ") }));
+  more.addEventListener("toggle", () => { ne.moreOpen = more.open; });
+  more.append(el("dl", { class: "ne-facts" }, ...facts.flatMap(([k, v, tip]) => [el("dt", { class: tip ? "hint" : null, text: k, "data-tip": tip || null, tabindex: tip ? "0" : null }), el("dd", { text: v })])));
   // What changes against the chosen config, field by field, with the value before and after.
   const was = { batchId: c.batchId, languages: c.languages.join(", "), repeats: c.repeats, budgetUsd: wbUsd(c.budgetUsd), reserveUsd: wbUsd(c.reserveUsd),
     hardCapUsd: c.hardCapUsd == null ? "—" : wbUsd(c.hardCapUsd), tutors: c.tutors.map(x => x.id).join(", "), purpose: c.purpose || "—" };
   const now = { batchId: b.edited.config.batchId, languages: (b.edited.config.languages || []).join(", "), repeats: b.edited.config.repeats, budgetUsd: wbUsd(b.edited.config.budgetUsd),
     reserveUsd: wbUsd(b.edited.config.reserveUsd ?? null), hardCapUsd: b.edited.config.hardCapUsd == null ? "—" : wbUsd(b.edited.config.hardCapUsd),
     tutors: (b.edited.config.tutors || []).map(x => x.id).join(", "), purpose: b.edited.config.purpose || "—" };
-  box.append(el("h4", { class: "ne-sum-k", text: b.changed.length ? t("neChangedN", { n: b.changed.length }) : t("neChangedNone") }));
-  if (b.changed.length) box.append(el("dl", { class: "ne-changes" }, ...b.changed.flatMap(k => [el("dt", { text: t("neField_" + k) }),
+  if (b.changed.length) more.append(el("h4", { class: "ne-sum-k", text: t("neChangedN", { n: b.changed.length }) }), el("dl", { class: "ne-changes" }, ...b.changed.flatMap(k => [el("dt", { text: t("neField_" + k) }),
     el("dd", null, el("span", { class: "was mono", text: String(was[k]) }), el("span", { class: "to", "aria-label": t("neTo") }, " → "), el("span", { class: "mono", text: String(now[k]) }))])));
+  box.append(more);
   if (problems.length) box.append(el("div", { class: "ne-problems", role: "status" }, el("h4", { class: "ne-sum-k", text: t("neProblems") }), el("ul", null, ...problems.map(p => el("li", { text: p })))));
   // Making the plan: the helper asks Core; without it, the same plan command to copy, and the edited config to save.
   const row = el("div", { class: "wb-actions" });
