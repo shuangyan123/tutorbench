@@ -1189,6 +1189,11 @@ test("the Observatory: a page about it, and the tool itself on the synthetic sam
     for (const script of scripts) {
       assert.equal(await page(script), await readFile(join(tool, script.slice("observatory/try/".length)), "utf8"), script);
     }
+    // named before the first of them, with the samples: the policy's meta tag stops the browser from looking ahead, and
+    // forty scripts one after the other leave the paper empty for seconds
+    const named = [...html.slice(0, html.indexOf("<script src=")).matchAll(/<link rel="preload" as="script"(?: fetchpriority="low")? href="([^"]+)">/gu)]
+      .map(([, href]) => posix.normalize(posix.join(posix.dirname(file), href!)));
+    assert.deepEqual(named, [...scripts, "observatory-guide.js", ...["sample-data", "instruments-sample", "workbench-sample"].map((name) => `observatory/try/sample/${name}.js`)], file);
   }
   assert.doesNotMatch(await page("observatory-guide.js"), /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|import)\b/u, "the notes connect nowhere either");
   for (const sample of ["sample-data.js", "instruments-sample.js", "workbench-sample.js"]) {
