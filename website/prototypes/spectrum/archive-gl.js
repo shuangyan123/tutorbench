@@ -281,6 +281,13 @@
   var CROP_TALL = [23, 40, 377, 532];
   var PRINT = [0.042, 0.033, 0.948, 0.969];
   var images = {};
+  // the page's stylesheet names the same pictures, on the published site with a version (?v=…): the same address, so
+  // that nothing is fetched twice
+  var sheets = Array.prototype.map.call(document.querySelectorAll("style[data-sheet]"), function (el) { return el.textContent; }).join("");
+  function part(name) {
+    var file = "assets/archive/parts/" + name, at = sheets.indexOf(file + "?v=");
+    return new URL(at < 0 ? file : file + /^\?v=\w+/.exec(sheets.slice(at + file.length, at + file.length + 24))[0], here).href;
+  }
   function picture(name) {
     if (!images[name]) {
       images[name] = new Promise(function (done, fail) {
@@ -288,7 +295,7 @@
         img.decoding = "async";
         img.onload = function () { done(img); };
         img.onerror = fail;
-        img.src = new URL("assets/archive/parts/" + name, here).href;
+        img.src = part(name);
       });
     }
     return images[name];
@@ -441,10 +448,18 @@
     sx.drawImage(img, CROP_TALL[0], CROP_TALL[1], CROP_TALL[2], CROP_TALL[3], 0, 0, CROP_TALL[2], CROP_TALL[3]);
     upload(card.front, scratch);
   }
+  // one card after another, with room between them for the page to answer the reader; a newer round stops an older one
+  var round = 0;
+  function rest() { return new Promise(function (done) { window.setTimeout(done, 0); }); }
   function backs() {
-    return Promise.all(cards.map(function (card) {
-      return picture("card-" + card.type + "-bare.webp").then(function (base) { drawBack(card, base); });
-    })).then(function () { dirty = true; wake(); });
+    var mine = ++round;
+    return cards.reduce(function (before, card) {
+      return before.then(function () { return picture("card-" + card.type + "-bare.webp"); }).then(function (base) {
+        if (mine !== round) return undefined;
+        drawBack(card, base);
+        return rest();
+      });
+    }, Promise.resolve()).then(function () { if (mine === round) { dirty = true; wake(); } });
   }
   // the words wait for their typefaces; drawn again when the language changes or a face arrives late
   function fontsFor() {

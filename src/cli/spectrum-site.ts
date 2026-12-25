@@ -3,7 +3,8 @@ import { dirname, join, posix } from "node:path";
 import { gzipSync } from "node:zlib";
 import ts from "typescript";
 import { cdata, essayBody, type EssayBody } from "./essay-feed.js";
-import { withSecurityPolicy } from "./security-policy.js";
+import { FONT_SHEET, PageFonts, withPageFamilies, type PageFontPlan } from "./page-fonts.js";
+import { CLOSED_PAGES, withSecurityPolicy } from "./security-policy.js";
 
 /**
  * Publishes the Spectrum redesign (website/prototypes/spectrum) as the public site.
@@ -43,8 +44,8 @@ export function isSpectrumSiteFile(relativePath: string): boolean {
   // blender-venv is a local, gitignored render environment, never part of the site
   if (top === "render" || top === "tools" || top === "blender-venv") return false;
   if (relativePath === "README.md" || relativePath === "journal-sample.html") return false;
-  // only the K_ cover sequence is used; earlier cover renders stay in the repository
-  return !/^assets\/cover\/(?!K_)/.test(relativePath);
+  // only the K_ cover sequence and its reel are used; earlier cover renders stay in the repository
+  return !/^assets\/cover\/(?!K_|reel-)/.test(relativePath);
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -114,6 +115,40 @@ export function minifyCss(css: string): string {
       .replace(/;\}/gu, "}"))
     .join("")
     .trim() + "\n";
+}
+
+const OWN_SHEETS = /(?:<link rel="stylesheet" href="[^"]+\.css">\n)+/u;
+/**
+ * Writes a page's stylesheets into the page. A first visit then paints from the page alone, one round trip sooner, and
+ * the script that sends a Chinese reader across runs at once instead of waiting for them. The fonts' sheet stays a file of
+ * its own (it is switched on after the first paint), and so does the one for readers without scripts.
+ */
+export function withOwnStyles(html: string, { output, absolute, basePath }: Pick<PageContext, "output" | "absolute" | "basePath">, sheets: ReadonlyMap<string, string>): string {
+  const links = OWN_SHEETS.exec(html);
+  // the Observatory's tool page keeps the tool's own look as the tool has it
+  if (links === null || CLOSED_PAGES.test(output)) return html;
+  const root = absolute ? `${basePath}/` : "../".repeat(output.split("/").length - 1);
+  const css = [...links[0].matchAll(/href="([^"]+)"/gu)].map(([, href = ""]) => {
+    const file = absolute ? href.slice(root.length) : posix.normalize(posix.join(posix.dirname(output), href));
+    const sheet = sheets.get(file);
+    if (sheet === undefined) throw new Error(`Spectrum page ${output} names a stylesheet that is not published: ${href}`);
+    // an element each: a rule left open at the end of one sheet must not run on into the next
+    return `<style data-sheet>${sheet.trimEnd().replace(/url\((["']?)assets\//gu, (_match, quote: string) => `url(${quote}${root}assets/`)}</style>\n`;
+  });
+  return html.replace(OWN_SHEETS, () => css.join(""));
+}
+
+const OWN_SCRIPT = /<script src="([^"]+)">/gu;
+/**
+ * Names a page's scripts in its head. A browser looks ahead in a page for the files it will need, but not for scripts
+ * once a page brings its own security policy: it then finds each only after the one before has run, a round trip apiece.
+ * The Observatory's tool page has such lines already (tools/build-observatory.mjs). Low priority: the first screen's
+ * letters and pictures go first.
+ */
+export function withScriptsAhead(html: string): string {
+  if (html.includes('<link rel="preload" as="script"')) return html;
+  const lines = [...html.matchAll(OWN_SCRIPT)].map(([, src = ""]) => `<link rel="preload" as="script" fetchpriority="low" href="${src}">\n`);
+  return html.replace("</head>", () => `${lines.join("")}</head>`);
 }
 
 interface PageContext {
@@ -536,14 +571,21 @@ export function essayListData(html: string, head: string, zh: boolean): string |
 }
 
 /**
- * Pages of this site are fetched while the pointer rests on their link, so a click opens them at once
- * (speculation rules: Chrome, Edge and Safari; other browsers ignore the block). Only the page itself is
- * fetched ahead, never run; files and the other addresses of a filtered list are left alone. The rules
- * are an inline block, allowed by its hash like the page's scripts (security-policy.ts).
+ * Pages of this site are got ready while the pointer rests on their link, so a click opens them at once
+ * (speculation rules: Chrome, Edge and Safari; other browsers ignore the block). With a mouse the page is
+ * opened out of sight, pictures and typefaces included (prerender; spectrum.js marks such a reader with
+ * data-hover); on a touch screen, where a link comes into view long before anyone means to press it, only
+ * the page itself is fetched ahead, never run. The Observatory's tool page is only fetched: it is an
+ * application, not a page to leaf to. Files and the other addresses of a filtered list are left alone. The
+ * rules are an inline block, allowed by its hash like the page's scripts (security-policy.ts).
  */
 export function prefetchRules(basePath: string | undefined): string {
   const root = `${(basePath ?? "").replace(/\/$/u, "")}/`;
-  const rules = { prefetch: [{ where: { and: [{ href_matches: `${root}*/` }, { not: { selector_matches: "[rel~=nofollow], [download]" } }] }, eagerness: "moderate" }] };
+  const pages = [{ href_matches: [root, `${root}*/`] }, { not: { selector_matches: "[rel~=nofollow], [download]" } }];
+  const rules = {
+    prefetch: [{ where: { and: pages }, eagerness: "moderate" }],
+    prerender: [{ where: { and: [...pages, { selector_matches: "html[data-hover] a" }, { not: { href_matches: `${root}*observatory/try/` } }] }, eagerness: "moderate" }],
+  };
   return `<script type="speculationrules">${JSON.stringify(rules)}</script>`;
 }
 
@@ -843,15 +885,26 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
     await writeFile(destination, output.endsWith(".html") ? withSecurityPolicy(content, output) : content, "utf8");
   };
 
+  const sheets = new Map<string, string>();
   for (const file of files) {
     if (pages.has(file)) continue;
     const destination = join(outputDirectory, file);
     if (await exists(destination)) throw new Error(`Spectrum asset ${file} would replace an existing site file.`);
     await mkdir(dirname(destination), { recursive: true });
-    if (file.endsWith(".css")) await writeFile(destination, minifyCss(await readFile(join(prototypeRoot, file), "utf8")), "utf8");
+    if (file.endsWith(".css")) {
+      const css = minifyCss(await readFile(join(prototypeRoot, file), "utf8"));
+      const published = file === FONT_SHEET ? css : withPageFamilies(css);
+      if (file !== FONT_SHEET) sheets.set(file, published);
+      await writeFile(destination, published, "utf8");
+    }
     else if (file.endsWith(".js") && !file.includes("/")) await writeFile(destination, minifyJs(await readFile(join(prototypeRoot, file), "utf8"), file), "utf8");
     else await copyFile(join(prototypeRoot, file), destination);
   }
+
+  const fonts = new PageFonts(
+    minifyCss(await readFile(join(prototypeRoot, FONT_SHEET), "utf8")),
+    JSON.parse(await readFile(join(prototypeRoot, "tools/font-pages.json"), "utf8")) as PageFontPlan,
+  );
 
   // the Journal's feed, announced in the head of every page in its language (the footer links it too),
   // so a feed reader pointed at any page finds it
@@ -904,7 +957,8 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
         const feed = feeds.get(zh);
         const essays = source === "blog/index.html" ? essayListData(html, shared, zh) : undefined;
         const head = [shared, feed, essays, source === NOT_FOUND ? undefined : prefetchRules(basePath)].filter((part) => part !== undefined).join("\n");
-        const rendered = renderPage(html, context, head);
+        const whole = renderPage(html, context, head);
+        const rendered = withScriptsAhead(withOwnStyles(context.absolute ? whole : fonts.apply(whole, output), context, sheets));
         await write(output, rendered);
         const address = JOURNAL_ESSAY.test(output) ? metaContent(shared, "property", "og:url") : undefined;
         const body = address === undefined ? undefined : essayBody(rendered, address, zh);
@@ -914,6 +968,8 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
       }
     }
   }
+  for (const [sheet, css] of fonts.sheets) await write(sheet, css);
+  if (fonts.stale.length > 0) console.log(`${fonts.stale.length} pages load the whole Chinese faces: their text is newer than tools/font-pages.json (tools/build-fonts.py --pages).`);
   for (const zh of feeds.keys()) {
     const feed = journalFeed(legacyPages, zh, bodies);
     if (feed !== undefined) await write(`${zh ? ZH_PREFIX : ""}${FEED_FILE}`, feed.xml);

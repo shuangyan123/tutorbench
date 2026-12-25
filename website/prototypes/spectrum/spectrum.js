@@ -9,6 +9,12 @@
   var reduceQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
   function reduced() { return reduceQuery.matches || root.getAttribute("data-motion") === "reduce"; }
   function lang() { return root.getAttribute("data-lang") === "zh" ? "zh" : "en"; }
+  // a reader with a mouse: a page is opened ahead while the pointer rests on its link (the build's speculation rules)
+  window.addEventListener("pointermove", function mouse(event) {
+    if (event.pointerType !== "mouse") return;
+    window.removeEventListener("pointermove", mouse);
+    root.setAttribute("data-hover", "");
+  }, { passive: true });
 
   /* ------------------------------------------------------------ 0 a new page opens at its top
      Some preview hosts carry the previous page's scroll position across a link. A new page starts at
@@ -444,8 +450,9 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll("main img"), function (im) {
       if (im.closest("[data-still], .ax-ring, .ax-dig, .stage") || (im.getAttribute("width") || 0) < 200 || /\.svg/.test(im.src)) return;
-      // a picture that only looks in at the foot of the first screen is there from the start as well
-      if (im.getBoundingClientRect().top < window.innerHeight) { if (!im.complete) develop(im); return; }
+      // a picture that only looks in at the foot of the first screen is there from the start as well; one of these that
+      // is a moment behind this script simply appears, and only a late one develops
+      if (im.getBoundingClientRect().top < window.innerHeight) { if (!im.complete) window.setTimeout(function () { if (!im.complete) develop(im); }, 700); return; }
       im.setAttribute("data-dev", "");
       shows.observe(im);
     });
@@ -453,6 +460,7 @@
   // a picture develops when it is both in view and here; until then its stand-in shows (data-soft)
   function develop(im) {
     var go = function () {
+      if (document.prerendering) { im.removeAttribute("data-dev"); return; }   // here before the page is: nothing to wait for
       im.setAttribute("data-dev", "in");
       im.addEventListener("animationend", function () { im.removeAttribute("data-dev"); }, { once: true });
     };
@@ -816,6 +824,45 @@
     window.addEventListener("load", runReaders);
     runReaders();
   }
+
+  /* ------------------------------------------------------------ 8 a page opened ahead of the click
+     Out of sight nothing is laid out, and a typeface is only asked for by laid-out text. So such a page is
+     laid out once when it has loaded and again when its typefaces are here: the click only has to show it. */
+  if (document.prerendering) window.addEventListener("load", function () {
+    void document.body.offsetHeight;
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { void document.body.offsetHeight; });
+  }, { once: true });
+
+  /* ------------------------------------------------------------ 9 once the published page stands */
+  (function () {
+    if (!root.hasAttribute("data-route-lang")) return;
+    var sheet = document.querySelector("link[data-fonts][data-more]"), site = document.currentScript.src.replace(/[^/]*$/, "");
+    window.addEventListener("load", function () { (window.requestIdleCallback || window.setTimeout)(function () { faces(); keep(); }); }, { once: true });
+    // A page starts with the font files cut to its own text. The list of the whole Chinese faces follows now, for
+    // words that only come up later (search results, a new choice).
+    function faces() {
+      if (!sheet) return;
+      var more = document.createElement("link");
+      more.rel = "stylesheet";
+      more.href = site + "fonts-more.css";
+      document.head.appendChild(more);
+    }
+    // The site's own files are kept for the next visit (sw.js). Those this page has already loaded are handed over from
+    // the browser's cache, so they are not asked for again then.
+    function keep() {
+      if (!navigator.serviceWorker || !window.fetch) return;
+      var had = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register(site + "sw.js").then(function () {
+        if (had) return;
+        navigator.serviceWorker.addEventListener("controllerchange", function () {
+          var files = performance.getEntriesByType("resource").map(function (file) { return file.name; }).filter(function (name) { return name.indexOf(site) === 0 && /\?v=/.test(name); });
+          (function next() {   // one after another: the reader may be scrolling
+            if (files.length) window.fetch(files.shift(), { cache: "force-cache", priority: "low" }).catch(function () { /* the next visit asks for it */ }).then(next);
+          })();
+        }, { once: true });
+      }).catch(function () { /* a browser that keeps nothing (a private window) loads the site as before */ });
+    }
+  })();
 
   /* ------------------------------------------------------------ wiring */
   var ticking = false;

@@ -32,6 +32,7 @@
 .ob .line { visibility: hidden; } .ob-stand canvas { position: absolute; inset: 0 auto auto 0; }
 .ob[data-flowers="no"] .line { visibility: visible; }
 .ob[data-flowers="no"] canvas { display: none; }
+.ob.planting :is(.ob-field, .ob-wait) canvas { visibility: hidden; }
 .ob :is(.ob-one, .ob-field, .ob-wait) svg { fill: none; stroke: #434a63; stroke-width: 1.4px; stroke-linecap: round; }
 .ob :is(.ob-one, .ob-field, .ob-wait) svg > * { vector-effect: non-scaling-stroke; }
 .ob :is(.ob-one, .ob-field, .ob-wait) svg .x { stroke: var(--ob-red); }

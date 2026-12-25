@@ -45,9 +45,10 @@
       function faces() { var list = []; document.fonts.forEach(function (f) { list.push(f); }); return list; }
       function plain(name) { return String(name).replace(/["']/g, "").trim(); }
       // asked for and not here yet: Safari reports such a face as "error" until it arrives
+      // (a stand-in, "... Fallback", is a font of the reader's own: a system without it is not a slow connection)
       function waiting(f) { return f.status === "loading" || f.status === "error"; }
       var watch = window.setInterval(function () {
-        faces().forEach(function (f) { if (waiting(f) && asked.indexOf(f) < 0) { asked.push(f); since.push(Date.now()); } });
+        faces().forEach(function (f) { if (waiting(f) && !/ Fallback$/.test(plain(f.family)) && asked.indexOf(f) < 0) { asked.push(f); since.push(Date.now()); } });
       }, 250);
       window.setTimeout(function () {
         window.clearInterval(watch);
@@ -69,7 +70,7 @@
     try { cached = window.localStorage.getItem(KEY); } catch (e) { /* storage is optional */ }
     var paint = window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
       PerformanceObserver.supportedEntryTypes.indexOf("paint") >= 0;
-    if (cached || !paint) { use(); return; }
+    if (cached || !paint || document.prerendering) { use(); return; }   // opened ahead of a click: there is no first paint to wait for
     var observer = new PerformanceObserver(function (list) {
       if (list.getEntriesByName("first-contentful-paint").length) { observer.disconnect(); use(); }
     });

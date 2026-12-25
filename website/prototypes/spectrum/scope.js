@@ -67,10 +67,10 @@ void main() {
   float al = smoothstep(1., 1. - px*1.6, r);
   o = vec4(c*al, al);
 }`;
-  var FILES = [["tB", "back", 1], ["tM", "mid", 1], ["tF", "front", 1], ["bM", "mid-bend", 0], ["bF", "front-bend", 0]];
+  var FILES = [["tB", 1], ["tM", 1], ["tF", 1], ["bM", 0], ["bF", 0]];   // the name in the shader, and whether it holds colors
   var OFF = .285;                           // how far from the middle of the chamber the mirrors meet
 
-  // opts: dir (where the pictures are), ready(scope), failed()
+  // opts: files (the pictures, in the order above), ready(scope), failed()
   window.kaleidoscope = function (canvas, opts) {
     var gl = null;
     try { gl = canvas.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" }); } catch { /* no WebGL here */ }
@@ -90,7 +90,7 @@ void main() {
     function upload(im, i) {
       gl.activeTexture(gl.TEXTURE0 + i); textures[i] = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, textures[i]);
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-      gl.texImage2D(gl.TEXTURE_2D, 0, FILES[i][2] ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texImage2D(gl.TEXTURE_2D, 0, FILES[i][1] ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.uniform1i(U[FILES[i][0]], i);
@@ -130,7 +130,7 @@ void main() {
     var left = FILES.length, broken = false;
     FILES.forEach(function (f, i) {
       var im = new Image(); im.decoding = "async";
-      im.src = opts.dir + f[1] + ".webp";
+      im.src = opts.files[i];
       im.decode().then(function () {        // decoded off the page's own thread, then handed to the graphics card
         images[i] = im; upload(im, i); if (i === 0) size = im.naturalWidth;
         if (!--left && !broken) opts.ready({ draw: draw, best: best, cost: cost });

@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { builtFileForUrl, changedSitemapUrls, INDEXNOW_KEY, indexNowPayload, sitemapUrls } from "../src/cli/indexnow.js";
+import { withoutDelivery } from "../src/cli/site-cache.js";
 
 const SITE = "https://teachometry.com";
 
@@ -45,6 +46,14 @@ test("IndexNow submits only the pages whose built bytes differ from what the liv
   } finally {
     await rm(out, { recursive: true, force: true });
   }
+});
+
+test("IndexNow does not submit a page that only names new versions of its files, or carries a changed stylesheet", () => {
+  const page = (version: string, css: string, text: string): string => `<head>\n<style data-sheet>${css}</style>\n<style data-sheet>b{}</style>\n<link rel="preload" as="script" fetchpriority="low" href="a.js?v=${version}">\n</head><img src="a.webp?v=${version}"><a href="?v=2">${text}</a>`;
+  const live = withoutDelivery(page("0123456789", "a{}", "text"));
+  assert.equal(live, '<head>\n</head><img src="a.webp"><a href="?v=2">text</a>');
+  assert.equal(withoutDelivery(page("abcdef0123", "a{color:red}", "text")), live);
+  assert.notEqual(withoutDelivery(page("0123456789", "a{}", "new text")), live);
 });
 
 test("the IndexNow payload names the host and the key file the build serves at the site root", () => {

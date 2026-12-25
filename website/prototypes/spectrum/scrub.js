@@ -1,7 +1,7 @@
-/* global document, window, Image, requestAnimationFrame, matchMedia, devicePixelRatio, navigator, IntersectionObserver */
+/* global document, window, Image, requestAnimationFrame, matchMedia, devicePixelRatio, navigator, IntersectionObserver, URL */
 /* Teachometry · a picture that moves with the page. The published still is a figure's <img>; as the reader
    scrolls, the part of it that moves is drawn over it from numbered frames of the same scene
-   (render/frames.py). Frame 0 is the still itself, so without scripts, with reduced motion or on a slow
+   (render/frames.py), which come as one small file (reel.js), or one by one to a browser that cannot decode it. Frame 0 is the still itself, so without scripts, with reduced motion or on a slow
    line the picture simply stands. A page can follow along: the figure carries --t, 0 to 1.
    data-rest  the places where the picture may come to a stop: when the reader stops between two of them it goes
               on by itself to the next one in the direction they were going, so nothing is left hanging in the air
@@ -11,13 +11,13 @@
    Everything moves by the clock, not by the frame: a 160 Hz screen shows the same movement, only smoother. */
 (function () {
   "use strict";
-  var root = document.documentElement;
+  var root = document.documentElement, BASE = (document.currentScript && document.currentScript.src || "").replace(/[^/]*$/, "");
   var still = matchMedia("(prefers-reduced-motion: reduce)").matches || root.getAttribute("data-motion") === "reduce" || (navigator.connection && navigator.connection.saveData);
   Array.prototype.forEach.call(document.querySelectorAll("[data-scrub]"), function (fig) {
     var img = fig.querySelector("img"), n = +fig.getAttribute("data-frames"), box = fig.getAttribute("data-box").split(" ").map(Number);
     var from = +(fig.getAttribute("data-from") || 0), over = +(fig.getAttribute("data-over") || .8);
     var track = fig.hasAttribute("data-track") ? document.querySelector(fig.getAttribute("data-track")) : fig;
-    var frames = [], cv = null, cx = null, t = 0, want = 0, hold = 0, shown = -1, busy = false, near = false, asked = false, clock = 0;
+    var frames = [], cv = null, cx = null, t = 0, want = 0, hold = 0, shown = -1, busy = false, near = false, asked = false, clock = 0, reel = null, idle = 0;
     var rests = (fig.getAttribute("data-rest") || "").split(" ").filter(Boolean).map(Number), rest = null, last = 0, way = 1, stopped = 0, glide = false;
     var plays = +(fig.getAttribute("data-plays") || 0), seen = false, there = 0, pace = plays ? 1 / plays : .3;
 
@@ -41,12 +41,14 @@
       var cw = Math.round(w * box[2] * k), ch = Math.round(h * box[3] * k);
       if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; shown = -1; }
     }
+    function has(k) { return reel ? !!reel.frames[k] : !!(frames[k] && frames[k].ok); }
     function draw() {
       if (!cv) return;
       var i = Math.round(t * (n - 1)), k = i, d = 1;
-      while (!(frames[k] && frames[k].ok) && d < n) { k = frames[i - d] && frames[i - d].ok ? i - d : frames[i + d] && frames[i + d].ok ? i + d : k; d += 1; }
-      if (!(frames[k] && frames[k].ok) || k === shown) return;
-      shown = k; cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(frames[k], 0, 0, cv.width, cv.height);
+      if (reel) reel.seek(i, Math.round(want * (n - 1)));
+      while (!has(k) && d < n) { k = has(i - d) ? i - d : has(i + d) ? i + d : k; d += 1; }
+      if (!has(k) || k === shown) return;
+      shown = k; cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(reel ? reel.frames[k] : frames[k], 0, 0, cv.width, cv.height);
     }
     function step(now) {
       var gap = want - t, dt = clock ? Math.min(.05, (now - clock) / 1000) : 1 / 60, d = gap * (1 - Math.exp(-10.5 * dt));
@@ -58,7 +60,7 @@
     }
     // a page can hold the picture further along than the reader has come ("scrub-hold", 0 to 1)
     fig.addEventListener("scrub-hold", function (e) { hold = e.detail; glide = rests.length > 0 || plays > 0; go(); });
-    function play() { if (seen && there >= n / 2 && hold < 1) { hold = 1; glide = true; go(); } }
+    function play() { if (seen && (reel ? reel.there >= reel.kept / 2 : there >= n / 2) && hold < 1) { hold = 1; glide = true; go(); } }
     function go() {
       var p = place();
       if (rest !== null) { if (way > 0 ? p >= rest : p <= rest) rest = null; else p = rest; }
@@ -77,14 +79,22 @@
       }, 140);
     }
 
-    // the frames come once the page has loaded and the picture is near, every fourth first
+    // the frames come once the page has loaded and the picture is near: the reel, or every fourth frame first
     function load() {
       if (asked) return; asked = true;
       cv = document.createElement("canvas"); cv.setAttribute("aria-hidden", "true"); cx = cv.getContext("2d");
       cv.style.cssText = "position:absolute;pointer-events:none";
       img.parentNode.insertBefore(cv, img.nextSibling); fit();
       var large = fig.hasAttribute("data-scrub-l") && cv.offsetWidth / box[2] * (devicePixelRatio || 1) > +fig.getAttribute("data-l") * 1.1;
-      var set = fig.getAttribute(large ? "data-scrub-l" : window.innerWidth <= 640 && fig.hasAttribute("data-scrub-m") ? "data-scrub-m" : "data-scrub").replace(/00\.webp$/, ""), order = [], s;
+      var set = fig.getAttribute(large ? "data-scrub-l" : window.innerWidth <= 640 && fig.hasAttribute("data-scrub-m") ? "data-scrub-m" : "data-scrub").replace(/00\.webp$/, "");
+      var folder = function () { reel = null; one(set); };
+      import(BASE + "reel.js").then(function (m) {
+        return m.openReel({ dir: new URL(set, document.baseURI).href, n: n, size: function () { return [cv.width, cv.height]; }, budget: 150e6, changed: function () { draw(); if (plays) play(); }, refused: folder });
+      }).then(function (r) { if (!r) { folder(); return; } reel = r; r.fetch([0]); draw(); }).catch(folder);
+    }
+    // frame by frame, out of the folder
+    function one(set) {
+      var order = [], s;
       [4, 2, 1].forEach(function (gap) { for (s = 0; s < n; s += gap) if (order.indexOf(s) < 0) order.push(s); });
       (function next() {
         if (!order.length) return;
@@ -94,10 +104,10 @@
       })();
     }
     function start() {
-      new IntersectionObserver(function (es) { near = es[es.length - 1].isIntersecting; if (near) { load(); go(); } }, { rootMargin: "60% 0px" }).observe(fig);
+      new IntersectionObserver(function (es) { near = es[es.length - 1].isIntersecting; window.clearTimeout(idle); if (near) { load(); if (reel) draw(); go(); } else if (reel) idle = window.setTimeout(function () { reel.sleep(); }, 4000); }, { rootMargin: "60% 0px" }).observe(fig);
       if (plays) new IntersectionObserver(function (es) { if (es[es.length - 1].isIntersecting) { seen = true; play(); } }, { threshold: .5 }).observe(fig);
       else { last = place(); window.addEventListener("scroll", scrolled, { passive: true }); }
-      window.addEventListener("resize", function () { if (cv) { fit(); draw(); } go(); });
+      window.addEventListener("resize", function () { if (cv) { fit(); if (reel) reel.resize(); draw(); } go(); });
     }
     if (document.readyState === "complete") start(); else window.addEventListener("load", start);
   });

@@ -45,9 +45,10 @@
       function faces() { var list = []; document.fonts.forEach(function (f) { list.push(f); }); return list; }
       function plain(name) { return String(name).replace(/["']/g, "").trim(); }
       // asked for and not here yet: Safari reports such a face as "error" until it arrives
+      // (a stand-in, "... Fallback", is a font of the reader's own: a system without it is not a slow connection)
       function waiting(f) { return f.status === "loading" || f.status === "error"; }
       var watch = window.setInterval(function () {
-        faces().forEach(function (f) { if (waiting(f) && asked.indexOf(f) < 0) { asked.push(f); since.push(Date.now()); } });
+        faces().forEach(function (f) { if (waiting(f) && !/ Fallback$/.test(plain(f.family)) && asked.indexOf(f) < 0) { asked.push(f); since.push(Date.now()); } });
       }, 250);
       window.setTimeout(function () {
         window.clearInterval(watch);
@@ -69,7 +70,7 @@
     try { cached = window.localStorage.getItem(KEY); } catch (e) { /* storage is optional */ }
     var paint = window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
       PerformanceObserver.supportedEntryTypes.indexOf("paint") >= 0;
-    if (cached || !paint) { use(); return; }
+    if (cached || !paint || document.prerendering) { use(); return; }   // opened ahead of a click: there is no first paint to wait for
     var observer = new PerformanceObserver(function (list) {
       if (list.getEntriesByName("first-contentful-paint").length) { observer.disconnect(); use(); }
     });
@@ -266,7 +267,7 @@
     </section>
     <section id="privacy" aria-labelledby="contact-privacy-title">
       <h2 id="contact-privacy-title"><span class="en">No cookies, no tracking.</span><span class="zh" lang="zh-CN">不设 cookie，也不追踪你。</span></h2>
-      <p class="en">No analytics, ads or third-party scripts. Settings such as your language, and how far you have read an essay, stay on your own device. The site is hosted on GitHub Pages, which logs IP addresses for security (<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noreferrer">GitHub’s privacy statement</a>).</p><p class="zh" lang="zh-CN">没有统计、广告和第三方脚本。语言等设置，还有每篇札记读到哪里，都只存在你自己的设备上。网站托管在 GitHub Pages，GitHub 会出于安全记录 IP 地址（<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noreferrer">隐私声明</a>）。</p>
+      <p class="en">No analytics, ads or third-party scripts. Settings such as your language, and how far you have read an essay, stay on your own device, and so does the copy of the site’s files that opens your next visit faster. The site is hosted on GitHub Pages, which logs IP addresses for security (<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noreferrer">GitHub’s privacy statement</a>).</p><p class="zh" lang="zh-CN">没有统计、广告和第三方脚本。语言等设置，还有每篇札记读到哪里，都只存在你自己的设备上；让你下次打开更快的那份网站文件，也只存在那里。网站托管在 GitHub Pages，GitHub 会出于安全记录 IP 地址（<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noreferrer">隐私声明</a>）。</p>
     </section>
   </div>
 </main>

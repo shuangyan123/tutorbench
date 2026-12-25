@@ -82,6 +82,16 @@ const requiredFiles = [
   "cover.js",
   "assets/cover/K_000.webp",
   "assets/cover-m/K_000.webp",
+  // the moving pictures as reels, the pages' own font sheets, and what keeps files between visits (README, "Fonts and speed")
+  "reel.js",
+  "reel-worker.js",
+  "assets/cover/reel-00.ivf",
+  "assets/cover-m/reel-00.ivf",
+  "assets/arch/f/reel-00.ivf",
+  "fonts-more.css",
+  "fonts/latin.css",
+  "fonts/zh-cn.css",
+  "sw.js",
   "assets/logo/favicon.svg",
   "zh-cn/models/profile/index.html",
 ];

@@ -38,9 +38,9 @@ metadata and linked from the Journal's pages. Each entry carries the whole essay
 
 Privacy. The site sets no cookies and loads nothing from other hosts (no analytics, no fonts, no
 scripts), so it needs no consent banner. What it keeps in the reader's browser is three local notes
-(language, fonts already fetched, and the place on the page while switching language). The Contact
-page says so under `#privacy`, linked from every footer; update that text before adding anything
-that stores or sends data.
+(language, fonts already fetched, and the place on the page while switching language) and a copy of its
+own files for the next visit (`sw.js`). The Contact page says so under `#privacy`, linked from every
+footer; update that text before adding anything that stores or sends data.
 
 Open it with any static server from this folder:
 
@@ -105,6 +105,43 @@ the next page tries again. Pages opened at an `#anchor` are re-seated on it afte
 out only the first screen. The build strips comments and spare whitespace from the stylesheets.
 Checked with Lighthouse (mobile): 91–99 across the sections, 98 on the Chinese home page.
 
+- **A Chinese page's own characters** (`src/cli/page-fonts.ts`). The files above hold the whole site's
+  characters, and a page that shows one character of a file fetches all of it. So each published page has
+  files cut to exactly what it shows (`assets/fonts/pages/`, `tools/font-pages.json`), named "Noto Serif SC
+  Page" and so on in front of the whole faces; `fonts-more.css` brings the whole faces once the page has
+  loaded, for words that come up later. A page whose text has changed since then simply loads the whole
+  faces again, and the build prints how many do; a test fails when it is more than one page in ten. To
+  bring them up to date after a change of text (about four minutes; needs Playwright's Chromium):
+
+      npm run website:build
+      node website/prototypes/spectrum/tools/measure-fonts.mjs website/dist /tmp/font-usage.json
+      python3 website/prototypes/spectrum/tools/build-fonts.py --pages /tmp/font-usage.json
+
+- **Moving pictures are reels** (`reel.js`, `reel-worker.js`, `tools/build-reels.py`). The cover's 120
+  frames, the wring, the drawer, the drum and the arch are short AV1 files, a fifth to a tenth of the weight
+  of their folders of frames, decoded in two workers. A file can only be decoded from its first frame, so
+  the cover's hold eight frames each and are kept decoded whole around the reader's place, and every frame
+  has four tiles a decoder can work on side by side: without these a slow turn at 4K size showed 40 of the
+  120 frames. A browser that cannot decode them, or gets their colors wrong, plays the folder as before, so
+  keep both, and run `tools/build-reels.py` after any change to the frames. The arch's frames for 4K
+  screens stay a folder. The cover's reel is pressed hardest (about 36 dB against its folder, the others
+  44 to 49), so when the glass stands still `cover.js` fetches the folder's own frames of that place and
+  fades them in: a picture the reader can look at is never a compressed copy.
+- **A page carries its stylesheets** (`withOwnStyles` in `src/cli/spectrum-site.ts`), so a first visit
+  paints from the page alone. Only the fonts' sheet stays a file. Its scripts are named in its head
+  (`withScriptsAhead`), or a page with a security policy of its own would fetch them one after another.
+- **Pages open ahead of the click** (speculation rules, `prefetchRules`). While a mouse rests on a link the
+  page behind it is opened out of sight, typefaces and pictures included; on a touch screen only its text
+  is fetched. A script that starts something of its own when a page opens (a sound, a one-time animation)
+  has to wait for `prerenderingchange`, as `cover.js` and `spectrum.js` do.
+- **Files are kept between visits** (`src/cli/site-cache.ts`, `sw.js`). GitHub Pages lets a browser keep
+  a file for ten minutes only. The build writes the first characters of each file's SHA-256 behind its
+  address (`?v=`), in pages, stylesheets and the names scripts give in full (`"assets/scope/back.webp"`),
+  and `sw.js` keeps files so named; a page itself is always asked for, so a change to the
+  site is seen at once. In a local copy `spectrum.js` does not register it (no `data-route-lang`). To take
+  it back, publish a `sw.js` that calls `self.registration.unregister()` and `caches.delete("teachometry")`;
+  deleting the file is not enough.
+
 Display headings are set in Cormorant Garamond (OFL; chosen over Bodoni Moda and Instrument
 Serif as free alternatives to Kessler, which needs a commercial licence). `#bodoni` /
 `#instrument` (or `?serif=`) switch the face for comparison; `?display=grotesk` sets Geist.
@@ -114,7 +151,7 @@ a pull quote, notes and references, and a colophon.
 
 - `index.html` — page structure, bilingual copy (paired `.en` / `.zh` spans).
 - `spectrum.css` — design tokens (paper, ink, five spectral bands), journal grid and components.
-- `cover.js` — plays the rendered cover frames (`assets/cover/`, WebP, 1920×1200) on a 2D
+- `cover.js` — plays the rendered cover frames (`assets/cover/`, as reels or WebP, 1400×1400) on a 2D
   canvas, decoded first and blended between neighbours. Scrolling turns the kaleidoscope, and so does
   dragging the glass. Reduced motion holds the opening still.
 - `home.js` and `home.css` — everything only the home page has: the contents' pictures, the choice in

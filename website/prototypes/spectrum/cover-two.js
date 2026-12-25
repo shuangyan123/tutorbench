@@ -156,8 +156,12 @@
   function flat() {
     var i = q("[data-mist]"), whole = new Image(); i.src = base + "assets/scope/still.webp"; whole.alt = ""; whole.className = "k2-whole"; whole.src = base + "assets/scope/whole.webp"; i.after(whole); hero.setAttribute("data-flat", ""); go();
   }
+  // named in full, so that the build can give each file its version (src/cli/site-cache.ts)
+  var GLASS = small
+    ? ["assets/scope-m/back.webp", "assets/scope-m/mid.webp", "assets/scope-m/front.webp", "assets/scope-m/mid-bend.webp", "assets/scope-m/front-bend.webp"]
+    : ["assets/scope/back.webp", "assets/scope/mid.webp", "assets/scope/front.webp", "assets/scope/mid-bend.webp", "assets/scope/front-bend.webp"];
   window.kaleidoscope(canvas, {
-    dir: base + (small ? "assets/scope-m/" : "assets/scope/"), again: function () { paint(); },
+    files: GLASS.map(function (name) { return base + name; }), again: function () { paint(); },
     failed: flat,
     ready: function (s) {
       var m = /[?&]k=(\d{1,6})\b/.exec(window.location.search);

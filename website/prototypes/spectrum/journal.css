@@ -309,6 +309,9 @@ a.issue:hover { color: var(--lead-deep); }
 /* the subjects: words in a row, the one in hand in italics (essays.js) */
 .jx-subjects { display: flex; flex-wrap: wrap; gap: 2px clamp(22px, 3vw, 44px); margin-bottom: clamp(24px, 3vw, 44px); border-top: var(--rule-1); border-bottom: var(--rule-2); padding-block: 6px; }
 .jx-subjects[hidden] { display: none; }
+/* on a 390 px phone the Chinese row fits with 2 px to spare, and each button is half a pixel wider until its typeface has
+   arrived: without this allowance the last one drops to a second line and comes back, and the whole list jumps */
+.jx-subjects button:last-child { margin-right: -6px; }
 .jx-subjects button { padding: 9px 0 10px; border: 0; background: none; cursor: pointer; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: var(--d1); line-height: 1; color: var(--ink-3); transition: color .2s; }
 .jx-subjects button small { margin-left: 6px; font: 400 14px/1 var(--f-ui); font-variant-numeric: lining-nums; }
 .jx-subjects button:hover { color: var(--ink); }

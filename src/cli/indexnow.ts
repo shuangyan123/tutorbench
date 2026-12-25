@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { withoutDelivery } from "./site-cache.js";
 
 /**
  * IndexNow tells Bing and the other engines that share it (not Google) which pages changed, so they
@@ -51,7 +52,8 @@ const fetchLivePage: FetchLivePage = async (url) => {
 
 /**
  * The sitemap pages this build changes: each built page is compared with what the live site serves
- * now, before the deploy replaces it. A page the live site does not serve yet counts as changed.
+ * now, before the deploy replaces it. A page the live site does not serve yet counts as changed; one that only names
+ * new versions of its files, or carries a changed stylesheet, does not.
  */
 export async function changedSitemapUrls(options: {
   readonly outputDirectory: string;
@@ -70,7 +72,7 @@ export async function changedSitemapUrls(options: {
       const file = builtFileForUrl(options.outputDirectory, options.siteUrl, url);
       if (file === undefined) continue;
       const [built, live] = await Promise.all([readFile(file), fetchPage(url)]);
-      changed[index] = live === undefined || !Buffer.from(live).equals(built);
+      changed[index] = live === undefined || withoutDelivery(Buffer.from(live).toString("utf8")) !== withoutDelivery(built.toString("utf8"));
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, options.concurrency ?? 8) }, worker));
