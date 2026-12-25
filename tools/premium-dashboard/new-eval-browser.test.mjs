@@ -850,6 +850,20 @@ test("with the helper (R03): a run in one folder is not the run, the progress or
       await h.until("!!document.getElementById('wb-plan-pick')", "the choice of plan");
       await h.pick("#wb-plan-pick", String(i));
       await h.until("!!document.querySelector('#wb-4 .wb-stop')", "folder one's stop");
+      // The first progress puts lines above the controls. Drawn once as before it was read, then read again from the
+      // start: Stop stays where it is on the screen, under the pointer.
+      const moved = await h.eval(`(async () => {
+        const top = () => document.querySelector("#wb-4 .wb-stop").getBoundingClientRect().top, L = st.wb.live;
+        L.reader = WB.progressReader(L.batchId);
+        L.next = 0;
+        L.state = L.reader.state();
+        wbLiveRedraw();
+        document.querySelector("#wb-4 .wb-stop").scrollIntoView({ block: "center", behavior: "instant" });
+        const before = top(), plate = document.querySelector("#wb-4").offsetTop;
+        for (let i = 0; i < 400 && document.querySelector("#wb-4").offsetTop === plate; i += 1) await new Promise(done => setTimeout(done, 20));
+        return { by: Math.abs(top() - before), grew: document.querySelector("#wb-4").offsetTop - plate };
+      })()`);
+      assert.ok(moved.grew > 20 && moved.by <= 1, "Stop stays under the pointer while " + moved.grew + " px come in above: moved by " + moved.by);
       await h.click("#wb-4 .wb-stop");
       await h.until("st.wb.run.state === 'exited'", "the stop", 300);
       assert.equal(existsSync(join(repo, one, "stop", batch)), true);

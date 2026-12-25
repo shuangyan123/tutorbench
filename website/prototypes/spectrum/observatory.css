@@ -66,9 +66,11 @@
 .ob-field { --k: calc((min(100vw, var(--maxw)) - 2 * var(--gutter) - 172px) / 29 * .43); display: flex; align-items: flex-end; padding-top: 12px; }
 .ob-field button { position: relative; flex: 1 1 0; max-width: 40px; min-width: 24px; height: calc(var(--k) * var(--t) + 4px); padding: 0; border: 0; background: none; font-size: var(--k); cursor: pointer; }
 .ob-field button:is(:hover, :focus-visible, [aria-pressed="true"]) { z-index: 1; }
-.ob-field canvas, .ob-wait canvas { position: absolute; left: 50%; bottom: calc(var(--k) * -.5); transform: translateX(-50%); transform-origin: 50% calc(100% - var(--k) * .5); transition: transform .22s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+.ob-field canvas, .ob-wait canvas { position: absolute; left: 50%; bottom: calc(var(--k) * -.5); transform: translateX(-50%); transform-origin: 50% calc(100% - var(--k) * .5); transition: transform .22s cubic-bezier(.2, .8, .2, 1), opacity .3s; pointer-events: none; }
+.ob-field .other:not(:hover) :is(canvas, svg) { opacity: .2; }
+.ob-whole { margin: 12px 0 0; font: 400 14px/1.4 var(--f-ui); }
 .ob-field button:is(:hover, :focus-visible, [aria-pressed="true"]) canvas { transform: translateX(-50%) scale(1.42); }
-.ob-field svg { display: block; width: 100%; height: 100%; overflow: visible; transform-origin: 50% 100%; transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
+.ob-field svg { display: block; width: 100%; height: 100%; overflow: visible; transform-origin: 50% 100%; transition: transform .22s cubic-bezier(.2, .8, .2, 1), opacity .3s; }
 .ob-field button:is(:hover, :focus-visible, [aria-pressed="true"]) svg { transform: scale(1.42); stroke-width: 2px; }
 .ob-field button.needs_review svg { stroke: #7a8098; }
 .ob-field .needs_review:first-of-type, .ob-field :not(.needs_review) + .needs_review { margin-left: 14px; }
@@ -77,6 +79,16 @@
 :root[data-lang="zh"] .ob-title { font-weight: 600; font-size: clamp(36px, 4.4vw, 70px); line-height: 1.18; letter-spacing: 0; }
 :root[data-lang="zh"] .ob-lede { font-size: clamp(16px, 1.1vw, 17.5px); line-height: 1.8; }
 :root[data-lang="zh"] .ob-plate1 figcaption { font-style: normal; font-size: 16px; }
+
+/* a large screen: the bed runs past the page's column, and the flowers grow with it */
+@media (min-width: 1500px) {
+  .ob-open-g { --wide: min(100vw - 40px, 1850px); max-width: var(--wide); grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .ob-field { --k: calc((var(--wide) - 2 * var(--gutter) - 204px) / 29 * .43); }
+  .ob-plate1 > ol > li { grid-template-columns: 204px minmax(0, 1fr); } .ob-cols { grid-template-columns: 74px 130px minmax(0, 1fr); }
+  .ob-plate1 > ol > li > p { font-size: 16px; } .ob-plate1 > ol > li > p b { font-size: 32px; }
+  .ob-field button { max-width: 66px; }
+  .ob-big { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+}
 
 /* ---- how to read one: the drawing and its four words answer each other */
 .ob-read { margin-top: clamp(56px, 7.4vw, 110px); }

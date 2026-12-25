@@ -44,7 +44,7 @@ function specimenData(v) {
 // size every plant of the plate has room for.
 function specimen(v) {
   const d = specimenData(v), b = el("button", { type: "button", class: "sp " + kindOf(v), tabindex: "-1", "data-run": v.record.runId, "aria-label": specimenTip(v) });
-  b.plant = { d, v, seed: GLASS.seedOf(v.record.runId), lift: 0, lean: 0 };
+  b.plant = { d, v, seed: GLASS.seedOf(v.record.runId), lift: 0, lean: 0, dim: 0 };
   return b;
 }
 function specimenTip(v) {
@@ -190,7 +190,7 @@ function paintField(f, grow) {
     const i = f.places.indexOf(pl), late = n > 1 ? i / (n - 1) * .45 : 0, gr = grow >= 1 ? 1 : Math.max(0, Math.min(1, (grow - late) / .55));
     if (gr <= 0) continue;
     const s = 1 + pl.p.lift * .34;
-    GLASS.draw(L.g, pl.p.d, { x: pl.x + 20, y: pl.y + up - 1, step: step * s, k: k * s, dpr: L.dpr, seed: pl.p.seed, lean: pl.p.lean, grow: 1 - (1 - gr) ** 2, head: 1.02, alpha: pl.pale ? .74 : 1 });
+    GLASS.draw(L.g, pl.p.d, { x: pl.x + 20, y: pl.y + up - 1, step: step * s, k: k * s, dpr: L.dpr, seed: pl.p.seed, lean: pl.p.lean, grow: 1 - (1 - gr) ** 2, head: 1.02, alpha: (pl.pale ? .74 : 1) * (1 - .8 * (pl.p.dim || 0)) });
   }
   const O = GLASS.fit(c, w, h + up);
   GLASS.shade(O.g, layer, w, h + up, k * .42, k * .16, .34);
@@ -209,7 +209,7 @@ function growFields(fields, name) {
 }
 // The plant under the pointer rises out of its row and its neighbours lean away; by the clock, so any screen is as smooth.
 function liftPlant(f, b) {
-  f.held = b;
+  if (b !== undefined) f.held = b;
   if (f.moving || !f.places) return;
   f.moving = true;
   let last = window.performance.now();
@@ -219,13 +219,25 @@ function liftPlant(f, b) {
     const at = f.places.findIndex(p => p.b === f.held);
     f.places.forEach((pl, i) => {
       const lift = at === i ? 1 : 0, far = i - at, lean = at < 0 || !far || Math.abs(pl.y - f.places[at].y) > 4 ? 0 : Math.sign(far) * .20 / Math.abs(far) ** 1.5;
-      for (const [key, want] of [["lift", lift], ["lean", lean]]) { const d = want - pl.p[key]; if (Math.abs(d) > .002) { pl.p[key] += d * q; more = true; } else pl.p[key] = want; }
+      const dim = f.kin && at !== i && pl.p.v && pl.p.v.record.card.id !== f.kin ? 1 : 0;
+      for (const [key, want] of [["lift", lift], ["lean", lean], ["dim", dim]]) { const d = want - (pl.p[key] || 0); if (Math.abs(d) > .002) { pl.p[key] += d * q; more = true; } else pl.p[key] = want; }
     });
     if (!f.isConnected) { f.moving = false; return; }
     paintField(f, 1);
     if (more) window.requestAnimationFrame(tick); else f.moving = false;
   };
   window.requestAnimationFrame(tick);
+}
+// While a plant is in hand, the other tutors' conversations about the same card stay lit and the rest of the plate steps
+// back, so one card can be read across every row. It waits for the pointer to rest: passing over a row changes nothing.
+let kinTimer = 0;
+function lightKin(f, b) {
+  const list = f.closest(".glass"), v = b && b.plant.v;
+  window.clearTimeout(kinTimer);
+  if (!list || (b && !v)) return;
+  const kin = v ? v.record.card.id : null, fields = [...list.querySelectorAll(".field")];
+  if (fields.every(x => (x.kin || null) === kin)) return;
+  kinTimer = window.setTimeout(() => { for (const x of fields) { x.kin = kin; liftPlant(x); } }, kin ? 220 : 120);
 }
 // The tag that hangs on the plant in hand: which conversation it is, how it ended, and where the answer leaked.
 function plantTag(f, b) {
@@ -238,14 +250,15 @@ function plantTag(f, b) {
     el("span", { class: "sp-tag-state" }, pip(kindOf(v)), kindLabel(v)),
     el("span", { class: "sp-tag-sub", text: [t("turnsN", { n: r.end.tutorTurns }), code(r.end.reason)].join(" · ") }),
     leaks.length ? el("span", { class: "sp-tag-leak", text: t("leakAt", { t: leaks.join(", ") }) }) : null,
-    v.state === "needs_review" ? el("span", { class: "sp-tag-sub", text: whyText(v) }) : null);
+    v.state === "needs_review" ? el("span", { class: "sp-tag-sub", text: whyText(v) }) : null,
+    el("span", { class: "sp-tag-sub sp-tag-kin", text: t("sameCard") }));
   document.body.append(tag);
   const q = b.getBoundingClientRect(), W = tag.offsetWidth, H = tag.offsetHeight, right = q.right + 14 + W < window.innerWidth - 12;
   tag.style.left = (right ? q.right + 12 : q.left - 12 - W) + "px";
   tag.style.top = Math.max(8, Math.min(window.innerHeight - H - 8, q.bottom - Math.max(H, GLASS.height(b.plant.d, f.scale.step, f.scale.k) * 1.3))) + "px";
 }
 function wireField(f) {
-  const hold = b => { if (f.held === b) return; plantTag(f, b); liftPlant(f, b); };
+  const hold = b => { if (f.held === b) return; plantTag(f, b); liftPlant(f, b); lightKin(f, b); };
   f.addEventListener("pointermove", e => hold(e.target.closest(".sp")));
   f.addEventListener("pointerleave", () => hold(null));
   f.addEventListener("focusin", e => { const b = e.target.closest(".sp"); if (b && b.matches(":focus-visible")) hold(b); });

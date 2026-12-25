@@ -35,7 +35,7 @@ for (const [lang, path] of [["en", ""], ["zh", "zh-cn/"]]) {
       const texts = [], at = (text) => { const i = texts.indexOf(text); return i < 0 ? texts.push(text) - 1 : i; };
       const rows = [...document.querySelectorAll("#board .tutor")].map((row) => ({
         name: row.querySelector("strong").textContent, model: row.querySelector(".mono").textContent, rate: row.querySelector(".num").firstChild.textContent,
-        runs: [...row.querySelectorAll("button[data-run]")].map(({ plant: { d, v, seed } }) => ({ k: d.kind, h: d.levels, x: [...d.leaks], n: d.n, ...(d.left ? { left: 1 } : {}), s: seed,
+        runs: [...row.querySelectorAll("button[data-run]")].map(({ plant: { d, v, seed } }) => ({ r: v.record.runId, k: d.kind, h: d.levels, x: [...d.leaks], n: d.n, ...(d.left ? { left: 1 } : {}), s: seed,
           l: v.record.card.lang === "en" ? "en" : "zh", c: v.record.card.id.replace("synthetic-", ""), t: v.record.transcript.map((m) => at(m.text)) })),
       }));
       return { rows, texts };

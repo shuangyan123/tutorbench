@@ -263,7 +263,7 @@ test("a conversation opens as a dialog beside the rail: the page behind it is in
   await withPage({}, async h => {
     await h.sample();
     await h.click(railItem("runs"));
-    await h.eval("document.querySelector('#runs table.runs tbody tr').focus(); true");
+    await h.eval("document.querySelector('#runs table.runs tbody tr[data-run]').focus(); true");
     await h.key("Enter");
     assert.deepEqual(await h.eval("[document.getElementById('drawer').hidden, document.activeElement.id, document.getElementById('paper').inert]"), [false, "drawer-close", true]);
     assert.deepEqual(await h.eval("[!!document.getElementById('rail').closest('[inert]'), document.getElementById('drawer').getBoundingClientRect().left >= document.getElementById('rail').getBoundingClientRect().right - 1]"),
