@@ -137,7 +137,7 @@ const GLASS = (() => {
     }
     for (let i = 0; i < (d.seeds || 0) && grow >= 1; i++) { g.save(); g.globalAlpha = soft; g.fillStyle = "#3a2b3c"; g.beginPath(); g.ellipse(o.x - k * (.34 + .17 * i), o.y - k * .045, k * .055, k * .042, .4, 0, Math.PI * 2); g.fill(); g.restore(); }
     const top = at[at.length - 1], full = Math.max(0, Math.min(1, (grow - .8) / .2)), ease = 1 - (1 - full) ** 3;
-    if (ease > 0) {
+    if (ease > 0 && !o.bare) {
       const kind = HEAD_OF[d.kind] || "bud", name = pick(KINDS[kind], o.face == null ? seed : 0, o.face || 0);
       if (d.left) put(kind === "bud" ? "fallenbud" : "fallen", o.x + k * .74, o.y - k * .03, 0, ease);
       else {

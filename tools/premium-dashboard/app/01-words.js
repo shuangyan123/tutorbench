@@ -2842,6 +2842,7 @@ Object.assign(T.zh, {
   askStart: "从第一段读起", askOn: "接着读", askAgain: "重新读一遍", askSeen: "读过 {i} / {n}", askAllSeen: "{n} 段都读过了", roomDoneNext: "读完了，下一段", roomDoneLast: "都读完了",
   runsAs: "怎样看", runsAs_list: "列表", runsAs_wall: "花墙", peekOpen: "读全文", peekLabel: "指着的这一段",
   toRedLeaf: "去看红叶", peersTitle: "同一道题，其他导师",
+  wbSeeBed: "{n} 段对话现在怎样，看下面的苗圃 ↓", neBudsN: "段对话要跑",
   deskSee: "看过了", deskUnsee: "放回等你的里面",
   dropDesk: "放到桌上", dropDeskNote: "可以一次放几个文件夹。只在这个标签页里读取，不上传。", dropSheet: "放下这一页", catMoreWords: "另有 {n} 个", calPrev: "上个月", calNext: "下个月", dropSheetNote: "只在这个标签页里读取，不上传。",
 });
@@ -2853,6 +2854,7 @@ Object.assign(T.en, {
   askStart: "Read from the first", askOn: "Read on", askAgain: "Read them again", askSeen: "{i} of {n} read", askAllSeen: "All {n} read", roomDoneNext: "Done, next one", roomDoneLast: "All read",
   runsAs: "Show as", runsAs_list: "List", runsAs_wall: "Flowers", peekOpen: "Read it all", peekLabel: "The conversation pointed at",
   toRedLeaf: "Go to the red leaf", peersTitle: "The same card, other tutors",
+  wbSeeBed: "How all {n} conversations stand: the nursery below ↓", neBudsN: " conversations to run",
   deskSee: "Looked through", deskUnsee: "Put it back with what waits",
   dropDesk: "Put it on the desk", dropDeskNote: "Several folders at once are fine. Read in this tab, never uploaded.", dropSheet: "Put the page down", catMoreWords: "{n} more", calPrev: "Previous month", calNext: "Next month", dropSheetNote: "Read in this tab, never uploaded.",
 });

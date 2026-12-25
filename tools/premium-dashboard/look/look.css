@@ -722,9 +722,14 @@ details.finding > summary { padding-block: 13px; } details.finding dl { font: 18
 .wb-target { border-radius: 999px; } .wb-seg { padding: 8px 20px; font-size: 15px; } .wb-check { font-size: 15.5px; }
 .wb-cmd-k { font-size: 15.5px; } .wb-cmd-v { padding: 13px 18px; border-radius: 3px; font-size: 14px; line-height: 1.65; }
 .wb-issues h3 { font: 400 19px/1.3 var(--display); color: var(--ink); } .wb-issues li { font-size: 15.5px; }
+/* The nursery (look/nursery.js): one place for each conversation; the picture lies under the places and takes no pointer. */
+.nursery { position: relative; --bed-least: 26; --bed-most: 62; } .bed-glass { position: absolute; pointer-events: none; z-index: 0; }
+.bed-row { display: flex; flex-wrap: wrap; } .bp { flex: none; width: var(--bw, 30px); height: var(--bh, 44px); }
+.bed-key { display: flex; flex-wrap: wrap; gap: 6px 34px; align-items: end; font-size: 15px; color: var(--ink-2); } .bed-key > span { display: inline-flex; align-items: end; gap: 8px; } .bed-key .num { font: 400 20px/1.1 var(--display); color: var(--ink); } .bed-mark { width: 32px; height: 50px; margin-bottom: -3px; }
+.ppos.wb-pos { display: block; max-width: none; padding-bottom: 18px; } .ne-buds + .ne-facts { margin-top: 6px; } .wb-matrix-box.nursery { overflow: visible; gap: 20px; } .wb-matrix-box.nursery th.wb-seat { display: table-cell; width: 15%; vertical-align: bottom; padding-bottom: 14px; } .wb-matrix-box.nursery th.wb-seat > span { display: block; } .wb-matrix-box.nursery td { vertical-align: bottom; padding-bottom: 6px; }
+.ne-buds { margin: 0; display: grid; gap: 12px; } .ne-buds figcaption { font-size: 15.5px; color: var(--ink-2); display: flex; align-items: baseline; gap: 10px; } .ne-buds strong { font: 400 46px/1 var(--display); color: var(--ink); }
+.ne-bed.nursery { --bed-least: 20; --bed-most: 38; display: grid; gap: 10px; } .ne-bed-tutor { display: grid; gap: 2px; }
 table.wb-matrix { width: 100%; } table.wb-matrix th, table.wb-matrix td { font-size: 15px; padding-block: 15px; } th.wb-seat .mono:first-child { font: 400 21px/1.2 var(--display); }
-.wb-marks { gap: 9px; max-width: none; } .jm { width: 15px; height: 15px; } .wb-legend .jm { width: 13px; height: 13px; }
-.jm.new { box-shadow: inset 0 0 0 1px var(--ink-3), inset 0 2px 3px rgba(30, 34, 60, .16); } .jm.complete { background: radial-gradient(circle at 36% 30%, #5b61a0, #23264e 62%, #14152c); box-shadow: 0 2px 3px rgba(30, 34, 60, .35); }
 .wb-track { height: 16px; } .wb-env, .wb-spent { height: 15px; } .wb-tick-l { font-size: 15px; }
 .wb-calls-box table { min-width: min(100%, 900px); }
 .wb-resume, .wb-exec, .wb-stale, .ne-auth, .te-rerun { background: none; border-left-width: 1px; padding-left: 22px; } .wb-resume-title, .wb-exec-title { font: 400 23px/1.25 var(--display); }
