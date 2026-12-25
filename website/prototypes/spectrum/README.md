@@ -427,7 +427,8 @@ Its copy is `OBSERVATORY` in
   its `index.html` with the site's bar and language rule; its scripts, its look (`look/`: styles, pictures and
   typefaces, without the render scripts) and its synthetic samples are copied byte for byte by the website build. `noindex`, left out of search and of
   the font subsets (`TOOL_PAGES` in `build-fonts.py`), and its policy is `connect-src 'none'`
-  (`CLOSED_PAGES` in `src/cli/security-policy.ts`).
+  (`CLOSED_PAGES` in `src/cli/security-policy.ts`). Its head names every script (`rel="preload"`): behind a policy in a
+  meta tag Chromium looks for no script ahead, and forty of them one after the other took seconds.
 - Not in the bar. Entries: the footer's Product column (after Run), Run's next steps, the Docs index
   (execution evidence) and a line under the Cases entries. Share card `observatory` (plate art from
   the atlas picture, indigo lead).
