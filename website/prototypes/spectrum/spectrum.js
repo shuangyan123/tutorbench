@@ -844,7 +844,7 @@
       if (!sheet) return;
       var more = document.createElement("link");
       more.rel = "stylesheet";
-      more.href = sheet.getAttribute("data-more");
+      more.href = site + "fonts-more.css";
       document.head.appendChild(more);
     }
     // The site's own files are kept for the next visit (sw.js). Those this page has already loaded are handed over from

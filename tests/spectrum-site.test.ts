@@ -14,7 +14,7 @@ import { INDEXNOW_KEY, INDEXNOW_KEY_FILE } from "../src/cli/indexnow.js";
 import { siteFaq } from "../src/site/faq.js";
 import { escapeHtml } from "../src/site/html.js";
 import { CLOSED_PAGES, contentSecurityPolicy, withSecurityPolicy } from "../src/cli/security-policy.js";
-import { PageFonts, withPageFamilies } from "../src/cli/page-fonts.js";
+import { PageFonts, SHARD_SHEET, withPageFamilies } from "../src/cli/page-fonts.js";
 import { withoutDelivery } from "../src/cli/site-cache.js";
 
 // The public site is the Spectrum redesign (website/prototypes/spectrum). It must keep every URL the
@@ -1282,15 +1282,17 @@ test("each Chinese page fetches font files cut to its own characters", async () 
   const pages = (await htmlFiles(spectrum)).filter((file) => file.startsWith("zh-cn/") && !CLOSED_PAGES.test(file));
   const totals: number[] = [];
   let whole = 0;
+  // the script that adds the whole faces names their sheet itself
+  assert.ok((await served("spectrum.js")).includes(`"${SHARD_SHEET}"`) && await isFile(join(spectrum, SHARD_SHEET)));
   for (const file of pages) {
     const html = await served(file);
     if (html.includes('http-equiv="refresh"') || file.endsWith("404.html")) continue;
-    const link = /<link rel="stylesheet" href="([^"?]+)(?:\?v=[0-9a-f]{10})?" media="print" data-fonts(?: data-more="([^"?]+)[^"]*")?>/u.exec(html);
+    const link = /<link rel="stylesheet" href="([^"?]+)(?:\?v=[0-9a-f]{10})?" media="print" data-fonts( data-more)?>/u.exec(html);
     assert.ok(link, `${file}: no fonts`);
     const sheet = posix.normalize(posix.join(posix.dirname(file), link[1] ?? ""));
     // a page whose text is newer than its files asks for the whole faces, as every page did before
     if (sheet === "fonts.css") { whole += 1; continue; }
-    assert.equal(posix.normalize(posix.join(posix.dirname(file), link[2] ?? "")), "fonts-more.css", `${file}: the whole faces follow for words that come up later`);
+    assert.ok(link[2], `${file}: the whole faces follow for words that come up later`);
     const css = await page(sheet);
     assert.doesNotMatch(css, /\/noto-(?:serif|sans)-sc(?:-\d\d)?\.woff2/u, `${file}: a whole Chinese face in its first sheet`);
     const files = plan.pages[file] ?? [];
@@ -1326,7 +1328,7 @@ test("page fonts: a page's own files come first, and a page with a new character
     system: { "zh-cn/a/index.html": "宁" },
   });
   const source = (text: string): string => `<head><link rel="stylesheet" href="../../fonts.css" media="print" data-fonts></head><p>${text}</p>`;
-  assert.equal(fonts.apply(source("教一，中宁"), "zh-cn/a/index.html"), source("教一，中宁").replace("../../fonts.css", "../../fonts/zh-cn.a.css").replace("data-fonts", 'data-fonts data-more="../../fonts-more.css"'));
+  assert.equal(fonts.apply(source("教一，中宁"), "zh-cn/a/index.html"), source("教一，中宁").replace("../../fonts.css", "../../fonts/zh-cn.a.css").replace("data-fonts", "data-fonts data-more"));
   const sheet = fonts.sheets.get("fonts/zh-cn.a.css") ?? "";
   assert.match(sheet, /url\(\.\.\/assets\/fonts\/pages\/serif-400-a\.woff2\) format\("woff2"\);unicode-range:U\+4E00,U\+4E8C,U\+6559/u);
   assert.match(sheet, /font-weight:600;[^}]*unicode-range:U\+0\}/u, "the weight the page does not show");

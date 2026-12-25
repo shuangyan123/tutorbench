@@ -89,7 +89,7 @@ export class PageFonts {
     const sheet = files.length === 0 ? "fonts/latin.css" : `fonts/${posix.dirname(output) === "." ? "index" : posix.dirname(output).replaceAll("/", ".")}.css`;
     if (!this.sheets.has(sheet)) this.sheets.set(sheet, inFolder([...this.#shared, ...this.#pageRules(files)]));
     const from = (target: string): string => posix.relative(posix.dirname(output), target);
-    const more = files.length === 0 ? "" : ` data-more="${from(SHARD_SHEET)}"`;
+    const more = files.length === 0 ? "" : " data-more";
     return html.replace(FONT_LINK, `<link rel="stylesheet" href="${from(sheet)}" media="print" data-fonts${more}>`);
   }
 
