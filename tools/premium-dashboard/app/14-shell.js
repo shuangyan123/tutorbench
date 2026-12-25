@@ -493,7 +493,10 @@ function secGo(i) {
   if (!s) return;
   const bar = $("bar").offsetHeight;
   const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-  const y = Math.max(0, Math.min(max, Math.round(s.node.getBoundingClientRect().top + window.scrollY - bar)));
+  // Where the plate stands at rest: a view that has just come up may still be rising (look.css, .turning).
+  let top = 0;
+  for (let n = s.node; n; n = n.offsetParent) top += n.offsetTop;
+  const y = Math.max(0, Math.min(max, Math.round(top - bar)));
   const far = Math.abs(y - window.scrollY) > window.innerHeight * 1.5;
   SEC.pin = { y, until: window.performance.now() + (far ? 120 : 1200), reached: Math.abs(y - window.scrollY) <= 2 };
   secSet(i);
