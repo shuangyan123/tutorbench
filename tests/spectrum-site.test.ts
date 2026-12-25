@@ -339,7 +339,7 @@ test("every link and asset in every page resolves inside the published site", as
   let checked = 0;
   for (const file of files) {
     const html = (await page(file)).replace(/(<script\b[^>]*>)[\s\S]*?<\/script[^>]*>/giu, "$1</script>");
-    const urls = [...html.matchAll(/\s(?:href|src|poster|data-poster-m|data-code|data-loupe|data-scrub|data-scrub-l|data-wax|data-knob|data-both)="([^"]*)"/gu)].map((match) => match[1] ?? "");
+    const urls = [...html.matchAll(/\s(?:href|src|poster|data-poster-m|data-poster-l|data-code|data-loupe|data-scrub|data-scrub-l|data-wax|data-knob|data-both)="([^"]*)"/gu)].map((match) => match[1] ?? "");
     for (const srcset of html.matchAll(/\ssrcset="([^"]*)"/gu)) {
       urls.push(...(srcset[1] ?? "").split(",").map((candidate) => candidate.trim().split(/\s+/u)[0] ?? ""));
     }
@@ -763,11 +763,14 @@ test("labels, placeholders and option text are written in the page's language", 
   assert.doesNotMatch(withoutScripts(models), /(?:aria-label|placeholder)="(?:Search|Filter|All)[^"]*"/u);
 });
 
-test("the Chinese About page finds its film poster on phones, and the favicon exists", async () => {
+test("the Chinese About page finds its film and posters for every screen, and the favicon exists", async () => {
   const about = await page("zh-cn/about/index.html");
-  const poster = /data-poster-m="([^"]+)"/u.exec(about)?.[1];
-  assert.ok(poster, "no phone poster on the Chinese About page");
-  assert.ok(await isFile(join(spectrum, posix.join("zh-cn/about", poster))), `phone poster missing: ${poster}`);
+  const large = /<source src="([^"]+)"[^>]* data-large>/u.exec(about)?.[1];
+  const posters = ["data-poster-m", "data-poster-l"].map((attribute) => new RegExp(`${attribute}="([^"]+)"`, "u").exec(about)?.[1]);
+  for (const file of [large, ...posters]) {
+    assert.ok(file, "the 4K film or a poster is not named on the Chinese About page");
+    assert.ok(await isFile(join(spectrum, posix.join("zh-cn/about", file))), `missing: ${file}`);
+  }
   assert.ok(await isFile(join(spectrum, "favicon.ico")));
 });
 
@@ -990,14 +993,16 @@ test("the home page shows the four newest essays, as its contents promise, and c
     assert.equal(all.length, 13, `${locale}Journal index`);
     assert.deepEqual(shown, all.slice(0, 4), `${locale}home: the four newest essays, newest first`);
     assert.ok(home.includes(locale ? "全部 13 篇札记" : "All 13 essays"), `${locale}home: the link to the Journal counts every essay`);
-    assert.ok(home.includes(locale ? "四篇假设，和一次 60 秒评审。" : "Four hypotheses and a sixty-second review."), `${locale}home: contents line`);
+    // issue 2 asks the question in its contents and answers it upside down at their foot
+    assert.ok(home.includes(locale ? "很多。札记里写的都是假设，也都这么标着。" : "Plenty. The essays are hypotheses, and say so."), `${locale}home: contents line`);
+    assert.ok((await page(`${locale}issues/1/index.html`)).includes(locale ? "四篇假设，和一次 60 秒评审。" : "Four hypotheses and a sixty-second review."), `${locale}issue 1: contents line`);
   }
 });
 
-test("the home page's tables can be scrolled from the keyboard and are named in the page's language", async () => {
+test("the first issue's tables can be scrolled from the keyboard and are named in the page's language", async () => {
   for (const [file, names] of [
-    ["index.html", ["Table 1: public results on tutor-eval-v0.2a"]],
-    ["zh-cn/index.html", ["表 1：tutor-eval-v0.2a 公开成绩"]],
+    ["issues/1/index.html", ["Table 1: public results on tutor-eval-v0.2a"]],
+    ["zh-cn/issues/1/index.html", ["表 1：tutor-eval-v0.2a 公开成绩"]],
   ] as const) {
     const wraps = [...(await page(file)).matchAll(/<div class="[^"]*\btbl-wrap\b[^"]*"[^>]*>/gu)].map((match) => match[0]);
     assert.equal(wraps.length, names.length, file);
@@ -1006,6 +1011,8 @@ test("the home page's tables can be scrolled from the keyboard and are named in 
       assert.ok(wrap.includes(`aria-label="${names[index]}"`), `${file}: ${wrap}`);
     });
   }
+  // the home page prints no table of its own now; one that comes back needs the same wrapper
+  for (const file of ["index.html", "zh-cn/index.html"]) assert.doesNotMatch(await page(file), /<table\b/u, file);
 });
 
 test("links inside the About letter are underlined, not told apart by colour alone", async () => {

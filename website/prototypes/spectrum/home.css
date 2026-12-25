@@ -158,6 +158,8 @@
 .abs-label { font: var(--label); }
 .abs-text { font-family: var(--f-text); font-size: 16px; line-height: 1.6; color: var(--ink-2); }
 :root[data-lang="zh"] .abs-text { font-size: 16px; line-height: 1.9; text-align: justify; }
+/* a block of its own: a space after it in the markup made Chromium stretch its last line like the others */
+:root[data-lang="zh"] .abs-text .zh { display: block; }
 .abs-kw { font-size: 14px; color: var(--ink-3); display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .abs-kw b { font-weight: 500; color: var(--ink); }
 .toc-title { font: var(--label); padding-bottom: 14px; border-bottom: var(--rule-2); }
@@ -585,7 +587,7 @@ body[data-hour="7"]::after { --sun: rgba(255, 206, 196, .6); --sky: rgba(110, 11
   .c-l, .c-m, .c-s, .c-ms { grid-column: 1; }
   .sec-l { grid-row: auto; }
   .sec-l-in { position: static; grid-auto-flow: column; justify-content: start; align-items: baseline; gap: 16px; }
-  .sec-no { font-size: 56px; }
+  .sec-no { font-size: 56px; padding-bottom: 12px; }
   .sn { margin-top: -8px; max-width: 36em; }
   .mast-grid, .disp-grid, .atlas-spread { grid-template-columns: minmax(0, 1fr); }
   .atlas-side { position: static; padding-top: 0; }

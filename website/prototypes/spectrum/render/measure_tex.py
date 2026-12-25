@@ -131,7 +131,7 @@ paper.save(os.path.join(OUT, "piece.png")); inkm.save(os.path.join(OUT, "piece_g
 print("piece", W, H)
 
 # ------------------------------------------------------------------ the tape
-TPX = 12                                    # px per mm
+TPX = int(os.environ.get("TAPE_PX", 12))     # px per mm
 TAPE_RGB = tuple(int(v) for v in os.environ.get("TAPE_RGB", "248,222,92").split(","))
 TW, TL, TIP = 16, 760, 0                    # width, length shown (mm); 0 sits at the brass end
 def tape(unit, step_mm, sub, label_every, red_every, name):

@@ -50,8 +50,8 @@ const LIGHT = { method: "method", charter: "method", cases: "cases", results: "r
 
 export function frame({ prefix, title, titleZh, description, body, current, css = [], scripts = [], skips = "" }) {
   let head = INDEX.slice(0, INDEX.indexOf("</head>"));
-  // home.css holds the homepage's own sections; inner pages never load it
-  head = head.replace('\n<link rel="stylesheet" href="home.css">', "").replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
+  // home.css, the cover's and the issue's sheets hold the homepage's own sections; inner pages never load them
+  head = head.replace(/\n<link rel="stylesheet" href="(?:home|cover-two|issue-two)\.css">/g, "").replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(description)}">`)
     .replace('<link rel="stylesheet" href="spectrum.css">', ['<link rel="stylesheet" href="spectrum.css">', ...css.map((c) => `<link rel="stylesheet" href="${c}">`)].join("\n"));
   head = rel(head, prefix);
@@ -62,6 +62,8 @@ export function frame({ prefix, title, titleZh, description, body, current, css 
     bar = bar.replace(`<a href="${prefix}index.html#${anchor}">`, `<a href="${prefix}${page}"${current === key ? ' aria-current="page"' : ""}>`);
     foot = foot.replace(`<a href="${prefix}index.html#${anchor}">`, `<a href="${prefix}${page}">`);
   }
+  // the homepage's bar links straight to the sections that have a page: say which one this is
+  for (const [page, key] of Object.values(PAGES)) if (key === current && !bar.includes(`<a href="${prefix}${page}" aria-current="page">`)) bar = bar.replace(`<a href="${prefix}${page}">`, `<a href="${prefix}${page}" aria-current="page">`);
   if (current === "work") bar = bar.replace(`<a href="${prefix}work-with-us/index.html" class="nav-work"`, `<a href="${prefix}work-with-us/index.html" class="nav-work" aria-current="page"`);
   // the menu's "In this issue" is the issue's (the home page's) table on every page, never this page's contents
   bar = bar.replace(`<a class="m-run" href="${prefix}index.html#reproduce"`, `<a class="m-run" href="${prefix}run/index.html"${current === "run" ? ' aria-current="page"' : ""}`);

@@ -70,6 +70,7 @@ import { renderCommunityPage } from "../site/pages/community.js";
 import { renderMicroReviewPage } from "../site/pages/micro-review.js";
 import { renderContactPage } from "../site/pages/contact.js";
 import { renderWorkWithUsPage } from "../site/pages/work-with-us.js";
+import { ISSUES_ROUTE, renderIssuesPage, renderPastIssuePages } from "../site/pages/issues.js";
 import { OBSERVATORY_TRY_ROUTE, renderObservatoryPage, renderObservatoryTryPage } from "../site/pages/observatory.js";
 import { renderCharterPage, type CharterEditions } from "../site/pages/charter.js";
 import { assertCharterEditionsAligned, CHARTER_FILES, parseCharter } from "../site/charter.js";
@@ -326,6 +327,9 @@ function routePages(
     // the Observatory: a page about it, and the tool itself on the synthetic sample (not indexed)
     { outputRoute: "/observatory/", page: renderObservatoryPage(artifacts) },
     { outputRoute: OBSERVATORY_TRY_ROUTE, page: renderObservatoryTryPage(artifacts) },
+    // back issues: the list, and each past issue as it was published
+    { outputRoute: ISSUES_ROUTE, page: renderIssuesPage(artifacts) },
+    ...renderPastIssuePages(artifacts).map((page) => ({ outputRoute: page.route, page })),
     { outputRoute: "/charter/", page: renderCharterPage(artifacts, charter, locale) },
     // the Archive: its framing pages and one page per research or thought record the founder approved
     ...renderArchivePages(artifacts, archive, locale).map((page) => ({ outputRoute: page.route, page })),

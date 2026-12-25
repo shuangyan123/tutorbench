@@ -63,7 +63,7 @@
   // The home page lays out the sections below its cover only as they come near the screen
   // (spectrum.css), and until then each stands in at a guessed height, so a #anchor or a remembered
   // place lower down would land a screen or more away. Before going to one, lay them all out.
-  var lazySecs = document.querySelector(".hero ~ .sec");
+  var lazySecs = document.querySelector(":is(.hero, .k2) ~ .sec");
   function layOutAll() { if (lazySecs) root.classList.add("sec-all"); }
   function samePage(a) { return a.pathname.replace(/index\.html$/, "") === location.pathname.replace(/index\.html$/, ""); }
   if (lazySecs) {
@@ -147,7 +147,8 @@
     var narrow = window.matchMedia ? window.matchMedia("(max-width: 1099px)") : null;
     /* the picture beside the lists: the cover of the section pointed at, with a line about it */
     var MENU = {
-      contents: ["Kaleidoscope No. 01, this issue’s cover.", "万花筒 01 号，本期封面。"],
+      contents: ["Kaleidoscope No. 02, this issue’s cover.", "万花筒 02 号，本期封面。"],
+      "contents-1": ["Kaleidoscope No. 01, the first issue’s cover.", "万花筒 01 号，第 1 期封面。"],
       methodology: ["Four steel blocks wrung into one length.", "四块钢制量块，研合成一段长度。"],
       cases: ["Forty-eight cards, one drawer.", "四十八张卡，一个抽屉。"],
       results: ["Sealed until the evidence is ready.", "证据齐备之前，封存。"],
@@ -197,7 +198,7 @@
       setTimeout(function () { if (!menu.hidden) links().forEach(function (a) { var k = a.getAttribute("data-pic"); if (MENU[k]) new window.Image().src = picture(k); }); else warmed = false; }, 250);
     }
     function links() { return Array.prototype.slice.call(menu.querySelectorAll(".menu-first a[href], .menu-col a[href]")).filter(function (a) { return a.offsetParent !== null || menu.hidden; }); }
-    function resting() { var a = menu.querySelector('a[aria-current="page"][data-pic]'); return a ? a.getAttribute("data-pic") : "contents"; }
+    function resting() { var a = menu.querySelector('a[aria-current="page"][data-pic]') || menu.querySelector('a[data-pic^="contents"]'); return a ? a.getAttribute("data-pic") : "contents"; }
     function point(a) {
       links().forEach(function (l) { l.toggleAttribute("data-on", l === a); });
       if (grid) grid.toggleAttribute("data-pointing", !!a);
