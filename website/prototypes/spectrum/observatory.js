@@ -36,12 +36,13 @@
   function standLarge(box, grow) {
     var d = plant(data.runs[+box.parentNode.getAttribute("data-run")]), w = box.offsetWidth, h = box.offsetHeight, from = 0;
     if (!w || !h) return;
-    var k = Math.min(w * .3, (h - 28) / (d.n * .5 + 1.6)), step = Math.min(k * 1.15, (h - 28 - k * 1.6) / d.n), c = canvasOf(box);
+    var k = Math.min(w * .3, (h - 28) / (d.n * .5 + 1.6)), step = Math.min(k * 1.15, (h - 28 - k * 1.6) / d.n), c = canvasOf(box), room = Math.round(k * .7);   // a long leaf reaches past the place
+    c.style.left = -room + "px";
     cancelAnimationFrame(growing);
     (function frame(now) {
       from = from || now || 0;
       var u = grow && !calm.matches ? Math.min(1, ((now || from) - from) / 760) : 1;
-      paint(c, d, { w: w, h: h, x: w * .46, y: h - 14, step: step, k: k, grow: u === 1 ? 1 : 1 - Math.pow(1 - u, 2) });
+      paint(c, d, { w: w + 2 * room, h: h, x: w * .46 + room, y: h - 14, step: step, k: k, grow: u === 1 ? 1 : 1 - Math.pow(1 - u, 2) });
       if (u < 1) growing = requestAnimationFrame(frame);
     })(grow ? window.performance.now() : 0);
   }
@@ -57,6 +58,15 @@
     });
   }
 
+  // where the tool opens this conversation
+  function address(button) { return ob.querySelector(".cta-ink").href.split("#")[0] + "#overview?run=" + encodeURIComponent(data.runs[+button.getAttribute("data-run")].r); }
+  // the same card in every row stays lit while a plant is pointed at, and the rest steps back
+  var kinTimer = 0;
+  function lightKin(button) {
+    var card = button && data.runs[+button.getAttribute("data-run")].c;
+    window.clearTimeout(kinTimer);
+    kinTimer = window.setTimeout(function () { plants.forEach(function (b) { b.classList.toggle("other", !!card && data.runs[+b.getAttribute("data-run")].c !== card); }); }, button ? 150 : 120);
+  }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
   var shownAt = -1e4, resting = 0;
   function show(button, by) {
@@ -78,7 +88,8 @@
         li.style.setProperty("--i", Math.min(k, 8)); list.appendChild(li);
       });
     }
-    side.appendChild(who); side.appendChild(list); card.appendChild(drawing); card.appendChild(side);
+    var whole = el("p", "ob-whole"), link = el("a", "text-link", zh() ? "读完整段" : "Read the whole conversation"); link.href = address(button); whole.appendChild(link);
+    side.appendChild(who); side.appendChild(list); side.appendChild(whole); card.appendChild(drawing); card.appendChild(side);
     // moving on quickly from plant to plant, the next one is simply there: nothing comes up from an empty page each time
     var now = window.performance.now(), grows = by && by !== "language" && now - shownAt > 700; shownAt = now;
     if (grows) card.className += " grow";
@@ -101,11 +112,15 @@
     if (glass && glass.isReady()) standLarge(drawing, grows && by !== "first");
   }
   function start() { return plants.filter(function (b) { var d = data.runs[+b.getAttribute("data-run")]; return d.l === (zh() ? "zh" : "en") && d.c === "loops" && d.x.length && d.n === 2; })[0]; }
-  plate.addEventListener("pointerover", function (e) { var b = e.pointerType === "mouse" && e.target.closest("[data-run]"); window.clearTimeout(resting); if (b) resting = window.setTimeout(function () { show(b, "mouse"); }, 70); });
-  plate.addEventListener("click", function (e) { var b = e.target.closest("[data-run]"); if (b) show(b, "touch"); });
-  plate.addEventListener("focusin", function (e) { var b = e.target.closest("[data-run]"); if (b && b.matches(":focus-visible")) show(b, "keys"); });
+  plate.addEventListener("pointerover", function (e) { var b = e.pointerType === "mouse" && e.target.closest("[data-run]"); window.clearTimeout(resting); if (b) resting = window.setTimeout(function () { show(b, "mouse"); }, 70); if (e.pointerType === "mouse") lightKin(b || null); });
+  plate.addEventListener("pointerleave", function () { window.clearTimeout(resting); lightKin(null); });
+  // with a mouse the conversation has been seen by pointing: a press opens the whole of it in the tool. A finger sees it first
+  plate.addEventListener("click", function (e) { var b = e.target.closest("[data-run]"); if (b && e.pointerType === "mouse" && !narrow.matches) window.location.href = address(b); else if (b) show(b, "touch"); });
+  plate.addEventListener("focusin", function (e) { var b = e.target.closest("[data-run]"); if (b && b.matches(":focus-visible")) { show(b, "keys"); lightKin(b); } });
+  plate.addEventListener("focusout", function () { lightKin(null); });
   plate.addEventListener("keydown", function (e) {
     var b = e.target.closest("[data-run]"), k = plants.indexOf(b), go = { ArrowRight: k + 1, ArrowLeft: k - 1 }[e.key];
+    if (b && e.key === "Enter" && !narrow.matches) { e.preventDefault(); window.location.href = address(b); return; }
     if (!b || (e.key !== "ArrowUp" && e.key !== "ArrowDown" && go === undefined)) return;
     if (go === undefined) {                 // the plant of the row above or below that stands closest
       var x = b.getBoundingClientRect().left, rows = all(".ob-field", plate), next = rows[rows.indexOf(b.parentNode) + (e.key === "ArrowUp" ? -1 : 1)];

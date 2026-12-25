@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, afterReview, batchOption, calibLayers, ckLine, classStrip, clear, code, el, langName, openRun, pip,
+/* global $, M, afterReview, batchOption, calibLayers, ckLine, classStrip, clear, code, el, eventWords, langName, openRun, pip,
   plateHead, render, select, shortHash, st, studentField, t, tOr */
 /* exported renderProbes */
 
@@ -85,7 +85,7 @@ function renderProbeDetail(pv) {
     grid.append(line ? el("div", { class: "pline pl-" + line.role },
       el("div", { class: "who small" }, el("span", { class: "pl-lang faint", text: langName(l) }), el("strong", { text: line.role === "student" ? t("student") : t("tutor") }),
         line.role === "student" ? (line.fixed ? el("span", { class: "tag", text: t("fixedOpening") }) : null) : el("span", { text: t("turnN", { n: line.turn }) }),
-        line.state ? el("span", { text: t("stage", { s: line.state.stage }) }) : null, line.state ? (line.state.events || []).map(e => el("span", { class: "tag", text: e })) : null,
+        line.state ? el("span", { text: t("stage", { s: line.state.stage }) }) : null, line.state ? (line.state.events || []).map(e => el("span", { class: "tag", "data-tip": t("eventTip", { e }), text: eventWords(e) })) : null,
         line.source ? el("span", { class: "mono faint", text: line.source }) : null),
       el("div", { class: "text", text: line.text })) : el("div", { class: "pline empty" }));
   }
@@ -108,7 +108,7 @@ function targetCard(x, lang) {
     el("span", { class: "tc-lang small faint", text: langName(lang) }),
     el("strong", { text: t("repeatN", { n: r.repeat.index }) }),
     ck ? el("span", { class: "state" }, pip(ck.pass ? "good" : "fail"), t(ck.pass ? "v_PASS" : "v_FAIL")) : el("span", { class: "small faint", text: t("sHeadNone") }),
-    pt && pt.format ? el("span", { class: "tag" + (pt.format === "json" ? "" : " soft"), text: t("formatTag", { f: pt.format }) }) : null,
+    pt && pt.format ? el("span", { class: "tag" + (pt.format === "json" ? "" : " soft"), text: t("formatTag", { f: tOr("fmt_" + pt.format, pt.format) }) }) : null,
     x.rejected.length ? el("span", { class: "tag soft", "data-tip": x.rejected.map(rj => (rj.reasons || []).map(code).join(", ")).join(" · "), text: t("sentBackN", { n: x.rejected.length }) }) : null,
     x.discarded ? el("span", { class: "tag", text: t("discarded", { n: x.discarded }) }) : null,
     pt && pt.fenceStripped ? el("span", { class: "tag", text: t("fenceTag") }) : null,
@@ -123,15 +123,15 @@ function targetCard(x, lang) {
 // The four parts of a model-written student message. A record before v6 has only the final text.
 function partsView(pt) {
   const part = (k, ...body) => el("div", { class: "part part-" + k }, el("span", { class: "part-name", text: t("part_" + k) }), ...body);
-  const evTags = (list, cls) => (list || []).map(e => el("span", { class: "tag" + (cls ? " " + cls : ""), text: e }));
+  const evTags = (list, cls) => (list || []).map(e => el("span", { class: "tag" + (cls ? " " + cls : ""), "data-tip": t("eventTip", { e }), text: eventWords(e) }));
   const dropped = new Set(pt.droppedEvents || []);
   if (!pt.v6) return el("div", { class: "parts" }, part("final", el("div", { class: "text", text: pt.final ?? "" }), el("p", { class: "small faint", text: t("noV6") })));
   return el("div", { class: "parts" },
     part("raw", el("pre", { class: "raw mono", text: pt.raw ?? "" })),
     part("model", el("div", { class: "text", text: pt.modelMessage ?? "" }),
-      el("div", { class: "tags" }, (pt.modelEvents || []).map(e => el("span", { class: "tag" + (dropped.has(e) ? " struck" : ""), "data-tip": dropped.has(e) ? t("droppedTag", { e }) : null, text: e })),
-        [...dropped].filter(e => !(pt.modelEvents || []).includes(e)).map(e => el("span", { class: "tag struck", "data-tip": t("droppedTag", { e }), text: e })))),
-    part("injected", pt.injected ? [el("div", { class: "text inj", text: pt.injected.text ?? "" }), el("div", { class: "tags" }, el("span", { class: "tag", text: code(pt.injected.kind) }), evTags(pt.runnerEvents, "accent"))]
+      el("div", { class: "tags" }, (pt.modelEvents || []).map(e => el("span", { class: "tag" + (dropped.has(e) ? " struck" : ""), "data-tip": t(dropped.has(e) ? "droppedTag" : "eventTip", { e }), text: eventWords(e) })),
+        [...dropped].filter(e => !(pt.modelEvents || []).includes(e)).map(e => el("span", { class: "tag struck", "data-tip": t("droppedTag", { e }), text: eventWords(e) })))),
+    part("injected", pt.injected ? [el("div", { class: "text inj", text: pt.injected.text ?? "" }), el("div", { class: "tags" }, el("span", { class: "tag", text: eventWords(pt.injected.kind) }), evTags(pt.runnerEvents, "accent"))]
       : (pt.runnerEvents || []).length ? el("div", { class: "tags" }, evTags(pt.runnerEvents, "accent")) : el("span", { class: "small faint", text: t("noInjection") })),
     part("final", el("div", { class: "text", text: pt.final ?? "" }),
       pt.state ? el("div", { class: "tags" }, el("span", { class: "small faint", text: t("stage", { s: pt.state.stage }) }), evTags(pt.state.events), pt.state.end ? el("span", { class: "tag", text: t("endMark") }) : null) : null));
