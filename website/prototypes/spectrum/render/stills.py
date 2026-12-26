@@ -1,7 +1,7 @@
 """The site's published stills and moving pictures, each with the settings of its published frame, rendered
 large enough for a 4K screen: covers 1980 x 2420, pictures as wide as the window 3840 px wide.
 usage: python stills.py TEX_DIR OUT_DIR [--gpu] [--proof] [--list] [name ...]     (no name: all, in this order)
-  TEX_DIR   what the *_tex.py and *_labels.py scripts write, one folder each (see NEEDS below)
+  TEX_DIR   what the *_tex.py and *_labels.py scripts write, one folder each; the pictures of 2026-12-26 share TEX_DIR/sheets
   --gpu     on an NVIDIA card through OptiX; the scripts themselves say CPU and stay as they are
   --proof   a fifth of the size and few samples, to compare with what is published
 A picture that is already in OUT_DIR is kept, so an interrupted run goes on where it stopped.
@@ -10,6 +10,7 @@ import os, shutil, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COVER = (1980, 2420)
+NEW = "{T}/sheets"                                       # the *_texture.py scripts, press_tex.py and seedtray_tex.py all write into this one folder
 GLASSES = "CARDPOS=0.0,0.01,0.0002 APOS=0.0,0.012,0.0236 KEYS=0.15 KEYPOS=-0.45,0.35,0.25 KEY=8 FOCUS=0,0.012,0.02 BPOS=-0.075,0.095,0.0108 CPOS=0.065,-0.072,0.0118 CROT=20 "
 CABINET = "WIDE=6 TINT=1.3 SKY=1.0 SUN=12 FLOOR=0.60,0.66,0.80"
 CABINET_CAM = "n=27 cam=-0.12,-0.98,0.74 tgt=-0.12,-0.02,-0.02 lens=48 expo=0.35 fstop=16 focus=0,0.05,0.09"
@@ -24,24 +25,26 @@ STILLS = {
     "pool": ("pool", "", COVER, 96, "CN=5200"),
     "doorbells": ("doorbells", "", COVER, 128, ""),
     "stones": ("stones", "", COVER, 160, "CAMX=0.5 CAMY=-0.7 CAMZ=0.7 LX=0.0 LY=1.8 FOCAL=45 FSTOP=1.4 SUNEL=12 WAVE=0.09 HAZE=0.14"),
-    "eraser": ("eraser", "{T}/page.png", COVER, 160, ""),
+    "eraser": ("eraser", NEW, COVER, 256, ""),
     "hooks": ("hooks", "{T}/knit.png", COVER, 160, ""),
     "hourglass": ("hourglass", "", COVER, 192, ""),
-    "chalk": ("chalk", "", COVER, 160, ""),
+    "chalk": ("chalk", NEW, COVER, 256, ""),
     "vine": ("vine", "", COVER, 160, "ENVROT=240 FOCAL=85 CAMX=-0.06 CAMY=-0.62 CAMZ=1.05 LX=0.015 LY=0 LZ=1.2 FSTOP=2.4 SUNAZ=118 SUNEL=24 TRANS=0.55 EXPO=-0.25"),
     "musicbox": ("musicbox", "", COVER, 192, "CAMD=0.17 CAMEL=22 CAMAZ=-33 FOCAL=100 FSTOP=4 SNOW=1.4 KEY=1.4"),
     "lens": ("lens", "", COVER, 160, ""),
     "timeclock": ("timeclock", "", COVER, 192, "FONT={T}/fonts/DejaVuSans.ttf MONO={T}/fonts/DejaVuSansMono.ttf"),
-    "compass": ("compass", "", COVER, 160, "FONT={T}/fonts/DejaVuSans.ttf SERIF={T}/fonts/DejaVuSerif.ttf"),
-    "podium": ("podium", "", COVER, 192, "FONT={T}/fonts/LiberationSerif-Bold.ttf"),
+    "compass": ("compass", NEW, COVER, 256, ""),
+    "podium": ("podium", NEW, COVER, 320, ""),
     "piano": ("piano", "", COVER, 192, "TEX_DIR={T}/piano"),
-    "ladder": ("ladder", "", COVER, 160, ""),
+    "ladder": ("ladder", NEW, COVER, 320, ""),
     # the sections' covers
     "measure": ("measure", "{T}/meas", COVER, 192, ""),
-    "catalogue": ("catalogue", "{T}/cards", (1350, 1650), 192, ""),
+    "catalogue": ("catalogue", "{T}/cards", (1350, 1650), 192, "TINT=1.3 SKY=0.9 SUN=11 FLOOR=0.60,0.66,0.80 EXPO=0.0 FSTOP=7"),
+    "recorder": ("recorder", "{T}/rec", (900, 1100), 224, RECORDER + " EXPO=0.7 FSTOP=5.6"),
     "cloche": ("cloche", "{T}/cloche", (1350, 1650), 256, ""),
+    "seedtray": ("seedtray", NEW, (1350, 1650), 256, ""),
     "glasses": ("perspectives", "{T}/persp", (900, 1100), 224, GLASSES + "CAM=0.0,-0.19,0.25 TGT=0.0,0.03,0.0 LENS=45"),     # the menu and the link previews
-    "press": ("press", "{T}/press", (3840, 2304), 160, "SERIF={T}/fonts/DejaVuSerif-Bold.ttf KEYPOS=-0.35,0.35,0.15 KEY=12 STICKROT=-8 SLAB=0.13,0.15,0.0 BRAYER=0.115,0.14,0.0224 PROOF=0.03,-0.064,0.0003 FOCUS=0,0.025,0.02 CAM=0.03,-0.21,0.29 TGT=0.04,0.022,0 LENS=40"),
+    "press": ("press", NEW, (3840, 2304), 256, ""),
     # as wide as the window
     "tracing": ("vellum", "{T}/vellum", (3840, 1344), 160, "VEIL=0.72 CURL=3 PENCIL=0.05,0.0,0.0042 PENROT=160 KEY=4 FILL=1.5 SKY=0.2 CAM=0.03,-0.17,0.22 TGT=0.0,0.065,0 FOCUS=0,0.07,0"),
     "fence": ("plates", "fence", (3840, 1600), 128, ""),
@@ -49,11 +52,12 @@ STILLS = {
     "city": ("plates", "city", (3840, 1600), 128, ""),
     "maze": ("plates", "maze", (3840, 1600), 128, "CAM=-1.8,-10.2,9.2 TGT=1.2,8.6,0 LENS=33 SUN=9 SKY=1.3 EXPO=0.5"),
     "three-readers": ("perspectives", "{T}/persp", (3840, 2160), 160, GLASSES + "CAM=-0.05,-0.30,0.38 TGT=-0.066,0.010,0.0 LENS=40 FSTOP=11"),
-    "seedtray-wide": ("seedtray", "{T}/seed", (3840, 1600), 128, "SUN=8 SUNDIR=0.7,0.45,0.5 SKY=0.4 SOFT=26 EXPO=0.4 CAM=-0.10,-0.40,0.20 TGT=0.0,0.02,0.035 LENS=46 FSTOP=14"),
-    "rack": ("tubes", "{T}/tubes", (3840, 1687), 128, "INK=0,1,2,11 INKD=100 COUNT=24 STEP=20.5 SKY=0.55 SUN=7 SUNDIR=0.26,0.80,0.74 EXPO=0.35 FSTOP=16 CAM=0,-1.25,0.36 TGT=0,-0.04,0.066 LENS=85 FOCUS=0,-0.008,0.09"),
+    "seedtray-wide": ("seedtray", NEW, (3840, 1600), 256, "CAM=-0.10,-0.40,0.20 TGT=0.0,0.02,0.035 LENS=46 FSTOP=14"),
+    "rack": ("tubes", "{T}/tubes", (3840, 1687), 128, "INK=0,1,2,11 INKD=150 COUNT=24 STEP=20.5 SKY=0.55 SUN=7 SUNDIR=0.26,0.80,0.74 EXPO=0.35 FSTOP=16 CAM=0,-1.25,0.36 TGT=0,-0.04,0.066 LENS=85 FOCUS=0,-0.008,0.09"),
     # plates inside a page
+    "price-tag": ("pricetag", "{T}/tag", (3200, 2000), 256, ""),
     "classroom": ("classroom", "", (2430, 1350), 192, ""),
-    "graphpaper": ("graphpaper", "{T}/graph.png {T}/graphite.png", (2430, 1350), 160, ""),
+    "graphpaper": ("graphpaper", NEW, (2430, 1350), 256, ""),
 }
 # name: (move, textures, size, samples, frames: from to step, env, options)
 MOVES = {

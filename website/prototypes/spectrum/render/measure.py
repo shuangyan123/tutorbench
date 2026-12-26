@@ -121,9 +121,15 @@ bm.normal_update(); bm.to_mesh(me); bm.free()
 tape = bpy.data.objects.new("tape", me); sc.collection.objects.link(tape)
 for p in me.polygons: p.use_smooth = True
 def tapemat(name, img):
-    m, p = principled(name, (0.9, 0.9, 0.88), 0.36, **{"Coat Weight": 0.25, "Coat Roughness": 0.25})
+    m, p = principled(name, (0.9, 0.9, 0.88), 0.45, **{"Coat Weight": 0.10, "Coat Roughness": 0.4})
     t = m.node_tree; tx = t.nodes.new("ShaderNodeTexImage"); tx.image = bpy.data.images.load(os.path.join(TEX, img)); tx.interpolation = "Cubic"
-    t.links.new(tx.outputs["Color"], p.inputs["Base Color"]); return m
+    t.links.new(tx.outputs["Color"], p.inputs["Base Color"])
+    # the weave of the glass fibre under the coating, and the dullness of years of handling
+    u = t.nodes.new("ShaderNodeUVMap"); mp = t.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (TL / TW, 1, 1); ck = t.nodes.new("ShaderNodeTexWave"); ck.inputs["Scale"].default_value = 11; ck.bands_direction = "X"; c2 = t.nodes.new("ShaderNodeTexWave"); c2.inputs["Scale"].default_value = 11; c2.bands_direction = "Y"
+    t.links.new(u.outputs[0], mp.inputs[0]); mu = t.nodes.new("ShaderNodeMath"); mu.operation = "MULTIPLY"
+    for k, w_ in enumerate((ck, c2)): t.links.new(mp.outputs[0], w_.inputs[0]); t.links.new(w_.outputs["Fac"], mu.inputs[k])
+    b = t.nodes.new("ShaderNodeBump"); b.inputs["Strength"].default_value = 0.22; b.inputs["Distance"].default_value = 0.0001; t.links.new(mu.outputs[0], b.inputs["Height"]); t.links.new(b.outputs[0], p.inputs["Normal"])
+    n = t.nodes.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = 60; n.inputs["Detail"].default_value = 7; r = t.nodes.new("ShaderNodeMapRange"); r.inputs["To Min"].default_value = 0.34; r.inputs["To Max"].default_value = 0.62; t.links.new(n.outputs["Fac"], r.inputs[0]); t.links.new(r.outputs[0], p.inputs["Roughness"]); return m
 fm = tapemat("tape_cm", "tape_cm.png"); bkm = tapemat("tape_in", "tape_in.png")
 edm, _ = principled("tape_edge", (0.86, 0.86, 0.84), 0.45)
 for m in (fm, bkm, edm): tape.data.materials.append(m)
@@ -131,6 +137,7 @@ for m in (fm, bkm, edm): tape.data.materials.append(m)
 bpy.context.view_layer.objects.active = tape
 bpy.ops.object.select_all(action="DESELECT"); tape.select_set(True)
 bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT")
+tape.data.set_sharp_from_angle(angle=math.radians(40))      # flat across its width: with the edges smoothed in, it is lit like a brass tube
 
 # brass end cap, folded over both faces, two rivets
 tg0 = (path[3] - path[0]).normalized(); side0 = Vector((0, 0, 1)).cross(tg0).normalized()

@@ -3,17 +3,20 @@
 # follower block holding them up, most of the drawer still empty. One card stands proud of the
 # others: fraction-misconception-001, typed as published. Low morning sun from the front left
 # through a window (a wall with one opening, a mullion and a transom); a cool sky fills the shadows.
+# needs the scans silver_oak_veneer_01 and Terrazzo001 (scans.py)
 # usage: python catalogue.py TEX_DIR OUT.png [W H SPP]
 # tuning (env, defaults are the published frame): EXPO FSTOP SUN SKY TINT STACK LIFT SUNDIR CROSS CAM TGT LENS
 import math, sys, os, random
 import bpy, addon_utils
 from mathutils import Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scans
 
 a = sys.argv[1:]; TEX = os.path.abspath(a[0]); OUT = os.path.abspath(a[1])
 W = int(a[2]) if len(a) > 2 else 900; H = int(a[3]) if len(a) > 3 else 1100; SPP = int(a[4]) if len(a) > 4 else 192
 EXPO = float(os.environ.get("EXPO", -0.6)); FSTOP = float(os.environ.get("FSTOP", 4.0))
 bpy.ops.wm.read_factory_settings(use_empty=True); addon_utils.enable("cycles", default_set=True)
-sc = bpy.context.scene; rnd = random.Random(7)
+sc = bpy.context.scene; rnd = random.Random(7); wood = random.Random(11)
 
 def mat(name, col, rough=0.5, **kw):
     m = bpy.data.materials.new(name); m.use_nodes = True
@@ -21,29 +24,18 @@ def mat(name, col, rough=0.5, **kw):
     for k, v in kw.items(): b.inputs[k].default_value = v
     return m, b
 
-def oak(name, tint=1.0, scale=(1, 1, 1)):
-    """quarter-sawn oak: fine streaked grain stretched along the board, low contrast, a satin coat"""
-    m, b = mat(name, (0.5, 0.35, 0.2), 0.5); t = m.node_tree
-    tc = t.nodes.new("ShaderNodeTexCoord"); mp = t.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = scale
-    t.links.new(tc.outputs["Object"], mp.inputs[0])
-    g1 = t.nodes.new("ShaderNodeTexNoise"); g1.inputs["Scale"].default_value = 14; g1.inputs["Detail"].default_value = 10; g1.inputs["Roughness"].default_value = 0.62
-    g2 = t.nodes.new("ShaderNodeTexNoise"); g2.inputs["Scale"].default_value = 90; g2.inputs["Detail"].default_value = 4
-    t.links.new(mp.outputs[0], g1.inputs[0]); t.links.new(mp.outputs[0], g2.inputs[0])
-    mx = t.nodes.new("ShaderNodeMix"); mx.data_type = "FLOAT"; mx.inputs["Factor"].default_value = 0.35
-    t.links.new(g1.outputs["Fac"], mx.inputs[2]); t.links.new(g2.outputs["Fac"], mx.inputs[3])
-    rp = t.nodes.new("ShaderNodeValToRGB"); e = rp.color_ramp.elements
-    e[0].position = 0.36; e[0].color = (0.33 * tint, 0.2 * tint, 0.1 * tint, 1); e[1].position = 0.64; e[1].color = (0.56 * tint, 0.38 * tint, 0.21 * tint, 1)
-    t.links.new(mx.outputs[0], rp.inputs[0]); t.links.new(rp.outputs[0], b.inputs["Base Color"])
-    bm = t.nodes.new("ShaderNodeBump"); bm.inputs["Strength"].default_value = 0.05; t.links.new(mx.outputs[0], bm.inputs["Height"]); t.links.new(bm.outputs[0], b.inputs["Normal"])
-    b.inputs["Coat Weight"].default_value = 0.3; b.inputs["Coat Roughness"].default_value = 0.25
-    return m
+def oak(name, tint=1.0):
+    """oak veneer, oiled: the figure of a real one, a satin coat"""
+    m, b = scans.scan("silver_oak_veneer_01", 0.50, [v * tint for v in (0.45, 0.315, 0.19)], calm=-0.7, rough=(0.30, 0.62), relief=0.8)
+    m.name = name; b.inputs["Coat Weight"].default_value = 0.22; b.inputs["Coat Roughness"].default_value = 0.28; return m
 
 def box(name, lo, hi, m, bevel=0.0008):
     c = [(lo[i] + hi[i]) / 2 for i in range(3)]; s = [hi[i] - lo[i] for i in range(3)]
     bpy.ops.mesh.primitive_cube_add(size=1, location=c); o = bpy.context.object; o.name = name; o.scale = s
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     o.data.materials.append(m)
-    if bevel: bv = o.modifiers.new("b", "BEVEL"); bv.width = bevel; bv.segments = 2
+    if m.name.startswith("oak"): scans.lay(o, max(range(3), key=lambda i: s[i]), (wood.random() * 7, wood.random() * 7))      # the grain runs the long way
+    if bevel: bv = o.modifiers.new("b", "BEVEL"); bv.width = bevel; bv.segments = 3
     return o
 
 def turned(name, prof, at, m, seg=96):
@@ -75,19 +67,22 @@ def card_mat(path, rough=0.7):
     pr = t.nodes["Principled BSDF"]; pr.inputs["Roughness"].default_value = rough
     pr.inputs["Subsurface Weight"].default_value = 0.08; pr.inputs["Subsurface Radius"].default_value = (0.002, 0.002, 0.002)
     tx = t.nodes.new("ShaderNodeTexImage"); tx.image = bpy.data.images.load(path); tx.interpolation = "Cubic"; tx.extension = "EXTEND"      # not REPEAT: the tabs would come round again as a line along the top
-    t.links.new(tx.outputs["Color"], pr.inputs["Base Color"]); t.links.new(tx.outputs["Alpha"], pr.inputs["Alpha"])
+    ink = t.nodes.new("ShaderNodeGamma"); ink.inputs[1].default_value = 2.0 if path.endswith("label.png") else 1.0      # the label stands in full sun: typed with a fresh ribbon
+    t.links.new(tx.outputs["Color"], ink.inputs[0]); t.links.new(ink.outputs[0], pr.inputs["Base Color"]); t.links.new(tx.outputs["Alpha"], pr.inputs["Alpha"])
     return m
 
 # ---- the drawer: oak, 134 mm inside, 330 mm deep, pulled out of the cabinet
 TINT = float(os.environ.get("TINT", 0.72))
-OAK = oak("oak", TINT, (1, 30, 30)); OAK2 = oak("oak2", TINT * 0.92, (30, 1, 30))
+OAK = oak("oak", TINT); OAK2 = oak("oak2", TINT * 0.88)
 IW, IL, SH = 0.134, 0.33, 0.052
 box("bottom", (-IW / 2 - 0.008, -0.002, -0.008), (IW / 2 + 0.008, IL, 0.0), OAK2)
 box("sideL", (-IW / 2 - 0.008, -0.002, 0.0), (-IW / 2, IL, SH), OAK2)
 box("sideR", (IW / 2, -0.002, 0.0), (IW / 2 + 0.008, IL, SH), OAK2)
 box("back", (-IW / 2, IL - 0.008, 0.0), (IW / 2, IL, SH), OAK)
 box("front", (-0.076, -0.016, -0.01), (0.076, -0.002, 0.083), OAK, 0.0015)
-brass, _ = mat("brass", (0.78, 0.6, 0.32), 0.28, Metallic=1.0)
+brass, bb = mat("brass", (0.78, 0.6, 0.32), 0.28, Metallic=1.0)
+bt = brass.node_tree; bn = bt.nodes.new("ShaderNodeTexNoise"); bn.inputs["Scale"].default_value = 160; bn.inputs["Detail"].default_value = 8; bc = bt.nodes.new("ShaderNodeTexCoord"); bt.links.new(bc.outputs["Object"], bn.inputs[0])
+br = bt.nodes.new("ShaderNodeMapRange"); br.inputs["From Min"].default_value = 0.3; br.inputs["From Max"].default_value = 0.7; br.inputs["To Min"].default_value = 0.17; br.inputs["To Max"].default_value = 0.42; bt.links.new(bn.outputs["Fac"], br.inputs[0]); bt.links.new(br.outputs[0], bb.inputs["Roughness"])
 lab, _ = mat("label", (0.9, 0.89, 0.85), 0.8)
 def holder(x, y, z):
     """a label holder on a front, y being the wood and z its foot: a plate, the frame around it, and the paper that lies in the frame"""
@@ -148,8 +143,8 @@ for col in range(-WIDE, WIDE + 1):
 # the rail under the open drawer, set back in the gap between two rows of fronts
 box("rail", (-0.1 - WIDE * 0.155, CAB_Y + 0.003, -0.0135), (0.1 + WIDE * 0.155, CAB_Y + 0.014, -0.0105), OAK, 0.0005)
 # the floor it stands on
-fl, _ = mat("floor", tuple(float(v) for v in os.environ.get("FLOOR", "0.32,0.31,0.3").split(",")), 0.7)
-bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0, -0.13)); bpy.context.object.data.materials.append(fl)
+fl, _ = scans.scan("Terrazzo001", float(os.environ.get("CHIPS", 0.72)), [float(v) for v in os.environ.get("FLOOR", "0.32,0.31,0.3").split(",")], calm=float(os.environ.get("CALM", 0.62)), rough=(0.05, 0.30), relief=0.12)
+fl.name = "floor"; bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0, -0.13)); scans.lay(bpy.context.object, 0, (0.3, 0.2)); bpy.context.object.data.materials.append(fl)
 # the room behind: a plaster wall, mostly out of the sun
 pl, _ = mat("plaster", (0.62, 0.62, 0.6), 0.9)
 box("wall", (-2, 0.72, -0.13), (2, 0.74, 1.5), pl, 0)
@@ -174,8 +169,8 @@ def slab(cu, cv, su, sv):
     o.location = C + U * cu + V * cv; o.data.materials.append(bar)
     o.visible_camera = False; o.visible_diffuse = False; o.visible_glossy = False; o.visible_transmission = False
 L0, L1, B0, B1, MW = -0.16, 0.34, -0.3, 0.22, 0.028        # the opening, measured from the cross; bar width
-slab(0, 0, MW, B1 - B0)                                          # mullion
-slab(0, 0, L1 - L0, MW)                                          # transom
+slab(0, (B0 + B1) / 2, MW, B1 - B0 + 0.02)                                          # mullion
+slab((L0 + L1) / 2, 0, L1 - L0 + 0.02, MW)                                          # transom
 slab(L0 - 1.0, 0, 2.0, 6.0); slab(L1 + 1.0, 0, 2.0, 6.0)         # wall left and right of the opening
 slab((L0 + L1) / 2, B1 + 1.0, L1 - L0, 2.0); slab((L0 + L1) / 2, B0 - 1.0, L1 - L0, 2.0)
 w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True

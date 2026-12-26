@@ -1,463 +1,205 @@
-# Journal cover, "After You've Beaten Everyone, Then What?": an empty wooden winners' podium standing in
-# a wet meadow at dawn. A medal hangs from the top step on its ribbon; nobody is there to wear it. Behind
-# the podium the meadow runs on into ground mist, and a line of trees is only a darker patch of fog.
-# The light is a low sun behind the mist, off to the right: the podium's fronts are in soft shade, the wet
-# tops and the medal's rim catch the glow, and the grass is lit through from behind.
-# usage: python podium.py OUT.png [W H SPP]
-#        the cover is 900 x 1100 at 192 spp, then render/photo_finish.py into assets/journal/podium.webp
-# tuning (env): EXPO SUN SKY FOG FOGH ANISO GLOW HALO DISC LOOK LENS FSTOP CAMX CAMY CAMZ TX TY TZ BLADES SUNAZ SUNEL LTX LTY FONT
+# Journal cover, "After You've Beaten Everyone, Then What?": an empty wooden winners' podium in a wet meadow at dawn. A
+# medal hangs from the top step on its ribbon; nobody is there to wear it. Behind it the meadow runs on into ground mist,
+# and the trees are only darker places in it. The sun is low behind the mist, off to the right: the fronts are in soft
+# shade, the wet tops and the rim of the medal catch the glow, the grass is lit through.
+# usage: python podium.py TEX_DIR OUT.png [W H SPP]      (numerals.png, planks.jpg from podium_texture.py; dawn.hdr is Poly
+#        Haven's belfast_sunset_puresky, CC0; one unit is a metre)           tuning (env): EXPO SUN SKY FOG BLADES CAM TGT LENS
 import math, os, random, sys
-import bpy, bmesh, addon_utils
+import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector, noise
+from matter import Mat, camera, finish, grid, mesh, start, sun
 
-a = sys.argv[1:]; OUT = os.path.abspath(a[0])
-W = int(a[1]) if len(a) > 1 else 900; H = int(a[2]) if len(a) > 2 else 1100; SPP = int(a[3]) if len(a) > 3 else 192
-E = os.environ.get
-EXPO = float(E("EXPO", -0.25)); SUN = float(E("SUN", 0.5)); SKY = float(E("SKY", 1.2))
-FOG = float(E("FOG", 0.028)); FOGH = float(E("FOGH", 5.0)); BLADES = int(E("BLADES", 320000))
-FONT = E("FONT", "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf")
-bpy.ops.wm.read_factory_settings(use_empty=True); addon_utils.enable("cycles", default_set=True)
-sc = bpy.context.scene; rnd = random.Random(11); rng = np.random.default_rng(11)
+a = sys.argv[1:]; T, OUT = (os.path.abspath(p) for p in a[:2]); W, H, SPP = (int(v) for v in (a[2:5] + ["900", "1100", "192"][len(a) - 2:]))
+env = lambda k, d: float(os.environ.get(k, d)); vec = lambda k, d: Vector([float(v) for v in os.environ.get(k, d).split(",")])
+sc = start(W, H, SPP, OUT, 7); sc.cycles.volume_bounces = 1; sc.cycles.transparent_max_bounces = 12; rnd = random.Random(11); rng = np.random.default_rng(11)
+AZ, EL = env("SUNAZ", 58), env("SUNEL", 6.5); S = Vector((math.cos(math.radians(EL)) * math.cos(math.radians(AZ)), math.cos(math.radians(EL)) * math.sin(math.radians(AZ)), math.sin(math.radians(EL))))
 
 
-def principled(name, col, rough=.5, **kw):
-    m = bpy.data.materials.new(name); m.use_nodes = True
-    b = m.node_tree.nodes["Principled BSDF"]
-    b.inputs["Base Color"].default_value = (*col, 1); b.inputs["Roughness"].default_value = rough
-    for k, v in kw.items(): b.inputs[k].default_value = v
-    return m, b
+def fast(name, V, quads, tris, mat, smooth=True, **colour):
+    """a large mesh straight from arrays; colour attributes are per point"""
+    me = bpy.data.meshes.new(name); me.vertices.add(len(V)); me.vertices.foreach_set("co", np.float32(V).ravel()); q, t = np.int32(quads).reshape(-1, 4), np.int32(tris).reshape(-1, 3)
+    me.loops.add(q.size + t.size); me.loops.foreach_set("vertex_index", np.concatenate([q.ravel(), t.ravel()])); me.polygons.add(len(q) + len(t))
+    me.polygons.foreach_set("loop_start", np.int32(np.concatenate([np.arange(len(q)) * 4, q.size + np.arange(len(t)) * 3]))); me.polygons.foreach_set("loop_total", np.int32(np.concatenate([np.full(len(q), 4), np.full(len(t), 3)])))
+    if smooth: me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
+    me.update(calc_edges=True)
+    for k, c in colour.items(): me.color_attributes.new(k, "FLOAT_COLOR", "POINT").data.foreach_set("color", np.float32(np.concatenate([c, np.ones((len(c), 1))], 1)).ravel())
+    o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); me.materials.append(mat.m); return o
 
 
-def obj(name, bm, m, smooth=False):
-    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
-    o = bpy.data.objects.new(name, me); sc.collection.objects.link(o)
-    if m is not None: o.data.materials.append(m)
-    if smooth:
-        for p in o.data.polygons: p.use_smooth = True
-    return o
+def ground(x, y):
+    """the meadow floor: flat round the podium, a slow swell further out"""
+    far = np.clip((np.hypot(x, y) - 3) / 10, 0, 1); return far * (.18 * np.sin(x * .11 + 1.3) * np.cos(y * .07) + .10 * np.sin(y * .19 + x * .05))
 
 
-def box(name, x0, x1, y0, y1, z0, z1, m, bevel=0.0, segs=2):
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
-    for v in bm.verts:
-        v.co.x = x0 if v.co.x < 0 else x1; v.co.y = y0 if v.co.y < 0 else y1; v.co.z = z0 if v.co.z < 0 else z1
-    o = obj(name, bm, m)
-    if bevel > 0:
-        md = o.modifiers.new("b", "BEVEL"); md.width = bevel; md.segments = segs; md.limit_method = "ANGLE"
-        o.modifiers.new("w", "WEIGHTED_NORMAL"); [setattr(p, "use_smooth", True) for p in o.data.polygons]
-    return o
-
-
-def board(name, x0, x1, y0, y1, z0, z1, m, along_y=False, bevel=0.003):
-    """a plank between the given world bounds, modelled around its own centre with its length on local x
-    (turned a quarter about z when it runs along y), so each one gets its own grain"""
-    cx, cy, cz = (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2
-    lx, ly, lz = (y1 - y0, x1 - x0, z1 - z0) if along_y else (x1 - x0, y1 - y0, z1 - z0)
-    o = box(name, -lx / 2, lx / 2, -ly / 2, ly / 2, -lz / 2, lz / 2, m, bevel=bevel)
-    o.location = (cx, cy, cz)
-    if along_y:
-        o.rotation_euler = (0, 0, math.radians(90))
-    return o
-
-
-def ground_z(x, y):
-    """the meadow floor: flat under the podium, a slow swell further out (numpy or float)"""
-    r = np.sqrt(np.asarray(x) ** 2 + np.asarray(y) ** 2)
-    far = np.clip((r - 3.0) / 10.0, 0, 1)
-    return far * (0.18 * np.sin(x * 0.11 + 1.3) * np.cos(y * 0.07) + 0.10 * np.sin(y * 0.19 + x * 0.05))
-
-
-# ---------------------------------------------------------------- materials
-def wood(name, wet):
-    """weathered outdoor timber: each board its own grain and tone, part silvered, part still brown;
-    the top boards wet with dew"""
-    m, b = principled(name, (0.3, 0.26, 0.2), 0.78 if not wet else 0.58)
-    nt = m.node_tree; N_, L_ = nt.nodes, nt.links
-    tc = N_.new("ShaderNodeTexCoord"); oi = N_.new("ShaderNodeObjectInfo")
-    # every board is shifted to a different part of the log
-    cmb = N_.new("ShaderNodeCombineXYZ")
-    for i, mul_, add_ in ((0, 3.1, 0.0), (1, 0.09, 0.035), (2, 0.1, -0.05)):
-        h1 = N_.new("ShaderNodeMath"); h1.operation = "MULTIPLY"; h1.inputs[1].default_value = 7.13 * (i + 1)
-        h2 = N_.new("ShaderNodeMath"); h2.operation = "FRACT"
-        mm = N_.new("ShaderNodeMath"); mm.operation = "MULTIPLY_ADD"; mm.inputs[1].default_value = mul_; mm.inputs[2].default_value = add_
-        L_.new(oi.outputs["Random"], h1.inputs[0]); L_.new(h1.outputs[0], h2.inputs[0]); L_.new(h2.outputs[0], mm.inputs[0])
-        L_.new(mm.outputs[0], cmb.inputs[i])
-    vec = N_.new("ShaderNodeVectorMath"); vec.operation = "ADD"
-    L_.new(tc.outputs["Object"], vec.inputs[0]); L_.new(cmb.outputs[0], vec.inputs[1])
-    # growth rings: cylinders along the board (x), cut by its face into flame-shaped grain
-    sq = N_.new("ShaderNodeVectorMath"); sq.operation = "MULTIPLY"; sq.inputs[1].default_value = (0.12, 1.0, 1.0)
-    L_.new(vec.outputs[0], sq.inputs[0])
-    wv = N_.new("ShaderNodeTexWave"); wv.wave_type = "RINGS"
-    wv.inputs["Scale"].default_value = 22.0; wv.inputs["Distortion"].default_value = 9.0
-    wv.inputs["Detail"].default_value = 4.0; wv.inputs["Detail Scale"].default_value = 1.5
-    L_.new(sq.outputs[0], wv.inputs["Vector"])
-    # fine streaks along the grain, and broad weathering patches
-    st_ = N_.new("ShaderNodeVectorMath"); st_.operation = "MULTIPLY"; st_.inputs[1].default_value = (0.6, 30.0, 30.0)
-    L_.new(vec.outputs[0], st_.inputs[0])
-    sn = N_.new("ShaderNodeTexNoise"); sn.inputs["Scale"].default_value = 2.0; sn.inputs["Detail"].default_value = 8.0
-    L_.new(st_.outputs[0], sn.inputs["Vector"])
-    wn = N_.new("ShaderNodeTexNoise"); wn.inputs["Scale"].default_value = 1.6; wn.inputs["Detail"].default_value = 3.0
-    L_.new(vec.outputs[0], wn.inputs["Vector"])
-    # tone: brown where the board is newer, silver-grey where the weather has had it
-    tone = N_.new("ShaderNodeMath"); tone.operation = "MULTIPLY_ADD"; tone.inputs[1].default_value = 1.2; tone.inputs[2].default_value = -0.45
-    L_.new(oi.outputs["Random"], tone.inputs[0])
-    tone2 = N_.new("ShaderNodeMath"); tone2.operation = "ADD"; tone2.use_clamp = True
-    L_.new(tone.outputs[0], tone2.inputs[0]); L_.new(wn.outputs["Fac"], tone2.inputs[1])
-    k_ = 0.72 if wet else 1.0
-    base = N_.new("ShaderNodeMix"); base.data_type = "RGBA"
-    base.inputs[6].default_value = (0.27 * k_, 0.175 * k_, 0.105 * k_, 1)
-    base.inputs[7].default_value = (0.36 * k_, 0.34 * k_, 0.31 * k_, 1)
-    L_.new(tone2.outputs[0], base.inputs[0])
-    # the grain darkens it in lines
-    gr = N_.new("ShaderNodeMapRange"); gr.inputs[3].default_value = 0.8; gr.inputs[4].default_value = 1.0
-    L_.new(wv.outputs["Fac"], gr.inputs[0])
-    sr = N_.new("ShaderNodeMapRange"); sr.inputs[3].default_value = 0.7; sr.inputs[4].default_value = 1.15
-    L_.new(sn.outputs["Fac"], sr.inputs[0])
-    dk = N_.new("ShaderNodeMath"); dk.operation = "MULTIPLY"
-    L_.new(gr.outputs[0], dk.inputs[0]); L_.new(sr.outputs[0], dk.inputs[1])
-    col = N_.new("ShaderNodeVectorMath"); col.operation = "SCALE"
-    L_.new(base.outputs[2], col.inputs[0]); L_.new(dk.outputs[0], col.inputs["Scale"])
-    L_.new(col.outputs[0], b.inputs["Base Color"])
-    hb = N_.new("ShaderNodeMath"); hb.operation = "ADD"
-    L_.new(wv.outputs["Fac"], hb.inputs[0]); L_.new(sn.outputs["Fac"], hb.inputs[1])
-    bump = N_.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.4; bump.inputs["Distance"].default_value = 0.0015
-    L_.new(hb.outputs[0], bump.inputs["Height"]); L_.new(bump.outputs[0], b.inputs["Normal"])
-    if wet:
-        # dew on the boards: a thin clear film, broken up, not a varnish
-        b.inputs["Coat IOR"].default_value = 1.33; b.inputs["Coat Roughness"].default_value = 0.2
-        dn = N_.new("ShaderNodeTexNoise"); dn.inputs["Scale"].default_value = 60.0; dn.inputs["Detail"].default_value = 4.0
-        dr = N_.new("ShaderNodeMapRange"); dr.inputs[1].default_value = 0.45; dr.inputs[2].default_value = 0.62
-        dr.inputs[3].default_value = 0.04; dr.inputs[4].default_value = 0.25
-        L_.new(tc.outputs["Object"], dn.inputs["Vector"]); L_.new(dn.outputs["Fac"], dr.inputs[0])
-        L_.new(dr.outputs[0], b.inputs["Coat Weight"])
+# ---------------------------------------------------------------- old decking: every board another strip of a photographed deck
+def timber(name, wet):
+    m = Mat(name, Specular_IOR_Level=.4); g = m.node("NewGeometry").outputs; pos = m.node("SeparateXYZ", None, {0: g["Position"]}).outputs; uv = m.node("UVMap").outputs[0]
+    c = m.image(f"{T}/planks.jpg", uv, ext="REPEAT"); b = m.node("RGBToBW", None, {0: c}).outputs[0]; age = m.node("ObjectInfo").outputs["Random"]
+    c = m.node("HueSaturation", None, {4: m.node("Gamma", None, {0: c, 1: .80}).outputs[0]}, Saturation=1.15, Value=1.75).outputs[0]; c = m.mix(1, c, m.mix(age, (1.08, .98, .88), (.90, .93, .96)), "MULTIPLY")
+    blot = m.noise(5, 5, .65, g["Position"]); fine = m.noise(120, 5, .65, g["Position"])
+    if not wet:                                                                                                       # the paint has stayed where the wood is sound and gone from the grain
+        at = m.node("CombineXYZ", None, {0: m.math("DIVIDE", m.math("ADD", pos[0], 1.4), 2.8), 1: m.math("DIVIDE", pos[2], .6)}).outputs[0]; paint = m.math("MULTIPLY", m.image(f"{T}/numerals.png", at, color=False, ext="CLIP"), m.math("LESS_THAN", pos[1], .006))
+        holds = m.step(m.math("ADD", m.math("ADD", m.math("MULTIPLY", b, 2.6), m.math("MULTIPLY", blot, .55)), m.math("MULTIPLY", fine, .35)), .26, .56); paint = m.math("MULTIPLY", paint, holds); c = m.mix(m.math("MULTIPLY", paint, .93), c, m.mix(blot, (.60, .58, .53), (.72, .71, .67)))
+        damp = m.math("MULTIPLY", m.step(m.math("ADD", pos[2], m.math("MULTIPLY", m.math("SUBTRACT", blot, .5), .22)), .20, .02), .75); c = m.mix(damp, c, m.mix(1, c, (.42, .44, .34), "MULTIPLY"))           # rain splash, and green near the grass
+        m.set(Base_Color=c, Roughness=m.math("SUBTRACT", .78, m.math("MULTIPLY", damp, .25)), Normal=m.bump(b, .9, .0035, m.bump(paint, .4, .0006)))
+    else:                                                                                                             # dew: dark wet wood, water standing in beads and small pools
+        pool = m.step(m.math("ADD", m.noise(9, 4, .6, g["Position"]), m.math("MULTIPLY", b, .25)), .56, .66); bead = m.voronoi(150, g["Position"], "SMOOTH_F1"); beads = m.math("MULTIPLY", m.step(bead, .42, .12), m.math("SUBTRACT", 1.0, pool))
+        c = m.mix(m.math("ADD", .45, m.math("MULTIPLY", pool, .35)), c, m.mix(1, c, (.50, .47, .45), "MULTIPLY"))
+        m.set(Base_Color=c, Roughness=m.math("SUBTRACT", .55, m.math("MULTIPLY", pool, .30)), Normal=m.bump(b, m.math("SUBTRACT", .8, m.math("MULTIPLY", pool, .6)), .0032), Coat_Weight=m.math("ADD", .28, m.math("MULTIPLY", m.math("MAXIMUM", pool, beads), .72), clamp=True),
+              Coat_Roughness=.05, Coat_IOR=1.33, Coat_Normal=m.bump(m.math("ADD", m.math("MULTIPLY", beads, 1.0), m.math("MULTIPLY", b, .3)), .5, .0016))
     return m
+side, top = timber("side", False), timber("top", True); core = Mat("core", Base_Color=(.03, .025, .02), Roughness=.9)
 
 
-wood_side = wood("wood", False); wood_top = wood("wood_wet", True)
-# brush-painted numerals, chalky and worn through to the wood in places
-paint, pb = principled("paint", (0.78, 0.77, 0.73), 0.82)
-pn = paint.node_tree; pout = pn.nodes["Material Output"]
-tr = pn.nodes.new("ShaderNodeBsdfTransparent"); mix = pn.nodes.new("ShaderNodeMixShader")
-wn = pn.nodes.new("ShaderNodeTexNoise"); wn.inputs["Scale"].default_value = 38.0; wn.inputs["Detail"].default_value = 8.0
-wr = pn.nodes.new("ShaderNodeMapRange"); wr.inputs[1].default_value = 0.30; wr.inputs[2].default_value = 0.36
-ptc = pn.nodes.new("ShaderNodeTexCoord"); pn.links.new(ptc.outputs["Object"], wn.inputs["Vector"])
-pn.links.new(wn.outputs["Fac"], wr.inputs[0]); pn.links.new(wr.outputs[0], mix.inputs[0])
-pn.links.new(tr.outputs[0], mix.inputs[1]); pn.links.new(pb.outputs[0], mix.inputs[2]); pn.links.new(mix.outputs[0], pout.inputs["Surface"])
+def board(x0, x1, y0, y1, z0, z1, m, run="X", face="Z"):
+    """a plank between these bounds, its edges worn round and not quite straight; run is the way its grain goes, face the side with the figure"""
+    lo, hi = Vector((x0, y0, z0)), Vector((x1, y1, z1)); mid = (lo + hi) / 2; ax = {"X": 0, "Y": 1, "Z": 2}; L = ax[run]; N = ax[face]; B = 3 - L - N; n = 60; half = [(hi[i] - lo[i]) / 2 for i in range(3)]; r = min(.0045, half[N] * .7); sd = rnd.uniform(0, 99)
+    prof = []                                                                                                         # its cross section, corners rounded
+    for sx, sy, a0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)): prof += [((half[B] - r) * sx + r * math.cos(math.radians(a0 + q)), (half[N] - r) * sy + r * math.sin(math.radians(a0 + q)), sx, sy) for q in (0, 22, 45, 68, 90)]
+    k = len(prof); vs, uv = [], []; plank = rnd.randrange(5) * .3; wide = half[B] * 2; off = rnd.uniform(.012, max(.013, .288 - wide)); shift = rnd.uniform(0, 1.5); cup = rnd.uniform(-.0012, .0018)
+    for i in range(n + 1):
+        s = (i / n * 2 - 1) * half[L]; end = max(0, 1 - (half[L] - abs(s)) / .004)
+        for b, d, sx, sy in prof:
+            w = noise.noise(Vector((s * 6, b * 14, sd))) * .0011 + noise.noise(Vector((s * 38, b * 38, sd))) * .0005; chip = max(0, noise.noise(Vector((s * 30, sx * 9, sd + sy * 5))) - .38) * .012 if abs(abs(b) - half[B]) < r else 0
+            p = [0, 0, 0]; p[L] = s; p[B] = b - sx * (chip + end * .001); p[N] = d + w + cup * (1 - (b / half[B]) ** 2) - sy * (chip * .8 + end * .0014); vs.append(p); uv.append(((s + shift) / 1.5, (plank + off + b + half[B] + (.02 if sy < 0 else 0)) / 1.5))
+    o = mesh("board", vs, [(i * k + j, i * k + (j + 1) % k, (i + 1) * k + (j + 1) % k, (i + 1) * k + j) for i in range(n) for j in range(k)] + [tuple(range(k)), tuple(n * k + j for j in reversed(range(k)))], m, uvs=uv); o.location = mid
+    o.rotation_euler = [rnd.gauss(0, .0016) for _ in range(3)]; bm_flip(o); return o
+def bm_flip(o):
+    import bmesh
+    b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(o.data); b.free()
 
-gold, gb = principled("gold", (1.0, 0.74, 0.36), 0.22, **{"Metallic": 1.0})
-gnt = gold.node_tree
-gnz = gnt.nodes.new("ShaderNodeTexNoise"); gnz.inputs["Scale"].default_value = 140.0
-gbm = gnt.nodes.new("ShaderNodeBump"); gbm.inputs["Strength"].default_value = 0.08
-gnt.links.new(gnz.outputs["Fac"], gbm.inputs["Height"]); gnt.links.new(gbm.outputs[0], gb.inputs["Normal"])
-ribbon, rb = principled("ribbon", (0.30, 0.035, 0.045), 0.55, **{"Sheen Weight": 0.6, "Sheen Roughness": 0.4})
 
-soil, sb = principled("soil", (0.05, 0.055, 0.03), 0.9)
-snt = soil.node_tree
-snz = snt.nodes.new("ShaderNodeTexNoise"); snz.inputs["Scale"].default_value = 3.0; snz.inputs["Detail"].default_value = 6.0
-sramp = snt.nodes.new("ShaderNodeValToRGB"); sramp.color_ramp.elements[0].color = (0.03, 0.04, 0.02, 1); sramp.color_ramp.elements[1].color = (0.11, 0.12, 0.06, 1)
-snt.links.new(snz.outputs["Fac"], sramp.inputs[0]); snt.links.new(sramp.outputs[0], sb.inputs["Base Color"])
-
-# grass: colour per blade (a vertex colour), lit through from behind
-grass = bpy.data.materials.new("grass"); grass.use_nodes = True
-gn = grass.node_tree; gpb = gn.nodes["Principled BSDF"]; gout = gn.nodes["Material Output"]
-att = gn.nodes.new("ShaderNodeAttribute"); att.attribute_name = "col"
-gn.links.new(att.outputs["Color"], gpb.inputs["Base Color"])
-gpb.inputs["Roughness"].default_value = 0.42
-gpb.inputs["Coat IOR"].default_value = 1.33; gpb.inputs["Coat Roughness"].default_value = 0.04
-dew = gn.nodes.new("ShaderNodeTexNoise"); dew.inputs["Scale"].default_value = 180.0; dew.inputs["Detail"].default_value = 2.0
-dwr = gn.nodes.new("ShaderNodeMapRange"); dwr.inputs[1].default_value = 0.6; dwr.inputs[2].default_value = 0.7
-gn.links.new(dew.outputs["Fac"], dwr.inputs[0]); gn.links.new(dwr.outputs[0], gpb.inputs["Coat Weight"])
-tl = gn.nodes.new("ShaderNodeBsdfTranslucent")
-hsv = gn.nodes.new("ShaderNodeHueSaturation"); hsv.inputs["Saturation"].default_value = 1.25; hsv.inputs["Value"].default_value = 1.6
-gn.links.new(att.outputs["Color"], hsv.inputs["Color"]); gn.links.new(hsv.outputs[0], tl.inputs["Color"])
-gmix = gn.nodes.new("ShaderNodeMixShader"); gmix.inputs[0].default_value = 0.35
-gn.links.new(gpb.outputs[0], gmix.inputs[1]); gn.links.new(tl.outputs[0], gmix.inputs[2]); gn.links.new(gmix.outputs[0], gout.inputs["Surface"])
-
-# ---------------------------------------------------------------- the podium (x across, y away from the camera, z up)
-# seen from the front: second place on the left, the winner in the middle, third on the right
-D = 0.72                                   # depth of every block
-BLOCKS = [(-1.38, -0.46, 0.40, "2"), (-0.46, 0.46, 0.58, "1"), (0.46, 1.38, 0.28, "3")]
-GAP = 0.006; BOARD = 0.022
-for x0, x1, h, label in BLOCKS:
-    box(f"core{label}", x0 + 0.02, x1 - 0.02, 0.02, D - 0.02, 0.0, h - BOARD, wood_side)
-    # front boards, horizontal, with a small gap between them (the bottom one sits in the grass)
-    n = max(2, round(h / 0.13)); bh = (h - BOARD) / n
+D = .72; BLOCKS = [(-1.38, -.46, .40), (-.46, .46, .58), (.46, 1.38, .28)]; GAP, TH = .007, .024
+iron = Mat("screw", Base_Color=(.16, .10, .07), Roughness=.7, Metallic=.6)
+def screw(x, y, z, ny):
+    bpy.ops.mesh.primitive_cylinder_add(radius=.0042, depth=.002, vertices=16, location=(x, y, z), rotation=(math.radians(90), 0, 0) if ny else (0, 0, 0)); bpy.context.object.data.materials.append(iron.m)
+for x0, x1, h in BLOCKS:
+    mesh("core", [(x, y, z) for z in (0, h - TH - .002) for x, y in ((x0 + .024, .024), (x1 - .024, .024), (x1 - .024, D - .02), (x0 + .024, D - .02))], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], core, smooth=False)
+    n = max(2, round(h / .135)); bh = (h - TH) / n
     for k in range(n):
-        board(f"front{label}{k}", x0 + 0.004, x1 - 0.004, -0.002, 0.02 + 0.002, k * bh + GAP / 2, (k + 1) * bh - GAP / 2, wood_side)
-    # side boards
-    for s, xs in ((-1, x0), (1, x1)):
-        for k in range(n):
-            board(f"side{label}{s}{k}", xs - 0.012 if s < 0 else xs - 0.02, xs + 0.02 if s < 0 else xs + 0.012, 0.02, D - 0.004,
-                  k * bh + GAP / 2, (k + 1) * bh - GAP / 2, wood_side, along_y=True)
-    # top boards run across, front to back, wet; a slight overhang at the front
-    nb = 5; tw = D / nb
-    for k in range(nb):
-        board(f"top{label}{k}", x0 - 0.006, x1 + 0.006, -0.018 + k * tw + GAP / 2, (k + 1) * tw - GAP / 2 - (0.0 if k < nb - 1 else -0.01),
-              h - BOARD, h, wood_top, bevel=0.004)
-    # the place number, painted on the front
-    cu = bpy.data.curves.new(f"num{label}", "FONT"); cu.body = label
-    try:
-        cu.font = bpy.data.fonts.load(FONT)
-    except (RuntimeError, OSError):
-        pass
-    cu.size = min(0.32, h * 0.66); cu.align_x = "CENTER"; cu.align_y = "CENTER"
-    t = bpy.data.objects.new(f"num{label}", cu); sc.collection.objects.link(t)
-    t.location = ((x0 + x1) / 2, -0.0032, h - BOARD - cu.size * 0.56); t.rotation_euler = (math.radians(90), 0, 0)
-    t.data.materials.append(paint)
+        z0, z1 = k * bh + GAP / 2, (k + 1) * bh - GAP / 2; board(x0 + rnd.uniform(.001, .005), x1 - rnd.uniform(.001, .005), 0, .022, z0, z1, side, "X", "Y")
+        for sx in (x0 + .045, x1 - .045):
+            for sz in (z0 + .028, z1 - .028): screw(sx + rnd.uniform(-.004, .004), -.0012, sz + rnd.uniform(-.004, .004), True)
+        for xs in (x0, x1): board(xs - .011 if xs == x0 else xs - .013, xs + .013 if xs == x0 else xs + .011, .024, D - .004, z0, z1, side, "Y", "X")
+    tw = (D + .03) / 5
+    for k in range(5):
+        y0, y1 = -.020 + k * tw + GAP / 2, -.020 + (k + 1) * tw - GAP / 2; e = .010 if h > .5 else .004; board(x0 - e + rnd.uniform(-.002, .002), x1 + e + rnd.uniform(-.002, .002), y0, y1, h - TH, h, top, "X", "Z")
+        for sx in (x0 + .05, x1 - .05):
+            for sy in (y0 + .03, y1 - .03): screw(sx, sy, h + .0006, False)
+TOP = .58
 
-TOP = BLOCKS[1][2]
+# ---------------------------------------------------------------- the medal: struck brass, gilt, on a ribbon laid over the edge
+silk = Mat("silk", Roughness=.42, Sheen_Weight=.6, Sheen_Roughness=.35, Specular_IOR_Level=.35); su = silk.node("SeparateXYZ", None, {0: silk.node("UVMap").outputs[0]}).outputs
+rib = silk.node("TexWave", {"wave_type": "BANDS", "bands_direction": "Y"}, {0: silk.node("UVMap").outputs[0]}, Scale=70.0).outputs[1]; stripe = silk.math("MULTIPLY", silk.step(su[0], .36, .39), silk.step(su[0], .64, .61))
+silk.set(Base_Color=silk.mix(stripe, (.32, .012, .018), (.72, .69, .62)), Normal=silk.bump(rib, .35, .0004))
+gold = Mat("gold", Metallic=1.0); rubbed = gold.noise(90, 4, .6); gold.set(Base_Color=gold.mix(rubbed, (.95, .66, .26), (.80, .50, .18)), Roughness=gold.math("ADD", .18, gold.math("MULTIPLY", rubbed, .22)), Normal=gold.bump(gold.noise(420, 3, .6), .08, .0004))
+RW, RX, R = .026, .24, .043; MZ = TOP - .205; EY = -.020
+def ribbon(s):
+    pts = [(RX + s * (.075 - .045 * u), .235 - .245 * u, TOP + .0016 + .0035 * math.sin(u * 7 + s) ** 2 * (1 - u)) for u in np.linspace(0, 1, 16)]
+    pts += [(RX + s * .030, EY + .004 + .0085 * math.cos(t), TOP - .0065 + .0085 * math.sin(t)) for t in np.linspace(math.radians(80), math.radians(180), 9)]; y = EY - .0045
+    pts += [(RX + s * (.030 * (1 - u) + .003 * u), y - .003 * u - .0014 * s, TOP - .0065 - (TOP - .0065 - (MZ + R + .010)) * u) for u in np.linspace(.04, 1, 18)]; n = len(pts); run = [0]
+    for p, q in zip(pts, pts[1:]): run.append(run[-1] + math.dist(p, q))
+    vs = [(x + (j / 6 - .5) * RW, yy + .0008 * math.sin(j * 1.3 + i * .5), z + (.0008 * math.sin(j + i * .7) if i < 15 else 0)) for i, (x, yy, z) in enumerate(pts) for j in range(7)]
+    o = mesh("ribbon", vs, [(i * 7 + j, i * 7 + j + 1, i * 7 + j + 8, i * 7 + j + 7) for i in range(n - 1) for j in range(6)], silk, uvs=[(j / 6, run[i] / RW) for i in range(n) for j in range(7)]); k = o.modifiers.new("t", "SOLIDIFY"); k.thickness = .0007
+for s in (-1, 1): ribbon(s)
+def relief(u, v):
+    """the face of the medal: a rim of beads, a laurel wreath, a star"""
+    t, r = u * 2 * math.pi, v; z = .0022
+    if r > .985: z -= (r - .985) / .015 * .0022
+    elif r > .90: z += .0010
+    elif r > .84: z += .0007 * abs(math.sin(t * 36)) - .0002
+    elif r > .56 and abs(((t + math.pi / 2) % (2 * math.pi)) - math.pi) < 2.65: z += .0013 * max(0, 1 - ((r - .70) / .12) ** 2) * (.35 + .65 * abs(math.sin(t * 11 + (r - .70) * 26)))
+    else: q = (t - math.pi / 2) % (2 * math.pi / 5) - math.pi / 5; edge = .44 * math.cos(math.pi / 5 * 2) / math.cos(2 * math.pi / 5 - 0) * (.42 + .58 * (abs(q) / (math.pi / 5)) ** 1.0); z += .0016 * max(0, 1 - r / max(.05, edge)) ** .7
+    return Vector((R * r * math.cos(t), R * r * math.sin(t), z))
+Mx = Matrix.Translation((RX, EY - .0105, MZ)) @ Matrix.Rotation(math.radians(env("MEDALTURN", 15)), 4, "Z") @ Matrix.Rotation(math.radians(90), 4, "X")
+o = grid("medal", lambda u, v: relief(u, max(.001, v)), 360, 90, gold, closed_u=True); o.matrix_world = Mx
+o = grid("rim", lambda u, v: Vector((R * math.cos(u * 2 * math.pi), R * math.sin(u * 2 * math.pi), -.0025 + .0025 * v)), 180, 2, gold, closed_u=True); o.matrix_world = Mx
+bpy.ops.mesh.primitive_torus_add(major_radius=.0085, minor_radius=.0013, major_segments=40, minor_segments=10); o = bpy.context.object; o.matrix_world = Matrix.Translation((RX, EY - .0095, MZ + R + .007)) @ Matrix.Rotation(math.radians(90), 4, "X"); o.data.materials.append(gold.m); o.data.shade_smooth()
 
-# ---------------------------------------------------------------- the medal on the top step
-# the ribbon is a flattened loop: two bands lying apart on the top boards, coming together over the
-# front edge and hanging straight down from the overhang to the medal
-RW = 0.022; ROFF = 0.24
-def ribbon_strip(name, pts):
-    bm = bmesh.new(); rows = []
-    for (x, y, z) in pts:
-        rows.append((bm.verts.new((x - RW / 2, y, z)), bm.verts.new((x + RW / 2, y, z))))
-    for i in range(len(rows) - 1):
-        bm.faces.new((rows[i][0], rows[i][1], rows[i + 1][1], rows[i + 1][0]))
-    o = obj(name, bm, ribbon, smooth=True)
-    sd = o.modifiers.new("t", "SOLIDIFY"); sd.thickness = 0.0012
-    return o
+# ---------------------------------------------------------------- the camera comes first: grass grows only where it looks
+cam = camera(vec("CAM", "-1.5,-4.5,.74"), vec("TGT", ".1,.3,.72"), env("LENS", 45), env("FSTOP", 5.0), (0, -.05, .35)); C, A = cam.location, vec("TGT", ".1,.3,.72"); head = math.atan2(A.y - C.y, A.x - C.x); hfov = 2 * math.atan(18 * W / H / cam.data.lens)
+earth = Mat("earth", Roughness=.95); en = earth.noise(3, 6, .65); earth.set(Base_Color=earth.ramp(en, (.3, (.018, .020, .010)), (.7, (.050, .052, .022)))); xs, ys = np.meshgrid(np.linspace(-90, 90, 260), np.linspace(-12, 150, 260)); n = 260; q = (np.arange(n - 1)[:, None] * n + np.arange(n - 1)[None]).ravel()
+fast("ground", np.stack([xs.ravel(), ys.ravel(), ground(xs, ys).ravel()], 1), np.stack([q, q + 1, q + n + 1, q + n], 1), [], earth)
 
+# ---------------------------------------------------------------- the meadow: three grasses, some of last year's straw among them, seed heads, dew
+def living(name, attr, shine=.4, through=.45, gain=1.7):
+    """a leaf: glossy, and lit through from behind"""
+    m = Mat(name, Roughness=shine, Specular_IOR_Level=.45); c = m.node("Attribute", {"attribute_name": attr}).outputs[0]; m.set(Base_Color=c); t = m.node("BsdfTranslucent", None, {0: m.node("HueSaturation", None, {4: c}, Hue=.485, Saturation=1.15, Value=gain).outputs[0]})
+    return m.surface(m.node("MixShader", None, {0: through, 1: m.b.outputs[0], 2: t.outputs[0]}).outputs[0])
+blade = living("blade", "col"); NB = int(env("BLADES", 520000)); R0, R1 = .7, 80; rr = np.linspace(R0, R1, 5000); cdf = np.cumsum(rr * np.where(rr < 6, 1, (6 / rr) ** 1.2)); r = np.interp(rng.random(NB), cdf / cdf[-1], rr); ph = head + (rng.random(NB) - .5) * (hfov + .45)
+bx, by = C.x + r * np.cos(ph), C.y + r * np.sin(ph); keep = ~((bx > -1.395) & (bx < 1.395) & (by > -.006) & (by < D + .02)); bx, by, r = bx[keep], by[keep], r[keep]; nb = len(bx)
+clump = .5 + .5 * np.sin(bx * 1.9 + np.sin(by * 1.1) * 2.1 + .4) * np.cos(by * 1.5 + np.sin(bx * .9) * 1.6); patch = .5 + .5 * np.sin(bx * .45 + 1.1 + np.sin(by * .31) * 1.5) * np.sin(by * .38 + .6)
+near = np.clip(np.hypot(np.clip(np.abs(bx) - 1.38, 0, None), np.clip(np.abs(by - D / 2) - D / 2, 0, None)) / .9, 0, 1); kind = rng.random(nb)                             # fine leaves, broad leaves, tall stalks
+hgt = (.06 + .17 * rng.random(nb) ** 1.5) * (.55 + .85 * clump) * (.80 + .20 * near); broad = kind > .80; tall = (kind < .030) & (r > 1.8); hgt[broad] *= .85; hgt[tall] = .34 + .24 * rng.random(tall.sum())
+wd = np.where(broad, .0052, .0022) * (.75 + .6 * rng.random(nb)) * np.maximum(1, r / 9); wd[tall] = .0017 * np.maximum(1, r[tall] / 6); yaw = rng.random(nb) * 2 * np.pi; lean = np.where(tall, .16, .20 + .85 * rng.random(nb) ** 1.6); go = np.where(rng.random(nb) < .5, 2.4 + .8 * np.sin(bx * .4 + by * .2) + rng.normal(0, .5, nb), rng.random(nb) * 2 * np.pi)
+droop = np.where(tall, .1, .2 + .9 * rng.random(nb) ** 2); TT = np.array([0, .25, .5, .72, .88, 1.0]); P = np.zeros((nb, 6, 3)); bz = ground(bx, by) - .008
+for k, t in enumerate(TT): P[:, k, 0] = bx + np.cos(go) * lean * hgt * t ** 1.8; P[:, k, 1] = by + np.sin(go) * lean * hgt * t ** 1.8; P[:, k, 2] = bz + hgt * (t - .40 * lean * t * t - .32 * droop * t ** 4)
+side_ = np.stack([np.cos(yaw), np.sin(yaw), .12 * np.sin(yaw * 3)], 1); V = np.zeros((nb, 11, 3))
+for k in range(5): half = (wd * np.array([.8, 1, .92, .68, .36])[k] / 2)[:, None]; tw = side_ * half; V[:, 2 * k] = P[:, k] - tw; V[:, 2 * k + 1] = P[:, k] + tw
+V[:, 10] = P[:, 5]; off = (np.arange(nb) * 11)[:, None]; quads = (off[:, None] + np.array([[0, 1, 3, 2], [2, 3, 5, 4], [4, 5, 7, 6], [6, 7, 9, 8]])[None]).reshape(-1, 4); tris = off + np.array([[8, 9, 10]])
+mixc = lambda a_, b_, t: np.array(a_)[None] * (1 - t[:, None]) + np.array(b_)[None] * t[:, None]
+col = mixc((.040, .100, .018), (.115, .185, .034), rng.random(nb)) * (.8 + .45 * patch[:, None]); old = rng.random(nb) < .06 + .08 * patch; col[old] = mixc((.27, .21, .10), (.38, .31, .17), rng.random(old.sum())); col[tall] = mixc((.20, .19, .08), (.34, .27, .14), rng.random(tall.sum()))
+fade = np.array([.45, .45, .75, .75, .95, .95, 1.05, 1.05, 1.1, 1.1, 1.1]); fast("grass", V.reshape(-1, 3), quads, tris, blade, col=(col[:, None] * fade[None, :, None]).reshape(-1, 3))
+# seed heads: loose panicles, each a stem with short side stalks and spikelets
+SV, SF, SC = [], [], []
+def spike(p, d, L, w, c):
+    e = d.orthogonal().normalized(); f = d.cross(e); s = len(SV)
+    for u, k in ((0, .15), (.35, 1), (.7, .75), (1, .05)): SV.extend([p + d * L * u + (e * math.cos(g) + f * math.sin(g)) * w * k for g in (0, 2.09, 4.19)]); SC.extend([c] * 3)
+    for i in range(3): SF.extend([(s + 3 * i + j, s + 3 * i + (j + 1) % 3, s + 3 * i + 3 + (j + 1) % 3, s + 3 * i + 3 + j) for j in range(3)])
+for i in np.where(tall & (r < 26))[0][:4200]:
+    tip, low = Vector(P[i, 5]), Vector(P[i, 3]); d = (tip - low).normalized(); L = rnd.uniform(.05, .10); c = tuple(v * rnd.uniform(.8, 1.2) for v in (.36, .27, .16)); m_ = 15 if r[i] < 9 else 6; big = 1 if r[i] < 9 else 1.8
+    for k in range(m_): u = k / m_; g = k * 2.4; e = d.orthogonal().normalized(); f = d.cross(e); o_ = (e * math.cos(g) + f * math.sin(g)); spike(tip - d * L * (1 - u) + o_ * .006 * (1 - u) * rnd.uniform(.3, 1.3), (d + o_ * .55 * (1 - u * .6)).normalized(), rnd.uniform(.007, .012) * big, .0012 * big, c)
+fast("seeds", [tuple(v) for v in SV], SF, [], living("seed", "col", .6, .4, 1.4), col=np.array(SC))
+drop = Mat("dew", Base_Color=(1, 1, 1), Roughness=0, IOR=1.33, Transmission_Weight=1.0); pick = np.where((r > 1.7) & (r < 5.2) & ~tall)[0]; pick = rng.permutation(pick)[:int(env("DEW", 9000))]                                                        # beads of dew hang near the tips
+bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1); s0 = bpy.context.object; sv = np.array([v.co for v in s0.data.vertices]); sf = np.array([p.vertices[:] for p in s0.data.polygons]); bpy.data.objects.remove(s0)
+at = P[pick, 4] * .5 + P[pick, 5] * .5; size = (.0006 + .0008 * rng.random(len(pick)) ** 2)[:, None, None]; fast("dew", (at[:, None] + sv[None] * size - np.array([0, 0, .0005])).reshape(-1, 3), [], (np.arange(len(pick))[:, None, None] * len(sv) + sf[None]).reshape(-1, 3), drop)
 
-MZ = TOP - 0.19; EY, EZ, ER = -0.012, TOP - 0.006, 0.0078       # the rounded front edge of the top board
-for side in (-1, 1):
-    pts = []
-    spread = lambda u: ROFF + side * (0.026 * (1 - u) + 0.004 * u)
-    for k in range(10):                                # along the top, towards the front edge
-        u = k / 9; pts.append((ROFF + side * (0.06 - 0.03 * u), 0.2 - 0.21 * u, TOP + 0.0016 + 0.0012 * math.sin(k * 1.7 + side)))
-    for k in range(1, 8):                              # over the edge
-        th = math.radians(90 + 90 * k / 7)
-        pts.append((ROFF + side * 0.028, EY + (ER + 0.0012) * math.cos(th), EZ + (ER + 0.0012) * math.sin(th)))
-    for k in range(1, 12):                             # hanging, the two bands closing towards the medal
-        u = k / 11
-        pts.append((spread(u) if k > 0 else ROFF + side * 0.028, EY - ER - 0.0012 - 0.004 * u * u - 0.001 * side, EZ - (EZ - (MZ + 0.046)) * u))
-    ribbon_strip(f"ribbon{side}", pts)
-# the medal: a disc with a raised rim and a raised centre, turned a little on its ribbon
-bm = bmesh.new()
-bmesh.ops.create_cone(bm, cap_ends=True, segments=96, radius1=0.036, radius2=0.036, depth=0.005)
-md = obj("medal", bm, gold)
-bv = md.modifiers.new("b", "BEVEL"); bv.width = 0.0012; bv.segments = 3
-for p in md.data.polygons: p.use_smooth = True
-md.modifiers.new("w", "WEIGHTED_NORMAL")
-bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=96, radius1=0.022, radius2=0.021, depth=0.0024)
-mc = obj("medal_c", bm, gold, smooth=True)
-bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=48, radius1=0.006, radius2=0.006, depth=0.003)
-ring = obj("medal_loop", bm, gold, smooth=True)
-MY = EY - ER - 0.009
-for o_, dy in ((md, 0.0), (mc, -0.0028)):
-    o_.location = (ROFF, MY + dy, MZ); o_.rotation_euler = (math.radians(90), 0, math.radians(float(E("MEDALTURN", 14))))
-ring.location = (ROFF, MY + 0.0, MZ + 0.04); ring.rotation_euler = (0, math.radians(90), 0)
+# ---------------------------------------------------------------- trees, grown branch by branch; the mist has most of them
+bark = Mat("bark", Base_Color=(.045, .038, .032), Roughness=.9); leafy = living("leafy", "col", .5, .4, 1.6)
+def tree(seed, height, leaves, spread=1.0):
+    """a broadleaf tree of this height standing at the origin: returns its two meshes"""
+    g = random.Random(seed); BV, BF, tips = [], [], []
+    def tube(p, q, r0, r1):
+        d = (q - p).normalized(); e = d.orthogonal().normalized(); f = d.cross(e); s = len(BV)
+        for c, rad in ((p, r0), (q, r1)): BV.extend([c + (e * math.cos(t * math.pi / 3) + f * math.sin(t * math.pi / 3)) * rad for t in range(6)])
+        BF.extend([(s + t, s + (t + 1) % 6, s + 6 + (t + 1) % 6, s + 6 + t) for t in range(6)])
+    def grow(p, d, L, rad, depth):
+        n = 4 if depth < 3 else 3
+        for i in range(n):
+            d = (d + Vector((g.gauss(0, 1), g.gauss(0, 1), g.gauss(0, .7))) * (.035 if depth == 0 else .09 + .045 * depth) + Vector((0, 0, .045 if depth < 5 else -.03))).normalized(); q = p + d * L / n; r2 = rad * (1 - .22 / n * (i + 1) ** .5); tube(p, q, rad, r2); p, rad = q, r2
+            if 2 <= depth < 6 and i < n - 1 and g.random() < .55: grow(p, (d + Vector((g.gauss(0, 1), g.gauss(0, 1), g.gauss(.1, .6))) * .95).normalized(), L * g.uniform(.45, .7), rad * .5, depth + 1)
+            if depth >= 5: tips.append((p.copy(), d.copy()))
+        if depth >= 6 or rad < .008: tips.append((p, d)); return
+        k = 4 if depth < 1 else 3 if depth < 3 else 2; t0 = g.uniform(0, 6.28)
+        for i in range(k):
+            t = t0 + i * 6.283 / k + g.gauss(0, .3); e = d.orthogonal().normalized(); f = d.cross(e); o_ = e * math.cos(t) + f * math.sin(t); grow(p, (d * g.uniform(.7, 1.0) + o_ * g.uniform(.45, 1.15) * spread + Vector((0, 0, .16))).normalized(), L * g.uniform(.70, .96), rad * g.uniform(.58, .74), depth + 1)
+    grow(Vector((0, 0, -.2)), Vector((g.gauss(0, .03), g.gauss(0, .03), 1)).normalized(), height * .21, height * .036, 0)
+    TP = np.array([t[0] for t in tips]); r2 = np.random.default_rng(seed); wt = r2.random(len(TP)) ** 2.2; k = r2.choice(len(TP), leaves, p=wt / wt.sum()); c = TP[k] + r2.normal(0, .20, (leaves, 3)) * np.array([1, 1, .8]); z = TP[:, 2].max(); u = r2.normal(0, 1, (leaves, 3)); u /= np.linalg.norm(u, axis=1)[:, None]; v = np.cross(u, r2.normal(0, 1, (leaves, 3))); v /= np.linalg.norm(v, axis=1)[:, None]
+    s = (.055 + .055 * r2.random(leaves))[:, None] * height / 9; LV = np.stack([c - u * s, c + v * s * .55, c + u * s, c - v * s * .55], 1).reshape(-1, 3); hue = r2.random(leaves); col = mixc((.030, .055, .014), (.075, .095, .026), hue); return BV, BF, LV, np.arange(leaves * 4).reshape(-1, 4), np.repeat(col, 4, 0), len(tips)
+kinds = []
+for seed, hh, n, sp in ((3, 9.0, int(env("LEAVES", 120000)), 1.05), (8, 9.5, 45000, .85), (21, 8.0, 45000, 1.1), (34, 10.0, 45000, .75)):
+    BV, BF, LV, LF, LC, nt = tree(seed, hh, n, sp); kinds.append((fast("wood", [tuple(v) for v in BV], BF, [], bark), fast("leaves", LV, LF, [], leafy, col=LC))); print("tree", seed, len(BV), "points", nt, "tips", "top", round(max(v[2] for v in LV), 1))
+def plant(k, x, y, s, turn, sink=0.0, wide=1.0):
+    for i, src in enumerate(kinds[k]): o = bpy.data.objects.new("tree", src.data); sc.collection.objects.link(o); o.location = (x, y, float(ground(np.float64(x), np.float64(y))) - sink); o.scale = (s * wide, s * wide, s); o.rotation_euler[2] = turn
+for pair in kinds:
+    for o in pair: o.hide_render = True; o.location.z = -50
+plant(0, env("TX", 4.2), env("TY", 44), env("TS", .95), env("TR", 1.0))
+x = -46.0
+while x < 78: plant(rnd.choice((1, 2, 3)), x, 96 + rnd.uniform(-9, 9), rnd.uniform(.55, 1.12), rnd.uniform(0, 6.28), rnd.uniform(.4, 2.2), rnd.uniform(1.0, 1.35)); x += rnd.uniform(1.6, 5.5)
+for _ in range(16): plant(rnd.choice((1, 2, 3)), rnd.uniform(-10, 70), rnd.uniform(84, 92), rnd.uniform(.20, .42), rnd.uniform(0, 6), .8, 1.5)                                                                       # scrub along the edge
 
-# ---------------------------------------------------------------- the meadow
-# the floor: a large grid following ground_z
-N = 220; S = 140.0
-xs = np.linspace(-S / 2, S / 2, N + 1); ys = np.linspace(-20, S - 20, N + 1)
-gx, gy = np.meshgrid(xs, ys); gz = ground_z(gx, gy)
-me = bpy.data.meshes.new("ground")
-verts = np.stack([gx.ravel(), gy.ravel(), gz.ravel()], 1)
-ii = np.arange(N); jj = np.arange(N)
-I, J = np.meshgrid(ii, jj); base = (J * (N + 1) + I).ravel()
-quads = np.stack([base, base + 1, base + N + 2, base + N + 1], 1)
-me.vertices.add(len(verts)); me.vertices.foreach_set("co", verts.astype(np.float32).ravel())
-me.loops.add(quads.size); me.loops.foreach_set("vertex_index", quads.astype(np.int32).ravel())
-me.polygons.add(len(quads)); me.polygons.foreach_set("loop_start", (np.arange(len(quads)) * 4).astype(np.int32)); me.polygons.foreach_set("loop_total", np.full(len(quads), 4, np.int32))
-me.update(calc_edges=True); me.validate()
-go = bpy.data.objects.new("ground", me); sc.collection.objects.link(go); go.data.materials.append(soil)
-
-# camera first: the grass is scattered over what it can see
-cam = bpy.data.cameras.new("cam"); cam.lens = float(E("LENS", 30)); cam.sensor_fit = "VERTICAL"; cam.sensor_height = 24
-cam.dof.use_dof = True; cam.dof.aperture_fstop = float(E("FSTOP", 4.0))
-c = bpy.data.objects.new("cam", cam); sc.collection.objects.link(c); sc.camera = c
-c.location = Vector((float(E("CAMX", -1.5)), float(E("CAMY", -4.5)), float(E("CAMZ", 0.74))))
-target = Vector((float(E("TX", 0.1)), float(E("TY", 0.3)), float(E("TZ", 0.72))))
-c.rotation_euler = (target - c.location).to_track_quat("-Z", "Y").to_euler()
-cam.dof.focus_distance = (Vector((0.0, -0.05, TOP * 0.6)) - c.location).length
-fwd = (target - c.location); heading = math.atan2(fwd.y, fwd.x)
-hfov = 2 * math.atan(12 * W / H / cam.lens)
-
-# blade count by distance from the camera: dense close up, thinning out where the mist hides it
-R0, R1 = 0.9, 75.0
-rr = np.linspace(R0, R1, 4000); dens = np.where(rr < 6, 1.0, (6 / rr) ** 1.25)
-cdf = np.cumsum(rr * dens); cdf /= cdf[-1]
-r = np.interp(rng.random(BLADES), cdf, rr)
-ph = heading + (rng.random(BLADES) - 0.5) * (hfov + 0.5)
-bx = c.location.x + r * np.cos(ph); by = c.location.y + r * np.sin(ph)
-# no grass inside the podium's footprint
-inside = (bx > -1.39) & (bx < 1.39) & (by > -0.012) & (by < D + 0.005)
-bx, by, r = bx[~inside], by[~inside], r[~inside]; nb = len(bx)
-bz = ground_z(bx, by) - 0.01
-near_podium = np.clip(np.hypot(np.clip(np.abs(bx) - 1.38, 0, None), np.clip(np.abs(by - D / 2) - D / 2, 0, None)) / 1.2, 0, 1)
-clump = 0.5 + 0.5 * np.sin(bx * 1.7 + np.sin(by * 0.9) * 2.0) * np.cos(by * 1.3 + np.sin(bx * 0.7) * 1.5)
-h = (0.07 + 0.15 * rng.random(nb) ** 1.6) * (0.6 + 0.75 * clump) * (0.75 + 0.25 * near_podium)
-tall = (rng.random(nb) < 0.035) & (r > 2.5); h[tall] *= 1.7 + 0.8 * rng.random(tall.sum())
-wd = (0.0032 + 0.0028 * rng.random(nb)) * np.maximum(1.0, r / 9.0)
-yaw = rng.random(nb) * 2 * np.pi
-lean = (0.15 + 0.55 * rng.random(nb) ** 2) * np.where(tall, 0.35, 1.0)
-wind = 1.1 + 0.9 * np.sin(bx * 0.35 + by * 0.21)
-lean_dir = np.where(rng.random(nb) < 0.55, wind + rng.normal(0, 0.5, nb), rng.random(nb) * 2 * np.pi)
-T = np.array([0.0, 0.3, 0.58, 0.82]); TT = np.append(T, 1.0)
-P = np.zeros((nb, 5, 3))
-for k, t in enumerate(TT):
-    P[:, k, 0] = bx + np.cos(lean_dir) * lean * h * t * t
-    P[:, k, 1] = by + np.sin(lean_dir) * lean * h * t * t
-    P[:, k, 2] = bz + h * (t - 0.35 * lean * lean * t * t)
-wvec = np.stack([np.cos(yaw), np.sin(yaw), np.zeros(nb)], 1)
-V = np.zeros((nb, 9, 3))
-for k, t in enumerate(T):
-    half = (wd * (1 - t ** 1.6) / 2)[:, None]
-    V[:, 2 * k] = P[:, k] - wvec * half; V[:, 2 * k + 1] = P[:, k] + wvec * half
-V[:, 8] = P[:, 4]
-off = (np.arange(nb) * 9)[:, None]
-qf = np.array([[0, 1, 3, 2], [2, 3, 5, 4], [4, 5, 7, 6]])
-quads = (off[:, None, :] + qf[None]).reshape(-1, 4)
-tris = off + np.array([[6, 7, 8]])
-me = bpy.data.meshes.new("grass")
-me.vertices.add(nb * 9); me.vertices.foreach_set("co", V.astype(np.float32).ravel())
-loops = np.concatenate([quads.ravel(), tris.ravel()]).astype(np.int32)
-me.loops.add(len(loops)); me.loops.foreach_set("vertex_index", loops)
-starts = np.concatenate([np.arange(len(quads)) * 4, len(quads) * 4 + np.arange(len(tris)) * 3]).astype(np.int32)
-totals = np.concatenate([np.full(len(quads), 4), np.full(len(tris), 3)]).astype(np.int32)
-me.polygons.add(len(starts)); me.polygons.foreach_set("loop_start", starts); me.polygons.foreach_set("loop_total", totals)
-me.update(calc_edges=True)
-# colour: green with a little straw, darker at the root
-hue = rng.random(nb)
-base_c = np.stack([0.05 + 0.08 * hue, 0.18 + 0.08 * rng.random(nb), 0.035 + 0.02 * rng.random(nb)], 1)
-straw = rng.random(nb) < 0.08; base_c[straw] = np.array([0.30, 0.26, 0.12]) * (0.7 + 0.3 * rng.random((straw.sum(), 1)))
-shade = np.array([0.5, 0.5, 0.7, 0.7, 0.9, 0.9, 1.0, 1.0, 1.08])
-col = base_c[:, None, :] * shade[None, :, None]
-col = np.concatenate([col, np.ones((nb, 9, 1))], 2)
-ca = me.color_attributes.new("col", "FLOAT_COLOR", "POINT"); ca.data.foreach_set("color", col.astype(np.float32).ravel())
-for p in me.polygons: p.use_smooth = True
-gro = bpy.data.objects.new("grass", me); sc.collection.objects.link(gro); gro.data.materials.append(grass)
-
-# a few seed heads on the tall stalks
-seed, _ = principled("seed", (0.32, 0.27, 0.15), 0.6, **{"Sheen Weight": 0.5})
-bm = bmesh.new()
-tips = np.where(tall)[0]
-tips = tips[r[tips] < 14][:1400]
-for i in tips:
-    tip = Vector(P[i, 4]); below = Vector(P[i, 3])
-    d = (tip - below).normalized(); L = 0.035 + 0.03 * rnd.random(); q = d.to_track_quat("Z", "Y")
-    # the blade narrows to nothing at its tip, so a round stalk from halfway up carries the head: a spindle, pointed at both ends
-    at = tip - d * 0.012; rings = []
-    line = [(Vector(P[i, 2]), 0.0014), (below, 0.0012), (at, 0.0009)] + [(at + d * L * u, 0.0029 * k) for u, k in ((0.08, 0.5), (0.2, 0.85), (0.38, 1.0), (0.6, 0.8), (0.82, 0.42), (1.0, 0.04))]
-    for mid, wide in line:
-        rings.append([bm.verts.new(mid + q @ Vector((wide * math.cos(math.pi * k / 4), wide * math.sin(math.pi * k / 4), 0))) for k in range(8)])
-    for A, B in zip(rings, rings[1:]):
-        for k in range(8): bm.faces.new((A[k], A[(k + 1) % 8], B[(k + 1) % 8], B[k]))
-    bm.faces.new(rings[-1])
-obj("seeds", bm, seed, smooth=True)
-
-
-# ---------------------------------------------------------------- the trees, far back in the mist
-leaf, _ = principled("leaf", (0.03, 0.045, 0.03), 0.8)
-def crown(bm, cx, cy, base, hh, wide, n, sub=3):
-    for j in range(n):
-        rad = hh * wide * rnd.uniform(0.18, 0.32)
-        res = bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=rad)
-        ox, oy, oz = cx + rnd.uniform(-1, 1) * hh * wide * 0.35, cy + rnd.uniform(-1, 1) * hh * 0.2, base + hh * rnd.uniform(0.35, 0.85)
-        for v in res["verts"]:
-            j_ = 1 + 0.18 * (rnd.random() - 0.5)
-            v.co = Vector((v.co.x * j_ + ox, v.co.y * j_ + oy, v.co.z * j_ * 1.15 + oz))
-
-
-bm = bmesh.new()
-x = -70.0
-while x < 70:
-    hh = rnd.uniform(4.5, 9.5); y = 95 + rnd.uniform(-8, 8)
-    if rnd.random() < 0.8:
-        crown(bm, x, y, 0.0, hh, rnd.uniform(0.7, 1.1), 8)
-    x += rnd.uniform(2.5, 6.0)
-# the lone tree, nearer: a broad, uneven crown of many small clumps on a forked trunk
-LTX, LTY = float(E("LTX", 4.5)), float(E("LTY", 46.0))
-for j in range(46):
-    u = rnd.random() * 2 * math.pi; rr_ = math.sqrt(rnd.random())
-    ox = LTX + math.cos(u) * rr_ * 4.2; oy = LTY + math.sin(u) * rr_ * 2.5
-    oz = 4.6 + rnd.uniform(-1.0, 1.0) * 1.6 * (1 - 0.6 * rr_) + (1 - rr_) * 1.4
-    res = bmesh.ops.create_icosphere(bm, subdivisions=3, radius=rnd.uniform(0.7, 1.35))
-    for v in res["verts"]:
-        v.co = Vector((v.co.x + ox, v.co.y + oy, v.co.z * 0.85 + oz))
-for (dx, dz, tilt) in ((0, 0, 0), (-1.0, 2.6, -0.42), (1.2, 2.4, 0.5), (0.2, 2.8, 0.08)):
-    L = 2.6 if dz == 0 else 2.4
-    res = bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=0.32 if dz == 0 else 0.15, radius2=0.2 if dz == 0 else 0.06, depth=L)
-    q = Vector((math.sin(tilt), 0, math.cos(tilt))).to_track_quat("Z", "Y")
-    for v in res["verts"]:
-        v.co = q @ (v.co + Vector((0, 0, L / 2))) + Vector((LTX + dx * 0.0, LTY, dz if dz == 0 else 2.4))
-# leafy, broken edges: push every crown vertex in or out with a fractal noise
-from mathutils import noise
-bm.normal_update()
-for v in bm.verts:
-    if v.co.z > 1.0:
-        n_ = noise.fractal(v.co * 0.9, 0.7, 2.2, 4) + 0.6 * noise.noise(v.co * 3.5)
-        v.co += v.normal * n_ * 0.75
-tro = obj("trees", bm, leaf, smooth=True)
-
-# ---------------------------------------------------------------- light: a low sun behind the mist, and the dawn sky
-SUNAZ = math.radians(float(E("SUNAZ", 58))); SUNEL = math.radians(float(E("SUNEL", 7)))
-sd_ = Vector((math.cos(SUNEL) * math.cos(SUNAZ), math.cos(SUNEL) * math.sin(SUNAZ), math.sin(SUNEL)))
-bpy.ops.object.light_add(type="SUN"); sun = bpy.context.object
-sun.rotation_euler = (-sd_).to_track_quat("-Z", "Y").to_euler()
-sun.data.energy = 18.0 * SUN; sun.data.angle = math.radians(2.5); sun.data.color = (1.0, 0.76, 0.56)
-
-w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
-wn_ = w.node_tree; bg = wn_.nodes["Background"]
-geo = wn_.nodes.new("ShaderNodeNewGeometry")
-vdir = wn_.nodes.new("ShaderNodeVectorMath"); vdir.operation = "SCALE"; vdir.inputs["Scale"].default_value = -1.0
-wn_.links.new(geo.outputs["Incoming"], vdir.inputs[0])
-sep = wn_.nodes.new("ShaderNodeSeparateXYZ"); wn_.links.new(vdir.outputs[0], sep.inputs[0])
-grad = wn_.nodes.new("ShaderNodeValToRGB"); g = grad.color_ramp
-g.elements[0].position = 0.0; g.elements[0].color = (0.62, 0.65, 0.78, 1)
-g.elements[1].position = 0.55; g.elements[1].color = (0.33, 0.38, 0.6, 1)
-e = g.elements.new(0.12); e.color = (0.52, 0.56, 0.72, 1)
-wn_.links.new(sep.outputs["Z"], grad.inputs[0])
-# the sun behind the mist: a wide warm glow, a tighter halo, and a small pale disc (added, not clamped)
-dp = wn_.nodes.new("ShaderNodeVectorMath"); dp.operation = "DOT_PRODUCT"; dp.inputs[1].default_value = sd_
-wn_.links.new(vdir.outputs[0], dp.inputs[0])
-mx = wn_.nodes.new("ShaderNodeMath"); mx.operation = "MAXIMUM"; mx.inputs[1].default_value = 0.0
-wn_.links.new(dp.outputs["Value"], mx.inputs[0])
-acc = None
-for pwr, gain in ((6.0, float(E("GLOW", 0.6))), (140.0, float(E("HALO", 3.0))), (9000.0, float(E("DISC", 30.0)))):
-    pw = wn_.nodes.new("ShaderNodeMath"); pw.operation = "POWER"; pw.inputs[1].default_value = pwr
-    wn_.links.new(mx.outputs[0], pw.inputs[0])
-    gm = wn_.nodes.new("ShaderNodeMath"); gm.operation = "MULTIPLY"; gm.inputs[1].default_value = gain
-    wn_.links.new(pw.outputs[0], gm.inputs[0])
-    if acc is None:
-        acc = gm
-    else:
-        ad = wn_.nodes.new("ShaderNodeMath"); ad.operation = "ADD"
-        wn_.links.new(acc.outputs[0], ad.inputs[0]); wn_.links.new(gm.outputs[0], ad.inputs[1]); acc = ad
-glow = wn_.nodes.new("ShaderNodeMix"); glow.data_type = "RGBA"; glow.blend_type = "ADD"; glow.clamp_factor = False
-glow.inputs[7].default_value = (1.6, 0.9, 0.52, 1)
-wn_.links.new(acc.outputs[0], glow.inputs[0])
-wn_.links.new(grad.outputs[0], glow.inputs[6]); wn_.links.new(glow.outputs[2], bg.inputs["Color"])
-bg.inputs["Strength"].default_value = 0.4 * SKY
-
-# the mist: one layer lying over the meadow, clear sky above it, so the far grass and the trees fade out
-# while the sun (low, behind it) still gets through
-def fog_box(name, z1, dens, col):
-    m = bpy.data.materials.new(name); m.use_nodes = True
-    nt = m.node_tree; nt.nodes.remove(nt.nodes["Principled BSDF"])
-    pv = nt.nodes.new("ShaderNodeVolumePrincipled")
-    pv.inputs["Density"].default_value = dens; pv.inputs["Anisotropy"].default_value = float(E("ANISO", 0.4))
-    pv.inputs["Color"].default_value = (*col, 1)
-    nt.links.new(pv.outputs[0], nt.nodes["Material Output"].inputs["Volume"])
-    return box(name, -110, 110, -30, 115, -1.0, z1, m)
-
-
-fog_box("mist", FOGH, FOG, (0.86, 0.9, 1.0))
-
-sc.render.engine = "CYCLES"; cy = sc.cycles; cy.device = "CPU"; cy.samples = SPP; cy.use_denoising = True
-cy.max_bounces = 6; cy.volume_bounces = 1; cy.transmission_bounces = 4; cy.transparent_max_bounces = 8
-sc.render.resolution_x = W; sc.render.resolution_y = H; sc.render.resolution_percentage = 100
-sc.view_settings.view_transform = "AgX"; sc.view_settings.look = E("LOOK", "AgX - Medium High Contrast"); sc.view_settings.exposure = EXPO
-sc.render.filepath = OUT; sc.render.image_settings.file_format = "PNG"
-# where the sun lands in the frame (0..1 from the bottom left), for tuning SUNAZ / SUNEL
-from bpy_extras.object_utils import world_to_camera_view
-print("sun in frame at", tuple(round(v, 3) for v in world_to_camera_view(sc, c, c.location + sd_ * 200)))
-bpy.ops.render.render(write_still=True)
-print("wrote", OUT)
+# ---------------------------------------------------------------- light: a real dawn turned to put its sun behind the mist, and the sun itself
+sun(S, env("SUN", 8.0), (1, .70, .46), 1.6); w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; t = w.node_tree; mp = t.nodes.new("ShaderNodeMapping"); mp.inputs["Rotation"].default_value = (0, 0, math.radians(142.3 - AZ)); tx = t.nodes.new("ShaderNodeTexEnvironment"); tx.image = bpy.data.images.load(f"{T}/dawn.hdr")
+t.links.new(t.nodes.new("ShaderNodeTexCoord").outputs["Generated"], mp.inputs[0]); t.links.new(mp.outputs[0], tx.inputs[0]); dot = t.nodes.new("ShaderNodeVectorMath"); dot.operation = "DOT_PRODUCT"; dot.inputs[1].default_value = S; t.links.new(mp.inputs[0].links[0].from_socket, dot.inputs[0]); lit = tx.outputs[0]
+for power, gain, c in ((26000, env("DISC", 90), (1, .82, .62)), (420, env("HALO", 2.6), (1, .70, .46)), (30, env("GLOW", .8), (1, .62, .44))):                    # its disc, pale through the mist, and the light round it
+    up = t.nodes.new("ShaderNodeMath"); up.operation = "POWER"; up.use_clamp = True; up.inputs[1].default_value = power; t.links.new(dot.outputs["Value"], up.inputs[0]); k = t.nodes.new("ShaderNodeVectorMath"); k.operation = "SCALE"; k.inputs[0].default_value = tuple(v * gain for v in c); t.links.new(up.outputs[0], k.inputs["Scale"])
+    ad = t.nodes.new("ShaderNodeVectorMath"); t.links.new(lit, ad.inputs[0]); t.links.new(k.outputs[0], ad.inputs[1]); lit = ad.outputs[0]
+t.links.new(lit, t.nodes["Background"].inputs[0]); t.nodes["Background"].inputs[1].default_value = env("SKY", .42)
+def mist(y0, z1, density, ahead=.55):
+    """one layer of ground mist; several, each lower and thicker than the last, make it thin out upwards"""
+    m = bpy.data.materials.new("mist"); m.use_nodes = True; t = m.node_tree; t.nodes.remove(t.nodes["Principled BSDF"]); v = t.nodes.new("ShaderNodeVolumeScatter"); v.inputs["Color"].default_value = (.95, .96, 1, 1); v.inputs["Density"].default_value = density; v.inputs["Anisotropy"].default_value = ahead; t.links.new(v.outputs[0], t.nodes["Material Output"].inputs["Volume"])
+    mesh("mist", [(x, y, z) for z in (-1, z1) for x, y in ((-120, y0), (120, y0), (120, 140), (-120, 140))], [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], m, smooth=False)
+F = env("FOG", .0085)
+for y0, z1, k in ((7, .9, 1.6), (5, 1.9, 1.0), (2.5, 3.6, .6), (-8, 7.5, .35)): mist(y0, z1, F * k)
+finish(sc, env("EXPO", .20), os.environ.get("LOOK", "AgX - High Contrast"))

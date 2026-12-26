@@ -390,7 +390,7 @@ function benchmarkPage() {
 
   <section class="wrap bx-explore" aria-labelledby="explore-title">
     <h2 id="explore-title" class="jx-h2">${bi("Three ways<br>to explore.", `${esc(Z("Three ways"))}${esc(Z("to"))}<br>${esc(Z("explore."))}`)}</h2>
-    <ul class="bx-entries">${entries.map(([title, cover, at, copy, href, reserved]) => `<li><a href="${href}"><img src="../assets/${cover}"${cover === "cases/catalogue.webp" ? ' srcset="../assets/cases/catalogue.webp 900w, ../assets/cases/catalogue-2x.webp 1350w" sizes="(max-width: 860px) 100vw, 576px"' : ""} alt="" width="900" height="1100" loading="lazy" decoding="async" style="object-position:${at}"><b>${biE(title)}</b><span class="bx-copy">${copy}${reserved ? ` <i>${trialNote}</i>` : ""}</span></a></li>`).join("")}</ul>
+    <ul class="bx-entries">${entries.map(([title, cover, at, copy, href, reserved]) => `<li><a href="${href}"><img src="../assets/${cover}"${cover.startsWith("cases/") ? ` srcset="../assets/${cover} 900w, ../assets/${cover.replace(".webp", "-2x.webp")} 1350w" sizes="(max-width: 860px) 100vw, 576px"` : ""} alt="" width="900" height="1100" loading="lazy" decoding="async" style="object-position:${at}"><b>${biE(title)}</b><span class="bx-copy">${copy}${reserved ? ` <i>${trialNote}</i>` : ""}</span></a></li>`).join("")}</ul>
     <p class="bx-also"><a class="text-link" href="../observatory/index.html">${biE("Observatory")} ${ARROW}</a>${biE("Read a run's files as an atlas, in your browser.")}</p>
   </section>
 
@@ -437,7 +437,7 @@ const MATRIX_COVER = {
 };
 const COVER = {
   file: "cabinet.webp",
-  alt: ["A wall of oak card-catalog drawers with brass handles, standing on a pale blue floor. One drawer is coming out toward the reader, and a window lays its light and the shadow of its bars across the floor.", "一整面橡木卡片目录柜，黄铜拉手，立在淡蓝色的地面上。其中一只抽屉正朝读者拉出来，窗户的光和窗棂的影子落在地上。"],
+  alt: ["A wall of oak card-catalog drawers with brass handles, standing on a pale blue terrazzo floor. One drawer is coming out toward the reader, and a window lays its light and the shadow of its bars across the floor.", "一整面橡木卡片目录柜，黄铜拉手，立在淡蓝色的水磨石地面上。其中一只抽屉正朝读者拉出来，窗户的光和窗棂的影子落在地上。"],
 };
 const out = (rel, html) => { const f = join(PROTO, rel); mkdirSync(join(f, ".."), { recursive: true }); writeFileSync(f, html); };
 out("assets/cases/spectrum.svg", summedSpectrumFile(ALL.map((c) => c.metadata.capabilityTags ?? [])));   // the footer's barcode, on every page

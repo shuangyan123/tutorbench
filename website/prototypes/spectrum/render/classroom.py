@@ -9,9 +9,12 @@ from mathutils import Vector
 
 a = sys.argv[1:]; OUT = os.path.abspath(a[0])
 W = int(a[1]) if len(a) > 1 else 1800; H = int(a[2]) if len(a) > 2 else 1000; SPP = int(a[3]) if len(a) > 3 else 160
-random.seed(7)
+random.seed(7); env = lambda k, d: float(os.environ.get(k, d))
 bpy.ops.wm.read_factory_settings(use_empty=True); addon_utils.enable("cycles", default_set=True)
 sc = bpy.context.scene
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scans
 
 def mat(name, col, rough=0.6, **kw):
     m = bpy.data.materials.new(name); m.use_nodes = True
@@ -44,7 +47,7 @@ def noisy(m, b, scale, lo, hi, rough=None):
         nt.links.new(nz.outputs[0], rr.inputs[0]); nt.links.new(rr.outputs[0], b.inputs["Roughness"])
 
 # ---- materials
-lam, lb = mat("laminate", (0.6, 0.46, 0.31), 0.32); noisy(lam, lb, 40, (0.55, 0.41, 0.27), (0.64, 0.5, 0.34), (0.26, 0.4))
+lam, lb = mat("laminate", (0.6, 0.46, 0.31), 0.30); scans.timber(lam, "silver_oak_veneer_01", (0.60, 0.455, 0.305), 0, 1.0, -0.9, 0.15, own=True)
 edge, _ = mat("edge", (0.12, 0.1, 0.09), 0.5)
 steel, _ = mat("steel", (0.55, 0.56, 0.57), 0.28, Metallic=1.0)
 plastic, pb = mat("chair", (0.4, 0.12, 0.05), 0.38); noisy(plastic, pb, 25, (0.37, 0.11, 0.045), (0.43, 0.13, 0.055))
@@ -71,7 +74,7 @@ cbk.inputs["Color1"].default_value = (0.78, 0.78, 0.76, 1); cbk.inputs["Color2"]
 cnt.links.new(ctc.outputs["Object"], cbk.inputs["Vector"]); cnt.links.new(cbk.outputs["Color"], cb.inputs["Base Color"])
 board_m, bb = mat("board", (0.045, 0.085, 0.07), 0.8); noisy(board_m, bb, 2.5, (0.045, 0.08, 0.068), (0.11, 0.14, 0.125))
 frame_m, _ = mat("frame", (0.8, 0.8, 0.77), 0.45)
-oak, ob = mat("oak", (0.32, 0.2, 0.1), 0.45); noisy(oak, ob, 30, (0.28, 0.17, 0.08), (0.36, 0.23, 0.12))
+oak, oak_up, oak_in = (scans.timber(mat(n, (0.32, 0.2, 0.1), 0.42, **{"Coat Weight": 0.2, "Coat Roughness": 0.3})[0], "silver_oak_veneer_01", (0.33, 0.195, 0.095), a, 0.9, -2.2, 0.5) for n, a in (("oak", 0), ("oak upright", 2), ("oak rail", 1)))
 cork, ckb = mat("cork", (0.36, 0.24, 0.13), 0.9); noisy(cork, ckb, 200, (0.3, 0.19, 0.1), (0.42, 0.29, 0.16))
 
 # ---- furniture
@@ -134,7 +137,7 @@ def wall_y(y, xa, xb, za, zb, m=paint, t=0.12):
 wall_y(Y1, X0, X1, 0, HT); wall_y(Y0, X0, X1, 0, HT); wall_x(X1, Y0, Y1, 0, HT)
 # dado: painted lower band and a wooden rail on the three solid walls
 wall_y(Y1 - 0.065, X0, X1, 0, 1.0, dado, 0.01); wall_x(X1 - 0.065, Y0, Y1, 0, 1.0, dado, 0.01); wall_y(Y0 + 0.065, X0, X1, 0, 1.0, dado, 0.01)
-box((0, Y1 - 0.08, 1.0), (X1 - X0, 0.03, 0.05), oak, bevel=0.005); box((X1 - 0.08, (Y0 + Y1) / 2, 1.0), (0.03, Y1 - Y0, 0.05), oak, bevel=0.005)
+box((0, Y1 - 0.08, 1.0), (X1 - X0, 0.03, 0.05), oak, bevel=0.005); box((X1 - 0.08, (Y0 + Y1) / 2, 1.0), (0.03, Y1 - Y0, 0.05), oak_in, bevel=0.005)
 # window wall: solid piers between three tall openings
 WINS = (0.6, 4.2, 7.8); WW, SILL, TOP = 2.0, 0.85, 2.95
 edges = [Y0] + [v for yc in WINS for v in (yc - WW / 2, yc + WW / 2)] + [Y1]
@@ -153,8 +156,12 @@ for yc in WINS:
 # blackboard with a wooden frame and a chalk ledge
 box((0.4, Y1 - 0.08, 1.75), (5.4, 0.03, 1.25), board_m, bevel=0)
 for z in (1.12, 2.38): box((0.4, Y1 - 0.09, z), (5.5, 0.05, 0.05), oak, bevel=0.004)
-for x in (-2.33, 3.13): box((x, Y1 - 0.09, 1.75), (0.05, 0.05, 1.31), oak, bevel=0.004)
-box((0.4, Y1 - 0.15, 1.1), (5.5, 0.12, 0.025), oak, bevel=0.004)
+for x in (-2.33, 3.13): box((x, Y1 - 0.09, 1.75), (0.05, 0.05, 1.31), oak_up, bevel=0.004)
+box((0.4, Y1 - 0.15, 1.085), (5.5, 0.12, 0.022), oak, bevel=0.004); box((0.4, Y1 - 0.206, 1.101), (5.5, 0.012, 0.030), oak, bevel=0.004)
+for x in (-1.9, -0.4, 1.2, 2.7): box((x, Y1 - 0.13, 1.045), (0.03, 0.07, 0.06), oak_up, bevel=0.003)
+chalk_m, _ = mat("chalk", (0.86, 0.86, 0.83), 0.95); felt, _ = mat("felt", (0.05, 0.055, 0.07), 1.0)
+for x, r in ((-0.9, 0.2), (-0.78, -0.35), (1.7, 0.1)): tube((x, Y1 - 0.14, 1.103), (x + 0.075, Y1 - 0.14 + 0.03 * r, 1.103), 0.0065, chalk_m)
+box((0.55, Y1 - 0.145, 1.104), (0.14, 0.05, 0.016), felt, bevel=0.003); box((0.55, Y1 - 0.145, 1.121), (0.14, 0.05, 0.018), oak, bevel=0.004)
 # corkboard with notices on the right wall
 box((X1 - 0.08, 3.2, 1.75), (0.03, 2.6, 1.0), cork, bevel=0.004)
 for k in range(9):
@@ -166,13 +173,17 @@ for yy in (1.5, 5.0, 8.5):
 
 # ---- light: low morning sun through the windows, a bright sky beyond them
 bpy.ops.object.light_add(type="SUN", location=(0, 0, 10)); s = bpy.context.object
-s.data.energy = 14; s.data.angle = math.radians(0.6); s.data.color = (1.0, 0.86, 0.68)
+s.data.energy = env("SUN", 30); s.data.angle = math.radians(0.6); s.data.color = (1.0, 0.86, 0.68)
 s.rotation_mode = "QUATERNION"; s.rotation_quaternion = Vector((0.78, -0.5, -0.3)).normalized().to_track_quat("-Z", "Y")
+# two more windows of the same row, beside and behind the camera: they light the near desks
+for yc in (-1.0, -4.2):
+    bpy.ops.object.light_add(type="AREA", location=(X0 + 0.25, yc, (SILL + TOP) / 2)); fl = bpy.context.object; fl.data.shape = "RECTANGLE"; fl.data.size = TOP - SILL; fl.data.size_y = WW; fl.data.energy = env("FILL", 260); fl.data.color = (0.86, 0.92, 1.0)
+    fl.rotation_euler = (0, math.radians(-90), 0); fl.visible_camera = fl.visible_glossy = False
 w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
 sky = w.node_tree.nodes.new("ShaderNodeTexSky")
 try:
     sky.sky_type = "NISHITA"; sky.sun_disc = False; sky.sun_elevation = math.radians(28); sky.sun_rotation = math.radians(-22)
-    w.node_tree.links.new(sky.outputs[0], w.node_tree.nodes["Background"].inputs[0]); w.node_tree.nodes["Background"].inputs[1].default_value = 0.35
+    w.node_tree.links.new(sky.outputs[0], w.node_tree.nodes["Background"].inputs[0]); w.node_tree.nodes["Background"].inputs[1].default_value = env("SKY", 0.9)
 except Exception:
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.8, 0.85, 0.95, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 1.5
 
@@ -185,6 +196,6 @@ tr = cam.constraints.new("TRACK_TO"); tr.target = tgt; tr.track_axis = "TRACK_NE
 sc.render.engine = "CYCLES"; cy = sc.cycles; cy.device = "CPU"; cy.samples = SPP; cy.use_denoising = True
 cy.max_bounces = 10; cy.diffuse_bounces = 5; cy.glossy_bounces = 4
 sc.render.resolution_x = W; sc.render.resolution_y = H
-sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Base Contrast"; sc.view_settings.exposure = 1.0
+sc.view_settings.view_transform = "AgX"; sc.view_settings.look = os.environ.get("LOOK", "AgX - Medium High Contrast"); sc.view_settings.exposure = env("EXPO", 1.05)
 sc.render.image_settings.file_format = "PNG"; sc.render.filepath = OUT
 bpy.ops.render.render(write_still=True)

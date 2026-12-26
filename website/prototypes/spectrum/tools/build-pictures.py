@@ -43,25 +43,30 @@ same = lambda im: im
 plain = lambda im: photo(im, 0, 1.5) if im.width >= 1300 else im      # the large sizes with a trace of grain, which hides the steps in a soft gradient
 # soft gradients show the blocks of the compression below 90 or so, once each pixel is its own on the screen
 COVER = [("-2x", 1980, 90), ("", 900, 88), ("-440", 440, 82)]
+RICH = [("-2x", 1980, 80), ("", 900, 80), ("-440", 440, 78)]      # hundreds of books, contour lines, chalk, painted concrete: no blocks to be seen, and half the weight
 WIDE = [("-4k", 3840, 88), ("", 2400, 88), ("-1200", 1200, 86)]
 # name: (asset, sizes, finish)
 STILLS = {
-    **{n: ("journal/" + n, COVER, plain) for n in ("eraser", "hooks", "hourglass", "chalk", "ladder")},
-    **{n: ("journal/" + n, COVER, photo) for n in ("doorbells", "stones", "musicbox", "lens", "timeclock", "compass", "podium", "piano")},
+    **{n: ("journal/" + n, COVER, plain) for n in ("eraser", "hourglass", "podium")},
+    **{n: ("journal/" + n, RICH, plain) for n in ("chalk", "ladder", "compass", "hooks")},
+    **{n: ("journal/" + n, COVER, photo) for n in ("doorbells", "stones", "musicbox", "lens", "timeclock", "piano")},
     "pool": ("journal/pool", COVER, lambda im: photo(im, .12, .5)),   # tiles and moving light: grain would not be seen, only weigh
     "vine": ("journal/vine", COVER, lambda im: photo(im, lift=1.2)),
     "measure": ("work/measure", COVER[:2], plain),
     "catalogue": ("cases/catalogue", [("-2x", 1350, 90), ("", 900, 86)], plain),
+    "seedtray": ("cases/seedtray", [("-2x", 1350, 80), ("", 900, 80)], plain),
+    "recorder": ("results/recorder", [("", 900, 86)], plain),
     "cloche": ("results/cloche", [("-2x", 1350, 90), ("", 900, 86)], plain),
     "glasses": ("community/glasses", [("", 900, 86)], lambda im: photo(im, .1, 1.6, .9)),
-    "press": ("about/press", [("-2x", 3840, 88), ("", 1600, 86), ("-900", 900, 86)], lambda im: photo(im, .08, 1.6, .92)),
+    "press": ("about/press", [("-2x", 3840, 88), ("", 1600, 86), ("-900", 900, 86)], plain),
     "tracing": ("run/tracing", [("-4k", 3840, 88), ("", 1600, 86), ("-900", 900, 84)], plain),
     **{n: ("journal/" + n, WIDE, plain) for n in ("fence", "marks", "city", "maze")},
     "three-readers": ("community/three-readers", WIDE, plain),
-    "seedtray-wide": ("cases/seedtray-wide", WIDE, plain),
+    "seedtray-wide": ("cases/seedtray-wide", [("-4k", 3840, 80), ("", 2400, 80), ("-1200", 1200, 80)], plain),
     "rack": ("run/rack", [("-4k", 3840, 88), ("", 2800, 84), ("-1600", 1600, 84)], plain),
     "classroom": ("journal/classroom", [("-2x", 2430, 90), ("", 1800, 84)], plain),
-    "graphpaper": ("journal/graphpaper", [("-2x", 2430, 90), ("", 1800, 84)], plain),
+    "price-tag": ("method/price-tag", [("-2x", 3200, 88), ("", 1600, 86), ("-m", 900, 84)], plain),
+    "graphpaper": ("journal/graphpaper", [("-2x", 2430, 80), ("", 1800, 78)], plain),
 }
 # a picture out of a folder of frames: name: (folder, frame, asset, sizes, finish)
 FRAMES = {

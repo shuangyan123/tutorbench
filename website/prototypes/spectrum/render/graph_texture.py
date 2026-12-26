@@ -1,88 +1,82 @@
-# Graph-paper sheet for the "When Learning Starts to Feel Like Failure" figure: the essay's own example,
-# a learner working out how the parameter a changes y = ax². Pencil axes, three parabolas
-# (a = 1/2, 1, 2) and a shifted one, labels in a learner's hand. Writes the colour texture and a
-# graphite mask (graphite is a little shinier than paper).
-# usage: python3 graph_texture.py OUT_COLOUR.png OUT_GRAPHITE.png
-import sys, random, math
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
-random.seed(23)
-W, H = 3000, 2100                 # an A4 sheet in landscape at ~10 px/mm
-MM = W / 297
-paper = Image.new("RGB", (W, H), (244, 244, 239))
-d = ImageDraw.Draw(paper)
-for i in range(0, int(297 / 1) + 1):                     # 1 mm / 5 mm / 10 mm grid in a soft grey-green ink
-    x = round(i * MM); c = (198, 210, 204) if i % 10 == 0 else (212, 222, 216) if i % 5 == 0 else (229, 234, 230)
-    d.line([(x, 0), (x, H)], fill=c, width=3 if i % 10 == 0 else 2 if i % 5 == 0 else 1)
-for j in range(0, int(210 / 1) + 1):
-    y = round(j * MM); c = (198, 210, 204) if j % 10 == 0 else (212, 222, 216) if j % 5 == 0 else (229, 234, 230)
-    d.line([(0, y), (W, y)], fill=c, width=3 if j % 10 == 0 else 2 if j % 5 == 0 else 1)
+# The sheet in "When Learning Starts to Feel Like Failure": a learner working out what the parameter a does to y = ax^2.
+# Printed millimetre paper; pencil axes; parabolas for a = 1/2, 1, 2, each drawn through the points that were worked out first;
+# one attempt rubbed out; the curve moved along to x = 3; notes in the learner's hand. OUT_DIR/graph.jpg and graph-press.png
+# (the grooves). An A4 sheet on its side at 16 pixels to the millimetre.
+# usage: python3 graph_texture.py OUT_DIR
+import os, sys
+import numpy as np
+from PIL import Image, ImageFilter
+from hand import Hand, spline, tooth
 
-ink = Image.new("L", (W, H), 0)                           # graphite coverage, 0..255
-def stroke(pts, width=5, dark=170, passes=2):
-    """a pencil line: several slightly offset passes with broken pressure"""
-    for _ in range(passes):
-        layer = Image.new("L", (W, H), 0); dl = ImageDraw.Draw(layer)
-        ox, oy = random.uniform(-1.5, 1.5), random.uniform(-1.5, 1.5)
-        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-            p = dark * random.uniform(0.75, 1.0)
-            dl.line([(x0 + ox, y0 + oy), (x1 + ox, y1 + oy)], fill=int(p), width=width)
-        grain = Image.effect_noise((W, H), 90).point(lambda v: 255 if v > 110 else int(v * 1.6))
-        layer = ImageChops.multiply(layer, grain)
-        global ink; ink = ImageChops.lighter(ink, layer)
+OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True); MM = 16; W, H = 297 * MM, 210 * MM; rng = np.random.default_rng(9)
+blur = lambda a, s: np.asarray(Image.fromarray(np.uint8(np.clip(a, 0, 1) * 255)).filter(ImageFilter.GaussianBlur(s)), np.float32) / 255
+T = tooth(W, H, 5, .9)
 
-# axes, origin a little left of centre and low
-OX, OY, U = W * 0.5, H * 0.93, 24 * MM             # 1 unit = 24 mm
-def P(x, y): return (OX + x * U, OY - y * U)
-stroke([(OX - 5.6 * U, OY), (OX + 5.9 * U, OY)], 6, 200, 2)
-stroke([(OX, OY + 0.25 * U), (OX, OY - 7.6 * U)], 6, 200, 2)
-for (ax, ay), (bx, by) in (((OX + 5.9 * U - 26, OY - 13), (OX + 5.9 * U, OY)), ((OX + 5.9 * U - 26, OY + 13), (OX + 5.9 * U, OY)),
-                           ((OX - 13, OY - 7.6 * U + 26), (OX, OY - 7.6 * U)), ((OX + 13, OY - 7.6 * U + 26), (OX, OY - 7.6 * U))):
-    stroke([(ax, ay), (bx, by)], 6, 200, 1)
-for k in range(-5, 6):                                  # unit ticks
-    if k: stroke([P(k, 0.07), P(k, -0.07)], 4, 170, 1)
-for k in range(1, 8): stroke([P(0.07, k), P(-0.07, k)], 4, 170, 1)
+# ---- what is printed: a grid in pale blue-green ink, a little uneven, as it comes off a ruling machine
+grid = np.zeros((H, W), np.float32); X, Y = np.arange(W), np.arange(H)
+for span, wide, k in ((1, 1.7, .34), (5, 2.4, .56), (10, 3.4, .95)):
+    for ax, n in ((0, 297), (1, 210)):
+        for i in range(0, n + 1, span):
+            if span < 10 and i % (5 if span == 1 else 10) == 0: continue
+            c = i * MM + rng.uniform(-.4, .4); q = Y if ax else X; v = np.clip(wide / 2 + .5 - np.abs(q - c), 0, 1) * k
+            if ax: grid = np.maximum(grid, v[:, None])
+            else: grid = np.maximum(grid, v[None, :])
+grid[:int(6 * MM)] = 0; grid[-int(6 * MM):] = 0; grid[:, :int(6 * MM)] = 0; grid[:, -int(6 * MM):] = 0                       # the white margin
+grid *= .62 + .5 * (1 - T)
 
-def curve(f, x0, x1, width=6, dark=190):
-    xs = [x0 + (x1 - x0) * t / 160 for t in range(161)]
-    pts = []
-    for x in xs:
-        y = f(x)
-        if -0.6 < y < 7.0: pts.append(P(x + random.gauss(0, 0.004), y + random.gauss(0, 0.004)))
-    stroke(pts, width, dark, 3)
-curve(lambda x: 0.5 * x * x, -3.8, 3.8, 6, 175)
-curve(lambda x: x * x, -2.7, 2.7, 7, 205)
-curve(lambda x: 2 * x * x, -1.9, 1.9, 6, 190)
-# a first attempt at a = 2 drawn too wide, rubbed out: a ghost line
-ghost = Image.new("L", (W, H), 0); gd = ImageDraw.Draw(ghost)
-pts = [P(x, 1.5 * x * x) for x in [-2.2 + 4.4 * t / 100 for t in range(101)] if 1.5 * x * x < 6.9]
-for a_, b_ in zip(pts, pts[1:]): gd.line([a_, b_], fill=60, width=8)
-ghost = ghost.filter(ImageFilter.GaussianBlur(5)); ink = ImageChops.lighter(ink, ghost)
-# the shifted one the learner tries next
-curve(lambda x: (x - 3) ** 2, 0.4, 5.6, 6, 180)
+# ---- the drawing; one unit is two squares, the origin low and a little left of the middle
+OX, OY, U = 140 * MM, 180 * MM, 20 * MM; P = lambda x, y: (OX + x * U, OY - y * U)
+def graph(f, x0, x1, hand, press, off=.006, marks=()):
+    """drawn freehand through its points in two or three pulls that do not quite meet"""
+    cuts = np.linspace(x0, x1, 4); wob = np.random.default_rng(int(abs(x0) * 100) + 3); k = wob.normal(0, off, 40)
+    for a, b in zip(cuts, cuts[1:]):
+        x = np.linspace(a - .02 * (b - a), b + .03 * (b - a), 26); y = f(x); s = np.interp(np.linspace(0, 6, 26), np.arange(7), wob.normal(0, off * 1.6, 7)); p = np.stack(P(x + s, y + s * .4), 1)
+        hand.line(spline(p, 1.2), press * wob.uniform(.92, 1.05))
+        if wob.random() < .75: hand.line(spline(p[3:-2] + wob.normal(0, 1.4, 2), 1.2), press * .62)                             # gone over a second time
+    for x in marks: cx, cy = P(x, f(x)); s = 1.15 * MM; hand.line(spline([(cx - s, cy - s * .9), (cx + s, cy + s)], 1), press); hand.line(spline([(cx - s * .9, cy + s), (cx + s, cy - s)], 1), press)
+pen, old = Hand(W, H, 4, 7.4, slant=.14), Hand(W, H, 8, 8.0, slant=.14)
+for a, b in (((-5.55, 0), (6.15, .012)), ((0, -.42), (.008, 7.55))):                                                             # the axes, along a ruler
+    p, q = np.array(P(*a)), np.array(P(*b)); pen.line(spline([p, q], 1.0), .96); pen.line(spline([p + (3, 1), q + (-40, 1.5) if a[1] == 0 else q + (1.5, 40)], 1.0), .7)
+for tip, d in ((P(6.15, .012), (-1, 0)), (P(.008, 7.55), (0, 1))):
+    d = np.array(d); n = np.array((-d[1], d[0]))
+    for s in (-1, 1): pen.line(spline([np.array(tip), np.array(tip) + (d * 2.7 + n * s * 1.25) * MM], 1), .95)
+for k in range(-5, 6):
+    if k: x, y = P(k, 0); pen.line(spline([(x, y - 1.3 * MM), (x + 1, y + 1.3 * MM)], 1), .8); s = str(abs(k)); (k < 0) and pen.line(spline([(x - 2.6 * MM, y + 4.1 * MM), (x - 1.1 * MM, y + 4.0 * MM)], 1), .7); pen.write(s, x - .9 * MM, y + 5.6 * MM, 3.4 * MM, .8)
+for k in range(1, 8): x, y = P(0, k); pen.line(spline([(x - 1.3 * MM, y), (x + 1.3 * MM, y + 1)], 1), .8); k % 2 == 0 and pen.write(str(k), x - 5.2 * MM, y + 1.7 * MM, 3.4 * MM, .8)
+graph(lambda x: .5 * x * x, -3.72, 3.72, pen, .88, marks=(-3, -2, -1, 1, 2, 3))
+graph(lambda x: x * x, -2.62, 2.62, pen, 1.02, marks=(-2, -1, 1, 2))
+graph(lambda x: 2 * x * x, -1.86, 1.86, pen, .94, marks=(-1.5, -1, 1, 1.5))
+graph(lambda x: (x - 3) ** 2, .42, 5.58, pen, .98, marks=(1, 2, 3, 4, 5))
+graph(lambda x: 1.35 * x * x, -2.2, 2.2, old, 1.0, .02)                                                                          # the attempt that was rubbed out
 
-FONT = "/usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf"
-def write(x, y, text, size=64, dark=200):
-    global ink
-    for ch in text:
-        f = ImageFont.truetype(FONT, int(size * random.uniform(.92, 1.08)))
-        g = Image.new("L", (size * 2, size * 2), 0); ImageDraw.Draw(g).text((size // 2, size // 3), ch, font=f, fill=dark)
-        g = g.rotate(random.uniform(-6, 6), resample=Image.BICUBIC)
-        layer = Image.new("L", (W, H), 0); layer.paste(g, (int(x - size / 2), int(y + random.uniform(-4, 4) - size / 3)))
-        ink = ImageChops.lighter(ink, layer)
-        x += f.getlength(ch) * random.uniform(.95, 1.06) if ch != " " else size * 0.32
-write(*P(-4.25, 7.45), "a=1/2", 58)
-write(*P(-2.98, 7.45), "a=1", 58)
-write(*P(-2.2, 7.55), "a=2", 58)
-write(*P(4.0, 7.3), "(x-3)²", 58)
-write(*P(-5.5, 5.6), "y = ax²", 70, 215)
-write(*P(-5.5, 4.95), "bigger a", 52, 185)
-write(*P(-5.5, 4.45), "-> narrower", 52, 185)
-write(*P(5.55, -0.2), "x", 56); write(*P(0.15, 7.75), "y", 56)
+def paren(x, y, s, side): pen.line(spline([(x + side * .16 * s, y - .98 * s), (x - side * .04 * s, y - .5 * s), (x + side * .16 * s, y + .12 * s)], 1), .95)
+def label(x, y, text, size, press=1.0, up=None):
+    x, y = P(x, y); s = size * MM; x = pen.write(text, x, y, s, press, drift=.008)
+    if up: x = pen.write(up, x - .05 * s, y - .48 * s, s * .62, press)
+    return x, y, s
+x, y, s = label(-4.78, 7.06, "a = ", 5.0); pen.fraction("1", "2", x, y - .42 * s, s * .92)
+label(-3.22, 7.24, "a = 1", 5.0); label(-2.04, 7.26, "a = 2", 5.0)
+x, y = P(3.92, 7.06); s = 5.4 * MM; paren(x, y, s, 1); x = pen.write("x - 3", x + .16 * s, y, s); paren(x + .10 * s, y, s, -1); pen.write("2", x + .22 * s, y - .52 * s, s * .62)
+label(-5.42, 5.42, "y = ax", 6.4, 1.05, "2"); label(-5.42, 4.72, "bigger a", 5.2, .95)
+x, y = P(-5.38, 4.17); s = 5.2 * MM; pen.line(spline([(x, y - .28 * s), (x + 1.25 * s, y - .30 * s)], 1), .95); pen.line(spline([(x + .92 * s, y - .54 * s), (x + 1.27 * s, y - .30 * s), (x + .90 * s, y - .02 * s)], 1), .95); pen.write("narrower", x + 1.65 * s, y, s, .95)
+label(5.95, -.24, "x", 4.6); label(.13, 7.42, "y", 4.6)
 
-ink = ink.filter(ImageFilter.GaussianBlur(1.1))
-graphite = Image.new("RGB", (W, H), (58, 58, 62))
-out = Image.composite(graphite, paper, ink.point(lambda v: int(v * 0.92)))
-# paper fibre
-fib = Image.effect_noise((W, H), 14).convert("RGB")
-out = ImageChops.multiply(out, Image.merge("RGB", [fib.split()[0].point(lambda v: 235 + v // 12)] * 3))
-out.save(sys.argv[1]); ink.save(sys.argv[2])
+# ---- lead catches on the peaks of the sheet; the eraser takes most of it off and spreads the rest
+lead = lambda a: np.clip((a * 1.42 - T * 1.12) * 1.9, 0, 1) * np.clip(a * 1.6, 0, 1); g1, g2 = lead(old.a), lead(pen.a); Q = 4; h, w = H // Q, W // Q
+small = lambda a: np.asarray(Image.fromarray(np.float32(a)).resize((w, h), Image.BOX), np.float32); large = lambda a: np.asarray(Image.fromarray(np.float32(a)).resize((W, H), Image.BICUBIC), np.float32)
+yy, xx = np.mgrid[0:h, 0:w].astype(np.float32) * Q; rub = np.zeros((h, w), np.float32)
+for s in (-1, 1):
+    for k in range(20):
+        t = .35 + 1.9 * k / 19; cx, cy = P(s * t, 1.35 * t * t); a = np.deg2rad(rng.normal(62 * s, 12)); l, b = rng.uniform(150, 280), rng.uniform(52, 84); u = (xx - cx) * np.cos(a) - (yy - cy) * np.sin(a); v = (xx - cx) * np.sin(a) + (yy - cy) * np.cos(a)
+        rub = np.maximum(rub, np.clip((1 - np.abs(u) / l) * 4, 0, 1) * np.clip((1 - np.abs(v) / b) * 3, 0, 1) * rng.uniform(.8, 1))
+def smear(a, dx, dy, n):
+    s = np.zeros_like(a)
+    for i in range(n): s += np.roll(a, (round(dy * i / n), round(dx * i / n)), (0, 1))
+    return s / n
+f = small(old.a) + .25 * small(pen.a); dirt = large((.5 * smear(f, 110 // Q, 170 // Q, 18) + .5 * smear(f, -110 // Q, -170 // Q, 18)) * rub); rub = np.clip(large(rub), 0, 1); left = 1 - rub * .90; keep = 1 - rub * .10
+
+a = np.ones((H, W, 3), np.float32) * np.float32([.945, .948, .940]); a *= (1 - .02 * (T - .5))[..., None]; a *= 1 - (grid * (1 - .35 * rub))[..., None] * (1 - np.float32([.44, .68, .74])); a += (rub * .010)[..., None]; ink = np.float32([.19, .195, .215])
+for m in (np.clip(g1 * left, 0, 1) * .95, np.clip(dirt * .5, 0, .3), g2 * keep * .95): a = a * (1 - m[..., None]) + ink * m[..., None]
+m = np.clip(blur(large(smear(small(pen.a), 150 // Q, 40 // Q, 16)), 5) * .11, 0, .10); a = a * (1 - m[..., None]) + ink * m[..., None]             # where the side of the hand went over it
+Image.fromarray(np.uint8(np.clip(a, 0, 1) * 255)).save(f"{OUT}/graph.jpg", quality=94, subsampling=0)
+press = 1 - np.clip(blur(np.maximum(old.a, pen.a * .85), 2.6), 0, 1); Image.fromarray(np.uint8(np.clip(press * .8 + .1 + (T - .5) * (.10 + .2 * rub), 0, 1) * 255)).save(f"{OUT}/graph-press.png")
