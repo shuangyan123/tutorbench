@@ -249,6 +249,8 @@ input[type="search"]::-webkit-search-cancel-button { appearance: none; }
 @keyframes wake { from { opacity: 0; transform: scale(1.045); } }
 .desk-pic figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 28px; padding: 12px clamp(22px, 2.4vw, 56px) 0 clamp(22px, 1.9vw, 44px); font: 16px/1.5 var(--voice); color: var(--ink-2); }
 html[lang="en"] .desk-pic figcaption { font-style: italic; }
+/* On a phone what lies on the desk has a line of its own and room for two, so nothing below moves when its letters arrive. */
+@media (max-width: 899px) { .desk-pic figcaption > span { flex: 1 0 100%; } .desk-pic figcaption > span + span { min-height: 2lh; } }
 .desk-hold > section { padding: 26px clamp(22px, 2.4vw, 56px) 0 clamp(22px, 1.9vw, 44px); display: grid; gap: 8px; }
 .desk-side h2 { font-size: 27px; }
 .desk-side header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 20px; }
