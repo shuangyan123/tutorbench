@@ -53,6 +53,7 @@ STILLS = {
     "measure": ("work/measure", COVER[:2], plain),
     "catalogue": ("cases/catalogue", [("-2x", 1350, 90), ("", 900, 86)], plain),
     "seedtray": ("cases/seedtray", [("-2x", 1350, 90), ("", 900, 86)], plain),
+    "recorder": ("results/recorder", [("", 900, 86)], plain),
     "cloche": ("results/cloche", [("-2x", 1350, 90), ("", 900, 86)], plain),
     "glasses": ("community/glasses", [("", 900, 86)], lambda im: photo(im, .1, 1.6, .9)),
     "press": ("about/press", [("-2x", 3840, 88), ("", 1600, 86), ("-900", 900, 86)], plain),
@@ -62,6 +63,7 @@ STILLS = {
     "seedtray-wide": ("cases/seedtray-wide", WIDE, plain),
     "rack": ("run/rack", [("-4k", 3840, 88), ("", 2800, 84), ("-1600", 1600, 84)], plain),
     "classroom": ("journal/classroom", [("-2x", 2430, 90), ("", 1800, 84)], plain),
+    "price-tag": ("method/price-tag", [("-2x", 3200, 88), ("", 1600, 86), ("-m", 900, 84)], plain),
     "graphpaper": ("journal/graphpaper", [("-2x", 2430, 90), ("", 1800, 84)], plain),
 }
 # a picture out of a folder of frames: name: (folder, frame, asset, sizes, finish)

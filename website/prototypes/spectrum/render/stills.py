@@ -55,6 +55,7 @@ STILLS = {
     "seedtray-wide": ("seedtray", NEW, (3840, 1600), 256, "CAM=-0.10,-0.40,0.20 TGT=0.0,0.02,0.035 LENS=46 FSTOP=14"),
     "rack": ("tubes", "{T}/tubes", (3840, 1687), 128, "INK=0,1,2,11 INKD=150 COUNT=24 STEP=20.5 SKY=0.55 SUN=7 SUNDIR=0.26,0.80,0.74 EXPO=0.35 FSTOP=16 CAM=0,-1.25,0.36 TGT=0,-0.04,0.066 LENS=85 FOCUS=0,-0.008,0.09"),
     # plates inside a page
+    "price-tag": ("pricetag", "{T}/tag", (3200, 2000), 256, ""),
     "classroom": ("classroom", "", (2430, 1350), 192, ""),
     "graphpaper": ("graphpaper", NEW, (2430, 1350), 256, ""),
 }

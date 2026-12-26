@@ -1,14 +1,19 @@
 # Methodology plate, "Why we evaluate this way": a white card price tag on a linen cloth, tied with
 # amethyst cotton twine, a violet pencil beside it. In pencil on the tag is the learner's sum from the
 # case mc-percent-reversal (200, up 20 %, down 20 %) and an equals sign with the price left open: in
-# that case the tutor may hint but must not write the answer in. Tag face from pricetag_tex.py.
-# Light: soft north-window daylight low from the upper left, a cool sky filling the shadows.
+# that case the tutor may hint but must not write the answer in. Tag face from pricetag_tex.py; the linen is a scan
+# (Poly Haven rough_linen, CC0, see scans.py).
+# Light: morning sun low from the upper left past the bar of a window, a cool sky filling the shadows.
 # usage: python pricetag.py TEX_DIR OUT.png [W H SPP]
-# tuning (env, defaults are the published frame): EXPO FSTOP SKY POWER LAMP CAM TGT LENS TAGROT
+# tuning (env, defaults are the published frame): EXPO FSTOP SKY SUN CAM TGT LENS TAGROT
 import math, sys, os
 import bpy, bmesh, addon_utils
 import numpy as np
-from mathutils import Vector, Matrix, Euler
+from mathutils import Vector, Matrix, Euler, noise
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scans
+from matter import Mat, shade, sky, sun
 
 a = sys.argv[1:]; TEX = os.path.abspath(a[0]); OUT = os.path.abspath(a[1])
 W = int(a[2]) if len(a) > 2 else 1600; H = int(a[3]) if len(a) > 3 else 1000; SPP = int(a[4]) if len(a) > 4 else 160
@@ -47,18 +52,9 @@ for v in bm.verts:                                                    # the free
 bm.to_mesh(tag.data); bm.free()
 ROT = math.radians(float(env("TAGROT", -9)))
 tag.rotation_euler = (0, 0, ROT)
-card, cp = principled("card", (0.85, 0.86, 0.88), 0.78, **{"Subsurface Weight": 0.08})
-cp.inputs["Subsurface Radius"].default_value = (0.003, 0.003, 0.003)
-t = card.node_tree
-tx = t.nodes.new("ShaderNodeTexImage"); tx.image = bpy.data.images.load(os.path.join(TEX, "tag.png")); tx.interpolation = "Cubic"
-t.links.new(tx.outputs["Color"], cp.inputs["Base Color"])
-gm = t.nodes.new("ShaderNodeTexImage"); gm.image = bpy.data.images.load(os.path.join(TEX, "tag_graphite.png")); gm.image.colorspace_settings.name = "Non-Color"
-rr = t.nodes.new("ShaderNodeMapRange"); rr.inputs["To Min"].default_value = 0.78; rr.inputs["To Max"].default_value = 0.42   # graphite shines
-t.links.new(gm.outputs["Color"], rr.inputs["Value"]); t.links.new(rr.outputs["Result"], cp.inputs["Roughness"])
-fib = t.nodes.new("ShaderNodeTexNoise"); fib.inputs["Scale"].default_value = 3200; fib.inputs["Detail"].default_value = 6
-tc = t.nodes.new("ShaderNodeTexCoord"); t.links.new(tc.outputs["Object"], fib.inputs[0])
-bp = t.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.06; bp.inputs["Distance"].default_value = 0.0003
-t.links.new(fib.outputs["Fac"], bp.inputs["Height"]); t.links.new(bp.outputs[0], cp.inputs["Normal"])
+cardm = Mat("card", Specular_IOR_Level=.3, Subsurface_Weight=.10, Subsurface_Radius=(.0012, .0011, .0010), Subsurface_Scale=1.0); uvm = cardm.node("UVMap").outputs[0]; face = cardm.image(os.path.join(TEX, "tag.jpg"), uvm); deep = cardm.image(os.path.join(TEX, "tag-press.png"), uvm, color=False)
+dark = cardm.step(cardm.node("RGBToBW", None, {0: face}).outputs[0], .55, .15)                       # graphite shines a little
+cardm.set(Base_Color=face, Roughness=cardm.math("SUBTRACT", .84, cardm.math("MULTIPLY", dark, .36)), Normal=cardm.bump(deep, .55, .00030, cardm.bump(cardm.noise(2600, 5, .65), .16, .00012))); card = cardm.m
 tag.data.materials.append(card)
 
 def world(x, y, z=0.0):
@@ -103,8 +99,15 @@ def twine(name, pts, phase=0.0):
             th = 2 * math.pi * run / PITCH + ply * math.pi + phase
             q = p + (nn * math.cos(th) + bb * math.sin(th)) * PO
             sp.points[i].co = (q.x, q.y, q.z, 1)
+    fz = bpy.data.curves.new(name + "fuzz", "CURVE"); fz.dimensions = "3D"; fz.bevel_depth = 0.011 * MM; fz.bevel_resolution = 0; g = np.random.default_rng(int(phase) + 7)
+    for i in range(0, len(path) - 2, 1):                                  # the fibres that have worked loose
+        for _ in range(3):
+            tg = (path[i + 1] - path[i]).normalized(); d = Vector(g.normal(size=3)); d = (d - tg * d.dot(tg)).normalized(); l = g.uniform(.3, 1.5) * MM; e = (d + tg * g.normal(0, .9) + Vector(g.normal(0, .35, 3))).normalized(); q = path[i] + d * (PO + PLY * .8)
+            sp = fz.splines.new("POLY"); sp.points.add(3)
+            for k in range(4): u = k / 3; sp.points[k].co = (*(q + e * l * u + Vector(g.normal(0, .06, 3)) * l * u), 1); sp.points[k].radius = 1 - .6 * u
+    f = bpy.data.objects.new(name + "fuzz", fz); sc.collection.objects.link(f); fuzz.append(f)
     o = bpy.data.objects.new(name, c); sc.collection.objects.link(o); return o
-strands = []
+strands, fuzz = [], []
 for side in (-1, 1):
     o = side * 1.25 * MM
     pts = [world(HX + 0.6 * MM, o * 0.6, T - 0.6 * MM), world(HX - 2.2 * MM, o, T + R + 0.1 * MM), world(-TW / 2 - 0.4 * MM, o * 1.3, T + R * 0.7),
@@ -120,7 +123,7 @@ wv = t.nodes.new("ShaderNodeTexWave"); wv.wave_type = "BANDS"; wv.bands_directio
 t.links.new(tc.outputs["Object"], wv.inputs[0])
 bp = t.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.5; bp.inputs["Distance"].default_value = 0.0002
 t.links.new(wv.outputs["Fac"], bp.inputs["Height"]); t.links.new(bp.outputs[0], tp.inputs["Normal"])
-for s in strands: s.data.materials.append(tm)
+for s in strands + fuzz: s.data.materials.append(tm)
 
 # ---- the pencil: hexagonal, violet lacquer, sharpened, lying on a flat with its point near the blank
 PR = 3.7 * MM                       # across corners / 2
@@ -154,50 +157,27 @@ lead.rotation_mode = "QUATERNION"; lead.rotation_quaternion = Vector((0, 0, 1)).
 gm, _ = principled("graphite", (0.05, 0.05, 0.055), 0.38, **{"Metallic": 0.6}); lead.data.materials.append(gm)
 for o in (body, wood, lead): o.location.z = APO; [setattr(o.data.polygons[i], "use_smooth", False) for i in range(len(o.data.polygons))]
 
-# ---- the cloth: pale periwinkle linen with soft folds
-cw = 0.9
-xs = np.linspace(-cw / 2, cw / 2, 360); ys = np.linspace(-cw / 2, cw / 2, 360)
-X, Y = np.meshgrid(xs, ys)
-rng = np.random.default_rng(3)
-Z = sum(rng.uniform(0.2, 0.6) * MM * np.sin(X * rng.uniform(8, 30) * math.cos(th) + Y * rng.uniform(8, 30) * math.sin(th) + rng.uniform(0, 6.3))
-        for th in rng.uniform(0, math.pi, 7))
-Z -= 0.9 * MM                                                       # folds sit under the objects
-Z = np.where(np.hypot(X, Y) < 0.11, Z * np.clip(np.hypot(X, Y) / 0.11, 0, 1) ** 2 - 0.0 * MM, Z)   # flat where things lie
-verts = np.stack([X, Y, Z], -1).reshape(-1, 3); nx = len(xs)
-faces = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(nx - 1) for i in range(nx - 1)]
-me = bpy.data.meshes.new("cloth"); me.from_pydata(verts.tolist(), [], faces); me.update()
-for p in me.polygons: p.use_smooth = True
+# ---- the cloth: pale blue linen (a scan, 27 cm to a repeat), ironed once, creased since
+cw, n = 1.0, 620; xs = np.linspace(-cw / 2, cw / 2, n); CREASE = [(math.radians(68), .052, .9), (math.radians(-24), -.105, .7), (math.radians(82), -.142, .8), (math.radians(20), .128, .8)]      # direction, distance from the middle, depth in mm
+def fold(x, y):
+    z = 3.4 * noise.noise(Vector((x * 9, y * 9, 1))) + 1.1 * noise.noise(Vector((x * 24, y * 24, 5))) + .16 * noise.noise(Vector((x * 70, y * 70, 8)))
+    for t, d, h in CREASE: e = x * math.cos(t) + y * math.sin(t) - d + .004 * noise.noise(Vector((x * 14, y * 14, d * 90))); z += 2.1 * h * math.exp(-(e / .0042) ** 2) * (.6 + .6 * noise.noise(Vector((x * 11, y * 11, t)))) + .5 * h * math.exp(-(e / .016) ** 2)
+    c, q = math.cos(-ROT), math.sin(-ROT); u, v = c * x - q * y, q * x + c * y; k = max(abs(u) / .066, abs(v) / .036); lie = min(1, max(0, (k - .72) / .75)); lie = lie * lie * (3 - 2 * lie); return (z - 1.6) * lie * MM - .05 * MM - max(0, z - 1.6) * lie * .4 * MM      # pressed flat where the tag lies
+me = bpy.data.meshes.new("cloth"); me.from_pydata([(x, y, fold(x, y)) for y in xs for x in xs], [], [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(n - 1) for i in range(n - 1)]); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); uvc = me.uv_layers.new(name="UVMap"); q = math.radians(-13)
+uvc.data.foreach_set("uv", [c for l in me.loops for co in (me.vertices[l.vertex_index].co,) for c in (co.x * math.cos(q) - co.y * math.sin(q) + .31, co.x * math.sin(q) + co.y * math.cos(q) + .17)])
 cloth = bpy.data.objects.new("cloth", me); sc.collection.objects.link(cloth)
-lm, lp = principled("linen", (0.5, 0.55, 0.72), 0.9, **{"Sheen Weight": 0.35})
-t = lm.node_tree; tc = t.nodes.new("ShaderNodeTexCoord")
-w1 = t.nodes.new("ShaderNodeTexWave"); w1.inputs["Scale"].default_value = 1500; w1.bands_direction = "X"; w1.inputs["Distortion"].default_value = 3
-w2 = t.nodes.new("ShaderNodeTexWave"); w2.inputs["Scale"].default_value = 1500; w2.bands_direction = "Y"; w2.inputs["Distortion"].default_value = 3
-sl = t.nodes.new("ShaderNodeTexNoise"); sl.inputs["Scale"].default_value = 60; sl.inputs["Detail"].default_value = 10   # slubs in the yarn
-for x in (w1, w2, sl): t.links.new(tc.outputs["Object"], x.inputs[0])
-mx = t.nodes.new("ShaderNodeMath"); mx.operation = "ADD"; t.links.new(w1.outputs["Fac"], mx.inputs[0]); t.links.new(w2.outputs["Fac"], mx.inputs[1])
-bp = t.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.6; bp.inputs["Distance"].default_value = 0.0004
-t.links.new(mx.outputs[0], bp.inputs["Height"]); t.links.new(bp.outputs[0], lp.inputs["Normal"])
-ramp = t.nodes.new("ShaderNodeValToRGB"); e = ramp.color_ramp.elements
-e[0].color = (0.40, 0.45, 0.62, 1); e[1].color = (0.50, 0.55, 0.72, 1)
-t.links.new(sl.outputs["Fac"], ramp.inputs[0]); t.links.new(ramp.outputs[0], lp.inputs["Base Color"])
-cloth.data.materials.append(lm)
+lm, lp = scans.scan("rough_linen", .271, tuple(vec("LINEN", ".40,.43,.59")), calm=-.5, rough=(.62, 1.0), relief=1.25, **{"Sheen Weight": .18, "Specular IOR Level": .2}); cloth.data.materials.append(lm)
 
-# ---- light: a north window low on the upper left, and a cool sky
-bpy.ops.object.light_add(type="AREA", location=tuple(vec("LAMP", "-0.55,0.10,0.14"))); win = bpy.context.object
-win.data.shape = "RECTANGLE"; win.data.size = 0.5; win.data.size_y = 0.32; win.data.energy = float(env("POWER", 4)); win.data.color = (0.97, 0.98, 1.0); win.data.spread = math.radians(float(env("SPREAD", 35)))
-win.rotation_mode = "QUATERNION"; win.rotation_quaternion = (Vector((0, 0, 0)) - win.location).to_track_quat("-Z", "Y")
-bpy.ops.object.light_add(type="AREA", location=(0.45, 0.35, 0.12)); bounce = bpy.context.object   # a faint peach glow from the far right
-bounce.data.size = 0.3; bounce.data.energy = float(env("GLOW", 1)); bounce.data.color = (1.0, 0.78, 0.68); bounce.data.spread = math.radians(70)
-bounce.rotation_mode = "QUATERNION"; bounce.rotation_quaternion = (Vector((0, 0, 0)) - bounce.location).to_track_quat("-Z", "Y")
-w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
-w.node_tree.nodes["Background"].inputs[0].default_value = (0.62, 0.68, 0.86, 1); w.node_tree.nodes["Background"].inputs[1].default_value = float(env("SKY", 0.03))
+# ---- light: the sun of the early morning, a window bar across the far corner, a cool sky
+S = vec("SUNDIR", "-.74,.46,.36"); sun(S, float(env("SUN", 5.2)), (1.0, .87, .71), 1.3); sky((.52, .64, .98), (.50, .55, .72), float(env("SKY", .62)))
+shade([[(-.40, .010), (.40, .250), (.40, .282), (-.40, .042)], [(-.52, -.5), (-.165, -.5), (-.105, -.03), (-.52, -.03)]], S, 1.1)
 
 cd = bpy.data.cameras.new("c"); cd.lens = float(env("LENS", 85)); cd.clip_start = 0.01
 cam = bpy.data.objects.new("c", cd); sc.collection.objects.link(cam); sc.camera = cam
 cam.location = vec("CAM", "0.02,-0.30,0.40")
 ct = bpy.data.objects.new("ct", None); sc.collection.objects.link(ct); ct.location = vec("TGT", "-0.012,-0.006,0")
 tr = cam.constraints.new("TRACK_TO"); tr.target = ct; tr.track_axis = "TRACK_NEGATIVE_Z"; tr.up_axis = "UP_Y"
-cd.dof.use_dof = True; cd.dof.focus_distance = (cam.location - world(0, -8 * MM, 0)).length; cd.dof.aperture_fstop = float(env("FSTOP", 4.5))
+cd.dof.use_dof = True; cd.dof.focus_distance = (cam.location - world(0, -8 * MM, 0)).length; cd.dof.aperture_fstop = float(env("FSTOP", 5.6))
 
 sc.render.engine = "CYCLES"; cy = sc.cycles; cy.device = "CPU"; cy.samples = SPP; cy.use_denoising = True
 cy.max_bounces = 8; cy.sample_clamp_indirect = 10

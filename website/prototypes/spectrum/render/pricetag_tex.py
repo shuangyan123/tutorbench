@@ -1,53 +1,27 @@
-# Texture for the Methodology knowledge plate (pricetag.py): the face of a white card price tag,
-# written on in pencil with the learner's own sum from the case mc-percent-reversal: 200, up 20 %,
-# down 20 %, and an equals sign with the last price left open. The tutor in that case may hint but
-# must not write the answer, so the tag never shows it.
-# usage: python3 pricetag_tex.py HAND_FONT.ttf OUT_DIR
-import os, sys, random, math
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
+# The face of the price tag on the Methodology page (pricetag.py): white manila card with the learner's own sum from the
+# case mc-percent-reversal written on it in pencil: 200, up 20 %, down 20 %, and an equals sign with the last price left
+# open. The tutor in that case may hint but must not write the answer, so the tag never shows it.
+# OUT_DIR/tag.jpg (colour) and tag-press.png (how deep the pencil went, and the card's own grain); 120 x 60 mm
+# usage: python3 pricetag_tex.py OUT_DIR
+import os, sys
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+from hand import G, WIDE, Hand, spline, tooth
 
-HAND, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True)
-random.seed(4)
-PX = 20; TW, TH = 120, 60                   # the tag, mm; the eyelet end is on the left
-W, H = TW * PX, TH * PX
-
-# paper: a cool white card with a faint fibre mottle
-base = Image.effect_noise((W // 6, H // 6), 22).resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(6))
-fine = Image.effect_noise((W, H), 30).filter(ImageFilter.GaussianBlur(0.8))
-mott = ImageChops.add(base, fine, scale=2.0)
-col = Image.merge("RGB", [mott.point(lambda v, o=o: int(o + (v - 128) * 0.05)) for o in (238, 239, 242)])
-
-# the pencil: draw a mask, roughen it the way graphite catches on card, then darken the paper by it
-ink = Image.new("L", (W, H), 0); d = ImageDraw.Draw(ink)
-def hand(x, y, text, size, rot=0.0, jitter=0.6):
-    f = ImageFont.truetype(HAND, int(size * PX))
-    cx = x * PX
-    for ch in text:
-        g = Image.new("L", (int(size * PX * 1.6), int(size * PX * 1.8)), 0); gd = ImageDraw.Draw(g)
-        gd.text((size * PX * 0.25, size * PX * 0.1), ch, font=f, fill=255)
-        g = g.rotate(rot + random.uniform(-3, 3), resample=Image.BICUBIC, expand=False)
-        dy = random.uniform(-jitter, jitter) * PX * 0.4
-        ink.paste(255, (int(cx - size * PX * 0.25), int(y * PX + dy)), g)
-        cx += f.getlength(ch) * random.uniform(0.97, 1.05)
-    return cx / PX
-def stroke(pts, w=0.42):
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        d.line((x0 * PX, y0 * PX, x1 * PX, y1 * PX), fill=255, width=int(w * PX))
-
-L = 34                                       # left margin of the writing, mm (clear of the eyelet)
-hand(L, 2.5, "200", 14.5, -1.5)
-hand(L + 2, 18.5, "+ 20 %", 12, -1)
-hand(L + 2, 30.5, "− 20 %", 12, -2)
-# the open answer: an equals sign and an empty line, the pencil lifted before the price
-e = hand(L + 2, 42.5, "=", 12, -1)
-stroke([(e + 3.5, 52.6), (e + 20, 52.1), (e + 36, 52.4)], 0.32)
-
-# graphite is never solid: break the strokes up with the paper's tooth
-tooth = Image.effect_noise((W, H), 90).filter(ImageFilter.GaussianBlur(0.6)).point(lambda v: 255 if v > 92 else int(v * 2.2))
-inkm = ImageChops.multiply(ink.filter(ImageFilter.GaussianBlur(1.1)), tooth).filter(ImageFilter.GaussianBlur(0.7))
-graphite = Image.new("RGB", (W, H), (40, 42, 50))
-col = Image.composite(graphite, col, inkm.point(lambda v: int(min(255, v * 1.0))))
-
-col.save(os.path.join(OUT, "tag.png"))
-inkm.save(os.path.join(OUT, "tag_graphite.png"))
-print("tag", W, H)
+OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True); PX = 40; W, H = 120 * PX, 60 * PX; rng = np.random.default_rng(5)      # pixels to the millimetre
+G["%"] = [[(.24, .98), (.08, .88), (.08, .66), (.24, .56), (.38, .70), (.36, .90), (.22, .98)], [(.80, 1.0), (.46, .48), (.10, -.02)], [(.66, .42), (.52, .32), (.52, .10), (.68, .0), (.82, .14), (.80, .34), (.64, .42)]]; WIDE["%"] = .98
+soft = lambda a, s: np.asarray(Image.fromarray(np.uint8(np.clip(a, 0, 1) * 255)).filter(ImageFilter.GaussianBlur(s)), np.float32) / 255
+low = lambda c, r: np.asarray(Image.fromarray(np.float32(rng.standard_normal((r, c)))).resize((W, H), Image.BICUBIC))
+T = tooth(W, H, 9, 1.5); pen = Hand(W, H, 11, .78 * PX, .017, .13); mm = lambda x, y: (x * PX, y * PX)
+pen.write("200", *mm(36.5, 16.2), 11.0 * PX, 1.0); pen.write("+", *mm(31.6, 29.4), 10.4 * PX, .96); pen.write("20%", *mm(42.0, 29.6), 9.8 * PX, 1.0); pen.line(spline([mm(32.2, 39.3), mm(35.3, 38.9), mm(38.6, 38.8)], 1.0), .98); pen.write("20%", *mm(41.4, 43.2), 9.8 * PX, .98)
+pen.write("=", *mm(31.4, 55.4), 10.4 * PX, 1.0); pen.line(spline([mm(43.5, 55.2), mm(57, 54.6), mm(74, 55.0)], 1.0), .66)
+lead = np.clip(pen.a * 1.15 - np.clip((.62 - T) * 1.7, 0, .75) * (1.05 - .4 * pen.a), 0, 1); rub = soft(pen.a, 15) * np.clip(.5 + .35 * low(30, 15), 0, 1)      # graphite holds on the peaks; the side of the hand has dragged a little of it along
+im = Image.new("L", (W // 2, H // 2), 0); d = ImageDraw.Draw(im)
+for _ in range(1500):                                                                                               # fibres in the pulp
+    x, y, t, l = rng.uniform(0, W / 2), rng.uniform(0, H / 2), rng.uniform(0, 6.3), rng.uniform(6, 34); b = t + rng.normal(0, .7); d.line([(x, y), (x + l * np.cos(t), y + l * np.sin(t)), (x + l * (np.cos(t) + np.cos(b)), y + l * (np.sin(t) + np.sin(b)))], fill=int(rng.uniform(40, 150)), width=1)
+fibre = np.asarray(im.resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(1.0)), np.float32) / 255
+yy, xx = np.mgrid[0:H, 0:W].astype(np.float32) / PX; edge = np.minimum(np.minimum(xx, 120 - xx), np.minimum(yy, 60 - yy)); grip = np.exp(-(((xx - 98) / 13) ** 2 + ((yy - 9) / 8) ** 2)) + .8 * np.exp(-(((xx - 106) / 9) ** 2 + ((yy - 50) / 9) ** 2))
+paper = np.float32([.868, .860, .835])[None, None] * (1 + .020 * (T - .5) + .010 * low(14, 7) + .006 * low(60, 30))[..., None] * (1 - np.float32([.03, .045, .075]) * fibre[..., None]); paper *= (1 - np.float32([.035, .045, .06]) * (np.clip(1 - edge / 1.3, 0, 1) ** 2 * (.6 + .4 * low(50, 25)) + .7 * grip * np.clip(.6 + .3 * low(40, 20), 0, 1))[..., None])
+k = np.clip(lead * .90 + rub * .055, 0, 1)[..., None]; c = paper * (1 - k) + np.float32([.165, .168, .185]) * k
+Image.fromarray(np.uint8(np.clip(c, 0, 1) * 255)).save(f"{OUT}/tag.jpg", quality=95, subsampling=0)
+Image.fromarray(np.uint8(np.clip(.62 - .5 * soft(pen.a, 3) + .16 * (T - .5) + .05 * fibre, 0, 1) * 255)).save(f"{OUT}/tag-press.png"); print("tag", W, H)

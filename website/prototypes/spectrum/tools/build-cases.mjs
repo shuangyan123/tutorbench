@@ -437,7 +437,7 @@ const MATRIX_COVER = {
 };
 const COVER = {
   file: "cabinet.webp",
-  alt: ["A wall of oak card-catalog drawers with brass handles, standing on a pale blue floor. One drawer is coming out toward the reader, and a window lays its light and the shadow of its bars across the floor.", "一整面橡木卡片目录柜，黄铜拉手，立在淡蓝色的地面上。其中一只抽屉正朝读者拉出来，窗户的光和窗棂的影子落在地上。"],
+  alt: ["A wall of oak card-catalog drawers with brass handles, standing on a pale blue terrazzo floor. One drawer is coming out toward the reader, and a window lays its light and the shadow of its bars across the floor.", "一整面橡木卡片目录柜，黄铜拉手，立在淡蓝色的水磨石地面上。其中一只抽屉正朝读者拉出来，窗户的光和窗棂的影子落在地上。"],
 };
 const out = (rel, html) => { const f = join(PROTO, rel); mkdirSync(join(f, ".."), { recursive: true }); writeFileSync(f, html); };
 out("assets/cases/spectrum.svg", summedSpectrumFile(ALL.map((c) => c.metadata.capabilityTags ?? [])));   // the footer's barcode, on every page

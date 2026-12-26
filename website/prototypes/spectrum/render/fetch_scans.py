@@ -1,5 +1,5 @@
 """Fetches the scanned materials some of the scenes use (scans.py) into SCANS, one folder each. All of them are CC0:
-Poly Haven (polyhaven.com/license): silver_oak_veneer_01, washed_grey_oak_veneer, sapele_veneer, oak_veneer_01
+Poly Haven (polyhaven.com/license): silver_oak_veneer_01, washed_grey_oak_veneer, sapele_veneer, oak_veneer_01, rough_linen
 ambientCG (docs.ambientcg.com/license): Terrazzo001, Marble012, Plaster001, Paper001
 They are only needed to render; nothing of them is shipped with the site but the pictures themselves.
 usage: python fetch_scans.py [SCANS]      (no argument: the folder named by SCANS, or render/scans)"""
@@ -7,7 +7,7 @@ import io, json, os, sys, urllib.request, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("SCANS", os.path.join(HERE, "scans"))
-POLY_HAVEN = {"silver_oak_veneer_01": "4k", "washed_grey_oak_veneer": "4k", "sapele_veneer": "4k", "oak_veneer_01": "8k"}      # the last is seen from a hand's breadth
+POLY_HAVEN = {"silver_oak_veneer_01": "4k", "washed_grey_oak_veneer": "4k", "sapele_veneer": "4k", "oak_veneer_01": "8k", "rough_linen": "4k"}      # the last is seen from a hand's breadth
 AMBIENT_CG = ("Terrazzo001", "Marble012", "Plaster001", "Paper001")
 
 
