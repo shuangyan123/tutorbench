@@ -37,7 +37,7 @@ def block(c, s, m, parent, r=.3, seg=2):
 # ---------------------------------------------------------------- the imposing stone: a slab of grey-veined marble (photographed), honed, scratched by years of steel
 st = Mat("stone", Specular_IOR_Level=.45); pic = st.image(f"{T}/stone.jpg", st.coords("Object", (1 / 7.4,) * 3, (0, 0, math.radians(env("STONEROT", 14))), (env("STONEX", .30), env("STONEY", .12), 0)), ext="REPEAT"); cloud, grit = st.noise(.9, 6, .62), st.noise(140, 4, .7)
 hair = st.noise(1, 3, .7, st.coords("Object", (2.2, 260, 1), (0, 0, .5))); hair2 = st.noise(1, 3, .7, st.coords("Object", (240, 2.6, 1), (0, 0, .2))); far = st.noise(2.2, 3, .5); cut = st.math("MULTIPLY", st.math("MAXIMUM", st.step(hair, .69, .76), st.step(hair2, .71, .78)), st.step(far, .45, .62))
-c = st.mix(env("VEINS", .62), (.545, .555, .60), pic); c = st.mix(1, c, (1.12, 1.12, 1.10), "MULTIPLY"); c = st.mix(st.math("MULTIPLY", cut, .22), c, (.30, .31, .35))
+c = st.mix(env("VEINS", .50), (.545, .555, .60), pic); c = st.mix(1, c, (1.12, 1.15, 1.22), "MULTIPLY"); c = st.mix(st.math("MULTIPLY", cut, .22), c, (.30, .31, .35))
 st.set(Base_Color=c, Roughness=st.math("ADD", .26, st.math("ADD", st.math("MULTIPLY", cloud, .22), st.math("MULTIPLY", cut, .2))), Normal=st.bump(grit, .06, .0012, st.bump(cut, -.35, .0012, st.bump(cloud, .06, .02))))
 grid("stone", lambda u, v: ((u - .5) * 30, (v - .5) * 30, 0), 1, 1, st)
 
@@ -122,5 +122,5 @@ wood = scanned("handle", f"{T}/oak.jpg", 6.5, (.62, .36, .20), 1.2, 1.0, .30, .5
 wood.b.inputs["Normal"].default_value = (0, 0, 0)
 
 # ---------------------------------------------------------------- light: a low morning sun from the upper left, a wide cool window behind it
-SUN = vec("SUNDIR", "-.80,.62,.52"); sun(SUN, env("SUN", 5.2), (1, .90, .78), 2.4); room(f"{T}/{os.environ.get('ROOM', 'loft')}.hdr", env("SKY", .5), env("TURN", 180), env("SAT", .35), (.90, .95, 1.08)); area((-2.4, 4.2, 3.4), (.2, .2, 0), 3.2, env("WIN", 40), (.86, .92, 1.0)); area((3.6, -2.2, 2.6), (.4, 0, 0), 2.2, env("FILL", 14), (1, .95, .90))
+SUN = vec("SUNDIR", "-.80,.62,.90"); sun(SUN, env("SUN", 4.5), (1, .90, .78), 2.4); room(f"{T}/{os.environ.get('ROOM', 'loft')}.hdr", env("SKY", .5), env("TURN", 180), env("SAT", .35), (.90, .95, 1.08)); area((-2.4, 4.2, 3.4), (.2, .2, 0), 3.2, env("WIN", 40), (.86, .92, 1.0)); area((3.6, -2.2, 2.6), (.4, 0, 0), 2.2, env("FILL", 14), (1, .95, .90))
 camera(vec("CAM", ".30,-2.10,2.90"), vec("TGT", ".40,.22,0"), env("LENS", 40), env("FSTOP", 8), (0, .25, .24)); finish(sc, env("EXPO", 0.0), os.environ.get("LOOK", "AgX - Medium High Contrast"))

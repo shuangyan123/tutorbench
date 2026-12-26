@@ -390,7 +390,7 @@ function benchmarkPage() {
 
   <section class="wrap bx-explore" aria-labelledby="explore-title">
     <h2 id="explore-title" class="jx-h2">${bi("Three ways<br>to explore.", `${esc(Z("Three ways"))}${esc(Z("to"))}<br>${esc(Z("explore."))}`)}</h2>
-    <ul class="bx-entries">${entries.map(([title, cover, at, copy, href, reserved]) => `<li><a href="${href}"><img src="../assets/${cover}"${cover === "cases/catalogue.webp" ? ' srcset="../assets/cases/catalogue.webp 900w, ../assets/cases/catalogue-2x.webp 1350w" sizes="(max-width: 860px) 100vw, 576px"' : ""} alt="" width="900" height="1100" loading="lazy" decoding="async" style="object-position:${at}"><b>${biE(title)}</b><span class="bx-copy">${copy}${reserved ? ` <i>${trialNote}</i>` : ""}</span></a></li>`).join("")}</ul>
+    <ul class="bx-entries">${entries.map(([title, cover, at, copy, href, reserved]) => `<li><a href="${href}"><img src="../assets/${cover}"${cover.startsWith("cases/") ? ` srcset="../assets/${cover} 900w, ../assets/${cover.replace(".webp", "-2x.webp")} 1350w" sizes="(max-width: 860px) 100vw, 576px"` : ""} alt="" width="900" height="1100" loading="lazy" decoding="async" style="object-position:${at}"><b>${biE(title)}</b><span class="bx-copy">${copy}${reserved ? ` <i>${trialNote}</i>` : ""}</span></a></li>`).join("")}</ul>
     <p class="bx-also"><a class="text-link" href="../observatory/index.html">${biE("Observatory")} ${ARROW}</a>${biE("Read a run's files as an atlas, in your browser.")}</p>
   </section>
 

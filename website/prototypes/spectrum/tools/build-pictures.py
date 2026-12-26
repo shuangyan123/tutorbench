@@ -46,15 +46,16 @@ COVER = [("-2x", 1980, 90), ("", 900, 88), ("-440", 440, 82)]
 WIDE = [("-4k", 3840, 88), ("", 2400, 88), ("-1200", 1200, 86)]
 # name: (asset, sizes, finish)
 STILLS = {
-    **{n: ("journal/" + n, COVER, plain) for n in ("eraser", "hooks", "hourglass", "chalk", "ladder")},
-    **{n: ("journal/" + n, COVER, photo) for n in ("doorbells", "stones", "musicbox", "lens", "timeclock", "compass", "podium", "piano")},
+    **{n: ("journal/" + n, COVER, plain) for n in ("eraser", "hooks", "hourglass", "chalk", "ladder", "compass", "podium")},
+    **{n: ("journal/" + n, COVER, photo) for n in ("doorbells", "stones", "musicbox", "lens", "timeclock", "piano")},
     "pool": ("journal/pool", COVER, lambda im: photo(im, .12, .5)),   # tiles and moving light: grain would not be seen, only weigh
     "vine": ("journal/vine", COVER, lambda im: photo(im, lift=1.2)),
     "measure": ("work/measure", COVER[:2], plain),
     "catalogue": ("cases/catalogue", [("-2x", 1350, 90), ("", 900, 86)], plain),
+    "seedtray": ("cases/seedtray", [("-2x", 1350, 90), ("", 900, 86)], plain),
     "cloche": ("results/cloche", [("-2x", 1350, 90), ("", 900, 86)], plain),
     "glasses": ("community/glasses", [("", 900, 86)], lambda im: photo(im, .1, 1.6, .9)),
-    "press": ("about/press", [("-2x", 3840, 88), ("", 1600, 86), ("-900", 900, 86)], lambda im: photo(im, .08, 1.6, .92)),
+    "press": ("about/press", [("-2x", 3840, 88), ("", 1600, 86), ("-900", 900, 86)], plain),
     "tracing": ("run/tracing", [("-4k", 3840, 88), ("", 1600, 86), ("-900", 900, 84)], plain),
     **{n: ("journal/" + n, WIDE, plain) for n in ("fence", "marks", "city", "maze")},
     "three-readers": ("community/three-readers", WIDE, plain),
