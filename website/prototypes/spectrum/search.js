@@ -12,8 +12,8 @@
   var root = document.documentElement;
   var zh = function () { return root.getAttribute("data-lang") === "zh"; };
   var T = {
-    en: { label: "Search Teachometry", ph: "Search essays, cases, methods…", close: "Close", hint: "Titles, headings and text of every page", none: "Nothing matches “{q}”. These are the places most readers go.", one: "1 page", many: "{n} pages", fail: "The search could not load. Try again in a moment.", keys: "Search (Ctrl K or /)", keysOwn: "Search (Ctrl K)", go: "Often visited" },
-    zh: { label: "搜索 Teachometry", ph: "搜索札记、案例、方法……", close: "关闭", hint: "全站每一页的标题、小标题和正文", none: "没有找到“{q}”。大家常去的是这几处。", one: "1 页", many: "{n} 页", fail: "搜索没能加载，请稍后再试。", keys: "搜索（Ctrl K 或 /）", keysOwn: "搜索（Ctrl K）", go: "常去的地方" },
+    en: { label: "Search Teachometry", ph: "Search essays, cases, methods…", close: "Close", hint: "Titles, headings and text of every page", wait: "Searching…", none: "Nothing matches “{q}”. These are the places most readers go.", one: "1 page", many: "{n} pages", fail: "The search could not load. Try again in a moment.", keys: "Search (Ctrl K or /)", keysOwn: "Search (Ctrl K)", go: "Often visited" },
+    zh: { label: "搜索 Teachometry", ph: "搜索札记、案例、方法……", close: "关闭", hint: "全站每一页的标题、小标题和正文", wait: "正在搜索……", none: "没有找到“{q}”。大家常去的是这几处。", one: "1 页", many: "{n} 页", fail: "搜索没能加载，请稍后再试。", keys: "搜索（Ctrl K 或 /）", keysOwn: "搜索（Ctrl K）", go: "常去的地方" },
   };
   // with nothing typed yet, the sheet offers the places most readers go
   var PLACES = [
@@ -122,7 +122,10 @@
     dlg.querySelector(".srch-close").addEventListener("click", function () { dlg.close(); });
     dlg.querySelector("form").addEventListener("submit", function (e) {
       e.preventDefault();
-      var first = list.querySelector("a"); if (first) first.click();
+      // Enter opens the best page for the words as they stand now, once it is found; with nothing typed or nothing
+      // found it opens nothing (the places in the list are offers, not answers)
+      clearTimeout(timer);
+      run().then(function (found) { var best = found && dlg.open && list.querySelector("a[data-hit]"); if (best) best.click(); });
     });
     input.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(run, 90); });
     // a click on the shade around the sheet closes it
@@ -178,12 +181,14 @@
   }
   function run() {
     var q = input.value.trim(), lang = zh() ? "zh" : "en", w = t();
-    if (!q) { status.textContent = w.hint; places(); return; }
-    load(lang).then(function (pages) {
-      if (input.value.trim() !== q) return;
+    if (!q) { status.textContent = w.hint; places(); return Promise.resolve(false); }
+    if (!data[lang]) status.textContent = w.wait;
+    // true once the list shows the pages for these words
+    return load(lang).then(function (pages) {
+      if (input.value.trim() !== q) return false;
       var hits = search(pages, q), ts = terms(q), b = base();
       status.textContent = hits.length ? (hits.length === 1 ? w.one : w.many.replace("{n}", hits.length)) : w.none.replace("{q}", q);
-      if (!hits.length) { places(3); return; }
+      if (!hits.length) { places(3); return false; }
       list.classList.remove("srch-places"); list.removeAttribute("aria-label");
       // groups stand in the order of their best page
       var groups = [], at = {};
@@ -205,7 +210,8 @@
         }).join("") + "</ol></li>";
       }).join("");
       show1(list.querySelector("a"));
-    }, function () { status.textContent = w.fail; });
+      return true;
+    }, function () { status.textContent = w.fail; return false; });
   }
   function show() {
     if (!dlg) build();

@@ -333,6 +333,14 @@ async function caseScope() {
   };
 }
 
+/** Keep the search's index back until the page is told to let it through, as a slow connection would. */
+function holdSearchIndex() {
+  const real = globalThis.fetch;
+  const held = new Promise((release) => { globalThis.__releaseSearchIndex = () => { release(); return true; }; });
+  globalThis.fetch = (address, options) => (/search-(?:en|zh)\.json/u.test(String(address)) ? held.then(() => real(address, options)) : real(address, options));
+  return true;
+}
+
 /** Wait for the search sheet to list results; the first result's address and the sheet's state. */
 async function searchResults() {
   const dialog = document.querySelector("dialog.srch");
@@ -458,12 +466,39 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       const found = await page.call(searchResults);
       checks += 1;
       if (!found.href) { failures.push(`search ${width}px ${path}: "${words}" listed nothing`); continue; }
-      const landed = await page.navigation(async () => {
+      const enter = async () => {
         await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
         await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
-      });
+      };
+      const landed = await page.navigation(enter);
       checks += 1;
       if (landed !== found.href) failures.push(`search ${width}px ${path}: Enter opened ${landed}, expected ${found.href}`);
+      // Enter pressed before the index is here waits for it; with nothing typed, or nothing found, it opens nothing.
+      await visit(origin + path, 1);
+      await page.call(holdSearchIndex);
+      const again = await page.call(locate, "header.bar [data-search-open]", 0);
+      await page.click(again.x, again.y);
+      await page.settled();
+      const stays = async (when) => {
+        await enter();
+        await new Promise((done) => setTimeout(done, 400));
+        const at = await page.evaluate("document.querySelector('dialog.srch')?.open === true ? location.href : 'closed, ' + location.href");
+        checks += 1;
+        if (at !== origin + path) failures.push(`search ${width}px ${path}: Enter with ${when} went to ${at}`);
+        return at === origin + path;
+      };
+      if (!(await stays("nothing typed"))) continue;
+      await page.send("Input.insertText", { text: words });
+      if (!(await stays("the index still on its way"))) continue;
+      const late = await page.navigation(() => page.evaluate("globalThis.__releaseSearchIndex()"));
+      checks += 1;
+      if (late !== found.href) failures.push(`search ${width}px ${path}: Enter before the results opened ${late}, expected ${found.href}`);
+      await visit(origin + path, 1);
+      const third = await page.call(locate, "header.bar [data-search-open]", 0);
+      await page.click(third.x, third.y);
+      await page.settled();
+      await page.send("Input.insertText", { text: "qzxvkj" });
+      await stays("nothing found");
     }
     // 200% text on reading pages, at a narrow laptop and a wide screen (the 320 px pass above covers phones).
     for (const width of [640, 1280]) {
