@@ -128,7 +128,7 @@ async function drawKeep(r) {
   const glow = g.createRadialGradient(240, 420, 0, 240, 420, 1100); glow.addColorStop(0, "rgba(202, 214, 237, .62)"); glow.addColorStop(1, "rgba(202, 214, 237, 0)"); g.fillStyle = glow; g.fillRect(0, 0, W, H);
   // the plant on its ground
   const ground = 1752, k = Math.min(208, 1520 / Math.max(1, plant.n * .8 + 1.6)), step = Math.min(k * .92, (1520 - k * 1.5) / Math.max(1, plant.n)), sheet = document.createElement("canvas"); sheet.width = W; sheet.height = H;
-  if (plant.n) { const s = sheet.getContext("2d"); s.imageSmoothingQuality = "high"; GLASS.draw(s, plant, { x: 350, y: ground, step, k, dpr: 1, seed: GLASS.seedOf(r.runId) }); g.save(); g.beginPath(); g.rect(0, 0, W, ground); g.clip(); GLASS.shade(g, sheet, W, H, k * .5, k * .2, .36, 14); g.restore(); g.drawImage(sheet, 0, 0); }
+  if (plant.n) { const s = sheet.getContext("2d"); s.imageSmoothingQuality = "high"; const o = { x: 350, y: ground, step, k, dpr: 1, seed: GLASS.seedOf(r.runId) }; GLASS.draw(s, plant, { ...o, x: GLASS.stand(plant, o, 70, X - 60, 0) }); g.save(); g.beginPath(); g.rect(0, 0, W, ground); g.clip(); GLASS.shade(g, sheet, W, H, k * .5, k * .2, .36, 14); g.restore(); g.drawImage(sheet, 0, 0); }
   const ink = "#0e0f14", soft = "#4b4f61", crit = "#a8231f", rule = y => { g.fillStyle = "rgba(14, 15, 20, .28)"; g.fillRect(120, y, W - 240, 1.5); };
   rule(ground);
   const put = (text, font, x, y, color, align) => { g.font = font; g.fillStyle = color; g.textAlign = align || "left"; g.fillText(text, x, y); };
@@ -158,16 +158,19 @@ async function drawKeep(r) {
   return c;
 }
 // ---------- the plant beside the words ----------
-function roomPlace(d) {
+// Its foot is left of the middle; a plant that leans moves over, so that neither its petals nor a number at a leaf is cut.
+function roomPlace(d, seed) {
   const col = $("drawer").querySelector(".room-plant");
   if (!col) return null;
   const W = col.clientWidth, H = col.clientHeight, foot = 74, step = Math.max(12, Math.min(190, W * .36, (H - foot - 40) / (d.n + 1.7))), k = Math.min(step * .92, W * .29, 176);
-  return { W, H, x: W * .46, y: H - foot, step, k };
+  const at = { W, H, x: W * .46, y: H - foot, step, k };
+  at.x = GLASS.stand(d, { ...at, seed }, 10, W - 10, 24);
+  return at;
 }
 function paintPlant() {
   const col = $("drawer").querySelector(".room-plant"), p = ROOM.plant;
   if (!col || !p || $("drawer").hidden) return;
-  const c = col.querySelector("canvas"), at = roomPlace(p.d);
+  const c = col.querySelector("canvas"), at = roomPlace(p.d, p.seed);
   if (!c || !at.W || !at.H) return;
   const layer = ROOM.layer || (ROOM.layer = document.createElement("canvas")), L = GLASS.fit(layer, at.W, at.H);
   const js = GLASS.draw(L.g, p.d, { x: at.x, y: at.y, step: at.step, k: at.k, dpr: L.dpr, seed: p.seed, grow: p.grow, near: p.near, wag: p.wag });

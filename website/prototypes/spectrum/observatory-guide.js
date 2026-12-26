@@ -55,6 +55,7 @@
     })();
   }
   new MutationObserver(function () {
+    if (!drawer.hidden && step < 0) clear();                   // found another way in: the door is not pointed at over it
     if (!drawer.hidden && step === 0) window.setTimeout(function () { if (step === 0) show(1); }, 900);
     else if (drawer.hidden && step > 0 && step < 9) end();
   }).observe(drawer, { attributes: true, attributeFilter: ["hidden"] });

@@ -188,5 +188,28 @@ const GLASS = (() => {
   }
   // Where the tip of a leaf stands from its joint, in units of k: a line that names a leaf starts there. j is the joint draw() gave back.
   const tip = (level, side, j) => { const [x, y] = (TIPS[level] || TIPS[0])[j.b ? 1 : 0], c = Math.cos(j.a), s = Math.sin(j.a), dx = side === "l" ? -x : x; return { x: dx * c + y * s, y: dx * s - y * c }; };
-  return { BASE, MIXED, density, fold, large, tip, lay, press, whenReady, isReady: () => ready, draw, joints, shade, height, fit, seedOf, part };
+  // How far a plant stands out to the left and the right, in the same pixels as o.x: its flower, what lies at its foot, and
+  // its leaves with `room` more at their tips. A head is a circle round [x, y] of radius r, in units of k from the last joint.
+  const HEADS = { good: [0, -.7, 1.04], flawed: [0, -.45, .76], fail: [.45, -.12, .54], bud: [0, -.4, .42] };
+  function reach(d, o, room) {
+    const at = joints(d, o), k = o.k, top = at[at.length - 1], out = { left: o.x, right: o.x }, seed = o.seed == null ? .5 : o.seed;
+    const take = (from, to) => { out.left = Math.min(out.left, from); out.right = Math.max(out.right, to); };
+    for (let i = 1; i < at.length; i++) {
+      const level = d.levels ? d.levels[i - 1] : null, side = i % 2 ? "r" : "l";
+      if (level === -1 && !d.leaks.has(i)) continue;
+      const x = (at[i - 1].x + at[i].x) / 2 + tip(Math.max(0, level || 0), side, at[i]).x * k;
+      take(side === "l" ? x - room : x, side === "l" ? x : x + room);
+    }
+    if (d.left) { take(o.x, o.x + k * 1.24); return out; }
+    const [x, y, r] = HEADS[HEAD_OF[d.kind] || "bud"], mid = top.x + (x * Math.cos(top.a) - y * Math.sin(top.a)) * k;
+    take(mid - r * k, mid + r * k);
+    if (HEAD_OF[d.kind] === "flawed") { const foot = o.x + (seed - .5) * .3 * k; take(foot - .7 * k, foot + .7 * k); }
+    return out;
+  }
+  // Where the foot goes so that the whole plant stands between two edges: at x if it can, else as near to it as it may.
+  function stand(d, o, from, to, room) {
+    const { left, right } = reach(d, o, room);
+    return right - left > to - from ? o.x + (from + to - left - right) / 2 : o.x + Math.max(0, from - left) - Math.max(0, right - to);
+  }
+  return { BASE, MIXED, density, fold, large, tip, reach, stand, lay, press, whenReady, isReady: () => ready, draw, joints, shade, height, fit, seedOf, part };
 })();
