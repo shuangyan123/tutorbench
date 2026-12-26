@@ -12,7 +12,7 @@ AMBIENT_CG = ("Terrazzo001", "Marble012", "Plaster001", "Paper001")
 
 
 def get(url):
-    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "teachometry-render/1.0"}), timeout=300).read()
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "python-urllib"}), timeout=300).read()
 
 
 def write(folder, name, data):
