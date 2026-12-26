@@ -772,7 +772,9 @@ test("with the helper (R01): a key typed into a field of the workbench withdraws
       saved.add(await h.eval("st.wb.saved && st.wb.saved.path"));
       await h.click("#wb-4 .wb-confirm");
       assert.equal(await h.eval("!!document.querySelector('#wb-4 .wb-start')"), true);
-      await h.call(() => { document.getElementById("wb-f-out").focus(); return true; });
+      // The folder is a word of the sentence: a press on it opens its field, with the caret in it.
+      await h.click('#wb-say [data-path="out"]');
+      assert.equal(await h.eval("document.activeElement && document.activeElement.id"), "wb-f-out", "the word opens its field");
       await h.fill("#wb-f-out", rel + "/out2");
       assert.equal(await h.eval("!!document.querySelector('#wb-4 .wb-start')"), false, "no start after a key typed");
       assert.match(await h.text("#wb-2 .wb-essentials"), /Run here ?setup changed/u);

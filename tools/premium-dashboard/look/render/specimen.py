@@ -1,33 +1,34 @@
 """The parts of a poppy specimen (stem, leaves, heads), rendered one by one in Blender; atlas.py puts them on the two sheets.
-usage: python specimen.py OUT PX_PER_UNIT SAMPLES [part ...]      (the sheet in use: 320, 24; needs bpy and numpy)
-The petals are thin paper: folds in the shape, fibres and washes of colour in a picture made for each. A flower's life tells the
+The other kinds of poppy are in kinds.py, which is also what is run: it draws the parts of both files.
+The petals are thin silk that lets the light through: folds in the shape, veins and washes of colour in a picture made for each. A flower's life tells the
 outcome: open, shedding its petals, dry and hanging, or still a bud. One unit is one length of stem, one tutor turn. The camera
 looks along +Y; x is right, z is up."""
 import bpy, sys, math, json, os, random
 import numpy as np
 from mathutils import Vector, Matrix
-OUT, PPU, SPP, ONLY = "", 0, 0, []     # set at the foot when this file is run; desk.py only borrows the shapes
+OUT, PPU, SPP = "", 0, 0     # set by kinds.py
 
 # ---------- scene
-def reset():
+# One light for every part: a window high on the left and a little in front, sun through the petals from behind, a dim cool room.
+# The two palest flowers stand nearer the shade, or their paper burns out.
+LIGHT, SHADE = dict(room=.80, window=1380, sun=1120, exposure=.32), {"good4": dict(room=.84, window=1000, sun=330, exposure=.16), "flawed4": dict(room=.84, window=1000, sun=360, exposure=.20)}
+def reset(light=LIGHT):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene; s.render.engine = "CYCLES"; s.cycles.device = "CPU"; s.cycles.samples = SPP; s.cycles.use_denoising = True
     s.cycles.max_bounces = 10; s.cycles.transparent_max_bounces = 96; s.cycles.transmission_bounces = 8; s.cycles.diffuse_bounces = 4
-    s.view_settings.view_transform = "Standard"; s.view_settings.look = "None"
+    s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - Medium High Contrast"; s.view_settings.exposure = light["exposure"] + .28      # bright paper rolls off softly, like on film
     s.render.image_settings.file_format = "PNG"; s.render.image_settings.color_mode = "RGBA"; s.render.image_settings.color_depth = "8"
     s.render.film_transparent = True
     w = bpy.data.worlds.new("w"); s.world = w; w.use_nodes = True; n, l = w.node_tree.nodes, w.node_tree.links; bg = n["Background"]
     tc = n.new("ShaderNodeTexCoord"); sep = n.new("ShaderNodeSeparateXYZ"); l.new(tc.outputs["Generated"], sep.inputs[0])
     ramp = n.new("ShaderNodeValToRGB"); e = ramp.color_ramp.elements; mr = n.new("ShaderNodeMapRange"); mr.inputs[1].default_value = -1; mr.inputs[2].default_value = 1
     l.new(sep.outputs["Z"], mr.inputs[0]); l.new(mr.outputs[0], ramp.inputs[0])
-    e[0].position = 0; e[0].color = (.25, .24, .275, 1); e[1].position = 1; e[1].color = (.62, .62, .66, 1); m = e.new(.5); m.color = (.42, .415, .46, 1)
+    q = light["room"]; e[0].position = 0; e[0].color = (.13 * q, .14 * q, .20 * q, 1); e[1].position = 1; e[1].color = (.50 * q, .53 * q, .64 * q, 1); m = e.new(.5); m.color = (.26 * q, .275 * q, .35 * q, 1)
     l.new(ramp.outputs[0], bg.inputs[0])
-    def area(loc, sx, sy, power, col, aim=(0, 0, .3)):
+    def area(loc, sx, sy, power, col, aim=(0, 0, .5)):
         d = bpy.data.lights.new("a", "AREA"); d.shape = "RECTANGLE"; d.size = sx; d.size_y = sy; d.energy = power; d.color = col
         o = bpy.data.objects.new("a", d); s.collection.objects.link(o); o.location = loc; o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat("-Z", "Y").to_euler(); o.visible_camera = False
-    k = .62
-    for dx in (-.95, .95): area((-4.2 + dx * .75, -4.6 - dx * .6, 5.2), 1.3, 3.6, 440 * k, (1, .97, .93))     # a window of two panes
-    area((5.2, -2.6, 1.5), 1.2, 3.4, 70 * k, (1, .92, .90)); area((1.5, 6, 4.5), 4, 4, 460 * k, (1, .97, .98))
+    area((-5.7, -2.3, 5.0), 1.4, 1.4, light["window"], (1, .965, .91)); area((-2.6, 5.2, 4.4), 2.4, 2.4, light["sun"], (1, .95, .90))
 
 # ---------- shaders: every surface carries u (along) and v (across) in its UV map
 class N:
@@ -120,7 +121,7 @@ def place(P, turn, M=None, base=.0):
     return Q if M is None else (Q @ np.array(M.to_3x3()).T + np.array(M.translation))
 
 
-# ---------- petals like thin paper: folds and crumples in the shape, fibres and washes of colour in a picture made for each petal
+# ---------- petals of thin silk: long soft folds in the shape, veins and washes of colour in a picture made for each petal
 def vn(x, y, seed=0):
     """smooth noise, 0 to 1, on arrays"""
     T = np.random.RandomState(seed * 7919 % 100003).rand(256, 256); x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float)); xi, yi = np.floor(x).astype(int), np.floor(y).astype(int); f, g = x - xi, y - yi
@@ -138,38 +139,39 @@ HUES = {   # at the foot, body, wash, rim, blush (linear light)
     "blush": ((.95, .89, .88), (.93, .80, .85), (.74, .54, .66), (.47, .34, .53), (.80, .56, .67)),
     "barrel": ((.30, .34, .085), (.50, .54, .17), (.38, .43, .12), (.62, .62, .25), (.55, .55, .20)), "lid": ((.66, .64, .42), (.84, .60, .57), (.80, .44, .47), (.76, .27, .37), (.86, .46, .50)), "lid1": ((.62, .60, .17), (.76, .70, .23), (.60, .56, .15), (.80, .70, .34), (.84, .74, .36)),
     "dry": ((.42, .31, .42), (.235, .160, .250), (.085, .052, .100), (.150, .098, .140), (.27, .16, .22))}
-def picture(hue, seed, spot=0., faded=0., rim=.55, blush=.5, n=900, line=.55, threads=.42):
-    """the colours of one petal, and in its fourth channel the relief of the paper"""
+def picture(hue, seed, spot=0., faded=0., rim=.55, blush=.5, n=900, line=1):
+    """the colours of one petal, and in its fourth channel the height of its veins and of the fine crinkle between them"""
     U, V = np.meshgrid(np.linspace(0, 1, n), np.linspace(-1, 1, n)); foot, body, wash, edge, pink = [np.array(c) for c in HUES[hue]]; mix = lambda a, b, f: a + (b - a) * f[..., None]
-    warp = V + .07 * (fbm(U * 2.2, V * 3, seed + 40, 2) - .5); fib = .4 * vn(U * 7, warp * 120, seed + 1) + .6 * vn(U * 16, warp * 300, seed + 5); cloud = fbm(U * 2.0 + 3, V * 2.6 + 5, seed + 2, 5); lines = fbm(U * 1.2, warp * 13, seed + 8, 3); grain = fbm(U * 26, V * 40, seed + 9, 3)
-    c = mix(foot[None, None], body, step(.06, .46, U + .30 * (cloud - .5) + .16 * (lines - .5))); w = step(.38, .70, .70 * cloud + .30 * lines) * step(.12, .5, U); c = mix(c, wash, .66 * w)
-    r = step(1.0 - rim, 1.04, U + .30 * (lines - .5) + .30 * (cloud - .5)); c = mix(c, edge, .80 * r)
-    p = blush * step(.55, .78, fbm(U * 1.7 + 9, V * 2.3, seed + 14)); c = mix(c, pink, p * (1 - .3 * w)); c = c * (.86 + .10 * fib + .18 * grain)[..., None]
-    def hair(k, sd, lean): q = vn(U * 2.6 + sd, (warp + lean * U * (vn(U * 1.5, V * 2, sd) - .5)) * k, sd); return step(.90, .99, ridge(q)) * step(.40, .70, vn(U * 6, warp * k * .35, sd + 3))
-    net = np.maximum(np.maximum(hair(85, seed + 20, .3), .9 * hair(150, seed + 22, .5)), .8 * hair(70, seed + 24, -1.0)) * step(.10, .3, U); c = mix(c, c * .35 + np.array((.84, .79, .85)) * .65, threads * net)
-    if spot: b = (1 - step(.0, .07, U - .20 - .10 * (lines - .5))) * step(.03, .08, U) * (1 - step(.0, .14, np.abs(V) - .55)); c = mix(c, np.array((.06, .010, .026)) * (.7 + .6 * fib)[..., None], spot * b)
+    warp = V + .05 * (fbm(U * 1.6, V * 2.4, seed + 40, 2) - .5); soft = fbm(U * 1.1 + 3, V * 1.7 + 5, seed + 2, 3); fan = fbm(U * .9, warp * 9, seed + 8, 3)
+    vein = .55 * (vn(U * 1.7, warp * 95, seed + 1) - .5) + .45 * (vn(U * 2.6, warp * 210, seed + 5) - .5)
+    c = mix(foot[None, None], body, step(.05, .50, U + .16 * (fan - .5) + .10 * (soft - .5))); c = mix(c, wash, .42 * step(.35, .75, .55 * soft + .45 * fan) * step(.12, .55, U) * (1 - .5 * step(.75, 1, U)))
+    c = mix(c, pink, .55 * blush * step(.45, .8, fbm(U * 1.2 + 9, V * 1.6, seed + 14, 2))); r = step(1.0 - rim, 1.05, U + .16 * (fan - .5) + .05 * vein); c = mix(c, edge, .72 * r)
+    c = c ** 1.22; deep = c ** 1.35; c = mix(c, deep, np.clip(.30 * step(.06, .42, vein) * (1 - .5 * U), 0, 1)); c = c * (1 + .10 * vein + .05 * (fbm(U * 60, V * 90, seed + 9, 2) - .5))[..., None]
+    if spot: b = (1 - step(.0, .07, U - .20 - .10 * (fan - .5))) * step(.03, .08, U) * (1 - step(.0, .14, np.abs(V) - .55)); c = mix(c, np.array((.06, .010, .026)) * np.ones_like(c), spot * b)
     if faded:
-        g = c.mean(-1, keepdims=True); one = U * 0 + 1; c = mix(c, (.30 + .9 * g) * np.array((.86, .76, .75)) * (.62 + .76 * fib)[..., None], one * .62 * faded); br = step(.62, 1.0, U + .5 * (fbm(U * 4, V * 7, seed + 50) - .5) + .25 * np.abs(V) ** 6); c = mix(c, np.array((.36, .235, .165)) * (.6 + .8 * fib)[..., None], .75 * faded * br)
-    e = np.minimum((1 - U) / .012, (1 - np.abs(V)) / .010); c = c * (1 - line * np.clip(1.15 - e, 0, 1))[..., None]
-    h = .10 * fib + .12 * net + .78 * ridge(fbm(U * 5, V * 15, seed + 60, 4)); A = np.concatenate([np.clip(c, 0, 1), h[..., None]], -1).astype(np.float32)
+        g = c.mean(-1, keepdims=True); c = mix(c, (.36 + .72 * g) * np.array((.88, .77, .71)), np.full_like(U, .62 * faded)); br = step(.44, .96, U + .5 * (fbm(U * 3, V * 5, seed + 50) - .5) + .25 * np.abs(V) ** 6); c = mix(c, np.array((.42, .285, .20)) * np.ones_like(c), .84 * faded * br)
+    e = np.minimum((1 - U) / .010, (1 - np.abs(V)) / .008); c = mix(c, c * .82, np.clip(1 - e, 0, 1) * (line > 0))
+    crepe = vn(U * 34 + 3 * warp, warp * 120, seed + 60) * .5 + vn(U * 13, warp * 60, seed + 61) * .5
+    h = .52 * (vein + .5) + .48 * crepe; A = np.concatenate([np.clip(c, 0, 1), np.clip(h, 0, 1)[..., None]], -1).astype(np.float32)
     im = bpy.data.images.new("petal", n, n, alpha=True, float_buffer=True); im.colorspace_settings.name = "Non-Color"; im.alpha_mode = "CHANNEL_PACKED"; im.pixels.foreach_set(A.ravel()); im.update(); return im
-def m_paper(im, trans=.36, bump=.011, shine=.45):
-    k = N("paper"); t = k.n.new("ShaderNodeTexImage"); t.image = im; t.extension = "EXTEND"; u = k.n.new("ShaderNodeUVMap"); u.uv_map = "UVMap"; k.l.new(u.outputs[0], t.inputs[0]); col = t.outputs[0]
-    a, b, g = k.bsdf("ShaderNodeBsdfDiffuse", col), k.bsdf("ShaderNodeBsdfTranslucent", col), k.bsdf("ShaderNodeBsdfAnisotropic", (1, 1, 1), .42)
-    for q in (a, b, g): k.bump(t.outputs[1], bump, q)
-    return k.out(k.mix(k.math("MULTIPLY", k.fresnel(1.35), shine), k.mix(trans, a, b), g))
+def m_paper(im, trans=.60, bump=.01375, shine=.315):
+    """thin silk: light goes through it and comes out warmer, a soft velvet sheen, veins that stand up a hair's breadth"""
+    m = bpy.data.materials.new("silk"); m.use_nodes = True; t = m.node_tree; b = t.nodes["Principled BSDF"]; b.inputs["Roughness"].default_value = .48; b.inputs["Specular IOR Level"].default_value = .55 * shine / .315 * .5; b.inputs["Sheen Weight"].default_value = .25; b.inputs["Sheen Roughness"].default_value = .4
+    i = t.nodes.new("ShaderNodeTexImage"); i.image = im; i.extension = "EXTEND"; u = t.nodes.new("ShaderNodeUVMap"); u.uv_map = "UVMap"; t.links.new(u.outputs[0], i.inputs[0]); t.links.new(i.outputs[0], b.inputs["Base Color"])
+    g = t.nodes.new("ShaderNodeGamma"); g.inputs[1].default_value = 1.18; t.links.new(i.outputs[0], g.inputs[0]); tr = t.nodes.new("ShaderNodeBsdfTranslucent"); t.links.new(g.outputs[0], tr.inputs[0])
+    k = t.nodes.new("ShaderNodeBump"); k.inputs["Distance"].default_value = bump * .55; k.inputs["Strength"].default_value = 1; t.links.new(i.outputs[1], k.inputs["Height"]); [t.links.new(k.outputs[0], q.inputs["Normal"]) for q in (b, tr)]
+    mx = t.nodes.new("ShaderNodeMixShader"); mx.inputs[0].default_value = trans * .80; t.links.new(b.outputs[0], mx.inputs[1]); t.links.new(tr.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], t.nodes["Material Output"].inputs[0]); return m
 def paper(L, A, e0, e1, seed, ruf=.09, pleat=.030, crum=.040, bend=1.2, claw=.56, cup=.0, folds=17, frill=.0, nu=230, nv=420, rag=1.0, top=.16):
-    """a petal: broad, crimped in narrow folds that run out to the rim like a pleated skirt, crumpled across, its rim torn a little"""
+    """a petal of thin silk: long soft folds that run out to the rim, a slow wave along it, a faint crinkle; no crushed creases"""
     us = 1 - (1 - np.linspace(0, 1, nu)) ** 1.25; vs = np.linspace(-1, 1, nv); ang = np.radians(e0 + (e1 - e0) * us ** bend); du = np.gradient(us); rr = np.cumsum(np.cos(ang) * du); zz = np.cumsum(np.sin(ang) * du); rr -= rr[0]; zz -= zz[0]
     U, V = np.meshgrid(us, vs, indexing="ij"); one = V * 0; k = folds * A / 90
-    def fold(n, sd):
-        f = (V * n + 1.5 * (fbm(V * 3.1 + 2, U * .7, sd, 2) - .5) * 2.2 + 50 + .4 * (vn(V * 5, U * 3.2, sd + 1) - .5)) % 1; return step(0, 1, np.where(f < .62, f / .62, (1 - f) / .38)) - .5
-    f1, f2 = fold(k, seed + 4), fold(k * .47, seed + 24); much = .35 + 1.5 * vn(V * 4.2, U * 1.6, seed + 27) ** 1.3; lean = step(.30, .72, U)
+    warp = V + .10 * (fbm(V * 2.3, U * .8, seed + 27, 2) - .5); much = .25 + 1.5 * vn(V * 3.1, U * 1.1, seed + 28) ** 1.4
+    f1 = np.sin(2 * np.pi * (warp * k * .52 + .8 * fbm(V * 1.7, U * .5, seed + 4, 2))) ; f2 = 2 * (fbm(warp * k * .80 + 9, U * 1.1, seed + 24, 2) - .5)
     fl = np.sin(V * k * .95 + 5 * fbm(V * 2, U * .5, seed + 33, 2)) * (.45 + 1.1 * vn(V * 3, one, seed + 35))
-    out = 1 - top * np.abs(V) ** 3.5 - .04 * V * V + rag * (.12 * (fbm(V * 2.0 + 4, one, seed) - .5) + .012 * f1[-1][None] * much[-1][None] + .060 * (vn(V * 5.0, one, seed + 1) - .5) + .022 * (fbm(V * 14, one, seed + 2, 2) - .5) - .05 * step(.86, .99, vn(V * 4.1 + 3, one, seed + 11)))
+    out = 1 - top * np.abs(V) ** 3.5 - .04 * V * V + rag * (.10 * (fbm(V * 1.8 + 4, one, seed) - .5) + .040 * (vn(V * 4.2, one, seed + 1) - .5) + .012 * (fbm(V * 16, one, seed + 2, 2) - .5) - .028 * step(.86, .99, vn(V * 4.1 + 3, one, seed + 11)))
     th = V * math.radians(A) * (claw + (1 - claw) * U ** .62); R = rr[:, None] * (1 + (out - 1) * U ** 2) * L; Z = zz[:, None] * (1 + (out - 1) * U ** 2) * L
-    d = ruf * U ** 1.7 * 4 * (fbm(V * 1.7 + 7, U * .9, seed + 3, 2) - .5) + pleat * U ** .9 * (1 - .40 * step(.84, 1, U)) * much * (f1 * lean + 1.7 * f2 * (1 - .55 * lean)) + frill * U ** 4 * fl
-    d = d + crum * U * (ridge(fbm(U * 4.5, V * 8, seed + 5, 2)) - .6) + .34 * crum * U * (ridge(vn(U * 12, V * 30, seed + 6)) - .5) + .16 * crum * (ridge(vn(U * 27, V * 62, seed + 7)) - .5) + cup * V * V * U
+    d = ruf * U ** 1.7 * 4.4 * (fbm(V * 1.5 + 7, U * .8, seed + 3, 2) - .5) + pleat * U ** 1.05 * much * (.42 * f1 + .95 * f2) + frill * U ** 4 * fl
+    d = d + crum * U * (1.05 * (fbm(U * 2.6, V * 4.5, seed + 5, 2) - .5) + .30 * (vn(U * 8, V * 26, seed + 6) - .5) + .11 * (vn(U * 21, V * 60, seed + 7) - .5)) + cup * V * V * U
     th = th + frill * .9 * U ** 5 * np.cos(V * k * .95 + 5 * fbm(V * 2, U * .5, seed + 33, 2)) * .5
     s, c = np.sin(ang)[:, None], np.cos(ang)[:, None]; r = R - s * d * L; return np.stack([r * np.cos(th), r * np.sin(th), Z + c * d * L], -1)
 def aim(d, roll, at): return Matrix.Translation(at) @ Vector((0, 0, 1)).rotation_difference(Vector(d)).to_matrix().to_4x4() @ Matrix.Rotation(math.radians(roll), 4, "Z")
@@ -217,10 +219,10 @@ def m_blade(red, clear=False):
     n = 500; U, V = np.meshgrid(np.linspace(0, 1, n), np.linspace(-1, 1, n)); a = np.abs(V); lo, mid, hi, vein = [np.array(c) for c in (((.28, .035, .042), (.54, .062, .072), (.70, .14, .13), (.76, .28, .23)) if red else ((.180, .275, .085), (.310, .430, .145), (.440, .550, .235), (.56, .66, .36)))]; mix = lambda p, q, f: p + (q - p) * f[..., None]
     cl = fbm(U * 5 + 2, V * 3, 71, 4); gr = fbm(U * 40, V * 22, 73, 2); c = mix(mid[None, None], lo, step(.45, .75, cl) * .75); c = mix(c, hi, step(.5, .8, fbm(U * 3 + 8, V * 4, 77, 3)) * .6 + .25 * a ** 3)
     v = ridge((U * 7 - a * 1.5 + .25 * (cl - .5)) % 1); side = step(.86, .98, v) * (1 - .6 * a) * step(.02, .12, U); rib = 1 - step(.02, .09, a); fine = step(.88, .98, ridge(vn(U * 34, V * 20, 79))); c = mix(c, vein, np.clip(.50 * side + .65 * rib + .14 * fine, 0, 1)) * (.84 + .32 * gr)[..., None]
-    h = .5 - .32 * side - .35 * rib + .30 * cl + .12 * gr; A = np.concatenate([np.clip(c, 0, 1), np.clip(h, 0, 1)[..., None]], -1).astype(np.float32); im = bpy.data.images.new("leaf", n, n, alpha=True, float_buffer=True); im.colorspace_settings.name = "Non-Color"; im.alpha_mode = "CHANNEL_PACKED"; im.pixels.foreach_set(A.ravel()); im.update(); return m_paper(im, trans=.40, bump=.010, shine=.20)
+    h = .5 - .32 * side - .22 * rib + .16 * cl + .10 * gr; A = np.concatenate([np.clip(c, 0, 1), np.clip(h, 0, 1)[..., None]], -1).astype(np.float32); im = bpy.data.images.new("leaf", n, n, alpha=True, float_buffer=True); im.colorspace_settings.name = "Non-Color"; im.alpha_mode = "CHANNEL_PACKED"; im.pixels.foreach_set(A.ravel()); im.update(); return m_paper(im, trans=.44, bump=.0058, shine=.18)
 def m_rib(red, clear=False):
     if clear: return m_blade(False, True)
-    return waxy("rb", [(0, (.38, .07, .07)), (1, (.62, .18, .15))], 0, trans=.4) if red else waxy("rb", [(0, (.27, .37, .130)), (1, (.40, .50, .240))], 0, trans=.4)
+    return waxy("rb", [(0, (.56, .10, .10)), (1, (.74, .24, .20))], 0, trans=.45) if red else waxy("rb", [(0, (.42, .53, .240)), (1, (.55, .65, .360))], 0, trans=.45)
 def blade(p, d, s, L, W, m, rib, teeth=0, amp=.5, curl=0., sweep=0., cup=.25, foot=.5, wide=.42, side=0, wav=.0, ph=0., q=None):
     """one pointed blade from p along d; s is the way across it. teeth on each edge point forward; curl bends it back, sweep to the side"""
     d, s = unit(d), unit(s - d * np.dot(s, unit(d))); q = unit(np.cross(d, s)) if q is None else q; nu = 22 + 12 * teeth; t = np.linspace(0, 1, nu); k = math.log(.5) / math.log(wide)
@@ -313,9 +315,9 @@ def stem_(): tube([(0, 0, -.6), (0, 0, 0), (0, 0, .5), (0, 0, 1), (0, 0, 1.6)], 
 
 # ---------- the parts and the frame of each: left, bottom, right, top
 def shot(name, build, f):
-    reset(); build(); s = bpy.context.scene; cam = bpy.data.cameras.new("c"); cam.type = "ORTHO"; o = bpy.data.objects.new("c", cam); s.collection.objects.link(o); s.camera = o; x0, y0, x1, y1 = f; W, H = x1 - x0, y1 - y0; cam.ortho_scale = max(W, H); o.location = ((x0 + x1) / 2, -20, (y0 + y1) / 2); o.rotation_euler = (math.radians(90), 0, 0)
+    reset(SHADE.get(name, LIGHT)); build(); s = bpy.context.scene; cam = bpy.data.cameras.new("c"); cam.type = "ORTHO"; o = bpy.data.objects.new("c", cam); s.collection.objects.link(o); s.camera = o; x0, y0, x1, y1 = f; W, H = x1 - x0, y1 - y0; cam.ortho_scale = max(W, H); o.location = ((x0 + x1) / 2, -20, (y0 + y1) / 2); o.rotation_euler = (math.radians(90), 0, 0)
     s.render.resolution_x = round(W * PPU); s.render.resolution_y = round(H * PPU); s.render.filepath = os.path.join(OUT, name + ".png"); bpy.ops.render.render(write_still=True); print("done", name, flush=True)
-TIP = {}
+
 leaf = leaf_cut; num = lambda b, i: b + ("" if not i else str(i + 1)); PARTS = {}
 for i in range(4): PARTS[num("good", i)] = (lambda i=i: bloom(i), (-1.1, -.2, 1.1, 1.75)); PARTS[num("flawed", i)] = (lambda i=i: shed(i), (-1.1, -.45, 1.1, 1.50)); PARTS[num("dropped", i)] = (lambda i=i: dropped(i), (-.72, -.04, .72, .46))
 for i in range(2): PARTS[num("fail", i)] = (lambda i=i: wilt(i), (-.30, -.60, 1.10, .80))
@@ -325,8 +327,3 @@ for lv, (w, h, y0) in enumerate(((.40, .38, -.14), (.74, .72, -.18), (1.08, 1.02
         fr = (-.08, y0, w, h) if sd > 0 else (-w, y0, .08, h)
         for var in (0, 1): PARTS[f"leaf{lv}{nm}" + ("b" if var else "")] = (lambda s=sd, v=lv, q=var: leaf(s, v, False, False, q), fr)
         PARTS[f"leak{lv}{nm}"] = (lambda s=sd, v=lv: leaf(s, v, True, False, 0), fr)
-if __name__ == "__main__":
-    OUT, PPU, SPP = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); ONLY = sys.argv[4:]; os.makedirs(OUT, exist_ok=True)
-    for name, (build, frame) in PARTS.items():
-        if not ONLY or name in ONLY: shot(name, build, frame)
-    json.dump({"parts": {n: f for n, (_, f) in PARTS.items()}, "tip": TIP}, open(os.path.join(OUT, "parts" + ("-" + ONLY[0] if ONLY else "") + ".json"), "w"))

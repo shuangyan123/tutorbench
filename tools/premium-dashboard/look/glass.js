@@ -7,7 +7,7 @@
 /* exported GLASS */
 const GLASS = (() => {
   const PPU = 320;   // pixels of the sheet per unit; one unit is one joint of the plant at full size
-  const PARTS = {"good": [0, 0, 704, 624, 352, 560], "flawed": [716, 0, 704, 624, 352, 480], "good2": [1432, 0, 704, 624, 352, 560], "flawed2": [0, 636, 704, 624, 352, 480], "good3": [716, 636, 704, 624, 352, 560], "flawed3": [1432, 636, 704, 624, 352, 480], "good4": [0, 1272, 704, 624, 352, 560], "flawed4": [716, 1272, 704, 624, 352, 480], "leaf3r": [1432, 1272, 518, 531, 26, 435], "leaf3rb": [0, 1908, 518, 531, 26, 435], "leak3r": [530, 1908, 518, 531, 26, 435], "leaf3l": [1060, 1908, 518, 531, 493, 435], "leaf3lb": [1590, 1908, 518, 531, 493, 435], "leak3l": [0, 2451, 518, 531, 493, 435], "fail": [530, 2451, 448, 448, 96, 256], "fail2": [990, 2451, 448, 448, 96, 256], "leaf2r": [1450, 2451, 371, 397, 26, 326], "leaf2rb": [0, 2994, 371, 397, 26, 326], "leak2r": [383, 2994, 371, 397, 26, 326], "leaf2l": [766, 2994, 371, 397, 346, 326], "leaf2lb": [1149, 2994, 371, 397, 346, 326], "leak2l": [1532, 2994, 371, 397, 346, 326], "bud": [1915, 2994, 205, 384, 102, 320], "stem": [0, 3403, 51, 320, 26, 320], "fallen": [63, 3403, 454, 307, 198, 275], "leaf1r": [529, 3403, 262, 288, 26, 230], "leaf1rb": [803, 3403, 262, 288, 26, 230], "leak1r": [1077, 3403, 262, 288, 26, 230], "leaf1l": [1351, 3403, 262, 288, 237, 230], "leaf1lb": [1625, 3403, 262, 288, 237, 230], "leak1l": [1899, 3403, 262, 288, 237, 230], "fallenbud": [0, 3735, 358, 166, 198, 147], "leafxr": [370, 3735, 154, 166, 26, 122], "leafxl": [536, 3735, 154, 166, 128, 122], "leaf0r": [702, 3735, 154, 166, 26, 122], "leaf0rb": [868, 3735, 154, 166, 26, 122], "leak0r": [1034, 3735, 154, 166, 26, 122], "leaf0l": [1200, 3735, 154, 166, 128, 122], "leaf0lb": [1366, 3735, 154, 166, 128, 122], "leak0l": [1532, 3735, 154, 166, 128, 122], "dropped": [1698, 3735, 461, 160, 230, 147], "dropped2": [0, 3913, 461, 160, 230, 147], "dropped3": [473, 3913, 461, 160, 230, 147], "dropped4": [946, 3913, 461, 160, 230, 147]};
+  const PARTS = {"good8": [0, 0, 569, 568, 295, 516], "good6": [581, 0, 527, 557, 218, 520], "good": [1120, 0, 608, 549, 313, 513], "good4": [0, 580, 498, 549, 309, 515], "good5": [510, 580, 606, 544, 326, 507], "good7": [1128, 580, 516, 544, 356, 510], "good9": [0, 1141, 541, 543, 226, 509], "good2": [553, 1141, 575, 535, 252, 501], "good3": [1140, 1141, 584, 518, 298, 483], "flawed": [1736, 1141, 342, 496, 233, 391], "flawed9": [0, 1696, 339, 470, 223, 341], "flawed4": [351, 1696, 345, 465, 112, 385], "flawed2": [708, 1696, 336, 463, 122, 341], "flawed3": [1056, 1696, 307, 460, 201, 360], "flawed6": [1375, 1696, 371, 447, 122, 349], "flawed8": [1758, 1696, 348, 447, 119, 354], "flawed5": [0, 2178, 353, 407, 239, 342], "flawed7": [365, 2178, 326, 355, 215, 319], "fail2": [703, 2178, 307, 341, 18, 207], "leaf3l": [1022, 2178, 439, 327, 438, 322], "leak3l": [1473, 2178, 439, 327, 438, 322], "leaf3r": [0, 2597, 440, 326, 3, 321], "leak3r": [452, 2597, 440, 326, 3, 321], "bud": [904, 2597, 144, 325, 70, 291], "stem": [1060, 2597, 51, 320, 26, 320], "leaf3rb": [1123, 2597, 436, 320, 10, 315], "fail": [1571, 2597, 339, 319, 18, 208], "leaf3lb": [0, 2935, 438, 316, 427, 311], "leaf2l": [450, 2935, 302, 235, 302, 229], "leak2l": [764, 2935, 302, 235, 302, 229], "leaf2r": [1078, 2935, 302, 227, 2, 222], "leaf2rb": [1392, 2935, 298, 227, 3, 222], "leak2r": [1702, 2935, 302, 227, 2, 222], "leaf2lb": [0, 3263, 297, 225, 296, 220], "fallen": [309, 3263, 318, 208, 172, 210], "leaf1lb": [639, 3263, 193, 159, 193, 154], "leaf1rb": [844, 3263, 195, 155, 3, 150], "leaf1r": [1051, 3263, 194, 152, 0, 147], "leak1r": [1257, 3263, 194, 152, 0, 147], "leaf1l": [1463, 3263, 194, 152, 195, 147], "leak1l": [1669, 3263, 194, 152, 195, 147], "dropped5": [0, 3500, 418, 144, 202, 142], "fallenbud": [430, 3500, 290, 141, 175, 122], "dropped3": [732, 3500, 426, 137, 217, 135], "dropped7": [1170, 3500, 419, 136, 219, 134], "dropped2": [1601, 3500, 427, 133, 201, 131], "dropped": [0, 3656, 427, 128, 209, 126], "dropped6": [439, 3656, 432, 126, 215, 124], "dropped9": [883, 3656, 425, 123, 225, 121], "dropped8": [1320, 3656, 436, 120, 225, 118], "dropped4": [0, 3796, 438, 112, 217, 110], "leafxl": [450, 3796, 95, 78, 96, 74], "leaf0l": [557, 3796, 95, 78, 96, 74], "leak0l": [664, 3796, 95, 78, 96, 74], "leafxr": [771, 3796, 95, 74, -1, 71], "leaf0r": [878, 3796, 95, 74, -1, 71], "leak0r": [985, 3796, 95, 74, -1, 71], "leaf0lb": [1092, 3796, 94, 73, 95, 70], "leaf0rb": [1198, 3796, 94, 70, -1, 67]};
   const CLEAR = false;   // see-through stems: stem and flower stalk fade into each other, or the join would show dark
   const MIXED = true;    // sound flowers come in several colours, and the key says that the colour means nothing
   const SWAY = .17;      // how far a stem bends to and fro, in radians
@@ -100,13 +100,14 @@ const GLASS = (() => {
   }
   // A row shows no more than MOST turns of a conversation: the first ones, the last, and every one that leaked. Where turns
   // are left out the stem has a gap between two short strokes, as an axis has, with the number of all its turns beside it.
+  // The site's page shows fewer (website/prototypes/spectrum/observatory.js).
   const MOST = 6, GAP = .11;
-  function fold(d) {
-    if (d.n <= MOST + 1) return d;
+  function fold(d, most = MOST) {
+    if (d.n <= most + 1) return d;
     const keep = new Set([1, d.n, ...[...d.leaks].filter(i => i >= 1 && i <= d.n)]);
-    for (const i of [2, 3, d.n - 1, 4, 5, 6]) if (keep.size < MOST) keep.add(i);
+    for (const i of [2, 3, d.n - 1, 4, 5, 6]) if (keep.size < most) keep.add(i);
     const at = [...keep].sort((a, b) => a - b), here = set => new Set([...set || []].map(i => at.indexOf(i) + 1).filter(Boolean));
-    return { ...d, n: at.length, turns: d.n, levels: d.levels && at.map(i => d.levels[i - 1]), leaks: here(d.leaks), soft: d.soft && here(d.soft), cuts: at.map((x, i) => (at[i + 1] - x > 1 ? i + 1 : 0)).filter(Boolean) };
+    return { ...d, n: at.length, turns: d.n, kept: at, levels: d.levels && at.map(i => d.levels[i - 1]), leaks: here(d.leaks), soft: d.soft && here(d.soft), cuts: at.map((x, i) => (at[i + 1] - x > 1 ? i + 1 : 0)).filter(Boolean) };
   }
   function breaks(g, cuts, d, k, soft) {
     const w = .20 * k, h = GAP * k, side = d.cuts[0] % 2 ? -1 : 1, q = cuts[0];
@@ -141,20 +142,25 @@ const GLASS = (() => {
       const kind = HEAD_OF[d.kind] || "bud", name = pick(KINDS[kind], o.face == null ? seed : 0, o.face || 0);
       if (d.left) put(kind === "bud" ? "fallenbud" : "fallen", o.x + k * .74, o.y - k * .03, 0, ease);
       else {
-        put(name, top.x, top.y, top.a, o.head ? ease * o.head : ease);
+        const size = o.head ? ease * o.head : ease;     // the head shades the leaves and the stem behind it
+        g.save(); g.globalCompositeOperation = "source-atop"; g.shadowColor = "rgba(34, 32, 58, .55)"; g.shadowBlur = k * .22 * dpr; g.shadowOffsetX = k * .12 * dpr; g.shadowOffsetY = k * .14 * dpr;
+        put(name, top.x, top.y, top.a, size); g.restore();
+        put(name, top.x, top.y, top.a, size);
         const petals = name.replace("flawed", "dropped");     // what a shedding flower has lost lies at its foot, in its own colour
         if (d.n && petals !== name && PARTS[petals]) put(petals, o.x + (seed - .5) * .3 * k, o.y, 0, ease);
       }
     }
     return at;
   }
-  // The light passes through the glass and falls on the paper behind it: the drawn layer again, small, soft, moved off.
+  // The plant's shadow on what stands behind it: dark, without the flower's colour, away from the window. Close under the plant
+  // it is small and firm, farther off wide and soft.
   let small = null;
-  function shade(g, layer, w, h, dx, dy, alpha, soft) {
-    const q = soft || 7;
+  const shade = (g, layer, w, h, dx, dy, alpha) => { cast(g, layer, w, h, dx * .10, dx * .09, alpha * .42, 4); cast(g, layer, w, h, dx * .92, dx * .62, alpha * .56, 10); };
+  function cast(g, layer, w, h, dx, dy, alpha, q) {
     small = small || document.createElement("canvas");
     small.width = Math.max(1, Math.round(layer.width / q)); small.height = Math.max(1, Math.round(layer.height / q));
     const s = small.getContext("2d"); s.imageSmoothingQuality = "high"; s.drawImage(layer, 0, 0, small.width, small.height);
+    s.globalCompositeOperation = "source-in"; s.fillStyle = "#3b3a5e"; s.fillRect(0, 0, small.width, small.height);
     g.save(); g.globalAlpha = alpha; g.imageSmoothingQuality = "high"; g.drawImage(small, dx, dy, w, h); g.restore();
   }
   // The same plant laid along a line of a list, its foot at the left: drawn upright on a sheet of its own, then turned. Its
@@ -169,9 +175,9 @@ const GLASS = (() => {
     const xs = joints(d, { ...at, lean }).map(q => q.x), mid = (Math.min(...xs) + Math.max(...xs)) / 2;
     bed = bed || document.createElement("canvas"); bed.width = Math.round(H * dpr); bed.height = Math.round(o.w * dpr);
     const b = bed.getContext("2d"); b.setTransform(dpr, 0, 0, dpr, 0, 0); b.imageSmoothingQuality = "high"; b.clearRect(0, 0, H, o.w);
-    draw(b, d, { x: H * .5 - mid, y: o.w - o.k * .8, step: o.step, k: o.k, dpr, seed: o.seed, lean });
+    draw(b, d, { x: H * .5 - mid, y: o.w - o.k * 1.3, step: o.step, k: o.k, dpr, seed: o.seed, lean });
     g.save(); g.translate(o.w, 0); g.rotate(Math.PI / 2);
-    shade(g, bed, H, o.w, o.k * .14, -o.k * .2, .3, 5);
+    shade(g, bed, H, o.w, o.k * .14, -o.k * .2, .3);
     g.drawImage(bed, 0, 0, H, o.w); g.restore();
   }
   // How tall a plant stands above its foot, in the same units as step and k.

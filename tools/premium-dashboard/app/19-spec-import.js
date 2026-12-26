@@ -16,7 +16,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, T, oneOf, TextDecoder, clear, el, getComputedStyle, neConfirmPlate, neModes, neProto, neTouch, pip, render, st, svg, t, wbApi, wbBusy, wbConfirmed, wbErrorWord,
+/* global $, DEMO, T, oneOf, TextDecoder, clear, el, getComputedStyle, neConfirmPlate, neModes, neProto, neStage, neTouch, pip, render, st, svg, t, wbApi, wbBusy, wbConfirmed, wbErrorWord,
   wbFollow, wbGate, wbGateWord, wbHead, wbHoldRedraws, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbState, wbTakePlan, wbUsd */
 /* exported renderSpec, renderSpecLive, spDropFile, spGate, spOwnsDrop, spRefresh */
 
@@ -340,7 +340,7 @@ function spRefresh() {
 // what the compile wrote with the output folder to plan with. Plates II to V are the B4 plates of the plan.
 function renderSpec(box) {
   const sp = spState();
-  box.append(el("div", { id: "wb-alert", class: "wb-alert-box" }), neModes(), spPlateOne(sp), el("div", { id: "ne-live", class: "wb-live" }));
+  box.append(el("div", { id: "wb-alert", class: "wb-alert-box" }), neStage(neModes(), spPlateOne(sp), el("aside", { class: "ne-sum sp-sum", id: "sp-sum", "aria-labelledby": "sp-sum-h" })), el("div", { id: "ne-live", class: "wb-live" }));
   wbHoldRedraws(box);
   spPreview();
   spGutter();
@@ -373,8 +373,7 @@ function spPlateOne(sp) {
   const main = el("div", { class: "sp-main" }, spSourceBar(sp),
     el("div", { id: "sp-preview", class: "sp-preview", hidden: sp.view !== "preview" }),
     el("div", { id: "sp-source", class: "sp-source", hidden: sp.view !== "source" }, spEditor(sp)));
-  sec.append(el("div", { class: "ne-setup sp-setup" }, main, el("aside", { class: "ne-sum sp-sum", id: "sp-sum", "aria-labelledby": "sp-sum-h" })),
-    el("div", { id: "sp-build", class: "sp-build" }));
+  sec.append(main, el("div", { id: "sp-build", class: "sp-build" }));
   return sec;
 }
 // Where the spec comes from (a file, pasted or typed), and the switch between its preview and its text.

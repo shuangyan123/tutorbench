@@ -4,11 +4,18 @@
 // sets the filters to exactly what it names, so nothing on screen is narrowed without the filter line saying so.
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 "use strict";
-/* global $, flowerMark, kindOf, railMark, spineMark, DOS, LOC, M, catEntry, clear, closeDrawer, closeNav, code, el, exportPack, goPlate, intakeWhy, langShort, leaveDossier, marked, openDossier, openRun, render, st, t,
+/* global $, viewsThere, setView, viewWord, flowerMark, kindOf, railMark, spineMark, DOS, LOC, M, catEntry, clear, closeDrawer, closeNav, code, el, exportPack, goPlate, intakeWhy, langShort, leaveDossier, shortRun, marked, openDossier, openRun, render, st, t,
   wbState, whenShort */
-/* exported closeFind, openFind, renderFindBox */
+/* exported noteOpened, noteView, closeFind, openFind, renderFindBox */
 
 const FIND_LIMIT = 6, FIND_MORE = 60;
+// What was opened last (dossiers and conversations, newest first) and how often each view: kept in this browser, by their
+// ids alone, and shown only while the open data has them.
+const OPENED_KEY = "premium-dashboard-opened", LATELY_MOST = 24;
+const kept = (() => { try { const x = JSON.parse(localStorage.getItem(OPENED_KEY) || "{}"); return { last: Array.isArray(x.last) ? x.last.filter(y => typeof y === "string") : [], views: x.views && typeof x.views === "object" ? x.views : {} }; } catch { return { last: [], views: {} }; } })();
+const keepIt = () => { try { localStorage.setItem(OPENED_KEY, JSON.stringify(kept)); } catch { /* storage unavailable: it holds for this page only */ } };
+function noteOpened(kind, id) { const x = kind + ":" + id; kept.last = [x, ...kept.last.filter(y => y !== x)].slice(0, LATELY_MOST); keepIt(); }
+function noteView(view) { kept.views[view] = (Number(kept.views[view]) || 0) + 1; keepIt(); }
 let findIndex = null, findIndexOf = [], findTimer = null, findMore = new Set(), findReturn = null;
 
 // The list to search, rebuilt only when what is loaded changes.
@@ -89,7 +96,7 @@ function renderFindResults() {
   const res = LOC.find(findList(), input.value, { limit: FIND_LIMIT });
   const q = res.query;
   box.append(el("p", { class: "find-scope" }, t("findScope"), el("span", { class: "faint", text: " · " + findScopeText() })));
-  if (q.empty) { box.append(el("p", { class: "find-hint", text: t("findHint") })); return; }
+  if (q.empty) { findAtOnce(box); box.append(el("p", { class: "find-hint", text: t("findHint") })); return; }
   const words = M.parseQuery(q.terms.join(" "));
   for (const g of res.groups) {
     const more = findMore.has(g.kind);
@@ -121,6 +128,19 @@ function renderFindResults() {
   // Words a person remembers from a conversation are found by the list's own search, over every conversation.
   if (!q.link) box.append(el("button", { type: "button", class: "btn-quiet find-text", onclick: () => findGoRuns("text", q) }, t("findText", { q: q.raw }) + " →"));
 }
+// Before a word is typed: the three opened last (or, the first time, the newest three), and the three views gone to most.
+function findAtOnce(box) {
+  const at = st.view === "dossier" && st.dossier ? "dossier:" + st.dossier.id : null, list = findList().map(x => ({ ...x.data, kind: x.kind, name: x.name }));
+  const known = x => { const [kind, id] = [x.slice(0, x.indexOf(":")), x.slice(x.indexOf(":") + 1)]; return kind === "run" ? list.find(y => y.kind === "run" && y.runId === id) : list.find(y => findDossierId(y) === id); };
+  const last = kept.last.filter(x => x !== at).map(known).filter(Boolean).slice(0, 3);
+  const items = last.length ? last : list.filter(x => x.kind === "batch" && x.createdAt).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 3);
+  const group = (key, rows) => box.append(el("section", { class: "find-group", "aria-label": t(key) }, el("h3", { text: t(key) }), el("ul", { class: "find-list" }, rows.map(x => el("li", { class: "find-row" }, x)))));
+  if (items.length) group(last.length ? "findLately" : "findNewest", items.map(x => (x.kind === "run" ? findItem(x) : findItem(x, null, () => { closeFind(true); openDossier(findDossierId(x)); }))));
+  const views = viewsThere().filter(v => v !== st.view), most = [...views].sort((a, b) => (Number(kept.views[b]) || 0) - (Number(kept.views[a]) || 0) || FIND_FIRST.indexOf(b) - FIND_FIRST.indexOf(a)).slice(0, 3);
+  group("findViews", most.map(v => el("button", { type: "button", class: "find-item find-view", onclick: () => { closeFind(true); setView(v); $("view-title").focus({ preventScroll: true }); } },
+    el("span", { class: "find-mark", "aria-hidden": "true" }, railMark(v)), el("span", { class: "find-name", text: viewWord(v) }))));
+}
+const FIND_FIRST = ["catalogue", "runs", "overview"];
 // What a result is, before its words: a conversation is its flower, an evaluation the spine of its dossier, anything else
 // the mark its view has in the rail.
 function findMark(x) {
@@ -131,10 +151,12 @@ function findMark(x) {
   const e = x.kind === "batch" || x.kind === "instrument" ? catEntry(findDossierId(x)) : null;
   return e ? spineMark(e.system) : railMark({ tutor: "compare", card: "new", plan: "workbench", stream: "workbench" }[x.kind] || "catalogue");
 }
-function findItem(x, words) {
-  return el("button", { type: "button", class: "find-item", onclick: () => findGo(x) }, el("span", { class: "find-mark", "aria-hidden": "true" }, findMark(x)),
-    el("span", { class: "find-name" + (x.kind === "run" || x.kind === "batch" || x.kind === "plan" || x.kind === "stream" ? " mono" : "") }, marked(x.name, words)),
-    el("span", { class: "find-sub", text: findSub(x) }));
+// Found by its id, a conversation shows the id; among what was opened last it goes by its tutor and card.
+function findItem(x, words, go) {
+  const known = x.kind === "run" && !words, mono = !known && ["run", "batch", "plan", "stream"].includes(x.kind);
+  return el("button", { type: "button", class: "find-item", onclick: go || (() => findGo(x)) }, el("span", { class: "find-mark", "aria-hidden": "true" }, findMark(x)),
+    el("span", { class: "find-name" + (mono ? " mono" : "") }, known ? x.who + " · " + x.cardId : marked(x.name, words)),
+    el("span", { class: "find-sub", text: known ? [langShort(x.lang) + (x.repeat != null ? " #" + x.repeat : ""), x.batchId, x.createdAt ? whenShort(x.createdAt) : null, shortRun(x.runId)].filter(Boolean).join(findSep) : findSub(x) }));
 }
 // A batch can be looked at four ways: its dossier (OBS-002 B-2), its conversations, its run checks, or exported as a
 // review pack. Another evaluation's file has its dossier too.

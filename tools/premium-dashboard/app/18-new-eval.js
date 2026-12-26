@@ -26,7 +26,7 @@
   preBlock, render, renderProto, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd,
   wbConfirm, wbConfirmed, wbErrorWord, wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate,
   wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState, wbTakePlan, wbTouch, wbUsd, workbenchAvailable */
-/* exported neApplyHash, neConfirmPlate, neHash, neModes, neRefresh, neTouch, newAvailable, renderNew, renderNewLive */
+/* exported neApplyHash, neConfirmPlate, neHash, neModeNow, neModes, neStage, neRefresh, neTouch, newAvailable, renderNew, renderNewLive */
 
 const NE_MODES = ["quick", "full", "import"];
 // Where a quick test writes its ledger, records and progress unless changed: its own folder, so a quick test never
@@ -372,7 +372,7 @@ function renderNew() {
   neSeed(d, neConfig(d.config));
   clear(box);
   wbHoldRedraws(box);
-  box.append(el("div", { id: "wb-alert", class: "wb-alert-box" }), neModes(), nePlateOne(d), el("div", { id: "ne-live", class: "wb-live" }));
+  box.append(el("div", { id: "wb-alert", class: "wb-alert-box" }), neStage(neModes(), nePlateOne(d), neSummary(d)), el("div", { id: "ne-live", class: "wb-live" }));
   renderNewLive();
   wbAlert();
 }
@@ -423,6 +423,11 @@ function renderNewLive() {
 }
 
 // ---------- the two ways in ----------
+// The head and the form on the left, the slip that sums them up on the right from the top of the page: its button is on
+// the first screen of any window. In a narrow page the slip follows the form.
+const neStage = (top, plate, slip) => el("div", { class: "ne-stage" }, top, plate, slip);
+// The names of the ways in stand in one line. Where their small lines do not fit beside each other, only the chosen one's is shown, below.
+const neModeNow = line => el("p", { class: "ne-mode-now small", "aria-hidden": "true", text: line });
 function neModes() {
   const ne = neState();
   const box = el("div", { class: "ne-modes", role: "group", "aria-label": t("neModes") });
@@ -432,7 +437,7 @@ function neModes() {
   }
   const w = wbState(), imp = ne.mode === "import";
   const where = DEMO ? t(imp ? "spWhereDemo" : "neWhereDemo") : w.helper ? null : t(imp ? "spWhereFile" : "neWhereFile");
-  return el("div", { class: "ne-top" }, leadTitle("ne-lead", "neLead"), prChooser(), box, where ? el("p", { class: "ne-where small", text: where }) : null);
+  return el("div", { class: "ne-top" }, leadTitle("ne-lead", "neLead"), prChooser(), box, neModeNow(t("neModeLine_" + ne.mode)), where ? el("p", { class: "ne-where small", text: where }) : null);
 }
 // The way in, switched by its buttons or by the address (typed, a link, back and forward) under one rule (R02): a
 // switch that changes it withdraws every confirmation (a plan is confirmed where it was made); naming the same way in
@@ -481,7 +486,7 @@ function nePlateOne(d) {
     if (d.mode === "quick") neQuickRows(form, d, r);
     else neFullRows(form, d, r);
   }
-  sec.append(el("div", { class: "ne-setup" }, form, neSummary(d)));
+  sec.append(form);
   return sec;
 }
 // One line of the form: its name in a fixed first column, the control after it, a note under the control.
@@ -700,12 +705,27 @@ function neSummary(d) {
   const lock = neLock(d.cards), C = d.cardScope === "one" ? 1 : lock && lock.state === "ok" ? lock.cards.length : null;
   const size = d.target === "calibrate" ? t("neSizeCal") : C == null || !Number.isSafeInteger(R) ? t("neSizeOpen", { t: T, l: L, r: Number.isSafeInteger(R) ? R : "?" })
     : oneOf(t("neSize", { t: T, c: C, l: L, r: R, n: T * C * L * R }));
-  const buds = neBuds(d, lock);
-  // Three figures say it all: how many conversations, where the money stops, whether a plan can be made of it. What stands
-  // behind them is folded into one line.
-  box.append(el("div", { class: "ne-three" }, buds ? null : fig(t("neThreeSize"), "—", null, { cls: "na" }), buds,
-    el("div", { class: "ne-two" }, fig(t("neThreeMoney"), wbUsd(b.edited.config.budgetUsd), t("neThreeReplay"), { cls: "small-num", tip: t("wbBudgetTip") }),
-      fig(t("neThreeGo"), t(problems.length ? "neThreeNo" : "neThreeYes"), problems.length ? t(problems.length === 1 ? "neThreeLeft1" : "neThreeLeft", { n: problems.length }) : null, { cls: "word" }))));
+  // Three figures say it all: how many conversations, where the money stops, whether a plan can be made of it. The button
+  // stands right under them; what stands behind them follows, folded into one line.
+  const [count, bed] = neBuds(d, lock), lit = (node, k) => { node.dataset.k = k; return node; };
+  box.append(el("div", { class: "ne-three" }, lit(count || fig(t("neThreeSize"), "—", null, { cls: "na" }), "size"),
+    lit(fig(t("neThreeMoney"), wbUsd(b.edited.config.budgetUsd), t("neThreeReplay"), { cls: "small-num", tip: t("wbBudgetTip") }), "money"),
+    lit(fig(t("neThreeGo"), t(problems.length ? "neThreeNo" : "neThreeYes"), problems.length ? t(problems.length === 1 ? "neThreeLeft1" : "neThreeLeft", { n: problems.length }) : null, { cls: "word" }), "go")));
+  // Making the plan: the helper asks Core; without it, the same plan command to copy, and the edited config to save.
+  const row = el("div", { class: "wb-actions" });
+  if (w.helper) {
+    const ready = !!(w.helper.hello && w.helper.hello.plan);
+    row.append(el("button", { type: "button", class: "btn-primary", id: "ne-make", disabled: !!w.busy || !!problems.length || !ready || b.sha === undefined,
+      onclick: () => neBusy("plan", () => neMakePlan(d)) }, w.busy === "plan" ? t("wbPlanning") : t("wbMakePlan")));
+  } else if (b.changed.length) {
+    row.append(el("button", { type: "button", class: "btn-primary", onclick: () => neDownload(b.edited.config, b.name) }, t("neDownload")));
+  }
+  if (d.mode === "quick" && b) row.append(el("button", { type: "button", class: "btn-quiet ne-link", onclick: neToFull }, t("neToFull")));
+  if (w.error && w.errorFrom === "ne") row.append(el("span", { class: "wb-err small", text: wbErrorWord(w.error) + (w.errorDetail ? " · " + w.errorDetail : "") }));
+  if (w.dropped && !w.busy) row.append(el("span", { class: "small faint wb-dropped", text: t("wbLateDropped") }));
+  box.append(row);
+  if (problems.length) box.append(el("div", { class: "ne-problems", role: "status" }, el("h4", { class: "ne-sum-k", text: t("neProblems") }), el("ul", null, ...problems.map(p => el("li", { text: p })))));
+  if (bed) box.append(bed);
   // Core's materials check says the structure is valid, and leaves fit (the plan's) and eligibility (unassessed) open.
   const ne = neState();
   const mats = w.helper ? (ne.mats.error ? wbErrorWord(ne.mats.error) : t("neMatsLine", { c: t("neCompat_" + (ne.mats.compatibility || "plan_required")), q: t("neQual_" + (ne.mats.qualification || "unassessed")) }))
@@ -722,22 +742,8 @@ function neSummary(d) {
     reserveUsd: wbUsd(b.edited.config.reserveUsd ?? null), hardCapUsd: b.edited.config.hardCapUsd == null ? "—" : wbUsd(b.edited.config.hardCapUsd),
     tutors: (b.edited.config.tutors || []).map(x => x.id).join(", "), purpose: b.edited.config.purpose || "—" };
   if (b.changed.length) more.append(el("h4", { class: "ne-sum-k", text: t("neChangedN", { n: b.changed.length }) }), el("dl", { class: "ne-changes" }, ...b.changed.flatMap(k => [el("dt", { text: t("neField_" + k) }),
-    el("dd", null, el("span", { class: "was mono", text: String(was[k]) }), el("span", { class: "to", "aria-label": t("neTo") }, " → "), el("span", { class: "mono", text: String(now[k]) }))])));
+    el("dd", { "data-k": "was-" + k }, el("span", { class: "was mono", text: String(was[k]) }), el("span", { class: "to", "aria-label": t("neTo") }, " → "), el("span", { class: "mono", text: String(now[k]) }))])));
   box.append(more);
-  if (problems.length) box.append(el("div", { class: "ne-problems", role: "status" }, el("h4", { class: "ne-sum-k", text: t("neProblems") }), el("ul", null, ...problems.map(p => el("li", { text: p })))));
-  // Making the plan: the helper asks Core; without it, the same plan command to copy, and the edited config to save.
-  const row = el("div", { class: "wb-actions" });
-  if (w.helper) {
-    const ready = !!(w.helper.hello && w.helper.hello.plan);
-    row.append(el("button", { type: "button", class: "btn-primary", id: "ne-make", disabled: !!w.busy || !!problems.length || !ready || b.sha === undefined,
-      onclick: () => neBusy("plan", () => neMakePlan(d)) }, w.busy === "plan" ? t("wbPlanning") : t("wbMakePlan")));
-  } else if (b.changed.length) {
-    row.append(el("button", { type: "button", class: "btn-primary", onclick: () => neDownload(b.edited.config, b.name) }, t("neDownload")));
-  }
-  if (d.mode === "quick" && b) row.append(el("button", { type: "button", class: "btn-quiet ne-link", onclick: neToFull }, t("neToFull")));
-  if (w.error && w.errorFrom === "ne") row.append(el("span", { class: "wb-err small", text: wbErrorWord(w.error) + (w.errorDetail ? " · " + w.errorDetail : "") }));
-  if (w.dropped && !w.busy) row.append(el("span", { class: "small faint wb-dropped", text: t("wbLateDropped") }));
-  box.append(row);
   if (!w.helper && b.changed.length) box.append(el("p", { class: "ne-note small" }, t("neSaveAs"), " ", el("span", { class: "mono", text: b.path })));
   const argv = WB.planArgv(d.target, neOptions(d, b.path), "runs/workbench/plans/" + (b.edited.config.batchId || "plan") + ".plan.json");
   const ps = WB.psLine(argv);
@@ -749,7 +755,22 @@ function neSummary(d) {
     box.append(det);
   } else box.append(cmd);
   if (!w.helper) box.append(el("p", { class: "ne-note small", text: DEMO ? t("neSumDemo") : t("neSumFile") }));
+  neLit(box, d);
   return box;
+}
+// What a change of the form changes on the slip lights up there for a moment: the figure, the line in the list of changes, and
+// the folded line while that list is closed.
+function neLit(box, d) {
+  const ne = neState(), was = ne.slip, now = { of: d.mode + "|" + (d.config || ""), said: Object.fromEntries([...box.querySelectorAll("[data-k]")].map(n => [n.dataset.k, n.textContent])) };
+  ne.slip = now;
+  if (!was || was.of !== now.of) return;
+  let hidden = false;
+  for (const n of box.querySelectorAll("[data-k]")) {
+    if (n.closest(".ne-bed") || was.said[n.dataset.k] === n.textContent) continue;
+    n.classList.add("lit");
+    if (n.closest(".ne-more:not([open])")) hidden = true;
+  }
+  if (hidden || Object.keys(was.said).some(k => !(k in now.said))) { const s = box.querySelector(".ne-more:not([open]) > summary"); if (s) s.classList.add("lit"); }
 }
 // What this setup would run, one bud for each conversation, in a row for each tutor. Every change of the setup redraws the
 // summary; the nursery moves only the buds that came or went (look/nursery.js).
@@ -757,14 +778,13 @@ const NE_BUDS_MOST = 240;
 function neBuds(d, lock) {
   const cards = d.cardScope === "one" ? [d.cardId || "card"] : lock && lock.state === "ok" ? lock.cards.map(c => c.id || String(c)) : null;
   const n = cards && Number.isSafeInteger(d.repeats) && d.repeats > 0 ? (d.tutors || []).length * cards.length * (d.languages || []).length * d.repeats : 0;
-  if (d.target === "calibrate" || !n) return null;
-  const box = el("figure", { class: "ne-buds" }, el("figcaption", null, el("strong", { class: "num", text: fmtInt(n) }), n === 1 && st.lang === "en" ? t("neBuds1") : t("neBudsN")));
-  if (n > NE_BUDS_MOST) return box;
+  if (d.target === "calibrate" || !n) return [null, null];
+  const count = fig(t("neThreeSize"), fmtInt(n), n === 1 && st.lang === "en" ? t("neBuds1") : t("neBudsN"));
+  if (n > NE_BUDS_MOST) return [count, null];
   const bed = el("div", { class: "ne-bed", "aria-hidden": "true" });
   for (const tutor of d.tutors) bed.append(el("div", { class: "ne-bed-tutor" }, d.tutors.length > 1 ? el("span", { class: "mono small", text: tutor }) : null,
     el("span", { class: "bed-row" }, ...cards.flatMap(c => d.languages.flatMap(l => Array.from({ length: d.repeats }, (_, i) => el("span", { class: "bp", "data-k": [tutor, c, l, i].join("|"), "data-s": "sown", "data-tip": [tutor, c, langShort(l), "#" + (i + 1)].join(" · ") })))))));
-  box.append(NURSERY.bed(bed, "new"));
-  return box;
+  return [count, el("figure", { class: "ne-buds" }, NURSERY.bed(bed, "new"))];
 }
 function neDownload(config, name) {
   const blob = new Blob([neConfigText(config)], { type: "application/json" });

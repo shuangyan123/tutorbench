@@ -19,14 +19,21 @@
 
 /* ---- the opening is Plate I itself, planted across the page: 106 conversations, one plant each. The one
    pointed at stands large beside the title, and its conversation comes up with it (observatory.js) */
-.ob-open { padding-top: calc(var(--bar-h) + clamp(22px, 4.4vh, 52px)); }
-.ob-open-g { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 0 clamp(28px, 4vw, 64px); }
+/* --k, the size of a plant's parts, follows the place a plant has in the longest row (29 of them); --tall is how many of
+   them the tallest plant of the rows stands (build-observatory.mjs), and all rows are as high as that */
+.ob-open { --pad: clamp(22px, 4.4vh, 52px); --gap: clamp(28px, 4vw, 64px); --name: 172px; padding-top: calc(var(--bar-h) + var(--pad)); --k: calc((min(100vw, var(--maxw)) - 2 * var(--gutter) - var(--name)) / 29 * .43); }
+.ob-open-g { --row: calc(var(--k) * var(--tall) + 16px); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 var(--gap); }
+.ob-open-t { padding-bottom: 26px; }
 .ob-title { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(44px, 5.6vw, 92px); line-height: .96; letter-spacing: -.02em; }
 .ob-lede { max-width: 30em; margin: clamp(16px, 2.4vh, 26px) 0 0; font: 400 clamp(16.5px, 1.22vw, 19px)/1.5 var(--f-text); color: var(--ink-2); text-wrap: pretty; }
-.ob-one { height: clamp(330px, 44vh, 460px); }   /* one height for every conversation: the rows under it never move */
-.ob-big { display: grid; grid-template-columns: clamp(130px, 15.5vw, 260px) minmax(0, 1fr); gap: clamp(14px, 2vw, 34px); height: 100%; }
-.ob-stand { position: relative; align-self: end; width: 100%; height: clamp(320px, 43vh, 450px); }
-.ob-one svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* one height for every conversation, what the window has over the rows: they never move, and stand on the first screen
+   with it. The flower uses the place up to the bar, and the gap beside the title */
+.ob-one { position: relative; min-height: clamp(330px, max(40vh, 100vh - var(--bar-h) - var(--pad) - var(--rows) * var(--row) - 92px), 680px); }
+.ob-open-g > .ob-one > .ob-big { position: absolute; inset: 0; }
+.ob-big { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(14px, 2vw, 34px); }
+.ob-stand { position: relative; }
+.ob-open-g > .ob-one .ob-stand { margin: calc(8px - var(--pad)) 0 0 calc(-.85 * var(--gap)); }
+.ob-stand svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 /* the plants are drawn on canvases by observatory.js, with the tool's own flowers. The line drawings under them show
    where scripts are off (noscript.css) or the flowers cannot be loaded, in the tool's ink, one line weight at every size */
 .ob .line { visibility: hidden; } .ob-stand canvas { position: absolute; inset: 0 auto auto 0; }
@@ -59,12 +66,12 @@
 
 .ob-plate1 { grid-column: 1 / -1; margin: 0; }
 .ob-plate1 > ol { list-style: none; margin: 0; padding: 0; }
-.ob-plate1 > ol > li { display: grid; grid-template-columns: 172px minmax(0, 1fr); align-items: end; border-bottom: 1px solid rgba(67, 74, 99, .5); }
+.ob-plate1 > ol > li { display: grid; grid-template-columns: var(--name) minmax(0, 1fr); align-items: end; border-bottom: 1px solid rgba(67, 74, 99, .5); }
 .ob-plate1 > ol > li > p { display: flex; align-items: baseline; gap: 10px; margin: 0; padding-bottom: 7px; font: 400 14px/1.2 var(--f-ui); color: var(--ink-2); white-space: nowrap; }
 .ob-plate1 > ol > li > p b { min-width: 1.9em; font: 400 26px/1 var(--f-display); font-variant-numeric: lining-nums; color: var(--ink); }
 .ob-plate1 > ol > li > p small { font-size: .55em; color: var(--ink-3); }
-/* --k, the size of a plant's parts, follows the place a plant has in the longest row (29 of them); --t is how many of them tall it stands */
-.ob-field { --k: calc((min(100vw, var(--maxw)) - 2 * var(--gutter) - 172px) / 29 * .43); display: flex; align-items: flex-end; padding-top: 12px; }
+/* --t is how many times --k this plant stands */
+.ob-field { display: flex; align-items: flex-end; height: var(--row); }
 .ob-field button { position: relative; flex: 1 1 0; max-width: 40px; min-width: 24px; height: calc(var(--k) * var(--t) + 4px); padding: 0; border: 0; background: none; font-size: var(--k); cursor: pointer; }
 .ob-field button:is(:hover, :focus-visible, [aria-pressed="true"]) { z-index: 1; }
 .ob-field canvas, .ob-wait canvas { position: absolute; left: 50%; bottom: calc(var(--k) * -.5); transform: translateX(-50%); transform-origin: 50% calc(100% - var(--k) * .5); transition: transform .22s cubic-bezier(.2, .8, .2, 1), opacity .3s; pointer-events: none; }
@@ -76,7 +83,7 @@
 .ob-field button.needs_review svg { stroke: #7a8098; }
 .ob-field .needs_review:first-of-type, .ob-field :not(.needs_review) + .needs_review { margin-left: 14px; }
 .ob-cols { display: grid; grid-template-columns: 62px 110px minmax(0, 1fr); margin: 0 0 -6px; font: 400 14px/1.3 var(--f-ui); color: var(--ink-3); }
-.ob-plate1 figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 28px; margin-top: 12px; font: italic 400 16px/1.45 var(--f-text); color: var(--ink-3); }
+.ob-plate1 figcaption { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0 clamp(28px, 4vw, 72px); margin-top: 12px; font: italic 400 16px/1.45 var(--f-text); color: var(--ink-3); }
 .by-hand { display: none; } @media (hover: none), (max-width: 760px) { .by-hand { display: inline; } .by-mouse { display: none; } }
 :root[data-lang="zh"] .ob-title { font-weight: 600; font-size: clamp(36px, 4.4vw, 70px); line-height: 1.18; letter-spacing: 0; }
 :root[data-lang="zh"] .ob-lede { font-size: clamp(16px, 1.1vw, 17.5px); line-height: 1.8; }
@@ -84,12 +91,9 @@
 
 /* the flowers of the bed grow with a large screen */
 @media (min-width: 1500px) {
-  .ob-open-g { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-  .ob-field { --k: calc((var(--maxw) - 2 * var(--gutter) - 204px) / 29 * .43); }
-  .ob-plate1 > ol > li { grid-template-columns: 204px minmax(0, 1fr); } .ob-cols { grid-template-columns: 74px 130px minmax(0, 1fr); }
+  .ob-open { --name: 204px; } .ob-cols { grid-template-columns: 74px 130px minmax(0, 1fr); }
   .ob-plate1 > ol > li > p { font-size: 16px; } .ob-plate1 > ol > li > p b { font-size: 32px; }
   .ob-field button { max-width: 66px; }
-  .ob-big { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
 }
 
 /* ---- how to read one: the drawing and its four words answer each other */
@@ -242,31 +246,30 @@
 @media (min-width: 961px) and (max-width: 1499px) { .ob-read-g { align-items: center; } .ob-read-d { height: clamp(460px, 78vh, 700px); } }
 @media (max-width: 960px) {
   .ob-read-g, .ob-private, .ob-local, .ob-limits { grid-template-columns: minmax(0, 1fr); }
-  .ob-open-g { gap: 0 24px; }
-  .ob-big { grid-template-columns: 84px minmax(0, 1fr); }
+  .ob-open { --gap: 24px; --name: 0px; } .ob-plate1 figcaption { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .ob-big { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
   .ob-read-d { height: 340px; } .ob-lines text { font-size: 21px; }
   .ob-press { padding-top: 172px; } .ob-press canvas { right: auto; left: 48%; top: 84px; rotate: 74deg; translate: -50% -50%; } .ob-strip { right: auto; left: 32%; top: 62px; width: 15px; height: 50px; }
-  .ob-field { --k: calc((100vw - 2 * var(--gutter)) / 29 * .43); }
   /* a row's name goes above it: the longest row needs the whole width */
   .ob-plate1 > ol > li { grid-template-columns: minmax(0, 1fr); padding-top: 14px; }
   .ob-plate1 > ol > li > p { padding-bottom: 0; } .ob-cols { grid-template-columns: 62px 1fr auto; margin-bottom: 0; }
 }
 @media (max-width: 760px) {
-  .ob-open-g { grid-template-columns: minmax(0, 1fr); }
-  .ob-one { margin-top: 26px; height: auto; }
+  .ob-open { --k: 17px; } .ob-open-t { padding-bottom: 0; }
+  .ob-one { margin-top: 26px; min-height: 0; }
   .ob-stand { height: 200px; }
-  .ob-big { grid-template-columns: 84px minmax(0, 1fr); height: auto; }
+  .ob-big { grid-template-columns: 84px minmax(0, 1fr); }
   /* the first plant stands at the right edge, up to the middle of the screen, and the words go round it (observatory.js) */
   .ob-open { overflow-x: clip; } .ob-open-g { display: block; } .ob-plate1 { clear: both; padding-top: 22px; }
   .ob-float { float: right; display: block; width: 228px; height: 360px; margin-right: calc(-.4 * var(--gutter)); shape-outside: polygon(26% 0, 100% 0, 100% 100%, 62% 100%, 52% 22%, 26% 18%); shape-margin: 12px; }
   .ob-open .cx-actions { flex-direction: column; align-items: flex-start; }
-  .ob-open-g > .ob-one { position: relative; margin-top: 0; padding-top: 22px; } .ob-open-g > .ob-one .ob-big { display: block; } .ob-open-g > .ob-one ol { display: block; } .ob-open-g > .ob-one li { margin-bottom: 7px; }
-  .ob-open-g > .ob-one .ob-stand { position: absolute; right: calc(-.4 * var(--gutter)); bottom: 0; width: 168px; height: 470px; pointer-events: none; }
-  /* the rows wrap, and the conversation opens under the row that was touched */
-  .ob-field { --k: calc((100vw - 2 * var(--gutter)) / 13 * .43); flex-wrap: wrap; row-gap: 12px; }
-  .ob-field button { flex: 0 0 calc(100% / 13); max-width: none; border-bottom: 1px solid rgba(67, 74, 99, .3); }
-  .ob-plate1 > ol > li { border-bottom: 0; }
-  .ob-field :not(.needs_review) + .needs_review { margin-left: 0; }
+  .ob-open-g > .ob-one { margin-top: 0; padding-top: 22px; } .ob-open-g > .ob-one > .ob-big { display: block; position: static; } .ob-open-g > .ob-one ol { display: block; } .ob-open-g > .ob-one li { margin-bottom: 7px; }
+  .ob-open-g > .ob-one .ob-stand { position: absolute; right: calc(-.4 * var(--gutter)); bottom: 0; width: 168px; height: 470px; margin: 0; pointer-events: none; }
+  /* a row is one line that slides sideways under the finger, out to both edges of the screen, as in the tool; the conversation
+     opens under the row that was touched */
+  .ob-field { height: calc(var(--row) + 14px); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .ob-field::-webkit-scrollbar { display: none; }
+  .ob-field button { flex: 0 0 40px; max-width: none; }
   .ob-plate1 .ob-one { padding: 18px 0 8px; border-bottom: var(--rule-2); }
   .ob-parts > div { grid-template-columns: minmax(0, 1fr); }
   /* the seven sheets are cards in one row, drawn along with a finger; the next one shows at the edge */

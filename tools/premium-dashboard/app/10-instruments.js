@@ -177,7 +177,8 @@ function headlineOf(row) {
 const RULERS = { "tutor-health": "steel", "tutor-eval": "clear", "p1-audit": "ink" };
 let rulersSet = false;
 function ruler(row) {
-  const h = row.headline, [at, of] = row.kind === "tutor-health" ? [h.healthScore, 100] : row.kind === "tutor-eval" ? [h.passed, h.of] : [h.attempted, h.of];
+  // Where every run broke off nothing was measured: such a ruler has no cursor, for a cursor on 0 reads as a score.
+  const h = row.headline, [at, of] = row.kind === "tutor-health" ? [h.healthScore, 100] : row.kind === "tutor-eval" ? [h.overallScore == null && h.errors >= h.of ? null : h.passed, h.of] : [h.attempted || null, h.of];
   if (!Number.isInteger(of) || of < 1) return null;
   // A longer mark every tenth of a hundred, else at the step that parts the ruler in four to eight.
   const long = of === 100 ? 10 : of <= 24 ? 1 : [4, 5, 6, 8].map(n => of / n).find(Number.isInteger) || of, every = of > 200 ? long : 1;
@@ -188,8 +189,8 @@ function ruler(row) {
   return el("div", { class: "ruler r-" + (RULERS[row.kind] || "steel") + (rulersSet ? "" : " fresh"), "aria-hidden": "true" }, el("div", { class: "r-scale" },
     marks,
     // The figure read stands under the glass; a printed one it would run into stays off.
-    [0, mid, of].filter(x => x != null && (at == null || Math.abs(x - at) / of > .085)).map(x => el("span", { class: "r-no" + (x ? "" : " zero"), style: "left:" + x / of * 100 + "%", text: String(x) })),
-    at == null ? null : el("i", { class: "r-cursor", style: "left:" + Math.max(0, Math.min(1, at / of)) * 100 + "%", text: String(at) })));
+    [0, at == null ? null : mid, of].filter(x => x != null && (at == null || Math.abs(x - at) / of > .085)).map(x => el("span", { class: "r-no" + (x ? "" : " zero"), style: "left:" + x / of * 100 + "%", text: String(x) })),
+    at == null ? el("span", { class: "r-un", text: t("notMeasuredRuler") }) : el("i", { class: "r-cursor", style: "left:" + Math.max(0, Math.min(1, at / of)) * 100 + "%", text: String(at) })));
 }
 function instIndex(inst) {
   const list = el("nav", { class: "inst-list", "aria-label": t("instList") }, inst.rows.map((r, i) => el("button", { type: "button", class: "inst-item", "aria-current": i === st.instSel ? "true" : null, onclick: () => pickThen(i) },
@@ -266,12 +267,15 @@ function healthPlate(x, n, nums) {
   sec.append(findingsList(x, ev ? nums.get(ev) : null));
   if (x.unresolved.length) {
     // On shared columns (OBS-002 B1R-UX-08): a decision point without an id or a rubric keeps its empty cell.
-    const idCell = v => el("td", { class: "dt-id" }, v ? el("span", { class: "mono", text: v }) : el("span", { class: "faint", text: "—" }));
+    // On a phone each line is a slip with its own labels: three to begin with, the others at a press.
+    const rest = x.unresolved.length - 3;
+    const idCell = (v, k) => el("td", { class: "dt-id", "data-k": t(k) }, v ? el("span", { class: "mono", text: v }) : el("span", { class: "faint", text: "—" }));
     sec.append(el("div", { class: "inst-unres" }, el("h3", { text: t("hUnresolvedHead") }),
-      el("div", { class: "scroll-x" }, el("table", { class: "aligned unres-table" },
+      el("div", { class: "scroll-x" }, el("table", { class: "aligned unres-table" + (rest > 0 ? " few" : "") },
         el("thead", null, el("tr", null, ["hUnresScenario", "hUnresPoint", "hUnresReason", "hUnresRubric"].map(k => el("th", { scope: "col", text: t(k) })))),
-        x.unresolved.map(u => el("tbody", { class: "dt-group" }, el("tr", null, idCell(u.scenarioId), idCell(u.decisionPointId),
-          el("td", { class: "dt-status", text: code(u.reason) }), el("td", { class: "faint" }, u.rubricId ? el("span", { class: "mono", text: u.rubricId }) : "—"))))))));
+        x.unresolved.map(u => el("tbody", { class: "dt-group" }, el("tr", null, idCell(u.scenarioId, "hUnresScenario"), idCell(u.decisionPointId, "hUnresPoint"),
+          el("td", { class: "dt-status", "data-k": t("hUnresReason"), text: code(u.reason) }), el("td", { class: "faint", "data-k": t("hUnresRubric") }, u.rubricId ? el("span", { class: "mono", text: u.rubricId }) : "—")))))),
+      rest > 0 ? el("button", { type: "button", class: "btn-quiet unres-rest", onclick: ev => { const box = ev.currentTarget.parentElement, next = box.querySelector("tbody:nth-of-type(4)"); box.querySelector(".unres-table").classList.remove("few"); ev.currentTarget.remove(); if (next) { next.tabIndex = -1; next.focus({ preventScroll: true }); } } }, t("hUnresRest", { n: rest })) : null));
   }
   sec.append(el("p", { class: "plate-foot", text: t(R.overall === "determined" ? "hFoot" : "hFootPartial") }));
   return sec;

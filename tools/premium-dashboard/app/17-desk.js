@@ -147,6 +147,7 @@ function pullOut(nth) {
 function deskSeen(x, li) {
   const key = seenKey(x), on = !SEEN.has(key), box = $("desk");
   pullOut(null); SEEN.set(key, on); lineSeen(li, on);
+  li.querySelector(".desk-seen").classList.toggle("drawn", on);
   const n = deskWaiting() || 0, old = box.querySelector(".desk-pic"), next = deskPicture(n), title = box.querySelector("#desk-needs-title");
   title.replaceWith(leadTitle("desk-needs-title", n === 1 ? "deskLeadOne" : n ? "deskLead" : "deskLeadNone", n));
   renderRail();
@@ -183,7 +184,7 @@ function deskLine(x, words, onOpen, chapter) {
   li.addEventListener("click", ev => { if (ev.target.closest("button, a") || String(window.getSelection() || "")) return; onOpen(li); });
   return li;
 }
-const tick = () => { const s = svg("svg", { class: "ico", viewBox: "0 0 20 20", "aria-hidden": "true" }); s.append(svg("path", { d: "M4.8 10.4l3.5 3.5 7-7.8" })); return s; };
+const tick = () => { const s = svg("svg", { class: "ico", viewBox: "0 0 20 20", "aria-hidden": "true" }); s.append(svg("path", { d: "M4.8 10.4l3.5 3.5 7-7.8", pathLength: "1" })); return s; };
 function needsSection(D, c) {
   const items = [...D.needs], all = items.length + (D.unplaced ? 1 : 0), n = deskWaiting() || 0;
   const sec = el("section", { class: "sec desk-needs" + (all ? "" : " is-empty"), id: "desk-needs", "aria-labelledby": "desk-needs-title" });
@@ -208,9 +209,10 @@ function needsSection(D, c) {
   return sec;
 }
 function runningSection(D) {
-  const sec = el("section", { class: "desk-running" + (D.running.length ? "" : " is-empty"), id: "desk-running", "aria-labelledby": "desk-running-title" });
+  // Nothing runs: nothing to say, and the picture has the place down to the foot of the window.
+  if (!D.running.length) return null;
+  const sec = el("section", { class: "desk-running", id: "desk-running", "aria-labelledby": "desk-running-title" });
   sec.append(el("h2", { id: "desk-running-title", text: t("deskRunning") }));
-  if (!D.running.length) { sec.append(el("p", { class: "empty-note", text: t("deskRunningNone") })); return sec; }
   sec.append(el("ol", null, D.running.map(x => {
     const e = catEntry(x.id), open = () => deskOpen({ id: x.id, ch: "execution" });
     const done = x.done != null ? x.done : e.scale.n, total = x.total != null ? x.total : e.scale.planned;

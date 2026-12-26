@@ -21,8 +21,8 @@
 // - What the contract does not give (the tutor's model, money, coverage, why a run failed) is said not to be given.
 "use strict";
 /* global $, AbortController, DEMO, IN, T, TextDecoder, WB_TOKEN, WB_VIEWS, clear, collectInstruments, el, fig,
-  helperAsk, ident, leadTitle, neState, neTouch, openDossier, render, roman, st, t, techDetails, wbAlert, wbLiveRedraw,
-  wbState */
+  helperAsk, ident, leadTitle, neModeNow, neStage, neState, neTouch, openDossier, render,
+  roman, st, t, techDetails, wbAlert, wbLiveRedraw, wbState */
 /* exported PR, neProto, prChooser, prLive, prSwitch, renderProto, teActive */
 
 const PR = globalThis.ObservatoryProtocols;
@@ -322,17 +322,17 @@ function teRedraw(all) {
     if (WB_VIEWS.has(st.view) && !(st.view === "new" && neProto() === "tutoreval")) wbLiveRedraw(true);
   }
   if (st.view !== "new" || neProto() !== "tutoreval" || !$("te-live")) return;
-  if (all) { const old = $("te-1"); if (old) old.replaceWith(tePlateOne()); }
+  if (all) { const old = $("te-1"); if (old) old.replaceWith(tePlateOne()); const slip = $("te-sum"); if (slip) slip.replaceWith(teSummary()); }
   const a = document.activeElement, id = a && a.id && $("te-live").contains(a) ? a.id : null;
   clear($("te-live")).append(...teLivePlates());
   if (id && $(id)) $(id).focus({ preventScroll: true });
 }
 function renderProto(box) {
   box.append(el("div", { id: "wb-alert", class: "wb-alert-box" }),
-    el("div", { class: "ne-top" }, leadTitle("ne-lead", "neLead"), prChooser(),
+    neStage(el("div", { class: "ne-top" }, leadTitle("ne-lead", "neLead"), prChooser(),
       el("div", { class: "ne-modes te-modes", role: "group", "aria-label": t("neModes") },
-        el("span", { class: "ne-mode te-mode", "aria-current": "true" }, el("span", { class: "ne-mode-name", text: t("teWay") }), el("span", { class: "ne-mode-line", text: t("teWayLine") })))),
-    tePlateOne(), el("div", { id: "te-live", class: "wb-live" }, ...teLivePlates()));
+        el("span", { class: "ne-mode te-mode", "aria-current": "true" }, el("span", { class: "ne-mode-name", text: t("teWay") }), el("span", { class: "ne-mode-line", text: t("teWayLine") }))), neModeNow(t("teWayLine"))),
+    tePlateOne(), teSummary()), el("div", { id: "te-live", class: "wb-live" }, ...teLivePlates()));
   wbAlert();
 }
 // Redrawn by the workbench's polling while TutorEval is on screen: whether Premium runs (the start waits for it).
@@ -405,7 +405,7 @@ function tePlateOne() {
   form.append(teRow("judge", t("teJudgeK"), el("span", { text: t("teJudgeV") }), t("teJudgeNote")));
   const sec = tePlate(1, "teKind_1", t("teTitle_1"));
   if (!w.helper) sec.append(el("p", { class: "te-need small", role: "note", text: DEMO ? t("teNeedDemo") : t("teNeedFile") }));
-  sec.append(el("div", { class: "ne-setup" }, form, teSummary()));
+  sec.append(form);
   return sec;
 }
 // What the form asks for, and what TutorEval is, beside it. Nothing here is a number from a run.
@@ -416,14 +416,14 @@ function teSummary() {
   const sel = t("teWay_" + f.way) + (TE.withCases(f.way) ? t("teSumCases", { n: f.caseIds.length }) : "") + (TE.withLimit(f.way) && Number.isSafeInteger(f.limit) ? t("teSumLimit", { n: f.limit }) : "");
   const facts = [[t("teSumProto"), t("prName_tutoreval") + " · " + t("prUnitWord_tutoreval")], [t("teFile"), f.file ? "artifacts/" + f.file : "—"], [t("teWayK"), sel],
     [t("teAttempt"), Number.isSafeInteger(f.attempt) ? String(f.attempt) : "—"], [t("teJudgeK"), t("teJudgeV")], [t("teSumWhere"), t("teSumWhereV")], [t("teSumElig"), t("teSumEligV")]];
-  box.append(el("dl", { class: "ne-facts" }, ...facts.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", null, v)])));
   const w = wbState();
   if (w.helper) {
     const ready = req.ok && !te.busy && !teActive();
     box.append(el("div", { class: "wb-actions" }, el("button", { type: "button", class: "btn-primary", id: "te-make", disabled: !ready, onclick: () => teMakePlan("plan") }, t(te.busy === "plan" ? "tePlanning" : "teMake")),
       req.ok ? null : el("span", { class: "small faint", text: t("teNeed_" + req.rule) })));
   }
-  box.append(el("p", { class: "small faint", text: t("teSumApart") }));
+  // the way on stands above what it stands on, as in the premium set's slip
+  box.append(el("dl", { class: "ne-facts" }, ...facts.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", null, v)])), el("p", { class: "small faint", text: t("teSumApart") }));
   return box;
 }
 

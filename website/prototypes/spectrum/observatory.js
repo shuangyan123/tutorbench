@@ -13,6 +13,8 @@
   /* The plants are drawn by the tool's own script (observatory/try/look/glass.js) from the tool's own flowers; the line
      drawings in the page stand in for them where that cannot be loaded. */
   var ob = document.querySelector(".ob"), glass = typeof GLASS === "undefined" ? null : GLASS, calm = matchMedia("(prefers-reduced-motion: reduce)"), sheet = document.createElement("canvas");
+  // a row shows a long conversation with its middle left out, as many turns as tools/build-observatory.mjs says (SHOWN)
+  function plantOf(box) { var d = plant(data.runs[+box.getAttribute("data-run")]); return box.tagName === "BUTTON" ? glass.fold(d, 4) : d; }
   function plant(d) { return { n: d.n, kind: d.k, levels: d.h, leaks: new Set(d.x), left: !!d.left, seed: d.s }; }
   /* one plant on one canvas of w by h: its foot at x, y; k is the size of its parts, step the length of one turn */
   function paint(canvas, d, o) {
@@ -33,25 +35,40 @@
     var c = canvasOf(box), as = [w, h, k, window.devicePixelRatio, box.getAttribute("data-run")].join();
     if (c.drawn === as) return;
     c.drawn = as;
-    paint(c, plant(data.runs[+box.getAttribute("data-run")]), { w: w, h: h, x: w / 2, y: h - k * .5, step: k * .5, k: k, sharp: box.tagName === "BUTTON" ? 1.4 : 1 });
+    paint(c, plantOf(box), { w: w, h: h, x: w / 2, y: h - k * .5, step: k * .5, k: k, sharp: box.tagName === "BUTTON" ? 1.4 : 1 });
   }
-  /* the large one beside the title fills its place, whatever its height, and grows up into it */
-  var growing = 0;
+  /* The large one beside the title is as large as its place allows, in height and in width, and grows up into it. The finer
+     sheet of flowers is fetched once the page has arrived, where the screen can show it. */
+  var finer = false;
   function standLarge(box, grow) {
-    var d = plant(data.runs[+box.parentNode.getAttribute("data-run")]), w = box.offsetWidth, h = box.offsetHeight, from = 0;
+    var d = plant(data.runs[+box.parentNode.getAttribute("data-run")]), w = box.offsetWidth, h = box.offsetHeight, from = 0, x = w * .46, k, step, n;
     if (!w || !h) return;
-    var first = narrow.matches && one.contains(box);
-    if (first) h = roomFor(box, d, w);
-    var k = Math.min(w * .3, (h - 28) / (d.n * .5 + 1.6)), step = Math.min(k * (first ? 3.4 : 1.15), (h - 28 - k * 1.6) / d.n), c = canvasOf(box), wide = Math.round(k * .7);   // a long leaf reaches past the place
-    c.style.left = -wide + "px"; c.place = { x: w * .46 + wide, y: h - 14, k: k, step: step };
-    cancelAnimationFrame(growing);
+    if (narrow.matches && one.contains(box)) {
+      h = roomFor(box, d, w);
+      k = Math.min(w * .3, (h - 28) / (d.n * .5 + 1.6)); step = Math.min(k * 3.4, (h - 28 - k * 1.6) / d.n);
+    } else {
+      var head = glass.height({ n: 0, kind: d.kind, left: d.left }, 0, 1) + .12;   // a hanging head takes less height than an open one
+      k = (h - 28) / (d.n * .5 + head);
+      for (n = 0; n < 4; n += 1) {
+        step = Math.min(k * 2, (h - 28 - k * head) / d.n);
+        var at = { x: x, y: 0, step: step, k: k, seed: d.seed }, far = glass.reach(d, at, k * .1);
+        if (far.right - far.left <= w) break;
+        k *= w / (far.right - far.left);
+      }
+      x = glass.stand(d, at, 0, w, k * .1);
+    }
+    var c = canvasOf(box), wide = Math.round(k * .7);   // a shadow reaches past the place
+    c.style.left = -wide + "px"; c.place = { x: x + wide, y: h - 14, k: k, step: step };
+    if (!finer && k * (window.devicePixelRatio || 1) > 190) { finer = true; if (document.readyState === "complete") fetchFiner(); else window.addEventListener("load", fetchFiner); }
+    cancelAnimationFrame(c.growing);
     (function frame(now) {
       from = from || now || 0;
       var u = grow && !calm.matches ? Math.min(1, ((now || from) - from) / 760) : 1;
-      paint(c, d, { w: w + 2 * wide, h: h, x: w * .46 + wide, y: h - 14, step: step, k: k, grow: u === 1 ? 1 : 1 - Math.pow(1 - u, 2) });
-      if (u < 1) growing = requestAnimationFrame(frame);
+      paint(c, d, { w: w + 2 * wide, h: h, x: x + wide, y: h - 14, step: step, k: k, grow: u === 1 ? 1 : 1 - Math.pow(1 - u, 2) });
+      if (u < 1) c.growing = requestAnimationFrame(frame);
     })(grow ? window.performance.now() : 0);
   }
+  function fetchFiner() { glass.large(function () { var box = one.querySelector(".ob-stand"); if (box && !room) standLarge(box); }); }
   /* On a phone the plant of the first screen stands at the right edge, from the foot of its conversation up to the middle of
      the screen, and the words go round it: a float before them takes its outline (.ob-float). */
   var float = plate.querySelector(".ob-float");
@@ -129,8 +146,7 @@
     on = button; on.setAttribute("aria-pressed", "true"); on.tabIndex = 0;
     var d = data.runs[+button.getAttribute("data-run")], say = zh() ? 1 : 0, card = el("div", "ob-big"), side = el("div"), who = el("p", "ob-who"), list = el("ol");
     card.setAttribute("data-k", d.k); card.setAttribute("data-run", button.getAttribute("data-run"));
-    // large, a plant fills its place whatever its height: the box of the line drawing is cut to it
-    var drawing = el("div", "ob-stand"), line = button.querySelector("svg").cloneNode(true), top = 60 - d.n * 46 / 15 - 12.6; line.setAttribute("viewBox", "0 " + top + " 20 " + (60 - top)); drawing.appendChild(line);
+    var drawing = el("div", "ob-stand"); drawing.appendChild(button.querySelector("svg").cloneNode(true));
     who.appendChild(el("b", "", data.kind[d.k][say])); who.appendChild(document.createTextNode((say ? "\u2002" : " ") + data.card[d.c][say] + " · " + d.w.replace(" (synthetic)", "")));
     list.lang = d.l === "zh" ? "zh-CN" : "en";
     // the first `keep` messages and the last two; the line between them says how many are left out
@@ -164,7 +180,7 @@
     if (!narrow.matches) {
       while (side.offsetHeight > place.clientHeight && keep > 1) tell(keep = Math.min(keep, d.t.length - 2) - 1);
       // (with a reader's own much larger type the place grows once, and keeps that height)
-      if (side.offsetHeight > place.clientHeight) place.style.height = side.offsetHeight + "px";
+      if (side.offsetHeight > place.clientHeight) place.style.minHeight = side.offsetHeight + "px";
     }
     // it leaves one row for another: the plant that was touched stays under the finger
     else if (touched) window.scrollBy({ top: button.getBoundingClientRect().top - top0, behavior: "instant" });
@@ -175,8 +191,8 @@
   plate.addEventListener("pointerleave", function () { window.clearTimeout(resting); lightKin(null); });
   // with a mouse the conversation has been seen by pointing: a press opens the whole of it in the tool. A finger sees it first
   plate.addEventListener("click", function (e) { var b = e.target.closest("[data-run]"); if (b && e.pointerType === "mouse" && !narrow.matches) enterRun(address(b), +b.getAttribute("data-run"), spotOf(b), b.querySelector("canvas")); else if (b) show(b, "touch"); });
-  // a plant of a row, half as large again under the pointer (observatory.css)
-  function spotOf(b) { var r = b.getBoundingClientRect(), k = parseFloat(getComputedStyle(b).fontSize) * 1.42; return { x: r.left + r.width / 2, y: r.bottom, k: k, step: k * .5 }; }
+  // a plant of a row, half as large again under the pointer (observatory.css); on its way it unfolds to all its turns
+  function spotOf(b) { var r = b.getBoundingClientRect(), k = parseFloat(getComputedStyle(b).fontSize) * 1.42; return { x: r.left + r.width / 2, y: r.bottom, k: k, step: k * .5 * plantOf(b).n / data.runs[+b.getAttribute("data-run")].n }; }
   plate.addEventListener("focusin", function (e) { var b = e.target.closest("[data-run]"); if (b && b.matches(":focus-visible")) { show(b, "keys"); lightKin(b); } });
   plate.addEventListener("focusout", function () { lightKin(null); });
   plate.addEventListener("keydown", function (e) {
@@ -190,7 +206,7 @@
     }
     if (plants[go]) { e.preventDefault(); plants[go].focus(); }
   });
-  narrow.addEventListener("change", function () { one.style.height = ""; show(on || start(), "language"); });
+  narrow.addEventListener("change", function () { one.style.minHeight = ""; show(on || start(), "language"); });
   document.addEventListener("langchange", function () { show(on || start(), "language"); });
   show(start(), "first");
 
@@ -397,7 +413,7 @@
   var ARRIVAL = "teachometry-arrival", room = null, fetched = false;
   function ahead() { if (fetched) return; fetched = true; var l = el("link"); l.rel = "prefetch"; l.href = ob.querySelector(".cta-ink").href.split("#")[0]; document.head.appendChild(l); }
   plate.addEventListener("pointerover", ahead, { once: true }); views.addEventListener("pointerover", ahead, { once: true });
-  if (glass) plate.addEventListener("pointerover", function () { glass.large(function () {}); }, { once: true });
+  if (glass) plate.addEventListener("pointerover", function () { if (!finer) { finer = true; fetchFiner(); } }, { once: true });
   // the tool's rail: folded where the reader folded it, or where the window is narrow
   function rail() { var kept = null; try { kept = window.localStorage.getItem("premium-dashboard-rail"); } catch { /* storage is optional */ } return kept === "compact" || (kept !== "full" && window.innerWidth <= 1199) ? 52 : 232; }
   function placeThere(d) {

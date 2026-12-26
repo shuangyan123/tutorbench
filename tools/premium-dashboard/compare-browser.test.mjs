@@ -95,7 +95,7 @@ async function withPage({ width = 1920, height = 1080, lang = "en", url = PAGE, 
       // What the compare plate shows, top to bottom.
       shown: () => page.call(() => {
         const box = document.getElementById("compare"), q = s => box.querySelector(s), all = s => [...box.querySelectorAll(s)];
-        const order = ["#cmp-a", ".cmp-sides", ".cmp-settings", ".cmp-core", ".cmp-dims", ".cmp-heads", "table.cmp-den", ".cmp-cover", ".spread.cmp"].map(s => q(s));
+        const order = ["#cmp-a", ".cmp-slip", ".cmp-heads", ".cmp-sides", ".cmp-settings", ".cmp-core", ".cmp-dims", "table.cmp-den", ".cmp-cover", ".spread.cmp"].map(s => q(s));
         const pos = order.map(n => (n ? n.getBoundingClientRect().top + window.scrollY : null));
         const dims = cls => all(".cmp-dims .dim." + cls).map(n => n.getAttribute("data-dim"));
         return {
@@ -672,4 +672,24 @@ test("1080p, 2K, 4K and a phone, both languages: no sideways scroll, a case open
       });
     }
   }
+});
+
+test("the open book: whether the two may be compared lies over the results, cases that differ come first, and a press on one leaves the page where it is", async () => {
+  await withPage({ width: 1440, height: 900 }, async h => {
+    await h.sample(); await h.compare();
+    const first = await h.call(() => {
+      const slip = document.querySelector(".cmp-slip"), s = slip.getBoundingClientRect(), rates = [...document.querySelectorAll(".cmp-head .cmp-rate, .cmp-heads .cmp-rate, .cmp-sides .cmp-rate")].map(n => n.getBoundingClientRect());
+      return { status: slip.dataset.status, core: document.querySelector(".cmp-core").dataset.status, sight: s.top > 0 && s.bottom < window.innerHeight, rates: rates.length, under: rates.every(b => b.top >= s.bottom - 1 && b.bottom < window.innerHeight) };
+    });
+    assert.equal(first.status, first.core, "the same status as the conditions in full");
+    assert.ok(first.sight && first.rates >= 2 && first.under, "status, then both rates, on the first screen: " + JSON.stringify(first));
+    // The pair of the demonstration: what is unlike on top.
+    const gaps = await h.call(() => [...document.querySelectorAll(".spread.cmp .srow[data-cell-status]")].filter(n => n.querySelector(".delta")).map(n => { const m = /[-−+]?\d+/u.exec(n.querySelector(".delta").textContent); return m ? Math.abs(Number(m[0].replace("−", "-"))) : -1; }));
+    assert.deepEqual(gaps, [...gaps].sort((a, b) => b - a), "the largest difference first");
+    const at = await h.call(() => { const b = document.querySelector(".spread.cmp .srow[data-cell-status] .cell-pick"); b.scrollIntoView({ block: "center", behavior: "instant" }); return Math.round(b.getBoundingClientRect().top); });
+    await h.call(() => { document.querySelector(".spread.cmp .srow[data-cell-status] .cell-pick").click(); return true; });
+    await sleep(300);
+    const now = await h.call(() => { const b = document.querySelector(".spread.cmp .srow[data-cell-status] .cell-pick"); return [Math.round(b.getBoundingClientRect().top), b.getAttribute("aria-expanded")]; });
+    assert.deepEqual(now, [at, "true"], "opened where it stood");
+  });
 });

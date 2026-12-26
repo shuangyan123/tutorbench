@@ -130,6 +130,7 @@ export default tseslint.config(
         location: "readonly",
         navigator: "readonly",
         Node: "readonly",
+        sessionStorage: "readonly",
         setTimeout: "readonly",
         TextEncoder: "readonly",
         URL: "readonly",

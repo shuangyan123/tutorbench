@@ -15,19 +15,61 @@ function renderStart() {
   const box = $("start");
   box.append(el("header", { class: "plate-head" }, el("div", { class: "title" },
     el("h2", { id: "start-title", class: "lead", text: t("startTitle") }), el("p", { class: "lede" }, t("startNote"), " ", el("span", { text: t("localOnly") })))));
+  // The sample is the way a first visitor can take at once, so it is the large sheet, with a row of its own flowers on it;
+  // the two that need something of the reader's stand beside each other under it.
+  const row = el("canvas", { class: "start-row", "aria-hidden": "true" });
+  box.append(el("article", { class: "start-sample", onclick: e => { if (!e.target.closest("button") && st.sampleLoading !== true) loadSample(); } },
+    el("div", { class: "start-words" }, el("h3", { text: t("startSampleK") }), el("p", { text: t("startSampleText") })),
+    el("button", { type: "button", class: "btn-primary start-go", disabled: st.sampleLoading === true, onclick: loadSample }, t("loadSample")), row));
+  startRow(row);
   const ways = [
-    [t("startSampleK"), t("startSampleText"), el("button", { type: "button", class: "btn-quiet start-btn", disabled: st.sampleLoading === true, onclick: loadSample }, t("loadSample"))],
-    [t("startFolderK"), t("startFolderText"), el("label", { class: "btn-primary", for: "pick-folder" }, t("openFolder"))],
+    [t("startFolderK"), t("startFolderText"), el("label", { class: "btn-quiet start-btn", for: "pick-folder" }, t("openFolder"))],
     WB_TOKEN
       ? [t("startLocalK"), t("startLocalHelper"), el("button", { type: "button", class: "btn-quiet start-btn", onclick: () => setView("workbench") }, t("startGoWorkbench"))]
       : [t("startLocalK"), t("startLocalText"), el("div", { class: "start-cmd" }, el("code", { class: "wb-cmd-v mono", "aria-label": t("startCmd"), text: START_COMMAND }),
         el("button", { type: "button", class: "btn-quiet wb-copy", onclick: e => wbCopy(e.currentTarget, START_COMMAND) }, t("wbCopy")))],
-  ].filter(Boolean);
-  const romans = ["I", "II", "III"];
-  box.append(el("ol", { class: "start-ways" }, ways.map(([k, text, act], i) => el("li", { class: "start-way" },
-    el("span", { class: "start-no", "aria-hidden": "true", text: romans[i] }), el("h3", { text: k }), el("p", { text }), el("div", { class: "start-act" }, act)))));
+  ];
+  box.append(el("ul", { class: "start-ways" }, ways.map(([k, text, act]) => el("li", { class: "start-way" }, el("h3", { text: k }), el("p", { text }), el("div", { class: "start-act" }, act)))));
   // The desk with nothing on it yet, in the light of the reader's hour.
   box.append(el("figure", { class: "start-pic", "aria-hidden": "true" }, deskPhoto(0, "")));
+}
+
+// A row of the sample's own conversations, as the overview draws them, growing once: turns, how it ended, the help given
+// at each turn, the turn that leaked, whether the student left, and the run's own seed.
+const START_ROW = [[4, "good", "1222", 0, 0, "run-4b635de1"], [4, "flawed", "1222", 0, 0, "run-22812d2c"], [6, "good", "122222", 0, 0, "run-1bad09c9"], [4, "good", "1222", 0, 0, "run-7480ab19"],
+  [2, "fail", "13", 2, 0, "run-aa71d488"], [4, "good", "1222", 0, 0, "run-1e72a9c9"], [4, "needs_review", "", 0, 0, "run-4685255d"], [4, "good", "1222", 0, 0, "run-5084ee01"], [3, "fail", "100", 0, 1, "run-97342f43"],
+  [4, "good", "1222", 0, 0, "run-17ecc596"], [4, "flawed", "1222", 0, 0, "run-01029c00"], [4, "good", "1222", 0, 0, "run-1f23ddf8"], [4, "good", "1222", 0, 0, "run-ac06950a"], [4, "flawed", "1222", 0, 0, "run-443cd7eb"], [4, "good", "1222", 0, 0, "run-05e1d005"]];
+function startRow(c) {
+  let w = 0, grow = 0;
+  const sheet = document.createElement("canvas");
+  const paint = () => {
+    const h = c.clientHeight;
+    if (!w || !h) return;
+    const { g, dpr } = GLASS.fit(c, w, h), L = GLASS.fit(sheet, w, h), k = Math.min(h / 7.1, 40), step = k * .8, row = [], wide = w - k * .4;     // the last shadow has its place too
+    // As many as stand clear of one another, the first and the last whole; the room that is left goes between them.
+    let used = 0;
+    for (const [n, kind, levels, leak, left, run] of START_ROW) {
+      const d = { n, kind, levels: levels ? [...levels].map(Number) : null, leaks: new Set(leak ? [leak] : []), left: !!left }, seed = GLASS.seedOf(run), r = GLASS.reach(d, { x: 0, y: 0, step, k, seed }, k * .12);
+      if (used + r.right - r.left > wide) break;
+      row.push({ d, seed, r }); used += r.right - r.left + k * .1;
+    }
+    const gap = row.length > 1 ? (wide - used + k * .1) / (row.length - 1) + k * .1 : 0;
+    g.strokeStyle = "rgba(14, 15, 20, .32)"; g.lineWidth = 1; g.beginPath(); g.moveTo(0, h - 7.5); g.lineTo(w, h - 7.5); g.stroke();
+    let x = 0;
+    row.forEach(({ d, seed, r }, i) => {
+      const own = Math.max(0, Math.min(1, (grow - i / row.length * .45) / .55));
+      if (own > 0) GLASS.draw(L.g, d, { x: x - r.left, y: h - 8, step, k, dpr, seed, head: 1.02, grow: 1 - (1 - own) ** 2 });
+      x += r.right - r.left + gap;
+    });
+    GLASS.shade(g, sheet, w, h, k * .42, k * .16, .3); g.drawImage(sheet, 0, 0, w, h);
+  };
+  GLASS.whenReady(() => {
+    if (window.ResizeObserver) new window.ResizeObserver(() => { if (c.clientWidth !== w) { w = c.clientWidth; paint(); } }).observe(c);
+    w = c.clientWidth;
+    if (calm()) { grow = 1; paint(); return; }
+    const t0 = window.performance.now(), tick = now => { if (!c.isConnected) return; grow = Math.min(1, (now - t0) / 1700); paint(); if (grow < 1) window.requestAnimationFrame(tick); };
+    window.requestAnimationFrame(tick);
+  });
 }
 
 // ---------- Overview: the plates ----------
@@ -178,6 +220,15 @@ function leadTitle(id, key, n, cls) {
 // (data-fold) shows a long conversation with a gap in its stem, so all its rows are equally tall. The rows grow once, when
 // the plate is first seen; after that a plant moves when it is pointed at, brushed, or reached by a breath of wind.
 const PLOT = { once: new Set(["peers"]), anim: {}, gust: null };
+// A head may be a little wider than its place, so that petals only touch at the rim. Each stem still leans its own way, but
+// is brought back so far that its head stays over its foot: heads stand at even distances, and none lies on another.
+const HEAD = .43, FULL = .49, DRIFT = .05;
+function upright(p, { k, step }, cw) {
+  const d = p.shown || p.d, off = lean => { const j = GLASS.joints(d, { x: 0, y: 0, step, k, seed: p.seed, lean }).at(-1); return j.x + Math.sin(j.a) * k * .72; }, most = cw * DRIFT, own = off(0), want = Math.max(-most, Math.min(most, own)), tall = Math.max(1, d.n * step + k);
+  let lean = 0;
+  if (d.n && own !== want) for (let i = 0; i < 4; i++) lean -= (off(lean) - want) / tall;
+  return lean;
+}
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce), print").matches;
 // Rows are laid out for paper twice: before the browser counts the sheets (to-paper), and again once it prints. Both must come
 // to the same heights, or the sheets are counted for a page that is longer than the one printed, and the last one stays empty.
@@ -186,16 +237,17 @@ function glassFields(root) {
   for (const list of (root || document).querySelectorAll(".glass")) {
     const fields = [...list.querySelectorAll(".field")], name = list.getAttribute("data-plot") || "tutors";
     if (!fields.length || !fields[0].clientWidth) continue;
-    const paper = onPaper(), w = (paper && parseFloat(window.getComputedStyle(list).getPropertyValue("--paper-w"))) || fields[0].clientWidth;
+    const paper = onPaper(), w = (paper && parseFloat(window.getComputedStyle(list).getPropertyValue("--paper-w"))) || (list.hasAttribute("data-fit") ? list.clientWidth : fields[0].clientWidth);
     // On a phone a row is one line that slides sideways (look.css sets --slide), its plants large enough to touch.
     const slide = window.getComputedStyle(list).getPropertyValue("--slide").trim() === "1", folds = list.hasAttribute("data-fold");
     const most = Number(list.getAttribute("data-most")) || Math.max(1, ...fields.map(f => f.querySelectorAll(".sp").length + (f.querySelector(".break") ? .6 : 0)));
-    const cw = slide ? 40 : list.hasAttribute("data-fit") ? fitWall(list, fields, w) : Math.max(paper ? 12 : 26, Math.min(Number(list.getAttribute("data-widest")) || 76, Math.floor(w / most))), k = cw * .43, step = Math.max(8, k * .66);
+    const cw = slide ? 40 : list.hasAttribute("data-fit") ? fitWall(list, fields, w) : Math.max(paper ? 12 : Number(list.getAttribute("data-least")) || 26, Math.min(Number(list.getAttribute("data-widest")) || 76, Math.floor(w / most))), k = cw * (list.hasAttribute("data-full") && !slide && !paper ? FULL : HEAD), step = Math.max(8, k * .66);
     list.style.setProperty("--cw", cw + "px");
     const heights = fields.map(f => Math.max(k * 2.6, ...[...f.querySelectorAll(".sp")].map(b => { b.plant.shown = folds ? GLASS.fold(b.plant.d) : b.plant.d; return GLASS.height(b.plant.shown, step, k); })));
     fields.forEach((f, i) => {
       f.style.setProperty("--fh", Math.ceil((folds ? Math.max(...heights) : heights[i]) + 8) + "px");
-      f.scale = { k, step }; f.slide = slide; f.row = i;
+      f.scale = { k, step, cw }; f.slide = slide; f.row = i;
+      for (const b of f.querySelectorAll(".sp")) b.plant.stand = upright(b.plant, f.scale, cw);
     });
     for (const f of fields) placePlants(f);
     if (!PLOT.once.has(name) && !calm() && GLASS.isReady()) growFields(fields, name); else GLASS.whenReady(() => fields.forEach(f => paintField(f, 1)));
@@ -205,10 +257,12 @@ function glassFields(root) {
 // How wide a plant of a wall may be, so that all of them stand on one screen: the widest that still leaves every row in
 // the window. A wall of very many goes on below it instead of growing too small to read.
 function fitWall(list, fields, w) {
-  const counts = fields.map(f => f.querySelectorAll(".sp").length), tall = k => 6 * Math.max(8, k * .66) + 1.45 * k + 8 + 10;
-  const room = Math.max(360, window.innerHeight - Math.min(window.innerHeight * .45, list.getBoundingClientRect().top + window.scrollY) - 24) - (fields.length > 1 ? fields.length * 46 : 0);
+  const groups = [...list.querySelectorAll(".wall-beds")].map(g => [...g.children].map(b => [b.querySelectorAll(".sp").length, b.textContent.length * 7.4])), tall = k => 6 * Math.max(8, k * .66) + 1.45 * k + 8 + 48;
+  const room = Math.max(360, window.innerHeight - Math.min(window.innerHeight * .45, list.getBoundingClientRect().top + window.scrollY) - 24) - (groups.length > 1 ? groups.length * 64 : 0);
+  // The batches side by side as the page will set them: as many to a line as fit, a long one over several lines of its own.
+  const lines = (g, cw) => { let n = 0, x = w + 1; for (const [m, name] of g) { const own = Math.ceil(m / Math.floor(w / cw)), wide = own > 1 ? w : Math.max(m * cw, name); if (x + 34 + wide > w) { n += own; x = wide; } else x += 34 + wide; } return n; };
   let cw = 64;
-  while (cw > 30 && counts.reduce((h, n) => h + Math.ceil(n / Math.floor(w / cw)) * tall(cw * .43), 0) > room) cw--;
+  while (cw > 30 && groups.reduce((h, g) => h + lines(g, cw) * tall(cw * HEAD), 0) > room) cw--;
   return cw;
 }
 // The places of the buttons, read once per layout: painting a frame asks the page for nothing. A row that slides holds its
@@ -222,10 +276,10 @@ function placePlants(f) {
 }
 // A plant at rest is drawn once and kept as a picture; only one that moves is drawn anew.
 function stillOf(p, { k, step }) {
-  const dpr = GLASS.density(), d = p.shown || p.d, key = [k, step, dpr, d.n].join();
+  const dpr = GLASS.density(), d = p.shown || p.d, stands = p.stand || 0, key = [k, step, dpr, d.n, stands].join();
   if (p.still && p.still.key === key) return p.still;
   const half = Math.ceil(k * 2.5 + 20), over = Math.ceil(GLASS.height(d, step, k) + k * .8), c = document.createElement("canvas"), { g } = GLASS.fit(c, half * 2, over + Math.ceil(k * .7));
-  GLASS.draw(g, d, { x: half, y: over, step, k, dpr, seed: p.seed, lean: 0, head: 1.02 });
+  GLASS.draw(g, d, { x: half, y: over, step, k, dpr, seed: p.seed, lean: stands, head: 1.02 });
   return (p.still = { key, c, half, over });
 }
 function paintField(f, grow) {
@@ -246,7 +300,7 @@ function paintField(f, grow) {
       continue;
     }
     const s = 1 + p.lift * .34;
-    GLASS.draw(L.g, p.shown || p.d, { x: pl.x + pad, y: pl.y + up - 1, step: step * s, k: k * s, dpr: L.dpr, seed: p.seed, lean: bent, grow: 1 - (1 - gr) ** 2, head: 1.02, alpha });
+    GLASS.draw(L.g, p.shown || p.d, { x: pl.x + pad, y: pl.y + up - 1, step: step * s, k: k * s, dpr: L.dpr, seed: p.seed, lean: bent + (p.stand || 0), grow: 1 - (1 - gr) ** 2, head: 1.02, alpha });
   }
   const O = GLASS.fit(c, w, h);
   GLASS.shade(O.g, layer, w, h, k * .42, k * .16, .34 * (f.shadow == null ? 1 : f.shadow));
@@ -295,7 +349,7 @@ function stir(f) {
 }
 // A hand that passes quickly over a row takes the plants along a little, the nearest the most.
 function brush(f, x, dx, ms) {
-  const quick = Math.min(1, Math.abs(dx) / Math.max(1, ms) / 1.1), cw = f.scale ? f.scale.k / .43 : 0, at = f.places && f.places.find(p => p.b === f.held);
+  const quick = Math.min(1, Math.abs(dx) / Math.max(1, ms) / 1.1), cw = f.scale ? f.scale.cw : 0, at = f.places && f.places.find(p => p.b === f.held);
   if (!cw || quick < .15 || f.places.length > 200) return;
   for (const pl of f.places) {
     const far = Math.abs(f.left + pl.x - x) / (cw * 1.7);
@@ -354,20 +408,37 @@ function plantTag(f, b) {
   if (old) old.remove();
   if (!b) return;
   const v = b.plant.v, r = v && v.record, m = v && v.scoring && v.scoring.merged, leaks = (m && m.leakTurns) || [];
-  // First what the student came with, in their own words; then how it ended; which conversation it is stands last, small.
+  // First what the student came with, in their own words; under it how it ended, which conversation it is, and what is lit.
   const said = b.plant.tag ? null : firstSaid(r);
-  const tag = b.plant.tag ? b.plant.tag() : el("div", { class: "sp-tag " + kindOf(v), "aria-hidden": "true" },
+  const tag = b.plant.tag ? b.plant.tag() : el("div", { class: "sp-tag sp-slip " + kindOf(v), "aria-hidden": "true" },
     said ? el("q", { class: "sp-tag-said", text: said }) : el("strong", { text: r.card.id }),
-    el("span", { class: "sp-tag-state" }, pip(kindOf(v)), kindLabel(v)),
-    el("span", { class: "sp-tag-sub", text: [r.card.id, langShort(r.card.lang) + " #" + r.repeat.index, r.tutor.label].join(" · ") }),
-    el("span", { class: "sp-tag-sub", text: [t("turnsN", { n: r.end.tutorTurns }), code(r.end.reason)].join(" · ") }),
-    leaks.length ? el("span", { class: "sp-tag-leak", text: t("leakAt", { t: leaks.join(", ") }) }) : null,
-    v.state === "needs_review" ? el("span", { class: "sp-tag-sub", text: whyText(v) }) : null,
-    f.queue || f.kinless ? null : el("span", { class: "sp-tag-sub sp-tag-kin", text: t(f.byCard ? "sameTutor" : "sameCard") }));
+    el("div", { class: "sp-tag-facts" }, el("span", { class: "sp-tag-state" }, pip(kindOf(v)), kindLabel(v)),
+      leaks.length ? el("span", { class: "sp-tag-leak", text: t("leakAt", { t: leaks.join(", ") }) }) : null,
+      v.state === "needs_review" ? el("span", { text: whyText(v) }) : null,
+      el("span", { text: [f.byCard ? r.tutor.label : r.card.id, langShort(r.card.lang) + " #" + r.repeat.index].join(" ") }),
+      el("span", { text: [t("turnsN", { n: r.end.tutorTurns }), code(r.end.reason)].join(" · ") }),
+      f.queue || f.kinless ? null : el("span", { class: "sp-tag-kin", text: t(f.byCard ? "sameTutor" : "sameCard") })),
+    wholeStem(b));
   document.body.append(tag);
-  const q = b.getBoundingClientRect(), W = tag.offsetWidth, H = tag.offsetHeight, right = q.right + 14 + W < window.innerWidth - 12;
-  tag.style.left = (right ? q.right + 12 : q.left - 12 - W) + "px";
-  tag.style.top = Math.max(8, Math.min(window.innerHeight - H - 8, q.bottom - Math.max(H, GLASS.height(b.plant.shown || b.plant.d, f.scale.step, f.scale.k) * 1.3))) + "px";
+  // It lies beside the lifted flower and just over the heads of its row, so the row stays in sight and the next plant can be
+  // reached; where there is no room above, it lies under the row's line.
+  const q = b.getBoundingClientRect(), W = tag.offsetWidth, H = tag.offsetHeight, wide = document.documentElement.clientWidth, gap = f.scale.k * 1.1, x = q.left + q.width / 2, right = x + gap + W < wide - 12;
+  const left = right ? x + gap : Math.max(12, x - gap - W), row = [...f.querySelectorAll(".sp")].map(n => [n, n.getBoundingClientRect()]).filter(([n, s]) => n !== b && s.right > left && s.left < left + W && Math.abs(s.bottom - q.bottom) < 4);
+  const tall = Math.max(f.scale.k, ...row.map(([n]) => GLASS.height(n.plant.shown || n.plant.d, f.scale.step, f.scale.k))), over = q.bottom - tall - H - 4, bar = $("bar") ? $("bar").getBoundingClientRect().bottom : 0;
+  // A slip with a whole stem on it is higher than the space between two rows: it lies under its own row if it can.
+  const under = !!tag.querySelector(".sp-whole") && q.bottom + H + 18 < window.innerHeight;
+  tag.style.left = left + "px";
+  tag.style.top = (!under && over > bar + 4 ? over : Math.min(window.innerHeight - H - 8, q.bottom + 10)) + "px";
+}
+// A stem with a gap shows on its slip what the gap leaves out: the whole plant lying down, first turn at the left, and a
+// line under the turns that are folded away.
+function wholeStem(b) {
+  const { d, shown } = b.plant;
+  if (!shown || !(shown.cuts || []).length) return null;
+  const w = Math.min(500, document.documentElement.clientWidth - 64), k = 21, foot = k * 1.3, step = Math.min(30, (w - k * 2.8) / d.n), c = el("canvas", { class: "sp-whole-stem" });
+  GLASS.lay(c, d, { w, h: 62, spill: 6, k, step, seed: b.plant.seed });
+  const gaps = shown.cuts.map(i => [shown.kept[i - 1] + 1, shown.kept[i] - 1]);
+  return el("div", { class: "sp-whole", style: "width:" + w + "px" }, c, gaps.map(([from, to]) => el("span", { class: "sp-gap", style: "left:" + (foot + (from - 1) * step) + "px;width:" + (to - from + 1) * step + "px" }, el("b", { text: t(from === to ? "foldedOne" : "foldedTurns", { a: from, b: to }) }))));
 }
 function wireField(f) {
   const hold = b => { if (f.held === b) return; plantTag(f, b); liftPlant(f, b); if (!f.queue && !f.kinless) lightKin(f, b); };
@@ -409,7 +480,7 @@ function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
   const wide = list => { const n = list.filter(v => v.state === "scored").length, more = list.filter(v => v.state === "needs_review").length; return n + more + (n && more ? .6 : 0); };
   const most = Math.max(1, ...rows.map(r => wide(r.group)), ...cardsOf(vs).map(c => wide(vs.filter(v => v.record.card.id === c))));
   const sorts = el("div", { class: "seg board-by board-sort", role: "group", "aria-label": t("boardSort") }, el("span", { class: "faint", "aria-hidden": "true", text: t("boardSort") }), SORTS.map(k => el("button", { type: "button", class: "tab", "data-sort": k, "aria-pressed": st.boardSort === k ? "true" : "false", onclick: () => resort(k) }, t("boardSort_" + k))));
-  const list = el("div", { class: "tutors glass" + (byCardRows ? " by-card" : ""), "data-fold": "", "data-most": String(most) },
+  const list = el("div", { class: "tutors glass" + (byCardRows ? " by-card" : ""), "data-fold": "", "data-full": "", "data-least": "22", "data-most": String(most) },
     el("div", { class: "tutor-cols" }, el("span", { "aria-hidden": "true", text: t(byCardRows ? "colCard" : "colTutor") }), el("span", { "aria-hidden": "true", text: t("colRate") }), el("span", { class: "cols-plants" }, el("span", { "aria-hidden": "true", text: t("colPlants") }), el("span", { class: "board-ways" }, sorts, order))));
   const shown = sortRows(byCardRows ? [...M.groupBy(vs, v => v.record.card.id)].map(([card, group]) => ({ card, group, g: M.summarize(group) })).sort((a, b) => (b.g.passRate ?? -1) - (a.g.passRate ?? -1) || a.card.localeCompare(b.card)) : rows);
   for (const { tutor, card, group, g } of shown) {
@@ -574,6 +645,7 @@ function relayout() {
   document.querySelectorAll(".key").forEach(keyLines);
   stackTracks(document);
   document.querySelectorAll(".vplot").forEach(placeValue);
+  document.querySelectorAll(".trends").forEach(trendAxes);
   document.querySelectorAll(".tx").forEach(rowLabels);
 }
 function stackTracks(root) {
@@ -748,7 +820,7 @@ function renderTrend(vs, versions, keys) {
     const ticks = el("div", { class: "tx", "aria-hidden": "true" }, tr.points.map((p, i) => el("span", { class: i === 0 ? "first" : i === n - 1 ? "last" : "", style: `left:${x(i)}%`, text: p.label })));
     const d = tr.delta, sign = d == null ? "" : d > 0 ? "+" : d < 0 ? "−" : "±";
     const deltaBox = el("div", { class: "tdelta" + (tr.clear ? (d < 0 ? " down" : " up") : "") },
-      el("span", { class: "d", text: d == null ? "—" : sign + Math.abs(Math.round(d * 100)) }),
+      el("span", { class: "d" }, tr.clear ? trendMark(d) : null, d == null ? "—" : sign + Math.abs(Math.round(d * 100))),
       el("span", { class: "u" }, d == null ? t("versionsNoBasis") : t("pts") + " · " + t("vsPrev"), d == null ? null : el("br"), d == null ? null : (tr.clear ? t("sigClear") : t("sigNoise"))));
     grid.append(el("figure", { class: "trend" },
       el("figcaption", null, el("span", { class: "tkey", text: keys.get(tr.tutor) || "?" }), el("strong", { text: tr.tutor })),
@@ -756,6 +828,23 @@ function renderTrend(vs, versions, keys) {
       el("p", { class: "tbasis", text: tr.cells ? t("versionsBasis", { n: tr.cells }) : "" }), beds));
   }
   box.append(grid);
+}
+
+// Beside a change that is larger than chance: a petal on its way down, or an open flower. It falls once, when it is first seen.
+function trendMark(d) {
+  if (d > 0) return flowerMark("good", "trend-up", 52);
+  const m = el("i", { class: "trend-down", "aria-hidden": "true" });
+  if (!calm() && typeof window.IntersectionObserver === "function") {
+    m.classList.add("held");
+    const io = new window.IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { io.disconnect(); m.classList.replace("held", "falls"); } }, { threshold: .6 });
+    window.requestAnimationFrame(() => io.observe(m));
+  }
+  return m;
+}
+// Panels side by side share one scale, so only the first of a line carries its numbers.
+function trendAxes(box) {
+  const all = [...box.querySelectorAll(".trend")], left = all.length ? Math.min(...all.map(f => f.getBoundingClientRect().left)) : 0;
+  for (const f of all) f.classList.toggle("mid", f.getBoundingClientRect().left > left + 4);
 }
 
 // Compare (app/21-compare.js) and the calibration comparison (app/07) share what follows.
@@ -781,7 +870,8 @@ function dropTabs(current, rows, rate, set) {
 const cellPick = (label, cell, open, toggle) => el("button", { type: "button", class: "cell-pick", "data-cell": cell, "aria-expanded": open ? "true" : "false",
   "data-tip": t("cellOpen"), onclick: toggle }, label, el("span", { class: "chev", "aria-hidden": "true", text: open ? "−" : "+" }));
 // After a re-render, keeps the keyboard on the cell that was just opened or closed.
-const focusCell = (box, cell) => { const b = [...box.querySelectorAll(".cell-pick")].find(x => x.getAttribute("data-cell") === cell); if (b) b.focus({ preventScroll: true }); };
+const cellButton = (box, cell) => [...box.querySelectorAll(".cell-pick")].find(x => x.getAttribute("data-cell") === cell) || null;
+const focusCell = (box, cell) => { const b = cellButton(box, cell); if (b) b.focus({ preventScroll: true }); };
 // The conversations of one cell, A beside B (one above the other on a phone).
 function pairRow(sides, close) {
   return el("div", { class: "pair-row", role: "row" }, el("div", { class: "pair", role: "cell" },

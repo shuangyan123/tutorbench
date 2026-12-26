@@ -2,11 +2,13 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, allNotes, clsOf, code, covText, crossLight, el, folderWord, foreignFolders, h3, hint, kappaText, latText, leadTitle,
+/* global judgeEl, judgeShort, $, sortable, M, allNotes, clsOf, code, covText, crossLight, el, folderWord, foreignFolders, h3, hint, kappaText, latText, leadTitle,
   openRun, pct0, saveZip, shortHash, st, sumText, t, usd, usdDiff, usdFine, whenShort */
 /* exported renderOps */
 
 // ---------- Run checks ----------
+// The panel's own judges first, those who stand in after them.
+const standIn = id => /^alt/iu.test(id), byPanel = (a, b) => standIn(a) - standIn(b) || a.localeCompare(b, "en", { numeric: true });
 function renderOps(vs) {
   const box = $("ops");
   // In a dossier this plate is the batch's execution: its own row and calls only. How the judges agreed is in the
@@ -18,7 +20,7 @@ function renderOps(vs) {
   const sum = M.disagreementSummary(vs.filter(v => v.state !== "other_version"));
   const invalid = {};
   for (const v of vs) for (const j of v.judgeErrors) invalid[j.judgeId] = (invalid[j.judgeId] || 0) + 1;
-  const judges = [...new Set([...Object.keys(sum.byJudge), ...Object.keys(invalid)])].sort();
+  const judges = [...new Set([...Object.keys(sum.byJudge), ...Object.keys(invalid)])].sort(byPanel);
   const items = Object.entries(sum.byItem).sort((a, b) => b[1] - a[1]);
   const maxMin = Math.max(0, ...judges.map(j => (sum.byJudge[j] || {}).minority || 0));
   // A count column like its neighbours: the number stands right under its heading; the bar beside it is drawn only
@@ -26,11 +28,11 @@ function renderOps(vs) {
   const bar = (n, max) => el("div", { class: "barcell end" }, max > 0 ? el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + Math.round(100 * n / max) + "%" })) : null, el("span", { class: "num", text: String(n) }));
   const left = el("div", { class: "block" }, el("h3", { text: t("judgesTitle") }),
     el("p", { class: "small muted", text: t("judgesSummary", { n: sum.total, runs: sum.runsWith }) }),
-    judges.length ? el("div", { class: "scroll-x" }, el("table", null,
+    judges.length ? el("div", { class: "scroll-x" }, sortable(el("table", { class: "judges-table" },
       el("thead", null, el("tr", null, el("th", { text: t("judge") }), el("th", { class: "num", text: t("minority") }), el("th", { class: "num", text: t("ties") }), el("th", { class: "num", text: t("invalidOutputs") }))),
-      el("tbody", null, judges.map(j => el("tr", null, el("td", { class: "mono", text: j }),
+      el("tbody", null, judges.map(j => el("tr", null, el("td", null, judgeEl(j)),
         el("td", { class: "num" }, bar((sum.byJudge[j] || {}).minority || 0, maxMin)), el("td", { class: "num", text: (sum.byJudge[j] || {}).tie || 0 }),
-        el("td", { class: "num" + (invalid[j] ? " stopped" : ""), text: invalid[j] || 0 })))))) : null,
+        el("td", { class: "num" + (invalid[j] ? " stopped" : ""), text: invalid[j] || 0 }))))), "judges")) : null,
     items.length ? el("p", { class: "small muted", text: t("topItems", { list: items.slice(0, 4).map(([k, n]) => code(k) + " " + n).join(" · ") }) }) : null);
   const rows = st.dataset.batches.filter(b => !dossier || b.batchId === st.f.batch).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const runCost = vs.reduce((n, v) => n + (M.costs(v.record).run || 0), 0);
@@ -79,7 +81,7 @@ function batchTable(rows) {
       el("th", { scope: "row", class: "dt-id" }, toggle || el("span", { class: "mono", text: b.batchId })),
       classCell(raw),
       statusCell(b.status),
-      el("td", { class: "num dt-when", text: b.createdAt ? whenShort(b.createdAt) : "—" }),
+      el("td", { class: "num dt-when", "data-v": b.createdAt || "", text: b.createdAt ? whenShort(b.createdAt) : "—" }),
       // A bar says how far a batch got; one that did all it planned needs none.
       el("td", { class: "dt-bar" }, pctDone < 100 ? el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + pctDone + "%" })) : null),
       el("td", { class: "num dt-done", "data-k": t("progress"), "data-of": "/ " + (b.planned ?? "?"), text: String(b.done) }),
@@ -102,33 +104,35 @@ function batchTable(rows) {
     if (toggle) toggle.addEventListener("click", flip);
     return group;
   });
-  return el("div", { class: "scroll-x" }, el("table", { class: "aligned batch-table bcalls-table" }, head, groups));
+  return el("div", { class: "scroll-x" }, sortable(el("table", { class: "aligned batch-table bcalls-table" }, head, groups), "batches", { units: () => groups.slice(), cell: { 4: 5 } }));
 }
 
 // Each pair of judges, item by item: Cohen's kappa for the verdict and the five checks, Spearman's rho for the help level,
-// each with its plain agreement and count in the hover. The deeper the square, the better the two agree; one that cannot
-// be worked out stays paper. Pairs that never scored the same conversation are left out.
+// each with its plain agreement and count in the hover. The fuller the ring of ink, the better the two agree; one that
+// cannot be worked out is dashed. Pairs that never scored the same conversation are left out.
 function judgeAgreementBlock(ja) {
   const block = el("div", { class: "block agree-block" }, h3(t("jaTitle"), t("jaNote")));
-  const pairs = ja.pairs.filter(p => p.runs);
+  const pairs = ja.pairs.filter(p => p.runs).map(p => (byPanel(p.a, p.b) > 0 ? { ...p, a: p.b, b: p.a } : p)).sort((p, q) => byPanel(p.b, q.b) && (standIn(p.b) !== standIn(q.b)) ? byPanel(p.b, q.b) : byPanel(p.a, q.a) || byPanel(p.b, q.b));
   if (!pairs.length) { block.append(el("p", { class: "empty-note", text: t("jaNone") })); return block; }
   const label = k => (k === "verdict" ? t("agree_verdict") : code(k));
+  const pairName = p => judgeShort(p.a) + " · " + judgeShort(p.b);
+  // A drop of ink in a ring: full agreement fills it (the area is the figure), agreement by chance leaves it empty.
+  const drop = (v, i) => el("span", { class: "ja-ring" + (v == null ? " none" : ""), "aria-hidden": "true" }, v > 0 ? el("i", { class: "blot", style: `--d:${Math.round(41 * Math.sqrt(Math.min(1, v)))}px;--i:${i % 6}` }) : null);
   const cell = (p, k) => {
-    const x = p.items[k], name = p.a + " · " + p.b + " · " + label(k);
-    if (!x.n) return el("td", { class: "ja", "data-col": label(k) }, el("span", { class: "ja-sq none" }));
+    const x = p.items[k], name = pairName(p) + " · " + label(k);
+    if (!x.n) return el("td", { class: "ja", "data-col": label(k) }, drop(null, 0));
     const rho = k === "helpLevel", v = rho ? x.rho : x.kappa;
     const tip = rho ? t("jaRhoTip", { p: name, r: kappaText(x.rho), a: x.agree, n: x.n, o: pct0(x.observed) })
       : t("jaKappaTip", { p: name, k: x.kappa == null ? t("agreeKappaNull") : kappaText(x.kappa), a: x.agree, n: x.n, o: pct0(x.observed), c: pct0(x.chance) });
-    const deep = v == null ? 0 : Math.max(0, Math.min(1, v));
     return el("td", { class: "ja", "data-col": label(k), "data-tip": tip, tabindex: "0", "aria-label": tip },
-      el("span", { class: "ja-sq" + (v == null ? " none" : deep > .52 ? " deep" : ""), style: v == null ? null : `--deep:${Math.round(6 + 86 * deep)}%`, text: v == null ? "" : kappaText(v) }));
+      drop(v, k.length + p.a.length), el("span", { class: "ja-n", text: v == null ? "" : kappaText(v) }));
   };
   const grid = el("table", { class: "ja-table" },
     el("thead", null, el("tr", null, el("th", { text: t("jaPair") }), el("th", { class: "num", text: t("jaRuns") }), ja.items.map(k => el("th", { class: "num", text: label(k) })))),
-    el("tbody", null, pairs.map(p => el("tr", null, el("th", { scope: "row", class: "mono", text: p.a + " · " + p.b }), el("td", { class: "num", "data-col": t("jaRuns"), text: String(p.runs) }),
+    el("tbody", null, pairs.map(p => el("tr", null, el("th", { scope: "row", "data-tip": p.a + " · " + p.b, text: pairName(p) }), el("td", { class: "num", "data-col": t("jaRuns"), text: String(p.runs) }),
       ja.items.map(k => cell(p, k))))));
   block.append(crossLight(el("div", { class: "scroll-x" }, grid), [...grid.querySelectorAll("tr")]),
-    el("p", { class: "ja-key small muted" }, el("span", { class: "ja-ramp", "aria-hidden": "true" }), t("jaKey")));
+    el("p", { class: "ja-key small muted" }, el("span", null, drop(0, 0), t("jaKey0")), el("span", null, drop(1, 1), t("jaKey1")), el("span", null, drop(null, 0), t("jaKey"))));
   return block;
 }
 
@@ -180,13 +184,14 @@ function batchCalls(raw) {
     scripted.length ? el("p", { class: "small faint", text: t("scriptedNoInput", { m: scripted.map(m => m.model).join(", ") }) }) : null);
 
   // Transport errors and retries, with what became of the conversation.
-  const tRows = tr.map(x => el("tr", null, el("td", null, runButton(x.runId)), el("td", { class: "num", text: "#" + x.n }), el("td", { text: t("role_" + x.role) }),
-    el("td", { class: x.error ? "stopped" : "muted", text: x.error ? code(x.error) : t("retryOk") }),
+  // What went wrong and what came of it lead, in the width the plate has; the numbers of the call stand behind.
+  const tRows = tr.map(x => el("tr", null, el("td", { class: "tr-what " + (x.error ? "stopped" : "muted"), text: x.error ? code(x.error) : t("retryOk") }),
+    el("td", null, x.replacedBy ? [t("replacedBy") + " ", runButton(x.replacedBy)] : code(x.status === "unscored" ? x.endReason : x.status)),
+    el("td", null, runButton(x.runId)), el("td", { class: "small", text: t("role_" + x.role) }), el("td", { class: "num small", text: "#" + x.n }),
     el("td", { class: "num small", text: x.retry ? (x.retryDelayMs / 1000).toFixed(1) + " s" : "—" }),
-    el("td", { class: "num small", text: x.costEstimated ? t("atReservation", { v: usd(x.usd) }) : usd(x.usd) }),
-    el("td", { class: "small" }, x.replacedBy ? [t("replacedBy") + " ", runButton(x.replacedBy)] : code(x.status === "unscored" ? x.endReason : x.status))));
-  const trBlock = el("div", { class: "block" }, el("h4", { text: t("transportTitle") }),
-    tr.length ? smallTable([t("conversation"), { text: t("call"), num: true }, t("role"), t("error"), { text: t("retryWait"), num: true }, { text: t("charged"), num: true }, t("then")], tRows)
+    el("td", { class: "num small", text: x.costEstimated ? t("atReservation", { v: usd(x.usd) }) : usd(x.usd) })));
+  const trBlock = el("div", { class: "block" + (tr.length ? " bc-wide" : "") }, el("h4", { text: t("transportTitle") }),
+    tr.length ? smallTable([t("error"), t("then"), t("conversation"), t("role"), { text: t("call"), num: true }, { text: t("retryWait"), num: true }, { text: t("charged"), num: true }], tRows, "tr-table")
       : el("p", { class: "small muted", text: t("noTransport") }));
 
   // What the observed role's calls used (the student in calibration, the tutor in evaluation); "not measured" is never 0.

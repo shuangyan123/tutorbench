@@ -31,12 +31,13 @@ def opening(S, var):
 
 PARTS = {**{f"soil{i}": ("earth", i, (-.62, -.16, .62, .30)) for i in range(3)}, **{f"half{i}": ("opening", i, (-.72, -.2, .72, 1.42)) for i in range(4)}}
 
+DIM = dict(room=.80, window=640, sun=300, exposure=0)      # earth is dark: under the flowers' full light it turns to sand
 def render(out, ppu, spp, only):
     import bpy, specimen as S
     S.OUT, S.PPU, S.SPP = out, ppu, spp; os.makedirs(out, exist_ok=True)
     for name, (kind, i, f) in PARTS.items():
         if only and name not in only: continue
-        S.reset(); globals()[kind](S, i * 11 + 3 if kind == "earth" else i); s = bpy.context.scene; cam = bpy.data.cameras.new("c"); cam.type = "ORTHO"; o = bpy.data.objects.new("c", cam); s.collection.objects.link(o); s.camera = o
+        S.reset(DIM if kind == "earth" else S.SHADE["good4"] if i % 2 else S.LIGHT); globals()[kind](S, i * 11 + 3 if kind == "earth" else i); s = bpy.context.scene; cam = bpy.data.cameras.new("c"); cam.type = "ORTHO"; o = bpy.data.objects.new("c", cam); s.collection.objects.link(o); s.camera = o
         x0, y0, x1, y1 = f; W, H = x1 - x0, y1 - y0; cam.ortho_scale = max(W, H); t = math.radians(24 if kind == "earth" else 0)      # earth is seen a little from above
         up = np.array([0, math.sin(t), math.cos(t)]); c = np.array([(x0 + x1) / 2, 0, 0]) + up * (y0 + y1) / 2 + np.array([0, -math.cos(t), math.sin(t)]) * 20; o.location = tuple(c); o.rotation_euler = (math.radians(90) - t, 0, 0)
         s.render.resolution_x, s.render.resolution_y = round(W * ppu), round(H * ppu); s.render.filepath = os.path.join(out, name + ".png"); bpy.ops.render.render(write_still=True); print("done", name, flush=True)

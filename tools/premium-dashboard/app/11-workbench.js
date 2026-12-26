@@ -3,7 +3,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, NURSERY, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort,
+/* global $, CODES, GLASS, M, NURSERY, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort,
   leadTitle, mark, neRefresh, openDossier, openRun, openSettings, pip, preOfAnswer, rcRevoke, render, renderNewLive,
   renderRailFoot, renderStatus, roman, rrRevoke, rrWatch, spGate, st, t, teActive, techDetails, verAfterHello, verSync,
   whenShort */
@@ -45,7 +45,8 @@ const WB_CAL_FIELDS = [["student-tape", "wbStudentTape"], ["expectations", "wbEx
 
 function wbState() {
   if (!st.wb) {
-    st.wb = { helper: WB_TOKEN ? { hello: null, error: null } : null, suggest: null,
+    // path: the one path of the setup's sentence that is open ("all" for every one), or null.
+    st.wb = { helper: WB_TOKEN ? { hello: null, error: null } : null, suggest: null, path: null,
       setup: { target: "run", config: "", cards: "", tape: "", "judge-prompts": "", "card-id": "", out: "runs/premium",
         ...Object.fromEntries(WB_CAL_FIELDS.map(([k]) => [k, ""])) },
       base: null, edits: {}, saved: null, plans: [], planSel: null, planCall: null, streams: [], streamSel: null, live: null, run: null, busy: null, error: null, timer: null, polling: false,
@@ -388,13 +389,21 @@ function wbSetup() {
   const list = (id, items) => el("datalist", { id }, ...(items || []).map(v => el("option", { value: v })));
   const sug = w.suggest || {};
   const lists = { config: sug.configs, cards: sug.cards, tape: sug.tapes, "judge-prompts": sug.judgePrompts, "student-tape": sug.tapes };
-  const mats = el("div", { class: "wb-mats" });
-  mats.append(el("div", { class: "wb-target", role: "radiogroup", "aria-label": t("wbTarget") },
+  const target = el("div", { class: "wb-target", role: "radiogroup", "aria-label": t("wbTarget") },
     ...["run", "calibrate"].map(v => el("label", { class: "wb-seg" + (s.target === v ? " on" : "") },
-      el("input", { type: "radio", name: "wb-target", value: v, checked: s.target === v, onchange: () => { s.target = v; wbTouch(); renderWorkbench(); } }), t("wbTarget_" + v)))));
+      el("input", { type: "radio", name: "wb-target", value: v, checked: s.target === v, onchange: () => { s.target = v; wbTouch(); renderWorkbench(); } }), t("wbTarget_" + v))));
+  // The materials read as one sentence; each word in it opens its own path below, and the last word opens them all.
+  const say = el("div", { id: "wb-say" }), mats = el("div", { class: "wb-mats", id: "wb-mats", onkeydown: e => {
+    if (e.key !== "Enter" && e.key !== "Escape") return;
+    const f = e.target.closest(".wb-field");
+    if (!f || w.path === "all") return;
+    e.preventDefault(); if (e.key === "Escape") e.target.value = s[f.dataset.path] || ""; e.target.blur(); wbOpenPath(null);
+    const word = document.querySelector('#wb-say [data-path="' + f.dataset.path + '"]');
+    if (word) word.focus();
+  } });
   const field = (k, label, optional) => {
     const id = "wb-f-" + k;
-    mats.append(el("label", { class: "wb-field", for: id }, el("span", { class: "wb-field-k", text: t(label) }),
+    mats.append(el("label", { class: "wb-field", for: id, "data-path": k }, el("span", { class: "wb-field-k", text: t(label) }),
       el("input", { id, type: "text", class: "mono", value: s[k] || "", spellcheck: "false", autocomplete: "off", list: lists[k] ? id + "-list" : null,
         placeholder: k === "probe-id" ? t("wbProbeIdsHint") : optional ? t("wbOptional") : null,
         // A key typed is a change already: the confirmation goes at once, not when the field is left.
@@ -403,21 +412,46 @@ function wbSetup() {
           s[k] = e.target.value.trim(); wbTouch();
           if (k === "config" && w.helper && s[k]) wbLoadConfig(s[k]);
           else if (k === "config" && !s[k]) { w.cfgReq++; w.loading = null; w.base = null; w.edits = {}; w.saved = null; renderWorkbench(); }
-          else { wbSetupActions(); renderWorkbenchLive(); }
+          else { wbSetupActions(); wbSay(); renderWorkbenchLive(); }
         } }),
       lists[k] ? list(id + "-list", lists[k]) : null));
   };
   for (const [k, label] of WB_FIELDS) field(k, label, k === "judge-prompts" || k === "card-id");
-  if (s.target === "calibrate") {
-    mats.append(el("h4", { class: "wb-sub", text: t("wbCalMaterials") }));
-    for (const [k, label] of WB_CAL_FIELDS) field(k, label, true);
-  }
+  if (s.target === "calibrate") for (const [k, label] of WB_CAL_FIELDS) field(k, label, true);
   const vars = w.base ? wbVariables(w.base) : el("p", { class: "small faint wb-vars-empty", text: w.loading ? t("wbConfigReading", { p: w.loading }) : w.helper ? t("wbVarsEmptyHelper") : t("wbVarsEmptyFile") });
-  sec.append(el("div", { class: "wb-setup" }, el("div", { class: "wb-col" }, el("h3", { text: t("wbMaterials") }), mats),
-    el("div", { class: "wb-col" }, el("h3", { text: t("wbVariables") }), vars)));
+  sec.append(target, say, mats, el("div", { class: "wb-col" }, el("h3", { text: t("wbVariables") }), vars));
   sec.append(el("div", { id: "wb-setup-actions", class: "wb-actions-box" }));
+  wbSay(say, mats);
   setTimeout(wbSetupActions, 0);
   return sec;
+}
+// "With the configuration …, evaluate the cards in …": a word for each path, written short (the whole path on hover); a
+// path that is missing asks for itself. What may be added stands in a small line under the sentence until it is there.
+const wbShort = v => { const x = v.replace(/\\/gu, "/").replace(/\/+$/u, "").split("/"); return x.length > 1 ? x.slice(-2).join("/") : v; };
+function wbSay(box, fields) {
+  const say = box || $("wb-say"), mats = fields || $("wb-mats"), w = wbState(), s = w.setup;
+  if (!say || !mats) return;
+  const cal = s.target === "calibrate", held = say.contains(document.activeElement) ? document.activeElement.dataset.path : null;
+  const word = (k, text, cls) => el("button", { type: "button", class: "wb-word" + (cls ? " " + cls : ""), "data-path": k, "aria-expanded": String(w.path === k), "aria-controls": "wb-mats",
+    "data-tip": s[k] || null, onclick: () => wbOpenPath(w.path === k ? null : k) }, text);
+  const of = k => (s[k] ? word(k, k === "config" && w.base ? w.base.config.batchId || wbShort(s[k]) : k === "card-id" ? s[k] : wbShort(s[k])) : word(k, t("wbAsk_" + k), "ask"));
+  const parts = [t(cal ? "wbSayCal" : s["card-id"] ? "wbSayOne" : "wbSayRun"), s["judge-prompts"] ? t("wbSayPrompts") : null, t("wbSayTape")].filter(Boolean).join(t("wbSayComma")) + t("wbSayStop");
+  const more = [["judge-prompts", "wbJudgePrompts"], ...(cal ? WB_CAL_FIELDS : [["card-id", "wbCardId"]])];
+  const set = cal ? more.filter(([k]) => s[k] && k !== "judge-prompts") : [], open = more.filter(([k]) => !s[k]);
+  clear(say);
+  say.append(el("p", { class: "wb-say" }, ...parts.split(/(\{[a-z-]+\})/u).filter(Boolean).map(x => (x[0] === "{" ? of(x.slice(1, -1)) : x))));
+  if (set.length) say.append(el("p", { class: "wb-more small" }, el("span", { class: "faint", text: t("wbCalMaterials") }), ...set.map(([k, label]) => word(k, t(label) + " " + wbShort(s[k])))));
+  say.append(el("p", { class: "wb-more small" }, open.length ? el("span", { class: "faint", text: t("wbSayMore") }) : null, ...open.map(([k, label]) => word(k, t(label))), word("all", t(w.path === "all" ? "wbPathsLess" : "wbPathsAll"), "all")));
+  mats.hidden = !w.path;
+  for (const f of mats.querySelectorAll(".wb-field")) f.hidden = w.path !== "all" && f.dataset.path !== w.path;
+  mats.classList.toggle("all", w.path === "all");
+  if (held) { const b = say.querySelector('[data-path="' + held + '"]'); if (b) b.focus({ preventScroll: true }); }
+}
+function wbOpenPath(k) {
+  const w = wbState();
+  w.path = k; wbSay();
+  const f = k && k !== "all" ? $("wb-f-" + k) : null;
+  if (f) { f.focus({ preventScroll: true }); f.select(); }
 }
 // The variables people change between runs; everything else in the config stays as it is.
 function wbVariables(base) {
@@ -810,10 +844,30 @@ function wbAfterLoad(open) {
 }
 
 // ---------- Plate II: the plan ----------
-const wbStatusPip = s => pip(s === "ready" ? "good" : s === "partial" ? "needs_review" : "fail");
 // opts, from the new evaluation (app/18): pick false leaves out the choice of plan (its plan is the one its form made),
 // note goes under the heading, empty replaces the empty state's words, replan makes the plan again from its own form,
 // reread reads the form's materials again, and hold, when set, says why the run command is not given yet.
+// Small numbers in words, as a sentence says them.
+const wbCount = n => (t("wbNumbers").split(" ")[n] || String(n));
+function wbAnswer(plan) {
+  const u = plan.unchecked.length, b = plan.blockers.length, more = key => t(u === 1 ? key + "1" : key + "N", { n: wbCount(u) });
+  if (plan.status === "blocked") return b ? t(b === 1 ? "wbCannot1" : "wbCannotN", { n: wbCount(b) }) : t("wbCannot");
+  if (plan.command.executionRequiresAuthorization) return t("wbCanAsk");
+  if (plan.ledger.status === "unavailable") return u ? more("wbUnsure") : t("wbUnsure");
+  return u ? more("wbCan") : t("wbCan");
+}
+// What stands in the way, what to mind and what was not checked, right under the answer. An unchecked item opens and says
+// why nobody can know it yet.
+function wbIssues(plan) {
+  const row = i => {
+    const why = CODES[st.lang]["why." + i.code] || null;
+    return why ? el("li", null, el("details", { class: "wb-why" }, el("summary", null, code(i.code), el("span", { class: "faint small", text: t("wbStage_" + i.stage) })), el("p", { class: "small", text: why }), el("p", { class: "mono faint small", text: i.code })))
+      : el("li", null, wbCode(i), el("span", { class: "faint small", text: wbDot + t("wbStage_" + i.stage) }));
+  };
+  const group = (key, items, cls) => (items.length ? el("div", { class: "wb-issues " + cls }, el("h3", { text: t(key) }), el("ul", null, ...items.map(row))) : null);
+  return plan.blockers.length || plan.warnings.length || plan.unchecked.length
+    ? el("div", { class: "wb-issue-grid" }, group("wbBlockers", plan.blockers, "block"), group("wbWarnings", plan.warnings, "warn"), group("wbUnchecked", plan.unchecked, "unchecked")) : null;
+}
 function wbPlanPlate(entry, opts) {
   const o = opts || {};
   const w = wbState(), sec = wbSection(2);
@@ -824,7 +878,8 @@ function wbPlanPlate(entry, opts) {
     el("select", { id: "wb-plan-pick", onchange: e => { if (e.target.value === "") return; w.planSel = Number(e.target.value); w.streamSel = null; renderWorkbenchLive(); } },
       !entry ? el("option", { value: "", text: "—", selected: true }) : null,
       ...w.plans.map((p, i) => { const o = el("option", { value: String(i), text: p.path + wbDot + t("wbStatus_" + p.plan.status) }); if (p === entry) o.selected = true; return o; }))) : null;
-  sec.append(wbHead(2, "wbKindPlan", plan ? t("wbQ_plan") : t("wbPlanNone"), pickPlan, plan ? plan.batchId || t("wbPlanNoBatch") : null));
+  // The question is answered in the title: it can run, it can run with so many things unchecked, or it cannot.
+  sec.append(wbHead(2, "wbKindPlan", plan ? wbAnswer(plan) : t("wbPlanNone"), pickPlan, plan ? plan.batchId || t("wbPlanNoBatch") : null));
   if (o.note) sec.append(o.note);
   if (!plan) {
     sec.append(el("p", { class: "small faint", text: o.empty || (picked ? t("wbPlanNoneFor", { b: picked.batchId }) : w.helper ? t("wbPlanEmptyHelper") : t("wbPlanEmptyFile")) }));
@@ -833,15 +888,15 @@ function wbPlanPlate(entry, opts) {
   const verified = entry.source === "helper" ? (entry.coreVerified ? t("wbVerifiedCore") : t("wbVerifiedNo")) : t("wbVerifiedPage");
   const cards = plan.cards.map(c => c.id + "@" + c.version).join(", ");
   const n = plan.counts;
-  // First what the plan is and whether it can run (OBS-002 B-1R, progressive disclosure): its state and size, then what
+  // First whether it can run and what is in the way or unchecked (OBS-002 B-1R, progressive disclosure), then its size, what
   // it evaluates and how it runs. Engineering identifiers fold into the technical details at the end of the plate.
   // What can stop or limit a run never folds: a refused check, an unreadable ledger, blockers, warnings and unchecked
   // conditions, the plan being out of date.
+  const issues = wbIssues(plan);
+  if (issues) sec.append(issues);
   sec.append(el("div", { class: "rates inst-rates" },
-    fig(t("wbPlanStatus"), [wbStatusPip(plan.status), " " + t("wbStatus_" + plan.status)], null, { cls: "word wb-st-" + plan.status, tip: t("wbStatusTip_" + plan.status) }),
-    fig(t("wbPositions"), String(n.jobs), t("wbCountsLine", { n: n.new, c: n.complete, r: n.restart, u: n.unknown }), { tip: t("wbPositionsTip") }),
-    fig(t("wbBlockers"), String(plan.blockers.length), plan.blockers.length ? null : t("wbNone"), { cls: plan.blockers.length ? "over" : null }),
-    fig(t("wbUnchecked"), String(plan.unchecked.length), plan.warnings.length ? t("wbWarningsN", { n: plan.warnings.length }) : null, { tip: t("wbUncheckedTip") })));
+    fig(t("wbPositions"), String(n.jobs), null, { tip: t("wbPositionsTip") }), fig(t("wbCount_new"), String(n.new)), fig(t("wbCount_complete"), String(n.complete), n.complete ? t("wbCountSkipped") : null),
+    fig(t("wbCount_restart"), String(n.restart)), n.unknown ? fig(t("wbCount_unknown"), String(n.unknown)) : null));
   const ledgerText = t("wbLedger_" + plan.ledger.status) + (plan.ledger.batchStatus ? wbDot + plan.ledger.batchStatus : "");
   const ledgerOff = plan.ledger.status === "unavailable";
   const refused = entry.source === "helper" && !entry.coreVerified;
@@ -883,11 +938,6 @@ function wbPlanPlate(entry, opts) {
       el("ul", null, ...diff.map(d => el("li", { text: d.what === "config" ? t("wbDiffConfig", { a: sha(d.shown), b: sha(d.planned) }) : t("wbDiffCards", { a: cards(d.shown), b: cards(d.planned) }) }))),
       w.helper ? el("button", { type: "button", class: "btn-quiet wb-reread", disabled: !!w.busy, onclick: () => (o.reread || wbReread)() }, t("wbReread")) : null));
   }
-  if (plan.blockers.length || plan.warnings.length || plan.unchecked.length) {
-    const group = (key, items, cls) => (items.length ? el("div", { class: "wb-issues " + cls }, el("h3", { text: t(key) }),
-      el("ul", null, ...items.map(i => el("li", null, wbCode(i), el("span", { class: "faint small", text: wbDot + t("wbStage_" + i.stage) })))) ) : null);
-    sec.append(el("div", { class: "wb-issue-grid" }, group("wbBlockers", plan.blockers, "block"), group("wbWarnings", plan.warnings, "warn"), group("wbUnchecked", plan.unchecked, "unchecked")));
-  }
   // The bed of the plan's conversations stands once on the page: here until the run has begun, then with its progress.
   if (plan.jobs.length) sec.append(done && wbBedFits(plan, st0.state) ? el("p", { class: "wb-see small" }, el("button", { type: "button", class: "btn-quiet", onclick: () => { const b = document.querySelector(".wb-progress-bed"); if (b) b.scrollIntoView({ behavior: "smooth", block: "center" }); } }, t("wbSeeBed", { n: plan.jobs.length }))) : wbMatrix(plan));
   const cmd = WB.runCommand(plan);
@@ -915,7 +965,7 @@ function wbMatrix(plan, how) {
   const table = el("table", { class: "wb-matrix" });
   table.append(el("thead", null, el("tr", null, el("th", { scope: "col", class: "wb-seat", text: m.probe ? t("wbProbe") : t("wbTutor") }),
     ...m.cols.map(c => el("th", { scope: "col" }, el("span", { class: "mono", text: c.cardId }), el("span", { class: "faint wb-col-lang", text: " " + langShort(c.lang) }))))));
-  const body = el("tbody"), counts = new Map();
+  const body = el("tbody"), counts = new Map(), has = new Set(big || !st.dataset ? [] : st.dataset.runs.map(r => r.runId));
   for (const seat of m.seats) {
     const tutor = plan.tutors.find(x => x.id === seat);
     body.append(el("tr", null, el("th", { scope: "row", class: "wb-seat" }, el("span", { class: "mono", text: seat }),
@@ -930,8 +980,10 @@ function wbMatrix(plan, how) {
           const s = h.state(j), w = h.word(j);
           if (!counts.has(w)) counts.set(w, { s, n: 0 });
           counts.get(w).n++;
-          return el("span", { class: "bp", "data-k": j.runId, "data-s": s, role: "img", "aria-label": "#" + j.repeatIndex + " " + w,
-            "data-tip": ["#" + j.repeatIndex, w, j.runId.slice(0, 16) + "…", j.restartOf ? t("wbRestartOf", { r: j.restartOf.slice(0, 16) + "…" }) : null].filter(Boolean).join(wbDot) });
+          // A conversation whose record is here opens from its place in the bed.
+          const here = has.has(j.runId), said = "#" + j.repeatIndex + " " + w;
+          return el(here ? "button" : "span", { class: "bp", type: here ? "button" : null, tabindex: here ? "-1" : null, "data-k": j.runId, "data-s": s, role: here ? null : "img", "aria-label": here ? said + ". " + t("wbReadThis") : said,
+            "data-tip": ["#" + j.repeatIndex, w, j.runId.slice(0, 16) + "…", j.restartOf ? t("wbRestartOf", { r: j.restartOf.slice(0, 16) + "…" }) : null].filter(Boolean).join(wbDot) + (here ? "\n" + t("wbReadThis") : s === "open" || s === "wait" ? "\n" + t("wbNotRead") : "") });
         })));
       })));
   }
@@ -939,9 +991,27 @@ function wbMatrix(plan, how) {
   box.append(table);
   if (!big) {
     NURSERY.bed(box, h.id + "/" + plan.batchId);
+    wbReadFromBed(box);
     box.append(el("div", { class: "bed-key" }, ...[...counts].map(([w, c]) => el("span", null, NURSERY.mark(c.s), w + " ", el("span", { class: "num", text: fmtInt(c.n) })))));
   }
   return box;
+}
+// A press on a place opens its conversation, which grows from there. The bed is one stop for Tab; the arrows walk along it.
+function wbReadFromBed(box) {
+  const all = [...box.querySelectorAll("button.bp")];
+  if (!all.length) return;
+  all[0].tabIndex = 0;
+  box.addEventListener("click", ev => {
+    const b = ev.target.closest("button.bp");
+    if (!b) return;
+    const r = b.getBoundingClientRect(), k = r.width * .46;
+    openRun(b.dataset.k, false, null, { x: r.left + r.width / 2, y: r.bottom - r.width * .16, k, step: k * .92, seed: GLASS.seedOf(b.dataset.k) });
+  });
+  box.addEventListener("keydown", ev => {
+    const i = all.indexOf(ev.target), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[ev.key];
+    if (i < 0 || to == null || !all[to]) return;
+    ev.preventDefault(); all[i].tabIndex = -1; all[to].tabIndex = 0; all[to].focus();
+  });
 }
 // ---------- Plate III: calls and money ----------
 // In an all-replay plan every amount is the price table's estimate for calls nobody pays for; a second sub-line says so.

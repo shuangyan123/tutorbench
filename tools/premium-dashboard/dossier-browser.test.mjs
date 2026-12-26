@@ -144,7 +144,7 @@ test("the catalogue finds an evaluation by batch id, filters on what the files s
         ends: rows.filter(r => r.classList.contains('day-end')).length, days: new Set(ids.map(day)).size,
         endsRight: rows.every((r, i) => r.classList.contains('day-end') === (i < rows.length - 1 && day(r.dataset.id) !== day(rows[i + 1].dataset.id))),
         sysCol: document.querySelectorAll('#cat-list tbody .cat-sys').length > 0, heads: document.querySelectorAll('#cat-list .cat-ghead').length,
-        pressed: document.querySelector('#cat-list .cat-by [aria-pressed="true"]').dataset.by }; })()`);
+        pressed: document.querySelector('#cat-list .cat-by [data-by][aria-pressed="true"]').dataset.by }; })()`);
     assert.deepEqual(byTime, { same: true, ends: byTime.days - 1, days: byTime.days, endsRight: true, sysCol: true, heads: 0, pressed: "time" });
     await h.click('#cat-list .cat-by [data-by="system"]');
     const grouped = await h.eval(`(() => { const es = catalogueNow().entries, ids = [...document.querySelectorAll('.cat-row')].map(r => r.dataset.id);
@@ -162,7 +162,7 @@ test("the catalogue finds an evaluation by batch id, filters on what the files s
     await sleep(200);
     await h.eval("location.hash = '#catalogue?by=system'; true");
     await sleep(300);
-    assert.equal(await h.eval("document.querySelector('#cat-list .cat-by [aria-pressed=\"true\"]').dataset.by"), "system", "a link opens it by system");
+    assert.equal(await h.eval("document.querySelector('#cat-list .cat-by [data-by][aria-pressed=\"true\"]').dataset.by"), "system", "a link opens it by system");
     await h.click('#cat-list .cat-by [data-by="time"]');
     assert.equal(await h.eval("location.hash"), "#catalogue");
 
@@ -654,7 +654,7 @@ test("B2-UX-01: one line per evaluation on a wide paper, the second row on deman
       assert.deepEqual(await h.call(i => { const r = document.querySelector(`.cat-row[data-id="${CSS.escape(i)}"]`); return [r.querySelector(".cat-more").getAttribute("aria-expanded"), r.querySelector("tr.dt-notes").hidden]; }, id), ["true", false]);
       assert.deepEqual(await cols(), before, lang + ": opening a second row moves no column");
       // A click on the line (not on its button) closes it again, as on the Run checks lists.
-      await h.click(`.cat-row[data-id="${id}"] .cat-line .cat-elig`);
+      await h.click(`.cat-row[data-id="${id}"] .cat-line .cat-purp`);
       assert.equal(await h.call(i => document.querySelector(`.cat-row[data-id="${CSS.escape(i)}"] tr.dt-notes`).hidden, id), true);
       await h.click("#cat-list .cat-every");
       assert.equal(await h.eval("[...document.querySelectorAll('#cat-list tr.dt-notes')].every(tr => !tr.hidden)"), true, "every second row at once");
@@ -893,4 +893,51 @@ test("a printed dossier leaves no sheet empty, on A4 and on Letter", async () =>
       }
     });
   }
+});
+
+test("the catalogue as a shelf: one back for each evaluation, a card for the one pointed at, the arrows go along it, a press opens it", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    await h.eval("setView('catalogue'); true"); await sleep(200);
+    await h.eval("document.querySelector('.cat-as [data-as=\"shelf\"]').click(); true"); await sleep(200);
+    const at = () => h.eval("(() => { const b = document.querySelector('.shelf-book.out'); return [b.dataset.id, document.querySelector('.shelf-name').textContent]; })()");
+    const books = await h.eval("[...document.querySelectorAll('.shelf-book')].map(b => ({ id: b.dataset.id, w: Number(b.style.getPropertyValue('--w')), n: catEntry(b.dataset.id).scale.n, cloth: b.style.getPropertyValue('--y'), system: catEntry(b.dataset.id).system }))");
+    assert.equal(books.length, await h.eval("DOS.select(catalogueNow().entries, st.catalogue || st.cat).length"), "one for each");
+    assert.ok(books.every(a => books.every(b => a.n <= b.n ? a.w <= b.w : true)), "a thicker back never holds less");
+    assert.equal(new Set(books.map(b => b.system + b.cloth)).size, new Set(books.map(b => b.system)).size, "one cloth for a system");
+    assert.equal(await h.eval("location.hash"), "#catalogue?as=shelf", "the address keeps it");
+    const [first, name] = await at();
+    assert.equal(first, books[0].id);
+    await h.eval("document.querySelector('.shelf-book.out').focus(); document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); true");
+    const [second, next] = await at();
+    assert.equal(second, books[1].id);
+    assert.notEqual(next, name, "the card is the next one's");
+    assert.equal(await h.eval("document.querySelectorAll('.shelf-book[tabindex=\"0\"]').length"), 1, "one stop for the Tab key");
+    await h.eval("document.querySelector('.shelf-book.out').click(); true");
+    await h.until("st.view === 'dossier'", "the dossier");
+    assert.equal(await h.eval("st.dossier.id"), second);
+  });
+});
+
+test("a dossier opens with what it comes to: the counts of its flowers add up, each opens its own conversations, and the foot says what comes next", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    await h.eval(`openDossier(${JSON.stringify(PILOT)}); true`);
+    await h.until("!!document.querySelector('.dos-tally')", "the counts");
+    const r = await h.eval(`(() => {
+      const vs = st.dataset.runs.filter(x => x.batchId === "synthetic-pilot-02").map(x => M.runView(x, st.dossier.version || "synthetic-panel-v1", st.dataset.latestCard, st.dataset.supersededBy));
+      return { said: document.querySelector(".dos-said").textContent, n: [...document.querySelectorAll(".dos-count")].map(b => [b.className.split(" ")[1], Number(b.querySelector(".num").textContent)]),
+        next: (document.querySelector(".dos-step-g") || {}).textContent, scored: DOS.premiumConclusion(vs, M).all.scored, review: vs.filter(v => v.state === "needs_review").length };
+    })()`);
+    const of = kind => (r.n.find(x => x[0] === kind) || [0, 0])[1];
+    assert.equal(of("good") + of("flawed") + of("fail"), r.scored, "every conversation that counts is under one flower");
+    assert.equal(of("needs_review"), r.review, "those that wait for a person stand apart");
+    for (const [kind, n] of r.n) if (kind !== "needs_review") assert.ok(new RegExp("\\b" + n + "\\b", "u").test(r.said), r.said + " says " + n);
+    assert.ok(r.next && r.next.length > 8, "the next chapter in a line: " + r.next);
+    const [kind, n] = r.n.find(x => x[0] === "fail");
+    await h.eval(`document.querySelector(".dos-count.${kind}").click(); true`);
+    await h.until("st.dossier.ch === 'evidence'", "the evidence");
+    await sleep(200);
+    assert.equal(await h.eval("document.querySelectorAll('#runs tr[data-run]').length"), n);
+  });
 });

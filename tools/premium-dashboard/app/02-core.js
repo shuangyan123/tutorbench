@@ -2,13 +2,13 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global SAMPLE_ZH, SORTS, CODES, NURSERY, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
+/* global noteView, MOTION, SAMPLE_ZH, SORTS, CODES, NURSERY, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId, readOnAt,
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare, cmpSideList,
   renderInstruments, renderOps, renderProbes, renderQuota, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrumentFile, tutorKeys, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
   neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad */
-/* exported DEMO, remark, crossLight, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
+/* exported judgeName, judgeShort, judgeEl, DEMO, readAddress, remark, crossLight, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
   oneOf, when, whenShort, whoOf, whyText, runParams, runParamsOut */
 
 const M = globalThis.PremiumDashboardModel;
@@ -44,7 +44,7 @@ const st = {
   // A link that names more than a view waits here until a dataset that has what it names is loaded.
   pendingHash: initialHash(),
   // Quota: the files read (ledger rows, snapshots), synthetic receipts for the sample, the clock, and the worked-out view.
-  quota: null, q: null, qAllChecks: false,
+  quota: null, q: null, qAllChecks: false, qPick: null,
   // Other evaluations: TutorEval results, Tutor Health reports and P1 audits, read as they are (instruments.js).
   inst: null,
   // Workbench: the setup form, plans and progress streams read or asked for, and the local helper's state (app/11).
@@ -173,7 +173,9 @@ function load(input, source) {
   }
   closeDrawer();
   render();
-  if (open) { openRun(open.runId, false, open.focus, arriving(open.runId)); syncHash(); }
+  // The other language's page of the website, come to from the middle of this view (app/24): the same place.
+  try { const at = JSON.parse(sessionStorage.getItem("observatory-at")); sessionStorage.removeItem("observatory-at"); if (at) readOnAt(at); } catch { /* it opens at its top */ }
+  if (open) { openRun(open.runId, false, open.focus, arriving(open.runId)); STEP.at = null; syncHash(); }
   // A dossier asked for before its run's output folder was open (after an offline run, app/11): opened once it is read,
   // and only when the folder read is that run's output (not a folder holding an older batch of the same id).
   wbAfterLoad(!!open);
@@ -189,7 +191,7 @@ function resetNav() {
   const versions = st.dataset.judgeVersions;
   st.f = { batch: "all", version: versions.length ? versions[0] : null, lang: "all", cards: "latest", tutor: "all", card: "all" };
   st.runFilter = { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false };
-  st.limit = 100; st.calibSel = null; st.callsOpen = null; st.probeSel = null; st.valueAxis = null; st.qAllChecks = false;
+  st.limit = 100; st.calibSel = null; st.callsOpen = null; st.probeSel = null; st.valueAxis = null; st.qAllChecks = false; st.qPick = null;
   st.cmpCell = null; st.cmpDrop = "all"; st.ccCell = null; st.ccDrop = "all"; st.cmpRun = null;
 }
 // The sample's scripts, added as script elements (the page's policy allows its own scripts and nothing else), once.
@@ -662,6 +664,16 @@ function pip(kind) {
 }
 const mark = v => el("span", { class: "state" }, pip(kindOf(v)), kindLabel(v));
 const langShort = l => (l === "zh-CN" ? t("langZh") : l === "en" ? t("langEn") : l);
+// A judge by its place in the panel ("j2" is the second judge, "alt1" the stand-in); one with a name of its own keeps it.
+// Where a judge is shown, the id is a hover away (judgeEl).
+const NTH = { zh: [..."一二三四五六七八九十"], en: ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth"] };
+function judgeName(id) {
+  const m = /^(j|judge|alt|alternate)-?(\d{1,2})?$/iu.exec(String(id)), n = m ? Number(m[2] || 1) : 0, nth = n && NTH[st.lang][n - 1];
+  if (!nth) return String(id);
+  return /^a/iu.test(m[1]) ? (n === 1 ? t("judgeAlt") : t("judgeAltNth", { n: nth })) : t("judgeNth", { n: nth });
+}
+const judgeShort = id => judgeName(id).replace(t("judgeWord"), "");
+const judgeEl = (id, cls) => el("span", { class: "judge-name" + (cls ? " " + cls : ""), "data-tip": judgeName(id) === String(id) ? null : id, text: judgeName(id) });
 // Who a run is: a probe run by its probe (its tutor is a replayed tape with no label), any other by its tutor.
 const colon = () => (st.lang === "zh" ? "：" : ": ");
 const whoOf = r => (r.probe ? r.probe.probeId : r.tutor.label || r.tutor.id);
@@ -678,6 +690,7 @@ function whyText(v) {
 function setView(view) {
   // The rail stays in reach beside an open conversation: going to another view closes it.
   if (!$("drawer").hidden) closeDrawer("quiet");
+  noteView(view);
   st.view = view;
   render();
 }
@@ -741,11 +754,57 @@ function runParams(p) {
   if (p.ftutor || p.fcard || p.fversion) rf.focus = { tutor: p.ftutor || null, card: p.fcard || null, version: p.fversion || null, cardVersion: (p.fcard && p.fcardv) || null };
   return complete;
 }
+// A step for the browser's Back: another view, another dossier or chapter, or a conversation opened over one. Filters and
+// picks, and the conversations walked through while one is open, change the address of the step they are made on.
+const STEP = { at: null, moving: false, leaving: 0 };
+const OVER = ["run", "attempt", "msg"];
+const placeOf = () => st.view + (st.view === "dossier" && st.dossier ? "|" + st.dossier.id + "|" + st.dossier.ch : "");
 function syncHash() {
-  // A link still waiting for its runs folder stays in the address until that folder is loaded.
-  if (!st.dataset || st.pendingHash) return;
-  const h = "#" + M.encodeViewState(st.view, hashState());
-  if (h !== location.hash) try { history.replaceState(null, "", h); } catch { /* the address is a convenience only */ }
+  // A link still waiting for its runs folder stays in the address until that folder is loaded; one being gone to is read first.
+  if (!st.dataset || st.pendingHash || STEP.moving || STEP.leaving) return;
+  const h = "#" + M.encodeViewState(st.view, hashState()), was = STEP.at, at = { place: placeOf(), run: !!openRunId };
+  STEP.at = at;
+  if (h === location.hash) return;
+  const same = !was || was.place === at.place, kept = history.state || {};
+  try {
+    // A conversation put away again goes back to the step it was opened from, so Back never leads through one already read.
+    if (same && was && was.run && !at.run && kept.over) {
+      STEP.leaving = setTimeout(() => { STEP.leaving = 0; syncHash(); }, 600);
+      history.back();
+    } else if (was && (!same || was.run !== at.run)) history.pushState({ over: same && at.run, limit: st.limit }, "", h);
+    else history.replaceState({ over: !!kept.over, limit: st.limit }, "", h);
+  } catch { /* the address is a convenience only */ }
+}
+// The browser went a step back or on, or a link was put in the address bar: show what it names. Where only the conversation
+// over the view differs, the view under it stays as it is.
+function readAddress() {
+  const own = STEP.leaving;
+  clearTimeout(STEP.leaving); STEP.leaving = 0;
+  // The page went back itself, for a conversation it put away: what the reader pressed meanwhile stands, and the address follows.
+  if (own) { STEP.at = { place: STEP.at.place, run: false }; syncHash(); return; }
+  st.pendingHash = null;
+  const bare = ({ view, params }) => JSON.stringify([view, Object.entries(params).filter(([k]) => !OVER.includes(k)).sort()]);
+  const to = M.decodeViewState(location.hash), now = M.decodeViewState("#" + M.encodeViewState(st.view, hashState()));
+  const settle = open => {
+    if (open) openRun(open.runId, false, open.focus);
+    else if (!$("drawer").hidden) closeDrawer();
+    STEP.moving = false; STEP.at = { place: placeOf(), run: !!openRunId };
+    syncHash();
+  };
+  const read = () => { const res = applyHash(location.hash); if (!res.complete && st.source.kind === "sample") st.pendingHash = location.hash; return res; };
+  if (bare(to) === bare(now)) { settle(to.params.run ? read().open : null); return; }
+  STEP.moving = true;
+  MOTION.turn(() => {
+    try {
+      // A link names the whole state: the filters kept for each dossier and for the other views start again from it.
+      scopeReset();
+      resetNav();
+      const res = read(), kept = history.state;
+      if (kept && kept.limit > st.limit) st.limit = kept.limit;
+      render();
+      settle(res.open);
+    } finally { STEP.moving = false; }
+  });
 }
 // Puts a link's view on screen, as far as the loaded dataset has what it names. complete is false when it names a
 // batch, run, setup or filter value this dataset does not have; open is the conversation to open, if any.

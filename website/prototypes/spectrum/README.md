@@ -460,7 +460,9 @@ Its copy is `OBSERVATORY` in
   and where to go next. (`assets/observatory/atlas-close.webp`, the tool's own flowers near by, is the menu's and the share card's picture of it.) Section colour: the tool's own indigo ink (`--lead: #3a46a0`, `observatory.css`).
 - The page opens on Plate I as live drawings (`tools/observatory-plate.json`): point at a specimen and it says
   how that conversation went, while the same card's plants stay lit in every row and the rest step back. A click (on a
-  phone, the link under the conversation) opens that conversation in the tool, by its run id in the address. From 1500 px
+  phone, the link under the conversation) opens that conversation in the tool, by its run id in the address. The five rows are
+  one height: a long conversation shows its first turns and its last, never without a turn that leaked, and the number at the gap
+  counts them all. On a phone each tutor is one line that slides sideways. The large flower fills the place over its row, up to the bar. From 1500 px
   the first screen is wider than the page's column. What the pointer passes over never moves the page: the conversation has a place of one height
   (a long one is told with fewer messages), the views' names stay where they are, and on a phone the plant that was touched
   stays under the finger; the hit test points at every one of them. The flowers are the tool's own (`observatory/try/look/glass.js` and its parts sheet, drawn
