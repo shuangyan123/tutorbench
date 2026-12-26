@@ -202,9 +202,9 @@ function keepPick(kind) {
 function lightPicks() { for (const f of $("board").querySelectorAll(".tutors .field")) stir(f); }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && st.boardPick && $("drawer").hidden && $("find").hidden && !$("board").hidden) keepPick(null); });
 // The flower of one kind of conversation, alone and small, beside a word.
-function flowerMark(kind, cls, size = 44) {
+function flowerMark(kind, cls, size = 44, seed = .5) {
   const c = el("canvas", { class: cls || "flower-mark", "aria-hidden": "true" }), z = size / 44;
-  GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, size, size); GLASS.draw(g, { n: 0, levels: [], leaks: new Set(), left: false, kind }, { x: (kind === "fail" ? 14 : 20) * z, y: (kind === "fail" ? 26 : 34) * z, step: 1, k: (kind === "bud" ? 26 : kind === "good" ? 17.5 : 21) * z, dpr, seed: .5 }); });
+  GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, size, size); GLASS.draw(g, { n: 0, levels: [], leaks: new Set(), left: false, kind }, { x: (kind === "fail" ? 14 : 20) * z, y: (kind === "fail" ? 26 : 34) * z, step: 1, k: (kind === "bud" ? 26 : kind === "good" ? 17.5 : 21) * z, dpr, seed }); });
   return c;
 }
 // A plant with its parts named. Each row of words is [name, meaning, part, class]: the part is "head", "seed", the number

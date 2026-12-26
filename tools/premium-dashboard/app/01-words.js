@@ -1166,7 +1166,7 @@ Object.assign(T.zh, {
   deskLead: "{n} 件事等你", deskLeadOne: "{n} 件事等你", deskLeadNone: "没有事在等你", deskGroup_crit: "停下了", deskGroup_warn: "要看一眼", deskGroup_info: "还没开始",
   deskLight_morning: "清早的光", deskLight_day: "白天的光", deskLight_evening: "傍晚的光", deskLight_night: "夜里的灯", deskPile: "桌上 {n} 份卷宗，一件事一份", deskPileOne: "桌上 1 份卷宗，是等你的那件事",
   colTutor: "导师", colRate: "通过率", colPlants: "一株花是一段对话，点开读原文", scoredN: "{n} 段", keyPending: "虚圈：还有待审", eventTip: "学生这句话里的行为，原代码：{e}", stageTip: "学生自报的阶段", levelTip: "这一轮给了多少帮助，0 到 3", deskChTip: "点这一行，打开到这一章",
-  roomBack: "回到{v}", roomPrev: "上一段", roomNext: "下一段", roomAt: "{i} / {n}", roomTeacher: "导师", roomStudent: "学生", roomAppendix: "附录", roomOk: "其余 {n} 项通过", roomAllOk: "{n} 项都通过", roomJump: "第 {n} 轮", roomMajorityNo: "多数判为否：{checks}",
+  roomBack: "回到{v}", roomPrev: "上一段", roomNext: "下一段", roomAt: "第 {i} 段，共 {n}", roomTeacher: "导师", roomStudent: "学生", roomAppendix: "附录", roomOk: "其余 {n} 项通过", roomAllOk: "{n} 项都通过", roomJump: "第 {n} 轮", roomMajorityNo: "多数判为否：{checks}",
   viewDesk: "案头", deskNeeds: "需要你", deskRunning: "正在执行", deskRecent: "最近",
   deskAsOf: "读取于 {t}", deskAsOfTip: "案头只看文件里写的状态，以读取文件的那一刻为准；之后的变化，要重新打开文件夹才会出现。",
   deskColEval: "评测", deskColWhat: "事项", deskColCh: "打开到", deskColBasis: "依据", deskColProgress: "进度", deskColDone: "已完成", deskColLast: "最后记录",
@@ -1447,7 +1447,7 @@ Object.assign(T.en, {
   deskLead: "{n} things wait for you", deskLeadOne: "{n} thing waits for you", deskLeadNone: "Nothing waits for you", deskGroup_crit: "Stopped", deskGroup_warn: "To look at", deskGroup_info: "Not started",
   deskLight_morning: "Early light", deskLight_day: "Daylight", deskLight_evening: "Evening light", deskLight_night: "Lamplight", deskPile: "{n} dossiers on the desk, one for each thing that waits", deskPileOne: "One dossier on the desk: the thing that waits",
   colTutor: "Tutor", colRate: "Pass rate", colPlants: "One plant is one conversation: open it to read the words", scoredN: "{n} scored", keyPending: "Dashed ring: some need review", eventTip: "What the student did in this message, in the record: {e}", stageTip: "The stage the student reports for itself", levelTip: "How much help this turn gave, 0 to 3", deskChTip: "A click on this line opens this chapter",
-  roomBack: "Back to {v}", roomPrev: "Previous", roomNext: "Next", roomAt: "{i} / {n}", roomTeacher: "Tutor", roomStudent: "Student", roomAppendix: "Appendix", roomOk: "{n} other checks pass", roomAllOk: "All {n} checks pass", roomJump: "Turn {n}", roomMajorityNo: "Majority says no: {checks}",
+  roomBack: "Back to {v}", roomPrev: "Previous", roomNext: "Next", roomAt: "{i} of {n}", roomTeacher: "Tutor", roomStudent: "Student", roomAppendix: "Appendix", roomOk: "{n} other checks pass", roomAllOk: "All {n} checks pass", roomJump: "Turn {n}", roomMajorityNo: "Majority says no: {checks}",
   viewDesk: "Desk", deskNeeds: "Needs you", deskRunning: "Running", deskRecent: "Recent",
   deskAsOf: "Read at {t}", deskAsOfTip: "The desk shows only what the files say, as of the moment they were read; later changes appear when the folder is opened again.",
   deskColEval: "Evaluation", deskColWhat: "What", deskColCh: "Opens at", deskColBasis: "Basis", deskColProgress: "Progress", deskColDone: "Done", deskColLast: "Last record",
@@ -2950,6 +2950,7 @@ Object.assign(T.zh, {
   slipPassed: "通过 {p} 段，共 {n} 段", slipCost: "一段花 {c}", slipCostAbout: "一段花 {c}，部分是估算", slipWait: "等一次回复 {s}",
   langIs_zh: "中文", langIs_en: "英文", tryN: "第 {n} 次", listComma: "，",
   searchPhShort: "搜说过的话、导师、题目", askWords: "搜的词", askFocus: "只看", noneFound: "没有一段对话同时符合这些条件", noneDrop: "点掉其中一个，就有了", noneDropOne: "点掉它，就有了", noneDropAll: "要去掉不止一个，才会有", noneStill: "还是没有", noneAll: "全部去掉",
+  whatQueue: "等你看的", whatIn: "{v}里的", whatAre: "{w}的", whatWords: "搜到“{q}”", onwardPull: "继续往下滚，就翻过去", noteHere: "写在这里",
   wallCloser: "放大", wallAway: "缩小", wallSize: "花的大小", wallSizeTip: "按住 {k} 滚动，也能放大缩小",
 });
 Object.assign(T.en, {
@@ -2957,6 +2958,7 @@ Object.assign(T.en, {
   slipPassed: "{p} of {n} passed", slipCost: "{c} a conversation", slipCostAbout: "{c} a conversation, partly estimated", slipWait: "{s} for a reply",
   langIs_zh: "Chinese", langIs_en: "English", tryN: "try {n}", listComma: ", ",
   searchPhShort: "Search words, tutors, cards", askWords: "Words", askFocus: "Only", noneFound: "No conversation meets all of these", noneDrop: "Take one away and there are some", noneDropOne: "Take it away and there are some", noneDropAll: "More than one has to go before there are any", noneStill: "still none", noneAll: "Take all away",
+  whatQueue: "Waiting for you", whatIn: "{v}", whatAre: "{w}", whatWords: "“{q}”", onwardPull: "Keep scrolling to turn to it", noteHere: "Write here",
   wallCloser: "Larger", wallAway: "Smaller", wallSize: "Size of the flowers", wallSizeTip: "Hold {k} and scroll to do the same",
 });
 

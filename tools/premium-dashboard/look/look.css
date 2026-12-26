@@ -487,15 +487,18 @@ html.in-room { overflow: hidden; }
 @keyframes words { from { opacity: 0; transform: translateY(14px); } }
 canvas.flight { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
 .room-bar { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px; align-items: center; min-height: 68px; padding: 0 clamp(18px, 1.6vw, 40px); background: rgba(249, 250, 253, .93); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--rule); }
-@media (max-width: 1000px) { .room-bar { grid-template-columns: auto minmax(0, 1fr) auto; } .room-steps { justify-content: center; } }
+@media (max-width: 1000px) { .room-bar { grid-template-columns: auto minmax(0, 1fr) auto; } .room-steps { justify-content: center; } } @media (max-width: 1279px) { .room-what { display: none; } }
 .room-back { justify-self: start; display: inline-flex; gap: 10px; font-size: 16px; color: var(--ink); }
 .room-steps { display: flex; gap: 6px; align-items: center; font-size: 16px; font-variant-numeric: tabular-nums; }
-.room-steps .num { min-width: 5.5em; text-align: center; }
-.room-step { padding: 8px 12px; color: var(--ink); }
+.room-place { display: flex; gap: 0; align-items: baseline; justify-content: center; min-width: 9em; padding-inline: 4px; white-space: nowrap; } .room-what:not(:empty) { color: var(--ink); } .room-steps .num { color: var(--ink-2); } html[lang="en"] .room-place { gap: .3em; } html[lang="en"] .room-what:not(:empty)::after { content: ","; }
+.room-step { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; color: var(--ink); } .room-head { display: block; transition: translate .24s cubic-bezier(.2, .7, .2, 1); } .room-step:hover .room-head { translate: 0 -3px; }
+/* The conversation as a picture to keep: a small framed print, and under it the sheet as it will be saved. */
+.keep { position: relative; } .room-keep { display: inline-flex; align-items: center; gap: 9px; } .keep-frame { display: block; padding: 2px; border: 1px solid var(--ink-2); background: linear-gradient(150deg, #f3f5fb, #fbfbfe 55%, #f7f2f5); box-shadow: 0 1px 2px rgba(30, 34, 60, .2); transition: transform .24s cubic-bezier(.2, .7, .2, 1); } .keep-small { display: block; } .room-keep:hover .keep-frame { transform: translateY(-2px) rotate(-2deg); }
+.keep-sheet { position: absolute; z-index: 5; top: calc(100% + 14px); right: 0; width: clamp(240px, 17vw, 380px); pointer-events: none; animation: keep-in .3s cubic-bezier(.2, .7, .2, 1); } .keep-sheet[hidden] { display: none; } .keep-large { display: block; width: 100%; height: auto; box-shadow: 0 0 0 1px rgba(14, 15, 20, .1), 0 30px 60px -18px rgba(30, 34, 60, .5), 0 4px 12px rgba(30, 34, 60, .12); } @keyframes keep-in { from { opacity: 0; transform: translateY(-10px) rotate(-1.4deg); } }
 .room-step:disabled { opacity: .28; cursor: default; }
 .room-done { display: inline-flex; gap: 9px; align-items: center; } .room-done .ico { width: 17px; height: 17px; } .room-bar .room-done { color: var(--ink); }
 .room-end { margin: clamp(28px, 2.6vw, 56px) 0 0; } .room-done.big { padding: 13px 24px 13px 26px; border: 0; border-radius: 999px; font: inherit; font-size: 17px; color: var(--sheet); background: var(--ink); cursor: pointer; } .room-done.big:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.room-bar .drawer-actions { justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 6px; }
+.room-bar .drawer-actions { justify-self: end; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 clamp(16px, 1.3vw, 34px); } .room-bar .drawer-actions .btn-quiet { padding-inline: 0; }
 .room-body { display: grid; grid-template-columns: clamp(300px, 25vw, 640px) minmax(0, 1fr); }
 .room.no-plant .room-body { grid-template-columns: minmax(0, 1fr); }
 .room-plant { position: sticky; top: 68px; height: calc(100vh - 68px); height: calc(100dvh - 68px); overflow: hidden; background: linear-gradient(90deg, transparent 88%, rgba(249, 250, 253, .55)), radial-gradient(120% 90% at 18% 12%, rgba(240, 242, 244, .92), rgba(222, 225, 229, .90) 62%, rgba(210, 214, 219, .92)), var(--light) 30% 40% / cover, #e8e9ed; }
@@ -560,9 +563,18 @@ html[lang="en"] .room .msg.student > .text, .room .msg.student > .text:lang(en) 
 .room .msg.leak > .text { color: var(--leaf-ink); }
 .room .msg .ck { font-size: clamp(15px, .62vw, 20px); }
 .room .msg .ck.no { font-weight: 500; }
-.room .note-add { padding: 0; font-size: 14px; opacity: 0; transition: opacity .16s; }
-.room .msg:is(:hover, :focus-within) .note-add { opacity: 1; }
-@media (hover: none) { .room .note-add { opacity: 1; } }
+/* What the judges and the runner say is set in the margin as plain words; only what costs the verdict is black. */
+.room :is(.margin, .room-side) .tag { padding: 0; border: 0; background: none; color: inherit; font-size: inherit; } .room .margin .tag { display: inline; overflow-wrap: normal; } .room .margin .tag.accent { color: var(--accent); }
+.room .msg .ck.no, .room :is(.margin, .room-side) .tag.crit { font-weight: 600; color: var(--ink); } .room .msg.leak .ck.no { color: var(--leaf-ink); } .room-side .tags { gap: 2px 14px; font-size: 16px; color: var(--ink-2); }
+/* The same margin is there to write in: a thin rule down its side, a line under the words, the pen in blue. */
+.room-script .msgs { --mw: clamp(140px, 8.4vw, 320px); --mg: clamp(16px, 1.5vw, 34px); background: linear-gradient(var(--rule), var(--rule)) calc(100% - var(--mw) - var(--mg) / 2) 0 / 1px 100% no-repeat; }
+.room .notes { display: grid; gap: 6px; flex: 1 0 100%; min-width: 0; margin-top: 3px; padding: 0; border: 0; } .room .note { display: grid; gap: 1px; padding: 0; border: 0; max-width: none; justify-items: stretch; } .room .note-quote { font: 14px/1.45 var(--read); color: var(--ink-3); } .room .note-quote[hidden] { display: none; }
+.room .msg > .margin { position: relative; } .room .note.blank:has(.note-line:placeholder-shown) { position: absolute; left: 0; right: 0; top: 100%; } .room .msg.student:has(+ .msg.tutor):is(.student, #x) { padding-bottom: 22px; } .note-line { display: block; width: 100%; min-height: 0; height: 1.75em; max-height: none; padding: 1px 0 3px; border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: none; resize: none; overflow: hidden; field-sizing: content; font: 17px/1.5 var(--voice); color: var(--accent); caret-color: var(--accent); transition: border-color .18s; } .note-line::placeholder { color: var(--ink-3); opacity: 0; transition: opacity .18s; font: 14.5px/1.7 var(--font); }
+.room .msg:is(:hover, .reading, :focus-within) .blank .note-line { border-bottom-color: var(--rule-strong); } .room .msg:is(:hover, :focus-within) .blank .note-line::placeholder { opacity: 1; } .note-line:focus { outline: none; border-bottom-color: var(--accent) !important; } @media (hover: none) { .room .blank .note-line { border-bottom-color: var(--rule); } .note-line::placeholder { opacity: 1; } }
+/* After the last words: the next conversation's flower, which waits at the window's foot while the margin is still being read. */
+.room-script { display: flex; flex-direction: column; } .room-onward { --pull: 0; position: sticky; top: calc(100vh - 262px); display: flex; align-items: flex-end; gap: clamp(14px, 1.6vw, 40px); align-self: stretch; margin-top: clamp(26px, 2.4vw, 56px); padding: 0; border: 0; border-bottom: 1px solid var(--rule-strong); border-radius: 0; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; } .room-onward canvas { flex: none; display: block; transition: translate .3s cubic-bezier(.2, .7, .2, 1); } .room-onward:hover .onward-card { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; text-decoration-color: var(--rule-strong); }
+.room-onward.bare { padding-top: 26px; } .onward-words { display: grid; gap: 2px; padding-bottom: 15px; min-width: 0; } .onward-next { font-size: 15px; color: var(--ink-3); } .onward-card { font: 400 clamp(23px, 1.6vw, 36px)/1.25 var(--display); overflow-wrap: anywhere; } .onward-who { font-size: 15.5px; color: var(--ink-2); }
+.onward-pull { display: flex; align-items: center; gap: 10px; margin-top: 7px; font-size: 14.5px; color: var(--ink-3); } .onward-pull i { flex: none; width: 46px; height: 1px; background: linear-gradient(90deg, var(--accent), var(--accent)) 0 0 / calc(var(--pull) * 100%) 100% no-repeat, var(--rule-strong); } @media (hover: none) and (max-width: 719px) { .onward-pull { display: none; } }
 .room .msg .who strong { transition: color .2s; }
 .room .msg.reading > .who strong { color: var(--accent); }
 .room .msg.leak.reading > .who strong { color: var(--leaf-ink); }
@@ -572,7 +584,7 @@ html[lang="en"] .room .msg.student > .text, .room .msg.student > .text:lang(en) 
 .room-line.leak path { stroke: var(--leaf); } .room-line.leak circle { fill: var(--leaf); }
 .room-appendix { margin-top: clamp(40px, 4vw, 90px); }
 .room .room-app-title { font: 400 clamp(28px, 2vw, 44px)/1.2 var(--display); padding-bottom: 20px; }
-.app-tabs { gap: 6px 30px; margin-bottom: 30px; border-bottom: 1px solid var(--rule); } .app-tabs .tab { margin-bottom: -1px; font: 400 20px/1.4 var(--display); padding-bottom: 9px; } .app-tabs .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.app-tabs { gap: 6px 30px; margin-bottom: 30px; border-bottom: 1px solid var(--rule); } .app-tabs.shut { margin-bottom: 0; border-bottom: 0; } @media (min-width: 720px) { .room-appendix:has(.app-tabs.shut):not(:has(.peers-box)) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 34px; container-type: normal; } .room-appendix:has(.app-tabs.shut):not(:has(.peers-box)) .room-app-title { font-size: 24px; padding: 0; } } .app-tabs .tab { margin-bottom: -1px; font: 400 20px/1.4 var(--display); padding-bottom: 9px; } .app-tabs .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
 .app-panel { display: grid; gap: 40px clamp(28px, 3.4vw, 88px); align-items: start; } .app-panel.off { display: none; } .app-panel > .section { min-width: 0; }
 .room-appendix { container-type: inline-size; } @container (min-width: 1180px) { #app-judges:has(> .section + .section) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .room-more > .peers-box { margin-bottom: 40px; } .room-keep[aria-disabled="true"] { color: var(--ink-3); cursor: default; }
@@ -593,12 +605,14 @@ html[lang="en"] .room .msg.student > .text, .room .msg.student > .text:lang(en) 
   .room .msg > *, .room .msg > .who, .room .msg > .text, .room .msg > .margin { grid-column: 1; grid-row: auto; order: 4; }
   .room .msg > .who { order: 1; } .room .msg > .text { order: 2; } .room .msg > .margin { order: 3; }
   .room .msg > .who { display: flex; gap: 10px; align-items: baseline; }
+  /* One column: the pen's place is at the end of the margin's own line, and opens to a line of its own once one writes. */
+  .room-script .msgs { background: none; } .room .notes:not(:focus-within, :has(.note:not(.blank))) { flex: 0 0 5em; margin: 0; } .room .note.blank:has(.note-line:placeholder-shown):is(.note, #x) { position: static; } .room .notes:not(:focus-within) .blank .note-line:is(textarea, #x) { border-bottom-color: transparent; } .room .notes:not(:focus-within) .blank .note-line::placeholder { opacity: .75; }
 }
 @media (max-width: 719px) {
   .drawer.room { inset: 0; z-index: 47; }
   .room-line { display: none; }
   .room-back { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; padding-inline: 8px; } .room-back > span { margin-right: 8px; }
-  .room-steps { gap: 0; } .room-steps .num { min-width: 0; } .room-step { padding: 8px; }
+  .room-steps { gap: 0; } .room-place { min-width: 0; } .room-what, .room-head { display: none; } .room-step { padding: 8px; }
   .room-bar { gap: 4px 8px; padding-inline: 12px; grid-template-columns: minmax(0, 1fr) auto; height: auto; min-height: 60px; padding-block: 8px; }
   .room-bar .drawer-actions { grid-column: 1 / -1; justify-self: start; }
   .room-body { grid-template-columns: minmax(0, 1fr); }
@@ -1504,7 +1518,7 @@ html.opening .mo-layer { view-transition-name: book; } .opening::view-transition
   #dos-conclusion .dc-cols :is(th, td) { padding-block: 1.5px !important; }
   .dos-foot, .dos-tabs, .dos-crumb, p.sr-only { display: none !important; } #dos-conclusion { row-gap: 2mm; } #dos-conclusion .dos-limits { margin: 0; } .dos-head { padding-inline: 0; } #dos-conclusion .dc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10mm; } .dc-cols > * { break-inside: avoid; } .dc-go { display: none; } table.dc-table :is(td, th) { padding-block: 2px !important; height: auto; } table.dc-table td.num { font-size: 19px; } #dos-conclusion .dc-lead { max-width: none; font-size: 18px; } .dos-head { padding-top: 0; } .dos-page { gap: 9px; padding-bottom: 5mm; } html[data-view="dossier"] #board { break-before: page; padding-bottom: 9mm; } .sheet { box-shadow: none; }
   /* an open conversation: the page under it stays off the paper, its plant stands beside the title, the words run on */
-  html.in-room { overflow: visible; } .in-room :is(.shell, .scrim, .nav-scrim, .room-bar, .room-line, .room-ground, .room-end, .note-add) { display: none !important; }
+  html.in-room { overflow: visible; } .in-room :is(.shell, .scrim, .nav-scrim, .room-bar, .room-line, .room-ground, .room-end, .room-onward, .note.blank) { display: none !important; }
   .drawer.room { position: static; overflow: visible; background: #fff; } .room-body, .room.no-plant .room-body { display: block; }
   .room-body { position: relative; } .room-read { display: block; } .room-page { padding: 0; } .room-side { position: static; display: block; margin-bottom: 8mm; } .room:not(.no-plant) :is(.room-title, .room-side) { padding-right: 56mm; } .room-side > * + * { margin-top: 5mm; }
   .room-plant { position: absolute; inset: 0 0 auto auto; width: 46mm; height: 74mm; background: none; } .room-plant canvas { width: 100% !important; height: 100% !important; object-fit: contain; }

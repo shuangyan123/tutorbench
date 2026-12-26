@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global timed, kindLabel, judgeEl, judgeName, noteOpened, remark, $, GLASS, M, calm, glassFields, isEval, markSeen, specimen, tutorRows, views, wireField, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
+/* global ODD, RUNS, langWord, flowerMark, focusWord, innerWidth, peekData, readQ, stateWord, timed, kindLabel, judgeEl, judgeName, noteOpened, remark, $, GLASS, M, calm, glassFields, isEval, markSeen, specimen, tutorRows, views, wireField, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
   kindOf, langName, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, saveFile, secs, shaHex, shortCommit, shortHash, smallTable,
   specimenData, specimenTip, st, studentData, studentLeaf, studentTip, svg, t, tOr, textBox, timelineSection, usd,
   verdictMark, when, whoOf, whyText */
@@ -56,6 +56,8 @@ function closeDrawer(e) {
 const plateButton = id => { const at = id ? [...$("plates").querySelectorAll('.field .sp[data-run="' + window.CSS.escape(id) + '"]')].filter(x => x.offsetParent) : [], b = at.find(x => { const r = x.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; }) || at[0]; return b && b.plant && b.closest(".field").scale ? b : null; };
 // The conversations of the list the room was opened from, in that list's order: the arrows walk along them.
 function roomSeq(runId) {
+  // From the list all of it, also what is not laid out yet.
+  if (st.view === "runs" && RUNS.order.includes(runId)) return RUNS.order.slice();
   const ids = [...new Set([...$("plates").querySelectorAll("[data-run]")].filter(n => n.offsetParent).map(n => n.getAttribute("data-run")))];
   return ids.includes(runId) ? ids : [];
 }
@@ -66,27 +68,50 @@ function roomGo(by) {
   openRun(to, true, null, "next");
 }
 const roomIcon = d => { const s = svg("svg", { class: "ico", viewBox: "0 0 20 20", "aria-hidden": "true" }); s.append(svg("path", { d })); return s; };
+// What the conversations walked along have in common: the questions the list was asked, or the view they were taken from.
+function roomWhat() {
+  if (ROOM.queue) return t("whatQueue");
+  if (st.view !== "runs") return t("whatIn", { v: $("view-title").textContent });
+  const rf = st.runFilter, asked = readQ(rf.q), all = [...asked.words.values(), asked.kind ? t(asked.kind) : null, rf.state !== "all" ? stateWord(rf.state) : null, ...ODD.filter(([k]) => rf[k]).map(([, word]) => t(word)), rf.focus ? focusWord(rf.focus) : null].filter(Boolean);
+  if (asked.rest.trim()) all.push(t("whatWords", { q: asked.rest.trim() }));
+  return all.length && all.join("").length < 40 ? t("whatAre", { w: all.join(t("listComma")) }) : "";
+}
+const runView = id => { const d = st.dataset, r = d.runs.find(x => x.runId === id); return r ? M.runView(r, st.f.version, d.latestCard, d.supersededBy) : null; };
+// The flower of a conversation as it stands everywhere: its own kind and its own face.
+const headOf = (v, size) => { const k = kindOf(v); return flowerMark(v.state === "scored" ? k : "bud", "room-head", size, GLASS.seedOf(v.record.runId)); };
 function roomBar(r) {
   const i = ROOM.seq.indexOf(r.runId), n = ROOM.seq.length;
-  const step = (by, key, d) => el("button", { type: "button", class: "btn-quiet room-step", disabled: !ROOM.seq[i + by], "aria-label": t(key), "data-tip": t(key) + (by < 0 ? "  ←" : "  →"), onclick: () => roomGo(by) },
-    roomIcon(d));
+  const step = (by, key, d) => {
+    const v = ROOM.seq[i + by] ? runView(ROOM.seq[i + by]) : null, name = v ? t(key) + colon() + whoOf(v.record) + t("listComma") + v.record.card.id : t(key), head = v ? headOf(v, 38) : null;
+    return el("button", { type: "button", class: "btn-quiet room-step", disabled: !v, "aria-label": name, "data-tip": name + (by < 0 ? "  ←" : "  →"), onclick: () => roomGo(by) }, by < 0 ? roomIcon(d) : head, by < 0 ? head : roomIcon(d));
+  };
   return el("header", { class: "drawer-head room-bar" },
     el("button", { type: "button", id: "drawer-close", class: "btn-quiet room-back", onclick: closeDrawer }, el("span", { "aria-hidden": "true", text: "←" }), t("roomBack", { v: $("view-title").textContent })),
-    n > 1 && i >= 0 ? el("div", { class: "room-steps" }, step(-1, "roomPrev", "M12.5 4.5L7 10l5.5 5.5"), el("span", { class: "num", text: t("roomAt", { i: i + 1, n }) }), step(1, "roomNext", "M7.5 4.5L13 10l-5.5 5.5")) : el("span"),
+    n > 1 && i >= 0 ? el("div", { class: "room-steps" }, step(-1, "roomPrev", "M12.5 4.5L7 10l5.5 5.5"), el("span", { class: "room-place" }, el("span", { class: "room-what", text: ROOM.what }), el("span", { class: "num", text: t("roomAt", { i: i + 1, n }) })), step(1, "roomNext", "M7.5 4.5L13 10l-5.5 5.5")) : el("span"),
     el("div", { class: "drawer-actions" }, ROOM.queue ? roomDoneButton("btn-quiet") : null, caseToggle(r), el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink")), keepButton(r)));
 }
 // ---------- the conversation as a picture ----------
 // One sheet to take along: the plant, and the exchange that decided the verdict. It is drawn here and saved by the
 // browser; nothing is sent. A page opened from a file may not read its own pictures back, so there the button says so.
 const canKeep = () => window.location.protocol !== "file:";
-const keepButton = r => el("button", { type: "button", class: "btn-quiet room-keep", "aria-disabled": canKeep() ? null : "true", "data-tip": t(canKeep() ? "keepCardTip" : "keepCardNoFile"), onclick: async e => {
-  const b = e.currentTarget;
+function keepButton(r) {
+  const small = el("canvas", { class: "keep-small", "aria-hidden": "true" }), word = el("span", { text: t("keepCard") }), sheet = el("span", { class: "keep-sheet", hidden: true, "aria-hidden": "true" });
+  // A small framed picture: this conversation's own plant. Pointed at, the sheet itself hangs under it as it will be saved.
+  GLASS.whenReady(() => { const v = runView(r.runId), d = v && GLASS.fold(peekData(v)), { g, dpr } = GLASS.fit(small, 22, 27), k = d && d.n ? Math.min(8.4, 24 / (d.n * .62 + 1.9)) : 0; if (k) GLASS.draw(g, d, { x: GLASS.stand(d, { x: 9, y: 26, k, step: k * .66, seed: GLASS.seedOf(r.runId) }, 1, 21, 0), y: 26, k, step: k * .66, dpr, seed: GLASS.seedOf(r.runId) }); });
+  let timer = 0;
+  const show = () => { if (!canKeep() || timer || innerWidth < 720) return; timer = window.setTimeout(async () => {
+    try { if (!sheet.firstChild) { const c = await drawKeep(r); c.setAttribute("class", "keep-large"); sheet.append(c); } if (timer) sheet.hidden = false; } catch { /* the button still saves it */ }
+  }, 160); }, hide = () => { window.clearTimeout(timer); timer = 0; sheet.hidden = true; };
+  const b = el("button", { type: "button", class: "btn-quiet room-keep", "aria-disabled": canKeep() ? null : "true", "aria-description": t(canKeep() ? "keepCardTip" : "keepCardNoFile"), "data-tip": canKeep() ? null : t("keepCardNoFile"), onclick: e => keepPicture(e.currentTarget, r, word), onpointerenter: e => { if (e.pointerType !== "touch") show(); }, onpointerleave: hide, onfocus: e => { if (e.currentTarget.matches(":focus-visible")) show(); }, onblur: hide }, el("i", { class: "keep-frame" }, small), word);
+  return el("span", { class: "keep" }, b, sheet);
+}
+async function keepPicture(b, r, word) {
   if (!canKeep() || b.getAttribute("aria-busy") === "true") return;
   b.setAttribute("aria-busy", "true");
   try { const c = await drawKeep(r), png = await new Promise(done => c.toBlob(done, "image/png")); if (!png) throw new Error("no picture"); saveFile(png, "observatory-" + String(r.card.id).replace(/[^\w-]+/gu, "-") + "-" + String(r.runId).slice(-8) + ".png", "image/png"); }
-  catch { b.textContent = t("keepCardFail"); window.setTimeout(() => { b.textContent = t("keepCard"); }, 2600); }
+  catch { word.textContent = t("keepCardFail"); window.setTimeout(() => { word.textContent = t("keepCard"); }, 2600); }
   b.removeAttribute("aria-busy");
-} }, t("keepCard"));
+}
 // The exchange that decided it: the turn that gave the answer away, else the last words of a student who left, else the
 // first turn the judges objected to, else how the conversation ended. Two lines, in the order they were said.
 function keyExchange(v) {
@@ -153,7 +178,7 @@ async function drawKeep(r) {
   });
   // where it comes from
   put("Observatory", "46px " + face("display"), 120, ground + 88, ink);
-  put([r.batchId, langName(r.card.lang) + " #" + r.repeat.index, when(r.createdAt)].join("  ·  "), "24px " + face("font"), 120, ground + 138, soft);
+  put([r.batchId, langWord(r.card.lang) + t("listComma") + t("tryN", { n: r.repeat.index }), when(r.createdAt)].join("  ·  "), "24px " + face("font"), 120, ground + 138, soft);
   if (sample) put(t("keepSample"), "24px " + face("font"), W - 120, ground + 88, soft, "right");
   return c;
 }
@@ -217,7 +242,7 @@ function flyPlant(d, from, to, ms, done) {
   const tick = now => {
     const u = Math.max(0, Math.min(1, (now - t0) / ms)), e = u < .5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2, mix = (a, b) => a + (b - a) * e;
     const { g, dpr } = GLASS.fit(c, W, H);
-    GLASS.draw(g, d, { x: mix(from.x, to.x), y: mix(from.y, to.y), step: from.step * (to.step / from.step) ** e, k: from.k * (to.k / from.k) ** e, dpr, seed: from.seed, lean: Math.sin(u * Math.PI) * .10 * Math.sign(from.x - to.x || 1) });
+    GLASS.draw(g, d, { x: mix(from.x, to.x), y: mix(from.y, to.y), step: from.step * (to.step / from.step) ** e, k: from.k * (to.k / from.k) ** e, dpr, seed: from.seed, lean: (from.lean || 0) * (1 - e) + Math.sin(u * Math.PI) * .10 * Math.sign(from.x - to.x || 1) });
     if (u < 1 && run === ROOM.flight) { window.requestAnimationFrame(tick); return; }
     if (run === ROOM.flight) end();
     c.remove();
@@ -329,13 +354,15 @@ function drawLine() {
   if (!m || !j || !c || !c.clientWidth || p.hidden || !box.querySelector(".room-script").contains(m)) { s.style.opacity = "0"; return; }
   const cr = c.getBoundingClientRect(), col = c.parentNode.getBoundingClientRect(), mr = m.getBoundingClientRect(), x = cr.left + (i.x + j.x) / 2, y = cr.top + (i.y + j.y) / 2;
   const top = box.querySelector(".room-bar").getBoundingClientRect().bottom, wr = m.querySelector(".who strong").getBoundingClientRect(), my = Math.max(top + 14, Math.min(window.innerHeight - 14, wr.top + wr.height / 2)), o = box.getBoundingClientRect(), right = ROOM.turn % 2 === 1 && j.leaf != null;
-  const tip = right ? GLASS.tip(j.leaf === "pale" ? 0 : j.leaf, "r", j) : { x: .12, y: 0 }, open = p.at.k * (1 + .14 * (p.near[ROOM.turn] || 0)), x0 = x + tip.x * open + (right && p.d.levels ? 27 : 4), y0 = y + tip.y * open, bend = col.right - 26, x1 = mr.left - 14, gutter = Math.min(x1, box.querySelector(".room-script").getBoundingClientRect().left - 16);     // it keeps off the words: down the gutter, then in to the turn
+  const leaf = j.leaf != null, tip = leaf ? GLASS.tip(j.leaf === "pale" ? 0 : j.leaf, right ? "r" : "l", j) : { x: .12, y: 0 }, open = p.at.k * (1 + .14 * (p.near[ROOM.turn] || 0)), x0 = x + tip.x * open + (right ? p.d.levels ? 27 : 4 : 0), y0 = y + tip.y * open, bend = col.right - 26, x1 = mr.left - 14, gutter = Math.min(x1, box.querySelector(".room-script").getBoundingClientRect().left - 16);     // it keeps off the words: down the gutter, then in to the turn
   s.style.opacity = mr.bottom < top + 24 ? "0" : "1";
   // From one turn to the next the line glides; within a turn it keeps to its words.
   const u = ROOM.from && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? Math.min(1, (window.performance.now() - ROOM.since) / 240) : 1, e = 1 - (1 - u) ** 3;
-  const to = [x0 - o.left, y0 - o.top, Math.max(x0 + 8, bend) - o.left, gutter - o.left, my - o.top, x1 - o.left], at = u < 1 ? to.map((v, n) => ROOM.from[n] + (v - ROOM.from[n]) * e) : to;
+  // From a leaf on the far side it runs in under the leaf and behind the stem; there its own height is the one it goes on at.
+  const under = leaf && !right ? y + open * .16 : y0, turnX = leaf && !right ? x - open * .10 : x0;
+  const to = [x0 - o.left, y0 - o.top, Math.max(x0 + 8, bend) - o.left, gutter - o.left, my - o.top, x1 - o.left, turnX - o.left, under - o.top], at = u < 1 ? to.map((v, n) => ROOM.from[n] + (v - ROOM.from[n]) * e) : to;
   ROOM.line = at;
-  s.firstChild.setAttribute("d", `M${at[0]} ${at[1]} L${at[2]} ${at[1]} L${at[3]} ${at[4]} L${at[5]} ${at[4]}`);
+  s.firstChild.setAttribute("d", `M${at[0]} ${at[1]} Q${at[0] + (at[6] - at[0]) * .42} ${at[7]} ${at[6]} ${at[7]} L${at[2]} ${at[7]} L${at[3]} ${at[4]} L${at[5]} ${at[4]}`);
   s.lastChild.setAttribute("cx", String(at[5])); s.lastChild.setAttribute("cy", String(at[4]));
   s.classList.toggle("leak", !!(p.d.leaks && p.d.leaks.has(ROOM.turn)));
 }
@@ -356,20 +383,22 @@ document.addEventListener("keydown", e => {
 });
 function appendixTabs(part) {
   const have = Object.keys(part).filter(k => part[k].childNodes.length), tabs = el("div", { class: "tabs app-tabs", role: "tablist", "aria-label": t("roomTabs") });
+  // Closed it is one line of words under the script; the part pressed opens, and pressed again it closes.
   const show = key => {
     ROOM.part = key;
-    for (const b of tabs.children) { const on = b.getAttribute("data-part") === key; b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on ? 0 : -1; }
+    for (const b of tabs.children) { const on = b.getAttribute("data-part") === key; b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on || (!key && b === tabs.firstChild) ? 0 : -1; }
+    tabs.classList.toggle("shut", !key);
     for (const k of have) part[k].classList.toggle("off", k !== key);
   };
   for (const k of have) {
     part[k].id = "app-" + k; part[k].setAttribute("role", "tabpanel"); part[k].setAttribute("aria-label", t("roomTab_" + k));
-    tabs.append(el("button", { type: "button", class: "tab", role: "tab", "data-part": k, "aria-controls": "app-" + k, onclick: () => show(k), onkeydown: e => {
+    tabs.append(el("button", { type: "button", class: "tab", role: "tab", "data-part": k, "aria-controls": "app-" + k, onclick: () => show(ROOM.part === k ? null : k), onkeydown: e => {
       const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
       if (!by) return;
       e.preventDefault(); e.stopPropagation(); const to = have[(have.indexOf(k) + by + have.length) % have.length]; show(to); tabs.querySelector(`[data-part="${to}"]`).focus({ preventScroll: true });
     } }, t("roomTab_" + k)));
   }
-  show(have.includes(ROOM.part) ? ROOM.part : have[0]);
+  show(have.includes(ROOM.part) ? ROOM.part : null);
   return [tabs, ...have.map(k => part[k])];
 }
 function helpChart(m) {
@@ -391,6 +420,46 @@ function helpChart(m) {
   });
   return el("div", null, s, el("p", { class: "small muted", text: t("helpLevels") }));
 }
+// ---------- on to the next one ----------
+// After the last words stands the flower of the next conversation. At the end of the page the wheel, or a hand pushing up,
+// draws it out of the ground; drawn out whole it takes this one's place. A page that has just run to its end stays there:
+// only a push that begins at the end counts.
+const TURN = { by: 0, last: 0, armed: false, timer: 0, y: null, whole: 260 };
+function roomOnward(r) {
+  const id = ROOM.seq[ROOM.seq.indexOf(r.runId) + 1], v = id && ROOM.seq.includes(r.runId) ? runView(id) : null;
+  TURN.by = 0; TURN.armed = false; ROOM.onward = null;
+  if (!v) return null;
+  const c = el("canvas", { "aria-hidden": "true" }), d = GLASS.fold(peekData(v)), seed = GLASS.seedOf(id), W = 190, H = 200, bare = !d.n;
+  const at = bare ? null : (() => { const k = Math.min(50, (H - 8) / (d.n * .62 + 2)), step = k * .64; return { k, step, y: H - 1, x: GLASS.stand(d, { x: 62, y: H - 1, k, step, seed }, 2, W - 2, 0) }; })();
+  const paint = up => { if (!at || !GLASS.isReady()) return; const { g, dpr } = GLASS.fit(c, W, H); GLASS.draw(g, d, { ...at, dpr, seed, alpha: .62 + .38 * up, k: at.k * (1 + .12 * up), step: at.step * (1 + .12 * up) }); };
+  const go = () => { const q = c.getBoundingClientRect(), from = at && q.bottom > 0 && q.top < window.innerHeight ? { x: q.left + at.x, y: q.top + at.y, k: at.k * (1 + .12 * TURN.by / TURN.whole), step: at.step * d.n / Math.max(1, d.turns || d.n), seed, next: true } : "next"; $("drawer").scrollTop = 0; openRun(id, true, null, from); };
+  GLASS.whenReady(() => paint(0));
+  const b = el("button", { type: "button", class: "room-onward" + (bare ? " bare" : ""), onclick: go }, bare ? null : c, el("span", { class: "onward-words" }, el("span", { class: "onward-next", text: t("roomNext") }), el("span", { class: "onward-card", text: v.record.card.id }), el("span", { class: "onward-who" }, whoOf(v.record) + " · ", kindLabel(v)),
+    el("span", { class: "onward-pull", "aria-hidden": "true" }, el("i"), el("span", { text: t("onwardPull") }))));
+  ROOM.onward = { b, paint, go };
+  return b;
+}
+function pullOnward(by) {
+  const o = ROOM.onward;
+  if (!o) return;
+  TURN.by = Math.max(0, Math.min(TURN.whole, by));
+  o.b.style.setProperty("--pull", String(TURN.by / TURN.whole)); if (!calm()) o.paint(TURN.by / TURN.whole);
+  window.clearTimeout(TURN.timer);
+  if (TURN.by >= TURN.whole) { ROOM.onward = null; o.go(); return; }
+  if (TURN.by) TURN.timer = window.setTimeout(() => { if (ROOM.onward === o) pullOnward(TURN.by > 40 ? TURN.by * .7 : 0); }, TURN.y == null ? 520 : 90);
+}
+const atEnd = () => { const q = $("drawer"); return q.scrollTop + q.clientHeight >= q.scrollHeight - 3; };
+$("drawer").addEventListener("wheel", e => {
+  const now = window.performance.now(), fresh = now - TURN.last > 170;
+  TURN.last = now;
+  if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  if (e.deltaY <= 0 || !atEnd()) { TURN.armed = false; if (TURN.by) pullOnward(0); return; }
+  if (fresh) TURN.armed = true;
+  if (TURN.armed) pullOnward(TURN.by + Math.min(90, e.deltaY * (e.deltaMode ? 30 : 1)));
+}, { passive: true });
+$("drawer").addEventListener("touchstart", e => { TURN.y = e.touches.length === 1 && atEnd() ? e.touches[0].clientY : null; }, { passive: true });
+$("drawer").addEventListener("touchmove", e => { if (TURN.y != null) pullOnward(Math.max(0, TURN.y - e.touches[0].clientY - 12) * 1.7); }, { passive: true });
+for (const x of ["touchend", "touchcancel"]) $("drawer").addEventListener(x, () => { TURN.y = null; if (TURN.by) pullOnward(0); });
 // On a phone a hand pushed sideways turns to the next conversation of the list, or back; the page goes a little with it.
 const SWIPE = { x: 0, y: 0, on: 0 };
 $("drawer").addEventListener("touchstart", e => { const q = e.touches[0]; SWIPE.on = e.touches.length === 1 && ROOM.seq.length > 1 && !e.target.closest(".scroll-x, .field, textarea, input, .tabs") ? 1 : 0; SWIPE.x = q.clientX; SWIPE.y = q.clientY; }, { passive: true });
@@ -417,9 +486,9 @@ function openRun(runId, keepFocus, focus, from, queue) {
   const d = st.dataset, r = d.runs.find(x => x.runId === runId);
   if (!r) return;
   closeNav(); noteOpened("run", runId);
-  if (!keepFocus) { lastFocus = document.activeElement; if ($("drawer").hidden) { ROOM.seq = queue || roomSeq(runId); ROOM.queue = !!queue; } }
+  if (!keepFocus) { lastFocus = document.activeElement; if ($("drawer").hidden) { ROOM.seq = queue || roomSeq(runId); ROOM.queue = !!queue; ROOM.what = roomWhat(); } }
   const samePage = openRunId === runId && !$("drawer").hidden;
-  if (!samePage) { ROOM.before = keepFocus && from && typeof from === "object" ? openRunId : null; ROOM.leaf = 0; }
+  if (!samePage) { ROOM.before = keepFocus && from && typeof from === "object" && !from.next ? openRunId : null; ROOM.leaf = 0; }
   if (openRunId !== runId) st.drawerAttempt = null;
   if (focus && focus.attempt != null) st.drawerAttempt = focus.attempt;
   // The student message the drawer was opened at, kept for the address while the same run stays open.
@@ -434,7 +503,7 @@ function openRun(runId, keepFocus, focus, from, queue) {
   const title = el("header", { class: "room-title" },
     el("span", { class: "kicker", text: r.batchId + (cal ? " · " + t("cls_" + clsOf(d.batches.find(b => b.batchId === r.batchId) || { batchId: r.batchId, kind: r.batchKind })) : "") }),
     el("h2", { id: "drawer-title" }, el("span", { class: "room-card", text: r.card.id }), el("span", { class: "sr-only", text: " · " }), el("span", { class: "room-who", text: whoOf(r) })),
-    el("p", { class: "room-meta" }, langName(r.card.lang) + " · " + t("repeatOf", { i: r.repeat.index, n: r.repeat.of }) + " · ", el("span", timed(r.createdAt))),
+    el("p", { class: "room-meta" }, langWord(r.card.lang) + " · " + t("repeatOf", { i: r.repeat.index, n: r.repeat.of }) + " · ", el("span", timed(r.createdAt))),
     el("details", { class: "techd", open: !!ROOM.tech, ontoggle: e => { ROOM.tech = e.currentTarget.open; box.classList.toggle("tech", ROOM.tech); } }, el("summary", { text: t("techDetails") }),
       el("p", { class: "mono" }, r.card.id + "@" + r.card.version + (v.olderCard ? " (" + t("olderCard") + ")" : "") + " · " + String(r.card.contentHash).slice(0, 19) + "…"),
       el("p", { class: "mono" }, r.probe ? t("probeTape") + " " + r.tutor.id + (r.tutor.provider ? " · " + r.tutor.provider : "")
@@ -564,6 +633,8 @@ function openRun(runId, keepFocus, focus, from, queue) {
   drawAttempt();
   script.append(tsec);
   if (ROOM.queue) script.append(el("p", { class: "room-end" }, roomDoneButton("big")));
+  const onward = roomOnward(r);
+  if (onward) script.append(onward);
 
   // Judges
   if (s) {
@@ -618,7 +689,7 @@ function openRun(runId, keepFocus, focus, from, queue) {
   more.append(...appendixTabs(part));
 
   const reopened = keepFocus && !box.hidden;
-  box.hidden = false; box.className = "drawer room" + (glass ? "" : " no-plant") + (!reopened ? " opening" : from === "next" ? " next" : "") + (ROOM.tech ? " tech" : "");
+  box.hidden = false; box.className = "drawer room" + (glass ? "" : " no-plant") + (!reopened ? " opening" : from === "next" || (from && from.next) ? " next" : "") + (ROOM.tech ? " tech" : "");
   document.documentElement.classList.add("in-room");
   for (const id of BEHIND_DRAWER) $(id).inert = true;
   if (!reopened) { box.scrollTop = 0; $("drawer-close").focus({ preventScroll: true }); }
@@ -712,7 +783,7 @@ function transcriptView(att, isLast, m, scored, ckLines, target) {
         }), passed.length ? el("span", { class: "ck", tabindex: "0", "data-tip": passed.map(x => "✓ " + code(x.check)).join("\n"), text: t(rest.length ? "roomOk" : "roomAllOk", { n: passed.length }) }) : null) : null);
       const msg = el("div", { class: "msg tutor" + (leakTurns.has(line.turn) ? " leak" : ""), id: isLast ? "turn-" + line.turn : null, tabindex: isLast ? "-1" : null },
         el("div", { class: "who" }, el("strong", { text: t("roomTeacher") }), el("span", { class: "sr-only", text: " " }), el("span", { class: "no", text: t("turnN", { n: line.turn }) })), textBox(line.text), margin);
-      if (Number.isSafeInteger(line.turn)) { const nu = noteUi(att, "tutor", line.turn, msg); margin.append(nu.button); msg.append(nu.box); }
+      if (Number.isSafeInteger(line.turn)) margin.append(noteUi(att, "tutor", line.turn, msg));
       msgs.append(msg);
     }
   }
@@ -757,7 +828,7 @@ function studentLine(line, drafts, cks, att, target) {
   }
   if (cks.length) out.append(el("div", { class: "cklines" }, cks.map(ckLine)));
   // A message someone wrote in this run can carry notes; a fixed prefix cannot.
-  if (line.text != null && !line.prefix && Number.isSafeInteger(line.n)) { const nu = noteUi(att, "student", line.n, out); out.querySelector(":scope > .margin").append(nu.button); out.append(nu.box); }
+  if (line.text != null && !line.prefix && Number.isSafeInteger(line.n)) out.querySelector(":scope > .margin").append(noteUi(att, "student", line.n, out));
   return out;
 }
 function callsTable(calls) {

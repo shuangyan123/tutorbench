@@ -57,47 +57,44 @@ function selectedIn(msg) {
     return text && text.contains(sel.getRangeAt(0).commonAncestorContainer) ? sel.toString().trim() : "";
   } catch { return ""; }
 }
-// The notes of one message: a button for its header and the notes under it, with an editor in place.
+// The notes of one message, written straight into the margin beside it: a line for each and an empty one after them. What is
+// written stays when the line is left (and after a pause, so that nothing is lost); a line emptied is a note taken away.
 function noteUi(att, role, num, msg) {
   const runId = openRunId, rec = st.dataset.runs.find(x => x.runId === runId);
   const here = x => x.attempt === att.attempt && x.role === role && (role === "student" ? x.n === num : x.turn === num);
   const box = el("div", { class: "notes" });
-  let picked = "";
-  const draw = editing => {
-    clear(box);
-    for (const x of notesOf(runId).filter(here)) box.append(editing && editing.id === x.id ? editor(x) : card(x));
-    if (editing && !editing.id) box.append(editor(editing));
-    const ta = box.querySelector("textarea");
-    if (ta) ta.focus({ preventScroll: true });
-  };
-  const write = list => { storeNotes(list); draw(null); afterNotesChange(); };
-  function editor(x) {
-    const ta = el("textarea", { class: "note-input", rows: "3", placeholder: t("notePh"), "aria-label": t("noteLabel") });
-    ta.value = x.text || "";
-    const save = () => {
+  const line = x => {
+    const ta = el("textarea", { class: "note-line", rows: "1", placeholder: t("noteHere"), "aria-label": t("noteLabel"), spellcheck: "false" }), q = el("q", { class: "note-quote", text: x.quote || "", hidden: !x.quote }), row = el("div", { class: "note" + (x.id ? "" : " blank") }, q, ta);
+    let id = x.id || null, quote = x.quote || "", kept = x.text || "", timer = 0;
+    ta.value = kept;
+    const tall = () => { ta.style.height = "auto"; if (ta.isConnected) ta.style.height = ta.scrollHeight + "px"; };
+    const keep = () => {
+      window.clearTimeout(timer);
       const text = ta.value.trim();
-      if (!text && !x.quote) { draw(null); return; }
-      const note = { id: x.id || noteId(), runId, batchId: rec ? rec.batchId : null, attempt: att.attempt, role, n: role === "student" ? num : null, turn: role === "tutor" ? num : null,
-        quote: x.quote || "", text, at: new Date().toISOString() };
-      write(M.mergeNotes(allNotes().filter(y => y.id !== note.id), [note]));
+      if (text === kept) return false;
+      if (text && !id) { id = noteId(); row.classList.remove("blank"); box.append(line({})); }
+      storeNotes(text ? M.mergeNotes(allNotes().filter(y => y.id !== id), [{ id, runId, batchId: rec ? rec.batchId : null, attempt: att.attempt, role, n: role === "student" ? num : null, turn: role === "tutor" ? num : null, quote, text, at: new Date().toISOString() }]) : allNotes().filter(y => y.id !== id));
+      kept = text;
+      return true;
     };
+    let changed = false;
+    // Words selected in the message when the pen goes to the margin are quoted over the note.
+    ta.addEventListener("pointerdown", () => { const said = id ? "" : selectedIn(msg).slice(0, 600); if (said) { quote = said; q.textContent = said; q.hidden = false; } });
+    ta.addEventListener("input", () => { tall(); window.clearTimeout(timer); timer = window.setTimeout(() => { changed = keep() || changed; }, 900); });
     ta.addEventListener("keydown", e => {
-      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); }
-      if (e.key === "Escape") { e.stopPropagation(); draw(null); }
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); ta.blur(); }
+      if (e.key === "Escape") { e.stopPropagation(); ta.value = kept; tall(); ta.blur(); }
     });
-    return el("div", { class: "note editing" }, x.quote ? el("q", { class: "note-quote", text: x.quote }) : null, ta,
-      el("div", { class: "note-actions" }, el("button", { type: "button", onclick: save }, t("noteSave")), el("button", { type: "button", class: "btn-quiet", onclick: () => draw(null) }, t("noteCancel")),
-        el("span", { class: "small faint", text: t("noteKeys") })));
-  }
-  const card = x => el("div", { class: "note" }, x.quote ? el("q", { class: "note-quote", text: x.quote }) : null, x.text ? el("p", { class: "note-text", text: x.text }) : null,
-    el("div", { class: "note-meta" }, el("span", { class: "small faint", "data-tip": when(x.at), text: whenShort(x.at) }),
-      el("button", { type: "button", class: "btn-quiet", onclick: () => draw(x) }, t("noteEdit")),
-      el("button", { type: "button", class: "btn-quiet", onclick: () => write(allNotes().filter(y => y.id !== x.id)) }, t("noteDelete"))));
-  // The selection is read on pointer down, before a click can clear it.
-  const button = el("button", { type: "button", class: "btn-quiet note-add", "data-tip": t("noteAddTip"), onpointerdown: () => { picked = selectedIn(msg); },
-    onclick: () => { const q = picked || selectedIn(msg); picked = ""; draw({ id: null, quote: q.slice(0, 600), text: "" }); } }, "✎ " + t("noteAdd"));
-  draw(null);
-  return { button, box };
+    ta.addEventListener("blur", () => {
+      changed = keep() || changed;
+      if (!ta.value.trim()) { if (row.classList.contains("blank")) { quote = ""; q.hidden = true; } else row.remove(); }
+      if (changed) { changed = false; afterNotesChange(); }
+    });
+    if (kept) window.requestAnimationFrame(tall);
+    return row;
+  };
+  box.append(...notesOf(runId).filter(here).map(line), line({}));
+  return box;
 }
 
 // ---------- the drawer's time line ----------
@@ -517,6 +514,7 @@ function batchRuler(list, groups, groupOf, partOf) {
   return box;
 }
 // What a conversation is worth in each column of the list: how it ended, its turns, tutor, card, language and repeat, the reason it ended, its time.
+const RUNS = { order: [] };
 const RUN_WORTH = [v => { const i = ["good", "flawed", "fail", "needs_review"].indexOf(kindOf(v)); return i < 0 ? 9 : i; }, v => (v.record.end && v.record.end.tutorTurns) || 0, v => whoOf(v.record), v => v.record.card.id,
   v => langShort(v.record.card.lang) + " #" + v.record.repeat.index, v => code(v.record.end.reason), v => v.record.createdAt];
 function renderRuns(vs) {
@@ -543,6 +541,7 @@ function renderRuns(vs) {
   // In a column's order the list is one: the batches' names would only repeat themselves, so they leave it.
   const how = st.runSort;
   if (how && !st.wall) { const val = RUN_WORTH[how.col]; list.sort((a, b) => { const x = val(a), y = val(b); return x == null || y == null ? (x == null) - (y == null) : how.dir * (typeof x === "number" ? x - y : String(x).localeCompare(String(y), st.lang === "zh" ? "zh-CN" : "en", { numeric: true })); }); }
+  RUNS.order = list.map(v => v.record.runId);
   if (!list.length) { box.append(emptyRuns(rf)); return; }
   if (st.wall) { bedsDrawn = []; box.append(flowerWall(list, parts, partOf)); return; }
   const head = [t("ruleVerdict"), t("colCourse"), t("colTutor"), t("colCard"), t("colLang"), t("colEnd"), t("colTime")], beds = [];
