@@ -15,7 +15,7 @@
 /* global $, DROPS, M, PAGE_BASE, VERDICT_ORDER, byCard, catalogueNow, cellPick, ciText, clear, code,
   collectInstruments, colon, dropTabs, el, focusCell, langShort, load, loadSample, mark, openRun, pct, plateHead,
   promptName, relayout, render, select, shortHash, specimen, st, svg, t, tOr, textBox, verdictMark, whyText, wireField */
-/* exported cmpOpenDemo, cmpPickers, cmpSideList, cmpTabs, renderCompare */
+/* exported cmpOpenDemo, cmpPickers, cmpSideList, cmpTabs, renderCompare, foldRest, sideStrip */
 
 const CX = globalThis.ObservatoryCompare;
 // The synthetic sample's pair: one tutor with two versions of its teaching prompt. Its records predate the record
@@ -163,6 +163,7 @@ function renderCompare() {
   // I. What is compared: the two sides, picked and swapped here, and what the records hold for each.
   const book = el("div", { class: "book cmp-book" }, cmpPickers("cmp", list.map(option), st.cmpA, st.cmpB, (a, b, swapped) => { if (!swapped) st.cmpCell = null; else st.cmpRun = null; st.cmpA = a; st.cmpB = b; rerender(); }));
   box.append(cmpStep("I", t("cmpStepCond"), t("cmpScope", { v: st.f.version || "—" })), book);
+  if (A !== B) box.append(sideStrip(book, { name: A.setup.tutor, sub: A.batches.join(", ") }, { name: B.setup.tutor, sub: B.batches.join(", ") }));
   if (A === B) { box.append(el("p", { class: "empty-note", text: t("cmpSame") })); return; }
   // The contract, given each side's complete views and the evidence eligibility the dossiers state.
   const res = M.compareControls(A.views, B.views, CX.evidenceOf(catalogueNow().entries));
@@ -181,6 +182,28 @@ function renderCompare() {
   // IV. Case by case: every case either side ran; one opens both sides' conversations side by side.
   box.append(cmpStep("IV", t("cmpStepCases"), t("cmpCasesNote")));
   cmpCases(box, res, A, B, rerender);
+}
+
+// ---------- the rows with nothing to say ----------
+// A row where the two sides do not differ, or that counts nothing, is a word in one sentence under the table; the button
+// after it sets all of them out. Paper shows every row. rest: [[row, its name]].
+const REST = new Set();
+function foldRest(key, table, rest, say) {
+  if (rest.length < 2) return null;
+  for (const [row] of rest) row.setAttribute("data-rest", "");
+  const words = el("span"), b = el("button", { type: "button", class: "btn-quiet rest-more", onclick: () => { if (REST.has(key)) REST.delete(key); else REST.add(key); draw(); relayout(); } });
+  const draw = () => { const on = REST.has(key); table.classList.toggle("all-rows", on); words.textContent = on ? "" : t(say, { n: rest.length, p: listJoin(rest.map(x => x[1])) }) + " "; b.textContent = t(on ? "restLess" : "restMore"); b.setAttribute("aria-expanded", on ? "true" : "false"); };
+  draw();
+  return el("p", { class: "rest-line" }, words, b);
+}
+// Which side is which stays in sight once the book has gone by: a strip under the bar, its halves over the book's pages.
+function sideStrip(book, a, b) {
+  const half = (s, x) => el("span", { class: "strip-side " + s }, el("span", { class: "mk-label " + s, text: s.toUpperCase() }), el("span", { class: "strip-name" }, el("bdi", { text: x.name })), x.sub ? el("span", { class: "strip-sub" }, el("bdi", { text: x.sub })) : null);
+  const strip = el("div", { class: "side-strip" + (a.name === b.name && a.sub ? " same" : ""), "aria-hidden": "true" }, el("div", { class: "strip-in" }, half("a", a), half("b", b)));
+  // It comes in when it has reached the bar: one gap below the book's lower edge.
+  const root = window.getComputedStyle(document.documentElement), up = Math.round(parseFloat(root.getPropertyValue("--bar-h")) - Math.max(22, Math.min(40, window.innerWidth * .019)));
+  if ("IntersectionObserver" in window) new window.IntersectionObserver(seen => { const x = seen.at(-1); strip.classList.toggle("on", !x.isIntersecting && x.boundingClientRect.bottom <= up + 1); }, { rootMargin: `-${up}px 0px 0px 0px` }).observe(book);
+  return strip;
 }
 
 // Each side as the records hold it: the tutor, its batches and tutor ids, its runs and dates, the evidence eligibility
@@ -241,10 +264,12 @@ function cmpSettings(A, B, res) {
   // Where the runs came from. Its mark is the contract's: "execution" (records that say where they came from mixed with
   // older ones) or "replayTrack" (the recorded tracks of a case unknown or different).
   rows.push(row("execution", listJoin(ex.a.actual.map(k => t("cmpExec_" + k))), listJoin(ex.b.actual.map(k => t("cmpExec_" + k))), ["execution", "replayTrack"]));
-  return el("div", { class: "block" }, el("h4", { class: "cmp-sub", text: t("diffTitle") }), el("p", { class: "small muted", text: t("cmpDiffNote") }),
-    el("div", { class: "dtable cmp-settings", role: "table" },
+  // Rows the contract left unmarked say the same on both sides; without its answer every row stands.
+  const table = el("div", { class: "dtable cmp-settings", role: "table" },
       el("div", { class: "drow head", role: "row" }, el("span", { role: "columnheader" }), el("span", { role: "columnheader", text: "A" }), el("span", { role: "columnheader", text: "B" }),
-        el("span", { role: "columnheader", text: t("cmpMarkHead") })), rows));
+        el("span", { role: "columnheader", text: t("cmpMarkHead") })), rows);
+  const rest = res ? rows.filter(r => !/ is-(change|unknown|conflict)/u.test(r.className) && r.children[1].textContent === r.children[2].textContent).map(r => [r, r.firstChild.textContent]) : [];
+  return el("div", { class: "block" }, el("h4", { class: "cmp-sub", text: t("diffTitle") }), el("p", { class: "small muted", text: t("cmpDiffNote") }), table, foldRest("settings", table, rest, "restSame"));
 }
 
 // The contract's status, its three lists, the evidence eligibility, and how the numbers below may be read.
@@ -326,6 +351,8 @@ function cmpResults(res, read, A, B) {
       row(t("cmpDen_otherVersion"), x => String(x.otherVersion)),
       row(t("cmpDen_missingScoring"), fullOnly("missingScoring")),
       row(t("cmpDen_repeats"), fullOnly("repeats")))));
+  const zero = [...table.querySelectorAll("tbody tr")].filter(r => [...r.children].slice(1).every(c => c.textContent === "0" || c.textContent === "—")).map(r => [r, r.firstChild.textContent.replace(/^· /u, "")]);
+  const zeros = foldRest("counts", table, zero, "restZero");
   // The cases that did not match, by the contract's status, each side's runs a click from their evidence.
   const others = CX.CELL_STATUSES.filter(s => s !== "matched").map(s => [s, res.cells.filter(c => c.status === s)]).filter(([, l]) => l.length);
   const runs = (views, s) => views.length ? el("span", { class: "cmp-only-runs" }, el("span", { class: "mk-label " + s, text: s.toUpperCase() }),
@@ -335,7 +362,7 @@ function cmpResults(res, read, A, B) {
   return el("div", { class: "block cmp-results" },
     el("div", { class: "book cmp-heads glass", "data-plot": "cmp", "data-widest": "78" }, head("A", m.a, A), delta, head("B", m.b, B)),
     el("p", { class: "small muted cmp-heads-note", text: t(m.cells === 1 ? "cmpCommonNoteOne" : "cmpCommonNote", { n: m.cells }) }),
-    el("div", { class: "cmp-res-cols" }, table,
+    el("div", { class: "cmp-res-cols" }, el("div", { class: "cmp-den-block" }, table, zeros),
       el("div", { class: "cmp-cover" }, el("h4", { class: "cmp-sub", text: t("cmpCoverTitle") }),
         el("p", { class: "small cmp-counts" }, counts.flatMap(([s, n], i) => [i ? " · " : "", el("span", { class: "cell-st st-" + s, text: CX.cellLabel(s, st.lang) + " " + n })])),
         others.length ? el("div", { class: "cmp-onlys" }, others.map(([s, l]) => el("div", { class: "cmp-only", "data-status": s },

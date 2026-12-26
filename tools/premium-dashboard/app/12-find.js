@@ -4,7 +4,7 @@
 // sets the filters to exactly what it names, so nothing on screen is narrowed without the filter line saying so.
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 "use strict";
-/* global $, DOS, LOC, M, catEntry, clear, closeDrawer, closeNav, code, el, exportPack, goPlate, intakeWhy, langShort, leaveDossier, marked, openDossier, openRun, render, st, t,
+/* global $, flowerMark, kindOf, railMark, spineMark, DOS, LOC, M, catEntry, clear, closeDrawer, closeNav, code, el, exportPack, goPlate, intakeWhy, langShort, leaveDossier, marked, openDossier, openRun, render, st, t,
   wbState, whenShort */
 /* exported closeFind, openFind, renderFindBox */
 
@@ -32,6 +32,7 @@ function renderFindBox() {
   const input = $("find-input");
   input.placeholder = t("findPh");
   input.setAttribute("aria-label", t("findLabel"));
+  $("find-clear").setAttribute("aria-label", t("findClear"));
   if (!$("find").hidden) renderFindResults();
 }
 function openFind() {
@@ -83,6 +84,7 @@ function findSub(x) {
 function renderFindResults() {
   const box = clear($("find-results"));
   const input = $("find-input");
+  $("find-clear").hidden = !input.value;
   if (!st.dataset) return;
   const res = LOC.find(findList(), input.value, { limit: FIND_LIMIT });
   const q = res.query;
@@ -119,8 +121,18 @@ function renderFindResults() {
   // Words a person remembers from a conversation are found by the list's own search, over every conversation.
   if (!q.link) box.append(el("button", { type: "button", class: "btn-quiet find-text", onclick: () => findGoRuns("text", q) }, t("findText", { q: q.raw }) + " →"));
 }
+// What a result is, before its words: a conversation is its flower, an evaluation the spine of its dossier, anything else
+// the mark its view has in the rail.
+function findMark(x) {
+  if (x.kind === "run") {
+    const r = st.dataset.runs.find(y => y.runId === x.runId), v = r && M.runView(r, st.f.version, st.dataset.latestCard, st.dataset.supersededBy), k = v && kindOf(v);
+    return ["good", "flawed", "fail"].includes(k) ? flowerMark(k, null, 34) : k === "needs_review" ? flowerMark("bud", null, 34) : railMark("runs");
+  }
+  const e = x.kind === "batch" || x.kind === "instrument" ? catEntry(findDossierId(x)) : null;
+  return e ? spineMark(e.system) : railMark({ tutor: "compare", card: "new", plan: "workbench", stream: "workbench" }[x.kind] || "catalogue");
+}
 function findItem(x, words) {
-  return el("button", { type: "button", class: "find-item", onclick: () => findGo(x) },
+  return el("button", { type: "button", class: "find-item", onclick: () => findGo(x) }, el("span", { class: "find-mark", "aria-hidden": "true" }, findMark(x)),
     el("span", { class: "find-name" + (x.kind === "run" || x.kind === "batch" || x.kind === "plan" || x.kind === "stream" ? " mono" : "") }, marked(x.name, words)),
     el("span", { class: "find-sub", text: findSub(x) }));
 }
@@ -212,6 +224,7 @@ function findGo(x, how) {
 // ---------- keys ----------
 function findButtons() { return [...$("find").querySelectorAll("#find-results button")]; }
 $("find-open").addEventListener("click", openFind);
+$("find-clear").addEventListener("click", () => { const i = $("find-input"); i.value = ""; findMore = new Set(); renderFindResults(); i.focus(); });
 $("find").addEventListener("pointerdown", e => { if (e.target === $("find")) closeFind(); });
 $("find-input").addEventListener("input", () => {
   findMore = new Set();

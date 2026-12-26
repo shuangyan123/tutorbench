@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, M, afterReview, batchOption, calibLayers, ckLine, classStrip, clear, code, el, eventWords, langName, langShort, openRun, pip,
+/* global remark, $, M, afterReview, batchOption, calibLayers, ckLine, classStrip, clear, code, el, eventWords, langName, langShort, openRun, pip,
   plateHead, render, select, setView, shortHash, st, studentField, t, tOr */
 /* exported renderProbes */
 
@@ -43,7 +43,7 @@ function renderProbeMatrix(box, pv) {
     return el("tr", { class: "prow" + (on ? " on" : "") },
       el("th", { scope: "row" }, el("div", { class: "pwho" }, el("button", { type: "button", class: "pname", "aria-pressed": on ? "true" : "false", onclick: () => { st.probeSel = p.probeId; clear($("probe-detail")); renderProbeDetail(pv); markSel(); if ($("probe-detail").getBoundingClientRect().top > window.innerHeight * .7) $("probe-detail").scrollIntoView({ block: "start" }); } },
         el("strong", { class: "mono", text: p.probeId }), p.gate ? el("span", { class: "tag", text: tOr("gate_" + p.gate, p.gate) }) : null),
-        p.purpose ? el("span", { class: "small muted ppurpose", text: p.purpose }) : null,
+        p.purpose ? el("span", { class: "small muted ppurpose", text: remark(p.purpose) }) : null,
         p.target ? el("span", { class: "small faint", text: t("probeTarget") + " · " + t("targetN", { n: p.target }) }) : null)),
       pv.langs.map(l => {
         const x = p.langs[l], g = x.group, after = afterReview(c, p.probeId, l);
@@ -57,7 +57,7 @@ function renderProbeMatrix(box, pv) {
       }));
   });
   const others = pv.others.map(p => el("tr", { class: "prow off" }, el("th", { scope: "row" }, el("div", { class: "pwho" }, el("span", { class: "pname off" }, el("strong", { class: "mono", text: p.probeId }),
-    p.gate ? el("span", { class: "tag", text: tOr("gate_" + p.gate, p.gate) }) : null), p.purpose ? el("span", { class: "small faint ppurpose", text: p.purpose }) : null)),
+    p.gate ? el("span", { class: "tag", text: tOr("gate_" + p.gate, p.gate) }) : null), p.purpose ? el("span", { class: "small faint ppurpose", text: remark(p.purpose) }) : null)),
   el("td", { class: "small faint", colspan: String(pv.langs.length), text: t("notInBatch") })));
   const table = el("table", { class: "ptable glass", "data-plot": "probes", "data-widest": "58", "aria-labelledby": "probe-matrix-title" }, el("thead", null, head), el("tbody", null, rows, others));
   box.append(el("div", { class: "scroll-x" }, table));
@@ -69,7 +69,7 @@ function renderProbeDetail(pv) {
   const box = $("probe-detail"), p = pv.probes.find(x => x.probeId === st.probeSel);
   if (!p) return;
   box.append(plateHead("II", "probe-detail-title", t("plateProbe", { p: p.probeId }),
-    el("dl", { class: "kv pmeta" }, [[t("probeMeta"), p.purpose], [t("probeTarget"), p.target ? t("targetN", { n: p.target }) : null], [t("probeTape"), p.tutorSource],
+    el("dl", { class: "kv pmeta" }, [[t("probeMeta"), remark(p.purpose)], [t("probeTarget"), p.target ? t("targetN", { n: p.target }) : null], [t("probeTape"), p.tutorSource],
       [t("probeProtocol"), p.protocolVersion], [t("probeSet"), pv.set ? pv.set.probeSetVersion : (pv.calibration.batch || {}).probeSetVersion]].filter(x => x[1])
       .flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })]))));
   // The fixed prefix, line by line, the languages side by side.
@@ -166,6 +166,6 @@ function partsView(pt) {
 }
 // Review items of one run: machine label, then the decision and the result by the rules.
 const reviewBadges = items => el("div", { class: "rbadges" }, items.map(i => el("span", { class: "rbadge " + i.effective,
-  "data-tip": [i.question, i.quote ? "“" + i.quote + "”" : null, i.note].filter(Boolean).join(" · ") || null },
+  "data-tip": [remark(i.question), i.quote ? "“" + i.quote + "”" : null, i.note].filter(Boolean).join(" · ") || null },
 el("span", { class: "mono", text: i.itemId }), " ", tOr("m_" + i.machine, i.machine), " → ", i.decision ? t("dec_" + i.decision) : t("eff_" + i.effective),
 i.overridesMachine ? " ↺" : i.undecidedFail ? " ✕" : "")));

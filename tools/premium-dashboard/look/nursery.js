@@ -119,6 +119,27 @@ const NURSERY = (() => {
     whenReady(() => { const { g, dpr } = GLASS.fit(c, 32, 50); place(g, state, { x: 15, y: 45, k: 14, wide: 27, dpr, seed: .32, grow: state === "growing" ? .6 : 1 }); });
     return c;
   }
+  // ---------- a folder being read ----------
+  // A row of earth across the page: what has been read stands in it as flowers, and once all of them are open the reading
+  // is done. to(u) says how far it is, 0 to 1; the plants follow by the clock.
+  function filling(box, parts) {
+    const c = document.createElement("canvas"); c.className = "bed-filling"; c.setAttribute("aria-hidden", "true"); box.append(c);
+    let want = 0, have = 0, last = 0, on = false;
+    const H = 132, paintRow = () => {
+      const W = box.clientWidth; if (!W) return;
+      const n = Math.max(6, Math.min(parts, Math.floor(W / 34), 60)), w = W / n, k = Math.min(30, w * .62), { g, dpr } = GLASS.fit(c, W, H);
+      for (let i = 0; i < n; i++) place(g, "open", { x: (i + .5) * w, y: H - 20, k, wide: Math.min(w * 1.04, 52), dpr, seed: GLASS.seedOf("part" + i), grow: Math.max(0, Math.min(1, (have * (n + 2) - i) / 2)) });
+    };
+    const tick = now => {
+      if (!c.isConnected) { on = false; return; }
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      have = still() ? want : Math.min(want, have + Math.max((want - have) * (1 - Math.exp(-dt * 7)), dt * .05));
+      paintRow();
+      if (have < want) window.requestAnimationFrame(tick); else on = false;
+    };
+    whenReady(paintRow);
+    return { to: u => { want = Math.max(want, Math.min(1, u)); if (on) return; on = true; last = window.performance.now(); whenReady(() => window.requestAnimationFrame(tick)); } };
+  }
   const redraw = () => { for (const box of document.querySelectorAll(".nursery")) if (box.bed && box.bed.at) whenReady(() => paint(box, window.performance.now() + 9e6, .05)); };
-  return { bed, mark, redraw, STATES };
+  return { bed, mark, redraw, filling, STATES };
 })();

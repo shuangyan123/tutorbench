@@ -677,7 +677,8 @@ test("Technical details fold the identifiers away without dropping one, and keep
   });
 });
 
-test("B1R-UX-08: the batch and calls lists keep their columns, figures end on one edge, a missing field moves nothing", async () => {
+// Since the look's second hundred (2026-12-25) a batch and its calls are one list: one line a batch, its calls under it.
+test("B1R-UX-08: the batch list keeps its columns, figures end on one edge, a missing field moves nothing", async () => {
   for (const [width, lang] of [[1920, "en"], [1280, "zh"], [960, "en"]]) {
     await withPage({ width, height: 1000, lang }, async h => {
       await h.sample();
@@ -685,17 +686,17 @@ test("B1R-UX-08: the batch and calls lists keep their columns, figures end on on
       const r = await h.eval(`(() => {
         const left = n => Math.round(n.getBoundingClientRect().left), right = n => Math.round(n.getBoundingClientRect().right);
         const one = a => new Set(a).size, out = {};
-        for (const [name, sel, rowSel] of [["batches", "table.batch-table", "tbody > tr:first-child"], ["calls", "table.bcalls-table", "tbody > tr.bc-head"]]) {
+        for (const [name, sel, rowSel] of [["batches", "table.batch-table.bcalls-table", "tbody > tr.bc-head"]]) {
           const tb = document.querySelector(sel), rows = [...tb.querySelectorAll(":scope > " + rowSel)], col = i => rows.map(r => r.children[i]);
           out[name] = { rows: rows.length, cells: one(rows.map(r => r.children.length)), noClass: rows.filter(r => !r.children[1].querySelector(".tag")).length,
             id: one(col(0).map(n => left(n.querySelector(".mono")))), cls: one(col(1).map(left)), status: one(col(2).map(left)),
             sideways: tb.parentElement.scrollWidth > tb.parentElement.clientWidth + 1 };
-          if (name === "batches") Object.assign(out[name], {
+          Object.assign(out[name], { tables: document.querySelectorAll("table.batch-table, table.bcalls-table").length,
             // Created, done, spent, budget, hard cap end on one edge; the "/ planned" part starts on one edge.
             ends: [3, 5, 7, 8, 9].map(i => one(col(i).map(right))), of: one(col(6).map(left)),
             right: [3, 5, 7, 8, 9].every(i => col(i).every(n => getComputedStyle(n).textAlign === "right")),
             tabular: [3, 5, 6, 7, 8, 9].every(i => col(i).every(n => getComputedStyle(n).fontVariantNumeric.includes("tabular-nums"))),
-            tallest: Math.max(...rows.filter(r => r.querySelector(".dt-id > .mono").getBoundingClientRect().height < 22).map(r => r.getBoundingClientRect().height)),
+            tallest: Math.max(...rows.filter(r => r.querySelector(".dt-id .mono").getBoundingClientRect().height < 22).map(r => r.getBoundingClientRect().height)),
             // Every value the old list showed is still in the batch's rows.
             lost: st.dataset.batches.flatMap(raw => {
               const b = M.batchInfo(raw), g = [...tb.querySelectorAll(":scope > tbody")].find(x => x.querySelector(".dt-id").textContent === b.batchId);
@@ -709,7 +710,8 @@ test("B1R-UX-08: the batch and calls lists keep their columns, figures end on on
         }
         return out;
       })()`);
-      for (const name of ["batches", "calls"]) {
+      assert.equal(r.batches.tables, 1, "a batch stands in one list only");
+      for (const name of ["batches"]) {
         const x = r[name];
         assert.ok(x.rows >= 20, `${name}: the sample's batches are listed (${width} ${lang})`);
         assert.equal(x.cells, 1, `${name}: every row has the same cells (${width} ${lang})`);
@@ -722,12 +724,13 @@ test("B1R-UX-08: the batch and calls lists keep their columns, figures end on on
       assert.equal(r.batches.right, true, "figures are right-aligned");
       assert.equal(r.batches.tabular, true, "figures use tabular digits");
       assert.deepEqual(r.batches.lost, [], "no value of the old list is lost");
-      if (width === 1920) assert.ok(r.batches.tallest <= 40, `a one-line batch row is at most 40 px tall (was 68): ${r.batches.tallest}`);
+      // One line of 48 px does the work of two (a row of 40 px here and one more in the calls list).
+      if (width === 1920) assert.ok(r.batches.tallest <= 48, `a one-line batch row is at most 48 px tall: ${r.batches.tallest}`);
     });
   }
 });
 
-test("B1R-UX-08: a batch's calls open from its row by mouse, keyboard and link, one batch at a time by default", async () => {
+test("B1R-UX-08: a batch's calls open from its row by mouse, keyboard and link, every batch closed at first", async () => {
   await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
     await h.sample();
     await h.click(railItem("checks"));
@@ -737,7 +740,7 @@ test("B1R-UX-08: a batch's calls open from its row by mouse, keyboard and link, 
     })`);
     let s = await state();
     assert.ok(s.every(x => x.controls), "each toggle names the row it opens");
-    assert.deepEqual(s.map(x => x.expanded === "true"), s.map((x, i) => i === 0), "the first batch is open, the rest closed");
+    assert.ok(s.length >= 20 && s.every(x => x.expanded === "false"), "every batch is closed at first");
     assert.ok(s.every(x => x.shown === (x.expanded === "true")), "what the toggle says is what shows");
     // A mouse click on the row's status cell opens the second batch.
     const second = s[1].id;
@@ -778,4 +781,29 @@ test("B1R-UX-08: undecided decision points sit on shared columns at every width"
       assert.equal(r.sideways, false, `no sideways scroll (${width} ${lang})`);
     });
   }
+});
+
+// Plate I and the versions' beds under it grow on the same page: each by its own count, so neither stops the other.
+test("the overview's plants begin to grow at once, in every plot of the page", async () => {
+  await withPage({ width: 1440, height: 900 }, async h => {
+    await h.sample();
+    const drawn = await h.eval(`(async () => { setView("overview"); await new Promise(r => setTimeout(r, 800));
+      return [...document.querySelectorAll("#main .glass .field")].filter(f => f.getClientRects().length && f.querySelector(".sp")).map(f => { const c = f.querySelector("canvas"); return !!c && c.style.width !== "" && c.width !== 300; }); })()`);
+    assert.ok(drawn.length >= 7, "the tutors' rows and the versions' beds: " + drawn.length);
+    assert.ok(drawn.every(Boolean), "every row is painted: " + JSON.stringify(drawn));
+  });
+});
+
+test("a drawing that still has the width of a wider window does not widen the page", async () => {
+  await withPage({ width: 1920, height: 1080 }, async h => {
+    await h.sample();
+    // Held at the old width, as in the moment between the new layout and the next drawing.
+    for (const view of ["overview", "runs", "compare", "calibration", "workbench", "new"]) {
+      const over = await h.eval(`(async () => { setView("${view}"); await new Promise(r => setTimeout(r, 600));
+        const drawn = [...document.querySelectorAll("#main canvas")].filter(c => c.getClientRects().length && c.style.width);
+        for (const c of drawn) c.style.width = parseFloat(c.style.width) * 1.6 + "px";
+        return document.documentElement.scrollWidth - document.documentElement.clientWidth; })()`);
+      assert.ok(over <= 0, view + ": " + over + " px sideways");
+    }
+  });
 });

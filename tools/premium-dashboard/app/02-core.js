@@ -2,13 +2,13 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global CODES, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
+/* global SAMPLE_ZH, SORTS, CODES, NURSERY, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId,
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare, cmpSideList,
   renderInstruments, renderOps, renderProbes, renderQuota, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrumentFile, tutorKeys, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
   neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad */
-/* exported DEMO, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
+/* exported DEMO, remark, crossLight, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
   oneOf, when, whenShort, whoOf, whyText, runParams, runParamsOut */
 
 const M = globalThis.PremiumDashboardModel;
@@ -36,7 +36,7 @@ const st = {
   lang: detectLang(), dataset: null, source: null,
   f: { batch: "all", version: null, lang: "all", cards: "latest", tutor: "all", card: "all" },
   runFilter: { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }, limit: 100,
-  view: initialView(), showFilters: false, calib: null, calibSel: null, callsOpen: null, drawerAttempt: null, files: null, probe: null, probeSel: null,
+  view: initialView(), calib: null, calibSel: null, callsOpen: null, drawerAttempt: null, files: null, probe: null, probeSel: null,
   // Compare: the cell opened under each comparison and which cells are shown (all, or only where B is lower); for the
   // setups, each side's run read side by side in the open case ({ a, b } run ids, picked apart) and whether the
   // comparison demonstration's script is on its way (app/21-compare.js).
@@ -59,7 +59,7 @@ const st = {
   // The catalogue's search and filters (app/15-catalogue.js), and the open dossier with its chapter (app/16-dossier.js).
   cat: null, dossier: null, dossierFrom: null,
   // Plate I: how its plants stand (by tutor or by card), and the word of its key that is kept lit.
-  boardBy: "tutor", boardPick: null,
+  boardBy: "tutor", boardSort: "rate", boardPick: null, trendPick: {},
   // All conversations as a list, or as a wall of flowers.
   wall: false,
   // The desk's own state (which lines are open, whether every waiting item is shown), and when the open data was read.
@@ -357,6 +357,7 @@ async function importFolder(files, name) {
     || indexes.has(path) || /(?:^|\/)progress\/[^/]+\.jsonl$/u.test(path));
   for (let at = 0; at < withPath.length; at++) {
     const { f, path } = withPath[at], rd = reader(at);
+    if (st.growing) st.growing.to((at + 1) / withPath.length);
     const note = (cls, more) => intake.push({ path, size: f.size, cls, ...more });
     const readAs = (system, what) => note("read", { system, what });
     // Other evaluations and workbench files are read by their own readers; what they took is told by what they added.
@@ -516,6 +517,9 @@ function renderPage() {
   const waiting = d ? null : st.reading ? t("readingFolder", { name: st.reading.name, n: fmtInt(st.reading.files) }) : st.sampleLoading === true ? t("demoLoading") : null;
   banner.hidden = !waiting;
   banner.textContent = waiting || "";
+  // How far the reading is stands under those words as a row that fills with flowers.
+  if (!st.reading || d) st.growing = null;
+  else { const row = el("span", { class: "reading-row" }); banner.append(row); st.growing = NURSERY.filling(row, st.reading.files); }
   renderFindBox();
   renderIntake();
   renderWarnings();
@@ -555,13 +559,10 @@ function renderPage() {
   for (const id of Object.keys(show)) { const box = $(id === "new" ? "new-eval" : id); clear(box); box.hidden = !show[id]; }
   renderRail(vs, show);
   renderContext(show);
-  const filters = clear($("filters"));
-  filters.hidden = !(d && st.showFilters && !show.workbench && !show.new);
   if (show.workbench && workbenchAvailable()) renderWorkbench();
   if (show.new) renderNew();
   if (show.start) renderStart();
   if (!d) return;
-  if (st.showFilters && !show.workbench && !show.new) filters.append(renderFilters());
   if (show.dossier) renderDossier(vs);
   if (show.catalogue) renderCatalogue();
   if (show.desk) renderDesk();
@@ -621,20 +622,27 @@ function select(id, label, value, options, onchange) {
     options.map(([v, text]) => { const o = el("option", { value: v, text }); if (v === value) o.selected = true; return o; })));
 }
 const langName = l => (l === "zh-CN" ? "中文" : l === "en" ? "English" : l);
-function renderFilters() {
-  const d = st.dataset;
-  return el("div", { class: "filters" },
-    select("f-version", t("fVersion"), st.f.version ?? "", d.judgeVersions.map(v => [v, v]), v => { st.f.version = v; render(); }),
-    select("f-batch", t("fBatch"), st.f.batch, [["all", t("all")], ...d.batches.map(b => [b.batchId, b.batchId + (M.isCalibrationKind(b.kind) ? " · " + t("cls_" + clsOf(b)) : "")])], v => { st.f.batch = v; render(); }),
-    select("f-lang", t("fLang"), st.f.lang, [["all", t("all")], ["zh-CN", langName("zh-CN")], ["en", langName("en")]], v => { st.f.lang = v; render(); }),
-    select("f-cards", t("fCards"), st.f.cards, [["latest", t("latestOnly")], ["all", t("allVersions")]], v => { st.f.cards = v; render(); }));
-}
+// What the view reads, a word each: pressed, a word opens its choices. A word with nothing to choose from is left out.
 function filterSummary() {
-  const parts = [st.f.version || "—", st.f.batch === "all" ? t("allBatches") : st.f.batch, st.f.lang === "all" ? t("allLangs") : langName(st.f.lang),
-    st.f.cards === "latest" ? t("latestShort") : t("allVersions")];
-  return el("div", { class: "fsum" }, el("span", null, el("span", { class: "fsum-v", text: parts[0] + " · " }), parts.slice(1).join(" · ")),
-    el("button", { type: "button", class: "btn-quiet", "aria-expanded": st.showFilters ? "true" : "false", onclick: () => { st.showFilters = !st.showFilters; render(); } },
-      st.showFilters ? t("doneFilters") : t("changeFilters")),
+  const d = st.dataset;
+  const word = (key, label, options) => {
+    if (options.length < 2) return null;
+    const box = select("f-" + key, label, st.f[key] ?? "", options, v => {
+      st.f[key] = v;
+      render();
+      // The words are drawn anew: the one just used keeps the keyboard.
+      const again = $("f-" + key);
+      if (again) again.focus({ preventScroll: true });
+    });
+    box.className = "fw fw-" + key; box.firstChild.replaceWith(el("span", { class: "fw-k", text: label }));
+    if (st.f[key] !== "all" && !(key === "version" && st.f.version === d.judgeVersions[0]) && st.f[key] !== "latest") box.classList.add("on");
+    return box;
+  };
+  return el("div", { class: "fsum" },
+    word("version", t("fwVersion"), d.judgeVersions.map(v => [v, v])),
+    word("batch", t("fBatch"), [["all", t("all")], ...d.batches.map(b => [b.batchId, b.batchId + (M.isCalibrationKind(b.kind) ? " · " + t("cls_" + clsOf(b)) : "")])]),
+    word("lang", t("fLang"), [["all", t("allLangs")], ["zh-CN", langName("zh-CN")], ["en", langName("en")]]),
+    word("cards", t("fwCards"), [["latest", t("fwLatest")], ["all", t("allVersions")]]),
     el("button", { type: "button", class: "btn-quiet fsum-copy", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink")));
 }
 
@@ -695,6 +703,7 @@ function hashState() {
   if (st.view === "runs") runParamsOut(p);
   if (st.view === "overview" && st.valueAxis === "time") p.axis = "time";
   if (st.view === "overview" && st.boardBy === "card") p.by = "card";
+  if (st.view === "overview" && st.boardSort !== "rate") p.order = st.boardSort;
   if (st.view === "compare") {
     if (st.cmpA && st.cmpB) Object.assign(p, { a: M.shortKey(st.cmpA), b: M.shortKey(st.cmpB), cell: st.cmpCell,
       ra: st.cmpCell && st.cmpRun ? st.cmpRun.a : null, rb: st.cmpCell && st.cmpRun ? st.cmpRun.b : null });
@@ -765,6 +774,7 @@ function applyHash(hash) {
   complete = runParams(p) && complete;
   if (p.axis === "time") st.valueAxis = "time";
   if (view === "overview" && p.by === "card") st.boardBy = "card";
+  if (view === "overview" && SORTS.includes(p.order)) st.boardSort = p.order;
   if (view === "instruments" && st.inst) pick(p.file, st.inst.order.some(x => x.path === p.file), () => { st.instSel = st.inst.order.findIndex(x => x.path === p.file); });
   if (p.a || p.b) {
     const list = cmpSideList();
@@ -807,4 +817,27 @@ async function copyLink(btn) {
   }
   btn.textContent = ok ? t("linkCopied") : t("linkCopyFailed");
   setTimeout(() => { btn.textContent = t("copyLink"); }, 1600);
+}
+
+// A remark a file carries, in the page's language where the page has it (the synthetic sample's own).
+const remark = text => (st.lang === "zh" && text && SAMPLE_ZH[text]) || text;
+
+// Pointing at a cell of a table lights its line and its column, and the two names they belong to, so a cell far from its
+// names still says whose it is. rows: the lines, the first of them the head; every line has as many children as the head.
+function crossLight(box, rows) {
+  const lit = [], off = () => { for (const n of lit.splice(0)) n.classList.remove("lit"); box.classList.remove("cross"); };
+  box.classList.add("cross-box");
+  const at = e => {
+    const row = rows.find(r => r.contains(e.target)), cell = row && [...row.children].find(c => c.contains(e.target)), i = cell ? [...row.children].indexOf(cell) : -1;
+    if (i < 1 || row === rows[0]) return off();
+    off();
+    const b = box.getBoundingClientRect(), r = row.getBoundingClientRect(), c = cell.getBoundingClientRect(), dx = box.scrollLeft - b.left, dy = box.scrollTop - b.top;
+    for (const n of [row.children[0], rows[0].children[i], cell]) { n.classList.add("lit"); lit.push(n); }
+    const last = rows[rows.length - 1].getBoundingClientRect(), head = rows[0].getBoundingClientRect();
+    for (const [k, v] of Object.entries({ rx: r.left + dx, ry: r.top + dy, rw: r.width, rh: r.height, cx: c.left + dx, cy: head.top + dy, cw: c.width, ch: last.bottom - head.top })) box.style.setProperty("--" + k, v.toFixed(1) + "px");
+    box.classList.add("cross");
+  };
+  box.addEventListener("pointerover", at);
+  box.addEventListener("pointerleave", off);
+  return box;
 }

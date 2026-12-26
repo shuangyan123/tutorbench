@@ -301,10 +301,11 @@ function wbStream(plan) {
 
 // ---------- shared pieces ----------
 const wbDot = " · ";
-function wbHead(n, kindKey, title, extra) {
+// The title asks what the plate answers; the batch it is about stands under it, small, as its number.
+function wbHead(n, kindKey, title, extra, id) {
   return el("header", { class: "plate-head" }, el("div", { class: "title" },
     el("span", { class: "plate-no", text: t("wbPlateNo", { n: roman(n), k: t(kindKey) }) }),
-    el("h2", { id: "wb-" + n + "-title", tabindex: "-1", text: title })), extra || null);
+    el("h2", { id: "wb-" + n + "-title", tabindex: "-1", text: title }), id ? el("p", { class: "plate-id mono", text: id }) : null), extra || null);
 }
 function wbSection(n) { return el("section", { class: "sec wb-plate", id: "wb-" + n, "aria-labelledby": "wb-" + n + "-title" }); }
 async function wbCopy(btn, text) {
@@ -327,8 +328,14 @@ function wbCmd(label, text, opts) {
   if (!text) return el("div", { class: "wb-cmd none" }, el("span", { class: "wb-cmd-k", text: label }), el("span", { class: "small faint", text: o.none || t("wbCmdNone") }));
   return el("div", { class: "wb-cmd" + (o.cls ? " " + o.cls : "") },
     el("span", { class: "wb-cmd-k", text: label, "data-tip": o.tip || null }),
-    el("code", { class: "wb-cmd-v mono", text }),
+    typed(text),
     el("button", { type: "button", class: "btn-quiet wb-copy", onclick: e => wbCopy(e.currentTarget, text) }, t("wbCopy")));
+}
+// Typed on a strip of paper: a long line breaks between two options, never inside one. A press anywhere on it copies it all.
+function typed(text) {
+  const parts = text.replace(/; /gu, ";\n").split(/(?= '--)|\n/u), paper = el("code", { class: "wb-cmd-v mono" }, parts.flatMap((x, i) => [i && !x.startsWith(" ") ? " " : null, el("span", { class: "typed-part", text: x })]));
+  paper.addEventListener("click", () => { if (!String(window.getSelection() || "")) paper.parentElement.querySelector(".wb-copy")?.click(); });
+  return paper;
 }
 const wbCode = c => el("span", { class: "wb-code", "data-tip": c.code + (c.stage ? wbDot + c.stage : "") }, code(c.code));
 const wbUsd = x => (x == null ? "—" : x === 0 ? "$0" : x < 0.01 ? "$" + x.toFixed(5) : x < 1 ? "$" + x.toFixed(4) : "$" + x.toFixed(2));
@@ -377,7 +384,7 @@ function wbAlert() {
 function wbSetup() {
   const w = wbState(), s = w.setup;
   const sec = wbSection(1);
-  sec.append(wbHead(1, "wbKindSetup", w.base ? w.base.config.batchId : w.loading ? w.loading : t("wbSetupTitle")));
+  sec.append(wbHead(1, "wbKindSetup", t("wbQ_setup"), null, w.base ? w.base.config.batchId : w.loading ? w.loading : t("wbSetupTitle")));
   const list = (id, items) => el("datalist", { id }, ...(items || []).map(v => el("option", { value: v })));
   const sug = w.suggest || {};
   const lists = { config: sug.configs, cards: sug.cards, tape: sug.tapes, "judge-prompts": sug.judgePrompts, "student-tape": sug.tapes };
@@ -817,7 +824,7 @@ function wbPlanPlate(entry, opts) {
     el("select", { id: "wb-plan-pick", onchange: e => { if (e.target.value === "") return; w.planSel = Number(e.target.value); w.streamSel = null; renderWorkbenchLive(); } },
       !entry ? el("option", { value: "", text: "—", selected: true }) : null,
       ...w.plans.map((p, i) => { const o = el("option", { value: String(i), text: p.path + wbDot + t("wbStatus_" + p.plan.status) }); if (p === entry) o.selected = true; return o; }))) : null;
-  sec.append(wbHead(2, "wbKindPlan", plan ? plan.batchId || t("wbPlanNoBatch") : t("wbPlanNone"), pickPlan));
+  sec.append(wbHead(2, "wbKindPlan", plan ? t("wbQ_plan") : t("wbPlanNone"), pickPlan, plan ? plan.batchId || t("wbPlanNoBatch") : null));
   if (o.note) sec.append(o.note);
   if (!plan) {
     sec.append(el("p", { class: "small faint", text: o.empty || (picked ? t("wbPlanNoneFor", { b: picked.batchId }) : w.helper ? t("wbPlanEmptyHelper") : t("wbPlanEmptyFile")) }));
@@ -941,17 +948,13 @@ function wbMatrix(plan, how) {
 const wbSimSub = (sub, simulated) => (simulated ? [sub, t("wbSimNote")] : sub);
 function wbMoneyPlate(plan) {
   const sec = wbSection(3);
-  sec.append(wbHead(3, "wbKindMoney", plan ? t("wbMoneyTitle") : t("wbPlanNone")));
+  sec.append(wbHead(3, "wbKindMoney", plan ? t("wbQ_money") : t("wbPlanNone"), null, plan ? plan.batchId || null : null));
   if (!plan) return sec;
   const b = WB.budgetLine(plan), env = plan.costEnvelopeUsd;
   const within = b.within === true ? "yes" : b.within === false ? "no" : "unknown";
-  sec.append(el("div", { class: "rates inst-rates" },
-    fig(t("wbEnvelope"), wbUsd(env.total), wbSimSub(t("wbEnvStatus_" + env.status), b.simulated), { cls: "small-num" + (env.total == null ? " na" : ""),
-      tip: t("wbEnvelopeTip") + (env.basis ? "\n" + env.basis : "") }),
-    fig(b.shared ? t("wbSpentShared") : t("wbSpent"), wbUsd(b.spent), wbSimSub(b.shared ? t("wbBatchSpent", { v: wbUsd(b.batchSpent) }) : t("wbSpentSub"), b.simulated), { cls: "small-num" + (b.spent == null ? " na" : ""), tip: t("wbSpentTip") }),
-    fig(t("wbBudget"), wbUsd(b.budget), t("wbBudgetSub", { r: wbUsd(b.reserve), h: wbUsd(b.hardCap) }), { cls: "small-num", tip: t("wbReserveTip") }),
+  // Every amount stands on the ruler, at its place; beside it only what the amounts say together.
+  sec.append(el("div", { class: "wb-money" }, wbRuler(b, env),
     fig(t("wbWithin"), t("wbWithin_" + within), b.simulated ? t("wbSimulated") : null, { cls: "word wb-within-" + within, tip: t("wbWithinTip_" + within) })));
-  sec.append(wbRuler(b));
   const rows = WB.callRows(plan);
   if (rows.length) {
     const body = el("tbody");
@@ -977,25 +980,26 @@ function wbMoneyPlate(plan) {
   return sec;
 }
 // Zero to the hard cap: spend so far as a solid run, the cost envelope as a hatched band after it, the budget and the
-// hard cap as ticks. An envelope that runs past the hard cap is cut at the edge and its end value is written there.
-function wbRuler(b) {
-  const top = Math.max(b.hardCap || 0, b.budget || 0, b.spent || 0) * 1.12 || 1;
-  const pos = x => Math.max(0, Math.min(100, (x / top) * 100));
+// hard cap as ticks. Each amount is written at its place. An envelope that runs past the hard cap goes on over a break in
+// the ruler (two short strokes, as on an axis), and its end stands behind the break: far away, and seen to be far away.
+function wbRuler(b, env) {
+  const top = Math.max(b.hardCap || 0, b.budget || 0, b.spent || 0) * 1.12 || 1, end = b.envelope != null && b.spent != null ? b.spent + b.envelope : null;
+  const far = end != null && end > top, wide = far ? 78 : 100;
+  const pos = x => (x > top ? 100 : Math.max(0, (x / top) * wide));
   const box = el("div", { class: "wb-ruler", role: "img", "aria-label": t("wbRulerAria", { s: wbUsd(b.spent), e: wbUsd(b.envelope), b: wbUsd(b.budget), h: wbUsd(b.hardCap) }) });
   const track = el("div", { class: "wb-track" });
   if (b.spent != null) track.append(el("span", { class: "wb-spent", style: "width:" + pos(b.spent).toFixed(2) + "%" }));
-  if (b.envelope != null && b.spent != null) {
-    const from = pos(b.spent), to = pos(b.spent + b.envelope);
-    track.append(el("span", { class: "wb-env" + (b.spent + b.envelope > top ? " cut" : ""), style: "left:" + from.toFixed(2) + "%;width:" + Math.max(0.4, to - from).toFixed(2) + "%" }));
+  if (end != null) {
+    const from = pos(b.spent), to = pos(end);
+    track.append(el("span", { class: "wb-env", style: "left:" + from.toFixed(2) + "%;width:" + Math.max(0.4, to - from).toFixed(2) + "%" }));
+    if (far) track.append(el("span", { class: "wb-break", "aria-hidden": "true", style: "left:89%" }));
   }
-  const tick = (x, cls, label) => (x == null ? null : el("span", { class: "wb-tick " + cls, style: "left:" + pos(x).toFixed(2) + "%" }, el("span", { class: "wb-tick-l", text: label + " " + wbUsd(x) })));
-  track.append(tick(b.budget, "budget", t("wbBudgetShort")), tick(b.hardCap, "cap", t("wbHardCapShort")));
-  box.append(track);
-  const keys = el("div", { class: "legend small" },
-    el("span", null, el("span", { class: "wb-key spent" }), t("wbSpentKey")),
-    el("span", null, el("span", { class: "wb-key env" }), t("wbEnvKey")),
-    b.envelope != null && b.spent != null && b.spent + b.envelope > top ? el("span", { class: "wb-cutnote" }, t("wbEnvCut", { v: wbUsd(b.envelope) })) : null);
-  box.append(keys);
+  const tick = (x, cls, label, tip, at) => (x == null ? null : el("span", { class: "wb-tick " + cls, style: "left:" + pos(at == null ? x : at).toFixed(2) + "%" },
+    el("span", { class: "wb-tick-l" + (tip ? " hint" : ""), "data-tip": tip || null }, label, el("b", { class: "num", text: wbUsd(x) }))));
+  track.append(...[tick(b.spent, "spent", b.shared ? t("wbSpentShared") : t("wbSpentKey"), [b.shared ? t("wbBatchSpent", { v: wbUsd(b.batchSpent) }) : t("wbSpentSub"), t("wbSpentTip")].join("\n")),
+    tick(b.budget, "budget", t("wbBudgetShort"), t("wbBudgetSub", { r: wbUsd(b.reserve), h: wbUsd(b.hardCap) }) + "\n" + t("wbReserveTip")), tick(b.hardCap, "cap", t("wbHardCapShort")),
+    b.envelope == null ? null : tick(b.envelope, "most", t("wbMostShort"), t("wbEnvelopeTip") + "\n" + t("wbEnvStatus_" + env.status) + (env.basis ? "\n" + env.basis : ""), end)].filter(Boolean));
+  box.append(el("div", { class: "wb-ruler-in" }, track));
   return box;
 }
 
@@ -1017,7 +1021,8 @@ function wbProgressPlate(plan, opts) {
   const pickFile = same.length > 1 ? el("label", { class: "wb-pick small", for: "wb-stream-pick" }, t("wbStreamPick"),
     el("select", { id: "wb-stream-pick", onchange: e => { w.streamSel = Number(e.target.value); renderWorkbenchLive(); } },
       ...same.map(([x, i]) => el("option", { value: String(i), text: x.path, selected: x.path === stream.path })))) : null;
-  sec.append(wbHead(n0, "wbKindProgress", plan ? plan.batchId || "—" : stream ? stream.state.batchId : t("wbPlanNone"), pickFile));
+  sec.append(wbHead(n0, "wbKindProgress", !plan && !stream ? t("wbPlanNone") : t(phase === "stopped" ? "wbQ_stopped" : phase === "complete" ? "wbQ_done" : phase === "none" ? "wbQ_notYet" : "wbQ_progress"), pickFile,
+    plan ? plan.batchId || "—" : stream ? stream.state.batchId : null));
   if (!plan && !stream) { sec.append(el("p", { class: "small faint", text: t("wbProgressEmpty") })); return sec; }
   const reason = s && s.stopReason;
   sec.append(el("div", { class: "rates inst-rates" },

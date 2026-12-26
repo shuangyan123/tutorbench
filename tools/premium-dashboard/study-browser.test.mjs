@@ -206,7 +206,7 @@ test("file page, both languages: the record is read as written and never checked
       const row = await calRow(h);
       assert.match(row.cls, /dr-unset/u);
       assert.match(row.what, lang === "zh" ? /没有经 Core 核验的研究记录/u : /No study record checked by Core/u);
-      assert.match(await h.text("#dos-calib-dep"), lang === "zh" ? /契约|没有经 Core 核验/u : /No study record checked by Core/u);
+      assert.match(await h.text("#dos-calib-dep"), lang === "zh" ? /没有经 Core 核验/u : /No study record checked by Core/u);
     }
     // The example record through the file picker: read as written, every Core column "not checked", nothing sent.
     await h.lang("en");

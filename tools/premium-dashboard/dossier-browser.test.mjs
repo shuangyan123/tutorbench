@@ -73,8 +73,9 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, p
           const n = document.querySelector(s);
           if (!n) return null;
           let b = n.getBoundingClientRect();
-          // Only what is off screen is scrolled to; the rail and the bar are always on screen.
-          if (b.top < 0 || b.bottom > window.innerHeight) { n.scrollIntoView({ block: "center" }); b = n.getBoundingClientRect(); }
+          // Only what is off screen or behind the bar is scrolled to; the rail and the bar are always on screen.
+          const top = n.closest("#rail, #bar") ? 0 : document.getElementById("bar").getBoundingClientRect().bottom;
+          if (b.top < top || b.bottom > window.innerHeight) { n.scrollIntoView({ block: "center" }); b = n.getBoundingClientRect(); }
           return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
         }, selector);
         assert.ok(r, "on the page: " + selector);
@@ -131,7 +132,7 @@ test("the catalogue finds an evaluation by batch id, filters on what the files s
     const all = await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)");
     assert.equal(all.length, await h.eval("catalogueNow().entries.length"));
     assert.ok(all.length >= 25, all.length + " entries");
-    assert.equal(await h.eval("document.querySelectorAll('.cat-spine').length"), 5, "the newest five as spines");
+    assert.equal(await h.eval("document.querySelectorAll('.cat-recent .cat-spine').length"), 5, "the newest five as spines");
     // Laid out by time (founder 2026-12-16): newest day first, and what one day made is one set whose systems stand
     // together, each newest first; a darker rule closes each day's set. By system: each system under one head with its
     // count, and no system column.
@@ -168,7 +169,7 @@ test("the catalogue finds an evaluation by batch id, filters on what the files s
     assert.equal(await h.eval("document.activeElement.id"), "cat-q", "typing keeps the focus in the box");
     const hits = await h.eval("[...document.querySelectorAll('.cat-row')].map(r => r.dataset.id)");
     assert.deepEqual(hits, [PILOT]);
-    assert.equal(await h.eval("[...document.querySelectorAll('.cat-spine')].filter(n => n.getClientRects().length).length"), 0, "no spines while the list is narrowed");
+    assert.equal(await h.eval("[...document.querySelectorAll('.cat-recent .cat-spine')].filter(n => n.getClientRects().length).length"), 0, "no spines while the list is narrowed");
     assert.match(await h.eval("location.hash"), /^#catalogue\?q=pilot-02$/u);
 
     // A file name finds that file's dossier.
@@ -663,6 +664,8 @@ test("B2-UX-01: one line per evaluation on a wide paper, the second row on deman
       await h.click(`.cat-row[data-id="${id}"] .cat-open`);
       assert.deepEqual(await h.eval("[st.view, st.dossier.id, st.dossier.ch]"), ["dossier", id, "conclusion"]);
     }
+    // The last title is still opening its cover; the window changes its width once that is over, as a person's would.
+    await h.until("!document.documentElement.classList.contains('opening')", "the cover to have opened");
     // A narrow paper folds the table (the system goes under the identifier) instead of scrolling it.
     await h.page.viewport(960, 1080);
     await h.lang("en");

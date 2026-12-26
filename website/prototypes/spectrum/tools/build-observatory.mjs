@@ -60,13 +60,21 @@ const plateRows = () => {
   return PLATE.rows.map((row) => `<li><p><b>${esc(row.rate)}<small>%</small></b><span>${esc(row.name.replace(" (synthetic)", ""))}</span></p><div class="ob-field" role="group" aria-label="${esc(row.name)}">${row.runs.map((d) => { at += 1; return `<button type="button" class="${d.k}" style="--t:${tall(d)}" data-run="${at}" tabindex="-1" aria-label="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-en="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-zh="${KIND[d.k][1]}，${esc(CARD[d.c][1])}，${d.n} 轮">${plant(d)}</button>`; }).join("")}</div></li>`).join("\n          ");
 };
 
-// the four ways a flower can stand, each with its word: under the plate, and again in the key
-const HEADS = `<span class="ob-heads">${Object.entries(KIND).map(([kind, [en, zh]]) => `<span><canvas data-head="${kind}" aria-hidden="true"></canvas>${bi(esc(en), esc(zh))}</span>`).join("")}</span>`;
+// the four ways a flower can stand, each with its word: in the key, and under the plate, where a word lights its plants
+const headOf = (kind, [en, zh]) => `<canvas data-head="${kind}" aria-hidden="true"></canvas>${bi(esc(en), esc(zh))}`;
+const HEADS = `<span class="ob-heads">${Object.entries(KIND).map(([kind, words]) => `<span>${headOf(kind, words)}</span>`).join("")}</span>`;
+const HEAD_KEYS = `<span class="ob-heads" role="group" aria-label="Light the plants that ended this way" data-aria-label-en="Light the plants that ended this way" data-aria-label-zh="只点亮这一种结局的花">${Object.entries(KIND).map(([kind, words]) => `<button type="button" data-kind="${kind}" aria-pressed="false">${headOf(kind, words)}<small>${RUNS.filter((d) => d.k === kind).length}</small></button>`).join("")}</span>`;
+// a waiting conversation, in one line: its card, its tutor and how long it is
+const about = (d, i) => `${CARD[d.c][i]} · ${d.who.replace(" (synthetic)", "")} · ${d.n} ${i ? "轮" : d.n === 1 ? "turn" : "turns"}`;
 
 const VIEW = ["overview", "calibration", "compare", "runs", "checks", "instruments", "workbench"];
 // the wide column of the views (observatory.css .ob-view-list); the whole width on a phone
 const VIEW_SIZES = "(max-width: 760px) 92vw, (max-width: 1499px) 62vw, 50vw";
 const viewPicture = (key, name) => ["en", "zh"].map((lang) => `<img class="${lang}"${lang === "zh" ? ' lang="zh-CN"' : ""} src="../assets/observatory/view-${key}-${lang}.webp" srcset="../assets/observatory/view-${key}-${lang}-1074.webp 1074w, ../assets/observatory/view-${key}-${lang}.webp 2148w" sizes="${VIEW_SIZES}" width="2148" height="1611" alt="${esc(lang === "en" ? `The view “${name}”, opened on the synthetic sample.` : `「${Z(name)}」视图，打开的是合成示例。`)}" loading="lazy" decoding="async">`).join("");
+
+// a step of "on your computer" that the reader has done: the page keeps it, in this browser only (observatory.js)
+let steps = 0;
+const stepDone = () => { steps += 1; return `<button type="button" class="ob-done" data-step="${steps}" aria-pressed="false" aria-label="Step ${steps} is done" data-aria-label-en="Step ${steps} is done" data-aria-label-zh="第 ${steps} 步做完了">${bi("Done", "做完了")}</button>`; };
 
 /* ------------------------------------------------------------------ the page about it */
 
@@ -90,6 +98,7 @@ function aboutPage() {
         <h1 class="ob-title zh-keep" id="observatory-title">${bi(`${esc(h.titleLead)}<br>${esc(h.titleAccent)}`, `${esc(Z(h.titleLead))}<br>${esc(Z(h.titleAccent))}`)}</h1>
         ${biPE("p", "ob-lede", h.lede)}
         <p class="cx-actions"><a class="cta cta-ink" href="try/index.html#overview">${biE(h.primary)} ${ARROW}</a><a class="text-link" href="#local">${biE(h.secondary)}</a></p>
+        <i class="ob-float" aria-hidden="true"></i>
       </div>
       <div class="ob-one" data-one aria-live="polite">${START.map((n, i) => `<div class="${["en", "zh"][i]} ob-big" data-run="${n}"${i ? ' lang="zh-CN"' : ""}><div class="ob-stand">${plant(RUNS[n], true)}</div><div><p class="ob-who"><b>${KIND[RUNS[n].k][i]}</b> ${esc(CARD[RUNS[n].c][i])}</p><ol>${RUNS[n].t.map((t, k) => `<li${k % 2 ? ' class="tutor"' : ""}>${esc(PLATE.texts[t])}</li>`).join("")}</ol></div></div>`).join("")}</div>
       <figure class="ob-plate1">
@@ -97,7 +106,7 @@ function aboutPage() {
         <ol>
           ${plateRows()}
         </ol>
-        <figcaption><span>${biE(h.caption)} <span class="by-mouse">${bi("Point at a plant to hear its conversation and see the same card in every row; press it to read the whole of it.", "指到一株，看它是哪一段对话，同一道题在各位导师那里也一起亮着；点开读完整段。")}</span><span class="by-hand">${bi("Touch a plant to hear its conversation.", "点一株，看它是哪一段对话。")}</span></span>${HEADS}</figcaption>
+        <figcaption><span>${biE(h.caption)} <span class="by-mouse">${bi("Point at a plant to hear its conversation and see the same card in every row; press it to read the whole of it.", "指到一株，看它是哪一段对话，同一道题在各位导师那里也一起亮着；点开读完整段。")}</span><span class="by-hand">${bi("Touch a plant to hear its conversation.", "点一株，看它是哪一段对话。")}</span></span>${HEAD_KEYS}</figcaption>
       </figure>
     </div>
     <script type="application/json" data-plate-data>${JSON.stringify({ kind: KIND, card: CARD, texts: PLATE.texts, runs: RUNS.map((d) => ({ r: d.r, k: d.k, h: d.h, x: d.x, n: d.n, ...(d.left ? { left: 1 } : {}), s: d.s, c: d.c, l: d.l, w: d.who, t: d.t })) }).replaceAll("<", "\\u003c")}</script>
@@ -105,6 +114,7 @@ function aboutPage() {
 
   <section class="ob-read" id="read" aria-labelledby="read-title" data-key>
     <div class="wrap ob-read-g">
+      <svg class="ob-lines" aria-hidden="true"></svg>
       <div class="ob-read-d">${drawing}</div>
       <div>
         <h2 id="read-title" class="jx-h2 zh-keep">${head2(C.read.titleLead, C.read.titleAccent)}</h2>
@@ -117,7 +127,7 @@ function aboutPage() {
   <section class="ob-views" id="views" aria-labelledby="views-title">
     <div class="wrap">
       <h2 id="views-title" class="jx-h2 zh-keep">${head2(C.views.titleLead, C.views.titleAccent)}</h2>
-      <ol class="ob-view-list" data-views>${C.views.items.map(([name, text], i) => `<li${i ? "" : " data-on"}><h3><a href="try/index.html#${VIEW[i]}">${biE(name)}</a></h3>${biPE("p", "", text)}<figure><a href="try/index.html#${VIEW[i]}" tabindex="-1">${viewPicture(VIEW[i], name)}<span class="ob-enter" aria-hidden="true">${bi("Open this view", "打开这个视图")} ${ARROW}</span></a></figure></li>`).join("\n      ")}</ol>
+      <ol class="ob-view-list" data-views>${C.views.items.map(([name, text], i) => `<li${i ? "" : " data-on"} style="--i:${i}"><span class="ob-nth" aria-hidden="true">${i + 1} / ${VIEW.length}</span><h3><a href="try/index.html#${VIEW[i]}">${biE(name)}</a></h3>${biPE("p", "", text)}<figure><a href="try/index.html#${VIEW[i]}" tabindex="-1">${viewPicture(VIEW[i], name)}<span class="ob-enter" aria-hidden="true">${bi("Open this view", "打开这个视图")} ${ARROW}</span></a></figure></li>`).join("\n      ")}</ol>
       <p class="ob-readme"><a class="text-link" href="${esc(OBSERVATORY_README)}" rel="noreferrer">${biE(C.local.readme)} ${OUT_ARROW}</a></p>
     </div>
   </section>
@@ -137,19 +147,21 @@ function aboutPage() {
       <ul class="ob-facts">${C.local.facts.map((fact) => `<li>${biE(fact)}</li>`).join("")}</ul>
     </div>
     <div>
-      ${ops("ob", C.local.steps.map(([comment, lines]) => [bi(esc(comment.replace(/^# \d+\. /u, "")), esc(Z(comment).replace(/^# \d+\. ?/u, ""))), lines]))}
+      ${ops("ob", C.local.steps.map(([comment, lines]) => [bi(esc(comment.replace(/^# \d+\. /u, "")), esc(Z(comment).replace(/^# \d+\. ?/u, ""))), lines])).replace(/<\/button><\/li>/gu, () => `</button>${stepDone()}</li>`)}
+      <p class="ob-kept" data-kept aria-live="polite" hidden></p>
       ${biPE("p", "ob-note", C.local.note)}
     </div>
   </section>
 
   <section class="wrap ob-limits" aria-labelledby="limits-title">
     <h2 id="limits-title" class="jx-h2 zh-keep">${biE(C.limits.title)}</h2>
-    <ul>${C.limits.items.map((item) => `<li>${biE(item)}</li>`).join("")}</ul>
+    <div class="ob-press"><canvas data-dry aria-hidden="true"></canvas><i class="ob-strip" aria-hidden="true"></i><ul>${C.limits.items.map((item) => `<li>${biE(item)}</li>`).join("")}</ul></div>
   </section>
 
   <section class="ob-end" aria-labelledby="ob-end-title">
     <div class="wrap">
-      <div class="ob-wait" aria-hidden="true">${WAITING.map((d) => `<span style="--t:${tall(d)}" data-run="${RUNS.indexOf(d)}">${plant(d)}</span>`).join("")}</div>
+      <div class="ob-wait" role="group" aria-label="The conversations that wait" data-aria-label-en="The conversations that wait" data-aria-label-zh="还在等的对话">${WAITING.map((d) => `<a href="try/index.html#overview?run=${encodeURIComponent(d.r)}" style="--t:${tall(d)}" data-run="${RUNS.indexOf(d)}" aria-label="${esc(about(d, 0))}" data-aria-label-en="${esc(about(d, 0))}" data-aria-label-zh="${esc(about(d, 1))}">${plant(d)}</a>`).join("")}</div>
+      <p class="ob-wait-say" data-wait-say><span class="by-mouse">${bi("Point at one to see which conversation it is, and press it to read.", "指到一株，看它是哪一段对话；点开就能读。")}</span><span class="by-hand">${bi("Touch one to see which conversation it is.", "点一株，看它是哪一段对话。")}</span></p>
       <h2 id="ob-end-title" class="zh-keep">${bi(`${["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][WAITING.length] ?? WAITING.length} of these conversations still need a person.`, `这里还有&nbsp;${WAITING.length}&nbsp;段对话，<wbr>要等人来看。`)}</h2>
       ${biP("p", "", "The files cannot settle them. Someone has to read what was said and judge it. Try it on a reply of ours.", "文件判不了，得有人把话读完，再下判断。先拿我们的一段回复试试。")}
       <p><a class="cta cta-ink" href="../micro-review/index.html">${bi("Judge a reply", "判断一段回复")} ${ARROW}</a></p>

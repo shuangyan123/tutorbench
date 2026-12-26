@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global techDetails, $, DROPS, GLASS, M, T, cellPick, clear, clsOf, cmpPickers, cmpTabs, code, colon, dropTabs, el, exportPack, fmtInt, focusCell,
+/* global remark, techDetails, $, DROPS, GLASS, M, T, cellPick, clear, clsOf, cmpPickers, cmpTabs, code, colon, dropTabs, el, exportPack, fmtInt, focusCell, foldRest, sideStrip,
   folderWord, foreignFolders, fpText, h3, langName, langShort, newTip, openRun, pairRow, pip, plantKey, plateHead,
   relayout, render, runButton, select, setView, shaHex, shortHash, shortRun, smallTable, st, t, usd, whoOf, wireField */
 /* exported renderCalibCompare, renderCalibration */
@@ -82,7 +82,7 @@ function calibLayers(c) {
       [rvAway ? el("p", { class: "small away-note", text: t("layerAway", { f: awayWord(rvAway) }) }) : null,
         t("reviewLine", { d: k.decided, n: k.items, f: k.fails, o: k.overrides }), k.pending ? t("reviewPendingLine", { p: k.pending }) : null,
         k.undecidedFail ? t("reviewUndecidedLine", { u: k.undecidedFail }) : null,
-        t("reviewBy", { r: rv.reviewer || "—", b: rv.blind == null ? "—" : t(rv.blind ? "blindYes" : "blindNo") }), rv.scope ? el("p", { class: "small faint", text: rv.scope }) : null], "review" + (rvAway ? " away" : ""));
+        t("reviewBy", { r: rv.reviewer || "—", b: rv.blind == null ? "—" : t(rv.blind ? "blindYes" : "blindNo") }), rv.scope ? el("p", { class: "small faint", text: remark(rv.scope) }) : null], "review" + (rvAway ? " away" : ""));
   }
   const outLine = x => [t("finalKind_" + x.kind, { s: x.scope }), x.reviewStatus ? t("finalReview", { s: tOr("reviewStatus_" + x.reviewStatus, x.reviewStatus) }) : null,
     x.batches.length > 1 ? t("finalMerged", { n: x.batches.length }) : null, x.overrides.length ? t("finalOverrides", { n: x.overrides.length }) : null,
@@ -184,7 +184,7 @@ function renderCalibGroups(c) {
   grid.append(el("div", { class: "crow head", role: "row" }, el("span", { role: "columnheader" }), c.langs.map(l => el("span", { role: "columnheader", text: langName(l) }))));
   for (const g of c.groups) {
     grid.append(el("div", { class: "crow" + (g.optional ? " optional" : ""), role: "row" },
-      el("div", { class: "cwho", role: "rowheader" }, el("strong", { text: g.label }), g.purpose ? el("span", { class: "small muted cpurpose", text: g.purpose }) : null,
+      el("div", { class: "cwho", role: "rowheader" }, el("strong", { text: g.label }), g.purpose ? el("span", { class: "small muted cpurpose", text: remark(g.purpose) }) : null,
         g.optional ? el("span", { class: "small faint", text: t("optionalGroup") }) : null),
       g.cells.map(cell => {
         const field = studentField(cell.runs, "cfield", g.label + " · " + langName(cell.lang));
@@ -208,8 +208,8 @@ const afterReview = (c, key, lang) => {
   const own = c.final.outputs.filter(x => !foreignFolders(c.batchId, "gate", x.gate)), o = own[own.length - 1];
   return o ? o.groups.find(x => x.key === key && x.lang === lang) || null : null;
 };
-// A heat cell: the count in a single-hue wash, darker for more. Empty cells stay blank.
-const heatLevel = (k, max) => (k ? Math.max(1, Math.ceil((4 * k) / Math.max(1, max))) : 0);
+// A count as a drop of ink on the line: its area is the count, the number stands beside it. Nothing counted, no ink.
+const blot = (k, max, i, cls) => el("i", { class: "blot" + (cls ? " " + cls : ""), "aria-hidden": "true", style: `--d:${Math.round(Math.max(13, 54 * Math.sqrt(k / Math.max(1, max))))}px;--i:${i % 6}` });
 function selectionList(title, entries, onClear) {
   return el("div", { class: "sel" }, el("div", { class: "sel-head" }, el("strong", { text: title }), el("button", { type: "button", class: "btn-quiet", onclick: onClear }, t("selClear"))),
     el("ul", null, entries));
@@ -226,13 +226,13 @@ function renderCalibRewrites(c) {
   const fam = ["format", "protocol", "state", "other"];
   const rules = [...new Set(rows.flatMap(x => x.reasons))].map(r => [r, M.ruleFamily([r])]).sort((a, b) => fam.indexOf(a[1]) - fam.indexOf(b[1]) || a[0].localeCompare(b[0]));
   const hits = (rule, n) => rows.filter(x => x.reasons.includes(rule) && (n == null || x.n === n));
-  const max = Math.max(1, ...rules.flatMap(([r]) => ns.map(n => hits(r, n).length)));
+  const max = Math.max(3, ...rules.flatMap(([r]) => ns.map(n => hits(r, n).length)));
   const sel = st.calibSel && st.calibSel.plate === "rw" && st.calibSel.batchId === c.batchId ? st.calibSel : null;
   const rerender = () => { clear(box); renderCalibRewrites(c); };
   const cell = (rule, n) => {
     const k = hits(rule, n).length, on = sel && sel.rule === rule && sel.n === n;
-    return el("td", { class: "hc" }, k ? el("button", { type: "button", class: "heat h" + heatLevel(k, max) + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
-      "data-tip": code(rule) + " · " + t("msgN", { n }) + " · " + k, onclick: () => { st.calibSel = on ? null : { plate: "rw", batchId: c.batchId, rule, n }; rerender(); } }, String(k)) : null);
+    return el("td", { class: "hc" }, k ? el("button", { type: "button", class: "heat" + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
+      "data-tip": code(rule) + " · " + t("msgN", { n }) + " · " + k, onclick: () => { st.calibSel = on ? null : { plate: "rw", batchId: c.batchId, rule, n }; rerender(); } }, blot(k, max, n + rule.length), el("span", { class: "hn", text: String(k) })) : null);
   };
   const body = el("tbody");
   for (const f of fam) {
@@ -266,16 +266,16 @@ function renderCalibDeviations(c) {
   const groups = c.groups.flatMap(g => g.cells.map(cell => ({ tutor: g.tutor, lang: cell.lang, label: g.label + " · " + langShort(cell.lang), runs: cell.runs.length })));
   const at = (g, n, kind) => c.deviations.filter(x => x.tutor === g.tutor && x.lang === g.lang && x.n === n && (!kind || x.kind === kind));
   const runsOf = xs => new Set(xs.map(x => x.runId)).size;
-  const max = Math.max(1, ...groups.flatMap(g => cols.map(n => runsOf(at(g, n, "hard")))));
+  const max = Math.max(3, ...groups.flatMap(g => cols.map(n => Math.max(runsOf(at(g, n, "hard")), runsOf(at(g, n, "soft"))))));
   const sel = st.calibSel && st.calibSel.plate === "dev" && st.calibSel.batchId === c.batchId ? st.calibSel : null;
   const rerender = () => { clear(box); renderCalibDeviations(c); };
   const body = el("tbody", null, groups.map(g => el("tr", null, el("th", { scope: "row", class: "rule", text: g.label }), cols.map(n => {
     const h = runsOf(at(g, n, "hard")), s = runsOf(at(g, n, "soft")), on = sel && sel.tutor === g.tutor && sel.lang === g.lang && sel.n === n;
     if (!h && !s) return el("td", { class: "hc" });
-    return el("td", { class: "hc" }, el("button", { type: "button", class: "heat h" + heatLevel(h, max) + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
+    return el("td", { class: "hc" }, el("button", { type: "button", class: "heat" + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
       "data-tip": g.label + " · " + (n == null ? t("wholeRun") : t("msgN", { n })) + " · " + t("hard") + " " + h + " · " + t("soft") + " " + s,
       onclick: () => { st.calibSel = on ? null : { plate: "dev", batchId: c.batchId, tutor: g.tutor, lang: g.lang, n }; rerender(); } },
-      h ? el("span", { class: "hn", text: String(h) }) : null, s ? el("span", { class: "sn", text: t("softShort") + " " + s }) : null));
+      h ? [blot(h, max, (n || 0) + g.label.length), el("span", { class: "hn", text: t("hardShort") + " " + h })] : null, s ? [blot(s, max, (n || 0) + g.label.length + 3, "pale"), el("span", { class: "sn", text: t("softShort") + " " + s })] : null));
   }))));
   box.append(el("div", { class: "scroll-x" }, el("table", { class: "heatmap dev" },
     el("thead", null, el("tr", null, el("th", { text: t("groupCol") }), cols.map(n => el("th", { class: "num", text: n == null ? t("wholeRun") : t("msgCol", { n }) })))), body)));
@@ -313,9 +313,9 @@ function renderCalibReview(c) {
     if (!n) return el("td", { class: "hc" });
     // Within a cell, items that override the machine or count as fail by the rules are marked.
     const flag = xs.some(x => x.overridesMachine) ? " ↺" : xs.some(x => x.undecidedFail) ? " ✕" : "";
-    return el("td", { class: "hc" }, el("button", { type: "button", class: "heat h" + heatLevel(n, max) + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
+    return el("td", { class: "hc" }, el("button", { type: "button", class: "heat" + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
       "data-tip": tOr("m_" + m, m) + " · " + t("dec_" + k) + " · " + t("itemsN", { n }),
-      onclick: () => { st.calibSel = on ? null : { plate: "rv", batchId: c.batchId, m, k }; rerender(); } }, String(n) + flag));
+      onclick: () => { st.calibSel = on ? null : { plate: "rv", batchId: c.batchId, m, k }; rerender(); } }, blot(n, max, k.length + m.length), el("span", { class: "hn", text: String(n) + flag })));
   }), el("td", { class: "num total", text: String(rv.items.filter(x => x.machine === m).length) }))));
   box.append(el("div", { class: "scroll-x" }, el("table", { class: "heatmap review" },
     el("thead", null, el("tr", null, el("th", { text: t("machineLabelCol") }), cols.map(k => el("th", { class: "num", text: t("dec_" + k) })), el("th", { class: "num total", text: t("totalCol") }))), body)));
@@ -329,7 +329,7 @@ function renderCalibReview(c) {
         el("span", { class: "mono small", text: x.itemId }), x.messages.length ? el("span", { class: "small faint", text: x.messages.map(n => t("itemAt", { n })).join(" · ") }) : null,
         el("span", { class: "tag" + (x.effective === "fail" ? " crit" : x.effective === "pending" ? " soft" : ""), text: t("eff_" + x.effective) }),
         x.overridesMachine ? el("span", { class: "tag accent", text: t("overridesTag") }) : null, x.undecidedFail ? el("span", { class: "tag crit", text: t("undecidedFailTag") }) : null),
-        x.question ? el("div", { class: "small muted", text: t("itemQuestion") + colon() + x.question }) : null,
+        x.question ? el("div", { class: "small muted", text: t("itemQuestion") + colon() + remark(x.question) }) : null,
         x.machineQuote ? el("div", { class: "small" }, el("span", { class: "faint", text: t("machineQuote") + " " }), el("q", { text: x.machineQuote })) : null,
         x.quote ? el("div", { class: "small" }, el("span", { class: "faint", text: t("itemQuote") + " " }), el("q", { text: x.quote })) : null,
         x.note ? el("div", { class: "small muted", text: t("itemNote") + colon() + x.note }) : null)),
@@ -511,7 +511,8 @@ function renderCalibCompare() {
   if (!ids.includes(st.ccA) || !ids.includes(st.ccB)) [st.ccA, st.ccB] = M.defaultCalibrationPair(d) || [ids[1], ids[0]];
   const rerender = () => { clear(box); renderCalibCompare(); relayout(); };
   const opts = list.map(b => [b.batchId, batchOption(b)]);
-  box.append(el("div", { class: "book cmp-book" }, cmpPickers("ccmp", opts, st.ccA, st.ccB, (a, b) => { st.ccA = a; st.ccB = b; rerender(); })));
+  const book = el("div", { class: "book cmp-book" }, cmpPickers("ccmp", opts, st.ccA, st.ccB, (a, b) => { st.ccA = a; st.ccB = b; rerender(); }));
+  box.append(book, sideStrip(book, { name: st.ccA }, { name: st.ccB }));
   const cmp = M.calibrationCompare(d, st.ccA, st.ccB), A = cmp.a, B = cmp.b;
   if (cmp.diagnostic) box.append(el("p", { class: "ccmp-diag", role: "note" }, el("strong", { text: t("ccmpDiag") }), " " + t(A.cls === B.cls ? "ccmpClassesSame" : "ccmpClasses", { a: tOr("clsWord_" + A.cls, t("cls_" + A.cls)), b: tOr("clsWord_" + B.cls, t("cls_" + B.cls)) })));
 
@@ -521,9 +522,10 @@ function renderCalibCompare() {
     el("span", { class: "dpart", role: "rowheader", text: t("cpart_" + p.part) }),
     el("span", { class: "dval mono", role: "cell", text: partsText(p.part, p.a), "data-tip": newTip(partsText(p.part, p.a), partsTip(p.a)) }),
     el("span", { class: "dval mono", role: "cell", text: p.same ? t("partSame") : partsText(p.part, p.b), "data-tip": p.same ? null : newTip(partsText(p.part, p.b), partsTip(p.b)) })));
-  box.append(el("div", { class: "block" }, el("h3", { text: t("diffTitle") }),
-    el("div", { class: "dtable", role: "table" }, el("div", { class: "drow head", role: "row" }, el("span", { role: "columnheader" }), el("span", { role: "columnheader", text: "A · " + A.batchId }),
-      el("span", { role: "columnheader", text: "B · " + B.batchId })), rows)));
+  const table = el("div", { class: "dtable", role: "table" }, el("div", { class: "drow head", role: "row" }, el("span", { role: "columnheader" }), el("span", { role: "columnheader", text: "A · " + A.batchId }),
+      el("span", { role: "columnheader", text: "B · " + B.batchId })), rows);
+  const rest = [...rows].filter(r => !r.classList.contains("differs")).map(r => [r, r.firstChild.textContent]);
+  box.append(el("div", { class: "block" }, el("h3", { text: t("diffTitle") }), table, foldRest("calib", table, rest, "restSame")));
   const names = cmp.changed.map(p => t("cpart_" + p)).join(st.lang === "zh" ? "、" : ", ");
   const notes = [!cmp.changes ? t("ccmpSame") : cmp.changes === 1 ? t("ccmpOne", { p: names }) : t("ccmpMany", { n: cmp.changes, p: names })];
   if (A.profile && B.profile && JSON.stringify(A.profile) === JSON.stringify(B.profile)) notes.push(t("ccmpProfileSame"));

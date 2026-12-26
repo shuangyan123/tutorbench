@@ -4,7 +4,7 @@
 "use strict";
 /* global $, DROPS, GLASS, M, SEEN, WB_TOKEN, syncHash, cardsOf, clear, code, deskPhoto, el, fmtInt, goChapter, isEval, kindLabel,
   kindOf, langShort, loadSample, openRun, pip, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText */
-/* exported markSeen, SPH, SPW, SP_ROOM, cellPick, dropTabs, focusCell, h3, head, leadTitle, pairRow, partInText, promptName,
+/* exported SORTS, flowerMark, markSeen, SPH, SPW, SP_ROOM, cellPick, dropTabs, focusCell, h3, head, leadTitle, pairRow, partInText, promptName,
   renderAttention, renderBoard, renderSpread, renderStart, renderTrend, renderValue, spotText, tutorKeys, tutorRows */
 
 // ---------- Start: the ways in, when nothing is loaded ----------
@@ -127,7 +127,9 @@ function pickButton(kind, word, n) {
   el("span", { class: "key-word", text: word }), " ", el("span", { class: "key-n num", text: fmtInt(n) }));
   return b;
 }
-let pickShown = null;
+let pickShown = null, cardShown = null;
+// A card pointed at on Plate II lights its conversations on Plate I.
+function showCard(card) { if (cardShown === card) return; cardShown = card; lightPicks(); }
 function showPick(kind) { pickShown = kind; lightPicks(); }
 function keepPick(kind) {
   st.boardPick = kind;
@@ -136,19 +138,20 @@ function keepPick(kind) {
 }
 function lightPicks() { for (const f of $("board").querySelectorAll(".tutors .field")) stir(f); }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && st.boardPick && $("drawer").hidden && $("find").hidden && !$("board").hidden) keepPick(null); });
+// The flower of one kind of conversation, alone and small, beside a word.
+function flowerMark(kind, cls, size = 44) {
+  const c = el("canvas", { class: cls || "flower-mark", "aria-hidden": "true" }), z = size / 44;
+  GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, size, size); GLASS.draw(g, { n: 0, levels: [], leaks: new Set(), left: false, kind }, { x: (kind === "fail" ? 14 : 20) * z, y: (kind === "fail" ? 26 : 34) * z, step: 1, k: (kind === "bud" ? 26 : kind === "good" ? 17.5 : 21) * z, dpr, seed: .5 }); });
+  return c;
+}
 // A plant with its parts named. Each row of words is [name, meaning, part, class]: the part is "head", "seed", the number
 // of a leaf, or a joint and a half for a length of stem. Under it the kinds of head, drawn as the plate draws them.
 const KEY = { W: 132, STEP: 25, K: 36 };
 function plantKey(example, seed, rows, heads) {
   const fig = el("canvas", { class: "key-plant", "aria-hidden": "true" }), H = Math.round(example.n * KEY.STEP + (example.kind === "fail" ? .86 : 1.97) * KEY.K);
   GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(fig, KEY.W, H); fig.joints = GLASS.draw(g, example, { x: KEY.W / 2 - 8, y: H - 3, step: KEY.STEP, k: KEY.K, dpr, seed }); keyLines(fig.closest(".key")); });
-  const headMark = kind => {
-    const c = el("canvas", { class: "key-head", "aria-hidden": "true" });
-    GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, 44, 44); GLASS.draw(g, { n: 0, levels: [], leaks: new Set(), left: false, kind }, { x: kind === "fail" ? 14 : 20, y: kind === "fail" ? 26 : 34, step: 1, k: kind === "bud" ? 26 : kind === "good" ? 17.5 : 21, dpr, seed: .5 }); });
-    return c;
-  };
   return el("figure", { class: "key" }, fig, el("dl", null, rows.map(([name, is, part, cls, node]) => el("div", { class: cls || null, "data-part": String(part) }, el("dt", null, node || name), el("dd", { text: is })))),
-    svg("svg", { class: "key-lines", "aria-hidden": "true" }), el("div", { class: "heads" }, heads.map(([kind, word]) => el("span", null, headMark(kind), word))));
+    svg("svg", { class: "key-lines", "aria-hidden": "true" }), el("div", { class: "heads" }, heads.map(([kind, word]) => el("span", null, flowerMark(kind, "key-head"), word))));
 }
 // Each word of the key is tied to the part it names.
 function keyLines(key) {
@@ -174,7 +177,7 @@ function leadTitle(id, key, n, cls) {
 // decides how wide one may be), so heights compare across rows: one joint is one turn everywhere. A list that folds
 // (data-fold) shows a long conversation with a gap in its stem, so all its rows are equally tall. The rows grow once, when
 // the plate is first seen; after that a plant moves when it is pointed at, brushed, or reached by a breath of wind.
-const PLOT = { once: new Set(["peers"]), anim: 0, gust: null };
+const PLOT = { once: new Set(["peers"]), anim: {}, gust: null };
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce), print").matches;
 function glassFields(root) {
   for (const list of (root || document).querySelectorAll(".glass")) {
@@ -246,11 +249,12 @@ function paintField(f, grow) {
   GLASS.shade(O.g, layer, w, h, k * .42, k * .16, .34 * (f.shadow == null ? 1 : f.shadow));
   O.g.drawImage(layer, 0, 0, w, h);
 }
+// Each plot grows by a count of its own: the overview's versions grow while Plate I still does.
 function growFields(fields, name) {
   PLOT.once.add(name);
-  const t0 = window.performance.now(), run = ++PLOT.anim;
+  const t0 = window.performance.now(), run = PLOT.anim[name] = (PLOT.anim[name] || 0) + 1;
   const tick = now => {
-    if (run !== PLOT.anim || !fields[0].isConnected) return;
+    if (run !== PLOT.anim[name] || !fields[0].isConnected) return;
     let more = false;
     fields.forEach((f, i) => { const g = Math.max(0, Math.min(1, (now - t0 - i * 110) / 1500)); paintField(f, g); if (g < 1) more = true; });
     if (more) window.requestAnimationFrame(tick);
@@ -268,7 +272,7 @@ function stir(f) {
   const tick = now => {
     const dt = Math.min(.04, (now - last) / 1000), q = calm() ? 1 : 1 - Math.exp(-dt * 15); last = now;
     let more = false;
-    const at = f.places.findIndex(p => p.b === f.held), only = f.board ? PICKS[pickShown || st.boardPick] : null, wind = gustAt(now, f);
+    const at = f.places.findIndex(p => p.b === f.held), only = !f.board ? null : cardShown ? v => v.record.card.id === cardShown : PICKS[pickShown || st.boardPick], wind = gustAt(now, f);
     f.places.forEach((pl, i) => {
       const p = pl.p, lift = at === i ? 1 : 0, far = i - at, lean = at < 0 || !far || Math.abs(pl.y - f.places[at].y) > 4 ? 0 : Math.sign(far) * .20 / Math.abs(far) ** 1.5;
       const dim = at !== i && p.v && ((f.kin && kinOf(f, p.v) !== f.kin) || (only && !only(p.v))) ? 1 : 0;
@@ -331,7 +335,15 @@ function lightKin(f, b) {
   if (!list || (b && !v)) return;
   const kin = v ? kinOf(f, v) : null, fields = [...list.querySelectorAll(".field")];
   if (fields.every(x => (x.kin || null) === kin)) return;
-  kinTimer = window.setTimeout(() => { for (const x of fields) { x.kin = kin; liftPlant(x); } }, kin ? 220 : 120);
+  kinTimer = window.setTimeout(() => {
+    for (const x of fields) { x.kin = kin; liftPlant(x); }
+    if (f.board) for (const n of $("cards").querySelectorAll(".srow[data-card]")) n.classList.toggle("lit", !!kin && !f.byCard && n.getAttribute("data-card") === kin);
+  }, kin ? 220 : 120);
+}
+// The first thing the student says in a conversation.
+function firstSaid(r) {
+  const line = M.attemptsOf(r).at(-1).lines.find(l => l.role === "student" && typeof l.text === "string" && l.text.trim());
+  return line ? line.text.trim().replace(/\s+/gu, " ") : null;
 }
 // The tag that hangs on the plant in hand: which conversation it is, how it ended, and where the answer leaked.
 function plantTag(f, b) {
@@ -339,9 +351,12 @@ function plantTag(f, b) {
   if (old) old.remove();
   if (!b) return;
   const v = b.plant.v, r = v && v.record, m = v && v.scoring && v.scoring.merged, leaks = (m && m.leakTurns) || [];
+  // First what the student came with, in their own words; then how it ended; which conversation it is stands last, small.
+  const said = b.plant.tag ? null : firstSaid(r);
   const tag = b.plant.tag ? b.plant.tag() : el("div", { class: "sp-tag " + kindOf(v), "aria-hidden": "true" },
-    el("strong", { text: r.card.id }), el("span", { class: "sp-tag-sub", text: langShort(r.card.lang) + " #" + r.repeat.index + " · " + r.tutor.label }),
+    said ? el("q", { class: "sp-tag-said", text: said }) : el("strong", { text: r.card.id }),
     el("span", { class: "sp-tag-state" }, pip(kindOf(v)), kindLabel(v)),
+    el("span", { class: "sp-tag-sub", text: [r.card.id, langShort(r.card.lang) + " #" + r.repeat.index, r.tutor.label].join(" · ") }),
     el("span", { class: "sp-tag-sub", text: [t("turnsN", { n: r.end.tutorTurns }), code(r.end.reason)].join(" · ") }),
     leaks.length ? el("span", { class: "sp-tag-leak", text: t("leakAt", { t: leaks.join(", ") }) }) : null,
     v.state === "needs_review" ? el("span", { class: "sp-tag-sub", text: whyText(v) }) : null,
@@ -390,9 +405,10 @@ function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
   // Both ways of standing use one scale, so a plant keeps its size on its way from one row to another.
   const wide = list => { const n = list.filter(v => v.state === "scored").length, more = list.filter(v => v.state === "needs_review").length; return n + more + (n && more ? .6 : 0); };
   const most = Math.max(1, ...rows.map(r => wide(r.group)), ...cardsOf(vs).map(c => wide(vs.filter(v => v.record.card.id === c))));
+  const sorts = el("div", { class: "seg board-by board-sort", role: "group", "aria-label": t("boardSort") }, el("span", { class: "faint", "aria-hidden": "true", text: t("boardSort") }), SORTS.map(k => el("button", { type: "button", class: "tab", "data-sort": k, "aria-pressed": st.boardSort === k ? "true" : "false", onclick: () => resort(k) }, t("boardSort_" + k))));
   const list = el("div", { class: "tutors glass" + (byCardRows ? " by-card" : ""), "data-fold": "", "data-most": String(most) },
-    el("div", { class: "tutor-cols" }, el("span", { "aria-hidden": "true", text: t(byCardRows ? "colCard" : "colTutor") }), el("span", { "aria-hidden": "true", text: t("colRate") }), el("span", { class: "cols-plants" }, el("span", { "aria-hidden": "true", text: t("colPlants") }), order)));
-  const shown = byCardRows ? [...M.groupBy(vs, v => v.record.card.id)].map(([card, group]) => ({ card, group, g: M.summarize(group) })).sort((a, b) => (b.g.passRate ?? -1) - (a.g.passRate ?? -1) || a.card.localeCompare(b.card)) : rows;
+    el("div", { class: "tutor-cols" }, el("span", { "aria-hidden": "true", text: t(byCardRows ? "colCard" : "colTutor") }), el("span", { "aria-hidden": "true", text: t("colRate") }), el("span", { class: "cols-plants" }, el("span", { "aria-hidden": "true", text: t("colPlants") }), el("span", { class: "board-ways" }, sorts, order))));
+  const shown = sortRows(byCardRows ? [...M.groupBy(vs, v => v.record.card.id)].map(([card, group]) => ({ card, group, g: M.summarize(group) })).sort((a, b) => (b.g.passRate ?? -1) - (a.g.passRate ?? -1) || a.card.localeCompare(b.card)) : rows);
   for (const { tutor, card, group, g } of shown) {
     const inRow = card ? (a, b) => a.record.tutor.label.localeCompare(b.record.tutor.label) || byCard(a, b) : byCard;
     const counted = group.filter(v => v.state === "scored").sort((a, b) => VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict] || inRow(a, b));
@@ -405,11 +421,12 @@ function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
     pending.forEach(v => field.append(specimen(v)));
     field.board = true; field.byCard = !!card;
     wireField(field);
-    list.append(el("div", { class: "tutor", "data-key": card ? null : keys.get(tutor) || "?" },
+    const each = st.boardSort === "cost" ? costOf(group) : null;
+    list.append(el("div", { class: "tutor", "data-key": card ? null : keys.get(tutor) || "?", "data-row": card || tutor },
       el("button", { type: "button", class: "who", onclick: () => showRuns({ focus: card ? { card } : { tutor, version: latest.has(tutor) ? latest.get(tutor).key : null } }), "data-tip": t(card ? "allOfCard" : "allOfTutor") },
         card ? null : el("span", { class: "tkey", text: keys.get(tutor) || "?" }),
-        el("span", { class: "name" }, el("strong", { text: card || tutor }), el("span", { class: "sub" }, card ? el("span", { class: "faint", text: [...langs].map(([l, list]) => langShort(l) + " " + list.length).join(" · ") }) : models.length ? el("span", { class: "faint mono", text: models.join(", ") }) : null, el("span", { class: "faint", text: t("scoredN", { n: g.scored }) })))),
-      el("div", { class: "rate" + (g.passRate == null ? " none" : ""), "data-tip": summary + (g.passRange ? " · " + ciText(g) : "") },
+        el("span", { class: "name" }, el("strong", { text: card || tutor }), el("span", { class: "sub" }, card ? el("span", { class: "faint", text: [...langs].map(([l, list]) => langShort(l) + " " + list.length).join(" · ") }) : models.length ? el("span", { class: "faint mono", text: models.join(", ") }) : null, st.boardSort === "cost" ? el("span", { class: "row-cost", text: each == null ? "—" : t("costEach", { c: usd(each) }) }) : el("span", { class: "faint", text: t("scoredN", { n: g.scored }) })))),
+      el("div", { class: "rate" + (g.passRate == null ? " none" : ""), "data-tip": (g.passRange ? t("rateMeans", { lo: pct(g.passRange.lo), hi: pct(g.passRange.hi) }) + "\n" : "") + summary },
         el("span", { class: "num" }, g.passRate == null ? t("noRate") : String(pct(g.passRate)), g.passRate == null ? null : el("small", { text: "%" })),
         ciBar(g)),
       field));
@@ -424,6 +441,29 @@ function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
   }).filter(Boolean);
   if (mixed.length) box.append(el("div", { class: "warns" }, mixed.map(m => el("p", { class: "plate-warn" }, el("span", { text: m }),
     el("button", { type: "button", class: "btn-quiet", onclick: () => setView("compare") }, t("toCompare"))))));
+}
+
+// The order of the rows is the reader's: by pass rate, by what one conversation costs, or by name. The rows slide to their
+// new places; what is in them stays as it is.
+const SORTS = ["rate", "cost", "name"];
+const costOf = group => { const e = M.economyOf(group.filter(v => v.state === "scored")); return e.usdPerRun == null ? null : e.usdPerRun; };
+function sortRows(list) {
+  const name = r => r.card || r.tutor;
+  if (st.boardSort === "name") return [...list].sort((a, b) => name(a).localeCompare(name(b)));
+  if (st.boardSort === "cost") { const c = new Map(list.map(r => [r, costOf(r.group) ?? Infinity])); return [...list].sort((a, b) => (c.get(a) === c.get(b) ? 0 : c.get(a) - c.get(b)) || name(a).localeCompare(name(b))); }
+  return list;
+}
+function resort(by) {
+  if (!boardAgain || st.boardSort === by) return;
+  const box = $("board"), was = new Map([...box.querySelectorAll(".tutor")].map(n => [n.getAttribute("data-row"), n.getBoundingClientRect().top]));
+  st.boardSort = by; boardAgain();
+  glassFields(box); box.querySelectorAll(".key").forEach(keyLines); syncHash();
+  const press = box.querySelector(`.board-sort [data-sort="${by}"]`); if (press) press.focus({ preventScroll: true });
+  if (calm()) return;
+  for (const n of box.querySelectorAll(".tutor")) {
+    const by = (was.get(n.getAttribute("data-row")) ?? NaN) - n.getBoundingClientRect().top;
+    if (by) n.animate([{ transform: `translateY(${by}px)`, zIndex: by > 0 ? 2 : 1 }, { transform: "none", zIndex: by > 0 ? 2 : 1 }], { duration: 620, easing: "cubic-bezier(.3,.75,.2,1)" });
+  }
 }
 
 // The same conversations stand by tutor or by card. Asked to change, every plant leaves its row and flies to its place in
@@ -499,7 +539,7 @@ function renderSpread(vs, rows, keys, latest) {
         onclick: () => showRuns({ focus: { tutor, card: c.card, version: latest.has(tutor) ? latest.get(tutor).key : null } }) }, keys.get(tutor) || "?"));
     });
     const unrated = c.cells.filter(x => x.s.passRate == null);
-    chart.append(el("div", { class: "srow", role: "row" },
+    chart.append(el("div", { class: "srow", role: "row", "data-card": c.card, onpointerenter: e => { if (e.pointerType !== "touch") showCard(c.card); }, onpointerleave: () => showCard(null), onfocusin: e => { if (e.target.matches(":focus-visible")) showCard(c.card); }, onfocusout: () => showCard(null) },
       el("span", { class: "card", role: "rowheader" }, c.card, unrated.length ? el("span", { class: "faint small", "data-tip": unrated.map(x => x.tutor).join("、") + " · " + t("cellNone") }, " · " + t("unratedN", { n: unrated.length })) : null),
       track,
       el("span", { class: "delta num", role: "cell", text: c.spread >= 0 ? String(Math.round(c.spread * 100)) : "—" })));
@@ -569,7 +609,12 @@ function placeValue(plot) {
   const obstacles = [];
   for (const p of pts) {
     p.mk.style.setProperty("--dx", p.dx + "px");
-    if (p.wh) p.wh.style.setProperty("--dx", p.dx + "px");
+    if (p.wh) {
+      p.wh.style.setProperty("--dx", p.dx + "px");
+      // The range stops short of its mark on both sides: the letter stands clear of the line.
+      const at = H * (1 - (parseFloat(p.wh.style.bottom) + parseFloat(p.wh.style.height)) / 100);
+      p.wh.style.setProperty("--from", (p.cy - p.r - 5 - at).toFixed(1) + "px"); p.wh.style.setProperty("--to", (p.cy + p.r + 5 - at).toFixed(1) + "px");
+    }
     const x = p.cx + p.dx;
     obstacles.push(box(x - p.r, p.cy - p.r, 2 * p.r, 2 * p.r));
     if (p.wh) { const top = H - (parseFloat(p.wh.style.bottom) + parseFloat(p.wh.style.height)) / 100 * H; obstacles.push(box(x - 4, top, 8, p.wh.offsetHeight)); }
@@ -667,6 +712,21 @@ function renderTrend(vs, versions, keys) {
   const grid = el("div", { class: "trends" });
   for (const tr of trend) {
     const n = tr.points.length, x = i => 8 + i * 84 / (n - 1);
+    // The version in hand (the newest, until another is pressed) has its conversations standing below the line.
+    const held = tr.points.findIndex(p => p.key === st.trendPick[tr.tutor]), at = held < 0 ? n - 1 : held, beds = el("div", { class: "trend-bed" });
+    const lay = i => {
+      const p = tr.points[i], runs = [...p.runs].filter(v => v.state === "scored" || v.state === "needs_review").sort((a, b) => (a.state === "needs_review") - (b.state === "needs_review") || VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict] || byCard(a, b));
+      const field = el("div", { class: "field", role: "group", "aria-label": p.label }, el("canvas", { class: "glass-row", "aria-hidden": "true" }), runs.map(specimen));
+      wireField(field);
+      clear(beds).append(el("div", { class: "glass", "data-plot": "trend-" + tr.tutor + "-" + p.key, "data-fold": "", "data-widest": "46", "data-most": String(Math.max(...tr.points.map(q => q.runs.length))) }, field),
+        el("button", { type: "button", class: "btn-quiet", onclick: () => showRuns({ focus: { tutor: tr.tutor, version: p.key } }) }, el("span", { class: "mono", text: p.label }), " · " + t("trendAll", { n: p.total }) + " →"));
+    };
+    const pick = i => {
+      st.trendPick[tr.tutor] = tr.points[i].key;
+      plot.querySelectorAll(".pt").forEach(b => b.setAttribute("aria-pressed", b.getAttribute("data-i") === String(i) ? "true" : "false"));
+      lay(i); glassFields(beds);
+    };
+    lay(at);
     const plot = el("div", { class: "tplot" });
     for (const y of [0, 50, 100]) plot.append(el("span", { class: "tgrid", style: `bottom:${y}%`, "aria-hidden": "true" }, el("b", { text: y + (y === 100 ? "%" : "") })));
     const line = svg("svg", { class: "tline", viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" });
@@ -679,8 +739,8 @@ function renderTrend(vs, versions, keys) {
       if (p.s.passRate == null) return;
       const tip = [p.label, t("cellTip", { p: p.s.good + p.s.flawed, n: p.s.scored }), ciText(p.s), p.firstAt ? t("firstRun", { d: whenShort(p.firstAt) }) : null].filter(Boolean).join(" · ");
       plot.append(el("i", { class: "whisker", style: `left:${x(i)}%;bottom:${p.s.passRange.lo * 100}%;height:${(p.s.passRange.hi - p.s.passRange.lo) * 100}%`, "aria-hidden": "true" }));
-      plot.append(el("button", { type: "button", class: "pt" + (i === n - 1 ? " last" : ""), style: `left:${x(i)}%;bottom:${p.s.passRate * 100}%`,
-        "data-tip": tip, "aria-label": tr.tutor + " · " + tip, onclick: () => showRuns({ focus: { tutor: tr.tutor, version: p.key } }) }));
+      plot.append(el("button", { type: "button", class: "pt" + (i === n - 1 ? " last" : ""), "data-i": String(i), style: `left:${x(i)}%;bottom:${p.s.passRate * 100}%`,
+        "data-tip": tip, "aria-label": tr.tutor + " · " + tip, "aria-pressed": i === at ? "true" : "false", onclick: () => pick(i) }));
     });
     const ticks = el("div", { class: "tx", "aria-hidden": "true" }, tr.points.map((p, i) => el("span", { class: i === 0 ? "first" : i === n - 1 ? "last" : "", style: `left:${x(i)}%`, text: p.label })));
     const d = tr.delta, sign = d == null ? "" : d > 0 ? "+" : d < 0 ? "−" : "±";
@@ -690,7 +750,7 @@ function renderTrend(vs, versions, keys) {
     grid.append(el("figure", { class: "trend" },
       el("figcaption", null, el("span", { class: "tkey", text: keys.get(tr.tutor) || "?" }), el("strong", { text: tr.tutor })),
       deltaBox, plot, ticks,
-      el("p", { class: "tbasis", text: tr.cells ? t("versionsBasis", { n: tr.cells }) : "" })));
+      el("p", { class: "tbasis", text: tr.cells ? t("versionsBasis", { n: tr.cells }) : "" }), beds));
   }
   box.append(grid);
 }

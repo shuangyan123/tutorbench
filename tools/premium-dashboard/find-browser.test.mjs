@@ -143,7 +143,7 @@ test("a progress file result opens that very file, never another batch's plan, a
     })()`);
     const plate = () => h.eval(`({
       plan: document.querySelector('#wb-2-title').textContent, planNote: document.querySelector('#wb-2 p.small.faint')?.textContent ?? null,
-      progress: document.querySelector('#wb-4-title').textContent, file: document.querySelector('#wb-4 .plate-foot').textContent,
+      progress: document.querySelector('#wb-4 .plate-id').textContent, file: document.querySelector('#wb-4 .plate-foot').textContent,
       picker: [...document.querySelectorAll('#wb-stream-pick option')].map(o => [o.textContent, o.selected]),
       done: document.querySelectorAll('#wb-4 .rf-num')[1]?.textContent ?? null, current: wbCurrent() ? wbCurrent().plan.batchId : null, currentPath: wbCurrent() ? wbCurrent().path : null })`);
 

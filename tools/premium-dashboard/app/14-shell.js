@@ -6,9 +6,9 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, AbortController, DEMO, DOS, GLASS, M, MOTION, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
-  folderLine, goChapter, langName, quotaChip, railMode, relayout, setView, st, svg, t, wbApi, wbCopy, workbenchAvailable */
-/* exported announce, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
+/* global $, deskLight, setDeskLight, AbortController, catEntry, openDossier, spineMark, systemWord, DEMO, DOS, GLASS, M, MOTION, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
+  folderLine, langName, quotaChip, railMode, relayout, setView, st, svg, t, turnChapter, wbApi, wbCopy, workbenchAvailable */
+/* exported railMark, announce, latelyOpened, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
 
 // ---------- the rail ----------
 // The views, grouped by what a person is doing: running an evaluation, reading its results, checking the instruments
@@ -85,6 +85,7 @@ function renderRail(vs) {
   }
   const current = shellView(), counts = { runs: vs && st.view !== "dossier" ? vs.length : null, instruments: st.inst && st.inst.order.length ? st.inst.order.length : null,
     catalogue: st.dataset ? catalogueNow().entries.length : null, desk: st.dataset ? deskWaiting() : null };
+  renderLately();
   for (const g of list.querySelectorAll(".rail-group-name")) g.textContent = t("railGroup_" + g.id.slice("rail-g-".length));
   for (const b of list.querySelectorAll(".rail-item")) {
     const v = b.getAttribute("data-view");
@@ -101,6 +102,39 @@ function renderRail(vs) {
   const sub = list.querySelector(".rail-sub");
   if (sub && open) { sub.setAttribute("aria-label", t("dosChapters", { e: open.title })); sub.querySelector(".rail-sub-name").textContent = open.title; }
   railTips();
+  placeTab(true);
+}
+// The open view's tab is one slip of paper that glides along the rail to the view (or the chapter) chosen next.
+const TAB = { n: el("span", { class: "rail-mark", "aria-hidden": "true" }), at: null };
+function placeTab(glide) {
+  const list = $("rail-list"), cur = list.querySelector('.rail-ch[aria-current="page"]') || list.querySelector('.rail-item[aria-current="page"]');
+  if (TAB.n.parentElement !== list) list.prepend(TAB.n);
+  const a = list.getBoundingClientRect(), b = cur && cur.getBoundingClientRect(), was = TAB.at;
+  TAB.n.hidden = !b || !b.width;
+  if (TAB.n.hidden) { TAB.at = null; return; }
+  const to = { left: b.left - a.left + "px", top: b.top - a.top + "px", width: b.width + "px", height: b.height + "px" };
+  if (was && Object.keys(to).every(k => was[k] === to[k])) return;
+  TAB.at = to;
+  Object.assign(TAB.n.style, to);
+  if (glide && was && smooth() && typeof TAB.n.animate === "function") TAB.n.animate([was, to], { duration: 340, easing: "cubic-bezier(.3, .75, .2, 1)" });
+}
+if (window.ResizeObserver) new window.ResizeObserver(() => placeTab(false)).observe($("rail-list"));
+// The dossiers opened last, three of them under the views: the way back to one of them is one press from anywhere. Kept
+// in this browser, by their ids alone; one the open data does not have is not listed.
+const LATELY_KEY = "premium-dashboard-lately", LATELY_KEEP = 24, LATELY_SHOWN = 3;
+const lately = (() => { try { const v = JSON.parse(localStorage.getItem(LATELY_KEY) || "[]"); return Array.isArray(v) ? v.filter(x => typeof x === "string").slice(0, LATELY_KEEP) : []; } catch { return []; } })();
+function latelyOpened(id) {
+  lately.splice(0, lately.length, id, ...lately.filter(x => x !== id).slice(0, LATELY_KEEP - 1));
+  try { localStorage.setItem(LATELY_KEY, JSON.stringify(lately)); } catch { /* storage unavailable: kept for this page only */ }
+}
+function renderLately() {
+  const box = clear($("rail-lately")), open = st.view === "dossier" && st.dossier ? st.dossier.id : null;
+  const list = st.dataset ? lately.filter(id => id !== open).map(catEntry).filter(Boolean).slice(0, LATELY_SHOWN) : [];
+  box.hidden = !list.length;
+  if (!list.length) return;
+  box.append(el("p", { class: "rail-group-name", id: "rail-g-lately", text: t("railLately") }), ...list.map(e =>
+    el("button", { type: "button", class: "rail-book", "data-id": e.id, "aria-label": e.title + " · " + systemWord(e), onclick: () => { if (navIsOpen()) closeNav(true); MOTION.turn(() => openDossier(e.id)); } },
+      spineMark(e.system), el("span", { class: "mono", text: e.title }))));
 }
 // The open dossier's seven chapters, under Evaluations: a second level, set in, numbered, smaller than the views. A
 // chapter with nothing in the loaded files for it is listed all the same (it says what is missing), in fainter ink.
@@ -115,10 +149,7 @@ function railChapter(ch) {
   const drawer = navIsOpen();
   if (drawer) closeNav(true);
   if (st.dossier && ch === st.dossier.ch) { toTop(); return; }
-  MOTION.turn(() => {
-    goChapter(ch);
-    if (drawer) $("view-title").focus({ preventScroll: true });
-  });
+  turnChapter(ch, () => { if (drawer) $("view-title").focus({ preventScroll: true }); });
 }
 // A count of five digits or more is written short (12K, 1.23万) so the 216 px rail keeps each name on one line; the
 // exact number is on the view itself.
@@ -238,7 +269,7 @@ function goWarnings() {
 }
 function goFilters() {
   window.scrollTo({ top: 0, behavior: smooth() ? "smooth" : "auto" });
-  const b = $("context").querySelector("button[aria-expanded]");
+  const b = $("context").querySelector("select");
   if (b) b.focus({ preventScroll: true });
 }
 // Which filters the view reads, with the way to change them and to copy the link: in the page bar where the window is
@@ -248,7 +279,7 @@ function placeContext() {
   let wide = false;
   try { wide = window.matchMedia(CONTEXT_WIDE).matches; } catch { /* an old browser: the line under the bar */ }
   const box = $("context"), home = $(wide ? "bar-context" : "notes");
-  if (box.parentElement !== home) { if (wide) home.append(box); else home.insertBefore(box, $("filters")); }
+  if (box.parentElement !== home) home.append(box);
   notesShown();
 }
 function notesShown() { const notes = $("notes"); notes.hidden = ![...notes.children].some(c => !c.hidden); }
@@ -256,7 +287,8 @@ try { window.matchMedia(CONTEXT_WIDE).addEventListener("change", placeContext); 
 function renderContext(show) {
   placeContext();
   const box = clear($("context"));
-  box.hidden = !st.dataset || !!show.workbench || !!show.new || !!show.catalogue || !!show.desk || st.view === "dossier";
+  // Only where the view reads them: a dossier has its own batch, and the rest of the views no filters at all.
+  box.hidden = !st.dataset || st.view === "dossier" || !(show.board || show.compare || show.runs || show.ops);
   if (!box.hidden) box.append(filterSummary());
 }
 
@@ -271,7 +303,7 @@ try { window.history.scrollRestoration = "manual"; } catch { /* an old browser o
 function shellReset() { SHELL.reset = true; SHELL.loads += 1; }
 function scrollSig() {
   const rf = st.runFilter;
-  return JSON.stringify([SHELL.loads, st.lang, st.f, rf.state, rf.q, rf.disagree, rf.spot, rf.transport, rf.focus, st.limit, st.calib, st.probe, st.showFilters,
+  return JSON.stringify([SHELL.loads, st.lang, st.f, rf.state, rf.q, rf.disagree, rf.spot, rf.transport, rf.focus, st.limit, st.calib, st.probe,
     st.view === "catalogue" ? st.cat : null]);
 }
 // Parts of a view redraw themselves without render() (the list's search, its tabs, "show more"): once the handlers have
@@ -287,6 +319,8 @@ function renderShell(y) {
   // A dossier's page is its chapter; the dossier itself is named at the top of the chapter and in the tab's title.
   const name = dos ? chapterName(st.dossier.ch) : t(VIEW_WORD[view] || "title");
   SHELL.restored = false;
+  // What the page has no notes for takes no room, and that before a kept place is measured against its height.
+  notesShown();
   if (SHELL.reset) { SHELL.reset = false; SHELL.memo.clear(); window.scrollTo(0, 0); }
   else if (SHELL.shown && place !== SHELL.shown) {
     SHELL.memo.set(SHELL.shown, { y, sig: SHELL.sig });
@@ -306,6 +340,7 @@ function renderShell(y) {
   renderRailFoot();
   renderFold();
   notesShown();
+  findTitle();
   onScrollNow();
   secRebuild();
 }
@@ -317,8 +352,24 @@ window.addEventListener("beforeprint", () => toPaper(true));
 window.addEventListener("afterprint", () => toPaper(false));
 try { window.matchMedia("print").addEventListener("change", e => { document.documentElement.classList.remove("to-paper"); GLASS.press(e.matches); relayout(); }); } catch { /* an old browser prints what the screen shows */ }
 let scrollLast = 0;
+// The view's name stands in the bar once the view's own large title has gone under it, not beside it.
+let bigTitle = null;
+function findTitle() {
+  // A dossier's page is a chapter, which its large title does not name.
+  const n = st.view === "dossier" ? null : [...$("main").querySelectorAll("h2")].find(x => x.getClientRects().length);
+  bigTitle = n && Number.parseFloat(window.getComputedStyle(n).fontSize) >= 34 ? n : null;
+}
+function titleInBar() {
+  const bar = $("bar"), up = !!bigTitle && bigTitle.isConnected && bigTitle.getBoundingClientRect().bottom > bar.offsetHeight;
+  if (bar.classList.contains("untitled") === up) return;
+  const status = $("source"), was = status.getBoundingClientRect().left;
+  bar.classList.toggle("untitled", up);
+  const by = was - status.getBoundingClientRect().left;
+  if (by && smooth() && typeof status.animate === "function") status.animate([{ transform: `translateX(${by}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.3, .7, .2, 1)" });
+}
 function onScrollNow() {
   const y = window.scrollY;
+  titleInBar();
   // Which way the page last went: a narrow window offers the way back to the top only on the way up (index.html, .totop).
   if (Math.abs(y - scrollLast) > 2) { $("totop").classList.toggle("back", y < scrollLast); scrollLast = y; }
   $("bar").classList.toggle("scrolled", y > 0);
@@ -484,6 +535,7 @@ function secSet(i) {
   for (const b of $("secnav-list").querySelectorAll("button")) {
     if (Number(b.getAttribute("data-sec")) === i) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
   }
+  $("secnav-now").textContent = SEC.list[i] ? SEC.list[i].name : "";
 }
 // A plate chosen here stays marked while the page moves to it and while it rests there, even when the page ends before
 // that plate reaches the line; the person's own scrolling hands the mark back to the line.
@@ -591,7 +643,9 @@ function renderSettings() {
   const shown = el("section", { class: "set-group" }, el("h3", { text: t("settingsShow") }),
     seg("lang", t("settingsLang"), [["zh", "中文"], ["en", "English"]], st.lang, v => { if (v !== st.lang) $("lang-toggle").click(); }),
     seg("rail", t("settingsRail"), [["full", t("settingsRailFull"), fixed], ["compact", t("settingsRailCompact"), fixed]], form === "full" ? "full" : "compact", v => setRailForm(v)),
-    fixed ? el("p", { class: "set-note", text: t("settingsRailFixed") }) : null);
+    fixed ? el("p", { class: "set-note", text: t("settingsRailFixed") }) : null,
+    seg("light", t("settingsLight"), ["auto", "morning", "day", "evening", "night"].map(v => [v, t("light_" + v)]), deskLight(), v => { setDeskLight(v); renderSettings(); }),
+    el("div", { class: "set-row" }, el("span", { class: "k", text: t("keysTitle") }), el("span", { class: "v" }, el("button", { type: "button", class: "link-btn", "data-k": "keys", onclick: () => { closeSettings(); openKeys(); } }, t("keysShow")))));
   const row = (k, v, cls, tip) => el("div", { class: "set-row" }, el("span", { class: "k", text: k }),
     el("span", { class: "v" + (cls ? " " + cls : "") }, tip ? el("span", { class: "hint", "data-tip": tip, tabindex: "0", text: v }) : v));
   const helperText = !WB_TOKEN ? t(f.mode === "demo" ? "envHelperNoneDemo" : "envHelperNoneFile") : f.error ? t("envHelperLost", { c: code(f.error) }) : h ? t("envHelperOn", { a: location.host }) : t("envHelperWaiting");
@@ -619,6 +673,42 @@ function renderSettings() {
   body.append(shown, env, diag);
   if (focused) { const n = body.querySelector('[data-k="' + focused + '"]'); if (n) n.focus(); }
 }
+// ---------- the keys, on one card ----------
+let keysReturn = null;
+const railViews = () => [...$("rail-list").querySelectorAll(".rail-item")].slice(0, 9);
+function openKeys() {
+  if (!$("keys").hidden) return;
+  keysReturn = document.activeElement;
+  const card = clear($("keys-card")), mac = /Mac|iP/u.test(navigator.platform || ""), kbd = (...ks) => el("span", { class: "keys-k" }, ks.map(k => el("kbd", { text: k })));
+  const part = (name, rows) => el("section", null, el("h3", { text: name }), el("dl", null, rows.map(([k, words]) => el("div", null, el("dt", null, k), el("dd", { text: words })))));
+  card.append(el("h2", { id: "keys-title", text: t("keysTitle") }), el("div", { class: "keys-cols" },
+    part(t("keysGo"), railViews().map((b, i) => [kbd(String(i + 1)), b.querySelector(".label").textContent])),
+    el("div", null, part(t("keysAll"), [[kbd("/"), t("findLabel")], [kbd(mac ? "⌘" : "Ctrl", "K"), t("findLabel")], [kbd("?"), t("keysThis")], [kbd("Esc"), t("keysEsc")]]),
+      part(t("keysDossier"), [[kbd("←", "→"), t("keysChapter")]]), part(t("keysRoom"), [[kbd("←", "→"), t("keysRun")]]), part(t("keysLists"), [[kbd("↑", "↓"), t("keysMove")], [kbd("↵"), t("keysOpen")]]))));
+  $("keys").hidden = false;
+  $("app").inert = true;
+  $("keys-card").focus({ preventScroll: true });
+}
+function closeKeys() {
+  if ($("keys").hidden) return;
+  $("keys").hidden = true;
+  $("app").inert = false;
+  if (keysReturn && document.contains(keysReturn) && keysReturn !== document.body) keysReturn.focus({ preventScroll: true });
+  keysReturn = null;
+}
+$("keys").addEventListener("pointerdown", e => { if (!$("keys-card").contains(e.target)) closeKeys(); });
+document.addEventListener("keydown", e => {
+  const open = !$("keys").hidden;
+  if (open && (e.key === "Escape" || e.key === "?")) { e.preventDefault(); e.stopImmediatePropagation(); closeKeys(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey || !$("find").hidden || !$("settings").hidden || (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]"))) return;
+  if (e.key === "?") { e.preventDefault(); openKeys(); return; }
+  const b = /^[1-9]$/u.test(e.key) ? railViews()[Number(e.key) - 1] : null;
+  if (!b) return;
+  e.preventDefault();
+  closeKeys();
+  railGo(b.getAttribute("data-view"));
+}, true);
+
 // ---------- Update status (beside the Git commit) ----------
 // Whether this checkout is the newest version, as the helper's GET /api/version says (Codex, #488): currentCommit,
 // branch, dirty, latestCommit (public main's newest), status, checkedAt (the helper's last look at public main) and

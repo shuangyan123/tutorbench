@@ -468,8 +468,11 @@ Its copy is `OBSERVATORY` in
   does not arrive. The pictures of the views and the plate's data are taken from the tool by
   `tools/capture-observatory.mjs` (4:3 sheets that end after their last whole row; then to WebP by hand, with a
   1074 px version of each); run it after a change to the sample or to a view. The sheets lie in one book: choosing a view
-  turns a page to it, a press on the sheet opens that view in the tool. Opening a plant grows it from where it stands into
-  the one on the tool's conversation page. On a first visit
+  turns a page to it, a press on the sheet opens that view in the tool. Each view's line unfolds under its own name, in a
+  place kept for it, and up to 760 px the views are cards swiped sideways. Opening a plant grows it from where it stands into
+  the one on the tool's conversation page. The four outcomes under the plate are buttons that light their plants; the key's
+  plant grows turn by turn when it comes into view, and lines run from its parts to their words. A step of *Run it yourself*
+  can be ticked off; the ticks stay in this browser (`teachometry-observatory-steps`). On a first visit
   `observatory-guide.js` points at three things in the tool, once.
 - `observatory/try/` is the tool itself in demo mode (`tools/premium-dashboard`, see its README):
   its `index.html` with the site's bar and language rule; its scripts, its look (`look/`: styles, pictures and

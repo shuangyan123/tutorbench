@@ -2350,8 +2350,8 @@ table.ev-hits th, table.ev-hits td { overflow-wrap: anywhere; }
 .ev-source .ev-auth { color: var(--ink-3); }
 .ev-cancelled { margin: 0 0 12px; color: var(--ink); }
 .ev-cancelled::before { content: "◆ "; font-size: 12.5px; color: var(--crit); }
-.ev-source.ev-no strong { color: var(--crit-ink); }
-.ev-source.ev-no strong::before { content: "◆ "; font-size: 12.5px; color: var(--crit); }
+.ev-source.ev-no strong { color: var(--ink); }
+.ev-source.ev-no strong::before { content: "◆ "; font-size: 12.5px; color: var(--ink); }
 .ev-reasons { margin: 4px 0 6px; padding-left: 18px; }
 /* B6-R05: the registry line and the local Core's authorization beneath it; the output folder the authorization is asked for. */
 .ev-source .ev-reg strong, .ev-source.ev-no .ev-reg strong { color: var(--ink); }
@@ -2418,6 +2418,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
       <button type="button" class="rail-close" id="nav-close" aria-label="Close"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button>
     </div>
     <div class="rail-list" id="rail-list"></div>
+    <div class="rail-lately" id="rail-lately" role="group" aria-labelledby="rail-g-lately" hidden></div>
     <div class="rail-foot">
       <div class="rail-acts">
         <label class="btn-primary" for="pick-folder"><span data-i18n="openFolder">打开评测数据文件夹</span></label>
@@ -2453,7 +2454,6 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
         <div id="intake" class="intake" hidden></div>
         <div id="warnings" class="warnings" tabindex="-1" hidden></div>
         <div id="context" class="context" hidden></div>
-        <div id="filters" hidden></div>
       </div>
       <!-- Every plate starts hidden: the scripts show the ones the view needs, so nothing is drawn and then taken away. -->
       <div class="plates" id="plates">
@@ -2490,14 +2490,14 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
     </main>
   </div>
 </div>
-<nav class="secnav" id="secnav" hidden><ol id="secnav-list"></ol></nav>
+<nav class="secnav" id="secnav" hidden><ol id="secnav-list"></ol><p class="sec-now" id="secnav-now" aria-hidden="true"></p></nav>
 <button type="button" class="totop" id="totop" aria-labelledby="totop-name"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15.5v-11M5.5 9L10 4.5 14.5 9"/></svg><span id="totop-name" data-i18n="toTop">回到顶部</span></button>
 <div id="nav-scrim" class="nav-scrim" hidden></div>
 <div id="scrim" class="scrim" hidden></div>
 <aside id="drawer" class="drawer room" hidden role="dialog" aria-labelledby="drawer-title"></aside>
 <div id="find" class="find" hidden>
   <div class="find-box" role="dialog" aria-modal="true" aria-labelledby="find-open">
-    <input type="search" id="find-input" class="find-input" autocomplete="off" spellcheck="false">
+    <div class="find-top"><input type="search" id="find-input" class="find-input" autocomplete="off" spellcheck="false"><button type="button" class="x-clear" id="find-clear" hidden><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
     <div id="find-results" class="find-results"></div>
   </div>
 </div>
@@ -2508,6 +2508,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
     <p id="settings-status" class="sr-only" role="status" aria-live="polite"></p>
   </div>
 </div>
+<div id="keys" class="keys" hidden><div class="keys-card" role="dialog" aria-modal="true" aria-labelledby="keys-title" tabindex="-1" id="keys-card"></div></div>
 <p id="find-status" class="sr-only" role="status" aria-live="polite"></p>
 <p id="view-status" class="sr-only" role="status" aria-live="polite"></p>
 <div id="tip" class="tip" hidden role="status"></div>

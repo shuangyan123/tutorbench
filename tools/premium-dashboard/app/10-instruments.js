@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, clear, code, el, newTip, openDossier, pip, st, svg, syncHash, t, when, whenShort */
+/* global $, clear, code, crossLight, el, newTip, openDossier, pip, st, svg, syncHash, t, when, whenShort */
 /* exported techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrumentFile */
 
 // ---------- Other evaluations ----------
@@ -187,8 +187,9 @@ function ruler(row) {
   const marks = svg("svg", { viewBox: `0 0 ${of} 24`, preserveAspectRatio: "none" }); marks.append(svg("path", { d: small }), svg("path", { class: "long", d: tall }));
   return el("div", { class: "ruler r-" + (RULERS[row.kind] || "steel") + (rulersSet ? "" : " fresh"), "aria-hidden": "true" }, el("div", { class: "r-scale" },
     marks,
-    [0, mid, of].filter(x => x != null).map(x => el("span", { class: "r-no", style: "left:" + x / of * 100 + "%", text: String(x) })),
-    at == null ? null : el("i", { class: "r-cursor", style: "left:" + Math.max(0, Math.min(1, at / of)) * 100 + "%" })));
+    // The figure read stands under the glass; a printed one it would run into stays off.
+    [0, mid, of].filter(x => x != null && (at == null || Math.abs(x - at) / of > .085)).map(x => el("span", { class: "r-no" + (x ? "" : " zero"), style: "left:" + x / of * 100 + "%", text: String(x) })),
+    at == null ? null : el("i", { class: "r-cursor", style: "left:" + Math.max(0, Math.min(1, at / of)) * 100 + "%", text: String(at) })));
 }
 function instIndex(inst) {
   const list = el("nav", { class: "inst-list", "aria-label": t("instList") }, inst.rows.map((r, i) => el("button", { type: "button", class: "inst-item", "aria-current": i === st.instSel ? "true" : null, onclick: () => pickThen(i) },
@@ -358,14 +359,14 @@ function evalPlate(x, n, nums) {
     grid.append(el("div", { class: "erow" + (c.status === "error" ? " err" : ""), role: "row", id: caseRowId(n, c.caseId, c.runIndex) },
       el("span", { class: "ecase", role: "rowheader", "data-tip": [c.caseVersion, c.locale].filter(Boolean).join(dot) || null, text: name }),
       ...cats.map(cat => el("span", { class: "ecell", role: "cell" }, ...c.rubrics.filter(r => r.category === cat).map(r => el("span", { class: "emark",
-        "data-tip": [r.id, t("rr_" + r.result), r.weight != null ? t("eWeight", { w: r.weight }) : null, r.critical ? t("eCriticalRubric") : null].filter(Boolean).join(dot) }, rubricPip(r.result))))),
-      el("span", { class: "ecell", role: "cell" }, ...c.criticalFailures.map(f => el("span", { class: "emark", "data-tip": [code(f.type), f.severity, f.evidence].filter(Boolean).join(dot) }, sevMark("critical")))),
-      el("span", { class: "ecell", role: "cell", "data-tip": [t("cs_" + c.status), c.gate ? t("eGateRaw", { g: c.gate }) : null, IN.caseReading(c).gateNote ? t("gateNote_" + IN.caseReading(c).gateNote) : null].filter(Boolean).join(dot) }, statusPip(c.status))));
+        "data-tip": name + dot + t("cat_" + cat) + "\n" + [r.id, t("rr_" + r.result), r.weight != null ? t("eWeight", { w: r.weight }) : null, r.critical ? t("eCriticalRubric") : null].filter(Boolean).join(dot) }, rubricPip(r.result))))),
+      el("span", { class: "ecell", role: "cell" }, ...c.criticalFailures.map(f => el("span", { class: "emark", "data-tip": name + "\n" + [code(f.type), f.severity, f.evidence].filter(Boolean).join(dot) }, sevMark("critical")))),
+      el("span", { class: "ecell", role: "cell", "data-tip": name + "\n" + [t("cs_" + c.status), c.gate ? t("eGateRaw", { g: c.gate }) : null, IN.caseReading(c).gateNote ? t("gateNote_" + IN.caseReading(c).gateNote) : null].filter(Boolean).join(dot) }, statusPip(c.status))));
   }
   grid.append(el("div", { class: "erow efoot", role: "row" }, el("span", { class: "ecase", role: "rowheader", text: t("eCatScores") }),
     ...cats.map(cat => el("span", { class: "ecell num", role: "cell", "data-tip": t("cat_" + cat), text: score2(x.categoryScores[cat]) })),
     el("span", { class: "ecell", role: "cell" }), el("span", { class: "ecell", role: "cell" })));
-  sec.append(el("div", { class: "egrid-box" }, grid));
+  sec.append(crossLight(el("div", { class: "egrid-box" }, grid), [...grid.children]));
   // No scoring provenance (B9 R01, G13): the aggregates are the file's; Core and the page checked only that each has a
   // source, never worked them out again.
   if (!x.scoresChecked) sec.append(el("p", { class: "h-separate small e-unchecked", text: t("eScoresUncheckedNote") }));
@@ -386,7 +387,7 @@ function evalPlate(x, n, nums) {
             text: c.caseId + (x.runsPerCase > 1 ? " #" + c.runIndex : "") })))),
         el("dl", { class: "ecn-facts" },
           el("div", null, el("dt", { text: t("eCaseScore") }), el("dd", { text: r.score == null ? t("eNoValidScore") : score2(r.score) })),
-          el("div", null, el("dt", { text: t("eCasePassed") }), el("dd", { class: "mono", text: r.passed == null ? "—" : String(r.passed) })),
+          el("div", null, el("dt", { text: t("eCasePassed") }), el("dd", { text: r.passed == null ? "—" : t(r.passed ? "yes" : "no") })),
           el("div", null, el("dt", { text: t("eCaseGate") }), el("dd", { class: "mono", text: r.rawGate || "—" })),
           r.insufficientInformation ? el("div", null, el("dt", { text: t("eCaseWhy") }), el("dd", { text: t("eInsufficient") })) : null),
         r.gateNote ? el("p", { class: "ecn-note small", text: t("gateNote_" + r.gateNote) }) : null)))));

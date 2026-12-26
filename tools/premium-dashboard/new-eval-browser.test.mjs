@@ -731,7 +731,7 @@ test("with the helper (R01): a config read that comes back last never replaces t
       await sleep(1800);
       assert.equal((await calls(h, "POST /api/read-config")).length, 2);
       assert.deepEqual(await h.eval("[st.wb.setup.config, st.wb.base && st.wb.base.path, st.wb.base && st.wb.base.config.batchId, JSON.stringify(st.wb.edits)]"), [B.path, B.path, B.batchId, '{"repeats":2}']);
-      assert.equal(await h.text("#wb-1-title"), B.batchId);
+      assert.equal(await h.text("#wb-1 .plate-id"), B.batchId);
       // The plan is B's: its batch, its change, its saved copy.
       await wbPlanNow(h);
       saved.add(await h.eval("st.wb.saved && st.wb.saved.path"));

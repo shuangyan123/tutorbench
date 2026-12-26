@@ -367,7 +367,7 @@ test("sides keep every run: the contract's grouping, a run it cannot place on it
       assert.deepEqual(s.groups[1], ["setup", lang === "en" ? "One setup (judge configuration recorded)" : "同一套配置（均有评审配置）"]);
       const card = await h.eval("document.querySelector('.cmp-side.a').textContent"), runId = await h.call(k => cmpSideList().find(g => g.key === k).views[0].record.runId, lone);
       assert.ok(card.includes(runId), "the lone run's id is on its card");
-      assert.match(card, lang === "en" ? /the contract cannot prove which setup it belongs to, so it stands alone/u : /契约无法证明它属于哪套配置，所以单独保留/u);
+      assert.match(card, lang === "en" ? /the contract cannot prove which setup it belongs to, so it stands alone/u : /现有记录无法证明它属于哪套配置，所以单独保留/u);
       const option = await h.eval("document.querySelector('#cmp-a').selectedOptions[0].textContent");
       assert.ok(option.startsWith("synthetic-smoke-04 · Dune (synthetic) · "), option);
       assert.match(option, lang === "en" ? / · 1 run · .* · run run-[0-9a-f]{12} · Unassigned$/u : / · 1 段 · .* · 运行 run-[0-9a-f]{12} · 归属未确认$/u);
@@ -496,7 +496,7 @@ test("the runner's own records: a run assigned to its one proven home, and one w
       assert.deepEqual(s.groups[0], ["assigned", lang === "en" ? "Assigned to setup" : "已确认归组"]);
       assert.equal(r.a.total, 3);
       assert.equal(r.a.missingScoring, 1);
-      assert.match(await h.eval("document.querySelector('.cmp-side.a').textContent"), lang === "en" ? /Holds 1 run with no scoring that the contract proved belongs here/u : /含 1 段没有评分对象的对话。契约核实/u);
+      assert.match(await h.eval("document.querySelector('.cmp-side.a').textContent"), lang === "en" ? /Holds 1 run with no scoring that the contract proved belongs here/u : /含 1 段没有评分对象的对话。程序核对过/u);
       await open([...base, twin, failure, ...rest]);
       // The default pair is two setups, never the run kept apart (it sorts last among its tutor's sides).
       assert.deepEqual(await h.call(() => [st.cmpA, st.cmpB].map(k => CX.grouping(cmpSideList().find(g => g.key === k)))), ["setup", "setup"]);
@@ -505,7 +505,7 @@ test("the runner's own records: a run assigned to its one proven home, and one w
       const t = await h.shown();
       assert.deepEqual(t.groups[0], ["ambiguous", lang === "en" ? "Multiple possible setups" : "多个可能配置"]);
       assert.match(await h.eval("document.querySelector('#cmp-a').selectedOptions[0].textContent"), lang === "en" ? / · 1 run · .* · run run-native-failu · Multiple possible setups$/u : / · 1 段 · .* · 运行 run-native-failu · 多个可能配置$/u);
-      assert.match(await h.eval("document.querySelector('.cmp-side.a').textContent"), lang === "en" ? /2 setups could be its home; the contract does not guess/u : /有 2 套配置都可能是它的归属；契约不猜/u);
+      assert.match(await h.eval("document.querySelector('.cmp-side.a').textContent"), lang === "en" ? /2 setups could be its home; the contract does not guess/u : /有 2 套配置都可能是它的归属；这里不猜/u);
       assert.deepEqual((await h.result()).a.total, 1);
     });
   }

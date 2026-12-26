@@ -25,6 +25,18 @@ const MOTION = (() => {
       window.setTimeout(() => { if (latest === last) root.classList.remove("turning"); }, Math.max(0, RISE - (window.performance.now() - start)));
     });
   }
+  // A leaf turned from the spine, the left edge of the paper: forward the page that leaves swings up and away, back the one
+  // before comes down over it (look.css, .leaf-on and .leaf-back).
+  function leaf(on, draw) {
+    if (still() || !document.startViewTransition || document.hidden || window.innerWidth < 900) { turn(draw); return; }
+    const cls = on ? "leaf-on" : "leaf-back";
+    root.classList.remove("turning", "leaf-on", "leaf-back"); root.classList.add(cls);
+    root.style.setProperty("--spine", document.getElementById("paper").getBoundingClientRect().left + "px");
+    const last = document.startViewTransition(() => { draw(); });
+    last.ready.catch(() => { /* cut short before it began */ });
+    turning = last;
+    last.finished.catch(() => { /* cut short by the next one */ }).then(() => { if (turning === last) { turning = null; root.classList.remove(cls); } });
+  }
   const RISE = 600;
   let latest = null;
   let turning = null;
@@ -161,5 +173,5 @@ const MOTION = (() => {
     if (open) swing({ from: open, cloth: "desk" });
     ended(d.layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: open ? 420 : 200, delay: open ? 60 : 0, fill: "both", easing: EASE })).then(gone);
   }
-  return { still, turn, openCover, lift, carry, lower, clearDesk, held: () => !!desk };
+  return { still, turn, leaf, openCover, lift, carry, lower, clearDesk, held: () => !!desk };
 })();
