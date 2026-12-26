@@ -91,6 +91,21 @@ small one to compare with what is published), and `tools/build-pictures.py` writ
 the window has a `-4k` copy (3840 px), a cover or a plate a `-2x` copy; `srcset` and `sizes` leave both to the
 screens that can show them, so give `sizes` the width the picture really has on the page.
 
+Nine of these pictures (eraser, chalk, compass, podium, ladder, graph paper, press, seed tray tall and wide) share
+one way of working: `render/matter.py` has their surfaces and their light, `render/hand.py` the hand that writes in
+them. Paper, print and handwriting are drawn first, all into one folder, `TEX_DIR/sheets`:
+
+    python3 render/page_texture.py S; python3 render/board_texture.py S; python3 render/map_texture.py S
+    python3 render/graph_texture.py S; python3 render/shelf_texture.py S; python3 render/seedtray_tex.py S
+    python3 render/wood_texture.py DOWNLOADS S; python3 render/podium_texture.py DOWNLOADS S
+    python3 render/press_tex.py S "LibreCaslonText[wght].ttf"
+
+What is photographed is CC0 and not in the repository. From Poly Haven: `oak_veneer_01` (8K) and
+`wood_planks_grey` (4K) go into DOWNLOADS, `belfast_sunset_puresky` (4K .hdr) into S as `dawn.hdr`,
+`photo_studio_loft_hall` (1K .hdr) into S as `loft.hdr`. From ambientCG: the colour of `Marble012` (4K) into S as
+`stone.jpg`. The type is Libre Caslon Text (OFL). Wood on a picture is always a photograph of wood: computed
+grain is too even and reads as plastic.
+
 Fonts and speed. The site serves its own fonts (`fonts.css`, `assets/fonts/`, all SIL OFL): the
 same Google Fonts files, limited to the weights the pages use and cut to the characters they contain
 (the Chinese faces hold only the ~1,100 characters on the pages). Each Chinese face is split into
