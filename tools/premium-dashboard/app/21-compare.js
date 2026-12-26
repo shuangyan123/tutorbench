@@ -232,11 +232,11 @@ function renderCompare() {
 // A row where the two sides do not differ, or that counts nothing, is a word in one sentence under the table; the button
 // after it sets all of them out. Paper shows every row. rest: [[row, its name]].
 const REST = new Set();
-function foldRest(key, table, rest, say) {
+function foldRest(key, table, rest, say, vars) {
   if (rest.length < 2) return null;
   for (const [row] of rest) row.setAttribute("data-rest", "");
   const words = el("span"), b = el("button", { type: "button", class: "btn-quiet rest-more", onclick: () => { if (REST.has(key)) REST.delete(key); else REST.add(key); draw(); relayout(); } });
-  const draw = () => { const on = REST.has(key); table.classList.toggle("all-rows", on); words.textContent = on ? "" : t(say, { n: rest.length, p: listJoin(rest.map(x => x[1])) }) + " "; b.textContent = t(on ? "restLess" : "restMore"); b.setAttribute("aria-expanded", on ? "true" : "false"); };
+  const draw = () => { const on = REST.has(key); table.classList.toggle("all-rows", on); words.textContent = on ? "" : t(say, vars || { n: rest.length, p: listJoin(rest.map(x => x[1])) }) + " "; b.textContent = t(on ? "restLess" : "restMore"); b.setAttribute("aria-expanded", on ? "true" : "false"); };
   draw();
   return el("p", { class: "rest-line" }, words, b);
 }

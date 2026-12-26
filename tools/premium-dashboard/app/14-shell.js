@@ -8,7 +8,7 @@
 "use strict";
 /* global render, $, calm, deskLight, setDeskLight, tryDeskLight, AbortController, catEntry, openDossier, spineMark, systemWord, DEMO, DOS, GLASS, M, MOTION, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
   folderLine, langName, quotaChip, railMode, relayout, setView, st, svg, t, turnChapter, wbApi, wbCopy, workbenchAvailable */
-/* exported barSlip, crossMark, keyOfView, railMark, viewWord, viewsThere, sortable, nextSort, sortHead, slideRows, topsOf, announce, readOnAt, readingAt, steady, latelyOpened, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
+/* exported barSlip, nameCut, crossMark, keyOfView, railMark, viewWord, viewsThere, sortable, nextSort, sortHead, slideRows, topsOf, announce, readOnAt, readingAt, steady, latelyOpened, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
 
 // ---------- the rail ----------
 // The views, grouped by what a person is doing: running an evaluation, reading its results, checking the instruments
@@ -696,7 +696,8 @@ function sortHead(th, dir, press) {
 }
 const nextSort = (now, col, down) => (!now || now.col !== col ? { col, dir: down ? -1 : 1 } : now.dir === (down ? -1 : 1) ? { col, dir: -now.dir } : null);
 // opt.units: what moves (table rows unless a line is more than one row); opt.cell: which cell a heading over several
-// columns stands for; opt.whole: shows every line first when only some are on the page, and says whether it had to.
+// columns stands for; opt.whole: shows every line first when only some are on the page, and says whether it had to;
+// opt.laid: told after the lines were laid anew, with the order or null for the one they came in.
 function sortable(table, key, opt = {}) {
   const units = opt.units || (() => [...table.tBodies[0].rows]), came = units(), says = [];
   if (came.length < 2) return table;
@@ -712,6 +713,7 @@ function sortable(table, key, opt = {}) {
     now.forEach(u => home.append(u)); rest.forEach(n => home.append(n));
     table.classList.toggle("sorted", !!how);
     says.forEach((x, i) => x.say && x.say(how && how.col === i ? how.dir : 0));
+    if (opt.laid) opt.laid(how);
   };
   [...table.tHead.rows[0].cells].forEach((th, i) => {
     const cell = opt.cell && opt.cell[i] !== undefined ? opt.cell[i] : at;

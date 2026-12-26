@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global timed, usdColumn, plateNo, judgeEl, judgeShort, $, sortable, M, allNotes, clsOf, code, covText, crossLight, el, folderWord, foreignFolders, h3, hint, kappaText, latText, leadTitle,
+/* global calm, colon, nameCut, timed, usdColumn, plateNo, judgeEl, judgeShort, $, sortable, M, allNotes, clsOf, code, covText, crossLight, el, folderWord, foreignFolders, h3, hint, kappaText, latText, leadTitle,
   openRun, pct0, saveZip, shortHash, st, sumText, t, usd, usdDiff, usdFine, whenShort */
 /* exported renderOps */
 
@@ -23,23 +23,22 @@ function renderOps(vs) {
   const judges = [...new Set([...Object.keys(sum.byJudge), ...Object.keys(invalid)])].sort(byPanel);
   const items = Object.entries(sum.byItem).sort((a, b) => b[1] - a[1]);
   const maxMin = Math.max(0, ...judges.map(j => (sum.byJudge[j] || {}).minority || 0));
-  // A count column like its neighbours: the number stands right under its heading; the bar beside it is drawn only
-  // when some judge has a minority vote at all.
-  const bar = (n, max) => el("div", { class: "barcell end" }, max > 0 ? el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + Math.round(100 * n / max) + "%" })) : null, el("span", { class: "num", text: String(n) }));
+  // Every judge is a drop of ink on a line that begins where all agree: the more often a judge stood alone, the further out.
+  const away = (n, max, i) => el("div", { class: "away", style: "--at:" + (max > 0 ? n / max : 0).toFixed(4) }, el("i", { class: "blot", "aria-hidden": "true", style: `--d:19px;--i:${i % 6}` }), el("span", { class: "num", text: String(n) }));
   const part = (no, kind, title, about) => [dossier ? null : plateNo(no, t("pk_" + kind)), h3(title, about)];
   const left = el("div", { class: "block plate-part" }, part("I", "judges", t("judgesTitle")),
-    el("p", { class: "small muted", text: t("judgesSummary", { n: sum.total, runs: sum.runsWith }) }),
+    el("p", { class: "small muted", text: t("judgesSummary", { n: sum.total, runs: sum.runsWith }) + (maxMin > 0 ? " " + t("awayNote") : "") }),
     judges.length ? el("div", { class: "scroll-x" }, sortable(el("table", { class: "judges-table" },
-      el("thead", null, el("tr", null, el("th", { text: t("judge") }), el("th", { class: "num", text: t("minority") }), el("th", { class: "num", text: t("ties") }), el("th", { class: "num", text: t("invalidOutputs") }))),
-      el("tbody", null, judges.map(j => el("tr", null, el("td", null, judgeEl(j)),
-        el("td", { class: "num" }, bar((sum.byJudge[j] || {}).minority || 0, maxMin)), el("td", { class: "num", text: (sum.byJudge[j] || {}).tie || 0 }),
-        el("td", { class: "num" + (invalid[j] ? " stopped" : ""), text: invalid[j] || 0 }))))), "judges")) : null,
+      el("thead", null, el("tr", null, el("th", { text: t("judge") }), el("th", { class: "away-head", text: t("minority") }), el("th", { class: "num", text: t("ties") }), el("th", { class: "num", text: t("invalidOutputs") }))),
+      el("tbody", null, judges.map((j, i) => el("tr", null, el("td", null, judgeEl(j)),
+        el("td", null, away((sum.byJudge[j] || {}).minority || 0, maxMin, i)), el("td", { class: "num", "data-k": t("ties"), text: (sum.byJudge[j] || {}).tie || 0 }),
+        el("td", { class: "num" + (invalid[j] ? " stopped" : ""), "data-k": t("invalidOutputs"), text: invalid[j] || 0 }))))), "judges")) : null,
     items.length ? el("p", { class: "small muted", text: t("topItems", { list: items.slice(0, 4).map(([k, n]) => code(k) + " " + n).join(" · ") }) }) : null);
   const rows = st.dataset.batches.filter(b => !dossier || b.batchId === st.f.batch).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const runCost = vs.reduce((n, v) => n + (M.costs(v.record).run || 0), 0);
   const reCost = vs.reduce((n, v) => n + M.costs(v.record).rescoring.reduce((m, x) => m + (x.usd || 0), 0), 0);
   const right = el("div", { class: "block batches-block" + (dossier ? "" : " plate-part") }, part("II", "batches", t("batchesTitle")),
-    el("p", { class: "small muted", text: t("costLine", { cost: usd(runCost + reCost), re: usd(reCost) }) + (dossier ? "" : " " + t("batchesOpen")) }),
+    el("p", { class: "small muted", text: t("costLine", { cost: usd(runCost + reCost), re: usd(reCost) }) + (dossier ? "" : " " + t("batchesOpen")) + " " + t("ruleNote") }),
     batchTable(rows));
   if (dossier) box.append(right);
   else { box.append(el("div", { class: "cols" }, left), right); box.append(judgeAgreementBlock(M.judgeAgreement(vs))); }
@@ -50,21 +49,34 @@ function renderOps(vs) {
 // without a value keeps its cell (an em dash, or nothing for a class it has not got), so no other field moves sideways.
 // What belongs to one batch only (prompts, top-ups, invoices, stops) takes a second row under it, across the columns.
 // The batch's name opens a third: its calls (who answered, fingerprints, cache, transport errors, recoveries). All are
-// closed until asked for, by a press, or by a link that names one; a dossier's own batch stands open.
+// closed until asked for, by a press, or by a link that names one; a dossier's own batch stands open. A batch that stopped
+// stands on top; the others follow day by day, a day of several as one line that names them and opens to a line each.
+// Only what did not finish says so in words. What was spent is ink on a ruler of the batch's own: its two marks are the
+// budget and the hard cap, whose figures show when the line is pointed at.
+const DAYS_OPEN = new Set();
+const batchIll = b => !!(b.status && b.status !== "complete" && b.status !== "running") || !!b.hardCapReached || !!b.alsoStopped;
 const statusCell = s => {
   const stopped = s && s !== "complete" && s !== "running";
-  return el("td", { class: "dt-status " + (!s ? "faint" : stopped ? "stopped" : "muted"), text: !s ? "—" : (stopped ? "✕ " : "") + code(s) });
+  return el("td", { class: "dt-status " + (!s ? "faint" : stopped ? "stopped" : "muted") }, s === "complete" ? el("span", { class: "sr-only", text: code(s) }) : !s ? "—" : (stopped ? "✕ " : "") + code(s));
+};
+const spendRule = (b, inCol) => {
+  const top = Math.max(0, b.spentUsd || 0, b.budgetUsd || 0, b.hardCapUsd || 0), at = x => (x / top).toFixed(4), has = x => typeof x === "number";
+  if (!top || (!has(b.budgetUsd) && !has(b.hardCapUsd))) return el("td", { class: "dt-rule faint", text: "—" });
+  return el("td", { class: "dt-rule" + (has(b.budgetUsd) && b.spentUsd >= b.budgetUsd ? " full" : "") + (b.budgetUsd === b.hardCapUsd ? " one-mark" : "") }, el("span", { class: "spent-rule", style: `--s:${at(b.spentUsd || 0)};--b:${has(b.budgetUsd) ? at(b.budgetUsd) : 0};--c:${has(b.hardCapUsd) ? at(b.hardCapUsd) : 0}` },
+    el("i", { class: "ink" }), has(b.budgetUsd) ? [el("i", { class: "mark b" }), el("span", { class: "mark-n b" }, el("span", { class: "mark-w", text: t("btBudget") + " " }), el("span", inCol(b.budgetUsd)))] : null,
+    has(b.hardCapUsd) ? [el("i", { class: "mark c" }), el("span", { class: "mark-n c" }, el("span", { class: "mark-w", text: t("btCap") + " " }), el("span", inCol(b.hardCapUsd)))] : null));
 };
 const classCell = raw => el("td", { class: "dt-cls" }, M.isCalibrationKind(raw.kind) ? el("span", { class: "tag cls-" + clsOf(raw), text: t("cls_" + clsOf(raw)) }) : null);
-function batchTable(rows) {
-  const BATCH_COLS = 10;
+function batchTable(list) {
+  const BATCH_COLS = 9, whole = st.view !== "dossier";
+  const ill = whole ? list.filter(raw => batchIll(M.batchInfo(raw))) : [], rows = [...ill, ...list.filter(raw => !ill.includes(raw))];
   const head = el("thead", null, el("tr", null,
     el("th", { scope: "col", text: t("batch") }), el("th", { scope: "col", text: t("batchClassCol") }), el("th", { scope: "col", text: t("status") }),
     el("th", { scope: "col", class: "num", text: t("created") }),
     el("th", { scope: "colgroup", colspan: "3", class: "dt-donehead", text: t("progress") }),
     // Spend is the runner's price-table estimate; an invoice, when reconciled, is named in the batch's second row.
     hint(el("th", { scope: "col", class: "num", text: t("btSpent") }), t("btSpentTip")),
-    el("th", { scope: "col", class: "num", text: t("btBudget") }), el("th", { scope: "col", class: "num", text: t("btCap") })));
+    el("th", { scope: "col", class: "dt-rulehead", text: t("btRule") })));
   const inCol = usdColumn(rows.flatMap(raw => { const b = M.batchInfo(raw); return [b.spentUsd, b.budgetUsd, b.hardCapUsd]; }));
   const groups = rows.map(raw => {
     const b = M.batchInfo(raw);
@@ -88,9 +100,8 @@ function batchTable(rows) {
       el("td", { class: "dt-bar" }, pctDone < 100 ? el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + pctDone + "%" })) : null),
       el("td", { class: "num dt-done", "data-k": t("progress"), "data-of": "/ " + (b.planned ?? "?"), text: String(b.done) }),
       el("td", { class: "dt-of", text: "/ " + (b.planned ?? "?") }),
-      el("td", { class: "num", "data-k": t("btSpent"), ...inCol(b.spentUsd) }),
-      el("td", { class: "num", "data-k": t("btBudget"), ...inCol(b.budgetUsd) }),
-      el("td", { class: "num" + (b.hardCapReached ? " stopped" : ""), "data-k": t("btCap"), ...inCol(b.hardCapUsd) }));
+      el("td", { class: "num dt-spent", "data-k": t("btSpent"), ...inCol(b.spentUsd) }),
+      spendRule(b, inCol));
     const notes = [
       h.earlierStop ? el("span", { text: t("earlierStop", { s: code(h.earlierStop), n: restarts }) }) : null,
       b.hardCapReached ? el("span", { class: "stopped", text: "✕ " + t("hardCapReached") }) : null,
@@ -106,7 +117,27 @@ function batchTable(rows) {
     if (toggle) toggle.addEventListener("click", flip);
     return group;
   });
-  return el("div", { class: "scroll-x" }, sortable(el("table", { class: "aligned batch-table bcalls-table" }, head, groups), "batches", { units: () => groups.slice(), cell: { 4: 5 } }));
+  // The lines over what belongs together: what stopped, then every day of more than one batch, folded until it is asked for.
+  const heads = [], dayOfRow = raw => (raw.createdAt ? new Date(raw.createdAt).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "long", day: "numeric" }) : "—");
+  const cut = whole && list.length > 1 ? list.map(raw => raw.batchId).reduce((a, x) => a.slice(0, nameCut(a, x))) : "";
+  // (say, spent): what the line says, and what its batches spent, under the figure of a batch's own.
+  const line = (say, spent, at) => heads.push([el("tbody", { class: "dt-day" }, el("tr", { onclick: e => { const b = e.currentTarget.querySelector(".day-open"); if (b && !e.target.closest("button")) b.click(); } },
+    el("th", { scope: "rowgroup", colspan: spent == null ? String(BATCH_COLS) : "7" }, say), spent == null ? null : [el("td", { class: "num", ...inCol(spent) }), el("td")])), at]);
+  if (ill.length) line(el("span", { class: "day-name", text: t(ill.length === 1 ? "dayStoppedOne" : "dayStopped", { n: ill.length }) }), null, groups[0]);
+  if (ill.length && rows.length > ill.length) line(el("span", { class: "day-name", text: t("dayRest", { n: rows.length - ill.length }) }), null, groups[ill.length]);
+  const days = whole ? [...M.groupBy(rows.slice(ill.length), dayOfRow).entries()] : [];
+  for (const [day, of] of days) {
+    if (of.length < 2) continue;
+    const own = of.map(raw => groups[rows.indexOf(raw)]), on = () => DAYS_OPEN.has(day);
+    if (st.callsOpen && of.some(raw => raw.batchId === st.callsOpen)) DAYS_OPEN.add(day);
+    const b = el("button", { type: "button", class: "day-open", "aria-controls": own.map(g => g.id).filter(Boolean).join(" ") || null, onclick: () => { if (on()) DAYS_OPEN.delete(day); else DAYS_OPEN.add(day); say(); if (on()) own.forEach((g, i) => { if (!calm()) g.animate([{ opacity: 0, transform: "translateY(-10px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: i * 30, easing: "ease-out", fill: "backwards" }); }); } },
+      el("span", { class: "bc-chev", "aria-hidden": "true" }), el("span", { class: "day-name", text: day }), el("span", { class: "day-of" }, el("span", { class: "day-count", text: t("dayCount", { n: of.length }) }), el("span", { class: "day-ids", text: of.map(raw => raw.batchId.slice(cut.length)).join(st.lang === "zh" ? "、" : ", ") })));
+    const say = () => { b.setAttribute("aria-expanded", String(on())); own.forEach(g => g.classList.toggle("tucked", !on())); };
+    say(); line(b, of.reduce((n, raw) => n + (M.batchInfo(raw).spentUsd || 0), 0), own[0]);
+  }
+  const table = el("table", { class: "aligned batch-table bcalls-table" }, head, groups), place = () => { for (const [g, at] of heads) at.before(g); };
+  place();
+  return el("div", { class: "scroll-x" }, sortable(table, "batches", { units: () => groups.slice(), cell: { 4: 5 }, not: [6], laid: how => { if (!how) place(); } }));
 }
 
 // Each pair of judges, item by item: Cohen's kappa for the verdict and the five checks, Spearman's rho for the help level,
@@ -122,7 +153,7 @@ function judgeAgreementBlock(ja) {
   const drop = (v, i) => el("span", { class: "ja-ring" + (v == null ? " none" : ""), "aria-hidden": "true" }, v > 0 ? el("i", { class: "blot", style: `--d:${Math.round(41 * Math.sqrt(Math.min(1, v)))}px;--i:${i % 6}` }) : null);
   const cell = (p, k) => {
     const x = p.items[k], name = pairName(p) + " · " + label(k);
-    if (!x.n) return el("td", { class: "ja", "data-col": label(k) }, drop(null, 0));
+    if (!x.n) return el("td", { class: "ja", "data-col": label(k), "data-tip": name + colon() + t("jaNever"), tabindex: "0", "aria-label": name + colon() + t("jaNever") }, drop(null, 0));
     const rho = k === "helpLevel", v = rho ? x.rho : x.kappa;
     const tip = rho ? t("jaRhoTip", { p: name, r: kappaText(x.rho), a: x.agree, n: x.n, o: pct0(x.observed) })
       : t("jaKappaTip", { p: name, k: x.kappa == null ? t("agreeKappaNull") : kappaText(x.kappa), a: x.agree, n: x.n, o: pct0(x.observed), c: pct0(x.chance) });

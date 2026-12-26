@@ -1271,7 +1271,7 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
 .qline .est, .qkey-mark .est { fill: none; stroke: var(--ink-2); stroke-width: 1.3; stroke-dasharray: 3 2.4; vector-effect: non-scaling-stroke; }
 .qline .jump, .qkey-mark .jump { stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .qline .dot, .qkey-mark .dot { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; fill: none; vector-effect: non-scaling-stroke; }
-.qline .lvl, .qkey-mark .lvl { stroke: var(--warn-edge); stroke-width: 1; stroke-dasharray: 1 3; vector-effect: non-scaling-stroke; }
+.qline .lvl { vector-effect: non-scaling-stroke; }
 .qline .zero { stroke: var(--rule-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .qpct { justify-self: end; display: flex; align-items: baseline; font-family: var(--display); font-size: 42px; line-height: .9; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
 .qpct small { font-size: 16px; margin-left: 2px; color: var(--ink-2); }
@@ -1286,8 +1286,6 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
 .qn.red::before { background: var(--crit); }
 .qempty { display: grid; gap: 10px; max-width: 64ch; }
 .qcsv { margin: 0; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--rule); overflow-x: auto; font-size: 13.5px; line-height: 1.6; }
-.rates.qroles { grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--ink); padding-top: 18px; }
-.rates.qroles .rf-num { font-size: 34px; }
 table.qspend th, table.qspend td { padding: 9px 10px; font-size: 15px; vertical-align: top; }
 table.qspend thead th { font-size: 14px; }
 table.qspend td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1311,10 +1309,8 @@ table.qchecks tr.flagged.under td.gap { color: var(--crit-ink); }
 tr.under .qflag { background: var(--crit); }
 tr.refill .qflag { background: var(--accent); }
 @media (max-width: 860px) {
-  .rates.qroles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
-  .rates.qroles .rf-num { font-size: 26px; }
 }
 @media (max-width: 860px) {
   table.qspend, table.qspend tbody, table.qspend tfoot { display: block; }

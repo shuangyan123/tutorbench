@@ -32,7 +32,7 @@ import { writeDemo } from "./demo-page.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const PAGE = pathToFileURL(join(here, "index.html")).href;
 const sleep = ms => new Promise(done => setTimeout(done, ms));
-const KEYS = { Tab: ["Tab", 9], Enter: ["Enter", 13, "\r"], Escape: ["Escape", 27], End: ["End", 35] };
+const KEYS = { ArrowLeft: ["ArrowLeft", 37], Tab: ["Tab", 9], Enter: ["Enter", 13, "\r"], Escape: ["Escape", 27], End: ["End", 35] };
 // Layout shifts from the first byte on, as Chrome reports them (shifts right after a click or a key do not count).
 const CLS_PROBE = `globalThis.__shifts = [];
 try { new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) globalThis.__shifts.push(e.value); })
@@ -734,6 +734,14 @@ test("B1R-UX-08: the batch list keeps its columns, figures end on one edge, a mi
     await withPage({ width, height: 1000, lang }, async h => {
       await h.sample();
       await h.click(railItem("checks"));
+      // A day of several batches is folded into one line that names them, with what they spent together; what stopped stands first.
+      const days = await h.eval(`[...document.querySelectorAll(".batch-table .day-open")].map(b => {
+        const own = b.getAttribute("aria-controls").split(" ").map(id => document.getElementById(id)), shown = () => own.filter(g => g.getBoundingClientRect().height > 0).length;
+        const closed = shown(); b.click(); const spent = own.reduce((n, g) => n + Number(g.querySelector(".dt-spent").dataset.v), 0);
+        return { n: own.length, closed, open: shown(), says: b.getAttribute("aria-expanded"), sum: Math.abs(Number(b.closest("tr").querySelector("td[data-v]").dataset.v) - spent) < 1e-9 };
+      })`);
+      assert.ok(days.length >= 3 && days.every(d => d.n > 1 && d.closed === 0 && d.open === d.n && d.says === "true" && d.sum), JSON.stringify(days));
+      assert.deepEqual(await h.eval(`(() => { const ill = [...document.querySelectorAll(".batch-table > tbody.dt-group")].map(g => !!g.querySelector(".bc-head .stopped")); return [ill.filter(Boolean).length > 0, ill.lastIndexOf(true) + 1 === ill.filter(Boolean).length]; })()`), [true, true], "the ones that stopped come first");
       const r = await h.eval(`(() => {
         const left = n => Math.round(n.getBoundingClientRect().left), right = n => Math.round(n.getBoundingClientRect().right);
         const one = a => new Set(a).size, out = {};
@@ -743,14 +751,18 @@ test("B1R-UX-08: the batch list keeps its columns, figures end on one edge, a mi
             id: one(col(0).map(n => left(n.querySelector(".mono")))), cls: one(col(1).map(left)), status: one(col(2).map(left)),
             sideways: tb.parentElement.scrollWidth > tb.parentElement.clientWidth + 1 };
           Object.assign(out[name], { tables: document.querySelectorAll("table.batch-table, table.bcalls-table").length,
-            // Created, done, spent, budget, hard cap end on one edge; the "/ planned" part starts on one edge.
-            ends: [3, 5, 7, 8, 9].map(i => one(col(i).map(right))), of: one(col(6).map(left)),
-            right: [3, 5, 7, 8, 9].every(i => col(i).every(n => getComputedStyle(n).textAlign === "right")),
-            tabular: [3, 5, 6, 7, 8, 9].every(i => col(i).every(n => getComputedStyle(n).fontVariantNumeric.includes("tabular-nums"))),
+            // Created, done and spent end on one edge; the "/ planned" part starts on one edge, and so does the ruler of the money.
+            ends: [3, 5, 7].map(i => one(col(i).map(right))), of: one(col(6).map(left)), ruler: one(col(8).map(n => left(n.firstChild) + " " + right(n.firstChild))),
+            right: [3, 5, 7].every(i => col(i).every(n => getComputedStyle(n).textAlign === "right")),
+            // The ink ends where the money does: the marks are the budget and the hard cap, on one scale.
+            scale: rows.flatMap(r => { const b = M.batchInfo(st.dataset.batches.find(x => x.batchId === r.querySelector(".dt-id .mono").textContent)), k = r.querySelector(".spent-rule"); if (!k || !b.budgetUsd) return [];
+              const w = k.getBoundingClientRect().width, at = q => { const m = k.querySelector(q); return m ? (m.getBoundingClientRect().left - k.getBoundingClientRect().left) / w : null; }, ink = k.querySelector(".ink").getBoundingClientRect().width / w, top = Math.max(b.hardCapUsd || 0, b.budgetUsd, b.spentUsd || 0);
+              return [Math.abs(ink - (b.spentUsd || 0) / top) < .02, Math.abs(at(".mark.b") - b.budgetUsd / top) < .02]; }).every(Boolean),
+            tabular: [3, 5, 6, 7].every(i => col(i).every(n => getComputedStyle(n).fontVariantNumeric.includes("tabular-nums"))),
             tallest: Math.max(...rows.filter(r => r.querySelector(".dt-id .mono").getBoundingClientRect().height < 22).map(r => r.getBoundingClientRect().height)),
             // Every value the old list showed is still in the batch's rows.
             lost: st.dataset.batches.flatMap(raw => {
-              const b = M.batchInfo(raw), g = [...tb.querySelectorAll(":scope > tbody")].find(x => x.querySelector(".dt-id").textContent === b.batchId);
+              const b = M.batchInfo(raw), g = [...tb.querySelectorAll(":scope > tbody.dt-group")].find(x => x.querySelector(".dt-id").textContent === b.batchId);
               if (!g) return [b.batchId];
               const money = [...g.querySelectorAll("[data-v]")].filter(n => Math.abs(Number(n.textContent.slice(1)) - Number(n.dataset.v)) < .00501).map(n => Number(n.dataset.v));
               const want = [b.status ? code(b.status) : "—", String(b.done), "/ " + (b.planned ?? "?"),
@@ -771,8 +783,10 @@ test("B1R-UX-08: the batch list keeps its columns, figures end on one edge, a mi
         assert.deepEqual([x.id, x.cls, x.status], [1, 1, 1], `${name}: batch id, class and status each start on one edge (${width} ${lang})`);
         assert.equal(x.sideways, false, `${name}: no sideways scroll (${width} ${lang})`);
       }
-      assert.deepEqual(r.batches.ends, [1, 1, 1, 1, 1], `figures end on one edge (${width} ${lang})`);
+      assert.deepEqual(r.batches.ends, [1, 1, 1], `figures end on one edge (${width} ${lang})`);
       assert.equal(r.batches.of, 1, `the planned count starts on one edge (${width} ${lang})`);
+      assert.equal(r.batches.ruler, 1, `every ruler is the same (${width} ${lang})`);
+      assert.equal(r.batches.scale, true, `the ink and the marks stand where the money says (${width} ${lang})`);
       assert.equal(r.batches.right, true, "figures are right-aligned");
       assert.equal(r.batches.tabular, true, "figures use tabular digits");
       assert.deepEqual(r.batches.lost, [], "no value of the old list is lost");
@@ -786,7 +800,7 @@ test("B1R-UX-08: a batch's calls open from its row by mouse, keyboard and link, 
   await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
     await h.sample();
     await h.click(railItem("checks"));
-    const state = () => h.eval(`[...document.querySelectorAll("table.bcalls-table > tbody")].map(g => {
+    const state = () => h.eval(`[...document.querySelectorAll("table.bcalls-table > tbody.dt-group")].map(g => {
       const b = g.querySelector(".bc-toggle"), body = g.querySelector(".bc-body");
       return { id: g.id, expanded: b.getAttribute("aria-expanded"), shown: !body.hidden && body.getBoundingClientRect().height > 0, controls: b.getAttribute("aria-controls") === body.id };
     })`);
@@ -813,6 +827,7 @@ test("B1R-UX-08: a batch's calls open from its row by mouse, keyboard and link, 
     await h.eval(`st.callsOpen = ${JSON.stringify(third)}; render(); true`);
     s = await state();
     assert.deepEqual(s.map(x => x.expanded === "true"), s.map((x, i) => i === 2), "the named batch is open, the rest closed");
+    assert.equal(s[2].shown, true, "and its day with it");
   });
 });
 
@@ -1031,6 +1046,30 @@ test("what is left with each provider is the water in a bottle, least first; the
     await h.eval("document.querySelector('.qglass .qbot[aria-pressed=\"true\"]').focus(); document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); true");
     assert.notEqual(await name(), was, "the next one's detail");
     assert.equal(await h.eval("document.activeElement.dataset.q === document.querySelector('.qshelf [aria-pressed=\"true\"]').dataset.q"), true);
+  });
+});
+
+test("a thread along a provider's line takes every bottle back to that day; the money spent is one strip cut in proportion; readings that agree are one sentence", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample(); await go(h, "quota");
+    const now = () => h.eval("[...document.querySelectorAll('.qglass .qbot')].map(b => [b.dataset.q, b.querySelector('.bot').style.getPropertyValue('--l'), b.querySelector('.qpct').textContent, b.classList.contains('not-yet')])"), was = await now();
+    await h.eval("document.querySelector('.qchart').focus(); true");
+    for (let i = 0; i < 3; i++) await h.key("ArrowLeft");
+    const then = await now(), words = await h.eval("[document.querySelector('.thread').hidden, document.querySelector('.thread-n').textContent, document.querySelector('.qchart').getAttribute('aria-valuetext')]");
+    assert.equal(words[0], false); assert.equal(words[1], words[2]); assert.match(words[1], /^1 Dec · \$[\d.]+ left$/u);
+    // Every bottle against the model's own line, three days back.
+    assert.deepEqual(await h.eval(`(() => { const q = quotaView(), at = q.asOf - 3 * 86400000; return q.providers.filter(p => p.state !== "none").map(p => { const x = p.line.filter(l => l.t <= at).at(-1); return [p.id, x ? Math.max(0, Math.min(1, x.v / p.baseUsd)).toFixed(4) : "0.0000"]; }).sort((a, b) => a[0].localeCompare(b[0])); })()`),
+      then.filter(x => x[1] !== "").map(x => [x[0], x[1]]).sort((a, b) => a[0].localeCompare(b[0])));
+    assert.notDeepEqual(then, was);
+    await h.key("Escape");
+    assert.deepEqual(await now(), was, "and back to now");
+    const strip = await h.eval(`(() => { const parts = [...document.querySelectorAll(".strip-bar i")].map(i => i.getBoundingClientRect()), names = [...document.querySelectorAll(".strip-fig")].map(n => n.getBoundingClientRect()), end = document.querySelector(".qstrip").getBoundingClientRect().right,
+      usd = [...document.querySelectorAll(".strip-fig .rf-num")].map(n => Number(n.textContent.replace(/[^\\d.]/gu, ""))), all = usd.reduce((a, x) => a + x, 0), wide = parts.reduce((a, x) => a + x.width, 0);
+      return { cut: parts.every((x, i) => Math.abs(x.width / wide - usd[i] / all) < .01), apart: names.every((x, i) => !i || x.left >= names[i - 1].right), inside: names.every(x => x.right <= end + 1) }; })()`);
+    assert.deepEqual(strip, { cut: true, apart: true, inside: true });
+    const rows = () => h.eval("[...document.querySelectorAll('.qchecks tbody tr')].filter(r => r.getBoundingClientRect().height > 0).length"), few = await rows();
+    await h.eval("document.querySelector('#quota-check .rest-more').click(); true");
+    assert.ok(few >= 1 && await rows() > few + 1, "the ones that agree are asked for");
   });
 });
 
