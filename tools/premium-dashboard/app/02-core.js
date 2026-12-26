@@ -497,16 +497,16 @@ async function entriesToFiles(entries) {
 }
 
 // ---------- derived ----------
-function views() {
+function views(f = st.f) {
   const d = st.dataset;
   if (!d) return [];
   return d.runs
-    .filter(r => st.f.batch === "all" || r.batchId === st.f.batch)
-    .filter(r => st.f.lang === "all" || r.card.lang === st.f.lang)
-    .filter(r => st.f.tutor === "all" || r.tutor.label === st.f.tutor)
-    .filter(r => st.f.card === "all" || r.card.id === st.f.card)
-    .map(r => M.runView(r, st.f.version, d.latestCard, d.supersededBy))
-    .filter(v => st.f.cards === "all" || !v.olderCard);
+    .filter(r => f.batch === "all" || r.batchId === f.batch)
+    .filter(r => f.lang === "all" || r.card.lang === f.lang)
+    .filter(r => f.tutor === "all" || r.tutor.label === f.tutor)
+    .filter(r => f.card === "all" || r.card.id === f.card)
+    .map(r => M.runView(r, f.version, d.latestCard, d.supersededBy))
+    .filter(v => f.cards === "all" || !v.olderCard);
 }
 const cardsOf = vs => [...new Set(vs.map(v => v.record.card.id))].sort();
 // The overview compares tutors, so it reads evaluation runs only: calibration and superseded runs live in the lists.

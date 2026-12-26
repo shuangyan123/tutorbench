@@ -2948,10 +2948,16 @@ Object.assign(T.en, {
 Object.assign(T.zh, {
   keyFold: "收起图例", keyOpen: "看图例", mixedShort: "混了不同的{p}", keyPending: "带花蕾的：还有待审",
   slipPassed: "通过 {p} 段，共 {n} 段", slipCost: "一段花 {c}", slipCostAbout: "一段花 {c}，部分是估算", slipWait: "等一次回复 {s}",
+  langIs_zh: "中文", langIs_en: "英文", tryN: "第 {n} 次", listComma: "，",
+  searchPhShort: "搜说过的话、导师、题目", askWords: "搜的词", askFocus: "只看", noneFound: "没有一段对话同时符合这些条件", noneDrop: "点掉其中一个，就有了", noneDropOne: "点掉它，就有了", noneDropAll: "要去掉不止一个，才会有", noneStill: "还是没有", noneAll: "全部去掉",
+  wallCloser: "放大", wallAway: "缩小", wallSize: "花的大小", wallSizeTip: "按住 {k} 滚动，也能放大缩小",
 });
 Object.assign(T.en, {
   keyFold: "Fold the key", keyOpen: "Show the key", mixedShort: "More than one {p}", keyPending: "With a bud: some still need review",
   slipPassed: "{p} of {n} passed", slipCost: "{c} a conversation", slipCostAbout: "{c} a conversation, partly estimated", slipWait: "{s} for a reply",
+  langIs_zh: "Chinese", langIs_en: "English", tryN: "try {n}", listComma: ", ",
+  searchPhShort: "Search words, tutors, cards", askWords: "Words", askFocus: "Only", noneFound: "No conversation meets all of these", noneDrop: "Take one away and there are some", noneDropOne: "Take it away and there are some", noneDropAll: "More than one has to go before there are any", noneStill: "still none", noneAll: "Take all away",
+  wallCloser: "Larger", wallAway: "Smaller", wallSize: "Size of the flowers", wallSizeTip: "Hold {k} and scroll to do the same",
 });
 
 // The synthetic sample writes a few remarks in English only. A Chinese page shows them in Chinese; the files keep their own

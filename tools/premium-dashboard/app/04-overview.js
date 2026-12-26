@@ -265,13 +265,18 @@ function glassFields(root) {
     // On a phone a row is one line that slides sideways (look.css sets --slide), its plants large enough to touch.
     const slide = window.getComputedStyle(list).getPropertyValue("--slide").trim() === "1", folds = list.hasAttribute("data-fold");
     const most = Number(list.getAttribute("data-most")) || Math.max(1, ...fields.map(f => f.querySelectorAll(".sp").length + (f.querySelector(".break") ? .6 : 0)));
-    const cw = slide ? 40 : list.hasAttribute("data-fit") ? fitWall(list, fields, w) : Math.max(paper ? 12 : Number(list.getAttribute("data-least")) || 26, Math.min(Number(list.getAttribute("data-widest")) || 76, Math.floor(w / most))), k = cw * (list.hasAttribute("data-full") && !slide && !paper ? FULL : HEAD), step = Math.max(8, k * .66);
+    const wall = list.hasAttribute("data-fit"), cw = slide ? 40 : wall ? fitWall(list, fields, w) : Math.max(paper ? 12 : Number(list.getAttribute("data-least")) || 26, Math.min(Number(list.getAttribute("data-widest")) || 76, Math.floor(w / most))), k = cw * (wall && !slide ? wallHead(cw) : list.hasAttribute("data-full") && !slide && !paper ? FULL : HEAD), step = Math.max(wall && !slide ? 3 : 8, k * .66);
     list.style.setProperty("--cw", cw + "px");
     const heights = fields.map(f => Math.max(k * 2.6, ...[...f.querySelectorAll(".sp")].map(b => { b.plant.shown = folds ? GLASS.fold(b.plant.d) : b.plant.d; return GLASS.height(b.plant.shown, step, k); })));
     fields.forEach((f, i) => {
       f.style.setProperty("--fh", Math.ceil((folds ? Math.max(...heights) : heights[i]) + 8) + "px");
       f.scale = { k, step, cw }; f.slide = slide; f.row = i;
       for (const b of f.querySelectorAll(".sp")) b.plant.stand = upright(b.plant, f.scale, cw);
+      // On a wall every line is as high as its own tallest plant, so that no stem reaches into the line over it.
+      if (wall && !slide) {
+        const all = [...f.querySelectorAll(".sp")], per = Math.max(1, Math.floor((f.clientWidth + .5) / cw));
+        for (let at = 0; at < all.length; at += per) { const line = all.slice(at, at + per), h = Math.ceil(Math.max(k * 2.2, ...line.map(b => GLASS.height(b.plant.shown, step, k))) + Math.max(6, k * .5)) + "px"; for (const b of line) b.style.setProperty("--fh", h); }
+      }
     });
     // Groups that wait for a reason stand in lines: a line is as high as its own tallest plant.
     for (const f of fields) {
@@ -305,15 +310,18 @@ function countRuns(f) {
 }
 const kindWord = kind => t(kind === "needs_review" ? "needs_review" : kind);
 // How wide a plant of a wall may be, so that all of them stand on one screen: the widest that still leaves every row in
-// the window. A wall of very many goes on below it instead of growing too small to read.
+// the window. A wall of very many goes on below it instead of growing too small to read. st.wallZoom is how much larger or
+// smaller the reader wants them. From afar the heads touch and are one field of colour; near by each has air around it.
+const WALL = { least: 9, most: 132 }, wallHead = cw => (cw < 20 ? .5 : cw > 40 ? .37 : .5 - (cw - 20) / 20 * .13);
 function fitWall(list, fields, w) {
-  const groups = [...list.querySelectorAll(".wall-beds")].map(g => [...g.children].map(b => [b.querySelectorAll(".sp").length, b.textContent.length * 7.4])), tall = k => 6 * Math.max(8, k * .66) + 1.45 * k + 8 + 48;
+  const groups = [...list.querySelectorAll(".wall-beds")].map(g => [...g.children].map(b => [b.querySelectorAll(".sp").length, b.textContent.length * 7.4])), tall = k => 6 * Math.max(3, k * .66) + 1.95 * k + 56;
   const room = Math.max(360, window.innerHeight - Math.min(window.innerHeight * .45, list.getBoundingClientRect().top + window.scrollY) - 24) - (groups.length > 1 ? groups.length * 64 : 0);
   // The batches side by side as the page will set them: as many to a line as fit, a long one over several lines of its own.
   const lines = (g, cw) => { let n = 0, x = w + 1; for (const [m, name] of g) { const own = Math.ceil(m / Math.floor(w / cw)), wide = own > 1 ? w : Math.max(m * cw, name); if (x + 34 + wide > w) { n += own; x = wide; } else x += 34 + wide; } return n; };
   let cw = 64;
-  while (cw > 30 && groups.reduce((h, g) => h + lines(g, cw) * tall(cw * HEAD), 0) > room) cw--;
-  return cw;
+  while (cw > 30 && groups.reduce((h, g) => h + lines(g, cw) * tall(cw * wallHead(cw)), 0) > room) cw--;
+  WALL.fit = cw;
+  return Math.round(Math.max(WALL.least, Math.min(WALL.most, w / 2, cw * (st.wallZoom || 1))));
 }
 // The places of the buttons, read once per layout: painting a frame asks the page for nothing. A row that slides holds its
 // canvas inside it (its own padding is the room around the plants); any other lets it stand out on every side.
