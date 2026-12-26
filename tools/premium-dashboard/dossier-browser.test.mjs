@@ -867,10 +867,18 @@ function sheetText(pdf) {
   return sheets;
 }
 
+// The browser counts the sheets first and prints after; the rows of plants are laid out before each. If they grew shorter in
+// between, the sheet counted for the longer page would come out empty, on machines whose fonts let the text end just there.
 test("a printed dossier leaves no sheet empty, on A4 and on Letter", async () => {
   for (const lang of ["en", "zh"]) {
     await withPage({ lang }, async h => {
       await h.sample();
+      await h.page.call(() => {
+        const rows = () => [...document.querySelectorAll(".glass .field")].filter(f => f.clientWidth).map(f => f.style.getPropertyValue("--fh"));
+        window.addEventListener("beforeprint", () => { globalThis.counted = rows(); });
+        window.matchMedia("print").addEventListener("change", e => { if (e.matches) globalThis.printed = rows(); });
+        return true;
+      });
       for (const chapter of ["conclusion", "execution"]) {
         await h.open(PILOT, chapter);
         await sleep(400);
@@ -878,6 +886,9 @@ test("a printed dossier leaves no sheet empty, on A4 and on Letter", async () =>
           const { data } = await h.page.send("Page.printToPDF", { paperWidth, paperHeight, printBackground: true });
           const sheets = sheetText(Buffer.from(data, "base64"));
           assert.ok(sheets.length > 0 && sheets.every(n => n > 0), `${lang} ${chapter} ${paper}: text on each sheet ${sheets.join(", ")}`);
+          const [counted, printed] = await h.page.call(() => [globalThis.counted, globalThis.printed]);
+          assert.deepEqual(printed, counted, `${lang} ${chapter} ${paper}: the rows printed are the rows the sheets were counted for`);
+          if (chapter === "conclusion") assert.ok(counted.length > 0, "the conclusion has its rows of plants");
         }
       }
     });

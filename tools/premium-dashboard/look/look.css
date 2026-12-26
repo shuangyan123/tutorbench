@@ -1187,7 +1187,7 @@ html.opening .mo-layer { view-transition-name: book; } .opening::view-transition
 /* ---------- on paper ---------- */
 /* The width of an upright sheet and of a sheet on its side, and of a row of plants on each. */
 .to-paper .plates { width: 717px; } .to-paper:is([data-view="overview"], [data-view="calibration"], [data-view="probes"], [data-view="checks"]) .plates { width: 1123px; }
-.to-paper .tutors.glass .field { width: 370px; } .to-paper[data-view="overview"] .tutors.glass .field { width: 776px; }
+.tutors.glass { --paper-w: 369px; } [data-view="overview"] .tutors.glass { --paper-w: 775px; } .to-paper .tutors.glass .field { width: var(--paper-w); }
 /* Printed, a plate has a page of its own under a running head, with the page's number at its foot. No row of flowers and no
    line of a table is cut in two, the ground is the paper's own white, and what only the screen can do is left out. app/14-shell.js
    lays the plants out again for the page's width and sets the two running heads. */
@@ -1200,7 +1200,7 @@ html.opening .mo-layer { view-transition-name: book; } .opening::view-transition
 @page plate { size: A4 landscape; }
 @media print {
   html, body, .sheet, #board { background: #fff !important; }
-  html, body { min-height: 0; } .shell { min-height: 0; } .leaf { padding-bottom: 0; }
+  html, body { min-height: 0; } :is(.shell, .sheet) { min-height: 0; } .leaf { padding-bottom: 0; }
   #board::before { display: none; } .cat-all { background: none !important; box-shadow: none !important; }
   .cat-wrap.by-month { margin-left: 0; padding-left: 0; } .cat-mo { position: static; display: block; width: auto; margin-bottom: 4px; text-align: left; } .cat-side { display: none !important; }
   * { animation: none !important; transition: none !important; }
@@ -1208,6 +1208,8 @@ html.opening .mo-layer { view-transition-name: book; } .opening::view-transition
   .wb, .wb-plate, .wb-body, .wb-inv-box { display: block; } .wb-plate > * + * { margin-top: 14px; } .wb-plate ~ .wb-plate { break-before: page; } .rates > *, .wb-cmd { break-inside: avoid; } .wb > :not(.sec), .ne > :not(.sec) { padding-inline: 0; }
   .sec, .desk-main > .sec { padding: 0 0 8mm; border: 0 !important; }
   .plates > .sec:not([hidden]) ~ .sec:not([hidden]) { break-before: page; } .plates > .sec { padding-bottom: 0; }
+  /* Space under the last lines of a page could move onto a sheet of its own, an empty one: the last section keeps none, and a plate that follows a dossier's own sections brings its own. */
+  .sec:last-child, #dossier-foot > .sec, .bcalls-table tr.bc-body:last-child, .bcalls-table tr:last-child :is(td, .bcalls-body, tr:last-child) { padding-bottom: 0 !important; } #dossier ~ .sec:not([hidden], #board) { padding-top: 8mm; } #dossier ~ .sec:not([hidden]) ~ .sec { padding-top: 0 !important; }
   html:is([data-view="overview"], [data-view="calibration"], [data-view="probes"], [data-view="checks"]) .plates > .sec { page: plate; }
   html[data-view="overview"] .plates { display: block; } html[data-view="overview"] #value { border: 0; }
   .tutor, .srow, .bunch, .trend, .desk-line, .desk-recent li, .cmp-side, .cmp-head, .layer, .ask, tr, figure, .vbox, .msg, .drow { break-inside: avoid; }

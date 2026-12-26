@@ -179,15 +179,18 @@ function leadTitle(id, key, n, cls) {
 // the plate is first seen; after that a plant moves when it is pointed at, brushed, or reached by a breath of wind.
 const PLOT = { once: new Set(["peers"]), anim: {}, gust: null };
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce), print").matches;
+// Rows are laid out for paper twice: before the browser counts the sheets (to-paper), and again once it prints. Both must come
+// to the same heights, or the sheets are counted for a page that is longer than the one printed, and the last one stays empty.
+const onPaper = () => document.documentElement.classList.contains("to-paper") || window.matchMedia("print").matches;
 function glassFields(root) {
   for (const list of (root || document).querySelectorAll(".glass")) {
     const fields = [...list.querySelectorAll(".field")], name = list.getAttribute("data-plot") || "tutors";
-    const w = fields.length ? fields[0].clientWidth : 0;
-    if (!w) continue;
+    if (!fields.length || !fields[0].clientWidth) continue;
+    const paper = onPaper(), w = (paper && parseFloat(window.getComputedStyle(list).getPropertyValue("--paper-w"))) || fields[0].clientWidth;
     // On a phone a row is one line that slides sideways (look.css sets --slide), its plants large enough to touch.
     const slide = window.getComputedStyle(list).getPropertyValue("--slide").trim() === "1", folds = list.hasAttribute("data-fold");
     const most = Number(list.getAttribute("data-most")) || Math.max(1, ...fields.map(f => f.querySelectorAll(".sp").length + (f.querySelector(".break") ? .6 : 0)));
-    const cw = slide ? 40 : list.hasAttribute("data-fit") ? fitWall(list, fields, w) : Math.max(window.matchMedia("print").matches ? 12 : 26, Math.min(Number(list.getAttribute("data-widest")) || 76, Math.floor(w / most))), k = cw * .43, step = Math.max(8, k * .66);
+    const cw = slide ? 40 : list.hasAttribute("data-fit") ? fitWall(list, fields, w) : Math.max(paper ? 12 : 26, Math.min(Number(list.getAttribute("data-widest")) || 76, Math.floor(w / most))), k = cw * .43, step = Math.max(8, k * .66);
     list.style.setProperty("--cw", cw + "px");
     const heights = fields.map(f => Math.max(k * 2.6, ...[...f.querySelectorAll(".sp")].map(b => { b.plant.shown = folds ? GLASS.fold(b.plant.d) : b.plant.d; return GLASS.height(b.plant.shown, step, k); })));
     fields.forEach((f, i) => {
