@@ -5,7 +5,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global whenShort, plateNo, $, sortable, CSS, GLASS, M, MOTION, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, score2, secRebuild, slip, st, svg, syncHash, t,
+/* global kindOf, leafBed, whenShort, plateNo, $, sortable, CSS, GLASS, M, MOTION, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, score2, secRebuild, slip, st, svg, syncHash, t,
   tOr, usd, when */
 /* exported commonCut, shelfBook, openFromSpine, DOS, CLOTH, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, dossierCover,
   eligWord, fitTable, fitTables, purposeWord, renderCatalogue, scaleWord, sourceWord, spineMark, statusWord, systemWord, takeCover */
@@ -112,7 +112,7 @@ function catFinder(c, f, shown, total) {
     const most = all.length > CAT_WORDS + 1 && !c.wide.has(key) ? new Set([...all].sort((a, b) => b.n - a.n).slice(0, CAT_WORDS).map(x => x.v)) : null;
     const shown = all.filter(x => !most || most.has(x.v) || c[key] === x.v);
     return el("div", { class: "cw", id: "cat-" + key, role: "group", "aria-label": label }, el("span", { class: "cw-name", "aria-hidden": "true", text: label }),
-      el("span", { class: "cw-list" }, [{ v: "all", text: t("all") }, ...shown].map(({ v, text, n }) => el("button", { type: "button", class: "cw-word", "data-v": v, "aria-pressed": String(c[key] === v),
+      el("span", { class: "cw-list" }, [{ v: "all", text: t("all") }, ...shown].sort((a, b) => (b.v === c[key]) - (a.v === c[key])).map(({ v, text, n }) => el("button", { type: "button", class: "cw-word", "data-v": v, "aria-pressed": String(c[key] === v),
         onclick: () => { c[key] = c[key] === v ? "all" : v; redraw(`#cat-${key} [data-v="${CSS.escape(c[key])}"]`); } },
       key === "system" && v !== "all" ? spineMark(v) : null, text, n == null ? null : el("small", { text: fmtInt(n) }))),
       shown.length < all.length ? el("button", { type: "button", class: "cw-more", onclick: () => { c.wide.add(key); redraw(`#cat-${key} [data-v="all"]`); } }, t("catMoreWords", { n: all.length - shown.length })) : null));
@@ -145,7 +145,7 @@ function catFinder(c, f, shown, total) {
       words("model", t("catModel"), f.model.map(m => [m, m]), (e, v) => e.models.includes(v))));
   setTimeout(catCount, 0);
   return sec;
-  function catCount() { const n = $("cat-count"); if (n) n.textContent = t("catCount", { n: fmtInt(DOS.select(catalogueNow().entries, c).length), all: fmtInt(total) }); }
+  function catCount() { const n = $("cat-count"); if (n) n.textContent = catNarrowed(c) ? t("catCount", { n: fmtInt(DOS.select(catalogueNow().entries, c).length), all: fmtInt(total) }) : ""; }
 }
 // The narrow end of a system's dossiers, as it shows on a shelf.
 const spineMark = system => el("i", { class: "spine-mark", "aria-hidden": "true", style: "--cover:url(" + GLASS.BASE + "cover-" + (CLOTH[system] || "pearl") + ".webp)" });
@@ -162,7 +162,11 @@ function timeLine(c, entries, narrow) {
   const first = dayMs(days[0]), last = dayMs(days[days.length - 1]), span = last - first, at = iso => (dayMs(iso) - first) / span * 100, marks = new Set(days);
   const val = { get from() { return c.from && c.from > days[0] ? c.from : days[0]; }, get to() { return c.to && c.to < days[days.length - 1] ? c.to : days[days.length - 1]; } };
   const track = el("div", { class: "span-track" }), run = el("i", { class: "span-run", "aria-hidden": "true" }), strokes = el("div", { class: "span-days", "aria-hidden": "true" });
-  for (const d of marks) strokes.append(el("i", { style: `left:${at(d).toFixed(2)}%;--n:${days.filter(x => x === d).length}`, "data-d": d }));
+  for (const d of marks) {
+    const here = entries.filter(e => String(e.at || "").slice(0, 10) === d), names = here.slice(0, 5).map(e => e.title), n = here.length;
+    strokes.append(el("i", { style: `left:${at(d).toFixed(2)}%`, "data-d": d, "data-tip": [t(n === 1 ? "catDayOne" : "catDayN", { d: dayWord(d), n }), ...names, n > 5 ? t("catDayMore", { n: n - 5 }) : null].filter(Boolean).join("\n") },
+      Array.from({ length: Math.min(n, 9) }, () => el("b"))));
+  }
   const set = (end, ms) => {
     const lo = end === "to" ? dayMs(val.from) : first, hi = end === "from" ? dayMs(val.to) : last, iso = dayISO(Math.max(lo, Math.min(hi, Math.round(ms / DAY) * DAY)));
     const next = iso === days[0] && end === "from" ? "" : iso === days[days.length - 1] && end === "to" ? "" : iso;
@@ -308,8 +312,9 @@ function catTable(found, c, narrowed, total) {
   const src = st.source && st.source.kind === "sample" ? t("srcKindSample") : t("srcKindFolder"), same = catSame(list);
   const sec = el("section", { class: "sec cat-all", id: "cat-list", "aria-labelledby": "cat-all-title" },
     el("header", { class: "sec-head" }, el("div", { class: "title" }, plateNo(total > CAT_RECENT ? "II" : "I", t("pk_catAll")), el("h2", { id: "cat-all-title" }, narrowed ? t("catMatches") : t("catAll"),
-      el("span", { class: "count", text: " " + fmtInt(list.length) + (narrowed ? " / " + fmtInt(total) : "") }))),
+      narrowed ? el("span", { class: "count", text: " " + fmtInt(list.length) + " / " + fmtInt(total) }) : null)),
     el("div", { class: "cat-head-side" }, looks, order, every)),
+    narrowed ? catChosen(c) : null,
     list.length ? el("p", { class: "cat-srcline small muted", text: [t("catSourceAll", { s: src }), same.elig && t(same.elig.all ? "catSameElig" : "catMostElig", { v: same.elig.v }), same.mode && t(same.mode.all ? "catSameMode" : "catMostMode", { v: same.mode.v })].filter(Boolean).join(" · ") }) : null);
   if (!list.length) { sec.append(el("p", { class: "empty-note", text: total ? t("catNone") : t("catEmpty") })); return sec; }
   const counts = new Map();
@@ -320,10 +325,32 @@ function catTable(found, c, narrowed, total) {
     return sec;
   }
   const grid = catGrid(shown, c, { same, ...(by === "system" ? { group: true, counts } : { months: true }), whole: () => { if (shown.length === list.length) return false; c.limit = list.length; renderCatalogue(); return true; } });
-  sec.append(grid, catBeside(sec, shown));
+  sec.append(grid, by === "time" ? catMonths(sec, grid) : "", catBeside(sec, shown));
   if (list.length > c.limit) sec.append(el("button", { type: "button", class: "more", onclick: () => { c.limit += 100; renderCatalogue(); } }, t("showMore", { n: Math.min(100, list.length - c.limit) })));
   fitTable("catalogue", sec.firstChild, grid);
   return sec;
+}
+// What the list is narrowed to, over the list itself, a word each; a press on one lets go of it.
+function catChosen(c) {
+  const word = (text, drop) => el("button", { type: "button", class: "cat-took", "aria-label": t("catLetGo", { w: text }), onclick: () => { drop(); c.limit = 100; renderCatalogue(); const n = $("cat-list"); if (n) { n.tabIndex = -1; n.focus({ preventScroll: true }); } } }, text, el("i", { "aria-hidden": "true", text: "×" }));
+  const says = { system: v => t("sys_" + v), purpose: v => t("purpKey_" + v), status: v => (v === "unknown" ? t("catStatusUnknown") : v === "stopped" ? t("catStatusStopped") : v === "planned" ? t("stPlanned") : tOr("p1s_" + v, code(v))), model: v => v };
+  return el("p", { class: "cat-chosen" }, c.q.trim() ? word("“" + c.q.trim() + "”", () => { c.q = ""; }) : null,
+    ...Object.keys(says).filter(k => c[k] !== "all").map(k => word(says[k](c[k]), () => { c[k] = "all"; })),
+    c.from || c.to ? word([c.from ? dayWord(c.from) : "", c.to ? dayWord(c.to) : ""].join(" – ").trim(), () => { c.from = ""; c.to = ""; }) : null);
+}
+// The months in the margin beside the list, each as long as its lines: its name goes along with the reading, until the
+// next month's takes its place. Laid out again whenever the list changes its height.
+function catMonths(sec, grid) {
+  const box = el("div", { class: "cat-months", "aria-hidden": "true" }), firsts = [...grid.querySelectorAll(".mo-first")];
+  const lay = () => {
+    if (!box.isConnected || !grid.clientHeight) return;
+    const top = grid.getBoundingClientRect().top, at = firsts.map(r => Math.round(r.getBoundingClientRect().top - top)), end = grid.clientHeight;
+    box.style.top = grid.offsetTop + "px"; box.style.height = end + "px";
+    clear(box).append(...firsts.map((r, i) => el("div", { style: `top:${at[i]}px;height:${(at[i + 1] ?? end) - at[i]}px` }, el("span", { text: r.querySelector(".cat-mo").textContent }))));
+    sec.classList.add("months-go");
+  };
+  if (window.ResizeObserver) new window.ResizeObserver(lay).observe(grid.firstChild);
+  return box;
 }
 // What nearly every line of a column says is said once over the table: the column goes when it says nothing else, and else
 // only the lines that differ write their own word (a screen reader still hears each).
@@ -406,6 +433,24 @@ function catFigures(e) {
   if (e.system === "tutor-health") return [[String(x.coverage.assessed ?? "—"), t("pkDims", { n: x.coverage.total ?? "?" })], [h.healthScore == null ? "—" : String(h.healthScore), t("pkHealth")], [x.coverage.caseRuns == null ? "—" : String(x.coverage.caseRuns), t("pkCaseRuns")]];
   return [[String(h.attempted), t("pkPositions", { n: h.of })], [String(x.transcripts.published), t("pkPublished")], [x.ledger.usd == null ? "—" : "$" + x.ledger.usd, t("pkSpent")]];
 }
+// How a dossier went, at a glance: the head of every conversation as it ended, the sound ones first. Of a TutorEval result,
+// a leaf for each case run.
+const BLOOM = ["good", "flawed", "fail", "needs_review"];
+function catBloom(e) {
+  if (e.system === "tutor-eval") return leafBed(st.inst.order.find(it => DOS.instrumentId(it) === e.id), null);
+  if (e.system !== "premium") return null;
+  const d = st.dataset, kinds = d.runs.filter(r => r.batchId === e.batchId).map(r => kindOf(M.runView(r, st.f.version, d.latestCard, d.supersededBy))).filter(k => BLOOM.includes(k)).sort((a, b) => BLOOM.indexOf(a) - BLOOM.indexOf(b));
+  if (!kinds.length) return null;
+  const W = Math.round(Math.max(340, Math.min(480, window.innerWidth * .19))), some = kinds.slice(0, 160), size = Math.min(66, Math.floor(Math.sqrt(W * 330 / some.length))), cols = Math.max(1, Math.floor(W / size)), H = Math.ceil(some.length / cols) * size + 10;
+  const c = el("canvas", { "aria-hidden": "true" });
+  GLASS.whenReady(() => {
+    const L = GLASS.fit(document.createElement("canvas"), W, H), z = size / 44;
+    some.forEach((k, i) => GLASS.draw(L.g, { n: 0, levels: [], leaks: new Set(), left: false, kind: k === "needs_review" ? "bud" : k }, { x: (i % cols + .5) * size + (k === "fail" ? -8 : -2) * z, y: Math.floor(i / cols) * size + (k === "fail" ? 26 : 35) * z, step: 1, k: (k === "needs_review" ? 26 : k === "good" ? 17.5 : 21) * z, dpr: L.dpr, seed: GLASS.seedOf(e.id + i) }));
+    const { g } = GLASS.fit(c, W, H);
+    GLASS.shade(g, L.g.canvas, W, H, 6 * z, 4 * z, .3); g.drawImage(L.g.canvas, 0, 0, W, H);
+  });
+  return el("figure", { class: "cat-bloom" }, c, el("figcaption", { text: BLOOM.filter(k => kinds.includes(k)).map(k => fmtInt(kinds.filter(x => x === k).length) + " " + t(k)).join(" · ") }));
+}
 function catBeside(sec, list) {
   const side = el("aside", { class: "cat-side", "aria-hidden": "true" }), box = el("div", { class: "cat-lie" });
   side.append(box);
@@ -413,7 +458,7 @@ function catBeside(sec, list) {
   const lay = e => {
     if (!e || at === e.id) return;
     const first = at === null; at = e.id;
-    const leaf = el("div", { class: "cat-lying" }, dossierCover(e, "div", {}), el("dl", { class: "cat-figs" }, catFigures(e).map(([v, k]) => el("div", null, el("dd", { class: "num", text: v }), el("dt", { text: k })))));
+    const leaf = el("div", { class: "cat-lying" }, dossierCover(e, "div", {}), el("dl", { class: "cat-figs" }, catFigures(e).map(([v, k]) => el("div", null, el("dd", { class: "num", text: v }), el("dt", { text: k })))), catBloom(e));
     leaf.firstChild.addEventListener("click", ev => openFromCover(e, ev.currentTarget));
     const old = [...box.children]; box.append(leaf);
     if (first || calm()) { old.forEach(n => n.remove()); return; }

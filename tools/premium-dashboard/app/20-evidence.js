@@ -493,7 +493,9 @@ function evidencePlate(e) {
   if (s.data !== st.dataset) { if (s.data) evRevoke(); s.data = st.dataset; }
   rcEnsure();
   sec.append(el("div", { class: "tabs ev-tiers", role: "group", "aria-label": t("evTierLabel") }, EV.TIERS.map(k => el("button", { type: "button", class: "tab", "data-tier": k,
-    "aria-pressed": k === tier ? "true" : "false", onclick: () => { s.tier = k; evRedraw('.ev-tiers [data-tier="' + k + '"]'); } }, t("evTier_" + k)))));
+    "aria-pressed": k === tier ? "true" : "false", onclick: () => { s.tier = k; evRedraw('.ev-tiers [data-tier="' + k + '"]'); } },
+  // What one gets, as thick as it is: a single sheet, a few, a tied bundle.
+  el("span", { class: "ev-pile", "aria-hidden": "true" }, Array.from({ length: { summary: 1, analysis: 4, case: 9 }[k] }, (_, i) => el("i", { style: `--i:${i}` }))), t("evTier_" + k)))));
   sec.append(el("p", { class: "ev-what", text: t("evTierWhat_" + tier) }));
   const out = s.outs.get(e.batchId) || "";
   sec.append(outBlock(e, out));

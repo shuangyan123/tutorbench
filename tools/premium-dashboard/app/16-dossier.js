@@ -10,7 +10,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global timeEl, plateNo, isSpot, noteOpened, $, CLOTH, DOS, GLASS, IN, M, MOTION, announce, latelyOpened, calibPlate, calibRow, catApplyHash, catDims, catEntry, catFigures, closeDrawer, code,
+/* global leafBed, timeEl, plateNo, isSpot, noteOpened, $, CLOTH, DOS, GLASS, IN, M, MOTION, announce, latelyOpened, calibPlate, calibRow, catApplyHash, catDims, catEntry, catFigures, closeDrawer, code,
   contextPlate, dossierCover, el, evState, evalPlate, evidencePlate, exportPack, findingsList,
   flowerMark, fmtInt, folderWord, foreignFolders, headlineOf, healthPlate, hint, judgeAgreementBlock, p1Plate, plateHead,
   purposeWord, render, resetNav, ruler, runParams, runParamsOut, scaleWord, specPlate, st, statusWord, studyPlate,
@@ -154,7 +154,10 @@ function dossierNumbers() {
   if (!st.dossier) return;
   const no = DOS.ROMAN[DOS.CHAPTERS.indexOf(st.dossier.ch)];
   let k = 0;
-  for (const s of document.querySelectorAll("#plates section.sec")) {
+  const secs = [...document.querySelectorAll("#plates section.sec")];
+  // In the diagnostics what waits for a reader stands first (at the left, look.css), so it is counted first.
+  if (st.dossier.ch === "diagnostics") secs.sort((a, b) => (b.id === "attention") - (a.id === "attention"));
+  for (const s of secs) {
     if (s.hidden || s.closest("[hidden]")) continue;
     const n = s.querySelector(":scope > .plate-head .plate-no");
     if (n) n.replaceWith(plateNo(no + "." + ++k));
@@ -206,12 +209,20 @@ function dossierHead(e, vs) {
     e.purpose.text ? el("p", { class: "dos-purpose", text: "“" + e.purpose.text + "”" }) : null,
     e.path ? el("p", { class: "dos-path mono faint small", text: e.path }) : null];
   const rest = [dl, el("p", { class: "dos-facts small" }, el("span", { text: facts.join(" · ") }), who ? [" ", who] : null, judges), relationsLine(e), limitsList(dossierLimits(e))];
-  if (slim) return el("header", { class: "dos-head slim" }, el("div", { class: "dos-page" }, top, rest));
+  if (slim) {
+    const open = !!st.dosMore, more = el("div", { class: "dos-more", id: "dos-more", hidden: !open }, rest), items = dossierLimits(e).filter(x => x.level === "warn" && x.key !== "limSynthetic");
+    const b = el("button", { type: "button", class: "btn-quiet dos-more-b", "aria-expanded": String(open), "aria-controls": "dos-more", onclick: () => { st.dosMore = more.hidden; more.hidden = !st.dosMore; b.setAttribute("aria-expanded", String(st.dosMore)); b.firstChild.textContent = t(st.dosMore ? "dosLess" : "dosMore"); } }, el("span", { text: t(open ? "dosLess" : "dosMore") }), el("i", { class: "bc-chev", "aria-hidden": "true" }));
+    const el1 = dims.find(x => x.key === "elig");
+    return el("header", { class: "dos-head slim" }, el("div", { class: "dos-page" }, top, el("p", { class: "dos-when" }, el("span", { text: e.at ? whenShort(e.at) : "" }), el("span", { class: "dos-elig", text: el1.value || "" })), b),
+      // What must be read before any figure is never folded away; here it stands under the name (the full list is behind the press).
+      items.length ? el("p", { class: "dos-warns", text: items.map(x => x.text).join(" ") }) : null, more);
+  }
   return el("header", { class: "dos-head" }, el("div", { class: "dos-page" }, top, headVerdict(e, vs)), book, el("div", { class: "dos-rest" }, rest));
 }
 // The dossier lies closed on the paper: its board (board-*.webp, one unit high for the whole of it) with the same label.
 function closedCover(e) {
-  return el("div", { class: "dos-board", "aria-hidden": "true", style: "--board:url(" + GLASS.BASE + "board-" + (CLOTH[e.system] || "pearl") + ".webp)" }, dossierCover(e, "div").querySelector(".cs-label"));
+  return el("div", { class: "dos-board", "aria-hidden": "true", style: "--board:url(" + GLASS.BASE + "board-" + (CLOTH[e.system] || "pearl") + ".webp)" }, dossierCover(e, "div").querySelector(".cs-label"),
+    e.eligibility.value === "synthetic" ? el("span", { class: "dos-stamp", "data-tip": t("limSynthetic") }, el("b", { text: t("dosStamp") }), el("span", { text: t("dosStampNot") })) : null);
 }
 // The place its picture in the catalogue (cover-*.webp, 900 px wide, the board 845 px of it) would take over the same board.
 function boardRect(board) {
@@ -286,7 +297,7 @@ function awayEvidence(batchId) {
   const all = [reviewAway, ...rows.map(x => x.away)].filter(Boolean);
   return { review, reviewAway, gates: rows, n: all.length, folders: [...new Set(all.flat())] };
 }
-const limitsList = items => (items.length ? el("ul", { class: "dos-limits" }, items.map(x => el("li", { class: "lim-" + x.level, text: x.text }))) : null);
+const limitsList = items => (items.length ? el("ul", { class: "dos-limits" }, items.map(x => el("li", { class: "lim-" + x.level + (x.key === "limSynthetic" ? " lim-stamp" : ""), text: x.text }))) : null);
 // The paper's lower right corner lifts off the next chapter: its name and, where the records say it in a line, what it
 // found. The whole corner turns the page; the way back stays small, at the left.
 function renderFoot(e, vs) {
@@ -363,6 +374,11 @@ function conclusionPlate(e, vs) {
   ].filter(Boolean)));
   return sec;
 }
+// The whole line of such a table opens its conversations; the word comes up with the hand on it.
+document.addEventListener("click", ev => {
+  const tr = ev.target.closest && ev.target.closest("table.dc-table tr"), b = tr && !ev.target.closest("button, a") && tr.querySelector(".dc-go");
+  if (b && !String(window.getSelection() || "")) b.click();
+});
 const reach = (k, v, tip) => el("div", null, el("dt", { text: k }), el("dd", { class: "num" }, tip ? hint(el("span", { text: v }), tip) : v));
 // A way from a finding to the conversations behind it: the evidence chapter, its list narrowed to them.
 function toEvidence(label, filter) { return el("button", { type: "button", class: "link-btn dc-go", onclick: evidenceOf(filter) }, label); }
@@ -456,6 +472,8 @@ function protocolPlate(e, vs) {
   const table = (list, cls) => el("div", { class: "scroll-x" }, el("table", { class: "aligned dp-table" + cls },
     el("thead", null, el("tr", null, el("th", { scope: "col", text: t("dpColItem") }), cols.map(c => el("th", { scope: "col", text: t(c) })))), el("tbody", null, list.map(line))));
   const other = rows.filter(r => differs(r[5], r[6])), rest = rows.filter(r => !other.includes(r)), same = rest.filter(r => r[5] && r[6] && uniq(r[5]).length && uniq(r[6]).length);
+  const slipOf = routeSlip(e, vs, b, rows);
+  if (slipOf) sec.append(slipOf);
   if (b && recs.length) sec.append(el("p", { class: "dc-lead dp-lead", text: other.length ? t(other.length === 1 ? "dpLeadOne" : "dpLead", { n: other.length }) : t("dpLeadSame") }));
   if (other.length) sec.append(table(other, " dp-other"));
   if (b && recs.length) sec.append(el("details", { class: "dp-rest", open: st.dpOpen ? true : null, ontoggle: e2 => { st.dpOpen = e2.currentTarget.open; } }, el("summary", null, el("span", { text: t("dpRest", { n: same.length }) }), " ",
@@ -468,6 +486,19 @@ function protocolPlate(e, vs) {
     p && p.configSha256 ? ["configSha256", p.configSha256] : null, plans.length ? [t("dpPlanFile"), plans[plans.length - 1].path] : null].filter(Boolean);
   if (tech.length) sec.append(techDetails("dos-protocol", el("dl", { class: "dp-tech" }, tech.map(([k, v]) => el("div", null, el("dt", { text: k }), el("dd", { class: "mono", text: v }))))));
   return sec;
+}
+
+// What each conversation went through, on a tag tied to the chapter: the cards, the student, the tutors, the judges, and how
+// many came out. Where the records differ from the batch file the station says so.
+function routeSlip(e, vs, b, rows) {
+  const recs = vs.map(v => v.record);
+  if (!recs.length) return null;
+  const uniq = xs => [...new Set(xs.filter(x => x != null && x !== ""))], off = k => { const r = rows.find(x => x[0] === k); return !!r && differs(r[5], r[6]); };
+  const cards = uniq(recs.map(r => r.card.id)), langs = uniq(recs.map(r => r.card.lang)), tutors = uniq(recs.map(r => r.tutor.label || r.tutor.id)), student = uniq(recs.map(r => r.student && (r.student.resolvedModel || r.student.requestedModel)));
+  const judges = b && b.judges ? b.judges.length : 0, reps = Math.max(0, ...recs.map(r => (r.repeat && Number.isInteger(r.repeat.index) ? r.repeat.index : 0))), versions = uniq(vs.map(v => v.judgeVersion)), few = xs => xs.slice(0, 4).join(st.lang === "zh" ? "、" : ", ") + (xs.length > 4 ? " +" + (xs.length - 4) : "");
+  const stops = [["dpCards", cards.length, few(cards)], ["rsTimes", null, t(reps > 1 ? "rsTimesN" : "rsTimes1", { l: langs.join(st.lang === "zh" ? "、" : ", "), n: reps })], ["dpStudent", null, few(student)], ["dpTutors", tutors.length, few(tutors)], ["dpJudges", judges || null, few(versions)], ["rsOut", recs.length, t("rsOutIs")]];
+  return el("figure", { class: "route", "aria-label": t("rsTitle") }, el("figcaption", null, el("span", { text: t("rsTitle") }), el("b", { class: "mono", text: e.batchId })),
+    el("ol", null, stops.filter(([, n, said]) => n != null || said).map(([k, n, said]) => el("li", { class: (off(k) ? "off" : "") + (k === "rsOut" ? " out" : "") }, el("span", { class: "rs-k", text: t(k) }), n == null ? null : el("b", { class: "num", text: fmtInt(n) }), el("span", { class: "rs-said", text: said }), off(k) ? el("em", { text: t("rsOff") }) : null))));
 }
 
 // V. Every check that bears on how far the result can be trusted, with whether it was done here. A check that was not
@@ -502,7 +533,8 @@ function reliabilityRows(e, vs) {
 function reliabilityPlate(e, vs) {
   const sec = plate("reliability", t("drTitle"), t("drAbout")), { rows, ja, pairs } = reliabilityRows(e, vs);
   // Laid out as an inspection sheet: what was done carries the stamp of its state, what was not has an empty ring.
-  sec.append(el("div", { class: "dr-sheet" }, el("table", { class: "aligned dr-table" },
+  const did = rows.filter(r => ["done", "self", "linked"].includes(r[1])).length;
+  sec.append(el("div", { class: "dr-sheet" }, el("p", { class: "dr-top" }, el("span", { class: "mono", text: e.title }), el("span", { text: t("drCount", { d: did, n: rows.length }) })), el("table", { class: "aligned dr-table" },
     el("thead", null, el("tr", null, ["drColCheck", "drColState", "drColWhat"].map(k => el("th", { scope: "col", text: t(k) })), el("th", { scope: "col" }, el("span", { class: "sr-only", text: t("drColGo") })))),
     el("tbody", null, rows.map(([k, state, what, filter]) => el("tr", { class: "dr-" + state },
       hint(el("th", { scope: "row", text: t(k) }), t(k + "Tip")),
@@ -607,6 +639,7 @@ function instChapter(e) {
   const see = el("button", { type: "button", class: "link-btn", onclick: () => goChapter("diagnostics") }, t("diSeePlate"));
   if (ch === "conclusion") {
     sec.append(el("p", { class: "dc-lead" }, el("span", { class: "state inst-head" }, ...headlineOf(row))), ruler(row));
+    if (x.kind === "tutor-eval") sec.append(leafBed(x, n) || "");
     if (x.kind === "tutor-health" && IN.healthReading(x).overall !== "determined") sec.append(el("p", { class: "dc-undecidable" }, el("strong", { text: t("dcUndecidable") }), " ", t("diHealthPartial", { a: x.coverage.assessed ?? "?", t: x.coverage.total ?? "?" })));
     sec.append(el("p", null, see));
     sec.append(limitsList([{ level: "note", text: t("diOwnUnits_" + x.kind) }, { level: "note", text: t("diNoSum") }, x.kind !== "p1-audit" ? { level: "note", text: t("dcNotLearning") } : null].filter(Boolean)));

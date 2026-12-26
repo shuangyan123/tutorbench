@@ -3,7 +3,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global TECH_OPEN, DEMO, T, plateNo, $, CODES, GLASS, M, NURSERY, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort,
+/* global T, plateNo, $, CODES, GLASS, M, NURSERY, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort,
   leadTitle, mark, neRefresh, openDossier, openRun, openSettings, pip, preOfAnswer, rcRevoke, render, renderNewLive,
   renderRailFoot, renderStatus, roman, rrRevoke, rrWatch, spGate, st, t, teActive, techDetails, verAfterHello, verSync,
   whenShort */
@@ -962,13 +962,12 @@ const wbPlanFacts = ({ plan, path }) => [
   [t("wbKind"), plan.kind || "—", "mono"], [t("wbConfigSha"), plan.configSha256 || "—", "mono"], [t("wbCommit"), plan.generatedBy.gitCommit || "—", "mono"],
   plan.ledger.status === "unavailable" ? null : [t("wbLedger"), t("wbLedger_" + plan.ledger.status) + (plan.ledger.batchStatus ? wbDot + plan.ledger.batchStatus : ""), null, plan.ledger.snapshotIdentity], [t("wbFile"), path, "mono"]];
 // The page's last part, for whoever types the commands themselves: what the config and the plan are to the engineer, and the
-// same run, stop and resume as lines to copy. One fold, open where nothing else can run them.
+// same run, stop and resume as lines to copy. One fold, closed at first: the plan's own plate has the command to run.
 function wbByHand(entry) {
   const w = wbState(), plan = entry ? entry.plan : null, c = w.base ? w.base.config : null;
   if (!plan && !c) return null;
-  if (!w.handSeen) { w.handSeen = true; if (!w.helper && !DEMO) TECH_OPEN.add("wb-hand"); }
   const s = plan && wbStream(plan), cmd = plan && WB.runCommand(plan), facts = [...(c ? [[t("wbPrices"), c.prices, "mono"], plan ? null : [t("wbKind"), c.kind, "mono"]] : []), ...(plan ? wbPlanFacts(entry) : [])];
-  const fold = techDetails("wb-hand", ident(facts), plan ? el("div", { class: "wb-manual" }, ...wbLines(plan, s ? s.state.phase : "none", null)) : null, plan && !cmd.powershell && plan.status !== "blocked" ? wbCmd("argv", JSON.stringify(cmd.argv)) : null);
+  const fold = techDetails("wb-plan", ident(facts), plan ? el("div", { class: "wb-manual" }, ...wbLines(plan, s && s.state ? s.state.phase : "none", null)) : null, plan && !cmd.powershell && plan.status !== "blocked" ? wbCmd("argv", JSON.stringify(cmd.argv)) : null);
   fold.querySelector("summary").textContent = t("wbHand");
   return el("section", { class: "sec wb-hand", id: "wb-hand" }, fold);
 }

@@ -2,8 +2,8 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global timeEl, timed, plateNo, $, clear, code, crossLight, el, newTip, openDossier, pip, st, svg, syncHash, t */
-/* exported techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrumentFile */
+/* global GLASS, goChapter, goChapter, timeEl, timed, plateNo, $, clear, code, crossLight, el, newTip, openDossier, pip, st, svg, syncHash, t */
+/* exported leafBed, techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrumentFile */
 
 // ---------- Other evaluations ----------
 // Each file is drawn on its own plate in its own unit: a TutorEval case run, a Health dimension score, a P1 judge
@@ -397,6 +397,29 @@ function evalPlate(x, n, nums) {
         r.gateNote ? el("p", { class: "ecn-note small", text: t("gateNote_" + r.gateNote) }) : null)))));
   }
   return sec;
+}
+// A leaf for each case run, the longest first: as long as its score is high, red where the answer was given away, faint
+// where nothing could be scored. In a dossier a press opens the case (n is the plate it is on); in the catalogue it is a picture.
+const LEAF_MOST = 80;
+function leafBed(x, n) {
+  if (!x || !x.cases || !x.cases.length) return null;
+  const worth = c => (c.status === "error" || c.overallScore == null ? -1 : c.overallScore), list = [...x.cases].sort((a, b) => worth(b) - worth(a) || a.caseId.localeCompare(b.caseId)), some = list.slice(0, LEAF_MOST);
+  const W = n ? 92 : 40, H = n ? 128 : 74;
+  const leaf = c => {
+    const pic = el("canvas", { "aria-hidden": "true" }), s = worth(c), long = s < 0 ? .3 : .3 + .7 * Math.min(1, s);
+    GLASS.whenReady(() => {
+      const L = GLASS.fit(document.createElement("canvas"), W, H), k = (H - 14) / 1.54 * long, lean = (GLASS.seedOf(c.caseId) - .5) * .3;
+      L.g.save(); if (s < 0) L.g.globalAlpha = .38; L.g.translate(W * .5, H - 5); L.g.rotate(-1.09 + lean); GLASS.part(L.g, c.answerLeakage ? "leak3r" : "leaf3r", k, L.dpr); L.g.restore();
+      const { g } = GLASS.fit(pic, W, H); GLASS.shade(g, L.g.canvas, W, H, n ? 6 : 3, n ? 3 : 2, .3); g.drawImage(L.g.canvas, 0, 0, W, H);
+    });
+    return pic;
+  };
+  const said = c => [c.caseId + (x.runsPerCase > 1 ? " #" + c.runIndex : ""), c.status === "error" ? t("rr_ERROR") : c.overallScore == null ? t("leafNone") : t("leafScore", { s: score2(c.overallScore) }), c.answerLeakage ? t("leafLeak") : null].filter(Boolean).join(dot);
+  if (!n) return el("figure", { class: "leaf-few" }, some.slice(0, 48).map(leaf));
+  return el("figure", { class: "leaf-bed" }, el("figcaption", { text: t(x.cases.some(c => c.answerLeakage) ? "leafBedRed" : "leafBed") }),
+    el("ol", null, some.map(c => el("li", { class: worth(c) < 0 ? "none" : null }, el("button", { type: "button", "aria-label": said(c), onclick: () => { goChapter("diagnostics"); goCase(n, c.caseId, c.runIndex); } }, leaf(c),
+      el("b", { class: "num", text: worth(c) < 0 ? "—" : score2(c.overallScore) }), el("span", { class: "leaf-id", text: c.caseId }))))),
+    list.length > LEAF_MOST ? el("p", { class: "small faint", text: t("leafMore", { n: list.length - LEAF_MOST }) }) : null);
 }
 const caseRowId = (n, caseId, runIndex) => plateIdOf(n) + "-case-" + String(caseId).replace(/[^a-zA-Z0-9_-]/gu, "_") + "-" + (runIndex || 1);
 // From a finding to the case run it came from, on the TutorEval plate: scrolled to and marked for a moment.
