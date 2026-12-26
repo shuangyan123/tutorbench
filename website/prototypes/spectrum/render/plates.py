@@ -10,6 +10,8 @@ import math, os, random, sys, tempfile
 import bpy, addon_utils
 import numpy as np
 from mathutils import Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scans
 
 SCENE, OUT = sys.argv[1], os.path.abspath(sys.argv[2])
 W, H, SPP = [int(v) for v in (sys.argv[3:6] + ["2400", "1000", "96"][len(sys.argv) - 3:])]
@@ -175,17 +177,20 @@ def fence():
     lamps = lambda u, v: dawn(u, v) + sum(np.exp(-(((u - x) * 2.4) ** 2 + (v - y) ** 2) / s) * np.array(c) for x, y, s, c in
                                           ((.56, .84, .012, (.5, .44, .36)), (.80, .74, .008, (.4, .35, .28)), (.56, .84, .0002, (5, 4.6, 4.0)), (.80, .74, .0001, (5, 4.6, 4.0))))
     air, seen = picture("air", dawn), picture("seen", lamps)
-    board = mat("board", (.30, .33, .39), .75, .30, (26, 26, 1.6), .5); rail = mat("rail", (.15, .17, .21), .8, .3, (2, 26, 26), .4)
+    board, bb = scans.scan("washed_grey_oak_veneer", .85, (.30, .33, .39), calm=-1.1, rough=(.55, 1), relief=2.6); nt = board.node_tree      # old boards, no two of one shade
+    inf = nt.nodes.new("ShaderNodeObjectInfo"); mr = nt.nodes.new("ShaderNodeMapRange"); mr.inputs[3].default_value, mr.inputs[4].default_value = .76, 1.14; hs = nt.nodes.new("ShaderNodeHueSaturation")
+    nt.links.new(inf.outputs["Random"], mr.inputs[0]); nt.links.new(mr.outputs[0], hs.inputs["Value"]); nt.links.new(bb.inputs["Base Color"].links[0].from_socket, hs.inputs["Color"]); nt.links.new(hs.outputs[0], bb.inputs["Base Color"])
+    rail = mat("rail", (.15, .17, .21), .8, .3, (2, 26, 26), .4)
     slat = mat("slat", (.50, .42, .34), .7, .28, (2.2, 40, 40), .45); post = mat("post", (.36, .30, .24), .7, .25, (40, 40, 2.4), .4)
     earth = mat("earth", (.07, .085, .055), .95, .3, (3, 3, 3), .6)
     g = [leaf(mat(f"g{i}", c, .6, .25, (3, 3, 3)), [x * 1.7 for x in c], .5) for i, c in enumerate(((.10, .155, .075), (.135, .185, .095), (.17, .19, .115)))]
     mesh("ground", [(-60, -20, 0), (60, -20, 0), (60, 60, 0), (-60, 60, 0)], [(0, 1, 2, 3)], earth)
     x = -9.0
-    while x < 27:   # the fence: boards of slightly different height, a gap between them
+    while x < 95:   # the fence: boards of slightly different height, a gap between them; it goes on until the mist has it
         w = R.uniform(.135, .16); h = 2.32 + R.uniform(-.012, .012)
-        box((w, .022, h), (x + w / 2, R.uniform(-.003, .003), h / 2 + .03), board, (0, R.uniform(-.003, .003), 0), .002); x += w + .006
-    for z in (.5, 2.0): box((36, .05, .09), (9, .04, z), rail)
-    for i in range(18):   # one crate for everyone, all of one height
+        box((w, .022, h), (x + w / 2, R.uniform(-.003, .003), h / 2 + .03), board, (0, R.uniform(-.003, .003), 0), .002); scans.lay(col.objects[-1], 2, (R.random() * 9, R.random() * 9)); x += w + .006
+    for z in (.5, 2.0): box((104, .05, .09), (43, .04, z), rail)
+    for i in range(64):   # one crate for everyone, all of one height
         cx = -4.6 + i * 1.02 + R.uniform(-.05, .05); a = R.uniform(-.07, .07); cy = -.36 + R.uniform(-.04, .03)
         L, D, T = .62, .40, .44; c, s = math.cos(a), math.sin(a)
         put = lambda sz, lo, m: box(sz, (cx + lo[0] * c - lo[1] * s, cy + lo[0] * s + lo[1] * c, lo[2]), m, (0, 0, a), .003)
@@ -199,9 +204,19 @@ def fence():
     tufts = [tuft(g[i % 3], 30, .20 + .03 * i, .13, i) for i in range(7)]
     strew(tufts, 9500, lambda: ((x := -5 + 22 * R.random() ** 1.6), -.64 - (1.2 + .22 * (x + 5)) * R.random() ** 1.1, 0), (.5, 1.05))
     strew(tufts, 1300, lambda: (R.uniform(-5, 14), R.uniform(-.64, -.04), 0), (.3, .62))
+    camera("-4.3,-2.35,.72", "1.0,-.1,1.12", 30, 5.6, "-1.9,-.5,.4")
+    # the floodlights stand on masts, far out in the mist, each just where the sky glows
+    steel = mat("mast", (.10, .11, .13), .5); lamp = bpy.data.materials.new("lamp"); lamp.use_nodes = True; nt = lamp.node_tree; nt.nodes.remove(nt.nodes["Principled BSDF"]); em = nt.nodes.new("ShaderNodeEmission"); em.inputs[0].default_value = (1, .93, .82, 1); em.inputs[1].default_value = 26
+    nt.links.new(em.outputs[0], nt.nodes["Material Output"].inputs[0]); bpy.context.view_layer.update(); cam = sc.camera; hw = cam.data.sensor_width / 2 / cam.data.lens
+    for wx, wy, far in ((.56, .84, 30), (.80, .74, 36)):
+        d = cam.matrix_world.to_3x3() @ Vector(((wx - .5) * 2 * hw, (wy - .5) * 2 * hw * H / W, -1)); p = cam.matrix_world.translation + d * far; f = (cam.matrix_world.translation - p); f.z = 0; f.normalize(); s_ = Vector((-f.y, f.x, 0)); yaw = math.atan2(s_.y, s_.x)
+        rod((p.x, p.y, 0), (p.x, p.y, p.z + .35), .16, steel, r2=.09)
+        for r_ in (-.34, .34): box((2.1, .07, .07), (p.x, p.y, p.z + r_), steel, (0, 0, yaw))
+        for a_ in (-.8, 0, .8):
+            for r_ in (-.34, .34):
+                c = p + s_ * a_ + Vector((0, 0, r_)) + f * .16; box((.56, .24, .46), c - f * .05, steel, (0, 0, yaw)); box((.44, .02, .34), c + f * .08, lamp, (0, 0, yaw))
     sky(num("SKY", .8), (.66, .76, 1.0), seen); mist(air, 32, 3, .35)
     sun(num("SUN", 4.4), (-.62, -.55, .30), (1, .74, .54), 3)
-    camera("-4.3,-2.35,.72", "1.0,-.1,1.12", 30, 5.6, "-1.9,-.5,.4")
 
 
 def walls(cols, rows, seed, gaps):

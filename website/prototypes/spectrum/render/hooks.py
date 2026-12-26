@@ -1,8 +1,8 @@
 # Journal cover, "The Classroom Does Not Need 30 Robots": a classroom coat rail of identical pegs
-# running off along a painted block wall, one of them holding a hand-knitted mustard scarf.
+# running off along a wall of painted concrete blocks, one of them holding a hand-knitted mustard scarf.
 # Warm late-afternoon sun through venetian blinds. The scarf is a cloth simulation dropped over its
 # peg, with a stockinette height map (knit_texture.py) for the stitches.
-# usage: python hooks.py KNIT_HEIGHT.png OUT.png [W H SPP]
+# usage: python hooks.py TEX_DIR/knit.png OUT.png [W H SPP]      (wall.jpg and wall-height.png beside it, from wall_texture.py)
 import json, math, sys, os, random
 import bpy, bmesh, addon_utils
 from mathutils import Vector
@@ -13,38 +13,33 @@ random.seed(4)
 bpy.ops.wm.read_factory_settings(use_empty=True); addon_utils.enable("cycles", default_set=True)
 sc = bpy.context.scene
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scans
+
 def mat(name, col, rough=0.6, **kw):
     m = bpy.data.materials.new(name); m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (*col, 1); b.inputs["Roughness"].default_value = rough
     for k, v in kw.items(): b.inputs[k].default_value = v
     return m, b
 
-# ---- the wall: painted concrete block, mortar joints slightly sunk, paint a little uneven
-wall_m, wb = mat("wall", (0.6, 0.61, 0.6), 0.8)
-nt = wall_m.node_tree; L_ = nt.links
-tc = nt.nodes.new("ShaderNodeTexCoord")
-br = nt.nodes.new("ShaderNodeTexBrick"); br.offset = 0.5
-br.inputs["Scale"].default_value = 1.0; br.inputs["Brick Width"].default_value = 0.4; br.inputs["Row Height"].default_value = 0.2
-br.inputs["Mortar Size"].default_value = 0.009; br.inputs["Mortar Smooth"].default_value = 0.4
-br.inputs["Color1"].default_value = (0.6, 0.61, 0.6, 1); br.inputs["Color2"].default_value = (0.57, 0.585, 0.575, 1); br.inputs["Mortar"].default_value = (0.4, 0.41, 0.4, 1)
-pn = nt.nodes.new("ShaderNodeTexNoise"); pn.inputs["Scale"].default_value = 260; pn.inputs["Detail"].default_value = 10
-add = nt.nodes.new("ShaderNodeMath"); add.operation = "MULTIPLY_ADD"; add.inputs[1].default_value = 0.12
-bp = nt.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.8; bp.inputs["Distance"].default_value = 0.006
-inv = nt.nodes.new("ShaderNodeMath"); inv.operation = "SUBTRACT"; inv.inputs[0].default_value = 1.0
-L_.new(tc.outputs["Object"], br.inputs["Vector"]); L_.new(tc.outputs["Object"], pn.inputs["Vector"])
-L_.new(br.outputs["Fac"], inv.inputs[1]); L_.new(pn.outputs[0], add.inputs[0]); L_.new(inv.outputs[0], add.inputs[2])
-L_.new(add.outputs[0], bp.inputs["Height"]); L_.new(bp.outputs[0], wb.inputs["Normal"]); L_.new(br.outputs["Color"], wb.inputs["Base Color"])
+# ---- the wall: concrete blocks under coats of paint (wall_texture.py), 1.6 m to a repeat
+wall_m, wb = mat("wall", (0.6, 0.61, 0.6), 0.5, **{"Specular IOR Level": 0.35})
+nt = wall_m.node_tree; L_ = nt.links; TEX = os.path.dirname(KNIT); tc = nt.nodes.new("ShaderNodeTexCoord"); wmp = nt.nodes.new("ShaderNodeMapping"); wmp.inputs["Scale"].default_value = (1 / 1.6, 1 / 1.6, 1); wmp.inputs["Location"].default_value = (0.31, 0.0, 0); L_.new(tc.outputs["Object"], wmp.inputs[0])
+def picture(f, data):
+    n = nt.nodes.new("ShaderNodeTexImage"); n.image = bpy.data.images.load(os.path.join(TEX, f)); n.interpolation = "Cubic"; L_.new(wmp.outputs[0], n.inputs[0])
+    if data: n.image.colorspace_settings.name = "Non-Color"
+    return n.outputs[0]
+high = picture("wall-height.png", True); bp = nt.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 1.0; bp.inputs["Distance"].default_value = 0.009
+L_.new(high, bp.inputs["Height"]); L_.new(bp.outputs[0], wb.inputs["Normal"]); L_.new(picture("wall.jpg", False), wb.inputs["Base Color"])
 bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0), rotation=(math.radians(90), 0, 0)); wo = bpy.context.object
 wo.scale = (40, 8, 1); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); wo.data.materials.append(wall_m)
 
 # ---- the rail: varnished oak board
-wood_m, wdb = mat("rail", (0.4, 0.24, 0.11), 0.42)
-wn = wood_m.node_tree; wtc = wn.nodes.new("ShaderNodeTexCoord"); wmp = wn.nodes.new("ShaderNodeMapping"); wmp.inputs["Scale"].default_value = (0.4, 12, 12)
-wz = wn.nodes.new("ShaderNodeTexNoise"); wz.inputs["Scale"].default_value = 6; wz.inputs["Detail"].default_value = 10
-wr = wn.nodes.new("ShaderNodeValToRGB"); wr.color_ramp.elements[0].color = (0.1, 0.055, 0.03, 1); wr.color_ramp.elements[1].color = (0.24, 0.15, 0.08, 1)
-wn.links.new(wtc.outputs["Object"], wmp.inputs[0]); wn.links.new(wmp.outputs[0], wz.inputs[0]); wn.links.new(wz.outputs[0], wr.inputs[0]); wn.links.new(wr.outputs[0], wdb.inputs["Base Color"])
+wood_m, wdb = scans.scan("oak_veneer_01", 1.0, (0.205, 0.112, 0.050), calm=-0.5, rough=(0.28, 0.60), relief=1.2, **{"Coat Weight": 0.35, "Coat Roughness": 0.22}); wood_m.name = "rail"
 bpy.ops.mesh.primitive_cube_add(size=1, location=(4, -0.03, 1.5)); r = bpy.context.object
-r.scale = (16, 0.04, 0.16); r.data.materials.append(wood_m); bv = r.modifiers.new("b", "BEVEL"); bv.width = 0.008; bv.segments = 3
+r.scale = (16, 0.04, 0.16); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); uvr = r.data.uv_layers.active
+for l in r.data.loops: c_ = r.data.vertices[l.vertex_index].co; uvr.data[l.index].uv = (c_.z + c_.y + 0.36, c_.x + 0.21)      # the scan's grain runs up its picture
+r.data.materials.append(wood_m); bv = r.modifiers.new("b", "BEVEL"); bv.width = 0.008; bv.segments = 3
 
 # ---- the pegs: black cast iron, a round boss, an arm angled up, a ball end
 iron_m, _ = mat("iron", (0.05, 0.05, 0.055), 0.32, Metallic=1.0)
@@ -112,7 +107,7 @@ dp = sf.modifiers.new("lumps", "DISPLACE"); dp.texture = ctex; dp.strength = 0.0
 so = sf.modifiers.new("t", "SOLIDIFY"); so.thickness = 0.007; so.offset = 0
 ss = sf.modifiers.new("s", "SUBSURF"); ss.levels = 2; ss.render_levels = 2
 
-km, kb = mat("knit", (0.5, 0.28, 0.025), 1.0, **{"Sheen Weight": 1.0, "Sheen Roughness": 0.35})
+km, kb = mat("knit", (0.5, 0.28, 0.025), 1.0, **{"Sheen Weight": 0.35, "Sheen Roughness": 0.5, "Specular IOR Level": 0.05})
 kn = km.node_tree; kl = kn.links
 kuv = kn.nodes.new("ShaderNodeUVMap"); kuv.uv_map = "UVMap"
 kmp = kn.nodes.new("ShaderNodeMapping"); kmp.inputs["Scale"].default_value = (19 / 12, (LEN / (WID / 19 * 0.82)) / 16, 1)
@@ -140,7 +135,23 @@ if FALL: json.dump([[round(c, 6) for c in v] for v in vs], open(SETTLED, "w"), s
 so.show_viewport = True; ss.show_viewport = True; dp.show_viewport = True
 yarn = bpy.data.materials.new("yarn"); yarn.use_nodes = True
 yb = yarn.node_tree.nodes["Principled BSDF"]; yb.inputs["Base Color"].default_value = (0.42, 0.23, 0.02, 1); yb.inputs["Roughness"].default_value = 1.0
-yb.inputs["Sheen Weight"].default_value = 1.0
+yb.inputs["Sheen Weight"].default_value = 0.35; yb.inputs["Specular IOR Level"].default_value = 0.05
+def bundle(name, r, res=2):
+    cu = bpy.data.curves.new(name, "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = r; cu.bevel_resolution = res; cu.materials.append(yarn); sc.collection.objects.link(bpy.data.objects.new(name, cu)); return cu
+plies, hairs = bundle("plies", 0.00125), bundle("hairs", 0.00009, 0)
+def spun(c):
+    """a strand along the points c: three plies twisted round each other, a little loose at the end, and the hairs that stand off it"""
+    def at(u): x = u * (len(c) - 1); i = min(int(x), len(c) - 2); return c[i].lerp(c[i + 1], x - i)
+    n = 64; ph = random.uniform(0, 6.3); turns = (c[-1] - c[0]).length / 0.0085
+    def frame(u): t = (at(min(1, u + .02)) - at(max(0, u - .02))).normalized(); a = t.cross(Vector((0, 1, 0))).normalized(); return a, t.cross(a)
+    for k in range(3):
+        sp = plies.splines.new("POLY"); sp.points.add(n - 1)
+        for i in range(n):
+            u = i / (n - 1); a, b = frame(u); w = 2 * math.pi * (turns * u + k / 3) + ph; r = 0.00135 * (1 + 1.6 * max(0, u - .93) / .07); sp.points[i].co = (*(at(u) + (a * math.cos(w) + b * math.sin(w)) * r), 1); sp.points[i].radius = random.uniform(.9, 1.1) * (1 if u < .97 else .7)
+    for _ in range(26):
+        u = random.random(); a, b = frame(u); w = random.uniform(0, 6.3); o = a * math.cos(w) + b * math.sin(w); p = at(u) + o * 0.002; l = random.uniform(.002, .007); d = (o + Vector((random.uniform(-1, 1), random.uniform(-1, 1), random.uniform(-1.2, .6))) * .8).normalized(); e = Vector((random.uniform(-1, 1), random.uniform(-1, 1), random.uniform(-1, 1))) * l * .35
+        sp = hairs.splines.new("POLY"); sp.points.add(3)
+        for i in range(4): q = i / 3; sp.points[i].co = (*(p + d * l * q + e * q * q), 1)
 for end, prev in ((0, 1), (NL, NL - 3)):
     for t in range(11):
         w = (t + 0.5) / 11 * NW; j0 = int(w); fr = w - j0; j1 = min(j0 + 1, NW)
@@ -149,16 +160,11 @@ for end, prev in ((0, 1), (NL, NL - 3)):
         dirv = (p - q).normalized()
         for s_ in range(3):
             ln = random.uniform(0.065, 0.085)
-            cu = bpy.data.curves.new("y", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.0024; cu.bevel_resolution = 2
-            sp = cu.splines.new("NURBS"); sp.points.add(3)
-            off = Vector((random.uniform(-0.004, 0.004), random.uniform(-0.004, 0.004), 0))
-            for k in range(4):
-                u = k / 3
-                g = Vector((0, 0, -1)) * (u * u * 0.3)                # strands droop with gravity
-                pt = p + off * (0.3 + u) + (dirv * (1 - u * 0.3) + g).normalized() * (ln * u) + Vector((random.uniform(-1, 1), random.uniform(-1, 1), 0)) * 0.003 * u
-                sp.points[k].co = (*pt, 1)
-            sp.order_u = 3; sp.use_endpoint_u = True
-            o = bpy.data.objects.new("y", cu); sc.collection.objects.link(o); o.data.materials.append(yarn)
+            off = Vector((random.uniform(-0.004, 0.004), random.uniform(-0.004, 0.004), 0)); sway = Vector((random.uniform(-1, 1), random.uniform(-1, 1), 0)) * 0.004; c = []
+            for k in range(13):
+                u = k / 12; g = Vector((0, 0, -1)) * (u * u * 0.3)                # strands droop with gravity
+                c.append(p + off * (0.3 + u) + (dirv * (1 - u * 0.3) + g).normalized() * (ln * u) + sway * u * u + Vector((math.sin(u * 5 + s_), 0, 0)) * 0.0012 * u)
+            spun(c)
 
 # ---- late sun through venetian blinds: a low warm sun, and slats set square to it so the stripes are clean
 bpy.ops.object.light_add(type="SUN", location=(0, -5, 5)); sun = bpy.context.object

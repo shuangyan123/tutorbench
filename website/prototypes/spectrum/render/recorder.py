@@ -3,11 +3,14 @@
 # chart (recorder_tex.py) is fresh and clipped on, the pen rests on its first line, and there is one
 # speck of ink where it touches: ready, and nothing recorded, because no public trial has run yet.
 # Light: late-morning sun through a round window to the left, an oval of it on the wall behind.
+# needs the scans sapele_veneer, Marble012 and Plaster001 (scans.py)
 # usage: python recorder.py TEX_DIR OUT.png [W H SPP]
 # tuning (env): EXPO FSTOP WIN SUN FILL SKY CAM TGT LENS
 import math, sys, os
 import bpy, bmesh, addon_utils
 from mathutils import Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scans
 
 a = sys.argv[1:]; TEX = os.path.abspath(a[0]); OUT = os.path.abspath(a[1])
 W = int(a[2]) if len(a) > 2 else 900; H = int(a[3]) if len(a) > 3 else 1100; SPP = int(a[4]) if len(a) > 4 else 256
@@ -48,39 +51,20 @@ def rod(name, p0, p1, r, m, verts=24):
 # ---- materials
 brass, _, _ = mat("brass", (0.80, 0.60, 0.33), 0.27, Metallic=1.0)
 nickel, _, _ = mat("nickel", (0.72, 0.72, 0.70), 0.30, Metallic=1.0)
-mah, mnt, mp = mat("mahogany", (0.2, 0.08, 0.04), 0.32, **{"Coat Weight": 0.55, "Coat Roughness": 0.12})
-tc = mnt.nodes.new("ShaderNodeTexCoord"); mpn = mnt.nodes.new("ShaderNodeMapping"); mpn.inputs["Scale"].default_value = (2.0, 34.0, 34.0)
-gn = mnt.nodes.new("ShaderNodeTexNoise"); gn.inputs["Scale"].default_value = 3.0; gn.inputs["Detail"].default_value = 6
-wv = mnt.nodes.new("ShaderNodeTexWave"); wv.wave_type = "BANDS"; wv.bands_direction = "Y"; wv.inputs["Scale"].default_value = 1.6
-wv.inputs["Distortion"].default_value = 7.0; wv.inputs["Detail"].default_value = 4; wv.inputs["Detail Scale"].default_value = 1.6
-fine = mnt.nodes.new("ShaderNodeTexNoise"); fine.inputs["Scale"].default_value = 900; fine.inputs["Detail"].default_value = 2
-mx = mnt.nodes.new("ShaderNodeMix"); mx.data_type = "FLOAT"; mx.inputs["Factor"].default_value = 0.28
-rp = mnt.nodes.new("ShaderNodeValToRGB"); rp.color_ramp.elements[0].color = (0.075, 0.022, 0.011, 1); rp.color_ramp.elements[1].color = (0.19, 0.058, 0.028, 1)
-mnt.links.new(tc.outputs["Object"], mpn.inputs[0]); mnt.links.new(mpn.outputs[0], wv.inputs[0]); mnt.links.new(mpn.outputs[0], gn.inputs[0])
-mnt.links.new(wv.outputs["Fac"], mx.inputs["A"]); mnt.links.new(gn.outputs["Fac"], mx.inputs["B"]); mnt.links.new(mx.outputs["Result"], rp.inputs[0])
-mnt.links.new(rp.outputs[0], mp.inputs["Base Color"])
-mb = mnt.nodes.new("ShaderNodeBump"); mb.inputs["Strength"].default_value = 0.04
-mnt.links.new(fine.outputs["Fac"], mb.inputs["Height"]); mnt.links.new(mb.outputs["Normal"], mp.inputs["Normal"])
+mah, mp = scans.scan("sapele_veneer", 0.42, (0.125, 0.042, 0.022), rough=(0.22, 0.42), relief=0.5, turn=True, **{"Coat Weight": 0.6, "Coat Roughness": 0.09}); mah.name = "mahogany"
 paper, pnt, pp = mat("paper", (1, 1, 1), 0.75)
 pim = pnt.nodes.new("ShaderNodeTexImage"); pim.image = bpy.data.images.load(os.path.join(TEX, "chart.png")); pnt.links.new(pim.outputs["Color"], pp.inputs["Base Color"])
 ink, _, _ = mat("ink", (0.30, 0.012, 0.05), 0.15)
-bench, bnt, bp = mat("bench", (0.60, 0.61, 0.60), 0.62)
-bn = bnt.nodes.new("ShaderNodeTexNoise"); bn.inputs["Scale"].default_value = 180; bn.inputs["Detail"].default_value = 8
-br = bnt.nodes.new("ShaderNodeValToRGB"); br.color_ramp.elements[0].color = (0.50, 0.51, 0.51, 1); br.color_ramp.elements[1].color = (0.66, 0.66, 0.64, 1)
-br.color_ramp.elements[0].position = 0.42; br.color_ramp.elements[1].position = 0.62
-bnt.links.new(bn.outputs["Fac"], br.inputs[0]); bnt.links.new(br.outputs[0], bp.inputs["Base Color"])
-wall, wnt, wp = mat("wall", tuple(float(v) for v in env("WALL", "0.34,0.38,0.44").split(",")), 0.92)
-wn = wnt.nodes.new("ShaderNodeTexNoise"); wn.inputs["Scale"].default_value = 60; wn.inputs["Detail"].default_value = 6
-wb = wnt.nodes.new("ShaderNodeBump"); wb.inputs["Strength"].default_value = 0.05
-wnt.links.new(wn.outputs["Fac"], wb.inputs["Height"]); wnt.links.new(wb.outputs["Normal"], wp.inputs["Normal"])
+bench, bp = scans.scan("Marble012", 0.95, vec("BENCH", "0.60,0.615,0.64"), calm=0.22, rough=(0.07, 0.34), relief=0.35); bench.name = "bench"
+wall, wp = scans.scan("Plaster001", 1.1, vec("WALL", "0.34,0.38,0.44"), calm=0.35, rough=(0.75, 1.0), relief=0.45); wall.name = "wall"
 
 # ---- the base: a mahogany case bottom with a moulded top edge
 bpy.ops.mesh.primitive_cube_add(size=1, location=(-10 * MM, 0, 20 * MM)); base = bpy.context.object
 base.scale = (290 * MM, 150 * MM, 40 * MM); bpy.ops.object.transform_apply(scale=True)
-bv = base.modifiers.new("b", "BEVEL"); bv.width = 3.5 * MM; bv.segments = 5; base.data.materials.append(mah)
+bv = base.modifiers.new("b", "BEVEL"); bv.width = 3.5 * MM; bv.segments = 5; base.data.materials.append(mah); scans.lay(base, 0, (0.11, 0.37))
 bpy.ops.mesh.primitive_cube_add(size=1, location=(-10 * MM, 0, 41.5 * MM)); top = bpy.context.object
 top.scale = (276 * MM, 136 * MM, 3 * MM); bpy.ops.object.transform_apply(scale=True)
-bv = top.modifiers.new("b", "BEVEL"); bv.width = 1.2 * MM; bv.segments = 3; top.data.materials.append(mah)
+bv = top.modifiers.new("b", "BEVEL"); bv.width = 1.2 * MM; bv.segments = 3; top.data.materials.append(mah); scans.lay(top, 0, (0.63, 0.05))
 Z0 = 43.0
 
 # ---- the drum: brass body, chart paper round it, flanges, a winding key on top
@@ -147,8 +131,8 @@ rod("link", (SC.x + 3, SC.y, STACK_TOP + 1), (lk.x, lk.y, lk.z - 1), 0.55, nicke
 revolve("eye", [(0, -1.5), (1.6, -1.5), (1.6, 1.5), (0, 1.5)], seg=24, at=(lk.x, lk.y, lk.z)).data.materials.append(brass)
 
 # ---- the room: a pale stone bench, a plaster wall, a tall window to the left
-bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0, 0)); bpy.context.object.data.materials.append(bench)
-bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0.36, 1.0), rotation=(math.radians(90), 0, 0)); bpy.context.object.data.materials.append(wall)
+bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0, 0)); bpy.context.object.data.materials.append(bench); scans.lay(bpy.context.object, 0, (0.42, 0.15))
+bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0.36, 1.0), rotation=(math.radians(90), 0, 0)); bpy.context.object.data.materials.append(wall); scans.lay(bpy.context.object, 0, (0.2, 0.1))
 # The window: a wall with one round opening, out of shot to the front left, as in an old
 # laboratory. The sun comes through it and lays a soft oval of light on the wall behind the
 # recorder; the sky in the same opening is the soft light on the drum.

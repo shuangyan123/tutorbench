@@ -19,7 +19,7 @@ os.makedirs(OUT, exist_ok=True)
 src = open(os.path.join(HERE, SCENE + ".py"), encoding="utf8").read()
 assert src.rstrip().endswith("bpy.ops.render.render(write_still=True)")
 src = src[: src.rindex("bpy.ops.render.render(write_still=True)")]
-ns = {"__name__": SCENE}
+ns = {"__name__": SCENE, "__file__": os.path.join(HERE, SCENE + ".py")}
 sys.argv = [SCENE + ".py", TEX, os.path.join(OUT, "still.png"), str(W), str(H), str(SPP)]
 before = {}
 def run(code): exec(compile(code, SCENE + ".py", "exec"), ns)

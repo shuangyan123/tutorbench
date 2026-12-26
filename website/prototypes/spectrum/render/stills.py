@@ -39,7 +39,8 @@ STILLS = {
     "ladder": ("ladder", NEW, COVER, 320, ""),
     # the sections' covers
     "measure": ("measure", "{T}/meas", COVER, 192, ""),
-    "catalogue": ("catalogue", "{T}/cards", (1350, 1650), 192, ""),
+    "catalogue": ("catalogue", "{T}/cards", (1350, 1650), 192, "TINT=1.3 SKY=0.9 SUN=11 FLOOR=0.60,0.66,0.80 EXPO=0.0 FSTOP=7"),
+    "recorder": ("recorder", "{T}/rec", (900, 1100), 224, RECORDER + " EXPO=0.7 FSTOP=5.6"),
     "cloche": ("cloche", "{T}/cloche", (1350, 1650), 256, ""),
     "seedtray": ("seedtray", NEW, (1350, 1650), 256, ""),
     "glasses": ("perspectives", "{T}/persp", (900, 1100), 224, GLASSES + "CAM=0.0,-0.19,0.25 TGT=0.0,0.03,0.0 LENS=45"),     # the menu and the link previews
@@ -52,7 +53,7 @@ STILLS = {
     "maze": ("plates", "maze", (3840, 1600), 128, "CAM=-1.8,-10.2,9.2 TGT=1.2,8.6,0 LENS=33 SUN=9 SKY=1.3 EXPO=0.5"),
     "three-readers": ("perspectives", "{T}/persp", (3840, 2160), 160, GLASSES + "CAM=-0.05,-0.30,0.38 TGT=-0.066,0.010,0.0 LENS=40 FSTOP=11"),
     "seedtray-wide": ("seedtray", NEW, (3840, 1600), 256, "CAM=-0.10,-0.40,0.20 TGT=0.0,0.02,0.035 LENS=46 FSTOP=14"),
-    "rack": ("tubes", "{T}/tubes", (3840, 1687), 128, "INK=0,1,2,11 INKD=100 COUNT=24 STEP=20.5 SKY=0.55 SUN=7 SUNDIR=0.26,0.80,0.74 EXPO=0.35 FSTOP=16 CAM=0,-1.25,0.36 TGT=0,-0.04,0.066 LENS=85 FOCUS=0,-0.008,0.09"),
+    "rack": ("tubes", "{T}/tubes", (3840, 1687), 128, "INK=0,1,2,11 INKD=150 COUNT=24 STEP=20.5 SKY=0.55 SUN=7 SUNDIR=0.26,0.80,0.74 EXPO=0.35 FSTOP=16 CAM=0,-1.25,0.36 TGT=0,-0.04,0.066 LENS=85 FOCUS=0,-0.008,0.09"),
     # plates inside a page
     "classroom": ("classroom", "", (2430, 1350), 192, ""),
     "graphpaper": ("graphpaper", NEW, (2430, 1350), 256, ""),

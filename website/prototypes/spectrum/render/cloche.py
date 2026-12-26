@@ -76,7 +76,7 @@ revolve("pin", [(0, 22), (14, 22), (14, 25), (10, 27), (2.0, 28), (1.6, 70), (2.
 
 # ---- the label card leaning on a small brass easel at the base's front
 lm, lnt, lp = mat("label", (1, 1, 1), 0.5)
-lt = lnt.nodes.new("ShaderNodeTexImage"); lt.image = bpy.data.images.load(os.path.join(TEX, "label.png")); lnt.links.new(lt.outputs["Color"], lp.inputs["Base Color"])
+lt = lnt.nodes.new("ShaderNodeTexImage"); lt.image = bpy.data.images.load(os.path.join(TEX, "label.png")); lg = lnt.nodes.new("ShaderNodeGamma"); lg.inputs[1].default_value = 2.6; lk = lnt.nodes.new("ShaderNodeMix"); lk.data_type = "RGBA"; lk.blend_type = "MULTIPLY"; lk.inputs["Factor"].default_value = 1; lk.inputs[7].default_value = (0.50, 0.49, 0.47, 1); lnt.links.new(lt.outputs["Color"], lg.inputs[0]); lnt.links.new(lg.outputs[0], lk.inputs[6]); lnt.links.new(lk.outputs[2], lp.inputs["Base Color"])
 bpy.ops.mesh.primitive_plane_add(size=1); card = bpy.context.object
 card.scale = (0.070, 0.040, 1); bpy.ops.object.transform_apply(scale=True)
 card.location = (0.045, -0.150, 0.0182); card.rotation_euler = (math.radians(62), 0, math.radians(-8))
@@ -106,7 +106,7 @@ cam = bpy.data.objects.new("c", cd); sc.collection.objects.link(cam); sc.camera 
 cam.location = vec("CAM", "-0.10,-0.66,0.20")
 ct = bpy.data.objects.new("ct", None); sc.collection.objects.link(ct); ct.location = vec("TGT", "0.0,-0.02,0.105")
 tr = cam.constraints.new("TRACK_TO"); tr.target = ct; tr.track_axis = "TRACK_NEGATIVE_Z"; tr.up_axis = "UP_Y"
-cd.dof.use_dof = True; cd.dof.focus_distance = (cam.location - Vector((0, -0.05, 0.08))).length; cd.dof.aperture_fstop = float(env("FSTOP", 5.6))
+cd.dof.use_dof = True; cd.dof.focus_distance = (cam.location - Vector((0, -0.05, 0.08))).length; cd.dof.aperture_fstop = float(env("FSTOP", 13))
 
 sc.render.engine = "CYCLES"; cy = sc.cycles; cy.device = "CPU"; cy.samples = SPP; cy.use_denoising = True
 cy.max_bounces = 16; cy.transmission_bounces = 16; cy.glossy_bounces = 8; cy.sample_clamp_indirect = 20
