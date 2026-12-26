@@ -33,7 +33,7 @@ const breakParts = name => {
   return parts;
 };
 const breakable = name => breakParts(name).flatMap((part, i) => (i ? [el("wbr"), part] : [part]));
-const dot = " · ";
+const dot = " · ", held = "\u00a0· ";   // held: on a narrow card a line ends with the dot, none begins with it
 
 // ---------- loading ----------
 // One JSON file from a folder: an instrument, a broken one (named in the warnings) or not one at all (false).
@@ -165,12 +165,12 @@ function headlineOf(row) {
   if (row.kind === "tutor-health") {
     // With partial coverage the score is the score on the assessed evidence, never the tutor's overall health.
     const score = h.healthScore == null ? "n/a" : h.healthScore + "/100";
-    const lead = h.overall === "determined" ? t("hOverallShort", { s: score }) : t("hUndeterminedShort") + dot + t("hAssessedScoreShort", { s: score });
-    return [gatePip(h.gate), el("span", { text: lead + dot + t("gate_" + h.gate) + dot + t("cov_" + h.coverage) })];
+    const lead = h.overall === "determined" ? t("hOverallShort", { s: score }) : t("hUndeterminedShort") + held + t("hAssessedScoreShort", { s: score });
+    return [gatePip(h.gate), el("span", { text: lead + held + t("gate_" + h.gate) + held + t("cov_" + h.coverage) })];
   }
   if (row.kind === "tutor-eval") return [el("span", { text: [t("instOverallShort", { s: score2(h.overallScore) }), h.checked === false && h.overallScore != null ? t("instUnchecked") : null,
-    t("instPassedOf", { p: h.passed, n: h.of }), h.errors ? t("instErrorsN", { n: h.errors }) : null].filter(Boolean).join(dot) })];
-  return [p1Pip(h.status), el("span", { text: t("p1s_" + h.status) + dot + t("instPositionsOf", { a: h.attempted, n: h.of }) })];
+    t("instPassedOf", { p: h.passed, n: h.of }), h.errors ? t("instErrorsN", { n: h.errors }) : null].filter(Boolean).join(held) })];
+  return [p1Pip(h.status), el("span", { text: t("p1s_" + h.status) + held + t("instPositionsOf", { a: h.attempted, n: h.of }) })];
 }
 // Every kind of result on a ruler of its own: the graduations are that kind's unit (points out of 100, case runs, judge
 // positions) and the cursor stands at what the file says. Lengths on different rulers mean nothing beside each other.

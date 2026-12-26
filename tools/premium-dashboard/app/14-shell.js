@@ -230,7 +230,7 @@ function renderStatus() {
     kind = st.source.kind === "sample" ? "sample" : "folder";
     text = kind === "sample" ? t(st.source.demo === "compare" ? "sourceCompareDemo" : "sourceSample", vars) : folderLine(d, vars);
     // In the bar a word or two; pressed, the whole of it.
-    short = kind === "sample" ? t("srcSample") : vars.name ? (st.lang === "zh" ? "「" + vars.name + "」" : "“" + vars.name + "”") : text;
+    short = kind === "sample" ? (st.source.demo === "compare" ? text.split(" · ")[0] : t("srcSample")) : vars.name ? (st.lang === "zh" ? "「" + vars.name + "」" : "“" + vars.name + "”") : text;
   }
   // The words are on screen; a hover gives them in full only when the bar has cut them (see fitStatus).
   if (short) {

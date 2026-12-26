@@ -99,7 +99,7 @@ async function withPage({ width = 1920, height = 1080, lang = "en", url = PAGE, 
         const pos = order.map(n => (n ? n.getBoundingClientRect().top + window.scrollY : null));
         const dims = cls => all(".cmp-dims .dim." + cls).map(n => n.getAttribute("data-dim"));
         return {
-          steps: all(".cmp-step h3").map(n => n.textContent), pos,
+          steps: all(".cmp-step").map(n => n.querySelector(".plate-no").textContent + " " + n.querySelector("h3").textContent), pos,
           demo: q(".cmp-demo") ? { text: q(".cmp-demo").textContent, on: q(".cmp-demo").classList.contains("on") } : null,
           status: q(".cmp-core") && q(".cmp-core").getAttribute("data-status"), title: q(".core-title") && q(".core-title").textContent,
           why: q(".core-why") && q(".core-why").textContent, changes: dims("change"), unknown: dims("unknown"), conflicts: dims("conflict"),
@@ -143,7 +143,7 @@ test("the sample's pair: conditions first, the contract says unknown conditions,
       await h.sample();
       await h.compare();
       const s = await h.shown(), r = await h.result();
-      assert.deepEqual(s.steps.map(x => x.match(/^[IV]+/u)[0]), ["I", "II", "III", "IV"]);
+      assert.deepEqual(s.steps.map(x => x.match(/\b[IV]+\b/u)[0]), ["I", "II", "III", "IV"]);
       assert.ok(s.pos.every(p => p != null), "every part is on screen");
       assert.deepEqual(s.pos, [...s.pos].sort((a, b) => a - b), "conditions, then the status, then the results");
       assert.equal(await h.call(() => st.cmpA === cmpSideList().find(g => g.batches.join() === "synthetic-prompt-08" && g.setup.tutor === "Atlas · coach (synthetic)").key), true);
@@ -193,7 +193,8 @@ test("the demonstration: single variable by the contract, synthetic and said so,
       assert.equal(s.caveat, null, "every condition is stated, the reasoning mode included");
       assert.ok(s.demo.on);
       assert.match(s.demo.text, lang === "en" ? /synthetic data.*built by a script.*not written by the runner.*no research finding/u : /合成数据.*记录由脚本构造.*不是 Runner 产出.*不是科研结论/u);
-      assert.match(await h.eval("document.getElementById('source').textContent"), lang === "en" ? /^Synthetic comparison demo · 22 conversations · 2 batches/u : /^合成对照演示 · 22 段对话 · 2 个批次/u);
+      assert.match(await h.eval("document.querySelector('#source .st-src').textContent"), lang === "en" ? /^Synthetic comparison demo$/u : /^合成对照演示$/u, "the bar names the demonstration");
+      assert.match(await h.eval("document.querySelector('#source .st-src').getAttribute('aria-label')"), lang === "en" ? /^Synthetic comparison demo · 22 conversations · 2 batches/u : /^合成对照演示 · 22 段对话 · 2 个批次/u);
       assert.match(s.read[0], /\bsingle\b/u);
       assert.match(s.read[1], lang === "en" ? /no causal effect and no formal research finding/u : /不是因果效应，也不是正式科研结论/u);
       assert.equal(s.delta[2], null);
