@@ -830,3 +830,14 @@ test("beside a conversation the whole plant is on the wall: no petal and no numb
     assert.deepEqual(r.cut, []);
   });
 });
+
+test("the frame's words show only once they are in the reader's language", async () => {
+  await withPage({ width: 1440, height: 900 }, async h => {
+    const seen = () => h.eval("[...document.querySelectorAll('.rail-brand, #view-title')].map(n => getComputedStyle(n).visibility + ' ' + n.textContent)");
+    assert.deepEqual((await seen()).map(x => x.split(" ")[0]), ["visible", "visible"]);
+    assert.doesNotMatch((await seen()).join(), /[\u4e00-\u9fff]/u, "an English reader's page");
+    // As the file has them, before the first render.
+    await h.eval("document.documentElement.removeAttribute('data-words'); true");
+    assert.deepEqual((await seen()).map(x => x.split(" ")[0]), ["hidden", "hidden"]);
+  });
+});

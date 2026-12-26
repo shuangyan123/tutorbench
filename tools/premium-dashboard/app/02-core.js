@@ -505,6 +505,7 @@ function renderPage() {
   document.documentElement.setAttribute("data-view", st.view);
   document.documentElement.lang = st.lang === "zh" ? "zh-CN" : "en";
   document.querySelectorAll("[data-i18n]").forEach(n => { n.textContent = t(n.getAttribute("data-i18n")); });
+  document.documentElement.setAttribute("data-words", ""); // the frame's words are the reader's language now (look.css)
   $("lang-toggle").textContent = st.lang === "zh" ? "EN" : "中文";
   $("lang-toggle").setAttribute("aria-label", t("langSwitch"));
   $("pick-label").setAttribute("data-tip", t("openFolderTip"));

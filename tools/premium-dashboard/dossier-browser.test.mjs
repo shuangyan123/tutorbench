@@ -17,9 +17,11 @@
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
 /* global CSS, document, Event, File, performance, setTimeout, window, DOS, catEntry, catalogueNow, chapterName, code, exportPack, goChapter, loadFiles, openDossier, relayout, t */
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { inflateSync } from "node:zlib";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -845,4 +847,50 @@ test("attribution 3: a review or gate output read only from another output folde
     assert.ok(x.limits.some(l => /^Review or gate files read only from folders this batch's own files are not in: 2 \(runs\/other\)\. Listed as written, not counted as this batch's evidence\.$/u.test(l)), x.limits.join(" | "));
     assert.ok(x.pack.includes("\"readElsewhere\"") && x.pack.includes("\"countedAsEvidence\": false") && x.pack.includes("NOT counted as this batch's evidence"));
   });
+});
+
+// How often each sheet of a printed page writes text: the pages of the PDF, their own contents unpacked.
+function sheetText(pdf) {
+  const text = pdf.toString("latin1"), objects = new Map();
+  for (const m of text.matchAll(/(?:^|\n)(\d+) 0 obj\b/gu)) objects.set(m[1], m.index + m[0].length);
+  const sheets = [];
+  for (const at of objects.values()) {
+    const head = text.slice(at, text.indexOf("endobj", at));
+    if (!/\/Type\s*\/Page\b/u.test(head)) continue;
+    const from = objects.get(/\/Contents\s+(\d+) 0 R/u.exec(head)[1]), word = text.indexOf("stream", from);
+    const dict = text.slice(from, word), size = Number(/\/Length\s+(\d+)/u.exec(dict)[1]);
+    const body = word + "stream".length, start = body + (text[body] === "\r" ? 2 : 1), raw = pdf.subarray(start, start + size);
+    // A short stream, as an empty sheet has, is stored as it is.
+    const drawn = (dict.includes("/FlateDecode") ? inflateSync(raw) : raw).toString("latin1");
+    sheets.push((drawn.match(/\bT[jJ]\b/gu) ?? []).length);
+  }
+  return sheets;
+}
+
+// The browser counts the sheets first and prints after; the rows of plants are laid out before each. If they grew shorter in
+// between, the sheet counted for the longer page would come out empty, on machines whose fonts let the text end just there.
+test("a printed dossier leaves no sheet empty, on A4 and on Letter", async () => {
+  for (const lang of ["en", "zh"]) {
+    await withPage({ lang }, async h => {
+      await h.sample();
+      await h.page.call(() => {
+        const rows = () => [...document.querySelectorAll(".glass .field")].filter(f => f.clientWidth).map(f => f.style.getPropertyValue("--fh"));
+        window.addEventListener("beforeprint", () => { globalThis.counted = rows(); });
+        window.matchMedia("print").addEventListener("change", e => { if (e.matches) globalThis.printed = rows(); });
+        return true;
+      });
+      for (const chapter of ["conclusion", "execution"]) {
+        await h.open(PILOT, chapter);
+        await sleep(400);
+        for (const [paper, paperWidth, paperHeight] of [["A4", 8.27, 11.69], ["Letter", 8.5, 11]]) {
+          const { data } = await h.page.send("Page.printToPDF", { paperWidth, paperHeight, printBackground: true });
+          const sheets = sheetText(Buffer.from(data, "base64"));
+          assert.ok(sheets.length > 0 && sheets.every(n => n > 0), `${lang} ${chapter} ${paper}: text on each sheet ${sheets.join(", ")}`);
+          const [counted, printed] = await h.page.call(() => [globalThis.counted, globalThis.printed]);
+          assert.deepEqual(printed, counted, `${lang} ${chapter} ${paper}: the rows printed are the rows the sheets were counted for`);
+          if (chapter === "conclusion") assert.ok(counted.length > 0, "the conclusion has its rows of plants");
+        }
+      }
+    });
+  }
 });
