@@ -363,7 +363,6 @@ details.techd .ident-v { overflow-wrap: anywhere; }
 html[data-rail="drawer"] .settings-box { left: 12px; right: 12px; width: auto; bottom: 12px; }
 .settings-head { display: flex; justify-content: space-between; align-items: center; }
 .settings-head h2 { font-size: 22px; }
-.settings-close { border: 0; background: none; padding: 6px; color: var(--ink-2); }
 .settings-body { display: grid; gap: 18px; }
 .set-group { display: grid; gap: 8px; }
 .set-group > h3 { margin: 0; font-size: 13px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
@@ -871,8 +870,6 @@ table.bcalls-table { width: 100%; }
 .bc-head:hover > * { background: var(--hover); }
 button.bc-toggle { display: inline-flex; gap: 8px; align-items: baseline; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .bc-chev { flex: none; width: 1em; color: var(--ink-3); }
-.bc-chev::before { content: "▸"; }
-.bc-toggle[aria-expanded="true"] .bc-chev::before { content: "▾"; }
 .bcalls-table .bc-body > td { padding: 0 0 6px; white-space: normal; }
 .bcalls-table .bc-head .dt-status { color: var(--ink-2); }
 .bcalls-table .bc-head .dt-status.stopped { color: var(--crit-ink); }
@@ -2148,7 +2145,6 @@ table.cat-table .dt-id > .mono, table.cat-table .cat-open > .mono { max-width: 3
 .cat-idline { display: inline-flex; gap: 6px; align-items: baseline; max-width: 100%; }
 button.cat-more, .cat-more.none { flex: none; display: inline-block; width: 1em; padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink-3); font: inherit; text-align: left; }
 button.cat-more:hover { color: var(--ink); }
-.cat-more[aria-expanded="true"] .bc-chev::before { content: "▾"; }
 .cat-row.has-notes > .cat-line { cursor: pointer; }
 table.cat-table thead th.dt-id { padding-left: calc(4px + 1em + 6px); }
 table.cat-table tr.dt-notes > td { padding: 0 12px 10px calc(4px + 1em + 6px); }
@@ -2195,7 +2191,7 @@ table.cat-table tbody.cat-ghead .count { margin-left: .9em; letter-spacing: 0; f
 .cat-by { display: inline-flex; gap: 2px; align-items: baseline; }
 .cat-by > .faint { margin-right: 6px; font-size: 14.5px; }
 .cat-by .btn-quiet { padding-inline: 8px; }
-.cat-by .btn-quiet[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 4px; }
+.cat-by .btn-quiet[aria-pressed="true"] { color: var(--ink); }
 .cat-by .btn-quiet[aria-pressed="false"] { color: var(--ink-3); }
 
 /* ---------- The desk (OBS-002 B-3) ---------- */
@@ -2466,6 +2462,8 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 .arrive { position: fixed; inset: 0; z-index: 55; overflow: hidden; background: #f9fafd; transition: opacity .34s ease-out; pointer-events: none; }
 .arrive.gone { opacity: 0; }
 .arrive img { position: absolute; display: block; transition: opacity .16s; }
+.arrive.rows { z-index: 56; background: none; }
+.arrive.rows img { transform-origin: 0 0; }
 </style>
 <link rel="stylesheet" href="look/look.css">
 </head>
@@ -2475,21 +2473,62 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
     var KEY = "teachometry-arrival", a = null;
     try { a = JSON.parse(window.sessionStorage.getItem(KEY)); window.sessionStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
     if (!a || Date.now() - a.t > 9000) return;
-    var paper = document.createElement("div"), picture = new Image(), since = Date.now(), open = 0;
-    paper.className = "arrive"; paper.setAttribute("aria-hidden", "true"); picture.alt = "";
-    picture.style.cssText = "left:" + a.x + "px;top:" + a.y + "px;width:" + a.w + "px;height:" + a.h + "px";
-    picture.src = a.src; paper.appendChild(picture); document.body.appendChild(paper);
+    var since = Date.now(), open = 0, paper = sheet("arrive"), rows = a.rows && sheet("arrive rows"), pictures = (a.rows || [a]).map(show);
+    function sheet(name) { var n = document.createElement("div"); n.className = name; n.setAttribute("aria-hidden", "true"); document.body.appendChild(n); return n; }
+    function show(p) {
+      var picture = new Image(); picture.alt = "";
+      picture.style.cssText = "left:" + p.x + "px;top:" + p.y + "px;width:" + p.w + "px;height:" + p.h + "px";
+      picture.src = p.src; (rows || paper).appendChild(picture); return picture;
+    }
+    function lift(n) { n.classList.add("gone"); window.setTimeout(function () { n.remove(); }, 420); }
     if (a.run) window.arrivingPlant = { run: a.run, at: a.at };
+    if (rows) window.arrivingBed = true;   // Plate I keeps its rows empty until these have come to their places (app/04)
+    // where the first and the last plant of each of the tool's rows stand; nothing until all are laid out
+    function places() {
+      var fields = Array.prototype.slice.call(document.querySelectorAll("#board .tutors .field"));
+      if (!fields.length || !GLASS.isReady() || fields.some(function (f) { return !f.places || !f.places.length; })) return null;
+      return fields.map(function (f) {
+        var one = f.places[0].b.getBoundingClientRect(), last = f.places[f.places.length - 1].b.getBoundingClientRect();
+        return { n: f.places.length, a: one.left + one.width / 2, b: last.left + last.width / 2, foot: one.bottom };
+      });
+    }
     function drawn() {
-      if (!a.run) { try { return !!st.dataset && !document.hidden; } catch (e) { return false; } }
+      try {
+        if (rows) return places();
+        if (!a.run) return !!st.dataset && !document.hidden;
+      } catch (e) { return false; }
       var room = document.getElementById("drawer");
       if (room && !room.hidden) open = open || Date.now();
       return open && (document.querySelector("canvas.flight") || Date.now() - open > 700);
     }
+    // Each row of the bed goes to its own tutor; there the tool's plants take its place. The two pages show the same
+    // conversations in the same order, so one size and one shift bring every plant to its place.
+    function fits(to) { return !!to && to.length === a.rows.length && to.every(function (r, i) { return r.n === a.rows[i].n; }); }
+    function home(to) {
+      var same = fits(to), t0 = window.performance.now(), LONG = 640;
+      function settle() {
+        window.arrivingBed = null;
+        try { document.querySelectorAll("#board .tutors .field").forEach(function (f) { f.away = false; if (f.places) paintField(f, 1); }); } catch (e) { /* the tool draws them itself */ }
+        lift(rows);
+      }
+      lift(paper);
+      if (!same) { settle(); return; }
+      window.requestAnimationFrame(function step(now) {
+        var done = true; var fresh = places(); if (fits(fresh)) to = fresh;   // the tool may still be scrolling to its first note
+        a.rows.forEach(function (r, i) {
+          var u = Math.max(0, Math.min(1, (now - t0 - i * 45) / LONG)), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(2 - 2 * u, 3) / 2, size = r.b > r.a ? (to[i].b - to[i].a) / (r.b - r.a) : 1, s = 1 + (size - 1) * e;
+          if (u < 1) done = false;
+          pictures[i].style.transform = "translate(" + ((to[i].a - (r.a - r.x) * size - r.x) * e) + "px," + ((to[i].foot - (r.foot - r.y) * size - r.y) * e) + "px) scale(" + s + ")";
+        });
+        if (done) settle(); else window.requestAnimationFrame(step);
+      });
+    }
     (function wait() {
-      if (!drawn() && Date.now() - since < 9000) { window.requestAnimationFrame(wait); return; }
-      if (a.run) picture.remove(); else picture.style.opacity = "0";   // the tool's own plant has taken its place, over the paper
-      window.setTimeout(function () { paper.classList.add("gone"); window.setTimeout(function () { paper.remove(); }, 420); }, a.run ? 220 : 150);
+      var at = drawn();
+      if (!at && Date.now() - since < 9000) { window.requestAnimationFrame(wait); return; }
+      if (rows) { home(at); return; }
+      if (a.run) pictures[0].remove(); else pictures[0].style.opacity = "0";   // the tool's own plant has taken its place, over the paper
+      window.setTimeout(function () { lift(paper); }, a.run ? 220 : 150);
     })();
   })();
 </script>
@@ -2526,6 +2565,7 @@ TutorBench 精品集</span></span>
       <h1 id="view-title" tabindex="-1" data-i18n="viewOverview"><span class="en">Overview</span><span class="zh" lang="zh-CN">概览</span></h1>
       <p class="status" id="source"></p>
       <div class="bar-context" id="bar-context"></div>
+      <div id="bar-slip" class="slip bar-slip" hidden></div>
       <div class="actions">
         <button type="button" id="find-open" class="btn-quiet find-open idle">查找 <kbd class="find-key">/</kbd></button>
         <div class="pick" id="pick">
@@ -2579,6 +2619,7 @@ TutorBench 精品集</span></span>
         <section class="sec start" id="start" aria-labelledby="start-title" hidden></section>
         <div class="dos-foot-box" id="dossier-foot" hidden></div>
       </div>
+      <p class="way-on" id="way-on" hidden></p>
     </main>
   </div>
 </div>
@@ -2589,13 +2630,15 @@ TutorBench 精品集</span></span>
 <aside id="drawer" class="drawer room" hidden role="dialog" aria-labelledby="drawer-title"></aside>
 <div id="find" class="find" hidden>
   <div class="find-box" role="dialog" aria-modal="true" aria-labelledby="find-open">
-    <div class="find-top"><input type="search" id="find-input" class="find-input" autocomplete="off" spellcheck="false"><button type="button" class="x-clear" id="find-clear" hidden><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
+    <div class="find-top"><input type="search" id="find-input" class="find-input" autocomplete="off" spellcheck="false"><button type="button" class="find-clear link-btn" id="find-clear" hidden></button><button type="button" class="over-close" id="find-close"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
     <div id="find-results" class="find-results"></div>
+    <p id="find-keys" class="find-keys" aria-hidden="true"></p>
   </div>
+  <aside id="find-peek" class="find-peek peek" aria-hidden="true"></aside>
 </div>
 <div id="settings" class="settings" hidden>
   <div class="settings-box" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-    <header class="settings-head"><h2 id="settings-title" data-i18n="settings"><span class="en">Settings</span><span class="zh" lang="zh-CN">设置</span></h2><button type="button" class="settings-close" id="settings-close" aria-label="Close"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></header>
+    <header class="settings-head"><h2 id="settings-title" data-i18n="settings"><span class="en">Settings</span><span class="zh" lang="zh-CN">设置</span></h2><button type="button" class="over-close" id="settings-close" aria-label="Close"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></header>
     <div class="settings-body" id="settings-body"></div>
     <p id="settings-status" class="sr-only" role="status" aria-live="polite"></p>
   </div>

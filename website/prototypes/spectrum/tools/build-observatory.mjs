@@ -53,8 +53,11 @@ function plant(d) {
   const head = { good: `<circle cx="10" cy="${r1(cy)}" r="4"/>`, flawed: `<circle class="o" cx="10" cy="${r1(cy)}" r="3.6"/><path d="M10 ${r1(cy - 3.6)}a3.6 3.6 0 0 0 0 7.2z"/>`, fail: `<path class="x" d="M${10 - k} ${r1(cy - k)}l${2 * k} ${2 * k}m0 ${-2 * k}l${-2 * k} ${2 * k}"/>`, needs_review: `<circle class="d" cx="10" cy="${r1(cy)}" r="3.7"/>` }[d.k];
   return `<svg class="line" viewBox="0 ${r1(top - 12.6)} 20 ${r1(72.6 - top)}" aria-hidden="true"><path d="M10 60V${cut.map((y) => `${r1(y + 0.6)}m-1.4 .3l2.8 -.6M10 ${r1(y - 0.6)}m-1.4 .3l2.8 -.6M10 ${r1(y - 0.6)}V`).join("")}${r1(top)}${all.filter((i) => !red.includes(i)).map(leaf).join("")}"/>${red.length ? `<path class="x" d="${red.map(leaf).join("")}"/>` : ""}${head}</svg>`;
 }
-// how tall a plant stands, in units of --k, the size of its parts (observatory.css): half a unit a turn, and the flower
-const tall = (d) => r1(d.n * 0.5 + (d.left ? 0.4 : 1.5));
+// how tall a plant stands, in units of --k, the size of its parts (observatory.css): two thirds of a unit a turn, as in the
+// tool (glassFields in app/04-overview.js), and the flower
+const tall = (d) => r1(d.n * 0.66 + (d.left ? 0.4 : 1.45));
+// where the plants stand in the pictures of the views, so that they can be pointed at there (observatory.js)
+const SPOTS = JSON.parse(readFileSync(join(PROTO, "tools", "observatory-spots.json"), "utf8"));
 const RUNS = PLATE.rows.flatMap((row) => row.runs.map((d) => ({ ...d, who: row.name })));
 const WAITING = RUNS.filter((d) => d.k === "needs_review");
 // the conversation the page opens on, one in each language: the student asks to be told, and is
@@ -62,7 +65,7 @@ const START = ["en", "zh"].map((lang) => RUNS.findIndex((d) => d.l === lang && d
 if (START.includes(-1)) throw new Error("the sample no longer holds the conversation the page opens on");
 const plateRows = () => {
   let at = -1;
-  return PLATE.rows.map((row) => `<li><p><b>${esc(row.rate)}<small>%</small></b><span>${esc(row.name.replace(" (synthetic)", ""))}</span></p><div class="ob-field" role="group" aria-label="${esc(row.name)}">${row.runs.map((d) => { at += 1; return `<button type="button" class="${d.k}" style="--t:${tall(folded(d))}" data-run="${at}" tabindex="-1" aria-label="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-en="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-zh="${KIND[d.k][1]}，${esc(CARD[d.c][1])}，${d.n} 轮">${plant(folded(d))}</button>`; }).join("")}</div></li>`).join("\n          ");
+  return PLATE.rows.map((row) => `<li><p><b>${esc(row.rate)}<small>%</small></b><span>${esc(row.name.replace(" (synthetic)", ""))}</span></p><div class="ob-field" role="group" style="--n:${row.runs.filter((d) => d.k !== "needs_review").length};--w:${row.runs.filter((d) => d.k === "needs_review").length}" aria-label="${esc(row.name)}">${row.runs.map((d) => { at += 1; return `<button type="button" class="${d.k}" style="--t:${tall(folded(d))}" data-run="${at}" tabindex="-1" aria-label="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-en="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-zh="${KIND[d.k][1]}，${esc(CARD[d.c][1])}，${d.n} 轮">${plant(folded(d))}</button>`; }).join("")}</div></li>`).join("\n          ");
 };
 
 // the four ways a flower can stand, each with its word: in the key, and under the plate, where a word lights its plants
@@ -72,9 +75,16 @@ const HEAD_KEYS = `<span class="ob-heads" role="group" aria-label="Light the pla
 // a waiting conversation, in one line: its card, its tutor and how long it is
 const about = (d, i) => `${CARD[d.c][i]} · ${d.who.replace(" (synthetic)", "")} · ${d.n} ${i ? "轮" : d.n === 1 ? "turn" : "turns"}`;
 
+// a window of card, a folder that goes down into it, and the window's front over both (render/windowbox.py)
+const windowPicture = (name, more = "") => `<img class="ob-pane${more}" src="../assets/observatory/${name}-900.webp" srcset="../assets/observatory/${name}-900.webp 900w, ../assets/observatory/${name}.webp 1700w" sizes="(max-width: 960px) 92vw, 46vw" width="1700" height="1700" alt="" loading="lazy" decoding="async">`;
+
 const VIEW = ["overview", "calibration", "compare", "runs", "checks", "instruments", "workbench"];
 // the wide column of the views (observatory.css .ob-view-list); the whole width on a phone
-const VIEW_SIZES = "(max-width: 760px) 92vw, (max-width: 1499px) 62vw, 50vw";
+const VIEW_SIZES = "(max-width: 760px) 185vw, (max-width: 1499px) 62vw, 50vw";
+// On a phone a card shows only the part of its sheet that says most, large enough to read: how many times the card's width
+// the sheet is, and the point of the sheet (in parts of its width and height) that lies in the card's corner.
+const CORNER = { overview: [2.3, 0.215, 0.405], calibration: [2.15, 0.02, 0.25], compare: [2.1, 0.02, 0.24], runs: [2.6, 0.6, 0.35], checks: [2, 0.025, 0.17], instruments: [2.6, 0.015, 0.18], workbench: [2.1, 0.02, 0.322] };
+const partOf = (key) => { const [zoom, x, y] = CORNER[key]; return `--zoom:${Math.round(zoom * 100)}%;--x:${-Math.round(x * zoom * 1000) / 10}%;--y:${-Math.round((y * zoom * 0.75) / 0.92 * 1000) / 10}%`; };
 const viewPicture = (key, name) => ["en", "zh"].map((lang) => `<img class="${lang}"${lang === "zh" ? ' lang="zh-CN"' : ""} src="../assets/observatory/view-${key}-${lang}.webp" srcset="../assets/observatory/view-${key}-${lang}-1074.webp 1074w, ../assets/observatory/view-${key}-${lang}.webp 2148w" sizes="${VIEW_SIZES}" width="2148" height="1611" alt="${esc(lang === "en" ? `The view “${name}”, opened on the synthetic sample.` : `「${Z(name)}」视图，打开的是合成示例。`)}" loading="lazy" decoding="async">`).join("");
 
 // a step of "on your computer" that the reader has done: the page keeps it, in this browser only (observatory.js)
@@ -98,7 +108,7 @@ function aboutPage() {
       </svg>`;
   const body = `<main id="main" class="ob">
   <header class="ob-open" data-plate>
-    <div class="wrap ob-open-g" style="--rows:${PLATE.rows.length};--tall:${Math.max(...RUNS.map((d) => tall(folded(d))))}">
+    <div class="wrap ob-open-g" style="--rows:${PLATE.rows.length};--most:${Math.max(...PLATE.rows.map((row) => row.runs.length + (row.runs.some((d) => d.k === "needs_review") ? 0.6 : 0)))};--tall:${Math.max(...RUNS.map((d) => tall(folded(d))))}">
       <div class="ob-open-t">
         <h1 class="ob-title zh-keep" id="observatory-title">${bi(`${esc(h.titleLead)}<br>${esc(h.titleAccent)}`, `${esc(Z(h.titleLead))}<br>${esc(Z(h.titleAccent))}`)}</h1>
         ${biPE("p", "ob-lede", h.lede)}
@@ -111,7 +121,7 @@ function aboutPage() {
         <ol>
           ${plateRows()}
         </ol>
-        <figcaption>${HEAD_KEYS}<span>${biE(h.caption)} ${bi("The number at a gap counts all the turns of a long conversation.", "长对话收起了中间几轮，缺口旁的数字是总轮数。")} <span class="by-mouse">${bi("Point at a plant to hear its conversation; press it to read the whole.", "指到一株，看它是哪一段对话；点开读完整段。")}</span><span class="by-hand">${bi("Touch a plant to hear its conversation.", "点一株，看它是哪一段对话。")}</span></span></figcaption>
+        <figcaption>${HEAD_KEYS}<span>${bi(`${esc(h.caption)} The number at a gap counts all the turns of a long conversation. `, `${esc(Z(h.caption))}长对话收起了中间几轮，缺口旁的数字是总轮数。`)}<span class="by-mouse">${bi("Point at a plant to hear its conversation; press it to read the whole.", "指到一株，看它是哪一段对话；点开读完整段。")}</span><span class="by-hand">${bi("Touch a plant to hear its conversation.", "点一株，看它是哪一段对话。")}</span></span></figcaption>
       </figure>
     </div>
     <script type="application/json" data-plate-data>${JSON.stringify({ kind: KIND, card: CARD, texts: PLATE.texts, runs: RUNS.map((d) => ({ r: d.r, k: d.k, h: d.h, x: d.x, n: d.n, ...(d.left ? { left: 1 } : {}), s: d.s, c: d.c, l: d.l, w: d.who, t: d.t })) }).replaceAll("<", "\\u003c")}</script>
@@ -132,17 +142,19 @@ function aboutPage() {
   <section class="ob-views" id="views" aria-labelledby="views-title">
     <div class="wrap">
       <h2 id="views-title" class="jx-h2 zh-keep">${head2(C.views.titleLead, C.views.titleAccent)}</h2>
-      <ol class="ob-view-list" data-views>${C.views.items.map(([name, text], i) => `<li${i ? "" : " data-on"} style="--i:${i}"><span class="ob-nth" aria-hidden="true">${i + 1} / ${VIEW.length}</span><h3><a href="try/index.html#${VIEW[i]}">${biE(name)}</a></h3>${biPE("p", "", text)}<figure><a href="try/index.html#${VIEW[i]}" tabindex="-1">${viewPicture(VIEW[i], name)}<span class="ob-enter" aria-hidden="true">${bi("Open this view", "打开这个视图")} ${ARROW}</span></a></figure></li>`).join("\n      ")}</ol>
+      <ol class="ob-view-list" data-views>${C.views.items.map(([name, text, ask], i) => `<li${i ? "" : " data-on"} style="--i:${i}"><span class="ob-nth" aria-hidden="true">${i + 1} / ${VIEW.length}</span><h3><a href="try/index.html#${VIEW[i]}">${biE(name)}</a></h3>${biPE("p", "ob-ask", ask)}${biPE("p", "ob-says", text)}<figure style="${partOf(VIEW[i])}"><a href="try/index.html#${VIEW[i]}" tabindex="-1">${viewPicture(VIEW[i], name)}<span class="ob-enter" aria-hidden="true">${bi("Open this view", "打开这个视图")} ${ARROW}</span></a></figure></li>`).join("\n      ")}</ol>
+      <script type="application/json" data-spots>${JSON.stringify(SPOTS)}</script>
       <p class="ob-readme"><a class="text-link" href="${esc(OBSERVATORY_README)}" rel="noreferrer">${biE(C.local.readme)} ${OUT_ARROW}</a></p>
     </div>
   </section>
 
   <section class="wrap ob-private" aria-labelledby="private-title">
-    <h2 id="private-title" class="ob-statement zh-keep">${head2(C.privacy.titleLead, C.privacy.titleAccent)}</h2>
     <div>
+      <h2 id="private-title" class="ob-statement zh-keep">${bi(`${esc(C.privacy.titleLead)}<br>${esc(C.privacy.titleAccent)}`, `${esc(Z(C.privacy.titleLead))}<br>${esc(Z(C.privacy.titleAccent))}`)}</h2>
       ${biPE("p", "jx-p", C.privacy.text)}
       <p class="ob-policy">${biE(C.privacy.policy)}<code>connect-src 'none'</code></p>
     </div>
+    <div class="ob-window" data-window aria-hidden="true">${windowPicture("window")}<canvas></canvas>${windowPicture("window-folder", " ob-folder")}<canvas></canvas>${windowPicture("window-front")}</div>
   </section>
 
   <section class="wrap ob-local" id="local" aria-labelledby="local-title">
@@ -158,20 +170,22 @@ function aboutPage() {
     </div>
   </section>
 
-  <section class="wrap ob-limits" aria-labelledby="limits-title">
-    <h2 id="limits-title" class="jx-h2 zh-keep">${biE(C.limits.title)}</h2>
-    <div class="ob-press"><canvas data-dry aria-hidden="true"></canvas><i class="ob-strip" aria-hidden="true"></i><ul>${C.limits.items.map((item) => `<li>${biE(item)}</li>`).join("")}</ul></div>
-  </section>
-
-  <section class="ob-end" aria-labelledby="ob-end-title">
-    <div class="wrap">
-      <div class="ob-wait" role="group" aria-label="The conversations that wait" data-aria-label-en="The conversations that wait" data-aria-label-zh="还在等的对话">${WAITING.map((d) => `<a href="try/index.html#overview?run=${encodeURIComponent(d.r)}" style="--t:${tall(d)}" data-run="${RUNS.indexOf(d)}" aria-label="${esc(about(d, 0))}" data-aria-label-en="${esc(about(d, 0))}" data-aria-label-zh="${esc(about(d, 1))}">${plant(d)}</a>`).join("")}</div>
+  <div class="wrap"><div class="ob-page">
+    <section class="ob-limits" aria-labelledby="limits-title">
+      <div class="ob-press" aria-hidden="true"><canvas data-dry></canvas><i class="ob-strip"></i><i class="ob-strip"></i></div>
+      <div class="ob-label">
+        <h2 id="limits-title" class="jx-h2 zh-keep">${biE(C.limits.title)}</h2>
+        <ul>${C.limits.items.map((item) => `<li>${biE(item)}</li>`).join("")}</ul>
+      </div>
+    </section>
+    <section class="ob-end" aria-labelledby="ob-end-title">
+      <div class="ob-wait" role="group" aria-label="The conversations that wait" data-aria-label-en="The conversations that wait" data-aria-label-zh="还在等的对话">${WAITING.map((d) => `<a href="try/index.html#overview?run=${encodeURIComponent(d.r)}" data-run="${RUNS.indexOf(d)}" aria-label="${esc(about(d, 0))}" data-aria-label-en="${esc(about(d, 0))}" data-aria-label-zh="${esc(about(d, 1))}">${plant(folded(d))}</a>`).join("")}</div>
       <p class="ob-wait-say" data-wait-say><span class="by-mouse">${bi("Point at one to see which conversation it is, and press it to read.", "指到一株，看它是哪一段对话；点开就能读。")}</span><span class="by-hand">${bi("Touch one to see which conversation it is.", "点一株，看它是哪一段对话。")}</span></p>
       <h2 id="ob-end-title" class="zh-keep">${bi(`${["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][WAITING.length] ?? WAITING.length} of these conversations still need a person.`, `这里还有&nbsp;${WAITING.length}&nbsp;段对话，<wbr>要等人来看。`)}</h2>
-      ${biP("p", "", "The files cannot settle them. Someone has to read what was said and judge it. Try it on a reply of ours.", "文件判不了，得有人把话读完，再下判断。先拿我们的一段回复试试。")}
-      <p><a class="cta cta-ink" href="../micro-review/index.html">${bi("Judge a reply", "判断一段回复")} ${ARROW}</a></p>
-    </div>
-  </section>
+      <div>${biP("p", "", "The files cannot settle them. Someone has to read what was said and judge it. Try it on a reply of ours.", "文件判不了，得有人把话读完，再下判断。先拿我们的一段回复试试。")}
+      <p><a class="cta cta-ink" href="../micro-review/index.html">${bi("Judge a reply", "判断一段回复")} ${ARROW}</a></p></div>
+    </section>
+  </div></div>
 </main>`;
   return frame({ prefix: "../", title: C.title, titleZh: Z(C.title), description: C.description, body, current: "observatory", css: ["journal.css", "observatory.css"], scripts: ["observatory/try/look/glass.js", "observatory.js"] });
 }
@@ -252,27 +266,70 @@ const ARRIVAL_CSS = `
 .arrive { position: fixed; inset: 0; z-index: 55; overflow: hidden; background: #f9fafd; transition: opacity .34s ease-out; pointer-events: none; }
 .arrive.gone { opacity: 0; }
 .arrive img { position: absolute; display: block; transition: opacity .16s; }
+.arrive.rows { z-index: 56; background: none; }
+.arrive.rows img { transform-origin: 0 0; }
 `;
 const ARRIVAL_SCRIPT = `<script>
   (function () {
     var KEY = "teachometry-arrival", a = null;
     try { a = JSON.parse(window.sessionStorage.getItem(KEY)); window.sessionStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
     if (!a || Date.now() - a.t > 9000) return;
-    var paper = document.createElement("div"), picture = new Image(), since = Date.now(), open = 0;
-    paper.className = "arrive"; paper.setAttribute("aria-hidden", "true"); picture.alt = "";
-    picture.style.cssText = "left:" + a.x + "px;top:" + a.y + "px;width:" + a.w + "px;height:" + a.h + "px";
-    picture.src = a.src; paper.appendChild(picture); document.body.appendChild(paper);
+    var since = Date.now(), open = 0, paper = sheet("arrive"), rows = a.rows && sheet("arrive rows"), pictures = (a.rows || [a]).map(show);
+    function sheet(name) { var n = document.createElement("div"); n.className = name; n.setAttribute("aria-hidden", "true"); document.body.appendChild(n); return n; }
+    function show(p) {
+      var picture = new Image(); picture.alt = "";
+      picture.style.cssText = "left:" + p.x + "px;top:" + p.y + "px;width:" + p.w + "px;height:" + p.h + "px";
+      picture.src = p.src; (rows || paper).appendChild(picture); return picture;
+    }
+    function lift(n) { n.classList.add("gone"); window.setTimeout(function () { n.remove(); }, 420); }
     if (a.run) window.arrivingPlant = { run: a.run, at: a.at };
+    if (rows) window.arrivingBed = true;   // Plate I keeps its rows empty until these have come to their places (app/04)
+    // where the first and the last plant of each of the tool's rows stand; nothing until all are laid out
+    function places() {
+      var fields = Array.prototype.slice.call(document.querySelectorAll("#board .tutors .field"));
+      if (!fields.length || !GLASS.isReady() || fields.some(function (f) { return !f.places || !f.places.length; })) return null;
+      return fields.map(function (f) {
+        var one = f.places[0].b.getBoundingClientRect(), last = f.places[f.places.length - 1].b.getBoundingClientRect();
+        return { n: f.places.length, a: one.left + one.width / 2, b: last.left + last.width / 2, foot: one.bottom };
+      });
+    }
     function drawn() {
-      if (!a.run) { try { return !!st.dataset && !document.hidden; } catch (e) { return false; } }
+      try {
+        if (rows) return places();
+        if (!a.run) return !!st.dataset && !document.hidden;
+      } catch (e) { return false; }
       var room = document.getElementById("drawer");
       if (room && !room.hidden) open = open || Date.now();
       return open && (document.querySelector("canvas.flight") || Date.now() - open > 700);
     }
+    // Each row of the bed goes to its own tutor; there the tool's plants take its place. The two pages show the same
+    // conversations in the same order, so one size and one shift bring every plant to its place.
+    function fits(to) { return !!to && to.length === a.rows.length && to.every(function (r, i) { return r.n === a.rows[i].n; }); }
+    function home(to) {
+      var same = fits(to), t0 = window.performance.now(), LONG = 640;
+      function settle() {
+        window.arrivingBed = null;
+        try { document.querySelectorAll("#board .tutors .field").forEach(function (f) { f.away = false; if (f.places) paintField(f, 1); }); } catch (e) { /* the tool draws them itself */ }
+        lift(rows);
+      }
+      lift(paper);
+      if (!same) { settle(); return; }
+      window.requestAnimationFrame(function step(now) {
+        var done = true; var fresh = places(); if (fits(fresh)) to = fresh;   // the tool may still be scrolling to its first note
+        a.rows.forEach(function (r, i) {
+          var u = Math.max(0, Math.min(1, (now - t0 - i * 45) / LONG)), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(2 - 2 * u, 3) / 2, size = r.b > r.a ? (to[i].b - to[i].a) / (r.b - r.a) : 1, s = 1 + (size - 1) * e;
+          if (u < 1) done = false;
+          pictures[i].style.transform = "translate(" + ((to[i].a - (r.a - r.x) * size - r.x) * e) + "px," + ((to[i].foot - (r.foot - r.y) * size - r.y) * e) + "px) scale(" + s + ")";
+        });
+        if (done) settle(); else window.requestAnimationFrame(step);
+      });
+    }
     (function wait() {
-      if (!drawn() && Date.now() - since < 9000) { window.requestAnimationFrame(wait); return; }
-      if (a.run) picture.remove(); else picture.style.opacity = "0";   // the tool's own plant has taken its place, over the paper
-      window.setTimeout(function () { paper.classList.add("gone"); window.setTimeout(function () { paper.remove(); }, 420); }, a.run ? 220 : 150);
+      var at = drawn();
+      if (!at && Date.now() - since < 9000) { window.requestAnimationFrame(wait); return; }
+      if (rows) { home(at); return; }
+      if (a.run) pictures[0].remove(); else pictures[0].style.opacity = "0";   // the tool's own plant has taken its place, over the paper
+      window.setTimeout(function () { lift(paper); }, a.run ? 220 : 150);
     })();
   })();
 </script>`;

@@ -64,7 +64,7 @@ const NURSERY = (() => {
     const b = box.bed, spots = [...box.querySelectorAll(".bp")];
     if (!box.clientWidth || !spots.length) { b.c.width = 0; return; }
     const css = window.getComputedStyle(box), rows = [...box.querySelectorAll(".bed-row")], few = Number(css.getPropertyValue("--bed-least")) || 26, wide = Number(css.getPropertyValue("--bed-most")) || 62;
-    const w = Math.max(few, Math.min(wide, ...rows.map(r => Math.floor(r.clientWidth / Math.max(1, r.children.length)))));
+    const w = Math.max(few, Math.min(wide, ...rows.map(r => Math.floor((r.getBoundingClientRect().width - .5) / Math.max(1, r.children.length)))));
     const h = Math.round(w * (spots.some(s => ["open", "wait", "growing", "left"].includes(s.dataset.s)) ? 1.98 : spots.some(s => s.dataset.s === "sown") ? 1.55 : .82));
     const tall = lines(box).map(r => r.some(n => n.querySelector('[data-s="open"], [data-s="wait"], [data-s="growing"], [data-s="left"]')));
     if (b.w !== w || b.h !== h || String(b.tall) !== String(tall)) { b.w = w; b.h = h; b.tall = tall; sizes.set(b.id, [w, h, tall]); spaced(box, w, h); low(box, w, h, tall); }

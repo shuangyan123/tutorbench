@@ -4,6 +4,8 @@
 //                                     at that size and at half of it (view-*-1074.webp). Nothing in it is cut off at the foot:
 //                                     what does not fit whole is left out
 //   assets/observatory/atlas-close.png the tool's own flowers near by, for the share card and the menu; also to WebP by hand
+//   tools/observatory-spots.json      where the plants stand in the pictures of three views, so that the page can answer to a
+//                                     pointer on them
 // Run after a change to the sample or to the tool's views, against a served website build:
 //   node website/prototypes/spectrum/tools/capture-observatory.mjs http://localhost:8771/
 /* global console, document, window, location, GLASS */
@@ -24,6 +26,8 @@ const SHEET = { width: 1300, height: 975 };
 const out = join(PROTO, "assets", "observatory");
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
+let plants = [];                                      // the plate's conversations, in its order
+const spots = {};
 for (const [lang, path] of [["en", ""], ["zh", "zh-cn/"]]) {
   const context = await browser.newContext({ viewport: { width: 1560, height: 1240 }, deviceScaleFactor: 2148 / 1300, locale: lang === "zh" ? "zh-CN" : "en-US", reducedMotion: "reduce" });
   await context.addInitScript(() => window.localStorage.setItem("teachometry-observatory-guide", "1"));   // without the first visit's pointer
@@ -43,6 +47,7 @@ for (const [lang, path] of [["en", ""], ["zh", "zh-cn/"]]) {
       return { rows, texts };
     });
     writeFileSync(join(PROTO, "tools", "observatory-plate.json"), `{"rows":[\n${plate.rows.map((r) => `{"name":${JSON.stringify(r.name)},"model":${JSON.stringify(r.model)},"rate":${JSON.stringify(r.rate)},"runs":[\n${r.runs.map((x) => JSON.stringify(x)).join(",\n")}\n]}`).join(",\n")}\n],"texts":[\n${plate.texts.map((x) => JSON.stringify(x)).join(",\n")}\n]}\n`);
+    plants = plate.rows.flatMap((r) => r.runs.map((x) => x.r));
     console.log(`plate: ${plate.rows.map((r) => `${r.name} ${r.rate}% ${r.runs.length}`).join(", ")}; ${plate.texts.length} messages`);
   }
   if (lang === "en") {
@@ -89,7 +94,20 @@ for (const [lang, path] of [["en", ""], ["zh", "zh-cn/"]]) {
       return { x: r.left, y: top };
     }, { view, sheet: SHEET });
     await page.screenshot({ path: join(out, `view-${view}-${lang}.png`), clip: { ...at, ...SHEET } });
+    // [conversation, middle, foot, width, height, size of its parts, length of a turn], in thousandths of the sheet's width;
+    // a line of the list of conversations is [conversation, left, foot, width, height]
+    const found = await page.evaluate(({ at, sheet, plants }) => [...document.querySelectorAll("#plates .sp[data-run], #plates tr[data-run]")].flatMap((el) => {
+      const run = plants.indexOf(el.dataset.run), r = el.getBoundingClientRect(), row = el.tagName === "TR", f = el.closest(".field"), k = (v) => Math.round((v / sheet.width) * 10000) / 10;
+      if (run < 0 || !r.width || window.getComputedStyle(el).visibility === "hidden" || r.bottom > at.y + sheet.height || r.left < at.x) return [];
+      if (row) return [[run, k(r.left - at.x), k(r.bottom - at.y), k(r.width), k(r.height)]];
+      if (!f?.scale || !el.plant) return [];
+      const d = el.plant.shown || el.plant.d, tall = GLASS.height(d, f.scale.step, f.scale.k);
+      return [[run, k(r.left + r.width / 2 - at.x), k(r.bottom - at.y), k(r.width), k(tall), k(f.scale.k), k(f.scale.step)]];
+    }), { at, sheet: SHEET, plants });
+    if (["overview", "compare", "runs"].includes(view)) (spots[view] ??= {})[lang] = found;
   }
   await context.close();
 }
 await browser.close();
+writeFileSync(join(PROTO, "tools", "observatory-spots.json"), `{\n${Object.entries(spots).map(([view, langs]) => `${JSON.stringify(view)}: {\n${Object.entries(langs).map(([lang, list]) => ` "${lang}": ${JSON.stringify(list)}`).join(",\n")}\n}`).join(",\n")}\n}\n`);
+console.log(`spots: ${Object.entries(spots).map(([view, langs]) => `${view} ${Object.values(langs).map((l) => l.length).join("/")}`).join(", ")}`);

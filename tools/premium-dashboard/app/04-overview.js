@@ -253,6 +253,9 @@ function glassFields(root) {
       for (const b of f.querySelectorAll(".sp")) b.plant.stand = upright(b.plant, f.scale, cw);
     });
     for (const f of fields) placePlants(f);
+    // A page that leads here may have carried its own bed along (the website does): Plate I then stands empty until those
+    // rows have come to their places, and does not grow a second time.
+    if (name === "tutors" && globalThis.arrivingBed) { PLOT.once.add(name); for (const f of fields) f.away = true; }
     if (!PLOT.once.has(name) && !calm() && GLASS.isReady()) growFields(fields, name); else GLASS.whenReady(() => fields.forEach(f => paintField(f, 1)));
     if (!PLOT.once.has(name)) GLASS.whenReady(() => { if (!PLOT.once.has(name) && !calm()) growFields(fields, name); });
   }
