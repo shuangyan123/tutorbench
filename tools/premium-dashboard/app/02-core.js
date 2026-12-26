@@ -653,9 +653,11 @@ function renderWarnings() {
     el("ul", null, [...counts.entries()].map(([c, details]) => el("li", null, el("span", { text: code(c) }), " · ", el("span", { class: "muted small mono" }, details.slice(0, 4).join(", ") + (details.length > 4 ? " … +" + (details.length - 4) : ""))))));
 }
 
+// options: [value, words] each, or [value, words, group] where the list is read in groups.
 function select(id, label, value, options, onchange) {
+  const one = ([v, text]) => { const o = el("option", { value: v, text }); if (v === value) o.selected = true; return o; };
   return el("label", { for: id }, label, el("select", { id, onchange: e => onchange(e.target.value) },
-    options.map(([v, text]) => { const o = el("option", { value: v, text }); if (v === value) o.selected = true; return o; })));
+    options.some(o => o[2]) ? [...M.groupBy(options, o => o[2]).entries()].map(([name, list]) => el("optgroup", { label: name }, list.map(one))) : options.map(one)));
 }
 const langName = l => (l === "zh-CN" ? "中文" : l === "en" ? "English" : l);
 // What the view reads, a word each: pressed, a word opens its choices. A word with nothing to choose from is left out.

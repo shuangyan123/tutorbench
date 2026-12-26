@@ -107,12 +107,46 @@ function cmpTabs() {
   return el("div", { class: "leaf-tabs", role: "group", "aria-label": t("viewCompare") }, ["tutor", "calib"].map(k => el("button", { type: "button", "data-tab": k, "aria-pressed": st.cmpTab === k ? "true" : "false",
     onclick: () => { if (st.cmpTab === k) return; st.cmpTab = k; render(); const b = document.querySelector('#plates > :not([hidden]) .leaf-tabs [data-tab="' + k + '"]'); if (b) b.focus({ preventScroll: true }); } }, t("cmpTab_" + k))));
 }
-// What stands on the two pages, each named in full at the head of its own page, and the button in the fold that turns them round.
-const pageName = (s, x) => el("p", { class: "page-name" }, el("span", { class: "mk-label " + s, text: s.toUpperCase() }), el("strong", { text: x.name }), el("span", { class: "page-sub mono", text: [x.sub, x.more].filter(Boolean).join(" · ") }));
+// What stands on the two pages, each named at the head of its own page (its batch and dates are in the choice under the
+// name), and the button in the fold that turns them round.
+const pageName = (s, x) => el("p", { class: "page-name" }, el("span", { class: "mk-label " + s, text: s.toUpperCase() }), el("strong", { text: x.name }), x.more ? el("span", { class: "page-sub mono", text: x.more }) : null);
+// The two change places as pages do: both are lifted at the outer edge, stand up in the fold and come down on the other
+// side, each with what it carried. The leaves are pictures of the book before and after; the book itself is drawn at once.
+function turnLeaves(sec, draw) {
+  const old = sec.querySelector(".cmp-book");
+  if (!old || !old.animate || window.innerWidth <= 860 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { draw(); return; }
+  const picture = book => {
+    const c = book.cloneNode(true), from = book.querySelectorAll("canvas");
+    c.classList.remove("turning");
+    c.querySelectorAll(".flip").forEach(n => n.remove());
+    for (const n of c.querySelectorAll("[id]")) n.removeAttribute("id");
+    c.querySelectorAll("select").forEach((n, i) => { n.value = book.querySelectorAll("select")[i].value; });
+    c.querySelectorAll("canvas").forEach((n, i) => { n.width = from[i].width; n.height = from[i].height; if (n.width && n.height) n.getContext("2d").drawImage(from[i], 0, 0); });
+    return c;
+  };
+  const was = [picture(old), picture(old)];
+  draw();
+  const book = sec.querySelector(".cmp-book");
+  if (!book) return;
+  const now = [picture(book), picture(book)], side = (face, half, page) => el("div", { class: "flip-side " + face + " " + half }, page, el("i", { class: "flip-shade" }));
+  // The leaf on the left carries the old A over to the right; the one on the right the old B to the left.
+  const leaves = [el("div", { class: "flip-page left" }, side("up", "left", was[0]), side("down", "right", now[0])), el("div", { class: "flip-page right" }, side("up", "right", was[1]), side("down", "left", now[1]))];
+  const box = el("div", { class: "flip", "aria-hidden": "true", inert: "" }, leaves), time = { duration: 980, easing: "cubic-bezier(.5, .04, .3, 1)", fill: "both" };
+  book.classList.add("turning");
+  book.append(box);
+  leaves.forEach((n, i) => {
+    const to = i ? -180 : 180;
+    n.animate([{ transform: "rotateY(0deg)" }, { transform: `rotateY(${to}deg)` }], time);
+    // The face going up turns from the light, the one coming down turns into it.
+    n.querySelector(".up .flip-shade").animate([{ opacity: 0 }, { opacity: 1, offset: .5 }, { opacity: 1 }], time);
+    n.querySelector(".down .flip-shade").animate([{ opacity: 1 }, { opacity: 1, offset: .5 }, { opacity: 0 }], time);
+  });
+  leaves[0].getAnimations()[0].finished.then(() => { book.classList.remove("turning"); box.remove(); }, () => {});
+}
 function cmpPickers(id, options, a, b, choose, names) {
   const swap = e => {
     const at = $(id + "-a").closest(".sec");
-    choose(b, a, true);
+    turnLeaves(at, () => choose(b, a, true));
     // Pressed by keyboard, the focus stays on the button of the pages just drawn.
     if (!e.detail) { const n = at.querySelector(".swap"); if (n) n.focus({ preventScroll: true }); }
   };
@@ -150,20 +184,24 @@ function renderCompare() {
       [st.cmpA, st.cmpB] = most.length > 1 ? [most[most.length - 2].key, most[most.length - 1].key] : [keys[0], keys[1]];
     }
   }
-  // Each choice names its batch, tutor, provider and model (and prompt), student, runs and dates; a run the contract kept
-  // apart also names its run and why it stands alone.
+  // A choice says its batch and dates under its tutor's name, the rest stands on the page. Only choices that would read
+  // alike say more: the condition they differ in, or how many conversations each holds. A run the contract kept apart also names its run and why
+  // it stands alone.
+  const says = new Map(list.map(g => [g, g.batches.join(", ") + " · " + daySpan(g)])), first = ["tutorPrompt", "tutorModel", "studentModel", "judgeConfig"];
+  const mores = [...first, ...M.SETUP_PARTS.filter(p => p !== "tutor" && !first.includes(p))].map(part => g => partValue(part, String(g.setup[part])));
+  for (const more of [...mores, g => t(g.views.length === 1 ? "optionRunsOne" : "optionRuns", { n: g.views.length })]) {
+    for (const same of M.groupBy(list.filter(g => !["unassigned", "ambiguous"].includes(CX.grouping(g))), g => g.setup.tutor + "\n" + says.get(g)).values()) if (new Set(same.map(more)).size > 1) for (const g of same) says.set(g, says.get(g) + " · " + more(g));
+  }
   const option = g => {
-    const tu = g.views[0].record.tutor || {}, how = CX.grouping(g);
-    return [g.key, t(g.views.length === 1 ? "cmpOptionOne" : "cmpOption", { b: g.batches.join(", "), t: g.setup.tutor, p: tu.provider || "—", m: g.setup.tutorModel + (g.setup.tutorPrompt ? " · " + promptName(g.setup.tutorPrompt) : ""),
-      s: g.setup.studentModel || "—", n: g.views.length, d: daySpan(g) }) +
-      (how === "unassigned" || how === "ambiguous" ? t("cmpOptionRun", { r: cmpRunId(g.views[0].record.runId), g: t("cmpGroup_" + how) }) : "")];
+    const how = CX.grouping(g);
+    return [g.key, says.get(g) + (how === "unassigned" || how === "ambiguous" ? t("cmpOptionRun", { r: cmpRunId(g.views[0].record.runId), g: t("cmpGroup_" + how) }) : ""), g.setup.tutor];
   };
   const rerender = find => steady(() => { clear(box); renderCompare(); relayout(); }, find);
   const A = list.find(g => g.key === st.cmpA), B = list.find(g => g.key === st.cmpB);
 
   // The open book: the two sides, picked and swapped here; then the comparison's status, on a slip across the fold; and
   // only under it what came out. What the conditions are in full follows below.
-  const names = [A, B].map(g => ({ name: g.setup.tutor, sub: g.batches.join(", "), more: g.setup.tutorPrompt ? promptName(g.setup.tutorPrompt) : "" }));
+  const names = [A, B].map(g => ({ name: g.setup.tutor, sub: g.batches.join(", "), more: [g.setup.tutorPrompt ? promptName(g.setup.tutorPrompt) : null, g.setup.tutorModel].filter(Boolean).join(" · ") }));
   const book = el("div", { class: "book cmp-book" }, cmpPickers("cmp", list.map(option), st.cmpA, st.cmpB, (a, b, swapped) => { if (!swapped) st.cmpCell = null; else st.cmpRun = null; st.cmpA = a; st.cmpB = b; rerender(); }, names));
   box.append(book);
   if (A !== B) box.append(sideStrip(book, ...names));
@@ -171,7 +209,7 @@ function renderCompare() {
   // The contract, given each side's complete views and the evidence eligibility the dossiers state.
   const res = M.compareControls(A.views, B.views, CX.evidenceOf(catalogueNow().entries));
   const chk = CX.checkResult(res), read = CX.reading(res, chk);
-  book.append(cmpSlip(res, chk, read));
+  book.append(cmpSlip(res, chk));
   if (chk.ok) { book.append(cmpRates(res, read, A, B)); box.append(el("p", { class: "small muted cmp-heads-note", text: t(res.matched.cells === 1 ? "cmpCommonNoteOne" : "cmpCommonNote", { n: res.matched.cells }) })); }
 
   // I. What is compared: what the records hold for each side.
@@ -278,20 +316,23 @@ function cmpSettings(A, B, res) {
   return el("div", { class: "block" }, el("h4", { class: "cmp-sub", text: t("diffTitle") }), el("p", { class: "small muted", text: t("cmpDiffNote") }), table, foldRest("settings", table, rest, "restSame"));
 }
 
+// What the status means for the reader, in one sentence: how many conditions, and what can be said from here on. The
+// conditions themselves are named once, under the status in full.
+const countWord = (key, n, vars) => t(n === 1 ? key + "One" : key, { n, ...vars });
 const cmpWhy = res => { const s = res.status; return s === "single" ? t("cmpWhy_single", { p: dimName(res.changes[0]) })
-  : s === "multiple" ? t("cmpWhy_multiple", { n: res.changes.length, p: listJoin(res.changes.map(dimName)) })
-    : s === "unknown" ? t("cmpWhy_unknown", { p: listJoin(res.unknown.map(dimName)) })
-      : s === "incomparable" ? t("cmpWhy_incomparable", { p: listJoin(res.conflicts.map(dimName)) }) : t("cmpWhy_zero"); };
+  : s === "multiple" ? t("slipMultiple", { n: res.changes.length }) : s === "unknown" ? countWord("slipUnknown", res.unknown.length) : s === "incomparable" ? countWord("slipConflict", res.conflicts.length) : t("cmpWhy_zero"); };
 // The same status in a line, over the results it governs, with the way to the conditions in full.
-function cmpSlip(res, chk, read) {
+function cmpSlip(res, chk) {
   const down = () => { const n = $("compare").querySelector(".cmp-core"); n.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
   return el("div", { class: "cmp-slip", "data-status": chk.ok ? res.status : "invalid", role: "note" }, el("span", { class: "core-mark", "aria-hidden": "true" }),
-    el("div", null, el("p", { class: "slip-head" }, el("strong", { text: chk.ok ? CX.statusLabel(res.status, st.lang) : t("cmpInvalid") }), chk.ok && read !== "single" ? el("span", { text: t("cmpReadDesc") }) : null),
+    el("div", null, el("p", { class: "slip-head" }, el("strong", { text: chk.ok ? CX.statusLabel(res.status, st.lang) : t("cmpInvalid") })),
       el("p", { class: "slip-why", text: chk.ok ? cmpWhy(res) : t("cmpInvalidWhy", { r: chk.rule }) })),
-    el("button", { type: "button", class: "btn-quiet", onclick: down }, t("cmpSlipMore")));
+    el("button", { type: "button", class: "btn-quiet", onclick: down }, t(chk.ok && ["unknown", "incomparable", "multiple"].includes(res.status) ? "slipWhich" : "cmpSlipMore")));
 }
 
-// The contract's status, its three lists, the evidence eligibility, and how the numbers may be read.
+// The contract's status with its three lists, each a sentence that names its conditions (an empty list says nothing); beside
+// it, a mark in the margin and a sentence each: how the numbers may be read, what a condition or a replay means, and the
+// evidence eligibility.
 function cmpStatus(res, chk, read, A, B) {
   if (!chk.ok) return el("div", { class: "block cmp-core-block" },
     el("div", { class: "cmp-core", "data-status": "invalid" }, el("span", { class: "core-mark", "aria-hidden": "true" }),
@@ -299,8 +340,9 @@ function cmpStatus(res, chk, read, A, B) {
         el("p", { class: "core-why", text: t("cmpInvalidWhy", { r: chk.rule }) }))),
     el("p", { class: "cmp-read desc", role: "note" }, el("strong", { text: t("cmpReadDesc") }), " ", t("cmpReadDescWhy_invalid")));
   const s = res.status;
-  const dims = (key, list, cls) => [el("dt", { text: t(key) }),
-    el("dd", null, list.length ? list.map(id => el("span", { class: "dim " + cls, "data-dim": id, text: dimName(id) })) : el("span", { class: "faint", text: t("cmpDimNone") }))];
+  const dims = { change: res.changes, unknown: res.unknown, conflict: res.conflicts };
+  const line = k => (dims[k].length ? el("p", { class: "dim-line " + k }, countWord("dims_" + k, dims[k].length), dims[k].flatMap((id, i) => [i ? listJoin(["", ""]) : null, el("span", { class: "dim " + k, "data-dim": id, text: dimName(id) })]), t("sentenceEnd")) : null);
+  const order = s === "incomparable" ? ["conflict", "unknown", "change"] : s === "unknown" ? ["unknown", "change", "conflict"] : ["change", "unknown", "conflict"];
   const elig = x => listJoin(x.evidence.map(e => t("elig_" + e)));
   return el("div", { class: "block cmp-core-block" },
     el("div", { class: "cmp-core", "data-status": s },
@@ -308,13 +350,12 @@ function cmpStatus(res, chk, read, A, B) {
       el("div", { class: "core-body" },
         el("p", { class: "core-kicker", text: t("cmpCoreKicker") }),
         el("p", { class: "core-title", text: CX.statusLabel(s, st.lang) }),
-        el("p", { class: "core-why", text: cmpWhy(res) }))),
-    el("dl", { class: "cmp-dims" }, dims("cmpDimChanges", res.changes, "change"), dims("cmpDimUnknown", res.unknown, "unknown"), dims("cmpDimConflicts", res.conflicts, "conflict")),
+        el("div", { class: "core-why cmp-dims" }, s === "zero" ? el("p", { text: t("cmpWhy_zero") }) : null, order.map(line), s === "single" ? el("p", { text: t("dims_restSame") }) : null))),
+    el("div", { class: "core-notes" }, read === "single" ? el("p", { class: "cmp-read single", role: "note" }, t("cmpReadSingle", { p: dimName(res.changes[0]) }))
+      : el("p", { class: "cmp-read desc", role: "note" }, el("strong", { text: t("cmpReadDesc") }), " ", t("cmpReadDescWhy_" + s)),
     res.unknown.includes("tutorInference") ? el("p", { class: "cmp-caveat", text: t("cmpTutorInferenceUnknown") }) : null,
     replayNote(A, B),
-    el("p", { class: "small muted cmp-elig", text: t("cmpElig", { a: elig(res.a), b: elig(res.b) }) }),
-    read === "single" ? el("p", { class: "cmp-read single", role: "note" }, t("cmpReadSingle", { p: dimName(res.changes[0]) }))
-      : el("p", { class: "cmp-read desc", role: "note" }, el("strong", { text: t("cmpReadDesc") }), " ", t("cmpReadDescWhy_" + s)));
+    el("p", { class: "cmp-elig", text: t("cmpElig", { a: elig(res.a), b: elig(res.b) }) })));
 }
 
 // Which side's conversations were replayed from a recorded tape (B7-A R03): a replay is not reasoning turned off, a
@@ -394,7 +435,7 @@ function cmpResults(res, A, B) {
 // and the case is matched, and the case's status. An open case shows both sides' conversations side by side.
 function cmpCases(box, res, A, B, rerender) {
   const m = res.matched, delta = m.delta != null;
-  const chart = el("div", { class: "spread cmp glass", role: "table", "aria-label": t("cmpCells", { n: res.cells.length }), "data-plot": "cmp-cells", "data-widest": "58" });
+  const chart = el("div", { class: "spread cmp glass", role: "table", "aria-label": t("cmpCells", { n: res.cells.length }), "data-plot": "cmp-cells", "data-widest": "74" });
   chart.append(el("div", { class: "srow axis-row", role: "row" }, el("span", { role: "columnheader" }),
     el("span", { class: "bunch a", role: "columnheader" }, el("span", { class: "mk-label a", text: "A" }), el("span", { text: A.setup.tutor })),
     el("span", { class: "bunch b", role: "columnheader" }, el("span", { class: "mk-label b", text: "B" }), el("span", { text: B.setup.tutor })),

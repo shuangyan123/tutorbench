@@ -522,8 +522,10 @@ function renderCalibCompare() {
   const ids = list.map(b => b.batchId);
   if (!ids.includes(st.ccA) || !ids.includes(st.ccB)) [st.ccA, st.ccB] = M.defaultCalibrationPair(d) || [ids[1], ids[0]];
   const rerender = find => steady(() => { clear(box); renderCalibCompare(); relayout(); }, find);
-  const opts = list.map(b => [b.batchId, batchOption(b)]);
-  const book = el("div", { class: "book cmp-book" }, cmpPickers("ccmp", opts, st.ccA, st.ccB, (a, b) => { st.ccA = a; st.ccB = b; rerender(); }));
+  // The choice says the batch and its day; what the batch is for and how its student was asked to think stand on the page.
+  const day = b => { const x = b.finishedAt || b.createdAt; return x ? " · " + new Date(x).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric" }) : ""; };
+  const opts = list.map(b => [b.batchId, b.batchId + day(b)]), page = id => ({ name: batchOption(list.find(b => b.batchId === id)).split(" · ").slice(1).join(t("listComma")) });
+  const book = el("div", { class: "book cmp-book" }, cmpPickers("ccmp", opts, st.ccA, st.ccB, (a, b) => { st.ccA = a; st.ccB = b; rerender(); }, [page(st.ccA), page(st.ccB)]));
   box.append(book, sideStrip(book, { name: st.ccA }, { name: st.ccB }));
   const cmp = M.calibrationCompare(d, st.ccA, st.ccB), A = cmp.a, B = cmp.b;
   if (cmp.diagnostic) box.append(el("p", { class: "ccmp-diag", role: "note" }, el("strong", { text: t("ccmpDiag") }), " " + t(A.cls === B.cls ? "ccmpClassesSame" : "ccmpClasses", { a: tOr("clsWord_" + A.cls, t("cls_" + A.cls)), b: tOr("clsWord_" + B.cls, t("cls_" + B.cls)) })));
@@ -553,21 +555,30 @@ function renderCalibCompare() {
       el("div", { class: "track axis", role: "columnheader" }, [0, 25, 50, 75, 100].map(x => el("span", { style: "left:" + x + "%", text: x + (x === 100 ? "%" : "") }))),
       el("span", { class: "delta", role: "columnheader", text: "A → B" })));
     const frac = s => (s.pass == null ? "—" : s.pass) + "/" + s.runs;
+    const srowOf = (label, a, b, strong, sub, cell) => track => {
+      const open = cell && st.ccCell === cell;
+      return el("div", { class: "srow counts" + (strong ? " overall" : "") + (open ? " open" : ""), role: "row" },
+        el("span", { class: "card", role: "rowheader" }, cell ? cellPick(label, cell, open, () => { st.ccCell = open ? null : cell; rerender(() => cellButton(box, cell)); focusCell(box, cell); }) : el("span", { text: label }),
+          sub ? el("span", { class: "ccmp-sub", text: sub }) : null),
+        track, el("span", { class: "delta num", role: "cell", text: frac(a) + " → " + frac(b) }));
+    };
     const row = (label, a, b, strong, sub, cell) => {
-      const ra = a.pass == null || !a.runs ? null : a.pass / a.runs, rb = b.pass == null || !b.runs ? null : b.pass / b.runs;
+      const srow = srowOf(label, a, b, strong, sub, cell), ra = a.pass == null || !a.runs ? null : a.pass / a.runs, rb = b.pass == null || !b.runs ? null : b.pass / b.runs;
       const same = ra != null && rb != null && Math.round(ra * 50) === Math.round(rb * 50);
-      const track = el("div", { class: "track", role: "cell", style: "--stack:" + (same ? 2 : 1) });
+      const track = el("div", { class: "track", role: "cell", style: "--stack:" + (same && ra !== rb ? 2 : 1) });
+      // Alike on both sides: the two marks stand side by side over the one place, with the word between them.
+      if (ra != null && ra === rb) {
+        const mk = (k, s) => { const tip = t("ccmpCellTip", { s: k, k: label, p: s.pass, n: s.runs, w: s.rewrites }); return el("span", { class: "mk " + k.toLowerCase(), "data-tip": tip, "aria-label": tip, tabindex: "0" }, k); };
+        track.append(el("span", { class: "mk-same", style: `left:${ra * 100}%` }, mk("A", a), el("span", { class: "same-word", text: t("sameWord") }), mk("B", b)));
+        return srow(track);
+      }
       if (ra != null && rb != null) track.append(el("i", { class: "range", style: `left:${Math.min(ra, rb) * 100}%;width:${Math.abs(rb - ra) * 100}%` }));
       [["A", a, ra, 0], ["B", b, rb, same ? 1 : 0]].forEach(([k, s, r, stack]) => {
         if (r == null) return;
         const tip = t("ccmpCellTip", { s: k, k: label, p: s.pass, n: s.runs, w: s.rewrites });
         track.append(el("span", { class: "mk " + k.toLowerCase(), style: `left:${r * 100}%;--k:${stack}`, "data-v": r, "data-tip": tip, "aria-label": tip, tabindex: "0" }, k));
       });
-      const open = cell && st.ccCell === cell;
-      return el("div", { class: "srow counts" + (strong ? " overall" : "") + (open ? " open" : ""), role: "row" },
-        el("span", { class: "card", role: "rowheader" }, cell ? cellPick(label, cell, open, () => { st.ccCell = open ? null : cell; rerender(() => cellButton(box, cell)); focusCell(box, cell); }) : el("span", { text: label }),
-          sub ? el("span", { class: "ccmp-sub", text: sub }) : null),
-        track, el("span", { class: "delta num", role: "cell", text: frac(a) + " → " + frac(b) }));
+      return srow(track);
     };
     const rw = (a, b) => (a || b ? t("ccmpRewrites", { a, b }) : null);
     // Every cell, or only those where B passed a smaller share than A, worst first; a cell opens both sides' runs.

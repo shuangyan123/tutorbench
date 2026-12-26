@@ -556,19 +556,11 @@ h4.cmp-sub { margin: 0; font-size: 15px; font-weight: 600; }
 .cmp-settings .drow.is-change .dval { color: var(--ink); }
 .cmp-settings .drow.is-unknown .dstate { color: var(--ink-2); }
 .cmp-settings .drow.is-conflict .dstate { color: var(--crit-ink); font-weight: 600; }
-.cmp-dims { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; font-size: 15px; }
-.cmp-dims dt { color: var(--ink-2); }
-.cmp-dims dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
-.cmp-dims .dim { padding: 1px 9px; border: 1px solid var(--rule-strong); border-radius: 3px; font-size: 14.5px; color: var(--ink); overflow-wrap: anywhere; }
-.cmp-dims .dim.change { border-color: var(--ink); font-weight: 600; }
-.cmp-dims .dim.unknown { border-style: dashed; color: var(--ink-2); }
-.cmp-dims .dim.conflict { border-color: var(--crit-ink); color: var(--crit-ink); }
 .cmp-caveat, .cmp-replay { margin: 0; max-width: 92ch; padding-left: 12px; border-left: 1px dashed var(--rule-strong); font-size: 15px; color: var(--ink-2); text-wrap: pretty; }
 .cmp-elig { margin: 0; max-width: 110ch; text-wrap: pretty; }
 .cmp-read { margin: 0; max-width: 92ch; padding: 10px 16px; font-size: 15.5px; text-wrap: pretty; }
-.cmp-read.desc { border-left: 3px solid var(--serious); background: var(--surface-2); }
+
 .cmp-read.desc strong { color: var(--ink); }
-.cmp-read.single { border-left: 3px solid var(--accent); }
 .cmp-heads { display: grid; grid-template-columns: minmax(0, 1fr) minmax(12em, auto) minmax(0, 1fr); grid-template-areas: "a d b"; gap: 14px 32px; align-items: end; padding: 4px 0 18px; border-bottom: 1px solid var(--rule); }
 .cmp-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; min-width: 0; }
 .cmp-head.a { grid-area: a; }
@@ -1259,7 +1251,6 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
   .core-title { font-size: 21px; }
   .cmp-settings .drow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
   .cmp-settings .drow > .dpart { grid-column: 1 / -1; }
-  .cmp-dims { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .rates.agree { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rates.agree .rf-num { font-size: 30px; }
 }
