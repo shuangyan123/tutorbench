@@ -835,6 +835,33 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       checks += 2;
       if (sheets !== 1 || middle.own !== "#compare") failures.push(`observatory ${home}/observatory/: ${sheets} sheets are open, the one under the pointer is ${middle.own}`);
       if (!view.startsWith(`${home}/observatory/try/#compare`)) failures.push(`observatory ${home}/observatory/: a press on the sheet opened ${view}`);
+      // A plant on the overview's sheet says which conversation it is, and a press on it opens that one.
+      await visit(`${origin}${home}/observatory/`, 1);
+      await page.call(bringToMiddle, "[data-views] li:nth-child(1) figure");
+      await rest(600);
+      const spot = await page.evaluate(`(() => { const f = document.querySelector("[data-views] li:nth-child(1) figure").getBoundingClientRect(), lang = document.documentElement.dataset.lang === "zh" ? "zh" : "en", s = JSON.parse(document.querySelector("[data-spots]").textContent).overview[lang][30]; return { x: f.left + s[1] * f.width / 1000, y: f.top + (s[2] - 8) * f.width / 1000, id: JSON.parse(document.querySelector("[data-plate-data]").textContent).runs[s[0]].r }; })()`);
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: spot.x - 4, y: spot.y });
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: spot.x, y: spot.y });
+      await rest(500);
+      const slip = await page.evaluate(`document.querySelector(".ob-slip")?.textContent.trim() || ""`);
+      await page.navigation(() => page.click(spot.x, spot.y));
+      const own = await page.evaluate("location.pathname + location.hash");
+      checks += 2;
+      if (!slip) failures.push(`observatory ${home}/observatory/: a plant on the overview's sheet says nothing`);
+      if (own !== `${home}/observatory/try/#overview?run=${spot.id}`) failures.push(`observatory ${home}/observatory/: a press on a plant of the sheet opened ${own}, not ${spot.id}`);
+      // "Open the sample" carries the bed over; whatever happens on the way, the tool ends with all its rows drawn.
+      await visit(`${origin}${home}/observatory/`, 1);
+      await page.call(bringToMiddle, ".cx-actions .cta-ink");
+      const open = await page.call(locate, ".cx-actions .cta-ink", 0);
+      await page.navigation(() => page.click(open.x, open.y));
+      const bed = await page.evaluate(`(async () => {
+        const fields = () => [...document.querySelectorAll("#board .tutors .field")];
+        const drawn = (f) => { const c = f.querySelector("canvas.glass-row"); if (!c || !c.width || f.away) return false; const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) return true; return false; };
+        for (let i = 0; i < 120 && !(fields().length && fields().every(drawn) && !document.querySelector(".arrive")); i += 1) await new Promise((done) => setTimeout(done, 100));
+        return { hash: location.hash, rows: fields().length, drawn: fields().filter(drawn).length, left: document.querySelectorAll(".arrive").length };
+      })()`);
+      checks += 1;
+      if (!(bed.hash.startsWith("#overview") && bed.rows === 5 && bed.drawn === 5 && !bed.left)) failures.push(`observatory ${home}/observatory/: "Open the sample" left ${JSON.stringify(bed)}`);
     }
     // Print: the controls are for the screen only.
     await page.viewport(1440, 900);
