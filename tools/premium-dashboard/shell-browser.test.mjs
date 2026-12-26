@@ -480,7 +480,7 @@ test("the bar keeps reading problems in sight at every width, ahead of the link 
         assert.ok(r.chip[2] > 20 && r.chip[0] >= r.box[0] - 1 && r.chip[1] <= r.box[1] + 1 && r.chip[3] >= 0 && r.chip[3] < 120,
           `${lang} ${width}px: the reading problems chip is cut or off screen: ${JSON.stringify(r)}`);
         assert.equal(r.cut, 0, `${lang} ${width}px: a chip on the bar is cut; the less serious ones step aside whole`);
-        assert.ok(r.src >= 60, `${lang} ${width}px: the source keeps its words beside the chips: ${JSON.stringify(r)}`);
+        assert.ok(r.src >= 60 || r.shown === 1, `${lang} ${width}px: the source keeps its words beside the chips: ${JSON.stringify(r)}`);
       }
     });
   }

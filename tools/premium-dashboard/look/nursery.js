@@ -53,17 +53,21 @@ const NURSERY = (() => {
     box.addEventListener("pointermove", e => { if (e.pointerType === "touch") return; const b = e.target.closest(".bp"); if (b !== box.bed.hand) { box.bed.hand = b; run(box); } });
     box.addEventListener("pointerleave", () => { if (box.bed.hand) { box.bed.hand = null; run(box); } });
     // As tall as the bed it takes the place of, from the start: a redraw never moves what stands under it.
-    if (sizes.has(id)) spaced(box, ...sizes.get(id));
+    if (sizes.has(id)) { const [w, h, tall] = sizes.get(id); spaced(box, w, h); low(box, w, h, tall); }
     if (seen) seen.observe(box); else window.setTimeout(() => lay(box), 0);
     return box;
   }
+  // The rows of a bed that is a table, each with its cells: one where nothing has come up yet needs no room above the earth.
+  const lines = box => [...box.querySelectorAll("tbody tr")].map(tr => [...tr.querySelectorAll(".bed-row")]);
+  function low(box, w, h, tall) { if (tall) lines(box).forEach((row, i) => row.forEach(n => { if (tall[i] || h < w) n.style.removeProperty("--bh"); else n.style.setProperty("--bh", Math.round(w * .82) + "px"); })); }
   function lay(box) {
     const b = box.bed, spots = [...box.querySelectorAll(".bp")];
     if (!box.clientWidth || !spots.length) { b.c.width = 0; return; }
     const css = window.getComputedStyle(box), rows = [...box.querySelectorAll(".bed-row")], few = Number(css.getPropertyValue("--bed-least")) || 26, wide = Number(css.getPropertyValue("--bed-most")) || 62;
     const w = Math.max(few, Math.min(wide, ...rows.map(r => Math.floor(r.clientWidth / Math.max(1, r.children.length)))));
     const h = Math.round(w * (spots.some(s => ["open", "wait", "growing", "left"].includes(s.dataset.s)) ? 1.98 : spots.some(s => s.dataset.s === "sown") ? 1.55 : .82));
-    if (b.w !== w || b.h !== h) { b.w = w; b.h = h; sizes.set(b.id, [w, h]); spaced(box, w, h); }
+    const tall = lines(box).map(r => r.some(n => n.querySelector('[data-s="open"], [data-s="wait"], [data-s="growing"], [data-s="left"]')));
+    if (b.w !== w || b.h !== h || String(b.tall) !== String(tall)) { b.w = w; b.h = h; b.tall = tall; sizes.set(b.id, [w, h, tall]); spaced(box, w, h); low(box, w, h, tall); }
     const o = box.getBoundingClientRect(), was = beds.get(b.id), now = window.performance.now(), kept = new Map(), first = !was;
     let late = 0;
     b.at = spots.map((s, i) => {

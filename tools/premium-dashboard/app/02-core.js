@@ -133,7 +133,7 @@ const timed = iso => (iso ? { "data-tip": when(iso), text: whenShort(iso) } : { 
 // figure needs for two of its digits, from two to four. The whole figure stands in the hover where some of it is left out.
 function usdColumn(values) {
   const least = Math.min(...values.filter(x => typeof x === "number" && x !== 0).map(Math.abs)), d = least < .01 ? 4 : least < .1 ? 3 : 2;
-  return x => (typeof x !== "number" ? { text: "—" } : { text: "$" + x.toFixed(d), "data-tip": Number(x.toFixed(d)) === x ? null : "$" + Number(x.toPrecision(12)) });
+  return x => (typeof x !== "number" ? { text: "—" } : { text: "$" + x.toFixed(d), "data-v": x, "data-tip": Number(x.toFixed(d)) === x ? null : "$" + Number(x.toPrecision(12)) });
 }
 
 // ---------- DOM helpers ----------

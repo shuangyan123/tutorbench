@@ -22,7 +22,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, fig, NURSERY, fmtInt, oneOf, langShort, DEMO, M, PR, WB, WB_CAL_FIELDS, clear, crypto, el, ident, leadTitle, neProto, prChooser, prLive, prSwitch,
+/* global $, svg, fig, NURSERY, fmtInt, oneOf, langShort, DEMO, M, PR, WB, WB_CAL_FIELDS, clear, crypto, el, ident, leadTitle, neProto, prChooser, prLive, prSwitch,
   preBlock, render, renderProto, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd,
   wbConfirm, wbConfirmed, wbErrorWord, wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate,
   wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState, wbTakePlan, wbTouch, wbUsd, workbenchAvailable */
@@ -621,7 +621,7 @@ function neQuickRows(form, d, r) {
   form.append(neRow("tutor", t("wbTutors"), neChoices("radio", "ne-tutor", neTutorItems(c), d.tutors || [], neRefreshAfter(v => { d.tutors = [v]; })), { group: true }));
   form.append(...neCardRows(d));
   form.append(neRow("lang", t("wbLanguages"), neChoices("radio", "ne-lang", neLangItems(c.languages), d.languages || [], neRefreshAfter(v => { d.languages = [v]; })), { group: true }));
-  form.append(neRow("repeats", t("wbRepeats"), neNumber("ne-repeats", d.repeats, "1", "1", v => { d.repeats = v; }), { for: "ne-repeats", tip: t("neRepeatsTip") }));
+  form.append(neRow("repeats", t("wbRepeats"), neSteps(neNumber("ne-repeats", d.repeats, "1", "1", v => { d.repeats = v; })), { for: "ne-repeats", tip: t("neRepeatsTip") }));
   form.append(neRunRow(d));
   const j = neJudgeRow(d, r);
   if (j) form.append(j);
@@ -649,7 +649,7 @@ function neFullRows(form, d, r) {
     const cur = d.languages || [];
     d.languages = on ? [...cur, v] : cur.filter(x => x !== v);
   })), { group: true, note: d.languages && d.languages.some(l => !c.languages.includes(l)) ? t("neLangAdded") : null }));
-  form.append(neRow("repeats", t("wbRepeats"), neNumber("ne-repeats", d.repeats, "1", "1", v => { d.repeats = v; }), { for: "ne-repeats", tip: t("neRepeatsTip") }));
+  form.append(neRow("repeats", t("wbRepeats"), neSteps(neNumber("ne-repeats", d.repeats, "1", "1", v => { d.repeats = v; })), { for: "ne-repeats", tip: t("neRepeatsTip") }));
   group("panel");
   form.append(neFixed(c, d, false));
   group("budget");
@@ -676,6 +676,19 @@ function neFullRows(form, d, r) {
 }
 // A number field: empty is null where the config may leave the value out; a value that is not a number keeps the
 // field's text and is reported by the page's checks.
+// A small whole number: a step down and up beside it, and drawn sideways with the mouse it goes along.
+function neSteps(input) {
+  const set = v => { const n = Math.max(Number(input.min) || 0, v); if (!Number.isSafeInteger(n) || String(n) === input.value) return; input.value = String(n); input.dispatchEvent(new window.Event("input", { bubbles: true })); };
+  const step = (by, d) => { const s = svg("svg", { class: "ico", viewBox: "0 0 20 20", "aria-hidden": "true" }); s.append(svg("path", { d })); return el("button", { type: "button", class: "ne-by", tabindex: "-1", "aria-label": t(by < 0 ? "neLess" : "neMoreOne"), onclick: () => set((Number(input.value) || 0) + by) }, s); };
+  input.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "mouse" || e.button || document.activeElement === input) return;
+    const x = e.clientX, from = Number(input.value) || 0; let went = false;
+    const move = ev => { const d = Math.round((ev.clientX - x) / 13); if (!went && Math.abs(ev.clientX - x) < 6) return; went = true; ev.preventDefault(); set(from + d); };
+    const up = () => { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); document.removeEventListener("pointercancel", up); if (went) input.blur(); };
+    document.addEventListener("pointermove", move); document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
+  });
+  return el("span", { class: "ne-steps" }, step(-1, "M5 10h10"), input, step(1, "M5 10h10M10 5v10"));
+}
 function neNumber(id, value, step, min, set, opts) {
   const o = opts || {};
   return el("input", { id, type: "number", step, min, value: value ?? "", placeholder: " ", inputmode: "decimal", class: "ne-num",

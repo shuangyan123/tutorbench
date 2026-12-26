@@ -145,7 +145,7 @@ html[data-rail="compact"] .rail-lately { display: none; }
 .secnav:is(:hover, .open, :has(li button:focus-visible)) .lab { display: inline-flex; animation: lab-in .22s ease-out both; } @keyframes lab-in { from { opacity: 0; } }
 .secnav:is(:hover, .open, :has(li button:focus-visible)) ol::before { content: ""; position: absolute; inset: -14px -6px -14px -22px; border-radius: 3px; background: var(--grain), var(--sheet); box-shadow: 0 0 0 1px rgba(14, 15, 20, .07), 0 24px 50px -20px rgba(30, 34, 60, .4); animation: lab-in .18s ease-out both; }
 .sec-now { position: absolute; right: 4px; top: calc(100% + 10px); display: grid; gap: 6px; margin: 0; justify-items: end; text-align: right; font: 14px/1.25 var(--display); color: var(--ink-2); white-space: nowrap; pointer-events: none; }
-.sec-now b { display: block; font: 400 16px/1.1 var(--display); color: var(--ink); }
+.sec-now b { display: block; font: 400 16px/1.1 var(--display); color: var(--ink); writing-mode: horizontal-tb; } .sec-now > span { display: grid; gap: 8px; justify-items: center; } .sec-now .sec-word { writing-mode: vertical-rl; letter-spacing: .08em; max-height: 34vh; overflow: hidden; text-overflow: ellipsis; }
 .secnav:is(:hover, .open, :has(li button:focus-visible)) .sec-now { opacity: 0; }
 /* A margin too narrow for the dashes keeps one dot; pointed at or pressed, it opens the same list. */
 .secnav .sec-dot { display: none; }
@@ -1558,3 +1558,40 @@ button.st-src { border: 0; border-radius: 0; background: none; padding: 2px 0; f
 #desk-past .desk-line.seen > :not(.desk-seen) { opacity: .66; }
 @media print { .desk-past, .desk-shelf, .desk-mark-slip { display: none; } .desk-last { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .desk-line.back::before { animation: none; } .desk-say { transition: none; } .landing .desk-mark-slip { animation: none; } }
+
+/* ---------- a new evaluation and the workbench, second part of the 200 points ---------- */
+.rf-sub { word-break: keep-all; overflow-wrap: anywhere; }
+/* Two covers beside each other: a whole plant, or one leaf. */
+.pr-opt { position: relative; align-content: end; min-height: 178px; overflow: hidden; padding-right: 210px; background: linear-gradient(100deg, rgba(255, 255, 255, .55), rgba(228, 232, 246, .5)); } .pr-art { position: absolute; right: 0; bottom: 0; width: 250px; height: 178px; opacity: .5; transition: opacity .3s, transform .5s cubic-bezier(.2, .8, .2, 1); transform-origin: 60% 100%; } .pr-opt:is(:hover, [aria-pressed="true"]) .pr-art { opacity: 1; } .pr-opt:hover .pr-art { transform: scale(1.03); }
+.pr-opt[aria-pressed="true"] { background: linear-gradient(100deg, #fff 40%, #eef0fa); } .pr-opt-name, .pr-opt-line, .pr-opt-state { position: relative; }
+.pr-opt-state { text-wrap: balance; } .pr-opt[data-proto="tutoreval"] { padding-right: 158px; }
+@media (max-width: 1500px) { .pr-opt, .pr-opt[data-proto="tutoreval"] { min-height: 150px; padding-right: 104px; } .pr-art { right: -34px; } .pr-opt[data-proto="tutoreval"] .pr-art { right: -64px; } }
+@media (max-width: 700px) { .pr-opt, .pr-opt[data-proto="tutoreval"] { min-height: 138px; } }
+/* A whole number with a step on either side. */
+.ne-steps { display: inline-flex; align-items: center; gap: 6px; } .ne-steps input.ne-num { width: 3.2em; text-align: center; appearance: textfield; -moz-appearance: textfield; font: 400 24px/1.2 var(--display); font-variant-numeric: lining-nums; } .ne-steps input::-webkit-inner-spin-button { appearance: none; margin: 0; } .ne-steps input:not(:focus) { cursor: ew-resize; }
+.ne-by { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; } .ne-by .ico { width: 18px; height: 18px; } .ne-by:hover { background: var(--hover); color: var(--ink); } @media (pointer: coarse) { .ne-by { width: 44px; height: 44px; } }
+/* An option to a line; a name too long for its line gives from its middle. */
+.typed-part { display: block; } .typed-part.arg { display: flex; white-space: pre; border-radius: 2px; } .typed-part.arg[data-tip]:hover { background: var(--accent-wash); } .tvs { display: flex; min-width: 0; } .tv { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .tv-end { flex: none; }
+@media (max-width: 700px) { .typed-part.arg { display: block; white-space: pre-wrap; } .tvs { white-space: pre; padding-left: 2ch; } }
+/* The batch, once. */
+.wb-mast { display: grid; gap: 8px; justify-items: start; } #wb-batch { font-size: 15px; }
+/* The bed: one piece of ground, its rows side by side. */
+.wb-progress-bed table.wb-matrix, .wb-matrix-box.nursery table.wb-matrix { border-collapse: separate; border-spacing: 0; } .wb-matrix-box.nursery tbody :is(th, td) { border: 0; padding-block: 0 4px; } .wb-matrix-box.nursery tbody tr:first-child :is(th, td) { padding-top: 22px; } .wb-matrix-box.nursery tbody tr:last-child :is(th, td) { padding-bottom: 16px; }
+.wb-matrix-box.nursery tbody td { background: rgba(214, 219, 236, .36); } .wb-matrix-box.nursery tbody td:nth-child(2) { padding-left: 16px; } .wb-matrix-box.nursery tbody td:last-child { padding-right: 16px; } .wb-matrix-box.nursery tbody tr:first-child td { box-shadow: inset 0 11px 16px -14px rgba(34, 38, 76, .38); }
+.wb-matrix-box.nursery thead th:nth-child(2) { padding-left: 16px; } .wb-matrix-box.nursery tbody th.wb-seat { padding-bottom: 8px; }
+/* What each model may cost, one after another on one thin ruler. */
+.wb-calls-box table.wb-calls { max-width: none; width: 100%; } .wb-share { width: 40%; } td.wb-share { padding-left: clamp(24px, 4vw, 80px) !important; padding-right: 0 !important; } th.wb-share { padding-left: clamp(24px, 4vw, 80px) !important; } .wb-share-line { position: relative; display: block; height: 14px; border-bottom: 1px solid var(--rule-strong); } .wb-share-line i { position: absolute; bottom: -1px; height: 8px; background: repeating-linear-gradient(115deg, var(--accent) 0 1px, transparent 1px 4px); border-bottom: 1px solid var(--ink); } .wb-share-line i.thin { min-width: 3px; background: var(--accent); }
+@media (max-width: 900px) { .wb-share { display: none; } }
+/* The course of the batch: a stretch for each execution, a knot where it stopped. */
+.wb-inv-box { display: grid; gap: 18px; } table.wb-inv { max-width: none; width: 100%; } .wb-course { position: relative; list-style: none; margin: 58px 8px 66px; padding: 0; height: 2px; background: repeating-linear-gradient(90deg, var(--mark-3) 0 3px, transparent 3px 9px) 0 50% / 100% 1px no-repeat; } .wb-course li { position: static; }
+.wb-leg .leg { position: absolute; top: 0; left: var(--from); width: calc(var(--to) - var(--from)); height: 2px; background: var(--ink); } .wb-leg:first-child::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); } .wb-knot { position: absolute; left: var(--to); top: -15px; width: 32px; height: 32px; margin-left: -16px; border: 0; border-radius: 50%; padding: 0; background: none; cursor: pointer; }
+.wb-knot .knot { position: absolute; inset: 9px; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--sheet); transition: transform .2s; } .done .knot { background: var(--ink); } .going .knot { border-style: dotted; } .cut .knot::before, .cut .knot::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 1.4px; margin: -.7px 0 0 -3.5px; background: var(--ink); transform: rotate(45deg); } .cut .knot::after { transform: rotate(-45deg); } .wb-knot:is(:hover, [aria-expanded="true"]) .knot { transform: scale(1.3); }
+.wb-knot .said { position: absolute; top: 34px; left: 8px; display: grid; gap: 1px; width: max-content; max-width: 320px; text-align: left; font-size: 14px; line-height: 1.4; color: var(--ink-3); } .wb-knot .said b { font: 400 18px/1.3 var(--display); color: var(--ink); } .up .said { top: auto; bottom: 36px; } .late .said { left: auto; right: 8px; text-align: right; } .wb-rest { color: var(--ink-3); font-size: 14px; } .wb-rest > span { position: absolute; right: 0; bottom: 10px; }
+@media (max-width: 700px) { .wb-knot .said { max-width: 46vw; } }
+/* For those who type the commands. */
+.wb-hand { padding-block: 26px; } .wb-hand > details > summary { font: 400 21px/1.4 var(--display); color: var(--ink-2); } .wb-hand > details[open] > summary { margin-bottom: 14px; color: var(--ink); } .wb-hand > details > * + * { margin-top: 18px; }
+/* No plan yet: the lower half of the form's sheet, folded over, with what to do next on it; a plan unfolds from there. */
+.wb-plate.folded { padding-block: 22px 26px; gap: 6px; border-top: 0 !important; background: linear-gradient(180deg, rgba(118, 126, 172, .2), rgba(150, 158, 196, .07) 14px, rgba(255, 255, 255, .5) 60px, rgba(238, 241, 250, .7)); box-shadow: inset 0 1px 0 rgba(90, 98, 146, .3), inset 0 2px 0 #fff; } .wb-plate.folded h2 { font-size: 24px; color: var(--ink-2); } .wb-plate.folded > p { margin: 0; font-size: 16px; color: var(--ink-2); max-width: 62ch; }
+@media (max-width: 700px) { .wb-inv-cap > span { display: block; max-width: calc(100vw - 2 * var(--pad-x, 22px) - 8px); text-align: left; } }
+@media (prefers-reduced-motion: reduce) { .pr-art, .wb-knot .knot { transition: none; } }
+@media print { .wb-course { break-inside: avoid; } .ne-by { display: none; } }

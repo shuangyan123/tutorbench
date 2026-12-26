@@ -604,7 +604,7 @@ function secSet(i) {
     if (beside.includes(SEC.list[Number(b.getAttribute("data-sec"))])) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
   }
   // Under the dashes, upright as everything else: the number of the plate being read and its word.
-  clear($("secnav-now")).append(...beside.map(s => el("span", null, el("b", { text: s.no }), s.kind ? " " + s.kind : "")));
+  clear($("secnav-now")).append(...beside.map(s => el("span", null, el("b", { text: s.no }), s.kind ? el("span", { class: "sec-word", text: s.kind }) : null)));
 }
 // The dot of a narrow window: a press opens the list and leaves it open until a plate is chosen, Escape or a press elsewhere.
 function secOpen(open) {

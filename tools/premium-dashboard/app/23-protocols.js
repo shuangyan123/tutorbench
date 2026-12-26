@@ -20,7 +20,7 @@
 //   eligibility; its result joins the catalogue as a TutorEval result and never Premium's numbers, never an evidence pack.
 // - What the contract does not give (the tutor's model, money, coverage, why a run failed) is said not to be given.
 "use strict";
-/* global plateNo, $, AbortController, DEMO, IN, T, TextDecoder, WB_TOKEN, WB_VIEWS, clear, collectInstruments, el, fig,
+/* global GLASS, calm, plateNo, $, AbortController, DEMO, IN, T, TextDecoder, WB_TOKEN, WB_VIEWS, clear, collectInstruments, el, fig,
   helperAsk, ident, leadTitle, neModeNow, neStage, neState, neTouch, openDossier, render,
   roman, st, t, techDetails, wbAlert, wbLiveRedraw, wbState */
 /* exported PR, neProto, prChooser, prLive, prSwitch, renderProto, teActive */
@@ -47,12 +47,32 @@ function prChooser() {
   const box = el("div", { class: "pr-opts", id: "pr-choose", role: "group", "aria-labelledby": "pr-choose-k" });
   for (const p of PR.PROTOCOLS) {
     const on = p.id === now;
-    box.append(el("button", { type: "button", class: "pr-opt", "data-proto": p.id, "aria-pressed": on ? "true" : "false", onclick: () => prSet(p.id) },
+    box.append(el("button", { type: "button", class: "pr-opt", "data-proto": p.id, "aria-pressed": on ? "true" : "false", onclick: () => prSet(p.id) }, prCover(p.id, on),
       el("span", { class: "pr-opt-name", text: t("prName_" + p.id) }),
       el("span", { class: "pr-opt-line", text: t("prLine_" + p.id) }),
       el("span", { class: "pr-opt-state", text: t("prFormal_" + p.id) })));
   }
   return el("div", { class: "pr-choose" }, el("span", { class: "kicker", id: "pr-choose-k", text: t("prTitle") }), box, prTable());
+}
+// What each protocol looks at, on its cover: a whole plant, every turn of a conversation a length of its stem; or one leaf, the
+// answer to one question.
+let prDrawn = null;
+function prCover(id, on) {
+  const small = window.innerWidth <= 1500, W = small ? 190 : 250, H = small ? 138 : 178, z = H / 178, c = el("canvas", { class: "pr-art", "aria-hidden": "true", width: "0", height: "0" }), fresh = on && prDrawn !== null && prDrawn !== id && !calm();
+  if (on) prDrawn = id;
+  const paint = u => {
+    const L = GLASS.fit(document.createElement("canvas"), W, H), e = 1 - (1 - u) ** 3;
+    if (id === "premium") GLASS.draw(L.g, { n: 6, levels: [2, 1, 3, 1, 2, 0], leaks: new Set(), left: false, kind: "good" }, { x: 138 * z, y: H + 26 * z, step: 22 * z, k: 39 * z, dpr: L.dpr, seed: .37, lean: .05, grow: e });
+    else { L.g.save(); L.g.translate(72 * z, 148 * z); L.g.rotate(-.5 - .16 * (1 - e)); GLASS.part(L.g, "leaf3r", 104 * z * (.82 + .18 * e), L.dpr); L.g.restore(); }
+    const { g } = GLASS.fit(c, W, H);
+    GLASS.shade(g, L.g.canvas, W, H, 9, 5, .3); g.drawImage(L.g.canvas, 0, 0, W, H);
+  };
+  GLASS.whenReady(() => {
+    if (!fresh) { paint(1); return; }
+    const t0 = window.performance.now(), tick = now => { if (!c.isConnected && now - t0 > 80) return; const u = Math.min(1, (now - t0) / 900); paint(u); if (u < 1) window.requestAnimationFrame(tick); };
+    window.requestAnimationFrame(tick);
+  });
+  return c;
 }
 // How each protocol counts, one column each, from the registry's words. Nothing in one column is reckoned from the other.
 function prTable() {
