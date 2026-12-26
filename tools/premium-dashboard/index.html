@@ -489,7 +489,6 @@ html[data-rail="drawer"] .ver-cmd .wb-copy { margin-left: -10px; }
 .range { position: absolute; bottom: 15px; height: 1px; background: var(--mark-3); }
 .mk { position: absolute; bottom: calc(15px + var(--k, 0) * 24px); transform: translate(-50%, 50%); width: 23px; height: 23px; padding: 0; border: 1px solid var(--ink-2); border-radius: 50%; background: var(--sheet); display: grid; place-items: center; font-family: var(--display); font-size: 14px; line-height: 1; color: var(--ink); }
 .mk:hover { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
-.mk.pending::after { content: ""; position: absolute; top: -4px; right: -4px; width: 7px; height: 7px; border-radius: 50%; border: 1px dashed var(--mark-3); background: var(--sheet); }
 .delta { text-align: right; font-family: var(--display); font-size: 17px; color: var(--ink-2); font-variant-numeric: lining-nums tabular-nums; }
 .axis-row .delta { font-family: var(--font); font-size: 13px; color: var(--ink-3); }
 
@@ -1175,14 +1174,14 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
 }
 @media (max-width: 860px) {
   .tutor { grid-template-columns: 4em minmax(0, 1fr); gap: 10px 20px; }
-  .tutor .who { grid-column: 1 / -1; min-height: 0; }
+  .tutor .who-cell { grid-column: 1 / -1; min-height: 0; }
 }
 @media (max-width: 560px) {
   :root { --spw: 17px; --sph: 51px; --pad-x: 22px; }
   h2 { font-size: 22px; }
   .sec { padding: 34px 22px 40px; gap: 26px; }
   .tutor { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who rate" "field field"; gap: 12px 16px; align-items: center; }
-  .tutor .who { grid-area: who; grid-column: auto; }
+  .tutor .who-cell { grid-area: who; grid-column: auto; }
   .tutor .rate { grid-area: rate; min-height: 0; }
   .tutor .field { grid-area: field; }
   .tutor .rate .num, .ask .n { font-size: 34px; }

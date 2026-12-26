@@ -2944,6 +2944,16 @@ Object.assign(T.en, {
   about_runs: "Every conversation, one line each.", about_calibration: "How well the simulated student plays its part.", about_probes: "The same question asked again: is the answer steady?", about_instruments: "Results of other evaluation systems, read as they are.",
 });
 
+// ---------- the look, third round (2026-12): the plates, the lists, the pages for a phone and for paper ----------
+Object.assign(T.zh, {
+  keyFold: "收起图例", keyOpen: "看图例", mixedShort: "混了不同的{p}", keyPending: "带花蕾的：还有待审",
+  slipPassed: "通过 {p} 段，共 {n} 段", slipCost: "一段花 {c}", slipCostAbout: "一段花 {c}，部分是估算", slipWait: "等一次回复 {s}",
+});
+Object.assign(T.en, {
+  keyFold: "Fold the key", keyOpen: "Show the key", mixedShort: "More than one {p}", keyPending: "With a bud: some still need review",
+  slipPassed: "{p} of {n} passed", slipCost: "{c} a conversation", slipCostAbout: "{c} a conversation, partly estimated", slipWait: "{s} for a reply",
+});
+
 // The synthetic sample writes a few remarks in English only. A Chinese page shows them in Chinese; the files keep their own
 // words, and any other file's words stay as they are.
 const SAMPLE_ZH = {

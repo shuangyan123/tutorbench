@@ -2,9 +2,9 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DROPS, GLASS, M, SEEN, WB_TOKEN, syncHash, cardsOf, clear, code, deskPhoto, el, fmtInt, goChapter, isEval, kindLabel,
+/* global $, DROPS, GLASS, M, SEEN, WB_TOKEN, views, syncHash, cardsOf, clear, code, deskPhoto, el, fmtInt, goChapter, isEval, kindLabel,
   kindOf, langShort, loadSample, openRun, pip, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText */
-/* exported SORTS, flowerMark, markSeen, SPH, SPW, SP_ROOM, cellPick, dropTabs, focusCell, h3, head, leadTitle, pairRow, partInText, promptName,
+/* exported SORTS, bedOf, flowerMark, moveBed, overviewBed, markSeen, SPH, SPW, SP_ROOM, cellPick, dropTabs, focusCell, h3, head, leadTitle, pairRow, partInText, promptName,
   renderAttention, renderBoard, renderSpread, renderStart, renderTrend, renderValue, spotText, tutorKeys, tutorRows */
 
 // ---------- Start: the ways in, when nothing is loaded ----------
@@ -158,7 +158,25 @@ function specimenKey(vs) {
   const n = k => vs.filter(v => PICKS[k](v)).length;
   return plantKey({ n: 5, levels: [2, 2, 3, 1, 1], leaks: new Set([3]), left: false, kind: "good" }, .42, [
     [t("keyHead"), t(GLASS.MIXED ? "keyHeadMixed" : "keyHeadIs"), "head"], [t("keyRed"), t("keyRedIs"), 3, "crit", pickButton("leak", t("keyRed"), n("leak"))], [t("keyStem"), t(vs.some(v => GLASS.fold(specimenData(v)).cuts) ? "keyStemCut" : "keyStemIs"), 1.5], [t("keyLeaf"), t("keyLeafIs"), 1]],
-  [["good", t("good")], ["flawed", t("flawed")], ["fail", t("fail")], ["bud", t("legendPending")]].map(([kind, word]) => [kind, pickButton(kind, word, n(kind))]));
+  [["good", t("good")], ["flawed", t("flawed")], ["fail", t("fail")], ["bud", t("legendPending")]].map(([kind, word]) => [kind, pickButton(kind, word, n(kind))]), true);
+}
+// Who knows the key by heart may fold it to one small flower and the line of heads; this browser remembers it.
+const KEY_FOLD = "teachometry-observatory-key";
+let keyFolded = (() => { try { return localStorage.getItem(KEY_FOLD) === "1"; } catch { return false; } })();
+function foldKey(box) {
+  const key = box.querySelector(".key"), below = box.querySelector(".tutors"), was = below && below.getBoundingClientRect().top;
+  keyFolded = !keyFolded;
+  try { if (keyFolded) localStorage.setItem(KEY_FOLD, "1"); else localStorage.removeItem(KEY_FOLD); } catch { /* storage unavailable: it holds for this page only */ }
+  wearKey(key);
+  keyLines(key);
+  if (!below || calm()) return;
+  below.animate([{ transform: `translateY(${was - below.getBoundingClientRect().top}px)` }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(.3, .75, .2, 1)" });
+  key.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
+}
+function wearKey(key) {
+  const b = key.querySelector(".key-fold");
+  key.classList.toggle("small", keyFolded);
+  b.setAttribute("aria-expanded", keyFolded ? "false" : "true"); b.lastChild.textContent = t(keyFolded ? "keyOpen" : "keyFold");
 }
 // A word of the key that stands for a kind of conversation lights all of them while it is pointed at; pressed, it keeps
 // them lit until it is pressed again (or Escape).
@@ -192,11 +210,14 @@ function flowerMark(kind, cls, size = 44) {
 // A plant with its parts named. Each row of words is [name, meaning, part, class]: the part is "head", "seed", the number
 // of a leaf, or a joint and a half for a length of stem. Under it the kinds of head, drawn as the plate draws them.
 const KEY = { W: 132, STEP: 25, K: 36 };
-function plantKey(example, seed, rows, heads) {
+function plantKey(example, seed, rows, heads, folds) {
   const fig = el("canvas", { class: "key-plant", "aria-hidden": "true" }), H = Math.round(example.n * KEY.STEP + (example.kind === "fail" ? .86 : 1.97) * KEY.K);
   GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(fig, KEY.W, H); fig.joints = GLASS.draw(g, example, { x: KEY.W / 2 - 8, y: H - 3, step: KEY.STEP, k: KEY.K, dpr, seed }); keyLines(fig.closest(".key")); });
-  return el("figure", { class: "key" }, fig, el("dl", null, rows.map(([name, is, part, cls, node]) => el("div", { class: cls || null, "data-part": String(part) }, el("dt", null, node || name), el("dd", { text: is })))),
-    svg("svg", { class: "key-lines", "aria-hidden": "true" }), el("div", { class: "heads" }, heads.map(([kind, word]) => el("span", null, flowerMark(kind, "key-head"), word))));
+  const key = el("figure", { class: "key" }, fig, el("dl", null, rows.map(([name, is, part, cls, node]) => el("div", { class: cls || null, "data-part": String(part) }, el("dt", null, node || name), el("dd", { text: is })))),
+    svg("svg", { class: "key-lines", "aria-hidden": "true" }), el("div", { class: "heads" }, heads.map(([kind, word]) => el("span", null, flowerMark(kind, "key-head"), word)),
+      folds ? el("button", { type: "button", class: "btn-quiet key-fold", onclick: () => foldKey($("board")) }, el("span")) : null));
+  if (folds) wearKey(key);
+  return key;
 }
 // Each word of the key is tied to the part it names.
 function keyLines(key) {
@@ -252,7 +273,13 @@ function glassFields(root) {
       f.scale = { k, step, cw }; f.slide = slide; f.row = i;
       for (const b of f.querySelectorAll(".sp")) b.plant.stand = upright(b.plant, f.scale, cw);
     });
-    for (const f of fields) placePlants(f);
+    // Groups that wait for a reason stand in lines: a line is as high as its own tallest plant.
+    for (const f of fields) {
+      const groups = [...f.querySelectorAll(".why-group")], tall = g => Math.max(k * 1.4, ...[...g.querySelectorAll(".sp")].map(b => GLASS.height(b.plant.shown, step, k)));
+      for (const g of groups) g.style.removeProperty("--fh");
+      for (const [, line] of M.groupBy(groups.map(g => [g.offsetTop, g]), x => x[0])) { const h = Math.max(...line.map(x => tall(x[1]))); for (const [, g] of line) g.style.setProperty("--fh", Math.ceil(h + 8) + "px"); }
+    }
+    for (const f of fields) { placePlants(f); if (f.board) countRuns(f); }
     // A page that leads here may have carried its own bed along (the website does): Plate I then stands empty until those
     // rows have come to their places, and does not grow a second time.
     if (name === "tutors" && globalThis.arrivingBed) { PLOT.once.add(name); for (const f of fields) f.away = true; }
@@ -260,6 +287,23 @@ function glassFields(root) {
     if (!PLOT.once.has(name)) GLASS.whenReady(() => { if (!PLOT.once.has(name) && !calm()) growFields(fields, name); });
   }
 }
+// Under the ground of a row stands how many of its plants are good, how many flawed, and so on: the word with the number
+// where the plants leave it room, else the number alone.
+function countRuns(f) {
+  for (const n of f.querySelectorAll(".run-n")) n.remove();
+  const runs = [];
+  for (const pl of f.places) {
+    const kind = kindOf(pl.p.v), last = runs.at(-1);
+    if (last && last.kind === kind) { last.n++; if (Math.abs(last.y - pl.y) < 2) last.to = pl.x + pl.w / 2; } else runs.push({ kind, n: 1, y: pl.y, from: pl.x - pl.w / 2, to: pl.x + pl.w / 2 });
+  }
+  runs.forEach((run, i) => {
+    const next = runs[i + 1], room = (next && Math.abs(next.y - run.y) < 2 ? next.from - 10 : f.slide ? Infinity : f.clientWidth) - run.from, word = kindWord(run.kind);
+    const label = el("span", { class: "run-n", "aria-hidden": "true", style: `left:${run.from.toFixed(1)}px;top:${(run.y + 3).toFixed(1)}px` }, el("span", { text: word + " " }), el("b", { class: "num", text: fmtInt(run.n) }));
+    f.append(label);
+    if (label.offsetWidth > room) label.firstChild.remove();
+  });
+}
+const kindWord = kind => t(kind === "needs_review" ? "needs_review" : kind);
 // How wide a plant of a wall may be, so that all of them stand on one screen: the widest that still leaves every row in
 // the window. A wall of very many goes on below it instead of growing too small to read.
 function fitWall(list, fields, w) {
@@ -297,6 +341,7 @@ function paintField(f, grow) {
   const L = GLASS.fit(layer, w, h), n = f.places.length;
   // The plant in hand is drawn last, over its neighbours.
   for (const pl of f.away ? [] : [...f.places].sort((a, b) => a.p.lift - b.p.lift)) {
+    if (pl.p.away) continue;
     const p = pl.p, i = f.places.indexOf(pl), late = n > 1 ? i / (n - 1) * .45 : 0, gr = grow >= 1 ? 1 : Math.max(0, Math.min(1, (grow - late) / .55));
     if (gr <= 0) continue;
     const bent = p.lean + (p.sway || 0), alpha = (p.seen ? .34 : pl.pale ? .74 : 1) * (1 - .8 * (p.dim || 0));
@@ -475,19 +520,42 @@ function plantRect(f, b) {
   const r = b.getBoundingClientRect();
   return { x: r.left + r.width / 2, y: r.bottom - 1, k: f.scale.k, step: f.scale.step * (b.plant.shown || b.plant.d).n / Math.max(1, b.plant.d.n), seed: b.plant.seed };
 }
+// How many places the longest row needs, whether the rows are tutors or cards. On the overview every batch and both
+// languages count, also those that a filter leaves out just now: a plant keeps its size when the reader narrows the view.
+const SLIM = .36;
+function placesOf(list) {
+  const kinds = new Set(list.filter(v => v.state === "scored").map(v => v.verdict)), n = list.filter(v => v.state === "scored").length, more = list.filter(v => v.state === "needs_review").length;
+  return n + more + (n && more ? .6 : 0) + Math.max(0, kinds.size - 1) * SLIM;
+}
+const bedRoom = { of: null, key: "", most: 1 };
+function bedMost(vs) {
+  const widest = list => Math.max(1, ...["tutor", "card"].flatMap(by => [...M.groupBy(list, v => (by === "tutor" ? v.record.tutor.label : v.record.card.id)).values()].map(placesOf)));
+  const here = widest(vs), d = st.dataset, key = [st.f.version, st.f.cards, st.f.tutor, st.f.card].join("\n");
+  if (st.view !== "overview" || (st.f.batch === "all" && st.f.lang === "all")) return here;
+  if (bedRoom.of !== d || bedRoom.key !== key) {
+    const f = { ...st.f }; Object.assign(st.f, { batch: "all", lang: "all" });
+    const all = views().filter(isEval); st.f = f;
+    const latest = M.latestVersions(all, M.tutorVersions(d.runs.filter(r => !M.isCalibrationKind(r.batchKind))));
+    Object.assign(bedRoom, { of: d, key, most: widest(all.filter(v => { const l = latest.get(v.record.tutor.label); return !l || M.versionKey(v.record) === l.key; })) });
+  }
+  return Math.max(here, bedRoom.most);
+}
 function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
   const box = $("board"), byCardRows = st.boardBy === "card" && cardsOf(vs).length > 0;
   box.append(plateHead("I", "board-title", t(byCardRows ? "chartByCard" : "chartTutors"), specimenKey(vs), t("boardInfo") + (olderHidden ? "\n" + t("olderNote") : ""), t("pk_board")));
   if (!vs.length) { box.append(el("p", { class: "empty-note", text: emptyNote })); return; }
   box.prepend(el("div", { class: "board-light", "aria-hidden": "true" }, el("i"), el("i")));
+  boardOf = st.dataset;
   boardAgain = () => { clear(box); renderBoard(vs, rows, emptyNote, keys, latest, olderHidden); };
   const order = el("div", { class: "seg board-by", role: "group", "aria-label": t("boardBy") }, ["tutor", "card"].map(k => el("button", { type: "button", class: "tab", "data-by": k, "aria-pressed": (byCardRows ? "card" : "tutor") === k ? "true" : "false", onclick: () => regroup(k) }, t("boardBy_" + k))));
   // Both ways of standing use one scale, so a plant keeps its size on its way from one row to another.
-  const wide = list => { const n = list.filter(v => v.state === "scored").length, more = list.filter(v => v.state === "needs_review").length; return n + more + (n && more ? .6 : 0); };
-  const most = Math.max(1, ...rows.map(r => wide(r.group)), ...cardsOf(vs).map(c => wide(vs.filter(v => v.record.card.id === c))));
+  const most = bedMost(vs);
   const sorts = el("div", { class: "seg board-by board-sort", role: "group", "aria-label": t("boardSort") }, el("span", { class: "faint", "aria-hidden": "true", text: t("boardSort") }), SORTS.map(k => el("button", { type: "button", class: "tab", "data-sort": k, "aria-pressed": st.boardSort === k ? "true" : "false", onclick: () => resort(k) }, t("boardSort_" + k))));
   const list = el("div", { class: "tutors glass" + (byCardRows ? " by-card" : ""), "data-fold": "", "data-full": "", "data-least": "22", "data-most": String(most) },
     el("div", { class: "tutor-cols" }, el("span", { "aria-hidden": "true", text: t(byCardRows ? "colCard" : "colTutor") }), el("span", { "aria-hidden": "true", text: t("colRate") }), el("span", { class: "cols-plants" }, el("span", { "aria-hidden": "true", text: t("colPlants") }), el("span", { class: "board-ways" }, sorts, order))));
+  // A row should hold one setup. If the student, the rules or the tutor's settings changed between batches, its own name says
+  // so, and leads to where the setups stand apart.
+  const mixed = group => ["tutorPrompt", "tutorParams", "studentModel", "studentParams", "rules"].filter(p => new Set(group.filter(v => v.state === "scored").map(v => String(M.setupOf(v)[p]))).size > 1);
   const shown = sortRows(byCardRows ? [...M.groupBy(vs, v => v.record.card.id)].map(([card, group]) => ({ card, group, g: M.summarize(group) })).sort((a, b) => (b.g.passRate ?? -1) - (a.g.passRate ?? -1) || a.card.localeCompare(b.card)) : rows);
   for (const { tutor, card, group, g } of shown) {
     const inRow = card ? (a, b) => a.record.tutor.label.localeCompare(b.record.tutor.label) || byCard(a, b) : byCard;
@@ -496,31 +564,24 @@ function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
     const models = [...new Set(group.map(v => v.record.tutor.resolvedModel).filter(Boolean))], langs = M.groupBy(group, v => v.record.card.lang);
     const summary = t("rateTip", { n: g.scored, g: g.good, f: g.flawed, x: g.fail }) + (pending.length ? t("rateTipReview", { r: pending.length }) : "");
     const field = el("div", { class: "field", role: "group", "aria-label": (card || tutor) + " · " + summary }, el("canvas", { class: "glass-row", "aria-hidden": "true" }));
-    counted.forEach(v => field.append(specimen(v)));
+    // Good, flawed and failed stand a breath apart.
+    counted.forEach((v, i) => { if (i && v.verdict !== counted[i - 1].verdict) field.append(el("span", { class: "break slim", "aria-hidden": "true" })); field.append(specimen(v)); });
     if (counted.length && pending.length) field.append(el("span", { class: "break", "aria-hidden": "true" }));
     pending.forEach(v => field.append(specimen(v)));
     field.board = true; field.byCard = !!card;
     wireField(field);
-    const each = st.boardSort === "cost" ? costOf(group) : null;
+    const each = st.boardSort === "cost" ? costOf(group) : null, parts = card ? [] : mixed(group), said = parts.map(partInText).join(st.lang === "zh" ? "、" : ", ");
     list.append(el("div", { class: "tutor", "data-key": card ? null : keys.get(tutor) || "?", "data-row": card || tutor },
-      el("button", { type: "button", class: "who", onclick: () => showRuns({ focus: card ? { card } : { tutor, version: latest.has(tutor) ? latest.get(tutor).key : null } }), "data-tip": t(card ? "allOfCard" : "allOfTutor") },
+      el("div", { class: "who-cell" }, el("button", { type: "button", class: "who", onclick: () => showRuns({ focus: card ? { card } : { tutor, version: latest.has(tutor) ? latest.get(tutor).key : null } }), "data-tip": t(card ? "allOfCard" : "allOfTutor") },
         card ? null : el("span", { class: "tkey", text: keys.get(tutor) || "?" }),
         el("span", { class: "name" }, el("strong", { text: card || tutor }), el("span", { class: "sub" }, card ? el("span", { class: "faint", text: [...langs].map(([l, list]) => langShort(l) + " " + list.length).join(" · ") }) : models.length ? el("span", { class: "faint mono", text: models.join(", ") }) : null, st.boardSort === "cost" ? el("span", { class: "row-cost", text: each == null ? "—" : t("costEach", { c: usd(each) }) }) : el("span", { class: "faint", text: t("scoredN", { n: g.scored }) })))),
+        parts.length ? el("button", { type: "button", class: "mix-mark", "aria-label": t("mixedRow", { t: tutor, p: said }) + " " + t("toCompare"), "data-tip": t("toCompare"), onclick: () => setView("compare") }, t("mixedShort", { p: said })) : null),
       el("div", { class: "rate" + (g.passRate == null ? " none" : ""), "data-tip": (g.passRange ? t("rateMeans", { lo: pct(g.passRange.lo), hi: pct(g.passRange.hi) }) + "\n" : "") + summary },
         el("span", { class: "num" }, g.passRate == null ? t("noRate") : String(pct(g.passRate)), g.passRate == null ? null : el("small", { text: "%" })),
         ciBar(g)),
       field));
   }
   box.append(list);
-  if (byCardRows) return;
-  // A row should hold one setup. If the student, rules or tutor settings changed between batches, say so.
-  const mixed = rows.map(r => {
-    const counted = r.group.filter(v => v.state === "scored");
-    const parts = ["tutorPrompt", "tutorParams", "studentModel", "studentParams", "rules"].filter(p => new Set(counted.map(v => String(M.setupOf(v)[p]))).size > 1);
-    return parts.length ? t("mixedRow", { t: r.tutor, p: parts.map(partInText).join(st.lang === "zh" ? "、" : ", ") }) : null;
-  }).filter(Boolean);
-  if (mixed.length) box.append(el("div", { class: "warns" }, mixed.map(m => el("p", { class: "plate-warn" }, el("span", { text: m }),
-    el("button", { type: "button", class: "btn-quiet", onclick: () => setView("compare") }, t("toCompare"))))));
 }
 
 // The order of the rows is the reader's: by pass rate, by what one conversation costs, or by name. The rows slide to their
@@ -550,44 +611,92 @@ function resort(by) {
 // the new one; the rows themselves are drawn at once below.
 let boardAgain = null;
 function regroup(by) {
-  const box = $("board"), old = new Map(), sy = window.scrollY;
+  const box = $("board"), was = bedOf(box);
   if (!boardAgain || st.boardBy === by) return;
-  for (const f of box.querySelectorAll(".tutors .field")) { const q = f.getBoundingClientRect(); for (const pl of f.places || []) old.set(pl.p.v.record.runId, { x: q.left - f.scrollLeft + pl.x, y: q.top + sy + pl.y, seen: pl.x > f.scrollLeft && pl.x < f.scrollLeft + f.clientWidth }); }
   st.boardBy = by; boardAgain();
   glassFields(box); box.querySelectorAll(".key").forEach(keyLines); syncHash();
   const press = box.querySelector(`.board-by [data-by="${by}"]`); if (press) press.focus({ preventScroll: true });
-  const fields = [...box.querySelectorAll(".tutors .field")];
-  if (calm() || !GLASS.isReady() || !old.size || old.size > 320) return;
-  const go = [];
-  for (const f of fields) {
-    const q = f.getBoundingClientRect(); f.away = true; paintField(f, 1);
-    for (const pl of f.places) { const a = old.get(pl.p.v.record.runId); if (a) go.push({ p: pl.p, scale: f.scale, pale: pl.pale, x0: a.x, y0: a.y, x1: q.left + pl.x, y1: q.top + window.scrollY + pl.y, wait: pl.p.seed * 190 + f.row * 24 }); }
+  moveBed(box, was);
+}
+// ---------- a bed that changes in sight ----------
+// Where every plant of a plate stands now, and every row: read before the plate is drawn anew. What a plant is known by is
+// its conversation, unless the caller knows it by something else (nameOf).
+const byRun = v => v.record.runId;
+function bedOf(box, nameOf) {
+  const plants = new Map(), rows = new Map(), sy = window.scrollY;
+  for (const f of box.querySelectorAll(".glass .field")) {
+    const q = f.getBoundingClientRect();
+    for (const pl of f.places || []) if (pl.p.v) plants.set((nameOf || byRun)(pl.p.v), { p: pl.p, scale: f.scale, pale: pl.pale, x: q.left - f.scrollLeft + pl.x, y: q.top + sy + pl.y, seen: !f.slide || (pl.x > f.scrollLeft && pl.x < f.scrollLeft + f.clientWidth) });
   }
-  const c = el("canvas", { class: "flight board-flight", "aria-hidden": "true" }), t0 = window.performance.now(), LONG = 860;
-  box.append(c); box.classList.add("regrouped");
+  for (const n of box.querySelectorAll(".tutor[data-row]")) rows.set(n.getAttribute("data-row"), n.getBoundingClientRect().top + sy);
+  return { plants, rows, nameOf: nameOf || byRun, of: st.dataset };
+}
+// The plate is drawn anew at once; over it every plant that is still there walks from its old place to its new one, one
+// that no longer counts wilts where it stood, and one that came in grows. What has not moved is left alone.
+function moveBed(box, was) {
+  if (!was || calm() || !GLASS.isReady() || !was.plants.size || was.plants.size > 320) return;
+  const fields = [...box.querySelectorAll(".glass .field")].filter(f => f.places), gone = new Map(was.plants), go = [], sy = window.scrollY;
+  for (const f of fields) {
+    const q = f.getBoundingClientRect();
+    for (const pl of f.places) {
+      const id = was.nameOf(pl.p.v), a = gone.get(id), x = q.left - f.scrollLeft + pl.x, y = q.top + sy + pl.y; gone.delete(id);
+      if (a && a.seen && Math.hypot(a.x - x, a.y - y) < 1.5) continue;
+      pl.p.away = true;
+      go.push({ p: pl.p, scale: f.scale, pale: pl.pale, x1: x, y1: y, x0: a && a.seen ? a.x : x, y0: a && a.seen ? a.y : y, way: a && a.seen ? "walk" : "grow", wait: pl.p.seed * 190 + f.row * 24 });
+    }
+  }
+  for (const a of gone.values()) if (a.seen) go.push({ ...a, x0: a.x, x1: a.x, y0: a.y, y1: a.y, way: "wilt", wait: a.p.seed * 160 });
+  if (!go.length || go.length > 420) { for (const i of go) i.p.away = false; return; }
+  // The words of a row come along with it.
+  for (const n of box.querySelectorAll(".tutor[data-row]")) {
+    const top = was.rows.get(n.getAttribute("data-row")), by = top == null ? 0 : top - (n.getBoundingClientRect().top + sy);
+    for (const part of n.querySelectorAll(".who-cell, .rate")) part.animate(top == null ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: top == null ? 520 : 700, easing: "cubic-bezier(.3, .75, .2, 1)" });
+  }
+  // Those that grow wait until the old ones have gone.
+  const late = go.some(i => i.way !== "grow") ? 420 : 0, LONG = { walk: 860, wilt: 520, grow: 900 };
+  for (const i of go) if (i.way === "grow") i.wait += late;
+  const touched = fields.filter(f => f.places.some(pl => pl.p.away)), c = el("canvas", { class: "flight board-flight", "aria-hidden": "true" }), t0 = window.performance.now();
+  for (const f of touched) paintField(f, 1);
+  (box.closest("section") || box).append(c); box.classList.add("on-the-way");
   const tick = now => {
-    if (!c.isConnected) return;
+    if (!c.isConnected || !box.isConnected) { c.remove(); return; }
     const { g, dpr } = GLASS.fit(c, window.innerWidth, window.innerHeight), y = window.scrollY;
     let more = false;
     for (const i of go) {
-      const u = Math.max(0, Math.min(1, (now - t0 - i.wait) / LONG)), e = u < .5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2, up = Math.sin(Math.PI * u), dx = i.x1 - i.x0, dist = Math.hypot(dx, i.y1 - i.y0);
+      const u = Math.max(0, Math.min(1, (now - t0 - i.wait) / LONG[i.way])), { k, step } = i.scale;
       if (u < 1) more = true;
+      if (i.way !== "walk") {
+        const Y = i.y1 - y - 1; if (Y < -40 || Y > window.innerHeight + 260 || (i.way === "grow" ? u <= 0 : u >= 1)) continue;
+        const e = i.way === "grow" ? 1 - (1 - u) ** 2 : 1 - u * u * .55, lean = (i.p.stand || 0) + (i.way === "wilt" ? u * u * .5 * (i.p.seed < .5 ? -1 : 1) : 0);
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        GLASS.draw(g, i.p.shown || i.p.d, { x: i.x1, y: Y, step, k, dpr, seed: i.p.seed, lean, grow: e, head: 1.02, alpha: (i.pale ? .74 : 1) * (i.way === "wilt" ? (1 - u) ** 1.4 : 1) });
+        continue;
+      }
+      const e = u < .5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2, up = Math.sin(Math.PI * u), dx = i.x1 - i.x0, dist = Math.hypot(dx, i.y1 - i.y0);
       const X = i.x0 + dx * e, Y = i.y0 + (i.y1 - i.y0) * e - y - 1 - up * Math.min(70, dist * .09), a = up * Math.max(-.42, Math.min(.42, dx / 1500)), s = stillOf(i.p, i.scale);
       if (Y < -40 || Y > window.innerHeight + s.over + 60) continue;
       g.setTransform(dpr * Math.cos(a), dpr * Math.sin(a), -dpr * Math.sin(a), dpr * Math.cos(a), Math.round(X * dpr), Math.round(Y * dpr)); g.globalAlpha = i.pale ? .74 : 1;
-      g.drawImage(s.c, -s.half, -s.over, s.c.width / dpr, s.c.height / dpr);
+      g.drawImage(s.c, -s.half, -s.over, s.c.width / dpr, s.c.height / dpr); g.globalAlpha = 1;
     }
     if (more) { window.requestAnimationFrame(tick); return; }
-    for (const f of fields) { f.away = false; f.shadow = 0; paintField(f, 1); }
-    c.remove(); box.classList.remove("regrouped");
-    const t1 = window.performance.now(), land = at => { const v = Math.min(1, (at - t1) / 260); for (const f of fields) { f.shadow = v; if (!f.moving) paintField(f, 1); } if (v < 1 && fields[0].isConnected) window.requestAnimationFrame(land); };
+    for (const i of go) i.p.away = false;
+    for (const f of touched) { f.shadow = .4; paintField(f, 1); }
+    c.remove(); box.classList.remove("on-the-way");
+    const t1 = window.performance.now(), land = at => { const v = Math.min(1, .4 + (at - t1) / 260); for (const f of touched) { f.shadow = v; if (!f.moving) paintField(f, 1); } if (v < 1 && touched[0].isConnected) window.requestAnimationFrame(land); };
     window.requestAnimationFrame(land);
   };
   window.requestAnimationFrame(tick);
 }
+// A filter changed while the overview stays open: its bed as it stood, for moveBed (render, app/02).
+function overviewBed() {
+  return st.view === "overview" && document.documentElement.getAttribute("data-view") === "overview" && !$("board").hidden && boardOf === st.dataset ? bedOf($("board")) : null;
+}
+let boardOf = null;
 
 // Plate II: which cards separate the tutors. One row per card on a 0–100% pass-rate scale. Each tutor is its
 // lettered key; a hairline spans the lowest to the highest tutor. Cards with the widest spread come first.
+// The bud that says that some of a mark's conversations still wait for review, as in the rows of Plate I.
+const bud = () => flowerMark("bud", "mk-bud", 26);
 function renderSpread(vs, rows, keys, latest) {
   const box = $("cards");
   box.append(plateHead("II", "cards-title", t("chartCards"), null, t("spreadNote"), t("pk_cards")));
@@ -605,19 +714,28 @@ function renderSpread(vs, rows, keys, latest) {
     el("div", { class: "track axis", role: "columnheader" }, [0, 25, 50, 75, 100].map(x => el("span", { style: "left:" + x + "%", text: x + (x === 100 ? "%" : "") }))),
     el("span", { class: "delta", role: "columnheader", text: t("spreadCol") })));
   for (const c of cards) {
-    // Tutors at the same pass rate stack upward; after layout, so do marks that are merely close (stackTracks).
+    // Tutors with the same pass rate share one mark, which holds all their letters and opens into a mark each when it is
+    // pointed at; marks that are merely close stack upward after layout (stackTracks), at their own places.
     const buckets = new Map();
-    for (const cell of c.rated) { const k = Math.round(cell.s.passRate * 50); buckets.set(k, [...(buckets.get(k) || []), cell]); }
-    const tallest = Math.max(1, ...[...buckets.values()].map(b => b.length));
-    const track = el("div", { class: "track", role: "cell", style: "--stack:" + tallest });
+    for (const cell of c.rated) { const k = Math.round(cell.s.passRate * 1000); buckets.set(k, [...(buckets.get(k) || []), cell]); }
+    const track = el("div", { class: "track", role: "cell", style: "--stack:1" });
     if (c.rated.length > 1) track.append(el("i", { class: "range", style: `left:${c.lo * 100}%;width:${(c.hi - c.lo) * 100}%` }));
-    for (const list of buckets.values()) list.forEach((cell, k) => {
+    for (const list of buckets.values()) {
+      const rate = list[0].s.passRate, n = list.length, letters = list.map(x => keys.get(x.tutor) || "?").sort(), waits = list.some(x => x.s.needsReview);
+      // Open, it keeps inside the scale: at either end it opens to the other side.
+      const group = n < 2 ? null : el("span", { class: "mkg", "data-v": rate, "data-keys": letters.join(" "), style: `left:${rate * 100}%;--n:${n};--shift:${rate > .9 ? -(n - 1) / 2 : rate < .1 ? (n - 1) / 2 : 0}`, onpointerleave: e => e.currentTarget.classList.remove("open") }, el("span", { class: "mk-face", "aria-hidden": "true" }, letters.join(""), waits ? bud() : null));
+      if (group) track.append(group);
+      list.sort((a, b) => (keys.get(a.tutor) || "?").localeCompare(keys.get(b.tutor) || "?")).forEach((cell, k) => {
       const { tutor, runs, s } = cell;
       const langs = ["zh-CN", "en"].map(l => { const ls = M.summarize(runs.filter(v => v.record.card.lang === l)); return ls.scored ? langShort(l) + " " + (ls.good + ls.flawed) + "/" + ls.scored : null; }).filter(Boolean);
       const tip = tutor + " · " + c.card + " · " + t("cellTip", { p: s.good + s.flawed, n: s.scored }) + " · " + ciText(s) + (langs.length > 1 ? "（" + langs.join("，") + "）" : "") + (s.needsReview ? " · " + t("cellReview", { r: s.needsReview }) : "");
-      track.append(el("button", { type: "button", class: "mk" + (s.needsReview ? " pending" : ""), "data-key": keys.get(tutor) || "?", style: `left:${s.passRate * 100}%;--k:${k}`, "data-v": s.passRate, "data-tip": tip, "aria-label": tip,
-        onclick: () => showRuns({ focus: { tutor, card: c.card, version: latest.has(tutor) ? latest.get(tutor).key : null } }) }, keys.get(tutor) || "?"));
-    });
+      const go = () => showRuns({ focus: { tutor, card: c.card, version: latest.has(tutor) ? latest.get(tutor).key : null } });
+      // Under a finger the first press opens a shared mark, the next one chooses.
+      const press = e => { if (group && (e.pointerType ? e.pointerType === "touch" : window.matchMedia("(hover: none)").matches) && !group.classList.contains("open")) { group.classList.add("open"); return; } go(); };
+      (group || track).append(el("button", { type: "button", class: "mk" + (s.needsReview ? " pending" : ""), "data-key": keys.get(tutor) || "?", style: group ? `--i:${k - (n - 1) / 2}` : `left:${s.passRate * 100}%;--k:0`, "data-v": group ? null : s.passRate, "data-tip": tip, "aria-label": tip,
+        onclick: press }, keys.get(tutor) || "?", s.needsReview ? bud() : null));
+      });
+    }
     const unrated = c.cells.filter(x => x.s.passRate == null);
     chart.append(el("div", { class: "srow", role: "row", "data-card": c.card, onpointerenter: e => { if (e.pointerType !== "touch") showCard(c.card); }, onpointerleave: () => showCard(null), onfocusin: e => { if (e.target.matches(":focus-visible")) showCard(c.card); }, onfocusout: () => showCard(null) },
       el("span", { class: "card", role: "rowheader" }, c.card, unrated.length ? el("span", { class: "faint small", "data-tip": unrated.map(x => x.tutor).join("、") + " · " + t("cellNone") }, " · " + t("unratedN", { n: unrated.length })) : null),
@@ -626,7 +744,7 @@ function renderSpread(vs, rows, keys, latest) {
   }
   // The letters, spelled out where they are read; one in hand picks out its tutor in every plate.
   box.append(el("div", { class: "spread-box" }, chart, el("p", { class: "letters" }, [...tutors].sort((a, b) => (keys.get(a) || "?").localeCompare(keys.get(b) || "?")).map(x => el("span", { class: "letter", "data-key": keys.get(x) || "?" }, el("span", { class: "tkey", text: keys.get(x) || "?" }), x)),
-    cards.some(c => c.rated.some(x => x.s.needsReview)) ? el("span", { class: "letter-note" }, el("i", { "aria-hidden": "true" }), t("keyPending")) : null)));
+    cards.some(c => c.rated.some(x => x.s.needsReview)) ? el("span", { class: "letter-note" }, flowerMark("bud", "note-bud", 30), t("keyPending")) : null)));
 }
 
 // Pointing at a tutor anywhere on the plates (its letter, its row, its name) lets the others step back.
@@ -636,6 +754,8 @@ function pickTutor(key) {
   oneTutor = key;
   $("plates").classList.toggle("one-tutor", !!key);
   for (const n of $("plates").querySelectorAll("[data-key]")) n.classList.toggle("is-one", n.getAttribute("data-key") === key);
+  // A shared mark that holds this letter opens by itself, unless the hand is on it.
+  for (const n of $("cards").querySelectorAll(".mkg")) n.classList.toggle("holds", !!key && !n.matches(":hover") && n.getAttribute("data-keys").split(" ").includes(key));
 }
 for (const [on, off] of [["pointerover", "pointerleave"], ["focusin", "focusout"]]) {
   $("plates").addEventListener(on, e => { const n = e.target.closest("#cards [data-key], #value [data-key]"); pickTutor(n && (on === "pointerover" || n.matches(":focus-visible")) ? n.getAttribute("data-key") : null); });
@@ -658,7 +778,7 @@ function stackTracks(root) {
   for (const track of root.querySelectorAll(".track:not(.axis)")) {
     const w = track.clientWidth;
     if (!w) continue;
-    const marks = [...track.querySelectorAll(".mk[data-v]")].map(m => ({ m, x: Number(m.dataset.v) * w, d: m.offsetWidth || 23 })).sort((a, b) => a.x - b.x);
+    const marks = [...track.querySelectorAll(":is(.mk, .mkg)[data-v]")].map(m => ({ m, x: Number(m.dataset.v) * w, d: m.offsetWidth || 23 })).sort((a, b) => a.x - b.x);
     const ends = []; // right edge of the last mark on each level
     for (const it of marks) {
       let k = ends.findIndex(e => it.x - it.d / 2 >= e + 4);
@@ -673,51 +793,51 @@ function placeValue(plot) {
   const W = plot.clientWidth, H = plot.clientHeight, marks = plot.marks || [];
   if (!W || !marks.length) return;
   const pts = marks.map(m => ({ ...m, cx: m.x / 100 * W, cy: H - m.y / 100 * H, r: (m.mk.offsetWidth || 27) / 2, dx: 0 }));
-  // Marks that overlap step apart sideways, half each, until every pair clears; the range moves with its mark.
-  for (let pass = 0; pass < 40; pass++) {
-    let moved = false;
-    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
-      const a = pts[i], b = pts[j], min = a.r + b.r + 3, dy = b.cy - a.cy;
-      let dx = (b.cx + b.dx) - (a.cx + a.dx);
-      if (dx * dx + dy * dy >= min * min) continue;
-      const need = Math.sqrt(Math.max(0, min * min - dy * dy)) - Math.abs(dx), s = dx > 0 || (dx === 0 && b.cx >= a.cx) ? 1 : -1;
-      a.dx -= s * need / 2; b.dx += s * need / 2; moved = true;
-    }
-    if (!moved) break;
+  // A mark stands at its true place unless one before it is there. It then steps aside, just far enough to stand clear and to
+  // leave its true place in sight: a dot there, on the range, tied to the mark by a hairline.
+  const stood = [];
+  for (const p of [...pts].sort((a, b) => a.cx - b.cx)) {
+    const free = dx => p.cx + dx > p.r && p.cx + dx < W - p.r && stood.every(q => Math.hypot(q.cx + q.dx - p.cx - dx, q.cy - p.cy) >= p.r + q.r + 3);
+    for (let off = 0; off < W && !free(p.dx); off = off ? off + 2 : p.r + 7) p.dx = free(off) ? off : -off;
+    stood.push(p);
   }
   const box = (l, t, w, h) => ({ l, t, r: l + w, b: t + h });
   const hit = (p, q) => Math.max(0, Math.min(p.r, q.r) - Math.max(p.l, q.l)) * Math.max(0, Math.min(p.b, q.b) - Math.max(p.t, q.t));
   const obstacles = [];
   for (const p of pts) {
     p.mk.style.setProperty("--dx", p.dx + "px");
+    p.tie.hidden = !p.dx; p.tie.style.width = Math.max(0, Math.abs(p.dx) - p.r) + "px"; p.tie.style.setProperty("--dx", (p.dx < 0 ? p.dx + p.r : 0) + "px"); p.tie.classList.toggle("left", p.dx < 0);
     if (p.wh) {
-      p.wh.style.setProperty("--dx", p.dx + "px");
-      // The range stops short of its mark on both sides: the letter stands clear of the line.
+      // The range stops short of a mark that stands on it, on both sides: the letter stands clear of the line.
       const at = H * (1 - (parseFloat(p.wh.style.bottom) + parseFloat(p.wh.style.height)) / 100);
-      p.wh.style.setProperty("--from", (p.cy - p.r - 5 - at).toFixed(1) + "px"); p.wh.style.setProperty("--to", (p.cy + p.r + 5 - at).toFixed(1) + "px");
+      p.wh.style.setProperty("--from", (p.dx ? 0 : p.cy - p.r - 5 - at).toFixed(1) + "px"); p.wh.style.setProperty("--to", (p.dx ? 0 : p.cy + p.r + 5 - at).toFixed(1) + "px");
     }
     const x = p.cx + p.dx;
     obstacles.push(box(x - p.r, p.cy - p.r, 2 * p.r, 2 * p.r));
-    if (p.wh) { const top = H - (parseFloat(p.wh.style.bottom) + parseFloat(p.wh.style.height)) / 100 * H; obstacles.push(box(x - 4, top, 8, p.wh.offsetHeight)); }
+    if (p.wh) { const top = H - (parseFloat(p.wh.style.bottom) + parseFloat(p.wh.style.height)) / 100 * H; obstacles.push(box(p.cx - 4, top, 8, p.wh.offsetHeight)); }
   }
-  // Each name takes the first side that covers no mark, range or other name and stays inside the plot.
-  for (const p of pts.slice().sort((a, b) => a.cx + a.dx - (b.cx + b.dx))) {
-    const n = p.nm, w = n.offsetWidth, h = n.offsetHeight;
-    if (!w) continue;
-    const x = p.cx + p.dx, gap = 6, right = x + p.r + gap, left = x - p.r - gap - w;
-    const sides = [[right, p.cy - h / 2], [left, p.cy - h / 2], [x + p.r - 2, p.cy - p.r - h], [x - p.r + 2 - w, p.cy - p.r - h], [x + p.r - 2, p.cy + p.r], [x - p.r + 2 - w, p.cy + p.r]];
-    if (p.x > 72) [sides[0], sides[1]] = [sides[1], sides[0]];
-    let best = null;
-    for (const [l, t] of sides) {
-      const b = box(l, t, w, h);
-      const out = Math.max(0, -b.l) + Math.max(0, b.r - W) + Math.max(0, -b.t - 12) + Math.max(0, b.b - H);
-      const cost = obstacles.reduce((c, o) => c + hit(b, o), 0) + out * h * 4;
-      if (!best || cost < best.cost) best = { b, cost };
-      if (!cost) break;
+  // Each name takes the first side that covers no mark, range or other name, stays inside the plot, and does not lie at
+  // another mark. Who comes first may leave the last one no room, so both orders are tried and the better one is kept.
+  const byPlace = pts.filter(p => p.nm.offsetWidth).sort((a, b) => a.cx + a.dx - (b.cx + b.dx)), nameThem = order => {
+    const taken = [...obstacles], put = []; let sum = 0;
+    for (const p of order) {
+      const w = p.nm.offsetWidth, h = p.nm.offsetHeight, x = p.cx + p.dx, gap = 6, right = x + p.r + gap, left = x - p.r - gap - w;
+      const sides = [[right, p.cy - h / 2], [left, p.cy - h / 2], [x + p.r - 2, p.cy - p.r - h], [x - p.r + 2 - w, p.cy - p.r - h], [x + p.r - 2, p.cy + p.r], [x - p.r + 2 - w, p.cy + p.r], [x - w / 2, p.cy + p.r + 2], [x - w * .78, p.cy + p.r + 2]];
+      if (p.x > 72) [sides[0], sides[1]] = [sides[1], sides[0]];
+      let best = null;
+      sides.forEach(([l, t], i) => {
+        const b = box(l, t, w, h), out = Math.max(0, -b.l) + Math.max(0, b.r - W) + Math.max(0, -b.t - 12) + Math.max(0, b.b - H);
+        const near = pts.reduce((c, q) => { if (q === p) return c; const X = q.cx + q.dx, d = Math.hypot(Math.max(b.l - X, 0, X - b.r), Math.max(b.t - q.cy, 0, q.cy - b.b)) - q.r; return c + Math.max(0, 12 - d) * 40; }, 0);
+        const cost = taken.reduce((c, o) => c + hit(b, o), 0) + out * h * 4 + near + i * 3;
+        if (!best || cost < best.cost) best = { b, cost };
+      });
+      taken.push(best.b); put.push([p.nm, best.b]); sum += best.cost;
     }
-    Object.assign(n.style, { left: best.b.l + "px", top: best.b.t + "px", bottom: "auto", transform: "none" });
-    obstacles.push(best.b);
-  }
+    return { sum, put, taken };
+  };
+  const ways = [nameThem(byPlace), nameThem([...byPlace].reverse())], named = ways[0].sum <= ways[1].sum ? ways[0] : ways[1];
+  for (const [n, b] of named.put) Object.assign(n.style, { left: b.l + "px", top: b.t + "px", bottom: "auto", transform: "none" });
+  plot.taken = named.taken;
   // Axis labels that would touch: keep the first, hide the next.
   let last = -Infinity;
   for (const b of plot.querySelectorAll(".vgx b")) {
@@ -725,6 +845,22 @@ function placeValue(plot) {
     const r = b.getBoundingClientRect();
     if (r.left < last + 8) b.style.visibility = "hidden"; else last = r.right;
   }
+}
+// What a mark of Plate III says lies in the plot itself, in three lines, on the side where nothing stands: how many it
+// passed, what one costs, how long a reply takes. It covers neither the two words that change the axis nor another mark.
+function valueSlip(plot, m) {
+  const old = plot.querySelector(".value-slip"); if (old) old.remove();
+  if (!m) return;
+  const slip = el("div", { class: "value-slip", "aria-hidden": "true" }, m.says.map(([line, v]) => { const [before, after] = line.split("\u0001"); return el("span", null, before, el("b", { text: v }), after); }));
+  plot.append(slip);
+  const W = plot.clientWidth, H = plot.clientHeight, w = slip.offsetWidth, h = slip.offsetHeight, b = m.mk.getBoundingClientRect(), o = plot.getBoundingClientRect(), x = b.left - o.left + b.width / 2, y = b.top - o.top + b.height / 2, r = b.width / 2 + 9;
+  const cover = (l, t) => (plot.taken || []).reduce((c, q) => c + Math.max(0, Math.min(l + w, q.r) - Math.max(l, q.l)) * Math.max(0, Math.min(t + h, q.b) - Math.max(t, q.t)), 0) + (Math.max(0, -l) + Math.max(0, l + w - W) + Math.max(0, 4 - t) + Math.max(0, t + h - H)) * 400;
+  let best = null;
+  for (const [l, t] of [[x - w / 2, y + r], [x + r, y + 6], [x - r - w, y + 6], [x + r, y - h / 2], [x - r - w, y - h / 2], [x - w / 2, y - r - h], [x + r * 2, y + r * 1.6], [x - r * 2 - w, y + r * 1.6], [x - w / 2, y + r * 2.6]]) {
+    const at = [Math.max(0, Math.min(W - w, l)), Math.max(4, Math.min(H - h - 2, t))], c = cover(at[0], at[1]) + Math.hypot(at[0] - l, at[1] - t) * 6;
+    if (!best || c < best.c - 1) best = { at, c };
+  }
+  slip.style.left = best.at[0] + "px"; slip.style.top = best.at[1] + "px";
 }
 function rowLabels(tx) {
   const ends = [];
@@ -771,12 +907,15 @@ function renderValue(vs, rows, keys, latest) {
     const tip = [p.tutor, t("cellTip", { p: p.g.good + p.g.flawed, n: p.g.scored }), ciText(p.g),
       t("valueTip", { c: usd(p.e.usdPerRun), n: p.e.priced, s: p.e.latencyMs == null ? "—" : secs(p.e.latencyMs) }) + (p.e.estimated ? t("valueEstimated", { k: p.e.estimated }) : "")].join(" · ");
     const wh = p.g.passRange ? el("i", { class: "whisker", "data-key": keys.get(p.tutor) || "?", style: `left:${xpos(p.x)}%;bottom:${p.g.passRange.lo * 100}%;height:${(p.g.passRange.hi - p.g.passRange.lo) * 100}%`, "aria-hidden": "true" }) : null;
-    const mk = el("button", { type: "button", class: "vmk", "data-key": keys.get(p.tutor) || "?", style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, "data-tip": tip, "aria-label": tip,
+    const mk = el("button", { type: "button", class: "vmk", "data-key": keys.get(p.tutor) || "?", style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, "aria-label": tip,
+      onpointerenter: e => { if (e.pointerType !== "touch") valueSlip(plot, it); }, onpointerleave: () => valueSlip(plot, null), onfocus: e => { if (e.currentTarget.matches(":focus-visible")) valueSlip(plot, it); }, onblur: () => valueSlip(plot, null),
       onclick: () => showRuns({ focus: { tutor: p.tutor, version: latest.has(p.tutor) ? latest.get(p.tutor).key : null } }) }, keys.get(p.tutor) || "?");
     // Direct label beside the mark; placeValue moves it to a side where it covers nothing.
     const nm = el("span", { class: "vname" + (xpos(p.x) > 72 ? " left" : ""), "data-key": keys.get(p.tutor) || "?", style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, "aria-hidden": "true", text: p.tutor });
-    plot.append(...[wh, mk, nm].filter(Boolean));
-    plot.marks.push({ mk, wh, nm, x: xpos(p.x), y: p.g.passRate * 100 });
+    const tie = el("i", { class: "vtie", "data-key": keys.get(p.tutor) || "?", style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, hidden: true, "aria-hidden": "true" });
+    const it = { mk, wh, nm, tie, x: xpos(p.x), y: p.g.passRate * 100, says: [[t("slipPassed", { p: "\u0001", n: p.g.scored }), String(p.g.good + p.g.flawed)], [t(p.e.estimated ? "slipCostAbout" : "slipCost", { c: "\u0001" }), usd(p.e.usdPerRun)], [t("slipWait", { s: "\u0001" }), p.e.latencyMs == null ? "—" : secs(p.e.latencyMs)]] };
+    plot.append(...[wh, tie, mk, nm].filter(Boolean));
+    plot.marks.push(it);
   }
   box.append(el("div", { class: "vbox", role: "img", "aria-labelledby": "value-title" }, plot));
   const missing = pts.length - shown.length;
@@ -802,10 +941,15 @@ function renderTrend(vs, versions, keys) {
       clear(beds).append(el("div", { class: "glass", "data-plot": "trend-" + tr.tutor + "-" + p.key, "data-fold": "", "data-widest": "46", "data-most": String(Math.max(...tr.points.map(q => q.runs.length))) }, field),
         el("button", { type: "button", class: "btn-quiet", onclick: () => showRuns({ focus: { tutor: tr.tutor, version: p.key } }) }, el("span", { class: "mono", text: p.label }), " · " + t("trendAll", { n: p.total })));
     };
+    // The next version's plants take the place of the last one's: a conversation (card, language, repeat) that ended the same
+    // way stays or walks to its place, one that ended otherwise wilts and grows anew.
+    const same = v => { const r = v.record, m = v.scoring && v.scoring.merged; return [r.card.id, r.card.lang, r.repeat.index, kindOf(v), r.end.tutorTurns, ((m && m.leakTurns) || []).join()].join("|"); };
     const pick = i => {
+      const was = bedOf(beds, same);
       st.trendPick[tr.tutor] = tr.points[i].key;
       plot.querySelectorAll(".pt").forEach(b => b.setAttribute("aria-pressed", b.getAttribute("data-i") === String(i) ? "true" : "false"));
-      lay(i); glassFields(beds);
+      PLOT.once.add("trend-" + tr.tutor + "-" + tr.points[i].key);
+      lay(i); glassFields(beds); moveBed(beds, was);
     };
     lay(at);
     const plot = el("div", { class: "tplot" });
@@ -896,9 +1040,12 @@ function renderAttention(vs) {
   const pending = vs.filter(v => v.state === "needs_review").sort(byCard), spot = vs.filter(isSpot).sort((a, b) => VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict] || byCard(a, b));
   box.append(plateHead("V", "attention-title", t("attentionTitle"), null, null, t("pk_attention")));
   if (!pending.length && !spot.length) { box.append(el("p", { class: "empty-note", text: t("nothingPending") })); return; }
-  const list = el("div", { class: "asks glass", "data-plot": "attention", "data-fold": "", "data-widest": "58", "data-most": "15" });
-  for (const [vsOf, label, go] of [[pending, "askPending", { state: "needs_review" }], [spot, "askSpot", { spot: true }]]) {
-    const field = vsOf.length ? el("div", { class: "field", role: "group", "aria-label": vsOf.length + " " + t(label) }, el("canvas", { class: "glass-row", "aria-hidden": "true" }), vsOf.map(specimen)) : null;
+  const list = el("div", { class: "asks glass", "data-plot": "attention", "data-fold": "", "data-full": "", "data-widest": "66", "data-most": "8" });
+  for (const [found, label, go, why] of [[pending, "askPending", { state: "needs_review" }, whyText], [spot, "askSpot", { spot: true }, spotText]]) {
+    // Those that wait for the same reason stand together over it, the largest group first; they are read in this order.
+    const groups = [...M.groupBy(found, why)].sort((a, b) => b[1].length - a[1].length), vsOf = groups.flatMap(([, g]) => g);
+    const field = vsOf.length ? el("div", { class: "field", role: "group", "aria-label": vsOf.length + " " + t(label) }, el("canvas", { class: "glass-row", "aria-hidden": "true" }),
+      groups.map(([reason, g]) => el("div", { class: "why-group", style: "--n:" + g.length }, el("div", { class: "why-row" }, g.map(specimen)), el("p", { class: "why", text: reason })))) : null;
     if (field) { field.queue = vsOf.map(v => v.record.runId); wireField(field); }
     list.append(el("div", { class: "ask-row" },
       el("button", { type: "button", class: "ask", onclick: () => showRuns(go), disabled: !vsOf.length }, el("span", { class: "n", text: String(vsOf.length) }), el("span", { class: "l", text: t(label) })),
