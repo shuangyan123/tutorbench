@@ -88,6 +88,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
         }, selector);
         assert.ok(r, "on the page: " + selector);
         await page.click(r.x, r.y);
+        await page.drawn();
         await sleep(150);
       },
       until: async (fn, label, args = [], tries = 100) => {

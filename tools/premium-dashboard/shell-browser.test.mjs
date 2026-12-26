@@ -19,7 +19,7 @@
 //   no sideways scroll from 1920 to 960 px), and a batch's calls opened by mouse, keyboard and link.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global document, GLASS, setTimeout, window */
+/* global document, GLASS, openRun, paintPlant, ROOM, setTimeout, window */
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -70,6 +70,7 @@ async function withPage({ width = 1280, height = 900, lang = "en", url = PAGE, p
         const modifiers = shift ? 8 : 0;
         await page.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: key, windowsVirtualKeyCode: vk, text, modifiers });
         await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: vk, modifiers });
+        await page.drawn();
         await sleep(120);
       },
       // Clicks the middle of the element with the mouse, as a person would; says whether it was on screen.
@@ -83,6 +84,7 @@ async function withPage({ width = 1280, height = 900, lang = "en", url = PAGE, p
         assert.ok(r, "on the page: " + selector);
         assert.ok(r.inView, "on screen: " + selector);
         await page.click(r.x, r.y);
+        await page.drawn();
         await sleep(200);
         return r;
       },
@@ -861,21 +863,29 @@ test("a drawing that still has the width of a wider window does not widen the pa
 test("beside a conversation the whole plant is on the wall: no petal and no number at a leaf is cut", async () => {
   await withPage({ width: 1024, height: 768 }, async h => {
     await h.sample();
-    const r = await h.eval(`(async () => {
-      const at = [], fill = CanvasRenderingContext2D.prototype.fillText, ids = st.dataset.runs.map(r => r.runId).filter((id, i) => i % 3 === 0), cut = [];
+    const ids = await h.eval(`(() => {
+      const at = globalThis.__at = [], fill = CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText = function (text, x, y) { const w = this.measureText(text).width; at.push(this.textAlign === "right" ? [x - w, x] : [x, x + w]); return fill.call(this, text, x, y); };
-      openRun(ids[0], false); await new Promise(r => setTimeout(r, 1200));
-      let seen = 0, numbers = 0;
-      for (const id of ids) {
-        openRun(id, false); await new Promise(r => setTimeout(r, 0));
-        const p = ROOM.plant; if (!p) continue;
-        p.grow = 1; at.length = 0; paintPlant(); if (!p.at) continue;
-        seen++; numbers += at.length;
-        const W = p.at.W, { left, right } = GLASS.reach(p.d, { ...p.at, seed: p.seed }, 0);
-        if (left < 0 || right > W || at.some(([a, z]) => a < 0 || z > W)) cut.push(id);
-      }
-      return { seen, numbers, cut };
-    })()`);
+      return st.dataset.runs.map(r => r.runId).filter((id, i) => i % 3 === 0); })()`);
+    await h.eval(`openRun(${JSON.stringify(ids[0])}, false); true`); await sleep(1200);
+    const r = { seen: 0, numbers: 0, cut: [] };
+    // Ten conversations at a time: one long call would be cut off on a busy machine.
+    for (let from = 0; from < ids.length; from += 10) {
+      const some = await h.page.call(async ids => {
+        const at = globalThis.__at, cut = [];
+        let seen = 0, numbers = 0;
+        for (const id of ids) {
+          openRun(id, false); await new Promise(r => setTimeout(r, 0));
+          const p = ROOM.plant; if (!p) continue;
+          p.grow = 1; at.length = 0; paintPlant(); if (!p.at) continue;
+          seen++; numbers += at.length;
+          const W = p.at.W, { left, right } = GLASS.reach(p.d, { ...p.at, seed: p.seed }, 0);
+          if (left < 0 || right > W || at.some(([a, z]) => a < 0 || z > W)) cut.push(id);
+        }
+        return { seen, numbers, cut };
+      }, ids.slice(from, from + 10));
+      r.seen += some.seen; r.numbers += some.numbers; r.cut.push(...some.cut);
+    }
     assert.ok(r.seen >= 90 && r.numbers > 200, JSON.stringify([r.seen, r.numbers]));
     assert.deepEqual(r.cut, []);
   });
@@ -897,7 +907,14 @@ const point = (h, selector, at = {}) => h.page.call(({ s, x, y }) => {
   const n = [...document.querySelectorAll(s)].find(m => m.getBoundingClientRect().width), b = n.getBoundingClientRect();
   return { x: b.left + b.width * (x ?? .5), y: b.top + b.height * (y ?? .5) };
 }, { s: selector, ...at });
-const hover = async (h, selector, at) => { const p = await point(h, selector, at); await h.page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...p }); await sleep(350); return p; };
+// Points at a thing and waits until the slip that comes up beside it has come to rest.
+const hover = async (h, selector, at) => {
+  const p = await point(h, selector, at);
+  await h.page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...p });
+  await sleep(350); await h.page.drawn();
+  await h.until("[...document.querySelectorAll('.sp-tag')].every(n => n.getAnimations().every(a => a.playState !== 'running'))", "the slip at rest");
+  return p;
+};
 const atRest = h => h.until("!document.documentElement.classList.contains('turning')", "the view at rest");
 const go = async (h, view) => { await h.eval(`setView(${JSON.stringify(view)}); true`); await h.until(`st.view === ${JSON.stringify(view)} && !document.documentElement.classList.contains('turning')`, view); await sleep(120); };
 

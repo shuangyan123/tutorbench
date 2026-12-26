@@ -192,6 +192,14 @@ export async function openPage(browser, { loadMs = 10000 } = {}) {
   const settled = () => scriptsEnabled
     ? evaluate("document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))")
     : Promise.resolve();
+  // In Observatory a press draws the next view inside a view transition: a frame or two after the press, and much later on a
+  // busy machine. Resolves once the view that the last press asked for is drawn (its movement may still be running).
+  const drawn = () => evaluate(`Promise.race([new Promise(resolve => setTimeout(resolve, 5000)), (async () => {
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    await frame(); await frame();
+    await document.activeViewTransition?.updateCallbackDone.catch(() => {});
+    await frame();
+  })()]).then(() => true)`);
   const navigation = async (action) => {
     // Subscribe before the action, including same-URL reloads: an unchanged URL is not proof of a click.
     const loaded = browser.waitFor((m) => m.sessionId === sessionId && m.method === "Page.loadEventFired", "Page load", loadMs);
@@ -205,7 +213,7 @@ export async function openPage(browser, { loadMs = 10000 } = {}) {
     } finally { loaded.cancel(); response.cancel(); }
   };
   return {
-    send, evaluate, call, settled, navigation,
+    send, evaluate, call, settled, drawn, navigation,
     async setJavaScriptEnabled(enabled) {
       await send("Emulation.setScriptExecutionDisabled", { value: !enabled });
       scriptsEnabled = enabled;
