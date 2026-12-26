@@ -5,7 +5,7 @@
 /* global overviewBed, moveBed, viewsThere, viewWord, noteView, MOTION, SAMPLE_ZH, SORTS, CODES, NURSERY, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId, readOnAt,
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare, cmpSideList,
   renderInstruments, renderOps, renderProbes, renderQuota, renderRuns, renderSpread, renderTrend,
-  renderStart, renderValue, spotText, takeInstrumentFile, tutorKeys, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
+  renderStart, renderValue, spotText, takeInstrumentFile, letterTutors, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
   neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad */
 /* exported usdColumn, timeEl, judgeName, judgeShort, judgeEl, DEMO, readAddress, remark, crossLight, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
@@ -592,11 +592,11 @@ function renderPage() {
   if (show.board || show.cards || show.value || show.trends || show.attention) {
     // Plates I and II compare each tutor's newest version in view; Plate III shows how the versions moved. In a dossier
     // the versions are the batch's own, so a newer version run in another batch never hides this batch's runs.
-    const ev = vs.filter(isEval), keys = tutorKeys();
+    const ev = vs.filter(isEval);
     const versions = M.tutorVersions((st.view === "dossier" ? vs.map(v => v.record) : d.runs).filter(r => !M.isCalibrationKind(r.batchKind)));
     const latest = M.latestVersions(ev, versions);
     const now = ev.filter(v => { const l = latest.get(v.record.tutor.label); return !l || M.versionKey(v.record) === l.key; });
-    const rows = tutorRows(now);
+    const rows = tutorRows(now), keys = letterTutors(rows);
     if (show.board) renderBoard(now, rows, !ev.length && vs.some(v => v.state === "calibration") ? t("onlyCalibration") : t("noData"), keys, latest, now.length < ev.length);
     if (show.cards) renderSpread(now, rows, keys, latest);
     if (show.value) renderValue(now, rows, keys, latest);

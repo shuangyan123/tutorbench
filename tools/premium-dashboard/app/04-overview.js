@@ -2,10 +2,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DROPS, GLASS, M, SEEN, WB_TOKEN, views, syncHash, cardsOf, clear, code, deskPhoto, el, fmtInt, goChapter, isEval, kindLabel,
+/* global $, DROPS, GLASS, M, SEEN, render, WB_TOKEN, views, syncHash, cardsOf, clear, code, deskPhoto, el, fmtInt, goChapter, isEval, kindLabel,
   kindOf, langShort, loadSample, openRun, pip, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText */
 /* exported SORTS, bedOf, flowerMark, moveBed, overviewBed, markSeen, SPH, SPW, SP_ROOM, cellPick, dropTabs, focusCell, h3, head, leadTitle, pairRow, partInText, promptName,
-  renderAttention, renderBoard, renderSpread, renderStart, renderTrend, renderValue, spotText, tutorKeys, tutorRows */
+  renderAttention, renderBoard, renderSpread, renderStart, renderTrend, renderValue, spotText, letterTutors, tutorKeys, tutorRows */
 
 // ---------- Start: the ways in, when nothing is loaded ----------
 // The synthetic sample (fetched only when asked for), a runs folder, and a run of one's own: the command that starts the
@@ -116,13 +116,20 @@ function tutorRows(vs) {
   return [...M.groupBy(vs, v => v.record.tutor.label)].map(([tutor, group]) => ({ tutor, group, g: M.summarize(group) }))
     .sort((a, b) => (b.g.passRate ?? -1) - (a.g.passRate ?? -1) || b.g.scored - a.g.scored || a.tutor.localeCompare(b.tutor));
 }
-// A letter per tutor, shared by all plates. It follows the tutor, never its rank, so filters never reletter anyone. Tutors
-// are lettered in order of their first run, so a tutor added later (say, the same model with a prompt of its own) takes
-// the next letter instead of relettering the others.
-function tutorKeys() {
-  const names = [...new Set(st.dataset.runs.filter(r => !M.isCalibrationKind(r.batchKind)).map(r => r.tutor.label))];
+// A letter per tutor, shared by all plates and by Find. The letters run down the first plate as it stands now, so its first
+// row is A, whatever the order asked for; tutors that have no row there take the letters after. They are a key to this page,
+// never a name: the name always stands beside them.
+const LETTERS = { of: null, map: new Map() };
+function letterTutors(rows) {
+  const names = st.dataset.runs.filter(r => !M.isCalibrationKind(r.batchKind)).map(r => r.tutor.label);
   const letter = i => (i < 26 ? "" : String.fromCharCode(65 + Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26));
-  return new Map(names.map((n, i) => [n, letter(i)]));
+  LETTERS.of = st.dataset;
+  return (LETTERS.map = new Map([...new Set([...sortRows(rows).map(r => r.tutor), ...names])].map((n, i) => [n, letter(i)])));
+}
+function tutorKeys() {
+  if (LETTERS.of === st.dataset) return LETTERS.map;
+  const all = views().filter(isEval), latest = M.latestVersions(all, M.tutorVersions(st.dataset.runs.filter(r => !M.isCalibrationKind(r.batchKind))));
+  return letterTutors(tutorRows(all.filter(v => { const l = latest.get(v.record.tutor.label); return !l || M.versionKey(v.record) === l.key; })));
 }
 function showRuns(filter) {
   st.runFilter = Object.assign({ state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }, filter);
@@ -330,7 +337,8 @@ function fitWall(list, fields, w) {
 function placePlants(f) {
   // On paper a canvas is not clear where nothing is drawn, so there it keeps to its own row.
   const print = window.matchMedia("print").matches, box = f.getBoundingClientRect(), pad = f.slide || print ? 0 : 20, up = f.slide || print ? 0 : 44;
-  f.places = [...f.querySelectorAll(".sp")].map(b => { const r = b.getBoundingClientRect(); return { b, p: b.plant, x: r.left - box.left + f.scrollLeft + r.width / 2, y: r.bottom - box.top, w: r.width, pale: b.classList.contains("needs_review") }; });
+  const z = f.currentCSSZoom || 1;   // some plates are printed smaller: a box is measured as it shows, a canvas drawn as it is written
+  f.places = [...f.querySelectorAll(".sp")].map(b => { const r = b.getBoundingClientRect(); return { b, p: b.plant, x: (r.left - box.left + r.width / 2) / z + f.scrollLeft, y: (r.bottom - box.top) / z, w: r.width / z, pale: b.classList.contains("needs_review") }; });
   f.left = box.left - f.scrollLeft; f.pad = pad; f.up = up;
   f.size = { w: f.slide ? Math.max(f.clientWidth, ...f.places.map(p => p.x + p.w / 2 + 20)) : f.clientWidth + 2 * pad, h: f.clientHeight + up };
 }
@@ -595,7 +603,7 @@ function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
 }
 
 // The order of the rows is the reader's: by pass rate, by what one conversation costs, or by name. The rows slide to their
-// new places; what is in them stays as it is.
+// new places; what is in them stays as it is, but for the letters, which run down the rows again, here and on every plate.
 const SORTS = ["rate", "cost", "name"];
 const costOf = group => { const e = M.economyOf(group.filter(v => v.state === "scored")); return e.usdPerRun == null ? null : e.usdPerRun; };
 function sortRows(list) {
@@ -605,10 +613,9 @@ function sortRows(list) {
   return list;
 }
 function resort(by) {
-  if (!boardAgain || st.boardSort === by) return;
+  if (st.boardSort === by) return;
   const box = $("board"), was = new Map([...box.querySelectorAll(".tutor")].map(n => [n.getAttribute("data-row"), n.getBoundingClientRect().top]));
-  st.boardSort = by; boardAgain();
-  glassFields(box); box.querySelectorAll(".key").forEach(keyLines); syncHash();
+  st.boardSort = by; render();
   const press = box.querySelector(`.board-sort [data-sort="${by}"]`); if (press) press.focus({ preventScroll: true });
   if (calm()) return;
   for (const n of box.querySelectorAll(".tutor")) {

@@ -4,7 +4,7 @@
 // sets the filters to exactly what it names, so nothing on screen is narrowed without the filter line saying so.
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 "use strict";
-/* global $, GLASS, catFigures, dossierCover, drawPeek, fmtInt, openFromCover, remark, tutorKeys, viewsThere, setView, viewWord, flowerMark, kindOf, railMark, spineMark, DOS, LOC, M, catEntry, clear, closeDrawer, closeNav, code, el, exportPack, goPlate, intakeWhy, langShort, leaveDossier, shortRun, marked, openDossier, openRun, render, st, t,
+/* global $, calm, GLASS, catFigures, dossierCover, drawPeek, fmtInt, openFromCover, remark, tutorKeys, viewsThere, setView, viewWord, flowerMark, kindOf, railMark, spineMark, DOS, LOC, M, catEntry, clear, closeDrawer, closeNav, code, el, exportPack, goPlate, intakeWhy, langShort, leaveDossier, shortRun, marked, openDossier, openRun, render, st, t,
   wbState, whenShort */
 /* exported noteOpened, noteView, closeFind, openFind, renderFindBox */
 
@@ -66,6 +66,36 @@ function closeFind(keepFocus) {
   if (box.contains(document.activeElement)) document.activeElement.blur();
   findReturn = null;
 }
+
+// On a phone the box is a sheet that rises from below, with the words to find above the keyboard, next to the thumb. A
+// push downward, a press on the page above it or on the cross lets it sink again.
+const LOW = window.matchMedia("(max-width: 640px)"), SINK = { y: 0, by: 0, at: 0, on: 0 };
+function sinkFind() {
+  const box = $("find").querySelector(".find-box"), from = box.style.transform;
+  if (!LOW.matches || calm() || typeof box.animate !== "function") { box.style.transform = ""; closeFind(); return; }
+  $("find").classList.add("sinks");
+  const a = box.animate([{ transform: from || "none" }, { transform: "translateY(104%)" }], { duration: 230, easing: "cubic-bezier(.4, 0, .9, .7)", fill: "forwards" });
+  a.onfinish = () => { closeFind(); $("find").classList.remove("sinks"); box.style.transform = ""; a.cancel(); };
+}
+const pulled = () => {
+  const box = $("find").querySelector(".find-box"), go = SINK.on === 2 && (SINK.by > 110 || SINK.by > 34 && SINK.by / (window.performance.now() - SINK.at) > .45);
+  if (go) sinkFind(); else if (SINK.on === 2) { box.style.transition = calm() ? "" : "transform .26s cubic-bezier(.2, .8, .2, 1)"; box.style.transform = ""; }
+  SINK.on = 0;
+};
+$("find").addEventListener("touchstart", e => {
+  const q = e.touches[0], list = e.target.closest(".find-results");
+  SINK.on = LOW.matches && e.touches.length === 1 && e.target.closest(".find-box") && !e.target.closest("input") && !(list && list.scrollTop > 0) ? 1 : 0; SINK.y = q.clientY; SINK.by = 0; SINK.at = window.performance.now();
+}, { passive: true });
+$("find").addEventListener("touchmove", e => {
+  if (!SINK.on) return;
+  const by = e.touches[0].clientY - SINK.y, box = $("find").querySelector(".find-box");
+  if (SINK.on === 1) { if (by < -4) SINK.on = 0; if (by < 10) return; SINK.on = 2; box.style.transition = "none"; }
+  SINK.by = Math.max(0, by - 10); box.style.transform = SINK.by ? `translateY(${SINK.by}px)` : "";
+}, { passive: true });
+$("find").addEventListener("touchend", pulled); $("find").addEventListener("touchcancel", () => { SINK.by = 0; pulled(); });
+if (window.visualViewport) for (const x of ["resize", "scroll"]) window.visualViewport.addEventListener(x, () => {
+  const v = window.visualViewport; $("find").style.setProperty("--keys", Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop)) + "px");
+});
 
 // What the search covers, in each system's own unit.
 function findScopeText() {
@@ -314,8 +344,8 @@ $("find-input").addEventListener("focus", () => { if (picked) findPick(findStops
 function findButtons() { return [...$("find").querySelectorAll("#find-results button")]; }
 $("find-open").addEventListener("click", openFind);
 $("find-clear").addEventListener("click", () => { const i = $("find-input"); i.value = ""; findMore = new Set(); renderFindResults(); i.focus(); });
-$("find-close").addEventListener("click", () => closeFind());
-$("find").addEventListener("pointerdown", e => { if (e.target === $("find")) closeFind(); });
+$("find-close").addEventListener("click", sinkFind);
+$("find").addEventListener("pointerdown", e => { if (e.target === $("find")) sinkFind(); });
 $("find-input").addEventListener("input", () => {
   findMore = new Set();
   clearTimeout(findTimer);

@@ -1009,20 +1009,23 @@ test("on the overview heads stand clear of one another, and a flower's slip lies
 test("in the list names are suggested in the line itself, the ruler goes through the batches, and a name on the wall leaves only its batch", async () => {
   await withPage({ width: 1440, height: 900 }, async h => {
     await h.sample(); await go(h, "runs");
-    const top = () => h.eval("document.querySelector('#runs table.runs').getBoundingClientRect().top"), before = await top();
+    const top = () => h.eval("document.querySelector('.search-row').nextElementSibling.getBoundingClientRect().top"), before = await top();
     await h.eval("document.getElementById('run-search').focus(); true");
     await h.page.send("Input.insertText", { text: "loop" });
     await h.until("document.querySelectorAll('#run-suggest .q-opt').length > 0", "suggestions");
-    assert.equal(await top(), before, "the list under it has not moved");
+    assert.equal(await top(), before, "what is under it has not moved");
     const line = await h.eval("(() => { const a = document.getElementById('run-search').getBoundingClientRect(), b = document.querySelector('#run-suggest .q-opt').getBoundingClientRect(); return b.top < a.bottom && b.bottom > a.top; })()");
     assert.equal(line, true, "they stand in the line, after the words");
+    // The list follows the typing a moment later. Only then is the search over: a list drawn anew takes the ruler with it.
+    await h.until("!document.querySelector('#runs table.runs')", "the list for these words, which nobody said");
     await h.eval("document.getElementById('run-search').blur(); st.runFilter.q = ''; render(); true");
-    await sleep(150);
+    await h.until("document.querySelector('.brule') && document.querySelector('.brule').now === 0", "the ruler");
     // The ruler: a batch down at each press of the arrow, the list with it.
     await h.eval("document.querySelector('.brule').focus({ preventScroll: true }); true");
     const now = () => h.eval("(() => { const b = document.querySelector('.brule'); return [Number(b.getAttribute('aria-valuenow')), b.getAttribute('aria-valuetext')]; })()"), first = await now();
     await h.eval("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); true");
-    await sleep(250);
+    await h.until("document.querySelector('.brule').getAttribute('aria-valuenow') !== '1' && window.scrollY > 0", "the next batch");
+    await h.page.drawn();
     const second = await now();
     assert.ok(second[0] > first[0] && second[1].split(",")[0] !== first[1].split(",")[0], first + " then " + second);
     assert.ok(await h.eval(`(() => { const r = document.querySelectorAll('#runs tr[data-run]')[${second[0] - 1}].getBoundingClientRect(); return r.top > 0 && r.top < innerHeight / 2; })()`), "the batch's first line is at the top");
@@ -1139,5 +1142,132 @@ test("a long stem says on its slip which turns it folds, a failed check says wha
     const ink = await h.eval(`(() => { const out = {}; for (const b of document.querySelectorAll("#plates .heat")) { const i = b.querySelector(".blot"), n = Number((b.querySelector(".hn") || b).textContent); if (i && n) (out[n] = out[n] || new Set()).add(i.style.getPropertyValue("--d")); } return Object.entries(out).map(([n, s]) => [Number(n), [...s]]); })()`);
     assert.ok(ink.length > 1, JSON.stringify(ink));
     for (const [n, sizes] of ink) assert.equal(sizes.length, 1, n + " is one size of drop on every plate: " + sizes);
+  });
+});
+
+// ---------- a hand on the glass ----------
+const byHand = async h => { await h.page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 }); await h.until("matchMedia('(pointer: coarse)').matches", "a touch screen"); };
+
+test("on a touch screen a button keeps its size to the eye and takes a finger of about 44 px, never out of the middle of another", async () => {
+  await withPage({ width: 390, height: 844, lang: "zh" }, async h => {
+    await h.sample();
+    const sizes = () => h.eval(`(() => {
+      const out = { small: [], taken: [], n: 0 };
+      for (const n of document.querySelectorAll("#bar button, #plates button")) {
+        if (n.matches(".sp, .heat, .cell-pick, .way-name, .span-end") || !n.getClientRects().length || n.closest("[inert]")) continue;
+        n.scrollIntoView({ block: "center" });
+        const b = n.getBoundingClientRect(), x = b.left + Math.min(b.width / 2, 40), y = b.top + b.height / 2, own = d => { const e = document.elementFromPoint(x, y + d); return !!e && n.contains(e); };
+        if (b.width < 4 || b.height < 4 || !own(0)) continue;
+        let up = 0, down = 0; while (up < 30 && own(-up - 1)) up++; while (down < 30 && own(down + 1)) down++;
+        out.n++; const name = n.id || n.className || n.textContent.slice(0, 20);
+        if (up + down + 1 < (n.closest("#source") ? 32 : 36)) out.small.push(name + " " + (up + down + 1));
+        const other = document.elementFromPoint(x, y - b.height / 4); if (other && !n.contains(other) && !other.contains(n)) out.taken.push(name);
+      }
+      return out;
+    })()`);
+    await h.click("#nav-open"); await h.until("document.querySelector('.rail-item[data-view=\"checks\"]').getBoundingClientRect().left >= 0", "the drawer"); await h.click(railItem("checks"));
+    await h.until("st.view === 'checks' && !document.querySelector('#plates').closest('[inert]')", "the page under the drawer");
+    const eye = await h.eval(`document.querySelector(".bc-toggle").getBoundingClientRect().height`);
+    await byHand(h);
+    assert.ok(Math.abs(await h.eval(`document.querySelector(".bc-toggle").getBoundingClientRect().height`) - eye) < 1, "the button looks as large as before");
+    await h.until("!document.documentElement.classList.contains('turning')", "the view at rest");
+    const s = await sizes();
+    assert.ok(s.n > 10, "buttons were measured: " + s.n);
+    assert.deepEqual(s.small, []); assert.deepEqual(s.taken, []);
+  });
+});
+
+test("what is wider than a phone fades out at the side where more is, and the first bed gives way once by itself", async () => {
+  await withPage({ width: 390, height: 844, lang: "zh" }, async h => {
+    await byHand(h);
+    await h.sample();
+    await h.click("#nav-open"); await h.until("document.querySelector('.rail-item[data-view=\"overview\"]').getBoundingClientRect().left >= 0", "the drawer"); await h.click(railItem("overview"));
+    await h.eval(`(() => { const f = document.querySelector("#board .field"); globalThis.went = 0; f.addEventListener("scroll", () => { globalThis.went = Math.max(globalThis.went, f.scrollLeft); }); f.scrollIntoView({ block: "center" }); return true; })()`);
+    const past = () => h.eval(`(() => { const f = document.querySelector("#board .field"), s = getComputedStyle(f); return { slides: f.classList.contains("slides"), l: parseFloat(f.style.getPropertyValue("--past-l")), r: parseFloat(f.style.getPropertyValue("--past-r")), mask: /gradient/u.test(s.maskImage || s.webkitMaskImage), at: f.scrollLeft }; })()`);
+    await h.until("globalThis.went > 10", "the bed gives way");
+    await h.until("document.querySelector('#board .field').scrollLeft === 0", "and settles back");
+    const start = await past();
+    assert.deepEqual([start.slides, start.l, start.r, start.mask], [true, 0, 36, true]);
+    await h.eval("(() => { const f = document.querySelector('#board .field'); f.scrollLeft = f.scrollWidth; return true; })()");
+    await h.until("document.querySelector('#board .field').style.getPropertyValue('--past-r') === '0px'", "the end of the bed");
+    assert.equal((await past()).l, 36, "at the end it fades at the other side");
+    // Only once: the second bed stays still when it comes into view.
+    await h.eval(`(() => { const f = document.querySelectorAll("#board .field")[1]; globalThis.again = 0; f.addEventListener("scroll", () => { globalThis.again++; }); f.scrollIntoView({ block: "center" }); return true; })()`);
+    await sleep(900);
+    assert.equal(await h.eval("globalThis.again"), 0);
+  });
+});
+
+test("on a phone Find is a sheet from below, its words next to the thumb; a push downward lets it sink, a small one does not", async () => {
+  await withPage({ width: 390, height: 844, lang: "en" }, async h => {
+    await byHand(h);
+    await h.sample();
+    const touch = (type, y) => h.page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: 190, y }] });
+    const drag = async (from, by, ms) => { await touch("touchStart", from); for (let i = 1; i <= 10; i++) { await touch("touchMove", from + by * i / 10); await sleep(ms / 10); } await touch("touchEnd", from + by); };
+    const box = () => h.eval(`(() => { const b = document.querySelector(".find-box").getBoundingClientRect(), i = document.getElementById("find-input").getBoundingClientRect(), r = document.getElementById("find-results").getBoundingClientRect(); return { top: b.top, bottom: b.bottom, wide: b.width, below: i.top >= r.bottom - 1, left: innerHeight - i.bottom, vh: innerHeight }; })()`);
+    await h.click("#find-open");
+    await h.until("Math.abs(document.querySelector('.find-box').getBoundingClientRect().bottom - innerHeight) < 1", "the sheet is up");
+    const b = await box();
+    assert.ok(b.wide > 370, "as wide as the page"); assert.ok(b.top > 60, "the page still shows above it"); assert.ok(b.below && b.left < 30, "what one types stands at the foot of the sheet");
+    await drag(b.top + 20, 50, 500);
+    await h.until("Math.abs(document.querySelector('.find-box').getBoundingClientRect().bottom - innerHeight) < 1", "back up");
+    assert.equal(await h.eval("document.getElementById('find').hidden"), false, "a small push leaves it open");
+    await drag(b.top + 20, 260, 200);
+    await h.until("document.getElementById('find').hidden", "the sheet sinks");
+    assert.equal(await h.eval("document.activeElement.id"), "find-open", "the focus is back where it was");
+    await h.click("#find-open");
+    await h.until("Math.abs(document.querySelector('.find-box').getBoundingClientRect().bottom - innerHeight) < 1", "up again, whole");
+  });
+});
+
+test("a link to a view of the same name as a part of the page opens it at the top, its filters in sight", async () => {
+  await withPage({ width: 390, height: 844, lang: "en" }, async h => {
+    await h.sample();
+    await h.eval("location.hash = '#runs'; true");
+    await h.until("st.view === 'runs'", "the list"); await h.page.drawn();
+    assert.equal(await h.eval("window.scrollY"), 0);
+    await h.eval("document.getElementById('runs').scrollIntoView(); true");
+    assert.equal(await h.eval("window.scrollY"), 0, "the browser's own jump to the part goes to the top as well");
+  });
+});
+
+test("calibration: both languages' students stand together, the machine and the reviewer lie as far apart as they disagree, a dot is a call", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample();
+    await h.click(railItem("calibration"));
+    const s = await h.eval(`(() => {
+      const c = document.querySelector("#calib-agree"), dots = (document.querySelector(".call-dots .all").getAttribute("d").match(/M/gu) || []).length, rates = document.querySelectorAll(".crit-rates > *");
+      return { agree: !!c && !c.hidden, apart: getComputedStyle(c.querySelector(".two-inks")).getPropertyValue("--apart"), kappa: /kappa|κ/iu.test(c.textContent), rates: rates.length, dots, calls: Number(/[0-9]+/u.exec(document.querySelector(".call-dots figcaption").textContent)[0]), plates: [...document.querySelectorAll("#plates > .sec:not([hidden]) .plate-no")].map(n => n.textContent.trim()) };
+    })()`);
+    assert.equal(s.agree, true); assert.equal(s.kappa, true); assert.equal(s.rates, 5);
+    assert.ok(Number(s.apart) >= 0 && Number(s.apart) <= 1, "the distance is a share: " + s.apart);
+    assert.ok(s.calls > 50, `${s.dots} dots, ${s.calls} calls`); assert.equal(s.dots, s.calls, "one dot for each call");
+    assert.equal(s.plates.length, 7, "seven plates in order: " + s.plates.join(" | "));
+    // One pointed at lifts its twin in the other language's bed.
+    await h.eval("(() => { const b = document.querySelectorAll('.cgrid .field')[0].querySelectorAll('.sp')[1]; b.scrollIntoView({ block: 'center' }); b.focus(); return true; })()");
+    await h.until("(() => { const f = document.querySelectorAll('.cgrid .field'); return f[1] && f[1].held !== undefined && f[1].held !== null; })()", "the twin is lifted");
+  });
+});
+
+test("the letters run down the rows as they stand: the first tutor is A in every order, and each plate and Find say the same letter", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample(); await go(h, "overview");
+    const read = () => h.eval(`(() => {
+      const rows = [...document.querySelectorAll("#board .tutor")].map(n => [n.querySelector(".tkey").textContent.trim(), n.dataset.row]);
+      const cards = [...document.querySelectorAll("#cards .letters .letter")].map(n => n.textContent.trim());
+      return { rows, cards, find: rows.map(r => tutorKeys().get(r[1])) };
+    })()`), seen = new Set();
+    for (const by of ["rate", "cost", "name"]) {
+      if (by !== "rate") await h.eval(`document.querySelector('.board-sort [data-sort="${by}"]').click(); true`);
+      await h.page.drawn();
+      const s = await read();
+      assert.equal(s.rows.map(r => r[0]).join(""), "ABCDE", "by " + by);
+      assert.deepEqual(s.cards, s.rows.map(([key, name]) => key + name), "the cards' plate: by " + by);
+      assert.deepEqual(s.find, s.rows.map(r => r[0]), "Find: by " + by);
+      assert.equal(await h.eval("document.querySelector('.board-sort [aria-pressed=\"true\"]').dataset.sort"), by);
+      if (by !== "rate") assert.equal(await h.eval("document.activeElement.dataset.sort"), by, "the button keeps the focus");
+      seen.add(s.rows.map(r => r[1]).join());
+    }
+    assert.equal(seen.size, 3, "three orders");
   });
 });

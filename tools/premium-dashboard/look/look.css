@@ -55,7 +55,7 @@ body { background: linear-gradient(rgba(232, 234, 240, .44), rgba(232, 234, 240,
 :root { --rail-w: 232px; --bar-h: 68px; --pad-x: clamp(22px, 3.1vw, 80px); }
 @media (max-width: 1279px) { :root { --bar-h: 88px; } } :root { --bar-now: var(--bar-h); }
 /* On a phone the bar's second line goes away while one reads down and comes back at the first pull up. Nothing moves for it. */
-html[data-rail="drawer"] #bar { transition: clip-path .3s cubic-bezier(.3, .7, .2, 1); clip-path: inset(0); } html[data-rail="drawer"] #bar::after { content: ""; position: absolute; inset: 58px 0 auto; height: 1px; background: var(--rule); opacity: 0; transition: opacity .3s; }
+html[data-rail="drawer"] #bar { transition: clip-path .3s cubic-bezier(.3, .7, .2, 1); clip-path: inset(0); } html[data-rail="drawer"] #bar::after { content: ""; position: absolute; inset: 58px 0 auto; height: 1px; pointer-events: none; background: var(--rule); opacity: 0; transition: opacity .3s; }
 html[data-rail="drawer"].bar-less { --bar-now: 59px; } html[data-rail="drawer"].bar-less #bar { clip-path: inset(0 0 calc(var(--bar-h) - 59px) 0); } html[data-rail="drawer"].bar-less #bar::after { opacity: 1; }
 .rail { padding-top: 24px; } @media (max-height: 969px) { .rail { padding-top: 16px; } } @media (max-height: 829px) { .rail { padding-top: 12px; } }
 .rail-head { padding-bottom: 6px; }
@@ -1536,7 +1536,7 @@ html.opening .mo-layer { view-transition-name: book; } .opening::view-transition
 /* ---------- on paper ---------- */
 /* The width of an upright sheet and of a sheet on its side, and of a row of plants on each. */
 .to-paper .plates { width: 717px; } .to-paper:is([data-view="overview"], [data-view="calibration"], [data-view="probes"], [data-view="checks"]) .plates { width: 1123px; }
-.tutors.glass { --paper-w: 369px; } [data-view="overview"] .tutors.glass { --paper-w: 775px; } .to-paper .tutors.glass .field { width: var(--paper-w); }
+.tutors.glass { --paper-w: 369px; } [data-view="overview"] .tutors.glass { --paper-w: 775px; } .ptable.glass { --paper-w: 140px; } [data-view="probes"] .ptable.glass { --paper-w: 230px; } .to-paper .tutors.glass .field { width: var(--paper-w); }
 /* Printed, a plate has a page of its own under a running head, with the page's number at its foot. No row of flowers and no
    line of a table is cut in two, the ground is the paper's own white, and what only the screen can do is left out. app/14-shell.js
    lays the plants out again for the page's width and sets the two running heads. */
@@ -1652,7 +1652,7 @@ button.st-src { border: 0; border-radius: 0; background: none; padding: 2px 0; f
 /* The parts of a page that is one plate: numbered like plates. */
 .plate-part > .plate-no { display: block; margin-bottom: 6px; } .plate-part > h3 { font: 400 clamp(27px, 1.9vw, 44px)/1.14 var(--display); } .cmp-step > .plate-no { grid-column: 1 / -1; margin-bottom: -2px; } .mast > .title { display: grid; gap: 8px; } .sec-head .title > .plate-no { display: block; margin-bottom: 4px; }
 @media (prefers-reduced-motion: reduce) { .btn-quiet, .link-btn, .bc-chev::before, [aria-controls="bar-slip"] > span::after { transition: none !important; } .took { animation: none; background-color: var(--accent-wash); } }
-@media print { .way-on { display: none; } }
+@media print { .way-on { display: none; } .leaf:has(> .way-on):is(.leaf, #x) { padding-bottom: 0; } }
 
 /* ---------- the desk, second part of the 200 points ---------- */
 /* What a line says, and beside it which evaluation, or a dot for every case that was run. */
@@ -1784,3 +1784,53 @@ table.dc-table .dc-go { opacity: 0; transition: opacity .16s; } table.dc-table t
 }
 @media print { .cat-months, .dos-more-b { display: none !important; } .cat-mo { visibility: visible !important; } .dos-head:not(.slim) .lim-stamp { position: static; width: auto; height: auto; clip-path: none; white-space: normal; } .route { transform: none; box-shadow: 0 0 0 1px #999; break-inside: avoid; } .route::after { display: none; } .leaf-bed ol { grid-template-columns: repeat(8, 1fr); } }
 .inst-unres > h3 { margin-bottom: 14px; }
+/* A finger needs 44 px. Buttons keep their size to the eye; what takes the press reaches past them. */
+@media (pointer: coarse) {
+  :where(button, summary, .hint):where(:not(.sp, .heat, .way-name, .span-end, .th-sort, .try, .st-chip, .leaf-tabs button)) { position: relative; }
+  :where(button, summary, .hint):where(:not(.sp, .heat, .way-name, .span-end, .th-sort, .try, .st-chip, .leaf-tabs button))::after { content: ""; position: absolute; inset: min(0px, (100% - var(--reach, 44px)) / 2) min(0px, (100% - var(--reach-x, 36px)) / 2); }
+  .mix-mark, .pr-opt summary { --reach: 32px; } .cw-word { --reach: 36px; } .mk { --reach: 34px; } .span-end::before { content: ""; position: absolute; inset: -5px; }
+  .way-name::after { inset: -160% -60% -30%; } #source, .bar .status { padding-block: 6px; margin-block: -6px; } .bar button.st-src::after { inset: -7px -8px; } .bar button.st-chip { padding-block: 7px; margin-block: -7px; } .th-sort::before { content: ""; position: absolute; inset: calc((100% - 40px) / 2) 0; }
+  select:not(.bar select) { min-height: 44px; } .bar select { min-height: 44px; margin-block: -5px; } :is(.ne-choice, .wb-check) { min-height: 44px; align-items: center; } :is(input:not([type="radio"], [type="checkbox"], [type="range"]), .ne-num) { min-height: 44px; }
+}
+/* What is wider than the page fades out where more is waiting (app/14-shell.js). */
+@property --past-l { syntax: "<length>"; inherits: false; initial-value: 0px; } @property --past-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@media screen { .slides { -webkit-mask: linear-gradient(90deg, transparent, #000 var(--past-l), #000 calc(100% - var(--past-r)), transparent); mask: linear-gradient(90deg, transparent, #000 var(--past-l), #000 calc(100% - var(--past-r)), transparent); } }
+/* A link to a view (#runs) opens it at its top, with the filters above it: the browser would scroll to the part of the same name. */
+:is(#desk, #catalogue, #dossier, #compare, #runs, #instruments, #workbench) { scroll-margin-top: 9999px; }
+/* Find on a phone: a sheet from below (app/12-find.js). */
+@media (max-width: 640px) {
+  .find { align-items: flex-end; padding: 0; } .find:not([hidden]) { animation: find-air .3s ease-out; } .find.sinks { background: rgba(15, 17, 23, 0); transition: background .23s; }
+  .find-box { width: 100%; max-height: none; height: calc(100vh - 84px - var(--keys, 0px)); height: calc(min(100dvh - 84px, 760px) - var(--keys, 0px)); margin-bottom: var(--keys, 0px); grid-template-rows: auto minmax(0, 1fr) auto; box-shadow: 0 -1px 0 rgba(30, 34, 60, .06), 0 -26px 60px -20px rgba(30, 34, 60, .45); animation: sheet-up .44s cubic-bezier(.2, .82, .2, 1) both; }
+  .find-box::before { content: ""; justify-self: center; width: 40px; height: 4px; margin: 11px 0 5px; border-radius: 2px; background: var(--rule-strong); } .find-results { grid-row: 2; }
+  .find-top { grid-row: 3; border-top: 1px solid var(--ink); border-bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); } .find-input { padding: 19px 10px 18px 20px; }
+}
+@keyframes sheet-up { from { transform: translateY(100%); } } @keyframes find-air { from { background: rgba(15, 17, 23, 0); } }
+/* The overview on three sheets: every tutor on the first, then two plates to a sheet. The same rules hold while the browser counts the sheets (to-paper) and when it prints. */
+.to-paper[data-view="overview"] .plates > :is(#cards, #value) { zoom: .8; padding: 0; } .to-paper[data-view="overview"] .plates > :is(#trends, #attention) { zoom: .71; padding: 0; } .to-paper[data-view="overview"] #attention .ask-go { display: none; } .to-paper[data-view="overview"] #attention .ask .n { font-size: 46px; }
+.to-paper[data-view="overview"] #attention .asks { grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr); gap: 0 10mm; --paper-w: 340px; } .to-paper[data-view="overview"] #attention .ask-row { align-content: start; } .to-paper[data-view="overview"] #attention .ask-row .field { gap: 12px 14px; }
+.to-paper[data-view="overview"] .why-group { min-width: min(100%, 112px); max-width: max(calc(var(--n) * var(--cw, 30px) + 1px), 126px); } .to-paper[data-view="overview"] .why { font-size: 13px; } .to-paper[data-view="overview"] #trends .trends { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); padding-left: 12px; } .to-paper[data-view="overview"] #trends .glass { --paper-w: 620px; }
+.to-paper[data-view="overview"] .plates > :is(#trends, #attention):not([hidden]) { width: 1442px; }
+@media print {
+  html[data-view="overview"] .plates > :is(#cards, #value) { zoom: .8; padding: 0; } html[data-view="overview"] .plates > :is(#trends, #attention) { zoom: .71; padding: 0; } html[data-view="overview"] #attention .ask-go { display: none; } html[data-view="overview"] #attention .ask .n { font-size: 46px; }
+  html[data-view="overview"] #attention .asks { grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr); gap: 0 10mm; --paper-w: 340px; } html[data-view="overview"] #attention .ask-row { align-content: start; } html[data-view="overview"] #attention .ask-row .field { gap: 12px 14px; }
+  html[data-view="overview"] .why-group { min-width: min(100%, 112px); max-width: max(calc(var(--n) * var(--cw, 30px) + 1px), 126px); } html[data-view="overview"] .why { font-size: 13px; } html[data-view="overview"] #trends .trends { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); padding-left: 12px; } html[data-view="overview"] #trends .glass { --paper-w: 620px; }
+  html[data-view="overview"] .plates > :is(#value, #attention):not([hidden]) { break-before: auto; margin-top: 7mm; } html[data-view="overview"] .plates > #attention:not([hidden]) { margin-top: 4mm; } .why { position: relative; z-index: 2; }
+  #board .key { zoom: .58 !important; } .tutors.glass .tutor, .tutor-cols { grid-template-columns: 252px 104px minmax(0, 1fr); } .tutors.glass .tutor { padding-top: 4px; } .tutors.glass .tutor .name strong { font-size: 18.5px; white-space: nowrap; } .mix-mark { font-size: 11.5px; white-space: nowrap; margin-top: 0; }
+}
+/* The list of conversations on paper: two lines each, its plant small at the edge of the sheet, so a dozen and more go on one page. */
+@media print and (max-width: 860px) {
+  table.runs tbody:not(.part-head, .batch-head) tr:not(.hit-row):is(tr, #x) { grid-template-columns: 112px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 8.6em) 3em; grid-template-areas: "course who verdict lang when" "course card verdict end when"; grid-template-rows: auto auto; gap: 0 14px; align-items: baseline; padding: 6px 0 7px; }
+  table.runs td.verdict:is(td, #x) { display: block; margin: 0; font-size: 13.5px; } table.runs td.verdict .why { display: block; margin: 1px 0 0; font-size: 12.5px; line-height: 1.35; } table.runs td.who:is(td, #x) { font-size: 17px; line-height: 1.25; } table.runs td.card > span:first-child { font: 13.5px/1.4 var(--font); color: var(--ink-2); }
+  table.runs td:is(.lang, .end, .when):is(td, #x) { display: block; margin: 0; text-align: left; font-size: 13px; line-height: 1.5; } table.runs td.when:is(td, #x) { text-align: right; align-self: baseline; } table.runs td.course { align-self: center; grid-row: 1 / -1; } table.runs .bed { width: 136px !important; height: 27.2px !important; margin: 0 0 0 -8px; } table.runs :is(.batch-head, .part-head) { break-after: avoid; }
+  table.runs .batch-head tr { padding: 11px 0 5px; } table.runs .part-head tr { padding: 14px 0 6px; }
+}
+.sec:has(.way) { overflow-x: clip; }   /* the sand runs a little past the text on both sides, never past the page */
+/* The study record keeps to the end of the sheet its dossier begins on: its notes in two columns, small. */
+@media print { #dos-study { break-inside: avoid; } #dossier ~ .sec > .sec-head { padding-top: 3mm; break-inside: avoid; } #dos-study .dos-limits { display: block; max-width: none; columns: 2; column-gap: 9mm; margin-top: 3mm; font-size: 8.5pt; line-height: 1.4; } #dos-study .dos-limits > li { break-inside: avoid; margin-bottom: 1.5mm; } #dos-study { padding-top: 5mm !important; } #dos-study .sy-import, #dos-study .sy-list { margin-block: 2mm 0; } #dos-study .plate-head { padding-bottom: 0; } }
+/* The probes and the calibration run on: a plate begins where there is room for the whole of it. The ink that stands for a count is printed even where the browser leaves backgrounds out. */
+.cgrid.glass { --paper-w: 380px; }
+@media print {
+  html:is([data-view="probes"], [data-view="calibration"]) .plates > .sec { zoom: .78; } html[data-view="calibration"] .plates > .sec:not([hidden]) ~ .sec:not([hidden]) { break-before: auto; break-inside: avoid; margin-top: 9mm; }
+  .way-pic, #calib-int .pack-btn, #calib-int button { display: none !important; } html[data-view="calibration"] .crit-rates { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .blot, .dots-plot *, .ja-ring { print-color-adjust: exact; -webkit-print-color-adjust: exact; } .cgrid .plate-key, .cgroup, .cg-row { break-inside: avoid; }
+}
