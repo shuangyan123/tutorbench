@@ -20,10 +20,10 @@ def box(cx, cy, z, w, d, h, m, bevel=.0015, rot=0, rc=0):
     o.location = (cx, cy, z); o.rotation_euler = (0, 0, rot)
     if bevel: k = o.modifiers.new("bv", "BEVEL"); k.width = min(bevel, h * .45); k.segments = 3; k.limit_method = "ANGLE"
     return o
-def linen(col, fine=330):
+def linen(col, fine=330, axes="XY"):
     """book cloth: threads over and under, some thicker than others"""
     m = mat("cloth", col, .82, 0, 1, .35); nt = m.node_tree; n, l = nt.nodes, nt.links; b = n["Principled BSDF"]; tc = n.new("ShaderNodeTexCoord"); h = []
-    for axis in "XY":
+    for axis in axes:
         q = n.new("ShaderNodeTexWave"); q.bands_direction = axis; q.inputs["Scale"].default_value = fine; q.inputs["Distortion"].default_value = 2.2; q.inputs["Detail"].default_value = 3; q.inputs["Detail Scale"].default_value = .35; l.new(tc.outputs["Object"], q.inputs["Vector"]); h.append(q.outputs["Fac"])
     k = n.new("ShaderNodeMath"); k.operation = "MULTIPLY"; l.new(h[0], k.inputs[0]); l.new(h[1], k.inputs[1]); no = n.new("ShaderNodeTexNoise"); no.inputs["Scale"].default_value = 26; no.inputs["Detail"].default_value = 8; l.new(tc.outputs["Object"], no.inputs["Vector"])
     r = n.new("ShaderNodeMapRange"); r.inputs[3].default_value = .72; r.inputs[4].default_value = 1.24; a = n.new("ShaderNodeMath"); a.operation = "ADD"; l.new(k.outputs[0], a.inputs[0]); l.new(no.outputs["Fac"], a.inputs[1]); r.inputs[2].default_value = 1.4; l.new(a.outputs[0], r.inputs[0])
