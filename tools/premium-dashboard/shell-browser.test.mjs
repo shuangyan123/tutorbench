@@ -807,3 +807,26 @@ test("a drawing that still has the width of a wider window does not widen the pa
     }
   });
 });
+
+test("beside a conversation the whole plant is on the wall: no petal and no number at a leaf is cut", async () => {
+  await withPage({ width: 1024, height: 768 }, async h => {
+    await h.sample();
+    const r = await h.eval(`(async () => {
+      const at = [], fill = CanvasRenderingContext2D.prototype.fillText, ids = st.dataset.runs.map(r => r.runId).filter((id, i) => i % 3 === 0), cut = [];
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, y) { const w = this.measureText(text).width; at.push(this.textAlign === "right" ? [x - w, x] : [x, x + w]); return fill.call(this, text, x, y); };
+      openRun(ids[0], false); await new Promise(r => setTimeout(r, 1200));
+      let seen = 0, numbers = 0;
+      for (const id of ids) {
+        openRun(id, false); await new Promise(r => setTimeout(r, 0));
+        const p = ROOM.plant; if (!p) continue;
+        p.grow = 1; at.length = 0; paintPlant(); if (!p.at) continue;
+        seen++; numbers += at.length;
+        const W = p.at.W, { left, right } = GLASS.reach(p.d, { ...p.at, seed: p.seed }, 0);
+        if (left < 0 || right > W || at.some(([a, z]) => a < 0 || z > W)) cut.push(id);
+      }
+      return { seen, numbers, cut };
+    })()`);
+    assert.ok(r.seen >= 90 && r.numbers > 200, JSON.stringify([r.seen, r.numbers]));
+    assert.deepEqual(r.cut, []);
+  });
+});
