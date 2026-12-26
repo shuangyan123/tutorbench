@@ -467,7 +467,7 @@ function slip(button, panel, fill) {
 let shutBar = null;
 function barSlip(button, lines) {
   const panel = $("bar-slip");
-  button.setAttribute("aria-expanded", "false"); button.setAttribute("aria-controls", "bar-slip"); button.classList.add("opens");
+  button.setAttribute("aria-expanded", "false"); button.setAttribute("aria-controls", "bar-slip");
   const shut = slip(button, panel, () => {
     if (shutBar && shutBar !== shut) shutBar(false);
     shutBar = shut;
@@ -567,7 +567,7 @@ function secRebuild() {
   SEC.pin = null;
   clear(list);
   SEC.list.forEach((s, i) => {
-    const name = [s.no, s.name].filter(Boolean).join(" · ");
+    const name = [s.no ? t("plate", { n: s.no }) : "", s.name].filter(Boolean).join(" · ");
     list.append(el("li", null, el("button", { type: "button", "data-sec": String(i), "aria-label": name, onclick: () => secGo(i), onkeydown: secKeys },
       el("span", { class: "lab", "aria-hidden": "true" }, s.no ? el("span", { class: "no", text: s.no }) : null, el("span", { text: s.name })),
       el("span", { class: "dash", "aria-hidden": "true" }))));

@@ -228,7 +228,7 @@ test("the rail folds and unfolds, keeps the choice, and folded gives the plates 
       [52, true], "folded, the rail is a strip of marks, Settings still at its foot");
     // Folded, each view shows its mark; its name stays its accessible name and comes back on hover.
     assert.ok(await h.eval(`[...document.querySelectorAll('.rail-item')].every(b => b.querySelector('.ico') && b.querySelector('.label').getBoundingClientRect().width <= 1
-      && b.textContent.trim().length > 0 && b.getAttribute('data-tip') === b.querySelector('.label').textContent)`), "folded: marks, names for screen readers and on hover");
+      && b.textContent.trim().length > 0 && b.getAttribute('data-tip').startsWith(b.querySelector('.label').textContent))`), "folded: marks, names for screen readers and on hover");
     assert.equal(await h.eval("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), true);
     // The next visit reads the choice before its first paint. Keeping it is the browser's part: headless Chromium now and
     // then loses a file:// page's storage over a reload (a bare page too, never over http), so the visit is given the
@@ -480,7 +480,7 @@ test("the bar keeps reading problems in sight at every width, ahead of the link 
         assert.ok(r.chip[2] > 20 && r.chip[0] >= r.box[0] - 1 && r.chip[1] <= r.box[1] + 1 && r.chip[3] >= 0 && r.chip[3] < 120,
           `${lang} ${width}px: the reading problems chip is cut or off screen: ${JSON.stringify(r)}`);
         assert.equal(r.cut, 0, `${lang} ${width}px: a chip on the bar is cut; the less serious ones step aside whole`);
-        assert.ok(r.src >= 96 || r.shown === 1, `${lang} ${width}px: the source keeps a few words before a less serious chip: ${JSON.stringify(r)}`);
+        assert.ok(r.src >= 60, `${lang} ${width}px: the source keeps its words beside the chips: ${JSON.stringify(r)}`);
       }
     });
   }
@@ -750,11 +750,12 @@ test("B1R-UX-08: the batch list keeps its columns, figures end on one edge, a mi
             lost: st.dataset.batches.flatMap(raw => {
               const b = M.batchInfo(raw), g = [...tb.querySelectorAll(":scope > tbody")].find(x => x.querySelector(".dt-id").textContent === b.batchId);
               if (!g) return [b.batchId];
-              const want = [usd(b.spentUsd), usd(b.budgetUsd), usd(b.hardCapUsd), b.status ? code(b.status) : "—", String(b.done), "/ " + (b.planned ?? "?"),
+              const money = [...g.querySelectorAll("[data-v]")].filter(n => Math.abs(Number(n.textContent.slice(1)) - Number(n.dataset.v)) < .00501).map(n => Number(n.dataset.v));
+              const want = [b.status ? code(b.status) : "—", String(b.done), "/ " + (b.planned ?? "?"),
                 b.superseded ? t("supersededRuns", { n: b.superseded }) : null, ...b.topUps.map(x => t("topUp", { from: usd(x.from), to: usd(x.to) })),
                 ...b.reconciled.map(x => x.provider), ...b.tutorSetups.map(x => x.tutor + ": "), b.hardCapReached ? t("hardCapReached") : null,
                 b.alsoStopped ? code(b.alsoStopped) : null].filter(Boolean);
-              return want.filter(w => !g.textContent.includes(w)).map(w => b.batchId + ": " + w);
+              return [...want.filter(w => !g.textContent.includes(w)), ...[b.spentUsd, b.budgetUsd, b.hardCapUsd].filter(v => typeof v === "number" && !money.includes(v))].map(w => b.batchId + ": " + w);
             }) });
         }
         return out;

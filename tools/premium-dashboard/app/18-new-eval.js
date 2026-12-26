@@ -662,7 +662,7 @@ function neFullRows(form, d, r) {
   if (d.target === "calibrate") {
     for (const [k, label] of WB_CAL_FIELDS) {
       const id = "ne-cal-" + k;
-      form.append(neRow("cal-" + k, t(label), [el("input", { id, type: "text", class: "mono", value: d.cal[k] || "", placeholder: " ", spellcheck: "false", autocomplete: "off",
+      form.append(neRow("cal-" + k, t(label), [el("input", { id, type: "text", class: "mono", value: d.cal[k] || "", spellcheck: "false", autocomplete: "off",
         placeholder: k === "probe-id" ? t("wbProbeIdsHint") : t("wbOptional"), list: k === "student-tape" ? id + "-list" : null,
         oninput: e => { d.cal[k] = e.target.value.trim(); neTouch(); neRefresh(); } }), k === "student-tape" ? el("datalist", { id: id + "-list" }, ...neTapes().map(v => el("option", { value: v }))) : null],
         { for: id }));

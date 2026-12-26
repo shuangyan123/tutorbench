@@ -7,7 +7,7 @@
 "use strict";
 /* global whenShort, plateNo, $, sortable, CSS, GLASS, M, MOTION, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, score2, secRebuild, slip, st, svg, syncHash, t,
   tOr, usd, when */
-/* exported DOS, CLOTH, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, dossierCover,
+/* exported commonCut, shelfBook, openFromSpine, DOS, CLOTH, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, dossierCover,
   eligWord, fitTable, fitTables, purposeWord, renderCatalogue, scaleWord, sourceWord, spineMark, statusWord, systemWord, takeCover */
 
 const DOS = globalThis.ObservatoryDossier;
@@ -342,13 +342,27 @@ function catSame(list) {
 // counts. The one the hand is on stands a little forward, and the card under the shelf says what it is; a press opens it.
 // The backs are rendered (look/spines.webp, look/render/spines.py): five cloths under each other, six thicknesses in a row.
 const SPINES = { cloth: ["ink", "mauve", "rose", "mist", "pearl"], at: [[0, 76], [80, 92], [176, 112], [292, 134], [430, 160], [594, 190]], row: 777, most: [1, 8, 20, 45, 100] };
+// What every one of these names begins with, up to a hyphen: it tells none of them from another.
+function commonCut(titles) {
+  const names = [...titles].sort(), a = names[0] || "", z = names[names.length - 1] || "";
+  let cut = 0;
+  while (names.length > 1 && cut < a.length && a[cut] === z[cut]) cut++;
+  while (cut > 0 && (a.length === cut || !/[-_/]/u.test(a[cut - 1]))) cut--;
+  return cut;
+}
+// The back of one dossier: as thick as it holds much, in its system's cloth.
+function shelfBook(e, cut) {
+  const n = SPINES.most.findIndex(m => e.scale.n <= m), [x, w] = SPINES.at[n < 0 ? 5 : n], cloth = Math.max(0, SPINES.cloth.indexOf(CLOTH[e.system] || "pearl"));
+  const book = el("button", { type: "button", class: "shelf-book", "data-id": e.id, tabindex: "-1", style: `--x:${x};--y:${cloth * SPINES.row};--w:${w}`,
+    "aria-label": [e.title, systemWord(e), scaleWord(e), stateShort(e)].filter(Boolean).join(", "), onclick: ev => openFromSpine(e, ev.currentTarget) }, el("span", { class: "sb-name", "aria-hidden": "true" }, el("span", { class: "mono", text: e.title.slice(cut) })), e.status.stopped ? el("i", { "aria-hidden": "true", text: "✕" }) : null);
+  book.wide = w;
+  return book;
+}
 function catShelf(list, by) {
   const card = el("div", { class: "shelf-card" }), row = el("ol", { class: "shelf" });
   // What every name on the shelf begins with is left out on the backs (the card has the whole name).
-  const names = list.map(e => e.title).sort(), a = names[0], z = names[names.length - 1];
-  let now = null, group = null, cut = 0, wide = 0;
-  while (names.length > 1 && cut < a.length && a[cut] === z[cut]) cut++;
-  while (cut > 0 && (a.length === cut || !/[-_/]/u.test(a[cut - 1]))) cut--;
+  const cut = commonCut(list.map(e => e.title));
+  let now = null, group = null, wide = 0;
   const show = (e, book) => {
     if (now === book) return;
     if (now) { now.classList.remove("out"); now.tabIndex = -1; }
@@ -358,13 +372,11 @@ function catShelf(list, by) {
     el("dl", { class: "cat-figs" }, catFigures(e).map(([v, k]) => el("div", null, el("dd", { class: "num", text: v }), el("dt", { text: k })))));
   };
   for (const e of list) {
-    const n = SPINES.most.findIndex(m => e.scale.n <= m), [x, w] = SPINES.at[n < 0 ? 5 : n], cloth = Math.max(0, SPINES.cloth.indexOf(CLOTH[e.system] || "pearl"));
-    const book = el("button", { type: "button", class: "shelf-book", "data-id": e.id, tabindex: "-1", style: `--x:${x};--y:${cloth * SPINES.row};--w:${w}`,
-      "aria-label": [e.title, systemWord(e), scaleWord(e), stateShort(e)].filter(Boolean).join(", "), onclick: ev => openFromSpine(e, ev.currentTarget) }, el("span", { class: "sb-name", "aria-hidden": "true" }, el("span", { class: "mono", text: e.title.slice(cut) })), e.status.stopped ? el("i", { "aria-hidden": "true", text: "✕" }) : null);
+    const book = shelfBook(e, cut);
     for (const type of ["pointerenter", "focus"]) book.addEventListener(type, () => show(e, book));
     // Where a month or a system begins, its name stands on the edge of the board.
     const k = by === "system" ? systemWord(e) : String(e.at || "").slice(0, 7), first = k !== group;
-    group = k; wide += w - 14 + (first && now ? 46 : 0);
+    group = k; wide += book.wide - 14 + (first && now ? 46 : 0);
     row.append(el("li", { class: first ? "first" : null }, book, first && k ? el("span", { class: "shelf-tag", text: by === "system" ? k : monthWord(k) }) : null));
     if (!now) show(e, book);
   }

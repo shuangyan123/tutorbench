@@ -764,7 +764,7 @@ test("the desk says running only as the files do: a batch file that says so, a p
     assert.equal(of("fx-open")[1], "no end in the progress file");
     assert.match(of("fx-open")[2], /^\d+ \/ 48$/u, "how far the progress file's last line says");
     assert.match(await h.eval("document.querySelector('#desk-running .desk-sub[data-tip]').getAttribute('data-tip')"), /cut off/u, "and that it may have been cut off");
-    assert.match(await h.eval("document.querySelector('#desk-needs .desk-asof').textContent"), /^Read at /u, "as of when the files were read");
+    assert.match(await h.eval("document.querySelector('#desk-needs .desk-asof').textContent"), /^Read (?:just now|\d+ minutes ago)$/u, "as of when the files were read");
     await h.click("#desk-running .desk-run:first-of-type .cat-open");
     assert.equal(await h.eval("st.dossier.ch"), "execution");
     // Records without a batch file: no state can be read, and the catalogue's state column says why.

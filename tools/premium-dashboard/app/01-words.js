@@ -2918,6 +2918,7 @@ Object.assign(T.en, {
 Object.assign(T.zh, {
   pk_board: "导师", pk_cards: "卡片", pk_value: "花费", pk_trends: "版本", pk_attention: "待看", pk_runs: "对话", pk_catFind: "查找", pk_catRecent: "最近", pk_catAll: "全部", pk_judges: "评审", pk_batches: "批次", pk_agree: "一致", pk_qNow: "余额", pk_qWhere: "去向", pk_qCheck: "对账", pk_groups: "分组", pk_rewrites: "退回", pk_deviations: "偏差", pk_review: "复核", pk_integrity: "记录", pk_usage: "用量", pk_probes: "语言", pk_probe: "消息", pk_cond: "条件", pk_status: "差异", pk_result: "计数", pk_cases: "逐题", pk_compare: "对照",
   wayOnFrom: "看完{v}，", wayOnTo: "去{v}", wayOn_new: "计划好了，", srcSample: "合成示例", srcSampleSay: "数据是合成的，不是真实结果。", srcFolderSay: "从「{name}」读进来的。", timeToday: "今天 {t}", timeYesterday: "昨天 {t}", qaSee: "去看额度",
+  readNow: "刚读的", readMin: "{n} 分钟前读的", readHour: "一小时前读的", readHours: "{n} 小时前读的", deskPast: "看过 {n} 件", deskMarked: "；夹着纸签的 {n} 份停下了",
   overClose: "关闭", findKeyMove: "选一条", findKeyMore: "别的去处", findKeyClose: "关闭", settingsDiagSee: "看看有哪些",
   about_desk: "等你看的、正在跑的、最近跑完的，都在案头。", about_new: "选好导师和卡片，生成一份计划。", about_catalogue: "读到的每一次评测，一次一本卷宗。", about_workbench: "看一份计划能不能跑，跑到了哪里。",
   about_checks: "一批对话跑得顺不顺：花费、用时、出错。", about_quota: "几个账号各还剩多少额度。", about_overview: "谁教得好，差在哪，都在一页上。", about_compare: "两个版本放在一起，看改动有没有用。",
@@ -2926,6 +2927,7 @@ Object.assign(T.zh, {
 Object.assign(T.en, {
   pk_board: "Tutors", pk_cards: "Cards", pk_value: "Cost", pk_trends: "Versions", pk_attention: "To read", pk_runs: "Conversations", pk_catFind: "Search", pk_catRecent: "Newest", pk_catAll: "All", pk_judges: "Judges", pk_batches: "Batches", pk_agree: "Agreement", pk_qNow: "Left", pk_qWhere: "Spent", pk_qCheck: "Match", pk_groups: "Groups", pk_rewrites: "Returns", pk_deviations: "Checks", pk_review: "Review", pk_integrity: "Records", pk_usage: "Usage", pk_probes: "Probes", pk_probe: "Replies", pk_cond: "Setup", pk_status: "Status", pk_result: "Counts", pk_cases: "Cards", pk_compare: "Compare",
   wayOnFrom: "Done with {v}? ", wayOnTo: "On to {v}", wayOn_new: "Plan ready? ", srcSample: "Synthetic sample", srcSampleSay: "This data is synthetic, not a real result.", srcFolderSay: "Read from “{name}”.", timeToday: "today {t}", timeYesterday: "yesterday {t}", qaSee: "See the quota",
+  readNow: "Read just now", readMin: "Read {n} minutes ago", readHour: "Read an hour ago", readHours: "Read {n} hours ago", deskPast: "Looked through: {n}", deskMarked: "; the {n} with a slip have stopped",
   overClose: "Close", findKeyMove: "choose", findKeyMore: "other ways", findKeyClose: "close", settingsDiagSee: "See what they are",
   about_desk: "What waits for you, what is running and what finished last.", about_new: "Choose tutors and cards, and make a plan.", about_catalogue: "Every evaluation that was read, a dossier each.", about_workbench: "Whether a plan can run, and how far it has got.",
   about_checks: "How smoothly a batch ran: cost, time, errors.", about_quota: "What each account has left.", about_overview: "Who teaches well and where it goes wrong, on one page.", about_compare: "Two versions side by side: did the change help?",

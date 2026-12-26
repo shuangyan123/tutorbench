@@ -227,7 +227,7 @@ input[type="search"]::-webkit-search-cancel-button { appearance: none; }
 @media (hover: none) { .desk-go { opacity: .7; transform: none; } }
 @media (hover: hover) { .desk-line:hover { background: none; } .desk-line:is(:hover, .hot)::before { opacity: 1; } .desk-line:is(:hover, .hot) .desk-what { transform: translateX(12px); } .desk-line:is(:hover, .hot) .desk-go { opacity: 1; transform: none; } .desk-line:is(:hover, .hot) .desk-ch { color: var(--ink); } }
 /* Red is the leaked leaf's alone: what stopped is told by its mark. */
-.lv-crit .desk-what::before { content: "✕"; margin-right: .5em; font: 400 .62em/1 var(--font); vertical-align: .14em; color: var(--ink-2); } .desk .lv-crit .desk-mark { color: var(--ink-2); }
+.desk .lv-crit .desk-mark { color: var(--ink-2); }
 .desk-seen { display: grid; place-items: center; align-self: center; width: 30px; height: 30px; margin: -6px 0; padding: 0; border: 1px solid var(--rule-strong); border-radius: 50%; background: none; color: var(--rule-strong); cursor: pointer; transition: color .18s, border-color .18s, background .18s; } .desk-seen .ico { width: 17px; height: 17px; }
 .desk-seen:hover, .desk-seen:focus-visible { color: var(--ink-2); border-color: var(--ink-2); } .desk-seen[aria-pressed="true"] { color: var(--sheet); background: var(--ink-2); border-color: var(--ink-2); }
 .desk-line > :not(.desk-seen) { transition: opacity .3s; } .desk-line.seen > :not(.desk-seen) { opacity: .38; } .desk-line.seen .desk-what { text-decoration: line-through; text-decoration-thickness: 1px; text-decoration-color: var(--ink-3); }
@@ -271,13 +271,13 @@ html[lang="en"] .desk-pic figcaption { font-style: italic; }
   .desk-group { grid-template-columns: minmax(0, 1fr); padding-bottom: 10px; }
   .desk-group h3 { padding-block: 13px 3px; font-size: 18px; }
   .desk-line { grid-template-columns: minmax(0, 1fr) auto 32px; gap: 1px 20px; } .desk-seen { grid-area: 1 / 3 / span 2; }
-  .desk-what { grid-column: 1; }
+  .desk-say { grid-column: 1; }
   .desk-when { grid-column: 2; grid-row: 1; }
   .desk-who { grid-column: 1; grid-row: 2; justify-content: flex-start; text-align: left; }
   .desk-ch { grid-column: 2; grid-row: 2; text-align: right; }
 }
 @container needs (max-width: 460px) {
-  .desk-what, .desk-who { grid-column: 1 / 3; }
+  .desk-say, .desk-who { grid-column: 1 / 3; }
   .desk-ch { grid-column: 1; grid-row: 3; text-align: left; }
   .desk-when { grid-row: 3; }
 }
@@ -1504,8 +1504,8 @@ html.opening .mo-layer { view-transition-name: book; } .opening::view-transition
 
 /* ---------- the frame, second part of the 200 points ---------- */
 /* What the data is, in a word; pressed, in full. */
-button.st-src { border: 0; border-radius: 0; background: none; padding: 2px 0; font: inherit; color: inherit; cursor: pointer; } .bar button.st-src { padding-inline: 0; } .opens > span:last-child::after, button.st-src > span::after { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 3px 2px 9px; border: solid currentColor; border-width: 0 1.2px 1.2px 0; transform: rotate(45deg); transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
-.opens[aria-expanded="true"] > span:last-child::after { transform: translateY(2px) rotate(225deg); } button.st-src:hover { color: var(--ink); } .st-chip.opens > span::after { display: none; } .st-chip.opens::after { content: ""; width: 5px; height: 5px; margin: 0 3px 3px 3px; border: solid currentColor; border-width: 0 1.2px 1.2px 0; transform: rotate(45deg); }
+button.st-src { border: 0; border-radius: 0; background: none; padding: 2px 0; font: inherit; color: inherit; cursor: pointer; } .bar button.st-src { padding-inline: 0; } [aria-controls="bar-slip"] > span:last-child::after, button.st-src > span::after { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 3px 2px 9px; border: solid currentColor; border-width: 0 1.2px 1.2px 0; transform: rotate(45deg); transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+[aria-controls="bar-slip"][aria-expanded="true"] > span:last-child::after { transform: translateY(2px) rotate(225deg); } button.st-src:hover { color: var(--ink); } .st-chip[aria-controls="bar-slip"] > span::after { display: none; } .st-chip[aria-controls="bar-slip"]::after { content: ""; width: 5px; height: 5px; margin: 0 3px 3px 3px; border: solid currentColor; border-width: 0 1.2px 1.2px 0; transform: rotate(45deg); }
 /* The same line under a word that stands in a text: a case, a turn, a word that opens its own card. */
 :is(.wb-word, .ecn-case, .evidence-turn, .verdict-evidence .evidence-turn, .ask-read, .cat-open) { --by: 0%; color: var(--ink); text-decoration: none; padding-bottom: 3px; background: linear-gradient(var(--ink), var(--ink)) 0 100% / var(--by) 1px no-repeat, linear-gradient(var(--rule-strong), var(--rule-strong)) 0 100% / 100% 1px no-repeat; transition: background-size .34s cubic-bezier(.3, .7, .2, 1); } :is(.wb-word, .ecn-case, .evidence-turn, .ask-read, .cat-open):is(:hover, :focus-visible, [aria-expanded="true"]) { --by: 100%; } .ask .l { padding-bottom: 3px; background: linear-gradient(var(--ink), var(--ink)) 0 100% / 0 1px no-repeat; transition: background-size .34s cubic-bezier(.3, .7, .2, 1); } .ask:enabled:is(:hover, :focus-visible) .l { background-size: 100% 1px; color: var(--ink); }
 /* Words one picks between: the one that holds has the line, the others wait in grey. */
@@ -1516,9 +1516,9 @@ button.st-src { border: 0; border-radius: 0; background: none; padding: 2px 0; f
 /* Every fold has the one mark, and it turns as it opens. */
 .bc-chev { display: inline-grid; place-items: center; } .bc-chev::before { content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.2px 1.2px 0; transform: translateX(-1px) rotate(-45deg); transition: transform .22s cubic-bezier(.2, .8, .2, 1); } [aria-expanded="true"] > .bc-chev::before { transform: translateY(-1px) rotate(45deg); }
 /* What is written in stands on a line; the line is firm where something is written. */
-:is(.wb, .ev-out, .te-file, .cat-filters, .sy) :is(input[type="text"], input[type="number"], input[type="date"]), .search-input, #cat-q { height: 40px; border: 0; border-bottom: 1px solid var(--mark-3); border-radius: 0; background: none; padding-inline: 2px; transition: border-color .2s, box-shadow .2s; }
-:is(.wb, .ev-out, .te-file, .cat-filters, .sy) :is(input[type="text"], input[type="number"], input[type="date"]):not(:placeholder-shown), :is(.search-input, #cat-q):not(:placeholder-shown) { border-bottom-color: var(--ink); }
-:is(.wb, .ev-out, .te-file, .cat-filters, .sy) :is(input[type="text"], input[type="number"], input[type="date"]):focus, :is(.search-input, #cat-q):focus { outline: none; border-bottom-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
+:is(.wb, .ev-out, .te-file, .cat-filters, .sy) :is(input[type="text"], input[type="number"], input[type="date"]), #cat-q { height: 40px; border: 0; border-bottom: 1px solid var(--mark-3); border-radius: 0; background: none; padding-inline: 2px; transition: border-color .2s, box-shadow .2s; }
+:is(.wb, .ev-out, .te-file, .cat-filters, .sy) :is(input[type="text"], input[type="number"], input[type="date"]):not(:placeholder-shown), #cat-q:not(:placeholder-shown), .q-line:has(.q-word, .search-input:not(:placeholder-shown)) { border-bottom-color: var(--ink); }
+:is(.wb, .ev-out, .te-file, .cat-filters, .sy) :is(input[type="text"], input[type="number"], input[type="date"]):focus, #cat-q:focus { outline: none; border-bottom-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
 /* Where one goes from here, at the foot of a view. */
 .leaf { display: flex; flex-direction: column; min-height: calc(100vh - var(--bar-h) - 10px); } .leaf > * { flex: none; width: 100%; } .plates { flex: 1 0 auto; }
 .way-on { box-sizing: border-box; margin: clamp(30px, 3.6vw, 84px) 0 0; padding: 0 var(--pad-x); font: 400 clamp(23px, 1.6vw, 38px)/1.3 var(--display); color: var(--ink-3); } .way-on .link-btn { font: inherit; letter-spacing: 0; padding: 0 0 5px; } .leaf:has(> .way-on:not([hidden])) { padding-bottom: clamp(44px, 3.4vw, 80px); }
@@ -1526,5 +1526,35 @@ button.st-src { border: 0; border-radius: 0; background: none; padding: 2px 0; f
 .took { animation: took 1.3s ease-out; } @keyframes took { 0%, 35% { background-color: var(--accent-wash); } }
 /* The parts of a page that is one plate: numbered like plates. */
 .plate-part > .plate-no { display: block; margin-bottom: 6px; } .plate-part > h3 { font: 400 clamp(27px, 1.9vw, 44px)/1.14 var(--display); } .cmp-step > .plate-no { grid-column: 1 / -1; margin-bottom: -2px; } .mast > .title { display: grid; gap: 8px; } .sec-head .title > .plate-no { display: block; margin-bottom: 4px; }
-@media (prefers-reduced-motion: reduce) { .btn-quiet, .link-btn, .bc-chev::before, .opens > span::after { transition: none !important; } .took { animation: none; background-color: var(--accent-wash); } }
+@media (prefers-reduced-motion: reduce) { .btn-quiet, .link-btn, .bc-chev::before, [aria-controls="bar-slip"] > span::after { transition: none !important; } .took { animation: none; background-color: var(--accent-wash); } }
 @media print { .way-on { display: none; } }
+
+/* ---------- the desk, second part of the 200 points ---------- */
+/* What a line says, and beside it which evaluation, or a dot for every case that was run. */
+.desk-say { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; min-width: 0; transition: transform .28s cubic-bezier(.2, .7, .2, 1), opacity .3s; } .desk-line:is(:hover, .hot) .desk-say { transform: translateX(12px); } .desk-line:is(:hover, .hot) .desk-what { transform: none !important; }
+.desk .desk-what { background: none; padding: 0; } .desk-which { font: 400 18px/1.4 var(--display); color: var(--ink-2); } .desk-dots { display: inline-flex; flex-wrap: wrap; gap: 5px; max-width: 26em; align-self: center; } .desk-dots i { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--mark-3); } .desk-dots i.on { background: var(--ink); box-shadow: none; }
+.desk-ch { display: inline-flex; justify-content: flex-end; align-items: center; gap: 9px; } .desk-go { width: 6px; height: 6px; margin: 0 -15px 0 0; border: solid currentColor; border-width: 1.2px 1.2px 0 0; transform: translateX(-8px) rotate(45deg); order: 2; } .desk-line:is(:hover, .hot) .desk-go, .desk-line:has(:focus-visible) .desk-go { transform: rotate(45deg); }
+/* When the files were read: under the title, in words. */
+.desk-head { display: grid; gap: 12px; justify-content: start; } .desk-asof { margin: 0; font: 17px/1.5 var(--voice); color: var(--ink-3); } html[lang="en"] .desk-asof { font-style: italic; } .desk-asof > span { cursor: help; }
+/* What was looked through folds into the last line. */
+.desk-past { border-top: 1px solid var(--rule-strong); } .desk-past-head { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 14px 0 12px; font: 400 18px/1.4 var(--display); color: var(--ink-3); cursor: pointer; } .desk-past-head:is(:hover, [aria-expanded="true"]) { color: var(--ink); } #desk-past { padding-left: 0; } #desk-past .desk-line { padding-block: 8px; } #desk-past .desk-what { font-size: 19px; }
+/* Back from a line's dossier: the line one left lights up. */
+.desk-line.back::before { animation: back-here 1.9s ease-out; } @keyframes back-here { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
+/* The slip of paper in a dossier that stopped. */
+.desk-mark-slip { pointer-events: none; transition: transform .42s cubic-bezier(.2, .8, .2, 1), opacity .2s; } .desk-mark-slip.on { transform: translate(var(--dx), var(--dy)); } .desk-mark-slip.under { opacity: 0; } .slip-paper { fill: #fbfbfe; } .slip-shade { fill: rgba(24, 27, 58, .13); stroke: rgba(24, 27, 58, .06); stroke-width: 3; stroke-linejoin: round; } .slip-edge { stroke: rgba(40, 44, 84, .35); stroke-width: 1.6; } .slip-x { fill: none; stroke: #1a1c2c; stroke-width: 2.6; stroke-linecap: round; } .light-evening .slip-paper { fill: #f3e6df; } .light-morning .slip-paper { fill: #f6f1f3; } .light-night .slip-paper { fill: #b9b4c4; } .light-night .slip-x { stroke: #15162a; }
+.landing .desk-mark-slip { animation: slip-in .3s ease-out 1.7s backwards; } @keyframes slip-in { from { opacity: 0; } }
+/* The picture goes up behind the bar to the top of the window; the bar has no edge over it. */
+@media (min-width: 900px) {
+  .notes[hidden] + .plates .desk-hold { top: 0; margin-top: calc(-1 * var(--bar-h)); height: min(100% + var(--bar-h), 100vh); }
+  .notes[hidden] + .plates .desk-frame::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: calc(var(--bar-h) * 1.75); background: linear-gradient(rgba(249, 250, 253, .9), rgba(249, 250, 253, .74) 46%, rgba(249, 250, 253, 0)); pointer-events: none; }
+  .bar:has(+ main > .notes[hidden] + .plates > .desk:not([hidden])) { --side: calc(100% / 2.42); border-bottom-color: transparent; background: linear-gradient(var(--sheet), var(--sheet)) 0 0 / calc(100% - var(--side)) 100% no-repeat; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (min-width: 900px) and (max-width: 1500px) { .bar:has(+ main > .notes[hidden] + .plates > .desk:not([hidden])) { --side: calc(100% / 2.2); } }
+/* What finished last: the backs on a narrow shelf, a line for each beside them. */
+.desk-last { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 clamp(26px, 2.6vw, 60px); align-items: end; } .desk .desk-shelf { --tall: 306px; --edge: 9px; --under: 0px; flex-wrap: nowrap; margin: 0; padding: 0 18px; height: calc(var(--tall) + var(--edge) + 20px); } .desk-shelf .shelf-book { flex: none; width: calc(var(--k) * var(--w)); margin-right: calc(var(--k) * -14); } .desk-shelf .shelf-book { --k: calc(var(--tall) / 773); } .desk-shelf .sb-name .mono { font-size: 14px; } .desk-shelf .shelf-book.out { transform: translateY(7px) scale(1.06); }
+.desk .desk-last ol { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 28px; } .desk .desk-last li { grid-template-columns: minmax(0, 1fr) auto; gap: 0 20px; padding: 7px 0 8px; border-top: 1px solid var(--rule); } .desk .desk-last li:first-child { border-top: 0; } .desk .desk-last .cat-open { font: 400 19px/1.3 var(--display); text-decoration: none; background: linear-gradient(var(--ink), var(--ink)) 0 100% / 0 1px no-repeat; transition: background-size .3s; } .desk .desk-last li:is(:hover, .on) .cat-open { background-size: 100% 1px; } .desk .desk-last .faint { color: var(--ink-3); } .desk .desk-last .desk-when { grid-column: 2; grid-row: 1; text-align: right; } .desk .desk-last .desk-sub { grid-column: 1 / -1; grid-row: 2; font-size: 13.5px; }
+.desk-recent { container: recent / inline-size; } @container recent (max-width: 610px) { .desk-last { grid-template-columns: minmax(0, 1fr); } .desk .desk-shelf { display: none; } }
+@media (max-width: 640px) { .desk-ch { justify-content: flex-start; } .desk-ch .desk-go { margin: 0; } }
+#desk-past .desk-line.seen > :not(.desk-seen) { opacity: .66; }
+@media print { .desk-past, .desk-shelf, .desk-mark-slip { display: none; } .desk-last { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .desk-line.back::before { animation: none; } .desk-say { transition: none; } .landing .desk-mark-slip { animation: none; } }

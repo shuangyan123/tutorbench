@@ -5,13 +5,13 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, MOTION, spineMark, DOS, GLASS, M, SEEN, calm, renderRail, svg, catEntry, catWhen, catalogueNow, clear, code, colon, el, eligWord, fmtInt, goChapter,
+/* global $, DEMO, MOTION, commonCut, shelfBook, openFromSpine, DOS, GLASS, M, SEEN, calm, renderRail, svg, catEntry, catWhen, catalogueNow, clear, code, colon, el, eligWord, fmtInt, goChapter,
   goWarnings, leadTitle, openDossier, render, scaleWord, setView, st, statusWord, systemWord, t, tOr, when */
 /* exported deskHour, deskLight, setDeskLight, tryDeskLight, deskNow, deskWaiting, renderDesk */
 
 const DESK_SHOWN = 12;
 // The rows of "needs you" shown before the rest are asked for.
-const deskFresh = () => ({ all: false });
+const deskFresh = () => ({ all: false, past: false, last: null, back: null });
 let DESK = null;
 // The helper's own run, when it says one is running now: a progress file read earlier cannot say that.
 function deskLive() {
@@ -40,6 +40,7 @@ function deskOpen(item, li) {
       goChapter(item.ch);
     }
   };
+  if (st.desk) st.desk.last = seenKey(item);
   const from = li && deskSpot(deskOpenLines().indexOf(li));
   if (from) MOTION.openCover({ from, cloth: "desk", draw }); else MOTION.turn(draw);
 }
@@ -81,8 +82,41 @@ function renderDesk() {
   const box = clear($("desk"));
   if (!st.dataset) return;
   const c = st.desk || (st.desk = deskFresh());
-  const D = deskNow();
-  box.append(el("div", { class: "desk-main" }, needsSection(D, c), recentSection(D)), el("div", { class: "desk-side" }, el("div", { class: "desk-hold" }, deskPicture(deskWaiting() || 0), runningSection(D))));
+  const D = deskNow(), n = deskWaiting() || 0, fresh = landed !== st.loadedAt, pic = deskPicture(n, fresh);
+  landed = st.loadedAt;
+  box.append(el("div", { class: "desk-main" }, needsSection(D, c), recentSection(D)), el("div", { class: "desk-side" }, el("div", { class: "desk-hold" }, pic, runningSection(D))));
+  if (fresh) landPile(pic, n);
+  readAgo();
+  // Back from what a line opened: that line lights up for a moment, where the eye left it.
+  const was = c.last && [...box.querySelectorAll(".desk-line")].find(li => li.key === c.last);
+  c.last = null;
+  if (was) { was.classList.add("back"); window.requestAnimationFrame(() => { const r = was.getBoundingClientRect(); if (r.bottom > window.innerHeight || r.top < 80) was.scrollIntoView({ block: "center" }); }); }
+}
+// The dossiers come onto the desk one upon another, once for every folder that is opened: the table is there first and stays
+// as it is. Pictures that take too long are left out, and the pile stands as it will stay.
+let landed = null, woken = false;
+function landPile(fig, n) {
+  const full = fig.querySelector(".desk-full"), img = full.querySelector("img"), pile = deskPileOf(n), last = img.dataset.last;
+  if (!last) return;
+  const turn = fades, from = window.performance.now(), steps = [...new Set(DEMO && pile > 4 ? [.25, .5, .75, 1].map(k => Math.round(pile * k)) : Array.from({ length: pile }, (_, i) => i + 1))];
+  const shots = steps.map(k => { const p = new window.Image(); p.src = k === pile ? last : deskSrc(k); p.className = "desk-next"; p.alt = ""; p.ready = p.decode().then(() => true, () => k === pile); return p; });
+  const wait = ms => new Promise(done => { setTimeout(done, ms); }), late = () => wait(Math.max(0, 1500 - (window.performance.now() - from))).then(() => false);
+  (async () => {
+    let at = 0;
+    for (const p of shots) {
+      const end = p === shots[shots.length - 1];
+      if (!(await (end ? p.ready : Promise.race([p.ready, late()])))) continue;
+      await wait(Math.max(0, at + (DEMO ? 150 : 95) - window.performance.now()));
+      if (turn !== fades || !fig.isConnected) return;
+      at = window.performance.now();
+      full.insertBefore(p, full.querySelector(".desk-over"));
+      p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: end ? 220 : 90, easing: "ease-out" });
+    }
+    await wait(240);
+    img.src = last; delete img.dataset.last;
+    await img.decode().catch(() => { /* shown as it comes */ });
+    for (const p of shots) p.remove();
+  })();
 }
 // The light of the desk follows the clock, or stays as the person set it (Settings).
 const LIGHT_KEY = "premium-dashboard-light", LIGHTS = ["morning", "day", "evening", "night"];
@@ -106,7 +140,8 @@ function tryDeskLight(v) {
 const deskHour = () => { const now = tried && tried !== "auto" ? tried : tried ? null : light; if (now) return now; const h = new Date().getHours(); return h >= 5 && h < 10 ? "morning" : h >= 10 && h < 16 ? "day" : h >= 16 && h < 19 ? "evening" : "night"; };
 // The pictures there are (look/desk-<light>-<dossiers>.webp): the pile that is nearest to the count.
 const DESK_PILES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const deskPhoto = (pile, alt) => el("img", { src: GLASS.BASE + "desk-" + deskHour() + "-" + pile + ".webp", width: "1760", height: "1440", alt, decoding: "async" });
+const deskSrc = pile => GLASS.BASE + "desk-" + deskHour() + "-" + pile + ".webp", deskPileOf = n => DESK_PILES.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
+const deskPhoto = (pile, alt, land) => el("img", { src: deskSrc(land ? 0 : pile), "data-last": land ? deskSrc(pile) : null, width: "1760", height: "1440", alt, decoding: "async" });
 // Where the dossiers lie in those pictures (1760 x 1440), from the bottom: the front edge and the far corners of each, the
 // way it comes out, and the box of the picture of it drawn out (look/pull/, by look/render/desk.py "pull") with nothing,
 // one, or more lying on it.
@@ -124,8 +159,8 @@ const PULL = [
   [[691,833,1368,913,1372,868,690,790,1443,509,900,460],[-23,57],[[608,426,1490,1066],[608,756,1420,1066]]],
   [[748,810,1445,864,1449,823,747,769,1446,467,894,435],[-12,57],[[676,400,1496,1016]]],
 ];
-function deskPicture(n) {
-  const pile = DESK_PILES.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a)), words = t(n === 1 ? "deskPileOne" : "deskPile", { n: fmtInt(n) });
+function deskPicture(n, land) {
+  const pile = deskPileOf(n), words = t(n === 1 ? "deskPileOne" : "deskPile", { n: fmtInt(n) }), stops = deskStops();
   // One dossier of the pile is one line of the list, the topmost the first: pointed at, either answers with the other.
   const over = svg("svg", { class: "desk-over", viewBox: "0 0 1760 1440", "aria-hidden": "true" }), drawn = [];
   for (let i = 0; i < pile; i++) {
@@ -139,30 +174,60 @@ function deskPicture(n) {
     drawn.unshift(pic); over.append(pic, hit);
   }
   // The far ones first, so what lies on top is also on top here; every hit area lies over every picture.
-  over.append(...over.querySelectorAll(".desk-hit"));
+  over.slips = pile === n ? Array.from({ length: Math.min(stops, pile) }, (_, nth) => bookmark(pile - 1 - nth, nth)) : [];
+  over.append(...over.slips, ...over.querySelectorAll(".desk-hit"));
   over.drawn = drawn;
   const fetchThem = () => { for (const pic of drawn) { const im = new window.Image(); im.onload = () => { pic.setAttribute("href", pic.src); }; im.src = pic.src; } };
   if (pile && !window.matchMedia("(hover: none)").matches) (window.requestIdleCallback || (f => window.setTimeout(f, 900)))(fetchThem);
-  return el("figure", { class: "desk-pic" }, el("div", { class: "desk-frame" }, el("div", { class: "desk-full" }, deskPhoto(pile, n ? words : ""), over)),
-    el("figcaption", null, el("span", { text: t("deskLight_" + deskHour()) }), n && pile === n ? el("span", { text: words }) : null));
+  land = land && pile > 0 && !calm() && typeof over.animate === "function";
+  const still = woken;
+  woken = true;
+  return el("figure", { class: "desk-pic light-" + deskHour() + (still ? " still" : "") + (land ? " landing" : "") }, el("div", { class: "desk-frame" }, el("div", { class: "desk-full" }, deskPhoto(pile, n ? words : "", land), over)),
+    el("figcaption", null, el("span", { text: t("deskLight_" + deskHour()) }), n && pile === n ? el("span", { text: words + (stops ? t("deskMarked", { n: fmtInt(stops) }) : "") }) : null));
+}
+// How many of the things that wait are evaluations that stopped: they come first in the list, so they lie on top.
+const deskStops = () => deskNow().needs.filter(x => x.level === "crit" && !SEEN.has(seenKey(x))).length;
+// A slip of paper that sticks out of the ith dossier from below, with the mark its line has: this one stopped.
+function bookmark(i, nth) {
+  const [p, [dx, dy]] = PULL[i], along = (a, b, u) => [p[a] + (p[b] - p[a]) * u, p[a + 1] + (p[b + 1] - p[a + 1]) * u], u = .1 + .125 * (nth % 6), w = .062;
+  const mid = v => { const [ax, ay] = along(6, 4, v), [bx, by] = along(0, 2, v); return [ax * .42 + bx * .58, ay * .42 + by * .58]; }, k = .62;
+  const a = mid(u), b = mid(u + w), out = ([x, y], m) => [x + dx * m, y + dy * m], c = out(b, k), d = out(a, k), pts = q => q.map(z => z.map(v => v.toFixed(1)).join(",")).join(" "), cx = (a[0] + c[0]) / 2 + dx * .06, cy = (a[1] + c[1]) / 2 + dy * .06, r = 7.5;
+  const g = svg("g", { class: "desk-mark-slip", style: `--dx:${dx}px;--dy:${dy}px` });
+  g.append(...[[9, 12], [6, 8], [3, 4]].map(([sx, sy]) => svg("polygon", { class: "slip-shade", points: pts([a, [b[0] + sx * .4, b[1]], [c[0] + sx, c[1] + sy], [d[0] + sx * .3, d[1] + sy]]) })), svg("polygon", { class: "slip-paper", points: pts([a, b, c, d]) }), svg("path", { class: "slip-edge", d: `M${d[0].toFixed(1)} ${d[1].toFixed(1)}L${c[0].toFixed(1)} ${c[1].toFixed(1)}` }),
+    svg("path", { class: "slip-x", d: `M${(cx - r).toFixed(1)} ${(cy - r).toFixed(1)}l${2 * r} ${2 * r}M${(cx + r).toFixed(1)} ${(cy - r).toFixed(1)}l${-2 * r} ${2 * r}` }));
+  return g;
 }
 const deskOpenLines = () => [...$("desk").querySelectorAll(".desk-needs .desk-line:not(.seen)")];
 // The nth line that waits and its dossier: it comes a little way out of the pile, and the line stands as if pointed at.
 function pullOut(nth) {
   const over = $("desk").querySelector(".desk-over");
-  if (over) over.drawn.forEach((pic, i) => pic.classList.toggle("on", i === nth));
+  // Its slip comes with it; what lies just under it is covered, slips and all.
+  if (over) { over.drawn.forEach((pic, i) => pic.classList.toggle("on", i === nth)); over.slips.forEach((s, i) => { s.classList.toggle("on", i === nth); s.classList.toggle("under", nth != null && (i === nth + 1 || i === nth + 2)); }); }
   deskOpenLines().forEach((li, i) => li.classList.toggle("hot", i === nth));
 }
 // Looked through: the line steps back, and there is one dossier less on the desk. Pressed again it waits as before.
 function deskSeen(x, li) {
-  const key = seenKey(x), on = !SEEN.has(key), box = $("desk");
+  const key = seenKey(x), on = !SEEN.has(key), box = $("desk"), keys = li.contains(document.activeElement) && document.activeElement.matches(":focus-visible");
   pullOut(null); SEEN.set(key, on); lineSeen(li, on);
   li.querySelector(".desk-seen").classList.toggle("drawn", on);
   const n = deskWaiting() || 0, title = box.querySelector("#desk-needs-title");
   title.replaceWith(leadTitle("desk-needs-title", n === 1 ? "deskLeadOne" : n ? "deskLead" : "deskLeadNone", n));
   renderRail();
   deskFade(box.querySelector(".desk-pic"), deskPicture(n));
+  // Then it folds away to the last line of the list, or comes back to its place.
+  const next = li.nextElementSibling || li.previousElementSibling, to = next ? next.key : null, turn = ++foldings, put = () => {
+    if (turn !== foldings || !li.isConnected) return;
+    const sec = needsSection(deskNow(), st.desk);
+    box.querySelector("#desk-needs").replaceWith(sec);
+    readAgo();
+    if (keys) { const go = to && [...sec.querySelectorAll(".desk-line")].find(z => z.key === to); (go ? go.querySelector(".desk-seen") : sec.querySelector(".desk-past-head") || sec.querySelector(".desk-seen"))?.focus(); }
+  };
+  if (calm() || typeof li.animate !== "function") { put(); return; }
+  const h = li.offsetHeight;
+  li.style.overflow = "hidden";
+  li.animate([{ height: h + "px", opacity: 1 }, { height: "0px", paddingBlock: "0px", opacity: 0 }], { duration: 340, delay: on ? 620 : 120, easing: "cubic-bezier(.5, .05, .2, 1)", fill: "forwards" }).finished.then(put, put);
 }
+let foldings = 0;
 // One picture of the desk comes up over the one before it.
 let fades = 0;
 function deskFade(old, next) {
@@ -186,41 +251,58 @@ function lineSeen(li, on) {
 function deskLine(x, words, onOpen, chapter) {
   const e = x.id ? catEntry(x.id) : null;
   const li = el("li", { class: "desk-line lv-" + x.level, "data-id": x.id, "data-kind": x.kind || null },
-    el("button", { type: "button", class: "desk-what cat-open", "data-tip": words.tip || null, onclick: () => onOpen(li) }, words.text),
-    el("span", { class: "desk-ch" }, chapter, el("span", { class: "desk-go", "aria-hidden": "true", text: "→" })),
+    el("div", { class: "desk-say" }, el("button", { type: "button", class: "desk-what cat-open", "data-tip": words.tip || null, onclick: () => onOpen(li) }, words.text), words.which ? el("span", { class: "desk-which", text: words.which }) : null, x.kind === "errors" ? errorDots(x.n, x.of) : null),
+    el("span", { class: "desk-ch" }, el("span", { class: "desk-go", "aria-hidden": "true" }), chapter),
     el("span", { class: "desk-when num", "data-tip": x.at ? when(x.at) : null, text: x.at ? catWhen(x.at) : "" }),
     // Which evaluation it is stands last and small: a person looks for what happened, and only then for its number.
     el("span", { class: "desk-who" }, e ? el("span", { class: "desk-sys", text: systemWord(e) }) : null, el("span", { class: "mono", text: e ? e.title : t("deskWholeData") })),
     el("button", { type: "button", class: "desk-seen", "aria-label": t("deskSee") + colon() + words.text, onclick: () => deskSeen(x, li) }, tick()));
-  lineSeen(li, SEEN.has(seenKey(x)));
+  li.key = seenKey(x);
+  lineSeen(li, SEEN.has(li.key));
   const mine = () => (li.classList.contains("seen") ? null : deskOpenLines().indexOf(li));
   li.addEventListener("pointerenter", ev => { if (ev.pointerType !== "touch") pullOut(mine()); }); li.addEventListener("pointerleave", () => pullOut(null));
   li.addEventListener("focusin", ev => { if (ev.target.matches(":focus-visible")) pullOut(mine()); }); li.addEventListener("focusout", () => pullOut(null));
   li.addEventListener("click", ev => { if (ev.target.closest("button, a") || String(window.getSelection() || "")) return; onOpen(li); });
   return li;
 }
+// One dot for a case that was run, black where it ended in an error: thirteen of thirteen looks like what it is.
+function errorDots(n, of) {
+  if (!(of > 1) || of > 60) return null;
+  return el("span", { class: "desk-dots", "aria-hidden": "true" }, Array.from({ length: of }, (_, i) => el("i", { class: i < n ? "on" : null })));
+}
 const tick = () => { const s = svg("svg", { class: "ico", viewBox: "0 0 20 20", "aria-hidden": "true" }); s.append(svg("path", { d: "M4.8 10.4l3.5 3.5 7-7.8", pathLength: "1" })); return s; };
 function needsSection(D, c) {
   const items = [...D.needs], all = items.length + (D.unplaced ? 1 : 0), n = deskWaiting() || 0;
   const sec = el("section", { class: "sec desk-needs" + (all ? "" : " is-empty"), id: "desk-needs", "aria-labelledby": "desk-needs-title" });
-  // When the files were read: the desk knows nothing later than that (the hover says so).
-  const asOf = el("span", { class: "desk-asof", tabindex: "0", "data-tip": t("deskAsOfTip") }, t("deskAsOf", { t: st.loadedAt ? catWhen(new Date(st.loadedAt).toISOString()) : "—" }));
-  sec.append(el("header", { class: "desk-head" }, leadTitle("desk-needs-title", n === 1 ? "deskLeadOne" : n ? "deskLead" : "deskLeadNone", n), asOf));
+  // When the files were read: the desk knows nothing later than that (the hover says so, with the hour).
+  sec.append(el("header", { class: "desk-head" }, leadTitle("desk-needs-title", n === 1 ? "deskLeadOne" : n ? "deskLead" : "deskLeadNone", n), el("p", { class: "desk-asof" }, el("span", { tabindex: "0", "data-tip": t("deskAsOf", { t: st.loadedAt ? when(new Date(st.loadedAt).toISOString()) : "—" }) + "\n" + t("deskAsOfTip") }))));
   if (!all) { sec.append(el("p", { class: "empty-note", text: t("deskNeedsNone") })); return sec; }
-  const shown = c.all ? items : items.slice(0, DESK_SHOWN);
+  const gone = x => SEEN.has(seenKey(x)), open = items.filter(x => !gone(x)), shown = c.all ? open : open.slice(0, DESK_SHOWN), lost = D.unplaced ? unplacedItem(D) : null;
+  // Lines that would read the same say in a word which evaluation each is.
+  const cut = commonCut(catalogueNow().entries.map(e => e.title)), says = new Map();
+  for (const x of items) if (x.kind !== "stopped") { const s = needWords(x, catEntry(x.id)).text; says.set(s, (says.get(s) || 0) + 1); }
+  const line = x => {
+    if (x === lost) return deskLine(x, { text: t(D.unplaced === 1 ? "needUnplacedOne" : "needUnplaced", { n: fmtInt(D.unplaced) }) }, () => goWarnings(), t("deskSeeProblems"));
+    const e = catEntry(x.id), w = needWords(x, e);
+    // Under "Stopped" the line says why: the group has already said that it stopped.
+    return deskLine(x, x.kind === "stopped" ? { text: w.why, tip: w.tip } : says.get(w.text) > 1 && e ? { ...w, which: e.title.slice(cut) } : w, li => deskOpen(x, li), t("deskGoTo", { c: t("ch_" + x.ch) }));
+  };
   for (const level of ["crit", "warn", "info"]) {
-    const rows = shown.filter(x => x.level === level).map(x => {
-      const w = needWords(x, catEntry(x.id));
-      // Under "Stopped" the line says why: the group has already said that it stopped.
-      return deskLine(x, x.kind === "stopped" ? { text: w.why, tip: w.tip } : w, li => deskOpen(x, li), t("deskGoTo", { c: t("ch_" + x.ch) }));
-    });
+    const rows = shown.filter(x => x.level === level).map(line), extra = level === "warn" && lost && !gone(lost);
     // Problems no reader could place: one line, opening the list of reading problems, never taken as "no problem".
-    if (level === "warn" && D.unplaced) rows.push(deskLine(unplacedItem(D), { text: t(D.unplaced === 1 ? "needUnplacedOne" : "needUnplaced", { n: fmtInt(D.unplaced) }) }, () => goWarnings(), t("deskSeeProblems")));
+    if (extra) rows.push(line(lost));
     if (!rows.length) continue;
-    const ofLevel = items.filter(x => x.level === level).length + (level === "warn" && D.unplaced ? 1 : 0);
+    const ofLevel = open.filter(x => x.level === level).length + (extra ? 1 : 0);
     sec.append(el("section", { class: "desk-group lv-" + level }, el("h3", null, el("span", { class: "desk-mark", "aria-hidden": "true", text: LEVEL_MARK[level] }), t("deskGroup_" + level), el("span", { class: "count", text: fmtInt(ofLevel) })), el("ol", null, rows)));
   }
-  if (items.length > shown.length) sec.append(el("button", { type: "button", class: "more", onclick: () => { c.all = true; render(); } }, t("deskShowAll", { n: fmtInt(items.length) })));
+  if (open.length > shown.length) sec.append(el("button", { type: "button", class: "more", onclick: () => { c.all = true; render(); } }, t("deskShowAll", { n: fmtInt(open.length) })));
+  // What was looked through is one line at the foot; opened, each can be put back.
+  const past = [...items, ...(lost ? [lost] : [])].filter(gone);
+  if (past.length) {
+    const list = el("ol", { id: "desk-past", hidden: !c.past }, past.map(line)), head = el("button", { type: "button", class: "desk-past-head", "aria-expanded": String(c.past), "aria-controls": "desk-past",
+      onclick: () => { c.past = !c.past; list.hidden = !c.past; head.setAttribute("aria-expanded", String(c.past)); } }, el("span", { class: "bc-chev", "aria-hidden": "true" }), t("deskPast", { n: fmtInt(past.length) }));
+    sec.append(el("section", { class: "desk-past" }, head, list));
+  }
   return sec;
 }
 function runningSection(D) {
@@ -247,14 +329,24 @@ function recentSection(D) {
   const sec = el("section", { class: "desk-recent" + (D.recent.length ? "" : " is-empty"), id: "desk-recent", "aria-labelledby": "desk-recent-title" });
   sec.append(el("header", null, el("h2", { id: "desk-recent-title", text: t("deskRecent") }), el("button", { type: "button", class: "link-btn", onclick: () => setView("catalogue") }, t("deskAll", { n: fmtInt(total) }))));
   if (!D.recent.length) { sec.append(el("p", { class: "empty-note", text: t("deskRecentNone") })); return sec; }
-  // Laid out as the catalogue lays a list out by time (DOS.desk has arranged them).
-  sec.append(el("ol", null, D.recent.map(e => {
-    const open = () => MOTION.turn(() => openDossier(e.id)), s = statusWord(e);
-    const li = el("li", { "data-id": e.id }, spineMark(e.system), el("button", { type: "button", class: "cat-open", onclick: open }, el("span", { class: "mono", text: e.title })),
-      el("span", { class: "desk-when num", "data-tip": e.at ? when(e.at) : null, text: e.at ? catWhen(e.at) : "—" }),
-      el("span", { class: "desk-sub", text: [systemWord(e), scaleWord(e), s && s !== "—" ? s : null, eligWord(e)].filter(Boolean).join(" · ") }));
-    li.addEventListener("click", ev => { if (ev.target.closest("button, a") || String(window.getSelection() || "")) return; open(); });
+  // Their backs on a narrow shelf, and beside it a line for each, in the same order: pointed at, either answers with the other.
+  const list = D.recent, cut = commonCut(catalogueNow().entries.map(e => e.title)), books = list.map(e => shelfBook(e, cut));
+  const rows = list.map((e, i) => {
+    const s = statusWord(e), li = el("li", { "data-id": e.id }, el("button", { type: "button", class: "cat-open", "aria-label": e.title, onclick: () => openFromSpine(e, books[i]) }, el("span", { class: "faint", text: e.title.slice(0, cut) }), e.title.slice(cut)),
+      el("span", { class: "desk-sub", text: [systemWord(e), scaleWord(e), s && s !== "—" ? s : null, eligWord(e)].filter(Boolean).join(" · ") }),
+      el("span", { class: "desk-when num", "data-tip": e.at ? when(e.at) : null, text: e.at ? catWhen(e.at) : "—" }));
+    li.addEventListener("click", ev => { if (ev.target.closest("button, a") || String(window.getSelection() || "")) return; openFromSpine(e, books[i]); });
     return li;
-  })));
+  });
+  const point = i => { books.forEach((b, k) => b.classList.toggle("out", k === i)); rows.forEach((r, k) => r.classList.toggle("on", k === i)); };
+  [books, rows].forEach(xs => xs.forEach((x, i) => { x.addEventListener("pointerenter", () => point(i)); x.addEventListener("pointerleave", () => point(-1)); }));
+  rows.forEach((r, i) => { r.addEventListener("focusin", () => point(i)); r.addEventListener("focusout", () => point(-1)); });
+  sec.append(el("div", { class: "desk-last" }, el("div", { class: "shelf desk-shelf", "aria-hidden": "true" }, books), el("ol", null, rows)));
   return sec;
 }
+// How long ago the files were read, in words, kept true while the page stands open.
+function readAgo() {
+  const n = $("desk").querySelector(".desk-asof > span"), min = st.loadedAt ? Math.max(0, Math.floor((Date.now() - st.loadedAt) / 60000)) : null;
+  if (n) n.textContent = min == null ? t("deskAsOf", { t: "—" }) : min < 2 ? t("readNow") : min < 60 ? t("readMin", { n: min }) : min < 120 ? t("readHour") : min < 1440 ? t("readHours", { n: Math.floor(min / 60) }) : t("deskAsOf", { t: catWhen(new Date(st.loadedAt).toISOString()) });
+}
+window.setInterval(() => { if (st.view === "desk" && st.dataset) readAgo(); }, 30000);

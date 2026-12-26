@@ -406,7 +406,7 @@ function wbSetup() {
   const field = (k, label, optional) => {
     const id = "wb-f-" + k;
     mats.append(el("label", { class: "wb-field", for: id, "data-path": k }, el("span", { class: "wb-field-k", text: t(label) }),
-      el("input", { id, type: "text", class: "mono", value: s[k] || "", placeholder: " ", spellcheck: "false", autocomplete: "off", list: lists[k] ? id + "-list" : null,
+      el("input", { id, type: "text", class: "mono", value: s[k] || "", spellcheck: "false", autocomplete: "off", list: lists[k] ? id + "-list" : null,
         placeholder: k === "probe-id" ? t("wbProbeIdsHint") : optional ? t("wbOptional") : null,
         // A key typed is a change already: the confirmation goes at once, not when the field is left.
         oninput: wbTyping,
