@@ -43,12 +43,12 @@ same = lambda im: im
 plain = lambda im: photo(im, 0, 1.5) if im.width >= 1300 else im      # the large sizes with a trace of grain, which hides the steps in a soft gradient
 # soft gradients show the blocks of the compression below 90 or so, once each pixel is its own on the screen
 COVER = [("-2x", 1980, 90), ("", 900, 88), ("-440", 440, 82)]
-RICH = [("-2x", 1980, 80), ("", 900, 80), ("-440", 440, 78)]      # hundreds of books, contour lines, chalk: no blocks to be seen, and half the weight
+RICH = [("-2x", 1980, 80), ("", 900, 80), ("-440", 440, 78)]      # hundreds of books, contour lines, chalk, painted concrete: no blocks to be seen, and half the weight
 WIDE = [("-4k", 3840, 88), ("", 2400, 88), ("-1200", 1200, 86)]
 # name: (asset, sizes, finish)
 STILLS = {
-    **{n: ("journal/" + n, COVER, plain) for n in ("eraser", "hooks", "hourglass", "podium")},
-    **{n: ("journal/" + n, RICH, plain) for n in ("chalk", "ladder", "compass")},
+    **{n: ("journal/" + n, COVER, plain) for n in ("eraser", "hourglass", "podium")},
+    **{n: ("journal/" + n, RICH, plain) for n in ("chalk", "ladder", "compass", "hooks")},
     **{n: ("journal/" + n, COVER, photo) for n in ("doorbells", "stones", "musicbox", "lens", "timeclock", "piano")},
     "pool": ("journal/pool", COVER, lambda im: photo(im, .12, .5)),   # tiles and moving light: grain would not be seen, only weigh
     "vine": ("journal/vine", COVER, lambda im: photo(im, lift=1.2)),
