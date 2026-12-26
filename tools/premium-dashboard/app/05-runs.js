@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, nextSort, slideRows, sortHead, topsOf, GLASS, M, calm, catWhen, clear, code, colon, el, flowerMark, fmtInt, glassFields, hint, innerWidth, isPicked, isSpot, kindOf, langShort,
+/* global plateNo, when, $, nextSort, slideRows, sortHead, topsOf, GLASS, M, calm, catWhen, clear, code, colon, el, flowerMark, fmtInt, glassFields, hint, innerWidth, isPicked, isSpot, kindOf, langShort,
   leadTitle, mark, openRun, openRunId, renderRail, saveFile, secs, specimen, specimenData, spotText, st, studentData, studentSpecimen,
   syncHash, t, tOr, usd, views, whenShort, whoOf, whyText, wireField */
 /* exported noteUi, textBox, timelineSection */
@@ -90,7 +90,7 @@ function noteUi(att, role, num, msg) {
         el("span", { class: "small faint", text: t("noteKeys") })));
   }
   const card = x => el("div", { class: "note" }, x.quote ? el("q", { class: "note-quote", text: x.quote }) : null, x.text ? el("p", { class: "note-text", text: x.text }) : null,
-    el("div", { class: "note-meta" }, el("span", { class: "small faint", text: whenShort(x.at) }),
+    el("div", { class: "note-meta" }, el("span", { class: "small faint", "data-tip": when(x.at), text: whenShort(x.at) }),
       el("button", { type: "button", class: "btn-quiet", onclick: () => draw(x) }, t("noteEdit")),
       el("button", { type: "button", class: "btn-quiet", onclick: () => write(allNotes().filter(y => y.id !== x.id)) }, t("noteDelete"))));
   // The selection is read on pointer down, before a click can clear it.
@@ -314,11 +314,11 @@ function drawPeek(pane, v, row) {
   const r = v.record, d = GLASS.fold(peekData(v)), seed = GLASS.seedOf(r.runId), said = M.attemptsOf(r).at(-1).lines.filter(l => typeof l.text === "string" && l.text.trim()).slice(0, 3);
   const c = el("canvas", { "aria-hidden": "true" }), again = PEEK.run === r.runId;
   PEEK.run = r.runId;
-  const open = () => openRun(r.runId, false, null, pane.stands ? { ...pane.stands(), seed } : null);
+  const open = pane.go || (() => openRun(r.runId, false, null, pane.stands ? { ...pane.stands(), seed } : null));
   clear(pane).append(el("button", { type: "button", class: "peek-plant", tabindex: "-1", "aria-label": t("peekOpen"), onclick: open }, c),
     el("div", { class: "peek-words" }, el("p", { class: "peek-what" }, mark(v), el("span", { class: "peek-turns" }, d.n ? t("turnsN", { n: r.end.tutorTurns }) : code(r.end.reason))),
       said.map(l => el("div", { class: "peek-line by-" + l.role }, el("span", { class: "peek-who", text: t(l.role === "tutor" ? "roomTeacher" : "roomStudent") }), el("p", { text: l.text.trim() }))),
-      el("button", { type: "button", class: "btn-quiet peek-open", tabindex: "-1", onclick: open }, t("peekOpen") + " →")));
+      el("button", { type: "button", class: "btn-quiet peek-open", tabindex: "-1", onclick: open }, t("peekOpen"))));
   pane.classList.add("on");
   if (row && window.getComputedStyle(pane).position === "fixed") { const q = row.getBoundingClientRect(); pane.style.top = Math.max(84, Math.min(window.innerHeight - pane.offsetHeight - 20, q.top + q.height / 2 - pane.offsetHeight / 2)) + "px"; } else pane.style.top = "";
   const paint = grow => {
@@ -419,7 +419,7 @@ function renderRuns(vs) {
   const kindOn = k => asked.kind === k || (k === "needs_review" && rf.state === "needs_review" && !asked.kind);
   const choose = (state, kind) => { rf.state = state; rf.q = writeQ({ ...asked, kind }); st.limit = 100; renderRunsOnly(); syncHash(); const b = box.querySelector(kind ? `.by-end[data-kind="${kind}"]` : `.runs-states .tab[data-state="${state}"]`); if (b) b.focus({ preventScroll: true }); };
   let list = scoped.filter(v => inState(v, rf.state)).filter(v => !rf.disagree || v.disagreements.length).filter(v => !rf.spot || isSpot(v)).filter(v => !rf.transport || hasTransport(v));
-  box.append(el("header", { class: "mast" }, leadTitle("runs-title", list.length === 1 ? "runsLeadOne" : "runsLead", list.length), notesBar()));
+  box.append(el("header", { class: "mast" }, el("div", { class: "title" }, st.view === "runs" ? plateNo("I", t("pk_runs")) : null, leadTitle("runs-title", list.length === 1 ? "runsLeadOne" : "runsLead", list.length)), notesBar()));
   box.append(searchBar(rf));
   const tab = ([k, label]) => el("button", { type: "button", class: "tab", "data-state": k, "aria-pressed": rf.state === k && !asked.kind ? "true" : "false", onclick: () => choose(k, null) }, label + " ", el("span", { class: "n", text: fmtInt(found.filter(v => inState(v, k)).length) }));
   box.append(el("div", { class: "tabs runs-states", role: "group", "aria-label": t("colState") }, tab(states[0]),

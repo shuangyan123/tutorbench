@@ -178,7 +178,7 @@ function studentKey() {
 // Plate I: one row per scripted tutor, one column per language, one student specimen per adopted run.
 function renderCalibGroups(c) {
   const box = $("calib-groups"), sup = st.dataset.supersededBy || {};
-  box.append(plateHead("I", "calib-groups-title", t("plateGroups"), studentKey()));
+  box.append(plateHead("I", "calib-groups-title", t("plateGroups"), studentKey(), null, t("pk_groups")));
   if (!c.groups.length) { box.append(el("p", { class: "empty-note", text: t(c.records.length ? "noData" : "noBatchRecords") })); return; }
   const grid = el("div", { class: "cgrid glass", "data-plot": "students", "data-widest": "66", style: "--langs:" + c.langs.length, role: "table", "aria-labelledby": "calib-groups-title" });
   grid.append(el("div", { class: "crow head", role: "row" }, el("span", { role: "columnheader" }), c.langs.map(l => el("span", { role: "columnheader", text: langName(l) }))));
@@ -230,7 +230,7 @@ function selectionList(title, entries, onClear) {
 // Plate II: replies sent back, by rule (grouped by family) and by student message.
 function renderCalibRewrites(c) {
   const box = $("calib-rewrites");
-  box.append(plateHead("II", "calib-rw-title", t("plateRewrites"), c.rejects.some(x => !x.superseded) ? inkKey(c) : null));
+  box.append(plateHead("II", "calib-rw-title", t("plateRewrites"), c.rejects.some(x => !x.superseded) ? inkKey(c) : null, null, t("pk_rewrites")));
   const rows = c.rejects.filter(x => !x.superseded), supN = c.rejects.length - rows.length;
   const foot = supN ? el("p", { class: "plate-foot", text: t("rejectsSuperseded", { n: supN }) }) : null;
   if (!rows.length) { box.append(el("p", { class: "empty-note", text: t("noRejects") })); if (foot) box.append(foot); return; }
@@ -270,7 +270,7 @@ function renderCalibRewrites(c) {
 // Plate III: the checker's deviations, by group (tutor × language) and by student message. Copied from the report.
 function renderCalibDeviations(c) {
   const box = $("calib-dev");
-  box.append(plateHead("III", "calib-dev-title", t("plateDeviations"), c.checked && c.deviations.length ? inkKey(c) : null));
+  box.append(plateHead("III", "calib-dev-title", t("plateDeviations"), c.checked && c.deviations.length ? inkKey(c) : null, null, t("pk_deviations")));
   if (!c.checked) { box.append(el("p", { class: "empty-note", text: t("devNeedReport") })); return; }
   if (!c.deviations.length) { box.append(el("p", { class: "empty-note", text: t("noDeviations") })); return; }
   const ns = [...new Set(c.deviations.filter(x => x.n != null).map(x => x.n))].sort((a, b) => a - b);
@@ -308,7 +308,7 @@ function renderCalibDeviations(c) {
 // items. Decisions are copied from the review file, and the result of an undecided item follows the stated rules.
 function renderCalibReview(c) {
   const box = $("calib-review"), rv = c.review;
-  box.append(plateHead("IV", "calib-review-title", t("plateReview"), c.checked && rv.items.length ? inkKey(c) : null, t("reviewRules")));
+  box.append(plateHead("IV", "calib-review-title", t("plateReview"), c.checked && rv.items.length ? inkKey(c) : null, t("reviewRules"), t("pk_review")));
   if (!c.checked) { box.append(el("p", { class: "empty-note", text: t("devNeedReport") })); return; }
   if (!rv.items.length) { box.append(el("p", { class: "empty-note", text: t("reviewNoItems") })); return; }
   if (c.cls === "diagnostic") box.append(el("p", { class: "small muted", text: t("reviewDiagNote") }));
@@ -373,7 +373,7 @@ const kappaText = k => (k == null ? "—" : (k < 0 ? "−" : "") + Math.abs(k).t
 const stopReason = r => { const a = Array.isArray(r.attempts) && r.attempts.length ? r.attempts[r.attempts.length - 1] : null; return (a && a.status !== "kept" && a.reason) || (r.end && r.end.reason); };
 function renderCalibIntegrity(c) {
   const box = $("calib-int"), d = st.dataset, sup = d.supersededBy || {}, m = c.machine;
-  box.append(plateHead("V", "calib-int-title", t("plateIntegrity")));
+  box.append(plateHead("V", "calib-int-title", t("plateIntegrity"), null, null, t("pk_integrity")));
   const dl = el("dl", { class: "kv integrity" });
   const row = (k, ...v) => dl.append(el("dt", { text: k }), el("dd", null, ...v));
   const none = () => el("span", { class: "muted", text: t("intNone") });
@@ -387,7 +387,7 @@ function renderCalibIntegrity(c) {
     " " + t("intSupLine", { s: code(r.status) + " · " + code(stopReason(r)), usd: usd(r.usage ? r.usage.totalUsd : null) }) + " → ", runButton(sup[r.runId])))) : none());
   const tr = M.transportOf(c.records, sup).filter(x => x.error);
   row(t("intTransport"), tr.length ? [el("span", { text: t("intTransportLine", { n: tr.length }) + " " }),
-    el("button", { type: "button", class: "btn-quiet", onclick: () => { st.callsOpen = c.batchId; setView("checks"); const n = $("calls-" + c.batchId); if (n) n.scrollIntoView({ block: "start" }); } }, t("openChecks") + " →")] : none());
+    el("button", { type: "button", class: "btn-quiet", onclick: () => { st.callsOpen = c.batchId; setView("checks"); const n = $("calls-" + c.batchId); if (n) n.scrollIntoView({ block: "start" }); } }, t("openChecks"))] : none());
   const id = M.identityOf(c.batch, c.records, sup);
   const fps = m && m.fingerprints ? m.fingerprints.map(f => ({ value: f.system_fingerprint, conversations: f.conversations, adopted: f.adopted, superseded: f.superseded }))
     : ((id.roles.find(g => g.role === "student") || {}).fingerprints || []);
@@ -481,7 +481,7 @@ function comparePairFor(batchId) {
 // included; the runner's own totals, when the batch or its report has them, sit beside them with whether they agree.
 function renderCalibUsage(c, side) {
   const box = $("calib-usage"), u = side.usage;
-  box.append(plateHead("VI", "calib-usage-title", t("plateUsage"), null, t("usageNote")));
+  box.append(plateHead("VI", "calib-usage-title", t("plateUsage"), null, t("usageNote"), t("pk_usage")));
   if (!u.calls) { box.append(el("p", { class: "empty-note", text: t("u_noCalls") })); return; }
   const fig = (label, value, sub, cov) => el("div", { class: "rate-fig" }, el("span", { class: "rf-label", text: label }), el("span", { class: "rf-num", text: value }),
     el("span", { class: "rf-sub", text: sub }), el("span", { class: "rf-sub", text: cov }));

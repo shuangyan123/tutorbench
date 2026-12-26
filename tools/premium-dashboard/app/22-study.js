@@ -16,7 +16,7 @@
 // row give it to this dossier only when the page proves the two are one batch (syAttr); otherwise they say the
 // dossier's attribution is not verified. A batch id, a folder of the same name or a spec that matches is never proof.
 "use strict";
-/* global $, AbortController, DOS, M, TextDecoder, WB_TOKEN, catEntry, el, fmtInt, helperAsk, limitsList, openDossier, plate, render, st, t, wbRunProof, wbSha, when */
+/* global whenShort, $, AbortController, DOS, M, TextDecoder, WB_TOKEN, catEntry, el, fmtInt, helperAsk, limitsList, openDossier, plate, render, st, t, wbRunProof, wbSha */
 /* exported calibPlate, calibRow, preBlock, preOfAnswer, rrRevoke, rrWatch, specPlate, studyPlate */
 
 const SY = globalThis.ObservatoryStudy;
@@ -181,7 +181,7 @@ function syWord(kind, word) {
 }
 function rrStateLine(rr) {
   const s = rr.state, h = rrHeld();
-  const text = s === "ok" && h ? t("rrState_ok", { t: when(h.readAt) }) + (rr.why && rr.why !== "press" ? " · " + t("rrWhy_" + rr.why) : "")
+  const text = s === "ok" && h ? t("rrState_ok", { t: whenShort(h.readAt) }) + (rr.why && rr.why !== "press" ? " · " + t("rrWhy_" + rr.why) : "")
     : s === "loading" ? t("rrState_loading") + (rr.why && rr.why !== "press" ? " · " + t("rrWhy_" + rr.why) : "")
       : s === "failed" ? t("rrState_failed", { e: rrErrWord(rr.error) })
         : s === "invalid" ? t("rrState_invalid", { l: rr.problems.length ? rr.problems.join(", ") : rr.error || "—" })
@@ -230,7 +230,7 @@ function rrImport(rr) {
     el("div", { class: "wb-actions" }, el("button", { type: "button", class: "btn-quiet", id: "rr-paste-use", disabled: !rr.paste.trim(),
       onclick: () => { const x = rr.paste; rr.paste = ""; rr.pasteOpen = false; rrSetText(x, "paste", null); } }, t("rrPasteUse"))));
   paste.open = rr.pasteOpen;
-  const outIn = el("input", { type: "text", id: "rr-out", class: "mono sy-out", value: rr.out, spellcheck: "false", autocomplete: "off",
+  const outIn = el("input", { type: "text", id: "rr-out", class: "mono sy-out", value: rr.out, placeholder: " ", spellcheck: "false", autocomplete: "off",
     "aria-describedby": "rr-out-note", onchange: ev => rrSetOut(ev.target.value) });
   const outBad = rr.out.trim() && !rrOutOk(rr.out.trim());
   const check = el("button", { type: "button", class: "btn-primary", id: "rr-check", disabled: off || !rr.text || rr.state === "loading" || !!outBad,

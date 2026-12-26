@@ -144,8 +144,11 @@ function hint(node, about) {
   return node;
 }
 const h3 = (text, about, tag) => hint(el(tag || "h3", { text }), about);
-function plateHead(no, id, title, extra, about) {
-  return el("header", { class: "plate-head" }, el("div", { class: "title" }, no ? el("span", { class: "plate-no", text: t("plate", { n: no }) }) : null,
+// Every plate is numbered the same way on every view: its number, then in a word what it is about. A dossier numbers the
+// plates of a chapter itself (dossierNumbers).
+const plateNo = (no, kind) => el("span", { class: "plate-no", "data-no": no, "data-kind": kind || null, text: t("plate", { n: no }) + (kind ? " · " + kind : "") });
+function plateHead(no, id, title, extra, about, kind) {
+  return el("header", { class: "plate-head" }, el("div", { class: "title" }, no ? plateNo(no, kind) : null,
     hint(el("h2", { id, text: title }), about)), extra || null);
 }
 
@@ -471,7 +474,7 @@ function plantRect(f, b) {
 }
 function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
   const box = $("board"), byCardRows = st.boardBy === "card" && cardsOf(vs).length > 0;
-  box.append(plateHead("I", "board-title", t(byCardRows ? "chartByCard" : "chartTutors"), specimenKey(vs), t("boardInfo") + (olderHidden ? "\n" + t("olderNote") : "")));
+  box.append(plateHead("I", "board-title", t(byCardRows ? "chartByCard" : "chartTutors"), specimenKey(vs), t("boardInfo") + (olderHidden ? "\n" + t("olderNote") : ""), t("pk_board")));
   if (!vs.length) { box.append(el("p", { class: "empty-note", text: emptyNote })); return; }
   box.prepend(el("div", { class: "board-light", "aria-hidden": "true" }, el("i"), el("i")));
   boardAgain = () => { clear(box); renderBoard(vs, rows, emptyNote, keys, latest, olderHidden); };
@@ -584,7 +587,7 @@ function regroup(by) {
 // lettered key; a hairline spans the lowest to the highest tutor. Cards with the widest spread come first.
 function renderSpread(vs, rows, keys, latest) {
   const box = $("cards");
-  box.append(plateHead("II", "cards-title", t("chartCards"), null, t("spreadNote")));
+  box.append(plateHead("II", "cards-title", t("chartCards"), null, t("spreadNote"), t("pk_cards")));
   const tutors = rows.map(r => r.tutor);
   const cards = cardsOf(vs).map(card => {
     const cells = tutors.map(tutor => { const runs = vs.filter(v => v.record.card.id === card && v.record.tutor.label === tutor); return { tutor, runs, s: M.summarize(runs) }; })
@@ -744,7 +747,7 @@ function renderValue(vs, rows, keys, latest) {
   const mode = st.valueAxis === "time" ? "time" : "cost";
   const toggle = el("div", { class: "seg", role: "group", "aria-label": t("valueAxis") }, ["cost", "time"].map(k => el("button", { type: "button", class: "tab",
     "aria-pressed": mode === k ? "true" : "false", onclick: () => { st.valueAxis = k; clear(box); renderValue(vs, rows, keys, latest); relayout(); } }, t(k === "cost" ? "axisCost" : "axisTime"))));
-  box.append(plateHead("III", "value-title", t("chartValue"), toggle, t("valueNote")));
+  box.append(plateHead("III", "value-title", t("chartValue"), toggle, t("valueNote"), t("pk_value")));
   const pts = rows.filter(r => r.g.passRate != null).map(r => {
     const e = M.economyOf(r.group.filter(v => v.state === "scored"));
     return { tutor: r.tutor, g: r.g, e, x: mode === "cost" ? e.usdPerRun : e.latencyMs };
@@ -781,7 +784,7 @@ function renderValue(vs, rows, keys, latest) {
 // rate of each version with its 95% range, compared only on the cards every version scored (see M.versionTrend).
 function renderTrend(vs, versions, keys) {
   const box = $("trends");
-  box.append(plateHead("IV", "trends-title", t("chartVersions"), null, t("versionsNote")));
+  box.append(plateHead("IV", "trends-title", t("chartVersions"), null, t("versionsNote"), t("pk_trends")));
   const trend = M.versionTrend(vs, versions).sort((a, b) => (keys.get(a.tutor) || a.tutor).localeCompare(keys.get(b.tutor) || b.tutor));
   if (!trend.length) { box.append(el("p", { class: "empty-note", text: t("versionsNone") })); return; }
   const grid = el("div", { class: "trends" });
@@ -794,7 +797,7 @@ function renderTrend(vs, versions, keys) {
       const field = el("div", { class: "field", role: "group", "aria-label": p.label }, el("canvas", { class: "glass-row", "aria-hidden": "true" }), runs.map(specimen));
       wireField(field);
       clear(beds).append(el("div", { class: "glass", "data-plot": "trend-" + tr.tutor + "-" + p.key, "data-fold": "", "data-widest": "46", "data-most": String(Math.max(...tr.points.map(q => q.runs.length))) }, field),
-        el("button", { type: "button", class: "btn-quiet", onclick: () => showRuns({ focus: { tutor: tr.tutor, version: p.key } }) }, el("span", { class: "mono", text: p.label }), " · " + t("trendAll", { n: p.total }) + " →"));
+        el("button", { type: "button", class: "btn-quiet", onclick: () => showRuns({ focus: { tutor: tr.tutor, version: p.key } }) }, el("span", { class: "mono", text: p.label }), " · " + t("trendAll", { n: p.total })));
     };
     const pick = i => {
       st.trendPick[tr.tutor] = tr.points[i].key;
@@ -888,14 +891,14 @@ function pairRow(sides, close) {
 function renderAttention(vs) {
   const box = $("attention");
   const pending = vs.filter(v => v.state === "needs_review").sort(byCard), spot = vs.filter(isSpot).sort((a, b) => VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict] || byCard(a, b));
-  box.append(plateHead("V", "attention-title", t("attentionTitle")));
+  box.append(plateHead("V", "attention-title", t("attentionTitle"), null, null, t("pk_attention")));
   if (!pending.length && !spot.length) { box.append(el("p", { class: "empty-note", text: t("nothingPending") })); return; }
   const list = el("div", { class: "asks glass", "data-plot": "attention", "data-fold": "", "data-widest": "58", "data-most": "15" });
   for (const [vsOf, label, go] of [[pending, "askPending", { state: "needs_review" }], [spot, "askSpot", { spot: true }]]) {
     const field = vsOf.length ? el("div", { class: "field", role: "group", "aria-label": vsOf.length + " " + t(label) }, el("canvas", { class: "glass-row", "aria-hidden": "true" }), vsOf.map(specimen)) : null;
     if (field) { field.queue = vsOf.map(v => v.record.runId); wireField(field); }
     list.append(el("div", { class: "ask-row" },
-      el("button", { type: "button", class: "ask", onclick: () => showRuns(go), disabled: !vsOf.length }, el("span", { class: "n", text: String(vsOf.length) }), el("span", { class: "l", text: t(label) + " →" })),
+      el("button", { type: "button", class: "ask", onclick: () => showRuns(go), disabled: !vsOf.length }, el("span", { class: "n", text: String(vsOf.length) }), el("span", { class: "l", text: t(label) })),
       field, field ? el("p", { class: "ask-go" }, el("button", { type: "button", class: "btn-quiet ask-read", onclick: () => readOn(field) }), el("span", { class: "ask-seen faint", role: "status" })) : null));
   }
   box.append(list);

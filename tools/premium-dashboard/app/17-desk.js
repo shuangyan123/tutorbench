@@ -7,7 +7,7 @@
 "use strict";
 /* global $, MOTION, spineMark, DOS, GLASS, M, SEEN, calm, renderRail, svg, catEntry, catWhen, catalogueNow, clear, code, colon, el, eligWord, fmtInt, goChapter,
   goWarnings, leadTitle, openDossier, render, scaleWord, setView, st, statusWord, systemWord, t, tOr, when */
-/* exported deskHour, deskLight, setDeskLight, deskNow, deskWaiting, renderDesk */
+/* exported deskHour, deskLight, setDeskLight, tryDeskLight, deskNow, deskWaiting, renderDesk */
 
 const DESK_SHOWN = 12;
 // The rows of "needs you" shown before the rest are asked for.
@@ -89,11 +89,21 @@ const LIGHT_KEY = "premium-dashboard-light", LIGHTS = ["morning", "day", "evenin
 let light = (() => { try { const v = localStorage.getItem(LIGHT_KEY); return LIGHTS.includes(v) ? v : null; } catch { return null; } })();
 const deskLight = () => light || "auto";
 function setDeskLight(v) {
+  tried = null;
   light = LIGHTS.includes(v) ? v : null;
   try { if (light) localStorage.setItem(LIGHT_KEY, light); else localStorage.removeItem(LIGHT_KEY); } catch { /* storage unavailable: it holds for this page only */ }
   if (st.dataset && st.view === "desk") render();
 }
-const deskHour = () => { if (light) return light; const h = new Date().getHours(); return h >= 5 && h < 10 ? "morning" : h >= 10 && h < 16 ? "day" : h >= 16 && h < 19 ? "evening" : "night"; };
+// A light tried out from Settings: the desk stands in it as long as the pointer rests on its window.
+let tried = null;
+function tryDeskLight(v) {
+  const was = deskHour();
+  tried = v;
+  if (deskHour() === was || !st.dataset || st.view !== "desk") return;
+  const old = $("desk").querySelector(".desk-pic");
+  if (old) deskFade(old, deskPicture(deskWaiting() || 0));
+}
+const deskHour = () => { const now = tried && tried !== "auto" ? tried : tried ? null : light; if (now) return now; const h = new Date().getHours(); return h >= 5 && h < 10 ? "morning" : h >= 10 && h < 16 ? "day" : h >= 16 && h < 19 ? "evening" : "night"; };
 // The pictures there are (look/desk-<light>-<dossiers>.webp): the pile that is nearest to the count.
 const DESK_PILES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const deskPhoto = (pile, alt) => el("img", { src: GLASS.BASE + "desk-" + deskHour() + "-" + pile + ".webp", width: "1760", height: "1440", alt, decoding: "async" });
@@ -148,15 +158,20 @@ function deskSeen(x, li) {
   const key = seenKey(x), on = !SEEN.has(key), box = $("desk");
   pullOut(null); SEEN.set(key, on); lineSeen(li, on);
   li.querySelector(".desk-seen").classList.toggle("drawn", on);
-  const n = deskWaiting() || 0, old = box.querySelector(".desk-pic"), next = deskPicture(n), title = box.querySelector("#desk-needs-title");
+  const n = deskWaiting() || 0, title = box.querySelector("#desk-needs-title");
   title.replaceWith(leadTitle("desk-needs-title", n === 1 ? "deskLeadOne" : n ? "deskLead" : "deskLeadNone", n));
   renderRail();
-  // The desk without it comes up over the desk with it.
-  const was = old.querySelector(".desk-full"), now = next.querySelector(".desk-full"), img = now.querySelector("img"), put = () => { if (old.isConnected) old.replaceWith(next); };
+  deskFade(box.querySelector(".desk-pic"), deskPicture(n));
+}
+// One picture of the desk comes up over the one before it.
+let fades = 0;
+function deskFade(old, next) {
+  const turn = ++fades;
+  const was = old.querySelector(".desk-full"), now = next.querySelector(".desk-full"), img = now.querySelector("img"), put = () => { if (turn === fades && old.isConnected) old.replaceWith(next); };
   next.classList.add("still");
   if (calm() || typeof was.animate !== "function") { put(); return; }
   img.decode().catch(() => { /* shown as it comes */ }).then(() => {
-    if (!old.isConnected) return;
+    if (turn !== fades || !old.isConnected) return;
     const over = img.cloneNode(); over.className = "desk-next"; was.append(over);
     over.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 460, easing: "ease-in-out" }).finished.then(put, put);
   });

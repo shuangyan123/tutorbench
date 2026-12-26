@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, sortable, colon, el, plateHead, render, setView, st, svg, t, tOr, when, whenShort */
+/* global barSlip, $, sortable, colon, el, plateHead, render, setView, st, svg, t, tOr, when, whenShort */
 /* exported quotaChip, renderQuota */
 
 // ---------- Quota ----------
@@ -30,10 +30,13 @@ function quotaChip() {
     if (a.kind === "expired") return t("qaExpired", { p, date: dayText(a.expires) });
     return t("qaStale", { p, d: a.days });
   };
-  const words = q.alerts.map(say), n = words.length;
-  return el("button", { type: "button", class: "st-chip stays quota" + (q.alerts.some(a => a.kind === "red") ? " red" : ""), "data-tip": n > 1 ? words.join("\n") : null,
-    "aria-label": [t("qaLead") + colon() + words[0], ...words.slice(1), t("qaOpen")].join(". "), onclick: () => { st.qPick = q.alerts[0].provider; setView("quota"); window.scrollTo({ top: 0 }); } },
+  const words = q.alerts.map(say), n = words.length, go = a => { st.qPick = a.provider; setView("quota"); window.scrollTo({ top: 0 }); };
+  const chip = el("button", { type: "button", class: "st-chip stays quota" + (q.alerts.some(a => a.kind === "red") ? " red" : ""),
+    "aria-label": [t("qaLead") + colon() + words[0], ...words.slice(1), t("qaOpen")].join(". "), onclick: n > 1 ? null : () => go(q.alerts[0]) },
   el("span", { class: "chip-l", text: words[0] + (n > 1 ? t("qaMore", { n: n - 1 }) : "") }), el("span", { class: "chip-m", text: words[0].replace(/\s*[（(].*$/u, "") }), el("span", { class: "chip-s", text: t("qaShort", { n }) }));
+  // More than one: a press lays them out, a line each, and each line goes to its own account.
+  if (n > 1) barSlip(chip, () => q.alerts.map((a, i) => el("button", { type: "button", class: "slip-item slip-line" + (a.kind === "red" ? " red" : ""), onclick: () => go(a) }, el("span", { text: words[i] }), el("span", { class: "slip-way", text: t("qaSee") }))));
+  return chip;
 }
 
 function renderQuota() {
@@ -159,8 +162,8 @@ function quotaShelf(q, dom) {
 }
 function renderQuotaNow(q) {
   const box = $("quota-now");
-  box.append(plateHead("I", "quota-now-title", t("qNowTitle"), el("p", { class: "plate-note", text: t("qAsOf", { t: when(q.asOf) }) }),
-    t("qNowFoot", { d: q.fx.date, r: (q.fx.cnyPerEur / q.fx.usdPerEur).toFixed(4) })));
+  box.append(plateHead("I", "quota-now-title", t("qNowTitle"), el("p", { class: "plate-note", "data-tip": when(q.asOf), text: t("qAsOf", { t: whenShort(q.asOf) }) }),
+    t("qNowFoot", { d: q.fx.date, r: (q.fx.cnyPerEur / q.fx.usdPerEur).toFixed(4) }), t("pk_qNow")));
   if (!q.hasData) {
     box.append(el("div", { class: "qempty" }, el("p", { text: t("qEmpty") }), el("p", { class: "small muted", text: t("qEmptyFormat") }),
       el("pre", { class: "mono qcsv", text: "at,provider,kind,amount,currency,expires,note\n2026-12-04 16:30,zhipu,balance,100.00,CNY,,\n2026-12-04 16:32,gemini,balance,20.00,USD,,\n2026-12-05 09:10,gemini,topup,10.00,USD,2027-12-05,\n" }),
@@ -173,7 +176,7 @@ function renderQuotaWhere(q) {
   const box = $("quota-where"), sp = q.spend;
   const noBase = q.providers.filter(p => p.state === "none" && sp.columns.includes(p.id)).map(p => pname(p.id));
   box.append(plateHead("II", "quota-where-title", t("qWhereTitle"), null,
-    [t("qWhereNote"), t("qWhereFoot"), noBase.length ? t("qWhereFootNone", { p: listText(noBase) }) : null].filter(Boolean).join("\n")));
+    [t("qWhereNote"), t("qWhereFoot"), noBase.length ? t("qWhereFootNone", { p: listText(noBase) }) : null].filter(Boolean).join("\n"), t("pk_qWhere")));
   if (!sp.columns.length) { box.append(el("p", { class: "empty-note", text: t("qWhereNone") })); return; }
   const figs = [["tutor", t("qRoleTutor"), t("qRoleTutorSub")], ["student", t("qRoleStudent"), t("qRoleByTable")], ["judge", t("qRoleJudge"), t("qRoleByTable")],
     ["outside", t("qOutside"), t("qOutsideSub")]];
@@ -212,7 +215,7 @@ function renderQuotaWhere(q) {
 
 function renderQuotaCheck(q) {
   const box = $("quota-check");
-  box.append(plateHead("III", "quota-check-title", t("qCheckTitle"), null, t("qCheckNote", { g: Math.round(q.limits.gap * 100) })));
+  box.append(plateHead("III", "quota-check-title", t("qCheckTitle"), null, t("qCheckNote", { g: Math.round(q.limits.gap * 100) }), t("pk_qCheck")));
   if (!q.checks.length) { box.append(el("p", { class: "empty-note", text: t("qCheckNone") })); return; }
   const LIMIT = 20, list = st.qAllChecks ? q.checks : q.checks.slice(0, LIMIT);
   const why = c => {

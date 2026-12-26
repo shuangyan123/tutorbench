@@ -3,7 +3,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, CODES, GLASS, M, NURSERY, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort,
+/* global plateNo, $, CODES, GLASS, M, NURSERY, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort,
   leadTitle, mark, neRefresh, openDossier, openRun, openSettings, pip, preOfAnswer, rcRevoke, render, renderNewLive,
   renderRailFoot, renderStatus, roman, rrRevoke, rrWatch, spGate, st, t, teActive, techDetails, verAfterHello, verSync,
   whenShort */
@@ -305,7 +305,7 @@ const wbDot = " · ";
 // The title asks what the plate answers; the batch it is about stands under it, small, as its number.
 function wbHead(n, kindKey, title, extra, id) {
   return el("header", { class: "plate-head" }, el("div", { class: "title" },
-    el("span", { class: "plate-no", text: t("wbPlateNo", { n: roman(n), k: t(kindKey) }) }),
+    plateNo(roman(n), t(kindKey)),
     el("h2", { id: "wb-" + n + "-title", tabindex: "-1", text: title }), id ? el("p", { class: "plate-id mono", text: id }) : null), extra || null);
 }
 function wbSection(n) { return el("section", { class: "sec wb-plate", id: "wb-" + n, "aria-labelledby": "wb-" + n + "-title" }); }
@@ -318,8 +318,10 @@ async function wbCopy(btn, text) {
     try { ok = document.execCommand("copy"); } catch { ok = false; }
     ta.remove();
   }
-  const label = btn.textContent;
+  const label = btn.textContent, words = btn.closest(".wb-cmd, .ver-cmd, .start-cmd, .set-copy"), took = ok && words && words.querySelector("code, pre, .wb-cmd-v");
   btn.textContent = ok ? t("wbCopied") : t("linkCopyFailed");
+  // What was taken lights up for a moment, so it is seen, and not only said, which words they were.
+  if (took) { took.classList.remove("took"); void took.offsetWidth; took.classList.add("took"); setTimeout(() => took.classList.remove("took"), 1400); }
   setTimeout(() => { btn.textContent = label; }, 1400);
 }
 // A command on its own line, selectable, with a copy button. Shown even where a button can run it: the page and the
@@ -404,7 +406,7 @@ function wbSetup() {
   const field = (k, label, optional) => {
     const id = "wb-f-" + k;
     mats.append(el("label", { class: "wb-field", for: id, "data-path": k }, el("span", { class: "wb-field-k", text: t(label) }),
-      el("input", { id, type: "text", class: "mono", value: s[k] || "", spellcheck: "false", autocomplete: "off", list: lists[k] ? id + "-list" : null,
+      el("input", { id, type: "text", class: "mono", value: s[k] || "", placeholder: " ", spellcheck: "false", autocomplete: "off", list: lists[k] ? id + "-list" : null,
         placeholder: k === "probe-id" ? t("wbProbeIdsHint") : optional ? t("wbOptional") : null,
         // A key typed is a change already: the confirmation goes at once, not when the field is left.
         oninput: wbTyping,
@@ -459,11 +461,11 @@ function wbVariables(base) {
   const val = k => (e[k] !== undefined ? e[k] : c[k]);
   const onEdit = (k, v) => { if (v === undefined || JSON.stringify(v) === JSON.stringify(c[k])) delete e[k]; else e[k] = v; w.saved = null; wbTouch(); wbSetupActions(); renderWorkbenchLive(); };
   const num = (k, step, label, tip) => el("label", { class: "wb-field small-field", for: "wb-v-" + k }, el("span", { class: "wb-field-k", text: label, "data-tip": tip || null }),
-    el("input", { id: "wb-v-" + k, type: "number", min: "0", step, value: val(k) ?? "", inputmode: "decimal",
+    el("input", { id: "wb-v-" + k, type: "number", min: "0", step, value: val(k) ?? "", placeholder: " ", inputmode: "decimal",
       oninput: ev => { const x = ev.target.value === "" ? null : Number(ev.target.value); onEdit(k, x === null && c[k] === null ? undefined : Number.isFinite(x) ? x : c[k]); } }));
   const box = el("div", { class: "wb-vars" });
   box.append(el("label", { class: "wb-field", for: "wb-v-batch" }, el("span", { class: "wb-field-k", text: t("wbBatchId"), "data-tip": t("wbBatchIdTip") }),
-    el("input", { id: "wb-v-batch", type: "text", class: "mono", value: val("batchId"), spellcheck: "false", oninput: ev => onEdit("batchId", ev.target.value.trim()) })));
+    el("input", { id: "wb-v-batch", type: "text", class: "mono", value: val("batchId"), placeholder: " ", spellcheck: "false", oninput: ev => onEdit("batchId", ev.target.value.trim()) })));
   const langs = val("languages");
   box.append(el("div", { class: "wb-field" }, el("span", { class: "wb-field-k", text: t("wbLanguages") }),
     // Each language by its own name only (UX-01); the config keeps its code.

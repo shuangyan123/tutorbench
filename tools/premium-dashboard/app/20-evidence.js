@@ -627,7 +627,7 @@ function casesBlock(e, F, b, shaOf) {
     const n = picksOf(e.batchId).length;
     return el("div", { class: "block ev-cases-block" }, el("h3", { text: t("evPicked", { n }) }),
       el("p", { class: "small muted", text: t(n ? "evPickedWait" : "evPickedNone") }),
-      el("p", { class: "small" }, el("button", { type: "button", class: "link-btn", onclick: () => goChapter("evidence") }, t("evPickGo") + " →")));
+      el("p", { class: "small" }, el("button", { type: "button", class: "link-btn", onclick: () => goChapter("evidence") }, t("evPickGo"))));
   }
   const box = el("div", { class: "block ev-cases-block" }, el("h3", { text: t("evPicked", { n: F.cases.length }) }));
   if (!F.cases.length) box.append(el("p", { class: "small muted", text: t("evPickedNone") }));
@@ -643,7 +643,7 @@ function casesBlock(e, F, b, shaOf) {
         el("td", null, el("button", { type: "button", class: "btn-quiet ev-unpick", onclick: () => { togglePick(e.batchId, c.runId); evRedraw(".ev-cases-block h3"); } }, t("evUnpick"))));
     })))));
   if (F.casesMissing) box.append(el("p", { class: "small muted", text: t("evPickedGone", { n: F.casesMissing }) }));
-  box.append(el("p", { class: "small" }, el("button", { type: "button", class: "link-btn", onclick: () => goChapter("evidence") }, t("evPickGo") + " →")));
+  box.append(el("p", { class: "small" }, el("button", { type: "button", class: "link-btn", onclick: () => goChapter("evidence") }, t("evPickGo"))));
   return box;
 }
 // A pack that cannot be previewed: what stopped it, as files, places and rules, never what they hold.

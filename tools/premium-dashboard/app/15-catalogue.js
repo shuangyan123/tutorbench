@@ -5,7 +5,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, sortable, CSS, GLASS, M, MOTION, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, score2, secRebuild, slip, st, svg, syncHash, t,
+/* global whenShort, plateNo, $, sortable, CSS, GLASS, M, MOTION, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, score2, secRebuild, slip, st, svg, syncHash, t,
   tOr, usd, when */
 /* exported DOS, CLOTH, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, dossierCover,
   eligWord, fitTable, fitTables, purposeWord, renderCatalogue, scaleWord, sourceWord, spineMark, statusWord, systemWord, takeCover */
@@ -231,7 +231,7 @@ function calendar(panel, { value, marks, min, max, label, pick }) {
 const CLOTH = { premium: "ink", "tutor-eval": "mauve", "tutor-health": "rose", "p1-audit": "mist" };
 function catRecent(entries) {
   const sec = el("section", { class: "sec cat-recent", id: "cat-recent", "aria-labelledby": "cat-recent-title" },
-    el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "cat-recent-title", text: t("catRecent") }))));
+    el("header", { class: "sec-head" }, el("div", { class: "title" }, plateNo("I", t("pk_catRecent")), el("h2", { id: "cat-recent-title", text: t("catRecent") }))));
   sec.append(el("ol", { class: "cat-spines" }, entries.map(e => {
     const cover = dossierCover(e, "button", { type: "button", onclick: ev => openFromCover(e, ev.currentTarget) });
     if (coverFlight && coverFlight.id === e.id) flyCover(cover, coverFlight.r);
@@ -244,7 +244,7 @@ function catRecent(entries) {
 function dossierCover(e, tag, attrs) {
   return el(tag, { class: "cat-spine", style: "--cover:url(" + GLASS.BASE + "cover-" + (CLOTH[e.system] || "pearl") + ".webp)", ...attrs }, el("span", { class: "cs-label" },
     el("span", null, el("span", { class: "cs-kicker", text: [systemWord(e), purposeWord(e)].filter(Boolean).join(" · ") }), " ", el("span", { class: "cs-id", text: e.title })),
-    el("span", { class: "cs-foot" }, el("span", { class: "cs-meta", text: [scaleWord(e), e.at ? catWhen(e.at).replace(/[,\s]+\d\d:\d\d$/u, "") : null].filter(Boolean).join(" · ") }), " ",
+    el("span", { class: "cs-foot" }, el("span", { class: "cs-meta", text: [scaleWord(e), e.at ? catWhen(e.at).replace(/[,\s]*\d\d:\d\d$/u, "") : null].filter(Boolean).join(" · ") }), " ",
       el("span", { class: "cs-state" + (e.status.stopped ? " stopped" : ""), text: [stateShort(e), eligWord(e)].filter(Boolean).join(" · ") }))));
 }
 // The cover in the hand opens on the first chapter (look/motion.js). The dossier is drawn at once; only the board that
@@ -281,7 +281,7 @@ function takeCover(id, r) { coverFlight = r ? { id, r } : null; }
 // from is the same for every entry of one load, so it is said once over the table; the column gives how each ran.
 const CAT_COLS = 8;
 // A catalogue line names the minute (the hover gives the second and the year): a list of evaluations is read by day.
-const catWhen = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return String(iso); } };
+const catWhen = iso => whenShort(iso);
 function catTable(found, c, narrowed, total) {
   // By time (newest day first; what one day made is one set, one system's lines of it together), or one system at a
   // time (each under a quiet head, so the system column says nothing new and is left out); see DOS.arrange.
@@ -307,7 +307,7 @@ function catTable(found, c, narrowed, total) {
   const order = list.length > 1 ? choice("cat-order", "catBy", "by", by, ["time", "system"]) : null, looks = list.length ? choice("cat-as", "catAs", "as", c.as, ["list", "shelf"]) : null;
   const src = st.source && st.source.kind === "sample" ? t("srcKindSample") : t("srcKindFolder"), same = catSame(list);
   const sec = el("section", { class: "sec cat-all", id: "cat-list", "aria-labelledby": "cat-all-title" },
-    el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "cat-all-title" }, narrowed ? t("catMatches") : t("catAll"),
+    el("header", { class: "sec-head" }, el("div", { class: "title" }, plateNo(total > CAT_RECENT ? "II" : "I", t("pk_catAll")), el("h2", { id: "cat-all-title" }, narrowed ? t("catMatches") : t("catAll"),
       el("span", { class: "count", text: " " + fmtInt(list.length) + (narrowed ? " / " + fmtInt(total) : "") }))),
     el("div", { class: "cat-head-side" }, looks, order, every)),
     list.length ? el("p", { class: "cat-srcline small muted", text: [t("catSourceAll", { s: src }), same.elig && t(same.elig.all ? "catSameElig" : "catMostElig", { v: same.elig.v }), same.mode && t(same.mode.all ? "catSameMode" : "catMostMode", { v: same.mode.v })].filter(Boolean).join(" · ") }) : null);

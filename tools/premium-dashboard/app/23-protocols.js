@@ -20,7 +20,7 @@
 //   eligibility; its result joins the catalogue as a TutorEval result and never Premium's numbers, never an evidence pack.
 // - What the contract does not give (the tutor's model, money, coverage, why a run failed) is said not to be given.
 "use strict";
-/* global $, AbortController, DEMO, IN, T, TextDecoder, WB_TOKEN, WB_VIEWS, clear, collectInstruments, el, fig,
+/* global plateNo, $, AbortController, DEMO, IN, T, TextDecoder, WB_TOKEN, WB_VIEWS, clear, collectInstruments, el, fig,
   helperAsk, ident, leadTitle, neModeNow, neStage, neState, neTouch, openDossier, render,
   roman, st, t, techDetails, wbAlert, wbLiveRedraw, wbState */
 /* exported PR, neProto, prChooser, prLive, prSwitch, renderProto, teActive */
@@ -341,7 +341,7 @@ function prLive() { if ($("te-live")) teRedraw(); }
 function tePlate(n, kindKey, title, extra) {
   const sec = el("section", { class: "sec wb-plate ne-plate te-plate", id: "te-" + n, "aria-labelledby": "te-" + n + "-title" });
   sec.append(el("header", { class: "plate-head" }, el("div", { class: "title" },
-    el("span", { class: "plate-no", text: t("wbPlateNo", { n: roman(n), k: t(kindKey) }) }),
+    plateNo(roman(n), t(kindKey)),
     el("h2", { id: "te-" + n + "-title", tabindex: "-1", text: title })), extra || null));
   return sec;
 }

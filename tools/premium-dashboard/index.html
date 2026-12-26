@@ -312,7 +312,6 @@ details.techd .ident-v { overflow-wrap: anywhere; }
 html[data-rail="drawer"] .settings-box { left: 12px; right: 12px; width: auto; bottom: 12px; }
 .settings-head { display: flex; justify-content: space-between; align-items: center; }
 .settings-head h2 { font-size: 22px; }
-.settings-close { border: 0; background: none; padding: 6px; color: var(--ink-2); }
 .settings-body { display: grid; gap: 18px; }
 .set-group { display: grid; gap: 8px; }
 .set-group > h3 { margin: 0; font-size: 13px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
@@ -820,8 +819,6 @@ table.bcalls-table { width: 100%; }
 .bc-head:hover > * { background: var(--hover); }
 button.bc-toggle { display: inline-flex; gap: 8px; align-items: baseline; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .bc-chev { flex: none; width: 1em; color: var(--ink-3); }
-.bc-chev::before { content: "▸"; }
-.bc-toggle[aria-expanded="true"] .bc-chev::before { content: "▾"; }
 .bcalls-table .bc-body > td { padding: 0 0 6px; white-space: normal; }
 .bcalls-table .bc-head .dt-status { color: var(--ink-2); }
 .bcalls-table .bc-head .dt-status.stopped { color: var(--crit-ink); }
@@ -2097,7 +2094,6 @@ table.cat-table .dt-id > .mono, table.cat-table .cat-open > .mono { max-width: 3
 .cat-idline { display: inline-flex; gap: 6px; align-items: baseline; max-width: 100%; }
 button.cat-more, .cat-more.none { flex: none; display: inline-block; width: 1em; padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink-3); font: inherit; text-align: left; }
 button.cat-more:hover { color: var(--ink); }
-.cat-more[aria-expanded="true"] .bc-chev::before { content: "▾"; }
 .cat-row.has-notes > .cat-line { cursor: pointer; }
 table.cat-table thead th.dt-id { padding-left: calc(4px + 1em + 6px); }
 table.cat-table tr.dt-notes > td { padding: 0 12px 10px calc(4px + 1em + 6px); }
@@ -2416,6 +2412,7 @@ TutorBench 精品集</span>
       <h1 id="view-title" tabindex="-1" data-i18n="viewOverview">概览</h1>
       <p class="status" id="source"></p>
       <div class="bar-context" id="bar-context"></div>
+      <div id="bar-slip" class="slip bar-slip" hidden></div>
       <div class="actions">
         <button type="button" id="find-open" class="btn-quiet find-open idle">查找 <kbd class="find-key">/</kbd></button>
         <div class="pick" id="pick">
@@ -2469,6 +2466,7 @@ TutorBench 精品集</span>
         <section class="sec start" id="start" aria-labelledby="start-title" hidden></section>
         <div class="dos-foot-box" id="dossier-foot" hidden></div>
       </div>
+      <p class="way-on" id="way-on" hidden></p>
     </main>
   </div>
 </div>
@@ -2479,13 +2477,15 @@ TutorBench 精品集</span>
 <aside id="drawer" class="drawer room" hidden role="dialog" aria-labelledby="drawer-title"></aside>
 <div id="find" class="find" hidden>
   <div class="find-box" role="dialog" aria-modal="true" aria-labelledby="find-open">
-    <div class="find-top"><input type="search" id="find-input" class="find-input" autocomplete="off" spellcheck="false"><button type="button" class="x-clear" id="find-clear" hidden><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
+    <div class="find-top"><input type="search" id="find-input" class="find-input" autocomplete="off" spellcheck="false"><button type="button" class="find-clear link-btn" id="find-clear" hidden></button><button type="button" class="over-close" id="find-close"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></div>
     <div id="find-results" class="find-results"></div>
+    <p id="find-keys" class="find-keys" aria-hidden="true"></p>
   </div>
+  <aside id="find-peek" class="find-peek peek" aria-hidden="true"></aside>
 </div>
 <div id="settings" class="settings" hidden>
   <div class="settings-box" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-    <header class="settings-head"><h2 id="settings-title" data-i18n="settings">设置</h2><button type="button" class="settings-close" id="settings-close" aria-label="Close"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></header>
+    <header class="settings-head"><h2 id="settings-title" data-i18n="settings">设置</h2><button type="button" class="over-close" id="settings-close" aria-label="Close"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button></header>
     <div class="settings-body" id="settings-body"></div>
     <p id="settings-status" class="sr-only" role="status" aria-live="polite"></p>
   </div>

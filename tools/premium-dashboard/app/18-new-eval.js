@@ -636,7 +636,7 @@ function neFullRows(form, d, r) {
   const target = el("div", { class: "wb-target", role: "radiogroup", "aria-labelledby": "ne-k-target" }, ...["run", "calibrate"].map(v => el("label", { class: "wb-seg" + (d.target === v ? " on" : "") },
     el("input", { type: "radio", name: "ne-target", id: "ne-target-" + v, value: v, checked: d.target === v, onchange: () => { d.target = v; neTouch(); neRender(); } }), t("wbTarget_" + v))));
   form.append(neRow("target", t("wbTarget"), target, { note: d.target === "calibrate" ? t("neTargetCalNote") : null }));
-  form.append(neRow("purpose", t("nePurpose"), el("input", { id: "ne-purpose", type: "text", value: d.purpose || "", autocomplete: "off", oninput: e => { d.purpose = e.target.value; neTouch(); neRefresh(); } }),
+  form.append(neRow("purpose", t("nePurpose"), el("input", { id: "ne-purpose", type: "text", value: d.purpose || "", placeholder: " ", autocomplete: "off", oninput: e => { d.purpose = e.target.value; neTouch(); neRefresh(); } }),
     { for: "ne-purpose", tip: t("nePurposeTip") }));
   form.append(neRow("elig", t("neEligibility"), el("span", { class: "ne-fixed", text: t("neEligFull") }), { note: t("neEligFullNote") }));
   group("scope");
@@ -662,7 +662,7 @@ function neFullRows(form, d, r) {
   if (d.target === "calibrate") {
     for (const [k, label] of WB_CAL_FIELDS) {
       const id = "ne-cal-" + k;
-      form.append(neRow("cal-" + k, t(label), [el("input", { id, type: "text", class: "mono", value: d.cal[k] || "", spellcheck: "false", autocomplete: "off",
+      form.append(neRow("cal-" + k, t(label), [el("input", { id, type: "text", class: "mono", value: d.cal[k] || "", placeholder: " ", spellcheck: "false", autocomplete: "off",
         placeholder: k === "probe-id" ? t("wbProbeIdsHint") : t("wbOptional"), list: k === "student-tape" ? id + "-list" : null,
         oninput: e => { d.cal[k] = e.target.value.trim(); neTouch(); neRefresh(); } }), k === "student-tape" ? el("datalist", { id: id + "-list" }, ...neTapes().map(v => el("option", { value: v }))) : null],
         { for: id }));
@@ -678,7 +678,7 @@ function neFullRows(form, d, r) {
 // field's text and is reported by the page's checks.
 function neNumber(id, value, step, min, set, opts) {
   const o = opts || {};
-  return el("input", { id, type: "number", step, min, value: value ?? "", inputmode: "decimal", class: "ne-num",
+  return el("input", { id, type: "number", step, min, value: value ?? "", placeholder: " ", inputmode: "decimal", class: "ne-num",
     oninput: e => { const s = e.target.value; set(s === "" ? (o.empty ? null : NaN) : Number(s)); neTouch(); neRefresh(); } });
 }
 // The settings most runs leave alone: the batch id (a new id starts a new ledger entry) and the output folder.
@@ -686,7 +686,7 @@ function neAdvanced(d, keys) {
   const ne = neState();
   const det = el("details", { class: "ne-adv", open: ne.advOpen ? true : null }, el("summary", { text: t(d.mode === "quick" ? "neAdjust" : "neAdvanced") }));
   det.addEventListener("toggle", () => { ne.advOpen = det.open; });
-  const field = (k, label, tip) => neRow("adv-" + k, label, el("input", { id: "ne-adv-" + k, type: "text", class: "mono", value: d[k] || "", spellcheck: "false", autocomplete: "off",
+  const field = (k, label, tip) => neRow("adv-" + k, label, el("input", { id: "ne-adv-" + k, type: "text", class: "mono", value: d[k] || "", placeholder: " ", spellcheck: "false", autocomplete: "off",
     oninput: e => { d[k] = e.target.value.trim(); if (k === "batchId") d.autoId = false; neTouch(); neRefresh(); } }), { for: "ne-adv-" + k, tip });
   for (const k of keys) det.append(k === "batchId" ? field("batchId", t("wbBatchId"), t("wbBatchIdTip")) : field("out", t("wbOut"), t(d.mode === "quick" ? "neOutQuickTip" : "neOutTip")));
   det.append(el("p", { class: "ne-note small" }, t("neAdvMore"), " ", el("button", { type: "button", class: "btn-quiet ne-link", onclick: () => setView("workbench") }, t("viewWorkbench"))));

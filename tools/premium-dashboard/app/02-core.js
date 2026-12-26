@@ -2,13 +2,13 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global noteView, MOTION, SAMPLE_ZH, SORTS, CODES, NURSERY, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId, readOnAt,
+/* global viewsThere, viewWord, noteView, MOTION, SAMPLE_ZH, SORTS, CODES, NURSERY, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId, readOnAt,
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare, cmpSideList,
   renderInstruments, renderOps, renderProbes, renderQuota, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrumentFile, tutorKeys, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
   neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad */
-/* exported judgeName, judgeShort, judgeEl, DEMO, readAddress, remark, crossLight, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
+/* exported usdColumn, timeEl, judgeName, judgeShort, judgeEl, DEMO, readAddress, remark, crossLight, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
   oneOf, when, whenShort, whoOf, whyText, runParams, runParamsOut */
 
 const M = globalThis.PremiumDashboardModel;
@@ -116,7 +116,25 @@ const usdDiff = x => (x == null ? "—" : (x < 0 ? "−" : "+") + usd(Math.abs(x
 const when = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { dateStyle: "medium", timeStyle: "medium" }); } catch { return String(iso); } };
 // One of a thing: "1 tutor", where the line's words are written for several. Chinese has one form.
 const oneOf = text => (st.lang === "en" ? text.replace(/\b1 (tutor|card|case|language|position|conversation)s\b/gu, (_, w) => "1 " + w) : text);
-const whenShort = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch { return String(iso); } };
+// A time as one says it: today and yesterday by name, another year's day with its year, to the minute. The second stands in the
+// hover (timed), where a line has room for one.
+const whenShort = iso => {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return String(iso);
+  const loc = st.lang === "zh" ? "zh-CN" : "en-GB", now = new Date(), clock = at.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const ago = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(at.getFullYear(), at.getMonth(), at.getDate())) / 86400000);
+  if (ago === 0 || ago === 1) return t(ago ? "timeYesterday" : "timeToday", { t: clock });
+  const day = at.toLocaleDateString(loc, { year: at.getFullYear() === now.getFullYear() ? undefined : "numeric", month: "short", day: "numeric" });
+  return day + (st.lang === "zh" ? " " : ", ") + clock;
+};
+const timeEl = iso => el("span", timed(iso));
+const timed = iso => (iso ? { "data-tip": when(iso), text: whenShort(iso) } : { text: "—" });
+// Money in one column has as many decimals in every line, so the points stand under one another: as many as its smallest
+// figure needs for two of its digits, from two to four. The whole figure stands in the hover where some of it is left out.
+function usdColumn(values) {
+  const least = Math.min(...values.filter(x => typeof x === "number" && x !== 0).map(Math.abs)), d = least < .01 ? 4 : least < .1 ? 3 : 2;
+  return x => (typeof x !== "number" ? { text: "—" } : { text: "$" + x.toFixed(d), "data-tip": Number(x.toFixed(d)) === x ? null : "$" + Number(x.toPrecision(12)) });
+}
 
 // ---------- DOM helpers ----------
 // A hover adds what the eye cannot already read (UX-02): the same words as the visible text give null, so no tip is set.
@@ -560,6 +578,7 @@ function renderPage() {
   // With nothing loaded, only the workbench, the new evaluation or the ways in can show.
   if (!d) for (const k of Object.keys(show)) if (k !== "workbench" && k !== "start" && k !== "new") show[k] = false;
   for (const id of Object.keys(show)) { const box = $(id === "new" ? "new-eval" : id); clear(box); box.hidden = !show[id]; }
+  $("way-on").hidden = true;
   renderRail(vs, show);
   renderContext(show);
   if (show.workbench && workbenchAvailable()) renderWorkbench();
@@ -592,8 +611,21 @@ function renderPage() {
   if (show["quota-now"]) renderQuota();
   if (show.instruments) renderInstruments();
   if (show.dossier) dossierNumbers();
+  renderWayOn();
   relayout();
   syncHash();
+}
+
+// At the foot of a view, where one goes from there: the next view that is there, in the order a result is read. The desk ends
+// with its own list, a dossier with its own chapters.
+const WAY_ON = { new: "workbench", workbench: "checks", catalogue: "overview", overview: "compare", compare: "runs", runs: "calibration", calibration: "probes", probes: "instruments", instruments: "catalogue", checks: "quota", quota: "overview" };
+function renderWayOn() {
+  const foot = clear($("way-on")), there = viewsThere();
+  let to = WAY_ON[st.view];
+  for (let i = 0; to && !there.includes(to) && i < 12; i++) to = WAY_ON[to];
+  foot.hidden = !to || to === st.view;
+  if (foot.hidden) return;
+  foot.append(st.view === "new" ? t("wayOn_new") : t("wayOnFrom", { v: viewWord(st.view) }), el("button", { type: "button", class: "link-btn", onclick: () => MOTION.turn(() => setView(to)) }, t("wayOnTo", { v: viewWord(to) })));
 }
 
 // What an opened folder holds, each evaluation system counted in its own unit and never added to another; a system

@@ -6,9 +6,9 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, calm, deskLight, setDeskLight, AbortController, catEntry, openDossier, spineMark, systemWord, DEMO, DOS, GLASS, M, MOTION, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
+/* global render, $, calm, deskLight, setDeskLight, tryDeskLight, AbortController, catEntry, openDossier, spineMark, systemWord, DEMO, DOS, GLASS, M, MOTION, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
   folderLine, langName, quotaChip, railMode, relayout, setView, st, svg, t, turnChapter, wbApi, wbCopy, workbenchAvailable */
-/* exported railMark, viewWord, viewsThere, sortable, nextSort, sortHead, slideRows, topsOf, announce, readOnAt, readingAt, steady, latelyOpened, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
+/* exported barSlip, crossMark, keyOfView, railMark, viewWord, viewsThere, sortable, nextSort, sortHead, slideRows, topsOf, announce, readOnAt, readingAt, steady, latelyOpened, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
 
 // ---------- the rail ----------
 // The views, grouped by what a person is doing: running an evaluation, reading its results, checking the instruments
@@ -78,7 +78,7 @@ function renderRail(vs) {
       if (g) box.append(el("p", { class: "rail-group-name", id: "rail-g-" + g }));
       for (const v of views) {
         box.append(el("button", { type: "button", class: "rail-item", "data-view": v, onclick: () => railGo(v) },
-          railMark(v), el("span", { class: "label" }), el("span", { class: "n" })));
+          railMark(v), el("span", { class: "label" }), el("span", { class: "n" }), el("kbd", { class: "rail-key", "aria-hidden": "true" })));
       }
       list.append(box);
     }
@@ -97,6 +97,7 @@ function renderRail(vs) {
     b.classList.toggle("rail-parent", v === "catalogue" && current === "dossier");
     b.querySelector(".label").textContent = t(VIEW_WORD[v]);
     b.querySelector(".n").textContent = st.dataset && counts[v] != null ? railCount(counts[v]) : "";
+    b.querySelector(".rail-key").textContent = keyOfView(v) || "";
   }
   for (const b of list.querySelectorAll(".rail-ch")) {
     const ch = b.getAttribute("data-ch");
@@ -167,7 +168,7 @@ function railTips() {
   const folded = document.documentElement.getAttribute("data-rail") === "compact";
   for (const b of document.querySelectorAll("#rail .rail-item, #rail .rail-tool, #rail .rail-ch")) {
     const word = b.querySelector(".label, .word"), no = b.querySelector(".no");
-    if (word && (folded || word.offsetWidth < 2)) b.setAttribute("data-tip", (no ? no.textContent + " · " : "") + word.textContent); else b.removeAttribute("data-tip");
+    if (word && (folded || word.offsetWidth < 2)) b.setAttribute("data-tip", (no ? no.textContent + " · " : "") + word.textContent + (b.dataset.view && keyOfView(b.dataset.view) ? "　" + keyOfView(b.dataset.view) : "")); else b.removeAttribute("data-tip");
   }
 }
 // A view chosen in the rail. The open view again: back to its top.
@@ -218,8 +219,9 @@ function activeFilters() {
 // The data that is open and its state, at every scroll position: what it is (synthetic or a folder), how much, whether
 // filters narrow it, whether a link waits for other data, and how many kinds of problem were found reading it.
 function renderStatus() {
+  if (shutBar) shutBar(false);
   const box = clear($("source")), d = st.dataset;
-  let kind = "none", text = t("statusNone");
+  let short = null, kind = "none", text = t("statusNone");
   if (st.reading) { kind = "loading"; text = t("readingFolder", { name: st.reading.name, n: fmtInt(st.reading.files) }); }
   else if (!d && st.sampleLoading === true) { kind = "loading"; text = t("demoLoading"); }
   else if (!d && st.sampleLoading === "failed") { kind = "failed"; text = t("statusFailed"); }
@@ -227,9 +229,16 @@ function renderStatus() {
     const vars = { runs: d.runs.length, batches: d.batches.length, name: st.source.name || "", f: st.source.folders || 1 };
     kind = st.source.kind === "sample" ? "sample" : "folder";
     text = kind === "sample" ? t(st.source.demo === "compare" ? "sourceCompareDemo" : "sourceSample", vars) : folderLine(d, vars);
+    // In the bar a word or two; pressed, the whole of it.
+    short = kind === "sample" ? t("srcSample") : vars.name ? (st.lang === "zh" ? "「" + vars.name + "」" : "“" + vars.name + "”") : text;
   }
   // The words are on screen; a hover gives them in full only when the bar has cut them (see fitStatus).
-  box.append(el("span", { class: "st-src " + kind }, el("span", { text })));
+  if (short) {
+    const src = el("button", { type: "button", class: "st-src " + kind, "aria-label": text }, el("span", { text: short }));
+    barSlip(src, () => [el("p", { class: "slip-say", text: kind === "sample" ? t("srcSampleSay") : t("srcFolderSay", { name: st.source.name || "" }) }), el("p", { class: "slip-note", text: text.split(" · ").slice(1).join(" · ") || text }),
+      ...(st.intake && !DEMO ? [el("button", { type: "button", class: "slip-item slip-line", onclick: () => { st.intakeOpen = true; render(); const n = $("intake"); if (n) n.scrollIntoView({ block: "nearest" }); } }, el("span", { text: t("findIntake") }))] : [])]);
+    box.append(src);
+  } else box.append(el("span", { class: "st-src " + kind }, el("span", { text })));
   // Most serious first: what stops work (the helper, Core), then reading problems. On a narrow bar the source line
   // gives way first, then the less serious chips.
   const env = envIssues();
@@ -454,6 +463,22 @@ function slip(button, panel, fill) {
   return set;
 }
 
+// The page bar's own slip: what one of its short words stands for, under that word. lines makes what it says.
+let shutBar = null;
+function barSlip(button, lines) {
+  const panel = $("bar-slip");
+  button.setAttribute("aria-expanded", "false"); button.setAttribute("aria-controls", "bar-slip"); button.classList.add("opens");
+  const shut = slip(button, panel, () => {
+    if (shutBar && shutBar !== shut) shutBar(false);
+    shutBar = shut;
+    clear(panel).append(...lines());
+    const bar = $("bar").getBoundingClientRect(), at = button.getBoundingClientRect();
+    panel.style.left = Math.max(12, Math.min(at.left - bar.left - 14, bar.width - panel.offsetWidth - 12)) + "px"; panel.style.top = at.bottom - bar.top + 9 + "px";
+    const first = panel.querySelector("button"); if (first) first.focus({ preventScroll: true });
+  });
+  panel.onclick = e => { if (e.target.closest("button") && shutBar) shutBar(false); };
+}
+
 // ---------- the drawer (phones) ----------
 let navReturn = null;
 const navIsOpen = () => document.documentElement.classList.contains("nav-open");
@@ -512,11 +537,11 @@ function setRailForm(next) {
 const SEC = { list: [], key: "", current: -1, band: [], atBottom: false, io: null, end: null, pin: null, frame: 0 };
 const SEC_MIN = 2, SEC_EYE = 0.32;
 function secPlates() {
-  return [...document.querySelectorAll("#plates section.sec")].filter(n => !n.closest("[hidden]") && n.getClientRects().length && n.querySelector("h2"));
+  return [...document.querySelectorAll("#plates section.sec, #plates .plate-part")].filter(n => !n.closest("[hidden]") && n.getClientRects().length && (n.matches(".plate-part") || n.querySelector("h2") && !n.querySelector(".plate-part")));
 }
 function secLabel(n) {
-  const no = n.querySelector(".plate-head .plate-no, .sec-head .plate-no"), h = n.querySelector("h2");
-  return { no: no ? no.textContent.trim() : "", name: h ? h.textContent.replace(/\s+/gu, " ").trim() : "" };
+  const no = n.querySelector(".plate-no"), h = n.querySelector(n.matches(".plate-part") ? "h3" : "h2");
+  return { no: no ? no.dataset.no : "", kind: no ? no.dataset.kind || "" : "", name: h ? h.textContent.replace(/\s+/gu, " ").trim() : "" };
 }
 function secRebuild() {
   const nav = $("secnav"), list = $("secnav-list");
@@ -578,7 +603,8 @@ function secSet(i) {
   for (const b of $("secnav-list").querySelectorAll("button")) {
     if (beside.includes(SEC.list[Number(b.getAttribute("data-sec"))])) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
   }
-  clear($("secnav-now")).append(...beside.map(s => el("span", { text: s.name })));
+  // Under the dashes, upright as everything else: the number of the plate being read and its word.
+  clear($("secnav-now")).append(...beside.map(s => el("span", null, el("b", { text: s.no }), s.kind ? " " + s.kind : "")));
 }
 // The dot of a narrow window: a press opens the list and leaves it open until a plate is chosen, Escape or a press elsewhere.
 function secOpen(open) {
@@ -754,7 +780,7 @@ function envIssues() {
   return out;
 }
 let settingsReturn = null;
-const settingsCopy = { root: false };
+const settingsCopy = { root: false, open: false };
 function openSettings() {
   if (!$("settings").hidden) return;
   settingsReturn = document.activeElement;
@@ -768,6 +794,7 @@ function openSettings() {
 }
 function closeSettings() {
   if ($("settings").hidden) return;
+  tryDeskLight(null);
   $("settings").hidden = true;
   for (const id of ["app", "skip", "totop", "secnav"]) $(id).inert = false;
   const back = settingsReturn && document.contains(settingsReturn) && settingsReturn !== document.body ? settingsReturn : $("settings-open");
@@ -789,8 +816,15 @@ function renderSettings() {
     seg("lang", t("settingsLang"), [["zh", "中文"], ["en", "English"]], st.lang, v => { if (v !== st.lang) $("lang-toggle").click(); }),
     seg("rail", t("settingsRail"), [["full", t("settingsRailFull"), fixed], ["compact", t("settingsRailCompact"), fixed]], form === "full" ? "full" : "compact", v => setRailForm(v)),
     fixed ? el("p", { class: "set-note", text: t("settingsRailFixed") }) : null,
-    seg("light", t("settingsLight"), ["auto", "morning", "day", "evening", "night"].map(v => [v, t("light_" + v)]), deskLight(), v => { setDeskLight(v); renderSettings(); }),
+    lights(),
     el("div", { class: "set-row" }, el("span", { class: "k", text: t("keysTitle") }), el("span", { class: "v" }, el("button", { type: "button", class: "link-btn", "data-k": "keys", onclick: () => { closeSettings(); openKeys(); } }, t("keysShow")))));
+  // The light on the desk: five small windows. Pointed at, one lends the desk behind its light until the pointer goes.
+  function lights() {
+    const box = el("div", { class: "set-lights", role: "radiogroup", "aria-labelledby": "set-light", onpointerleave: () => tryDeskLight(null) }, ["auto", "morning", "day", "evening", "night"].map((v, i) =>
+      el("label", { class: v === deskLight() ? "on" : null, onpointerenter: e => { if (e.pointerType !== "touch") tryDeskLight(v); } }, el("input", { type: "radio", name: "set-light", value: v, checked: v === deskLight(), "data-k": "light:" + v, onchange: () => { setDeskLight(v); renderSettings(); } }),
+        el("i", { class: "set-window", "aria-hidden": "true", style: "--n:" + i }), el("span", { text: t("light_" + v) }))));
+    return el("div", { class: "set-row lights" }, el("span", { class: "k", id: "set-light", text: t("settingsLight") }), el("div", { class: "v" }, box));
+  }
   const row = (k, v, cls, tip) => el("div", { class: "set-row" }, el("span", { class: "k", text: k }),
     el("span", { class: "v" + (cls ? " " + cls : "") }, tip ? el("span", { class: "hint", "data-tip": tip, tabindex: "0", text: v }) : v));
   const helperText = !WB_TOKEN ? t(f.mode === "demo" ? "envHelperNoneDemo" : "envHelperNoneFile") : f.error ? t("envHelperLost", { c: code(f.error) }) : h ? t("envHelperOn", { a: location.host }) : t("envHelperWaiting");
@@ -810,24 +844,29 @@ function renderSettings() {
   const pre = el("pre", { class: "mono", id: "settings-diag" });
   const update = () => { pre.textContent = diagText(settingsCopy.root); };
   update();
-  const copyBtn = el("button", { type: "button", class: "btn-quiet", "data-k": "copy", onclick: e => wbCopy(e.currentTarget, diagText(settingsCopy.root)) }, t("settingsCopy"));
-  const diag = el("section", { class: "set-group set-copy" }, el("h3", { text: t("settingsDiag") }),
-    el("p", { class: "set-note", text: t("settingsDiagScope") }),
-    h && h.root ? el("label", { class: "row" }, el("input", { type: "checkbox", checked: settingsCopy.root, "data-k": "root", onchange: e => { settingsCopy.root = e.target.checked; update(); } }), t("settingsDiagRoot")) : null,
-    pre, el("div", { class: "row" }, copyBtn));
-  body.append(shown, env, diag);
+  // One line to copy them; what they say waits folded under it.
+  const copyBtn = el("button", { type: "button", class: "link-btn", "data-k": "copy", onclick: e => wbCopy(e.currentTarget, diagText(settingsCopy.root)) }, t("settingsCopy"));
+  const diag = el("div", { class: "set-row set-copy" }, el("span", { class: "k", text: t("settingsDiag") }), el("div", { class: "v" }, copyBtn,
+    el("details", { open: settingsCopy.open, ontoggle: e => { settingsCopy.open = e.currentTarget.open; } }, el("summary", { "data-k": "diag", text: t("settingsDiagSee") }),
+      el("p", { class: "set-note", text: t("settingsDiagScope") }),
+      h && h.root ? el("label", { class: "row" }, el("input", { type: "checkbox", checked: settingsCopy.root, "data-k": "root", onchange: e => { settingsCopy.root = e.target.checked; update(); } }), t("settingsDiagRoot")) : null, pre)));
+  env.append(diag);
+  body.append(shown, env);
   if (focused) { const n = body.querySelector('[data-k="' + focused + '"]'); if (n) n.focus(); }
 }
 // ---------- the keys, on one card ----------
 let keysReturn = null;
-const railViews = () => [...$("rail-list").querySelectorAll(".rail-item")].slice(0, 9);
+const crossMark = () => { const s = svg("svg", { class: "ico", viewBox: "0 0 20 20", "aria-hidden": "true" }); s.append(svg("path", { d: "M5.5 5.5l9 9M14.5 5.5l-9 9" })); return s; };
+// Every view has a key: the row of figures from 1 on, and the two after 0 when there are more than ten.
+const VIEW_KEYS = [..."1234567890-="], railViews = () => [...$("rail-list").querySelectorAll(".rail-item")].slice(0, VIEW_KEYS.length);
+const keyOfView = v => VIEW_KEYS[railViews().findIndex(b => b.dataset.view === v)] || null;
 function openKeys() {
   if (!$("keys").hidden) return;
   keysReturn = document.activeElement;
-  const card = clear($("keys-card")), mac = /Mac|iP/u.test(navigator.platform || ""), kbd = (...ks) => el("span", { class: "keys-k" }, ks.map(k => el("kbd", { text: k })));
+  const card = clear($("keys-card")), mac = /Mac|iP/u.test(navigator.platform || ""), kbd = (...ks) => el("span", { class: "keys-k" }, ks.map(k => el("kbd", { "data-key": KEY_NAMES[k] || k.toLowerCase(), text: k })));
   const part = (name, rows) => el("section", null, el("h3", { text: name }), el("dl", null, rows.map(([k, words]) => el("div", null, el("dt", null, k), el("dd", { text: words })))));
-  card.append(el("h2", { id: "keys-title", text: t("keysTitle") }), el("div", { class: "keys-cols" },
-    part(t("keysGo"), railViews().map((b, i) => [kbd(String(i + 1)), b.querySelector(".label").textContent])),
+  card.append(el("header", { class: "over-head" }, el("h2", { id: "keys-title", text: t("keysTitle") }), el("button", { type: "button", class: "over-close", "aria-label": t("overClose"), onclick: closeKeys }, crossMark())), el("div", { class: "keys-cols" },
+    part(t("keysGo"), railViews().map((b, i) => [kbd(VIEW_KEYS[i]), b.querySelector(".label").textContent])),
     el("div", null, part(t("keysAll"), [[kbd("/"), t("findLabel")], [kbd(mac ? "⌘" : "Ctrl", "K"), t("findLabel")], [kbd("?"), t("keysThis")], [kbd("Esc"), t("keysEsc")]]),
       part(t("keysDossier"), [[kbd("←", "→"), t("keysChapter")]]), part(t("keysRoom"), [[kbd("←", "→"), t("keysRun")]]), part(t("keysLists"), [[kbd("↑", "↓"), t("keysMove")], [kbd("↵"), t("keysOpen")]]))));
   $("keys").hidden = false;
@@ -842,16 +881,22 @@ function closeKeys() {
   keysReturn = null;
 }
 $("keys").addEventListener("pointerdown", e => { if (!$("keys-card").contains(e.target)) closeKeys(); });
+// The key that is pressed goes down on the card, too, and what it does follows a moment later.
+const KEY_NAMES = { "⌘": "meta", Ctrl: "control", Esc: "escape", "↵": "enter", "←": "arrowleft", "→": "arrowright", "↑": "arrowup", "↓": "arrowdown" }, KEY_DOWN_MS = 150;
+const cardKeys = key => [...$("keys-card").querySelectorAll("kbd")].filter(k => k.dataset.key === key.toLowerCase());
+document.addEventListener("keyup", () => { for (const k of $("keys-card").querySelectorAll("kbd.down")) k.classList.remove("down"); });
 document.addEventListener("keydown", e => {
-  const open = !$("keys").hidden;
+  const open = !$("keys").hidden, down = open ? cardKeys(e.key) : [];
+  for (const k of down) k.classList.add("down");
   if (open && (e.key === "Escape" || e.key === "?")) { e.preventDefault(); e.stopImmediatePropagation(); closeKeys(); return; }
+  if (open && e.key === "Tab") { e.preventDefault(); $("keys-card").querySelector(".over-close").focus(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || !$("find").hidden || !$("settings").hidden || (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]"))) return;
   if (e.key === "?") { e.preventDefault(); openKeys(); return; }
-  const b = /^[1-9]$/u.test(e.key) ? railViews()[Number(e.key) - 1] : null;
-  if (!b) return;
+  const b = VIEW_KEYS.includes(e.key) ? railViews()[VIEW_KEYS.indexOf(e.key)] : null;
+  if (!b || e.repeat) return;
   e.preventDefault();
-  closeKeys();
-  railGo(b.getAttribute("data-view"));
+  const go = () => { closeKeys(); railGo(b.getAttribute("data-view")); };
+  if (down.length && !calm()) window.setTimeout(go, KEY_DOWN_MS); else go();
 }, true);
 
 // ---------- Update status (beside the Git commit) ----------

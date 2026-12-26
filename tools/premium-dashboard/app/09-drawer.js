@@ -2,10 +2,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global kindLabel, judgeEl, judgeName, noteOpened, remark, $, GLASS, M, calm, glassFields, isEval, markSeen, specimen, tutorRows, views, wireField, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
+/* global timed, kindLabel, judgeEl, judgeName, noteOpened, remark, $, GLASS, M, calm, glassFields, isEval, markSeen, specimen, tutorRows, views, wireField, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
   kindOf, langName, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, saveFile, secs, shaHex, shortCommit, shortHash, smallTable,
   specimenData, specimenTip, st, studentData, studentLeaf, studentTip, svg, t, tOr, textBox, timelineSection, usd,
-  verdictMark, when, whenShort, whoOf, whyText */
+  verdictMark, when, whoOf, whyText */
 /* exported SEEN, eventWords, openRun */
 
 // ---------- the reading room ----------
@@ -434,7 +434,7 @@ function openRun(runId, keepFocus, focus, from, queue) {
   const title = el("header", { class: "room-title" },
     el("span", { class: "kicker", text: r.batchId + (cal ? " · " + t("cls_" + clsOf(d.batches.find(b => b.batchId === r.batchId) || { batchId: r.batchId, kind: r.batchKind })) : "") }),
     el("h2", { id: "drawer-title" }, el("span", { class: "room-card", text: r.card.id }), el("span", { class: "sr-only", text: " · " }), el("span", { class: "room-who", text: whoOf(r) })),
-    el("p", { class: "room-meta" }, langName(r.card.lang) + " · " + t("repeatOf", { i: r.repeat.index, n: r.repeat.of }) + " · " + when(r.createdAt)),
+    el("p", { class: "room-meta" }, langName(r.card.lang) + " · " + t("repeatOf", { i: r.repeat.index, n: r.repeat.of }) + " · ", el("span", timed(r.createdAt))),
     el("details", { class: "techd", open: !!ROOM.tech, ontoggle: e => { ROOM.tech = e.currentTarget.open; box.classList.toggle("tech", ROOM.tech); } }, el("summary", { text: t("techDetails") }),
       el("p", { class: "mono" }, r.card.id + "@" + r.card.version + (v.olderCard ? " (" + t("olderCard") + ")" : "") + " · " + String(r.card.contentHash).slice(0, 19) + "…"),
       el("p", { class: "mono" }, r.probe ? t("probeTape") + " " + r.tutor.id + (r.tutor.provider ? " · " + r.tutor.provider : "")
@@ -470,7 +470,7 @@ function openRun(runId, keepFocus, focus, from, queue) {
       teaching.transitions.length ? el("p", { class: "small", text: t("transitionMajorityNo", { checks: joinChecks(teaching.transitions) }) }) : null,
       teaching.repeatedDeadHint ? el("p", { class: "small", text: t("transitionMajorityYes", { check: code("repeatedDeadHint") }) }) : null));
   }
-  const jump = (label, id) => el("button", { type: "button", class: "btn-quiet", onclick: () => openRun(id, true) }, label + " →");
+  const jump = (label, id) => el("button", { type: "button", class: "btn-quiet", onclick: () => openRun(id, true) }, label);
   if (v.calibration) vb.append(el("p", { class: "small muted", text: t("calibNote") }));
   const rr = cal ? M.reportRun(d, r.runId) : null, rep = d.reports.get(r.batchId);
   if (rr) vb.append(el("div", { class: "machine-line" }, el("span", { class: "small muted", text: t("machineCheck") }),
@@ -589,7 +589,7 @@ function openRun(runId, keepFocus, focus, from, queue) {
     part.scorings.append(el("div", { class: "section" }, el("h3", { text: t("scorings") }),
       el("div", { class: "scroll-x" }, el("table", null, el("thead", null, el("tr", null, ["ID", t("fVersion"), t("created"), t("ruleVerdict"), t("colCost")].map(h => el("th", { text: h })))),
         el("tbody", null, r.scorings.map((x, i) => el("tr", null, el("td", { class: "mono" }, x.scoringId, i === r.scorings.length - 1 ? el("span", { class: "tag accent", style: "margin-left:6px", text: t("current") }) : null),
-          el("td", { class: "mono", text: x.judgeConfig ? x.judgeConfig.version : "" }), el("td", { class: "small", text: when(x.createdAt) }),
+          el("td", { class: "mono", text: x.judgeConfig ? x.judgeConfig.version : "" }), el("td", { class: "small", ...timed(x.createdAt) }),
           el("td", { class: "small", text: M.VERDICTS.includes(x.merged?.verdict) && !x.pending?.length
           ? t(x.merged.verdict) : (x.pending || []).map(code).join(", ") || "—" }),
           el("td", { class: "num small", text: usd(x.usage ? x.usage.totalUsd : null) }))))))));
@@ -777,7 +777,7 @@ function callsTable(calls) {
     el("td", { class: "num small", text: (c.costEstimated ? "≈ " : "") + usd(c.usd) }), el("td", { class: "num small", text: c.latencyMs == null ? "—" : secs(c.latencyMs) }),
     el("td", { class: "small" }, ...(finish(c).length ? finish(c) : ["—"])),
     el("td", { class: "small" + (c.error ? " stopped" : "") }, c.error ? code(c.error) : null, c.retryDelayMs > 0 ? (c.error ? " · " : "") + t("retryWaited", { v: (c.retryDelayMs / 1000).toFixed(1) }) : null),
-    el("td", { class: "small muted", text: c.calledAt ? whenShort(c.calledAt) : "—" }))), "calls-table");
+    el("td", { class: "small muted", ...timed(c.calledAt) }))), "calls-table");
 }
 const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 function fmtVote(x) { return typeof x === "boolean" ? (x ? t("yes") : t("no")) : x == null ? "—" : M.VERDICTS.includes(x) ? t(x) : code(x); }

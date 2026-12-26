@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global judgeEl, judgeShort, $, sortable, M, allNotes, clsOf, code, covText, crossLight, el, folderWord, foreignFolders, h3, hint, kappaText, latText, leadTitle,
+/* global timed, usdColumn, plateNo, judgeEl, judgeShort, $, sortable, M, allNotes, clsOf, code, covText, crossLight, el, folderWord, foreignFolders, h3, hint, kappaText, latText, leadTitle,
   openRun, pct0, saveZip, shortHash, st, sumText, t, usd, usdDiff, usdFine, whenShort */
 /* exported renderOps */
 
@@ -26,7 +26,8 @@ function renderOps(vs) {
   // A count column like its neighbours: the number stands right under its heading; the bar beside it is drawn only
   // when some judge has a minority vote at all.
   const bar = (n, max) => el("div", { class: "barcell end" }, max > 0 ? el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + Math.round(100 * n / max) + "%" })) : null, el("span", { class: "num", text: String(n) }));
-  const left = el("div", { class: "block" }, el("h3", { text: t("judgesTitle") }),
+  const part = (no, kind, title, about) => [dossier ? null : plateNo(no, t("pk_" + kind)), h3(title, about)];
+  const left = el("div", { class: "block plate-part" }, part("I", "judges", t("judgesTitle")),
     el("p", { class: "small muted", text: t("judgesSummary", { n: sum.total, runs: sum.runsWith }) }),
     judges.length ? el("div", { class: "scroll-x" }, sortable(el("table", { class: "judges-table" },
       el("thead", null, el("tr", null, el("th", { text: t("judge") }), el("th", { class: "num", text: t("minority") }), el("th", { class: "num", text: t("ties") }), el("th", { class: "num", text: t("invalidOutputs") }))),
@@ -37,7 +38,7 @@ function renderOps(vs) {
   const rows = st.dataset.batches.filter(b => !dossier || b.batchId === st.f.batch).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const runCost = vs.reduce((n, v) => n + (M.costs(v.record).run || 0), 0);
   const reCost = vs.reduce((n, v) => n + M.costs(v.record).rescoring.reduce((m, x) => m + (x.usd || 0), 0), 0);
-  const right = el("div", { class: "block batches-block" }, el("h3", { text: t("batchesTitle") }),
+  const right = el("div", { class: "block batches-block" + (dossier ? "" : " plate-part") }, part("II", "batches", t("batchesTitle")),
     el("p", { class: "small muted", text: t("costLine", { cost: usd(runCost + reCost), re: usd(reCost) }) + (dossier ? "" : " " + t("batchesOpen")) }),
     batchTable(rows));
   if (dossier) box.append(right);
@@ -64,6 +65,7 @@ function batchTable(rows) {
     // Spend is the runner's price-table estimate; an invoice, when reconciled, is named in the batch's second row.
     hint(el("th", { scope: "col", class: "num", text: t("btSpent") }), t("btSpentTip")),
     el("th", { scope: "col", class: "num", text: t("btBudget") }), el("th", { scope: "col", class: "num", text: t("btCap") })));
+  const inCol = usdColumn(rows.flatMap(raw => { const b = M.batchInfo(raw); return [b.spentUsd, b.budgetUsd, b.hardCapUsd]; }));
   const groups = rows.map(raw => {
     const b = M.batchInfo(raw);
     const pctDone = b.planned ? Math.min(100, Math.round(100 * b.done / b.planned)) : 0;
@@ -81,14 +83,14 @@ function batchTable(rows) {
       el("th", { scope: "row", class: "dt-id" }, toggle || el("span", { class: "mono", text: b.batchId })),
       classCell(raw),
       statusCell(b.status),
-      el("td", { class: "num dt-when", "data-v": b.createdAt || "", text: b.createdAt ? whenShort(b.createdAt) : "—" }),
+      el("td", { class: "num dt-when", "data-v": b.createdAt || "", ...timed(b.createdAt) }),
       // A bar says how far a batch got; one that did all it planned needs none.
       el("td", { class: "dt-bar" }, pctDone < 100 ? el("span", { class: "hbar", "aria-hidden": "true" }, el("span", { style: "width:" + pctDone + "%" })) : null),
       el("td", { class: "num dt-done", "data-k": t("progress"), "data-of": "/ " + (b.planned ?? "?"), text: String(b.done) }),
       el("td", { class: "dt-of", text: "/ " + (b.planned ?? "?") }),
-      el("td", { class: "num", "data-k": t("btSpent"), text: usd(b.spentUsd) }),
-      el("td", { class: "num", "data-k": t("btBudget"), text: usd(b.budgetUsd) }),
-      el("td", { class: "num" + (b.hardCapReached ? " stopped" : ""), "data-k": t("btCap"), text: usd(b.hardCapUsd) }));
+      el("td", { class: "num", "data-k": t("btSpent"), ...inCol(b.spentUsd) }),
+      el("td", { class: "num", "data-k": t("btBudget"), ...inCol(b.budgetUsd) }),
+      el("td", { class: "num" + (b.hardCapReached ? " stopped" : ""), "data-k": t("btCap"), ...inCol(b.hardCapUsd) }));
     const notes = [
       h.earlierStop ? el("span", { text: t("earlierStop", { s: code(h.earlierStop), n: restarts }) }) : null,
       b.hardCapReached ? el("span", { class: "stopped", text: "✕ " + t("hardCapReached") }) : null,
@@ -111,7 +113,7 @@ function batchTable(rows) {
 // each with its plain agreement and count in the hover. The fuller the ring of ink, the better the two agree; one that
 // cannot be worked out is dashed. Pairs that never scored the same conversation are left out.
 function judgeAgreementBlock(ja) {
-  const block = el("div", { class: "block agree-block" }, h3(t("jaTitle"), t("jaNote")));
+  const own = st.view !== "dossier", block = el("div", { class: "block agree-block" + (own ? " plate-part" : "") }, own ? plateNo("III", t("pk_agree")) : null, h3(t("jaTitle"), t("jaNote")));
   const pairs = ja.pairs.filter(p => p.runs).map(p => (byPanel(p.a, p.b) > 0 ? { ...p, a: p.b, b: p.a } : p)).sort((p, q) => byPanel(p.b, q.b) && (standIn(p.b) !== standIn(q.b)) ? byPanel(p.b, q.b) : byPanel(p.a, q.a) || byPanel(p.b, q.b));
   if (!pairs.length) { block.append(el("p", { class: "empty-note", text: t("jaNone") })); return block; }
   const label = k => (k === "verdict" ? t("agree_verdict") : code(k));

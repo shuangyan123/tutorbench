@@ -10,11 +10,11 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global isSpot, noteOpened, $, CLOTH, DOS, GLASS, IN, M, MOTION, announce, latelyOpened, calibPlate, calibRow, catApplyHash, catDims, catEntry, catFigures, closeDrawer, code,
+/* global timeEl, plateNo, isSpot, noteOpened, $, CLOTH, DOS, GLASS, IN, M, MOTION, announce, latelyOpened, calibPlate, calibRow, catApplyHash, catDims, catEntry, catFigures, closeDrawer, code,
   contextPlate, dossierCover, el, evState, evalPlate, evidencePlate, exportPack, findingsList,
   flowerMark, fmtInt, folderWord, foreignFolders, headlineOf, healthPlate, hint, judgeAgreementBlock, p1Plate, plateHead,
   purposeWord, render, resetNav, ruler, runParams, runParamsOut, scaleWord, specPlate, st, statusWord, studyPlate,
-  spineMark, systemWord, t, takeCover, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, when, whenShort */
+  spineMark, systemWord, t, takeCover, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, whenShort */
 /* exported DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
   openDossier, renderDossier, scopeReset, turnChapter, useScope */
 
@@ -157,7 +157,7 @@ function dossierNumbers() {
   for (const s of document.querySelectorAll("#plates section.sec")) {
     if (s.hidden || s.closest("[hidden]")) continue;
     const n = s.querySelector(":scope > .plate-head .plate-no");
-    if (n) n.textContent = t("plate", { n: no + "." + ++k });
+    if (n) n.replaceWith(plateNo(no + "." + ++k));
   }
 }
 
@@ -365,7 +365,7 @@ function conclusionPlate(e, vs) {
 }
 const reach = (k, v, tip) => el("div", null, el("dt", { text: k }), el("dd", { class: "num" }, tip ? hint(el("span", { text: v }), tip) : v));
 // A way from a finding to the conversations behind it: the evidence chapter, its list narrowed to them.
-function toEvidence(label, filter) { return el("button", { type: "button", class: "link-btn dc-go", onclick: evidenceOf(filter) }, label + " →"); }
+function toEvidence(label, filter) { return el("button", { type: "button", class: "link-btn dc-go", onclick: evidenceOf(filter) }, label); }
 const evidenceOf = filter => () => {
   Object.assign(st.runFilter, { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }, filter);
   st.limit = 100;
@@ -435,7 +435,7 @@ function protocolRows(e, vs) {
       bi && typeof bi.spentUsd === "number" ? usd(bi.spentUsd) + (bi.reconciled.length ? " · " + t("dpReconciled", { u: bi.reconciled.map(r => r.provider + " " + usd(r.actualUsd)).join(", ") }) : "") : null, "dpBudgetTip"],
     ["dpRuns", p && p.counts && Number.isSafeInteger(p.counts.jobs) ? p.counts.jobs : null, bi ? bi.planned : null, recs.length ? recs.length : null, null,
       bi && bi.planned != null ? [String(bi.planned)] : null, recs.length ? [String(recs.length - recs.filter(r => (d.supersededBy || {})[r.runId]).length)] : null],
-    ["dpWhen", null, b && b.createdAt ? when(b.createdAt) : null, recs.length ? whenShort(recs.map(r => r.createdAt).sort()[0]) + " – " + whenShort(recs.map(r => r.createdAt).sort().at(-1)) : null],
+    ["dpWhen", null, b && b.createdAt ? whenShort(b.createdAt) : null, recs.length ? whenShort(recs.map(r => r.createdAt).sort()[0]) + " – " + whenShort(recs.map(r => r.createdAt).sort().at(-1)) : null],
   ];
   return { rows, p, b, recs, plans };
 }
@@ -531,7 +531,7 @@ function executionPlate(e) {
     if (key === "plan") { s.planSel = i; s.streamSel = null; } else { s.streamSel = i; }
     leaveDossier("workbench");
     render();
-  } }, t("deOpenWb") + " →");
+  } }, t("deOpenWb"));
   const rows = [
     ["deBatch", e.has.batchFile ? t("deBatchYes") : t("deBatchNo")],
     ...plans.map(([p, i]) => ["dePlan", el("span", null, el("span", { class: "mono", text: p.path }), " ", toWb("plan", i))]),
@@ -552,7 +552,7 @@ function executionPlate(e) {
         w.streamSel = x.i; w.execSel = x.inv.id;
         leaveDossier("workbench");
         render();
-      } }, t("deOpenWb") + " →"))];
+      } }, t("deOpenWb")))];
   };
   sec.append(el("dl", { class: "de-list" }, [...rows.map(([k, v]) => [t(k), v]), ...execs.map(execRow)].map(([k, v]) => el("div", null, el("dt", { text: k }), el("dd", null, v)))));
   if (execs.length) sec.append(el("p", { class: "small faint", text: t("deExecRule") }));
@@ -604,7 +604,7 @@ function instChapter(e) {
   if (ch === "diagnostics") return x.kind === "tutor-health" ? healthPlate(x, n, nums) : x.kind === "tutor-eval" ? evalPlate(x, n, nums) : p1Plate(x, n);
   const sec = plate("inst-" + ch, t("di_" + ch));
   const facts = (pairs) => el("dl", { class: "de-list" }, pairs.filter(p => p && p[1] != null && p[1] !== "").map(([k, v]) => el("div", null, el("dt", { text: k }), el("dd", null, v instanceof Node ? v : String(v)))));
-  const see = el("button", { type: "button", class: "link-btn", onclick: () => goChapter("diagnostics") }, t("diSeePlate") + " →");
+  const see = el("button", { type: "button", class: "link-btn", onclick: () => goChapter("diagnostics") }, t("diSeePlate"));
   if (ch === "conclusion") {
     sec.append(el("p", { class: "dc-lead" }, el("span", { class: "state inst-head" }, ...headlineOf(row))), ruler(row));
     if (x.kind === "tutor-health" && IN.healthReading(x).overall !== "determined") sec.append(el("p", { class: "dc-undecidable" }, el("strong", { text: t("dcUndecidable") }), " ", t("diHealthPartial", { a: x.coverage.assessed ?? "?", t: x.coverage.total ?? "?" })));
@@ -636,9 +636,9 @@ function instChapter(e) {
     sec.append(facts([[t("drWarnings"), warningsLine(dossierWarnings(e)).text]]));
     sec.append(el("p", { class: "small faint", text: t("diNotRun_" + x.kind) }));
   } else if (ch === "execution") {
-    sec.append(facts(x.kind === "p1-audit" ? [[t("pStop"), x.stopReason ? code(x.stopReason) : t("pStopNone")], [t("pLastCall"), x.ledger.lastCall ? when(x.ledger.lastCall) : null],
+    sec.append(facts(x.kind === "p1-audit" ? [[t("pStop"), x.stopReason ? code(x.stopReason) : t("pStopNone")], [t("pLastCall"), x.ledger.lastCall ? timeEl(x.ledger.lastCall) : null],
       [t("pLedger"), x.ledger.usd == null ? null : "$" + x.ledger.usd], [t("diAttempts"), x.ledger.attempts]]
-      : [[t("diStarted"), x.startedAt ? when(x.startedAt) : x.evaluation && x.evaluation.startedAt ? when(x.evaluation.startedAt) : null], [t("diFinished"), x.finishedAt ? when(x.finishedAt) : null],
+      : [[t("diStarted"), x.startedAt ? timeEl(x.startedAt) : x.evaluation && x.evaluation.startedAt ? timeEl(x.evaluation.startedAt) : null], [t("diFinished"), x.finishedAt ? timeEl(x.finishedAt) : null],
         [t("diCaseRuns"), x.kind === "tutor-eval" ? x.counts.passed + " / " + x.caseRunCount + " · " + t("diErrorsN", { n: x.counts.error }) : x.coverage.caseRuns != null ? x.coverage.caseRuns + " / " + x.coverage.caseRunsExpected : null]]));
     sec.append(el("p", { class: "small faint", text: t("diNoLedger_" + x.kind) }));
   } else {

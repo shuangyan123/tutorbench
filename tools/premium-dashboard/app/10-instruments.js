@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, clear, code, crossLight, el, newTip, openDossier, pip, st, svg, syncHash, t, when, whenShort */
+/* global timeEl, timed, plateNo, $, clear, code, crossLight, el, newTip, openDossier, pip, st, svg, syncHash, t */
 /* exported techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrumentFile */
 
 // ---------- Other evaluations ----------
@@ -88,7 +88,7 @@ function plateLink(n) {
 function instHead(n, kind, title, extra) {
   const id = plateIdOf(n) + "-title";
   return el("header", { class: "plate-head" }, el("div", { class: "title" },
-    el("span", { class: "plate-no", text: t("instPlateNo", { n: roman(n), k: t("kind_" + kind) }) }),
+    plateNo(roman(n), t("kind_" + kind)),
     el("h2", { id, tabindex: "-1", text: title })), extra || null);
 }
 const identV = (text, cls, tip) => el("span", { class: "ident-v" + (cls ? " " + cls : "") + (tip ? " hint" : ""), text, "data-tip": tip, tabindex: tip ? "0" : null });
@@ -194,7 +194,7 @@ function ruler(row) {
 }
 function instIndex(inst) {
   const list = el("nav", { class: "inst-list", "aria-label": t("instList") }, inst.rows.map((r, i) => el("button", { type: "button", class: "inst-item", "aria-current": i === st.instSel ? "true" : null, onclick: () => pickThen(i) },
-    el("span", { class: "inst-kind", text: t("kind_" + r.kind) }), el("span", { class: "inst-when", text: r.at ? whenShort(r.at) : "—" }),
+    el("span", { class: "inst-kind", text: t("kind_" + r.kind) }), el("span", { class: "inst-when", ...timed(r.at) }),
     el("span", { class: "inst-who", text: r.who || "—" }), el("span", { class: "inst-path mono", text: r.path || "" }),
     el("span", { class: "state inst-head" }, ...headlineOf(r)), ruler(r))));
   const pickThen = i => { pickInstrument(i); const p = $(plateIdOf(i + 1)); if (p && p.getBoundingClientRect().top > window.innerHeight * .8) p.scrollIntoView({ block: "start" }); };
@@ -329,7 +329,7 @@ function evalPlate(x, n, nums) {
     [t("eJudge"), judge, "mono"],
     [t("hEvaluator"), x.evaluatorVersion, "mono"],
     [t("eRunsPerK"), String(x.runsPerCase)],
-    [t("eStarted"), x.startedAt ? when(x.startedAt) : null],
+    [t("eStarted"), x.startedAt ? timeEl(x.startedAt) : null],
     [t("hScoring"), shortIdentity(x.scoringIdentity), "mono", x.scoringIdentity],
     report ? [t("eHealth"), plateLink(nums.get(report))] : null,
     [t("instFile"), x.path, "mono"],
@@ -422,8 +422,8 @@ function p1Plate(x, n) {
     x.measuredVerdict ? [t("pMeasured"), x.measuredVerdict, "mono", t("pMeasuredTip")] : null,
     [t("pStop"), x.stopReason ? code(x.stopReason) : t("pStopNone")],
     x.reason ? [t("pReason"), x.reason, "mono"] : null,
-    [t("pLastCall"), x.ledger.lastCall ? when(x.ledger.lastCall) : null],
-    [t("pLastActivity"), x.ledger.lastActivity ? when(x.ledger.lastActivity) : null],
+    [t("pLastCall"), x.ledger.lastCall ? timeEl(x.ledger.lastCall) : null],
+    [t("pLastActivity"), x.ledger.lastActivity ? timeEl(x.ledger.lastActivity) : null],
     [t("instFile"), x.path, "mono"]]));
   // One tick per planned position, in three runs: with response evidence, attempted without it, not attempted.
   const p = x.positions;
