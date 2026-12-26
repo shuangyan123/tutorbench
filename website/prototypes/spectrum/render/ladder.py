@@ -1,219 +1,168 @@
-# Journal cover, "Why Good Learning Resources Fail to Reach the People Who Need Them": a wall of
-# library shelves and a rolling ladder hooked onto its brass rail. High up, one book has been drawn
-# half out of its row, and the last of the daylight, cool and blue, falls across that shelf through
-# a tall window off to the left. The books are there; the question is the way up to them.
-# usage: python ladder.py OUT.png [W H SPP]
-# tuning (env): EXPO SUN SKY SEED
-import math, sys, os, random
-import bpy, bmesh, addon_utils
-from mathutils import Vector, Matrix, Euler
+# Journal cover, "Why Good Learning Resources Fail to Reach the People Who Need Them": a wall of library shelves and a
+# rolling ladder hooked onto its brass rail. High up, one red book has been drawn half out of its row, and the last sun
+# comes through a tall window off to the left and lies across that shelf in the shape of the panes.
+# The books come from shelf_texture.py: every one has boards, a rounded spine, a page block, and wear of its own.
+# usage: python ladder.py TEX_DIR OUT.png [W H SPP]      (shelf_texture.py, wood_texture.py)            tuning (env): EXPO SUN SKY SUNDIR CAM TGT LENS      1 unit = 1 m
+import json, math, os, random, sys
+import numpy as np
+import bpy
+from mathutils import Vector, Matrix
+from matter import Mat, start, finish, mesh, grid, aim, sun, area, sky, camera, scanned
 
-a = sys.argv[1:]; OUT = os.path.abspath(a[0])
-W = int(a[1]) if len(a) > 1 else 900; H = int(a[2]) if len(a) > 2 else 1100; SPP = int(a[3]) if len(a) > 3 else 160
-EXPO = float(os.environ.get("EXPO", -2.4)); SUN = float(os.environ.get("SUN", 1.0)); SKY = float(os.environ.get("SKY", 0.0))
-bpy.ops.wm.read_factory_settings(use_empty=True); addon_utils.enable("cycles", default_set=True)
-sc = bpy.context.scene; rnd = random.Random(int(os.environ.get("SEED", 11)))
+a = sys.argv[1:]; T, OUT = os.path.abspath(a[0]), os.path.abspath(a[1])
+W, H, SPP = (int(a[i]) if len(a) > i else d for i, d in ((2, 900), (3, 1100), (4, 160)))
+env = lambda k, d: float(os.environ.get(k, d)); vec = lambda k, d: Vector([float(v) for v in os.environ.get(k, d).split(",")])
+sc = start(W, H, SPP, OUT, 8); rnd = random.Random(5); D = json.load(open(f"{T}/books.json")); X0, X1, Z0, Z1 = D["view"]
 
-
-def mat(name, col, rough=0.5, **kw):
-    m = bpy.data.materials.new(name); m.use_nodes = True
-    b = m.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (*col, 1); b.inputs["Roughness"].default_value = rough
-    for k, v in kw.items(): b.inputs[k].default_value = v
-    return m, b
+# ---------------------------------------------------------------- books, all of them in one mesh
+V, FACES, UV, DYE, KIND, EDGE, SPINE = [], [], [], [], [], [], []                                                 # per corner point
+PV, PF, PC, PU = [], [], [], []                                                                                   # page blocks: points, faces, tone, place across the leaves
 
 
-# every box goes into one mesh per material (thousands of books as separate objects make Blender crawl)
-MESHES = {}
+def book(b):
+    x, z, w, h, d = (b[k] for k in "xzwhd"); y0 = .034 - b["pull"]; kind = b["kind"]; th = .0009 if kind == "paper" else .0028; r = w * b["round"]
+    n = 12; j = r + (.0 if kind == "paper" else .0075); dip = 0 if kind == "paper" else .0013; piv = Vector((x + (w if b["lean"] > 0 else 0), 0, z)); R = Matrix.Rotation(b["lean"], 3, "Y")
+    put = lambda px, py, pz: piv + R @ (Vector((x + px, y0 + py, z + pz)) - piv)
+    # the outside of the case, seen from above: fore edge, joint, round of the spine, joint, fore edge; and how rubbed each place is
+    side = [(0, d, .7), (0, d * .5, 0), (0, j + .004, 0), (dip, j, 0), (dip * .4, j - .003, .1), (.0002, r + .0008, .75)] if kind != "paper" else [(0, d, .5), (0, d * .5, 0), (0, .001, .4)]
+    arc = [(w / 2 - w / 2 * math.cos(math.pi * i / n) * .985, r - r * math.sin(math.pi * i / n) ** .75, .12) for i in range(1, n)] if r > .001 else [(w * i / n, 0, .05) for i in range(1, n)]
+    out = side + arc + [(w - px, py, e) for px, py, e in reversed(side)]; m = len(out); spine = range(len(side) - 1, len(side) + len(arc) + 1)
+    pts = np.array([(p[0], p[1]) for p in out]); q = pts.copy(); c = np.array([w / 2, d * .5])                       # the inside of the case
+    q[:, 0] = np.clip(pts[:, 0], th, w - th); q[:, 1] = np.where(pts[:, 1] < r + .002, pts[:, 1] + th * .8, pts[:, 1])
+    lv = [(0, .0007, .8), (.0009, 0, .9), (.010, 0, .12)]
+    for t in sorted(b.get("at", [])): lv += [(t * h - .0030, 0, 0), (t * h - .0012, -.0019, .35), (t * h + .0012, -.0019, .35), (t * h + .0030, 0, 0)]
+    if not b.get("at"): lv += [(h * .33, 0, 0), (h * .66, 0, 0)]
+    lv += [(h - .010, 0, .12), (h - .0009, 0, 1), (h, .0007, .9)]; s0 = len(V); dye = b["dye"]; code = {"cloth": 0.0, "leather": .5, "paper": 1.0}[kind]
+    for z1, off, e in lv:
+        for i, (px, py, rub) in enumerate(out):
+            on = i in spine; k = abs(px / w - .5) * 2 if on else 1; o = off * (1 if on or off > 0 else 0) * (1 - .5 * k * k if off < 0 else 1)
+            V.append(put(px + (o if px < w / 2 else -o) * (0 if off < 0 else 1), py + o * (1 if on else 0), z1)); UV.append(((b["x"] + px - X0) / (X1 - X0), (z + z1 - Z0) / (Z1 - Z0))); DYE.append((*dye, b["age"])); KIND.append(code); EDGE.append(min(1, max(rub, e * (1 if on or rub > .5 else .8)))); SPINE.append(1.0 if on else 0.0)
+    L = len(lv)
+    for l in range(L - 1):
+        for i in range(m - 1): FACES.append((s0 + l * m + i, s0 + l * m + i + 1, s0 + (l + 1) * m + i + 1, s0 + (l + 1) * m + i))
+    for top in (0, 1):                                                                                                 # the thickness of boards and spine, then a little of the inside
+        zz = lv[-1][0] if top else 0; s1 = len(V)
+        for dz in (0, -.006 if top else .006):
+            for i, (px, py) in enumerate(q): V.append(put(px, py, zz + dz)); UV.append((-1, -1)); DYE.append((*(v * .8 for v in dye), b["age"])); KIND.append(code); EDGE.append(.55); SPINE.append(0.0)
+        o0 = s0 + (L - 1) * m if top else s0
+        for i in range(m - 1): FACES.append((o0 + i, o0 + i + 1, s1 + i + 1, s1 + i)); FACES.append((s1 + i, s1 + i + 1, s1 + m + i + 1, s1 + m + i))
+    # the leaves: a block set in from the boards, rounded at the back, hollow at the fore edge, never quite flat on top
+    in_, s2, tone = (.0 if kind == "paper" else .003), len(PV), rnd.uniform(0, 1); u0 = rnd.uniform(0, 50); N = 10
+    for z1 in (in_, h - in_):
+        for i in range(N + 1):
+            f = i / N; px = th + (w - 2 * th) * f; yb = r * (1 - math.sin(math.pi * f) ** .75) + th + .001; yf = d - in_ - .5 * r * math.sin(math.pi * f); up = (rnd.uniform(-.0004, .0002) if z1 > .01 and 0 < i < N else 0)
+            for py in (yb, yf): PV.append(put(px, py, z1 + up)); PC.append((tone, .0, 0, 1)); PU.append((u0 + px, py))
+    m2 = 2 * (N + 1)
+    for i in range(N):
+        k = s2 + 2 * i; PF.extend([(k + m2, k + m2 + 2, k + m2 + 3, k + m2 + 1), (k + 1, k + 3, k + 3 + m2, k + 1 + m2), (k, k + 2, k + 2 + m2, k + m2)])
+    PF.extend([(s2, s2 + 1, s2 + 1 + m2, s2 + m2), (s2 + 2 * N, s2 + 2 * N + 1, s2 + 2 * N + 1 + m2, s2 + 2 * N + m2)])
+    if kind != "paper":                                                                                                # the headband: a coloured cord worked over the end of the back
+        s3 = len(PV); col = rnd.choice([(.25, .02, .02), (.5, .42, .2), (.03, .06, .14), (.5, .47, .4)])
+        for i in range(N + 1):
+            f = .06 + .88 * i / N; px = w * f; yb = r * (1 - math.sin(math.pi * f) ** .75) + th
+            for dy, dz in ((.0002, 0), (.0002, .0022), (.0024, .0026), (.0030, 0)): PV.append(put(px, yb + dy, h - in_ + dz - .0004)); PC.append((*col, 0)); PU.append((px * 1.0, 0))
+        for i in range(N):
+            for q1 in range(3): k = s3 + 4 * i + q1; PF.append((k, k + 1, k + 5, k + 4))
 
 
-def box(name, loc, size, m, bevel=0.0, rot=(0, 0, 0)):
-    bm = MESHES.setdefault(m.name, (bmesh.new(), m))[0]
-    M = Matrix.Translation(loc) @ Euler(rot).to_matrix().to_4x4() @ Matrix.Diagonal((*size, 1))
-    verts = bmesh.ops.create_cube(bm, size=1, matrix=M)["verts"]
-    if bevel:
-        vs = set(verts); edges = [e for e in bm.edges if e.verts[0] in vs and e.verts[1] in vs]
-        bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=2, affect="EDGES", profile=0.5)
-    return Vector(loc)
+for b in D["books"]: book(b)
+cv = Mat("bindings", Specular_IOR_Level=.35, Sheen_Roughness=.4); at = lambda n, o=0: cv.node("Attribute", {"attribute_name": n}).outputs[o]
+dye, age, kind, rub, front = at("dye"), at("dye", 3), at("kind", 2), at("rub", 2), at("front", 2); uv = cv.node("UVMap").outputs[0]
+obj = cv.coords("Object"); m3 = cv.node("SeparateColor", None, {0: cv.image(f"{T}/spines-mask.png", uv, color=False)}).outputs; gilt, stuck = cv.math("MULTIPLY", m3[0], front), cv.math("MULTIPLY", m3[1], front)
+leather, paper = cv.math("COMPARE", kind, .5, .2), cv.math("GREATER_THAN", kind, .8); cloth = cv.math("LESS_THAN", kind, .2)
+fine, mid, wide = cv.noise(900, 3, .6, obj), cv.noise(130, 5, .62, obj), cv.noise(24, 4, .6, obj)
+base = cv.mix(front, dye, cv.image(f"{T}/spines.png", uv)); base = cv.mix(.9, base, cv.ramp(wide, (.3, .62), (.7, 1.25)), "MULTIPLY")
+base = cv.mix(cv.math("MULTIPLY", leather, .75), base, cv.mix(1, base, cv.ramp(mid, (.32, .34), (.62, 1.4)), "MULTIPLY"))                      # calf is never one brown
+wear = cv.step(cv.math("ADD", cv.math("MULTIPLY", rub, cv.math("ADD", .52, cv.math("MULTIPLY", age, .34))), cv.math("MULTIPLY", cv.math("SUBTRACT", mid, .5), 1.1)), .52, .74)
+wear = cv.math("MULTIPLY", wear, cv.math("SUBTRACT", 1.0, stuck)); base = cv.mix(cv.math("MULTIPLY", wear, .72), base, cv.mix(.62, base, (.36, .25, .15)))
+base = cv.mix(gilt, base, (.82, .58, .27)); up = cv.node("SeparateXYZ", None, {0: cv.node("NewGeometry").outputs["Normal"]}).outputs[2]
+base = cv.mix(cv.math("MULTIPLY", cv.step(up, .5, .95), .35), base, (.32, .30, .28))                                                                   # dust on what faces up
+weave = cv.math("ADD", cv.math("MULTIPLY", cv.noise(1.0, 1, .5, cv.coords("Object", (260, 260, 2400))), .5), cv.math("MULTIPLY", cv.noise(1.0, 1, .5, cv.coords("Object", (2400, 2400, 260))), .5))
+grain = cv.voronoi(620, obj, "SMOOTH_F1"); hi = cv.node("Mix", {"data_type": "FLOAT"}, {0: leather, 2: weave, 3: grain}).outputs[0]
+rough = cv.math("ADD", cv.math("SUBTRACT", .74, cv.math("MULTIPLY", leather, .30)), cv.math("MULTIPLY", wear, .22)); rough = cv.math("ADD", rough, cv.math("MULTIPLY", cv.math("SUBTRACT", mid, .5), .3))
+rough = cv.node("Mix", {"data_type": "FLOAT"}, {0: gilt, 2: rough, 3: .30}).outputs[0]
+hgt = cv.math("ADD", cv.math("MULTIPLY", hi, .30), cv.math("SUBTRACT", cv.math("MULTIPLY", stuck, .8), cv.math("MULTIPLY", gilt, .5)))
+cv.set(Base_Color=base, Roughness=rough, Metallic=gilt, Sheen_Weight=cv.math("MULTIPLY", cloth, .12), Coat_Weight=cv.math("MULTIPLY", leather, .22), Coat_Roughness=.35, Normal=cv.bump(hgt, .55, .0005, cv.bump(mid, .25, .0016)))
+o = mesh("books", V, FACES, cv); me = o.data; me.uv_layers.new(name="uv"); li = np.empty(len(me.loops), np.int64); me.loops.foreach_get("vertex_index", li); me.uv_layers[0].data.foreach_set("uv", np.float32(UV)[li].ravel())
+def give(me, name, kind, data): t = me.attributes.new(name, kind, "POINT"); t.data.foreach_set("color" if "COLOR" in kind else "value", np.float32(data).ravel())
+give(me, "dye", "FLOAT_COLOR", DYE); give(me, "kind", "FLOAT", KIND); give(me, "rub", "FLOAT", EDGE); give(me, "front", "FLOAT", SPINE)
+me.set_sharp_from_angle(angle=math.radians(48))
+pg = Mat("leaves", Roughness=.9, Specular_IOR_Level=.2); pu = pg.node("UVMap").outputs[0]; pc = pg.node("Attribute", {"attribute_name": "tone"}); one = pg.node("SeparateColor", None, {0: pc.outputs[0]}).outputs[0]
+leaf = pg.noise(1.0, 3, .7, pg.node("Mapping", None, {0: pu}, Scale=(2600, 5, 1)).outputs[0]); sig = pg.noise(1.0, 2, .5, pg.node("Mapping", None, {0: pu}, Scale=(260, 2, 1)).outputs[0])
+page = pg.mix(1, pg.ramp(one, (0, (.50, .40, .26)), (.5, (.60, .52, .38)), (1, (.38, .27, .15))), pg.ramp(pg.math("ADD", pg.math("MULTIPLY", leaf, .6), pg.math("MULTIPLY", sig, .4)), (.32, .42), (.62, 1.08)), "MULTIPLY"); page = pg.mix(pg.math("MULTIPLY", pg.noise(60, 4, .6), .5), page, (.24, .21, .18))
+pg.set(Base_Color=pg.mix(pc.outputs[3], pc.outputs[0], page), Normal=pg.bump(leaf, .5, .0006)); p = mesh("leaves", PV, PF, pg, smooth=False); me = p.data; me.uv_layers.new(name="uv"); li = np.empty(len(me.loops), np.int64); me.loops.foreach_get("vertex_index", li)
+me.uv_layers[0].data.foreach_set("uv", np.float32(PU)[li].ravel()); give(me, "tone", "FLOAT_COLOR", PC)
+
+# ---------------------------------------------------------------- joinery: every board its own piece of oak
+oak = scanned("oak", f"{T}/oak.jpg", 1.83, (.66, .49, .355), 1.25, .95, .40, .28, .45, .0010, apart=True); back = scanned("back", f"{T}/oak.jpg", 1.83, (.34, .23, .15), 1.2, .9, .5, .08, .4, .001, apart=True)
+def board(loc, size, m=oak, r=.003, rot=(0, 0, 0), run="X"):
+    """a planed board, its edges just broken; run is the way the grain goes"""
+    ax = "XYZ".index(run); s = [size[ax]] + [size[i] for i in range(3) if i != ax]; bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object; o.scale = s; bpy.ops.object.transform_apply(scale=True)
+    B = Matrix(((1, 0, 0), (0, 1, 0), (0, 0, 1))) if run == "X" else (Matrix(((0, 1, 0), (1, 0, 0), (0, 0, 1))) if run == "Y" else Matrix(((0, 1, 0), (0, 0, 1), (1, 0, 0))))
+    o.matrix_world = Matrix.Translation(loc) @ Matrix.Rotation(rot[0], 4, "X") @ Matrix.Rotation(rot[1], 4, "Y") @ B.to_4x4(); o.data.materials.append(m.m)
+    if r: k = o.modifiers.new("b", "BEVEL"); k.width = r; k.segments = 3; o.data.shade_smooth(); k.harden_normals = True
+    return o
 
 
-def flush():
-    for name, (bm, m) in MESHES.items():
-        me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
-        for poly in me.polygons: poly.use_smooth = False
-        o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); me.materials.append(m)
+DEPTH, TOP = .34, 3.40; SHELF = [.08 + .33 * i for i in range(11)]; BAYS = [-2.7, -1.8, -.9, 0.0, .9, 1.8]
+for i in range(-30, 20): board((i * .09 + .02, DEPTH + .008, 1.9), (.0885, .016, 3.4), back, .0025, run="Z")                                        # tongued boards at the back
+for x in BAYS: board((x, DEPTH / 2, TOP / 2), (.036, DEPTH, TOP), oak, .004, run="Z"); board((x, -.0035, TOP / 2), (.022, .010, TOP), oak, .0035, run="Z")
+for x in BAYS[:-1]:
+    for z in SHELF[1:]: board((x + .45, DEPTH / 2 + .003, z - .012), (.866, DEPTH - .006, .024), oak, .0045)
+def moulding(pts, m, x0=-2.9, x1=2.2):
+    """a planed profile run along the wall; pts are (y, z)"""
+    o = mesh("moulding", [(x, y, z) for x in (x0, x1) for y, z in pts], [(i, i + 1, i + 1 + len(pts), i + len(pts)) for i in range(len(pts) - 1)], m); o.data.set_sharp_from_angle(angle=math.radians(25)); return o
+board((-.35, -.002, 3.485), (5.1, .024, .17), oak, .003)
+ogee = [(-.014, 3.560), (-.022, 3.560), (-.022, 3.572)] + [(-.022 - .050 * (1 - math.cos(t * math.pi / 2 / 8)), 3.572 + .050 * math.sin(t * math.pi / 2 / 8)) for t in range(9)] + [(-.078, 3.622), (-.078, 3.632)] + [(-.078 - .030 * math.sin(t * math.pi / 2 / 8), 3.632 + .030 * (1 - math.cos(t * math.pi / 2 / 8))) for t in range(9)] + [(-.112, 3.662), (-.112, 3.684), (.34, 3.684)]
+moulding(ogee, oak); moulding([(-.014, 3.418), (-.020, 3.418)] + [(-.020 - .007 * math.sin(t * math.pi / 8), 3.4245 - .0065 * math.cos(t * math.pi / 8)) for t in range(9)] + [(-.020, 3.431), (-.014, 3.431)], oak)
 
+# ---------------------------------------------------------------- brass: the rail, its brackets, the ladder's hooks
+brass = Mat("brass", Base_Color=(.78, .53, .23), Metallic=1.0); tar = brass.noise(9, 5, .65); fine = brass.noise(90, 4, .6)
+brass.set(Base_Color=brass.mix(brass.step(tar, .42, .72), (.80, .55, .25), (.36, .21, .09)), Roughness=brass.math("ADD", .16, brass.math("ADD", brass.math("MULTIPLY", tar, .22), brass.math("MULTIPLY", fine, .14))), Normal=brass.bump(fine, .05, .0006))
+def rod(p, q, r, m=brass, n=32):
+    p, q = Vector(p), Vector(q); bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=(q - p).length, vertices=n, location=(p + q) / 2); o = bpy.context.object; o.rotation_euler = (q - p).to_track_quat("Z", "Y").to_euler(); o.data.materials.append(m.m); o.data.shade_smooth()
+    k = o.modifiers.new("b", "BEVEL"); k.width = min(r * .25, .0015); k.segments = 2; k.limit_method = "ANGLE"; o.modifiers.new("n", "WEIGHTED_NORMAL"); return o
+RZ, RY = 3.47, -.085; rod((-2.8, RY, RZ), (2.0, RY, RZ), .0145)
+for x in (-1.8, -.9, 0.0, .9):
+    rod((x, -.013, RZ), (x, -.021, RZ), .032); rod((x, -.02, RZ), (x, RY + .012, RZ), .009); rod((x - .012, RY, RZ), (x + .012, RY, RZ), .0205)
+    for k in range(3): t = math.radians(90 + 120 * k); rod((x + .023 * math.cos(t), -.020, RZ + .023 * math.sin(t)), (x + .023 * math.cos(t), -.0235, RZ + .023 * math.sin(t)), .0042, n=16)
+def strap(x, path, w=.026, t=.0045):
+    """a flat bar bent along path (y, z)"""
+    P = [Vector((0, y, z)) for y, z in path]; vs = []
+    for i, p in enumerate(P): d = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized(); n = Vector((0, -d.z, d.y)) * t / 2; vs += [p + n + Vector((x - w / 2, 0, 0)), p + n + Vector((x + w / 2, 0, 0)), p - n + Vector((x + w / 2, 0, 0)), p - n + Vector((x - w / 2, 0, 0))]
+    n = len(P); f = [(4 * i + a, 4 * i + (a + 1) % 4, 4 * i + 4 + (a + 1) % 4, 4 * i + 4 + a) for i in range(n - 1) for a in range(4)] + [(0, 1, 2, 3), (4 * n - 4, 4 * n - 3, 4 * n - 2, 4 * n - 1)]
+    o = mesh("strap", vs, f, brass); o.data.set_sharp_from_angle(angle=math.radians(30)); k = o.modifiers.new("b", "BEVEL"); k.width = .0009; k.segments = 2; return o
 
-def oak(name, base=(0.36, 0.22, 0.12), scale=(1, 1, 1)):
-    """oiled oak: streaked grain along the board, low contrast, a soft sheen"""
-    m, b = mat(name, base, 0.48, **{"Coat Weight": 0.18, "Coat Roughness": 0.3}); t = m.node_tree
-    tc = t.nodes.new("ShaderNodeTexCoord"); mp = t.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = scale
-    t.links.new(tc.outputs["Object"], mp.inputs[0])
-    wv = t.nodes.new("ShaderNodeTexWave"); wv.wave_type = "BANDS"; wv.inputs["Scale"].default_value = 3.0
-    wv.inputs["Distortion"].default_value = 4.0; wv.inputs["Detail"].default_value = 3; t.links.new(mp.outputs[0], wv.inputs[0])
-    nz = t.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 60; nz.inputs["Detail"].default_value = 6; t.links.new(mp.outputs[0], nz.inputs[0])
-    mix = t.nodes.new("ShaderNodeMix"); mix.data_type = "FLOAT"; mix.inputs[0].default_value = 0.35
-    t.links.new(wv.outputs[1], mix.inputs[2]); t.links.new(nz.outputs[0], mix.inputs[3])
-    rp = t.nodes.new("ShaderNodeValToRGB")
-    rp.color_ramp.elements[0].color = (base[0] * 0.72, base[1] * 0.70, base[2] * 0.68, 1)
-    rp.color_ramp.elements[1].color = (base[0] * 1.18, base[1] * 1.15, base[2] * 1.1, 1)
-    t.links.new(mix.outputs[0], rp.inputs[0]); t.links.new(rp.outputs[0], b.inputs["Base Color"])
-    bp = t.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.08
-    t.links.new(nz.outputs[0], bp.inputs["Height"]); t.links.new(bp.outputs[0], b.inputs["Normal"])
-    return m
-
-
-# ---------------------------------------------------------------- the shelf wall (x along the wall, y depth, z up)
-case = oak("case", (0.19, 0.105, 0.05), (0.4, 0.4, 6.0))
-case_h = oak("case_h", (0.19, 0.105, 0.05), (6.0, 0.4, 0.4))
-DEPTH = 0.34; TOP = 3.62; BAYS = [-2.7, -1.8, -0.9, 0.0, 0.9, 1.8, 2.7]   # upright centres
-SHELF_Z = [0.08 + 0.33 * i for i in range(11)]                             # shelf tops
-box("back", (0, DEPTH + 0.01, TOP / 2), (6.0, 0.02, TOP), oak("backboard", (0.12, 0.07, 0.035), (6, 6, 6)))
-for x in BAYS:
-    box(f"upright{x}", (x, DEPTH / 2, TOP / 2), (0.035, DEPTH, TOP), case, 0.004)
-for z in SHELF_Z:
-    box(f"shelf{z:.2f}", (0, DEPTH / 2 + 0.002, z - 0.012), (5.6, DEPTH - 0.004, 0.024), case_h, 0.003)   # housed 4 mm behind the uprights
-box("cornice", (0, DEPTH / 2 - 0.02, TOP + 0.04), (5.7, DEPTH + 0.06, 0.08), case_h, 0.01)
-
-# the brass rail the ladder hangs from, on small standoffs
-brass, bb = mat("brass", (0.80, 0.58, 0.30), 0.28, **{"Metallic": 1.0})
-RAIL_Z = 3.42; RAIL_Y = -0.07
-bpy.ops.mesh.primitive_cylinder_add(radius=0.014, depth=5.6, location=(0, RAIL_Y, RAIL_Z), rotation=(0, math.radians(90), 0), vertices=32)
-bpy.context.object.data.materials.append(brass)
-for x in BAYS:
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.008, depth=0.08, location=(x, RAIL_Y + 0.04, RAIL_Z), rotation=(math.radians(90), 0, 0), vertices=16)
-    bpy.context.object.data.materials.append(brass)
-
-# ---------------------------------------------------------------- books
-# library cloth and buckram: navy, oxblood, bottle green, slate, black, faded blue, tan, plum, rust,
-# grey board, and a few pale paperbacks
-CLOTH = [(0.035, 0.045, 0.09), (0.15, 0.03, 0.03), (0.035, 0.07, 0.045), (0.07, 0.07, 0.075), (0.022, 0.02, 0.02),
-         (0.10, 0.11, 0.14), (0.20, 0.12, 0.055), (0.07, 0.035, 0.05), (0.15, 0.055, 0.025), (0.24, 0.22, 0.19),
-         (0.05, 0.055, 0.11), (0.10, 0.10, 0.055), (0.42, 0.38, 0.30), (0.12, 0.07, 0.04), (0.30, 0.10, 0.05)]
-paper, _ = mat("paper", (0.80, 0.78, 0.72), 0.85)
-gilt, _ = mat("gilt", (0.75, 0.55, 0.26), 0.35, **{"Metallic": 1.0})
-mats = []
-label, _ = mat("label", (0.55, 0.50, 0.40), 0.8)
-for i in range(len(CLOTH) * 3):   # each binding in three slightly different dyes and fades
-    c = tuple(max(0.0, v * rnd.uniform(0.75, 1.25)) for v in CLOTH[i % len(CLOTH)])
-    m, b = mat(f"cloth{i}", c, rnd.uniform(0.55, 0.85), **{"Sheen Weight": 0.04, "Specular IOR Level": 0.3})
-    t = m.node_tree; nz = t.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 400; nz.inputs["Detail"].default_value = 3
-    bp = t.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.12
-    t.links.new(nz.outputs[0], bp.inputs["Height"]); t.links.new(bp.outputs[0], b.inputs["Normal"])
-    mats.append(m)
-
-
-def book(x, z, w, h, d, m, pull=0.0, lean=0.0):
-    """one book standing on a shelf at z, spine facing the room (y = 0 side), x is its left edge"""
-    cx = x + w / 2; y0 = 0.02 - pull
-    rot = (0, lean, 0)
-    # lean about the bottom corner, so a leaning book still rests on the shelf
-    piv = Vector((x + (w if lean < 0 else 0), 0, z)); R = Euler(rot).to_matrix()
-    at = lambda v: tuple(piv + R @ (Vector(v) - piv))
-    c = box("book", at((cx, y0 + d / 2, z + h / 2)), (w, d, h), m, min(0.004, w * 0.12), rot)
-    # page block shows as a pale edge at the top, set in from the boards
-    box("pages", at((cx, y0 + d / 2 + 0.004, z + h - 0.004)), (w * 0.86, d - 0.012, 0.01), paper, 0, rot)
-    if rnd.random() < 0.55:   # two thin gilt bands across the spine
-        for bz in (h - 0.03, 0.03):
-            box("band", at((cx, y0 - 0.0012, z + bz)), (w * 0.9, 0.002, 0.004), gilt, 0, rot)
-    elif rnd.random() < 0.4:  # or a paper label with the shelf mark, low on the spine
-        box("label", at((cx, y0 - 0.0012, z + 0.045)), (w * 0.7, 0.002, 0.03), label, 0, rot)
-    if rnd.random() < 0.35:   # a leather title piece near the head
-        box("title", at((cx, y0 - 0.0014, z + h - 0.06)), (w * 0.82, 0.002, 0.035), rnd.choice(mats), 0, rot)
-    return c
-
-
-PULLED = None
-for si, z in enumerate(SHELF_Z[:-1]):
-    for bi, (x0, x1) in enumerate(zip(BAYS, BAYS[1:])):
-        x = x0 + 0.03; end = x1 - 0.03; run = rnd.randrange(len(mats))
-        clear = SHELF_Z[si + 1] - z - 0.03
-        while x < end - 0.02:
-            if rnd.random() < 0.05: x += rnd.uniform(0.03, 0.12); continue   # a gap where something is out
-            w = rnd.choice([0.022, 0.028, 0.032, 0.038, 0.045, 0.055]) * rnd.uniform(0.9, 1.1)
-            h = min(clear, rnd.uniform(0.17, 0.30)); d = rnd.uniform(0.15, 0.24)
-            if x + w > end: break
-            if rnd.random() < 0.35: run = rnd.randrange(len(mats))          # sets share a binding
-            pull = 0.0
-            # the drawn-out book: top shelf in reach of the ladder, in the window light
-            if si == 9 and bi == 2 and PULLED is None and x > x0 + 0.56:
-                pull = 0.14; w = 0.045; h = min(clear, 0.275); m = mats[1]
-                PULLED = book(x, z, w, h, d, m, pull)
-            else:
-                book(x, z, w, h, d, mats[run], rnd.uniform(0.0, 0.018) if rnd.random() < 0.3 else 0.0, rnd.choice([0.0] * 8 + [0.015, -0.02]))
-            x += w + rnd.uniform(0.0005, 0.003)
-        # a couple of books leaning into the gap at the end of a row
-        if end - x > 0.05 and rnd.random() < 0.5:
-            book(x + 0.01, z, 0.03, min(clear, 0.24), 0.2, mats[rnd.randrange(len(mats))], 0, -0.16)
-
-# ---------------------------------------------------------------- the ladder (oak rails, flat treads, hooks on the rail)
-lad = oak("ladder", (0.26, 0.15, 0.07), (0.4, 0.4, 6.0))
-LX = 0.22; LW = 0.46; FOOT_Y = -1.05; TOP_Y = RAIL_Y - 0.03
-rail_len = math.hypot(RAIL_Z - 0.0, TOP_Y - FOOT_Y); tilt = math.atan2(TOP_Y - FOOT_Y, RAIL_Z)
-mid = Vector((0, (FOOT_Y + TOP_Y) / 2, RAIL_Z / 2))
-for sx in (-LW / 2, LW / 2):
-    box("stile", (LX + sx, mid.y, mid.z), (0.035, 0.07, rail_len), lad, 0.006, (-tilt, 0, 0))
+# ---------------------------------------------------------------- the ladder
+LX, LW, FOOT, HEAD = .22, .46, -1.05, RY - .050; ZT = 3.44; tilt = math.atan2(HEAD - FOOT, ZT); on = lambda z, y=0: Vector((0, FOOT + (HEAD - FOOT) * z / ZT + y * math.cos(tilt), z - y * math.sin(tilt)))
+ash = scanned("ash", f"{T}/oak.jpg", 1.83, (.95, .74, .53), 1.2, .95, .40, .24, .45, .001, apart=True); worn = scanned("worn", f"{T}/oak.jpg", 1.83, (1.0, .80, .60), 1.2, .9, .42, .12, .5, .001, apart=True)
+rub2 = worn.step(worn.math("ADD", worn.math("ABSOLUTE", worn.axis(0)), worn.math("MULTIPLY", worn.math("SUBTRACT", worn.noise(24, 4, .6), .5), .10)), .19, .09); link = worn.b.inputs["Base Color"].links[0].from_socket
+worn.set(Base_Color=worn.mix(rub2, worn.mix(1, link, (.72, .66, .60), "MULTIPLY"), worn.mix(.35, link, (.46, .33, .20))), Coat_Weight=worn.math("MULTIPLY", worn.math("SUBTRACT", 1.0, rub2), .22))                        # feet have taken the varnish off the middle
+for s in (-1, 1):
+    x = LX + s * LW / 2; o = board(on(ZT / 2) + Vector((x, 0, 0)), (.032, .078, ZT / math.cos(tilt)), ash, .007, (-tilt, 0, 0), "Z")
+    p = on(ZT - .13, -.0415); c = Vector((0, RY, RZ)); arc = [(c.y + .0195 * math.cos(t), c.z + .0195 * math.sin(t)) for t in [math.radians(v) for v in range(205, -41, -12)]]; strap(x, [(p.y, p.z), (on(ZT - .02, -.0415).y, on(ZT - .02, -.0415).z), ((on(ZT, -.0415).y + arc[0][0]) / 2 - .004, ZT + .006)] + arc)
+    for z in (ZT - .11, ZT - .05): q = on(z, -.0435); rod(q + Vector((x, 0, 0)), on(z, -.0480) + Vector((x, 0, 0)), .0058, n=20)
 for k in range(1, 12):
-    t = k / 12; zz = t * RAIL_Z; yy = FOOT_Y + t * (TOP_Y - FOOT_Y)
-    box(f"tread{k}", (LX, yy - 0.01, zz), (LW, 0.11, 0.024), lad, 0.004)
-for sx in (-LW / 2, LW / 2):   # hooks over the rail
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.026, minor_radius=0.007, location=(LX + sx, RAIL_Y, RAIL_Z + 0.006), rotation=(0, math.radians(90), 0))
-    bpy.context.object.data.materials.append(brass)
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.03, depth=0.02, location=(LX + sx, FOOT_Y, 0.03), rotation=(0, math.radians(90), 0), vertices=24)
-    bpy.context.object.data.materials.append(brass)
+    z = k * .295; q = on(z)
+    if z > ZT - .1: break
+    o = board((LX, q.y - .006, z), (LW - .032 + .012, .104, .026), worn, .006); rod((LX - LW / 2 - .017, q.y, z - .032), (LX + LW / 2 + .017, q.y, z - .032), .0045, n=20)                                                    # an iron rod under each tread holds the sides together
+    for s in (-1, 1): rod((LX + s * (LW / 2 + .015), q.y, z - .032), (LX + s * (LW / 2 + .021), q.y, z - .032), .0095, n=6)
 
-flush()
+# ---------------------------------------------------------------- the room: plaster, a tall window off to the left, the low sun in it
+pl = Mat("plaster", Roughness=.95, Specular_IOR_Level=.2); pn = pl.noise(7, 6, .6); pl.set(Base_Color=pl.mix(pn, (.60, .59, .57), (.68, .67, .65)), Normal=pl.bump(pl.noise(160, 4, .6), .10, .002))
+def wall(p): mesh("plaster", p, [(0, 1, 2, 3)], pl, smooth=False).visible_shadow = False                                # they are there to be seen and to give light back, not to keep the sun out
+wall([(-4, .4, 3.86), (4, .4, 3.86), (4, -7, 3.86), (-4, -7, 3.86)]); wall([(-4, .36, 3.2), (4, .36, 3.2), (4, .36, 3.86), (-4, .36, 3.86)]); wall([(3.2, .4, 0), (3.2, -7, 0), (3.2, -7, 3.86), (3.2, .4, 3.86)])
+S = vec("SUNDIR", "-.62,-.72,.30").normalized()
+# the window as the sun throws it on the books: panes of the wall's own plane (x, z), pushed out along the light
+gx, gz, bar = env("PANEW", .39), env("PANEH", .47), .055; xs = [env("PX", -.98) + i * gx for i in range(5)]; zs = [env("PZ", 1.16) + i * gz for i in range(6)]; far = 3.2
+def cut(x0, x1, z0, z1):
+    q = [Vector((x, 0, z)) + S * far for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]; o = mesh("frame", q, [(0, 1, 2, 3)], None, smooth=False); o.visible_camera = o.visible_glossy = o.visible_diffuse = False
+cut(-9, xs[0], -3, 9); cut(xs[-1], 9, -3, 9); cut(xs[0], xs[-1], -3, zs[0]); cut(xs[0], xs[-1], zs[-1], 9)
+for x in xs[1:-1]: cut(x - bar / 2, x + bar / 2, zs[0], zs[-1])
+for z in zs[1:-1]: cut(xs[0], xs[-1], z - bar / 2, z + bar / 2)
+sun(S, env("SUN", 7.2), (1, .74, .47), env("SOFT", .55)); sky((.34, .40, .52), (.30, .26, .22), env("SKY", .42))
+area((-2.75, -1.5, 2.6), (.2, .2, 2.3), 1.5, env("WIN", 40), (.70, .82, 1.0), 2.4); area((2.2, -2.8, 1.4), (-.3, 0, 2.2), 2.4, env("FILL", 5), (1, .84, .66))
 
-# floor: worn boards
-floor = oak("floor", (0.30, 0.19, 0.11), (0.25, 3.0, 1))
-bpy.ops.mesh.primitive_plane_add(size=20, location=(0, -4, 0)); bpy.context.object.data.materials.append(floor)
-
-# ---------------------------------------------------------------- the room: a side wall with a tall window, a ceiling
-plaster, _ = mat("plaster", (0.62, 0.62, 0.64), 0.9)
-WX = -2.86; WY0, WY1, WZ0, WZ1 = -1.25, -0.05, 1.1, 3.6        # window opening in the side wall
-def slab(loc, size):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=loc); o = bpy.context.object; o.scale = size; o.data.materials.append(plaster)
-slab((WX - 0.1, (0.4 + WY1) / 2, 2.0), (0.2, 0.4 - WY1, 4.0))           # between window and the shelves
-slab((WX - 0.1, (WY0 - 7.0) / 2, 2.0), (0.2, WY0 + 7.0, 4.0))           # towards the camera
-slab((WX - 0.1, (WY0 + WY1) / 2, WZ0 / 2), (0.2, WY1 - WY0, WZ0))        # sill wall
-slab((WX - 0.1, (WY0 + WY1) / 2, (WZ1 + 4.0) / 2), (0.2, WY1 - WY0, 4.0 - WZ1))
-slab((0, -3.0, 3.83), (7.0, 7.0, 0.1))                                     # ceiling
-slab((0, -6.5, 2.0), (7.0, 0.2, 4.0))                                      # the wall behind the camera
-slab((3.0, -3.0, 2.0), (0.2, 7.0, 4.0))                                    # and to the right
-
-# ---------------------------------------------------------------- light: blue hour through the window
-# no sun: the sky after sunset, a broad cool source filling the opening, so the light rakes along
-# the shelves from the left, brightest on the upper rows, and the uprights and ladder throw long soft
-# shadows to the right. A faint neutral bounce from the room keeps the far shadows from going black.
-w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
-w.node_tree.nodes["Background"].inputs[0].default_value = (0.45, 0.55, 0.85, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.6 * SKY
-bpy.ops.object.light_add(type="AREA", location=(WX - 0.6, (WY0 + WY1) / 2, (WZ0 + WZ1) / 2 + 0.3)); win = bpy.context.object
-win.data.shape = "RECTANGLE"; win.data.size = WY1 - WY0; win.data.size_y = WZ1 - WZ0; win.data.energy = 900 * SUN
-win.data.color = (0.86, 0.90, 1.0); win.data.spread = math.radians(45)
-win.rotation_euler = (math.radians(90), 0, math.radians(-90))
-win.rotation_euler = (Vector((1.2, 0.4, 2.4)) - win.location).to_track_quat("-Z", "Y").to_euler()
-# the transom above the window: the last bright patch of sky lays a soft pool on the top rows,
-# across the drawn-out book
-bpy.ops.object.light_add(type="SPOT", location=(WX - 0.4, (WY0 + WY1) / 2, WZ1 + 0.1)); pool = bpy.context.object
-pool.data.energy = float(os.environ.get("POOL", 900)); pool.data.color = (0.88, 0.92, 1.0); pool.data.spot_size = math.radians(16); pool.data.spot_blend = 0.85
-pool.data.shadow_soft_size = 0.35
-pool.rotation_euler = ((Vector((PULLED.x, -0.05, PULLED.z + 0.1)) if PULLED else Vector((0, 0, 3))) - pool.location).to_track_quat("-Z", "Y").to_euler()
-bpy.ops.object.light_add(type="AREA", location=(2.6, -3.6, 2.2)); fill = bpy.context.object
-fill.data.size = 3.0; fill.data.energy = 25 * SKY; fill.data.color = (0.95, 0.93, 0.98)
-fill.rotation_euler = (Vector((0.0, 0.2, 2.0)) - fill.location).to_track_quat("-Z", "Y").to_euler()
-
-# ---------------------------------------------------------------- camera: level, shifted up, a little from the right
-V = lambda k, d: Vector([float(x) for x in os.environ.get(k, d).split(",")])
-cd = bpy.data.cameras.new("c"); cd.lens = float(os.environ.get("LENS", 52)); cd.sensor_width = 36; cd.shift_y = float(os.environ.get("SHIFT", 0.0))
-cd.dof.use_dof = True; cd.dof.aperture_fstop = 5.6
-cam = bpy.data.objects.new("c", cd); sc.collection.objects.link(cam); sc.camera = cam
-cam.location = V("CAM", "1.55,-2.75,2.62")
-look = V("LOOK", "-0.3,0.1,2.62")
-cam.rotation_euler = (look - cam.location).to_track_quat("-Z", "Y").to_euler()
-cd.dof.focus_distance = (Vector((PULLED.x, 0, PULLED.z)) - cam.location).length if PULLED else 3.6
-
-sc.render.engine = "CYCLES"; cy = sc.cycles; cy.device = "CPU"; cy.samples = SPP; cy.use_denoising = True
-cy.max_bounces = 8; cy.diffuse_bounces = 4; cy.glossy_bounces = 4; cy.caustics_refractive = False; cy.caustics_reflective = False
-sc.render.resolution_x = W; sc.render.resolution_y = H
-sc.view_settings.view_transform = os.environ.get("VT", "AgX"); sc.view_settings.look = os.environ.get("LOOK_T", "AgX - Medium High Contrast"); sc.view_settings.exposure = EXPO
-sc.render.image_settings.file_format = "PNG"; sc.render.filepath = OUT
-bpy.ops.render.render(write_still=True)
+red = next(b for b in D["books"] if b["pull"] > .05)
+camera(vec("CAM", "1.55,-2.75,2.62"), vec("TGT", "-.30,.10,2.62"), env("LENS", 52), env("FSTOP", 5.6), (red["x"] + .02, -.05, red["z"] + .13))
+finish(sc, env("EXPO", .80), os.environ.get("LOOK", "AgX - Medium High Contrast"))
