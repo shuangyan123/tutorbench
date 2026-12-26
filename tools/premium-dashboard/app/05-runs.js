@@ -231,10 +231,13 @@ function emptyRuns(rf) {
     if (st.f.lang !== "all") add(t("fLang"), langWord(st.f.lang), {}, { lang: "all" });
   }
   const go = fn => () => { fn(); st.limit = 100; render(); syncHash(); const all = document.querySelector('#runs .pick[data-pick="all"]'); if (all) all.focus({ preventScroll: true }); };
+  // What was typed can be a name nobody said in a conversation: then the names stand first, one press away.
+  const typed = asked.rest.trim(), names = typed && !/["\s:]/u.test(typed) ? namesWith(typed.toLowerCase()) : [];
   const c = el("canvas", { class: "none-bud", "aria-hidden": "true" });
   GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, 150, 220); GLASS.draw(g, { n: 3, levels: [2, 1, 0], leaks: new Set(), left: false, kind: "needs_review" }, { x: 66, y: 214, step: 42, k: 50, dpr, seed: .62 }); });
-  return el("div", { class: "runs-none" }, c, el("div", { class: "none-words" }, el("p", { class: "none-say", text: asks.length ? t("noneFound") : t("noData") }),
-    asks.length ? el("p", { class: "none-hint", text: t(asks.some(a => a.n) ? (asks.length > 1 ? "noneDrop" : "noneDropOne") : "noneDropAll") }) : null,
+  return el("div", { class: "runs-none" }, c, el("div", { class: "none-words" }, el("p", { class: "none-say", text: names.length ? t("noneSaid", { w: typed }) : asks.length ? t("noneFound") : t("noData") }),
+    names.length ? el("div", { class: "none-asks none-names" }, names.map(x => el("button", { type: "button", class: "none-ask", onclick: () => takeWord(x) }, el("span", { class: "q-key", text: t("q_" + x.key) }), el("span", { class: "none-word", text: x.name }), el("span", { class: "n", text: t("qCount", { n: x.count }) })))) : null,
+    asks.length && !names.length ? el("p", { class: "none-hint", text: t(asks.some(a => a.n) ? (asks.length > 1 ? "noneDrop" : "noneDropOne") : "noneDropAll") }) : null,
     asks.length ? el("div", { class: "none-asks" }, asks.map(a => el("button", { type: "button", class: "none-ask" + (a.n ? "" : " still-none"), "aria-label": t("qDrop", { v: a.word }) + (a.n ? ", " + t("qCount", { n: a.n }) : ""), onclick: go(a.go) },
       a.key ? el("span", { class: "q-key", text: a.key }) : null, el("span", { class: "none-word", text: a.word }), el("span", { class: "pick-x", "aria-hidden": "true", text: "×" }), el("span", { class: "n", text: a.n ? t("qCount", { n: a.n }) : t("noneStill") }))),
     asks.length > 1 ? el("button", { type: "button", class: "btn-quiet none-all", onclick: go(() => { Object.assign(rf, { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }); if (st.view === "runs") Object.assign(st.f, { batch: "all", lang: "all" }); }) }, t("noneAll")) : null) : null));
@@ -291,7 +294,10 @@ function searchBar(rf) {
 function suggestions() {
   const box = $("run-search"), m = box && /(?:^|\s)(?:(tutor|card|batch):)?"?([^\s":]*)$/iu.exec(box.value);
   if (!m || (!m[1] && !m[2]) || SUGGEST.shut) return [];
-  const only = m[1] ? m[1].toLowerCase() : null, part = m[2].toLowerCase(), vs = views(), out = [];
+  return namesWith(m[2].toLowerCase(), m[1] ? m[1].toLowerCase() : null);
+}
+function namesWith(part, only) {
+  const vs = views(), out = [];
   for (const [key, nameOf] of [["tutor", r => r.tutor.label], ["card", r => r.card.id], ["batch", r => r.batchId]]) {
     if (only && only !== key) continue;
     const n = new Map();

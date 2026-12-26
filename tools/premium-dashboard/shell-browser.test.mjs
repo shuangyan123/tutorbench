@@ -1292,3 +1292,19 @@ for (const lang of ["en", "zh"]) test(`the list's columns hold their words apart
     }
   });
 });
+
+test("a word nobody says that is a tutor's name: the empty list offers the names, one press opens them", async () => {
+  await withPage({ width: 1440, height: 900, lang: "zh" }, async h => {
+    await h.sample();
+    await h.eval(`st.view = "runs"; st.runFilter = { state: "all", q: "atlas", disagree: false, spot: false, focus: null, transport: false }; render(); true`);
+    await h.page.drawn();
+    const names = await h.eval(`[...document.querySelectorAll("#runs .none-names .none-ask")].map(b => [b.querySelector(".none-word").textContent, Number.parseInt(b.querySelector(".n").textContent)])`);
+    assert.ok(names.length >= 2 && names.every(([name, n]) => /atlas/iu.test(name) && n > 0), JSON.stringify(names));
+    assert.match(await h.eval(`document.querySelector("#runs .none-say").textContent`), /atlas/u);
+    await h.eval(`document.querySelector("#runs .none-names .none-ask").click(); true`); await h.page.drawn();
+    assert.deepEqual(await h.eval(`(() => { const vs = askRuns(views(), st.runFilter).list; return [st.runFilter.q, vs.length, [...new Set(vs.map(v => v.record.tutor.label))]]; })()`), [`tutor:"${names[0][0]}"`, names[0][1], [names[0][0]]]);
+    // A word that is no name says so as before.
+    await h.eval(`st.runFilter.q = "zzzz"; render(); true`); await h.page.drawn();
+    assert.equal(await h.eval(`document.querySelectorAll("#runs .none-names").length + "|" + document.querySelectorAll("#runs .none-hint").length`), "0|1");
+  });
+});
