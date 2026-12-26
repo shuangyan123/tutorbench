@@ -888,7 +888,10 @@ test("a printed dossier leaves no sheet empty, on A4 and on Letter", async () =>
           assert.ok(sheets.length > 0 && sheets.every(n => n > 0), `${lang} ${chapter} ${paper}: text on each sheet ${sheets.join(", ")}`);
           const [counted, printed] = await h.page.call(() => [globalThis.counted, globalThis.printed]);
           assert.deepEqual(printed, counted, `${lang} ${chapter} ${paper}: the rows printed are the rows the sheets were counted for`);
-          if (chapter === "conclusion") assert.ok(counted.length > 0, "the conclusion has its rows of plants");
+          if (chapter === "conclusion") {
+            assert.ok(counted.length > 0, "the conclusion has its rows of plants");
+            assert.equal(sheets.length, 2, `${lang} ${paper}: what the conclusion says on one sheet, tutor by tutor on the next, not ${sheets.join(", ")}`);
+          }
         }
       }
     });

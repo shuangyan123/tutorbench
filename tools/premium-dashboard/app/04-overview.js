@@ -1064,7 +1064,7 @@ function renderAttention(vs) {
   for (const [found, label, go, why] of [[pending, "askPending", { state: "needs_review" }, whyText], [spot, "askSpot", { spot: true }, spotText]]) {
     // Those that wait for the same reason stand together over it, the largest group first; they are read in this order.
     // What a rule names inside its card (no_mistake: bigger_denominator) is for the conversation's own page.
-    const brief = v => why(v).replace(/(?<=[^\s、])[:：]?\s+[a-z0-9]+(?:_[a-z0-9]+)+(?=、|$)/gu, "");
+    const brief = v => why(v).replace(/([^\s、])[:：]?\s+[a-z0-9]+(?:_[a-z0-9]+)+(?=、|$)/gu, "$1");
     const groups = [...M.groupBy(found, brief)].sort((a, b) => b[1].length - a[1].length), vsOf = groups.flatMap(([, g]) => g);
     const field = vsOf.length ? el("div", { class: "field", role: "group", "aria-label": vsOf.length + " " + t(label) }, el("canvas", { class: "glass-row", "aria-hidden": "true" }),
       groups.map(([reason, g]) => el("div", { class: "why-group", style: "--n:" + g.length }, el("div", { class: "why-row" }, g.map(specimen)), el("p", { class: "why", text: reason })))) : null;

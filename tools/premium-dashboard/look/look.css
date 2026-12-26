@@ -1538,7 +1538,7 @@ html.opening .mo-layer { view-transition-name: book; } .opening::view-transition
 /* ---------- on paper ---------- */
 /* The width of an upright sheet and of a sheet on its side, and of a row of plants on each. */
 .to-paper .plates { width: 717px; } .to-paper:is([data-view="overview"], [data-view="calibration"], [data-view="probes"], [data-view="checks"]) .plates { width: 1123px; }
-.tutors.glass { --paper-w: 369px; } [data-view="overview"] .tutors.glass { --paper-w: 775px; } .ptable.glass { --paper-w: 140px; } [data-view="probes"] .ptable.glass { --paper-w: 230px; } .to-paper .tutors.glass .field { width: var(--paper-w); }
+.tutors.glass { --paper-w: 513px; } [data-view="overview"] .tutors.glass { --paper-w: 775px; } .ptable.glass { --paper-w: 140px; } [data-view="probes"] .ptable.glass { --paper-w: 230px; } .to-paper .tutors.glass .field { width: var(--paper-w); }
 /* Printed, a plate has a page of its own under a running head, with the page's number at its foot. No row of flowers and no
    line of a table is cut in two, the ground is the paper's own white, and what only the screen can do is left out. app/14-shell.js
    lays the plants out again for the page's width and sets the two running heads. */
@@ -1832,6 +1832,11 @@ table.dc-table .dc-go { opacity: 0; transition: opacity .16s; } table.dc-table t
 /* The probes and the calibration run on: a plate begins where there is room for the whole of it. The ink that stands for a count is printed even where the browser leaves backgrounds out. */
 .cgrid.glass { --paper-w: 380px; }
 @media print {
+  /* A dossier's conclusion on two sheets: what it says on the first, tutor by tutor on the second. */
+  html[data-view="dossier"] .plates > :is(#dossier, #dossier-foot, .sec):not([hidden]) { zoom: .78; } html[data-view="dossier"] #board .key { zoom: .72 !important; }
+  html[data-view="dossier"] .plates :is(#dos-conclusion, #dos-study) .dos-limits { margin-top: 4mm; font-size: 10.4pt; }
+  /* A short plate after another is not cut in two: it begins where there is room for the whole of it. */
+  html[data-view="dossier"] :is(.plates > :is(#cards, #value), #dossier > .sec ~ .sec, #dossier-foot > .sec):not([hidden]) { break-before: auto !important; break-inside: avoid; } html[data-view="dossier"] .plates > #value { margin-top: 9mm; }
   html:is([data-view="probes"], [data-view="calibration"]) .plates > .sec { zoom: .78; } html[data-view="calibration"] .plates > .sec:not([hidden]) ~ .sec:not([hidden]) { break-before: auto; break-inside: avoid; margin-top: 9mm; }
   .way-pic, #calib-int .pack-btn, #calib-int button { display: none !important; } html[data-view="calibration"] .crit-rates { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .blot, .dots-plot *, .ja-ring { print-color-adjust: exact; -webkit-print-color-adjust: exact; } .cgrid .plate-key, .cgroup, .cg-row { break-inside: avoid; }
