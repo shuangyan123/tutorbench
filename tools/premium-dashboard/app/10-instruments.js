@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global GLASS, goChapter, goChapter, timeEl, timed, plateNo, $, clear, code, crossLight, el, newTip, openDossier, pip, st, svg, syncHash, t */
+/* global GLASS, listJoin, goChapter, timeEl, timed, plateNo, $, clear, code, crossLight, el, newTip, openDossier, pip, st, svg, syncHash, t */
 /* exported leafBed, techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrumentFile */
 
 // ---------- Other evaluations ----------
@@ -245,8 +245,10 @@ function healthPlate(x, n, nums) {
     cell("hEvErrors", R.errors ? frac(R.errors.n, R.errors.of) : "—", R.errors ? null : t("hEvErrorsNone"), R.errors && R.errors.n ? "bad" : null),
     cell("hEvUnresolved", String(R.unresolved), null, R.unresolved ? "bad" : null)));
   // Seven dimensions: the score on a 0–100 hairline, how many case runs it rests on, and one mark per finding.
-  const dims = el("div", { class: "hdims", role: "table" });
-  for (const d of x.dimensions) {
+  // The ones nobody assessed this time are a sentence under them, and the few that were stand larger.
+  const bare = x.dimensions.filter(d => IN.dimensionState(d) === "not_assessed" && !d.findings.length), some = bare.length > 1 ? x.dimensions.filter(d => !bare.includes(d)) : x.dimensions;
+  const dims = el("div", { class: "hdims" + (some.length < 3 ? " few" : ""), role: "table" });
+  for (const d of some) {
     const marks = el("div", { class: "hmarks" }, ...d.findings.map(f => el("button", { type: "button", class: "fmark", "aria-label": t("sev_" + f.severity) + dot + f.title,
       "data-tip": [f.title, f.scenarioId, t("sev_" + f.severity)].filter(Boolean).join(dot), onclick: () => openFinding(sec, f.id) }, sevMark(f.severity))));
     const ds = IN.dimensionState(d), df = IN.dimensionFindings(d);
@@ -262,19 +264,21 @@ function healthPlate(x, n, nums) {
       el("span", { class: "hdim-marks", role: "cell" }, marks)));
   }
   dims.append(el("div", { class: "hdim haxis", "aria-hidden": "true" }, el("span"), el("span", { class: "hdim-scale iaxis" }, el("span", { text: "0" }), el("span", { text: "50" }), el("span", { text: "100" }))));
-  sec.append(dims);
+  if (some.length) sec.append(dims);
+  if (bare.length > 1) sec.append(el("p", { class: "h-bare", text: t(some.length ? "hBare" : "hBareAll", { n: bare.length, l: listJoin(bare.map(d => t("dim_" + d.id))) }) }));
   if (x.dimensions.some(d => d.score != null && IN.dimensionFindings(d).serious)) sec.append(el("p", { class: "h-separate small", text: t("hSeparate") }));
   sec.append(findingsList(x, ev ? nums.get(ev) : null));
   if (x.unresolved.length) {
     // On shared columns (OBS-002 B1R-UX-08): a decision point without an id or a rubric keeps its empty cell.
     // On a phone each line is a slip with its own labels: three to begin with, the others at a press.
-    const rest = x.unresolved.length - 3;
+    // One reason for all of them is said once, over the table.
+    const rest = x.unresolved.length - 3, whys = [...new Set(x.unresolved.map(u => u.reason))], one = whys.length === 1 && x.unresolved.length > 1, cols = ["hUnresScenario", "hUnresPoint", ...(one ? [] : ["hUnresReason"]), "hUnresRubric"];
     const idCell = (v, k) => el("td", { class: "dt-id", "data-k": t(k) }, v ? el("span", { class: "mono", text: v }) : el("span", { class: "faint", text: "—" }));
-    sec.append(el("div", { class: "inst-unres" }, el("h3", { text: t("hUnresolvedHead") }),
-      el("div", { class: "scroll-x" }, el("table", { class: "aligned unres-table" + (rest > 0 ? " few" : "") },
-        el("thead", null, el("tr", null, ["hUnresScenario", "hUnresPoint", "hUnresReason", "hUnresRubric"].map(k => el("th", { scope: "col", text: t(k) })))),
+    sec.append(el("div", { class: "inst-unres" }, el("h3", { text: one ? t("hUnresolvedOne", { n: x.unresolved.length, r: code(whys[0]) }) : t("hUnresolvedHead") }),
+      el("div", { class: "scroll-x" }, el("table", { class: "aligned unres-table" + (one ? " one-why" : "") + (rest > 0 ? " few" : "") },
+        el("thead", null, el("tr", null, cols.map(k => el("th", { scope: "col", text: t(k) })))),
         x.unresolved.map(u => el("tbody", { class: "dt-group" }, el("tr", null, idCell(u.scenarioId, "hUnresScenario"), idCell(u.decisionPointId, "hUnresPoint"),
-          el("td", { class: "dt-status", "data-k": t("hUnresReason"), text: code(u.reason) }), el("td", { class: "faint", "data-k": t("hUnresRubric") }, u.rubricId ? el("span", { class: "mono", text: u.rubricId }) : "—")))))),
+          one ? null : el("td", { class: "dt-status", "data-k": t("hUnresReason"), text: code(u.reason) }), el("td", { class: "faint", "data-k": t("hUnresRubric") }, u.rubricId ? el("span", { class: "mono", text: u.rubricId }) : "—")))))),
       rest > 0 ? el("button", { type: "button", class: "btn-quiet unres-rest", onclick: ev => { const box = ev.currentTarget.parentElement, next = box.querySelector("tbody:nth-of-type(4)"); box.querySelector(".unres-table").classList.remove("few"); ev.currentTarget.remove(); if (next) { next.tabIndex = -1; next.focus({ preventScroll: true }); } } }, t("hUnresRest", { n: rest })) : null));
   }
   sec.append(el("p", { class: "plate-foot", text: t(R.overall === "determined" ? "hFoot" : "hFootPartial") }));

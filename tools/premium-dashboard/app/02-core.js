@@ -570,7 +570,7 @@ function renderPage() {
   const cmpCalib = calibCmp && (!tutorCmp || st.cmpTab === "calib");
   const show = { board: st.view === "overview", cards: st.view === "overview", value: st.view === "overview", trends: st.view === "overview",
     compare: st.view === "compare" && !cmpCalib, "calib-compare": st.view === "compare" && cmpCalib, attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks", calib: cv,
-    "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv,
+    "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-agree": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv,
     "quota-now": st.view === "quota", "quota-where": st.view === "quota", "quota-check": st.view === "quota", instruments: st.view === "instruments",
     workbench: st.view === "workbench", new: st.view === "new", start: !d && st.view !== "workbench" && st.view !== "new" && st.sampleLoading !== true && !st.reading,
     catalogue: st.view === "catalogue", desk: st.view === "desk", dossier: false, "dossier-foot": false };
@@ -607,7 +607,7 @@ function renderPage() {
   if (show["calib-compare"]) renderCalibCompare();
   if (show.runs) renderRuns(vs);
   if (show.ops) renderOps(vs);
-  if (show.calib || ["calib-groups", "calib-rewrites", "calib-dev", "calib-review", "calib-int", "calib-usage"].some(k => show[k])) renderCalibration();
+  if (show.calib || ["calib-groups", "calib-rewrites", "calib-dev", "calib-review", "calib-agree", "calib-int", "calib-usage"].some(k => show[k])) renderCalibration();
   if (show.probe || show["probe-detail"]) renderProbes();
   if (show["quota-now"]) renderQuota();
   if (show.instruments) renderInstruments();

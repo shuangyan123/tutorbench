@@ -838,13 +838,16 @@ test("B1R-UX-08: undecided decision points sit on shared columns at every width"
       await h.click(railItem("instruments"));
       const r = await h.eval(`(() => {
         const tb = document.querySelector(".unres-table"), rows = [...tb.querySelectorAll(":scope > tbody > tr")];
-        return { rows: rows.length, cells: new Set(rows.map(x => x.children.length)).size,
-          cols: [0, 1, 2, 3].map(i => new Set(rows.map(x => Math.round(x.children[i].getBoundingClientRect().left))).size),
+        // One reason for all of them stands once, in the heading, and takes no column.
+        const whys = [...new Set(st.inst.order.find(x => x.unresolved && x.unresolved.length).unresolved.map(u => u.reason))], head = document.querySelector(".inst-unres h3").textContent;
+        return { rows: rows.length, cells: new Set(rows.map(x => x.children.length)).size, said: whys.length > 1 || head.includes(code(whys[0])), heads: tb.querySelectorAll("thead th").length, width: rows[0].children.length,
+          cols: [...rows[0].children].map((_, i) => new Set(rows.map(x => Math.round(x.children[i].getBoundingClientRect().left))).size),
           sideways: tb.parentElement.scrollWidth > tb.parentElement.clientWidth + 1 };
       })()`);
       assert.ok(r.rows >= 10, "the sample's undecided points are listed");
       assert.equal(r.cells, 1, "every row has the same cells");
-      assert.deepEqual(r.cols, [1, 1, 1, 1], `each column starts on one edge (${width} ${lang})`);
+      assert.equal(r.said, true, "the reason is said"); assert.equal(r.heads, r.width); assert.ok(r.width >= 3);
+      assert.ok(r.cols.every(n => n === 1), `each column starts on one edge (${width} ${lang})`);
       assert.equal(r.sideways, false, `no sideways scroll (${width} ${lang})`);
     });
   }

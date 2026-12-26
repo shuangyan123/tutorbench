@@ -20,7 +20,7 @@
 
 // The existing plates a dossier can show. renderPage (app/02-core.js) draws each one only when its chapter shows it.
 const DOSSIER_SECS = ["board", "cards", "value", "trends", "attention", "runs", "ops", "calib", "calib-groups", "calib-rewrites", "calib-dev",
-  "calib-review", "calib-int", "calib-usage", "probe", "probe-detail"];
+  "calib-review", "calib-agree", "calib-int", "calib-usage", "probe", "probe-detail"];
 const NONE_BATCH = "\u0000";
 
 // ---------- one scope per dossier ----------
@@ -124,7 +124,7 @@ function chapterPlan(e) {
     case "protocol": return { lead: [protocolPlate, specPlate], secs: [] };
     case "diagnostics": return { lead: recs ? [] : [emptyPlate], secs: !recs ? [] : probe ? ["probe-detail"] : calib ? ["calib-groups", "calib-rewrites", "calib-dev"] : ["cards", "value", "attention"] };
     case "evidence": return { lead: recs ? [] : [emptyPlate], secs: recs ? ["runs"] : [] };
-    case "reliability": return { lead: [reliabilityPlate, calibPlate], secs: recs && (calib || probe) ? ["calib-review", "calib-int"] : [] };
+    case "reliability": return { lead: [reliabilityPlate, calibPlate], secs: recs && (calib || probe) ? ["calib-review", "calib-agree", "calib-int"] : [] };
     case "execution": return { lead: [executionPlate], secs: [...(ops ? ["ops"] : []), ...(recs && (calib || probe) ? ["calib-usage"] : [])] };
     // VII: the packs to share by tier (OBS-002 B6-B), the full review pack for this computer as it was, the context pack.
     default: return { lead: [evidencePlate, exportPlate, contextPlate], secs: [] };

@@ -226,7 +226,7 @@ function renderQuotaWhere(q) {
   // Each name begins where its part of the strip begins; the ones that would run into the next, or past the end, move left.
   const place = () => {
     const names = [...strip.querySelectorAll(".strip-fig")], W = strip.clientWidth, GAP = 22;
-    if (!W || getComputedStyle(names[0]).position !== "absolute") { for (const n of names) n.style.left = ""; return; }
+    if (!W || window.getComputedStyle(names[0]).position !== "absolute") { for (const n of names) n.style.left = ""; return; }
     let end = W + GAP, sum = all;
     for (let i = names.length - 1; i >= 0; i--) { sum -= spent[i]; const x = Math.max(0, Math.min(all > 0 ? sum / all * W : i * W / names.length, end - GAP - names[i].offsetWidth)); names[i].style.left = x.toFixed(1) + "px"; end = x; }
   };

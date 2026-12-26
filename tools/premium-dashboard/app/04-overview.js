@@ -261,7 +261,9 @@ function glassFields(root) {
   for (const list of (root || document).querySelectorAll(".glass")) {
     const fields = [...list.querySelectorAll(".field")], name = list.getAttribute("data-plot") || "tutors";
     if (!fields.length || !fields[0].clientWidth) continue;
-    const paper = onPaper(), w = (paper && parseFloat(window.getComputedStyle(list).getPropertyValue("--paper-w"))) || (list.hasAttribute("data-fit") ? list.clientWidth : fields[0].clientWidth);
+    // Beds in the columns of a table widen them: they are measured with the smallest flowers, and share the narrowest column's.
+    if (list.hasAttribute("data-even")) list.style.setProperty("--cw", "20px");
+    const paper = onPaper(), w = (paper && parseFloat(window.getComputedStyle(list).getPropertyValue("--paper-w"))) || (list.hasAttribute("data-fit") ? list.clientWidth : list.hasAttribute("data-even") ? Math.min(...fields.map(f => f.clientWidth)) : fields[0].clientWidth);
     // On a phone a row is one line that slides sideways (look.css sets --slide), its plants large enough to touch.
     const slide = window.getComputedStyle(list).getPropertyValue("--slide").trim() === "1", folds = list.hasAttribute("data-fold");
     const most = Number(list.getAttribute("data-most")) || Math.max(1, ...fields.map(f => f.querySelectorAll(".sp").length + (f.querySelector(".break") ? .6 : 0)));

@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global plateNo, when, $, nextSort, slideRows, sortHead, topsOf, GLASS, M, calm, catWhen, clear, code, colon, el, flowerMark, fmtInt, glassFields, hint, innerWidth, isPicked, isSpot, kindOf, langShort,
+/* global WALL, plateNo, $, nextSort, slideRows, sortHead, topsOf, GLASS, M, calm, catWhen, clear, code, colon, el, flowerMark, fmtInt, glassFields, hint, innerWidth, isPicked, isSpot, kindOf, langShort,
   leadTitle, mark, openRun, openRunId, renderRail, render, saveFile, secs, specimen, specimenData, spotText, st, studentData, studentSpecimen,
   syncHash, t, tOr, usd, views, whenShort, whoOf, whyText, wireField */
 /* exported noteUi, textBox, timelineSection */
