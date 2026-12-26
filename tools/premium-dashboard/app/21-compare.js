@@ -95,7 +95,7 @@ function cmpBanner() {
     el("button", { type: "button", class: "btn-quiet", onclick: () => { st.view = "compare"; loadSample(); } }, t("cmpDemoBack")));
   if (!st.source || st.source.kind !== "sample") return null;
   return el("div", { class: "cmp-demo", role: "note" },
-    el("p", null, el("strong", { text: t("cmpSampleKicker") }), " ", t("cmpSampleText")),
+    el("p", null, el("strong", { text: t("cmpSampleKicker") }), " ", t("cmpSampleText")), " ",
     el("button", { type: "button", class: "btn-quiet", disabled: st.cmpDemoLoading === true ? "" : null, onclick: () => cmpOpenDemo() },
       (st.cmpDemoLoading === true ? t("cmpDemoLoading") : t("cmpDemoOpen"))),
     st.cmpDemoLoading === "failed" ? el("span", { class: "small cmp-warn", text: t("cmpDemoFailed") }) : null);

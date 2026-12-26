@@ -339,8 +339,11 @@ function placePlants(f) {
   const print = window.matchMedia("print").matches, box = f.getBoundingClientRect(), pad = f.slide || print ? 0 : 20, up = f.slide || print ? 0 : 44;
   const z = f.currentCSSZoom || 1;   // some plates are printed smaller: a box is measured as it shows, a canvas drawn as it is written
   f.places = [...f.querySelectorAll(".sp")].map(b => { const r = b.getBoundingClientRect(); return { b, p: b.plant, x: (r.left - box.left + r.width / 2) / z + f.scrollLeft, y: (r.bottom - box.top) / z, w: r.width / z, pale: b.classList.contains("needs_review") }; });
+  // A head that fell lies beside its stem and throws its shadow on: a large plant needs more room at the right, as far as the page goes.
+  const past = pad && f.scale ? Math.round(Math.min(Math.max(pad, f.scale.k * 1.05), Math.max(pad, (document.documentElement.clientWidth - box.right) / z - 2))) : pad;
+  if (pad) f.style.setProperty("--past", pad + past + 1 + "px");
   f.left = box.left - f.scrollLeft; f.pad = pad; f.up = up;
-  f.size = { w: f.slide ? Math.max(f.clientWidth, ...f.places.map(p => p.x + p.w / 2 + 20)) : f.clientWidth + 2 * pad, h: f.clientHeight + up };
+  f.size = { w: f.slide ? Math.max(f.clientWidth, ...f.places.map(p => p.x + p.w / 2 + 20)) : f.clientWidth + pad + past, h: f.clientHeight + up };
 }
 // A plant at rest is drawn once and kept as a picture; only one that moves is drawn anew.
 function stillOf(p, { k, step }) {
@@ -1060,7 +1063,9 @@ function renderAttention(vs) {
   const list = el("div", { class: "asks glass", "data-plot": "attention", "data-fold": "", "data-full": "", "data-widest": "66", "data-most": "8" });
   for (const [found, label, go, why] of [[pending, "askPending", { state: "needs_review" }, whyText], [spot, "askSpot", { spot: true }, spotText]]) {
     // Those that wait for the same reason stand together over it, the largest group first; they are read in this order.
-    const groups = [...M.groupBy(found, why)].sort((a, b) => b[1].length - a[1].length), vsOf = groups.flatMap(([, g]) => g);
+    // What a rule names inside its card (no_mistake: bigger_denominator) is for the conversation's own page.
+    const brief = v => why(v).replace(/(?<=[^\s、])[:：]?\s+[a-z0-9]+(?:_[a-z0-9]+)+(?=、|$)/gu, "");
+    const groups = [...M.groupBy(found, brief)].sort((a, b) => b[1].length - a[1].length), vsOf = groups.flatMap(([, g]) => g);
     const field = vsOf.length ? el("div", { class: "field", role: "group", "aria-label": vsOf.length + " " + t(label) }, el("canvas", { class: "glass-row", "aria-hidden": "true" }),
       groups.map(([reason, g]) => el("div", { class: "why-group", style: "--n:" + g.length }, el("div", { class: "why-row" }, g.map(specimen)), el("p", { class: "why", text: reason })))) : null;
     if (field) { field.queue = vsOf.map(v => v.record.runId); wireField(field); }

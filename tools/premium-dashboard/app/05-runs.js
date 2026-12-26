@@ -348,8 +348,14 @@ const drawerQuery = () => ((st.view === "runs" || (st.view === "dossier" && st.d
 const textBox = text => el("div", { class: "text" }, marked(text, drawerQuery()));
 // The conversation as its plant, laid along the line: how many turns it took, how much help each gave, and how it ended.
 // Its sheet reaches a little over the line's two rules (spill). On a narrower sheet the plants come smaller, so the columns after them stay in sight.
-const BEDS = [[2200, 336, 58, 27, 25.5], [1899, 300, 52, 24, 23], [1600, 244, 56, 20, 18.6], [1359, 176, 48, 15.5, 13.6], [1279, 250, 44, 19.5, 19], [860, 160, 42, 14.5, 12.4], [0, 275, 43, 15.5, 14.8]];     // from this width of window: the sheet, a leaf, a turn
-const bedSize = () => { if (innerWidth <= 560) return { up: true, w: 74, h: 88 }; const [, w, h, k, step] = BEDS.find(x => innerWidth > x[0]) || BEDS.at(-1); return { w, h, k, step, spill: Math.round(k * .4) }; };
+const BEDS = [[2200, 336, 58, 27, 25.5], [1899, 300, 52, 24, 23], [1600, 226, 56, 19.4, 17.8], [1359, 164, 48, 14.6, 12.6], [1279, 214, 44, 17.4, 16.2], [860, 160, 42, 14.5, 12.4], [0, 275, 43, 15.5, 14.8]];     // from this width of window: the sheet, a leaf, a turn
+// Where the reasons lead (asked for what waits, or for what is worth a look) it steps back.
+const reasonsLead = rf => rf.state === "needs_review" || !!rf.spot;
+const bedSize = () => {
+  if (innerWidth <= 560) return { up: true, w: 74, h: 88 };
+  const [, w, h, k, step] = BEDS.find(x => innerWidth > x[0]) || BEDS.at(-1), q = reasonsLead(st.runFilter) && innerWidth > 1000 && innerWidth < 1900 ? 136 / w : 1;
+  return { w: w * q, h, k: k * q, step: step * q, spill: Math.round(k * q * .4) };
+};
 function layPlant(v, beds) {
   const r = v.record, rr = M.isCalibrationKind(r.batchKind) ? M.reportRun(st.dataset, r.runId) : null;
   const d = M.isCalibrationKind(r.batchKind) ? studentData(r, rr ? rr.run : null) : specimenData(v);
@@ -585,7 +591,7 @@ function renderRuns(vs) {
       el("div", { class: "hit" }, el("span", { class: "hit-where", text: hitWhere(hit, (hits.get(r.runId) || []).length) }), el("span", { class: "hit-text" }, marked(snippet(hit.text, query), query))))));
   }
   const pane = el("aside", { class: "peek", id: "runs-peek", "aria-label": t("peekLabel") });
-  box.append(el("div", { class: "runs-body", onpointerleave: () => { if (window.getComputedStyle(pane).position === "fixed") peekAt(null); } }, el("div", { class: "scroll-x" }, el("table", { class: "runs" + (how ? " sorted" : "") }, el("thead", null, el("tr", null, head.map((h, i) => {
+  box.append(el("div", { class: "runs-body", onpointerleave: () => { if (window.getComputedStyle(pane).position === "fixed") peekAt(null); } }, el("div", { class: "scroll-x" }, el("table", { class: "runs" + (how ? " sorted" : "") + (reasonsLead(rf) ? " reasons" : "") }, el("thead", null, el("tr", null, head.map((h, i) => {
     const th = el("th", { class: i === 1 ? "course" : null, text: h });
     sortHead(th, how && how.col === i ? how.dir : 0, () => {
       const was = topsOf([...box.querySelectorAll("tr[data-run]")]);
