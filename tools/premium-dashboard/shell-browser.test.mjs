@@ -1271,3 +1271,24 @@ test("the letters run down the rows as they stand: the first tutor is A in every
     assert.equal(seen.size, 3, "three orders");
   });
 });
+
+for (const lang of ["en", "zh"]) test(`the list's columns hold their words apart at every width of a desk: ${lang}`, async () => {
+  await withPage({ width: 1440, height: 900, lang }, async h => {
+    await h.sample();
+    for (const state of ["all", "needs_review", "other_version"]) {
+      await h.eval(`st.view = "runs"; st.runFilter = { state: "${state}", q: "", disagree: false, spot: false, focus: null, transport: false }; render(); true`);
+      for (const width of [1024, 1280, 1440, 1600, 1707, 1899, 2560]) {
+        await h.page.viewport(width, 900); await h.page.drawn();
+        const over = await h.eval(`(() => {
+          const boxes = c => { const r = document.createRange(); r.selectNodeContents(c); return [...r.getClientRects(), ...[...c.querySelectorAll("canvas")].map(x => x.getBoundingClientRect())].filter(q => q.width > 1 && q.height > 1); };
+          for (const tr of document.querySelectorAll("#runs table.runs tr")) {
+            const cells = [...tr.children].filter(c => c.offsetWidth).map(c => [c, boxes(c)]);
+            for (let i = 0; i + 1 < cells.length; i++) if (cells[i][1].some(a => cells[i + 1][1].some(b => a.right > b.left + 1 && a.left < b.right && a.bottom > b.top + 3 && a.top < b.bottom - 3))) return cells[i][0].textContent + " | " + cells[i + 1][0].textContent;
+          }
+          return "";
+        })()`);
+        assert.equal(over, "", `${state} at ${width} px`);
+      }
+    }
+  });
+});
