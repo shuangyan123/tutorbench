@@ -90,7 +90,7 @@
       "art": { "kind": "plate", "file": "assets/run/tracing.webp", "position": "38% 50%" } },
     { "id": "about", "routes": ["about/"], "source": "about/index.html", "lead": "ink", "gems": [0, 1, 2, 3, 4],
       "kicker": [["About", "关于"], ["Teachometry", "Teachometry"]],
-      "art": { "kind": "plate", "wide": true, "file": "assets/about/press.webp", "position": "40% 50%" } },
+      "art": { "kind": "plate", "wide": true, "height": 424, "file": "assets/about/press.webp", "position": "38% 50%" } },
     { "id": "charter", "routes": ["charter/"], "source": "charter/index.html", "lead": "violet", "gems": [],
       "kicker": [["Charter", "宪章"], ["Approved December 1, 2026", "2026 年 12 月 1 日批准"]],
       "art": { "kind": "contents" } },

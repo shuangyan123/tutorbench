@@ -55,7 +55,7 @@ function art(card, lang) {
   // an Archive record's own postcard (the carousel's card), lying a little turned on the light
   if (a.kind === "postcard") return `<figure class="postcard"><img src="${url(a.file)}" alt=""></figure>`;
   if (a.kind === "grid") return `<div class="grid">${a.files.map((f) => `<img src="${url(f)}" alt="">`).join("")}</div>`;
-  return `<figure class="plate${a.wide ? " wide" : ""}"><img src="${url(a.file)}" alt="" style="object-position:${a.position ?? "50% 50%"}"></figure>`;
+  return `<figure class="plate${a.wide ? " wide" : ""}"${a.height ? ` style="height:${a.height}px;top:${(630 - a.height) / 2}px"` : ""}><img src="${url(a.file)}" alt="" style="object-position:${a.position ?? "50% 50%"}"></figure>`;
 }
 
 function cardHtml(card, lang) {
