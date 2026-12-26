@@ -72,7 +72,8 @@ for (const [lang, path] of [["en", ""], ["zh", "zh-cn/"]]) {
     await near.close();
   }
   for (const view of VIEWS) {
-    await page.evaluate((v) => { location.hash = `#${v}`; }, view);
+    // the page explains the parts of a plant itself, so the overview stands with its key folded: all five tutors fit
+    await page.evaluate((v) => { location.hash = `#${v}`; if (v === "overview") document.querySelector("#board .key-fold[aria-expanded='true']")?.click(); }, view);
     await page.waitForTimeout(1200);
     // the view's own sheet, without the tool's rail and status lines; the workbench from its bed, the part worth seeing
     const at = await page.evaluate(({ view: name, sheet }) => {

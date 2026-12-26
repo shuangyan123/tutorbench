@@ -345,7 +345,7 @@ html[data-view="overview"] #board + .sec, html[data-view="overview"] :is(#cards,
 .cols-plants { display: flex; gap: 8px 24px; justify-content: space-between; align-items: baseline; } .board-by { gap: 16px; } .board-by .tab { font-size: 15px; } .board-ways { display: flex; flex-wrap: wrap; gap: 6px clamp(26px, 2.6vw, 64px); align-items: baseline; justify-content: flex-end; } .board-sort { align-items: baseline; } .board-sort > .faint { font-size: 15px; } .row-cost { color: var(--ink-2); font-size: 15px; } .tutors .tutor { position: relative; }
 .board-flight { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
 .tutors.glass { gap: 0; }
-.tutors.glass .tutor { grid-template-columns: minmax(0, clamp(150px, 13.8vw, 350px)) clamp(92px, 7.4vw, 176px) minmax(0, 1fr); gap: 0 clamp(18px, 1.9vw, 44px); align-items: end; padding-top: 8px; }
+.tutors.glass .tutor { grid-template-columns: minmax(0, clamp(150px, 15.4vw, 372px)) clamp(92px, 7.4vw, 176px) minmax(0, 1fr); gap: 0 clamp(18px, 1.9vw, 44px); align-items: end; padding-top: 8px; }
 .tutors.glass .tutor .who { min-height: 0; align-items: start; } .who-cell { display: grid; justify-items: start; min-width: 0; padding-bottom: 13px; }
 /* More than one setup in a row is said at the tutor's own name. */
 .mix-mark { margin: 1px 0 -5px 42px; padding: 3px 0; border: 0; background: none; font: 14px/1.45 var(--font); color: var(--ink-2); text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 4px; } .mix-mark::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 9px 1px 1px; rotate: 45deg; background: var(--warn); } .mix-mark:hover { color: var(--ink); text-decoration-color: currentColor; }
@@ -356,7 +356,7 @@ html[data-view="overview"] #board + .sec, html[data-view="overview"] :is(#cards,
 .tutors.glass .tutor .name .sub { display: flex; flex-wrap: wrap; gap: 0 14px; font: 14.5px/1.5 var(--font); }
 .tutors.glass .tutor .name .mono { font-size: 14px; color: var(--ink-3); }
 .tutors.glass .tutor .name .faint { color: var(--ink-3); }
-.tutor-cols { display: grid; grid-template-columns: minmax(0, clamp(150px, 13.8vw, 350px)) clamp(92px, 7.4vw, 176px) minmax(0, 1fr); gap: 0 clamp(18px, 1.9vw, 44px); padding-bottom: 9px; border-bottom: 1px solid var(--rule-strong); font-size: 15px; color: var(--ink-2); }
+.tutor-cols { display: grid; grid-template-columns: minmax(0, clamp(150px, 15.4vw, 372px)) clamp(92px, 7.4vw, 176px) minmax(0, 1fr); gap: 0 clamp(18px, 1.9vw, 44px); padding-bottom: 9px; border-bottom: 1px solid var(--rule-strong); font-size: 15px; color: var(--ink-2); }
 .tutor-cols > :nth-child(2) { text-align: right; }
 .tkey { width: 30px; height: 30px; font-size: 17px; border-color: var(--rule-strong); background: rgba(249, 250, 253, .7); }
 .tutors.glass .tutor .rate { min-height: 0; padding-bottom: 14px; gap: 6px; justify-items: stretch; }
