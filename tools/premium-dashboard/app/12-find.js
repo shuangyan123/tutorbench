@@ -4,7 +4,7 @@
 // sets the filters to exactly what it names, so nothing on screen is narrowed without the filter line saying so.
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 "use strict";
-/* global $, viewsThere, setView, viewWord, flowerMark, kindOf, railMark, spineMark, DOS, LOC, M, catEntry, clear, closeDrawer, closeNav, code, el, exportPack, goPlate, intakeWhy, langShort, leaveDossier, shortRun, marked, openDossier, openRun, render, st, t,
+/* global $, GLASS, catFigures, dossierCover, drawPeek, fmtInt, openFromCover, remark, tutorKeys, viewsThere, setView, viewWord, flowerMark, kindOf, railMark, spineMark, DOS, LOC, M, catEntry, clear, closeDrawer, closeNav, code, el, exportPack, goPlate, intakeWhy, langShort, leaveDossier, shortRun, marked, openDossier, openRun, render, st, t,
   wbState, whenShort */
 /* exported noteOpened, noteView, closeFind, openFind, renderFindBox */
 
@@ -39,7 +39,9 @@ function renderFindBox() {
   const input = $("find-input");
   input.placeholder = t("findPh");
   input.setAttribute("aria-label", t("findLabel"));
-  $("find-clear").setAttribute("aria-label", t("findClear"));
+  $("find-clear").textContent = t("findClear");
+  $("find-close").setAttribute("aria-label", t("overClose"));
+  clear($("find-keys")).append(...[[["↑", "↓"], "findKeyMove"], [["→"], "findKeyMore"], [["↵"], "keysOpen"], [["Esc"], "findKeyClose"]].map(([ks, w]) => el("span", null, ks.map(k => el("kbd", { text: k })), t(w))));
   if (!$("find").hidden) renderFindResults();
 }
 function openFind() {
@@ -89,6 +91,10 @@ function findSub(x) {
 }
 
 function renderFindResults() {
+  drawFindResults();
+  findPick(findStops()[0] || null);
+}
+function drawFindResults() {
   const box = clear($("find-results"));
   const input = $("find-input");
   $("find-clear").hidden = !input.value;
@@ -107,7 +113,7 @@ function renderFindResults() {
     for (const x of items) list.append(el("li", { class: "find-row" }, findItem(x, words), findActs(x)));
     sec.append(list);
     if (g.kind === "run" && g.total > items.length) {
-      sec.append(el("button", { type: "button", class: "btn-quiet find-more", onclick: () => findGoRuns("run", q) }, t("findRunsAll", { n: g.total }) + " →"));
+      sec.append(el("button", { type: "button", class: "btn-quiet find-more", onclick: () => findGoRuns("run", q) }, t("findRunsAll", { n: g.total })));
     } else if (g.total > items.length && !more) {
       // Up to FIND_MORE are listed; past that the button says how many it lists, never "all".
       sec.append(el("button", { type: "button", class: "btn-quiet find-more", onclick: () => { findMore.add(g.kind); renderFindResults(); } },
@@ -123,10 +129,10 @@ function renderFindResults() {
       el("p", { class: "small muted", text: t("findNoneWhere") }),
       unread.length ? el("div", { class: "find-unread" }, el("p", { class: "small", text: t("findUnread", { n: unread.length }) }),
         el("ul", null, unread.slice(0, 5).map(f => el("li", { class: "small" }, el("span", { class: "mono", text: f.path }), el("span", { class: "faint", text: " · " + intakeWhy(f) })))),
-        el("button", { type: "button", class: "btn-quiet find-more", onclick: () => { closeFind(); st.intakeOpen = true; render(); const n = $("intake"); if (n) n.scrollIntoView({ block: "nearest" }); } }, t("findIntake") + " →")) : null));
+        el("button", { type: "button", class: "btn-quiet find-more", onclick: () => { closeFind(); st.intakeOpen = true; render(); const n = $("intake"); if (n) n.scrollIntoView({ block: "nearest" }); } }, t("findIntake"))) : null));
   }
   // Words a person remembers from a conversation are found by the list's own search, over every conversation.
-  if (!q.link) box.append(el("button", { type: "button", class: "btn-quiet find-text", onclick: () => findGoRuns("text", q) }, t("findText", { q: q.raw }) + " →"));
+  if (!q.link) box.append(el("button", { type: "button", class: "btn-quiet find-text", onclick: () => findGoRuns("text", q) }, t("findText", { q: q.raw })));
 }
 // Before a word is typed: the three opened last (or, the first time, the newest three), and the three views gone to most.
 function findAtOnce(box) {
@@ -137,9 +143,11 @@ function findAtOnce(box) {
   const group = (key, rows) => box.append(el("section", { class: "find-group", "aria-label": t(key) }, el("h3", { text: t(key) }), el("ul", { class: "find-list" }, rows.map(x => el("li", { class: "find-row" }, x)))));
   if (items.length) group(last.length ? "findLately" : "findNewest", items.map(x => (x.kind === "run" ? findItem(x) : findItem(x, null, () => { closeFind(true); openDossier(findDossierId(x)); }))));
   const views = viewsThere().filter(v => v !== st.view), most = [...views].sort((a, b) => (Number(kept.views[b]) || 0) - (Number(kept.views[a]) || 0) || FIND_FIRST.indexOf(b) - FIND_FIRST.indexOf(a)).slice(0, 3);
-  group("findViews", most.map(v => el("button", { type: "button", class: "find-item find-view", onclick: () => { closeFind(true); setView(v); $("view-title").focus({ preventScroll: true }); } },
-    el("span", { class: "find-mark", "aria-hidden": "true" }, railMark(v)), el("span", { class: "find-name", text: viewWord(v) }))));
+  group("findViews", most.map(v => found({ kind: "view", view: v }, el("button", { type: "button", class: "find-item find-view", onclick: () => { closeFind(true); setView(v); $("view-title").focus({ preventScroll: true }); } },
+    el("span", { class: "find-mark", "aria-hidden": "true" }, railMark(v)), el("span", { class: "find-name", text: viewWord(v) })))));
 }
+// A result's button knows what it stands for: the sheet beside the box shows that.
+const found = (x, b) => { b.found = x; return b; };
 const FIND_FIRST = ["catalogue", "runs", "overview"];
 // What a result is, before its words: a conversation is its flower, an evaluation the spine of its dossier, anything else
 // the mark its view has in the rail.
@@ -148,15 +156,62 @@ function findMark(x) {
     const r = st.dataset.runs.find(y => y.runId === x.runId), v = r && M.runView(r, st.f.version, st.dataset.latestCard, st.dataset.supersededBy), k = v && kindOf(v);
     return ["good", "flawed", "fail"].includes(k) ? flowerMark(k, null, 34) : k === "needs_review" ? flowerMark("bud", null, 34) : railMark("runs");
   }
+  if (x.kind === "tutor") return el("span", { class: "find-letter", text: tutorKeys().get(x.label) || "" });
+  if (x.kind === "card") return el("i", { class: "mini-card" }, ...x.langs.slice(0, 1).map(l => el("b", { text: l === "zh-CN" ? "中" : "En" })));
   const e = x.kind === "batch" || x.kind === "instrument" ? catEntry(findDossierId(x)) : null;
-  return e ? spineMark(e.system) : railMark({ tutor: "compare", card: "new", plan: "workbench", stream: "workbench" }[x.kind] || "catalogue");
+  return e ? spineMark(e.system) : railMark({ plan: "workbench", stream: "workbench" }[x.kind] || "catalogue");
 }
 // Found by its id, a conversation shows the id; among what was opened last it goes by its tutor and card.
 function findItem(x, words, go) {
   const known = x.kind === "run" && !words, mono = !known && ["run", "batch", "plan", "stream"].includes(x.kind);
-  return el("button", { type: "button", class: "find-item", onclick: go || (() => findGo(x)) }, el("span", { class: "find-mark", "aria-hidden": "true" }, findMark(x)),
+  const heads = x.kind === "tutor" || x.kind === "card" ? headRow(headsOf(x).slice(0, HEADS_ROW), 32) : null;
+  return found({ ...x, go }, el("button", { type: "button", class: "find-item" + (heads ? " has-heads" : ""), onclick: go || (() => findGo(x)) }, el("span", { class: "find-mark", "aria-hidden": "true" }, findMark(x)),
     el("span", { class: "find-name" + (mono ? " mono" : "") }, known ? x.who + " · " + x.cardId : marked(x.name, words)),
-    el("span", { class: "find-sub", text: known ? [langShort(x.lang) + (x.repeat != null ? " #" + x.repeat : ""), x.batchId, x.createdAt ? whenShort(x.createdAt) : null, shortRun(x.runId)].filter(Boolean).join(findSep) : findSub(x) }));
+    el("span", { class: "find-sub", text: known ? [langShort(x.lang) + (x.repeat != null ? " #" + x.repeat : ""), x.batchId, x.createdAt ? whenShort(x.createdAt) : null, shortRun(x.runId)].filter(Boolean).join(findSep) : findSub(x) }), heads));
+}
+// The flowers of a tutor's version, or of a card's: the newest first, no more than a row holds (the sub line has the count).
+const HEADS_ROW = 8, HEADS_MOST = 240;
+function headsOf(x) {
+  const mine = x.kind === "tutor" ? r => (r.tutor.label || r.tutor.id) === x.label && M.versionKey(r) === x.version : r => r.card.id === x.id && r.card.version === x.version;
+  return st.dataset.runs.filter(r => !M.isCalibrationKind(r.batchKind) && mine(r)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, HEADS_MOST)
+    .map(r => kindOf(M.runView(r, st.f.version, st.dataset.latestCard, st.dataset.supersededBy)));
+}
+function headRow(kinds, size, across = kinds.length) {
+  if (!kinds.length) return null;
+  const pitch = size * .72, rows = Math.ceil(kinds.length / across), w = Math.ceil(pitch * Math.min(across, kinds.length) + size * .4), h = Math.ceil(size * (1.1 + (rows - 1) * .94)), z = size / 44;
+  const c = el("canvas", { class: "find-heads", "aria-hidden": "true" });
+  GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, w, h); kinds.forEach((k, i) => { const kind = ["good", "flawed", "fail"].includes(k) ? k : "bud", x = (i % across) * pitch, y = Math.floor(i / across) * size * .94;
+    GLASS.draw(g, { n: 0, levels: [], leaks: new Set(), left: false, kind }, { x: x + (kind === "fail" ? 14 : 20) * z, y: y + (kind === "fail" ? 26 : 34) * z, step: 1, k: (kind === "bud" ? 26 : kind === "good" ? 17.5 : 21) * z, dpr, seed: .5, face: i }); }); });
+  return c;
+}
+// ---------- what the chosen result looks like, on a sheet beside the box ----------
+// A conversation is its plant and how it began, an evaluation the cover of its dossier with its figures, a tutor and a card
+// their flowers. Only on a window with room for it, and never the only place that says something.
+let peeked = null;
+function findPeek(x) {
+  const pane = $("find-peek");
+  if (!pane.offsetParent) { peeked = null; return; }
+  const key = x ? [x.kind, x.view, x.runId, x.batchId, x.id, x.version, x.label, x.plate, x.index].join("|") : null;
+  if (key === peeked) return;
+  peeked = key;
+  const go = () => { if (x.go) x.go(); else findGo(x); }, e = x && (x.kind === "batch" || x.kind === "instrument") ? catEntry(findDossierId(x)) : null;
+  pane.go = null;
+  if (!x) { clear(pane); pane.classList.remove("on"); return; }
+  if (x.kind === "run") {
+    const r = st.dataset.runs.find(y => y.runId === x.runId), v = r && M.runView(r, st.f.version, st.dataset.latestCard, st.dataset.supersededBy);
+    if (v && M.attemptsOf(r).length) { pane.go = go; drawPeek(pane, v, null); return; }
+  }
+  clear(pane);
+  if (e) {
+    const cover = dossierCover(e, "button", { type: "button", tabindex: "-1", onclick: ev => { openFromCover(e, ev.currentTarget); closeFind(true); } });
+    pane.append(el("div", { class: "find-cover" }, cover), el("dl", { class: "find-figures" }, catFigures(e).map(([n, w]) => el("div", null, el("dt", { class: "num", text: n }), el("dd", { text: w })))), e.purpose.text ? el("p", { class: "find-about", text: remark(e.purpose.text) }) : null);
+  } else if (x.kind === "tutor" || x.kind === "card") {
+    const kinds = headsOf(x), n = k => kinds.filter(y => y === k).length, order = ["good", "flawed", "fail"], sorted = [...kinds].sort((a, b) => (order.indexOf(a) + 4) % 4 - (order.indexOf(b) + 4) % 4);
+    const said = x.kind === "card" ? st.dataset.runs.find(r => r.card.id === x.id && r.card.version === x.version && r.transcript.some(l => l.role === "student")) : null;
+    pane.append(said ? el("blockquote", { class: "find-card" }, el("p", { text: said.transcript.find(l => l.role === "student").text })) : el("p", { class: "find-who" }, el("span", { class: "find-letter", text: tutorKeys().get(x.label) || "" }), x.label),
+      headRow(sorted.slice(0, 48), 30, 12) || "", el("p", { class: "find-tally" }, order.filter(n).map(k => el("span", null, el("b", { class: "num", text: fmtInt(n(k)) }), " " + t(k)))));
+  } else pane.append(el("p", { class: "find-place" }, railMark(x.kind === "view" ? x.view : "workbench")), el("p", { class: "find-about", text: x.kind === "view" ? t("about_" + x.view) : findSub(x) }));
+  pane.classList.add("on");
 }
 // A batch can be looked at four ways: its dossier (OBS-002 B-2), its conversations, its run checks, or exported as a
 // review pack. Another evaluation's file has its dossier too.
@@ -244,40 +299,57 @@ function findGo(x, how) {
 }
 
 // ---------- keys ----------
+// One result is always the chosen one: Enter opens it, the arrow keys and the pointer move the choice.
+const findStops = () => [...$("find-results").querySelectorAll(".find-item, .find-more, .find-text")];
+let picked = null;
+function findPick(b) {
+  if (picked && picked !== b) picked.classList.remove("sel");
+  picked = b;
+  if (b) b.classList.add("sel");
+  findPeek(b && b.found ? b.found : null);
+}
+$("find-results").addEventListener("pointermove", e => { const row = e.target.closest(".find-row, .find-more, .find-text"), b = row && (row.matches(".find-row") ? row.querySelector(".find-item") : row); if (b && b !== picked && e.pointerType !== "touch") findPick(b); });
+$("find-results").addEventListener("focusin", e => { const row = e.target.closest(".find-row"), b = row ? row.querySelector(".find-item") : e.target; if (findStops().includes(b)) findPick(b); });
+$("find-input").addEventListener("focus", () => { if (picked) findPick(findStops()[0] || null); });
 function findButtons() { return [...$("find").querySelectorAll("#find-results button")]; }
 $("find-open").addEventListener("click", openFind);
 $("find-clear").addEventListener("click", () => { const i = $("find-input"); i.value = ""; findMore = new Set(); renderFindResults(); i.focus(); });
+$("find-close").addEventListener("click", () => closeFind());
 $("find").addEventListener("pointerdown", e => { if (e.target === $("find")) closeFind(); });
 $("find-input").addEventListener("input", () => {
   findMore = new Set();
   clearTimeout(findTimer);
-  findTimer = setTimeout(renderFindResults, 90);
+  findTimer = setTimeout(() => { findTimer = null; renderFindResults(); }, 90);
 });
 $("find-input").addEventListener("keydown", e => {
-  if (e.key === "ArrowDown") { const b = findButtons(); if (b.length) { e.preventDefault(); b[0].focus(); } }
+  if (e.key === "ArrowDown") { const b = findStops(); if (b.length) { e.preventDefault(); b[Math.min(b.length - 1, b.indexOf(picked) + 1)].focus(); } }
   else if (e.key === "Enter") {
     e.preventDefault();
-    clearTimeout(findTimer);
-    renderFindResults();
-    const first = $("find-results").querySelector(".find-item");
-    if (first) first.click();
+    // Typed and confirmed at once: the list catches up with the words first, and its first result is the chosen one.
+    if (findTimer) { clearTimeout(findTimer); findTimer = null; renderFindResults(); }
+    if (picked && picked.matches(".find-item")) picked.click();
   }
 });
 $("find").addEventListener("keydown", e => {
   if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeFind(); return; }
   // Tab and Shift+Tab go round inside the box: from the last result back to the input, and the other way.
   if (e.key === "Tab") {
-    const all = [$("find-input"), ...findButtons()], i = all.indexOf(document.activeElement);
+    const all = [$("find-input"), ...["find-clear", "find-close"].map($).filter(b => !b.hidden), ...findButtons()], i = all.indexOf(document.activeElement);
     if (e.shiftKey ? i <= 0 : i === all.length - 1) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
     return;
   }
   // The input's own arrow keys are handled above; only a result moves on from here.
-  if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.target === $("find-input")) return;
-  const b = findButtons(), i = b.indexOf(document.activeElement);
+  if (e.target === $("find-input") || !$("find-results").contains(e.target)) return;
+  // A letter typed on a result goes on in the input.
+  if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) { $("find-input").focus(); return; }
+  const row = e.target.closest(".find-row"), across = row ? [...row.querySelectorAll("button")] : [], at = across.indexOf(e.target);
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const b = across[at + (e.key === "ArrowRight" ? 1 : -1)]; if (b) { e.preventDefault(); b.focus(); } return; }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const b = findStops(), i = b.indexOf(row ? row.querySelector(".find-item") : e.target);
   if (i < 0) return;
   e.preventDefault();
-  if (e.key === "ArrowUp" && i === 0) $("find-input").focus();
-  else (b[e.key === "ArrowDown" ? Math.min(b.length - 1, i + 1) : i - 1]).focus();
+  if (e.key === "ArrowUp" && i <= 1) { $("find-input").focus(); $("find-results").scrollTop = 0; }
+  else b[e.key === "ArrowDown" ? Math.min(b.length - 1, i + 1) : i - 1].focus();
 });
 // Tab stays inside the box while it is open.
 $("find").addEventListener("focusout", e => {

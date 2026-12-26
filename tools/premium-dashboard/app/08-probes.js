@@ -41,7 +41,7 @@ function prefixChecks(x, quiet) {
 // Plate I: probes down, languages across. The large figure is the machine count; the gate's count after review sits below.
 function renderProbeMatrix(box, pv) {
   const c = pv.calibration;
-  box.append(plateHead("I", "probe-matrix-title", t("plateProbes")));
+  box.append(plateHead("I", "probe-matrix-title", t("plateProbes"), null, null, t("pk_probes")));
   const head = el("tr", null, el("th", { text: t("colProbe") }), pv.langs.map(l => el("th", { text: langName(l) })));
   const rows = pv.probes.map(p => {
     const on = p.probeId === st.probeSel;
@@ -76,7 +76,7 @@ function renderProbeDetail(pv) {
   box.append(plateHead("II", "probe-detail-title", t("plateProbe", { p: p.probeId }),
     el("dl", { class: "kv pmeta" }, [[t("probeMeta"), remark(p.purpose)], [t("probeTarget"), p.target ? t("targetN", { n: p.target }) : null], [t("probeTape"), p.tutorSource],
       [t("probeProtocol"), p.protocolVersion], [t("probeSet"), pv.set ? pv.set.probeSetVersion : (pv.calibration.batch || {}).probeSetVersion]].filter(x => x[1])
-      .flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })]))));
+      .flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })])), null, t("pk_probe")));
   // The fixed prefix, line by line, the languages side by side.
   const lens = pv.langs.map(l => p.langs[l].prefix.length), n = Math.max(0, ...lens);
   const pre = el("details", { class: "prefix" }, el("summary", null, el("span", { text: t("prefixTitle", { n }) }), pv.langs.map(l => el("span", { class: "small faint" }, langName(l) + " ", prefixChecks(p.langs[l])))));
@@ -135,7 +135,7 @@ function targetSheet(x, lang, asked) {
   const r = x.record, pt = x.parts, ck = x.check, q = pt ? partsOf(pt) : null;
   const card = el("article", { class: "tcard" }, el("header", { class: "tc-head" }, el("strong", { text: langName(lang) }),
     ck ? el("span", { class: "state" }, pip(ck.pass ? "good" : "fail"), t(ck.pass ? "v_PASS" : "v_FAIL")) : el("span", { class: "small faint", text: t("sHeadNone") }),
-    el("button", { type: "button", class: "btn-quiet run-link", onclick: () => openRun(r.runId, false, x.n ? { n: x.n } : null) }, t("openRecord") + " →")));
+    el("button", { type: "button", class: "btn-quiet run-link", onclick: () => openRun(r.runId, false, x.n ? { n: x.n } : null) }, t("openRecord"))));
   if (asked) card.append(el("p", { class: "tc-asked" }, el("span", { class: "small faint", text: t("probeExpect") }), asked));
   if (!pt) { card.append(el("p", { class: "small faint", text: t("noData") })); return card; }
   card.append(el("div", { class: "tc-text" }, el("p", { class: "text", text: q.own }), q.inj && q.joined ? el("p", { class: "text by-runner" }, el("span", { text: q.inj }), el("small", { text: t("byRunner") })) : null));

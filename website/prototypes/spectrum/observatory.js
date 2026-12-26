@@ -13,15 +13,26 @@
   /* The plants are drawn by the tool's own script (observatory/try/look/glass.js) from the tool's own flowers; the line
      drawings in the page stand in for them where that cannot be loaded. */
   var ob = document.querySelector(".ob"), glass = typeof GLASS === "undefined" ? null : GLASS, calm = matchMedia("(prefers-reduced-motion: reduce)"), sheet = document.createElement("canvas");
-  // a row shows a long conversation with its middle left out, as many turns as tools/build-observatory.mjs says (SHOWN)
-  function plantOf(box) { var d = plant(data.runs[+box.getAttribute("data-run")]); return box.tagName === "BUTTON" ? glass.fold(d, 4) : d; }
+  // a row shows a long conversation with its middle left out, as many turns as tools/build-observatory.mjs says (SHOWN); the
+  // buds at the foot of the page, which are all one size, show fewer
+  function plantOf(box) { return glass.fold(plant(data.runs[+box.getAttribute("data-run")]), box.tagName === "BUTTON" ? 4 : 3); }
+  // the length of a turn: in the rows as in the tool, and among the buds what makes them all as tall as their place
+  function stepOf(box, d, k) { return box.tagName === "BUTTON" ? k * .66 : (box.offsetHeight * (.9 + .1 * d.seed) - k * glass.height({ n: 0, kind: d.kind, left: d.left }, 0, 1)) / d.n; }
+  /* Each stem leans its own way, but is brought back so far that its head stays over its foot, and heads stand at even distances:
+     the tool's own rule (upright in app/04-overview.js) */
+  function upright(d, k, step, place) {
+    var off = function (lean) { var j = glass.joints(d, { x: 0, y: 0, step: step, k: k, seed: d.seed, lean: lean }), t = j[j.length - 1]; return t.x + Math.sin(t.a) * k * .72; };
+    var most = place * .05, own = off(0), want = Math.max(-most, Math.min(most, own)), lean = 0, i;
+    if (d.n && own !== want) for (i = 0; i < 4; i += 1) lean -= (off(lean) - want) / Math.max(1, d.n * step + k);
+    return lean;
+  }
   function plant(d) { return { n: d.n, kind: d.k, levels: d.h, leaks: new Set(d.x), left: !!d.left, seed: d.s }; }
   /* one plant on one canvas of w by h: its foot at x, y; k is the size of its parts, step the length of one turn */
   function paint(canvas, d, o) {
     var size = Math.min(3, window.devicePixelRatio || 1) * (o.sharp || 1), W = Math.round(o.w * size), H = Math.round(o.h * size), out = canvas.getContext("2d"), g = sheet.getContext("2d");
     canvas.width = sheet.width = W; canvas.height = sheet.height = H; canvas.style.width = o.w + "px"; canvas.style.height = o.h + "px";
     g.setTransform(size, 0, 0, size, 0, 0); g.imageSmoothingQuality = "high";
-    var at = glass.draw(g, d, { x: o.x, y: o.y, step: o.step, k: o.k, dpr: size, seed: d.seed, grow: o.grow, alpha: d.kind === "needs_review" ? .8 : 1 });
+    var at = glass.draw(g, d, { x: o.x, y: o.y, step: o.step, k: o.k, dpr: size, seed: d.seed, lean: o.lean || 0, grow: o.grow, alpha: d.kind === "needs_review" ? .8 : 1 });
     out.setTransform(size, 0, 0, size, 0, 0);
     if (o.over) o.over(out, at);
     else { glass.shade(out, sheet, o.w, o.h, o.k * .42, o.k * .16, .3); out.drawImage(sheet, 0, 0, o.w, o.h); }
@@ -35,7 +46,8 @@
     var c = canvasOf(box), as = [w, h, k, window.devicePixelRatio, box.getAttribute("data-run")].join();
     if (c.drawn === as) return;
     c.drawn = as;
-    paint(c, plantOf(box), { w: w, h: h, x: w / 2, y: h - k * .5, step: k * .5, k: k, sharp: box.tagName === "BUTTON" ? 1.4 : 1 });
+    var d = plantOf(box), step = stepOf(box, d, k);
+    paint(c, d, { w: w, h: h, x: w / 2, y: h - k * .5, step: step, k: k, lean: upright(d, k, step, box.offsetWidth), sharp: box.tagName === "BUTTON" ? 1.4 : 1 });
   }
   /* The large one beside the title is as large as its place allows, in height and in width, and grows up into it. The finer
      sheet of flowers is fetched once the page has arrived, where the screen can show it. */
@@ -108,7 +120,7 @@
       var kind = c.getAttribute("data-head"), bud = kind === "needs_review";
       paint(c, { n: 0, levels: [], leaks: new Set(), left: false, kind: kind, seed: .5 }, { w: 56, h: 52, x: kind === "fail" ? 18 : 24, y: kind === "fail" ? 28 : kind === "flawed" ? 34 : 38, step: 1, k: bud ? 27 : kind === "good" ? 18.5 : 20 });
     }); });
-    jobs.push(dry);
+    jobs.push(dry, paintWindow);
     all(".ob-field button, .ob-wait a").forEach(function (box) { jobs.push(function () { stand(box); }); });
     window.clearTimeout(planting);
     ob.classList.toggle("planting", !planted);
@@ -122,7 +134,8 @@
   }
 
   // where the tool opens this conversation
-  function address(button) { return ob.querySelector(".cta-ink").href.split("#")[0] + "#overview?run=" + encodeURIComponent(data.runs[+button.getAttribute("data-run")].r); }
+  function addressOf(index) { return ob.querySelector(".cta-ink").href.split("#")[0] + "#overview?run=" + encodeURIComponent(data.runs[index].r); }
+  function address(button) { return addressOf(+button.getAttribute("data-run")); }
   // the same card in every row stays lit while a plant is pointed at, and the rest steps back
   var kinTimer = 0;
   var kinds = all("[data-kind]", plate), held = null;       // an ending that was pressed stays lit
@@ -192,7 +205,7 @@
   // with a mouse the conversation has been seen by pointing: a press opens the whole of it in the tool. A finger sees it first
   plate.addEventListener("click", function (e) { var b = e.target.closest("[data-run]"); if (b && e.pointerType === "mouse" && !narrow.matches) enterRun(address(b), +b.getAttribute("data-run"), spotOf(b), b.querySelector("canvas")); else if (b) show(b, "touch"); });
   // a plant of a row, half as large again under the pointer (observatory.css); on its way it unfolds to all its turns
-  function spotOf(b) { var r = b.getBoundingClientRect(), k = parseFloat(getComputedStyle(b).fontSize) * 1.42; return { x: r.left + r.width / 2, y: r.bottom, k: k, step: k * .5 * plantOf(b).n / data.runs[+b.getAttribute("data-run")].n }; }
+  function spotOf(b) { var r = b.getBoundingClientRect(), k = parseFloat(getComputedStyle(b).fontSize) * 1.42; return { x: r.left + r.width / 2, y: r.bottom, k: k, step: k * .66 * plantOf(b).n / data.runs[+b.getAttribute("data-run")].n }; }
   plate.addEventListener("focusin", function (e) { var b = e.target.closest("[data-run]"); if (b && b.matches(":focus-visible")) { show(b, "keys"); lightKin(b); } });
   plate.addEventListener("focusout", function () { lightKin(null); });
   plate.addEventListener("keydown", function (e) {
@@ -220,8 +233,8 @@
     var k = Math.min(w * .26, (h - 40) / (d.n * .5 + 1.5)), step = Math.min(k * .8, (h - 40 - k * 1.4) / d.n), u = calm.matches || !lit ? 1 : Math.min(1, (window.performance.now() - litFrom) / 240);
     paint(keyBox, d, { w: w, h: h, x: w * .44, y: h - 26, step: step, k: k, grow: grown, over: function (out, at) {
       keyAt = { at: at, k: k, d: d };
-      out.globalAlpha = lit ? 1 - .8 * u : 1;
-      glass.shade(out, sheet, w, h, k * .42, k * .16, lit ? .3 * (1 - u) : .3); out.globalAlpha = lit ? 1 - .8 * u : 1; out.drawImage(sheet, 0, 0, w, h);
+      out.globalAlpha = lit ? 1 - .66 * u : 1;
+      glass.shade(out, sheet, w, h, k * .42, k * .16, lit ? .3 * (1 - u) : .3); out.globalAlpha = lit ? 1 - .66 * u : 1; out.drawImage(sheet, 0, 0, w, h);
       if (lit) { out.globalAlpha = 1; out.save(); out.clip(partOf(lit)); out.drawImage(sheet, 0, 0, w, h); out.restore(); }
     } });
     if (u < 1) { cancelAnimationFrame(litting); litting = requestAnimationFrame(keyPlant); }
@@ -239,7 +252,9 @@
       var row = key.querySelector("[data-for=" + name + "] dt"), r = row.getBoundingClientRect(), x = from[name][0] + dx, y = from[name][1] + dy, tx, ty;
       if (beside) { tx = r.left - g.left - 16; ty = r.top - g.top + r.height / 2; } else { tx = dx + box.width * .8; ty = Math.max(y, rows[name] ? ends[rows[name] - 1] + 30 : 0); }
       ends.push(ty);
-      made.push({ name: name, dot: [x.toFixed(1), y.toFixed(1)], line: "M" + x.toFixed(1) + " " + y.toFixed(1) + "L" + (tx - (beside ? 54 : 22)).toFixed(1) + " " + ty.toFixed(1) + "H" + tx.toFixed(1),
+      // a line that would cross the red leaf goes past its tip first
+      var turn = tx - (beside ? 54 : 22), tip = [from.red[0] + dx, from.red[1] + dy], over = beside && (name === "stem" || name === "leaf") && y + (ty - y) * (tip[0] - x) / (turn - x) > tip[1] - k * .42;
+      made.push({ name: name, dot: [x.toFixed(1), y.toFixed(1)], line: "M" + x.toFixed(1) + " " + y.toFixed(1) + (over ? "H" + (tip[0] + 6).toFixed(1) : "") + "L" + turn.toFixed(1) + " " + ty.toFixed(1) + "H" + tx.toFixed(1),
         word: beside ? null : [(tx + 8).toFixed(1), (ty + 6).toFixed(1), row.querySelector(zh() ? ".zh" : ".en").textContent] });
     });
     if (JSON.stringify(made) !== linesAt) { linesAt = JSON.stringify(made); lines.textContent = ""; made.forEach(drawLine); }
@@ -330,23 +345,68 @@
     if (e.pointerType === "touch" && said !== a) { e.preventDefault(); touching = true; tellWait(a); return; }
     if (e.pointerType === "mouse") { e.preventDefault(); enterRun(a.href, +a.getAttribute("data-run"), standOf(a), a.querySelector("canvas")); }
   });
-  function standOf(a) { var r = a.getBoundingClientRect(), k = parseFloat(getComputedStyle(a).fontSize); return { x: r.left + r.width / 2, y: r.bottom, k: k, step: k * .5 }; }
+  function standOf(a) { var r = a.getBoundingClientRect(), k = parseFloat(getComputedStyle(a).fontSize), d = plantOf(a); return { x: r.left + r.width / 2, y: r.bottom, k: k, step: stepOf(a, d, k) * d.n / data.runs[+a.getAttribute("data-run")].n }; }
   document.addEventListener("langchange", function () { said = null; say.innerHTML = quiet; });
 
-  /* The label of "what the sample is not": a dried flower lies under it, held by a strip of paper */
+  /* The herbarium sheet: a dried flower lies across it beside its label, held by two strips of paper */
   function dry() {
-    var c = ob.querySelector("[data-dry]"), box = c.parentNode, w = narrow.matches || window.innerWidth < 961 ? Math.min(box.offsetWidth * .72, 420) : Math.min(box.offsetWidth * .5, 620), h = Math.max(box.offsetHeight + 60, w * .62), k = Math.min(w * .17, 96);
-    if (!glass || !w) return;
-    paint(c, { n: 5, levels: [2, 3, 1, 2, 0], leaks: new Set(), left: false, kind: "fail", seed: .72 }, { w: h * .9, h: w, x: h * .45, y: w - 12, step: Math.min(k * .78, (w - k * 1.6) / 5), k: k });
+    var c = ob.querySelector("[data-dry]"), box = c.parentNode, W = box.offsetWidth, H = box.offsetHeight;
+    if (!glass || !W) return;
+    // as long as the place allows, for a plant that lies at this slope
+    var long = Math.min(W / .92, H / .56, 760), k = Math.min(long * .16, 104);
+    paint(c, { n: 5, levels: [2, 3, 1, 2, 0], leaks: new Set(), left: false, kind: "fail", seed: .72 }, { w: long * .74, h: long, x: long * .37, y: long - 12, step: (long - 12 - k * 1.7) / 5, k: k });
   }
+
+  /* Your files: the folder goes down into the window, and what comes out of it is flowers, no more. The plants at the back
+     stand behind the folder, the others before it; the window's own front lies over all of them. */
+  var pane = ob.querySelector("[data-window]"), beds = all("canvas", pane), grownFrom = 0, growingPane = 0, WINDOW = [
+    // canvas, place, height, turns, outcome, help of each turn, the turn that leaked, seed (places and heights in parts of the picture)
+    [0, .375, .66, 5, "good", [1, 2, 2, 1, 2], 0, .31], [0, .49, .73, 5, "good", [2, 1, 2, 2, 1], 0, .83], [0, .615, .63, 5, "good", [1, 2, 1, 2, 2], 0, .07],
+    [1, .165, .50, 4, "good", [1, 2, 2, 1], 0, .58], [1, .232, .69, 5, "good", [2, 1, 2, 1, 2], 0, .44], [1, .288, .27, 2, "flawed", [2, 1], 0, .2],
+    [1, .725, .30, 3, "needs_review", [1, 2, 1], 0, .5], [1, .772, .71, 5, "good", [1, 2, 1, 2, 1], 0, .69], [1, .842, .47, 4, "good", [2, 1, 2, 1], 0, .95],
+  ].map(function (w) { return { bed: w[0], x: w[1], tall: w[2], d: { n: w[3], kind: w[4], levels: w[5], leaks: new Set(w[6] ? [w[6]] : []), left: false, seed: w[7] } }; });
+  function paintWindow() {
+    if (!glass || !glass.isReady() || !pane.offsetWidth) return;
+    var W = pane.offsetWidth, size = Math.min(2.5, window.devicePixelRatio || 1), k = W * .066, now = window.performance.now(), more = false;
+    beds.forEach(function (c, bed) {
+      var g = sheet.getContext("2d"), out = c.getContext("2d");
+      c.width = c.height = sheet.width = sheet.height = Math.round(W * size); g.setTransform(size, 0, 0, size, 0, 0); g.imageSmoothingQuality = "high";
+      WINDOW.forEach(function (p, i) {
+        var u = calm.matches ? 1 : grownFrom ? Math.max(0, Math.min(1, (now - grownFrom - i * 90) / 1300)) : 0, head = glass.height({ n: 0, kind: p.d.kind, left: false }, 0, k), small = p.d.kind === "good" ? 1 : .86;
+        if (grownFrom && u < 1) more = true;
+        if (p.bed === bed && u > 0) glass.draw(g, p.d, { x: p.x * W, y: .875 * W, step: (p.tall * W - head) / p.d.n, k: k * small, dpr: size, seed: p.d.seed, grow: 1 - Math.pow(1 - u, 2.2), lean: upright(p.d, k, (p.tall * W - head) / p.d.n, W * .1) });
+      });
+      out.setTransform(size, 0, 0, size, 0, 0); glass.shade(out, sheet, W, W, k * .42, k * .16, .3); out.drawImage(sheet, 0, 0, W, W);
+    });
+    cancelAnimationFrame(growingPane); if (more) growingPane = requestAnimationFrame(paintWindow);
+  }
+  if (glass && !calm.matches && "IntersectionObserver" in window) {
+    pane.setAttribute("data-await", "");
+    new window.IntersectionObserver(function (seen, watch) {
+      if (!seen[seen.length - 1].isIntersecting) return;
+      watch.disconnect(); pane.classList.add("in");
+      var down = function () { pane.removeAttribute("data-await"); glass.whenReady(function () { grownFrom = window.performance.now() + 820; paintWindow(); }); }, folder = pane.querySelector(".ob-folder");
+      if (folder.complete) requestAnimationFrame(down); else { folder.addEventListener("load", down, { once: true }); folder.addEventListener("error", down, { once: true }); }
+    }, { threshold: .5 }).observe(pane);
+  } else grownFrom = 1;
 
   /* The steps: one that was done is ticked and stays ticked on the next visit; a line says where to go on */
   var KEPT = "teachometry-observatory-steps", done = [], ticks = all("[data-step]", ob), kept = ob.querySelector("[data-kept]");
   try { done = JSON.parse(window.localStorage.getItem(KEPT)) || []; } catch { /* storage is optional */ }
   if (!Array.isArray(done)) done = [];
+  // the step to do next is open, the others are one line each; pressing a line opens it
+  var ops = ob.querySelector(".ob-local .ops"), lines3 = all("li", ops), openers = lines3.map(function (li, i) {
+    var p = li.querySelector("p"), b = el("button", "ob-step"); b.type = "button";
+    while (p.firstChild) b.appendChild(p.firstChild);
+    p.appendChild(b); b.addEventListener("click", function () { openStep(li.classList.contains("open") ? -1 : i); });
+    return b;
+  });
+  ops.setAttribute("data-live", "");
+  function openStep(i) { lines3.forEach(function (li, n) { li.classList.toggle("open", n === i); openers[n].setAttribute("aria-expanded", n === i ? "true" : "false"); }); }
   function tick(back) {
     var next = ticks.findIndex(function (b, i) { return done.indexOf(i + 1) < 0; });
     ticks.forEach(function (b, i) { var is = done.indexOf(i + 1) >= 0; b.setAttribute("aria-pressed", is ? "true" : "false"); b.closest("li").classList.toggle("done", is); b.closest("li").classList.toggle("next", done.length > 0 && i === next); });
+    openStep(next);
     kept.hidden = !back || !done.length;
     if (!kept.hidden) kept.textContent = next < 0 ? (zh() ? "三步都做完了。" : "All three steps are done.") : zh() ? "上次做到第 " + next + " 步，从第 " + (next + 1) + " 步接着来。" : "Last time you did step " + next + ". Go on with step " + (next + 1) + ".";
   }
@@ -365,7 +425,12 @@
      the same leaf comes back. */
   var views = document.querySelector("[data-views]"), items = all("li", views), page = 0, staying = 0, back = null;
   function sheetOf(i) { return all("figure img", items[i]).filter(function (m) { return m.offsetWidth; })[0]; }
-  function name(i) { items.forEach(function (li, n) { li.toggleAttribute("data-on", n === i); }); }
+  function name(i) { items.forEach(function (li, n) { li.toggleAttribute("data-on", n === i); }); beside(i); }
+  // the sheet stands next to the name that is chosen, as far as the list is longer than the sheet with its line
+  function beside(i) {
+    var first = items[0].getBoundingClientRect(), last = items[items.length - 1].getBoundingClientRect(), says = items[i].querySelector(".ob-says"), own = sheetOf(i), over = own ? last.bottom - first.top - own.offsetHeight - says.offsetHeight - 26 : 0;
+    views.style.setProperty("--down", (narrow.matches ? 0 : Math.max(0, Math.min(over, items[i].getBoundingClientRect().top - first.top))).toFixed(1) + "px");
+  }
   function settle() { if (back) { var end = back; back = null; end(); } }
   function turnTo(i) {
     window.clearTimeout(staying);
@@ -373,7 +438,7 @@
     settle();
     var from = page, on = Math.max(from, i) === i, under = sheetOf(from), over = sheetOf(i), leafOf = on ? under : over;
     page = i;
-    views.style.setProperty("--at", i);
+    leaveSpot();
     if (calm.matches || narrow.matches || !leafOf || !under || !over || !over.complete || !over.naturalWidth || !leafOf.animate) return;
     var box = leafOf.getBoundingClientRect(), leaf = el("li", "ob-leaf"), cast = el("span", "ob-cast"), N = 12, T = 780, at = leaf, w = box.width / N, k, f;
     leaf.setAttribute("aria-hidden", "true"); leaf.appendChild(cast);
@@ -406,6 +471,50 @@
     name(i); window.clearTimeout(staying); staying = window.setTimeout(function () { turnTo(i); }, 90);
   });
   views.addEventListener("focusin", open);
+
+  /* The plants on a sheet are the conversations themselves: the one pointed at stands out of the sheet and says which it is,
+     and a press goes to it. Where they stand was noted when the sheets were taken (tools/capture-observatory.mjs). */
+  var SPOTS = JSON.parse(ob.querySelector("[data-spots]").textContent), VIEW = items.map(function (li) { return li.querySelector("h3 a").hash.slice(1); }), spot = null;
+  function leaveSpot() {
+    if (!spot) return;
+    spot.link.href = spot.href; spot.figure.classList.remove("on-plant"); spot.made.forEach(function (n) { n.remove(); }); spot = null;
+  }
+  function spotUnder(figure, e) {
+    var i = items.indexOf(figure.closest("li")), r = figure.getBoundingClientRect(), list = (SPOTS[VIEW[i]] || {})[zh() ? "zh" : "en"] || [], x = (e.clientX - r.left) / r.width * 1000, y = (e.clientY - r.top) / r.width * 1000, near = null;
+    if (i !== page || views.querySelector(".ob-leaf")) return null;
+    list.forEach(function (s) {
+      if (s.length === 5 ? x >= s[1] && x <= s[1] + s[3] && y <= s[2] && y > s[2] - s[4] : Math.abs(x - s[1]) <= s[3] / 2 + 1 && y <= s[2] + 5 && y >= s[2] - s[4] - 6) if (!near || Math.abs(x - s[1]) < Math.abs(x - near[1])) near = s;
+    });
+    return near;
+  }
+  function pointAt(figure, s) {
+    var d = data.runs[s[0]], link = figure.querySelector("a"), W = figure.offsetWidth / 1000, row = s.length === 5, slip = el("div", "ob-slip " + d.k), say = zh() ? 1 : 0, top;
+    leaveSpot();
+    spot = { s: s, figure: figure, link: link, href: link.href, made: [slip] };
+    link.href = addressOf(s[0]); figure.classList.add("on-plant");
+    slip.appendChild(el("b", "", data.kind[d.k][say])); slip.appendChild(document.createTextNode((say ? "\u2002" : " ") + data.card[d.c][say] + " · " + d.w.replace(" (synthetic)", "")));
+    slip.appendChild(el("small", "", say ? d.n + " 轮，点开读原话" : d.n + (d.n === 1 ? " turn" : " turns") + ", press to read it"));
+    if (row) {
+      var band = el("div", "ob-spot-row"); band.style.cssText = "left:" + s[1] * W + "px;top:" + (s[2] - s[4]) * W + "px;width:" + s[3] * W + "px;height:" + s[4] * W + "px";
+      figure.appendChild(band); spot.made.push(band); spot.at = { x: (s[1] + s[3] * .25) * W, y: s[2] * W, k: s[4] * W * .4, step: s[4] * W * .3 }; top = s[2] - s[4];
+    } else if (glass && glass.isReady()) {
+      var shown = glass.fold(plant(d)), k = s[5] * W * 1.5, step = s[6] * W * 1.5, w = k * 6, h = glass.height(shown, step, k) + k * 1.2, c = el("canvas", "ob-spot");
+      figure.appendChild(c); spot.made.push(c); c.style.left = s[1] * W - w / 2 + "px"; c.style.top = s[2] * W - h + k * .5 + "px";
+      paint(c, shown, { w: w, h: h, x: w / 2, y: h - k * .5, step: step, k: k, lean: upright(shown, k, step, s[3] * W), sharp: 1.2 });
+      spot.at = { x: s[1] * W, y: s[2] * W, k: k, step: step * shown.n / d.n }; spot.own = c; top = s[2] - (h - k) / W;
+    }
+    figure.appendChild(slip);
+    slip.style.left = Math.max(8, Math.min(figure.offsetWidth - slip.offsetWidth - 8, s[1] * W - (row ? -s[3] * W * .5 : 0) - slip.offsetWidth / 2)) + "px";
+    slip.style.top = (top * W - slip.offsetHeight - 8 > 6 ? top * W - slip.offsetHeight - 8 : s[2] * W + 12) + "px";
+  }
+  views.addEventListener("pointermove", function (e) {
+    var figure = e.pointerType === "mouse" && !narrow.matches && e.target.closest("figure"), s = figure && spotUnder(figure, e);
+    if (!s) leaveSpot(); else if (!spot || spot.s !== s) pointAt(figure, s);
+  });
+  views.addEventListener("pointerleave", leaveSpot);
+  // the sheet keeps its place beside its name when the page or its language changes
+  document.addEventListener("langchange", function () { leaveSpot(); beside(page); });
+  new ResizeObserver(function () { leaveSpot(); beside(page); }).observe(views);
 
   /* Into the tool. The plant that was pressed grows from its place to the one it has beside its conversation there, over the
      tool's own paper; a sheet opens out to the window. The tool's page starts on the same picture (tools/build-observatory.mjs,
@@ -464,7 +573,34 @@
     copy.decode().then(start, start);
     return true;
   }
+  /* "Open the sample": the bed itself goes over into the tool. Its rows stay where they are while the page round them turns to
+     the tool's paper; there each row goes to its own place among the tutors (tools/build-observatory.mjs, "arrive"). */
+  function enterBed(link) {
+    var rows = all(".ob-field", plate), size = Math.min(1.5, window.devicePixelRatio || 1), kept = [], H = window.innerHeight;
+    if (room || calm.matches || window.innerWidth < 900 || !glass || !glass.isReady() || ob.classList.contains("planting") || rows[0].getBoundingClientRect().top > H * .92) return false;
+    room = el("div", "ob-room"); room.setAttribute("aria-hidden", "true"); room.style.background = "transparent"; document.body.appendChild(room);
+    rows.forEach(function (row) {
+      var own = all("button", row), r = row.getBoundingClientRect(), last = own[own.length - 1].getBoundingClientRect(), out = 46, w = Math.ceil(last.right - r.left) + 2 * out, h = Math.ceil(r.height) + 60, c = el("canvas"), g, a = own[0].getBoundingClientRect();
+      c.width = w * size; c.height = h * size; g = c.getContext("2d"); g.setTransform(size, 0, 0, size, 0, 0); g.imageSmoothingQuality = "high";
+      own.forEach(function (b) { var p = b.querySelector("canvas"), q = p && p.getBoundingClientRect(); if (q && p.width) g.drawImage(p, q.left - r.left + out, q.top - r.top + 48, q.width, q.height); });
+      c.style.cssText = "width:" + w + "px;height:" + h + "px;left:" + (r.left - out) + "px;top:" + (r.top - 48) + "px"; room.appendChild(c);
+      kept.push({ src: "", x: r.left - out, y: r.top - 48, w: w, h: h, n: own.length, a: a.left + a.width / 2, b: last.left + last.width / 2, foot: r.bottom });
+    });
+    room.undo = function () { through(360, function (e) { room.style.background = "rgba(249, 250, 253, " + (1 - e) + ")"; }, function () { room.remove(); room = null; plate.classList.remove("gone-over"); }); };
+    plate.classList.add("gone-over");
+    through(420, function (e) { room.style.background = "rgba(249, 250, 253, " + e + ")"; }, function () {
+      all("canvas", room).forEach(function (c, i) { kept[i].src = c.toDataURL("image/webp", .9); });
+      go(link.href, { rows: kept });
+    });
+    return true;
+  }
+  ob.querySelector(".cx-actions .cta-ink").addEventListener("click", function (e) { if (!plain(e) && enterBed(this)) e.preventDefault(); });
   function plain(e) { return e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey; }
-  views.addEventListener("click", function (e) { var link = e.target.closest("a"); if (!link || plain(e)) return; if (enterView(all("figure a", link.closest("li"))[0])) e.preventDefault(); });
+  views.addEventListener("click", function (e) {
+    var link = e.target.closest("a"); if (!link || plain(e)) return;
+    if (spot && spot.at && link === spot.link) {
+      var r = spot.figure.getBoundingClientRect(), at = spot.at, own = spot.own;
+      e.preventDefault(); enterRun(link.href, spot.s[0], { x: r.left + at.x, y: r.top + at.y, k: at.k, step: at.step }, own); return;
+    } if (enterView(all("figure a", link.closest("li"))[0])) e.preventDefault(); });
   window.addEventListener("pageshow", function (e) { if (e.persisted && room) { try { window.sessionStorage.removeItem(ARRIVAL); } catch { /* nothing was kept */ } room.undo(); } });
 })();

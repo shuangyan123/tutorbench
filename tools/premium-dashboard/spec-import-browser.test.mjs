@@ -74,6 +74,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
         assert.ok(r, "on the page: " + selector);
         await sleep(60);
         await page.click(r.x, r.y);
+        await page.drawn();
         await sleep(200);
       },
       // A button inside scope whose words match, pressed with the mouse.
@@ -88,6 +89,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
         assert.ok(r, "a button " + re + " in " + scope);
         await sleep(60);
         await page.click(r.x, r.y);
+        await page.drawn();
         await sleep(200);
       },
       // The text typed or pasted as a person would: the value set, then the input event the page listens to.

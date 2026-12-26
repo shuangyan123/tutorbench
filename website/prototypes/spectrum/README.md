@@ -485,19 +485,24 @@ Its copy is `OBSERVATORY` in
   how that conversation went, while the same card's plants stay lit in every row and the rest step back. A click (on a
   phone, the link under the conversation) opens that conversation in the tool, by its run id in the address. The five rows are
   one height: a long conversation shows its first turns and its last, never without a turn that leaked, and the number at the gap
-  counts them all. On a phone each tutor is one line that slides sideways. The large flower fills the place over its row, up to the bar. From 1500 px
+  counts them all. The bed is set as the tool sets it (one place per plant, the same folds), so *Open the sample* carries its rows over
+  into the tool, each to its own tutor (`enterBed`, and `ARRIVAL_SCRIPT` in the build script). On a phone each tutor is one line that slides sideways. The large flower fills the place over its row, up to the bar. From 1500 px
   the first screen is wider than the page's column. What the pointer passes over never moves the page: the conversation has a place of one height
   (a long one is told with fewer messages), the views' names stay where they are, and on a phone the plant that was touched
   stays under the finger; the hit test points at every one of them. The flowers are the tool's own (`observatory/try/look/glass.js` and its parts sheet, drawn
   on canvases by `observatory.js`); each also has a line drawing in the page, shown without scripts or if the sheet
   does not arrive. The pictures of the views and the plate's data are taken from the tool by
   `tools/capture-observatory.mjs` (4:3 sheets that end after their last whole row; then to WebP by hand, with a
-  1074 px version of each); run it after a change to the sample or to a view. The sheets lie in one book: choosing a view
-  turns a page to it, a press on the sheet opens that view in the tool. Each view's line unfolds under its own name, in a
-  place kept for it, and up to 760 px the views are cards swiped sideways. Opening a plant grows it from where it stands into
+  1074 px version of each); run it after a change to the sample or to a view. It also writes where each plant stands on its
+  sheet (`tools/observatory-spots.json`), so a plant pointed at there says its conversation and opens it. On a phone a card shows the
+  part of its sheet that can be read (`CORNER` in the build script). The sheets lie in one book: choosing a view
+  turns a page to it, a press on the sheet opens that view in the tool. Each view's name carries the question it answers, its
+  text stands under the sheet, and the sheet moves down beside the name chosen; up to 760 px the views are cards swiped sideways. Opening a plant grows it from where it stands into
   the one on the tool's conversation page. The four outcomes under the plate are buttons that light their plants; the key's
   plant grows turn by turn when it comes into view, and lines run from its parts to their words. A step of *Run it yourself*
-  can be ticked off; the ticks stay in this browser (`teachometry-observatory-steps`). On a first visit
+  can be ticked off; the ticks stay in this browser (`teachometry-observatory-steps`). A step that is done folds and the next one opens.
+  The window box beside *Read in your browser* is `render/windowbox.py` (three layers: the window, the folder, the window's front; 1700 px and
+  900 px WebP), with the tool's own flowers drawn between them; the folder is laid in as it comes into view. On a first visit
   `observatory-guide.js` points at three things in the tool, once.
 - `observatory/try/` is the tool itself in demo mode (`tools/premium-dashboard`, see its README):
   its `index.html` with the site's bar and language rule; its scripts, its look (`look/`: styles, pictures and

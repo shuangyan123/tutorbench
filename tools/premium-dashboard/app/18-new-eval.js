@@ -22,7 +22,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, fig, NURSERY, fmtInt, oneOf, langShort, DEMO, M, PR, WB, WB_CAL_FIELDS, clear, crypto, el, ident, leadTitle, neProto, prChooser, prLive, prSwitch,
+/* global $, svg, fig, NURSERY, fmtInt, oneOf, langShort, DEMO, M, PR, WB, WB_CAL_FIELDS, clear, crypto, el, ident, leadTitle, neProto, prChooser, prLive, prSwitch,
   preBlock, render, renderProto, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd,
   wbConfirm, wbConfirmed, wbErrorWord, wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate,
   wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState, wbTakePlan, wbTouch, wbUsd, workbenchAvailable */
@@ -621,7 +621,7 @@ function neQuickRows(form, d, r) {
   form.append(neRow("tutor", t("wbTutors"), neChoices("radio", "ne-tutor", neTutorItems(c), d.tutors || [], neRefreshAfter(v => { d.tutors = [v]; })), { group: true }));
   form.append(...neCardRows(d));
   form.append(neRow("lang", t("wbLanguages"), neChoices("radio", "ne-lang", neLangItems(c.languages), d.languages || [], neRefreshAfter(v => { d.languages = [v]; })), { group: true }));
-  form.append(neRow("repeats", t("wbRepeats"), neNumber("ne-repeats", d.repeats, "1", "1", v => { d.repeats = v; }), { for: "ne-repeats", tip: t("neRepeatsTip") }));
+  form.append(neRow("repeats", t("wbRepeats"), neSteps(neNumber("ne-repeats", d.repeats, "1", "1", v => { d.repeats = v; })), { for: "ne-repeats", tip: t("neRepeatsTip") }));
   form.append(neRunRow(d));
   const j = neJudgeRow(d, r);
   if (j) form.append(j);
@@ -636,7 +636,7 @@ function neFullRows(form, d, r) {
   const target = el("div", { class: "wb-target", role: "radiogroup", "aria-labelledby": "ne-k-target" }, ...["run", "calibrate"].map(v => el("label", { class: "wb-seg" + (d.target === v ? " on" : "") },
     el("input", { type: "radio", name: "ne-target", id: "ne-target-" + v, value: v, checked: d.target === v, onchange: () => { d.target = v; neTouch(); neRender(); } }), t("wbTarget_" + v))));
   form.append(neRow("target", t("wbTarget"), target, { note: d.target === "calibrate" ? t("neTargetCalNote") : null }));
-  form.append(neRow("purpose", t("nePurpose"), el("input", { id: "ne-purpose", type: "text", value: d.purpose || "", autocomplete: "off", oninput: e => { d.purpose = e.target.value; neTouch(); neRefresh(); } }),
+  form.append(neRow("purpose", t("nePurpose"), el("input", { id: "ne-purpose", type: "text", value: d.purpose || "", placeholder: " ", autocomplete: "off", oninput: e => { d.purpose = e.target.value; neTouch(); neRefresh(); } }),
     { for: "ne-purpose", tip: t("nePurposeTip") }));
   form.append(neRow("elig", t("neEligibility"), el("span", { class: "ne-fixed", text: t("neEligFull") }), { note: t("neEligFullNote") }));
   group("scope");
@@ -649,7 +649,7 @@ function neFullRows(form, d, r) {
     const cur = d.languages || [];
     d.languages = on ? [...cur, v] : cur.filter(x => x !== v);
   })), { group: true, note: d.languages && d.languages.some(l => !c.languages.includes(l)) ? t("neLangAdded") : null }));
-  form.append(neRow("repeats", t("wbRepeats"), neNumber("ne-repeats", d.repeats, "1", "1", v => { d.repeats = v; }), { for: "ne-repeats", tip: t("neRepeatsTip") }));
+  form.append(neRow("repeats", t("wbRepeats"), neSteps(neNumber("ne-repeats", d.repeats, "1", "1", v => { d.repeats = v; })), { for: "ne-repeats", tip: t("neRepeatsTip") }));
   group("panel");
   form.append(neFixed(c, d, false));
   group("budget");
@@ -676,9 +676,22 @@ function neFullRows(form, d, r) {
 }
 // A number field: empty is null where the config may leave the value out; a value that is not a number keeps the
 // field's text and is reported by the page's checks.
+// A small whole number: a step down and up beside it, and drawn sideways with the mouse it goes along.
+function neSteps(input) {
+  const set = v => { const n = Math.max(Number(input.min) || 0, v); if (!Number.isSafeInteger(n) || String(n) === input.value) return; input.value = String(n); input.dispatchEvent(new window.Event("input", { bubbles: true })); };
+  const step = (by, d) => { const s = svg("svg", { class: "ico", viewBox: "0 0 20 20", "aria-hidden": "true" }); s.append(svg("path", { d })); return el("button", { type: "button", class: "ne-by", tabindex: "-1", "aria-label": t(by < 0 ? "neLess" : "neMoreOne"), onclick: () => set((Number(input.value) || 0) + by) }, s); };
+  input.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "mouse" || e.button || document.activeElement === input) return;
+    const x = e.clientX, from = Number(input.value) || 0; let went = false;
+    const move = ev => { const d = Math.round((ev.clientX - x) / 13); if (!went && Math.abs(ev.clientX - x) < 6) return; went = true; ev.preventDefault(); set(from + d); };
+    const up = () => { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); document.removeEventListener("pointercancel", up); if (went) input.blur(); };
+    document.addEventListener("pointermove", move); document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
+  });
+  return el("span", { class: "ne-steps" }, step(-1, "M5 10h10"), input, step(1, "M5 10h10M10 5v10"));
+}
 function neNumber(id, value, step, min, set, opts) {
   const o = opts || {};
-  return el("input", { id, type: "number", step, min, value: value ?? "", inputmode: "decimal", class: "ne-num",
+  return el("input", { id, type: "number", step, min, value: value ?? "", placeholder: " ", inputmode: "decimal", class: "ne-num",
     oninput: e => { const s = e.target.value; set(s === "" ? (o.empty ? null : NaN) : Number(s)); neTouch(); neRefresh(); } });
 }
 // The settings most runs leave alone: the batch id (a new id starts a new ledger entry) and the output folder.
@@ -686,7 +699,7 @@ function neAdvanced(d, keys) {
   const ne = neState();
   const det = el("details", { class: "ne-adv", open: ne.advOpen ? true : null }, el("summary", { text: t(d.mode === "quick" ? "neAdjust" : "neAdvanced") }));
   det.addEventListener("toggle", () => { ne.advOpen = det.open; });
-  const field = (k, label, tip) => neRow("adv-" + k, label, el("input", { id: "ne-adv-" + k, type: "text", class: "mono", value: d[k] || "", spellcheck: "false", autocomplete: "off",
+  const field = (k, label, tip) => neRow("adv-" + k, label, el("input", { id: "ne-adv-" + k, type: "text", class: "mono", value: d[k] || "", placeholder: " ", spellcheck: "false", autocomplete: "off",
     oninput: e => { d[k] = e.target.value.trim(); if (k === "batchId") d.autoId = false; neTouch(); neRefresh(); } }), { for: "ne-adv-" + k, tip });
   for (const k of keys) det.append(k === "batchId" ? field("batchId", t("wbBatchId"), t("wbBatchIdTip")) : field("out", t("wbOut"), t(d.mode === "quick" ? "neOutQuickTip" : "neOutTip")));
   det.append(el("p", { class: "ne-note small" }, t("neAdvMore"), " ", el("button", { type: "button", class: "btn-quiet ne-link", onclick: () => setView("workbench") }, t("viewWorkbench"))));

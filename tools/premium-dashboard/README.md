@@ -635,11 +635,12 @@ The page reports instead of trusting:
 
 ## The look
 
-OBS-003 changed how the Observatory looks and moves, and nothing about how it reads or scores: no file under `model.js`, `dossier.js` or the other pure parts changed for it. The decisions are in [DECISIONS.zh-CN.md](DECISIONS.zh-CN.md) §22 to §25.
+OBS-003 changed how the Observatory looks and moves, and nothing about how it reads or scores: no file under `model.js`, `dossier.js` or the other pure parts changed for it. The decisions are in [DECISIONS.zh-CN.md](DECISIONS.zh-CN.md) §22 to §26.
 
 - **Everything is served from beside the page.** No picture or typeface comes from another server, the page works from `file://`, and scripts still may connect to nothing on the website. The page's policy names the page's own place for pictures and typefaces (`img-src`, `font-src`), nothing else. A flower's parts come as two sheets: `specimen.webp` for the plates, and `specimen-large.webp`, loaded only when a conversation is opened.
 - **When a picture is missing** the words stay: every plant is a button with its own name, every table says its state in words.
 - **Movement** runs on the clock, never per frame, so it takes the same time on a 60 Hz and a 160 Hz screen. With *reduce motion* set in the system nothing flies, grows or fades in.
+- **The website's bed walks in.** *Open the sample* on the site's page hands the tool pictures of its five rows and where they stand (`teachometry-arrival` in `sessionStorage`, read once). Plate I leaves its rows empty while `globalThis.arrivingBed` is set (`glassFields`, `app/04-overview.js`); once each row has come to its tutor the tool draws its own. Rows or plants that do not match are not moved. The script is in `website/prototypes/spectrum/tools/build-observatory.mjs`; opened any other way the tool is unchanged.
 - **A press is never lost.** While one view gives way to the next the browser hands every press to the page as a whole; `motion.js` ends the movement and passes the press on to what lies under the pointer.
 - **Words before codes.** The page's own words are plain ones; a file's codes stay in the hover or under *Technical details*. The synthetic sample writes a few remarks in English only: a Chinese page shows them in Chinese (`SAMPLE_ZH`, `app/01-words.js`), and a remark from any other file is shown as written.
 - **Light only.** Narrow windows keep every word; tables become stacked entries below 860 px.

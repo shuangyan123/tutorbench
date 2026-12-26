@@ -60,12 +60,13 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, p
       eval: expr => page.evaluate(expr),
       // A function run in the page with its arguments passed as values (never spliced into the code).
       call: (fn, ...args) => page.call(fn, ...args),
-      open: (id, ch) => page.call((i, c) => { openDossier(i, c); return true; }, id, ch ?? null),
+      open: async (id, ch) => { await page.call((i, c) => { openDossier(i, c); return true; }, id, ch ?? null); await page.drawn(); },
       pick: (selector, value) => page.call((q, v) => { const n = document.querySelector(q); n.value = v; n.dispatchEvent(new Event("change")); return true; }, selector, value),
       key: async name => {
         const [key, vk, text] = KEYS[name];
         await page.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: key, windowsVirtualKeyCode: vk, text });
         await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: vk });
+        await page.drawn();
         await sleep(120);
       },
       type: async text => { await page.send("Input.insertText", { text }); await sleep(150); },
@@ -83,6 +84,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, p
         assert.ok(r, "on the page: " + selector);
         await sleep(60);
         await page.click(r.x, r.y);
+        await page.drawn();
         await sleep(200);
       },
       sample: async () => {
@@ -409,15 +411,13 @@ test("links to a dossier wait for their data, the back button works, each chapte
     assert.equal(await h.eval("window.scrollY"), y, "back where it was");
     // The address is history: Back goes to the place before.
     await h.eval("location.hash = '#catalogue'; true");
-    await sleep(300);
-    assert.equal(await h.eval("st.view"), "catalogue");
+    await h.until("st.view === 'catalogue' && document.querySelector('.cat-row')", "the catalogue, from the address");
     await h.eval("history.back(); true");
-    await sleep(400);
+    await h.until("st.view === 'dossier' && document.querySelector('.rail-ch')", "the dossier, from Back");
     assert.deepEqual(await h.eval("[st.view, st.dossier.id, st.dossier.ch]"), ["dossier", "premium/synthetic-calibration-16", "evidence"]);
     // A dossier the open data does not have: the catalogue, not an empty page.
     await h.eval("location.hash = '#dossier?d=premium%2Fno-such-batch'; true");
-    await sleep(300);
-    assert.equal(await h.eval("st.view"), "catalogue");
+    await h.until("st.view === 'catalogue' && document.querySelector('.cat-row')", "the catalogue, not an empty page");
   });
 });
 
@@ -764,7 +764,7 @@ test("the desk says running only as the files do: a batch file that says so, a p
     assert.equal(of("fx-open")[1], "no end in the progress file");
     assert.match(of("fx-open")[2], /^\d+ \/ 48$/u, "how far the progress file's last line says");
     assert.match(await h.eval("document.querySelector('#desk-running .desk-sub[data-tip]').getAttribute('data-tip')"), /cut off/u, "and that it may have been cut off");
-    assert.match(await h.eval("document.querySelector('#desk-needs .desk-asof').textContent"), /^Read at /u, "as of when the files were read");
+    assert.match(await h.eval("document.querySelector('#desk-needs .desk-asof').textContent"), /^Read (?:just now|\d+ minutes ago)$/u, "as of when the files were read");
     await h.click("#desk-running .desk-run:first-of-type .cat-open");
     assert.equal(await h.eval("st.dossier.ch"), "execution");
     // Records without a batch file: no state can be read, and the catalogue's state column says why.

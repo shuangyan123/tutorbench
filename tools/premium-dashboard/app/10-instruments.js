@@ -2,8 +2,8 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, clear, code, crossLight, el, newTip, openDossier, pip, st, svg, syncHash, t, when, whenShort */
-/* exported techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrumentFile */
+/* global GLASS, goChapter, goChapter, timeEl, timed, plateNo, $, clear, code, crossLight, el, newTip, openDossier, pip, st, svg, syncHash, t */
+/* exported leafBed, techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrumentFile */
 
 // ---------- Other evaluations ----------
 // Each file is drawn on its own plate in its own unit: a TutorEval case run, a Health dimension score, a P1 judge
@@ -33,7 +33,7 @@ const breakParts = name => {
   return parts;
 };
 const breakable = name => breakParts(name).flatMap((part, i) => (i ? [el("wbr"), part] : [part]));
-const dot = " · ";
+const dot = " · ", held = "\u00a0· ";   // held: on a narrow card a line ends with the dot, none begins with it
 
 // ---------- loading ----------
 // One JSON file from a folder: an instrument, a broken one (named in the warnings) or not one at all (false).
@@ -88,7 +88,7 @@ function plateLink(n) {
 function instHead(n, kind, title, extra) {
   const id = plateIdOf(n) + "-title";
   return el("header", { class: "plate-head" }, el("div", { class: "title" },
-    el("span", { class: "plate-no", text: t("instPlateNo", { n: roman(n), k: t("kind_" + kind) }) }),
+    plateNo(roman(n), t("kind_" + kind)),
     el("h2", { id, tabindex: "-1", text: title })), extra || null);
 }
 const identV = (text, cls, tip) => el("span", { class: "ident-v" + (cls ? " " + cls : "") + (tip ? " hint" : ""), text, "data-tip": tip, tabindex: tip ? "0" : null });
@@ -165,12 +165,12 @@ function headlineOf(row) {
   if (row.kind === "tutor-health") {
     // With partial coverage the score is the score on the assessed evidence, never the tutor's overall health.
     const score = h.healthScore == null ? "n/a" : h.healthScore + "/100";
-    const lead = h.overall === "determined" ? t("hOverallShort", { s: score }) : t("hUndeterminedShort") + dot + t("hAssessedScoreShort", { s: score });
-    return [gatePip(h.gate), el("span", { text: lead + dot + t("gate_" + h.gate) + dot + t("cov_" + h.coverage) })];
+    const lead = h.overall === "determined" ? t("hOverallShort", { s: score }) : t("hUndeterminedShort") + held + t("hAssessedScoreShort", { s: score });
+    return [gatePip(h.gate), el("span", { text: lead + held + t("gate_" + h.gate) + held + t("cov_" + h.coverage) })];
   }
   if (row.kind === "tutor-eval") return [el("span", { text: [t("instOverallShort", { s: score2(h.overallScore) }), h.checked === false && h.overallScore != null ? t("instUnchecked") : null,
-    t("instPassedOf", { p: h.passed, n: h.of }), h.errors ? t("instErrorsN", { n: h.errors }) : null].filter(Boolean).join(dot) })];
-  return [p1Pip(h.status), el("span", { text: t("p1s_" + h.status) + dot + t("instPositionsOf", { a: h.attempted, n: h.of }) })];
+    t("instPassedOf", { p: h.passed, n: h.of }), h.errors ? t("instErrorsN", { n: h.errors }) : null].filter(Boolean).join(held) })];
+  return [p1Pip(h.status), el("span", { text: t("p1s_" + h.status) + held + t("instPositionsOf", { a: h.attempted, n: h.of }) })];
 }
 // Every kind of result on a ruler of its own: the graduations are that kind's unit (points out of 100, case runs, judge
 // positions) and the cursor stands at what the file says. Lengths on different rulers mean nothing beside each other.
@@ -194,7 +194,7 @@ function ruler(row) {
 }
 function instIndex(inst) {
   const list = el("nav", { class: "inst-list", "aria-label": t("instList") }, inst.rows.map((r, i) => el("button", { type: "button", class: "inst-item", "aria-current": i === st.instSel ? "true" : null, onclick: () => pickThen(i) },
-    el("span", { class: "inst-kind", text: t("kind_" + r.kind) }), el("span", { class: "inst-when", text: r.at ? whenShort(r.at) : "—" }),
+    el("span", { class: "inst-kind", text: t("kind_" + r.kind) }), el("span", { class: "inst-when", ...timed(r.at) }),
     el("span", { class: "inst-who", text: r.who || "—" }), el("span", { class: "inst-path mono", text: r.path || "" }),
     el("span", { class: "state inst-head" }, ...headlineOf(r)), ruler(r))));
   const pickThen = i => { pickInstrument(i); const p = $(plateIdOf(i + 1)); if (p && p.getBoundingClientRect().top > window.innerHeight * .8) p.scrollIntoView({ block: "start" }); };
@@ -329,7 +329,7 @@ function evalPlate(x, n, nums) {
     [t("eJudge"), judge, "mono"],
     [t("hEvaluator"), x.evaluatorVersion, "mono"],
     [t("eRunsPerK"), String(x.runsPerCase)],
-    [t("eStarted"), x.startedAt ? when(x.startedAt) : null],
+    [t("eStarted"), x.startedAt ? timeEl(x.startedAt) : null],
     [t("hScoring"), shortIdentity(x.scoringIdentity), "mono", x.scoringIdentity],
     report ? [t("eHealth"), plateLink(nums.get(report))] : null,
     [t("instFile"), x.path, "mono"],
@@ -398,6 +398,29 @@ function evalPlate(x, n, nums) {
   }
   return sec;
 }
+// A leaf for each case run, the longest first: as long as its score is high, red where the answer was given away, faint
+// where nothing could be scored. In a dossier a press opens the case (n is the plate it is on); in the catalogue it is a picture.
+const LEAF_MOST = 80;
+function leafBed(x, n) {
+  if (!x || !x.cases || !x.cases.length) return null;
+  const worth = c => (c.status === "error" || c.overallScore == null ? -1 : c.overallScore), list = [...x.cases].sort((a, b) => worth(b) - worth(a) || a.caseId.localeCompare(b.caseId)), some = list.slice(0, LEAF_MOST);
+  const W = n ? 92 : 40, H = n ? 128 : 74;
+  const leaf = c => {
+    const pic = el("canvas", { "aria-hidden": "true" }), s = worth(c), long = s < 0 ? .3 : .3 + .7 * Math.min(1, s);
+    GLASS.whenReady(() => {
+      const L = GLASS.fit(document.createElement("canvas"), W, H), k = (H - 14) / 1.54 * long, lean = (GLASS.seedOf(c.caseId) - .5) * .3;
+      L.g.save(); if (s < 0) L.g.globalAlpha = .38; L.g.translate(W * .5, H - 5); L.g.rotate(-1.09 + lean); GLASS.part(L.g, c.answerLeakage ? "leak3r" : "leaf3r", k, L.dpr); L.g.restore();
+      const { g } = GLASS.fit(pic, W, H); GLASS.shade(g, L.g.canvas, W, H, n ? 6 : 3, n ? 3 : 2, .3); g.drawImage(L.g.canvas, 0, 0, W, H);
+    });
+    return pic;
+  };
+  const said = c => [c.caseId + (x.runsPerCase > 1 ? " #" + c.runIndex : ""), c.status === "error" ? t("rr_ERROR") : c.overallScore == null ? t("leafNone") : t("leafScore", { s: score2(c.overallScore) }), c.answerLeakage ? t("leafLeak") : null].filter(Boolean).join(dot);
+  if (!n) return el("figure", { class: "leaf-few" }, some.slice(0, 48).map(leaf));
+  return el("figure", { class: "leaf-bed" }, el("figcaption", { text: t(x.cases.some(c => c.answerLeakage) ? "leafBedRed" : "leafBed") }),
+    el("ol", null, some.map(c => el("li", { class: worth(c) < 0 ? "none" : null }, el("button", { type: "button", "aria-label": said(c), onclick: () => { goChapter("diagnostics"); goCase(n, c.caseId, c.runIndex); } }, leaf(c),
+      el("b", { class: "num", text: worth(c) < 0 ? "—" : score2(c.overallScore) }), el("span", { class: "leaf-id", text: c.caseId }))))),
+    list.length > LEAF_MOST ? el("p", { class: "small faint", text: t("leafMore", { n: list.length - LEAF_MOST }) }) : null);
+}
 const caseRowId = (n, caseId, runIndex) => plateIdOf(n) + "-case-" + String(caseId).replace(/[^a-zA-Z0-9_-]/gu, "_") + "-" + (runIndex || 1);
 // From a finding to the case run it came from, on the TutorEval plate: scrolled to and marked for a moment.
 function goCase(n, caseId, runIndex) {
@@ -422,8 +445,8 @@ function p1Plate(x, n) {
     x.measuredVerdict ? [t("pMeasured"), x.measuredVerdict, "mono", t("pMeasuredTip")] : null,
     [t("pStop"), x.stopReason ? code(x.stopReason) : t("pStopNone")],
     x.reason ? [t("pReason"), x.reason, "mono"] : null,
-    [t("pLastCall"), x.ledger.lastCall ? when(x.ledger.lastCall) : null],
-    [t("pLastActivity"), x.ledger.lastActivity ? when(x.ledger.lastActivity) : null],
+    [t("pLastCall"), x.ledger.lastCall ? timeEl(x.ledger.lastCall) : null],
+    [t("pLastActivity"), x.ledger.lastActivity ? timeEl(x.ledger.lastActivity) : null],
     [t("instFile"), x.path, "mono"]]));
   // One tick per planned position, in three runs: with response evidence, attempted without it, not attempted.
   const p = x.positions;

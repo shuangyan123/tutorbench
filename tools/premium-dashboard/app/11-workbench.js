@@ -3,7 +3,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, CODES, GLASS, M, NURSERY, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort,
+/* global T, plateNo, $, CODES, GLASS, M, NURSERY, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort,
   leadTitle, mark, neRefresh, openDossier, openRun, openSettings, pip, preOfAnswer, rcRevoke, render, renderNewLive,
   renderRailFoot, renderStatus, roman, rrRevoke, rrWatch, spGate, st, t, teActive, techDetails, verAfterHello, verSync,
   whenShort */
@@ -305,9 +305,11 @@ const wbDot = " · ";
 // The title asks what the plate answers; the batch it is about stands under it, small, as its number.
 function wbHead(n, kindKey, title, extra, id) {
   return el("header", { class: "plate-head" }, el("div", { class: "title" },
-    el("span", { class: "plate-no", text: t("wbPlateNo", { n: roman(n), k: t(kindKey) }) }),
-    el("h2", { id: "wb-" + n + "-title", tabindex: "-1", text: title }), id ? el("p", { class: "plate-id mono", text: id }) : null), extra || null);
+    plateNo(roman(n), t(kindKey)),
+    el("h2", { id: "wb-" + n + "-title", tabindex: "-1", text: title }), id ? el("p", { class: "plate-id mono", text: id, hidden: st.view === "workbench" && id === wbLead() }) : null), extra || null);
 }
+// The batch the page is about stands once, under its title; a plate names one only when it is about another.
+const wbLead = () => { const p = wbPicked(), e = wbCurrent(), w = wbState(); return (p && p.batchId) || (e && e.plan.batchId) || (w.base && w.base.config.batchId) || null; };
 function wbSection(n) { return el("section", { class: "sec wb-plate", id: "wb-" + n, "aria-labelledby": "wb-" + n + "-title" }); }
 async function wbCopy(btn, text) {
   let ok = false;
@@ -318,8 +320,10 @@ async function wbCopy(btn, text) {
     try { ok = document.execCommand("copy"); } catch { ok = false; }
     ta.remove();
   }
-  const label = btn.textContent;
+  const label = btn.textContent, words = btn.closest(".wb-cmd, .ver-cmd, .start-cmd, .set-copy"), took = ok && words && words.querySelector("code, pre, .wb-cmd-v");
   btn.textContent = ok ? t("wbCopied") : t("linkCopyFailed");
+  // What was taken lights up for a moment, so it is seen, and not only said, which words they were.
+  if (took) { took.classList.remove("took"); void took.offsetWidth; took.classList.add("took"); setTimeout(() => took.classList.remove("took"), 1400); }
   setTimeout(() => { btn.textContent = label; }, 1400);
 }
 // A command on its own line, selectable, with a copy button. Shown even where a button can run it: the page and the
@@ -332,9 +336,14 @@ function wbCmd(label, text, opts) {
     typed(text),
     el("button", { type: "button", class: "btn-quiet wb-copy", onclick: e => wbCopy(e.currentTarget, text) }, t("wbCopy")));
 }
-// Typed on a strip of paper: a long line breaks between two options, never inside one. A press anywhere on it copies it all.
+// Typed on a strip of paper, an option to a line; pointed at, it says what the option is for. A press anywhere copies it all.
 function typed(text) {
-  const parts = text.replace(/; /gu, ";\n").split(/(?= '--)|\n/u), paper = el("code", { class: "wb-cmd-v mono" }, parts.flatMap((x, i) => [i && !x.startsWith(" ") ? " " : null, el("span", { class: "typed-part", text: x })]));
+  const parts = text.replace(/; /gu, ";\n").split(/(?= '--)|\n/u), paper = el("code", { class: "wb-cmd-v mono" }, parts.flatMap((x, i) => {
+    const m = /^( '--([a-z-]+)')( '.*')?$/u.exec(x), tip = m && T[st.lang]["arg_" + m[2]] || null;
+    // A long name stays whole in one line; what does not fit goes from its middle, never from its end.
+    const long = m && m[3] && m[3].length > 26 ? [m[1], el("span", { class: "tvs" }, el("span", { class: "tv" }, m[3].slice(0, -22)), el("span", { class: "tv-end" }, m[3].slice(-22)))] : [x];
+    return [i && !x.startsWith(" ") ? " " : null, el("span", { class: "typed-part" + (m ? " arg" : ""), "data-tip": tip ? tip + (m[3] ? "\n" + m[3].trim().slice(1, -1) : "") : null }, long)];
+  }));
   paper.addEventListener("click", () => { if (!String(window.getSelection() || "")) paper.parentElement.querySelector(".wb-copy")?.click(); });
   return paper;
 }
@@ -358,7 +367,7 @@ function renderWorkbench() {
   wbHoldRedraws(box);
   // The view's name is in the rail and the page bar, and the environment in Settings: the plates start at once, after
   // a line that appears only when something stops work (OBS-002 B-1R).
-  box.append(el("div", { id: "wb-alert", class: "wb-alert-box" }), el("div", { class: "wb-mast" }, leadTitle("wb-lead", "wbLead")), wbSetup(), el("div", { id: "wb-live", class: "wb-live" }));
+  box.append(el("div", { id: "wb-alert", class: "wb-alert-box" }), el("div", { class: "wb-mast" }, leadTitle("wb-lead", "wbLead"), el("p", { class: "plate-id mono", id: "wb-batch" })), wbSetup(), el("div", { id: "wb-live", class: "wb-live" }));
   renderWorkbenchLive();
 }
 function renderWorkbenchLive() {
@@ -366,7 +375,9 @@ function renderWorkbenchLive() {
   if (!live) return;
   const entry = wbCurrent(), plan = entry ? entry.plan : null;
   wbFollow(plan);
-  clear(live).append(wbPlanPlate(entry), wbMoneyPlate(plan), wbProgressPlate(plan));
+  const lead = wbLead(), name = $("wb-batch");
+  if (name) { name.textContent = lead || ""; name.hidden = !lead; for (const n of document.querySelectorAll("#wb-1 .plate-id")) n.hidden = n.textContent === lead; }
+  clear(live).append(...[wbPlanPlate(entry), wbMoneyPlate(plan), wbProgressPlate(plan), wbByHand(entry)].filter(Boolean));
   wbAlert();
 }
 // What stops work here (the helper lost, a Core without the plan or progress contract), above the plates, with the way
@@ -459,11 +470,11 @@ function wbVariables(base) {
   const val = k => (e[k] !== undefined ? e[k] : c[k]);
   const onEdit = (k, v) => { if (v === undefined || JSON.stringify(v) === JSON.stringify(c[k])) delete e[k]; else e[k] = v; w.saved = null; wbTouch(); wbSetupActions(); renderWorkbenchLive(); };
   const num = (k, step, label, tip) => el("label", { class: "wb-field small-field", for: "wb-v-" + k }, el("span", { class: "wb-field-k", text: label, "data-tip": tip || null }),
-    el("input", { id: "wb-v-" + k, type: "number", min: "0", step, value: val(k) ?? "", inputmode: "decimal",
+    el("input", { id: "wb-v-" + k, type: "number", min: "0", step, value: val(k) ?? "", placeholder: " ", inputmode: "decimal",
       oninput: ev => { const x = ev.target.value === "" ? null : Number(ev.target.value); onEdit(k, x === null && c[k] === null ? undefined : Number.isFinite(x) ? x : c[k]); } }));
   const box = el("div", { class: "wb-vars" });
   box.append(el("label", { class: "wb-field", for: "wb-v-batch" }, el("span", { class: "wb-field-k", text: t("wbBatchId"), "data-tip": t("wbBatchIdTip") }),
-    el("input", { id: "wb-v-batch", type: "text", class: "mono", value: val("batchId"), spellcheck: "false", oninput: ev => onEdit("batchId", ev.target.value.trim()) })));
+    el("input", { id: "wb-v-batch", type: "text", class: "mono", value: val("batchId"), placeholder: " ", spellcheck: "false", oninput: ev => onEdit("batchId", ev.target.value.trim()) })));
   const langs = val("languages");
   box.append(el("div", { class: "wb-field" }, el("span", { class: "wb-field-k", text: t("wbLanguages") }),
     // Each language by its own name only (UX-01); the config keeps its code.
@@ -479,8 +490,7 @@ function wbVariables(base) {
       el("input", { type: "checkbox", checked: chosen.includes(m.id), onchange: ev => { const cur = e.tutors ?? allIds, next = ev.target.checked ? allIds.filter(x => cur.includes(x) || x === m.id) : cur.filter(x => x !== m.id); onEdit("tutors", JSON.stringify(next) === JSON.stringify(allIds) ? undefined : next); } }),
       el("span", { class: "mono", text: m.id }), el("span", { class: "faint small", text: [m.label, m.provider + "/" + m.model].filter(Boolean).join(wbDot) }))))));
   box.append(ident([[t("wbStudent"), c.student ? c.student.id + wbDot + c.student.model : "—", "mono"],
-    [t("wbJudges"), c.judges.map(j => j.id).join(", ") + (c.alternates.length ? " + " + c.alternates.map(j => j.id).join(", ") : ""), "mono"]]),
-    techDetails("wb-setup", ident([[t("wbPrices"), c.prices, "mono"], [t("wbKind"), c.kind, "mono"]])));
+    [t("wbJudges"), c.judges.map(j => j.id).join(", ") + (c.alternates.length ? " + " + c.alternates.map(j => j.id).join(", ") : ""), "mono"]]));
   return box;
 }
 // A key typed into a field of the form (before the field is left): the plans no longer stand for the form, and the
@@ -882,6 +892,7 @@ function wbPlanPlate(entry, opts) {
   sec.append(wbHead(2, "wbKindPlan", plan ? wbAnswer(plan) : t("wbPlanNone"), pickPlan, plan ? plan.batchId || t("wbPlanNoBatch") : null));
   if (o.note) sec.append(o.note);
   if (!plan) {
+    if (o.empty) sec.classList.add("folded");
     sec.append(el("p", { class: "small faint", text: o.empty || (picked ? t("wbPlanNoneFor", { b: picked.batchId }) : w.helper ? t("wbPlanEmptyHelper") : t("wbPlanEmptyFile")) }));
     return sec;
   }
@@ -944,14 +955,28 @@ function wbPlanPlate(entry, opts) {
   sec.append(el("div", { class: "wb-cmds" },
     wbCmd(t("wbRunCmd"), o.hold ? null : cmd.powershell, { tip: t("wbRunCmdTip"),
       none: plan.command.executionRequiresAuthorization ? t("wbRunAuth") : plan.status === "blocked" ? t("wbRunBlocked") : o.hold || t("wbArgvOnly") })));
-  sec.append(techDetails("wb-plan", ident([
-    [t("wbKind"), plan.kind || "—", "mono"],
-    [t("wbConfigSha"), plan.configSha256 || "—", "mono"],
-    [t("wbCommit"), plan.generatedBy.gitCommit || "—", "mono"],
-    ledgerOff ? null : [t("wbLedger"), ledgerText, null, plan.ledger.snapshotIdentity],
-    [t("wbFile"), entry.path, "mono"]]),
-    cmd.powershell || plan.status === "blocked" ? null : wbCmd("argv", JSON.stringify(cmd.argv))));
+  if (opts) sec.append(techDetails("wb-plan", ident(wbPlanFacts(entry)), cmd.powershell || plan.status === "blocked" ? null : wbCmd("argv", JSON.stringify(cmd.argv))));
   return sec;
+}
+const wbPlanFacts = ({ plan, path }) => [
+  [t("wbKind"), plan.kind || "—", "mono"], [t("wbConfigSha"), plan.configSha256 || "—", "mono"], [t("wbCommit"), plan.generatedBy.gitCommit || "—", "mono"],
+  plan.ledger.status === "unavailable" ? null : [t("wbLedger"), t("wbLedger_" + plan.ledger.status) + (plan.ledger.batchStatus ? wbDot + plan.ledger.batchStatus : ""), null, plan.ledger.snapshotIdentity], [t("wbFile"), path, "mono"]];
+// The page's last part, for whoever types the commands themselves: what the config and the plan are to the engineer, and the
+// same run, stop and resume as lines to copy. One fold, closed at first: the plan's own plate has the command to run.
+function wbByHand(entry) {
+  const w = wbState(), plan = entry ? entry.plan : null, c = w.base ? w.base.config : null;
+  if (!plan && !c) return null;
+  const s = plan && wbStream(plan), cmd = plan && WB.runCommand(plan), facts = [...(c ? [[t("wbPrices"), c.prices, "mono"], plan ? null : [t("wbKind"), c.kind, "mono"]] : []), ...(plan ? wbPlanFacts(entry) : [])];
+  const fold = techDetails("wb-plan", ident(facts), plan ? el("div", { class: "wb-manual" }, ...wbLines(plan, s && s.state ? s.state.phase : "none", null)) : null, plan && !cmd.powershell && plan.status !== "blocked" ? wbCmd("argv", JSON.stringify(cmd.argv)) : null);
+  fold.querySelector("summary").textContent = t("wbHand");
+  return el("section", { class: "sec wb-hand", id: "wb-hand" }, fold);
+}
+// Running, stopping and withdrawing a stop, as lines for PowerShell.
+function wbLines(plan, phase, hold) {
+  const cmd = WB.runCommand(plan), marks = WB.stopCommands(wbOutOf(plan), plan.batchId || "");
+  return [wbCmd(phase === "stopped" ? t("wbCmdResume") : t("wbCmdRun"), hold ? null : cmd.powershell,
+    { none: plan.command.executionRequiresAuthorization ? t("wbRunAuth") : hold && plan.status !== "blocked" ? hold : t("wbRunBlocked") }),
+  marks ? wbCmd(t("wbCmdStop"), marks.create, { tip: t("wbCmdStopTip") }) : null, marks ? wbCmd(t("wbCmdUnstop"), marks.remove) : null].filter(Boolean);
 }
 // Seats down, card and language across, one place per repeat in the order the runner visits them. state gives a place's
 // state in the nursery (look/nursery.js), word what it is in words.
@@ -969,7 +994,7 @@ function wbMatrix(plan, how) {
   for (const seat of m.seats) {
     const tutor = plan.tutors.find(x => x.id === seat);
     body.append(el("tr", null, el("th", { scope: "row", class: "wb-seat" }, el("span", { class: "mono", text: seat }),
-      tutor ? el("span", { class: "faint small", text: tutor.requestedModel }) : null),
+      tutor && tutor.requestedModel !== seat ? el("span", { class: "faint small", text: tutor.requestedModel }) : null),
       ...m.cols.map(c => {
         const jobs = m.cell(seat, c);
         if (big) {
@@ -1027,25 +1052,33 @@ function wbMoneyPlate(plan) {
     fig(t("wbWithin"), t("wbWithin_" + within), b.simulated ? t("wbSimulated") : null, { cls: "word wb-within-" + within, tip: t("wbWithinTip_" + within) })));
   const rows = WB.callRows(plan);
   if (rows.length) {
-    const body = el("tbody");
+    // What each model may cost at most stands on one thin ruler, one after another: the last one ends where the worst case ends.
+    const body = el("tbody"), costs = rows.map(r => (r.transport == null || r.perAttemptUsd == null ? null : r.transport * r.perAttemptUsd)), whole = costs.every(c => c != null) ? costs.reduce((a, c) => a + c, 0) : 0;
+    let at = 0;
+    const share = r => {
+      const c = costs[rows.indexOf(r)], from = at; at += c || 0;
+      if (!(whole > 0)) return null;
+      return el("td", { class: "wb-share" }, el("span", { class: "wb-share-line", "data-tip": t("wbShareTip", { u: wbUsd(c), p: Math.round(c / whole * 100) }) }, el("i", { class: c / whole < .02 ? "thin" : null, style: `left:${(from / whole * 100).toFixed(2)}%;width:${Math.max(.4, c / whole * 100).toFixed(2)}%` })));
+    };
     for (const role of WB.ROLES) {
       const rs = rows.filter(r => r.role === role);
       if (!rs.length) continue;
-      body.append(el("tr", { class: "fam" }, el("th", { colspan: "5", scope: "colgroup" }, t("role_" + role),
+      body.append(el("tr", { class: "fam" }, el("th", { colspan: whole > 0 ? "6" : "5", scope: "colgroup" }, t("role_" + role),
         el("span", { class: "faint", text: wbDot + wbUsd(env.byRole[role]) }))));
       for (const r of rs) body.append(el("tr", null,
         el("th", { scope: "row" }, el("span", { class: "mono", text: r.model }), r.simulated ? el("span", { class: "wb-sim small", text: t("wbSimShort"), "data-tip": t("wbSimulated") }) : null),
         el("td", { class: "num", "data-tip": r.basisLogical, text: r.logical == null ? "—" : String(r.logical) }),
         el("td", { class: "num", "data-tip": r.basisTransport, text: r.transport == null ? "—" : String(r.transport) }),
         el("td", { class: "num", text: wbUsd(r.perAttemptUsd) }),
-        el("td", { class: "num faint", text: String(r.outputTokens) })));
+        el("td", { class: "num faint", text: String(r.outputTokens) }), share(r)));
     }
     sec.append(el("div", { class: "wb-calls-box" }, el("table", { class: "wb-calls" },
       el("thead", null, el("tr", null, el("th", { scope: "col", text: t("wbModel") }),
         el("th", { scope: "col", class: "num", "data-tip": t("wbLogicalTip") }, el("span", { class: "hint", text: t("wbLogical") })),
         el("th", { scope: "col", class: "num", "data-tip": t("wbTransportTip") }, el("span", { class: "hint", text: t("wbTransport") })),
         el("th", { scope: "col", class: "num", "data-tip": t("wbPerAttemptTip") }, el("span", { class: "hint", text: t("wbPerAttempt") })),
-        el("th", { scope: "col", class: "num", text: t("wbOutTokens") }))), body)));
+        el("th", { scope: "col", class: "num", text: t("wbOutTokens") }),
+        whole > 0 ? el("th", { scope: "col", class: "wb-share", text: t("wbShare", { u: wbUsd(whole) }) }) : null)), body)));
   }
   return sec;
 }
@@ -1112,7 +1145,7 @@ function wbProgressPlate(plan, opts) {
   const ctx = { batchId: batch, out: stream && stream.live ? w.live.out : null, plan, n0, latest };
   const rows = wbExecRows(s, ctx);
   if (rows.length) sec.append(wbInvocations(s, rows, ctx), wbExecPanel(rows, s, ctx));
-  sec.append(wbControls(plan, stream, s, running, o.entry !== undefined ? o : { ...o, entry: wbCurrent(), form: wbFormNow, replan: wbMakePlan, confirmHere: true }));
+  sec.append(wbControls(plan, stream, s, running, o.entry !== undefined ? o : { ...o, entry: wbCurrent(), form: wbFormNow, replan: wbMakePlan, confirmHere: true, byHand: true }));
   sec.append(el("p", { class: "plate-foot", text: [t("wbFile"), stream ? stream.path : wbOutOf(plan) + "/progress/" + plan.batchId + ".jsonl"].join(" ") }));
   return sec;
 }
@@ -1270,12 +1303,33 @@ function wbInvocations(s, rows, ctx) {
         "aria-label": t(open ? "wbExecHideAria" : "wbExecViewAria", { i: row.i || "—", id: row.id.slice(0, 8) }),
         onclick: () => { w.execSel = open ? null : row.id; wbLiveRedraw(); if (!open) wbExecFocus(); } }, t(open ? "wbExecHide" : "wbExecView")))));
   });
+  const line = wbCourse(rows, times, ctx);
   const head = ["#", "wbInvId", "wbInvStart", "wbInvTook", "wbInvFrom", "wbInvTo", "wbInvEnd", "wbInvAttr", "wbInvIssues", ""];
-  return el("div", { class: "wb-inv-box" }, el("table", { class: "wb-inv" },
-    el("caption", { class: "wb-inv-cap small faint", text: t("wbInvCaption") }),
+  return el("div", { class: "wb-inv-box" }, line, el("table", { class: "wb-inv" },
+    el("caption", { class: "wb-inv-cap small faint" }, el("span", { text: t("wbInvCaption") })),
     el("thead", null, el("tr", null, ...head.map(k => el("th", { scope: "col",
       class: k === "wbInvFrom" || k === "wbInvTo" || k === "wbInvTook" || k === "#" ? "num" : null, "data-tip": k === "wbInvTook" ? t("wbInvTookTip") : k === "wbInvAttr" ? t("wbInvAttrTip") : null },
       k === "#" || !k ? k : k === "wbInvTook" || k === "wbInvAttr" ? el("span", { class: "hint", text: t(k) }) : t(k))))), body));
+}
+// The batch's course on one line, from its first place to its last: a stretch for each execution, and a knot where it stopped
+// or ended. A press on a knot opens that execution below.
+function wbCourse(rows, times, ctx) {
+  const w = wbState(), total = ctx.latest ? ctx.latest.jobsTotal : ctx.plan ? ctx.plan.counts.jobs : 0, runs = rows.filter(r => r.inv && r.inv.start && r.inv.last);
+  if (!total || !runs.length) return null;
+  const pc = n => Math.max(0, Math.min(100, n / total * 100)).toFixed(2) + "%", box = el("ol", { class: "wb-course", "aria-label": t("wbCourse") });
+  let before = -99, up = false;
+  for (const r of runs) {
+    const from = r.inv.start.jobsDone, to = r.inv.last.jobsDone, end = r.inv.terminal, took = times[r.i - 1], x = to / total * 100, open = w.execSel === r.id;
+    up = x - before < 24 ? !up : false; before = x;
+    const why = end ? (end.event === "batch_end" ? t("wbEndComplete") : code(end.reason)) : t("wbEndOpen");
+    box.append(el("li", { class: "wb-leg" + (end ? end.event === "batch_end" ? " done" : " cut" : " going") + (up ? " up" : "") + (x > 72 ? " late" : ""), style: `--from:${pc(from)};--to:${pc(to)}` }, el("i", { class: "leg", "aria-hidden": "true" }),
+      el("button", { type: "button", class: "wb-knot", "aria-expanded": String(open), "aria-controls": "wb-exec-" + ctx.n0, "aria-label": [t("wbCourseN", { i: r.i }), why, to + " / " + total].join(", "),
+        onclick: () => { w.execSel = open ? null : r.id; wbLiveRedraw(); if (!open) wbExecFocus(); } }, el("span", { class: "knot", "aria-hidden": "true" }),
+      el("span", { class: "said" }, el("b", { text: why }), el("span", { class: "num", text: [fmtInt(to) + " / " + fmtInt(total), r.inv.first ? whenShort(r.inv.first.at) : null, took && took.ms != null ? wbClock(took.ms) : null].filter(Boolean).join(wbDot) })))));
+  }
+  const last = runs[runs.length - 1].inv.last.jobsDone;
+  if (last < total) box.append(el("li", { class: "wb-rest", style: `--from:${pc(last)}` }, el("span", { text: t("wbCourseLeft", { n: fmtInt(total - last) }) })));
+  return box;
 }
 // After a press of View: the opened execution's heading takes the focus, once it is drawn.
 function wbExecFocus() { setTimeout(() => { const h = document.querySelector(".wb-exec-title"); if (h) h.focus({ preventScroll: false }); }, 0); }
@@ -1478,12 +1532,8 @@ function wbControls(plan, stream, s, running, opts) {
   }
   // The same steps by hand, for a run started from the launcher or a page opened as a file. A command line has no
   // confirmation of the helper's (B4-CORE): it is the person's own.
-  const manual = el("details", { class: "wb-manual", open: !w.helper ? true : null }, el("summary", { text: t("wbManual") }),
-    wbCmd(phase === "stopped" ? t("wbCmdResume") : t("wbCmdRun"), hold ? null : cmd.powershell,
-      { none: plan.command.executionRequiresAuthorization ? t("wbRunAuth") : hold && plan.status !== "blocked" ? hold : t("wbRunBlocked") }),
-    marks ? wbCmd(t("wbCmdStop"), marks.create, { tip: t("wbCmdStopTip") }) : null,
-    marks ? wbCmd(t("wbCmdUnstop"), marks.remove) : null);
-  box.append(manual);
+  // On the workbench they stand once, at the foot of the page (wbByHand).
+  if (!o.byHand) box.append(el("details", { class: "wb-manual", open: !w.helper ? true : null }, el("summary", { text: t("wbManual") }), ...wbLines(plan, phase, hold)));
   return box;
 }
 // ---------- continuing after a stop (UX-02, the founder's Windows hands-on) ----------

@@ -12,7 +12,7 @@
 // repeat, and never grants research eligibility or a causal reading. Calibration and probe batches are compared in
 // app/07 (unchanged).
 "use strict";
-/* global kindOf, judgeEl, judgeName, steady, cellButton, $, DROPS, M, PAGE_BASE, VERDICT_ORDER, byCard, catalogueNow, cellPick, ciText, clear, code,
+/* global plateNo, kindOf, judgeEl, judgeName, steady, cellButton, $, DROPS, M, PAGE_BASE, VERDICT_ORDER, byCard, catalogueNow, cellPick, ciText, clear, code,
   collectInstruments, colon, dropTabs, el, focusCell, langShort, load, loadSample, mark, openRun, pct, plateHead,
   promptName, relayout, render, select, shortHash, specimen, st, svg, t, tOr, textBox, verdictMark, whyText, wireField */
 /* exported cmpOpenDemo, cmpPickers, cmpSideList, cmpTabs, renderCompare, foldRest, sideStrip */
@@ -46,7 +46,7 @@ const cmpIsDemo = () => !!st.source && st.source.demo === "compare";
 const cellLabel = cell => { const [id, lang] = cell.split("/"); return id.replace(/@.*/, "") + " · " + langShort(lang); };
 // With the card's version, where cells of several versions can stand in one list.
 const cellLabelV = cell => { const [id, lang] = cell.split("/"); return id.replace("@", " ") + " · " + langShort(lang); };
-const cmpStep = (no, text, note) => el("div", { class: "cmp-step" }, el("h3", null, el("span", { class: "cmp-no", text: no }), text),
+const cmpStep = (no, text, note, kind) => el("div", { class: "cmp-step plate-part" }, plateNo(no, t("pk_" + kind)), el("h3", { text }),
   note ? el("p", { class: "small muted", text: note }) : null);
 
 // Every run of the loaded data as the selected judge configuration counts it. The overview's filters (batch, language,
@@ -97,7 +97,7 @@ function cmpBanner() {
   return el("div", { class: "cmp-demo", role: "note" },
     el("p", null, el("strong", { text: t("cmpSampleKicker") }), " ", t("cmpSampleText")),
     el("button", { type: "button", class: "btn-quiet", disabled: st.cmpDemoLoading === true ? "" : null, onclick: () => cmpOpenDemo() },
-      (st.cmpDemoLoading === true ? t("cmpDemoLoading") : t("cmpDemoOpen")) + " →"),
+      (st.cmpDemoLoading === true ? t("cmpDemoLoading") : t("cmpDemoOpen"))),
     st.cmpDemoLoading === "failed" ? el("span", { class: "small cmp-warn", text: t("cmpDemoFailed") }) : null);
 }
 
@@ -175,18 +175,18 @@ function renderCompare() {
   if (chk.ok) { book.append(cmpRates(res, read, A, B)); box.append(el("p", { class: "small muted cmp-heads-note", text: t(res.matched.cells === 1 ? "cmpCommonNoteOne" : "cmpCommonNote", { n: res.matched.cells }) })); }
 
   // I. What is compared: what the records hold for each side.
-  box.append(cmpStep("I", t("cmpStepCond"), t("cmpScope", { v: st.f.version || "—" })), cmpSides(A, B, chk.ok ? res : null, replaced), cmpSettings(A, B, chk.ok ? res : null));
+  box.append(cmpStep("I", t("cmpStepCond"), t("cmpScope", { v: st.f.version || "—" }), "cond"), cmpSides(A, B, chk.ok ? res : null, replaced), cmpSettings(A, B, chk.ok ? res : null));
 
   // II. The comparison's status, as the contract gives it: confirmed changes, unknown and conflicting conditions.
-  box.append(cmpStep("II", t("cmpStepStatus")), cmpStatus(res, chk, read, A, B));
+  box.append(cmpStep("II", t("cmpStepStatus"), null, "status"), cmpStatus(res, chk, read, A, B));
   // Nothing more is shown from an answer the page could not read.
   if (!chk.ok) return;
 
   // III. What the rates count: the common scored cases and every run, the denominators apart, and the cases that did not match.
-  box.append(cmpStep("III", t("cmpStepResult"), t("cmpResultSource")), cmpResults(res, A, B));
+  box.append(cmpStep("III", t("cmpStepResult"), t("cmpResultSource"), "result"), cmpResults(res, A, B));
 
   // IV. Case by case: every case either side ran; one opens both sides' conversations side by side.
-  box.append(cmpStep("IV", t("cmpStepCases"), t("cmpCasesNote")));
+  box.append(cmpStep("IV", t("cmpStepCases"), t("cmpCasesNote"), "cases"));
   cmpCases(box, res, A, B, rerender);
 }
 
@@ -288,7 +288,7 @@ function cmpSlip(res, chk, read) {
   return el("div", { class: "cmp-slip", "data-status": chk.ok ? res.status : "invalid", role: "note" }, el("span", { class: "core-mark", "aria-hidden": "true" }),
     el("div", null, el("p", { class: "slip-head" }, el("strong", { text: chk.ok ? CX.statusLabel(res.status, st.lang) : t("cmpInvalid") }), chk.ok && read !== "single" ? el("span", { text: t("cmpReadDesc") }) : null),
       el("p", { class: "slip-why", text: chk.ok ? cmpWhy(res) : t("cmpInvalidWhy", { r: chk.rule }) })),
-    el("button", { type: "button", class: "btn-quiet", onclick: down }, t("cmpSlipMore") + " ↓"));
+    el("button", { type: "button", class: "btn-quiet", onclick: down }, t("cmpSlipMore")));
 }
 
 // The contract's status, its three lists, the evidence eligibility, and how the numbers may be read.
@@ -478,7 +478,7 @@ function laneHead(s, v, runs, choose) {
   const rep = x => (x.record.repeat && x.record.repeat.index != null ? x.record.repeat.index : "—");
   return el("div", { class: "lane " + s + " lane-head" },
     el("div", { class: "lane-title" }, el("span", { class: "mk-label " + s, text: S }), mark(v), el("span", { class: "faint", text: "#" + rep(v) }),
-      el("button", { type: "button", class: "btn-quiet lane-open", "data-tip": v.record.runId, onclick: () => openRun(v.record.runId) }, t("cmpLaneOpen") + " →")),
+      el("button", { type: "button", class: "btn-quiet lane-open", "data-tip": v.record.runId, onclick: () => openRun(v.record.runId) }, t("cmpLaneOpen"))),
     runs.length > 1 ? el("div", { class: "tabs lane-runs", role: "group", "aria-label": t("cmpRunsLabel", { s: S, n: runs.length }) },
       runs.map(x => el("button", { type: "button", class: "tab", "data-run": x.record.runId, "aria-pressed": x === v ? "true" : "false", onclick: () => choose(x.record.runId) },
         t("cmpRunTab", { i: rep(x) }), " ", mark(x)))) : null);

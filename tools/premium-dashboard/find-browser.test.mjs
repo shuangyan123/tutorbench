@@ -66,6 +66,7 @@ async function withPage(run) {
         }, name, sub);
         assert.ok(box, "a result " + name + " · " + sub);
         await page.click(box.x, box.y);
+        await page.drawn();
         await sleep(200);
       },
       // Presses the sample button, as a person would, and waits until the sample is open.

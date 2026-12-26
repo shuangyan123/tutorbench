@@ -67,6 +67,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url, origin }
         assert.ok(r, "on the page: " + selector);
         await sleep(60);
         await page.click(r.x, r.y);
+        await page.drawn();
         await sleep(200);
       },
       fill: async (selector, value) => {
@@ -94,6 +95,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url, origin }
         assert.ok(r, "a button " + re + " in " + scope);
         await sleep(60);
         await page.click(r.x, r.y);
+        await page.drawn();
         await sleep(200);
       },
     };
@@ -242,7 +244,7 @@ test("with the helper (N9-B normal): the helper's receipt names the execution an
       assert.match(first[1], new RegExp("^Opened from execution 1 \\(" + run.id.slice(0, 8) + ", 6 · page snapshot, read at \\d\\d:\\d\\d:\\d\\d\\): this is the cumulative dossier of batch " + batch + ", other executions' records included, and every figure here is the batch's; the records this execution clearly committed are listed only in the workbench's execution history\\.$", "u"));
       await h.eval("goChapter('execution'); true");
       await h.until(() => !!document.querySelector("#dos-execution .de-exec"), "chapter VI");
-      assert.match(await h.text("#dos-execution .de-exec"), new RegExp("^" + run.id.slice(0, 8) + " · 6 · page snapshot, read at \\d\\d:\\d\\d:\\d\\d Open in the workbench →$", "u"));
+      assert.match(await h.text("#dos-execution .de-exec"), new RegExp("^" + run.id.slice(0, 8) + " · 6 · page snapshot, read at \\d\\d:\\d\\d:\\d\\d Open in the workbench$", "u"));
       // Back in the workbench from there: the same execution opened.
       await h.click("#dos-execution .de-exec-go");
       await h.until(id => st.view === "workbench" && st.wb.execSel === id && !!document.querySelector("#wb-exec-4 .wb-exec"), "the execution again", 100, [run.id]);
@@ -565,7 +567,7 @@ test("with the helper (R01, receipt freshness): current only while the workbench
         assert.match(await h.text(".dos-head .dos-limits li"), limit);
         await h.eval("goChapter('execution'); true");
         await h.until(() => !!document.querySelector("#dos-execution .de-exec"), "chapter VI");
-        assert.match(await h.text("#dos-execution .de-exec"), new RegExp("^" + id8 + " · 4 · page snapshot, read at \\d\\d:\\d\\d:\\d\\d Open in the workbench →$", "u"));
+        assert.match(await h.text("#dos-execution .de-exec"), new RegExp("^" + id8 + " · 4 · page snapshot, read at \\d\\d:\\d\\d:\\d\\d Open in the workbench$", "u"));
         assert.equal(await h.call(() => document.querySelector("#dos-execution .de-exec .wb-attr").getAttribute("data-tip")),
           "A receipt this page read earlier, not a ledger check made now. The page asks the helper only while the workbench or the new evaluation follows the run; here it asks nothing.");
         assert.deepEqual(await shownAttr(h), ["snapshot"], "no attribution on screen is current");

@@ -493,7 +493,9 @@ function evidencePlate(e) {
   if (s.data !== st.dataset) { if (s.data) evRevoke(); s.data = st.dataset; }
   rcEnsure();
   sec.append(el("div", { class: "tabs ev-tiers", role: "group", "aria-label": t("evTierLabel") }, EV.TIERS.map(k => el("button", { type: "button", class: "tab", "data-tier": k,
-    "aria-pressed": k === tier ? "true" : "false", onclick: () => { s.tier = k; evRedraw('.ev-tiers [data-tier="' + k + '"]'); } }, t("evTier_" + k)))));
+    "aria-pressed": k === tier ? "true" : "false", onclick: () => { s.tier = k; evRedraw('.ev-tiers [data-tier="' + k + '"]'); } },
+  // What one gets, as thick as it is: a single sheet, a few, a tied bundle.
+  el("span", { class: "ev-pile", "aria-hidden": "true" }, Array.from({ length: { summary: 1, analysis: 4, case: 9 }[k] }, (_, i) => el("i", { style: `--i:${i}` }))), t("evTier_" + k)))));
   sec.append(el("p", { class: "ev-what", text: t("evTierWhat_" + tier) }));
   const out = s.outs.get(e.batchId) || "";
   sec.append(outBlock(e, out));
@@ -627,7 +629,7 @@ function casesBlock(e, F, b, shaOf) {
     const n = picksOf(e.batchId).length;
     return el("div", { class: "block ev-cases-block" }, el("h3", { text: t("evPicked", { n }) }),
       el("p", { class: "small muted", text: t(n ? "evPickedWait" : "evPickedNone") }),
-      el("p", { class: "small" }, el("button", { type: "button", class: "link-btn", onclick: () => goChapter("evidence") }, t("evPickGo") + " →")));
+      el("p", { class: "small" }, el("button", { type: "button", class: "link-btn", onclick: () => goChapter("evidence") }, t("evPickGo"))));
   }
   const box = el("div", { class: "block ev-cases-block" }, el("h3", { text: t("evPicked", { n: F.cases.length }) }));
   if (!F.cases.length) box.append(el("p", { class: "small muted", text: t("evPickedNone") }));
@@ -643,7 +645,7 @@ function casesBlock(e, F, b, shaOf) {
         el("td", null, el("button", { type: "button", class: "btn-quiet ev-unpick", onclick: () => { togglePick(e.batchId, c.runId); evRedraw(".ev-cases-block h3"); } }, t("evUnpick"))));
     })))));
   if (F.casesMissing) box.append(el("p", { class: "small muted", text: t("evPickedGone", { n: F.casesMissing }) }));
-  box.append(el("p", { class: "small" }, el("button", { type: "button", class: "link-btn", onclick: () => goChapter("evidence") }, t("evPickGo") + " →")));
+  box.append(el("p", { class: "small" }, el("button", { type: "button", class: "link-btn", onclick: () => goChapter("evidence") }, t("evPickGo"))));
   return box;
 }
 // A pack that cannot be previewed: what stopped it, as files, places and rules, never what they hold.

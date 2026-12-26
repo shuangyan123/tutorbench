@@ -52,14 +52,15 @@ export const OBSERVATORY = {
     kicker: "Views",
     titleLead: "Several views,",
     titleAccent: "one set of files.",
+    // name, what it holds, and the question it answers
     items: [
-      ["Overview", "Five plates: outcomes by tutor, which cards separate the tutors, cost against pass rate, whether a new version did better, and what still needs you."],
-      ["Calibration and probes", "Whether the simulated student can be trusted, with the checker's report and the evidence it rests on."],
-      ["Compare", "Two setups side by side. A difference is read as the effect of a change only when exactly one thing differs."],
-      ["All conversations", "Every run with its transcript, a search over what was said, and notes of your own."],
-      ["Run checks", "Where the judges disagreed, how far each pair agrees, and each batch's calls and spend."],
-      ["Other evaluations", "TutorEval results, Tutor Health reports and P1 audits, each on its own plate in its own units, never added together."],
-      ["Workbench", "Plan a batch, see its cost bounds, follow its progress, stop it between jobs and resume it. On this site it is read-only; it runs on your computer."],
+      ["Overview", "Five plates: outcomes by tutor, which cards separate the tutors, cost against pass rate, whether a new version did better, and what still needs you.", "Who teaches well?"],
+      ["Calibration and probes", "Whether the simulated student can be trusted, with the checker's report and the evidence it rests on.", "Can the simulated student be trusted?"],
+      ["Compare", "Two setups side by side. A difference is read as the effect of a change only when exactly one thing differs.", "Did the change really help?"],
+      ["All conversations", "Every run with its transcript, a search over what was said, and notes of your own.", "What was said, word for word?"],
+      ["Run checks", "Where the judges disagreed, how far each pair agrees, and each batch's calls and spend.", "Do the judges agree, and what did it cost?"],
+      ["Other evaluations", "TutorEval results, Tutor Health reports and P1 audits, each on its own plate in its own units, never added together.", "What do the other tests report?"],
+      ["Workbench", "Plan a batch, see its cost bounds, follow its progress, stop it between jobs and resume it. On this site it is read-only; it runs on your computer.", "What will the next batch cost, and how far is it?"],
     ],
   },
   privacy: {
