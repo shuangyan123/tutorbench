@@ -2,8 +2,8 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, M, MOTION, VIEWS, WB_TOKEN, applyHash, closeDrawer, deskHour, entriesToFiles, initialHash, loadFiles, loadSample, neApplyHash, openRun, openRunId,
-  otherLanguagePath, render, resetNav, scopeReset, slip, spDropFile, spOwnsDrop, st, syncHash, t, tip, workbenchConnect */
+/* global $, DEMO, M, MOTION, VIEWS, WB_TOKEN, closeDrawer, deskHour, entriesToFiles, initialHash, loadFiles, loadSample, neApplyHash, openRun, openRunId,
+  otherLanguagePath, readAddress, readOnAt, readingAt, render, slip, spDropFile, spOwnsDrop, st, syncHash, t, tip, workbenchConnect */
 
 // ---------- wiring ----------
 $("pick-folder").addEventListener("change", e => {
@@ -23,13 +23,15 @@ $("lang-toggle").addEventListener("click", () => {
     // On the website: the other language is another address. The view and filters (the #hash) go along, and the site
     // remembers the choice for its other pages under its own key.
     try { localStorage.setItem("teachometry-lang", st.lang === "zh" ? "en" : "zh"); } catch { /* storage unavailable */ }
+    try { sessionStorage.setItem("observatory-at", JSON.stringify(readingAt())); } catch { /* it opens at its top */ }
     location.href = location.origin + other + location.hash;
     return;
   }
   st.lang = st.lang === "zh" ? "en" : "zh";
   try { localStorage.setItem("premium-dashboard-lang", st.lang); } catch { /* storage unavailable */ }
-  const reopen = !$("drawer").hidden ? openRunId : null;
+  const reopen = !$("drawer").hidden ? openRunId : null, at = readingAt();
   render();
+  readOnAt(at);
   if (reopen) openRun(reopen, true);
 });
 $("scrim").addEventListener("click", closeDrawer);
@@ -43,16 +45,7 @@ window.addEventListener("hashchange", () => {
     render();
     return;
   }
-  st.pendingHash = null;
-  // A link names the whole state: the filters kept for each dossier and for the other views start again from it.
-  scopeReset();
-  resetNav();
-  const res = applyHash(location.hash);
-  if (!res.complete && st.source.kind === "sample") st.pendingHash = location.hash;
-  render();
-  if (res.open) openRun(res.open.runId, false, res.open.focus);
-  else if (!$("drawer").hidden) closeDrawer();
-  syncHash();
+  readAddress();
 });
 // Every click, choice or key can change what is on screen; the address catches up once the handlers have run.
 const queueSync = () => setTimeout(syncHash, 0);

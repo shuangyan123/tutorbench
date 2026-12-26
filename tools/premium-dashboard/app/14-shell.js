@@ -6,9 +6,9 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, deskLight, setDeskLight, AbortController, catEntry, openDossier, spineMark, systemWord, DEMO, DOS, GLASS, M, MOTION, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
+/* global $, calm, deskLight, setDeskLight, AbortController, catEntry, openDossier, spineMark, systemWord, DEMO, DOS, GLASS, M, MOTION, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
   folderLine, langName, quotaChip, railMode, relayout, setView, st, svg, t, turnChapter, wbApi, wbCopy, workbenchAvailable */
-/* exported railMark, announce, latelyOpened, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
+/* exported railMark, viewWord, viewsThere, sortable, nextSort, sortHead, slideRows, topsOf, announce, readOnAt, readingAt, steady, latelyOpened, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
 
 // ---------- the rail ----------
 // The views, grouped by what a person is doing: running an evaluation, reading its results, checking the instruments
@@ -20,6 +20,7 @@ const RAIL_GROUPS = [[null, ["desk", "new"]], ["research", ["catalogue"]], ["run
   ["other", ["instruments"]]];
 const VIEW_WORD = { start: "viewStart", desk: "viewDesk", new: "viewNew", catalogue: "viewCatalogue", workbench: "viewWorkbench", checks: "viewChecks", quota: "viewQuota", overview: "viewOverview", compare: "viewCompare",
   runs: "viewRuns", calibration: "viewCalibration", probes: "viewProbes", instruments: "viewInstruments" };
+const viewWord = v => t(VIEW_WORD[v]), viewsThere = () => [...$("rail-list").querySelectorAll(".rail-item[data-view]")].map(b => b.dataset.view);
 // One mark per view, drawn from the plates' own marks, in one thin stroke.
 const RAIL_MARKS = {
   // the desk: a tray, papers waiting in it
@@ -65,7 +66,7 @@ function railGroups() {
   return RAIL_GROUPS.map(([g, list]) => [g, list.filter(v => has[v])]).filter(([, list]) => list.length);
 }
 // Built again only when the list of views changes, so the button in focus stays the same button.
-let railKey = null;
+let railKey = null, railRuns = null;
 function renderRail(vs) {
   const list = $("rail-list"), groups = railGroups(), open = st.dataset && st.view === "dossier" ? dossierEntry() : null;
   const key = JSON.stringify([groups, open ? open.id : null]);
@@ -78,12 +79,15 @@ function renderRail(vs) {
       for (const v of views) {
         box.append(el("button", { type: "button", class: "rail-item", "data-view": v, onclick: () => railGo(v) },
           railMark(v), el("span", { class: "label" }), el("span", { class: "n" })));
-        if (v === "catalogue" && open) box.append(railChapters(open));
       }
       list.append(box);
     }
+    // An open dossier's chapters stand under the views, so opening one moves none of them.
+    if (open) list.append(railChapters(open));
   }
-  const current = shellView(), counts = { runs: vs && st.view !== "dossier" ? vs.length : null, instruments: st.inst && st.inst.order.length ? st.inst.order.length : null,
+  // Inside a dossier the conversations in view are its own; the rail keeps the count of the view it names.
+  if (vs && st.view !== "dossier") railRuns = vs.length;
+  const current = shellView(), counts = { runs: vs ? railRuns : null, instruments: st.inst && st.inst.order.length ? st.inst.order.length : null,
     catalogue: st.dataset ? catalogueNow().entries.length : null, desk: st.dataset ? deskWaiting() : null };
   renderLately();
   for (const g of list.querySelectorAll(".rail-group-name")) g.textContent = t("railGroup_" + g.id.slice("rail-g-".length));
@@ -163,7 +167,7 @@ function railTips() {
   const folded = document.documentElement.getAttribute("data-rail") === "compact";
   for (const b of document.querySelectorAll("#rail .rail-item, #rail .rail-tool, #rail .rail-ch")) {
     const word = b.querySelector(".label, .word"), no = b.querySelector(".no");
-    if (folded && word) b.setAttribute("data-tip", (no ? no.textContent + " · " : "") + word.textContent); else b.removeAttribute("data-tip");
+    if (word && (folded || word.offsetWidth < 2)) b.setAttribute("data-tip", (no ? no.textContent + " · " : "") + word.textContent); else b.removeAttribute("data-tip");
   }
 }
 // A view chosen in the rail. The open view again: back to its top.
@@ -178,7 +182,9 @@ function railGo(view) {
     if (drawer) $("view-title").focus({ preventScroll: true });
   });
 }
+$("rail-home").addEventListener("click", () => railGo(st.dataset ? "desk" : "start"));
 function renderFold() {
+  $("rail-home").setAttribute("aria-label", t("title")); $("rail-home").setAttribute("data-tip", t("title"));
   const folded = document.documentElement.getAttribute("data-rail") === "compact", b = $("rail-fold");
   b.querySelector(".word").textContent = t(folded ? "railUnfold" : "railFold");
   b.setAttribute("aria-expanded", folded ? "false" : "true");
@@ -344,6 +350,29 @@ function renderShell(y) {
   onScrollNow();
   secRebuild();
 }
+// Draws a part of the page again without moving the page. find names what was pressed (it may be made anew): it stays where it
+// is on the screen, whatever opened or shut above it.
+function steady(draw, find) {
+  const at = () => { const n = find ? find() : null; return n ? n.getBoundingClientRect().top : null; };
+  const main = $("main"), y = window.scrollY, was = at();
+  main.style.minHeight = main.offsetHeight + "px";
+  draw();
+  main.style.minHeight = "";
+  const now = at();
+  window.scrollTo(0, was === null || now === null ? y : window.scrollY + now - was);
+}
+// The plate being read and how far into it, for the same place in the other language, whose plates have other heights.
+function readingAt() {
+  const under = $("bar").offsetHeight, list = secPlates(), i = list.findLastIndex(n => n.getBoundingClientRect().top <= under + 1);
+  if (i < 0) return { y: window.scrollY };
+  const box = list[i].getBoundingClientRect();
+  return { i, into: (under - box.top) / Math.max(1, box.height) };
+}
+function readOnAt(at) {
+  const n = at && Number.isInteger(at.i) ? secPlates()[at.i] : null, box = n && n.getBoundingClientRect();
+  if (box) window.scrollTo(0, window.scrollY + box.top + at.into * box.height - $("bar").offsetHeight);
+  else if (at && Number.isFinite(at.y)) window.scrollTo(0, at.y);
+}
 // A printed page is laid out at its own width: the plants find their places again on it, and once more on the screen after.
 // The browser counts its sheets before it says so, on what stands there then. So the rows take the paper's width already when it
 // is about to print, or rows as tall as the screen's would leave blank sheets at the end.
@@ -367,12 +396,22 @@ function titleInBar() {
   const by = was - status.getBoundingClientRect().left;
   if (by && smooth() && typeof status.animate === "function") status.animate([{ transform: `translateX(${by}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.3, .7, .2, 1)" });
 }
+// On a phone (the rail is a drawer) the bar is two lines high. Its second line steps back once one has read a little way
+// down and returns at a short pull up, near the top, or when something on it is in use.
+let barMark = 0;
+function barLine(y) {
+  const root = document.documentElement, less = root.classList.contains("bar-less"), used = $("source").contains(document.activeElement) || !!document.querySelector("#bar .slip:not([hidden])");
+  barMark = less ? Math.max(barMark, y) : Math.min(barMark, y); // the point the page last turned at
+  const next = y > 90 && !used && (less ? barMark - y < 14 : y - barMark > 24);
+  if (next !== less) { root.classList.toggle("bar-less", next); barMark = y; }
+}
 function onScrollNow() {
   const y = window.scrollY;
   titleInBar();
   // Which way the page last went: a narrow window offers the way back to the top only on the way up (index.html, .totop).
   if (Math.abs(y - scrollLast) > 2) { $("totop").classList.toggle("back", y < scrollLast); scrollLast = y; }
   $("bar").classList.toggle("scrolled", y > 0);
+  barLine(y);
   $("totop").classList.toggle("on", y > window.innerHeight * 1.2);
   secOnScroll(y);
 }
@@ -465,11 +504,13 @@ function setRailForm(next) {
 
 // ---------- the page's contents, at the right edge (OBS-002 B-1R) ----------
 // One dash per plate of the open view, built from the plates' own numbers and headings: never one per case or per
-// conversation. Which plate is being read comes from an IntersectionObserver watching a one-pixel line just under the
-// page bar, so scrolling costs nothing here: no scroll handler reads the page. A click goes to the plate: a glide for a
+// conversation. Which plate is being read comes from an IntersectionObserver watching a one-pixel line where the eye
+// rests, about a third down the window, so scrolling costs nothing here: no scroll handler reads the page. Plates that
+// stand side by side are read together and marked together. Where the paper's margin is too narrow for the dashes they
+// fold into one dot, which opens the list when pointed at or pressed. A click goes to the plate: a glide for a
 // short way (unless motion is reduced), a jump for a long one, so a 13,000 px page is never animated across.
 const SEC = { list: [], key: "", current: -1, band: [], atBottom: false, io: null, end: null, pin: null, frame: 0 };
-const SEC_MIN = 2;
+const SEC_MIN = 2, SEC_EYE = 0.32;
 function secPlates() {
   return [...document.querySelectorAll("#plates section.sec")].filter(n => !n.closest("[hidden]") && n.getClientRects().length && n.querySelector("h2"));
 }
@@ -485,6 +526,7 @@ function secRebuild() {
   const key = JSON.stringify([labels, st.lang]);
   const same = key === SEC.key && nodes.length === SEC.list.length && nodes.every((n, i) => SEC.list[i].node === n);
   nav.setAttribute("aria-label", t("secNavLabel"));
+  $("secnav-dot").setAttribute("aria-label", t("secNavLabel"));
   if (nodes.length < SEC_MIN || !tall) {
     nav.hidden = true;
     if (SEC.io) SEC.io.disconnect();
@@ -494,7 +536,7 @@ function secRebuild() {
   nav.hidden = false;
   if (same) return;
   SEC.key = key;
-  SEC.list = nodes.map((node, i) => ({ node, ...labels[i] }));
+  SEC.list = nodes.map((node, i) => ({ node, row: Math.round(node.getBoundingClientRect().top + window.scrollY), ...labels[i] }));
   SEC.band = nodes.map(() => false);
   SEC.current = -1;
   SEC.pin = null;
@@ -511,7 +553,7 @@ function secObserve() {
   if (SEC.io) SEC.io.disconnect();
   if (!SEC.list.length) return;
   if (!window.IntersectionObserver) { secSet(0); return; }
-  const line = $("bar").offsetHeight + 24, below = Math.max(0, window.innerHeight - line - 1);
+  const bar = $("bar").offsetHeight, line = Math.round(bar + (window.innerHeight - bar) * SEC_EYE), below = Math.max(0, window.innerHeight - line - 1);
   SEC.io = new window.IntersectionObserver(entries => {
     for (const e of entries) {
       if (e.target === SEC.end) SEC.atBottom = e.isIntersecting;
@@ -532,11 +574,30 @@ function secPick() {
 function secSet(i) {
   if (i === SEC.current) return;
   SEC.current = i;
+  const open = SEC.list[i], beside = open ? SEC.list.filter(s => Math.abs(s.row - open.row) <= 8) : [];
   for (const b of $("secnav-list").querySelectorAll("button")) {
-    if (Number(b.getAttribute("data-sec")) === i) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+    if (beside.includes(SEC.list[Number(b.getAttribute("data-sec"))])) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
   }
-  $("secnav-now").textContent = SEC.list[i] ? SEC.list[i].name : "";
+  clear($("secnav-now")).append(...beside.map(s => el("span", { text: s.name })));
 }
+// The dot of a narrow window: a press opens the list and leaves it open until a plate is chosen, Escape or a press elsewhere.
+function secOpen(open) {
+  $("secnav").classList.toggle("open", open);
+  $("secnav-dot").setAttribute("aria-expanded", String(open));
+}
+$("secnav-dot").addEventListener("click", () => secOpen(!$("secnav").classList.contains("open")));
+document.addEventListener("pointerdown", e => { if (!$("secnav").contains(e.target)) secOpen(false); });
+// The mouse opens the list on its way to the dot, and the list then lies where the dot was. A press in that same moment and
+// on that same spot was meant for the dot: it leaves the list open and goes nowhere. A press beside it is a choice.
+let secCame = null;
+$("secnav-dot").addEventListener("pointerenter", e => {
+  secCame = e.pointerType === "mouse" && !$("secnav").classList.contains("open") ? { t: e.timeStamp, x: e.clientX, y: e.clientY } : null;
+});
+$("secnav-list").addEventListener("click", e => {
+  if (!e.detail || !secCame || e.timeStamp - secCame.t > 450 || Math.abs(e.clientX - secCame.x) > 26 || Math.abs(e.clientY - secCame.y) > 40) return;
+  e.preventDefault(); e.stopPropagation(); secOpen(true);
+}, true);
+$("secnav").addEventListener("keydown", e => { if (e.key === "Escape" && $("secnav").classList.contains("open")) { e.stopPropagation(); secOpen(false); $("secnav-dot").focus(); } });
 // A plate chosen here stays marked while the page moves to it and while it rests there, even when the page ends before
 // that plate reaches the line; the person's own scrolling hands the mark back to the line.
 function secOnScroll(y) {
@@ -548,6 +609,7 @@ function secOnScroll(y) {
 function secGo(i) {
   const s = SEC.list[i];
   if (!s) return;
+  secOpen(false);
   const bar = $("bar").offsetHeight;
   const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
   // Where the plate stands at rest: a view that has just come up may still be rising (look.css, .turning).
@@ -578,6 +640,89 @@ if (window.MutationObserver) {
     const plateMoved = records.some(r => [...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 1 && (n.matches("section.sec") || !!n.querySelector("section.sec"))));
     if (plateMoved) SEC.frame = window.requestAnimationFrame(() => { SEC.frame = 0; secRebuild(); });
   }).observe($("plates"), { childList: true, subtree: true });
+}
+// ---------- any table, by any of its columns ----------
+// A heading pressed lays the lines in that column's order, the largest, latest or first letter on top; pressed again the
+// other way round, a third time as they came. The lines slide to their new places, so the eye can follow one of them.
+// What has no value stays last either way. A cell says what it is worth in data-v where its words do not (a date).
+const SORTED = {};
+const NOTHING = /^(?:[—·\s]*|n\/a)$/iu;
+const worth = c => { if (!c) return null; const v = c.dataset.v !== undefined ? c.dataset.v : c.textContent.trim(); return NOTHING.test(v) ? null : v; };
+const figure = v => { const m = /[-−]?\s*[$¥]?\s*\d[\d,]*(?:\.\d+)?/u.exec(v); return m ? Number(m[0].replace(/−/u, "-").replace(/[$¥,\s]/gu, "")) : null; };
+function slideRows(rows, before) {
+  if (calm()) return;
+  for (const r of rows) {
+    const was = before.get(r.dataset.run || r), now = r.getBoundingClientRect().top;
+    if (was === undefined || Math.abs(was - now) < 1 || (now > window.innerHeight && was > window.innerHeight) || (now < -90 && was < -90)) continue;
+    const by = Math.max(-window.innerHeight, Math.min(window.innerHeight, was - now));
+    r.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: 440, easing: "cubic-bezier(.3, .8, .25, 1)" });
+  }
+}
+const topsOf = rows => new Map(rows.map(r => [r.dataset.run || r, r.getBoundingClientRect().top]));
+// The heading as a button: how it stands is read from (say), a press goes to (press).
+function sortHead(th, dir, press) {
+  const b = el("button", { type: "button", class: "th-sort" }, ...th.childNodes);
+  th.append(b);
+  const say = d => { if (d) th.setAttribute("aria-sort", d > 0 ? "ascending" : "descending"); else th.removeAttribute("aria-sort"); };
+  say(dir);
+  b.addEventListener("click", e => { e.stopPropagation(); press(); });
+  return say;
+}
+const nextSort = (now, col, down) => (!now || now.col !== col ? { col, dir: down ? -1 : 1 } : now.dir === (down ? -1 : 1) ? { col, dir: -now.dir } : null);
+// opt.units: what moves (table rows unless a line is more than one row); opt.cell: which cell a heading over several
+// columns stands for; opt.whole: shows every line first when only some are on the page, and says whether it had to.
+function sortable(table, key, opt = {}) {
+  const units = opt.units || (() => [...table.tBodies[0].rows]), came = units(), says = [];
+  if (came.length < 2) return table;
+  const rowOf = u => (u.tagName === "TR" ? u : u.rows[0]);
+  let at = 0;
+  const lay = how => {
+    const now = how ? [...came] : came;
+    if (how) {
+      const h = says[how.col], vals = new Map(came.map(u => { const v = worth(rowOf(u).cells[h.cell]); return [u, v === null ? null : h.num ? figure(v) : v]; }));
+      now.sort((a, b) => { const x = vals.get(a), y = vals.get(b); return x === null || y === null ? (x === null) - (y === null) : how.dir * (h.num ? x - y : String(x).localeCompare(String(y), st.lang === "zh" ? "zh-CN" : "en", { numeric: true })); });
+    }
+    const home = came[0].parentNode, rest = [...home.children].filter(n => !came.includes(n) && n.compareDocumentPosition(came[came.length - 1]) & Node.DOCUMENT_POSITION_PRECEDING);
+    now.forEach(u => home.append(u)); rest.forEach(n => home.append(n));
+    table.classList.toggle("sorted", !!how);
+    says.forEach((x, i) => x.say && x.say(how && how.col === i ? how.dir : 0));
+  };
+  [...table.tHead.rows[0].cells].forEach((th, i) => {
+    const cell = opt.cell && opt.cell[i] !== undefined ? opt.cell[i] : at;
+    at += th.colSpan;
+    const num = th.classList.contains("num") || (opt.cell && opt.cell[i] !== undefined), stamp = came.some(u => { const c = rowOf(u).cells[cell]; return c && c.dataset.v !== undefined && !/^-?[\d.]+$/u.test(c.dataset.v); });
+    const h = { cell, num: num && !stamp };
+    says.push(h);
+    if (!th.textContent.trim() || (opt.not || []).includes(i)) return;
+    h.say = sortHead(th, 0, () => {
+      const how = SORTED[key] = nextSort(SORTED[key], i, num || stamp);
+      if (how && opt.whole && opt.whole()) return;
+      const before = topsOf(came);
+      lay(how); slideRows(came, before);
+    });
+  });
+  if (SORTED[key] && says[SORTED[key].col]) lay(SORTED[key]);
+  return table;
+}
+// Names in one list often begin alike ("synthetic-prompt-08", "synthetic-prompt-09"): what they share steps back and the
+// part that tells them apart stays in full ink. The words themselves are untouched, for reading aloud and for copying.
+const NAMES = ".desk-who .mono, .cat-open .mono, .batch-name, .bc-toggle .mono, .qname, .srow > .card, .q-table th .mono, .cal-batch .mono";
+const nameCut = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; while (i > 0 && !/[-_/]/u.test(a[i - 1])) i--; return i; };
+function quietNames() {
+  const names = [...$("plates").querySelectorAll(NAMES)].filter(n => n.children.length === (n.dataset.same === undefined ? 0 : 1) && n.textContent.length < 90);
+  if (!names.some(n => n.dataset.same === undefined)) return;
+  const all = [...new Set(names.map(n => n.textContent))].sort();
+  const cut = new Map(all.map((x, i) => [x, Math.max(i ? nameCut(x, all[i - 1]) : 0, i < all.length - 1 ? nameCut(x, all[i + 1]) : 0)]));
+  for (const n of names) {
+    const x = n.textContent, k = cut.get(x);
+    if (n.dataset.same === String(k)) continue;
+    n.dataset.same = String(k);
+    if (k >= 5 && k < x.length) { clear(n).append(el("span", { class: "same", text: x.slice(0, k) }), x.slice(k)); } else { clear(n).append(el("span", { text: x })); }
+  }
+}
+if (window.MutationObserver) {
+  let due = 0;
+  new window.MutationObserver(() => { if (!due) due = window.requestAnimationFrame(() => { due = 0; quietNames(); }); }).observe($("plates"), { childList: true, subtree: true });
 }
 let secResize = 0;
 window.addEventListener("resize", () => { clearTimeout(secResize); secResize = setTimeout(() => { SEC.key = ""; secRebuild(); }, 150); });

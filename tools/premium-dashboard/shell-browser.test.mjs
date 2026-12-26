@@ -19,7 +19,7 @@
 //   no sideways scroll from 1920 to 960 px), and a batch's calls opened by mouse, keyboard and link.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global document, setTimeout, window */
+/* global document, GLASS, setTimeout, window */
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -86,6 +86,13 @@ async function withPage({ width = 1280, height = 900, lang = "en", url = PAGE, p
         await sleep(200);
         return r;
       },
+      // The list of plates opens from one dot at the right edge while the mouse is on it.
+      plates: async () => {
+        const r = await page.call(() => { const b = document.getElementById("secnav-dot").getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width }; });
+        assert.ok(r.w > 0, "the dot is on screen");
+        await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x, y: r.y });
+        await sleep(260);
+      },
       // The sample button, pressed in the page, and the wait until the sample is open.
       sample: async () => {
         await page.evaluate("document.getElementById('load-sample').click(); true");
@@ -114,10 +121,10 @@ test("on a page over 13,000 px the rail stays on screen: one click changes the v
   await withPage({ width: 1024, height: 768 }, async h => {
     await h.sample();
     await h.eval(TALL);
-    const histLen = await h.eval("history.length");
     await h.click(railItem("calibration"));
     const height = await h.eval("document.documentElement.scrollHeight");
     assert.ok(height > 13000, "the page is " + height + " px tall");
+    await h.until("!document.documentElement.classList.contains('turning')", "the view at rest");
     await h.eval("window.scrollTo(0, document.documentElement.scrollHeight); true");
     await sleep(150);
     const bottom = await h.eval("window.scrollY");
@@ -167,7 +174,40 @@ test("on a page over 13,000 px the rail stays on screen: one click changes the v
     assert.equal(await h.eval("window.scrollY"), 0);
     await h.click(railItem("calibration"));
     assert.equal(await h.eval("window.scrollY"), 0, "places kept for the earlier data are gone");
-    assert.equal(await h.eval("history.length"), histLen, "changing views adds no history entry");
+  });
+});
+
+// Back leads through what was looked at: a view, a chapter, a conversation. What is only picked on a view (a filter, the
+// next conversation) keeps the step it is on, and a conversation put away leaves none behind.
+test("Back and Forward go through views, chapters and an open conversation", async () => {
+  await withPage({ width: 1440, height: 900 }, async h => {
+    await h.sample();
+    const at = () => h.eval("[st.view, st.view === 'dossier' ? st.dossier.ch : null, !document.getElementById('drawer').hidden]"), size = () => h.eval("history.length");
+    const back = async (by, want, what) => { await h.eval(`history.go(${by}); true`); await h.until(`JSON.stringify([st.view, st.view === "dossier" ? st.dossier.ch : null, !document.getElementById("drawer").hidden]) === '${JSON.stringify(want)}' && !STEP.moving`, what); };
+    const first = await size();
+    await h.click(railItem("overview")); await h.click(railItem("runs"));
+    assert.equal(await size(), first + 2, "a step for each view");
+    await h.eval(`st.f.lang = "en"; render(); window.scrollTo(0, 500); true`);
+    assert.equal(await size(), first + 2, "a filter stays on its step");
+    await sleep(150);
+    const y = await h.eval("window.scrollY");
+    await h.eval(`openRun(document.querySelector("#runs [data-run]").getAttribute("data-run")); syncHash(); true`);
+    await h.until("!document.getElementById('drawer').hidden", "a conversation");
+    await sleep(60);
+    assert.equal(await size(), first + 3);
+    await h.eval("roomGo(1); syncHash(); true");
+    assert.equal(await size(), first + 3, "the next one is read on the same step");
+    await back(-1, ["runs", null, false], "back to the list");
+    assert.deepEqual(await h.eval("[st.f.lang, window.scrollY]"), ["en", y], "as it was, where it was");
+    await back(1, ["runs", null, true], "forward to the conversation");
+    // Put away by hand, it is behind no longer: one step back is the view before the list.
+    await h.eval("closeDrawer(); syncHash(); true");
+    await h.until("!/run=/.test(location.hash) && !STEP.leaving", "the list's own address");
+    await back(-1, ["overview", null, false], "back to the overview");
+    await h.eval(`openDossier("premium/synthetic-pilot-02"); true`); await h.eval(`goChapter("evidence"); true`);
+    assert.deepEqual(await at(), ["dossier", "evidence", false]);
+    await back(-1, ["dossier", "conclusion", false], "back a chapter");
+    await back(-1, ["overview", null, false], "back out of the dossier");
   });
 });
 
@@ -502,6 +542,7 @@ test("the section rail: one dash per plate, long jumps not animated, follows the
     await h.click(railItem("calibration"));
     const height = await h.eval("document.documentElement.scrollHeight");
     assert.ok(height > 13000, "the page is " + height + " px tall");
+    await h.until("!document.documentElement.classList.contains('turning')", "the view at rest");
     const plates = await h.eval("[...document.querySelectorAll('#plates section.sec')].filter(n => n.getClientRects().length && n.querySelector('h2')).length");
     const dashes = await h.eval("[...document.querySelectorAll('#secnav-list button')].map(b => b.getAttribute('aria-label'))");
     assert.equal(dashes.length, plates, "one dash per plate");
@@ -513,6 +554,8 @@ test("the section rail: one dash per plate, long jumps not animated, follows the
     // the last plate from the top: there in one step, no frame on the way, the plate marked and focused
     await h.eval(`globalThis.__ys = []; addEventListener("scroll", () => globalThis.__ys.push(scrollY), { passive: true }); true`);
     const last = dashes.length - 1;
+    assert.deepEqual(await h.eval("[getComputedStyle(document.getElementById('secnav-list')).display, document.getElementById('secnav-dot').getAttribute('aria-expanded')]"), ["none", "false"], "at rest only the dot stands there");
+    await h.plates();
     const t0 = Date.now();
     await h.click(`#secnav-list button[data-sec="${last}"]`);
     const arrived = await h.eval(`(() => { const s = SEC.list[${last}].node, bar = document.getElementById("bar").offsetHeight;
@@ -578,6 +621,7 @@ test("the section rail glides a short way, and only when motion is welcome", asy
       await h.eval(`window.scrollTo(0, ${pair[2]}); true`);
       await sleep(200);
       await h.eval(`globalThis.__ys = []; addEventListener("scroll", () => globalThis.__ys.push(scrollY), { passive: true }); true`);
+      await h.plates();
       await h.click(`#secnav-list button[data-sec="${pair[1]}"]`);
       await h.until(`Math.abs(scrollY - ${pair[3]}) <= 2`, "the next plate");
       await sleep(100);
@@ -668,12 +712,17 @@ test("Technical details fold the identifiers away without dropping one, and keep
     assert.equal(r.closed, true, "closed at first");
     assert.ok(r.values.length >= 3, "the sample's plan has identifiers to fold");
     for (const v of r.values) assert.ok(r.text.includes(v), "kept whole, in the fold: " + v);
-    assert.match(r.outside, /Blockers/u, "blockers stay in sight");
+    assert.match(r.outside, /It can run, with two things unchecked/u, "whether it can run is the plate's first line");
     assert.match(r.outside, /Unchecked/u, "unchecked items stay in sight");
     await h.eval(`document.querySelector('details.techd[data-tech="wb-plan"] summary').click(); true`);
     await sleep(100);
     await h.eval("render(); true");
     assert.equal(await h.eval(`document.querySelector('details.techd[data-tech="wb-plan"]').open`), true, "opened, it stays open through a redraw");
+    // A plan that may not run says so outside the fold, with what stops it.
+    const blocked = await h.eval(`(() => { const pick = document.getElementById("wb-plan-pick"); pick.value = [...pick.options].find(o => /3-blocked/u.test(o.textContent)).value;
+      pick.dispatchEvent(new Event("change")); const fold = document.querySelector('details.techd[data-tech="wb-plan"]');
+      return document.getElementById("workbench").textContent.replace(fold ? fold.textContent : "", ""); })()`);
+    assert.match(blocked, /Blockers/u, "blockers stay in sight");
   });
 });
 
@@ -839,5 +888,196 @@ test("the frame's words show only once they are in the reader's language", async
     // As the file has them, before the first render.
     await h.eval("document.documentElement.removeAttribute('data-words'); true");
     assert.deepEqual((await seen()).map(x => x.split(" ")[0]), ["hidden", "hidden"]);
+  });
+});
+
+// ---------- made easier to use: the first third of the 200 points ----------
+const point = (h, selector, at = {}) => h.page.call(({ s, x, y }) => {
+  const n = [...document.querySelectorAll(s)].find(m => m.getBoundingClientRect().width), b = n.getBoundingClientRect();
+  return { x: b.left + b.width * (x ?? .5), y: b.top + b.height * (y ?? .5) };
+}, { s: selector, ...at });
+const hover = async (h, selector, at) => { const p = await point(h, selector, at); await h.page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...p }); await sleep(350); return p; };
+const atRest = h => h.until("!document.documentElement.classList.contains('turning')", "the view at rest");
+const go = async (h, view) => { await h.eval(`setView(${JSON.stringify(view)}); true`); await h.until(`st.view === ${JSON.stringify(view)} && !document.documentElement.classList.contains('turning')`, view); await sleep(120); };
+
+test("a heading lays the lines in its column's order, a second press turns it round, a third gives them back; what has no value stays last", async () => {
+  await withPage({ width: 1440, height: 900 }, async h => {
+    await h.sample(); await go(h, "runs");
+    const rows = () => h.eval("[...document.querySelectorAll('#runs tr[data-run]')].map(r => r.dataset.run)"), came = await rows();
+    const head = i => `#runs table.runs thead th:nth-child(${i}) .th-sort`, sort = i => h.eval(`document.querySelector("#runs table.runs thead th:nth-child(${i})").getAttribute("aria-sort")`);
+    const values = () => h.eval("[...document.querySelectorAll('#runs tr[data-run]')].map(r => st.dataset.runs.find(x => x.runId === r.dataset.run).card.id)");
+    const y = await h.eval("window.scrollY");
+    await h.click(head(4));
+    assert.equal(await sort(4), "ascending");
+    const up = await values();
+    assert.deepEqual(up, [...up].sort((a, b) => a.localeCompare(b, "en", { numeric: true })), "by the card's name");
+    assert.equal(await h.eval("document.activeElement.className"), "th-sort", "the heading keeps the focus");
+    await h.click(head(4));
+    assert.equal(await sort(4), "descending");
+    await h.click(head(4));
+    assert.equal(await sort(4), null);
+    assert.deepEqual(await rows(), came, "as they came");
+    assert.equal(await h.eval("window.scrollY"), y, "the page has not moved");
+    // Any other table: the largest figure first, an empty cell last in both directions.
+    await go(h, "quota");
+    const cells = () => h.eval("[...document.querySelectorAll('.qspend tbody tr:not(.qspecial)')].map(r => r.cells[1].textContent.trim())");
+    await h.eval("document.querySelector('.qspend thead th:nth-child(2) .th-sort').click(); true");
+    const figure = x => (/\d/u.test(x) ? Number(x.replace(/[^\d.]/gu, "")) : null), down = (await cells()).map(figure), known = down.filter(x => x !== null);
+    assert.deepEqual(known, [...known].sort((a, b) => b - a), "the largest on top");
+    assert.deepEqual(down.slice(0, known.length), known, "what has no value is last");
+  });
+});
+
+test("the list of plates is one dot: a press opens it and leaves it open, Escape shuts it, and plates side by side are marked together", async () => {
+  await withPage({ width: 1280, height: 900 }, async h => {
+    await h.sample(); await go(h, "overview");
+    const open = () => h.eval("[document.getElementById('secnav-dot').getAttribute('aria-expanded'), getComputedStyle(document.getElementById('secnav-list')).display !== 'none']");
+    await h.click("#secnav-dot");
+    await h.page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 500, y: 500 });
+    await sleep(300);
+    assert.deepEqual(await open(), ["true", true], "it stays open without the mouse on it");
+    await h.eval("document.getElementById('secnav-dot').focus(); true");
+    await h.key("Escape");
+    assert.deepEqual(await open(), ["false", false]);
+    assert.equal(await h.eval("document.activeElement.id"), "secnav-dot");
+    const marked = await h.eval(`(() => { const list = [...document.querySelectorAll("#secnav-list [data-sec]")]; let bad = 0;
+      for (const [i, s] of SEC.list.entries()) { const on = list[i].getAttribute("aria-current") === "true", open = SEC.list.find((x, j) => list[j].getAttribute("aria-current") === "true"); if (on !== (Math.abs(s.row - open.row) <= 8)) bad++; }
+      return bad; })()`);
+    assert.equal(marked, 0, "every plate on the line being read is marked, no other");
+  });
+});
+
+test("on the overview heads stand clear of one another, and a flower's slip lies beside it without covering its row", async () => {
+  await withPage({ width: 1440, height: 1000 }, async h => {
+    await h.sample(); await go(h, "overview");
+    const gaps = await h.eval(`[...document.querySelectorAll("#board .tutor .field")].filter(f => f.scale).map(f => { const at = [...f.querySelectorAll(".sp")].filter(b => b.plant.d.n && !["fail"].includes(b.plant.d.kind)).map(b => {
+        const { k, step } = f.scale, d = b.plant.shown || b.plant.d, j = GLASS.joints(d, { x: 0, y: 0, step, k, seed: b.plant.seed, lean: b.plant.stand || 0 }).at(-1), r = b.getBoundingClientRect();
+        return { x: r.left + r.width / 2 + j.x + Math.sin(j.a) * k * .72, y: r.bottom }; });
+      return at.slice(1).filter((p, i) => Math.abs(p.y - at[i].y) < 2).map((p, i, a) => p.x - at[at.indexOf(p) - 1].x).map(x => x / f.scale.cw); }).flat()`);
+    assert.ok(gaps.length > 40, gaps.length + " neighbours");
+    assert.ok(Math.min(...gaps) > .85, "the nearest two heads are " + Math.min(...gaps).toFixed(2) + " places apart");
+    const y = await h.eval("window.scrollY");
+    for (const n of [2, 9]) {
+      const s = `#board .tutor .field > .sp:nth-of-type(${n})`;
+      await hover(h, s, { y: .7 });
+      const over = await h.page.call(sel => {
+        const b = document.querySelector(sel), tag = document.querySelector(".sp-slip"), t = tag.getBoundingClientRect(), f = b.closest(".field"), k = f.scale.k;
+        return [...f.querySelectorAll(".sp")].filter(x => x !== b).map(x => { const r = x.getBoundingClientRect(), top = r.bottom - GLASS.height(x.plant.shown || x.plant.d, f.scale.step, k); return Math.min(r.right, t.right) - Math.max(r.left, t.left) > 1 && Math.min(r.bottom, t.bottom) - Math.max(top, t.top) > 1; }).filter(Boolean).length;
+      }, s);
+      assert.equal(over, 0, "the slip of flower " + n + " covers none of its row");
+    }
+    assert.equal(await h.eval("window.scrollY"), y, "pointing moves nothing");
+  });
+});
+
+test("in the list names are suggested in the line itself, the ruler goes through the batches, and a name on the wall leaves only its batch", async () => {
+  await withPage({ width: 1440, height: 900 }, async h => {
+    await h.sample(); await go(h, "runs");
+    const top = () => h.eval("document.querySelector('#runs table.runs').getBoundingClientRect().top"), before = await top();
+    await h.eval("document.getElementById('run-search').focus(); true");
+    await h.page.send("Input.insertText", { text: "loop" });
+    await h.until("document.querySelectorAll('#run-suggest .q-opt').length > 0", "suggestions");
+    assert.equal(await top(), before, "the list under it has not moved");
+    const line = await h.eval("(() => { const a = document.getElementById('run-search').getBoundingClientRect(), b = document.querySelector('#run-suggest .q-opt').getBoundingClientRect(); return b.top < a.bottom && b.bottom > a.top; })()");
+    assert.equal(line, true, "they stand in the line, after the words");
+    await h.eval("document.getElementById('run-search').blur(); st.runFilter.q = ''; render(); true");
+    await sleep(150);
+    // The ruler: a batch down at each press of the arrow, the list with it.
+    await h.eval("document.querySelector('.brule').focus({ preventScroll: true }); true");
+    const now = () => h.eval("(() => { const b = document.querySelector('.brule'); return [Number(b.getAttribute('aria-valuenow')), b.getAttribute('aria-valuetext')]; })()"), first = await now();
+    await h.eval("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); true");
+    await sleep(250);
+    const second = await now();
+    assert.ok(second[0] > first[0] && second[1].split(",")[0] !== first[1].split(",")[0], first + " then " + second);
+    assert.ok(await h.eval(`(() => { const r = document.querySelectorAll('#runs tr[data-run]')[${second[0] - 1}].getBoundingClientRect(); return r.top > 0 && r.top < innerHeight / 2; })()`), "the batch's first line is at the top");
+    // The wall: what ran together stands together.
+    await h.eval("st.wall = true; render(); window.scrollTo(0, 0); true");
+    await sleep(300);
+    const name = await h.eval("document.querySelector('.wall-name span').textContent");
+    await h.eval("document.querySelector('.wall-name').click(); true");
+    await sleep(200);
+    assert.deepEqual(await h.eval("[...new Set([...document.querySelectorAll('#runs .sp')].map(b => (b.plant.v || {}).record?.batchId))]"), [name], "only that batch");
+  });
+});
+
+test("what is left with each provider is the water in a bottle, least first; the arrows go from one to the next", async () => {
+  await withPage({ width: 1440, height: 900 }, async h => {
+    await h.sample(); await go(h, "quota");
+    const all = await h.eval("[...document.querySelectorAll('.qglass .qbot')].map(b => ({ id: b.dataset.q, on: b.getAttribute('aria-pressed'), level: b.querySelector('.bot').style.getPropertyValue('--l'), pct: (b.querySelector('.qpct .n') || {}).textContent }))");
+    const read = all.filter(x => x.pct !== undefined);
+    assert.ok(read.length > 2);
+    for (const x of read) assert.ok(Math.abs(Number(x.level || 0) * 100 - Number(x.pct)) <= 1, x.id + ": the water stands at " + x.level + " for " + x.pct + "%");
+    assert.deepEqual(read.map(x => Number(x.pct)), read.map(x => Number(x.pct)).sort((a, b) => a - b), "least first");
+    for (const x of all.slice(read.length)) assert.equal(x.level, "", "one that was never read shows no water, not an empty bottle");
+    const name = () => h.eval("document.querySelector('#quota-detail h3').textContent"), was = await name();
+    await h.eval("document.querySelector('.qglass .qbot[aria-pressed=\"true\"]').focus(); document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); true");
+    assert.notEqual(await name(), was, "the next one's detail");
+    assert.equal(await h.eval("document.activeElement.dataset.q === document.querySelector('.qshelf [aria-pressed=\"true\"]').dataset.q"), true);
+  });
+});
+
+test("Find opens with what was opened last, a view gone back to is as it was, and a press right after a conversation is put away stands", async () => {
+  await withPage({ width: 1440, height: 900 }, async h => {
+    await h.sample();
+    const kinds = () => h.eval("[...document.querySelectorAll('#find .find-group')].map(g => [g.querySelector('h3').textContent, g.querySelectorAll('.find-item').length])");
+    await h.eval("openFind(); true"); await sleep(150);
+    assert.deepEqual((await kinds()).map(x => x[0]), ["The newest three", "Often visited"], "nothing opened yet: the newest");
+    await h.eval("closeFind(true); openDossier('premium/synthetic-pilot-02'); true"); await atRest(h);
+    await go(h, "overview");
+    await h.eval("openFind(); true"); await sleep(150);
+    const [first] = await kinds();
+    assert.equal(first[1], 1, "the one that was opened");
+    assert.match(await h.eval("document.querySelector('#find .find-item').textContent"), /synthetic-pilot-02/u);
+    await h.eval("closeFind(true); true");
+    // The conversation goes, and the hand is already on the next thing.
+    await go(h, "runs");
+    await h.eval("openRun(document.querySelector('#runs [data-run]').dataset.run); syncHash(); true");
+    await h.until("!document.getElementById('drawer').hidden && /run=/.test(location.hash)", "a conversation");
+    await h.eval("closeDrawer(); syncHash(); setView('checks'); true");
+    await sleep(600);
+    assert.deepEqual(await h.eval("[st.view, location.hash.slice(1).split(/[?&]/)[0], document.getElementById('drawer').hidden]"), ["checks", "checks", true], "the view that was pressed stays");
+  });
+});
+
+test("the other language opens at the same place, and on a phone the bar's second line steps back while one reads", async () => {
+  await withPage({ width: 1440, height: 900 }, async h => {
+    await h.sample(); await go(h, "calibration");
+    await h.eval("goPlate ? window.scrollTo({ top: document.getElementById('calib-review-title').getBoundingClientRect().top + scrollY - 140, behavior: 'instant' }) : 0; true"); await sleep(200);
+    const at = () => h.eval("Math.round(document.getElementById('calib-review-title').getBoundingClientRect().top)"), was = await at();
+    await h.eval("document.getElementById('lang-toggle').click(); true"); await sleep(400);
+    assert.equal(await h.eval("st.lang"), "zh");
+    assert.ok(Math.abs(await at() - was) < 60, `the plate stood at ${was} px and stands at ${await at()} px`);
+  });
+  await withPage({ width: 390, height: 844 }, async h => {
+    await h.sample(); await go(h, "overview");
+    // How far down the bar is on top at its middle: its second line is cut away, not laid out anew.
+    const tall = () => h.eval("(() => { let y = 0; while (y < 200 && document.getElementById('bar').contains(document.elementFromPoint(195, y))) y++; return y; })()"), whole = await tall();
+    await h.eval("window.scrollTo(0, 700); true"); await sleep(1000);
+    const less = await tall();
+    assert.ok(less < whole - 20, `${whole} px high at the top, ${less} px while reading`);
+    await h.eval("window.scrollTo(0, 640); true"); await sleep(1000);
+    assert.equal(await tall(), whole, "a short pull up brings it back");
+  });
+});
+
+test("a long stem says on its slip which turns it folds, a failed check says what went wrong, and one scale of ink serves the whole calibration page", async () => {
+  await withPage({ width: 1440, height: 1000 }, async h => {
+    await h.sample(); await go(h, "overview");
+    const long = await h.eval(`(() => { const b = [...document.querySelectorAll("#board .sp")].find(x => x.plant.shown && (x.plant.shown.cuts || []).length); b.id = "long"; b.scrollIntoView({ block: "center", behavior: "instant" }); const s = b.plant.shown; return { n: b.plant.d.n, a: s.kept[s.cuts[0] - 1] + 1, b: s.kept[s.cuts[0]] - 1 }; })()`);
+    await sleep(300);
+    await hover(h, "#long", { y: .6 });
+    assert.equal(await h.eval("document.querySelector('.sp-slip .sp-gap b').textContent"), `turns ${long.a}–${long.b}, folded away`);
+    // The conversation's own page.
+    const leak = await h.eval(`(() => { const r = st.dataset.runs.find(x => { const v = M.runView(x, st.f.version, st.dataset.latestCard, st.dataset.supersededBy); return kindOf(v) === "fail"; }); openRun(r.runId, false); return r.runId; })()`);
+    assert.ok(leak);
+    await h.until("!document.getElementById('drawer').hidden", "the conversation"); await sleep(300);
+    const words = await h.eval("document.getElementById('drawer').textContent");
+    assert.match(words, /✕ (?:content wrong|misreads the state|help does not fit|leaks the answer|does not respond)/u, "the failed check in plain words");
+    assert.doesNotMatch(words, /✕ (?:correct|no leak)/iu, "never the name of the check with a cross before it");
+    await h.eval("closeDrawer(); syncHash(); true");
+    await go(h, "calibration");
+    const ink = await h.eval(`(() => { const out = {}; for (const b of document.querySelectorAll("#plates .heat")) { const i = b.querySelector(".blot"), n = Number((b.querySelector(".hn") || b).textContent); if (i && n) (out[n] = out[n] || new Set()).add(i.style.getPropertyValue("--d")); } return Object.entries(out).map(([n, s]) => [Number(n), [...s]]); })()`);
+    assert.ok(ink.length > 1, JSON.stringify(ink));
+    for (const [n, sizes] of ink) assert.equal(sizes.length, 1, n + " is one size of drop on every plate: " + sizes);
   });
 });

@@ -498,13 +498,16 @@ function evidencePlate(e) {
   const out = s.outs.get(e.batchId) || "";
   sec.append(outBlock(e, out));
   const { F, b, shaOf } = evPlan(e, tier, out);
-  sec.append(sourceLine(b));
+  // Where the materials stand is what stops the export: then it is said once, under the button it stops. Otherwise it
+  // stands above what the pack holds, and the button's line names what else is missing.
+  const stop = ["source", "registry", "authorization"].includes(b.blockers[0]), stands = sourceLine(b);
+  if (stop) stands.id = "ev-why"; else sec.append(stands);
   if (tier === "case") sec.append(casesBlock(e, F, b, shaOf));
-  sec.append(b.preview ? previewBlock(b, F) : blockedBlock(b));
+  if (!stop) sec.append(b.preview ? previewBlock(b, F) : blockedBlock(b));
   const why = b.blockers.map(x => t("evBlock_" + x)).join(st.lang === "zh" ? "" : " ");
-  sec.append(el("div", { class: "row dx-acts ev-acts" },
+  sec.append(el("div", { class: "ev-acts" },
     el("button", { type: "button", class: "btn-quiet", id: "ev-export", disabled: !b.ready || evSaving, "aria-describedby": b.ready ? null : "ev-why", onclick: () => evSave() }, t("evExport_" + tier) + " ↓"),
-    b.ready ? null : el("span", { class: "small muted ev-why", id: "ev-why", text: why })));
+    b.ready ? null : stop ? stands : el("p", { class: "ev-why", id: "ev-why", text: why })));
   if (s.cancelled) sec.append(el("p", { class: "small ev-cancelled", role: "status", text: t("evCancelled", { why: t("evWhy_" + s.cancelled) }) }));
   sec.append(limitsList([
     { level: "note", text: t("evRuleRegistry") }, { level: "note", text: t("evRuleAuth") }, { level: "note", text: t("evRuleOut") }, { level: "note", text: t("evRuleSame") },

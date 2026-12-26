@@ -211,8 +211,11 @@ test("from file://: no helper, so the source is not verified; no tier is built, 
       const s = await h.shown();
       assert.equal(s.matched, false, tier);
       assert.equal(s.source, "Source not verified: nothing is built, previewed or exported. There is no local helper here, so neither the research context nor the batch can be checked; file pages and the website demo never fall back to the example.");
-      assert.deepEqual([s.registry, s.auth, s.files, s.preview, s.blockers, s.disabled, s.why], [false, null, [], false, null, true, "Source not verified: not exportable."], tier);
-      assert.equal(s.note, "Source not verified: no file is built.");
+      assert.deepEqual([s.registry, s.auth, s.files, s.preview, s.blockers, s.disabled], [false, null, [], false, null, true], tier);
+      // The reason is said once, beside the button it closes: that line is what describes the button.
+      assert.equal(s.why, s.source, tier);
+      assert.equal(s.note, null, tier);
+      assert.equal(s.shareText.split("Source not verified").length, 2, tier);
       assert.equal(await h.save(), null, "a disabled export saves nothing");
     }
     // The research context: only from the helper, so neither read nor download is offered here.

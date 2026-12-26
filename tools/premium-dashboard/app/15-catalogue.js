@@ -5,7 +5,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, CSS, GLASS, M, MOTION, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, score2, secRebuild, slip, st, svg, syncHash, t,
+/* global $, sortable, CSS, GLASS, M, MOTION, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, score2, secRebuild, slip, st, svg, syncHash, t,
   tOr, usd, when */
 /* exported DOS, CLOTH, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, dossierCover,
   eligWord, fitTable, fitTables, purposeWord, renderCatalogue, scaleWord, sourceWord, spineMark, statusWord, systemWord, takeCover */
@@ -13,8 +13,8 @@
 const DOS = globalThis.ObservatoryDossier;
 const CAT_RECENT = 5, CAT_WORDS = 6;
 // open: the entries whose second row (purpose as written, tutors, relations) is shown; closed by default (B2-UX-01).
-// wide: the lines of words shown whole.
-const catFresh = () => ({ q: "", system: "all", purpose: "all", model: "all", status: "all", from: "", to: "", by: "time", limit: 100, open: new Set(), wide: new Set() });
+// wide: the lines of words shown whole. as: a list of lines, or a shelf of backs.
+const catFresh = () => ({ as: "list", q: "", system: "all", purpose: "all", model: "all", status: "all", from: "", to: "", by: "time", limit: 100, open: new Set(), wide: new Set() });
 
 // ---------- the catalogue of the open data ----------
 // Built once per load (and again when the workbench reads another plan or progress file), from the readers' own output:
@@ -130,7 +130,7 @@ function catFinder(c, f, shown, total) {
     syncHash();
   };
   input.addEventListener("input", () => { c.q = input.value; narrow(); });
-  const reset = el("button", { type: "button", class: "btn-quiet cat-reset", hidden: !catNarrowed(c), onclick: () => { Object.assign(c, catFresh()); renderCatalogue(); $("cat-q").focus(); } }, t("catReset"));
+  const reset = el("button", { type: "button", class: "btn-quiet cat-reset", hidden: !catNarrowed(c), onclick: () => { Object.assign(c, catFresh(), { as: c.as }); renderCatalogue(); $("cat-q").focus(); } }, t("catReset"));
   // The other systems' purposes are their systems again: the line above already offers them.
   const purposes = f.purpose.filter(p => !f.system.includes(p) || p === c.purpose);
   const sec = el("section", { class: "sec cat-find", "aria-labelledby": "cat-lead" },
@@ -288,32 +288,95 @@ function catTable(found, c, narrowed, total) {
   const by = c.by === "system" ? "system" : "time", list = DOS.arrange(found, by);
   const shown = list.slice(0, c.limit), withNotes = shown.filter(catHasNotes);
   const allOpen = withNotes.length > 0 && withNotes.every(e => c.open.has(e.id));
-  // Every second row at once, for reading the purposes down the list; each line can still be closed by itself.
-  const every = withNotes.length ? el("button", { type: "button", class: "btn-quiet cat-every", onclick: () => {
-    for (const e of withNotes) if (allOpen) c.open.delete(e.id); else c.open.add(e.id);
+  const again = focus => {
     const old = $("cat-list");
-    if (old) { old.replaceWith(catTable(DOS.select(catalogueNow().entries, c), c, catNarrowed(c), total)); fitTables(); $("cat-list").querySelector(".cat-every").focus(); secRebuild(); }
+    if (!old) return;
+    old.replaceWith(catTable(DOS.select(catalogueNow().entries, c), c, catNarrowed(c), total)); fitTables();
+    $("cat-list").querySelector(focus).focus({ preventScroll: true }); secRebuild(); syncHash();
+  };
+  // Every second row at once, for reading the purposes down the list; each line can still be closed by itself.
+  const every = withNotes.length && c.as !== "shelf" ? el("button", { type: "button", class: "btn-quiet cat-every", onclick: () => {
+    for (const e of withNotes) if (allOpen) c.open.delete(e.id); else c.open.add(e.id);
+    again(".cat-every");
   } }, t(allOpen ? "catNotesHide" : "catNotesShow")) : null;
-  const order = list.length > 1 ? el("span", { class: "cat-by", role: "group", "aria-labelledby": "cat-by-word" }, el("span", { class: "faint", id: "cat-by-word", text: t("catBy") }),
-    ...["time", "system"].map(k => el("button", { type: "button", class: "btn-quiet", "data-by": k, "aria-pressed": String(by === k), onclick: () => {
-      if (by === k) return;
-      c.by = k; c.limit = 100;
-      const old = $("cat-list");
-      if (old) { old.replaceWith(catTable(DOS.select(catalogueNow().entries, c), c, catNarrowed(c), total)); fitTables(); $("cat-list").querySelector(`.cat-by [data-by="${k}"]`).focus(); secRebuild(); syncHash(); }
-    } }, t("catBy_" + k)))) : null;
-  const src = st.source && st.source.kind === "sample" ? t("srcKindSample") : t("srcKindFolder");
+  const choice = (name, word, key, now, all) => el("span", { class: "cat-by " + name, role: "group", "aria-labelledby": name + "-word" }, el("span", { class: "faint", id: name + "-word", text: t(word) }),
+    ...all.map(k => el("button", { type: "button", class: "btn-quiet", ["data-" + key]: k, "aria-pressed": String(now === k), onclick: () => {
+      if (now === k) return;
+      c[key] = k; c.limit = 100; again(`.${name} [data-${key}="${k}"]`);
+    } }, t(word + "_" + k))));
+  const order = list.length > 1 ? choice("cat-order", "catBy", "by", by, ["time", "system"]) : null, looks = list.length ? choice("cat-as", "catAs", "as", c.as, ["list", "shelf"]) : null;
+  const src = st.source && st.source.kind === "sample" ? t("srcKindSample") : t("srcKindFolder"), same = catSame(list);
   const sec = el("section", { class: "sec cat-all", id: "cat-list", "aria-labelledby": "cat-all-title" },
     el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "cat-all-title" }, narrowed ? t("catMatches") : t("catAll"),
       el("span", { class: "count", text: " " + fmtInt(list.length) + (narrowed ? " / " + fmtInt(total) : "") }))),
-    el("div", { class: "cat-head-side" }, list.length ? el("span", { class: "cat-srcline small muted", text: t("catSourceAll", { s: src }) }) : null, order, every)));
+    el("div", { class: "cat-head-side" }, looks, order, every)),
+    list.length ? el("p", { class: "cat-srcline small muted", text: [t("catSourceAll", { s: src }), same.elig && t(same.elig.all ? "catSameElig" : "catMostElig", { v: same.elig.v }), same.mode && t(same.mode.all ? "catSameMode" : "catMostMode", { v: same.mode.v })].filter(Boolean).join(" · ") }) : null);
   if (!list.length) { sec.append(el("p", { class: "empty-note", text: total ? t("catNone") : t("catEmpty") })); return sec; }
   const counts = new Map();
   for (const e of list) counts.set(e.system, (counts.get(e.system) || 0) + 1);
-  const grid = catGrid(shown, c, by === "system" ? { group: true, counts } : { months: true });
+  if (c.as === "shelf") {
+    sec.append(catShelf(shown, by));
+    if (list.length > c.limit) sec.append(el("button", { type: "button", class: "more", onclick: () => { c.limit += 100; renderCatalogue(); } }, t("showMore", { n: Math.min(100, list.length - c.limit) })));
+    return sec;
+  }
+  const grid = catGrid(shown, c, { same, ...(by === "system" ? { group: true, counts } : { months: true }), whole: () => { if (shown.length === list.length) return false; c.limit = list.length; renderCatalogue(); return true; } });
   sec.append(grid, catBeside(sec, shown));
   if (list.length > c.limit) sec.append(el("button", { type: "button", class: "more", onclick: () => { c.limit += 100; renderCatalogue(); } }, t("showMore", { n: Math.min(100, list.length - c.limit) })));
   fitTable("catalogue", sec.firstChild, grid);
   return sec;
+}
+// What nearly every line of a column says is said once over the table: the column goes when it says nothing else, and else
+// only the lines that differ write their own word (a screen reader still hears each).
+function catSame(list) {
+  const most = of => {
+    const n = new Map(); let all = 0;
+    for (const e of list) { const v = of(e); if (v) { all++; n.set(v, (n.get(v) || 0) + 1); } }
+    const [v, k] = [...n].sort((a, b) => b[1] - a[1])[0] || [];
+    return list.length > 3 && k >= all * .6 ? { v, all: k === all } : null;
+  };
+  return { mode: most(e => sourceWord(e).mode || (e.system === "premium" ? t("catModeUnstated") : null)), elig: most(eligWord) };
+}
+
+// ---------- the shelf ----------
+// The same dossiers with their backs to the reader: the cloth is the system's, a thicker one holds more of what its system
+// counts. The one the hand is on stands a little forward, and the card under the shelf says what it is; a press opens it.
+// The backs are rendered (look/spines.webp, look/render/spines.py): five cloths under each other, six thicknesses in a row.
+const SPINES = { cloth: ["ink", "mauve", "rose", "mist", "pearl"], at: [[0, 76], [80, 92], [176, 112], [292, 134], [430, 160], [594, 190]], row: 777, most: [1, 8, 20, 45, 100] };
+function catShelf(list, by) {
+  const card = el("div", { class: "shelf-card" }), row = el("ol", { class: "shelf" });
+  // What every name on the shelf begins with is left out on the backs (the card has the whole name).
+  const names = list.map(e => e.title).sort(), a = names[0], z = names[names.length - 1];
+  let now = null, group = null, cut = 0, wide = 0;
+  while (names.length > 1 && cut < a.length && a[cut] === z[cut]) cut++;
+  while (cut > 0 && (a.length === cut || !/[-_/]/u.test(a[cut - 1]))) cut--;
+  const show = (e, book) => {
+    if (now === book) return;
+    if (now) { now.classList.remove("out"); now.tabIndex = -1; }
+    now = book; book.classList.add("out"); book.tabIndex = 0;
+    clear(card).append(el("div", { class: "shelf-what" }, el("p", { class: "shelf-kicker", text: [systemWord(e), purposeWord(e)].filter(Boolean).join(" · ") }), el("p", { class: "shelf-name", text: e.title }),
+      el("p", { class: "shelf-more muted" }, [e.at ? catWhen(e.at) : null, scaleWord(e), stateShort(e)].filter(Boolean).join(" · "))),
+    el("dl", { class: "cat-figs" }, catFigures(e).map(([v, k]) => el("div", null, el("dd", { class: "num", text: v }), el("dt", { text: k })))));
+  };
+  for (const e of list) {
+    const n = SPINES.most.findIndex(m => e.scale.n <= m), [x, w] = SPINES.at[n < 0 ? 5 : n], cloth = Math.max(0, SPINES.cloth.indexOf(CLOTH[e.system] || "pearl"));
+    const book = el("button", { type: "button", class: "shelf-book", "data-id": e.id, tabindex: "-1", style: `--x:${x};--y:${cloth * SPINES.row};--w:${w}`,
+      "aria-label": [e.title, systemWord(e), scaleWord(e), stateShort(e)].filter(Boolean).join(", "), onclick: ev => openFromSpine(e, ev.currentTarget) }, el("span", { class: "sb-name", "aria-hidden": "true" }, el("span", { class: "mono", text: e.title.slice(cut) })), e.status.stopped ? el("i", { "aria-hidden": "true", text: "✕" }) : null);
+    for (const type of ["pointerenter", "focus"]) book.addEventListener(type, () => show(e, book));
+    // Where a month or a system begins, its name stands on the edge of the board.
+    const k = by === "system" ? systemWord(e) : String(e.at || "").slice(0, 7), first = k !== group;
+    group = k; wide += w - 14 + (first && now ? 46 : 0);
+    row.append(el("li", { class: first ? "first" : null }, book, first && k ? el("span", { class: "shelf-tag", text: by === "system" ? k : monthWord(k) }) : null));
+    if (!now) show(e, book);
+  }
+  row.style.setProperty("--fit", String(wide + 24));      // all on one board where that leaves them tall enough
+  row.addEventListener("keydown", ev => {
+    const step = { ArrowRight: 1, ArrowLeft: -1, Home: -Infinity, End: Infinity }[ev.key];
+    if (!step) return;
+    ev.preventDefault();
+    const all = [...row.querySelectorAll(".shelf-book")];
+    all[Math.max(0, Math.min(all.length - 1, all.indexOf(now) + step))].focus();
+  });
+  return el("div", { class: "shelf-wrap" }, row, card, el("p", { class: "small muted", text: t("shelfNote") }));
 }
 // The month a line stands in, as the reader's own day has it; the year only when it is not this one.
 const monthWord = mo => { try { return new Date(mo + "-15T00:00:00Z").toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { timeZone: "UTC", month: "short", year: mo.slice(0, 4) === String(new Date().getFullYear()) ? undefined : "numeric" }); } catch { return mo; } };
@@ -355,8 +418,8 @@ function catBeside(sec, list) {
 // system's lines stand under a quiet head with the system's name (and, in the catalogue, how many it has in the list),
 // and the system column is left out.
 function catGrid(list, c, opt) {
-  const group = !!(opt && opt.group), counts = opt && opt.counts;
-  const th = (k, cls, tip) => { const n = el("th", { scope: "col", class: cls || null, text: t(k) }); return tip ? hint(n, t(tip)) : n; };
+  const group = !!(opt && opt.group), counts = opt && opt.counts, same = (opt && opt.same) || {};
+  const th = (k, cls, tip) => { const n = el("th", { scope: "col", class: cls || null, "data-col": { catColMode: "mode", catColElig: "elig" }[k], text: t(k) }); return tip ? hint(n, t(tip)) : n; };
   const head = el("thead", null, el("tr", null, th("catColEval", "dt-id"), group ? null : th("catColSystem", "cat-sys"), th("catColPurpose"), th("catColMode", null, "dimTip_mode"),
     th("catColStatus", null, "dimTip_status"), th("catColElig", null, "dimTip_elig"), th("catColScale", "num"), th("catColWhen", "num")));
   const body = [];
@@ -367,14 +430,16 @@ function catGrid(list, c, opt) {
       body.push(el("tbody", { class: "cat-ghead", "data-system": sys }, el("tr", null, el("th", { colspan: String(CAT_COLS - 1) }, el("span", { text: systemWord(e) }),
         counts ? el("span", { class: "count", text: fmtInt(counts.get(sys) || 0) }) : null))));
     }
-    const row = catRow(e, c, group);
+    const row = catRow(e, c, group, same);
     // By time, the first line of a month has the month's name beside it, in the margin of the paper.
     const mo = String(e.at || "").slice(0, 7);
-    if (opt && opt.months && mo !== month) { month = mo; if (mo) { row.classList.add("mo-first"); row.querySelector(".dt-id").prepend(el("span", { class: "cat-mo", "aria-hidden": "true", text: monthWord(mo) })); } }
+    if (opt && opt.months && mo !== month) { month = mo; if (mo) { row.classList.add("mo-first"); row.querySelector(".dt-id").prepend(el("span", { class: "cat-mo", "aria-hidden": "true", text: monthWord(mo) }));
+      // On a phone there is no margin: the month has a line of its own that stays under the bar while its lines pass.
+      body.push(el("tbody", { class: "cat-mo-line", "aria-hidden": "true" }, el("tr", null, el("td", { colspan: String(CAT_COLS), text: monthWord(mo) })))); } }
     if (!group && i < list.length - 1 && DOS.dayOf(e.at) !== DOS.dayOf(list[i + 1].at)) row.classList.add("day-end");
     body.push(row);
   }
-  return el("div", { class: "scroll-x cat-wrap" + (group ? " grouped" : "") + (opt && opt.months ? " by-month" : "") }, el("table", { class: "aligned cat-table" + (group ? " grouped" : "") }, head, ...body));
+  return el("div", { class: "scroll-x cat-wrap" + (group ? " grouped" : "") + (opt && opt.months ? " by-month" : "") + ["mode", "elig"].map(k => (same[k] && same[k].all ? " no-" + k : "")).join("") }, sortable(el("table", { class: "aligned cat-table" + (group ? " grouped" : "") }, head, ...body), group ? "catalogue-system" : "catalogue", { units: () => body.filter(b => b.classList.contains("cat-row")), whole: opt && opt.whole }));
 }
 // Every line whole while the paper has room for it. Else the table folds: the system's name goes under the identifier,
 // and purposes and eligibility may take two lines. Only if that is still too wide may identifiers, modes, states and
@@ -399,12 +464,13 @@ function fitTable(name, watch, wrap) {
 // page in that same task (the section rail, a test) would read it unfitted: the builders fit their tables at once.
 function fitTables() { for (const f of FIT.values()) f.fit(); }
 // How it ran, as the batch file or the plan writes it; a system whose files record no mode has none to show.
-function modeCell(e) {
-  const mode = sourceWord(e).mode;
-  if (mode) return el("td", { class: "cat-mode", text: mode });
-  return e.system === "premium" ? el("td", { class: "cat-mode faint", "data-tip": t("modeNone"), text: t("catModeUnstated") }) : el("td", { class: "cat-mode faint" }, el("span", { class: "sr-only", text: t("modeNa") }));
+function modeCell(e, same) {
+  const mode = sourceWord(e).mode, quiet = same && same.v === (mode || t("catModeUnstated"));
+  if (mode) return el("td", { class: "cat-mode" }, quiet ? el("span", { class: "sr-only", text: mode }) : mode);
+  // Where most lines leave the word out because it is the usual one, a system that has none says so with a stroke.
+  return e.system === "premium" ? el("td", { class: "cat-mode faint", "data-tip": t("modeNone"), text: t("catModeUnstated") }) : el("td", { class: "cat-mode faint", "data-tip": same ? t("modeNa") : null }, same ? el("span", { "aria-hidden": "true", text: "—" }) : null, el("span", { class: "sr-only", text: t("modeNa") }));
 }
-function catRow(e, c, grouped) {
+function catRow(e, c, grouped, same) {
   const status = statusWord(e), purpose = purposeWord(e);
   // What a system's files do not have stays blank; a screen reader hears that there is none.
   const none = () => el("span", { class: "sr-only", text: t("catNoneHere") });
@@ -426,15 +492,15 @@ function catRow(e, c, grouped) {
   const head = el("tr", { class: "cat-line" },
     // On a narrow paper the system column gives way and the system's name goes under the identifier instead, so the
     // first line of every cell still reads across.
-    el("th", { scope: "row", class: "dt-id" },
+    el("th", { scope: "row", class: "dt-id", "data-v": e.title },
       el("span", { class: "cat-idline" }, toggle, spineMark(e.system), el("button", { type: "button", class: "cat-open", onclick: ev => openFromSpine(e, ev.currentTarget.previousElementSibling) }, el("span", { class: "mono", text: e.title }))),
       grouped ? null : el("span", { class: "cat-sys-k", "aria-hidden": "true", text: systemWord(e) })),
     grouped ? null : el("td", { class: "cat-sys", text: systemWord(e) }),
     el("td", { class: "cat-purp" }, purpose ? el("span", { class: e.purpose.cls === "diagnostic" ? "tag cls-diagnostic" : e.purpose.cls === "calibration" ? "tag cls-calibration" : e.purpose.cls === "unknown" ? "purp-unknown" : null, text: purpose }) : none()),
-    modeCell(e), stateCell,
-    el("td", { class: "cat-elig elig-" + e.eligibility.value, text: eligWord(e) }),
+    modeCell(e, same.mode), stateCell,
+    el("td", { class: "cat-elig elig-" + e.eligibility.value }, same.elig && same.elig.v === eligWord(e) ? el("span", { class: "sr-only", text: eligWord(e) }) : eligWord(e)),
     el("td", { class: "num cat-n" }, el("span", { text: scaleWord(e) }), planned),
-    el("td", { class: "num dt-when", "data-tip": e.at ? when(e.at) : null, text: e.at ? catWhen(e.at) : "—" }));
+    el("td", { class: "num dt-when", "data-v": e.at || "", "data-tip": e.at ? when(e.at) : null, text: e.at ? catWhen(e.at) : "—" }));
   tbody.append(head);
   if (!notes.length) return tbody;
   const body = el("tr", { class: "dt-notes", id: bodyId, hidden: open ? null : true }, el("td", { colspan: String(CAT_COLS - (grouped ? 1 : 0)) }, el("div", { class: "dt-notelist" }, ...notes)));
@@ -479,6 +545,7 @@ function catHash(p) {
   if (c.from) p.from = c.from;
   if (c.to) p.to = c.to;
   if (c.by === "system") p.by = "system";
+  if (c.as === "shelf") p.as = "shelf";
 }
 function catApplyHash(p) {
   const c = st.cat = catFresh(), f = DOS.facets(catalogueNow().entries);
@@ -487,5 +554,6 @@ function catApplyHash(p) {
   for (const k of ["system", "purpose", "model", "status"]) if (p[k] != null) { if (f[k].includes(p[k])) c[k] = p[k]; else complete = false; }
   for (const k of ["from", "to"]) if (p[k] && /^\d{4}-\d{2}-\d{2}$/u.test(p[k])) c[k] = p[k];
   if (p.by === "system") c.by = "system";
+  if (p.as === "shelf") c.as = "shelf";
   return complete;
 }

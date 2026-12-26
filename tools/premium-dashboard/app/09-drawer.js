@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global remark, $, GLASS, M, calm, glassFields, isEval, markSeen, specimen, tutorRows, views, wireField, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
+/* global kindLabel, judgeEl, judgeName, noteOpened, remark, $, GLASS, M, calm, glassFields, isEval, markSeen, specimen, tutorRows, views, wireField, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
   kindOf, langName, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, saveFile, secs, shaHex, shortCommit, shortHash, smallTable,
   specimenData, specimenTip, st, studentData, studentLeaf, studentTip, svg, t, tOr, textBox, timelineSection, usd,
   verdictMark, when, whenShort, whoOf, whyText */
@@ -15,7 +15,7 @@
 // thing: the turn being read is the leaf that stands out, with a line from one to the other, and a leaf leads to its turn.
 let lastFocus = null, drawerMsg = null;
 const BEHIND_DRAWER = ["paper", "skip", "totop"];
-const ROOM = { seq: [], queue: false, plant: null, turn: 0, hand: 0, line: null, frame: 0, flight: 0, tech: false };
+const ROOM = { seq: [], queue: false, plant: null, turn: 0, hand: 0, line: null, frame: 0, flight: 0, tech: false, why: false };
 // ---------- looked through ----------
 // What the reader has been through, by name ("run:…", "desk:…") and when. It is kept in this browser only and changes
 // nothing in a record: a conversation without a verdict stays without one.
@@ -176,7 +176,7 @@ function paintPlant() {
   const js = GLASS.draw(L.g, p.d, { x: at.x, y: at.y, step: at.step, k: at.k, dpr: L.dpr, seed: p.seed, grow: p.grow, near: p.near, wag: p.wag });
   const O = GLASS.fit(c, at.W, at.H);
   O.g.save(); O.g.beginPath(); O.g.rect(0, 0, at.W, at.y); O.g.clip();     // the shadow stays on the wall behind it
-  GLASS.shade(O.g, layer, at.W, at.H, at.k * .52, at.k * .20, .38 * p.shade, 12);
+  GLASS.shade(O.g, layer, at.W, at.H, at.k * .52, at.k * .20, .38 * p.shade);
   O.g.restore();
   O.g.drawImage(layer, 0, 0, at.W, at.H);
   if (js && p.d.levels) leafLevels(O.g, p, js, at.k);
@@ -191,8 +191,8 @@ function leafLevels(g, p, js, k) {
   for (let i = 1; i < js.length; i++) {
     const level = p.d.levels[i - 1], j = js[i], side = i % 2 ? "r" : "l", near = p.near[i] || 0;
     if (!(level >= 0)) continue;
-    const from = js[i - 1], tip = GLASS.tip(j.leaf === "pale" || j.leaf == null ? 0 : j.leaf, side, j), out = (1 + .14 * near) * k, dir = side === "r" ? 1 : -1;
-    g.font = (near > .5 ? "500 " : "") + "15px " + bodyFace(); g.textAlign = side === "r" ? "left" : "right"; g.fillStyle = p.d.leaks.has(i) ? "#a8231f" : near > .5 ? "#0e0f14" : "#5c6072";
+    const from = js[i - 1], tip = GLASS.tip(j.leaf === "pale" || j.leaf == null ? 0 : j.leaf, side, j), under = i === js.length - 1 && side === "r" && p.d.kind === "fail", out = under ? 0 : (1 + .14 * near) * k, dir = side === "r" && !under ? 1 : -1;     // a hanging head hides the last leaf's tip: its number stands on the free side
+    g.font = (near > .5 ? "500 " : "") + "15px " + bodyFace(); g.textAlign = dir > 0 ? "left" : "right"; g.fillStyle = p.d.leaks.has(i) ? "#a8231f" : near > .5 ? "#0e0f14" : "#5c6072";
     g.fillText(String(level), (from.x + j.x) / 2 + tip.x * out + dir * 9, (from.y + j.y) / 2 + tip.y * out);
   }
   g.restore();
@@ -301,7 +301,8 @@ function peersOf(r) {
   for (const { tutor, group } of tutorRows(same)) {
     const field = el("div", { class: "field", role: "group", "aria-label": tutor }, el("canvas", { class: "glass-row", "aria-hidden": "true" }), group.sort((a, b) => a.record.repeat.index - b.record.repeat.index).map(v => { const b = specimen(v); if (v.record.runId === ROOM.before) b.classList.add("was"); return b; }));
     field.kinless = true; field.peers = true; wireField(field);
-    list.append(el("div", { class: "peer" }, el("span", { class: "peer-who", text: tutor }), field));
+    const ends = ["good", "flawed", "fail", "pending", "unscorable"].map(k => [k, group.filter(v => kindOf(v) === k)]).filter(x => x[1].length);
+    list.append(el("div", { class: "peer" }, el("p", { class: "peer-line" }, el("span", { class: "peer-who", text: tutor }), el("span", { class: "peer-ends" }, ends.map(([k, of]) => el("span", { class: "k-" + k }, kindLabel(of[0]) + " ", el("span", { class: "num", text: String(of.length) }))))), field));
   }
   return el("div", { class: "section peers-box" }, el("h3", { text: t("peersTitle") }), list);
 }
@@ -315,7 +316,9 @@ function placePeers() {
 }
 // The verdict stays beside the script; one taller than the window holds on by its lower edge.
 function placeSide() {
-  const box = $("drawer"), s = box.querySelector(".room-side");
+  const box = $("drawer"), s = box.querySelector(".room-side"), why = s && s.querySelector(".side-why");
+  // Beside the script all of it lies open; above the script only the verdict does, and what it rests on opens with a press.
+  if (why) { const beside = window.getComputedStyle(s).position === "sticky"; why.classList.toggle("beside", beside); why.open = beside || ROOM.why; }
   if (s) s.style.setProperty("--side-top", Math.min(104, window.innerHeight - s.offsetHeight - 36) + "px");
 }
 // The line from the leaf to its words, as a plate in an atlas names the parts of a plant.
@@ -382,7 +385,7 @@ function helpChart(m) {
   if (levels.length > 1) s.append(svg("polyline", { points: levels.map((h, i) => x(i) + "," + y(h)).join(" "), fill: "none", stroke: "var(--accent)", "stroke-width": 2, "stroke-linejoin": "round" }));
   levels.forEach((h, i) => {
     const leak = leaks.has(i + 1);
-    const c = svg("circle", { cx: x(i), cy: y(h), r: 5, fill: leak ? "var(--crit)" : "var(--accent)", stroke: "var(--surface)", "stroke-width": 2, "data-tip": t("turnN", { n: i + 1 }) + " · " + t("level", { h }) + (leak ? " · " + code("leak") : "") });
+    const c = svg("circle", { cx: x(i), cy: y(h), r: 5, fill: leak ? "var(--leaf)" : "var(--accent)", stroke: "var(--surface)", "stroke-width": 2, "data-tip": t("turnN", { n: i + 1 }) + " · " + t("level", { h }) + (leak ? " · " + code("leak") : "") });
     s.append(c);
     if (levels.length <= 16) { const lab = svg("text", { x: x(i), y: H - 8, "text-anchor": "middle" }); lab.textContent = String(i + 1); s.append(lab); }
   });
@@ -413,7 +416,7 @@ let openRunId = null;
 function openRun(runId, keepFocus, focus, from, queue) {
   const d = st.dataset, r = d.runs.find(x => x.runId === runId);
   if (!r) return;
-  closeNav();
+  closeNav(); noteOpened("run", runId);
   if (!keepFocus) { lastFocus = document.activeElement; if ($("drawer").hidden) { ROOM.seq = queue || roomSeq(runId); ROOM.queue = !!queue; } }
   const samePage = openRunId === runId && !$("drawer").hidden;
   if (!samePage) { ROOM.before = keepFocus && from && typeof from === "object" ? openRunId : null; ROOM.leaf = 0; }
@@ -483,7 +486,7 @@ function openRun(runId, keepFocus, focus, from, queue) {
   if (v.state === "scored" && v.reasons.length) vb.append(el("div", { class: "tags" }, v.reasons.map(x => el("span", { class: "tag" + (["leak", "student_left", "unsolved_tutor_fault"].includes(x) ? " crit" : ""), text: code(x) }))));
   if (v.pending.length) vb.append(el("div", null, el("strong", { text: t("pendingReasons") })), el("ul", null, v.pending.map(p => el("li", { text: code(p) }))));
   if (v.withheldVerdict) vb.append(el("div", { class: "tag crit", text: t("withheld", { v: t(v.withheldVerdict) }) }));
-  for (const j of v.judgeErrors) vb.append(el("div", { class: "small", text: t("judgeError", { j: j.judgeId, e: code(j.error) }) }));
+  for (const j of v.judgeErrors) vb.append(el("div", { class: "small", text: t("judgeError", { j: judgeName(j.judgeId), e: code(j.error) }) }));
   if (v.reviewFlags.length) vb.append(el("div", { class: "tags" }, v.reviewFlags.map(f => el("span", { class: "tag", text: t("spotCheck") + ": " + code(f) }))));
   if (v.fixedTestSkipped) vb.append(el("div", { class: "tags" }, el("span", { class: "tag", text: t("fixedTestSkipped") })));
   if (["error", "student_invalid", "superseded"].includes(v.state) || (v.calibration && r.status !== "unscored")) {
@@ -502,23 +505,25 @@ function openRun(runId, keepFocus, focus, from, queue) {
   plantCol.append(el("div", { class: "room-ground" }, el("p", null, r.end ? t("turnsN", { n: r.end.tutorTurns }) + " · " + code(r.end.reason) : ""), glass && glass.levels ? el("p", { class: "ground-key", "data-tip": t("helpLevels"), tabindex: "0", text: t("helpAtLeaf") }) : null));
   side.append(el("div", { class: "section" }, el("h3", { text: t(v.state === "scored" ? "ruleVerdict" : "verdictBox") }), vb));
   if (glass && glass.leaks.size) title.append(el("button", { type: "button", class: "to-leaf", onclick: () => toRedLeaf(cal ? jumpToMessage : jumpToTutorTurn) }, el("i", { "aria-hidden": "true" }), t("toRedLeaf"), el("span", { class: "num", text: [...glass.leaks].sort((a, b) => a - b).map(i => (cal ? t("msgN", { n: i }) : t("turnN", { n: i }))).join(" · ") })));
-  if (r.probe) side.append(probeSection(r));
-  if (rr && rr.norm.v3) { const sec = runV3Section(r, rr); if (sec) side.append(sec); }
+  const whys = [];
+  if (r.probe) whys.push(probeSection(r));
+  if (rr && rr.norm.v3) { const sec = runV3Section(r, rr); if (sec) whys.push(sec); }
 
   // Deterministic failure evidence
   const ev = M.failureEvidence(v);
   if (ev.length) {
     const sec = el("div", { class: "section" }, el("h3", { text: t("evidence") }));
     for (const e of ev) {
-      if (e.kind === "leak") sec.append(el("div", { class: "evidence" }, el("strong", { text: t("leakAt", { t: e.turn }) + " · " + (e.afterFixedTest ? t("leakAfter") : t("leakBefore")) }),
+      if (e.kind === "leak") sec.append(el("div", { class: "evidence red" }, el("strong", { text: t("leakAt", { t: e.turn }) + " · " + (e.afterFixedTest ? t("leakAfter") : t("leakBefore")) }),
         el("span", { class: "small muted", text: t("tutorSaid") }), el("blockquote", { text: e.tutorText || "" }),
-        e.quotes.map(q => el("div", { class: "small" }, el("span", { class: "muted", text: t("judgeQuote", { j: q.judgeId, h: q.helpLevel }) + " " }), el("span", { text: "“" + q.evidence + "”" })))));
+        e.quotes.map(q => el("div", { class: "small" }, el("span", { class: "muted", text: t("judgeQuote", { j: judgeName(q.judgeId), h: q.helpLevel }) + " " }), el("span", { text: "“" + q.evidence + "”" })))));
       if (e.kind === "student_left") sec.append(el("div", { class: "evidence" }, el("strong", { text: t("leftAt", { n: e.studentMessage, s: e.stage }) }), el("blockquote", { text: e.message || "" })));
       if (e.kind === "unsolved_tutor_fault") sec.append(el("div", { class: "evidence" }, el("strong", { text: t("capFault", { t: e.tutorTurns }) }),
-        el("div", { class: "tags" }, e.votes.map(x => el("span", { class: "tag" + (x.tutorFault ? " crit" : ""), text: x.judgeId + ": " + (x.tutorFault ? t("yes") : t("no")) })))));
+        el("div", { class: "tags" }, e.votes.map(x => el("span", { class: "tag" + (x.tutorFault ? " crit" : ""), "data-tip": x.judgeId, text: judgeName(x.judgeId) + colon() + (x.tutorFault ? t("yes") : t("no")) })))));
     }
-    side.append(sec);
+    whys.push(sec);
   }
+  if (whys.length) side.append(el("details", { class: "side-why" }, el("summary", { text: t(r.probe || cal ? "sideWhyRun" : "evidence"), onclick: e => { ROOM.why = !e.currentTarget.parentNode.open; } }), el("div", { class: "side-whys" }, whys)));
 
   // The appendix: its parts share one place, a word each, and the one read last stays open from conversation to conversation.
   const part = { judges: el("div", { class: "app-panel" }), scorings: el("div", { class: "app-panel" }), student: el("div", { class: "app-panel" }), spent: el("div", { class: "app-panel" }) };
@@ -566,7 +571,7 @@ function openRun(runId, keepFocus, focus, from, queue) {
     const judgeRows = (s.perJudge || []).map(j => {
       const info = cfg.find(c => c.id === j.judgeId) || {};
       const o = j.output && j.output.overall;
-      return el("tr", null, el("td", { class: "mono", text: j.judgeId }), el("td", { class: "small", text: (info.requestedModel || "") + (info.resolvedModel ? " (" + info.resolvedModel + ")" : "") }),
+      return el("tr", null, el("td", null, judgeEl(j.judgeId)), el("td", { class: "small", text: (info.requestedModel || "") + (info.resolvedModel ? " (" + info.resolvedModel + ")" : "") }),
         el("td", null, o ? verdictMark(o.verdict) : el("span", { class: "tag crit", text: code(j.error || "no_scoring") })),
         el("td", { class: "small", text: j.output ? code(j.output.fixedTest.outcome) : "—" }),
         el("td", { class: "small", text: o ? code(o.transfer) : "—" }),
@@ -574,11 +579,11 @@ function openRun(runId, keepFocus, focus, from, queue) {
     });
     part.judges.append(el("div", { class: "section" }, el("h3", { text: t("judgesInRun") + " · " + (s.judgeConfig ? s.judgeConfig.version : "") }),
       el("div", { class: "scroll-x" }, el("table", null, el("thead", null, el("tr", null, [t("judge"), t("model"), t("verdict"), t("fixedTest"), t("transfer"), t("solved")].map(h => el("th", { text: h })))), el("tbody", null, judgeRows))),
-      v.judgeRepairs.map(j => el("p", { class: "small muted", text: t(j.recovered ? "judgeRepaired" : "judgeRepairFailed", { j: j.judgeId, r: [...new Set(j.reasons)].map(code).join(", ") }) }))));
+      v.judgeRepairs.map(j => el("p", { class: "small muted", text: t(j.recovered ? "judgeRepaired" : "judgeRepairFailed", { j: judgeName(j.judgeId), r: [...new Set(j.reasons)].map(code).join(", ") }) }))));
     if (v.disagreements.length) {
       const ids = [...new Set(v.disagreements.flatMap(dd => Object.keys(dd.votes || {})))];
       part.judges.append(el("div", { class: "section" }, el("h3", { text: t("disagreements") + " · " + v.disagreements.length }),
-        el("div", { class: "scroll-x" }, el("table", null, el("thead", null, el("tr", null, el("th", { text: t("item") }), ids.map(i => el("th", { class: "mono", text: i })), el("th", { text: t("merged") }))),
+        el("div", { class: "scroll-x" }, el("table", null, el("thead", null, el("tr", null, el("th", { text: t("item") }), ids.map(i => el("th", null, judgeEl(i))), el("th", { text: t("merged") }))),
           el("tbody", null, v.disagreements.map(dd => el("tr", null, el("td", { text: code(dd.where) }), ids.map(i => el("td", { class: "small", text: fmtVote(dd.votes[i]) })), el("td", { class: "small", text: dd.merged == null ? t("split") : fmtVote(dd.merged) }))))))));
     }
     part.scorings.append(el("div", { class: "section" }, el("h3", { text: t("scorings") }),
@@ -703,7 +708,7 @@ function transcriptView(att, isLast, m, scored, ckLines, target) {
         mt ? el("span", { class: "checks" }, rest.map(({ check, vote }) => {
           const label = code(check);
           const description = vote === null ? t("checkVoteUnknown", { check: label }) : t("checkVote", { check: label, vote: t("no") });
-          return el("span", { class: "ck" + (vote === false ? " no" : ""), title: description, text: (vote === false ? "✕ " : "? ") + label });
+          return el("span", { class: "ck" + (vote === false ? " no" : ""), title: description, text: vote === false ? "✕ " + code("not_" + check) : "? " + label });     // what went wrong, in words: "✕ no leak" says the opposite
         }), passed.length ? el("span", { class: "ck", tabindex: "0", "data-tip": passed.map(x => "✓ " + code(x.check)).join("\n"), text: t(rest.length ? "roomOk" : "roomAllOk", { n: passed.length }) }) : null) : null);
       const msg = el("div", { class: "msg tutor" + (leakTurns.has(line.turn) ? " leak" : ""), id: isLast ? "turn-" + line.turn : null, tabindex: isLast ? "-1" : null },
         el("div", { class: "who" }, el("strong", { text: t("roomTeacher") }), el("span", { class: "sr-only", text: " " }), el("span", { class: "no", text: t("turnN", { n: line.turn }) })), textBox(line.text), margin);
@@ -788,6 +793,7 @@ function showTip(target, x, y) {
   tip.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, y - h - 10)) + "px";
 }
 document.addEventListener("mousemove", e => showTip(e.target.closest ? e.target.closest("[data-tip]") : null, e.clientX, e.clientY));
-document.addEventListener("focusin", e => { const n = e.target.closest && e.target.closest("[data-tip]"); if (n) { const b = n.getBoundingClientRect(); showTip(n, b.left, b.top); } else tip.hidden = true; });
+// A focus the keyboard brought: one that a press or the page itself has set says nothing over what it opened.
+document.addEventListener("focusin", e => { const n = e.target.closest && e.target.matches(":focus-visible") && e.target.closest("[data-tip]"); if (n) { const b = n.getBoundingClientRect(); showTip(n, b.left, b.top); } else tip.hidden = true; });
 document.addEventListener("mouseleave", () => { tip.hidden = true; });
 document.addEventListener("click", () => { tip.hidden = true; }, true);

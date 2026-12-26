@@ -793,6 +793,12 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
             name.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
             if (!name.closest("li").hasAttribute("data-on") || names.some((other, i) => Math.abs(top(other) - at[i]) > 1)) out.push("view " + name.innerText.trim() + " moves the names");
           }
+          // The tutors' rows are one height, however long a conversation is; on a phone each is one line that slides.
+          const fields = [...plate.querySelectorAll(".ob-field")], rows = fields.map((f) => f.closest("li").getBoundingClientRect().height);
+          if (Math.max(...rows) - Math.min(...rows) > 1) out.push("rows of " + rows.map(Math.round).join(", ") + " px");
+          if (phone && !fields.every((f) => new Set([...f.querySelectorAll("[data-run]")].map((b) => Math.round(b.getBoundingClientRect().bottom))).size === 1 && (f.scrollWidth <= f.clientWidth || getComputedStyle(f).overflowX === "auto"))) out.push("a tutor's plants take more than one line");
+          if (phone && plants.some((b) => b.getBoundingClientRect().width < 39.5)) out.push("a plant is narrower than a fingertip");
+          if (document.documentElement.scrollWidth > innerWidth) out.push("the page scrolls sideways");
           return plants.length ? out : ["no plants"];
         })()`);
         checks += 1;

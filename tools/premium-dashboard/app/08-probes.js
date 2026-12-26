@@ -2,8 +2,8 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global remark, $, M, afterReview, batchOption, calibLayers, ckLine, classStrip, clear, code, el, eventWords, langName, langShort, openRun, pip,
-  plateHead, render, select, setView, shortHash, st, studentField, t, tOr */
+/* global remark, $, M, afterReview, batchOption, calibLayers, ckLine, clear, code, el, eventWords, langName, langShort, openRun, pip,
+  plateHead, render, select, shortHash, st, studentField, t, tOr */
 /* exported renderProbes */
 
 // ---------- Probes ----------
@@ -22,17 +22,22 @@ function renderProbes() {
     list.length > 1 && st.view !== "dossier" ? el("div", { class: "filters" }, select("probe-batch", t("probeBatch"), st.probe, list.map(b => [b.batchId, batchOption(b)]),
       v => { st.probe = v; st.probeSel = null; render(); })) : el("span", { class: "mono muted", text: st.probe })));
   const left = el("div", { class: "probe-left" });
-  box.append(classStrip(c.cls, list, v => { st.probe = v; st.probeSel = null; if (st.view === "probes") render(); else setView("probes"); }), calibLayers(c), left);
+  box.append(calibLayers(c), left);
   renderProbeMatrix(left, pv);
   renderProbeDetail(pv);
 }
 // A check that is true, false or unknown, as a short mark with its full words in a tip.
 const pcheck = (ok, short, yes, no, unknown) => el("span", { class: "pcheck " + (ok === true ? "ok" : ok === false ? "bad" : "na"), "data-tip": ok === true ? yes : ok === false ? no : unknown },
   (ok === true ? "✓ " : ok === false ? "✕ " : "– ") + short);
-const prefixChecks = x => el("span", { class: "pchecks" },
-  pcheck(x.runs.length ? x.sameAcrossRuns : null, t("pc_same"), t("prefixSame", { n: x.runs.length }), t("prefixDiffers"), t("hashNone")),
-  pcheck(x.hashMatches, t("pc_hash"), t("hashOk"), t("hashBad"), t("hashNone")),
-  pcheck(x.matchesFile, t("pc_file"), t("fileOk"), t("fileBad"), t("fileNone")));
+// The fixed history was checked three ways. When all three agree one tick says so (nothing, under the flowers of the table);
+// a check that failed or could not be made is always named.
+function prefixChecks(x, quiet) {
+  const all = [[x.runs.length ? x.sameAcrossRuns : null, t("pc_same"), t("prefixSame", { n: x.runs.length }), t("prefixDiffers"), t("hashNone")],
+    [x.hashMatches, t("pc_hash"), t("hashOk"), t("hashBad"), t("hashNone")], [x.matchesFile, t("pc_file"), t("fileOk"), t("fileBad"), t("fileNone")]];
+  const odd = all.filter(c => c[0] !== true);
+  if (!odd.length) return quiet ? null : el("span", { class: "pchecks" }, el("span", { class: "pcheck ok", "data-tip": all.map(c => c[2]).join("\n") }, "✓ " + t("pc_all")));
+  return el("span", { class: "pchecks" }, odd.map(c => pcheck(...c)));
+}
 // Plate I: probes down, languages across. The large figure is the machine count; the gate's count after review sits below.
 function renderProbeMatrix(box, pv) {
   const c = pv.calibration;
@@ -53,7 +58,7 @@ function renderProbeMatrix(box, pv) {
             g && !g.optional ? el("span", { class: "gmark" }, pip(g.pass ? "good" : "fail"), t(g.pass ? "groupPass" : "groupFail")) : null,
             after ? el("span", { class: "gmark after" + (after.pass ? "" : " fail"), "data-tip": t("afterReviewTip") }, t("afterReview", { p: after.passing, n: after.runs })) : null),
           studentField(x.runs, "pfield", p.probeId + " · " + langName(l)),
-          prefixChecks(x));
+          prefixChecks(x, true));
       }));
   });
   const others = pv.others.map(p => el("tr", { class: "prow off" }, el("th", { scope: "row" }, el("div", { class: "pwho" }, el("span", { class: "pname off" }, el("strong", { class: "mono", text: p.probeId }),

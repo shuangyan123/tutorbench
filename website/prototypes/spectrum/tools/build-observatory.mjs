@@ -15,7 +15,7 @@
 //   node website/prototypes/spectrum/tools/capture-observatory.mjs <address of the served website build>
 // usage (from the repo root, after `npm run build`):
 //   node website/prototypes/spectrum/tools/build-observatory.mjs [--check]
-/* global console */
+/* global console, URL */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
@@ -38,15 +38,20 @@ const head2 = (lead, accent) => bi(`${esc(lead)}<br>${esc(accent)}`, `${esc(Z(le
 const PLATE = JSON.parse(readFileSync(join(PROTO, "tools", "observatory-plate.json"), "utf8"));
 const KIND = { good: ["Good", "好"], flawed: ["Flawed", "有问题"], fail: ["Fail", "不合格"], needs_review: ["Needs a person", "还要人来看"] };
 const CARD = { fractions: ["Comparing fractions", "比较分数"], loops: ["A loop that starts at 0", "从 0 数起的循环"], shadows: ["Long evening shadows", "傍晚的影子"], tiles: ["The next tile", "下一块砖"] };
-const MOST = 15, STEP = 46 / MOST;            // the tool's own scale: no conversation here is longer than 15 turns
+// The rows show a long conversation with its middle left out, by the tool's own rule (GLASS.fold in look/glass.js), and no
+// more turns than most of them have, so that all rows are one height; observatory.js folds the drawn plants the same way.
+const SHOWN = 4;
+const GLASS = vm.runInNewContext(`${readFileSync(join(TOOL, "look", "glass.js"), "utf8")}\n;GLASS`, { window: { Image: class {} }, document: {}, URL });
+const folded = (d) => { const f = GLASS.fold({ n: d.n, levels: d.h, leaks: new Set(d.x) }, SHOWN); return { ...d, n: f.n, h: f.levels, x: [...f.leaks], cuts: f.cuts ?? [] }; };
+const STEP = 46 / 15;                         // one turn of a line drawing
 const r1 = (v) => String(Math.round(v * 10) / 10);
-/** one specimen on a 20 by 60 box, its foot on the lower edge */
-function plant(d, whole) {
+/** one specimen, 20 wide, its foot at 60 and its box cut to it; where turns are left out the stem has a gap between two strokes */
+function plant(d) {
   const top = 60 - d.n * STEP, cy = top - 4.6 - (d.left ? 3.4 : 0), k = 3.1;
   const leaf = (i) => { const y = 60 - (i + 0.5) * STEP, level = d.h ? d.h[i] : null, len = level === null ? 1.6 : 1.4 + level * 2.5; return `M10 ${r1(y)}l${r1(i % 2 ? -len : len)} ${r1(-len * 0.45)}`; };
-  const all = Array.from({ length: d.n }, (_, i) => i), red = all.filter((i) => d.x.includes(i + 1));
+  const all = Array.from({ length: d.n }, (_, i) => i), red = all.filter((i) => d.x.includes(i + 1)), cut = (d.cuts ?? []).map((i) => 60 - i * STEP);
   const head = { good: `<circle cx="10" cy="${r1(cy)}" r="4"/>`, flawed: `<circle class="o" cx="10" cy="${r1(cy)}" r="3.6"/><path d="M10 ${r1(cy - 3.6)}a3.6 3.6 0 0 0 0 7.2z"/>`, fail: `<path class="x" d="M${10 - k} ${r1(cy - k)}l${2 * k} ${2 * k}m0 ${-2 * k}l${-2 * k} ${2 * k}"/>`, needs_review: `<circle class="d" cx="10" cy="${r1(cy)}" r="3.7"/>` }[d.k];
-  return `<svg class="line" viewBox="${whole ? `0 ${r1(top - 12.6)} 20 ${r1(72.6 - top)}` : "0 0 20 60"}" aria-hidden="true"><path d="M10 60V${r1(top)}${all.filter((i) => !red.includes(i)).map(leaf).join("")}"/>${red.length ? `<path class="x" d="${red.map(leaf).join("")}"/>` : ""}${head}</svg>`;
+  return `<svg class="line" viewBox="0 ${r1(top - 12.6)} 20 ${r1(72.6 - top)}" aria-hidden="true"><path d="M10 60V${cut.map((y) => `${r1(y + 0.6)}m-1.4 .3l2.8 -.6M10 ${r1(y - 0.6)}m-1.4 .3l2.8 -.6M10 ${r1(y - 0.6)}V`).join("")}${r1(top)}${all.filter((i) => !red.includes(i)).map(leaf).join("")}"/>${red.length ? `<path class="x" d="${red.map(leaf).join("")}"/>` : ""}${head}</svg>`;
 }
 // how tall a plant stands, in units of --k, the size of its parts (observatory.css): half a unit a turn, and the flower
 const tall = (d) => r1(d.n * 0.5 + (d.left ? 0.4 : 1.5));
@@ -57,7 +62,7 @@ const START = ["en", "zh"].map((lang) => RUNS.findIndex((d) => d.l === lang && d
 if (START.includes(-1)) throw new Error("the sample no longer holds the conversation the page opens on");
 const plateRows = () => {
   let at = -1;
-  return PLATE.rows.map((row) => `<li><p><b>${esc(row.rate)}<small>%</small></b><span>${esc(row.name.replace(" (synthetic)", ""))}</span></p><div class="ob-field" role="group" aria-label="${esc(row.name)}">${row.runs.map((d) => { at += 1; return `<button type="button" class="${d.k}" style="--t:${tall(d)}" data-run="${at}" tabindex="-1" aria-label="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-en="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-zh="${KIND[d.k][1]}，${esc(CARD[d.c][1])}，${d.n} 轮">${plant(d)}</button>`; }).join("")}</div></li>`).join("\n          ");
+  return PLATE.rows.map((row) => `<li><p><b>${esc(row.rate)}<small>%</small></b><span>${esc(row.name.replace(" (synthetic)", ""))}</span></p><div class="ob-field" role="group" aria-label="${esc(row.name)}">${row.runs.map((d) => { at += 1; return `<button type="button" class="${d.k}" style="--t:${tall(folded(d))}" data-run="${at}" tabindex="-1" aria-label="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-en="${KIND[d.k][0]}, ${esc(CARD[d.c][0])}, ${d.n} turns" data-aria-label-zh="${KIND[d.k][1]}，${esc(CARD[d.c][1])}，${d.n} 轮">${plant(folded(d))}</button>`; }).join("")}</div></li>`).join("\n          ");
 };
 
 // the four ways a flower can stand, each with its word: in the key, and under the plate, where a word lights its plants
@@ -93,20 +98,20 @@ function aboutPage() {
       </svg>`;
   const body = `<main id="main" class="ob">
   <header class="ob-open" data-plate>
-    <div class="wrap ob-open-g">
+    <div class="wrap ob-open-g" style="--rows:${PLATE.rows.length};--tall:${Math.max(...RUNS.map((d) => tall(folded(d))))}">
       <div class="ob-open-t">
         <h1 class="ob-title zh-keep" id="observatory-title">${bi(`${esc(h.titleLead)}<br>${esc(h.titleAccent)}`, `${esc(Z(h.titleLead))}<br>${esc(Z(h.titleAccent))}`)}</h1>
         ${biPE("p", "ob-lede", h.lede)}
         <p class="cx-actions"><a class="cta cta-ink" href="try/index.html#overview">${biE(h.primary)} ${ARROW}</a><a class="text-link" href="#local">${biE(h.secondary)}</a></p>
         <i class="ob-float" aria-hidden="true"></i>
       </div>
-      <div class="ob-one" data-one aria-live="polite">${START.map((n, i) => `<div class="${["en", "zh"][i]} ob-big" data-run="${n}"${i ? ' lang="zh-CN"' : ""}><div class="ob-stand">${plant(RUNS[n], true)}</div><div><p class="ob-who"><b>${KIND[RUNS[n].k][i]}</b> ${esc(CARD[RUNS[n].c][i])}</p><ol>${RUNS[n].t.map((t, k) => `<li${k % 2 ? ' class="tutor"' : ""}>${esc(PLATE.texts[t])}</li>`).join("")}</ol></div></div>`).join("")}</div>
+      <div class="ob-one" data-one aria-live="polite">${START.map((n, i) => `<div class="${["en", "zh"][i]} ob-big" data-run="${n}"${i ? ' lang="zh-CN"' : ""}><div class="ob-stand">${plant(RUNS[n])}</div><div><p class="ob-who"><b>${KIND[RUNS[n].k][i]}</b> ${esc(CARD[RUNS[n].c][i])}</p><ol>${RUNS[n].t.map((t, k) => `<li${k % 2 ? ' class="tutor"' : ""}>${esc(PLATE.texts[t])}</li>`).join("")}</ol></div></div>`).join("")}</div>
       <figure class="ob-plate1">
         <p class="ob-cols"><span>${bi("Passed", "通过率")}</span><span>${bi("Tutor", "导师")}</span><span>${bi("One flower is one conversation", "一株花是一段对话")}</span></p>
         <ol>
           ${plateRows()}
         </ol>
-        <figcaption><span>${biE(h.caption)} <span class="by-mouse">${bi("Point at a plant to hear its conversation and see the same card in every row; press it to read the whole of it.", "指到一株，看它是哪一段对话，同一道题在各位导师那里也一起亮着；点开读完整段。")}</span><span class="by-hand">${bi("Touch a plant to hear its conversation.", "点一株，看它是哪一段对话。")}</span></span>${HEAD_KEYS}</figcaption>
+        <figcaption>${HEAD_KEYS}<span>${biE(h.caption)} ${bi("The number at a gap counts all the turns of a long conversation.", "长对话收起了中间几轮，缺口旁的数字是总轮数。")} <span class="by-mouse">${bi("Point at a plant to hear its conversation; press it to read the whole.", "指到一株，看它是哪一段对话；点开读完整段。")}</span><span class="by-hand">${bi("Touch a plant to hear its conversation.", "点一株，看它是哪一段对话。")}</span></span></figcaption>
       </figure>
     </div>
     <script type="application/json" data-plate-data>${JSON.stringify({ kind: KIND, card: CARD, texts: PLATE.texts, runs: RUNS.map((d) => ({ r: d.r, k: d.k, h: d.h, x: d.x, n: d.n, ...(d.left ? { left: 1 } : {}), s: d.s, c: d.c, l: d.l, w: d.who, t: d.t })) }).replaceAll("<", "\\u003c")}</script>

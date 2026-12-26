@@ -1,4 +1,4 @@
-"""The desk of the Observatory's first page: as many dossiers in the pile as things that wait, poppies in a glass, window light.
+"""The desk of the Observatory's first page: as many dossiers in the pile as things that wait, tulips in a glass, window light.
 usage: python desk.py OUT_DIR PILES HOURS W H SAMPLES      (in use: 0,1,2,3,4,5,6,7,8,9,10,11,12 morning,day,evening,night 1760 1440 32; needs bpy and numpy)
 Writes OUT_DIR/desk-<hour>-<pile>.png. The flowers are built once, so ask for several pictures in one run.
 With the word "pull" after the samples it draws, for every dossier, the part of the picture that changes when that dossier is drawn
@@ -7,11 +7,16 @@ OUT_DIR/pull.json, where everything stands. PILES is then not read."""
 import bpy, json, sys, math, os, random, time
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector, Matrix
-import specimen as sp
+import tulip
 from goods import linen, mat, box
 OUT, PILES, HOURS, W, H, SPP = sys.argv[1], [int(x) for x in sys.argv[2].split(",")], sys.argv[3].split(","), *map(int, sys.argv[4:7])
 bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; C = s.collection
-s.render.engine = "CYCLES"; s.cycles.samples = SPP; s.cycles.use_denoising = True; s.cycles.use_adaptive_sampling = True; s.cycles.adaptive_threshold = .03
+s.render.engine = "CYCLES"; s.cycles.samples = SPP; s.cycles.use_denoising = True; s.cycles.use_adaptive_sampling = True; s.cycles.adaptive_threshold = .03 if SPP < 100 else .008
+if os.environ.get("RENDER_GPU"):      # e.g. RENDER_GPU=OPTIX: draw on the graphics card, where 256 samples cost what 32 cost on a processor
+    p = bpy.context.preferences.addons["cycles"].preferences; p.compute_device_type = os.environ["RENDER_GPU"]; p.refresh_devices()
+    for d in p.devices: d.use = d.type == p.compute_device_type
+    if not any(d.use for d in p.devices): sys.exit("no " + p.compute_device_type + " device")
+    s.cycles.device = "GPU"; print("on", [d.name for d in p.devices if d.use], flush=True)
 s.cycles.max_bounces = 10; s.cycles.transparent_max_bounces = 64; s.cycles.transmission_bounces = 10; s.cycles.sample_clamp_indirect = 4
 s.render.resolution_x, s.render.resolution_y = W, H; s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - Medium High Contrast"
 LIGHT = {  # sun: azimuth it comes from (deg), height, strength, colour; the sky's colour and strength; exposure
@@ -41,7 +46,7 @@ def pile(N, out=None):
         z += t + .0046
     if N: q = R @ Vector((0, .075, 0)); box(x + q.x, y + q.y, z - .0002, .105, .055, .0006, label, .0002, r, .003)
     return corners
-# poppies in a glass of water: one open, one half turned away, one still a bud
+# three tulips in a glass of water (tulip.py): one open, one opening, one still shut. They stand for nothing; the poppies are the conversations
 def pane(name, col, ior, rough=.02):
     """clear glass or water: the camera sees it bend the light, the sun passes through it"""
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (*col, 1); b.inputs["Roughness"].default_value = rough; b.inputs["IOR"].default_value = ior; b.inputs["Transmission Weight"].default_value = 1
@@ -53,28 +58,9 @@ def turned(name, prof, m, sub=2):
     me = bpy.data.meshes.new(name); me.from_pydata(v, [], f); o = bpy.data.objects.new(name, me); C.objects.link(o); me.materials.append(m); o.location = (vx, vy, .0004)
     for p in me.polygons: p.use_smooth = True
     k = o.modifiers.new("s", "SUBSURF"); k.levels = k.render_levels = sub; return o
-vx, vy, U = -.140, .085, .049
+vx, vy = -.140, .085
 plants = bpy.data.collections.new("plants")      # what the soft light from the front falls on
-def grow(top, lean, build, leaves=(), scale=U):
-    """one flower: its head at `top` (metres from the vase's foot), leaning by `lean`, on a bent stalk that stands in the water"""
-    a = set(bpy.data.objects); build(); head = bpy.data.objects.new("head", None); C.objects.link(head)
-    for o in set(bpy.data.objects) - a - {head}: o.parent = head
-    head.scale = (scale,) * 3; head.location = (vx + top[0], vy + top[1], top[2]); head.rotation_euler = [math.radians(x) for x in lean]; bpy.context.view_layer.update()
-    e = head.matrix_world @ Vector((0, 0, -.42)); e2 = head.matrix_world @ Vector((0, 0, -.80)); foot = Vector((vx - top[0] * .14, vy - top[1] * .14, .008)); mid = Vector((vx + top[0] * .13, vy + top[1] * .13, .150)); pts = [foot, foot.lerp(mid, .5), mid, mid.lerp(e2, .52) + Vector((0, 0, .003)), e2, e]
-    q = [((p - Vector((vx, vy, 0))) / scale) for p in pts]; a = set(bpy.data.objects); sp.tube([tuple(p) for p in q], [sp.RS] * len(q), sp.m_green()); sp.hairs([tuple(p) for p in sp.smooth([tuple(p) for p in q[2:]], 12)], sp.RS, 150, .050, 5)
-    for side, level, t, rz in leaves:
-        b0 = set(bpy.data.objects); sp.leaf(side, level, False, False, 0); lf = bpy.data.objects.new("leaf", None); C.objects.link(lf)
-        for o in set(bpy.data.objects) - b0 - {lf}: o.parent = lf
-        lf.location = q[2].lerp(q[4], t); lf.rotation_euler = (0, 0, rz)
-    st = bpy.data.objects.new("stalk", None); C.objects.link(st)
-    for o in set(bpy.data.objects) - a - {st}:
-        if o.parent is None: o.parent = st
-    st.scale = (scale,) * 3; st.location = (vx, vy, 0)
-    for o in [*head.children_recursive, *st.children_recursive]:
-        if o.type == "MESH": plants.objects.link(o)
-grow((-.006, -.012, .243), (2, -4, 8), lambda: sp.bloom(2), ((1, 1, .10, .5), (-1, 1, .34, -.4)))
-grow((.079, .022, .220), (2, 25, -6), lambda: sp.bloom(3), ((1, 1, .24, .2),), U * .90)
-grow((-.062, .022, .226), (0, -17, 0), sp.bud, (), U)
+for o in tulip.bunch((vx, vy)): plants.objects.link(o)
 glass = [(.0, .000), (.026, .000), (.029, .003), (.0290, .02), (.0265, .06), (.0205, .100), (.0175, .128), (.0190, .150), (.0225, .160)]
 turned("vase", glass + [(r - .0016, h + (.0030 if i < 2 else 0)) for i, (r, h) in reversed(list(enumerate(glass)))], pane("glass", (.93, .95, .97), 1.45))
 turned("water", [(.0, .0036), (.0262, .0036), (.0270, .02), (.0246, .06), (.0202, .090), (.0, .090)], pane("water", (.93, .96, .97), 1.33), 1)

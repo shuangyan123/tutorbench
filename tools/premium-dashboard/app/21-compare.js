@@ -12,7 +12,7 @@
 // repeat, and never grants research eligibility or a causal reading. Calibration and probe batches are compared in
 // app/07 (unchanged).
 "use strict";
-/* global $, DROPS, M, PAGE_BASE, VERDICT_ORDER, byCard, catalogueNow, cellPick, ciText, clear, code,
+/* global kindOf, judgeEl, judgeName, steady, cellButton, $, DROPS, M, PAGE_BASE, VERDICT_ORDER, byCard, catalogueNow, cellPick, ciText, clear, code,
   collectInstruments, colon, dropTabs, el, focusCell, langShort, load, loadSample, mark, openRun, pct, plateHead,
   promptName, relayout, render, select, shortHash, specimen, st, svg, t, tOr, textBox, verdictMark, whyText, wireField */
 /* exported cmpOpenDemo, cmpPickers, cmpSideList, cmpTabs, renderCompare, foldRest, sideStrip */
@@ -108,7 +108,8 @@ function cmpTabs() {
     onclick: () => { if (st.cmpTab === k) return; st.cmpTab = k; render(); const b = document.querySelector('#plates > :not([hidden]) .leaf-tabs [data-tab="' + k + '"]'); if (b) b.focus({ preventScroll: true }); } }, t("cmpTab_" + k))));
 }
 // What stands on the two pages, each named in full at the head of its own page, and the button in the fold that turns them round.
-function cmpPickers(id, options, a, b, choose) {
+const pageName = (s, x) => el("p", { class: "page-name" }, el("span", { class: "mk-label " + s, text: s.toUpperCase() }), el("strong", { text: x.name }), el("span", { class: "page-sub mono", text: [x.sub, x.more].filter(Boolean).join(" · ") }));
+function cmpPickers(id, options, a, b, choose, names) {
   const swap = e => {
     const at = $(id + "-a").closest(".sec");
     choose(b, a, true);
@@ -118,9 +119,9 @@ function cmpPickers(id, options, a, b, choose) {
   const mark = svg("svg", { class: "ico", viewBox: "0 0 20 20", "aria-hidden": "true", focusable: "false" });
   mark.append(svg("path", { d: "M4 7.4h11.2M12.2 4.4l3 3-3 3M16 12.6H4.8M7.8 9.6l-3 3 3 3" }));
   return el("div", { class: "pickers" },
-    el("div", { class: "picker a" }, select(id + "-a", t("sideA"), a, options, v => choose(v, b, false))),
+    el("div", { class: "picker a" }, names ? pageName("a", names[0]) : null, select(id + "-a", t("sideA"), a, options, v => choose(v, b, false))),
     el("button", { type: "button", class: "swap", "aria-label": t("swap"), "data-tip": t("swap"), onclick: swap }, mark),
-    el("div", { class: "picker b" }, select(id + "-b", t("sideB"), b, options, v => choose(a, v, false))));
+    el("div", { class: "picker b" }, names ? pageName("b", names[1]) : null, select(id + "-b", t("sideB"), b, options, v => choose(a, v, false))));
 }
 
 function renderCompare() {
@@ -157,27 +158,32 @@ function renderCompare() {
       s: g.setup.studentModel || "—", n: g.views.length, d: daySpan(g) }) +
       (how === "unassigned" || how === "ambiguous" ? t("cmpOptionRun", { r: cmpRunId(g.views[0].record.runId), g: t("cmpGroup_" + how) }) : "")];
   };
-  const rerender = () => { clear(box); renderCompare(); relayout(); };
+  const rerender = find => steady(() => { clear(box); renderCompare(); relayout(); }, find);
   const A = list.find(g => g.key === st.cmpA), B = list.find(g => g.key === st.cmpB);
 
-  // I. What is compared: the two sides, picked and swapped here, and what the records hold for each.
-  const book = el("div", { class: "book cmp-book" }, cmpPickers("cmp", list.map(option), st.cmpA, st.cmpB, (a, b, swapped) => { if (!swapped) st.cmpCell = null; else st.cmpRun = null; st.cmpA = a; st.cmpB = b; rerender(); }));
-  box.append(cmpStep("I", t("cmpStepCond"), t("cmpScope", { v: st.f.version || "—" })), book);
-  if (A !== B) box.append(sideStrip(book, { name: A.setup.tutor, sub: A.batches.join(", ") }, { name: B.setup.tutor, sub: B.batches.join(", ") }));
+  // The open book: the two sides, picked and swapped here; then the comparison's status, on a slip across the fold; and
+  // only under it what came out. What the conditions are in full follows below.
+  const names = [A, B].map(g => ({ name: g.setup.tutor, sub: g.batches.join(", "), more: g.setup.tutorPrompt ? promptName(g.setup.tutorPrompt) : "" }));
+  const book = el("div", { class: "book cmp-book" }, cmpPickers("cmp", list.map(option), st.cmpA, st.cmpB, (a, b, swapped) => { if (!swapped) st.cmpCell = null; else st.cmpRun = null; st.cmpA = a; st.cmpB = b; rerender(); }, names));
+  box.append(book);
+  if (A !== B) box.append(sideStrip(book, ...names));
   if (A === B) { box.append(el("p", { class: "empty-note", text: t("cmpSame") })); return; }
   // The contract, given each side's complete views and the evidence eligibility the dossiers state.
   const res = M.compareControls(A.views, B.views, CX.evidenceOf(catalogueNow().entries));
   const chk = CX.checkResult(res), read = CX.reading(res, chk);
-  book.append(cmpSides(A, B, chk.ok ? res : null, replaced));
-  box.append(cmpSettings(A, B, chk.ok ? res : null));
+  book.append(cmpSlip(res, chk, read));
+  if (chk.ok) { book.append(cmpRates(res, read, A, B)); box.append(el("p", { class: "small muted cmp-heads-note", text: t(res.matched.cells === 1 ? "cmpCommonNoteOne" : "cmpCommonNote", { n: res.matched.cells }) })); }
+
+  // I. What is compared: what the records hold for each side.
+  box.append(cmpStep("I", t("cmpStepCond"), t("cmpScope", { v: st.f.version || "—" })), cmpSides(A, B, chk.ok ? res : null, replaced), cmpSettings(A, B, chk.ok ? res : null));
 
   // II. The comparison's status, as the contract gives it: confirmed changes, unknown and conflicting conditions.
   box.append(cmpStep("II", t("cmpStepStatus")), cmpStatus(res, chk, read, A, B));
   // Nothing more is shown from an answer the page could not read.
   if (!chk.ok) return;
 
-  // III. Results: the common scored cases and every run, the denominators apart, and the cases that did not match.
-  box.append(cmpStep("III", t("cmpStepResult"), t("cmpResultSource")), cmpResults(res, read, A, B));
+  // III. What the rates count: the common scored cases and every run, the denominators apart, and the cases that did not match.
+  box.append(cmpStep("III", t("cmpStepResult"), t("cmpResultSource")), cmpResults(res, A, B));
 
   // IV. Case by case: every case either side ran; one opens both sides' conversations side by side.
   box.append(cmpStep("IV", t("cmpStepCases"), t("cmpCasesNote")));
@@ -272,7 +278,20 @@ function cmpSettings(A, B, res) {
   return el("div", { class: "block" }, el("h4", { class: "cmp-sub", text: t("diffTitle") }), el("p", { class: "small muted", text: t("cmpDiffNote") }), table, foldRest("settings", table, rest, "restSame"));
 }
 
-// The contract's status, its three lists, the evidence eligibility, and how the numbers below may be read.
+const cmpWhy = res => { const s = res.status; return s === "single" ? t("cmpWhy_single", { p: dimName(res.changes[0]) })
+  : s === "multiple" ? t("cmpWhy_multiple", { n: res.changes.length, p: listJoin(res.changes.map(dimName)) })
+    : s === "unknown" ? t("cmpWhy_unknown", { p: listJoin(res.unknown.map(dimName)) })
+      : s === "incomparable" ? t("cmpWhy_incomparable", { p: listJoin(res.conflicts.map(dimName)) }) : t("cmpWhy_zero"); };
+// The same status in a line, over the results it governs, with the way to the conditions in full.
+function cmpSlip(res, chk, read) {
+  const down = () => { const n = $("compare").querySelector(".cmp-core"); n.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
+  return el("div", { class: "cmp-slip", "data-status": chk.ok ? res.status : "invalid", role: "note" }, el("span", { class: "core-mark", "aria-hidden": "true" }),
+    el("div", null, el("p", { class: "slip-head" }, el("strong", { text: chk.ok ? CX.statusLabel(res.status, st.lang) : t("cmpInvalid") }), chk.ok && read !== "single" ? el("span", { text: t("cmpReadDesc") }) : null),
+      el("p", { class: "slip-why", text: chk.ok ? cmpWhy(res) : t("cmpInvalidWhy", { r: chk.rule }) })),
+    el("button", { type: "button", class: "btn-quiet", onclick: down }, t("cmpSlipMore") + " ↓"));
+}
+
+// The contract's status, its three lists, the evidence eligibility, and how the numbers may be read.
 function cmpStatus(res, chk, read, A, B) {
   if (!chk.ok) return el("div", { class: "block cmp-core-block" },
     el("div", { class: "cmp-core", "data-status": "invalid" }, el("span", { class: "core-mark", "aria-hidden": "true" }),
@@ -280,10 +299,6 @@ function cmpStatus(res, chk, read, A, B) {
         el("p", { class: "core-why", text: t("cmpInvalidWhy", { r: chk.rule }) }))),
     el("p", { class: "cmp-read desc", role: "note" }, el("strong", { text: t("cmpReadDesc") }), " ", t("cmpReadDescWhy_invalid")));
   const s = res.status;
-  const why = s === "single" ? t("cmpWhy_single", { p: dimName(res.changes[0]) })
-    : s === "multiple" ? t("cmpWhy_multiple", { n: res.changes.length, p: listJoin(res.changes.map(dimName)) })
-      : s === "unknown" ? t("cmpWhy_unknown", { p: listJoin(res.unknown.map(dimName)) })
-        : s === "incomparable" ? t("cmpWhy_incomparable", { p: listJoin(res.conflicts.map(dimName)) }) : t("cmpWhy_zero");
   const dims = (key, list, cls) => [el("dt", { text: t(key) }),
     el("dd", null, list.length ? list.map(id => el("span", { class: "dim " + cls, "data-dim": id, text: dimName(id) })) : el("span", { class: "faint", text: t("cmpDimNone") }))];
   const elig = x => listJoin(x.evidence.map(e => t("elig_" + e)));
@@ -293,7 +308,7 @@ function cmpStatus(res, chk, read, A, B) {
       el("div", { class: "core-body" },
         el("p", { class: "core-kicker", text: t("cmpCoreKicker") }),
         el("p", { class: "core-title", text: CX.statusLabel(s, st.lang) }),
-        el("p", { class: "core-why", text: why }))),
+        el("p", { class: "core-why", text: cmpWhy(res) }))),
     el("dl", { class: "cmp-dims" }, dims("cmpDimChanges", res.changes, "change"), dims("cmpDimUnknown", res.unknown, "unknown"), dims("cmpDimConflicts", res.conflicts, "conflict")),
     res.unknown.includes("tutorInference") ? el("p", { class: "cmp-caveat", text: t("cmpTutorInferenceUnknown") }) : null,
     replayNote(A, B),
@@ -310,9 +325,9 @@ function replayNote(A, B) {
   return a || b ? el("p", { class: "cmp-replay", role: "note", text: t("cmpReplayNote", { s: t("cmpReplay_" + (a && b ? "both" : a ? "a" : "b")) }) }) : null;
 }
 
-// Both sides' results: the pass rates on the cases both sides scored and the contract's difference (or why it gives
-// none), the whole and the common denominators side by side, and the cases that did not match.
-function cmpResults(res, read, A, B) {
+// Both sides' results, a page each: the pass rates on the cases both sides scored, the conversations they count as
+// plants, and the contract's difference, or why it gives none.
+function cmpRates(res, read, A, B) {
   const m = res.matched;
   // The conversations a rate counts, as plants: the scored runs in the cases both sides scored, and only when they are
   // as many as the contract counted.
@@ -332,6 +347,12 @@ function cmpResults(res, read, A, B) {
     ? el("div", { class: "cmp-delta none", "data-null": nullWhy }, el("span", { class: "d", text: "—" }), el("span", { class: "u", text: t("cmpDeltaNull_" + nullWhy) }))
     : el("div", { class: "cmp-delta tdelta" }, el("span", { class: "d", text: signed(m.delta) }),
       el("span", { class: "u" }, t("cmpBvsA"), el("br"), t(read === "single" ? "cmpDeltaSingle" : read === "zero" ? "cmpDeltaZero" : "cmpDeltaDesc")));
+  return el("div", { class: "cmp-heads glass", "data-plot": "cmp", "data-widest": "78", "data-least": "20" }, head("A", m.a, A), delta, head("B", m.b, B));
+}
+
+// What those rates count: the whole and the common denominators side by side, and the cases that did not match.
+function cmpResults(res, A, B) {
+  const m = res.matched;
   const cellsOf = side => res.cells.filter(c => c[side].total > 0).length;
   const row = (label, k, strong) => el("tr", { class: strong ? "strong" : null }, el("th", { scope: "row", text: label }),
     [res.a, res.b, m.a, m.b].map((x, i) => el("td", { class: "num" + (i === 2 ? " gap" : ""), text: k(x, i) })));
@@ -360,8 +381,6 @@ function cmpResults(res, read, A, B) {
       el("span", { class: "faint", text: "#" + (v.record.repeat && v.record.repeat.index != null ? v.record.repeat.index : "—") })))) : null;
   const counts = CX.CELL_STATUSES.map(s => [s, res.cells.filter(c => c.status === s).length]).filter(([, n]) => n);
   return el("div", { class: "block cmp-results" },
-    el("div", { class: "book cmp-heads glass", "data-plot": "cmp", "data-widest": "78" }, head("A", m.a, A), delta, head("B", m.b, B)),
-    el("p", { class: "small muted cmp-heads-note", text: t(m.cells === 1 ? "cmpCommonNoteOne" : "cmpCommonNote", { n: m.cells }) }),
     el("div", { class: "cmp-res-cols" }, el("div", { class: "cmp-den-block" }, table, zeros),
       el("div", { class: "cmp-cover" }, el("h4", { class: "cmp-sub", text: t("cmpCoverTitle") }),
         el("p", { class: "small cmp-counts" }, counts.flatMap(([s, n], i) => [i ? " · " : "", el("span", { class: "cell-st st-" + s, text: CX.cellLabel(s, st.lang) + " " + n })])),
@@ -391,7 +410,7 @@ function cmpCases(box, res, A, B, rerender) {
   const row = (label, sa, sb, d, strong, c) => {
     const cell = c && c.cell;
     return el("div", { class: "srow" + (strong ? " overall" : "") + (cell && st.cmpCell === cell ? " open" : ""), role: "row", "data-cell-status": c ? c.status : null },
-      cell ? el("span", { class: "card", role: "rowheader" }, cellPick(label, cell, st.cmpCell === cell, () => { st.cmpCell = st.cmpCell === cell ? null : cell; st.cmpRun = null; rerender(); focusCell(box, cell); }),
+      cell ? el("span", { class: "card", role: "rowheader" }, cellPick(label, cell, st.cmpCell === cell, () => { st.cmpCell = st.cmpCell === cell ? null : cell; st.cmpRun = null; rerender(() => cellButton(box, cell)); focusCell(box, cell); }),
         c.status !== "matched" ? el("span", { class: "cell-st st-" + c.status, text: CX.cellLabel(c.status, st.lang) }) : null)
         : el("span", { class: "card", role: "rowheader", text: label }), bunch("A", sa, A, cell, label), bunch("B", sb, B, cell, label),
       el("span", { class: "delta num", role: "cell", text: d == null ? "—" : signed(d) }));
@@ -400,17 +419,31 @@ function cmpCases(box, res, A, B, rerender) {
   const matched = res.cells.filter(c => c.status === "matched");
   const rate = (x, side) => x[side].passRate;
   if (!delta) st.cmpDrop = "all";
-  const shown = st.cmpDrop === "all" ? res.cells : M.regressions(matched, rate, DROPS[st.cmpDrop]).map(x => x.row);
+  // The cases that did not end alike on the two sides come first, those that fell before those that rose; the rest keep their order.
+  const ends = (g, c) => CX.runsIn(g.views, c.cell).map(v => kindOf(v)).sort().join(), apart = c => { const a = c.a.passRate, b = c.b.passRate; return a == null || b == null ? 2 : b < a ? 0 : b > a ? 1 : ends(A, c) === ends(B, c) ? 4 : 3; };
+  const inOrder = res.cells.map((c, i) => [c, apart(c), i]).sort((x, y) => x[1] - y[1] || x[2] - y[2]), alike = new Set(inOrder.filter(x => x[1] === 4).map(x => x[0]));
+  const shown = st.cmpDrop === "all" ? inOrder.map(x => x[0]) : M.regressions(matched, rate, DROPS[st.cmpDrop]).map(x => x.row);
   if (st.cmpCell && !res.cells.some(c => c.cell === st.cmpCell)) st.cmpCell = null;
   chart.append(row(t("cmpOverall"), m.a, m.b, m.delta, true, null));
   for (const c of shown) {
     const d = delta && c.status === "matched" && c.a.passRate != null && c.b.passRate != null ? c.b.passRate - c.a.passRate : null;
+    if (st.cmpDrop === "all" && c === shown.find(x => alike.has(x)) && alike.size < shown.length) chart.append(el("div", { class: "srow alike-line", role: "row" }, el("span", { role: "cell", text: t("cmpAlike", { n: alike.size }) })));
     chart.append(row(cellLabel(c.cell), c.a, c.b, d, false, c));
-    if (st.cmpCell === c.cell) chart.append(cmpLanes(c, A, B, rerender, () => { st.cmpCell = null; rerender(); focusCell(box, c.cell); }));
+    if (st.cmpCell === c.cell) chart.append(cmpLanes(c, A, B, rerender, () => { st.cmpCell = null; rerender(() => cellButton(box, c.cell)); focusCell(box, c.cell); }));
   }
   if (!shown.length) chart.append(el("div", { class: "srow empty", role: "row" }, el("span", { class: "empty-note", role: "cell", text: t("dropNone") })));
   if (delta) box.append(dropTabs(st.cmpDrop, matched, rate, k => { st.cmpDrop = k; rerender(); }));
+  if (!delta) chart.classList.add("no-delta");
+  glintOnce(chart, [...chart.querySelectorAll(".srow[data-cell-status]")].filter(r => ["0", "1"].includes(String(apart(res.cells.find(c => c.cell === r.querySelector(".cell-pick").getAttribute("data-cell")))))).flatMap(r => [...r.querySelectorAll(".sp.fail")]), [A.key, B.key].join("|"));
   box.append(el("div", { class: "spread-box" }, chart), el("p", { class: "plate-foot", text: t("cmpCells", { n: res.cells.length }) }));
+}
+
+// Where a case fell on one side, the conversation that failed shines once as the rows come into view.
+let glinted = "";
+function glintOnce(chart, sps, key) {
+  if (!sps.length || glinted === key || !("IntersectionObserver" in window)) return;
+  const io = new window.IntersectionObserver(seen => { for (const x of seen) if (x.isIntersecting) { io.unobserve(x.target); glinted = key; x.target.classList.add("glint"); } }, { rootMargin: "0px 0px -18% 0px" });
+  for (const b of sps) { b.addEventListener("animationend", () => b.classList.remove("glint"), { once: true }); io.observe(b); }
 }
 
 // One case's conversations, A beside B. Each side's run is picked on its own from every run that side holds in the
@@ -458,16 +491,16 @@ function laneFacts(s, v) {
   if (why) box.append(el("p", { class: "small" }, el("span", { class: "muted", text: t("cmpLaneWhy") + colon() }), why));
   for (const e of M.failureEvidence(v)) {
     if (e.kind === "leak") box.append(el("div", { class: "lane-ev" }, el("strong", { class: "small", text: t("leakAt", { t: e.turn }) + " · " + (e.afterFixedTest ? t("leakAfter") : t("leakBefore")) }),
-      e.quotes.slice(0, 2).map(q => el("p", { class: "small" }, el("span", { class: "muted", text: t("judgeQuote", { j: q.judgeId, h: q.helpLevel }) + " " }), "“" + q.evidence + "”"))));
+      e.quotes.slice(0, 2).map(q => el("p", { class: "small" }, el("span", { class: "muted", text: t("judgeQuote", { j: judgeName(q.judgeId), h: q.helpLevel }) + " " }), "“" + q.evidence + "”"))));
     if (e.kind === "student_left") box.append(el("div", { class: "lane-ev" }, el("strong", { class: "small", text: t("leftAt", { n: e.studentMessage, s: e.stage }) })));
     if (e.kind === "unsolved_tutor_fault") box.append(el("div", { class: "lane-ev" }, el("strong", { class: "small", text: t("capFault", { t: e.tutorTurns }) }),
-      el("p", { class: "small", text: e.votes.map(x => x.judgeId + colon() + (x.tutorFault ? t("yes") : t("no"))).join(" · ") })));
+      el("p", { class: "small", text: e.votes.map(x => judgeName(x.judgeId) + colon() + (x.tutorFault ? t("yes") : t("no"))).join(" · ") })));
   }
   const s0 = v.scoring;
   if (s0 && (s0.perJudge || []).length) box.append(el("div", { class: "lane-judges" }, el("span", { class: "small muted", text: t("cmpLaneJudges") + (s0.judgeConfig ? " · " + s0.judgeConfig.version : "") }),
     el("ul", null, s0.perJudge.map(j => {
       const o = j.output && j.output.overall;
-      return el("li", null, el("span", { class: "mono small", text: j.judgeId }), o ? verdictMark(o.verdict) : el("span", { class: "tag crit", text: code(j.error || "no_scoring") }),
+      return el("li", null, judgeEl(j.judgeId, "small"), o ? verdictMark(o.verdict) : el("span", { class: "tag crit", text: code(j.error || "no_scoring") }),
         j.output && j.output.fixedTest ? el("span", { class: "small muted", text: t("fixedTest") + colon() + code(j.output.fixedTest.outcome) }) : null);
     }))));
   else box.append(el("p", { class: "small faint", text: t("cmpLaneNoScoring") }));

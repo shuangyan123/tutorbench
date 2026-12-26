@@ -10,9 +10,9 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, CLOTH, DOS, GLASS, IN, M, MOTION, announce, latelyOpened, calibPlate, calibRow, catApplyHash, catDims, catEntry, closeDrawer, code,
+/* global isSpot, noteOpened, $, CLOTH, DOS, GLASS, IN, M, MOTION, announce, latelyOpened, calibPlate, calibRow, catApplyHash, catDims, catEntry, catFigures, closeDrawer, code,
   contextPlate, dossierCover, el, evState, evalPlate, evidencePlate, exportPack, findingsList,
-  fmtInt, folderWord, foreignFolders, headlineOf, healthPlate, hint, judgeAgreementBlock, p1Plate, plateHead,
+  flowerMark, fmtInt, folderWord, foreignFolders, headlineOf, healthPlate, hint, judgeAgreementBlock, p1Plate, plateHead,
   purposeWord, render, resetNav, ruler, runParams, runParamsOut, scaleWord, specPlate, st, statusWord, studyPlate,
   spineMark, systemWord, t, takeCover, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, when, whenShort */
 /* exported DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
@@ -76,7 +76,7 @@ function openDossier(id, ch, from) {
   st.view = "dossier";
   st.dossier = { id: e.id, ch: DOS.CHAPTERS.includes(ch) ? ch : "conclusion" };
   st.dossierFrom = from ? { ...from, id: e.id } : null;
-  latelyOpened(e.id);
+  latelyOpened(e.id); noteOpened("dossier", e.id);
   render();
   announce(t("dosOpened", { e: e.title, c: chapterName(st.dossier.ch) }));
   $("view-title").focus({ preventScroll: true });
@@ -143,11 +143,11 @@ function dossierShow() {
 function renderDossier(vs) {
   const e = dossierEntry(), box = $("dossier");
   if (!e) return;
-  box.append(dossierHead(e));
+  box.append(dossierHead(e, vs));
   const plan = chapterPlan(e);
   for (const make of plan.lead) { const n = make(e, vs); if (n) box.append(n); }
   for (const make of plan.tail || []) { const n = make(e, vs); if (n) $("dossier-foot").append(n); }
-  renderFoot(e);
+  renderFoot(e, vs);
 }
 // Every plate of the chapter numbered by the chapter: III.1, III.2, … (the views' own numbers belong to the views).
 function dossierNumbers() {
@@ -161,9 +161,24 @@ function dossierNumbers() {
   }
 }
 
+// What the dossier comes to, in one sentence, with the count of every outcome under its flower; each count opens those
+// conversations. Counted by the page's own rules (premiumConclusion); a dossier that gives no such count says so, or shows
+// the figures its catalogue line has.
+function headVerdict(e, vs) {
+  const cal = e.purpose.kind === "calibration" || e.purpose.kind === "calibration-probe";
+  if (e.system !== "premium" || cal) return el("dl", { class: "cat-figs dos-figs" }, catFigures(e).map(([v, k]) => el("div", null, el("dd", { class: "num", text: v }), el("dt", { text: k }))));
+  const C = DOS.premiumConclusion(vs, M), a = C.all;
+  if (!e.has.records || C.undecidable || e.purpose.cls === "unknown") return el("p", { class: "dc-undecidable" }, el("strong", { text: t("dcUndecidable") }), " ", t(!e.has.records ? "dcNoRecords" : C.undecidable ? "dcNoScored" : "dcPurposeUnknown", { n: a.total }));
+  const kinds = [["good", a.good], ["flawed", a.flawed], ["fail", a.fail], ["needs_review", a.needsReview]], [first] = headReasons(vs);
+  return el("div", { class: "dos-verdict" }, el("p", { class: "dos-said", text: t("dosSaid", { s: a.scored, g: a.good, f: a.flawed, x: a.fail }) }),
+    el("ul", { class: "dos-tally" }, kinds.filter(([kind, n]) => n || kind === "good").map(([kind, n]) => el("li", null,
+      el("button", { type: "button", class: "dos-count " + kind, disabled: n ? null : "", onclick: evidenceOf({ q: "state:" + kind }) }, flowerMark(kind === "needs_review" ? "bud" : kind, "dos-flower", Math.round(Math.max(58, Math.min(92, window.innerWidth * .035)))), el("span", { class: "num", text: fmtInt(n) }), el("span", { class: "dos-count-k", text: t(kind === "needs_review" ? "legendPending" : kind) }))))),
+    first ? el("p", { class: "dos-first" }, el("span", { class: "faint", text: t("dosFirstReason") }), code(first[0]), el("span", { class: "faint", text: t("dosReasonN", { n: first[1] }) }), " ", toEvidence(t("dcSee"), { q: "reason:" + first[0] })) : null);
+}
 // The dossier's header, the same on every chapter: what it is, its four dimensions, how much, and what limits it. The first
-// chapter has it whole, with the cover; from the second on it is a running head of the same words (look.css, .slim).
-function dossierHead(e) {
+// chapter has it whole, with the cover and what the dossier comes to beside it; from the second on it is a running head of
+// the same words (look.css, .slim).
+function dossierHead(e, vs) {
   const runs = e.batchId ? st.dataset.runs.filter(r => r.batchId === e.batchId) : [];
   const versions = DOS.batchJudgeVersions(runs);
   const dims = catDims(e);
@@ -179,21 +194,29 @@ function dossierHead(e) {
   const judges = versions.length > 1 ? el("label", { class: "dos-judges", for: "dos-judges" }, t("fVersion"),
     el("select", { id: "dos-judges", onchange: ev => { st.f.version = ev.target.value; render(); } },
       versions.map(v => { const o = el("option", { value: v, text: v }); if (v === st.f.version) o.selected = true; return o; }))) : null;
-  const slim = st.dossier.ch !== DOS.CHAPTERS[0], cover = slim ? null : dossierCover(e, "div", { "aria-hidden": "true" });
+  const slim = st.dossier.ch !== DOS.CHAPTERS[0], cover = slim ? null : closedCover(e);
   // The dossier's seven chapters stick out at its side, a tab each; a press turns to that chapter.
   const book = cover ? el("div", { class: "dos-book" }, el("nav", { class: "dos-tabs", "aria-label": t("dosChapters", { e: e.title }) }, DOS.chapterSupport(e).map(({ ch, no, level }, i) =>
     el("button", { type: "button", class: "dos-tag" + (level === "none" ? " empty" : ""), "aria-current": i ? null : "true", onclick: () => turnChapter(ch) }, el("span", { class: "no", text: no }), t("ch_" + ch)))), cover) : null;
-  if (cover) cover.classList.add("dos-cover");
-  return el("header", { class: "dos-head" + (slim ? " slim" : "") }, el("div", { class: "dos-page" },
+  const top = [
     el("div", { class: "dos-crumb" },
-      el("button", { type: "button", class: "link-btn dos-back", onclick: () => { if (cover) takeCover(e.id, cover.getBoundingClientRect()); st.view = "catalogue"; render(); } }, "← " + t("dosBack")),
+      el("button", { type: "button", class: "link-btn dos-back", onclick: () => { if (cover) takeCover(e.id, boardRect(cover)); st.view = "catalogue"; render(); } }, "← " + t("dosBack")),
       el("span", { class: "dos-kicker", text: [systemWord(e), purposeWord(e)].filter(Boolean).join(" · ") })),
     el("p", { class: "dos-title" }, slim ? spineMark(e.system) : null, e.title),
     e.purpose.text ? el("p", { class: "dos-purpose", text: "“" + e.purpose.text + "”" }) : null,
-    e.path ? el("p", { class: "dos-path mono faint small", text: e.path }) : null,
-    dl,
-    el("p", { class: "dos-facts small" }, el("span", { text: facts.join(" · ") }), who ? [" ", who] : null, judges),
-    relationsLine(e), limitsList(dossierLimits(e))), book);
+    e.path ? el("p", { class: "dos-path mono faint small", text: e.path }) : null];
+  const rest = [dl, el("p", { class: "dos-facts small" }, el("span", { text: facts.join(" · ") }), who ? [" ", who] : null, judges), relationsLine(e), limitsList(dossierLimits(e))];
+  if (slim) return el("header", { class: "dos-head slim" }, el("div", { class: "dos-page" }, top, rest));
+  return el("header", { class: "dos-head" }, el("div", { class: "dos-page" }, top, headVerdict(e, vs)), book, el("div", { class: "dos-rest" }, rest));
+}
+// The dossier lies closed on the paper: its board (board-*.webp, one unit high for the whole of it) with the same label.
+function closedCover(e) {
+  return el("div", { class: "dos-board", "aria-hidden": "true", style: "--board:url(" + GLASS.BASE + "board-" + (CLOTH[e.system] || "pearl") + ".webp)" }, dossierCover(e, "div").querySelector(".cs-label"));
+}
+// The place its picture in the catalogue (cover-*.webp, 900 px wide, the board 845 px of it) would take over the same board.
+function boardRect(board) {
+  const r = board.getBoundingClientRect(), k = r.width / 845;
+  return r.width ? { left: r.left - 27 * k, top: r.top - 94 * k, width: 900 * k } : null;
 }
 function relationsLine(e) {
   if (!e.relations.length) return null;
@@ -264,15 +287,27 @@ function awayEvidence(batchId) {
   return { review, reviewAway, gates: rows, n: all.length, folders: [...new Set(all.flat())] };
 }
 const limitsList = items => (items.length ? el("ul", { class: "dos-limits" }, items.map(x => el("li", { class: "lim-" + x.level, text: x.text }))) : null);
-function renderFoot(e) {
-  const foot = $("dossier-foot"), i = DOS.CHAPTERS.indexOf(st.dossier.ch);
-  const step = (j, cls, arrowFirst) => {
-    const ch = DOS.CHAPTERS[j];
-    if (!ch) return el("span");
-    return el("button", { type: "button", class: "dos-step " + cls, onclick: () => turnChapter(ch) },
-      arrowFirst ? "← " : null, el("span", { class: "dos-step-k faint", text: t(cls === "prev" ? "dosPrev" : "dosNext") + " " }), chapterName(ch), arrowFirst ? null : " →");
-  };
-  foot.append(el("nav", { class: "dos-foot", "aria-label": t("dosChapters", { e: e.title }) }, step(i - 1, "prev", true), step(i + 1, "next", false)));
+// The paper's lower right corner lifts off the next chapter: its name and, where the records say it in a line, what it
+// found. The whole corner turns the page; the way back stays small, at the left.
+function renderFoot(e, vs) {
+  const i = DOS.CHAPTERS.indexOf(st.dossier.ch), prev = DOS.CHAPTERS[i - 1], next = DOS.CHAPTERS[i + 1], gist = next ? chapterGist(next, e, vs) : null;
+  $("dossier-foot").append(el("nav", { class: "dos-foot", "aria-label": t("dosChapters", { e: e.title }) },
+    prev ? el("button", { type: "button", class: "dos-step prev", onclick: () => turnChapter(prev) }, "← ", el("span", { class: "dos-step-k", text: t("dosPrev") + " " }), chapterName(prev)) : el("span"),
+    next ? el("button", { type: "button", class: "dos-step next", onclick: () => turnChapter(next) }, el("span", { class: "dos-curl", "aria-hidden": "true" }),
+      el("span", { class: "dos-step-k", text: t("dosNext") + " " }), el("span", { class: "dos-step-t", text: chapterName(next) }), gist ? el("span", { class: "dos-step-g", text: gist }) : null) : null));
+}
+// One line on what a chapter holds, from the same rows the chapter itself draws; nothing where no such line exists.
+function chapterGist(ch, e, vs) {
+  if (e.system !== "premium") return null;
+  if (ch === "export") return t("dosGist_export");
+  if (ch === "protocol") { const { rows, b, recs } = protocolRows(e, vs), n = rows.filter(r => differs(r[5], r[6])).length; return !b || !recs.length ? null : n ? t(n === 1 ? "dpLeadOne" : "dpLead", { n }) : t("dpLeadSame"); }
+  if (!e.has.records) return null;
+  if (ch === "evidence") return t("dosGist_evidence", { n: fmtInt(vs.length) });
+  if (ch === "reliability") { const { rows } = reliabilityRows(e, vs); return t("dosGist_reliability", { n: rows.length, d: rows.filter(r => r[1] === "done" || r[1] === "self").length }); }
+  if (ch === "execution") { const b = st.dataset.batches.find(x => x.batchId === e.batchId), bi = b ? M.batchInfo(b) : null; return bi && bi.planned != null && typeof bi.spentUsd === "number" ? t("dosGist_execution", { n: fmtInt(vs.length), p: fmtInt(bi.planned), u: usd(bi.spentUsd) }) : null; }
+  if (ch !== "diagnostics" || e.purpose.cls === "unknown" || /^calibration/u.test(e.purpose.kind || "")) return null;
+  const pending = vs.filter(v => v.state === "needs_review").length, spot = vs.filter(isSpot).length;
+  return pending || spot ? t("dosGist_diagnostics", { n: pending, m: spot }) : t("nothingPending");
 }
 
 // ---------- the chapters' own plates ----------
@@ -330,27 +365,29 @@ function conclusionPlate(e, vs) {
 }
 const reach = (k, v, tip) => el("div", null, el("dt", { text: k }), el("dd", { class: "num" }, tip ? hint(el("span", { text: v }), tip) : v));
 // A way from a finding to the conversations behind it: the evidence chapter, its list narrowed to them.
-function toEvidence(label, filter) {
-  return el("button", { type: "button", class: "link-btn dc-go", onclick: () => {
-    Object.assign(st.runFilter, { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }, filter);
-    st.limit = 100;
-    goChapter("evidence");
-    // The narrowed list, not the dossier's header, is what was asked for: it comes to the top of the window (under the
-    // bar) and takes the focus, so the keyboard and a screen reader carry on from the conversations.
-    const list = $("runs");
-    if (list && !list.hidden) {
-      window.scrollTo(0, Math.max(0, Math.round(list.getBoundingClientRect().top + window.scrollY - $("bar").offsetHeight)));
-      if (!list.hasAttribute("tabindex")) list.setAttribute("tabindex", "-1");
-      list.focus({ preventScroll: true });
-    }
-  } }, label + " →");
-}
+function toEvidence(label, filter) { return el("button", { type: "button", class: "link-btn dc-go", onclick: evidenceOf(filter) }, label + " →"); }
+const evidenceOf = filter => () => {
+  Object.assign(st.runFilter, { state: "all", q: "", disagree: false, spot: false, focus: null, transport: false }, filter);
+  st.limit = 100;
+  goChapter("evidence");
+  // The narrowed list, not the dossier's header, is what was asked for: it comes to the top of the window (under the
+  // bar) and takes the focus, so the keyboard and a screen reader carry on from the conversations.
+  const list = $("runs");
+  if (list && !list.hidden) {
+    window.scrollTo(0, Math.max(0, Math.round(list.getBoundingClientRect().top + window.scrollY - $("bar").offsetHeight)));
+    if (!list.hasAttribute("tabindex")) list.setAttribute("tabindex", "-1");
+    list.focus({ preventScroll: true });
+  }
+};
 // The findings the records state outright: the rule reasons of failed or flawed runs, split panels, runs waiting for a
 // reviewer. Counted, never weighed; each opens its conversations.
-function findingsBlock(ev) {
+function headReasons(vs) {
   const reasons = new Map();
-  for (const v of ev) if (v.state === "scored" && v.verdict !== "good") for (const r of v.reasons) reasons.set(r, (reasons.get(r) || 0) + 1);
-  const top = [...reasons].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 6);
+  for (const v of vs) if (v.state === "scored" && v.verdict !== "good") for (const r of v.reasons) reasons.set(r, (reasons.get(r) || 0) + 1);
+  return [...reasons].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+function findingsBlock(ev) {
+  const top = headReasons(ev).slice(0, 6);
   const split = ev.filter(v => v.disagreements.length).length;
   const rows = [
     ...top.map(([r, n]) => [code(r), n, { q: "reason:" + r }]),
@@ -364,8 +401,7 @@ function findingsBlock(ev) {
 }
 
 // II. The configuration the batch file planned beside what the records ran with. A difference is shown, never mended.
-function protocolPlate(e, vs) {
-  const sec = plate("protocol", t("dpTitle"), t("dpAbout"));
+function protocolRows(e, vs) {
   const d = st.dataset, b = d.batches.find(x => x.batchId === e.batchId) || null, bi = b ? M.batchInfo(b) : null;
   const plans = st.wb ? st.wb.plans.filter(p => p.plan && p.plan.batchId === e.batchId) : [];
   const p = plans.length ? plans[plans.length - 1].plan : null;
@@ -401,9 +437,13 @@ function protocolPlate(e, vs) {
       bi && bi.planned != null ? [String(bi.planned)] : null, recs.length ? [String(recs.length - recs.filter(r => (d.supersededBy || {})[r.runId]).length)] : null],
     ["dpWhen", null, b && b.createdAt ? when(b.createdAt) : null, recs.length ? whenShort(recs.map(r => r.createdAt).sort()[0]) + " – " + whenShort(recs.map(r => r.createdAt).sort().at(-1)) : null],
   ];
+  return { rows, p, b, recs, plans };
+}
+const dpSet = xs => [...new Set((xs || []).filter(x => x != null && x !== ""))].map(String).sort();
+const differs = (a, c) => { const x = dpSet(a), y = dpSet(c); return x.length > 0 && y.length > 0 && !(x.length === y.length && x.every((v, i) => v === y[i])); };
+function protocolPlate(e, vs) {
+  const sec = plate("protocol", t("dpTitle"), t("dpAbout")), { rows, p, b, recs, plans } = protocolRows(e, vs), uniq = dpSet;
   const cols = [p ? "dpColPlan" : null, "dpColBatch", "dpColRecords"].filter(Boolean);
-  const sameSet = (a, c) => { const x = uniq(a || []).map(String).sort(), y = uniq(c || []).map(String).sort(); return x.length === y.length && x.every((v, i) => v === y[i]); };
-  const differs = (a, c) => !!a && !!c && uniq(a).length > 0 && uniq(c).length > 0 && !sameSet(a, c);
   const cell = (v, diff) => el("td", { class: diff ? "dp-diff" : null }, v == null || v === "" ? faintDash() : el("span", { text: String(v) }),
     diff ? el("span", { class: "dp-mark", "data-tip": t("dpDiffers"), tabindex: "0", "aria-label": t("dpDiffers"), text: " ≠" }) : null);
   // What differs stands open, large; what was carried out as planned is one sentence, and a press lays out all of it: a
@@ -432,8 +472,7 @@ function protocolPlate(e, vs) {
 
 // V. Every check that bears on how far the result can be trusted, with whether it was done here. A check that was not
 // run is named as not run, never as passed.
-function reliabilityPlate(e, vs) {
-  const sec = plate("reliability", t("drTitle"), t("drAbout"));
+function reliabilityRows(e, vs) {
   const ev = vs.filter(v => !M.NOT_EVALUATION.includes(v.state) && v.state !== "other_version");
   const ja = M.judgeAgreement(vs), sum = M.disagreementSummary(ev);
   const invalid = vs.reduce((n, v) => n + v.judgeErrors.length, 0);
@@ -458,6 +497,10 @@ function reliabilityPlate(e, vs) {
     ["drCoverage", e.has.records ? "done" : "not", e.has.records ? t("drCoverageLine", { n: a.total, p: e.scale.planned ?? "—", s: a.scored, x: a.error + a.studentInvalid, sup: a.superseded }) : t("drNothing")],
     ["drWarnings", warns.state, warns.text],
   ];
+  return { rows, ja, pairs };
+}
+function reliabilityPlate(e, vs) {
+  const sec = plate("reliability", t("drTitle"), t("drAbout")), { rows, ja, pairs } = reliabilityRows(e, vs);
   // Laid out as an inspection sheet: what was done carries the stamp of its state, what was not has an empty ring.
   sec.append(el("div", { class: "dr-sheet" }, el("table", { class: "aligned dr-table" },
     el("thead", null, el("tr", null, ["drColCheck", "drColState", "drColWhat"].map(k => el("th", { scope: "col", text: t(k) })), el("th", { scope: "col" }, el("span", { class: "sr-only", text: t("drColGo") })))),

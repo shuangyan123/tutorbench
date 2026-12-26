@@ -155,7 +155,8 @@ html[data-rail="compact"] { --rail-w: 52px; }
   display: flex; flex-direction: column; gap: 20px; padding: 26px 0 14px 14px; min-width: 0;
 }
 .rail-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; align-items: start; padding: 0 16px 0 8px; }
-.rail-head .kicker { grid-column: 1; font-size: 13px; line-height: 1.5; text-wrap: balance; word-break: keep-all; }
+.rail-head .kicker { grid-column: 1; font-size: 13px; line-height: 1.5; white-space: pre-line; word-break: keep-all; }
+.rail-home { display: none; border: 0; background: none; padding: 5px; color: var(--ink); border-radius: 7px; }
 .rail-brand { grid-column: 1; font-family: var(--display); font-size: 25px; line-height: 1.1; color: var(--ink); }
 .rail-close { display: none; grid-column: 2; grid-row: 1 / span 2; border: 0; background: none; padding: 6px; color: var(--ink-2); }
 .rail-list { display: grid; gap: 18px; align-content: start; }
@@ -183,22 +184,30 @@ html[data-rail="compact"] { --rail-w: 52px; }
 /* Below 900 px only the folded rail fits beside the plates: nothing to unfold. */
 @media (max-width: 899px) { .rail-fold { display: none; } }
 html[data-rail="compact"] .rail-fold .ico { transform: scaleX(-1); }
-/* A short window (a 768–860 px tall laptop): the rail tightens, so it seldom needs a scrollbar of its own. */
-@media (max-height: 820px) {
-  .rail { gap: 14px; padding-top: 20px; }
-  .rail-list { gap: 12px; }
-  .rail-item { padding-top: 5px; padding-bottom: 5px; }
+/* A short window (a laptop's 660 to 960 px): the rail tightens in two steps, so all of it stays on screen. */
+@media (max-height: 969px) {
+  .rail { gap: 12px; padding-top: 18px; padding-bottom: 8px; }
+  .rail-list { gap: 11px; }
+  .rail-item { padding-top: 4px; padding-bottom: 4px; }
+  .rail-group-name { padding-bottom: 3px; }
+  .rail-foot { gap: 0; padding-top: 6px; }
+}
+@media (max-height: 829px) {
+  .rail { gap: 8px; padding-top: 14px; }
+  .rail-list { gap: 7px; }
+  .rail-item { padding-top: 2px; padding-bottom: 2px; }
+  .rail-group-name { padding-bottom: 1px; line-height: 1.35; }
 }
 /* Folded (the default from 720 to 1199 px): the marks alone in a 52 px strip. Each mark names its view on hover and
    focus, and to screen readers; the open view's mark is a tab of the paper, as in the full rail. */
 html[data-rail="compact"] .rail { padding: 16px 0 12px 6px; gap: 12px; }
-html[data-rail="compact"] .rail-head { display: none; }
+html[data-rail="compact"] .rail-head { display: grid; grid-template-columns: 1fr; justify-items: center; padding: 0; } html[data-rail="compact"] .rail-head > :not(.rail-home) { display: none; } html[data-rail="compact"] .rail-home { display: block; }
 html[data-rail="compact"] .rail-list { gap: 6px; }
-html[data-rail="compact"] .rail-group + .rail-group { border-top: 1px solid var(--rule-strong); padding-top: 6px; margin-right: 6px; }
-html[data-rail="compact"] .rail-group + .rail-group .rail-item[aria-current="page"] { margin-right: -6px; width: calc(100% + 6px); }
+/* The marks stand in one line: what parts the groups is drawn, and takes nothing from their width. */
+html[data-rail="compact"] .rail-group + .rail-group { position: relative; padding-top: 6px; } html[data-rail="compact"] .rail-group + .rail-group::before { content: ""; position: absolute; inset: 0 6px auto 0; height: 1px; background: var(--rule-strong); }
 html[data-rail="compact"] :is(.rail-group-name, .rail-item .label, .rail-item .n, .rail-tool .word) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 html[data-rail="compact"] .rail-item { grid-template-columns: 20px; justify-content: center; gap: 0; padding: 9px 0; }
-html[data-rail="compact"] .rail-foot { padding: 8px 6px 0 0; justify-items: center; }
+html[data-rail="compact"] .rail-foot { padding: 8px 0 0; justify-items: center; }
 html[data-rail="compact"] .rail-tool { justify-self: center; padding: 6px; }
 html[data-rail="compact"] .rail-tool .alert-dot { left: 17px; top: 4px; }
 /* Phones: the rail is a drawer that slides over the paper, opened from the bar. */
@@ -582,12 +591,12 @@ h4.cmp-sub { margin: 0; font-size: 15px; font-weight: 600; }
 .cmp-warn { color: var(--crit-ink); }
 .cmp-core { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 4px 14px; align-items: start; }
 .core-mark { width: 16px; height: 16px; margin-top: 26px; border-radius: 50%; border: 1.5px solid var(--ink); box-sizing: border-box; }
-.cmp-core[data-status="single"] .core-mark { background: var(--ink); }
-.cmp-core[data-status="zero"] .core-mark { background: radial-gradient(circle, var(--ink) 0 2.5px, transparent 3px); }
-.cmp-core[data-status="multiple"] .core-mark { background: linear-gradient(90deg, var(--ink) 50%, transparent 50%); }
-.cmp-core[data-status="unknown"] .core-mark { border-style: dashed; }
-.cmp-core[data-status="incomparable"] .core-mark { background: linear-gradient(135deg, transparent 44%, var(--ink) 44%, var(--ink) 56%, transparent 56%); }
-.cmp-core[data-status="invalid"] .core-mark { border: 1.5px dotted var(--crit-ink); }
+:is(.cmp-core, .cmp-slip)[data-status="single"] .core-mark { background: var(--ink); }
+:is(.cmp-core, .cmp-slip)[data-status="zero"] .core-mark { background: radial-gradient(circle, var(--ink) 0 2.5px, transparent 3px); }
+:is(.cmp-core, .cmp-slip)[data-status="multiple"] .core-mark { background: linear-gradient(90deg, var(--ink) 50%, transparent 50%); }
+:is(.cmp-core, .cmp-slip)[data-status="unknown"] .core-mark { border-style: dashed; }
+:is(.cmp-core, .cmp-slip)[data-status="incomparable"] .core-mark { background: linear-gradient(135deg, transparent 44%, var(--ink) 44%, var(--ink) 56%, transparent 56%); }
+:is(.cmp-core, .cmp-slip)[data-status="invalid"] .core-mark { border: 1.5px dotted var(--crit-ink); }
 .core-body { display: grid; gap: 4px; justify-items: start; min-width: 0; }
 .core-body p { margin: 0; }
 .core-kicker { font-size: 13.5px; letter-spacing: .08em; color: var(--ink-3); }
@@ -1317,11 +1326,9 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
   table.ja-table td { border: 0; padding: 0; text-align: left; }
   table.ja-table td::before { content: attr(data-col); display: block; font-size: 13px; color: var(--ink-3); }
 }
-/* Quota. Plate I: one row per provider, least left first: name, the share left as a large figure, dollars, and a water
-   line (dots are readings, the dashed line is the estimate as spend comes off, a vertical rise is a top-up). Plate II:
+/* Quota. Plate I: a shelf of bottles (look.css), least left first, and the detail of the one pressed, with its water line
+   (dots are readings, the dashed line is the estimate as spend comes off, a vertical rise is a top-up). Plate II:
    where the money went, batch by provider. Plate III: each reading against the estimate it met. */
-.qhead { display: grid; gap: 10px; justify-items: end; }
-.qhead .plate-note { max-width: none; }
 .qkey { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--ink-2); justify-content: flex-end; }
 .qkey span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .qkey-mark { width: 22px; height: 14px; overflow: visible; }
@@ -1330,29 +1337,10 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
 .qline .dot, .qkey-mark .dot { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; fill: none; vector-effect: non-scaling-stroke; }
 .qline .lvl, .qkey-mark .lvl { stroke: var(--warn-edge); stroke-width: 1; stroke-dasharray: 1 3; vector-effect: non-scaling-stroke; }
 .qline .zero { stroke: var(--rule-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.qrows { display: grid; }
-.qrow { display: grid; grid-template-columns: minmax(0, 12em) 4.2em minmax(0, 11em) minmax(0, 1fr); grid-template-areas: "name pct amt chart" ". . notes notes"; gap: 6px 28px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--rule); }
-.qrow > .qname { grid-area: name; } .qrow > .qpct { grid-area: pct; } .qrow > .qamt { grid-area: amt; } .qrow > .qchart, .qrow > .qticks { grid-area: chart; } .qrow > .qnotes { grid-area: notes; }
-.qrow.total { border-top: 1px solid var(--ink); border-bottom: 0; padding: 22px 0 8px; }
-.qrow.qaxis { padding: 0 0 10px; border-bottom: 1px solid var(--rule-strong); }
-.qname { display: grid; gap: 2px; min-width: 0; }
-.qname strong { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
-.qname .faint { font-size: 14px; line-height: 1.45; }
 .qpct { justify-self: end; display: flex; align-items: baseline; font-family: var(--display); font-size: 42px; line-height: .9; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
 .qpct small { font-size: 16px; margin-left: 2px; color: var(--ink-2); }
 .qpct .none { font-family: var(--font); font-size: 18px; color: var(--ink-3); }
-.qrow.total .qpct { font-size: 54px; }
-.qrow.total .qpct small { font-size: 19px; }
-.qrow.red .qpct, .qrow.red .qpct small { color: var(--crit-ink); }
-.qrow.warn .qpct .n { text-decoration: underline 3px var(--warn); text-underline-offset: 6px; text-decoration-skip-ink: none; }
-.qamt { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 2px; min-width: 0; }
-.qamt .usd { font-family: var(--display); font-size: 20px; line-height: 1.2; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
-.qrow.total .qamt .usd { font-size: 24px; }
-.qamt .of { font-size: 14.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.qamt .age { grid-column: 1 / -1; font-size: 13.5px; color: var(--ink-3); }
-.qchart { min-width: 0; height: 46px; }
-.qline { display: block; width: 100%; height: 46px; overflow: visible; }
-.qrow.red .qline .est { stroke: var(--crit); }
+.qline { display: block; width: 100%; height: 100%; overflow: visible; }
 .qticks { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .qnotes { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 14px; color: var(--ink-2); min-width: 0; }
 .qn { display: inline-flex; align-items: baseline; gap: 7px; text-wrap: pretty; }
@@ -1370,7 +1358,7 @@ table.qspend td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 table.qspend tbody th { font-weight: 400; white-space: nowrap; }
 table.qspend tbody th .mono { display: block; font-size: 13.5px; }
 .qwhen { display: block; font-size: 13px; color: var(--ink-3); }
-.qbar { display: block; height: 2px; margin: 5px 0 0 auto; background: var(--h3); }
+.qbar { display: block; width: calc(var(--w) * 4.4em); max-width: 100%; height: 2px; margin: 5px 0 0 auto; background: var(--h3); }
 table.qspend td.sum { color: var(--ink); font-weight: 600; }
 table.qspend tr.qspecial th, table.qspend tr.qspecial td { color: var(--ink-2); font-style: italic; }
 table.qspend tr.qspecial th { cursor: help; }
@@ -1387,18 +1375,9 @@ table.qchecks tr.flagged.under td.gap { color: var(--crit-ink); }
 tr.under .qflag { background: var(--crit); }
 tr.refill .qflag { background: var(--accent); }
 @media (max-width: 860px) {
-  .qrow { grid-template-columns: 4.2em minmax(0, 10em) minmax(0, 1fr); grid-template-areas: "name name name" "pct amt chart" ". notes notes"; gap: 8px 20px; }
-  .qrow.qaxis { grid-template-areas: ". . chart"; }
-  .qrow.qaxis > span { display: none; }
-  .qhead { justify-items: start; }
-  .qkey { justify-content: flex-start; }
   .rates.qroles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
-  .qrow { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "name name" "pct amt" "chart chart" "notes notes"; gap: 8px 16px; padding: 16px 0; }
-  .qrow.qaxis { grid-template-columns: minmax(0, 1fr); grid-template-areas: "chart"; padding-top: 4px; }
-  .qpct { justify-self: start; font-size: 36px; }
-  .qrow.total .qpct { font-size: 44px; }
   .rates.qroles .rf-num { font-size: 26px; }
 }
 @media (max-width: 860px) {
@@ -1615,7 +1594,6 @@ button.ecn-case:hover, button.ecn-case:focus-visible { text-decoration-color: va
 .wb > .sec + .sec, .wb-live > .sec { border-top: 1px solid var(--rule); }
 .wb-intro { padding-bottom: 30px; }
 .ident-v.warn-v { color: var(--crit-ink); }
-.wb-setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px 64px; align-items: start; }
 .wb-col { display: grid; gap: 10px; min-width: 0; }
 .wb-col > h3 { font-family: var(--display); font-weight: 400; font-size: 13.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3); padding-bottom: 6px; border-bottom: 1px solid var(--ink); }
 .wb-mats, .wb-vars { display: grid; min-width: 0; }
@@ -1769,7 +1747,6 @@ table.wb-inv td.wb-inv-act { padding-top: 3px; padding-bottom: 3px; text-align: 
 .wb-manual[open] > summary { margin-bottom: 10px; }
 .wb-manual .wb-cmd + .wb-cmd { margin-top: 8px; }
 @media (max-width: 860px) {
-  .wb-setup { grid-template-columns: minmax(0, 1fr); }
   .wb-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
@@ -1866,11 +1843,7 @@ table.wb-inv td.wb-inv-act { padding-top: 3px; padding-bottom: 3px; text-align: 
 .te-notpass { margin: 8px 0 12px; max-width: 92ch; color: var(--ink-2); }
 .ne-sum.te-sum .wb-actions { margin-top: 14px; }
 .ne-plate { container-type: inline-size; }
-.ne-setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px 56px; align-items: start; min-width: 0; }
-@container (min-width: 980px) {
-  .ne-setup { grid-template-columns: minmax(0, 880px) minmax(300px, 400px); }
-  .ne-sum { position: sticky; top: calc(var(--bar-h) + 18px); }
-}
+#new-eval { container-type: inline-size; }
 .ne-form { display: grid; min-width: 0; }
 .ne-row { display: grid; grid-template-columns: 8.6em minmax(0, 1fr); gap: 4px 18px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--rule); min-width: 0; }
 .ne-k { font-size: 14.5px; color: var(--ink-2); }
@@ -2439,8 +2412,8 @@ table.ev-cases td:not(:first-child), table.ev-cases th:not(:first-child) { white
 
 /* The open dossier's chapters in the rail: a second level under Evaluations, set in and smaller than the views. */
 .rail-item.rail-parent .ico { color: var(--accent); }
-.rail-sub { display: grid; gap: 0; margin: 2px 0 8px 17px; padding-left: 9px; border-left: 1px solid var(--rule-strong); }
-.rail-sub-name { margin: 2px 12px 4px 6px; font-size: 13px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-sub { display: grid; gap: 0; }
+.rail-sub-name { margin: 0 12px 4px 8px; font-size: 13px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail-ch { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 2px; align-items: baseline; width: 100%; border: 0; border-radius: 6px 0 0 6px; background: none;
   padding: 3px 12px 3px 6px; text-align: left; color: var(--ink-2); font-size: 15px; line-height: 1.35; }
 .rail-ch .no { font-family: var(--display); font-size: 13px; letter-spacing: .06em; color: var(--ink-3); }
@@ -2449,12 +2422,19 @@ table.ev-cases td:not(:first-child), table.ev-cases th:not(:first-child) { white
 .rail-ch[aria-current="page"] .no { color: var(--accent); }
 .rail-ch.empty:not([aria-current]) { color: var(--ink-3); }
 .rail-ch:focus-visible { outline-offset: -2px; }
-html[data-rail="compact"] .rail-sub { margin: 0 0 4px; padding: 0; border: 0; }
+html[data-rail="compact"] .rail-sub { position: relative; padding-top: 6px; } html[data-rail="compact"] .rail-sub::before { content: ""; position: absolute; inset: 0 6px auto 0; height: 1px; background: var(--rule-strong); }
 html[data-rail="compact"] .rail-sub-name, html[data-rail="compact"] .rail-ch .label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 html[data-rail="compact"] .rail-ch { grid-template-columns: 1fr; justify-items: center; padding: 4px 0; }
 html[data-rail="compact"] .rail-ch .no { font-size: 13px; }
 html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; width: auto; border-radius: 7px; }
-@media (max-height: 820px) { .rail-ch { padding-top: 2px; padding-bottom: 2px; } }
+@media (max-height: 719px) { html:not([data-rail="drawer"]) .rail-sub-name { display: none; } }
+/* A short window has room for their numbers alone, in one row; each says its name on hover and focus. */
+@media (max-height: 1139px) {
+  html:not([data-rail="drawer"], [data-rail="compact"]) .rail-sub { grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 10px 0 4px; }
+  html:not([data-rail="drawer"], [data-rail="compact"]) .rail-sub-name { grid-column: 1 / -1; margin-left: 4px; }
+  html:not([data-rail="drawer"], [data-rail="compact"]) .rail-ch { grid-template-columns: 1fr; justify-items: center; padding: 4px 0; border-radius: 6px; }
+  html:not([data-rail="drawer"], [data-rail="compact"]) .rail-ch .label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 
 /* The site's page around the tool (build-observatory.mjs): a slim bar back to Teachometry, and the tool's dark theme left
    out (the site is light only). The language button goes to the other language's address (app/24-wiring.js). The bar
@@ -2522,7 +2502,10 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 <div class="shell" id="app">
   <nav class="rail" id="rail" aria-label="Views" data-aria-label-en="Views" data-aria-label-zh="视图">
     <div class="rail-head">
-      <span class="kicker" data-i18n="kicker"><span class="en">Teachometry · TutorBench premium set</span><span class="zh" lang="zh-CN">Teachometry · TutorBench 精品集</span></span>
+      <button type="button" class="rail-home" id="rail-home"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.4 12.2a6.6 6.6 0 0 1 13.2 0zM2.6 15.6h14.8M4.6 12.2v3.4M15.4 12.2v3.4M9.2 5.7l3.3-3.1 1.9 2-3.4 3.2"/></svg></button>
+      <span class="kicker" data-i18n="kicker"><span class="en">Teachometry
+TutorBench premium set</span><span class="zh" lang="zh-CN">Teachometry
+TutorBench 精品集</span></span>
       <span class="rail-brand" data-i18n="title"><span class="en">Observatory</span><span class="zh" lang="zh-CN">观测台</span></span>
       <button type="button" class="rail-close" id="nav-close" aria-label="Close"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg></button>
     </div>
@@ -2599,7 +2582,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
     </main>
   </div>
 </div>
-<nav class="secnav" id="secnav" hidden><ol id="secnav-list"></ol><p class="sec-now" id="secnav-now" aria-hidden="true"></p></nav>
+<nav class="secnav" id="secnav" hidden><button type="button" class="sec-dot" id="secnav-dot" aria-expanded="false" aria-controls="secnav-list"></button><ol id="secnav-list"></ol><p class="sec-now" id="secnav-now" aria-hidden="true"></p></nav>
 <button type="button" class="totop" id="totop" aria-labelledby="totop-name"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15.5v-11M5.5 9L10 4.5 14.5 9"/></svg><span id="totop-name" data-i18n="toTop"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span></span></button>
 <div id="nav-scrim" class="nav-scrim" hidden></div>
 <div id="scrim" class="scrim" hidden></div>
