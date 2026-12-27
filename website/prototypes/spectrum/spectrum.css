@@ -61,7 +61,7 @@
   --f-head: "Geist", "Geist Fallback", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;  /* 瑞士式标题 */
   --f-text: "Newsreader", "Newsreader Fallback", "Noto Serif SC", "Songti SC", Georgia, serif;
   --f-ui: "Geist", "Geist Fallback", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
-  --f-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --f-mono: "Geist Mono", "Geist Mono Fallback", "Noto Sans SC", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   /* one ruler for type. In fixed sizes: 12 14 16 18 20 23 26 32; growing with the screen, for titles: */
   --d1: clamp(20px, 1.7vw, 25px); --d2: clamp(23px, 2vw, 31px); --d3: clamp(26px, 2.4vw, 38px); --d4: clamp(30px, 3vw, 50px);
@@ -107,7 +107,12 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; overflow-x: clip; scroll-behavior: smooth; scroll-padding-top: calc(var(--bar-h) + 12px); }
+/* the last line of a text is never a single word left behind */
+:where(p, li, dd, dt, figcaption, td, th, blockquote) { text-wrap: pretty; }
+:where(code, pre, kbd, samp) { font-family: var(--f-mono); }
+/* a wide window takes a larger setting of the whole page: 1 up to 1600px, 1.1 at 1920, 1.3 at 2560, less where the
+   window is low. The publish step counts every measure below in this size (spectrum-site.ts, scaleWithWindow). */
+html { font-size: clamp(16px, min(8px + .5vw, 7.8px + 1vh), 26px); -webkit-text-size-adjust: 100%; overflow-x: clip; scroll-behavior: smooth; scroll-padding-top: calc(var(--bar-h) + 12px); }
 body {
   margin: 0; color: var(--ink);
   background: var(--bg);
@@ -192,6 +197,7 @@ mark { color: inherit; background: none; padding: 0 .06em; box-decoration-break:
 
 .prose { font-family: var(--f-text); font-size: clamp(18px, 1.3vw, 20.5px); line-height: 1.62; color: var(--ink-2); max-width: 36em; text-wrap: pretty; hanging-punctuation: first; }
 :root[data-lang="zh"] .prose { font-size: clamp(16.5px, 1.15vw, 18.5px); line-height: 1.95; text-align: justify; }
+:root[data-lang="zh"] .prose > .zh:only-child { display: block; }   /* as an inline piece, its last line was pulled out to the full width too */
 .fn { font: 500 .62em/1 var(--f-mono); vertical-align: super; color: var(--c3); margin-left: 2px; padding: 0 2px; }
 .fn:hover { text-decoration: underline; }
 
@@ -325,7 +331,7 @@ html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: non
 .srch { position: fixed; inset: var(--bar-h) 0 auto; width: 100%; max-width: none; max-height: calc(100vh - var(--bar-h)); max-height: calc(100svh - var(--bar-h)); margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain;
   border: 0; border-bottom: var(--rule-2); background: #d5ddef; color: var(--ink); box-shadow: 0 40px 60px -40px rgba(14, 15, 20, .35); }
 .srch::backdrop { background: rgba(202, 214, 237, .55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
-.srch-sheet { padding-block: clamp(20px, 3vw, 36px) clamp(28px, 4vw, 48px); max-width: 1240px; }
+.srch-sheet { padding-block: clamp(20px, 3vw, 36px) clamp(28px, 4vw, 48px); }
 .srch-label { display: block; margin: 0 0 6px; }
 .srch-row { display: flex; align-items: end; gap: 16px; border-bottom: var(--rule-2); }
 .srch-row input { flex: 1; min-width: 0; height: auto; padding: 4px 0 10px; border: 0; background: none; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(28px, 3.4vw, 44px); line-height: 1.15; color: var(--ink); }
@@ -545,7 +551,7 @@ img[data-dev="in"] { animation: develop 1.25s cubic-bezier(.35, .1, .25, 1) both
   .rail::after { top: 0; left: -2px; width: 3px; height: 100%; width: 1px; left: -1px; background: var(--ink); transform-origin: top; transform: scaleY(var(--beam, 0)); }
   .notes-list { columns: 1; }
   .foot-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .foot-code { grid-column: 1 / -1; justify-self: start; }
+  .foot-code { grid-column: 1 / -1; max-width: none; }
   .foot-legal { grid-template-columns: minmax(0, 1fr); }
   .foot-legal > :nth-child(2n) { justify-self: start; text-align: left; }
 }
@@ -607,6 +613,9 @@ img[data-dev="in"] { animation: develop 1.25s cubic-bezier(.35, .1, .25, 1) both
 /* titles break between words: the published Chinese pages mark the places (breakChineseTitles in
    src/cli/spectrum-site.ts), and nothing else in a title breaks unless a piece is longer than its line */
 html[data-route-lang="zh"] :is(h1, h2, h3, h4, .cf-q, .cx-msg, .ax-finding, .jx-say, .jx-title, .jx-ex, .essay-dek, .ab-quote, .pull, .ax-pull, .ch-first, .pp-line, .qd-q, .hd-q, .ls-name, .mr-said, .wk-price, .d-turn, .m-deck, .t, .zh-keep) { word-break: keep-all; overflow-wrap: anywhere; }
+/* and so do short lines: the publish step marks where a caption, a label or a card may break (breakShortChinese) */
+html[data-route-lang="zh"] :has(> wbr) { word-break: keep-all; overflow-wrap: anywhere; }
+html[data-route-lang="zh"] :is(td, th):has(wbr), html[data-route-lang="zh"] :is(td, th) :has(> wbr) { overflow-wrap: break-word; }   /* a column is at least as wide as its longest phrase */
 /* where nobody typed a space between Chinese and Latin, the browser leaves the usual quarter gap; an opening
    quotation mark or bracket at the start of a line loses its blank half, so the left edge stays straight */
 :root[data-lang="zh"] body { text-autospace: normal; text-spacing-trim: trim-start; }

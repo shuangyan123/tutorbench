@@ -578,7 +578,7 @@ for (const [language, lines] of Object.entries(HEARD)) for (const line of lines)
 const onLine = (v) => `${(((v + 6) / 12) * 100).toFixed(2)}%`;
 FIGS[AB.slug] = [
   { at: "after:0.2", body: `<div class="flip">
-            <div class="fl-line" role="img" aria-label="A number line. 3 and 5 on the right move to −3 and −5 on the left when multiplied by −1, so 5, the larger, becomes −5, the smaller." data-aria-label-en="A number line. 3 and 5 on the right move to −3 and −5 on the left when multiplied by −1, so 5, the larger, becomes −5, the smaller." data-aria-label-zh="一条数轴。右边的 3 和 5 乘以 −1，翻到左边的 −3 和 −5；原来较大的 5，变成了较小的 −5。">
+            <div class="fl-ruler" role="img" aria-label="A number line. 3 and 5 on the right move to −3 and −5 on the left when multiplied by −1, so 5, the larger, becomes −5, the smaller." data-aria-label-en="A number line. 3 and 5 on the right move to −3 and −5 on the left when multiplied by −1, so 5, the larger, becomes −5, the smaller." data-aria-label-zh="一条数轴。右边的 3 和 5 乘以 −1，翻到左边的 −3 和 −5；原来较大的 5，变成了较小的 −5。">
               <span class="fl-arc" style="--r: ${(5 / 12) * 100}%"></span><span class="fl-arc" style="--r: ${(3 / 12) * 100}%"></span>
               <span class="fl-op">× (−1)</span>
               ${[-5, -3, 0, 3, 5].map((v) => `<span class="fl-pt${v === 0 ? " fl-zero" : v < 0 ? " fl-new" : ""}" style="--x: ${onLine(v)}"><i></i><b>${v < 0 ? `−${-v}` : v}</b></span>`).join("")}
@@ -813,6 +813,17 @@ const SUBJECT = {
 // the list is laid out like a magazine's contents, in thirteen places of different sizes; a longer list
 // starts again from the second. The tenth place opens on a line from its own essay.
 const PLACES = 13, WIDE = new Set([1, 5, 10]);
+// the newest essay begins in the list itself: its first lines, to about seventy characters
+function opening(q) {
+  const lines = [];
+  for (const text of [...(q.intro ?? []), ...q.sections[0].paragraphs]) {
+    if (/^(?:> |- )/u.test(text)) break;
+    lines.push(text);
+    if (lines.reduce((n, x) => n + Z(x).length, 0) >= 60) break;
+  }
+  return `
+            <span class="jx-begin">${lines.map((x) => `<span class="jx-line">${bi(prose(x), prose(Z(x), true))}</span>`).join("")}<span class="text-link">${bi("Read on", "读下去")} <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></span>`;
+}
 const placeOf = (i) => (i < PLACES ? i + 1 : ((i - PLACES) % (PLACES - 1)) + 2);
 function contentsPage() {
   const entry = (q, i) => {
@@ -827,7 +838,7 @@ function contentsPage() {
           <span class="jx-copy">
             <span class="jx-when"><time datetime="${DATE_ISO[q.publishedDate]}">${biE(q.publishedDate)}</time>${bi(`, ${rt.en} min`, `，${rt.zh} 分钟`)}</span>
             <span class="jx-title">${biE(q.title)}</span>
-            <span class="jx-ex">${biE(q.excerpt)}</span>
+            <span class="jx-ex">${biE(q.excerpt)}</span>${first ? opening(q) : ""}
           </span>
         </a>
       </li>`;

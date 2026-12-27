@@ -60,3 +60,42 @@
   document.addEventListener("langchange", first);
   first();
 })();
+
+/* What the cases cover: a row's hairlines are its cases. Pointing at a row lights the same cases in every
+   other row and counts them there; a phone, which cannot point, gets the capabilities folded instead. */
+(function () {
+  "use strict";
+  var box = document.querySelector("[data-cover]"), say = document.querySelector("[data-cover-say]");
+  if (!box || !say) return;
+  var key = say.previousElementSibling, on = null, SVG = "http://www.w3.org/2000/svg";
+  if (window.matchMedia("(max-width: 700px)").matches) Array.prototype.forEach.call(box.querySelectorAll("[data-band]"), function (d) { d.open = false; });
+  var rows = Array.prototype.slice.call(box.querySelectorAll(".bx-strip")).map(function (svg) {
+    var path = svg.querySelector(".bx-lit"), li = svg.closest("li"), n = li.querySelector(".bx-n");
+    return { li: li, svg: svg, n: n, was: n.innerHTML, at: path.getAttribute("d").match(/\d+(?=\.5)/g).map(Number), both: null };
+  });
+  function zh() { return document.documentElement.getAttribute("data-lang") === "zh"; }
+  function brush(row) {
+    if (row === on) return;
+    on = row;
+    box.toggleAttribute("data-brush", !!row);
+    say.hidden = !row; key.hidden = !!row;
+    rows.forEach(function (r) {
+      var same = row ? r.at.filter(function (i) { return row.at.indexOf(i) >= 0; }) : [];
+      if (!r.both && same.length) { r.both = document.createElementNS(SVG, "path"); r.both.setAttribute("class", "bx-both"); r.svg.appendChild(r.both); }
+      if (r.both) r.both.setAttribute("d", same.map(function (i) { return "M" + i + ".5 0V1"; }).join(""));
+      r.li.toggleAttribute("data-has", same.length > 0);
+      if (!row || r === row) r.n.innerHTML = r.was;
+      else r.n.innerHTML = same.length + " <small>/ " + r.at.length + "</small>";
+    });
+    if (!row) return;
+    var name = row.li.querySelector(".bx-k"), own = name.querySelector(zh() ? ".zh" : ".en") || name, n = row.at.length;
+    say.style.setProperty("--c", window.getComputedStyle(row.li).getPropertyValue("--c") || "var(--lead-deep)");
+    say.firstChild.textContent = own.textContent;
+    say.lastChild.textContent = zh() ? n + " 个案例。其他行里亮着的，就是这 " + n + " 个。" : n + " cases. What is lit in the other rows is the same " + n + ".";
+  }
+  function of(e) { var li = e.target.closest("li"), r = li && rows.filter(function (x) { return x.li === li; })[0]; return r || null; }
+  box.addEventListener("pointerover", function (e) { if (e.pointerType === "mouse") { var r = of(e); if (r) brush(r); } });
+  box.addEventListener("pointerleave", function () { brush(null); });
+  box.addEventListener("focusin", function (e) { if (e.target.matches(":focus-visible")) brush(of(e)); });
+  box.addEventListener("focusout", function (e) { if (!box.contains(e.relatedTarget)) brush(null); });
+})();

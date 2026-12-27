@@ -662,7 +662,7 @@ body[data-hour="7"]::after { --sun: rgba(255, 206, 196, .6); --sky: rgba(110, 11
   font-family: var(--f-serif), serif; font-style: italic; font-weight: var(--serif-w); letter-spacing: -.02em; }
 :root[data-display="didone"] .nameplate { font-family: var(--f-serif), serif; font-optical-sizing: auto; font-weight: var(--serif-w); letter-spacing: var(--serif-np-ls);
   font-size: clamp(48px, calc((min(100vw, var(--maxw)) - 2 * var(--gutter)) / var(--serif-np-div)), 230px); }
-:root[data-display="didone"] .pq p { font-family: var(--f-serif), serif; font-optical-sizing: auto; }
+:root[data-display="didone"] .pq p { font-family: var(--f-serif), "Noto Serif SC", "Songti SC", serif; font-optical-sizing: auto; }
 :root[data-display="didone"][data-lang="zh"] .display, :root[data-display="didone"][data-lang="zh"] .h2, :root[data-display="didone"][data-lang="zh"] .pp-line {
   font-family: "Noto Serif SC", "Songti SC", serif; font-weight: 600; letter-spacing: 0; }
 @media print {

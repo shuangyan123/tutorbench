@@ -64,8 +64,8 @@
       if (!yes) return;
       if (window.getComputedStyle(fig).position === "static") fig.style.position = "relative";
       var hold = b.offsetParent || fig, f = hold.getBoundingClientRect(), r = im.getBoundingClientRect();
-      b.style.left = r.right - f.left - hold.clientLeft - 46 + "px";
-      b.style.top = r.top - f.top - hold.clientTop + 12 + "px";
+      b.style.left = "calc(" + (r.right - f.left - hold.clientLeft) + "px - 2.875rem)";
+      b.style.top = "calc(" + (r.top - f.top - hold.clientTop) + "px + .75rem)";
       var alt = im.getAttribute("alt") || "";
       b.setAttribute("aria-label", L("View larger", "看大图") + (alt ? L(": ", "：") + alt : ""));
     });

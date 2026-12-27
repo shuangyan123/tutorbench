@@ -60,7 +60,7 @@
 .mr-knob { position: absolute; left: 0; top: 50%; width: var(--knob); height: var(--knob); margin-top: calc(var(--knob) / -2); border-radius: 50%; cursor: grab; touch-action: none; transition: opacity .3s; }
 .mr-knob:active { cursor: grabbing; }
 .mr-talk { overflow-x: clip; }   /* the knob's canvas is twice its size, for the shadow */
-.mr-knob canvas { position: absolute; left: -52%; top: -42%; width: 204%; height: 204%; pointer-events: none; opacity: 0; transition: opacity .4s; }
+.mr-knob canvas { position: absolute; left: -52%; top: -42%; width: 204%; height: 204%; pointer-events: none; opacity: 0; transition: opacity .4s; -webkit-mask: radial-gradient(ellipse 100% 100% at 50% 45%, #000 29%, transparent 39%); mask: radial-gradient(ellipse 100% 100% at 50% 45%, #000 29%, transparent 39%); }   /* its shadow stops short of the letters */
 .mr-knob[data-ready] canvas { opacity: 1; }
 [data-judged] .mr-judge .mr-options:has(.mr-knob) { padding-left: 0; }
 [data-judged] .mr-knob { opacity: 0; pointer-events: none; }

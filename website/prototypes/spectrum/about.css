@@ -33,8 +33,8 @@
 .ab-head .essay-title { position: relative; z-index: 2; margin-left: var(--edge); max-width: none; font-size: clamp(44px, 6.7vw, 124px); line-height: .93; letter-spacing: -.022em; }
 .ab-plate { position: relative; margin: clamp(-374px, -14.6vw, -80px) 0 0; }
 .ab-plate img { display: block; width: 100%; height: min(60vw, 1536px); object-fit: cover; object-position: 50% 0; -webkit-mask-image: linear-gradient(transparent 0, #000 26%); mask-image: linear-gradient(transparent 0, #000 26%); }
-.ab-plate figcaption { position: absolute; right: max(var(--gutter), min(6vw, calc((100vw - 1680px) / 2))); bottom: 6%; width: min(17em, 15vw); font: italic 400 16px/1.45 var(--f-text); color: #2b2e36; }
-.ab-say { position: absolute; z-index: 2; right: max(var(--gutter), min(6vw, calc((100vw - 1680px) / 2))); bottom: min(25vw, 640px); width: min(23vw, 370px); }
+.ab-plate figcaption { position: absolute; right: max(var(--gutter), min(4.6vw, calc((100vw - 1680px) / 2))); bottom: min(17.6vw, 450px); width: min(23vw, 370px); font: italic 400 16px/1.45 var(--f-text); color: #2b2e36; }
+.ab-say { position: absolute; z-index: 2; right: max(var(--gutter), min(4.6vw, calc((100vw - 1680px) / 2))); bottom: min(26.6vw, 680px); width: min(23vw, 370px); }
 .ab-say p { margin: 0; font: 400 clamp(16px, 1.32vw, 20px)/1.5 var(--f-text); color: #1c1f27; text-wrap: pretty; }
 .ab-say p + p { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; }
 .ab-say a { border-bottom: 1px solid currentColor; padding-top: 4px; }
@@ -43,7 +43,7 @@
 :root[data-lang="zh"] .ab-say p { line-height: 1.75; }
 @media (max-width: 860px) {
   .ab-head .essay-title { margin-inline: var(--gutter); font-size: clamp(44px, 11.6vw, 92px); }
-  .ab-head .essay-title br { display: none; }
+  .ab-head .essay-title .en br { display: none; }
   .ab-plate { margin-top: -6vw; }
   .ab-plate img { height: 82vw; object-position: 38% 50%; -webkit-mask-image: linear-gradient(transparent 0, #000 18%); mask-image: linear-gradient(transparent 0, #000 18%); }
   .ab-plate figcaption { display: none; }
@@ -84,10 +84,12 @@
 
 /* what we believe: four sentences side by side, large enough to be read as such */
 .ab-hold { padding-block: clamp(48px, 6vw, 96px); }
-.ab-principles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 18px 0 clamp(22px, 2.6vw, 38px); }
-.ab-principles article { padding-right: clamp(14px, 1.8vw, 28px); }
+.ab-principles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto; margin: 18px 0 clamp(22px, 2.6vw, 38px); }
+.ab-principles article { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 14px; padding-right: clamp(14px, 1.8vw, 28px); }   /* the four texts start on one line, however long the titles */
 .ab-principles article + article { padding-left: clamp(14px, 1.8vw, 28px); border-left: 1px solid var(--hair-2); }
-.ab-principles h3 { hyphens: auto; overflow-wrap: break-word; margin: 0 0 14px; font: var(--serif-w, 500) clamp(26px, 2.9vw, 44px)/1.04 var(--f-display); letter-spacing: -.01em; }
+.ab-principles h3 { hyphens: auto; overflow-wrap: break-word; margin: 0; font: var(--serif-w, 500) clamp(26px, 2.9vw, 44px)/1.04 var(--f-display); letter-spacing: -.01em; }
+:root[data-lang="en"] .ab .ab-principles h3 { font-size: clamp(26px, 2.35vw, 36px); }   /* "over a single score" on one line */
+.ab-principles h3 span span { display: block; color: var(--ink-3); }   /* what we hold stands over what we do not */
 .ab-principles p { margin: 0; font: 400 16px/1.55 var(--f-ui); color: var(--ink-2); }
 
 /* where we are now, and what is open: two columns of one spread */
@@ -356,6 +358,7 @@ a.v:hover { color: var(--lead); }
 @media (min-width: 2000px), (min-width: 1000px) and (min-resolution: 1.4dppx) { .wk-tape { background-image: url(assets/work/tape-4k.webp); } }
 .wk-steps { display: grid; grid-template-columns: repeat(4, 24.65%); padding-left: 1.4%; }
 .wk-steps li { padding: 14px clamp(16px, 2.4vw, 40px) 0 0; }
+.wk-steps li:last-child { padding-right: max(16px, min(var(--edge), 100% - 208px)); }   /* the tape runs off the page; the words stay in the column where it leaves them room for a line */
 .wk-steps h3 { margin: 0 0 10px; font: var(--serif-w, 500) clamp(30px, 3.4vw, 54px)/1 var(--f-display); }
 :root[data-lang="zh"] .wk-steps h3 { font-size: var(--d3); line-height: 1.25; }
 .wk-steps p { max-width: 21em; font: 400 16px/1.55 var(--f-ui); color: var(--ink-2); }
@@ -462,7 +465,7 @@ html[data-lang="zh"] :is(.wk-core-list h4, .wk-rules h3) { font-weight: 600; fon
 @media (max-width: 860px) {
   .wk-stage { min-height: min(100svh, 178vw); }
   .wk-plate { inset: 0 0 0 36%; }
-  .wk-plate img { object-position: 38% 50%; }
+  .wk-plate img { object-position: 88% 50%; }   /* the tape, the pins and the edge of the pattern; no small print under the words */
   .wk-title { font-size: clamp(48px, 15.2vw, 120px); }
   :root[data-lang="zh"] .wk-title { font-size: clamp(38px, 12.4vw, 96px); }
   .wk-cap { max-width: calc(36vw - var(--gutter) - 10px); font-size: 14px; }
@@ -578,3 +581,4 @@ html[data-lang="zh"] .ab-head .essay-title { font-size: clamp(36px, 5.2vw, 88px)
 @media (max-width: 640px) {
 }
 @media print { .ct-mail button { display: block !important; } .ct-under p:first-child { display: none; } }   /* on paper the address is a line of type, not a button */
+@media (max-width: 560px) { .wk-plate img { object-position: 81% 50%; } }   /* and on a phone the title stands clear of the tape */

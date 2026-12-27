@@ -131,7 +131,8 @@
   .ch-sec, .ch-close, .ch-doc { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .ch-motto { grid-column: 1; }
   .ch-num { font-size: 52px; margin-bottom: 10px; }
-  .ch-anchor { margin-top: 8px; }
+  .ch-rail { position: relative; }
+  .ch-anchor { position: absolute; top: 0; right: 0; margin: 0; padding: 12px 2px 18px 20px; font-size: 16px; }   /* at the end of the numeral's line, not on a line of its own */
   .ch-text, .ch-doc-text { max-width: 40em; }
 }
 @media (max-width: 620px) {
