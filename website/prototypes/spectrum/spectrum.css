@@ -161,6 +161,8 @@ a[href^="http"]:not(:has(svg, img)):not(.share-item)::after { content: "\00a0↗
 .ax a[href^="http"]::after { content: none; }
 /* selected text: ink on a pale tint of the section's own color, not the system's bright blue */
 ::selection { background: #b4bde6; background: color-mix(in srgb, var(--lead, var(--c3)) 30%, #eef1fa); color: var(--ink); }
+/* the words a link names in its address ("#:~:text="), from the site's search or an outside one */
+::target-text { background: rgba(255, 255, 255, .92); color: var(--ink); text-decoration: underline 2px; text-decoration-color: var(--lead, var(--c3)); text-underline-offset: .28em; }
 /* a tap shows the site's own pressed state instead of the system's grey flash */
 html { -webkit-tap-highlight-color: transparent; }
 @media (hover: none) { a:active, button:active, summary:active { opacity: .66; } }
@@ -337,7 +339,7 @@ html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: non
 .srch-sheet { padding-block: clamp(20px, 3vw, 36px) clamp(28px, 4vw, 48px); }
 .srch-label { display: block; margin: 0 0 6px; }
 .srch-row { display: flex; align-items: end; gap: 16px; border-bottom: var(--rule-2); }
-.srch-row input { flex: 1; min-width: 0; height: auto; padding: 4px 0 10px; border: 0; background: none; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(28px, 3.4vw, 44px); line-height: 1.15; color: var(--ink); }
+.srch-row input { flex: 1; min-width: 0; height: auto; padding: 0 0 2px; border: 0; background: none; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(28px, 3.4vw, 44px); line-height: 1.45; color: var(--ink); }
 .srch-row input::placeholder { color: var(--ink-3); font-style: italic; }
 :root[data-lang="zh"] .srch-row input::placeholder { font-style: normal; }
 .srch-row input:focus { outline: none; }

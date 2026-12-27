@@ -51,7 +51,10 @@
     });
     document.addEventListener("toggle", function (e) { if (e.target.classList && e.target.classList.contains("ax-part")) sync(); }, true);
     // a printed record holds every part
-    window.addEventListener("beforeprint", function () { Array.prototype.forEach.call(parts, function (d) { d.open = true; }); sync(); });
+    var before = null;
+    window.addEventListener("beforeprint", function () { before = Array.prototype.map.call(parts, function (d) { return d.open; }); Array.prototype.forEach.call(parts, function (d) { d.open = true; }); sync(); });
+    // and afterwards the screen is as the reader left it
+    window.addEventListener("afterprint", function () { if (before) Array.prototype.forEach.call(parts, function (d, i) { d.open = before[i]; }); before = null; sync(); });
   }
 
   // ------------------------------------------------------------ code: a link to lines of code opens them in place, as they were at the commit the record names; the way to GitHub stands beside them
@@ -636,18 +639,18 @@
   var shelf = document.getElementById("ax-shelf");
   var order = document.getElementById("ax-order");
   var rows = Array.prototype.slice.call(body.querySelectorAll("tr[data-type]"));
+  var texts = rows.map(function (row) { return window.Words.fold(row.getAttribute("data-text") || ""); });
   var groups = Array.prototype.slice.call(body.querySelectorAll("tr.grp"));
   var counts = document.querySelectorAll("[data-n]");
   var none = document.querySelector(".b-none");
 
   function run() {
-    var words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    var said = window.Words.pick(texts, search.value);
     var shown = 0;
-    rows.forEach(function (row) {
-      var text = row.getAttribute("data-text");
+    rows.forEach(function (row, i) {
       var ok = (!type.value || row.getAttribute("data-type") === type.value) &&
         (!shelf.value || (" " + row.getAttribute("data-shelves") + " ").indexOf(" " + shelf.value + " ") >= 0) &&
-        words.every(function (word) { return text.indexOf(word) >= 0; });
+        said[i];
       row.hidden = !ok;
       if (ok) shown += 1;
     });

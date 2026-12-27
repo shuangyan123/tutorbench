@@ -165,6 +165,7 @@
     var clear = docs.querySelector("[data-doc-search-clear]");
     var filters = Array.prototype.slice.call(docs.querySelectorAll("button[data-doc-category]"));
     var entries = Array.prototype.slice.call(docs.querySelectorAll("[data-doc-entry]"));
+    var texts = entries.map(function (entry) { return window.Words.fold(entry.getAttribute("data-doc-search") || ""); });
     var status = docs.querySelector("[data-doc-status]");
     var empty = docs.querySelector("[data-doc-empty]");
     var active = "all";
@@ -187,10 +188,9 @@
     if (sheet) sheet.classList.add("is-live");
     var fill = function (tpl, visible) { return tpl.split("{visible}").join(String(visible)).split("{count}").join(String(entries.length)); };
     var update = function () {
-      var q = field.value.trim().toLowerCase(), visible = 0;
-      entries.forEach(function (entry) {
-        var show = (active === "all" || entry.getAttribute("data-doc-category") === active)
-          && (!q || (entry.getAttribute("data-doc-search") || "").toLowerCase().indexOf(q) !== -1);
+      var q = field.value.trim(), visible = 0, said = window.Words.pick(texts, q);
+      entries.forEach(function (entry, i) {
+        var show = (active === "all" || entry.getAttribute("data-doc-category") === active) && said[i];
         entry.hidden = !show; if (show) visible += 1;
       });
       if (status) {

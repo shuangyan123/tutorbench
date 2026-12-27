@@ -21,6 +21,16 @@
      the top; a #anchor and the back/forward buttons keep their own position. */
   var PLACE = "teachometry-place";   // where the reader was when they switched language
   var RELOAD = "teachometry-reload"; // where the reader was when the page last went away
+  var FOLDS = "teachometry-folds";   // for each page left in this tab, which of its parts the reader had unfolded
+  // the parts of a page that fold, as a row of 1 (open) and 0 (shut); both languages fold the same parts
+  function folds() { return Array.prototype.map.call(document.querySelectorAll("main details"), function (d) { return d.open ? 1 : 0; }).join(""); }
+  function refold(row) {
+    var parts = document.querySelectorAll("main details");
+    if (!row || row.length !== parts.length || row === folds()) return;
+    root.classList.add("refold");   // they were open already: nothing unrolls before the reader's eyes
+    Array.prototype.forEach.call(parts, function (d, i) { d.open = row.charAt(i) === "1"; });
+    requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove("refold"); }); });
+  }
   // the reader's place, as the last marked heading or figure above the reading line and how far it
   // is from there to the next one, so the other language (whose text runs longer or shorter) opens
   // at the same place
@@ -92,12 +102,36 @@
       try { place = JSON.parse(window.sessionStorage.getItem(RELOAD) || "null"); } catch { /* storage is optional */ }
       if (place && place.path !== location.pathname) place = null;
     }
+    // What the reader had unfolded is unfolded again after a reload, on the way back, and in the other
+    // language: without it the page is shorter than it was and the same place shows other words.
+    var first = folds(), kept = {}, row = place && place.folds;
+    try { kept = JSON.parse(window.sessionStorage.getItem(FOLDS) || "{}"); } catch { /* storage is optional */ }
+    if (!row && nav && (reload || nav.type === "back_forward")) row = kept[location.pathname];
+    if (row) {
+      refold(row);
+      document.addEventListener("DOMContentLoaded", function () { refold(row); }, { once: true });   // after the page's own scripts
+    }
     window.addEventListener("pagehide", function () {
-      var at = readerPlace(); at.path = location.pathname;
-      try { window.sessionStorage.setItem(RELOAD, JSON.stringify(at)); } catch { /* storage is optional */ }
+      var at = readerPlace(), now = folds(); at.path = location.pathname;
+      try {
+        window.sessionStorage.setItem(RELOAD, JSON.stringify(at));
+        kept = JSON.parse(window.sessionStorage.getItem(FOLDS) || "{}");
+        if (now === first) delete kept[location.pathname]; else kept[location.pathname] = now;
+        window.sessionStorage.setItem(FOLDS, JSON.stringify(kept));
+      } catch { /* storage is optional */ }
     });
     if (place || (location.hash && location.hash.length > 1)) layOutAll();
     if (nav && nav.type === "back_forward") return;
+    // An address can also name words on the page ("#:~:text=…", from this site's search or an outside
+    // one): the browser goes to them itself. It hides that part from scripts, but the navigation's own
+    // record keeps it, and the site's search leaves a note for browsers that drop it there too.
+    var words = "";
+    try { words = window.sessionStorage.getItem("teachometry-words"); window.sessionStorage.removeItem("teachometry-words"); } catch { /* storage is optional */ }
+    if (!place && (nav && /#.*:~:text=/.test(nav.name) || words === location.pathname)) {
+      root.style.scrollBehavior = "auto";   // at once, not gliding past the whole page
+      window.addEventListener("load", function () { setTimeout(function () { root.style.scrollBehavior = ""; }, 1500); }, { once: true });
+      return;
+    }
     var touched = false;   // once the reader scrolls, leave the page where they put it
     ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (t) { window.addEventListener(t, function () { touched = true; }, { once: true, passive: true }); });
     function jump(fn) {
@@ -357,7 +391,7 @@
     if (other) {
       if (window.scrollY > 24) layOutAll();
       var at = window.scrollY > 24 ? readerPlace() : null;
-      if (at) { at.path = other; try { window.sessionStorage.setItem(PLACE, JSON.stringify(at)); } catch { /* storage is optional */ } }
+      if (at) { at.path = other; at.folds = folds(); try { window.sessionStorage.setItem(PLACE, JSON.stringify(at)); } catch { /* storage is optional */ } }
       location.href = location.origin + other;
       return;
     }

@@ -637,10 +637,36 @@ export interface SearchRecord {
   readonly o?: string;
   /** The page's own picture, when it has one (an essay's cover), from the site root. */
   readonly i?: string;
+  /** What readers call the page in words it does not use itself (SEARCH_ALSO). */
+  readonly k?: string;
 }
+/**
+ * Words readers type for a page that the page itself puts differently, in both languages. They only
+ * help the site's own search find it; no page shows them.
+ */
+export const SEARCH_ALSO: Readonly<Record<string, string>> = {
+  "blog/": "articles posts blog rss feed subscribe newsletter updates 文章 博客 订阅 更新",
+  "blog/stop-answering-me-with-questions/": "socratic method 苏格拉底 启发式 反问",
+  "data/": "dataset download license cite citation bibtex 数据集 下载 许可证 引用",
+  "data/cases/": "examples samples prompts questions k-12 k12 样例 例子 题目 题库 小学 初中 语文 英语",
+  "methodology/": "rubric criteria scoring grading hallucination 评分细则 评价标准 打分 评委 幻觉",
+  "leaderboard/": "ranking rankings scoreboard scores best ai tutor 排名 排行榜 榜单 得分",
+  "models/": "llm ai products 大模型 产品",
+  "run/": "install setup quickstart command line cli api python evaluate my tutor 安装 部署 上手 快速开始 命令行 接口",
+  "docs/": "documentation manual guide license privacy security contributing 手册 指南 许可证 贡献",
+  "community/": "volunteer reviewer join human raters inter-rater agreement kappa 志愿者 招募 加入 评审员",
+  "work-with-us/": "price pricing quote consulting partnership partner hire contract 价格 报价 收费 定价 商务",
+  "contact/": "email support feedback press media 邮箱 邮件 客服 反馈 媒体",
+  "about/": "team founder mission who made this 团队 创始人 使命",
+  "charter/": "principles mission values constitution governance 章程 原则 使命",
+  "archive/": "research papers reports findings 论文 报告 研究成果",
+  "observatory/": "dashboard charts visualization visualisation viewer analytics kappa 看板 图表 可视化 仪表盘",
+  "micro-review/": "judge grading try it demo quiz 试一试 体验 小测 打分 评委",
+  "issues/": "magazine covers back issues 期刊 往期 封面",
+};
 export const SEARCH_FILE = (language: "en" | "zh"): string => `search-${language}.json`;
-/** Running text kept per page: enough for every essay's argument, small enough to load in one go. */
-const SEARCH_TEXT_MAX = 5000;
+/** Running text kept per page: all of it (the longest essay has about 26,000 characters), short of a page gone wrong. */
+const SEARCH_TEXT_MAX = 60_000;
 const SEARCH_SECTIONS: readonly (readonly [RegExp, string, string])[] = [
   [/^blog\//u, "Essays", "札记"],
   [/^data\/cases\//u, "Cases", "案例"],
@@ -695,6 +721,8 @@ function plainText(html: string): string {
 }
 /** Small lines above and beside the text (section, date, version, figure captions, the share row, a case's list of capabilities) are not its running text. */
 const APART = /<(p|figcaption|nav|ul)\b[^>]*\bclass="[^"]*(?:cf-caps|kicker|essay-meta|essay-nav|cf-top|ax-where|ax-dates|ax-kick|ax-cap|dc-status|visually-hidden|sr-only)[^"]*"[^>]*>[\s\S]*?<\/\1>/giu;
+/** Two sections every case page repeats word for word: searched, their words would find all of the cases at once. */
+const SAME_ON_EVERY_CASE = /<section class="wrap cf-(?:bound|try)"[\s\S]*?<\/section>/gu;
 /** The lines a page is built to open with, before its first ordinary paragraph. */
 const OPENING_CLASS = /\b(?:essay-dek|ax-finding|ax-stand|ct-ask|ch-first)\b/u;
 /** How a page opens: its standfirst, else its first whole-sentence paragraph; undefined for the cover and the docs index. */
@@ -722,11 +750,12 @@ export function searchRecord(html: string, output: string): SearchRecord | undef
   if (caseRoute !== null && /-zh-cn$/iu.test(caseRoute[1] ?? "") !== zh) return undefined;
   const section = SEARCH_SECTIONS.find(([pattern]) => pattern.test(route));
   const whole = /<main\b[^>]*>([\s\S]*?)<\/main>/u.exec(html)?.[1] ?? "";
-  const main = dropNonText(whole).replace(APART, " ");
+  const main = dropNonText(whole).replace(SAME_ON_EVERY_CASE, " ").replace(APART, " ");
   // a case is also found by the capabilities it tests; they go last, so that no excerpt starts with a list
   const caps = /<ul class="cf-caps"[^>]*>([\s\S]*?)<\/ul>/u.exec(whole)?.[1];
   const capabilities = caps === undefined ? "" : ` ${plainText(caps.replace(/<\/li>/gu, " · </li>")).replace(/λ\d\s*/gu, "").replace(/[\s·]+$/u, "")}`;
   const opening = openingOf(main, route);
+  const also = SEARCH_ALSO[route];
   const cover = /^blog\/[^/]+\/$/u.test(route) ? /assets\/journal\/([\w-]+?)(?:-440)?\.webp/u.exec(whole)?.[1] : undefined;
   const title = plainText(/<title>([\s\S]*?)<\/title>/u.exec(html)?.[1] ?? "").replace(/\s+—\s+Teachometry(?: 档案馆| Archive)?$/u, "");
   return {
@@ -746,6 +775,7 @@ export function searchRecord(html: string, output: string): SearchRecord | undef
     x: `${plainText(main).slice(0, SEARCH_TEXT_MAX)}${capabilities}`,
     ...(opening === undefined ? {} : { o: opening }),
     ...(cover === undefined ? {} : { i: `assets/journal/${cover}-440.webp` }),
+    ...(also === undefined ? {} : { k: also }),
   };
 }
 

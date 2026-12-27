@@ -30,6 +30,8 @@
     capability: "caseCapabilities", studentState: "caseStudentState", locale: "caseLocale", disclosurePolicy: "caseDisclosurePolicy" };
   var NAMES = Object.keys(KEYS);
   var page = 1, hits = [], shown = [];
+  // the words each card can be found by, and the cards that answer the reader's question (search.js: Words)
+  var asked = cards.map(function (card) { return { card: card, text: window.Words.fold(card.dataset.caseSearchText || "") }; }), answer = cards;
   var zh = function () { return root.getAttribute("data-lang") === "zh"; };
   var say = function (en, cn) { return zh() ? cn : en; };
   var calm = function () { return root.getAttribute("data-motion") === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches; };
@@ -51,9 +53,13 @@
     NAMES.forEach(function (k) { v[k] = group(k, false).filter(function (f) { return f.checked; }).map(function (f) { return f.value; }); });
     return v;
   }
-  function query() { return search.value.trim().toLowerCase(); }
-  function matches(card, v, q, but) {
-    if (q && (card.dataset.caseSearchText || "").toLowerCase().indexOf(q) === -1) return false;
+  function query() {
+    var q = search.value.trim().toLowerCase(), found = window.Words.pick(asked.map(function (a) { return a.text; }), q);
+    answer = asked.filter(function (a, i) { return found[i]; }).map(function (a) { return a.card; });
+    return q;
+  }
+  function matches(card, v, but) {
+    if (answer.indexOf(card) === -1) return false;
     return NAMES.every(function (k) {
       if (k === but || !v[k].length) return true;
       var has = (card.dataset[KEYS[k]] || "").split(" ");
@@ -92,7 +98,7 @@
     });
     // how many cases each option would leave, given everything else the reader has chosen
     NAMES.forEach(function (k) {
-      var pool = cards.filter(function (c) { return matches(c, v, q, k); });
+      var pool = cards.filter(function (c) { return matches(c, v, k); });
       group(k).forEach(function (f) {
         var whole = f.hasAttribute("data-case-filter-all");
         var n = whole ? pool.length : pool.filter(function (c) { return (c.dataset[KEYS[k]] || "").split(" ").indexOf(f.value) !== -1; }).length;
@@ -160,7 +166,7 @@
   }
   function update(options) {
     var o = options || {}, v = values(), q = query();
-    hits = cards.filter(function (c) { return matches(c, v, q); });
+    hits = cards.filter(function (c) { return matches(c, v); });
     page = Math.min(page, Math.max(1, Math.ceil(hits.length / size)));
     lay(o.glide);
     words(v, q);
