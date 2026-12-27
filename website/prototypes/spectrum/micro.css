@@ -30,7 +30,7 @@
 .mr-h2 { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(28px, 2.8vw, 40px); line-height: 1.08; letter-spacing: var(--serif-ls, -.01em); margin: 0; padding: 0; text-wrap: balance; color: var(--ink); }
 
 /* a sheet with a wide right margin: that is where the notes go */
-.mr-paper { position: relative; box-sizing: border-box; min-height: clamp(400px, 32vw, 520px); padding: clamp(22px, 2.6vw, 40px) clamp(20px, 25%, 250px) clamp(28px, 3vw, 46px) clamp(20px, 3vw, 46px); border-radius: 3px; background: var(--paper); box-shadow: var(--lie); }
+.mr-paper { position: relative; box-sizing: border-box; min-height: clamp(380px, min(32vw, 45svh), 520px); padding: clamp(22px, 2.6vw, 40px) clamp(20px, 25%, 250px) clamp(28px, 3vw, 46px) clamp(20px, 3vw, 46px); border-radius: 3px; background: var(--paper); box-shadow: var(--lie); }
 .mr-prov { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0; font: 500 14px/1.45 var(--f-ui); color: var(--ink); outline: none; }
 .mr-prov > span:last-child { font-weight: 400; color: var(--ink-3); }
 .mr-transcript { list-style: none; margin: clamp(22px, 2.4vw, 36px) 0 0; padding: 0; display: grid; gap: clamp(26px, 2.8vw, 42px); }

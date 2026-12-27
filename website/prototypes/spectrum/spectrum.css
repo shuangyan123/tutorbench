@@ -709,12 +709,19 @@ a:hover :is(.kicker, .nx-k) kbd { color: var(--ink); border-color: currentColor;
 @media (hover: none) { .h-link { opacity: .35; } }
 
 /* ---------------------------------------------------------------- print
-   An essay, the Charter or a case prints as black text on white paper: no bar, menu, light or
-   controls, and a link in the text shows where it goes. */
+   The paper edition: black text on white paper, no bar, menu, light or controls. The sheet has margins of its own, with the
+   page's address and its number under the text (the publish step writes each page's address in, src/cli/spectrum-site.ts);
+   what is folded on the screen lies open; a heading stays with what it names; the footer is one line. */
+@page {
+  margin: 17mm 16mm 20mm;
+  @bottom-left { content: "teachometry.com/"; font: 8pt/1.4 "Roboto", system-ui, sans-serif; color: #555; vertical-align: top; padding-top: 6mm; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 8pt/1.4 "Roboto", system-ui, sans-serif; color: #555; vertical-align: top; padding-top: 6mm; }
+}
 @media print {
-  :root { --bg: #fff; --ink: #000; --ink-2: #111; --ink-3: #333; }
+  html { font-size: 87.5% !important; scroll-behavior: auto; }
+  :root { --bg: #fff; --ink: #000; --ink-2: #111; --ink-3: #333; --gutter: 0px; --bar-h: 0px; }
   html, body { background: #fff !important; color: #000; }
-  body::before, .bar, .menu, .skip, .foot-grid, .foot-top, .essay-share, .essay-toc, .read-line,
+  body::before, .bar, .menu, .skip, .foot-word, .foot-grid, .foot-top, .essay-share, .essay-toc, .read-line,
   .ch-index, .essay-nav, [data-share], .hero-hint { display: none !important; }
   main { padding-top: 0 !important; }
   body::after, .copied, .essay-nav kbd, .nx kbd { display: none !important; }
@@ -722,11 +729,17 @@ a:hover :is(.kicker, .nx-k) kbd { color: var(--ink); border-color: currentColor;
   img[data-dev] { filter: none !important; animation: none !important; }
   * { box-shadow: none !important; text-shadow: none !important; }
   .essay-text a[href^="http"]::after, .ch-text a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .8em; overflow-wrap: anywhere; }
-  h1, h2, h3 { break-after: avoid; }
-  figure, blockquote, tr, img { break-inside: avoid; }
-  /* controls are for the screen: copy, "#", fold-all and search buttons, and the Archive's side column */
-  button, .h-link, .ax-part-link, .cite-copy, .ax-all, .ax-deep-side, .search-btn, [data-search-open] { display: none !important; }
+  h1, h2, h3, h4, dt, summary, .kicker { break-after: avoid; }
+  h1, h2, h3, h4, figure, blockquote, tr, img, li, dd { break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  details::details-content { display: block !important; content-visibility: visible !important; block-size: auto !important; overflow: visible !important; opacity: 1 !important; }
+  /* controls are for the screen: buttons that lead on, copy, "#", fold-all and search buttons, and the Archive's side column */
+  button, .cta, .h-link, .ax-part-link, .cite-copy, .ax-all, .ax-deep-side, .search-btn, [data-search-open] { display: none !important; }
   .ax-deep-grid { display: block !important; }
+  .foot { padding-block: 12mm 0; break-inside: avoid; }
+  .foot-mast { padding-block: 5pt; font-size: 10pt !important; }
+  .foot-legal { display: block; margin-top: 6pt; font-size: 8pt; }
+  .foot-legal > * { text-align: left !important; }
   /* an essay starts on its first page: the cover shrinks beside the title instead of taking a page */
   .essay-head { min-height: 0 !important; padding-block: 0 12pt !important; }
   .essay-head .essay-grid { display: block !important; }

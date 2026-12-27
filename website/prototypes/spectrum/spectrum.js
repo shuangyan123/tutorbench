@@ -470,10 +470,11 @@
   // Each line of a title comes up out of its own line, the lower ones a moment later. The words stay one
   // piece of text: the title moves as a whole, and a mask with a band for every line opens as it goes.
   function rise(h) {
-    var range = document.createRange(), at = h.getBoundingClientRect(), lines = [], far = 0;
+    var range = document.createRange(), at = h.getBoundingClientRect(), lines = [], far = 0, wide = 0;
     range.selectNodeContents(h);
     Array.prototype.forEach.call(range.getClientRects(), function (r) {   // the lines as they are set, whatever their sizes
       if (r.width < 2 || r.height < 6) return;
+      wide = Math.max(wide, r.right - at.right);   // a long word can stand out of its column
       var row = lines.filter(function (w) { return Math.min(w.b, r.bottom) - Math.max(w.t, r.top) > Math.min(r.height, w.b - w.t) * 0.55; })[0];
       if (row) { row.t = Math.min(row.t, r.top); row.b = Math.max(row.b, r.bottom); } else if (r.height < at.height * 1.6) lines.push({ t: r.top, b: r.bottom });
     });
@@ -487,7 +488,7 @@
     var steps = function (ms) {
       return {
         transform: "translateY(" + (far * (1 - out(ms / LONG))).toFixed(2) + "px)",
-        maskSize: bands(function (w, k) { return "calc(100% + 1em) " + (out((ms - k * LATER) / LONG) * (w.b - w.t + 4)).toFixed(2) + "px"; }),
+        maskSize: bands(function (w, k) { return "calc(100% + 1em + " + wide.toFixed(1) + "px) " + (out((ms - k * LATER) / LONG) * (w.b - w.t + 4)).toFixed(2) + "px"; }),
       };
     };
     for (s = 0; s <= STEPS; s++) frames.push(steps(all * s / STEPS));

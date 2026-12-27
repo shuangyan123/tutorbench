@@ -185,8 +185,8 @@ a.issue:hover { color: var(--lead-deep); }
 /* a wide plate breaks out of the measure but never past the column */
 .fig-wide { max-width: none; width: min(980px, 100cqw); }
 .fig-wide img { display: block; width: 100%; height: auto; border-radius: 3px; box-shadow: var(--lie); }
-/* on a large screen a picture runs on past the text, to the same margin on the right as the window's own */
-@media (min-width: 1400px) { .fig-wide:not(.fig-sheets) { width: calc(100cqw + 50vw - 640px); } }
+/* on a large screen a picture runs on past the text and off the right edge of the window, as the newest essay's does on the left */
+@media (min-width: 1400px) { .fig-wide:not(.fig-sheets) { width: calc(100cqw + 50vw - 604px); } .fig-wide:not(.fig-sheets) img { border-start-end-radius: 0; border-end-end-radius: 0; } }
 /* a plate the full width of the window, between two sections; the contents beside the text pass under it */
 .fig-full { position: relative; z-index: 2; max-width: none; width: 100vw; margin: clamp(64px, 7vw, 120px) 0; margin-left: calc(100cqw + max(var(--gutter), 50vw - 604px) - 100vw); background: var(--bg); }
 .fig-full img { display: block; width: 100%; height: auto; }
@@ -955,6 +955,16 @@ html:has(.toc-sheet[open]) { overflow: hidden; }
   .es .essay-title { font-size: 34pt !important; }
   .es .essay-head .cover-plate { order: 1; float: none; width: auto; height: auto; min-height: 0; margin: 0; }
   .es .essay-head .cover-plate img { position: static; height: auto; max-height: 70mm; }
+}
+/* on paper the text stands to the right of a margin that carries the section numbers, as in a bound book */
+@media print {
+  .es .essay-body { display: block; padding-block: 16pt 0; }
+  .es .essay-text .prose { max-width: none !important; margin-left: 21%; }
+  .es .essay-text h2:not(.src-h) { position: relative; margin: 2.1em 0 .6em !important; font-size: 19pt; }
+  .es .essay-text h2:not(.src-h) .no { position: absolute; left: -26.6%; top: .1em; margin: 0; font-size: 1em !important; }
+  :root[data-lang="zh"] .es .essay-text h2:not(.src-h) { font-size: 15pt; }
+  .es .essay-text > :not(.prose) { margin-left: 21%; }
+  .es .sn { display: none !important; }
 }
 @media print { .nx, .toc-btn, .cp-pill, .essay-resume, .toc-s { display: none !important; } .es .essay-text .prose > p.first.zh::first-letter { color: inherit; } }
 @media (prefers-reduced-motion: reduce) { .nx-pic img, .toc-s, .sn { transition: none; } }

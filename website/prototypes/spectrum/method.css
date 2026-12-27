@@ -311,6 +311,12 @@ button.kn { cursor: pointer; }
 .kg-say { position: sticky; bottom: 14px; z-index: 2; margin: 14px 0 0; padding: 13px 18px 14px; border-radius: 5px; background: rgba(238, 242, 250, .975); box-shadow: var(--float); font-family: var(--f-ui); font-size: 14px; line-height: 1.55; color: var(--ink-2); }
 .kg-say b { margin-right: 10px; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: 20px; line-height: 1.2; color: var(--lead-deep); }
 .kg-say[hidden] { display: none; }
+/* it comes once two rows of the map are on the screen: with only the first one there it would lie on that row */
+@supports (animation-timeline: view()) {
+  .kg { view-timeline: --kg; }
+  .kg-say { animation: kg-say linear both; animation-timeline: --kg; animation-range: entry 300px entry 324px; }
+  @keyframes kg-say { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
+}
 @media (max-width: 1160px) {
   /* no room for eight columns: each lane is a run of names, and a click lights the neighbours */
   .kg-lines { display: none; }

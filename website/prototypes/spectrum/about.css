@@ -87,8 +87,8 @@
 .ab-principles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto; margin: 18px 0 clamp(22px, 2.6vw, 38px); }
 .ab-principles article { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 14px; padding-right: clamp(14px, 1.8vw, 28px); }   /* the four texts start on one line, however long the titles */
 .ab-principles article + article { padding-left: clamp(14px, 1.8vw, 28px); border-left: 1px solid var(--hair-2); }
-.ab-principles h3 { hyphens: auto; overflow-wrap: break-word; margin: 0; font: var(--serif-w, 500) clamp(26px, 2.9vw, 44px)/1.04 var(--f-display); letter-spacing: -.01em; }
-:root[data-lang="en"] .ab .ab-principles h3 { font-size: clamp(26px, 2.35vw, 36px); }   /* "over a single score" on one line */
+.ab-principles h3 { hyphens: auto; overflow-wrap: break-word; margin: 0; font: var(--serif-w, 500) clamp(26px, 2.9vw, 40px)/1.04 var(--f-display); letter-spacing: -.01em; }
+:root[data-lang="en"] .ab .ab-principles h3 { font-size: clamp(26px, 2.35vw, 34px); }   /* "over a single score" on one line */
 .ab-principles h3 span span { display: block; color: var(--ink-3); }   /* what we hold stands over what we do not */
 .ab-principles p { margin: 0; font: 400 16px/1.55 var(--f-ui); color: var(--ink-2); }
 

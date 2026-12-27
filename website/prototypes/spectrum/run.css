@@ -112,7 +112,7 @@
 
 /* ---- the checklist a run should carry: a printed form */
 .rn-repro-in { padding-block: 0 clamp(64px, 8vw, 130px); }
-.rn-check { display: grid; grid-template-columns: minmax(220px, 4fr) minmax(0, 9fr); gap: 0 clamp(28px, 5vw, 84px); padding: clamp(26px, 4vw, 66px) clamp(20px, 4.4vw, 76px) clamp(28px, 3.6vw, 56px); background: var(--paper); box-shadow: var(--lie); }
+.rn-check { display: grid; grid-template-columns: minmax(min-content, 4fr) minmax(0, 9fr); gap: 0 clamp(28px, 5vw, 84px); padding: clamp(26px, 4vw, 66px) clamp(20px, 4.4vw, 76px) clamp(28px, 3.6vw, 56px); background: var(--paper); box-shadow: var(--lie); }
 .rn-check > * { min-width: 0; }
 .rn-check .jx-h2 { margin: 0; }
 .rn-check .jx-p { margin: 18px 0 0; }
