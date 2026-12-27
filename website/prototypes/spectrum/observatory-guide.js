@@ -23,16 +23,32 @@
     });
     return best;
   }
+  // What the second note says goes by the verdict of the conversation that was opened: it need not be the one pointed at.
+  var READ = {
+    leak: { say: ["This is why it failed.", "The turn that gave the answer away is quoted, and red wherever it is drawn."], zh: ["它不合格的原因在这里。", "泄露答案的那一轮会原话引出来，画到哪里都是红的。"] },
+    fail: { say: ["This is why it failed.", "The box holds what decided it; a turn named above it is one press away."], zh: ["它不合格的原因在这里。", "框里是判它不合格的事实；上面写着第几轮的，点一下就到那一轮。"] },
+    flawed: { say: ["What went wrong is named here.", "In the conversation a cross marks the turn."], zh: ["它有问题的地方写在这里。", "对话里打叉的那一轮，就是出问题的那一轮。"] },
+    good: { say: ["Its verdict stands here.", "Had it failed, the turn that failed it would be quoted here."], zh: ["它的结论在这里。", "要是不合格，这里会原话引出错在哪一轮。"] },
+    none: { say: ["No verdict yet.", "The reason is written here."], zh: ["它还没有结论。", "原因写在这里。"] },
+  };
+  function read() {
+    var is = function (kind) { return drawer.querySelector(".room-side .verdict-box.v-" + kind); };
+    return drawer.querySelector(".room-side .evidence.red") ? READ.leak : is("fail") ? READ.fail : is("flawed") ? READ.flawed : is("good") ? READ.good : READ.none;
+  }
   var STEPS = [
     { find: plant,
       say: ["Every plant is one conversation.", "Open this one."], zh: ["每一株是一段对话。", "点开这一株。"], round: true },
-    { find: function () { return drawer.querySelector(".room-side .evidence") || drawer.querySelector(".room-side .section"); },
-      say: ["This is why it failed.", "The turn that gave the answer away is quoted, and red wherever it is drawn."], zh: ["它不合格的原因在这里。", "泄露答案的那一轮会原话引出来，画到哪里都是红的。"], next: true },
+    { find: function () {
+      var why = drawer.querySelector(".room-side .evidence"), fold = why && why.closest("details");
+      if (fold) fold.open = true;                               // folded where the conversation has one column: a note cannot point at what is not seen
+      return why || drawer.querySelector(".room-side .section");
+    }, words: read, next: true },
     { find: function () { return drawer.querySelector("#drawer-close"); }, bar: true,
       say: ["Back to the plate from here.", "Esc does the same, and ← → leaf through the others."], zh: ["从这里回到图版。", "按 Esc 也可以；← → 翻看别的对话。"] },
   ];
-  // the tool opens on its desk: the plate is one door further
-  var DOOR = { find: function () { var a = document.querySelector('.rail-item[href$="#overview"], .rail-item[data-view="overview"]'); return a && a.offsetParent ? a : document.querySelector(".bar-menu"); },
+  // The tool opens on its desk: the plate is one door further. The doors stand only once the sample is read, which can be after
+  // the page has loaded; where the rail is away, the button that opens it is the door.
+  var DOOR = { find: function () { return [document.querySelector('.rail-item[href$="#overview"], .rail-item[data-view="overview"]'), document.querySelector(".bar-menu")].filter(function (n, i, all) { return all[0] && n && n.offsetParent; })[0]; },
     say: ["Start with the overview.", "It draws every conversation of the sample on one plate."], zh: ["先看概览。", "示例里的每段对话都画在那张图版上。"], go: true, side: true };
   function el(tag, cls, text) { var e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; }
   function end() { step = 9; clear(); try { localStorage.setItem(KEY, "1"); } catch { /* it will simply come again */ } }
@@ -42,7 +58,7 @@
     var s = i < 0 ? DOOR : STEPS[i], target = s.find(), host = i > 0 ? drawer : document.body;
     if (!target) return end();
     note = el("div", "gd-note"); note.setAttribute("role", "note"); ring = el("i", "gd-ring" + (s.round ? " gd-round" : "")); lead = el("i", "gd-lead");
-    var words = zh ? s.zh : s.say, p = el("p", "", ""), b = el("button", "", s.next ? (zh ? "知道了" : "Next") : s.bar ? (zh ? "好了" : "Got it") : (zh ? "不用带我看" : "Skip the tour"));
+    var told = s.words ? s.words() : s, words = zh ? told.zh : told.say, p = el("p", "", ""), b = el("button", "", s.next ? (zh ? "知道了" : "Next") : s.bar ? (zh ? "好了" : "Got it") : (zh ? "不用带我看" : "Skip the tour"));
     if (s.go) b.textContent = zh ? "带我去" : "Take me there";
     p.appendChild(el("b", "", words[0])); p.appendChild(document.createTextNode(" " + words[1])); b.type = "button";
     b.addEventListener("click", function () { if (s.go) window.location.hash = "#overview"; else if (s.next) show(i + 1); else end(); });
@@ -56,9 +72,14 @@
     if (stay) far = { x: 0, y: 0 };
     if (!s.bar && far.x) target.scrollIntoView({ block: "nearest", inline: "center" });
     if (!stay && s.round) window.scrollBy(0, away(target.getBoundingClientRect()).y);
-    else if (!s.bar && far.y) target.scrollIntoView({ block: "center", inline: "nearest" });
+    else if (!s.round && !s.bar && !s.side) {                  // with room for the note under it, so that it does not lie over the verdict
+      target.style.scrollMargin = "80px 0 " + (note.offsetHeight + 46) + "px";
+      target.scrollIntoView({ block: "nearest", inline: "nearest" }); target.style.scrollMargin = "";
+    } else if (!s.bar && far.y) target.scrollIntoView({ block: "center", inline: "nearest" });
     (function place() {
       if (!note) return;
+      if (!note.isConnected) return end();                     // another conversation was leafed to: the reader knows the way
+      if (!target.isConnected) target = s.find() || target;   // drawn anew, at another width for one
       var r = target.getBoundingClientRect(), W = note.offsetWidth, H = note.offsetHeight, w = document.documentElement.clientWidth, h = window.innerHeight, pad = s.round ? 7 : 5;
       // a plant stands on the foot of its place: the ring goes around the plant, not around the air over it
       if (s.round) r = { left: r.left, right: r.right, width: r.width, bottom: r.bottom, top: Math.max(r.top, r.bottom - r.width * 1.9), height: Math.min(r.height, r.width * 1.9) };
@@ -79,7 +100,10 @@
   }
   new MutationObserver(function () {
     if (!drawer.hidden && step < 0) clear();                   // found another way in: the door is not pointed at over it
-    if (!drawer.hidden && step === 0) window.setTimeout(function () { if (step === 0) show(1); }, 900);
+    if (!drawer.hidden && step === 0) {                        // a fold opens first; the note comes when it stands still
+      window.setTimeout(function () { if (step === 0) STEPS[1].find(); }, 480);
+      window.setTimeout(function () { if (step === 0) show(1); }, 900);
+    }
     else if (drawer.hidden && step > 0 && step < 9) end();
   }).observe(drawer, { attributes: true, attributeFilter: ["hidden"] });
   function plate() { return document.querySelector("#board button.sp.fail"); }
@@ -98,5 +122,5 @@
     view = now;
     if (step < 1) { clear(); window.setTimeout(function () { begin(20); }, 60); }
   }).observe(page, { attributes: true, attributeFilter: ["data-view"] });
-  if (document.readyState === "complete") begin(60); else window.addEventListener("load", function () { begin(60); });
+  if (document.readyState === "complete") begin(200); else window.addEventListener("load", function () { begin(200); });
 })();

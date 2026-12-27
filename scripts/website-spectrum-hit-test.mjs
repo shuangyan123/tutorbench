@@ -905,6 +905,9 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
           const wait = async (ok) => { for (let i = 0; i < 40 && !ok(); i += 1) await pause(100); return ok(); };
           const go = (view) => document.querySelector('#rail-list .rail-item[data-view="' + view + '"]').click();
           if (!await wait(door)) return "no first note on the desk";
+          await pause(300);
+          const first = document.querySelector(".gd-ring").getBoundingClientRect();
+          if (getComputedStyle(note()).visibility === "hidden" || first.width < 30 || first.bottom < 30) return "the first note points at nothing";
           go("runs"); if (!await wait(() => !note())) return "the first note stays over another view";
           go("overview"); if (!await wait(() => note() && document.querySelector(".gd-round"))) return "the overview has no note of its own";
           await pause(500);
@@ -918,8 +921,29 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
           door().click(); await pause(300);
           return note() || !localStorage.getItem("teachometry-observatory-guide") ? "the first note cannot be put away" : "";
         })()`);
-        checks += 1;
-        if (told) failures.push(`observatory ${width}px ${home}/observatory/try/: ${told}`);
+        // Opened, the plant has a note beside its reason: the reason unfolded, in words that fit its verdict, not covered.
+        await page.evaluate(`localStorage.removeItem("teachometry-observatory-guide")`);
+        await visit(`${origin}${home}/observatory/try/?plant#overview`, 1);
+        const opened = await page.evaluate(`(async () => {
+          const pause = (ms) => new Promise((done) => setTimeout(done, ms)), note = () => document.querySelector("#drawer .gd-note");
+          const wait = async (ok) => { for (let i = 0; i < 40 && !ok(); i += 1) await pause(100); return ok(); };
+          if (!await wait(() => document.querySelector(".gd-round"))) return "no note on the overview";
+          await pause(500);
+          const ring = document.querySelector(".gd-ring").getBoundingClientRect(), x = ring.x + ring.width / 2, y = ring.bottom - ring.height / 3;
+          const plant = document.elementsFromPoint(x, y).find((n) => n.matches("#board button.sp.fail"));
+          if (!plant) return "the ring is not around a plant that failed";
+          plant.click();
+          if (!await wait(note)) return "no note beside the reason of the plant";
+          await pause(500);
+          const why = document.querySelector("#drawer .room-side .evidence")?.getBoundingClientRect(), said = note().getBoundingClientRect();
+          if (!why?.height) return "the note speaks of a reason that is folded away";
+          if (!/This is why it failed|它不合格的原因/.test(note().textContent)) return "the note of a plant that failed says " + note().textContent;
+          if (said.left < why.right && said.right > why.left && said.top < why.bottom && said.bottom > why.top) return "the note lies over the reason it speaks of";
+          document.getElementById("drawer-close").click();
+          return await wait(() => !document.querySelector(".gd-note")) ? "" : "the note stays when the conversation is closed";
+        })()`);
+        checks += 2;
+        for (const wrong of [told, opened]) if (wrong) failures.push(`observatory ${width}px ${home}/observatory/try/: ${wrong}`);
       }
     }
     // The newest essay's first lines hold to the foot of the window and stay clear of its name; a note stays in its margin.

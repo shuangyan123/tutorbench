@@ -176,14 +176,22 @@ const GLASS = (() => {
   }
   // The plant's shadow on what stands behind it: dark, without the flower's colour, away from the window. Close under the plant
   // it is small and firm, farther off wide and soft.
-  let small = null;
-  const shade = (g, layer, w, h, dx, dy, alpha) => { cast(g, layer, w, h, dx * .10, dx * .09, alpha * .42, 4); cast(g, layer, w, h, dx * .92, dx * .62, alpha * .56, 10); };
-  function cast(g, layer, w, h, dx, dy, alpha, q) {
-    small = small || document.createElement("canvas");
-    small.width = Math.max(1, Math.round(layer.width / q)); small.height = Math.max(1, Math.round(layer.height / q));
-    const s = small.getContext("2d"); s.imageSmoothingQuality = "high"; s.drawImage(layer, 0, 0, small.width, small.height);
-    s.globalCompositeOperation = "source-in"; s.fillStyle = "#3b3a5e"; s.fillRect(0, 0, small.width, small.height);
-    g.save(); g.globalAlpha = alpha; g.imageSmoothingQuality = "high"; g.drawImage(small, dx, dy, w, h); g.restore();
+  // Made small by halves, and the far one blurred before it is large again: a browser that takes one point in ten (Firefox, Safari) loses a thin stem
+  // and shows the points as squares.
+  const pots = {};
+  function shade(g, layer, w, h, dx, dy, alpha) {
+    const at = (part, from, soft) => {
+      const c = pots[part] || (pots[part] = document.createElement("canvas")); c.width = 1;   // a new size, or Safari may still draw the row before
+      c.width = Math.max(1, Math.round(layer.width / part)); c.height = Math.max(1, Math.round(layer.height / part));
+      const s = c.getContext("2d"); s.imageSmoothingQuality = "low";
+      if (!soft) s.drawImage(from, 0, 0, c.width, c.height);
+      else { s.globalCompositeOperation = "lighter"; s.globalAlpha = .25; for (const x of [-1, 1]) for (const y of [-1, 1]) s.drawImage(from, x, y, c.width, c.height); }   // four, each a point aside: a blur
+      return c;
+    };
+    const cast = (dark, x, y, strong) => { g.save(); g.globalAlpha = strong; g.imageSmoothingQuality = "high"; g.drawImage(dark, x, y, w, h); g.restore(); };
+    const near = at(4, at(2, layer)), s = near.getContext("2d"); s.globalCompositeOperation = "source-in"; s.fillStyle = "#3b3a5e"; s.fillRect(0, 0, near.width, near.height);
+    cast(near, dx * .10, dx * .09, alpha * .42);
+    cast(at(4, at(8, near), true), dx * .92, dx * .62, alpha * .56);
   }
   // The same plant laid along a line of a list, its foot at the left: drawn upright on a sheet of its own, then turned. Its
   // stem is bent back until the head hangs near the line's middle, and the sheet is as tall as leaves and petals need
@@ -209,9 +217,10 @@ const GLASS = (() => {
   const press = on => { finest = on ? 3 : 1; };
   const density = () => Math.min(3, Math.max(finest, window.devicePixelRatio || 1));
   function fit(canvas, w, h) {
-    const dpr = density(), W = Math.round(w * dpr), H = Math.round(h * dpr);
-    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; canvas.style.width = w + "px"; canvas.style.height = h + "px"; }
-    const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingQuality = "high"; g.clearRect(0, 0, w, h);
+    const dpr = density(), W = Math.round(w * dpr), H = Math.round(h * dpr), fresh = canvas.width !== W || canvas.height !== H || finest > 1;
+    // On paper it always starts as a new sheet: Chrome prints a wiped one as white, on whatever ground it stands.
+    if (fresh) { canvas.width = W; canvas.height = H; canvas.style.width = w + "px"; canvas.style.height = h + "px"; }
+    const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingQuality = "high"; if (!fresh) g.clearRect(0, 0, w, h);
     return { g, dpr };
   }
   // A canvas that waits for the flowers takes its room at once, so that nothing on the page moves when they come.

@@ -7,7 +7,7 @@
   renderInstruments, renderOps, renderProbes, renderQuota, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrumentFile, letterTutors, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
-  neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad, renderTurns, tutorName, markSeen, listText, cardName */
+  neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad, renderTurns, tutorName, markSeen, listText, cardName, placeWaiting, SAMPLE_EN */
 /* exported usdColumn, timeEl, judgeName, judgeShort, judgeEl, DEMO, readAddress, remark, crossLight, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, usdSet, verdictMark,
   oneOf, when, whenShort, whoOf, whyText, runParams, runParamsOut, usdSet */
 
@@ -658,6 +658,7 @@ function renderPage() {
   if (show.probe || show["probe-detail"]) renderProbes();
   if (show["quota-now"]) renderQuota();
   if (show.instruments) renderInstruments();
+  placeWaiting();
   if (show.dossier) dossierNumbers();
   renderWayOn();
   if (!same) relayout();
@@ -968,7 +969,7 @@ async function copyLink(btn) {
 }
 
 // A remark a file carries, in the page's language where the page has it (the synthetic sample's own).
-const remark = text => (st.lang === "zh" && text && SAMPLE_ZH[text]) || text;
+const remark = text => (text && (st.lang === "zh" ? SAMPLE_ZH : SAMPLE_EN)[text]) || text;
 
 // Pointing at a cell of a table lights its line and its column, and the two names they belong to, so a cell far from its
 // names still says whose it is. rows: the lines, the first of them the head; every line has as many children as the head.

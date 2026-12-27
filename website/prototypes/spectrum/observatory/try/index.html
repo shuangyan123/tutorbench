@@ -242,7 +242,7 @@ html[data-rail="drawer"] .rail-foot { padding-right: 18px; }
   padding: 0 var(--pad-x); background: var(--sheet); border-bottom: 1px solid transparent;
 }
 .bar.scrolled { border-bottom-color: var(--rule); }
-.bar h1 { grid-area: title; min-width: 0; font-size: 26px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
+.bar h1 { grid-area: title; min-width: 0; font-size: 26px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; padding-block: .06em; margin-block: -.06em; }
 .bar h1:focus:not(:focus-visible) { outline: none; }
 .bar-menu { grid-area: menu; display: none; gap: 7px; align-items: center; border: 0; background: none; padding: 8px 6px 8px 0; color: var(--ink); font-size: 15px; }
 .bar-menu .ico { width: 18px; height: 18px; }
@@ -422,7 +422,7 @@ html[data-rail="drawer"] .ver-cmd .wb-copy { margin-left: -10px; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .btn-primary { background: var(--ink); color: var(--sheet); border: 1px solid var(--ink); display: inline-flex; align-items: center; cursor: pointer; border-radius: 6px; padding: 7px 14px; line-height: 1.3; }
 .btn-primary:hover { background: var(--frame); }
-.btn-primary:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn-quiet { border-color: transparent; background: none; color: var(--ink-2); }
 .btn-quiet:hover { color: var(--ink); border-color: var(--rule-strong); }
 .warnings { border-left: 2px solid var(--serious); background: var(--sheet); padding: 14px 18px; font-size: 15px; }
@@ -2547,7 +2547,7 @@ TutorBench 精品集</span></span>
     <div class="rail-lately" id="rail-lately" role="group" aria-labelledby="rail-g-lately" hidden></div>
     <div class="rail-foot">
       <div class="rail-acts">
-        <label class="btn-primary" for="pick-folder"><span data-i18n="openFolder"><span class="en">Open evaluation data folder</span><span class="zh" lang="zh-CN">打开评测数据文件夹</span></span></label>
+        <button type="button" class="btn-primary" data-open-folder><span data-i18n="openFolder"><span class="en">Open evaluation data folder</span><span class="zh" lang="zh-CN">打开评测数据文件夹</span></span></button>
         <button type="button" class="btn-quiet" id="rail-sample" data-i18n="loadSample"><span class="en">Load synthetic sample</span><span class="zh" lang="zh-CN">载入合成示例</span></button>
       </div>
       <button type="button" class="rail-tool" id="settings-open" aria-haspopup="dialog" aria-controls="settings"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.5h3.2M9.8 6.5H17M3 13.5h8.2M14.8 13.5H17"/><circle cx="8" cy="6.5" r="1.8"/><circle cx="13" cy="13.5" r="1.8"/></svg><span class="word" data-i18n="settings"><span class="en">Settings</span><span class="zh" lang="zh-CN">设置</span></span><span class="alert-dot" id="settings-dot" hidden></span></button>
@@ -2564,7 +2564,7 @@ TutorBench 精品集</span></span>
       <div class="actions">
         <button type="button" id="find-open" class="btn-quiet find-open idle">查找 <kbd class="find-key">/</kbd></button>
         <div class="pick" id="pick">
-          <label class="btn-primary" id="pick-label" for="pick-folder"><span class="full" data-i18n="openFolder"><span class="en">Open evaluation data folder</span><span class="zh" lang="zh-CN">打开评测数据文件夹</span></span><span class="short" data-i18n="openFolderShort"><span class="en">Open folder</span><span class="zh" lang="zh-CN">打开文件夹</span></span><input type="file" id="pick-folder" webkitdirectory multiple hidden></label>
+          <button type="button" class="btn-primary" id="pick-label" data-open-folder><span class="full" data-i18n="openFolder"><span class="en">Open evaluation data folder</span><span class="zh" lang="zh-CN">打开评测数据文件夹</span></span><span class="short" data-i18n="openFolderShort"><span class="en">Open folder</span><span class="zh" lang="zh-CN">打开文件夹</span></span></button><input type="file" id="pick-folder" webkitdirectory multiple hidden>
           <button type="button" id="pick-more" class="btn-primary pick-more" aria-haspopup="true" aria-expanded="false" aria-controls="pick-menu"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8.2l4 4 4-4"/></svg></button>
           <div id="pick-menu" class="slip" hidden>
             <button type="button" id="load-sample" class="slip-item" data-i18n="loadSample"><span class="en">Load synthetic sample</span><span class="zh" lang="zh-CN">载入合成示例</span></button>

@@ -43,7 +43,7 @@ html:not([data-lang]):not([data-words]) [data-i18n] { visibility: hidden; }
 
 /* A heading that sorts: the arrow stands outside the word, so nothing in the column moves. */
 .th-sort { position: relative; border: 0 !important; border-radius: 2px !important; background: none !important; padding: 0 !important; font: inherit; letter-spacing: inherit; color: inherit; text-align: inherit; cursor: pointer; }
-.th-sort::before { content: ""; position: absolute; inset: -5px -3px; } .th-sort::after { content: "↓"; position: absolute; left: calc(100% + 4px); top: 0; font-family: var(--font); color: var(--ink); opacity: 0; transition: opacity .15s, transform .25s cubic-bezier(.3, .8, .25, 1); } th.num .th-sort::after { left: auto; right: calc(100% + 4px); }
+.th-sort::before { content: ""; position: absolute; inset: -5px -3px; } .th-sort::after { content: "↓"; content: "↓" / ""; position: absolute; left: calc(100% + 4px); top: 0; font-family: var(--font); color: var(--ink); opacity: 0; transition: opacity .15s, transform .25s cubic-bezier(.3, .8, .25, 1); } th.num .th-sort::after { left: auto; right: calc(100% + 4px); }
 .th-sort:is(:hover, :focus-visible) { color: var(--ink); } .th-sort:is(:hover, :focus-visible)::after { opacity: .45; } th[aria-sort] .th-sort { color: var(--ink); } th[aria-sort] .th-sort::after { opacity: 1; } th[aria-sort="ascending"] .th-sort::after { transform: rotate(180deg); }
 table.sorted :is(.cat-ghead, .cat-mo), .cat-mo-line, .unres-rest { display: none; } table.cat-table.sorted tbody.cat-row.day-end { border-bottom-color: var(--rule); }
 .same { color: var(--ink-3); font-weight: 400; } .same-mark { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } [data-same] { color: var(--ink); }
@@ -103,7 +103,7 @@ select, .ne-inline { max-width: 100%; min-width: 0; }
 .btn-primary, .bar button, .bar label { border-radius: 999px; padding-inline: 18px; }
 @media (max-width: 479px) { .bar .actions > button { padding-inline: 8px; } .bar .bar-menu { margin-left: -12px; padding-inline: 18px 0; } }
 .btn-quiet { border-radius: 999px; }
-.tip { background: var(--sheet); color: var(--ink); border: 1px solid var(--rule-strong); border-radius: 3px; font-size: 14px; line-height: 1.55; padding: 8px 13px; max-width: 380px; box-shadow: 0 18px 40px -16px rgba(30, 34, 60, .45); }
+.tip { background: var(--sheet); color: var(--ink); border: 1px solid var(--rule-strong); border-radius: 3px; font-size: 14px; line-height: 1.55; padding: 8px 13px; max-width: min(380px, 100vw - 16px); overflow-wrap: anywhere; box-shadow: 0 18px 40px -16px rgba(30, 34, 60, .45); }
 /* What the view says first keeps to one line where there is room: the data's nature, the quota, the filters. */
 .notes { display: flex; flex-wrap: wrap; gap: 8px 40px; align-items: baseline; padding-block: 9px; }
 .notes > .banner { font-size: 14.5px; padding-block: 6px; }
@@ -141,6 +141,9 @@ html[data-rail="compact"] .rail-lately { display: none; }
 .fsum { gap: 4px 22px; } .fw { display: inline-flex; gap: 7px; align-items: baseline; color: var(--ink-3); white-space: nowrap; }
 .fw select { min-height: 0; padding: 4px 17px 4px 1px; font: inherit; color: var(--ink); max-width: 17em; background-position: right 1px center; background-size: 11px; text-overflow: ellipsis; }
 .fw.on select { border-bottom-color: var(--ink); }
+/* Without the drawn list (Firefox, Safari) a box is as wide as its longest choice: here only as wide as the choice made, or kept short. */
+@supports not (appearance: base-select) { .fw select { field-sizing: content; } select { overflow: hidden; text-overflow: ellipsis; } }   /* or in Safari a long choice widens the page on a phone */
+@supports not (field-sizing: content) { .fw select { max-width: 9.5em; } }
 @supports (appearance: base-select) { .fw select { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; } }
 /* The page's contents at its fore-edge: the name of the plate being read runs down the margin; pointed at, the whole list unfolds. */
 .secnav ol { position: relative; } .secnav:not(.open) { width: 38px; } .secnav button { width: 100%; min-width: 38px; }
@@ -743,6 +746,8 @@ html[lang="en"] .room .msg.student > .text, .room .msg.student > .text:lang(en) 
   .room-steps { gap: 0; } .room-place { min-width: 0; } .room-what, .room-head { display: none; } .room-step { padding: 8px; }
   .room-bar { gap: 4px 8px; padding-inline: 12px; grid-template-columns: minmax(0, 1fr) auto; height: auto; min-height: 60px; padding-block: 8px; }
   .room-bar .drawer-actions { grid-column: 1 / -1; justify-self: start; }
+  /* English words are longer: without the small frame its three stand in one line, not two */
+  html:lang(en) .room-bar .drawer-actions { gap: 0 clamp(8px, 2.8vw, 16px); } html:lang(en) .room-bar .drawer-actions .btn-quiet { font-size: 14px; } html:lang(en) .keep-frame { display: none; }
   .room-body { grid-template-columns: minmax(0, 1fr); }
   .app-tabs { gap: 0 20px; flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; } .app-tabs .tab { flex: none; font-size: 18px; margin-bottom: 0; }
   .room-plant { position: relative; top: 0; height: 340px; } .room-body { touch-action: pan-y pinch-zoom; }
@@ -835,7 +840,7 @@ html[lang="en"] .cw { grid-template-columns: 5em minmax(0, 1fr); } .cat-idline .
 .cat-spine:focus-visible { outline: none; transform: translateY(-16px); } .cat-spine:focus-visible .cs-label { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cs-label { position: absolute; left: 20.3%; right: 15.3%; bottom: 16.2%; height: max(49.2%, clamp(128px, 6vw, 142px)); display: grid; align-content: space-between; padding: clamp(6px, .62vw, 15px) clamp(8px, .8vw, 19px); overflow: hidden; } .cat-spines :is(.cs-kicker, .cs-meta, .cs-state) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cs-kicker { font-size: 13px; letter-spacing: .03em; text-transform: none; color: var(--ink-2); }
-.cs-id { font: 400 clamp(16px, 1.02vw, 25px)/1.12 var(--display); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cs-id { font: 400 clamp(16px, 1.02vw, 25px)/1.12 var(--display); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: .16em; margin-bottom: -.16em; }   /* room for the tail of a g, or it is cut off */
 .cs-kicker { display: block; } .cs-meta, .cs-state { font-size: 13.5px; line-height: 1.4; } .cs-foot { display: grid; min-width: 0; } .cs-label { grid-template-columns: minmax(0, 1fr); }
 .cs-kicker, .cs-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The label is white paper, pasted onto the plate of the board; its words are written out. */
@@ -1064,7 +1069,7 @@ td.ja:focus-visible { outline: none; } td.ja:focus-visible .ja-ring { outline: 1
   table.ja-table td.ja:is(td, #x) { flex-direction: column; gap: 3px; } table.ja-table td::before { content: none; } .ja-ring { width: 24px; height: 24px; } .ja-ring > .blot { zoom: .7; } .ja-n { margin: 0; font: 13px/1.2 var(--font); } .agree-block .cross-box::before, .agree-block .cross-box::after { display: none; }
 }
 .ja-key { display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: center; } .ja-key > span { display: inline-flex; align-items: center; gap: 8px; } .ja-key .ja-ring { flex: none; scale: .68; margin: -6px; }
-.rules-read { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; } .rules-read li { display: grid; gap: 1px; font-size: 14.5px; line-height: 1.5; } .rule-q { color: var(--ink-2); } .rule-a { display: flex; align-items: baseline; gap: 6px; color: var(--ink); } .rule-a .pip { translate: 0 1px; }
+.rules-read { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; } .rules-read li { display: grid; gap: 1px; font-size: 14.5px; line-height: 1.5; } .rule-q { color: var(--ink-2); } .rule-a { display: flex; align-items: baseline; gap: 6px; color: var(--ink); } .rule-a .pip { translate: 0 1px; } .rule-why { padding-left: 17px; color: var(--ink-3); }
 .prow > th:is(th, #x) { min-width: 0; } .prow > .pcell { width: 36%; min-width: 0; } .h-bare { margin: 16px 0 0; max-width: 76ch; font-size: 15.5px; line-height: 1.7; color: var(--ink-2); }
 .hdims.few .hdim:not(.haxis) { padding-block: 22px 18px; } .hdims.few .hdim-name { font-size: clamp(22px, 1.6vw, 34px); } .hdims.few .hdim-score { font-size: clamp(44px, 3.4vw, 76px); line-height: .9; } @container (min-width: 620px) { .hdims.few .hdim { grid-template-columns: minmax(0, 13em) minmax(0, 1fr) clamp(76px, 6.6vw, 148px) minmax(0, 7.5em) minmax(0, 15em); } .hdims.few:not(:has(.fmark)) .hdim { grid-template-columns: minmax(0, 13em) minmax(0, 1fr) clamp(76px, 6.6vw, 148px) minmax(0, 7.5em); } .hdims.few:not(:has(.fmark)) .hdim-marks { display: none; } }
 /* Two drops of ink of one size, one for the machine, one for the reviewer: what lies on each other is what they agree on. */
@@ -1505,7 +1510,7 @@ table.dr-table th[scope="row"], table.dp-table th[scope="row"], table.dx-table t
 .start-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(28px, 2.4vw, 60px); }
 .start-way { display: grid; grid-template-rows: auto auto 1fr; gap: 5px; padding: 14px 0 0; border-top: 1px solid var(--rule-strong); }
 .start-way h3 { font: 400 clamp(20px, 1.35vw, 30px)/1.3 var(--display); text-wrap: balance; } .start-way p { font-size: 15px; line-height: 1.55; max-width: 34em; }
-.start-act { padding-top: 6px; } .start-act .start-btn { padding: 6px 0; font-size: 15.5px; } .start-act label.start-btn { display: inline-block; } .start-cmd .wb-cmd-v { flex: 0 1 auto; white-space: nowrap; }
+.start-act { padding-top: 6px; } .start-act .start-btn { padding: 6px 0; font-size: 15.5px; } .start-cmd .wb-cmd-v { flex: 0 1 auto; white-space: nowrap; }
 .start-pic { margin: 0; } .start-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 24% 30%; animation: wake 1.6s cubic-bezier(.2, .6, .2, 1) both; }
 @media (min-width: 1100px) {
   .start { grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); min-height: calc(100vh - var(--bar-h)); padding-block: 26px; }
@@ -1720,6 +1725,7 @@ html.opening .mo-layer { view-transition-name: book; } .opening::view-transition
 /* A dossier is printed at .78: its plates are as wide as the sheet divided by that, and what waits for a reader stands in two columns under the turns. */
 .to-paper[data-view="dossier"] #attention .ask-go { display: none; } .to-paper[data-view="dossier"] #attention .ask .n { font-size: 46px; } .to-paper[data-view="dossier"] #attention .asks { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 0 10mm; --paper-w: 360px; } .to-paper[data-view="dossier"] #attention .ask-row ~ .ask-row .why-group { min-width: 0; width: max(calc(var(--n) * var(--cw, 30px) + 1px), 106px); } .to-paper[data-view="dossier"] #attention .ask-row { align-content: start; } .to-paper[data-view="dossier"] #attention .ask-row .field { gap: 12px 14px; } .to-paper[data-view="dossier"] .why-group { min-width: min(100%, 112px); max-width: max(calc(var(--n) * var(--cw, 30px) + 1px), 126px); } .to-paper[data-view="dossier"] .why { font-size: 13px; } .to-paper[data-view="dossier"] .plates > .sec .answer-line { max-width: none; }
 .to-paper[data-view="dossier"] .plates > :is(#turns, #cards, #value, #attention) { width: 919px; padding: 0; } .to-paper[data-view="dossier"] .plates > #attention:not([hidden]) { width: 1024px; zoom: .7; } .to-paper[data-view="dossier"] :is(.turn-cell, .turn-go) { min-height: 50px; } .to-paper[data-view="overview"] .plates > #turns { width: 1024px; padding: 0; }
+.to-paper[data-view="probes"] table.ptable.glass :is(th, td) { padding-block: 13px 10px; }
 .tutors.glass { --paper-w: 513px; } [data-view="overview"] .tutors.glass { --paper-w: 775px; } .ptable.glass { --paper-w: 140px; } [data-view="probes"] .ptable.glass { --paper-w: 230px; } .to-paper .tutors.glass .field { width: var(--paper-w); }
 /* Printed, a plate has a page of its own under a running head, with the page's number at its foot. No row of flowers and no
    line of a table is cut in two, the ground is the paper's own white, and what only the screen can do is left out. app/14-shell.js
@@ -1743,7 +1749,15 @@ html.opening .mo-layer { view-transition-name: book; } .opening::view-transition
   .plates > .sec:not([hidden]) ~ .sec:not([hidden]) { break-before: page; } .plates > .sec { padding-bottom: 0; }
   /* Space under the last lines of a page could move onto a sheet of its own, an empty one: the last section keeps none, and a plate that follows a dossier's own sections brings its own. */
   .sec:last-child, #dossier-foot > .sec, .bcalls-table tr.bc-body:last-child, .bcalls-table tr:last-child :is(td, .bcalls-body, tr:last-child) { padding-bottom: 0 !important; } #dossier ~ .sec:not([hidden], #board) { padding-top: 8mm; } #dossier ~ .sec:not([hidden]) ~ .sec { padding-top: 0 !important; }
-  html:is([data-view="overview"], [data-view="calibration"], [data-view="probes"], [data-view="checks"]) .plates > .sec { page: plate; }
+  html:is([data-view="overview"], [data-view="calibration"], [data-view="probes"], [data-view="checks"]):not(.in-room) :is(body, .plates > .sec, .plates > .sec > *) { page: plate; }   /* the body and the parts too: Firefox asks them for a sheet's name */
+  html[data-view="probes"] .probe-left { break-inside: avoid; }   /* the beds of both languages are read on one sheet */
+  html[data-view="probes"] table.ptable.glass :is(th, td) { padding-block: 13px 10px; }
+  /* Firefox prints the page as laid out for paper and does not make it smaller: 717 and 1123 px have to come down to what the margins leave. */
+  @supports (-moz-appearance: none) { .to-paper .plates { zoom: .968; } .to-paper:is([data-view="overview"], [data-view="calibration"], [data-view="probes"], [data-view="checks"]) .plates { zoom: .911; } .to-paper[data-view="overview"] #board { zoom: .89; }
+    /* It also keeps the part of a grid that does not fit whole for the next sheet, and does not hold a heading to what follows it. */
+    #runs, #ops, #compare, #cat-list, .inst-plate, .spread, .batches-block, .room-script, .room-script :is(.section, .attempt) { display: block; } :is(#ops, #compare, #cat-list, .inst-plate) > * + * { margin-top: 28px; } :is(#runs, .batches-block) > * + * { margin-top: 14px; }
+    .spread-box { overflow: visible !important; } .plates > :is(#value, #cards, #attention, #trends), .desk-recent, .ne-sum { break-inside: avoid; }
+  }
   html[data-view="overview"] .plates { display: block; } html[data-view="overview"] #value { border: 0; }
   .tutor, .srow, .bunch, .trend, .desk-line, .desk-recent li, .cmp-side, .cmp-head, .layer, .ask, tr, figure, .vbox, .msg, .drow { break-inside: avoid; }
   h2, h3, h4, thead, .plate-no, .plate-head, .sec-head, .cmp-step, .answer-line, .drow.head, .dt-day:not(:has(.day-open)) { break-after: avoid; } #ops .cols > .plate-part { break-inside: avoid; }

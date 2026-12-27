@@ -3,7 +3,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DROPS, GLASS, M, SEEN, render, WB_TOKEN, views, syncHash, cardsOf, clear, code, deskPhoto, el, fmtInt, goChapter, isEval, kindLabel,
-  kindOf, langShort, loadSample, openRun, pip, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText, answerBoard, answerCards, answerLine, answerTrends, answerValue, cardName, layTurns, sampleMark, tutorName, tOr, cmpTake, trendWay */
+  kindOf, langShort, loadSample, openRun, pip, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText, answerBoard, answerCards, answerLine, answerTrends, answerValue, cardName, layTurns, sampleMark, tutorName, tOr, cmpTake, trendWay, COPIES */
 /* exported SORTS, bedOf, flowerMark, moveBed, overviewBed, markSeen, SPH, SPW, SP_ROOM, cellPick, dropTabs, focusCell, h3, head, leadTitle, pairRow, partInText, promptName,
   renderAttention, renderBoard, renderSpread, renderStart, renderTrend, renderValue, spotText, askText, briefText, letterTutors, tutorKeys, tutorRows */
 
@@ -23,7 +23,7 @@ function renderStart() {
     el("button", { type: "button", class: "btn-primary start-go", disabled: st.sampleLoading === true, onclick: loadSample }, t("loadSample")), row));
   startRow(row);
   const ways = [
-    [t("startFolderK"), t("startFolderText"), el("label", { class: "btn-quiet start-btn", for: "pick-folder" }, t("openFolder"))],
+    [t("startFolderK"), t("startFolderText"), el("button", { type: "button", class: "btn-quiet start-btn", "data-open-folder": "" }, t("openFolder"))],
     WB_TOKEN
       ? [t("startLocalK"), t("startLocalHelper"), el("button", { type: "button", class: "btn-quiet start-btn", onclick: () => setView("workbench") }, t("startGoWorkbench"))]
       : [t("startLocalK"), t("startLocalText"), el("div", { class: "start-cmd" }, el("code", { class: "wb-cmd-v mono", "aria-label": t("startCmd"), text: START_COMMAND }),
@@ -98,6 +98,8 @@ function specimenTip(v) {
 const pct = x => Math.round(x * 100);
 const ciText = s => s.passRange ? t("ciTip", { lo: pct(s.passRange.lo), hi: pct(s.passRange.hi) }) : "";
 // The 95% range of a pass rate as a hairline on a 0–100 track, with a tick at the rate itself.
+// What the number and the line under it say, for a reader who hears them.
+const rateSays = g => g.passRate == null ? null : t("rateSay", { p: pct(g.passRate) }) + (g.passRange ? t("rateSayRange", { lo: pct(g.passRange.lo), hi: pct(g.passRange.hi) }) : "");
 function ciBar(s) {
   if (!s.passRange) return null;
   const ns = { "vector-effect": "non-scaling-stroke" };
@@ -147,10 +149,11 @@ function hint(node, about) {
   node.classList.add("hint");
   node.setAttribute("data-tip", about);
   node.setAttribute("tabindex", "0");
-  node.addEventListener("click", e => { const b = e.currentTarget.getBoundingClientRect(); showTip(e.currentTarget, b.left, b.top); });
+  node.addEventListener("click", e => { const b = e.currentTarget.getBoundingClientRect(); showTip(e.currentTarget, b.left, b.top, b.bottom); });
   return node;
 }
-const titled = (node, about) => { if (about) node.append(" ", hint(el("button", { type: "button", class: "what-q", "aria-label": t("whatIsIt", { w: node.textContent }) }), about)); return node; };
+// A heading is called by its words alone, and the plate named after it too, without "What this means" of its own button.
+const titled = (node, about) => { if (about && /^H\d$/u.test(node.tagName)) node.setAttribute("aria-label", node.textContent); if (about) node.append(" ", hint(el("button", { type: "button", class: "what-q", "aria-label": t("whatIsIt", { w: node.textContent }) }), about)); return node; };
 const h3 = (text, about, tag) => titled(el(tag || "h3", { text }), about);
 // Every plate is numbered the same way on every view: its number, then in a word what it is about. A dossier numbers the
 // plates of a chapter itself (dossierNumbers).
@@ -226,7 +229,7 @@ function plantKey(example, seed, rows, heads, folds) {
   GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(fig, KEY.W, H); fig.joints = GLASS.draw(g, example, { x: KEY.W / 2 - 8, y: H - 3, step: KEY.STEP, k: KEY.K, dpr, seed }); keyLines(fig.closest(".key")); });
   const key = el("figure", { class: "key" }, fig, el("dl", null, rows.map(([name, is, part, cls, node]) => el("div", { class: cls || null, "data-part": String(part) }, el("dt", null, node || name), el("dd", { text: is })))),
     svg("svg", { class: "key-lines", "aria-hidden": "true" }), el("div", { class: "heads" }, heads.map(([kind, word]) => el("span", null, flowerMark(kind, "key-head"), word)),
-      folds ? el("p", { class: "key-range" }, ciBar({ passRate: .72, passRange: { lo: .52, hi: .86 } }), el("span", null, el("b", { text: t("keyRange") }), t("keyRangeIs"))) : null,
+      folds ? el("p", { class: "key-range" }, ciBar({ passRate: .72, passRange: { lo: .52, hi: .86 } }), el("span", null, el("b", { text: t("keyRange") }), el("span", { class: "sr-only", text: st.lang === "zh" ? "：" : ": " }), t("keyRangeIs"))) : null,
       folds ? el("button", { type: "button", class: "btn-quiet key-fold", onclick: () => foldKey($("board")) }, el("span")) : null));
   if (folds) wearKey(key);
   return key;
@@ -277,7 +280,7 @@ function glassFields(root) {
     if (!fields.length || !fields[0].clientWidth) continue;
     // Beds in the columns of a table widen them: they are measured with the smallest flowers, and share the narrowest column's.
     if (list.hasAttribute("data-even")) list.style.setProperty("--cw", "20px");
-    const paper = onPaper(), w = (paper && parseFloat(window.getComputedStyle(list).getPropertyValue("--paper-w"))) || (list.hasAttribute("data-fit") ? list.clientWidth : list.hasAttribute("data-even") ? Math.min(...fields.map(roomIn)) : roomIn(fields[0]));
+    const paper = onPaper(), w = (paper && parseFloat(window.getComputedStyle(list).getPropertyValue("--paper-w")) - (COPIES ? 2 : 0)) || (list.hasAttribute("data-fit") ? list.clientWidth : list.hasAttribute("data-even") ? Math.min(...fields.map(roomIn)) : roomIn(fields[0]) - (list.closest(".trend.mid") ? 34 : 0));   // panels side by side: plants of one size, though only the first leaves room for its scale
     // On a phone a row is one line that slides sideways (look.css sets --slide), its plants large enough to touch.
     const slide = window.getComputedStyle(list).getPropertyValue("--slide").trim() === "1", folds = list.hasAttribute("data-fold"), apart = list.getAttribute("data-fold") === "row";
     const most = Number(list.getAttribute("data-most")) || Math.max(1, ...fields.map(f => f.querySelectorAll(".sp").length + (f.querySelector(".break") ? .6 : 0)));
@@ -654,7 +657,7 @@ function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
         card ? null : el("span", { class: "tkey", text: keys.get(tutor) || "?" }),
         el("span", { class: "name" }, el("strong", { text: card ? cardName(card) : tutorName(tutor) }), el("span", { class: "sub" }, card ? el("span", { class: "faint", text: [...langs].map(([l, list]) => langShort(l) + " " + list.length).join(" · ") }) : models.length ? el("span", { class: "faint mono", text: models.join(", ") }) : null, st.boardSort === "cost" ? el("span", { class: "row-cost", text: each == null ? "—" : t("costEach", { c: usd(each) }) }) : el("span", { class: "faint", text: t("scoredN", { n: g.scored }) })))),
         parts.length ? el("button", { type: "button", class: "mix-mark", "aria-label": t("mixedRow", { t: tutorName(tutor), p: said }) + " " + t("toCompare"), "data-tip": t("toCompare"), onclick: () => cmpTake(tutor) }, el("span", { text: t("mixedShort", { p: said }) })) : null, rowSays(group, g, pending.length)),
-      el("div", { class: "rate" + (g.passRate == null ? " none" : ""), "data-tip": (g.passRange ? t("rateMeans", { lo: pct(g.passRange.lo), hi: pct(g.passRange.hi) }) + "\n" : "") + summary },
+      el("div", { class: "rate" + (g.passRate == null ? " none" : ""), role: g.passRate == null ? null : "img", "aria-label": rateSays(g), "data-tip": (g.passRange ? t("rateMeans", { lo: pct(g.passRange.lo), hi: pct(g.passRange.hi) }) + "\n" : "") + summary },
         el("span", { class: "num" }, g.passRate == null ? t("noRate") : String(pct(g.passRate)), g.passRate == null ? null : el("small", { text: "%" })),
         ciBar(g)),
       field));
@@ -860,11 +863,11 @@ for (const [on, off] of [["pointerover", "pointerleave"], ["focusin", "focusout"
 // resize: marks on a 0–100% track stack upward when they would touch, value-plot marks step sideways (with their
 // range) and their names take a side that covers nothing, and axis labels drop a row or thin out.
 function relayout() {
+  document.querySelectorAll(".trends").forEach(trendAxes);   // first: it gives a panel its breadth
   glassFields(document);
   document.querySelectorAll(".key").forEach(keyLines);
   stackTracks(document);
   document.querySelectorAll(".vplot").forEach(placeValue);
-  document.querySelectorAll(".trends").forEach(trendAxes);
   document.querySelectorAll(".tx").forEach(rowLabels);
   layTurns();
 }
@@ -1030,7 +1033,7 @@ function renderValue(vs, rows, keys, latest) {
   }
   oneStop(plot, [...plot.marks].sort((a, b) => a.x - b.x).map(m => m.mk));
   plot.names = el("p", { class: "vplot-names", "aria-hidden": "true" });
-  box.append(el("div", { class: "vbox", role: "img", "aria-labelledby": "value-title" }, plot), plot.names);
+  box.append(el("div", { class: "vbox", role: "group", "aria-labelledby": "value-title" }, plot), plot.names);
   const missing = pts.length - shown.length;
   if (missing) box.append(el("p", { class: "plate-foot", text: t("valueMissing", { n: missing }) }));
 }

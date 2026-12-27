@@ -847,7 +847,7 @@ function wbDossierAction(run) {
     loaded ? el("span", { class: "wb-batch-note", text: t("wbBatchNote", { b: run.batchId }) + " " }) : null,
     where ? el("span", { class: "wb-err wb-load-miss", text: whereWord + " " }) : null,
     loaded ? el("button", { type: "button", class: "btn-quiet wb-batch-dossier", onclick: () => openDossier(id, null, { from: "run", out: run.out, batchId: run.batchId }) }, t("wbBatchDossier")) : null,
-    proof && proof.ok ? null : el("label", { class: "btn-quiet wb-dossier", for: "pick-folder", "data-tip": t("wbLoadOutTip", { o: run.out }),
+    proof && proof.ok ? null : el("button", { type: "button", class: "btn-quiet wb-dossier", "data-open-folder": "", "data-tip": t("wbLoadOutTip", { o: run.out }),
       onclick: () => { w.afterLoad = { id, out: run.out, batchId: run.batchId, inv }; w.loadMiss = null; } }, t("wbLoadOut", { o: run.out })));
 }
 // Called once a folder asked for on the run line or an execution is read (app/02). Nothing opens: the plates are drawn
@@ -1429,7 +1429,7 @@ function wbExecAttempts(id, a, ctx, where, recById, rootOf, out) {
   const multi = where.roots.length > 1;
   if (where.root === null) box.append(el("p", { class: "small wb-exec-where" }, el("span", { class: multi ? "wb-err" : "faint",
     text: (multi ? t("wbExecWhereMixed", { f: where.roots.map(x => folderWord(x)).join(st.lang === "zh" ? "、" : ", ") }) : t("wbExecWhereNone", { o: out || "—" })) + " " }),
-  el("label", { class: "btn-quiet wb-dossier wb-exec-load", for: "pick-folder", "data-tip": t("wbLoadOutTip", { o: out || "—" }),
+  el("button", { type: "button", class: "btn-quiet wb-dossier wb-exec-load", "data-open-folder": "", "data-tip": t("wbLoadOutTip", { o: out || "—" }),
     onclick: () => { w.afterLoad = { id: "premium/" + ctx.batchId, out, batchId: ctx.batchId, inv: id }; w.loadMiss = null; } }, t("wbExecLoad", { o: out || "—" }))));
   else box.append(el("p", { class: "small faint wb-exec-where", text: t("wbExecWhere", { f: folderWord(where.root) }) }));
   const more = w.execAll === id;

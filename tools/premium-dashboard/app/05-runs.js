@@ -64,7 +64,7 @@ function noteUi(att, role, num, msg) {
   const here = x => x.attempt === att.attempt && x.role === role && (role === "student" ? x.n === num : x.turn === num);
   const box = el("div", { class: "notes" });
   const line = x => {
-    const ta = el("textarea", { class: "note-line", rows: "1", placeholder: t("noteHere"), "aria-label": t("noteLabel"), spellcheck: "false" }), q = el("q", { class: "note-quote", text: x.quote || "", hidden: !x.quote }), row = el("div", { class: "note" + (x.id ? "" : " blank") }, q, ta);
+    const ta = el("textarea", { class: "note-line", rows: "1", placeholder: t("noteHere"), "aria-label": t("noteOn", { w: t(role === "student" ? "roomStudent" : "roomTeacher"), p: t(role === "student" ? "msgN" : "turnN", { n: num }) }), spellcheck: "false" }), q = el("q", { class: "note-quote", text: x.quote || "", hidden: !x.quote }), row = el("div", { class: "note" + (x.id ? "" : " blank") }, q, ta);
     let id = x.id || null, quote = x.quote || "", kept = x.text || "", timer = 0;
     ta.value = kept;
     const tall = () => { ta.style.height = "auto"; if (ta.isConnected) ta.style.height = ta.scrollHeight + "px"; };
@@ -437,7 +437,7 @@ function flowerWall(list, parts, partOf) {
     // What ran together stands together, over its batch's name; the name leaves only that batch.
     const beds = new Map(), group = el("section", { class: "wall-group" });
     for (const v of list) if (partOf(v) === part) { const id = v.record.batchId; beds.set(id, [...(beds.get(id) || []), v]); }
-    if (parts.size > 1) group.append(el("h3", { class: "wall-part" }, t(part ? M.NOT_EVALUATION[part - 1] : "cls_evaluation"), el("span", { class: "n", text: fmtInt(n) })));
+    if (parts.size > 1) group.append(el("h3", { class: "wall-part" }, t(part ? M.NOT_EVALUATION[part - 1] : "cls_evaluation"), el("span", { class: "sr-only", text: " " }), el("span", { class: "n", text: fmtInt(n) })));
     group.append(el("div", { class: "wall-beds" }, [...beds].map(([id, of]) => {
       const field = el("div", { class: "field", role: "group", "aria-label": id + " " + t("qCount", { n: of.length }) }, el("canvas", { class: "glass-row", "aria-hidden": "true" }),
         of.map(v => { const rr = M.isCalibrationKind(v.record.batchKind) ? M.reportRun(st.dataset, v.record.runId) : null; return M.isCalibrationKind(v.record.batchKind) ? studentSpecimen(v.record, rr ? rr.run : null) : specimen(v); }));
@@ -582,7 +582,7 @@ function renderRuns(vs) {
       const newPart = partOf(v) !== part, g = batches.get(group);
       part = partOf(v); bodies.push(body = el("tbody"));
       if (batches.size > 1) bodies.splice(-1, 0, el("tbody", { class: "batch-head" }, el("tr", null, el("th", { colspan: span, scope: "rowgroup" }, el("span", { class: "batch-line" }, el("span", { class: "batch-name", text: r.batchId }), el("span", { class: "n", text: t("qCount", { n: g.n }) }), el("span", { class: "batch-when", text: runDay(g.from) === runDay(g.to) ? runDay(g.to) : runDay(g.from) + " – " + runDay(g.to) }))))));
-      if (parts.size > 1 && newPart) bodies.splice(batches.size > 1 ? -2 : -1, 0, el("tbody", { class: "part-head" }, el("tr", null, el("th", { colspan: span, scope: "rowgroup" }, t(part ? M.NOT_EVALUATION[part - 1] : "cls_evaluation"), el("span", { class: "n", text: fmtInt(parts.get(part)) })))));
+      if (parts.size > 1 && newPart) bodies.splice(batches.size > 1 ? -2 : -1, 0, el("tbody", { class: "part-head" }, el("tr", null, el("th", { colspan: span, scope: "rowgroup" }, t(part ? M.NOT_EVALUATION[part - 1] : "cls_evaluation"), el("span", { class: "sr-only", text: " " }), el("span", { class: "n", text: fmtInt(parts.get(part)) })))));
     }
     // A search hit opens the drawer at the message it was found in.
     const hit = (hits.get(r.runId) || [])[0] || null;
@@ -592,16 +592,16 @@ function renderRuns(vs) {
     day = today;
     const again = sameOf(v) === same, nth = tries.get(sameOf(v)) > 1 ? t("tryN", { n: r.repeat.index }) : "";
     same = sameOf(v);
-    body.append(el("tr", { tabindex: "0", class: hit ? "has-hit" : null, "data-run": r.runId, onclick: open, onkeydown: e => {
+    body.append(el("tr", { tabindex: "-1", class: hit ? "has-hit" : null, "data-run": r.runId, onclick: open, onkeydown: e => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); return; }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       const all = [...box.querySelectorAll("tr[data-run]")], to = all[all.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)];
       if (to) { e.preventDefault(); to.focus({ preventScroll: true }); to.scrollIntoView({ block: "nearest" }); }
-    }, onfocus: e => peekAt(v, e.currentTarget, true), onpointerenter: e => { if (e.pointerType !== "touch") peekAt(v, e.currentTarget); } },
+    }, onfocus: e => { for (const x of box.querySelectorAll('tr[data-run][tabindex="0"]')) x.tabIndex = -1; e.currentTarget.tabIndex = 0; peekAt(v, e.currentTarget, true); }, onpointerenter: e => { if (e.pointerType !== "touch") peekAt(v, e.currentTarget); } },
       el("td", { class: "verdict" }, mark(v), why ? el("div", { class: "why", "data-tip": asks && askText(v) !== why ? askText(v) : null, text: why }) : null,
         noteN ? el("div", { class: "note-count", text: "✎ " + t("notesN", { n: noteN }) }) : null,
         isPicked(r.batchId, r.runId) ? el("div", { class: "note-count case-mark", text: "✓ " + t("caseMark") }) : null),
-      el("td", { class: "course" }, layPlant(v, beds)),
+      el("td", { class: "course" }, layPlant(v, beds), el("button", { type: "button", class: "sr-only", tabindex: "-1", "aria-label": t("peekOpen") })),
       el("td", { class: "who", text: whoOf(r) }),
       el("td", { class: "card" }, el("span", { text: cardName(r.card.id) }), v.olderCard ? el("span", { class: "older", text: "v" + r.card.version + " · " + t("olderCard") }) : null),
       el("td", { class: "lang" }, again && nth ? null : el("span", null, langWord(r.card.lang), nth ? el("span", { class: "lang-sep", text: t("listComma") }) : null), nth ? el("span", { class: "nth", text: nth }) : null),
@@ -622,6 +622,8 @@ function renderRuns(vs) {
     });
     return i === 1 ? hint(th, t("colCourseTip")) : th;
   }))), bodies)), how ? null : batchRuler(list, batches, groupOf, partOf), pane));
+  // The Tab key stops at the list once; the arrows go from line to line, and on past it Tab reaches what stands below.
+  const first = box.querySelector("tr[data-run]"); if (first) first.tabIndex = 0;
   // Where it has a column of its own it is never empty: the first line's conversation stands there to begin with.
   PEEK.run = null;
   if (window.getComputedStyle(pane).position === "sticky") peekAt(list[0], box.querySelector("tr[data-run]"), true);

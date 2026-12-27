@@ -508,7 +508,7 @@ const FIT = new Map();
 function fitTable(name, watch, wrap) {
   const fit = () => {
     if (!wrap.isConnected || !wrap.clientWidth) return;
-    const over = () => wrap.scrollWidth > wrap.clientWidth;
+    const over = () => wrap.scrollWidth > wrap.clientWidth + 1;   // Safari counts a twentieth of a pixel as one more
     wrap.classList.remove("fold", "fold-all");
     if (over()) { wrap.classList.add("fold"); if (over()) wrap.classList.add("fold-all"); }
   };

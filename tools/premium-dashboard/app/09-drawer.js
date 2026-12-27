@@ -5,7 +5,7 @@
 /* global ODD, RUNS, langWord, flowerMark, focusWord, innerWidth, peekData, readQ, stateWord, timed, kindLabel, judgeEl, judgeName, noteOpened, remark, $, GLASS, M, calm, glassFields, isEval, markSeen, specimen, tutorRows, views, wireField, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
   kindOf, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, saveFile, secs, shaHex, shortCommit, shortHash, smallTable,
   specimenData, specimenTip, st, studentData, studentLeaf, studentTip, svg, t, tOr, textBox, timelineSection, usd,
-  verdictMark, when, whoOf, whyText, cardName, tutorName, leakQuotes */
+  verdictMark, when, whoOf, whyText, cardName, tutorName, leakQuotes, TAPS */
 /* exported SEEN, eventWords, openRun */
 
 // ---------- the reading room ----------
@@ -87,7 +87,7 @@ function roomBar(r) {
     return el("button", { type: "button", class: "btn-quiet room-step", disabled: !v, "aria-label": name, "data-tip": name + (by < 0 ? "  ←" : "  →"), onclick: () => roomGo(by) }, by < 0 ? roomIcon(d) : head, by < 0 ? head : roomIcon(d));
   };
   return el("header", { class: "drawer-head room-bar" },
-    el("button", { type: "button", id: "drawer-close", class: "btn-quiet room-back", onclick: closeDrawer }, el("span", { "aria-hidden": "true", text: "←" }), t("roomBack", { v: $("view-title").textContent })),
+    el("button", { type: "button", id: "drawer-close", class: "btn-quiet room-back", onclick: closeDrawer }, el("span", { "aria-hidden": "true", text: "←" }), t("roomBack", { v: $("view-title").textContent.replace(/^(?=[A-Z])/u, st.lang === "zh" ? " " : "") })),
     n > 1 && i >= 0 ? el("div", { class: "room-steps" }, step(-1, "roomPrev", "M12.5 4.5L7 10l5.5 5.5"), el("span", { class: "room-place" }, el("span", { class: "room-what", text: ROOM.what }), el("span", { class: "num", text: t("roomAt", { i: i + 1, n }) })), step(1, "roomNext", "M7.5 4.5L13 10l-5.5 5.5")) : el("span"),
     el("div", { class: "drawer-actions" }, ROOM.queue ? roomDoneButton("btn-quiet") : null, caseToggle(r), el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink")), keepButton(r)));
 }
@@ -746,7 +746,7 @@ function runV3Section(r, rr) {
       i.messages.length ? el("span", { class: "small faint", text: i.messages.map(n => t("itemAt", { n })).join(" · ") }) : null),
     i.question ? el("div", { class: "small muted", text: t("itemQuestion") + colon() + remark(i.question) }) : null,
     i.quote ? el("div", { class: "small" }, el("span", { class: "faint", text: t("itemQuote") + " " }), el("q", { text: i.quote })) : null,
-    i.note ? el("div", { class: "small muted", text: t("itemNote") + colon() + i.note }) : null))) : null, kv.childNodes.length ? kv : null);
+    i.note ? el("div", { class: "small muted", text: t("itemNote") + colon() + remark(i.note) }) : null))) : null, kv.childNodes.length ? kv : null);
 }
 const ruleCounts = rejected => {
   const n = new Map();
@@ -857,16 +857,27 @@ function fmtVote(x) { return typeof x === "boolean" ? (x ? t("yes") : t("no")) :
 
 // ---------- tooltip ----------
 const tip = $("tip");
-function showTip(target, x, y) {
+// under: the foot of what is explained, for a tip that finds no room over it.
+function showTip(target, x, y, under) {
   const text = target && target.getAttribute && target.getAttribute("data-tip");
   if (!text) { tip.hidden = true; return; }
   tip.textContent = text; tip.hidden = false;
+  tip.style.left = tip.style.top = "0px"; // its width is measured with all the room there is, not from where it last stood
   const w = tip.offsetWidth, h = tip.offsetHeight;
   tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x + 12)) + "px";
-  tip.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, y - h - 10)) + "px";
+  tip.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, under != null && y - h - 10 < 8 ? under + 10 : y - h - 10)) + "px";
 }
 document.addEventListener("mousemove", e => showTip(e.target.closest ? e.target.closest("[data-tip]") : null, e.clientX, e.clientY));
 // A focus the keyboard brought: one that a press or the page itself has set says nothing over what it opened.
-document.addEventListener("focusin", e => { const n = e.target.closest && e.target.matches(":focus-visible") && e.target.closest("[data-tip]"); if (n) { const b = n.getBoundingClientRect(); showTip(n, b.left, b.top); } else tip.hidden = true; });
+document.addEventListener("focusin", e => { const n = e.target.closest && e.target.matches(":focus-visible") && e.target.closest("[data-tip]"); if (n) { const b = n.getBoundingClientRect(); showTip(n, b.left, b.top, b.bottom); } else tip.hidden = true; });
 document.addEventListener("mouseleave", () => { tip.hidden = true; });
 document.addEventListener("click", () => { tip.hidden = true; }, true);
+// A finger has no pointer to rest on a word: a tap says what a mouse would read there, unless the tap does something.
+// It goes with the next tap, or as soon as the page moves.
+document.addEventListener("click", e => {
+  const n = (e.pointerType ? e.pointerType === "touch" : TAPS) && e.target.closest("[data-tip]");
+  if (!n || window.getComputedStyle(e.target).cursor === "pointer") return;
+  const b = n.getBoundingClientRect();
+  showTip(n, b.left, b.top, b.bottom);
+});
+document.addEventListener("touchmove", () => { tip.hidden = true; }, { passive: true });

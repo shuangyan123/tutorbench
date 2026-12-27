@@ -183,11 +183,13 @@ function partsView(pt) {
     part("final", el("div", { class: "text", text: pt.final ?? "" }),
       pt.state ? el("div", { class: "tags" }, el("span", { class: "small faint", text: t("stage", { s: pt.state.stage }) }), evTags(pt.state.events), pt.state.end ? el("span", { class: "tag", text: t("endMark") }) : null) : null));
 }
-// Review items of one run: the rule as the question it asks, then what the machine and the reviewer said, in words.
+// Review items of one run: the rule as the question it asks, then what the machine and the reviewer said, in words. Where the
+// reviewer failed one, or turned the machine's word round, the reason stands there too.
 const reviewSay = i => {
   const m = { auto_pass: "pass", auto_fail: "fail" }[i.machine], d = i.decision;
   if (m && d) return t(m === d ? "rvBoth_" + d : "rvTurned_" + d);
   if (d) return t("rvHand_" + d);
   return m ? t("rvOpen_" + m) : i.machine === "needs_review" ? t("rvOpen") : tOr("m_" + i.machine, i.machine) + " · " + t("dec_undecided");
 };
-const reviewBadges = items => el("ul", { class: "rules-read" }, items.map(i => el("li", { class: i.effective, "data-tip": [i.itemId, i.quote ? "“" + i.quote + "”" : null, i.note].filter(Boolean).join("\n") }, el("span", { class: "rule-q", text: remark(i.question) || i.itemId }), el("span", { class: "rule-a" }, pip(i.effective === "pass" ? "good" : i.effective === "fail" ? "fail" : "needs_review"), reviewSay(i) + (i.undecidedFail ? t("rvCounts") : "")))));
+const reviewBadges = items => el("ul", { class: "rules-read" }, items.map(i => el("li", { class: i.effective, "data-tip": [i.itemId, i.quote ? "“" + i.quote + "”" : null, i.note ? remark(i.note) : null].filter(Boolean).join("\n") }, el("span", { class: "rule-q", text: remark(i.question) || i.itemId }), el("span", { class: "rule-a" }, pip(i.effective === "pass" ? "good" : i.effective === "fail" ? "fail" : "needs_review"), reviewSay(i) + (i.undecidedFail ? t("rvCounts") : "")),
+  i.note && (i.decision === "fail" || i.overridesMachine) ? el("span", { class: "rule-why", text: remark(i.note) }) : null)));

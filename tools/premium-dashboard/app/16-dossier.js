@@ -15,7 +15,7 @@
   flowerMark, fmtInt, folderWord, foreignFolders, headlineOf, healthPlate, hint, judgeAgreementBlock, p1Plate, plateHead,
   purposeWord, render, resetNav, ruler, runParams, runParamsOut, scaleWord, specPlate, st, statusWord, studyPlate,
   spineMark, systemWord, t, takeCover, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, whenShort, cardName, tutorName, catalogueNow, catWhen, langWord, whenSpan */
-/* exported gloss, DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
+/* exported gloss, placeWaiting, DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
   openDossier, renderDossier, scopeReset, turnChapter, useScope */
 
 // The existing plates a dossier can show. renderPage (app/02-core.js) draws each one only when its chapter shows it.
@@ -149,16 +149,18 @@ function renderDossier(vs) {
   for (const make of plan.tail || []) { const n = make(e, vs); if (n) $("dossier-foot").append(n); }
   renderFoot(e, vs);
 }
+// The diagnostics have an order of their own (look.css): the turns first, then what waits for a reader. The page is written
+// in that order too, or the Tab key and a screen reader would go I, III, IV, II in Safari and Firefox.
+function placeWaiting() {
+  const plate = $("attention"), before = $(st.view === "dossier" && st.dossier && st.dossier.ch === "diagnostics" && !plate.classList.contains("clear") ? "turns" : "trends");
+  if (before.nextElementSibling !== plate) before.after(plate);
+}
 // Every plate of the chapter numbered by the chapter: III.1, III.2, … (the views' own numbers belong to the views).
 function dossierNumbers() {
   if (!st.dossier) return;
   const no = DOS.ROMAN[DOS.CHAPTERS.indexOf(st.dossier.ch)];
   let k = 0;
-  const secs = [...document.querySelectorAll("#plates section.sec")];
-  // The diagnostics have an order of their own (look.css): the turns first, then what waits for a reader.
-  const first = s => (s.classList.contains("clear") ? -2 : ["attention", "turns"].indexOf(s.id));
-  if (st.dossier.ch === "diagnostics") secs.sort((a, b) => first(b) - first(a));
-  for (const s of secs) {
+  for (const s of document.querySelectorAll("#plates section.sec")) {
     if (s.hidden || s.closest("[hidden]")) continue;
     const n = s.querySelector(":scope > .plate-head .plate-no, :scope > .plate-part > .plate-no");
     if (n) n.replaceWith(plateNo(no + "." + ++k));

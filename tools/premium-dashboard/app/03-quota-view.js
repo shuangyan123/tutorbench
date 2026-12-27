@@ -48,7 +48,7 @@ function renderQuota() {
 function waterKey() {
   const item = (draw, label) => { const s = svg("svg", { class: "qkey-mark", viewBox: "0 0 22 14", "aria-hidden": "true" }); draw(s); return el("span", null, s, label); };
   return el("div", { class: "qkey" },
-    item(s => s.append(svg("path", { class: "dot", d: "M11 7 h0" })), t("qKeyReading")),
+    item(s => s.append(svg("path", { class: "dot", d: "M11 7 h.01" })), t("qKeyReading")),
     item(s => s.append(svg("path", { class: "est", d: "M1 4 H21" })), t("qKeyEst")),
     item(s => s.append(svg("path", { class: "jump", d: "M11 13 V1" })), t("qKeyTopup")));
 }
@@ -74,7 +74,7 @@ function waterLine(line, dots, rises, base, dom, tip) {
   s.append(svg("path", { class: "deep", d: run + `V${Y(0).toFixed(2)}H${X(pts[0].t).toFixed(2)}Z` }), svg("path", { class: "est", d: run }));
   // A top-up, and a reading that looks like an unrecorded one, rise as a solid line.
   for (const u of rises) if (u.t > dom.from) s.append(svg("path", { class: "jump", d: `M${X(u.t).toFixed(2)} ${Y(u.from).toFixed(2)} V${Y(u.to).toFixed(2)}` }));
-  for (const d of dots) if (d.t > dom.from) s.append(svg("path", { class: "dot", d: `M${X(d.t).toFixed(2)} ${Y(d.v).toFixed(2)} h0` }));
+  for (const d of dots) if (d.t > dom.from) s.append(svg("path", { class: "dot", d: `M${X(d.t).toFixed(2)} ${Y(d.v).toFixed(2)} h.01` }));
   box.append(s);
   return box;
 }

@@ -33,7 +33,7 @@ import { writeDemo } from "./demo-page.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const PAGE = pathToFileURL(join(here, "index.html")).href;
 const sleep = ms => new Promise(done => setTimeout(done, ms));
-const KEYS = { ArrowLeft: ["ArrowLeft", 37], Tab: ["Tab", 9], Enter: ["Enter", 13, "\r"], Escape: ["Escape", 27], End: ["End", 35] };
+const KEYS = { ArrowLeft: ["ArrowLeft", 37], ArrowDown: ["ArrowDown", 40], Tab: ["Tab", 9], Enter: ["Enter", 13, "\r"], Escape: ["Escape", 27], End: ["End", 35] };
 // Layout shifts from the first byte on, as Chrome reports them (shifts right after a click or a key do not count).
 const CLS_PROBE = `globalThis.__shifts = [];
 try { new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) globalThis.__shifts.push(e.value); })
@@ -1763,5 +1763,76 @@ test("a view the next folder has nothing for gives way whole: the page is laid o
       await h.until("st.view === 'overview' && location.hash.startsWith('#overview')", "the overview in its place");
       assert.equal(await h.eval("document.documentElement.getAttribute('data-view')"), "overview");
     }
+  });
+});
+test("the folder of one's own opens from the keyboard: its buttons are buttons, in the bar, in the drawer and on the empty desk", async () => {
+  await withPage({ width: 1440, height: 900, lang: "zh" }, async h => {
+    await h.page.send("Page.setInterceptFileChooserDialog", { enabled: true });
+    await h.eval("window.asked = 0; document.getElementById('pick-folder').addEventListener('click', () => { window.asked++; }); true");
+    assert.deepEqual(await h.eval("[...document.querySelectorAll('[data-open-folder]')].filter(b => !b.closest('.rail')).map(b => [b.tagName, b.tabIndex])"), [["BUTTON", 0], ["BUTTON", 0]]);
+    assert.equal(await h.eval("document.querySelectorAll('label[for=\"pick-folder\"]').length"), 0, "a label is no stop for the Tab key");
+    await h.eval("document.getElementById('pick-more').focus(); true");
+    await h.key("Tab", true);
+    assert.equal(await h.eval("document.activeElement.id"), "pick-label");
+    await h.key("Enter");
+    assert.equal(await h.eval("window.asked"), 1);
+  });
+});
+test("heard, not seen: a title is said once, a rate says what it is, the list is one stop for the Tab key, and a chapter is read in the order it is laid", async () => {
+  await withPage({ width: 1920, height: 970, lang: "en" }, async h => {
+    await h.sample();
+    await go(h, "overview");
+    // What the browser hands to a screen reader.
+    const heard = async role => (await h.page.send("Accessibility.getFullAXTree")).nodes.filter(n => !n.ignored && n.role.value === role).map(n => n.name.value);
+    assert.deepEqual((await heard("heading")).filter(x => /What this means/u.test(x)), []);
+    assert.deepEqual((await heard("region")).filter(x => /What this means/u.test(x)), []);
+    assert.equal(await h.eval("document.querySelectorAll('#board .rate').length === document.querySelectorAll('#board .rate[role=img][aria-label^=\"Pass rate \"]').length"), true);
+    assert.equal(await h.eval("document.querySelector('.vbox').getAttribute('role')"), "group", "an image would hide the buttons in it");
+    // Press "resize" as often as you like: the plants beside each other keep one size.
+    const sizes = () => h.eval("[...document.querySelectorAll('#trends .field')].map(f => f.scale.cw)"), first = await sizes();
+    await h.eval("relayout(); relayout(); true");
+    assert.deepEqual(await sizes(), first);
+    await go(h, "runs");
+    const stops = () => h.eval("[...document.querySelectorAll('#runs tr[data-run]')].map((r, i) => (r.tabIndex === 0 ? i : -1)).filter(i => i >= 0)");
+    assert.deepEqual(await stops(), [0]);
+    await h.eval("document.querySelector('#runs tr[data-run]').focus(); true");
+    await h.key("ArrowDown"); await h.key("ArrowDown");
+    assert.deepEqual(await stops(), [2]);
+    await h.eval("document.querySelectorAll('#runs tr[data-run]')[2].querySelector('button').click(); true");
+    assert.equal(await h.eval("openRunId === document.querySelectorAll('#runs tr[data-run]')[2].dataset.run"), true);
+    assert.deepEqual(await h.eval("[...new Set([...document.querySelectorAll('#drawer .note-line')].map(x => x.getAttribute('aria-label')))].slice(0, 2)"), ["Note, Student, message 1", "Note, Tutor, turn 1"]);
+    await h.key("Escape");
+    const plates = () => h.eval("[...document.querySelectorAll('#plates section.sec')].filter(s => s.offsetHeight).map(s => (s.querySelector('.plate-no') || s).textContent.split(' ')[1])");
+    await h.eval("openDossier('premium/synthetic-pilot-02', 'diagnostics'); true");
+    assert.deepEqual(await plates(), ["III.1", "III.2", "III.3", "III.4"]);
+    await go(h, "overview");
+    assert.deepEqual(await plates(), ["I", "II", "III", "IV", "V", "VI"]);
+    // The tail of a g or a y on a book's cover stays whole.
+    await go(h, "catalogue");
+    assert.deepEqual(await h.eval(`(() => { const c = document.createElement("canvas").getContext("2d"); return [...document.querySelectorAll(".cs-id")].filter(n => n.offsetWidth).filter(n => { const s = getComputedStyle(n), r = document.createRange(); r.selectNodeContents(n);
+      c.font = s.fontWeight + " " + s.fontSize + " " + s.fontFamily; const m = c.measureText("gyj"), last = [...r.getClientRects()].pop(); return n.getBoundingClientRect().bottom < last.top + m.fontBoundingBoxAscent + m.actualBoundingBoxDescent + .5; }).length; })()`), 0);
+  });
+});
+test("a finger reads what a mouse rests on: a tap opens the words over the thing, whole and inside the phone, and a reviewer's no gives its reason in the page", async () => {
+  await withPage({ width: 390, height: 844, lang: "en" }, async h => {
+    await h.sample();
+    await byHand(h);
+    const tap = async at => { await h.page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] }); await h.page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); };
+    const middle = s => h.page.call(q => { const n = document.querySelector(q); n.scrollIntoView({ block: "center", behavior: "instant" }); const b = n.getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) }; }, s);
+    const inside = () => h.eval("(() => { const n = document.getElementById('tip'), b = n.getBoundingClientRect(); return b.left >= 8 && b.right <= innerWidth - 7 && n.scrollWidth <= n.clientWidth; })()");
+    await go(h, "overview");
+    await tap(await middle("#board .rate"));
+    await h.until("!document.getElementById('tip').hidden", "the words over a rate");
+    assert.equal(await inside(), true);
+    assert.equal(await h.eval("document.getElementById('tip').getBoundingClientRect().bottom <= document.querySelector('#board .rate').getBoundingClientRect().top"), true, "over it, not on it");
+    await tap({ x: 4, y: 500 });
+    await h.until("document.getElementById('tip').hidden", "the next tap puts them away");
+    // A long hash breaks inside its box.
+    await h.eval("(() => { const n = document.createElement('i'); n.dataset.tip = 'sha256:' + '0a1b'.repeat(16); showTip(n, 380, 400); })()");
+    assert.equal(await inside(), true);
+    await go(h, "probes");
+    const why = "[...document.querySelectorAll('.rules-read li.fail .rule-why')].map(n => n.textContent)";
+    const said = await h.eval(why);
+    assert.ok(said.length && said.every(x => x.startsWith("Synthetic review: the learner says")), said.join(" | "));
   });
 });

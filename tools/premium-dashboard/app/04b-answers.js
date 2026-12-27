@@ -4,7 +4,7 @@
 "use strict";
 /* global $, afterReview, batchIll, ciBar, clear, code, colon, CX, dimName, el, flowerMark, foreignFolders, GLASS, isEval,
   judgeName, keyExchange, kindOf, langWord, M, openRun, pct, plateHead, render, secs, setView, sortRows, st, svg, t,
-  tutorKeys, usd, views, whyText */
+  tutorKeys, usd, views, whyText, rateSays */
 /* exported answerAgreement, answerBatches, answerBoard, answerCalibration, answerCards, answerCatalogue, answerCompare, answerJudges, answerLine, answerProbes, answerRuns, answerTrends, answerValue, cardName, layTurns, renderTurns, renderTutorPage, sampleMark, tutorName, leakQuotes */
 
 // ---------- names ----------
@@ -308,7 +308,7 @@ function renderTutorPage(vs) {
   const pick = sides.mine && sides.others.length ? el("select", { id: "tutor-with", onchange: e => { if (!e.target.value) return; Object.assign(st, { cmpA: sides.mine, cmpB: e.target.value, cmpTab: "tutor", cmpCell: null, cmpRun: null }); setView("compare"); window.scrollTo({ top: 0 }); } }, el("option", { value: "", text: t("tutorWithPick") }), sides.others.map(o => el("option", { value: o.key, text: tutorName(o.name) }))) : null;
   box.append(el("header", { class: "mast tutor-mast" }, el("div", { class: "title" }, el("span", { class: "plate-no" }, t("tutorKind") + sampleMark()),
     el("h2", { id: "tutor-title", class: "lead" }, el("span", { class: "tkey", text: key }), " ", tutorName(f.tutor)), el("p", { class: "mono faint tutor-model" }, models.flatMap((m, i) => [i ? " " : "", el("span", { text: m + (i < models.length - 1 ? "," : "") })])), answerLine(say)),
-  g.passRate == null ? null : el("div", { class: "rate tutor-rate" }, el("span", { class: "num" }, String(pct(g.passRate)), el("small", { text: "%" })), ciBar(g))));
+  g.passRate == null ? null : el("div", { class: "rate tutor-rate", role: "img", "aria-label": rateSays(g) }, el("span", { class: "num" }, String(pct(g.passRate)), el("small", { text: "%" })), ciBar(g))));
   const cards = [...M.groupBy(mine, v => v.record.card.id)].map(([card, list]) => ({ card, list, s: M.summarize(list) })).sort((a, b) => (a.s.passRate ?? 2) - (b.s.passRate ?? 2) || a.card.localeCompare(b.card)), ORDER = ["good", "flawed", "fail", "needs_review"];
   box.append(el("div", { class: "tutor-body" + (kinds.length ? "" : " clean") },
     kinds.length ? el("section", { class: "tutor-wrong", "aria-label": t("tutorWrongTitle") }, el("h3", { text: t("tutorWrongTitle") }), kinds.map(wrongBlock)) : null,

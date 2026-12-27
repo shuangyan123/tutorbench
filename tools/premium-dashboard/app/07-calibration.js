@@ -372,7 +372,7 @@ function renderCalibReview(c) {
         x.question ? el("div", { class: "small muted", text: t("itemQuestion") + colon() + remark(x.question) }) : null,
         x.machineQuote ? el("div", { class: "small" }, el("span", { class: "faint", text: t("machineQuote") + " " }), el("q", { text: x.machineQuote })) : null,
         x.quote ? el("div", { class: "small" }, el("span", { class: "faint", text: t("itemQuote") + " " }), el("q", { text: x.quote })) : null,
-        x.note ? el("div", { class: "small muted", text: t("itemNote") + colon() + x.note }) : null)),
+        x.note ? el("div", { class: "small muted", text: t("itemNote") + colon() + remark(x.note) }) : null)),
       () => { st.calibSel = null; rerender(); }));
   }
   if (rv.unknown.length) box.append(el("p", { class: "small stopped" }, t("reviewUnknown", { n: rv.unknown.length }) + " ",
@@ -582,12 +582,12 @@ function callDots(calls, lat) {
     s.style.setProperty("--dot", (D * .72).toFixed(1) + "px");
     spots = heaps.flatMap(q => { const left = Math.max(D / 2, Math.min(w - q.wide + D / 2, q.x - (q.wide - D) / 2)); return q.xs.map((x, k) => ({ ...x, x: left + Math.floor(k / rows()) * D, y: H - D / 2 - k % rows() * D })); });
     const mid = D / 2 + at(lat.median) * (w - D);
-    s.append(svg("line", { class: "mid", x1: mid, x2: mid, y1: 0, y2: H }), svg("path", { class: "all", d: spots.map(p => `M${p.x.toFixed(1)} ${p.y.toFixed(1)}h0`).join("") }), svg("path", { class: "one", d: "" }));
+    s.append(svg("line", { class: "mid", x1: mid, x2: mid, y1: 0, y2: H }), svg("path", { class: "all", d: spots.map(p => `M${p.x.toFixed(1)} ${p.y.toFixed(1)}h.01`).join("") }), svg("path", { class: "one", d: "" }));
     box.style.setProperty("--mid", (mid / w * 100).toFixed(2) + "%");
   };
   const near = e => { const b = box.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = null, far = 26; for (const p of spots) { const d = Math.hypot(p.x - x, p.y - y); if (d < far) { far = d; best = p; } } return best; };
   const show = p => {
-    s.querySelector(".one")?.setAttribute("d", p ? `M${p.x.toFixed(1)} ${p.y.toFixed(1)}h0` : ""); box.classList.toggle("on", !!p);
+    s.querySelector(".one")?.setAttribute("d", p ? `M${p.x.toFixed(1)} ${p.y.toFixed(1)}h.01` : ""); box.classList.toggle("on", !!p);
     read.textContent = p ? [latText(p.ms), runLabel(p.r), p.n == null ? null : t("msgN", { n: p.n })].filter(Boolean).join(" · ") : "";
     if (p) { read.style.left = Math.max(0, Math.min(width - read.offsetWidth, p.x - read.offsetWidth / 2)) + "px"; }
   };

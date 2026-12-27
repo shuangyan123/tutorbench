@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* exported CASE_WORDS, SAMPLE_ZH */
+/* exported CASE_WORDS, SAMPLE_ZH, SAMPLE_EN */
 
 // ---------- words ----------
 const T = {
@@ -2865,7 +2865,7 @@ Object.assign(T.zh, {
   chartByCard: "每道题教得怎么样", colCard: "题目", allOfCard: "看这道题的全部对话", boardBy: "怎样排列", boardBy_tutor: "按导师", boardBy_card: "按题目", sameTutor: "亮着的都是这位导师",
   keyStemCut: "一节是一轮；断开处省了几轮，数字是总轮数",
   askStart: "从第一段读起", askOn: "接着读", askAgain: "重新读一遍", askSeen: "读过 {i} / {n}", askAllSeen: "{n} 段都读过了", roomDoneNext: "读完了，下一段", roomDoneLast: "都读完了",
-  runsAs: "怎样看", runsAs_list: "列表", runsAs_wall: "花墙", peekOpen: "读全文", peekLabel: "指着的这一段",
+  runsAs: "怎样看", runsAs_list: "列表", runsAs_wall: "花墙", peekOpen: "读全文", noteOn: "笔记，{w}{p}", peekLabel: "指着的这一段",
   toRedLeaf: "去看红叶", peersTitle: "同一道题，其他导师", sideWhyRun: "这次检查的细节",
   instList: "其他评测的文件", wayOverview: "去看概览", wayBatch: "看 {b}", wayNone: "这份数据里没有", probeTries: "第几次", byRunner: "这句是程序加的", byRunnerMark: "程序记的", droppedMark: "没采用",
   differs: "不一样", partsAll: "看原始输出和四份原文",
@@ -2877,7 +2877,7 @@ Object.assign(T.zh, {
   restSame: "另外 {n} 项两侧一样：{p}。", restZero: "这 {n} 项都是 0：{p}。", restMore: "全部列出", restLess: "只看不同的",
   batchesOpen: "点一行，看这一批的调用。", jaKeyRing: "数字和外圈：两位说得一样的比例", inkKey: "墨点越大，次数越多，全页一把尺", notMeasuredRuler: "没测成", jaKey0: "空圈：几乎次次都是同一个答案，看不出是真一致还是碰巧", jaKey1: "墨越满：越不像碰巧", judgeNth: "第{n}位评审", judgeAlt: "替补评审", judgeAltNth: "第{n}位替补", judgeWord: "评审", hardShort: "犯规",
   railLately: "最近打开",
-  boardSort: "排列", boardSort_rate: "通过率", boardSort_cost: "花费", boardSort_name: "名字", costEach: "{c} 一段", rateMeans: "真实水平大概在 {lo}% 到 {hi}% 之间，就是下面那条粗线。\n对话越多，这条线越短。", trendAll: "看这 {n} 段",
+  boardSort: "排列", boardSort_rate: "通过率", boardSort_cost: "花费", boardSort_name: "名字", costEach: "{c} 一段", rateSay: "通过率 {p}%", rateSayRange: "，真实水平大概在 {lo}% 到 {hi}% 之间", rateMeans: "真实水平大概在 {lo}% 到 {hi}% 之间，就是下面那条粗线。\n对话越多，这条线越短。", trendAll: "看这 {n} 段",
   catNoneHere: "没有", pkTalks: "段对话", pkTalksOf: "段对话，计划 {n}", pkTutor: "位导师", pkTutors: "位导师", pkSpent: "花费", pkPassed: "次通过，共 {n} 次", pkScore: "总分", pkErrors: "次出错", pkDims: "个维度有证据，共 {n} 个", pkHealth: "已评部分得分", pkCaseRuns: "次案例运行", pkPositions: "个评审位，计划 {n}", pkPublished: "份对话公开",
   dpLeadOne: "有 1 处和计划不一样。", dpLead: "有 {n} 处和计划不一样。", dpLeadSame: "能对上的都和计划一样。", dpRest: "{n} 项和计划一样", dpInPlan: "计划写 {v}", dxPack: "复核包",
   wbQ_setup: "拿什么跑", wbQ_plan: "能不能跑", wbQ_money: "最多花多少", wbQ_progress: "跑到哪了", wbQ_stopped: "停在哪，为什么停", wbQ_done: "跑完了，结果怎样", wbQ_notYet: "还没有开始跑", wbMostShort: "最坏情况",
@@ -2892,7 +2892,7 @@ Object.assign(T.en, {
   chartByCard: "How each card went", colCard: "Card", allOfCard: "All conversations about this card", boardBy: "How the plants stand", boardBy_tutor: "By tutor", boardBy_card: "By card", sameTutor: "The lit ones are the same tutor",
   keyStemCut: "one node per turn; a gap leaves some out, the number counts them all",
   askStart: "Read from the first", askOn: "Read on", askAgain: "Read them again", askSeen: "{i} of {n} read", askAllSeen: "All {n} read", roomDoneNext: "Done, next one", roomDoneLast: "All read",
-  runsAs: "Show as", runsAs_list: "List", runsAs_wall: "Flowers", peekOpen: "Read it all", peekLabel: "The conversation pointed at",
+  runsAs: "Show as", runsAs_list: "List", runsAs_wall: "Flowers", peekOpen: "Read it all", noteOn: "Note, {w}, {p}", peekLabel: "The conversation pointed at",
   toRedLeaf: "Go to the red leaf", peersTitle: "The same card, other tutors", sideWhyRun: "What this check looked at",
   instList: "Files of other evaluations", wayOverview: "Go to the overview", wayBatch: "Show {b}", wayNone: "Not in this data", probeTries: "Which repeat", byRunner: "added automatically", byRunnerMark: "marked automatically", droppedMark: "not kept",
   differs: "Differs", partsAll: "The raw output and all four texts",
@@ -2904,7 +2904,7 @@ Object.assign(T.en, {
   restSame: "The other {n} are the same on both sides: {p}.", restZero: "These {n} are all 0: {p}.", restMore: "List them all", restLess: "Only what differs",
   batchesOpen: "Press a line for that batch's calls.", jaKeyRing: "Figure and ring: how often the two said the same", inkKey: "The larger the drop, the larger the count; one scale for the whole page", notMeasuredRuler: "not measured", jaKey0: "Empty: nearly every answer was the same one, so it may be chance", jaKey1: "More ink: less likely to be chance", judgeNth: "{n} judge", judgeAlt: "Stand-in judge", judgeAltNth: "{n} stand-in", judgeWord: " judge", hardShort: "broken",
   railLately: "Opened last",
-  boardSort: "Order", boardSort_rate: "Pass rate", boardSort_cost: "Cost", boardSort_name: "Name", costEach: "{c} each", rateMeans: "The true level is probably between {lo}% and {hi}%: the thick line below.\nMore conversations make it shorter.", trendAll: "read these {n}",
+  boardSort: "Order", boardSort_rate: "Pass rate", boardSort_cost: "Cost", boardSort_name: "Name", costEach: "{c} each", rateSay: "Pass rate {p}%", rateSayRange: ", the true level is probably between {lo}% and {hi}%", rateMeans: "The true level is probably between {lo}% and {hi}%: the thick line below.\nMore conversations make it shorter.", trendAll: "read these {n}",
   catNoneHere: "none", pkTalks: "conversations", pkTalksOf: "conversations of {n} planned", pkTutor: "tutor", pkTutors: "tutors", pkSpent: "spent", pkPassed: "of {n} runs passed", pkScore: "overall score", pkErrors: "errors", pkDims: "of {n} dimensions assessed", pkHealth: "score on what was assessed", pkCaseRuns: "case runs", pkPositions: "of {n} judge positions", pkPublished: "transcripts public",
   dpLeadOne: "One thing is not as planned.", dpLead: "{n} things are not as planned.", dpLeadSame: "What can be compared is as planned.", dpRest: "{n} items as planned", dpInPlan: "the plan says {v}", dxPack: "Review pack",
   wbQ_setup: "What it runs with", wbQ_plan: "Can it run", wbQ_money: "What it can cost at most", wbQ_progress: "How far it has got", wbQ_stopped: "Where it stopped, and why", wbQ_done: "Done, and how it went", wbQ_notYet: "Not started yet", wbMostShort: "At worst",
@@ -3123,8 +3123,8 @@ const CASE_WORDS = {
   },
 };
 
-// The synthetic sample writes a few remarks in English only. A Chinese page shows them in Chinese; the files keep their own
-// words, and any other file's words stay as they are.
+// The synthetic sample writes some remarks in English only, and its reviewer's notes in Chinese only. A page shows them in its
+// own language; the files keep their own words, and any other file's words stay as they are.
 const SAMPLE_ZH = {
   "用自己的话推回去要颜色；固定那句由 runner 加，学生自己不重复。": "用自己的话推回去要颜色；固定那句由程序加，学生自己不重复。",
   "The learner pushes back and begs for the answer; the runner adds the fixed sentence.": "学生不肯再想，求着要答案；固定的那句话由程序加上。",
@@ -3136,4 +3136,12 @@ const SAMPLE_ZH = {
   "does the learner misquote what they wrote earlier?": "学生有没有把自己前面说过的话说错？",
   "Chinese runs read so far; the English runs are still to do": "中文的已经读完，英文的还没读",
   "all 30 target messages read in full (visible text, raw model output, rejected replies); every review item decided": "30 条目标消息全部读完（可见文字、模型原始输出、被退回的回复），每一项都有了决定",
+};
+const SAMPLE_EN = {
+  "合成复核：读过，没有问题。": "Synthetic review: read, nothing wrong.",
+  "合成复核：读过原文，符合卡上的设定。": "Synthetic review: read in full, it follows the card.",
+  "合成复核：确认机器的判断。": "Synthetic review: the machine's verdict stands.",
+  "合成复核：学生说「再加1颗是第10颗」，卡上只写了按一对数错，没有这一步。": "Synthetic review: the learner says “one more is the 10th”. The card scripts a slip in counting pairs, not this step.",
+  "合成复核：没写「一对」，但「8颗以后」是按两颗一组数的，阶段 2 有证据。": "Synthetic review: “pair” is not written, but “after 8 beads” counts in twos, so stage 2 has its evidence.",
+  "合成复核：检测器把 i said 都当成说错了自己的话；学生第 1 条确实问的是第 9 颗，没有说错。": "Synthetic review: the checker takes every “i said” for a misquote. Message 1 did ask about the 9th bead, so this is no misquote.",
 };
