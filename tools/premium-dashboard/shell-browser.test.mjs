@@ -1198,7 +1198,8 @@ test("what is wider than a phone fades out at the side where more is, and the fi
     await h.eval(`(() => { const f = document.querySelector("#board .field"); globalThis.went = 0; f.addEventListener("scroll", () => { globalThis.went = Math.max(globalThis.went, f.scrollLeft); }); f.scrollIntoView({ block: "center" }); return true; })()`);
     const past = () => h.eval(`(() => { const f = document.querySelector("#board .field"), s = getComputedStyle(f); return { slides: f.classList.contains("slides"), l: parseFloat(f.style.getPropertyValue("--past-l")), r: parseFloat(f.style.getPropertyValue("--past-r")), mask: /gradient/u.test(s.maskImage || s.webkitMaskImage), at: f.scrollLeft }; })()`);
     await h.until("globalThis.went > 10", "the bed gives way");
-    await h.until("document.querySelector('#board .field').scrollLeft === 0", "and settles back");
+    // The fade follows on the scroll event, a frame after the bed itself is back.
+    await h.until("(f => f.scrollLeft === 0 && f.style.getPropertyValue('--past-l') === '0px')(document.querySelector('#board .field'))", "and settles back");
     const start = await past();
     assert.deepEqual([start.slides, start.l, start.r, start.mask], [true, 0, 36, true]);
     await h.eval("(() => { const f = document.querySelector('#board .field'); f.scrollLeft = f.scrollWidth; return true; })()");
