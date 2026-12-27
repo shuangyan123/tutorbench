@@ -822,7 +822,7 @@ function opening(q) {
     if (lines.reduce((n, x) => n + Z(x).length, 0) >= 60) break;
   }
   return `
-            <span class="jx-begin">${lines.map((x) => `<span class="jx-line">${bi(prose(x), prose(Z(x), true))}</span>`).join("")}<span class="text-link">${bi("Read on", "读下去")} <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></span>`;
+            <span class="jx-foot"><span class="jx-begin">${lines.map((x) => `<span class="jx-line">${bi(prose(x), prose(Z(x), true))}</span>`).join("")}<span class="text-link">${bi("Read on", "读下去")} <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></span></span>`;
 }
 const placeOf = (i) => (i < PLACES ? i + 1 : ((i - PLACES) % (PLACES - 1)) + 2);
 function contentsPage() {

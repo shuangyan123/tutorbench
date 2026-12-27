@@ -118,6 +118,36 @@ export function overflowProbe() {
   return { count, problems: [...new Set(problems)].slice(0, 6) };
 }
 
+/** Words laid over other words in one of these boxes, and words that run out of theirs or out of the window. */
+export function wordsProbe(boxes) {
+  const problems = [];
+  let count = 0;
+  for (const box of document.querySelectorAll(boxes)) {
+    const edge = box.getBoundingClientRect();
+    if (edge.width === 0) continue;
+    count += 1;
+    const lines = [];
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const text = node.data.trim();
+      if (text === "") continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const r of range.getClientRects()) {
+        if (r.width < 3 || r.height < 3) continue;
+        if (r.right > Math.min(edge.right, innerWidth) + 2 || r.left < Math.max(edge.left, 0) - 2) problems.push(`"${text.slice(0, 24)}" runs out of its column, to ${Math.round(r.right)}px`);
+        // the letters themselves: a line's box is taller than they are
+        const half = parseFloat(getComputedStyle(node.parentElement).fontSize) * 0.4, middle = (r.top + r.bottom) / 2;
+        const over = lines.find((line) => line.node !== node && Math.min(line.right, r.right) - Math.max(line.left, r.left) > 4 && Math.min(line.bottom, middle + half) - Math.max(line.top, middle - half) > 3);
+        if (over) problems.push(`"${text.slice(0, 24)}" stands on "${over.text.slice(0, 24)}"`);
+        lines.push({ node, text, left: r.left, right: r.right, top: middle - half, bottom: middle + half });
+      }
+    }
+  }
+  return { count, problems: [...new Set(problems)].slice(0, 4) };
+}
+
 /** The homepage contents' links, each with its target and the point to click. */
 function contentsLinks() {
   return [...document.querySelectorAll(".toc a[href^='#']")].map((a) => a.getAttribute("href").slice(1));
@@ -886,6 +916,17 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
         })()`);
         checks += 1;
         if (told) failures.push(`observatory ${width}px ${home}/observatory/try/: ${told}`);
+      }
+    }
+    // The newest essay's first lines hold to the foot of the window and stay clear of its name; a note stays in its margin.
+    for (const [width, height] of [[1280, 720], [1440, 900], [2560, 1300]]) {
+      await page.viewport(width, height);
+      for (const [path, boxes] of [["/blog/", ".jx-copy"], ["/zh-cn/blog/", ".jx-copy"], ["/blog/arrogance-is-not-what-you-need/", ".sn"], ["/zh-cn/blog/arrogance-is-not-what-you-need/", ".sn"]]) {
+        await visit(origin + path, 1);
+        const { count, problems } = await page.call(wordsProbe, boxes);
+        checks += 1;
+        if (count === 0) failures.push(`words ${width}px ${path}: no ${boxes}`);
+        problems.forEach((problem) => failures.push(`words ${width}px ${path}: ${problem}`));
       }
     }
     // Print: the controls are for the screen only.
